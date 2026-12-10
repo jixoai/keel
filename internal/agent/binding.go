@@ -141,15 +141,17 @@ func MergeSelectionDefaults(selection json.RawMessage, binding *SurfaceModelBind
 	}
 	modelID, _ := current["modelId"].(string)
 	providerID, _ := current["providerId"].(string)
-	reasoningLevel := selectionReasoningLevel(current)
+	reasoningLevel, reasoningLevelIsString := selectionReasoningLevel(current)
 	modelID = strings.TrimSpace(modelID)
 	providerID = strings.TrimSpace(providerID)
 
 	if modelID != "" {
 		// The input chose a model: the Bot default never overrides a choice. The
 		// default level still applies when that choice is this Bot's own model;
-		// another model keeps its own default.
-		if binding.ReasoningLevel == "" || reasoningLevel != "" ||
+		// another model keeps its own default. A present-but-non-string level is
+		// left exactly as the caller wrote it so the strict model gate refuses it:
+		// laundering it into a valid string would hide a malformed fact.
+		if binding.ReasoningLevel == "" || reasoningLevel != "" || !reasoningLevelIsString ||
 			modelID != binding.ModelID || (providerID != "" && providerID != binding.ProviderID) {
 			return selection
 		}
@@ -167,7 +169,7 @@ func MergeSelectionDefaults(selection json.RawMessage, binding *SurfaceModelBind
 	}
 	current["providerId"] = binding.ProviderID
 	current["modelId"] = binding.ModelID
-	if binding.ReasoningLevel != "" && reasoningLevel == "" {
+	if binding.ReasoningLevel != "" && reasoningLevel == "" && reasoningLevelIsString {
 		setSelectionReasoningLevel(current, binding.ReasoningLevel)
 	}
 	merged, err := json.Marshal(current)
@@ -182,16 +184,31 @@ func MergeSelectionDefaults(selection json.RawMessage, binding *SurfaceModelBind
 // parser accepts the alias (the model's own option vocabulary spells the level
 // there), so the merge must not treat an aliased fact as "named no level" and
 // overwrite the user's choice with the Bot default.
-func selectionReasoningLevel(current map[string]any) string {
-	if level, _ := current["reasoningLevel"].(string); strings.TrimSpace(level) != "" {
-		return strings.TrimSpace(level)
+//
+// The second return reports whether the named value is a string. A present
+// non-string value (a number, an object) is a malformed fact, not "no level":
+// the merge leaves it in place and the strict model gate refuses the input
+// instead of a Bot default silently replacing it with a valid token.
+func selectionReasoningLevel(current map[string]any) (string, bool) {
+	if raw, present := current["reasoningLevel"]; present {
+		text, ok := raw.(string)
+		if !ok {
+			return "", false
+		}
+		return strings.TrimSpace(text), true
 	}
 	options, _ := current["options"].(map[string]any)
 	if options == nil {
-		return ""
+		return "", true
 	}
-	level, _ := options["reasoningLevel"].(string)
-	return strings.TrimSpace(level)
+	if raw, present := options["reasoningLevel"]; present {
+		text, ok := raw.(string)
+		if !ok {
+			return "", false
+		}
+		return strings.TrimSpace(text), true
+	}
+	return "", true
 }
 
 // setSelectionReasoningLevel records the merged level on the decoded fact. A

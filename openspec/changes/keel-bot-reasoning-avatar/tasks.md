@@ -12,7 +12,7 @@
 - [x] 1.3 `botteam.go`：新增 `Avatar{Kind, FileID, Text, Preset *int, Nonce *int}` 与
       `AvatarKind` 词汇 `text|image|mascot`；`Normalized` 裁剪文本/折叠 kind。
 - [x] 1.4 `validate.go`：新增 `CodeInvalidReasoningLevel`、`CodeMissingAvatarKind`、
-      `CodeInvalidAvatarKind`、`CodeInvalidAvatarField`；`validateBot` 校验档位词汇与头像
+      `CodeInvalidAvatarKind`、`CodeInvalidAvatarValue`；`validateBot` 校验档位词汇与头像
       形状（kind 必填；text 1–8 字符；image `fileId` 为 UUID；不属于该 kind 的字段拒绝；
       preset/nonce 非负）。
 - [x] 1.5 `botteam_test.go`：合法/非法档位、四种头像形状、跨 kind 字段、0 值 preset/nonce、
@@ -70,7 +70,9 @@
 - [x] 5.2 `go test ./...` 通过（本地无 `KEEL_TEST_DSN` 时 PG 集成用例按既有约定 skip；
       SQLite 套件必须全绿）。
 - [x] 5.3 `OPENSPEC_TELEMETRY=0 openspec validate keel-bot-reasoning-avatar --strict` 通过；
-      `openspec validate --all --strict` 与基线（58 passed / 47 failed）对比，不新增失败项。
+      `openspec validate --all --strict` 与同一 CLI 在 `origin/main` 的基线
+      （59 passed / 50 failed / 109 items）对比：本分支 60 passed / 50 failed / 110 items，
+      只多出本 change 的通过项，不新增失败项。
 - [x] 5.4 本地起 `keel serve`（SQLite + `local-only` + `KEEL_DEMO_PROVIDER=1`），用真实
       HTTP curl 证明：
       - `PATCH /v1/bots/{id} {defaultReasoning:"high"}` → 200；`GET` 读回 `high`；
@@ -79,10 +81,13 @@
       - 输入 `{"reasoningLevel":"low"}` → run 记录 `low`（输入优先）；
       - 非法档位 → 400；
       - `POST /v1/files` 上传 PNG → `PATCH avatar {kind:image,fileId}` → GET 读回同一头像；
-        `avatar:null` 清除；不存在的 fileId → 400。
+        `avatar:null` 清除；不存在的 fileId → 400；
+      - `PATCH {"avatar":{}}` 与 `POST /v1/bots {"avatar":{}}` → 400（`avatar.kind`，
+        `missing_avatar_kind`），既不落空 kind 行也不破坏已有头像。
 - [x] 5.5 证据落盘到 `openspec/changes/keel-bot-reasoning-avatar/evidence/`：复核轮的逐行矩阵
       `live-http-2026-12-11.md` 与未裁剪的 `raw/live-http-2026-12-11/` 原始响应（`*.status` 为
-      HTTP 状态码）；不含凭据，缺失字段按 `absent` 记录。
+      HTTP 状态码）；不含凭据，缺失字段按 `absent` 记录。第二轮复审后按新 head 重放：
+      新增 `PATCH {"avatar":{}}` 与 create `avatar:{}` 两路，并重跑原有矩阵。
 
 ## 6. 提交与 PR
 
@@ -91,3 +96,23 @@
 - [x] 6.2 `gh pr create` 到 `jixoai/keel` main，标题/正文带 🤖 并链接 #66；正文列明
       Profile/Role 头像与 Bot 删除的范围裁决、以及 blob 引用治理的残余风险。
 - [x] 6.3 回收本地 `keel serve` 进程与临时目录，确认无孤儿进程。
+
+## 7. 第二轮复审修复（PR #136）
+
+- [x] 7.1 缺 `kind` 的头像文档（`{}`、`{"kind":"   "}`）在 `botRecordFrom` 严格解码后、
+      合并前用 `avatar.Validate()` 拒绝：create 与 patch 都返回字段级 400
+      （`avatar.kind` / `missing_avatar_kind`），已有头像原样保留；测试覆盖两路与旧值不变。
+- [x] 7.2 租户默认档只在输入事实指向租户自己的模型（或未指定模型）时继承；指向另一个模型时
+      该模型自己的默认档为准，不让租户档位跨模型硬失败。修正
+      `TestModelServicePerInputSelectionWins` 的误导注释，新增同 id 异 provider 用例。
+- [x] 7.3 `MergeSelectionDefaults` 不再把非字符串的 `options.reasoningLevel`（含别名）洗成
+      字符串；只在键缺失或值为字符串时写入，其余原样保留交给严格模型门禁拒绝；测试覆盖
+      数值/对象/别名与 Bot 模型分支。
+- [x] 7.4 规格补「未完成上传被拒」「跨租户文件被拒」场景；HTTP 测试用未 `CompleteBlob` 的
+      blob 与另一租户的完整图片 blob 证明字段级 400、Bot 行不被写入。
+- [x] 7.5 web 数据面识别新字段：`BotView`/`CreateBotInput`/`UpdateBotInput`/`parseBot` 携带
+      `defaultReasoning` 与 `avatar`（kind 联合类型，0 值 preset/nonce 保留），
+      `http.ts` 与 fixture 按「缺省不变 / `""` 清档 / `null` 清头像」往返，补解析测试。
+      Bot 页的编辑控件不在本 PR 范围，已在 PR 正文写明。
+- [x] 7.6 本文件错误码 `CodeInvalidAvatarValue`、基线计数已校正；
+      `TestTriggerCatchUpUsesDurableCursorE2E` 偶发失败已挂 issue #168（CI 原始失败日志与重试记录）。

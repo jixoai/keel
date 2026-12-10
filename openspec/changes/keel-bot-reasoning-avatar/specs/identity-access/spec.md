@@ -26,7 +26,9 @@ MUST 同时属于该模型声明的 `options.reasoningLevel.values`，否则 MUS
 解析（新会话与每次 attempt）MUST 遵守 `input fact > Bot 默认 > tenant 默认 > 模型默认`。
 输入事实未携带 `reasoningLevel` 且使用该 Bot 的默认模型（或未指定模型）时，Bot 的
 `defaultReasoning` MUST 成为该次解析的档位。输入事实携带档位时 MUST 胜出；输入指定了另一个
-模型且未携带档位时 MUST NOT 把 Bot 的档位强加到该模型。解析结果 MUST 写入 run summary
+模型且未携带档位时 MUST NOT 把 Bot 的档位强加到该模型。tenant 文档声明的档位同样是字段级
+缺省：它 MUST 仅在输入事实命名 tenant 自己的默认模型（或未命名模型）时补位，MUST NOT 强加到
+另一个模型（该模型按自身默认解析，未声明即 fail-closed）。解析结果 MUST 写入 run summary
 （`run.finished` 的 `reasoningLevel`），使「这一次用了哪个档」可审计。
 
 #### Scenario: 新会话解析到 Bot 默认档
@@ -42,6 +44,13 @@ MUST 同时属于该模型声明的 `options.reasoningLevel.values`，否则 MUS
 - **GIVEN** Bot 的默认模型是 M1、默认档位是 `high`
 - **WHEN** 输入事实指定模型 M2 且未携带档位
 - **THEN** 该 attempt 使用 M2 自身的默认档位，不把 `high` 强加到 M2
+
+#### Scenario: tenant 档位不跨越模型
+- **GIVEN** tenant 文档声明默认模型 T 与档位 `high`
+- **WHEN** 输入事实只命名模型 X（不是 T）且未携带档位
+- **THEN** 该 attempt 使用 X 自身的默认档位，不因 tenant 的 `high` 被硬性拒绝
+- **WHEN** 输入事实只命名 T 且未携带档位
+- **THEN** 该 attempt 使用 tenant 声明的 `high`
 
 ### Requirement: Bot 的头像是一个随 Bot 生命周期的跨端产品事实
 
@@ -78,3 +87,17 @@ blob。不存在的、未完成的、非图片的或跨租户的 `fileId` MUST �
 #### Scenario: 不存在的文件被拒
 - **WHEN** 发送 `{"avatar":{"kind":"image","fileId":"<unknown-uuid>"}}`
 - **THEN** 返回 400 的字段级错误，Bot 的 avatar 保持原值
+
+#### Scenario: 未完成上传被拒
+- **WHEN** 发送 `{"avatar":{"kind":"image","fileId":"<metadata-only upload>"}}`
+- **THEN** 返回 400 的字段级错误（`avatar.fileId`），不写入
+
+#### Scenario: 跨租户文件被拒
+- **GIVEN** 另一个 tenant 已有同一内容的完整图片 blob
+- **WHEN** 本 tenant 的 Bot 引用该 `fileId`
+- **THEN** 返回与不存在文件相同的 400 字段级错误，不泄露该 blob 的存在性
+
+#### Scenario: 缺 kind 的头像被拒
+- **WHEN** 发送 `{"avatar":{}}` 或 `{"avatar":{"kind":"   "}}`（create 或 PATCH）
+- **THEN** 返回 400，`fields[0].field="avatar.kind"`、`code="missing_avatar_kind"`
+- **AND** PATCH 时已存头像保持原值；create 时不产生 Bot 行

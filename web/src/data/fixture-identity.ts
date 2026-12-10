@@ -1343,6 +1343,8 @@ export class FixtureIdentity implements IdentityApi {
       accountId: profile.accountId,
       modelKind: input.modelKind,
       defaultModel: input.defaultModel ?? { providerId: "s2api", modelId: "deepseek-v4.1-flash" },
+      ...(input.defaultReasoning ? { defaultReasoning: input.defaultReasoning } : {}),
+      ...(input.avatar ? { avatar: { ...input.avatar } } : {}),
       harness: input.harness ?? { tools: [], context: { instruction: "", permissions: [] } },
       archived: false,
       createdAt: nowIso(),
@@ -1367,6 +1369,12 @@ export class FixtureIdentity implements IdentityApi {
     if (input.name !== undefined) found.name = input.name;
     if (input.modelKind !== undefined) found.modelKind = input.modelKind;
     if (input.defaultModel !== undefined) found.defaultModel = { ...input.defaultModel };
+    if (input.defaultReasoning !== undefined) {
+      found.defaultReasoning = input.defaultReasoning === "" ? undefined : input.defaultReasoning;
+    }
+    if (input.avatar !== undefined) {
+      found.avatar = input.avatar === null ? undefined : { ...input.avatar };
+    }
     if (input.harness !== undefined) {
       const known = new Set(CAPABILITIES.map((capability) => capability.key));
       const unknown = input.harness.context.permissions.find((key) => !known.has(key));

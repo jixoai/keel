@@ -149,6 +149,17 @@ func (s *Server) validateHarnessTools(tools []string) error {
 	return &botteam.ValidationError{Errors: fields}
 }
 
+// writeBotRecordError reports a botRecordFrom refusal: a field-level domain
+// validation failure keeps its fields/codes (the same shape every other
+// validation refusal uses); any other shape error is the plain invalid_request.
+func writeBotRecordError(w http.ResponseWriter, err error) {
+	if fields := botteam.FieldErrors(err); fields != nil {
+		writeValidationError(w, err)
+		return
+	}
+	writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+}
+
 // decodeAvatarStrict decodes one avatar document and refuses unknown keys: the
 // kind decides the legal fields, so a typo must not be silently ignored and
 // then stored as a different avatar.
@@ -163,8 +174,10 @@ func decodeAvatarStrict(raw json.RawMessage) (botteam.Avatar, error) {
 }
 
 // botDomainOf maps a stored row onto the domain value the write edge validates.
-// An absent avatar document stays nil; a document that does not decode to a
-// kind stays nil too (the projection never invents one).
+// An absent avatar document stays nil (the only "not set" spelling). A present
+// document is carried verbatim, even when it does not decode to a known shape:
+// the domain validation is what refuses such a row, and hiding it here would
+// make the write edge silently accept (and keep) a corrupt document.
 func botDomainOf(record store.BotRecord) botteam.Bot {
 	bot := botteam.Bot{
 		ID: record.ID, Name: record.Name, ProfileID: record.ProfileID,
@@ -175,9 +188,11 @@ func botDomainOf(record store.BotRecord) botteam.Bot {
 	_ = json.Unmarshal(record.Harness, &bot.Harness)
 	if len(record.Avatar) > 0 {
 		var avatar botteam.Avatar
-		if json.Unmarshal(record.Avatar, &avatar) == nil && avatar.Kind != "" {
-			bot.Avatar = &avatar
-		}
+		// A document that does not decode at all still yields a non-nil zero
+		// value, so the domain validation names the malformed field instead of
+		// letting the write through.
+		_ = json.Unmarshal(record.Avatar, &avatar)
+		bot.Avatar = &avatar
 	}
 	return bot
 }
@@ -246,9 +261,11 @@ func (s *Server) validateBotAvatar(ctx context.Context, tenantID uuid.UUID, avat
 	return nil
 }
 
-// botDefaultChecks names the identity facts a write actually changes. A PATCH
-// validates only what it carries: a historical avatar whose blob was reaped (or
-// a model whose catalog entry moved) must not block an unrelated rename.
+// botDefaultChecks names the store-backed checks a write actually changes. A
+// PATCH runs these only for the fields it carries: a historical avatar whose
+// blob was reaped (or a model whose catalog entry moved) must not block an
+// unrelated rename. Shape and vocabulary are a different gate — the domain
+// Validate always judges the merged whole row.
 type botDefaultChecks struct {
 	// reasoning re-checks the default thinking level against the Bot's model.
 	// It is set when the request carries a level OR a model: changing the model
@@ -441,6 +458,14 @@ func botRecordFrom(tenantID uuid.UUID, request botWriteRequest, existing *store.
 			if err != nil {
 				return store.BotRecord{}, fmt.Errorf("avatar: %w", err)
 			}
+			// Validate here, not only on the merged domain value: a document
+			// without a kind ({} or {"kind":"   "}) is not "no avatar", it is a
+			// malformed write that would overwrite a real avatar with a row the
+			// read cannot project. Refuse it at the edge with the field error the
+			// domain already defines.
+			if err := avatar.Validate(); err != nil {
+				return store.BotRecord{}, err
+			}
 			avatar = avatar.Normalized()
 			// Canonicalize an image file id that parses; a malformed id is left
 			// for the domain validation to refuse with its field error.
@@ -494,7 +519,7 @@ func (s *Server) createBot(w http.ResponseWriter, r *http.Request) {
 	}
 	record, err := botRecordFrom(tenantID, body, nil)
 	if err != nil {
-		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeBotRecordError(w, err)
 		return
 	}
 	// A create that omits the Harness means "nothing allowed yet", not a
@@ -786,7 +811,7 @@ func (s *Server) updateBot(w http.ResponseWriter, r *http.Request) {
 	}
 	record, err := botRecordFrom(tenantID, body, &current)
 	if err != nil {
-		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeBotRecordError(w, err)
 		return
 	}
 	domain := botDomainOf(record)
@@ -806,10 +831,15 @@ func (s *Server) updateBot(w http.ResponseWriter, r *http.Request) {
 		writeValidationError(w, err)
 		return
 	}
-	// Only what the PATCH carries is re-checked: a historical avatar whose blob
-	// was reaped, or a stored level the catalog no longer declares, must not
-	// block an unrelated edit. A model change re-checks the level pair because
-	// the stored level must still be declared by the new model.
+	// The PATCH gates TWO different things:
+	//   - shape and vocabulary are always judged on the merged whole row (the
+	//     domain Validate above): a stored row that cannot be represented is a
+	//     data problem, and an edit must not keep writing it as if it were fine;
+	//   - the store-backed checks are judged per carried field: a historical
+	//     image avatar whose blob was reaped, or a stored level this deployment's
+	//     catalog no longer declares, must not block an unrelated rename. A
+	//     request that carries a model re-checks the level pair because the
+	//     stored level must still be declared by the new model.
 	checks := botDefaultChecks{
 		reasoning: body.DefaultModel != nil || body.DefaultReasoning != nil,
 		avatar:    len(body.Avatar) > 0,

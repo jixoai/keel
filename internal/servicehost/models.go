@@ -388,12 +388,14 @@ func (m *modelsService) ModelsSelectable() int {
 // ValidateSelection. It performs no IO.
 //
 // The fact overlays the tenant default field by field: a fact that names a
-// model executes that identity but keeps the tenant's reasoning level when it
-// names none of its own; a fact that only narrows the reasoning level keeps
-// the default model and takes the level. A fact that names a provider without
-// a model is refused rather than resolved to "that provider's default model" —
-// picking a model here would be a guess, and a wrong model on the wire is
-// worse than a rejected input.
+// model executes that identity; it keeps the tenant's reasoning level when it
+// names none of its own AND names the tenant's own declared model (the level
+// and the model were declared as one pair, and forcing it onto a different
+// model could name a level that model does not declare). A fact that only
+// narrows the reasoning level keeps the default model and takes the level. A
+// fact that names a provider without a model is refused rather than resolved
+// to "that provider's default model" — picking a model here would be a guess,
+// and a wrong model on the wire is worse than a rejected input.
 func (m *modelsService) resolveActive(raw json.RawMessage) (modelcfg.ActiveModel, error) {
 	fact, err := modelcfg.ParseSelection(raw)
 	if err != nil {
@@ -403,10 +405,10 @@ func (m *modelsService) resolveActive(raw json.RawMessage) (modelcfg.ActiveModel
 	switch {
 	case fact.ModelID != "":
 		selection = fact
-		if selection.ReasoningLevel == "" {
-			// The fact named a model but no level: the tenant's declared level
-			// still applies (the Bot default injection may have filled only the
-			// model half of the fact).
+		if selection.ReasoningLevel == "" && m.isTenantModel(fact) {
+			// The fact named the tenant's own model but no level: the declared
+			// pair still applies (e.g. a Bot default injection filled only the
+			// model half). Another model keeps its own default.
 			selection.ReasoningLevel = m.selection.ReasoningLevel
 		}
 	case fact.ProviderID != "":
@@ -416,6 +418,20 @@ func (m *modelsService) resolveActive(raw json.RawMessage) (modelcfg.ActiveModel
 		selection.ReasoningLevel = fact.ReasoningLevel
 	}
 	return m.factory.Resolve(selection)
+}
+
+// isTenantModel reports whether the fact names the tenant document's own
+// default model. The model id must match; a fact that omits the provider is
+// accepted because the tenant document resolves that half from the same rule.
+func (m *modelsService) isTenantModel(fact modelcfg.Selection) bool {
+	if strings.TrimSpace(m.selection.ModelID) == "" {
+		return false
+	}
+	if strings.TrimSpace(fact.ModelID) != strings.TrimSpace(m.selection.ModelID) {
+		return false
+	}
+	providerID := strings.TrimSpace(fact.ProviderID)
+	return providerID == "" || providerID == strings.TrimSpace(m.selection.ProviderID)
 }
 
 // attemptModel composes the attempt's execution identity from a resolved

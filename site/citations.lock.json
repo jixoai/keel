@@ -745,7 +745,7 @@
       "1183": "91eed2c742cf8dacade79c4fc5804e7037269f6d69a6fdafacae58d7c6680634"
     },
     "internal/servicehost/models.go": {
-      "559": "7f829e92a715bb0d8766d2ff29ebdaa6615ba0a975d1d64cc84b8813d41ae3f5"
+      "575": "7f829e92a715bb0d8766d2ff29ebdaa6615ba0a975d1d64cc84b8813d41ae3f5"
     },
     "internal/servicehost/services.go": {
       "127": "0fa7702f4461ab6b36dddddb2b947d3d386abb0a3bcb548abea654fe0881d439"
@@ -1550,7 +1550,7 @@
       "internal/harnessext/plugin_sidecar.go:25",
       "internal/harnessext/triggers.go:86",
       "internal/host/config.go:204",
-      "internal/servicehost/models.go:559",
+      "internal/servicehost/models.go:575",
       "internal/store/schema.sql:603"
     ],
     "docs/harness/plugins/slots.md": [
@@ -2371,7 +2371,7 @@
       "internal/harnessext/plugin_sidecar.go:25",
       "internal/harnessext/triggers.go:86",
       "internal/host/config.go:204",
-      "internal/servicehost/models.go:559",
+      "internal/servicehost/models.go:575",
       "internal/store/schema.sql:603"
     ],
     "docs/zh/harness/plugins/slots.md": [

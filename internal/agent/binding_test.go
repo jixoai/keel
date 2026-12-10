@@ -736,3 +736,29 @@ func TestCaptainSeesTheTeamRoster(t *testing.T) {
 		t.Fatalf("the roster replaced the captain prompt instead of extending it:\n%s", text)
 	}
 }
+
+// TestMergeSelectionDefaultsKeepsNonStringLevels pins the strict-gate contract:
+// a present-but-non-string level is malformed, and the merge must not launder it
+// into a valid token. The value stays exactly as the caller wrote it so the
+// model gate refuses the fact.
+func TestMergeSelectionDefaultsKeepsNonStringLevels(t *testing.T) {
+	binding := &SurfaceModelBinding{ProviderID: "p", ModelID: "m", ReasoningLevel: "high"}
+	cases := []struct {
+		name      string
+		selection string
+		want      string
+	}{
+		{name: "numeric top-level level survives", selection: `{"reasoningLevel":5}`, want: `{"reasoningLevel":5,"modelId":"m","providerId":"p"}`},
+		{name: "numeric alias survives", selection: `{"options":{"reasoningLevel":5}}`, want: `{"options":{"reasoningLevel":5},"modelId":"m","providerId":"p"}`},
+		{name: "numeric level on the Bot model survives", selection: `{"providerId":"p","modelId":"m","reasoningLevel":5}`, want: `{"providerId":"p","modelId":"m","reasoningLevel":5}`},
+		{name: "object level survives", selection: `{"options":{"reasoningLevel":{"x":1}}}`, want: `{"options":{"reasoningLevel":{"x":1}},"modelId":"m","providerId":"p"}`},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			got := MergeSelectionDefaults(json.RawMessage(test.selection), binding)
+			if !jsonEqual(string(got), test.want) {
+				t.Fatalf("merged = %s, want %s", got, test.want)
+			}
+		})
+	}
+}

@@ -7,10 +7,12 @@ package harnessapi
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"net/http"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jixoai/keel/internal/botteam"
 	"github.com/jixoai/keel/internal/store"
 )
 
@@ -207,5 +209,119 @@ func TestBotsHTTPUnrelatedPatchSkipsHistoricalDefaultChecks(t *testing.T) {
 	avatar, _ := view["avatar"].(map[string]any)
 	if avatar["fileId"] != missing {
 		t.Fatalf("stored avatar not projected unchanged: %v", avatar)
+	}
+}
+
+// TestBotsHTTPAvatarWithoutKindIsRefused pins P1-N1: an avatar object without a
+// kind is a malformed write, not "no avatar". It must be a field-level 400 on
+// both create and PATCH, and a PATCH must leave the stored avatar untouched.
+func TestBotsHTTPAvatarWithoutKindIsRefused(t *testing.T) {
+	env := newIdentityEnv(t)
+	botPath := "/v1/bots/" + env.aliceBot.ID
+
+	// Seed a real image avatar first so a silent overwrite would be visible.
+	imageID := completeTestBlob(t, env.st, env.tenant, "image/png")
+	status, body := env.asAlice(http.MethodPatch, botPath, map[string]any{
+		"avatar": map[string]any{"kind": "image", "fileId": imageID.String()},
+	})
+	wantStatus(t, status, body, http.StatusOK, "seed image avatar")
+
+	for _, avatar := range []map[string]any{
+		{},
+		{"kind": "   "},
+	} {
+		status, body = env.asAlice(http.MethodPatch, botPath, map[string]any{"avatar": avatar})
+		wantStatus(t, status, body, http.StatusBadRequest, "PATCH avatar without a kind")
+		fields, _ := body["fields"].([]any)
+		if len(fields) == 0 {
+			t.Fatalf("kind-less avatar refusal has no fields: %v", body)
+		}
+		field, _ := fields[0].(map[string]any)
+		if field["field"] != "avatar.kind" {
+			t.Fatalf("kind-less avatar field = %v, want avatar.kind", field)
+		}
+		code, _ := field["code"].(string)
+		if code != botteam.CodeMissingAvatarKind {
+			t.Fatalf("kind-less avatar code = %q, want %q", code, botteam.CodeMissingAvatarKind)
+		}
+	}
+
+	// The stored avatar is the seeded one, unchanged.
+	status, body = env.asAlice(http.MethodGet, botPath, nil)
+	wantStatus(t, status, body, http.StatusOK, "GET after refused kind-less writes")
+	view, _ := body["bot"].(map[string]any)
+	avatar, _ := view["avatar"].(map[string]any)
+	if avatar["kind"] != "image" || avatar["fileId"] != imageID.String() {
+		t.Fatalf("refused writes destroyed the stored avatar: %v", avatar)
+	}
+
+	// Create refuses the same document; no Bot is created.
+	status, body = env.asAlice(http.MethodPost, "/v1/bots", map[string]any{
+		"botId": "kindless-create", "name": "Kindless", "profileId": env.aliceProfile.ID.String(),
+		"modelKind":    "text",
+		"defaultModel": map[string]any{"providerId": "fake", "modelId": "fake"},
+		"harness":      map[string]any{"tools": []string{}, "context": map[string]any{"permissions": []string{"session.read"}}},
+		"avatar":       map[string]any{},
+	})
+	wantStatus(t, status, body, http.StatusBadRequest, "create with an avatar without a kind")
+	fields, _ := body["fields"].([]any)
+	if len(fields) == 0 {
+		t.Fatalf("create refusal has no fields: %v", body)
+	}
+	if _, err := env.st.GetBot(context.Background(), env.tenant, "kindless-create"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("refused create left a bot row behind: %v", err)
+	}
+}
+
+// TestBotsHTTPAvatarFileFacts pins the two blob facts the edge owns:
+//   - an upload that never completed (complete=false) is refused;
+//   - a blob in another tenant is refused exactly like a missing one (no
+//     existence leak across tenants).
+//
+// The complete/foreign cases come from the store directly (the upload edge is
+// not what this test is about).
+func TestBotsHTTPAvatarFileFacts(t *testing.T) {
+	env := newIdentityEnv(t)
+	botPath := "/v1/bots/" + env.aliceBot.ID
+
+	// An incomplete upload: metadata exists, bytes were never completed.
+	ctx := context.Background()
+	raw := []byte("incomplete-avatar")
+	sum := sha256.Sum256(raw)
+	incomplete, _, err := env.st.CreateBlob(ctx, env.tenant, uuid.New(), sum[:], int64(len(raw)),
+		"image/png", store.StoragePGChunked)
+	if err != nil {
+		t.Fatalf("create incomplete blob: %v", err)
+	}
+	status, body := env.asAlice(http.MethodPatch, botPath, map[string]any{
+		"avatar": map[string]any{"kind": "image", "fileId": incomplete.String()},
+	})
+	wantStatus(t, status, body, http.StatusBadRequest, "incomplete upload avatar")
+	fields, _ := body["fields"].([]any)
+	if len(fields) == 0 {
+		t.Fatalf("incomplete upload refusal has no fields: %v", body)
+	}
+
+	// Another tenant's complete image blob answers like a missing one.
+	foreignTenant := uuid.New()
+	if err := env.st.CreateTenant(ctx, foreignTenant, "avatar-foreign-"+foreignTenant.String()[:8]); err != nil {
+		t.Fatalf("create foreign tenant: %v", err)
+	}
+	foreignID := completeTestBlob(t, env.st, foreignTenant, "image/png")
+	status, body = env.asAlice(http.MethodPatch, botPath, map[string]any{
+		"avatar": map[string]any{"kind": "image", "fileId": foreignID.String()},
+	})
+	wantStatus(t, status, body, http.StatusBadRequest, "foreign tenant avatar")
+	fields, _ = body["fields"].([]any)
+	if len(fields) == 0 {
+		t.Fatalf("foreign avatar refusal has no fields: %v", body)
+	}
+	// Neither refusal wrote anything: the bot row is intact and carries no avatar.
+	record, err := env.st.GetBot(ctx, env.tenant, env.aliceBot.ID)
+	if err != nil {
+		t.Fatalf("refused writes lost the bot: %v", err)
+	}
+	if len(record.Avatar) != 0 {
+		t.Fatalf("refused writes stored an avatar: %s", record.Avatar)
 	}
 }

@@ -184,3 +184,36 @@ test("built-in groups: the server tokens read as the product's role words", () =
   expect(isSuperAdminGroup("超级管理员")).toBe(true);
   expect(isSuperAdminGroup("tenant-admin")).toBe(false);
 });
+
+test("bot: the default reasoning level and avatar are read, not invented", () => {
+  const bot = parseBot({
+    botId: "reasoning-1",
+    name: "R",
+    profileId: "p-1",
+    modelKind: "text",
+    defaultModel: { providerId: "demo", modelId: "demo-llm" },
+    defaultReasoning: "high",
+    avatar: { kind: "text", text: "K", preset: 0 },
+    harness: { tools: [], context: { instruction: "", permissions: [] } },
+  });
+  expect(bot.defaultReasoning).toBe("high");
+  expect(bot.avatar).toEqual({ kind: "text", text: "K", preset: 0 });
+
+  const image = parseBot({ botId: "b", name: "B", profileId: "p", modelKind: "text", avatar: { kind: "image", fileId: "f-1" } });
+  expect(image.avatar).toEqual({ kind: "image", fileId: "f-1" });
+  const mascot = parseBot({ botId: "b2", name: "B2", profileId: "p", modelKind: "text", avatar: { kind: "mascot", nonce: 0 } });
+  expect(mascot.avatar).toEqual({ kind: "mascot", nonce: 0 });
+
+  // A kind-less or unknown-kind document is not projected as a mark.
+  const broken = parseBot({ botId: "b3", name: "B3", profileId: "p", modelKind: "text", avatar: { kind: "" } });
+  expect(broken.avatar).toBeUndefined();
+  const unknown = parseBot({ botId: "b4", name: "B4", profileId: "p", modelKind: "text", avatar: { kind: "sticker" } });
+  expect(unknown.avatar).toBeUndefined();
+  // An image avatar without a file id has no mark either.
+  const noFile = parseBot({ botId: "b5", name: "B5", profileId: "p", modelKind: "text", avatar: { kind: "image" } });
+  expect(noFile.avatar).toBeUndefined();
+  // Nothing sent means nothing invented.
+  const bare = parseBot({ botId: "b6", name: "B6", profileId: "p", modelKind: "text" });
+  expect(bare.defaultReasoning).toBeUndefined();
+  expect(bare.avatar).toBeUndefined();
+});
