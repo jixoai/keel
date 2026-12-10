@@ -23,7 +23,8 @@ NSH shared-element），MUST NOT 整帧跳变。动画 MUST 只改变 `transform
 ### Requirement: kit 目录内的过渡字面量收编
 
 `web/src/ui/kit` 与 `web/src/screens` 中的交互面 MUST 通过 `useMotion()` 取得
-过渡；本批收编 `keel-motion-batch1/design.md` §D8 列出的 8 处字面量。收编后
+过渡；本批收编 `openspec/changes/archive/2026-12-11-keel-motion-batch1/design.md`
+§D8 列出的 8 处字面量。收编后
 kit 目录内的 `transitionProperty` 字面量 MUST 为零，或在 `design.md` 的豁免表里
 逐条说明理由（例如侧栏 `width` 折叠）。新增字面量 MUST 被门禁拦下。
 

@@ -1,8 +1,8 @@
 # Proposal: keel-motion-batch2
 
 > #149「组件级共享元素动画：随时间持续打磨，每版合并一批」的第 2 批路线。
-> 本 change 只登记范围与验收口径，**不实现**；批次 1 见
-> `keel-motion-batch1`（PR #154 + fix-forward #164）。
+> 本 change 只登记范围与验收口径，**不实现**；批次 1 已归档于
+> `openspec/changes/archive/2026-12-11-keel-motion-batch1`（PR #154 + fix-forward #164）。
 
 ## Why
 
@@ -11,10 +11,11 @@
 
 1. **列表增删/排序与跨元素延续**（任务卡、会话项、成员）：目前没有 FLIP/共享元素，
    增删仍会跳变——这是 #149 路线 2 的第三条，也是唯一完全没碰的组件级项。
-2. **既有手写过渡的收编**：`keel-motion-batch1/design.md` §D8 列出的 8 处
-   `transitionProperty` 字面量（switch、composer-dock、settings-shell、resizable、
-   sidebar、primitives、messages、open-intelligent selection）都不满足
-   `useMotion()` 契约；侧栏的 `width` 过渡还需要先扩 `MotionProperty`。
+2. **既有手写过渡的收编**：`openspec/changes/archive/2026-12-11-keel-motion-batch1/design.md`
+   §D8 列出的 8 处 `transitionProperty` 字面量（switch、composer-dock、
+   settings-shell、resizable、sidebar、primitives、messages、open-intelligent
+   selection）都不满足 `useMotion()` 契约；侧栏的 `width` 过渡还需要先扩
+   `MotionProperty`。
 3. **其余覆盖层与页面级**：Popover / DropdownMenu 开合；首页↔会话、设置二级页的
    跨页延续（#149 路线 3）。`Sheet` 若上游给出 `animation` 入口，也应接到
    `overlayAnimation()`。
@@ -59,4 +60,4 @@
 ## Reference
 
 - #149（长期路线）。
-- `keel-motion-batch1`（本批次 1，含 §D8 债务表）。
+- `openspec/changes/archive/2026-12-11-keel-motion-batch1`（批次 1，含 §D8 债务表）。

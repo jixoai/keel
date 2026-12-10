@@ -5,7 +5,8 @@
 > Sheet / reduced-motion 缺口。
 > 生成：本目录的 `report.html` / `geometry.json` / `screens/` 全部由
 > `web/scripts/motion-batch1-evidence.mjs` 写入，不得手改；本 README 与
-> `openspec/changes/keel-motion-batch1/` 是手写说明（脚本不写它们）。
+> `openspec/changes/archive/2026-12-11-keel-motion-batch1/` 是手写说明
+> （脚本不写它们）。
 > 构建：**before = 批次前的 `cd26376d`**；**after = 本修复分支实际打包的源码提交**。
 > 传输 `?fixture=1`，无真实密钥、无外网。两个构建各自的 bundle 文件名与源码提交
 > 写在 `report.html` / `geometry.json`（`builds` 与 `provenance`）；两个提交都必须
@@ -77,13 +78,13 @@ approval-visible、conversation-clipping/top-veil）已被占用，13698/13699 �
 - **焦点环**：按住已聚焦的 Button/会话行时，`activeStyle` 只覆盖 opacity/transform，
   `focusStyle` 的 `outline` 仍在（`solid 2px`），脚本逐宽度断言。
 - **重复帧**：`screens/` 有 42 张图、25 个不同 sha256（`geometry.json` 的
-  `shot_hashes`）。重复来自终态/跨模式：同宽下对话框的 8 张稳定帧（两构建 ×
-  正常/减弱动态）逐字节相同；任务卡 hover 的 crop 同宽逐字节相同，全帧差异只是
-  队列里的墙钟时间（如 `05:50` → `05:51`）。Sheet 的 1280 四张帧本轮逐字节相同；
-  390 的 `after-sheet-reduced-open-390.png` 与正常动态帧只差列表里时钟 `13:58` →
-  `13:59` 的 7×11px 区域，面板与遮罩区域相同。因此「稳定帧是否相同」不是减弱
-  动态的判据——结论来自逐帧轨迹采样（首帧透明度、原生 `animation`、面板 y 起点），
-  `report.html` 的每个断言都带对应的采样值。
+  `shot_hashes`）。重复来自终态/跨模式：对话框的稳定帧按宽度各 4 张（两构建 ×
+  正常/减弱动态），同宽逐字节相同；任务卡 hover 的 crop 同宽逐字节相同，全帧差异
+  只是队列里的墙钟时间（如 `05:50` → `05:51`）。Sheet 的 1280 四张帧本轮逐字节
+  相同；390 的 `after-sheet-reduced-open-390.png` 与正常动态帧只差列表里时钟
+  `13:58` → `13:59` 的 7×11px 区域，该区域在面板上方，不是 Sheet 面板本身。
+  因此「稳定帧是否相同」不是减弱动态的判据——结论来自逐帧轨迹采样（首帧透明度、
+  原生 `animation`、面板 y 起点），`report.html` 的每个断言都带对应的采样值。
 
 ## 本批结论
 
