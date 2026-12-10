@@ -48,7 +48,7 @@ Fixes: jixoai/keel#132.
 两个 Bot 可以共享一个 Profile/Account（`POST /v1/bots` 接受已有 `profileId`），盲替换会撤销
 另一个 Bot 的授权。授权变更因此要求该 Profile/Account 独占（kind=bot、唯一 Profile、无其他
 Bot 使用同一 Profile），否则 `invalid_arguments` 点名共享的 profile 与 Bot，且不写任何 grant。
-独占判定在写入事务内、无 LIMIT 计数并锁住 Profile 行，任何有界列表都不算证明；完整 Harness
+独占判定在写入事务内、无 LIMIT 计数，并按 account→profile 顺序锁住 Account 与 Profile 行，任何有界列表都不算证明；完整 Harness
 先验证，grant 替换与 Harness 写入同事务提交；调用者 authority 在事务前即时重读。
 
 ### T3 默认值自洽

@@ -80,3 +80,17 @@
       `account.permission.grant`；toolauth requirement 测试。
 - [x] 6.9 回归：affected package tests、`go test -race -p 1 ./...`、`gofmt`/`go vet`、
       `openspec validate --strict`、`check-citations`。
+
+## 7. Closing-review follow-ups（PR #134 P1/P2/P3）
+
+- [x] 7.1 P1 PG revoke：`replaceAccountGrantsPG` 先耗尽并关闭 SELECT 结果集，再执行
+      DELETE/INSERT（pgx `conn busy` 修复）；SQLite 同步同一形状。
+- [x] 7.2 P1 回归：SQLite 与 PG 各有 2 grants→1 的 revoke 测试；owner 工具 PG revoke 测试
+      证明被撤销键消失、保留键与 scope 不变（修复前 PG 测试复现 `conn busy`）。
+- [x] 7.3 P2 `CreateBot` 文档明确 test/legacy-only，生产创建走带锁的 two 个方法。
+- [x] 7.4 P2 账号行锁：替换事务按 account→profile 顺序 `FOR UPDATE`；CreateProfile/
+      UpdateProfile(WithOwner) 对 account `FOR SHARE`（SQLite tenant write tx 已串行）。
+- [x] 7.5 P2 `create_bot` 在 `CreateAccountGrants` 前再次 recheck authority，拒绝时归档刚建 Bot。
+- [x] 7.6 P2 `update_bot` 工具描述修正“省略 permissions 被拒”的矛盾表述。
+- [x] 7.7 P2 PG Bot UPDATE 增加 `profile_id = $old` CAS，避免回滚并发 rebind。
+- [x] 7.8 P3 toolauth 第二键 denial 负对照；spec 限定目录外工具的拒绝仅在 owner 工具。

@@ -6,7 +6,11 @@
 
 任何创建或修复 Bot Harness 的入口（`POST /v1/bots`、`PATCH /v1/bots/{id}`、owner 工具的
 `create_bot`/`update_bot`）MUST 在写入前校验“声明的工具 ⊆ 权限收窄能覆盖的键”。判定 MUST
-由 `internal/botteam` 的共享实现完成，MUST NOT 在各入口重复实现或产生不同语义。
+由 `internal/botteam` 的共享实现完成，MUST NOT 在各入口重复实现或产生不同语义。该校验覆盖
+builtin 工具目录；目录外工具（plugin/media/owner）没有 builtin 键，其运行时键由 toolauth
+在调用时判定。owner 工具在 `permissions` 省略且声明目录外工具时 MUST 拒绝并要求显式
+permissions；HTTP POST/PATCH 不做这种推导，显式权限由调用者提供（MUST NOT 被描述为在所有
+保存面都拒绝目录外工具）。
 
 - 每个 builtin 工具 MUST 展开它的全部 action 键：`read`→`file.read`；
   `write`/`edit`→`file.write`；`bash`→`shell.exec` + `file.write`（checkpoint）；

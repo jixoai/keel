@@ -80,7 +80,7 @@ Profile 也可以指向同一 Account。`update_bot` 的授权替换编辑的是
 可见：拒绝时 `invalid_arguments` 点名共享的 profile/Bot，并提示用 `create_bot` 的独立账号或
 走身份 API。
 
-独占检查 MUST 在写入事务内、无 LIMIT 地计数并锁住 Profile 行（PG `FOR UPDATE`，SQLite
+独占检查 MUST 在写入事务内、无 LIMIT 地计数，并按 account→profile 顺序锁住 Account 与 Profile 行（PG `FOR UPDATE`；Profile 创建/rebind 对 Account `FOR SHARE`，SQLite
 tenant write tx），因为任何有界列表都不能证明独占；一个在扫描之后创建的共享者必须被锁串行化。
 完整的 Harness（含 coherence）先验证，随后 grant 替换与 Bot 文档在同一个事务提交；调用者
 authority 在事务前即时重读，解析与写入之间被撤销的调用必须拒绝。`create_bot` 的 grants 也用
