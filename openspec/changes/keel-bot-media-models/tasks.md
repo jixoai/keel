@@ -1,6 +1,6 @@
 # Tasks: keel-bot-media-models（PR1）
 
-> 基线：`origin/main` @ `cd26376d`。本 PR 只做 PR1（写面 + 存储 + 迁移 + 校验 +
+> 基线：`origin/main` @ `c58832ec`（任务起始于 `cd26376d`，推进中 rebase）。本 PR 只做 PR1（写面 + 存储 + 迁移 + 校验 +
 > provider 删除保护）。PR2–PR4 的任务在本 PR 合入后追加勾选，下面只列 PR1。
 > 门禁：Go 1.27.3；`gofmt -l .` 空；`go vet ./...`；`go test ./...`；改动包 `-race`；
 > `openspec validate keel-bot-media-models --strict`；`node site/scripts/check-citations.mjs`。
@@ -41,16 +41,17 @@
 - [x] 4.1 `botWriteRequest.Media`、`botRecordFrom` 合并（缺省/null 保持，对象整体替换）；
       `botView.Media` 与 `botViewOf` 解码；列表投影同形。
       验证：`TestBotMediaModelsHTTPWriteReadClear`（SQLite + 真实 HTTP：写 → GET 读回 →
-      `""` 清除单家族 → `null` 清除整字段 → 未设置时响应不含 `media`）。
+      `""` 清除单家族 → 再清另一家族后响应不含 `media`；`media: null` 与缺省同为 no-op）。
 - [x] 4.2 CLI `cmd/keel/bot.go`：视图字段与 `bot update` 的单家族合并。
-      验证：`go test ./cmd/keel`（既有 bot CLI 用例通过 + 新增 show 字段断言）。
+      验证：`TestBotCLIMediaModels`（show 打印 + update 带过另一家族）、
+      `TestBotCLIMediaModelHalfRepoint`（显式清空一半即清除该家族，绝不下发半引用）。
 
 ## 5. provider 删除保护
 
 - [x] 5.1 `ProvidersReferencingProvider`（PG UNION + SQLite `json_extract`）扫描
       `defaultModel`/`media.image`/`media.video`，`Field` 分别为三者。
-      验证：`TestProvidersReferencingProviderScansBots` 扩展三字段 + 同 Bot 多字段各一条；
-      SQLite 版 `TestProvidersReferencingMediaModelsSQLite`。
+      验证：`TestProvidersReferencingMediaModels`（SQLite + PG 子测试：三字段各一条、
+      同 Bot 多字段、跨租户不可见；既有 `TestProvidersReferencingProviderScansBots` 保持通过）。
 - [x] 5.2 settings 写面回归：媒体引用使 provider 移除 409，`references[].field = media.image`。
       验证：`TestProviderRemovalRefusedByBotMediaReference`（harnessapi 层）。
 
@@ -66,9 +67,9 @@
 ## 7. 真实链路（本地 SQLite + local-only）
 
 - [x] 7.1 本地起 `keel serve`（临时 `KEEL_HOME`，`auth = "local-only"`，loopback 13758），
-      `KEEL_DEMO_PROVIDER=1` 提供 `demo/demo-image` 与一个 tenant image provider；
-      curl 走 PATCH 写 → GET 读回 → 非法 family / 不存在 / disabled 模型 400 →
-      `""`/`null` 清除。
+      `KEEL_MODELS_CONFIG` 提供 `textgw/text-1`、`imgprov/img-1`、`imgprov/img-off`(disabled)、
+      `vidprov/vid-1`；curl 走 PATCH 写 → GET 读回 → 非法 family / 不存在 / disabled / 半引用 400 →
+      引用内 `""` 清除家族；另验证 settings 移除被引用 provider → 409。
       验证：证据摘要写进 PR（脱敏，仅本地临时 id 与模型 id）。
 - [x] 7.2 进程回收：serve 与任何辅助进程在验收后显式杀掉并核验端口释放。
 
