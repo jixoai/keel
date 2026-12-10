@@ -15,7 +15,7 @@ so a published SHA means something.
 
 | Number | Where | Meaning |
 |---|---|---|
-| product version | `cmd/keel/main.go:31` | the release (`0.13.0`); what `keel version` prints |
+| product version | `cmd/keel/main.go:31` | the release (`0.14.0`); what `keel version` prints |
 | HarnessAPI version | `harnessapi.APIVersion` | the `/v1` contract; a client pins the major and asks `/v1/capabilities` |
 
 The comment above the constant states the separation (`cmd/keel/main.go:29`), and `printVersion`
