@@ -15,7 +15,7 @@
 | `VISUAL-REVIEW-4.md` | 第四轮独立视觉评审（9.0/10，P0 0 条，5 项小修） |
 | `DECISION-2026-11-22.md` | MainAgent 在 Owner 授权下的方向决定 |
 | `opendesign/` | OpenDesign 设计板（`index.html`）、`DESIGN.md`、artifact 元数据；仓库内副本，外部工作区为 `.../Open Design/.../projects/keel-bot-identity-access/` |
-| `motion-evidence/` | 动效批次的脚本生成证据（批次 1：组件级反馈 + Dialog 进入，before/after + reduced-motion，1280/390）；每批一个子目录，读法与复算命令见各子目录 `README.md` |
+| `motion-evidence/` | 动效批次的脚本生成证据（批次 1：组件级按压反馈 + Dialog/AlertDialog 统一入口 + Sheet 原生 motion 的减弱动态；before/after + reduced-motion，1280/390）；每批一个子目录，读法与复算命令见各子目录 `README.md` |
 
 ## 方向摘要
 

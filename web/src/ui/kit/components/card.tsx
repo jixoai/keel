@@ -76,7 +76,11 @@ export function Card(props: {
           ...glassCard(),
           overflow: "hidden",
         },
-        interactive() ? feedback.transition() : null,
+        // A glass card animates opacity only. Its paint carries a
+        // `backdrop-filter`; a transform transition would re-rasterize the
+        // blurred backdrop on every frame, so a caller's transform face (if
+        // any) applies at once and colour/opacity carries the feedback.
+        interactive() ? feedback.transition("opacity") : null,
         props.style ?? null,
       ]}
     >
