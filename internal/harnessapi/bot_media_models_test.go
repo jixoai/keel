@@ -67,11 +67,14 @@ func mediaCatalog() stubCatalog {
 	video.Models = []modelcfg.ModelView{
 		model("vidprov", "vid-1", modelcfg.ProviderTypeVideo, true, true),
 	}
-	// A visible provider whose credential this process cannot resolve. Its
-	// member model still carries enabled/executable=true, so only the
-	// provider-level gate can refuse a reference to it.
+	// A visible provider missing its base URL/credential: the resolver marks it
+	// neither executable nor selectable, while its member model still carries
+	// enabled/executable=true, so only the provider-level gate can refuse a
+	// reference to it. This is the exact state a settings save leaves behind
+	// when a provider is half-configured.
 	dead := provider("deadprov")
 	dead.Executable = false
+	dead.Selectable = false
 	dead.Models = []modelcfg.ModelView{
 		model("deadprov", "dead-1", modelcfg.ProviderTypeImage, true, true),
 	}
@@ -352,6 +355,40 @@ func TestBotMediaModelsHTTPWriteReadClear(t *testing.T) {
 	}
 }
 
+// TestBotMediaModelsCreateWithMedia pins the create path end to end: POST
+// /v1/bots accepts a media document in the same request that mints the
+// identity, validates it against the catalog before any row is written, and
+// the created Bot reads the document back.
+func TestBotMediaModelsCreateWithMedia(t *testing.T) {
+	api, _, tenant, _ := newMediaBotAPI(t, mediaCatalog())
+	recorder := postBot(t, api, tenant, map[string]any{
+		"botId":     "bot-media-create",
+		"name":      "Media Create",
+		"modelKind": "text",
+		"defaultModel": map[string]any{
+			"providerId": "textprov", "modelId": "text-1",
+		},
+		"media": map[string]any{
+			"image": map[string]any{"providerId": "imgprov", "modelId": "img-1"},
+			"video": map[string]any{"providerId": "vidprov", "modelId": "vid-1"},
+		},
+		"account": map[string]any{
+			"username": "media-create-" + tenant.String()[:8], "displayName": "Media Create",
+		},
+		"persona": map[string]any{"name": "Media Create", "instruction": "Be precise."},
+	})
+	if recorder.Code != http.StatusCreated {
+		t.Fatalf("create with media status = %d body=%s", recorder.Code, recorder.Body.String())
+	}
+	media := botMediaOf(t, getBotBody(t, api, tenant, "bot-media-create"))
+	if media["image"]["providerId"] != "imgprov" || media["image"]["modelId"] != "img-1" {
+		t.Fatalf("created image reference = %+v", media["image"])
+	}
+	if media["video"]["providerId"] != "vidprov" || media["video"]["modelId"] != "vid-1" {
+		t.Fatalf("created video reference = %+v", media["video"])
+	}
+}
+
 func TestBotMediaModelsHTTPHalfReferenceRefused(t *testing.T) {
 	api, _, tenant, _ := newMediaBotAPI(t, mediaCatalog())
 	botID := createMediaBot(t, api, tenant, "half")
@@ -541,6 +578,56 @@ func TestBotMediaModelsStoredReferencesDoNotLockUnrelatedUpdates(t *testing.T) {
 // deployment with no model catalog still accepts a shape-valid reference (the
 // run path fails closed later), exactly like validateHarnessTools with a nil
 // ToolExists.
+// TestBotMediaModelsRenameSucceedsAfterModelDisabled is the focused stale-media
+// regression: the stored reference may point at a model settings has since
+// disabled, and a rename-only PATCH must still succeed with the document intact.
+// The stale reference is a run-time fail-closed fact (PR2), not a write lock.
+func TestBotMediaModelsRenameSucceedsAfterModelDisabled(t *testing.T) {
+	api, st, tenant, fa := newMediaBotAPI(t, mediaCatalog())
+	botID := createMediaBot(t, api, tenant, "stale-rename")
+	write := patchBotRaw(t, api, tenant, botID,
+		`{"media": {"image": {"providerId": "imgprov", "modelId": "img-1"}}}`)
+	if write.Code != http.StatusOK {
+		t.Fatalf("write status = %d body=%s", write.Code, write.Body.String())
+	}
+
+	driftedCatalog := mediaCatalog()
+	for providerIndex := range driftedCatalog.providers {
+		if driftedCatalog.providers[providerIndex].ProviderID != "imgprov" {
+			continue
+		}
+		for modelIndex := range driftedCatalog.providers[providerIndex].Models {
+			if driftedCatalog.providers[providerIndex].Models[modelIndex].ModelID == "img-1" {
+				driftedCatalog.providers[providerIndex].Models[modelIndex].Enabled = false
+			}
+		}
+	}
+	drifted := New(Config{Identity: st, Access: fa, Logger: testLogger(), Models: driftedCatalog})
+
+	renamed := patchBotRaw(t, drifted, tenant, botID, `{"name":"Renamed After Disable"}`)
+	if renamed.Code != http.StatusOK {
+		t.Fatalf("rename-only status = %d body=%s (stale media locked an unrelated write)",
+			renamed.Code, renamed.Body.String())
+	}
+	bot := getBotBody(t, drifted, tenant, botID)
+	var name string
+	if err := json.Unmarshal(bot["name"], &name); err != nil || name != "Renamed After Disable" {
+		t.Fatalf("rename did not persist: name=%q err=%v", name, err)
+	}
+	media := botMediaOf(t, bot)
+	if media["image"]["providerId"] != "imgprov" || media["image"]["modelId"] != "img-1" {
+		t.Fatalf("rename disturbed the stale reference: %+v", media["image"])
+	}
+
+	// Naming the disabled family is still refused: only an untouched document
+	// skips catalog re-validation.
+	touched := patchBotRaw(t, drifted, tenant, botID,
+		`{"media": {"image": {"providerId": "imgprov", "modelId": "img-1"}}}`)
+	if touched.Code != http.StatusBadRequest {
+		t.Fatalf("touch disabled status = %d body=%s", touched.Code, touched.Body.String())
+	}
+}
+
 func TestBotMediaModelsShapeOnlyWithoutCatalog(t *testing.T) {
 	api, _, tenant, _ := newMediaBotAPI(t, nil)
 	botID := createMediaBot(t, api, tenant, "noshape")

@@ -320,9 +320,10 @@ var mediaModelFamilies = []struct {
 }
 
 // validateBotMediaModels refuses a media reference the current tenant catalog
-// cannot execute: the provider must be a visible, executable provider (the
-// credential resolved), and the model must exist in it, belong to the family
-// the field names, and be enabled and executable.
+// cannot execute: the provider must be visible, executable and selectable (the
+// credential resolved and the provider would be offered by the picker), and the
+// model must exist in it, belong to the family the field names, and be enabled
+// and executable.
 //
 // Only the families the request supplies are checked (nil means the request
 // did not name media at all). A PATCH that leaves media untouched is not
@@ -330,14 +331,13 @@ var mediaModelFamilies = []struct {
 // write: a stored reference is an execution fact that fails closed at run
 // time, not a reason to refuse a rename or a Harness edit.
 //
-// The check applies the executable gate of the same resolution GET
-// /v1/providers serves, but not the picker's session-selectable filter: a
-// decision model is a capability endpoint that is deliberately not selectable,
-// and a media reference targets a capability, not a chat picker entry. It is
-// the same missing-seam policy as validateHarnessTools — a deployment without
-// the catalog seam keeps shape-only validation (the domain layer already
-// refused a half reference), and the run path fails closed if the
-// configuration disappears later.
+// The selectable gate is provider-level. It deliberately does not require the
+// target model's own session-selectable flag: a decision model is a capability
+// endpoint that is not session-selectable, and a media reference targets a
+// capability, not a chat picker entry. It is the same missing-seam policy as
+// validateHarnessTools — a deployment without the catalog seam keeps shape-only
+// validation (the domain layer already refused a half reference), and the run
+// path fails closed if the configuration disappears later.
 func (s *Server) validateBotMediaModels(media *botteam.MediaModels) error {
 	if media == nil {
 		return nil
@@ -370,11 +370,11 @@ func (s *Server) validateBotMediaModels(media *botteam.MediaModels) error {
 				Message: fmt.Sprintf("model %s/%s is of family %q; the %s model must be a %q model",
 					reference.ProviderID, reference.ModelID, model.ProviderType, entry.field, entry.family),
 			})
-		case !provider.Executable:
+		case !provider.Executable || !provider.Selectable:
 			fields = append(fields, botteam.FieldError{
 				Field: entry.field,
 				Code:  botteam.CodeModelNotExecutable,
-				Message: fmt.Sprintf("provider %s is not executable; model %s/%s cannot run",
+				Message: fmt.Sprintf("provider %s is not executable/selectable; model %s/%s cannot run",
 					reference.ProviderID, reference.ProviderID, reference.ModelID),
 			})
 		case !model.Enabled || !model.Executable:
