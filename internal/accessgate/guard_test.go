@@ -10,6 +10,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/accessgate"
+	"github.com/jixoai/keel/internal/harnessapi"
+	"github.com/jixoai/keel/internal/kernel"
+	"github.com/jixoai/keel/internal/tasklog"
 )
 
 type call struct {
@@ -261,6 +264,104 @@ func TestTaskPanelRoutesAreDeclared(t *testing.T) {
 		"GET /v1/sessions/{id}/deliverables",
 	}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestTaskWriteRoutesUseTaskWriteOnTheSession pins the keel#54 route family: a
+// human card write is authorized by task.write with the session from the path,
+// not by session.write. It also pins that the four routes exist in the matrix
+// (an undeclared route is a serve boot failure).
+func TestTaskWriteRoutesUseTaskWriteOnTheSession(t *testing.T) {
+	if err := accessgate.CheckRoutes([]string{
+		"POST /v1/sessions/{id}/tasks",
+		"PATCH /v1/sessions/{id}/tasks/{taskId}",
+		"POST /v1/sessions/{id}/tasks/{taskId}/close",
+		"POST /v1/sessions/{id}/tasks/{taskId}/notes",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	tenant, principal := tenantPrincipal()
+	sessionID, taskID := uuid.New(), uuid.New()
+	allow := &fakeSeam{principal: principal, allowKeys: map[string]bool{access.KeyTaskWrite: true}}
+	handler := newGate(allow)
+	for _, probe := range []struct {
+		method string
+		path   string
+	}{
+		{http.MethodPost, "/v1/sessions/" + sessionID.String() + "/tasks"},
+		{http.MethodPatch, "/v1/sessions/" + sessionID.String() + "/tasks/" + taskID.String()},
+		{http.MethodPost, "/v1/sessions/" + sessionID.String() + "/tasks/" + taskID.String() + "/close"},
+		{http.MethodPost, "/v1/sessions/" + sessionID.String() + "/tasks/" + taskID.String() + "/notes"},
+	} {
+		allow.calls = nil
+		if rec := do(t, handler, probe.method, probe.path, tenant, nil); rec.Code != http.StatusOK {
+			t.Fatalf("%s %s = %d, want 200", probe.method, probe.path, rec.Code)
+		}
+		if len(allow.calls) != 1 {
+			t.Fatalf("%s %s decisions = %+v", probe.method, probe.path, allow.calls)
+		}
+		call := allow.calls[0]
+		if call.key != access.KeyTaskWrite || call.resource.Type != "session" ||
+			call.resource.ID != sessionID.String() || call.resource.TenantID != tenant {
+			t.Fatalf("%s %s decision = %+v", probe.method, probe.path, call)
+		}
+	}
+
+	// session.write alone is not enough: task.write is a separate grant.
+	denied := &fakeSeam{principal: principal, allowKeys: map[string]bool{access.KeySessionWrite: true}}
+	rec := do(t, newGate(denied), http.MethodPost, "/v1/sessions/"+sessionID.String()+"/tasks", tenant, nil)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("session.write-only create = %d, want 403", rec.Code)
+	}
+	var body map[string]any
+	_ = json.Unmarshal(rec.Body.Bytes(), &body)
+	if body["requiredKey"] != access.KeyTaskWrite {
+		t.Fatalf("denial body = %v", body)
+	}
+}
+
+// taskWriterStub satisfies harnessapi.TaskWriter for the gate composition test.
+// The gate test only reaches the handler's session boundary, so no method is
+// called; a panic would prove the test reached further than intended.
+type taskWriterStub struct{}
+
+func (taskWriterStub) Create(context.Context, kernel.Scope, tasklog.CreateInput, string) (tasklog.Card, error) {
+	panic("taskWriterStub.Create must not be called")
+}
+func (taskWriterStub) Update(context.Context, kernel.Scope, uuid.UUID, tasklog.UpdateInput, string) (tasklog.Card, error) {
+	panic("taskWriterStub.Update must not be called")
+}
+func (taskWriterStub) Close(context.Context, kernel.Scope, uuid.UUID, string, string) (tasklog.Card, error) {
+	panic("taskWriterStub.Close must not be called")
+}
+func (taskWriterStub) Note(context.Context, kernel.Scope, uuid.UUID, string, string) (tasklog.Event, error) {
+	panic("taskWriterStub.Note must not be called")
+}
+
+// TestTaskWriteGateAllowsButHandlerAnswers404ForForeignSession composes the
+// real gate and the real product handler: task.write on the path session is
+// allowed, and the handler then answers 404 because the session does not exist
+// for this tenant. This pins the 403 (no key) / 404 (permitted but foreign)
+// split the spec states.
+func TestTaskWriteGateAllowsButHandlerAnswers404ForForeignSession(t *testing.T) {
+	tenant, principal := tenantPrincipal()
+	sessionID := uuid.New()
+	seam := &fakeSeam{principal: principal, allowKeys: map[string]bool{access.KeyTaskWrite: true}}
+	api := harnessapi.New(harnessapi.Config{
+		TaskWrites: taskWriterStub{},
+		SessionExists: func(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+			return false, nil
+		},
+	})
+	handler := accessgate.New(seam, api, nil)
+	rec := do(t, handler, http.MethodPost, "/v1/sessions/"+sessionID.String()+"/tasks", tenant, nil)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("permitted foreign session = %d, want 404", rec.Code)
+	}
+	if len(seam.calls) != 1 || seam.calls[0].key != access.KeyTaskWrite ||
+		seam.calls[0].resource.Type != "session" || seam.calls[0].resource.ID != sessionID.String() {
+		t.Fatalf("gate decision = %+v", seam.calls)
 	}
 }
 

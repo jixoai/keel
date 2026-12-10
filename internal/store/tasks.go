@@ -634,14 +634,16 @@ func (s *Store) UpsertTaskCardRow(ctx context.Context, row TaskCardRow) error {
 		                         origin, origin_seq, created_seq, updated_seq, closed_seq)
 		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
 		 ON CONFLICT (tenant_id, session_id, task_id) DO UPDATE SET
-		   parent_task_id = COALESCE(EXCLUDED.parent_task_id, task_cards.parent_task_id),
+		   parent_task_id = CASE WHEN EXCLUDED.updated_seq >= task_cards.updated_seq
+		                         THEN COALESCE(EXCLUDED.parent_task_id, task_cards.parent_task_id)
+		                         ELSE task_cards.parent_task_id END,
 		   title          = CASE WHEN EXCLUDED.updated_seq >= task_cards.updated_seq THEN EXCLUDED.title ELSE task_cards.title END,
 		   status         = CASE WHEN EXCLUDED.updated_seq >= task_cards.updated_seq THEN EXCLUDED.status ELSE task_cards.status END,
 		   origin_seq     = CASE WHEN EXCLUDED.updated_seq >= task_cards.updated_seq THEN EXCLUDED.origin_seq ELSE task_cards.origin_seq END,
 		   created_seq    = CASE WHEN EXCLUDED.created_seq > 0 AND task_cards.created_seq = 0 THEN EXCLUDED.created_seq ELSE task_cards.created_seq END,
 		   updated_seq    = GREATEST(task_cards.updated_seq, EXCLUDED.updated_seq),
 		   closed_seq     = GREATEST(task_cards.closed_seq, EXCLUDED.closed_seq),
-		   updated_at     = now()`,
+		   updated_at     = CASE WHEN EXCLUDED.updated_seq >= task_cards.updated_seq THEN now() ELSE task_cards.updated_at END`,
 		row.TenantID, row.SessionID, row.TaskID, row.ParentTaskID, row.Title, row.Status,
 		row.Origin, row.OriginSeq, row.CreatedSeq, row.UpdatedSeq, row.ClosedSeq)
 	if err != nil {
