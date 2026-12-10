@@ -1389,6 +1389,13 @@ CREATE INDEX IF NOT EXISTS bots_by_profile ON bots (tenant_id, profile_id);
 ALTER TABLE bots ADD COLUMN IF NOT EXISTS default_reasoning text NOT NULL DEFAULT '';
 ALTER TABLE bots ADD COLUMN IF NOT EXISTS avatar jsonb;
 
+-- Bot media model references (change keel-bot-media-models, jixoai/keel#133
+-- PR1): one optional {providerId, modelId} per media family, owned by
+-- internal/botteam the same way default_model/harness are. '{}' means the Bot
+-- declares none, which keeps every pre-media row byte-equivalent. The ALTER is
+-- idempotent so an existing database converges on every boot.
+ALTER TABLE bots ADD COLUMN IF NOT EXISTS media_models jsonb NOT NULL DEFAULT '{}'::jsonb;
+
 -- A TeamBot is Mission + Roster. It is a resource, not a permission subject:
 -- no account_id, no profile_id, no model_kind, no session ownership (L12).
 -- revision/content_hash are the optimistic guard and change identity derived by

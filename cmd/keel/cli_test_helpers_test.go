@@ -340,3 +340,16 @@ func (f *fakeProductAPI) lastRequest(t *testing.T, method, path string) recorded
 	t.Fatalf("no %s %s request recorded (requests: %+v)", method, path, f.requests)
 	return recordedRequest{}
 }
+
+// countRequests reports how many requests the CLI sent for one method/path.
+func (f *fakeProductAPI) countRequests(method, path string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	count := 0
+	for _, request := range f.requests {
+		if request.Method == method && request.Path == path {
+			count++
+		}
+	}
+	return count
+}

@@ -83,7 +83,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       20,
+	version:       21,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -106,6 +106,7 @@ var tenantSpec = schemaSpec{
 		{version: 18, statements: tenantSchemaV18},
 		{version: 19, statements: tenantSchemaV19},
 		{version: 20, statements: tenantSchemaV20},
+		{version: 21, statements: tenantSchemaV21},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -1837,4 +1838,23 @@ var tenantSchemaV20 = []string{
 	`ALTER TABLE bots ADD COLUMN default_reasoning TEXT NOT NULL DEFAULT ''`,
 
 	`ALTER TABLE bots ADD COLUMN avatar TEXT`,
+}
+
+// tenantSchemaV21 adds the Bot media model document (change
+// keel-bot-media-models, jixoai/keel#133 PR1): one optional
+// {providerId, modelId} per media family, owned by internal/botteam exactly as
+// default_model is.
+//
+// It mirrors PostgreSQL field for field (internal/store/schema.sql:
+// `ALTER TABLE bots ADD COLUMN IF NOT EXISTS media_models jsonb NOT NULL
+// DEFAULT '{}'::jsonb`). SQLite has no jsonb and no IF NOT EXISTS on ADD
+// COLUMN, so the column is TEXT NOT NULL DEFAULT '{}': every v20 row reads the
+// empty document, which is the "declares no media model" fact, and the store's
+// scanner hands it back as json.RawMessage untouched.
+//
+// This is an append-only migration: v1-v20 are untouched. A v20 file keeps
+// every bots row and value, including default_reasoning and avatar; the new
+// column is the only change.
+var tenantSchemaV21 = []string{
+	`ALTER TABLE bots ADD COLUMN media_models TEXT NOT NULL DEFAULT '{}'`,
 }

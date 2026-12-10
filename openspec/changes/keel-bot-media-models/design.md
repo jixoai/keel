@@ -1,0 +1,152 @@
+# Design: keel-bot-media-models（PR1）
+
+> 只记录本 PR 的取舍与实现落点。运行时解析（PR2）、视频 job（PR3）与 artifact 读回
+> （PR4）的设计在各自 PR 的提交说明里补，不预先写死本规格之外的形状。
+
+## 1. 领域形状
+
+```go
+// internal/botteam
+type ModelRef struct { ProviderID string; ModelID string }   // 既有
+type MediaModels struct {
+    Image ModelRef `json:"image,omitzero"`
+    Video ModelRef `json:"video,omitzero"`
+}
+type Bot struct {
+    ...
+    MediaModels MediaModels `json:"media,omitzero"`
+}
+```
+
+- `ModelRef` 已有 `Complete()`；新增 `IsZero()`（两半都空）让 `omitzero` 在序列化与
+  解码两侧都成立：未设置时 `media`/`image`/`video` 不出现在 JSON，旧客户端看到的响应
+  与今天逐字节一致。
+- `Bot.Normalized()` 修剪两组 provider/model 文本（与 `defaultModel` 同一规则）。
+- `validateBot` 对每个家族复用 `defaultModel` 的完整性规则：一半引用 = `incomplete_model`，
+  字段路径 `media.image` / `media.video`。**形状校验只在领域包**
+  （`ModelKind`/`ModelRef` 都这么说）；目录校验在 HTTP 边（见 §3）。
+
+## 2. 存储
+
+### PostgreSQL
+
+`internal/store/schema.sql` 追加幂等 ALTER（与全文件风格一致，boot 时随 advisory lock
+重放）：
+
+```sql
+ALTER TABLE bots ADD COLUMN IF NOT EXISTS media_models jsonb NOT NULL DEFAULT '{}'::jsonb;
+```
+
+`bots.go` 的 4 条 INSERT/RETURNING、2 条 SELECT 列表与 2 条 UPDATE 增加
+`media_models`；`BotRecord.MediaModels json.RawMessage`（空值在 `validateBotRecord`
+里按 `{}` 默认，未知/非法 JSON 与 `default_model` 同一条拒绝路径）。`bot_grants.go` 的
+`updateBotRecordPG` 同步（否则授权替换会丢媒体引用）。
+
+### SQLite（append-only v21）
+
+`internal/store/sqliteadapter/schema.go`：
+
+```go
+{version: 21, statements: tenantSchemaV21}
+```
+
+```sql
+ALTER TABLE bots ADD COLUMN media_models TEXT NOT NULL DEFAULT '{}'
+```
+
+- 不能改写 v11 的 `CREATE TABLE bots`（append-only 规则 + 已发布文件的 checksum 校验）。
+- v20 已由 #136（`default_reasoning`/`avatar`）占用且不可改写；本 PR 的媒体列追加为 v21。
+- 迁移 `tenantSpec.version` 20 → 21；`sqliteadapter` 的 v20→v21 升级测试按既有
+  `schema_v18_test.go` 结构新增（`schema_v21_test.go`）。
+- `sqlite_identity.go`：`botColumns` 常量加列、`scanBotSQLiteProfile` 多扫一列、
+  create/update/RETURNING 六个语句同步；`sqlite_bot_grants.go` 的 UPDATE 同步。
+
+### 记录默认值
+
+`validateBotRecord` 把 nil/空 `MediaModels` 归一为 `{}` 的 `json.RawMessage`，两套后端
+写同一字节形状（`{}` 而非 NULL），读回扫描不会因列 NULL 失败；SQLite 的
+`NOT NULL DEFAULT '{}'` 与 PG 的 `NOT NULL DEFAULT '{}'::jsonb` 对齐。它同时拒绝非对象
+文档：JSON `null` 虽是合法 JSON，却会让 `media_models->'image'` 之类的路径查询返回
+SQL NULL，从而绕过 provider 删除保护；数组/标量同理拒绝。
+
+## 3. HTTP 写面与校验
+
+- `botWriteRequest` 增加 `Media *botteam.MediaModels`。
+- 合并规则写在 `botRecordFrom`，采用与 `defaultModel` 一致的对象整体替换：`Media == nil`
+  → 保持 `existing.MediaModels`；对象 → `json.Marshal` 后整体替换。`null` 在 Go 的指针
+  解码里与缺省同义（`media: null` = 保持不变，与 `defaultModel` 同一契约）。对象中未
+  出现的家族随替换被清除；`{}` = 清空整字段（两个家族都回到未设置）。某家族给
+  `{providerId:"", modelId:""}` 是显式清除；半引用 = `incomplete_model` 400。要清一个
+  家族而保留另一个，请求 MUST 在同一对象中给出另一个家族的完整引用；CLI 的
+  `bot update` 从当前文档携带该家族。
+- 目录校验新增 `s.cfg.Models`/`s.catalog()` 读取：
+
+```go
+// validateBotMediaModels 是媒体引用的目录校验。
+// nil = 请求未触碰 media（不校验存量引用）；catalog == nil → 只做形状校验。
+func (s *Server) validateBotMediaModels(media *botteam.MediaModels) error
+```
+
+规则：引用所在 provider 必须可见、`Executable` 且 `Selectable`（凭据已解析、picker
+会展示），模型必须存在、`ProviderType` 等于家族、`Enabled && Executable`。错误用
+`botteam.ValidationError` + `FieldError{Field: "media.image"|"media.video"}`，HTTP 侧
+沿用 `writeValidationError`（400 + `fields`）。POST 与 PATCH 两条路径调用同一个函数，
+且都在写库之前。
+
+- 校验范围是请求实际写入的家族，而不是合并后的完整文档。PATCH 缺省 `media`（或 `null`）
+  时不重新校验已存引用：settings 变更可以让一个存量引用失效，运行期 fail-closed 是 PR2
+  的事实，但不能因此锁死改名、Harness、`defaultModel` 或归档写入。请求触碰失效家族时
+  仍然 400；`{}` 清除后再写合法引用是修复路径。`validateBot` 对合并文档的形状校验也
+  只覆盖请求触碰的文档（存量引用原样写回，不重新做形状判定）。
+- 读取：`botView` 增加 `Media botteam.MediaModels \`json:"media,omitzero"\``，`botViewOf`
+  解码 `record.MediaModels`（坏 JSON 按空，与 `defaultModel` 的 best-effort 一致）。
+- CLI：`botView` 镜像字段并同样使用 `omitzero`（未设置时 `show`/`list --json` 都不出现
+  `media`，与 HTTP 响应一致）。`mergeMediaBody` 由 create/update 共用：update 从 `current`
+  携带未命名家族和缺失的半引用；create 以零文档调用，无法补全的半引用在本地报
+  `incomplete_model` usage error（点名两个 flag，exit 2），绝不静默清除或下发半引用。
+  显式清空一半仍清整个家族。
+
+## 4. provider 删除保护
+
+`ProvidersReferencingProvider` 在一条查询里做三次命中并标出字段（PG）：
+
+```sql
+SELECT 'bot', bot_id, name, 'defaultModel' FROM bots
+ WHERE tenant_id = $1 AND (default_model->>'providerId') = $2
+UNION ALL
+SELECT 'bot', bot_id, name, 'media.image' FROM bots
+ WHERE tenant_id = $1 AND (media_models->'image'->>'providerId') = $2
+UNION ALL
+SELECT 'bot', bot_id, name, 'media.video' FROM bots
+ WHERE tenant_id = $1 AND (media_models->'video'->>'providerId') = $2
+ORDER BY 1, 2, 4
+```
+
+SQLite 用 `json_extract(media_models, '$.image.providerId')` 等价实现。同一 Bot 命中两次
+就返回两条记录（`Field` 不同），`ProviderReference` 的结构与调用方（settings 409）不变。
+不新增索引：`bots` 表规模按租户有界，且 settings 写入是低频操作；增加表达式索引在 PG/SQLite
+两侧都要维护，本 PR 不做。
+
+引用保护只在 **PUT** `/v1/settings/models` 上运行。**DELETE** `/v1/settings/models` 是
+「重置为部署文档」，会清空租户覆盖；回退后的部署文档是否仍包含被引用的 provider 由部署
+侧决定，本 PR 不把保护扩展到 reset（它需要先解析回退文档；运行期仍按 PR2 的引用解析
+fail-closed）。这一缺口记录在 tasks 的残余风险里，不假装 DELETE 也被保护。
+
+## 5. 不做的部分（PR2–PR4 的边界）
+
+- 不改 `mediawiring.chooseModel`：`media` 引用**尚未**参与运行时选择；本 PR 后写入一个
+  引用不会改变任何一次生成用到的模型。PR2 引入 `MediaSelection` context + route map。
+- 不改视频 wire（同步 `POST /videos/generations`）：PR3。
+- 不新增 `GET /v1/sessions/{id}/artifacts/{sha256:...}`：PR4。
+- 不在本 PR 写 UI（web BFF 是 omni-v2 侧的 `omni-v2-media-generation`）。
+
+## 6. 迁移版本顺序（已落地）
+
+#136（`keel-bot-reasoning-avatar`）已合入 main，占用 SQLite tenant v20
+（`default_reasoning`/`avatar`）。本 PR rebase 到该 main，把媒体列追加为
+`tenantSchemaV21` + `tenantSpec.version = 21`，测试为 `schema_v21_test.go` 的
+v20 → v21 升级（种子 `tenantSpec.migrations[:20]`、`PRAGMA user_version = 20`、
+checksum 取 `migrations[20]`），断言 v20 行的 `default_reasoning`/`avatar` 原样保留、
+`media_models` 读为 `{}`。v20 的 DDL 与 checksum 未改。`schema_v20_test.go` 仍是
+#136 的 v19 → v20 测试，两文件/函数不同名。`schema.sql` 行号因两侧追加而漂移，citations
+lock 用 `check-citations.mjs --update` 重算，禁止手改。

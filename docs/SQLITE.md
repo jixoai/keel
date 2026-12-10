@@ -958,6 +958,7 @@ the durable audit row, restart and re-read the disabled state).
 | handoff audit, notifications, approvals | yes | yes (control/tenant files) |
 | identity/accounts/bots/roles/grants/auth sessions | yes | yes (tenant file) |
 | Bot default thinking level + avatar fact | yes (`bots.default_reasoning`, `bots.avatar`) | yes (tenant file v20, same columns) |
+| Bot media model facts | yes (`bots.media_models` jsonb) | yes (tenant file v21, `media_models` TEXT default `'{}'`) |
 | plugin platform state/config/dependency | yes | yes (tenant file v4) |
 | durable plugin action tasks | yes | yes (tenant file v15; `BEGIN IMMEDIATE` claim) |
 | plugin inventory + lifecycle audit | yes | yes (control file v4) |
@@ -1011,7 +1012,7 @@ The default desktop product flow no longer has an unsupported surface: the
 transcript reads, command invocation state machine and execution, trigger
 catch-up cursor, subagent-link and external-session projections, supervisor
 event-JSON counters, checkpoint pruning, the in-flight compaction-task ledger
-and `AddRefTx` are all tenant-file implementations (tenant schemas v10/v17/v18/v19/v20
+and `AddRefTx` are all tenant-file implementations (tenant schemas v10/v17/v18/v19/v20/v21
 and the store's `sqlite_capability_matrix.go`). What remains is deliberate:
 
 - **Engine facts SQLite does not have.** Operator-scoped (RLS bypass)

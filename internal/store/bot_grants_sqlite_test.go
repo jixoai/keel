@@ -79,14 +79,26 @@ func TestSQLiteUpdateBotWithGrantReplacementIsAtomic(t *testing.T) {
 	}
 
 	newHarness := `{"tools":["read","write"],"context":{"permissions":["file.read","file.write"]}}`
+	record := botGrantsRecord(tenant, bot.ID, bot.ProfileID, newHarness)
+	record.MediaModels = json.RawMessage(`{"image":{"providerId":"imgprov","modelId":"img-1"}}`)
 	updated, replacement, err := st.UpdateBotWithGrantReplacement(ctx,
-		botGrantsRecord(tenant, bot.ID, bot.ProfileID, newHarness), false, account.ID,
+		record, false, account.ID,
 		[]GrantKeyScope{{Key: "file.read", Scope: "tenant"}, {Key: "file.write", Scope: "tenant"}}, account.ID)
 	if err != nil {
 		t.Fatalf("replacement: %v", err)
 	}
 	if string(updated.Harness) != newHarness {
 		t.Fatalf("harness = %s, want %s", updated.Harness, newHarness)
+	}
+	if string(updated.MediaModels) != string(record.MediaModels) {
+		t.Fatalf("media after grant replacement = %s, want %s", updated.MediaModels, record.MediaModels)
+	}
+	stored, err := st.GetBot(ctx, tenant, bot.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(stored.MediaModels) != string(record.MediaModels) {
+		t.Fatalf("stored media after grant replacement = %s, want %s", stored.MediaModels, record.MediaModels)
 	}
 	if len(replacement.Granted) != 1 || replacement.Granted[0].Key != "file.write" || len(replacement.Revoked) != 0 {
 		t.Fatalf("replacement diff = %+v", replacement)
@@ -117,7 +129,7 @@ func TestSQLiteUpdateBotWithGrantReplacementIsAtomic(t *testing.T) {
 	if got := permissionKeys(t, st, tenant, account.ID); len(got) != 2 {
 		t.Fatalf("grants after refusal = %v, want the original two", got)
 	}
-	stored, err := st.GetBot(ctx, tenant, bot.ID)
+	stored, err = st.GetBot(ctx, tenant, bot.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,665 @@
+{
+  "change": "keel-bot-media-models",
+  "issue": "jixoai/keel#133",
+  "scope": "PR1 write surface only (no runtime routing)",
+  "capturedAt": "2026-12-10T21:18:43.794Z",
+  "server": {
+    "addr": "127.0.0.1:13758",
+    "auth": "local-only",
+    "storage": "sqlite tenant file"
+  },
+  "catalog": {
+    "text": "textgw/text-1",
+    "image": "imgprov/img-1",
+    "disabledImage": "imgprov/img-off",
+    "video": "vidprov/vid-1"
+  },
+  "semantics": {
+    "omittedOrNull": "unchanged",
+    "object": "whole-document replacement; families not present are cleared",
+    "emptyObject": "clears both families; distinct from an omitted field",
+    "emptyReference": "clears that family when the replacement names it",
+    "halfReference": "400 incomplete_model; no row written",
+    "catalogScope": "only families the request names are validated"
+  },
+  "steps": [
+    {
+      "label": "create without media",
+      "request": {
+        "method": "POST",
+        "path": "/v1/bots",
+        "body": {
+          "botId": "live-media-1",
+          "name": "Media One",
+          "modelKind": "text",
+          "defaultModel": {
+            "providerId": "textgw",
+            "modelId": "text-1"
+          },
+          "account": {
+            "username": "live-media-owner",
+            "displayName": "Media Owner"
+          },
+          "persona": {
+            "name": "Media Owner",
+            "instruction": "Be precise."
+          }
+        }
+      },
+      "status": 201,
+      "response": {
+        "botId": "live-media-1",
+        "mediaPresent": false
+      }
+    },
+    {
+      "label": "write both families",
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/bots/live-media-1",
+        "body": {
+          "media": {
+            "image": {
+              "providerId": "imgprov",
+              "modelId": "img-1"
+            },
+            "video": {
+              "providerId": "vidprov",
+              "modelId": "vid-1"
+            }
+          }
+        }
+      },
+      "status": 200,
+      "response": {
+        "botId": "live-media-1",
+        "mediaPresent": true,
+        "media": {
+          "image": {
+            "providerId": "imgprov",
+            "modelId": "img-1"
+          },
+          "video": {
+            "providerId": "vidprov",
+            "modelId": "vid-1"
+          }
+        }
+      }
+    },
+    {
+      "label": "read back",
+      "request": {
+        "method": "GET",
+        "path": "/v1/bots/live-media-1"
+      },
+      "status": 200,
+      "response": {
+        "botId": "live-media-1",
+        "mediaPresent": true,
+        "media": {
+          "image": {
+            "providerId": "imgprov",
+            "modelId": "img-1"
+          },
+          "video": {
+            "providerId": "vidprov",
+            "modelId": "vid-1"
+          }
+        }
+      }
+    },
+    {
+      "label": "list projection",
+      "request": {
+        "method": "GET",
+        "path": "/v1/bots"
+      },
+      "status": 200,
+      "response": {
+        "botFound": true,
+        "mediaPresent": true,
+        "media": {
+          "image": {
+            "providerId": "imgprov",
+            "modelId": "img-1"
+          },
+          "video": {
+            "providerId": "vidprov",
+            "modelId": "vid-1"
+          }
+        }
+      }
+    },
+    {
+      "label": "replace with only image clears video",
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/bots/live-media-1",
+        "body": {
+          "media": {
+            "image": {
+              "providerId": "imgprov",
+              "modelId": "img-1"
+            }
+          }
+        }
+      },
+      "status": 200,
+      "response": {
+        "botId": "live-media-1",
+        "mediaPresent": true,
+        "media": {
+          "image": {
+            "providerId": "imgprov",
+            "modelId": "img-1"
+          }
+        }
+      }
+    },
+    {
+      "label": "restore both",
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/bots/live-media-1",
+        "body": {
+          "media": {
+            "image": {
+              "providerId": "imgprov",
+              "modelId": "img-1"
+            },
+            "video": {
+              "providerId": "vidprov",
+              "modelId": "vid-1"
+            }
+          }
+        }
+      },
+      "status": 200,
+      "response": {
+        "botId": "live-media-1",
+        "mediaPresent": true,
+        "media": {
+          "image": {
+            "providerId": "imgprov",
+            "modelId": "img-1"
+          },
+          "video": {
+            "providerId": "vidprov",
+            "modelId": "vid-1"
+          }
+        }
+      }
+    },
+    {
+      "label": "media null is unchanged",
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/bots/live-media-1",
+        "body": {
+          "media": null
+        }
+      },
+      "status": 200,
+      "response": {
+        "botId": "live-media-1",
+        "mediaPresent": true,
+        "media": {
+          "image": {
+            "providerId": "imgprov",
+            "modelId": "img-1"
+          },
+          "video": {
+            "providerId": "vidprov",
+            "modelId": "vid-1"
+          }
+        }
+      }
+    },
+    {
+      "label": "clear image while keeping video (both named)",
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/bots/live-media-1",
+        "body": {
+          "media": {
+            "image": {
+              "providerId": "",
+              "modelId": ""
+            },
+            "video": {
+              "providerId": "vidprov",
+              "modelId": "vid-1"
+            }
+          }
+        }
+      },
+      "status": 200,
+      "response": {
+        "botId": "live-media-1",
+        "mediaPresent": true,
+        "media": {
+          "video": {
+            "providerId": "vidprov",
+            "modelId": "vid-1"
+          }
+        }
+      }
+    },
+    {
+      "label": "restore both again",
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/bots/live-media-1",
+        "body": {
+          "media": {
+            "image": {
+              "providerId": "imgprov",
+              "modelId": "img-1"
+            },
+            "video": {
+              "providerId": "vidprov",
+              "modelId": "vid-1"
+            }
+          }
+        }
+      },
+      "status": 200,
+      "response": {
+        "botId": "live-media-1",
+        "mediaPresent": true,
+        "media": {
+          "image": {
+            "providerId": "imgprov",
+            "modelId": "img-1"
+          },
+          "video": {
+            "providerId": "vidprov",
+            "modelId": "vid-1"
+          }
+        }
+      }
+    },
+    {
+      "label": "single-family empty object clears the whole document",
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/bots/live-media-1",
+        "body": {
+          "media": {
+            "image": {
+              "providerId": "",
+              "modelId": ""
+            }
+          }
+        }
+      },
+      "status": 200,
+      "response": {
+        "botId": "live-media-1",
+        "mediaPresent": false
+      }
+    },
+    {
+      "label": "restore for the empty-object case",
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/bots/live-media-1",
+        "body": {
+          "media": {
+            "image": {
+              "providerId": "imgprov",
+              "modelId": "img-1"
+            },
+            "video": {
+              "providerId": "vidprov",
+              "modelId": "vid-1"
+            }
+          }
+        }
+      },
+      "status": 200,
+      "response": {
+        "botId": "live-media-1",
+        "mediaPresent": true,
+        "media": {
+          "image": {
+            "providerId": "imgprov",
+            "modelId": "img-1"
+          },
+          "video": {
+            "providerId": "vidprov",
+            "modelId": "vid-1"
+          }
+        }
+      }
+    },
+    {
+      "label": "empty object clears the whole field",
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/bots/live-media-1",
+        "body": {
+          "media": {}
+        }
+      },
+      "status": 200,
+      "response": {
+        "botId": "live-media-1",
+        "mediaPresent": false
+      }
+    },
+    {
+      "label": "wrong family refused",
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/bots/live-media-1",
+        "body": {
+          "media": {
+            "image": {
+              "providerId": "textgw",
+              "modelId": "text-1"
+            }
+          }
+        }
+      },
+      "status": 400,
+      "response": {
+        "code": "invalid_request",
+        "fields": [
+          {
+            "field": "media.image",
+            "code": "invalid_model_family"
+          }
+        ]
+      }
+    },
+    {
+      "label": "unknown model refused",
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/bots/live-media-1",
+        "body": {
+          "media": {
+            "video": {
+              "providerId": "vidprov",
+              "modelId": "vid-404"
+            }
+          }
+        }
+      },
+      "status": 400,
+      "response": {
+        "code": "invalid_request",
+        "fields": [
+          {
+            "field": "media.video",
+            "code": "missing_model"
+          }
+        ]
+      }
+    },
+    {
+      "label": "disabled model refused",
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/bots/live-media-1",
+        "body": {
+          "media": {
+            "image": {
+              "providerId": "imgprov",
+              "modelId": "img-off"
+            }
+          }
+        }
+      },
+      "status": 400,
+      "response": {
+        "code": "invalid_request",
+        "fields": [
+          {
+            "field": "media.image",
+            "code": "model_not_executable"
+          }
+        ]
+      }
+    },
+    {
+      "label": "half reference refused",
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/bots/live-media-1",
+        "body": {
+          "media": {
+            "image": {
+              "providerId": "imgprov"
+            }
+          }
+        }
+      },
+      "status": 400,
+      "response": {
+        "code": "invalid_request",
+        "fields": [
+          {
+            "field": "media.image",
+            "code": "incomplete_model"
+          }
+        ]
+      }
+    },
+    {
+      "label": "document unchanged after refusals",
+      "request": {
+        "method": "GET",
+        "path": "/v1/bots/live-media-1"
+      },
+      "status": 200,
+      "response": {
+        "botId": "live-media-1",
+        "mediaPresent": false
+      }
+    },
+    {
+      "label": "write image for the provider-removal check",
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/bots/live-media-1",
+        "body": {
+          "media": {
+            "image": {
+              "providerId": "imgprov",
+              "modelId": "img-1"
+            }
+          }
+        }
+      },
+      "status": 200,
+      "response": {
+        "botId": "live-media-1",
+        "mediaPresent": true,
+        "media": {
+          "image": {
+            "providerId": "imgprov",
+            "modelId": "img-1"
+          }
+        }
+      }
+    },
+    {
+      "label": "PUT settings removing the referenced provider",
+      "request": {
+        "method": "PUT",
+        "path": "/v1/settings/models",
+        "body": {
+          "schemaVersion": 1,
+          "providers": [
+            {
+              "id": "textgw",
+              "name": "Text GW",
+              "type": "llm",
+              "api": {
+                "type": "demo",
+                "baseUrl": ""
+              },
+              "access": {
+                "type": "none"
+              },
+              "modelIds": [
+                "text-1"
+              ],
+              "visibility": "visible"
+            },
+            {
+              "id": "vidprov",
+              "name": "Video GW",
+              "type": "video",
+              "api": {
+                "type": "demo",
+                "baseUrl": ""
+              },
+              "access": {
+                "type": "none"
+              },
+              "modelIds": [
+                "vid-1"
+              ],
+              "visibility": "visible"
+            }
+          ],
+          "modelApiRules": [
+            {
+              "match": "*",
+              "apiType": "demo",
+              "config": {
+                "options": {
+                  "reasoningLevel": {
+                    "map": {
+                      "off": {},
+                      "low": {},
+                      "medium": {},
+                      "high": {}
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "providerModelRules": [
+            {
+              "providerId": "textgw",
+              "modelId": "text-1",
+              "config": {
+                "enabled": true,
+                "providerType": "llm",
+                "properties": {
+                  "contextWindow": 128000,
+                  "supportsToolCall": true,
+                  "inputFormat": {
+                    "text": true,
+                    "image": false,
+                    "video": false,
+                    "audio": false,
+                    "pdf": false
+                  },
+                  "outputFormat": {
+                    "text": true,
+                    "image": false,
+                    "video": false,
+                    "audio": false
+                  }
+                },
+                "options": {
+                  "reasoningLevel": {
+                    "values": [
+                      "off",
+                      "low",
+                      "medium",
+                      "high"
+                    ],
+                    "map": {
+                      "off": {},
+                      "low": {},
+                      "medium": {},
+                      "high": {}
+                    }
+                  },
+                  "maxOutputTokens": {
+                    "max": 8192,
+                    "map": {
+                      "": {},
+                      "*": {}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "providerId": "vidprov",
+              "modelId": "vid-1",
+              "config": {
+                "enabled": true,
+                "providerType": "video",
+                "properties": {
+                  "contextWindow": 128000,
+                  "supportsToolCall": false,
+                  "inputFormat": {
+                    "text": true,
+                    "image": false,
+                    "video": false,
+                    "audio": false,
+                    "pdf": false
+                  },
+                  "outputFormat": {
+                    "text": false,
+                    "image": false,
+                    "video": true,
+                    "audio": false
+                  }
+                },
+                "options": {
+                  "reasoningLevel": {
+                    "values": [
+                      "off",
+                      "low",
+                      "medium",
+                      "high"
+                    ],
+                    "map": {
+                      "off": {},
+                      "low": {},
+                      "medium": {},
+                      "high": {}
+                    }
+                  },
+                  "maxOutputTokens": {
+                    "max": 8192,
+                    "map": {
+                      "": {},
+                      "*": {}
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "selection": {
+            "providerId": "textgw",
+            "modelId": "text-1"
+          }
+        }
+      },
+      "status": 409,
+      "response": {
+        "code": "provider_in_use",
+        "references": [
+          {
+            "providerId": "imgprov",
+            "kind": "bot",
+            "id": "live-media-1",
+            "field": "media.image"
+          }
+        ]
+      }
+    }
+  ]
+}

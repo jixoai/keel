@@ -23,6 +23,7 @@ import (
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/auth"
 	"github.com/jixoai/keel/internal/botteam"
+	"github.com/jixoai/keel/internal/modelcfg"
 	"github.com/jixoai/keel/internal/store"
 )
 
@@ -36,11 +37,14 @@ type botView struct {
 	// DefaultReasoning is the Bot's default thinking level (omitted when unset).
 	DefaultReasoning botteam.ReasoningLevel `json:"defaultReasoning,omitempty"`
 	// Avatar is the Bot's identity mark (omitted when unset).
-	Avatar    *botteam.Avatar `json:"avatar,omitempty"`
-	Harness   botteam.Harness `json:"harness"`
-	Archived  bool            `json:"archived"`
-	CreatedAt time.Time       `json:"createdAt"`
-	UpdatedAt time.Time       `json:"updatedAt"`
+	Avatar *botteam.Avatar `json:"avatar,omitempty"`
+	// MediaModels is the Bot's optional per-family image/video model. Unset
+	// serializes away (omitzero), so a pre-media Bot keeps the old response.
+	MediaModels botteam.MediaModels `json:"media,omitzero"`
+	Harness     botteam.Harness     `json:"harness"`
+	Archived    bool                `json:"archived"`
+	CreatedAt   time.Time           `json:"createdAt"`
+	UpdatedAt   time.Time           `json:"updatedAt"`
 	// SharedCount is the number of viewer/editor tuples (accounts, groups and
 	// team bots). The list badge reads it; the share dialog is the detail.
 	SharedCount int `json:"sharedCount"`
@@ -51,12 +55,15 @@ type botView struct {
 func (s *Server) botViewOf(r *http.Request, tenantID uuid.UUID, record store.BotRecord) botView {
 	var model botteam.ModelRef
 	_ = json.Unmarshal(record.DefaultModel, &model)
+	var media botteam.MediaModels
+	_ = json.Unmarshal(record.MediaModels, &media)
 	var harness botteam.Harness
 	_ = json.Unmarshal(record.Harness, &harness)
 	view := botView{
 		BotID: record.ID, Name: record.Name, ProfileID: record.ProfileID.String(),
 		ModelKind: record.ModelKind, DefaultModel: model,
-		DefaultReasoning: botteam.ReasoningLevel(record.DefaultReasoning), Harness: harness,
+		DefaultReasoning: botteam.ReasoningLevel(record.DefaultReasoning),
+		MediaModels:      media.Normalized(), Harness: harness,
 		Archived: record.Archived, CreatedAt: record.CreatedAt.UTC(), UpdatedAt: record.UpdatedAt.UTC(),
 	}
 	if len(record.Avatar) > 0 {
@@ -185,6 +192,7 @@ func botDomainOf(record store.BotRecord) botteam.Bot {
 		DefaultReasoning: botteam.ReasoningLevel(record.DefaultReasoning),
 	}
 	_ = json.Unmarshal(record.DefaultModel, &bot.DefaultModel)
+	_ = json.Unmarshal(record.MediaModels, &bot.MediaModels)
 	_ = json.Unmarshal(record.Harness, &bot.Harness)
 	if len(record.Avatar) > 0 {
 		var avatar botteam.Avatar
@@ -300,6 +308,112 @@ func (s *Server) validateBotDefaults(w http.ResponseWriter, r *http.Request, ten
 	return true
 }
 
+// mediaModelFamilies names the two media references with the model family each
+// may name. The wire field is the error path; the family is the resolved
+// modelcfg provider type the reference has to match.
+var mediaModelFamilies = []struct {
+	field  string
+	family string
+}{
+	{"media.image", modelcfg.ProviderTypeImage},
+	{"media.video", modelcfg.ProviderTypeVideo},
+}
+
+// validateBotMediaModels refuses a media reference the current tenant catalog
+// cannot execute: the provider must be visible, executable and selectable (the
+// credential resolved and the provider would be offered by the picker), and the
+// model must exist in it, belong to the family the field names, and be enabled
+// and executable.
+//
+// Only the families the request supplies are checked (nil means the request
+// did not name media at all). A PATCH that leaves media untouched is not
+// re-validated against a catalog that settings may have changed since the
+// write: a stored reference is an execution fact that fails closed at run
+// time, not a reason to refuse a rename or a Harness edit.
+//
+// The selectable gate is provider-level. It deliberately does not require the
+// target model's own session-selectable flag: a decision model is a capability
+// endpoint that is not session-selectable, and a media reference targets a
+// capability, not a chat picker entry. It is the same missing-seam policy as
+// validateHarnessTools — a deployment without the catalog seam keeps shape-only
+// validation (the domain layer already refused a half reference), and the run
+// path fails closed if the configuration disappears later.
+func (s *Server) validateBotMediaModels(media *botteam.MediaModels) error {
+	if media == nil {
+		return nil
+	}
+	catalog := s.catalog()
+	if catalog == nil {
+		return nil
+	}
+	normalized := media.Normalized()
+	references := []botteam.ModelRef{normalized.Image, normalized.Video}
+	fields := make([]botteam.FieldError, 0, len(mediaModelFamilies))
+	for index, entry := range mediaModelFamilies {
+		reference := references[index]
+		if !reference.Complete() {
+			continue
+		}
+		provider, model, found := findCatalogModel(catalog.ProviderViews(), reference.ProviderID, reference.ModelID)
+		switch {
+		case !found:
+			fields = append(fields, botteam.FieldError{
+				Field: entry.field,
+				Code:  botteam.CodeMissingModel,
+				Message: fmt.Sprintf("model %s/%s does not exist in this tenant's model catalog",
+					reference.ProviderID, reference.ModelID),
+			})
+		case model.ProviderType != entry.family:
+			fields = append(fields, botteam.FieldError{
+				Field: entry.field,
+				Code:  botteam.CodeInvalidModelFamily,
+				Message: fmt.Sprintf("model %s/%s is of family %q; the %s model must be a %q model",
+					reference.ProviderID, reference.ModelID, model.ProviderType, entry.field, entry.family),
+			})
+		case !provider.Executable || !provider.Selectable:
+			fields = append(fields, botteam.FieldError{
+				Field: entry.field,
+				Code:  botteam.CodeModelNotExecutable,
+				Message: fmt.Sprintf("provider %s is not executable/selectable; model %s/%s cannot run",
+					reference.ProviderID, reference.ProviderID, reference.ModelID),
+			})
+		case !model.Enabled || !model.Executable:
+			fields = append(fields, botteam.FieldError{
+				Field: entry.field,
+				Code:  botteam.CodeModelNotExecutable,
+				Message: fmt.Sprintf("model %s/%s is not executable (enabled=%t, executable=%t)",
+					reference.ProviderID, reference.ModelID, model.Enabled, model.Executable),
+			})
+		}
+	}
+	if len(fields) == 0 {
+		return nil
+	}
+	return &botteam.ValidationError{Errors: fields}
+}
+
+// findCatalogModel resolves one (provider, model) pair in the settings
+// projection. It walks the provider views rather than ModelViews so a model of
+// a hidden provider answers "not found" (a hidden provider is not part of the
+// API surface at all), exactly like the settings list. The provider is returned
+// so the caller can apply the provider-level executable gate.
+func findCatalogModel(providers []modelcfg.ProviderView, providerID, modelID string) (modelcfg.ProviderView, modelcfg.ModelView, bool) {
+	if providerID == "" || modelID == "" {
+		return modelcfg.ProviderView{}, modelcfg.ModelView{}, false
+	}
+	for _, provider := range providers {
+		if provider.ProviderID != providerID || provider.Visibility == modelcfg.VisibilityHidden {
+			continue
+		}
+		for _, model := range provider.Models {
+			if model.ModelID == modelID {
+				return provider, model, true
+			}
+		}
+	}
+	return modelcfg.ProviderView{}, modelcfg.ModelView{}, false
+}
+
 func (s *Server) listBots(w http.ResponseWriter, r *http.Request) {
 	if !s.identityReady(w) {
 		return
@@ -392,10 +506,14 @@ type botWriteRequest struct {
 	DefaultReasoning *string `json:"defaultReasoning"`
 	// Avatar is the Bot's identity mark. RawMessage distinguishes an absent key
 	// (nil = unchanged) from an explicit null (clear).
-	Avatar           json.RawMessage  `json:"avatar"`
-	Harness          *botteam.Harness `json:"harness"`
-	Archived         *bool            `json:"archived"`
-	ExpectedArchived *bool            `json:"expectedArchived"`
+	Avatar json.RawMessage `json:"avatar"`
+	// Media is the optional media model document. Omitted (or null, which the
+	// pointer cannot distinguish) keeps the stored document; a supplied object
+	// replaces it, and a family whose reference is empty clears that family.
+	Media            *botteam.MediaModels `json:"media"`
+	Harness          *botteam.Harness     `json:"harness"`
+	Archived         *bool                `json:"archived"`
+	ExpectedArchived *bool                `json:"expectedArchived"`
 	// Account and Persona are create-only: they make the Bot's identity in the
 	// same request instead of requiring a pre-existing Profile.
 	Account *botAccountRequest `json:"account"`
@@ -481,6 +599,17 @@ func botRecordFrom(tenantID uuid.UUID, request botWriteRequest, existing *store.
 			record.Avatar = raw
 		}
 	}
+	if request.Media != nil {
+		// A supplied object replaces the whole media document; a family whose
+		// reference is zero ("" / null in the wire body) is the clear for that
+		// family. An omitted field keeps the stored document, exactly like
+		// defaultModel.
+		raw, err := json.Marshal(request.Media.Normalized())
+		if err != nil {
+			return store.BotRecord{}, err
+		}
+		record.MediaModels = raw
+	}
 	if request.Harness != nil {
 		raw, err := json.Marshal(request.Harness)
 		if err != nil {
@@ -559,6 +688,10 @@ func (s *Server) createBot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.validateHarnessTools(domain.Harness.Tools); err != nil {
+		writeValidationError(w, err)
+		return
+	}
+	if err := s.validateBotMediaModels(body.Media); err != nil {
 		writeValidationError(w, err)
 		return
 	}
@@ -820,6 +953,10 @@ func (s *Server) updateBot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.validateHarnessTools(domain.Harness.Tools); err != nil {
+		writeValidationError(w, err)
+		return
+	}
+	if err := s.validateBotMediaModels(body.Media); err != nil {
 		writeValidationError(w, err)
 		return
 	}

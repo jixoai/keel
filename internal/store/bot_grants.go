@@ -124,6 +124,7 @@ func (s *Store) UpdateBotWithGrantReplacement(
 	grants []GrantKeyScope,
 	grantedBy uuid.UUID,
 ) (BotRecord, GrantReplacement, error) {
+	record = normalizeBotRecordDefaults(record)
 	if err := validateBotRecord(record); err != nil {
 		return BotRecord{}, GrantReplacement{}, err
 	}
@@ -338,16 +339,15 @@ func updateBotRecordPG(ctx context.Context, tx storage.Tx, record BotRecord, exp
 		`UPDATE bots
 		    SET name = $3, profile_id = $4, model_kind = $5,
 		        default_model = $6::jsonb, default_reasoning = $7,
-		        harness = $8::jsonb, avatar = $9::jsonb,
-		        archived = $10, updated_at = now()
-		  WHERE tenant_id = $1 AND bot_id = $2 AND archived = $11
-		    AND profile_id = $12
-		    AND ($10 OR NOT archived)
-		  RETURNING tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		            default_reasoning, harness, avatar, archived, created_at, updated_at`,
+		        media_models = $8::jsonb, harness = $9::jsonb, avatar = $10::jsonb,
+		        archived = $11, updated_at = now()
+		  WHERE tenant_id = $1 AND bot_id = $2 AND archived = $12
+		    AND profile_id = $13
+		    AND ($11 OR NOT archived)
+		  RETURNING `+botRowColumns,
 		record.TenantID, record.ID, record.Name, record.ProfileID, record.ModelKind,
-		string(record.DefaultModel), record.DefaultReasoning, string(record.Harness),
-		botAvatarArg(record.Avatar), record.Archived, expectedArchived,
+		string(record.DefaultModel), record.DefaultReasoning, string(record.MediaModels),
+		string(record.Harness), botAvatarArg(record.Avatar), record.Archived, expectedArchived,
 		record.ProfileID))
 	if err == nil {
 		return updated, nil

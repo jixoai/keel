@@ -59,6 +59,17 @@ const (
 	// value that does not belong to the declared kind.
 	CodeInvalidAvatarValue = "invalid_avatar_value"
 
+	// CodeMissingModel marks a media model reference the tenant catalog does not
+	// resolve. The store would accept the document; the edge refuses it because
+	// the run path must never send a model it cannot execute.
+	CodeMissingModel = "missing_model"
+	// CodeInvalidModelFamily marks a media reference whose target is of another
+	// family (an image slot naming a video model, and so on).
+	CodeInvalidModelFamily = "invalid_model_family"
+	// CodeModelNotExecutable marks a media reference whose target exists but is
+	// disabled or incomplete.
+	CodeModelNotExecutable = "model_not_executable"
+
 	// CodeMissingTool marks an empty tool id in the Harness whitelist.
 	CodeMissingTool = "missing_tool"
 	// CodeDuplicateTool marks a tool id listed twice.
@@ -288,6 +299,7 @@ func validateBot(set *fieldSet, prefix string, bot Bot) {
 	if bot.Avatar != nil {
 		validateAvatar(set, prefix+"avatar", *bot.Avatar)
 	}
+	validateMediaModels(set, prefix, bot.MediaModels)
 	validateTools(set, prefix+"harness.tools", bot.Harness.Tools)
 	validatePermissions(set, prefix+"harness.context.permissions", bot.Harness.Context.Permissions)
 }
@@ -374,6 +386,25 @@ func reasoningLevelList() string {
 		parts = append(parts, string(level))
 	}
 	return strings.Join(parts, "|")
+}
+
+// validateMediaModelFamily checks one family's optional media reference. A
+// complete pair is the only non-empty shape: half a reference would resolve
+// nowhere at run time, so it is refused here rather than deferred. Whether the
+// model exists, is of the right family and is executable is the model catalog's
+// check (the HTTP edge), not this package's.
+func validateMediaModelFamily(set *fieldSet, field string, reference ModelRef) {
+	if reference.IsZero() || reference.Complete() {
+		return
+	}
+	set.add(field, CodeIncompleteModel,
+		"providerId and modelId must be set together (or both be empty to clear the %s model)", field)
+}
+
+// validateMediaModels checks the two media families under the field prefix.
+func validateMediaModels(set *fieldSet, prefix string, media MediaModels) {
+	validateMediaModelFamily(set, prefix+"media.image", media.Image)
+	validateMediaModelFamily(set, prefix+"media.video", media.Video)
 }
 
 // ValidateHarnessCoherence additionally requires every declared tool to be

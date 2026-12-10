@@ -236,3 +236,216 @@ func TestBotCLIUpdatePreservesUnchangedHarnessAndModel(t *testing.T) {
 		t.Fatalf("an untouched default model was rewritten: %+v", body.DefaultModel)
 	}
 }
+
+// TestBotCLIMediaModels pins the two CLI facts this change adds: `bot show`
+// prints the media references when the Bot declares them (and prints nothing
+// when it does not), and `bot update --image-model` carries the untouched
+// family over from the current document instead of erasing it.
+func TestBotCLIMediaModels(t *testing.T) {
+	fake := newFakeProductAPI(t)
+	fake.bots["media-1"] = map[string]any{
+		"botId": "media-1", "name": "Media One", "profileId": "p-1",
+		"modelKind": "text", "defaultModel": map[string]any{"providerId": "magpie", "modelId": "qwen"},
+		"media": map[string]any{
+			"image": map[string]any{"providerId": "imgprov", "modelId": "img-1"},
+			"video": map[string]any{"providerId": "vidprov", "modelId": "vid-1"},
+		},
+		"harness": map[string]any{"tools": []any{}, "context": map[string]any{"permissions": []any{}}},
+	}
+	setAccountEnv(t, "owner", "correct horse")
+	code, stdout, stderr := runCLI(t, "bot", "show", "media-1", "--server", fake.server.URL)
+	if code != 0 {
+		t.Fatalf("show exit=%d stderr=%s", code, stderr)
+	}
+	if !strings.Contains(stdout, "image model: imgprov/img-1") ||
+		!strings.Contains(stdout, "video model: vidprov/vid-1") {
+		t.Fatalf("show output lost the media lines:\n%s", stdout)
+	}
+
+	// Changing only the image model keeps the stored video reference (a media
+	// edit replaces the whole document, so the CLI must carry the other family
+	// over itself).
+	code, _, stderr = runCLI(t, "bot", "update", "media-1",
+		"--image-provider", "imgprov", "--image-model", "img-2",
+		"--server", fake.server.URL)
+	if code != 0 {
+		t.Fatalf("update exit=%d stderr=%s", code, stderr)
+	}
+	request := fake.lastRequest(t, "PATCH", "/v1/bots/media-1")
+	var body struct {
+		Media map[string]map[string]string `json:"media"`
+	}
+	if err := json.Unmarshal(request.Body, &body); err != nil {
+		t.Fatalf("body %s: %v", request.Body, err)
+	}
+	if body.Media["image"]["modelId"] != "img-2" || body.Media["image"]["providerId"] != "imgprov" {
+		t.Fatalf("image family = %+v", body.Media["image"])
+	}
+	if body.Media["video"]["providerId"] != "vidprov" || body.Media["video"]["modelId"] != "vid-1" {
+		t.Fatalf("video family was not carried over: %+v", body.Media["video"])
+	}
+
+	// An explicitly emptied family is the clear.
+	code, _, stderr = runCLI(t, "bot", "update", "media-1",
+		"--image-provider", "", "--image-model", "",
+		"--server", fake.server.URL)
+	if code != 0 {
+		t.Fatalf("clear exit=%d stderr=%s", code, stderr)
+	}
+	request = fake.lastRequest(t, "PATCH", "/v1/bots/media-1")
+	body.Media = nil
+	if err := json.Unmarshal(request.Body, &body); err != nil {
+		t.Fatalf("body %s: %v", request.Body, err)
+	}
+	if body.Media["image"]["providerId"] != "" || body.Media["image"]["modelId"] != "" {
+		t.Fatalf("clear image = %+v", body.Media["image"])
+	}
+
+	// The JSON projection mirrors the HTTP shape: media is absent when unset
+	// (the CLI view uses omitzero, like the server view).
+	fake.bots["media-none"] = map[string]any{
+		"botId": "media-none", "name": "Media None", "profileId": "p-1",
+		"modelKind": "text", "defaultModel": map[string]any{"providerId": "magpie", "modelId": "qwen"},
+		"harness": map[string]any{"tools": []any{}, "context": map[string]any{"permissions": []any{}}},
+	}
+	code, stdout, stderr = runCLI(t, "bot", "show", "media-none", "--json", "--server", fake.server.URL)
+	if code != 0 {
+		t.Fatalf("show json exit=%d stderr=%s", code, stderr)
+	}
+	var shown struct {
+		Bot map[string]json.RawMessage `json:"bot"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &shown); err != nil {
+		t.Fatalf("show json %s: %v", stdout, err)
+	}
+	if _, present := shown.Bot["media"]; present {
+		t.Fatalf("unset media leaked into the CLI JSON projection: %s", stdout)
+	}
+
+	// list --json uses the same view: a pre-media Bot must not grow "media":{}.
+	code, stdout, stderr = runCLI(t, "bot", "list", "--json", "--server", fake.server.URL)
+	if code != 0 {
+		t.Fatalf("list json exit=%d stderr=%s", code, stderr)
+	}
+	var listed struct {
+		Bots []map[string]json.RawMessage `json:"bots"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &listed); err != nil {
+		t.Fatalf("list json %s: %v", stdout, err)
+	}
+	for _, entry := range listed.Bots {
+		var id string
+		_ = json.Unmarshal(entry["botId"], &id)
+		if id == "media-none" {
+			if _, present := entry["media"]; present {
+				t.Fatalf("unset media leaked into the CLI list JSON: %s", stdout)
+			}
+		}
+	}
+}
+
+// TestBotCLICreateRejectsHalfMediaReference pins that create never sends a half
+// reference: there is no stored document to carry the other half from, so the
+// CLI refuses the flag combination locally instead of letting the API 400.
+func TestBotCLICreateRejectsHalfMediaReference(t *testing.T) {
+	fake := newFakeProductAPI(t)
+	setAccountEnv(t, "owner", "correct horse")
+	code, _, stderr := runCLI(t, "bot", "create",
+		"--name", "Half", "--profile", "p-1", "--model-kind", "text",
+		"--provider", "magpie", "--model", "qwen",
+		"--image-provider", "imgprov",
+		"--server", fake.server.URL)
+	if code != 2 {
+		t.Fatalf("create half exit=%d stderr=%s", code, stderr)
+	}
+	if !strings.Contains(stderr, "--image-provider and --image-model must be set together") {
+		t.Fatalf("stderr = %s", stderr)
+	}
+	if count := fake.countRequests("POST", "/v1/bots"); count != 0 {
+		t.Fatalf("CLI sent %d create request(s) for a half reference", count)
+	}
+}
+
+// TestBotCLIMediaModelHalfRepoint pins the CLI parity with defaultModel: a
+// single-half edit (--image-model only) carries the other half over, so a
+// repoint is never sent as the half reference the API would refuse. An
+// explicitly emptied flag still clears.
+func TestBotCLIMediaModelHalfRepoint(t *testing.T) {
+	fake := newFakeProductAPI(t)
+	fake.bots["media-2"] = map[string]any{
+		"botId": "media-2", "name": "Media Two", "profileId": "p-1",
+		"modelKind": "text", "defaultModel": map[string]any{"providerId": "magpie", "modelId": "qwen"},
+		"media": map[string]any{
+			"image": map[string]any{"providerId": "imgprov", "modelId": "img-1"},
+			"video": map[string]any{"providerId": "vidprov", "modelId": "vid-1"},
+		},
+		"harness": map[string]any{"tools": []any{}, "context": map[string]any{"permissions": []any{}}},
+	}
+	setAccountEnv(t, "owner", "correct horse")
+
+	code, _, stderr := runCLI(t, "bot", "update", "media-2", "--image-model", "img-2",
+		"--server", fake.server.URL)
+	if code != 0 {
+		t.Fatalf("update exit=%d stderr=%s", code, stderr)
+	}
+	request := fake.lastRequest(t, "PATCH", "/v1/bots/media-2")
+	var body struct {
+		Media map[string]map[string]string `json:"media"`
+	}
+	if err := json.Unmarshal(request.Body, &body); err != nil {
+		t.Fatalf("body %s: %v", request.Body, err)
+	}
+	if body.Media["image"]["providerId"] != "imgprov" || body.Media["image"]["modelId"] != "img-2" {
+		t.Fatalf("half repoint image = %+v", body.Media["image"])
+	}
+	if body.Media["video"]["modelId"] != "vid-1" {
+		t.Fatalf("untouched video = %+v", body.Media["video"])
+	}
+
+	// An explicitly emptied half clears the whole family: a half reference is a
+	// shape the API refuses, so the CLI never sends one.
+	code, _, stderr = runCLI(t, "bot", "update", "media-2", "--image-provider", "",
+		"--server", fake.server.URL)
+	if code != 0 {
+		t.Fatalf("clear exit=%d stderr=%s", code, stderr)
+	}
+	request = fake.lastRequest(t, "PATCH", "/v1/bots/media-2")
+	body.Media = nil
+	if err := json.Unmarshal(request.Body, &body); err != nil {
+		t.Fatalf("body %s: %v", request.Body, err)
+	}
+	if body.Media["image"]["providerId"] != "" || body.Media["image"]["modelId"] != "" {
+		t.Fatalf("clear image = %+v, want both halves empty", body.Media["image"])
+	}
+	if body.Media["video"]["modelId"] != "vid-1" {
+		t.Fatalf("clear disturbed the other family: %+v", body.Media["video"])
+	}
+}
+
+// TestBotCLIUpdateHalfMediaOnEmptyFamilyFails pins the P2 boundary: a
+// half-supplied family cannot be completed from an empty stored family, so the
+// CLI refuses it locally (incomplete_model, both flags named) instead of
+// silently clearing the family and discarding the flag.
+func TestBotCLIUpdateHalfMediaOnEmptyFamilyFails(t *testing.T) {
+	fake := newFakeProductAPI(t)
+	fake.bots["media-empty"] = map[string]any{
+		"botId": "media-empty", "name": "Media Empty", "profileId": "p-1",
+		"modelKind": "text", "defaultModel": map[string]any{"providerId": "magpie", "modelId": "qwen"},
+		"harness": map[string]any{"tools": []any{}, "context": map[string]any{"permissions": []any{}}},
+	}
+	setAccountEnv(t, "owner", "correct horse")
+	code, _, stderr := runCLI(t, "bot", "update", "media-empty", "--video-model", "vid-2",
+		"--server", fake.server.URL)
+	if code == 0 {
+		t.Fatalf("half media update on an empty family exited 0 (silent clear): stderr=%s", stderr)
+	}
+	if !strings.Contains(stderr, "incomplete_model") {
+		t.Fatalf("stderr does not name incomplete_model: %s", stderr)
+	}
+	if !strings.Contains(stderr, "--video-provider") || !strings.Contains(stderr, "--video-model") {
+		t.Fatalf("stderr does not name both video flags: %s", stderr)
+	}
+	if count := fake.countRequests("PATCH", "/v1/bots/media-empty"); count != 0 {
+		t.Fatalf("CLI sent %d PATCH request(s) for a half reference", count)
+	}
+}

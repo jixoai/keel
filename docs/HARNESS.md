@@ -133,6 +133,21 @@ keel version
 - **内联 Bot 创建**：`POST /v1/bots` 省略 `harness` 时服务端默认 `{}`（空工具/空 Harness 权限），
   不是 400；创建事务同时给创建者写 `bot` `owner` relation，因此非超管创建者可以立即读取、
   管理并签发该 Bot 的第一把 key。普通创建（`profileId`）与内联创建共用这一默认。
+- **Bot 媒体模型（change `keel-bot-media-models`，PR1）**：`POST /v1/bots` 与
+  `PATCH /v1/bots/{id}` 接受可选 `media: {image?: {providerId, modelId}, video?: {...}}`，
+  与 `defaultModel` 并列为执行事实（不是权限，不影响 Harness 收窄）。缺省/`null` 保持不变；
+  `media` 对象整体替换整个文档：未出现的家族被清除，`{}` 清空整字段，家族内 `""` 成对
+  出现清除该家族，半引用 400（`incomplete_model`）。要清一个家族而保留另一个，请求需在
+  同一对象中给出另一个家族的完整引用。接了模型目录时，请求写入的引用必须 provider
+  可见、`executable` 且 `selectable`、模型存在、family 匹配（`image`/`video`）、`enabled`
+  且 `executable`，否则 400（`missing_model` / `invalid_model_family` /
+  `model_not_executable`，字段路径 `media.image`/`media.video`）；未接目录只做形状校验。
+  校验只覆盖请求实际写入的家族：settings 变更后的存量引用不阻塞改名/harness/
+  defaultModel/归档（运行期 fail-closed 属 PR2）。未设置时响应与 `keel bot show/list
+  --json` 都不出现 `media`；CLI 无法从空家族补全的半引用在本地报 `incomplete_model`
+  （exit 2），不会静默清除。provider 删除保护同时扫描
+  `media.image`/`media.video`。运行时路由（`mediawiring`）与视频 wire、artifact 读回
+  分别属于后续 PR，本次不改。
 - **board actor**：board 协议只有 `person`/`agent` 两种 actor；service key 目前映射为
   `person` actor（账号 ID，无 Bot profile），不是 Bot。若未来 board 需要独立机器 actor 种类，
   应另立协议变更，不在本 change 内伪装成 Bot。

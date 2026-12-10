@@ -69,7 +69,8 @@ func TestPGUpdateBotWithGrantReplacementRevokes(t *testing.T) {
 		BotRecord{
 			TenantID: tenant, ID: bot.ID, Name: bot.Name, ProfileID: bot.ProfileID,
 			ModelKind: bot.ModelKind, DefaultModel: bot.DefaultModel,
-			Harness: json.RawMessage(`{"tools":["read"],"context":{"permissions":["file.read"]}}`),
+			MediaModels: json.RawMessage(`{"image":{"providerId":"imgprov","modelId":"img-1"}}`),
+			Harness:     json.RawMessage(`{"tools":["read"],"context":{"permissions":["file.read"]}}`),
 		}, false, account.ID,
 		[]GrantKeyScope{{Key: "file.read", Scope: "tenant"}}, account.ID)
 	if err != nil {
@@ -85,6 +86,28 @@ func TestPGUpdateBotWithGrantReplacementRevokes(t *testing.T) {
 	}
 	if !reflect.DeepEqual(gotHarness, wantHarness) {
 		t.Fatalf("harness = %s", updated.Harness)
+	}
+	// The replacement writes the whole Bot document; the media document must
+	// survive it (the same column-loss class the grant path was fixed for).
+	var gotMedia, wantMedia any
+	if err := json.Unmarshal(updated.MediaModels, &gotMedia); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(`{"image":{"providerId":"imgprov","modelId":"img-1"}}`), &wantMedia); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(gotMedia, wantMedia) {
+		t.Fatalf("media after grant replacement = %s", updated.MediaModels)
+	}
+	stored, err := st.GetBot(ctx, tenant, bot.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(stored.MediaModels, &gotMedia); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(gotMedia, wantMedia) {
+		t.Fatalf("stored media after grant replacement = %s", stored.MediaModels)
 	}
 	if len(replacement.Granted) != 0 || len(replacement.Revoked) != 1 || replacement.Revoked[0].Key != "file.write" {
 		t.Fatalf("replacement = %+v, want only file.write revoked", replacement)
