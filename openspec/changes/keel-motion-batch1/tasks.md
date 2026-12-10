@@ -66,13 +66,20 @@
 - [x] 5.1 布局/尺寸/图标/文案/行为不变：证据断言布局盒不变；`git diff` 只含
       motion 相关样式、注释、测试、证据与 OpenSpec 文件。
 - [x] 5.2 既有套件：kit motion/overlay/container/basic/styles、board TUI/web、
-      books TUI、settings-models web 逐文件跑绿。
+      books TUI、settings-models web、gallery TUI 逐文件跑绿。
 - [x] 5.3 `openspec validate keel-motion-batch1 --strict` 通过。
 
-## 6. 后续批次（不在本批）
+## 6. 复核补正（#164 复核轮）
 
-- [ ] 6.1 列表增删/排序（任务卡、会话项）用共享元素/FLIP。
-- [ ] 6.2 侧栏折叠/展开与设置二级导航切换收编到 `useMotion()`。
-- [ ] 6.3 Popover / DropdownMenu 开合；若上游为 `Sheet` 增加 `animation` 入口，
-      把 Sheet 也接到 `overlayAnimation()`。
-- [ ] 6.4 页面级（首页↔会话、设置二级页）动效。
+- [x] 6.1 Sheet 在 1280 也有：`board/queue.tsx` 的 `<Sheet>` 无条件渲染，桌面用
+      队列的 `/` keymap 打开（筛选按钮是手机入口）。证据补 1280 的正常/减弱动态
+      Sheet 帧与断言（travel 200 / 0），删除「1280 为内联 FilterBar，无 Sheet」。
+- [x] 6.2 spec 的 `useMotion()` 要求限定在「本批新增/改动的交互面」；仓库既有的
+      transition 字面量列为 batch-2 债务（见 `design.md` §D8 与
+      `keel-motion-batch2`）。
+- [x] 6.3 玻璃卡规则有活体证据：gallery 的 `Card · press` 单元渲染真实交互 Card，
+      after 构建实测 `transition-property: opacity`（不含 transform）且按压面只
+      改 opacity；before 构建无该单元，记为 absent。
+- [x] 6.4 后续批次路线迁到 `openspec/changes/keel-motion-batch2/`，本 change 的
+      任务 100% 完成、可归档。
+

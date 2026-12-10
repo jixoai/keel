@@ -84,3 +84,24 @@ Button/行时焦点环仍由 `focusStyle` 绘制。证据在 1280/390 各按住�
   13696/13697 已由兄弟证据脚本占用；13698/13699 是 `scripts/keel-storage-e2e`。
   选口前已 grep `web/scripts/*.mjs` 与 `scripts/*.mjs`。
 - **批次边界**：每批一个 PR；本 change 只记录批次 1，不把页面级动效混进来。
+
+## D8. 既有 transition 字面量：不是本批合规，是 batch-2 债务
+
+规格的要求限定在**本批新增/改动的交互面**。仓库仍有既有的手写过渡（均在批次 1
+合入前就存在），它们**不满足** `useMotion()` 契约，留给批次 2 收编：
+
+| 位置 | 过渡 | 说明 |
+|---|---|---|
+| `web/src/ui/kit/components/switch.tsx:63-65` | `transform, background-color` · 120ms · `ease-out` | 拇指位移；`transform` 非玻璃面，可保留位移但应走令牌 |
+| `web/src/ui/kit/layout/composer-dock.tsx:222-224` | `border-color, background-color` · `motion.fast` · `ease-out` | 颜色过渡，可收编到 `transition("opacity")` 之外的颜色面 |
+| `web/src/ui/kit/layout/settings-shell.tsx:291-292` | `background-color` · `motion.fast` | rail 选中面 |
+| `web/src/ui/kit/layout/resizable.tsx:157-159` | `opacity` · `motion.fast` · `ease-out` | 手柄线 |
+| `web/src/ui/kit/layout/sidebar.tsx:194-196` | `width, opacity` · 200ms · `ease-out` | 折叠/展开（issue #149 路线 2 明确项） |
+| `web/src/ui/primitives.tsx:370-372` | `opacity, background-color` · `motion.fade` | `pressTransition` |
+| `web/src/screens/messages.tsx:1080-1081` | `opacity` · `motion.base` | 消息出现 |
+| `web/src/open-intelligent/ui/selection.tsx:161-163` | `transform, background-color` | 选区面（非 kit 目录） |
+
+规则：这些点在 batch 2 逐个收编（或明确豁免并写理由）；在收编前，交互面的新
+改动 MUST 使用 `useMotion()`，MUST NOT 以「仓库已有先例」为理由新增字面量。
+`width` 过渡（侧栏）是唯一需要新 `MotionProperty` 的例外，batch 2 要先扩
+`MotionProperty` 或显式记录 `width` 只用于折叠/展开。

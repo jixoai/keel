@@ -352,11 +352,14 @@ const view = async (width, height, path = "/?fixture=1", options = {}) => {
 /** The packaged build's bundle hash, so the report names the exact artifact.
  * The commit each build was packaged from is passed in (`E2E_BEFORE_COMMIT` /
  * `E2E_AFTER_COMMIT`): a single worktree's HEAD cannot name two builds, and an
- * unlabelled photograph is unverifiable evidence. */
+ * unlabelled photograph is unverifiable evidence. Exactly one `app.*` bundle
+ * must exist: several would make the alphabetical first a guess. */
 const buildStamp = (path, source) => {
   const files = readdirSync(path).filter((name) => name.endsWith(".js") && name.startsWith("app."));
-  const js = files.sort()[0] ?? "none";
-  return { bundle: js, commit: source };
+  if (files.length !== 1) {
+    throw new Error(`${path} holds ${files.length} app.* bundles (${files.join(", ")}); the stamp needs exactly one`);
+  }
+  return { bundle: files[0], commit: source };
 };
 
 const stamp = {
@@ -462,9 +465,12 @@ const COVERAGE = [
     checkPrefixes: ["button-"],
   },
   {
-    surface: "Card：玻璃卡只过渡 opacity；任务卡是纯容器（无 hover 抬升）",
+    // The interactive Card's frames only exist in the after build (the
+    // gallery cell is added by this batch), so the coverage pair is the
+    // task-card crop plus the after-only `-kit-` frames.
+    surface: "Card：玻璃卡只过渡 opacity（after 的 gallery 交互卡实测）；任务卡是纯容器（无 hover 抬升）",
     frames: framesFor("task-card-hover").concat(framesFor("task-card-hover-crop")),
-    checkPrefixes: ["card-"],
+    checkPrefixes: ["card-", "interactive-card-"],
   },
   {
     surface: "会话列表行 press + 键盘焦点环按压存活",
@@ -487,8 +493,11 @@ const COVERAGE = [
     checkPrefixes: ["reduced-dialog-"],
   },
   {
-    surface: "Sheet（board queue 筛选）：原生滑入；减弱动态首帧即稳定（390；1280 为内联 FilterBar，无 Sheet）",
-    frames: framesFor("sheet-open", [390]).concat(framesFor("sheet-reduced-open", [390])),
+    // The Sheet is rendered unconditionally (board/queue.tsx:631) at every
+    // width: at ≥768 its trigger is the queue's `/` keymap (the 筛选 button is
+    // the phone-only entry), so both widths are measured.
+    surface: "Sheet（board queue 筛选）：原生滑入；减弱动态首帧即稳定（1280 经 `/` 键，390 经筛选按钮）",
+    frames: framesFor("sheet-open").concat(framesFor("sheet-reduced-open")),
     checkPrefixes: ["sheet-"],
   },
 ];
@@ -587,12 +596,69 @@ try {
             idle !== null && hover !== null && idle.layoutWidth === hover.layoutWidth && idle.layoutHeight === hover.layoutHeight,
             { idle: [idle?.layoutWidth, idle?.layoutHeight], hover: [hover?.layoutWidth, hover?.layoutHeight] },
           );
+        addCheck(
+          `card-no-hover-feedback-${state}-${width}`,
+          "任务卡没有 hover 抬升/过渡（卡片无 onPress；before 基线也没有，#154 的假提示已撤回）",
+          idle !== null && hover !== null && idle.transform === "none" && hover.transform === "none" && !/transform/.test(String(idle.property)),
+          { idle: idle?.transform, hover: hover?.transform, property: idle?.property, duration: idle?.duration },
+        );
+
+        // ---- 2b. an interactive Card (the kit's own gallery) --------------
+        // Card's hover/active/onPress API had no live call site, so the glass
+        // rule ("opacity only, never transform") would otherwise be a claim
+        // about dead code. The gallery's `press` cell renders a real
+        // interactive Card (testID gallery-card-press); measure it here.
+        // The cell itself is added by this batch, so the before build has no
+        // such surface: its absence is recorded, not fabricated.
+        if (state === "after") {
+          const galleryCard = '[data-testid="gallery-card-press"]';
+          await page.goto(`${BASE}/kit?fixture=1`, { waitUntil: "load" });
+          await page.waitForTimeout(1200);
+          await page.locator(galleryCard).waitFor({ state: "visible", timeout: 20_000 });
+          await scrollIntoView(page, galleryCard);
+          const cardIdle = await probe(page, galleryCard);
+          const cardCenter = await page.evaluate((sel) => {
+            const element = document.querySelector(sel);
+            if (!element) return null;
+            const rect = element.getBoundingClientRect();
+            return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+          }, galleryCard);
+          if (cardCenter) await page.mouse.move(cardCenter.x, cardCenter.y);
+          await page.waitForTimeout(220);
+          const cardHover = await probe(page, galleryCard);
+          if (cardCenter) {
+            await page.mouse.down();
+            await page.waitForTimeout(60);
+          }
+          const cardActive = await probe(page, galleryCard);
+          await page.mouse.up();
+          perState.surfaces[`interactive-card-${width}`] = { idle: cardIdle, hover: cardHover, active: cardActive };
           addCheck(
-            `card-no-hover-feedback-${state}-${width}`,
-            "任务卡没有 hover 抬升/过渡（卡片无 onPress；before 基线也没有，#154 的假提示已撤回）",
-            idle !== null && hover !== null && idle.transform === "none" && hover.transform === "none" && !/transform/.test(String(idle.property)),
-            { idle: idle?.transform, hover: hover?.transform, property: idle?.property, duration: idle?.duration },
+            `interactive-card-opacity-only-${state}-${width}`,
+            "交互 Card（gallery press 状态）：过渡只含 opacity，不含 transform（玻璃面不逐帧重栅格化）",
+            cardIdle !== null && /opacity/.test(String(cardIdle.property)) && !/transform/.test(String(cardIdle.property)),
+            { property: cardIdle?.property, duration: cardIdle?.duration },
           );
+          addCheck(
+            `interactive-card-active-opacity-${state}-${width}`,
+            "交互 Card 按压面生效为 opacity（transform 不参与）",
+            cardIdle !== null && cardActive !== null && cardActive.opacity < cardIdle.opacity && cardActive.transform === "none",
+            { idle: cardIdle?.opacity, active: cardActive?.opacity, transform: cardActive?.transform },
+          );
+        } else {
+          // The before build's gallery exists (it predates the batch) but has
+          // no interactive Card cell: visit it and record the absence rather
+          // than assuming it from the task-card page.
+          await page.goto(`${BASE}/kit?fixture=1`, { waitUntil: "load" });
+          await page.waitForTimeout(1200);
+          const cardPresent = await page.locator('[data-testid="gallery-card-press"]').count();
+          addCheck(
+            `interactive-card-absent-${state}-${width}`,
+            "before 构建的 gallery 没有交互 Card 单元（该 API 由本批引入，交互证据只覆盖 after）",
+            cardPresent === 0,
+            { galleryCardPress: cardPresent },
+          );
+        }
         } finally {
           await context.close();
         }
@@ -826,56 +892,71 @@ try {
     // The sheet is the phone filter panel (the queue's FilterBar is inline at
     // 1280), so it is measured at 390. Its entry is nsh-base `SheetMotion`
     // (slide + backdrop fade); the kit has no `animation` prop to forward.
-    for (const [label, reduced] of [["normal", false], ["reduced", true]]) {
-      const { context, page } = await view(390, 844, "/?fixture=1", { reduced });
-      try {
-        await openBoardChapter(page);
-        await page.locator('[data-testid="board-row-812"]').waitFor({ state: "visible", timeout: 20_000 });
-        await startSheetSampler(page);
-        await page.locator('[data-testid="board-filter-open"]').click();
-        await page.locator('[data-testid="board-filter-sheet-body"]').waitFor({ state: "visible", timeout: 20_000 });
-        await page.waitForTimeout(600);
-        const samples = await readSheetSamples(page);
-        const startY = samples.length ? Math.max(...samples.map((sample) => sample.y)) : null;
-        const endY = samples.length ? samples[samples.length - 1].y : null;
-        const travel = startY !== null && endY !== null ? Math.round((startY - endY) * 100) / 100 : null;
-        const name = reduced ? "sheet-reduced-open" : "sheet-open";
-        sheetTruth[state][label] = { samples, startY, endY, travel };
-        await shot(page, `${state}-${name}-390`, reduced ? "减弱动态 · 任务筛选抽屉打开 · 390" : "任务筛选抽屉打开 · 390");
-        addCheck(
-          `sheet-open-${state}-390`,
-          "Sheet 打开并落在可读面板",
-          samples.length > 0 && endY !== null && (await page.locator('[data-testid="board-filter-sheet-body"]').isVisible()),
-          { startY, endY, samples: samples.length },
-        );
-        if (!reduced) {
+    // The queue renders its Sheet unconditionally (board/queue.tsx:631). Its
+    // trigger differs by width: the phone gets the 筛选 button, the desktops
+    // open it with the queue's `/` keymap (`keymap.bind("/", …)`), so both
+    // widths are measured here. At 1280 the inline FilterBar sits behind the
+    // sheet — the sheet itself is the same component.
+    for (const width of [1280, 390]) {
+      const height = width === 390 ? 844 : 900;
+      for (const [label, reduced] of [["normal", false], ["reduced", true]]) {
+        const { context, page } = await view(width, height, "/?fixture=1", { reduced });
+        try {
+          await openBoardChapter(page);
+          await page.locator('[data-testid="board-row-812"]').waitFor({ state: "visible", timeout: 20_000 });
+          await startSheetSampler(page);
+          if (width === 390) {
+            await page.locator('[data-testid="board-filter-open"]').click();
+          } else {
+            // `/` opens the sheet only when the queue's guard passes (no
+            // dialog, no new-task form) and the keyboard is not in an editor.
+            await page.locator('[data-testid="board-queue"]').click({ position: { x: 4, y: 4 } });
+            await page.keyboard.press("/");
+          }
+          await page.locator('[data-testid="board-filter-sheet-body"]').waitFor({ state: "visible", timeout: 20_000 });
+          await page.waitForTimeout(600);
+          const samples = await readSheetSamples(page);
+          const startY = samples.length ? Math.max(...samples.map((sample) => sample.y)) : null;
+          const endY = samples.length ? samples[samples.length - 1].y : null;
+          const travel = startY !== null && endY !== null ? Math.round((startY - endY) * 100) / 100 : null;
+          const name = reduced ? "sheet-reduced-open" : "sheet-open";
+          sheetTruth[state][`${width}-${label}`] = { samples, startY, endY, travel };
+          await shot(page, `${state}-${name}-${width}`, reduced ? `减弱动态 · 任务筛选抽屉打开 · ${width}` : `任务筛选抽屉打开 · ${width}`);
           addCheck(
-            `sheet-slides-in-${state}-390`,
-            "Sheet 正常动态：面板从边缘滑入（首段 y 低于稳定位）",
-            travel !== null && travel > 30,
-            { startY, endY, travel },
+            `sheet-open-${state}-${width}`,
+            `Sheet 打开并落在可读面板（${width}${reduced ? " · 减弱动态" : ""}）`,
+            samples.length > 0 && endY !== null && (await page.locator('[data-testid="board-filter-sheet-body"]').isVisible()),
+            { startY, endY, samples: samples.length },
           );
-        } else {
+          if (!reduced) {
+            addCheck(
+              `sheet-slides-in-${state}-${width}`,
+              "Sheet 正常动态：面板从边缘滑入（首段 y 低于稳定位）",
+              travel !== null && travel > 30,
+              { startY, endY, travel },
+            );
+          } else {
+            addCheck(
+              `sheet-reduced-parity-${state}-${width}`,
+              "Sheet 减弱动态：面板首帧即稳定位（无滑入）",
+              travel !== null && Math.abs(travel) <= 1,
+              { startY, endY, travel },
+            );
+          }
+          // The footer's 完成 closes through the app-owned signal — a
+          // deterministic user path (Escape depends on where the native sheet
+          // put the keyboard focus).
+          await page.locator('[aria-label="关闭筛选"]').click();
+          await page.locator('[data-testid="board-filter-sheet-body"]').waitFor({ state: "hidden", timeout: 20_000 });
           addCheck(
-            `sheet-reduced-parity-${state}-390`,
-            "Sheet 减弱动态：面板首帧即稳定位（无滑入）",
-            travel !== null && Math.abs(travel) <= 1,
-            { startY, endY, travel },
+            `sheet-closes-${state}-${width}`,
+            "Sheet 通过「完成」关闭并卸载面板",
+            (await page.locator('[data-testid="board-filter-sheet-body"]').count()) === 0,
+            null,
           );
+        } finally {
+          await context.close();
         }
-        // The footer's 完成 closes through the app-owned signal — a
-        // deterministic user path (Escape depends on where the native sheet
-        // put the keyboard focus).
-        await page.locator('[aria-label="关闭筛选"]').click();
-        await page.locator('[data-testid="board-filter-sheet-body"]').waitFor({ state: "hidden", timeout: 20_000 });
-        addCheck(
-          `sheet-closes-${state}-390`,
-          "Sheet 通过「完成」关闭并卸载面板",
-          (await page.locator('[data-testid="board-filter-sheet-body"]').count()) === 0,
-          null,
-        );
-      } finally {
-        await context.close();
       }
     }
   }
@@ -927,7 +1008,12 @@ try {
   addCheck("provenance-after-reachable", "after 提交在本仓库可达", reachable(AFTER_COMMIT), { after: AFTER_COMMIT });
   addCheck("provenance-before-ancestor", "before 提交是 HEAD 的祖先", ancestorOfHead(BEFORE_COMMIT), { before: BEFORE_COMMIT });
   addCheck("provenance-after-ancestor", "after 提交是 HEAD 的祖先", ancestorOfHead(AFTER_COMMIT), { after: AFTER_COMMIT });
-  addCheck("provenance-merge-baseline", "批次 1 合并提交固定为 3a474af5", MERGE_COMMIT === "3a474af5", { merge: MERGE_COMMIT });
+  const mergeOk = reachable(MERGE_COMMIT) && ancestorOfHead(MERGE_COMMIT);
+  addCheck("provenance-merge-baseline", "批次 1 的合并提交 3a474af5 在本仓库可达且是 HEAD 的祖先", mergeOk, {
+    merge: MERGE_COMMIT,
+    reachable: reachable(MERGE_COMMIT),
+    ancestor: ancestorOfHead(MERGE_COMMIT),
+  });
 
   const missingFrames = [];
   let uncovered = 0;

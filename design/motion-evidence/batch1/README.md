@@ -3,7 +3,9 @@
 > 批次：#149 的第 1 批（组件级基线；页面级动效不在本批）。由 PR #154 合并
 > （merge commit `3a474af5`）；fix-forward PR 更正了本目录的证据口径与
 > Sheet / reduced-motion 缺口。
-> 生成：`web/scripts/motion-batch1-evidence.mjs`（脚本生成，禁手写）。
+> 生成：本目录的 `report.html` / `geometry.json` / `screens/` 全部由
+> `web/scripts/motion-batch1-evidence.mjs` 写入，不得手改；本 README 与
+> `openspec/changes/keel-motion-batch1/` 是手写说明（脚本不写它们）。
 > 构建：**before = 批次前的 `cd26376d`**；**after = 本修复分支实际打包的源码提交**。
 > 传输 `?fixture=1`，无真实密钥、无外网。两个构建各自的 bundle 文件名与源码提交
 > 写在 `report.html` / `geometry.json`（`builds` 与 `provenance`）；两个提交都必须
@@ -58,7 +60,9 @@ approval-visible、conversation-clipping/top-veil）已被占用，13698/13699 �
   `SheetProps` 没有 `animation` 字段，不能转发 `overlayAnimation()`。它的
   reduced-motion parity 由原生 `reduceMotion()` 收敛（首帧即稳定位），证据单独
   断言。覆盖率表不再写「AlertDialog / Sheet 同一入口」，而是「Dialog/AlertDialog
-  统一入口；Sheet 原生 motion」。
+  统一入口；Sheet 原生 motion」。**Sheet 在 1280 也存在**：`board/queue.tsx` 的
+  `<Sheet>` 无条件渲染，桌面由队列的 `/` keymap 打开（390 的「筛选」按钮是手机
+  入口）；两个宽度都测，travel 正常 200pt、减弱动态 0pt。
 - **减弱动态**：由浏览器 `prefers-reduced-motion: reduce` 驱动；运行时全局
   `.nsh-reduce` 会把 computed duration 归零，所以**不用时长作判据**。断言状态：
   平台 gate 到达应用（`nsh-reduce`）、按压无 transform、after 构建按压仍有
@@ -71,6 +75,10 @@ approval-visible、conversation-clipping/top-veil）已被占用，13698/13699 �
   ≤7/255 的差异，肉眼不可辨）；脚本不断言逐字节相同。
 - **焦点环**：按住已聚焦的 Button/会话行时，`activeStyle` 只覆盖 opacity/transform，
   `focusStyle` 的 `outline` 仍在（`solid 2px`），脚本逐宽度断言。
+- **重复帧**：`screens/` 的 48 张图去重后只有一部分不同 sha256（终态帧跨构建/跨模式天然相同）。减弱动态的对话框 /
+  Sheet 稳定帧与正常动态**逐字节相同**（终态本来就一样）；它们的结论来自逐帧
+  轨迹采样（首帧透明度、原生 `animation`、面板 y 起点），**不是**来自「存在一张
+  不同的稳定图」。`report.html` 的每个断言都带对应的采样值。
 
 ## 本批结论
 

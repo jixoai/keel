@@ -2,10 +2,18 @@
 
 ## ADDED Requirements
 
-### Requirement: 组件动效只走 useMotion() 与 motion 令牌
+### Requirement: 本批新增/改动的交互面只走 useMotion() 与 motion 令牌
 
-交互组件的反馈 MUST 通过 `useMotion()` 取得样式片段，MUST NOT 在页面或组件里
-另写 `transitionProperty`/`transitionDuration` 字符串或第二套时长表。时长与曲线
+**范围**：本批新增或改动的交互面（`Button`、会话行、books `PressRow`、
+`Card` 的可选反馈 API、`Dialog`/`AlertDialog` 的原生入口）。要求 MUST NOT 被读成
+全仓规则：仓库仍有既有的 transition 字面量（`switch.tsx`、`kit/layout/composer-dock.tsx`、
+`kit/layout/settings-shell.tsx`、`kit/layout/resizable.tsx`、`kit/layout/sidebar.tsx`、
+`src/ui/primitives.tsx`、`src/screens/messages.tsx`、
+`src/open-intelligent/ui/selection.tsx`），它们是 batch-2 债务（`design.md` §D8 与
+`keel-motion-batch2`），MUST NOT 被本要求判为合规。
+
+上述批次的交互面反馈 MUST 通过 `useMotion()` 取得样式片段，MUST NOT 另写
+`transitionProperty`/`transitionDuration` 字符串或第二套时长表。时长与曲线
 MUST 只读 `motion` 令牌（`fast=120ms`、`ease.standard`），MUST NOT 写死新的数值。
 反馈 MUST 只改变 `transform` 与 `opacity`，MUST NOT 改变布局盒、尺寸、图标或文本。
 
@@ -39,10 +47,15 @@ transform（只留 opacity）、`lift()` MUST 返回 `null`、`overlayAnimation(
 MUST NOT 对 transform 做逐帧插值，因为那会让浏览器每帧重栅格化模糊背景。
 玻璃卡上的颜色/边框强调可以立即生效，MUST NOT 以「长任务测量通过」替代该约束。
 
-#### Scenario: 玻璃卡悬停
+`Card` 的 `hoverStyle`/`activeStyle`/`onPress` API 在本批引入时**没有产品调用点**：
+它是 API 契约，活体证据是 gallery 的 `Card · press` 单元（`testID:
+gallery-card-press`），MUST NOT 把该 API 写成已上产品的行为。
 
-- **WHEN** 指针悬停在一张玻璃 `Card` 上
-- **THEN** 该元素的 `transition-property` 不含 `transform`，且悬停不改变布局盒
+#### Scenario: 玻璃卡悬停（gallery 交互单元）
+
+- **WHEN** 指针悬停/按住在 gallery 的 `gallery-card-press`（真实交互 `Card`）上
+- **THEN** 该元素的 `transition-property` 只含 `opacity`（不含 `transform`），
+  按压面只改 `opacity`，`transform` 保持 `none`，布局盒不变
 
 #### Scenario: 任务卡是容器
 
