@@ -26,7 +26,7 @@ partials (`internal/harnessext/doc.go:1`).
 | --- | --- | --- |
 | May this event be appended? | Core (contract kernel) | `internal/kernel/validate.go:46` |
 | Who owns the session right now? | Core (leases + fencing epoch) | `internal/kernel/lease.go:16` |
-| What does the model see? | Harness host assembly + the loop | `internal/agent/runner.go:280` |
+| What does the model see? | Harness host assembly + the loop | `internal/agent/runner.go:286` |
 | Which tools exist for this run? | Harness (host registry + plugin tools) | `internal/agenttool/registry.go` |
 | May this tool run? What did it see? | Harness (hooks, approvals, policy) | `internal/harnessext/hooks.go:18` |
 | Which plugins are active? | Harness (plugin runtime) | `internal/harnessext/plugin.go:163` |

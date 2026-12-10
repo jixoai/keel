@@ -78,12 +78,16 @@ clear the displayed partial (`packages/chat-surface/src/engine.ts`), not just
 #### Scenario: reconnect mid-turn
 
 - **WHEN** the event stream reconnects while tokens are arriving
-- **THEN** the server's first partial frame on the new connection carries the
-  whole current assistant text with `replace: true` (a resume snapshot), taken
-  only after the COMPLETE committed backlog through a watermark fixed before
-  the subscription is written, so a delta published while the client was
-  disconnected is reflected in the preview and the snapshot cannot precede a
-  boundary the backlog still has to deliver (any backlog size)
+- **THEN** the server's first partial frame on the new connection is a resume
+  snapshot taken only after the COMPLETE committed backlog through a watermark
+  fixed before the subscription is written (any backlog size)
+- **AND** the snapshot carries text with `replace: true` only when the
+  assistant.message that committed that text is at or below the client's
+  watermark: every boundary the snapshot was built on is then already through
+  the client's cursor, so adopting it duplicates nothing and loses no tail
+- **AND** a live (uncommitted) draft, or a text whose boundary is newer than the
+  watermark, is answered with an id-less `replace: true` empty frame instead:
+  the client clears its stale draft and the boundary event replays the body
 - **AND** an active-but-empty text is sent as an empty `replace` frame too: a
   provider rewrite to nothing must clear the client's earlier draft on
   reconnect, not leave it for the next delta to append to
@@ -97,15 +101,17 @@ clear the displayed partial (`packages/chat-surface/src/engine.ts`), not just
 
 #### Scenario: reconnect when the watermark is unknown or the step moved
 
-- **WHEN** the watermark read fails, or the assistant text changes between the
-  watermark read and the subscription (a new step's boundary plus deltas land
-  while the backlog is written)
+- **WHEN** the watermark read fails, or the assistant text or a message
+  boundary changes between the watermark sample and the subscription
 - **THEN** the server sends no resume snapshot: the watermark is retried until
-  it is known, and the snapshot is served only while the hub's publish
-  generation still matches the one sampled with the watermark
-- **AND** the subscription is live-only in the meantime, so the committed
-  backlog and the queued live deltas carry the preview without seeding text
-  from a step whose boundary the client has not received
+  it is known, and the snapshot is served only while the hub's generation
+  still matches the one sampled with the watermark
+- **AND** the hub advances that generation exactly once when an assistant
+  message boundary commits (the run's commit observer), so a snapshot built
+  before the boundary can never be paired with a watermark that predates it
+- **AND** the subscription re-fixes its watermark (bounded) so the newer
+  boundary is written before the snapshot, then falls back to live-only rather
+  than delay the committed backlog
 - **AND** a transient watermark failure never degrades into a first-page
   subscription: the backlog is still written to the fixed watermark before any
   partial frame

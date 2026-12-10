@@ -47,7 +47,7 @@ Both entry points build the same pieces in the same order; `cmd/runtime` is the 
 4. `servicehost.Boot(ctx, cfg)` — resolves the default loadout from the tenant document, applies it
    through the service-graph engine, asserts every run-path service is `ACTIVE`, and starts the
    host ticker that collects expired generations (`cmd/runtime/main.go:394`,
-   `internal/servicehost/host.go:242`).
+   `internal/servicehost/host.go:247`).
 5. `httpapi.New(httpapi.Config{...})` — the HTTP/SSE shell reads its projection and write-path
    handles from the **service instances**, not from globals (`cmd/runtime/main.go:515`).
 
@@ -121,7 +121,7 @@ func main() {
 Key points, all enforced by the code rather than by convention:
 
 - `servicehost.Boot` fails if any service on the run path is not `ACTIVE`
-  (`internal/servicehost/host.go:344`); a half-assembled graph never starts.
+  (`internal/servicehost/host.go:349`); a half-assembled graph never starts.
 - You never receive the events table. Everything durable goes through `kern.Commit`.
 - You can run the assembly **without a worker** (`Options.Worker = false`, or `-no-worker` on
   `cmd/runtime`) to serve API and projection only, and run workers as a separate fleet.

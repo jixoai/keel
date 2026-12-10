@@ -2,7 +2,7 @@
 
 > **Implemented**: `keel.creation` is a bundled plugin with six actions, enabled
 > by default like every builtin except `keel.testkit`
-> (`internal/harnessext/creation.go:91`, `cmd/keel/serve.go:3201`), and it
+> (`internal/harnessext/creation.go:91`, `cmd/keel/serve.go:3215`), and it
 > scaffolds the webview + react + solid-glass template
 > (`plugins/templates/webview-react-solidglass/`).
 > **Deferred**: the end-to-end gate G8 — "one sentence → a running plugin" — has

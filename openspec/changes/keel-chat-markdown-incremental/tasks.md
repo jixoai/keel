@@ -49,10 +49,25 @@
 - [x] 2.5 Ordering the snapshot against the committed cursor: the hub keeps a
       per-session publish generation, sampled with the watermark; the snapshot
       is served only while the generation is unchanged
-      (`SubscribeResumeIf`), so a boundary committed while the backlog is
+      (`SubscribeResumeAt`), so a boundary committed while the backlog is
       written cannot be seeded into it. A failed watermark read retries
       instead of falling back to an unversioned snapshot, and the generation
       is re-fixed (bounded) so the newer boundary is written first.
+- [x] 2.6 Binding the snapshot to its committed boundary (review P1): every
+      resume snapshot carries the `assistant.message` seq that committed its
+      text (`PartialHub.CommitMessage`, fed by the runner's
+      `MessageCommitted` observer through `servicehost`/`serve`). Text is sent
+      only when that boundary is at or below the client's watermark; an
+      uncommitted draft or a newer boundary is answered with an id-less empty
+      `replace`, and the boundary event replays the body. The boundary commit
+      advances the generation exactly once, so a snapshot sampled before it is
+      never paired with the old watermark.
+- [x] 2.7 Generation lifecycle (review P2): `ReleaseSession` drops the
+      session's text, generation and subscribers (wired to session archive),
+      and `ClearSnapshot` drops the generation entry with the text. The
+      generation comes from a process-wide monotonic counter, so a stale
+      reader that sampled a released value sees "no generation" and can never
+      resume into a re-created incarnation of the same session id.
 
 ## 3. Tests
 
@@ -70,15 +85,26 @@
       duplicate), and a boundary flushed from the gap buffer: the displayed
       partial is cleared on each path.
 - [x] 3.3 Go tests: `internal/harnessext/partials_resume_test.go` covers the
-      rewrite flag, the empty rewrite, snapshot/resume partition and teardown;
-      `internal/harnessapi/partials_sse_test.go` asserts the id-less resume
-      frame over the real SSE endpoint and that committed events still drive
-      the cursor; `internal/harnessapi/partials_order_test.go` pins the
-      subscribe-after-complete-backlog order over two 200-event pages with a
-      boundary as the last event (it fails on the pre-fix order), a
+      rewrite flag, the empty rewrite, snapshot/resume partition and teardown,
+      the boundary/watermark pairing (live draft → empty, below the boundary →
+      empty, at the boundary → the committed text, stale generation → nothing)
+      and the release/stale-generation case; `internal/harnessapi/partials_sse_test.go`
+      asserts the id-less resume frame over the real SSE endpoint and that
+      committed events still drive the cursor, including the empty replacement
+      before the boundary commits; `internal/harnessapi/partials_order_test.go`
+      pins the subscribe-after-complete-backlog order over two 200-event pages
+      with a boundary as the last event (it fails on the pre-fix order), a
       watermark-read failure that must retry and still write the whole backlog
       instead of subscribing unversioned, and a publish during the watermark
       read that withholds the snapshot from the moved generation.
+- [x] 3.5 `internal/httpapi/resume_watermark_test.go` is the discriminating
+      interleaving test: the watermark read races the boundary commit, the
+      stream must write the boundary before any replacement carrying the
+      draft's text, the failed read keeps the client's old cursor, the
+      boundary commit advances the generation exactly once, and the resume at
+      the boundary is exactly the published deltas. The recorded
+      `SubscribePartialsAt` pairs assert no snapshot text ever rides a
+      watermark below its boundary.
 - [x] 3.4 `nsh check` clean on the pinned nsh 0.8.1; `partial-stream.test.ts`
       green (see §5.3 for the exact count). The full-suite numbers recorded in
       the first revision (804/825) predate this round's new tests and are not

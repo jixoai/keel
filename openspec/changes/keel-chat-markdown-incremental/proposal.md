@@ -64,14 +64,17 @@ authoritative.
   previous one (`internal/harnessext/turns.go` `Partial`, forwarded by
   `internal/harnessapi/partials.go`). Without the flag the client would render
   `draftcorrected full`.
-- **Reconnect resumes from a snapshot.** The partial hub keeps the session's
-  current assistant text under the same lock as its subscribers; a reconnect
-  receives it as the new stream's first frame with `replace: true`, so a delta
-  published while the client was disconnected is not lost. The SSE handler
-  subscribes only after the first backlog page is written, so the snapshot can
-  never predate a boundary the backlog is about to deliver. The snapshot has
-  no SSE id, never moves the cursor, and is cleared when the model stream ends
-  so a settled turn never reappears as a live preview.
+- **Reconnect resumes from a committed snapshot.** The partial hub keeps the
+  session's current assistant text under the same lock as its subscribers,
+  bound to the `assistant.message` seq that committed it (the runner reports
+  every commit through `agent.Runner.MessageCommitted`). The SSE handler
+  subscribes only after the complete backlog through a watermark is written,
+  and the snapshot is served as text only when that boundary is at or below
+  the client's watermark; an uncommitted draft (or a newer boundary) is
+  answered with an id-less empty `replace`, and the boundary event replays the
+  body. The snapshot has no SSE id, never moves the cursor, and is cleared
+  when the model stream ends so a settled turn never reappears as a live
+  preview.
   **Known limitation:** the snapshot is process memory only. A reconnect that
   lands on another replica, or after a process restart, gets no resume frame:
   the preview then starts from the next live delta (or stays empty) until the

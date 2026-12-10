@@ -294,7 +294,7 @@ func TestSubscribeResumeIfCurrentEpochServesSnapshot(t *testing.T) {
 	}
 }
 
-// TestSubscribeResumeAtBindsTheDraftToItsBoundary pins the resume/watermark
+// TestPartialSubscribeResumeAtBindsTheDraftToItsBoundary pins the resume/watermark
 // pairing rule (issue #123 review P1):
 //
 //   - a live draft is never served as text: its assistant.message boundary is
@@ -304,7 +304,7 @@ func TestSubscribeResumeIfCurrentEpochServesSnapshot(t *testing.T) {
 //     whose watermark already covers that seq;
 //   - the committed body is exactly the concatenation of the published
 //     deltas, with no duplication and no missing tail.
-func TestSubscribeResumeAtBindsTheDraftToItsBoundary(t *testing.T) {
+func TestPartialSubscribeResumeAtBindsTheDraftToItsBoundary(t *testing.T) {
 	hub := NewPartialHub()
 	tenant, session := uuid.New(), uuid.New()
 	scope := RunScope{TenantID: tenant, SessionID: session}
@@ -371,10 +371,10 @@ func TestSubscribeResumeAtBindsTheDraftToItsBoundary(t *testing.T) {
 	}
 }
 
-// TestReleaseSessionDropsTheGenerationEntry pins the lifecycle fix (issue #123
+// TestPartialHubReleaseDropsTheGenerationEntry pins the lifecycle fix (issue #123
 // review P2): the per-session generation entry is not accumulated forever, and
 // a stale reader cannot resume into a re-created incarnation of the same id.
-func TestReleaseSessionDropsTheGenerationEntry(t *testing.T) {
+func TestPartialHubReleaseDropsTheGenerationEntry(t *testing.T) {
 	hub := NewPartialHub()
 	tenant, session := uuid.New(), uuid.New()
 	scope := RunScope{TenantID: tenant, SessionID: session}
