@@ -167,6 +167,10 @@ export function Icon(props: { name: IconName; size?: number; tint: string }) {
   const size = props.size ?? 18;
   return (
     <Canvas
+      // An icon is decoration beside its words: the press target or the text
+      // carries the accessible name (`IconButton label`, the Button's label).
+      // Without this the Canvas reads as an unnamed image on every row.
+      accessibilityElementsHidden
       style={{ pointerEvents: "none", width: size, height: size }}
       draw={(cx: CanvasRenderingContext2D, { width }) => {
         cx.scale(width / 24, width / 24);

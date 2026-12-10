@@ -77,6 +77,8 @@ jobs:
           node scripts/kit-size-vocabulary.mjs --check --require-typings
           node scripts/kit-size-lint.mjs --self-test
           node scripts/kit-size-lint.mjs --web web
+          node scripts/kit-icon-lint.mjs --self-test
+          node scripts/kit-icon-lint.mjs --web web
           node scripts/kit-imports.mjs --self-test
           node scripts/kit-imports.mjs --web web
       # The packaging step's version injection is Node-only: a fixture tree

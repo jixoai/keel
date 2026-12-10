@@ -231,3 +231,20 @@ node scripts/kit-imports.mjs --self-test && node scripts/kit-imports.mjs --web w
   `corners()`）。注释里的 `borderCurve` 不算；胶囊（`radius.pill`/9999）本来就是
   圆，不需要曲面。kit 与 screens 同一规则。
 - `kit-size: allow-<rule> <理由>` 是唯一的行内豁免，理由必填。
+
+## 9. 图标来源门（issue #143）
+
+```bash
+node scripts/kit-icon-lint.mjs --self-test && node scripts/kit-icon-lint.mjs --web web
+```
+
+- 图标只来自 `web/src/ui/icons.tsx`（`Icon` 组件）或品牌资产；页面不得内联 SVG path。
+- 一个符号**单独**出现就是图标，会被拦下——同行的 `<Text>×</Text>`、跨行的
+  `<Text>\n×\n</Text>`、表达式 `{'×'}`、HTML 实体 `&#x2715;`、`children="✕"`、
+  `label={`${host} ↗`}` 模板字面量都算。
+- 符号在文案里是正文，判据是**位置**：符号两侧都有非空字符（`引擎 → 挂载`、
+  `2 × 4`、`j / ↓ 下一行`）才放行；符号在字符串首/尾（`获取密钥 ↗`、`打开 / ↗`）
+  就是图标槽。`/` 分隔符不能让边缘符号过关，`⌘` 也不例外。
+- `Icon` 的 `Canvas` 是装饰：`accessibilityElementsHidden` 必须打开，可访问名由
+  `IconButton label` / 文案承担（`canvas-without-a11y` 规则）。
+- `kit-icon: allow-<rule> <理由>` 是唯一的行内豁免，理由必填。

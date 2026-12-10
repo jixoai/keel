@@ -4026,7 +4026,7 @@ function ProviderAddEndpointStep() {
               variant="link"
               size="sm"
               icon="external"
-              label={`${endpointHost(providerAddWebsite() ?? "")} ↗`}
+              label={endpointHost(providerAddWebsite() ?? "")}
               accessibilityLabel="打开服务商主页"
               onPress={() => {
                 const url = providerAddWebsite();
@@ -4041,7 +4041,8 @@ function ProviderAddEndpointStep() {
               variant="link"
               size="sm"
               icon="key"
-              label="获取密钥 ↗"
+              iconTrailing="external"
+              label="获取密钥"
               accessibilityLabel="打开获取密钥页面"
               onPress={() => {
                 const url = providerAddKeysUrl();
@@ -4251,7 +4252,8 @@ function ProviderAddCredentialStep() {
           variant="link"
           size="sm"
           icon="key"
-          label="获取密钥 ↗"
+          iconTrailing="external"
+          label="获取密钥"
           accessibilityLabel="打开获取密钥页面"
           onPress={() => {
             const url = providerAddKeysUrl();

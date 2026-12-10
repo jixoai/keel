@@ -850,7 +850,7 @@ function LaneRow(props: { cell: LaneCell; parentName: string }) {
             {node().name}
           </Text>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-            {props.parentName ? `← ${props.parentName}` : node().kind === "captain" ? "队长" : "运行节点"}
+            {props.parentName ? `上级 ${props.parentName}` : node().kind === "captain" ? "队长" : "运行节点"}
           </Text>
           <Text
             testID={`run-depth-${node().id}`}
