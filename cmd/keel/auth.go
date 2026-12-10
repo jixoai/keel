@@ -32,6 +32,8 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -140,6 +142,45 @@ type authController struct {
 	cookie  *auth.SessionCookie
 	token   *auth.SessionToken
 	tickets *auth.WebTicket
+	// localEntry is the local desktop's auto-entry switch (change
+	// keel-local-admin). It is true while an anonymous loopback request may
+	// still be served as the built-in local admin. The durable fact is the
+	// newest local.session.* row in auth_events; this copy is the hot-path
+	// read and is updated by claim/logout/password-login under localEntryMu.
+	localEntry   atomic.Bool
+	localEntryMu sync.Mutex
+}
+
+// localEntryEnabled reports the current local-admin auto-entry state.
+func (a *authController) localEntryEnabled() bool { return a.localEntry.Load() }
+
+// loadLocalEntryState derives the switch from the append-only ledger: the
+// newest local.session.claimed / local.session.opted_out row wins, and a
+// deployment with neither is a fresh install (enabled). This is the same
+// pattern the bootstrap token and must-change facts use.
+func loadLocalEntryState(ctx context.Context, st *store.Store, tenantID uuid.UUID) (bool, error) {
+	if st == nil || tenantID == uuid.Nil {
+		return true, nil
+	}
+	claimed, err := st.ListAuthEvents(ctx, tenantID,
+		store.AuthEventFilter{Kind: store.AuthEventLocalSessionClaimed}, 1)
+	if err != nil {
+		return false, fmt.Errorf("read local session claimed state: %w", err)
+	}
+	optedOut, err := st.ListAuthEvents(ctx, tenantID,
+		store.AuthEventFilter{Kind: store.AuthEventLocalSessionOptOut}, 1)
+	if err != nil {
+		return false, fmt.Errorf("read local session opted-out state: %w", err)
+	}
+	switch {
+	case len(optedOut) == 0:
+		return true, nil
+	case len(claimed) == 0:
+		return false, nil
+	default:
+		// Event ids are monotonic (both dialects order by event_id DESC).
+		return claimed[0].EventID > optedOut[0].EventID, nil
+	}
 }
 
 func newAuthController(cfg authConfig, log *slog.Logger) (*authController, error) {
@@ -164,6 +205,11 @@ func newAuthController(cfg authConfig, log *slog.Logger) (*authController, error
 	if cfg.Mode.usesLocalAdmin() && cfg.LocalAdmin.AccountID == uuid.Nil {
 		return nil, errors.New("auth local-only/off requires the local-admin principal")
 	}
+	if cfg.Mode.usesLocalAdmin() {
+		// Only the local administrator may hold a session while its account
+		// kind is service. auth=required leaves this zero.
+		service.LocalAdminAccountID = cfg.LocalAdmin.AccountID
+	}
 	cookie, err := auth.NewSessionCookie(cfg.SecretKey)
 	if err != nil {
 		return nil, err
@@ -176,9 +222,23 @@ func newAuthController(cfg authConfig, log *slog.Logger) (*authController, error
 	if err != nil {
 		return nil, err
 	}
-	return &authController{
+	control := &authController{
 		cfg: cfg, logger: log, service: service, cookie: cookie, token: token, tickets: tickets,
-	}, nil
+	}
+	// off is the explicitly-insecure development profile and always answers
+	// loopback anonymously; local-only derives its switch from the ledger so
+	// an explicit logout/switch survives a restart; required has no local
+	// administrator at all.
+	if cfg.Mode == authModeLocalOnly {
+		enabled, err := loadLocalEntryState(context.Background(), cfg.Store, cfg.TenantID)
+		if err != nil {
+			return nil, err
+		}
+		control.localEntry.Store(enabled)
+	} else if cfg.Mode == authModeOff {
+		control.localEntry.Store(true)
+	}
+	return control, nil
 }
 
 // register mounts the auth surface on the API mux.
@@ -189,6 +249,7 @@ func (a *authController) register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/auth/password", a.changePassword)
 	mux.HandleFunc("POST /v1/auth/bootstrap", a.bootstrap)
 	mux.HandleFunc("POST /v1/auth/webticket", a.webTicket)
+	mux.HandleFunc("POST /v1/auth/local-session", a.localSession)
 	// Bot credentials live under /v1/bots/{id}/keys (A4.1). The A2 bridge routes
 	// were removed with no alias: the old paths answer 404.
 }
@@ -351,8 +412,21 @@ func (a *authController) serve(w http.ResponseWriter, r *http.Request, next http
 		return
 	}
 
-	// local-only / off: an unauthenticated loopback request is the local admin.
-	a.servePrincipal(w, r, a.cfg.LocalAdmin, next)
+	// local-only / off: an unauthenticated loopback request is the local admin
+	// while the local entry is enabled (change keel-local-admin). An explicit
+	// logout or a password login disables it; from then on anonymous requests
+	// answer exactly like auth=required and only the entry points below stay
+	// reachable, so a reload cannot silently re-claim the local administrator.
+	if a.cfg.Mode == authModeOff || a.localEntryEnabled() {
+		a.servePrincipal(w, r, a.cfg.LocalAdmin, next)
+		return
+	}
+	if anonymousLocalEntryRoute(path) {
+		next.ServeHTTP(w, r)
+		return
+	}
+	w.Header().Set("WWW-Authenticate", `Bearer realm="keel"`)
+	writeAuthError(w, http.StatusUnauthorized, "authentication_required", "authentication required")
 }
 
 // servePrincipal applies the principal's restrictions, injects the identity
@@ -786,6 +860,14 @@ func (a *authController) login(w http.ResponseWriter, r *http.Request) {
 		a.writeLoginError(w, err)
 		return
 	}
+	// A successful password login on a local-only deployment is an explicit
+	// account switch (change keel-local-admin): end the local administrator
+	// entry and its sessions so a reload or a held local token cannot silently
+	// take the deployment back.
+	if a.cfg.Mode == authModeLocalOnly {
+		actor := result.Principal.AccountID
+		a.optOutLocalEntry(r.Context(), "password_login", &actor)
+	}
 	a.writeSessionResult(w, r, result, http.StatusOK)
 }
 
@@ -810,15 +892,117 @@ func (a *authController) writeLoginError(w http.ResponseWriter, err error) {
 }
 
 func (a *authController) logout(w http.ResponseWriter, r *http.Request) {
-	if principal, ok := principalFrom(r.Context()); ok && principal.SessionID != uuid.Nil {
+	principal, hadPrincipal := principalFrom(r.Context())
+	if hadPrincipal && principal.SessionID != uuid.Nil {
 		if err := a.service.Logout(r.Context(), principal); err != nil {
 			a.logger.Error("logout", "err", err)
 			writeAuthError(w, http.StatusInternalServerError, "internal_error", "logout failed")
 			return
 		}
 	}
+	// Local mode: an explicit logout also ends the local administrator entry
+	// (change keel-local-admin). The next anonymous request is 401 and a reload
+	// shows the gate with the explicit "continue as local administrator"
+	// action instead of silently re-entering as the super admin.
+	if a.cfg.Mode == authModeLocalOnly {
+		var actor *uuid.UUID
+		if hadPrincipal && principal.AccountID != uuid.Nil && principal.Kind != auth.PrincipalLocal {
+			accountID := principal.AccountID
+			actor = &accountID
+		}
+		a.optOutLocalEntry(r.Context(), "logout", actor)
+	}
 	clearPluginSessionCookie(w, r)
-	writeAuthJSON(w, http.StatusOK, map[string]any{"authenticated": false})
+	writeAuthJSON(w, http.StatusOK, map[string]any{
+		"authenticated":       false,
+		"mode":                string(a.cfg.Mode),
+		"localEntryAvailable": a.cfg.Mode.usesLocalAdmin(),
+	})
+}
+
+// localSession mints the local desktop's own administrator session (change
+// keel-local-admin). It exists only in local-only/off mode and only answers a
+// loopback transport: the built-in local admin is the machine's identity, not
+// a credential that travels over a network. The response is the standard
+// session document so the client stores the bearer exactly like a login.
+func (a *authController) localSession(w http.ResponseWriter, r *http.Request) {
+	if !a.cfg.Mode.usesLocalAdmin() {
+		writeAuthError(w, http.StatusConflict, "local_session_unavailable",
+			"auth="+string(a.cfg.Mode)+" has no local administrator")
+		return
+	}
+	// The middleware already refuses non-loopback requests in these modes;
+	// re-checking here keeps the route safe if it is ever mounted behind a
+	// different edge.
+	if !loopbackRequest(r) {
+		writeAuthError(w, http.StatusForbidden, "loopback_only",
+			"the local administrator session is loopback only")
+		return
+	}
+	result, err := a.service.IssueLocalSession(r.Context(), a.cfg.LocalAdmin, r.UserAgent(), remoteIP(r))
+	if err != nil {
+		a.logger.Error("local session", "err", err)
+		writeAuthError(w, http.StatusInternalServerError, "internal_error", "local session failed")
+		return
+	}
+	a.claimLocalEntry(r.Context(), result.Session.SessionID)
+	// An explicit switch replaces a password session the caller still holds;
+	// end it so the old bearer cannot outlive the switch.
+	if previous, ok := principalFrom(r.Context()); ok && previous.Kind == auth.PrincipalHuman &&
+		previous.SessionID != uuid.Nil && previous.SessionID != result.Session.SessionID {
+		_ = a.service.Logout(r.Context(), previous)
+	}
+	a.writeSessionResult(w, r, result, http.StatusOK)
+}
+
+// claimLocalEntry records a local administrator entry: the durable
+// local.session.claimed fact plus the in-process switch. The audit row names
+// the session, so the ledger can tell a local bootstrap from a password login.
+func (a *authController) claimLocalEntry(ctx context.Context, sessionID uuid.UUID) {
+	accountID := a.cfg.LocalAdmin.AccountID
+	_, err := a.cfg.Store.RecordAuthEvent(ctx, store.AuthEvent{
+		TenantID: a.cfg.TenantID, AccountID: &accountID,
+		Kind: store.AuthEventLocalSessionClaimed,
+		Detail: map[string]any{
+			"mode": string(a.cfg.Mode), "transport": "loopback",
+			"session_id": sessionID.String(),
+		},
+	})
+	if err != nil {
+		a.logger.Error("record local session claim", "err", err)
+	}
+	a.localEntry.Store(true)
+}
+
+// optOutLocalEntry disables the local administrator entry (idempotent): the
+// newest local.session.opted_out row wins over an older claim, so the switch
+// survives a restart. Live local sessions are revoked as well, so a held local
+// token cannot keep acting after the switch.
+func (a *authController) optOutLocalEntry(ctx context.Context, reason string, actor *uuid.UUID) {
+	a.localEntryMu.Lock()
+	defer a.localEntryMu.Unlock()
+	if !a.localEntry.Swap(false) {
+		return
+	}
+	accountID := a.cfg.LocalAdmin.AccountID
+	event := store.AuthEvent{
+		TenantID: a.cfg.TenantID, AccountID: &accountID,
+		Kind: store.AuthEventLocalSessionOptOut,
+		Detail: map[string]any{
+			"reason": reason, "mode": string(a.cfg.Mode),
+		},
+	}
+	if actor != nil && *actor != uuid.Nil {
+		event.ActorAccountID = actor
+	}
+	if _, err := a.cfg.Store.RecordAuthEvent(ctx, event); err != nil {
+		a.logger.Error("record local session opt-out", "err", err)
+	}
+	if accountID != uuid.Nil {
+		if _, err := a.cfg.Store.RevokeAuthSessionsForAccount(ctx, a.cfg.TenantID, accountID); err != nil {
+			a.logger.Error("revoke local administrator sessions", "err", err)
+		}
+	}
 }
 
 func (a *authController) session(w http.ResponseWriter, r *http.Request) {
@@ -836,14 +1020,20 @@ func (a *authController) session(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, http.StatusUnauthorized, "invalid_session", "authentication required")
 		return
 	}
-	if !ok && a.cfg.Mode.usesLocalAdmin() {
+	if !ok && a.cfg.Mode.usesLocalAdmin() && (a.cfg.Mode == authModeOff || a.localEntryEnabled()) {
 		principal, ok = a.cfg.LocalAdmin, true
 	}
 	if !ok {
-		writeAuthJSON(w, http.StatusOK, map[string]any{
+		body := map[string]any{
 			"authenticated": false, "mode": string(a.cfg.Mode),
 			"bootstrapRequired": required,
-		})
+		}
+		if a.cfg.Mode.usesLocalAdmin() {
+			// The gate may offer an explicit local entry; it never mints a
+			// session from a read.
+			body["localEntryAvailable"] = true
+		}
+		writeAuthJSON(w, http.StatusOK, body)
 		return
 	}
 	writeAuthJSON(w, http.StatusOK, a.sessionBody(principal, "", principal.MustChangePassword))
@@ -989,10 +1179,19 @@ func (a *authController) sessionBody(principal auth.Principal, token string, mus
 	}
 	if principal.SessionID != uuid.Nil {
 		body["sessionId"] = principal.SessionID.String()
-		body["expiresAt"] = a.service.Now().Add(a.cfg.SessionTTL).UTC()
+		ttl := a.cfg.SessionTTL
+		if principal.Kind == auth.PrincipalLocal && a.service.LocalSessionTTL > 0 {
+			ttl = a.service.LocalSessionTTL
+		}
+		body["expiresAt"] = a.cfg.Now().Add(ttl).UTC()
 	}
 	if principal.Kind == auth.PrincipalLocal {
 		body["localAdmin"] = true
+	}
+	// A local-only deployment can always be re-entered explicitly, whatever
+	// the current switch says; auth=required never advertises the entry.
+	if a.cfg.Mode.usesLocalAdmin() {
+		body["localEntryAvailable"] = true
 	}
 	return body
 }
@@ -1073,6 +1272,12 @@ func anonymousAuthRoute(path string) bool {
 	case "/v1/auth/login", "/v1/auth/logout", "/v1/auth/session", "/v1/auth/bootstrap":
 		return true
 	}
+	// In auth=required this route has no local administrator to mint; letting
+	// it through answers a typed 409 instead of the generic 401, so a client
+	// that probes it learns the deployment is not local.
+	if path == "/v1/auth/local-session" {
+		return true
+	}
 	// Notification capability links are addressable without a session: the
 	// single-use token in the query is the authority, and the handler answers
 	// 401 for a missing/invalid token (never 404, which would disclose whether
@@ -1080,6 +1285,20 @@ func anonymousAuthRoute(path string) bool {
 	// paths; repeating the fact here keeps a future refactor of the anonymous
 	// branch from silently requiring a session.
 	return notificationTokenRoute(path)
+}
+
+// anonymousLocalEntryRoute is the local-only counterpart of
+// anonymousAuthRoute: when the local administrator entry is disabled, these
+// are the only routes an unauthenticated client may still reach. The gate
+// itself (login, logout, session read) and the explicit local-session
+// bootstrap must stay reachable or the switch could never be undone.
+func anonymousLocalEntryRoute(path string) bool {
+	switch path {
+	case "/v1/auth/login", "/v1/auth/logout", "/v1/auth/session",
+		"/v1/auth/bootstrap", "/v1/auth/local-session":
+		return true
+	}
+	return false
 }
 
 // notificationTokenRoute reports whether path is one of the two

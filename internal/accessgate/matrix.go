@@ -126,6 +126,10 @@ var rules = []Rule{
 	route(http.MethodPost, "/v1/auth/login", ModePublic, ""),
 	route(http.MethodPost, "/v1/auth/logout", ModePublic, ""),
 	route(http.MethodGet, "/v1/auth/session", ModePublic, ""),
+	// The local desktop's own administrator session (change keel-local-admin).
+	// Public like login: the handler owns the mode and loopback checks, and
+	// auth=required answers a typed 409 instead of minting anything.
+	route(http.MethodPost, "/v1/auth/local-session", ModePublic, ""),
 	route(http.MethodPost, "/v1/auth/password", ModePublic, ""),
 	route(http.MethodPost, "/v1/auth/bootstrap", ModePublic, ""),
 	// The edge authenticates the session and mints an audience-bound ticket;
@@ -507,6 +511,7 @@ func AuthRoutes() []string {
 		"POST /v1/auth/login",
 		"POST /v1/auth/logout",
 		"GET /v1/auth/session",
+		"POST /v1/auth/local-session",
 		"POST /v1/auth/password",
 		"POST /v1/auth/bootstrap",
 		"POST /v1/auth/webticket",

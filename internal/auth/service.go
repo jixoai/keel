@@ -102,6 +102,18 @@ type Service struct {
 	SessionTTL time.Duration
 	Now        func() time.Time
 	Limiter    *Limiter
+	// LocalAdminAccountID is the built-in local administrator of a
+	// local-only/off deployment (change keel-local-admin). When set,
+	// AuthenticateSession accepts a session row for exactly this account and
+	// resolves it as PrincipalLocal; every other non-human account stays
+	// session-less (and is revoked on use). It is zero in auth=required, so
+	// that mode is unchanged.
+	LocalAdminAccountID uuid.UUID
+	// LocalSessionTTL bounds the local desktop's own session. The desktop is a
+	// single-user machine whose session is refreshed by the explicit bootstrap,
+	// so it outlives a browser-style 12h credential; a leaked token is still
+	// bounded and logout revokes it. Zero means 30 days.
+	LocalSessionTTL time.Duration
 
 	dummyOnce sync.Once
 	dummyHash string
@@ -250,6 +262,18 @@ func (s *Service) AuthenticateSession(ctx context.Context, sessionID uuid.UUID) 
 		})
 		return Principal{}, ErrSessionInvalid
 	}
+	// The built-in local administrator is not a password account (kind
+	// "service"); its session is the local desktop's own identity, minted only
+	// through the loopback bootstrap and reachable only while the edge serves
+	// a local-only/off deployment. It resolves as PrincipalLocal so the UI can
+	// label it and the password-change surface still refuses it.
+	if s.LocalAdminAccountID != uuid.Nil && account.ID == s.LocalAdminAccountID {
+		return Principal{
+			Kind: PrincipalLocal, TenantID: session.TenantID, AccountID: account.ID,
+			SessionID: session.SessionID, Username: account.Username, DisplayName: account.DisplayName,
+			IsSuperAdmin: account.IsSuperAdmin,
+		}, nil
+	}
 	if account.Kind != "human" {
 		_ = s.Store.RevokeAuthSession(ctx, session.TenantID, session.SessionID)
 		s.audit(ctx, store.AuthEvent{
@@ -288,6 +312,44 @@ func (s *Service) Logout(ctx context.Context, principal Principal) error {
 		Detail: map[string]any{"session_id": principal.SessionID.String()},
 	})
 	return nil
+}
+
+// IssueLocalSession mints the local desktop's own session for the built-in
+// local administrator (change keel-local-admin). The edge calls it only for a
+// loopback request in local-only/off mode; the durable audit row
+// (local.session.claimed) is written by the caller, which also owns the entry
+// state. It refuses when this service was not configured with a local admin
+// (auth=required) and when the principal is not that account.
+func (s *Service) IssueLocalSession(ctx context.Context, admin Principal, userAgent, ip string) (SessionResult, error) {
+	if s == nil || s.Store == nil || s.LocalAdminAccountID == uuid.Nil {
+		return SessionResult{}, ErrForbidden
+	}
+	if admin.AccountID != s.LocalAdminAccountID || s.TenantID == uuid.Nil {
+		return SessionResult{}, ErrForbidden
+	}
+	account, err := s.Store.GetAccount(ctx, s.TenantID, s.LocalAdminAccountID)
+	if err != nil {
+		return SessionResult{}, err
+	}
+	if account.DisabledAt != nil || !account.IsSuperAdmin {
+		return SessionResult{}, ErrForbidden
+	}
+	ttl := s.LocalSessionTTL
+	if ttl <= 0 {
+		ttl = 30 * 24 * time.Hour
+	}
+	session, err := s.createSessionWithTTL(ctx, account, userAgent, ip, ttl)
+	if err != nil {
+		return SessionResult{}, err
+	}
+	return SessionResult{
+		Principal: Principal{
+			Kind: PrincipalLocal, TenantID: account.TenantID, AccountID: account.ID,
+			SessionID: session.SessionID, Username: account.Username,
+			DisplayName: account.DisplayName, IsSuperAdmin: true,
+		},
+		Session: session,
+	}, nil
 }
 
 // ChangePassword verifies the current password, stores the new hash, revokes
@@ -665,8 +727,15 @@ func (s *Service) requireSuperAdmin(ctx context.Context, actor Principal) error 
 }
 
 func (s *Service) createSession(ctx context.Context, account store.AccountRecord, userAgent, ip string) (store.AuthSession, error) {
-	now := s.now()
 	ttl := s.SessionTTL
+	if ttl <= 0 {
+		ttl = 12 * time.Hour
+	}
+	return s.createSessionWithTTL(ctx, account, userAgent, ip, ttl)
+}
+
+func (s *Service) createSessionWithTTL(ctx context.Context, account store.AccountRecord, userAgent, ip string, ttl time.Duration) (store.AuthSession, error) {
+	now := s.now()
 	if ttl <= 0 {
 		ttl = 12 * time.Hour
 	}

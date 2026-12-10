@@ -844,29 +844,64 @@ func authMustJSON(t *testing.T, value any) string {
 
 func TestAuthLocalOnlyE2E(t *testing.T) {
 	env := newAuthTestEnv(t, authModeLocalOnly, uuid.Nil)
+
+	// Fresh install: anonymous loopback is the local administrator, and the
+	// document offers the explicit entry (change keel-local-admin).
 	status, body, _ := env.do(env.client, http.MethodGet, "/v1/sessions", nil, nil)
-	if status != http.StatusOK || body["accountId"] == "" {
+	if status != http.StatusOK || body["accountId"] != localAdminIDString {
 		t.Fatalf("local-only anonymous request: %d %v", status, body)
 	}
 	status, sessionBody := env.getSession(env.client)
 	if status != http.StatusOK || sessionBody["authenticated"] != true ||
-		sessionBody["localAdmin"] != true || sessionBody["mode"] != "local-only" {
+		sessionBody["localAdmin"] != true || sessionBody["mode"] != "local-only" ||
+		sessionBody["localEntryAvailable"] != true {
 		t.Fatalf("local-only session: %d %v", status, sessionBody)
 	}
-	// Logout is idempotent in local-only mode: there is no session to revoke.
+
+	// The explicit bootstrap mints a real session for the local administrator.
+	status, claimed, _ := env.do(env.client, http.MethodPost, "/v1/auth/local-session", nil, nil)
+	if status != http.StatusOK || claimed["authenticated"] != true || claimed["localAdmin"] != true {
+		t.Fatalf("local-only local-session: %d %v", status, claimed)
+	}
+	token, _ := claimed["token"].(string)
+	if token == "" || claimed["sessionId"] == nil {
+		t.Fatalf("local-only local-session lacks a credential: %v", claimed)
+	}
+	env.tokens[env.client] = token
+	status, body, _ = env.do(env.client, http.MethodGet, "/v1/sessions", nil, nil)
+	if status != http.StatusOK || body["accountId"] != localAdminIDString {
+		t.Fatalf("local-only session request: %d %v", status, body)
+	}
+
+	// Logout ends the local entry: the next anonymous request is 401 and a
+	// reload stays at the gate instead of silently re-entering.
 	if status, _, _ := env.do(env.client, http.MethodPost, "/v1/auth/logout", nil, nil); status != http.StatusOK {
 		t.Fatalf("local-only logout: %d", status)
 	}
+	delete(env.tokens, env.client)
+	if status, body, _ := env.do(env.client, http.MethodGet, "/v1/sessions", nil, nil); status != http.StatusUnauthorized {
+		t.Fatalf("local-only after logout: %d %v, want 401", status, body)
+	}
+	status, sessionBody = env.getSession(env.client)
+	if status != http.StatusOK || sessionBody["authenticated"] != false ||
+		sessionBody["localEntryAvailable"] != true {
+		t.Fatalf("local-only session after logout: %d %v", status, sessionBody)
+	}
+	// Repeated logout is idempotent (no session, no duplicate transition).
 	if status, _, _ := env.do(env.client, http.MethodPost, "/v1/auth/logout", nil, nil); status != http.StatusOK {
 		t.Fatalf("local-only repeated logout: %d", status)
 	}
-	// With no session the next request is the local admin again.
-	if status, body, _ := env.do(env.client, http.MethodGet, "/v1/sessions", nil, nil); status != http.StatusOK || body["accountId"] == "" {
-		t.Fatalf("local-only after logout: %d %v", status, body)
+
+	// Only the explicit local-session bootstrap restores the local admin.
+	status, again, _ := env.do(env.client, http.MethodPost, "/v1/auth/local-session", nil, nil)
+	if status != http.StatusOK || again["localAdmin"] != true {
+		t.Fatalf("local-only re-entry: %d %v", status, again)
 	}
-	if status, body := env.getSession(env.client); status != http.StatusOK || body["authenticated"] != true {
-		t.Fatalf("local-only session after logout: %d %v", status, body)
+	env.tokens[env.client] = again["token"].(string)
+	if status, body, _ := env.do(env.client, http.MethodGet, "/v1/sessions", nil, nil); status != http.StatusOK || body["accountId"] != localAdminIDString {
+		t.Fatalf("local-only restored session: %d %v", status, body)
 	}
+
 	if status, body, _ := env.do(env.client, http.MethodPost, "/v1/auth/bootstrap",
 		map[string]any{"token": "x", "username": "root", "password": "admin-password-123"}, env.csrfHeader(env.client)); status != http.StatusConflict || body["code"] != "bootstrap_not_needed" {
 		t.Fatalf("bootstrap in local-only: %d %v", status, body)

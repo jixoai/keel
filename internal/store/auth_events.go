@@ -51,6 +51,14 @@ const (
 	AuthEventAccountKeyIssued  = "account_key.issued"
 	AuthEventAccountKeyRevoked = "account_key.revoked"
 	AuthEventSuperAdmin        = "superadmin.action"
+	// The local desktop's built-in administrator session (change
+	// keel-local-admin). Claimed is written by POST /v1/auth/local-session;
+	// OptOut by an explicit logout or a successful password login in
+	// local-only mode. The newest of the two decides whether anonymous
+	// loopback requests may still map to the local admin, so an explicit
+	// switch survives a page reload and a process restart.
+	AuthEventLocalSessionClaimed = "local.session.claimed"
+	AuthEventLocalSessionOptOut  = "local.session.opted_out"
 )
 
 // Auth result values.
