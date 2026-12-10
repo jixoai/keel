@@ -9,6 +9,9 @@
 // | children | JSX.Element? | – | Header / Content / Footer |
 // | accessibilityLabel | string? | – | what screen readers call the group |
 // | testID | string? | – | `id:` selector for tests |
+// | hoverStyle / activeStyle / focusStyle | StyleProp<ViewStyle>? | – | pointer / press / keyboard feedback |
+// | onPress | () => void? | – | makes the card a real button (role + focusability) |
+// | focusable | boolean? | – | keyboard focus without a press action (absent keeps the runtime default) |
 // | style | StyleProp<ViewStyle>? | – | overrides |
 //
 // Props — CardHeader
@@ -27,7 +30,7 @@
 // block whose title/description/content render as text rows.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Text, View } from "nsh";
-import { color, lineHeight, radius, space, typeScale, weight } from "../tokens";
+import { color, lineHeight, radius, space, typeScale, useMotion, weight } from "../tokens";
 import { glassCard } from "./styles";
 
 export type CardSize = "default" | "sm";
@@ -37,13 +40,33 @@ export function Card(props: {
   children?: JSX.Element;
   accessibilityLabel?: string;
   testID?: string;
+  hoverStyle?: StyleProp<ViewStyle>;
+  activeStyle?: StyleProp<ViewStyle>;
+  focusStyle?: StyleProp<ViewStyle>;
+  onPress?: () => void;
+  focusable?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const pad = () => (props.size === "sm" ? space.lg : space.xl);
+  const feedback = useMotion();
+  const interactive = () =>
+    props.onPress !== undefined ||
+    props.hoverStyle !== undefined ||
+    props.activeStyle !== undefined ||
+    props.focusStyle !== undefined ||
+    props.focusable === true;
   return (
     <View
       testID={props.testID}
       accessibilityLabel={props.accessibilityLabel}
+      role={props.onPress !== undefined ? "button" : undefined}
+      // Only an interactive card declares focusability: a plain container must
+      // keep the runtime's default, not an explicit `false`.
+      focusable={props.focusable ?? (props.onPress !== undefined ? true : undefined)}
+      onPress={props.onPress}
+      hoverStyle={props.hoverStyle}
+      activeStyle={props.activeStyle}
+      focusStyle={props.focusStyle}
       style={[
         {
           flexDirection: "column",
@@ -53,6 +76,7 @@ export function Card(props: {
           ...glassCard(),
           overflow: "hidden",
         },
+        interactive() ? feedback.transition() : null,
         props.style ?? null,
       ]}
     >

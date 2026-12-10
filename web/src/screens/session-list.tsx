@@ -76,6 +76,7 @@ import {
   radius,
   space,
   typeScale,
+  useMotion,
   weight,
   type BadgeVariant,
 } from "../ui/kit";
@@ -216,6 +217,7 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
    * would stay unmounted for every keyboard user (2.1.1: a pointer path with
    * no keyboard path). */
   const focused = signal(false);
+  const feedback = useMotion();
 
   const trigger = (
     // The row is the trigger's *content*, never the trigger's element: the
@@ -245,15 +247,19 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
         // eleven outlined tiles fight over the column's width).
         selectedStyle={{ backgroundColor: color.sidebarAccent }}
         hoverStyle={props.active ? undefined : { backgroundColor: color.hover }}
+        activeStyle={feedback.active(0.996, 0.92)}
         focusStyle={focusRing()}
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: space.sm,
-          paddingHorizontal: space.md,
-          paddingVertical: space.sm,
-          borderRadius: radius.md,
-        }}
+        style={[
+          {
+            flexDirection: "row",
+            alignItems: "center",
+            gap: space.sm,
+            paddingHorizontal: space.md,
+            paddingVertical: space.sm,
+            borderRadius: radius.md,
+          },
+          feedback.transition(),
+        ]}
       >
         <View style={{ flexDirection: "column", flex: 1, minWidth: 0, gap: space.xxs }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>

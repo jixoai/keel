@@ -34,6 +34,7 @@ import {
   radius,
   space,
   typeScale,
+  useMotion,
   weight,
   type BadgeVariant,
 } from "../../ui/kit";
@@ -373,6 +374,7 @@ export function PressRow(props: {
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }) {
+  const feedback = useMotion();
   return (
     <View
       testID={props.testID}
@@ -382,6 +384,7 @@ export function PressRow(props: {
       accessibilityLabel={props.accessibilityLabel}
       accessibilityState={{ disabled: props.disabled === true, selected: props.selected === true }}
       hoverStyle={props.onPress !== undefined && !props.disabled ? { backgroundColor: color.hover } : undefined}
+      activeStyle={props.onPress !== undefined && !props.disabled ? feedback.active(0.996, 0.92) : undefined}
       selectedStyle={{ backgroundColor: color.selected }}
       focusStyle={booksFocusStyle()}
       style={[
@@ -394,6 +397,7 @@ export function PressRow(props: {
           borderBottomWidth: 1,
           borderBottomColor: color.border,
         },
+        feedback.transition(),
         props.disabled ? { opacity: 0.5 } : null,
         props.style ?? null,
       ]}

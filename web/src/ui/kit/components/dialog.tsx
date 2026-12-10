@@ -43,7 +43,7 @@ import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Scroll, safeAreaInsets, Text, View, windowSize } from "nsh";
 import { Dialog as NativeDialog, Button as NativeButton } from "nsh/base";
 import { Icon } from "../../icons";
-import { color, radius, space, typeScale, weight } from "../tokens";
+import { color, radius, space, typeScale, useMotion, weight } from "../tokens";
 import { disabledOpacity, focusRing, glassBlur, glassPopover } from "./styles";
 
 export type DialogSize = "sm" | "default" | "lg";
@@ -75,6 +75,7 @@ export function Dialog(props: {
   style?: StyleProp<ViewStyle>;
 }) {
   const insets = safeAreaInsets();
+  const feedback = useMotion();
   const part = (name: string) => (props.testID !== undefined ? `${props.testID}-${name}` : undefined);
   // A max-height is not carried through NSH's style pipeline on every target.
   // The card therefore sits in a fixed-height viewport too: its own height
@@ -98,8 +99,9 @@ export function Dialog(props: {
       testID={props.testID}
       // Fade, not the native slide: the popup is the full-window centering
       // wrapper, and sliding that wrapper would move the scrim's card from the
-      // bottom edge instead of floating it in place.
-      animation="fade"
+      // bottom edge instead of floating it in place. Reduced motion asks the
+      // native layer for the same enter/exit without the fade.
+      animation={feedback.overlayAnimation()}
       closeOnEscape={props.closeOnEscape ?? true}
       closeOnBackdropPress={props.closeOnBackdropPress ?? true}
       onOpenChange={(event) => props.onOpenChange?.(event)}

@@ -1,0 +1,1222 @@
+{
+  "report": {
+    "batch": 1,
+    "generatedAt": "2026-12-10T17:16:26.918Z",
+    "base": "http://127.0.0.1:13697",
+    "dists": {
+      "app": {
+        "after": "/tmp/keel-motion-after-app/Keel",
+        "before": "/tmp/keel-motion-before-app/Keel"
+      }
+    }
+  },
+  "frames": {
+    "before": {
+      "surfaces": {
+        "session-row-1280": {
+          "idle": {
+            "property": "all",
+            "duration": "0s",
+            "timing": "ease",
+            "transform": "none",
+            "opacity": 1,
+            "x": 216,
+            "y": 287,
+            "width": 247,
+            "height": 46,
+            "layoutWidth": 247,
+            "layoutHeight": 46
+          },
+          "press": {
+            "down": {
+              "property": "all",
+              "duration": "0s",
+              "timing": "ease",
+              "transform": "none",
+              "opacity": 1,
+              "x": 216,
+              "y": 287,
+              "width": 247,
+              "height": 46,
+              "layoutWidth": 247,
+              "layoutHeight": 46
+            },
+            "up": {
+              "property": "all",
+              "duration": "0s",
+              "timing": "ease",
+              "transform": "none",
+              "opacity": 1,
+              "x": 216,
+              "y": 287,
+              "width": 247,
+              "height": 46,
+              "layoutWidth": 247,
+              "layoutHeight": 46
+            }
+          }
+        },
+        "task-card-1280": {
+          "idle": {
+            "property": "all",
+            "duration": "0s",
+            "timing": "ease",
+            "transform": "none",
+            "opacity": 1,
+            "x": 900,
+            "y": 219,
+            "width": 340,
+            "height": 417,
+            "layoutWidth": 340,
+            "layoutHeight": 417
+          },
+          "hover": {
+            "property": "all",
+            "duration": "0s",
+            "timing": "ease",
+            "transform": "none",
+            "opacity": 1,
+            "x": 900,
+            "y": 219,
+            "width": 340,
+            "height": 417,
+            "layoutWidth": 340,
+            "layoutHeight": 417
+          }
+        },
+        "session-row-390": {
+          "idle": {
+            "property": "all",
+            "duration": "0s",
+            "timing": "ease",
+            "transform": "none",
+            "opacity": 1,
+            "x": 8,
+            "y": 287,
+            "width": 374,
+            "height": 46,
+            "layoutWidth": 374,
+            "layoutHeight": 46
+          },
+          "press": {
+            "down": {
+              "property": "all",
+              "duration": "0s",
+              "timing": "ease",
+              "transform": "none",
+              "opacity": 1,
+              "x": 8,
+              "y": 287,
+              "width": 374,
+              "height": 46,
+              "layoutWidth": 374,
+              "layoutHeight": 46
+            },
+            "up": null
+          }
+        },
+        "task-card-390": {
+          "idle": {
+            "property": "all",
+            "duration": "0s",
+            "timing": "ease",
+            "transform": "none",
+            "opacity": 1,
+            "x": 12,
+            "y": 243,
+            "width": 366,
+            "height": 305,
+            "layoutWidth": 366,
+            "layoutHeight": 305
+          },
+          "hover": {
+            "property": "all",
+            "duration": "0s",
+            "timing": "ease",
+            "transform": "none",
+            "opacity": 1,
+            "x": 12,
+            "y": 243,
+            "width": 366,
+            "height": 305,
+            "layoutWidth": 366,
+            "layoutHeight": 305
+          }
+        },
+        "provider-dialog-1280": {
+          "trigger": {
+            "property": "all",
+            "duration": "0s",
+            "timing": "ease",
+            "transform": "none",
+            "opacity": 1,
+            "x": 1127,
+            "y": 555,
+            "width": 46,
+            "height": 24,
+            "layoutWidth": 46,
+            "layoutHeight": 24
+          },
+          "entering": {
+            "dialogOpacity": 0.152574,
+            "dialog": {
+              "x": 0,
+              "y": 0,
+              "width": 1280,
+              "height": 900
+            },
+            "card": {
+              "x": 420,
+              "y": 90,
+              "width": 440,
+              "height": 720
+            },
+            "scrim": {
+              "x": 0,
+              "y": 0,
+              "width": 1280,
+              "height": 900,
+              "opacity": 1
+            },
+            "focusInside": true,
+            "focusLabel": "关闭"
+          },
+          "settled": {
+            "dialogOpacity": 1,
+            "dialog": {
+              "x": 0,
+              "y": 0,
+              "width": 1280,
+              "height": 900
+            },
+            "card": {
+              "x": 420,
+              "y": 90,
+              "width": 440,
+              "height": 720
+            },
+            "scrim": {
+              "x": 0,
+              "y": 0,
+              "width": 1280,
+              "height": 900,
+              "opacity": 1
+            },
+            "focusInside": true,
+            "focusLabel": "关闭"
+          }
+        },
+        "provider-dialog-390": {
+          "trigger": {
+            "property": "all",
+            "duration": "0s",
+            "timing": "ease",
+            "transform": "none",
+            "opacity": 1,
+            "x": 310,
+            "y": 862,
+            "width": 46,
+            "height": 44,
+            "layoutWidth": 46,
+            "layoutHeight": 44
+          },
+          "entering": {
+            "dialogOpacity": 0.152543,
+            "dialog": {
+              "x": 0,
+              "y": 0,
+              "width": 390,
+              "height": 844
+            },
+            "card": {
+              "x": 12,
+              "y": 62,
+              "width": 366,
+              "height": 720
+            },
+            "scrim": {
+              "x": 0,
+              "y": 0,
+              "width": 390,
+              "height": 844,
+              "opacity": 1
+            },
+            "focusInside": true,
+            "focusLabel": "关闭"
+          },
+          "settled": {
+            "dialogOpacity": 1,
+            "dialog": {
+              "x": 0,
+              "y": 0,
+              "width": 390,
+              "height": 844
+            },
+            "card": {
+              "x": 12,
+              "y": 62,
+              "width": 366,
+              "height": 720
+            },
+            "scrim": {
+              "x": 0,
+              "y": 0,
+              "width": 390,
+              "height": 844,
+              "opacity": 1
+            },
+            "focusInside": true,
+            "focusLabel": "关闭"
+          }
+        }
+      }
+    },
+    "after": {
+      "surfaces": {
+        "session-row-1280": {
+          "idle": {
+            "property": "opacity, transform",
+            "duration": "0.12s",
+            "timing": "cubic-bezier(0.2, 0, 0, 1)",
+            "transform": "none",
+            "opacity": 1,
+            "x": 216,
+            "y": 287,
+            "width": 247,
+            "height": 46,
+            "layoutWidth": 247,
+            "layoutHeight": 46
+          },
+          "press": {
+            "down": {
+              "property": "opacity, transform",
+              "duration": "0.12s",
+              "timing": "cubic-bezier(0.2, 0, 0, 1)",
+              "transform": "matrix(0.996364, 0, 0, 0.996364, 0, 0)",
+              "opacity": 0.927282,
+              "x": 216.45,
+              "y": 287.08,
+              "width": 246.1,
+              "height": 45.83,
+              "layoutWidth": 247,
+              "layoutHeight": 46
+            },
+            "up": {
+              "property": "opacity, transform",
+              "duration": "0.12s",
+              "timing": "cubic-bezier(0.2, 0, 0, 1)",
+              "transform": "none",
+              "opacity": 1,
+              "x": 216,
+              "y": 287,
+              "width": 247,
+              "height": 46,
+              "layoutWidth": 247,
+              "layoutHeight": 46
+            }
+          }
+        },
+        "task-card-1280": {
+          "idle": {
+            "property": "opacity, transform",
+            "duration": "0.12s",
+            "timing": "cubic-bezier(0.2, 0, 0, 1)",
+            "transform": "none",
+            "opacity": 1,
+            "x": 900,
+            "y": 219,
+            "width": 340,
+            "height": 417,
+            "layoutWidth": 340,
+            "layoutHeight": 417
+          },
+          "hover": {
+            "property": "opacity, transform",
+            "duration": "0.12s",
+            "timing": "cubic-bezier(0.2, 0, 0, 1)",
+            "transform": "matrix(1, 0, 0, 1, 0, -1)",
+            "opacity": 1,
+            "x": 900,
+            "y": 218,
+            "width": 340,
+            "height": 417,
+            "layoutWidth": 340,
+            "layoutHeight": 417
+          }
+        },
+        "session-row-390": {
+          "idle": {
+            "property": "opacity, transform",
+            "duration": "0.12s",
+            "timing": "cubic-bezier(0.2, 0, 0, 1)",
+            "transform": "none",
+            "opacity": 1,
+            "x": 8,
+            "y": 287,
+            "width": 374,
+            "height": 46,
+            "layoutWidth": 374,
+            "layoutHeight": 46
+          },
+          "press": {
+            "down": {
+              "property": "opacity, transform",
+              "duration": "0.12s",
+              "timing": "cubic-bezier(0.2, 0, 0, 1)",
+              "transform": "matrix(0.99673, 0, 0, 0.99673, 0, 0)",
+              "opacity": 0.934606,
+              "x": 8.61,
+              "y": 287.08,
+              "width": 372.78,
+              "height": 45.85,
+              "layoutWidth": 374,
+              "layoutHeight": 46
+            },
+            "up": null
+          }
+        },
+        "task-card-390": {
+          "idle": {
+            "property": "opacity, transform",
+            "duration": "0.12s",
+            "timing": "cubic-bezier(0.2, 0, 0, 1)",
+            "transform": "none",
+            "opacity": 1,
+            "x": 12,
+            "y": 243,
+            "width": 366,
+            "height": 305,
+            "layoutWidth": 366,
+            "layoutHeight": 305
+          },
+          "hover": {
+            "property": "opacity, transform",
+            "duration": "0.12s",
+            "timing": "cubic-bezier(0.2, 0, 0, 1)",
+            "transform": "matrix(1, 0, 0, 1, 0, -1)",
+            "opacity": 1,
+            "x": 12,
+            "y": 242,
+            "width": 366,
+            "height": 305,
+            "layoutWidth": 366,
+            "layoutHeight": 305
+          }
+        },
+        "provider-dialog-1280": {
+          "trigger": {
+            "property": "opacity, transform",
+            "duration": "0.12s",
+            "timing": "cubic-bezier(0.2, 0, 0, 1)",
+            "transform": "none",
+            "opacity": 1,
+            "x": 1127,
+            "y": 555,
+            "width": 46,
+            "height": 24,
+            "layoutWidth": 46,
+            "layoutHeight": 24
+          },
+          "entering": {
+            "dialogOpacity": 0.15233,
+            "dialog": {
+              "x": 0,
+              "y": 0,
+              "width": 1280,
+              "height": 900
+            },
+            "card": {
+              "x": 420,
+              "y": 90,
+              "width": 440,
+              "height": 720
+            },
+            "scrim": {
+              "x": 0,
+              "y": 0,
+              "width": 1280,
+              "height": 900,
+              "opacity": 1
+            },
+            "focusInside": true,
+            "focusLabel": "关闭"
+          },
+          "settled": {
+            "dialogOpacity": 1,
+            "dialog": {
+              "x": 0,
+              "y": 0,
+              "width": 1280,
+              "height": 900
+            },
+            "card": {
+              "x": 420,
+              "y": 90,
+              "width": 440,
+              "height": 720
+            },
+            "scrim": {
+              "x": 0,
+              "y": 0,
+              "width": 1280,
+              "height": 900,
+              "opacity": 1
+            },
+            "focusInside": true,
+            "focusLabel": "关闭"
+          }
+        },
+        "provider-dialog-390": {
+          "trigger": {
+            "property": "opacity, transform",
+            "duration": "0.12s",
+            "timing": "cubic-bezier(0.2, 0, 0, 1)",
+            "transform": "none",
+            "opacity": 1,
+            "x": 310,
+            "y": 862,
+            "width": 46,
+            "height": 44,
+            "layoutWidth": 46,
+            "layoutHeight": 44
+          },
+          "entering": {
+            "dialogOpacity": 0.152909,
+            "dialog": {
+              "x": 0,
+              "y": 0,
+              "width": 390,
+              "height": 844
+            },
+            "card": {
+              "x": 12,
+              "y": 62,
+              "width": 366,
+              "height": 720
+            },
+            "scrim": {
+              "x": 0,
+              "y": 0,
+              "width": 390,
+              "height": 844,
+              "opacity": 1
+            },
+            "focusInside": true,
+            "focusLabel": "关闭"
+          },
+          "settled": {
+            "dialogOpacity": 1,
+            "dialog": {
+              "x": 0,
+              "y": 0,
+              "width": 390,
+              "height": 844
+            },
+            "card": {
+              "x": 12,
+              "y": 62,
+              "width": 366,
+              "height": 720
+            },
+            "scrim": {
+              "x": 0,
+              "y": 0,
+              "width": 390,
+              "height": 844,
+              "opacity": 1
+            },
+            "focusInside": true,
+            "focusLabel": "关闭"
+          }
+        },
+        "reduced-session-row-1280": {
+          "idle": {
+            "property": "none",
+            "duration": "0s",
+            "timing": "ease",
+            "transform": "none",
+            "opacity": 1,
+            "x": 216,
+            "y": 287,
+            "width": 247,
+            "height": 46,
+            "layoutWidth": 247,
+            "layoutHeight": 46
+          },
+          "press": {
+            "down": {
+              "property": "none",
+              "duration": "0s",
+              "timing": "ease",
+              "transform": "none",
+              "opacity": 0.92,
+              "x": 216,
+              "y": 287,
+              "width": 247,
+              "height": 46,
+              "layoutWidth": 247,
+              "layoutHeight": 46
+            },
+            "up": {
+              "property": "none",
+              "duration": "0s",
+              "timing": "ease",
+              "transform": "none",
+              "opacity": 1,
+              "x": 216,
+              "y": 287,
+              "width": 247,
+              "height": 46,
+              "layoutWidth": 247,
+              "layoutHeight": 46
+            }
+          }
+        },
+        "reduced-session-row-390": {
+          "idle": {
+            "property": "none",
+            "duration": "0s",
+            "timing": "ease",
+            "transform": "none",
+            "opacity": 1,
+            "x": 8,
+            "y": 287,
+            "width": 374,
+            "height": 46,
+            "layoutWidth": 374,
+            "layoutHeight": 46
+          },
+          "press": {
+            "down": {
+              "property": "none",
+              "duration": "0s",
+              "timing": "ease",
+              "transform": "none",
+              "opacity": 0.92,
+              "x": 8,
+              "y": 287,
+              "width": 374,
+              "height": 46,
+              "layoutWidth": 374,
+              "layoutHeight": 46
+            },
+            "up": null
+          }
+        },
+        "reduced-provider-dialog-1280": {
+          "opacity": 1
+        }
+      }
+    }
+  },
+  "checks": [
+    {
+      "id": "row-no-layout-shift-before-1280",
+      "label": "会话行按压不改变布局盒（transform/opacity 只做视觉）",
+      "ok": true,
+      "detail": {
+        "idle": [
+          247,
+          46
+        ],
+        "down": [
+          247,
+          46
+        ]
+      }
+    },
+    {
+      "id": "card-hover-no-layout-shift-before-1280",
+      "label": "任务卡悬停不改变布局盒",
+      "ok": true,
+      "detail": {
+        "idle": [
+          340,
+          417
+        ],
+        "hover": [
+          340,
+          417
+        ]
+      }
+    },
+    {
+      "id": "row-no-layout-shift-before-390",
+      "label": "会话行按压不改变布局盒（transform/opacity 只做视觉）",
+      "ok": true,
+      "detail": {
+        "idle": [
+          374,
+          46
+        ],
+        "down": [
+          374,
+          46
+        ]
+      }
+    },
+    {
+      "id": "card-hover-no-layout-shift-before-390",
+      "label": "任务卡悬停不改变布局盒",
+      "ok": true,
+      "detail": {
+        "idle": [
+          366,
+          305
+        ],
+        "hover": [
+          366,
+          305
+        ]
+      }
+    },
+    {
+      "id": "dialog-settled-frame-before-1280",
+      "label": "对话框稳定后落在可读的居中盒（无塌陷/零高帧）",
+      "ok": true,
+      "detail": {
+        "x": 420,
+        "y": 90,
+        "width": 440,
+        "height": 720
+      }
+    },
+    {
+      "id": "dialog-no-layout-shift-before-1280",
+      "label": "对话框进入过程不改变卡片布局盒（opacity 过渡，位移为 0）",
+      "ok": true,
+      "detail": {
+        "entering": {
+          "x": 420,
+          "y": 90,
+          "width": 440,
+          "height": 720
+        },
+        "settled": {
+          "x": 420,
+          "y": 90,
+          "width": 440,
+          "height": 720
+        }
+      }
+    },
+    {
+      "id": "dialog-focus-before-1280",
+      "label": "对话框打开后焦点在层内（键盘可用）",
+      "ok": true,
+      "detail": {
+        "focusInside": true,
+        "focusLabel": "关闭"
+      }
+    },
+    {
+      "id": "dialog-scrim-before-1280",
+      "label": "对话框有全窗遮罩",
+      "ok": true,
+      "detail": {
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 900,
+        "opacity": 1
+      }
+    },
+    {
+      "id": "dialog-closes-before-1280",
+      "label": "Esc 关闭对话框并回到列表",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "dialog-settled-frame-before-390",
+      "label": "对话框稳定后落在可读的居中盒（无塌陷/零高帧）",
+      "ok": true,
+      "detail": {
+        "x": 12,
+        "y": 62,
+        "width": 366,
+        "height": 720
+      }
+    },
+    {
+      "id": "dialog-no-layout-shift-before-390",
+      "label": "对话框进入过程不改变卡片布局盒（opacity 过渡，位移为 0）",
+      "ok": true,
+      "detail": {
+        "entering": {
+          "x": 12,
+          "y": 62,
+          "width": 366,
+          "height": 720
+        },
+        "settled": {
+          "x": 12,
+          "y": 62,
+          "width": 366,
+          "height": 720
+        }
+      }
+    },
+    {
+      "id": "dialog-focus-before-390",
+      "label": "对话框打开后焦点在层内（键盘可用）",
+      "ok": true,
+      "detail": {
+        "focusInside": true,
+        "focusLabel": "关闭"
+      }
+    },
+    {
+      "id": "dialog-scrim-before-390",
+      "label": "对话框有全窗遮罩",
+      "ok": true,
+      "detail": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 844,
+        "opacity": 1
+      }
+    },
+    {
+      "id": "dialog-closes-before-390",
+      "label": "Esc 关闭对话框并回到列表",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "row-no-layout-shift-after-1280",
+      "label": "会话行按压不改变布局盒（transform/opacity 只做视觉）",
+      "ok": true,
+      "detail": {
+        "idle": [
+          247,
+          46
+        ],
+        "down": [
+          247,
+          46
+        ]
+      }
+    },
+    {
+      "id": "row-transition-after-1280",
+      "label": "会话行有 opacity/transform 过渡（120ms 或系统减弱时 0）",
+      "ok": true,
+      "detail": {
+        "property": "opacity, transform",
+        "duration": "0.12s"
+      }
+    },
+    {
+      "id": "row-press-transform-after-1280",
+      "label": "会话行压下面带 scale（transform 生效）",
+      "ok": true,
+      "detail": {
+        "down": "matrix(0.996364, 0, 0, 0.996364, 0, 0)",
+        "up": "none"
+      }
+    },
+    {
+      "id": "card-hover-no-layout-shift-after-1280",
+      "label": "任务卡悬停不改变布局盒",
+      "ok": true,
+      "detail": {
+        "idle": [
+          340,
+          417
+        ],
+        "hover": [
+          340,
+          417
+        ]
+      }
+    },
+    {
+      "id": "card-transition-after-1280",
+      "label": "任务卡有 opacity/transform 过渡（120ms 或系统减弱时 0）",
+      "ok": true,
+      "detail": {
+        "property": "opacity, transform",
+        "duration": "0.12s"
+      }
+    },
+    {
+      "id": "card-hover-lift-after-1280",
+      "label": "任务卡悬停有 translateY 抬升",
+      "ok": true,
+      "detail": {
+        "idle": "none",
+        "hover": "matrix(1, 0, 0, 1, 0, -1)"
+      }
+    },
+    {
+      "id": "row-no-layout-shift-after-390",
+      "label": "会话行按压不改变布局盒（transform/opacity 只做视觉）",
+      "ok": true,
+      "detail": {
+        "idle": [
+          374,
+          46
+        ],
+        "down": [
+          374,
+          46
+        ]
+      }
+    },
+    {
+      "id": "row-transition-after-390",
+      "label": "会话行有 opacity/transform 过渡（120ms 或系统减弱时 0）",
+      "ok": true,
+      "detail": {
+        "property": "opacity, transform",
+        "duration": "0.12s"
+      }
+    },
+    {
+      "id": "row-press-transform-after-390",
+      "label": "会话行压下面带 scale（transform 生效）",
+      "ok": true,
+      "detail": {
+        "down": "matrix(0.99673, 0, 0, 0.99673, 0, 0)"
+      }
+    },
+    {
+      "id": "card-hover-no-layout-shift-after-390",
+      "label": "任务卡悬停不改变布局盒",
+      "ok": true,
+      "detail": {
+        "idle": [
+          366,
+          305
+        ],
+        "hover": [
+          366,
+          305
+        ]
+      }
+    },
+    {
+      "id": "card-transition-after-390",
+      "label": "任务卡有 opacity/transform 过渡（120ms 或系统减弱时 0）",
+      "ok": true,
+      "detail": {
+        "property": "opacity, transform",
+        "duration": "0.12s"
+      }
+    },
+    {
+      "id": "card-hover-lift-after-390",
+      "label": "任务卡悬停有 translateY 抬升",
+      "ok": true,
+      "detail": {
+        "idle": "none",
+        "hover": "matrix(1, 0, 0, 1, 0, -1)"
+      }
+    },
+    {
+      "id": "dialog-settled-frame-after-1280",
+      "label": "对话框稳定后落在可读的居中盒（无塌陷/零高帧）",
+      "ok": true,
+      "detail": {
+        "x": 420,
+        "y": 90,
+        "width": 440,
+        "height": 720
+      }
+    },
+    {
+      "id": "dialog-no-layout-shift-after-1280",
+      "label": "对话框进入过程不改变卡片布局盒（opacity 过渡，位移为 0）",
+      "ok": true,
+      "detail": {
+        "entering": {
+          "x": 420,
+          "y": 90,
+          "width": 440,
+          "height": 720
+        },
+        "settled": {
+          "x": 420,
+          "y": 90,
+          "width": 440,
+          "height": 720
+        }
+      }
+    },
+    {
+      "id": "dialog-focus-after-1280",
+      "label": "对话框打开后焦点在层内（键盘可用）",
+      "ok": true,
+      "detail": {
+        "focusInside": true,
+        "focusLabel": "关闭"
+      }
+    },
+    {
+      "id": "dialog-scrim-after-1280",
+      "label": "对话框有全窗遮罩",
+      "ok": true,
+      "detail": {
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 900,
+        "opacity": 1
+      }
+    },
+    {
+      "id": "dialog-fades-in-after-1280",
+      "label": "对话框以透明度进入（首帧透明度 < 1，稳定后为 1）",
+      "ok": true,
+      "detail": {
+        "entering": 0.15233,
+        "settled": 1
+      }
+    },
+    {
+      "id": "dialog-closes-after-1280",
+      "label": "Esc 关闭对话框并回到列表",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "dialog-settled-frame-after-390",
+      "label": "对话框稳定后落在可读的居中盒（无塌陷/零高帧）",
+      "ok": true,
+      "detail": {
+        "x": 12,
+        "y": 62,
+        "width": 366,
+        "height": 720
+      }
+    },
+    {
+      "id": "dialog-no-layout-shift-after-390",
+      "label": "对话框进入过程不改变卡片布局盒（opacity 过渡，位移为 0）",
+      "ok": true,
+      "detail": {
+        "entering": {
+          "x": 12,
+          "y": 62,
+          "width": 366,
+          "height": 720
+        },
+        "settled": {
+          "x": 12,
+          "y": 62,
+          "width": 366,
+          "height": 720
+        }
+      }
+    },
+    {
+      "id": "dialog-focus-after-390",
+      "label": "对话框打开后焦点在层内（键盘可用）",
+      "ok": true,
+      "detail": {
+        "focusInside": true,
+        "focusLabel": "关闭"
+      }
+    },
+    {
+      "id": "dialog-scrim-after-390",
+      "label": "对话框有全窗遮罩",
+      "ok": true,
+      "detail": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 844,
+        "opacity": 1
+      }
+    },
+    {
+      "id": "dialog-fades-in-after-390",
+      "label": "对话框以透明度进入（首帧透明度 < 1，稳定后为 1）",
+      "ok": true,
+      "detail": {
+        "entering": 0.152909,
+        "settled": 1
+      }
+    },
+    {
+      "id": "dialog-closes-after-390",
+      "label": "Esc 关闭对话框并回到列表",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "reduced-row-duration-1280",
+      "label": "减弱动态：过渡时长为 0",
+      "ok": true,
+      "detail": {
+        "duration": "0s"
+      }
+    },
+    {
+      "id": "reduced-row-no-transform-1280",
+      "label": "减弱动态：按压不带 scale",
+      "ok": true,
+      "detail": {
+        "down": "none"
+      }
+    },
+    {
+      "id": "reduced-row-duration-390",
+      "label": "减弱动态：过渡时长为 0",
+      "ok": true,
+      "detail": {
+        "duration": "0s"
+      }
+    },
+    {
+      "id": "reduced-row-no-transform-390",
+      "label": "减弱动态：按压不带 scale",
+      "ok": true,
+      "detail": {
+        "down": "none"
+      }
+    },
+    {
+      "id": "reduced-dialog-readable",
+      "label": "减弱动态：对话框仍然打开并可读",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "reduced-dialog-no-fade",
+      "label": "减弱动态：对话框不做淡入（首帧即全不透明）",
+      "ok": true,
+      "detail": {
+        "opacity": 1
+      }
+    },
+    {
+      "id": "reduced-dialog-closes",
+      "label": "减弱动态：Esc 仍然关闭",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "coverage",
+      "label": "每个改动视觉面都有证据（UNCOVERED=0）",
+      "ok": true,
+      "detail": {
+        "uncovered": 0
+      }
+    },
+    {
+      "id": "no-console-errors",
+      "label": "没有页面异常",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "errors": [],
+  "shot_list": [
+    {
+      "name": "before-session-row-press-1280.png",
+      "label": "会话行按压中（鼠标按下）· 1280"
+    },
+    {
+      "name": "before-task-card-hover-1280.png",
+      "label": "任务卡悬停 · 1280"
+    },
+    {
+      "name": "before-task-card-hover-crop-1280.png",
+      "label": "任务卡悬停（放大）· 1280"
+    },
+    {
+      "name": "before-session-row-press-390.png",
+      "label": "会话行按压中（鼠标按下）· 390"
+    },
+    {
+      "name": "before-task-card-hover-390.png",
+      "label": "任务卡悬停 · 390"
+    },
+    {
+      "name": "before-task-card-hover-crop-390.png",
+      "label": "任务卡悬停（放大）· 390"
+    },
+    {
+      "name": "before-settings-dialog-open-1280.png",
+      "label": "设置 Provider 对话框（已稳定）· 1280"
+    },
+    {
+      "name": "before-settings-dialog-closed-1280.png",
+      "label": "对话框关闭后回到列表 · 1280"
+    },
+    {
+      "name": "before-settings-dialog-open-390.png",
+      "label": "设置 Provider 对话框（已稳定）· 390"
+    },
+    {
+      "name": "before-settings-dialog-closed-390.png",
+      "label": "对话框关闭后回到列表 · 390"
+    },
+    {
+      "name": "after-session-row-press-1280.png",
+      "label": "会话行按压中（鼠标按下）· 1280"
+    },
+    {
+      "name": "after-task-card-hover-1280.png",
+      "label": "任务卡悬停 · 1280"
+    },
+    {
+      "name": "after-task-card-hover-crop-1280.png",
+      "label": "任务卡悬停（放大）· 1280"
+    },
+    {
+      "name": "after-session-row-press-390.png",
+      "label": "会话行按压中（鼠标按下）· 390"
+    },
+    {
+      "name": "after-task-card-hover-390.png",
+      "label": "任务卡悬停 · 390"
+    },
+    {
+      "name": "after-task-card-hover-crop-390.png",
+      "label": "任务卡悬停（放大）· 390"
+    },
+    {
+      "name": "after-settings-dialog-open-1280.png",
+      "label": "设置 Provider 对话框（已稳定）· 1280"
+    },
+    {
+      "name": "after-settings-dialog-closed-1280.png",
+      "label": "对话框关闭后回到列表 · 1280"
+    },
+    {
+      "name": "after-settings-dialog-open-390.png",
+      "label": "设置 Provider 对话框（已稳定）· 390"
+    },
+    {
+      "name": "after-settings-dialog-closed-390.png",
+      "label": "对话框关闭后回到列表 · 390"
+    },
+    {
+      "name": "reduced-session-row-press-1280.png",
+      "label": "减弱动态 · 会话行按压中 · 1280"
+    },
+    {
+      "name": "reduced-session-row-press-390.png",
+      "label": "减弱动态 · 会话行按压中 · 390"
+    },
+    {
+      "name": "reduced-settings-dialog-open-1280.png",
+      "label": "减弱动态 · 对话框打开 · 1280"
+    }
+  ],
+  "builds": {
+    "before": {
+      "bundle": "app.fe7fdb23e7.js",
+      "commit": "cd26376d"
+    },
+    "after": {
+      "bundle": "app.e0320872a5.js",
+      "commit": "5baddcb5"
+    }
+  }
+}
