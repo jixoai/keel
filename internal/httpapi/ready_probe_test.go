@@ -246,9 +246,6 @@ func TestReadySuccessCacheTTL(t *testing.T) {
 // TestReadySuccessCacheTTLWallClock proves the same window with the real clock,
 // so a fake-clock bug cannot hide a broken TTL comparison.
 func TestReadySuccessCacheTTLWallClock(t *testing.T) {
-	if raceEnabled {
-		t.Skip("wall-clock TTL test is slow under -race")
-	}
 	checker := &scriptedChecker{next: okReport()}
 	probe := newReadyProbe(checker, nil, nil)
 	if result := probe.probe(context.Background()); !result.Ready() {
