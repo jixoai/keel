@@ -25,18 +25,19 @@
 
 ## 2. Core 壳端点
 
-来自 `internal/httpapi/server.go:236`：
+来自 `internal/httpapi/server.go:243`：
 
 | 方法 | 路径 | 语义 |
 |---|---|---|
 | `GET` | `/v1/health` | 存活；恒 200，含 goroutine/heap 计数 |
-| `GET` | `/v1/ready` | PG Ping + 运行 schema 检查（表与内核迁移列）；未就绪或排水中返回 503 + `Retry-After` |
+| `GET` | `/v1/live` | 供容器/LB 的存活探针：恒 200，绝不访问存储（`internal/httpapi/ready.go:239`） |
+| `GET` | `/v1/ready` | 就绪：store 可达 + 运行 schema（表与内核迁移列）；未就绪或排水中返回 503 + `Retry-After`；成功结果缓存 1.5s、失败最多缓存 0.2s，并发请求共享一次在飞探针（`internal/httpapi/ready.go:42`） |
 | `GET` | `/v1/metrics` · `GET` `/metrics` | JSON 快照与 Prometheus text 0.0.4；标签基数固定，禁止 tenant/session/run 标签 |
 | `POST` | `/v1/tenants` | 建租户（admin key）；body `{"name":"…"}`，id 来自 `X-Tenant-ID` |
 | `PUT`/`GET` | `/v1/tenants/{id}/config` | 替换/读取租户配置文档；未知字段或非法值 400，body 超限 413，租户不存在 404 |
 | `GET` | `/v1/tenants/{id}/usage` | 按 session/provider/model 分组的 token 计数与总计（只有计数，无金额） |
 | `POST` | `/v1/sessions` | 建会话；返回 `{"sessionId":"…"}` |
-| `POST` | `/v1/sessions/{id}/input` | 提交输入；body `{"text","requestId?","delivery?:queue\|guide","selection?"}`。**201** 新提交、**200** 幂等重投、**202** 该 run 正在等组槽位（`queued{position,etaSeconds}`）；429 只留给租户配额/内存上限，绝不用来表示排队（`internal/httpapi/server.go:537`） |
+| `POST` | `/v1/sessions/{id}/input` | 提交输入；body `{"text","requestId?","delivery?:queue\|guide","selection?"}`。**201** 新提交、**200** 幂等重投、**202** 该 run 正在等组槽位（`queued{position,etaSeconds}`）；429 只留给租户配额/内存上限，绝不用来表示排队（`internal/httpapi/server.go:545`） |
 | `POST` | `/v1/sessions/{id}/retry` | 重问早先的输入；账本记录 `retryOf` 与早先的 seq |
 | `POST` | `/v1/sessions/{id}/run` | 不新增输入也入队一个 run（缺失/跨租户会话 404，且不为它建 runs 行） |
 | `GET` | `/v1/sessions/{id}/run` | run 行：`status`/`attempts`/`cursorSeq`/`lastError`/`leaseUntil` |
@@ -51,7 +52,7 @@
 | `POST` | `/v1/runtime/stop` | 桌面优雅停止：先 shutdown 排水再退出（桌面 loopback 免 admin key，其余部署仍用 operator key；无停止路径答 501） |
 
 实测响应形状（`created` 区分 201 与幂等的 200；排队的 run 以 202 返回同一 body 外加 `queued` 块——
-`internal/httpapi/server.go:964`）：
+`internal/httpapi/server.go:972`）：
 
 ```json
 // POST /v1/sessions
@@ -160,7 +161,7 @@
 | 404 | 本租户视角下不存在的会话/租户（别家租户的资源给出完全相同的回答） |
 | 409 | 状态冲突：原生端点遇到外部会话、decision 已作答、向外部会话写原生 edge |
 | 413 | 请求体超过配置上限 |
-| 429 | 容量拒绝：租户 run 配额或内存预算已用尽，按 `Retry-After` 重试。**组槽位**满不是 429——而是上面的 202 排队准入（`internal/httpapi/server.go:889`） |
+| 429 | 容量拒绝：租户 run 配额或内存预算已用尽，按 `Retry-After` 重试。**组槽位**满不是 429——而是上面的 202 排队准入（`internal/httpapi/server.go:897`） |
 | 501 | 本进程未接线该操作（例如跨进程 cancel）——API 拒绝，而不是假装成功 |
 | 503 | 未就绪、排水中，或某产品 seam 未接线（"decisions are not wired"、"triggers are not wired"） |
 | 502 | 子代理或 backend 失败 |

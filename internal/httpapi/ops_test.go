@@ -171,6 +171,16 @@ func TestDrainRejectsNewRequests(t *testing.T) {
 	if probe.StatusCode != 200 {
 		t.Fatalf("health while draining = %d", probe.StatusCode)
 	}
+	// Liveness is the probe an orchestrator restarts on: it must answer while
+	// draining (the process is still alive and serving the drain).
+	live, err := http.Get(hs.URL + "/v1/live")
+	if err != nil {
+		t.Fatal(err)
+	}
+	live.Body.Close()
+	if live.StatusCode != 200 {
+		t.Fatalf("live while draining = %d", live.StatusCode)
+	}
 	ready, err := http.Get(hs.URL + "/v1/ready")
 	if err != nil {
 		t.Fatal(err)

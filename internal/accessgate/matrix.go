@@ -109,7 +109,12 @@ func resource(method, pattern, key, resourceType, param string) Rule {
 // a family whole; AllRules sorts defensively.
 var rules = []Rule{
 	// --- probes, A2 auth surface and explicit token/public exceptions -------
+	// Liveness, readiness and health are the unauthenticated probe surface a
+	// container/k8s probe and a load balancer reach before any credential
+	// exists. /v1/live must answer when the store is down (it must not take the
+	// process down with it), so it never touches the store.
 	route(http.MethodGet, "/v1/health", ModePublic, ""),
+	route(http.MethodGet, "/v1/live", ModePublic, ""),
 	route(http.MethodGet, "/v1/ready", ModePublic, ""),
 	// The Prometheus scrape endpoint is not a tenant route and the A2 auth edge
 	// deliberately exempts it (operator network placement is the boundary). It is

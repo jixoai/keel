@@ -37,7 +37,7 @@ sidebar: false
 | --- | --- | --- |
 | **Ledger** | The append-only event log; the only truth. Projections and checkpoints are derived from it. | `docs/KERNEL.md` |
 | **Event kind** | The closed vocabulary of durable facts — **25 registered kinds**: `user.message`, `assistant.message`, `tool.result`, `compaction`, `run.started`/`run.failed` (reserved), `run.finished` (carries a `run` key), `external.event`, the six `task.*` kinds, `fs.write`/`fs.capture`/`fs.capture_failed`, and the system kinds `config.rotated`, `placement.joined`/`placement.left`, `supervision.escalated`, `guardrail.tripped`, `resume.attempt`, `notification.ack`/`notification.push_sent`. | `internal/kernel/validate.go:46` |
-| **seq** | The per-session event sequence number; the cursor clients resume from (`id: <seq>`). | `internal/httpapi/server.go:668` |
+| **seq** | The per-session event sequence number; the cursor clients resume from (`id: <seq>`). | `internal/httpapi/server.go:676` |
 | **Session** | A conversation: one event log, at most one writer at a time. | `docs/KERNEL.md` |
 | **Run / attempt** | One execution of a session's pending work. A run can be attempted several times (retry); each attempt is claimed, fenced and settled. | `internal/kernel/lease.go`, `internal/agent/worker.go:223` |
 | **Claim / lease / epoch** | The kernel's ownership mechanism: an owner receives a lease with a fencing token `owner@epoch`; stale owners are refused. | `internal/kernel/lease.go:16` |

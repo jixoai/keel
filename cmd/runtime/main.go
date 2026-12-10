@@ -140,6 +140,10 @@ func main() {
 	streamMetrics := &stream.Metrics{}
 	reg := keelmetrics.NewRegistry()
 	runtimeMetrics := keelmetrics.NewSet(reg)
+	// Readiness probes are expensive under load; the handler caches them briefly
+	// and shares one in-flight probe, and these families make the trade visible
+	// (issue #73).
+	readyMetrics := keelmetrics.NewReadySet(reg)
 	keelmetrics.BindGoRuntime(reg)
 	keelmetrics.BindQueueDepth(reg, st)
 	keelmetrics.BindStreams(reg, func() int64 { return streamMetrics.StreamsActive.Load() })
@@ -642,6 +646,7 @@ func main() {
 		Metrics:           streamMetrics,
 		MetricsExporter:   reg,
 		Ready:             st,
+		ReadyMetrics:      readyMetrics,
 		Drain:             runtimeDrain,
 		Control:           runtimeControl{Coordinator: coord, window: *handoffWindow},
 		External:          externalSessions,

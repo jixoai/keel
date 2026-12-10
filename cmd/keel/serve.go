@@ -1684,6 +1684,10 @@ func runServe(parent context.Context, opts serveOptions) error {
 	streamMetrics := &stream.Metrics{}
 	keelmetrics.BindQueueDepth(metricsReg, st)
 	keelmetrics.BindStreams(metricsReg, func() int64 { return streamMetrics.StreamsActive.Load() })
+	// Readiness probes are expensive under load, so the handler caches them for
+	// a short TTL and shares one in-flight probe. The metric set makes the probe
+	// cost and the cache hit rate visible (issue #73).
+	readyMetrics := keelmetrics.NewReadySet(metricsReg)
 	// Blob lifecycle (keel-ga §5). The uploader queues supported images and
 	// wakes the generator; the generator's own uploader is bare so a thumbnail
 	// never queues itself. The sweeper reaps TTL-expired, unreferenced blobs
@@ -1733,6 +1737,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 		// boot (P4.7).
 		MetricsExporter: metricsExporter,
 		Ready:           st,
+		ReadyMetrics:    readyMetrics,
 		Drain:           drainer,
 		// The tray client's product-exit request (issue #75). nil for serve,
 		// daemon and the browser fallback: those keep the signal-driven

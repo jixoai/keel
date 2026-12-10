@@ -102,6 +102,10 @@ func TestGatePublicAndUnknownPaths(t *testing.T) {
 	if rec := do(t, handler, http.MethodGet, "/v1/health", uuid.Nil, nil); rec.Code != http.StatusOK {
 		t.Fatalf("health: %d", rec.Code)
 	}
+	// Liveness is public exactly like health: no session, no key, no tenant.
+	if rec := do(t, handler, http.MethodGet, "/v1/live", uuid.Nil, nil); rec.Code != http.StatusOK {
+		t.Fatalf("live: %d", rec.Code)
+	}
 	if rec := do(t, handler, http.MethodGet, "/v1/ready", uuid.Nil, nil); rec.Code != http.StatusOK {
 		t.Fatalf("ready: %d", rec.Code)
 	}
