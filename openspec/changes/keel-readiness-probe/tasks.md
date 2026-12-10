@@ -42,5 +42,7 @@
 - [x] 6.6 `gofmt -l` 空、`go vet ./...`、
   `go test -race -p 1 -timeout 30m ./internal/httpapi ./internal/store ./internal/accessgate ./internal/architecture -count=1`、
   `openspec validate keel-readiness-probe --strict`、`node site/scripts/check-citations.mjs`。
-- [ ] 6.7 生产/压测前后对比（连续 100 次探测的 503 次数与 p95）写入 PR；本地用 PG18 +
-  catalog 膨胀 + 并发负载模拟，并注明模拟口径。
+- [x] 6.7 前后对比写入 PR #156：本地 PG18（1 CPU）+ 3700 张额外表 / 11.4 万 catalog 行 +
+  `pg_class` ACCESS EXCLUSIVE 锁模拟 catalog 争用；100 次探测 p50 353ms→1ms、p95 368ms→1ms，
+  锁死场景下 503 由「每次等待 2s」变为「一次真实探针 + 其余 ≤200ms 失败缓存」；已在 PR 注明
+  这是本地单节点模拟，不是 omni2 生产实例。
