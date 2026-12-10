@@ -459,7 +459,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ steps.ver.outputs.tag }}"
-          NOTES="keel ${{ steps.ver.outputs.version }} — ${{ github.event.repository.name }} build ${GITHUB_SHA::7}
+          NOTES_FILE="docs/releases/$TAG.md"
+          # A release's changelog lives in the tagged tree so each version can
+          # be accepted independently. The generic notes below are only a
+          # fallback for tags that predate this convention.
+          if [ -f "$NOTES_FILE" ]; then
+            echo "using release notes from $NOTES_FILE"
+            NOTES_ARGS=(--notes-file "$NOTES_FILE")
+          else
+            echo "no $NOTES_FILE in the tagged tree — using the generic notes"
+            NOTES="keel ${{ steps.ver.outputs.version }} — ${{ github.event.repository.name }} build ${GITHUB_SHA::7}
 
           One binary per platform: keel embeds the compressed web client, the
           platform native client where supported, and the SQLite storage engine.
@@ -487,5 +496,7 @@ jobs:
 
           Nothing is code-signed as a binary; macOS may quarantine the download. The
           installed .app is ad-hoc signed locally. SHA256SUMS.txt has every asset."
-          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "keel ${{ steps.ver.outputs.version }}" --notes "$NOTES" --verify-tag || \
+            NOTES_ARGS=(--notes "$NOTES")
+          fi
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "keel ${{ steps.ver.outputs.version }}" "${NOTES_ARGS[@]}" --verify-tag || \
             gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
