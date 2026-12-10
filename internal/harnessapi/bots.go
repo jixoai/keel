@@ -948,6 +948,14 @@ func (s *Server) updateBot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	domain := botDomainOf(record)
+	// A media object replaces the whole document, so only a touched document
+	// takes part in shape validation. Omitting media (or sending null) must not
+	// re-validate stored references: a stored half reference or a model
+	// settings has since broken is an execution fact that fails closed at run
+	// time, not a reason to refuse a rename or a Harness edit.
+	if body.Media == nil {
+		domain.MediaModels = botteam.MediaModels{}
+	}
 	if err := domain.Validate(); err != nil {
 		writeValidationError(w, err)
 		return

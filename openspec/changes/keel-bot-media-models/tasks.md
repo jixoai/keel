@@ -1,6 +1,6 @@
 # Tasks: keel-bot-media-models（PR1）
 
-> 基线：`origin/main` @ `2985f440`（任务起始于 `cd26376d`；第二轮复核后 merge 上游，未 rebase）。
+> 基线：`origin/main` @ `5fb3991a`（#136 v20 已合入；任务起始于 `cd26376d`；同步上游一律用 merge，不 rebase、不 force）。
 > 本 PR 只做 PR1（写面 + 存储 + 迁移 + 校验 + provider 删除保护）。PR2–PR4 的任务在本 PR
 > 合入后追加勾选，下面只列 PR1。
 > 门禁：Go 1.27.3；`gofmt -l .` 空；`go vet ./...`；`go test ./...`；改动包 `-race`；
@@ -99,7 +99,7 @@
 - [x] 8.2 `openspec validate keel-bot-media-models --strict`；`node site/scripts/check-citations.mjs`
       （站点未引用本 PR 新增行；若引用漂移则 `--update` 并逐条复核）。
 
-## 验收记录（2026-12-11，rebase `origin/main` @ `5fb3991a` 后重跑）
+## 验收记录（2026-12-11，merge `origin/main` @ `5fb3991a` 后重跑）
 
 - 门禁（PG 18；`KEEL_TEST_DSN` 指向本地空库）：`gofmt -l .` 空；`go vet ./...` 空；
   `go test -race -p 1 ./internal/botteam ./internal/harnessapi ./internal/store ./cmd/keel`
@@ -126,8 +126,8 @@
   `{}`、显式空家族、`null` no-op 四种 HTTP 用例。
 - P1-2 目录校验只覆盖请求实际写入的家族；settings 变更后改名/harness/defaultModel/
   归档不再被存量引用锁死，触碰失效家族仍 400，`{}` 为修复路径。
-- P1-3 与 #136 的 v20 冲突（已落地）：#136 已合入 main（main `5fb3991a`），本 PR rebase
-  到该 main 并把媒体列顺延为 v21：
+- P1-3 与 #136 的 v20 冲突（已落地）：#136 已合入 main（main `5fb3991a`），本 PR merge
+  该 main 并把媒体列顺延为 v21：
   1. `tenantSchemaV20` 保持 #136 的 `default_reasoning`/`avatar` 原样不动；
   2. 追加 `tenantSchemaV21`（`ALTER TABLE bots ADD COLUMN media_models ...`）与
      `{version: 21, statements: tenantSchemaV21}`，`tenantSpec.version = 21`；
@@ -156,6 +156,27 @@
 - 测试补齐：`TestBotMediaModelsCreateWithMedia`（create 带 media 201 且读回）、
   archived Bot 仍计入 `ProvidersReferencingProvider`（store 双后端子测试）、
   grant replacement PG/SQLite 与 owner-bot/owner-tool reconcile 的媒体保留断言。
+
+## 评审修复（2026-12-11，第三轮补丁）
+
+- 形状校验与目录校验同范围：`updateBot` 在 `body.Media == nil` 时把合并值的媒体文档
+  掩成零值再跑 `validateBot`，所以存量半引用（历史行/非 HTTP 写入）不会让每次改名都
+  400；请求点名该家族时仍按 `incomplete_model` 拒绝。新增回归
+  `TestBotMediaModelsStoredHalfReferenceDoesNotLockUnrelatedUpdates`。
+- spec 的目录门槛补上 provider `selectable`，与实现和 scenario 一致（此前 requirement
+  正文只写 `executable`，第三轮实现已要求 `Executable && Selectable`）。
+- 上游同步措辞统一为 merge（不 rebase、不 force）。
+
+## CI 记录（2026-12-11，push run 48671685396）
+
+- pull_request run `48671695602`：test / test-windows / citations / image 全绿。
+- push run `48671685396` 的 `binary-size gate` 失败：`base revision 'ff841921...' is not
+  in this clone`。原因不是尺寸超标，而是该分支历史被上游重写后旧 head 不可达，而 gate
+  以 push event 的 `before`（`ff841921`）为 base；re-run 无法修复（对象不存在）。补一个
+  轻量提交使新的 push event `before` 变成可达的 `380b9ff9` 即可恢复比较。
+- 脚本加固建议（另开 issue，不在本 PR 扩散）：`scripts/binary-size.sh` 在 `before` 不可达
+  时回退 `git merge-base origin/main HEAD`，并把差异原因写进错误信息，而不是硬失败。
+- 上游同步规则：本 change 之后一律 `git merge origin/main`，不 rebase、不 force push。
 
 ## 残余风险
 
