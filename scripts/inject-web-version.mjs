@@ -24,12 +24,19 @@
 // facts.
 //
 // Usage: scripts/inject-web-version.mjs <packaged-web-root>
+//        scripts/inject-web-version.mjs --check [repo-root]
 // Tests: node scripts/inject-web-version.test.mjs (no NSH install needed).
+//
+// `--check` is the PR gate (`.github/workflows/ci.yml`): it runs the same
+// read/compare functions as packaging but touches no site, so a version drift
+// fails at review time instead of at tag time, after the tag is already
+// pushed. It also requires `web/nsh.json`'s `build` to be a positive integer:
+// the app package build number is otherwise unchecked until a release.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -72,12 +79,54 @@ export function readProductVersion(root) {
   return match[1];
 }
 
+function readNshManifest(root) {
+  const file = path.join(root, "web/nsh.json");
+  let source;
+  try {
+    source = readFileSync(file, "utf8");
+  } catch (error) {
+    throw new Error(`web/nsh.json cannot be read (${asError(error)})`);
+  }
+  try {
+    return JSON.parse(source);
+  } catch (error) {
+    throw new Error(`web/nsh.json is not valid JSON (${asError(error)})`);
+  }
+}
+
 export function readNshManifestVersion(root) {
-  const manifest = JSON.parse(readFileSync(path.join(root, "web/nsh.json"), "utf8"));
+  const manifest = readNshManifest(root);
   if (typeof manifest.version !== "string" || manifest.version.length === 0) {
     throw new Error("web/nsh.json has no version");
   }
   return manifest.version;
+}
+
+/** The app package build number. NSH uses it to order app updates, so it must
+ * be a positive integer: a string, zero, a fraction or a negative number is a
+ * manifest bug, not a version the bundler can honour. */
+export function readNshManifestBuild(root) {
+  const manifest = readNshManifest(root);
+  if (!Number.isInteger(manifest.build) || manifest.build <= 0) {
+    throw new Error(
+      `web/nsh.json build must be a positive integer (found ${JSON.stringify(manifest.build)})`,
+    );
+  }
+  return manifest.build;
+}
+
+/** The one product-version contract: `cmd/keel/main.go`'s `var version` and
+ * `web/nsh.json`'s `version` are the same release number, and the manifest's
+ * `build` is a positive integer. Packaging and the PR gate both call this, so
+ * review-time and tag-time cannot disagree about what a drift is. */
+export function checkVersionDrift({ root = ROOT } = {}) {
+  const productVersion = readProductVersion(root);
+  const manifestVersion = readNshManifestVersion(root);
+  if (productVersion !== manifestVersion) {
+    throw new Error(`version drift: cmd/keel/main.go=${productVersion} web/nsh.json=${manifestVersion}`);
+  }
+  const build = readNshManifestBuild(root);
+  return { productVersion, manifestVersion, build };
 }
 
 export function readNshToolVersion() {
@@ -120,14 +169,9 @@ export function injectHtml(html, src = `/${BUILD_INFO_FILE}`) {
  * Returns the facts it wrote. Throws on any contract violation (version drift,
  * missing index), so the packaging step fails instead of shipping a guess. */
 export function injectWebVersion({ root, outDir, nshVersion }) {
-  const productVersion = readProductVersion(root);
-  const manifestVersion = readNshManifestVersion(root);
-  if (productVersion !== manifestVersion) {
-    throw new Error(
-      `version drift: cmd/keel/main.go is ${productVersion} but web/nsh.json is ${manifestVersion}; ` +
-        "bump both before packaging the web client",
-    );
-  }
+  // Same read/compare as `--check`: the PR gate and packaging cannot disagree
+  // about what a drift is.
+  const { productVersion } = checkVersionDrift({ root });
   const resolvedNsh = nshVersion ?? readNshToolVersion();
   if (typeof resolvedNsh !== "string" || resolvedNsh.trim() === "") {
     throw new Error("nsh version is empty");
@@ -160,14 +204,45 @@ export function injectWebVersion({ root, outDir, nshVersion }) {
   return { webRoot, index, productVersion, nshVersion: resolvedNsh };
 }
 
-const isMain =
-  process.argv[1] !== undefined &&
-  pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
+// A checkout can be reached through a symlinked path (`/Users/…/Development`
+// → `/Users/…/Dev`), and `import.meta.url` is the real path. Comparing only
+// the textual URL would make this CLI a no-op in that case — a gate that
+// silently passes. Compare realpaths so the two sides always agree.
+function isMainModule() {
+  if (process.argv[1] === undefined) return false;
+  const self = fileURLToPath(import.meta.url);
+  const fromArgv = path.resolve(process.argv[1]);
+  if (fromArgv === self) return true;
+  try {
+    return realpathSync(fromArgv) === realpathSync(self);
+  } catch {
+    return false;
+  }
+}
+
+const isMain = isMainModule();
 
 if (isMain) {
+  // `--check [repo-root]` is the PR gate: read and compare only, no site.
+  if (process.argv[2] === "--check") {
+    const root = process.argv[3] ? path.resolve(process.argv[3]) : ROOT;
+    try {
+      const { productVersion, manifestVersion, build } = checkVersionDrift({ root });
+      console.log(
+        `inject-web-version: versions agree (cmd/keel/main.go=${productVersion} web/nsh.json=${manifestVersion} build=${build})`,
+      );
+    } catch (error) {
+      console.error(`inject-web-version: ${asError(error)}`);
+      process.exit(1);
+    }
+    process.exit(0);
+  }
   const out = process.argv[2];
   if (!out) {
-    console.error("inject-web-version: usage: scripts/inject-web-version.mjs <packaged-web-root>");
+    console.error(
+      "inject-web-version: usage: scripts/inject-web-version.mjs <packaged-web-root>\n" +
+        "                    or: scripts/inject-web-version.mjs --check [repo-root]",
+    );
     process.exit(2);
   }
   try {
