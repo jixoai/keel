@@ -14,7 +14,7 @@ SHA 才有意义。
 
 | 版本号 | 位置 | 含义 |
 |---|---|---|
-| 产品版本 | `cmd/keel/main.go:31` | 发版号（`0.12.0`）；`keel version` 输出的就是它 |
+| 产品版本 | `cmd/keel/main.go:31` | 发版号（`0.13.0`）；`keel version` 输出的就是它 |
 | HarnessAPI 版本 | `harnessapi.APIVersion` | `/v1` 契约；客户端只锁 major 并查 `/v1/capabilities` |
 
 常量上方的注释写明了这个区分（`cmd/keel/main.go:29`），`printVersion` 渲染 `keel <version>`
