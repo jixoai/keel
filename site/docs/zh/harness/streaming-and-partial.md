@@ -69,7 +69,7 @@ provider 流（模型的 SSE 帧）
    │
    ▼
 harnessext.StreamTee            包裹 provider StreamFn；提取 text/thinking 增量
-   │                          internal/harnessext/streamtee.go:24
+   │                          internal/harnessext/streamtee.go:28
    ▼
 harnessext.PartialHub           进程本地，按 (tenant, session)；有界缓冲（16）
    │  Publish / Subscribe     internal/harnessext/turns.go:360、:386、:407

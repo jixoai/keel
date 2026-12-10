@@ -62,9 +62,23 @@
       `replace`, and the boundary event replays the body. The boundary commit
       advances the generation exactly once, so a snapshot sampled before it is
       never paired with the old watermark.
-- [x] 2.7 Generation lifecycle (review P2): `ReleaseSession` drops the
-      session's text, generation and subscribers (wired to session archive),
-      and `ClearSnapshot` drops the generation entry with the text. The
+      The commit callback carries the committed answer text and binds only a
+      snapshot that still equals it (review P1b): the loop's event buffer lets
+      A's callback arrive after the next message's first draft replaced the
+      snapshot, and that draft must not be labeled with A's boundary. A
+      mismatch is ignored and the safe empty replacement applies.
+- [x] 2.7 Preview lifecycle (review P1): the stream decorator no longer clears
+      the snapshot (its end races the buffered `MessageEnd` the runner still
+      commits). The runner's `StreamSettled` hook runs once after the loop
+      exits, so `ClearSnapshot` always follows every possible commit; a run
+      that errors or is cancelled before a commit still clears its draft.
+- [x] 2.8 Generation lifecycle (review P2): `ReleaseSession` closes every
+      subscriber channel under the hub lock (a pump observes the close and
+      exits), drops the session's text and generation entry, and records a
+      bounded released tombstone so a cancelled producer's trailing frames
+      cannot re-create the archived state. A legitimate new stream clears the
+      tombstone (`BeginStream`). The session archive path cancels the active
+      run first (`ArchiveSessionState`), then archives and releases. The
       generation comes from a process-wide monotonic counter, so a stale
       reader that sampled a released value sees "no generation" and can never
       resume into a re-created incarnation of the same session id.
@@ -105,6 +119,20 @@
       the boundary is exactly the published deltas. The recorded
       `SubscribePartialsAt` pairs assert no snapshot text ever rides a
       watermark below its boundary.
+- [x] 3.6 Production lifecycle tests: `internal/harnessext/partials_production_test.go`
+      drives the real `StreamTee` + `agent.Runner`: inside `MessageCommitted`
+      the live snapshot must still resume with the full body (it fails when
+      the decorator clears first), and after `Run` returns the settled hook
+      has left no snapshot; a cancelled run with no commit clears its draft
+      too. `TestPartialCommitBindsOnlyTheCommittedMessage` pins the late
+      callback: `CommitMessage(seqA, textA)` against a newer draft must not
+      bind or advance the generation.
+- [x] 3.7 Release/archive tests: `TestPartialHubReleaseClosesSubscribersAndBlocksDyingProducers`
+      and `TestArchiveSessionStateCancelsBeforeRelease` assert the subscriber
+      channel closes, `Stats()` drops to zero, the cancel runs before the
+      archive/release, trailing publishes cannot resurrect state, and a new
+      stream clears the tombstone. `internal/harnessapi/partials_release_test.go`
+      proves the transport pump exits when the hub closes the channel.
 - [x] 3.4 `nsh check` clean on the pinned nsh 0.8.1; `partial-stream.test.ts`
       green (see §5.3 for the exact count). The full-suite numbers recorded in
       the first revision (804/825) predate this round's new tests and are not

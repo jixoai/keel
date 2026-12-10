@@ -67,14 +67,18 @@ authoritative.
 - **Reconnect resumes from a committed snapshot.** The partial hub keeps the
   session's current assistant text under the same lock as its subscribers,
   bound to the `assistant.message` seq that committed it (the runner reports
-  every commit through `agent.Runner.MessageCommitted`). The SSE handler
-  subscribes only after the complete backlog through a watermark is written,
-  and the snapshot is served as text only when that boundary is at or below
-  the client's watermark; an uncommitted draft (or a newer boundary) is
-  answered with an id-less empty `replace`, and the boundary event replays the
-  body. The snapshot has no SSE id, never moves the cursor, and is cleared
-  when the model stream ends so a settled turn never reappears as a live
-  preview.
+  every commit, with its answer text, through `agent.Runner.MessageCommitted`).
+  The SSE handler subscribes only after the complete backlog through a
+  watermark is written, and the snapshot is served as text only when that
+  boundary is at or below the client's watermark; an uncommitted draft (or a
+  newer boundary) is answered with an id-less empty `replace`, and the boundary
+  event replays the body. A late callback binds only the snapshot that still
+  equals its committed text, so the next message's draft is never labeled with
+  the previous boundary. The snapshot has no SSE id, never moves the cursor,
+  and is cleared by the runner's settled hook after the loop exits — not by
+  the stream decorator, whose end races the buffered `MessageEnd` the runner
+  still commits — so a settled turn never reappears as a live preview while
+  the last commit always sees it.
   **Known limitation:** the snapshot is process memory only. A reconnect that
   lands on another replica, or after a process restart, gets no resume frame:
   the preview then starts from the next live delta (or stays empty) until the

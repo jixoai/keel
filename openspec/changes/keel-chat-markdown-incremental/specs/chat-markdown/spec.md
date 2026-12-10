@@ -123,3 +123,25 @@ clear the displayed partial (`packages/chat-surface/src/engine.ts`), not just
 - **THEN** the engine's displayed partial is cleared
 - **AND** the next run's first partial starts from its own text, not the
   ended run's stale draft
+
+#### Scenario: late commit callback after the next draft started
+
+- **WHEN** a buffered `MessageEnd` lets message A's commit callback arrive
+  after the producer has already published message B's first draft
+- **THEN** the callback binds only the snapshot that still equals A's
+  committed answer text: a newer draft is left uncommitted and resumes as the
+  id-less empty replacement, never as B's text under A's boundary
+- **AND** the generation advances for A's boundary only when the binding
+  actually happened
+
+#### Scenario: session archived while a run is live
+
+- **WHEN** a session with a live run and an attached partial subscriber is
+  archived
+- **THEN** the active run is cancelled first (best effort, logged on failure),
+  and the row is archived and the partial state released after it
+- **AND** every subscriber channel is closed, so the transport pump exits and
+  reports zero subscribers
+- **AND** a frame a cancelled producer still publishes is dropped by the
+  bounded released tombstone instead of re-creating the snapshot; a
+  legitimate new stream for the id clears the tombstone

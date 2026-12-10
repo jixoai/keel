@@ -89,7 +89,7 @@ provider stream (SSE frames from the model)
    │
    ▼
 harnessext.StreamTee            wraps the provider StreamFn; extracts text/thinking deltas
-   │                          internal/harnessext/streamtee.go:24
+   │                          internal/harnessext/streamtee.go:28
    ▼
 harnessext.PartialHub           process-local, per (tenant, session); bounded buffer (16)
    │  Publish / Subscribe     internal/harnessext/turns.go:360, :386, :407
