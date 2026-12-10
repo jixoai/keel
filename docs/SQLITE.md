@@ -958,6 +958,7 @@ the durable audit row, restart and re-read the disabled state).
 | handoff audit, notifications, approvals | yes | yes (control/tenant files) |
 | identity/accounts/bots/roles/grants/auth sessions | yes | yes (tenant file) |
 | Bot default thinking level + avatar fact | yes (`bots.default_reasoning`, `bots.avatar`) | yes (tenant file v20, same columns) |
+| Bot media model facts | yes (`bots.media_models` jsonb) | yes (tenant file v21, `media_models` TEXT default `'{}'`) |
 | plugin platform state/config/dependency | yes | yes (tenant file v4) |
 | durable plugin action tasks | yes | yes (tenant file v15; `BEGIN IMMEDIATE` claim) |
 | plugin inventory + lifecycle audit | yes | yes (control file v4) |

@@ -34,6 +34,9 @@ type BotRecord struct {
 	DefaultModel json.RawMessage
 	// DefaultReasoning is the Bot's default thinking-level token ('' = unset).
 	DefaultReasoning string
+	// MediaModels is the optional per-family media model JSON document
+	// ({"image":{...},"video":{...}}). An empty value is stored as '{}'.
+	MediaModels json.RawMessage
 	// Harness is the tools + context JSON document.
 	Harness json.RawMessage
 	// Avatar is the identity-mark JSON document (nil = not set).
@@ -54,6 +57,14 @@ func botAvatarArg(avatar json.RawMessage) any {
 	return string(avatar)
 }
 
+// botRowColumns is the Bot row projection every read/insert/update on
+// PostgreSQL shares. The SQLite side has the same list (sqlite_identity.go
+// botColumns); a column added to one and not the other is a drift the
+// round-trip tests catch. The order MUST match scanBotRow.
+const botRowColumns = `tenant_id, bot_id, name, profile_id, model_kind,
+	   default_model, default_reasoning, media_models, harness, avatar,
+	   archived, created_at, updated_at`
+
 // CreateBot inserts a bot. A duplicate handle is ErrConflict, and so is a
 // missing Profile (the composite FK is tenant-consistent). created=false is not
 // an outcome: a create that does not insert is always an error.
@@ -67,19 +78,19 @@ func (s *Store) CreateBot(ctx context.Context, record BotRecord) (BotRecord, err
 	if s.identity != nil {
 		return s.identity.createBot(ctx, record)
 	}
+	record = normalizeBotRecordDefaults(record)
 	if err := validateBotRecord(record); err != nil {
 		return BotRecord{}, err
 	}
 	created, err := scanBotRow(s.pool.QueryRow(ctx,
 		`INSERT INTO bots
 		    (tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		     default_reasoning, harness, avatar, archived)
-		 VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8::jsonb, $9::jsonb, $10)
-		 RETURNING tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		           default_reasoning, harness, avatar, archived, created_at, updated_at`,
+		     default_reasoning, media_models, harness, avatar, archived)
+		 VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8::jsonb, $9::jsonb, $10::jsonb, $11)
+		 RETURNING `+botRowColumns,
 		record.TenantID, record.ID, record.Name, record.ProfileID, record.ModelKind,
-		string(record.DefaultModel), record.DefaultReasoning, string(record.Harness),
-		botAvatarArg(record.Avatar), record.Archived))
+		string(record.DefaultModel), record.DefaultReasoning, string(record.MediaModels),
+		string(record.Harness), botAvatarArg(record.Avatar), record.Archived))
 	if err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}
@@ -94,6 +105,7 @@ func (s *Store) CreateBotWithOwner(ctx context.Context, record BotRecord, ownerA
 	if s.identity != nil {
 		return s.identity.createBotWithOwner(ctx, record, ownerAccountID, createdBy)
 	}
+	record = normalizeBotRecordDefaults(record)
 	if err := validateBotRecord(record); err != nil {
 		return BotRecord{}, err
 	}
@@ -119,13 +131,12 @@ func (s *Store) CreateBotWithOwner(ctx context.Context, record BotRecord, ownerA
 	created, err := scanBotRow(tx.QueryRow(ctx,
 		`INSERT INTO bots
 		    (tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		     default_reasoning, harness, avatar, archived)
-		 VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8::jsonb, $9::jsonb, $10)
-		 RETURNING tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		           default_reasoning, harness, avatar, archived, created_at, updated_at`,
+		     default_reasoning, media_models, harness, avatar, archived)
+		 VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8::jsonb, $9::jsonb, $10::jsonb, $11)
+		 RETURNING `+botRowColumns,
 		record.TenantID, record.ID, record.Name, record.ProfileID, record.ModelKind,
-		string(record.DefaultModel), record.DefaultReasoning, string(record.Harness),
-		botAvatarArg(record.Avatar), record.Archived))
+		string(record.DefaultModel), record.DefaultReasoning, string(record.MediaModels),
+		string(record.Harness), botAvatarArg(record.Avatar), record.Archived))
 	if err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}
@@ -174,6 +185,7 @@ func (s *Store) CreateBotWithAccountProfile(
 	if err := validateProfileRecord(profile); err != nil {
 		return BotRecord{}, err
 	}
+	bot = normalizeBotRecordDefaults(bot)
 	if err := validateBotRecord(bot); err != nil {
 		return BotRecord{}, err
 	}
@@ -236,13 +248,12 @@ func (s *Store) CreateBotWithAccountProfile(
 	created, err := scanBotRow(tx.QueryRow(ctx,
 		`INSERT INTO bots
 		    (tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		     default_reasoning, harness, avatar, archived)
-		 VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8::jsonb, $9::jsonb, false)
-		 RETURNING tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		           default_reasoning, harness, avatar, archived, created_at, updated_at`,
+		     default_reasoning, media_models, harness, avatar, archived)
+		 VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8::jsonb, $9::jsonb, $10::jsonb, false)
+		 RETURNING `+botRowColumns,
 		bot.TenantID, bot.ID, bot.Name, bot.ProfileID, bot.ModelKind,
-		string(bot.DefaultModel), bot.DefaultReasoning, string(bot.Harness),
-		botAvatarArg(bot.Avatar)))
+		string(bot.DefaultModel), bot.DefaultReasoning, string(bot.MediaModels),
+		string(bot.Harness), botAvatarArg(bot.Avatar)))
 	if err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}
@@ -287,6 +298,7 @@ func (s *Store) UpdateBotWithOwner(ctx context.Context, record BotRecord, expect
 	if s.identity != nil {
 		return s.identity.updateBotWithOwner(ctx, record, expectedArchived, newOwner, oldOwner, actor)
 	}
+	record = normalizeBotRecordDefaults(record)
 	if err := validateBotRecord(record); err != nil {
 		return BotRecord{}, err
 	}
@@ -311,15 +323,14 @@ func (s *Store) UpdateBotWithOwner(ctx context.Context, record BotRecord, expect
 		`UPDATE bots
 		    SET name = $3, profile_id = $4, model_kind = $5,
 		        default_model = $6::jsonb, default_reasoning = $7,
-		        harness = $8::jsonb, avatar = $9::jsonb,
-		        archived = $10, updated_at = now()
-		  WHERE tenant_id = $1 AND bot_id = $2 AND archived = $11
-		    AND ($10 OR NOT archived)
-		  RETURNING tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		            default_reasoning, harness, avatar, archived, created_at, updated_at`,
+		        media_models = $8::jsonb, harness = $9::jsonb, avatar = $10::jsonb,
+		        archived = $11, updated_at = now()
+		  WHERE tenant_id = $1 AND bot_id = $2 AND archived = $12
+		    AND ($11 OR NOT archived)
+		  RETURNING `+botRowColumns,
 		record.TenantID, record.ID, record.Name, record.ProfileID, record.ModelKind,
-		string(record.DefaultModel), record.DefaultReasoning, string(record.Harness),
-		botAvatarArg(record.Avatar), record.Archived, expectedArchived))
+		string(record.DefaultModel), record.DefaultReasoning, string(record.MediaModels),
+		string(record.Harness), botAvatarArg(record.Avatar), record.Archived, expectedArchived))
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			// Distinguish "no such bot" from "the lifecycle bit moved first".
@@ -368,9 +379,7 @@ func (s *Store) GetBot(ctx context.Context, tenantID uuid.UUID, botID string) (B
 		return BotRecord{}, invalidIdentity("get bot", "tenant and bot ids are required")
 	}
 	record, err := scanBotRow(s.pool.QueryRow(ctx,
-		`SELECT tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		        default_reasoning, harness, avatar, archived, created_at, updated_at
-		   FROM bots WHERE tenant_id = $1 AND bot_id = $2`, tenantID, botID))
+		`SELECT `+botRowColumns+` FROM bots WHERE tenant_id = $1 AND bot_id = $2`, tenantID, botID))
 	if err != nil {
 		return BotRecord{}, identityWriteError("get bot", err)
 	}
@@ -387,9 +396,7 @@ func (s *Store) ListBots(ctx context.Context, tenantID uuid.UUID, includeArchive
 		return nil, invalidIdentity("list bots", "tenant id is required")
 	}
 	rows, err := s.pool.Query(ctx,
-		`SELECT tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		        default_reasoning, harness, avatar, archived, created_at, updated_at
-		   FROM bots
+		`SELECT `+botRowColumns+` FROM bots
 		  WHERE tenant_id = $1 AND ($2 OR NOT archived)
 		  ORDER BY bot_id
 		  LIMIT $3`, tenantID, includeArchived, identityListLimit(limit))
@@ -420,6 +427,7 @@ func (s *Store) UpdateBot(ctx context.Context, record BotRecord, expectedArchive
 	if s.identity != nil {
 		return s.identity.updateBot(ctx, record, expectedArchived)
 	}
+	record = normalizeBotRecordDefaults(record)
 	if err := validateBotRecord(record); err != nil {
 		return BotRecord{}, err
 	}
@@ -427,15 +435,14 @@ func (s *Store) UpdateBot(ctx context.Context, record BotRecord, expectedArchive
 		`UPDATE bots
 		    SET name = $3, profile_id = $4, model_kind = $5,
 		        default_model = $6::jsonb, default_reasoning = $7,
-		        harness = $8::jsonb, avatar = $9::jsonb,
-		        archived = $10, updated_at = now()
-		  WHERE tenant_id = $1 AND bot_id = $2 AND archived = $11
-		    AND ($10 OR NOT archived)
-		  RETURNING tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		            default_reasoning, harness, avatar, archived, created_at, updated_at`,
+		        media_models = $8::jsonb, harness = $9::jsonb, avatar = $10::jsonb,
+		        archived = $11, updated_at = now()
+		  WHERE tenant_id = $1 AND bot_id = $2 AND archived = $12
+		    AND ($11 OR NOT archived)
+		  RETURNING `+botRowColumns,
 		record.TenantID, record.ID, record.Name, record.ProfileID, record.ModelKind,
-		string(record.DefaultModel), record.DefaultReasoning, string(record.Harness),
-		botAvatarArg(record.Avatar), record.Archived, expectedArchived))
+		string(record.DefaultModel), record.DefaultReasoning, string(record.MediaModels),
+		string(record.Harness), botAvatarArg(record.Avatar), record.Archived, expectedArchived))
 	if err == nil {
 		return updated, nil
 	}
@@ -504,6 +511,8 @@ func validateBotRecord(record BotRecord) error {
 		return invalidIdentity("bot", "model kind is required")
 	case len(record.DefaultModel) == 0 || !json.Valid(record.DefaultModel):
 		return invalidIdentity("bot", "default model is not valid JSON")
+	case len(record.MediaModels) == 0 || !json.Valid(record.MediaModels):
+		return invalidIdentity("bot", "media models is not valid JSON")
 	case len(record.Harness) == 0 || !json.Valid(record.Harness):
 		return invalidIdentity("bot", "harness is not valid JSON")
 	case len(record.Avatar) > 0 && !json.Valid(record.Avatar):
@@ -512,17 +521,29 @@ func validateBotRecord(record BotRecord) error {
 	return nil
 }
 
+// normalizeBotRecordDefaults fills the columns a caller may omit with their
+// stored "unset" documents. It runs in every create/update entry point so both
+// dialects write the same bytes ('{}') instead of NULL/empty distinctions.
+func normalizeBotRecordDefaults(record BotRecord) BotRecord {
+	if len(record.MediaModels) == 0 {
+		record.MediaModels = json.RawMessage(`{}`)
+	}
+	return record
+}
+
 func scanBotRow(row rowScanner) (BotRecord, error) {
 	var (
 		record       BotRecord
 		defaultModel []byte
+		mediaModels  []byte
 		harness      []byte
 		avatar       []byte
 	)
 	err := row.Scan(&record.TenantID, &record.ID, &record.Name, &record.ProfileID,
-		&record.ModelKind, &defaultModel, &record.DefaultReasoning, &harness, &avatar,
+		&record.ModelKind, &defaultModel, &record.DefaultReasoning, &mediaModels, &harness, &avatar,
 		&record.Archived, &record.CreatedAt, &record.UpdatedAt)
 	record.DefaultModel = json.RawMessage(defaultModel)
+	record.MediaModels = json.RawMessage(mediaModels)
 	record.Harness = json.RawMessage(harness)
 	record.Avatar = json.RawMessage(avatar)
 	return record, err
@@ -539,23 +560,42 @@ type ProviderReference struct {
 	ID string
 	// Name is the Bot's display name.
 	Name string
-	// Field is the document field carrying the reference: "defaultModel".
+	// Field is the document field carrying the reference: "defaultModel",
+	// "media.image" or "media.video".
 	Field string
 }
 
-// ProvidersReferencingProvider lists the tenant's Bots whose default model
-// names providerID. It is the read behind the provider registry's deletion
-// protection. An archived Bot still counts: it is restorable and its next
-// session would resolve the missing provider.
+// ProvidersReferencingProvider lists the tenant's Bots whose default model or
+// media model names providerID. It is the read behind the provider registry's
+// deletion protection: a provider a Bot still points at is not removable, and
+// the refusal names every field that points at it. An archived Bot still
+// counts: it is restorable and its next session would resolve the missing
+// provider.
+//
+// One Bot can appear more than once (same provider referenced by defaultModel
+// and media.video): each row is one field, which is what the operator has to
+// repoint. The UNION ALL keeps the scan in one statement so the ordered list
+// is stable.
 func (s *Store) ProvidersReferencingProvider(ctx context.Context, tenantID uuid.UUID, providerID string) ([]ProviderReference, error) {
 	if s.identity != nil {
 		return s.identity.providersReferencingProvider(ctx, tenantID, providerID)
 	}
 	rows, err := s.pool.Query(ctx,
-		`SELECT 'bot', bot_id, name, 'defaultModel'
-		   FROM bots
-		  WHERE tenant_id = $1 AND (default_model->>'providerId') = $2
-		  ORDER BY 1, 2`, tenantID, providerID)
+		`SELECT reference.kind, reference.id, reference.name, reference.field
+		   FROM (
+		        SELECT 'bot'::text AS kind, bot_id AS id, name, 'defaultModel'::text AS field
+		          FROM bots
+		         WHERE tenant_id = $1 AND (default_model->>'providerId') = $2
+		        UNION ALL
+		        SELECT 'bot', bot_id, name, 'media.image'
+		          FROM bots
+		         WHERE tenant_id = $1 AND (media_models->'image'->>'providerId') = $2
+		        UNION ALL
+		        SELECT 'bot', bot_id, name, 'media.video'
+		          FROM bots
+		         WHERE tenant_id = $1 AND (media_models->'video'->>'providerId') = $2
+		       ) AS reference
+		  ORDER BY reference.kind, reference.id, reference.field`, tenantID, providerID)
 	if err != nil {
 		return nil, fmt.Errorf("store: providers referencing provider: %w", err)
 	}

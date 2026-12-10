@@ -27,16 +27,17 @@ const defaultStartText = "Start."
 
 // botView mirrors the /v1/bots projection.
 type botView struct {
-	BotID        string           `json:"botId"`
-	Name         string           `json:"name"`
-	ProfileID    string           `json:"profileId"`
-	AccountID    string           `json:"accountId"`
-	ModelKind    string           `json:"modelKind"`
-	DefaultModel botteam.ModelRef `json:"defaultModel"`
-	Harness      botteam.Harness  `json:"harness"`
-	Archived     bool             `json:"archived"`
-	CreatedAt    string           `json:"createdAt"`
-	UpdatedAt    string           `json:"updatedAt"`
+	BotID        string              `json:"botId"`
+	Name         string              `json:"name"`
+	ProfileID    string              `json:"profileId"`
+	AccountID    string              `json:"accountId"`
+	ModelKind    string              `json:"modelKind"`
+	DefaultModel botteam.ModelRef    `json:"defaultModel"`
+	MediaModels  botteam.MediaModels `json:"media"`
+	Harness      botteam.Harness     `json:"harness"`
+	Archived     bool                `json:"archived"`
+	CreatedAt    string              `json:"createdAt"`
+	UpdatedAt    string              `json:"updatedAt"`
 }
 
 type botAnswer struct {
@@ -202,6 +203,14 @@ func runBotShow(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "account:     %s\n", bot.AccountID)
 	fmt.Fprintf(stdout, "model kind:  %s\n", bot.ModelKind)
 	fmt.Fprintf(stdout, "model:       %s/%s\n", bot.DefaultModel.ProviderID, bot.DefaultModel.ModelID)
+	// The media lines are additive: a Bot that declares none prints the same
+	// output as before the media fields existed.
+	if bot.MediaModels.Image.Complete() {
+		fmt.Fprintf(stdout, "image model: %s/%s\n", bot.MediaModels.Image.ProviderID, bot.MediaModels.Image.ModelID)
+	}
+	if bot.MediaModels.Video.Complete() {
+		fmt.Fprintf(stdout, "video model: %s/%s\n", bot.MediaModels.Video.ProviderID, bot.MediaModels.Video.ModelID)
+	}
 	fmt.Fprintf(stdout, "tools:       %s\n", strings.Join(bot.Harness.Tools, ", "))
 	fmt.Fprintf(stdout, "permissions: %s\n", strings.Join(bot.Harness.Context.Permissions, ", "))
 	if bot.Harness.Context.Instruction != "" {
@@ -212,30 +221,38 @@ func runBotShow(args []string, stdout, stderr io.Writer) int {
 }
 
 type botWriteFlags struct {
-	botID       *string
-	name        *string
-	profile     *string
-	modelKind   *string
-	provider    *string
-	model       *string
-	tools       *string
-	permission  *string
-	instruction *string
-	archived    *bool
+	botID         *string
+	name          *string
+	profile       *string
+	modelKind     *string
+	provider      *string
+	model         *string
+	imageProvider *string
+	imageModel    *string
+	videoProvider *string
+	videoModel    *string
+	tools         *string
+	permission    *string
+	instruction   *string
+	archived      *bool
 }
 
 func registerBotWriteFlags(fs *flag.FlagSet) *botWriteFlags {
 	return &botWriteFlags{
-		botID:       fs.String("bot-id", "", "stable bot handle (minted when omitted)"),
-		name:        fs.String("name", "", "display name"),
-		profile:     fs.String("profile", "", "profile UUID"),
-		modelKind:   fs.String("model-kind", "", "model kind: text|image|decision|realtime"),
-		provider:    fs.String("provider", "", "default model provider id"),
-		model:       fs.String("model", "", "default model id"),
-		tools:       fs.String("tools", "", "comma-separated Harness tool whitelist"),
-		permission:  fs.String("permissions", "", "comma-separated Harness permission narrowing"),
-		instruction: fs.String("instruction", "", "Harness context instruction"),
-		archived:    fs.Bool("archived", false, "archive the bot"),
+		botID:         fs.String("bot-id", "", "stable bot handle (minted when omitted)"),
+		name:          fs.String("name", "", "display name"),
+		profile:       fs.String("profile", "", "profile UUID"),
+		modelKind:     fs.String("model-kind", "", "model kind: text|image|decision|realtime"),
+		provider:      fs.String("provider", "", "default model provider id"),
+		model:         fs.String("model", "", "default model id"),
+		imageProvider: fs.String("image-provider", "", "image model provider id (empty clears the image model)"),
+		imageModel:    fs.String("image-model", "", "image model id (empty clears the image model)"),
+		videoProvider: fs.String("video-provider", "", "video model provider id (empty clears the video model)"),
+		videoModel:    fs.String("video-model", "", "video model id (empty clears the video model)"),
+		tools:         fs.String("tools", "", "comma-separated Harness tool whitelist"),
+		permission:    fs.String("permissions", "", "comma-separated Harness permission narrowing"),
+		instruction:   fs.String("instruction", "", "Harness context instruction"),
+		archived:      fs.Bool("archived", false, "archive the bot"),
 	}
 }
 
@@ -262,6 +279,25 @@ func (f *botWriteFlags) body(set map[string]bool) map[string]any {
 			model["modelId"] = strings.TrimSpace(*f.model)
 		}
 		body["defaultModel"] = model
+	}
+	if set["image-provider"] || set["image-model"] || set["video-provider"] || set["video-model"] {
+		// Both halves of a family travel together so "clear" is expressible: an
+		// untouched family is carried over from the current document by
+		// runBotUpdate, and an explicitly emptied one is the API's clear.
+		media := map[string]any{}
+		if set["image-provider"] || set["image-model"] {
+			media["image"] = map[string]string{
+				"providerId": strings.TrimSpace(*f.imageProvider),
+				"modelId":    strings.TrimSpace(*f.imageModel),
+			}
+		}
+		if set["video-provider"] || set["video-model"] {
+			media["video"] = map[string]string{
+				"providerId": strings.TrimSpace(*f.videoProvider),
+				"modelId":    strings.TrimSpace(*f.videoModel),
+			}
+		}
+		body["media"] = media
 	}
 	if set["tools"] || set["permissions"] || set["instruction"] {
 		harness := map[string]any{}
@@ -374,6 +410,25 @@ func runBotUpdate(args []string, stdout, stderr io.Writer) int {
 			}
 		}
 		body["harness"] = merged
+	}
+	// A media edit replaces the whole document, so the family that was not
+	// named is carried over: only an explicit --image-model "" (both halves
+	// empty) clears one.
+	if media, touched := body["media"].(map[string]any); touched {
+		if _, named := media["image"]; !named {
+			if reference := current.Bot.MediaModels.Image; reference.Complete() {
+				media["image"] = map[string]string{
+					"providerId": reference.ProviderID, "modelId": reference.ModelID,
+				}
+			}
+		}
+		if _, named := media["video"]; !named {
+			if reference := current.Bot.MediaModels.Video; reference.Complete() {
+				media["video"] = map[string]string{
+					"providerId": reference.ProviderID, "modelId": reference.ModelID,
+				}
+			}
+		}
 	}
 	if set["expected-archived"] {
 		body["expectedArchived"] = *expectedArchived

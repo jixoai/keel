@@ -225,8 +225,10 @@ const roleColumns = `tenant_id, role_id, name, instruction, created_at, updated_
 
 const profileColumns = `tenant_id, profile_id, account_id, role_id, created_at, updated_at`
 
+// botColumns is the Bot row projection on the SQLite tenant file. botRowColumns
+// in bots.go is the PostgreSQL twin; both lists MUST stay identical.
 const botColumns = `tenant_id, bot_id, name, profile_id, model_kind,
-	default_model, default_reasoning, harness, avatar, archived, created_at, updated_at`
+	default_model, default_reasoning, media_models, harness, avatar, archived, created_at, updated_at`
 
 const teamBotColumns = `tenant_id, team_bot_id, name, mission, roster, revision,
 	content_hash, archived, created_at, updated_at`
@@ -687,6 +689,7 @@ func scanBotSQLiteProfile(row storage.Row) (BotRecord, error) {
 		rawTenant    string
 		rawProfile   string
 		defaultModel []byte
+		mediaModels  []byte
 		harness      []byte
 		avatar       []byte
 		archived     int64
@@ -694,7 +697,7 @@ func scanBotSQLiteProfile(row storage.Row) (BotRecord, error) {
 		updatedAt    int64
 	)
 	if err := row.Scan(&rawTenant, &record.ID, &record.Name, &rawProfile,
-		&record.ModelKind, &defaultModel, &record.DefaultReasoning, &harness, &avatar,
+		&record.ModelKind, &defaultModel, &record.DefaultReasoning, &mediaModels, &harness, &avatar,
 		&archived, &createdAt, &updatedAt); err != nil {
 		return BotRecord{}, err
 	}
@@ -706,6 +709,7 @@ func scanBotSQLiteProfile(row storage.Row) (BotRecord, error) {
 		return BotRecord{}, err
 	}
 	record.DefaultModel = json.RawMessage(defaultModel)
+	record.MediaModels = json.RawMessage(mediaModels)
 	record.Harness = json.RawMessage(harness)
 	// A NULL avatar column scans as nil; json.RawMessage keeps that distinction
 	// (nil = "not set", never '{}').
@@ -743,6 +747,7 @@ func scanTeamBotSQLite(row storage.Row) (TeamBotRecord, error) {
 // --- bots -----------------------------------------------------------------
 
 func (b *sqliteBackend) createBot(ctx context.Context, record BotRecord) (BotRecord, error) {
+	record = normalizeBotRecordDefaults(record)
 	if err := validateBotRecord(record); err != nil {
 		return BotRecord{}, err
 	}
@@ -753,12 +758,12 @@ func (b *sqliteBackend) createBot(ctx context.Context, record BotRecord) (BotRec
 		out, err = scanBotSQLiteProfile(tx.QueryRow(ctx,
 			`INSERT INTO bots
 			    (tenant_id, bot_id, name, profile_id, model_kind, default_model,
-			     default_reasoning, harness, avatar, archived, created_at, updated_at)
-			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)
+			     default_reasoning, media_models, harness, avatar, archived, created_at, updated_at)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)
 			 RETURNING `+botColumns,
 			record.TenantID.String(), record.ID, record.Name, record.ProfileID.String(),
 			record.ModelKind, string(record.DefaultModel), record.DefaultReasoning,
-			string(record.Harness), sqliteAvatarArg(record.Avatar),
+			string(record.MediaModels), string(record.Harness), sqliteAvatarArg(record.Avatar),
 			sqliteBoolArg(record.Archived), now))
 		return err
 	})
@@ -769,6 +774,7 @@ func (b *sqliteBackend) createBot(ctx context.Context, record BotRecord) (BotRec
 }
 
 func (b *sqliteBackend) createBotWithOwner(ctx context.Context, record BotRecord, ownerAccountID, createdBy uuid.UUID) (BotRecord, error) {
+	record = normalizeBotRecordDefaults(record)
 	if err := validateBotRecord(record); err != nil {
 		return BotRecord{}, err
 	}
@@ -794,12 +800,12 @@ func (b *sqliteBackend) createBotWithOwner(ctx context.Context, record BotRecord
 		out, err = scanBotSQLiteProfile(tx.QueryRow(ctx,
 			`INSERT INTO bots
 			    (tenant_id, bot_id, name, profile_id, model_kind, default_model,
-			     default_reasoning, harness, avatar, archived, created_at, updated_at)
-			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)
+			     default_reasoning, media_models, harness, avatar, archived, created_at, updated_at)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)
 			 RETURNING `+botColumns,
 			record.TenantID.String(), record.ID, record.Name, record.ProfileID.String(),
 			record.ModelKind, string(record.DefaultModel), record.DefaultReasoning,
-			string(record.Harness), sqliteAvatarArg(record.Avatar),
+			string(record.MediaModels), string(record.Harness), sqliteAvatarArg(record.Avatar),
 			sqliteBoolArg(record.Archived), now))
 		if err != nil {
 			return err
@@ -842,6 +848,7 @@ func (b *sqliteBackend) createBotWithAccountProfile(
 	if err := validateProfileRecord(profile); err != nil {
 		return BotRecord{}, err
 	}
+	bot = normalizeBotRecordDefaults(bot)
 	if err := validateBotRecord(bot); err != nil {
 		return BotRecord{}, err
 	}
@@ -904,12 +911,12 @@ func (b *sqliteBackend) createBotWithAccountProfile(
 		created, err := scanBotSQLiteProfile(tx.QueryRow(ctx,
 			`INSERT INTO bots
 			    (tenant_id, bot_id, name, profile_id, model_kind, default_model,
-			     default_reasoning, harness, avatar, archived, created_at, updated_at)
-			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, ?10, ?10)
+			     default_reasoning, media_models, harness, avatar, archived, created_at, updated_at)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 0, ?11, ?11)
 			 RETURNING `+botColumns,
 			bot.TenantID.String(), bot.ID, bot.Name, bot.ProfileID.String(),
 			bot.ModelKind, string(bot.DefaultModel), bot.DefaultReasoning,
-			string(bot.Harness), sqliteAvatarArg(bot.Avatar), now))
+			string(bot.MediaModels), string(bot.Harness), sqliteAvatarArg(bot.Avatar), now))
 		if err != nil {
 			return fmt.Errorf("create bot: %w", err)
 		}
@@ -1010,6 +1017,7 @@ func (b *sqliteBackend) botExists(ctx context.Context, tenantID uuid.UUID, botID
 }
 
 func (b *sqliteBackend) updateBot(ctx context.Context, record BotRecord, expectedArchived bool) (BotRecord, error) {
+	record = normalizeBotRecordDefaults(record)
 	if err := validateBotRecord(record); err != nil {
 		return BotRecord{}, err
 	}
@@ -1019,14 +1027,14 @@ func (b *sqliteBackend) updateBot(ctx context.Context, record BotRecord, expecte
 		updated, err = scanBotSQLiteProfile(tx.QueryRow(ctx,
 			`UPDATE bots
 			    SET name = ?3, profile_id = ?4, model_kind = ?5,
-			        default_model = ?6, default_reasoning = ?7, harness = ?8,
-			        avatar = ?9, archived = ?10, updated_at = ?11
-			  WHERE tenant_id = ?1 AND bot_id = ?2 AND archived = ?12
-			    AND (?10 = 1 OR archived = 0)
+			        default_model = ?6, default_reasoning = ?7, media_models = ?8, harness = ?9,
+			        avatar = ?10, archived = ?11, updated_at = ?12
+			  WHERE tenant_id = ?1 AND bot_id = ?2 AND archived = ?13
+			    AND (?11 = 1 OR archived = 0)
 			  RETURNING `+botColumns,
 			record.TenantID.String(), record.ID, record.Name, record.ProfileID.String(),
 			record.ModelKind, string(record.DefaultModel), record.DefaultReasoning,
-			string(record.Harness), sqliteAvatarArg(record.Avatar),
+			string(record.MediaModels), string(record.Harness), sqliteAvatarArg(record.Avatar),
 			sqliteBoolArg(record.Archived), microsNow(), sqliteBoolArg(expectedArchived)))
 		return err
 	})
@@ -1047,6 +1055,7 @@ func (b *sqliteBackend) updateBot(ctx context.Context, record BotRecord, expecte
 }
 
 func (b *sqliteBackend) updateBotWithOwner(ctx context.Context, record BotRecord, expectedArchived bool, newOwner, oldOwner, actor uuid.UUID) (BotRecord, error) {
+	record = normalizeBotRecordDefaults(record)
 	if err := validateBotRecord(record); err != nil {
 		return BotRecord{}, err
 	}
@@ -1071,14 +1080,14 @@ func (b *sqliteBackend) updateBotWithOwner(ctx context.Context, record BotRecord
 		updated, err = scanBotSQLiteProfile(tx.QueryRow(ctx,
 			`UPDATE bots
 			    SET name = ?3, profile_id = ?4, model_kind = ?5,
-			        default_model = ?6, default_reasoning = ?7, harness = ?8,
-			        avatar = ?9, archived = ?10, updated_at = ?11
-			  WHERE tenant_id = ?1 AND bot_id = ?2 AND archived = ?12
-			    AND (?10 = 1 OR archived = 0)
+			        default_model = ?6, default_reasoning = ?7, media_models = ?8, harness = ?9,
+			        avatar = ?10, archived = ?11, updated_at = ?12
+			  WHERE tenant_id = ?1 AND bot_id = ?2 AND archived = ?13
+			    AND (?11 = 1 OR archived = 0)
 			  RETURNING `+botColumns,
 			record.TenantID.String(), record.ID, record.Name, record.ProfileID.String(),
 			record.ModelKind, string(record.DefaultModel), record.DefaultReasoning,
-			string(record.Harness), sqliteAvatarArg(record.Avatar),
+			string(record.MediaModels), string(record.Harness), sqliteAvatarArg(record.Avatar),
 			sqliteBoolArg(record.Archived), microsNow(), sqliteBoolArg(expectedArchived)))
 		if err != nil {
 			return err
@@ -1166,10 +1175,22 @@ func (b *sqliteBackend) providersReferencingProvider(ctx context.Context, tenant
 	var out []ProviderReference
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		rows, err := q.Query(ctx,
-			`SELECT 'bot', bot_id, name, 'defaultModel'
-			   FROM bots
-			  WHERE tenant_id = ?1 AND json_extract(default_model, '$.providerId') = ?2
-			  ORDER BY 1, 2`, tenantID.String(), providerID)
+			`SELECT reference.kind, reference.id, reference.name, reference.field
+			   FROM (
+			        SELECT 'bot' AS kind, bot_id AS id, name, 'defaultModel' AS field
+			          FROM bots
+			         WHERE tenant_id = ?1 AND json_extract(default_model, '$.providerId') = ?2
+			        UNION ALL
+			        SELECT 'bot', bot_id, name, 'media.image'
+			          FROM bots
+			         WHERE tenant_id = ?1 AND json_extract(media_models, '$.image.providerId') = ?2
+			        UNION ALL
+			        SELECT 'bot', bot_id, name, 'media.video'
+			          FROM bots
+			         WHERE tenant_id = ?1 AND json_extract(media_models, '$.video.providerId') = ?2
+			       ) AS reference
+			  ORDER BY reference.kind, reference.id, reference.field`,
+			tenantID.String(), providerID)
 		if err != nil {
 			return err
 		}

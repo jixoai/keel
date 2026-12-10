@@ -2,6 +2,7 @@ package botteam
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -228,6 +229,109 @@ func TestAvatarRoundTripKeepsExplicitZero(t *testing.T) {
 	}
 	if normalized := (Avatar{Kind: "  TEXT ", Text: " k "}).Normalized(); normalized.Kind != AvatarKindText || normalized.Text != "k" {
 		t.Fatalf("normalized avatar = %+v", normalized)
+	}
+}
+
+func TestBotMediaModelsShape(t *testing.T) {
+	// The zero value serializes away: a Bot that never declared a media model
+	// keeps the pre-media response shape byte for byte.
+	uneset, err := json.Marshal(Bot{ID: "b", Name: "B", ModelKind: ModelKindText,
+		DefaultModel: ModelRef{ProviderID: "p", ModelID: "m"}, Harness: Harness{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(uneset), `"media"`) {
+		t.Fatalf("unset media leaked into the JSON: %s", uneset)
+	}
+	var decoded Bot
+	if err := json.Unmarshal(uneset, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if !decoded.MediaModels.IsZero() {
+		t.Fatalf("round trip invented a media declaration: %+v", decoded.MediaModels)
+	}
+
+	// One family set serializes only that family.
+	imageOnly, err := json.Marshal(Bot{MediaModels: MediaModels{
+		Image: ModelRef{ProviderID: "img", ModelID: "img-1"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(imageOnly), `"media":{"image":{"providerId":"img","modelId":"img-1"}}`) {
+		t.Fatalf("image-only media = %s", imageOnly)
+	}
+
+	// An explicitly empty family decodes as unset (the clear semantics the
+	// PATCH surface relies on) and is therefore also normalized away.
+	var cleared Bot
+	if err := json.Unmarshal([]byte(`{"media":{"image":{"providerId":"","modelId":""},"video":{"providerId":"v","modelId":"v-1"}}}`), &cleared); err != nil {
+		t.Fatal(err)
+	}
+	if !cleared.MediaModels.Image.IsZero() || cleared.MediaModels.Video.Complete() != true {
+		t.Fatalf("decoded media = %+v", cleared.MediaModels)
+	}
+}
+
+func TestBotMediaModelsValidation(t *testing.T) {
+	bot := validBot()
+	for _, media := range []MediaModels{
+		{},
+		{Image: ModelRef{ProviderID: "img", ModelID: "img-1"}},
+		{Video: ModelRef{ProviderID: "vid", ModelID: "vid-1"}},
+		{Image: ModelRef{ProviderID: "img", ModelID: "img-1"}, Video: ModelRef{ProviderID: "vid", ModelID: "vid-1"}},
+	} {
+		candidate := bot
+		candidate.MediaModels = media
+		if err := candidate.Validate(); err != nil {
+			t.Fatalf("valid media %+v rejected: %v", media, err)
+		}
+	}
+
+	// Half a reference is refused under the family's own field path: it would
+	// resolve nowhere at run time, so it must not be persisted.
+	for _, test := range []struct {
+		name  string
+		media MediaModels
+		field string
+	}{
+		{"image without model", MediaModels{Image: ModelRef{ProviderID: "img"}}, "media.image"},
+		{"image without provider", MediaModels{Image: ModelRef{ModelID: "img-1"}}, "media.image"},
+		{"video without model", MediaModels{Video: ModelRef{ProviderID: "vid"}}, "media.video"},
+	} {
+		candidate := bot
+		candidate.MediaModels = test.media
+		err := candidate.Validate()
+		if !HasCode(err, CodeIncompleteModel) {
+			t.Fatalf("%s: err = %v, want %s", test.name, err, CodeIncompleteModel)
+		}
+		var sawField bool
+		for _, field := range FieldErrors(err) {
+			if field.Field == test.field {
+				sawField = true
+			}
+		}
+		if !sawField {
+			t.Fatalf("%s: fields = %+v, want %s", test.name, FieldErrors(err), test.field)
+		}
+	}
+
+	// Normalized trims each half; a whitespace-only half is then empty, which
+	// makes the pair incomplete rather than silently "set".
+	normalized := MediaModels{
+		Image: ModelRef{ProviderID: "  img  ", ModelID: " img-1 "},
+		Video: ModelRef{ProviderID: "  ", ModelID: "  "},
+	}.Normalized()
+	if normalized.Image.ProviderID != "img" || normalized.Image.ModelID != "img-1" {
+		t.Fatalf("normalized image = %+v", normalized.Image)
+	}
+	if !normalized.Video.IsZero() {
+		t.Fatalf("whitespace video normalized to %+v", normalized.Video)
+	}
+	candidate := bot
+	candidate.MediaModels = MediaModels{Video: ModelRef{ProviderID: "  ", ModelID: "vid-1"}}
+	if err := candidate.Validate(); !HasCode(err, CodeIncompleteModel) {
+		t.Fatalf("whitespace provider accepted: %v", err)
 	}
 }
 

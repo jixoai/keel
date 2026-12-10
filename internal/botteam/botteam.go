@@ -292,6 +292,46 @@ func (a Avatar) Normalized() Avatar {
 	return a
 }
 
+// IsZero reports whether the reference names neither half. It is the
+// serialization predicate: a zero ModelRef omitted from a document (by
+// encoding/json's omitzero) is the same fact as an unset one, so a Bot that
+// never declared a media model keeps the pre-media response shape byte for
+// byte.
+func (m ModelRef) IsZero() bool {
+	return strings.TrimSpace(m.ProviderID) == "" && strings.TrimSpace(m.ModelID) == ""
+}
+
+// Normalized returns a copy with both halves trimmed.
+func (m ModelRef) Normalized() ModelRef {
+	m.ProviderID = strings.TrimSpace(m.ProviderID)
+	m.ModelID = strings.TrimSpace(m.ModelID)
+	return m
+}
+
+// MediaModels is a Bot's optional media execution facts: the model each family
+// generates with. The two families are independent (one may be set while the
+// other is not), and an unset family is a zero ModelRef. It is not a
+// permission: the Bot still needs media.invoke in its Harness narrowing.
+//
+// The empty value is the whole document's "unset", so omitzero keeps every
+// existing Bot response unchanged.
+type MediaModels struct {
+	// Image is the model the image family generates with.
+	Image ModelRef `json:"image,omitzero"`
+	// Video is the model the video family generates with.
+	Video ModelRef `json:"video,omitzero"`
+}
+
+// IsZero reports whether neither family names a model.
+func (m MediaModels) IsZero() bool { return m.Image.IsZero() && m.Video.IsZero() }
+
+// Normalized returns a copy with the reference text trimmed.
+func (m MediaModels) Normalized() MediaModels {
+	m.Image = m.Image.Normalized()
+	m.Video = m.Video.Normalized()
+	return m
+}
+
 // HarnessContext is what the model is told: the instruction and the Bot's own
 // permission narrowing.
 type HarnessContext struct {
@@ -334,6 +374,10 @@ type Bot struct {
 	// Avatar is the Bot's identity mark. Nil means "not set" (the client draws
 	// its own default); it is never an empty object.
 	Avatar *Avatar `json:"avatar,omitempty"`
+	// MediaModels is the optional per-family image/video model. Empty means the
+	// Bot declares none; the media resolution then falls back to the tenant
+	// default, which is the pre-media behavior.
+	MediaModels MediaModels `json:"media,omitzero"`
 	// Harness is the tool and context environment.
 	Harness Harness `json:"harness"`
 	// Archived marks a retired Bot. Archived bots stay readable for history and
@@ -356,6 +400,7 @@ func (b Bot) Normalized() Bot {
 		avatar := b.Avatar.Normalized()
 		b.Avatar = &avatar
 	}
+	b.MediaModels = b.MediaModels.Normalized()
 	if b.Harness.Tools != nil {
 		tools := make([]string, len(b.Harness.Tools))
 		for index, tool := range b.Harness.Tools {

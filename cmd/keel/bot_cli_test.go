@@ -236,3 +236,68 @@ func TestBotCLIUpdatePreservesUnchangedHarnessAndModel(t *testing.T) {
 		t.Fatalf("an untouched default model was rewritten: %+v", body.DefaultModel)
 	}
 }
+
+// TestBotCLIMediaModels pins the two CLI facts this change adds: `bot show`
+// prints the media references when the Bot declares them (and prints nothing
+// when it does not), and `bot update --image-model` carries the untouched
+// family over from the current document instead of erasing it.
+func TestBotCLIMediaModels(t *testing.T) {
+	fake := newFakeProductAPI(t)
+	fake.bots["media-1"] = map[string]any{
+		"botId": "media-1", "name": "Media One", "profileId": "p-1",
+		"modelKind": "text", "defaultModel": map[string]any{"providerId": "magpie", "modelId": "qwen"},
+		"media": map[string]any{
+			"image": map[string]any{"providerId": "imgprov", "modelId": "img-1"},
+			"video": map[string]any{"providerId": "vidprov", "modelId": "vid-1"},
+		},
+		"harness": map[string]any{"tools": []any{}, "context": map[string]any{"permissions": []any{}}},
+	}
+	setAccountEnv(t, "owner", "correct horse")
+	code, stdout, stderr := runCLI(t, "bot", "show", "media-1", "--server", fake.server.URL)
+	if code != 0 {
+		t.Fatalf("show exit=%d stderr=%s", code, stderr)
+	}
+	if !strings.Contains(stdout, "image model: imgprov/img-1") ||
+		!strings.Contains(stdout, "video model: vidprov/vid-1") {
+		t.Fatalf("show output lost the media lines:\n%s", stdout)
+	}
+
+	// Changing only the image model keeps the stored video reference (a media
+	// edit replaces the whole document, so the CLI must carry the other family
+	// over itself).
+	code, _, stderr = runCLI(t, "bot", "update", "media-1",
+		"--image-provider", "imgprov", "--image-model", "img-2",
+		"--server", fake.server.URL)
+	if code != 0 {
+		t.Fatalf("update exit=%d stderr=%s", code, stderr)
+	}
+	request := fake.lastRequest(t, "PATCH", "/v1/bots/media-1")
+	var body struct {
+		Media map[string]map[string]string `json:"media"`
+	}
+	if err := json.Unmarshal(request.Body, &body); err != nil {
+		t.Fatalf("body %s: %v", request.Body, err)
+	}
+	if body.Media["image"]["modelId"] != "img-2" || body.Media["image"]["providerId"] != "imgprov" {
+		t.Fatalf("image family = %+v", body.Media["image"])
+	}
+	if body.Media["video"]["providerId"] != "vidprov" || body.Media["video"]["modelId"] != "vid-1" {
+		t.Fatalf("video family was not carried over: %+v", body.Media["video"])
+	}
+
+	// An explicitly emptied family is the clear.
+	code, _, stderr = runCLI(t, "bot", "update", "media-1",
+		"--image-provider", "", "--image-model", "",
+		"--server", fake.server.URL)
+	if code != 0 {
+		t.Fatalf("clear exit=%d stderr=%s", code, stderr)
+	}
+	request = fake.lastRequest(t, "PATCH", "/v1/bots/media-1")
+	body.Media = nil
+	if err := json.Unmarshal(request.Body, &body); err != nil {
+		t.Fatalf("body %s: %v", request.Body, err)
+	}
+	if body.Media["image"]["providerId"] != "" || body.Media["image"]["modelId"] != "" {
+		t.Fatalf("clear image = %+v", body.Media["image"])
+	}
+}

@@ -40,6 +40,7 @@ func (b *sqliteBackend) updateBotWithGrantReplacement(
 	grants []GrantKeyScope,
 	grantedBy uuid.UUID,
 ) (BotRecord, GrantReplacement, error) {
+	record = normalizeBotRecordDefaults(record)
 	if err := validateBotRecord(record); err != nil {
 		return BotRecord{}, GrantReplacement{}, err
 	}
@@ -144,15 +145,15 @@ func (b *sqliteBackend) updateBotWithGrantReplacement(
 		updated, err = scanBotSQLiteProfile(tx.QueryRow(ctx,
 			`UPDATE bots
 			    SET name = ?3, profile_id = ?4, model_kind = ?5,
-			        default_model = ?6, default_reasoning = ?7, harness = ?8,
-			        avatar = ?9, archived = ?10, updated_at = ?11
-			  WHERE tenant_id = ?1 AND bot_id = ?2 AND archived = ?12
-			    AND profile_id = ?13
-			    AND (?10 = 1 OR archived = 0)
+			        default_model = ?6, default_reasoning = ?7, media_models = ?8, harness = ?9,
+			        avatar = ?10, archived = ?11, updated_at = ?12
+			  WHERE tenant_id = ?1 AND bot_id = ?2 AND archived = ?13
+			    AND profile_id = ?14
+			    AND (?11 = 1 OR archived = 0)
 			  RETURNING `+botColumns,
 			record.TenantID.String(), record.ID, record.Name, record.ProfileID.String(),
 			record.ModelKind, string(record.DefaultModel), record.DefaultReasoning,
-			string(record.Harness), sqliteAvatarArg(record.Avatar),
+			string(record.MediaModels), string(record.Harness), sqliteAvatarArg(record.Avatar),
 			sqliteBoolArg(record.Archived), now, sqliteBoolArg(expectedArchived),
 			record.ProfileID.String()))
 		if err == nil {
