@@ -502,6 +502,17 @@ const COVERAGE = [
     frames: framesFor("sheet-open").concat(framesFor("sheet-reduced-open")),
     checkPrefixes: ["sheet-"],
   },
+  {
+    // The overlay-entry contract, stated verbatim as specs/ui-kit/spec.md
+    // requires. Dialog owns the unified `overlayAnimation()` entry; the Sheet
+    // keeps the native `SheetMotion` and has no `animation` prop to forward.
+    surface: "Dialog/AlertDialog 统一入口；Sheet 原生 motion",
+    frames: framesFor("settings-dialog-open")
+      .concat(framesFor("reduced-settings-dialog-open"))
+      .concat(framesFor("sheet-open"))
+      .concat(framesFor("sheet-reduced-open")),
+    checkPrefixes: ["dialog-", "reduced-dialog-", "sheet-"],
+  },
 ];
 
 try {
@@ -1081,6 +1092,7 @@ for (const state of ["before", "after"]) {
 }
 const total = checks.length;
 const failed = checks.filter((check) => !check.ok).length;
+const uniqueShots = new Set(shots.map((entry) => entry.sha256)).size;
 const uncoveredEntry = checks.find((check) => check.id === "coverage");
 const uncoveredCount = uncoveredEntry?.detail?.uncovered ?? 0;
 const coverageRows = COVERAGE.map((surface) => {
@@ -1094,10 +1106,12 @@ const dialogParagraph = [1280, 390].map((width) => {
   const a = dialogTruth.after[width] ?? {};
   return `${width}: before 进入首个已绘制帧 ${b.firstPainted?.toFixed(3) ?? "—"}（最小 ${b.enteringOpacity?.toFixed(3) ?? "—"}）、原生 animation ${b.nativeAnimation ?? "—"}；after 首个已绘制帧 ${a.firstPainted?.toFixed(3) ?? "—"}（最小 ${a.enteringOpacity?.toFixed(3) ?? "—"}）、原生 animation ${a.nativeAnimation ?? "—"}。正常动态稳定帧 before/after ${hashes[`before-settings-dialog-open-${width}.png`] === hashes[`after-settings-dialog-open-${width}.png`] ? "sha256 相同" : "不同"}。`;
 }).join(" ");
-const sheetParagraph = ["normal", "reduced"].map((label) => {
-  const b = sheetTruth.before[label] ?? {};
-  const a = sheetTruth.after[label] ?? {};
-  return `${label}: before 位移 ${b.travel ?? "—"}pt，after 位移 ${a.travel ?? "—"}pt。`;
+const sheetParagraph = [[1280, "normal"], [1280, "reduced"], [390, "normal"], [390, "reduced"]].map(([width, label]) => {
+  const key = `${width}-${label}`;
+  const b = sheetTruth.before[key] ?? {};
+  const a = sheetTruth.after[key] ?? {};
+  const mode = label === "normal" ? "正常动态" : "减弱动态";
+  return `${width} ${mode}: before 位移 ${b.travel ?? "—"}pt，after 位移 ${a.travel ?? "—"}pt。`;
 }).join(" ");
 
 writeFileSync(
@@ -1114,6 +1128,7 @@ writeFileSync(
       checks,
       errors,
       shot_list: shots,
+      shot_hashes: { total: shots.length, unique: uniqueShots },
       coverage: COVERAGE.map((surface) => ({ surface: surface.surface, frames: surface.frames, checkPrefixes: surface.checkPrefixes })),
     },
     null,
@@ -1136,11 +1151,11 @@ code{color:#9ad;word-break:break-all}
 </style></head><body><main>
 <h1>motion batch 1 · 组件级动效</h1>
 <p>脚本生成：<code>cd web &amp;&amp; E2E_BEFORE_COMMIT=… E2E_AFTER_COMMIT=… PLAYWRIGHT_CORE=… node scripts/motion-batch1-evidence.mjs</code>。before = 批次前 <code>cd26376d</code>，after = 本修复分支实际打包的源码提交。传输 fixture（<code>?fixture=1</code>），无真实密钥、无外网。端口 <code>13693</code>（127.0.0.1，脚本退出即释放；13691/13692/13695/13696/13697 已被兄弟证据脚本占用）。</p>
-<p>构建：before <code>${esc(stamp.before.bundle)}</code> @ <code>${esc(stamp.before.commit)}</code>；after <code>${esc(stamp.after.bundle)}</code> @ <code>${esc(stamp.after.commit)}</code>。批次 1 的合并提交是 <code>${esc(MERGE_COMMIT)}</code>。证据提交只新增 <code>design/</code> 产物，不进入 bundle；两个提交都经 <code>git cat-file</code>/祖先检查可达。</p>
+<p>构建：before <code>${esc(stamp.before.bundle)}</code> @ <code>${esc(stamp.before.commit)}</code>；after <code>${esc(stamp.after.bundle)}</code> @ <code>${esc(stamp.after.commit)}</code>。批次 1 的合并提交是 <code>${esc(MERGE_COMMIT)}</code>。证据提交只改证据脚本、<code>design/</code> 产物与 OpenSpec 说明，不进入应用 bundle；两个构建提交都经 <code>git cat-file</code>/祖先检查可达。</p>
 <p><strong>对话框的真实差异：</strong>${esc(dialogParagraph)} 改造前 <code>dialog.tsx</code> 已写死 <code>animation="fade"</code>；正常动态下 before/after 的稳定帧逐字节相同（上表 <code>dialog-frames-identical</code>），所以这两张图是「未变」对照，不是「无淡入 → 淡入」。本批对 Dialog 的增量是 reduced-motion 下原生 <code>animation</code> 由 <code>fade</code> 变为 <code>none</code>，以及 Dialog/AlertDialog 统一走 <code>useMotion().overlayAnimation()</code>。</p>
 <p><strong>Sheet：</strong>开合是原生 <code>SheetMotion</code>（滑入 + 遮罩淡入）；<code>nsh/base</code> 0.9 的 <code>SheetProps</code> 没有 <code>animation</code> 字段，不能转发 <code>overlayAnimation()</code>。减弱动态由原生 <code>reduceMotion()</code> 直接收敛：下面 <code>sheet-reduced-parity</code> 断言首帧即稳定位。覆盖率表按此如实写成「Dialog/AlertDialog 统一入口；Sheet 原生 motion」，不再声称同一入口。Sheet 在 1280 也存在：<code>board/queue.tsx</code> 的 <code>&lt;Sheet&gt;</code> 无条件渲染，桌面由队列的 <code>/</code> keymap 打开（390 的「筛选」按钮是手机入口），两个宽度都测。${esc(sheetParagraph)}</p>
 <p><strong>交互 Card：</strong>Card 的 hover/active/onPress API 在批次 1 没有产品调用点，活体证据是 gallery 的 <code>Card · press</code> 单元（testID <code>gallery-card-press</code>，本次新增；before 构建没有它，记为 absent）。after 构建实测 <code>transition-property: opacity</code>（不含 transform），按压面只改 opacity。帧 <code>gallery-card-press-{1280,390}.png</code> 只有按压态，不构成 before/after 对照。</p>
-<p><strong>读法：</strong>「过渡属性 / 时长」来自打包产物渲染后的 computed style；「按下/悬停 transform」是真实指针交互后的一帧。单帧证明方向与存在性，不证明曲线。crop 的 clip 由静止态 <code>offsetWidth/offsetHeight</code> 与同一 viewport 矩形推导，before/after 逐一比对相同；<code>UNCOVERED</code> 由磁盘上的帧与断言结果计算。减弱动态由浏览器 <code>prefers-reduced-motion: reduce</code> 驱动；运行时全局 <code>.nsh-reduce</code> 会把 computed duration 归零，所以这里不用时长作判据，改断言状态：无 transform、opacity-only 按压、原生 <code>animation</code> 值、Sheet 首帧几何。任务卡没有 <code>onPress</code>，#154 的 1px hover 抬升已撤回；两构建的悬停帧与 crop 使用同一 viewport 矩形，布局与 transform 都不变（文本亚像素渲染可能有 ≤7/255 的差异，肉眼不可辨）。</p>
+<p><strong>读法：</strong>「过渡属性 / 时长」来自打包产物渲染后的 computed style；「按下/悬停 transform」是真实指针交互后的一帧。单帧证明方向与存在性，不证明曲线。crop 的 clip 由静止态 <code>offsetWidth/offsetHeight</code> 与同一 viewport 矩形推导，before/after 逐一比对相同；<code>UNCOVERED</code> 由磁盘上的帧与断言结果计算。共 ${shots.length} 帧、${uniqueShots} 个不同 sha256：终态与跨模式帧会重复，唯一哈希数少于帧数；减弱动态的结论来自逐帧轨迹采样（首帧透明度、原生 <code>animation</code>、面板 y 起点），不依赖「存在一张不同的稳定图」。减弱动态由浏览器 <code>prefers-reduced-motion: reduce</code> 驱动；运行时全局 <code>.nsh-reduce</code> 会把 computed duration 归零，所以这里不用时长作判据，改断言状态：无 transform、opacity-only 按压、原生 <code>animation</code> 值、Sheet 首帧几何。任务卡没有 <code>onPress</code>，#154 的 1px hover 抬升已撤回；两构建的悬停帧与 crop 使用同一 viewport 矩形，布局与 transform 都不变（文本亚像素渲染可能有 ≤7/255 的差异，肉眼不可辨）。</p>
 <h2>验收断言（${total - failed}/${total} 通过）</h2><table><thead><tr><th>ID</th><th>判据</th><th>结果</th><th>实测</th></tr></thead><tbody>${checkRows}</tbody></table>
 <h2>逐面测量</h2><table><thead><tr><th>构建</th><th>表面</th><th>过渡属性 / 时长</th><th>静止 transform</th><th>按下/打开</th></tr></thead><tbody>${measurementRows.join("\n")}</tbody></table>
 <h2>覆盖（UNCOVERED=${uncoveredCount}）</h2><table><thead><tr><th>视觉面</th><th>帧（磁盘校验）</th><th>状态</th></tr></thead><tbody>${coverageRows}</tbody></table>

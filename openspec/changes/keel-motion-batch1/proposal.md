@@ -12,10 +12,9 @@ before/after 帧、`prefers-reduced-motion` 证据与「无长任务」性能说
 按压/悬停反馈与 Dialog/AlertDialog 入口，但合并后的复核发现三处不实：
 
 1. 证据把 Dialog 的 before 写成「无淡入」。实际 `cd26376d` 的 `dialog.tsx`
-   已写死 `animation="fade"`（`geometry.json` 的 before 进入透明度为
-   `0.152574`，逐帧采样约 0.05），before/after 稳定帧逐字节相同；真实增量只有
-   reduced-motion 下
-   `fade → none` 与统一入口。
+   已写死 `animation="fade"`（`geometry.json` 的 before `enteringOpacity` 为 0
+   ——首帧布局前；`firstPainted` 约 0.05），before/after 稳定帧逐字节相同；真实
+   增量只有 reduced-motion 下 `fade → none` 与统一入口。
 2. 批次没有对应的 OpenSpec change，验收无法回溯到规格。
 3. 覆盖率表把 Sheet 写成「同一 overlay-motion 入口」，但 `sheet.tsx` 既没有
    传 `animation`，也没有调用 `useMotion()`；`nsh/base` 0.9 的 `SheetProps`
@@ -90,7 +89,8 @@ reduced-motion 对话框页没有 `pageerror` 监听；after-SHA 不可达；证
 ## Impact
 
 - 代码：`web/src/ui/kit/tokens.ts`（`useMotion()`）、`button.tsx`、`card.tsx`、
-  `dialog.tsx`、`alert-dialog.tsx`、`sheet.tsx`（仅契约注释，无行为变化）、
+  `dialog.tsx`、`alert-dialog.tsx`、`sheet.tsx`（契约注释 + 新增
+  `board-filter-sheet-panel` testID 测试钩子，无行为变化）、
   `session-list.tsx`、`books/common.tsx`、`board/task.tsx`（撤回悬停抬升）。
 - 证据：`web/scripts/motion-batch1-evidence.mjs`、
   `design/motion-evidence/batch1/`。
