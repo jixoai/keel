@@ -1,1 +1,0 @@
-{"code":"invalid_request","error":"defaultReasoning (invalid_reasoning_level): unknown reasoning level \"extreme\" (want one of off|minimal|low|medium|high|xhigh|max)","fields":[{"field":"defaultReasoning","code":"invalid_reasoning_level","message":"unknown reasoning level \"extreme\" (want one of off|minimal|low|medium|high|xhigh|max)"}]}
