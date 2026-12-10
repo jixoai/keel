@@ -343,6 +343,15 @@ func (b *ownerToolBackend) createBot(ctx context.Context, tenantID uuid.UUID, pr
 			b.log.Warn("owner tool: creator relation audit failed", "bot", created.ID, "err", err)
 		}
 	}
+	// The account chain is several calls: re-read the caller's authority once
+	// more immediately before the grant write. A refusal archives the Bot so the
+	// chain does not leave a deny-all identity behind.
+	if result, allowed := b.recheckCreateBotAuthority(ctx, principal, grants); !allowed {
+		if archiveErr := b.store.ArchiveBot(ctx, tenantID, created.ID); archiveErr != nil {
+			b.log.Warn("owner tool: archive bot after refused grant write", "bot", created.ID, "err", archiveErr)
+		}
+		return result, nil
+	}
 	if err := b.store.CreateAccountGrants(ctx, tenantID, account.ID, storeGrantSpecs(grants), principal.AccountID); err != nil {
 		// An account and Bot without their requested grants is exactly the
 		// deny-all shape this change exists to prevent. Archive the Bot so the

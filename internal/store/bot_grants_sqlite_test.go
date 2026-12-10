@@ -236,3 +236,35 @@ func TestSQLiteGrantReplacementRollsBackWhenBotWriteFails(t *testing.T) {
 		t.Fatalf("harness = %s, want the pre-call document %s", stored.Harness, bot.Harness)
 	}
 }
+
+// TestSQLiteGrantReplacementRevokesRemovedKeys is the delete branch the P1
+// review found untested: two grants become one, and the removed row is gone
+// while the kept row keeps its scope.
+func TestSQLiteGrantReplacementRevokesRemovedKeys(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "bot-grants-revoke.db"))
+	ctx := context.Background()
+	tenant, account, _, bot := botGrantsFixture(t, st, "bot")
+	if err := st.CreateAccountGrants(ctx, tenant, account.ID, []GrantKeyScope{
+		{Key: "file.read", Scope: "tenant"},
+		{Key: "file.write", Scope: "tenant"},
+	}, account.ID); err != nil {
+		t.Fatal(err)
+	}
+	updated, replacement, err := st.UpdateBotWithGrantReplacement(ctx,
+		botGrantsRecord(tenant, bot.ID, bot.ProfileID,
+			`{"tools":["read"],"context":{"permissions":["file.read"]}}`), false, account.ID,
+		[]GrantKeyScope{{Key: "file.read", Scope: "tenant"}}, account.ID)
+	if err != nil {
+		t.Fatalf("revoking replacement: %v", err)
+	}
+	if string(updated.Harness) != `{"tools":["read"],"context":{"permissions":["file.read"]}}` {
+		t.Fatalf("harness = %s", updated.Harness)
+	}
+	if len(replacement.Granted) != 0 || len(replacement.Revoked) != 1 || replacement.Revoked[0].Key != "file.write" {
+		t.Fatalf("replacement = %+v, want only file.write revoked", replacement)
+	}
+	got := permissionKeys(t, st, tenant, account.ID)
+	if len(got) != 1 || got["file.read"] != "tenant" {
+		t.Fatalf("grants = %v, want file.read only", got)
+	}
+}

@@ -663,4 +663,27 @@ func TestOwnerUpdateBotWithPermissionsNeedsGrantKey(t *testing.T) {
 				access.KeyBotManage, access.KeyAccountPermissionGrant)
 		}
 	})
+	t.Run("denied grant key", func(t *testing.T) {
+		// Negative control: bot.manage alone is not enough; the second
+		// requirement must be able to stop the call by itself.
+		fake := &fakeAccess{
+			principal: access.Principal{TenantID: testTenant, AccountID: testAccount},
+			decisions: map[string]access.Decision{
+				access.KeyAccountPermissionGrant + "/" + testSession.String(): {
+					Allow: false, Key: access.KeyAccountPermissionGrant, Reason: access.ReasonMissingKey,
+					Detail: "the caller may manage bots but not grant account permissions",
+				},
+			},
+		}
+		auth := newTestAuthorizer(t, fake)
+		refusal := wantAccessError(t, auth.AuthorizeToolCall(context.Background(), testScope,
+			call(toolsurface.Owner, `{"action":"update_bot","botId":"b1","permissions":["file.read"]}`)),
+			agent.ToolAccessPermissionDenied)
+		if refusal.Key != access.KeyAccountPermissionGrant || refusal.Reason != string(access.ReasonMissingKey) {
+			t.Fatalf("refusal = %+v, want the grant key denial", refusal)
+		}
+		if len(fake.authorized) != 2 {
+			t.Fatalf("authorize calls = %+v, want both requirements attempted", fake.authorized)
+		}
+	})
 }

@@ -43,6 +43,12 @@ type BotRecord struct {
 // CreateBot inserts a bot. A duplicate handle is ErrConflict, and so is a
 // missing Profile (the composite FK is tenant-consistent). created=false is not
 // an outcome: a create that does not insert is always an error.
+//
+// Test/legacy-only: this method does NOT take the Profile lock, so it must not
+// be used for production creates. Production paths use CreateBotWithOwner
+// (existing Profile; share-locks the Profile) or CreateBotWithAccountProfile
+// (inline identity in one transaction); both serialize with the exclusive-profile
+// grant replacement in UpdateBotWithGrantReplacement.
 func (s *Store) CreateBot(ctx context.Context, record BotRecord) (BotRecord, error) {
 	if s.identity != nil {
 		return s.identity.createBot(ctx, record)

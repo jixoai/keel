@@ -154,6 +154,17 @@ func (s *Store) updateBotWithGrantReplacementPG(
 	}
 	defer tx.Rollback(ctx)
 
+	// Lock the Account row FIRST, then the Profile row. CreateProfile /
+	// UpdateProfile take a share lock on the account and then touch the profile,
+	// so a consistent account→profile order avoids a deadlock. The account lock
+	// also stops a second Profile from being attached between the exclusivity
+	// count and the grant write.
+	var accountKind string
+	if err := tx.QueryRow(ctx,
+		`SELECT kind FROM accounts WHERE tenant_id = $1 AND account_id = $2 FOR UPDATE`,
+		record.TenantID, accountID).Scan(&accountKind); err != nil {
+		return BotRecord{}, GrantReplacement{}, identityWriteError("read bot account", err)
+	}
 	// Lock the Profile row for update. CreateBotWithOwner takes a share lock on
 	// the same row, so a concurrent create with this Profile either commits
 	// before the exclusivity check below or waits until this transaction ends.
@@ -166,13 +177,6 @@ func (s *Store) updateBotWithGrantReplacementPG(
 	}
 	if lockedAccount != accountID {
 		return BotRecord{}, GrantReplacement{}, conflictIdentity("update bot", "profile owner changed concurrently")
-	}
-
-	var accountKind string
-	if err := tx.QueryRow(ctx,
-		`SELECT kind FROM accounts WHERE tenant_id = $1 AND account_id = $2`,
-		record.TenantID, accountID).Scan(&accountKind); err != nil {
-		return BotRecord{}, GrantReplacement{}, identityWriteError("read bot account", err)
 	}
 	var profileCount int
 	if err := tx.QueryRow(ctx,
@@ -252,10 +256,20 @@ func (s *Store) updateBotWithGrantReplacementPG(
 	return updated, replacement, nil
 }
 
+type existingBotGrant struct {
+	ID    uuid.UUID
+	Key   string
+	Scope string
+}
+
 // replaceAccountGrantsPG is the transaction half of a replacement: rows whose
 // key is still wanted stay (their scope is the operator's earlier decision),
 // rows whose key is not wanted are deleted, and wanted keys without a row are
 // inserted at the requested scope.
+//
+// The SELECT result set is drained and closed BEFORE any DELETE/INSERT: pgx
+// rejects a second statement while rows are open ("conn busy"), which silently
+// turned every revoke into a rollback.
 func replaceAccountGrantsPG(ctx context.Context, tx storage.Tx, tenantID, accountID uuid.UUID, grants []GrantKeyScope, grantedBy uuid.UUID) (GrantReplacement, error) {
 	wanted := make(map[string]GrantKeyScope, len(grants))
 	for _, grant := range grants {
@@ -269,30 +283,32 @@ func replaceAccountGrantsPG(ctx context.Context, tx storage.Tx, tenantID, accoun
 	if err != nil {
 		return GrantReplacement{}, identityWriteError("list bot grants", err)
 	}
-	kept := make(map[string]bool, len(grants))
-	var revoked []GrantKeyScope
+	existing := make([]existingBotGrant, 0, 8)
 	for rows.Next() {
-		var grantID uuid.UUID
-		var key, scope string
-		if err := rows.Scan(&grantID, &key, &scope); err != nil {
+		var row existingBotGrant
+		if err := rows.Scan(&row.ID, &row.Key, &row.Scope); err != nil {
 			rows.Close()
 			return GrantReplacement{}, identityWriteError("scan bot grant", err)
 		}
-		if _, keep := wanted[key]; keep {
-			kept[key] = true
-			continue
-		}
-		if _, err := tx.Exec(ctx,
-			`DELETE FROM permission_grants WHERE tenant_id = $1 AND grant_id = $2`,
-			tenantID, grantID); err != nil {
-			rows.Close()
-			return GrantReplacement{}, identityWriteError("revoke bot grant", err)
-		}
-		revoked = append(revoked, GrantKeyScope{Key: key, Scope: scope})
+		existing = append(existing, row)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return GrantReplacement{}, identityWriteError("list bot grants", err)
+	}
+	kept := make(map[string]bool, len(grants))
+	var revoked []GrantKeyScope
+	for _, row := range existing {
+		if _, keep := wanted[row.Key]; keep {
+			kept[row.Key] = true
+			continue
+		}
+		if _, err := tx.Exec(ctx,
+			`DELETE FROM permission_grants WHERE tenant_id = $1 AND grant_id = $2`,
+			tenantID, row.ID); err != nil {
+			return GrantReplacement{}, identityWriteError("revoke bot grant", err)
+		}
+		revoked = append(revoked, GrantKeyScope{Key: row.Key, Scope: row.Scope})
 	}
 	var granted []GrantKeyScope
 	for _, grant := range grants {
@@ -315,7 +331,8 @@ func replaceAccountGrantsPG(ctx context.Context, tx storage.Tx, tenantID, accoun
 }
 
 // updateBotRecordPG applies the Bot document write inside the replacement
-// transaction, with the same lifecycle CAS as UpdateBot.
+// transaction, with the same lifecycle CAS as UpdateBot plus a Profile CAS: a
+// concurrent bot.bind rebind must not be reverted by the repair write.
 func updateBotRecordPG(ctx context.Context, tx storage.Tx, record BotRecord, expectedArchived bool) (BotRecord, error) {
 	updated, err := scanBotRow(tx.QueryRow(ctx,
 		`UPDATE bots
@@ -323,11 +340,13 @@ func updateBotRecordPG(ctx context.Context, tx storage.Tx, record BotRecord, exp
 		        default_model = $6::jsonb, harness = $7::jsonb,
 		        archived = $8, updated_at = now()
 		  WHERE tenant_id = $1 AND bot_id = $2 AND archived = $9
+		    AND profile_id = $10
 		    AND ($8 OR NOT archived)
 		  RETURNING tenant_id, bot_id, name, profile_id, model_kind, default_model,
 		            harness, archived, created_at, updated_at`,
 		record.TenantID, record.ID, record.Name, record.ProfileID, record.ModelKind,
-		string(record.DefaultModel), string(record.Harness), record.Archived, expectedArchived))
+		string(record.DefaultModel), string(record.Harness), record.Archived, expectedArchived,
+		record.ProfileID))
 	if err == nil {
 		return updated, nil
 	}

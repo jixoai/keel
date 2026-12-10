@@ -146,11 +146,13 @@ func (b *sqliteBackend) updateBotWithGrantReplacement(
 			    SET name = ?3, profile_id = ?4, model_kind = ?5,
 			        default_model = ?6, harness = ?7, archived = ?8, updated_at = ?9
 			  WHERE tenant_id = ?1 AND bot_id = ?2 AND archived = ?10
+			    AND profile_id = ?11
 			    AND (?8 = 1 OR archived = 0)
 			  RETURNING `+botColumns,
 			record.TenantID.String(), record.ID, record.Name, record.ProfileID.String(),
 			record.ModelKind, string(record.DefaultModel), string(record.Harness),
-			sqliteBoolArg(record.Archived), now, sqliteBoolArg(expectedArchived)))
+			sqliteBoolArg(record.Archived), now, sqliteBoolArg(expectedArchived),
+			record.ProfileID.String()))
 		if err == nil {
 			return nil
 		}
@@ -187,29 +189,35 @@ func replaceAccountGrantsSQLite(ctx context.Context, tx storage.Tx, tenantID, ac
 	if err != nil {
 		return GrantReplacement{}, identityWriteError("list bot grants", err)
 	}
-	kept := make(map[string]bool, len(grants))
-	var revoked []GrantKeyScope
+	// Drain and close before mutating: the same open-result-set discipline as PG
+	// keeps both drivers on one code shape.
+	type existingGrant struct{ id, key, scope string }
+	existing := make([]existingGrant, 0, 8)
 	for rows.Next() {
-		var rawGrant, key, scope string
-		if err := rows.Scan(&rawGrant, &key, &scope); err != nil {
+		var row existingGrant
+		if err := rows.Scan(&row.id, &row.key, &row.scope); err != nil {
 			rows.Close()
 			return GrantReplacement{}, identityWriteError("scan bot grant", err)
 		}
-		if _, keep := wanted[key]; keep {
-			kept[key] = true
-			continue
-		}
-		if _, err := tx.Exec(ctx,
-			`DELETE FROM permission_grants WHERE tenant_id = ?1 AND grant_id = ?2`,
-			tenantID.String(), rawGrant); err != nil {
-			rows.Close()
-			return GrantReplacement{}, identityWriteError("revoke bot grant", err)
-		}
-		revoked = append(revoked, GrantKeyScope{Key: key, Scope: scope})
+		existing = append(existing, row)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return GrantReplacement{}, identityWriteError("list bot grants", err)
+	}
+	kept := make(map[string]bool, len(grants))
+	var revoked []GrantKeyScope
+	for _, row := range existing {
+		if _, keep := wanted[row.key]; keep {
+			kept[row.key] = true
+			continue
+		}
+		if _, err := tx.Exec(ctx,
+			`DELETE FROM permission_grants WHERE tenant_id = ?1 AND grant_id = ?2`,
+			tenantID.String(), row.id); err != nil {
+			return GrantReplacement{}, identityWriteError("revoke bot grant", err)
+		}
+		revoked = append(revoked, GrantKeyScope{Key: row.key, Scope: row.scope})
 	}
 	var granted []GrantKeyScope
 	for _, grant := range grants {

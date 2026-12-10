@@ -1259,3 +1259,59 @@ func TestOwnerToolEffectivePermissionsUnavailable(t *testing.T) {
 		t.Fatalf("code = %v, want backend_failed", inner["code"])
 	}
 }
+
+// P1 regression: update_bot that REMOVES a grant must work on PostgreSQL. The
+// pre-fix store path executed DELETE while a SELECT result set was open, which
+// pgx rejects ("conn busy"); the rollback kept the old grants and returned a
+// backend error. Two grants become one, and the kept key/scope survive.
+func TestOwnerToolUpdateBotRevokesPermission(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackend(t)
+	botID := createBotForTest(t, backend, ctx,
+		`{"name":"Revoke Me","tools":["read","write"],"permissions":["file.read","file.write"]}`)
+	record, err := backend.store.GetBot(ctx, tenant, botID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := backend.store.GetProfile(ctx, tenant, record.ProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := grantKeyMap(t, backend, ctx, tenant, profile.AccountID)
+	if len(before) != 2 || before["file.write"] == "" {
+		t.Fatalf("grants before = %v, want file.read + file.write", before)
+	}
+	keptScope := before["file.read"]
+
+	result, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+		`{"botId":"`+botID+`","tools":["read"],"permissions":["file.read"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError != nil && *result.IsError {
+		t.Fatalf("update_bot revoke refused: %+v", result.StructuredContent)
+	}
+	after := grantKeyMap(t, backend, ctx, tenant, profile.AccountID)
+	if len(after) != 1 {
+		t.Fatalf("grants after = %v, want only file.read", after)
+	}
+	if after["file.read"] != keptScope {
+		t.Fatalf("kept grant scope = %q, want %q", after["file.read"], keptScope)
+	}
+	if _, exists := after["file.write"]; exists {
+		t.Fatal("file.write grant was not revoked")
+	}
+	stored, err := backend.store.GetBot(ctx, tenant, botID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var harness botteam.Harness
+	if err := json.Unmarshal(stored.Harness, &harness); err != nil {
+		t.Fatal(err)
+	}
+	if len(harness.Tools) != 1 || harness.Tools[0] != "read" {
+		t.Fatalf("tools after = %v, want [read]", harness.Tools)
+	}
+	if len(harness.Context.Permissions) != 1 || harness.Context.Permissions[0] != "file.read" {
+		t.Fatalf("permissions after = %v, want [file.read]", harness.Context.Permissions)
+	}
+}
