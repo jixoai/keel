@@ -1,0 +1,23 @@
+# Gates (2026-12-10T17:05Z)
+
+## gofmt -l internal cmd
+(empty)
+
+## go vet ./...
+exit=0
+
+## openspec validate keel-model-taxonomy --strict
+Change 'keel-model-taxonomy' is valid
+exit=0
+
+## node site/scripts/check-citations.mjs
+citations checked: 1492
+CITATIONS OK (1492)
+
+## go test -race -p 1 -count=1 ./internal/... ./cmd/...
+ok-packages: 109, exit=0 (full log kept by the runner; touched packages below)
+ok  	github.com/jixoai/keel/internal/accessgate	1.478s
+ok  	github.com/jixoai/keel/internal/architecture	12.770s
+ok  	github.com/jixoai/keel/internal/harnessapi	17.221s
+ok  	github.com/jixoai/keel/internal/httpapi	4.901s
+ok  	github.com/jixoai/keel/internal/modelkind	1.366s

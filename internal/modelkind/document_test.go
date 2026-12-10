@@ -1,0 +1,446 @@
+package modelkind_test
+
+import (
+	"encoding/json"
+	"os"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/jixoai/keel/internal/modelkind"
+)
+
+// loadFixture loads the multi-kind v2 document that every test shares.
+func loadFixture(t *testing.T) *modelkind.Document {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/models.v2.json")
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	doc, err := modelkind.LoadDocument(raw)
+	if err != nil {
+		t.Fatalf("LoadDocument(fixture): %v", err)
+	}
+	return doc
+}
+
+// TestEveryKindRoundTrips pins the core contract: a document declaring one
+// model of every kind decodes, validates and re-encodes to the same document.
+func TestEveryKindRoundTrips(t *testing.T) {
+	doc := loadFixture(t)
+	seen := make(map[modelkind.Kind]bool)
+	for _, model := range doc.Models {
+		seen[model.Kind] = true
+		if model.Capabilities == nil {
+			t.Fatalf("model %q has no capabilities", model.ID)
+		}
+		if model.Capabilities.Kind() != model.Kind {
+			t.Fatalf("model %q kind %q carries %q capabilities", model.ID, model.Kind, model.Capabilities.Kind())
+		}
+	}
+	for _, kind := range modelkind.Kinds() {
+		if !seen[kind] {
+			t.Fatalf("fixture is missing a %q model; every kind must round-trip", kind)
+		}
+	}
+
+	blob, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	again, err := modelkind.LoadDocument(blob)
+	if err != nil {
+		t.Fatalf("re-load marshalled document: %v", err)
+	}
+	if !reflect.DeepEqual(doc, again) {
+		t.Fatalf("round-trip changed the document:\nfirst  %#v\nsecond %#v", doc, again)
+	}
+}
+
+func TestLoadDocumentRejectsLegacySchema(t *testing.T) {
+	legacy := `{"schemaVersion":1,"providers":[{"id":"p","api":{"type":"openai-chat-completions","baseUrl":"https://x.test/v1"},"access":{"type":"api-key","env":"K"},"modelIds":["m"]}]}`
+	_, err := modelkind.LoadDocument([]byte(legacy))
+	if err == nil {
+		t.Fatal("schemaVersion 1 must be rejected")
+	}
+	for _, want := range []string{"schemaVersion 1 is not supported", "rebuild", "no migration shim"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("error %q must mention %q", err, want)
+		}
+	}
+}
+
+func TestLoadDocumentRequiresSchemaVersion(t *testing.T) {
+	for _, raw := range []string{`{}`, `{"providers":[],"models":[]}`, `{"schemaVersion":3}`} {
+		if _, err := modelkind.LoadDocument([]byte(raw)); err == nil {
+			t.Fatalf("%s must be rejected", raw)
+		}
+	}
+}
+
+func TestModelKindIsRequired(t *testing.T) {
+	var doc map[string]any
+	readFixtureMap(t, &doc)
+	delete(doc["models"].([]any)[0].(map[string]any), "kind")
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := modelkind.LoadDocument(raw); err == nil || !strings.Contains(err.Error(), "kind is required") {
+		t.Fatalf("missing kind: %v", err)
+	}
+}
+
+func TestUnknownModelKindFails(t *testing.T) {
+	var doc map[string]any
+	readFixtureMap(t, &doc)
+	doc["models"].([]any)[0].(map[string]any)["kind"] = "hologram"
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = modelkind.LoadDocument(raw)
+	if err == nil || !strings.Contains(err.Error(), `kind "hologram" is not a model kind`) {
+		t.Fatalf("unknown kind: %v", err)
+	}
+}
+
+// TestCapabilitiesAreStrictPerKind: a text model carrying an image field is an
+// unknown field, not a harmless extra.
+func TestCapabilitiesAreStrictPerKind(t *testing.T) {
+	var doc map[string]any
+	readFixtureMap(t, &doc)
+	for _, item := range doc["models"].([]any) {
+		model := item.(map[string]any)
+		if model["kind"] == "text" {
+			caps := model["capabilities"].(map[string]any)
+			caps["resolutions"] = []any{map[string]any{"width": 1024, "height": 1024}}
+		}
+	}
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = modelkind.LoadDocument(raw)
+	if err == nil || !strings.Contains(err.Error(), "unknown field") {
+		t.Fatalf("text model with image capabilities: %v", err)
+	}
+}
+
+func TestCapabilityValidationPerKind(t *testing.T) {
+	base := func() map[string]any {
+		var doc map[string]any
+		readFixtureMap(t, &doc)
+		return doc
+	}
+
+	cases := []struct {
+		name   string
+		mutate func(doc map[string]any)
+		want   string
+	}{
+		{
+			name: "text requires text input",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "text")["capabilities"].(map[string]any)["input"] = []any{"image"}
+			},
+			want: `input must include "text"`,
+		},
+		{
+			name: "text reasoning level is runtime vocabulary",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "text")["capabilities"].(map[string]any)["reasoning"] = map[string]any{
+					"levels": []any{"turbo"},
+				}
+			},
+			want: "is not a runtime reasoning level",
+		},
+		{
+			name: "text reasoning default must be a declared level",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "text")["capabilities"].(map[string]any)["reasoning"] = map[string]any{
+					"levels":  []any{"low"},
+					"default": "high",
+				}
+			},
+			want: `reasoning.default "high" is not one of reasoning.levels`,
+		},
+		{
+			name: "image resolution must be positive",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "image")["capabilities"].(map[string]any)["resolutions"] = []any{
+					map[string]any{"width": 0, "height": 1024},
+				}
+			},
+			want: "width and height must be positive",
+		},
+		{
+			name: "image aspect ratio shape",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "image")["capabilities"].(map[string]any)["aspectRatios"] = []any{"wide"}
+			},
+			want: "must be a ratio like 16:9",
+		},
+		{
+			name: "video duration window must be ordered",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "video")["capabilities"].(map[string]any)["durationsSeconds"] = map[string]any{
+					"minSeconds": 10, "maxSeconds": 5,
+				}
+			},
+			want: "minSeconds must not exceed maxSeconds",
+		},
+		{
+			name: "video fps bounds",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "video")["capabilities"].(map[string]any)["fps"] = []any{0}
+			},
+			want: "must be between 1 and 240",
+		},
+		{
+			name: "realtime requires audio input",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "realtime")["capabilities"].(map[string]any)["input"] = []any{"text"}
+			},
+			want: `input must include "audio"`,
+		},
+		{
+			name: "realtime encoding vocabulary",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "realtime")["capabilities"].(map[string]any)["encodings"] = []any{"mp3"}
+			},
+			want: "is not a known audio encoding",
+		},
+		{
+			name: "tts language tag",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "tts")["capabilities"].(map[string]any)["languages"] = []any{"Chinese"}
+			},
+			want: "must be a language tag",
+		},
+		{
+			name: "embedding dimensions positive",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "embedding")["capabilities"].(map[string]any)["dimensions"] = 0
+			},
+			want: "dimensions must be a positive integer",
+		},
+		{
+			name: "sample rate bounds",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "asr")["capabilities"].(map[string]any)["sampleRatesHz"] = []any{4000}
+			},
+			want: "must be between 8000 and 192000",
+		},
+		{
+			name: "input modality vocabulary",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "decision")["capabilities"].(map[string]any)["input"] = []any{"smell"}
+			},
+			want: "is not a modality",
+		},
+		{
+			name: "duplicate modality",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "rerank")["capabilities"].(map[string]any)["input"] = []any{"text", "text"}
+			},
+			want: "is duplicated",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			doc := base()
+			tc.mutate(doc)
+			raw, err := json.Marshal(doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = modelkind.LoadDocument(raw)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("want %q, got %v", tc.want, err)
+			}
+		})
+	}
+}
+
+func TestProviderWireCoherence(t *testing.T) {
+	cases := []struct {
+		name   string
+		mutate func(doc map[string]any)
+		want   string
+	}{
+		{
+			name: "model kind without provider wire",
+			mutate: func(doc map[string]any) {
+				delete(firstProvider(doc)["wire"].(map[string]any), "image")
+			},
+			want: `kind "image" has no wire`,
+		},
+		{
+			name: "unknown provider reference",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "text")["providerId"] = "nobody"
+			},
+			want: `providerId "nobody" does not match any provider`,
+		},
+		{
+			name: "wire type must match kind",
+			mutate: func(doc map[string]any) {
+				firstProvider(doc)["wire"].(map[string]any)["text"] = map[string]any{
+					"type": "openai-images", "baseUrl": "https://api.a6api.com/v1",
+				}
+			},
+			want: `type "openai-images" is not valid for kind "text"`,
+		},
+		{
+			name: "video wire requires job",
+			mutate: func(doc map[string]any) {
+				wire := firstProvider(doc)["wire"].(map[string]any)
+				delete(wire["video"].(map[string]any), "job")
+			},
+			want: "job is required",
+		},
+		{
+			name: "job only on video wire",
+			mutate: func(doc map[string]any) {
+				firstProvider(doc)["wire"].(map[string]any)["text"] = map[string]any{
+					"type": "openai-chat-completions", "baseUrl": "https://api.a6api.com/v1", "job": "async",
+				}
+			},
+			want: "job is only legal for openai-videos",
+		},
+		{
+			name: "credential literal in access.ref",
+			mutate: func(doc map[string]any) {
+				providers(doc)[1]["access"] = map[string]any{"type": "api-key", "ref": "sk-live-123"}
+			},
+			want: "must be a secret reference",
+		},
+		{
+			name: "credential in provider headers",
+			mutate: func(doc map[string]any) {
+				firstProvider(doc)["wire"].(map[string]any)["text"] = map[string]any{
+					"type": "openai-chat-completions", "baseUrl": "https://api.a6api.com/v1",
+					"headers": map[string]any{"Authorization": "Bearer x"},
+				}
+			},
+			want: "must not carry a credential",
+		},
+		{
+			name: "credential smuggled into parameters",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "text")["parameters"] = map[string]any{"apiKey": "sk-1"}
+			},
+			want: "must not carry a credential",
+		},
+		{
+			name: "decision config without decision wire",
+			mutate: func(doc map[string]any) {
+				firstProvider(doc)["capabilities"] = map[string]any{"decision": map[string]any{"adapter": "typesafe"}}
+			},
+			want: "capabilities.decision requires a decision wire",
+		},
+		{
+			name: "duplicate model identity",
+			mutate: func(doc map[string]any) {
+				models := doc["models"].([]any)
+				doc["models"] = append(models, models[0])
+			},
+			want: "is duplicated",
+		},
+		{
+			name: "duplicate provider id",
+			mutate: func(doc map[string]any) {
+				providers := doc["providers"].([]any)
+				doc["providers"] = append(providers, providers[0])
+			},
+			want: "is duplicated",
+		},
+		{
+			name: "unknown top-level field",
+			mutate: func(doc map[string]any) {
+				doc["modelRules"] = []any{}
+			},
+			want: `unknown field "modelRules"`,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var doc map[string]any
+			readFixtureMap(t, &doc)
+			tc.mutate(doc)
+			raw, err := json.Marshal(doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = modelkind.LoadDocument(raw)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("want %q, got %v", tc.want, err)
+			}
+		})
+	}
+}
+
+func TestSurfaceKindFollowsModelKind(t *testing.T) {
+	cases := map[modelkind.Kind]string{
+		modelkind.KindText:      "llm",
+		modelkind.KindImage:     "image",
+		modelkind.KindVideo:     "video",
+		modelkind.KindRealtime:  "realtime",
+		modelkind.KindTTS:       "speech",
+		modelkind.KindASR:       "speech",
+		modelkind.KindDecision:  "generic",
+		modelkind.KindEmbedding: "generic",
+		modelkind.KindRerank:    "generic",
+	}
+	for kind, want := range cases {
+		if got := kind.SurfaceKind(); got != want {
+			t.Fatalf("%q surface = %q, want %q", kind, got, want)
+		}
+	}
+}
+
+func TestParseKind(t *testing.T) {
+	if _, err := modelkind.ParseKind("  "); err == nil {
+		t.Fatal("an empty kind must be rejected, not defaulted")
+	}
+	if kind, err := modelkind.ParseKind(" image "); err != nil || kind != modelkind.KindImage {
+		t.Fatalf("ParseKind(image) = %q, %v", kind, err)
+	}
+	if _, err := modelkind.ParseKind("IMAGE"); err == nil {
+		t.Fatal("kind tokens are lowercase; IMAGE is not a kind")
+	}
+}
+
+func readFixtureMap(t *testing.T, dst *map[string]any) {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/models.v2.json")
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	if err := json.Unmarshal(raw, dst); err != nil {
+		t.Fatalf("decode fixture: %v", err)
+	}
+}
+
+func firstModelOfKind(doc map[string]any, kind string) map[string]any {
+	for _, item := range doc["models"].([]any) {
+		model := item.(map[string]any)
+		if model["kind"] == kind {
+			return model
+		}
+	}
+	return nil
+}
+
+func firstProvider(doc map[string]any) map[string]any {
+	return providers(doc)[0]
+}
+
+func providers(doc map[string]any) []map[string]any {
+	out := make([]map[string]any, 0)
+	for _, item := range doc["providers"].([]any) {
+		out = append(out, item.(map[string]any))
+	}
+	return out
+}

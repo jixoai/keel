@@ -160,6 +160,11 @@ func (s *Server) settingsRoutes() {
 	s.mux.HandleFunc("GET /v1/settings/models", s.getModelSettings)
 	s.mux.HandleFunc("PUT /v1/settings/models", s.putModelSettings)
 	s.mux.HandleFunc("DELETE /v1/settings/models", s.deleteModelSettings)
+	// The model reference table lookup (change keel-model-taxonomy) sits in the
+	// models subtree but is a pure repo-catalog read: same `model.read` key as
+	// GET /v1/models, no tenant document, no credential. It is registered here
+	// rather than in routes() so no cited source line moves.
+	s.mux.HandleFunc("GET /v1/models/reference", s.referenceModel)
 	s.mux.HandleFunc("GET /v1/settings/secrets", s.listSecrets)
 	s.mux.HandleFunc("PUT /v1/settings/secrets/{name}", s.putSecret)
 	s.mux.HandleFunc("DELETE /v1/settings/secrets/{name}", s.deleteSecret)

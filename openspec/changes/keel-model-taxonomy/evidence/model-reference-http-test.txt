@@ -1,0 +1,19 @@
+=== RUN   TestModelReferenceEndpoint
+--- PASS: TestModelReferenceEndpoint (0.00s)
+=== RUN   TestModelReferenceUnknownIsASuccessfulMiss
+--- PASS: TestModelReferenceUnknownIsASuccessfulMiss (0.00s)
+=== RUN   TestModelReferenceBatch
+--- PASS: TestModelReferenceBatch (0.00s)
+=== RUN   TestModelReferenceRejectsMalformedRequests
+=== RUN   TestModelReferenceRejectsMalformedRequests/missing_modelId
+=== RUN   TestModelReferenceRejectsMalformedRequests/blank_modelId
+=== RUN   TestModelReferenceRejectsMalformedRequests/batch_over_the_cap
+--- PASS: TestModelReferenceRejectsMalformedRequests (0.00s)
+    --- PASS: TestModelReferenceRejectsMalformedRequests/missing_modelId (0.00s)
+    --- PASS: TestModelReferenceRejectsMalformedRequests/blank_modelId (0.00s)
+    --- PASS: TestModelReferenceRejectsMalformedRequests/batch_over_the_cap (0.00s)
+=== RUN   TestModelReferenceRequiresTenant
+--- PASS: TestModelReferenceRequiresTenant (0.00s)
+PASS
+ok  	github.com/jixoai/keel/internal/harnessapi	0.373s
+exit=0

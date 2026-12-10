@@ -1,0 +1,13 @@
+=== RUN   TestEveryV1RouteHasPermissionDeclaration
+2026/12/11 00:40:30 WARN httpapi: contract kernel is not wired detail="POST /v1/sessions/{id}/events and /input answer 503; GET /v1/sessions/{id}/events answers 503"
+    route_matrix_test.go:33: route permission matrix: 225 declarations, 225 registered routes
+--- PASS: TestEveryV1RouteHasPermissionDeclaration (0.00s)
+=== RUN   TestMatchSelectsTheDeclaredRuleForEveryRoute
+2026/12/11 00:40:30 WARN httpapi: contract kernel is not wired detail="POST /v1/sessions/{id}/events and /input answer 503; GET /v1/sessions/{id}/events answers 503"
+--- PASS: TestMatchSelectsTheDeclaredRuleForEveryRoute (0.00s)
+PASS
+ok  	github.com/jixoai/keel/internal/httpapi	0.288s
+=== RUN   TestModelReferenceUsesModelRead
+--- PASS: TestModelReferenceUsesModelRead (0.00s)
+PASS
+ok  	github.com/jixoai/keel/internal/accessgate	0.202s

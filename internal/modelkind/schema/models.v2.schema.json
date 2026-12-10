@@ -1,0 +1,427 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://keel.dev/schema/models.v2.json",
+  "title": "Keel model document (schemaVersion 2)",
+  "description": "Provider wire/auth facts and model kind/capability facts. Version 1 documents are rejected: rebuild the configuration, there is no migration shim. SCOPE: this schema is the structural contract (shapes, enums, ranges, per-kind capability fields, credential-reference shapes). Cross-entry referential integrity is NOT expressible here and is enforced by the Go decoder (internal/modelkind/document.go): every models[].providerId must exist, every model kind must have its wire on that provider, provider ids and (providerId, modelId) pairs must be unique, and capabilities.decision requires a decision wire.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "providers", "models"],
+  "properties": {
+    "schemaVersion": {"const": 2},
+    "providers": {"type": "array", "items": {"$ref": "#/$defs/provider"}, "maxItems": 4096},
+    "models": {"type": "array", "items": {"$ref": "#/$defs/model"}, "maxItems": 8192}
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\S+$"
+    },
+    "token": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "modality": {
+      "enum": ["text", "image", "video", "audio", "pdf"]
+    },
+    "access": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {"enum": ["api-key", "none"]},
+        "env": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+        "ref": {"type": "string", "pattern": "^(\\$\\{[A-Za-z_][A-Za-z0-9_]{0,63}\\}|(?:env|secret):[A-Za-z_][A-Za-z0-9_]{0,63})$"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"type": {"const": "api-key"}}},
+          "then": {"anyOf": [{"required": ["env"]}, {"required": ["ref"]}]},
+          "else": {"not": {"anyOf": [{"required": ["env"]}, {"required": ["ref"]}]}}
+        }
+      ]
+    },
+    "headers": {
+      "type": "object",
+      "additionalProperties": false,
+      "propertyNames": {"pattern": "^[^ \\t\\r\\n:]+$"},
+      "patternProperties": {
+        "^[Aa]uthorization$": {"maxLength": 0},
+        "^[Pp]roxy-[Aa]uthorization$": {"maxLength": 0},
+        "^[Xx]-[Aa]pi-[Kk]ey$": {"maxLength": 0},
+        "^[Aa]pi-[Kk]ey$": {"maxLength": 0},
+        "^[Xx]-[Gg]oog-[Aa]pi-[Kk]ey$": {"maxLength": 0}
+      }
+    },
+    "wire": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "enum": [
+            "openai-chat-completions",
+            "openai-responses",
+            "anthropic-messages",
+            "openai-images",
+            "openai-videos",
+            "openai-audio-speech",
+            "openai-audio-transcriptions",
+            "openai-realtime",
+            "openai-embeddings",
+            "cohere-rerank",
+            "demo"
+          ]
+        },
+        "baseUrl": {"type": "string", "minLength": 1},
+        "headers": {"$ref": "#/$defs/headers"},
+        "job": {"enum": ["async", "sync"]}
+      }
+    },
+    "textWire": {
+      "allOf": [
+        {"$ref": "#/$defs/wire"},
+        {
+          "properties": {
+            "type": {"enum": ["openai-chat-completions", "openai-responses", "anthropic-messages", "demo"]}
+          },
+          "not": {"required": ["job"]}
+        }
+      ]
+    },
+    "imageWire": {
+      "allOf": [
+        {"$ref": "#/$defs/wire"},
+        {"properties": {"type": {"enum": ["openai-images", "demo"]}}, "not": {"required": ["job"]}}
+      ]
+    },
+    "videoWire": {
+      "allOf": [
+        {"$ref": "#/$defs/wire"},
+        {"properties": {"type": {"enum": ["openai-videos", "demo"]}}}
+      ],
+      "if": {"properties": {"type": {"const": "openai-videos"}}},
+      "then": {"required": ["job"]}
+    },
+    "realtimeWire": {
+      "allOf": [
+        {"$ref": "#/$defs/wire"},
+        {"properties": {"type": {"enum": ["openai-realtime", "demo"]}}, "not": {"required": ["job"]}}
+      ]
+    },
+    "decisionWire": {
+      "allOf": [
+        {"$ref": "#/$defs/wire"},
+        {"properties": {"type": {"enum": ["openai-chat-completions", "openai-responses", "anthropic-messages", "demo"]}}, "not": {"required": ["job"]}}
+      ]
+    },
+    "ttsWire": {
+      "allOf": [
+        {"$ref": "#/$defs/wire"},
+        {"properties": {"type": {"enum": ["openai-audio-speech", "demo"]}}, "not": {"required": ["job"]}}
+      ]
+    },
+    "asrWire": {
+      "allOf": [
+        {"$ref": "#/$defs/wire"},
+        {"properties": {"type": {"enum": ["openai-audio-transcriptions", "demo"]}}, "not": {"required": ["job"]}}
+      ]
+    },
+    "embeddingWire": {
+      "allOf": [
+        {"$ref": "#/$defs/wire"},
+        {"properties": {"type": {"enum": ["openai-embeddings", "demo"]}}, "not": {"required": ["job"]}}
+      ]
+    },
+    "rerankWire": {
+      "allOf": [
+        {"$ref": "#/$defs/wire"},
+        {"properties": {"type": {"enum": ["cohere-rerank", "demo"]}}, "not": {"required": ["job"]}}
+      ]
+    },
+    "decisionConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "adapter": {"$ref": "#/$defs/token"},
+        "protocolVersion": {"type": "string", "pattern": "^\\S+$"}
+      }
+    },
+    "providerCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nativeWebSearch": {"type": "boolean"},
+        "decision": {"$ref": "#/$defs/decisionConfig"}
+      }
+    },
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "access", "wire"],
+      "properties": {
+        "id": {"$ref": "#/$defs/identifier"},
+        "name": {"type": "string", "pattern": "^[^\\r\\n]*$"},
+        "access": {"$ref": "#/$defs/access"},
+        "wire": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "text": {"$ref": "#/$defs/textWire"},
+            "image": {"$ref": "#/$defs/imageWire"},
+            "video": {"$ref": "#/$defs/videoWire"},
+            "realtime": {"$ref": "#/$defs/realtimeWire"},
+            "decision": {"$ref": "#/$defs/decisionWire"},
+            "tts": {"$ref": "#/$defs/ttsWire"},
+            "asr": {"$ref": "#/$defs/asrWire"},
+            "embedding": {"$ref": "#/$defs/embeddingWire"},
+            "rerank": {"$ref": "#/$defs/rerankWire"}
+          }
+        },
+        "capabilities": {"$ref": "#/$defs/providerCapabilities"}
+      }
+    },
+    "resolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height"],
+      "properties": {
+        "width": {"type": "integer", "minimum": 1, "maximum": 16384},
+        "height": {"type": "integer", "minimum": 1, "maximum": 16384}
+      }
+    },
+    "reasoning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["levels"],
+      "properties": {
+        "levels": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"enum": ["off", "minimal", "low", "medium", "high", "xhigh", "max"]}
+        },
+        "default": {"enum": ["off", "minimal", "low", "medium", "high", "xhigh", "max"]}
+      }
+    },
+    "textCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input"],
+      "properties": {
+        "input": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/modality"},
+          "contains": {"const": "text"}
+        },
+        "contextWindow": {"type": "integer", "minimum": 0, "maximum": 100000000},
+        "maxOutputTokens": {"type": "integer", "minimum": 0, "maximum": 100000000},
+        "toolCall": {"type": "boolean"},
+        "structuredOutput": {"type": "boolean"},
+        "reasoning": {"$ref": "#/$defs/reasoning"}
+      }
+    },
+    "imageCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input"],
+      "properties": {
+        "input": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/modality"},
+          "contains": {"const": "text"}
+        },
+        "resolutions": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/resolution"}},
+        "aspectRatios": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[0-9]+(?:\\.[0-9]+)?:[0-9]+(?:\\.[0-9]+)?$"}
+        },
+        "maxImages": {"type": "integer", "minimum": 0, "maximum": 256},
+        "referenceImage": {"type": "boolean"},
+        "outputFormats": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/token"}},
+        "seed": {"type": "boolean"}
+      }
+    },
+    "durationRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["minSeconds", "maxSeconds"],
+      "properties": {
+        "minSeconds": {"type": "number", "exclusiveMinimum": 0, "maximum": 600},
+        "maxSeconds": {"type": "number", "exclusiveMinimum": 0, "maximum": 600}
+      }
+    },
+    "videoCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input"],
+      "properties": {
+        "input": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/modality"},
+          "contains": {"const": "text"}
+        },
+        "resolutions": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/resolution"}},
+        "durationsSeconds": {"$ref": "#/$defs/durationRange"},
+        "fps": {"type": "array", "uniqueItems": true, "items": {"type": "integer", "minimum": 1, "maximum": 240}},
+        "referenceImage": {"type": "boolean"},
+        "firstFrame": {"type": "boolean"},
+        "lastFrame": {"type": "boolean"},
+        "audioTrack": {"type": "boolean"},
+        "outputFormats": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/token"}}
+      }
+    },
+    "realtimeCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input", "output"],
+      "properties": {
+        "input": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"enum": ["text", "audio"]},
+          "contains": {"const": "audio"}
+        },
+        "output": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"enum": ["text", "audio"]},
+          "contains": {"const": "audio"}
+        },
+        "sampleRatesHz": {"type": "array", "uniqueItems": true, "items": {"type": "integer", "minimum": 8000, "maximum": 192000}},
+        "channels": {"type": "integer", "minimum": 1, "maximum": 2},
+        "encodings": {"type": "array", "uniqueItems": true, "items": {"enum": ["pcm16", "pcm24", "pcm32", "opus", "g711_ulaw", "g711_alaw"]}},
+        "vad": {"type": "boolean"},
+        "duplex": {"type": "boolean"},
+        "interruption": {"type": "boolean"},
+        "textFallback": {"type": "boolean"}
+      }
+    },
+    "decisionCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input"],
+      "properties": {
+        "input": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/modality"}},
+        "maxQuestions": {"type": "integer", "minimum": 0, "maximum": 4096},
+        "maxOptions": {"type": "integer", "minimum": 0, "maximum": 4096},
+        "allowScores": {"type": "boolean"},
+        "maxOutputTokens": {"type": "integer", "minimum": 0, "maximum": 100000000}
+      }
+    },
+    "ttsCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "voices": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1, "pattern": "^\\S+$"}},
+        "formats": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/token"}},
+        "sampleRatesHz": {"type": "array", "uniqueItems": true, "items": {"type": "integer", "minimum": 8000, "maximum": 192000}},
+        "languages": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"}},
+        "streaming": {"type": "boolean"}
+      }
+    },
+    "asrCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "formats": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/token"}},
+        "sampleRatesHz": {"type": "array", "uniqueItems": true, "items": {"type": "integer", "minimum": 8000, "maximum": 192000}},
+        "languages": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"}},
+        "streaming": {"type": "boolean"},
+        "diarization": {"type": "boolean"},
+        "timestamps": {"type": "boolean"}
+      }
+    },
+    "embeddingCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input", "dimensions"],
+      "properties": {
+        "input": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/modality"}},
+        "dimensions": {"type": "integer", "minimum": 1, "maximum": 100000},
+        "maxInputTokens": {"type": "integer", "minimum": 0, "maximum": 100000000}
+      }
+    },
+    "rerankCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input"],
+      "properties": {
+        "input": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/modality"}},
+        "maxDocuments": {"type": "integer", "minimum": 0, "maximum": 1000000},
+        "maxQueryTokens": {"type": "integer", "minimum": 0, "maximum": 100000000},
+        "scores": {"type": "boolean"}
+      }
+    },
+    "parameters": {
+      "type": "object",
+      "not": {
+        "propertyNames": {
+          "pattern": "^([Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Cc]redential|[Cc]redentials|[Aa]uthorization|[Xx]-[Aa]pi-[Kk]ey)$"
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "providerId", "kind", "capabilities"],
+      "properties": {
+        "id": {"$ref": "#/$defs/identifier"},
+        "providerId": {"$ref": "#/$defs/identifier"},
+        "name": {"type": "string", "pattern": "^[^\\r\\n]*$"},
+        "kind": {"enum": ["text", "image", "video", "realtime", "decision", "tts", "asr", "embedding", "rerank"]},
+        "enabled": {"type": "boolean"},
+        "capabilities": {},
+        "parameters": {"$ref": "#/$defs/parameters"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"const": "text"}}},
+          "then": {"properties": {"capabilities": {"$ref": "#/$defs/textCapabilities"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "image"}}},
+          "then": {"properties": {"capabilities": {"$ref": "#/$defs/imageCapabilities"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "video"}}},
+          "then": {"properties": {"capabilities": {"$ref": "#/$defs/videoCapabilities"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "realtime"}}},
+          "then": {"properties": {"capabilities": {"$ref": "#/$defs/realtimeCapabilities"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "decision"}}},
+          "then": {"properties": {"capabilities": {"$ref": "#/$defs/decisionCapabilities"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "tts"}}},
+          "then": {"properties": {"capabilities": {"$ref": "#/$defs/ttsCapabilities"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "asr"}}},
+          "then": {"properties": {"capabilities": {"$ref": "#/$defs/asrCapabilities"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "embedding"}}},
+          "then": {"properties": {"capabilities": {"$ref": "#/$defs/embeddingCapabilities"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "rerank"}}},
+          "then": {"properties": {"capabilities": {"$ref": "#/$defs/rerankCapabilities"}}}
+        }
+      ]
+    }
+  }
+}
