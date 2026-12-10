@@ -444,7 +444,13 @@ func TestReadyColdStartWaiterNamesStarting(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 	waitForInflight := time.Now().Add(2 * time.Second)
-	for probe.inflight == nil && time.Now().Before(waitForInflight) {
+	for {
+		probe.mu.Lock()
+		inflight := probe.inflight
+		probe.mu.Unlock()
+		if inflight != nil || time.Now().After(waitForInflight) {
+			break
+		}
 		time.Sleep(time.Millisecond)
 	}
 

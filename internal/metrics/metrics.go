@@ -50,7 +50,7 @@ var AllowedLabelNames = map[string]bool{
 	"result":    true, // bounded result vocabulary (ok/error/reused/refused)
 	"direction": true, // bounded direction (in/out)
 	"db_kind":   true, // bounded SQLite database kind (control/tenant/board/plugin)
-	"probe":     true, // bounded readiness probe name (ping/schema/migration)
+	"probe":     true, // bounded readiness probe step (ping/schema/migration/total)
 }
 
 // forbiddenLabelFragments rejects high-cardinality identity labels even when a

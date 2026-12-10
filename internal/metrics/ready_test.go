@@ -21,6 +21,7 @@ func TestReadyMetricFamilies(t *testing.T) {
 	set.Probe("tenant_secret", time.Millisecond)
 	set.Cached("hit")
 	set.Cached("miss")
+	set.Cached("shared")
 	set.Cached("stale")
 	set.Cached("not-a-result") // ignored: bounded vocabulary
 	var buf bytes.Buffer
@@ -37,6 +38,7 @@ func TestReadyMetricFamilies(t *testing.T) {
 		"# TYPE keel_ready_cached_total counter",
 		`keel_ready_cached_total{result="hit"} 1`,
 		`keel_ready_cached_total{result="miss"} 1`,
+		`keel_ready_cached_total{result="shared"} 1`,
 		`keel_ready_cached_total{result="stale"} 1`,
 	} {
 		if !strings.Contains(text, want) {

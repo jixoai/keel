@@ -861,7 +861,7 @@ func (d *DB) ProbeReady(ctx context.Context) ReadyReport {
 	}
 	migration := time.Since(schemaBegin)
 	if version != d.spec.version {
-		return ReadyReport{State: ReadyMigration, Ping: ping, Schema: migration, Migration: migration, Total: time.Since(begin),
+		return ReadyReport{State: ReadyMigration, Ping: ping, Migration: migration, Total: time.Since(begin),
 			Measured: []string{"ping", "migration", "total"},
 			Err:      fmt.Errorf("sqliteadapter: ready: %s schema version %d, want %d", d.spec.name, version, d.spec.version)}
 	}
