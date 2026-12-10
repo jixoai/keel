@@ -38,7 +38,7 @@ sidebar: false
 | **run / attempt** | 会话待办工作的一次执行。一个 run 可被多次 attempt（重试）；每次 attempt 被 claim、围栏与结算。 | `internal/kernel/lease.go`、`internal/agent/worker.go:223` |
 | **claim / lease / epoch** | 内核的所有权机制：owner 获得带 fencing 令牌 `owner@epoch` 的租约；过期 owner 被拒。 | `internal/kernel/lease.go:16` |
 | **Turn（回合）** | run 内一次模型请求/响应循环；一个回合可包含一个工具批次。 | `internal/loop/loop.go` |
-| **`inputSeqs`** | `assistant.message.payload.inputSeqs`——某次请求呈现给模型的 user 消息序号集合。消费事实：输入被回答当且仅当有完成态 assistant 消息引用它。 | `internal/agent/runner.go:707` |
+| **`inputSeqs`** | `assistant.message.payload.inputSeqs`——某次请求呈现给模型的 user 消息序号集合。消费事实：输入被回答当且仅当有完成态 assistant 消息引用它。 | `internal/agent/runner.go:712` |
 | **read watermark** | attempt 装载到的最高已提交 seq；水位之上的输入在结算时使会话重排队。 | `internal/agent/worker.go:399` |
 | **`delivery: queue` / `guide`** | 已提交输入的消费方式：`queue` 等下一次 claim；`guide` 在 drain 点注入运行中的回合（无活跃 attempt 时降级为 `queue`，且在事件里可见）。 | `docs/KERNEL.md` §2 |
 | **Partial** | 沿日志旁路传输的 token 级增量；永不入库、永不重放、不携带游标。 | `internal/httpapi/partials.go:5` |

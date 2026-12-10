@@ -107,7 +107,7 @@ The uniqueness scope is `(tenant_id, session_id, dedupe_key)` — a partial uniq
   the final log holds exactly one result per `toolCallId`. Replay-safe ≠ exactly-once, and the
   framework does not pretend otherwise (`docs/ARCHITECTURE.md:55`).
 - Comparing payloads ignores formatting: the same request with re-ordered keys or different
-  whitespace is still the same request (`samePayload`/`canonicalJSON`, `internal/kernel/validate.go:637`).
+  whitespace is still the same request (`samePayload`/`canonicalJSON`, `internal/kernel/validate.go:638`).
 
 ## 4. Delivery: `queue` and `guide`
 
@@ -221,7 +221,7 @@ in the log is permanent (`internal/kernel/validate.go:260`):
   non-negative integers when present; `toolTimings` must be an array of objects (never null)
   (`internal/kernel/validate.go:417`).
 - `external.event`: the payload must name `backend` and `externalRef`, and `stateOwner` must be
-  `external` when present (`internal/kernel/validate.go:569`).
+  `external` when present (`internal/kernel/validate.go:570`).
 
 ## 9. Ask the server, do not guess
 

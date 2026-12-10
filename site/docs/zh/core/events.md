@@ -90,7 +90,7 @@ handoff drain 期间 edge 输入照常落账（这就是「换进程时用户还
   但同一 dedupe key 每个会话只能插入一次，所以最终日志里每个 `toolCallId` 恰好一条结果。
   replay-safe ≠ exactly-once，框架不假装保证前者等于后者（`docs/ARCHITECTURE.md:55`）。
 - 载荷比较忽略格式：键顺序不同、空白不同仍是同一个请求（`samePayload`/`canonicalJSON`，
-  `internal/kernel/validate.go:637`）。
+  `internal/kernel/validate.go:638`）。
 
 ## 4. 投递模式：`queue` 与 `guide`
 
@@ -187,7 +187,7 @@ data: {"retry_after_ms":3000}
 - `run.finished`：`status` 必须是 `done`/`failed`/`cancelled` 之一；计数器若存在必须是非负整数；
   `toolTimings` 必须是对象数组（不得为 null）（`internal/kernel/validate.go:417`）。
 - `external.event`：载荷必须带 `backend` 与 `externalRef`；`stateOwner` 若存在必须为 `external`
-  （`internal/kernel/validate.go:569`）。
+  （`internal/kernel/validate.go:570`）。
 
 ## 9. 问服务端，不要猜
 

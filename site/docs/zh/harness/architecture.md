@@ -163,7 +163,7 @@ tool.result 提交          内核与调用配对；重复结果按 toolCallId �
 - registry 归宿主装配（`internal/host`）所有，`tools` 服务只是它的视图，不是副本
   （`docs/LOADOUT.md` §2）。
 - 跨崩溃是 **at-least-once**：已提交调用但缺结果时，下一次 attempt 会重新执行；内核保证
-  每个 `toolCallId` 恰好一条结果（`internal/agent/runner.go:829`、`:937`）。有副作用的工具
+  每个 `toolCallId` 恰好一条结果（`internal/agent/runner.go:838`、`:942`）。有副作用的工具
   必须自带幂等键（`docs/ARCHITECTURE.md` §3）。
 - 工具结果可能很大；执行器会裁剪，转录保持有界（`internal/agenttool/utf8trim.go`）。
 

@@ -50,23 +50,23 @@ claim 是「恰好一个写者」成立的根源：attempt 的每次提交都携
 `runner.RunAttempt` 以严格顺序完成飞行前检查
 （`internal/agent/runner.go:242`、`:280`）：
 
-1. 逐页**装载**已提交日志（`internal/agent/runner.go:911`）；
+1. 逐页**装载**已提交日志（`internal/agent/runner.go:920`）；
 2. **记录 read watermark**——`Reads.RecordRead` 在其他一切之前先持久化装载水位，因此无论
    接下来发生什么（模型失败、被杀、排水），继任者都能确切知道本次 attempt 没读到哪些输入
    （`internal/agent/runner.go:295`）；
 3. **解码**已提交事件为转录；不可读的载荷跳过并留诊断，而不是让 run 失败
    （`internal/agent/messages.go:30`、`internal/agent/runner.go:301`）；
-4. **判断是否欠一次模型调用**（`owedTurn`，`internal/agent/runner.go:683`）：只有当没有
+4. **判断是否欠一次模型调用**（`owedTurn`，`internal/agent/runner.go:688`）：只有当没有
    *完成态* assistant 消息引用该输入时，它才未被回答（见 §6）；最新 assistant 带工具调用
    意味着必须补齐其结果；终止失败（`stopReason: error|aborted`）不消费任何输入；
 5. **解析执行身份**（provider/model/thinking/请求补丁）——来自 run 的 selection 事实，且在
    任何提交之前：无法执行的 selection 在此干净地失败本次 attempt
    （`internal/agent/runner.go:321`）；
 6. **补齐缺失的工具结果**：上一个进程可能已提交工具调用但没有结果；执行是 at-least-once，
-   内核保证每个 `toolCallId` 恰好一条结果（`internal/agent/runner.go:829`）；
+   内核保证每个 `toolCallId` 恰好一条结果（`internal/agent/runner.go:838`）；
 7. **把未读输入挪到最后**：上一 attempt 运行期间到达的输入在日志里位于该 attempt 的答案
    *之前*；runner 把未读输入移到转录末尾，让模型把它当作自己的 prompt 而不是「已答过的
-   内容」（`internal/agent/runner.go:1548`、`:888`）。
+   内容」（`internal/agent/runner.go:1557`、`:897`）。
 
 ## 5. ⑤ loop 运行
 
@@ -74,7 +74,7 @@ claim 是「恰好一个写者」成立的根源：attempt 的每次提交都携
 stop reason 决定回合收束（`internal/loop/loop.go`）。Harness 在其外包裹三件事：
 
 - **压缩**：当 loadout 的 compaction 服务提供设置时启用
-  （`internal/agent/runner.go:489`、`:467`）；
+  （`internal/agent/runner.go:494`、`:467`）；
 - **guide 注入**：loop 在首个请求前、每个完成的回合之后（所有 sibling 工具结果已提交）以及
   `PrepareNextTurn` 之后轮询 steering 供给（`internal/agent/runner.go:447`）；
 - **请求边界快照**：`PrepareRequest` 钉住每个请求实际呈现的内容，消费事实按请求顺序推导，
@@ -84,22 +84,22 @@ stop reason 决定回合收束（`internal/loop/loop.go`）。Harness 在其外�
 ## 6. ⑥ 提交：账本里落了什么
 
 loop 产出的每条事件都通过 `Committer.Commit` 携带 run 的 fencing 令牌提交
-（`internal/agent/runner.go:953`）：
+（`internal/agent/runner.go:962`）：
 
 | 事件 | 幂等键 | 载荷要点 | 出处 |
 | --- | --- | --- | --- |
-| `assistant.message` | `generationId`（`u<promptSeq>-a<ordinal>`） | pi `AssistantMessage` + **`inputSeqs`** + usage/stopReason | `internal/agent/runner.go:562`、`:651` |
-| `tool.result` | `toolCallId` | 结果 content/details、`isError` | `internal/agent/runner.go:943` |
+| `assistant.message` | `generationId`（`u<promptSeq>-a<ordinal>`） | pi `AssistantMessage` + **`inputSeqs`** + usage/stopReason | `internal/agent/runner.go:567`、`:656` |
+| `tool.result` | `toolCallId` | 结果 content/details、`isError` | `internal/agent/runner.go:952` |
 | `compaction` | — | `summary`、`firstKept`、`summarized`、`timestamp` | `internal/agent/runner.go:478` |
 | `run.finished` | — | attempt 摘要（见下） | `internal/agent/worker.go:391` |
 
 `inputSeqs` 是整个设计的承重事实：`assistant.message.payload.inputSeqs` 列出该请求呈现给
 模型的已提交 `user.message` 序列号。「未答输入」因此从水位启发式变成日志中的事实——继任者
 能区分 queue 输入与被消费的 guide 输入，assistant 提交与结算之间崩溃也不会重复回答
-（`internal/agent/runner.go:707`、`docs/KERNEL.md` §2）。
+（`internal/agent/runner.go:712`、`docs/KERNEL.md` §2）。
 
 `generationId` 从已提交日志推导，因此重试的 attempt 推导出相同 id，内核去重返回已提交的
-答案而非追加第二条（`internal/agent/runner.go:634`、`internal/kernel/validate.go:36`）。
+答案而非追加第二条（`internal/agent/runner.go:639`、`internal/kernel/validate.go:36`）。
 
 ### 一次带工具回合的事件序列
 

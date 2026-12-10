@@ -1827,7 +1827,7 @@ var tenantSchemaV19 = []string{
 //
 // It mirrors PostgreSQL field for field:
 //
-//   - bots.default_reasoning: the unified thinking-level token ('' = unset);
+//   - bots.default_reasoning: the unified thinking-level token (” = unset);
 //   - bots.avatar: the identity-mark JSON document (NULL = not set). A nullable
 //     column keeps "not set" distinct from an empty document.
 //
