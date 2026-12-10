@@ -35,6 +35,14 @@ type ownerToolBackend struct {
 	// servedSource is the live registry read (assembly refresh, plugin
 	// install/uninstall). When set, it wins over the frozen test snapshot.
 	servedSource func() []string
+
+	// Test seams (nil in production). beforeGrantWrite runs after a request is
+	// fully resolved and immediately before the live authority re-check, so a
+	// test can revoke authority in the exact window the re-check closes.
+	beforeGrantWrite func()
+	// effectiveGrants overrides the live grant read for list/preflight tests
+	// that need an unreadable authority source.
+	effectiveGrants func(context.Context, access.Principal) (access.Grants, error)
 }
 
 var _ toolsurface.OwnerBackend = (*ownerToolBackend)(nil)
@@ -271,6 +279,16 @@ func (b *ownerToolBackend) createBot(ctx context.Context, tenantID uuid.UUID, pr
 		return ownerStoreResult("read existing account", err)
 	}
 
+	// Re-read the caller's authority immediately before the first write. The
+	// resolution above is not a lock: a revocation in between must refuse, not
+	// persist. The hook is a test seam for exactly that window.
+	if hook := b.beforeGrantWrite; hook != nil {
+		hook()
+	}
+	if result, allowed := b.recheckCreateBotAuthority(ctx, principal, grants); !allowed {
+		return result, nil
+	}
+
 	accountID := uuid.New()
 	account, err := b.store.CreateAccountAudited(ctx, store.AccountRecord{
 		TenantID: tenantID, ID: accountID, Username: username,
@@ -325,14 +343,16 @@ func (b *ownerToolBackend) createBot(ctx context.Context, tenantID uuid.UUID, pr
 			b.log.Warn("owner tool: creator relation audit failed", "bot", created.ID, "err", err)
 		}
 	}
-	for _, grant := range grants {
-		if _, err := b.store.CreatePermissionGrant(ctx, store.PermissionGrantRecord{
-			TenantID: tenantID, ID: uuid.New(), SubjectType: store.PermissionSubjectAccount,
-			SubjectID: account.ID, PermissionKey: grant.Key, Scope: string(grant.Scope),
-			GrantedBy: principal.AccountID,
-		}); err != nil {
-			return ownerStoreResult("grant bot permission", err)
+	if err := b.store.CreateAccountGrants(ctx, tenantID, account.ID, storeGrantSpecs(grants), principal.AccountID); err != nil {
+		// An account and Bot without their requested grants is exactly the
+		// deny-all shape this change exists to prevent. Archive the Bot so the
+		// failed create does not leave a usable-looking identity behind.
+		if archiveErr := b.store.ArchiveBot(ctx, tenantID, created.ID); archiveErr != nil {
+			b.log.Warn("owner tool: archive bot after failed grant write", "bot", created.ID, "err", archiveErr)
 		}
+		return ownerStoreResult("grant bot permissions", err)
+	}
+	for _, grant := range grants {
 		if err := b.bridge.AuditGrant(ctx, tenantID, principal.AccountID, account.ID,
 			"grant", "owner_tool", grant.Key, string(grant.Scope), "ok",
 			map[string]any{"bot_id": created.ID, "source": "owner_tool"}); err != nil {
@@ -479,10 +499,12 @@ func grantKeys(grants []access.Grant) []string {
 // grants (T3). The three cases are deliberate:
 //
 //   - omitted permissions + non-empty tools: derive the keys every declared
-//     tool needs (aggregate tools expand to all their action keys), require the
-//     caller to hold each one, and grant it at the caller's own scope. A Bot
-//     whose permissions are omitted therefore still gets the keys its tools
-//     need instead of the deny-all trap.
+//     builtin tool needs (aggregate tools expand to all their action keys),
+//     require the caller to hold each one, and grant it at the caller's own
+//     scope. A tool outside the builtin catalog (media/plugin/owner) has no
+//     derivable key: the request is refused and must pass permissions
+//     explicitly, because silently deriving nothing would create a deny-all
+//     Bot.
 //   - explicit empty permissions + non-empty tools: refuse with
 //     invalid_arguments naming the keys, because the Bot would be unable to use
 //     any declared tool.
@@ -492,6 +514,13 @@ func (b *ownerToolBackend) resolveHarnessGrants(ctx context.Context, principal a
 	if requested == nil {
 		if len(tools) == 0 {
 			return nil, nil
+		}
+		for _, tool := range tools {
+			if len(botteam.ToolRequiredKeys(tool)) == 0 {
+				return nil, ownerRefusalPtr(toolsurface.CodeInvalidArguments,
+					fmt.Sprintf("tool %q is outside the builtin permission catalog, so its key cannot be derived; pass permissions explicitly with the key this tool needs, or drop the tool", tool),
+					map[string]any{"tool": tool})
+			}
 		}
 		derived := botteam.ToolPermissionKeys(tools)
 		effective, err := b.bridge.Effective(ctx, principal)
@@ -527,6 +556,12 @@ func (b *ownerToolBackend) resolveHarnessGrants(ctx context.Context, principal a
 	}
 	if len(*requested) == 0 && len(tools) > 0 {
 		keys := botteam.ToolPermissionKeys(tools)
+		if len(keys) == 0 {
+			return nil, ownerRefusalPtr(toolsurface.CodeInvalidArguments,
+				fmt.Sprintf("permissions is empty but tools %s are declared; none of them has a derivable builtin key, so pass the exact permissions these tools need, or drop the tools",
+					strings.Join(tools, ", ")),
+				map[string]any{"tools": tools})
+		}
 		return nil, ownerRefusalPtr(toolsurface.CodeInvalidArguments,
 			fmt.Sprintf("permissions is empty but tools %s are declared; the Bot would be unable to use any declared tool. Pass permissions including %s, or drop the tools",
 				strings.Join(tools, ", "), strings.Join(keys, ", ")),
@@ -546,23 +581,28 @@ func botHarness(record store.BotRecord) botteam.Harness {
 }
 
 // effectiveBotPermissions is the Bot's effective narrowing: its account grants
-// ∩ its Harness permissions. It falls back to the Harness list when the grant
-// source cannot be read, so a list read never fails on one bot.
-func (b *ownerToolBackend) effectiveBotPermissions(ctx context.Context, tenantID uuid.UUID, record store.BotRecord) []string {
+// ∩ its Harness permissions. It returns an error when the authority source
+// cannot be read: callers must not substitute the Harness list, because an
+// invented effective set can claim a permission that was revoked.
+func (b *ownerToolBackend) effectiveBotPermissions(ctx context.Context, tenantID uuid.UUID, record store.BotRecord) ([]string, error) {
 	harness := botHarness(record)
 	profile, err := b.store.GetProfile(ctx, tenantID, record.ProfileID)
 	if err != nil {
-		return append([]string(nil), harness.Context.Permissions...)
+		return nil, fmt.Errorf("read bot profile: %w", err)
 	}
 	principal := access.Principal{
 		TenantID: tenantID, AccountID: profile.AccountID, BotID: record.ID,
 		HarnessPermissions: harness.Context.Permissions,
 	}
-	grants, err := b.bridge.Effective(ctx, principal)
-	if err != nil {
-		return append([]string(nil), harness.Context.Permissions...)
+	source := b.bridge.Effective
+	if b.effectiveGrants != nil {
+		source = b.effectiveGrants
 	}
-	return grants.Keys()
+	grants, err := source(ctx, principal)
+	if err != nil {
+		return nil, fmt.Errorf("read effective grants: %w", err)
+	}
+	return grants.Keys(), nil
 }
 
 func (b *ownerToolBackend) resolveBotTools(requested *[]string) ([]string, *agentcore.AgentToolResult) {
@@ -905,7 +945,15 @@ func (b *ownerToolBackend) preflightRoster(ctx context.Context, tenantID uuid.UU
 		harness := botHarness(member)
 		// Effective usability is account grants ∩ Harness narrowing, not the
 		// Harness list alone: a key can be declared but revoked at the account.
-		permissions := b.effectiveBotPermissions(ctx, tenantID, member)
+		// An unreadable authority source fails the preflight closed; guessing
+		// the Harness list could seat a member whose grants no longer exist.
+		permissions, permErr := b.effectiveBotPermissions(ctx, tenantID, member)
+		if permErr != nil {
+			refusal := ownerRefusalPtr(toolsurface.CodeBackendFailed,
+				fmt.Sprintf("cannot verify roster member %q permissions: %v", seat.BotID, permErr),
+				map[string]any{"botId": seat.BotID})
+			return nil, refusal
+		}
 		unusable, _, err := botteam.CheckToolPermissionCoherence(harness.Tools, permissions)
 		if err != nil {
 			refusal := ownerRefusalPtr(toolsurface.CodeBackendFailed,
@@ -925,7 +973,9 @@ func (b *ownerToolBackend) preflightRoster(ctx context.Context, tenantID uuid.UU
 		diagnostics = append(diagnostics, teamMemberDiagnostic{
 			BotID: seat.BotID, EffectiveTools: effective, UnusableTools: unusable,
 		})
-		if len(unusable) < len(harness.Tools) || len(harness.Tools) == 0 {
+		// A member with no declared tools cannot do team work: it is unusable,
+		// not "vacuously fine".
+		if len(harness.Tools) > 0 && len(unusable) < len(harness.Tools) {
 			usable++
 		}
 	}
@@ -967,12 +1017,24 @@ func (b *ownerToolBackend) listBots(ctx context.Context, tenantID uuid.UUID, pri
 			continue
 		}
 		harness := botHarness(record)
-		bots = append(bots, map[string]any{
+		view := map[string]any{
 			"botId": record.ID, "name": record.Name, "profileId": record.ProfileID.String(),
 			"modelKind": record.ModelKind, "archived": record.Archived,
-			"tools":       harness.Tools,
-			"permissions": b.effectiveBotPermissions(ctx, tenantID, record),
-		})
+			"tools": harness.Tools,
+		}
+		permissions, permErr := b.effectiveBotPermissions(ctx, tenantID, record)
+		if permErr != nil {
+			// Never invent an effective set: the list must say the permissions
+			// could not be resolved instead of echoing the Harness list.
+			view["permissions"] = nil
+			view["permissionsAvailable"] = false
+			b.log.Warn("owner tool: list_bots could not resolve effective permissions",
+				"bot", record.ID, "err", permErr)
+		} else {
+			view["permissions"] = permissions
+			view["permissionsAvailable"] = true
+		}
+		bots = append(bots, view)
 		if len(bots) == limit {
 			break
 		}
@@ -1118,16 +1180,6 @@ func (b *ownerToolBackend) updateBot(ctx context.Context, tenantID uuid.UUID, pr
 	if err != nil {
 		return ownerStoreResult("read bot profile", err)
 	}
-	// Replacing grants edits the Profile account's direct grants. That account is
-	// only the Bot's own when the Bot's profile is exclusive: a shared profile
-	// (two Bots on one profile) or a non-bot account (a human identity) would
-	// have its grants revoked as a side effect. Refuse instead of silently
-	// changing another identity's authority.
-	if input.Permissions != nil {
-		if refusal := b.requireExclusiveBotAccount(ctx, tenantID, botID, profile); refusal != nil {
-			return *refusal, nil
-		}
-	}
 
 	harness := botHarness(current)
 	var model botteam.ModelRef
@@ -1143,18 +1195,32 @@ func (b *ownerToolBackend) updateBot(ctx context.Context, tenantID uuid.UUID, pr
 		}
 		harness.Tools = tools
 	}
+	// A supplied tool list with omitted permissions keeps the stored narrowing.
+	// A tool outside the builtin catalog has no derivable key, so the new
+	// declaration cannot be checked against what the Bot holds: require the
+	// permissions explicitly instead of adding a tool that may be dead.
+	if input.Tools != nil && input.Permissions == nil {
+		for _, tool := range harness.Tools {
+			if len(botteam.ToolRequiredKeys(tool)) == 0 {
+				return ownerRefusal(toolsurface.CodeInvalidArguments,
+					fmt.Sprintf("tool %q is outside the builtin permission catalog; when tools change, pass permissions explicitly so its key is known", tool),
+					map[string]any{"tool": tool, "botId": botID})
+			}
+		}
+	}
 
 	// permissions: an omitted field keeps the stored narrowing; a supplied field
-	// is resolved exactly like create_bot (including T3 derivation/refusal).
+	// is resolved exactly like create_bot (including T3 derivation/refusal). The
+	// grant write itself happens after the complete Harness has validated, in
+	// the same transaction as the Bot document.
+	var grants []access.Grant
 	if input.Permissions != nil {
-		grants, refusal := b.resolveHarnessGrants(ctx, principal, input.Permissions, harness.Tools)
+		resolved, refusal := b.resolveHarnessGrants(ctx, principal, input.Permissions, harness.Tools)
 		if refusal != nil {
 			return *refusal, nil
 		}
+		grants = resolved
 		harness.Context.Permissions = grantKeys(grants)
-		if err := b.replaceBotGrants(ctx, tenantID, principal, profile.AccountID, botID, grants); err != nil {
-			return ownerRefusal(toolsurface.CodeBackendFailed, "replace bot permissions: "+err.Error(), nil)
-		}
 	}
 
 	if trimmed := strings.TrimSpace(input.Instruction); trimmed != "" {
@@ -1199,12 +1265,36 @@ func (b *ownerToolBackend) updateBot(ctx context.Context, tenantID uuid.UUID, pr
 	if err != nil {
 		return ownerRefusal(toolsurface.CodeBackendFailed, "encode harness: "+err.Error(), nil)
 	}
-	updated, err := b.store.UpdateBot(ctx, store.BotRecord{
+	record := store.BotRecord{
 		TenantID: tenantID, ID: botID, Name: normalized.Name, ProfileID: current.ProfileID,
 		ModelKind: string(normalized.ModelKind), DefaultModel: modelJSON, Harness: harnessJSON,
-	}, current.Archived)
-	if err != nil {
-		return ownerStoreResult("update bot", err)
+	}
+	var updated store.BotRecord
+	if input.Permissions != nil {
+		// Everything validated above; the hook is the test seam for the window
+		// between resolution and the live re-check.
+		if hook := b.beforeGrantWrite; hook != nil {
+			hook()
+		}
+		if result, allowed := b.recheckBotGrantWrite(ctx, principal, botID, grants); !allowed {
+			return result, nil
+		}
+		var replacement store.GrantReplacement
+		updated, replacement, err = b.store.UpdateBotWithGrantReplacement(
+			ctx, record, current.Archived, profile.AccountID, storeGrantSpecs(grants), principal.AccountID)
+		if err != nil {
+			var shared *store.SharedProfileError
+			if errors.As(err, &shared) {
+				return sharedProfileRefusal(botID, shared), nil
+			}
+			return ownerStoreResult("update bot", err)
+		}
+		b.auditGrantReplacement(ctx, tenantID, principal, botID, profile.AccountID, replacement)
+	} else {
+		updated, err = b.store.UpdateBot(ctx, record, current.Archived)
+		if err != nil {
+			return ownerStoreResult("update bot", err)
+		}
 	}
 	if principal.IsSuperAdmin {
 		if err := b.bridge.AuditSuperAdmin(ctx, principal, "bot.update", map[string]any{
@@ -1226,105 +1316,114 @@ func (b *ownerToolBackend) updateBot(ctx context.Context, tenantID uuid.UUID, pr
 	})
 }
 
-// requireExclusiveBotAccount guards replaceBotGrants: the replacement edits the
-// Profile account's direct grants, so the account must belong to this Bot alone.
-// It refuses (invalid_arguments, naming the shared profile) when:
-//
-//   - the account is not a bot account (a human/service login shares it);
-//   - the account has more than one Profile (another identity path shares the
-//     grant subject);
-//   - another Bot in the tenant runs under the same Profile.
-//
-// The bot scan is the same bounded window the list surfaces use; a tenant with
-// more bots than that window is already outside the owner tool's list ceiling.
-func (b *ownerToolBackend) requireExclusiveBotAccount(ctx context.Context, tenantID uuid.UUID, botID string, profile store.ProfileRecord) *agentcore.AgentToolResult {
-	account, err := b.store.GetAccount(ctx, tenantID, profile.AccountID)
-	if err != nil {
-		return ownerRefusalPtr(toolsurface.CodeBackendFailed,
-			"read bot account: "+err.Error(), map[string]any{"botId": botID})
+// sharedProfileRefusal renders the store's authoritative exclusivity refusal.
+// The store decided inside the write transaction; cmd/keel only formats it.
+func sharedProfileRefusal(botID string, shared *store.SharedProfileError) agentcore.AgentToolResult {
+	sharers := make([]string, 0, len(shared.OtherBotIDs)+len(shared.OtherProfileIDs)+1)
+	for _, id := range shared.OtherProfileIDs {
+		sharers = append(sharers, "profile "+id.String())
 	}
-	sharers := make([]string, 0, 2)
-	if account.Kind != "bot" {
-		sharers = append(sharers, fmt.Sprintf("account %q (kind %s)", account.Username, account.Kind))
+	for _, id := range shared.OtherBotIDs {
+		sharers = append(sharers, "bot "+id)
 	}
-	profiles, err := b.store.ListProfilesForAccount(ctx, tenantID, profile.AccountID, ownerCandidateLimit)
-	if err != nil {
-		return ownerRefusalPtr(toolsurface.CodeBackendFailed,
-			"list bot account profiles: "+err.Error(), map[string]any{"botId": botID})
+	if shared.AccountKind != "" && shared.AccountKind != "bot" {
+		sharers = append(sharers, "account kind "+shared.AccountKind)
 	}
-	for _, other := range profiles {
-		if other.ID != profile.ID {
-			sharers = append(sharers, "profile "+other.ID.String())
-		}
-	}
-	records, err := b.store.ListBots(ctx, tenantID, true, ownerCandidateLimit)
-	if err != nil {
-		return ownerRefusalPtr(toolsurface.CodeBackendFailed,
-			"list bots for the shared-account check: "+err.Error(), map[string]any{"botId": botID})
-	}
-	for _, record := range records {
-		if record.ID == botID || record.ProfileID != profile.ID {
-			continue
-		}
-		sharers = append(sharers, "bot "+record.ID)
-	}
-	if len(sharers) == 0 {
-		return nil
-	}
-	return ownerRefusalPtr(toolsurface.CodeInvalidArguments,
+	result, _ := ownerRefusal(toolsurface.CodeInvalidArguments,
 		fmt.Sprintf("bot %q shares profile %s (account %s) with %s; update_bot cannot replace the account's grants without revoking theirs. Give the Bot a dedicated profile/account (create_bot does) or change grants through the identity API",
-			botID, profile.ID.String(), profile.AccountID.String(), strings.Join(sharers, ", ")),
+			botID, shared.ProfileID.String(), shared.AccountID.String(), strings.Join(sharers, ", ")),
 		map[string]any{
-			"botId": botID, "profileId": profile.ID.String(),
-			"accountId": profile.AccountID.String(), "sharedWith": sharers,
+			"botId": botID, "profileId": shared.ProfileID.String(),
+			"accountId": shared.AccountID.String(), "sharedWith": sharers,
 		})
+	return result
 }
 
-// replaceBotGrants makes the Bot account's direct grants equal the requested
-// set: unchanged keys stay, keys that are no longer wanted are revoked, missing
-// keys are granted. Revokes and grants are audited with the same shape the
-// create path uses.
-func (b *ownerToolBackend) replaceBotGrants(ctx context.Context, tenantID uuid.UUID, principal access.Principal, accountID uuid.UUID, botID string, grants []access.Grant) error {
-	wanted := make(map[string]access.Grant, len(grants))
+// storeGrantSpecs converts the resolved grants to the store's key+scope shape.
+func storeGrantSpecs(grants []access.Grant) []store.GrantKeyScope {
+	out := make([]store.GrantKeyScope, 0, len(grants))
 	for _, grant := range grants {
-		wanted[grant.Key] = grant
+		out = append(out, store.GrantKeyScope{Key: grant.Key, Scope: string(grant.Scope)})
 	}
-	existing, err := b.store.ListPermissionGrants(ctx, tenantID, store.PermissionSubjectAccount, accountID, ownerCandidateLimit)
+	return out
+}
+
+// auditGrantReplacement writes the grant/revoke rows the atomic replacement
+// committed, with the same shape the create path uses.
+func (b *ownerToolBackend) auditGrantReplacement(ctx context.Context, tenantID uuid.UUID, principal access.Principal, botID string, accountID uuid.UUID, replacement store.GrantReplacement) {
+	for _, revoked := range replacement.Revoked {
+		if err := b.bridge.AuditGrant(ctx, tenantID, principal.AccountID, accountID,
+			"revoke", "owner_tool", revoked.Key, revoked.Scope, "ok",
+			map[string]any{"bot_id": botID, "source": "owner_tool"}); err != nil {
+			b.log.Warn("owner tool: revoke audit failed", "bot", botID, "key", revoked.Key, "err", err)
+		}
+	}
+	for _, granted := range replacement.Granted {
+		if err := b.bridge.AuditGrant(ctx, tenantID, principal.AccountID, accountID,
+			"grant", "owner_tool", granted.Key, granted.Scope, "ok",
+			map[string]any{"bot_id": botID, "source": "owner_tool"}); err != nil {
+			b.log.Warn("owner tool: grant audit failed", "bot", botID, "key", granted.Key, "err", err)
+		}
+	}
+}
+
+// recheckCreateBotAuthority re-reads every key create_bot needs (including the
+// grant authority) immediately before the first write.
+func (b *ownerToolBackend) recheckCreateBotAuthority(ctx context.Context, principal access.Principal, grants []access.Grant) (agentcore.AgentToolResult, bool) {
+	for _, key := range []string{
+		access.KeyAccountManage,
+		access.KeyAccountPermissionGrant,
+		access.KeyBotCreate,
+		access.KeyRoleManage,
+		access.KeyProfileManage,
+	} {
+		if result, allowed := b.authorizeTenant(ctx, principal, key); !allowed {
+			return result, false
+		}
+	}
+	return b.recheckGrantHoldings(ctx, principal, grants)
+}
+
+// recheckBotGrantWrite re-reads the live authority for an in-place grant
+// replacement: bot.manage on the target, the tenant grant key, and every grant
+// the caller is about to write.
+func (b *ownerToolBackend) recheckBotGrantWrite(ctx context.Context, principal access.Principal, botID string, grants []access.Grant) (agentcore.AgentToolResult, bool) {
+	if result, allowed := b.authorizeBotResource(ctx, principal, access.KeyBotManage, "bot", botID); !allowed {
+		return result, false
+	}
+	if result, allowed := b.authorizeTenant(ctx, principal, access.KeyAccountPermissionGrant); !allowed {
+		return result, false
+	}
+	return b.recheckGrantHoldings(ctx, principal, grants)
+}
+
+// recheckGrantHoldings verifies the caller still holds every key it is about to
+// grant, and that CanGrant still accepts the set. Resolution happened earlier;
+// this is the last read before the atomic write.
+func (b *ownerToolBackend) recheckGrantHoldings(ctx context.Context, principal access.Principal, grants []access.Grant) (agentcore.AgentToolResult, bool) {
+	if len(grants) == 0 {
+		return agentcore.AgentToolResult{}, true
+	}
+	effective, err := b.bridge.Effective(ctx, principal)
 	if err != nil {
-		return err
-	}
-	for _, row := range existing {
-		if _, keep := wanted[row.PermissionKey]; keep {
-			delete(wanted, row.PermissionKey)
-			continue
-		}
-		if err := b.store.DeletePermissionGrant(ctx, tenantID, row.ID); err != nil {
-			return err
-		}
-		if err := b.bridge.AuditGrant(ctx, tenantID, principal.AccountID, accountID,
-			"revoke", "owner_tool", row.PermissionKey, row.Scope, "ok",
-			map[string]any{"bot_id": botID, "source": "owner_tool"}); err != nil {
-			b.log.Warn("owner tool: revoke audit failed", "bot", botID, "key", row.PermissionKey, "err", err)
-		}
+		result, _ := toolsurface.ErrorResult(toolsurface.CodeBackendFailed, toolsurface.Owner,
+			"read caller effective grants: "+err.Error(), nil)
+		return result, false
 	}
 	for _, grant := range grants {
-		if _, missing := wanted[grant.Key]; !missing {
-			continue
-		}
-		if _, err := b.store.CreatePermissionGrant(ctx, store.PermissionGrantRecord{
-			TenantID: tenantID, ID: uuid.New(), SubjectType: store.PermissionSubjectAccount,
-			SubjectID: accountID, PermissionKey: grant.Key, Scope: string(grant.Scope),
-			GrantedBy: principal.AccountID,
-		}); err != nil {
-			return err
-		}
-		if err := b.bridge.AuditGrant(ctx, tenantID, principal.AccountID, accountID,
-			"grant", "owner_tool", grant.Key, string(grant.Scope), "ok",
-			map[string]any{"bot_id": botID, "source": "owner_tool"}); err != nil {
-			b.log.Warn("owner tool: grant audit failed", "bot", botID, "key", grant.Key, "err", err)
+		if _, held := effective.ScopeOf(grant.Key); !held {
+			result, _ := toolsurface.ErrorResult(toolsurface.CodePermissionDenied, toolsurface.Owner,
+				fmt.Sprintf("cannot grant %s: the caller does not hold it", grant.Key),
+				map[string]any{"permission": grant.Key})
+			return result, false
 		}
 	}
-	return nil
+	if err := b.bridge.CanGrant(ctx, principal, grants); err != nil {
+		result, _ := toolsurface.ErrorResult(toolsurface.CodePermissionDenied, toolsurface.Owner,
+			"cannot grant the requested permissions: "+err.Error(), nil)
+		return result, false
+	}
+	return agentcore.AgentToolResult{}, true
 }
 
 // archiveBot (T2) retires a mis-created identity one-way. The botId is not

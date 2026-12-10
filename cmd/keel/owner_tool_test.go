@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -956,7 +957,7 @@ func TestOwnerToolUpdateBotRefusesSharedProfileGrantReplacement(t *testing.T) {
 	beforeGrants := grantsOf(before)
 
 	result, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
-		`{"botId":"`+botA+`","permissions":["file.write"]}`))
+		`{"botId":"`+botA+`","permissions":["file.read","file.write"]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -991,5 +992,270 @@ func TestOwnerToolUpdateBotRefusesSharedProfileGrantReplacement(t *testing.T) {
 	}
 	if _, granted := afterGrants["file.write"]; granted {
 		t.Fatal("the refused replacement still granted file.write")
+	}
+}
+
+// grantKeyMap reads the account's direct grants as key→scope for byte-level
+// before/after comparisons.
+func grantKeyMap(t *testing.T, backend *ownerToolBackend, ctx context.Context, tenant, accountID uuid.UUID) map[string]string {
+	t.Helper()
+	rows, err := backend.store.ListPermissionGrants(ctx, tenant, store.PermissionSubjectAccount, accountID, 500)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := make(map[string]string, len(rows))
+	for _, row := range rows {
+		out[row.PermissionKey] = row.Scope
+	}
+	return out
+}
+
+// P1: the caller's authority is re-read immediately before the atomic write. A
+// revocation in the resolution→write window must refuse, not persist.
+func TestOwnerToolUpdateBotRechecksAuthorityBeforeGrantWrite(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackend(t)
+	botID := createBotForTest(t, backend, ctx,
+		`{"name":"Revoke Window","tools":["read"],"permissions":["file.read"]}`)
+	record, err := backend.store.GetBot(ctx, tenant, botID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := backend.store.GetProfile(ctx, tenant, record.ProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := grantKeyMap(t, backend, ctx, tenant, profile.AccountID)
+
+	var hookErr error
+	backend.beforeGrantWrite = func() {
+		owner, err := backend.store.GetBot(context.Background(), tenant, ownerBotID)
+		if err != nil {
+			hookErr = err
+			return
+		}
+		ownerProfile, err := backend.store.GetProfile(context.Background(), tenant, owner.ProfileID)
+		if err != nil {
+			hookErr = err
+			return
+		}
+		// Revoking the caller's tenant-admin membership removes every key the
+		// resolution step used one call earlier.
+		hookErr = backend.store.RemovePermissionGroupMember(context.Background(), tenant,
+			access.BuiltinGroupID(tenant, "tenant-admin"), ownerProfile.AccountID)
+	}
+	result, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+		`{"botId":"`+botID+`","permissions":["file.read","file.write"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hookErr != nil {
+		t.Fatalf("revocation hook: %v", hookErr)
+	}
+	if result.IsError == nil || !*result.IsError {
+		t.Fatal("a caller revoked between resolution and write was allowed to persist")
+	}
+	document, _ := result.StructuredContent.(map[string]any)
+	inner, _ := document["error"].(map[string]any)
+	if inner["code"] != toolsurface.CodePermissionDenied {
+		t.Fatalf("code = %v, want permission_denied", inner["code"])
+	}
+	after := grantKeyMap(t, backend, ctx, tenant, profile.AccountID)
+	if len(after) != len(before) {
+		t.Fatalf("grants before = %v, after = %v", before, after)
+	}
+	for key, scope := range before {
+		if after[key] != scope {
+			t.Fatalf("grant %s changed after the refused write: before %s after %v", key, scope, after)
+		}
+	}
+}
+
+// P1: a rejected update (incoherent resulting Harness) must not have written
+// any grant. The exact review reproduction: permissions ["file.read"] on a Bot
+// that still declares write.
+func TestOwnerToolUpdateBotRejectsBeforeAnyGrantWrite(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackend(t)
+	botID := createBotForTest(t, backend, ctx,
+		`{"name":"Coherent Pair","tools":["read","write"],"permissions":["file.read","file.write"]}`)
+	beforeRecord, err := backend.store.GetBot(ctx, tenant, botID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := backend.store.GetProfile(ctx, tenant, beforeRecord.ProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	beforeGrants := grantKeyMap(t, backend, ctx, tenant, profile.AccountID)
+
+	result, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+		`{"botId":"`+botID+`","permissions":["file.read"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError == nil || !*result.IsError {
+		t.Fatal("an incoherent update was accepted")
+	}
+	document, _ := result.StructuredContent.(map[string]any)
+	inner, _ := document["error"].(map[string]any)
+	if inner["code"] != toolsurface.CodeInvalidArguments {
+		t.Fatalf("code = %v, want invalid_arguments", inner["code"])
+	}
+	afterRecord, err := backend.store.GetBot(ctx, tenant, botID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(afterRecord.Harness) != string(beforeRecord.Harness) {
+		t.Fatalf("harness changed: before %s after %s", beforeRecord.Harness, afterRecord.Harness)
+	}
+	afterGrants := grantKeyMap(t, backend, ctx, tenant, profile.AccountID)
+	if len(afterGrants) != len(beforeGrants) {
+		t.Fatalf("grants before = %v, after = %v", beforeGrants, afterGrants)
+	}
+	for key, scope := range beforeGrants {
+		if afterGrants[key] != scope {
+			t.Fatalf("grant %s changed: before %s after %v", key, scope, afterGrants)
+		}
+	}
+}
+
+// P2: an extra served tool (media/plugin) has no derivable builtin key. With
+// permissions omitted the create must refuse and require an explicit list.
+func TestOwnerToolCreateBotRefusesExtraToolWithoutDerivation(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackend(t)
+	backend.setServedTools([]string{"bash", "read", "write", "edit", "owner", "image_generate"})
+
+	result, err := backend.Invoke(ctx, toolsurface.ActionCreateBot, json.RawMessage(
+		`{"name":"Media Bot","tools":["image_generate"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError == nil || !*result.IsError {
+		t.Fatal("an extra tool with omitted permissions was accepted")
+	}
+	document, _ := result.StructuredContent.(map[string]any)
+	inner, _ := document["error"].(map[string]any)
+	if inner["code"] != toolsurface.CodeInvalidArguments {
+		t.Fatalf("code = %v, want invalid_arguments", inner["code"])
+	}
+	message, _ := inner["message"].(string)
+	if !strings.Contains(message, "image_generate") || !strings.Contains(message, "permissions explicitly") {
+		t.Fatalf("message %q must name the tool and ask for explicit permissions", message)
+	}
+
+	// The explicit form still works: media.invoke is in the caller's own set.
+	botID := createBotForTest(t, backend, ctx,
+		`{"name":"Media Bot OK","tools":["image_generate"],"permissions":["media.invoke"]}`)
+	created, err := backend.store.GetBot(ctx, tenant, botID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var harness botteam.Harness
+	if err := json.Unmarshal(created.Harness, &harness); err != nil {
+		t.Fatal(err)
+	}
+	if len(harness.Context.Permissions) != 1 || harness.Context.Permissions[0] != "media.invoke" {
+		t.Fatalf("permissions = %v, want [media.invoke]", harness.Context.Permissions)
+	}
+
+	// The same refusal applies to update_bot: a supplied tool list without
+	// permissions cannot prove the extra tool's key is held.
+	result, err = backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+		`{"botId":"`+botID+`","tools":["image_generate"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError == nil || !*result.IsError {
+		t.Fatal("update_bot accepted an extra tool with omitted permissions")
+	}
+	document, _ = result.StructuredContent.(map[string]any)
+	inner, _ = document["error"].(map[string]any)
+	if inner["code"] != toolsurface.CodeInvalidArguments {
+		t.Fatalf("update code = %v, want invalid_arguments", inner["code"])
+	}
+	message, _ = inner["message"].(string)
+	if !strings.Contains(message, "image_generate") || !strings.Contains(message, "permissions explicitly") {
+		t.Fatalf("update message %q must name the tool and ask for explicit permissions", message)
+	}
+}
+
+// P2: a member with no declared tools cannot do team work; a roster of only
+// such members is refused.
+func TestOwnerToolTeamRefusesZeroToolMember(t *testing.T) {
+	backend, ctx, _, _ := ownerToolTestBackend(t)
+	emptyID := createBotForTest(t, backend, ctx,
+		`{"name":"No Tools","tools":[],"permissions":[]}`)
+	result, err := backend.Invoke(ctx, toolsurface.ActionCreateTeam, json.RawMessage(
+		`{"name":"Empty Team","mission":"m","roster":[{"botId":"`+emptyID+`","role":"captain"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError == nil || !*result.IsError {
+		t.Fatal("a zero-tool member was counted as usable")
+	}
+	document, _ := result.StructuredContent.(map[string]any)
+	inner, _ := document["error"].(map[string]any)
+	if inner["code"] != toolsurface.CodeInvalidArguments {
+		t.Fatalf("code = %v, want invalid_arguments", inner["code"])
+	}
+	message, _ := inner["message"].(string)
+	if !strings.Contains(message, "unusable") {
+		t.Fatalf("message %q must explain the roster is unusable", message)
+	}
+}
+
+// P2: an unreadable authority source must not be replaced with the Harness
+// list. list_bots marks permissions unavailable; preflight fails closed.
+func TestOwnerToolEffectivePermissionsUnavailable(t *testing.T) {
+	backend, ctx, _, _ := ownerToolTestBackend(t)
+	botID := createBotForTest(t, backend, ctx,
+		`{"name":"Unknown Grants","tools":["read"],"permissions":["file.read"]}`)
+	backend.effectiveGrants = func(context.Context, access.Principal) (access.Grants, error) {
+		return nil, errors.New("authority source down")
+	}
+
+	result, err := backend.Invoke(ctx, toolsurface.ActionListBots, json.RawMessage(`{"limit":20}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError != nil && *result.IsError {
+		t.Fatalf("list_bots refused: %+v", result.StructuredContent)
+	}
+	encoded, _ := json.Marshal(result.StructuredContent)
+	var payload struct {
+		Bots []struct {
+			BotID                string   `json:"botId"`
+			Permissions          []string `json:"permissions"`
+			PermissionsAvailable bool     `json:"permissionsAvailable"`
+		} `json:"bots"`
+	}
+	if err := json.Unmarshal(encoded, &payload); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, bot := range payload.Bots {
+		if bot.BotID != botID {
+			continue
+		}
+		found = true
+		if bot.PermissionsAvailable || bot.Permissions != nil {
+			t.Fatalf("bot = %+v, want permissions unavailable with no invented list", bot)
+		}
+	}
+	if !found {
+		t.Fatal("the Bot was missing from list_bots")
+	}
+
+	result, err = backend.Invoke(ctx, toolsurface.ActionCreateTeam, json.RawMessage(
+		`{"name":"Blind Team","mission":"m","roster":[{"botId":"`+botID+`","role":"captain"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError == nil || !*result.IsError {
+		t.Fatal("preflight seated a member whose authority could not be read")
+	}
+	document, _ := result.StructuredContent.(map[string]any)
+	inner, _ := document["error"].(map[string]any)
+	if inner["code"] != toolsurface.CodeBackendFailed {
+		t.Fatalf("code = %v, want backend_failed", inner["code"])
 	}
 }
