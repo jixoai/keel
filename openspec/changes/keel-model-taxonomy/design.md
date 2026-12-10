@@ -88,4 +88,4 @@ OwnerBot 本 PR **没有**读参考表的 `keel.model.*` 子命令：manifest �
 | `channels: 0` | 拒绝：`channels 0 must be between 1 and 2`（`*int` 区分未声明与 0） |
 | 参考表未知模型 / 跨 kind 名称相似 / 纯数字重叠 | 200 + `matched:false`（不是错误，不带事实） |
 | 参考表条目能力与 schema 漂移 | 载入期 panic（内嵌表是构建错误，不是运行期降级） |
-| schema 与解码器不一致 | 测试失败：结构规则走 `TestSchemaAndDecoderAgree`，解码器独有规则在 `TestSchemaAgreementGaps` 逐条登记方向 |
+| schema 与解码器不一致 | 测试失败：结构规则双向走 `TestSchemaAndDecoderAgree` / `TestSchemaNeverRejectsADecoderAcceptedDocument`，解码器独有七条规则在 `TestSchemaAgreementGaps` 逐条登记方向，文档缺口由 `TestDocContractEnumeratesTheGaps` 钉住 |

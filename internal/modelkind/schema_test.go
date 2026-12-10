@@ -120,6 +120,47 @@ func firstVideoWire(doc map[string]any) map[string]any {
 	return firstProvider(doc)["wire"].(map[string]any)["video"].(map[string]any)
 }
 
+// TestSchemaNeverRejectsADecoderAcceptedDocument is the direction guard that
+// actually protects the editor: every document the server accepts must also
+// pass the published schema, otherwise an editor that validates locally blocks
+// a document that would in fact work. An earlier probe found four such cases
+// (integral float and exponent spellings, explicit nulls, padded enum tokens,
+// padded names); they now pass because the decoder was tightened to the schema
+// rather than the schema loosened to the decoder.
+func TestSchemaNeverRejectsADecoderAcceptedDocument(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  string
+	}{
+		{
+			name: "integral float schemaVersion",
+			raw:  `{"schemaVersion":2.0,"providers":[],"models":[]}`,
+		},
+		{
+			name: "exponent schemaVersion",
+			raw:  `{"schemaVersion":2e0,"providers":[],"models":[]}`,
+		},
+		{
+			name: "exponent context window",
+			raw:  `{"schemaVersion":2,"providers":[{"id":"p","access":{"type":"none"},"wire":{"text":{"type":"openai-chat-completions","baseUrl":"https://p.example.test/v1"}}}],"models":[{"id":"m","providerId":"p","kind":"text","capabilities":{"input":["text"],"contextWindow":1e6}}]}`,
+		},
+		{
+			name: "parameters with a null member",
+			raw:  `{"schemaVersion":2,"providers":[{"id":"p","access":{"type":"none"},"wire":{"text":{"type":"openai-chat-completions","baseUrl":"https://p.example.test/v1"}}}],"models":[{"id":"m","providerId":"p","kind":"text","capabilities":{"input":["text"]},"parameters":{"stop":null}}]}`,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := modelkind.LoadDocument([]byte(tc.raw)); err != nil {
+				t.Fatalf("decoder must accept the case (the direction under test): %v", err)
+			}
+			if err := modelkind.ValidateSchemaDocument([]byte(tc.raw)); err != nil {
+				t.Fatalf("the schema rejected a document the decoder accepts: %v", err)
+			}
+		})
+	}
+}
+
 // TestSchemaAndDecoderAgree is the drift guard for the structural rules: for
 // the same mutations the decoder rejects, the schema must reject too. If they
 // disagree, an editor would happily save a document the server then refuses
@@ -481,9 +522,20 @@ func TestSchemaLeavesReferentialIntegrityToTheDecoder(t *testing.T) {
 	}
 
 	// The schema's description names the decoder as that authority, so a reader
-	// of the published schema is not misled about its scope.
+	// of the published schema is not misled about its scope. It also enumerates
+	// every decoder-only rule, so "strict superset" is never stated bare.
 	schema := string(modelkind.Schema())
-	for _, want := range []string{"Cross-entry referential integrity", "internal/modelkind/document.go"} {
+	for _, want := range []string{
+		"internal/modelkind/document.go",
+		"TestSchemaAgreementGaps",
+		"providerId exists",
+		"wire covers the model kind",
+		"(providerId, modelId) is unique",
+		"provider id is unique",
+		"decision wire",
+		"minSeconds <= maxSeconds",
+		"reasoning.default",
+	} {
 		if !strings.Contains(schema, want) {
 			t.Fatalf("schema description must state the decoder-only rules (%q missing)", want)
 		}
@@ -538,6 +590,36 @@ func TestSchemaCoversEveryKind(t *testing.T) {
 		}
 		if _, ok := doc.Defs.Provider.Properties.Wire.Properties[token]; !ok {
 			t.Fatalf("schema has no wire slot for kind %q", token)
+		}
+	}
+}
+
+// TestDocContractEnumeratesTheGaps pins the published contract to the test:
+// the durable design doc must name every decoder-only rule the gap table
+// guards, so "strict superset" is never claimed without the exception list
+// attached. A rule added to TestSchemaAgreementGaps without a doc line fails
+// here, and a doc that drops a listed rule fails here too.
+//
+// The target is design/model-taxonomy.md, not the OpenSpec change: that doc is
+// durable across the change archive, while openspec/changes/<id> moves to
+// openspec/changes/archive/ when the change closes.
+func TestDocContractEnumeratesTheGaps(t *testing.T) {
+	raw, err := os.ReadFile("../../design/model-taxonomy.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"providerId",
+		"wire 覆盖",
+		"(providerId, modelId)",
+		"provider id",
+		"capabilities.decision",
+		"minSeconds",
+		"reasoning.default",
+		"严格超集",
+	} {
+		if !strings.Contains(string(raw), want) {
+			t.Fatalf("design/model-taxonomy.md must enumerate the decoder-only rule %q", want)
 		}
 	}
 }

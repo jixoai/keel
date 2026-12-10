@@ -18,5 +18,18 @@ uses the documented Jaccard metric and refuses cross-kind/numeric-only candidate
 (`TestReferenceTokenOverlapIsJaccard`, `TestReferenceLookupRefusesCrossKindCandidates`),
 and `channels: 0` is refused (`TestCapabilityValidationPerKind`).
 
+The contract-alignment commit closes the schema/decoder asymmetries a probe found by
+making the decoder strict where the schema was strict, not by loosening the schema:
+
+| Direction | Cases | Guard |
+|---|---|---|
+| decoder accepted, schema rejected | explicit `null` on a declared member; padded `kind`/wire `type`/`access.type`; padded or NBSP voice; whitespace-only credential header | `TestSchemaAndDecoderAgree` grows these; `normalizeJSONForms`/enum and name rules tightened in the decoder |
+| schema accepted, decoder rejected | `2.0`/`2e0`/`1e6` integer spellings | `normalizeJSONForms` rewrites integral literals; `TestSchemaNeverRejectsADecoderAcceptedDocument` pins the direction |
+| `?kind=` silently ignored | blank, whitespace-only, padded, repeated | 400 + `code:"invalid_request"` (`TestModelReferenceRejectsMalformedRequests`) |
+
+The seven rules plain JSON Schema cannot express are enumerated in
+`design/model-taxonomy.md` §5, in the change spec, in the schema `description`, and
+pinned by `TestSchemaAgreementGaps` + `TestDocContractEnumeratesTheGaps`.
+
 No UI screenshots: this slice adds no UI (Owner's T0 is data-first; the UI follows in
 the Provider/model editor slices).

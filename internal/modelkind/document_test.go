@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -589,4 +590,76 @@ func providers(doc map[string]any) []map[string]any {
 		out = append(out, item.(map[string]any))
 	}
 	return out
+}
+
+// TestOpaqueParametersAreNotReinterpreted: the numeric normalization that keeps
+// the schema and the decoder in step must not touch models[].parameters. That
+// subtree is opaque data, so 1.0 and 1e2 must survive with their original
+// spelling; rewriting them would silently change model request knobs.
+func TestOpaqueParametersAreNotReinterpreted(t *testing.T) {
+	raw := []byte(`{"schemaVersion":2.0,
+		"providers":[{"id":"p","access":{"type":"none"},"wire":{"text":{"type":"demo"}}}],
+		"models":[{"id":"m","providerId":"p","kind":"text","capabilities":{"input":["text"],"contextWindow":1e6},
+			"parameters":{"temperature":0.7,"topP":1.0,"steps":[1e2],"stop":null,"nested":{"a":2.0}}}]}`)
+	doc, err := modelkind.LoadDocument(raw)
+	if err != nil {
+		t.Fatalf("the document is valid and must load: %v", err)
+	}
+	// The active field was normalized into an integer the decoder can hold.
+	text, ok := doc.Models[0].Capabilities.(modelkind.TextCapabilities)
+	if !ok {
+		t.Fatalf("capabilities decoded as %T", doc.Models[0].Capabilities)
+	}
+	if text.ContextWindow != 1000000 {
+		t.Fatalf("contextWindow = %d, want 1000000 (1e6 normalized)", text.ContextWindow)
+	}
+	// The opaque subtree kept every spelling, including the null member.
+	parameters := doc.Models[0].Parameters
+	for _, probe := range []struct {
+		path []string
+		want any
+	}{
+		{[]string{"temperature"}, json.Number("0.7")},
+		{[]string{"topP"}, json.Number("1.0")},
+		{[]string{"steps", "0"}, json.Number("1e2")},
+		{[]string{"nested", "a"}, json.Number("2.0")},
+		{[]string{"stop"}, nil},
+	} {
+		value, found := lookupPath(parameters, probe.path)
+		if !found {
+			t.Fatalf("parameters[%v] is missing", probe.path)
+		}
+		if probe.want == nil {
+			if value != nil {
+				t.Fatalf("parameters[%v] = %#v, want an explicit null", probe.path, value)
+			}
+			continue
+		}
+		if value != probe.want {
+			t.Fatalf("parameters[%v] = %#v, want the original spelling %#v", probe.path, value, probe.want)
+		}
+	}
+}
+
+func lookupPath(root map[string]any, path []string) (any, bool) {
+	var current any = root
+	for _, key := range path {
+		switch typed := current.(type) {
+		case map[string]any:
+			value, ok := typed[key]
+			if !ok {
+				return nil, false
+			}
+			current = value
+		case []any:
+			index, err := strconv.Atoi(key)
+			if err != nil || index < 0 || index >= len(typed) {
+				return nil, false
+			}
+			current = typed[index]
+		default:
+			return nil, false
+		}
+	}
+	return current, true
 }

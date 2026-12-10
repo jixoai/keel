@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://keel.dev/schema/models.v2.json",
   "title": "Keel model document (schemaVersion 2)",
-  "description": "Provider wire/auth facts and model kind/capability facts. Version 1 documents are rejected: rebuild the configuration, there is no migration shim. DIRECTION OF TRUTH: the schema is a strict SUPERSET of the documents the Go decoder accepts — everything the server accepts, an editor also accepts. Cross-entry referential integrity is the exception (JSON Schema cannot express it): every models[].providerId must exist, every model kind must have its wire on that provider, ids and (providerId, modelId) pairs must be unique, and capabilities.decision requires a decision wire — all enforced by the Go decoder (internal/modelkind/document.go) and itemized in TestSchemaAndDecoderAgree. Intra-object comparisons (durationsSeconds.minSeconds <= maxSeconds, reasoning.default in reasoning.levels) are also decoder-only for the same expressiveness reason. NAME CASING: the Go decoder compares credential names case-insensitively; the patterns here cover the canonical and all-uppercase spellings, and the decoder remains the authority for an unusual mixed casing.",
+  "description": "Provider wire/auth facts and model kind/capability facts. Version 1 documents are rejected: rebuild the configuration, there is no migration shim. DIRECTION OF TRUTH: the schema is a strict superset of the documents the Go decoder accepts — every document the server accepts, an editor also accepts (TestSchemaNeverRejectsADecoderAcceptedDocument). Seven rules cannot be expressed here because plain JSON Schema has no $data reference and cannot compare siblings; they are enforced by the Go decoder (internal/modelkind/document.go) and itemized in TestSchemaAgreementGaps: (1) every models[].providerId exists, (2) that provider's wire covers the model kind, (3) (providerId, modelId) is unique, (4) provider id is unique, (5) capabilities.decision needs a decision wire, (6) durationsSeconds.minSeconds <= maxSeconds, (7) reasoning.default is one of reasoning.levels. NAME CASING: credential names are compared case-insensitively by the decoder and by the case-flexible patterns here.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "providers", "models"],
@@ -361,11 +361,17 @@
         "maxOutputTokens": {"type": "integer", "minimum": 0, "maximum": 100000000}
       }
     },
+    "nameValue": {
+      "description": "A name (voice, display name): non-empty after trimming, no surrounding whitespace of any kind (including NBSP and the Unicode space separators Go's strings.TrimSpace strips), no line breaks. This mirrors the decoder's validateNameList rule, so both halves accept and refuse the same names.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^ \t\r\n\\x{00a0}\\x{1680}\\x{2000}-\\x{200a}\\x{2028}\\x{2029}\\x{202f}\\x{205f}\\x{3000}](?:[^\\r\\n]*[^ \t\r\n\\x{00a0}\\x{1680}\\x{2000}-\\x{200a}\\x{2028}\\x{2029}\\x{202f}\\x{205f}\\x{3000}])?$"
+    },
     "ttsCapabilities": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "voices": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1, "pattern": "^[^\\r\\n]+$"}},
+        "voices": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/nameValue"}},
         "formats": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/token"}},
         "sampleRatesHz": {"type": "array", "uniqueItems": true, "items": {"type": "integer", "minimum": 8000, "maximum": 192000}},
         "languages": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"}},

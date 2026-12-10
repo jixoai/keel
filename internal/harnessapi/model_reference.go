@@ -72,7 +72,19 @@ func (s *Server) referenceModel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var kind modelkind.Kind
-	if raw := strings.TrimSpace(query.Get("kind")); raw != "" {
+	rawKinds := query["kind"]
+	switch len(rawKinds) {
+	case 0:
+		// No kind declared: identity matches answer with kindMatched:false and
+		// approximate matching is refused.
+	case 1:
+		raw := rawKinds[0]
+		if strings.TrimSpace(raw) == "" {
+			// A blank-but-present kind is a malformed request, not "no kind":
+			// treating it as absent would silently ignore the parameter.
+			writeErrCode(w, http.StatusBadRequest, referenceCodeInvalidRequest, errors.New("kind must not be empty"))
+			return
+		}
 		parsed, err := modelkind.ParseKind(raw)
 		if err != nil {
 			writeErrCode(w, http.StatusBadRequest, referenceCodeInvalidRequest,
@@ -80,6 +92,12 @@ func (s *Server) referenceModel(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		kind = parsed
+	default:
+		// One lookup asks one kind question; a repeated kind has no defined
+		// answer, so it is refused rather than resolved to the first value.
+		writeErrCode(w, http.StatusBadRequest, referenceCodeInvalidRequest,
+			errors.New("at most one kind parameter is accepted per request"))
+		return
 	}
 	results := make([]modelkind.ReferenceMatch, 0, len(queries))
 	trimmed := make([]string, 0, len(queries))

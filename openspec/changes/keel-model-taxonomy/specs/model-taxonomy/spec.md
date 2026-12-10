@@ -103,6 +103,24 @@ v1 文档（`providers[].modelIds` 与 `modelRules`/`modelApiRules`/`siteRules`/
 顶层、provider、model、能力对象 MUST 严格解码：未知字段拒绝，尾随内容拒绝。
 `(providerId, modelId)` MUST 唯一；provider id MUST 唯一。
 
+整数拼写（`2.0`、`2e0`、`1e6`）MUST 在进入严格解码前规范化为整数字面量，使 schema
+接受的整数写法在服务端同样可载入；显式 `null` MUST 被拒绝（`models[].parameters`
+内部除外，那是 opaque 值内容）。据此 schema MUST 是解码器接受文档的严格超集：
+解码器接受的每个文档，schema 也 MUST 接受。
+
+schema 无法表达、只能由解码器执行的规则 MUST 逐条列明（共七条）：
+
+1. 每个 `models[].providerId` MUST 指向文档内存在的 provider；
+2. 该 provider 的 `wire` MUST 覆盖该模型的 kind；
+3. `(providerId, modelId)` MUST 唯一；
+4. provider id MUST 唯一；
+5. `capabilities.decision` MUST 要求同一 provider 上有 decision wire；
+6. `durationsSeconds.minSeconds` MUST NOT 大于 `maxSeconds`；
+7. `reasoning.default` MUST 属于 `reasoning.levels`。
+
+这七条 MUST 由 `TestSchemaAgreementGaps` 逐条断言方向（schema 接受、解码器拒绝），
+且文档 MUST NOT 仅以一句「严格超集」概括而不列明缺口。
+
 #### Scenario: 旧文档
 
 - **WHEN** 载入一个 `schemaVersion: 1` 文档
@@ -164,9 +182,14 @@ MUST 各有自己的条目或不为 alias，身份事实 MUST NOT 互相借用�
 服务 MUST 提供 `GET /v1/models/reference?modelId=…[&kind=…]`：
 
 - 支持重复 `modelId` 批量查询（每请求 ≤64），按请求顺序逐项返回；
-- 可选 `kind` 参数（闭集 kind token，整批生效）；未知/非法 kind 返回 400；
+- 可选 `kind` 参数（闭集 kind token，整批生效）；缺失 `kind` 表示「不声明类型」；
+  **存在但非法**的 `kind`（未知/大小写不符/带空白/空白值/重复出现）MUST 返回 400，
+  MUST NOT 被静默忽略或当作未声明；
 - 命中返回 200 且带 `matched`/`matchedBy`/`kindMatched`/`reference`；
-- 未命中返回 200 且 `matched:false`；
+- 未命中返回 200 且 `matched:false`；`kindMatched` MUST 无条件出现在结果里
+  （无声明 kind 时为 `false`），客户端不把缺省当「已核对」；
+- 未声明 `kind` 时 MUST NOT 做 token-overlap 匹配；命中只可能是 exact/alias，
+  并带 `kindMatched:false` 与 `reference`；未命中结果 MUST 不含任何能力字段；
 - 缺失、空白或超过批量上限的 `modelId` 返回 400；
 - 400 错误体 MUST 带稳定 `code`（`invalid_request`），不得只靠自然语言；
 - `query` 回显 MUST 与结果的 modelId 同为裁剪（trim）后的值；

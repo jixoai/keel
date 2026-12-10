@@ -191,23 +191,42 @@ model document (providers[].wire + models[].kind/capabilities); no migration shi
 
 机器可读配置 schema 在 `internal/modelkind/schema/models.v2.schema.json`
 （JSON Schema 2020-12，`modelkind.Schema()` / `ValidateSchemaDocument`）。它与
-Go 解码器分工明确，方向是「schema 是解码器接受文档的严格超集」：
+Go 解码器分工明确，方向是「schema 是解码器接受文档的严格超集」：**解码器接受的
+每一个文档，schema 也必须接受**（编辑器才不会拦下服务端会收下的文档）。
+
+第一方向（schema ⊇ decoder，两边都可能拒绝）由 `TestSchemaAndDecoderAgree` 与
+`TestSchemaNeverRejectsADecoderAcceptedDocument` 双向钉住：
 
 | 规则 | schema | Go 解码器 |
 |---|---|---|
-| 形状、枚举、区间、逐 kind 字段、凭据引用形状、未知字段、参数不带凭据、
-  `providers`/`models` 必填、`baseUrl` 必填（demo 除外）、demo 不带 `baseUrl`、
-  `job` 仅在 video wire、headers 允许任意非凭据名、数值上下限 | ✅ | ✅（同一批常量） |
-| 跨条目引用（provider 存在、wire 覆盖 kind、id 唯一、decision 需 decision wire） | ❌（JSON Schema 无 `$data` 引用） | ✅ |
-| 同对象内比较（`durationsSeconds.min ≤ max`、`reasoning.default ∈ levels`、`channels ≥ 1`） | ❌（无 `-$data`） | ✅ |
+| 形状、枚举、区间、逐 kind 字段、凭据引用形状、未知字段、参数不带凭据 | ✅ | ✅ |
+| `providers`/`models` 必填、`baseUrl` 必填（demo 除外）、demo 不带 `baseUrl`、`job` 仅在 video wire | ✅ | ✅ |
+| headers 允许任意非凭据名（凭据名只能为空值）、数值上下限、令牌/名称的空白与大小写规则 | ✅ | ✅（同一批常量与模式） |
+| 整数拼写（`2.0`/`2e0`/`1e6`）与显式 `null`：schema 接受整数拼写、拒绝成员 `null`；解码器在进入严格解码前做同一规范化与拒绝 | ✅ | ✅（`normalizeJSONForms`） |
 
-`TestSchemaAndDecoderAgree` 对同一批结构性变异断言两边都拒绝（含
-`{}`/混合键的 `parameters`、良性 `anthropic-version` header、`channels: 0`、
-数值上限）；`TestSchemaAgreementGaps` 逐条列出解码器独有规则并断言方向是
-「schema 接受、解码器拒绝」，规则新增却不同步时该表就是缺口清单；
+第二方向（**decoder ⊃ schema**：schema 表达不了、只能由解码器执行的七条规则）。
+这七条不在 schema 里，是因为 JSON Schema 没有 `$data` 引用、也不能在一个对象内比较
+兄弟字段。每一条都在 `TestSchemaAgreementGaps` 里逐条登记，并断言方向是「schema
+接受、解码器拒绝」：
+
+| # | 解码器独有规则 | 为什么 schema 表达不了 |
+|---|---|---|
+| 1 | 每个 `models[].providerId` 必须指向存在的 provider | 需要跨条目引用另一条目的 `id` |
+| 2 | 该 provider 的 `wire` 必须覆盖该模型的 kind（wire 覆盖该 kind） | 条件依赖模型指向的 provider |
+| 3 | `(providerId, modelId)` 必须唯一 | 数组条目的唯一性约束 |
+| 4 | provider id 必须唯一 | 同上 |
+| 5 | `capabilities.decision` 需要同 provider 上有 decision wire | 条件是 wire map 的兄弟键 |
+| 6 | `durationsSeconds.minSeconds ≤ maxSeconds` | 同对象内数值比较 |
+| 7 | `reasoning.default` 必须属于 `reasoning.levels` | 成员值属于兄弟数组 |
+
+`channels ≥ 1` 原先也只在解码器，现在 `*int` + schema `minimum: 1` 两边都拦，
+所以不在上表（上表只列仍无法表达的部分）。
+
+`TestSchemaAgreementGaps` 是该缺口清单的机器形式；
 `TestSchemaLeavesReferentialIntegrityToTheDecoder` 把跨条目那一半显式钉在解码器，
 schema 的 `description` 也写明这一点；`TestSchemaCoversEveryKind` 钉住
-「Go 词汇 / schema kind 枚举 / 每 kind 的 wire 槽位」三者不漂移。
+「Go 词汇 / schema kind 枚举 / 每 kind 的 wire 槽位」三者不漂移；
+`TestDocContractEnumeratesTheGaps` 要求本文列出这七条，文档不能只写一句「严格超集」。
 
 ## 6. OwnerBot 与权限面
 

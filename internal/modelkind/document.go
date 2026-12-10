@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/big"
 	"sort"
 	"strings"
 )
@@ -101,6 +102,11 @@ func (m Model) Validate() error {
 	}
 	if !m.Kind.Valid() {
 		return fmt.Errorf("kind %q is not a model kind (want %s)", m.Kind, strings.Join(KindTokens(), "|"))
+	}
+	// The schema's kind enum matches the token exactly; accepting " text "
+	// here would let the server take a document the editor refuses.
+	if string(m.Kind) != strings.TrimSpace(string(m.Kind)) {
+		return fmt.Errorf("kind %q must not have surrounding whitespace", m.Kind)
 	}
 	if m.Capabilities == nil {
 		return errors.New("capabilities is required")
@@ -217,7 +223,11 @@ var v1TopLevelKeys = []string{"modelRules", "modelApiRules", "siteRules", "provi
 // `unknown field "modelRules"`, and the version-specific rebuild instruction
 // would be unreachable.
 func LoadDocument(raw []byte) (*Document, error) {
-	version, v1Shape, err := probeSchemaVersion(raw)
+	normalized, err := normalizeJSONForms(raw)
+	if err != nil {
+		return nil, fmt.Errorf("model document: %w", err)
+	}
+	version, v1Shape, err := probeSchemaVersion(normalized)
 	if err != nil {
 		return nil, fmt.Errorf("model document: %w", err)
 	}
@@ -234,7 +244,7 @@ func LoadDocument(raw []byte) (*Document, error) {
 	}
 
 	var envelope documentWire
-	if err := decodeStrict(raw, &envelope); err != nil {
+	if err := decodeStrict(normalized, &envelope); err != nil {
 		return nil, fmt.Errorf("model document: %w", err)
 	}
 	if envelope.Providers == nil {
@@ -267,6 +277,12 @@ func LoadDocument(raw []byte) (*Document, error) {
 		var wire modelWire
 		if err := decodeStrict(rawModel, &wire); err != nil {
 			return nil, fmt.Errorf("models[%d]: %w", i, err)
+		}
+		// The schema's kind enum matches the token exactly, so a padded kind
+		// must be refused here too. ParseKind trims by design (a hand-built
+		// Kind is compared trimmed), so the raw wire value is checked first.
+		if trimmed := strings.TrimSpace(wire.Kind); wire.Kind != trimmed {
+			return nil, fmt.Errorf("models[%d]: kind %q must not have surrounding whitespace", i, wire.Kind)
 		}
 		kind, err := ParseKind(wire.Kind)
 		if err != nil {
@@ -353,6 +369,144 @@ func decodeStrict(raw []byte, dst any) error {
 		return err
 	}
 	return nil
+}
+
+// normalizeJSONForms rewrites the two numeric spellings the published schema
+// accepts (an integral float and an exponent form: 2.0, 2e0, 1e6) into the
+// integer literal the Go decoder requires. encoding/json cannot unmarshal
+// "4.0" into an int, so without this pass the schema would accept a document
+// whose integer fields the decoder refuses — the exact inverse of the
+// "editor saves what the server accepts" contract.
+//
+// Only numbers are touched, and only when they are mathematically integral:
+// 4.0/1e6 become integers, while 2.5 and 1e-3 keep their spelling and therefore
+// still fail the decoder (the schema rejects them as non-integers too). The
+// rewrite is byte-preserving for everything else, so error messages and field
+// paths are unchanged.
+func normalizeJSONForms(raw []byte) ([]byte, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var document any
+	if err := dec.Decode(&document); err != nil {
+		return nil, err
+	}
+	if _, ok := document.(map[string]any); !ok {
+		return nil, errors.New("must be a JSON object, not null")
+	}
+	var extra any
+	if err := dec.Decode(&extra); err != io.EOF {
+		if err == nil {
+			return nil, errors.New("unexpected trailing JSON value")
+		}
+		return nil, err
+	}
+	return marshalCanonicalJSON(document)
+}
+
+// marshalCanonicalJSON re-encodes a decoded JSON value, replacing integral
+// json.Number spellings with integer literals and refusing explicit nulls
+// outside the opaque parameters subtree. Object keys keep their order because
+// encoding/json sorts map keys, which is irrelevant to both halves of the
+// contract (neither depends on key order).
+//
+// parameters is passed through untouched: it is opaque per-model data, so a
+// null inside it is legal value content, not a missing member. The schema
+// likewise only constrains its property names.
+func marshalCanonicalJSON(value any) ([]byte, error) {
+	return marshalCanonicalValue(value, false)
+}
+
+func marshalCanonicalValue(value any, opaque bool) ([]byte, error) {
+	switch typed := value.(type) {
+	case map[string]any:
+		var out bytes.Buffer
+		out.WriteByte('{')
+		first := true
+		keys := make([]string, 0, len(typed))
+		for key := range typed {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			if !first {
+				out.WriteByte(',')
+			}
+			first = false
+			encodedKey, err := json.Marshal(key)
+			if err != nil {
+				return nil, err
+			}
+			out.Write(encodedKey)
+			out.WriteByte(':')
+			childOpaque := opaque
+			if key == "parameters" {
+				// parameters is opaque *inside*: its members are free-form
+				// model knobs. The field itself is still a declared member the
+				// schema types as an object, so a null parameters is refused
+				// like any other null; a null nested under it is value content.
+				if typed[key] == nil {
+					return nil, errors.New("parameters is required to be an object, not null")
+				}
+				childOpaque = true
+			}
+			encodedValue, err := marshalCanonicalValue(typed[key], childOpaque)
+			if err != nil {
+				return nil, err
+			}
+			out.Write(encodedValue)
+		}
+		out.WriteByte('}')
+		return out.Bytes(), nil
+	case []any:
+		var out bytes.Buffer
+		out.WriteByte('[')
+		for i, item := range typed {
+			if i > 0 {
+				out.WriteByte(',')
+			}
+			encoded, err := marshalCanonicalValue(item, opaque)
+			if err != nil {
+				return nil, err
+			}
+			out.Write(encoded)
+		}
+		out.WriteByte(']')
+		return out.Bytes(), nil
+	case nil:
+		if opaque {
+			return []byte("null"), nil
+		}
+		// The published schema types every declared member, so an explicit
+		// null is schema-invalid wherever it can appear outside parameters.
+		// Refusing it here too keeps the two halves in step instead of letting
+		// the server accept a document the editor refuses.
+		return nil, errors.New("explicit null is not allowed: omit the field or write a value")
+	case json.Number:
+		if opaque {
+			// parameters is opaque value content: the schema only constrains
+			// its property names, and the decoder stores the numbers it was
+			// given. Rewriting 1.0 to 1 here would reinterpret data the
+			// document declared opaque, so the spelling is preserved.
+			return []byte(typed.String()), nil
+		}
+		if integer, ok := integralLiteral(typed); ok {
+			return []byte(integer), nil
+		}
+		return []byte(typed.String()), nil
+	default:
+		return json.Marshal(typed)
+	}
+}
+
+// integralLiteral reports whether a JSON number literal is mathematically an
+// integer and returns its canonical decimal spelling. big.Rat parses the
+// literal exactly, so 2.0 and 2e0 are integral while 2.5 and 1e-3 are not.
+func integralLiteral(number json.Number) (string, bool) {
+	rational, ok := new(big.Rat).SetString(number.String())
+	if !ok || !rational.IsInt() {
+		return "", false
+	}
+	return rational.Num().String(), true
 }
 
 // credentialParameterKeys are parameter names that would smuggle a credential

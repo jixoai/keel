@@ -121,6 +121,12 @@ func validateWire(kind Kind, wire Wire) error {
 	if wireType == "" {
 		return errors.New("type is required")
 	}
+	// The published schema matches the enum exactly, so a padded token must be
+	// refused here rather than silently trimmed: otherwise the editor and the
+	// server disagree about a document's validity.
+	if wire.Type != wireType {
+		return errors.New("type must not have surrounding whitespace")
+	}
 	if !validWireType(wireType) {
 		return fmt.Errorf("type %q is not supported (want %s)", wireType, strings.Join(wireTypes, "|"))
 	}
@@ -200,6 +206,11 @@ func validateAccess(access Access) error {
 	default:
 		return fmt.Errorf("access.type %q is not supported (want api-key|none)", access.Type)
 	}
+	// The schema's access.type enum matches exactly, and it also constrains
+	// env/ref shapes; a padded or mixed-case type must be refused here too.
+	if access.Type != strings.TrimSpace(access.Type) {
+		return fmt.Errorf("access.type %q must not have surrounding whitespace", access.Type)
+	}
 	return nil
 }
 
@@ -246,7 +257,11 @@ func validateHeaders(headers map[string]string) error {
 		}
 		switch strings.ToLower(name) {
 		case "authorization", "proxy-authorization", "x-api-key", "api-key", "x-goog-api-key":
-			if strings.TrimSpace(value) != "" {
+			// Any non-empty raw value is refused, including a whitespace-only
+			// one: the published schema pins these names to maxLength 0, so
+			// the decoder must refuse exactly the same values or an editor
+			// would block a document the server accepts.
+			if value != "" {
 				return fmt.Errorf("headers[%q] must not carry a credential; use access", name)
 			}
 		}

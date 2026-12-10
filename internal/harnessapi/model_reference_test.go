@@ -109,6 +109,10 @@ func TestModelReferenceRejectsMalformedRequests(t *testing.T) {
 		{"batch over the cap", "/v1/models/reference?" + strings.Repeat("modelId=a&", 65), "at most 64"},
 		{"unknown kind", "/v1/models/reference?modelId=gpt-5&kind=hologram", `kind "hologram" is not a model kind`},
 		{"uppercase kind", "/v1/models/reference?modelId=gpt-5&kind=TEXT", "is not a model kind"},
+		{"blank kind is not absent", "/v1/models/reference?modelId=gpt-5&kind=", "kind must not be empty"},
+		{"whitespace-only kind", "/v1/models/reference?modelId=gpt-5&kind=%20%20", "kind must not be empty"},
+		{"repeated kind", "/v1/models/reference?modelId=gpt-5&kind=text&kind=image", "at most one kind parameter"},
+		{"padded kind", "/v1/models/reference?modelId=gpt-5&kind=te%20xt", "is not a model kind"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
