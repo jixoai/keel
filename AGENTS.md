@@ -16,6 +16,21 @@ Keel 是 **PI 的 Go 重构**，不是另起一套标准。事件名与顺序、
 任何任务/需求，都必须以 openspec change 履行：先建 change（proposal + tasks +
 specs 增量），再实现，再按 change 验收。change 全部任务完成且验证通过后立即归档。
 
+## 原则：交付节奏是 issue → OpenSpec → PR → 复核 → 合并 → 发版（Owner 2026-12-11）
+
+每一个功能或修复都必须走完整链路，允许异步并行但**不得积压**：
+
+1. **Issue 先行**：先建 GitHub issue（现象、证据、验收口径）。待 Owner 拍板的事项也只走 issue，不用聊天。
+2. **OpenSpec change**：proposal + tasks + specs 增量。
+3. **PR**：分支开发，PR 正文写清行为变化、file:line、测试输出、证据路径。
+4. **复核结论先于合并**：CI 绿 ≠ 可合并。必须拿到独立子代理的 MERGE 结论（无 P0/P1）后才合并；遇到争议项先补证据再合。
+5. **合并即发版**：每批合并后立刻发版（minor bump；纯修复可 patch），版本号与 `web/nsh.json` 同步。
+6. **Release 必须带 changelog**：`docs/releases/v<version>.md` 是 GitHub Release 正文的唯一来源；
+   缺文件 workflow 硬失败（`release.yml` 已强制），不允许通用模板发布。
+7. **端到端自证**：发版前必须自己完成端到端走查（下载资产 → 校验 SHA-256 → 启动 → 健康/就绪/关键接口冒烟），
+   并把结果写进 release notes 或 PR；不得把 Owner 当作唯一测试工具。
+8. **发布只走 CI**：tag 触发 `.github/workflows/release.yml`；已公布 SHA 绝不重跑构建。
+
 ## 原则：无状态是宪法（Owner 2026-11-05）
 
 - 应用进程**不持有会话状态**：事件日志是唯一真值，checkpoint 是投影，进程只是执行壳。
