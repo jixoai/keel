@@ -68,4 +68,4 @@ enabled 模型，无法表达「这个 Bot 的图片用 A、视频用 B」。
   `default_reasoning`/`avatar`，新列默认 `{}`）。
 - 兼容：Alpha 零兼容；未设置媒体引用的既有 Bot 文档、CLI 脚本与响应形状不变。
 - 迁移顺序：#136（`keel-bot-reasoning-avatar`）已合入 main 并占用 SQLite tenant v20；
-  本 PR rebase 到该 main，把媒体列追加为 v21（append-only；v20 的 DDL 与 checksum 未改）。
+  本 PR merge 该 main，把媒体列追加为 v21（append-only；v20 的 DDL 与 checksum 未改）。

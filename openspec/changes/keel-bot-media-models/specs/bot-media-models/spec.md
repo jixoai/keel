@@ -64,10 +64,11 @@ Bot 文档 MUST 支持可选的 `media` 字段，形状为
 ### Requirement: 目录校验拒绝不可执行的引用
 
 当部署接入了模型目录（`ModelCatalog` 非 nil）时，请求写入的每个完整媒体引用 MUST 满足：
-所在 provider 可见且 `executable`（凭据已解析）；`(providerId, modelId)` 存在于当前
-tenant 的已解析目录；模型 family（`providerType`）与引用家族一致；模型 `enabled` 且
-`executable`。否则 MUST 返回 400 且不落库。`catalog == nil` 时 MUST 只做形状校验，与
-`validateHarnessTools` 在 `ToolExists == nil` 时的缺口策略一致。
+所在 provider 可见、`executable` 且 `selectable`（凭据已解析、picker 会展示）；
+`(providerId, modelId)` 存在于当前 tenant 的已解析目录；模型 family（`providerType`）与
+引用家族一致；模型 `enabled` 且 `executable`。否则 MUST 返回 400 且不落库。
+`catalog == nil` 时 MUST 只做形状校验，与 `validateHarnessTools` 在 `ToolExists == nil`
+时的缺口策略一致。
 
 #### Scenario: 错误 family 被拒
 - **WHEN** `media.image` 指向一个 `providerType: "llm"` 的模型
