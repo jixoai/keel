@@ -82,8 +82,8 @@ tenant 的已解析目录；模型 family（`providerType`）与引用家族一�
 - **THEN** 返回 400，Bot 行不变
 
 #### Scenario: provider 不可执行被拒
-- **WHEN** 引用目标的 provider 凭据未解析（`executable: false`），即使模型自身
-  `enabled`/`executable` 为 true
+- **WHEN** 引用目标的 provider 缺少 baseUrl/凭据（`executable: false`/`selectable: false`），
+  即使模型自身 `enabled`/`executable` 为 true
 - **THEN** 返回 400，字段错误为 `model_not_executable`，Bot 行不变
 
 #### Scenario: 未接目录只校验形状
@@ -107,18 +107,20 @@ tenant 的已解析目录；模型 family（`providerType`）与引用家族一�
 ### Requirement: 存储双实现一致
 
 媒体引用 MUST 以文档列持久化：PostgreSQL `bots.media_models jsonb NOT NULL DEFAULT '{}'::jsonb`；
-SQLite 租户 schema MUST 以 append-only 新版本增加同名列（TEXT，默认 `{}`）。Bot 的
+SQLite 租户 schema MUST 以 append-only 新版本（v21，v20 为 #136 的身份列）增加同名列
+（TEXT，默认 `{}`）。Bot 的
 create/update/returning/scanner MUST 在 PostgreSQL 与 SQLite 两套实现上逐字段一致：
-写入后读回 MUST 得到同一组引用；v19 及更早的 SQLite 文件升级 MUST 保留全部既有行并使
-新列读为空文档（未设置）。旧行不得因升级获得任何媒体引用。
+写入后读回 MUST 得到同一组引用；v20 及更早的 SQLite 文件升级 MUST 保留全部既有行
+（包括 v20 的 `default_reasoning`/`avatar`）并使新列读为空文档（未设置）。旧行不得因
+升级获得任何媒体引用或丢失身份事实。
 
 #### Scenario: PG 与 SQLite 往返一致
 - **WHEN** 同一组引用先后写入两个后端并读回
 - **THEN** 两个后端返回同一组 `providerId`/`modelId`
 
 #### Scenario: 旧租户文件升级
-- **WHEN** 一个 v19 SQLite 租户文件被本二进制打开
-- **THEN** 迁移追加到新版本，既有 Bot 行全部保留，`media_models` 读为 `{}`
+- **WHEN** 一个 v20 SQLite 租户文件（含 #136 的 reasoning/avatar 行）被本二进制打开
+- **THEN** 迁移追加到 v21，既有 Bot 行与身份事实全部保留，`media_models` 读为 `{}`
 
 ### Requirement: provider 删除保护覆盖媒体引用
 

@@ -42,12 +42,12 @@ ALTER TABLE bots ADD COLUMN IF NOT EXISTS media_models jsonb NOT NULL DEFAULT '{
 里按 `{}` 默认，未知/非法 JSON 与 `default_model` 同一条拒绝路径）。`bot_grants.go` 的
 `updateBotRecordPG` 同步（否则授权替换会丢媒体引用）。
 
-### SQLite（append-only v20）
+### SQLite（append-only v21）
 
 `internal/store/sqliteadapter/schema.go`：
 
 ```go
-{version: 20, statements: tenantSchemaV20}
+{version: 21, statements: tenantSchemaV21}
 ```
 
 ```sql
@@ -55,8 +55,9 @@ ALTER TABLE bots ADD COLUMN media_models TEXT NOT NULL DEFAULT '{}'
 ```
 
 - 不能改写 v11 的 `CREATE TABLE bots`（append-only 规则 + 已发布文件的 checksum 校验）。
-- 迁移 `tenantSpec.version` 19 → 20；`sqliteadapter` 的 v19→v20 升级测试按既有
-  `schema_v18_test.go` 结构新增。
+- v20 已由 #136（`default_reasoning`/`avatar`）占用且不可改写；本 PR 的媒体列追加为 v21。
+- 迁移 `tenantSpec.version` 20 → 21；`sqliteadapter` 的 v20→v21 升级测试按既有
+  `schema_v18_test.go` 结构新增（`schema_v21_test.go`）。
 - `sqlite_identity.go`：`botColumns` 常量加列、`scanBotSQLiteProfile` 多扫一列、
   create/update/RETURNING 六个语句同步；`sqlite_bot_grants.go` 的 UPDATE 同步。
 
@@ -86,8 +87,8 @@ SQL NULL，从而绕过 provider 删除保护；数组/标量同理拒绝。
 func (s *Server) validateBotMediaModels(media *botteam.MediaModels) error
 ```
 
-规则：引用所在 provider 必须可见且 `Executable`（凭据已解析），模型必须存在、
-`ProviderType` 等于家族、`Enabled && Executable`。错误用
+规则：引用所在 provider 必须可见、`Executable` 且 `Selectable`（凭据已解析、picker
+会展示），模型必须存在、`ProviderType` 等于家族、`Enabled && Executable`。错误用
 `botteam.ValidationError` + `FieldError{Field: "media.image"|"media.video"}`，HTTP 侧
 沿用 `writeValidationError`（400 + `fields`）。POST 与 PATCH 两条路径调用同一个函数，
 且都在写库之前。
@@ -99,10 +100,11 @@ func (s *Server) validateBotMediaModels(media *botteam.MediaModels) error
   只覆盖请求触碰的文档（存量引用原样写回，不重新做形状判定）。
 - 读取：`botView` 增加 `Media botteam.MediaModels \`json:"media,omitzero"\``，`botViewOf`
   解码 `record.MediaModels`（坏 JSON 按空，与 `defaultModel` 的 best-effort 一致）。
-- CLI：`botView` 镜像字段并同样使用 `omitzero`（未设置时 `--json` 不出现 `media`，与
-  HTTP 响应一致）。`mergeMediaBody` 由 create/update 共用：update 从 `current` 携带
-  未命名家族和缺失的半引用；create 以零文档调用，无法补全的半引用在本地报 usage error
-  （exit 2），绝不把半引用发给服务端。显式清空一半仍清整个家族。
+- CLI：`botView` 镜像字段并同样使用 `omitzero`（未设置时 `show`/`list --json` 都不出现
+  `media`，与 HTTP 响应一致）。`mergeMediaBody` 由 create/update 共用：update 从 `current`
+  携带未命名家族和缺失的半引用；create 以零文档调用，无法补全的半引用在本地报
+  `incomplete_model` usage error（点名两个 flag，exit 2），绝不静默清除或下发半引用。
+  显式清空一半仍清整个家族。
 
 ## 4. provider 删除保护
 
@@ -138,14 +140,13 @@ fail-closed）。这一缺口记录在 tasks 的残余风险里，不假装 DELE
 - 不新增 `GET /v1/sessions/{id}/artifacts/{sha256:...}`：PR4。
 - 不在本 PR 写 UI（web BFF 是 omni-v2 侧的 `omni-v2-media-generation`）。
 
-## 6. 迁移版本冲突预案
+## 6. 迁移版本顺序（已落地）
 
-#66（PR #136，2026-12-11 仍 OPEN）占用 SQLite tenant v20。两侧都 append-only：**约定
-#136 先合**；本 PR 随后 merge 上游（不 rebase、不改写已发布提交），按 tasks 的顺延清单
-把自己的迁移改号为 `tenantSchemaV21`、`tenantSpec.version = 21`，测试文件改为
-`schema_v21_test.go` / `TestTenantSchemaAddsBotMediaModelsV21`（种子
-`tenantSpec.migrations[:20]`、`PRAGMA user_version = 20`、checksum 取 `migrations[20]`）。
-两个 PR 都重指过 `schema.sql`，合后真实行号会再次变化，后合者必须重跑
-`check-citations --update`，禁止手改 lock。本 PR 的 v20 测试函数名已带 media 前缀，
-避免与 #136 的同名测试形成同包 duplicate declaration。不允许以「合并后语义等价」为由
-改写对方已发布的迁移文本（checksum 会拒绝）。
+#136（`keel-bot-reasoning-avatar`）已合入 main，占用 SQLite tenant v20
+（`default_reasoning`/`avatar`）。本 PR rebase 到该 main，把媒体列追加为
+`tenantSchemaV21` + `tenantSpec.version = 21`，测试为 `schema_v21_test.go` 的
+v20 → v21 升级（种子 `tenantSpec.migrations[:20]`、`PRAGMA user_version = 20`、
+checksum 取 `migrations[20]`），断言 v20 行的 `default_reasoning`/`avatar` 原样保留、
+`media_models` 读为 `{}`。v20 的 DDL 与 checksum 未改。`schema_v20_test.go` 仍是
+#136 的 v19 → v20 测试，两文件/函数不同名。`schema.sql` 行号因两侧追加而漂移，citations
+lock 用 `check-citations.mjs --update` 重算，禁止手改。

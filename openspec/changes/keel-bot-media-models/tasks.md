@@ -23,17 +23,18 @@
       SELECT/列表、UPDATE（含授权替换路径）全部带列；`validateBotRecord` 归一空值为 `{}`。
       验证：`TestBotMediaModelsRoundTrip`（真实 PG，`KEEL_TEST_DSN`）+ SQLite 版
       `TestBotMediaModelsRoundTripSQLite`（同断言）。
-- [x] 2.3 SQLite 租户 schema v20（append-only `ALTER TABLE bots ADD COLUMN media_models TEXT NOT NULL DEFAULT '{}'`；
-      `tenantSpec.version = 20`）；`sqlite_identity.go` 的 `botColumns`/scanner/6 条写语句与
+- [x] 2.3 SQLite 租户 schema v21（append-only `ALTER TABLE bots ADD COLUMN media_models TEXT NOT NULL DEFAULT '{}'`；
+      `tenantSpec.version = 21`；v20 为 #136 的 `default_reasoning`/`avatar`，DDL 与 checksum
+      不改）；`sqlite_identity.go` 的 `botColumns`/scanner/6 条写语句与
       `sqlite_bot_grants.go` 同步。
-      验证：`TestTenantSchemaUpgradesFromV19ToV20`（v19 文件升级、旧 Bot 行保留、新列 `{}`、
-      外租户拒绝、ledger 记 v20）。
+      验证：`TestTenantSchemaUpgradesFromV20ToV21`（v20 文件升级、v20 Bot 行的
+      reasoning/avatar 保留、新列 `{}`、外租户拒绝、ledger 记 v21/checksum `migrations[20]`）。
 
 ## 3. 目录校验（HTTP 边）
 
-- [x] 3.1 `internal/harnessapi/bots.go`：`validateBotMediaModels`（provider 可见且
-      executable、模型存在、family、enabled、executable；`nil` = 请求未触碰 media 不校验；
-      `catalog == nil` 只做形状），POST 与 PATCH 都在写库前调用；
+- [x] 3.1 `internal/harnessapi/bots.go`：`validateBotMediaModels`（provider 可见、
+      executable 且 selectable、模型存在、family、enabled、executable；`nil` = 请求未触碰
+      media 不校验；`catalog == nil` 只做形状），POST 与 PATCH 都在写库前调用；
       错误为 `FieldError{media.image|media.video}`。
       验证：`TestBotMediaModelsCatalogValidation`（LLM 模型当 image、未知模型、disabled 模型、
       provider 不可执行各 400 且 `fields` 点名；未接目录时形状合法即 201/200）。
@@ -52,9 +53,11 @@
       `media: null` 与缺省同为 no-op）。
 - [x] 4.2 CLI `cmd/keel/bot.go`：视图 `media,omitzero`；`mergeMediaBody` 供 create/update
       共用（update 从当前文档携带未命名家族/缺失半；create 以零文档调用，无法补全的
-      半引用本地 usage error，绝不下发）。
-      验证：`TestBotCLIMediaModels`（show 打印 + update 带过另一家族 + `--json` 未设置时
-      不出现 `media`）、`TestBotCLIMediaModelHalfRepoint`、`TestBotCLICreateRejectsHalfMediaReference`。
+      半引用本地 `incomplete_model` usage error（点名两个 flag、exit 2），绝不下发或静默清除）。
+      验证：`TestBotCLIMediaModels`（show 打印 + update 带过另一家族 + `show/list --json`
+      未设置时不出现 `media`）、`TestBotCLIMediaModelHalfRepoint`、
+      `TestBotCLICreateRejectsHalfMediaReference`、
+      `TestBotCLIUpdateHalfMediaOnEmptyFamilyFails`。
 
 ## 5. provider 删除保护
 
@@ -64,9 +67,11 @@
       同 Bot 多字段、跨租户不可见；既有 `TestProvidersReferencingProviderScansBots` 保持通过）。
 - [x] 5.2 settings 写面回归：媒体引用使 provider 移除 409，`references[].field = media.image`。
       验证：`TestProviderRemovalRefusedByBotMediaReference`（harnessapi 层）。
-- [x] 5.3 授权替换路径不丢媒体文档：PG `TestPGUpdateBotWithGrantReplacementRevokes` 与
+- [x] 5.3 授权替换与 reconcile 不丢媒体文档：PG `TestPGUpdateBotWithGrantReplacementRevokes` 与
       SQLite `TestSQLiteUpdateBotWithGrantReplacementIsAtomic` 的写入记录带 `MediaModels`，
-      断言 RETURNING 与落库读回都保留。
+      断言 RETURNING 与落库读回都保留；`TestEnsureOwnerBotReconcilesSeededHarness`（PG）与
+      `TestEnsureOwnerBotReconcilePreservesMediaSQLite` 断言 owner-bot reconcile 保留媒体；
+      `TestOwnerToolUpdateBotRepairsPermissions` 断言 update_bot 修复权限时保留媒体。
 
 ## 6. 隔离与权限
 
@@ -94,14 +99,15 @@
 - [x] 8.2 `openspec validate keel-bot-media-models --strict`；`node site/scripts/check-citations.mjs`
       （站点未引用本 PR 新增行；若引用漂移则 `--update` 并逐条复核）。
 
-## 验收记录（2026-12-11）
+## 验收记录（2026-12-11，rebase `origin/main` @ `5fb3991a` 后重跑）
 
-- 门禁（本轮修复后、merge 上游 `2985f440` 后重跑、PG 18）：`gofmt -l .` 空；`go vet ./...` 空；
-  改动包 `go test -race -p 1 ./internal/botteam ./internal/store ./internal/store/sqliteadapter
-  ./internal/harnessapi ./cmd/keel` 全绿（botteam 1.8s / store 318.3s / sqliteadapter 92.1s /
-  harnessapi 88.7s / cmd-keel 188.9s）；全量串行 `go test -p 1 ./...` 109 包全绿（含 PG 套件）；
+- 门禁（PG 18；`KEEL_TEST_DSN` 指向本地空库）：`gofmt -l .` 空；`go vet ./...` 空；
+  `go test -race -p 1 ./internal/botteam ./internal/harnessapi ./internal/store ./cmd/keel`
+  全绿（botteam 1.5s cached / harnessapi 66.1s cached / store 200.2s / cmd-keel 219.6s）；
+  `go test -race -p 1 ./internal/store/sqliteadapter` 全绿（79.0s）；
   `openspec validate keel-bot-media-models --strict` valid；
-  `node site/scripts/check-citations.mjs` 1492 citations OK（merge 后未漂移，lock 未手工改动）。
+  `node site/scripts/check-citations.mjs` 1492 citations OK（#136 + 本 PR 追加使
+  `schema.sql` 行号漂移，lock 用 `--update` 重建，未手改）。
 - Live HTTP（本地 SQLite + `auth=local-only`，loopback 13758，`KEEL_MODELS_CONFIG` 三个 provider）：
   建 Bot 201 且响应无 `media` → PATCH 写 image+video 200 → GET/列表读回同形 →
   只带 image 的替换清除 video → 空 image + 完整 video 清除单家族 → `{}` 清空 → `null` no-op →
@@ -111,8 +117,8 @@
   `openspec/changes/keel-bot-media-models/evidence/live-http.json`。进程已回收、端口已释放。
 - 自审：写面语义在 spec/design/实现/CLI/证据五处一致（对象整体替换、缺省/null no-op、
   `{}` 清空、半引用 400）；PG/SQLite 列清单由 `botRowColumns`/`botColumns` 双常量维护并有
-  往返测试；迁移为 append-only v20（v1–v19 未改，checksum 测试通过）；`validateBotRecord`
-  拒绝 JSON `null`/非对象媒体文档。
+  往返测试；迁移为 append-only v21（v20 为 #136 身份列，v1–v20 未改，checksum 测试通过）；
+  `validateBotRecord` 拒绝 JSON `null`/非对象媒体文档。
 
 ## 评审修复（2026-12-11，第二轮）
 
@@ -120,32 +126,43 @@
   `{}`、显式空家族、`null` no-op 四种 HTTP 用例。
 - P1-2 目录校验只覆盖请求实际写入的家族；settings 变更后改名/harness/defaultModel/
   归档不再被存量引用锁死，触碰失效家族仍 400，`{}` 为修复路径。
-- P1-3 与 #136 的 v20 冲突：#136 先合；本 PR 的 schema 测试已改为 media 专属文件名与
-  函数名（避免同包 duplicate declaration）。#136 合并后的顺延步骤（当前 #136 仍 OPEN，
-  本 head 保持 v20）：
-  1. `git merge origin/main`（拿到 #136 的 v20：`bots.default_reasoning`/`bots.avatar`）；
-  2. `internal/store/sqliteadapter/schema.go`：`tenantSpec.version` 改 21，追加
-     `{version: 21, statements: tenantSchemaV21}`，把原 `tenantSchemaV20` 的
-     `ALTER TABLE bots ADD COLUMN media_models ...` 原样改名为 `tenantSchemaV21`
-     （DDL 文本一字不改；#136 的 v20 文本也不动，checksum 才不冲突）；
-  3. `schema_bot_media_models_test.go`：文件名与函数改成
-     `schema_v21_test.go` / `TestTenantSchemaAddsBotMediaModelsV21`，种子改为
+- P1-3 与 #136 的 v20 冲突（已落地）：#136 已合入 main（main `5fb3991a`），本 PR rebase
+  到该 main 并把媒体列顺延为 v21：
+  1. `tenantSchemaV20` 保持 #136 的 `default_reasoning`/`avatar` 原样不动；
+  2. 追加 `tenantSchemaV21`（`ALTER TABLE bots ADD COLUMN media_models ...`）与
+     `{version: 21, statements: tenantSchemaV21}`，`tenantSpec.version = 21`；
+  3. `schema_v21_test.go` / `TestTenantSchemaUpgradesFromV20ToV21`：种子
      `tenantSpec.migrations[:20]`、`PRAGMA user_version = 20`、checksum 取
-     `migrations[20]`；旧行断言改为「v20 文件（含 #136 两列）升级到 v21 后保留」；
-  4. `docs/SQLITE.md` 版本表加 v21；`node site/scripts/check-citations.mjs --update`
-     重算（#136 与本 PR 都重指过 `schema.sql`，合并后行号会再变，禁止手改 lock）；
-  5. 重跑全部门禁与 live HTTP，更新 PR body。
+     `migrations[20]`；断言 v20 行的 reasoning/avatar 保留、`media_models` 读 `{}`；
+  4. `schema_v20_test.go` 保持 #136 的 v19→v20 测试不变；`docs/SQLITE.md` 记录 v21；
+     citations lock 用 `--update` 重算。
 - P2-1 provider `executable` 门槛与注释修正；P2-2 CLI create 半引用本地拒绝；
   P2-3 CLI `--json` 使用 `omitzero`；P2-4 证据 JSON 落盘；P2-5 授权替换断言媒体不丢；
   P2-6 `DELETE /v1/settings/models` 不跑保护写进 design；P2-7 `validateBotRecord`
   拒绝 JSON `null`/非对象文档。
 
+## 评审修复（2026-12-11，第三轮）
+
+- P2 CLI 半家族：update 在存量家族为空时不再静默清除；`incomplete_model` usage error
+  点名两个 flag 并 exit 2。测试 `TestBotCLIUpdateHalfMediaOnEmptyFamilyFails`；
+  `show/list --json` 的 `media` 均为 `omitzero`。
+- P2 存量媒体不锁无关写：PATCH 只校验请求写入的家族（`validateBotMediaModels(body.Media)`），
+  改名-only 在引用模型被禁用后仍 200。测试
+  `TestBotMediaModelsRenameSucceedsAfterModelDisabled`（另有
+  `TestBotMediaModelsStoredReferencesDoNotLockUnrelatedUpdates` 覆盖 harness/defaultModel/
+  archive）。运行期 fail-closed 归 PR2。
+- P2 provider 可执行性：目录校验要求 provider `Executable && Selectable`，
+  `deadprov`（缺 baseUrl/credential）→ 400 `model_not_executable`。
+- 测试补齐：`TestBotMediaModelsCreateWithMedia`（create 带 media 201 且读回）、
+  archived Bot 仍计入 `ProvidersReferencingProvider`（store 双后端子测试）、
+  grant replacement PG/SQLite 与 owner-bot/owner-tool reconcile 的媒体保留断言。
+
 ## 残余风险
 
 - `DELETE /v1/settings/models`（重置为部署文档）不跑引用保护，见 design §4；运行期
   由 PR2 的引用解析 fail-closed。
-- 本 PR 的 `media` 引用尚不参与运行时选择（PR2）。
-- SQLite v20/v21 顺序依赖 #136 先合；后合者必须 merge 上游并按约定顺延（见上条清单）。
+- 本 PR 的 `media` 引用尚不参与运行时选择（PR2）；存量引用在模型被禁用后于运行期
+  fail-closed（PR2），本 PR 只保证写面不因存量引用锁死无关编辑。
 - 本地并发全量 PG 套件偶发 40P01（clean origin/main 对照同样复现）；CI 以
   `go test -race -p 1` 串行运行，不受影响。
 

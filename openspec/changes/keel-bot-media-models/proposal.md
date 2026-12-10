@@ -35,8 +35,9 @@ enabled 模型，无法表达「这个 Bot 的图片用 A、视频用 B」。
   存量引用不阻塞无关 PATCH（运行期 fail-closed 在 PR2）。`catalog == nil`（未接线模型
   目录的部署）只做形状校验，与 `validateHarnessTools` 一致。
 - 存储：PG `bots.media_models jsonb NOT NULL DEFAULT '{}'`（`schema.sql` 幂等 ALTER）；
-  SQLite 租户 schema **append-only v20**（`ALTER TABLE bots ADD COLUMN media_models`）。
-  Bot CRUD/RETURNING/scanner 双实现同步；`BotRecord` 增加 `MediaModels`，空值按 `{}` 落库。
+  SQLite 租户 schema **append-only v21**（`ALTER TABLE bots ADD COLUMN media_models`；
+  #136 已合入并占用 v20）。Bot CRUD/RETURNING/scanner 双实现同步；`BotRecord` 增加
+  `MediaModels`，空值按 `{}` 落库。
 - `ProvidersReferencingProvider` 扩展：`media.image` / `media.video` 引用同样阻止 provider
   删除，字段报告与 `defaultModel` 同一形状（PG/SQLite 都在一条 UNION 查询内完成）。
 - CLI `keel bot show/update` 读取并合并新字段（薄客户端，与 HTTP 同一校验路径）；
@@ -60,10 +61,11 @@ enabled 模型，无法表达「这个 Bot 的图片用 A、视频用 B」。
 
 - 代码：`internal/botteam`（`MediaModels`/`ModelRef.IsZero`/normalize/validate）、
   `internal/store`（PG `bots.go`/`bot_grants.go`/`schema.sql`；SQLite
-  `sqlite_identity.go`/`sqlite_bot_grants.go`/`sqliteadapter/schema.go` v20）、
+  `sqlite_identity.go`/`sqlite_bot_grants.go`/`sqliteadapter/schema.go` v21）、
   `internal/harnessapi`（`bots.go` 请求/视图/目录校验）、`cmd/keel/bot.go`（CLI 字段）。
 - API：`botView` 增加 `media`（未设置时不出现）；写请求 `media` 为可选对象。
-- 数据：PG 幂等 ALTER；SQLite 追加 v20 迁移（v19 文件升级保留全部行，新列默认 `{}`）。
+- 数据：PG 幂等 ALTER；SQLite 追加 v21 迁移（v20 文件升级保留全部行，包括 #136 的
+  `default_reasoning`/`avatar`，新列默认 `{}`）。
 - 兼容：Alpha 零兼容；未设置媒体引用的既有 Bot 文档、CLI 脚本与响应形状不变。
-- 冲突提示：开放中的 #66（PR #136）也占用 SQLite tenant v20。约定 #136 先合；本 PR
-  merge 上游后把迁移顺延为 v21（append-only，不能改写对方已发布的 v20），并重跑 citations。
+- 迁移顺序：#136（`keel-bot-reasoning-avatar`）已合入 main 并占用 SQLite tenant v20；
+  本 PR rebase 到该 main，把媒体列追加为 v21（append-only；v20 的 DDL 与 checksum 未改）。
