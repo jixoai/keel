@@ -14,6 +14,11 @@ const (
 	MaxReadLines     = 2000
 	DefaultReadBytes = 256 << 10
 	maxLineBytes     = 1 << 20
+	// MaxReadPathBytes bounds a caller-supplied path. The ceiling is generous
+	// for a real workspace path but small enough that a pathological path is a
+	// client error, never an unbounded key. It is exported for the HTTP content
+	// route, which rejects an oversize path before any manifest lookup.
+	MaxReadPathBytes = 1024
 )
 
 type linePage struct {

@@ -79,10 +79,18 @@ const (
 	ActionRemove     = "remove"
 	// Owner tool actions. They are verb-first because one aggregate tool owns
 	// two resources: create_bot/list_bots and create_team/list_teams.
-	ActionCreateBot  = "create_bot"
-	ActionCreateTeam = "create_team"
-	ActionListBots   = "list_bots"
-	ActionListTeams  = "list_teams"
+	ActionCreateBot   = "create_bot"
+	ActionUpdateBot   = "update_bot"
+	ActionArchiveBot  = "archive_bot"
+	ActionCreateTeam  = "create_team"
+	ActionUpdateTeam  = "update_team"
+	ActionArchiveTeam = "archive_team"
+	ActionListBots    = "list_bots"
+	ActionListTeams   = "list_teams"
+	// ActionListPermissions is the closed permission catalog plus the caller's
+	// own held subset: the discoverability entry the model needs before it can
+	// ask for or grant a key.
+	ActionListPermissions = "list_permissions"
 )
 
 // Typed error codes carried in a failed tool result's structured content.

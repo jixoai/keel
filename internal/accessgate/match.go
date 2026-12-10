@@ -78,7 +78,20 @@ func splitPath(path string) ([]string, bool) {
 // segments match one non-empty segment; every other segment is literal.
 func matchPattern(pattern string, request []string) (map[string]string, int, bool) {
 	expected, ok := splitPath(pattern)
-	if !ok || len(expected) != len(request) {
+	if !ok || len(expected) == 0 {
+		return nil, 0, false
+	}
+	// A trailing "{name...}" consumes one or more remaining segments (the
+	// net/http ServeMux wildcard shape) and keeps the slash-joined remainder.
+	wildcard := ""
+	if last := expected[len(expected)-1]; strings.HasPrefix(last, "{") && strings.HasSuffix(last, "...}") && len(last) > 4 {
+		wildcard = last[1 : len(last)-4]
+		expected = expected[:len(expected)-1]
+	}
+	if wildcard == "" && len(expected) != len(request) {
+		return nil, 0, false
+	}
+	if wildcard != "" && len(request) < len(expected)+1 {
 		return nil, 0, false
 	}
 	params := map[string]string{}
@@ -97,7 +110,14 @@ func matchPattern(pattern string, request []string) (map[string]string, int, boo
 		}
 		literals++
 	}
-	return params, literals*100 + len(expected), true
+	if wildcard != "" {
+		rest := request[len(expected):]
+		if len(rest) == 0 || rest[0] == "" {
+			return nil, 0, false
+		}
+		params[wildcard] = strings.Join(rest, "/")
+	}
+	return params, literals*100 + len(request), true
 }
 
 // Validate checks the matrix's internal consistency. It runs in tests and at
