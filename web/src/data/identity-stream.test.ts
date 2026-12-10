@@ -515,6 +515,51 @@ test("identity stream: a 401 held across a replaced transport cannot clear the n
   identityStream.stop();
 });
 
+test("identity stream: a 401 on the replacement transport still gates after the swap", async () => {
+  const oldStream = liveStream();
+  let oldStreams = 0;
+  const oldFetch = (async (input: unknown) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/identity/events") {
+      oldStreams += 1;
+      return { ok: true, status: 200, headers: { get: () => null }, body: oldStream.body };
+    }
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+  // The replacement refuses the session's own token on the stream.
+  let replacementStreams = 0;
+  const newFetch = (async (input: unknown) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/identity/events") {
+      replacementStreams += 1;
+      return { ok: false, status: 401, headers: { get: () => null }, body: null };
+    }
+    if (path === "/v1/sessions") return json(200, { sessions: [] });
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+
+  setup(oldFetch, { "app.read": "tenant" });
+  identityStream.sync("ok");
+  await waitFor(() => identityStream.state() === "open" && oldStreams === 1, "old stream open");
+
+  // The host swaps the transport, and the replacement's stream answers 401.
+  // The restarted connection captured the epoch installed with the
+  // replacement, so this 401 is the live session's own (not a stale one from
+  // the old transport): the first replacement attempt must return to the
+  // login gate and stay closed.
+  store.installChatTransport({ fetch: newFetch });
+  await waitFor(() => identityStream.state() === "closed" && store.auth() === "required", "replacement 401 gates");
+  expect(store.identity()).toBe(null);
+  expect(store.authNotice()).toContain("会话已过期");
+  // Exactly one attempt: a connection that captured the pre-swap epoch would
+  // be treated as stale, reopen, and only the second attempt would gate.
+  expect(replacementStreams).toBe(1);
+
+  // A dead session is not retried on the replacement either.
+  await sleep(900);
+  expect(store.auth()).toBe("required");
+});
+
 test("identity stream: a 401 held across a same-transport sign-in is fenced by the epoch", async () => {
   const held = deferred();
   let streamRequests = 0;

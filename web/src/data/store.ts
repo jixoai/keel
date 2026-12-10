@@ -3053,6 +3053,14 @@ class KeelStore {
     // plugins and the session list each get bumped so their late answers drop
     // instead of committing the previous origin's facts on the replacement.
     this.transportGeneration += 1;
+    // A request in flight on the old client carries the session epoch it was
+    // sent under. Installing a replacement is a change of transport authority,
+    // not a logout: advance the epoch *before* the new client can read, so the
+    // old client's late 401 is fenced at both its own handler (http.ts captures
+    // the epoch at send time) and the store handler below. Identity and
+    // permissions stay untouched; the restarted stream captures this new epoch
+    // for its next attempt and a 401 on the replacement still gates.
+    this.sessionEpoch += 1;
     this.identityReadToken += 1;
     this.pluginsToken += 1;
     this.pluginsLoading.set(false);

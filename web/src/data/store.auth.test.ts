@@ -195,6 +195,88 @@ test("sessions: a stale 401 from the previous account cannot gate a replacement 
   expect(sessionCalls).toBe(2);
 });
 
+test("transport replacement: a held old-client 401 cannot gate the replacement", async () => {
+  const held401 = deferred();
+  let oldSessionCalls = 0;
+  let oldSent = false;
+  const oldFetch: FetchLike = async (input, init) => {
+    const path = String(input).split("?")[0];
+    const method = (init?.method ?? "GET").toUpperCase();
+    switch (`${method} ${path}`) {
+      case "POST /v1/auth/login":
+        return json(200, {
+          authenticated: true,
+          mode: "required",
+          token: "keel_sess_a",
+          tenantId: "t-1",
+          account: { id: "a-1", username: "admin", displayName: "管理员", isSuperAdmin: false },
+        });
+      case "GET /v1/auth/whoami":
+        return json(200, {
+          tenantId: "t-1",
+          account: { id: "a-1", username: "admin", displayName: "管理员", kind: "human", isSuperAdmin: false },
+          permissions: { "session.read": "own" },
+        });
+      case "GET /v1/capabilities":
+        return json(200, { features: {} });
+      case "GET /v1/sessions":
+        oldSessionCalls += 1;
+        if (oldSessionCalls === 1) return json(200, { sessions: [] });
+        // The read from the old client is held; it answers 401 only after the
+        // host installed the replacement transport.
+        oldSent = true;
+        await held401.promise;
+        return json(401, { error: "authentication required", code: "invalid_session" });
+      default:
+        return json(404, { error: "not found" });
+    }
+  };
+  const newFetch: FetchLike = async (input, init) => {
+    const path = String(input).split("?")[0];
+    const method = (init?.method ?? "GET").toUpperCase();
+    if (`${method} ${path}` === "GET /v1/sessions") return json(200, { sessions: [] });
+    return json(404, { error: "not found" });
+  };
+
+  const oldClient = new KeelHttp("", oldFetch);
+  store.useHTTPForTest(oldClient);
+  store.resetAuthForTest();
+  store.auth.set("required");
+  let clears = 0;
+  store.registerSessionClearer(() => {
+    clears += 1;
+  });
+
+  expect(await store.login("admin", "a-password")).toBe(true);
+  expect(store.auth()).toBe("ok");
+  expect(store.identity()?.accountId).toBe("a-1");
+  expect(can("session.read")).toBe(true);
+  expect(oldClient.token()).toBe("keel_sess_a");
+
+  // The old client's next list read is in flight and held.
+  const oldRead = store.refreshSessions();
+  await waitFor(() => oldSent, "old-client session read in flight");
+
+  // The host swaps the transport (an embedded ChatView installing its own);
+  // no sign-in happens after it. The store stays signed in on the account.
+  store.installChatTransport({ fetch: newFetch });
+  expect(store.auth()).toBe("ok");
+
+  // The old client's 401 lands only now. It was sent under the replaced
+  // transport's session epoch: it must not gate the replacement, clear the
+  // bearer/permissions or run a session teardown.
+  held401.release();
+  await oldRead;
+  await sleep(80);
+
+  expect(store.auth()).toBe("ok");
+  expect(store.identity()?.accountId).toBe("a-1");
+  expect(can("session.read")).toBe(true);
+  expect(oldClient.token()).toBe("keel_sess_a");
+  expect(clears).toBe(0);
+  expect(store.authNotice()).toBe(null);
+});
+
 test("plugins: a plugin read held across a logout does not wedge the next account", async () => {
   prepare();
   const held = deferred();
