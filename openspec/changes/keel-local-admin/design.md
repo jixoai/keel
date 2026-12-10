@@ -84,7 +84,7 @@ GET /v1/auth/whoami → isSuperAdmin:true，permissions 全为 "all"（can() 为
   TUI、现有脚本与本机首屏的兼容面，且它本来就只对回环成立，不构成远程旁路。
 - `disabled` 时匿名请求 401，但认证入口本身仍匿名可达：
   `/v1/auth/login`、`/v1/auth/logout`、`/v1/auth/session`、`/v1/auth/local-session`
-  （与 required 模式的 `anonymousAuthRoute` 同形，`cmd/keel/auth.go:1069-1081`）。
+  （与 required 模式的 `anonymousAuthRoute` 同形，`cmd/keel/auth.go:1387-1400`）。
 - `off` 模式语义保持：它本来就要求显式 `[server] insecure = true`（`auth.go:82-84`），
   是开发模式，保留"匿名回环始终是 local-admin"，不参与 opt-out。
 
@@ -93,17 +93,23 @@ GET /v1/auth/whoami → isSuperAdmin:true，permissions 全为 "all"（can() 为
 - 新路由 `POST /v1/auth/local-session`：
   - 仅 `local-only`/`off`；`required` → 409 `local_session_unavailable`。
   - 仅回环（中间件已 403，handler 再查一次，防御纵深）。
-  - 为内置 local-admin 铸造 `auth_sessions` 行（`SessionTTL`），返回
+  - MUST 携带 `X-Keel-Local-Session: 1`（强制 CORS preflight），并拒绝跨站
+    `Origin` / `Sec-Fetch-Site`；否则 403 `local_session_preflight_required`。
+  - 为内置 local-admin 铸造 `auth_sessions` 行（`LocalSessionTTL`，30 天），返回
     `writeSessionResult` 的标准文档：`token`、`sessionId`、`expiresAt`、
     `localAdmin:true`、`mode`；同时设置 `/plugins/` 的插件 cookie
-    （`cmd/keel/auth.go:955-1012`）。
+    （`cmd/keel/auth.go:962-1030`）。
+  - claim 与 opt-out 共用 `localEntryMu` 串行，并以 generation 判定：请求在铸造后、
+    claim 前遇到 logout/密码登录时，claim 失败（409 `local_session_superseded`），
+    刚铸造的会话被撤销，入口保持 opted-out。
+  - opt-out 无法持久化时 handler 返回 500 `local_opt_out_failed`，不回答成功。
   - 审计 `local.session.claimed`：`account_id = local-admin`，detail
     `{mode, transport:"loopback", session_id}`。不写密码、token、原始 UA/IP。
 - `auth.Service.LocalAdminAccountID`：仅 local 模式由 `newAuthController` 注入。
   `AuthenticateSession` 对该账号放行（跳过 `account.Kind != "human"` 的撤销规则），
   返回 `Kind: PrincipalLocal`（`sessionBody` 因此输出 `localAdmin:true`）。
   required 部署该字段为零，行为不变；把本地会话 token 拿到 required 部署会得到
-  401 并撤销该行（`internal/auth/service.go:253-268` 的既有规则）。
+  401 并撤销该行（`internal/auth/service.go:277-291` 的既有规则）。
 - web ticket：本地管理员现在有 `SessionID`，`POST /v1/auth/webticket` 不再 401；
   附件/插件 iframe 可以拿到受众绑定的票据（此前 store 只能退回无凭证 URL，
   `web/src/data/store.ts:3862-3876`）。这是附加收益，不是必需路径。

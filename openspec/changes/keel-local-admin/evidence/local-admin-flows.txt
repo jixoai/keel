@@ -13,7 +13,7 @@ branch, keel start --no-open --addr 127.0.0.1:13698, KEEL_HOME=/tmp/keel-local-a
  "expiresAt":"2027-01-09T23:28:35.599449Z","localAdmin":true,
  "localEntryAvailable":true,"mode":"local-only","mustChangePassword":false,
  "sessionId":"095a8cb2-c91c-432d-a132-d285833d8ae6","tenantId":"8642078d-...",
- "token":"keel_sess_v1.CVqMsskcQy2hMtKFgz2K5g.g3EV33e8pvLuCrgeSEyXwNZylIYkWjjfZdjE-CVy564"}
+ "token":"<redacted>"}
 token_prefix=keel_sess_v1.CVq   (session TTL: 30 days)
 
 === 3. GET /v1/auth/whoami with the local bearer

@@ -62,10 +62,10 @@ Owner 要求：**本机直接运行的 Keel 客户端默认以本机管理员身
 
 - 新增：`POST /v1/auth/local-session`（public 路由 + accessgate 矩阵）、
   `auth_events` 两个 kind、`auth.Service.LocalAdminAccountID`。
-- 修改：`cmd/keel/auth.go`（中间件、session/login/logout、本地入口状态）、
-  `cmd/keel/serve.go`（启动读取状态）、`internal/accessgate/matrix.go`、
-  `internal/harnessapi/audit.go`（kind 归桶）、`web/src/data/{identity,store,http}.ts`、
-  `web/src/screens/{login,settings}.tsx`。
+- 修改：`cmd/keel/auth.go`（中间件、session/login/logout、本地入口状态、claim/opt-out
+  串行与 CSRF 门）、`internal/auth/service.go`（`LocalAdminAccountID`、`LocalSessionTTL`）、
+  `internal/accessgate/matrix.go`、`internal/harnessapi/audit.go`（kind 归桶）、
+  `web/src/data/{identity,store,http}.ts`、`web/src/screens/{login,settings}.tsx`。
 - 不改：`auth=required`（Web/访客）的登录、bootstrap、机器人 key、operator key 语义；
   Provider/模型/Bot 写面。
 - 破坏性（alpha 零兼容）：`local-only` 下 logout 不再"立即恢复本机管理员"，而是回到

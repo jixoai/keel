@@ -39,7 +39,8 @@ MUST NOT 因伪造 `Host`、`X-Forwarded-*`、cookie 或 bearer 而获得本机�
 MUST 能通过 `POST /v1/auth/local-session` 获得内置本机管理员的真实会话：响应 MUST 携带
 `token`、`sessionId`、`expiresAt`、`localAdmin:true` 与 `mode`，身份 MUST 是 super admin
 （`GET /v1/auth/whoami` 的 `isSuperAdmin` 为 true、权限键为 `all`）。Web/TUI 客户端在本机
-模式下 MUST 直接进入主界面，MUST NOT 渲染用户名/密码表单。本机管理员的每次进入/退出
+模式下启动 MUST 直接进入主界面，无需先填写用户名/密码；显式退出后的登录门 MAY 同时
+提供密码表单用于切换到密码账号。本机管理员的每次进入/退出
 MUST 写入审计事实（`local.session.claimed` / `local.session.opted_out`），且能被
 `GET /v1/audit/events` 与密码账号的 `login.succeeded`/`logout` 区分。
 
@@ -52,6 +53,11 @@ MUST 写入审计事实（`local.session.claimed` / `local.session.opted_out`）
 #### Scenario: 本机管理员会话只在本机传输上可得
 - **WHEN** 非回环 peer 或非回环 `Host` 请求 `POST /v1/auth/local-session`
 - **THEN** 返回 403 `loopback_only`，不铸造会话、不返回 token
+
+#### Scenario: 跨站请求不能重新开启本机入口
+- **WHEN** 回环传输上的 `POST /v1/auth/local-session` 缺少 `X-Keel-Local-Session: 1`，
+  或携带跨站 `Origin` / `Sec-Fetch-Site`
+- **THEN** 返回 403 `local_session_preflight_required`，不铸造会话、不改变入口状态
 
 #### Scenario: 审计区分本机管理员与远程账号
 - **WHEN** 本机管理员进入后再用密码账号登录
@@ -68,7 +74,8 @@ MUST 停留在登录门（`GET /v1/auth/session` 返回 `authenticated:false`、
 `localEntryAvailable:true`），MUST NOT 静默恢复本机管理员。恢复本机管理员 MUST 只能
 通过显式 `POST /v1/auth/local-session`（登录门的"以本机管理员继续"入口）。`auth=required`
 （Web/访客）部署 MUST NOT 暴露该入口（409 `local_session_unavailable`），其登录/访客身份
-区分 MUST 保持不变。
+区分 MUST 保持不变。退出/密码登录时若 opt-out 无法持久化，MUST 返回 500
+`local_opt_out_failed`，MUST NOT 回答成功。
 
 #### Scenario: 切换到密码账号后刷新不回落
 - **GIVEN** 本机模式，已在本机管理员会话中
@@ -81,6 +88,16 @@ MUST 停留在登录门（`GET /v1/auth/session` 返回 `authenticated:false`、
 - **WHEN** 用户在登录门选择"以本机管理员继续"
 - **THEN** `POST /v1/auth/local-session` 返回新会话与本机管理员身份
 - **AND** 主界面恢复，审计新增 `local.session.claimed`
+
+#### Scenario: 退出与显式进入并发
+- **GIVEN** 一个 `POST /v1/auth/local-session` 已铸造会话但尚未 claim
+- **WHEN** logout 或密码登录先完成
+- **THEN** 该 claim 不生效，响应 409 `local_session_superseded`
+- **AND** 刚铸造的会话被撤销，入口保持 opted-out（重启后仍为 opted-out）
+
+#### Scenario: opt-out 无法持久化
+- **WHEN** logout 或密码登录时 `auth_events` 写入失败
+- **THEN** 返回 500 `local_opt_out_failed`，客户端不得显示"已退出"
 
 #### Scenario: Web 模式不受影响
 - **WHEN** `auth=required` 部署收到 `POST /v1/auth/local-session`
