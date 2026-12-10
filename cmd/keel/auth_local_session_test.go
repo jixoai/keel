@@ -106,7 +106,11 @@ func newLocalSessionEnv(t *testing.T, mode authMode) *localSessionEnv {
 // handler directly through doRaw.
 func (e *localSessionEnv) do(method, path string, body any, bearer string) (int, map[string]any) {
 	e.t.Helper()
-	return e.doRaw(method, path, body, bearer, "127.0.0.1:13750", "127.0.0.1:41000", nil)
+	// The local-session route requires its CSRF preflight header; sending it on
+	// every request keeps the positive flows on the same path the web client
+	// uses. The guard's negative cases call doRaw directly.
+	return e.doRaw(method, path, body, bearer, "127.0.0.1:13750", "127.0.0.1:41000",
+		map[string]string{"X-Keel-Local-Session": "1"})
 }
 
 func (e *localSessionEnv) doRaw(method, path string, body any, bearer, host, remote string, headers map[string]string) (int, map[string]any) {
@@ -191,6 +195,23 @@ func TestLocalAdminSessionE2E(t *testing.T) {
 	}
 	if claimed["expiresAt"] == nil {
 		t.Fatalf("local session lacks expiresAt: %v", claimed)
+	}
+	// The reported expiry is the configured local-session lifetime (30 days),
+	// not the 12h human SessionTTL; the auth_sessions row uses the same value.
+	expiresText, _ := claimed["expiresAt"].(string)
+	expiresAt, err := time.Parse(time.RFC3339Nano, expiresText)
+	if err != nil {
+		t.Fatalf("expiresAt %q: %v", expiresText, err)
+	}
+	if remaining := time.Until(expiresAt); remaining < 29*24*time.Hour || remaining > 31*24*time.Hour {
+		t.Fatalf("local session expires in %v, want ~30d", remaining)
+	}
+	mintedRow, err := env.st.GetAuthSession(context.Background(), env.tenant, uuid.MustParse(sessionID))
+	if err != nil {
+		t.Fatalf("read minted local session: %v", err)
+	}
+	if delta := mintedRow.ExpiresAt.Sub(expiresAt); delta > time.Minute || delta < -time.Minute {
+		t.Fatalf("reported expiry %v differs from the row %v", expiresAt, mintedRow.ExpiresAt)
 	}
 
 	// The bearer authenticates as the local administrator.
@@ -384,6 +405,185 @@ func TestLocalAdminSessionRemoteRejected(t *testing.T) {
 	}
 }
 
+func TestLocalAdminSessionCSRFGuard(t *testing.T) {
+	env := newLocalSessionEnv(t, authModeLocalOnly)
+	cases := []struct {
+		name    string
+		headers map[string]string
+		status  int
+		code    string
+	}{
+		{
+			name: "missing preflight header",
+			// A cross-site simple POST cannot set a custom header.
+			headers: nil, status: http.StatusForbidden, code: "local_session_preflight_required",
+		},
+		{
+			name: "cross-site origin",
+			headers: map[string]string{
+				"X-Keel-Local-Session": "1",
+				"Origin":               "https://evil.example",
+			},
+			status: http.StatusForbidden, code: "local_session_preflight_required",
+		},
+		{
+			name: "cross-site fetch metadata",
+			headers: map[string]string{
+				"X-Keel-Local-Session": "1",
+				"Sec-Fetch-Site":       "cross-site",
+				"Origin":               "https://evil.example",
+			},
+			status: http.StatusForbidden, code: "local_session_preflight_required",
+		},
+		{
+			name: "same-origin request with the preflight header",
+			headers: map[string]string{
+				"X-Keel-Local-Session": "1",
+				"Origin":               "http://127.0.0.1:13750",
+				"Sec-Fetch-Site":       "same-origin",
+			},
+			status: http.StatusOK,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			status, body := env.doRaw(http.MethodPost, "/v1/auth/local-session", nil, "",
+				"127.0.0.1:13750", "127.0.0.1:41000", tc.headers)
+			if status != tc.status {
+				t.Fatalf("local-session = %d %v, want %d", status, body, tc.status)
+			}
+			if tc.code != "" && body["code"] != tc.code {
+				t.Fatalf("local-session code = %v, want %s", body["code"], tc.code)
+			}
+			if status == http.StatusOK {
+				token, _ := body["token"].(string)
+				if body["localAdmin"] != true || token == "" {
+					t.Fatalf("same-origin local session: %v", body)
+				}
+				// Leave the next case a fresh gate.
+				if status, _ := env.do(http.MethodPost, "/v1/auth/logout", nil, token); status != http.StatusOK {
+					t.Fatalf("logout after local session = %d", status)
+				}
+			}
+		})
+	}
+}
+
+// raceLocalSession starts POST /v1/auth/local-session, pauses it after the
+// session row is minted and before the entry claim, runs exit, then releases
+// the claim. It returns the minted session id and the local-session response.
+func raceLocalSession(t *testing.T, env *localSessionEnv, exit func(*localSessionEnv) (int, map[string]any)) (uuid.UUID, int, map[string]any) {
+	t.Helper()
+	minted := make(chan uuid.UUID, 1)
+	release := make(chan struct{})
+	env.ctrl.localSessionTestHook = func(id uuid.UUID) {
+		minted <- id
+		<-release
+	}
+	type answer struct {
+		status int
+		body   map[string]any
+	}
+	done := make(chan answer, 1)
+	go func() {
+		req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:13750/v1/auth/local-session", nil)
+		req.Host = "127.0.0.1:13750"
+		req.RemoteAddr = "127.0.0.1:41000"
+		req.Header.Set("X-Keel-Local-Session", "1")
+		rec := httptest.NewRecorder()
+		env.handler.ServeHTTP(rec, req)
+		var body map[string]any
+		_ = json.Unmarshal(rec.Body.Bytes(), &body)
+		done <- answer{status: rec.Code, body: body}
+	}()
+	sessionID := <-minted
+	exitStatus, exitBody := exit(env)
+	close(release)
+	result := <-done
+	if exitStatus != http.StatusOK {
+		t.Fatalf("exit during an in-flight local session = %d %v", exitStatus, exitBody)
+	}
+	return sessionID, result.status, result.body
+}
+
+func TestLocalAdminClaimOptOutRace(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("logout wins the race", func(t *testing.T) {
+		env := newLocalSessionEnv(t, authModeLocalOnly)
+		sessionID, status, body := raceLocalSession(t, env, func(env *localSessionEnv) (int, map[string]any) {
+			return env.do(http.MethodPost, "/v1/auth/logout", nil, "")
+		})
+		if status != http.StatusConflict || body["code"] != "local_session_superseded" {
+			t.Fatalf("in-flight local session = %d %v, want 409 local_session_superseded", status, body)
+		}
+		// The row minted before the opt-out must not authenticate: the opt-out
+		// revokes it, and the failed claim revokes again.
+		session, err := env.st.GetAuthSession(ctx, env.tenant, sessionID)
+		if err != nil {
+			t.Fatalf("read minted session: %v", err)
+		}
+		if session.Active(time.Now()) {
+			t.Fatalf("minted local session survived logout: %+v", session)
+		}
+		// The durable switch stays opted out (the failed claim wrote no later
+		// local.session.claimed row).
+		if enabled, err := loadLocalEntryState(ctx, env.st, env.tenant); err != nil || enabled {
+			t.Fatalf("durable local entry = %v, err=%v; want opted out", enabled, err)
+		}
+		if status, _ := env.do(http.MethodGet, "/v1/sessions", nil, ""); status != http.StatusUnauthorized {
+			t.Fatalf("anonymous after race = %d, want 401", status)
+		}
+		env.restartController()
+		if status, _ := env.do(http.MethodGet, "/v1/sessions", nil, ""); status != http.StatusUnauthorized {
+			t.Fatalf("anonymous after race+restart = %d, want 401", status)
+		}
+	})
+
+	t.Run("password login wins the race", func(t *testing.T) {
+		env := newLocalSessionEnv(t, authModeLocalOnly)
+		hash, err := auth.HashPassword("correct-password-123")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := env.st.CreateAccount(ctx, store.AccountRecord{
+			TenantID: env.tenant, ID: uuid.New(), Username: "operator", DisplayName: "Operator",
+			Kind: "human", PasswordHash: hash,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		loginToken := ""
+		sessionID, status, body := raceLocalSession(t, env, func(env *localSessionEnv) (int, map[string]any) {
+			status, login := env.do(http.MethodPost, "/v1/auth/login",
+				map[string]any{"username": "operator", "password": "correct-password-123"}, "")
+			loginToken, _ = login["token"].(string)
+			return status, login
+		})
+		if status != http.StatusConflict || body["code"] != "local_session_superseded" {
+			t.Fatalf("in-flight local session = %d %v, want 409 local_session_superseded", status, body)
+		}
+		session, err := env.st.GetAuthSession(ctx, env.tenant, sessionID)
+		if err != nil {
+			t.Fatalf("read minted session: %v", err)
+		}
+		if session.Active(time.Now()) {
+			t.Fatalf("minted local session survived the password switch: %+v", session)
+		}
+		if enabled, err := loadLocalEntryState(ctx, env.st, env.tenant); err != nil || enabled {
+			t.Fatalf("durable local entry = %v, err=%v; want opted out", enabled, err)
+		}
+		if loginToken == "" {
+			t.Fatal("password login returned no token")
+		}
+		if status, sessions := env.do(http.MethodGet, "/v1/sessions", nil, loginToken); status != http.StatusOK {
+			t.Fatalf("password session after race = %d %v, want 200", status, sessions)
+		}
+		if status, _ := env.do(http.MethodGet, "/v1/sessions", nil, ""); status != http.StatusUnauthorized {
+			t.Fatalf("anonymous after password-switch race = %d, want 401", status)
+		}
+	})
+}
+
 func TestLocalAdminSessionRequiredMode(t *testing.T) {
 	// Mint a local session on a local-only controller over a store, then prove
 	// a required-mode controller on the same store/tenant/secret refuses it.
@@ -440,5 +640,53 @@ func TestLocalAdminSessionBotKeyIsNotLocalAdmin(t *testing.T) {
 	status, body = env.do(http.MethodGet, "/v1/auth/whoami", nil, "keel_bot_unknown-key")
 	if status != http.StatusUnauthorized || body["code"] != "invalid_api_key" {
 		t.Fatalf("bot key whoami = %d %v, want 401 invalid_api_key", status, body)
+	}
+
+	// The same holds for a valid bot key: it is a real machine identity, but
+	// never the local administrator and never a browser session.
+	ctx := context.Background()
+	botAccount, err := env.ctrl.service.CreateAccount(ctx, env.ctrl.cfg.LocalAdmin, auth.AccountInput{
+		Username: "local-bot", DisplayName: "Local Bot", Kind: "bot",
+	})
+	if err != nil {
+		t.Fatalf("create bot account: %v", err)
+	}
+	role, err := env.st.CreateRole(ctx, store.RoleRecord{
+		TenantID: env.tenant, ID: uuid.New(), Name: "Local Bot",
+	})
+	if err != nil {
+		t.Fatalf("create bot role: %v", err)
+	}
+	profile, err := env.st.CreateProfile(ctx, store.ProfileRecord{
+		TenantID: env.tenant, ID: uuid.New(), AccountID: botAccount.ID, RoleID: role.ID,
+	})
+	if err != nil {
+		t.Fatalf("create bot profile: %v", err)
+	}
+	if _, err := env.st.CreateBot(ctx, store.BotRecord{
+		TenantID: env.tenant, ID: "local-bot", Name: "Local Bot", ProfileID: profile.ID,
+		ModelKind: "text", DefaultModel: json.RawMessage(`{"providerId":"fake","modelId":"fake"}`),
+		Harness: json.RawMessage(`{"tools":[],"context":{"permissions":[]}}`),
+	}); err != nil {
+		t.Fatalf("create bot: %v", err)
+	}
+	minted, err := auth.MintBotKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.st.CreateBotAPIKey(ctx, env.tenant, uuid.New(), minted.Hash,
+		minted.Prefix, botAccount.ID, "local-bot", "local-mode"); err != nil {
+		t.Fatalf("mint bot key: %v", err)
+	}
+	status, body = env.do(http.MethodGet, "/v1/auth/session", nil, minted.Plaintext)
+	if status != http.StatusForbidden || body["code"] != "machine_browser_forbidden" {
+		t.Fatalf("valid bot key on the browser auth surface = %d %v, want 403 machine_browser_forbidden", status, body)
+	}
+	status, body = env.do(http.MethodGet, "/v1/sessions", nil, minted.Plaintext)
+	if status != http.StatusOK || body["accountId"] != botAccount.ID.String() {
+		t.Fatalf("valid bot key identity = %d %v, want account %s", status, body, botAccount.ID)
+	}
+	if body["accountId"] == localAdminIDString {
+		t.Fatalf("valid bot key inherited the local administrator: %v", body)
 	}
 }

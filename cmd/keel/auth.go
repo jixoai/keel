@@ -29,6 +29,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -132,6 +133,12 @@ type authConfig struct {
 	OnBootstrap func(context.Context, store.AccountRecord)
 }
 
+// localSessionTTL is the built-in local administrator's session lifetime. The
+// desktop entry has no credential to re-enter, so it outlives a human password
+// session; the controller configures the service with this value so the
+// expiresAt it reports and the auth_sessions row agree.
+const localSessionTTL = 30 * 24 * time.Hour
+
 // authController is the serving middleware plus the /v1/auth route set. The
 // routes share one policy object, so a handler can never be mounted behind a
 // different authentication mode than the middleware.
@@ -147,8 +154,16 @@ type authController struct {
 	// still be served as the built-in local admin. The durable fact is the
 	// newest local.session.* row in auth_events; this copy is the hot-path
 	// read and is updated by claim/logout/password-login under localEntryMu.
-	localEntry   atomic.Bool
-	localEntryMu sync.Mutex
+	localEntry atomic.Bool
+	// localEntryGen advances on every opt-out. A local-session request reads
+	// it before minting and claimLocalEntry refuses the claim if it moved, so
+	// a logout or password switch that lands while the request is in flight
+	// always wins.
+	localEntryGen atomic.Uint64
+	localEntryMu  sync.Mutex
+	// localSessionTestHook is a test-only rendezvous after the session row is
+	// minted and before the claim; production leaves it nil.
+	localSessionTestHook func(uuid.UUID)
 }
 
 // localEntryEnabled reports the current local-admin auto-entry state.
@@ -209,6 +224,9 @@ func newAuthController(cfg authConfig, log *slog.Logger) (*authController, error
 		// Only the local administrator may hold a session while its account
 		// kind is service. auth=required leaves this zero.
 		service.LocalAdminAccountID = cfg.LocalAdmin.AccountID
+		// The reported expiry and the auth_sessions row must use the same
+		// lifetime; the local session is the desktop's own credential.
+		service.LocalSessionTTL = localSessionTTL
 	}
 	cookie, err := auth.NewSessionCookie(cfg.SecretKey)
 	if err != nil {
@@ -866,7 +884,17 @@ func (a *authController) login(w http.ResponseWriter, r *http.Request) {
 	// take the deployment back.
 	if a.cfg.Mode == authModeLocalOnly {
 		actor := result.Principal.AccountID
-		a.optOutLocalEntry(r.Context(), "password_login", &actor)
+		if err := a.optOutLocalEntry(r.Context(), "password_login", &actor); err != nil {
+			// The password session must not appear successful while the local
+			// entry could not be closed: revoke the fresh session and tell the
+			// caller, so a later reload cannot silently fall back to the local
+			// administrator.
+			_ = a.service.Logout(r.Context(), result.Principal)
+			a.logger.Error("close local entry on password login", "err", err)
+			writeAuthError(w, http.StatusInternalServerError, "local_opt_out_failed",
+				"the local administrator entry could not be closed")
+			return
+		}
 	}
 	a.writeSessionResult(w, r, result, http.StatusOK)
 }
@@ -910,7 +938,15 @@ func (a *authController) logout(w http.ResponseWriter, r *http.Request) {
 			accountID := principal.AccountID
 			actor = &accountID
 		}
-		a.optOutLocalEntry(r.Context(), "logout", actor)
+		if err := a.optOutLocalEntry(r.Context(), "logout", actor); err != nil {
+			// A logout that could not persist the opt-out would let the next
+			// reload silently re-enter as the local administrator. Report the
+			// failure instead of answering success.
+			a.logger.Error("close local entry on logout", "err", err)
+			writeAuthError(w, http.StatusInternalServerError, "local_opt_out_failed",
+				"the local administrator entry could not be closed")
+			return
+		}
 	}
 	clearPluginSessionCookie(w, r)
 	writeAuthJSON(w, http.StatusOK, map[string]any{
@@ -939,13 +975,44 @@ func (a *authController) localSession(w http.ResponseWriter, r *http.Request) {
 			"the local administrator session is loopback only")
 		return
 	}
+	// A custom header makes this request non-simple: a cross-site form or
+	// fetch cannot set it without a CORS preflight, which this server never
+	// approves. A retained Origin/Sec-Fetch-Site is checked too, so a
+	// same-site page that can reach the loopback host still cannot opt the
+	// desktop back in.
+	if !localSessionRequest(r) {
+		writeAuthError(w, http.StatusForbidden, "local_session_preflight_required",
+			"the local administrator session requires X-Keel-Local-Session: 1 from a same-origin request")
+		return
+	}
+	// The generation read happens before the session row is minted. An opt-out
+	// that lands while this request is in flight advances it and makes the
+	// claim below fail, so logout/password-login always wins the race.
+	generation := a.localEntryGen.Load()
 	result, err := a.service.IssueLocalSession(r.Context(), a.cfg.LocalAdmin, r.UserAgent(), remoteIP(r))
 	if err != nil {
 		a.logger.Error("local session", "err", err)
 		writeAuthError(w, http.StatusInternalServerError, "internal_error", "local session failed")
 		return
 	}
-	a.claimLocalEntry(r.Context(), result.Session.SessionID)
+	if hook := a.localSessionTestHook; hook != nil {
+		hook(result.Session.SessionID)
+	}
+	if err := a.claimLocalEntry(r.Context(), result.Session.SessionID, generation); err != nil {
+		// The entry was closed while this request was in flight, or the claim
+		// could not be persisted. The minted row must not survive either way.
+		if revokeErr := a.revokeLocalAdminSessions(r.Context()); revokeErr != nil {
+			a.logger.Error("revoke superseded local session", "err", revokeErr)
+		}
+		if errors.Is(err, errLocalEntrySuperseded) {
+			writeAuthError(w, http.StatusConflict, "local_session_superseded",
+				"a logout or account switch ended the local administrator entry")
+			return
+		}
+		a.logger.Error("claim local session", "err", err)
+		writeAuthError(w, http.StatusInternalServerError, "internal_error", "local session failed")
+		return
+	}
 	// An explicit switch replaces a password session the caller still holds;
 	// end it so the old bearer cannot outlive the switch.
 	if previous, ok := principalFrom(r.Context()); ok && previous.Kind == auth.PrincipalHuman &&
@@ -955,10 +1022,21 @@ func (a *authController) localSession(w http.ResponseWriter, r *http.Request) {
 	a.writeSessionResult(w, r, result, http.StatusOK)
 }
 
+// errLocalEntrySuperseded means a logout or password switch closed the local
+// entry after a local-session request started but before its claim landed.
+var errLocalEntrySuperseded = errors.New("local administrator entry was closed in flight")
+
 // claimLocalEntry records a local administrator entry: the durable
 // local.session.claimed fact plus the in-process switch. The audit row names
 // the session, so the ledger can tell a local bootstrap from a password login.
-func (a *authController) claimLocalEntry(ctx context.Context, sessionID uuid.UUID) {
+// generation is the value the caller observed before minting; an opt-out in
+// between means the exit won and the claim must not resurrect the entry.
+func (a *authController) claimLocalEntry(ctx context.Context, sessionID uuid.UUID, generation uint64) error {
+	a.localEntryMu.Lock()
+	defer a.localEntryMu.Unlock()
+	if a.localEntryGen.Load() != generation {
+		return errLocalEntrySuperseded
+	}
 	accountID := a.cfg.LocalAdmin.AccountID
 	_, err := a.cfg.Store.RecordAuthEvent(ctx, store.AuthEvent{
 		TenantID: a.cfg.TenantID, AccountID: &accountID,
@@ -969,21 +1047,23 @@ func (a *authController) claimLocalEntry(ctx context.Context, sessionID uuid.UUI
 		},
 	})
 	if err != nil {
-		a.logger.Error("record local session claim", "err", err)
+		return fmt.Errorf("record local session claim: %w", err)
 	}
 	a.localEntry.Store(true)
+	return nil
 }
 
-// optOutLocalEntry disables the local administrator entry (idempotent): the
-// newest local.session.opted_out row wins over an older claim, so the switch
-// survives a restart. Live local sessions are revoked as well, so a held local
-// token cannot keep acting after the switch.
-func (a *authController) optOutLocalEntry(ctx context.Context, reason string, actor *uuid.UUID) {
+// optOutLocalEntry disables the local administrator entry: the durable
+// local.session.opted_out row wins over an older claim, so the switch survives
+// a restart, and live local sessions are revoked so a held local token cannot
+// keep acting. Every call advances the generation, including an already-off
+// entry, so an in-flight local-session claim can never land after an exit. The
+// error is returned when the fact cannot be persisted; the caller must not
+// report a successful logout/switch in that case.
+func (a *authController) optOutLocalEntry(ctx context.Context, reason string, actor *uuid.UUID) error {
 	a.localEntryMu.Lock()
 	defer a.localEntryMu.Unlock()
-	if !a.localEntry.Swap(false) {
-		return
-	}
+	a.localEntryGen.Add(1)
 	accountID := a.cfg.LocalAdmin.AccountID
 	event := store.AuthEvent{
 		TenantID: a.cfg.TenantID, AccountID: &accountID,
@@ -997,12 +1077,51 @@ func (a *authController) optOutLocalEntry(ctx context.Context, reason string, ac
 	}
 	if _, err := a.cfg.Store.RecordAuthEvent(ctx, event); err != nil {
 		a.logger.Error("record local session opt-out", "err", err)
+		return fmt.Errorf("record local session opt-out: %w", err)
 	}
-	if accountID != uuid.Nil {
-		if _, err := a.cfg.Store.RevokeAuthSessionsForAccount(ctx, a.cfg.TenantID, accountID); err != nil {
-			a.logger.Error("revoke local administrator sessions", "err", err)
-		}
+	a.localEntry.Store(false)
+	if err := a.revokeLocalAdminSessions(ctx); err != nil {
+		// The switch is already durable; a failed revoke is retried by the next
+		// exit and never re-enables the entry.
+		a.logger.Error("revoke local administrator sessions", "err", err)
 	}
+	return nil
+}
+
+// revokeLocalAdminSessions ends every session held by the built-in local
+// administrator. It is safe to call repeatedly.
+func (a *authController) revokeLocalAdminSessions(ctx context.Context) error {
+	accountID := a.cfg.LocalAdmin.AccountID
+	if accountID == uuid.Nil {
+		return nil
+	}
+	if _, err := a.cfg.Store.RevokeAuthSessionsForAccount(ctx, a.cfg.TenantID, accountID); err != nil {
+		return fmt.Errorf("revoke local administrator sessions: %w", err)
+	}
+	return nil
+}
+
+// localSessionRequest is the CSRF guard for POST /v1/auth/local-session. The
+// custom header forces a CORS preflight for any cross-site caller (a simple
+// form POST cannot set it), and a retained Origin must be the same origin and
+// a retained Sec-Fetch-Site must not be cross-site or same-site.
+func localSessionRequest(r *http.Request) bool {
+	if strings.TrimSpace(r.Header.Get("X-Keel-Local-Session")) != "1" {
+		return false
+	}
+	if site := strings.TrimSpace(r.Header.Get("Sec-Fetch-Site")); site != "" &&
+		site != "same-origin" && site != "none" {
+		return false
+	}
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	if origin == "" {
+		return true
+	}
+	parsed, err := url.Parse(origin)
+	if err != nil || parsed.Host == "" || !strings.EqualFold(parsed.Host, r.Host) {
+		return false
+	}
+	return parsed.Scheme == "http" || parsed.Scheme == "https"
 }
 
 func (a *authController) session(w http.ResponseWriter, r *http.Request) {
