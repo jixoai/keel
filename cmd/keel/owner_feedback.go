@@ -84,13 +84,13 @@ func ownerErrorFeedback(code, message string, extra map[string]any) toolsurface.
 			strings.HasPrefix(strings.TrimSpace(message), "bot "):
 			feedback.Hint = fmt.Sprintf(
 				"botId %q already exists, so create_bot cannot create it again. To modify the existing Bot "+
-					"(permissions, tools, name, instruction or model), call update_bot {\"action\":\"update_bot\","+
-					"\"botId\":%q,\"permissions\":[\"file.read\"]}; to retire it, call archive_bot {\"action\":\"archive_bot\","+
-					"\"botId\":%q}. Do not retry create_bot with this id. owner actions: %s.",
+					"(name, instruction, tools or model), call update_bot {\"action\":\"update_bot\",\"botId\":%q}. "+
+					"To change permissions, pass the complete desired set: permissions replaces the stored set, so "+
+					"include every key the Bot already holds plus the ones you add (omitting permissions keeps the "+
+					"stored set unchanged). To retire it, call archive_bot {\"action\":\"archive_bot\",\"botId\":%q}. "+
+					"Do not retry create_bot with this id. owner actions: %s.",
 				botID, botID, botID, strings.Join(toolsurface.OwnerActions(), ", "))
-			setNext(ownerNext(toolsurface.ActionUpdateBot, map[string]any{
-				"botId": botID, "permissions": []string{"file.read"},
-			}))
+			setNext(ownerNext(toolsurface.ActionUpdateBot, map[string]any{"botId": botID}))
 		case strings.Contains(message, "already exists") && stringExtra(extra, "username") != "":
 			username := stringExtra(extra, "username")
 			feedback.Hint = fmt.Sprintf(

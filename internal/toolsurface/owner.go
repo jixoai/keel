@@ -37,8 +37,9 @@ const ownerToolDescription = "Owner administration over a closed action set: cre
 	"next_action {tool, action, example} with copy-pasteable arguments. Every successful mutation carries " +
 	"state {changed, values} with the effective tools, permissions and revision; read them to self-confirm instead of " +
 	"guessing. Example error: create_bot with an existing botId returns conflict, hint \"botId ... already exists; use " +
-	"update_bot ...\", next_action {tool:\"owner\", action:\"update_bot\", example:{action:\"update_bot\", botId:\"...\", " +
-	"permissions:[\"file.read\"]}}. Example success: update_bot returns state {changed:[\"permissions\"], values:{botId, " +
+	"update_bot ...\", next_action {tool:\"owner\", action:\"update_bot\", example:{action:\"update_bot\", botId:\"...\"}}. " +
+	"The example omits permissions on purpose: permissions replaces the stored set, so when you do pass it, include " +
+	"every key the Bot already holds plus the ones you add. Example success: update_bot returns state {changed:[\"permissions\"], values:{botId, " +
 	"tools, effectivePermissions, modelKind}}. " +
 	"list_permissions {held?} returns every permission key with its display name, risk, allowed scopes and whether the " +
 	"caller currently holds it (pass held:true to return only the caller's own subset). Call this first to learn which " +

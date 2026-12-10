@@ -84,6 +84,21 @@ func TestOwnerDescriptionStatesCapabilityBoundary(t *testing.T) {
 	}
 }
 
+// The description's copy-paste example is guidance too. It must not show a
+// partial permissions list: following it verbatim would replace the stored set
+// and silently revoke keys the Bot still holds.
+func TestOwnerDescriptionExampleDoesNotReplacePermissions(t *testing.T) {
+	description := NewOwnerTool(nil).Description()
+	if strings.Contains(description, `permissions:["file.read"]`) {
+		t.Fatal("owner description shows a partial permissions example; copying it would revoke existing keys")
+	}
+	for _, want := range []string{"omits permissions", "replaces the stored set", "every key the Bot already holds"} {
+		if !strings.Contains(description, want) {
+			t.Fatalf("owner description does not explain the additive permission repair %q", want)
+		}
+	}
+}
+
 // Feedback merges into the existing envelope: no field is renamed, and the
 // model-visible text is the same document as StructuredContent.
 func TestErrorResultWithFeedbackPreservesEnvelope(t *testing.T) {

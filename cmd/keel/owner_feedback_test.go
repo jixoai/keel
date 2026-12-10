@@ -117,6 +117,65 @@ func TestOwnerToolCreateBotExistingIDHintNamesUpdateBot(t *testing.T) {
 	}
 }
 
+// A conflict hint is copy-paste guidance. Its update_bot example MUST NOT
+// carry a partial permissions list: permissions replaces the stored set, so a
+// literal copy would silently revoke keys the Bot still holds.
+func TestOwnerToolConflictHintExampleKeepsExistingPermissions(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackend(t)
+	botID := createBotForTest(t, backend, ctx,
+		`{"name":"Keep Perms","botId":"keep-perms","tools":["read","write"],"permissions":["file.read","file.write"]}`)
+	result, err := backend.Invoke(ctx, toolsurface.ActionCreateBot, json.RawMessage(
+		`{"name":"Keep Perms Again","botId":"keep-perms","tools":["read","write"],"permissions":["file.read","file.write"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError == nil || !*result.IsError {
+		t.Fatal("create_bot on an existing botId was accepted")
+	}
+	problem := decodeOwnerError(t, result.StructuredContent)
+	if problem["code"] != toolsurface.CodeConflict {
+		t.Fatalf("code = %v, want conflict", problem["code"])
+	}
+	hint := ownerString(t, problem, "hint")
+	if !containsAll(hint, "complete", "existing", "replaces") {
+		t.Fatalf("conflict hint does not warn that permissions replaces the stored set:\n%s", hint)
+	}
+	next := ownerMap(t, problem, "next_action")
+	if next["action"] != toolsurface.ActionUpdateBot {
+		t.Fatalf("next_action = %+v, want update_bot", next)
+	}
+	example := ownerMap(t, next, "example")
+	if _, present := example["permissions"]; present {
+		t.Fatalf("next_action example carries permissions and would replace the stored set: %+v", example)
+	}
+	// Follow the example literally: the existing grants must survive.
+	encoded, err := json.Marshal(example)
+	if err != nil {
+		t.Fatal(err)
+	}
+	follow, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if follow.IsError != nil && *follow.IsError {
+		t.Fatalf("following the conflict hint example was refused: %+v", follow.StructuredContent)
+	}
+	record, err := backend.store.GetBot(ctx, tenant, botID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := backend.store.GetProfile(ctx, tenant, record.ProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	grants := grantKeyMap(t, backend, ctx, tenant, profile.AccountID)
+	for _, key := range []string{access.KeyFileRead, access.KeyFileWrite} {
+		if _, held := grants[key]; !held {
+			t.Fatalf("following the hint example dropped %s: %v", key, grants)
+		}
+	}
+}
+
 // Issue #158 regression: update_bot that changes permissions requires
 // account.permission.grant; the refusal must name the exact key and how to
 // obtain it at the right scope.
