@@ -85,8 +85,8 @@
 
 ## 6. 提交与 PR
 
-- [ ] 6.1 子仓任务分支提交（commit 带 `🤖jixoai/fde2e@pride9⌨️`），不 force push、不 merge、
+- [x] 6.1 子仓任务分支提交（commit 带 `🤖jixoai/fde2e@pride9⌨️`），不 force push、不 merge、
       不动他人分支。
-- [ ] 6.2 `gh pr create` 到 `jixoai/keel` main，标题/正文带 🤖 并链接 #66；正文列明
+- [x] 6.2 `gh pr create` 到 `jixoai/keel` main，标题/正文带 🤖 并链接 #66；正文列明
       Profile/Role 头像与 Bot 删除的范围裁决、以及 blob 引用治理的残余风险。
-- [ ] 6.3 回收本地 `keel serve` 进程与临时目录，确认无孤儿进程。
+- [x] 6.3 回收本地 `keel serve` 进程与临时目录，确认无孤儿进程。
