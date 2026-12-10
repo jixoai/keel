@@ -77,6 +77,32 @@ func TestPartialsSSEBypass(t *testing.T) {
 		return receipt.Seq
 	}
 	firstSeq := commitUser("first")
+	// A committed answer is owner-scoped: the commit needs the run's fencing
+	// lease, exactly as a worker would hold it.
+	if err := st.EnqueueRun(ctx, tenantID, sessionID); err != nil {
+		t.Fatal(err)
+	}
+	lease, err := kern.ClaimScope(ctx, kernel.Scope{TenantID: tenantID, SessionID: sessionID}, "runtime-partials-sse", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	commitAssistant := func(generationID, text string) int64 {
+		payload, _ := json.Marshal(map[string]any{
+			"content":    []map[string]string{{"type": "text", "text": text}},
+			"stopReason": "end_turn",
+		})
+		receipt, err := kern.Commit(ctx, kernel.CommitRequest{
+			Scope:        kernel.Scope{TenantID: tenantID, SessionID: sessionID},
+			Kind:         kernel.KindAssistantMessage,
+			Token:        lease.Token,
+			GenerationID: generationID,
+			Payload:      payload,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return receipt.Seq
+	}
 
 	// The product API is mounted at /v1/ by the runtime edge.
 	var capabilities Capabilities
@@ -142,9 +168,48 @@ func TestPartialsSSEBypass(t *testing.T) {
 		t.Fatalf("snapshot = %q", got)
 	}
 
+	// The draft is still uncommitted: a resume whose watermark predates the
+	// assistant.message boundary gets an id-less EMPTY replacement, never the
+	// in-progress prefix (issue #123 review P1). The boundary event carries
+	// the body instead.
+	uncommittedCtx, cancelUncommitted := context.WithCancel(ctx)
+	uncommittedReq, err := http.NewRequestWithContext(uncommittedCtx, http.MethodGet,
+		server.URL+"/v1/sessions/"+sessionID.String()+"/events/stream?partials=1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	uncommittedReq.Header.Set("X-Tenant-ID", tenantID.String())
+	uncommittedReq.Header.Set("Last-Event-ID", committed.id)
+	uncommitted, err := server.Client().Do(uncommittedReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	uncommittedFrame := readFrame(t, frameChannel(bufio.NewReader(uncommitted.Body)))
+	if uncommittedFrame.event != "partial" || uncommittedFrame.id != "" {
+		t.Fatalf("the uncommitted draft's resume must be an id-less partial: %+v", uncommittedFrame)
+	}
+	var withheld harnessext.Partial
+	if err := json.Unmarshal([]byte(uncommittedFrame.data), &withheld); err != nil {
+		t.Fatalf("withheld body: %v (%s)", err, uncommittedFrame.data)
+	}
+	if !withheld.Replace || withheld.Delta != "" {
+		t.Fatalf("resume below the boundary = %+v, want an empty replacement", withheld)
+	}
+	uncommitted.Body.Close()
+	cancelUncommitted()
+
+	// The answer commits; the run's observer binds the draft to that boundary.
+	// A reconnect at the boundary now resumes the whole committed text.
+	snapshotText, ok := partials.Snapshot(tenantID, sessionID)
+	if !ok {
+		t.Fatal("the draft snapshot vanished before the commit")
+	}
+	boundarySeq := commitAssistant("sse-answer", snapshotText)
+	partials.CommitMessage(tenantID, sessionID, boundarySeq)
+
 	// Reconnect with Last-Event-ID. The first frame is the resume snapshot: a
 	// partial-shaped frame with no id (it cannot move the cursor) that carries
-	// the whole current text and is marked Replace.
+	// the whole committed text and is marked Replace.
 	reconnectCtx, cancelReconnect := context.WithCancel(ctx)
 	defer cancelReconnect()
 	reconnect, err := http.NewRequestWithContext(reconnectCtx, http.MethodGet,
@@ -153,7 +218,7 @@ func TestPartialsSSEBypass(t *testing.T) {
 		t.Fatal(err)
 	}
 	reconnect.Header.Set("X-Tenant-ID", tenantID.String())
-	reconnect.Header.Set("Last-Event-ID", committed.id)
+	reconnect.Header.Set("Last-Event-ID", fmt.Sprintf("%d", boundarySeq))
 	again, err := server.Client().Do(reconnect)
 	if err != nil {
 		t.Fatal(err)

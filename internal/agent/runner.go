@@ -191,6 +191,12 @@ type Runner struct {
 	// before_agent_start, context, tool_call, tool_result,
 	// session_before_compact, lifecycle notifications). Nil means no hooks.
 	Hooks *hooks.Registry
+	// MessageCommitted, when set, observes the seq of every assistant.message
+	// this runner commits — the boundary of one model answer. The product layer
+	// binds its transient partial preview to it: a snapshot's text may only be
+	// resumed for a client whose committed cursor already covers that seq. Nil
+	// keeps the runner free of product observation.
+	MessageCommitted func(scope kernel.Scope, seq int64)
 	// PromptCache opts into keel.prompt-cache for this runner's attempts. It is
 	// an explicit runtime/tenant setting (AgentConfig.PromptCache), default off:
 	// off keeps the pre-feature request bytes, on canonicalizes the system/tool
@@ -1417,6 +1423,13 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 				return res, err
 			}
 			cursor = seq
+			// The committed boundary is the only cursor a resumed preview may
+			// be paired with: tell the product layer which seq the streamed
+			// text just acquired. The callback is advisory and must never fail
+			// the run.
+			if r.MessageCommitted != nil {
+				r.MessageCommitted(lease.Scope, seq)
+			}
 			if guard != nil {
 				guard.checkUsage(summary.Tokens.Input, summary.Tokens.Output)
 			}

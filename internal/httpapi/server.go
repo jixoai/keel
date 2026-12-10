@@ -1176,12 +1176,12 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 	// stream may never quiesce, and an advisory preview must never delay the
 	// committed backlog.
 	watermarkAttempts := 0
-	subscribePartials := func(epoch uint64) {
+	subscribePartials := func(watermark int64, epoch uint64) {
 		if partialsReady {
 			return
 		}
 		partialsReady = true
-		ch, cancel := s.cfg.Partials.SubscribePartialsIf(tenantID, sessionID, epoch)
+		ch, cancel := s.cfg.Partials.SubscribePartialsAt(tenantID, sessionID, watermark, epoch)
 		cancelPartials = cancel
 		partialCh = ch
 	}
@@ -1311,15 +1311,15 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 		if !partialsReady && watermarkSet && after >= partialWatermark {
 			switch {
 			case s.cfg.Partials.Epoch(tenantID, sessionID) == watermarkGen:
-				subscribePartials(watermarkGen)
+				subscribePartials(partialWatermark, watermarkGen)
 			case watermarkAttempts < 3:
 				watermarkAttempts++
 				watermarkSet = false
 				continue
 			default:
 				// The generation is stale, so this subscription serves no
-				// snapshot (SubscribePartialsIf compares it under the lock).
-				subscribePartials(watermarkGen)
+				// snapshot (SubscribePartialsAt compares it under the lock).
+				subscribePartials(partialWatermark, watermarkGen)
 			}
 		}
 		select {

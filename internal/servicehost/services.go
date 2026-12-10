@@ -704,6 +704,10 @@ func newPiLoopFactory(tenant host.TenantConfig, cfg Config) servicegraph.Factory
 			return nil, err
 		}
 		runner.Hooks = hookRegistry
+		// The product layer binds its partial preview to committed boundaries:
+		// a snapshot is only resumed for a client whose cursor already covers
+		// the assistant.message that ended it.
+		runner.MessageCommitted = cfg.Product.OnMessageCommitted
 		// keel.prompt-cache is an explicit tenant opt-in. Off (the default)
 		// keeps the pre-feature request bytes; on canonicalizes the system/tool
 		// prefix and allows a wire cache breakpoint. The runner pins the setting

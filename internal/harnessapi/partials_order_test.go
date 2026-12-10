@@ -43,7 +43,7 @@ func (p *backlogCountingSource) SubscribePartials(uuid.UUID, uuid.UUID) (<-chan 
 	return p.subscribePartials(0)
 }
 
-func (p *backlogCountingSource) SubscribePartialsIf(uuid.UUID, uuid.UUID, uint64) (<-chan httpapi.PartialFrame, func()) {
+func (p *backlogCountingSource) SubscribePartialsAt(uuid.UUID, uuid.UUID, int64, uint64) (<-chan httpapi.PartialFrame, func()) {
 	return p.subscribePartials(0)
 }
 

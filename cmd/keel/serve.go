@@ -1456,6 +1456,12 @@ func runServe(parent context.Context, opts serveOptions) error {
 			WrapStream: func(base provider.StreamFn) provider.StreamFn {
 				return harnessext.StreamTee(base, partials)
 			},
+			// The run's committed answer is the boundary the partial preview
+			// is bound to: the SSE handler only resumes a snapshot whose own
+			// assistant.message seq is already behind the client's watermark.
+			OnMessageCommitted: func(scope kernel.Scope, seq int64) {
+				partials.CommitMessage(scope.TenantID, scope.SessionID, seq)
+			},
 			RunControl: runControl,
 			ToolBackends: toolsurface.Backends{
 				Bash:     bashSessionBackend{inner: harnessext.ShellBackend{Manager: func() *harnessext.Manager { return toolPluginManager }}},
@@ -2530,9 +2536,17 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		// in their own ledgers and are read through parentTaskId. Read-only.
 		TeamTasks: taskLog,
 		// DELETE /v1/sessions/{id} is the soft delete: the session leaves the
-		// list, its ledger stays (see store.ArchiveSession).
-		ArchiveSession: st.ArchiveSession,
-		Cancel:         cancelFn,
+		// list, its ledger stays (see store.ArchiveSession). The transient
+		// partial hub state (live text, generation entry) is dropped with it,
+		// so a long-lived process does not accumulate one entry per session.
+		ArchiveSession: func(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error) {
+			found, err := st.ArchiveSession(ctx, tenantID, sessionID)
+			if err == nil && found {
+				partials.ReleaseSession(tenantID, sessionID)
+			}
+			return found, err
+		},
+		Cancel: cancelFn,
 		// A product write must land on a session this tenant owns: a decision
 		// opened on a missing session would be an orphan row.
 		SessionExists: func(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error) {

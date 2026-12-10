@@ -479,18 +479,38 @@ type PartialHub struct {
 	// lock a Publish delivers under: the snapshot and the channel therefore
 	// partition the stream exactly (a frame is in one or the other, never both
 	// and never neither). A present entry with "" is an active empty text.
-	latest map[string]string
+	latest map[string]snapshot
 	// epoch advances whenever the session's snapshot state changes (an
-	// assistant frame is published, or the text is cleared). A resuming
-	// subscriber passes the epoch it observed before writing its committed
-	// backlog; the snapshot is served only if the epoch is unchanged, so a
-	// step that started (or ended) during the backlog's write is never seeded
-	// from text the client has not seen the boundary for.
-	epoch map[string]uint64
+	// assistant frame is published, the text is committed or cleared). A
+	// resuming subscriber passes the epoch it observed before writing its
+	// committed backlog; the snapshot is served only if the epoch is unchanged,
+	// so a step that started (or ended) during the backlog's write is never
+	// seeded from text the client has not seen the boundary for.
+	//
+	// Values come from a process-wide monotonic counter, never from a per-key
+	// increment: this map's entries are deleted with the session's partial
+	// state, and a stale reader that sampled a deleted value must see "no
+	// generation" (0) instead of matching a re-created entry that restarted at
+	// the same small number.
+	epoch     map[string]uint64
+	nextEpoch atomic.Uint64
 
 	published atomic.Int64
 	dropped   atomic.Int64
 	now       func() time.Time
+}
+
+// snapshot is the resume state of one session: the assistant text and the
+// committed boundary it belongs to.
+type snapshot struct {
+	text string
+	// committed is the seq of the assistant.message event that committed this
+	// text; 0 while the message is still streaming. Only committed text is
+	// served as a resume replacement: a live text has an end boundary the
+	// client's cursor does not cover yet, and the boundary event carries the
+	// same body, so seeding it early either drops the boundary's tail or
+	// double-applies the text.
+	committed int64
 }
 
 type partialSub struct {
@@ -502,7 +522,7 @@ const partialBuffer = 16
 // NewPartialHub builds an empty hub.
 func NewPartialHub() *PartialHub {
 	return &PartialHub{subs: make(map[string]map[*partialSub]struct{}),
-		latest: make(map[string]string),
+		latest: make(map[string]snapshot),
 		epoch:  make(map[string]uint64),
 		now:    func() time.Time { return time.Now().UTC() }}
 }
@@ -524,7 +544,7 @@ func (h *PartialHub) Publish(tenantID, sessionID uuid.UUID, partial Partial) boo
 	key := partialKey(tenantID, sessionID)
 	if partial.Type == PartialAssistantDelta {
 		h.trackLocked(key, partial)
-		h.epoch[key]++
+		h.tickLocked(key)
 	}
 	subs := h.subs[key]
 	delivered := false
@@ -545,17 +565,30 @@ const PartialAssistantDelta = "assistant.delta"
 
 // trackLocked applies one assistant frame to the session's snapshot.
 func (h *PartialHub) trackLocked(key string, partial Partial) {
+	snap := h.latest[key]
+	if snap.committed != 0 {
+		// The previous message was committed: its body is in the event log and
+		// the next suffix belongs to a new message. Resetting here keeps a
+		// committed answer from being glued onto the next step's first delta.
+		snap = snapshot{}
+	}
 	switch {
 	case partial.Replace:
 		// A replace is authoritative even when it is empty: it records an
 		// active empty text (the provider withdrew its draft), which a resume
 		// must reproduce so the client's draft is cleared.
-		h.latest[key] = partial.Delta
-	case h.latest[key] != "":
-		h.latest[key] += partial.Delta
+		snap.text = partial.Delta
+	case snap.text != "":
+		snap.text += partial.Delta
 	default:
-		h.latest[key] = partial.Delta
+		snap.text = partial.Delta
 	}
+	h.latest[key] = snap
+}
+
+// tickLocked advances the session's snapshot generation.
+func (h *PartialHub) tickLocked(key string) {
+	h.epoch[key] = h.nextEpoch.Add(1)
 }
 
 // Snapshot returns the session's current assistant text and whether one is
@@ -564,18 +597,55 @@ func (h *PartialHub) trackLocked(key string, partial Partial) {
 func (h *PartialHub) Snapshot(tenantID, sessionID uuid.UUID) (string, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	text, ok := h.latest[partialKey(tenantID, sessionID)]
-	return text, ok
+	snap, ok := h.latest[partialKey(tenantID, sessionID)]
+	return snap.text, ok
+}
+
+// CommitMessage binds the session's live assistant text to the assistant.message
+// boundary that just committed it. It is the producer's notification (the run's
+// commit path): from this moment the text is the committed message, so only a
+// client whose watermark already covers seq may receive it as a resume
+// replacement. A text that is already gone (the model stream's end cleared it
+// first) is not re-created: the committed event is the truth for every client.
+func (h *PartialHub) CommitMessage(tenantID, sessionID uuid.UUID, seq int64) {
+	if seq <= 0 {
+		return
+	}
+	h.mu.Lock()
+	key := partialKey(tenantID, sessionID)
+	if snap, ok := h.latest[key]; ok && seq > snap.committed {
+		snap.committed = seq
+		h.latest[key] = snap
+		h.tickLocked(key)
+	}
+	h.mu.Unlock()
 }
 
 // ClearSnapshot drops the session's resume snapshot. The model stream's end
 // calls it: a finished turn is not a live preview, and a reconnect after it
-// must not paint the old text as one.
+// must not paint the old text as one. The generation entry is removed with the
+// text: the pair is the session's whole partial state, so keeping the counter
+// alive per session would be the leak this path exists to prevent. A stale
+// reader that sampled the old value then sees 0 ("no generation"), which never
+// matches a live entry.
 func (h *PartialHub) ClearSnapshot(tenantID, sessionID uuid.UUID) {
 	h.mu.Lock()
 	key := partialKey(tenantID, sessionID)
 	delete(h.latest, key)
-	h.epoch[key]++
+	delete(h.epoch, key)
+	h.mu.Unlock()
+}
+
+// ReleaseSession drops every bit of a session's partial state: the live text,
+// the generation entry and the subscriber registry. The session teardown path
+// (archive/delete) calls it, so a long-lived hub does not accumulate one entry
+// per session ever seen.
+func (h *PartialHub) ReleaseSession(tenantID, sessionID uuid.UUID) {
+	h.mu.Lock()
+	key := partialKey(tenantID, sessionID)
+	delete(h.latest, key)
+	delete(h.epoch, key)
+	delete(h.subs, key)
 	h.mu.Unlock()
 }
 
@@ -590,17 +660,33 @@ func (h *PartialHub) SubscribeResume(tenantID, sessionID uuid.UUID) (<-chan Part
 	return h.subscribe(tenantID, sessionID, true)
 }
 
-// SubscribeResumeIf is SubscribeResume gated on the source generation: the
-// snapshot is served only if the session's epoch is still the one the caller
-// read together with the watermark. A publish in between means the snapshot
-// would carry text committed after the watermark, so the caller gets a
-// live-only subscription and reconstructs from the committed event stream.
+// SubscribeResumeIf is SubscribeResume gated on the source generation only. It
+// is the epoch-only path for a caller with no committed watermark; the SSE
+// resume uses SubscribeResumeAt, which also binds the text to its committed
+// boundary.
 func (h *PartialHub) SubscribeResumeIf(tenantID, sessionID uuid.UUID, epoch uint64) (<-chan Partial, func()) {
 	return h.subscribeEpoch(tenantID, sessionID, epoch)
 }
 
-// Epoch returns the session's snapshot generation, incremented on every
-// assistant frame that changes the resume text.
+// SubscribeResumeAt is SubscribeResume gated on the complete resume pair the
+// SSE handler fixed before writing its committed backlog: the process
+// generation and the committed watermark.
+//
+// A text replacement is served only when the generation is still the sampled
+// one AND the text has been committed at a seq at or below the watermark. A
+// live (uncommitted) text, or one whose boundary is newer than the watermark,
+// is delivered as an empty replacement instead: the client clears its stale
+// draft and the boundary event replays the body. This is the pairing contract:
+// no replacement partial snapshot may carry text unless every boundary event it
+// was built on is already committed through the client's watermark.
+func (h *PartialHub) SubscribeResumeAt(tenantID, sessionID uuid.UUID, watermark int64, epoch uint64) (<-chan Partial, func()) {
+	return h.subscribeAt(tenantID, sessionID, watermark, epoch)
+}
+
+// Epoch returns the session's snapshot generation. It advances on every
+// assistant frame that changes the resume text and on every committed message
+// boundary (CommitMessage), so a watermark sampled with the generation can
+// never be paired with a snapshot that a later boundary already superseded.
 func (h *PartialHub) Epoch(tenantID, sessionID uuid.UUID) uint64 {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -638,12 +724,12 @@ func (h *PartialHub) subscribe(tenantID, sessionID uuid.UUID, resume bool) (<-ch
 		// rewrite must reach the reconnecting client as an empty replacement,
 		// or its earlier draft survives the reconnect and the next suffix
 		// appends to it.
-		if snapshot, ok := h.latest[key]; ok {
+		if snap, ok := h.latest[key]; ok {
 			// Delivered into the subscriber's bounded channel while still
 			// holding the lock: no Publish can interleave between the
 			// registration and this frame, so the snapshot is always the
 			// channel's first entry.
-			sub.ch <- Partial{Type: PartialAssistantDelta, Delta: snapshot, Replace: true, At: h.now()}
+			sub.ch <- Partial{Type: PartialAssistantDelta, Delta: snap.text, Replace: true, At: h.now()}
 		}
 	}
 	h.mu.Unlock()
@@ -661,12 +747,39 @@ func (h *PartialHub) subscribeEpoch(tenantID, sessionID uuid.UUID, epoch uint64)
 		h.subs[key] = make(map[*partialSub]struct{})
 	}
 	h.subs[key][sub] = struct{}{}
-	if snapshot, ok := h.latest[key]; ok && h.epoch[key] == epoch {
+	if snap, ok := h.latest[key]; ok && h.epoch[key] == epoch {
 		// Delivered into the subscriber's bounded channel while still
 		// holding the lock: no Publish can interleave between the
 		// registration and this frame, so the snapshot is always the
 		// channel's first entry.
-		sub.ch <- Partial{Type: PartialAssistantDelta, Delta: snapshot, Replace: true, At: h.now()}
+		sub.ch <- Partial{Type: PartialAssistantDelta, Delta: snap.text, Replace: true, At: h.now()}
+	}
+	h.mu.Unlock()
+	return sub.ch, func() { h.removeSubscriber(key, sub) }
+}
+
+// subscribeAt is subscribe with the snapshot gated on both the generation and
+// the committed watermark (see SubscribeResumeAt).
+func (h *PartialHub) subscribeAt(tenantID, sessionID uuid.UUID, watermark int64, epoch uint64) (<-chan Partial, func()) {
+	sub := &partialSub{ch: make(chan Partial, partialBuffer)}
+	key := partialKey(tenantID, sessionID)
+	h.mu.Lock()
+	if h.subs[key] == nil {
+		h.subs[key] = make(map[*partialSub]struct{})
+	}
+	h.subs[key][sub] = struct{}{}
+	if snap, ok := h.latest[key]; ok && h.epoch[key] == epoch {
+		frame := Partial{Type: PartialAssistantDelta, Replace: true, At: h.now()}
+		// Text is served only when the message it belongs to is committed at
+		// or below the watermark: every boundary event the snapshot was built
+		// on is then already through the client's cursor. An uncommitted draft
+		// (or one whose boundary is newer than the watermark) is answered with
+		// an id-less empty replacement instead, so the client clears its stale
+		// draft and lets the boundary event replay the body.
+		if snap.committed != 0 && snap.committed <= watermark {
+			frame.Delta = snap.text
+		}
+		sub.ch <- frame
 	}
 	h.mu.Unlock()
 	return sub.ch, func() { h.removeSubscriber(key, sub) }
@@ -681,6 +794,15 @@ func (h *PartialHub) Stats() (published, dropped int64, subscribers int) {
 	}
 	h.mu.Unlock()
 	return h.published.Load(), h.dropped.Load(), subs
+}
+
+// sessionEntries reports how many sessions still hold partial state (a resume
+// text and/or a generation entry). It is the teardown probe the tests use;
+// production code never inspects it.
+func (h *PartialHub) sessionEntries() (texts, generations int) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.latest), len(h.epoch)
 }
 
 // PartialMCPProgress is the Partial.Type of a server progress frame. It is a

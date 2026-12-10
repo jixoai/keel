@@ -28,10 +28,14 @@ type PartialSource interface {
 	// closed by the source when it stops; a slow consumer drops frames instead
 	// of blocking the producer (the source owns the back-pressure policy).
 	SubscribePartials(tenantID, sessionID uuid.UUID) (<-chan PartialFrame, func())
-	// SubscribePartialsIf is SubscribePartials gated on the caller's observed
-	// snapshot generation: a live-only subscription is returned when the
-	// generation has moved on.
-	SubscribePartialsIf(tenantID, sessionID uuid.UUID, epoch uint64) (<-chan PartialFrame, func())
+	// SubscribePartialsAt is SubscribePartials gated on the resume pair the
+	// caller fixed before writing its committed backlog: the committed
+	// watermark and the source's snapshot generation. The source serves the
+	// snapshot text only while the generation is unchanged and the text's own
+	// boundary is committed at or below the watermark; otherwise it answers
+	// with an id-less empty replacement (or live-only) so a client is never
+	// seeded with text that its committed cursor cannot account for.
+	SubscribePartialsAt(tenantID, sessionID uuid.UUID, watermark int64, epoch uint64) (<-chan PartialFrame, func())
 	// Epoch returns the source's current snapshot generation.
 	Epoch(tenantID, sessionID uuid.UUID) uint64
 }
