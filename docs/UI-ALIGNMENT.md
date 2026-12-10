@@ -107,6 +107,17 @@ import { fieldHeight, fieldHeightProp, touchStyle } from "./books/common";
 `fieldHeight()` 返回 34（桌面）/ 44（≤767），`fieldHeightProp()` 返回 `undefined`（桌面）
 / 44（触屏），`touchStyle()` 返回同样的高度样式。页面不得手写 `height: 44`。
 
+kit 侧的 helper（`web/src/ui/kit/components/styles.tsx`，change `keel-ui-hygiene`）
+是触屏下限的唯一入口，页面把“是不是手机”作为布尔传给它们，不自己比较窗口宽度：
+
+```tsx
+import { touchHeightProp, touchStyle, touchTargetStyle } from "../ui/kit";
+
+<Input size="field" height={touchHeightProp(isCompact())} />
+<Button style={touchStyle(isCompact())} />
+<IconButton icon="plus" label="新建会话" style={touchTargetStyle(isCompact())} />
+```
+
 ## 5. Dense 例外
 
 `sm` / `default` / `lg` 只用于 dense chrome：菜单行、命令面板、图标按钮、表格工具条、
@@ -168,3 +179,28 @@ node scripts/ui-alignment.mjs --web web
    centerY 差 0、高度差 ≤1px，1280 与 390 各一次。
 9. 跑 `node scripts/ui-alignment.mjs --self-test` 与 `--web web`，并跑相关
    `nsh test`（headless / `--target tui`；几何用例再跑 `--target web`）。
+
+## 8. 尺寸卫生门（issue #142）
+
+字段对齐之外，页面还不得自带尺寸数字。两道 Node 门禁（change
+`keel-ui-sizing`，CI 的 `kit hygiene lint` 步骤与 `scripts/kit-gate.sh` 都跑）：
+
+```bash
+node scripts/kit-size-lint.mjs --self-test && node scripts/kit-size-lint.mjs --web web
+node scripts/kit-imports.mjs --self-test && node scripts/kit-imports.mjs --web web
+```
+
+- **尺寸**：屏幕只读令牌或具名角色——`space` 阶梯、`typeScale`、`radius`、
+  `iconSize`、`touchTarget`、`rowHeight`、`bandHeight`、`column`、`box`、`overlay`、
+  `overlayHeight`；断点是一个具名常量（`isMobile()`、`MODELS_COMPACT_MAX_WINDOW_PX`），
+  不在 JSX 里比较窗口宽度。**没有数值白名单**：`width: 720` 与
+  `maxHeight={720}`（对象字面量和 JSX 数字 prop 都算）一律失败，因为同一个数字既可能
+  是 `overlay.form` 的值，也可能是被复制的债；只有**名字**能区分两者。
+  `0`/`1`（grow/shrink、结构零）与字符串（`"100%"`）不是量级。
+- **唯一例外**是 `Skeleton`：占位条模拟被替换文字的形状，它的 `width`/`height`
+  是内容的替身，不是页面选的盒子。例外写在这里，不在门禁里开一组数字。
+- **圆角几何**：非零、非胶囊的 `borderRadius` 必须和 `borderCurve: "continuous"`
+  在**同一个 style 对象**里（kit 用 `corners()`，屏幕直接写该属性或 spread
+  `corners()`）。注释里的 `borderCurve` 不算；胶囊（`radius.pill`/9999）本来就是
+  圆，不需要曲面。kit 与 screens 同一规则。
+- `kit-size: allow-<rule> <理由>` 是唯一的行内豁免，理由必填。

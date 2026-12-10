@@ -44,9 +44,14 @@ import {
   font,
   lineHeight,
   radius,
+  rowHeight,
   space,
   typeScale,
   weight,
+  column,
+  corners,
+  overlayHeight,
+  box,
 } from "../../ui/kit";
 import { Icon } from "../../ui/icons";
 import { store } from "../../data/store";
@@ -88,7 +93,7 @@ import {
   isMobile,
   isNarrow,
   navigateAfterDialogClose,
-  touchStyle,
+  touchStyle, BOOK_PAPER_MAX_WIDTH_PX,
 } from "./common";
 import { BackToIndex } from "./shell";
 import { PersonaEditor } from "./persona-editor";
@@ -454,7 +459,7 @@ function BotsTable(props: { rows: BotView[] }) {
               <PressRow
                 accessibilityLabel={t("identity.bots.open", { name: bot().name })}
                 onPress={() => store.openBot(bot().botId)}
-                style={{ borderBottomWidth: 0, minHeight: 44, marginHorizontal: -space.lg, paddingHorizontal: space.lg }}
+                style={{ borderBottomWidth: 0, marginHorizontal: -space.lg, paddingHorizontal: space.lg, ...touchStyle() }}
               >
                 <BookAvatar name={bot().name} />
                 <View style={{ flexDirection: "column", minWidth: 0 }}>
@@ -517,11 +522,11 @@ function BotsCards(props: { rows: BotView[] }) {
               alignItems: "stretch",
               gap: space.xs,
               padding: space.md,
-              borderRadius: radius.md,
+              borderRadius: radius.md, ...corners(),
               borderWidth: 1,
               borderColor: color.border,
               borderBottomWidth: 1,
-              minHeight: 64,
+              minHeight: rowHeight.tall,
             }}
           >
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
@@ -677,7 +682,7 @@ export function BotPage(props: { botId: string }) {
           <View
             style={{
               width: "100%",
-              maxWidth: 1040,
+              maxWidth: BOOK_PAPER_MAX_WIDTH_PX,
               alignSelf: "center",
               paddingHorizontal: isMobile() ? space.lg : space["2xl"],
               paddingTop: space.lg,
@@ -763,7 +768,7 @@ export function BotPage(props: { botId: string }) {
           </View>
         </ScrollArea>
         <If when={!isMobile() && bot() !== null && !failed() && botAccess.botChanges().length > 0}>
-          <View style={{ width: "100%", maxWidth: 1040, alignSelf: "center", paddingHorizontal: space["2xl"] }}>
+          <View style={{ width: "100%", maxWidth: BOOK_PAPER_MAX_WIDTH_PX, alignSelf: "center", paddingHorizontal: space["2xl"] }}>
             <BotSignoff />
           </View>
         </If>
@@ -789,7 +794,7 @@ function BotSummary(props: { botId: string }) {
           flexDirection: "column",
           gap: space.xs,
           padding: space.md,
-          borderRadius: radius.md,
+          borderRadius: radius.md, ...corners(),
           borderWidth: 1,
           borderColor: color.border,
           backgroundColor: color.hoverFaint,
@@ -870,7 +875,7 @@ function BotMobileBar(props: { canManage: boolean; tryReason: string }) {
             accessibilityLabel={t("identity.bots.action.tryLabel")}
             disabled={props.tryReason !== ""}
             onPress={openBotTry}
-            style={{ flex: 1, height: 44 }}
+            style={[touchStyle(), { flex: 1 }]}
           />
         }
       >
@@ -882,7 +887,7 @@ function BotMobileBar(props: { canManage: boolean; tryReason: string }) {
           accessibilityLabel={t("identity.bots.action.tryLabel")}
           disabled={props.tryReason !== ""}
           onPress={openBotTry}
-          style={{ flex: 1, height: 44 }}
+          style={[touchStyle(), { flex: 1 }]}
         />
         <Button
           size="lg"
@@ -894,7 +899,7 @@ function BotMobileBar(props: { canManage: boolean; tryReason: string }) {
             botConfirmHigh.set({});
             botLedgerOpen.set(true);
           }}
-          style={{ flex: 1, height: 44 }}
+          style={[touchStyle(), { flex: 1 }]}
         />
       </If>
     </View>
@@ -912,7 +917,7 @@ function BotIdentitySection() {
   const canBind = () => can("bot.bind", { archived: bot()?.archived === true });
   return (
     <View testID="bot-identity" style={{ flexDirection: "column", gap: space.lg }}>
-      <View style={{ flexDirection: "column", gap: space.sm, maxWidth: 720 }}>
+      <View style={{ flexDirection: "column", gap: space.sm, maxWidth: column.prosePanel }}>
         <FactLine label={t("identity.bots.identity.owner")} value={account()?.displayName || account()?.username || bot()?.accountId || t("identity.bots.value.unread")} />
         <FactLine label={t("identity.bots.identity.accountKind")} value={accountKindLabel(account()?.kind)} />
         <FactLine label={t("identity.bots.identity.persona")} value={role()?.name ?? (botAccess.profilesError() ? t("identity.bots.identity.personaUnread") : t("identity.bots.value.unread"))} />
@@ -928,7 +933,7 @@ function BotIdentitySection() {
         />
       </If>
       <If when={role()?.instruction}>
-        <View style={{ flexDirection: "column", gap: space.xs, maxWidth: 720 }}>
+        <View style={{ flexDirection: "column", gap: space.xs, maxWidth: column.prosePanel }}>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.identity.personaNote")}</Text>
           <Text style={{ fontSize: typeScale.base, lineHeight: Math.round(typeScale.base * lineHeight.normal), color: color.foreground }}>
             {role()?.instruction}
@@ -1004,7 +1009,7 @@ function BotWorkSection() {
     return rows;
   };
   return (
-    <View testID="bot-work" style={{ flexDirection: "column", gap: space.lg, maxWidth: 760 }}>
+    <View testID="bot-work" style={{ flexDirection: "column", gap: space.lg, maxWidth: column.panel }}>
       <View style={{ flexDirection: "column", gap: space.xs }}>
         <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>{t("identity.bots.column.kind")}</Text>
         <Select
@@ -1141,7 +1146,7 @@ function BotCapabilitiesSection() {
       </If>
       <If when={rows().length > 0}>
         <If when={!isMobile()} else={<BotCapabilityRowsPhone rows={rows()} canManage={canManage()} />}>
-          <View style={{ flexDirection: "column", maxWidth: 820 }}>
+          <View style={{ flexDirection: "column", maxWidth: column.matrix }}>
             <View
               style={{
                 flexDirection: "row",
@@ -1153,17 +1158,17 @@ function BotCapabilitiesSection() {
               }}
             >
               <Text style={{ flex: 1, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.capability")}</Text>
-              <Text style={{ width: 64, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.risk")}</Text>
-              <Text style={{ width: 132, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.accountScope")}</Text>
-              <Text style={{ width: 138, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.botGrant")}</Text>
-              <Text style={{ width: 104, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.effective")}</Text>
+              <Text style={{ width: column.idWide, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.risk")}</Text>
+              <Text style={{ width: column.scope, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.accountScope")}</Text>
+              <Text style={{ width: column.botGrant, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.botGrant")}</Text>
+              <Text style={{ width: column.grant, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.effective")}</Text>
             </View>
             <Each of={rows()} key={(row) => row.key}>
               {(row) => <BotCapabilityRow row={row()} canManage={canManage()} />}
             </Each>
           </View>
         </If>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap", maxWidth: 820 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap", maxWidth: column.matrix }}>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
             {t("identity.bots.capabilities.rowCount", { count: rows().length })}
           </Text>
@@ -1217,7 +1222,7 @@ function BotCapabilityRow(props: { row: BotOption; canManage: boolean }) {
         flexDirection: "row",
         alignItems: "center",
         gap: space.md,
-        minHeight: 44,
+        minHeight: rowHeight.base,
         borderTopWidth: 1,
         borderTopColor: color.border,
         backgroundColor: changed() ? alpha(color.warning, 0.06) : undefined,
@@ -1240,13 +1245,13 @@ function BotCapabilityRow(props: { row: BotOption; canManage: boolean }) {
           {row().unknown ? t("identity.bots.grant.unknownTag", { key: row().key }) : row().key}
         </Text>
       </View>
-      <View style={{ width: 64 }}>
+      <View style={{ width: column.idWide }}>
         <RiskBadge risk={row().risk} />
       </View>
-      <Text style={{ width: 132, fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
+      <Text style={{ width: column.scope, fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
         {accountScopeText(row())}
       </Text>
-      <View style={{ width: 138 }}>
+      <View style={{ width: column.botGrant }}>
         <If when={props.canManage} else={<Badge variant="outline" label={row().allowed ? t("identity.bots.grant.allow") : t("identity.bots.grant.narrow")} />}>
           <Select
             testID={`bot-harness-${row().key}`}
@@ -1261,7 +1266,7 @@ function BotCapabilityRow(props: { row: BotOption; canManage: boolean }) {
           />
         </If>
       </View>
-      <View style={{ width: 104 }}>{effectiveBadge(row())}</View>
+      <View style={{ width: column.grant }}>{effectiveBadge(row())}</View>
     </View>
   );
 }
@@ -1303,7 +1308,7 @@ function BotCapabilityRowsPhone(props: { rows: BotOption[]; canManage: boolean }
               {effectiveBadge(row())}
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-              <Text style={{ width: 64, fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.botGrant")}</Text>
+              <Text style={{ width: column.idWide, fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.botGrant")}</Text>
               <View style={{ flex: 1 }}>
                 <If when={props.canManage} else={<Badge variant="outline" label={row().allowed ? t("identity.bots.grant.allow") : t("identity.bots.grant.narrow")} />}>
                   <Select
@@ -1332,11 +1337,11 @@ function BotChanges() {
   const changes = () => botAccess.botChanges();
   return (
     <If when={changes().length > 0}>
-      <View testID="bot-changes" style={{ flexDirection: "column", gap: space.sm, maxWidth: 820 }}>
+      <View testID="bot-changes" style={{ flexDirection: "column", gap: space.sm, maxWidth: column.matrix }}>
         <BandHead num="—" title={t("identity.bots.changes.title")} right={<Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.changes.subtitle")}</Text>} />
         <Each of={changes()} key={(change) => `${change.field}-${change.key ?? ""}`}>
           {(change) => (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 36, borderTopWidth: 1, borderTopColor: color.border }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: box.row, borderTopWidth: 1, borderTopColor: color.border }}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: typeScale.base, color: color.foreground }}>
                   {change().label}
@@ -1431,7 +1436,7 @@ function BotKeysSection(props: { botId: string }) {
   const active = () => keys().filter((key) => !key.revokedAt);
   const revoked = () => keys().filter((key) => key.revokedAt);
   return (
-    <View testID="bot-keys" style={{ flexDirection: "column", gap: space.md, maxWidth: 820 }}>
+    <View testID="bot-keys" style={{ flexDirection: "column", gap: space.md, maxWidth: column.matrix }}>
       <If
         when={manage()}
         else={
@@ -1514,7 +1519,7 @@ function BotKeyRow(props: { keyView: BotKeyView; botId: string }) {
         flexDirection: "row",
         alignItems: "center",
         gap: space.md,
-        minHeight: 52,
+        minHeight: rowHeight.index,
         borderTopWidth: 1,
         borderTopColor: color.border,
         opacity: revoked() ? 0.6 : 1,
@@ -1553,7 +1558,7 @@ function BotKeyRow(props: { keyView: BotKeyView; botId: string }) {
 
 function BotSessionsSection() {
   return (
-    <View testID="bot-sessions" style={{ flexDirection: "column", gap: space.md, maxWidth: 720 }}>
+    <View testID="bot-sessions" style={{ flexDirection: "column", gap: space.md, maxWidth: column.prosePanel }}>
       <PageUnavailable
         icon="message"
         title={t("identity.bots.sessions.title")}
@@ -1712,7 +1717,7 @@ function BotLedgerSheet() {
       testID="bot-ledger-sheet"
       open={botLedgerOpen()}
       side={isMobile() ? "bottom" : "right"}
-      style={isMobile() ? { height: 560, maxHeight: "88%" } : undefined}
+      style={isMobile() ? { height: overlayHeight.create, maxHeight: "88%" } : undefined}
       title={`确认 ${changes().length} 项变更`}
       description="登记前核对：这次变更会影响这个 Bot 的下一次会话。"
       onOpenChange={(event) => {
@@ -1748,7 +1753,7 @@ function BotLedgerSheet() {
           </Text>
           <Each of={changes()} key={(change) => `${change.field}-${change.key ?? ""}`}>
             {(change) => (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 38, borderTopWidth: 1, borderTopColor: color.border }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: rowHeight.line, borderTopWidth: 1, borderTopColor: color.border }}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={{ fontSize: typeScale.base, color: color.foreground }}>{change().label}</Text>
                   <If when={change().key}>
@@ -1779,7 +1784,7 @@ function BotLedgerSheet() {
                 checked={botConfirmHigh()[change().key ?? ""] === true}
                 onChange={(checked) => botConfirmHigh.update((map) => ({ ...map, [change().key ?? ""]: checked }))}
                 label={`我确认「${change().label}」的「${change().to}」（高危）`}
-                style={isMobile() ? { minHeight: 44 } : undefined}
+                style={touchStyle()}
               />
             )}
           </Each>

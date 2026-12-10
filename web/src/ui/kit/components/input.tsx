@@ -76,6 +76,7 @@ export function Input(props: {
           height: props.height ?? controlHeight(size()),
           minWidth: 0,
           borderRadius: controlRadius(size()),
+          borderCurve: "continuous",
           paddingHorizontal: controlPadding(size()),
           fontSize: typeScale.base,
           color: color.foreground,

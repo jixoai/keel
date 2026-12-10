@@ -136,6 +136,7 @@ export function Badge(props: {
           height: 20,
           paddingHorizontal: space.sm,
           borderRadius: radius.pill,
+          borderCurve: "continuous",
           backgroundColor: tint().face,
           borderWidth: 1,
           borderColor: tint().border,

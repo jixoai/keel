@@ -22,7 +22,7 @@ import {
   space,
   typeScale,
   weight,
-} from "../../ui/kit";
+  column,} from "../../ui/kit";
 import {
   boardClock,
   boardEventRefLabel,
@@ -108,7 +108,7 @@ function TargetRow(props: { target: BoardSyncTargetView }) {
     return parts.join(" · ");
   };
   return (
-    <View style={{ flexDirection: "column", gap: 2 }}>
+    <View style={{ flexDirection: "column", gap: space.xxs }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minWidth: 0 }}>
         <Text
           style={{
@@ -129,7 +129,7 @@ function TargetRow(props: { target: BoardSyncTargetView }) {
             label={`#${props.target.root}`}
             accessibilityLabel={`打开任务 #${props.target.root}`}
             onPress={() => store.openBoardTask(props.target.root!)}
-            style={isMobile() ? { minHeight: 44 } : undefined}
+            style={touchStyle()}
           />
         </If>
         <Badge variant={status().variant} label={status().label} />
@@ -151,7 +151,7 @@ function credentialBadge(entry: BoardSyncEntryView, data: BoardSyncData) {
 
 function Metric(props: { label: string; value: string; tone?: string; testID?: string }) {
   return (
-    <View style={{ flexDirection: "column", gap: 2, minWidth: 96, maxWidth: "100%", flexShrink: 1 }}>
+    <View style={{ flexDirection: "column", gap: space.xxs, minWidth: column.metric, maxWidth: "100%", flexShrink: 1 }}>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{props.label}</Text>
       <Text
         testID={props.testID}
@@ -319,7 +319,7 @@ function EntryCard(props: { entry: BoardSyncEntryView; data: BoardSyncData }) {
         </Text>
       </If>
       <If when={(props.entry.routes ?? []).length > 0}>
-        <View style={{ flexDirection: "column", gap: 2 }}>
+        <View style={{ flexDirection: "column", gap: space.xxs }}>
           <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>路由</Text>
           <Each of={props.entry.routes ?? []} key={(route) => `${route.from}-${route.to}`}>
             {(route) => (
@@ -503,7 +503,7 @@ function Failures(props: { failures: BoardSyncFailure[] }) {
               <View
                 style={
                   isMobile()
-                    ? { flexDirection: "column", gap: 2, minWidth: 0 }
+                    ? { flexDirection: "column", gap: space.xxs, minWidth: 0 }
                     : { flexDirection: "row", alignItems: "center", gap: space.sm, flex: 1, minWidth: 0 }
                 }
               >
@@ -594,7 +594,7 @@ function InboxSheet(props: { data: BoardSyncData }) {
           </If>
           <Each of={items()} key={(item) => item.id}>
             {(item) => (
-              <View style={{ flexDirection: "column", gap: 2, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.border }}>
+              <View style={{ flexDirection: "column", gap: space.xxs, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.border }}>
                 <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{boardEventRefLabel(item().dedupe ?? item().id)}</Text>
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
                   死信 · {item().attempts} 次 · {boardProviderErrorLine(item().lastError)}

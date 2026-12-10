@@ -15,7 +15,8 @@
 //   4. Raw colours (hex, rgb()/rgba(), hsl(), oklch()) — colours come from the
 //      kit's tokens (`web/src/ui/kit/tokens.ts`, i.e. web/theme.json). Pass
 //      `--no-colors` to skip this rule; `kit-imports: allow-color` on the line
-//      excuses one occurrence (an icon's own bitmap, a test fixture).
+//      excuses one occurrence (a fixture's own bitmap). Harnesses are fixtures and
+// are not scanned.
 //
 // Usage (cwd-independent; the automation calls this shape):
 //   node <repo>/scripts/kit-imports.mjs --web <repo>/web
@@ -87,7 +88,7 @@ function walk(dir, files = []) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       if (!SKIP_DIRS.has(entry.name) && !entry.name.startsWith(".")) walk(full, files);
-    } else if (/\.(ts|tsx)$/.test(entry.name) && !/\.(test|spec)\.tsx?$/.test(entry.name)) {
+    } else if (/\.(ts|tsx)$/.test(entry.name) && !/\.(test|spec)\.tsx?$/.test(entry.name) && !/\.harness\.tsx?$/.test(entry.name) && !/^harness/.test(entry.name)) {
       files.push(full);
     }
   }
@@ -111,6 +112,13 @@ function stripComment(line) {
     if (ch === "/" && line[i + 1] === "/") return line.slice(0, i);
   }
   return line;
+}
+
+/** `line` with comments removed but string literals kept: the colour rule
+ * must see a colour written in a style value and must not see `#146` in an
+ * issue reference or a comment. */
+function withoutComments(line) {
+  return stripComment(line).replace(/\/\*[\s\S]*?\*\//g, " ");
 }
 
 /** The code of `line`: no comment, no string-literal contents — so an
@@ -139,11 +147,14 @@ function codeOnly(line) {
  * `only` limits the run to a set of rule ids (the kit's own scan). */
 function scanFile(file, display, options, only) {
   const violations = [];
-  const lines = fs.readFileSync(file, "utf8").split("\n");
+  // Block comments are blanked with their line breaks kept, so a multi-line
+  // JSDoc's `#146` is prose and line numbers still match the source.
+  const source = fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
+  const lines = source.split("\n");
   for (let index = 0; index < lines.length; index++) {
     const raw = lines[index];
     const code = codeOnly(raw);
-    const text = stripComment(raw);
+    const text = withoutComments(raw);
     for (const rule of RULES) {
       if (only && !only.has(rule.id)) continue;
       if (rule.needed && !rule.needed(options)) continue;

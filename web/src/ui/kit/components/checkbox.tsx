@@ -20,7 +20,7 @@ import { Text, View } from "nsh";
 import { Checkbox as NativeCheckbox } from "nsh/base";
 import { Icon } from "../../icons";
 import { color, radius, space, typeScale } from "../tokens";
-import { glassGroove, glassPrimary } from "./styles";
+import { corners, glassGroove, glassPrimary } from "./styles";
 
 export function Checkbox(props: {
   checked?: boolean;
@@ -46,6 +46,7 @@ export function Checkbox(props: {
         width: 16,
         height: 16,
         borderRadius: radius.xs,
+        borderCurve: "continuous",
         // The checked box is the ink's solid pane; an empty one is a groove
         // cut into the surface (vendor solid-glass, `Grooves`).
         ...(filled() ? glassPrimary() : glassGroove()),
@@ -55,7 +56,7 @@ export function Checkbox(props: {
       indicator={
         <View style={{ width: 16, height: 16, alignItems: "center", justifyContent: "center" }}>
           {props.indeterminate ? (
-            <View style={{ width: 8, height: 2, borderRadius: 1, backgroundColor: color.primaryForeground }} />
+            <View style={{ width: 8, height: 2, borderRadius: 1, ...corners(), backgroundColor: color.primaryForeground }} />
           ) : props.checked ? (
             <Icon name="check" size={11} tint={color.primaryForeground} />
           ) : null}

@@ -63,6 +63,7 @@ export function Tabs(props: {
                   height: 2,
                   bottom: 0,
                   borderRadius: radius.pill,
+                  borderCurve: "continuous",
                   backgroundColor: color.foreground,
                 }
               : {
@@ -70,6 +71,7 @@ export function Tabs(props: {
                   top: 2,
                   bottom: 2,
                   borderRadius: radius.sm,
+                  borderCurve: "continuous",
                 }
         }
         style={{
@@ -80,6 +82,7 @@ export function Tabs(props: {
           rowGap: wrap() ? space.xxs : undefined,
           padding: line() ? 0 : 3,
           borderRadius: line() ? 0 : radius.lg,
+          borderCurve: "continuous",
           ...(line()
             ? { backgroundColor: "transparent", borderBottomWidth: 1, borderBottomColor: color.border }
             : glassTabsTray()),
@@ -126,6 +129,7 @@ export function Tab(props: {
           height: 26,
           paddingHorizontal: space.lg,
           borderRadius: radius.md,
+          borderCurve: "continuous",
         },
         props.style ?? null,
       ]}
@@ -155,6 +159,7 @@ export function Tab(props: {
             bottom: 0,
             height: 2,
             borderRadius: radius.pill,
+            borderCurve: "continuous",
             backgroundColor: color.foreground,
             pointerEvents: "none",
           }}

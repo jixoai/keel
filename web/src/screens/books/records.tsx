@@ -30,6 +30,10 @@ import {
   space,
   typeScale,
   weight,
+  column,
+  corners,
+  overlayHeight,
+  rowHeight,
 } from "../../ui/kit";
 import { Icon } from "../../ui/icons";
 import { store } from "../../data/store";
@@ -163,14 +167,14 @@ function FilterStamp(props: { label: string; testID: string; onPress: () => void
       accessibilityLabel={`筛选：${props.label}`}
       style={{
         flex: 1,
-        minWidth: 120,
+        minWidth: column.label,
         height: BOOK_TOUCH_PX,
         paddingHorizontal: space.md,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
         gap: space.xs,
-        borderRadius: radius.sm,
+        borderRadius: radius.sm, ...corners(),
         borderWidth: 1,
         borderColor: color.fieldEdge,
         backgroundColor: color.field,
@@ -198,7 +202,7 @@ function RecordsFilterSheet() {
       testID="records-filter-sheet"
       open={open() !== null}
       side="bottom"
-      style={{ height: 420 }}
+      style={{ height: overlayHeight.ledger }}
       title={open() === "kind" ? "按事件类型筛选" : "按结果筛选"}
       onOpenChange={(event) => {
         if (!event.open) close();
@@ -407,7 +411,7 @@ function RecordsFilters() {
                 value={identityAccess.recordsKind()}
                 onChange={(value) => identityAccess.setRecordsKind(value ?? "all")}
                 accessibilityLabel="按事件类型筛选"
-                style={{ width: 130 }}
+                style={{ width: column.gauge }}
               />
               <Select
                 testID="records-result"
@@ -421,7 +425,7 @@ function RecordsFilters() {
                 value={identityAccess.recordsResult()}
                 onChange={(value) => identityAccess.setRecordsResult((value as "all" | "ok" | "denied" | "error") ?? "all")}
                 accessibilityLabel="按结果筛选"
-                style={{ width: 120 }}
+                style={{ width: column.label }}
               />
             </>
           }
@@ -445,7 +449,7 @@ function RecordsFilters() {
           accessibilityLabel="搜索操作者或对象"
           size="field"
           height={fieldHeightProp()}
-          style={{ flex: 1, minWidth: 160 }}
+          style={{ flex: 1, minWidth: column.wide }}
         />
       </View>
       <Hairline />
@@ -493,7 +497,7 @@ function RecordsGrid(props: { selectedId: () => string | null; inline: boolean }
                     accessibilityLabel={`打开记录 ${eventText(event())}`}
                     onPress={() => store.openRecord(event().eventId)}
                     selected={props.selectedId() === event().eventId || (props.selectedId() === null && events()[0]?.eventId === event().eventId)}
-                    style={{ borderBottomWidth: 0, minHeight: 44, marginHorizontal: -space.lg, paddingHorizontal: space.lg }}
+                    style={{ borderBottomWidth: 0, marginHorizontal: -space.lg, paddingHorizontal: space.lg, ...touchStyle() }}
                   >
                     <Text
                       style={{
@@ -539,7 +543,7 @@ function RecordsGrid(props: { selectedId: () => string | null; inline: boolean }
         </View>
       </View>
       <If when={props.inline}>
-        <View style={{ width: 330, flexShrink: 0, borderLeftWidth: 1, borderLeftColor: color.border, paddingLeft: space.lg }}>
+        <View style={{ width: column.aside, flexShrink: 0, borderLeftWidth: 1, borderLeftColor: color.border, paddingLeft: space.lg }}>
           <If
             when={selected() !== null}
             else={
@@ -710,7 +714,7 @@ function RecordDetail(props: { event: () => AuditEventView; showActions?: boolea
           label="按操作者筛选"
           accessibilityLabel="按操作者筛选记录"
           onPress={() => identityAccess.recordsQuery.set(event().actorName ?? "")}
-          style={isMobile() ? { minHeight: 44 } : undefined}
+          style={touchStyle()}
         />
       </View>
       </If>
@@ -734,10 +738,10 @@ function RecordsCards() {
               alignItems: "stretch",
               gap: space.xs,
               padding: space.md,
-              borderRadius: radius.md,
+              borderRadius: radius.md, ...corners(),
               borderWidth: 1,
               borderColor: color.border,
-              minHeight: 64,
+              minHeight: rowHeight.tall,
             }}
           >
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
@@ -774,7 +778,7 @@ function RecordSheet(props: { event: () => AuditEventView | null }) {
       testID="record-sheet"
       open={props.event() !== null}
       side={isMobile() || isNarrow() ? "bottom" : "right"}
-      style={isMobile() || isNarrow() ? { height: 460, maxHeight: "80%" } : undefined}
+      style={isMobile() || isNarrow() ? { height: overlayHeight.records, maxHeight: "80%" } : undefined}
       title="记录详情"
       onOpenChange={(event) => {
         if (!event.open) store.openRecord(null);

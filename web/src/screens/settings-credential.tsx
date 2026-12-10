@@ -22,7 +22,7 @@ import {
   Segmented,
   Select,
   type SelectItem,
-} from "../ui/kit";
+  corners,} from "../ui/kit";
 import { color, font, space, typeScale } from "../ui/kit";
 import { FIXED_SECRET_MASK, secretPreviewLabel } from "../data/model-catalog";
 import { fieldHeight, fieldHeightProp } from "./books/common";
@@ -225,7 +225,7 @@ export function CredentialField(props: {
           <View
             testID={`${testID()}-unavailable`}
             style={{
-              borderRadius: space.sm,
+              borderRadius: space.sm, ...corners(),
               borderWidth: 1,
               borderColor: color.border,
               backgroundColor: color.muted,

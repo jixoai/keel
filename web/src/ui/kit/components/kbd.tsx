@@ -30,6 +30,7 @@ export function KbdCap(props: { label: string; style?: StyleProp<ViewStyle> }) {
           alignItems: "center",
           justifyContent: "center",
           borderRadius: radius.xs,
+          borderCurve: "continuous",
           ...glassControl(),
         },
         props.style ?? null,

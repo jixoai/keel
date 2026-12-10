@@ -33,7 +33,8 @@ import { cleanup, effect, type JSX, List, type ListRef, platform, signal, Text, 
 import type { CommandInvocationView, ConversationView, DecisionView, QueueItemView, ScrollState, TurnView } from "../data/contract";
 import { store } from "../data/store";
 import { localizeDecision } from "../data/commands";
-import { alpha, Badge, color, ComposerDock, ConversationColumn, row, Skeleton, space, typeScale, zIndex } from "../ui/kit";
+import { alpha, Badge, color, ComposerDock, ConversationColumn, row, Skeleton, space, typeScale, zIndex,
+  box,} from "../ui/kit";
 import { ApprovalCard, EmptyConversation, GuideWaitingRow, OfflineBanner, TurnErrorBanner, TurnRow } from "./messages";
 import { CommandInvocationRow } from "./command-invocation";
 import { Composer, prefillComposer } from "./composer";
@@ -284,7 +285,7 @@ function ConversationTopCollar() {
       {TOP_VEIL_ALPHAS.map((value, index) => (
         <View
           testID={index === 0 ? "conversation-top-collar-edge" : undefined}
-          style={{ height: 2, backgroundColor: alpha(color.background, value) }}
+          style={{ height: box.bar, backgroundColor: alpha(color.background, value) }}
         />
       ))}
     </View>

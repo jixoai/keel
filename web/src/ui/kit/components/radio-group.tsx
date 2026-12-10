@@ -69,6 +69,7 @@ export function RadioGroup(props: {
                   width: 16,
                   height: 16,
                   borderRadius: radius.pill,
+                  borderCurve: "continuous",
                   // Checked is the ink's solid pane and a light dot; an empty
                   // one is a groove in the surface (vendor `Grooves`).
                   ...(checked() ? glassPrimary() : glassGroove()),
@@ -82,6 +83,7 @@ export function RadioGroup(props: {
                       width: 6,
                       height: 6,
                       borderRadius: radius.pill,
+                      borderCurve: "continuous",
                       backgroundColor: color.primaryForeground,
                       boxShadow: `inset 0 1px 0 ${color.primaryRim}`,
                     }}

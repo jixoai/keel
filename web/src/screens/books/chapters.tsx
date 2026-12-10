@@ -7,7 +7,8 @@
 // chapter gates on its own capability, so a deep link to a page the account
 // may not read renders the four-part permission page instead of a blank shell.
 import { Text, View } from "nsh";
-import { Button, EmptyContent, color, lineHeight, space, typeScale } from "../../ui/kit";
+import { Button, EmptyContent, color, lineHeight, space, typeScale,
+  column,} from "../../ui/kit";
 import { store } from "../../data/store";
 import { canAny } from "../../data/permissions";
 import { PagePermission, PageUnavailable, touchStyle } from "./common";
@@ -98,7 +99,7 @@ function NotBoard() {
 
 function Fallback() {
   return (
-    <Paper maxWidth={720}>
+    <Paper maxWidth={column.prosePanel}>
       <View style={{ flex: 1, minHeight: 0, alignItems: "center", justifyContent: "center" }}>
         <PageUnavailable
           icon="layers"

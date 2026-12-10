@@ -23,7 +23,7 @@ import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Text, View } from "nsh";
 import { Icon, type IconName } from "../../icons";
 import { alpha, color, lineHeight, radius, space, typeScale, weight } from "../tokens";
-import { glassPanel } from "./styles";
+import { corners, glassPanel } from "./styles";
 
 export type AlertVariant = "default" | "destructive";
 
@@ -34,8 +34,9 @@ const alertFace = (variant: AlertVariant): StyleProp<ViewStyle> =>
         borderWidth: 1,
         borderColor: alpha(color.destructive, 0.3),
         boxShadow: `inset 0 1px 0 ${alpha(color.destructive, 0.3)}`,
+        ...corners(),
       }
-    : { ...glassPanel(), borderRadius: radius.lg };
+    : { ...glassPanel(), borderRadius: radius.lg, ...corners() };
 
 export function Alert(props: {
   variant?: AlertVariant;
@@ -61,6 +62,7 @@ export function Alert(props: {
           gap: space.md,
           padding: space.lg,
           borderRadius: radius.lg,
+          borderCurve: "continuous",
         },
         alertFace(props.variant ?? "default"),
         props.style ?? null,

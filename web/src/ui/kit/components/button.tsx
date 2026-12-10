@@ -145,6 +145,7 @@ export function Button(props: {
           minWidth: square() ? dimension() : undefined,
           paddingHorizontal: square() ? space.none : controlPadding(size() as ControlSize),
           borderRadius: controlRadius(square() ? "default" : (size() as ControlSize)),
+          borderCurve: "continuous",
         },
         feedback.transition(),
         variant() === "link" ? { backgroundColor: "transparent" } : null,

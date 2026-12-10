@@ -1,0 +1,48 @@
+# Lint proof — the rule, not the debt
+#
+# Reproduce:
+#   node scripts/kit-size-lint.mjs --self-test && node scripts/kit-size-lint.mjs --web web
+#   node scripts/kit-imports.mjs --self-test && node scripts/kit-imports.mjs --web web
+
+## Self-tests (negative controls)
+kit-size-lint: self-test PASS — debt-copy, JSX-prop, touch-literal, comment-curve and screen-corner fixtures fail; a token-only fixture passes
+kit-imports: self-test PASS — the violating fixture exits 1 with 6 violation(s) (legacy-primitives, layout-primitive, shell-magic-width, raw-color), the clean fixture exits 0
+
+## origin/main vs this branch
+kit-size-lint:  393 violation(s) in web/src/screens and web/App.tsx  →  kit-size-lint: clean — web/src/screens and web/App.tsx write no one-off sizes
+kit-imports:  2 violation(s) in web/src/screens, web/App.tsx and web/src/ui/kit  →  kit-imports: clean — web/src/screens and web/App.tsx import only the kit, write no shell widths and no raw colours; the kit itself writes no raw colour either
+
+## origin/main size violations by rule
+   184 one-off-dimension
+   117 rounded-without-curve
+    48 touch-literal
+    33 off-ladder-gap
+     9 raw-radius
+     1 raw-font-size
+     1 raw-window-width
+
+## The review's plant: a new screen copying today's debt
+### width 820 / maxWidth 1040 / height 760 / minHeight 150 / width 280 / height 64 / maxWidth 880 / minWidth 96
+web/src/screens/zz-debt-copy.tsx:4 one-off-dimension width: 820 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-debt-copy.tsx:4 one-off-dimension maxWidth: 1040 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-debt-copy.tsx:4 one-off-dimension height: 760 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-debt-copy.tsx:4 one-off-dimension minHeight: 150 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-debt-copy.tsx:5 one-off-dimension width: 280 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-debt-copy.tsx:5 one-off-dimension height: 64 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-debt-copy.tsx:5 one-off-dimension maxWidth: 880 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-debt-copy.tsx:5 one-off-dimension minWidth: 96 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+kit-size-lint: 8 violation(s) in web/src/screens and web/App.tsx
+exit=1
+
+## After removal (exit 0)
+kit-size-lint: clean — web/src/screens and web/App.tsx write no one-off sizes  (exit 0)
+kit-imports: clean — web/src/screens and web/App.tsx import only the kit, write no shell widths and no raw colours; the kit itself writes no raw colour either  (exit 0)
+
+## The compare is proven (review's displacement test)
+# every measured box moved +40x/+25y in a copy of the after report, and one box removed:
+#   REGRESSION ... moved 102,181 → 142,206      (x and y are both checked)
+#   REGRESSION 1280x900 settings/settings-content-card: missing after the change
+#   ui-hygiene: compare FAIL — 213 regression(s)   (exit 1)
+#
+# The real before/after compare:
+#   ui-hygiene: compare PASS — no box moved past 2px, no press target shrank, no overflow grew

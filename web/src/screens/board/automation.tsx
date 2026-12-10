@@ -100,7 +100,7 @@ function WatcherRow(props: { watcher: BoardWatcherView }) {
         borderBottomColor: color.border,
       }}
     >
-      <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: 3 }}>
+      <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.dense }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
           <Text style={{ fontFamily: font.mono, fontSize: typeScale.base, color: color.foreground }}>{props.watcher.id}</Text>
           <Badge variant={props.watcher.enabled ? "success" : "secondary"} label={props.watcher.enabled ? "启用" : "已停用"} />
@@ -156,7 +156,7 @@ function WatcherRow(props: { watcher: BoardWatcherView }) {
           disabled={busy()}
           accessibilityLabel={`${props.watcher.enabled ? "停用" : "启用"} ${props.watcher.id}`}
           onChange={(checked) => void boardStore.setWatcherEnabled(props.watcher.id, checked)}
-          style={isMobile() ? { minHeight: 44 } : undefined}
+          style={touchStyle()}
         />
       </View>
     </View>
@@ -181,7 +181,7 @@ function ScheduleRow(props: { schedule: BoardScheduleView }) {
         borderBottomColor: color.border,
       }}
     >
-      <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: 3 }}>
+      <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.dense }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
           <Text style={{ fontFamily: font.mono, fontSize: typeScale.base, color: color.foreground }}>{props.schedule.id}</Text>
           <Badge
@@ -237,7 +237,7 @@ function ScheduleRow(props: { schedule: BoardScheduleView }) {
           disabled={busy() || revoked() || !canSwitch()}
           accessibilityLabel={`${props.schedule.status === "disabled" ? "继续" : "暂停"} ${props.schedule.id}`}
           onChange={(checked) => void boardStore.setScheduleEnabled(props.schedule.id, checked)}
-          style={isMobile() ? { minHeight: 44 } : undefined}
+          style={touchStyle()}
         />
       </View>
     </View>
@@ -275,7 +275,7 @@ function WatcherSheet() {
           </If>
           <Each of={deliveries()} key={(delivery) => `${delivery.event}-${delivery.state}`}>
             {(delivery) => (
-              <View style={{ flexDirection: "column", gap: 2, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.border }}>
+              <View style={{ flexDirection: "column", gap: space.xxs, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.border }}>
                 <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.foreground }}>
                   #{delivery().event} · {deliveryStateLabel(delivery().state)}
                 </Text>

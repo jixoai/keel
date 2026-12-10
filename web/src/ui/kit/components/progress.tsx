@@ -42,6 +42,7 @@ export function Progress(props: {
         height: height(),
         alignSelf: "stretch",
         borderRadius: 999,
+        borderCurve: "continuous",
         overflow: "hidden",
         ...glassGroove(),
       }}
@@ -51,6 +52,7 @@ export function Progress(props: {
           width: `${Math.round(fraction() * 100)}%`,
           height: "100%",
           borderRadius: 999,
+          borderCurve: "continuous",
           ...glassPrimary(),
           ...(danger()
             ? {

@@ -103,6 +103,7 @@ export function Toast(props: {
           minWidth: 280,
           padding: space.lg,
           borderRadius: radius.lg,
+          borderCurve: "continuous",
           ...glassPopover(),
           borderColor: tint().edge,
           backgroundColor: tint().face,

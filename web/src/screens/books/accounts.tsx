@@ -42,10 +42,12 @@ import {
   font,
   lineHeight,
   radius,
+  rowHeight,
   space,
   typeScale,
   weight,
-} from "../../ui/kit";
+  column,
+  corners,} from "../../ui/kit";
 import { store } from "../../data/store";
 import { can } from "../../data/permissions";
 import { botAccess } from "../../data/bots";
@@ -87,6 +89,7 @@ import {
   formatWhen,
   isMobile,
   navigateAfterDialogClose,
+  touchSquare,
   touchStyle,
 } from "./common";
 import { BackToIndex } from "./shell";
@@ -175,7 +178,7 @@ function AccountIndexRow(props: { row: AccountView; selected: boolean }) {
       accessibilityLabel={t("identity.accounts.open", { name: props.row.displayName })}
       selected={props.selected}
       onPress={() => store.openIdentityObject("accounts", props.row.accountId)}
-      style={{ borderBottomWidth: 0, minHeight: 52, borderRadius: radius.sm }}
+      style={{ borderBottomWidth: 0, minHeight: rowHeight.index, borderRadius: radius.sm , ...corners()}}
     >
       <Avatar name={props.row.displayName} size="sm" />
       <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: 1 }}>
@@ -343,7 +346,7 @@ export function AccountsPage() {
               accessibilityLabel={t("identity.accounts.searchLabel")}
               size="field"
               height={fieldHeightProp()}
-              style={{ flex: 1, minWidth: 180 }}
+              style={{ flex: 1, minWidth: column.node }}
             />
             <If
               when={isMobile()}
@@ -361,7 +364,7 @@ export function AccountsPage() {
                     identityAccess.accountsStatus.set((value as "all" | "active" | "disabled") ?? "all")
                   }
                   accessibilityLabel={t("identity.accounts.statusLabel")}
-                  style={{ width: 120 }}
+                  style={{ width: column.label }}
                 />
               }
             >
@@ -386,10 +389,10 @@ export function AccountsPage() {
                         accessibilityState={{ selected: active() }}
                         style={{
                           flex: 1,
-                          height: 44,
+                          height: rowHeight.base,
                           alignItems: "center",
                           justifyContent: "center",
-                          borderRadius: radius.sm,
+                          borderRadius: radius.sm, ...corners(),
                           borderWidth: 1,
                           borderColor: active() ? color.border : color.input,
                           backgroundColor: active() ? color.selected : color.field,
@@ -514,7 +517,7 @@ function AccountsTable() {
               <PressRow
                 accessibilityLabel={t("identity.accounts.open", { name: row().displayName })}
                 onPress={() => store.openIdentityObject("accounts", row().accountId)}
-                style={{ borderBottomWidth: 0, minHeight: 44, marginHorizontal: -space.lg, paddingHorizontal: space.lg }}
+                style={{ borderBottomWidth: 0, marginHorizontal: -space.lg, paddingHorizontal: space.lg, ...touchStyle() }}
               >
                 <Avatar name={row().displayName} size="sm" />
                 <View style={{ flexDirection: "column", minWidth: 0 }}>
@@ -562,11 +565,11 @@ function AccountsCards() {
               alignItems: "stretch",
               gap: space.xs,
               padding: space.md,
-              borderRadius: radius.md,
+              borderRadius: radius.md, ...corners(),
               borderWidth: 1,
               borderColor: color.border,
               borderBottomWidth: 1,
-              minHeight: 64,
+              minHeight: rowHeight.tall,
             }}
           >
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
@@ -765,7 +768,7 @@ function AccountHead(props: { accountId: string; name: string; disabled: boolean
                   testID="account-more-trigger"
                   icon="dots"
                   label={t("identity.accounts.more")}
-                  style={isMobile() ? { width: 44, height: 44 } : undefined}
+                  style={touchSquare()}
                 />
               }
             >
@@ -774,7 +777,7 @@ function AccountHead(props: { accountId: string; name: string; disabled: boolean
                 label={props.disabled ? t("identity.accounts.enable") : t("identity.accounts.disable")}
                 icon={props.disabled ? "check" : "lock"}
                 danger={!props.disabled}
-                style={isMobile() ? { height: 44 } : undefined}
+                style={touchStyle()}
                 onSelect={() => {
                   if (props.disabled) void identityAccess.setAccountDisabled(props.accountId, false);
                   else disableAccountRequest.set({ accountId: props.accountId, name: props.name });
@@ -793,7 +796,7 @@ function AccountHead(props: { accountId: string; name: string; disabled: boolean
           label={t("identity.accounts.records")}
           accessibilityLabel={t("identity.accounts.viewRecords")}
           onPress={() => store.openChapter("records")}
-          style={isMobile() ? { minHeight: 44 } : undefined}
+          style={touchStyle()}
         />
       </View>
     </SheetHead>
@@ -820,7 +823,7 @@ function AccountSectionIndex() {
               onPress={() => accountSection.set(section().id)}
               style={[
                 { paddingHorizontal: space.md },
-                isMobile() ? { height: 44 } : null,
+                touchStyle(),
                 active() ? { backgroundColor: color.selected } : null,
               ]}
             />
@@ -908,7 +911,7 @@ function AccountOverview(props: { accountId: string }) {
             label={t("identity.accounts.viewAllBots", { count: bots().length })}
             accessibilityLabel={t("identity.accounts.openEmployees")}
             onPress={() => store.openChapter("bots")}
-            style={isMobile() ? { minHeight: 44 } : undefined}
+            style={touchStyle()}
           />
         </If>
       </View>
@@ -929,7 +932,7 @@ function AccountOverview(props: { accountId: string }) {
 
 function BotRow(props: { bot: BotView }) {
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 40, borderBottomWidth: 1, borderBottomColor: color.border }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: rowHeight.head, borderBottomWidth: 1, borderBottomColor: color.border }}>
       <Avatar name={props.bot.name} size={24} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={{ fontSize: typeScale.base, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>{props.bot.name}</Text>
@@ -982,13 +985,13 @@ function AccountCapabilities(props: { accountId: string }) {
 
 function SourceCell(props: { sources: string[] }) {
   if (props.sources.length === 0) {
-    return <Text style={{ width: 140, fontSize: typeScale.sm, color: color.mutedForeground }}>—</Text>;
+    return <Text style={{ width: column.field, fontSize: typeScale.sm, color: color.mutedForeground }}>—</Text>;
   }
   const head = props.sources[0];
   const extra = props.sources.length - 1;
   return (
     <View
-      style={{ width: 140, flexDirection: "row", alignItems: "center", gap: space.xxs, minWidth: 0 }}
+      style={{ width: column.field, flexDirection: "row", alignItems: "center", gap: space.xxs, minWidth: 0 }}
       tooltip={<Tooltip label={props.sources.join("、")} />}
       accessibilityLabel={t("identity.accounts.sourcesLabel", { sources: props.sources.join(" · ") })}
     >
@@ -1018,8 +1021,8 @@ function CapabilityDomains(props: {
     <View style={{ flexDirection: "column", gap: space.lg }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingBottom: space.xs, borderBottomWidth: 1, borderBottomColor: color.border }}>
         <Text style={{ flex: 1, fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.capabilityHeader")}</Text>
-        <Text style={{ width: 110, fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.scopeHeader")}</Text>
-        <Text style={{ width: 140, fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.sourceHeader")}</Text>
+        <Text style={{ width: column.source, fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.scopeHeader")}</Text>
+        <Text style={{ width: column.field, fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.sourceHeader")}</Text>
       </View>
       <Each of={props.domains()} key={(domain) => domain.id}>
         {(domain) => (
@@ -1035,7 +1038,7 @@ function CapabilityDomains(props: {
                     flexDirection: "row",
                     alignItems: "center",
                     gap: space.md,
-                    minHeight: 40,
+                    minHeight: rowHeight.head,
                     borderTopWidth: 1,
                     borderTopColor: color.border,
                   }}
@@ -1048,8 +1051,8 @@ function CapabilityDomains(props: {
                       {item().key}
                     </Text>
                   </View>
-                  <Text style={{ width: 110, fontSize: typeScale.sm, color: color.foreground }}>{scopeLabel(scopeOfKey(item().key))}</Text>
-                  {props.sources ? <SourceCell sources={sourceOf(item().key)} /> : <View style={{ width: 140 }} />}
+                  <Text style={{ width: column.source, fontSize: typeScale.sm, color: color.foreground }}>{scopeLabel(scopeOfKey(item().key))}</Text>
+                  {props.sources ? <SourceCell sources={sourceOf(item().key)} /> : <View style={{ width: column.field }} />}
                 </View>
               )}
             </Each>
@@ -1108,7 +1111,7 @@ function AccountGroups(props: { accountId: string }) {
                 flexDirection: "row",
                 alignItems: "center",
                 gap: space.md,
-                minHeight: 44,
+                minHeight: rowHeight.base,
                 borderTopWidth: 1,
                 borderTopColor: color.border,
               }}
@@ -1373,7 +1376,7 @@ function AccountKeyRow(props: { keyView: AccountKeyView; accountId: string }) {
         flexDirection: "row",
         alignItems: "center",
         gap: space.md,
-        minHeight: 52,
+        minHeight: rowHeight.index,
         borderTopWidth: 1,
         borderTopColor: color.border,
         opacity: revoked() ? 0.6 : 1,
@@ -1837,7 +1840,7 @@ export function CreateAccountDialog() {
             <View
               style={{
                 padding: space.md,
-                borderRadius: radius.md,
+                borderRadius: radius.md, ...corners(),
                 borderWidth: 1,
                 borderColor: color.border,
                 backgroundColor: color.muted,
@@ -2283,7 +2286,7 @@ function ResetPasswordDialog() {
           <View
             style={{
               padding: space.md,
-              borderRadius: radius.md,
+              borderRadius: radius.md, ...corners(),
               borderWidth: 1,
               borderColor: color.border,
               backgroundColor: color.muted,

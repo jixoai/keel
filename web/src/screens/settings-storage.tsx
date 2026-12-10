@@ -54,7 +54,8 @@ import {
   typeScale,
   weight,
   type SelectItem,
-} from "../ui/kit";
+  radius,
+  corners,} from "../ui/kit";
 import { Icon } from "../ui/icons";
 // The storage gate is a *feature* bit from `GET /v1/capabilities`
 // (`storage.manage`), not an account permission key: the account half is the
@@ -233,7 +234,7 @@ function EngineCard(props: { engine: StorageEngineView; testID?: string }) {
         minWidth: isMobile() ? undefined : 260,
         gap: space.sm,
         padding: space.lg,
-        borderRadius: 12,
+        borderRadius: radius.lg, ...corners(),
         borderWidth: 1,
         borderColor: color.border,
         backgroundColor: color.muted,
@@ -333,7 +334,7 @@ function MountRow(props: { mount: StorageMountView }) {
         flexDirection: "column",
         gap: space.sm,
         padding: space.lg,
-        borderRadius: 12,
+        borderRadius: radius.lg, ...corners(),
         borderWidth: 1,
         borderColor: color.border,
       }}
@@ -747,7 +748,7 @@ function AddMountCard() {
             style={{
               gap: space.sm,
               padding: space.lg,
-              borderRadius: 12,
+              borderRadius: radius.lg, ...corners(),
               borderWidth: 1,
               borderColor: color.border,
               backgroundColor: color.muted,

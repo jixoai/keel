@@ -33,7 +33,7 @@ import { safeAreaInsets, Text, View, windowSize } from "nsh";
 import { Button as NativeButton, Sheet as NativeSheet, type OpenChangeReason } from "nsh/base";
 import { Icon } from "../../icons";
 import { alpha, color, radius, space, typeScale, weight } from "../tokens";
-import { disabledOpacity, focusRing, glassPopover } from "./styles";
+import { corners, disabledOpacity, focusRing, glassPopover } from "./styles";
 
 export type SheetSide = "top" | "bottom" | "left" | "right";
 
@@ -87,6 +87,7 @@ export function Sheet(props: {
           height: vertical() ? "100%" : undefined,
           minHeight: vertical() ? undefined : 200,
           borderRadius: radius.xl,
+          borderCurve: "continuous",
           ...glassPopover(),
           overflow: "hidden",
           alignSelf: vertical() ? (side() === "left" ? "flex-start" : "flex-end") : "center",
@@ -121,7 +122,7 @@ export function Sheet(props: {
             hoverStyle={{ backgroundColor: color.hover }}
             focusStyle={focusRing()}
             disabledStyle={{ opacity: disabledOpacity }}
-            style={{ width: 24, height: 24, alignItems: "center", justifyContent: "center", borderRadius: radius.sm }}
+            style={{ width: 24, height: 24, alignItems: "center", justifyContent: "center", borderRadius: radius.sm, ...corners() }}
           >
             <Icon name="x" size={14} tint={color.mutedForeground} />
           </NativeButton>

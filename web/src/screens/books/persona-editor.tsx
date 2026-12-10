@@ -16,7 +16,8 @@ import {
   space,
   typeScale,
   weight,
-} from "../../ui/kit";
+  box,
+  corners,} from "../../ui/kit";
 
 let session: RichEditorSession | null = null;
 let writing = false;
@@ -72,11 +73,11 @@ export function PersonaEditor(props: {
       style={{
         borderWidth: 1,
         borderColor: color.input,
-        borderRadius: radius.md,
+        borderRadius: radius.md, ...corners(),
         backgroundColor: color.field,
         paddingHorizontal: space.md,
         paddingVertical: space.sm,
-        minHeight: 150,
+        minHeight: box.preview,
       }}
     >
       <RichEditor
@@ -86,7 +87,7 @@ export function PersonaEditor(props: {
         accessibilityLabel={props.placeholder}
         placeholder={null}
         styles={{
-          root: { minHeight: 128, backgroundColor: "transparent" },
+          root: { minHeight: box.editor, backgroundColor: "transparent" },
           content: {
             paddingHorizontal: space.none,
             paddingVertical: space.none,
@@ -114,7 +115,7 @@ export function PersonaEditor(props: {
             codeBlock: {
               fontFamily: font.mono,
               backgroundColor: color.muted,
-              borderRadius: radius.sm,
+              borderRadius: radius.sm, ...corners(),
               paddingHorizontal: space.sm,
               paddingVertical: space.xs,
             },

@@ -150,6 +150,7 @@ function ResizeHandleBand(props: {
           marginVertical: props.handle.axis === "horizontal" ? props.insetPx : 0,
           marginHorizontal: props.handle.axis === "horizontal" ? 0 : props.insetPx,
           borderRadius: RESIZE_HANDLE_INDICATOR_PX,
+          borderCurve: "continuous",
           backgroundColor: color.mutedForeground,
           // Idle handles draw nothing (zcode's `after:opacity-0`); hover, press,
           // drag and keyboard focus all show the hairline.

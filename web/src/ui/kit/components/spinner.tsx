@@ -26,6 +26,7 @@ export function Spinner(props: { size?: number; tint?: string; accessibilityLabe
         width: size(),
         height: size(),
         borderRadius: size() / 2,
+        borderCurve: "continuous",
         borderWidth: 2,
         borderColor: alpha(color.mutedForeground, 0.3),
         borderTopColor: props.tint ?? color.foreground,

@@ -19,6 +19,10 @@ import {
   radius,
   space,
   typeScale,
+  column,
+  corners,
+  rowHeight,
+  box,
 } from "../../ui/kit";
 import {
   activeFilterCount,
@@ -467,7 +471,7 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
             label="创建后立即认领"
             accessibilityLabel="创建后立即认领"
             onChange={(checked) => newTaskClaim.set(checked)}
-            style={{ minHeight: 36 }}
+            style={{ minHeight: box.row }}
           />
           <If when={newTaskNeeds().length > 0}>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs }}>
@@ -484,8 +488,8 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
           </If>
           <View style={{ flexDirection: "column", gap: space.xs }}>
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>前置依赖（可选，最多 20）</Text>
-            <ScrollArea maxHeight={160} style={{ borderWidth: 1, borderColor: color.border, borderRadius: radius.md }}>
-              <View style={{ flexDirection: "column", padding: space.sm, gap: 2 }}>
+            <ScrollArea maxHeight={column.wide} style={{ borderWidth: 1, borderColor: color.border, borderRadius: radius.md , ...corners()}}>
+              <View style={{ flexDirection: "column", padding: space.sm, gap: space.xxs }}>
                 <Each of={candidates().slice(0, 50)} key={(entry) => entry.id}>
                   {(entry) => (
                     <Checkbox
@@ -499,7 +503,7 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
                           checked ? [...list.filter((value) => value !== entry().id), entry().id] : list.filter((value) => value !== entry().id),
                         )
                       }
-                      style={{ minHeight: 36 }}
+                      style={{ minHeight: box.row }}
                     />
                   )}
                 </Each>

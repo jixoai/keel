@@ -280,6 +280,9 @@ export const space = {
   none: 0,
   /** 2px — hairline insets, badge vertical padding. */
   xxs: 2,
+  /** 3px — the compressed step between an icon and its label (a tab's
+   * glyph/label stack, a legend); the only sub-ladder gap the product uses. */
+  dense: 3,
   /** 4px — the unit step (toolbar gaps, chip padding). */
   xs: 4,
   /** 6px — dense list rows. */
@@ -299,12 +302,231 @@ export const space = {
 } as const;
 
 /**
+ * The 44px touch floor — the smallest press target a phone may carry.
+ *
+ * Pages never write `44`: a control that has to clear the floor passes the
+ * kit's `touchStyle()` / `touchTargetStyle()` / `touchHeightProp()`
+ * (`components/styles`), so the ladder and the floor stay one decision. The
+ * contract is `docs/UI-ALIGNMENT.md` §4.
+ */
+export const touchTarget = 44;
+
+/** The dense-row heights the books paper uses for one-, two- and four-line
+ * rows: a row that carries a name and a state reads `rowHeight.one`, a row
+ * with a description reads `rowHeight.tall`. `rowHeight.base` is the 44px band
+ * every list row already clears on a phone. */
+export const rowHeight = {
+  /** 30px — the event/detail band (one mono line). */
+  dense: 30,
+  /** 32px — a status band inside a panel. */
+  compact: 32,
+  /** 38px — a change row (label + key). */
+  line: 38,
+  /** 40px — a header/legend band. */
+  head: 40,
+  /** 44px — one-row list bands and the touch floor's own row. */
+  base: 44,
+  /** 46px — a two-line capability row on a pointer layout. */
+  two: 46,
+  /** 52px — an index/object row (name + state). */
+  index: 52,
+  /** 56px — the chapter band and a mission row. */
+  band: 56,
+  /** 64px — a run/job row (name + three facts). */
+  tall: 64,
+} as const;
+
+/** The weight of a persistent row on the books paper: a chapter band, a
+ * mission row, a two-line capability row. Distinct from `rowHeight` (a
+ * transient list row) — these are the page's own bands. */
+export const bandHeight = {
+  /** 32px — a status strip. */
+  strip: 32,
+  /** 48px — a legend/toolbar band. */
+  toolbar: 48,
+  /** 52px — a scope chip band. */
+  chip: 52,
+  /** 56px — the chapter/mission band. */
+  chapter: 56,
+  /** 64px — the object band (a bot/team header row). */
+  object: 64,
+} as const;
+
+/** The drawer/dialog height the books shell opens on a phone. */
+export const overlayHeight = {
+  /** 360px — the capability-scope sheet. */
+  scope: 360,
+  /** 420px — the records ledger on a narrow layout. */
+  ledger: 420,
+  /** 460px — the records draw on a phone. */
+  records: 460,
+  /** 520px — a phone picker with a search field above. */
+  picker: 520,
+  /** 560px — a phone create-sheet (bot/team). */
+  create: 560,
+  /** 620px — the run inspector's sheet. */
+  inspector: 620,
+  /** 640px — a tall phone sheet (task panel). */
+  tall: 640,
+  /** 680px — the run's full sheet. */
+  full: 680,
+} as const;
+
+
+/**
+ * Named column widths for table-like rows. A page that needs a fixed column
+ * reads a role (`column.wide`), never a magnitude (`160`): the name says what
+ * the column is for, and a review can see the difference.
+ */
+export const column = {
+  /** 44px — a two-digit sequence gutter (a task event's ordinal). */
+  seq: 44,
+  /** 60px — a phone's id/state column. */
+  id: 60,
+  /** 64px — the same column on a pointer layout. */
+  idWide: 64,
+  /** 92px — a phone's trailing time column. */
+  time: 92,
+  /** 96px — a metric's floor (a flag row, a sync counter). */
+  metric: 96,
+  /** 58px — the fact block's label gutter (a label · value pair). */
+  fact: 58,
+  /** 120px — a key/label column; the workspace title's floor. */
+  label: 120,
+  /** 140px — a compact field in a pair. */
+  field: 140,
+  /** 160px — a detail/time column; a form pair's floor. */
+  wide: 160,
+  /** 200px — a prose column beside an action. */
+  prose: 200,
+  /** 320px — an attachment card's bubble width. */
+  attachment: 320,
+  /** 330px — a facts side column beside a list. */
+  aside: 330,
+  /** 340px — the board task's inspector column. */
+  inspector: 340,
+  /** 180px — a run node's floor. */
+  node: 180,
+  /** 300px — a run node's ceiling. */
+  nodemax: 300,
+  /** 220px — an identity chapter rail's column. */
+  rail: 220,
+  /** 280px — an index/aside column beside a paper (the books index). */
+  index: 280,
+  /** 72px — a two-digit gutter (an event's sequence number). */
+  micro: 72,
+  /** 74px — a risk column. */
+  risk: 74,
+  /** 104px — a grant/effective column. */
+  grant: 104,
+  /** 110px — a source column. */
+  source: 110,
+  /** 130px — a gauge/timestamp column. */
+  gauge: 130,
+  /** 132px — an account-scope column. */
+  scope: 132,
+  /** 138px — a bot-grant column. */
+  botGrant: 138,
+  /** 150px — a scope label column. */
+  scopeWide: 150,
+  /** 168px — a key column. */
+  key: 168,
+  /** 170px — the run graph's fact column. */
+  factWide: 170,
+  /** 680px — a reading measure (a message thread). */
+  reading: 680,
+  /** 720px — a prose panel's width. */
+  prosePanel: 720,
+  /** 760px — a mission panel's width. */
+  panel: 760,
+  /** 820px — the permission matrix's width. */
+  matrix: 820,
+  /** 880px — a conversation thread's width. */
+  thread: 880,
+} as const;
+
+/**
+ * Named box measurements the chrome itself draws (not controls: those read
+ * `iconSize`, `typeScale` or `controlHeight`). The role names the thing, so a
+ * page never carries a bare `48`.
+ */
+export const box = {
+  /** 2px — a rail, an indicator bar, a divider's thickness. */
+  bar: 2,
+  /** 6px — an inline status dot. */
+  dot: 6,
+  /** 10px — the themed scrollbar's thickness. */
+  scrollbar: 10,
+  /** 14px — a notification counter's floor. */
+  counter: 14,
+  /** 18 × 10px — the permission matrix legend's swatch. */
+  legend: { width: 18, height: 10 },
+  /** 20 × 20 — a compact inline glyph tile beside a caption. */
+  glyph: 20,
+  /** 22 × 22 — a small row's leading mark (an attachment kind). */
+  chip: 22,
+  /** 24 × 24 — a medium inline tile (a tool card's glyph). */
+  tile: 24,
+  /** 26 × 26 — a tool card's leading mark. */
+  mark: 26,
+  /** 28 × 28 — a dense avatar/index tile (a list row's identity chip). */
+  avatar: 28,
+  /** 30 × 30 — an icon button beside a field. */
+  action: 30,
+  /** 40 × 28 — a window control (a titlebar button). */
+  windowControl: 40,
+  /** 36px — a form row's band (a checkbox's tap height beside its label). */
+  row: 36,
+  /** 48px — a round mark tile (the success state's check). */
+  success: 48,
+  /** 96px — an empty thumbnail's block. */
+  thumbEmpty: 96,
+  /** 128px — an editor's bare floor. */
+  editor: 128,
+  /** 150px — an editor/preview's floor. */
+  preview: 150,
+  /** 158px — an attached image's preview height. */
+  thumb: 158,
+  /** 240px — a preview/pane's scroll ceiling (a resource view). */
+  panelPreview: 240,
+  /** 640px — an add-flow panel's width. */
+  panel: 640,
+} as const;
+
+/**
+ * Overlay height caps (a `Dialog`/`Sheet`'s `maxHeight`). A dialog picks one of
+ * these roles instead of writing `720`.
+ */
+export const overlay = {
+  /** 380px — a compact picker popover. */
+  compact: 380,
+  /** 400px — a list-only dialog (a picker with no preview). */
+  list: 400,
+  /** 520px — a phone picker with a search field above. */
+  search: 520,
+  /** 560px — a phone's bottom-sheet picker. */
+  sheet: 560,
+  /** 600px — a model picker's dialog. */
+  picker: 600,
+  /** 640px — a short dialog (a picker, a replace-default form). */
+  dialog: 640,
+  /** 720px — a form dialog (a provider editor). */
+  form: 720,
+  /** 760px — a tall settings dialog. */
+  settings: 760,
+  /** 780px — a tall form (the add-provider flow). */
+  tall: 780,
+} as const;
+
+/**
  * Radius has two layers: the plain ladder for kit components, and the three
  * semantic roles that `web/theme.json` owns (so the design can retune the
  * finishes without touching components).
  */
 export const radius = {
   none: 0,
+  /** 1px — a hairline bar's softened end (a 2px active-tab indicator). */
+  hairline: 1,
   xs: 4,
   /** 6px — chips, badges, menu rows. */
   sm: 6,

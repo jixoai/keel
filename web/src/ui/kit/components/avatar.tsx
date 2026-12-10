@@ -19,6 +19,7 @@ import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Text } from "nsh";
 import { Avatar as NativeAvatar } from "nsh/base";
 import { color, radius, typeScale, weight } from "../tokens";
+import { corners } from "./styles";
 
 export type AvatarSize = "sm" | "default" | "lg" | number;
 
@@ -53,15 +54,16 @@ export function Avatar(props: {
           </Text>
         )
       }
-      imageStyle={{ borderRadius: radius.pill }}
+      imageStyle={{ borderRadius: radius.pill, ...corners() }}
       fallbackStyle={{
         borderRadius: radius.pill,
+        borderCurve: "continuous",
         backgroundColor: color.muted,
         boxShadow: `inset 0 1px 0 ${color.glassInner}, inset 0 0 0 1px ${color.glassEdge}`,
         alignItems: "center",
         justifyContent: "center",
       }}
-      style={[{ width: px(), height: px(), borderRadius: radius.pill }, props.style ?? null]}
+      style={[{ width: px(), height: px(), borderRadius: radius.pill, ...corners() }, props.style ?? null]}
     >
       {props.children}
     </NativeAvatar>

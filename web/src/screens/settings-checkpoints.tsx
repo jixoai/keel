@@ -48,7 +48,8 @@ import {
   typeScale,
   weight,
   type SelectItem,
-} from "../ui/kit";
+  radius,
+  corners,} from "../ui/kit";
 import { fieldHeightProp, isMobile, touchStyle } from "./books/common";
 
 // ---- the draft (module-level, like every other settings section) ----------
@@ -223,7 +224,7 @@ function ErrorBlock() {
       style={{
         gap: space.md,
         padding: space.lg,
-        borderRadius: 12,
+        borderRadius: radius.lg, ...corners(),
         borderWidth: 1,
         borderColor: color.danger,
         backgroundColor: color.dangerTint,

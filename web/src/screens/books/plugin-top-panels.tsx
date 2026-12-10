@@ -16,7 +16,10 @@
 // sideways at 390/768/1024/1440.
 import type { JSX } from "nsh";
 import { signal, Text, View } from "nsh";
-import { color, font, radius, space, typeScale, weight } from "../../ui/kit";
+import { color, font, radius, space, typeScale, weight,
+  corners,
+  rowHeight,
+} from "../../ui/kit";
 import { currentPluginTarget } from "../../plugins/forms";
 import { pluginSlots } from "../../plugins";
 import { PluginSlot, PluginTopBandEntry } from "../../plugins/slots";
@@ -82,12 +85,12 @@ export function PluginTopPanels(props: { testID?: string }) {
                 minWidth: 0,
                 maxWidth: "100%",
                 flexShrink: 1,
-                height: 32,
+                height: rowHeight.compact,
                 flexDirection: "row",
                 alignItems: "center",
                 gap: space.sm,
                 paddingHorizontal: space.md,
-                borderRadius: radius.md,
+                borderRadius: radius.md, ...corners(),
                 backgroundColor: color.glassControl,
                 borderWidth: 1,
                 borderColor: color.glassControlRim,
@@ -133,7 +136,7 @@ export function BrandMark() {
         style={{
           width: compact() ? 20 : 22,
           height: compact() ? 20 : 22,
-          borderRadius: radius.sm,
+          borderRadius: radius.sm, ...corners(),
           alignItems: "center",
           justifyContent: "center",
           borderWidth: 1,
