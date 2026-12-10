@@ -1,0 +1,92 @@
+# Tasks: keel-bot-reasoning-avatar
+
+> 只动 Bot 身份面的两个事实与其解析路径；权限键、`defaultModel` 契约、BFF 仓库不动。
+> 每个任务完成即以真实测试/门禁验证，不把「写了代码」当完成。
+
+## 1. 领域模型（internal/botteam）
+
+- [x] 1.1 `botteam.go`：`Bot` 增加 `DefaultReasoning string`（`json:"defaultReasoning,omitempty"`）
+      与 `Avatar *Avatar`（`json:"avatar,omitempty"`）；`Normalized` 去空白/小写化。
+- [x] 1.2 `botteam.go`：新增统一思考档词汇 `off|minimal|low|medium|high|xhigh|max`
+      与 `ValidReasoningLevel` / `KnownReasoningLevels`。
+- [x] 1.3 `botteam.go`：新增 `Avatar{Kind, FileID, Text, Preset *int, Nonce *int}` 与
+      `AvatarKind` 词汇 `text|image|mascot`；`Normalized` 裁剪文本/折叠 kind。
+- [x] 1.4 `validate.go`：新增 `CodeInvalidReasoningLevel`、`CodeMissingAvatarKind`、
+      `CodeInvalidAvatarKind`、`CodeInvalidAvatarField`；`validateBot` 校验档位词汇与头像
+      形状（kind 必填；text 1–8 字符；image `fileId` 为 UUID；不属于该 kind 的字段拒绝；
+      preset/nonce 非负）。
+- [x] 1.5 `botteam_test.go`：合法/非法档位、四种头像形状、跨 kind 字段、0 值 preset/nonce、
+      `Normalized` 的用例。
+
+## 2. 存储（PG + SQLite 双引擎）
+
+- [x] 2.1 `internal/store/schema.sql`：`bots` 增加
+      `default_reasoning text NOT NULL DEFAULT ''` 与 `avatar jsonb`（NULL＝未设置），
+      以 `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` 追加，符合既有演进方式。
+- [x] 2.2 `internal/store/bots.go`：`BotRecord` 增加 `DefaultReasoning string`、`Avatar
+      json.RawMessage`；`validateBotRecord` 证明 avatar 文档是合法 JSON（空＝NULL）；
+      所有 INSERT/UPDATE/SELECT/RETURNING 与 `scanBotRow` 覆盖新列。
+- [x] 2.3 `internal/store/sqliteadapter/schema.go`：append-only `tenantSchemaV20` 给 `bots`
+      加同名列（TEXT，NULL 头像），`tenantSpec.version = 20`；新增
+      `schema_v20_test.go` 钉住 v19 → v20 升级（旧行保留、新列默认值、可写、租户 guard、
+      ledger 记录 v20）。
+- [x] 2.4 `internal/store/sqlite_identity.go`：`botColumns`、3 个 INSERT、UPDATE、扫描器同步
+      新列；NULL 头像扫描为 nil。
+- [x] 2.5 `internal/store/bots_test.go` / `sqlite_identity_store_test.go`：PG 与 SQLite 各一组
+      往返用例（写入默认档头像 → 读回同一值；头像清除为 NULL；旧行升级后默认档为空）。
+
+## 3. HTTP 写面/读面（internal/harnessapi）
+
+- [x] 3.1 `bots.go`：`botView` 增加 `DefaultReasoning` 与 `Avatar`；`botViewOf` 从记录投影
+      （损坏/空的 avatar 不投影，不伪造）。
+- [x] 3.2 `botWriteRequest` 增加 `DefaultReasoning *string` 与 `Avatar json.RawMessage`；
+      `botRecordFrom` 处理：缺省＝不变、空串/`null`＝清除、对象＝规范化后持久化。
+- [x] 3.3 `bots.go`：写入时 `validateBotReasoning`——默认模型在当前模型目录可解析时，
+      档位必须在该模型声明的 values 内；词汇校验仍由领域层负责。
+- [x] 3.4 `bots.go`：写入时 `validateBotAvatar`——`image` 的 `fileId` 必须是同租户、
+      `complete=true`、`image/*` 的 blob；缺失/未完成/非图片一律字段级 400。
+- [x] 3.5 `identity_bots_pg_test.go`（或新增 SQLite 侧 HTTP 用例）：PATCH 写入 → GET 读回 →
+      列表投影；非法档位/非法头像 400；`avatar:null` 清除；只带 `defaultModel` 的 PATCH
+      不清空 `defaultReasoning`。
+
+## 4. 解析与审计（internal/agent + internal/servicehost）
+
+- [x] 4.1 `internal/agent/binding.go`：`SurfaceModelBinding` 增加 `ReasoningLevel`；
+      `MergeSelectionDefaultModel` 更名为 `MergeSelectionDefaults`，在输入事实未携带档位、
+      且使用该 Bot 默认模型（或未指定模型）时补默认档；输入档位/另一个模型不被覆盖。
+- [x] 4.2 `internal/servicehost/binding.go`：`commandModelBinding` 携带 Bot 的
+      `DefaultReasoning`；submit-time `ValidateSelection` 与 run path 共用同一 merge。
+- [x] 4.3 `internal/agent/runner.go`：`RunSummary` 增加 `ReasoningLevel`，从解析出的
+      `model.ThinkingLevel` 写入；`run.finished` 因此可审计实际档位。
+- [x] 4.4 测试：`agent/binding_test.go` 的 merge 用例（默认档、输入覆盖、另一个模型不继承、
+      0 值/空档）；`servicehost` 的绑定解析用例（Bot 默认档进入 RunSurface）；run path 用例
+      断言 `run.finished.reasoningLevel`。
+- [x] 4.5 `servicehost` 词汇钉死用例：`botteam.KnownReasoningLevels()` 与
+      `agentcore` 的思考档常量逐字一致（防两套词汇漂移）。
+
+## 5. 门禁与真实 HTTP 证据
+
+- [x] 5.1 `gofmt -l .` 无输出；`go vet ./...` 通过；`go build ./...` 通过。
+- [x] 5.2 `go test ./...` 通过（本地无 `KEEL_TEST_DSN` 时 PG 集成用例按既有约定 skip；
+      SQLite 套件必须全绿）。
+- [x] 5.3 `OPENSPEC_TELEMETRY=0 openspec validate keel-bot-reasoning-avatar --strict` 通过；
+      `openspec validate --all --strict` 与基线（58 passed / 47 failed）对比，不新增失败项。
+- [x] 5.4 本地起 `keel serve`（SQLite + `local-only` + `KEEL_DEMO_PROVIDER=1`），用真实
+      HTTP curl 证明：
+      - `PATCH /v1/bots/{id} {defaultReasoning:"high"}` → 200；`GET` 读回 `high`；
+      - 新建会话 + 无 selection 输入 → `GET /v1/sessions/{id}/events` 的
+        `run.finished.reasoningLevel == "high"`；
+      - 输入 `{"reasoningLevel":"low"}` → run 记录 `low`（输入优先）；
+      - 非法档位 → 400；
+      - `POST /v1/files` 上传 PNG → `PATCH avatar {kind:image,fileId}` → GET 读回同一头像；
+        `avatar:null` 清除；不存在的 fileId → 400。
+- [x] 5.5 证据落盘到 `openspec/changes/keel-bot-reasoning-avatar/evidence/`（请求/响应 JSON，
+      不含凭据），并进 PR 描述。
+
+## 6. 提交与 PR
+
+- [ ] 6.1 子仓任务分支提交（commit 带 `🤖jixoai/fde2e@pride9⌨️`），不 force push、不 merge、
+      不动他人分支。
+- [ ] 6.2 `gh pr create` 到 `jixoai/keel` main，标题/正文带 🤖 并链接 #66；正文列明
+      Profile/Role 头像与 Bot 删除的范围裁决、以及 blob 引用治理的残余风险。
+- [ ] 6.3 回收本地 `keel serve` 进程与临时目录，确认无孤儿进程。

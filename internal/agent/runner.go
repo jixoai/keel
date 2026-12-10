@@ -482,6 +482,11 @@ type RunSummary struct {
 	// replaces.
 	Provider string `json:"provider,omitempty"`
 	Model    string `json:"model,omitempty"`
+	// ReasoningLevel is the thinking level the attempt actually resolved
+	// (input fact > Bot default > tenant default > model default). It makes the
+	// Bot-level default auditable from the ledger instead of trusting the
+	// settings row.
+	ReasoningLevel string `json:"reasoningLevel,omitempty"`
 	// ConfigHashBefore/After pin the harness configuration identity around the
 	// attempt. They are the run snapshot's configHash: the attempt runs under
 	// one pinned generation, so a configuration rotation can never change the
@@ -768,7 +773,7 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	// The fact that resolved the attempt is also the fact tools see: an
 	// out-of-band model call during this attempt (MCP sampling) must run on the
 	// same model as the attempt itself.
-	selectionForModel := MergeSelectionDefaultModel(selection, surface.DefaultModel)
+	selectionForModel := MergeSelectionDefaults(selection, surface.DefaultModel)
 	model, err := r.activeModelFor(ctx, lease, events, selectionForModel)
 	if err != nil {
 		return res, fmt.Errorf("agent: resolve model: %w", err)
@@ -781,6 +786,10 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	}
 	res.Summary.Provider = model.ProviderID
 	res.Summary.Model = model.Model
+	// The resolved level is part of the execution identity: a Bot default, an
+	// input override and the tenant/model default all land here, so the ledger
+	// records which level actually answered the turn.
+	res.Summary.ReasoningLevel = string(model.ThinkingLevel)
 	res.Summary.AgentID = surface.AgentID
 	res.Summary.TeamID = surface.TeamID
 	res.Summary.TeamRevision = surface.TeamRevision

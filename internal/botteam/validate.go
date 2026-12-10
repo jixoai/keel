@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 )
@@ -45,6 +46,18 @@ const (
 	// CodeIncompleteModel marks a default model that is missing provider or
 	// model.
 	CodeIncompleteModel = "incomplete_model"
+	// CodeInvalidReasoningLevel marks a default reasoning level outside the
+	// unified thinking-level vocabulary, or one the default model does not
+	// declare.
+	CodeInvalidReasoningLevel = "invalid_reasoning_level"
+
+	// CodeMissingAvatarKind marks an avatar document without a kind.
+	CodeMissingAvatarKind = "missing_avatar_kind"
+	// CodeInvalidAvatarKind marks an avatar kind outside text|image|mascot.
+	CodeInvalidAvatarKind = "invalid_avatar_kind"
+	// CodeInvalidAvatarValue marks an avatar field with the wrong shape or a
+	// value that does not belong to the declared kind.
+	CodeInvalidAvatarValue = "invalid_avatar_value"
 
 	// CodeMissingTool marks an empty tool id in the Harness whitelist.
 	CodeMissingTool = "missing_tool"
@@ -264,8 +277,99 @@ func validateBot(set *fieldSet, prefix string, bot Bot) {
 		set.add(prefix+"defaultModel", CodeIncompleteModel,
 			"providerId and modelId must be set together; a bot always has a default model")
 	}
+	if bot.DefaultReasoning != "" && !ValidReasoningLevel(bot.DefaultReasoning) {
+		set.add(prefix+"defaultReasoning", CodeInvalidReasoningLevel,
+			"unknown reasoning level %q (want one of %s)", bot.DefaultReasoning, reasoningLevelList())
+	}
+	if bot.Avatar != nil {
+		validateAvatar(set, prefix+"avatar", *bot.Avatar)
+	}
 	validateTools(set, prefix+"harness.tools", bot.Harness.Tools)
 	validatePermissions(set, prefix+"harness.context.permissions", bot.Harness.Context.Permissions)
+}
+
+// Validate checks the avatar's kind-specific shape. Whether an image fileId
+// names a real, complete, image blob is the caller's store check.
+func (a Avatar) Validate() error {
+	set := &fieldSet{}
+	validateAvatar(set, "avatar", a)
+	return set.err()
+}
+
+// validateAvatar checks one avatar under the field prefix prefix. The kind
+// decides which fields may be present; a field that belongs to another kind is
+// refused instead of silently dropped, so an avatar cannot be read two ways.
+func validateAvatar(set *fieldSet, prefix string, avatar Avatar) {
+	normalized := avatar.Normalized()
+	switch {
+	case normalized.Kind == "":
+		set.add(prefix+".kind", CodeMissingAvatarKind,
+			"avatar kind is required (text, image or mascot)")
+		return
+	case !ValidAvatarKind(normalized.Kind):
+		set.add(prefix+".kind", CodeInvalidAvatarKind,
+			"unknown avatar kind %q (want text, image or mascot)", avatar.Kind)
+		return
+	}
+	switch normalized.Kind {
+	case AvatarKindText:
+		if normalized.FileID != "" {
+			set.add(prefix+".fileId", CodeInvalidAvatarValue, "fileId is only valid for an image avatar")
+		}
+		if normalized.Nonce != nil {
+			set.add(prefix+".nonce", CodeInvalidAvatarValue, "nonce is only valid for a mascot avatar")
+		}
+		switch {
+		case normalized.Text == "":
+			set.add(prefix+".text", CodeInvalidAvatarValue, "a text avatar requires text")
+		case utf8.RuneCountInString(normalized.Text) > 8:
+			set.add(prefix+".text", CodeInvalidAvatarValue, "text must be at most 8 characters")
+		}
+		if normalized.Preset != nil && *normalized.Preset < 0 {
+			set.add(prefix+".preset", CodeInvalidAvatarValue, "preset must not be negative")
+		}
+	case AvatarKindImage:
+		if normalized.Text != "" {
+			set.add(prefix+".text", CodeInvalidAvatarValue, "text is only valid for a text avatar")
+		}
+		if normalized.Preset != nil {
+			set.add(prefix+".preset", CodeInvalidAvatarValue, "preset is only valid for a text avatar")
+		}
+		if normalized.Nonce != nil {
+			set.add(prefix+".nonce", CodeInvalidAvatarValue, "nonce is only valid for a mascot avatar")
+		}
+		switch {
+		case normalized.FileID == "":
+			set.add(prefix+".fileId", CodeInvalidAvatarValue, "an image avatar requires fileId")
+		default:
+			if id, err := uuid.Parse(normalized.FileID); err != nil || id == uuid.Nil {
+				set.add(prefix+".fileId", CodeInvalidAvatarValue, "fileId must be a UUID")
+			}
+		}
+	case AvatarKindMascot:
+		if normalized.FileID != "" {
+			set.add(prefix+".fileId", CodeInvalidAvatarValue, "fileId is only valid for an image avatar")
+		}
+		if normalized.Text != "" {
+			set.add(prefix+".text", CodeInvalidAvatarValue, "text is only valid for a text avatar")
+		}
+		if normalized.Preset != nil {
+			set.add(prefix+".preset", CodeInvalidAvatarValue, "preset is only valid for a text avatar")
+		}
+		if normalized.Nonce != nil && *normalized.Nonce < 0 {
+			set.add(prefix+".nonce", CodeInvalidAvatarValue, "nonce must not be negative")
+		}
+	}
+}
+
+// reasoningLevelList renders the closed vocabulary for diagnostics.
+func reasoningLevelList() string {
+	levels := KnownReasoningLevels()
+	parts := make([]string, 0, len(levels))
+	for _, level := range levels {
+		parts = append(parts, string(level))
+	}
+	return strings.Join(parts, "|")
 }
 
 // validateHandle checks a text identity against the shared handle grammar.

@@ -7,6 +7,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"testing"
 
 	"github.com/google/uuid"
@@ -61,4 +62,19 @@ func TestProvidersReferencingProviderScansBots(t *testing.T) {
 	if foreign, err := st.ProvidersReferencingProvider(ctx, uuid.New(), "prov_ref"); err != nil || len(foreign) != 0 {
 		t.Fatalf("foreign references = %+v err=%v", foreign, err)
 	}
+}
+
+// jsonDocEqual compares two JSON documents by value: PostgreSQL jsonb
+// normalizes whitespace and key order, so a byte comparison would be a false
+// negative.
+func jsonDocEqual(t *testing.T, got json.RawMessage, want string) bool {
+	t.Helper()
+	var left, right any
+	if err := json.Unmarshal(got, &left); err != nil {
+		t.Fatalf("decode actual JSON %s: %v", got, err)
+	}
+	if err := json.Unmarshal([]byte(want), &right); err != nil {
+		t.Fatalf("decode expected JSON %s: %v", want, err)
+	}
+	return reflect.DeepEqual(left, right)
 }

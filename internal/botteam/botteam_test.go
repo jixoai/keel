@@ -1,6 +1,7 @@
 package botteam
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/google/uuid"
@@ -122,6 +123,18 @@ func TestBotValidate(t *testing.T) {
 			t.Fatalf("model kind %q rejected: %v", kind, err)
 		}
 	}
+	for _, level := range KnownReasoningLevels() {
+		candidate := bot
+		candidate.DefaultReasoning = level
+		if err := candidate.Validate(); err != nil {
+			t.Fatalf("reasoning level %q rejected: %v", level, err)
+		}
+	}
+	padded := bot
+	padded.DefaultReasoning = "  HIGH  "
+	if normalized := padded.Normalized(); normalized.DefaultReasoning != ReasoningHigh {
+		t.Fatalf("normalized reasoning = %q, want high", normalized.DefaultReasoning)
+	}
 
 	invalid := []struct {
 		name string
@@ -144,6 +157,33 @@ func TestBotValidate(t *testing.T) {
 		{"duplicate permission", func(b *Bot) {
 			b.Harness.Context.Permissions = []string{"session.read", "session.read"}
 		}, CodeDuplicatePermission},
+		{"unknown reasoning level", func(b *Bot) { b.DefaultReasoning = "extreme" }, CodeInvalidReasoningLevel},
+		{"avatar without kind", func(b *Bot) { b.Avatar = &Avatar{} }, CodeMissingAvatarKind},
+		{"unknown avatar kind", func(b *Bot) { b.Avatar = &Avatar{Kind: "sticker"} }, CodeInvalidAvatarKind},
+		{"text avatar without text", func(b *Bot) { b.Avatar = &Avatar{Kind: AvatarKindText} }, CodeInvalidAvatarValue},
+		{"text avatar too long", func(b *Bot) {
+			b.Avatar = &Avatar{Kind: AvatarKindText, Text: "123456789"}
+		}, CodeInvalidAvatarValue},
+		{"text avatar with fileId", func(b *Bot) {
+			b.Avatar = &Avatar{Kind: AvatarKindText, Text: "K", FileID: uuid.NewString()}
+		}, CodeInvalidAvatarValue},
+		{"image avatar without fileId", func(b *Bot) {
+			b.Avatar = &Avatar{Kind: AvatarKindImage}
+		}, CodeInvalidAvatarValue},
+		{"image avatar with bad fileId", func(b *Bot) {
+			b.Avatar = &Avatar{Kind: AvatarKindImage, FileID: "not-a-uuid"}
+		}, CodeInvalidAvatarValue},
+		{"image avatar with text", func(b *Bot) {
+			b.Avatar = &Avatar{Kind: AvatarKindImage, FileID: uuid.NewString(), Text: "K"}
+		}, CodeInvalidAvatarValue},
+		{"mascot avatar with negative nonce", func(b *Bot) {
+			negative := -1
+			b.Avatar = &Avatar{Kind: AvatarKindMascot, Nonce: &negative}
+		}, CodeInvalidAvatarValue},
+		{"text avatar with nonce", func(b *Bot) {
+			nonce := 1
+			b.Avatar = &Avatar{Kind: AvatarKindText, Text: "K", Nonce: &nonce}
+		}, CodeInvalidAvatarValue},
 	}
 	for _, test := range invalid {
 		candidate := bot
@@ -151,6 +191,43 @@ func TestBotValidate(t *testing.T) {
 		if err := candidate.Validate(); !HasCode(err, test.code) {
 			t.Fatalf("%s: err = %v, want code %s", test.name, err, test.code)
 		}
+	}
+}
+
+func TestAvatarRoundTripKeepsExplicitZero(t *testing.T) {
+	zero, two, three := 0, 2, 3
+	valid := []Avatar{
+		{Kind: AvatarKindText, Text: "  K  ", Preset: &zero},
+		{Kind: AvatarKindText, Text: "K", Preset: &two},
+		{Kind: AvatarKindImage, FileID: uuid.NewString()},
+		{Kind: AvatarKindMascot},
+		{Kind: AvatarKindMascot, Nonce: &three},
+	}
+	for _, avatar := range valid {
+		normalized := avatar.Normalized()
+		if err := normalized.Validate(); err != nil {
+			t.Fatalf("valid avatar %+v rejected: %v", avatar, err)
+		}
+		raw, err := json.Marshal(normalized)
+		if err != nil {
+			t.Fatalf("marshal %+v: %v", avatar, err)
+		}
+		var decoded Avatar
+		if err := json.Unmarshal(raw, &decoded); err != nil {
+			t.Fatalf("unmarshal %s: %v", raw, err)
+		}
+		if decoded.Kind != normalized.Kind || decoded.FileID != normalized.FileID || decoded.Text != normalized.Text {
+			t.Fatalf("avatar round trip = %+v, want %+v", decoded, normalized)
+		}
+		if (decoded.Preset == nil) != (normalized.Preset == nil) ||
+			(decoded.Preset != nil && *decoded.Preset != *normalized.Preset) ||
+			(decoded.Nonce == nil) != (normalized.Nonce == nil) ||
+			(decoded.Nonce != nil && *decoded.Nonce != *normalized.Nonce) {
+			t.Fatalf("avatar optional values round trip = %s", raw)
+		}
+	}
+	if normalized := (Avatar{Kind: "  TEXT ", Text: " k "}).Normalized(); normalized.Kind != AvatarKindText || normalized.Text != "k" {
+		t.Fatalf("normalized avatar = %+v", normalized)
 	}
 }
 

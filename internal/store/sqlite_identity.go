@@ -86,6 +86,16 @@ func sqliteBoolArg(value bool) int64 {
 	return 0
 }
 
+// sqliteAvatarArg passes a JSON document or SQL NULL for an unset avatar. Like
+// the PostgreSQL path, an empty document is not turned into '{}': NULL is the
+// only "not set", so a read never has to interpret two spellings.
+func sqliteAvatarArg(avatar json.RawMessage) any {
+	if len(avatar) == 0 {
+		return nil
+	}
+	return string(avatar)
+}
+
 // identityReadError classifies a single-row read. A routing miss (the tenant
 // has no catalog row, so no file exists) is PostgreSQL's empty-table answer:
 // ErrNotFound. Writes do not use this: a write to an unprovisioned tenant stays
@@ -216,7 +226,7 @@ const roleColumns = `tenant_id, role_id, name, instruction, created_at, updated_
 const profileColumns = `tenant_id, profile_id, account_id, role_id, created_at, updated_at`
 
 const botColumns = `tenant_id, bot_id, name, profile_id, model_kind,
-	default_model, harness, archived, created_at, updated_at`
+	default_model, default_reasoning, harness, avatar, archived, created_at, updated_at`
 
 const teamBotColumns = `tenant_id, team_bot_id, name, mission, roster, revision,
 	content_hash, archived, created_at, updated_at`
@@ -678,12 +688,14 @@ func scanBotSQLiteProfile(row storage.Row) (BotRecord, error) {
 		rawProfile   string
 		defaultModel []byte
 		harness      []byte
+		avatar       []byte
 		archived     int64
 		createdAt    int64
 		updatedAt    int64
 	)
 	if err := row.Scan(&rawTenant, &record.ID, &record.Name, &rawProfile,
-		&record.ModelKind, &defaultModel, &harness, &archived, &createdAt, &updatedAt); err != nil {
+		&record.ModelKind, &defaultModel, &record.DefaultReasoning, &harness, &avatar,
+		&archived, &createdAt, &updatedAt); err != nil {
 		return BotRecord{}, err
 	}
 	var err error
@@ -695,6 +707,9 @@ func scanBotSQLiteProfile(row storage.Row) (BotRecord, error) {
 	}
 	record.DefaultModel = json.RawMessage(defaultModel)
 	record.Harness = json.RawMessage(harness)
+	// A NULL avatar column scans as nil; json.RawMessage keeps that distinction
+	// (nil = "not set", never '{}').
+	record.Avatar = json.RawMessage(avatar)
 	record.Archived = archived != 0
 	record.CreatedAt = microTime(createdAt)
 	record.UpdatedAt = microTime(updatedAt)
@@ -738,11 +753,12 @@ func (b *sqliteBackend) createBot(ctx context.Context, record BotRecord) (BotRec
 		out, err = scanBotSQLiteProfile(tx.QueryRow(ctx,
 			`INSERT INTO bots
 			    (tenant_id, bot_id, name, profile_id, model_kind, default_model,
-			     harness, archived, created_at, updated_at)
-			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
+			     default_reasoning, harness, avatar, archived, created_at, updated_at)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)
 			 RETURNING `+botColumns,
 			record.TenantID.String(), record.ID, record.Name, record.ProfileID.String(),
-			record.ModelKind, string(record.DefaultModel), string(record.Harness),
+			record.ModelKind, string(record.DefaultModel), record.DefaultReasoning,
+			string(record.Harness), sqliteAvatarArg(record.Avatar),
 			sqliteBoolArg(record.Archived), now))
 		return err
 	})
@@ -778,11 +794,12 @@ func (b *sqliteBackend) createBotWithOwner(ctx context.Context, record BotRecord
 		out, err = scanBotSQLiteProfile(tx.QueryRow(ctx,
 			`INSERT INTO bots
 			    (tenant_id, bot_id, name, profile_id, model_kind, default_model,
-			     harness, archived, created_at, updated_at)
-			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
+			     default_reasoning, harness, avatar, archived, created_at, updated_at)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)
 			 RETURNING `+botColumns,
 			record.TenantID.String(), record.ID, record.Name, record.ProfileID.String(),
-			record.ModelKind, string(record.DefaultModel), string(record.Harness),
+			record.ModelKind, string(record.DefaultModel), record.DefaultReasoning,
+			string(record.Harness), sqliteAvatarArg(record.Avatar),
 			sqliteBoolArg(record.Archived), now))
 		if err != nil {
 			return err
@@ -887,11 +904,12 @@ func (b *sqliteBackend) createBotWithAccountProfile(
 		created, err := scanBotSQLiteProfile(tx.QueryRow(ctx,
 			`INSERT INTO bots
 			    (tenant_id, bot_id, name, profile_id, model_kind, default_model,
-			     harness, archived, created_at, updated_at)
-			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8, ?8)
+			     default_reasoning, harness, avatar, archived, created_at, updated_at)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, ?10, ?10)
 			 RETURNING `+botColumns,
 			bot.TenantID.String(), bot.ID, bot.Name, bot.ProfileID.String(),
-			bot.ModelKind, string(bot.DefaultModel), string(bot.Harness), now))
+			bot.ModelKind, string(bot.DefaultModel), bot.DefaultReasoning,
+			string(bot.Harness), sqliteAvatarArg(bot.Avatar), now))
 		if err != nil {
 			return fmt.Errorf("create bot: %w", err)
 		}
@@ -1001,12 +1019,14 @@ func (b *sqliteBackend) updateBot(ctx context.Context, record BotRecord, expecte
 		updated, err = scanBotSQLiteProfile(tx.QueryRow(ctx,
 			`UPDATE bots
 			    SET name = ?3, profile_id = ?4, model_kind = ?5,
-			        default_model = ?6, harness = ?7, archived = ?8, updated_at = ?9
-			  WHERE tenant_id = ?1 AND bot_id = ?2 AND archived = ?10
-			    AND (?8 = 1 OR archived = 0)
+			        default_model = ?6, default_reasoning = ?7, harness = ?8,
+			        avatar = ?9, archived = ?10, updated_at = ?11
+			  WHERE tenant_id = ?1 AND bot_id = ?2 AND archived = ?12
+			    AND (?10 = 1 OR archived = 0)
 			  RETURNING `+botColumns,
 			record.TenantID.String(), record.ID, record.Name, record.ProfileID.String(),
-			record.ModelKind, string(record.DefaultModel), string(record.Harness),
+			record.ModelKind, string(record.DefaultModel), record.DefaultReasoning,
+			string(record.Harness), sqliteAvatarArg(record.Avatar),
 			sqliteBoolArg(record.Archived), microsNow(), sqliteBoolArg(expectedArchived)))
 		return err
 	})
@@ -1051,12 +1071,14 @@ func (b *sqliteBackend) updateBotWithOwner(ctx context.Context, record BotRecord
 		updated, err = scanBotSQLiteProfile(tx.QueryRow(ctx,
 			`UPDATE bots
 			    SET name = ?3, profile_id = ?4, model_kind = ?5,
-			        default_model = ?6, harness = ?7, archived = ?8, updated_at = ?9
-			  WHERE tenant_id = ?1 AND bot_id = ?2 AND archived = ?10
-			    AND (?8 = 1 OR archived = 0)
+			        default_model = ?6, default_reasoning = ?7, harness = ?8,
+			        avatar = ?9, archived = ?10, updated_at = ?11
+			  WHERE tenant_id = ?1 AND bot_id = ?2 AND archived = ?12
+			    AND (?10 = 1 OR archived = 0)
 			  RETURNING `+botColumns,
 			record.TenantID.String(), record.ID, record.Name, record.ProfileID.String(),
-			record.ModelKind, string(record.DefaultModel), string(record.Harness),
+			record.ModelKind, string(record.DefaultModel), record.DefaultReasoning,
+			string(record.Harness), sqliteAvatarArg(record.Avatar),
 			sqliteBoolArg(record.Archived), microsNow(), sqliteBoolArg(expectedArchived)))
 		if err != nil {
 			return err

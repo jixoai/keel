@@ -32,12 +32,26 @@ type BotRecord struct {
 	ModelKind string
 	// DefaultModel is the provider/model JSON document.
 	DefaultModel json.RawMessage
+	// DefaultReasoning is the Bot's default thinking-level token ('' = unset).
+	DefaultReasoning string
 	// Harness is the tools + context JSON document.
 	Harness json.RawMessage
+	// Avatar is the identity-mark JSON document (nil = not set).
+	Avatar json.RawMessage
 	// Archived marks a retired bot; the row stays for history and its sessions.
 	Archived  bool
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+// botAvatarArg passes the avatar document as a JSON parameter, or SQL NULL when
+// the Bot has no avatar. An empty document is not a valid avatar, so it is
+// deliberately not turned into '{}' here: NULL is the only "not set".
+func botAvatarArg(avatar json.RawMessage) any {
+	if len(avatar) == 0 {
+		return nil
+	}
+	return string(avatar)
 }
 
 // CreateBot inserts a bot. A duplicate handle is ErrConflict, and so is a
@@ -52,12 +66,14 @@ func (s *Store) CreateBot(ctx context.Context, record BotRecord) (BotRecord, err
 	}
 	created, err := scanBotRow(s.pool.QueryRow(ctx,
 		`INSERT INTO bots
-		    (tenant_id, bot_id, name, profile_id, model_kind, default_model, harness, archived)
-		 VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8)
+		    (tenant_id, bot_id, name, profile_id, model_kind, default_model,
+		     default_reasoning, harness, avatar, archived)
+		 VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8::jsonb, $9::jsonb, $10)
 		 RETURNING tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		           harness, archived, created_at, updated_at`,
+		           default_reasoning, harness, avatar, archived, created_at, updated_at`,
 		record.TenantID, record.ID, record.Name, record.ProfileID, record.ModelKind,
-		string(record.DefaultModel), string(record.Harness), record.Archived))
+		string(record.DefaultModel), record.DefaultReasoning, string(record.Harness),
+		botAvatarArg(record.Avatar), record.Archived))
 	if err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}
@@ -96,12 +112,14 @@ func (s *Store) CreateBotWithOwner(ctx context.Context, record BotRecord, ownerA
 	}
 	created, err := scanBotRow(tx.QueryRow(ctx,
 		`INSERT INTO bots
-		    (tenant_id, bot_id, name, profile_id, model_kind, default_model, harness, archived)
-		 VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8)
+		    (tenant_id, bot_id, name, profile_id, model_kind, default_model,
+		     default_reasoning, harness, avatar, archived)
+		 VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8::jsonb, $9::jsonb, $10)
 		 RETURNING tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		           harness, archived, created_at, updated_at`,
+		           default_reasoning, harness, avatar, archived, created_at, updated_at`,
 		record.TenantID, record.ID, record.Name, record.ProfileID, record.ModelKind,
-		string(record.DefaultModel), string(record.Harness), record.Archived))
+		string(record.DefaultModel), record.DefaultReasoning, string(record.Harness),
+		botAvatarArg(record.Avatar), record.Archived))
 	if err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}
@@ -211,12 +229,14 @@ func (s *Store) CreateBotWithAccountProfile(
 	}
 	created, err := scanBotRow(tx.QueryRow(ctx,
 		`INSERT INTO bots
-		    (tenant_id, bot_id, name, profile_id, model_kind, default_model, harness, archived)
-		 VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, false)
+		    (tenant_id, bot_id, name, profile_id, model_kind, default_model,
+		     default_reasoning, harness, avatar, archived)
+		 VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8::jsonb, $9::jsonb, false)
 		 RETURNING tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		           harness, archived, created_at, updated_at`,
+		           default_reasoning, harness, avatar, archived, created_at, updated_at`,
 		bot.TenantID, bot.ID, bot.Name, bot.ProfileID, bot.ModelKind,
-		string(bot.DefaultModel), string(bot.Harness)))
+		string(bot.DefaultModel), bot.DefaultReasoning, string(bot.Harness),
+		botAvatarArg(bot.Avatar)))
 	if err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}
@@ -284,14 +304,16 @@ func (s *Store) UpdateBotWithOwner(ctx context.Context, record BotRecord, expect
 	updated, err := scanBotRow(tx.QueryRow(ctx,
 		`UPDATE bots
 		    SET name = $3, profile_id = $4, model_kind = $5,
-		        default_model = $6::jsonb, harness = $7::jsonb,
-		        archived = $8, updated_at = now()
-		  WHERE tenant_id = $1 AND bot_id = $2 AND archived = $9
-		    AND ($8 OR NOT archived)
+		        default_model = $6::jsonb, default_reasoning = $7,
+		        harness = $8::jsonb, avatar = $9::jsonb,
+		        archived = $10, updated_at = now()
+		  WHERE tenant_id = $1 AND bot_id = $2 AND archived = $11
+		    AND ($10 OR NOT archived)
 		  RETURNING tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		            harness, archived, created_at, updated_at`,
+		            default_reasoning, harness, avatar, archived, created_at, updated_at`,
 		record.TenantID, record.ID, record.Name, record.ProfileID, record.ModelKind,
-		string(record.DefaultModel), string(record.Harness), record.Archived, expectedArchived))
+		string(record.DefaultModel), record.DefaultReasoning, string(record.Harness),
+		botAvatarArg(record.Avatar), record.Archived, expectedArchived))
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			// Distinguish "no such bot" from "the lifecycle bit moved first".
@@ -341,7 +363,7 @@ func (s *Store) GetBot(ctx context.Context, tenantID uuid.UUID, botID string) (B
 	}
 	record, err := scanBotRow(s.pool.QueryRow(ctx,
 		`SELECT tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		        harness, archived, created_at, updated_at
+		        default_reasoning, harness, avatar, archived, created_at, updated_at
 		   FROM bots WHERE tenant_id = $1 AND bot_id = $2`, tenantID, botID))
 	if err != nil {
 		return BotRecord{}, identityWriteError("get bot", err)
@@ -360,7 +382,7 @@ func (s *Store) ListBots(ctx context.Context, tenantID uuid.UUID, includeArchive
 	}
 	rows, err := s.pool.Query(ctx,
 		`SELECT tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		        harness, archived, created_at, updated_at
+		        default_reasoning, harness, avatar, archived, created_at, updated_at
 		   FROM bots
 		  WHERE tenant_id = $1 AND ($2 OR NOT archived)
 		  ORDER BY bot_id
@@ -398,14 +420,16 @@ func (s *Store) UpdateBot(ctx context.Context, record BotRecord, expectedArchive
 	updated, err := scanBotRow(s.pool.QueryRow(ctx,
 		`UPDATE bots
 		    SET name = $3, profile_id = $4, model_kind = $5,
-		        default_model = $6::jsonb, harness = $7::jsonb,
-		        archived = $8, updated_at = now()
-		  WHERE tenant_id = $1 AND bot_id = $2 AND archived = $9
-		    AND ($8 OR NOT archived)
+		        default_model = $6::jsonb, default_reasoning = $7,
+		        harness = $8::jsonb, avatar = $9::jsonb,
+		        archived = $10, updated_at = now()
+		  WHERE tenant_id = $1 AND bot_id = $2 AND archived = $11
+		    AND ($10 OR NOT archived)
 		  RETURNING tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		            harness, archived, created_at, updated_at`,
+		            default_reasoning, harness, avatar, archived, created_at, updated_at`,
 		record.TenantID, record.ID, record.Name, record.ProfileID, record.ModelKind,
-		string(record.DefaultModel), string(record.Harness), record.Archived, expectedArchived))
+		string(record.DefaultModel), record.DefaultReasoning, string(record.Harness),
+		botAvatarArg(record.Avatar), record.Archived, expectedArchived))
 	if err == nil {
 		return updated, nil
 	}
@@ -476,6 +500,8 @@ func validateBotRecord(record BotRecord) error {
 		return invalidIdentity("bot", "default model is not valid JSON")
 	case len(record.Harness) == 0 || !json.Valid(record.Harness):
 		return invalidIdentity("bot", "harness is not valid JSON")
+	case len(record.Avatar) > 0 && !json.Valid(record.Avatar):
+		return invalidIdentity("bot", "avatar is not valid JSON")
 	}
 	return nil
 }
@@ -485,12 +511,14 @@ func scanBotRow(row rowScanner) (BotRecord, error) {
 		record       BotRecord
 		defaultModel []byte
 		harness      []byte
+		avatar       []byte
 	)
 	err := row.Scan(&record.TenantID, &record.ID, &record.Name, &record.ProfileID,
-		&record.ModelKind, &defaultModel, &harness, &record.Archived,
-		&record.CreatedAt, &record.UpdatedAt)
+		&record.ModelKind, &defaultModel, &record.DefaultReasoning, &harness, &avatar,
+		&record.Archived, &record.CreatedAt, &record.UpdatedAt)
 	record.DefaultModel = json.RawMessage(defaultModel)
 	record.Harness = json.RawMessage(harness)
+	record.Avatar = json.RawMessage(avatar)
 	return record, err
 }
 

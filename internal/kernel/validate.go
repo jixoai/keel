@@ -445,10 +445,11 @@ func validateRunFinishedPayload(raw json.RawMessage) error {
 	if v, ok := payload["error"]; ok && !isJSONString(v) {
 		return errors.New(`run.finished payload "error" must be a string`)
 	}
-	// provider and model are the execution identity the attempt resolved to.
-	// The kernel checks their shape only: which providers exist is product
-	// configuration, not kernel vocabulary.
-	for _, field := range []string{"provider", "model", "configHashBefore", "configHashAfter"} {
+	// provider, model and reasoningLevel are the execution identity the attempt
+	// resolved to. The kernel checks their shape only: which providers/models
+	// exist and which levels they declare is product configuration, not kernel
+	// vocabulary.
+	for _, field := range []string{"provider", "model", "reasoningLevel", "configHashBefore", "configHashAfter"} {
 		if v, ok := payload[field]; ok && !isJSONString(v) {
 			return fmt.Errorf(`run.finished payload %q must be a string`, field)
 		}

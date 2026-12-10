@@ -10,6 +10,7 @@
 package harnessapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -32,10 +33,14 @@ type botView struct {
 	AccountID    string           `json:"accountId,omitempty"`
 	ModelKind    string           `json:"modelKind"`
 	DefaultModel botteam.ModelRef `json:"defaultModel"`
-	Harness      botteam.Harness  `json:"harness"`
-	Archived     bool             `json:"archived"`
-	CreatedAt    time.Time        `json:"createdAt"`
-	UpdatedAt    time.Time        `json:"updatedAt"`
+	// DefaultReasoning is the Bot's default thinking level (omitted when unset).
+	DefaultReasoning botteam.ReasoningLevel `json:"defaultReasoning,omitempty"`
+	// Avatar is the Bot's identity mark (omitted when unset).
+	Avatar    *botteam.Avatar `json:"avatar,omitempty"`
+	Harness   botteam.Harness `json:"harness"`
+	Archived  bool            `json:"archived"`
+	CreatedAt time.Time       `json:"createdAt"`
+	UpdatedAt time.Time       `json:"updatedAt"`
 	// SharedCount is the number of viewer/editor tuples (accounts, groups and
 	// team bots). The list badge reads it; the share dialog is the detail.
 	SharedCount int `json:"sharedCount"`
@@ -50,8 +55,17 @@ func (s *Server) botViewOf(r *http.Request, tenantID uuid.UUID, record store.Bot
 	_ = json.Unmarshal(record.Harness, &harness)
 	view := botView{
 		BotID: record.ID, Name: record.Name, ProfileID: record.ProfileID.String(),
-		ModelKind: record.ModelKind, DefaultModel: model, Harness: harness,
+		ModelKind: record.ModelKind, DefaultModel: model,
+		DefaultReasoning: botteam.ReasoningLevel(record.DefaultReasoning), Harness: harness,
 		Archived: record.Archived, CreatedAt: record.CreatedAt.UTC(), UpdatedAt: record.UpdatedAt.UTC(),
+	}
+	if len(record.Avatar) > 0 {
+		var avatar botteam.Avatar
+		// A stored document that does not decode to a kind is not projected: the
+		// read never invents an avatar the Bot does not have.
+		if json.Unmarshal(record.Avatar, &avatar) == nil && avatar.Kind != "" {
+			view.Avatar = &avatar
+		}
 	}
 	if profile, err := s.cfg.Identity.GetProfile(r.Context(), tenantID, record.ProfileID); err == nil {
 		view.AccountID = profile.AccountID.String()
@@ -109,6 +123,123 @@ func (s *Server) validateHarnessTools(tools []string) error {
 		return nil
 	}
 	return &botteam.ValidationError{Errors: fields}
+}
+
+// decodeAvatarStrict decodes one avatar document and refuses unknown keys: the
+// kind decides the legal fields, so a typo must not be silently ignored and
+// then stored as a different avatar.
+func decodeAvatarStrict(raw json.RawMessage) (botteam.Avatar, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	var avatar botteam.Avatar
+	if err := dec.Decode(&avatar); err != nil {
+		return botteam.Avatar{}, err
+	}
+	return avatar, nil
+}
+
+// botDomainOf maps a stored row onto the domain value the write edge validates.
+// An absent avatar document stays nil; a document that does not decode to a
+// kind stays nil too (the projection never invents one).
+func botDomainOf(record store.BotRecord) botteam.Bot {
+	bot := botteam.Bot{
+		ID: record.ID, Name: record.Name, ProfileID: record.ProfileID,
+		ModelKind:        botteam.ModelKind(record.ModelKind),
+		DefaultReasoning: botteam.ReasoningLevel(record.DefaultReasoning),
+	}
+	_ = json.Unmarshal(record.DefaultModel, &bot.DefaultModel)
+	_ = json.Unmarshal(record.Harness, &bot.Harness)
+	if len(record.Avatar) > 0 {
+		var avatar botteam.Avatar
+		if json.Unmarshal(record.Avatar, &avatar) == nil && avatar.Kind != "" {
+			bot.Avatar = &avatar
+		}
+	}
+	return bot
+}
+
+// validateBotReasoning refuses a default thinking level the Bot's own default
+// model does not declare. It only checks a model this deployment can resolve:
+// a model outside the executable projection (a missing credential, a disabled
+// model) keeps shape-only validation, and the run path stays fail-closed.
+func (s *Server) validateBotReasoning(bot botteam.Bot) error {
+	if bot.DefaultReasoning == "" || !bot.DefaultModel.Complete() {
+		return nil
+	}
+	catalog := s.catalog()
+	if catalog == nil {
+		return nil
+	}
+	for _, view := range catalog.ModelViews() {
+		if view.ProviderID != bot.DefaultModel.ProviderID || view.ModelID != bot.DefaultModel.ModelID {
+			continue
+		}
+		values := view.Options.ReasoningLevel.Values
+		for _, value := range values {
+			if value == string(bot.DefaultReasoning) {
+				return nil
+			}
+		}
+		return &botteam.ValidationError{Errors: []botteam.FieldError{{
+			Field: "defaultReasoning", Code: botteam.CodeInvalidReasoningLevel,
+			Message: fmt.Sprintf("model %s/%s declares reasoning levels %s",
+				view.ProviderID, view.ModelID, strings.Join(values, "|")),
+		}}}
+	}
+	return nil
+}
+
+// validateBotAvatar proves an image avatar references a real file of this
+// tenant: an existing, complete, image upload. The kind-specific shape is the
+// domain's check; this one is the store fact the domain cannot see.
+func (s *Server) validateBotAvatar(ctx context.Context, tenantID uuid.UUID, avatar *botteam.Avatar) error {
+	if avatar == nil || avatar.Kind != botteam.AvatarKindImage {
+		return nil
+	}
+	fileID, err := uuid.Parse(avatar.FileID)
+	if err != nil || fileID == uuid.Nil {
+		// The domain already refuses this; keep the helper total.
+		return nil
+	}
+	meta, err := s.cfg.Identity.BlobMetaOf(ctx, tenantID, fileID)
+	fieldError := func(message string) error {
+		return &botteam.ValidationError{Errors: []botteam.FieldError{{
+			Field: "avatar.fileId", Code: botteam.CodeInvalidAvatarValue, Message: message,
+		}}}
+	}
+	if errors.Is(err, store.ErrNoBlob) {
+		return fieldError("fileId does not name a file in this tenant")
+	}
+	if err != nil {
+		return err
+	}
+	if !meta.Complete {
+		return fieldError("fileId names an upload that has not completed")
+	}
+	if !strings.HasPrefix(strings.ToLower(meta.Mime), "image/") {
+		return fieldError("fileId must name an image file")
+	}
+	return nil
+}
+
+// validateBotDefaults checks the Bot's optional identity facts (the default
+// thinking level and the avatar) and writes the refusal itself. It returns
+// false when the handler must stop.
+func (s *Server) validateBotDefaults(w http.ResponseWriter, r *http.Request, tenantID uuid.UUID, bot botteam.Bot) bool {
+	if err := s.validateBotReasoning(bot); err != nil {
+		writeValidationError(w, err)
+		return false
+	}
+	if err := s.validateBotAvatar(r.Context(), tenantID, bot.Avatar); err != nil {
+		var validation *botteam.ValidationError
+		if errors.As(err, &validation) {
+			writeValidationError(w, err)
+		} else {
+			writeErr(w, http.StatusInternalServerError, err)
+		}
+		return false
+	}
+	return true
 }
 
 func (s *Server) listBots(w http.ResponseWriter, r *http.Request) {
@@ -193,14 +324,20 @@ type botPersonaRequest struct {
 }
 
 type botWriteRequest struct {
-	BotID            string            `json:"botId"`
-	Name             string            `json:"name"`
-	ProfileID        string            `json:"profileId"`
-	ModelKind        string            `json:"modelKind"`
-	DefaultModel     *botteam.ModelRef `json:"defaultModel"`
-	Harness          *botteam.Harness  `json:"harness"`
-	Archived         *bool             `json:"archived"`
-	ExpectedArchived *bool             `json:"expectedArchived"`
+	BotID        string            `json:"botId"`
+	Name         string            `json:"name"`
+	ProfileID    string            `json:"profileId"`
+	ModelKind    string            `json:"modelKind"`
+	DefaultModel *botteam.ModelRef `json:"defaultModel"`
+	// DefaultReasoning is the Bot's default thinking level. A nil pointer means
+	// "unchanged"; an explicit "" clears it.
+	DefaultReasoning *string `json:"defaultReasoning"`
+	// Avatar is the Bot's identity mark. RawMessage distinguishes an absent key
+	// (nil = unchanged) from an explicit null (clear).
+	Avatar           json.RawMessage  `json:"avatar"`
+	Harness          *botteam.Harness `json:"harness"`
+	Archived         *bool            `json:"archived"`
+	ExpectedArchived *bool            `json:"expectedArchived"`
 	// Account and Persona are create-only: they make the Bot's identity in the
 	// same request instead of requiring a pre-existing Profile.
 	Account *botAccountRequest `json:"account"`
@@ -242,6 +379,34 @@ func botRecordFrom(tenantID uuid.UUID, request botWriteRequest, existing *store.
 			return store.BotRecord{}, err
 		}
 		record.DefaultModel = raw
+	}
+	if request.DefaultReasoning != nil {
+		record.DefaultReasoning = strings.ToLower(strings.TrimSpace(*request.DefaultReasoning))
+	}
+	if len(request.Avatar) > 0 {
+		// The key is present: null clears, an object replaces. A bare JSON null
+		// is the only clear spelling, so an empty object is never a second one.
+		if strings.TrimSpace(string(request.Avatar)) == "null" {
+			record.Avatar = nil
+		} else {
+			avatar, err := decodeAvatarStrict(request.Avatar)
+			if err != nil {
+				return store.BotRecord{}, fmt.Errorf("avatar: %w", err)
+			}
+			avatar = avatar.Normalized()
+			// Canonicalize an image file id that parses; a malformed id is left
+			// for the domain validation to refuse with its field error.
+			if avatar.Kind == botteam.AvatarKindImage && avatar.FileID != "" {
+				if id, parseErr := uuid.Parse(avatar.FileID); parseErr == nil && id != uuid.Nil {
+					avatar.FileID = id.String()
+				}
+			}
+			raw, err := json.Marshal(avatar)
+			if err != nil {
+				return store.BotRecord{}, err
+			}
+			record.Avatar = raw
+		}
 	}
 	if request.Harness != nil {
 		raw, err := json.Marshal(request.Harness)
@@ -312,12 +477,10 @@ func (s *Server) createBot(w http.ResponseWriter, r *http.Request) {
 		// field (name, handle, model, harness) before any row is written.
 		validationProfileID = uuid.New()
 	}
-	domain := botteam.Bot{
-		ID: record.ID, Name: record.Name, ProfileID: validationProfileID,
-		ModelKind: botteam.ModelKind(record.ModelKind),
+	domain := botDomainOf(record)
+	if inlineIdentity {
+		domain.ProfileID = validationProfileID
 	}
-	_ = json.Unmarshal(record.DefaultModel, &domain.DefaultModel)
-	_ = json.Unmarshal(record.Harness, &domain.Harness)
 	if err := domain.Validate(); err != nil {
 		writeValidationError(w, err)
 		return
@@ -328,6 +491,9 @@ func (s *Server) createBot(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := validateHarnessPermissions(domain.Harness.Context.Permissions); err != nil {
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	if !s.validateBotDefaults(w, r, tenantID, domain) {
 		return
 	}
 	if inlineIdentity {
@@ -571,12 +737,7 @@ func (s *Server) updateBot(w http.ResponseWriter, r *http.Request) {
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}
-	domain := botteam.Bot{
-		ID: record.ID, Name: record.Name, ProfileID: record.ProfileID,
-		ModelKind: botteam.ModelKind(record.ModelKind),
-	}
-	_ = json.Unmarshal(record.DefaultModel, &domain.DefaultModel)
-	_ = json.Unmarshal(record.Harness, &domain.Harness)
+	domain := botDomainOf(record)
 	if err := domain.Validate(); err != nil {
 		writeValidationError(w, err)
 		return
@@ -587,6 +748,9 @@ func (s *Server) updateBot(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := validateHarnessPermissions(domain.Harness.Context.Permissions); err != nil {
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	if !s.validateBotDefaults(w, r, tenantID, domain) {
 		return
 	}
 	var newOwner, oldOwner uuid.UUID
