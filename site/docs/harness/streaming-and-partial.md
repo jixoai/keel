@@ -16,30 +16,30 @@ The invariant is stated in the transport itself: a partial frame is not an
 event — it is never stored, never replayed and never carries an SSE `id`, so it
 cannot move a client's `Last-Event-ID` cursor, and a client that resumes from a
 cursor never sees a partial twice
-(`internal/httpapi/partials.go:5`, `internal/httpapi/server.go:725`).
+(`internal/httpapi/partials.go:5`, `internal/httpapi/server.go:730`).
 
 ## 2. The committed stream
 
-`streamEvents` (`internal/httpapi/server.go:663`) does the following, in order:
+`streamEvents` (`internal/httpapi/server.go:668`) does the following, in order:
 
 1. **tenant boundary first** — a foreign or missing session is a 404 *before*
    any SSE headers are written; a stream that would answer 200 with an empty
-   body and never end is rejected instead (`internal/httpapi/server.go:683`).
+   body and never end is rejected instead (`internal/httpapi/server.go:688`).
 2. **admission** — a token-bucket admitter bounds new streams with 429 +
    `Retry-After`, and the control lane takes a scheduler slot; exhaustion is
-   answered the same way (`internal/httpapi/server.go:688`, `:662`).
+   answered the same way (`internal/httpapi/server.go:693`, `:662`).
 3. **headers** — `text/event-stream`, `no-store`, `X-Accel-Buffering: no`, then
    an immediate flush so the client sees the stream is live.
 4. **wakeups** — the handler subscribes to the process hub, which is woken by
    PostgreSQL `LISTEN/NOTIFY` on commit; a five-second fallback timer covers a
    dropped notification, and a 15-second heartbeat keeps intermediaries from
-   reaping an idle stream (`internal/httpapi/hub.go:88`, `internal/httpapi/server.go:750`).
+   reaping an idle stream (`internal/httpapi/hub.go:88`, `internal/httpapi/server.go:755`).
 5. **frames** — committed events are written as
    `id: <seq>\nevent: <kind>\ndata: <payload>\n\n`; the `seq` is the resume
-   cursor (`internal/httpapi/server.go:663`).
+   cursor (`internal/httpapi/server.go:668`).
 
 Clients resume with `Last-Event-ID` (header) or `?after=` (query); both land on
-the same parser (`internal/httpapi/server.go:674`). A non-streaming snapshot is
+the same parser (`internal/httpapi/server.go:679`). A non-streaming snapshot is
 `GET /v1/sessions/{id}/events?after=&limit=`.
 
 ### What a client must do on gaps
@@ -77,7 +77,7 @@ committed while its run waits behind a full group slot answers **202** with a
 `Retry-After` when the ETA is known) instead of 429 — the durable input is not
 rejected, it is queued FIFO, and 429 stays reserved for the tenant quota and the
 memory ceiling so the queue cannot become an oversell channel
-(`internal/httpapi/server.go:532`, `internal/httpapi/server.go:884`, `internal/httpapi/server.go:959`).
+(`internal/httpapi/server.go:537`, `internal/httpapi/server.go:889`, `internal/httpapi/server.go:964`).
 
 ## 4. Partials: the token-level bypass
 
@@ -89,7 +89,7 @@ provider stream (SSE frames from the model)
    │
    ▼
 harnessext.StreamTee            wraps the provider StreamFn; extracts text/thinking deltas
-   │                          internal/harnessext/streamtee.go:24
+   │                          internal/harnessext/streamtee.go:28
    ▼
 harnessext.PartialHub           process-local, per (tenant, session); bounded buffer (16)
    │  Publish / Subscribe     internal/harnessext/turns.go:360, :386, :407

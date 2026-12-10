@@ -704,6 +704,14 @@ func newPiLoopFactory(tenant host.TenantConfig, cfg Config) servicegraph.Factory
 			return nil, err
 		}
 		runner.Hooks = hookRegistry
+		// The product layer binds its partial preview to committed boundaries:
+		// a snapshot is only resumed for a client whose cursor already covers
+		// the assistant.message that ended it.
+		runner.MessageCommitted = cfg.Product.OnMessageCommitted
+		// The preview's lifetime belongs to the run, not the stream decorator:
+		// the clear runs after the loop exits, i.e. after the assistant.message
+		// commit that the buffered MessageEnd triggers.
+		runner.StreamSettled = cfg.Product.OnStreamSettled
 		// keel.prompt-cache is an explicit tenant opt-in. Off (the default)
 		// keeps the pre-feature request bytes; on canonicalizes the system/tool
 		// prefix and allows a wire cache breakpoint. The runner pins the setting

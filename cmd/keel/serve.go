@@ -1456,6 +1456,19 @@ func runServe(parent context.Context, opts serveOptions) error {
 			WrapStream: func(base provider.StreamFn) provider.StreamFn {
 				return harnessext.StreamTee(base, partials)
 			},
+			// The run's committed answer is the boundary the partial preview
+			// is bound to: the SSE handler only resumes a snapshot whose own
+			// assistant.message seq is already behind the client's watermark.
+			OnMessageCommitted: func(scope kernel.Scope, seq int64, text string) {
+				partials.CommitMessage(scope.TenantID, scope.SessionID, seq, text)
+			},
+			// The live preview is cleared only after the run's loop exits, i.e.
+			// after the assistant.message the buffered MessageEnd triggers is
+			// committed. Clearing it in the stream decorator would race that
+			// commit and make every resume snapshot an empty draft.
+			OnStreamSettled: func(scope kernel.Scope) {
+				partials.ClearSnapshot(scope.TenantID, scope.SessionID)
+			},
 			RunControl: runControl,
 			ToolBackends: toolsurface.Backends{
 				Bash:     bashSessionBackend{inner: harnessext.ShellBackend{Manager: func() *harnessext.Manager { return toolPluginManager }}},
@@ -2530,9 +2543,15 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		// in their own ledgers and are read through parentTaskId. Read-only.
 		TeamTasks: taskLog,
 		// DELETE /v1/sessions/{id} is the soft delete: the session leaves the
-		// list, its ledger stays (see store.ArchiveSession).
-		ArchiveSession: st.ArchiveSession,
-		Cancel:         cancelFn,
+		// list, its ledger stays (see store.ArchiveSession). The active run is
+		// cancelled before the transient partial state is released, so a live
+		// producer cannot outlive it; a frame that still lands afterwards is
+		// dropped by the released tombstone, and the hub keeps no entry per
+		// archived session.
+		ArchiveSession: func(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error) {
+			return harnessext.ArchiveSessionState(ctx, log, cancelFn, st.ArchiveSession, partials, tenantID, sessionID)
+		},
+		Cancel: cancelFn,
 		// A product write must land on a session this tenant owns: a decision
 		// opened on a missing session would be an orphan row.
 		SessionExists: func(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error) {

@@ -22,7 +22,7 @@ Keel 有两层文件，回答的是两个不同的问题：
 | 路径投影 | `file_manifest`（`internal/store/schema.sql:855`） | 无——payload 里带 `blobId` / `fileId` |
 | 快照 | `session_snapshot` 记录某个 `seq` 的 tree 哈希（`internal/store/schema.sql:871`） | 每个 blob 的 `expires_at`，引用行按事件 seq 记录 |
 | 字节 | layerfs CAS，两种对象：文件字节与规范化 tree 列表（`internal/layerfs/doc.go:5`） | PG 64KiB 分块或本地 CAS 大对象 |
-| 写入方 | 文件插件（`keel.file.read/write/edit/capture`） | `POST /v1/files`（`internal/httpapi/server.go:257`） |
+| 写入方 | 文件插件（`keel.file.read/write/edit/capture`） | `POST /v1/files`（`internal/httpapi/server.go:262`） |
 | 落账 | `fs.write`、`fs.capture` 事件 | 事件 append 时自动 retain 被引用的 blob（`docs/BLOB-LIFECYCLE.md:33`） |
 | 回收 | `Collect` 清理超过保留窗口的未引用对象；当前 shell 不调度它（`internal/layerfs/store.go:27`） | TTL 策略 + orphan CAS 扫描（`docs/BLOB-LIFECYCLE.md:69`） |
 
@@ -115,7 +115,7 @@ unlink 失败或崩溃留下的文件由 orphan 扫描重试；扫描只碰 `<2-
 |---|---|---|
 | TTL sweep | `KEEL_BLOB_GC_INTERVAL=1m` | 领取已过期、无引用、已完成的 blob 行（`internal/blob/gc.go:86`） |
 | Orphan CAS 扫描 | `KEEL_BLOB_ORPHAN_INTERVAL=30m`，宽限 1h | 重试 unlink 与崩溃残留（`docs/BLOB-LIFECYCLE.md:109`） |
-| 缩略图扫描 | `KEEL_BLOB_THUMB_INTERVAL=30s` | 领取 `pending` 缩略图（`cmd/keel/serve.go:1682`） |
+| 缩略图扫描 | `KEEL_BLOB_THUMB_INTERVAL=30s` | 领取 `pending` 缩略图（`cmd/keel/serve.go:1695`） |
 
 ## 7. 缩略图
 
@@ -131,7 +131,7 @@ unlink 失败或崩溃留下的文件由 orphan 扫描重试；扫描只碰 `<2-
 | 孤儿兜底 | `expires_at = now + 24h` | `internal/blob/thumb.go:61` |
 
 `GET /v1/files/{id}/thumbnail` 返回 `200`（ready，PNG）、`202`（pending）、`404`（该 blob 无缩略图）
-或 `409`（failed，或标记 ready 却没有对象）（`internal/httpapi/server.go:1336`）。
+或 `409`（failed，或标记 ready 却没有对象）（`internal/httpapi/server.go:1548`）。
 
 ## 8. 配额
 
@@ -183,9 +183,9 @@ SELECT seq, tree_hash FROM session_snapshot
 
 | 配置 | 作用 | 出处 |
 |---|---|---|
-| `KEEL_CAS_DIR` | 大对象与 layerfs 的 CAS 根；未设置时退化为临时目录并告警 | `cmd/keel/serve.go:3571` |
-| `KEEL_BLOB_GC_INTERVAL` / `KEEL_BLOB_ORPHAN_INTERVAL` | TTL sweep 与 orphan 扫描周期 | `cmd/keel/serve.go:1686` |
-| `KEEL_BLOB_THUMB_INTERVAL` | 缩略图扫描周期 | `cmd/keel/serve.go:1682` |
+| `KEEL_CAS_DIR` | 大对象与 layerfs 的 CAS 根；未设置时退化为临时目录并告警 | `cmd/keel/serve.go:3590` |
+| `KEEL_BLOB_GC_INTERVAL` / `KEEL_BLOB_ORPHAN_INTERVAL` | TTL sweep 与 orphan 扫描周期 | `cmd/keel/serve.go:1699` |
+| `KEEL_BLOB_THUMB_INTERVAL` | 缩略图扫描周期 | `cmd/keel/serve.go:1695` |
 | `tenants.quota_storage_bytes` | 每租户存储上限，`0` = 不限 | `internal/store/schema.sql:703` |
 
 ## 10. 细节在哪里

@@ -191,6 +191,20 @@ type Runner struct {
 	// before_agent_start, context, tool_call, tool_result,
 	// session_before_compact, lifecycle notifications). Nil means no hooks.
 	Hooks *hooks.Registry
+	// MessageCommitted, when set, observes the seq and answer text of every
+	// assistant.message this runner commits — the boundary of one model answer.
+	// The product layer binds its transient partial preview to it: a snapshot's
+	// text may only be resumed for a client whose committed cursor already covers
+	// that seq, and only the snapshot that still equals the committed body is
+	// bound (a late callback must not label the next draft with this boundary).
+	// Nil keeps the runner free of product observation.
+	MessageCommitted func(scope kernel.Scope, seq int64, text string)
+	// StreamSettled, when set, is called once after the run's model stream has
+	// finished and the loop has exited (normal end, error or cancellation). The
+	// product layer clears its live partial preview here: every assistant.message
+	// the loop was going to commit has been committed by that point, so the clear
+	// cannot race ahead of the snapshot's own boundary. Nil is a no-op.
+	StreamSettled func(scope kernel.Scope)
 	// PromptCache opts into keel.prompt-cache for this runner's attempts. It is
 	// an explicit runtime/tenant setting (AgentConfig.PromptCache), default off:
 	// off keeps the pre-feature request bytes, on canonicalizes the system/tool
@@ -1197,6 +1211,12 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 		Tools:        injectedTools,
 	}
 	stream := loop.StartRun(loopCtx, agentCtx, cfg)
+	// The settled hook is deferred immediately after the stream starts, so it
+	// fires on every exit from here on — a normal end, a commit error, a
+	// cancellation or a panic — and only after the loop can no longer commit.
+	if r.StreamSettled != nil {
+		defer r.StreamSettled(lease.Scope)
+	}
 	for ev := range stream.Events() {
 		spans.observe(ev)
 		r.emitHookNotification(ctx, ev)
@@ -1374,7 +1394,11 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 			if e.Message.Role() != agentcore.RoleAssistant {
 				continue
 			}
+			committedText := ""
 			if assistant, ok := e.Message.(agentcore.AssistantMessage); ok {
+				// The body a resumed preview may be seeded with: text blocks
+				// only. Thinking and tool-call content never become answer text.
+				committedText = assistantText(assistant)
 				if assistant.Usage != nil {
 					summary.Tokens.Input += assistant.Usage.InputTokens
 					summary.Tokens.Output += assistant.Usage.OutputTokens
@@ -1417,6 +1441,17 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 				return res, err
 			}
 			cursor = seq
+			// The committed boundary is the only cursor a resumed preview may
+			// be paired with: tell the product layer which seq the streamed
+			// text just acquired. The callback is advisory and must never fail
+			// the run.
+			if r.MessageCommitted != nil {
+				// The committed body travels with the boundary: the product
+				// layer binds only the snapshot that still equals it, so a
+				// callback that arrives after the next draft started cannot
+				// mark that draft as committed.
+				r.MessageCommitted(lease.Scope, seq, committedText)
+			}
 			if guard != nil {
 				guard.checkUsage(summary.Tokens.Input, summary.Tokens.Output)
 			}
@@ -2412,4 +2447,19 @@ func attachInputSeqs(raw json.RawMessage, seqs []int64) (json.RawMessage, error)
 // the loop (tests, migrations).
 func MarshalAssistant(m agentcore.AssistantMessage) (json.RawMessage, error) {
 	return json.Marshal(m)
+}
+
+// assistantText is the answer body of one committed assistant message: its text
+// blocks only. Thinking and tool-call content are not part of the answer a
+// resumed preview may be seeded with, and they must not make two different
+// messages look equal. It mirrors the product layer's extractor without
+// importing it into the kernel loop.
+func assistantText(message agentcore.AssistantMessage) string {
+	var builder strings.Builder
+	for _, content := range message.Content {
+		if block, ok := content.(agentcore.TextContent); ok {
+			builder.WriteString(block.Text)
+		}
+	}
+	return builder.String()
 }

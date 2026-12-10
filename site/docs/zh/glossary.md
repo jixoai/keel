@@ -33,12 +33,12 @@ sidebar: false
 | --- | --- | --- |
 | **账本（Ledger）** | 只追加的事件日志；唯一真值。投影与 checkpoint 皆由它派生。 | `docs/KERNEL.md` |
 | **事件 kind** | durable 事实的闭集词汇——**共 25 个已注册 kind**：`user.message`、`assistant.message`、`tool.result`、`compaction`、`run.started`/`run.failed`（保留）、`run.finished`（携带 `run` 键）、`external.event`、六个 `task.*`、`fs.write`/`fs.capture`/`fs.capture_failed`，以及 system 类 `config.rotated`、`placement.joined`/`placement.left`、`supervision.escalated`、`guardrail.tripped`、`resume.attempt`、`notification.ack`/`notification.push_sent`。 | `internal/kernel/validate.go:46` |
-| **seq** | 会话内事件序号；客户端续传的游标（`id: <seq>`）。 | `internal/httpapi/server.go:663` |
+| **seq** | 会话内事件序号；客户端续传的游标（`id: <seq>`）。 | `internal/httpapi/server.go:668` |
 | **会话（Session）** | 一段对话：一份事件日志，任一时刻至多一个写者。 | `docs/KERNEL.md` |
 | **run / attempt** | 会话待办工作的一次执行。一个 run 可被多次 attempt（重试）；每次 attempt 被 claim、围栏与结算。 | `internal/kernel/lease.go`、`internal/agent/worker.go:223` |
 | **claim / lease / epoch** | 内核的所有权机制：owner 获得带 fencing 令牌 `owner@epoch` 的租约；过期 owner 被拒。 | `internal/kernel/lease.go:16` |
 | **Turn（回合）** | run 内一次模型请求/响应循环；一个回合可包含一个工具批次。 | `internal/loop/loop.go` |
-| **`inputSeqs`** | `assistant.message.payload.inputSeqs`——某次请求呈现给模型的 user 消息序号集合。消费事实：输入被回答当且仅当有完成态 assistant 消息引用它。 | `internal/agent/runner.go:707` |
+| **`inputSeqs`** | `assistant.message.payload.inputSeqs`——某次请求呈现给模型的 user 消息序号集合。消费事实：输入被回答当且仅当有完成态 assistant 消息引用它。 | `internal/agent/runner.go:721` |
 | **read watermark** | attempt 装载到的最高已提交 seq；水位之上的输入在结算时使会话重排队。 | `internal/agent/worker.go:399` |
 | **`delivery: queue` / `guide`** | 已提交输入的消费方式：`queue` 等下一次 claim；`guide` 在 drain 点注入运行中的回合（无活跃 attempt 时降级为 `queue`，且在事件里可见）。 | `docs/KERNEL.md` §2 |
 | **Partial** | 沿日志旁路传输的 token 级增量；永不入库、永不重放、不携带游标。 | `internal/httpapi/partials.go:5` |
@@ -55,7 +55,7 @@ sidebar: false
 | **服务图（Service graph）** | 一方服务的装配：按 capability 解析依赖、有序激活、反序拆卸。 | `internal/servicegraph/lifecycle.go:21` |
 | **Loadout** | 服务集合的不可变快照 `{id, revision, version, summary, services}`，按 run 钉住。 | `docs/LOADOUT.md` §1 |
 | **Generation** | 每次重装配 +1 的计数器；旧代实例继续服务在途 run，之后退休。 | `internal/servicegraph/engine.go:270`、`docs/LOADOUT.md` §4 |
-| **Selection** | 随 run 记录的模型/provider 选择；按当前代的 provider 配置校验。 | `internal/modelcfg`、`internal/agent/runner.go:321` |
+| **Selection** | 随 run 记录的模型/provider 选择；按当前代的 provider 配置校验。 | `internal/modelcfg`、`internal/agent/runner.go:335` |
 | **装配行（Assembly / row）** | 服务图之上的配置栈：base → mode → preset → `config.toml`，按 row id（`<plugin-id>#<row>`）覆盖，last write wins；只有 base 可以新增 row。 | `docs/ASSEMBLY.md:41`、`docs/ASSEMBLY.md:53` |
 | **插件（Plugin）** | Harness 的扩展：三种 kind（`in-process`/`sidecar`/`webview`）之一的 `plugin.yaml` 包，安装进受管根目录并由插件管理器启用；生命周期状态 `installed/enabled/disabled/failed/invalid`（`uninstalled` 只留在审计轨迹）。 | `internal/pluginpkg/manifest.go:142`、`internal/harnessext/plugin_manager.go:45` |
 | **`plugin.yaml`** | 插件包清单：id/version/kind/layer/description/engines/provides/contributes/extensibility/requires/permissions/entry/source，加载时严格校验（未知字段是错误，不是 no-op）。 | `internal/pluginpkg/manifest.go:142` |

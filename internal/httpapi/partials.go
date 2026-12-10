@@ -2,12 +2,14 @@ package httpapi
 
 // Token-level partial bypass (keel-agent A5).
 //
-// A partial frame is NOT an event: it is never stored, never replayed and never
-// carries an SSE id, so it cannot move a client's Last-Event-ID cursor. The
-// runtime's SSE handler subscribes only when the client asks for
-// `?partials=1`; the producer is an in-process hub (internal/harnessext) and the
-// committed event stream stays authoritative for everything a client resumes
-// from.
+// A partial frame is NOT an event: it is never stored, never replayed from the
+// event log and never carries an SSE id, so it cannot move a client's
+// Last-Event-ID cursor. The runtime's SSE handler subscribes only when the
+// client asks for `?partials=1`; the producer is an in-process hub
+// (internal/harnessext). The first frame a reconnect receives may be the hub's
+// current-text snapshot (a partial-shaped, id-less replacement frame) so the
+// in-flight preview resumes; the committed event stream remains authoritative
+// for everything a client resumes its cursor from.
 
 import "github.com/google/uuid"
 
@@ -26,4 +28,14 @@ type PartialSource interface {
 	// closed by the source when it stops; a slow consumer drops frames instead
 	// of blocking the producer (the source owns the back-pressure policy).
 	SubscribePartials(tenantID, sessionID uuid.UUID) (<-chan PartialFrame, func())
+	// SubscribePartialsAt is SubscribePartials gated on the resume pair the
+	// caller fixed before writing its committed backlog: the committed
+	// watermark and the source's snapshot generation. The source serves the
+	// snapshot text only while the generation is unchanged and the text's own
+	// boundary is committed at or below the watermark; otherwise it answers
+	// with an id-less empty replacement (or live-only) so a client is never
+	// seeded with text that its committed cursor cannot account for.
+	SubscribePartialsAt(tenantID, sessionID uuid.UUID, watermark int64, epoch uint64) (<-chan PartialFrame, func())
+	// Epoch returns the source's current snapshot generation.
+	Epoch(tenantID, sessionID uuid.UUID) uint64
 }

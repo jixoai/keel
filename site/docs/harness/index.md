@@ -26,7 +26,7 @@ partials (`internal/harnessext/doc.go:1`).
 | --- | --- | --- |
 | May this event be appended? | Core (contract kernel) | `internal/kernel/validate.go:46` |
 | Who owns the session right now? | Core (leases + fencing epoch) | `internal/kernel/lease.go:16` |
-| What does the model see? | Harness host assembly + the loop | `internal/agent/runner.go:280` |
+| What does the model see? | Harness host assembly + the loop | `internal/agent/runner.go:294` |
 | Which tools exist for this run? | Harness (host registry + plugin tools) | `internal/agenttool/registry.go` |
 | May this tool run? What did it see? | Harness (hooks, approvals, policy) | `internal/harnessext/hooks.go:18` |
 | Which plugins are active? | Harness (plugin runtime) | `internal/harnessext/plugin.go:163` |
@@ -69,7 +69,7 @@ in that order, and it owns every shutdown order (`cmd/keel/serve.go:75`,
 ```
 keel serve (one process)
 ├─ HTTP edge            /v1/tenants, /v1/sessions/{id}/input, /v1/sessions/{id}/events[/stream],
-│                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:169
+│                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:174
 ├─ Product API (Harness API)
 │   ├─ discovery        GET /v1/capabilities                        internal/harnessapi/api.go:708
 │   ├─ sessions         GET /v1/sessions, POST …/{id}/cancel        internal/harnessapi/api.go:512
@@ -170,10 +170,10 @@ This site uses three tiers, and every row below names the tier it is in:
 | Creation mode (`keel.creation`) | Implemented actions/template; end-to-end gate G8 Deferred | [Creation mode](/harness/creation-mode) |
 | Official plugin suite coverage matrix | Implemented (catalog + CI gate); per-plugin status is the matrix's own vocabulary | [Plugins overview](/harness/plugins/) |
 
-`internal/httpapi/server.go:532` is the status-code truth for input: `201` when
+`internal/httpapi/server.go:537` is the status-code truth for input: `201` when
 the submission is created, `200` when the same `requestId` is replayed, `202`
 when the input is durable but its run waits for a group slot, and `429` only for
-tenant quota or the in-memory cap (`internal/httpapi/server.go:959`).
+tenant quota or the in-memory cap (`internal/httpapi/server.go:964`).
 
 ## 6. Where to go next
 
