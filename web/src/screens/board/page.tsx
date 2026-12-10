@@ -57,6 +57,8 @@ import {
   newTaskFor,
   newTaskLabelKey,
   newTaskLabelValue,
+  newChannelOpen,
+  newChannelPath,
   newTaskLease,
   newTaskNeeds,
   newTaskOpen,
@@ -190,6 +192,27 @@ function BoardHeader(props: {
   const canWrite = () => can("board.write");
   const canManage = () => can("board.manage");
   const filtered = () => activeFilterCount(boardStore.query());
+  const writableChannels = () => boardStore.channels().filter((channel) => channel.can?.write !== false);
+  const startNewTask = () => {
+    if (boardStore.channelsLoaded() && !writableChannels().length) {
+      // A fresh board has no channel yet: go through the create entry instead
+      // of opening a sheet whose channel select cannot be satisfied.
+      if (boardStore.canCreateChannel()) {
+        newChannelPath.set("");
+        newChannelOpen.set(true);
+      }
+      return;
+    }
+    newTaskChannel.set(writableChannels()[0]?.path ?? "");
+    newTaskText.set("");
+    newTaskLabelKey.set("");
+    newTaskLabelValue.set("");
+    newTaskFor.set(null);
+    newTaskClaim.set(false);
+    newTaskLease.set(900);
+    newTaskNeeds.set([]);
+    newTaskOpen.set(true);
+  };
   return (
     <SheetHead
       testID="board-header"
@@ -229,17 +252,7 @@ function BoardHeader(props: {
               icon="plus"
               label="新建任务"
               accessibilityLabel="新建任务"
-              onPress={() => {
-                newTaskChannel.set(boardStore.channels()[0]?.path ?? "");
-                newTaskText.set("");
-                newTaskLabelKey.set("");
-                newTaskLabelValue.set("");
-                newTaskFor.set(null);
-                newTaskClaim.set(false);
-                newTaskLease.set(900);
-                newTaskNeeds.set([]);
-                newTaskOpen.set(true);
-              }}
+              onPress={startNewTask}
               style={touchStyle()}
             />
           </If>
@@ -516,6 +529,87 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
   );
 }
 
+// ---- new channel ----------------------------------------------------------
+
+/** The fresh-install bootstrap: POST /v1/board/channels. Shown from the
+ * zero-channel empty state and from the header when no writable channel
+ * exists. The board authorizer lets board.write/board.manage create a channel
+ * that does not exist yet and records the creator as owner, so the next step
+ * (new task) needs no extra grant. */
+function ChannelSheet() {
+  const canSubmit = () => !!newChannelPath().trim() && !boardStore.actionInFlight();
+  const error = () => {
+    const failure = boardStore.actionError();
+    return failure?.taskId === "channel" ? failure.failure.message : "";
+  };
+  const submit = () => {
+    if (!canSubmit()) return;
+    void boardStore.createChannel(newChannelPath()).then((path) => {
+      if (!path) return;
+      newChannelOpen.set(false);
+      newTaskChannel.set(path);
+      newTaskText.set("");
+      newTaskLabelKey.set("");
+      newTaskLabelValue.set("");
+      newTaskFor.set(null);
+      newTaskClaim.set(false);
+      newTaskLease.set(900);
+      newTaskNeeds.set([]);
+      newTaskOpen.set(true);
+    });
+  };
+  return (
+    <Sheet
+      testID="board-new-channel-sheet"
+      open={newChannelOpen()}
+      side={isMobile() ? "bottom" : "right"}
+      title="创建频道"
+      description="任务按频道隔离；你是这个频道的所有者，可以再邀请其他人加入。"
+      onOpenChange={(event) => !event.open && newChannelOpen.set(false)}
+      onClose={() => newChannelOpen.set(false)}
+      footer={
+        <>
+          <Button
+            variant="ghost"
+            label="取消"
+            accessibilityLabel="取消创建频道"
+            onPress={() => newChannelOpen.set(false)}
+            style={touchStyle()}
+          />
+          <Button
+            testID="board-new-channel-submit"
+            label={boardStore.actionInFlight()?.taskId === "channel" ? "创建中…" : "创建频道"}
+            loading={boardStore.actionInFlight()?.taskId === "channel"}
+            disabled={!canSubmit()}
+            accessibilityLabel="创建频道"
+            onPress={submit}
+            style={touchStyle()}
+          />
+        </>
+      }
+    >
+      <View style={{ flexDirection: "column", gap: space.md }}>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>频道路径</Text>
+        <Input
+          testID="board-new-channel-path"
+          value={newChannelPath()}
+          placeholder="例如 team/tasks"
+          accessibilityLabel="频道路径"
+          onChange={(value) => newChannelPath.set(value)}
+        />
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+          用 / 分层；子频道先从父频道继承权限。创建后直接进入新建任务。
+        </Text>
+        <If when={!!error()}>
+          <Text testID="board-new-channel-error" style={{ fontSize: typeScale.sm, color: color.destructive }}>
+            {error()}
+          </Text>
+        </If>
+      </View>
+    </Sheet>
+  );
+}
+
 // ---- the page -------------------------------------------------------------
 
 export function BoardPage() {
@@ -559,7 +653,7 @@ export function BoardPage() {
   keymap.bind(
     "shift+/",
     () => {
-      if (boardDialog() || newTaskOpen()) return;
+      if (boardDialog() || newTaskOpen() || newChannelOpen()) return;
       openDialog("shortcuts");
     },
     { when: "notEditing" },
@@ -568,6 +662,10 @@ export function BoardPage() {
     "escape",
     () => {
       if (boardDialog()) return;
+      if (newChannelOpen()) {
+        newChannelOpen.set(false);
+        return;
+      }
       if (newTaskOpen()) {
         newTaskOpen.set(false);
         return;
@@ -690,7 +788,14 @@ function BoardContent() {
           />
         </If>
         <If when={view() === "queue" && taskId() === null}>
-          <BoardQueue onOpenTask={(id) => store.openBoardTask(id)} onNewTask={() => newTaskOpen.set(true)} />
+          <BoardQueue
+            onOpenTask={(id) => store.openBoardTask(id)}
+            onNewTask={() => newTaskOpen.set(true)}
+            onCreateChannel={() => {
+              newChannelPath.set("");
+              newChannelOpen.set(true);
+            }}
+          />
         </If>
         <If when={view() === "sync"}>
           <BoardSyncStatus />
@@ -699,6 +804,7 @@ function BoardContent() {
           <BoardAutomation />
         </If>
         <NewTaskSheet onCreated={(id) => store.openBoardTask(id)} />
+        <ChannelSheet />
         <TaskDialogs taskId={taskId() ?? ""} />
       </View>
     </View>

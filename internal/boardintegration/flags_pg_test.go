@@ -28,8 +28,18 @@ func TestBoardFlagMatrix(t *testing.T) {
 			t.Fatalf("set flags: %v", err)
 		}
 	}
-	// Board off (the default).
+	// A tenant document without a board section is on by default (issue #146);
+	// sync stays off until explicitly enabled.
 	setFlags(env.tenant, `{}`)
+	if resp := env.do(t, server, http.MethodGet, "/v1/board/channels", "alice", nil); resp.status != 200 {
+		t.Fatalf("default-on channels = %d %s", resp.status, resp.body)
+	}
+	if resp := env.do(t, server, http.MethodGet, "/v1/board/sync/entries", "alice", nil); resp.status != 404 || !containsCode(resp.body, "sync_disabled") {
+		t.Fatalf("default-on sync entries = %d %s", resp.status, resp.body)
+	}
+
+	// Explicitly disabled.
+	setFlags(env.tenant, `{"board":{"enabled":false}}`)
 	if resp := env.do(t, server, http.MethodGet, "/v1/board/channels", "alice", nil); resp.status != 404 || !containsCode(resp.body, "board_disabled") {
 		t.Fatalf("board off channels = %d %s", resp.status, resp.body)
 	}
@@ -69,9 +79,9 @@ func TestBoardFlagMatrix(t *testing.T) {
 		t.Fatalf("empty tenant entries = %+v", entries.Entries)
 	}
 
-	// The other tenant's board is independent and still off. Its admin (Dave)
-	// cannot reach the board or the deployment tenant's sync surface.
-	setFlags(env.other, `{}`)
+	// The other tenant's board is independent and explicitly off. Its admin
+	// (Dave) cannot reach the board or the deployment tenant's sync surface.
+	setFlags(env.other, `{"board":{"enabled":false}}`)
 	if resp := env.do(t, server, http.MethodGet, "/v1/board/channels", "dave", nil); resp.status != 404 || !containsCode(resp.body, "board_disabled") {
 		t.Fatalf("other tenant board = %d %s", resp.status, resp.body)
 	}

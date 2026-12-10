@@ -7,9 +7,11 @@ import (
 	"testing"
 )
 
-// TestBoardDefaultOffWiring keeps the default-off path honest: the mux gets a
-// handler that answers 404 board_disabled without opening a board connection.
-func TestBoardDefaultOffWiring(t *testing.T) {
+// TestBoardExplicitOffWiring keeps the explicit-off path honest: a deployment
+// that sets [modules.board] enabled = false gets a handler that answers 404
+// board_disabled without opening a board connection (issue #146 made on the
+// default, so this path exists only for an operator's explicit choice).
+func TestBoardExplicitOffWiring(t *testing.T) {
 	wiring := disabledBoardWiring()
 	if wiring.Surface != nil {
 		t.Fatal("a disabled deployment opened a board surface")

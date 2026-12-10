@@ -180,8 +180,9 @@ type StorageConfig struct {
 	Mounts []storageengine.MountSpec
 }
 
-// ModulesConfig is the [modules] table. Identity and placement are booleans
-// directly on the table; board and superagent are sub-tables.
+// ModulesConfig is the [modules] table. Identity, placement and board are
+// booleans directly on the table (board's behaviour lives in its sub-table);
+// superagent is a sub-table.
 type ModulesConfig struct {
 	Identity   bool
 	Placement  bool
@@ -192,6 +193,12 @@ type ModulesConfig struct {
 // BoardModuleConfig is the [modules.board] table. It is module behaviour only:
 // WHERE the board stores its data is the `board` storage binding (a mount), not
 // this table, so no backend/DSN/path/schema key exists here.
+//
+// Enabled defaults to true (issue #146: 任务看板默认开启): a project document
+// that never declares [modules.board] serves the board, so a new install and an
+// upgraded document need no configuration step. Only an explicit
+// `enabled = false` turns it off; the loader overlays a declared value on the
+// default, so the two directions are both honest.
 type BoardModuleConfig struct {
 	Enabled         bool
 	FileHosts       []string
@@ -347,10 +354,13 @@ func defaultConfig() Config {
 		Version: FormatVersion,
 		Daemon:  DaemonConfig{Restart: RestartOnFailure},
 		Server:  ServerConfig{Auth: AuthRequired},
-		// Identity and placement are core modules: they are assembled unless a
-		// project explicitly disables them. A project without a [modules] table
-		// therefore keeps the historical serve graph unchanged.
-		Modules: ModulesConfig{Identity: true, Placement: true},
+		// Identity, placement and the task board are core modules: they are
+		// assembled unless a project explicitly disables them. A project without
+		// a [modules] (or [modules.board]) table therefore keeps the historical
+		// serve graph and, since issue #146, serves the board with no
+		// configuration step. Superagent stays opt-in: it needs operator facts
+		// (a source, bots) that a default cannot invent.
+		Modules: ModulesConfig{Identity: true, Placement: true, Board: BoardModuleConfig{Enabled: true}},
 	}
 }
 

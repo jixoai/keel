@@ -308,11 +308,18 @@ func removedStartFlag(args []string) string {
 	return ""
 }
 
-// localProductModules is the bundled product's module graph: identity and
-// placement are core modules and must be assembled even though keel start does
-// not read a layered project document. Board and superagent stay opt-in.
+// localProductModules is the bundled product's module graph: identity,
+// placement and the task board are core modules and must be assembled even
+// though keel start does not read a layered project document. The board is on
+// by default (issue #146) so a downloaded binary shows and serves the task
+// board with no configuration step. Superagent stays opt-in: it needs
+// operator facts (a source, bots) that a default cannot invent.
 func localProductModules() deploymentconfig.ModulesConfig {
-	return deploymentconfig.ModulesConfig{Identity: true, Placement: true}
+	return deploymentconfig.ModulesConfig{
+		Identity:  true,
+		Placement: true,
+		Board:     deploymentconfig.BoardModuleConfig{Enabled: true},
+	}
 }
 
 // localTenant keeps one UUID per installation so the local-only product has a

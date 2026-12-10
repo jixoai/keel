@@ -2,8 +2,9 @@ package boardintegration
 
 import "testing"
 
-// TestParseBoardFlagsMatrix is the tenant-switch truth table: both default
-// false, sync cannot enable the board, and a malformed document fails closed.
+// TestParseBoardFlagsMatrix is the tenant-switch truth table: an absent board
+// section means the issue #146 default (board on, sync off), an explicit false
+// wins, sync cannot enable the board, and a malformed document fails closed.
 func TestParseBoardFlagsMatrix(t *testing.T) {
 	cases := []struct {
 		name string
@@ -11,9 +12,12 @@ func TestParseBoardFlagsMatrix(t *testing.T) {
 		want BoardFlags
 		err  bool
 	}{
-		{name: "empty document", doc: `{}`, want: BoardFlags{}},
+		{name: "empty string", doc: ``, want: BoardFlags{Enabled: true}},
+		{name: "empty document", doc: `{}`, want: BoardFlags{Enabled: true}},
+		{name: "empty board table", doc: `{"board":{}}`, want: BoardFlags{Enabled: true}},
 		{name: "board on", doc: `{"board":{"enabled":true}}`, want: BoardFlags{Enabled: true}},
-		{name: "sync without board", doc: `{"board":{"sync":{"enabled":true}}}`, want: BoardFlags{}},
+		{name: "explicit off", doc: `{"board":{"enabled":false}}`, want: BoardFlags{}},
+		{name: "sync only (board defaults on)", doc: `{"board":{"sync":{"enabled":true}}}`, want: BoardFlags{Enabled: true, Sync: true}},
 		{name: "both on", doc: `{"board":{"enabled":true,"sync":{"enabled":true}}}`, want: BoardFlags{Enabled: true, Sync: true}},
 		{name: "board off sync on", doc: `{"board":{"enabled":false,"sync":{"enabled":true}}}`, want: BoardFlags{}},
 		{name: "malformed", doc: `{"board":`, err: true},

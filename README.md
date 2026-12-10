@@ -312,9 +312,9 @@ env 文件路径：`FDE2E_ENV_PERSONAL`，默认取主仓根目录的 `.env.pers
 
 ### Board（keel-board v0.2.0）
 
-`keel.toml` 的 `[modules.board] enabled = true` 时，`keel serve` 挂载
-`github.com/jixoai/keel-board@v0.2.0`（commit
-`7813e4da67234920fb710f60fec76b5221513d7a`，Apache-2.0；见 `NOTICE`）：
+`keel serve` 与 `keel start` 默认挂载 `github.com/jixoai/keel-board@v0.2.0`（commit
+`7813e4da67234920fb710f60fec76b5221513d7a`，Apache-2.0；见 `NOTICE`）；只有显式
+`[modules.board] enabled = false` 才关闭（issue #146：新装与升级都不需要配置步骤）：
 
 - **API**：`/v1/board/*`（频道/消息/线程/任务/claim/needs/SSE/审计/sync 管理）；沿用 keel
   登录与 Bot key，不新增认证方式。
@@ -324,8 +324,9 @@ env 文件路径：`FDE2E_ENV_PERSONAL`，默认取主仓根目录的 `.env.pers
   channel 的 owner（`bot-operator` 预设含 `board.read/write`，不含 `board.manage`）。
   创建频道者自动成为 owner；不可读频道返回 404，可读但无写权限返回 403。
 - **存储**：board 自己的迁移（`board_*`）在启动时幂等执行；RLS 读 `keel.tenant_id`，与 keel
-  既有的 `app.tenant_id` 策略互不覆盖。**board 默认 disabled：只有 `[modules.board]
-  enabled = true` 才启用**。board 使用 `board` 命名空间，默认跟随 core mount；要放进独立
+  既有的 `app.tenant_id` 策略互不覆盖。**board 默认 enabled（issue #146）；显式
+  `[modules.board] enabled = false` 才关闭，未声明 `[modules.board]` 的旧文档升级后同样默认
+  开启**。board 使用 `board` 命名空间，默认跟随 core mount；要放进独立
   SQLite 文件或 PostgreSQL schema 时，声明另一个 mount 并用
   `keel storage bind board <mount>` 改绑（`namespaces.board` 用于接管旧文件/旧 schema）。
   `[modules.board]` 的存储键（`backend`/`profile`/`dsn_env`/`sqlite_path`/`schema`）已删除，
@@ -338,10 +339,12 @@ env 文件路径：`FDE2E_ENV_PERSONAL`，默认取主仓根目录的 `.env.pers
 - **实时**：`GET /v1/board/events`（Last-Event-ID、频道/标签过滤、15s 心跳、55s 重连）。
 - **观测**：board 指标并入 `GET /metrics`（`board_*`）；拒绝写 `auth_events`
   （`permission.denied`）；sync 运维审计写 `board_audit`，均不含正文/secret。
-- **开关**：三层默认关闭。部署级 `[modules.board] enabled = true` 是前置开关；tenant 配置
-  `board.enabled` 与 `board.sync.enabled` 再逐租户开启（`{"board":{"enabled":true,
-  "sync":{"enabled":true}}}`）。关闭时 `/v1/board/*` 返回 404 `board_disabled`，
-  sync/source/webhook 返回 404 `sync_disabled`，webhook 在任何读取/写入前拒绝。
+- **开关**：board 默认开启（部署与 tenant 两层都是「未声明即开启」），sync 默认关闭。
+  部署级显式 `[modules.board] enabled = false`、或 tenant 配置 `board.enabled:false` 才关闭；
+  `board.sync.enabled` 仍需逐租户显式开启（`{"board":{"sync":{"enabled":true}}}`），且要求
+  board 开启。关闭时 `/v1/board/*` 返回 404 `board_disabled`，sync/source/webhook 返回 404
+  `sync_disabled`，webhook 在任何读取/写入前拒绝；`GET /v1/capabilities` 的 `board` 能力位
+  同步为 false，客户端隐藏「任务」入口而不是打开死页。
 - **平台 webhook**：`POST /webhooks/{key}` 不走 board 会话认证，由对应 provider 验签；
   未配置 entry 时 fail closed。
   Chat SDK bridge `POST /v1/board/sync/bridge/{key}/events` 用 HMAC v1 + nonce，不经会话。

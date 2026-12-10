@@ -6,7 +6,8 @@
 //   success          the scripted tenant (every task state, mirror, archive)
 //   loading          the reads never settle
 //   empty            readable channels, no tasks
-//   no-channels      no readable channel
+//   no-channels      no readable channel, but the writer can create the first
+//   no-channels-reader  same empty board, read-only caller (no create entry)
 //   error            the queue read answers 500 (request id carried)
 //   disabled         board_disabled 404
 //   denied           no board.read and no task.read -> 404 page
@@ -15,15 +16,18 @@
 //   sync-reader      board.read only, deep link to /board/sync -> 403 page
 //   sync-error       manage, sync reads answer 500
 //   automation-error manage, automation reads answer 500
+//   deployment-off   the server reports the board capability false (explicit
+//                    [modules.board] enabled = false): the rail entry is hidden
 //   gone             the retired /superagent address
 //
 // The success writes run on the app's own fixture transport; this harness only
 // supplies the failing/permission states.
 import { effect, host, mount, View } from "nsh";
 import { KeelApiError, KeelHttp } from "../../data/http";
-import type { BoardApi, BoardSyncEntryView } from "../../data/board-wire";
+import type { BoardApi, BoardChannelView, BoardSyncEntryView } from "../../data/board-wire";
 import { FixtureBoard } from "../../data/fixture-board";
 import { boardStore } from "../../data/board";
+import { setDeploymentCapabilities, setClientCapabilities } from "../../data/capabilities";
 import { setEffectivePermissions } from "../../data/permissions";
 import { store } from "../../data/store";
 import { BooksChrome } from "../books/shell";
@@ -49,6 +53,7 @@ function permissions(): Record<string, "own" | "team" | "tenant" | "all"> {
     case "reader":
     case "sync-reader":
     case "automation-reader":
+    case "no-channels-reader":
       return { ...READER };
     default:
       return { ...MANAGER };
@@ -192,8 +197,22 @@ function transport(): BoardApi {
     base.boardSchedules = never;
     return base;
   }
-  if (name === "no-channels") {
-    base.boardChannels = async () => ({ channels: [], cursor: "0" });
+  if (name === "no-channels" || name === "no-channels-reader") {
+    // A fresh install: no channel yet, but the writer can create the first one
+    // (POST /channels) and then create a task in it (issue #146).
+    let created: BoardChannelView[] = [];
+    base.boardChannels = async () => ({ channels: created, cursor: "0" });
+    base.boardCreateChannel = async (path) => {
+      const view: BoardChannelView = {
+        path,
+        lastIndex: 0,
+        messages: 0,
+        threads: 0,
+        can: { read: true, write: true, manage: true },
+      };
+      created = [...created, view];
+      return view;
+    };
     base.boardTasks = async () => ({ tasks: [], cursor: "0" });
     return base;
   }
@@ -238,6 +257,14 @@ function Harness() {
     const params = (host.params ?? {}) as Record<string, unknown>;
     store.skipBootForTest();
     store.resetAuthForTest();
+    // The board harness stands in for an enabled deployment: both halves of
+    // the capability gate say yes (the real app registers the client half and
+    // reads /v1/capabilities). Permission faces still come from the key map
+    // below, so denied/legacy/reader keep their meaning. The deployment-off
+    // scenario is the one exception: the server half is false, as an explicit
+    // [modules.board] enabled = false reports.
+    setClientCapabilities({ board: true });
+    setDeploymentCapabilities({ features: { board: scenario() !== "deployment-off" } });
     setEffectivePermissions(permissions(), false);
     const base = typeof params.base === "string" ? params.base : "";
     store.setBoardTransport(scenario() === "sse-live" && base ? new KeelHttp(base) : transport());

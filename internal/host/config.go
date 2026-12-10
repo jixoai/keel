@@ -58,21 +58,26 @@ type TenantConfig struct {
 	// which services exist from this document and nothing else.
 	External ExternalConfig `json:"external"`
 	// Board carries the tenant's board feature switches (keel-board-v1 design
-	// §20). Both default false: the deployment must opt the board in at the
-	// deployment level ([modules.board] enabled) and the tenant must opt in here.
-	// The board mount reads this document per request; the sync connections
-	// themselves live in the board storage namespace's board_tenant_sync_entries table.
+	// §20). Since issue #146 the board is on unless this document explicitly
+	// disables it; sync stays opt-in. The deployment must also not disable the
+	// module ([modules.board] enabled, on by default). The board mount reads
+	// this document per request; the sync connections themselves live in the
+	// board storage namespace's board_tenant_sync_entries table.
 	Board BoardConfig `json:"board"`
 }
 
 // BoardConfig is the tenant's board switch document.
 type BoardConfig struct {
-	// Enabled turns /v1/board/* on for this tenant. A disabled tenant answers
-	// 404 board_disabled without revealing whether a channel exists.
+	// Enabled turns /v1/board/* on for this tenant. It defaults to true since
+	// issue #146: a document without a board section (or without this field)
+	// serves the board, and only an explicit false answers 404 board_disabled
+	// without revealing whether a channel exists. ParseTenantConfig applies
+	// that default; a hand-built zero value means off.
 	Enabled bool `json:"enabled,omitempty"`
 	// Sync turns the platform sync surface (entries, webhooks, source reads)
 	// on for this tenant. It requires Enabled; it is independent so a tenant
-	// can use the board without any platform connection.
+	// can use the board without any platform connection. It stays opt-in
+	// (default false).
 	Sync BoardSyncConfig `json:"sync"`
 }
 
@@ -475,6 +480,21 @@ func ParseTenantConfig(raw []byte) (TenantConfig, error) {
 	if err := dec.Decode(&cfg); err != nil {
 		return TenantConfig{}, fmt.Errorf("tenant config: %w", err)
 	}
+	// Issue #146: the board is on unless the document explicitly disables it.
+	// The strict decode above cannot tell an absent `board.enabled` from a
+	// present false, so probe the one tri-state switch. Unknown fields were
+	// already rejected above; the probe only reads a known key.
+	var boardProbe struct {
+		Board struct {
+			Enabled *bool `json:"enabled"`
+		} `json:"board"`
+	}
+	if err := json.Unmarshal(trimmed, &boardProbe); err != nil {
+		return TenantConfig{}, fmt.Errorf("tenant config: %w", err)
+	}
+	if boardProbe.Board.Enabled == nil {
+		cfg.Board.Enabled = true
+	}
 	return cfg, nil
 }
 
@@ -577,7 +597,9 @@ func Merge(defaults, tenant TenantConfig) TenantConfig {
 			},
 		},
 		// Board switches are tenant decisions, never inherited deployment
-		// defaults: an unset tenant document stays off.
+		// defaults. The tenant document already carries the issue #146 default
+		// (enabled unless explicitly false) from ParseTenantConfig; a hand-built
+		// zero TenantConfig means off.
 		Board: BoardConfig{
 			Enabled: tenant.Board.Enabled,
 			Sync:    BoardSyncConfig{Enabled: tenant.Board.Sync.Enabled},

@@ -19,13 +19,15 @@ import (
 const oldReadyTimeout = 20 * time.Second
 
 // TestLocalProductModules pins keel start's core module graph: the bundled
-// product must assemble identity and placement even without a project document.
+// product must assemble identity, placement and (since issue #146) the task
+// board even without a project document. Superagent remains opt-in because it
+// needs operator facts a default cannot invent.
 func TestLocalProductModules(t *testing.T) {
 	modules := localProductModules()
-	if !modules.Identity || !modules.Placement {
-		t.Fatalf("local product modules = %+v, want identity and placement", modules)
+	if !modules.Identity || !modules.Placement || !modules.Board.Enabled {
+		t.Fatalf("local product modules = %+v, want identity, placement and board", modules)
 	}
-	if modules.Board.Enabled || modules.Superagent.Enabled {
+	if modules.Superagent.Enabled {
 		t.Fatalf("local product enabled an opt-in module: %+v", modules)
 	}
 }

@@ -238,12 +238,12 @@ $env:KEEL_HOME = 'D:\Keel 验收 测试\home'
 Start-Process .\keel\keel.exe
 
 # 4) 重启持久化：停进程后再启动，确认会话/看板任务仍在
-# 5) 看板：keel start 不启用 board；用 [storage] mounts + [modules.board] enabled=true
-#    的 keel.toml 启动 keel serve --project
+# 5) 看板：keel start 默认启用 board（issue #146），无需配置；需要独立 board mount
+#    时用 [storage] mounts 的 keel.toml 启动 keel serve --project
 Stop-Process -Name keel -ErrorAction SilentlyContinue
 $env:KEEL_ADMIN_KEY = '<local-test-key>'       # 仅本机测试；不要写入公开材料
 Start-Process .\keel\keel.exe -ArgumentList 'serve','--project','D:\Keel 验收 测试\project'
-# 等 ready 200（同 step 2），然后写 tenant 级 board.enabled
+# 等 ready 200（同 step 2）；board 已默认开启。需要 sync 时再写 tenant 级 board.sync.enabled
 $tenant = (Invoke-RestMethod http://127.0.0.1:13750/v1/auth/session).tenantId
 Invoke-RestMethod -Method Put -Headers @{Authorization="Bearer $env:KEEL_ADMIN_KEY"} `
   -ContentType application/json `
@@ -423,7 +423,9 @@ board 的部署拓扑只来自项目 `keel.toml`（local overlay 可覆盖）；
 
 ```toml
 [modules.board]
-enabled = true                    # 默认关闭：/v1/board/* 与 /webhooks/* 404 board_disabled
+# 默认开启（issue #146）：/v1/board/* 与 /webhooks/* 默认挂载；只有显式 false
+# 才让它们返回 404 board_disabled。未声明 [modules.board] 的旧文档升级后同样开启。
+enabled = true
 # channel_scan = "5m"             # 可选；频道 owner 关系修复间隔；负值只跑启动扫描
 # file_hosts = ["files.slack.com"]        # 可选；入站文件/链接允许的 host，空=全部拒绝
 # provider_hosts = ["gateway.internal"]  # 可选；自定义平台 API endpoint 的 HTTPS host 白名单
@@ -489,7 +491,8 @@ keel storage bind board board-pg
   `docs/SQLITE.md` 的 “WAL, durability, backup” 一节：
   <https://github.com/jixoai/keel-board/blob/v0.2.0/docs/SQLITE.md#wal-durability-backup>。
 - 镜像/Dockerfile 只构建 `cmd/runtime`，**不含 board**。生产 board 入口是 `keel serve`
-  （`[modules.board] enabled = true`）；若要让 runtime 也提供 board，需要另一条接入 lane。
+  （默认开启；显式 `[modules.board] enabled = false` 才关闭）；若要让 runtime 也提供
+  board，需要另一条接入 lane。
   `scripts/binary-size.sh` 按依赖变更门禁 `cmd/keel`/`cmd/runtime` 的增长（默认 128 KiB
   预算），单一 `keel` 构建已包含 SQLite/board，不再单列 lite 预算。
 - 跨租户：HTTP 侧 tenant 只来自登录 principal（不读 header/path），A 租户读不到 B 的行；
