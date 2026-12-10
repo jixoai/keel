@@ -495,8 +495,15 @@ func TestReadyMetricsOnlyPublishMeasuredSteps(t *testing.T) {
 }
 
 // TestReadyCacheAccountingDistinguishesShared pins the corrected cache
-// vocabulary: a burst is one miss plus N-1 shared, so hit≈0 has an honest
-// reading.
+// vocabulary: a burst is exactly one miss (the request that started the probe);
+// the other requests either joined it (shared) or arrived after it published
+// (hit).
+//
+// The split between shared and hit is NOT deterministic: the leader can finish
+// and publish while a late goroutine is still between the cache check and the
+// in-flight check, so that goroutine legitimately takes the hit path (observed
+// 3/100 under -race). The real invariant is that every request is accounted for
+// exactly once and the probe ran once.
 func TestReadyCacheAccountingDistinguishesShared(t *testing.T) {
 	checker := &scriptedChecker{next: okReport(), gate: make(chan struct{})}
 	metrics := newCountingMetrics()
@@ -516,11 +523,18 @@ func TestReadyCacheAccountingDistinguishesShared(t *testing.T) {
 	}
 	close(checker.gate)
 	wg.Wait()
-	if got := metrics.cacheCount("miss"); got != 1 {
-		t.Fatalf("misses = %d, want 1", got)
+
+	if got := checker.calls.Load(); got != 1 {
+		t.Fatalf("checker calls = %d, want exactly 1", got)
 	}
-	if got := metrics.cacheCount("shared"); got != requests-1 {
-		t.Fatalf("shared = %d, want %d", got, requests-1)
+	if got := metrics.cacheCount("miss"); got != 1 {
+		t.Fatalf("misses = %d, want exactly 1 (the probe's starter)", got)
+	}
+	if hit, shared := metrics.cacheCount("hit"), metrics.cacheCount("shared"); hit+shared != requests-1 {
+		t.Fatalf("hit+shared = %d+%d = %d, want %d", hit, shared, hit+shared, requests-1)
+	}
+	if total := metrics.probeCount("total"); total != 1 {
+		t.Fatalf("total probe observations = %d, want 1", total)
 	}
 }
 
