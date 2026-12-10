@@ -529,3 +529,43 @@ func TestProviderRemovalRefusedByBotMediaReference(t *testing.T) {
 		t.Fatalf("reference = %+v", got)
 	}
 }
+
+// TestBotMediaModelsCreateRefusalWritesNothing pins the create path: the
+// catalog check runs before the identity transaction, so a refused reference
+// leaves no Account/Role/Profile/Bot behind.
+func TestBotMediaModelsCreateRefusalWritesNothing(t *testing.T) {
+	api, st, tenant, _ := newMediaBotAPI(t, mediaCatalog())
+	ctx := context.Background()
+
+	recorder := postBot(t, api, tenant, map[string]any{
+		"botId":     "bot-media-create",
+		"name":      "Create Refused",
+		"modelKind": "text",
+		"defaultModel": map[string]any{
+			"providerId": "textprov", "modelId": "text-1",
+		},
+		"media": map[string]any{
+			"image": map[string]any{"providerId": "textprov", "modelId": "text-1"},
+		},
+		"account": map[string]any{"username": "create-refused-" + tenant.String()[:8], "displayName": "Refused"},
+		"persona": map[string]any{"name": "Refused", "instruction": "Be precise."},
+	})
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("create status = %d body=%s", recorder.Code, recorder.Body.String())
+	}
+	if fields := refusalFields(t, recorder.Body.Bytes()); len(fields) != 1 ||
+		fields[0].Field != "media.image" || fields[0].Code != "invalid_model_family" {
+		t.Fatalf("create refusal fields = %+v", fields)
+	}
+	if _, err := st.GetBot(ctx, tenant, "bot-media-create"); err == nil {
+		t.Fatal("a refused create wrote the Bot row")
+	}
+	accounts, err := st.ListAccounts(ctx, tenant, 100)
+	if err != nil || len(accounts) != 1 {
+		t.Fatalf("accounts after refused create = %d err=%v (want only the actor)", len(accounts), err)
+	}
+	bots, err := st.ListBots(ctx, tenant, true, 100)
+	if err != nil || len(bots) != 0 {
+		t.Fatalf("bots after refused create = %d err=%v", len(bots), err)
+	}
+}
