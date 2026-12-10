@@ -86,7 +86,7 @@
         `missing_avatar_kind`），既不落空 kind 行也不破坏已有头像。
 - [x] 5.5 证据落盘到 `openspec/changes/keel-bot-reasoning-avatar/evidence/`：复核轮的逐行矩阵
       `live-http-2026-12-11.md` 与未裁剪的 `raw/live-http-2026-12-11/` 原始响应（`*.status` 为
-      HTTP 状态码）；不含凭据，缺失字段按 `absent` 记录。第二轮复审后按新 head 重放：
+      HTTP 状态码）；不含凭据，缺失字段按 `absent` 记录。本轮复审后按提交 head 重放：
       新增 `PATCH {"avatar":{}}` 与 create `avatar:{}` 两路，并重跑原有矩阵。
 
 ## 6. 提交与 PR
@@ -97,7 +97,7 @@
       Profile/Role 头像与 Bot 删除的范围裁决、以及 blob 引用治理的残余风险。
 - [x] 6.3 回收本地 `keel serve` 进程与临时目录，确认无孤儿进程。
 
-## 7. 第二轮复审修复（PR #136）
+## 7. 本轮复审修复（PR #136）
 
 - [x] 7.1 缺 `kind` 的头像文档（`{}`、`{"kind":"   "}`）在 `botRecordFrom` 严格解码后、
       合并前用 `avatar.Validate()` 拒绝：create 与 patch 都返回字段级 400
