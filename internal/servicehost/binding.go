@@ -395,12 +395,22 @@ func loadBot(ctx context.Context, reader BindingReader, tenantID uuid.UUID, botI
 	bot := botteam.Bot{
 		ID: record.ID, Name: record.Name, ProfileID: record.ProfileID,
 		ModelKind: botteam.ModelKind(record.ModelKind), Archived: record.Archived,
+		DefaultReasoning: botteam.ReasoningLevel(record.DefaultReasoning),
 	}
 	if err := json.Unmarshal(record.DefaultModel, &bot.DefaultModel); err != nil {
 		return botteam.Bot{}, fmt.Errorf("%s %q: stored default model is invalid: %w", field, botID, err)
 	}
 	if err := json.Unmarshal(record.Harness, &bot.Harness); err != nil {
 		return botteam.Bot{}, fmt.Errorf("%s %q: stored harness is invalid: %w", field, botID, err)
+	}
+	if len(record.Avatar) > 0 {
+		var avatar botteam.Avatar
+		if err := json.Unmarshal(record.Avatar, &avatar); err != nil {
+			return botteam.Bot{}, fmt.Errorf("%s %q: stored avatar is invalid: %w", field, botID, err)
+		}
+		if avatar.Kind != "" {
+			bot.Avatar = &avatar
+		}
 	}
 	bot = bot.Normalized()
 	if err := bot.Validate(); err != nil {
@@ -463,7 +473,7 @@ func (r *Runtime) ValidateSelection(ctx context.Context, selection json.RawMessa
 	if !binding.Bound() {
 		return service.ValidateSelection(selection)
 	}
-	merged := agent.MergeSelectionDefaultModel(selection, commandModelBinding(binding.effectiveDefaultModel()))
+	merged := agent.MergeSelectionDefaults(selection, commandModelBinding(binding.effectiveDefaultModel(), binding.Bot.DefaultReasoning))
 	return service.ValidateSelection(merged)
 }
 
@@ -504,7 +514,7 @@ func (r *bindingResolver) ResolveBinding(ctx context.Context, scope kernel.Scope
 		TeamMode:     binding.TeamBot != nil,
 		AgentID:      binding.Bot.ID,
 		Mission:      binding.Mission(),
-		DefaultModel: commandModelBinding(binding.effectiveDefaultModel()),
+		DefaultModel: commandModelBinding(binding.effectiveDefaultModel(), binding.Bot.DefaultReasoning),
 	}
 	if binding.TeamBot != nil {
 		surface.TeamID = binding.TeamBot.ID
@@ -548,14 +558,17 @@ func memberRoster(ctx context.Context, reader BindingReader, tenantID uuid.UUID,
 
 // commandModelBinding projects the domain binding onto the runtime's plain-data
 // form. An incomplete binding yields nil: the input or the tenant default then
-// decides the model.
-func commandModelBinding(binding botteam.ModelRef) *agent.SurfaceModelBinding {
+// decides the model. reasoning is the Bot's default thinking level, carried
+// only when the model is complete (a level without a model has nothing to
+// narrow).
+func commandModelBinding(binding botteam.ModelRef, reasoning botteam.ReasoningLevel) *agent.SurfaceModelBinding {
 	if !binding.Complete() {
 		return nil
 	}
 	return &agent.SurfaceModelBinding{
-		ProviderID: strings.TrimSpace(binding.ProviderID),
-		ModelID:    strings.TrimSpace(binding.ModelID),
+		ProviderID:     strings.TrimSpace(binding.ProviderID),
+		ModelID:        strings.TrimSpace(binding.ModelID),
+		ReasoningLevel: strings.TrimSpace(string(reasoning)),
 	}
 }
 

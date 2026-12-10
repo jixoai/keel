@@ -176,7 +176,7 @@ func (r *Runner) CompactNow(ctx context.Context, lease kernel.Lease, requestID s
 	if err != nil {
 		return ManualCompactResult{}, fmt.Errorf("agent: resolve agent binding: %w", err)
 	}
-	active, err := r.activeModelFor(ctx, lease, events, MergeSelectionDefaultModel(selection, surface.DefaultModel))
+	active, err := r.activeModelFor(ctx, lease, events, MergeSelectionDefaults(selection, surface.DefaultModel))
 	if err != nil {
 		return ManualCompactResult{}, fmt.Errorf("agent: resolve model: %w", err)
 	}

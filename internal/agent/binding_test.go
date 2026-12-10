@@ -375,6 +375,53 @@ func TestBindingDefaultModelAppliesOnlyWithoutAChoice(t *testing.T) {
 	}
 }
 
+func TestBindingDefaultReasoningReachesTheAttempt(t *testing.T) {
+	cases := []struct {
+		name      string
+		selection string
+		want      string
+	}{
+		{name: "Bot default applies to an input without a level", selection: `{"botId":"a"}`, want: "high"},
+		{name: "explicit input level wins", selection: `{"botId":"a","reasoningLevel":"low"}`, want: "low"},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			st := testStore(t)
+			tenant, session := newSession(t, st)
+			k := testKernel(t, st)
+			commitBindingInput(t, k, tenant, session, "binding-reasoning", test.selection)
+			wire := &captureStream{}
+			resolver := &stubResolver{resolved: ActiveModel{
+				ProviderID: "p", Model: "resolved",
+				ThinkingLevel: agentcore.ThinkingLevel(test.want), Stream: wire.fn(),
+			}}
+			r := bindingRunner(k, nil,
+				&stubBindings{surface: RunSurface{
+					AgentID: "agent_default",
+					DefaultModel: &SurfaceModelBinding{
+						ProviderID: "p-agent", ModelID: "m-agent", ReasoningLevel: "high",
+					},
+				}}, resolver, FakeStream())
+			res := runAttemptOf(t, k, r, tenant, session)
+			if len(resolver.seen) != 1 {
+				t.Fatalf("resolver calls = %d, want 1", len(resolver.seen))
+			}
+			var merged struct {
+				ReasoningLevel string `json:"reasoningLevel"`
+			}
+			if err := json.Unmarshal(resolver.seen[0], &merged); err != nil {
+				t.Fatalf("resolver selection %s: %v", resolver.seen[0], err)
+			}
+			if merged.ReasoningLevel != test.want {
+				t.Fatalf("resolved level fact = %s, want %q", resolver.seen[0], test.want)
+			}
+			if res.Summary.ReasoningLevel != test.want {
+				t.Fatalf("run summary level = %q, want %q", res.Summary.ReasoningLevel, test.want)
+			}
+		})
+	}
+}
+
 func TestBindingResolverFailureFailsBeforeAnyCommit(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
@@ -392,8 +439,8 @@ func TestBindingResolverFailureFailsBeforeAnyCommit(t *testing.T) {
 	}
 }
 
-// TestMergeSelectionDefaultModel pins the merge rules of the fallback chain.
-func TestMergeSelectionDefaultModel(t *testing.T) {
+// TestMergeSelectionDefaults pins the merge rules of the fallback chain.
+func TestMergeSelectionDefaults(t *testing.T) {
 	binding := &SurfaceModelBinding{ProviderID: "p", ModelID: "m"}
 	cases := []struct {
 		name      string
@@ -408,7 +455,7 @@ func TestMergeSelectionDefaultModel(t *testing.T) {
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
-			got := MergeSelectionDefaultModel(json.RawMessage(test.selection), binding)
+			got := MergeSelectionDefaults(json.RawMessage(test.selection), binding)
 			if !jsonEqual(string(got), test.want) {
 				t.Fatalf("merged = %s, want %s", got, test.want)
 			}
@@ -417,19 +464,116 @@ func TestMergeSelectionDefaultModel(t *testing.T) {
 	// A nil fact with a binding gains the default: the binding itself came from a
 	// choice, and an agent's default model must apply to an input that named no
 	// model of its own.
-	if got := MergeSelectionDefaultModel(nil, binding); !jsonEqual(string(got), `{"modelId":"m","providerId":"p"}`) {
+	if got := MergeSelectionDefaults(nil, binding); !jsonEqual(string(got), `{"modelId":"m","providerId":"p"}`) {
 		t.Fatalf("nil fact = %s, want the default model fact", got)
 	}
 	// Without a binding the nil fact stays nil ("no choice made").
-	if got := MergeSelectionDefaultModel(nil, nil); got != nil {
+	if got := MergeSelectionDefaults(nil, nil); got != nil {
 		t.Fatalf("nil fact without a binding = %s, want nil", got)
 	}
 	// A nil or incomplete binding changes nothing.
-	if got := MergeSelectionDefaultModel(json.RawMessage(`{"botId":"a"}`), nil); string(got) != `{"botId":"a"}` {
+	if got := MergeSelectionDefaults(json.RawMessage(`{"botId":"a"}`), nil); string(got) != `{"botId":"a"}` {
 		t.Fatalf("nil binding changed the fact: %s", got)
 	}
-	if got := MergeSelectionDefaultModel(json.RawMessage(`{"botId":"a"}`), &SurfaceModelBinding{ProviderID: "p"}); string(got) != `{"botId":"a"}` {
+	if got := MergeSelectionDefaults(json.RawMessage(`{"botId":"a"}`), &SurfaceModelBinding{ProviderID: "p"}); string(got) != `{"botId":"a"}` {
 		t.Fatalf("half binding changed the fact: %s", got)
+	}
+}
+
+// TestMergeSelectionDefaultsReasoning pins the Bot default thinking level rules:
+// the default applies to the Bot's own model (or an input that named none), an
+// explicit level always wins, and another model keeps its own default.
+func TestMergeSelectionDefaultsReasoning(t *testing.T) {
+	binding := &SurfaceModelBinding{ProviderID: "p", ModelID: "m", ReasoningLevel: "high"}
+	cases := []struct {
+		name      string
+		selection string
+		want      string
+	}{
+		{name: "no model gains both defaults", selection: `{"botId":"a"}`, want: `{"botId":"a","modelId":"m","providerId":"p","reasoningLevel":"high"}`},
+		{name: "same model gains the default level", selection: `{"providerId":"p","modelId":"m"}`, want: `{"modelId":"m","providerId":"p","reasoningLevel":"high"}`},
+		{name: "same model without provider gains the default level", selection: `{"modelId":"m"}`, want: `{"modelId":"m","reasoningLevel":"high"}`},
+		{name: "explicit level wins", selection: `{"providerId":"p","modelId":"m","reasoningLevel":"low"}`, want: `{"modelId":"m","providerId":"p","reasoningLevel":"low"}`},
+		{name: "another model keeps its own default", selection: `{"providerId":"p2","modelId":"m2"}`, want: `{"modelId":"m2","providerId":"p2"}`},
+		{name: "same model id under another provider is not the Bot model", selection: `{"providerId":"p2","modelId":"m"}`, want: `{"modelId":"m","providerId":"p2"}`},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			got := MergeSelectionDefaults(json.RawMessage(test.selection), binding)
+			if !jsonEqual(string(got), test.want) {
+				t.Fatalf("merged = %s, want %s", got, test.want)
+			}
+		})
+	}
+	// An unset Bot level leaves the fact exactly as it was.
+	noLevel := &SurfaceModelBinding{ProviderID: "p", ModelID: "m"}
+	if got := MergeSelectionDefaults(nil, noLevel); !jsonEqual(string(got), `{"modelId":"m","providerId":"p"}`) {
+		t.Fatalf("nil fact = %s", got)
+	}
+	// A half binding (provider only) gains neither the model nor the level.
+	if got := MergeSelectionDefaults(json.RawMessage(`{"providerId":"p2"}`), binding); !jsonEqual(string(got), `{"providerId":"p2"}`) {
+		t.Fatalf("half binding = %s", got)
+	}
+}
+
+// TestMergeSelectionDefaultsHonorsTheOptionsAlias pins the second spelling
+// modelcfg accepts: `selection.options.reasoningLevel`. An aliased fact already
+// named a level, so the Bot default must not overwrite it (and the merge must
+// still fill the model when the fact names none).
+func TestMergeSelectionDefaultsHonorsTheOptionsAlias(t *testing.T) {
+	binding := &SurfaceModelBinding{ProviderID: "p", ModelID: "m", ReasoningLevel: "high"}
+	cases := []struct {
+		name      string
+		selection string
+		want      string
+	}{
+		{
+			name:      "alias without a model keeps the user level and gains the model",
+			selection: `{"options":{"reasoningLevel":"low"}}`,
+			want:      `{"options":{"reasoningLevel":"low"},"modelId":"m","providerId":"p"}`,
+		},
+		{
+			name:      "alias with the Bot model keeps the user level",
+			selection: `{"providerId":"p","modelId":"m","options":{"reasoningLevel":"low"}}`,
+			want:      `{"options":{"reasoningLevel":"low"},"modelId":"m","providerId":"p"}`,
+		},
+		{
+			name:      "alias and a top-level level: the top-level level is the canonical one",
+			selection: `{"providerId":"p","modelId":"m","reasoningLevel":"medium","options":{"reasoningLevel":"low"}}`,
+			want:      `{"options":{"reasoningLevel":"low"},"reasoningLevel":"medium","modelId":"m","providerId":"p"}`,
+		},
+		{
+			name:      "empty alias is not a choice",
+			selection: `{"providerId":"p","modelId":"m","options":{"reasoningLevel":""}}`,
+			want:      `{"options":{"reasoningLevel":"high"},"modelId":"m","providerId":"p"}`,
+		},
+		{
+			name:      "alias on another model does not inherit the Bot level",
+			selection: `{"providerId":"p2","modelId":"m2","options":{}}`,
+			want:      `{"options":{},"modelId":"m2","providerId":"p2"}`,
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			got := MergeSelectionDefaults(json.RawMessage(test.selection), binding)
+			if !jsonEqual(string(got), test.want) {
+				t.Fatalf("merged = %s, want %s", got, test.want)
+			}
+		})
+	}
+	// A fact naming only the alias and no model receives the Bot default model
+	// and keeps its aliased level: the run must not silently execute at high.
+	var fact struct {
+		Options struct {
+			ReasoningLevel string `json:"reasoningLevel"`
+		} `json:"options"`
+	}
+	merged := MergeSelectionDefaults(json.RawMessage(`{"options":{"reasoningLevel":"low"}}`), binding)
+	if err := json.Unmarshal(merged, &fact); err != nil {
+		t.Fatalf("merged fact: %v", err)
+	}
+	if fact.Options.ReasoningLevel != "low" {
+		t.Fatalf("aliased level lost: %s", merged)
 	}
 }
 
@@ -590,5 +734,31 @@ func TestCaptainSeesTheTeamRoster(t *testing.T) {
 	// it: two teams differing only in members must not collide.
 	if !strings.Contains(text, "KITE-RUNTIME-MARK-7") {
 		t.Fatalf("the roster replaced the captain prompt instead of extending it:\n%s", text)
+	}
+}
+
+// TestMergeSelectionDefaultsKeepsNonStringLevels pins the strict-gate contract:
+// a present-but-non-string level is malformed, and the merge must not launder it
+// into a valid token. The value stays exactly as the caller wrote it so the
+// model gate refuses the fact.
+func TestMergeSelectionDefaultsKeepsNonStringLevels(t *testing.T) {
+	binding := &SurfaceModelBinding{ProviderID: "p", ModelID: "m", ReasoningLevel: "high"}
+	cases := []struct {
+		name      string
+		selection string
+		want      string
+	}{
+		{name: "numeric top-level level survives", selection: `{"reasoningLevel":5}`, want: `{"reasoningLevel":5,"modelId":"m","providerId":"p"}`},
+		{name: "numeric alias survives", selection: `{"options":{"reasoningLevel":5}}`, want: `{"options":{"reasoningLevel":5},"modelId":"m","providerId":"p"}`},
+		{name: "numeric level on the Bot model survives", selection: `{"providerId":"p","modelId":"m","reasoningLevel":5}`, want: `{"providerId":"p","modelId":"m","reasoningLevel":5}`},
+		{name: "object level survives", selection: `{"options":{"reasoningLevel":{"x":1}}}`, want: `{"options":{"reasoningLevel":{"x":1}},"modelId":"m","providerId":"p"}`},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			got := MergeSelectionDefaults(json.RawMessage(test.selection), binding)
+			if !jsonEqual(string(got), test.want) {
+				t.Fatalf("merged = %s, want %s", got, test.want)
+			}
+		})
 	}
 }

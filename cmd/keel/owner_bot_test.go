@@ -119,6 +119,19 @@ func TestEnsureOwnerBotReconcilesSeededHarness(t *testing.T) {
 	if err := ensureOwnerBot(ctx, st, tenant, admin.ID, model, []string{"read"}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
+	// The user's identity facts on the Owner Bot: the reconcile owns tools,
+	// permissions and the default model only, so a snapshot change must keep
+	// these. (Regression: the reconcile used to rebuild the row without them and
+	// UpdateBot overwrites every content column.)
+	seeded, err := st.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seeded.DefaultReasoning = "high"
+	seeded.Avatar = json.RawMessage(`{"kind":"text","text":"K","preset":0}`)
+	if _, err := st.UpdateBot(ctx, seeded, false); err != nil {
+		t.Fatalf("set owner bot identity facts: %v", err)
+	}
 	groupID := access.BuiltinGroupID(tenant, "tenant-admin")
 	if err := st.RemovePermissionGroupMember(ctx, tenant, groupID, ownerBotAccountID(tenant)); err != nil {
 		t.Fatal(err)
@@ -143,6 +156,25 @@ func TestEnsureOwnerBotReconcilesSeededHarness(t *testing.T) {
 	}
 	if !containsString(harness.Tools, "owner") || !containsString(harness.Tools, "read") {
 		t.Fatalf("reconciled tools = %v, want read+owner", harness.Tools)
+	}
+	if bot.DefaultReasoning != "high" {
+		t.Fatalf("reconcile cleared the owner bot reasoning level: %q", bot.DefaultReasoning)
+	}
+	if len(bot.Avatar) == 0 {
+		t.Fatal("reconcile cleared the owner bot avatar")
+	}
+	// The retained avatar is the same document (PostgreSQL jsonb normalizes
+	// whitespace and key order, so this compares by value).
+	var retainedAvatar, wantAvatar botteam.Avatar
+	if err := json.Unmarshal(bot.Avatar, &retainedAvatar); err != nil {
+		t.Fatalf("retained avatar is not decodable: %v", err)
+	}
+	if err := json.Unmarshal([]byte(`{"kind":"text","text":"K","preset":0}`), &wantAvatar); err != nil {
+		t.Fatal(err)
+	}
+	if retainedAvatar.Kind != wantAvatar.Kind || retainedAvatar.Text != wantAvatar.Text ||
+		retainedAvatar.Preset == nil || *retainedAvatar.Preset != 0 {
+		t.Fatalf("reconcile changed the avatar document: %s", bot.Avatar)
 	}
 }
 

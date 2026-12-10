@@ -411,6 +411,12 @@ func reconcileSeededOwnerBot(ctx context.Context, st *store.Store, tenantID, act
 		TenantID: tenantID, ID: existing.ID, Name: existing.Name,
 		ProfileID: existing.ProfileID, ModelKind: existing.ModelKind,
 		DefaultModel: defaultModel, Harness: encodedHarness,
+		// The reconcile owns tools, permissions and the default model only. The
+		// row's identity facts (the default thinking level and the avatar) travel
+		// verbatim: UpdateBot overwrites every content column, so a field omitted
+		// here would be silently cleared on every snapshot change.
+		DefaultReasoning: existing.DefaultReasoning,
+		Avatar:           existing.Avatar,
 	}, false)
 	if err != nil {
 		return fmt.Errorf("owner bot seed: reconcile bot: %w", err)

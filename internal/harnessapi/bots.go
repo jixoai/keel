@@ -10,6 +10,7 @@
 package harnessapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -32,10 +33,14 @@ type botView struct {
 	AccountID    string           `json:"accountId,omitempty"`
 	ModelKind    string           `json:"modelKind"`
 	DefaultModel botteam.ModelRef `json:"defaultModel"`
-	Harness      botteam.Harness  `json:"harness"`
-	Archived     bool             `json:"archived"`
-	CreatedAt    time.Time        `json:"createdAt"`
-	UpdatedAt    time.Time        `json:"updatedAt"`
+	// DefaultReasoning is the Bot's default thinking level (omitted when unset).
+	DefaultReasoning botteam.ReasoningLevel `json:"defaultReasoning,omitempty"`
+	// Avatar is the Bot's identity mark (omitted when unset).
+	Avatar    *botteam.Avatar `json:"avatar,omitempty"`
+	Harness   botteam.Harness `json:"harness"`
+	Archived  bool            `json:"archived"`
+	CreatedAt time.Time       `json:"createdAt"`
+	UpdatedAt time.Time       `json:"updatedAt"`
 	// SharedCount is the number of viewer/editor tuples (accounts, groups and
 	// team bots). The list badge reads it; the share dialog is the detail.
 	SharedCount int `json:"sharedCount"`
@@ -50,8 +55,17 @@ func (s *Server) botViewOf(r *http.Request, tenantID uuid.UUID, record store.Bot
 	_ = json.Unmarshal(record.Harness, &harness)
 	view := botView{
 		BotID: record.ID, Name: record.Name, ProfileID: record.ProfileID.String(),
-		ModelKind: record.ModelKind, DefaultModel: model, Harness: harness,
+		ModelKind: record.ModelKind, DefaultModel: model,
+		DefaultReasoning: botteam.ReasoningLevel(record.DefaultReasoning), Harness: harness,
 		Archived: record.Archived, CreatedAt: record.CreatedAt.UTC(), UpdatedAt: record.UpdatedAt.UTC(),
+	}
+	if len(record.Avatar) > 0 {
+		var avatar botteam.Avatar
+		// A stored document that does not decode to a kind is not projected: the
+		// read never invents an avatar the Bot does not have.
+		if json.Unmarshal(record.Avatar, &avatar) == nil && avatar.Kind != "" {
+			view.Avatar = &avatar
+		}
 	}
 	if profile, err := s.cfg.Identity.GetProfile(r.Context(), tenantID, record.ProfileID); err == nil {
 		view.AccountID = profile.AccountID.String()
@@ -133,6 +147,157 @@ func (s *Server) validateHarnessTools(tools []string) error {
 		return nil
 	}
 	return &botteam.ValidationError{Errors: fields}
+}
+
+// writeBotRecordError reports a botRecordFrom refusal: a field-level domain
+// validation failure keeps its fields/codes (the same shape every other
+// validation refusal uses); any other shape error is the plain invalid_request.
+func writeBotRecordError(w http.ResponseWriter, err error) {
+	if fields := botteam.FieldErrors(err); fields != nil {
+		writeValidationError(w, err)
+		return
+	}
+	writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+}
+
+// decodeAvatarStrict decodes one avatar document and refuses unknown keys: the
+// kind decides the legal fields, so a typo must not be silently ignored and
+// then stored as a different avatar.
+func decodeAvatarStrict(raw json.RawMessage) (botteam.Avatar, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	var avatar botteam.Avatar
+	if err := dec.Decode(&avatar); err != nil {
+		return botteam.Avatar{}, err
+	}
+	return avatar, nil
+}
+
+// botDomainOf maps a stored row onto the domain value the write edge validates.
+// An absent avatar document stays nil (the only "not set" spelling). A present
+// document is carried verbatim, even when it does not decode to a known shape:
+// the domain validation is what refuses such a row, and hiding it here would
+// make the write edge silently accept (and keep) a corrupt document.
+func botDomainOf(record store.BotRecord) botteam.Bot {
+	bot := botteam.Bot{
+		ID: record.ID, Name: record.Name, ProfileID: record.ProfileID,
+		ModelKind:        botteam.ModelKind(record.ModelKind),
+		DefaultReasoning: botteam.ReasoningLevel(record.DefaultReasoning),
+	}
+	_ = json.Unmarshal(record.DefaultModel, &bot.DefaultModel)
+	_ = json.Unmarshal(record.Harness, &bot.Harness)
+	if len(record.Avatar) > 0 {
+		var avatar botteam.Avatar
+		// A document that does not decode at all still yields a non-nil zero
+		// value, so the domain validation names the malformed field instead of
+		// letting the write through.
+		_ = json.Unmarshal(record.Avatar, &avatar)
+		bot.Avatar = &avatar
+	}
+	return bot
+}
+
+// validateBotReasoning refuses a default thinking level the Bot's own default
+// model does not declare. It only checks a model this deployment can resolve:
+// a model outside the executable projection (a missing credential, a disabled
+// model) keeps shape-only validation, and the run path stays fail-closed.
+func (s *Server) validateBotReasoning(bot botteam.Bot) error {
+	if bot.DefaultReasoning == "" || !bot.DefaultModel.Complete() {
+		return nil
+	}
+	catalog := s.catalog()
+	if catalog == nil {
+		return nil
+	}
+	for _, view := range catalog.ModelViews() {
+		if view.ProviderID != bot.DefaultModel.ProviderID || view.ModelID != bot.DefaultModel.ModelID {
+			continue
+		}
+		values := view.Options.ReasoningLevel.Values
+		for _, value := range values {
+			if value == string(bot.DefaultReasoning) {
+				return nil
+			}
+		}
+		return &botteam.ValidationError{Errors: []botteam.FieldError{{
+			Field: "defaultReasoning", Code: botteam.CodeInvalidReasoningLevel,
+			Message: fmt.Sprintf("model %s/%s declares reasoning levels %s",
+				view.ProviderID, view.ModelID, strings.Join(values, "|")),
+		}}}
+	}
+	return nil
+}
+
+// validateBotAvatar proves an image avatar references a real file of this
+// tenant: an existing, complete, image upload. The kind-specific shape is the
+// domain's check; this one is the store fact the domain cannot see.
+func (s *Server) validateBotAvatar(ctx context.Context, tenantID uuid.UUID, avatar *botteam.Avatar) error {
+	if avatar == nil || avatar.Kind != botteam.AvatarKindImage {
+		return nil
+	}
+	fileID, err := uuid.Parse(avatar.FileID)
+	if err != nil || fileID == uuid.Nil {
+		// The domain already refuses this; keep the helper total.
+		return nil
+	}
+	meta, err := s.cfg.Identity.BlobMetaOf(ctx, tenantID, fileID)
+	fieldError := func(message string) error {
+		return &botteam.ValidationError{Errors: []botteam.FieldError{{
+			Field: "avatar.fileId", Code: botteam.CodeInvalidAvatarValue, Message: message,
+		}}}
+	}
+	if errors.Is(err, store.ErrNoBlob) {
+		return fieldError("fileId does not name a file in this tenant")
+	}
+	if err != nil {
+		return err
+	}
+	if !meta.Complete {
+		return fieldError("fileId names an upload that has not completed")
+	}
+	if !strings.HasPrefix(strings.ToLower(meta.Mime), "image/") {
+		return fieldError("fileId must name an image file")
+	}
+	return nil
+}
+
+// botDefaultChecks names the store-backed checks a write actually changes. A
+// PATCH runs these only for the fields it carries: a historical avatar whose
+// blob was reaped (or a model whose catalog entry moved) must not block an
+// unrelated rename. Shape and vocabulary are a different gate — the domain
+// Validate always judges the merged whole row.
+type botDefaultChecks struct {
+	// reasoning re-checks the default thinking level against the Bot's model.
+	// It is set when the request carries a level OR a model: changing the model
+	// changes the pair, so the stored level must still be declared by it.
+	reasoning bool
+	// avatar re-checks the image blob reference. Set only when the request
+	// carries an avatar document.
+	avatar bool
+}
+
+// validateBotDefaults checks the Bot's optional identity facts (the default
+// thinking level and the avatar) and writes the refusal itself. It returns
+// false when the handler must stop.
+func (s *Server) validateBotDefaults(w http.ResponseWriter, r *http.Request, tenantID uuid.UUID, bot botteam.Bot, checks botDefaultChecks) bool {
+	if checks.reasoning {
+		if err := s.validateBotReasoning(bot); err != nil {
+			writeValidationError(w, err)
+			return false
+		}
+	}
+	if checks.avatar {
+		if err := s.validateBotAvatar(r.Context(), tenantID, bot.Avatar); err != nil {
+			var validation *botteam.ValidationError
+			if errors.As(err, &validation) {
+				writeValidationError(w, err)
+			} else {
+				writeErr(w, http.StatusInternalServerError, err)
+			}
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Server) listBots(w http.ResponseWriter, r *http.Request) {
@@ -217,14 +382,20 @@ type botPersonaRequest struct {
 }
 
 type botWriteRequest struct {
-	BotID            string            `json:"botId"`
-	Name             string            `json:"name"`
-	ProfileID        string            `json:"profileId"`
-	ModelKind        string            `json:"modelKind"`
-	DefaultModel     *botteam.ModelRef `json:"defaultModel"`
-	Harness          *botteam.Harness  `json:"harness"`
-	Archived         *bool             `json:"archived"`
-	ExpectedArchived *bool             `json:"expectedArchived"`
+	BotID        string            `json:"botId"`
+	Name         string            `json:"name"`
+	ProfileID    string            `json:"profileId"`
+	ModelKind    string            `json:"modelKind"`
+	DefaultModel *botteam.ModelRef `json:"defaultModel"`
+	// DefaultReasoning is the Bot's default thinking level. A nil pointer means
+	// "unchanged"; an explicit "" clears it.
+	DefaultReasoning *string `json:"defaultReasoning"`
+	// Avatar is the Bot's identity mark. RawMessage distinguishes an absent key
+	// (nil = unchanged) from an explicit null (clear).
+	Avatar           json.RawMessage  `json:"avatar"`
+	Harness          *botteam.Harness `json:"harness"`
+	Archived         *bool            `json:"archived"`
+	ExpectedArchived *bool            `json:"expectedArchived"`
 	// Account and Persona are create-only: they make the Bot's identity in the
 	// same request instead of requiring a pre-existing Profile.
 	Account *botAccountRequest `json:"account"`
@@ -261,11 +432,54 @@ func botRecordFrom(tenantID uuid.UUID, request botWriteRequest, existing *store.
 		record.ModelKind = kind
 	}
 	if request.DefaultModel != nil {
-		raw, err := json.Marshal(request.DefaultModel)
+		// Normalize before persisting: the level-declaration check and the run
+		// path both read the stored halves, and " demo " vs "demo" would let a
+		// padded id dodge that check while still resolving at run time.
+		model := botteam.ModelRef{
+			ProviderID: strings.TrimSpace(request.DefaultModel.ProviderID),
+			ModelID:    strings.TrimSpace(request.DefaultModel.ModelID),
+		}
+		raw, err := json.Marshal(model)
 		if err != nil {
 			return store.BotRecord{}, err
 		}
 		record.DefaultModel = raw
+	}
+	if request.DefaultReasoning != nil {
+		record.DefaultReasoning = strings.ToLower(strings.TrimSpace(*request.DefaultReasoning))
+	}
+	if len(request.Avatar) > 0 {
+		// The key is present: null clears, an object replaces. A bare JSON null
+		// is the only clear spelling, so an empty object is never a second one.
+		if strings.TrimSpace(string(request.Avatar)) == "null" {
+			record.Avatar = nil
+		} else {
+			avatar, err := decodeAvatarStrict(request.Avatar)
+			if err != nil {
+				return store.BotRecord{}, fmt.Errorf("avatar: %w", err)
+			}
+			// Validate here, not only on the merged domain value: a document
+			// without a kind ({} or {"kind":"   "}) is not "no avatar", it is a
+			// malformed write that would overwrite a real avatar with a row the
+			// read cannot project. Refuse it at the edge with the field error the
+			// domain already defines.
+			if err := avatar.Validate(); err != nil {
+				return store.BotRecord{}, err
+			}
+			avatar = avatar.Normalized()
+			// Canonicalize an image file id that parses; a malformed id is left
+			// for the domain validation to refuse with its field error.
+			if avatar.Kind == botteam.AvatarKindImage && avatar.FileID != "" {
+				if id, parseErr := uuid.Parse(avatar.FileID); parseErr == nil && id != uuid.Nil {
+					avatar.FileID = id.String()
+				}
+			}
+			raw, err := json.Marshal(avatar)
+			if err != nil {
+				return store.BotRecord{}, err
+			}
+			record.Avatar = raw
+		}
 	}
 	if request.Harness != nil {
 		raw, err := json.Marshal(request.Harness)
@@ -305,7 +519,7 @@ func (s *Server) createBot(w http.ResponseWriter, r *http.Request) {
 	}
 	record, err := botRecordFrom(tenantID, body, nil)
 	if err != nil {
-		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeBotRecordError(w, err)
 		return
 	}
 	// A create that omits the Harness means "nothing allowed yet", not a
@@ -336,12 +550,10 @@ func (s *Server) createBot(w http.ResponseWriter, r *http.Request) {
 		// field (name, handle, model, harness) before any row is written.
 		validationProfileID = uuid.New()
 	}
-	domain := botteam.Bot{
-		ID: record.ID, Name: record.Name, ProfileID: validationProfileID,
-		ModelKind: botteam.ModelKind(record.ModelKind),
+	domain := botDomainOf(record)
+	if inlineIdentity {
+		domain.ProfileID = validationProfileID
 	}
-	_ = json.Unmarshal(record.DefaultModel, &domain.DefaultModel)
-	_ = json.Unmarshal(record.Harness, &domain.Harness)
 	if err := domain.Validate(); err != nil {
 		writeValidationError(w, err)
 		return
@@ -356,6 +568,9 @@ func (s *Server) createBot(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := validateHarnessCoherence(domain.Harness); err != nil {
 		writeValidationError(w, err)
+		return
+	}
+	if !s.validateBotDefaults(w, r, tenantID, domain, botDefaultChecks{reasoning: true, avatar: true}) {
 		return
 	}
 	if inlineIdentity {
@@ -596,15 +811,10 @@ func (s *Server) updateBot(w http.ResponseWriter, r *http.Request) {
 	}
 	record, err := botRecordFrom(tenantID, body, &current)
 	if err != nil {
-		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeBotRecordError(w, err)
 		return
 	}
-	domain := botteam.Bot{
-		ID: record.ID, Name: record.Name, ProfileID: record.ProfileID,
-		ModelKind: botteam.ModelKind(record.ModelKind),
-	}
-	_ = json.Unmarshal(record.DefaultModel, &domain.DefaultModel)
-	_ = json.Unmarshal(record.Harness, &domain.Harness)
+	domain := botDomainOf(record)
 	if err := domain.Validate(); err != nil {
 		writeValidationError(w, err)
 		return
@@ -619,6 +829,22 @@ func (s *Server) updateBot(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := validateHarnessCoherence(domain.Harness); err != nil {
 		writeValidationError(w, err)
+		return
+	}
+	// The PATCH gates TWO different things:
+	//   - shape and vocabulary are always judged on the merged whole row (the
+	//     domain Validate above): a stored row that cannot be represented is a
+	//     data problem, and an edit must not keep writing it as if it were fine;
+	//   - the store-backed checks are judged per carried field: a historical
+	//     image avatar whose blob was reaped, or a stored level this deployment's
+	//     catalog no longer declares, must not block an unrelated rename. A
+	//     request that carries a model re-checks the level pair because the
+	//     stored level must still be declared by the new model.
+	checks := botDefaultChecks{
+		reasoning: body.DefaultModel != nil || body.DefaultReasoning != nil,
+		avatar:    len(body.Avatar) > 0,
+	}
+	if !s.validateBotDefaults(w, r, tenantID, domain, checks) {
 		return
 	}
 	var newOwner, oldOwner uuid.UUID

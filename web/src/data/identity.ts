@@ -191,6 +191,16 @@ export interface HarnessView {
   };
 }
 
+/** A Bot avatar document (issue #66). The kind is the rendering contract:
+ *  - text: a short glyph plus an optional palette preset;
+ *  - image: a platform blob id (`fileId`) of a complete image upload;
+ *  - mascot: the built-in mascot with an optional reroll nonce.
+ *  A server Bot without an avatar omits the field entirely. */
+export type BotAvatar =
+  | { kind: "text"; text: string; preset?: number }
+  | { kind: "image"; fileId: string }
+  | { kind: "mascot"; nonce?: number };
+
 export interface BotView {
   botId: string;
   name: string;
@@ -198,6 +208,11 @@ export interface BotView {
   accountId?: string;
   modelKind: string;
   defaultModel: ModelRef;
+  /** The Bot-level default thinking level (`off|minimal|low|medium|high|xhigh|max`).
+   * A new session uses it unless the input names one. */
+  defaultReasoning?: string;
+  /** The Bot's identity mark; absent means "not set". */
+  avatar?: BotAvatar;
   harness: HarnessView;
   archived: boolean;
   createdAt?: string;
@@ -466,6 +481,10 @@ export interface CreateBotInput {
   persona?: { name?: string; instruction: string };
   modelKind: string;
   defaultModel?: ModelRef;
+  /** Optional Bot-level default thinking level (`off|minimal|low|medium|high|xhigh|max`). */
+  defaultReasoning?: string;
+  /** Optional identity mark; `null` is not a create spelling (omit instead). */
+  avatar?: BotAvatar;
   harness?: HarnessView;
 }
 
@@ -474,6 +493,10 @@ export interface UpdateBotInput {
   profileId?: string;
   modelKind?: string;
   defaultModel?: ModelRef;
+  /** `undefined` leaves the stored level alone; `""` clears it. */
+  defaultReasoning?: string;
+  /** `undefined` leaves the stored avatar alone; `null` clears it. */
+  avatar?: BotAvatar | null;
   harness?: HarnessView;
   expectedArchived?: boolean;
 }
@@ -585,6 +608,30 @@ const parseHarness = (value: unknown): HarnessView => {
   };
 };
 
+/** Parse one avatar document. An unknown kind or a kind whose required field is
+ * missing yields undefined: the page draws its own default rather than a
+ * half-recognized mark. Optional preset/nonce stay absent when the server did
+ * not send them (an explicit 0 is preserved by the number check). */
+export function parseBotAvatar(value: unknown): BotAvatar | undefined {
+  const row = asRecord(value);
+  const kind = text(row.kind);
+  if (kind === "text") {
+    const body = text(row.text);
+    if (!body) return undefined;
+    const preset = countOrUndefined(row.preset);
+    return preset === undefined ? { kind, text: body } : { kind, text: body, preset };
+  }
+  if (kind === "image") {
+    const fileId = text(row.fileId);
+    return fileId ? { kind, fileId } : undefined;
+  }
+  if (kind === "mascot") {
+    const nonce = countOrUndefined(row.nonce);
+    return nonce === undefined ? { kind } : { kind, nonce };
+  }
+  return undefined;
+}
+
 export function parseBot(value: unknown): BotView {
   const row = asRecord(value);
   return {
@@ -594,6 +641,8 @@ export function parseBot(value: unknown): BotView {
     accountId: textOrUndefined(row.accountId),
     modelKind: text(row.modelKind),
     defaultModel: parseModelRef(row.defaultModel),
+    defaultReasoning: textOrUndefined(row.defaultReasoning),
+    avatar: parseBotAvatar(row.avatar),
     harness: parseHarness(row.harness),
     archived: bool(row.archived),
     createdAt: textOrUndefined(row.createdAt),

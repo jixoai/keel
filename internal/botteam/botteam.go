@@ -13,9 +13,9 @@
 //     accounts share one model (L1, L14).
 //   - Role is identity and soul only. It never grants a permission (L11).
 //   - Profile binds one Account to one Role.
-//   - Bot = Profile + model kind + default model + Harness (tools and
-//     context). Its effective permissions are Account permissions ∩ Harness
-//     permissions (L2, L9, L11).
+//   - Bot = Profile + model kind + default model + default reasoning + avatar +
+//     Harness (tools and context). Its effective permissions are Account
+//     permissions ∩ Harness permissions (L2, L9, L11).
 //   - TeamBot = mission + roster. It is a resource, not a permission subject
 //     and owns no session (L12, L20).
 package botteam
@@ -173,6 +173,47 @@ func KnownModelKinds() []ModelKind {
 	return append([]ModelKind(nil), knownModelKinds...)
 }
 
+// ReasoningLevel is a unified thinking-level token. The vocabulary is the
+// runtime's one set (agentcore's ThinkingLevel constants); a model declares the
+// subset it supports, and the execution layer maps these tokens onto driver
+// dialects. It lives here as plain data so the domain can validate a Bot
+// without importing the runtime (the architecture guard keeps that boundary).
+type ReasoningLevel string
+
+// Reasoning levels, in ascending order.
+const (
+	ReasoningOff     ReasoningLevel = "off"
+	ReasoningMinimal ReasoningLevel = "minimal"
+	ReasoningLow     ReasoningLevel = "low"
+	ReasoningMedium  ReasoningLevel = "medium"
+	ReasoningHigh    ReasoningLevel = "high"
+	ReasoningXHigh   ReasoningLevel = "xhigh"
+	ReasoningMax     ReasoningLevel = "max"
+)
+
+// knownReasoningLevels is the closed reasoning-level vocabulary. It MUST stay
+// identical to agentcore's ThinkingLevel constants; the servicehost suite pins
+// the two lists together so they cannot drift.
+var knownReasoningLevels = []ReasoningLevel{
+	ReasoningOff, ReasoningMinimal, ReasoningLow, ReasoningMedium,
+	ReasoningHigh, ReasoningXHigh, ReasoningMax,
+}
+
+// ValidReasoningLevel reports whether level is in the unified vocabulary.
+func ValidReasoningLevel(level ReasoningLevel) bool {
+	for _, candidate := range knownReasoningLevels {
+		if level == candidate {
+			return true
+		}
+	}
+	return false
+}
+
+// KnownReasoningLevels returns a copy of the closed vocabulary.
+func KnownReasoningLevels() []ReasoningLevel {
+	return append([]ReasoningLevel(nil), knownReasoningLevels...)
+}
+
 // ModelRef is a Bot's default model: a provider plus a wire model id. It is
 // only the default; a run may override it and the Session/Run snapshot records
 // the model actually used (L15). It carries no credential.
@@ -186,6 +227,69 @@ type ModelRef struct {
 // Complete reports whether the reference names both a provider and a model.
 func (m ModelRef) Complete() bool {
 	return strings.TrimSpace(m.ProviderID) != "" && strings.TrimSpace(m.ModelID) != ""
+}
+
+// AvatarKind is the closed avatar vocabulary. A kind is a rendering contract,
+// not a hint: text renders its own glyphs, image streams a platform blob and
+// mascot draws the built-in mascot with a reroll nonce.
+type AvatarKind string
+
+// Avatar kinds.
+const (
+	// AvatarKindText is a short text mark (for example one or two glyphs).
+	AvatarKindText AvatarKind = "text"
+	// AvatarKindImage is a platform blob (fileId) of the tenant.
+	AvatarKindImage AvatarKind = "image"
+	// AvatarKindMascot is the built-in mascot, optionally rerolled by nonce.
+	AvatarKindMascot AvatarKind = "mascot"
+)
+
+// knownAvatarKinds is the closed avatar-kind vocabulary.
+var knownAvatarKinds = []AvatarKind{AvatarKindText, AvatarKindImage, AvatarKindMascot}
+
+// ValidAvatarKind reports whether kind is a known avatar kind.
+func ValidAvatarKind(kind AvatarKind) bool {
+	for _, candidate := range knownAvatarKinds {
+		if kind == candidate {
+			return true
+		}
+	}
+	return false
+}
+
+// KnownAvatarKinds returns a copy of the closed avatar-kind vocabulary.
+func KnownAvatarKinds() []AvatarKind {
+	return append([]AvatarKind(nil), knownAvatarKinds...)
+}
+
+// Avatar is a Bot's identity mark. It is a small document because the three
+// kinds carry different facts: an image is a blob reference, a text mark is a
+// glyph string plus a palette preset, and a mascot is the built-in drawing plus
+// a reroll nonce. Fields that do not belong to the kind are refused, so one
+// stored avatar can never be read two ways.
+type Avatar struct {
+	// Kind selects the rendering contract.
+	Kind AvatarKind `json:"kind"`
+	// FileID is the platform blob (a UUID) of an image avatar. It MUST be a
+	// complete image upload of the same tenant; the store is the caller's check.
+	FileID string `json:"fileId,omitempty"`
+	// Text is the text avatar's glyph string (1-8 code points).
+	Text string `json:"text,omitempty"`
+	// Preset is the text avatar's palette index (non-negative). A pointer keeps
+	// an explicit 0 distinguishable from an absent value on the wire.
+	Preset *int `json:"preset,omitempty"`
+	// Nonce is the mascot avatar's reroll counter (non-negative).
+	Nonce *int `json:"nonce,omitempty"`
+}
+
+// Normalized returns a copy with the kind folded to lowercase and the text
+// halves trimmed. FileID is an opaque handle and stays byte-for-byte untouched
+// except for surrounding whitespace.
+func (a Avatar) Normalized() Avatar {
+	a.Kind = AvatarKind(strings.ToLower(strings.TrimSpace(string(a.Kind))))
+	a.FileID = strings.TrimSpace(a.FileID)
+	a.Text = strings.TrimSpace(a.Text)
+	return a
 }
 
 // HarnessContext is what the model is told: the instruction and the Bot's own
@@ -224,6 +328,12 @@ type Bot struct {
 	ModelKind ModelKind `json:"modelKind"`
 	// DefaultModel is the provider/model used when a run names none.
 	DefaultModel ModelRef `json:"defaultModel"`
+	// DefaultReasoning is the thinking level used when an input names none and
+	// this Bot's default model answers. Empty means "let the model decide".
+	DefaultReasoning ReasoningLevel `json:"defaultReasoning,omitempty"`
+	// Avatar is the Bot's identity mark. Nil means "not set" (the client draws
+	// its own default); it is never an empty object.
+	Avatar *Avatar `json:"avatar,omitempty"`
 	// Harness is the tool and context environment.
 	Harness Harness `json:"harness"`
 	// Archived marks a retired Bot. Archived bots stay readable for history and
@@ -231,16 +341,21 @@ type Bot struct {
 	Archived bool `json:"archived,omitempty"`
 }
 
-// Normalized returns a copy with identity text trimmed, the model kind folded
-// to lowercase and the Harness text trimmed. It does not sort tools or
-// permissions: they are sets for authorization, but their order is a
-// presentation choice the caller keeps.
+// Normalized returns a copy with identity text trimmed, the model kind and
+// default reasoning folded to lowercase, the avatar normalized and the Harness
+// text trimmed. It does not sort tools or permissions: they are sets for
+// authorization, but their order is a presentation choice the caller keeps.
 func (b Bot) Normalized() Bot {
 	b.ID = strings.TrimSpace(b.ID)
 	b.Name = strings.TrimSpace(b.Name)
 	b.ModelKind = ModelKind(strings.ToLower(strings.TrimSpace(string(b.ModelKind))))
 	b.DefaultModel.ProviderID = strings.TrimSpace(b.DefaultModel.ProviderID)
 	b.DefaultModel.ModelID = strings.TrimSpace(b.DefaultModel.ModelID)
+	b.DefaultReasoning = ReasoningLevel(strings.ToLower(strings.TrimSpace(string(b.DefaultReasoning))))
+	if b.Avatar != nil {
+		avatar := b.Avatar.Normalized()
+		b.Avatar = &avatar
+	}
 	if b.Harness.Tools != nil {
 		tools := make([]string, len(b.Harness.Tools))
 		for index, tool := range b.Harness.Tools {

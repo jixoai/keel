@@ -337,15 +337,17 @@ func updateBotRecordPG(ctx context.Context, tx storage.Tx, record BotRecord, exp
 	updated, err := scanBotRow(tx.QueryRow(ctx,
 		`UPDATE bots
 		    SET name = $3, profile_id = $4, model_kind = $5,
-		        default_model = $6::jsonb, harness = $7::jsonb,
-		        archived = $8, updated_at = now()
-		  WHERE tenant_id = $1 AND bot_id = $2 AND archived = $9
-		    AND profile_id = $10
-		    AND ($8 OR NOT archived)
+		        default_model = $6::jsonb, default_reasoning = $7,
+		        harness = $8::jsonb, avatar = $9::jsonb,
+		        archived = $10, updated_at = now()
+		  WHERE tenant_id = $1 AND bot_id = $2 AND archived = $11
+		    AND profile_id = $12
+		    AND ($10 OR NOT archived)
 		  RETURNING tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		            harness, archived, created_at, updated_at`,
+		            default_reasoning, harness, avatar, archived, created_at, updated_at`,
 		record.TenantID, record.ID, record.Name, record.ProfileID, record.ModelKind,
-		string(record.DefaultModel), string(record.Harness), record.Archived, expectedArchived,
+		string(record.DefaultModel), record.DefaultReasoning, string(record.Harness),
+		botAvatarArg(record.Avatar), record.Archived, expectedArchived,
 		record.ProfileID))
 	if err == nil {
 		return updated, nil

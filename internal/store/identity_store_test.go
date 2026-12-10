@@ -652,3 +652,42 @@ func TestBotOwnerBindingRejectsStaleProfileAccount(t *testing.T) {
 		t.Fatalf("stale owner update err = %v, want ErrConflict", err)
 	}
 }
+
+// TestBotDefaultReasoningAndAvatarStore pins the two Bot identity columns on
+// PostgreSQL: both are ordinary row facts, both round-trip, and an empty level
+// plus a NULL avatar are a real clear.
+func TestBotDefaultReasoningAndAvatarStore(t *testing.T) {
+	st := readyTestStore(t)
+	ctx := context.Background()
+	account, _, _, bot := identityFixture(t, st)
+	tenant := account.TenantID
+
+	bot.DefaultReasoning = "high"
+	bot.Avatar = json.RawMessage(`{"kind":"text","text":"K","preset":0}`)
+	updated, err := st.UpdateBot(ctx, bot, false)
+	if err != nil {
+		t.Fatalf("update bot defaults: %v", err)
+	}
+	if updated.DefaultReasoning != "high" || !jsonDocEqual(t, updated.Avatar, `{"kind":"text","text":"K","preset":0}`) {
+		t.Fatalf("updated bot = %+v", updated)
+	}
+	got, err := st.GetBot(ctx, tenant, bot.ID)
+	if err != nil || got.DefaultReasoning != "high" || string(got.Avatar) != string(updated.Avatar) {
+		t.Fatalf("get bot = (%q, %s) err=%v", got.DefaultReasoning, got.Avatar, err)
+	}
+	listed, err := st.ListBots(ctx, tenant, false, 0)
+	if err != nil || len(listed) != 1 || listed[0].DefaultReasoning != "high" {
+		t.Fatalf("list bots = %+v err=%v", listed, err)
+	}
+
+	got.DefaultReasoning = ""
+	got.Avatar = nil
+	cleared, err := st.UpdateBot(ctx, got, false)
+	if err != nil {
+		t.Fatalf("clear bot defaults: %v", err)
+	}
+	if cleared.DefaultReasoning != "" || len(cleared.Avatar) != 0 {
+		t.Fatalf("cleared bot = (%q, %s), want empty",
+			cleared.DefaultReasoning, cleared.Avatar)
+	}
+}

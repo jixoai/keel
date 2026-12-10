@@ -1147,3 +1147,102 @@ func TestSQLiteCreateBotWithAccountProfileIsAtomic(t *testing.T) {
 			len(accountsBefore), len(accountsAfter), len(profilesBefore), len(profilesAfter))
 	}
 }
+
+func TestSQLiteBotDefaultReasoningAndAvatar(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "identity-bot-defaults.db"))
+	ctx := context.Background()
+	_, _, _, bot := sqliteIdentityFixture(t, st)
+	tenant := bot.TenantID
+
+	if bot.DefaultReasoning != "" || len(bot.Avatar) != 0 {
+		t.Fatalf("new bot defaults = (%q, %s), want empty",
+			bot.DefaultReasoning, bot.Avatar)
+	}
+	bot.DefaultReasoning = "high"
+	bot.Avatar = json.RawMessage(`{"kind":"text","text":"K","preset":0}`)
+	updated, err := st.UpdateBot(ctx, bot, false)
+	if err != nil {
+		t.Fatalf("update bot defaults: %v", err)
+	}
+	if updated.DefaultReasoning != "high" || !jsonDocEqual(t, updated.Avatar, `{"kind":"text","text":"K","preset":0}`) {
+		t.Fatalf("updated bot = %+v", updated)
+	}
+
+	got, err := st.GetBot(ctx, tenant, bot.ID)
+	if err != nil {
+		t.Fatalf("get bot: %v", err)
+	}
+	if got.DefaultReasoning != "high" || string(got.Avatar) != string(updated.Avatar) {
+		t.Fatalf("get bot defaults = (%q, %s)", got.DefaultReasoning, got.Avatar)
+	}
+	listed, err := st.ListBots(ctx, tenant, false, 0)
+	if err != nil || len(listed) != 1 {
+		t.Fatalf("list bots = %+v err=%v", listed, err)
+	}
+	if listed[0].DefaultReasoning != "high" || string(listed[0].Avatar) != string(updated.Avatar) {
+		t.Fatalf("listed bot defaults = (%q, %s)", listed[0].DefaultReasoning, listed[0].Avatar)
+	}
+
+	// Clearing is a real write: '' for the level and NULL for the avatar.
+	got.DefaultReasoning = ""
+	got.Avatar = nil
+	cleared, err := st.UpdateBot(ctx, got, false)
+	if err != nil {
+		t.Fatalf("clear bot defaults: %v", err)
+	}
+	if cleared.DefaultReasoning != "" || len(cleared.Avatar) != 0 {
+		t.Fatalf("cleared bot = (%q, %s), want empty",
+			cleared.DefaultReasoning, cleared.Avatar)
+	}
+	reloaded, err := st.GetBot(ctx, tenant, bot.ID)
+	if err != nil || reloaded.DefaultReasoning != "" || len(reloaded.Avatar) != 0 {
+		t.Fatalf("reloaded cleared bot = (%+v, %s) err=%v",
+			reloaded.DefaultReasoning, reloaded.Avatar, err)
+	}
+}
+
+func TestSQLiteUpdateBotWithGrantReplacementKeepsIdentityFacts(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "identity-bot-grants.db"))
+	ctx := context.Background()
+	_, _, _, bot := sqliteIdentityFixture(t, st)
+	tenant := bot.TenantID
+	botAccount, err := st.CreateAccount(ctx, AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "bot-" + tenant.String()[:8],
+		DisplayName: "Bot Owner", Kind: "bot",
+	})
+	if err != nil {
+		t.Fatalf("create bot account: %v", err)
+	}
+	role, err := st.CreateRole(ctx, RoleRecord{TenantID: tenant, ID: uuid.New(), Name: "Repair"})
+	if err != nil {
+		t.Fatalf("create role: %v", err)
+	}
+	botProfile, err := st.CreateProfile(ctx, ProfileRecord{
+		TenantID: tenant, ID: uuid.New(), AccountID: botAccount.ID, RoleID: role.ID,
+	})
+	if err != nil {
+		t.Fatalf("create bot profile: %v", err)
+	}
+	bot.ProfileID = botProfile.ID
+	bot.DefaultReasoning = "high"
+	bot.Avatar = json.RawMessage(`{"kind":"mascot","nonce":2}`)
+	if _, err := st.UpdateBot(ctx, bot, false); err != nil {
+		t.Fatalf("seed identity facts: %v", err)
+	}
+
+	updated, replacement, err := st.UpdateBotWithGrantReplacement(ctx, bot, false,
+		botAccount.ID, []GrantKeyScope{{Key: "session.read", Scope: "own"}}, botAccount.ID)
+	if err != nil {
+		t.Fatalf("grant replacement: %v", err)
+	}
+	if len(replacement.Granted) == 0 {
+		t.Fatalf("replacement granted nothing: %+v", replacement)
+	}
+	if updated.DefaultReasoning != "high" || len(updated.Avatar) == 0 {
+		t.Fatalf("repair cleared identity facts: (%q, %s)", updated.DefaultReasoning, updated.Avatar)
+	}
+	read, err := st.GetBot(ctx, tenant, bot.ID)
+	if err != nil || read.DefaultReasoning != "high" || !jsonDocEqual(t, read.Avatar, `{"kind":"mascot","nonce":2}`) {
+		t.Fatalf("read after repair = (%q, %s) err=%v", read.DefaultReasoning, read.Avatar, err)
+	}
+}

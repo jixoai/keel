@@ -1381,6 +1381,14 @@ CREATE TABLE IF NOT EXISTS bots (
 CREATE INDEX IF NOT EXISTS bots_by_tenant ON bots (tenant_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS bots_by_profile ON bots (tenant_id, profile_id);
 
+-- Bot identity facts added by keel-bot-reasoning-avatar (issue #66):
+--   default_reasoning is the Bot's default thinking level ('' = let the model
+--   decide); avatar is the Bot's identity mark document (NULL = not set). Both
+--   are ordinary row facts, so a Bot's default identity and avatar travel with
+--   the Bot instead of living in a client-side overlay.
+ALTER TABLE bots ADD COLUMN IF NOT EXISTS default_reasoning text NOT NULL DEFAULT '';
+ALTER TABLE bots ADD COLUMN IF NOT EXISTS avatar jsonb;
+
 -- A TeamBot is Mission + Roster. It is a resource, not a permission subject:
 -- no account_id, no profile_id, no model_kind, no session ownership (L12).
 -- revision/content_hash are the optimistic guard and change identity derived by

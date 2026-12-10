@@ -38,7 +38,7 @@ keel 的内核只有一个职责：**把一个会话的一次运行（run）跑�
 | `assistant.message` | owner | 模型回答；`payload.inputSeqs` 记录本次请求呈现给模型的输入 |
 | `tool.result` | owner | 工具结果，按 `toolCallId` 与调用配对 |
 | `compaction` | owner | 上下文压缩事实 |
-| `run.finished` | owner | 一次 attempt 的摘要（status/turns/tokens/toolTimings/context/stopReason/error/durationMs） |
+| `run.finished` | owner | 一次 attempt 的摘要（status/turns/tokens/toolTimings/context/stopReason/error/durationMs/provider/model/reasoningLevel） |
 | `run.started` / `run.failed` | owner | 保留词汇（当前无运行时发射） |
 | `external.event` | external | 外部 AgentBackend 的兼容日志（只进 external 会话） |
 
@@ -74,7 +74,9 @@ keel 的内核只有一个职责：**把一个会话的一次运行（run）跑�
 ### 运行摘要
 
 worker 在 settle 前提交 `run.finished`：`done|failed|cancelled` + turns/tokens/
-toolTimings/context/stopReason/error/durationMs。provider 失败按 PI 语义是
+toolTimings/context/stopReason/error/durationMs，以及本次 attempt 解析出的执行身份
+`provider`/`model`/`reasoningLevel`（缺省省略；解析顺序 `input fact > Bot 默认 >
+tenant 默认 > 模型默认`）。provider 失败按 PI 语义是
 `stopReason: error` 的终止消息，runner 把它归类为 attempt failed，worker 以失败 settle
 （重试策略照常）。取消（`FinishRequest.Cancelled`）是终态：不自动重跑。
 

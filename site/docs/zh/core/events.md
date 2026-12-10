@@ -17,7 +17,7 @@ edge-scoped 条目。
 | `compaction` | owner-scoped | —（无） | 是（compaction 服务） | 上下文压缩事实 |
 | `run.started` | owner-scoped | —（无） | **否——保留词汇** | fence 已实现，但当前无运行时发射（run 行本身已记录开始/尝试次数） |
 | `run.failed` | owner-scoped | —（无） | **否——保留词汇** | 同上 |
-| `run.finished` | owner-scoped | `run`（`KeyRun`） | 是（worker，每个 settle 的 attempt 一条） | attempt 摘要：status/turns/tokens/toolTimings/context/stopReason/error/durationMs |
+| `run.finished` | owner-scoped | `run`（`KeyRun`） | 是（worker，每个 settle 的 attempt 一条） | attempt 摘要：status/turns/tokens/toolTimings/context/stopReason/error/durationMs，以及解析出的执行身份（`provider`/`model`/`reasoningLevel`） |
 | `external.event` | external-scoped | `requestId` | 是（外部网关） | Keel 对外部 backend 事实的兼容日志；只在 `state_owner=external` 的会话里合法 |
 | `task.created` · `task.updated` · `task.attached` · `task.detached` · `task.closed` · `task.note` | owner-scoped（双车道） | `task` | 是（task-log 服务） | 任务卡的只追加历史；卡片与事件视图都是这些行的投影 |
 | `fs.write` | owner-scoped | `fs` | 是（文件插件） | 一次成功的工作区文件写入 |
@@ -90,7 +90,7 @@ handoff drain 期间 edge 输入照常落账（这就是「换进程时用户还
   但同一 dedupe key 每个会话只能插入一次，所以最终日志里每个 `toolCallId` 恰好一条结果。
   replay-safe ≠ exactly-once，框架不假装保证前者等于后者（`docs/ARCHITECTURE.md:55`）。
 - 载荷比较忽略格式：键顺序不同、空白不同仍是同一个请求（`samePayload`/`canonicalJSON`，
-  `internal/kernel/validate.go:637`）。
+  `internal/kernel/validate.go:638`）。
 
 ## 4. 投递模式：`queue` 与 `guide`
 
@@ -187,7 +187,7 @@ data: {"retry_after_ms":3000}
 - `run.finished`：`status` 必须是 `done`/`failed`/`cancelled` 之一；计数器若存在必须是非负整数；
   `toolTimings` 必须是对象数组（不得为 null）（`internal/kernel/validate.go:417`）。
 - `external.event`：载荷必须带 `backend` 与 `externalRef`；`stateOwner` 若存在必须为 `external`
-  （`internal/kernel/validate.go:569`）。
+  （`internal/kernel/validate.go:570`）。
 
 ## 9. 问服务端，不要猜
 

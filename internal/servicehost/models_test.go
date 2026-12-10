@@ -95,8 +95,9 @@ func TestModelServiceResolvesTheDocumentSelection(t *testing.T) {
 }
 
 // TestModelServicePerInputSelectionWins: the fact carried by the input is what
-// the attempt executes (the tenant selection only applies when the fact names
-// no model).
+// the attempt executes. The tenant selection supplies the model when the fact
+// names none; a fact naming another model keeps that model's own level even
+// though the tenant document declares one.
 func TestModelServicePerInputSelectionWins(t *testing.T) {
 	tenant := host.TenantConfig{Models: json.RawMessage(modelsDocument)}
 	service := newTestModels(t, tenant, testLLM(map[string]string{
@@ -1190,5 +1191,65 @@ func TestCredentialSecretReferenceStillWinsOverEnv(t *testing.T) {
 	}
 	if active.APIKey != "referenced" {
 		t.Fatalf("APIKey = %q, want the explicitly referenced secret", active.APIKey)
+	}
+}
+
+// TestModelServiceFactNamingAModelKeepsTheTenantLevel pins the field-local
+// overlay: a fact that names a model but no level takes the tenant's declared
+// reasoning level, so a Bot default model injected into a level-less fact does
+// not silently drop the tenant default.
+func TestModelServiceFactNamingAModelKeepsTheTenantLevel(t *testing.T) {
+	tenant := host.TenantConfig{Models: json.RawMessage(modelsDocument)}
+	service := newTestModels(t, tenant, testLLM(map[string]string{
+		"TENANT_GW_KEY": "gw-key",
+	}, ""))
+
+	active, err := service.Resolve(context.Background(), kernel.Scope{},
+		json.RawMessage(`{"providerId":"tenant-gw","modelId":"deepseek-v4.1-flash"}`))
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if active.ThinkingLevel != agentcore.ThinkingHigh {
+		t.Fatalf("ThinkingLevel = %q, want the tenant level high", active.ThinkingLevel)
+	}
+
+	// An explicit level in the fact still wins over the tenant default.
+	active, err = service.Resolve(context.Background(), kernel.Scope{},
+		json.RawMessage(`{"providerId":"tenant-gw","modelId":"deepseek-v4.1-flash","reasoningLevel":"low"}`))
+	if err != nil {
+		t.Fatalf("Resolve with explicit level: %v", err)
+	}
+	if active.ThinkingLevel != agentcore.ThinkingLow {
+		t.Fatalf("ThinkingLevel = %q, want the fact's low", active.ThinkingLevel)
+	}
+}
+
+// TestModelServiceAnotherModelKeepsItsOwnLevel pins the field-local rule: a fact
+// that names a DIFFERENT model does not inherit the tenant's declared level.
+// The other model must resolve at its own default (here `off`), not fail closed
+// on a level it does not declare.
+func TestModelServiceAnotherModelKeepsItsOwnLevel(t *testing.T) {
+	tenant := host.TenantConfig{Models: json.RawMessage(modelsDocument)}
+	service := newTestModels(t, tenant, testLLM(map[string]string{
+		"ANTHROPIC_API_KEY": "a-key",
+		"TENANT_GW_KEY":     "gw-key",
+	}, ""))
+
+	active, err := service.Resolve(context.Background(), kernel.Scope{},
+		json.RawMessage(`{"providerId":"anthropic","modelId":"claude-sonnet-4-5"}`))
+	if err != nil {
+		t.Fatalf("Resolve another model: %v", err)
+	}
+	if active.ProviderID != "anthropic" || active.ThinkingLevel == agentcore.ThinkingHigh {
+		t.Fatalf("another model inherited the tenant level: %s/%s %q",
+			active.ProviderID, active.Model, active.ThinkingLevel)
+	}
+	// A same-id model under another provider is not the tenant pair either.
+	if service.isTenantModel(modelcfg.Selection{ProviderID: "anthropic", ModelID: "deepseek-v4.1-flash"}) {
+		t.Fatal("a same-id model under another provider counted as the tenant model")
+	}
+	// The provider-less spelling does count: the tenant document supplies it.
+	if !service.isTenantModel(modelcfg.Selection{ModelID: "deepseek-v4.1-flash"}) {
+		t.Fatal("the provider-less tenant model fact was not recognized")
 	}
 }

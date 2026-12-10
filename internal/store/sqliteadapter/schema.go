@@ -83,7 +83,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       19,
+	version:       20,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -105,6 +105,7 @@ var tenantSpec = schemaSpec{
 		{version: 17, statements: tenantSchemaV17},
 		{version: 18, statements: tenantSchemaV18},
 		{version: 19, statements: tenantSchemaV19},
+		{version: 20, statements: tenantSchemaV20},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -1819,4 +1820,21 @@ var tenantSchemaV19 = []string{
 		updated_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
 		PRIMARY KEY (tenant_id, session_id)
 	)`,
+}
+
+// tenantSchemaV20 adds the two Bot identity facts of issue #66: the Bot's
+// default thinking level and its avatar document.
+//
+// It mirrors PostgreSQL field for field:
+//
+//   - bots.default_reasoning: the unified thinking-level token (” = unset);
+//   - bots.avatar: the identity-mark JSON document (NULL = not set). A nullable
+//     column keeps "not set" distinct from an empty document.
+//
+// This is an append-only migration: v1-v19 are untouched. Every ALTER adds a
+// defaulted/NULL column, so an existing v19 file keeps every row and value.
+var tenantSchemaV20 = []string{
+	`ALTER TABLE bots ADD COLUMN default_reasoning TEXT NOT NULL DEFAULT ''`,
+
+	`ALTER TABLE bots ADD COLUMN avatar TEXT`,
 }

@@ -3331,6 +3331,8 @@ export class KeelHttp implements SettingsApi, BoardApi {
         ...(input.persona ? { persona: input.persona } : {}),
         modelKind: input.modelKind,
         ...(input.defaultModel ? { defaultModel: input.defaultModel } : {}),
+        ...(input.defaultReasoning !== undefined ? { defaultReasoning: input.defaultReasoning } : {}),
+        ...(input.avatar ? { avatar: input.avatar } : {}),
         ...(input.harness ? { harness: input.harness } : {}),
       }),
     });
@@ -3346,6 +3348,10 @@ export class KeelHttp implements SettingsApi, BoardApi {
         ...(input.profileId !== undefined ? { profileId: input.profileId } : {}),
         ...(input.modelKind !== undefined ? { modelKind: input.modelKind } : {}),
         ...(input.defaultModel !== undefined ? { defaultModel: input.defaultModel } : {}),
+        // `undefined` leaves the stored level alone; "" clears it (the server's
+        // write contract). `avatar: null` clears the stored avatar.
+        ...(input.defaultReasoning !== undefined ? { defaultReasoning: input.defaultReasoning } : {}),
+        ...(input.avatar !== undefined ? { avatar: input.avatar } : {}),
         ...(input.harness !== undefined ? { harness: input.harness } : {}),
         ...(input.expectedArchived !== undefined ? { expectedArchived: input.expectedArchived } : {}),
       }),

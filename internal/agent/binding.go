@@ -28,12 +28,19 @@ import (
 	"github.com/jixoai/keel/internal/kernel"
 )
 
-// SurfaceModelBinding is a Bot's default model: provider + wire model, plus
-// the provider-specific request overlay. It carries no credential.
+// SurfaceModelBinding is a Bot's default execution identity: provider + wire
+// model, the Bot's default thinking level and the provider-specific request
+// overlay. It carries no credential.
 type SurfaceModelBinding struct {
 	ProviderID string
 	ModelID    string
-	Tuning     map[string]any
+	// ReasoningLevel is the Bot's default thinking-level token ("" = none). It
+	// is applied only when the input names no level and the input executes this
+	// binding's model (or names no model): a different model keeps its own
+	// default, because a level that model does not declare must not be forced
+	// onto it.
+	ReasoningLevel string
+	Tuning         map[string]any
 }
 
 // Complete reports whether the binding names both halves.
@@ -102,14 +109,24 @@ func (r *Runner) resolveSurface(ctx context.Context, lease kernel.Lease, selecti
 	return r.Bindings.ResolveBinding(ctx, lease.Scope, selection)
 }
 
-// MergeSelectionDefaultModel merges a binding's default model into a selection
-// fact that named no model of its own. Field presence is what the resolver
-// reads, so the merge happens on the decoded value and is re-encoded; the
-// binding keys (botId/teamBotId) and the picker hints travel unchanged.
+// MergeSelectionDefaults merges a binding's default model and thinking level
+// into a selection fact that named neither of its own. Field presence is what
+// the resolver reads, so the merge happens on the decoded value and is
+// re-encoded; the binding keys (botId/teamBotId) and the picker hints travel
+// unchanged.
+//
+// The merge is field-local and never overrides a choice:
+//
+//   - a fact that names a model keeps it; the default model is filled only when
+//     the fact names neither provider nor model (a provider-only fact is a half
+//     binding the resolver refuses, and the default must not paper over it);
+//   - the default level is filled only when the fact names no level AND the
+//     fact executes the binding's model (or names no model). A fact that chose
+//     another model keeps that model's own default.
 //
 // It returns the original fact when nothing needs merging (nil stays nil: "no
 // choice made" is a distinct fact from "an empty object").
-func MergeSelectionDefaultModel(selection json.RawMessage, binding *SurfaceModelBinding) json.RawMessage {
+func MergeSelectionDefaults(selection json.RawMessage, binding *SurfaceModelBinding) json.RawMessage {
 	if !binding.Complete() {
 		return selection
 	}
@@ -122,22 +139,92 @@ func MergeSelectionDefaultModel(selection json.RawMessage, binding *SurfaceModel
 	if current == nil {
 		current = map[string]any{}
 	}
-	if modelID, _ := current["modelId"].(string); strings.TrimSpace(modelID) != "" {
-		// The input chose a model: the Bot default never overrides a choice.
-		return selection
+	modelID, _ := current["modelId"].(string)
+	providerID, _ := current["providerId"].(string)
+	reasoningLevel, reasoningLevelIsString := selectionReasoningLevel(current)
+	modelID = strings.TrimSpace(modelID)
+	providerID = strings.TrimSpace(providerID)
+
+	if modelID != "" {
+		// The input chose a model: the Bot default never overrides a choice. The
+		// default level still applies when that choice is this Bot's own model;
+		// another model keeps its own default. A present-but-non-string level is
+		// left exactly as the caller wrote it so the strict model gate refuses it:
+		// laundering it into a valid string would hide a malformed fact.
+		if binding.ReasoningLevel == "" || reasoningLevel != "" || !reasoningLevelIsString ||
+			modelID != binding.ModelID || (providerID != "" && providerID != binding.ProviderID) {
+			return selection
+		}
+		setSelectionReasoningLevel(current, binding.ReasoningLevel)
+		merged, err := json.Marshal(current)
+		if err != nil {
+			return selection
+		}
+		return merged
 	}
-	if providerID, _ := current["providerId"].(string); strings.TrimSpace(providerID) != "" {
+	if providerID != "" {
 		// A half binding is the resolver's refusal to report (provider without a
 		// model is ambiguous); the Bot default must not paper over it.
 		return selection
 	}
 	current["providerId"] = binding.ProviderID
 	current["modelId"] = binding.ModelID
+	if binding.ReasoningLevel != "" && reasoningLevel == "" && reasoningLevelIsString {
+		setSelectionReasoningLevel(current, binding.ReasoningLevel)
+	}
 	merged, err := json.Marshal(current)
 	if err != nil {
 		return selection
 	}
 	return merged
+}
+
+// selectionReasoningLevel returns the level the fact itself named, reading the
+// canonical top-level key and the `options.reasoningLevel` alias. modelcfg's
+// parser accepts the alias (the model's own option vocabulary spells the level
+// there), so the merge must not treat an aliased fact as "named no level" and
+// overwrite the user's choice with the Bot default.
+//
+// The second return reports whether the named value is a string. A present
+// non-string value (a number, an object) is a malformed fact, not "no level":
+// the merge leaves it in place and the strict model gate refuses the input
+// instead of a Bot default silently replacing it with a valid token.
+func selectionReasoningLevel(current map[string]any) (string, bool) {
+	if raw, present := current["reasoningLevel"]; present {
+		text, ok := raw.(string)
+		if !ok {
+			return "", false
+		}
+		return strings.TrimSpace(text), true
+	}
+	options, _ := current["options"].(map[string]any)
+	if options == nil {
+		return "", true
+	}
+	if raw, present := options["reasoningLevel"]; present {
+		text, ok := raw.(string)
+		if !ok {
+			return "", false
+		}
+		return strings.TrimSpace(text), true
+	}
+	return "", true
+}
+
+// setSelectionReasoningLevel records the merged level on the decoded fact. A
+// fact that already carries the alias keeps that spelling (the alias is what
+// the caller wrote); otherwise the canonical top-level key is used.
+func setSelectionReasoningLevel(current map[string]any, level string) {
+	options, _ := current["options"].(map[string]any)
+	if options != nil {
+		if _, aliased := options["reasoningLevel"]; aliased {
+			if _, top := current["reasoningLevel"]; !top {
+				options["reasoningLevel"] = level
+				return
+			}
+		}
+	}
+	current["reasoningLevel"] = level
 }
 
 // digestPrompt is the stable identity of a system prompt in the run summary:

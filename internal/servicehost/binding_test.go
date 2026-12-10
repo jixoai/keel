@@ -14,6 +14,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jixoai/keel/internal/agent"
+	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/botteam"
 	"github.com/jixoai/keel/internal/kernel"
 	"github.com/jixoai/keel/internal/store"
@@ -396,5 +398,67 @@ func TestBindingRereadsTheCurrentDocuments(t *testing.T) {
 	}
 	if got := second.effectiveDefaultModel(); got.ModelID != "m2" {
 		t.Fatalf("second model = %+v", got)
+	}
+}
+
+// TestLoadBotBindingCarriesDefaultReasoning pins the Bot default thinking level
+// on the run-path surface: LoadBinding reads it from the row and the selection
+// merge applies it to an input that named none.
+func TestLoadBotBindingCarriesDefaultReasoning(t *testing.T) {
+	fixture := newBindingFixture(t)
+	record := fixture.addBot(t, "support-1", "Support One", false, nil, "Answer support.")
+	record.DefaultReasoning = "high"
+	fixture.reader.bots[record.ID] = record
+	binding, err := LoadBinding(context.Background(), fixture.reader, fixture.tenant,
+		json.RawMessage(`{"botId":"support-1"}`))
+	if err != nil {
+		t.Fatalf("LoadBinding: %v", err)
+	}
+	if binding.Bot.DefaultReasoning != botteam.ReasoningHigh {
+		t.Fatalf("binding default reasoning = %q, want high", binding.Bot.DefaultReasoning)
+	}
+	merged := agent.MergeSelectionDefaults(json.RawMessage(`{"botId":"support-1"}`),
+		commandModelBinding(binding.effectiveDefaultModel(), binding.Bot.DefaultReasoning))
+	var fact struct {
+		ProviderID     string `json:"providerId"`
+		ModelID        string `json:"modelId"`
+		ReasoningLevel string `json:"reasoningLevel"`
+	}
+	if err := json.Unmarshal(merged, &fact); err != nil {
+		t.Fatalf("merged fact: %v", err)
+	}
+	if fact.ProviderID != "magpie" || fact.ReasoningLevel != "high" || fact.ModelID == "" {
+		t.Fatalf("merged fact = %+v, want the Bot model with reasoning high", fact)
+	}
+	// An explicit input level still wins over the Bot default.
+	merged = agent.MergeSelectionDefaults(
+		json.RawMessage(`{"botId":"support-1","reasoningLevel":"low"}`),
+		commandModelBinding(binding.effectiveDefaultModel(), binding.Bot.DefaultReasoning))
+	if err := json.Unmarshal(merged, &fact); err != nil {
+		t.Fatalf("merged fact with input level: %v", err)
+	}
+	if fact.ReasoningLevel != "low" {
+		t.Fatalf("input level lost: %s", merged)
+	}
+}
+
+// TestReasoningVocabularyMatchesAgentcore keeps the domain's closed vocabulary
+// and the runtime's thinking-level constants from drifting apart. The domain
+// deliberately does not import the runtime, so this is the one place the two
+// lists meet.
+func TestReasoningVocabularyMatchesAgentcore(t *testing.T) {
+	want := []agentcore.ThinkingLevel{
+		agentcore.ThinkingOff, agentcore.ThinkingMinimal, agentcore.ThinkingLow,
+		agentcore.ThinkingMedium, agentcore.ThinkingHigh, agentcore.ThinkingXHigh,
+		agentcore.ThinkingMax,
+	}
+	got := botteam.KnownReasoningLevels()
+	if len(got) != len(want) {
+		t.Fatalf("botteam levels = %v, agentcore levels = %v", got, want)
+	}
+	for index, level := range want {
+		if string(got[index]) != string(level) {
+			t.Fatalf("level[%d] = %q, want %q", index, got[index], level)
+		}
 	}
 }
