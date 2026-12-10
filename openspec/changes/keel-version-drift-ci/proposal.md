@@ -1,6 +1,6 @@
 # Proposal: keel-version-drift-ci
 
-> 立项：2026-12-11。Issue：jixoai/keel#165。基线：`origin/main` @ `b737cf93`。
+> 立项：2026-12-11。Issue：jixoai/keel#165。基线：`origin/main` @ `7512388a`（v0.14.0）。
 
 ## Why
 
@@ -22,7 +22,7 @@
 - 新增 `--check [repo-root]` CLI 模式：只读、比对，不打包、不建站点；失败退出码 1 且输出点名
   两个文件与两个值，例如
   `inject-web-version: version drift: cmd/keel/main.go=0.14.0 web/nsh.json=0.13.0`。
-- `.github/workflows/ci.yml` 在既有 `inject-web-version test` step 之后新增 unrestricted
+- `.github/workflows/ci.yml` 在既有 `inject-web-version test` step 之前新增 unrestricted
   `keel version drift gate` step（两个文件读取，无 NSH、无构建，不新开 job）。
 - 单测覆盖：一致通过；version 漂移（含 CLI 精确消息与退出码）；main.go 缺常量；nsh.json 缺
   version；`build` 为 0 / 负数 / 小数 / 字符串 / 缺失；当前仓库自身通过。
@@ -46,5 +46,5 @@
 - `scripts/inject-web-version.mjs`、`scripts/inject-web-version.test.mjs`
 - `.github/workflows/ci.yml`
 - `docs/WEBUI.md`、`site/docs/harness/release.md`、`site/docs/zh/harness/release.md`
-- 不改：`cmd/keel/main.go`、`web/nsh.json`（当前一致：`0.13.0` / `build` 16）、
+- 不改：`cmd/keel/main.go`、`web/nsh.json`（当前一致：`0.14.0` / `build` 17）、
   `.github/workflows/release.yml`（tag 阶段门禁保持）、Go 代码与依赖。
