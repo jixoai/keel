@@ -451,8 +451,6 @@ export const column = {
   valueWide: 260,
   /** 128px — a leading label column. */
   labelNarrow: 128,
-  /** 124px — a task row's state gutter (an abbreviation over its badge). */
-  state: 124,
   /** 120px — a dense filter's floor. */
   filter: 120,
   /** 140px — a filter/field pair's floor. */
@@ -509,8 +507,6 @@ export const box = {
   panelPreview: 240,
   /** 32px — the books paper's outer gutter (a timeline subtracts it). */
   gutter: 32,
-  /** 64px — a run/job row's band. */
-  run: 64,
   /** 640px — an add-flow panel's width. */
   panel: 640,
 } as const;
@@ -518,8 +514,6 @@ export const box = {
 /** Per-depth indentation: a task event's tree step (14px) and a run graph
  * lane's rhythm. A page multiplies a depth by this, never by a literal. */
 export const step = {
-  /** 10px — the run graph's cell step. */
-  gutter: 10,
   /** 14px — a nested row's indent under its parent. */
   depth: 14,
 } as const;
