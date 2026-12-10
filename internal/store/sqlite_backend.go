@@ -165,6 +165,32 @@ func (b *sqliteBackend) controlDB() storage.DB { return coordinatedControlDB{bac
 // tenant files, MCP/skill/plugin discovery or sidecars.
 func (b *sqliteBackend) checkReady(ctx context.Context) error { return b.control.CheckReady(ctx) }
 
+// probeReady is checkReady with the state/duration report: the control
+// database's ping, schema version and table contract mapped onto the same
+// ReadyState vocabulary the PostgreSQL probe reports.
+func (b *sqliteBackend) probeReady(ctx context.Context) ReadyReport {
+	report := b.control.ProbeReady(ctx)
+	state := ReadyOK
+	switch report.State {
+	case sqliteadapter.ReadyPing:
+		state = ReadyPing
+	case sqliteadapter.ReadySchema:
+		state = ReadySchema
+	case sqliteadapter.ReadyMigration:
+		state = ReadyMigration
+	}
+	return ReadyReport{
+		State: state,
+		Durations: ReadyDurations{
+			Ping:      report.Ping,
+			Schema:    report.Schema,
+			Migration: report.Migration,
+			Total:     report.Total,
+		},
+		Err: report.Err,
+	}
+}
+
 func (b *sqliteBackend) close() error {
 	b.closeOnce.Do(func() {
 		b.writer.close()

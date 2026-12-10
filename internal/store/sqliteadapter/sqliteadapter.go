@@ -809,6 +809,61 @@ func (d *DB) CheckReady(ctx context.Context) error {
 	return nil
 }
 
+// ReadyState names the step a SQLite readiness probe stopped at. It mirrors the
+// store vocabulary (ping|schema|migration|ok) so both dialects report the same
+// ready_state.
+type ReadyState string
+
+const (
+	ReadyPing      ReadyState = "ping"
+	ReadySchema    ReadyState = "schema"
+	ReadyMigration ReadyState = "migration"
+	ReadyOK        ReadyState = "ok"
+)
+
+// ReadyReport is one SQLite readiness outcome: the state, the per-step
+// duration (the ping, then one schema/version round trip) and the internal
+// error detail for the log.
+type ReadyReport struct {
+	State     ReadyState
+	Ping      time.Duration
+	Schema    time.Duration
+	Migration time.Duration
+	Total     time.Duration
+	Err       error
+}
+
+// ProbeReady is CheckReady with the state/duration report. The acceptance
+// semantics are identical: an unresponsive handle is a ping failure, a schema
+// version that is not this binary's is a migration failure, and a missing
+// required table is a schema failure.
+func (d *DB) ProbeReady(ctx context.Context) ReadyReport {
+	begin := time.Now()
+	pingBegin := time.Now()
+	if err := d.Ping(ctx); err != nil {
+		return ReadyReport{State: ReadyPing, Ping: time.Since(pingBegin), Total: time.Since(begin),
+			Err: fmt.Errorf("sqliteadapter: ready: ping: %w", err)}
+	}
+	ping := time.Since(pingBegin)
+	schemaBegin := time.Now()
+	var version int64
+	if err := d.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+		return ReadyReport{State: ReadySchema, Ping: ping, Schema: time.Since(schemaBegin), Total: time.Since(begin),
+			Err: fmt.Errorf("sqliteadapter: ready: version: %w", err)}
+	}
+	migration := time.Since(schemaBegin)
+	if version != d.spec.version {
+		return ReadyReport{State: ReadyMigration, Ping: ping, Schema: migration, Migration: migration, Total: time.Since(begin),
+			Err: fmt.Errorf("sqliteadapter: ready: %s schema version %d, want %d", d.spec.name, version, d.spec.version)}
+	}
+	schemaBegin = time.Now()
+	if err := verifyTables(ctx, d.db, d.spec.requiredTables); err != nil {
+		return ReadyReport{State: ReadySchema, Ping: ping, Schema: time.Since(schemaBegin), Migration: migration, Total: time.Since(begin),
+			Err: err}
+	}
+	return ReadyReport{State: ReadyOK, Ping: ping, Schema: time.Since(schemaBegin), Migration: migration, Total: time.Since(begin)}
+}
+
 // verifyTables is shared by Migrate and CheckReady. db is satisfied by both
 // *sql.Tx and *sql.DB.
 func verifyTables(ctx context.Context, db interface {

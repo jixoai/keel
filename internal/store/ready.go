@@ -1,13 +1,16 @@
 // Readiness, queue-depth, and event-observer seams. Readiness is a deployment
-// contract: the instance must only receive traffic when PostgreSQL is reachable
-// and the schema it expects has been applied.
+// contract: the instance must only receive traffic when the database is
+// reachable and the schema it expects has been applied.
 
 package store
 
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
+	"sync"
+	"time"
 )
 
 // EventObserver receives the kind of every successfully committed event. It is
@@ -31,7 +34,50 @@ func (s *Store) notifyEvent(kind string) {
 	}
 }
 
-// requiredTables is the schema contract checked by CheckReady. It covers every
+// ReadyState names the step a readiness probe stopped at. It is the bounded
+// vocabulary the HTTP layer reports as `ready_state`, so an operator can tell a
+// dead database from a stale schema without reading logs.
+type ReadyState string
+
+const (
+	// ReadyPing means the connectivity probe failed.
+	ReadyPing ReadyState = "ping"
+	// ReadySchema means a required table is missing (the base schema was never
+	// applied).
+	ReadySchema ReadyState = "schema"
+	// ReadyMigration means a migrated column is missing (the schema is older
+	// than this binary).
+	ReadyMigration ReadyState = "migration"
+	// ReadyOK means every probe passed.
+	ReadyOK ReadyState = "ok"
+)
+
+// ReadyDurations is the per-probe wall-clock cost. The HTTP layer reports it
+// alongside the state; a probe that never ran (because an earlier one failed)
+// is the zero duration.
+type ReadyDurations struct {
+	Ping      time.Duration
+	Schema    time.Duration
+	Migration time.Duration
+	// Total is the whole ProbeReady call: the slowest probe's cost, not the
+	// sum, because ping and the merged catalog probe run concurrently.
+	Total time.Duration
+}
+
+// ReadyReport is the outcome of one readiness probe. State is the first failed
+// step in dependency order (ping, then schema, then migration) or ReadyOK. Err
+// keeps the internal detail (host names, table names) for the log only; the
+// HTTP response never serializes it.
+type ReadyReport struct {
+	State     ReadyState
+	Durations ReadyDurations
+	Err       error
+}
+
+// Ready returns nil exactly when the instance can serve.
+func (r ReadyReport) Ready() bool { return r.State == ReadyOK }
+
+// requiredTables is the schema contract checked by ProbeReady. It covers every
 // table the HTTP/worker paths touch, including the migration-added columns and
 // the handoff audit tables (internal/handoff schema 0001). The plugin platform
 // (plugin_state/config/dependency) is part of the same boot schema: a missing
@@ -47,110 +93,199 @@ var requiredTables = []string{
 	"browser_port_journal",
 }
 
+// requiredColumns is the migrated-column contract: columns added after the base
+// schema (kernel migrations 0001/0003/0004/0005 and the external-session marks on
+// sessions). A database missing any of them must not report ready, because an
+// edge or mirror read would silently see pre-fencing, pre-lease or
+// pre-external rows. The list is anchored on (table, column) pairs and checked
+// by the same catalog query as the tables, so the whole schema contract costs
+// one round trip.
+var requiredColumns = []struct{ table, column string }{
+	{"events", "dedupe_key"},
+	{"runs", "status"},
+	{"tasks", "status"},
+	{"sessions", "owner"},
+	{"sessions", "owner_epoch"},
+	{"sessions", "lease_until"},
+	{"sessions", "state_owner"},
+	{"sessions", "external_backend"},
+	{"sessions", "external_ref"},
+	{"sessions", "external_status"},
+	{"sessions", "external_recovery"},
+	{"sessions", "external_updated_at"},
+	{"sessions", "metering"},
+	{"runs", "owner"},
+	{"runs", "owner_epoch"},
+	{"runs", "loadout_id"},
+	{"runs", "loadout_revision"},
+	{"runs", "pending_input"},
+	{"runs", "read_watermark"},
+	{"runs", "loadout_generation"},
+	{"runs", "loadout_owner_epoch"},
+	{"checkpoints", "tokens_before"},
+	{"checkpoints", "tokens_after"},
+	{"checkpoints", "policy_version"},
+	{"checkpoints", "summary_hash"},
+	{"checkpoints", "request_id"},
+}
+
+// readyProbeDelay is the test seam for the parallel timing bound: when set on
+// a Store by an in-package test, each probe sleeps for the duration it
+// represents before doing its work. It is nil in production (zero cost). Tests
+// use it to prove the total is the slowest probe, not the sum.
+func (s *Store) setReadyProbeDelay(fn func(probe string) time.Duration) {
+	s.readyProbeDelay = fn
+}
+
 // CheckReady verifies that the selected backend is reachable and the runtime
-// schema is present. It is bounded by ctx (the HTTP layer applies a short
-// timeout). PostgreSQL probes its full schema; SQLite probes its supported core
-// subset.
+// schema is present. It is the pre-existing seam (ReadyChecker) and now a thin
+// projection of ProbeReady: same acceptance semantics, same internal error text
+// for the callers that only need a yes/no.
 func (s *Store) CheckReady(ctx context.Context) error {
-	if s.sqlite != nil {
-		return s.sqlite.checkReady(ctx)
+	report := s.ProbeReady(ctx)
+	if report.Ready() {
+		return nil
 	}
-	if err := s.pool.Ping(ctx); err != nil {
-		return fmt.Errorf("store: ready: ping: %w", err)
+	return report.Err
+}
+
+// ProbeReady runs the readiness probes and reports which step failed and how
+// long each step took. On PostgreSQL the ping and the single merged
+// catalog/schema query run concurrently, so the call is bounded by the slowest
+// probe instead of their sum; the merged query checks tables, migrated columns
+// and the base-schema columns in one round trip. SQLite probes its control
+// database (schema version, tables) through the adapter.
+//
+// Failure semantics are unchanged from CheckReady: an unreachable database is
+// a ping failure, a missing required table is a schema failure, a missing
+// migrated column (or an older schema) is a migration failure. The ordering of
+// the reports is dependency order, not completion order, so the state is
+// deterministic when more than one probe fails.
+func (s *Store) ProbeReady(ctx context.Context) ReadyReport {
+	started := time.Now()
+	if s.sqlite != nil {
+		report := s.sqlite.probeReady(ctx)
+		if report.Durations.Total == 0 {
+			report.Durations.Total = time.Since(started)
+		}
+		return report
+	}
+	if s.pool == nil {
+		return ReadyReport{
+			State: ReadyPing,
+			Err:   fmt.Errorf("store: ready: ping: no database pool"),
+		}
+	}
+	var (
+		wg                 sync.WaitGroup
+		pingErr, schemaErr error
+		missingTables      []string
+		missingColumns     []string
+		pingDur, schemaDur time.Duration
+	)
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		begin := time.Now()
+		if s.readyProbeDelay != nil {
+			time.Sleep(s.readyProbeDelay("ping"))
+		}
+		pingErr = s.pool.Ping(ctx)
+		pingDur = time.Since(begin)
+	}()
+	go func() {
+		defer wg.Done()
+		begin := time.Now()
+		if s.readyProbeDelay != nil {
+			time.Sleep(s.readyProbeDelay("schema"))
+		}
+		missingTables, missingColumns, schemaErr = s.probeCatalog(ctx)
+		schemaDur = time.Since(begin)
+	}()
+	wg.Wait()
+	total := time.Since(started)
+	// The merged catalog query answers the table and migrated-column contract,
+	// so schema and migration name the same measured round trip. Reporting both
+	// keeps the two failure states distinguishable without a second query.
+	durations := ReadyDurations{Ping: pingDur, Schema: schemaDur, Migration: schemaDur, Total: total}
+	switch {
+	case pingErr != nil:
+		return ReadyReport{State: ReadyPing, Durations: durations,
+			Err: fmt.Errorf("store: ready: ping: %w", pingErr)}
+	case schemaErr != nil:
+		return ReadyReport{State: ReadySchema, Durations: durations,
+			Err: fmt.Errorf("store: ready: schema probe: %w", schemaErr)}
+	case len(missingTables) > 0:
+		sort.Strings(missingTables)
+		return ReadyReport{State: ReadySchema, Durations: durations,
+			Err: fmt.Errorf("store: ready: missing tables: %s", strings.Join(missingTables, ", "))}
+	case len(missingColumns) > 0:
+		sort.Strings(missingColumns)
+		return ReadyReport{State: ReadyMigration, Durations: durations,
+			Err: fmt.Errorf("store: ready: schema is older than this binary (missing columns: %s; run migrations)",
+				strings.Join(missingColumns, ", "))}
+	default:
+		return ReadyReport{State: ReadyOK, Durations: durations}
+	}
+}
+
+// probeCatalog is the merged schema probe: one query returns the missing
+// required tables and the missing migrated columns. The table probe is anchored
+// on public (where store.Migrate writes); the column probe follows
+// current_schema(), exactly as the two-probe form did, so a probe running under
+// a temporary search_path still checks the schema it was pointed at.
+func (s *Store) probeCatalog(ctx context.Context) (missingTables, missingColumns []string, err error) {
+	tableArgs := make([]string, len(requiredTables))
+	copy(tableArgs, requiredTables)
+	columnTables := make([]string, len(requiredColumns))
+	columnNames := make([]string, len(requiredColumns))
+	for i, c := range requiredColumns {
+		columnTables[i], columnNames[i] = c.table, c.column
 	}
 	rows, err := s.pool.Query(ctx,
-		`SELECT t.name FROM unnest($1::text[]) AS t(name)
-		 WHERE to_regclass('public.' || t.name) IS NULL`, requiredTables)
+		`WITH wanted_columns AS (
+		    SELECT t.table_name, c.column_name
+		      FROM unnest($2::text[]) WITH ORDINALITY AS t(table_name, ord)
+		      JOIN unnest($3::text[]) WITH ORDINALITY AS c(column_name, ord) USING (ord)
+		 ),
+		 missing_tables AS (
+		    SELECT w.name FROM unnest($1::text[]) AS w(name)
+		     WHERE to_regclass('public.' || w.name) IS NULL
+		 ),
+		 missing_columns AS (
+		    SELECT w.table_name, w.column_name FROM wanted_columns w
+		     WHERE NOT EXISTS (
+		       SELECT 1 FROM information_schema.columns ic
+		        WHERE ic.table_schema = current_schema()
+		          AND ic.table_name = w.table_name
+		          AND ic.column_name = w.column_name)
+		 )
+		 SELECT k.kind, k.name
+		   FROM (
+		     SELECT 'table'::text AS kind, name FROM missing_tables
+		     UNION ALL
+		     SELECT 'column'::text AS kind, table_name || '.' || column_name FROM missing_columns
+		   ) k
+		  ORDER BY k.kind, k.name`, tableArgs, columnTables, columnNames)
 	if err != nil {
-		return fmt.Errorf("store: ready: schema probe: %w", err)
+		return nil, nil, err
 	}
 	defer rows.Close()
-	var missing []string
 	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return fmt.Errorf("store: ready: scan schema probe: %w", err)
+		var kind, name string
+		if err := rows.Scan(&kind, &name); err != nil {
+			return nil, nil, err
 		}
-		missing = append(missing, name)
+		if kind == "table" {
+			missingTables = append(missingTables, name)
+		} else {
+			missingColumns = append(missingColumns, name)
+		}
 	}
 	if err := rows.Err(); err != nil {
-		return fmt.Errorf("store: ready: schema probe: %w", err)
+		return nil, nil, err
 	}
-	if len(missing) > 0 {
-		return fmt.Errorf("store: ready: missing tables: %s", strings.Join(missing, ", "))
-	}
-	// Columns added by later migrations are the difference between "the first
-	// schema was applied" and "this binary's schema was applied". The contract
-	// covers every column cmd/runtime adds after store.Migrate:
-	//   - kernel 0001: sessions.owner/owner_epoch/lease_until, runs.owner/owner_epoch;
-	//   - kernel 0003: runs.loadout_id/loadout_revision;
-	//   - kernel 0004: runs.pending_input, runs.read_watermark;
-	//   - kernel 0005: runs.loadout_generation, runs.loadout_owner_epoch;
-	//   - store base schema: the external-session marks on sessions.
-	// A database missing any of them must not report ready (an edge/mirror read
-	// would silently see pre-fencing, pre-lease or pre-external rows).
-	var migrated bool
-	if err := s.pool.QueryRow(ctx,
-		`SELECT
-		   EXISTS (SELECT 1 FROM information_schema.columns
-		           WHERE table_schema = current_schema() AND table_name = 'events' AND column_name = 'dedupe_key')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'runs' AND column_name = 'status')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'tasks' AND column_name = 'status')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'sessions' AND column_name = 'owner')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'sessions' AND column_name = 'owner_epoch')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'sessions' AND column_name = 'lease_until')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'sessions' AND column_name = 'state_owner')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'sessions' AND column_name = 'external_backend')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'sessions' AND column_name = 'external_ref')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'sessions' AND column_name = 'external_status')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'sessions' AND column_name = 'external_recovery')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'sessions' AND column_name = 'external_updated_at')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'sessions' AND column_name = 'metering')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'runs' AND column_name = 'owner')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'runs' AND column_name = 'owner_epoch')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'runs' AND column_name = 'loadout_id')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'runs' AND column_name = 'loadout_revision')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'runs' AND column_name = 'pending_input')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'runs' AND column_name = 'read_watermark')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'runs' AND column_name = 'loadout_generation')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'runs' AND column_name = 'loadout_owner_epoch')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'checkpoints' AND column_name = 'tokens_before')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'checkpoints' AND column_name = 'tokens_after')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'checkpoints' AND column_name = 'policy_version')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'checkpoints' AND column_name = 'summary_hash')
-		   AND EXISTS (SELECT 1 FROM information_schema.columns
-		               WHERE table_schema = current_schema() AND table_name = 'checkpoints' AND column_name = 'request_id')`).
-		Scan(&migrated); err != nil {
-		return fmt.Errorf("store: ready: migration probe: %w", err)
-	}
-	if !migrated {
-		return fmt.Errorf("store: ready: schema is older than this binary (run migrations)")
-	}
-	return nil
+	return missingTables, missingColumns, nil
 }
 
 // CountPendingRuns reports the durable run queue depth. Pending means

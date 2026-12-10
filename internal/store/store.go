@@ -182,6 +182,11 @@ type Store struct {
 	watchTenants map[uuid.UUID]*tenantEventWatch
 	failWatch    map[uuid.UUID]error
 	retrySleep   func(attempt int)
+	// readyProbeDelay is the readiness timing seam (ready.go): when set by an
+	// in-package test, each PostgreSQL probe sleeps for the duration it
+	// represents, so a test can prove the probe is bounded by the slowest step
+	// rather than the sum. Production leaves it nil.
+	readyProbeDelay func(probe string) time.Duration
 	// lockPool is a tiny separate pool for MCP OAuth session advisory locks.
 	// Lock holders run their callback on the main pool; sharing one pool would
 	// let MaxConns lock holders deadlock every other query. The advisory-lock

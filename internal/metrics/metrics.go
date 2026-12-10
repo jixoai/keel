@@ -50,6 +50,7 @@ var AllowedLabelNames = map[string]bool{
 	"result":    true, // bounded result vocabulary (ok/error/reused/refused)
 	"direction": true, // bounded direction (in/out)
 	"db_kind":   true, // bounded SQLite database kind (control/tenant/board/plugin)
+	"probe":     true, // bounded readiness probe name (ping/schema/migration)
 }
 
 // forbiddenLabelFragments rejects high-cardinality identity labels even when a
@@ -238,17 +239,37 @@ func (v *GaugeVec) With(values ...string) *Gauge {
 	return &Gauge{sample: v.family.sampleFor(values)}
 }
 
-// Histogram is a fixed-bucket histogram without labels.
+// Histogram is a fixed-bucket histogram series (the whole family when
+// unlabeled, one series when obtained from HistogramVec.With).
 type Histogram struct {
 	data *histogramData
 }
 
 // Observe records one value. NaN and infinities are ignored.
 func (h *Histogram) Observe(v float64) {
+	if h == nil || h.data == nil {
+		return
+	}
 	if math.IsNaN(v) || math.IsInf(v, 0) {
 		return
 	}
 	h.data.observe(v)
+}
+
+// HistogramVec is a histogram with a fixed set of label names allowed. Label
+// values must come from a closed vocabulary, exactly like CounterVec.
+type HistogramVec struct {
+	family *family
+	labels []string
+}
+
+// With returns the histogram series for the given label values.
+func (v *HistogramVec) With(values ...string) *Histogram {
+	if len(values) != len(v.labels) {
+		panic(fmt.Sprintf("metrics: %s wants %d label values, got %d",
+			v.family.name, len(v.labels), len(values)))
+	}
+	return &Histogram{data: v.family.sampleFor(values).hist}
 }
 
 // GaugeFunc is a gauge evaluated at scrape time. It is the seam for values owned
@@ -305,6 +326,21 @@ func (r *Registry) NewCounterVec(name, help string, labelNames ...string) *Count
 // NewHistogram registers a histogram. Buckets must be strictly increasing;
 // the +Inf bucket is implicit.
 func (r *Registry) NewHistogram(name, help string, buckets []float64) *Histogram {
+	f := r.registerHistogram(name, help, buckets, nil)
+	return &Histogram{data: f.sampleFor(nil).hist}
+}
+
+// NewHistogramVec registers a labeled histogram. Label names follow the same
+// fixed whitelist as CounterVec; bucket rules are those of NewHistogram.
+func (r *Registry) NewHistogramVec(name, help string, labelNames []string, buckets []float64) *HistogramVec {
+	if err := ValidateLabelNames(labelNames); err != nil {
+		panic(err)
+	}
+	f := r.registerHistogram(name, help, buckets, labelNames)
+	return &HistogramVec{family: f, labels: append([]string(nil), labelNames...)}
+}
+
+func (r *Registry) registerHistogram(name, help string, buckets []float64, labelNames []string) *family {
 	for i := 1; i < len(buckets); i++ {
 		if buckets[i] <= buckets[i-1] {
 			panic(fmt.Sprintf("metrics: histogram %q buckets must be increasing", name))
@@ -313,11 +349,10 @@ func (r *Registry) NewHistogram(name, help string, buckets []float64) *Histogram
 	if len(buckets) == 0 {
 		panic(fmt.Sprintf("metrics: histogram %q needs at least one bucket", name))
 	}
-	h := &Histogram{data: newHistogramData(buckets)}
-	f := newFamily(name, help, TypeHistogram, nil)
-	f.hist = h.data
+	f := newFamily(name, help, TypeHistogram, labelNames)
+	f.bounds = append([]float64(nil), buckets...)
 	r.register(name, f)
-	return h
+	return f
 }
 
 // NewGaugeFunc registers a scrape-time gauge.
@@ -385,7 +420,10 @@ type family struct {
 	help       string
 	typ        Type
 	labelNames []string
-	hist       *histogramData
+	// bounds is the histogram bucket set. A histogram family allocates one
+	// histogramData per series (an unlabeled histogram has exactly one series
+	// with an empty label set).
+	bounds []float64
 
 	mu      sync.Mutex
 	samples []*sample
@@ -410,6 +448,9 @@ func (f *family) sampleFor(values []string) *sample {
 		return s
 	}
 	s := &sample{labels: append([]string(nil), values...)}
+	if f.typ == TypeHistogram {
+		s.hist = newHistogramData(f.bounds)
+	}
 	f.samples = append(f.samples, s)
 	f.index[key] = s
 	return s
@@ -419,12 +460,17 @@ func (f *family) render(ctx context.Context, w io.Writer) error {
 	if _, err := fmt.Fprintf(w, "# HELP %s %s\n# TYPE %s %s\n", f.name, escapeHelp(f.help), f.name, f.typ); err != nil {
 		return err
 	}
-	if f.typ == TypeHistogram {
-		return f.hist.render(w, f.name)
-	}
 	f.mu.Lock()
 	samples := append([]*sample(nil), f.samples...)
 	f.mu.Unlock()
+	if f.typ == TypeHistogram {
+		for _, s := range samples {
+			if err := s.hist.render(w, f.name, f.labelNames, s.labels); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	for _, s := range samples {
 		if _, err := fmt.Fprintf(w, "%s%s %s\n", f.name, labelText(f.labelNames, s.labels), formatFloat(s.value())); err != nil {
 			return err
@@ -435,16 +481,24 @@ func (f *family) render(ctx context.Context, w io.Writer) error {
 
 func (f *family) snapshot(ctx context.Context, out *[]FamilySnapshot) {
 	fs := FamilySnapshot{Name: f.name, Help: f.help, Type: f.typ, Labels: append([]string(nil), f.labelNames...)}
-	if f.typ == TypeHistogram {
-		counts, sum, count := f.hist.snapshot()
-		fs.Buckets = append([]float64(nil), f.hist.bounds...)
-		fs.Samples = []SampleSnapshot{{BucketCounts: counts, Sum: sum, Count: count}}
-		*out = append(*out, fs)
-		return
-	}
 	f.mu.Lock()
 	samples := append([]*sample(nil), f.samples...)
 	f.mu.Unlock()
+	if f.typ == TypeHistogram {
+		if len(f.bounds) > 0 && len(samples) > 0 {
+			fs.Buckets = append([]float64(nil), f.bounds...)
+		}
+		for _, s := range samples {
+			labels := make(map[string]string, len(f.labelNames))
+			for i, name := range f.labelNames {
+				labels[name] = s.labels[i]
+			}
+			counts, sum, count := s.hist.snapshot()
+			fs.Samples = append(fs.Samples, SampleSnapshot{Labels: labels, BucketCounts: counts, Sum: sum, Count: count})
+		}
+		*out = append(*out, fs)
+		return
+	}
 	for _, s := range samples {
 		labels := make(map[string]string, len(f.labelNames))
 		for i, name := range f.labelNames {
@@ -521,6 +575,7 @@ func collectorErrorHook(ctx context.Context, name string, err error) {
 type sample struct {
 	labels []string
 	bits   atomic.Uint64
+	hist   *histogramData // non-nil only inside a histogram family
 }
 
 func (s *sample) add(v float64) {
@@ -582,17 +637,35 @@ func (h *histogramData) snapshot() (cumulative []uint64, sum float64, count uint
 	return cumulative, math.Float64frombits(h.sum.Load()), h.count.Load()
 }
 
-func (h *histogramData) render(w io.Writer, name string) error {
+func (h *histogramData) render(w io.Writer, name string, labelNames, labelValues []string) error {
 	cumulative, sum, count := h.snapshot()
+	bucketLabels := func(le string) string {
+		if len(labelNames) == 0 {
+			return fmt.Sprintf(`{le=%q}`, le)
+		}
+		var b strings.Builder
+		b.WriteByte('{')
+		for i, label := range labelNames {
+			b.WriteString(label)
+			b.WriteString("=\"")
+			b.WriteString(escapeLabelValue(labelValues[i]))
+			b.WriteString("\",")
+		}
+		b.WriteString("le=\"")
+		b.WriteString(le)
+		b.WriteString("\"}")
+		return b.String()
+	}
+	tail := labelText(labelNames, labelValues)
 	for i, bound := range h.bounds {
-		if _, err := fmt.Fprintf(w, "%s_bucket{le=%q} %d\n", name, formatFloat(bound), cumulative[i]); err != nil {
+		if _, err := fmt.Fprintf(w, "%s_bucket%s %d\n", name, bucketLabels(formatFloat(bound)), cumulative[i]); err != nil {
 			return err
 		}
 	}
-	if _, err := fmt.Fprintf(w, "%s_bucket{le=\"+Inf\"} %d\n", name, cumulative[len(cumulative)-1]); err != nil {
+	if _, err := fmt.Fprintf(w, "%s_bucket%s %d\n", name, bucketLabels("+Inf"), cumulative[len(cumulative)-1]); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "%s_sum %s\n%s_count %d\n", name, formatFloat(sum), name, count); err != nil {
+	if _, err := fmt.Fprintf(w, "%s_sum%s %s\n%s_count%s %d\n", name, tail, formatFloat(sum), name, tail, count); err != nil {
 		return err
 	}
 	return nil

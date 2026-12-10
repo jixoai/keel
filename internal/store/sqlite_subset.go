@@ -24,6 +24,11 @@ import (
 type sqliteSubset interface {
 	migrate(context.Context) error
 	checkReady(context.Context) error
+	// probeReady is CheckReady with the state/duration report: it probes the
+	// control database (open, schema version, tables) and names the step a
+	// failure happened at, so /v1/ready reports ready_state for the SQLite
+	// profile too.
+	probeReady(context.Context) ReadyReport
 	close() error
 	// controlDB is the control-file contract handle. It never returns a
 	// tenant-file handle; only control-level tables (tenants, catalog, the
