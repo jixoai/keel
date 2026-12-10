@@ -126,7 +126,7 @@ HTTP 200，由 `outcome`/`error.code` 承载语义。错误词表是封闭的
 
 audience 在启动时从**唯一**一个在 `entry.env` 中同时声明 `KEEL_BROWSER_PORT_URL` 与 `KEEL_BROWSER_PORT_SECRET`、且恰好声明一个 `trusted_context` 工具的 sidecar 清单派生（`cmd/keel/browser_port.go:36`）。没有匹配清单时路由不武装（路径留在普通 session/bot-key 边界并 fail closed）；两个匹配清单或 trusted-tool 声明有歧义则启动失败。
 
-宿主在 `manager.Boot` **之前**生成 loopback wire URL 与 secret，因此声明方 sidecar 的第一个进程拿到的就是 handler 校验的同一个值（`cmd/keel/serve.go:3053`）。只声明一个名字的清单会在激活时失败，诊断里带出缺失的名字；两个名字都不声明的清单两个值都拿不到。boot 后 host-env consumer 会冻结到唯一 audience 插件，之后安装的插件无法取得 secret，除非重启并重新派生路由。
+宿主在 `manager.Boot` **之前**生成 loopback wire URL 与 secret，因此声明方 sidecar 的第一个进程拿到的就是 handler 校验的同一个值（`cmd/keel/serve.go:3064`）。只声明一个名字的清单会在激活时失败，诊断里带出缺失的名字；两个名字都不声明的清单两个值都拿不到。boot 后 host-env consumer 会冻结到唯一 audience 插件，之后安装的插件无法取得 secret，除非重启并重新派生路由。
 
 `accountRef` 与 `profileRef` 是不透明的：调用方插件从可信主体与自己的领域存储派生它们。Keel 从不解析，只绑定与比较。跨 tenant/account 出示的 ref 返回 `policy_denied`；外来租约返回 `policy_denied`/`lease_lost`。
 

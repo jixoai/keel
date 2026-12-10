@@ -68,6 +68,10 @@ const (
 	CodeInvalidPermissionKey = "invalid_permission_key"
 	// CodeDuplicatePermission marks a permission listed twice.
 	CodeDuplicatePermission = "duplicate_permission"
+	// CodeIncoherentHarness marks a Bot whose declared tools need a permission
+	// key its Harness narrowing does not hold: the Bot would be able to see the
+	// tool but never invoke it.
+	CodeIncoherentHarness = "incoherent_harness"
 
 	// CodeMissingMission marks a TeamBot without a mission.
 	CodeMissingMission = "missing_mission"
@@ -370,6 +374,30 @@ func reasoningLevelList() string {
 		parts = append(parts, string(level))
 	}
 	return strings.Join(parts, "|")
+}
+
+// ValidateHarnessCoherence additionally requires every declared tool to be
+// usable: each tool action's required permission key must be present in the
+// Harness permission narrowing. It is the T3 "declared capability ⊆ granted
+// capability" rule and is used by every creation/repair surface (HTTP
+// POST/PATCH /v1/bots and the owner tool), never by the plain Validate, so
+// reading an already-stored bot stays shape-only.
+func (b Bot) ValidateHarnessCoherence() error {
+	set := &fieldSet{}
+	validateBot(set, "", b.Normalized())
+	if err := set.err(); err != nil {
+		return err
+	}
+	normalized := b.Normalized()
+	unusable, missing, err := CheckToolPermissionCoherence(normalized.Harness.Tools, normalized.Harness.Context.Permissions)
+	if err != nil {
+		set.add("harness.context.permissions", CodeIncoherentHarness, "check tool/permission coherence: %v", err)
+	} else if len(unusable) > 0 {
+		set.add("harness.context.permissions", CodeIncoherentHarness,
+			"tools %s require permissions the Bot does not hold: %s",
+			strings.Join(unusable, ", "), strings.Join(missing, ", "))
+	}
+	return set.err()
 }
 
 // validateHandle checks a text identity against the shared handle grammar.

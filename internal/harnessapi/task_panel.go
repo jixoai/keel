@@ -253,30 +253,6 @@ func panelView(panel tasklog.Panel) TaskPanelView {
 	for _, card := range panel.Cards {
 		own[card.TaskID] = true
 	}
-	toTree := func(card tasklog.Card, member bool) TaskPanelTree {
-		view := TaskPanelTree{
-			TaskID:     card.TaskID.String(),
-			SessionID:  card.SessionID.String(),
-			Title:      card.Title,
-			Status:     card.Status,
-			Origin:     card.Origin,
-			OriginSeq:  card.OriginSeq,
-			CreatedSeq: card.CreatedSeq,
-			UpdatedSeq: card.UpdatedSeq,
-			ClosedSeq:  card.ClosedSeq,
-			Member:     member,
-		}
-		if card.ParentTaskID != nil {
-			view.ParentTaskID = card.ParentTaskID.String()
-		}
-		if !card.CreatedAt.IsZero() {
-			view.CreatedAt = card.CreatedAt.UTC()
-		}
-		if !card.UpdatedAt.IsZero() {
-			view.UpdatedAt = card.UpdatedAt.UTC()
-		}
-		return view
-	}
 	view := TaskPanelView{
 		SessionID:   panel.SessionID.String(),
 		Cards:       make([]TaskPanelTree, 0, len(panel.Cards)),
@@ -298,16 +274,16 @@ func panelView(panel tasklog.Panel) TaskPanelView {
 		},
 	}
 	for _, card := range panel.Cards {
-		view.Cards = append(view.Cards, toTree(card, false))
+		view.Cards = append(view.Cards, taskCardView(card, false))
 	}
 	for _, card := range panel.Members {
 		// A member row may live outside the asked session; own is what the
 		// card's own session says. A linked card whose session is the asked one
 		// is somehow not reported as a member (the fold drops duplicates).
-		view.Members = append(view.Members, toTree(card, !own[card.TaskID]))
+		view.Members = append(view.Members, taskCardView(card, !own[card.TaskID]))
 	}
 	for _, card := range panel.Ancestors {
-		view.Ancestors = append(view.Ancestors, toTree(card, true))
+		view.Ancestors = append(view.Ancestors, taskCardView(card, true))
 	}
 	for _, attachment := range panel.Attachments {
 		view.Attachments = append(view.Attachments, TaskPanelAttachment{
@@ -336,6 +312,34 @@ func panelView(panel tasklog.Panel) TaskPanelView {
 			wire.At = event.At.UTC()
 		}
 		view.Events = append(view.Events, wire)
+	}
+	return view
+}
+
+// taskCardView is the one card-to-wire mapping. The panel read and the task
+// write responses share it, so a write can never answer a differently shaped
+// card (a second projection would drift from the panel).
+func taskCardView(card tasklog.Card, member bool) TaskPanelTree {
+	view := TaskPanelTree{
+		TaskID:     card.TaskID.String(),
+		SessionID:  card.SessionID.String(),
+		Title:      card.Title,
+		Status:     card.Status,
+		Origin:     card.Origin,
+		OriginSeq:  card.OriginSeq,
+		CreatedSeq: card.CreatedSeq,
+		UpdatedSeq: card.UpdatedSeq,
+		ClosedSeq:  card.ClosedSeq,
+		Member:     member,
+	}
+	if card.ParentTaskID != nil {
+		view.ParentTaskID = card.ParentTaskID.String()
+	}
+	if !card.CreatedAt.IsZero() {
+		view.CreatedAt = card.CreatedAt.UTC()
+	}
+	if !card.UpdatedAt.IsZero() {
+		view.UpdatedAt = card.UpdatedAt.UTC()
 	}
 	return view
 }

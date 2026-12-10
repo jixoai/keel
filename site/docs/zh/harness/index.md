@@ -57,9 +57,10 @@ keel serve（单进程）
 ├─ HTTP 边缘            /v1/tenants, /v1/sessions/{id}/input, /v1/sessions/{id}/events[/stream],
 │                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:174
 ├─ 产品 API（Harness API）
-│   ├─ 能力发现         GET /v1/capabilities                        internal/harnessapi/api.go:702
-│   ├─ 会话             GET /v1/sessions, POST …/{id}/cancel        internal/harnessapi/api.go:506
-│   ├─ 审批             GET/POST /v1/sessions/{id}/decisions[/…]    internal/harnessapi/api.go:517
+│   ├─ 能力发现         GET /v1/capabilities                        internal/harnessapi/api.go:715
+│   ├─ 会话             GET /v1/sessions, POST …/{id}/cancel        internal/harnessapi/api.go:519
+│   ├─ 审批             GET/POST /v1/sessions/{id}/decisions[/…]    internal/harnessapi/api.go:530
+│   ├─ 任务             POST/PATCH /v1/sessions/{id}/tasks[/…]      internal/harnessapi/task_write.go:100
 │   ├─ 插件             GET /v1/plugins, POST …/install|{id}/enable|disable|uninstall|update,
 │   │                   GET …/audit, POST /v1/plugin-approvals/{id} internal/harnessapi/plugins.go:56
 │   ├─ 插件 UI          GET /plugins/{id}/*, /v1/plugins/{id}/bridge/* cmd/keel/plugins_ui.go:17

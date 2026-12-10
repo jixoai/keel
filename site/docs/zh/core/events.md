@@ -193,7 +193,7 @@ data: {"retry_after_ms":3000}
 
 客户端的线契约是版本化的：Harness API 以 `/v1` 前缀且只增不改（`internal/harnessapi/api.go:59`）。
 客户端不得从二进制版本推断特性；它问 `GET /v1/capabilities` 并对 `false` 降级。该文档由
-`internal/harnessapi/api.go:714` 的 feature 映射构建；下面是有省略的形态——依赖部署接线的块
+`internal/harnessapi/api.go:727` 的 feature 映射构建；下面是有省略的形态——依赖部署接线的块
 （`plugins`、`pluginRevision`、`mcpApps`、`configFile`）只在其 seam 接线时出现，且每个 feature flag
 都跟随它真正需要的 seam：
 

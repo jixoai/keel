@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // AccountRecord is one tenant account row. PasswordHash is the Argon2id
@@ -358,7 +360,9 @@ func (s *Store) DeleteRole(ctx context.Context, tenantID, roleID uuid.UUID) erro
 }
 
 // CreateProfile inserts a profile. A missing account or role is ErrConflict
-// (the composite FK is tenant-consistent).
+// (the composite FK is tenant-consistent). The account row is share-locked so a
+// concurrent exclusive-profile grant replacement cannot interleave with a
+// second Profile being attached to the same Account.
 func (s *Store) CreateProfile(ctx context.Context, record ProfileRecord) (ProfileRecord, error) {
 	if s.identity != nil {
 		return s.identity.createProfile(ctx, record)
@@ -366,7 +370,15 @@ func (s *Store) CreateProfile(ctx context.Context, record ProfileRecord) (Profil
 	if err := validateProfileRecord(record); err != nil {
 		return ProfileRecord{}, err
 	}
-	record, err := scanProfileRow(s.pool.QueryRow(ctx,
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return ProfileRecord{}, identityWriteError("create profile", err)
+	}
+	defer tx.Rollback(ctx)
+	if err := lockAccountShare(ctx, tx, record.TenantID, record.AccountID); err != nil {
+		return ProfileRecord{}, err
+	}
+	record, err = scanProfileRow(tx.QueryRow(ctx,
 		`INSERT INTO profiles (tenant_id, profile_id, account_id, role_id)
 		 VALUES ($1, $2, $3, $4)
 		 RETURNING tenant_id, profile_id, account_id, role_id, created_at, updated_at`,
@@ -374,7 +386,31 @@ func (s *Store) CreateProfile(ctx context.Context, record ProfileRecord) (Profil
 	if err != nil {
 		return ProfileRecord{}, identityWriteError("create profile", err)
 	}
+	if err := tx.Commit(ctx); err != nil {
+		return ProfileRecord{}, identityWriteError("create profile", err)
+	}
 	return record, nil
+}
+
+// lockAccountShare takes a share lock on one account row inside a transaction.
+// It conflicts with the FOR UPDATE lock the exclusive-profile grant replacement
+// holds, so "is this account still single-profile?" cannot be raced by a new
+// profile attach.
+func lockAccountShare(ctx context.Context, tx storage.Tx, tenantID, accountID uuid.UUID) error {
+	if tenantID == uuid.Nil || accountID == uuid.Nil {
+		return invalidIdentity("lock account", "tenant and account ids are required")
+	}
+	var one int
+	err := tx.QueryRow(ctx,
+		`SELECT 1 FROM accounts WHERE tenant_id = $1 AND account_id = $2 FOR SHARE`,
+		tenantID, accountID).Scan(&one)
+	if errors.Is(err, ErrNotFound) {
+		return conflictIdentity("lock account", "account does not exist in this tenant")
+	}
+	if err != nil {
+		return identityWriteError("lock account", err)
+	}
+	return nil
 }
 
 // GetProfile reads one profile.
@@ -438,7 +474,9 @@ func (s *Store) listProfiles(ctx context.Context, tenantID, accountID uuid.UUID,
 	return out, nil
 }
 
-// UpdateProfile rebinds a profile to another account/role pair.
+// UpdateProfile rebinds a profile to another account/role pair. The target
+// account is share-locked so a grant replacement that is checking exclusivity
+// cannot be interleaved with this rebind.
 func (s *Store) UpdateProfile(ctx context.Context, record ProfileRecord) (ProfileRecord, error) {
 	if s.identity != nil {
 		return s.identity.updateProfile(ctx, record)
@@ -446,12 +484,23 @@ func (s *Store) UpdateProfile(ctx context.Context, record ProfileRecord) (Profil
 	if err := validateProfileRecord(record); err != nil {
 		return ProfileRecord{}, err
 	}
-	updated, err := scanProfileRow(s.pool.QueryRow(ctx,
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return ProfileRecord{}, identityWriteError("update profile", err)
+	}
+	defer tx.Rollback(ctx)
+	if err := lockAccountShare(ctx, tx, record.TenantID, record.AccountID); err != nil {
+		return ProfileRecord{}, err
+	}
+	updated, err := scanProfileRow(tx.QueryRow(ctx,
 		`UPDATE profiles SET account_id = $3, role_id = $4, updated_at = now()
 		  WHERE tenant_id = $1 AND profile_id = $2
 		  RETURNING tenant_id, profile_id, account_id, role_id, created_at, updated_at`,
 		record.TenantID, record.ID, record.AccountID, record.RoleID))
 	if err != nil {
+		return ProfileRecord{}, identityWriteError("update profile", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return ProfileRecord{}, identityWriteError("update profile", err)
 	}
 	return updated, nil
@@ -477,6 +526,9 @@ func (s *Store) UpdateProfileWithOwner(ctx context.Context, record ProfileRecord
 		return ProfileRecord{}, identityWriteError("update profile", err)
 	}
 	defer tx.Rollback(ctx)
+	if err := lockAccountShare(ctx, tx, record.TenantID, record.AccountID); err != nil {
+		return ProfileRecord{}, err
+	}
 	updated, err := scanProfileRow(tx.QueryRow(ctx,
 		`UPDATE profiles SET account_id = $3, role_id = $4, updated_at = now()
 		  WHERE tenant_id = $1 AND profile_id = $2

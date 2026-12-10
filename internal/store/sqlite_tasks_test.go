@@ -398,3 +398,57 @@ func TestSQLiteTaskProjectionConcurrentWriters(t *testing.T) {
 		t.Fatalf("cards after concurrent rebuilds = %+v err=%v", listed, err)
 	}
 }
+
+// TestSQLiteTaskCardUpsertDoesNotRollBackNewerParent pins the projection's
+// sequence guard for parent_task_id: an older upsert (a replayed create or
+// update) must not move the parent or the status back, and must not bump
+// updated_at. It mirrors the PostgreSQL statement.
+func TestSQLiteTaskCardUpsertDoesNotRollBackNewerParent(t *testing.T) {
+	ctx := context.Background()
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "task-card-parent.db"))
+	tenant, session := mustCreateSQLiteScope(t, st)
+	taskID := uuid.New()
+	parentA, parentB := uuid.New(), uuid.New()
+	parent := func(id uuid.UUID) *uuid.UUID { return &id }
+
+	if err := st.UpsertTaskCardRow(ctx, TaskCardRow{
+		TenantID: tenant, SessionID: session, TaskID: taskID,
+		ParentTaskID: parent(parentA), Title: "card", Status: "open", Origin: "human",
+		CreatedSeq: 1, UpdatedSeq: 1,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpsertTaskCardRow(ctx, TaskCardRow{
+		TenantID: tenant, SessionID: session, TaskID: taskID,
+		ParentTaskID: parent(parentB), Title: "card", Status: "in_progress", Origin: "human",
+		CreatedSeq: 1, UpdatedSeq: 2,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	before, err := st.GetTaskCardRow(ctx, tenant, session, taskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// A replayed create (seq 1, parent A) arrives after the reparent.
+	if err := st.UpsertTaskCardRow(ctx, TaskCardRow{
+		TenantID: tenant, SessionID: session, TaskID: taskID,
+		ParentTaskID: parent(parentA), Title: "card", Status: "open", Origin: "human",
+		CreatedSeq: 1, UpdatedSeq: 1,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	card, err := st.GetTaskCardRow(ctx, tenant, session, taskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if card.ParentTaskID == nil || *card.ParentTaskID != parentB {
+		t.Fatalf("parent after stale upsert = %v, want B %s", card.ParentTaskID, parentB)
+	}
+	if card.Status != "in_progress" || card.UpdatedSeq != 2 {
+		t.Fatalf("card after stale upsert = %+v", card)
+	}
+	if !card.UpdatedAt.Equal(before.UpdatedAt) {
+		t.Fatalf("updated_at moved on a stale upsert: %s -> %s", before.UpdatedAt, card.UpdatedAt)
+	}
+}

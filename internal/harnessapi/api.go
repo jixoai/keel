@@ -274,6 +274,11 @@ type Config struct {
 	// task_cards/task_events; nil answers 503 on GET
 	// /v1/sessions/{id}/task-panel and reports the capability false.
 	TaskPanel TaskPanelLister
+	// TaskWrites is the human-facing task write seam (jixoai/keel#54): create,
+	// update, close and note a card through the same task log the tools use.
+	// Nil answers 501 (not_wired) on the four write routes and reports
+	// task.write=false.
+	TaskWrites TaskWriter
 	// FilePreview is the panel's resource preview: the session file manifest's
 	// bounded read. Nil omits GET /v1/sessions/{id}/file-preview.
 	FilePreview SessionFileReader
@@ -394,6 +399,13 @@ type Config struct {
 	// hub is process-local by design (keel serve is one process); a multi-replica
 	// deployment would need a shared fan-out in front of it.
 	IdentityEvents *IdentityEvents
+	// IdentityWatch starts one cross-process probe on the tenant's database
+	// file and returns a coalescing wake channel for GET /v1/identity/events.
+	// Nil keeps the stream in-process only. The host wires it to the store's
+	// tenant probe, which is shared with session SSE and reference-counted, so a
+	// commit made by another process wakes this tenant's identity streams with
+	// the coarse `all` fact.
+	IdentityWatch func(tenantID uuid.UUID) (<-chan struct{}, func())
 	// IdentityEventsHeartbeat is the SSE keepalive interval. Zero uses 15s,
 	// which stays under a typical 75s proxy idle timeout.
 	IdentityEventsHeartbeat time.Duration
@@ -501,6 +513,7 @@ func (s *Server) routes() {
 	s.skillsRoutes()
 	s.completionRoutes()
 	s.taskPanelRoutes()
+	s.taskWriteRoutes()
 	s.sessionQueryRoutes()
 	s.deliverableRoutes()
 	s.mux.HandleFunc("GET /v1/sessions", s.listSessions)
@@ -770,8 +783,10 @@ func (s *Server) capabilities(w http.ResponseWriter, r *http.Request) {
 		// task.panel: the run surface's task tree / event stream / resource
 		// preview. A deployment without the task-log projection leaves the
 		// panel's read out, and the surface says so instead of drawing an
-		// empty tree.
+		// empty tree. task.write is separate: a deployment can serve the read
+		// without pretending the write routes exist.
 		"task.panel":          s.cfg.TaskPanel != nil,
+		"task.write":          s.cfg.TaskWrites != nil,
 		"session.filePreview": s.cfg.FilePreview != nil,
 		// The W12 product reads: bounded transcript search/export and the
 		// manifest-backed delivery projection. Each flag follows the seam it

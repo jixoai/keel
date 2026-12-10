@@ -39,11 +39,12 @@ const (
 )
 
 // Card origins: how the card came into existence. The initial card of a session
-// is "session", a card created through the tasks tool is "tool", a sub-agent's
-// card is "subagent" and a fork's card is "fork" (originSeq then names the
-// fork's eventSeq origin).
+// is "session", a card created through the tasks tool is "tool", a card created
+// by a human-facing HTTP write is "human", a sub-agent's card is "subagent" and
+// a fork's card is "fork" (originSeq then names the fork's eventSeq origin).
 const (
 	OriginSession  = "session"
+	OriginHuman    = "human"
 	OriginTool     = "tool"
 	OriginSubagent = "subagent"
 	OriginFork     = "fork"
@@ -108,6 +109,19 @@ type CreateInput struct {
 	Title        string
 	Status       string
 	ParentTaskID *uuid.UUID
+	// ParentSessionID, when set, requires the parent card to belong to this
+	// session. The human-facing HTTP write sets it to the path session;
+	// tool-side subagent/fork links leave it nil because the task tree is
+	// deliberately cross-session.
+	ParentSessionID *uuid.UUID
+	// Origin records how the card came into existence. Empty defaults to
+	// OriginTool, which keeps the tasks tool's behavior; the HTTP write sets
+	// OriginHuman.
+	Origin string
+	// TaskID, when set, is the card id the caller already derived. An HTTP
+	// write with an idempotency key derives it deterministically so a retried
+	// request converges on one card and one event key. Nil mints a fresh id.
+	TaskID *uuid.UUID
 }
 
 // UpdateInput is the field set of tasks.update. Nil pointers are "unchanged".
@@ -115,6 +129,10 @@ type UpdateInput struct {
 	Title        *string
 	Status       *string
 	ParentTaskID *uuid.UUID
+	// ParentSessionID has the same meaning as CreateInput.ParentSessionID: a
+	// set value keeps the new parent inside that session (the HTTP write uses
+	// the path session; tool-side links leave it nil).
+	ParentSessionID *uuid.UUID
 }
 
 // ListFilter narrows tasks.list. A nil SessionID means the caller's session.
@@ -249,6 +267,21 @@ func IsTaskKind(kind kernel.EventKind) bool {
 // processes creating the card converge on the same id and the same ledger key.
 func InitialTaskID(tenantID, sessionID uuid.UUID) uuid.UUID {
 	return uuid.NewSHA1(uuid.NameSpaceOID, []byte("keel/task/initial/"+tenantID.String()+"/"+sessionID.String()))
+}
+
+// IdempotentTaskID derives the card id of a create whose caller supplied an
+// idempotency key. The key is part of the derivation, so a retried request
+// names the same card and therefore the same task.created event key; a
+// different payload under the same key reaches the kernel's key-conflict
+// refusal instead of minting a second card. An empty key answers uuid.Nil, so
+// a caller cannot accidentally derive the "empty key" card; Create rejects a
+// nil id.
+func IdempotentTaskID(tenantID, sessionID uuid.UUID, idempotencyKey string) uuid.UUID {
+	if idempotencyKey == "" {
+		return uuid.Nil
+	}
+	return uuid.NewSHA1(uuid.NameSpaceOID,
+		[]byte("keel/task/idempotent/"+tenantID.String()+"/"+sessionID.String()+"/"+idempotencyKey))
 }
 
 // callIDKey carries the tool-call id into the plugin backend so a retried tool

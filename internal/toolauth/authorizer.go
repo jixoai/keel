@@ -186,11 +186,31 @@ func (a *Authorizer) requirements(ctx context.Context, scope kernel.Scope, princ
 		return a.agentRequirements(ctx, scope, principal, action, key, args)
 	}
 
+	// owner update_bot that carries a permissions field changes an account's
+	// authority. The registry gate is bot.manage; the same call must also hold
+	// account.permission.grant. The handler checks it too, but the model-facing
+	// seam must require both so a direct caller cannot bypass the handler-side
+	// check.
+	if tool == toolsurface.Owner && action == toolsurface.ActionUpdateBot {
+		if _, present := rawArgument(args, "permissions"); present {
+			return []requirement{
+				{Key: key, Resource: ambient},
+				{Key: access.KeyAccountPermissionGrant, Resource: ambient},
+			}, nil, nil
+		}
+	}
+
 	// A named session argument is a resource id. tasks.list addresses a session
 	// directly, so that session is the decision resource (task.read is
 	// session-scoped, so the engine checks the relation). notify.list is
 	// tenant-level keyed; a named other session additionally needs session.read,
 	// otherwise the key alone could list another account's notifications.
+	//
+	// read {sessionId} is the artifact-retrieval primitive (issue #132, T4): the
+	// caller reads another session's layerfs scope, so a tenant-level file.read
+	// alone must never suffice. The named session additionally needs an
+	// session.read relation, which is what keeps a coarse file.read grant from
+	// reaching another account's sub-agent artifacts.
 	resource := ambient
 	named, hasNamed := sessionArgument(args, "sessionId")
 	if hasNamed && named != scope.SessionID {
@@ -200,6 +220,11 @@ func (a *Authorizer) requirements(ctx context.Context, scope kernel.Scope, princ
 		case tool == toolsurface.Notify && action == toolsurface.ActionList:
 			return []requirement{
 				{Key: key, Resource: ambient},
+				{Key: access.KeySessionRead, Resource: access.Resource{TenantID: scope.TenantID, Type: "session", ID: named.String()}},
+			}, nil, nil
+		case tool == toolsurface.Read:
+			return []requirement{
+				{Key: access.KeyFileRead, Resource: ambient},
 				{Key: access.KeySessionRead, Resource: access.Resource{TenantID: scope.TenantID, Type: "session", ID: named.String()}},
 			}, nil, nil
 		}

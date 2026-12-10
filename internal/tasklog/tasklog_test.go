@@ -607,6 +607,58 @@ func TestForkCardIsIdempotentAndReopens(t *testing.T) {
 	}
 }
 
+// TestIdempotentTaskIDRequiresAKey keeps the derivation from minting an
+// "empty key" card: an absent idempotency key is uuid.Nil, which Create
+// refuses, and two different keys never converge on one card id.
+func TestIdempotentTaskIDRequiresAKey(t *testing.T) {
+	tenant, session := uuid.New(), uuid.New()
+	if got := tasklog.IdempotentTaskID(tenant, session, ""); got != uuid.Nil {
+		t.Fatalf("empty key id = %s, want nil", got)
+	}
+	first := tasklog.IdempotentTaskID(tenant, session, "k1")
+	second := tasklog.IdempotentTaskID(tenant, session, "k2")
+	if first == uuid.Nil || first == second {
+		t.Fatalf("derived ids = %s / %s", first, second)
+	}
+}
+
+// TestIdempotentCreateConvergesOnOneCard pins the HTTP write surface's create
+// idempotency: a caller-derived card id + a stable call id must append one
+// task.created and return the same card on retry, and a different payload
+// under the same key must be refused instead of minting a second card.
+func TestIdempotentCreateConvergesOnOneCard(t *testing.T) {
+	_, kern, service, scope := taskLogHarness(t)
+	ctx := context.Background()
+	key := "http:create-1"
+	taskID := tasklog.IdempotentTaskID(scope.TenantID, scope.SessionID, key)
+	in := tasklog.CreateInput{Title: "同一张卡", TaskID: &taskID}
+
+	first := mustCard(t)(service.Create(ctx, scope, in, key))
+	second := mustCard(t)(service.Create(ctx, scope, in, key))
+	if first.TaskID != taskID || second.TaskID != first.TaskID {
+		t.Fatalf("derived card ids = %s / %s, want %s", first.TaskID, second.TaskID, taskID)
+	}
+	// The tool/service default stays OriginTool; only the HTTP surface opts into
+	// OriginHuman.
+	if first.Origin != tasklog.OriginTool || second.Origin != tasklog.OriginTool {
+		t.Fatalf("origins = %q / %q, want %q", first.Origin, second.Origin, tasklog.OriginTool)
+	}
+	created := 0
+	for _, event := range ledgerTaskEvents(t, kern, scope) {
+		if event.Kind == kernel.KindTaskCreated {
+			created++
+		}
+	}
+	if created != 1 {
+		t.Fatalf("task.created events = %d, want 1", created)
+	}
+
+	conflict := tasklog.CreateInput{Title: "另一个标题", TaskID: &taskID}
+	if _, err := service.Create(ctx, scope, conflict, key); !errors.Is(err, kernel.ErrKeyConflict) {
+		t.Fatalf("same key + different content = %v, want kernel.ErrKeyConflict", err)
+	}
+}
+
 func mustView(t *testing.T) func(tasklog.View, error) tasklog.View {
 	t.Helper()
 	return func(view tasklog.View, err error) tasklog.View {

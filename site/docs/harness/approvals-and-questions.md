@@ -85,7 +85,7 @@ touching the ledger.
 Decisions are exposed to clients in two equivalent ways:
 
 1. **HTTP** — the `/v1/sessions/{id}/decisions` routes, mounted by the product
-   API next to every other `/v1` route (`internal/harnessapi/api.go:517`). The
+   API next to every other `/v1` route (`internal/harnessapi/api.go:530`). The
    wire type is the `Decision` document (id, kind, prompt, options,
    recommendation, status, answer, timestamps).
 2. **Projection** — the UI consumes `decision` events. A host either feeds them
@@ -101,7 +101,7 @@ opens a new run — the question never blocks a worker thread.
 
 If the deployment has no decision broker wired, the routes answer 503 and
 `GET /v1/capabilities` reports `"decisions": false`, so a client hides the
-section instead of guessing (`internal/harnessapi/api.go:717`).
+section instead of guessing (`internal/harnessapi/api.go:730`).
 
 ## 5. What a decision is not
 

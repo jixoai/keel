@@ -993,10 +993,29 @@ export class KeelHttp implements SettingsApi, BoardApi {
   /** The human session bearer returned by login. Every `/v1` request attaches
    * it; there is no cookie and no CSRF token. */
   private sessionToken: string | null = null;
+  /** Bumped whenever a new bearer is captured (login/change-password) and on
+   * clearAuth. A request remembers the generation it was sent under, and a 401
+   * only reaches the handler when it still matches: an old request for the
+   * previous account must not clear the session the next account just opened. */
+  private sessionGeneration = 0;
+  /** The owning store's session epoch (installed with the unauthorized handler).
+   * A store can replace this client with another one; the instance-local
+   * generation above would still match on the replaced instance, so the epoch is
+   * the per-session authority across every client the store ever used. A request
+   * captures it at send time; a 401 compares it with the live epoch. */
+  private sessionEpoch: (() => number) | null = null;
+  /** The owning store's "a new sign-in is beginning" hook. It advances the
+   * store epoch *before* a new bearer is installed, so an old request's 401
+   * that arrives while login() is still in flight can never match the live
+   * epoch and clear the token the answer is about to carry. */
+  private signInStart: (() => void) | null = null;
   /** Called on a 401 that means "the session is no longer valid" (an expired,
    * revoked or disabled session). The store turns that into the login gate; a
-   * failed login attempt is not routed here. */
-  private unauthorizedHandler: ((error: KeelApiError, path: string) => void) | null = null;
+   * failed login attempt is not routed here. `generation` is the session the
+   * rejected request was sent under. */
+  private unauthorizedHandler:
+    | ((error: KeelApiError, path: string, generation: number) => void)
+    | null = null;
 
   constructor(base = "", fetchImpl?: FetchLike) {
     this.base = base.replace(/\/$/, "");
@@ -1016,9 +1035,44 @@ export class KeelHttp implements SettingsApi, BoardApi {
       this.fetchImpl(input, { ...init, headers: this.headersFor(init) });
   }
 
-  /** Install the session-expiry callback (the store's login gate). */
-  onUnauthorized(handler: ((error: KeelApiError, path: string) => void) | null): void {
+  /** Install the session-expiry callback (the store's login gate). It receives
+   * the session epoch the rejected request was sent under. */
+  onUnauthorized(
+    handler: ((error: KeelApiError, path: string, epoch: number) => void) | null,
+  ): void {
     this.unauthorizedHandler = handler;
+  }
+
+  /** Install the owning store's session epoch. The store owns the session, so
+   * the epoch survives this client being replaced: a request sent before a
+   * transport swap or a login is stale afterwards even if this instance's own
+   * generation never moved. */
+  setSessionEpoch(reader: (() => number) | null): void {
+    this.sessionEpoch = reader;
+  }
+
+  /** Install the store's sign-in boundary. login()/changePassword() call it
+   * before they touch this client's bearer, so the epoch moves in the same
+   * synchronous step that starts the transition: no request sent under the
+   * old session can be answered and matched against the new one. */
+  setSignInStart(start: (() => void) | null): void {
+    this.signInStart = start;
+  }
+
+  /** A credential exchange is beginning. The store epoch advances before
+   * anything is sent, so the whole transition is fenced from its first
+   * synchronous instruction. `dropBearer` is true for a fresh login (a stale
+   * bearer must not shadow the answer) and false for a password change, which
+   * must still authenticate the request with the current bearer. */
+  private beginSignIn(dropBearer: boolean): void {
+    if (dropBearer) this.clearAuth();
+    this.signInStart?.();
+  }
+
+  /** The session epoch in force: the store's when one is installed, else this
+   * instance's own generation. */
+  private currentEpoch(): number {
+    return this.sessionEpoch ? this.sessionEpoch() : this.sessionGeneration;
   }
 
   /** The bearer in force, if any (a test can assert the header). */
@@ -1026,9 +1080,17 @@ export class KeelHttp implements SettingsApi, BoardApi {
     return this.sessionToken;
   }
 
+  /** The session generation: bumped when a bearer is captured and on
+   * clearAuth, so a caller can tell whether a request belongs to the current
+   * session. */
+  generation(): number {
+    return this.sessionGeneration;
+  }
+
   /** Forget the session bearer (logout, or a rejected session). */
   clearAuth(): void {
     this.sessionToken = null;
+    this.sessionGeneration += 1;
     forgetSessionToken();
   }
 
@@ -1037,6 +1099,7 @@ export class KeelHttp implements SettingsApi, BoardApi {
     const session = parseAuthSession(value);
     if (session.token) {
       this.sessionToken = session.token;
+      this.sessionGeneration += 1;
       rememberSessionToken(session.token);
     }
     return session;
@@ -1064,6 +1127,11 @@ export class KeelHttp implements SettingsApi, BoardApi {
   }
 
   async request(path: string, init?: RequestInit): Promise<Response> {
+    // The session this request is sent under. A 401 that arrives after another
+    // account logged in (possibly through a replacement client) belongs to the
+    // previous session: the handler compares this epoch and leaves the new
+    // session alone.
+    const epoch = this.currentEpoch();
     const response = await this.fetchImpl(this.url(path), {
       ...init,
       headers: this.headersFor(init),
@@ -1080,12 +1148,13 @@ export class KeelHttp implements SettingsApi, BoardApi {
       if (
         response.status === 401 &&
         this.unauthorizedHandler &&
+        epoch === this.currentEpoch() &&
         path !== "/v1/auth/login" &&
         path !== "/v1/auth/bootstrap" &&
         path !== "/v1/auth/webticket" &&
         !(path === "/v1/auth/password" && code === "invalid_credentials")
       ) {
-        this.unauthorizedHandler(error, path);
+        this.unauthorizedHandler(error, path, epoch);
       }
       throw error;
     }
@@ -1129,7 +1198,10 @@ export class KeelHttp implements SettingsApi, BoardApi {
    * wrong password (the server does not say which). */
   async login(username: string, password: string): Promise<AuthSessionView> {
     // A login starts a fresh credential; a stale bearer must not shadow it.
-    this.clearAuth();
+    // beginSignIn also advances the store's session epoch *before* anything is
+    // sent, so an old in-flight 401 cannot match the new session (see
+    // setSignInStart).
+    this.beginSignIn(true);
     const response = await this.request("/v1/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1157,6 +1229,11 @@ export class KeelHttp implements SettingsApi, BoardApi {
   /** Change the password; the server revokes every old session and answers the
    * fresh bearer. */
   async changePassword(currentPassword: string, newPassword: string): Promise<AuthSessionView> {
+    // The server revokes every old session and answers the fresh bearer; the
+    // transition is fenced from its first synchronous instruction so an old
+    // request's 401 cannot land against the new token. The current bearer is
+    // kept: this request authenticates the change with it.
+    this.beginSignIn(false);
     const response = await this.request("/v1/auth/password", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

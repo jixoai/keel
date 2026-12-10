@@ -275,6 +275,7 @@ test("shortHash / labels: 只截断真正的 sha256，原值留在事件字段�
   expect(cardStatusLabel("blocked")).toBe("受阻");
   expect(cardStatusLabel("future_status")).toBe("future_status");
   expect(cardOriginLabel("fork")).toBe("分叉");
+  expect(cardOriginLabel("human")).toBe("人工创建");
   expect(eventKindLabel("task.attached")).toBe("挂载资源");
   expect(eventKindLabel("task.future")).toBe("task.future");
 });

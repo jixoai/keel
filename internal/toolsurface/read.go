@@ -105,10 +105,13 @@ func mapFileError(tool string, err error) (agentcore.AgentToolResult, error) {
 func newReadTool(backend FileBackend) agentcore.AgentTool {
 	return &fileTool{
 		name: Read,
-		description: "Read a file from the session's layerfs view. offset/limit are 0-based line numbers; " +
+		description: "Read a file from a session's layerfs view. offset/limit are 0-based line numbers; " +
 			"the result is bounded (default 200 lines / 256KiB) and reports totalLines, the content hash and " +
-			"truncated. Pass the returned hash as expectedHash to write/edit.",
-		schema:    json.RawMessage(`{"type":"object","properties":{"path":{"type":"string"},"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":0}},"required":["path"],"additionalProperties":true}`),
+			"truncated. Pass the returned hash as expectedHash to write/edit. " +
+			"Pass sessionId to retrieve another (e.g. a sub-agent's) session's file artifact: that needs both " +
+			"file.read and a session.read relation on the named session, and the returned hash always equals that " +
+			"session's manifest hash for the path.",
+		schema:    json.RawMessage(`{"type":"object","properties":{"path":{"type":"string"},"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":0},"sessionId":{"type":"string","description":"Read another session's file (requires session.read on it)."}},"required":["path"],"additionalProperties":true}`),
 		available: backend != nil,
 		run: func(ctx context.Context, args json.RawMessage) (agentcore.AgentToolResult, error) {
 			if backend == nil {

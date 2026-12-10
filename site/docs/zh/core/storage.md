@@ -125,8 +125,8 @@ base64 编码（4 个 base64 字符 ≡ 3 个源字节，这正是任意 wire of
   （`docs/BLOB-LIFECYCLE.md:161`）。
 
 文件树同样是投影：`file_manifest` 记录 path → hash，`session_snapshot` 按事件 seq 记录 layerfs 的 tree
-hash，`MaterializeSnapshot` 从该 tree 重建目录（`internal/fileplugin/service.go:849`）。写入先提交
-`fs.write` 事件、再移动 manifest，账本因此始终是真值（`internal/fileplugin/service.go:353`）。上传、下载、
+hash，`MaterializeSnapshot` 从该 tree 重建目录（`internal/fileplugin/service.go:873`）。写入先提交
+`fs.write` 事件、再移动 manifest，账本因此始终是真值（`internal/fileplugin/service.go:377`）。上传、下载、
 Range 与缩略图的 HTTP 面见[文件](/zh/core/files)。
 
 **不引入专用存储引擎**。调研结论很明确：Haystack/SeaweedFS/LMDB/bbolt/Badger 的 RSS ≈ 数据量，或

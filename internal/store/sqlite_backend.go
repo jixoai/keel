@@ -136,8 +136,13 @@ type sqliteBackend struct {
 	// watchActive counts live cross-process session-event probes
 	// (tenant_watch.go). It is a test/evidence seam.
 	watchActive atomic.Int32
-	closeOnce   sync.Once
-	closeErr    error
+	// beforeBaseline is the test/evidence seam for the probe's startup window:
+	// it runs after the probe connection is open and before the baseline
+	// PRAGMA, so a test can commit a write the probe cannot observe. Production
+	// leaves it nil.
+	beforeBaseline func()
+	closeOnce      sync.Once
+	closeErr       error
 }
 
 var _ sqliteSubset = (*sqliteBackend)(nil)
@@ -712,14 +717,16 @@ func (b *sqliteBackend) upsertTaskCardRow(ctx context.Context, row TaskCardRow) 
 			                         origin, origin_seq, created_seq, updated_seq, closed_seq, created_at, updated_at)
 			 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?12)
 			 ON CONFLICT (tenant_id, session_id, task_id) DO UPDATE SET
-			   parent_task_id = COALESCE(excluded.parent_task_id, task_cards.parent_task_id),
+			   parent_task_id = CASE WHEN excluded.updated_seq >= task_cards.updated_seq
+			                         THEN COALESCE(excluded.parent_task_id, task_cards.parent_task_id)
+			                         ELSE task_cards.parent_task_id END,
 			   title          = CASE WHEN excluded.updated_seq >= task_cards.updated_seq THEN excluded.title ELSE task_cards.title END,
 			   status         = CASE WHEN excluded.updated_seq >= task_cards.updated_seq THEN excluded.status ELSE task_cards.status END,
 			   origin_seq     = CASE WHEN excluded.updated_seq >= task_cards.updated_seq THEN excluded.origin_seq ELSE task_cards.origin_seq END,
 			   created_seq    = CASE WHEN excluded.created_seq > 0 AND task_cards.created_seq = 0 THEN excluded.created_seq ELSE task_cards.created_seq END,
 			   updated_seq    = MAX(task_cards.updated_seq, excluded.updated_seq),
 			   closed_seq     = MAX(task_cards.closed_seq, excluded.closed_seq),
-			   updated_at     = ?12`,
+			   updated_at     = CASE WHEN excluded.updated_seq >= task_cards.updated_seq THEN ?12 ELSE task_cards.updated_at END`,
 			row.TenantID.String(), row.SessionID.String(), row.TaskID.String(), parent, row.Title, row.Status,
 			row.Origin, row.OriginSeq, row.CreatedSeq, row.UpdatedSeq, row.ClosedSeq, now); err != nil {
 			return fmt.Errorf("store: upsert task card: %w", err)
