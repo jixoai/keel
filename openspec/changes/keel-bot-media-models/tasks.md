@@ -1,7 +1,8 @@
 # Tasks: keel-bot-media-models（PR1）
 
-> 基线：`origin/main` @ `c58832ec`（任务起始于 `cd26376d`，推进中 rebase）。本 PR 只做 PR1（写面 + 存储 + 迁移 + 校验 +
-> provider 删除保护）。PR2–PR4 的任务在本 PR 合入后追加勾选，下面只列 PR1。
+> 基线：`origin/main` @ `2985f440`（任务起始于 `cd26376d`；第二轮复核后 merge 上游，未 rebase）。
+> 本 PR 只做 PR1（写面 + 存储 + 迁移 + 校验 + provider 删除保护）。PR2–PR4 的任务在本 PR
+> 合入后追加勾选，下面只列 PR1。
 > 门禁：Go 1.27.3；`gofmt -l .` 空；`go vet ./...`；`go test ./...`；改动包 `-race`；
 > `openspec validate keel-bot-media-models --strict`；`node site/scripts/check-citations.mjs`。
 
@@ -120,8 +121,20 @@
 - P1-2 目录校验只覆盖请求实际写入的家族；settings 变更后改名/harness/defaultModel/
   归档不再被存量引用锁死，触碰失效家族仍 400，`{}` 为修复路径。
 - P1-3 与 #136 的 v20 冲突：#136 先合；本 PR 的 schema 测试已改为 media 专属文件名与
-  函数名（避免同包 duplicate declaration）；rebase 后迁移顺延 v21（种子 `[:20]`、
-  `user_version=20`、checksum `migrations[20]`）并重算 citations。
+  函数名（避免同包 duplicate declaration）。#136 合并后的顺延步骤（当前 #136 仍 OPEN，
+  本 head 保持 v20）：
+  1. `git merge origin/main`（拿到 #136 的 v20：`bots.default_reasoning`/`bots.avatar`）；
+  2. `internal/store/sqliteadapter/schema.go`：`tenantSpec.version` 改 21，追加
+     `{version: 21, statements: tenantSchemaV21}`，把原 `tenantSchemaV20` 的
+     `ALTER TABLE bots ADD COLUMN media_models ...` 原样改名为 `tenantSchemaV21`
+     （DDL 文本一字不改；#136 的 v20 文本也不动，checksum 才不冲突）；
+  3. `schema_bot_media_models_test.go`：文件名与函数改成
+     `schema_v21_test.go` / `TestTenantSchemaAddsBotMediaModelsV21`，种子改为
+     `tenantSpec.migrations[:20]`、`PRAGMA user_version = 20`、checksum 取
+     `migrations[20]`；旧行断言改为「v20 文件（含 #136 两列）升级到 v21 后保留」；
+  4. `docs/SQLITE.md` 版本表加 v21；`node site/scripts/check-citations.mjs --update`
+     重算（#136 与本 PR 都重指过 `schema.sql`，合并后行号会再变，禁止手改 lock）；
+  5. 重跑全部门禁与 live HTTP，更新 PR body。
 - P2-1 provider `executable` 门槛与注释修正；P2-2 CLI create 半引用本地拒绝；
   P2-3 CLI `--json` 使用 `omitzero`；P2-4 证据 JSON 落盘；P2-5 授权替换断言媒体不丢；
   P2-6 `DELETE /v1/settings/models` 不跑保护写进 design；P2-7 `validateBotRecord`
@@ -132,7 +145,7 @@
 - `DELETE /v1/settings/models`（重置为部署文档）不跑引用保护，见 design §4；运行期
   由 PR2 的引用解析 fail-closed。
 - 本 PR 的 `media` 引用尚不参与运行时选择（PR2）。
-- SQLite v20/v21 顺序依赖 #136 先合；后合者必须 rebase 并按约定顺延。
+- SQLite v20/v21 顺序依赖 #136 先合；后合者必须 merge 上游并按约定顺延（见上条清单）。
 - 本地并发全量 PG 套件偶发 40P01（clean origin/main 对照同样复现）；CI 以
   `go test -race -p 1` 串行运行，不受影响。
 

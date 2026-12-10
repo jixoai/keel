@@ -140,10 +140,12 @@ fail-closed）。这一缺口记录在 tasks 的残余风险里，不假装 DELE
 
 ## 6. 迁移版本冲突预案
 
-#66（PR #136，开放中）占用 SQLite tenant v20。两侧都 append-only：**约定 #136 先合**；
-本 PR 随后 rebase，把自己的迁移顺延为 v21，并同步 `schema_v21_test.go`（种子
-`tenantSpec.migrations[:20]`、`PRAGMA user_version = 20`、checksum 取
-`migrations[20]`）、文档与 citations（两个 PR 都重指过 `schema.sql:1749`，合后真实行号
-会再次变化，后合者必须重跑 `check-citations --update`）。本 PR 的 v20 测试函数名已带
-media 前缀，避免与 #136 的同名测试形成同包 duplicate declaration。不允许以「合并后
-语义等价」为由改写对方已发布的迁移文本（checksum 会拒绝）。
+#66（PR #136，2026-12-11 仍 OPEN）占用 SQLite tenant v20。两侧都 append-only：**约定
+#136 先合**；本 PR 随后 merge 上游（不 rebase、不改写已发布提交），按 tasks 的顺延清单
+把自己的迁移改号为 `tenantSchemaV21`、`tenantSpec.version = 21`，测试文件改为
+`schema_v21_test.go` / `TestTenantSchemaAddsBotMediaModelsV21`（种子
+`tenantSpec.migrations[:20]`、`PRAGMA user_version = 20`、checksum 取 `migrations[20]`）。
+两个 PR 都重指过 `schema.sql`，合后真实行号会再次变化，后合者必须重跑
+`check-citations --update`，禁止手改 lock。本 PR 的 v20 测试函数名已带 media 前缀，
+避免与 #136 的同名测试形成同包 duplicate declaration。不允许以「合并后语义等价」为由
+改写对方已发布的迁移文本（checksum 会拒绝）。

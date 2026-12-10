@@ -66,4 +66,4 @@ enabled 模型，无法表达「这个 Bot 的图片用 A、视频用 B」。
 - 数据：PG 幂等 ALTER；SQLite 追加 v20 迁移（v19 文件升级保留全部行，新列默认 `{}`）。
 - 兼容：Alpha 零兼容；未设置媒体引用的既有 Bot 文档、CLI 脚本与响应形状不变。
 - 冲突提示：开放中的 #66（PR #136）也占用 SQLite tenant v20。约定 #136 先合；本 PR
-  rebase 后把迁移顺延为 v21（append-only，不能改写对方已发布的 v20），并重跑 citations。
+  merge 上游后把迁移顺延为 v21（append-only，不能改写对方已发布的 v20），并重跑 citations。
