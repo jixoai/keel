@@ -141,10 +141,9 @@ func MergeSelectionDefaults(selection json.RawMessage, binding *SurfaceModelBind
 	}
 	modelID, _ := current["modelId"].(string)
 	providerID, _ := current["providerId"].(string)
-	reasoningLevel, _ := current["reasoningLevel"].(string)
+	reasoningLevel := selectionReasoningLevel(current)
 	modelID = strings.TrimSpace(modelID)
 	providerID = strings.TrimSpace(providerID)
-	reasoningLevel = strings.TrimSpace(reasoningLevel)
 
 	if modelID != "" {
 		// The input chose a model: the Bot default never overrides a choice. The
@@ -154,7 +153,7 @@ func MergeSelectionDefaults(selection json.RawMessage, binding *SurfaceModelBind
 			modelID != binding.ModelID || (providerID != "" && providerID != binding.ProviderID) {
 			return selection
 		}
-		current["reasoningLevel"] = binding.ReasoningLevel
+		setSelectionReasoningLevel(current, binding.ReasoningLevel)
 		merged, err := json.Marshal(current)
 		if err != nil {
 			return selection
@@ -169,13 +168,46 @@ func MergeSelectionDefaults(selection json.RawMessage, binding *SurfaceModelBind
 	current["providerId"] = binding.ProviderID
 	current["modelId"] = binding.ModelID
 	if binding.ReasoningLevel != "" && reasoningLevel == "" {
-		current["reasoningLevel"] = binding.ReasoningLevel
+		setSelectionReasoningLevel(current, binding.ReasoningLevel)
 	}
 	merged, err := json.Marshal(current)
 	if err != nil {
 		return selection
 	}
 	return merged
+}
+
+// selectionReasoningLevel returns the level the fact itself named, reading the
+// canonical top-level key and the `options.reasoningLevel` alias. modelcfg's
+// parser accepts the alias (the model's own option vocabulary spells the level
+// there), so the merge must not treat an aliased fact as "named no level" and
+// overwrite the user's choice with the Bot default.
+func selectionReasoningLevel(current map[string]any) string {
+	if level, _ := current["reasoningLevel"].(string); strings.TrimSpace(level) != "" {
+		return strings.TrimSpace(level)
+	}
+	options, _ := current["options"].(map[string]any)
+	if options == nil {
+		return ""
+	}
+	level, _ := options["reasoningLevel"].(string)
+	return strings.TrimSpace(level)
+}
+
+// setSelectionReasoningLevel records the merged level on the decoded fact. A
+// fact that already carries the alias keeps that spelling (the alias is what
+// the caller wrote); otherwise the canonical top-level key is used.
+func setSelectionReasoningLevel(current map[string]any, level string) {
+	options, _ := current["options"].(map[string]any)
+	if options != nil {
+		if _, aliased := options["reasoningLevel"]; aliased {
+			if _, top := current["reasoningLevel"]; !top {
+				options["reasoningLevel"] = level
+				return
+			}
+		}
+	}
+	current["reasoningLevel"] = level
 }
 
 // digestPrompt is the stable identity of a system prompt in the run summary:

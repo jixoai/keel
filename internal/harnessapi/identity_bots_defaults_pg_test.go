@@ -151,3 +151,61 @@ func TestBotsHTTPDefaultReasoningAndAvatar(t *testing.T) {
 		t.Fatalf("GET after clear carries an avatar: %v", view)
 	}
 }
+
+// TestBotsHTTPAPaddingModelCannotDodgeTheLevelCheck pins the normalization at
+// the write edge: " demo " / "demo-llm " padded halves name the same model at
+// run time, so the level check must see the trimmed identity.
+func TestBotsHTTPAPaddingModelCannotDodgeTheLevelCheck(t *testing.T) {
+	env := newIdentityEnv(t)
+	botPath := "/v1/bots/" + env.aliceBot.ID
+
+	status, body := env.asAlice(http.MethodPatch, botPath, map[string]any{
+		"defaultModel":     map[string]any{"providerId": " fake ", "modelId": " fake "},
+		"defaultReasoning": "high",
+	})
+	wantStatus(t, status, body, http.StatusOK, "padded model write")
+	view, _ := body["bot"].(map[string]any)
+	stored, _ := view["defaultModel"].(map[string]any)
+	if stored["providerId"] != "fake" || stored["modelId"] != "fake" {
+		t.Fatalf("stored default model kept padding: %v", stored)
+	}
+	if view["defaultReasoning"] != "high" {
+		t.Fatalf("level not stored: %v", view)
+	}
+}
+
+// TestBotsHTTPUnrelatedPatchSkipsHistoricalDefaultChecks pins the PATCH scope:
+// a stored image avatar whose blob is gone must not block a rename, because the
+// request does not touch the avatar.
+func TestBotsHTTPUnrelatedPatchSkipsHistoricalDefaultChecks(t *testing.T) {
+	env := newIdentityEnv(t)
+	botPath := "/v1/bots/" + env.aliceBot.ID
+
+	missing := uuid.NewString()
+	status, body := env.asAlice(http.MethodPatch, botPath, map[string]any{
+		"avatar": map[string]any{"kind": "image", "fileId": missing},
+	})
+	wantStatus(t, status, body, http.StatusBadRequest, "unknown avatar file is refused when carried")
+
+	// Store the reference directly (the edge refused it above) to model a
+	// historical avatar whose blob was reaped after the fact.
+	record, err := env.st.GetBot(context.Background(), env.tenant, env.aliceBot.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record.Avatar = []byte(`{"kind":"image","fileId":"` + missing + `"}`)
+	if _, err := env.st.UpdateBot(context.Background(), record, false); err != nil {
+		t.Fatal(err)
+	}
+
+	status, body = env.asAlice(http.MethodPatch, botPath, map[string]any{"name": "Renamed"})
+	wantStatus(t, status, body, http.StatusOK, "rename with a dangling stored avatar")
+	view, _ := body["bot"].(map[string]any)
+	if view["name"] != "Renamed" {
+		t.Fatalf("rename did not persist: %v", view)
+	}
+	avatar, _ := view["avatar"].(map[string]any)
+	if avatar["fileId"] != missing {
+		t.Fatalf("stored avatar not projected unchanged: %v", avatar)
+	}
+}

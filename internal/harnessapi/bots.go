@@ -222,22 +222,39 @@ func (s *Server) validateBotAvatar(ctx context.Context, tenantID uuid.UUID, avat
 	return nil
 }
 
+// botDefaultChecks names the identity facts a write actually changes. A PATCH
+// validates only what it carries: a historical avatar whose blob was reaped (or
+// a model whose catalog entry moved) must not block an unrelated rename.
+type botDefaultChecks struct {
+	// reasoning re-checks the default thinking level against the Bot's model.
+	// It is set when the request carries a level OR a model: changing the model
+	// changes the pair, so the stored level must still be declared by it.
+	reasoning bool
+	// avatar re-checks the image blob reference. Set only when the request
+	// carries an avatar document.
+	avatar bool
+}
+
 // validateBotDefaults checks the Bot's optional identity facts (the default
 // thinking level and the avatar) and writes the refusal itself. It returns
 // false when the handler must stop.
-func (s *Server) validateBotDefaults(w http.ResponseWriter, r *http.Request, tenantID uuid.UUID, bot botteam.Bot) bool {
-	if err := s.validateBotReasoning(bot); err != nil {
-		writeValidationError(w, err)
-		return false
-	}
-	if err := s.validateBotAvatar(r.Context(), tenantID, bot.Avatar); err != nil {
-		var validation *botteam.ValidationError
-		if errors.As(err, &validation) {
+func (s *Server) validateBotDefaults(w http.ResponseWriter, r *http.Request, tenantID uuid.UUID, bot botteam.Bot, checks botDefaultChecks) bool {
+	if checks.reasoning {
+		if err := s.validateBotReasoning(bot); err != nil {
 			writeValidationError(w, err)
-		} else {
-			writeErr(w, http.StatusInternalServerError, err)
+			return false
 		}
-		return false
+	}
+	if checks.avatar {
+		if err := s.validateBotAvatar(r.Context(), tenantID, bot.Avatar); err != nil {
+			var validation *botteam.ValidationError
+			if errors.As(err, &validation) {
+				writeValidationError(w, err)
+			} else {
+				writeErr(w, http.StatusInternalServerError, err)
+			}
+			return false
+		}
 	}
 	return true
 }
@@ -374,7 +391,14 @@ func botRecordFrom(tenantID uuid.UUID, request botWriteRequest, existing *store.
 		record.ModelKind = kind
 	}
 	if request.DefaultModel != nil {
-		raw, err := json.Marshal(request.DefaultModel)
+		// Normalize before persisting: the level-declaration check and the run
+		// path both read the stored halves, and " demo " vs "demo" would let a
+		// padded id dodge that check while still resolving at run time.
+		model := botteam.ModelRef{
+			ProviderID: strings.TrimSpace(request.DefaultModel.ProviderID),
+			ModelID:    strings.TrimSpace(request.DefaultModel.ModelID),
+		}
+		raw, err := json.Marshal(model)
 		if err != nil {
 			return store.BotRecord{}, err
 		}
@@ -493,7 +517,7 @@ func (s *Server) createBot(w http.ResponseWriter, r *http.Request) {
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}
-	if !s.validateBotDefaults(w, r, tenantID, domain) {
+	if !s.validateBotDefaults(w, r, tenantID, domain, botDefaultChecks{reasoning: true, avatar: true}) {
 		return
 	}
 	if inlineIdentity {
@@ -750,7 +774,15 @@ func (s *Server) updateBot(w http.ResponseWriter, r *http.Request) {
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}
-	if !s.validateBotDefaults(w, r, tenantID, domain) {
+	// Only what the PATCH carries is re-checked: a historical avatar whose blob
+	// was reaped, or a stored level the catalog no longer declares, must not
+	// block an unrelated edit. A model change re-checks the level pair because
+	// the stored level must still be declared by the new model.
+	checks := botDefaultChecks{
+		reasoning: body.DefaultModel != nil || body.DefaultReasoning != nil,
+		avatar:    len(body.Avatar) > 0,
+	}
+	if !s.validateBotDefaults(w, r, tenantID, domain, checks) {
 		return
 	}
 	var newOwner, oldOwner uuid.UUID

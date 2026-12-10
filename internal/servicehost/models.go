@@ -388,11 +388,12 @@ func (m *modelsService) ModelsSelectable() int {
 // ValidateSelection. It performs no IO.
 //
 // The fact overlays the tenant default field by field: a fact that names a
-// model executes that identity; a fact that only narrows the reasoning level
-// keeps the default model and takes the level. A fact that names a provider
-// without a model is refused rather than resolved to "that provider's default
-// model" — picking a model here would be a guess, and a wrong model on the wire
-// is worse than a rejected input.
+// model executes that identity but keeps the tenant's reasoning level when it
+// names none of its own; a fact that only narrows the reasoning level keeps
+// the default model and takes the level. A fact that names a provider without
+// a model is refused rather than resolved to "that provider's default model" —
+// picking a model here would be a guess, and a wrong model on the wire is
+// worse than a rejected input.
 func (m *modelsService) resolveActive(raw json.RawMessage) (modelcfg.ActiveModel, error) {
 	fact, err := modelcfg.ParseSelection(raw)
 	if err != nil {
@@ -402,6 +403,12 @@ func (m *modelsService) resolveActive(raw json.RawMessage) (modelcfg.ActiveModel
 	switch {
 	case fact.ModelID != "":
 		selection = fact
+		if selection.ReasoningLevel == "" {
+			// The fact named a model but no level: the tenant's declared level
+			// still applies (the Bot default injection may have filled only the
+			// model half of the fact).
+			selection.ReasoningLevel = m.selection.ReasoningLevel
+		}
 	case fact.ProviderID != "":
 		return modelcfg.ActiveModel{}, fmt.Errorf(
 			"selection: providerId %q is not enough to choose a model: modelId is required", fact.ProviderID)

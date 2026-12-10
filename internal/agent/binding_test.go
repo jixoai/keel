@@ -516,6 +516,67 @@ func TestMergeSelectionDefaultsReasoning(t *testing.T) {
 	}
 }
 
+// TestMergeSelectionDefaultsHonorsTheOptionsAlias pins the second spelling
+// modelcfg accepts: `selection.options.reasoningLevel`. An aliased fact already
+// named a level, so the Bot default must not overwrite it (and the merge must
+// still fill the model when the fact names none).
+func TestMergeSelectionDefaultsHonorsTheOptionsAlias(t *testing.T) {
+	binding := &SurfaceModelBinding{ProviderID: "p", ModelID: "m", ReasoningLevel: "high"}
+	cases := []struct {
+		name      string
+		selection string
+		want      string
+	}{
+		{
+			name:      "alias without a model keeps the user level and gains the model",
+			selection: `{"options":{"reasoningLevel":"low"}}`,
+			want:      `{"options":{"reasoningLevel":"low"},"modelId":"m","providerId":"p"}`,
+		},
+		{
+			name:      "alias with the Bot model keeps the user level",
+			selection: `{"providerId":"p","modelId":"m","options":{"reasoningLevel":"low"}}`,
+			want:      `{"options":{"reasoningLevel":"low"},"modelId":"m","providerId":"p"}`,
+		},
+		{
+			name:      "alias and a top-level level: the top-level level is the canonical one",
+			selection: `{"providerId":"p","modelId":"m","reasoningLevel":"medium","options":{"reasoningLevel":"low"}}`,
+			want:      `{"options":{"reasoningLevel":"low"},"reasoningLevel":"medium","modelId":"m","providerId":"p"}`,
+		},
+		{
+			name:      "empty alias is not a choice",
+			selection: `{"providerId":"p","modelId":"m","options":{"reasoningLevel":""}}`,
+			want:      `{"options":{"reasoningLevel":"high"},"modelId":"m","providerId":"p"}`,
+		},
+		{
+			name:      "alias on another model does not inherit the Bot level",
+			selection: `{"providerId":"p2","modelId":"m2","options":{}}`,
+			want:      `{"options":{},"modelId":"m2","providerId":"p2"}`,
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			got := MergeSelectionDefaults(json.RawMessage(test.selection), binding)
+			if !jsonEqual(string(got), test.want) {
+				t.Fatalf("merged = %s, want %s", got, test.want)
+			}
+		})
+	}
+	// A fact naming only the alias and no model receives the Bot default model
+	// and keeps its aliased level: the run must not silently execute at high.
+	var fact struct {
+		Options struct {
+			ReasoningLevel string `json:"reasoningLevel"`
+		} `json:"options"`
+	}
+	merged := MergeSelectionDefaults(json.RawMessage(`{"options":{"reasoningLevel":"low"}}`), binding)
+	if err := json.Unmarshal(merged, &fact); err != nil {
+		t.Fatalf("merged fact: %v", err)
+	}
+	if fact.Options.ReasoningLevel != "low" {
+		t.Fatalf("aliased level lost: %s", merged)
+	}
+}
+
 // jsonEqual compares two JSON documents by value.
 func jsonEqual(a, b string) bool {
 	var left, right any

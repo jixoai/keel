@@ -1192,3 +1192,33 @@ func TestCredentialSecretReferenceStillWinsOverEnv(t *testing.T) {
 		t.Fatalf("APIKey = %q, want the explicitly referenced secret", active.APIKey)
 	}
 }
+
+// TestModelServiceFactNamingAModelKeepsTheTenantLevel pins the field-local
+// overlay: a fact that names a model but no level takes the tenant's declared
+// reasoning level, so a Bot default model injected into a level-less fact does
+// not silently drop the tenant default.
+func TestModelServiceFactNamingAModelKeepsTheTenantLevel(t *testing.T) {
+	tenant := host.TenantConfig{Models: json.RawMessage(modelsDocument)}
+	service := newTestModels(t, tenant, testLLM(map[string]string{
+		"TENANT_GW_KEY": "gw-key",
+	}, ""))
+
+	active, err := service.Resolve(context.Background(), kernel.Scope{},
+		json.RawMessage(`{"providerId":"tenant-gw","modelId":"deepseek-v4.1-flash"}`))
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if active.ThinkingLevel != agentcore.ThinkingHigh {
+		t.Fatalf("ThinkingLevel = %q, want the tenant level high", active.ThinkingLevel)
+	}
+
+	// An explicit level in the fact still wins over the tenant default.
+	active, err = service.Resolve(context.Background(), kernel.Scope{},
+		json.RawMessage(`{"providerId":"tenant-gw","modelId":"deepseek-v4.1-flash","reasoningLevel":"low"}`))
+	if err != nil {
+		t.Fatalf("Resolve with explicit level: %v", err)
+	}
+	if active.ThinkingLevel != agentcore.ThinkingLow {
+		t.Fatalf("ThinkingLevel = %q, want the fact's low", active.ThinkingLevel)
+	}
+}
