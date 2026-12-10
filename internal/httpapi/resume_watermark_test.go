@@ -36,31 +36,65 @@ import (
 )
 
 // hubPartialSource is the PartialSource seam backed by the real partial hub
-// (production wires harnessapi.PartialSource, which is the same adapter).
+// (production wires harnessapi.PartialSource, which is the same adapter). It
+// records every watermark/generation pair the handler subscribes with and the
+// snapshot frame the hub answered with (if any), so the test can assert the
+// pairing itself, not just the resulting wire order.
 type hubPartialSource struct {
 	hub *harnessext.PartialHub
+	mu  sync.Mutex
+	// calls is every SubscribePartialsAt call, in order.
+	calls []resumeCall
+}
+
+type resumeCall struct {
+	watermark int64
+	epoch     uint64
+	first     *harnessext.Partial
 }
 
 func (s *hubPartialSource) SubscribePartials(tenantID, sessionID uuid.UUID) (<-chan PartialFrame, func()) {
 	in, cancel := s.hub.Subscribe(tenantID, sessionID)
-	return pumpPartials(in, cancel)
+	return pumpPartials(in, nil, cancel)
 }
 
 func (s *hubPartialSource) SubscribePartialsAt(tenantID, sessionID uuid.UUID, watermark int64, epoch uint64) (<-chan PartialFrame, func()) {
 	in, cancel := s.hub.SubscribeResumeAt(tenantID, sessionID, watermark, epoch)
-	return pumpPartials(in, cancel)
+	// The hub enqueues its snapshot under the same lock that registers the
+	// subscriber, so a pending first frame is observable here. Read it and
+	// pass it through the pump first: the order on the channel is unchanged.
+	var first *harnessext.Partial
+	if len(in) > 0 {
+		frame := <-in
+		first = &frame
+	}
+	s.mu.Lock()
+	s.calls = append(s.calls, resumeCall{watermark: watermark, epoch: epoch, first: first})
+	s.mu.Unlock()
+	return pumpPartials(in, first, cancel)
 }
 
 func (s *hubPartialSource) Epoch(tenantID, sessionID uuid.UUID) uint64 {
 	return s.hub.Epoch(tenantID, sessionID)
 }
 
-func pumpPartials(in <-chan harnessext.Partial, cancelHub func()) (<-chan PartialFrame, func()) {
+func (s *hubPartialSource) callsSnapshot() []resumeCall {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]resumeCall(nil), s.calls...)
+}
+
+func pumpPartials(in <-chan harnessext.Partial, first *harnessext.Partial, cancelHub func()) (<-chan PartialFrame, func()) {
 	out := make(chan PartialFrame, 16)
 	var once sync.Once
 	stop := make(chan struct{})
 	go func() {
 		defer close(out)
+		if first != nil {
+			if raw, err := json.Marshal(*first); err == nil {
+				out <- PartialFrame{Event: "partial", Data: raw}
+			}
+		}
 		for {
 			select {
 			case <-stop:
@@ -208,6 +242,7 @@ func TestResumeSnapshotBoundToCommittedWatermark(t *testing.T) {
 	wake := NewHub(st, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	go wake.Run(ctx)
 	partials := harnessext.NewPartialHub()
+	source := &hubPartialSource{hub: partials}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 
 	commitUser := func(requestID string) int64 {
@@ -274,7 +309,7 @@ func TestResumeSnapshotBoundToCommittedWatermark(t *testing.T) {
 		Admitter:  stream.NewAdmitter(100, 200),
 		Metrics:   &stream.Metrics{},
 		Logger:    log,
-		Partials:  &hubPartialSource{hub: partials},
+		Partials:  source,
 		WatermarkRead: func(ctx context.Context, tenantID, sessionID uuid.UUID) (int64, error) {
 			switch reads.Add(1) {
 			case 1:
@@ -372,8 +407,20 @@ func TestResumeSnapshotBoundToCommittedWatermark(t *testing.T) {
 	if bodyCount != 1 {
 		t.Fatalf("the stream carried %d committed bodies, want exactly 1: %+v", bodyCount, framesSeen)
 	}
+	// The pairing itself: no subscription made with a watermark below the
+	// boundary may have been answered with the draft's text. This is the P1
+	// invariant independent of how the two frames race on the wire.
+	for _, call := range source.callsSnapshot() {
+		if call.first == nil || !call.first.Replace || call.first.Delta == "" {
+			continue
+		}
+		if call.watermark < boundarySeq.Load() {
+			t.Fatalf("snapshot text %q paired with watermark %d below its boundary %d",
+				call.first.Delta, call.watermark, boundarySeq.Load())
+		}
+	}
 	if got := reads.Load(); got < 3 {
-		t.Fatalf("watermark read %d times, want a retry (>2)", got)
+		t.Fatalf("watermark read %d times, want a retry (>2); frames=%+v", got, framesSeen)
 	}
 	// The boundary commit advanced the generation exactly once.
 	if before, after := epochBefore.Load(), epochAfter.Load(); before == 0 || after != before+1 {
