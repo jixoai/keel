@@ -11,10 +11,15 @@
 //     the server refuses the route with 403 otherwise, and a 403 stops it;
 //   - logout, a 401 or an account switch closes it (the store owns the session
 //     and calls the closer installed here), so an old cookie is never replayed;
+//   - a 401 is fenced by the session epoch the connection opened under: a
+//     held answer from a replaced session cannot clear the one in force, while
+//     a 401 carrying the live epoch (this session's token revoked) still does;
 //   - a dropped connection reconnects with bounded exponential backoff.
 //
 // Frames for the same kind are coalesced in one short window: a burst of
-// account writes produces one re-read, not one request per frame.
+// account writes produces one re-read, not one request per frame. The `all`
+// kind is the cross-process fact: the server's tenant-file probe cannot name a
+// projection, so it expands to every projection this client already loaded.
 import { signal } from "nsh";
 import type { FetchLike } from "./http";
 import { can } from "./permissions";
@@ -23,11 +28,16 @@ import { identityAccess } from "./identity-access";
 import { botAccess } from "./bots";
 import { shares } from "./shares";
 
-export type IdentityEventKind = "accounts" | "permissions" | "bots" | "teams" | "sessions" | "plugins";
+export type IdentityProjectionKind = "accounts" | "permissions" | "bots" | "teams" | "sessions" | "plugins";
+
+/** One invalidation fact's kind. `all` is the coarse cross-process fact: the
+ * tenant database file changed but the probe cannot name a projection, so every
+ * loaded projection is re-read. */
+export type IdentityEventKind = IdentityProjectionKind | "all";
 
 export type IdentityStreamState = "idle" | "connecting" | "open" | "reconnecting" | "closed";
 
-const KINDS: ReadonlySet<string> = new Set<IdentityEventKind>([
+const KINDS: ReadonlySet<string> = new Set<IdentityProjectionKind>([
   "accounts",
   "permissions",
   "bots",
@@ -37,7 +47,7 @@ const KINDS: ReadonlySet<string> = new Set<IdentityEventKind>([
 ]);
 
 const isKind = (value: unknown): value is IdentityEventKind =>
-  typeof value === "string" && KINDS.has(value);
+  typeof value === "string" && (value === "all" || KINDS.has(value));
 
 /** One invalidation fact as the server sends it. */
 export interface IdentityInvalidation {
@@ -65,10 +75,19 @@ class IdentityStream {
   private generation = 0;
   private attempt = 0;
   private opened = false;
+  /** A transport replacement forces one full catch-up on the next successful
+   * open, even if this stream never opened on the old transport: the queued
+   * facts and the gap both belong to the projections the replacement now
+   * reads. Cleared once that open performed it. */
+  private catchUpOnOpen = false;
   private controller: AbortController | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private flushTimer: ReturnType<typeof setTimeout> | undefined;
-  private pending = new Set<IdentityEventKind>();
+  private pending = new Set<IdentityProjectionKind>();
+  /** Bumped on every start and stop. A flush that straddles a stop (logout,
+   * account switch, 401) captured the previous session's kinds: it must not
+   * write into the next session's stores. */
+  private session = 0;
 
   /** Start or stop to match the auth stage. The shell calls this from its
    * effect, so a login starts the stream and a logout/401 finishes it. */
@@ -87,8 +106,27 @@ class IdentityStream {
     this.running = true;
     this.attempt = 0;
     this.generation += 1;
+    this.session += 1;
     this.state.set("connecting");
     store.setIdentityStreamCloser(() => this.stop());
+    void this.connect(this.generation);
+  }
+
+  /** Restart on a replacement transport without ending this stream's session:
+   * abort the connection in force, keep the queued facts and the opened state,
+   * and force one full catch-up on the next successful open. The old
+   * connection is fenced by its own generation (and its own captured epoch),
+   * so a late answer from it cannot clear the session the replacement serves. */
+  restart(): void {
+    if (!this.running) return;
+    this.generation += 1;
+    this.controller?.abort();
+    this.controller = null;
+    if (this.retryTimer !== undefined) clearTimeout(this.retryTimer);
+    this.retryTimer = undefined;
+    this.attempt = 0;
+    this.catchUpOnOpen = true;
+    this.state.set("connecting");
     void this.connect(this.generation);
   }
 
@@ -96,6 +134,8 @@ class IdentityStream {
     if (!this.running && this.state() === "idle") return;
     this.running = false;
     this.generation += 1;
+    // A flush already running for the previous session is invalidated here.
+    this.session += 1;
     this.controller?.abort();
     this.controller = null;
     if (this.retryTimer !== undefined) clearTimeout(this.retryTimer);
@@ -105,6 +145,7 @@ class IdentityStream {
     this.pending.clear();
     this.attempt = 0;
     this.opened = false;
+    this.catchUpOnOpen = false;
     store.setIdentityStreamCloser(null);
     this.state.set("closed");
   }
@@ -127,6 +168,12 @@ class IdentityStream {
       this.stop();
       return;
     }
+    // The session this connection speaks for, captured per attempt and never
+    // shared: a newer connection (a transport restart, a reconnect) must not
+    // rewrite the epoch an older connection's held 401 is checked against. A
+    // 401 carrying this epoch still reports a revoked token for the live
+    // session; a stale one describes a session nobody holds.
+    const epoch = store.currentSessionEpoch();
     const controller = new AbortController();
     this.controller = controller;
     try {
@@ -143,8 +190,18 @@ class IdentityStream {
         // A dead session is not retryable: close first, then let the store show
         // the login gate. A missing key/route is a deployment fact, not a blip.
         if (response.status === 401) {
+          // The connection speaks for the session it was opened under. If a
+          // sign-in (or a teardown) has moved the store epoch since, this 401
+          // describes a session nobody holds anymore: do not clear the one in
+          // force, reopen the stream under it (a revoked token for *that*
+          // session still clears below, because it carries the live epoch).
+          if (epoch !== store.currentSessionEpoch()) {
+            this.stop();
+            this.sync(store.auth());
+            return;
+          }
           this.stop();
-          store.identityStreamUnauthorized();
+          store.identityStreamUnauthorized(epoch);
           return;
         }
         if (response.status === 403 || response.status === 404 || response.status === 405 || response.status === 501) {
@@ -168,11 +225,16 @@ class IdentityStream {
       }
       this.attempt = 0;
       this.state.set("open");
-      if (this.opened) {
-        // Facts are not replayed. After a dropped connection, re-read every
-        // loaded projection once so a change made during the gap cannot leave a
-        // page stale until the next unrelated mutation.
+      if (this.opened || this.catchUpOnOpen) {
+        // Facts are not replayed. After a dropped connection (or a transport
+        // replacement) re-read every loaded projection once so a change made
+        // during the gap cannot leave a page stale until the next unrelated
+        // mutation. A replacement forces this even when the stream never
+        // opened on the old transport, because its queued facts and the gap
+        // are exactly what the new transport must re-read.
         this.enqueueAll();
+        this.opened = true;
+        this.catchUpOnOpen = false;
       } else {
         this.opened = true;
       }
@@ -249,10 +311,13 @@ class IdentityStream {
     const record = payload as { kind?: unknown; at?: unknown };
     if (!isKind(record.kind)) return;
     if (typeof record.at === "string") this.lastEventAt.set(record.at);
-    this.enqueue(record.kind);
+    // `all` is the tenant-file watcher's coarse fact: re-read every projection
+    // the reader already loaded. A single-kind fact re-reads only its own.
+    if (record.kind === "all") this.enqueueAll();
+    else this.enqueue(record.kind);
   }
 
-  private enqueue(kind: IdentityEventKind): void {
+  private enqueue(kind: IdentityProjectionKind): void {
     this.pending.add(kind);
     if (this.flushTimer !== undefined) return;
     this.flushTimer = setTimeout(() => {
@@ -263,7 +328,7 @@ class IdentityStream {
 
   private enqueueAll(): void {
     for (const kind of KINDS) {
-      this.pending.add(kind as IdentityEventKind);
+      this.pending.add(kind as IdentityProjectionKind);
     }
     if (this.flushTimer !== undefined) return;
     this.flushTimer = setTimeout(() => {
@@ -276,11 +341,18 @@ class IdentityStream {
     const kinds = new Set(this.pending);
     this.pending.clear();
     if (!kinds.size) return;
+    // The session this flush belongs to. A stop (logout, account switch, 401)
+    // between any two awaits bumps `session`, and every later step is skipped:
+    // a previous account's projections must not be written into the stores the
+    // next account reads, and the stores are cleared by the logout itself.
+    const session = this.session;
+    const live = (): boolean => session === this.session;
     // Permissions first: a revocation changes what the other reads may even ask
     // for, so the UI's `can()` and the stream's own authority settle before the
     // projections are re-read.
     if (kinds.has("permissions")) {
       await store.loadIdentity();
+      if (!live()) return;
       if (store.auth() !== "ok") {
         this.stop();
         return;
@@ -294,17 +366,28 @@ class IdentityStream {
         // retry; the stream itself stays connected.
       }
     };
-    await Promise.all([
-      safe(() => identityAccess.refreshForEvent(kinds)),
-      safe(() => botAccess.refreshForEvent(kinds)),
-      safe(() => shares.refreshForEvent(kinds)),
-    ]);
-    if (kinds.has("sessions")) {
-      await safe(() => store.refreshSessions());
+    const pending: Promise<void>[] = [];
+    if (live()) {
+      pending.push(safe(() => identityAccess.refreshForEvent(kinds)));
+      pending.push(safe(() => botAccess.refreshForEvent(kinds)));
+      pending.push(safe(() => shares.refreshForEvent(kinds)));
     }
-    if (kinds.has("plugins")) {
+    await Promise.all(pending);
+    if (!live()) return;
+    if (kinds.has("sessions") && can("session.read") && (store.sessionsLoaded() || store.sessionsReading())) {
+      // A coarse `all` fact names no projection. Re-read the session list only
+      // when the signed-in reader had loaded it (or is reading it now) and
+      // holds the key: an unopened chapter, or a principal the route would 403,
+      // stays quiet instead of issuing a read the capability gate rejects. The
+      // in-flight case is not dropped: store.refreshSessions queues one
+      // trailing read so a change made during the first read is observed.
+      await safe(() => store.refreshSessions());
+      if (!live()) return;
+    }
+    if (kinds.has("plugins") && store.plugins() !== null) {
       await safe(() => store.loadPlugins());
     }
+    if (!live()) return;
     // Losing app.read ends this stream's contract; reconnect would only 403.
     if (!can("app.read")) this.stop();
   }
@@ -316,6 +399,10 @@ export const identityStream = new IdentityStream();
 // sync hook here means a login on /settings or /plugins starts the stream too,
 // and a whoami after a permission change stops it when app.read disappears.
 store.setIdentityStreamStarter(() => identityStream.sync(store.auth()));
+
+// A transport swap is not a logout: restart the connection on the replacement
+// with its queued facts intact and one catch-up on the first open.
+store.setIdentityStreamRestarter(() => identityStream.restart());
 
 /** Test alias: the next case starts from idle with no backlog. */
 export const resetIdentityStreamForTest = (): void => identityStream.reset();

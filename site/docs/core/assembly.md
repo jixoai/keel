@@ -102,7 +102,7 @@ parse → write `.new` → `fsync(file)` → `rename` → `fsync(dir)` (`docs/AS
 and `Reload` are library APIs today — no production caller and no HTTP entry point
 (`docs/ASSEMBLY.md:228`). The active version is visible in `GET /v1/capabilities` under
 `configFile` (hash, revision, anchor, capture mode; never the local path)
-(`internal/harnessapi/api.go:677`).
+(`internal/harnessapi/api.go:684`).
 
 ## 6. Capability seams
 

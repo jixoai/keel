@@ -456,6 +456,11 @@ class KeelStore {
   readonly identity = signal<WhoAmI | null>(null);
   readonly sessions = signal<SessionSummary[]>([]);
   readonly sessionsLoading = signal(true);
+  /** True once this signed-in account's session list was actually read. An
+   * identity `all` fact refreshes the list only when it had been loaded; a
+   * reader without `session.read`, or a projection never opened, must not
+   * trigger a read the server would refuse. */
+  readonly sessionsLoaded = signal(false);
   readonly sessionsError = signal<string | null>(null);
   readonly activeId = signal<string | null>(null);
   readonly conversation = signal<ConversationView | null>(null);
@@ -705,6 +710,25 @@ class KeelStore {
    * before (and without) a live service its calls fail with the network's own
    * reason — the store never swaps in a fabricated one. */
   private client: Client = new KeelHttp(apiBase());
+  /** The in-flight session list read. Concurrent refreshes share it; an
+   * invalidation that arrives during the read sets sessionsTrailing so one
+   * authorized re-read follows it (the change cannot be lost in the gap). */
+  private sessionsLoad: Promise<void> | null = null;
+  private sessionsTrailing = false;
+  /** The store epoch the in-flight read was started under. A result may only
+   * be applied while both its token and this epoch are still current: a
+   * sign-in moves the epoch without necessarily starting a new read, so the
+   * token alone cannot tell an old account's answer (or 401) apart. */
+  private sessionsLoadEpoch = 0;
+  /** Bumped when a read starts and on logout: a late answer for a previous
+   * account must not merge into the current (or cleared) session list. */
+  private sessionsToken = 0;
+  /** The whoami generation (loadIdentity) and the plugin generation
+   * (loadPlugins). clearSessionState bumps both, so a read that resolves after
+   * logout/401 drops its write instead of repopulating the previous account's
+   * identity, permissions, plugins or trigger state. */
+  private identityReadToken = 0;
+  private pluginsToken = 0;
   /** Test/host seam for the local self-update surface (Settings → About). */
   private updateClient: UpdateApi | null = null;
   /** Test/host seam for the identity/access surface (the identity harness
@@ -718,6 +742,26 @@ class KeelStore {
    * without importing the stream module (which imports us). */
   private identityStreamCloser: (() => void) | null = null;
   private identityStreamStarter: (() => void) | null = null;
+  /** transport-replacement restart: abort the connection but keep the queued
+   * facts and force a full catch-up on the new transport (identity-stream.ts
+   * installs it when it loads). */
+  private identityStreamRestarter: (() => void) | null = null;
+  /** The store's session epoch: bumped on every login/password answer and on
+   * every teardown. A 401 carries the epoch of the request that produced it; a
+   * stale one (from before this session, or from a transport the store has
+   * since replaced) must not clear the session now in force. The store owns the
+   * epoch, so it spans every client instance it ever installed. */
+  private sessionEpoch = 0;
+  /** Bumped whenever the store installs a different transport. Reads launched
+   * under the previous origin are fenced by it (identity-access captures it per
+   * load), so their answers cannot land in the replacement's pages. */
+  private transportGeneration = 0;
+  /** Per-module session teardown hooks (identity-access, bots and shares
+   * register theirs at module load). clearSessionState runs them, so a
+   * logout/401 drops every chapter's rows, drafts and tokens, not just the
+   * chat's. Import direction: those modules import this one, so the store
+   * cannot call them directly without a cycle. */
+  private sessionClearers: Array<() => void> = [];
   private engine: CoreEngine | null = null;
   private unsubscribeEngine: (() => void) | null = null;
   private unsubscribeStream: (() => void) | null = null;
@@ -1025,6 +1069,20 @@ class KeelStore {
    * the app (capabilities, whoami, the first session list). */
   private async finishSignIn(http: KeelHttp, session: AuthSessionView, token?: number) {
     if (token !== undefined && token !== this.detectToken) return;
+    // A new session begins here. Bumping the store epoch makes every 401 from
+    // the previous session (or from a client the store has since replaced)
+    // stale, so it cannot clear what this sign-in opens.
+    this.sessionEpoch += 1;
+    // Any session-list read the previous session still holds is not this
+    // session's first read: its answer (or 401) belongs to the ended account.
+    // Drop it before the refreshSessions() below so B's read is a fresh
+    // request instead of a coalesced A read. A read already started in the new
+    // epoch is left alone.
+    if (this.sessionsLoadEpoch !== this.sessionEpoch) {
+      this.sessionsToken += 1;
+      this.sessionsLoad = null;
+      this.sessionsTrailing = false;
+    }
     this.http = http;
     this.client = http;
     this.mode.set("http");
@@ -1064,21 +1122,30 @@ class KeelStore {
   async loadIdentity(): Promise<void> {
     const http = this.http;
     if (!http) return;
+    // This read owns a generation: logout/401 bumps it, so a whoami that
+    // resolves afterwards cannot repopulate the previous account's identity
+    // and permissions (or restart its stream).
+    const token = ++this.identityReadToken;
     try {
       const me = await http.whoami();
+      if (token !== this.identityReadToken) return;
       this.identity.set(me);
       setEffectivePermissions(me.permissions, me.isSuperAdmin);
     } catch (error) {
+      if (token !== this.identityReadToken) return;
       this.identity.set(null);
       resetPermissions();
       if (!(error instanceof KeelApiError && error.status === 401)) {
         console.warn(`[keel] whoami unavailable: ${errorMessageOf(error)}`);
       }
     } finally {
-      // whoami is the authoritative `app.read` answer: the stream starts once
-      // it is held and stops if it was revoked (the stream's own flush calls
-      // this too, through the same hook).
-      this.identityStreamStarter?.();
+      if (token === this.identityReadToken) {
+        // whoami is the authoritative `app.read` answer: the stream starts once
+        // it is held and stops if it was revoked (the stream's own flush calls
+        // this too, through the same hook). A stale answer must not restart the
+        // stream of an ended session.
+        this.identityStreamStarter?.();
+      }
     }
   }
 
@@ -1183,14 +1250,37 @@ class KeelStore {
     this.clearPendingCommands();
     this.identityStreamCloser?.();
     this.closeStream();
+    // Every chapter that keeps rows, drafts or read tokens across a session
+    // drops them here. The stream closer above bumps its own session, so a
+    // flush already in flight cannot write into these cleared stores.
+    for (const clear of this.sessionClearers) {
+      try {
+        clear();
+      } catch {
+        // A chapter's teardown must not stop the rest of the logout.
+      }
+    }
     resetFileTickets();
     this.sessions.set([]);
+    this.sessionsLoaded.set(false);
     this.activeId.set(null);
     this.conversation.set(null);
     this.identity.set(null);
     resetPermissions();
     this.sessionsError.set(null);
     this.sessionsLoading.set(false);
+    this.sessionsLoad = null;
+    this.sessionsTrailing = false;
+    this.sessionsLoadEpoch = 0;
+    this.sessionsToken += 1;
+    this.identityReadToken += 1;
+    this.pluginsToken += 1;
+    this.sessionEpoch += 1;
+    // The in-flight plugin read belongs to the ended session: its stale answer
+    // will not clear the loading face (its finally is token-guarded), so the
+    // teardown must. Otherwise the next account's loadPlugins early-returns on
+    // pluginsLoading and the plugin page stays loading forever.
+    this.pluginsLoading.set(false);
     this.resetSettingsState();
     this.http?.clearAuth();
   }
@@ -1199,8 +1289,25 @@ class KeelStore {
    * disabled). The app returns to the login gate with a reason instead of
    * leaving a blank list behind. */
   private installUnauthorized(http: KeelHttp) {
-    http.onUnauthorized((error) => {
+    // The epoch is the store's, not this client's: a transport swap installs a
+    // new client while the old one's handler (and requests) may still be live.
+    http.setSessionEpoch(() => this.sessionEpoch);
+    // A credential exchange advances the epoch before the new bearer is
+    // installed (http.ts `beginSignIn`), so an old request's 401 that lands
+    // while login()/changePassword() is still in flight cannot match the live
+    // epoch. Trade-off: a failed credential exchange has already moved the
+    // epoch, so stale 401s during that attempt are ignored — the form owns the
+    // answer then, and the previous bearer was dropped when it began.
+    http.setSignInStart(() => {
+      this.sessionEpoch += 1;
+    });
+    http.onUnauthorized((error, _path, epoch) => {
       if (error.status !== 401) return;
+      // A 401 belongs to the session the rejected request was sent under. The
+      // transport already drops a request whose epoch moved on; this second
+      // check covers a handler wired before the current login (a replaced
+      // client's closure) so it cannot clear the session that login opened.
+      if (epoch !== this.sessionEpoch) return;
       if (this.auth() === "unknown") return; // the boot probe owns that answer
       this.clearSessionState();
       this.auth.set("required");
@@ -2863,6 +2970,10 @@ class KeelStore {
 
   async loadPlugins() {
     if (this.pluginsLoading()) return;
+    // This read owns a generation: clearSessionState bumps it, so a 200 that
+    // resolves after logout/401 cannot restore the previous account's plugin
+    // inventory or trigger status.
+    const token = ++this.pluginsToken;
     this.pluginsLoading.set(true);
     this.pluginsError.set(null);
     this.pluginsErrorStatus.set(null);
@@ -2875,19 +2986,25 @@ class KeelStore {
       // trigger section degraded, instead of claiming "no permission to read
       // plugins".
       const plugins = await client.plugins();
+      if (token !== this.pluginsToken) return;
       this.plugins.set(plugins);
       try {
         const triggers = await client.triggers();
+        if (token !== this.pluginsToken) return;
         this.triggers.set(triggers.triggers ?? []);
       } catch (error) {
+        if (token !== this.pluginsToken) return;
         this.triggers.set([]);
         this.triggersError.set(messageOf(error));
       }
     } catch (error) {
+      if (token !== this.pluginsToken) return;
       this.pluginsError.set(messageOf(error));
       this.pluginsErrorStatus.set(error instanceof KeelApiError ? error.status : null);
     } finally {
-      this.pluginsLoading.set(false);
+      // A stale answer must not clear the loading face of the current session's
+      // read (or leave it set forever after logout).
+      if (token === this.pluginsToken) this.pluginsLoading.set(false);
     }
   }
 
@@ -2931,12 +3048,42 @@ class KeelStore {
    * embedded NSH view is its own engine. */
   installChatTransport(options: { baseUrl?: string; fetch?: FetchLike } = {}): void {
     this.detectToken += 1;
+    // Every read already launched through the old origin is fenced off before
+    // any new one starts: the transport generation (identity-access), whoami,
+    // plugins and the session list each get bumped so their late answers drop
+    // instead of committing the previous origin's facts on the replacement.
+    this.transportGeneration += 1;
+    // A request in flight on the old client carries the session epoch it was
+    // sent under. Installing a replacement is a change of transport authority,
+    // not a logout: advance the epoch *before* the new client can read, so the
+    // old client's late 401 is fenced at both its own handler (http.ts captures
+    // the epoch at send time) and the store handler below. Identity and
+    // permissions stay untouched; the restarted stream captures this new epoch
+    // for its next attempt and a 401 on the replacement still gates.
+    this.sessionEpoch += 1;
+    this.identityReadToken += 1;
+    this.pluginsToken += 1;
+    this.pluginsLoading.set(false);
+    this.sessionsToken += 1;
+    this.sessionsLoad = null;
+    this.sessionsTrailing = false;
     const http = new KeelHttp(options.baseUrl ?? apiBase(), options.fetch);
     this.probeClient = http;
     this.http = http;
     this.client = http;
     this.mode.set("http");
     this.installUnauthorized(http);
+    // The running stream speaks for the transport it was opened on (its fetch
+    // and its bearer). Restart it on the replacement without ending its
+    // session: queued facts are kept, the old connection is fenced by its own
+    // epoch, and the first open runs one full catch-up for the gap. Without
+    // the loaded module a close leaves the app consistent.
+    if (this.identityStreamRestarter) this.identityStreamRestarter();
+    else this.identityStreamCloser?.();
+    // Resume the invalidation stream on the replacement transport when a
+    // signed-in session already holds app.read; sync stops at the gate when it
+    // does not, so an anonymous install stays quiet.
+    this.identityStreamStarter?.();
     void this.refreshSessions();
   }
 
@@ -3055,6 +3202,21 @@ class KeelStore {
     this.identityStreamCloser = closer;
   }
 
+  /** identity-stream.ts installs its transport-replacement restart here. The
+   * swap must not look like a logout: the queued facts stay queued and the
+   * replacement performs one full catch-up on its first successful open. */
+  setIdentityStreamRestarter(restarter: (() => void) | null): void {
+    this.identityStreamRestarter = restarter;
+  }
+
+  /** The transport generation in force. A chapter that reads through
+   * `identityApi()` captures it at load start; a transport swap bumps it, so a
+   * read launched on the old origin drops its answer instead of committing it
+   * on the replacement. */
+  currentTransportGeneration(): number {
+    return this.transportGeneration;
+  }
+
   /** identity-stream.ts installs its sync function here; the store calls it
    * after every whoami answer, so a permission change starts/stops the stream
    * on any route (settings, plugins, workspace), not only inside the books
@@ -3063,10 +3225,32 @@ class KeelStore {
     this.identityStreamStarter = starter;
   }
 
+  /** A chapter module registers its clearSession here. Registration is
+   * idempotent per function, so a module can call it at load without a
+   * duplicate teardown on the next logout. */
+  registerSessionClearer(clearer: () => void): void {
+    if (!this.sessionClearers.includes(clearer)) this.sessionClearers.push(clearer);
+  }
+
+  /** The session epoch every client compares against. The store owns it so it
+   * spans transport replacements; the identity stream captures it when it opens
+   * and reports its own 401 against that captured value. */
+  currentSessionEpoch(): number {
+    return this.sessionEpoch;
+  }
+
   /** The invalidation stream answers a 401 outside KeelHttp's request path
    * (it streams a body), so it reports the expired session here: close every
-   * local trace and return to the login gate, exactly like a 401 from a route. */
-  identityStreamUnauthorized(): void {
+   * local trace and return to the login gate, exactly like a 401 from a route.
+   *
+   * `epoch` is the session the stream was opened under. A 401 from a stream
+   * whose epoch has since been superseded (an account switch, a transport
+   * replacement that advanced the session, or a logout) describes a session
+   * nobody holds anymore: it must be a no-op, or a held old stream would clear
+   * the replacement session. A stream opened under the live epoch still clears
+   * — that is the current session's own token being revoked. */
+  identityStreamUnauthorized(epoch: number): void {
+    if (epoch !== this.sessionEpoch) return;
     if (this.auth() === "unknown") return;
     this.clearSessionState();
     this.auth.set("required");
@@ -3167,6 +3351,13 @@ class KeelStore {
     this.resetStorageState();
   }
 
+  /** True while a session-list read is in flight. The identity stream counts
+   * this as loaded: the fact is queued as a trailing re-read instead of being
+   * dropped before the first load finishes. */
+  sessionsReading(): boolean {
+    return this.sessionsLoad !== null;
+  }
+
   async refreshSessions() {
     if (this.mode() === "checking") return;
     if (this.mode() === "offline") {
@@ -3175,12 +3366,55 @@ class KeelStore {
       await this.detect();
       return;
     }
+    // Concurrent callers share one read: a coalesced `all` fact while the
+    // initial list read is in flight must not start a second request, but it
+    // must not be dropped either. It sets a trailing flag; the in-flight read
+    // runs once more when it settles, so a change made during the first read
+    // is still observed. A read started under another epoch is never shared:
+    // its answer is fenced off, so this caller starts its own read instead.
+    if (this.sessionsLoad) {
+      if (this.sessionsLoadEpoch === this.sessionEpoch) {
+        this.sessionsTrailing = true;
+        return this.sessionsLoad;
+      }
+      this.sessionsToken += 1;
+      this.sessionsLoad = null;
+      this.sessionsTrailing = false;
+    }
+    const token = ++this.sessionsToken;
+    const epoch = this.sessionEpoch;
+    this.sessionsLoadEpoch = epoch;
+    const read = this.doRefreshSessions(token, epoch);
+    let wrapped: Promise<void>;
+    wrapped = read.finally(() => {
+      // A later account's read (or a logout) owns the fields now; this
+      // settling promise must not clear or queue on its behalf.
+      if (this.sessionsLoad !== wrapped) return;
+      this.sessionsLoad = null;
+      if (this.sessionsTrailing) {
+        this.sessionsTrailing = false;
+        void this.refreshSessions();
+      }
+    });
+    this.sessionsLoad = wrapped;
+    return wrapped;
+  }
+
+  private async doRefreshSessions(token: number, epoch: number): Promise<void> {
+    // Both the read token and the session epoch must still be current when the
+    // answer lands. The token alone is not enough: a sign-in bumps the epoch
+    // without necessarily starting a new read, and an old account's 401 must
+    // never gate the session that sign-in opened.
+    const live = (): boolean => token === this.sessionsToken && epoch === this.sessionEpoch;
     try {
       const rows = await this.client.listSessions(60);
+      if (!live()) return;
       this.mergeSessions(rows);
+      this.sessionsLoaded.set(true);
       this.sessionsError.set(null);
       void this.enrich(rows);
     } catch (error) {
+      if (!live()) return;
       if (error instanceof KeelApiError && error.status === 401) {
         // The session expired: back to the login gate instead of an error list.
         this.auth.set("required");
@@ -3194,7 +3428,9 @@ class KeelStore {
         this.sessionsError.set(messageOf(error));
       }
     } finally {
-      this.sessionsLoading.set(false);
+      // A stale answer belongs to a previous account and must not clear the
+      // current read's loading face.
+      if (live()) this.sessionsLoading.set(false);
     }
   }
 

@@ -399,6 +399,13 @@ type Config struct {
 	// hub is process-local by design (keel serve is one process); a multi-replica
 	// deployment would need a shared fan-out in front of it.
 	IdentityEvents *IdentityEvents
+	// IdentityWatch starts one cross-process probe on the tenant's database
+	// file and returns a coalescing wake channel for GET /v1/identity/events.
+	// Nil keeps the stream in-process only. The host wires it to the store's
+	// tenant probe, which is shared with session SSE and reference-counted, so a
+	// commit made by another process wakes this tenant's identity streams with
+	// the coarse `all` fact.
+	IdentityWatch func(tenantID uuid.UUID) (<-chan struct{}, func())
 	// IdentityEventsHeartbeat is the SSE keepalive interval. Zero uses 15s,
 	// which stays under a typical 75s proxy idle timeout.
 	IdentityEventsHeartbeat time.Duration

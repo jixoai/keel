@@ -136,8 +136,13 @@ type sqliteBackend struct {
 	// watchActive counts live cross-process session-event probes
 	// (tenant_watch.go). It is a test/evidence seam.
 	watchActive atomic.Int32
-	closeOnce   sync.Once
-	closeErr    error
+	// beforeBaseline is the test/evidence seam for the probe's startup window:
+	// it runs after the probe connection is open and before the baseline
+	// PRAGMA, so a test can commit a write the probe cannot observe. Production
+	// leaves it nil.
+	beforeBaseline func()
+	closeOnce      sync.Once
+	closeErr       error
 }
 
 var _ sqliteSubset = (*sqliteBackend)(nil)

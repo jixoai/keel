@@ -440,6 +440,10 @@ class BotAccessStore {
   readonly botsModelKind = signal("all");
   readonly botsStatus = signal<"all" | "active" | "archived">("all");
   private botsAttempted = false;
+  /** An invalidation arrived while the Bot list read was in flight: its
+   * snapshot cannot carry a commit made after it started, so one trailing
+   * read follows the in-flight one. */
+  private botsTrailing = false;
   private botsToken = 0;
   /** The in-flight index read. Callers that must decide from the list (the
    * workspace "+") await this instead of sampling `botsLoading`, which would
@@ -460,6 +464,14 @@ class BotAccessStore {
    * form can attribute an error without matching prose. */
   readonly botActionFailure = signal<AccessFailure | null>(null);
   readonly botNotice = signal<string | null>(null);
+  /** A coarse invalidation arrived while the open editor had unsaved input.
+   * The list already updated; the detail is kept so the draft is never
+   * overwritten. The reader applies the server detail or keeps editing. */
+  readonly botStale = signal(false);
+  /** Server detail answer taken before an invalidation arrived; the open page
+   * must re-read once the in-flight request settles. */
+  private botDetailTrailing = false;
+  private teamDetailTrailing = false;
   private botToken = 0;
 
   // ---- keys ----------------------------------------------------------------
@@ -493,6 +505,10 @@ class BotAccessStore {
   readonly teamsQuery = signal("");
   readonly teamsStatus = signal<"all" | "active" | "archived">("all");
   private teamsAttempted = false;
+  /** The TeamBot list's counterpart of `botsTrailing`: one trailing read
+   * follows an in-flight one when an invalidation arrives. */
+  private teamsTrailing = false;
+  private teamsLoad: Promise<void> | null = null;
   private teamsToken = 0;
 
   // ---- one TeamBot ---------------------------------------------------------
@@ -506,6 +522,9 @@ class BotAccessStore {
   readonly teamSaveError = signal<string | null>(null);
   readonly teamActionError = signal<string | null>(null);
   readonly teamNotice = signal<string | null>(null);
+  /** The TeamBot counterpart of `botStale`: a coarse refresh kept the dirty
+   * mission/roster draft instead of overwriting it. */
+  readonly teamStale = signal(false);
   readonly teamStarting = signal(false);
   private teamToken = 0;
 
@@ -550,12 +569,32 @@ class BotAccessStore {
   async loadBots(): Promise<void> {
     // Concurrent callers share one read: a second list request while the first
     // is in flight would race the token guard and leave one caller with an
-    // empty list.
+    // empty list. A caller that needs the freshest answer (an invalidation)
+    // calls refreshBotsAfterEvent.
     if (this.botsLoad) return this.botsLoad;
-    this.botsLoad = this.doLoadBots().finally(() => {
+    const read = this.doLoadBots();
+    let wrapped: Promise<void>;
+    wrapped = read.finally(() => {
+      if (this.botsLoad !== wrapped) return;
       this.botsLoad = null;
+      if (this.botsTrailing) {
+        this.botsTrailing = false;
+        void this.loadBots();
+      }
     });
-    return this.botsLoad;
+    this.botsLoad = wrapped;
+    return wrapped;
+  }
+
+  /** Re-read the Bot list for an invalidation fact. When a read is already in
+   * flight, its snapshot may predate the commit: queue one trailing read so
+   * the fact is not lost. With nothing in flight this is a plain refresh. */
+  private refreshBotsList(): Promise<void> {
+    if (this.botsLoad) {
+      this.botsTrailing = true;
+      return this.botsLoad;
+    }
+    return this.loadBots();
   }
 
   private async doLoadBots(): Promise<void> {
@@ -625,10 +664,13 @@ class BotAccessStore {
 
   // ---- one Bot -------------------------------------------------------------
 
-  async loadBot(botId: string): Promise<void> {
+  async loadBot(botId: string, options: { force?: boolean } = {}): Promise<void> {
     const api = this.api();
     const token = ++this.botToken;
     this.botDetailId.set(botId);
+    this.botStale.set(false);
+    this.botDetailTrailing = false;
+    const force = options.force === true;
     if (!api?.getBot) {
       this.botDetailError.set({ status: null, message: "这个传输不提供 Bot 详情。", unavailable: true });
       return;
@@ -650,9 +692,18 @@ class BotAccessStore {
     try {
       const bot = await api.getBot(botId);
       if (token !== this.botToken) return;
+      // A refresh can be in flight when the reader types. Applying the server
+      // detail would replace the newer draft, so the draft (and the stale
+      // affordance) win instead; the list row still takes the server's answer.
+      // An explicit apply (the stale affordance's 应用服务端) sets force.
+      const edited = !force && this.botDetail()?.botId === botId && this.botChanges().length > 0;
       this.botDetail.set(bot);
-      this.botDraft.set(draftOf(bot));
-      this.botSaved.set(draftOf(bot));
+      if (edited) {
+        this.botStale.set(true);
+      } else {
+        this.botDraft.set(draftOf(bot));
+        this.botSaved.set(draftOf(bot));
+      }
       this.bots.update((rows) => rows.map((row) => (row.botId === bot.botId ? { ...row, ...bot } : row)));
       this.ensureProfiles();
       if (can("permission.read") && identityAccess.groups().length === 0 && !identityAccess.groupsLoading() && identityAccess.groupsError() === null) {
@@ -666,7 +717,15 @@ class BotAccessStore {
       this.botDetailError.set(failureOf(error));
       this.botDetail.set(null);
     } finally {
-      if (token === this.botToken) this.botDetailLoading.set(false);
+      if (token === this.botToken) {
+        this.botDetailLoading.set(false);
+        if (this.botDetailTrailing) {
+          // An invalidation arrived while this read was in flight: its answer
+          // may predate the commit, so re-read once now that it settled.
+          this.botDetailTrailing = false;
+          void this.loadBot(botId);
+        }
+      }
     }
   }
 
@@ -870,6 +929,7 @@ class BotAccessStore {
       this.botDetail.set(updated);
       this.botDraft.set(draftOf(updated));
       this.botSaved.set(draftOf(updated));
+      this.botStale.set(false);
       this.bots.update((rows) => rows.map((row) => (row.botId === updated.botId ? { ...row, ...updated } : row)));
       this.botNotice.set(`已登记 ${changes.length} 项变更 · 已写入记录 05。`);
       return { ok: true, applied: changes.length, total: changes.length };
@@ -880,7 +940,7 @@ class BotAccessStore {
           ? `这个 Bot 刚被改过（版本冲突）。先刷新，再核对你的修改，避免覆盖对方的改动。`
           : failure.message,
       );
-      await this.loadBot(bot.botId);
+      await this.loadBot(bot.botId, { force: true });
       // Keep the reader's intent after the re-read so a retry sends only what is
       // left; the diff is computed against the server's fresh state.
       this.botDraft.set(draft);
@@ -1137,6 +1197,34 @@ class BotAccessStore {
   // ---- the TeamBot index ---------------------------------------------------
 
   async loadTeams(): Promise<void> {
+    // Concurrent callers share one read (the Bot list's rule): a detail re-read
+    // after a save and an invalidation must not race each other.
+    if (this.teamsLoad) return this.teamsLoad;
+    const read = this.doLoadTeams();
+    let wrapped: Promise<void>;
+    wrapped = read.finally(() => {
+      if (this.teamsLoad !== wrapped) return;
+      this.teamsLoad = null;
+      if (this.teamsTrailing) {
+        this.teamsTrailing = false;
+        void this.loadTeams();
+      }
+    });
+    this.teamsLoad = wrapped;
+    return wrapped;
+  }
+
+  /** Re-read the TeamBot list for an invalidation fact; an in-flight read's
+   * snapshot may predate the commit, so the fact queues one trailing read. */
+  private refreshTeamsList(): Promise<void> {
+    if (this.teamsLoad) {
+      this.teamsTrailing = true;
+      return this.teamsLoad;
+    }
+    return this.loadTeams();
+  }
+
+  private async doLoadTeams(): Promise<void> {
     const api = this.api();
     const token = ++this.teamsToken;
     if (!api?.listTeamBots) {
@@ -1198,10 +1286,13 @@ class BotAccessStore {
 
   // ---- one TeamBot ---------------------------------------------------------
 
-  async loadTeam(teamId: string): Promise<void> {
+  async loadTeam(teamId: string, options: { force?: boolean } = {}): Promise<void> {
     const api = this.api();
     const token = ++this.teamToken;
     this.teamDetailId.set(teamId);
+    this.teamStale.set(false);
+    this.teamDetailTrailing = false;
+    const force = options.force === true;
     if (!api?.getTeamBot) {
       this.teamDetailError.set({ status: null, message: "这个传输不提供团队详情。", unavailable: true });
       return;
@@ -1218,10 +1309,18 @@ class BotAccessStore {
     try {
       const team = await api.getTeamBot(teamId);
       if (token !== this.teamToken) return;
+      // Same in-flight rule as loadBot: a newer mission/roster draft survives
+      // the response and the stale affordance appears; the list row still
+      // takes the server's answer.
+      const edited = !force && this.teamDetail()?.teamBotId === teamId && this.teamChanges().length > 0;
       this.teamDetail.set(team);
-      const draft = { mission: team.mission, roster: team.roster.map((seat) => ({ ...seat })) };
-      this.teamDraft.set(draft);
-      this.teamSaved.set({ mission: draft.mission, roster: draft.roster.map((seat) => ({ ...seat })) });
+      if (edited) {
+        this.teamStale.set(true);
+      } else {
+        const draft = { mission: team.mission, roster: team.roster.map((seat) => ({ ...seat })) };
+        this.teamDraft.set(draft);
+        this.teamSaved.set({ mission: draft.mission, roster: draft.roster.map((seat) => ({ ...seat })) });
+      }
       this.teams.update((rows) => rows.map((row) => (row.teamBotId === team.teamBotId ? { ...row, ...team } : row)));
       this.ensureBots();
     } catch (error) {
@@ -1229,7 +1328,14 @@ class BotAccessStore {
       this.teamDetailError.set(failureOf(error));
       this.teamDetail.set(null);
     } finally {
-      if (token === this.teamToken) this.teamDetailLoading.set(false);
+      if (token === this.teamToken) {
+        this.teamDetailLoading.set(false);
+        if (this.teamDetailTrailing) {
+          // The counterpart of loadBot's trailing re-read.
+          this.teamDetailTrailing = false;
+          void this.loadTeam(teamId);
+        }
+      }
     }
   }
 
@@ -1344,6 +1450,7 @@ class BotAccessStore {
       this.teamDetail.set(updated);
       this.teamDraft.set({ mission: updated.mission, roster: updated.roster.map((seat) => ({ ...seat })) });
       this.teamSaved.set({ mission: updated.mission, roster: updated.roster.map((seat) => ({ ...seat })) });
+      this.teamStale.set(false);
       this.teams.update((rows) => rows.map((row) => (row.teamBotId === updated.teamBotId ? { ...row, ...updated } : row)));
       this.teamNotice.set(`已登记 ${changes.length} 项变更 · 影响下一次启动，不影响正在运行的会话。`);
       return { ok: true, applied: changes.length, total: changes.length };
@@ -1354,7 +1461,7 @@ class BotAccessStore {
           ? "这个团队刚被改过（版本已更新）。先刷新，再核对你的修改，避免覆盖对方的改动。"
           : failure.message,
       );
-      await this.loadTeam(team.teamBotId);
+      await this.loadTeam(team.teamBotId, { force: true });
       this.teamDraft.set(intended);
       return { ok: false, applied: 0, total: changes.length };
     } finally {
@@ -1911,21 +2018,41 @@ class BotAccessStore {
     const bots = kinds.has("bots");
     const teams = kinds.has("teams");
     if (bots && can("bot.read") && (this.botsAttempted || this.bots().length > 0)) {
-      await this.loadBots();
+      await this.refreshBotsList();
     }
     if (bots && can("bot.read")) {
       const botId = this.botDetailId();
-      if (botId && this.botDetail()) {
-        await this.loadBot(botId);
-        if (this.botKeysLoaded() && can("bot.manage")) await this.loadBotKeys(botId);
+      if (botId && this.botDetailLoading()) {
+        // The initial detail read is in flight and the detail is still null, so
+        // the check below cannot see it. Its answer may predate the commit:
+        // queue one trailing re-read for when it settles.
+        this.botDetailTrailing = true;
+      } else if (botId && this.botDetail()) {
+        if (this.botChanges().length > 0) {
+          // Input must not be lost. The list above already carries the
+          // server's answer; keep the editor and its draft and let the reader
+          // decide when to apply the detail.
+          this.botStale.set(true);
+        } else {
+          await this.loadBot(botId);
+          if (this.botKeysLoaded() && can("bot.manage")) await this.loadBotKeys(botId);
+        }
       }
     }
     if (teams && can("team_bot.read") && (this.teamsAttempted || this.teams().length > 0)) {
-      await this.loadTeams();
+      await this.refreshTeamsList();
     }
     if (teams && can("team_bot.read")) {
       const teamId = this.teamDetailId();
-      if (teamId && this.teamDetail()) await this.loadTeam(teamId);
+      if (teamId && this.teamDetailLoading()) {
+        this.teamDetailTrailing = true;
+      } else if (teamId && this.teamDetail()) {
+        if (this.teamChanges().length > 0) {
+          this.teamStale.set(true);
+        } else {
+          await this.loadTeam(teamId);
+        }
+      }
     }
     // A role/profile change alters the persona names beside a Bot; profiles are
     // only re-read when that projection had been loaded.
@@ -1933,6 +2060,33 @@ class BotAccessStore {
       this.profilesAttempted = false;
       this.ensureProfiles();
     }
+  }
+
+  /** Apply the server detail that arrived while a dirty Bot draft was open.
+   * The list already updated; this replaces the editor and clears the stale
+   * marker. A failed read keeps the current draft and surfaces the error. */
+  async applyStaleBot(): Promise<void> {
+    const botId = this.botDetailId();
+    this.botStale.set(false);
+    if (botId) await this.loadBot(botId, { force: true });
+  }
+
+  /** Keep the dirty Bot draft. The next save takes the normal save path, so
+   * the refresh itself never discards the reader's input. */
+  keepStaleBotDraft(): void {
+    this.botStale.set(false);
+  }
+
+  /** TeamBot counterpart of `applyStaleBot`. */
+  async applyStaleTeam(): Promise<void> {
+    const teamId = this.teamDetailId();
+    this.teamStale.set(false);
+    if (teamId) await this.loadTeam(teamId, { force: true });
+  }
+
+  /** Keep the dirty TeamBot mission/roster draft. */
+  keepStaleTeamDraft(): void {
+    this.teamStale.set(false);
   }
 
   // ---- boot / clear --------------------------------------------------------
@@ -1951,11 +2105,19 @@ class BotAccessStore {
     this.botsLoading.set(false);
     this.botsLimit.set(100);
     this.botsAttempted = false;
+    this.botsTrailing = false;
+    // The next account must not inherit a discarded in-flight list read, nor a
+    // pending trailing detail re-read from the previous session.
+    this.botsLoad = null;
+    this.botDetailTrailing = false;
     this.teams.set([]);
     this.teamsError.set(null);
     this.teamsLoading.set(false);
     this.teamsLimit.set(100);
     this.teamsAttempted = false;
+    this.teamsTrailing = false;
+    this.teamsLoad = null;
+    this.teamDetailTrailing = false;
     this.botDetail.set(null);
     this.botDetailError.set(null);
     this.botDetailLoading.set(false);
@@ -1965,6 +2127,7 @@ class BotAccessStore {
     this.botSaveError.set(null);
     this.botActionError.set(null);
     this.botNotice.set(null);
+    this.botStale.set(false);
     this.botKeys.set([]);
     this.botKeysError.set(null);
     this.botKeysLoading.set(false);
@@ -1988,6 +2151,7 @@ class BotAccessStore {
     this.teamSaveError.set(null);
     this.teamActionError.set(null);
     this.teamNotice.set(null);
+    this.teamStale.set(false);
     this.teamStarting.set(false);
     this.startedRuns.set({});
     this.run.set(null);
@@ -2309,4 +2473,8 @@ const eventIso = (event: SessionEventView | undefined): string | undefined => {
 };
 
 export const botAccess = new BotAccessStore();
+
+// Session teardown: the store's logout/401 path clears the Bot/TeamBot rows,
+// drafts, stale markers and read tokens with the rest of the account state.
+store.registerSessionClearer(() => botAccess.clearSession());
 export const formatRunDuration = (ms: number | undefined): string => formatDuration(ms) || "—";

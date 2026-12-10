@@ -47,6 +47,12 @@ const (
 	IdentityEventSessions    IdentityEventKind = "sessions"
 	IdentityEventPlugins     IdentityEventKind = "plugins"
 	IdentityEventSuperagent  IdentityEventKind = "superagent"
+	// IdentityEventAll is the coarse cross-process fact: the tenant file
+	// changed but the probe cannot say which projection. A client re-reads
+	// every projection it already loaded through its own authorized routes. It
+	// is written by the cross-process watcher arm of the stream, never by a
+	// single handler write.
+	IdentityEventAll IdentityEventKind = "all"
 )
 
 // validIdentityEventKind keeps a programming mistake out of the wire: the
@@ -56,7 +62,7 @@ func validIdentityEventKind(kind IdentityEventKind) bool {
 	switch kind {
 	case IdentityEventAccounts, IdentityEventPermissions, IdentityEventBots,
 		IdentityEventTeams, IdentityEventSessions, IdentityEventPlugins,
-		IdentityEventSuperagent:
+		IdentityEventSuperagent, IdentityEventAll:
 		return true
 	}
 	return false
@@ -185,20 +191,26 @@ func (h *IdentityEvents) Publish(tenantID uuid.UUID, kind IdentityEventKind) {
 		if sub.tenantID != tenantID {
 			continue
 		}
+		h.enqueueLocked(sub, event)
+	}
+}
+
+// enqueueLocked appends to one subscriber's bounded queue, dropping the oldest
+// fact when the client is behind. The caller holds h.mu.
+func (h *IdentityEvents) enqueueLocked(sub *IdentitySubscription, event IdentityEvent) {
+	select {
+	case sub.events <- event:
+	default:
+		// The client is behind. Drop the oldest fact and enqueue the newest:
+		// the backlog stays bounded, and the next event (or the reader's own
+		// action) re-reads the projection anyway.
+		select {
+		case <-sub.events:
+		default:
+		}
 		select {
 		case sub.events <- event:
 		default:
-			// The client is behind. Drop the oldest fact and enqueue the newest:
-			// the backlog stays bounded, and the next event (or the reader's own
-			// action) re-reads the projection anyway.
-			select {
-			case <-sub.events:
-			default:
-			}
-			select {
-			case sub.events <- event:
-			default:
-			}
 		}
 	}
 }
@@ -287,6 +299,20 @@ func (s *Server) serveIdentityEvents(w http.ResponseWriter, r *http.Request, ten
 		return
 	}
 	defer subscription.Close()
+	// A cross-process commit on the tenant file (another serve, a worker, the
+	// CLI's direct store path) never reaches the in-process hub. The store's
+	// tenant probe wakes this stream with the coarse `all` fact; the probe is
+	// shared with session SSE and reference-counted, so the last identity or
+	// session subscriber stops it. Nil keeps the stream in-process only (a
+	// fixture or a deployment without the SQLite probe).
+	var watch <-chan struct{}
+	if s.cfg.IdentityWatch != nil {
+		wake, stopWatch := s.cfg.IdentityWatch(tenantID)
+		if stopWatch != nil {
+			defer stopWatch()
+		}
+		watch = wake
+	}
 
 	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
@@ -309,6 +335,25 @@ func (s *Server) serveIdentityEvents(w http.ResponseWriter, r *http.Request, ten
 	}
 	ticker := time.NewTicker(heartbeat)
 	defer ticker.Stop()
+	// The tenant probe is shared with session SSE, so it also fires for ordinary
+	// session appends. `all` is coarse and triggers several reads; coalesce it to
+	// at most one frame per second per connection, with one trailing frame for a
+	// burst (the fanout budget #87 names).
+	const allMinInterval = time.Second
+	var (
+		lastAll  time.Time
+		allTimer *time.Timer
+		allC     <-chan time.Time
+	)
+	defer func() {
+		if allTimer != nil {
+			allTimer.Stop()
+		}
+	}()
+	emitAll := func() bool {
+		lastAll = time.Now()
+		return writeIdentityEvent(w, flusher, IdentityEvent{Kind: IdentityEventAll, At: time.Now().UTC()})
+	}
 	for {
 		select {
 		case <-r.Context().Done():
@@ -322,19 +367,51 @@ func (s *Server) serveIdentityEvents(w http.ResponseWriter, r *http.Request, ten
 			if err := flusher.Flush(); err != nil {
 				return
 			}
-		case event := <-subscription.Events():
-			payload, err := json.Marshal(event)
-			if err != nil {
+		case _, ok := <-watch:
+			if !ok {
+				// The probe stopped; the in-process hub still works.
+				watch = nil
 				continue
 			}
-			if _, err := fmt.Fprintf(w, "event: identity\ndata: %s\n\n", payload); err != nil {
+			if allTimer != nil {
+				// A burst: the pending trailing frame covers this signal.
+				continue
+			}
+			if wait := allMinInterval - time.Since(lastAll); wait > 0 {
+				allTimer = time.NewTimer(wait)
+				allC = allTimer.C
+				continue
+			}
+			if !emitAll() {
 				return
 			}
-			if err := flusher.Flush(); err != nil {
+		case <-allC:
+			allTimer = nil
+			allC = nil
+			if !emitAll() {
+				return
+			}
+		case event := <-subscription.Events():
+			if !writeIdentityEvent(w, flusher, event) {
 				return
 			}
 		}
 	}
+}
+
+// writeIdentityEvent writes and flushes one identity frame. It reports false
+// when the connection is gone and the handler must return.
+func writeIdentityEvent(w http.ResponseWriter, flusher *http.ResponseController, event IdentityEvent) bool {
+	payload, err := json.Marshal(event)
+	if err != nil {
+		// A marshal failure is a programming error, not a client fact: skip the
+		// frame and keep the stream alive.
+		return true
+	}
+	if _, err := fmt.Fprintf(w, "event: identity\ndata: %s\n\n", payload); err != nil {
+		return false
+	}
+	return flusher.Flush() == nil
 }
 
 // identityChanged publishes after a successful identity write (and its audit).

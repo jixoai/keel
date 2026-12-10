@@ -139,7 +139,7 @@ id 命中、last write wins，命中即**整行**替换（`impl` + `params`，pa
 `[assembly].file` 取得路径（不再是 `--config-file` / `KEEL_CONFIG_FILE`）（`docs/ASSEMBLY.md:203`）。文件缺失 = 空配置；非法
 文件 = 启动失败；轮转是原子的，产出不可变版本并由 run pin 住，锚点落在账本序列上。当前生效版本在
 `GET /v1/capabilities` 的 `configFile` 块暴露——hash、revision、anchor 与 capture mode，从不含本机路径
-（`internal/harnessapi/api.go:677`）。
+（`internal/harnessapi/api.go:684`）。
 
 两处边界是刻意保留、并在源文档里写明的：只有 `serve` mode bundle 接线（headless/tui/sdk 直接报错），
 `config.toml` 的 row 已被严格解析并随版本 pin，但非 service row 尚未进入生产服务图
