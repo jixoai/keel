@@ -6,3 +6,6 @@ ok  	github.com/jixoai/keel/internal/auth	14.256s
 ok  	github.com/jixoai/keel/internal/harnessapi	19.047s
 ok  	github.com/jixoai/keel/internal/accessgate	1.510s
 exit=0
+$ node site/scripts/check-citations.mjs
+citations checked: 1492
+CITATIONS OK (1492)
