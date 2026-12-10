@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -25,13 +26,39 @@ import (
 // production authorizer/audit path, not a fake.
 func ownerToolTestBackend(t *testing.T) (*ownerToolBackend, context.Context, uuid.UUID, string) {
 	t.Helper()
-	st := testStore(t)
+	return ownerToolTestBackendFromStore(t, testStore(t))
+}
+
+// ownerToolTestBackendSQLite is the same fixture on a tenant-file store, so the
+// update_bot media-preservation assertion also covers the SQLite write path.
+func ownerToolTestBackendSQLite(t *testing.T) (*ownerToolBackend, context.Context, uuid.UUID, string) {
+	t.Helper()
+	ctx := context.Background()
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "owner-tool.db"),
+	})
+	if err != nil {
+		t.Fatalf("open sqlite store: %v", err)
+	}
+	t.Cleanup(st.Close)
+	return ownerToolTestBackendFromStore(t, st)
+}
+
+func ownerToolTestBackendFromStore(t *testing.T, st *store.Store) (*ownerToolBackend, context.Context, uuid.UUID, string) {
+	t.Helper()
 	ctx := context.Background()
 	tenant := uuid.New()
-	if err := st.CreateTenant(ctx, tenant, "owner-tool-"+tenant.String()[:8]); err != nil {
-		t.Fatal(err)
+	if st.Backend() == store.BackendSQLite {
+		if created, err := st.CreateTenantReport(ctx, tenant, "owner-tool-"+tenant.String()[:8]); err != nil || !created {
+			t.Fatalf("create tenant: created=%v err=%v", created, err)
+		}
+	} else {
+		if err := st.CreateTenant(ctx, tenant, "owner-tool-"+tenant.String()[:8]); err != nil {
+			t.Fatal(err)
+		}
+		cleanupAuthTenant(t, st, tenant)
 	}
-	cleanupAuthTenant(t, st, tenant)
 	if err := accesswire.EnsureBuiltinGroups(ctx, st, tenant); err != nil {
 		t.Fatal(err)
 	}
@@ -99,6 +126,8 @@ func grantOwnerHarnessPermissions(ctx context.Context, st *store.Store, tenant u
 	_, err = st.UpdateBot(ctx, store.BotRecord{
 		TenantID: tenant, ID: owner.ID, Name: owner.Name, ProfileID: owner.ProfileID,
 		ModelKind: owner.ModelKind, DefaultModel: owner.DefaultModel, Harness: encoded,
+		DefaultReasoning: owner.DefaultReasoning, Avatar: owner.Avatar,
+		MediaModels: owner.MediaModels,
 	}, owner.Archived)
 	return err
 }
@@ -561,6 +590,16 @@ func TestOwnerToolUpdateBotRepairsPermissions(t *testing.T) {
 	backend, ctx, tenant, _ := ownerToolTestBackend(t)
 	botID := createBotForTest(t, backend, ctx,
 		`{"name":"Needs Write","tools":["read"],"permissions":["file.read"]}`)
+	// The operator's media document is not update_bot's business; seed one so
+	// the repair write can prove it travels through.
+	seeded, err := backend.store.GetBot(ctx, tenant, botID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seeded.MediaModels = json.RawMessage(`{"image":{"providerId":"imgprov","modelId":"img-1"}}`)
+	if _, err := backend.store.UpdateBot(ctx, seeded, false); err != nil {
+		t.Fatalf("seed media reference: %v", err)
+	}
 
 	// First, a write declared without file.write is refused by coherence.
 	result, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
@@ -595,6 +634,50 @@ func TestOwnerToolUpdateBotRepairsPermissions(t *testing.T) {
 	}
 	if !held["file.write"] {
 		t.Fatalf("permissions = %v, want file.write granted", harness.Context.Permissions)
+	}
+	var media botteam.MediaModels
+	if err := json.Unmarshal(bot.MediaModels, &media); err != nil {
+		t.Fatalf("media after update_bot: %v", err)
+	}
+	if media.Image.ProviderID != "imgprov" || media.Image.ModelID != "img-1" {
+		t.Fatalf("update_bot cleared the media reference: %s", bot.MediaModels)
+	}
+}
+
+// TestOwnerToolUpdateBotPreservesMediaSQLite is the SQLite twin of the media
+// assertion above: update_bot rewrites every content column through
+// UpdateBot, so the tenant-file backend must also carry the operator's media
+// document through a repair write.
+func TestOwnerToolUpdateBotPreservesMediaSQLite(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	botID := createBotForTest(t, backend, ctx,
+		`{"name":"Needs Repair","tools":["read"],"permissions":["file.read"]}`)
+	seeded, err := backend.store.GetBot(ctx, tenant, botID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seeded.MediaModels = json.RawMessage(`{"video":{"providerId":"vidprov","modelId":"vid-1"}}`)
+	if _, err := backend.store.UpdateBot(ctx, seeded, false); err != nil {
+		t.Fatalf("seed media reference: %v", err)
+	}
+	result, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+		`{"botId":"`+botID+`","name":"Repaired","tools":["read"],"permissions":["file.read"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError != nil && *result.IsError {
+		t.Fatalf("update_bot refused: %+v", result.StructuredContent)
+	}
+	bot, err := backend.store.GetBot(ctx, tenant, botID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var media botteam.MediaModels
+	if err := json.Unmarshal(bot.MediaModels, &media); err != nil {
+		t.Fatalf("media after update_bot: %v", err)
+	}
+	if media.Video.ProviderID != "vidprov" || media.Video.ModelID != "vid-1" {
+		t.Fatalf("update_bot cleared the media reference: %s", bot.MediaModels)
 	}
 }
 

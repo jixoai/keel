@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"testing"
 
 	"github.com/google/uuid"
@@ -129,6 +130,7 @@ func TestEnsureOwnerBotReconcilesSeededHarness(t *testing.T) {
 	}
 	seeded.DefaultReasoning = "high"
 	seeded.Avatar = json.RawMessage(`{"kind":"text","text":"K","preset":0}`)
+	seeded.MediaModels = json.RawMessage(`{"image":{"providerId":"imgprov","modelId":"img-1"}}`)
 	if _, err := st.UpdateBot(ctx, seeded, false); err != nil {
 		t.Fatalf("set owner bot identity facts: %v", err)
 	}
@@ -175,6 +177,68 @@ func TestEnsureOwnerBotReconcilesSeededHarness(t *testing.T) {
 	if retainedAvatar.Kind != wantAvatar.Kind || retainedAvatar.Text != wantAvatar.Text ||
 		retainedAvatar.Preset == nil || *retainedAvatar.Preset != 0 {
 		t.Fatalf("reconcile changed the avatar document: %s", bot.Avatar)
+	}
+	var retainedMedia botteam.MediaModels
+	if err := json.Unmarshal(bot.MediaModels, &retainedMedia); err != nil {
+		t.Fatalf("retained media is not decodable: %v", err)
+	}
+	if retainedMedia.Image.ProviderID != "imgprov" || retainedMedia.Image.ModelID != "img-1" {
+		t.Fatalf("reconcile cleared the owner bot media reference: %s", bot.MediaModels)
+	}
+}
+
+// TestEnsureOwnerBotReconcilePreservesMediaSQLite is the SQLite twin of the
+// media assertion above: the reconcile record construction is backend-neutral,
+// but the document write is not, so both stores must prove the reference
+// survives a snapshot change.
+func TestEnsureOwnerBotReconcilePreservesMediaSQLite(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "owner-bot.db"),
+	})
+	if err != nil {
+		t.Fatalf("open sqlite store: %v", err)
+	}
+	t.Cleanup(st.Close)
+	tenant := uuid.New()
+	if created, err := st.CreateTenantReport(ctx, tenant, "owner-bot-sqlite-"+tenant.String()[:8]); err != nil || !created {
+		t.Fatalf("create tenant: created=%v err=%v", created, err)
+	}
+	if err := accesswire.EnsureBuiltinGroups(ctx, st, tenant); err != nil {
+		t.Fatal(err)
+	}
+	admin := ownerTestAdmin(t, st, tenant)
+	model := botteam.ModelRef{ProviderID: "fixture", ModelID: "fixture-model"}
+	if err := ensureOwnerBot(ctx, st, tenant, admin.ID, model, []string{"read"}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	seeded, err := st.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seeded.DefaultReasoning = "high"
+	seeded.Avatar = json.RawMessage(`{"kind":"text","text":"K","preset":0}`)
+	seeded.MediaModels = json.RawMessage(`{"video":{"providerId":"vidprov","modelId":"vid-1"}}`)
+	if _, err := st.UpdateBot(ctx, seeded, false); err != nil {
+		t.Fatalf("set owner bot facts: %v", err)
+	}
+	if err := ensureOwnerBot(ctx, st, tenant, admin.ID, model, []string{"read", "owner"}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	bot, err := st.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var media botteam.MediaModels
+	if err := json.Unmarshal(bot.MediaModels, &media); err != nil {
+		t.Fatalf("retained media is not decodable: %v", err)
+	}
+	if media.Video.ProviderID != "vidprov" || media.Video.ModelID != "vid-1" {
+		t.Fatalf("reconcile cleared the owner bot media reference: %s", bot.MediaModels)
+	}
+	if bot.DefaultReasoning != "high" || len(bot.Avatar) == 0 {
+		t.Fatalf("reconcile cleared identity facts: reasoning=%q avatar=%s", bot.DefaultReasoning, bot.Avatar)
 	}
 }
 

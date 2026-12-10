@@ -383,6 +383,12 @@ func TestProvidersReferencingMediaModels(t *testing.T) {
 			}); err != nil {
 				t.Fatalf("create second bot: %v", err)
 			}
+			// Archiving does not remove the reference: an archived Bot can be
+			// restored and would resolve the same media model, so provider removal
+			// must still be refused.
+			if err := st.ArchiveBot(ctx, tenant, "bot-refs2-"+tenant.String()[:8]); err != nil {
+				t.Fatalf("archive second bot: %v", err)
+			}
 
 			references, err := st.ProvidersReferencingProvider(ctx, tenant, "prov_ref")
 			if err != nil {
