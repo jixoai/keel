@@ -638,6 +638,11 @@ func TestIdempotentCreateConvergesOnOneCard(t *testing.T) {
 	if first.TaskID != taskID || second.TaskID != first.TaskID {
 		t.Fatalf("derived card ids = %s / %s, want %s", first.TaskID, second.TaskID, taskID)
 	}
+	// The tool/service default stays OriginTool; only the HTTP surface opts into
+	// OriginHuman.
+	if first.Origin != tasklog.OriginTool || second.Origin != tasklog.OriginTool {
+		t.Fatalf("origins = %q / %q, want %q", first.Origin, second.Origin, tasklog.OriginTool)
+	}
 	created := 0
 	for _, event := range ledgerTaskEvents(t, kern, scope) {
 		if event.Kind == kernel.KindTaskCreated {

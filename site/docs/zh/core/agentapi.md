@@ -81,6 +81,7 @@
 | `GET` | `/v1/sessions/{id}/export` | 有界转录导出，单页字节上限即 `exportPageBytes` |
 | `GET` | `/v1/sessions/{id}/deliverables` | 由 manifest 支撑的交付投影（该会话产出的文件） |
 | `GET` | `/v1/sessions/{id}/task-panel` · `/v1/sessions/{id}/file-preview` | run 面的任务树/事件流与经 manifest 校验的文件页 |
+| `POST`/`PATCH` | `/v1/sessions/{id}/tasks` · `/v1/sessions/{id}/tasks/{taskId}` · `…/close` · `…/notes` | 人面任务卡写（`task.write`）：建卡/改值/关闭/注记，`Idempotency-Key` 幂等，201/200 |
 | `POST` | `/v1/sessions/{id}/cancel` | 停止当前 attempt：幂等；`cancelling` 时 202，外部会话 409，未知 404，seam 未接线（跨进程）501 |
 | `GET`/`POST` | `/v1/sessions/{id}/decisions` | 列出 / 打开审批 decision |
 | `GET`/`POST` | `/v1/sessions/{id}/decisions/{decisionId}` | 读取 / 作答（幂等；重复相同答案返回 `answered` 且不产生新事件；冲突 409） |
@@ -179,7 +180,7 @@
              "plugins.manage":true,"plugins.audit":true,"plugins.approvals":true,"plugins.bridge":true,
              "sessions.cancel":true,"sessions.list":true,
              "session.search":true,"session.export":true,"session.deliverables":true,
-             "session.filePreview":true,"task.panel":true,"team.tasks":true,
+             "session.filePreview":true,"task.panel":true,"task.write":true,"team.tasks":true,
              "settings.models":true,"settings.secrets":false,"settings.skills":true,
              "skills.completion":true,"subagents":true,"triggers":true,
              "mcp.apps":true,"mcp.apps.sandboxOrigin":false,"mcp.apps.context":true,
@@ -197,7 +198,7 @@
 ```
 
 `features` 是一张扁平映射，点号前缀就是客户端应遵循的分组：`plugins.*`（清单、生命周期写、审计、
-durable 审批、webview 桥）、`session.*`（搜索、导出、交付物、文件预览）、`task.panel`、
+durable 审批、webview 桥）、`session.*`（搜索、导出、交付物、文件预览）、`task.panel`、`task.write`、
 `settings.*`（模型、密钥、技能）、`mcp.*`（apps 与 events）与 `team.tasks`。`configFile` 是块而不是
 flag：只有部署加载了 `config.toml` 文件加载器时才出现。
 

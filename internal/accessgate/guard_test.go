@@ -10,6 +10,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/accessgate"
+	"github.com/jixoai/keel/internal/harnessapi"
+	"github.com/jixoai/keel/internal/kernel"
+	"github.com/jixoai/keel/internal/tasklog"
 )
 
 type call struct {
@@ -315,6 +318,50 @@ func TestTaskWriteRoutesUseTaskWriteOnTheSession(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &body)
 	if body["requiredKey"] != access.KeyTaskWrite {
 		t.Fatalf("denial body = %v", body)
+	}
+}
+
+// taskWriterStub satisfies harnessapi.TaskWriter for the gate composition test.
+// The gate test only reaches the handler's session boundary, so no method is
+// called; a panic would prove the test reached further than intended.
+type taskWriterStub struct{}
+
+func (taskWriterStub) Create(context.Context, kernel.Scope, tasklog.CreateInput, string) (tasklog.Card, error) {
+	panic("taskWriterStub.Create must not be called")
+}
+func (taskWriterStub) Update(context.Context, kernel.Scope, uuid.UUID, tasklog.UpdateInput, string) (tasklog.Card, error) {
+	panic("taskWriterStub.Update must not be called")
+}
+func (taskWriterStub) Close(context.Context, kernel.Scope, uuid.UUID, string, string) (tasklog.Card, error) {
+	panic("taskWriterStub.Close must not be called")
+}
+func (taskWriterStub) Note(context.Context, kernel.Scope, uuid.UUID, string, string) (tasklog.Event, error) {
+	panic("taskWriterStub.Note must not be called")
+}
+
+// TestTaskWriteGateAllowsButHandlerAnswers404ForForeignSession composes the
+// real gate and the real product handler: task.write on the path session is
+// allowed, and the handler then answers 404 because the session does not exist
+// for this tenant. This pins the 403 (no key) / 404 (permitted but foreign)
+// split the spec states.
+func TestTaskWriteGateAllowsButHandlerAnswers404ForForeignSession(t *testing.T) {
+	tenant, principal := tenantPrincipal()
+	sessionID := uuid.New()
+	seam := &fakeSeam{principal: principal, allowKeys: map[string]bool{access.KeyTaskWrite: true}}
+	api := harnessapi.New(harnessapi.Config{
+		TaskWrites: taskWriterStub{},
+		SessionExists: func(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+			return false, nil
+		},
+	})
+	handler := accessgate.New(seam, api, nil)
+	rec := do(t, handler, http.MethodPost, "/v1/sessions/"+sessionID.String()+"/tasks", tenant, nil)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("permitted foreign session = %d, want 404", rec.Code)
+	}
+	if len(seam.calls) != 1 || seam.calls[0].key != access.KeyTaskWrite ||
+		seam.calls[0].resource.Type != "session" || seam.calls[0].resource.ID != sessionID.String() {
+		t.Fatalf("gate decision = %+v", seam.calls)
 	}
 }
 

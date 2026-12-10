@@ -72,7 +72,32 @@
 - [x] 6.3 PR 描述含：路由契约、幂等语义、权限、能力位、curl 证据摘要、
       残余/待裁决项（actor 归属、attach/detach）。
 
+## 7. 独立复核修复（2026-12-10）
+
+- [x] 7.1 P1-1：`receipt.Deduped` 时 `Create/Update/Close` 读回 `projection.GetCard`，
+      不再重放旧事件；`applyCardChange` 与 PG/SQLite 的 `parent_task_id`/`updated_at`
+      upsert 受 `updated_seq` 保护。验证：新增 3 个 HTTP 回归（create 重放于 update/close/
+      reparent 之后）+ PG/SQLite store 单测（parent 不回退、updated_at 不动）。
+- [x] 7.2 P1-2：create/update 拒绝 `status:"closed"` → 400 并指向 `/close`；spec 新增
+      requirement/scenario；测试覆盖两种入口与「不追加事件」。
+- [x] 7.3 P2-1：keyed close 幂等优先（已关闭卡重复 close 200、不追加、不 409）写入 spec，
+      测试用同一 key + 不同 reason 覆盖。
+- [x] 7.4 P2-2：权限语义拆成「无 task.write → 403」/「已授权但会话 foreign/missing → 404」；
+      新增真实 accessgate + harnessapi 组合测试。
+- [x] 7.5 P2-3：HTTP parent 限制在路径会话（`ParentSessionID`），跨会话 parent → 404；
+      spec/design/测试同步；子代理/fork 跨会话链接仍走工具面。
+- [x] 7.6 P2-4：修正 `validateParent` 深度上限注释（64 层后按安全接受，不谎称 ErrTaskCycle）。
+- [x] 7.7 P2-5：幂等键长度改为 UTF-8 字符计数；新增 128/129 CJK 用例。
+- [x] 7.8 P2-6：HTTP 建卡 origin = `human`（`tasklog.OriginHuman`）；工具建卡仍 `tool`；
+      panel 标签与 Go 测试同步。
+- [x] 7.9 P2-7：站点 EN/ZH 文档补 4 条路由与 `task.write` capability；citations 已刷新。
+- [x] 7.10 P2-8：design 的 `TaskWrites` 方法数改为实际的 4 个（Create/Update/Close/Note）。
+- [x] 7.11 P2-9：测试注释 503→501；补同租户异会话 parent、header+body 同值、
+      keyed close、CJK 键等覆盖。
+- [x] 7.12 P2-10：commit→projection 崩溃窗口登记为 jixoai/keel#137（不在本 PR 发明第二套账本）。
+
 ## Workflow follow-up
 
 - PR 合并后归档本 change：`openspec archive keel-task-write-api`（或等价流程），
   不在 PR 内提前 archive，避免评审期间丢失 proposal/tasks/specs 上下文。
+- jixoai/keel#137：tasklog 投影修复窗口（commit 后、projection 前崩溃），留待后续 change。

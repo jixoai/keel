@@ -87,6 +87,7 @@ From `internal/harnessapi/api.go:488`:
 | `GET` | `/v1/sessions/{id}/export` | bounded transcript export, page bytes capped by `exportPageBytes` |
 | `GET` | `/v1/sessions/{id}/deliverables` | the manifest-backed delivery projection (files the session produced) |
 | `GET` | `/v1/sessions/{id}/task-panel` · `/v1/sessions/{id}/file-preview` | the run surface's task tree/event stream and a manifest-checked file page |
+| `POST`/`PATCH` | `/v1/sessions/{id}/tasks` · `/v1/sessions/{id}/tasks/{taskId}` · `…/close` · `…/notes` | human task-card writes (`task.write`): create/update/close/note, idempotent via `Idempotency-Key`, 201/200 |
 | `POST` | `/v1/sessions/{id}/cancel` | stop the current attempt: idempotent; 202 while `cancelling`, 409 for an external session, 404 unknown, 501 when the seam is not wired (cross-process) |
 | `GET`/`POST` | `/v1/sessions/{id}/decisions` | list / open an approval decision |
 | `GET`/`POST` | `/v1/sessions/{id}/decisions/{decisionId}` | read / answer (idempotent; a second identical answer returns `answered` and produces no new event; 409 on conflict) |
@@ -189,7 +190,7 @@ blocks appear only when their seam is wired):
              "plugins.manage":true,"plugins.audit":true,"plugins.approvals":true,"plugins.bridge":true,
              "sessions.cancel":true,"sessions.list":true,
              "session.search":true,"session.export":true,"session.deliverables":true,
-             "session.filePreview":true,"task.panel":true,"team.tasks":true,
+             "session.filePreview":true,"task.panel":true,"task.write":true,"team.tasks":true,
              "settings.models":true,"settings.secrets":false,"settings.skills":true,
              "skills.completion":true,"subagents":true,"triggers":true,
              "mcp.apps":true,"mcp.apps.sandboxOrigin":false,"mcp.apps.context":true,
@@ -208,7 +209,7 @@ blocks appear only when their seam is wired):
 
 `features` is a flat map, and the dotted prefixes are the grouping a client should follow:
 `plugins.*` (inventory, lifecycle writes, audit, durable approvals, the webview bridge),
-`session.*` (search, export, deliverables, file preview), `task.panel`, `settings.*` (models,
+`session.*` (search, export, deliverables, file preview), `task.panel`, `task.write`, `settings.*` (models,
 secrets, skills), `mcp.*` (apps and events) and `team.tasks`. `configFile` is a block rather than a
 flag: it is present only when the deployment loaded a `config.toml` file loader.
 

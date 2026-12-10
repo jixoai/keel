@@ -60,6 +60,7 @@ keel serve（单进程）
 │   ├─ 能力发现         GET /v1/capabilities                        internal/harnessapi/api.go:708
 │   ├─ 会话             GET /v1/sessions, POST …/{id}/cancel        internal/harnessapi/api.go:512
 │   ├─ 审批             GET/POST /v1/sessions/{id}/decisions[/…]    internal/harnessapi/api.go:523
+│   ├─ 任务             POST/PATCH /v1/sessions/{id}/tasks[/…]      internal/harnessapi/task_write.go:100
 │   ├─ 插件             GET /v1/plugins, POST …/install|{id}/enable|disable|uninstall|update,
 │   │                   GET …/audit, POST /v1/plugin-approvals/{id} internal/harnessapi/plugins.go:56
 │   ├─ 插件 UI          GET /plugins/{id}/*, /v1/plugins/{id}/bridge/* cmd/keel/plugins_ui.go:17

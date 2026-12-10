@@ -34,6 +34,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/kernel"
@@ -154,7 +155,9 @@ func optionalTaskID(raw *string, field string) (*uuid.UUID, error) {
 
 // taskCallID maps `Idempotency-Key` (or body requestId) onto the task log's
 // call id. The `http:` prefix keeps an HTTP key from colliding with a model
-// tool-call id or a fork suffix in the same task event key namespace.
+// tool-call id or a fork suffix in the same task event key namespace. The
+// length bound counts UTF-8 characters (runes), matching the API's "characters"
+// wording; the derived event key still stays a bounded size.
 func taskCallID(r *http.Request, bodyRequestID string) (string, error) {
 	header := strings.TrimSpace(r.Header.Get("Idempotency-Key"))
 	body := strings.TrimSpace(bodyRequestID)
@@ -165,13 +168,26 @@ func taskCallID(r *http.Request, bodyRequestID string) (string, error) {
 	if key == "" {
 		key = body
 	}
-	if len(key) > MaxTaskIdempotencyKeyLen {
+	if utf8.RuneCountInString(key) > MaxTaskIdempotencyKeyLen {
 		return "", fmt.Errorf("idempotency key is longer than %d characters", MaxTaskIdempotencyKeyLen)
 	}
 	if key == "" {
 		return "", nil
 	}
 	return "http:" + key, nil
+}
+
+// rejectClosedStatus refuses the terminal status on a create/update body.
+// Closing has its own route so every close writes a task.closed event (with an
+// optional reason); a task.updated carrying status=closed would leave
+// closedSeq empty and bypass the close semantics.
+func rejectClosedStatus(w http.ResponseWriter, status string) bool {
+	if strings.TrimSpace(status) != tasklog.StatusClosed {
+		return false
+	}
+	writeErr(w, http.StatusBadRequest, fmt.Errorf(
+		`status %q must be set through POST /v1/sessions/{id}/tasks/{taskId}/close`, tasklog.StatusClosed))
+	return true
 }
 
 func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
@@ -189,12 +205,23 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
+	if rejectClosedStatus(w, body.Status) {
+		return
+	}
 	parent, err := optionalTaskID(body.ParentTaskID, "parentTaskId")
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	in := tasklog.CreateInput{Title: body.Title, Status: body.Status, ParentTaskID: parent}
+	in := tasklog.CreateInput{
+		Title: body.Title, Status: body.Status, ParentTaskID: parent,
+		Origin: tasklog.OriginHuman,
+	}
+	if parent != nil {
+		// A human-created child stays in the path session; cross-session tree
+		// links belong to the tool-side LinkSubagent/fork flows.
+		in.ParentSessionID = &sessionID
+	}
 	if callID != "" {
 		// The derived id is what makes a create retry converge: the event key
 		// includes the card id, so a fresh id would append a second card.
@@ -229,14 +256,20 @@ func (s *Server) updateTask(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
+	if body.Status != nil && rejectClosedStatus(w, *body.Status) {
+		return
+	}
 	parent, err := optionalTaskID(body.ParentTaskID, "parentTaskId")
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
+	update := tasklog.UpdateInput{Title: body.Title, Status: body.Status, ParentTaskID: parent}
+	if parent != nil {
+		update.ParentSessionID = &sessionID
+	}
 	card, err := s.cfg.TaskWrites.Update(r.Context(),
-		kernel.Scope{TenantID: tenantID, SessionID: sessionID}, taskID,
-		tasklog.UpdateInput{Title: body.Title, Status: body.Status, ParentTaskID: parent}, callID)
+		kernel.Scope{TenantID: tenantID, SessionID: sessionID}, taskID, update, callID)
 	if err != nil {
 		s.writeTaskError(w, err)
 		return

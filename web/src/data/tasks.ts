@@ -50,6 +50,8 @@ export const cardOriginLabel = (origin: string | undefined): string => {
   switch (origin) {
     case "session":
       return "会话初始卡";
+    case "human":
+      return "人工创建";
     case "tool":
       return "工具创建";
     case "subagent":

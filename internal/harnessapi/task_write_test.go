@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sort"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -131,9 +132,10 @@ func taskIDFromPayload(raw []byte) uuid.UUID {
 }
 
 type memProjection struct {
-	mu     sync.Mutex
-	cards  map[string]tasklog.Card
-	events map[string][]tasklog.Event
+	mu      sync.Mutex
+	cards   map[string]tasklog.Card
+	events  map[string][]tasklog.Event
+	upserts int
 }
 
 func newMemProjection() *memProjection {
@@ -292,21 +294,26 @@ func (p *memProjection) CountEvents(_ context.Context, tenantID, sessionID uuid.
 func (p *memProjection) UpsertCard(_ context.Context, card tasklog.Card) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.upserts++
 	key := cardKey(card.TenantID, card.SessionID, card.TaskID)
 	existing, found := p.cards[key]
 	if !found {
 		p.cards[key] = card
 		return nil
 	}
-	// Mirror the SQL projection: newer sequences win; updated_seq is monotonic.
+	// Mirror the SQL projection: newer sequences win; an older upsert must not
+	// roll back the parent/title/status or bump updated_at.
 	if card.UpdatedSeq >= existing.UpdatedSeq {
 		existing.Title = card.Title
 		existing.Status = card.Status
 		existing.Origin = card.Origin
 		existing.OriginSeq = card.OriginSeq
-	}
-	if card.ParentTaskID != nil {
-		existing.ParentTaskID = card.ParentTaskID
+		if card.ParentTaskID != nil {
+			existing.ParentTaskID = card.ParentTaskID
+		}
+		if !card.UpdatedAt.IsZero() && (existing.UpdatedAt.IsZero() || !card.UpdatedAt.Before(existing.UpdatedAt)) {
+			existing.UpdatedAt = card.UpdatedAt
+		}
 	}
 	if card.CreatedSeq > 0 && existing.CreatedSeq == 0 {
 		existing.CreatedSeq = card.CreatedSeq
@@ -316,9 +323,6 @@ func (p *memProjection) UpsertCard(_ context.Context, card tasklog.Card) error {
 	}
 	if card.ClosedSeq > existing.ClosedSeq {
 		existing.ClosedSeq = card.ClosedSeq
-	}
-	if !card.UpdatedAt.IsZero() && (existing.UpdatedAt.IsZero() || !card.UpdatedAt.Before(existing.UpdatedAt)) {
-		existing.UpdatedAt = card.UpdatedAt
 	}
 	if existing.CreatedAt.IsZero() {
 		existing.CreatedAt = card.CreatedAt
@@ -366,6 +370,12 @@ func (p *memProjection) cardCount(tenantID, sessionID uuid.UUID) int {
 		}
 	}
 	return count
+}
+
+func (p *memProjection) upsertCount() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.upserts
 }
 
 // --- test harness ---------------------------------------------------------
@@ -473,6 +483,38 @@ func (f *taskWriteFixture) createTask(t *testing.T, title string, headers map[st
 	return body.Task
 }
 
+func (f *taskWriteFixture) panel(t *testing.T) TaskPanelView {
+	t.Helper()
+	var panel TaskPanelView
+	if code := doJSON(t, f.server.Client(), http.MethodGet,
+		f.server.URL+"/v1/sessions/"+f.session.String()+"/task-panel", f.tenant, nil, &panel); code != http.StatusOK {
+		t.Fatalf("task-panel = %d", code)
+	}
+	return panel
+}
+
+func (f *taskWriteFixture) panelCard(t *testing.T, taskID string) TaskPanelTree {
+	t.Helper()
+	for _, card := range f.panel(t).Cards {
+		if card.TaskID == taskID {
+			return card
+		}
+	}
+	t.Fatalf("task-panel does not carry card %s", taskID)
+	return TaskPanelTree{}
+}
+
+// assertCardMatchesPanel pins the write response to the panel projection: a
+// replay must not answer one card while the panel shows another.
+func assertCardMatchesPanel(t *testing.T, response TaskPanelTree, panel TaskPanelTree) {
+	t.Helper()
+	if response.TaskID != panel.TaskID || response.Title != panel.Title ||
+		response.Status != panel.Status || response.ParentTaskID != panel.ParentTaskID ||
+		response.UpdatedSeq != panel.UpdatedSeq {
+		t.Fatalf("response card %+v != panel card %+v", response, panel)
+	}
+}
+
 // --- lifecycle and read-back ----------------------------------------------
 
 func TestTaskWriteLifecycleAndPanelReadBack(t *testing.T) {
@@ -488,6 +530,9 @@ func TestTaskWriteLifecycleAndPanelReadBack(t *testing.T) {
 	}
 	if created.Status != tasklog.StatusOpen || created.CreatedSeq == 0 || created.UpdatedSeq == 0 {
 		t.Fatalf("created card seq/status = %+v", created)
+	}
+	if created.Origin != tasklog.OriginHuman {
+		t.Fatalf("created card origin = %q, want %q", created.Origin, tasklog.OriginHuman)
 	}
 
 	taskID, err := uuid.Parse(created.TaskID)
@@ -656,11 +701,13 @@ func TestTaskWriteUpdateCloseNoteIdempotency(t *testing.T) {
 		t.Fatalf("task.note events = %d, want 1", got)
 	}
 
-	// Close is terminal: a second close answers 200 and appends nothing, even
-	// with a different reason.
+	// Close is idempotent ahead of the key-conflict rule: a second close with
+	// the same key (and even a different reason) answers 200 and appends
+	// nothing, because the history already carries the closure fact.
+	closeHeaders := map[string]string{"Idempotency-Key": "close-1"}
 	for i := 0; i < 2; i++ {
 		var body taskCardResponse
-		if code := doTaskJSON(t, client, http.MethodPost, fixture.taskURL(taskID)+"/close", fixture.tenant, nil,
+		if code := doTaskJSON(t, client, http.MethodPost, fixture.taskURL(taskID)+"/close", fixture.tenant, closeHeaders,
 			map[string]any{"reason": fmt.Sprintf("reason-%d", i)}, &body); code != http.StatusOK {
 			t.Fatalf("close %d = %d", i, code)
 		}
@@ -670,6 +717,164 @@ func TestTaskWriteUpdateCloseNoteIdempotency(t *testing.T) {
 	}
 	if got := len(fixture.ledger.eventsOfKind(fixture.scope(), string(kernel.KindTaskClosed))); got != 1 {
 		t.Fatalf("task.closed events = %d, want 1", got)
+	}
+}
+
+// --- replay must not roll the projection back -----------------------------
+
+func TestTaskWriteCreateReplayAfterUpdateKeepsNewestCard(t *testing.T) {
+	fixture := newTaskWriteFixture(t)
+	client := fixture.server.Client()
+	base := fixture.server.URL + "/v1/sessions/" + fixture.session.String() + "/tasks"
+	headers := map[string]string{"Idempotency-Key": "replay-after-update"}
+
+	created := fixture.createTask(t, "初始标题", headers)
+	taskID := mustUUID(t, created.TaskID)
+
+	var updated taskCardResponse
+	if code := doTaskJSON(t, client, http.MethodPatch, fixture.taskURL(taskID), fixture.tenant, nil,
+		map[string]any{"title": "更新后的标题", "status": tasklog.StatusInProgress}, &updated); code != http.StatusOK {
+		t.Fatalf("update = %d", code)
+	}
+
+	// Replaying the create with its original payload must answer the current
+	// card, not re-apply task.created over the newer update.
+	beforeUpserts := fixture.projection.upsertCount()
+	var replay taskCardResponse
+	if code := doTaskJSON(t, client, http.MethodPost, base, fixture.tenant, headers,
+		map[string]any{"title": "初始标题"}, &replay); code != http.StatusCreated {
+		t.Fatalf("create replay = %d", code)
+	}
+	if after := fixture.projection.upsertCount(); after != beforeUpserts {
+		t.Fatalf("create replay re-projected the card: %d -> %d", beforeUpserts, after)
+	}
+	if replay.Task.TaskID != created.TaskID {
+		t.Fatalf("replay taskId = %q, want %q", replay.Task.TaskID, created.TaskID)
+	}
+	if replay.Task.Title != "更新后的标题" || replay.Task.Status != tasklog.StatusInProgress {
+		t.Fatalf("replay rolled the card back: %+v", replay.Task)
+	}
+	if replay.Task.UpdatedSeq != updated.Task.UpdatedSeq {
+		t.Fatalf("replay updatedSeq = %d, want %d", replay.Task.UpdatedSeq, updated.Task.UpdatedSeq)
+	}
+	if !replay.Task.CreatedAt.Equal(created.CreatedAt) {
+		t.Fatalf("replay createdAt = %s, want %s", replay.Task.CreatedAt, created.CreatedAt)
+	}
+	assertCardMatchesPanel(t, replay.Task, fixture.panelCard(t, created.TaskID))
+	if got := len(fixture.ledger.eventsOfKind(fixture.scope(), string(kernel.KindTaskCreated))); got != 1 {
+		t.Fatalf("task.created events = %d, want 1", got)
+	}
+}
+
+func TestTaskWriteCreateReplayAfterCloseKeepsClosedCard(t *testing.T) {
+	fixture := newTaskWriteFixture(t)
+	client := fixture.server.Client()
+	base := fixture.server.URL + "/v1/sessions/" + fixture.session.String() + "/tasks"
+	headers := map[string]string{"Idempotency-Key": "replay-after-close"}
+
+	created := fixture.createTask(t, "关闭前的卡", headers)
+	taskID := mustUUID(t, created.TaskID)
+
+	var closed taskCardResponse
+	if code := doTaskJSON(t, client, http.MethodPost, fixture.taskURL(taskID)+"/close", fixture.tenant, nil,
+		map[string]any{"reason": "done"}, &closed); code != http.StatusOK {
+		t.Fatalf("close = %d", code)
+	}
+
+	beforeUpserts := fixture.projection.upsertCount()
+	var replay taskCardResponse
+	if code := doTaskJSON(t, client, http.MethodPost, base, fixture.tenant, headers,
+		map[string]any{"title": "关闭前的卡"}, &replay); code != http.StatusCreated {
+		t.Fatalf("create replay = %d", code)
+	}
+	if after := fixture.projection.upsertCount(); after != beforeUpserts {
+		t.Fatalf("create replay re-projected the closed card: %d -> %d", beforeUpserts, after)
+	}
+	if replay.Task.Status != tasklog.StatusClosed || replay.Task.ClosedSeq != closed.Task.ClosedSeq {
+		t.Fatalf("replay reopened the card: %+v", replay.Task)
+	}
+	if replay.Task.UpdatedSeq != closed.Task.UpdatedSeq {
+		t.Fatalf("replay updatedSeq = %d, want %d", replay.Task.UpdatedSeq, closed.Task.UpdatedSeq)
+	}
+	if !replay.Task.CreatedAt.Equal(created.CreatedAt) {
+		t.Fatalf("replay createdAt = %s, want %s", replay.Task.CreatedAt, created.CreatedAt)
+	}
+	assertCardMatchesPanel(t, replay.Task, fixture.panelCard(t, created.TaskID))
+	if got := len(fixture.ledger.eventsOfKind(fixture.scope(), string(kernel.KindTaskCreated))); got != 1 {
+		t.Fatalf("task.created events = %d, want 1", got)
+	}
+	if got := len(fixture.ledger.eventsOfKind(fixture.scope(), string(kernel.KindTaskClosed))); got != 1 {
+		t.Fatalf("task.closed events = %d, want 1", got)
+	}
+}
+
+func TestTaskWriteReplayAfterReparentKeepsNewestParent(t *testing.T) {
+	fixture := newTaskWriteFixture(t)
+	client := fixture.server.Client()
+	base := fixture.server.URL + "/v1/sessions/" + fixture.session.String() + "/tasks"
+
+	parentA := fixture.createTask(t, "父 A", nil)
+	parentB := fixture.createTask(t, "父 B", nil)
+
+	createHeaders := map[string]string{"Idempotency-Key": "reparent-create"}
+	var child taskCardResponse
+	if code := doTaskJSON(t, client, http.MethodPost, base, fixture.tenant, createHeaders,
+		map[string]any{"title": "子卡", "parentTaskId": parentA.TaskID}, &child); code != http.StatusCreated {
+		t.Fatalf("child create = %d", code)
+	}
+	childID := mustUUID(t, child.Task.TaskID)
+	if child.Task.ParentTaskID != parentA.TaskID {
+		t.Fatalf("child parent = %q, want A %q", child.Task.ParentTaskID, parentA.TaskID)
+	}
+
+	firstUpdate := map[string]string{"Idempotency-Key": "reparent-1"}
+	var reparented taskCardResponse
+	if code := doTaskJSON(t, client, http.MethodPatch, fixture.taskURL(childID), fixture.tenant, firstUpdate,
+		map[string]any{"parentTaskId": parentB.TaskID}, &reparented); code != http.StatusOK {
+		t.Fatalf("reparent to B = %d", code)
+	}
+	if reparented.Task.ParentTaskID != parentB.TaskID {
+		t.Fatalf("reparented card = %+v", reparented.Task)
+	}
+
+	// The create replay carries parent A in its payload; the newer parent B
+	// must win.
+	beforeCreateUpserts := fixture.projection.upsertCount()
+	var replayCreate taskCardResponse
+	if code := doTaskJSON(t, client, http.MethodPost, base, fixture.tenant, createHeaders,
+		map[string]any{"title": "子卡", "parentTaskId": parentA.TaskID}, &replayCreate); code != http.StatusCreated {
+		t.Fatalf("create replay = %d", code)
+	}
+	if after := fixture.projection.upsertCount(); after != beforeCreateUpserts {
+		t.Fatalf("create replay re-projected the card: %d -> %d", beforeCreateUpserts, after)
+	}
+	if replayCreate.Task.ParentTaskID != parentB.TaskID {
+		t.Fatalf("create replay rolled the parent back: %+v", replayCreate.Task)
+	}
+	assertCardMatchesPanel(t, replayCreate.Task, fixture.panelCard(t, child.Task.TaskID))
+
+	// Reparent back to A, then replay the old update (payload B). The response
+	// and the projection must keep A.
+	if code := doTaskJSON(t, client, http.MethodPatch, fixture.taskURL(childID), fixture.tenant,
+		map[string]string{"Idempotency-Key": "reparent-2"},
+		map[string]any{"parentTaskId": parentA.TaskID}, nil); code != http.StatusOK {
+		t.Fatalf("reparent back to A = %d", code)
+	}
+	beforeUpdateUpserts := fixture.projection.upsertCount()
+	var replayUpdate taskCardResponse
+	if code := doTaskJSON(t, client, http.MethodPatch, fixture.taskURL(childID), fixture.tenant, firstUpdate,
+		map[string]any{"parentTaskId": parentB.TaskID}, &replayUpdate); code != http.StatusOK {
+		t.Fatalf("update replay = %d", code)
+	}
+	if after := fixture.projection.upsertCount(); after != beforeUpdateUpserts {
+		t.Fatalf("update replay re-projected the card: %d -> %d", beforeUpdateUpserts, after)
+	}
+	if replayUpdate.Task.ParentTaskID != parentA.TaskID {
+		t.Fatalf("update replay rolled the parent back: %+v", replayUpdate.Task)
+	}
+	assertCardMatchesPanel(t, replayUpdate.Task, fixture.panelCard(t, child.Task.TaskID))
+	if got := len(fixture.ledger.eventsOfKind(fixture.scope(), string(kernel.KindTaskUpdated))); got != 2 {
+		t.Fatalf("task.updated events = %d, want 2 (two real reparents, replays deduped)", got)
 	}
 }
 
@@ -691,10 +896,13 @@ func TestTaskWriteValidation(t *testing.T) {
 	}{
 		{"empty title", http.MethodPost, base, map[string]any{"title": "  "}, http.StatusBadRequest},
 		{"bad status", http.MethodPost, base, map[string]any{"title": "x", "status": "archived"}, http.StatusBadRequest},
+		{"create closed status", http.MethodPost, base, map[string]any{"title": "x", "status": "closed"}, http.StatusBadRequest},
+		{"create padded closed status", http.MethodPost, base, map[string]any{"title": "x", "status": " closed "}, http.StatusBadRequest},
 		{"bad parent uuid", http.MethodPost, base, map[string]any{"title": "x", "parentTaskId": "not-a-uuid"}, http.StatusBadRequest},
 		{"empty parent", http.MethodPost, base, map[string]any{"title": "x", "parentTaskId": ""}, http.StatusBadRequest},
 		{"update no fields", http.MethodPatch, fixture.taskURL(taskID), map[string]any{}, http.StatusBadRequest},
 		{"update bad status", http.MethodPatch, fixture.taskURL(taskID), map[string]any{"status": "archived"}, http.StatusBadRequest},
+		{"update closed status", http.MethodPatch, fixture.taskURL(taskID), map[string]any{"status": "closed"}, http.StatusBadRequest},
 		{"update missing card", http.MethodPatch, fixture.taskURL(uuid.New()), map[string]any{"title": "x"}, http.StatusNotFound},
 		{"note empty text", http.MethodPost, fixture.taskURL(taskID) + "/notes", map[string]any{"text": " "}, http.StatusBadRequest},
 		{"note missing card", http.MethodPost, fixture.taskURL(uuid.New()) + "/notes", map[string]any{"text": "x"}, http.StatusNotFound},
@@ -733,6 +941,28 @@ func TestTaskWriteValidation(t *testing.T) {
 		t.Fatalf("foreign-session card = %d, want 404", code)
 	}
 
+	// The HTTP parent must live in the path session: a same-tenant card of
+	// another session answers 404 exactly like a missing one (subagent/fork
+	// links stay tool-side).
+	sameTenantOtherSession := uuid.New()
+	otherSessionCard, err := fixture.service.Create(context.Background(),
+		kernel.Scope{TenantID: fixture.tenant, SessionID: sameTenantOtherSession},
+		tasklog.CreateInput{Title: "同租户另一会话卡"}, "seed-other-session")
+	if err != nil {
+		t.Fatalf("seed same-tenant other session: %v", err)
+	}
+	if code := doTaskJSON(t, client, http.MethodPost, base, fixture.tenant, nil,
+		map[string]any{"title": "x", "parentTaskId": otherSessionCard.TaskID.String()}, nil); code != http.StatusNotFound {
+		t.Fatalf("same-tenant cross-session parent = %d, want 404", code)
+	}
+	if code := doTaskJSON(t, client, http.MethodPatch, fixture.taskURL(taskID), fixture.tenant, nil,
+		map[string]any{"parentTaskId": otherSessionCard.TaskID.String()}, nil); code != http.StatusNotFound {
+		t.Fatalf("same-tenant cross-session reparent = %d, want 404", code)
+	}
+	if got := len(fixture.ledger.eventsOfKind(fixture.scope(), string(kernel.KindTaskUpdated))); got != 0 {
+		t.Fatalf("refused updates appended %d task.updated event(s)", got)
+	}
+
 	// The idempotency key has a bound, and the two spellings must agree.
 	longKey := make([]byte, MaxTaskIdempotencyKeyLen+1)
 	for i := range longKey {
@@ -742,9 +972,41 @@ func TestTaskWriteValidation(t *testing.T) {
 		map[string]string{"Idempotency-Key": string(longKey)}, map[string]any{"title": "x"}, nil); code != http.StatusBadRequest {
 		t.Fatalf("long idempotency key = %d, want 400", code)
 	}
+	// The bound counts UTF-8 characters, not bytes: 128 CJK runes pass, 129 do not.
+	cjkKey := strings.Repeat("卡", MaxTaskIdempotencyKeyLen)
+	if code := doTaskJSON(t, client, http.MethodPost, base, fixture.tenant,
+		map[string]string{"Idempotency-Key": cjkKey}, map[string]any{"title": "CJK 键"}, nil); code != http.StatusCreated {
+		t.Fatalf("128-character CJK key = %d, want 201", code)
+	}
+	if code := doTaskJSON(t, client, http.MethodPost, base, fixture.tenant,
+		map[string]string{"Idempotency-Key": cjkKey + "卡"}, map[string]any{"title": "CJK 键过长"}, nil); code != http.StatusBadRequest {
+		t.Fatalf("129-character CJK key = %d, want 400", code)
+	}
 	if code := doTaskJSON(t, client, http.MethodPost, base, fixture.tenant,
 		map[string]string{"Idempotency-Key": "a"}, map[string]any{"title": "x", "requestId": "b"}, nil); code != http.StatusBadRequest {
 		t.Fatalf("disagreeing idempotency keys = %d, want 400", code)
+	}
+}
+
+func TestTaskWriteIdempotencyKeyHeaderAndBodyAgree(t *testing.T) {
+	fixture := newTaskWriteFixture(t)
+	client := fixture.server.Client()
+	base := fixture.server.URL + "/v1/sessions/" + fixture.session.String() + "/tasks"
+	body := map[string]any{"title": "同值键", "requestId": "same-key"}
+	headers := map[string]string{"Idempotency-Key": "same-key"}
+
+	var first, second taskCardResponse
+	if code := doTaskJSON(t, client, http.MethodPost, base, fixture.tenant, headers, body, &first); code != http.StatusCreated {
+		t.Fatalf("header+body agree = %d", code)
+	}
+	if code := doTaskJSON(t, client, http.MethodPost, base, fixture.tenant, headers, body, &second); code != http.StatusCreated {
+		t.Fatalf("header+body agree replay = %d", code)
+	}
+	if first.Task.TaskID != second.Task.TaskID {
+		t.Fatalf("replay taskId = %q, want %q", second.Task.TaskID, first.Task.TaskID)
+	}
+	if got := len(fixture.ledger.eventsOfKind(fixture.scope(), string(kernel.KindTaskCreated))); got != 1 {
+		t.Fatalf("task.created events = %d, want 1", got)
 	}
 }
 
@@ -772,7 +1034,7 @@ func TestTaskWriteTenantBoundary(t *testing.T) {
 // --- wiring and capability ------------------------------------------------
 
 func TestTaskWriteCapabilityAndUnwired(t *testing.T) {
-	// Unwired: the write routes answer 503 and the capability is false.
+	// Unwired: the write routes answer 501 (not_wired) and the capability is false.
 	unwired := settingsServer(t, func(cfg *Config) {})
 	session := uuid.New()
 	if code := doJSON(t, unwired.Client(), http.MethodPost,

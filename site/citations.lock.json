@@ -414,6 +414,9 @@
       "139": "cd4e506494c1bf9f1d32abb3a23e28fb6f1f7b96c56134fe4c2081a74dfd8709",
       "142": "2a525aa14e411e6d01b96790e750fc834ea2123548b169be5a6604c3e8c32558"
     },
+    "internal/harnessapi/task_write.go": {
+      "100": "b9605b9c1548f16d3f7c322cdcd849e75242114b9be2218970bf555f0ea6ab37"
+    },
     "internal/harnessapi/tenancy.go": {
       "7": "d2b49195abdd26e1d77474bea9559c682ab33d967481d86a08576e4ac2761610",
       "56": "056cb7f0e3513bd339686116305aa44864894bdcd8698073378c0bd61f0b1b3b",
@@ -1406,6 +1409,7 @@
       "internal/harnessapi/ext.go:63",
       "internal/harnessapi/ext.go:485",
       "internal/harnessapi/plugins.go:56",
+      "internal/harnessapi/task_write.go:100",
       "internal/harnessext/decisions.go:233",
       "internal/harnessext/doc.go:1",
       "internal/harnessext/hooks.go:18",
@@ -2223,6 +2227,7 @@
       "internal/harnessapi/ext.go:63",
       "internal/harnessapi/ext.go:485",
       "internal/harnessapi/plugins.go:56",
+      "internal/harnessapi/task_write.go:100",
       "internal/harnessext/decisions.go:233",
       "internal/harnessext/doc.go:1",
       "internal/harnessext/hooks.go:18",

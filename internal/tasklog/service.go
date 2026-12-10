@@ -184,18 +184,33 @@ func (s *Service) Create(ctx context.Context, scope kernel.Scope, in CreateInput
 		taskID = *in.TaskID
 	}
 	if in.ParentTaskID != nil {
-		if err := s.validateParent(ctx, scope.TenantID, taskID, *in.ParentTaskID); err != nil {
+		if err := s.validateParent(ctx, scope.TenantID, taskID, *in.ParentTaskID, in.ParentSessionID); err != nil {
 			return Card{}, err
 		}
 	}
-	payload := taskEventPayload{Title: title, Status: status, Origin: OriginTool}
+	origin := in.Origin
+	if origin == "" {
+		origin = OriginTool
+	}
+	payload := taskEventPayload{Title: title, Status: status, Origin: origin}
 	if in.ParentTaskID != nil {
 		payload.ParentTaskID = in.ParentTaskID.String()
 	}
-	event, _, err := s.commit(ctx, scope, kernel.KindTaskCreated, taskID, payload,
+	event, receipt, err := s.commit(ctx, scope, kernel.KindTaskCreated, taskID, payload,
 		fmt.Sprintf("%s:created:%s", taskID, callSuffix(callID)))
 	if err != nil {
 		return Card{}, err
+	}
+	if receipt.Deduped {
+		// A retry whose event is already committed: the first attempt projected
+		// it. Re-applying the old payload would roll the card back (a later
+		// update/close/reparent must win) and move UpdatedAt. Return the
+		// projection's current truth instead.
+		if card, found, err := s.replayCard(ctx, scope, taskID); err != nil {
+			return Card{}, err
+		} else if found {
+			return card, nil
+		}
 	}
 	return s.project(ctx, scope, event, payload)
 }
@@ -228,7 +243,7 @@ func (s *Service) Update(ctx context.Context, scope kernel.Scope, taskID uuid.UU
 		payload.Status = status
 	}
 	if in.ParentTaskID != nil {
-		if err := s.validateParent(ctx, scope.TenantID, card.TaskID, *in.ParentTaskID); err != nil {
+		if err := s.validateParent(ctx, scope.TenantID, card.TaskID, *in.ParentTaskID, in.ParentSessionID); err != nil {
 			return Card{}, err
 		}
 		payload.ParentTaskID = in.ParentTaskID.String()
@@ -236,10 +251,19 @@ func (s *Service) Update(ctx context.Context, scope kernel.Scope, taskID uuid.UU
 	if payload.Title == "" && payload.Status == "" && payload.ParentTaskID == "" {
 		return Card{}, fmt.Errorf("%w: update carries no change", ErrInvalidEvent)
 	}
-	event, _, err := s.commit(ctx, scope, kernel.KindTaskUpdated, taskID, payload,
+	event, receipt, err := s.commit(ctx, scope, kernel.KindTaskUpdated, taskID, payload,
 		fmt.Sprintf("%s:updated:%s", taskID, callSuffix(callID)))
 	if err != nil {
 		return Card{}, err
+	}
+	if receipt.Deduped {
+		// The update was already committed and projected; a replay must not
+		// re-apply it over a newer card state. See Create's replay branch.
+		if card, found, err := s.replayCard(ctx, scope, taskID); err != nil {
+			return Card{}, err
+		} else if found {
+			return card, nil
+		}
 	}
 	return s.project(ctx, scope, event, payload)
 }
@@ -311,10 +335,19 @@ func (s *Service) Close(ctx context.Context, scope kernel.Scope, taskID uuid.UUI
 		return card, nil
 	}
 	payload := taskEventPayload{Reason: strings.TrimSpace(reason)}
-	event, _, err := s.commit(ctx, scope, kernel.KindTaskClosed, taskID, payload,
+	event, receipt, err := s.commit(ctx, scope, kernel.KindTaskClosed, taskID, payload,
 		fmt.Sprintf("%s:closed:%s", taskID, callSuffix(callID)))
 	if err != nil {
 		return Card{}, err
+	}
+	if receipt.Deduped {
+		// Two concurrent closes: the first projected the fact; the replay reads
+		// the projection instead of re-applying the old event.
+		if card, found, err := s.replayCard(ctx, scope, taskID); err != nil {
+			return Card{}, err
+		} else if found {
+			return card, nil
+		}
 	}
 	return s.project(ctx, scope, event, payload)
 }
@@ -665,7 +698,7 @@ func (s *Service) setParent(ctx context.Context, scope kernel.Scope, card Card, 
 	if card.ParentTaskID != nil && *card.ParentTaskID == parentID {
 		return card, nil
 	}
-	if err := s.validateParent(ctx, scope.TenantID, card.TaskID, parentID); err != nil {
+	if err := s.validateParent(ctx, scope.TenantID, card.TaskID, parentID, nil); err != nil {
 		return Card{}, err
 	}
 	payload := taskEventPayload{ParentTaskID: parentID.String()}
@@ -725,9 +758,13 @@ func requireOpen(card Card) error {
 }
 
 // validateParent refuses a missing parent and any link that would close a
-// cycle. The walk is bounded: a corrupt chain answers ErrTaskCycle instead of
-// looping.
-func (s *Service) validateParent(ctx context.Context, tenantID, childID, parentID uuid.UUID) error {
+// cycle. The walk is bounded at 64 ancestor links: a corrupt chain that keeps
+// dangling is accepted as safe after the bound (the proposed link cannot close
+// a cycle in the observed prefix), and a repeated card answers ErrTaskCycle.
+// A non-nil requiredSession additionally requires the parent card to live in
+// that session; a parent outside it answers ErrTaskNotFound exactly like a
+// missing card, so a human write cannot probe another session's cards.
+func (s *Service) validateParent(ctx context.Context, tenantID, childID, parentID uuid.UUID, requiredSession *uuid.UUID) error {
 	if childID == parentID {
 		return fmt.Errorf("%w: a card cannot be its own parent", ErrTaskCycle)
 	}
@@ -737,6 +774,9 @@ func (s *Service) validateParent(ctx context.Context, tenantID, childID, parentI
 	}
 	if err != nil {
 		return err
+	}
+	if requiredSession != nil && card.SessionID != *requiredSession {
+		return fmt.Errorf("%w: parent %s", ErrTaskNotFound, parentID)
 	}
 	seen := map[uuid.UUID]bool{parentID: true}
 	for depth := 0; depth < 64 && card.ParentTaskID != nil; depth++ {
@@ -756,6 +796,22 @@ func (s *Service) validateParent(ctx context.Context, tenantID, childID, parentI
 		card = next
 	}
 	return nil
+}
+
+// replayCard reads the projection after a deduped commit. The first attempt
+// already projected the event, so re-applying it would roll the card back
+// (parent/title/status) or move UpdatedAt. When the card is missing the
+// projection lagged behind the ledger (a crash between commit and projection);
+// the caller then falls through to project the event as a repair.
+func (s *Service) replayCard(ctx context.Context, scope kernel.Scope, taskID uuid.UUID) (Card, bool, error) {
+	card, err := s.projection.GetCard(ctx, scope.TenantID, scope.SessionID, taskID)
+	if err == nil {
+		return card, true, nil
+	}
+	if errors.Is(err, ErrTaskNotFound) {
+		return Card{}, false, nil
+	}
+	return Card{}, false, err
 }
 
 // commit appends one task event through the kernel's system lane and returns
@@ -881,6 +937,13 @@ func cardFromCreated(scope kernel.Scope, event Event, payload taskEventPayload, 
 }
 
 func applyCardChange(card *Card, event Event, payload taskEventPayload, now time.Time) {
+	// The ledger sequence is monotonic per session: an event older than the
+	// card's UpdatedSeq was already applied. Re-applying it would move a newer
+	// title/status/parent back and bump UpdatedAt; the projection must keep the
+	// newest fact. A same-seq replay is idempotent (same payload).
+	if event.Seq < card.UpdatedSeq {
+		return
+	}
 	switch event.Kind {
 	case string(kernel.KindTaskClosed):
 		card.Status = StatusClosed
