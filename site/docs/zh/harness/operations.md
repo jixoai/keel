@@ -72,8 +72,13 @@ DSN 不写进文档）。见
   剥离客户端提供的 `X-Tenant-ID`（`internal/harnessapi/api.go`、`cmd/keel/auth.go`）。
 - **空库没有超管。** `keel admin bootstrap` 生成一次性 setup token；浏览器完成设置即完成并直接进入。CLI/管理员重置出的临时密码仍需先改密。
   不存在“第一个访问者自动成为超管”。
-- `local-only` 只应答回环并映射内置 local-admin；`off` 还需显式 `[server].insecure = true`，
-  公网绑定拒绝启动（`cmd/keel/auth.go`）。
+- `local-only` 只应答回环。本机客户端通过 `POST /v1/auth/local-session` 以内置
+  local-admin 进入（仅回环；真实、可审计、可撤销的会话；`auth = "required"` 返回 409
+  `local_session_unavailable`）。显式退出或密码登录会结束本机入口：此后匿名回环请求
+  返回 401，刷新停留在登录门（带"以本机管理员继续"入口），不再静默恢复本机管理员；
+  远程 peer 携带本地会话 token/cookie/转发头一律 403 `loopback_only`。`off` 保留
+  始终生效的回环映射（开发档），并仍需显式 `[server].insecure = true`、公网绑定拒绝启动
+  （`cmd/keel/auth.go`）。
 - `keel serve` 是**单租户**（项目配置的 `[server].tenant`）；多租户复用需要多租户前置层
   （那是产品决策，不是 flag）。
 - 进程无状态：一切事实在 core mount（默认 SQLite 文件，或外部 PostgreSQL mount；大 blob

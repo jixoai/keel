@@ -47,6 +47,21 @@ const sessionBody = () => {
       };
     case "bootstrap":
       return { authenticated: false, mode: "required", bootstrapRequired: true };
+    // Local mode, fresh boot: the server reports the built-in local admin and
+    // offers the explicit entry; the store claims a real session.
+    case "local":
+      return {
+        authenticated: true,
+        mode: "local-only",
+        localAdmin: true,
+        localEntryAvailable: true,
+        tenantId: "t-1",
+        account: { id: "local-admin", username: "local-admin", displayName: "Local Admin", isSuperAdmin: true },
+      };
+    // Local mode after an explicit logout/switch: the gate is shown with the
+    // passwordless local entry beside the credential form.
+    case "local-switched":
+      return { authenticated: false, mode: "local-only", localEntryAvailable: true };
     default:
       return { authenticated: false, mode: "required", bootstrapRequired: false };
   }
@@ -86,6 +101,18 @@ const stub: FetchLike = async (input, init) => {
         return json(401, { error: "the setup token is invalid", code: "invalid_setup_token" });
       }
       return json(200, { bootstrapped: true, mustChangePassword: false });
+    case "POST /v1/auth/local-session":
+      return json(200, {
+        authenticated: true,
+        mode: "local-only",
+        token: "keel_local_test",
+        sessionId: "s-local",
+        localAdmin: true,
+        localEntryAvailable: true,
+        mustChangePassword: false,
+        tenantId: "t-1",
+        account: { id: "local-admin", username: "local-admin", displayName: "Local Admin", isSuperAdmin: true },
+      });
     case "POST /v1/auth/password":
       if (body.currentPassword !== setupPassword) {
         return json(401, { error: "the current password is not valid", code: "invalid_credentials" });

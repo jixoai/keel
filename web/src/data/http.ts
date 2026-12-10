@@ -1212,6 +1212,15 @@ export class KeelHttp implements SettingsApi, BoardApi {
     return this.captureSession(await response.json());
   }
 
+  /** Mint the local desktop's own administrator session (change
+   * keel-local-admin). Local-only/off deployments answer a loopback request
+   * only; auth=required answers 409 `local_session_unavailable`, which the
+   * caller treats as "this deployment has a credential gate". */
+  async localSession(): Promise<AuthSessionView> {
+    const response = await this.request("/v1/auth/local-session", { method: "POST" });
+    return this.captureSession(await response.json());
+  }
+
   /** Redeem the one-time setup token. The server does not log the browser in:
    * the account starts in the must-change state, so the caller logs in next. */
   async bootstrap(token: string, username: string, password: string, displayName?: string): Promise<void> {

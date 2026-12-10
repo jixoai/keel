@@ -81,9 +81,17 @@ Operational facts worth knowing before you expose the port:
   one-time setup token; the browser completes setup and enters the app directly.
   Only a CLI/admin password reset leaves a temporary credential that must be
   changed at first login. There is no first-visitor-becomes-admin path.
-- `local-only` answers loopback only and maps requests to a built-in
-  local-admin; `off` additionally requires `[server].insecure = true` and
-  refuses a public bind (`cmd/keel/auth.go`).
+- `local-only` answers loopback only. The local client enters as the built-in
+  local-admin through `POST /v1/auth/local-session` (loopback only; a real,
+  auditable, revocable session; `auth = "required"` answers 409
+  `local_session_unavailable`). An explicit logout or a password login ends the
+  local entry: anonymous loopback requests then answer 401 and a reload stays at
+  the login gate (with the explicit "continue as local administrator" entry)
+  instead of silently re-claiming the super admin. A remote peer presenting a
+  local session token, cookie or forwarded header is refused with 403
+  `loopback_only`. `off` keeps the always-on loopback mapping (development
+  profile) and additionally requires `[server].insecure = true` and refuses a
+  public bind (`cmd/keel/auth.go`).
 - `keel serve` is **single-tenant** (`[server].tenant` in the project config);
   multi-tenant reuse needs the multi-tenant front (that is a product decision,
   not a flag).

@@ -55,7 +55,9 @@ keel version
 - 空库没有超管：`keel admin bootstrap` 生成一次性 setup token（或用 `KEEL_BOOTSTRAP_TOKEN`
   传入容器），浏览器完成首次设置即完成（直接进入应用，不再强制改密）。旧 `KEEL_SERVE_PASSWORD`、旧
   cookie 会话、旧 API key 全部失效；旧 schema 启动即拒绝（alpha 零兼容）。
-- `[server].auth required|local-only|off`：`local-only` 仅回环并映射内置 local-admin；`off` 需显式
+- `[server].auth required|local-only|off`：`local-only` 仅回环，本机客户端经
+  `POST /v1/auth/local-session` 以内置 local-admin 进入；显式退出/密码登录后匿名回环返回
+  401，刷新停在登录门（带"以本机管理员继续"），不静默恢复；`off` 需显式
   `[server].insecure = true` 且公网拒绝启动。
 - 静态 UI 同源托管 `web/dist`（`nsh package --target web` 的产物；未构建时 JSON 404 带构建指引）。
 - `keel serve` 是**单租户**产品进程（`[server].tenant`）：插件安装/状态/审计按该 tenant 存储与过滤
