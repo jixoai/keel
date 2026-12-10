@@ -12,7 +12,8 @@
 // 4px spacing ladder). Screens and kit components MUST read these names; a raw
 // hex color, a raw px font size or a raw z-index in a component is a gate
 // failure (`scripts/kit-imports.mjs`).
-import { token } from "nsh";
+import type { StyleProp, ViewStyle } from "nsh";
+import { reduceMotion, token } from "nsh";
 
 /** Appearance-dependent colors, one getter per `web/theme.json` key. */
 export const color = {
@@ -412,6 +413,40 @@ export const motion = {
   press: { stiffness: 560, damping: 38 },
   settle: { stiffness: 320, damping: 30 },
 } as const;
+
+/** The one transition vocabulary an interactive primitive may animate. Motion
+ * is feedback, not decoration: a press moves `transform`/`opacity`, never a
+ * layout box. */
+export type MotionProperty = "opacity" | "transform" | "opacity, transform";
+
+/** What a motion-aware call site reads once per render. `reduceMotion()` is a
+ * reactive accessor, so the returned gate and fragments follow a system change
+ * with no per-component listener. Under reduced motion durations collapse to
+ * zero and press/lift fragments drop their transform; colour, focus and the
+ * interaction itself stay intact. */
+export const useMotion = () => {
+  const reduced = reduceMotion();
+  return {
+    reduced,
+    /** A style fragment for the properties that carry feedback. */
+    transition: (
+      property: MotionProperty = "opacity, transform",
+      duration: number = motion.fast,
+    ): StyleProp<ViewStyle> => ({
+      transitionProperty: property,
+      transitionDuration: reduced ? motion.instant : duration,
+      transitionTimingFunction: reduced ? undefined : motion.ease.standard,
+    }),
+    /** The pressed face: a small scale plus the caller's opacity. */
+    active: (scale: number = 0.98, opacity: number = 0.9): StyleProp<ViewStyle> =>
+      reduced ? { opacity } : { opacity, transform: `scale(${scale})` },
+    /** The hover face for a surface with no click action: a 1px lift. */
+    lift: (distance: number = 1): StyleProp<ViewStyle> =>
+      reduced ? null : { transform: `translateY(-${distance}px)` },
+    /** The modal layer's enter/exit: NSH's own fade, or none when reduced. */
+    overlayAnimation: (): "fade" | "none" => (reduced ? "none" : "fade"),
+  };
+};
 
 /**
  * The monospace stack. There is deliberately no `sans` here: `web/theme.json`'s

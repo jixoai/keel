@@ -1,0 +1,108 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>motion batch 1 · 组件级动效证据</title>
+<style>
+body{margin:0;background:#111;color:#eee;font:14px/1.6 -apple-system,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:32px}
+h1{font-size:24px;margin:0 0 8px}h2{font-size:18px;margin:32px 0 12px;border-top:1px solid #333;padding-top:20px}
+table{border-collapse:collapse;width:100%;font-size:12px}td,th{border:1px solid #333;padding:6px 8px;vertical-align:top}
+th{background:#1b1b1b;text-align:left}tr.ok td:nth-child(3){color:#7ddc7d}tr.bad td:nth-child(3){color:#ff6b6b}
+figure{margin:0 0 24px;border:1px solid #333;border-radius:8px;overflow:hidden;background:#181818}
+img{display:block;width:100%;height:auto}figcaption{padding:8px 12px;color:#aaa}
+code{color:#9ad;word-break:break-all}
+</style></head><body><main>
+<h1>motion batch 1 · 组件级动效</h1>
+<p>脚本生成：<code>cd web &amp;&amp; PLAYWRIGHT_CORE=… node scripts/motion-batch1-evidence.mjs</code>。after = 本分支，before = origin/main 独立 worktree。传输 fixture（<code>?fixture=1</code>），无真实密钥、无外网。</p>
+<p>构建：before <code>app.fe7fdb23e7.js</code> @ <code>cd26376d</code>；after <code>app.e0320872a5.js</code> @ <code>5baddcb5</code>。</p>
+<p><strong>读法：</strong>「过渡属性 / 时长」来自打包产物渲染后的 computed style；「按下/悬停 transform」是真实指针交互后的一帧。单帧证明方向与存在性，不证明曲线；减弱动态由浏览器 <code>prefers-reduced-motion: reduce</code> 驱动，NSH 把它报成 <code>reduceMotion()</code>。</p>
+<h2>验收断言（47/47 通过）</h2><table><thead><tr><th>ID</th><th>判据</th><th>结果</th><th>实测</th></tr></thead><tbody><tr class="ok"><td>row-no-layout-shift-before-1280</td><td>会话行按压不改变布局盒（transform/opacity 只做视觉）</td><td>通过</td><td><code>{&quot;idle&quot;:[247,46],&quot;down&quot;:[247,46]}</code></td></tr>
+<tr class="ok"><td>card-hover-no-layout-shift-before-1280</td><td>任务卡悬停不改变布局盒</td><td>通过</td><td><code>{&quot;idle&quot;:[340,417],&quot;hover&quot;:[340,417]}</code></td></tr>
+<tr class="ok"><td>row-no-layout-shift-before-390</td><td>会话行按压不改变布局盒（transform/opacity 只做视觉）</td><td>通过</td><td><code>{&quot;idle&quot;:[374,46],&quot;down&quot;:[374,46]}</code></td></tr>
+<tr class="ok"><td>card-hover-no-layout-shift-before-390</td><td>任务卡悬停不改变布局盒</td><td>通过</td><td><code>{&quot;idle&quot;:[366,305],&quot;hover&quot;:[366,305]}</code></td></tr>
+<tr class="ok"><td>dialog-settled-frame-before-1280</td><td>对话框稳定后落在可读的居中盒（无塌陷/零高帧）</td><td>通过</td><td><code>{&quot;x&quot;:420,&quot;y&quot;:90,&quot;width&quot;:440,&quot;height&quot;:720}</code></td></tr>
+<tr class="ok"><td>dialog-no-layout-shift-before-1280</td><td>对话框进入过程不改变卡片布局盒（opacity 过渡，位移为 0）</td><td>通过</td><td><code>{&quot;entering&quot;:{&quot;x&quot;:420,&quot;y&quot;:90,&quot;width&quot;:440,&quot;height&quot;:720},&quot;settled&quot;:{&quot;x&quot;:420,&quot;y&quot;:90,&quot;width&quot;:440,&quot;height&quot;:720}}</code></td></tr>
+<tr class="ok"><td>dialog-focus-before-1280</td><td>对话框打开后焦点在层内（键盘可用）</td><td>通过</td><td><code>{&quot;focusInside&quot;:true,&quot;focusLabel&quot;:&quot;关闭&quot;}</code></td></tr>
+<tr class="ok"><td>dialog-scrim-before-1280</td><td>对话框有全窗遮罩</td><td>通过</td><td><code>{&quot;x&quot;:0,&quot;y&quot;:0,&quot;width&quot;:1280,&quot;height&quot;:900,&quot;opacity&quot;:1}</code></td></tr>
+<tr class="ok"><td>dialog-closes-before-1280</td><td>Esc 关闭对话框并回到列表</td><td>通过</td><td><code>null</code></td></tr>
+<tr class="ok"><td>dialog-settled-frame-before-390</td><td>对话框稳定后落在可读的居中盒（无塌陷/零高帧）</td><td>通过</td><td><code>{&quot;x&quot;:12,&quot;y&quot;:62,&quot;width&quot;:366,&quot;height&quot;:720}</code></td></tr>
+<tr class="ok"><td>dialog-no-layout-shift-before-390</td><td>对话框进入过程不改变卡片布局盒（opacity 过渡，位移为 0）</td><td>通过</td><td><code>{&quot;entering&quot;:{&quot;x&quot;:12,&quot;y&quot;:62,&quot;width&quot;:366,&quot;height&quot;:720},&quot;settled&quot;:{&quot;x&quot;:12,&quot;y&quot;:62,&quot;width&quot;:366,&quot;height&quot;:720}}</code></td></tr>
+<tr class="ok"><td>dialog-focus-before-390</td><td>对话框打开后焦点在层内（键盘可用）</td><td>通过</td><td><code>{&quot;focusInside&quot;:true,&quot;focusLabel&quot;:&quot;关闭&quot;}</code></td></tr>
+<tr class="ok"><td>dialog-scrim-before-390</td><td>对话框有全窗遮罩</td><td>通过</td><td><code>{&quot;x&quot;:0,&quot;y&quot;:0,&quot;width&quot;:390,&quot;height&quot;:844,&quot;opacity&quot;:1}</code></td></tr>
+<tr class="ok"><td>dialog-closes-before-390</td><td>Esc 关闭对话框并回到列表</td><td>通过</td><td><code>null</code></td></tr>
+<tr class="ok"><td>row-no-layout-shift-after-1280</td><td>会话行按压不改变布局盒（transform/opacity 只做视觉）</td><td>通过</td><td><code>{&quot;idle&quot;:[247,46],&quot;down&quot;:[247,46]}</code></td></tr>
+<tr class="ok"><td>row-transition-after-1280</td><td>会话行有 opacity/transform 过渡（120ms 或系统减弱时 0）</td><td>通过</td><td><code>{&quot;property&quot;:&quot;opacity, transform&quot;,&quot;duration&quot;:&quot;0.12s&quot;}</code></td></tr>
+<tr class="ok"><td>row-press-transform-after-1280</td><td>会话行压下面带 scale（transform 生效）</td><td>通过</td><td><code>{&quot;down&quot;:&quot;matrix(0.996364, 0, 0, 0.996364, 0, 0)&quot;,&quot;up&quot;:&quot;none&quot;}</code></td></tr>
+<tr class="ok"><td>card-hover-no-layout-shift-after-1280</td><td>任务卡悬停不改变布局盒</td><td>通过</td><td><code>{&quot;idle&quot;:[340,417],&quot;hover&quot;:[340,417]}</code></td></tr>
+<tr class="ok"><td>card-transition-after-1280</td><td>任务卡有 opacity/transform 过渡（120ms 或系统减弱时 0）</td><td>通过</td><td><code>{&quot;property&quot;:&quot;opacity, transform&quot;,&quot;duration&quot;:&quot;0.12s&quot;}</code></td></tr>
+<tr class="ok"><td>card-hover-lift-after-1280</td><td>任务卡悬停有 translateY 抬升</td><td>通过</td><td><code>{&quot;idle&quot;:&quot;none&quot;,&quot;hover&quot;:&quot;matrix(1, 0, 0, 1, 0, -1)&quot;}</code></td></tr>
+<tr class="ok"><td>row-no-layout-shift-after-390</td><td>会话行按压不改变布局盒（transform/opacity 只做视觉）</td><td>通过</td><td><code>{&quot;idle&quot;:[374,46],&quot;down&quot;:[374,46]}</code></td></tr>
+<tr class="ok"><td>row-transition-after-390</td><td>会话行有 opacity/transform 过渡（120ms 或系统减弱时 0）</td><td>通过</td><td><code>{&quot;property&quot;:&quot;opacity, transform&quot;,&quot;duration&quot;:&quot;0.12s&quot;}</code></td></tr>
+<tr class="ok"><td>row-press-transform-after-390</td><td>会话行压下面带 scale（transform 生效）</td><td>通过</td><td><code>{&quot;down&quot;:&quot;matrix(0.99673, 0, 0, 0.99673, 0, 0)&quot;}</code></td></tr>
+<tr class="ok"><td>card-hover-no-layout-shift-after-390</td><td>任务卡悬停不改变布局盒</td><td>通过</td><td><code>{&quot;idle&quot;:[366,305],&quot;hover&quot;:[366,305]}</code></td></tr>
+<tr class="ok"><td>card-transition-after-390</td><td>任务卡有 opacity/transform 过渡（120ms 或系统减弱时 0）</td><td>通过</td><td><code>{&quot;property&quot;:&quot;opacity, transform&quot;,&quot;duration&quot;:&quot;0.12s&quot;}</code></td></tr>
+<tr class="ok"><td>card-hover-lift-after-390</td><td>任务卡悬停有 translateY 抬升</td><td>通过</td><td><code>{&quot;idle&quot;:&quot;none&quot;,&quot;hover&quot;:&quot;matrix(1, 0, 0, 1, 0, -1)&quot;}</code></td></tr>
+<tr class="ok"><td>dialog-settled-frame-after-1280</td><td>对话框稳定后落在可读的居中盒（无塌陷/零高帧）</td><td>通过</td><td><code>{&quot;x&quot;:420,&quot;y&quot;:90,&quot;width&quot;:440,&quot;height&quot;:720}</code></td></tr>
+<tr class="ok"><td>dialog-no-layout-shift-after-1280</td><td>对话框进入过程不改变卡片布局盒（opacity 过渡，位移为 0）</td><td>通过</td><td><code>{&quot;entering&quot;:{&quot;x&quot;:420,&quot;y&quot;:90,&quot;width&quot;:440,&quot;height&quot;:720},&quot;settled&quot;:{&quot;x&quot;:420,&quot;y&quot;:90,&quot;width&quot;:440,&quot;height&quot;:720}}</code></td></tr>
+<tr class="ok"><td>dialog-focus-after-1280</td><td>对话框打开后焦点在层内（键盘可用）</td><td>通过</td><td><code>{&quot;focusInside&quot;:true,&quot;focusLabel&quot;:&quot;关闭&quot;}</code></td></tr>
+<tr class="ok"><td>dialog-scrim-after-1280</td><td>对话框有全窗遮罩</td><td>通过</td><td><code>{&quot;x&quot;:0,&quot;y&quot;:0,&quot;width&quot;:1280,&quot;height&quot;:900,&quot;opacity&quot;:1}</code></td></tr>
+<tr class="ok"><td>dialog-fades-in-after-1280</td><td>对话框以透明度进入（首帧透明度 &lt; 1，稳定后为 1）</td><td>通过</td><td><code>{&quot;entering&quot;:0.15233,&quot;settled&quot;:1}</code></td></tr>
+<tr class="ok"><td>dialog-closes-after-1280</td><td>Esc 关闭对话框并回到列表</td><td>通过</td><td><code>null</code></td></tr>
+<tr class="ok"><td>dialog-settled-frame-after-390</td><td>对话框稳定后落在可读的居中盒（无塌陷/零高帧）</td><td>通过</td><td><code>{&quot;x&quot;:12,&quot;y&quot;:62,&quot;width&quot;:366,&quot;height&quot;:720}</code></td></tr>
+<tr class="ok"><td>dialog-no-layout-shift-after-390</td><td>对话框进入过程不改变卡片布局盒（opacity 过渡，位移为 0）</td><td>通过</td><td><code>{&quot;entering&quot;:{&quot;x&quot;:12,&quot;y&quot;:62,&quot;width&quot;:366,&quot;height&quot;:720},&quot;settled&quot;:{&quot;x&quot;:12,&quot;y&quot;:62,&quot;width&quot;:366,&quot;height&quot;:720}}</code></td></tr>
+<tr class="ok"><td>dialog-focus-after-390</td><td>对话框打开后焦点在层内（键盘可用）</td><td>通过</td><td><code>{&quot;focusInside&quot;:true,&quot;focusLabel&quot;:&quot;关闭&quot;}</code></td></tr>
+<tr class="ok"><td>dialog-scrim-after-390</td><td>对话框有全窗遮罩</td><td>通过</td><td><code>{&quot;x&quot;:0,&quot;y&quot;:0,&quot;width&quot;:390,&quot;height&quot;:844,&quot;opacity&quot;:1}</code></td></tr>
+<tr class="ok"><td>dialog-fades-in-after-390</td><td>对话框以透明度进入（首帧透明度 &lt; 1，稳定后为 1）</td><td>通过</td><td><code>{&quot;entering&quot;:0.152909,&quot;settled&quot;:1}</code></td></tr>
+<tr class="ok"><td>dialog-closes-after-390</td><td>Esc 关闭对话框并回到列表</td><td>通过</td><td><code>null</code></td></tr>
+<tr class="ok"><td>reduced-row-duration-1280</td><td>减弱动态：过渡时长为 0</td><td>通过</td><td><code>{&quot;duration&quot;:&quot;0s&quot;}</code></td></tr>
+<tr class="ok"><td>reduced-row-no-transform-1280</td><td>减弱动态：按压不带 scale</td><td>通过</td><td><code>{&quot;down&quot;:&quot;none&quot;}</code></td></tr>
+<tr class="ok"><td>reduced-row-duration-390</td><td>减弱动态：过渡时长为 0</td><td>通过</td><td><code>{&quot;duration&quot;:&quot;0s&quot;}</code></td></tr>
+<tr class="ok"><td>reduced-row-no-transform-390</td><td>减弱动态：按压不带 scale</td><td>通过</td><td><code>{&quot;down&quot;:&quot;none&quot;}</code></td></tr>
+<tr class="ok"><td>reduced-dialog-readable</td><td>减弱动态：对话框仍然打开并可读</td><td>通过</td><td><code>null</code></td></tr>
+<tr class="ok"><td>reduced-dialog-no-fade</td><td>减弱动态：对话框不做淡入（首帧即全不透明）</td><td>通过</td><td><code>{&quot;opacity&quot;:1}</code></td></tr>
+<tr class="ok"><td>reduced-dialog-closes</td><td>减弱动态：Esc 仍然关闭</td><td>通过</td><td><code>null</code></td></tr>
+<tr class="ok"><td>coverage</td><td>每个改动视觉面都有证据（UNCOVERED=0）</td><td>通过</td><td><code>{&quot;uncovered&quot;:0}</code></td></tr>
+<tr class="ok"><td>no-console-errors</td><td>没有页面异常</td><td>通过</td><td><code>[]</code></td></tr></tbody></table>
+<h2>逐面测量</h2><table><thead><tr><th>构建</th><th>表面</th><th>过渡属性 / 时长</th><th>静止 transform</th><th>按下/打开</th></tr></thead><tbody><tr><td>before</td><td>session-row-1280</td><td><code>all / 0s</code></td><td><code>none</code></td><td><code>none</code></td></tr>
+<tr><td>before</td><td>task-card-1280</td><td><code>all / 0s</code></td><td><code>none</code></td><td><code>none</code></td></tr>
+<tr><td>before</td><td>session-row-390</td><td><code>all / 0s</code></td><td><code>none</code></td><td><code>none</code></td></tr>
+<tr><td>before</td><td>task-card-390</td><td><code>all / 0s</code></td><td><code>none</code></td><td><code>none</code></td></tr>
+<tr><td>before</td><td>provider-dialog-1280</td><td><code>all / 0s</code></td><td><code>none</code></td><td><code></code></td></tr>
+<tr><td>before</td><td>provider-dialog-390</td><td><code>all / 0s</code></td><td><code>none</code></td><td><code></code></td></tr>
+<tr><td>after</td><td>session-row-1280</td><td><code>opacity, transform / 0.12s</code></td><td><code>none</code></td><td><code>matrix(0.996364, 0, 0, 0.996364, 0, 0)</code></td></tr>
+<tr><td>after</td><td>task-card-1280</td><td><code>opacity, transform / 0.12s</code></td><td><code>none</code></td><td><code>matrix(1, 0, 0, 1, 0, -1)</code></td></tr>
+<tr><td>after</td><td>session-row-390</td><td><code>opacity, transform / 0.12s</code></td><td><code>none</code></td><td><code>matrix(0.99673, 0, 0, 0.99673, 0, 0)</code></td></tr>
+<tr><td>after</td><td>task-card-390</td><td><code>opacity, transform / 0.12s</code></td><td><code>none</code></td><td><code>matrix(1, 0, 0, 1, 0, -1)</code></td></tr>
+<tr><td>after</td><td>provider-dialog-1280</td><td><code>opacity, transform / 0.12s</code></td><td><code>none</code></td><td><code></code></td></tr>
+<tr><td>after</td><td>provider-dialog-390</td><td><code>opacity, transform / 0.12s</code></td><td><code>none</code></td><td><code></code></td></tr>
+<tr><td>after</td><td>reduced-session-row-1280</td><td><code>none / 0s</code></td><td><code>none</code></td><td><code>none</code></td></tr>
+<tr><td>after</td><td>reduced-session-row-390</td><td><code>none / 0s</code></td><td><code>none</code></td><td><code>none</code></td></tr>
+<tr><td>after</td><td>reduced-provider-dialog-1280</td><td><code> / </code></td><td><code></code></td><td><code></code></td></tr></tbody></table>
+<h2>覆盖（UNCOVERED=0）</h2><table><thead><tr><th>视觉面</th><th>证据</th></tr></thead><tbody><tr class="ok"><td>Button（6 variants）press/hover/focus</td><td>after-session-row-press-1280（同源 kit 按钮的 activeStyle/transition 入口）, kit basic.test / motion.test（TUI 行为门）</td></tr>
+<tr class="ok"><td>Card hover（board task card）</td><td>after-task-card-hover-1280, after-task-card-hover-390</td></tr>
+<tr class="ok"><td>会话列表行 press</td><td>after-session-row-press-1280, after-session-row-press-390</td></tr>
+<tr class="ok"><td>Dialog open/close（设置 provider）</td><td>after-settings-dialog-open-1280, after-settings-dialog-open-390</td></tr>
+<tr class="ok"><td>AlertDialog / Sheet（同一 overlay-motion 入口）</td><td>reduced-settings-dialog-open-1280, TUI overlay.test / motion.test</td></tr>
+<tr class="ok"><td>减弱动态（全量）</td><td>reduced-session-row-press-1280, reduced-session-row-press-390</td></tr></tbody></table>
+<h2>帧</h2><figure><img src="screens/before-session-row-press-1280.png" alt="会话行按压中（鼠标按下）· 1280"><figcaption>会话行按压中（鼠标按下）· 1280 · <code>before-session-row-press-1280.png</code></figcaption></figure>
+<figure><img src="screens/before-task-card-hover-1280.png" alt="任务卡悬停 · 1280"><figcaption>任务卡悬停 · 1280 · <code>before-task-card-hover-1280.png</code></figcaption></figure>
+<figure><img src="screens/before-task-card-hover-crop-1280.png" alt="任务卡悬停（放大）· 1280"><figcaption>任务卡悬停（放大）· 1280 · <code>before-task-card-hover-crop-1280.png</code></figcaption></figure>
+<figure><img src="screens/before-session-row-press-390.png" alt="会话行按压中（鼠标按下）· 390"><figcaption>会话行按压中（鼠标按下）· 390 · <code>before-session-row-press-390.png</code></figcaption></figure>
+<figure><img src="screens/before-task-card-hover-390.png" alt="任务卡悬停 · 390"><figcaption>任务卡悬停 · 390 · <code>before-task-card-hover-390.png</code></figcaption></figure>
+<figure><img src="screens/before-task-card-hover-crop-390.png" alt="任务卡悬停（放大）· 390"><figcaption>任务卡悬停（放大）· 390 · <code>before-task-card-hover-crop-390.png</code></figcaption></figure>
+<figure><img src="screens/before-settings-dialog-open-1280.png" alt="设置 Provider 对话框（已稳定）· 1280"><figcaption>设置 Provider 对话框（已稳定）· 1280 · <code>before-settings-dialog-open-1280.png</code></figcaption></figure>
+<figure><img src="screens/before-settings-dialog-closed-1280.png" alt="对话框关闭后回到列表 · 1280"><figcaption>对话框关闭后回到列表 · 1280 · <code>before-settings-dialog-closed-1280.png</code></figcaption></figure>
+<figure><img src="screens/before-settings-dialog-open-390.png" alt="设置 Provider 对话框（已稳定）· 390"><figcaption>设置 Provider 对话框（已稳定）· 390 · <code>before-settings-dialog-open-390.png</code></figcaption></figure>
+<figure><img src="screens/before-settings-dialog-closed-390.png" alt="对话框关闭后回到列表 · 390"><figcaption>对话框关闭后回到列表 · 390 · <code>before-settings-dialog-closed-390.png</code></figcaption></figure>
+<figure><img src="screens/after-session-row-press-1280.png" alt="会话行按压中（鼠标按下）· 1280"><figcaption>会话行按压中（鼠标按下）· 1280 · <code>after-session-row-press-1280.png</code></figcaption></figure>
+<figure><img src="screens/after-task-card-hover-1280.png" alt="任务卡悬停 · 1280"><figcaption>任务卡悬停 · 1280 · <code>after-task-card-hover-1280.png</code></figcaption></figure>
+<figure><img src="screens/after-task-card-hover-crop-1280.png" alt="任务卡悬停（放大）· 1280"><figcaption>任务卡悬停（放大）· 1280 · <code>after-task-card-hover-crop-1280.png</code></figcaption></figure>
+<figure><img src="screens/after-session-row-press-390.png" alt="会话行按压中（鼠标按下）· 390"><figcaption>会话行按压中（鼠标按下）· 390 · <code>after-session-row-press-390.png</code></figcaption></figure>
+<figure><img src="screens/after-task-card-hover-390.png" alt="任务卡悬停 · 390"><figcaption>任务卡悬停 · 390 · <code>after-task-card-hover-390.png</code></figcaption></figure>
+<figure><img src="screens/after-task-card-hover-crop-390.png" alt="任务卡悬停（放大）· 390"><figcaption>任务卡悬停（放大）· 390 · <code>after-task-card-hover-crop-390.png</code></figcaption></figure>
+<figure><img src="screens/after-settings-dialog-open-1280.png" alt="设置 Provider 对话框（已稳定）· 1280"><figcaption>设置 Provider 对话框（已稳定）· 1280 · <code>after-settings-dialog-open-1280.png</code></figcaption></figure>
+<figure><img src="screens/after-settings-dialog-closed-1280.png" alt="对话框关闭后回到列表 · 1280"><figcaption>对话框关闭后回到列表 · 1280 · <code>after-settings-dialog-closed-1280.png</code></figcaption></figure>
+<figure><img src="screens/after-settings-dialog-open-390.png" alt="设置 Provider 对话框（已稳定）· 390"><figcaption>设置 Provider 对话框（已稳定）· 390 · <code>after-settings-dialog-open-390.png</code></figcaption></figure>
+<figure><img src="screens/after-settings-dialog-closed-390.png" alt="对话框关闭后回到列表 · 390"><figcaption>对话框关闭后回到列表 · 390 · <code>after-settings-dialog-closed-390.png</code></figcaption></figure>
+<figure><img src="screens/reduced-session-row-press-1280.png" alt="减弱动态 · 会话行按压中 · 1280"><figcaption>减弱动态 · 会话行按压中 · 1280 · <code>reduced-session-row-press-1280.png</code></figcaption></figure>
+<figure><img src="screens/reduced-session-row-press-390.png" alt="减弱动态 · 会话行按压中 · 390"><figcaption>减弱动态 · 会话行按压中 · 390 · <code>reduced-session-row-press-390.png</code></figcaption></figure>
+<figure><img src="screens/reduced-settings-dialog-open-1280.png" alt="减弱动态 · 对话框打开 · 1280"><figcaption>减弱动态 · 对话框打开 · 1280 · <code>reduced-settings-dialog-open-1280.png</code></figcaption></figure>
+</main></body></html>

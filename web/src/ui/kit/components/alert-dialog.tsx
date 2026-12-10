@@ -29,7 +29,7 @@ import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Scroll, safeAreaInsets, Text, View, windowSize } from "nsh";
 import { Dialog as NativeDialog } from "nsh/base";
 import { Icon } from "../../icons";
-import { alpha, color, radius, space, typeScale, weight } from "../tokens";
+import { alpha, color, radius, space, typeScale, useMotion, weight } from "../tokens";
 import { Button } from "./button";
 import { glassBlur, glassPopover } from "./styles";
 
@@ -61,6 +61,7 @@ export function AlertDialog(props: {
   style?: StyleProp<ViewStyle>;
 }) {
   const insets = safeAreaInsets();
+  const feedback = useMotion();
   // A max-height is not carried through the style pipeline; the fixed-height
   // Scroll viewport centers short cards and scrolls a tall one.
   const cardMaxHeight = () => Math.max(200, Math.round(windowSize().height * 0.9) - space["2xl"]);
@@ -68,7 +69,7 @@ export function AlertDialog(props: {
     <NativeDialog
       open={props.open ?? true}
       testID={props.testID}
-      animation="fade"
+      animation={feedback.overlayAnimation()}
       closeOnEscape={props.closeOnEscape ?? true}
       closeOnBackdropPress={props.closeOnBackdropPress ?? true}
       onOpenChange={() => props.onCancel?.()}

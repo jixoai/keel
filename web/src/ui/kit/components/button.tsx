@@ -27,7 +27,7 @@ import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Text, View } from "nsh";
 import { Button as NativeButton } from "nsh/base";
 import { Icon, type IconName } from "../../icons";
-import { alpha, color, motion, radius, space, typeScale, weight } from "../tokens";
+import { alpha, color, motion, radius, space, typeScale, useMotion, weight } from "../tokens";
 import {
   controlHeight,
   controlIconSize,
@@ -117,6 +117,7 @@ export function Button(props: {
   const square = () => size() === "icon";
   const dimension = () => (square() ? controlHeight("default") : controlHeight(size() as ControlSize));
   const iconPx = () => (square() ? controlIconSize("default") : controlIconSize(size() as ControlSize));
+  const feedback = useMotion();
 
   return (
     <NativeButton
@@ -127,7 +128,12 @@ export function Button(props: {
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       tooltip={props.tooltip}
       hoverStyle={[face().hover, props.hoverStyle ?? null]}
-      activeStyle={props.activeStyle ?? { opacity: 0.85 }}
+      // The press is feedback only: a scale and opacity that never move the
+      // button's box. A link is text, so it keeps the plain opacity.
+      activeStyle={[
+        feedback.active(variant() === "link" ? 1 : 0.985, 0.85),
+        props.activeStyle ?? null,
+      ]}
       focusStyle={[focusRing(), props.focusStyle ?? null]}
       style={[
         {
@@ -140,6 +146,7 @@ export function Button(props: {
           paddingHorizontal: square() ? space.none : controlPadding(size() as ControlSize),
           borderRadius: controlRadius(square() ? "default" : (size() as ControlSize)),
         },
+        feedback.transition(),
         variant() === "link" ? { backgroundColor: "transparent" } : null,
         face().base,
         props.invalid ? invalidRing() : null,
