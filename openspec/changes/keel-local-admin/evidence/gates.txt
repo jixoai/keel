@@ -1,0 +1,8 @@
+$ gofmt -l cmd internal
+$ go vet ./...
+$ go test -race -p 1 ./cmd/keel ./internal/auth ./internal/harnessapi ./internal/accessgate -count=1
+ok  	github.com/jixoai/keel/cmd/keel	112.040s
+ok  	github.com/jixoai/keel/internal/auth	14.256s
+ok  	github.com/jixoai/keel/internal/harnessapi	19.047s
+ok  	github.com/jixoai/keel/internal/accessgate	1.510s
+exit=0
