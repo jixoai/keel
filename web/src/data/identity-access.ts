@@ -227,12 +227,19 @@ class IdentityAccessStore {
     return store.identityApi();
   }
 
+  /** True while the transport this read was launched on is still in force. A
+   * held answer from a replaced origin must not commit into the new pages. */
+  private sameTransport(transport: number): boolean {
+    return transport === store.currentTransportGeneration();
+  }
+
   // ---- accounts ------------------------------------------------------------
 
   /** Read the index (optionally with a larger limit: 「加载更多」 raises it). */
   async loadAccounts(): Promise<void> {
     const api = this.api();
     const token = ++this.accountsToken;
+    const transport = store.currentTransportGeneration();
     if (!api) {
       this.accountsError.set({ status: null, message: "这个传输不提供身份接口，页面无法读取账号。", unavailable: true });
       return;
@@ -241,12 +248,12 @@ class IdentityAccessStore {
     this.accountsError.set(null);
     try {
       const page: IdentityPage<AccountView> = await api.listAccounts!(this.accountsLimit());
-      if (token !== this.accountsToken) return;
+      if (token !== this.accountsToken || !this.sameTransport(transport)) return;
       this.accounts.set(page.items.map((account) => ({ ...account })));
       this.accountsHasMore.set(page.hasMore);
       this.applyMemberships();
     } catch (error) {
-      if (token !== this.accountsToken) return;
+      if (token !== this.accountsToken || !this.sameTransport(transport)) return;
       this.accountsError.set(failureOf(error));
     } finally {
       if (token === this.accountsToken) this.accountsLoading.set(false);
@@ -389,6 +396,7 @@ class IdentityAccessStore {
   async loadAccount(accountId: string): Promise<void> {
     const api = this.api();
     const token = ++this.accountToken;
+    const transport = store.currentTransportGeneration();
     this.accountDetailId.set(accountId);
     if (this.accountKeysAccountId() !== accountId) {
       // Switching accounts drops the previous account's key metadata and any
@@ -410,14 +418,14 @@ class IdentityAccessStore {
     if (this.accountDetail()?.account.accountId !== accountId) this.accountDetail.set(null);
     try {
       const detail = await api.getAccount!(accountId);
-      if (token !== this.accountToken) return;
+      if (token !== this.accountToken || !this.sameTransport(transport)) return;
       this.accountDetail.set(detail);
       // Refresh the row's kind/status/name in the index from the same answer.
       this.accounts.update((rows) =>
         rows.map((row) => (row.accountId === detail.account.accountId ? { ...row, ...detail.account } : row)),
       );
     } catch (error) {
-      if (token !== this.accountToken) return;
+      if (token !== this.accountToken || !this.sameTransport(transport)) return;
       this.accountDetailError.set(failureOf(error));
       this.accountDetail.set(null);
     } finally {
@@ -429,6 +437,7 @@ class IdentityAccessStore {
   async loadAccountBots(accountId: string): Promise<void> {
     const api = this.api();
     const token = ++this.accountBotsToken;
+    const transport = store.currentTransportGeneration();
     if (token === this.accountBotsToken) this.accountBotsError.set(null);
     if (!api?.listBots) {
       this.accountBots.set([]);
@@ -438,11 +447,11 @@ class IdentityAccessStore {
     }
     try {
       const page = await api.listBots(500, true);
-      if (token !== this.accountBotsToken) return;
+      if (token !== this.accountBotsToken || !this.sameTransport(transport)) return;
       this.accountBots.set(page.items.filter((bot) => bot.accountId === accountId));
       this.accountBotsLoaded.set(true);
     } catch (error) {
-      if (token !== this.accountBotsToken) return;
+      if (token !== this.accountBotsToken || !this.sameTransport(transport)) return;
       this.accountBotsError.set(failureOf(error));
       this.accountBots.set([]);
       this.accountBotsLoaded.set(true);
@@ -456,6 +465,7 @@ class IdentityAccessStore {
   async loadAccountKeys(accountId: string): Promise<void> {
     const api = this.api();
     const token = ++this.accountKeysToken;
+    const transport = store.currentTransportGeneration();
     this.accountKeysAccountId.set(accountId);
     if (!api?.listAccountKeys) {
       this.accountKeys.set([]);
@@ -467,11 +477,11 @@ class IdentityAccessStore {
     this.accountKeysError.set(null);
     try {
       const keys = await api.listAccountKeys(accountId);
-      if (token !== this.accountKeysToken) return;
+      if (token !== this.accountKeysToken || !this.sameTransport(transport)) return;
       this.accountKeys.set(keys);
       this.accountKeysLoaded.set(true);
     } catch (error) {
-      if (token !== this.accountKeysToken) return;
+      if (token !== this.accountKeysToken || !this.sameTransport(transport)) return;
       this.accountKeysError.set(failureOf(error));
       this.accountKeys.set([]);
       this.accountKeysLoaded.set(true);

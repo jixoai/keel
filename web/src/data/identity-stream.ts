@@ -75,12 +75,11 @@ class IdentityStream {
   private generation = 0;
   private attempt = 0;
   private opened = false;
-  /** The store session epoch this stream was opened under. A 401 speaks for the
-   * session that opened this connection: if a sign-in (or a teardown) has moved
-   * the epoch since, the answer describes a session nobody is in anymore and
-   * must not clear the one in force. A stream opened under the *current* epoch
-   * still reports a revoked token for the current session, so it must clear. */
-  private epoch = 0;
+  /** A transport replacement forces one full catch-up on the next successful
+   * open, even if this stream never opened on the old transport: the queued
+   * facts and the gap both belong to the projections the replacement now
+   * reads. Cleared once that open performed it. */
+  private catchUpOnOpen = false;
   private controller: AbortController | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private flushTimer: ReturnType<typeof setTimeout> | undefined;
@@ -108,9 +107,26 @@ class IdentityStream {
     this.attempt = 0;
     this.generation += 1;
     this.session += 1;
-    this.epoch = store.currentSessionEpoch();
     this.state.set("connecting");
     store.setIdentityStreamCloser(() => this.stop());
+    void this.connect(this.generation);
+  }
+
+  /** Restart on a replacement transport without ending this stream's session:
+   * abort the connection in force, keep the queued facts and the opened state,
+   * and force one full catch-up on the next successful open. The old
+   * connection is fenced by its own generation (and its own captured epoch),
+   * so a late answer from it cannot clear the session the replacement serves. */
+  restart(): void {
+    if (!this.running) return;
+    this.generation += 1;
+    this.controller?.abort();
+    this.controller = null;
+    if (this.retryTimer !== undefined) clearTimeout(this.retryTimer);
+    this.retryTimer = undefined;
+    this.attempt = 0;
+    this.catchUpOnOpen = true;
+    this.state.set("connecting");
     void this.connect(this.generation);
   }
 
@@ -129,6 +145,7 @@ class IdentityStream {
     this.pending.clear();
     this.attempt = 0;
     this.opened = false;
+    this.catchUpOnOpen = false;
     store.setIdentityStreamCloser(null);
     this.state.set("closed");
   }
@@ -151,6 +168,12 @@ class IdentityStream {
       this.stop();
       return;
     }
+    // The session this connection speaks for, captured per attempt and never
+    // shared: a newer connection (a transport restart, a reconnect) must not
+    // rewrite the epoch an older connection's held 401 is checked against. A
+    // 401 carrying this epoch still reports a revoked token for the live
+    // session; a stale one describes a session nobody holds.
+    const epoch = store.currentSessionEpoch();
     const controller = new AbortController();
     this.controller = controller;
     try {
@@ -172,13 +195,13 @@ class IdentityStream {
           // describes a session nobody holds anymore: do not clear the one in
           // force, reopen the stream under it (a revoked token for *that*
           // session still clears below, because it carries the live epoch).
-          if (this.epoch !== store.currentSessionEpoch()) {
+          if (epoch !== store.currentSessionEpoch()) {
             this.stop();
             this.sync(store.auth());
             return;
           }
           this.stop();
-          store.identityStreamUnauthorized(this.epoch);
+          store.identityStreamUnauthorized(epoch);
           return;
         }
         if (response.status === 403 || response.status === 404 || response.status === 405 || response.status === 501) {
@@ -202,11 +225,16 @@ class IdentityStream {
       }
       this.attempt = 0;
       this.state.set("open");
-      if (this.opened) {
-        // Facts are not replayed. After a dropped connection, re-read every
-        // loaded projection once so a change made during the gap cannot leave a
-        // page stale until the next unrelated mutation.
+      if (this.opened || this.catchUpOnOpen) {
+        // Facts are not replayed. After a dropped connection (or a transport
+        // replacement) re-read every loaded projection once so a change made
+        // during the gap cannot leave a page stale until the next unrelated
+        // mutation. A replacement forces this even when the stream never
+        // opened on the old transport, because its queued facts and the gap
+        // are exactly what the new transport must re-read.
         this.enqueueAll();
+        this.opened = true;
+        this.catchUpOnOpen = false;
       } else {
         this.opened = true;
       }
@@ -371,6 +399,10 @@ export const identityStream = new IdentityStream();
 // sync hook here means a login on /settings or /plugins starts the stream too,
 // and a whoami after a permission change stops it when app.read disappears.
 store.setIdentityStreamStarter(() => identityStream.sync(store.auth()));
+
+// A transport swap is not a logout: restart the connection on the replacement
+// with its queued facts intact and one catch-up on the first open.
+store.setIdentityStreamRestarter(() => identityStream.restart());
 
 /** Test alias: the next case starts from idle with no backlog. */
 export const resetIdentityStreamForTest = (): void => identityStream.reset();

@@ -999,6 +999,116 @@ test("identity stream: an all fact keeps a TeamBot draft typed while the detail 
   identityStream.stop();
 });
 
+test("identity stream: a transport replacement keeps the queue, catches up, and drops old-origin reads", async () => {
+  const oldStream = liveStream();
+  let oldStreams = 0;
+  let oldAccountCalls = 0;
+  let oldKeyCalls = 0;
+  const heldAccounts = deferred();
+  const heldKeys = deferred();
+  const oldFetch = (async (input: unknown) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/identity/events") {
+      oldStreams += 1;
+      return { ok: true, status: 200, headers: { get: () => null }, body: oldStream.body };
+    }
+    if (path === "/v1/accounts") {
+      oldAccountCalls += 1;
+      // The old origin's answer is held until after the swap.
+      await heldAccounts.promise;
+      return json(200, {
+        accounts: [
+          { accountId: "acc-old", username: "old", displayName: "旧账号", kind: "human", isSuperAdmin: false },
+        ],
+      });
+    }
+    if (path === "/v1/accounts/acc-1/keys") {
+      oldKeyCalls += 1;
+      // No catch-up re-reads this projection: only the transport guard can
+      // keep its late answer out.
+      await heldKeys.promise;
+      return json(200, {
+        keys: [{ keyId: "key-old", prefix: "keel_old", accountId: "acc-1", label: "旧密钥" }],
+      });
+    }
+    if (path === "/v1/permission-groups") return json(200, { groups: [] });
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+
+  const replacementStream = liveStream();
+  let replacementStreams = 0;
+  let replacementAccountCalls = 0;
+  const newFetch = (async (input: unknown) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/identity/events") {
+      replacementStreams += 1;
+      return { ok: true, status: 200, headers: { get: () => null }, body: replacementStream.body };
+    }
+    if (path === "/v1/accounts") {
+      replacementAccountCalls += 1;
+      return json(200, {
+        accounts: [
+          { accountId: "acc-new", username: "new", displayName: "新账号", kind: "human", isSuperAdmin: false },
+        ],
+      });
+    }
+    if (path === "/v1/auth/whoami") {
+      // The catch-up settles permissions before the projections; without this
+      // answer the accounts read would be gated off.
+      return json(200, {
+        tenantId: "t-1",
+        account: { id: "acc-1", username: "lina", displayName: "李娜", kind: "human" },
+        permissions: { "app.read": "tenant", "account.read": "tenant" },
+      });
+    }
+    if (path === "/v1/sessions") return json(200, { sessions: [] });
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+
+  setup(oldFetch, { "app.read": "tenant", "account.read": "tenant" });
+  // The accounts index is a loaded projection, and its first read is held on
+  // the old origin. The key metadata read is held too; the catch-up will not
+  // repeat it, so only the transport guard can fence its answer.
+  identityAccess.ensureIndexes();
+  const heldKeyRead = identityAccess.loadAccountKeys("acc-1");
+  await waitFor(() => oldAccountCalls === 1 && oldKeyCalls === 1, "old-origin reads in flight");
+
+  identityStream.sync("ok");
+  await waitFor(() => identityStream.state() === "open" && oldStreams === 1, "old stream open");
+
+  // A fact is queued (parsed, still inside its coalescing window) when the
+  // host swaps the transport under the stream.
+  const seen = identityStream.lastEventAt();
+  oldStream.push(frame("accounts"));
+  await waitFor(() => identityStream.lastEventAt() !== seen, "fact queued");
+  store.installChatTransport({ fetch: newFetch });
+
+  // The replacement's first open performs one catch-up read of the loaded
+  // projection; the queued fact coalesces into it rather than doubling it.
+  await waitFor(
+    () => replacementStreams === 1 && identityStream.state() === "open",
+    "replacement stream open",
+  );
+  await waitFor(() => replacementAccountCalls === 1, "catch-up account read");
+  await sleep(150);
+  expect(replacementAccountCalls).toBe(1);
+  expect(identityAccess.accounts().map((row) => row.accountId)).toEqual(["acc-new"]);
+
+  // The old origin's held answers land after the swap. They belong to the
+  // replaced transport: they must not overwrite the replacement's rows or
+  // repopulate a projection the catch-up did not re-read.
+  heldAccounts.release();
+  heldKeys.release();
+  await heldKeyRead;
+  await sleep(150);
+  expect(identityAccess.accounts().map((row) => row.accountId)).toEqual(["acc-new"]);
+  expect(identityAccess.accountKeys()).toEqual([]);
+  expect(oldAccountCalls).toBeGreaterThanOrEqual(1);
+  expect(oldKeyCalls).toBe(1);
+
+  identityStream.stop();
+});
+
 test("identity stream: an all fact during the initial session read queues one trailing read", async () => {
   const stream = liveStream();
   let sessionCalls = 0;

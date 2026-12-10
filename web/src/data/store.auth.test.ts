@@ -126,6 +126,75 @@ test("session expiry: a 401 returns to the gate with a reason, not a blank list"
   expect(store.authNotice()).toContain("会话已过期");
 });
 
+test("sessions: a stale 401 from the previous account cannot gate a replacement login", async () => {
+  const held401 = deferred();
+  let sessionCalls = 0;
+  let whoamiCalls = 0;
+  const fetchImpl: FetchLike = async (input, init) => {
+    const path = String(input).split("?")[0];
+    const method = (init?.method ?? "GET").toUpperCase();
+    switch (`${method} ${path}`) {
+      case "GET /v1/sessions":
+        sessionCalls += 1;
+        if (sessionCalls === 1) {
+          // Account A's read is held; it answers 401 only after B signs in.
+          await held401.promise;
+          return json(401, { error: "authentication required", code: "invalid_session" });
+        }
+        return json(200, { sessions: [] });
+      case "GET /v1/auth/whoami":
+        whoamiCalls += 1;
+        return json(200, {
+          tenantId: "t-1",
+          account: { id: "acc-b", username: "admin", displayName: "管理员", kind: "human" },
+          permissions: { "session.read": "own" },
+        });
+      case "POST /v1/auth/login":
+        return json(200, {
+          authenticated: true,
+          mode: "required",
+          token: "keel_sess_b",
+          tenantId: "t-1",
+          account: { id: "acc-b", username: "admin", displayName: "管理员", isSuperAdmin: false },
+        });
+      case "GET /v1/capabilities":
+        return json(200, { features: {} });
+      default:
+        return json(404, { error: "not found" });
+    }
+  };
+  const client = new KeelHttp("", fetchImpl);
+  store.useHTTPForTest(client);
+  store.resetAuthForTest();
+  store.auth.set("ok");
+
+  // Account A's session-list read is in flight and held.
+  const stale = store.refreshSessions();
+  await waitFor(() => sessionCalls === 1, "account A session read in flight");
+
+  // Account B signs in. Its first list read must be a fresh request, not A's
+  // held promise: finishSignIn invalidates the previous session's read.
+  const signing = store.login("admin", "b-password");
+  await waitFor(() => whoamiCalls === 1 && store.identity()?.accountId === "acc-b", "B identity loaded");
+  await sleep(60);
+
+  // A's 401 lands while B is signed in. It belongs to the ended session: it
+  // must not gate B, clear the bearer or its permissions.
+  held401.release();
+  await stale;
+  expect(await signing).toBe(true);
+  await sleep(80);
+
+  expect(store.auth()).toBe("ok");
+  expect(store.identity()?.accountId).toBe("acc-b");
+  expect(client.token()).toBe("keel_sess_b");
+  expect(can("session.read")).toBe(true);
+  expect(store.authNotice()).toBe(null);
+  expect(store.sessionsLoading()).toBe(false);
+  // B's list was read by its own request, not coalesced with A's held read.
+  expect(sessionCalls).toBe(2);
+});
+
 test("plugins: a plugin read held across a logout does not wedge the next account", async () => {
   prepare();
   const held = deferred();
