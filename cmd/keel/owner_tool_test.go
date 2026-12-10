@@ -1153,6 +1153,75 @@ func TestOwnerToolUpdateBotRechecksAuthorityBeforeGrantWrite(t *testing.T) {
 	}
 }
 
+// P1 regression: the live re-check inside the revocation window is a public
+// update_bot path, so it MUST return the same typed owner envelope as every
+// other refusal (code/message/hint/next_action), not a bare ErrorResult.
+//
+// Exact sequence: while the caller still holds both keys, an admin-created Bot
+// is granted file.read+file.write; then the caller's file.write is revoked in
+// the window between resolution and the grant write; then update_bot asks for
+// the same file.read+file.write set. Resolution passes, the re-check refuses
+// file.write, and nothing is written.
+func TestOwnerToolRecheckGrantHoldingsRefusalIsTyped(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackend(t)
+	botID := createBotForTest(t, backend, ctx,
+		`{"name":"Revocation Window","botId":"revocation-window","tools":["read","write"],"permissions":["file.read","file.write"]}`)
+	groupID := access.BuiltinGroupID(tenant, "tenant-admin")
+
+	var hookErr error
+	backend.beforeGrantWrite = func() {
+		// Revoke exactly one key: the caller keeps every other grant, so a
+		// denial can only come from the re-check's per-key holding test.
+		hookErr = backend.store.RemovePermissionGroupGrant(context.Background(), tenant, groupID,
+			access.KeyFileWrite, string(access.ScopeTenant))
+	}
+	result, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+		`{"botId":"`+botID+`","permissions":["file.read","file.write"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hookErr != nil {
+		t.Fatalf("revocation hook: %v", hookErr)
+	}
+	if result.IsError == nil || !*result.IsError {
+		t.Fatal("a caller whose file.write was revoked in the window was allowed to persist")
+	}
+	problem := decodeOwnerError(t, result.StructuredContent)
+	if problem["code"] != toolsurface.CodePermissionDenied {
+		t.Fatalf("code = %v, want permission_denied", problem["code"])
+	}
+	if problem["permission"] != access.KeyFileWrite {
+		t.Fatalf("permission = %v, want %s", problem["permission"], access.KeyFileWrite)
+	}
+	hint := ownerString(t, problem, "hint")
+	if !containsAll(hint, access.KeyFileWrite, "list_permissions", "grant") {
+		t.Fatalf("re-check refusal hint does not name the missing key and the repair:\n%s", hint)
+	}
+	next := ownerMap(t, problem, "next_action")
+	if next["tool"] != toolsurface.Owner || next["action"] != toolsurface.ActionListPermissions {
+		t.Fatalf("next_action = %+v, want owner.list_permissions", next)
+	}
+	example := ownerMap(t, next, "example")
+	if example["held"] != true {
+		t.Fatalf("next_action example = %+v, want held:true", example)
+	}
+	// The refused write must not have changed the Bot's grants.
+	record, err := backend.store.GetBot(ctx, tenant, botID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := backend.store.GetProfile(ctx, tenant, record.ProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	grants := grantKeyMap(t, backend, ctx, tenant, profile.AccountID)
+	for _, key := range []string{access.KeyFileRead, access.KeyFileWrite} {
+		if _, held := grants[key]; !held {
+			t.Fatalf("refused update changed grants: %v, missing %s", grants, key)
+		}
+	}
+}
+
 // P1: a rejected update (incoherent resulting Harness) must not have written
 // any grant. The exact review reproduction: permissions ["file.read"] on a Bot
 // that still declares write.

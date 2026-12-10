@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/toolsurface"
@@ -401,6 +402,31 @@ func TestOwnerToolEveryErrorPathCarriesHint(t *testing.T) {
 				return "an unconfigured backend is not_wired", result.StructuredContent
 			},
 			want: toolsurface.CodeNotWired,
+		},
+		{
+			// The live re-check between resolution and the grant write is a
+			// public update_bot path; its refusal must carry the same hint as
+			// every other owner error, never a bare ErrorResult.
+			name: "recheck_denial_inside_revocation_window",
+			run: func(t *testing.T, backend *ownerToolBackend, ctx context.Context) (string, any) {
+				tenant := tenantOf(t, backend, ctx)
+				botID := createBotForTest(t, backend, ctx,
+					`{"name":"Window","botId":"window","tools":["read","write"],"permissions":["file.read","file.write"]}`)
+				groupID := access.BuiltinGroupID(tenant, "tenant-admin")
+				backend.beforeGrantWrite = func() {
+					if err := backend.store.RemovePermissionGroupGrant(context.Background(), tenant,
+						groupID, access.KeyFileWrite, string(access.ScopeTenant)); err != nil {
+						t.Errorf("revoke file.write: %v", err)
+					}
+				}
+				result, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+					`{"botId":"`+botID+`","permissions":["file.read","file.write"]}`))
+				if err != nil {
+					t.Fatal(err)
+				}
+				return "the re-check refuses a key revoked mid-flight", result.StructuredContent
+			},
+			want: toolsurface.CodePermissionDenied,
 		},
 		{
 			name: "run_scope_missing",

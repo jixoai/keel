@@ -1553,22 +1553,26 @@ func (b *ownerToolBackend) recheckGrantHoldings(ctx context.Context, principal a
 	}
 	effective, err := b.bridge.Effective(ctx, principal)
 	if err != nil {
-		result, _ := toolsurface.ErrorResult(toolsurface.CodeBackendFailed, toolsurface.Owner,
-			"read caller effective grants: "+err.Error(), nil)
-		return result, false
+		return ownerRefusalResult(toolsurface.CodeBackendFailed,
+			"read caller effective grants: "+err.Error(), nil), false
 	}
 	for _, grant := range grants {
 		if _, held := effective.ScopeOf(grant.Key); !held {
-			result, _ := toolsurface.ErrorResult(toolsurface.CodePermissionDenied, toolsurface.Owner,
+			return ownerRefusalResult(toolsurface.CodePermissionDenied,
 				fmt.Sprintf("cannot grant %s: the caller does not hold it", grant.Key),
-				map[string]any{"permission": grant.Key})
-			return result, false
+				map[string]any{"permission": grant.Key}), false
 		}
 	}
 	if err := b.bridge.CanGrant(ctx, principal, grants); err != nil {
-		result, _ := toolsurface.ErrorResult(toolsurface.CodePermissionDenied, toolsurface.Owner,
-			"cannot grant the requested permissions: "+err.Error(), nil)
-		return result, false
+		// CanGrant is the second live read; extract the rejected key so the
+		// refusal still names it when the two reads raced a revocation.
+		extra := map[string]any(nil)
+		var rejection *access.GrantRejection
+		if errors.As(err, &rejection) {
+			extra = map[string]any{"permission": rejection.Key, "reason": string(rejection.Reason)}
+		}
+		return ownerRefusalResult(toolsurface.CodePermissionDenied,
+			"cannot grant the requested permissions: "+err.Error(), extra), false
 	}
 	return agentcore.AgentToolResult{}, true
 }
