@@ -43,9 +43,9 @@ func TestSQLiteProbeReadyReportsStates(t *testing.T) {
 		if report.Err != nil {
 			t.Fatalf("healthy report carries err %v", report.Err)
 		}
-		if report.Durations.Ping <= 0 || report.Durations.Schema <= 0 || report.Durations.Migration <= 0 {
-			t.Fatalf("durations = %+v, want ping, schema and migration timed", report.Durations)
-		}
+		// Presence in Measured is the contract. A step shorter than the
+		// monotonic clock's resolution can read as exactly 0 (observed on
+		// Windows), so a >0 assertion would be testing the clock, not the probe.
 		for _, step := range []ReadyStep{ReadyStepPing, ReadyStepSchema, ReadyStepMigration, ReadyStepTotal} {
 			if _, ok := report.DurationOf(step); !ok {
 				t.Fatalf("step %q not measured: %v", step, report.Measured)
