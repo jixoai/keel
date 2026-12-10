@@ -1268,6 +1268,15 @@ class KeelStore {
     // The epoch is the store's, not this client's: a transport swap installs a
     // new client while the old one's handler (and requests) may still be live.
     http.setSessionEpoch(() => this.sessionEpoch);
+    // A credential exchange advances the epoch before the new bearer is
+    // installed (http.ts `beginSignIn`), so an old request's 401 that lands
+    // while login()/changePassword() is still in flight cannot match the live
+    // epoch. Trade-off: a failed credential exchange has already moved the
+    // epoch, so stale 401s during that attempt are ignored — the form owns the
+    // answer then, and the previous bearer was dropped when it began.
+    http.setSignInStart(() => {
+      this.sessionEpoch += 1;
+    });
     http.onUnauthorized((error, _path, epoch) => {
       if (error.status !== 401) return;
       // A 401 belongs to the session the rejected request was sent under. The
@@ -3015,12 +3024,21 @@ class KeelStore {
    * embedded NSH view is its own engine. */
   installChatTransport(options: { baseUrl?: string; fetch?: FetchLike } = {}): void {
     this.detectToken += 1;
+    // The running stream speaks for the transport it was opened on (its fetch
+    // and its bearer). A replaced transport cannot answer for it, and its late
+    // 401 is stale by construction: close it here and let the next whoami on
+    // the new transport start a fresh one.
+    this.identityStreamCloser?.();
     const http = new KeelHttp(options.baseUrl ?? apiBase(), options.fetch);
     this.probeClient = http;
     this.http = http;
     this.client = http;
     this.mode.set("http");
     this.installUnauthorized(http);
+    // Resume the invalidation stream on the replacement transport when a
+    // signed-in session already holds app.read; sync stops at the gate when it
+    // does not, so an anonymous install stays quiet.
+    this.identityStreamStarter?.();
     void this.refreshSessions();
   }
 
@@ -3154,10 +3172,25 @@ class KeelStore {
     if (!this.sessionClearers.includes(clearer)) this.sessionClearers.push(clearer);
   }
 
+  /** The session epoch every client compares against. The store owns it so it
+   * spans transport replacements; the identity stream captures it when it opens
+   * and reports its own 401 against that captured value. */
+  currentSessionEpoch(): number {
+    return this.sessionEpoch;
+  }
+
   /** The invalidation stream answers a 401 outside KeelHttp's request path
    * (it streams a body), so it reports the expired session here: close every
-   * local trace and return to the login gate, exactly like a 401 from a route. */
-  identityStreamUnauthorized(): void {
+   * local trace and return to the login gate, exactly like a 401 from a route.
+   *
+   * `epoch` is the session the stream was opened under. A 401 from a stream
+   * whose epoch has since been superseded (an account switch, a transport
+   * replacement that advanced the session, or a logout) describes a session
+   * nobody holds anymore: it must be a no-op, or a held old stream would clear
+   * the replacement session. A stream opened under the live epoch still clears
+   * — that is the current session's own token being revoked. */
+  identityStreamUnauthorized(epoch: number): void {
+    if (epoch !== this.sessionEpoch) return;
     if (this.auth() === "unknown") return;
     this.clearSessionState();
     this.auth.set("required");

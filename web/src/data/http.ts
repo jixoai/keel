@@ -1004,6 +1004,11 @@ export class KeelHttp implements SettingsApi, BoardApi {
    * the per-session authority across every client the store ever used. A request
    * captures it at send time; a 401 compares it with the live epoch. */
   private sessionEpoch: (() => number) | null = null;
+  /** The owning store's "a new sign-in is beginning" hook. It advances the
+   * store epoch *before* a new bearer is installed, so an old request's 401
+   * that arrives while login() is still in flight can never match the live
+   * epoch and clear the token the answer is about to carry. */
+  private signInStart: (() => void) | null = null;
   /** Called on a 401 that means "the session is no longer valid" (an expired,
    * revoked or disabled session). The store turns that into the login gate; a
    * failed login attempt is not routed here. `generation` is the session the
@@ -1044,6 +1049,24 @@ export class KeelHttp implements SettingsApi, BoardApi {
    * generation never moved. */
   setSessionEpoch(reader: (() => number) | null): void {
     this.sessionEpoch = reader;
+  }
+
+  /** Install the store's sign-in boundary. login()/changePassword() call it
+   * before they touch this client's bearer, so the epoch moves in the same
+   * synchronous step that starts the transition: no request sent under the
+   * old session can be answered and matched against the new one. */
+  setSignInStart(start: (() => void) | null): void {
+    this.signInStart = start;
+  }
+
+  /** A credential exchange is beginning. The store epoch advances before
+   * anything is sent, so the whole transition is fenced from its first
+   * synchronous instruction. `dropBearer` is true for a fresh login (a stale
+   * bearer must not shadow the answer) and false for a password change, which
+   * must still authenticate the request with the current bearer. */
+  private beginSignIn(dropBearer: boolean): void {
+    if (dropBearer) this.clearAuth();
+    this.signInStart?.();
   }
 
   /** The session epoch in force: the store's when one is installed, else this
@@ -1175,7 +1198,10 @@ export class KeelHttp implements SettingsApi, BoardApi {
    * wrong password (the server does not say which). */
   async login(username: string, password: string): Promise<AuthSessionView> {
     // A login starts a fresh credential; a stale bearer must not shadow it.
-    this.clearAuth();
+    // beginSignIn also advances the store's session epoch *before* anything is
+    // sent, so an old in-flight 401 cannot match the new session (see
+    // setSignInStart).
+    this.beginSignIn(true);
     const response = await this.request("/v1/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1203,6 +1229,11 @@ export class KeelHttp implements SettingsApi, BoardApi {
   /** Change the password; the server revokes every old session and answers the
    * fresh bearer. */
   async changePassword(currentPassword: string, newPassword: string): Promise<AuthSessionView> {
+    // The server revokes every old session and answers the fresh bearer; the
+    // transition is fenced from its first synchronous instruction so an old
+    // request's 401 cannot land against the new token. The current bearer is
+    // kept: this request authenticates the change with it.
+    this.beginSignIn(false);
     const response = await this.request("/v1/auth/password", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

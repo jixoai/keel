@@ -22,6 +22,17 @@ const deferred = (): { promise: Promise<void>; release: () => void } => {
   return { promise, release };
 };
 
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+const waitFor = async (predicate: () => boolean, what: string, timeoutMs = 2000): Promise<void> => {
+  const start = Date.now();
+  for (;;) {
+    if (predicate()) return;
+    if (Date.now() - start > timeoutMs) throw new Error(`timed out waiting for ${what}`);
+    await sleep(5);
+  }
+};
+
 const fetchImpl: FetchLike = async (input, init) => {
   const path = String(input).split("?")[0];
   const method = (init?.method ?? "GET").toUpperCase();
@@ -137,4 +148,74 @@ test("plugins: a plugin read held across a logout does not wedge the next accoun
   await store.loadPlugins();
   expect(pluginCalls).toBe(2);
   expect(store.pluginsLoading()).toBe(false);
+});
+
+test("login: an old request's 401 released while sign-in is in flight cannot clear B", async () => {
+  const old401 = deferred();
+  const loginGate = deferred();
+  let oldSent = false;
+  let loginCalls = 0;
+  let clears = 0;
+  const fetchImpl: FetchLike = async (input, init) => {
+    const path = String(input).split("?")[0];
+    const method = (init?.method ?? "GET").toUpperCase();
+    switch (`${method} ${path}`) {
+      case "POST /v1/auth/login":
+        loginCalls += 1;
+        await loginGate.promise;
+        return json(200, {
+          authenticated: true,
+          mode: "required",
+          token: "keel_sess_b",
+          tenantId: "t-1",
+          account: { id: "acc-b", username: "admin", displayName: "管理员", isSuperAdmin: false },
+        });
+      case "GET /v1/plugins":
+        oldSent = true;
+        await old401.promise;
+        return json(401, { error: "invalid session", code: "invalid_session" });
+      case "GET /v1/auth/whoami":
+        return json(200, {
+          tenantId: "t-1",
+          account: { id: "acc-b", username: "admin", displayName: "管理员", kind: "human" },
+          permissions: { "session.read": "own" },
+        });
+      case "GET /v1/capabilities":
+        return json(200, { features: {} });
+      case "GET /v1/sessions":
+        return json(200, { sessions: [] });
+      default:
+        return json(404, { error: "not found" });
+    }
+  };
+  const client = new KeelHttp("", fetchImpl);
+  store.useHTTPForTest(client);
+  store.resetAuthForTest();
+  store.auth.set("ok");
+  store.registerSessionClearer(() => {
+    clears += 1;
+  });
+
+  // The session being replaced has a request in flight; its 401 is held.
+  const late = client.request("/v1/plugins").catch((error) => error);
+  await waitFor(() => oldSent, "old request in flight");
+
+  // B's sign-in begins; its answer is held so the 401 lands mid-transition.
+  const signing = store.login("admin", "correct-password-123");
+  await waitFor(() => loginCalls === 1, "login in flight");
+
+  // Releasing the old 401 here must not run a 401-driven teardown: the epoch
+  // already moved when the sign-in began.
+  old401.release();
+  await sleep(40);
+  expect(clears).toBe(0);
+  expect(store.auth()).toBe("ok");
+  expect(store.authNotice()).toBe(null);
+
+  loginGate.release();
+  expect(await signing).toBe(true);
+  expect(store.auth()).toBe("ok");
+  expect(store.identity()?.accountId).toBe("acc-b");
+  expect(client.token()).toBe("keel_sess_b");
+  await late;
 });

@@ -7,7 +7,7 @@
 // reconnect with the old cookie) while returning to the login gate.
 import { expect, test } from "nsh/test";
 import { botAccess } from "./bots";
-import { KeelApiError, KeelHttp, type FetchLike } from "./http";
+import { KeelApiError, KeelHttp, currentSessionToken, type FetchLike } from "./http";
 import { identityAccess } from "./identity-access";
 import { identityStream, resetIdentityStreamForTest } from "./identity-stream";
 import { can, setEffectivePermissions } from "./permissions";
@@ -444,6 +444,133 @@ test("identity stream: a 401 on a replaced transport does not log out the new se
   expect(store.auth()).toBe("ok");
   expect(store.identity()?.accountId).toBe("acc-b");
   expect(store.authNotice()).toBe(null);
+});
+
+test("identity stream: a 401 held across a replaced transport cannot clear the new session", async () => {
+  const held = deferred();
+  let oldStreams = 0;
+  // The old transport's stream: its 401 is held until the case releases it.
+  const oldFetch = (async (input: unknown) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/identity/events") {
+      oldStreams += 1;
+      await held.promise;
+      return { ok: false, status: 401, headers: { get: () => null }, body: null };
+    }
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+  // The replacement transport: a live service where account B signs in.
+  const replacement = liveStream();
+  let replacementStreams = 0;
+  const newFetch = (async (input: unknown) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/identity/events") {
+      replacementStreams += 1;
+      return { ok: true, status: 200, headers: { get: () => null }, body: replacement.body };
+    }
+    if (path === "/v1/auth/login") {
+      return json(200, {
+        authenticated: true,
+        mode: "required",
+        token: "keel_sess_b",
+        tenantId: "t-1",
+        account: { id: "acc-b", username: "admin", displayName: "管理员", isSuperAdmin: false },
+      });
+    }
+    if (path === "/v1/auth/whoami") {
+      return json(200, {
+        tenantId: "t-1",
+        account: { id: "acc-b", username: "admin", displayName: "管理员", kind: "human" },
+        permissions: { "app.read": "tenant" },
+      });
+    }
+    if (path === "/v1/capabilities") return json(200, { features: {} });
+    if (path === "/v1/sessions") return json(200, { sessions: [] });
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+
+  setup(oldFetch, { "app.read": "tenant" });
+  identityStream.sync("ok");
+  await waitFor(() => oldStreams === 1, "account A stream request held");
+
+  // Account B signs in through a replacement transport: the store epoch
+  // advances, and the transport replacement closed the old stream.
+  store.installChatTransport({ fetch: newFetch });
+  expect(await store.login("admin", "b-password")).toBe(true);
+  expect(store.auth()).toBe("ok");
+  expect(store.identity()?.accountId).toBe("acc-b");
+  expect(replacementStreams).toBe(1); // the stream resumed on the new transport
+
+  // The old transport answers its held 401 only now. It describes the session
+  // that was replaced; B must keep both the stage and the bearer.
+  held.release();
+  await sleep(150);
+
+  expect(store.auth()).toBe("ok");
+  expect(store.identity()?.accountId).toBe("acc-b");
+  expect(store.authNotice()).toBe(null);
+  expect(currentSessionToken()).toBe("keel_sess_b");
+  expect(oldStreams).toBe(1);
+
+  identityStream.stop();
+});
+
+test("identity stream: a 401 held across a same-transport sign-in is fenced by the epoch", async () => {
+  const held = deferred();
+  let streamRequests = 0;
+  const fetchImpl = (async (input: unknown) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/identity/events") {
+      streamRequests += 1;
+      if (streamRequests === 1) {
+        await held.promise;
+        return { ok: false, status: 401, headers: { get: () => null }, body: null };
+      }
+      return { ok: true, status: 200, headers: { get: () => null }, body: liveStream().body };
+    }
+    if (path === "/v1/auth/login") {
+      return json(200, {
+        authenticated: true,
+        mode: "required",
+        token: "keel_sess_b",
+        tenantId: "t-1",
+        account: { id: "acc-b", username: "admin", displayName: "管理员", isSuperAdmin: false },
+      });
+    }
+    if (path === "/v1/auth/whoami") {
+      return json(200, {
+        tenantId: "t-1",
+        account: { id: "acc-b", username: "admin", displayName: "管理员", kind: "human" },
+        permissions: { "app.read": "tenant" },
+      });
+    }
+    if (path === "/v1/capabilities") return json(200, { features: {} });
+    if (path === "/v1/sessions") return json(200, { sessions: [] });
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+
+  setup(fetchImpl, { "app.read": "tenant" });
+  identityStream.sync("ok");
+  await waitFor(() => streamRequests === 1 && identityStream.state() === "connecting", "stream request held");
+
+  // B signs in on the same transport: the epoch advances while the old
+  // connection is still open (nothing closed it).
+  expect(await store.login("admin", "b-password")).toBe(true);
+  expect(store.auth()).toBe("ok");
+
+  // The 401 belongs to the superseded session: it must not clear B, and the
+  // stream reopens under the live epoch so a revoked token for *that* session
+  // still clears (the existing 401 case).
+  held.release();
+  await waitFor(() => streamRequests === 2, "stream reopened under B");
+  await sleep(120);
+
+  expect(store.auth()).toBe("ok");
+  expect(store.identity()?.accountId).toBe("acc-b");
+  expect(store.authNotice()).toBe(null);
+  expect(currentSessionToken()).toBe("keel_sess_b");
+
+  identityStream.stop();
 });
 
 test("identity stream: logout closes the transport before the next account", async () => {

@@ -11,6 +11,9 @@
 //     the server refuses the route with 403 otherwise, and a 403 stops it;
 //   - logout, a 401 or an account switch closes it (the store owns the session
 //     and calls the closer installed here), so an old cookie is never replayed;
+//   - a 401 is fenced by the session epoch the connection opened under: a
+//     held answer from a replaced session cannot clear the one in force, while
+//     a 401 carrying the live epoch (this session's token revoked) still does;
 //   - a dropped connection reconnects with bounded exponential backoff.
 //
 // Frames for the same kind are coalesced in one short window: a burst of
@@ -72,6 +75,12 @@ class IdentityStream {
   private generation = 0;
   private attempt = 0;
   private opened = false;
+  /** The store session epoch this stream was opened under. A 401 speaks for the
+   * session that opened this connection: if a sign-in (or a teardown) has moved
+   * the epoch since, the answer describes a session nobody is in anymore and
+   * must not clear the one in force. A stream opened under the *current* epoch
+   * still reports a revoked token for the current session, so it must clear. */
+  private epoch = 0;
   private controller: AbortController | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private flushTimer: ReturnType<typeof setTimeout> | undefined;
@@ -99,6 +108,7 @@ class IdentityStream {
     this.attempt = 0;
     this.generation += 1;
     this.session += 1;
+    this.epoch = store.currentSessionEpoch();
     this.state.set("connecting");
     store.setIdentityStreamCloser(() => this.stop());
     void this.connect(this.generation);
@@ -157,8 +167,18 @@ class IdentityStream {
         // A dead session is not retryable: close first, then let the store show
         // the login gate. A missing key/route is a deployment fact, not a blip.
         if (response.status === 401) {
+          // The connection speaks for the session it was opened under. If a
+          // sign-in (or a teardown) has moved the store epoch since, this 401
+          // describes a session nobody holds anymore: do not clear the one in
+          // force, reopen the stream under it (a revoked token for *that*
+          // session still clears below, because it carries the live epoch).
+          if (this.epoch !== store.currentSessionEpoch()) {
+            this.stop();
+            this.sync(store.auth());
+            return;
+          }
           this.stop();
-          store.identityStreamUnauthorized();
+          store.identityStreamUnauthorized(this.epoch);
           return;
         }
         if (response.status === 403 || response.status === 404 || response.status === 405 || response.status === 501) {
