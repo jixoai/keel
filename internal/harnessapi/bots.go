@@ -84,6 +84,30 @@ func validateHarnessPermissions(permissions []string) error {
 	return nil
 }
 
+// validateHarnessCoherence applies the shared tool↔permission rule (change
+// keel-bot-grant-coherence, T6): a declared tool whose required key the
+// Harness narrowing does not hold would be visible but unusable. The same
+// helper backs the owner tool, so every creation/repair surface refuses the
+// same way. A POST that omits the Harness keeps today's shape (an empty Harness
+// is an empty surface, not a coherence error); a PATCH validates the merged
+// stored document, so repairing a legacy incoherent Bot requires fixing or
+// clearing its Harness.
+func validateHarnessCoherence(harness botteam.Harness) error {
+	unusable, missing, err := botteam.CheckToolPermissionCoherence(harness.Tools, harness.Context.Permissions)
+	if err != nil {
+		return err
+	}
+	if len(unusable) == 0 {
+		return nil
+	}
+	return &botteam.ValidationError{Errors: []botteam.FieldError{{
+		Field: "harness.context.permissions",
+		Code:  botteam.CodeIncoherentHarness,
+		Message: fmt.Sprintf("tools %s require permissions the Bot does not hold: %s",
+			strings.Join(unusable, ", "), strings.Join(missing, ", ")),
+	}}}
+}
+
 // validateHarnessTools refuses a tool id the deployment does not serve. The
 // Harness is an effective whitelist (registry ∩ whitelist), so an entry the
 // registry cannot honour would silently disappear at run time; the save is the
@@ -328,6 +352,10 @@ func (s *Server) createBot(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := validateHarnessPermissions(domain.Harness.Context.Permissions); err != nil {
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	if err := validateHarnessCoherence(domain.Harness); err != nil {
+		writeValidationError(w, err)
 		return
 	}
 	if inlineIdentity {
@@ -587,6 +615,10 @@ func (s *Server) updateBot(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := validateHarnessPermissions(domain.Harness.Context.Permissions); err != nil {
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	if err := validateHarnessCoherence(domain.Harness); err != nil {
+		writeValidationError(w, err)
 		return
 	}
 	var newOwner, oldOwner uuid.UUID

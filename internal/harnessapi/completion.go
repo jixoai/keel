@@ -64,7 +64,92 @@ type SessionTaskView struct {
 
 func (s *Server) completionRoutes() {
 	s.mux.HandleFunc("GET /v1/sessions/{id}/files", s.listSessionFiles)
+	// The content read (issue #132, T4): the same session.read gate the manifest
+	// list uses, returning the manifest's own bytes so a caller can retrieve a
+	// sub-agent's artifact by {sessionId, path}. The returned hash is the
+	// manifest hash for that path, never a recomputed one.
+	s.mux.HandleFunc("GET /v1/sessions/{id}/files/{path...}", s.readSessionFile)
 	s.mux.HandleFunc("GET /v1/sessions/{id}/tasks", s.listSessionTasks)
+}
+
+// readSessionFile answers one bounded page of a session file's content. The path
+// must resolve inside the session's manifest (a traversal/absolute path or an
+// oversized request is a typed 400; a missing path is 404). The hash echoed is
+// the manifest's, so a caller comparing it against a recorded reference sees the
+// truth.
+func (s *Server) readSessionFile(w http.ResponseWriter, r *http.Request) {
+	tenantID, ok := tenantFrom(w, r)
+	if !ok {
+		return
+	}
+	sessionID, ok := sessionFrom(w, r)
+	if !ok {
+		return
+	}
+	if s.cfg.FilePreview == nil {
+		notWired(w, "the session file reader is not wired in this deployment")
+		return
+	}
+	if !s.requireSession(w, r, tenantID, sessionID) {
+		return
+	}
+	rawPath := strings.TrimSpace(r.PathValue("path"))
+	if rawPath == "" {
+		writeErr(w, http.StatusBadRequest, errors.New("path is required"))
+		return
+	}
+	// The wildcard captures an arbitrary remainder, so the request shape is
+	// checked here before NormalizePath gets to clean it: a leading slash
+	// (absolute path), a trailing slash or a doubled slash names no file and is
+	// a client error, never an alias for a different manifest key.
+	for _, segment := range strings.Split(rawPath, "/") {
+		if segment == "" {
+			writeErr(w, http.StatusBadRequest, errors.New("path must be a relative file path with no empty segments"))
+			return
+		}
+	}
+	if strings.HasPrefix(rawPath, `\`) {
+		writeErr(w, http.StatusBadRequest, errors.New("path must be relative"))
+		return
+	}
+	offset, err := queryInt(r, "offset", 0, 0, 1<<20)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	limit, err := queryInt(r, "limit", fileplugin.DefaultReadLines, 1, fileplugin.MaxReadLines)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	result, err := s.cfg.FilePreview.ReadEntry(r.Context(),
+		fileplugin.Scope{TenantID: tenantID, SessionID: sessionID}, rawPath, offset, limit)
+	if err != nil {
+		if code := fileplugin.CodeOf(err); code == fileplugin.CodeNotFound {
+			writeErr(w, http.StatusNotFound, err)
+			return
+		}
+		if code := fileplugin.CodeOf(err); code == fileplugin.CodeInvalid {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"sessionId":     sessionID.String(),
+		"path":          result.Path,
+		"hash":          result.Hash,
+		"size":          result.Size,
+		"seq":           result.Seq,
+		"offset":        result.Offset,
+		"limit":         result.Limit,
+		"totalLines":    result.TotalLines,
+		"returnedLines": result.ReturnedLines,
+		"nextOffset":    result.NextOffset,
+		"truncated":     result.Truncated,
+		"content":       result.Content,
+	})
 }
 
 func (s *Server) listSessionFiles(w http.ResponseWriter, r *http.Request) {

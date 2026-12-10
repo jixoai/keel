@@ -128,11 +128,17 @@ var toolPermissionCatalog = []ToolPermission{
 	// through it also creates a permission subject (account, Role, Profile and
 	// direct grants), so the gate is account.permission.grant rather than the
 	// weaker bot.create used when an existing Profile is supplied. Listing is a
-	// read.
+	// read; listing the permission catalog is permission.read (the directory
+	// read, not an authority change).
 	{Tool: Owner, Action: ActionCreateBot, Key: access.KeyAccountPermissionGrant},
+	{Tool: Owner, Action: ActionUpdateBot, Key: access.KeyBotManage},
+	{Tool: Owner, Action: ActionArchiveBot, Key: access.KeyBotManage},
 	{Tool: Owner, Action: ActionCreateTeam, Key: access.KeyTeamBotManage},
+	{Tool: Owner, Action: ActionUpdateTeam, Key: access.KeyTeamBotManage},
+	{Tool: Owner, Action: ActionArchiveTeam, Key: access.KeyTeamBotManage},
 	{Tool: Owner, Action: ActionListBots, Key: access.KeyBotRead},
 	{Tool: Owner, Action: ActionListTeams, Key: access.KeyTeamBotRead},
+	{Tool: Owner, Action: ActionListPermissions, Key: access.KeyPermissionRead},
 
 	{Tool: ImageGenerate, Key: access.KeyMediaInvoke},
 	{Tool: VideoGenerate, Key: access.KeyMediaInvoke},

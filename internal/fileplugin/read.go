@@ -14,6 +14,10 @@ const (
 	MaxReadLines     = 2000
 	DefaultReadBytes = 256 << 10
 	maxLineBytes     = 1 << 20
+	// maxReadPathBytes bounds a model-supplied path. The ceiling is generous for
+	// a real workspace path but small enough that a pathological path is a
+	// client error, never an unbounded key.
+	maxReadPathBytes = 1024
 )
 
 type linePage struct {

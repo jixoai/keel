@@ -233,6 +233,91 @@ func TestNotifyListCrossSessionAlsoNeedsSessionRead(t *testing.T) {
 	}
 }
 
+func TestReadCrossSessionAlsoNeedsSessionRead(t *testing.T) {
+	other := uuid.MustParse("44444444-4444-4444-4444-444444444444")
+	fake := &fakeAccess{principal: access.Principal{TenantID: testTenant, AccountID: testAccount}}
+	auth := newTestAuthorizer(t, fake)
+	if err := auth.AuthorizeToolCall(context.Background(), testScope,
+		call("read", `{"path":"artifacts/a.html","sessionId":"`+other.String()+`"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if len(fake.authorized) != 2 {
+		t.Fatalf("authorize calls = %d, want 2: %+v", len(fake.authorized), fake.authorized)
+	}
+	// file.read still applies to the ambient session: a coarse tenant-level
+	// grant is not turned into an unauthenticated cross-session byte read.
+	if fake.authorized[0].Key != access.KeyFileRead || fake.authorized[0].Resource.ID != testSession.String() {
+		t.Fatalf("first decision = %+v", fake.authorized[0])
+	}
+	// The named session additionally needs session.read on THAT session.
+	if fake.authorized[1].Key != access.KeySessionRead || fake.authorized[1].Resource.ID != other.String() {
+		t.Fatalf("second decision = %+v", fake.authorized[1])
+	}
+}
+
+func TestReadWithoutNamedSessionStaysAmbient(t *testing.T) {
+	for _, args := range []string{
+		`{"path":"a.html"}`,
+		// A sessionId equal to the ambient session is not a cross-session read.
+		`{"path":"a.html","sessionId":"` + testSession.String() + `"}`,
+	} {
+		fake := &fakeAccess{principal: access.Principal{TenantID: testTenant, AccountID: testAccount}}
+		auth := newTestAuthorizer(t, fake)
+		if err := auth.AuthorizeToolCall(context.Background(), testScope, call("read", args)); err != nil {
+			t.Fatal(err)
+		}
+		if len(fake.authorized) != 1 {
+			t.Fatalf("args %s: authorize calls = %+v, want one ambient requirement", args, fake.authorized)
+		}
+		if fake.authorized[0].Key != access.KeyFileRead || fake.authorized[0].Resource.ID != testSession.String() {
+			t.Fatalf("args %s: decision = %+v", args, fake.authorized[0])
+		}
+	}
+}
+
+func TestReadCrossSessionDeniedWithoutTargetSessionRead(t *testing.T) {
+	other := uuid.MustParse("44444444-4444-4444-4444-444444444444")
+	fake := &fakeAccess{
+		principal: access.Principal{TenantID: testTenant, AccountID: testAccount},
+		decisions: map[string]access.Decision{
+			access.KeySessionRead + "/" + other.String(): {
+				Allow: false, Key: access.KeySessionRead, Reason: access.ReasonMissingRelation,
+				Detail: "no relation satisfies session.read",
+			},
+		},
+	}
+	auth := newTestAuthorizer(t, fake)
+	refusal := wantAccessError(t, auth.AuthorizeToolCall(context.Background(), testScope,
+		call("read", `{"path":"a.html","sessionId":"`+other.String()+`"}`)), agent.ToolAccessPermissionDenied)
+	if refusal.Key != access.KeySessionRead || refusal.Reason != string(access.ReasonMissingRelation) {
+		t.Fatalf("refusal = %+v", refusal)
+	}
+	// No byte read happens after the session.read denial: the authorizer stops
+	// at the first denied requirement, and the target is named only in the
+	// decision it made.
+	if len(fake.authorized) != 2 || fake.authorized[1].Resource.ID != other.String() {
+		t.Fatalf("authorize = %+v", fake.authorized)
+	}
+}
+
+// read's new sessionId argument must not change any other tool's decision
+// shape: unknown arguments are ignored by the resource resolver.
+func TestReadSessionIDDoesNotLeakIntoOtherTools(t *testing.T) {
+	other := uuid.MustParse("44444444-4444-4444-4444-444444444444")
+	fake := &fakeAccess{principal: access.Principal{TenantID: testTenant, AccountID: testAccount}}
+	auth := newTestAuthorizer(t, fake)
+	if err := auth.AuthorizeToolCall(context.Background(), testScope,
+		call("write", `{"path":"a.html","sessionId":"`+other.String()+`"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if len(fake.authorized) != 1 {
+		t.Fatalf("write with a sessionId got %d requirements: %+v", len(fake.authorized), fake.authorized)
+	}
+	if fake.authorized[0].Key != access.KeyFileWrite || fake.authorized[0].Resource.ID != testSession.String() {
+		t.Fatalf("decision = %+v, want ambient file.write", fake.authorized[0])
+	}
+}
+
 func TestEngineDenialKeepsItsReason(t *testing.T) {
 	fake := &fakeAccess{
 		principal: access.Principal{TenantID: testTenant, AccountID: testAccount},

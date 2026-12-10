@@ -163,9 +163,10 @@ func (s *Service) Manifest() Manifest { return s.manifest }
 // Read implements the read tool.
 func (s *Service) Read(ctx context.Context, args json.RawMessage) (ReadResult, error) {
 	var input struct {
-		Path   string `json:"path"`
-		Offset int    `json:"offset"`
-		Limit  int    `json:"limit"`
+		Path      string `json:"path"`
+		Offset    int    `json:"offset"`
+		Limit     int    `json:"limit"`
+		SessionID string `json:"sessionId"`
 	}
 	if err := json.Unmarshal(args, &input); err != nil {
 		return ReadResult{}, Errorf(CodeInvalid, "read arguments: %v", err)
@@ -174,8 +175,31 @@ func (s *Service) Read(ctx context.Context, args json.RawMessage) (ReadResult, e
 	if err != nil {
 		return ReadResult{}, err
 	}
+	// A named sessionId is the cross-session artifact read (issue #132, T4). The
+	// authorization seam has already required BOTH file.read on the ambient
+	// session and session.read on the target; the plugin's job is to resolve that
+	// session's layerfs scope and return the same bounded page. A tenant-level
+	// file.read alone never reaches here, so it can never cross sessions.
+	if raw := strings.TrimSpace(input.SessionID); raw != "" {
+		target, err := uuid.Parse(raw)
+		if err != nil {
+			return ReadResult{}, Errorf(CodeInvalid, "sessionId must be a UUID")
+		}
+		scope.SessionID = target
+	}
 	if input.Offset < 0 {
 		input.Offset = 0
+	}
+	// Reject an oversized explicit page request with a typed error instead of
+	// silently clamping: the cross-session artifact read (T4) must not become a
+	// way to pull an unbounded file under the guise of a bounded read.
+	if input.Limit > MaxReadLines {
+		return ReadResult{}, Errorf(CodeInvalid,
+			"limit %d exceeds the maximum of %d lines per read; page with offset", input.Limit, MaxReadLines)
+	}
+	if len(input.Path) > maxReadPathBytes {
+		return ReadResult{}, Errorf(CodeInvalid,
+			"path is longer than %d bytes", maxReadPathBytes)
 	}
 	path, err := NormalizePath(input.Path)
 	if err != nil {
