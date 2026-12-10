@@ -7,7 +7,15 @@ import { host, platform, signal } from "nsh";
 import { resetFileTickets } from "./attachments";
 import { createCoreEngine, type CoreEngine } from "./core";
 import { FixtureClient } from "./fixture";
-import { KeelApiError, KeelHttp, errorMessageOf, hydrateSessionToken, type FetchLike } from "./http";
+import {
+  KeelApiError,
+  KeelHttp,
+  errorMessageOf,
+  hydrateLocalLogoutPending,
+  hydrateSessionToken,
+  rememberLocalLogoutPending,
+  type FetchLike,
+} from "./http";
 import { apiBase } from "./native-origin";
 import {
   applyTargetAvailability,
@@ -462,6 +470,9 @@ class KeelStore {
   /** The deployment offers the explicit local administrator entry
    * (POST /v1/auth/local-session). Only local modes set it. */
   readonly localEntryAvailable = signal(false);
+  /** A logout could not reach the server, so the local entry may still be
+   * enabled there. The next boot retries the opt-out before it may auto-claim. */
+  readonly localLogoutPending = signal(false);
   /** The caller's identity and effective permissions (whoami); `null` until
    * the first successful read, and on the login gate. */
   readonly identity = signal<WhoAmI | null>(null);
@@ -956,6 +967,9 @@ class KeelStore {
     this.authDenied.set(false);
     this.authNotice.set(null);
     this.authRetryAfter.set(null);
+    // A logout that never reached the server left the local entry enabled
+    // there; its retry state survives a browser reload (change keel-local-admin).
+    this.localLogoutPending.set(await hydrateLocalLogoutPending());
     // Development only: the scripted transport stands in for a live service.
     // The product never reaches this branch — it is asked for at launch.
     if (await this.devLaunch()) {
@@ -1010,6 +1024,19 @@ class KeelStore {
     this.installUnauthorized(http);
     this.http = http;
     this.client = http;
+    if (this.localLogoutPending()) {
+      // The previous logout failed: retry the server-side opt-out before any
+      // probe may map an ambient local admin back into the app. A repeated
+      // failure keeps the flag and suppresses the automatic claim below.
+      try {
+        await http.logout();
+        if (token !== this.detectToken) return;
+        this.localLogoutPending.set(false);
+        rememberLocalLogoutPending(false);
+      } catch {
+        if (token !== this.detectToken) return;
+      }
+    }
     let session: AuthSessionView | null = null;
     try {
       // The session document is the one public read that says both "is there a
@@ -1079,7 +1106,7 @@ class KeelStore {
       // revocable and carries a session id (change keel-local-admin). A failed
       // claim leaves the ambient identity usable, which is the pre-change
       // behavior — never a gate the local owner cannot pass.
-      if (session.localAdmin && !session.sessionId && this.localEntryAvailable()) {
+      if (session.localAdmin && !session.sessionId && this.localEntryAvailable() && !this.localLogoutPending()) {
         try {
           const claimed = await http.localSession();
           if (token !== this.detectToken) return;
@@ -1225,6 +1252,8 @@ class KeelStore {
     try {
       const session = await http.login(username.trim(), password);
       await this.finishSignIn(http, session);
+      this.localLogoutPending.set(false);
+      rememberLocalLogoutPending(false);
       return true;
     } catch (error) {
       this.authError.set(loginErrorOf(error));
@@ -1309,6 +1338,8 @@ class KeelStore {
     try {
       const session = await http.localSession();
       await this.finishSignIn(http, session);
+      this.localLogoutPending.set(false);
+      rememberLocalLogoutPending(false);
       return true;
     } catch (error) {
       this.authError.set(loginErrorOf(error));
@@ -1318,20 +1349,30 @@ class KeelStore {
   }
 
   /** Clear the server session and every local trace of it. The server owns the
-   * cookies; the local state is cleared even if the request fails. In local
-   * mode the server also ends the local administrator entry, so a reload shows
-   * the gate with the explicit local entry instead of silently re-claiming the
-   * local admin. */
-  async logout(): Promise<void> {
+   * cookies; the local state is cleared only after the request confirms. In
+   * local mode the server also ends the local administrator entry, so a reload
+   * shows the gate with the explicit local entry instead of silently
+   * re-claiming the local admin. A failed request keeps the session (the
+   * server still has it) and records a pending opt-out for the next boot.
+   * Returns whether the server confirmed the logout. */
+  async logout(): Promise<boolean> {
     const http = this.http;
     try {
       await http?.logout();
-    } catch {
-      /* the local gate still closes; the bearer is already unusable here */
+    } catch (error) {
+      this.localLogoutPending.set(true);
+      rememberLocalLogoutPending(true);
+      this.authNotice.set(null);
+      this.authError.set(`退出登录没有完成：${errorMessageOf(error)}。请重试。`);
+      return false;
     }
+    this.localLogoutPending.set(false);
+    rememberLocalLogoutPending(false);
     this.clearSessionState();
+    this.authError.set(null);
     this.auth.set("required");
     this.authNotice.set("已安全退出登录。");
+    return true;
   }
 
   /** Drop everything scoped to the signed-in account, so a login page never
@@ -3204,6 +3245,8 @@ class KeelStore {
     this.localMode.set(false);
     this.localAdmin.set(false);
     this.localEntryAvailable.set(false);
+    this.localLogoutPending.set(false);
+    rememberLocalLogoutPending(false);
     this.mode.set("http");
   }
 

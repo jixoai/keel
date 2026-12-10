@@ -1042,6 +1042,9 @@ function AccountSessionCard() {
             <If when={role() !== ""}>
               <Badge variant={store.identity()?.isSuperAdmin || localAdmin() ? "info" : "secondary"} label={role()} />
             </If>
+            <If when={store.localMode()}>
+              <Badge variant="secondary" label="本机部署" testID="settings-local-mode" />
+            </If>
           </View>
           <If when={handle() !== ""}>
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{handle()}</Text>
@@ -1062,6 +1065,11 @@ function AccountSessionCard() {
               style={touchStyle()}
             />
           </View>
+          <If when={store.localLogoutPending()}>
+            <Text testID="settings-logout-pending" style={{ fontSize: typeScale.sm, color: color.danger }}>
+              退出没有完成：服务端尚未确认。请重试；下次启动会继续尝试。
+            </Text>
+          </If>
         </View>
       </CardContent>
     </Card>

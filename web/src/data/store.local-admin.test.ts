@@ -45,6 +45,8 @@ let sessionDoc: Record<string, unknown> = {};
 let whoamiDoc: Record<string, unknown> = {};
 let claimCalls = 0;
 let loginCalls = 0;
+let claimHeader: string | null = null;
+let logoutFail = false;
 
 const fetchImpl: FetchLike = async (input, init) => {
   const path = String(input).split("?")[0];
@@ -52,10 +54,16 @@ const fetchImpl: FetchLike = async (input, init) => {
   switch (`${method} ${path}`) {
     case "GET /v1/auth/session":
       return json(200, sessionDoc);
-    case "POST /v1/auth/local-session":
+    case "POST /v1/auth/local-session": {
       claimCalls += 1;
+      const raw = init?.headers;
+      claimHeader =
+        raw instanceof Headers
+          ? raw.get("X-Keel-Local-Session")
+          : ((raw as Record<string, string> | undefined)?.["X-Keel-Local-Session"] ?? null);
       sessionDoc = claimedSession();
       return json(200, claimedSession());
+    }
     case "POST /v1/auth/login":
       loginCalls += 1;
       sessionDoc = { authenticated: false, mode: "local-only", localEntryAvailable: true };
@@ -73,6 +81,7 @@ const fetchImpl: FetchLike = async (input, init) => {
         account: { id: "acc-operator", username: "operator", displayName: "Operator", isSuperAdmin: false },
       });
     case "POST /v1/auth/logout":
+      if (logoutFail) return json(500, { error: "internal_error" });
       sessionDoc = switchedSession();
       return json(200, { authenticated: false, mode: "local-only", localEntryAvailable: true });
     case "GET /v1/auth/whoami":
@@ -91,6 +100,8 @@ const prepare = (doc: Record<string, unknown>, whoami: Record<string, unknown>) 
   whoamiDoc = whoami;
   claimCalls = 0;
   loginCalls = 0;
+  claimHeader = null;
+  logoutFail = false;
   store.useHTTPForTest(new KeelHttp("", fetchImpl));
   store.resetAuthForTest();
 };
@@ -106,8 +117,10 @@ test("本机模式：启动即进入主界面并取得管理员会话，无凭�
 
   await store.reconnect();
 
-  // The store claims the real local-admin session exactly once on boot.
+  // The store claims the real local-admin session exactly once on boot, with
+  // the CSRF preflight header a cross-site simple POST cannot set.
   expect(claimCalls).toBe(1);
+  expect(claimHeader).toBe("1");
   expect(loginCalls).toBe(0);
   expect(store.auth()).toBe("ok");
   expect(store.localMode()).toBe(true);
@@ -139,6 +152,34 @@ test("本机模式：退出后停在登录门，刷新不会静默恢复本机�
   expect(store.auth()).toBe("required");
   expect(store.localAdmin()).toBe(false);
   expect(claimCalls).toBe(afterLogout);
+});
+
+test("本机模式：退出失败不谎报成功，下次探测先重试 opt-out", async () => {
+  prepare(localAdminSession(), localAdminWhoami());
+  await store.reconnect();
+  expect(store.auth()).toBe("ok");
+  expect(store.localAdmin()).toBe(true);
+
+  logoutFail = true;
+  const ok = await store.logout();
+  // The server never confirmed, so the app must stay signed in and must not
+  // show the success sentence.
+  expect(ok).toBe(false);
+  expect(store.auth()).toBe("ok");
+  expect(store.localAdmin()).toBe(true);
+  expect(store.authNotice()).toBe(null);
+  expect(store.localLogoutPending()).toBe(true);
+  expect(store.authError()).toContain("退出登录没有完成");
+  const afterFailure = claimCalls;
+
+  // The next boot retries the opt-out before it may map the ambient local
+  // admin back into the app.
+  logoutFail = false;
+  await store.reconnect();
+  expect(store.auth()).toBe("required");
+  expect(store.localAdmin()).toBe(false);
+  expect(store.localLogoutPending()).toBe(false);
+  expect(claimCalls).toBe(afterFailure);
 });
 
 test("本机模式：显式「以本机管理员继续」恢复管理员身份", async () => {

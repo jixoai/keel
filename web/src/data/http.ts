@@ -819,6 +819,39 @@ function forgetSessionToken(): void {
 
 export const currentSessionToken = (): string | null => activeSessionToken;
 
+// ---- pending local-entry opt-out ------------------------------------------
+//
+// A logout request that never reaches the server leaves the local-admin entry
+// enabled, so the next boot would silently claim it again. The failed caller
+// records that fact and the next boot retries the opt-out before it may treat
+// an ambient local admin as an entry (change keel-local-admin).
+
+const LOCAL_LOGOUT_PENDING_KEY = "keel.local.logout-pending.v1";
+let localLogoutPendingMemory = false;
+
+/** Restore the pending opt-out flag. The terminal keeps it in memory like the
+ * bearer; a browser persists it so a reload cannot forget the failed logout. */
+export async function hydrateLocalLogoutPending(): Promise<boolean> {
+  if (platform.idiom === "terminal") return localLogoutPendingMemory;
+  try {
+    localLogoutPendingMemory = (await Storage.getItem(LOCAL_LOGOUT_PENDING_KEY)) === "1";
+  } catch {
+    localLogoutPendingMemory = false;
+  }
+  return localLogoutPendingMemory;
+}
+
+/** Record (or clear) the pending opt-out flag. */
+export function rememberLocalLogoutPending(pending: boolean): void {
+  localLogoutPendingMemory = pending;
+  if (platform.idiom === "terminal") return;
+  if (pending) {
+    void Storage.setItem(LOCAL_LOGOUT_PENDING_KEY, "1").catch(() => {});
+  } else {
+    void Storage.removeItem(LOCAL_LOGOUT_PENDING_KEY).catch(() => {});
+  }
+}
+
 /** Attach the session bearer to a request's headers. Header auth needs no CSRF
  * token: a cross-site page cannot set Authorization. */
 export function withAuth(headers: Record<string, string> | undefined): Record<string, string> {
@@ -1217,7 +1250,12 @@ export class KeelHttp implements SettingsApi, BoardApi {
    * only; auth=required answers 409 `local_session_unavailable`, which the
    * caller treats as "this deployment has a credential gate". */
   async localSession(): Promise<AuthSessionView> {
-    const response = await this.request("/v1/auth/local-session", { method: "POST" });
+    // The custom header makes the request non-simple: a cross-site page cannot
+    // send it without a CORS preflight, which the server never approves.
+    const response = await this.request("/v1/auth/local-session", {
+      method: "POST",
+      headers: { "X-Keel-Local-Session": "1" },
+    });
     return this.captureSession(await response.json());
   }
 
