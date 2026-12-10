@@ -172,17 +172,32 @@ func (e ReferenceEntry) clone() ReferenceEntry {
 
 // ReferenceMatch is the lookup answer. MatchedBy is one of exact, alias, family
 // or token-overlap. A miss leaves Reference nil; it never synthesizes values.
+//
+// KindMatched reports whether the entry's kind was checked against a kind the
+// caller declared. It is false for a generic (kind-less) lookup — including an
+// exact/alias identity hit — because no kind was declared to agree with, and
+// false for a miss. Approximate matches (family/token-overlap) are never
+// returned across kinds, so a matched result can always be classified.
 type ReferenceMatch struct {
-	ModelID   string          `json:"modelId"`
-	Matched   bool            `json:"matched"`
-	MatchedBy string          `json:"matchedBy,omitempty"`
-	Reference *ReferenceEntry `json:"reference,omitempty"`
+	ModelID     string          `json:"modelId"`
+	Kind        Kind            `json:"kind,omitempty"`
+	Matched     bool            `json:"matched"`
+	MatchedBy   string          `json:"matchedBy,omitempty"`
+	KindMatched bool            `json:"kindMatched"`
+	Reference   *ReferenceEntry `json:"reference,omitempty"`
 }
 
-// ModelReference looks up modelID in the embedded reference table. It is the
-// service form of GET /v1/models/reference.
+// ModelReference looks up modelID in the embedded reference table without a
+// declared kind. It is the service form of GET /v1/models/reference with no
+// kind parameter; use ModelReferenceForKind when the caller knows the kind.
 func ModelReference(modelID string) ReferenceMatch {
-	return EmbeddedReference().Lookup(modelID)
+	return EmbeddedReference().Lookup(modelID, "")
+}
+
+// ModelReferenceForKind looks up modelID for one declared kind. A candidate
+// whose kind differs is refused, never returned with borrowed capabilities.
+func ModelReferenceForKind(modelID string, kind Kind) ReferenceMatch {
+	return EmbeddedReference().Lookup(modelID, kind)
 }
 
 // Lookup resolves the closest reference entry for modelID:
@@ -190,12 +205,19 @@ func ModelReference(modelID string) ReferenceMatch {
 //  1. exact normalized model id;
 //  2. exact normalized alias;
 //  3. longest family prefix (separator boundary);
-//  4. token overlap >= 0.6 with at least two shared tokens.
+//  4. token overlap (Jaccard >= 0.6, >= 2 shared tokens, >= 1 non-numeric
+//     shared token) and only when the caller declared a kind.
 //
-// Ties keep table order, so the answer is deterministic.
-func (t *ReferenceTable) Lookup(modelID string) ReferenceMatch {
+// Exact and alias are identity answers: the id itself is the fact, so a
+// cross-kind identity hit still answers — with KindMatched=false, which lets a
+// client refuse or relabel it. Family and token-overlap are similarity
+// answers: they require kind agreement, because "looks like the same family"
+// says nothing about the kind (the gpt-4o -> gpt-4o-transcribe class of
+// mismatch). Without a declared kind, token-overlap is refused entirely. Ties
+// keep table order, so the answer is deterministic.
+func (t *ReferenceTable) Lookup(modelID string, kind Kind) ReferenceMatch {
 	query := strings.TrimSpace(modelID)
-	match := ReferenceMatch{ModelID: query}
+	match := ReferenceMatch{ModelID: query, Kind: kind}
 	if query == "" || len(t.entries) == 0 {
 		return match
 	}
@@ -215,9 +237,15 @@ func (t *ReferenceTable) Lookup(modelID string) ReferenceMatch {
 			}
 		}
 	}
+	agrees := func(entry ReferenceEntry) bool {
+		return kind == "" || entry.Kind == kind
+	}
 	bestFamily := -1
 	bestFamilyLen := 0
 	for i, entry := range t.entries {
+		if !agrees(entry) {
+			continue
+		}
 		family := normalizeModelID(entry.Family)
 		if !familyPrefixMatches(normalized, family) {
 			continue
@@ -230,9 +258,18 @@ func (t *ReferenceTable) Lookup(modelID string) ReferenceMatch {
 	if bestFamily >= 0 {
 		return match.hit(t.entries[bestFamily], "family")
 	}
+	// Name similarity is not a kind statement: without a declared kind a token
+	// candidate could be a different kind (text vs asr), so it is refused
+	// rather than returned with a borrowed capability sheet.
+	if kind == "" {
+		return match
+	}
 	bestToken := -1
 	bestScore := 0.0
 	for i, entry := range t.entries {
+		if entry.Kind != kind {
+			continue
+		}
 		score := tokenOverlap(normalized, entry)
 		if score >= 0.6 && score > bestScore {
 			bestToken = i
@@ -248,10 +285,12 @@ func (t *ReferenceTable) Lookup(modelID string) ReferenceMatch {
 func (m ReferenceMatch) hit(entry ReferenceEntry, matchedBy string) ReferenceMatch {
 	cloned := entry.clone()
 	return ReferenceMatch{
-		ModelID:   m.ModelID,
-		Matched:   true,
-		MatchedBy: matchedBy,
-		Reference: &cloned,
+		ModelID:     m.ModelID,
+		Kind:        m.Kind,
+		Matched:     true,
+		MatchedBy:   matchedBy,
+		KindMatched: m.Kind != "" && entry.Kind == m.Kind,
+		Reference:   &cloned,
 	}
 }
 
@@ -286,9 +325,11 @@ func normalizeModelID(raw string) string {
 	return strings.Trim(value, "-")
 }
 
-// tokenOverlap is the shared-token coverage of the query against one entry's id,
-// family and aliases. It requires at least two shared tokens so a single generic
-// word cannot invent a match.
+// tokenOverlap is the Jaccard similarity of the query's token set and the
+// entry's token set (id + family + aliases), as the field matrix document
+// defines it (交集/并集). It additionally requires at least two shared tokens
+// and at least one shared non-numeric token: a single generic word, or a
+// purely numeric coincidence ("2","1"), must not invent a match.
 func tokenOverlap(normalizedQuery string, entry ReferenceEntry) float64 {
 	queryTokens := tokenize(normalizedQuery)
 	if len(queryTokens) == 0 {
@@ -303,15 +344,37 @@ func tokenOverlap(normalizedQuery string, entry ReferenceEntry) float64 {
 		}
 	}
 	shared := 0
+	nonNumeric := false
 	for token := range queryTokens {
 		if _, ok := entryTokens[token]; ok {
 			shared++
+			if !numericToken(token) {
+				nonNumeric = true
+			}
 		}
 	}
-	if shared < 2 {
+	if shared < 2 || !nonNumeric {
 		return 0
 	}
-	return float64(shared) / float64(len(queryTokens))
+	union := len(queryTokens) + len(entryTokens) - shared
+	if union <= 0 {
+		return 0
+	}
+	return float64(shared) / float64(union)
+}
+
+// numericToken reports whether a token is digits only (a version or size
+// number, not a distinguishing name part).
+func numericToken(token string) bool {
+	if token == "" {
+		return false
+	}
+	for _, r := range token {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func tokenize(value string) map[string]struct{} {

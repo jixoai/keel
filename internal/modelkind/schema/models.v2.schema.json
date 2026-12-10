@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://keel.dev/schema/models.v2.json",
   "title": "Keel model document (schemaVersion 2)",
-  "description": "Provider wire/auth facts and model kind/capability facts. Version 1 documents are rejected: rebuild the configuration, there is no migration shim. SCOPE: this schema is the structural contract (shapes, enums, ranges, per-kind capability fields, credential-reference shapes). Cross-entry referential integrity is NOT expressible here and is enforced by the Go decoder (internal/modelkind/document.go): every models[].providerId must exist, every model kind must have its wire on that provider, provider ids and (providerId, modelId) pairs must be unique, and capabilities.decision requires a decision wire.",
+  "description": "Provider wire/auth facts and model kind/capability facts. Version 1 documents are rejected: rebuild the configuration, there is no migration shim. DIRECTION OF TRUTH: the schema is a strict SUPERSET of the documents the Go decoder accepts — everything the server accepts, an editor also accepts. Cross-entry referential integrity is the exception (JSON Schema cannot express it): every models[].providerId must exist, every model kind must have its wire on that provider, ids and (providerId, modelId) pairs must be unique, and capabilities.decision requires a decision wire — all enforced by the Go decoder (internal/modelkind/document.go) and itemized in TestSchemaAndDecoderAgree. Intra-object comparisons (durationsSeconds.minSeconds <= maxSeconds, reasoning.default in reasoning.levels) are also decoder-only for the same expressiveness reason. NAME CASING: the Go decoder compares credential names case-insensitively; the patterns here cover the canonical and all-uppercase spellings, and the decoder remains the authority for an unusual mixed casing.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "providers", "models"],
@@ -15,7 +15,8 @@
     "identifier": {
       "type": "string",
       "minLength": 1,
-      "pattern": "^\\S+$"
+      "description": "No whitespace and no control characters (the Go decoder refuses any rune <= 0x20 or 0x7f).",
+      "pattern": "^[^\\x00-\\x20\\x7f]+$"
     },
     "token": {
       "type": "string",
@@ -43,18 +44,20 @@
     },
     "headers": {
       "type": "object",
-      "additionalProperties": false,
+      "description": "Static, non-secret headers of one wire binding (for example anthropic-version). Any header name is legal; only the credential-bearing names are pinned to an empty value, and no value may contain a line break. The spelling patterns are case-flexible per letter, so the schema and the decoder (which lowercases the name) accept and refuse the same names.",
+      "additionalProperties": {"type": "string", "pattern": "^[^\\r\\n]*$"},
       "propertyNames": {"pattern": "^[^ \\t\\r\\n:]+$"},
       "patternProperties": {
-        "^[Aa]uthorization$": {"maxLength": 0},
-        "^[Pp]roxy-[Aa]uthorization$": {"maxLength": 0},
-        "^[Xx]-[Aa]pi-[Kk]ey$": {"maxLength": 0},
-        "^[Aa]pi-[Kk]ey$": {"maxLength": 0},
-        "^[Xx]-[Gg]oog-[Aa]pi-[Kk]ey$": {"maxLength": 0}
+        "^[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]$": {"maxLength": 0},
+        "^[Pp][Rr][Oo][Xx][Yy]-[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]$": {"maxLength": 0},
+        "^[Xx]-[Aa][Pp][Ii]-[Kk][Ee][Yy]$": {"maxLength": 0},
+        "^[Aa][Pp][Ii]-[Kk][Ee][Yy]$": {"maxLength": 0},
+        "^[Xx]-[Gg][Oo][Oo][Gg]-[Aa][Pp][Ii]-[Kk][Ee][Yy]$": {"maxLength": 0}
       }
     },
     "wire": {
       "type": "object",
+      "description": "One protocol binding. baseUrl is required for every wire except demo (which must not carry one), job is only meaningful for openai-videos (required there), and the per-kind defs below narrow type and job accordingly.",
       "additionalProperties": false,
       "required": ["type"],
       "properties": {
@@ -73,70 +76,108 @@
             "demo"
           ]
         },
-        "baseUrl": {"type": "string", "minLength": 1},
+        "baseUrl": {"type": "string"},
         "headers": {"$ref": "#/$defs/headers"},
-        "job": {"enum": ["async", "sync"]}
+        "job": {"type": "string"}
       }
     },
+    "baseUrlRule": {
+      "description": "The demo wire addresses the in-process fake and must not carry a URL; every other wire needs an absolute http(s) URL (ws/wss additionally for realtime). The scheme spellings are case-flexible per letter, matching the decoder's EqualFold comparison; the authority must exist and must not embed userinfo (credentials belong to access).",
+      "if": {"properties": {"type": {"const": "demo"}}},
+      "then": {"properties": {"baseUrl": {"maxLength": 0}}},
+      "else": {
+        "required": ["baseUrl"],
+        "properties": {
+          "baseUrl": {"pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^\\s/?#@]+(?:[/?#][^\\s]*)?$"}
+        }
+      }
+    },
+    "realtimeBaseUrlRule": {
+      "description": "A realtime channel may be addressed by a WebSocket URL; every other scheme rule is the same as baseUrlRule.",
+      "if": {"properties": {"type": {"const": "demo"}}},
+      "then": {"properties": {"baseUrl": {"maxLength": 0}}},
+      "else": {
+        "required": ["baseUrl"],
+        "properties": {
+          "baseUrl": {"pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?|[Ww][Ss][Ss]?)://[^\\s/?#@]+(?:[/?#][^\\s]*)?$"}
+        }
+      }
+    },
+    "noJobRule": {"properties": {"job": {"maxLength": 0}}},
     "textWire": {
       "allOf": [
         {"$ref": "#/$defs/wire"},
-        {
-          "properties": {
-            "type": {"enum": ["openai-chat-completions", "openai-responses", "anthropic-messages", "demo"]}
-          },
-          "not": {"required": ["job"]}
-        }
+        {"properties": {"type": {"enum": ["openai-chat-completions", "openai-responses", "anthropic-messages", "demo"]}}},
+        {"$ref": "#/$defs/noJobRule"},
+        {"$ref": "#/$defs/baseUrlRule"}
       ]
     },
     "imageWire": {
       "allOf": [
         {"$ref": "#/$defs/wire"},
-        {"properties": {"type": {"enum": ["openai-images", "demo"]}}, "not": {"required": ["job"]}}
+        {"properties": {"type": {"enum": ["openai-images", "demo"]}}},
+        {"$ref": "#/$defs/noJobRule"},
+        {"$ref": "#/$defs/baseUrlRule"}
       ]
     },
     "videoWire": {
       "allOf": [
         {"$ref": "#/$defs/wire"},
-        {"properties": {"type": {"enum": ["openai-videos", "demo"]}}}
-      ],
-      "if": {"properties": {"type": {"const": "openai-videos"}}},
-      "then": {"required": ["job"]}
+        {"properties": {"type": {"enum": ["openai-videos", "demo"]}, "job": {"enum": ["async", "sync"]}}},
+        {
+          "if": {"properties": {"type": {"const": "openai-videos"}}},
+          "then": {"required": ["job"]},
+          "else": {"properties": {"job": {"maxLength": 0}}}
+        },
+        {"$ref": "#/$defs/baseUrlRule"}
+      ]
     },
     "realtimeWire": {
       "allOf": [
         {"$ref": "#/$defs/wire"},
-        {"properties": {"type": {"enum": ["openai-realtime", "demo"]}}, "not": {"required": ["job"]}}
+        {"properties": {"type": {"enum": ["openai-realtime", "demo"]}}},
+        {"$ref": "#/$defs/noJobRule"},
+        {"$ref": "#/$defs/realtimeBaseUrlRule"}
       ]
     },
     "decisionWire": {
       "allOf": [
         {"$ref": "#/$defs/wire"},
-        {"properties": {"type": {"enum": ["openai-chat-completions", "openai-responses", "anthropic-messages", "demo"]}}, "not": {"required": ["job"]}}
+        {"properties": {"type": {"enum": ["openai-chat-completions", "openai-responses", "anthropic-messages", "demo"]}}},
+        {"$ref": "#/$defs/noJobRule"},
+        {"$ref": "#/$defs/baseUrlRule"}
       ]
     },
     "ttsWire": {
       "allOf": [
         {"$ref": "#/$defs/wire"},
-        {"properties": {"type": {"enum": ["openai-audio-speech", "demo"]}}, "not": {"required": ["job"]}}
+        {"properties": {"type": {"enum": ["openai-audio-speech", "demo"]}}},
+        {"$ref": "#/$defs/noJobRule"},
+        {"$ref": "#/$defs/baseUrlRule"}
       ]
     },
     "asrWire": {
       "allOf": [
         {"$ref": "#/$defs/wire"},
-        {"properties": {"type": {"enum": ["openai-audio-transcriptions", "demo"]}}, "not": {"required": ["job"]}}
+        {"properties": {"type": {"enum": ["openai-audio-transcriptions", "demo"]}}},
+        {"$ref": "#/$defs/noJobRule"},
+        {"$ref": "#/$defs/baseUrlRule"}
       ]
     },
     "embeddingWire": {
       "allOf": [
         {"$ref": "#/$defs/wire"},
-        {"properties": {"type": {"enum": ["openai-embeddings", "demo"]}}, "not": {"required": ["job"]}}
+        {"properties": {"type": {"enum": ["openai-embeddings", "demo"]}}},
+        {"$ref": "#/$defs/noJobRule"},
+        {"$ref": "#/$defs/baseUrlRule"}
       ]
     },
     "rerankWire": {
       "allOf": [
         {"$ref": "#/$defs/wire"},
-        {"properties": {"type": {"enum": ["cohere-rerank", "demo"]}}, "not": {"required": ["job"]}}
+        {"properties": {"type": {"enum": ["cohere-rerank", "demo"]}}},
+        {"$ref": "#/$defs/noJobRule"},
+        {"$ref": "#/$defs/baseUrlRule"}
       ]
     },
     "decisionConfig": {
@@ -304,7 +345,8 @@
         "vad": {"type": "boolean"},
         "duplex": {"type": "boolean"},
         "interruption": {"type": "boolean"},
-        "textFallback": {"type": "boolean"}
+        "textFallback": {"type": "boolean"},
+        "toolCall": {"type": "boolean"}
       }
     },
     "decisionCapabilities": {
@@ -323,7 +365,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "voices": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1, "pattern": "^\\S+$"}},
+        "voices": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1, "pattern": "^[^\\r\\n]+$"}},
         "formats": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/token"}},
         "sampleRatesHz": {"type": "array", "uniqueItems": true, "items": {"type": "integer", "minimum": 8000, "maximum": 192000}},
         "languages": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"}},
@@ -365,9 +407,10 @@
     },
     "parameters": {
       "type": "object",
-      "not": {
-        "propertyNames": {
-          "pattern": "^([Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Cc]redential|[Cc]redentials|[Aa]uthorization|[Xx]-[Aa]pi-[Kk]ey)$"
+      "description": "Opaque per-model request knobs. Every property name must not be a credential name; the spelling patterns are case-flexible per letter, so the schema and the decoder (which lowercases the name) accept and refuse the same names.",
+      "propertyNames": {
+        "not": {
+          "pattern": "^(?:[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll](?:[Ss])?|[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]|[Xx]-[Aa][Pp][Ii]-[Kk][Ee][Yy]|[Xx]-[Gg][Oo][Oo][Gg]-[Aa][Pp][Ii]-[Kk][Ee][Yy])$"
         }
       }
     },

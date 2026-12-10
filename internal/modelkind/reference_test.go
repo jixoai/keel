@@ -76,7 +76,7 @@ func TestReferenceLongestFamilyWins(t *testing.T) {
 }
 
 func TestReferenceTokenOverlap(t *testing.T) {
-	match := modelkind.ModelReference("anthropic-claude-sonnet-4-5-latest-2027")
+	match := modelkind.ModelReferenceForKind("anthropic-claude-sonnet-4-5-latest-2027", modelkind.KindText)
 	if !match.Matched || match.Reference == nil {
 		t.Fatal("token overlap missed")
 	}
@@ -85,6 +85,129 @@ func TestReferenceTokenOverlap(t *testing.T) {
 	}
 	if match.MatchedBy != "token-overlap" {
 		t.Fatalf("matchedBy = %q", match.MatchedBy)
+	}
+	if !match.KindMatched {
+		t.Fatalf("a declared kind that agrees must report kindMatched: %+v", match)
+	}
+}
+
+// TestReferenceTokenOverlapIsJaccard pins the metric the field matrix document
+// states (交集/并集): similarity is |query ∩ entry| / |query ∪ entry|, not the
+// query-coverage fraction. The two metrics disagree exactly on the documents
+// where the entry's vocabulary is much larger than the query's, so the bound is
+// built to be sensitive to that.
+func TestReferenceTokenOverlapIsJaccard(t *testing.T) {
+	// Query tokens: {totally, unrelated, claude, sonnet, frontier} (5).
+	// The entry's token set is deliberately wider than the query's: the id,
+	// family, every alias and a vendor tag contribute
+	// {totally, unrelated, claude, sonnet, frontier, latest, anthropic, 4, 5,
+	// pro} (10). Query coverage would be 5/5 = 1.0; Jaccard is 5/10 = 0.5 and
+	// must miss. With the query-coverage metric this case matched (verified on
+	// the pre-fix implementation), which is exactly the drift this test pins.
+	table, err := modelkind.LoadReference([]byte(`{"schemaVersion":1,"models":[{
+		"modelId":"claude-sonnet-4-5","family":"claude-sonnet-4-5",
+		"aliases":["claude-sonnet-4-5-latest","anthropic/claude-sonnet-4-5","totally-unrelated-frontier","sonnet-4-5-pro"],
+		"kind":"text","confidence":"reference","source":"t",
+		"capabilities":{"input":["text"]}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	match := table.Lookup("totally-unrelated-claude-sonnet-frontier", modelkind.KindText)
+	if match.Matched {
+		t.Fatalf("Jaccard 5/10 is below 0.6 and must miss: %+v", match.Reference)
+	}
+	// The same query against the real table's narrower vocabulary does match:
+	// query {anthropic, claude, sonnet, 4, 5, latest, 2027} (7) against entry
+	// {claude, sonnet, 4, 5, latest, anthropic} (6), shared 6, Jaccard 6/7.
+	if match := modelkind.ModelReferenceForKind("anthropic-claude-sonnet-4-5-latest-2027", modelkind.KindText); !match.Matched {
+		t.Fatal("the documented Jaccard metric must still match the real entry")
+	}
+}
+
+// TestReferenceLookupRefusesCrossKindCandidates is the discriminating suite for
+// the borrowed-fact failure: a name-similar model of another kind must not
+// answer with that kind's capability sheet.
+func TestReferenceLookupRefusesCrossKindCandidates(t *testing.T) {
+	cases := []struct {
+		name    string
+		modelID string
+		kind    modelkind.Kind
+	}{
+		// gpt-4o used to resolve to gpt-4o-transcribe (kind=asr) on the single
+		// shared tokens "gpt","4o".
+		{name: "gpt-4o must not resolve to the ASR entry", modelID: "gpt-4o", kind: modelkind.KindText},
+		// gemini-3-pro used to resolve to gemini-nano-banana-3 (kind=image).
+		{name: "gemini-3-pro must not resolve to the image entry", modelID: "gemini-3-pro", kind: modelkind.KindText},
+		// kling-2.1 used to resolve to gpt-5 (kind=text) on the numeric tokens
+		// "2","1": a numeric-only overlap is not an identity.
+		{name: "kling-2.1 must be a miss", modelID: "kling-2.1"},
+		// gpt-4o-mini shares only "mini" with gpt-4.1-mini after "gpt"/"4o"
+		// split differently; it must not borrow gpt-4.1's sheet.
+		{name: "gpt-4o-mini must not match gpt-4.1 on mini alone", modelID: "gpt-4o-mini", kind: modelkind.KindText},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			match := modelkind.ModelReferenceForKind(tc.modelID, tc.kind)
+			if match.Matched {
+				t.Fatalf("%q resolved to %q (kind=%s, matchedBy=%s); it must be a miss",
+					tc.modelID, match.Reference.ModelID, match.Reference.Kind, match.MatchedBy)
+			}
+			if match.Reference != nil {
+				t.Fatalf("%q returned an entry on a miss: %+v", tc.modelID, match.Reference)
+			}
+		})
+	}
+}
+
+// TestReferenceKindMatchedFlag pins the disclosure flag: an identity hit with
+// no declared kind is a real answer (MatchedBy exact/alias) but it did not
+// check a kind, so KindMatched must be false and a client must decide.
+func TestReferenceKindMatchedFlag(t *testing.T) {
+	generic := modelkind.ModelReference("claude-sonnet-4-5")
+	if !generic.Matched || generic.KindMatched {
+		t.Fatalf("a kind-less identity hit must be matched with kindMatched=false: %+v", generic)
+	}
+	typed := modelkind.ModelReferenceForKind("claude-sonnet-4-5", modelkind.KindText)
+	if !typed.Matched || !typed.KindMatched {
+		t.Fatalf("an agreeing kind must report kindMatched=true: %+v", typed)
+	}
+	// A cross-kind identity id is still the id's own fact, but the mismatch is
+	// disclosed instead of hidden behind matched:true.
+	crossKind := modelkind.ModelReferenceForKind("gpt-4o-transcribe", modelkind.KindText)
+	if !crossKind.Matched || crossKind.KindMatched {
+		t.Fatalf("a cross-kind identity hit must disclose kindMatched=false: %+v", crossKind)
+	}
+	miss := modelkind.ModelReferenceForKind("totally-unknown-model-zz9", modelkind.KindText)
+	if miss.Matched || miss.KindMatched {
+		t.Fatalf("a miss must not claim kind agreement: %+v", miss)
+	}
+}
+
+// TestReferenceDeclaredKindFiltersFamily: family similarity also requires kind
+// agreement, so a video family can never answer a text query.
+func TestReferenceDeclaredKindFiltersFamily(t *testing.T) {
+	wrong := modelkind.ModelReferenceForKind("veo-3.1-preview-2026", modelkind.KindText)
+	if wrong.Matched {
+		t.Fatalf("a text query must not resolve to the video family: %+v", wrong.Reference)
+	}
+	right := modelkind.ModelReferenceForKind("veo-3.1-preview-2026", modelkind.KindVideo)
+	if !right.Matched || right.MatchedBy != "family" || right.Reference.ModelID != "veo3.1" {
+		t.Fatalf("a video query must resolve to the video family: %+v", right)
+	}
+}
+
+// TestReferenceNumericOnlyOverlapIsNotAMatch pins the token rule: shared
+// version numbers alone are not an identity (kling-2.1 vs gpt-5 share "2","1"
+// and nothing else).
+func TestReferenceNumericOnlyOverlapIsNotAMatch(t *testing.T) {
+	table, err := modelkind.LoadReference([]byte(`{"schemaVersion":1,"models":[{
+		"modelId":"gpt-5","family":"gpt-5","kind":"text","confidence":"reference","source":"t",
+		"capabilities":{"input":["text"]}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if match := table.Lookup("kling-2.1", modelkind.KindText); match.Matched {
+		t.Fatalf("numeric-only overlap must not match: %+v", match.Reference)
 	}
 }
 

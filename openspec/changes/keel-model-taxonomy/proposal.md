@@ -36,15 +36,18 @@ enabled 模型、视频 wire 是同步的。要让媒体路由、Bot 过滤和 U
   模型只声明分辨率/时长/帧率/参考帧/音轨。与 #133 的 `openai-videos` 异步 job 对齐，
   避免同一事实在模型与 provider 各存一份。
 - **参考模型表**：`internal/modelkind/reference/models.json`（仓库维护、内嵌二进制），
-  按归一化 model id 匹配：exact → alias → family 前缀 → token overlap（≥0.6 且 ≥2 词）。
-  每条带 `confidence`（`confirmed|reference`）与 `source`；种子表全部 `reference`。
+  按归一化 model id 匹配：exact → alias → family 前缀 → token overlap
+  （**Jaccard 交集/并集 ≥0.6**、≥2 共享词、≥1 非纯数字词）。相似匹配要求 kind 一致；
+  未声明 kind 时 token overlap 不命中，跨 kind 的 exact/alias 标 `kindMatched:false`。
+  纯数字重叠与跨 kind 名称相似不得命中。每条带 `confidence`（`confirmed|reference`）
+  与 `source`；种子表全部 `reference`；不同 SKU 各有条目，身份事实不互相借用。
   未命中返回 `matched:false` 且不带任何能力值，**不伪造 0/false**。
-- **查询接口**：`GET /v1/models/reference?modelId=…`（可批量，≤64），权限
+- **查询接口**：`GET /v1/models/reference?modelId=…[&kind=…]`（可批量，≤64），权限
   `model.read`（与 `GET /v1/models`/`GET /v1/providers` 同键）。响应同时发布 kind 词汇，
-  客户端据此渲染类型选择器，不在页面里硬编码。
+  客户端据此渲染类型选择器，不在页面里硬编码。400 体带稳定 `code`。
 - **不等价于旧文档的并发存在**：本 PR 是地基切片，`internal/modelcfg`（v1）仍是运行时
   实际读取的配置；v2 文档载入器、自定义 kind 的 wire 契约与参考表先落地，Provider
-  UI / 模型编辑器 / Bot 过滤 / #133 媒体路由在后续切片切换读取面。
+  UI / 模型编辑器 / Bot 过滤 / OwnerBot 子命令 / #133 媒体路由在后续切片切换读取面。
 
 ## Impact
 
@@ -52,7 +55,8 @@ enabled 模型、视频 wire 是同步的。要让媒体路由、Bot 过滤和 U
 - 新增代码：`internal/modelkind/`（kind、modality、capabilities、wire、document、
   reference、`reference/models.json`、`testdata/models.v2.json`），
   `internal/harnessapi/model_reference.go`。
-- 修改：`internal/harnessapi/api.go`（注册路由）、`internal/accessgate/matrix.go`（权限矩阵）。
+- 修改：`internal/harnessapi/settings.go`（注册路由）、`internal/accessgate/matrix.go`
+  （权限矩阵）。
 - 不改：`internal/modelcfg` 的运行时解析、任何前端、Bot 选择器、媒体路由。
 - 兼容：alpha 零兼容。v1 文档被明确拒绝；release notes 写「重建配置」。
 - 证据：`openspec/changes/keel-model-taxonomy/evidence/`（测试输出、字段矩阵链接）。
@@ -61,6 +65,9 @@ enabled 模型、视频 wire 是同步的。要让媒体路由、Bot 过滤和 U
 
 1. Provider 编辑器与模型编辑器改用 v2 文档（读 `wire`/`kind`，按 kind 渲染参数面）。
 2. Bot 模型选择器按 `kind` 过滤；`bot.imageModel`/`bot.videoModel` 落到 #133。
-3. #133：Bot 媒体模型写面、运行时 `MediaSelection`、`openai-videos` 异步 job、
+3. OwnerBot `keel.model.*` 查询子命令（manifest + CLI）；本 PR 只提供端点，命令行入口
+   未实现，文档不得声称已可达。
+4. #133：Bot 媒体模型写面、运行时 `MediaSelection`、`openai-videos` 异步 job、
    artifact 读回；本 change 只提供 `kind` + wire `job` 的 schema 锚点。
-4. v1 → v2 的一次性重建向导（明确是重建，不是迁移）。
+5. v1 → v2 的一次性重建向导（明确是重建，不是迁移）。
+6. 逐 kind 端到端路由测试与 UI 分类验收（依赖 1/2）。

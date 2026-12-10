@@ -2,8 +2,28 @@
 --- PASS: TestEveryKindRoundTrips (0.00s)
 === RUN   TestLoadDocumentRejectsLegacySchema
 --- PASS: TestLoadDocumentRejectsLegacySchema (0.00s)
+=== RUN   TestLoadDocumentRejectsTheRealLegacyCatalog
+--- PASS: TestLoadDocumentRejectsTheRealLegacyCatalog (0.00s)
+=== RUN   TestLoadDocumentRejectsAnUnversionedV1Document
+--- PASS: TestLoadDocumentRejectsAnUnversionedV1Document (0.00s)
+=== RUN   TestLoadDocumentReadsTheVersionBeforeStrictDecoding
+--- PASS: TestLoadDocumentReadsTheVersionBeforeStrictDecoding (0.00s)
 === RUN   TestLoadDocumentRequiresSchemaVersion
 --- PASS: TestLoadDocumentRequiresSchemaVersion (0.00s)
+=== RUN   TestDocumentValidateChecksTheVersion
+=== RUN   TestDocumentValidateChecksTheVersion/v1_document
+=== RUN   TestDocumentValidateChecksTheVersion/empty_version
+=== RUN   TestDocumentValidateChecksTheVersion/v2_without_providers
+=== RUN   TestDocumentValidateChecksTheVersion/v2_without_models
+=== RUN   TestDocumentValidateChecksTheVersion/v2_with_explicit_empty_arrays
+--- PASS: TestDocumentValidateChecksTheVersion (0.00s)
+    --- PASS: TestDocumentValidateChecksTheVersion/v1_document (0.00s)
+    --- PASS: TestDocumentValidateChecksTheVersion/empty_version (0.00s)
+    --- PASS: TestDocumentValidateChecksTheVersion/v2_without_providers (0.00s)
+    --- PASS: TestDocumentValidateChecksTheVersion/v2_without_models (0.00s)
+    --- PASS: TestDocumentValidateChecksTheVersion/v2_with_explicit_empty_arrays (0.00s)
+=== RUN   TestLoadDocumentRequiresTheTopLevelArrays
+--- PASS: TestLoadDocumentRequiresTheTopLevelArrays (0.00s)
 === RUN   TestModelKindIsRequired
 --- PASS: TestModelKindIsRequired (0.00s)
 === RUN   TestUnknownModelKindFails
@@ -22,6 +42,8 @@
 === RUN   TestCapabilityValidationPerKind/realtime_encoding_vocabulary
 === RUN   TestCapabilityValidationPerKind/tts_language_tag
 === RUN   TestCapabilityValidationPerKind/embedding_dimensions_positive
+=== RUN   TestCapabilityValidationPerKind/realtime_channels_zero
+=== RUN   TestCapabilityValidationPerKind/realtime_channels_three
 === RUN   TestCapabilityValidationPerKind/sample_rate_bounds
 === RUN   TestCapabilityValidationPerKind/input_modality_vocabulary
 === RUN   TestCapabilityValidationPerKind/duplicate_modality
@@ -37,6 +59,8 @@
     --- PASS: TestCapabilityValidationPerKind/realtime_encoding_vocabulary (0.00s)
     --- PASS: TestCapabilityValidationPerKind/tts_language_tag (0.00s)
     --- PASS: TestCapabilityValidationPerKind/embedding_dimensions_positive (0.00s)
+    --- PASS: TestCapabilityValidationPerKind/realtime_channels_zero (0.00s)
+    --- PASS: TestCapabilityValidationPerKind/realtime_channels_three (0.00s)
     --- PASS: TestCapabilityValidationPerKind/sample_rate_bounds (0.00s)
     --- PASS: TestCapabilityValidationPerKind/input_modality_vocabulary (0.00s)
     --- PASS: TestCapabilityValidationPerKind/duplicate_modality (0.00s)
@@ -82,6 +106,24 @@
 --- PASS: TestReferenceLongestFamilyWins (0.00s)
 === RUN   TestReferenceTokenOverlap
 --- PASS: TestReferenceTokenOverlap (0.00s)
+=== RUN   TestReferenceTokenOverlapIsJaccard
+--- PASS: TestReferenceTokenOverlapIsJaccard (0.00s)
+=== RUN   TestReferenceLookupRefusesCrossKindCandidates
+=== RUN   TestReferenceLookupRefusesCrossKindCandidates/gpt-4o_must_not_resolve_to_the_ASR_entry
+=== RUN   TestReferenceLookupRefusesCrossKindCandidates/gemini-3-pro_must_not_resolve_to_the_image_entry
+=== RUN   TestReferenceLookupRefusesCrossKindCandidates/kling-2.1_must_be_a_miss
+=== RUN   TestReferenceLookupRefusesCrossKindCandidates/gpt-4o-mini_must_not_match_gpt-4.1_on_mini_alone
+--- PASS: TestReferenceLookupRefusesCrossKindCandidates (0.00s)
+    --- PASS: TestReferenceLookupRefusesCrossKindCandidates/gpt-4o_must_not_resolve_to_the_ASR_entry (0.00s)
+    --- PASS: TestReferenceLookupRefusesCrossKindCandidates/gemini-3-pro_must_not_resolve_to_the_image_entry (0.00s)
+    --- PASS: TestReferenceLookupRefusesCrossKindCandidates/kling-2.1_must_be_a_miss (0.00s)
+    --- PASS: TestReferenceLookupRefusesCrossKindCandidates/gpt-4o-mini_must_not_match_gpt-4.1_on_mini_alone (0.00s)
+=== RUN   TestReferenceKindMatchedFlag
+--- PASS: TestReferenceKindMatchedFlag (0.00s)
+=== RUN   TestReferenceDeclaredKindFiltersFamily
+--- PASS: TestReferenceDeclaredKindFiltersFamily (0.00s)
+=== RUN   TestReferenceNumericOnlyOverlapIsNotAMatch
+--- PASS: TestReferenceNumericOnlyOverlapIsNotAMatch (0.00s)
 === RUN   TestReferenceUnknownDoesNotFabricate
 --- PASS: TestReferenceUnknownDoesNotFabricate (0.00s)
 === RUN   TestReferenceSingleGenericTokenIsNotAMatch
@@ -105,7 +147,39 @@
 === RUN   TestReferenceDistinctProductsStayDistinct
 --- PASS: TestReferenceDistinctProductsStayDistinct (0.00s)
 === RUN   TestSchemaAcceptsTheFixture
---- PASS: TestSchemaAcceptsTheFixture (0.01s)
+--- PASS: TestSchemaAcceptsTheFixture (0.00s)
+=== RUN   TestSchemaParametersCredentialRule
+=== RUN   TestSchemaParametersCredentialRule/empty_object_is_accepted
+=== RUN   TestSchemaParametersCredentialRule/benign_knob_is_accepted
+=== RUN   TestSchemaParametersCredentialRule/several_benign_knobs_are_accepted
+=== RUN   TestSchemaParametersCredentialRule/credential_name_alone_is_rejected
+=== RUN   TestSchemaParametersCredentialRule/mixed-key_smuggled_credential_is_rejected
+=== RUN   TestSchemaParametersCredentialRule/credential_spelling_variants_are_rejected
+=== RUN   TestSchemaParametersCredentialRule/authorization_is_rejected
+=== RUN   TestSchemaParametersCredentialRule/credential_nested_under_a_benign_key_is_rejected
+--- PASS: TestSchemaParametersCredentialRule (0.00s)
+    --- PASS: TestSchemaParametersCredentialRule/empty_object_is_accepted (0.00s)
+    --- PASS: TestSchemaParametersCredentialRule/benign_knob_is_accepted (0.00s)
+    --- PASS: TestSchemaParametersCredentialRule/several_benign_knobs_are_accepted (0.00s)
+    --- PASS: TestSchemaParametersCredentialRule/credential_name_alone_is_rejected (0.00s)
+    --- PASS: TestSchemaParametersCredentialRule/mixed-key_smuggled_credential_is_rejected (0.00s)
+    --- PASS: TestSchemaParametersCredentialRule/credential_spelling_variants_are_rejected (0.00s)
+    --- PASS: TestSchemaParametersCredentialRule/authorization_is_rejected (0.00s)
+    --- PASS: TestSchemaParametersCredentialRule/credential_nested_under_a_benign_key_is_rejected (0.00s)
+=== RUN   TestSchemaHeadersRule
+=== RUN   TestSchemaHeadersRule/benign_version_header_is_accepted
+=== RUN   TestSchemaHeadersRule/several_benign_headers_are_accepted
+=== RUN   TestSchemaHeadersRule/credential_header_is_rejected
+=== RUN   TestSchemaHeadersRule/credential_header_mixed_with_a_benign_one_is_rejected
+=== RUN   TestSchemaHeadersRule/uppercase_credential_spelling_is_rejected
+=== RUN   TestSchemaHeadersRule/line_break_in_a_value_is_rejected
+--- PASS: TestSchemaHeadersRule (0.00s)
+    --- PASS: TestSchemaHeadersRule/benign_version_header_is_accepted (0.00s)
+    --- PASS: TestSchemaHeadersRule/several_benign_headers_are_accepted (0.00s)
+    --- PASS: TestSchemaHeadersRule/credential_header_is_rejected (0.00s)
+    --- PASS: TestSchemaHeadersRule/credential_header_mixed_with_a_benign_one_is_rejected (0.00s)
+    --- PASS: TestSchemaHeadersRule/uppercase_credential_spelling_is_rejected (0.00s)
+    --- PASS: TestSchemaHeadersRule/line_break_in_a_value_is_rejected (0.00s)
 === RUN   TestSchemaAndDecoderAgree
 === RUN   TestSchemaAndDecoderAgree/missing_kind
 === RUN   TestSchemaAndDecoderAgree/unknown_kind
@@ -113,6 +187,20 @@
 === RUN   TestSchemaAndDecoderAgree/text_model_without_text_input
 === RUN   TestSchemaAndDecoderAgree/unknown_top-level_field
 === RUN   TestSchemaAndDecoderAgree/credential_in_parameters
+=== RUN   TestSchemaAndDecoderAgree/mixed-key_smuggled_credential_in_parameters
+=== RUN   TestSchemaAndDecoderAgree/credential-key_smuggled_into_a_benign-looking_object
+=== RUN   TestSchemaAndDecoderAgree/credential-valued_header
+=== RUN   TestSchemaAndDecoderAgree/baseUrl_missing_on_a_non-demo_wire
+=== RUN   TestSchemaAndDecoderAgree/baseUrl_present_on_the_demo_wire
+=== RUN   TestSchemaAndDecoderAgree/job_on_the_demo_video_wire
+=== RUN   TestSchemaAndDecoderAgree/providers_key_missing
+=== RUN   TestSchemaAndDecoderAgree/models_key_missing
+=== RUN   TestSchemaAndDecoderAgree/channels_zero
+=== RUN   TestSchemaAndDecoderAgree/video_fps_out_of_bounds
+=== RUN   TestSchemaAndDecoderAgree/numeric_capability_out_of_the_schema_range
+=== RUN   TestSchemaAndDecoderAgree/video_fps_out_of_the_schema_range
+=== RUN   TestSchemaAndDecoderAgree/durationsSeconds_maxSeconds_out_of_the_schema_range
+=== RUN   TestSchemaAndDecoderAgree/resolution_out_of_the_schema_range
 === RUN   TestSchemaAndDecoderAgree/credential_literal
 === RUN   TestSchemaAndDecoderAgree/video_wire_without_job
 === RUN   TestSchemaAndDecoderAgree/wire_type_wrong_for_kind
@@ -124,16 +212,53 @@
     --- PASS: TestSchemaAndDecoderAgree/text_model_without_text_input (0.00s)
     --- PASS: TestSchemaAndDecoderAgree/unknown_top-level_field (0.00s)
     --- PASS: TestSchemaAndDecoderAgree/credential_in_parameters (0.00s)
+    --- PASS: TestSchemaAndDecoderAgree/mixed-key_smuggled_credential_in_parameters (0.00s)
+    --- PASS: TestSchemaAndDecoderAgree/credential-key_smuggled_into_a_benign-looking_object (0.00s)
+    --- PASS: TestSchemaAndDecoderAgree/credential-valued_header (0.00s)
+    --- PASS: TestSchemaAndDecoderAgree/baseUrl_missing_on_a_non-demo_wire (0.00s)
+    --- PASS: TestSchemaAndDecoderAgree/baseUrl_present_on_the_demo_wire (0.00s)
+    --- PASS: TestSchemaAndDecoderAgree/job_on_the_demo_video_wire (0.00s)
+    --- PASS: TestSchemaAndDecoderAgree/providers_key_missing (0.00s)
+    --- PASS: TestSchemaAndDecoderAgree/models_key_missing (0.00s)
+    --- PASS: TestSchemaAndDecoderAgree/channels_zero (0.00s)
+    --- PASS: TestSchemaAndDecoderAgree/video_fps_out_of_bounds (0.00s)
+    --- PASS: TestSchemaAndDecoderAgree/numeric_capability_out_of_the_schema_range (0.00s)
+    --- PASS: TestSchemaAndDecoderAgree/video_fps_out_of_the_schema_range (0.00s)
+    --- PASS: TestSchemaAndDecoderAgree/durationsSeconds_maxSeconds_out_of_the_schema_range (0.00s)
+    --- PASS: TestSchemaAndDecoderAgree/resolution_out_of_the_schema_range (0.00s)
     --- PASS: TestSchemaAndDecoderAgree/credential_literal (0.00s)
     --- PASS: TestSchemaAndDecoderAgree/video_wire_without_job (0.00s)
     --- PASS: TestSchemaAndDecoderAgree/wire_type_wrong_for_kind (0.00s)
     --- PASS: TestSchemaAndDecoderAgree/reasoning_level_outside_the_runtime_vocabulary (0.00s)
+=== RUN   TestSchemaAgreementGaps
+=== RUN   TestSchemaAgreementGaps/cross-entry:_model_names_a_missing_provider
+=== RUN   TestSchemaAgreementGaps/cross-entry:_model_kind_has_no_wire_on_that_provider
+=== RUN   TestSchemaAgreementGaps/cross-entry:_duplicate_model_identity
+=== RUN   TestSchemaAgreementGaps/cross-entry:_duplicate_provider_id
+=== RUN   TestSchemaAgreementGaps/cross-entry:_decision_config_without_a_decision_wire
+=== RUN   TestSchemaAgreementGaps/cross-field:_durationsSeconds_min_>_max
+=== RUN   TestSchemaAgreementGaps/cross-field:_reasoning.default_not_among_levels
+--- PASS: TestSchemaAgreementGaps (0.00s)
+    --- PASS: TestSchemaAgreementGaps/cross-entry:_model_names_a_missing_provider (0.00s)
+    --- PASS: TestSchemaAgreementGaps/cross-entry:_model_kind_has_no_wire_on_that_provider (0.00s)
+    --- PASS: TestSchemaAgreementGaps/cross-entry:_duplicate_model_identity (0.00s)
+    --- PASS: TestSchemaAgreementGaps/cross-entry:_duplicate_provider_id (0.00s)
+    --- PASS: TestSchemaAgreementGaps/cross-entry:_decision_config_without_a_decision_wire (0.00s)
+    --- PASS: TestSchemaAgreementGaps/cross-field:_durationsSeconds_min_>_max (0.00s)
+    --- PASS: TestSchemaAgreementGaps/cross-field:_reasoning.default_not_among_levels (0.00s)
 === RUN   TestSchemaVersionGate
 --- PASS: TestSchemaVersionGate (0.00s)
 === RUN   TestSchemaLeavesReferentialIntegrityToTheDecoder
 --- PASS: TestSchemaLeavesReferentialIntegrityToTheDecoder (0.00s)
 === RUN   TestSchemaCoversEveryKind
 --- PASS: TestSchemaCoversEveryKind (0.00s)
+=== RUN   TestReasoningLevelsMatchRuntime
+--- PASS: TestReasoningLevelsMatchRuntime (0.00s)
+=== RUN   TestAudioEncodingsMatchModelProvider
+--- PASS: TestAudioEncodingsMatchModelProvider (0.00s)
+=== RUN   TestSecretRefVocabularyMatchesHost
+--- PASS: TestSecretRefVocabularyMatchesHost (0.00s)
+=== RUN   TestSurfaceKindMatchesModelcfg
+--- PASS: TestSurfaceKindMatchesModelcfg (0.00s)
 PASS
-ok  	github.com/jixoai/keel/internal/modelkind	0.153s
-exit=0
+ok  	github.com/jixoai/keel/internal/modelkind	0.219s

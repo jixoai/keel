@@ -42,15 +42,16 @@ UI MUST 从同一份 kind 词汇渲染类型选择器，MUST NOT 在页面内硬
   结构化输出、思考档（等级集合与默认值）；
 - `image`：输入模态、分辨率列表、宽高比、最大出图数、参考图、输出格式、seed；
 - `video`：输入模态、分辨率、时长区间、帧率、参考图、首帧、尾帧、音轨、输出格式；
-- `realtime`：输入/输出模态（必须含 audio）、采样率、声道、编码、VAD、双向、打断、
-  文本回退；
+- `realtime`：输入/输出模态（必须含 audio）、采样率、声道（`1..2`，未声明不等于 0）、
+  编码、VAD、双向、打断、文本回退、工具调用；
 - `decision`：输入模态、最大问题数、最大选项数、是否允许分数、输出 token 上限；
 - `tts`：音色、格式、采样率、语言、流式；
 - `asr`：格式、采样率、语言、流式、说话人分离、时间戳；
 - `embedding`：输入模态、维度、输入 token 上限；
 - `rerank`：输入模态、最大文档数、查询 token 上限、是否输出分数。
 
-数值字段 MUST 校验范围与矛盾（负值、`min > max`、重复项、空模态列表）；
+数值字段 MUST 校验范围与矛盾（负值、`min > max`、重复项、空模态列表），
+且上限 MUST 与发布 schema 的数值边界同源；
 思考档 MUST 取自运行时统一词汇 `off|minimal|low|medium|high|xhigh|max`；
 采样率 MUST 在 8000–192000 Hz；音频编码 MUST 取自 realtime 编码词汇。
 
@@ -118,8 +119,20 @@ v1 文档（`providers[].modelIds` 与 `modelRules`/`modelApiRules`/`siteRules`/
 并声明 `kind`、`confidence`（`confirmed|reference`）、`source` 与能力对象。
 
 按模型 ID 查询 MUST 按以下优先级返回最相近条目：归一化精确 → alias 精确 →
-family 前缀（分隔符边界、最长优先）→ token overlap（覆盖率 ≥0.6 且共享 ≥2 词）。
-未命中 MUST 返回 `matched: false` 且不带任何能力值，MUST NOT 合成 0/false 或猜测。
+family 前缀（分隔符边界、最长优先）→ token overlap（**Jaccard 交集/并集 ≥0.6**、
+共享 ≥2 词且至少 1 个非纯数字词）。未命中 MUST 返回 `matched: false` 且不带任何
+能力值，MUST NOT 合成 0/false 或猜测。
+
+相似匹配（family 与 token overlap）MUST 要求候选条目的 `kind` 与调用方声明的
+`kind` 一致；跨 kind 的名称相似（如 text 查询命中 asr/image 条目）MUST 不返回，
+MUST NOT 借用别 kind 的能力表。调用方未声明 `kind` 时 token overlap MUST 不命中，
+且任何命中 MUST 标 `kindMatched:false`。exact/alias 是身份答案：跨 kind 的同一 id
+MAY 返回该条目，但 MUST 标 `kindMatched:false`，MUST NOT 静默当作已核对事实。
+
+纯数字重叠（如 `kling-2.1` 与 `gpt-5` 共享 `2`、`1`）MUST NOT 构成匹配。
+不同 SKU（`text-embedding-3-small` vs `-large`、`gpt-4.1-mini/nano` vs `gpt-4.1`、
+`claude-opus-5-5` vs `op-4-5`、`gpt-image-1.5` vs `2`、`nano-banana-pro` vs `3`）
+MUST 各有自己的条目或不为 alias，身份事实 MUST NOT 互相借用。
 
 参考条目的能力 MUST 通过与配置相同的逐 kind 校验；`confidence` 为 `reference`
 的值 MUST 被消费者标注为参考值，MUST NOT 被写回配置当成确认事实。
@@ -135,6 +148,12 @@ family 前缀（分隔符边界、最长优先）→ token overlap（覆盖率 �
 - **WHEN** 查询 `deepseek-chat-0324`
 - **THEN** 命中 `deepseek-chat` 条目，`matchedBy` 为 `family`
 
+#### Scenario: 跨 kind 不借用
+
+- **WHEN** 以 `kind=text` 查询 `gpt-4o` 或 `gemini-3-pro`
+- **THEN** 不命中 asr 条目 `gpt-4o-transcribe`、也不命中 image 条目
+- **AND** 以任意 kind 查询 `kling-2.1` 时因纯数字重叠而 `matched:false`
+
 #### Scenario: 参考值标记
 
 - **WHEN** 参考条目返回给客户端
@@ -142,12 +161,15 @@ family 前缀（分隔符边界、最长优先）→ token overlap（覆盖率 �
 
 ### Requirement: 参考表查询接口
 
-服务 MUST 提供 `GET /v1/models/reference?modelId=…`：
+服务 MUST 提供 `GET /v1/models/reference?modelId=…[&kind=…]`：
 
 - 支持重复 `modelId` 批量查询（每请求 ≤64），按请求顺序逐项返回；
-- 命中返回 200 且带 `matched`/`matchedBy`/`reference`；
+- 可选 `kind` 参数（闭集 kind token，整批生效）；未知/非法 kind 返回 400；
+- 命中返回 200 且带 `matched`/`matchedBy`/`kindMatched`/`reference`；
 - 未命中返回 200 且 `matched:false`；
 - 缺失、空白或超过批量上限的 `modelId` 返回 400；
+- 400 错误体 MUST 带稳定 `code`（`invalid_request`），不得只靠自然语言；
+- `query` 回显 MUST 与结果的 modelId 同为裁剪（trim）后的值；
 - 响应发布闭集 `kinds`，供客户端渲染类型选择器；
 - 权限键 MUST 与 `GET /v1/models` 相同（`model.read`），且必须租户门控。
 
@@ -158,6 +180,11 @@ family 前缀（分隔符边界、最长优先）→ token overlap（覆盖率 �
 - **WHEN** 一次请求带 `modelId=gpt-5&modelId=unknown-zz&modelId=MiniMax-H3-Max`
 - **THEN** 依次返回 text 命中、未命中、video 命中
 
+#### Scenario: 按 kind 查询
+
+- **WHEN** 请求 `modelId=gpt-4o&kind=text`
+- **THEN** 结果 `matched:false`（不落到 asr 条目），响应 `kind:"text"`
+
 #### Scenario: 权限
 
 - **WHEN** 权限矩阵枚举全部 `/v1` 路由
@@ -166,8 +193,12 @@ family 前缀（分隔符边界、最长优先）→ token overlap（覆盖率 �
 ### Requirement: OwnerBot 可配置面
 
 模型/Provider/Bot 配置 MUST 通过权限门控的 HTTP 接口组合可达，OwnerBot MUST 经同一
-接口（`keel.model.*` 工具或等价 HTTP 客户端）读取参考表与模型注册表，
+接口（HTTP 客户端，后续切片提供 `keel.model.*` 查询子命令）读取参考表与模型注册表，
 MUST NOT 依赖人类 UI 专属路径。
+
+本切片 MUST NOT 声称 `keel.model.*` 子命令已可达参考表：manifest 与 CLI 是
+「声明即实现」的一对，新增子命令是独立切片。在此之前，参考表经同一 HTTP 端点
+（`GET /v1/models/reference`）可达，调用方用自己的 HTTP 客户端。
 
 参考表读取 MUST 使用 `model.read`；模型文档写仍使用 `model.configure`；
 两者 MUST NOT 混为一个键。
@@ -176,3 +207,9 @@ MUST NOT 依赖人类 UI 专属路径。
 
 - **WHEN** 一个持 `model.read` 的调用方请求参考表
 - **THEN** 不经过任何前端即可得到命中/未命中结果
+
+#### Scenario: 子命令缺口
+
+- **WHEN** 检查本切片的 `internal/pluginpkg/builtin/keel.model.yaml` 与 `cmd/keel/model.go`
+- **THEN** 不存在读参考表的 `keel.model.*` 子命令
+- **AND** 该缺口记录在 tasks 6.2 与 design §6，而不是被文档声称已可达

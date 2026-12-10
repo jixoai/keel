@@ -70,10 +70,142 @@ func TestLoadDocumentRejectsLegacySchema(t *testing.T) {
 	}
 }
 
+// TestLoadDocumentRejectsTheRealLegacyCatalog is the regression for the
+// reachable-readability bug: the version gate used to run AFTER the strict
+// envelope decode, so the real v1 document (modelRules / modelApiRules /
+// siteRules / providerModelRules + providers[].modelIds) failed with
+// `unknown field "modelRules"` and the promised rebuild instruction was
+// unreachable. The probe fixture above is minimal (no v1 rule keys), so it
+// passed even while the real document did not.
+func TestLoadDocumentRejectsTheRealLegacyCatalog(t *testing.T) {
+	raw, err := os.ReadFile("../modelcfg/catalog/builtin.json")
+	if err != nil {
+		t.Fatalf("read the deployment's real v1 catalog: %v", err)
+	}
+	_, err = modelkind.LoadDocument(raw)
+	if err == nil {
+		t.Fatal("the real v1 catalog must be rejected")
+	}
+	const want = "model document: schemaVersion 1 is not supported: rebuild the configuration in the schemaVersion 2 model document (providers[].wire + models[].kind/capabilities); no migration shim"
+	if got := err.Error(); got != want {
+		t.Fatalf("real v1 catalog error = %q, want %q", got, want)
+	}
+}
+
+// TestLoadDocumentRejectsAnUnversionedV1Document: a v1 document that predates
+// schemaVersion still gets the rebuild instruction (its rule keys identify it),
+// not a generic "schemaVersion is required".
+func TestLoadDocumentRejectsAnUnversionedV1Document(t *testing.T) {
+	raw, err := os.ReadFile("../modelcfg/catalog/builtin.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	delete(doc, "schemaVersion")
+	stripped, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := modelkind.LoadDocument(stripped); err == nil || !strings.Contains(err.Error(), "schemaVersion 1 is not supported") {
+		t.Fatalf("an unversioned v1 document must get the rebuild instruction, got %v", err)
+	}
+}
+
+// TestLoadDocumentReadsTheVersionBeforeStrictDecoding pins the ordering
+// directly: a v1-shaped document with a v2 schemaVersion is a version-shaped
+// answer, not an "unknown field" one.
+func TestLoadDocumentReadsTheVersionBeforeStrictDecoding(t *testing.T) {
+	raw := []byte(`{"schemaVersion":1,"providers":[],"models":[],"modelRules":[]}`)
+	_, err := modelkind.LoadDocument(raw)
+	if err == nil || !strings.Contains(err.Error(), "schemaVersion 1 is not supported") {
+		t.Fatalf("v1 with extra keys must still get the rebuild instruction, got %v", err)
+	}
+}
+
 func TestLoadDocumentRequiresSchemaVersion(t *testing.T) {
 	for _, raw := range []string{`{}`, `{"providers":[],"models":[]}`, `{"schemaVersion":3}`} {
 		if _, err := modelkind.LoadDocument([]byte(raw)); err == nil {
 			t.Fatalf("%s must be rejected", raw)
+		}
+	}
+}
+
+// TestDocumentValidateChecksTheVersion: Document is exported, so a caller that
+// builds one by hand must not be able to skip the version gate. Before this
+// test, Validate accepted any version and a document whose providers/models
+// were absent.
+func TestDocumentValidateChecksTheVersion(t *testing.T) {
+	cases := []struct {
+		name string
+		doc  modelkind.Document
+		want string
+	}{
+		{
+			name: "v1 document",
+			doc:  modelkind.Document{SchemaVersion: 1, Providers: []modelkind.Provider{}, Models: []modelkind.Model{}},
+			want: "schemaVersion 1 is not supported",
+		},
+		{
+			name: "empty version",
+			doc:  modelkind.Document{Providers: []modelkind.Provider{}, Models: []modelkind.Model{}},
+			want: "schemaVersion 0 is not supported",
+		},
+		{
+			name: "v2 without providers",
+			doc:  modelkind.Document{SchemaVersion: 2, Models: []modelkind.Model{}},
+			want: "providers is required",
+		},
+		{
+			name: "v2 without models",
+			doc:  modelkind.Document{SchemaVersion: 2, Providers: []modelkind.Provider{}},
+			want: "models is required",
+		},
+		{
+			name: "v2 with explicit empty arrays",
+			doc:  modelkind.Document{SchemaVersion: 2, Providers: []modelkind.Provider{}, Models: []modelkind.Model{}},
+			// An explicitly empty document is structurally valid: a deployment
+			// that has no provider configured yet writes exactly this, and
+			// refusing it would make an empty settings document impossible to
+			// save. The required-array check only catches a *missing* array.
+			want: "",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := tc.doc.Validate()
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("an explicitly empty v2 document must validate: %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("want %q, got %v", tc.want, err)
+			}
+		})
+	}
+	// A decoded document still validates end to end.
+	if err := loadFixture(t).Validate(); err != nil {
+		t.Fatalf("the decoded fixture must validate: %v", err)
+	}
+}
+
+// TestLoadDocumentRequiresTheTopLevelArrays: a document that omits providers or
+// models is refused by both halves rather than decoding as an empty set.
+func TestLoadDocumentRequiresTheTopLevelArrays(t *testing.T) {
+	for _, raw := range []string{
+		`{"schemaVersion":2,"models":[]}`,
+		`{"schemaVersion":2,"providers":[]}`,
+	} {
+		_, err := modelkind.LoadDocument([]byte(raw))
+		if err == nil || !strings.Contains(err.Error(), "is required") {
+			t.Fatalf("%s must be rejected for a missing array, got %v", raw, err)
+		}
+		if schemaErr := modelkind.ValidateSchemaDocument([]byte(raw)); schemaErr == nil {
+			t.Fatalf("%s must fail schema validation too", raw)
 		}
 	}
 }
@@ -224,6 +356,20 @@ func TestCapabilityValidationPerKind(t *testing.T) {
 				firstModelOfKind(doc, "embedding")["capabilities"].(map[string]any)["dimensions"] = 0
 			},
 			want: "dimensions must be a positive integer",
+		},
+		{
+			name: "realtime channels zero",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "realtime")["capabilities"].(map[string]any)["channels"] = 0
+			},
+			want: "channels 0 must be between 1 and 2",
+		},
+		{
+			name: "realtime channels three",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "realtime")["capabilities"].(map[string]any)["channels"] = 3
+			},
+			want: "channels 3 must be between 1 and 2",
 		},
 		{
 			name: "sample rate bounds",

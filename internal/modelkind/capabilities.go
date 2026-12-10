@@ -17,6 +17,25 @@ type Capabilities interface {
 	Validate() error
 }
 
+// Numeric bounds mirror the published schema (schema/models.v2.schema.json).
+// The decoder applies them too, so the schema is a strict superset of the
+// documents the decoder accepts: an editor that validates locally never saves
+// a document the server then refuses for a value the schema already bounded.
+const (
+	maxTokenLimit         = 100000000
+	maxResolutionSide     = 16384
+	maxImageOutputs       = 256
+	maxVideoSeconds       = 600
+	maxDecisionQuestions  = 4096
+	maxDecisionOptions    = 4096
+	maxEmbeddingDims      = 100000
+	maxRerankDocuments    = 1000000
+	minSampleRateHz       = 8000
+	maxSampleRateHz       = 192000
+	maxVideoFPS           = 240
+	maxRealtimeChannelsV2 = 2
+)
+
 // ReasoningCapability is the unified thinking-level surface of a text model.
 // Levels draw from the runtime vocabulary (the same set agentcore accepts), so
 // a value outside it can never be interpreted.
@@ -59,11 +78,11 @@ func (c TextCapabilities) Validate() error {
 	if !hasModality(c.Input, ModalityText) {
 		return fmt.Errorf("input must include %q", ModalityText)
 	}
-	if c.ContextWindow < 0 {
-		return fmt.Errorf("contextWindow must be a non-negative integer")
+	if c.ContextWindow < 0 || c.ContextWindow > maxTokenLimit {
+		return fmt.Errorf("contextWindow must be between 0 and %d", maxTokenLimit)
 	}
-	if c.MaxOutputTokens < 0 {
-		return fmt.Errorf("maxOutputTokens must be a non-negative integer")
+	if c.MaxOutputTokens < 0 || c.MaxOutputTokens > maxTokenLimit {
+		return fmt.Errorf("maxOutputTokens must be between 0 and %d", maxTokenLimit)
 	}
 	if c.Reasoning != nil {
 		if len(c.Reasoning.Levels) == 0 {
@@ -116,8 +135,8 @@ func (c ImageCapabilities) Validate() error {
 	if err := validateAspectRatios("aspectRatios", c.AspectRatios); err != nil {
 		return err
 	}
-	if c.MaxImages < 0 {
-		return fmt.Errorf("maxImages must be a non-negative integer")
+	if c.MaxImages < 0 || c.MaxImages > maxImageOutputs {
+		return fmt.Errorf("maxImages must be between 0 and %d", maxImageOutputs)
 	}
 	if err := validateTokenList("outputFormats", c.OutputFormats, false); err != nil {
 		return err
@@ -160,11 +179,14 @@ func (c VideoCapabilities) Validate() error {
 		if c.Durations.MinSeconds > c.Durations.MaxSeconds {
 			return fmt.Errorf("durationsSeconds minSeconds must not exceed maxSeconds")
 		}
+		if c.Durations.MaxSeconds > maxVideoSeconds {
+			return fmt.Errorf("durationsSeconds maxSeconds must not exceed %d", maxVideoSeconds)
+		}
 	}
 	seen := make(map[int]struct{}, len(c.FPS))
 	for i, fps := range c.FPS {
-		if fps <= 0 || fps > 240 {
-			return fmt.Errorf("fps[%d] %d must be between 1 and 240", i, fps)
+		if fps <= 0 || fps > maxVideoFPS {
+			return fmt.Errorf("fps[%d] %d must be between 1 and %d", i, fps, maxVideoFPS)
 		}
 		if _, duplicate := seen[fps]; duplicate {
 			return fmt.Errorf("fps[%d] %d is duplicated", i, fps)
@@ -182,12 +204,16 @@ type RealtimeCapabilities struct {
 	Input        []Modality `json:"input"`
 	Output       []Modality `json:"output"`
 	SampleRates  []int      `json:"sampleRatesHz,omitempty"`
-	Channels     int        `json:"channels,omitempty"`
+	Channels     *int       `json:"channels,omitempty"`
 	Encodings    []string   `json:"encodings,omitempty"`
 	VAD          bool       `json:"vad,omitempty"`
 	Duplex       bool       `json:"duplex,omitempty"`
 	Interruption bool       `json:"interruption,omitempty"`
 	TextFallback bool       `json:"textFallback,omitempty"`
+	// ToolCall declares that the live channel accepts function/tool calling
+	// (for example a realtime endpoint that can run tools mid-call). It is
+	// optional: absent means "not declared", false means "declared absent".
+	ToolCall bool `json:"toolCall,omitempty"`
 }
 
 // Kind implements Capabilities.
@@ -210,8 +236,11 @@ func (c RealtimeCapabilities) Validate() error {
 	if err := validateSampleRates("sampleRatesHz", c.SampleRates); err != nil {
 		return err
 	}
-	if c.Channels < 0 || c.Channels > 2 {
-		return fmt.Errorf("channels %d must be between 1 and 2", c.Channels)
+	// Channels is a pointer so "not declared" (nil) is distinct from a declared
+	// 0: the schema permits only 1..2, and an absent field must not be read as
+	// an impossible channel count.
+	if c.Channels != nil && (*c.Channels < 1 || *c.Channels > maxRealtimeChannelsV2) {
+		return fmt.Errorf("channels %d must be between 1 and %d", *c.Channels, maxRealtimeChannelsV2)
 	}
 	seen := make(map[string]struct{}, len(c.Encodings))
 	for i, encoding := range c.Encodings {
@@ -243,14 +272,14 @@ func (c DecisionCapabilities) Validate() error {
 	if err := validateModalities("input", c.Input, true); err != nil {
 		return err
 	}
-	if c.MaxQuestions < 0 {
-		return fmt.Errorf("maxQuestions must be a non-negative integer")
+	if c.MaxQuestions < 0 || c.MaxQuestions > maxDecisionQuestions {
+		return fmt.Errorf("maxQuestions must be between 0 and %d", maxDecisionQuestions)
 	}
-	if c.MaxOptions < 0 {
-		return fmt.Errorf("maxOptions must be a non-negative integer")
+	if c.MaxOptions < 0 || c.MaxOptions > maxDecisionOptions {
+		return fmt.Errorf("maxOptions must be between 0 and %d", maxDecisionOptions)
 	}
-	if c.MaxOutputTokens < 0 {
-		return fmt.Errorf("maxOutputTokens must be a non-negative integer")
+	if c.MaxOutputTokens < 0 || c.MaxOutputTokens > maxTokenLimit {
+		return fmt.Errorf("maxOutputTokens must be between 0 and %d", maxTokenLimit)
 	}
 	return nil
 }
@@ -326,11 +355,11 @@ func (c EmbeddingCapabilities) Validate() error {
 	if err := validateModalities("input", c.Input, true); err != nil {
 		return err
 	}
-	if c.Dimensions <= 0 {
-		return fmt.Errorf("dimensions must be a positive integer")
+	if c.Dimensions <= 0 || c.Dimensions > maxEmbeddingDims {
+		return fmt.Errorf("dimensions must be a positive integer at most %d", maxEmbeddingDims)
 	}
-	if c.MaxInputTokens < 0 {
-		return fmt.Errorf("maxInputTokens must be a non-negative integer")
+	if c.MaxInputTokens < 0 || c.MaxInputTokens > maxTokenLimit {
+		return fmt.Errorf("maxInputTokens must be between 0 and %d", maxTokenLimit)
 	}
 	return nil
 }
@@ -351,17 +380,26 @@ func (c RerankCapabilities) Validate() error {
 	if err := validateModalities("input", c.Input, true); err != nil {
 		return err
 	}
-	if c.MaxDocuments < 0 {
-		return fmt.Errorf("maxDocuments must be a non-negative integer")
+	if c.MaxDocuments < 0 || c.MaxDocuments > maxRerankDocuments {
+		return fmt.Errorf("maxDocuments must be between 0 and %d", maxRerankDocuments)
 	}
-	if c.MaxQueryTokens < 0 {
-		return fmt.Errorf("maxQueryTokens must be a non-negative integer")
+	if c.MaxQueryTokens < 0 || c.MaxQueryTokens > maxTokenLimit {
+		return fmt.Errorf("maxQueryTokens must be between 0 and %d", maxTokenLimit)
 	}
 	return nil
 }
 
 // reasoningLevels mirrors the runtime's unified thinking-level vocabulary.
+// ReasoningLevels publishes it; a test pins it to agentcore's level constants,
+// which is the same single source internal/modelcfg's own vocabulary test
+// pins, so the two copies can never drift apart.
 var reasoningLevels = []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}
+
+// ReasoningLevels returns the runtime thinking-level vocabulary in ascending
+// order. It is the set a text model's reasoning.levels may draw from.
+func ReasoningLevels() []string {
+	return append([]string(nil), reasoningLevels...)
+}
 
 func validReasoningLevel(value string) bool {
 	for _, level := range reasoningLevels {
@@ -373,8 +411,15 @@ func validReasoningLevel(value string) bool {
 }
 
 // audioEncodings is the realtime channel vocabulary shared with
-// internal/modelprovider's AudioEncodings.
+// internal/modelprovider's AudioEncodings. AudioEncodings publishes it, and a
+// test pins the two sets to each other.
 var audioEncodings = []string{"pcm16", "pcm24", "pcm32", "opus", "g711_ulaw", "g711_alaw"}
+
+// AudioEncodings returns the realtime audio-encoding vocabulary in a stable
+// order.
+func AudioEncodings() []string {
+	return append([]string(nil), audioEncodings...)
+}
 
 func validAudioEncoding(value string) bool {
 	for _, encoding := range audioEncodings {
@@ -402,6 +447,9 @@ func validateResolutions(field string, values []Resolution) error {
 	for i, resolution := range values {
 		if resolution.Width <= 0 || resolution.Height <= 0 {
 			return fmt.Errorf("%s[%d] width and height must be positive integers", field, i)
+		}
+		if resolution.Width > maxResolutionSide || resolution.Height > maxResolutionSide {
+			return fmt.Errorf("%s[%d] width and height must be at most %d", field, i, maxResolutionSide)
 		}
 		if _, duplicate := seen[resolution]; duplicate {
 			return fmt.Errorf("%s[%d] %dx%d is duplicated", field, i, resolution.Width, resolution.Height)
@@ -483,8 +531,8 @@ func validateLanguageList(field string, values []string) error {
 func validateSampleRates(field string, values []int) error {
 	seen := make(map[int]struct{}, len(values))
 	for i, rate := range values {
-		if rate < 8000 || rate > 192000 {
-			return fmt.Errorf("%s[%d] %d must be between 8000 and 192000 Hz", field, i, rate)
+		if rate < minSampleRateHz || rate > maxSampleRateHz {
+			return fmt.Errorf("%s[%d] %d must be between %d and %d Hz", field, i, rate, minSampleRateHz, maxSampleRateHz)
 		}
 		if _, duplicate := seen[rate]; duplicate {
 			return fmt.Errorf("%s[%d] %d is duplicated", field, i, rate)

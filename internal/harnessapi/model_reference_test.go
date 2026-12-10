@@ -107,6 +107,8 @@ func TestModelReferenceRejectsMalformedRequests(t *testing.T) {
 		{"missing modelId", "/v1/models/reference", "modelId is required"},
 		{"blank modelId", "/v1/models/reference?modelId=", "modelId must not be empty"},
 		{"batch over the cap", "/v1/models/reference?" + strings.Repeat("modelId=a&", 65), "at most 64"},
+		{"unknown kind", "/v1/models/reference?modelId=gpt-5&kind=hologram", `kind "hologram" is not a model kind`},
+		{"uppercase kind", "/v1/models/reference?modelId=gpt-5&kind=TEXT", "is not a model kind"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -118,7 +120,83 @@ func TestModelReferenceRejectsMalformedRequests(t *testing.T) {
 			if message, _ := body["error"].(string); !strings.Contains(message, tc.want) {
 				t.Fatalf("%s error = %v, want %q", tc.name, body["error"], tc.want)
 			}
+			// The error body carries a stable machine-readable code, not just
+			// prose: a client branches on the code, never on the message.
+			if code, _ := body["code"].(string); code != referenceCodeInvalidRequest {
+				t.Fatalf("%s code = %v, want %q", tc.name, body["code"], referenceCodeInvalidRequest)
+			}
 		})
+	}
+}
+
+// TestModelReferenceQueryEchoMatchesTheTrimmedResults: the response echoes the
+// trimmed id in `query` and every result, so a padded request cannot make the
+// echo disagree with the row it describes.
+func TestModelReferenceQueryEchoMatchesTheTrimmedResults(t *testing.T) {
+	server := httptest.NewServer(New(Config{Logger: testLogger()}))
+	defer server.Close()
+	tenant := uuid.New()
+
+	var body modelsReferenceResponse
+	path := "/v1/models/reference?" + url.Values{"modelId": {"  gpt-5  "}}.Encode()
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+path, tenant, nil, &body); code != 200 {
+		t.Fatalf("padded id = %d", code)
+	}
+	if body.Query != "gpt-5" {
+		t.Fatalf("query echo = %q, want the trimmed id %q", body.Query, "gpt-5")
+	}
+	if len(body.Results) != 1 || body.Results[0].ModelID != "gpt-5" {
+		t.Fatalf("result modelId = %+v, want the trimmed id", body.Results)
+	}
+}
+
+// TestModelReferenceKindDisambiguates is the endpoint half of the kind rule:
+// with kind=text, the name-similar ASR entry must not answer; without kind, the
+// approximate match is refused and an identity hit discloses kindMatched:false.
+func TestModelReferenceKindDisambiguates(t *testing.T) {
+	server := httptest.NewServer(New(Config{Logger: testLogger()}))
+	defer server.Close()
+	tenant := uuid.New()
+
+	// gpt-4o used to resolve to gpt-4o-transcribe (kind=asr).
+	var typed modelsReferenceResponse
+	typedPath := "/v1/models/reference?modelId=gpt-4o&kind=text"
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+typedPath, tenant, nil, &typed); code != 200 {
+		t.Fatalf("typed query = %d", code)
+	}
+	if len(typed.Results) != 1 || typed.Results[0].Matched {
+		t.Fatalf("gpt-4o with kind=text must not resolve to the ASR entry: %+v", typed.Results)
+	}
+	if typed.Kind != "text" {
+		t.Fatalf("response kind = %q, want text", typed.Kind)
+	}
+
+	// gemini-3-pro used to resolve to gemini-nano-banana-3 (kind=image).
+	var gemini modelsReferenceResponse
+	geminiPath := "/v1/models/reference?modelId=gemini-3-pro&kind=text"
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+geminiPath, tenant, nil, &gemini); code != 200 {
+		t.Fatalf("gemini query = %d", code)
+	}
+	if len(gemini.Results) != 1 || gemini.Results[0].Matched {
+		t.Fatalf("gemini-3-pro with kind=text must not resolve to the image entry: %+v", gemini.Results)
+	}
+
+	// A cross-kind identity id is still the id's own answer, but the wire says
+	// kindMatched:false so the consumer decides instead of trusting it.
+	var identity modelsReferenceResponse
+	identityPath := "/v1/models/reference?modelId=gpt-4o-transcribe&kind=text"
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+identityPath, tenant, nil, &identity); code != 200 {
+		t.Fatalf("identity query = %d", code)
+	}
+	if len(identity.Results) != 1 || !identity.Results[0].Matched || identity.Results[0].KindMatched {
+		t.Fatalf("cross-kind identity must be matched with kindMatched:false: %+v", identity.Results)
+	}
+	blob, err := json.Marshal(identity.Results[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(blob), `"kindMatched":false`) {
+		t.Fatalf("kindMatched:false must be on the wire (not omitted): %s", blob)
 	}
 }
 

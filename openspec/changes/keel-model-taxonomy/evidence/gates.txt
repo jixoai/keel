@@ -1,4 +1,4 @@
-# Gates (2026-12-10T17:05Z)
+# Gates (2026-12-11T04:45Z, corrective commit on task/keel-model-taxonomy)
 
 ## gofmt -l internal cmd
 (empty)
@@ -14,10 +14,12 @@ exit=0
 citations checked: 1492
 CITATIONS OK (1492)
 
-## go test -race -p 1 -count=1 ./internal/... ./cmd/...
-ok-packages: 109, exit=0 (full log kept by the runner; touched packages below)
-ok  	github.com/jixoai/keel/internal/accessgate	1.478s
-ok  	github.com/jixoai/keel/internal/architecture	12.770s
-ok  	github.com/jixoai/keel/internal/harnessapi	17.221s
-ok  	github.com/jixoai/keel/internal/httpapi	4.901s
-ok  	github.com/jixoai/keel/internal/modelkind	1.366s
+## go test -race -p 1 -count=1 ./internal/modelkind ./internal/harnessapi ./internal/accessgate ./internal/architecture
+ok  	github.com/jixoai/keel/internal/modelkind	1.906s
+ok  	github.com/jixoai/keel/internal/harnessapi	17.754s
+ok  	github.com/jixoai/keel/internal/accessgate	1.534s
+ok  	github.com/jixoai/keel/internal/architecture	15.353s
+exit=0
+
+## go test -p 1 -count=1 ./internal/... ./cmd/...
+ok-packages: 109, exit=0

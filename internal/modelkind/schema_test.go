@@ -22,16 +22,117 @@ func TestSchemaAcceptsTheFixture(t *testing.T) {
 	}
 }
 
+// TestSchemaParametersCredentialRule is the inverted-quantifier regression:
+// the old rule was {"not": {"propertyNames": {{pattern}}}} which means "NOT
+// every name is credential-shaped", so {} was refused and a mixed object
+// smuggling one credential was accepted — exactly backwards from the decoder.
+func TestSchemaParametersCredentialRule(t *testing.T) {
+	cases := []struct {
+		name       string
+		parameters map[string]any
+		wantErr    bool
+	}{
+		{name: "empty object is accepted", parameters: map[string]any{}},
+		{name: "benign knob is accepted", parameters: map[string]any{"temperature": 0.7}},
+		{name: "several benign knobs are accepted", parameters: map[string]any{"temperature": 0.7, "topP": 0.9, "maxTokens": 512}},
+		{name: "credential name alone is rejected", parameters: map[string]any{"apiKey": "sk-1"}, wantErr: true},
+		{name: "mixed-key smuggled credential is rejected", parameters: map[string]any{"temperature": 0.7, "apiKey": "sk-1"}, wantErr: true},
+		{name: "credential spelling variants are rejected", parameters: map[string]any{"API_KEY": "sk-1"}, wantErr: true},
+		{name: "authorization is rejected", parameters: map[string]any{"authorization": "Bearer x"}, wantErr: true},
+		{name: "credential nested under a benign key is rejected", parameters: map[string]any{"temperature": 0.7, "credential": "sk-1"}, wantErr: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var doc map[string]any
+			readFixtureMap(t, &doc)
+			firstModelOfKind(doc, "text")["parameters"] = tc.parameters
+			raw, err := json.Marshal(doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			schemaErr := modelkind.ValidateSchemaDocument(raw)
+			decoderErr := func() error {
+				_, err := modelkind.LoadDocument(raw)
+				return err
+			}()
+			if tc.wantErr {
+				if schemaErr == nil || decoderErr == nil {
+					t.Fatalf("both halves must reject the credential: schema=%v decoder=%v", schemaErr, decoderErr)
+				}
+				return
+			}
+			if schemaErr != nil || decoderErr != nil {
+				t.Fatalf("both halves must accept a credential-free parameters object: schema=%v decoder=%v", schemaErr, decoderErr)
+			}
+		})
+	}
+}
+
+// TestSchemaHeadersRule is the headers regression: additionalProperties:false
+// used to forbid every header whose name was not a credential name, so the
+// repo's own anthropic-version header (internal/provider/modelfetch.go) was
+// schema-invalid but decoder-valid.
+func TestSchemaHeadersRule(t *testing.T) {
+	cases := []struct {
+		name    string
+		headers map[string]any
+		wantErr bool
+	}{
+		{name: "benign version header is accepted", headers: map[string]any{"anthropic-version": "2023-06-01"}},
+		{name: "several benign headers are accepted", headers: map[string]any{"anthropic-version": "2023-06-01", "X-Title": "keel", "anthropic-beta": "tools-2024"}},
+		{name: "credential header is rejected", headers: map[string]any{"Authorization": "Bearer x"}, wantErr: true},
+		{name: "credential header mixed with a benign one is rejected", headers: map[string]any{"anthropic-version": "2023-06-01", "x-api-key": "sk-1"}, wantErr: true},
+		{name: "uppercase credential spelling is rejected", headers: map[string]any{"X-API-KEY": "sk-1"}, wantErr: true},
+		{name: "line break in a value is rejected", headers: map[string]any{"anthropic-version": "2023-06-01\r\nInjected: x"}, wantErr: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var doc map[string]any
+			readFixtureMap(t, &doc)
+			firstTextWire(doc)["headers"] = tc.headers
+			raw, err := json.Marshal(doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			schemaErr := modelkind.ValidateSchemaDocument(raw)
+			decoderErr := func() error {
+				_, err := modelkind.LoadDocument(raw)
+				return err
+			}()
+			if tc.wantErr {
+				if schemaErr == nil || decoderErr == nil {
+					t.Fatalf("both halves must reject the header: schema=%v decoder=%v", schemaErr, decoderErr)
+				}
+				return
+			}
+			if schemaErr != nil || decoderErr != nil {
+				t.Fatalf("both halves must accept a benign header: schema=%v decoder=%v", schemaErr, decoderErr)
+			}
+		})
+	}
+}
+
+func firstTextWire(doc map[string]any) map[string]any {
+	return firstProvider(doc)["wire"].(map[string]any)["text"].(map[string]any)
+}
+
+func firstVideoWire(doc map[string]any) map[string]any {
+	return firstProvider(doc)["wire"].(map[string]any)["video"].(map[string]any)
+}
+
 // TestSchemaAndDecoderAgree is the drift guard for the structural rules: for
 // the same mutations the decoder rejects, the schema must reject too. If they
 // disagree, an editor would happily save a document the server then refuses
 // (or the schema would block a document the server accepts).
 //
-// Cross-entry referential integrity (a model naming a missing provider, a kind
-// with no wire, duplicate identities) is deliberately NOT in this list: plain
-// JSON Schema cannot express $data references, and the schema's own
-// description names the Go decoder as that authority. That half is pinned by
-// TestProviderWireCoherence instead.
+// Direction of truth: the schema is a strict SUPERSET of decoder-accepted
+// documents — every document the decoder accepts, the schema accepts. The
+// reverse (schema-rejected ⇒ decoder-rejected) also holds for everything
+// expressible in plain JSON Schema, which is what this table checks. What the
+// schema cannot express is listed in TestSchemaAgreementGaps below: cross-entry
+// referential integrity ($data) and intra-object comparisons (-$data). Both
+// gaps are one-way by construction (schema accepts, decoder may reject); the
+// gap list is itself a test, so a new decoder-only rule cannot appear silently.
 func TestSchemaAndDecoderAgree(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -83,6 +184,99 @@ func TestSchemaAndDecoderAgree(t *testing.T) {
 			name: "credential in parameters",
 			mutate: func(doc map[string]any) {
 				doc["models"].([]any)[0].(map[string]any)["parameters"] = map[string]any{"apiKey": "sk-1"}
+			},
+		},
+		{
+			name: "mixed-key smuggled credential in parameters",
+			mutate: func(doc map[string]any) {
+				doc["models"].([]any)[0].(map[string]any)["parameters"] = map[string]any{
+					"temperature": 0.7, "API_KEY": "sk-1",
+				}
+			},
+		},
+		{
+			name: "credential-key smuggled into a benign-looking object",
+			mutate: func(doc map[string]any) {
+				doc["models"].([]any)[0].(map[string]any)["parameters"] = map[string]any{
+					"topP": 0.9, "credentials": map[string]any{"value": "sk-1"},
+				}
+			},
+		},
+		{
+			name: "credential-valued header",
+			mutate: func(doc map[string]any) {
+				firstTextWire(doc)["headers"] = map[string]any{"Authorization": "Bearer x"}
+			},
+		},
+		{
+			name: "baseUrl missing on a non-demo wire",
+			mutate: func(doc map[string]any) {
+				delete(firstTextWire(doc), "baseUrl")
+			},
+		},
+		{
+			name: "baseUrl present on the demo wire",
+			mutate: func(doc map[string]any) {
+				firstTextWire(doc)["baseUrl"] = "https://demo.example.test/v1"
+				firstTextWire(doc)["type"] = "demo"
+			},
+		},
+		{
+			name: "job on the demo video wire",
+			mutate: func(doc map[string]any) {
+				firstVideoWire(doc)["type"] = "demo"
+			},
+		},
+		{
+			name: "providers key missing",
+			mutate: func(doc map[string]any) {
+				delete(doc, "providers")
+			},
+		},
+		{
+			name: "models key missing",
+			mutate: func(doc map[string]any) {
+				delete(doc, "models")
+			},
+		},
+		{
+			name: "channels zero",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "realtime")["capabilities"].(map[string]any)["channels"] = 0
+			},
+		},
+		{
+			name: "video fps out of bounds",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "video")["capabilities"].(map[string]any)["fps"] = []any{0}
+			},
+		},
+		{
+			name: "numeric capability out of the schema range",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "image")["capabilities"].(map[string]any)["maxImages"] = 100000
+			},
+		},
+		{
+			name: "video fps out of the schema range",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "video")["capabilities"].(map[string]any)["fps"] = []any{1000}
+			},
+		},
+		{
+			name: "durationsSeconds maxSeconds out of the schema range",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "video")["capabilities"].(map[string]any)["durationsSeconds"] = map[string]any{
+					"minSeconds": 1, "maxSeconds": 1000,
+				}
+			},
+		},
+		{
+			name: "resolution out of the schema range",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "image")["capabilities"].(map[string]any)["resolutions"] = []any{
+					map[string]any{"width": 100000, "height": 1024},
+				}
 			},
 		},
 		{
@@ -142,6 +336,107 @@ func TestSchemaAndDecoderAgree(t *testing.T) {
 			}
 			if strings.Contains(schemaErr.Error(), "schemaValue") {
 				t.Fatalf("schema error leaked an internal path: %v", schemaErr)
+			}
+		})
+	}
+}
+
+// TestSchemaAgreementGaps itemizes the rules that are decoder-only, one per
+// example. It asserts the exact one-way direction (schema accepts, decoder
+// rejects) so the gap stays visible instead of quietly growing: a decoder rule
+// added without a schema counterpart must be added here, which forces the
+// developer to state why the schema cannot express it.
+func TestSchemaAgreementGaps(t *testing.T) {
+	cases := []struct {
+		name    string
+		decoder string // the decoder error this mutation produces
+		mutate  func(doc map[string]any)
+		reason  string // why the schema cannot express it
+	}{
+		{
+			name:    "cross-entry: model names a missing provider",
+			decoder: `providerId "nobody" does not match any provider`,
+			mutate: func(doc map[string]any) {
+				doc["models"].([]any)[0].(map[string]any)["providerId"] = "nobody"
+			},
+			reason: "no $data reference: a schema cannot compare one entry's value to another entry's id",
+		},
+		{
+			name:    "cross-entry: model kind has no wire on that provider",
+			decoder: `kind "image" has no wire`,
+			mutate: func(doc map[string]any) {
+				delete(firstProvider(doc)["wire"].(map[string]any), "image")
+			},
+			reason: "the requirement depends on which provider the model names",
+		},
+		{
+			name:    "cross-entry: duplicate model identity",
+			decoder: "is duplicated",
+			mutate: func(doc map[string]any) {
+				models := doc["models"].([]any)
+				doc["models"] = append(models, models[0])
+			},
+			reason: "uniqueness across array entries is not expressible",
+		},
+		{
+			name:    "cross-entry: duplicate provider id",
+			decoder: "is duplicated",
+			mutate: func(doc map[string]any) {
+				providers := doc["providers"].([]any)
+				doc["providers"] = append(providers, providers[0])
+			},
+			reason: "uniqueness across array entries is not expressible",
+		},
+		{
+			name:    "cross-entry: decision config without a decision wire",
+			decoder: "capabilities.decision requires a decision wire",
+			mutate: func(doc map[string]any) {
+				firstProvider(doc)["capabilities"] = map[string]any{"decision": map[string]any{"adapter": "typesafe"}}
+			},
+			reason: "the condition is a sibling key of the provider's wire map",
+		},
+		{
+			name:    "cross-field: durationsSeconds min > max",
+			decoder: "minSeconds must not exceed maxSeconds",
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "video")["capabilities"].(map[string]any)["durationsSeconds"] = map[string]any{
+					"minSeconds": 10, "maxSeconds": 5,
+				}
+			},
+			reason: "a schema cannot compare two numeric siblings",
+		},
+		{
+			name:    "cross-field: reasoning.default not among levels",
+			decoder: `reasoning.default "high" is not one of reasoning.levels`,
+			mutate: func(doc map[string]any) {
+				firstModelOfKind(doc, "text")["capabilities"].(map[string]any)["reasoning"] = map[string]any{
+					"levels": []any{"low"}, "default": "high",
+				}
+			},
+			reason: "a schema cannot test membership of one value in a sibling array",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var doc map[string]any
+			readFixtureMap(t, &doc)
+			tc.mutate(doc)
+			raw, err := json.Marshal(doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			decoderErr := func() error {
+				_, err := modelkind.LoadDocument(raw)
+				return err
+			}()
+			if decoderErr == nil || !strings.Contains(decoderErr.Error(), tc.decoder) {
+				t.Fatalf("decoder must reject with %q, got %v", tc.decoder, decoderErr)
+			}
+			// The direction is schema-accepts, decoder-rejects. If the schema
+			// ever gains this rule, move the case into TestSchemaAndDecoderAgree
+			// and delete it here (the reason string must go with it).
+			if schemaErr := modelkind.ValidateSchemaDocument(raw); schemaErr != nil {
+				t.Fatalf("schema unexpectedly expresses a decoder-only rule (%s): %v", tc.reason, schemaErr)
 			}
 		})
 	}

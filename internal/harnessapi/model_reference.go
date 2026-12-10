@@ -17,9 +17,11 @@ package harnessapi
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
+	"github.com/jixoai/keel/internal/logsafe"
 	"github.com/jixoai/keel/internal/modelkind"
 )
 
@@ -32,6 +34,7 @@ import (
 // read capability values that were never published.
 type modelsReferenceResponse struct {
 	Query   string                     `json:"query"`
+	Kind    string                     `json:"kind,omitempty"`
 	Results []modelkind.ReferenceMatch `json:"results"`
 	// Kinds publishes the closed model-kind vocabulary the document schema
 	// accepts, so a client renders its kind picker from data instead of a
@@ -39,42 +42,81 @@ type modelsReferenceResponse struct {
 	Kinds []string `json:"kinds"`
 }
 
-// referenceModel implements GET /v1/models/reference?modelId=<id>[&modelId=<id>].
+// referenceModel implements
+// GET /v1/models/reference?modelId=<id>[&modelId=<id>][&kind=<kind>].
 //
 // Multiple modelId parameters answer a batch (a Provider editor pasting a
 // discovered lineup needs every row in one round trip); a repeated id answers
 // the same entry once per query position, which keeps the client's row
 // alignment trivial. The cap is modelReferenceBatchLimit so one request cannot
 // turn into an unbounded scan.
+//
+// kind is optional and applies to the whole batch: when present, candidates of
+// another kind are refused (a text query never resolves to an ASR entry) and
+// token-overlap matching is enabled; when absent, identity matches answer with
+// kindMatched:false and approximate matching is refused, because a name
+// similarity does not state a kind.
 func (s *Server) referenceModel(w http.ResponseWriter, r *http.Request) {
 	if _, ok := tenantFrom(w, r); !ok {
 		return
 	}
-	queries := r.URL.Query()["modelId"]
+	query := r.URL.Query()
+	queries := query["modelId"]
 	if len(queries) == 0 {
-		writeErr(w, http.StatusBadRequest, errors.New("modelId is required"))
+		writeErrCode(w, http.StatusBadRequest, referenceCodeInvalidRequest, errors.New("modelId is required"))
 		return
 	}
 	if len(queries) > modelReferenceBatchLimit {
-		writeErr(w, http.StatusBadRequest, errors.New("at most 64 modelId parameters are accepted per request"))
+		writeErrCode(w, http.StatusBadRequest, referenceCodeInvalidRequest,
+			fmt.Errorf("at most %d modelId parameters are accepted per request", modelReferenceBatchLimit))
 		return
 	}
+	var kind modelkind.Kind
+	if raw := strings.TrimSpace(query.Get("kind")); raw != "" {
+		parsed, err := modelkind.ParseKind(raw)
+		if err != nil {
+			writeErrCode(w, http.StatusBadRequest, referenceCodeInvalidRequest,
+				fmt.Errorf("kind: %w", err))
+			return
+		}
+		kind = parsed
+	}
 	results := make([]modelkind.ReferenceMatch, 0, len(queries))
-	for _, query := range queries {
-		modelID := strings.TrimSpace(query)
+	trimmed := make([]string, 0, len(queries))
+	for _, raw := range queries {
+		modelID := strings.TrimSpace(raw)
 		if modelID == "" {
 			// One blank entry in a batch is refused as a whole: answering it
 			// with a miss would let a client mistake a malformed request for
 			// "unknown model".
-			writeErr(w, http.StatusBadRequest, errors.New("modelId must not be empty"))
+			writeErrCode(w, http.StatusBadRequest, referenceCodeInvalidRequest, errors.New("modelId must not be empty"))
 			return
 		}
-		results = append(results, modelkind.ModelReference(modelID))
+		trimmed = append(trimmed, modelID)
+		results = append(results, modelkind.ModelReferenceForKind(modelID, kind))
 	}
 	writeJSON(w, http.StatusOK, modelsReferenceResponse{
-		Query:   queries[0],
+		Query:   trimmed[0],
+		Kind:    string(kind),
 		Results: results,
 		Kinds:   modelkind.KindTokens(),
+	})
+}
+
+// reference error codes. They are stable tokens (not prose) so a client can
+// branch on the failure without parsing the message; invalid_request is the
+// same code the rest of the settings surface uses for a malformed body.
+const (
+	referenceCodeInvalidRequest = "invalid_request"
+)
+
+// writeErrCode is writeErr with a stable machine-readable code. It masks the
+// same credential-shaped substrings as writeErr, because every error body of
+// this surface must pass through one redaction point.
+func writeErrCode(w http.ResponseWriter, status int, code string, err error) {
+	writeJSON(w, status, map[string]any{
+		"error": logsafe.Redact(err.Error()),
+		"code":  code,
 	})
 }
 

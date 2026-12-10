@@ -72,7 +72,7 @@
 | `text` | `input[]`（text/image/audio/video/pdf）、`contextWindow`、`maxOutputTokens`、`toolCall`、`structuredOutput`、`reasoning{levels,default}` |
 | `image` | `input[]`、`resolutions[{width,height}]`、`aspectRatios[]`、`maxImages`、`referenceImage`、`outputFormats[]`、`seed` |
 | `video` | `input[]`、`resolutions[{width,height}]`、`durationsSeconds{min,max}`、`fps[]`、`referenceImage`、`firstFrame`、`lastFrame`、`audioTrack`、`outputFormats[]` |
-| `realtime` | `input[]`、`output[]`、`sampleRatesHz[]`、`channels`、`encodings[]`、`vad`、`duplex`、`interruption`、`textFallback` |
+| `realtime` | `input[]`、`output[]`、`sampleRatesHz[]`、`channels`（`1..2`，未声明 ≠ 0）、`encodings[]`、`vad`、`duplex`、`interruption`、`textFallback`、`toolCall` |
 | `decision` | `input[]`、`maxQuestions`、`maxOptions`、`allowScores`、`maxOutputTokens` |
 | `tts` | `voices[]`、`formats[]`、`sampleRatesHz[]`、`languages[]`、`streaming` |
 | `asr` | `formats[]`、`sampleRatesHz[]`、`languages[]`、`streaming`、`diarization`、`timestamps` |
@@ -101,13 +101,26 @@
 2. **alias**：与条目 `aliases[]` 精确相等；
 3. **family**：归一化后的 model id 以 `family` 为前缀（分隔符边界），
    例如 `deepseek-chat-0324` → `deepseek-chat`；
-4. **token-overlap**：按 `[a-z0-9]` 切词后的交集/并集 ≥ 0.6 且至少共享 2 个
-   词，例如 `anthropic-claude-sonnet-4-5-latest` → `claude-sonnet-4-5`。
+4. **token-overlap**：按 `[a-z0-9]` 切词后的**交集/并集（Jaccard）≥ 0.6**、
+   至少共享 2 个词，且至少 1 个共享词不是纯数字，例如
+   `anthropic-claude-sonnet-4-5-latest` → `claude-sonnet-4-5`。
+   度量是 Jaccard，不是 query 覆盖率：条目的 id/family/aliases 词表更大时，
+   query 覆盖率会高估相似度（这条漂移由 `TestReferenceTokenOverlapIsJaccard` 钉住）。
+   纯数字重叠（`kling-2.1` 与 `gpt-5` 只共享 `2`、`1`）不是身份，不得命中。
+
+**kind 一致是相似匹配的前提**：family 与 token-overlap 只在「声明的 kind 与条目
+kind 相同」时命中；跨 kind 的名称相似（`gpt-4o` ↔ `gpt-4o-transcribe` 的 asr 条目、
+`gemini-3-pro` ↔ `gemini-nano-banana-3` 的 image 条目）不得借用别 kind 的能力表。
+没有声明 kind 时 token-overlap 一律不命中（名字相似不陈述类型）。exact/alias 是
+身份答案：跨 kind 的同一个 id 仍返回该条目，但响应带 `kindMatched:false`，让消费者
+自己裁决，不会静默当作已核对的事实。
 
 归一化：小写、去 vendor 前缀（`vendor/`）、`.`/`_` 归为 `-`、折叠连续分隔符。
 未命中返回 `matched:false`，`reference` 字段缺省；**不返回 0/false 伪造值**。
 命中条目的 `confidence` 只有 `confirmed`（厂商精确发布）与 `reference`
-（近似/家族级）两种；种子表全部标 `reference`。
+（近似/家族级）两种；种子表全部标 `reference`。不同 SKU 各有自己的条目
+（`text-embedding-3-small` 不借用 large 的 3072 维，`gpt-4.1-mini`/`nano` 不借用
+`gpt-4.1` 的条目），身份事实不互相借用。
 
 参考表是仓库维护的 JSON（`internal/modelkind/reference/models.json`），内嵌进
 二进制；条目按 kind 复用同一套能力校验，避免参考表与配置 schema 漂移。
@@ -163,28 +176,38 @@ model document (providers[].wire + models[].kind/capabilities); no migration shi
 
 - 顶层/Provider/Model/能力对象均严格解码，未知字段报 `unknown field`（错字不能
   静默变成能力）。
+- 版本先读后严格解码：`LoadDocument` 先用宽松探针读 `schemaVersion`（以及 v1 的
+  顶层键 `modelRules`/`modelApiRules`/`siteRules`/`providerModelRules`/`selection`），
+  再进严格解码。真实 v1 文档因此拿到重建说明，而不是 `unknown field "modelRules"`。
+- `providers`/`models` 必填（`[]` 是合法的空集合）；`(providerId, modelId)` 唯一，
+  provider id 唯一；条目数上限与 schema 的 `maxItems` 一致（4096 / 8192）。
 - `kind` 必填且属于上表；能力对象按 kind 解码，别的 kind 的字段（例如 text 上写
   `resolutions`）是 `unknown field`。
 - 每个模型引用的 provider 必须存在，且 provider 的 `wire` 必须覆盖该 kind。
-- 同一 provider 内 `(providerId, modelId)` 不得重复。
 - 模态/分辨率/时长/采样率/声道/思考档等按 kind 校验范围；矛盾值（min > max、
-  负数、空模态）拒绝。
+  负数、空模态）拒绝。`channels` 用 `*int` 区分「未声明」与「声明 0」：声明值只能是
+  1–2，未声明不解释为任何声道数。
 - `parameters` 是不透明 JSON 对象，只做对象校验，不执行表达式。
 
 机器可读配置 schema 在 `internal/modelkind/schema/models.v2.schema.json`
 （JSON Schema 2020-12，`modelkind.Schema()` / `ValidateSchemaDocument`）。它与
-Go 解码器分工明确：
+Go 解码器分工明确，方向是「schema 是解码器接受文档的严格超集」：
 
 | 规则 | schema | Go 解码器 |
 |---|---|---|
-| 形状、枚举、区间、逐 kind 字段、凭据引用形状、未知字段、参数不带凭据 | ✅ | ✅ |
+| 形状、枚举、区间、逐 kind 字段、凭据引用形状、未知字段、参数不带凭据、
+  `providers`/`models` 必填、`baseUrl` 必填（demo 除外）、demo 不带 `baseUrl`、
+  `job` 仅在 video wire、headers 允许任意非凭据名、数值上下限 | ✅ | ✅（同一批常量） |
 | 跨条目引用（provider 存在、wire 覆盖 kind、id 唯一、decision 需 decision wire） | ❌（JSON Schema 无 `$data` 引用） | ✅ |
+| 同对象内比较（`durationsSeconds.min ≤ max`、`reasoning.default ∈ levels`、`channels ≥ 1`） | ❌（无 `-$data`） | ✅ |
 
-`TestSchemaAndDecoderAgree` 对同一批结构性变异断言两边都拒绝；
+`TestSchemaAndDecoderAgree` 对同一批结构性变异断言两边都拒绝（含
+`{}`/混合键的 `parameters`、良性 `anthropic-version` header、`channels: 0`、
+数值上限）；`TestSchemaAgreementGaps` 逐条列出解码器独有规则并断言方向是
+「schema 接受、解码器拒绝」，规则新增却不同步时该表就是缺口清单；
 `TestSchemaLeavesReferentialIntegrityToTheDecoder` 把跨条目那一半显式钉在解码器，
-schema 的 `description` 也写明这一点，避免读者误以为 schema 是全部规则；
-`TestSchemaCoversEveryKind` 钉住「Go 词汇 / schema kind 枚举 / 每 kind 的 wire 槽位」
-三者不漂移。
+schema 的 `description` 也写明这一点；`TestSchemaCoversEveryKind` 钉住
+「Go 词汇 / schema kind 枚举 / 每 kind 的 wire 槽位」三者不漂移。
 
 ## 6. OwnerBot 与权限面
 
@@ -195,12 +218,19 @@ schema 的 `description` 也写明这一点，避免读者误以为 schema 是�
 | Provider 设置读 | `GET /v1/providers`、`GET /v1/models`、`GET /v1/settings/models` | `model.read` |
 | 模型文档写 | `PUT/DELETE /v1/settings/models` | `model.configure` |
 | Provider 探针 | `POST /v1/providers/{id}/test` | `model.configure` |
-| **参考表查询（新增）** | `GET /v1/models/reference?modelId=...` | `model.read` |
+| **参考表查询（新增）** | `GET /v1/models/reference?modelId=...&kind=...` | `model.read` |
 | Bot 配置 | `POST/PATCH /v1/bots`（媒体字段见 #133） | `bot.create` / `bot.manage` |
 | OwnerBot 工具 | `internal/pluginpkg/builtin/keel.model.yaml` 的 `keel.model.*` | 同上，经 HTTP |
 
 因此参考表不是人类 UI 专属：OwnerBot 用 `model.read` 调同一 HTTP 端点即可。
-本 PR 只新增查询端点；Provider 编辑器、模型编辑器、Bot 过滤留给后续切片。
+`kind` 是本 PR 的查询参数（整批生效）；**`keel.model.*` 的查询子命令本 PR 没有新增**
+——manifest（`internal/pluginpkg/builtin/keel.model.yaml`）与 `cmd/keel/model.go`
+是「声明即实现」的一对，新命令要带自己的 CLI 与 manifest 变更，列为后续切片
+（tasks 6.2）。在它落地前，OwnerBot 只能经通用 HTTP 工具读同一端点；本 PR 不声称
+`keel.model.*` 已可达参考表。
+
+本 PR 只新增查询端点；Provider 编辑器、模型编辑器、Bot 过滤、OwnerBot 子命令
+留给后续切片。
 
 ## 7. 与 #133（Bot 媒体路由）的接口
 
@@ -219,10 +249,12 @@ schema 的 `description` 也写明这一点，避免读者误以为 schema 是�
 本 PR（slice 1）：
 
 - `internal/modelkind`：Kind、per-kind 能力结构、严格 v2 文档载入/校验、v1 拒绝；
-- `internal/modelkind/reference`：种子参考表 + exact/alias/family/token 匹配；
-- `GET /v1/models/reference`（`model.read`）+ 权限矩阵；
-- 测试：round-trip、未知 kind/字段、逐 kind 校验、匹配优先级、未知不编造、
-  reference 标记、HTTP 端点。
+- `internal/modelkind/reference`：种子参考表 + exact/alias/family/token 匹配
+  （Jaccard + kind 一致）；
+- `GET /v1/models/reference?modelId=...&kind=...`（`model.read`，稳定 `code`）+ 权限矩阵；
+- 测试：round-trip、未知 kind/字段、逐 kind 校验、匹配优先级与度量、kind 一致、
+  未知不编造、reference 标记、HTTP 端点、schema/解码器双向一致表、词汇 pin。
 
 后续切片：Provider 编辑器与模型编辑器改用 v2 文档；Bot 按 kind 过滤；#133 的
-媒体路由/异步视频/artifact 读回；v1 → v2 的一次性升级说明进入 release notes。
+媒体路由/异步视频/artifact 读回；OwnerBot `keel.model.*` 查询子命令；
+v1 → v2 的一次性升级说明进入 release notes。

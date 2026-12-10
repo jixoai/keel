@@ -41,8 +41,19 @@
 ## 3. 参考表的匹配与「不伪造」
 
 匹配顺序 exact → alias → family 前缀（分隔符边界、最长 family 优先）→
-token overlap（query token 覆盖率 ≥0.6 且共享 ≥2 词）。未命中是
-`{matched:false}`，`reference` 为 nil，响应里没有任何能力值。
+token overlap（**Jaccard 交集/并集 ≥0.6**、共享 ≥2 词且至少 1 个非纯数字词）。
+未命中是 `{matched:false}`，`reference` 为 nil，响应里没有任何能力值。
+
+度量是 Jaccard 而不是 query 覆盖率：后者在条目的 id/family/aliases 词表更大时高估
+相似度。`TestReferenceTokenOverlapIsJaccard` 用同一查询分别固定两种度量的结论。
+
+相似匹配还要求 kind 一致：`gpt-4o`、`gemini-3-pro` 曾按 token overlap 命中 asr /
+image 条目，借用别 kind 的能力表。现在 family/token overlap 只在条目 kind 与声明
+kind 相同时命中；没有声明 kind 时 token overlap 不命中。exact/alias 是身份答案，
+跨 kind 时仍返回条目但标 `kindMatched:false`。纯数字重叠（`kling-2.1` ↔ `gpt-5`
+的 `2`、`1`）不再算匹配，`TestReferenceLookupRefusesCrossKindCandidates` 逐条钉住。
+种子表里不同 SKU 各有条目（`text-embedding-3-small` 不借用 large 的 3072 维等），
+身份事实不互相借用。
 
 参考条目与配置共用同一套逐 kind 校验（`ReferenceEntry.Validate` 调
 `decodeCapabilities`），所以表里写一个 text 条目带 `resolutions` 会像配置一样被拒绝。
@@ -51,22 +62,30 @@ token overlap（query token 覆盖率 ≥0.6 且共享 ≥2 词）。未命中�
 
 ## 4. HTTP 面与权限
 
-`GET /v1/models/reference` 是只读、租户门控、`model.read`。它不是新权限：
-`GET /v1/models`、`GET /v1/providers`、`GET /v1/settings/models` 已经都是
+`GET /v1/models/reference?modelId=…&kind=…` 是只读、租户门控、`model.read`。它不是
+新权限：`GET /v1/models`、`GET /v1/providers`、`GET /v1/settings/models` 已经都是
 `model.read`，参考表只是同一读权限下的另一份数据。写面（Provider/模型文档）仍是
 `PUT/DELETE /v1/settings/models` 的 `model.configure`，本 PR 不动。
 
-OwnerBot 经 `keel.model.*` 工具（同一 HTTP 面）即可查询参考表；本 PR 不新增 CLI
-子命令，因为 `internal/pluginpkg/builtin/keel.model.yaml` 的命令树与 `cmd/keel/model.go`
-是「声明即实现」的一对，新增命令应作为独立切片带自己的 CLI 与 manifest 变更。
+`kind` 是整批生效的可选参数：未知 token 返回 400。400 体带稳定 `code`
+（`invalid_request`），`query` 回显与结果同为 trim 后的 id。
+
+OwnerBot 本 PR **没有**读参考表的 `keel.model.*` 子命令：manifest 与
+`cmd/keel/model.go` 是「声明即实现」的一对，新增命令应作为独立切片带自己的 CLI
+与 manifest 变更（tasks 6.2）。在它落地前，OwnerBot 只能用自己的 HTTP 客户端调用
+同一端点；文档不得声称 `keel.model.*` 已可达参考表。
 
 ## 5. 失败模式
 
 | 输入 | 结果 |
 |---|---|
-| v1 文档 | 拒绝：`schemaVersion 1 is not supported … no migration shim` |
+| 真实 v1 文档（`providers[].modelIds` + `modelRules`） | 拒绝：`schemaVersion 1 is not supported … no migration shim`（版本先读，不报 `unknown field "modelRules"`） |
+| 缺 `providers`/`models` 数组 | 拒绝：`providers is required` / `models is required` |
+| `Document.Validate()` 手搓 v1/空版本文档 | 拒绝：`schemaVersion N is not supported` |
 | 缺 kind / 未知 kind | 拒绝：`kind is required` / `kind "x" is not a model kind` |
 | 能力对象带别的 kind 字段 | 拒绝：`unknown field "resolutions"` |
 | provider 缺该 kind 的 wire | 拒绝：`kind "image" has no wire on provider "a6api"` |
-| 参考表未知模型 | 200 + `matched:false`（不是错误，不带事实） |
+| `channels: 0` | 拒绝：`channels 0 must be between 1 and 2`（`*int` 区分未声明与 0） |
+| 参考表未知模型 / 跨 kind 名称相似 / 纯数字重叠 | 200 + `matched:false`（不是错误，不带事实） |
 | 参考表条目能力与 schema 漂移 | 载入期 panic（内嵌表是构建错误，不是运行期降级） |
+| schema 与解码器不一致 | 测试失败：结构规则走 `TestSchemaAndDecoderAgree`，解码器独有规则在 `TestSchemaAgreementGaps` 逐条登记方向 |

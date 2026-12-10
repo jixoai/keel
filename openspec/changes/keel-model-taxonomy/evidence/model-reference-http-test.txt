@@ -1,5 +1,5 @@
 === RUN   TestModelReferenceEndpoint
---- PASS: TestModelReferenceEndpoint (0.00s)
+--- PASS: TestModelReferenceEndpoint (0.01s)
 === RUN   TestModelReferenceUnknownIsASuccessfulMiss
 --- PASS: TestModelReferenceUnknownIsASuccessfulMiss (0.00s)
 === RUN   TestModelReferenceBatch
@@ -8,12 +8,19 @@
 === RUN   TestModelReferenceRejectsMalformedRequests/missing_modelId
 === RUN   TestModelReferenceRejectsMalformedRequests/blank_modelId
 === RUN   TestModelReferenceRejectsMalformedRequests/batch_over_the_cap
+=== RUN   TestModelReferenceRejectsMalformedRequests/unknown_kind
+=== RUN   TestModelReferenceRejectsMalformedRequests/uppercase_kind
 --- PASS: TestModelReferenceRejectsMalformedRequests (0.00s)
     --- PASS: TestModelReferenceRejectsMalformedRequests/missing_modelId (0.00s)
     --- PASS: TestModelReferenceRejectsMalformedRequests/blank_modelId (0.00s)
     --- PASS: TestModelReferenceRejectsMalformedRequests/batch_over_the_cap (0.00s)
+    --- PASS: TestModelReferenceRejectsMalformedRequests/unknown_kind (0.00s)
+    --- PASS: TestModelReferenceRejectsMalformedRequests/uppercase_kind (0.00s)
+=== RUN   TestModelReferenceQueryEchoMatchesTheTrimmedResults
+--- PASS: TestModelReferenceQueryEchoMatchesTheTrimmedResults (0.00s)
+=== RUN   TestModelReferenceKindDisambiguates
+--- PASS: TestModelReferenceKindDisambiguates (0.00s)
 === RUN   TestModelReferenceRequiresTenant
 --- PASS: TestModelReferenceRequiresTenant (0.00s)
 PASS
-ok  	github.com/jixoai/keel/internal/harnessapi	0.373s
-exit=0
+ok  	github.com/jixoai/keel/internal/harnessapi	0.369s
