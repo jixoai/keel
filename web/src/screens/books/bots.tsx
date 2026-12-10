@@ -712,6 +712,27 @@ export function BotPage(props: { botId: string }) {
               <If when={botAccess.botNotice() !== null}>
                 <StateNote tone="success" icon="check" text={botAccess.botNotice() ?? ""} testID="bot-notice" />
               </If>
+              <If when={botAccess.botStale()}>
+                <View testID="bot-stale" style={{ flexDirection: "column", gap: space.sm }}>
+                  <StateNote tone="warning" icon="alert" text="数据已更新 · 你的未保存修改仍在" />
+                  <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
+                    <Button
+                      variant="outline"
+                      label="应用服务端"
+                      accessibilityLabel="应用服务端最新数据"
+                      onPress={() => void botAccess.applyStaleBot()}
+                      style={touchStyle()}
+                    />
+                    <Button
+                      variant="ghost"
+                      label="保留我的修改"
+                      accessibilityLabel="保留我的修改"
+                      onPress={() => botAccess.keepStaleBotDraft()}
+                      style={touchStyle()}
+                    />
+                  </View>
+                </View>
+              </If>
               <If when={botAccess.botActionError() !== null && !botActionErrorSurfaceOpen()}>
                 <StateNote tone="danger" icon="alert" text={botAccess.botActionError() ?? ""} testID="bot-action-error" />
               </If>

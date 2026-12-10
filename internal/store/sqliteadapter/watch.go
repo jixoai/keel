@@ -39,6 +39,19 @@ const dataVersionPollInterval = 200 * time.Millisecond
 // connection nor bypasses the tenant guard. stop is idempotent and safe to
 // call from any goroutine.
 func (d *DB) WatchDataVersion(ctx context.Context) (<-chan struct{}, func(), error) {
+	return d.watchDataVersion(ctx, nil)
+}
+
+// WatchDataVersionWithSeam is WatchDataVersion with a startup seam for the
+// store's tests: beforeBaseline runs after the dedicated connection is open and
+// before the baseline PRAGMA is read, so a test can commit a write in the exact
+// window the probe cannot observe. Production uses WatchDataVersion.
+func (d *DB) WatchDataVersionWithSeam(ctx context.Context, beforeBaseline func()) (<-chan struct{}, func(), error) {
+	return d.watchDataVersion(ctx, beforeBaseline)
+}
+
+// watchDataVersion is the body of WatchDataVersion (and its seam variant).
+func (d *DB) watchDataVersion(ctx context.Context, beforeBaseline func()) (<-chan struct{}, func(), error) {
 	if d == nil || d.db == nil {
 		return nil, nil, errors.New("sqliteadapter: watch requires an open database")
 	}
@@ -62,6 +75,9 @@ func (d *DB) WatchDataVersion(ctx context.Context) (<-chan struct{}, func(), err
 	if err != nil {
 		_ = pool.Close()
 		return nil, nil, d.classify(err)
+	}
+	if beforeBaseline != nil {
+		beforeBaseline()
 	}
 	var version int64
 	if err := conn.QueryRowContext(ctx, "PRAGMA data_version").Scan(&version); err != nil {

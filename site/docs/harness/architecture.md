@@ -130,7 +130,7 @@ harnessext.Runtime (assembly: what is loaded right now)
 │    ├─ requires not satisfied → PENDING with "waiting for: …"
 │    └─ Start(ctx, env) → hooks Subscribe → triggers Register → tool adaptation
 ├─ publishTools(): every active plugin's tools go to the host registry via ToolSink
-│    └─ in keel serve: sink = rt.RefreshProductTools     cmd/keel/serve.go:3420
+│    └─ in keel serve: sink = rt.RefreshProductTools     cmd/keel/serve.go:3428
 ├─ Snapshot(): generation, plugin states, hooks stats, tool names   plugin.go:505
 └─ Close(): unload everything in reverse order, then publish an empty tool set
 ```
@@ -139,14 +139,14 @@ Citations: plugin contract `internal/harnessext/plugin.go:67`; assembly
 `internal/harnessext/plugin.go:209`; activation `:317`; reverse cleanup `:387`;
 unload `:417`; snapshot `:505`. The manager's loaders map is what decides which
 kinds can actually be materialized: `keel serve` registers the sidecar loader
-only (`cmd/keel/serve.go:3252`), and a UI-only `webview` package is enabled
+only (`cmd/keel/serve.go:3260`), and a UI-only `webview` package is enabled
 without an assembly entry (`internal/harnessext/plugin_manager_ops.go:447`).
 
 The built-in manifests under `internal/pluginpkg/builtin/` are all twelve:
 `keel.file`, `keel.model`, `keel.bot`, `keel.team-bot`, `keel.spill`,
 `keel.tasks`, `keel.shell`, `keel.approval`, `keel.notify`, `keel.creation`,
 `keel.example` and `keel.testkit` (all default-enabled except `keel.testkit`,
-`cmd/keel/serve.go:3220`). Official installable packages under `plugins/` add
+`cmd/keel/serve.go:3228`). Official installable packages under `plugins/` add
 `keel.plugin-market`, `keel.web-search` and `keel.context-memory`. The sub-agent
 primitive is the harness-owned `agent` tool, not a plugin tool.
 

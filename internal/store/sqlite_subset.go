@@ -63,8 +63,11 @@ type sqliteSubset interface {
 	// the tenant's file (tenant_watch.go). It holds a tenant-pool reference
 	// until the returned stop runs, so the LRU cannot evict the file while
 	// session subscribers depend on it. signal is invoked after another
-	// connection committed a change; it must not block.
-	watchTenantEvents(ctx context.Context, tenantID uuid.UUID, signal func()) (func(), error)
+	// connection committed a change; it must not block. done closes when the
+	// probe's fanout goroutine exits (explicit stop, canceled context or a
+	// failed query), so the caller can drop a dead probe entry and let a later
+	// subscriber start a fresh one.
+	watchTenantEvents(ctx context.Context, tenantID uuid.UUID, signal func()) (stop func(), done <-chan struct{}, err error)
 
 	createSession(context.Context, uuid.UUID, uuid.UUID) error
 	getSessionOwnership(context.Context, uuid.UUID, uuid.UUID) (SessionOwnership, error)

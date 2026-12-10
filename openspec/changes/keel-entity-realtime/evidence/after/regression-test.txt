@@ -1,0 +1,11 @@
+=== RUN   TestEntityRealtimeCrossProcessSSE
+2026/12/09 16:02:20 INFO creation plugin started tools=5 template=webview-react-solidglass
+2026/12/09 16:02:20 INFO example plugin started plugin=keel.example tools=2 hooks=3 triggers=0
+2026/12/09 16:02:20 INFO plugin assembly generation=1 plugins=12 active=12 pending=0
+=== RUN   TestEntityRealtimeCrossProcessSSE/identity_team_write_wakes_all
+=== RUN   TestEntityRealtimeCrossProcessSSE/board_task_write_wakes_the_feed
+--- PASS: TestEntityRealtimeCrossProcessSSE (3.86s)
+    --- PASS: TestEntityRealtimeCrossProcessSSE/identity_team_write_wakes_all (1.42s)
+    --- PASS: TestEntityRealtimeCrossProcessSSE/board_task_write_wakes_the_feed (0.87s)
+PASS
+ok  	github.com/jixoai/keel/cmd/keel	5.158s
