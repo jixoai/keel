@@ -152,8 +152,15 @@ func TestDescribeLooseningPinsTheWeakeningSet(t *testing.T) {
 		{"add a deny rule", func(d *Definition) {
 			d.Commands.Rules = append(d.Commands.Rules, CommandRule{Mode: ModeDeny, Name: "rm"})
 		}, false},
-		{"add a guardian rule", func(d *Definition) {
+		{"deny default to guardian rule", func(d *Definition) {
+			// deny -> guardian is weaker: a guardian can approve a later read.
 			d.Files.Rules = append(d.Files.Rules, FileRule{Mode: ModeGuardian, Path: "/host/x"})
+		}, true},
+		{"deny default to an allow rule", func(d *Definition) {
+			d.Files.Rules = append(d.Files.Rules, FileRule{Mode: ModeAllow, Path: "/host/x"})
+		}, true},
+		{"deny default plus a deny rule", func(d *Definition) {
+			d.Files.Rules = append(d.Files.Rules, FileRule{Mode: ModeDeny, Path: "/host/x"})
 		}, false},
 		{"commands default to allow", func(d *Definition) {
 			d.Commands.Default = ModeAllow
@@ -193,7 +200,10 @@ func TestUpdateCannotStripGuardianRules(t *testing.T) {
 	for _, name := range []string{"delete", "downgrade", "default"} {
 		t.Run(name, func(t *testing.T) {
 			current := pureHostDefinition(uuid.New(), t.TempDir())
-			current.Files = FilePolicy{Default: ModeDeny, Rules: []FileRule{
+			// The default decides whether removing a guardian loosens: with
+			// files.default=allow the path becomes readable, with deny it becomes
+			// stricter. The dangerous shape (the reviewer's probe) is allow.
+			current.Files = FilePolicy{Default: ModeAllow, Rules: []FileRule{
 				{Mode: ModeGuardian, Path: "/host/secret.txt"},
 			}}
 			candidate := current
@@ -203,7 +213,9 @@ func TestUpdateCannotStripGuardianRules(t *testing.T) {
 			case "downgrade":
 				candidate.Files.Rules = []FileRule{{Mode: ModeAllow, Path: "/host/secret.txt"}}
 			case "default":
-				candidate.Files.Default = ModeAllow
+				// Already allow; the loosening shape here is the guardian losing
+				// its rule under the allowing default.
+				candidate.Files.Rules = nil
 			}
 			if len(DescribeLoosening(current, candidate)) == 0 {
 				t.Fatalf("%s: a loosening was not detected", name)

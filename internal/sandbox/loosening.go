@@ -2,6 +2,7 @@ package sandbox
 
 import (
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -19,31 +20,38 @@ import (
 func DescribeLoosening(current, candidate Definition) []string {
 	var reasons []string
 
-	// Command rules: a guardian or deny rule that disappears, or turns into an
-	// allow, is a loosening. So is a new allow for a command that was entirely
-	// outside the view (files/commands are per-definition, so a new command is
-	// new reach).
-	for _, rule := range current.Commands.Rules {
-		if rule.Mode != ModeDeny && rule.Mode != ModeGuardian {
-			continue
-		}
-		if mode := commandRuleMode(candidate, rule.Name); mode != rule.Mode && mode != ModeDeny && mode != ModeGuardian {
-			reasons = append(reasons, "command "+rule.Name+" loses its "+string(rule.Mode)+" rule")
+	// Command rules. The comparison is per-command and symmetric across all
+	// three modes: any move to a weaker mode is a loosening, whether the weak
+	// state comes from a rule or from the default. A command that was outside
+	// the view and is now allowed is the same event with an empty "before".
+	for _, name := range unionCommandNames(current, candidate) {
+		before, after := effectiveCommandMode(current, name), effectiveCommandMode(candidate, name)
+		if commandModeRank(after) > commandModeRank(before) {
+			reasons = append(reasons, "command "+name+" moves from "+modeLabel(before)+" to "+modeLabel(after))
 		}
 	}
 	if current.Commands.Default == ModeDeny && candidate.Commands.Default != ModeDeny {
 		reasons = append(reasons, "commands.default moves from deny to allow")
 	}
-
-	// File rules: a guardian or deny rule that disappears, or turns into an
-	// allow, is a loosening.
-	for _, rule := range current.Files.Rules {
-		if rule.Mode != ModeDeny && rule.Mode != ModeGuardian {
-			continue
+	// Blacklist mode itself exposes the whole registry minus denials, so a
+	// definition that switches to it (or adds the acknowledgement while already
+	// blacklisted) is only a loosening when the command set actually grows.
+	if current.Commands.Default != ModeDeny && candidate.Commands.Default != ModeDeny {
+		before := len(commandViewOf(current))
+		after := len(commandViewOf(candidate))
+		if after > before {
+			reasons = append(reasons, "the blacklist command view grows from "+itoa(before)+" to "+itoa(after)+" commands")
 		}
-		mode, found := fileRuleMode(candidate, rule.Path)
-		if !found || (mode != rule.Mode && mode != ModeDeny && mode != ModeGuardian) {
-			reasons = append(reasons, "file path "+rule.Path+" loses its "+string(rule.Mode)+" rule")
+	}
+
+	// File rules: the same symmetric comparison. Under a denying default, a NEW
+	// allow rule for a path that was previously denied is as much a loosening as
+	// removing a deny rule; deny->guardian is weaker because the guardian can
+	// approve a later read.
+	for _, target := range unionFilePaths(current, candidate) {
+		before, after := effectiveFileMode(current, target), effectiveFileMode(candidate, target)
+		if fileModeRank(after) > fileModeRank(before) {
+			reasons = append(reasons, "file path "+target+" moves from "+modeLabel(before)+" to "+modeLabel(after))
 		}
 	}
 	if current.Files.Default == ModeDeny && candidate.Files.Default != ModeDeny {
@@ -125,4 +133,117 @@ func cleanRulePath(value string) string {
 	}
 	trimmed := strings.TrimPrefix(value, "/")
 	return trimmed
+}
+
+// commandModeRank orders the modes by how much they grant. The surprising entry
+// is "" (a whitelist command with no rule, i.e. outside the view): it ranks with
+// deny, because a deny rule in a blacklist is the only thing standing between a
+// command and the whole registry. Ranking "" below deny would report "adding a
+// deny rule" as a loosening.
+func commandModeRank(mode RuleMode) int {
+	switch mode {
+	case "", ModeDeny:
+		return 0
+	case ModeGuardian:
+		return 1
+	case ModeAllow:
+		return 2
+	}
+	return 0
+}
+
+// fileModeRank orders file modes. effectiveFileMode always folds in the default,
+// so the value is never "".
+func fileModeRank(mode RuleMode) int {
+	switch mode {
+	case ModeDeny:
+		return 0
+	case ModeGuardian:
+		return 1
+	case ModeAllow:
+		return 2
+	}
+	return 0
+}
+
+func modeLabel(mode RuleMode) string {
+	if mode == "" {
+		return "no rule"
+	}
+	return string(mode)
+}
+
+// effectiveCommandMode is the mode that governs name in def: the most specific
+// rule, else the default. Under a whitelist a command with no rule does not
+// exist; under a blacklist it is allowed. Neither is a deny: a deny rule is an
+// explicit refusal that a blacklist default would otherwise allow, so it must
+// never be "weaker" than the surrounding default.
+func effectiveCommandMode(def Definition, name string) RuleMode {
+	if mode := commandRuleMode(def, name); mode != "" {
+		return mode
+	}
+	if def.Commands.Default == ModeDeny {
+		return ""
+	}
+	return ModeAllow
+}
+
+// effectiveFileMode is the mode that governs a path under a mount: a matching
+// rule, else the default.
+func effectiveFileMode(def Definition, path string) RuleMode {
+	if mode, ok := fileRuleMode(def, path); ok {
+		return mode
+	}
+	return def.Files.Default
+}
+
+// commandViewOf counts the names the definition's command view keeps (for the
+// blacklist growth comparison).
+func commandViewOf(def Definition) []string {
+	return def.commandView(commandCatalogFor(def))
+}
+
+func commandCatalogFor(def Definition) []string {
+	catalog := make([]string, 0, len(def.Commands.Rules))
+	for _, rule := range def.Commands.Rules {
+		catalog = append(catalog, rule.Name)
+	}
+	return catalog
+}
+
+func itoa(value int) string { return strconv.Itoa(value) }
+
+// unionCommandNames is every command name either definition names.
+func unionCommandNames(a, b Definition) []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, len(a.Commands.Rules)+len(b.Commands.Rules))
+	add := func(rules []CommandRule) {
+		for _, rule := range rules {
+			if !seen[rule.Name] {
+				seen[rule.Name] = true
+				out = append(out, rule.Name)
+			}
+		}
+	}
+	add(a.Commands.Rules)
+	add(b.Commands.Rules)
+	return out
+}
+
+// unionFilePaths is every rule path either definition names.
+func unionFilePaths(a, b Definition) []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, len(a.Files.Rules)+len(b.Files.Rules))
+	add := func(rules []FileRule) {
+		for _, rule := range rules {
+			clean := strings.TrimSpace(rule.Path)
+			if clean != "" && !seen[clean] {
+				seen[clean] = true
+				out = append(out, clean)
+			}
+		}
+	}
+	add(a.Files.Rules)
+	add(b.Files.Rules)
+	return out
 }

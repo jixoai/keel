@@ -729,3 +729,74 @@ func TestBuiltinDenyRuleWins(t *testing.T) {
 		t.Fatalf("denials = %+v, want a builtin/command rule denial", result.Denials)
 	}
 }
+
+// TestLooseningDetectorIsSymmetric is the P0-3 regression suite. The first
+// detector only noticed a protected rule disappearing; these three shapes are
+// "grant more" events that it accepted silently, each of which then read or ran
+// something the previous definition refused.
+func TestLooseningDetectorIsSymmetric(t *testing.T) {
+	requireHostDevices(t)
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "private.txt"), []byte("PRIVATE"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	caller := testCaller(uuid.New())
+	service, _ := newRecordingService(t, []string{root}, nil, nil)
+
+	// Shape 1: a NEW allow rule under files.default=deny grants a read that the
+	// default refused.
+	def := hostSandbox(caller.TenantID, root, "cat")
+	def.Name = "new-allow-under-deny"
+	def.Files = FilePolicy{Default: ModeDeny}
+	created, err := service.Create(context.Background(), caller, def)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	relaxed := created
+	relaxed.Files = FilePolicy{Default: ModeDeny, Rules: []FileRule{{Mode: ModeAllow, Path: "/host/private.txt"}}}
+	if _, err := service.Update(context.Background(), caller, created.Name, UpdateRequest{Definition: relaxed}); CodeOf(err) != CodeNotApproved {
+		t.Fatalf("new allow under deny default = %v, want %v", err, CodeNotApproved)
+	}
+	if result, err := service.Run(context.Background(), caller, created.Name, RunRequest{Command: "cat /host/private.txt"}); err == nil {
+		t.Fatalf("the refused update still granted the read: %q", result.Stdout)
+	}
+
+	// Shape 2: deny -> guardian. A guardian can approve a later read, so the path
+	// is weaker than an unconditional denial.
+	def = hostSandbox(caller.TenantID, root, "cat")
+	def.Name = "deny-to-guardian"
+	def.Files = FilePolicy{Default: ModeDeny, Rules: []FileRule{{Mode: ModeDeny, Path: "/host/private.txt"}}}
+	created, err = service.Create(context.Background(), caller, def)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	relaxed = created
+	relaxed.Files.Rules = []FileRule{{Mode: ModeGuardian, Path: "/host/private.txt"}}
+	if _, err := service.Update(context.Background(), caller, created.Name, UpdateRequest{Definition: relaxed}); CodeOf(err) != CodeNotApproved {
+		t.Fatalf("deny->guardian = %v, want %v", err, CodeNotApproved)
+	}
+
+	// Shape 3: a NEW command under commands.default=deny (tar can archive the
+	// whole device into a readable file).
+	def = hostSandbox(caller.TenantID, root, "cat")
+	def.Name = "new-command"
+	created, err = service.Create(context.Background(), caller, def)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	relaxed = created
+	relaxed.Commands.Rules = append(relaxed.Commands.Rules, CommandRule{Mode: ModeAllow, Name: "tar"})
+	if _, err := service.Update(context.Background(), caller, created.Name, UpdateRequest{Definition: relaxed}); CodeOf(err) != CodeNotApproved {
+		t.Fatalf("new command tar = %v, want %v", err, CodeNotApproved)
+	}
+	if result, err := service.Run(context.Background(), caller, created.Name, RunRequest{Command: "tar -cf /tmp/x.tar /host"}); err == nil {
+		t.Fatalf("the refused update still exposed tar: %q", result.Stdout)
+	}
+
+	// A narrowing update still needs no approval.
+	narrowed := created
+	narrowed.Files = FilePolicy{Default: ModeDeny, Rules: []FileRule{{Mode: ModeDeny, Path: "/host/private.txt"}}}
+	if _, err := service.Update(context.Background(), caller, created.Name, UpdateRequest{Definition: narrowed}); err != nil {
+		t.Fatalf("a narrowing update was refused: %v", err)
+	}
+}
