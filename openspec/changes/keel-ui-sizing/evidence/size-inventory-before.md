@@ -80,4 +80,3 @@ By rule:
 - `raw-radius`: 9
 - `raw-font-size`: 2
 - `raw-window-width`: 1
-- `464`: 1

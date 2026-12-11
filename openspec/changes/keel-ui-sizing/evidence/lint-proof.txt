@@ -6,7 +6,7 @@
 #   node scripts/ui-hygiene-evidence.mjs --self-test
 
 ## Self-tests (negative controls)
-kit-size-lint: self-test PASS — debt-copy, JSX-prop, multiline, arithmetic/encoded (240*2, +820, 1e3, 0x340), touch-literal, Skeleton-range, //-comment-curve, sibling-array-curve fixtures all behave; a token-only fixture passes
+kit-size-lint: self-test PASS — debt-copy, JSX-prop, multiline, arithmetic/encoded, numeric separators, Skeleton-range, //-comment-curve, sibling-array-curve, and the per-rule adversarial matrix (multiline + encoded/separator variants, clean controls) all behave
 kit-imports: self-test PASS — the violating fixture exits 1 with 6 violation(s) (legacy-primitives, layout-primitive, shell-magic-width, raw-color), the clean fixture exits 0
 ui-hygiene: self-test PASS — invalid/empty reports cannot compare; a valid pair passes
 
@@ -23,7 +23,30 @@ kit-imports:    2 violation(s) in web/src/screens, web/App.tsx and web/src/ui/ki
      2 raw-font-size
      1 raw-window-width
 
-### (a) debt copy: width 820 / maxWidth 1040 / height 760 / minHeight 150 / width 280 / height 64 / maxWidth 880 / minWidth 96
+### (1) numeric separators
+web/src/screens/zz-plant.tsx:1 one-off-dimension width: 8_20 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-plant.tsx:2 one-off-dimension width: 1_040 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-plant.tsx:3 one-off-dimension width: 0x3_40 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-plant.tsx:4 one-off-dimension width: 1_0e3 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+kit-size-lint: 4 violation(s) in web/src/screens and web/App.tsx
+exit=1
+
+### (2) multiline window comparison
+web/src/screens/zz-plant.tsx:1 raw-window-width windowSize().width comparison — compares a window width in a page — a breakpoint belongs in a named constant (books/common or the kit)
+kit-size-lint: 1 violation(s) in web/src/screens and web/App.tsx
+exit=1
+
+### (3) multiline values for every rule
+web/src/screens/zz-plant.tsx:1 one-off-dimension width: 820 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-plant.tsx:3 off-ladder-gap gap: 5 — writes a gap/padding off the space ladder — read space.xxs..space.4xl
+web/src/screens/zz-plant.tsx:5 raw-font-size fontSize: 15 — writes a raw font size — read typeScale/lineHeight
+web/src/screens/zz-plant.tsx:8 raw-radius borderRadius: 8 — writes a raw border radius — read radius
+web/src/screens/zz-plant.tsx:11 touch-literal height: 44 — writes the 44px touch floor — pass touchStyle()/touchTargetStyle()/touchHeightProp() from the kit
+web/src/screens/zz-plant.tsx:8 rounded-without-curve borderRadius without borderCurve — a rounded surface has no borderCurve — spread corners() (components/styles) into its style
+kit-size-lint: 6 violation(s) in web/src/screens and web/App.tsx
+exit=1
+
+### (a) debt copy
 web/src/screens/zz-plant.tsx:4 one-off-dimension width: 820 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
 web/src/screens/zz-plant.tsx:4 one-off-dimension maxWidth: 1040 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
 web/src/screens/zz-plant.tsx:4 one-off-dimension height: 760 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
@@ -35,36 +58,18 @@ web/src/screens/zz-plant.tsx:5 one-off-dimension minWidth: 96 — writes a one-o
 kit-size-lint: 8 violation(s) in web/src/screens and web/App.tsx
 exit=1
 
-### (a) multiline values
-web/src/screens/zz-plant.tsx:3 one-off-dimension maxHeight: 520 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-web/src/screens/zz-plant.tsx:3 one-off-dimension maxHeight: 600 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-web/src/screens/zz-plant.tsx:8 one-off-dimension width: 820 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-kit-size-lint: 3 violation(s) in web/src/screens and web/App.tsx
-exit=1
-
-### (a) arithmetic and encoded literals
-web/src/screens/zz-plant.tsx:1 one-off-dimension width: 240 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-web/src/screens/zz-plant.tsx:1 one-off-dimension width: 2 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-web/src/screens/zz-plant.tsx:2 one-off-dimension width: 820 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-web/src/screens/zz-plant.tsx:3 one-off-dimension width: 1e3 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-web/src/screens/zz-plant.tsx:4 one-off-dimension width: 0x340 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-web/src/screens/zz-plant.tsx:5 one-off-dimension width: 2 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-web/src/screens/zz-plant.tsx:5 one-off-dimension width: 260 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-kit-size-lint: 7 violation(s) in web/src/screens and web/App.tsx
-exit=1
-
 ### (b) a // comment cannot satisfy the corner rule
 web/src/screens/zz-plant.tsx:1 raw-radius borderRadius: 8 — writes a raw border radius — read radius
 web/src/screens/zz-plant.tsx:1 rounded-without-curve borderRadius without borderCurve — a rounded surface has no borderCurve — spread corners() (components/styles) into its style
 kit-size-lint: 2 violation(s) in web/src/screens and web/App.tsx
 exit=1
 
-### (b) Skeleton's own attributes pass; a size before the tag fails
+### (b) Skeleton before-tag size fails, its own attributes pass
 web/src/screens/zz-plant.tsx:1 one-off-dimension height: 48 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
 kit-size-lint: 1 violation(s) in web/src/screens and web/App.tsx
 exit=1
 
-### (f) a sibling array entry's corners() counts; a curve-less array fails
+### (f) sibling array corners() counts; a curve-less array fails
 web/src/screens/zz-plant.tsx:2 rounded-without-curve borderRadius without borderCurve — a rounded surface has no borderCurve — spread corners() (components/styles) into its style
 kit-size-lint: 1 violation(s) in web/src/screens and web/App.tsx
 exit=1
@@ -77,16 +82,11 @@ kit-imports: clean — web/src/screens and web/App.tsx import only the kit, writ
 # (P2) vacuous after report `{viewports: [], pass:false}`:
 #   REGRESSION after: the phase did not pass (pass=false)
 #   REGRESSION after: no viewports captured
-#   ui-hygiene: compare FAIL — 4 regression(s)   (exit 1)
 # (P2) a viewport with `measurements: {}`:
 #   REGRESSION after 1280x900: no measurements
-#   ui-hygiene: compare FAIL — 32 regression(s)  (exit 1)
 # (d) a dropped surface and a truncated viewport:
 #   REGRESSION 1280x900 conversation: surface missing after the change
 #   REGRESSION 390x844: no after capture (the change dropped a viewport the baseline measured)
-#   ui-hygiene: compare FAIL — 4 regression(s)   (exit 1)
-# every box moved +40x/+25y and one box removed:
-#   ui-hygiene: compare FAIL — 213 regression(s)   (exit 1)
-#
+# every box moved +40x/+25y and one box removed: 213 regressions
 # The real before/after compare:
 #   ui-hygiene: compare PASS — no box moved past 2px, no press target shrank, no overflow grew

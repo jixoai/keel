@@ -242,11 +242,14 @@ function sizeExpression(code, from) {
  * magnitude as `820`. `0` and `1` are structural (a zero, a grow factor); any
  * other number is a page-chosen size. Identifiers/member chains have no
  * literal to find, and a step is named (`step.depth`), never a product. */
-const NUMERIC_LITERAL = /(?<![\w$.])(?:0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)(?![\w.])/g;
+const NUMERIC_LITERAL = /(?<![\w$.])(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|(?:\d[\d_]*(?:\.\d[\d_]*)?|\.\d[\d_]*)(?:[eE][+-]?\d[\d_]*)?)(?![\w.])/g;
 function numericLiterals(expression) {
   const literals = [];
   for (const match of expression.matchAll(NUMERIC_LITERAL)) {
-    const value = Number(match[0]);
+    // `8_20` is the numeric separator: the same magnitude as 820. Number()
+    // rejects it, so strip the separators before judging; the reported text
+    // keeps them so the violation is recognisable.
+    const value = Number(match[0].replace(/_/g, ""));
     if (value === 0 || value === 1) continue;
     literals.push(match[0]);
   }
@@ -334,7 +337,7 @@ function scanRounded(webDir) {
   for (const file of files) {
     if (file.endsWith("styles.tsx") || file.endsWith("tokens.ts")) continue;
     const display = path.relative(path.dirname(webDir), file);
-    const text = stripComments(fs.readFileSync(file, "utf8"));
+    const { text } = tokenize(fs.readFileSync(file, "utf8"));
     const { spans } = braceSpans(text);
     for (const match of text.matchAll(/\b(borderRadius|borderTopLeftRadius|borderTopRightRadius|borderBottomLeftRadius|borderBottomRightRadius)\s*:\s*([^,}]+)/g)) {
       const value = match[2].trim();
@@ -358,14 +361,6 @@ function scanRounded(webDir) {
     }
   }
   return violations;
-}
-
-/** Every comment removed from the source, offsets preserved: a doc line or a
- * trailing `// borderCurve: …` must not satisfy a style object. */
-function stripComments(source) {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "))
-    .replace(/\/\/[^\n]*/g, (comment) => comment.replace(/[^\n]/g, " "));
 }
 
 /** The balanced `{…}` spans of a file, as character offsets. A `borderRadius`
@@ -466,17 +461,22 @@ function stripCommentsAndStrings(source) {
   return out;
 }
 
+/** A file's scan surface: its original lines (for exemption comments and
+ * report lines) and its code text (comments and string/template contents
+ * blanked, offsets and line breaks preserved). Every rule reads `text`, never
+ * a line: a newline can then not hide a value, a comparison or an attribute. */
+function tokenize(source) {
+  return { source, lines: source.split("\n"), text: stripCommentsAndStrings(source) };
+}
+
 const lineAt = (text, offset) => text.slice(0, offset).split("\n").length;
 
 function scanFile(file, display) {
   const violations = [];
-  const source = fs.readFileSync(file, "utf8");
-  const lines = source.split("\n");
-  const text = stripCommentsAndStrings(source);
+  const { lines, text } = tokenize(fs.readFileSync(file, "utf8"));
   const placeholders = placeholderTags(text);
 
-  // An exemption comment without a reason is its own violation; the reason is
-  // what makes an allow reviewable.
+  // An exemption comment without a reason is its own violation.
   for (const [index, lineText] of lines.entries()) {
     const exemption = lineText.match(EXEMPTIONS);
     if (exemption && exemption[2].trim() === "") {
@@ -492,48 +492,53 @@ function scanFile(file, display) {
     return false;
   };
 
-  // A size value is one expression, wherever it starts and however many lines
-  // it spans: a plain literal, a ternary branch, a `??` fallback, a call
-  // argument, a subtraction, a product. The property and its whole value are
-  // read from the blanked file, then every numeric literal in the value is a
-  // violation unless it is 0 or 1.
+  // 1-4, 6: a size property and its whole value expression, over the whole
+  // file. A number anywhere in the expression fails unless it is 0 or 1.
   for (const match of text.matchAll(SIZE_PROPERTY)) {
     const property = match[1];
     const kind = kindOf(property);
     if (kind === "other") continue;
-    // `const minWidth = …` declares a variable; `props.maxWidth = …` writes
-    // a member. Neither is a style property, and a local name is exactly how
-    // a page is supposed to express a derived size.
     const before = text.slice(Math.max(0, match.index - 24), match.index);
     if (/\b(?:const|let|var|function)\s+$/.test(before) || /\.\s*$/.test(before)) continue;
-    const from = match.index + match[0].length;
-    const expression = sizeExpression(text, from);
+    const expression = sizeExpression(text, match.index + match[0].length);
     if (expression === null) continue;
-    // The Skeleton exception is the tag's own attribute range: the property
-    // must start after `<Skeleton` and end before its `>`.
     if (placeholders.some(([start, end]) => start < match.index && match.index + match[0].length + expression.length <= end)) continue;
-    const line = lineAt(text, match.index);
     for (const literal of numericLiterals(expression)) {
-      const value = Number(literal);
-      const rule = ruleFor(kind, property, value);
+      const rule = ruleFor(kind, property, Number(literal.replace(/_/g, "")));
       if (exempt(rule.id, match.index)) continue;
-      violations.push({ file: display, line, rule: rule.id, value: `${property}: ${literal}`, reason: rule.reason });
+      violations.push({ file: display, line: lineAt(text, match.index), rule: rule.id, value: `${property}: ${literal}`, reason: rule.reason });
     }
   }
 
-  // A window breakpoint written in a page: it must be a named constant
-  // (a page never compares a width inline in JSX), and the named constants
-  // themselves are where the numbers belong.
-  const namedDeclaration = /^\s*(?:export\s+)?(?:const|function)\s+[\w$]+/;
-  const windowPattern = /\bwindowSize\(\)\.width\s*(?:<|<=|>|>=|===|!==|==)\s*[0-9]+|\bwindowSize\(\)\.width\s*[<>]=?\s*[0-9]+/g;
-  for (const [index, lineText] of lines.entries()) {
-    const code = codeOnly(lineText);
-    if (!windowPattern.test(code) || namedDeclaration.test(code)) continue;
-    const lineOffset = lines.slice(0, index).join("\n").length + (index > 0 ? 1 : 0);
-    if (exempt("raw-window-width", lineOffset)) continue;
+  // 5: a window breakpoint in a page, over the whole file (a newline between
+  // the comparison and its number does not make it a named constant).
+  //
+  // The one legal place is a named constant's own initializer:
+  //   const MODELS_COMPACT_MAX_WINDOW_PX = windowSize().width < 560;
+  // A comparison anywhere else — inside JSX, an argument, a ternary branch —
+  // is a page's inline breakpoint. The test is the *statement* the match sits
+  // in: it must end with `=` and start with const/let/var.
+  for (const match of text.matchAll(/\bwindowSize\(\)\.width\s*(?:<|<=|>|>=|===|!==|==)?\s*[0-9_]+/g)) {
+    let boundary = 0;
+    for (let i = match.index - 1; i >= 0; i--) {
+      if (";{}".includes(text[i])) {
+        boundary = i + 1;
+        break;
+      }
+    }
+    const statementHead = text.slice(boundary, match.index);
+    // Legal: the comparison is a named constant's own value —
+    //   const X = windowSize().width < 560;
+    //   export const isNarrow = (): boolean => windowSize().width < 1024;
+    // Anything else (JSX, an argument, a ternary branch) is a page's inline
+    // breakpoint. A comparison against an identifier (a named breakpoint
+    // token) never matches this rule at all.
+    if (/^\s*(?:export\s+)?(?:const|let|var)\s+[\w$]+\s*=\s*(?:\([^)]*\)\s*(?::\s*[\w$<>|\[\]]+\s*)?=>\s*)?$/.test(statementHead)) continue;
+    if (/^\s*(?:export\s+)?function\s+[\w$]+\s*\([^)]*\)\s*\{\s*return\s*$/.test(statementHead)) continue;
+    if (exempt("raw-window-width", match.index)) continue;
     violations.push({
       file: display,
-      line: index + 1,
+      line: lineAt(text, match.index),
       rule: "raw-window-width",
       value: "windowSize().width comparison",
       reason: "compares a window width in a page — a breakpoint belongs in a named constant (books/common or the kit)",
@@ -775,6 +780,58 @@ function runSelfTest() {
       `}`,
     ].join("\n"),
   );
+  // 8. The adversarial matrix: every rule gets a multiline variant and an
+  //    encoded/separator variant; both must fail. This is the structural
+  //    control — a future line-scoped regex or a new literal spelling surfaces
+  //    here as a matrix row, not as a review finding.
+  const MATRIX = [
+    ["one-off-dimension", "multiline", `export const A = <View style={{ width:\n  820,\n}} />;`, "820"],
+    ["one-off-dimension", "separator", `export const A = <View style={{ width: 8_20 }} />;`, "8_20"],
+    ["one-off-dimension", "encoded", `export const A = <View style={{ width: 0x3_40 }} />;`, "0x3_40"],
+    ["off-ladder-gap", "multiline", `export const A = <View style={{ gap:\n  5,\n}} />;`, "5"],
+    ["off-ladder-gap", "separator", `export const A = <View style={{ gap: 5_0 }} />;`, "5_0"],
+    ["raw-font-size", "multiline", `export const A = <View style={{ fontSize:\n  15,\n}} />;`, "15"],
+    ["raw-font-size", "separator", `export const A = <View style={{ fontSize: 1_5 }} />;`, "1_5"],
+    ["raw-radius", "multiline", `export const A = <View style={{ borderRadius:\n  13,\n}} />;`, "13"],
+    ["raw-radius", "separator", `export const A = <View style={{ borderRadius: 1_3 }} />;`, "1_3"],
+    ["touch-literal", "multiline", `export const A = <View style={{ height:\n  44,\n}} />;`, "44"],
+    ["touch-literal", "separator", `export const A = <View style={{ height: 4_4 }} />;`, "4_4"],
+    ["raw-window-width", "multiline", `export const A = <View when={windowSize().width\n  < 1024}>x</View>;`, "windowSize().width comparison"],
+    ["raw-window-width", "separator", `export const A = <View when={windowSize().width < 1_024}>x</View>;`, "windowSize().width comparison"],
+    ["rounded-without-curve", "multiline", `export const A = <View style={{\n  borderRadius:\n    8,\n}} />;`, "borderRadius without borderCurve"],
+    ["rounded-without-curve", "separator", `export const A = <View style={{ borderRadius: 1_2 }} />;`, "borderRadius without borderCurve"],
+  ];
+  const matrixProblems = [];
+  for (const [rule, variant, fixture, expected] of MATRIX) {
+    write("matrix.tsx", fixture);
+    const hits = rule === "rounded-without-curve"
+      ? scanRounded(web).filter((violation) => violation.rule === rule && violation.file.includes("matrix.tsx"))
+      : scanFile(path.join(screens, "matrix.tsx"), path.join(displayRoot, "matrix.tsx")).filter((violation) => violation.rule === rule && violation.value.includes(expected));
+    fs.rmSync(path.join(screens, "matrix.tsx"));
+    if (hits.length === 0) matrixProblems.push(`${rule}/${variant} was not caught`);
+  }
+  // The Skeleton range control: the placeholder's own numbers pass, a number
+  // before the tag fails (its multiline form too).
+  write("matrix.tsx", `export const A = <Skeleton width={48} height={12} />;\nexport const B = <View style={{ height:\n  48,\n}}><Skeleton /></View>;`);
+  const skelHits = scanFile(path.join(screens, "matrix.tsx"), path.join(displayRoot, "matrix.tsx"));
+  fs.rmSync(path.join(screens, "matrix.tsx"));
+  if (!skelHits.some((violation) => violation.rule === "one-off-dimension" && violation.value === "height: 48")) {
+    matrixProblems.push("Skeleton-range/multiline-before-tag was not caught");
+  }
+  if (skelHits.length !== 1) matrixProblems.push(`Skeleton-range control reported ${skelHits.length} violation(s) (expected exactly the before-tag size)`);
+  // A clean control per rule: named reads pass.
+  write(
+    "matrix-clean.tsx",
+    [
+      `import { View } from "nsh";`,
+      `export const A = <View style={{ gap: space.md, fontSize: typeScale.base, borderRadius: radius.md, borderCurve: "continuous", height: touchStyle(true) }} />;`,
+    ].join("\n"),
+  );
+  const cleanMatrix = scanFile(path.join(screens, "matrix-clean.tsx"), path.join(displayRoot, "matrix-clean.tsx"));
+  fs.rmSync(path.join(screens, "matrix-clean.tsx"));
+  if (cleanMatrix.length > 0) matrixProblems.push(`the clean control reported ${cleanMatrix.length} violation(s)`);
+  if (matrixProblems.length > 0) throw new Error(`adversarial matrix: ${matrixProblems.join("; ")}`);
+
   for (const file of ["debt.tsx", "jsx.tsx", "jsx-ok.tsx", "touch.tsx", "exempt.tsx", "ladders.tsx", "multiline.tsx", "arithmetic.tsx", "skel-before.tsx", "factor.tsx", "placeholder.tsx"]) fs.rmSync(path.join(screens, file), { force: true });
   const clean = scanFile(path.join(screens, "good.tsx"), path.join(displayRoot, "good.tsx"));
   if (clean.length > 0) {
@@ -782,7 +839,7 @@ function runSelfTest() {
   }
 
   fs.rmSync(dir, { recursive: true, force: true });
-  console.log("kit-size-lint: self-test PASS — debt-copy, JSX-prop, multiline, arithmetic/encoded (240*2, +820, 1e3, 0x340), touch-literal, Skeleton-range, //-comment-curve, sibling-array-curve fixtures all behave; a token-only fixture passes");
+  console.log("kit-size-lint: self-test PASS — debt-copy, JSX-prop, multiline, arithmetic/encoded, numeric separators, Skeleton-range, //-comment-curve, sibling-array-curve, and the per-rule adversarial matrix (multiline + encoded/separator variants, clean controls) all behave");
   return 0;
 }
 
