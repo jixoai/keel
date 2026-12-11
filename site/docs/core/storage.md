@@ -30,11 +30,11 @@ On a PostgreSQL mount, the schema uses `tenant_id` on every row and composite ke
 security is **on by default**: every
 tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` and a `tenant_isolation` policy that
 compares `tenant_id` with `current_setting('app.tenant_id', true)`, and the application assumes a
-dedicated non-owner role instead of connecting as the table owner (`internal/store/rls.go:259`,
+dedicated non-owner role instead of connecting as the table owner (`internal/store/rls.go:262`,
 `internal/store/rls.go:57`). An unset setting yields NULL, so a query that forgot its tenant
 predicate returns zero rows rather than another tenant's data; operator paths (provisioning,
 pre-tenant auth lookups) opt out explicitly with `app.bypass_rls = 'on'`
-(`internal/store/rls.go:292`).
+(`internal/store/rls.go:295`).
 
 `disable_rls = true` on a PostgreSQL mount (in the project/global deployment config) is the explicit
 escape hatch for a managed cluster that forbids `CREATE ROLE`; it is never auto-disabled. The

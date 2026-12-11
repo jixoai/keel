@@ -193,7 +193,7 @@ audience 在启动时从**唯一**一个在 `entry.env` 中同时声明 `KEEL_BR
 
 只有 `unknown_outcome` 及其后续对账会被 journal 记录。`journalId`（`bpj_…`）由宿主分配；adapter 与模型永远不分配。行里存身份（tenant/Bot/account/session/tool-call）、引用、命令、outcome、timeout phase、attempted、租约、五个证据 SHA-256 摘要，以及 created/purge/reconciled 时间戳。它**不**存页面正文、表单值、blob ref、cookie 或凭据——根本没有这些列。
 
-表是 `browser_port_journal`，PostgreSQL 与 SQLite 语义一致（`internal/store/schema.sql:1764`）。数据库 CHECK 重复 unknown-only 规则。宿主写入 `purge_at = created_at + retention`；保留期默认 30 天，限定 7–90 天（`internal/browserport/journal.go:39`）。purge 按 tenant 与时间范围执行。对账更新同一行，绝不插入第二条命令行。
+表是 `browser_port_journal`，PostgreSQL 与 SQLite 语义一致（`internal/store/schema.sql:1780`）。数据库 CHECK 重复 unknown-only 规则。宿主写入 `purge_at = created_at + retention`；保留期默认 30 天，限定 7–90 天（`internal/browserport/journal.go:39`）。purge 按 tenant 与时间范围执行。对账更新同一行，绝不插入第二条命令行。
 
 读是宿主面，不是模型工具（`internal/browserport/journal.go:5`）：可信调用方只有在其校验过的 tenant/Bot/account/session/tool-call 绑定与存储行完全匹配时才能读；operator 按 tenant + `journalId` 或 tenant 时间范围读。服务方法已经存在；设计中的 journal HTTP 读路由（`GET /v1/browser-port/v1/journal/{journalId}` 与管理路由）**在本构建中尚未接线**。当前只挂载了命令路由。
 

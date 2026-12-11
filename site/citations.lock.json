@@ -775,9 +775,9 @@
       "46": "e60cb6f88ff61439bb555ad741037b40178667bdef69e1e3b1141e09ef8640e8",
       "54": "489b39211184ee73755407be214c6478ccdb7073d5ddac931120b508e9fa286f",
       "57": "1c5ac49f28a3fdc334543379d978580c660f5bc5f1dbb3da0b80e49c036c868d",
-      "120": "84a8c2d9cd5139c8ba5b47b5bf3995d59b6919b6f8b4de8d01a81cc810c35c48",
-      "259": "8ae487ec1922bcc529a6eb7f05ef4f9760064364fad886c9d5504f8538c7335c",
-      "292": "a8402858d4f1e1d27afee976520485ebb4b96a5387355b823f0d0b8079729032"
+      "123": "84a8c2d9cd5139c8ba5b47b5bf3995d59b6919b6f8b4de8d01a81cc810c35c48",
+      "262": "8ae487ec1922bcc529a6eb7f05ef4f9760064364fad886c9d5504f8538c7335c",
+      "295": "a8402858d4f1e1d27afee976520485ebb4b96a5387355b823f0d0b8079729032"
     },
     "internal/store/schema.sql": {
       "5": "05f43bd36755f888b3e4e11cad4e48ec4c01b7672b9a5ff94b7abefa8114ce10",
@@ -797,7 +797,7 @@
       "871": "96b3b1663edb7aedce962ea245a772b94b8f4ce5c1a45d8a268e40444f603448",
       "894": "94c39da6a6a7b18e5f7ef168d72db02ecf98f076e735646fa8557776ef4701a7",
       "935": "37ae0b05a6440f22fb29fd0aa55931c7228c7760f3c725de863e504e9c50b0a2",
-      "1764": "38e39490ee38f6e0e5ff880201cde01c2e4e4b99f4838a435a80948ff4b53a16"
+      "1780": "38e39490ee38f6e0e5ff880201cde01c2e4e4b99f4838a435a80948ff4b53a16"
     },
     "internal/store/store.go": {
       "76": "95a4c15e8c1d263fc488ab4d2381002097927aea6a069c8bfb3a5fb074d8b89a"
@@ -1219,8 +1219,8 @@
       "internal/httpapi/ready.go:44",
       "internal/store/ready.go:222",
       "internal/store/rls.go:57",
-      "internal/store/rls.go:259",
-      "internal/store/rls.go:292",
+      "internal/store/rls.go:262",
+      "internal/store/rls.go:295",
       "internal/store/schema.sql:207",
       "internal/store/schema.sql:582",
       "internal/store/schema.sql:603",
@@ -1258,9 +1258,9 @@
       "internal/store/rls.go:46",
       "internal/store/rls.go:54",
       "internal/store/rls.go:57",
-      "internal/store/rls.go:120",
-      "internal/store/rls.go:259",
-      "internal/store/rls.go:292",
+      "internal/store/rls.go:123",
+      "internal/store/rls.go:262",
+      "internal/store/rls.go:295",
       "internal/store/schema.sql:5",
       "internal/store/schema.sql:16",
       "internal/store/schema.sql:703"
@@ -1393,7 +1393,7 @@
       "internal/browserport/wire.go:33",
       "internal/browserport/wire.go:473",
       "internal/browserport/wire.go:511",
-      "internal/store/schema.sql:1764"
+      "internal/store/schema.sql:1780"
     ],
     "docs/harness/creation-mode.md": [
       "cmd/keel/serve.go:3271",
@@ -2042,8 +2042,8 @@
       "internal/httpapi/ready.go:44",
       "internal/store/ready.go:222",
       "internal/store/rls.go:57",
-      "internal/store/rls.go:259",
-      "internal/store/rls.go:292",
+      "internal/store/rls.go:262",
+      "internal/store/rls.go:295",
       "internal/store/schema.sql:207",
       "internal/store/schema.sql:582",
       "internal/store/schema.sql:603",
@@ -2081,9 +2081,9 @@
       "internal/store/rls.go:46",
       "internal/store/rls.go:54",
       "internal/store/rls.go:57",
-      "internal/store/rls.go:120",
-      "internal/store/rls.go:259",
-      "internal/store/rls.go:292",
+      "internal/store/rls.go:123",
+      "internal/store/rls.go:262",
+      "internal/store/rls.go:295",
       "internal/store/schema.sql:5",
       "internal/store/schema.sql:16",
       "internal/store/schema.sql:703"
@@ -2215,7 +2215,7 @@
       "internal/browserport/wire.go:33",
       "internal/browserport/wire.go:473",
       "internal/browserport/wire.go:511",
-      "internal/store/schema.sql:1764"
+      "internal/store/schema.sql:1780"
     ],
     "docs/zh/harness/creation-mode.md": [
       "cmd/keel/serve.go:3271",
