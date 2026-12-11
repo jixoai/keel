@@ -120,7 +120,7 @@
 ## Workflow follow-up
 
 - 合并 #182（实现）后，本 change 归档前需确认 `ci` 主 spec 已并入本 delta。
-- **本 change 只记录已实现的契约**（官方 action、精确 v0.9.0、缓存、删手写 PATH、version
+- **本 change 只记录已实现的契约**（官方 action、同一精确 release、删手写 PATH、version
   日志、失败即 fail job）。`components: web` **已按裁决降级为独立 follow-up**，需在 #182
   之后另开 PR（三处 `with:` + 缓存键随 `c:web` 变化 + 首次必然 cache miss）；本 change 的
   spec 不含该 MUST，因此不存在「契约已定、实现未满足」。

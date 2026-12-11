@@ -65,8 +65,9 @@
 
 ### Modified Capabilities
 
-- `ci`: 新增「NSH 工具链由官方 action 安装、固定在同一精确版本、可缓存可追溯」的行为要求，
+- `ci`: 新增「NSH 工具链由官方 action 安装、固定在同一精确版本、版本可追溯」的行为要求，
   并明确禁 nightly / 禁手写 PATH。（`components: web` 不在 delta 内，属 follow-up。）
+  action 自带的缓存是内建行为，不是本 delta 的 MUST（见 `design.md` D5）。
 
 ## Impact
 
