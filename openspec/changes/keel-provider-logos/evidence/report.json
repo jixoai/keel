@@ -1,10 +1,10 @@
 {
   "change": "keel-provider-logos",
   "issue": 144,
-  "generatedAt": "2026-12-11T10:11:05.273Z",
+  "generatedAt": "2026-12-11T11:17:12.008Z",
   "phases": {
     "before": "/tmp/keel-provider-logos/before/Keel",
-    "after": "/tmp/keel-provider-logos/after/Keel"
+    "after": "/tmp/keel-provider-logos/review-after/Keel"
   },
   "captures": [
     {
@@ -1004,5 +1004,13 @@
       "detail": "none"
     }
   ],
-  "pass": true
+  "pass": true,
+  "provenance": {
+    "baseCommit": "7384f9295f177031344cea971dee4207d23c9f5b",
+    "evidenceCommit": "88bab868c1100c80a6a1ab243dcb37fe56474495",
+    "captures": 32,
+    "checks": 86,
+    "reproduce": "node scripts/provider-logos-evidence.mjs --before <build at baseCommit> --after <build at evidenceCommit>",
+    "selfTest": "node scripts/provider-logos-evidence.mjs --self-test"
+  }
 }
