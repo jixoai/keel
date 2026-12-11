@@ -182,8 +182,8 @@ func (t *ImageTool) Schema() json.RawMessage {
 		    "negative_prompt": {"type": "string", "description": "Keel extension: content to avoid in the output, when the backend supports it."},
 		    "size": {"type": "string", "description": "Keel extension: explicit output size as WIDTHxHEIGHT; wins over aspect_ratio."},
 		    "n": {"type": "integer", "minimum": 1, "maximum": 8, "description": "Keel extension: number of images to generate."},
-	    "image_url": {"type": "string", "description": "Optional source image for an image-to-image edit (data URL or provider URL)."},
-	    "reference_image_urls": {"type": "array", "items": {"type": "string"}, "maxItems": 8, "description": "Optional reference images."}
+	    "image_url": {"type": "string", "description": "Optional source image for an image-to-image edit. Accepts a layerfs sha256: reference returned by an earlier media tool, an https URL, or a data:image/... URL."},
+	    "reference_image_urls": {"type": "array", "items": {"type": "string"}, "maxItems": 8, "description": "Optional reference images (sha256: layerfs references, https URLs or data:image URLs)."}
 	  },
 	  "required": ["prompt"],
 	  "additionalProperties": false
@@ -303,8 +303,8 @@ func (t *VideoTool) Schema() json.RawMessage {
 	    "duration": {"type": "integer", "minimum": 0, "maximum": 300, "description": "Desired duration in seconds; providers clamp to their supported range."},
 	    "aspect_ratio": {"type": "string", "description": "Output aspect ratio, for example 16:9."},
 	    "resolution": {"type": "string", "description": "Output resolution, for example 1080p."},
-	    "image_url": {"type": "string", "description": "Optional source image for image-to-video."},
-	    "reference_image_urls": {"type": "array", "items": {"type": "string"}, "maxItems": 8, "description": "Optional reference images."},
+	    "image_url": {"type": "string", "description": "Optional source image for image-to-video. Accepts a layerfs sha256: reference returned by an earlier media tool, an https URL, or a data:image/... URL."},
+	    "reference_image_urls": {"type": "array", "items": {"type": "string"}, "maxItems": 8, "description": "Optional reference images (sha256: layerfs references, https URLs or data:image URLs); the OpenAI videos wire uses at most one input reference."},
 	    "seed": {"type": "integer", "description": "Reproducibility seed, when supported."},
 	    "audio": {"type": "boolean", "description": "Request native audio, when supported."}
 	  },

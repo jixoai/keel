@@ -60,22 +60,25 @@ func (c *wireClient) endpoint(path string) (string, error) {
 	return c.baseURL + path, nil
 }
 
-// postJSON sends one JSON body and returns the response bytes. Non-2xx
-// responses are typed upstream errors carrying a bounded, scrubbed message.
-func (c *wireClient) postJSON(ctx context.Context, family, op, path string, payload any, headers map[string]string) ([]byte, int, error) {
+// newRequest builds one request against the configured base. body may be nil.
+// The credential is attached here and never travels to another host: the
+// shared client disables redirects.
+func (c *wireClient) newRequest(ctx context.Context, method, path string, body []byte, contentType string, headers map[string]string) (*http.Request, error) {
 	endpoint, err := c.endpoint(path)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	body, err := json.Marshal(payload)
+	var reader io.Reader
+	if body != nil {
+		reader = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, endpoint, reader)
 	if err != nil {
-		return nil, 0, &Error{Family: family, Op: op, Kind: KindRequest, Message: "request is not encodable: " + err.Error()}
+		return nil, &Error{Family: "provider", Op: "request", Kind: KindConfig, Message: "provider request could not be built", Err: err}
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
-	if err != nil {
-		return nil, 0, &Error{Family: family, Op: op, Kind: KindConfig, Message: "provider request could not be built", Err: err}
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
 	}
-	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 	if c.apiKey != "" {
 		req.Header.Set("Authorization", "Bearer "+c.apiKey)
@@ -83,10 +86,11 @@ func (c *wireClient) postJSON(ctx context.Context, family, op, path string, payl
 	for name, value := range headers {
 		req.Header.Set(name, value)
 	}
-	resp, err := c.client.Do(req)
-	if err != nil {
-		return nil, 0, providerError(family, op, err)
-	}
+	return req, nil
+}
+
+// readResponse bounds and classifies one provider response.
+func (c *wireClient) readResponse(resp *http.Response, family, op string) ([]byte, int, error) {
 	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, c.maxResponse+1))
 	if err != nil {
@@ -105,6 +109,37 @@ func (c *wireClient) postJSON(ctx context.Context, family, op, path string, payl
 		return raw, resp.StatusCode, upstreamError(family, op, resp.StatusCode, upstreamMessage(raw), c.apiKey)
 	}
 	return raw, resp.StatusCode, nil
+}
+
+// postJSON sends one JSON body and returns the response bytes. Non-2xx
+// responses are typed upstream errors carrying a bounded, scrubbed message.
+func (c *wireClient) postJSON(ctx context.Context, family, op, path string, payload any, headers map[string]string) ([]byte, int, error) {
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, 0, &Error{Family: family, Op: op, Kind: KindRequest, Message: "request is not encodable: " + err.Error()}
+	}
+	req, err := c.newRequest(ctx, http.MethodPost, path, body, "application/json", headers)
+	if err != nil {
+		return nil, 0, err
+	}
+	resp, err := c.client.Do(req)
+	if err != nil {
+		return nil, 0, providerError(family, op, err)
+	}
+	return c.readResponse(resp, family, op)
+}
+
+// getJSON sends one credential-bearing GET and returns the response bytes.
+func (c *wireClient) getJSON(ctx context.Context, family, op, path string) ([]byte, int, error) {
+	req, err := c.newRequest(ctx, http.MethodGet, path, nil, "", nil)
+	if err != nil {
+		return nil, 0, err
+	}
+	resp, err := c.client.Do(req)
+	if err != nil {
+		return nil, 0, providerError(family, op, err)
+	}
+	return c.readResponse(resp, family, op)
 }
 
 // upstreamMessage extracts a human-readable error from the common provider

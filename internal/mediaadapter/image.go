@@ -95,6 +95,10 @@ type ImageAdapter struct {
 	Store         ArtifactStore
 	Fetcher       AssetFetcher
 	MaxAssetBytes int64
+	// References resolves sha256:/data:/https: image inputs before the provider
+	// call. Nil still validates and passes data/https references through, but a
+	// sha256 reference then fails closed (no layerfs store).
+	References *ReferenceResolver
 }
 
 // MaxImagesPerCall bounds one tool call. Providers may cap lower; this is the
@@ -165,6 +169,12 @@ func (a *ImageAdapter) Generate(ctx context.Context, session string, req ImageRe
 				Field: "size", Message: "expected WIDTHxHEIGHT",
 			}})
 	}
+	imageURL, references, err := ResolveImageInputs(ctx, a.References, FamilyImage, req.ImageURL, req.ReferenceImageURLs)
+	if err != nil {
+		return ImageResult{}, err
+	}
+	req.ImageURL = imageURL
+	req.ReferenceImageURLs = references
 
 	batch, err := guard(FamilyImage, "generate", func() (ImageBatch, error) {
 		return a.Provider.GenerateImage(ctx, req)

@@ -233,6 +233,77 @@ type mediaRouteMap[P any] struct {
 ### 7.4 不做
 
 - 不读取 input 事实的 per-input 媒体覆盖。
-- 不改 video wire（仍同步 `POST /videos/generations`；PR3）。
+- 不改 video wire（PR3 已改；本节记录 PR2 当时的边界）。
 - 不加 artifact HTTP 读回（PR4）。
 - 不改 TTS/STT/decision 的 `chooseModel` 路径；`MediaSelection` 只覆盖 image/video。
+
+## 8. PR3：openai-videos 异步 job 与引用解析
+
+### 8.1 为什么是 job，而不是一个更长的 POST
+
+视频 provider（A6API/Magpie 的 OpenAI videos 兼容面）不是一个同步请求：创建返回 job，
+状态要轮询，结果从 `/content` 取。把这些塞进一个 HTTP 请求只能把超时拉长到整个生成
+时长，失败后也无法判断「是创建没成功，还是任务已计费但响应丢了」。因此 PR3 引入
+`mediaadapter.OpenAIVideoProvider`，实现 `VideoProvider` 接口；`mediawiring` 的
+video route 构造它，image route 不变。
+
+### 8.2 协议与形状
+
+- `POST {base}/videos`（JSON）：`model`、`prompt`、`seconds`（字符串）、`resolution`
+  （字符串）、可选 `input_reference.image_url`。
+  - `seconds` 来自工具的整数 `duration`（`strconv.Itoa`）；0 时省略。
+  - **不发送 `size`**：A6API 对 `size` 恒 400；`resolution` 是该网关的时长/清晰度提示。
+  - 该 wire 只接受一个输入引用；`image_url` 优先于 `reference_image_urls`，多于一个
+    完整引用是 `invalid_request`，不静默丢弃。
+  - `negative_prompt`/`aspect_ratio`/`seed`/`audio` 不在 OpenAI videos 创建形状里，
+    该 wire 不下发；provider 用自己的默认值。工具 schema 仍保留这些字段给同步回退与
+    其它 provider。
+- `GET {base}/videos/{id}`：状态大小写不敏感；`queued`/`in_progress`/未知非终态继续
+  轮询；`completed`/`succeeded`/`success` 进入下载；`failed` 与 `cancelled`/
+  `canceled` 是终态错误。
+- `GET {base}/videos/{id}/content`：带 provider 凭据请求。3xx 重定向的 Location 交给
+  不带凭据的 `AssetFetcher`（复用 `HTTPFetcher` 的 SSRF 边界），**绝不**把 Bearer
+  token 发给存储域。2xx 可以是二进制或 JSON（`url`/`b64_json`/`data`），两种都受同一
+  字节上限约束。响应中的 `seconds`/`size`（以及 provider 若提供的 duration/dimension）
+  回填到 artifact 元数据。
+
+### 8.3 超时与重试策略
+
+- 总超时 `JobTimeout`（默认 10 分钟）覆盖创建、轮询与内容下载；轮询间隔
+  `PollInterval`（默认 2 秒）。
+- **创建恰好一次**。创建的超时/网络错误/5xx 一律不重试、不回退：请求可能已经创建并
+  计费，重试就是第二次计费。错误统一 `retryable:false`。
+- 轮询与内容下载是幂等 GET：传输错误、429、5xx 在总超时内按轮询间隔重试；内容下载
+  最多 3 次。终态 `failed`（`KindUpstream`）/`cancelled`（`KindCancelled`）立即返回，不重试。
+- 总超时耗尽 → `KindTimeout` + `retryable:false`，消息明确说明未重试；调用方取消
+  （非 deadline）→ 新增的 `KindCancelled` + `retryable:false`。两者都不会创建第二个 job。
+- 唯一回退：`POST /videos` 返回 404/405（provider 没有 job 端点）时，在任何 job 存在
+  之前回退到同步 `POST /videos/generations`。400/429/5xx/超时都不回退。
+
+### 8.4 引用解析
+
+工具输入 `image_url` 与 `reference_image_urls` 在 adapter 调 provider 之前统一走
+`mediaadapter.ReferenceResolver`（`mediawiring` 用同一个 layerfs store 与
+`MaxAssetBytes` 构造）：
+
+- `sha256:<hex>`：`layerfs.ParseHash` → `Store.Open` → 读至多 `MaxBytes`（默认
+  `DefaultAssetBytes` 32 MiB）→ `http.DetectContentType` 要求 png/jpeg/gif/webp →
+  `data:<mime>;base64,...`。对象缺失/非图片/超限都是 `invalid_request`，字段路径为
+  `image_url` 或 `reference_image_urls[i]`。
+- `https:`：校验绝对 URL、host、无内嵌凭据后原样透传（provider 自行获取）。
+- `data:`：校验声明 MIME 是受支持图片、payload 可解码且解码后不超限，然后原样透传。
+- 本地路径（绝对/相对/`~`/Windows）、`http:`、`file:`、`ftp:` 及其它 scheme：
+  `invalid_request`，不调用 provider。`http:` 不降级成 `https:`，也不尝试本地读取。
+
+### 8.5 测试与证据边界
+
+- fake provider（httptest）覆盖：创建/轮询 `queued→in_progress→completed`、`failed`、
+  `cancelled`、内容下载（二进制、redirect、JSON URL）、总超时、创建不重试、404 同步
+  回退、500 不回退、`resolution`/`seconds` 形状、无 `size`、i2v 单引用约束。
+- 引用解析覆盖：sha256→data URL（i2i 与 i2v）、https/data 透传、32 MiB/小上限、
+  非图片、缺失对象、本地路径/`http:`/`file:`/`ftp:`/内嵌凭据、列表索引字段。
+- 真实 provider：Magpie `/v1/models` 仅有 `group/free`（text/image 输入、text 输出），
+  没有 video 模型；A6API 在本机 TLS 被重置且返回反爬 HTML，无法完成 `/v1/models`
+  查询。S2API 有 video 模型但 `/v1/videos` 明确 404 “Videos API is not supported for
+  this platform”。因此本 PR 不伪造真实生成证据；真实视频 E2E 作为 PR4/部署配置前置
+  （需要启用 OpenAI videos 通道并实际计费一次）。

@@ -1,0 +1,55 @@
+{
+  "change": "keel-bot-media-models",
+  "pr": 3,
+  "probedAt": "2026-12-12",
+  "purpose": "Find a real provider with a usable OpenAI videos job endpoint for a real video generation + content download E2E. No credential value is recorded.",
+  "providers": [
+    {
+      "provider": "magpie",
+      "modelsEndpoint": "https://magpie.aiweb.xin/v1/models",
+      "httpStatus": 200,
+      "modelCount": 1,
+      "videoModels": [],
+      "note": "Only group/free is visible to this key (input text/image, output text). No video model, so no /v1/videos call was attempted."
+    },
+    {
+      "provider": "a6api",
+      "modelsEndpoint": "https://api.a6api.com/v1/models",
+      "reachable": false,
+      "note": "TLS handshake was reset (curl exit 60). Relaxed verification returned an anti-bot HTML challenge instead of JSON, so the model catalog could not be read. No generation request was sent."
+    },
+    {
+      "provider": "s2api",
+      "modelsEndpoint": "https://s2api.top/v1/models",
+      "httpStatus": 200,
+      "modelCount": 164,
+      "videoModels": [
+        "doubao-seedance-2.0",
+        "doubao-seedance-2.0-fast",
+        "doubao-seedance-2.0-mini",
+        "doubao-seedance-2.5",
+        "grok-imagine-video-1.5",
+        "kling-2.6",
+        "kling-3.0",
+        "kling-3.0-omni",
+        "kling-3.0-turbo",
+        "kling-4",
+        "kling-video-o1",
+        "veo-3.1",
+        "veo-3.1-fast",
+        "veo-3.1-lite",
+        "viduq3-pro",
+        "viduq3-turbo",
+        "wan3.0-video",
+        "wan3.0-video-prime"
+      ],
+      "videosEndpoint": "https://s2api.top/v1/videos",
+      "createProbe": {
+        "httpStatus": 404,
+        "body": "{\"error\":{\"message\":\"Videos API is not supported for this platform\",\"type\":\"not_found_error\"}}"
+      },
+      "note": "The catalog lists video models, but the OpenAI videos endpoint is explicitly unsupported; a real generation was not attempted."
+    }
+  ],
+  "conclusion": "No available provider exposes a usable OpenAI videos job endpoint with the repository's real credentials. Real video generation + content-download E2E is a PR4 / deployment-configuration prerequisite. Only read-only model GETs and zero-cost invalid create probes were sent; no video job was created or billed."
+}

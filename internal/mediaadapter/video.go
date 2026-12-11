@@ -51,6 +51,10 @@ type VideoAdapter struct {
 	Store         ArtifactStore
 	Fetcher       AssetFetcher
 	MaxAssetBytes int64
+	// References resolves sha256:/data:/https: image inputs (i2v) before the
+	// provider call. Nil still validates and passes data/https references
+	// through, but a sha256 reference then fails closed (no layerfs store).
+	References *ReferenceResolver
 }
 
 // MaxVideosPerCall bounds one call; providers normally return one.
@@ -86,6 +90,12 @@ func (a *VideoAdapter) Generate(ctx context.Context, session string, req VideoRe
 				Message: fmt.Sprintf("at most %d reference images are accepted", MaxReferenceImages),
 			}})
 	}
+	imageURL, references, err := ResolveImageInputs(ctx, a.References, FamilyVideo, req.ImageURL, req.ReferenceImageURLs)
+	if err != nil {
+		return VideoResult{}, err
+	}
+	req.ImageURL = imageURL
+	req.ReferenceImageURLs = references
 
 	batch, err := guard(FamilyVideo, "generate", func() (VideoBatch, error) {
 		return a.Provider.GenerateVideo(ctx, req)

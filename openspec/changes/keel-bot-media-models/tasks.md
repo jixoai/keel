@@ -312,3 +312,100 @@
 - P3：disabled-only / demo-only 走 runner 的用例落库：
   `TestFailClosedMediaToolFillsAHostBuildWithoutExecutableFamily`；
   可选 invariant `TestToolsForRunWithoutBindingKeepsTheHostRegistry` 一并加入。
+
+## PR3：openai-videos 异步 job + 引用解析（2026-12-12）
+
+> 范围：视频 wire 改为 OpenAI videos job（create → poll → content）；创建/超时/重试
+> 策略；媒体输入引用 `sha256:` → data URL（i2i/i2v）、`https:`/`data:` 透传、本地路径
+> 与 `http:` 拒绝、32 MiB 与图片类型校验。不在本 PR：artifact HTTP 读回（PR4）、
+> per-input 模型覆盖、TTS/STT/decision、UI/BFF。
+
+- [x] 3.1 `internal/mediaadapter/video_job.go`：`OpenAIVideoProvider`
+      （`VideoProvider`）。创建 JSON `POST {base}/videos`：`model`、`prompt`、
+      `seconds`（字符串）、`resolution`，**不发送 `size`**；i2v 用
+      `input_reference.image_url`，最多一个输入引用（更多 → `invalid_request`）。
+      轮询 `GET /videos/{id}`；下载 `GET /videos/{id}/content`（二进制 / JSON
+      `url`|`b64_json`|`data`；3xx 走无凭据 `AssetFetcher`）。job 的
+      `seconds`/`size`/duration/dimension 回填 artifact 元数据。
+      验证：`TestOpenAIVideoJobCreatesPollsAndDownloadsContent`、
+      `TestOpenAIVideoJobContentRedirectUsesUncredentialedFetch`、
+      `TestOpenAIVideoJobContentJSONURL`、`TestOpenAIVideoJobRejectsMultipleInputReferences`。
+- [x] 3.2 超时/重试/错误分类：总超时 10m（可配）、轮询 2s（可配）；创建恰好一次，
+      超时/网络/5xx 不重试、不回退，`retryable:false`；轮询与内容下载为幂等 GET，
+      瞬时失败在总超时内重试（内容最多 3 次）；终态 failed 为 `upstream_error`、cancelled 为 `cancelled`；
+      总超时 `KindTimeout`、调用方取消新增 `KindCancelled`，都不可重试。
+      验证：`TestOpenAIVideoJobTimeoutDoesNotRetry`、
+      `TestOpenAIVideoJobCreateFailureIsNotRetriedOrFellBack`、
+      `TestOpenAIVideoJobFailedStatusIsStableAndNotRetried`、
+      `TestOpenAIVideoJobCancelledStatusIsStable`。
+- [x] 3.3 同步回退：仅当 `POST /videos` 返回 404/405（job 端点不存在）且在创建前，
+      回退 `POST /videos/generations`；400/429/5xx/超时都不回退。
+      验证：`TestOpenAIVideoJobCreateNotFoundFallsBackToSyncWire`。
+      既有 mediawiring/servicehost fixture（没有 `/videos`）因此继续通过。
+- [x] 3.4 引用解析：`internal/mediaadapter/references.go` 的
+      `ReferenceResolver`/`ResolveImageInputs`。`sha256:` → layerfs 读取（≤
+      `DefaultAssetBytes`/部署上限）→ 内容嗅探 png/jpeg/gif/webp → data URL；
+      `https:` 校验绝对 URL/host/无内嵌凭据后透传；`data:` 校验图片 MIME 与解码后
+      大小后透传；本地路径/`http:`/`file:`/`ftp:` 等 → `invalid_request`，字段路径
+      精确到 `image_url` 或 `reference_image_urls[i]`。image（i2i）与 video（i2v）
+      adapter 在 provider 调用前统一解析；失败不调用 provider。
+      验证：`TestReferenceResolverSha256BecomesImageDataURL`、
+      `TestReferenceResolverPassesHTTPSAndDataThrough`、
+      `TestReferenceResolverRejectsLocalPathsAndUnsupportedSchemes`、
+      `TestReferenceResolverRejectsMissingNonImageAndOversizedObjects`、
+      `TestReferenceResolverRejectsOversizedDataURL`、
+      `TestReferenceResolverSha256WithoutStoreFailsClosed`、
+      `TestResolveImageInputsReportsTheIndexedField`、
+      `TestImageAdapterResolvesLayerFSReferencesBeforeProvider`、
+      `TestAdaptersRejectBadReferencesWithoutCallingTheProvider`、
+      `TestImageAndVideoAdaptersPassHTTPSReferencesThrough`。
+- [x] 3.5 生产接线：`internal/mediawiring` 的 video route 由 `NewHTTPVideoProvider`
+      改为 `NewOpenAIVideoProvider`（带 `Fetcher`/`MaxAssetBytes`）；image/video
+      adapter 注入 `ReferenceResolver`（同一个 layerfs store）。工具 schema 的
+      `image_url`/`reference_image_urls` 描述允许 `sha256:` 引用。
+      验证：`TestBuildWiresOpenAIVideoJobsAndResolvesLayerFSInputs`（真实 Build +
+      job fake provider + layerfs sha256 i2v + 产物落库）。
+- [x] 3.6 真实 provider 调查（不打印密钥；凭据来源为仓库既有 `.env`/`.env.personal`
+      的 `A6API_*`/`S2API_*`/`MAGPIE_*` 变量，只在 shell 内引用）：
+      - Magpie `GET https://magpie.aiweb.xin/v1/models` → 200，仅
+        `group/free`（input text/image，output text），**无 video 模型**。
+      - A6API `GET https://api.a6api.com/v1/models` → 本机 TLS 被重置；放宽验证后
+        返回反爬 HTML（非 JSON），无法确认 video 模型。
+      - S2API `GET https://s2api.top/v1/models` → 200，目录含 kling/veo/seedance/
+        wan 等 video 模型，但 `POST /v1/videos` → 404
+        `Videos API is not supported for this platform`。
+      结论：当前凭据/部署没有可用的 OpenAI videos 通道，**不伪造真实生成证据**；
+      真实视频 E2E（含真实计费一次与下载哈希）列为 PR4/部署配置前置。脱敏探测记录：
+      `openspec/changes/keel-bot-media-models/evidence/provider-video-probe.json`。
+- [x] 3.7 `openspec/changes/keel-bot-media-models/specs/media-video-jobs/spec.md`
+      新增能力规格；design §8 记录 PR3 取舍；本小节勾选。
+- [x] 3.8 门禁：`gofmt -l .` 空；`go vet ./...`；`go build ./...`；
+      `go test ./...`；改动包 `-race`；
+      `openspec validate keel-bot-media-models --strict`；
+      `node site/scripts/check-citations.mjs`。
+- [x] 3.9 常驻进程：测试只用 `httptest.Server`（`t.Cleanup` 关闭），无 daemon/serve
+      进程；真实 provider 探测只发只读 GET/零成本 4xx，无后台进程需要回收。
+
+### PR3 验收记录（2026-12-12）
+
+- 门禁（2026-12-12）：`gofmt -l .` 空；`go vet ./...` 0；`go build ./...` 0；
+  `go test ./...` 111 个包全绿（exit 0）；改动包
+  `go test -race -p 1 ./internal/mediaadapter ./internal/mediawiring ./internal/servicehost`
+  全绿；`openspec validate keel-bot-media-models --strict` valid；
+  `node site/scripts/check-citations.mjs` 1500 citations OK（未改 lock）。
+- 工作树：`/Users/kzf/Development/GitHub/jixoai/fde2e/.worktrees/keel-media-video-jobs`，
+  分支 `task/keel-media-video-jobs`，基线 `origin/main` @ `7715c72c`。
+- fake provider：`TestOpenAIVideoJobCreatesPollsAndDownloadsContent` 锁定
+  create 1 次、poll queued→in_progress→completed 2 次、content 1 次；body 含
+  `"seconds":"5"`、`"resolution":"768p"`、无 `size`、`input_reference.image_url` 为
+  data URL；artifact 元数据 1280x720/5000ms。
+- 超时/重试：`TestOpenAIVideoJobTimeoutDoesNotRetry`（150ms 总超时、创建 1 次、poll>1、
+  content 0、`timeout` + `retryable:false`）；
+  `TestOpenAIVideoJobCreateFailureIsNotRetriedOrFellBack`（500 → 0 次同步回退）。
+- 终态：failed（`content_policy` + message）为 `upstream_error`、cancelled 为
+  `cancelled`，两者都 `retryable:false`，只创建 1 次、不下载。
+- 引用：sha256 i2v 在 adapter 层与 `mediawiring.Build` 层都转成
+  `data:image/png;base64,...`；本地路径/`http:`/`file:`/非图片/超限/缺失对象均
+  `invalid_request` 且 provider 0 请求。
+- 真实 provider：Magpie 无 video 模型；A6API 被反爬/TLS 阻断；S2API 明确 404
+  “Videos API is not supported”。本 PR 无真实视频生成证据，已记录为 PR4/配置前置。
