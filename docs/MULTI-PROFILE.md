@@ -68,6 +68,15 @@
   的 closer/starter、`clearSessionState()` 的 teardown 集合。
 - 不能在两个窗口之间共享 `store` 的响应式 signal；NSH 的多窗口共享 engine，
   这一点必须由应用层显式隔离，不能指望宿主给每窗一个新 engine。
+- **S2 的硬性要求：native/local-admin 必须按 profile 判定，而不是按进程判定。**
+  `nativeShell` 是进程级启动事实，`detect()` 在 native + 本地入口可用时自动
+  claim 本机管理员（`web/src/data/store.ts:1128-1135`、`:1166-1171`），`AuthGate`
+  又按它整支切换（`web/src/screens/auth-gate.tsx:93`）。S2 MUST 把这三处都下沉
+  到 profile：同一 native 进程里，只有 `kind: "local"` 的 profile 可以自动 claim
+  本机管理员；`kind: "remote"` 的 profile MUST NOT 自动 claim，MUST 渲染登录/
+  退出（`LoginScreen` 与账号卡退出控件），即使进程仍是 native。`AuthGate` MUST
+  按当前 profile 的 `kind`/`auth` 分支，而不是按 `nativeShell()` 分支；验收必须
+  包含「native 进程 + 远程 profile」用例，不能把这条留作脚注。
 
 ### 4.2 每 Profile 的持久化命名空间
 
@@ -129,14 +138,14 @@
 | 切片 | 内容 | 估算 |
 |---|---|---|
 | S1 Profile 模型与存储 | profile 文档、按 profile 分区的 bearer/偏好键、迁移旧单键、测试 | 1–2 天 |
-| S2 Store 实例化 | `createKeelStore`/context，替换所有 `import { store }`，每窗独立 epoch/transport/stream | 2–4 天（屏幕多，机械但面广） |
+| S2 Store 实例化与认证面 | `createKeelStore`/context，替换所有 `import { store }`，每窗独立 epoch/transport/stream；native/local-admin claim 与 `AuthGate` 分支下沉到 profile（远程 profile 不自动 claim、保留登录/退出） | 2–4 天（屏幕多，机械但面广） |
 | S3 Transport 去全局化 | `apiBase()` 默认值改为 profile 注入；media/attachment/settings 等 helper 收口；流生命周期测试 | 2–3 天 |
 | S4 Profile 切换 UI | 新建/管理 profile、新建窗口选择、远程登录、身份标签、失败态 | 2–3 天 |
 | S5 Native 多窗口壳 | `windows` 能力、`singleInstance`、托盘/焦点/退出、启动参数或 profile 文档 | 1–2 天 |
 | S6 服务端本地多身份语义 | 仅在需要"同部署 local-admin + 密码账号并存"时：入口模型/审计/撤销语义 + 测试 | 2–4 天 |
 | S7 验收 | 多窗口 E2E、每步截图、断链/401/切换测试、回归 | 1–2 天 |
 
-**合计约 9–20 工程日**；如果只做"多窗口同为本机管理员"（不做远程/多身份），可只做
+**合计约 11–20 工程日**；如果只做"多窗口同为本机管理员"（不做远程/多身份），可只做
 S1+S2+S5，约 4–8 天。真正的高风险项是 S2（所有屏幕从单例改 context）和 S6
 （改变 local-only 的全局入口语义）。
 
