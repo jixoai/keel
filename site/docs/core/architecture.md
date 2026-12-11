@@ -160,7 +160,7 @@ takes its path from the layered deployment config's `[assembly].file` (not from 
 an empty configuration, an invalid file fails startup, and a rotation is atomic and produces an
 immutable version that a run pins, anchored to a ledger sequence. The active version is advertised
 in `GET /v1/capabilities` under `configFile` — hash, revision, anchor and capture mode, never the
-local path (`internal/harnessapi/api.go:692`).
+local path (`internal/harnessapi/api.go:701`).
 
 The unwired parts are declared rather than implied: only the `serve` mode bundle is connected
 (headless/tui/sdk answer an error), and `config.toml` rows are parsed and pinned but non-service
