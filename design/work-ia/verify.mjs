@@ -106,9 +106,7 @@ async function runAudit(browser) {
   eq("Bots search finds a zero-session Bot", zeroBot.count, 1);
   includes("zero-session Bot row explains empty", zeroBot.text, "这个 Bot 还没有会话");
   includes("zero-session Bot aria explains empty", zeroBot.aria, "这个 Bot 还没有会话");
-  await page.locator('#app-screen [data-zero-bot="bot-docs"] .row-hit').click();
-  await sleep(60);
-  includes("zero-session Bot expansion empty state", await page.locator('#app-screen [data-zero-bot="bot-docs"] + .session-group').textContent(), "这个 Bot 还没有会话");
+  includes("zero-session Bot action line is visible before click", await page.locator('#app-screen [data-zero-bot="bot-docs"] + .session-group').textContent(), "这个 Bot 还没有会话");
   await page.locator("#app-screen [data-search]").fill("");
   await sleep(60);
   eq("clearing search restores 4 bots", await page.locator('#app-screen [data-kind="bot"]').count(), 4);
@@ -122,6 +120,7 @@ async function runAudit(browser) {
   await page.locator('[data-mode-tab="projects"]').click();
   const before = await projectRows(page);
   eq("initial project count", before.length, 3);
+  eq("Projects renders no count strip", await page.locator("#app-screen .list-head .count").count(), 0);
   await openProjectSettings(page, "prj-release", "project-settings");
   const releaseSheet = await page.evaluate(() => ({
     heading: document.querySelector("#folder-title")?.textContent.trim(),
@@ -193,10 +192,12 @@ async function runAudit(browser) {
   includes("project Sandbox row shows address", sbxTab.addr, "sandbox://local/release");
   await page.locator('[data-action="add-project-sandbox"]').click();
   await page.waitForSelector("#sandbox-picker-title");
+  await page.locator("[data-picker-access]").selectOption("read,write,delete");
   await page.locator('[data-picker-sandbox="sbx-local-kb"] [data-action="toggle-sandbox-pick"]').click();
   await page.evaluate(() => window.keelBoard.closeOverlay());
   await openProjectSettings(page, "prj-release", "folders");
   eq("project association added via picker", await page.locator("#app-screen [data-project-sandbox]").count(), 2);
+  eq("project picker access is persisted", await page.locator('#app-screen [data-project-sandbox="sbx-local-kb"] select').inputValue(), "read,write,delete");
   await page.locator('#app-screen [data-action="remove-project-sandbox"][data-sandbox="sbx-local-kb"]').click();
   eq("project association removed", await page.locator("#app-screen [data-project-sandbox]").count(), 1);
   await page.evaluate(() => window.keelBoard.closeOverlay());
@@ -266,6 +267,11 @@ async function runAudit(browser) {
   await page.locator('[data-device-tab="devices"]').click();
   await page.locator('[data-overlay-open="device-add"]').click();
   await page.locator("[data-device-name]").fill("回归设备");
+  await page.locator("[data-device-address]").fill("http://not-ssh");
+  await page.locator("[data-action='probe-device-draft']").click();
+  await sleep(80);
+  includes("invalid device address returns device_probe_failed", await page.locator("#app-screen .submit-error").textContent(), "device_probe_failed");
+  eq("add device stays disabled after failed probe", await page.locator("[data-action='add-device']").isDisabled(), true);
   await page.locator("[data-device-address]").fill("ssh://root@10.0.4.99:22");
   eq("add device disabled before probe", await page.locator("[data-action='add-device']").isDisabled(), true);
   await page.locator("[data-action='probe-device-draft']").click();
@@ -279,6 +285,14 @@ async function runAudit(browser) {
     return { id: row?.dataset.deviceRow, addr: row?.querySelector(".addr")?.textContent.trim() };
   });
   includes("added device keeps SSH target", addedDevice.addr, "ssh://root@10.0.4.99:22");
+  await page.locator('[data-overlay-open="device-add"]').click();
+  await page.locator("[data-device-name]").fill("重复设备");
+  await page.locator("[data-device-address]").fill("ssh://root@10.0.4.99:22");
+  await page.locator("[data-action='probe-device-draft']").click();
+  await sleep(80);
+  includes("duplicate device address returns device_exists", await page.locator("#app-screen .submit-error").textContent(), "device_exists");
+  await page.evaluate(() => window.keelBoard.closeOverlay());
+  await page.locator('#app-screen [data-overlay-open="devices"]').click();
   await page.locator('[data-device-tab="sandboxes"]').click();
   includes("device tab syncs sandboxes URL", decodeURIComponent(await page.evaluate(() => location.search)), "overlay=sandboxes");
   const addedRoot = await page.evaluate((id) => {
@@ -301,11 +315,24 @@ async function runAudit(browser) {
   await page.locator('#app-screen [data-overlay-open="devices"]').click();
   await page.locator('[data-device-tab="devices"]').click();
   await page.locator(`#app-screen [data-action="remove-device"][data-device="${addedDevice.id}"]`).click();
-  await sleep(80);
+  await page.waitForSelector('[data-confirm="device-remove"]');
+  includes("device removal asks for confirmation", await page.locator("#app-screen .confirm p").textContent(), "无法恢复");
+  await page.locator('[data-confirm="device-remove"]').click();
+  await sleep(100);
+  await page.locator('#app-screen [data-overlay-open="devices"]').click();
+  await page.locator('[data-device-tab="devices"]').click();
   eq("device removed after child/session checks", await page.locator("#app-screen [data-device-row]").count(), 3);
   await page.locator('[data-device-tab="sandboxes"]').click();
   eq("removed device root sandbox is cascaded", await page.locator(`#app-screen [data-device-group="${addedDevice.id}"]`).count(), 0);
   eq("sandbox count after device removal", await page.locator("#app-screen [data-sandbox-row]").count(), 8);
+  await page.evaluate(() => window.keelBoard.closeOverlay());
+  await page.locator('#app-screen [data-overlay-open="devices"]').click();
+  await page.locator('[data-device-tab="sandboxes"]').click();
+  await page.locator('[data-overlay-open="sandbox-create"]').click();
+  await page.locator("[data-sandbox-name]").fill("owner-check");
+  await page.locator("[data-sandbox-owner]").selectOption("bot-release");
+  await page.locator("[data-action='add-sandbox']").click();
+  await sleep(100);
   await page.evaluate(() => window.keelBoard.closeOverlay());
 
   // --- Bot extra sandbox ---------------------------------------------------
@@ -315,13 +342,24 @@ async function runAudit(browser) {
   eq("bot panel title", await page.locator("#bot-sandboxes-title").textContent(), "Sandbox 授权");
   const botRows = await page.evaluate(() => [...document.querySelectorAll("#app-screen [data-bot-sandbox]")].map((el) => el.dataset.botSandbox));
   check("bot panel has project + extra sandbox", botRows.includes("sbx-local-release") && botRows.includes("sbx-prod-deploy"), JSON.stringify(botRows));
+  const ownerPanel = await page.evaluate(() => {
+    const label = [...document.querySelectorAll("#app-screen .field .fl")].find((el) => el.textContent.includes("有效 Sandbox"))?.textContent || "";
+    const rows = [...document.querySelectorAll("#app-screen [data-bot-sandbox]")];
+    const owner = rows.find((el) => el.textContent.includes("owner-check"));
+    return { expected: Number((label.match(/\d+/) || [0])[0]), rowCount: rows.length, ownerSource: owner?.querySelector(".assoc-src")?.textContent.trim(), ownerPill: owner?.querySelector(".access-pill")?.textContent.trim() };
+  });
+  eq("Bot owner rows match the effective count", ownerPanel.rowCount, ownerPanel.expected);
+  includes("owner-owned Sandbox is listed", ownerPanel.ownerSource, "所有者");
+  eq("owner-owned Sandbox renders full access", ownerPanel.ownerPill, "读/写/删");
   await page.locator('[data-action="add-bot-sandbox"]').click();
   await page.waitForSelector("#sandbox-picker-title");
+  await page.locator("[data-picker-access]").selectOption("read,write");
   await page.locator('[data-picker-sandbox="sbx-local-kb"] [data-action="toggle-sandbox-pick"]').click();
   await page.evaluate(() => window.keelBoard.closeOverlay());
   await page.evaluate(() => window.keelBoard.closeOverlay());
   await openMenu(page, '#app-screen [data-menu="bot"][data-id="bot-release"]', "bot-sandboxes");
   includes("bot extra grant added", await page.locator("#app-screen [data-bot-sandbox]").allTextContents().then((a) => a.join(" ")), "知识库工作区");
+  eq("bot picker access is persisted", await page.locator('#app-screen [data-bot-sandbox="sbx-local-kb"] select').inputValue(), "read,write");
   await page.evaluate(() => window.keelBoard.closeOverlay());
   await page.locator("#app-screen [data-search]").fill("知识库小助手");
   await sleep(60);
@@ -418,6 +456,7 @@ async function runAudit(browser) {
   // --- Create retry --------------------------------------------------------
   await page.evaluate(() => window.keelBoard.setCreateVariant("failure"));
   await page.waitForSelector('.sheet-foot [data-action="create-project"]');
+  await page.locator("[data-create-sandbox-access]").selectOption("read,write,delete");
   await page.locator('.sheet-foot [data-action="create-project"]').click();
   const retryState = await page.evaluate(() => ({ overlay: window.keelBoard.state.overlay, loading: window.keelBoard.state.createDraft.loading, label: document.querySelector('.sheet-foot [data-action="create-project"]')?.textContent.trim(), disabled: document.querySelector('.sheet-foot [data-action="create-project"]')?.disabled }));
   eq("retry enters create overlay", retryState.overlay, "create");
@@ -434,6 +473,59 @@ async function runAudit(browser) {
   eq("created project is inserted into Projects", createdProject.count, 4);
   check("created project is expanded", !!createdProject.id && createdProject.open && createdProject.body, JSON.stringify(createdProject));
   eq("created project keeps typed name", createdProject.name, "售后支持");
+  eq("created project is inserted at the top", await page.evaluate(() => document.querySelector("#app-screen [data-project-row]")?.dataset.projectRow), createdProject.id);
+  await openProjectSettings(page, createdProject.id, "folders");
+  const createdSandboxes = await page.evaluate(() => ({
+    ids: [...document.querySelectorAll("#app-screen [data-project-sandbox]")].map((el) => el.dataset.projectSandbox),
+    access: document.querySelector("#app-screen [data-project-sandbox] select")?.value,
+  }));
+  eq("created project persists the selected Sandbox group", JSON.stringify(createdSandboxes.ids), JSON.stringify(["sbx-local-support"]));
+  eq("created project persists the selected Sandbox access", createdSandboxes.access, "read,write,delete");
+  await page.evaluate(() => window.keelBoard.closeOverlay());
+  await openProjectSettings(page, createdProject.id, "project-settings");
+  await page.locator('#app-screen [data-sheet-tab="board"]').click();
+  await page.locator('#app-screen [data-overlay-open="boards"]').click();
+  await page.waitForSelector("#board-title");
+  const createdBoard = await page.evaluate(() => ({
+    text: document.querySelector("#app-screen .sheet-body").textContent,
+    undefined: document.querySelector("#app-screen .sheet-body").textContent.includes("undefined"),
+  }));
+  includes("new project Board shows the empty state", createdBoard.text, "还没有关联 Board");
+  check("new project Board does not render undefined paths", !createdBoard.undefined, JSON.stringify(createdBoard));
+  await page.evaluate(() => window.keelBoard.closeOverlay());
+  await page.evaluate(() => window.keelBoard.closeOverlay());
+
+  // Create with zero members from the same sheet.
+  await page.locator('#app-screen [data-overlay-open="create"]').click();
+  await page.locator('[data-create-member="bot-support"] [data-action="remove-create-member"]').click();
+  await page.locator('[data-create-member="bot-orders"] [data-action="remove-create-member"]').click();
+  await page.locator("[data-create-name]").fill("零成员项目");
+  await page.locator('.sheet-foot [data-action="create-project"]').click();
+  await page.waitForFunction(() => window.keelBoard.state.overlay === null, null, { timeout: 3000 });
+  const zeroMemberProject = await page.evaluate(() => {
+    const row = [...document.querySelectorAll("#app-screen [data-project-row]")].find((el) => el.textContent.includes("零成员项目"));
+    return { id: row?.dataset.projectRow, open: row?.classList.contains("open") };
+  });
+  check("zero-member project is created", !!zeroMemberProject.id && zeroMemberProject.open, JSON.stringify(zeroMemberProject));
+  await openProjectSettings(page, zeroMemberProject.id, "project-settings");
+  await page.locator('#app-screen [data-sheet-tab="members"]').click();
+  includes("zero-member project shows zero members", await page.locator("#app-screen .sheet-body").textContent(), "成员 Bots 0");
+  eq("zero-member project has no current member rows", await page.locator('#app-screen [data-kind="project-bot"]').count(), 0);
+  await page.locator('#app-screen [data-sheet-tab="sandboxes"]').click();
+  eq("zero-member project still keeps its Sandbox group", await page.locator('#app-screen [data-project-sandbox]').count(), 1);
+  await page.evaluate(() => window.keelBoard.closeOverlay());
+
+  // Create from Session → link-project → new project.
+  await page.locator('[data-mode-tab="sessions"]').click();
+  await openMenu(page, '#app-screen [data-row][data-kind="session"][data-id="s3"] .kebab', "link-project");
+  await page.waitForSelector("#link-project-title");
+  await page.locator('[data-action="create-project-for-session"]').click();
+  await page.waitForSelector("[data-create-name]");
+  await page.locator("[data-create-name]").fill("会话带入项目");
+  await page.locator('.sheet-foot [data-action="create-project"]').click();
+  await page.waitForFunction(() => window.keelBoard.state.overlay === null, null, { timeout: 3000 });
+  await page.locator('[data-mode-tab="sessions"]').click();
+  includes("create-from-session adds the session to the new project", await page.locator('#app-screen [data-row][data-id="s3"] .chips-line').textContent(), "会话带入项目");
 
   // --- URLs / CLI section --------------------------------------------------
   for (const [hash, overlay, tab] of [["#devices", "devices", "devices"], ["#sandboxes", "devices", "sandboxes"], ["#project-sandboxes", "folders", "sandboxes"], ["#bot-sandboxes", "bot-sandboxes", null], ["#session-sandboxes", "session-sandboxes", null]]) {
@@ -452,6 +544,22 @@ async function runAudit(browser) {
   includes("CLI section documents device mismatch", await page.locator("#device-model .cli-block").textContent(), "device mismatch");
   includes("CLI section documents cycle", await page.locator("#device-model .cli-block").textContent(), "cycle");
 
+  // Remove-from-project is immediate with undo.
+  await page.goto(boardURL);
+  await page.waitForSelector("#app-screen .work");
+  await page.locator('[data-mode-tab="projects"]').click();
+  if (!(await page.locator('[data-project-row="prj-support"]').evaluate((el) => el.classList.contains("open")))) {
+    await page.locator('[data-project-row="prj-support"] .row-hit').click();
+    await sleep(80);
+  }
+  await openMenu(page, '#app-screen [data-menu="projectSession"][data-id="s5"]', "remove-from-project");
+  await sleep(100);
+  eq("remove-from-project hides the session", await page.locator('#app-screen [data-row][data-id="s5"]').count(), 0);
+  includes("remove-from-project offers undo", await page.locator(".app-toast").textContent(), "已从项目移除");
+  await page.locator(".app-toast .toast-undo").click();
+  await sleep(100);
+  eq("remove-from-project undo restores the session", await page.locator('#app-screen [data-row][data-id="s5"]').count(), 1);
+
   // --- Member removal keeps historical sessions ---------------------------
   await page.goto(boardURL);
   await page.waitForSelector("#app-screen .work");
@@ -469,6 +577,7 @@ async function runAudit(browser) {
       badge: row?.querySelector(".badge")?.textContent.trim(),
       currentRows: document.querySelectorAll('#app-screen [data-kind="project-bot"][data-project-bot="prj-support:bot-orders"]').length,
       retained: [...(section?.querySelectorAll('[data-kind="session"]') || [])].map((el) => el.dataset.id),
+      badges: [...(section?.querySelectorAll('[data-history-session="1"] .history-badge') || [])].map((el) => el.textContent.trim()),
     };
   });
   check("removed member renders historical section", historyMember.history, JSON.stringify(historyMember));
@@ -476,6 +585,18 @@ async function runAudit(browser) {
   eq("historical member badge says 已移出", historyMember.badge, "已移出");
   eq("removed member is not rendered as a current member", historyMember.currentRows, 0);
   check("retained sessions stay under historical member", historyMember.retained.includes("s3") && historyMember.retained.includes("s8"), JSON.stringify(historyMember));
+  check("retained sessions are marked 已移出", historyMember.badges.length === 2 && historyMember.badges.every((x) => x === "已移出"), JSON.stringify(historyMember));
+
+  // Delete-session dialog and undo agree.
+  await page.locator('[data-mode-tab="sessions"]').click();
+  await openMenu(page, '#app-screen [data-row][data-id="s7"] .kebab', "delete-session");
+  includes("delete-session dialog mentions the undo window", await page.locator("#app-screen .confirm p").textContent(), "4 秒内");
+  await page.locator('[data-confirm="delete-session"]').click();
+  await sleep(100);
+  eq("deleted session disappears", await page.locator('#app-screen [data-row][data-id="s7"]').count(), 0);
+  await page.locator(".app-toast .toast-undo").click();
+  await sleep(100);
+  eq("delete-session undo restores the session", await page.locator('#app-screen [data-row][data-id="s7"]').count(), 1);
 
   // --- Sandboxes deep link -------------------------------------------------
   await page.goto(boardURL + "?overlay=sandboxes");

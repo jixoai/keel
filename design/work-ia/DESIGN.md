@@ -434,7 +434,7 @@
 | 级别 | 行 | 菜单项（顺序） | 权限/禁用 | 确认 |
 |---|---|---|---|---|
 | **Bot** | Bots L1 | 新建会话；打开 Bot 详情；Sandbox 授权…；复制 Bot 名称 | 新建需 `bot.invoke`；详情需 `bot.read`；Sandbox 授权需 `bot.manage` + `sandbox.grant` | 无 |
-| **Session** | Bots L2 / L3 / Sessions / 置顶区 | 打开会话；置顶/取消置顶；关联到项目…；Bash Sandbox…；共享…；导出会话；删除会话 | 置顶需 `session.pin`；关联需 `project.read` + `project.manage`；Bash Sandbox 需 `session.write`；共享仅 owner/`canShare`；导出需 `session.export`；删除仅 owner/`session.delete` | 删除会话：AlertDialog |
+| **Session** | Bots L2 / L3 / Sessions / 置顶区 | 打开会话；置顶/取消置顶；关联到项目…；Bash Sandbox…；共享…；导出会话；删除会话 | 置顶需 `session.pin`；关联需 `project.read` + `project.manage`；Bash Sandbox 需 `session.write`；共享仅 owner/`canShare`；导出需 `session.export`；删除仅 owner/`session.delete` | 删除会话：AlertDialog + 4 秒撤销 |
 | **Project** | Projects L1 | 新建会话…；管理成员；管理 Sandbox；项目设置…；归档项目；删除项目 | 新建/管理需 `project.manage`；Sandbox 关联需 `project.manage` + `sandbox.grant`；删除需 `project.manage` + 二次确认 | 删除项目：AlertDialog；归档：无确认，undo toast |
 | **Project-Bot** | Projects L2 | 新建会话；打开 Bot 详情；Sandbox 授权…；移出项目 | 新建需 `bot.invoke` + 成员关系；详情需 `bot.read`；Sandbox 授权需 `sandbox.grant`；移出需 `project.manage` | 移出成员：AlertDialog（已有会话仍留项目） |
 | **Project-Session** | Projects L3 | 打开会话；置顶/取消置顶；在 Bots 中定位；从项目移除；Bash Sandbox…；共享…；导出会话；删除会话 | 同 Session；「在 Bots 中定位」只是切投影；「从项目移除」需 `project.manage` | 从项目移除：无确认，undo toast |
@@ -460,7 +460,7 @@
 **破坏性确认**
 | 动作 | 可逆？ | 交互 | 文案 |
 |---|---|---|---|
-| 删除会话 | 否 | AlertDialog，主按钮 `删除会话` 危险色 | 「删除这个会话？」/「对话记录会从这台部署移除，无法恢复。」 |
+| 删除会话 | 4 秒内可撤销 | AlertDialog，主按钮 `删除会话` 危险色 | 「删除这个会话？」/「对话记录会从列表移除，4 秒内可以在提示里撤销。」 |
 | 删除项目 | 否（关联丢失） | AlertDialog，主按钮 `删除项目` | 「删除这个项目？」/「只移除项目分组、成员与 Sandbox 关联；会话、Bot 和 Board 都不会被删除。」 |
 | 移出项目成员 | 可逆（重新加入）但影响未来 | AlertDialog | 「把 客服一号 移出项目？」/「它已有的会话仍留在项目里；新的会话只有在会话菜单里显式「关联到项目」时才会加入。」 |
 | 归档项目 | 可逆 | 即时 + undo toast | 「已归档 售后支持 · 撤销」 |
@@ -491,13 +491,14 @@
 3. **一句话说明**（可选，80 字）
    - placeholder「这个项目在做什么、边界是什么」；显示在项目行第二行。
 4. **成员 Bots（已确认显式）**
-   - 已选 chips（头像 + 名字 + 移除）；`添加 Bot` 打开搜索选择器（名字/头衔；只列可调用 `bot.invoke` 的 Bot）。
+   - 已选 chips（头像 + 名字 + 移除）；`添加 Bot` 是显式下拉选择器（名字/头衔；只列可调用 `bot.invoke` 且未加入的 Bot），不是按数组顺序猜。
    - 说明：「成员可以先于会话加入；移除成员不删除已有会话，也不会自动关联新会话。」
    - 无可用 Bot：「还没有可调用的 Bot。先去『员工』创建或获取调用权。」链接到员工。
    - 允许 0 个成员创建（先建容器）；但创建后项目行显示「还没有成员」。
 5. **Sandbox（授权组，不是文件夹）**
    - 已选 chips（Sandbox 名称 + 地址 + 移除）；`添加 Sandbox` 打开选择器，列出按设备分组的 Sandbox。
    - 说明：「Project 只把 Sandbox 授权给成员 Bot；不拥有目录、不保存密钥。Project/Bot/Session 是独立关联表。」
+   - 每个已选 Sandbox 在创建时写入 `project_sandboxes`；Sandbox 访问默认 `read,write`，可在「Sandbox 访问」选择器改为只读/读写删。创建后再补或行内调整。
    - 可跳过；创建后项目设置 → Sandbox 或 CLI 再补。
    - 错误：设备离线/无授权时行内「这个 Sandbox 当前不可用：设备离线或授权不足。先探测设备，或换一个 Sandbox。」
 6. **底部**
@@ -549,7 +550,7 @@
 - Board 仍可独立存在、拆分、归档；归档/删除项目不影响 Board。
 - 把 Board 分发给 Bot 需要**新增 per-bot/team grant 或订阅层**；现有 channel/owner 语义不能直接表达。
 
-**面板（项目设置 → Board；模块关闭时隐藏）**
+**面板（项目设置 → Board；模块关闭时隐藏）**。新项目还没有 Board 时显示「这个项目还没有关联 Board」，不渲染占位 channel 子路径。
 
 ```
 项目 Board                        [二阶段]
@@ -559,7 +560,7 @@ Board 仍由 keel-board 管理，可独立归档、拆分。
 Channel 前缀   #acme-support                  [保存]
 ────────────────────────────────────────────
 关联 Board
-  #acme-support/退款     打开   可被 2 个 Bot 访问
+  #acme-support/退款     打开   授权状态未接入
   #acme-support/换货     打开   需要 per-bot 授权   [去授权]
 ────────────────────────────────────────────
 归档或删除项目不会影响这些 Board。
@@ -581,8 +582,8 @@ Channel 前缀   #acme-support                  [保存]
 - 顶部常驻说明：「设备本身就是一个 Sandbox。内置 SSH client 连接；密钥与 known_hosts 只在设备管理，Sandbox 不含密钥。OwnerBot 对当前设备全能力。」
 - 行：状态点（online/offline/probing）、设备名（当前设备 Badge）、SSH 连接地址（`ssh://user@host:port` 或「本机」）、来源（本机/SSH 配置/手动）、Sandbox 数、最近探测；动作「探测」「移除」。
 - 地址分两层：`ssh_address` 是设备的 SSH 连接目标，用于探测/连接；`root_address` 是设备根 Sandbox 的地址（`device://<id>`），只在建根 Sandbox 时生成。设备行展示 SSH 地址，Sandbox 树展示根/子 Sandbox 地址；两者不互相覆盖。
-- 添加设备：名称、SSH 地址、从本机 SSH 配置导入（只导入地址/用户，不导入密钥内容）；先探测通过才可添加；添加时保留 SSH 地址，并自动生成 `device://<id>` 根 Sandbox，OwnerBot 获得完整能力。
-- 移除设备：当前设备不可移除；根 Sandbox 不算「设备还有 Sandbox」；若存在子 Sandbox 或任一 Session 在使用该设备的 Sandbox，拒绝并提示先删除/迁移；通过后级联删除设备、根 Sandbox 与根 Sandbox 的 Project/Bot 关联。CLI 错误码 `device_current_immutable` / `device_has_sandboxes`。
+- 添加设备：名称、SSH 地址、从本机 SSH 配置导入（只导入地址/用户，不导入密钥内容）；地址必须是 `ssh://user@host:port`，重复地址返回 `device_exists`，格式/连通失败返回 `device_probe_failed`；先探测通过才可添加；添加时保留 SSH 地址，并自动生成 `device://<id>` 根 Sandbox，OwnerBot 获得完整能力。
+- 移除设备：当前设备不可移除；根 Sandbox 不算「设备还有 Sandbox」；若存在子 Sandbox 或任一 Session 在使用该设备的 Sandbox，拒绝并提示先删除/迁移；通过后弹确认（「会级联删除设备、根 Sandbox 与关联；无法恢复」），确认后级联删除设备、根 Sandbox 与根 Sandbox 的 Project/Bot 关联。CLI 错误码 `device_current_immutable` / `device_has_sandboxes`。
 - CLI：`keel device list|add|remove|probe`。
 
 **Sandbox tab**
@@ -600,7 +601,7 @@ Channel 前缀   #acme-support                  [保存]
 
 **关联面板**
 - **项目设置 → Sandbox**：`project_sandboxes`；添加/移除只改授权组；成员 Bot 的有效授权见 Bot 面板。
-- **Bot 菜单 → Sandbox 授权**：项目授权组（只读来源）+ Bot 额外授权（可增删）；有效授权 = 并集；删除只移除对应关联。
+- **Bot 菜单 → Sandbox 授权**：按有效集合逐行列出（项目授权组 / Bot 额外授权 / 所有者 / OwnerBot 当前设备）；所有者行只读并显示完整读/写/删；只有 Bot 额外授权行可改访问或移除；有效授权 = 并集；删除只移除对应关联。
 - **Session 菜单 → Bash Sandbox**：列出 Bot 有效授权的 Sandbox，勾选写 `session_sandboxes`；不在有效授权内的不可选；保存的是显式子集，不运行时推导。
 - 三张表都显示「独立关联」说明；空态给下一步，不显示假计数。
 
@@ -965,7 +966,7 @@ Channel 前缀   #acme-support                  [保存]
 | `work.menu.projectSession.locate` | 在 Bots 中定位 | |
 | `work.menu.projectSession.remove` | 从项目移除 | |
 | `work.confirm.deleteSession.title` | 删除这个会话？ | |
-| `work.confirm.deleteSession.body` | 对话记录会从这台部署移除，无法恢复。 | |
+| `work.confirm.deleteSession.body` | 对话记录会从列表移除，4 秒内可以在提示里撤销。 | |
 | `work.confirm.deleteSession.action` | 删除会话 | 危险 |
 | `work.confirm.deleteProject.title` | 删除这个项目？ | |
 | `work.confirm.deleteProject.body` | 只移除项目分组、成员与 Sandbox 关联；会话、Bot 和 Board 都不会被删除。 | |

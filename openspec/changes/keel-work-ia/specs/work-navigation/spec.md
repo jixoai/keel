@@ -104,6 +104,28 @@ Project Logo MUST 是通用复合控件：前景文字/emoji（自动换行）�
 - **WHEN** 阅读者打开 Project 行菜单与 Session 行菜单
 - **THEN** 两者展示各自领域允许的操作，Sandbox 入口只出现在对应对象
 
+### Requirement: Project creation persists the chosen container inputs
+
+Creating a Project MUST persist the explicitly selected member Bots, the selected `project_sandboxes` rows with the chosen access, and the optional source Session when creation was entered from Session → link-project. Creating with zero members MUST be allowed. The new Project MUST appear at the top of Projects and expand after success; it MUST NOT fabricate Board channel rows before any Board is associated.
+
+#### Scenario: create with a Sandbox group
+- **WHEN** a reader creates a Project with the preselected Sandbox and access `read,write,delete`
+- **THEN** a `project_sandboxes` row MUST exist for that project and Sandbox with `read,write,delete`
+- **AND** the project Settings → Sandbox section MUST show that row
+
+#### Scenario: create with zero members
+- **WHEN** a reader removes all member chips and creates the Project
+- **THEN** the Project MUST be created with zero members and still keep its selected Sandbox group
+
+#### Scenario: create from a Session
+- **WHEN** a reader enters Session menu → 关联到项目 → 新建项目 and submits the create form
+- **THEN** the new Project MUST be created and the source Session MUST be associated to it
+- **AND** the session's Project chips MUST show the new Project
+
+#### Scenario: new project has no Board yet
+- **WHEN** a newly created Project has no associated Board
+- **THEN** the Board panel MUST show an empty state instead of a fabricated channel path
+
 ### Requirement: Project sandboxes and Board orthogonality
 
 Project ↔ Sandbox MUST 是独立关联表 `project_sandboxes(project_id, sandbox_id, access)`：Project 只把 Sandbox 授权给成员 Bot，不拥有 Sandbox 或目录，不保存密钥。关联/移除 MUST NOT 删除 Sandbox，也 MUST NOT 自动写 `bot_sandboxes` 或 `session_sandboxes`。Project 与 Board-Channel MUST 正交：Project 可关联 Board（channel 路径），Board 仍可独立存在、拆分与归档；不得把 Project 建模为 Board 的父实体。

@@ -13,6 +13,11 @@ Device management MUST use a built-in SSH client; credentials and known_hosts MU
 - **AND** `keel sandbox list --device prod-1` MUST show the root Sandbox at that address
 - **AND** Sandbox records MUST NOT contain any key, passphrase, or known_hosts content
 
+#### Scenario: invalid or duplicate device add is rejected
+- **WHEN** `keel device add` is given a non-SSH address
+- **THEN** it MUST fail with `device_probe_failed`
+- **AND** when the SSH address already exists, it MUST fail with `device_exists`
+
 #### Scenario: device remove is blocked
 - **WHEN** a Device has a child Sandbox, or any of its Sandboxes is used by a Session
 - **THEN** `keel device remove <device>` MUST fail with `device_has_sandboxes`

@@ -50,7 +50,7 @@ Owner 反馈（#195）：现「工作区」只有一条会话列表，「顶部�
 
 ### 5. Project 与 Logo
 
-- 新增 Project 实体与项目管理；显式成员；Project 关联多个 Sandbox（授权组，不是文件夹/挂载）。
+- 新增 Project 实体与项目管理；显式成员；Project 关联多个 Sandbox（授权组，不是文件夹/挂载）。创建时持久化成员、所选 Sandbox 组与访问；允许零成员；从 Session「关联到项目 → 新建项目」创建时把来源会话加入新项目；新项目顶部插入并展开。
 - 复合 Logo：文字/emoji、字号、图案、渐变起止色与角度、形状；项目行、chips、设置预览同步。
 - Project 与 Board-Channel 正交：Keel 没有自有 board 行；Project→Board 只能是 project→channel 路径/前缀映射。Board 仍可独立存在、拆分、归档。
 

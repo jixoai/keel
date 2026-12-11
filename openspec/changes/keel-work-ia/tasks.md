@@ -20,8 +20,8 @@
 
 - [ ] B.1 数据模型：`projects`、`project_members`（显式）、`project_sessions`（M2M）、复合 Logo 配置；PG + SQLite 租户 schema 递增；RLS。
 - [ ] B.2 API：Project CRUD、成员增删、Session 关联/解除、Project 列表（含 Bot 与最新会话）；权限键。
-- [ ] B.3 UI：Projects 三级列表 + Project 创建/复合 Logo + Session chips 跳转定位。
-- [ ] B.4 项目 Sandbox 授权组：`project_sandboxes` 关联/移除（只授权，不删除 Sandbox）；成员有效授权 = 项目组 ∪ Bot 额外。
+- [ ] B.3 UI：Projects 三级列表 + Project 创建/复合 Logo + 创建时持久化成员/Sandbox 组与访问/来源 Session + Session chips 跳转定位；新项目顶部插入并展开。
+- [ ] B.4 项目 Sandbox 授权组：`project_sandboxes` 关联/移除（只授权，不删除 Sandbox）；创建时写入所选 Sandbox 与访问；成员有效授权 = 项目组 ∪ Bot 额外 ∪ 所有者。
 - [ ] B.5 权限：`project.read` / `project.manage`；零会话成员；移除成员不删 Session。
 
 ## C. Device / Sandbox
@@ -30,7 +30,7 @@
 - [ ] C.2 约束：一个 Sandbox 只属于一个 Device；设备本身是根 Sandbox；非根父链无环并到达设备根；根父地址为空；OwnerBot 当前设备全能力；删除有子级/会话在用拒绝；设备移除在无子 Sandbox/无 Session 使用时级联根 Sandbox 与关联。
 - [ ] C.3 CLI：`device list|add|remove|probe`、`sandbox list|create|update|delete|grant`、`project/bot/session sandbox` 关联；稳定错误码与 `--json`。
 - [ ] C.4 UI：设备与 Sandbox 管理 Sheet（设备/Sandbox tab、添加/探测/新建/授权、五态）；项目设置 Sandbox tab；Bot 授权面板；Session Bash Sandbox 面板。
-- [ ] C.5 运行时：SSH client、known_hosts/密钥引用、探测错误映射、Bash 执行层策略（可拆后续切片，但接口先定）。
+- [ ] C.5 运行时：SSH client、known_hosts/密钥引用、探测错误映射（`device_exists` / `device_probe_failed`）、Bash 执行层策略（可拆后续切片，但接口先定）。
 
 ## D. Pin 与复合 Logo
 
