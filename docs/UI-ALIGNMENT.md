@@ -196,6 +196,9 @@ node scripts/kit-imports.mjs --self-test && node scripts/kit-imports.mjs --web w
   `kit-size-vocabulary.generated.mjs`（入库）；不认识的成员按 dimension 兜底（fail
   closed）。`--check` 在 CI/`kit-gate.sh` 里防止词表过期，self-test 另有一条完整性
   用例（typings 里每个数字属性都必须在表内且被扫描）。
+- **转义只在键位置解码**：注释、字符串值、JSX 文本里的同名拼写是正文，不解码也
+  不报；`escaped-name` 只落在对象字面量键位置（`{`/`,` 之后、`{` 开的是对象而非
+  JSX 子表达式）。
 - **属性名写法归一化**：分词前先**解码**标识符里的 `\uXXXX`/`\u{…}`，再把
   计算键（`["height"]:`）、引号键（`"height":`/`'width':`）与裸名折叠成 `name:`
   ——名字与冒号留在原位，字节长度与偏移不变。落在键位置、却带转义的属性名本身

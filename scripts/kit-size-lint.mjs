@@ -276,6 +276,17 @@ function numericLiterals(expression) {
   return literals;
 }
 
+/** The three spellings of an escaped property key, each including its colon:
+ * a computed key `["…"]:`, a quoted key `"…":`, and a bare name `\u0068eight:`.
+ * Each is matched against the masked text, where a string value's content is
+ * blanks and a comment is gone. */
+const ESCAPE_ATOM = "\\\\u(?:[0-9a-fA-F]{4}|\\{[0-9a-fA-F]+\\})";
+const ESCAPED_KEY_FORMS = [
+  new RegExp(`\\[\\s*(["'\`])(?:[^"'\`\\n]*${ESCAPE_ATOM}[^"'\`\\n]*)\\1\\s*\\]\\s*:`, "g"),
+  new RegExp(`(["'\`])(?:[^"'\`\\n]*${ESCAPE_ATOM}[^"'\`\\n]*)\\1\\s*:`, "g"),
+  new RegExp(`(?<![\\w$.])(?:[\\w$]|${ESCAPE_ATOM})+\\s*:`, "g"),
+];
+
 /** The `<Skeleton …>` tags' attribute ranges in a source text: `[start, end]`
  * between the tag's `<` and its closing `>`. A size property is exempt only
  * when its own offset lies inside one of these ranges — a placeholder's
@@ -530,17 +541,64 @@ function decodeEscape(whole, four, braced) {
   return /^[\w$]$/.test(ch) ? ch : whole;
 }
 
-/** Decode `\uXXXX` / `\u{…}` sequences that name an identifier character,
- * over the whole source and BEFORE any folding. A leading escape
- * (`\u0068eight:`) or one inside a quoted/computed key
- * (`"he\u0068ght":`) then reads as a plain name in every later pass.
- *
- * Only identifier characters are decoded, so a sequence can never introduce or
- * remove a line break: line numbers stay true for the rest of the gate. Any
- * other escape (a quote, a newline, a symbol) is left as written — the lint
- * must not invent a name or reflow the file. */
+/** Is `offset` the start of a *property key*? A key sits in an object
+ * literal: the nearest structural character before the token (skipping its
+ * own quote/bracket and whitespace) is `{` or `,`, and the `{` that opens the
+ * key list must be an object rather than a JSX child expression. JSX `{...}`
+ * follows `>` (`<Text>{"x"}</Text>`), so text or a string there is prose. */
+function isPropertyKey(source, offset) {
+  let before = offset - 1;
+  while (before >= 0 && /[\s"'`[]/.test(source[before])) before--;
+  if (before < 0) return false;
+  if (source[before] !== "{" && source[before] !== ",") return false;
+  let depth = 0;
+  let open = -1;
+  for (let i = offset - 1; i >= 0; i--) {
+    const ch = source[i];
+    if (ch === "}" || ch === "]" || ch === ")") depth++;
+    else if (ch === "{" || ch === "[" || ch === "(") {
+      if (depth === 0) {
+        if (ch !== "{") return false;
+        open = i;
+        break;
+      }
+      depth--;
+    }
+  }
+  if (open < 0) return false;
+  let prev = open - 1;
+  while (prev >= 0 && /\s/.test(source[prev])) prev--;
+  if (prev < 0) return false;
+  // A JSX child expression opens right after a tag's `>`: prose, not a key.
+  return source[prev] !== ">";
+}
+
+/** A property-name token: an identifier shape that may contain `\u` escapes,
+ * optionally wrapped by a quote or a computed-key bracket. `KEY_TOKEN` finds
+ * the token; `isPropertyKey` decides whether it is a key at all. */
+const KEY_TOKEN = new RegExp(`(?:["'\`[])?(?:[\\w$]|\\\\u(?:[0-9a-fA-F]{4}|\\{[0-9a-fA-F]+\\}))+(?:["'\`\\]])?`, "g");
+
 function unescapeIdentifiers(source) {
-  return source.replace(ESCAPED_NAME, (whole, four, braced) => decodeEscape(whole, four, braced));
+  // Only a key's name is decoded: text, comments and string values keep their
+  // spelling, so a comment that mentions `\u0068eight` stays prose and never
+  // turns into a `height:` property the size rules could read. The key test
+  // reads the masked text (strings/comments blanked), so a string's own colon
+  // cannot make its content look like a key. Every rewrite is in place, so
+  // offsets and byte lengths do not move.
+  const masked = stripCommentsAndStrings(source);
+  let out = "";
+  let cursor = 0;
+  for (const match of source.matchAll(KEY_TOKEN)) {
+    const token = match[0];
+    const at = match.index;
+    if (!token.includes("\\u") || !isPropertyKey(masked, at)) continue;
+    const decoded = token.replace(ESCAPED_NAME, (seq, four, braced) => decodeEscape(seq, four, braced));
+    if (new RegExp(`^${NAME_CHARS}$`).test(decoded)) {
+      out += source.slice(cursor, at) + decoded;
+      cursor = at + token.length;
+    }
+  }
+  return out + source.slice(cursor);
 }
 
 /** Every property-name spelling folded to `name:`, offsets preserved. Runs on
@@ -601,24 +659,26 @@ function scanFile(file, display) {
 
   // An escaped property name in key position (`\u0068eight:`, `"he\u0068ght":`,
   // `["\u0068eight"]:`) is refused outright: escapes hide the real property
-  // from review, and a decoded name may not even be a size role. Read from the
-  // raw source (before unescaping) with its own offsets.
-  for (const match of source.matchAll(/([^\s{};()]+)\s*:/g)) {
-    const token = match[1];
-    if (!token.includes("\\u")) continue;
-    // A property name: bare (`\u0068eight:`), quoted (`"he\u0068ght":`,
-    // `'he\u0068ght':`) or a computed key (`["\u0068eight"]:`). A colon
-    // inside a sentence ("note:") is prose and is skipped by the key check.
-    const name = token.replace(/^[\[\]"'`]+|[\[\]"'`]+$/g, "");
-    if (!/^(?:[\w$]|\\u(?:[0-9a-fA-F]{4}|\{[0-9a-fA-F]+\}))+$/.test(name)) continue;
-    if (exempt("escaped-name", match.index)) continue;
-    violations.push({
-      file: display,
-      line: lineAt(source, match.index),
-      rule: "escaped-name",
-      value: `${token}:`.slice(0, 40),
-      reason: RULES.escapedName.reason,
-    });
+  // from review, and a decoded name may not even be a size role.
+  //
+  // The rule reads the *masked* text: a comment or a string value is blanked
+  // there, so its content can never look like a key. The three forms are
+  // tried separately — computed key, quoted key, bare name — and each must be
+  // followed by its colon and sit in key position.
+  for (const form of ESCAPED_KEY_FORMS) {
+    for (const match of source.matchAll(form)) {
+      const token = match[0];
+      if (!token.includes("\\u")) continue;
+      if (!isPropertyKey(source, match.index)) continue;
+      if (exempt("escaped-name", match.index)) continue;
+      violations.push({
+        file: display,
+        line: lineAt(text, match.index),
+        rule: "escaped-name",
+        value: token.replace(/\s+/g, " ").trim().slice(0, 40),
+        reason: RULES.escapedName.reason,
+      });
+    }
   }
 
   // 1-4, 6: a size property and its whole value expression, over the whole
@@ -939,6 +999,24 @@ function runSelfTest() {
   }
   if (vocabularyProblems.length > 0) throw new Error(`vocabulary: ${vocabularyProblems.join("; ")}`);
 
+  // 7c. Escaped-name false positives: the same spelling in a comment, a string
+  //     value and JSX text is prose. It must pass — and must not decode into a
+  //     phantom `height:` size either.
+  const PROSE = [
+    ["comment", `// a note about ${"\\"}u0068eight: 760\nexport const A = 1;`],
+    ["string value", `export const A = <Text>{"${"\\"}u0068eight: 760"}</Text>;`],
+    ["jsx text", `export const A = <Text>note ${"\\"}u0068eight: 760</Text>;`],
+    ["attribute label", `export const A = <View accessibilityLabel="${"\\"}u0068eight: 760" />;`],
+  ];
+  const proseProblems = [];
+  for (const [label, fixture] of PROSE) {
+    write("prose.tsx", fixture);
+    const hits = scanFile(path.join(screens, "prose.tsx"), path.join(displayRoot, "prose.tsx"));
+    fs.rmSync(path.join(screens, "prose.tsx"));
+    if (hits.length > 0) proseProblems.push(`${label} reported ${hits.length} violation(s): ${hits.map((v) => v.rule).join(",")}`);
+  }
+  if (proseProblems.length > 0) throw new Error(`escaped-name prose controls: ${proseProblems.join("; ")}`);
+
   // 8. The adversarial matrix: every rule gets a multiline variant and an
   //    encoded/separator variant; both must fail. This is the structural
   //    control — a future line-scoped regex or a new literal spelling surfaces
@@ -972,7 +1050,7 @@ function runSelfTest() {
     ["rounded-without-curve", "logical-radius-end", `export const A = <View style={{ borderBottomEndRadius: radius.lg }} />;`, "borderRadius without borderCurve"],
     ["one-off-dimension", "leading-escape", "export const A = <View style={{ \\u0068eight: 760 }} />;", "height: 760"],
     ["escaped-name", "quoted-escape", "export const A = <View style={{ \"he\\u0068ght\": 760 }} />;", "he\\u0068ght"],
-    ["one-off-dimension", "computed-escape", "export const A = <View style={{ [\"\\u0068eight\"]: 760 }} />;", "height: 760"],
+    ["escaped-name", "computed-escape", "export const A = <View style={{ [\"\\u0068eight\"]: 760 }} />;", "\\u0068eight"],
   ];
   const matrixProblems = [];
   for (const [rule, variant, fixture, expected] of MATRIX) {
@@ -1014,7 +1092,7 @@ function runSelfTest() {
   }
 
   fs.rmSync(dir, { recursive: true, force: true });
-  console.log("kit-size-lint: self-test PASS — debt-copy, JSX-prop, multiline, arithmetic/encoded, numeric separators, Skeleton-range, //-comment-curve, sibling-array-curve, vocabulary completeness, and the per-rule adversarial matrix (multiline/encoded/separator/computed/logical variants, clean controls) all behave");
+  console.log("kit-size-lint: self-test PASS — debt-copy, JSX-prop, multiline, arithmetic/encoded, numeric separators, Skeleton-range, //-comment-curve, sibling-array-curve, vocabulary completeness, escaped-name prose controls (comment/string/JSX text/attribute pass), and the per-rule adversarial matrix (multiline/encoded/separator/computed/logical/escaped variants) all behave");
   return 0;
 }
 

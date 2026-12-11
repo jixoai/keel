@@ -149,7 +149,7 @@ step table-columns-web node "$ROOT/scripts/table-columns.mjs" --web "$WEB" || tr
 
 # 2c. The page sizing gate (issue #142): a screen writes no number. The
 #     self-test must fail its fixtures, then the product screens scan clean.
-step kit-size-vocabulary node "$ROOT/scripts/kit-size-vocabulary.mjs" --check || true
+step kit-size-vocabulary node "$ROOT/scripts/kit-size-vocabulary.mjs" --check --require-typings || true
 step kit-size-self-test node "$ROOT/scripts/kit-size-lint.mjs" --self-test || true
 step kit-size-web node "$ROOT/scripts/kit-size-lint.mjs" --web "$WEB" || true
 step kit-imports-self-test node "$ROOT/scripts/kit-imports.mjs" --self-test || true

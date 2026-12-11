@@ -146,6 +146,12 @@ ${rows.map(([property, kind]) => `  ${property}: "${kind}",`).join("\n")}
 function main() {
   const argv = process.argv.slice(2);
   if (!fs.existsSync(TYPES)) {
+    if (argv.includes("--require-typings")) {
+      // CI must verify the vocabulary against the installed typings. Without
+      // them the check would be vacuous, so it fails closed.
+      console.error(`kit-size-vocabulary: typings required but absent at ${TYPES}; install NSH and run \`cd web && nsh check\` before this step`);
+      return 1;
+    }
     if (argv.includes("--check")) {
       console.log("kit-size-vocabulary: typings absent (no nsh check in this clone); committed vocabulary kept");
       return 0;
