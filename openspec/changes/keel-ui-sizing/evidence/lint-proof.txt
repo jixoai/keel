@@ -25,6 +25,30 @@ kit-imports:    2 violation(s) in web/src/screens, web/App.tsx and web/src/ui/ki
      9 raw-radius
      1 raw-window-width
 
+### (1) quoted keys
+web/src/screens/zz-plant.tsx:1 one-off-dimension height: 760 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-plant.tsx:2 one-off-dimension width: 820 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-plant.tsx:3 off-ladder-gap gap: 5 — writes a gap/padding off the space ladder — read space.xxs..space.4xl
+web/src/screens/zz-plant.tsx:4 raw-font-size fontSize: 15 — writes a raw font size — read typeScale/lineHeight
+web/src/screens/zz-plant.tsx:5 raw-radius borderRadius: 13 — writes a raw border radius — read radius
+web/src/screens/zz-plant.tsx:6 off-ladder-gap marginStart: 24 — writes a gap/padding off the space ladder — read space.xxs..space.4xl
+web/src/screens/zz-plant.tsx:7 one-off-dimension inset: 16 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-plant.tsx:7 one-off-dimension left: 40 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-plant.tsx:5 rounded-without-curve borderRadius without borderCurve — a rounded surface has no borderCurve — spread corners() (components/styles) into its style
+kit-size-lint: 9 violation(s) in web/src/screens and web/App.tsx
+exit=1
+
+### (2) unicode-escaped property name
+web/src/screens/zz-plant.tsx:1 off-ladder-gap marginStart: 24 — writes a gap/padding off the space ladder — read space.xxs..space.4xl
+kit-size-lint: 1 violation(s) in web/src/screens and web/App.tsx
+exit=1
+
+### (3) logical corner radii
+web/src/screens/zz-plant.tsx:1 rounded-without-curve borderRadius without borderCurve — a rounded surface has no borderCurve — spread corners() (components/styles) into its style
+web/src/screens/zz-plant.tsx:2 rounded-without-curve borderRadius without borderCurve — a rounded surface has no borderCurve — spread corners() (components/styles) into its style
+kit-size-lint: 2 violation(s) in web/src/screens and web/App.tsx
+exit=1
+
 ### (P1a) logical/positional props
 web/src/screens/zz-plant.tsx:1 off-ladder-gap marginStart: 24 — writes a gap/padding off the space ladder — read space.xxs..space.4xl
 web/src/screens/zz-plant.tsx:2 off-ladder-gap marginEnd: 18 — writes a gap/padding off the space ladder — read space.xxs..space.4xl
@@ -50,7 +74,7 @@ web/src/screens/zz-plant.tsx:5 rounded-without-curve borderRadius without border
 kit-size-lint: 8 violation(s) in web/src/screens and web/App.tsx
 exit=1
 
-### (1) numeric separators
+### (R5-1) numeric separators
 web/src/screens/zz-plant.tsx:1 one-off-dimension width: 8_20 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
 web/src/screens/zz-plant.tsx:2 one-off-dimension width: 1_040 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
 web/src/screens/zz-plant.tsx:3 one-off-dimension width: 0x3_40 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
@@ -58,12 +82,12 @@ web/src/screens/zz-plant.tsx:4 one-off-dimension width: 1_0e3 — writes a one-o
 kit-size-lint: 4 violation(s) in web/src/screens and web/App.tsx
 exit=1
 
-### (2) multiline window comparison
+### (R5-2) multiline window comparison
 web/src/screens/zz-plant.tsx:1 raw-window-width windowSize().width comparison — compares a window width in a page — a breakpoint belongs in a named constant (books/common or the kit)
 kit-size-lint: 1 violation(s) in web/src/screens and web/App.tsx
 exit=1
 
-### (3) multiline values for every rule
+### (R5-3) multiline values for every rule
 web/src/screens/zz-plant.tsx:1 one-off-dimension width: 820 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
 web/src/screens/zz-plant.tsx:3 off-ladder-gap gap: 5 — writes a gap/padding off the space ladder — read space.xxs..space.4xl
 web/src/screens/zz-plant.tsx:5 raw-font-size fontSize: 15 — writes a raw font size — read typeScale/lineHeight
@@ -73,7 +97,7 @@ web/src/screens/zz-plant.tsx:8 rounded-without-curve borderRadius without border
 kit-size-lint: 6 violation(s) in web/src/screens and web/App.tsx
 exit=1
 
-### (a) debt copy
+### (R4-a) debt copy
 web/src/screens/zz-plant.tsx:4 one-off-dimension width: 820 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
 web/src/screens/zz-plant.tsx:4 one-off-dimension maxWidth: 1040 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
 web/src/screens/zz-plant.tsx:4 one-off-dimension height: 760 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
@@ -85,18 +109,18 @@ web/src/screens/zz-plant.tsx:5 one-off-dimension minWidth: 96 — writes a one-o
 kit-size-lint: 8 violation(s) in web/src/screens and web/App.tsx
 exit=1
 
-### (b) a // comment cannot satisfy the corner rule
+### (R4-b) a // comment cannot satisfy the corner rule
 web/src/screens/zz-plant.tsx:1 raw-radius borderRadius: 8 — writes a raw border radius — read radius
 web/src/screens/zz-plant.tsx:1 rounded-without-curve borderRadius without borderCurve — a rounded surface has no borderCurve — spread corners() (components/styles) into its style
 kit-size-lint: 2 violation(s) in web/src/screens and web/App.tsx
 exit=1
 
-### (b) Skeleton before-tag size fails, its own attributes pass
+### (R4-b) Skeleton before-tag size fails, its own attributes pass
 web/src/screens/zz-plant.tsx:1 one-off-dimension height: 48 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
 kit-size-lint: 1 violation(s) in web/src/screens and web/App.tsx
 exit=1
 
-### (f) sibling array corners() counts; a curve-less array fails
+### (R4-f) sibling array corners() counts; a curve-less array fails
 web/src/screens/zz-plant.tsx:2 rounded-without-curve borderRadius without borderCurve — a rounded surface has no borderCurve — spread corners() (components/styles) into its style
 kit-size-lint: 1 violation(s) in web/src/screens and web/App.tsx
 exit=1
@@ -112,4 +136,4 @@ kit-imports: clean — web/src/screens and web/App.tsx import only the kit, writ
 # every box moved +40x/+25y and one box removed → 213 regressions
 # provenance: compare.json records before/after revision + dist
 # The real before/after compare:
-#   ui-hygiene: compare PASS — no box moved past 2px, no press target shrunk, no overflow grew
+#   ui-hygiene: compare PASS — no box moved past 2px, no press target shrank, no overflow grew

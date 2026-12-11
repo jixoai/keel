@@ -3,12 +3,12 @@
   "after": "/Users/kzf/Development/GitHub/jixoai/fde2e/.worktrees/keel-ui-hygiene/openspec/changes/keel-ui-sizing/evidence/after",
   "provenance": {
     "before": {
-      "revision": "origin/main@4975a1c6",
-      "dist": "/tmp/keel-ui-hygiene/r5b-before/Keel"
+      "revision": "origin/main@02cba31e",
+      "dist": "/tmp/keel-ui-hygiene/r6-before/Keel"
     },
     "after": {
-      "revision": "r5@735a7afe",
-      "dist": "/tmp/keel-ui-hygiene/r5b-after/Keel"
+      "revision": "r6@2f344bd8",
+      "dist": "/tmp/keel-ui-hygiene/r6-after/Keel"
     }
   },
   "problems": [],
