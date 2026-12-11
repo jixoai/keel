@@ -30,6 +30,12 @@
 // highlight). TUI: rows are the labels from the row's start; typing into the
 // field filters them the same way.
 //
+// Geometry (issue #186): every row is one line — a 60-rune session title ends
+// in an ellipsis, never in wrapped text inside a fixed-height row. The search
+// bar and the rows are 32px on a pointer layout and the 44px touch floor below
+// 768, so the palette's press targets clear a phone's floor and its text can
+// never overlap its neighbours.
+//
 // The highlighted row is painted here, from the native `onHighlightChange`
 // id: the native command projects the highlight as the row's `focus:` state,
 // and the web host does not carry projected states (nsh-platform-web has no
@@ -37,25 +43,48 @@
 // keyboard cursor invisible. One wash for the keys and the pointer both — the
 // native command moves the same highlight for either.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
-import { signal, Text, View } from "nsh";
+import { signal, Text, View, windowSize } from "nsh";
 import { Command as NativeCommand, type CommandEntry, type CommandGroup, type CommandItem } from "nsh/base";
 import { Icon } from "../../icons";
-import { color, radius, space, typeScale, weight } from "../tokens";
-import { glassField, glassStateFill, menuRow, popupSurface } from "./styles";
+import {
+  color,
+  iconSize,
+  lineHeight,
+  radius,
+  rowHeight,
+  space,
+  touchTarget,
+  typeScale,
+  weight,
+} from "../tokens";
+import { controlHeight, glassStateFill, menuRow, popupSurface } from "./styles";
 
 export type { CommandEntry, CommandGroup, CommandItem };
 
+/** The app's phone band: below 768 the search field and every row take the
+ * 44px touch floor; above it the dense command ladder stays (32px). */
+const compact = (): boolean => windowSize().width < 768;
+
+/** The search bar's height: the large control (32) on a pointer layout, the
+ * touch floor (44) on a phone. */
+const searchHeight = (): number => (compact() ? touchTarget : controlHeight("lg"));
+
+/** The list row's height: the compact row (32) on a pointer layout, the touch
+ * floor (44) on a phone. A row is one line, so its box and its content agree. */
+const rowHeightPx = (): number => (compact() ? touchTarget : rowHeight.compact);
+
 /** One row's content, with or without the highlight wash. Its own component:
  * the wash has to be part of what the `If` mounts (see `renderItem`). */
-function CommandRow(props: { entry: CommandEntry; highlighted: boolean }) {
+function CommandRow(props: { entry: CommandEntry; highlighted: boolean; height: number }) {
   return (
     <View
+      testID={`command-row-${props.entry.id}`}
       style={{
         flexDirection: "row",
         alignItems: "center",
         gap: space.md,
         width: "100%",
-        height: 28,
+        height: props.height,
         borderRadius: radius.sm,
         borderCurve: "continuous",
         // The one state (vendor `glass-chosen`): a small pane of clear glass,
@@ -66,6 +95,13 @@ function CommandRow(props: { entry: CommandEntry; highlighted: boolean }) {
       <Text
         style={{
           flex: 1,
+          minWidth: 0,
+          // A session title is the server's derived first message, cut at 60
+          // runes but still wider than the card. One line, ellipsis: the row's
+          // fixed height must never meet wrapped text (issue #186).
+          numberOfLines: 1,
+          textOverflow: "ellipsis",
+          lineHeight: Math.round(typeScale.base * lineHeight.snug),
           fontSize: typeScale.base,
           color: props.entry.disabled ? color.mutedForeground : color.popoverForeground,
         }}
@@ -101,6 +137,9 @@ export function Command(props: {
   empty?: JSX.Element;
   accessibilityLabel?: string;
   searchAccessibilityLabel?: string;
+  /** What shows after the search field in its bar (a spinner while loading, a
+   * shortcut's hint). */
+  searchSuffix?: JSX.Element;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -129,37 +168,45 @@ export function Command(props: {
       searchAccessibilityLabel={props.searchAccessibilityLabel}
       header={props.header}
       footer={props.footer}
-      searchPrefix={<Icon name="search" size={14} tint={color.mutedForeground} />}
+      searchPrefix={<Icon name="search" size={iconSize.md} tint={color.mutedForeground} />}
+      searchSuffix={props.searchSuffix}
       empty={
         props.empty ?? (
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, padding: space.md }}>没有匹配的命令</Text>
         )
       }
       searchBarClass={null}
+      // A search bar, not a field inside a field: the bar draws the one rule
+      // under the query, the input itself stays transparent and borderless
+      // (issue #178's grey pill was the second shell).
       searchBarStyle={{
         flexDirection: "row",
         alignItems: "center",
         gap: space.sm,
+        height: searchHeight(),
         borderBottomWidth: 1,
         borderBottomColor: color.border,
-        paddingHorizontal: space.sm,
+        paddingHorizontal: space.md,
       }}
       searchStyle={{
-        ...glassField(),
         flex: 1,
-        height: 32,
+        minWidth: 0,
+        height: searchHeight(),
+        borderWidth: 0,
+        backgroundColor: "transparent",
+        paddingHorizontal: 0,
         fontSize: typeScale.base,
         color: color.foreground,
         placeholderColor: color.mutedForeground,
-        backgroundColor: "transparent",
+        caretColor: color.foreground,
       }}
       listStyle={{ maxHeight: props.maxHeight ?? 320 }}
-      itemStyle={[menuRow(), { fontSize: typeScale.base, color: color.popoverForeground }]}
+      itemStyle={[menuRow(), { height: rowHeightPx(), fontSize: typeScale.base, color: color.popoverForeground }]}
       groupStyle={{
-        paddingHorizontal: space.sm,
-        paddingTop: space.sm,
-        paddingBottom: space.xxs,
-        fontSize: typeScale["2xs"],
+        paddingHorizontal: space.md,
+        paddingTop: space.md,
+        paddingBottom: space.xs,
+        fontSize: typeScale.xs,
         fontWeight: weight.semibold,
         color: color.mutedForeground,
       }}
@@ -174,9 +221,9 @@ export function Command(props: {
         // same highlight, so hover and the keys share one face.
         <If
           when={entry.id === highlighted()}
-          else={<CommandRow entry={entry} highlighted={false} />}
+          else={<CommandRow entry={entry} highlighted={false} height={rowHeightPx()} />}
         >
-          <CommandRow entry={entry} highlighted />
+          <CommandRow entry={entry} highlighted height={rowHeightPx()} />
         </If>
       )}
       style={[popupSurface(), { alignSelf: "stretch", padding: 0 }, props.style ?? null]}

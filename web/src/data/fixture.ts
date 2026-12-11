@@ -656,6 +656,11 @@ export class FixtureClient implements SettingsApi, BoardApi {
      * the default fixture is unchanged. Last so the existing call sites keep
      * their argument order. */
     private readonly headingFixtures = false,
+    /** `?fixture=1&longTitles=1`: sessions whose derived titles sit at the
+     * server's 60-rune limit (issue #186), so the palette's one-line row is
+     * exercised against the real title shape. Evidence only; the default
+     * fixture is unchanged. */
+    private readonly longTitleFixtures = false,
   ) {
     if (this.options.noDefaultSelection) delete this.settingsState.document.selection;
     if (this.options.incompleteProvider) {
@@ -692,6 +697,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
     this.seed();
     if (this.stressMessages > 0) this.seedStress(this.stressMessages);
     if (this.headingFixtures) this.seedHeadings();
+    if (this.longTitleFixtures) this.seedLongTitles();
   }
 
   async probe(): Promise<"ok" | "auth" | "down"> {
@@ -2968,6 +2974,42 @@ export class FixtureClient implements SettingsApi, BoardApi {
       });
     }
     this.add("headings", "标题行高度（压测）", events);
+  }
+
+  /** Evidence only (`?fixture=1&longTitles=1`): the session titles the live
+   * service derives from a first message, cut at its 60-rune limit. Four rows
+   * with a common「发布」token reproduce issue #178's search panel on real
+   * data — long labels, not short fixture names. */
+  private seedLongTitles() {
+    const base = Date.now();
+    const titles = [
+      "协作实验·第 1 环（开发）。【任务】写一个函数 collatz_steps(n)：返回把 n 变成 1 需要多少步。",
+      "你是「产品研发团队」的 captain（产品），成员包括：发布、设计与开发三位搭档，请协调本轮交付。",
+      "角色：开发（产品研发团队）。任务：发布「鹈鹕骑自行车」单一 HTML 页面，并把成品写到工作区文件 pelican-bike.html。",
+      "角色：设计（产品研发团队）。任务：为「鹈鹕骑自行车」单一 HTML 页面出发布视觉与造型规格。硬约束：不得引入外部依赖。",
+    ];
+    const atLimit = (text: string): string => {
+      const flat = text.replace(/\s+/g, " ").trim();
+      const runes = [...flat];
+      return runes.length <= 60 ? flat : `${runes.slice(0, 59).join("")}…`;
+    };
+    titles.forEach((text, index) => {
+      const title = atLimit(text);
+      const at = base + index * 1_000;
+      this.add(`demo-long-${index + 1}`, title, [
+        { kind: "user.message", payload: { text: title, requestId: `long-title-${index + 1}`, delivery: "queue", timestamp: at } },
+        {
+          kind: "assistant.message",
+          payload: {
+            role: "assistant",
+            content: [{ type: "text", text: "收到，我先拆成可执行的步骤。" }],
+            inputSeqs: [1],
+            stopReason: "end_turn",
+            timestamp: at + 500,
+          },
+        },
+      ]);
+    });
   }
 
   private seed() {
