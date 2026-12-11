@@ -1,0 +1,5 @@
+✓ src/data/store.local-admin.test.ts › 本机模式：启动即进入主界面并取得管理员会话，无凭证表单 (2ms)
+✓ src/data/store.local-admin.test.ts › 本机模式：退出后停在登录门，刷新不会静默恢复本机管理员 (0ms)
+✓ src/data/store.local-admin.test.ts › 本机模式：显式「以本机管理员继续」恢复管理员身份 (0ms)
+✓ src/data/store.local-admin.test.ts › 本机模式：切到密码账号后刷新仍是该账号，不回弹本机管理员 (0ms)
+✓ 4 tests: 4 passed, 0 failed (353ms)

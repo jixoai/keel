@@ -90,6 +90,17 @@ export function LoginScreen() {
     if (store.auth() !== "required") password.set("");
   };
 
+  /** Explicit local-administrator entry (change keel-local-admin). It is only
+   * offered where the server advertises it and mints a real session; the
+   * passwordless local admin never renders a credential form. */
+  const enterLocal = async () => {
+    if (submitting()) return;
+    reset();
+    submitting.set(true);
+    await store.enterLocalAdmin();
+    submitting.set(false);
+  };
+
   const bootstrap = async () => {
     if (submitting()) return;
     reset();
@@ -136,14 +147,23 @@ export function LoginScreen() {
     }
   };
 
+  const localEntry = () => stage() === "required" && store.localEntryAvailable();
   const title = () =>
-    stage() === "bootstrap" ? "初始化部署" : stage() === "must-change" ? "设置新密码" : "登录 Keel";
+    stage() === "bootstrap"
+      ? "初始化部署"
+      : stage() === "must-change"
+        ? "设置新密码"
+        : localEntry()
+          ? "进入 Keel（本机模式）"
+          : "登录 Keel";
   const description = () =>
     stage() === "bootstrap"
       ? "这个部署还没有管理员。用一次性设置令牌创建第一个超级管理员，设置完成即可进入。"
       : stage() === "must-change"
         ? "这个账号收到的是临时密码，先设置自己的新密码再进入。"
-        : "用账号和密码进入；Bot 请使用绑定的 API key，不从网页登录。";
+        : localEntry()
+          ? "这台机器是本机模式：以本机管理员进入不需要密码；也可以输入账号密码切换账号。"
+          : "用账号和密码进入；Bot 请使用绑定的 API key，不从网页登录。";
 
   return (
     <View
@@ -207,6 +227,24 @@ export function LoginScreen() {
                   />
                 </EmptyContent>
               </Empty>
+            </If>
+
+            {/* local mode: an explicit, passwordless entry. Only rendered when
+                the server advertises the entry (local-only/off deployments);
+                auth=required never sets it, so the web gate is unchanged. */}
+            <If when={localEntry() && !offline() && !checking()}>
+              <View style={{ flexDirection: "column", gap: space.sm }}>
+                <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+                  本机管理员（无需密码）
+                </Text>
+                <Button
+                  testID="login-local-admin"
+                  variant="default"
+                  label={submitting() ? "进入中…" : "以本机管理员继续"}
+                  accessibilityLabel="以本机管理员继续"
+                  onPress={() => void enterLocal()}
+                />
+              </View>
             </If>
 
             {/* the login form */}

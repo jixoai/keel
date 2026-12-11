@@ -1,0 +1,260 @@
+// The local desktop's administrator session against the real KeelHttp
+// (change keel-local-admin, issue #148): a fresh boot enters without a
+// credential form; logout and a password switch stick across a reload; the
+// explicit "continue as local administrator" entry restores it. `can()`
+// follows the whoami answer, so these cases assert the admin set through the
+// same gate the product uses.
+import { expect, test } from "nsh/test";
+import { KeelHttp, currentSessionToken, type FetchLike } from "./http";
+import { can } from "./permissions";
+import { store } from "./store";
+
+const json = (status: number, body: unknown): Response =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+const localAdminAccount = {
+  id: "00000000-0000-0000-0000-00000000a002",
+  username: "local-admin",
+  displayName: "Local Admin",
+  isSuperAdmin: true,
+};
+
+const localAdminSession = () => ({
+  authenticated: true,
+  mode: "local-only",
+  localAdmin: true,
+  localEntryAvailable: true,
+  tenantId: "t-local",
+  account: localAdminAccount,
+});
+
+const claimedSession = () => ({
+  ...localAdminSession(),
+  token: "keel_sess_local",
+  sessionId: "s-local",
+  expiresAt: "2030-01-01T00:00:00Z",
+});
+
+const switchedSession = () => ({
+  authenticated: false,
+  mode: "local-only",
+  localEntryAvailable: true,
+});
+
+let sessionDoc: Record<string, unknown> = {};
+let whoamiDoc: Record<string, unknown> = {};
+let claimCalls = 0;
+let loginCalls = 0;
+let claimHeader: string | null = null;
+let logoutFail = false;
+let logoutLostResponse = false;
+
+const fetchImpl: FetchLike = async (input, init) => {
+  const path = String(input).split("?")[0];
+  const method = (init?.method ?? "GET").toUpperCase();
+  switch (`${method} ${path}`) {
+    case "GET /v1/auth/session":
+      return json(200, sessionDoc);
+    case "POST /v1/auth/local-session": {
+      claimCalls += 1;
+      const raw = init?.headers;
+      claimHeader =
+        raw instanceof Headers
+          ? raw.get("X-Keel-Local-Session")
+          : ((raw as Record<string, string> | undefined)?.["X-Keel-Local-Session"] ?? null);
+      sessionDoc = claimedSession();
+      return json(200, claimedSession());
+    }
+    case "POST /v1/auth/login":
+      loginCalls += 1;
+      sessionDoc = { authenticated: false, mode: "local-only", localEntryAvailable: true };
+      whoamiDoc = {
+        tenantId: "t-local",
+        account: { id: "acc-operator", username: "operator", displayName: "Operator", kind: "human", isSuperAdmin: false },
+        permissions: { "session.read": "own" },
+      };
+      return json(200, {
+        authenticated: true,
+        mode: "local-only",
+        localEntryAvailable: true,
+        token: "keel_sess_operator",
+        tenantId: "t-local",
+        account: { id: "acc-operator", username: "operator", displayName: "Operator", isSuperAdmin: false },
+      });
+    case "POST /v1/auth/logout":
+      if (logoutFail) return json(500, { error: "internal_error" });
+      // The server commits the opt-out, then the answer never reaches the
+      // client (a lost response / network drop).
+      sessionDoc = switchedSession();
+      if (logoutLostResponse) throw new TypeError("network connection lost");
+      return json(200, { authenticated: false, mode: "local-only", localEntryAvailable: true });
+    case "GET /v1/auth/whoami":
+      return json(200, whoamiDoc);
+    case "GET /v1/capabilities":
+      return json(200, { features: {} });
+    case "GET /v1/sessions":
+      return json(200, { sessions: [] });
+    default:
+      return json(404, { error: "not found" });
+  }
+};
+
+const prepare = (doc: Record<string, unknown>, whoami: Record<string, unknown>) => {
+  sessionDoc = doc;
+  whoamiDoc = whoami;
+  claimCalls = 0;
+  loginCalls = 0;
+  claimHeader = null;
+  logoutFail = false;
+  logoutLostResponse = false;
+  store.useHTTPForTest(new KeelHttp("", fetchImpl));
+  store.resetAuthForTest();
+};
+
+const localAdminWhoami = () => ({
+  tenantId: "t-local",
+  account: { ...localAdminAccount, kind: "local" },
+  permissions: { "app.read": "all", "session.read": "all", "board.read": "all" },
+});
+
+test("本机模式：启动即进入主界面并取得管理员会话，无凭证表单", async () => {
+  prepare(localAdminSession(), localAdminWhoami());
+
+  await store.reconnect();
+
+  // The store claims the real local-admin session exactly once on boot, with
+  // the CSRF preflight header a cross-site simple POST cannot set.
+  expect(claimCalls).toBe(1);
+  expect(claimHeader).toBe("1");
+  expect(loginCalls).toBe(0);
+  expect(store.auth()).toBe("ok");
+  expect(store.localMode()).toBe(true);
+  expect(store.localAdmin()).toBe(true);
+  expect(store.identity()?.username).toBe("local-admin");
+  // can() is the admin set, not a name check.
+  expect(can("app.read")).toBe(true);
+  expect(can("session.read")).toBe(true);
+  expect(can("board.read")).toBe(true);
+  // The claimed session is the transport's bearer.
+  expect(currentSessionToken()).toBe("keel_sess_local");
+});
+
+test("本机模式：退出后停在登录门，刷新不会静默恢复本机管理员", async () => {
+  prepare(localAdminSession(), localAdminWhoami());
+  await store.reconnect();
+  expect(store.auth()).toBe("ok");
+
+  await store.logout();
+  expect(store.auth()).toBe("required");
+  expect(store.localAdmin()).toBe(false);
+  expect(store.localEntryAvailable()).toBe(true);
+  expect(store.authNotice()).toContain("已安全退出登录");
+  const afterLogout = claimCalls;
+
+  // A reload probes the same deployment; the server answers anonymous, and the
+  // store must not silently claim the local admin again.
+  await store.reconnect();
+  expect(store.auth()).toBe("required");
+  expect(store.localAdmin()).toBe(false);
+  expect(claimCalls).toBe(afterLogout);
+});
+
+test("本机模式：退出失败不谎报成功，下次探测先重试 opt-out", async () => {
+  prepare(localAdminSession(), localAdminWhoami());
+  await store.reconnect();
+  expect(store.auth()).toBe("ok");
+  expect(store.localAdmin()).toBe(true);
+
+  logoutFail = true;
+  const ok = await store.logout();
+  // The server never confirmed, so the app must stay signed in and must not
+  // show the success sentence.
+  expect(ok).toBe(false);
+  expect(store.auth()).toBe("ok");
+  expect(store.localAdmin()).toBe(true);
+  expect(store.authNotice()).toBe(null);
+  expect(store.localLogoutPending()).toBe(true);
+  expect(store.authError()).toContain("退出登录没有完成");
+  const afterFailure = claimCalls;
+
+  // The next boot retries the opt-out before it may map the ambient local
+  // admin back into the app.
+  logoutFail = false;
+  await store.reconnect();
+  expect(store.auth()).toBe("required");
+  expect(store.localAdmin()).toBe(false);
+  expect(store.localLogoutPending()).toBe(false);
+  expect(claimCalls).toBe(afterFailure);
+});
+
+test("本机模式：退出响应丢失但服务端已 opt-out，刷新停在登录门", async () => {
+  prepare(localAdminSession(), localAdminWhoami());
+  await store.reconnect();
+  expect(store.auth()).toBe("ok");
+
+  // The server commits the opt-out, but both the logout answer and the retry
+  // answer are lost. The reload must still land at the gate because the
+  // session document is anonymous, and it must not claim.
+  logoutLostResponse = true;
+  const ok = await store.logout();
+  expect(ok).toBe(false);
+  expect(store.auth()).toBe("ok");
+  expect(store.localLogoutPending()).toBe(true);
+  const beforeReload = claimCalls;
+
+  await store.reconnect();
+  expect(store.auth()).toBe("required");
+  expect(store.localAdmin()).toBe(false);
+  expect(store.localLogoutPending()).toBe(true);
+  expect(claimCalls).toBe(beforeReload);
+});
+
+test("本机模式：没有传输客户端时退出不谎报成功", async () => {
+  prepare(localAdminSession(), localAdminWhoami());
+  await store.reconnect();
+  expect(store.auth()).toBe("ok");
+
+  store.useHTTPForTest(null);
+  const ok = await store.logout();
+  expect(ok).toBe(false);
+  expect(store.auth()).toBe("ok");
+  expect(store.authNotice()).toBe(null);
+  expect(store.authError()).toContain("无法退出登录");
+});
+
+test("本机模式：显式「以本机管理员继续」恢复管理员身份", async () => {
+  prepare(switchedSession(), localAdminWhoami());
+  await store.reconnect();
+  expect(store.auth()).toBe("required");
+  expect(store.localEntryAvailable()).toBe(true);
+  expect(claimCalls).toBe(0);
+
+  const ok = await store.enterLocalAdmin();
+  expect(ok).toBe(true);
+  expect(store.auth()).toBe("ok");
+  expect(store.localAdmin()).toBe(true);
+  expect(store.identity()?.username).toBe("local-admin");
+  expect(can("app.read")).toBe(true);
+});
+
+test("本机模式：切到密码账号后刷新仍是该账号，不回弹本机管理员", async () => {
+  prepare(switchedSession(), {});
+  await store.reconnect();
+  expect(store.auth()).toBe("required");
+
+  const ok = await store.login("operator", "correct-password-123");
+  expect(ok).toBe(true);
+  expect(store.auth()).toBe("ok");
+  expect(store.localAdmin()).toBe(false);
+  expect(store.identity()?.username).toBe("operator");
+  expect(can("session.read")).toBe(true);
+  expect(can("app.read")).toBe(false);
+
+  // A reload without the password bearer starts at the gate (the stub now
+  // answers anonymous); the local admin is never re-claimed.
+  store.resetAuthForTest();
+  await store.reconnect();
+  expect(store.auth()).toBe("required");
+  expect(store.localAdmin()).toBe(false);
+  expect(claimCalls).toBe(0);
+});

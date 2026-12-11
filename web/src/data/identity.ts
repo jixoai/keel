@@ -323,7 +323,7 @@ export interface AuthSessionView {
   authenticated: boolean;
   mode: string;
   bootstrapRequired: boolean;
-  /** The human session bearer returned by login/password. */
+  /** The human session bearer returned by login/password/local-session. */
   token?: string;
   mustChangePassword: boolean;
   tenantId?: string;
@@ -331,7 +331,12 @@ export interface AuthSessionView {
   username?: string;
   displayName?: string;
   isSuperAdmin: boolean;
+  /** The current identity is the built-in local administrator (local-only
+   * deployments; change keel-local-admin). */
   localAdmin: boolean;
+  /** The deployment offers an explicit local administrator entry
+   * (POST /v1/auth/local-session). Present in local modes only. */
+  localEntryAvailable?: boolean;
   botId?: string;
   sessionId?: string;
   expiresAt?: string;
@@ -764,6 +769,7 @@ export function parseAuthSession(value: unknown): AuthSessionView {
     displayName: textOrUndefined(account.displayName),
     isSuperAdmin: bool(account.isSuperAdmin),
     localAdmin: bool(row.localAdmin),
+    localEntryAvailable: row.localEntryAvailable === undefined ? undefined : bool(row.localEntryAvailable),
     botId: textOrUndefined(row.botId),
     sessionId: textOrUndefined(row.sessionId),
     expiresAt: textOrUndefined(row.expiresAt),

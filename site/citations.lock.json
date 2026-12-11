@@ -5,7 +5,7 @@
       "86": "fbca82343deab259e8cbfb2d842ec9ca8aa63fb023f47ba0e37cf152e6896add"
     },
     "cmd/keel/auth.go": {
-      "580": "439e095de54a6fbd44a7857671c094e566bbe5500b25054250461f6cd26d36ae"
+      "675": "439e095de54a6fbd44a7857671c094e566bbe5500b25054250461f6cd26d36ae"
     },
     "cmd/keel/browser_port.go": {
       "36": "0670f6da21c7914c4598a2df69ff98e8779c9a1f7f319451434073e5e4194f23",
@@ -137,7 +137,7 @@
       "156": "c969c6e8a6725bb18e38542f6621fabaeb89170d984a5336692c2cb56ab9f915"
     },
     "docs/HARNESS.md": {
-      "63": "ed01b4e6d84689de84169a4aabb783d69dffd352913aa2caaf50d4110e7c165d"
+      "65": "ed01b4e6d84689de84169a4aabb783d69dffd352913aa2caaf50d4110e7c165d"
     },
     "docs/HOST.md": {
       "61": "87548b03c2b04cc0dba68d0e91ed0d63ed0d4f868a4e51f6e42648d1ebc19db6",
@@ -189,10 +189,10 @@
       "262": "9a48881d4f6de1f0bc65455b1a8ac6993d4a7c2beefd4bec3f22113f5a7a794c"
     },
     "docs/RUNBOOK.md": {
-      "889": "b776b22916dfce407a3e3d5330b0a9a6088e58a5c601c4ff481f6a2c9c704353",
-      "964": "7b5b962dcb319dd95765aa3ef8a75c518ad34ebd62617f9857104b91363e1df5",
-      "984": "bd5187c95c6c6094157df87e0b4ecc716df83c6c0cf8b41bc14e3c0fa1ca7c52",
-      "1069": "919db30b4be9d1b13786b6b53c8bba3e89db0b4706e1e7987a8ec1778d027823"
+      "891": "b776b22916dfce407a3e3d5330b0a9a6088e58a5c601c4ff481f6a2c9c704353",
+      "966": "7b5b962dcb319dd95765aa3ef8a75c518ad34ebd62617f9857104b91363e1df5",
+      "986": "bd5187c95c6c6094157df87e0b4ecc716df83c6c0cf8b41bc14e3c0fa1ca7c52",
+      "1071": "919db30b4be9d1b13786b6b53c8bba3e89db0b4706e1e7987a8ec1778d027823"
     },
     "docs/SERVICE-GRAPH.md": {
       "30": "a3c355f13a79be9b0901a3d855bdd7b165069b31558c3c8c0adc14992f88779d",
@@ -209,8 +209,8 @@
       "208": "b822e03e2dae038e0b1a643891047400cf1b80b86a4a567b02b182aab198cdf8"
     },
     "internal/accessgate/matrix.go": {
-      "180": "c7af8c806c861c6e9a690d13f17a15d5411537e6eb03a24f5c0dfa6a1e3ac995",
-      "491": "5bc51b5c591efcea59da6a0f668b51450366a86dd7826892e79c06f8ea15e995"
+      "184": "c7af8c806c861c6e9a690d13f17a15d5411537e6eb03a24f5c0dfa6a1e3ac995",
+      "495": "5bc51b5c591efcea59da6a0f668b51450366a86dd7826892e79c06f8ea15e995"
     },
     "internal/agent/messages.go": {
       "30": "0e0cc7b4e56605795ae3ca6e883ff2f4b3bf314ce77ed67beb4c722fd741827c"
@@ -540,6 +540,10 @@
       "16": "bdb241d75cc35e82f59ed2c5708b0c661adfe5c3dab0e268883b709e635918df",
       "28": "847351ea01fff8834e2751ef33875772561826ae219ee0ff9ed5d0d8b95eac6b"
     },
+    "internal/httpapi/ready.go": {
+      "44": "b79b2e0120ba6869e860380625693c67f293e5a25735f90845f95bb70f8b188d",
+      "300": "0a1549bdc1de84f82e13ed30ac74c1e39610bbf38cccb41567aefbcc419eae50"
+    },
     "internal/httpapi/runtime.go": {
       "183": "fa8443fdab7a163fb1864949ae392d373bc2bcd19667521b886eca2567a78aac"
     },
@@ -754,7 +758,7 @@
       "1": "5ebc5dc5929a98ca43aeaf5e1043198a34f12ddd2acdfb6bde4af6789f49cb5b"
     },
     "internal/store/auth_events.go": {
-      "173": "f9b6ef8f559a520771b1147e098cb6ffe3f3eff32ff6e4ee2954c1f7c6bd77d0"
+      "181": "f9b6ef8f559a520771b1147e098cb6ffe3f3eff32ff6e4ee2954c1f7c6bd77d0"
     },
     "internal/store/blob_lifecycle.go": {
       "93": "6f1971d18440d02336b67d8ef8be55d946050ee5d932eba0c833dba9e4a46609",
@@ -763,6 +767,9 @@
     },
     "internal/store/byte_usage.go": {
       "181": "5adc16a822431acedf835563ba1b6b998c6fbf4ed519ea9938b1c3b8e9c7784f"
+    },
+    "internal/store/ready.go": {
+      "222": "0b24995df6018f7de9bd7e22204a735deea9e4150506aebcd69f82a50cd4b450"
     },
     "internal/store/rls.go": {
       "46": "e60cb6f88ff61439bb555ad741037b40178667bdef69e1e3b1141e09ef8640e8",
@@ -851,14 +858,7 @@
       "13": "a2c2339691fc48fbd14fb307292dff3e21222712d9240810742d7df0c6d74dfb"
     },
     "web/src/screens/settings.tsx": {
-      "6301": "5b7c2fc5b18b464d797a5141cb373ecf0d84f79a14e11c7b3da779f1b9742a06"
-    },
-    "internal/httpapi/ready.go": {
-      "44": "b79b2e0120ba6869e860380625693c67f293e5a25735f90845f95bb70f8b188d",
-      "300": "0a1549bdc1de84f82e13ed30ac74c1e39610bbf38cccb41567aefbcc419eae50"
-    },
-    "internal/store/ready.go": {
-      "222": "0b24995df6018f7de9bd7e22204a735deea9e4150506aebcd69f82a50cd4b450"
+      "6326": "5b7c2fc5b18b464d797a5141cb373ecf0d84f79a14e11c7b3da779f1b9742a06"
     }
   },
   "documents": {
@@ -1047,7 +1047,7 @@
       "docs/LOADOUT.md:44",
       "docs/LOADOUT.md:48",
       "docs/LOADOUT.md:115",
-      "docs/RUNBOOK.md:964",
+      "docs/RUNBOOK.md:966",
       "internal/loadout/conformance.go:18",
       "internal/loadout/conformance.go:18",
       "internal/loadout/conformance.go:55",
@@ -1064,7 +1064,7 @@
       "docs/MATURITY.md:8",
       "docs/MATURITY.md:37",
       "docs/MATURITY.md:51",
-      "docs/RUNBOOK.md:984"
+      "docs/RUNBOOK.md:986"
     ],
     "docs/core/files.md": [
       "cmd/keel/edge_quota.go:58",
@@ -1207,8 +1207,8 @@
       "docs/BLOB-LIFECYCLE.md:161",
       "docs/LOADOUT.md:168",
       "docs/MATURITY.md:23",
-      "docs/RUNBOOK.md:889",
-      "docs/RUNBOOK.md:1069",
+      "docs/RUNBOOK.md:891",
+      "docs/RUNBOOK.md:1071",
       "internal/blob/gc.go:86",
       "internal/blob/gc.go:142",
       "internal/blob/stream.go:116",
@@ -1234,14 +1234,14 @@
     ],
     "docs/core/tenancy.md": [
       "cmd/keel/serve.go:921",
-      "docs/HARNESS.md:63",
+      "docs/HARNESS.md:65",
       "docs/HOST.md:172",
       "docs/HOST.md:177",
       "docs/HOST.md:178",
       "docs/HOST.md:262",
       "docs/HOST.md:270",
-      "internal/accessgate/matrix.go:180",
-      "internal/accessgate/matrix.go:491",
+      "internal/accessgate/matrix.go:184",
+      "internal/accessgate/matrix.go:495",
       "internal/harnessapi/tenancy.go:7",
       "internal/harnessapi/tenancy.go:56",
       "internal/harnessapi/tenancy.go:58",
@@ -1488,7 +1488,7 @@
       "scripts/plugin-catalog.mjs:13",
       "web/src/plugins/slots.tsx:1",
       "web/src/screens/plugins.tsx:1",
-      "web/src/screens/settings.tsx:6301"
+      "web/src/screens/settings.tsx:6326"
     ],
     "docs/harness/plugins/kinds.md": [
       "cmd/keel/plugins_ui.go:17",
@@ -1680,8 +1680,8 @@
       "internal/stream/guard.go:21"
     ],
     "docs/index.md": [
-      "cmd/keel/auth.go:580",
-      "internal/store/auth_events.go:173"
+      "cmd/keel/auth.go:675",
+      "internal/store/auth_events.go:181"
     ],
     "docs/zh/core/agentapi.md": [
       "internal/harnessapi/api.go:503",
@@ -1868,7 +1868,7 @@
       "docs/LOADOUT.md:44",
       "docs/LOADOUT.md:48",
       "docs/LOADOUT.md:115",
-      "docs/RUNBOOK.md:964",
+      "docs/RUNBOOK.md:966",
       "internal/loadout/conformance.go:18",
       "internal/loadout/conformance.go:18",
       "internal/loadout/conformance.go:55",
@@ -1885,7 +1885,7 @@
       "docs/MATURITY.md:8",
       "docs/MATURITY.md:37",
       "docs/MATURITY.md:51",
-      "docs/RUNBOOK.md:984"
+      "docs/RUNBOOK.md:986"
     ],
     "docs/zh/core/files.md": [
       "cmd/keel/edge_quota.go:58",
@@ -2030,8 +2030,8 @@
       "docs/BLOB-LIFECYCLE.md:161",
       "docs/LOADOUT.md:168",
       "docs/MATURITY.md:23",
-      "docs/RUNBOOK.md:889",
-      "docs/RUNBOOK.md:1069",
+      "docs/RUNBOOK.md:891",
+      "docs/RUNBOOK.md:1071",
       "internal/blob/gc.go:86",
       "internal/blob/gc.go:142",
       "internal/blob/stream.go:116",
@@ -2057,14 +2057,14 @@
     ],
     "docs/zh/core/tenancy.md": [
       "cmd/keel/serve.go:921",
-      "docs/HARNESS.md:63",
+      "docs/HARNESS.md:65",
       "docs/HOST.md:172",
       "docs/HOST.md:177",
       "docs/HOST.md:178",
       "docs/HOST.md:262",
       "docs/HOST.md:270",
-      "internal/accessgate/matrix.go:180",
-      "internal/accessgate/matrix.go:491",
+      "internal/accessgate/matrix.go:184",
+      "internal/accessgate/matrix.go:495",
       "internal/harnessapi/tenancy.go:7",
       "internal/harnessapi/tenancy.go:56",
       "internal/harnessapi/tenancy.go:58",
@@ -2311,7 +2311,7 @@
       "scripts/plugin-catalog.mjs:13",
       "web/src/plugins/slots.tsx:1",
       "web/src/screens/plugins.tsx:1",
-      "web/src/screens/settings.tsx:6301"
+      "web/src/screens/settings.tsx:6326"
     ],
     "docs/zh/harness/plugins/kinds.md": [
       "cmd/keel/plugins_ui.go:17",

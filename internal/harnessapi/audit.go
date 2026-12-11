@@ -58,6 +58,10 @@ var auditKindRawKinds = map[string][]string{
 		store.AuthEventLoginSucceeded, store.AuthEventLoginFailed,
 		store.AuthEventLoginRateLimit, store.AuthEventSessionReject,
 		store.AuthEventLogout,
+		// The local desktop's own administrator session (change
+		// keel-local-admin): entering and switching away are session facts, so
+		// they belong to the same display bucket as a password login.
+		store.AuthEventLocalSessionClaimed, store.AuthEventLocalSessionOptOut,
 	},
 	"grant": {
 		store.AuthEventPermissionGrant, store.AuthEventPermissionRevoke,

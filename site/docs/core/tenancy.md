@@ -89,13 +89,13 @@ curl -s http://127.0.0.1:13750/v1/quota \
 
 `/v1/quota` requires a key with app-read authority; operator routes are marked `ModeOperator` in
 the access matrix, so an ordinary tenant credential cannot provision
-(`internal/accessgate/matrix.go:180`, `internal/accessgate/matrix.go:491`).
+(`internal/accessgate/matrix.go:184`, `internal/accessgate/matrix.go:495`).
 
 ## 5. Single-tenant `keel serve` vs multi-tenant `cmd/runtime`
 
 `keel serve` is **one tenant's** product process (`[server].tenant` in the project config): its extension read surface
 (plugins, triggers) reports that process's global assembly state, and multi-tenant reuse of that
-surface needs a separate change (`docs/HARNESS.md:63`). Process-level resources cannot pretend to
+surface needs a separate change (`docs/HARNESS.md:65`). Process-level resources cannot pretend to
 be tenant-scoped inside one process — the MCP catalogue is the cited example — so a multi-tenant
 deployment runs **one process per tenant** (`docs/HOST.md:262`).
 

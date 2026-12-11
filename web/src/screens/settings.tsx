@@ -994,27 +994,44 @@ function TodoCard() {
  * keel-bot-identity-access, A4.3). The identity is the server's whoami answer,
  * never a locally remembered name. The live-channel state moved here from the
  * top band (A4.4f): the page that owns the session also says whether its
- * channel is up. */
+ * channel is up.
+ *
+ * In a local deployment (change keel-local-admin) the card names the built-in
+ * local administrator from the server's session fact (`store.localAdmin()`)
+ * and explains the explicit switch: logging out keeps the gate, a reload does
+ * not silently become the super admin again. */
 function AccountSessionCard() {
+  const localAdmin = () => store.localAdmin();
   const name = () => {
+    if (localAdmin()) return "本机管理员";
     const me = store.identity();
     if (!me) return "账号信息待读取";
     return me.displayName || me.username || "当前账号";
   };
   const handle = () => {
+    if (localAdmin()) return "@local-admin";
     const me = store.identity();
     return me?.username ? `@${me.username}` : "";
   };
   const role = () => {
+    if (localAdmin()) return "本机超级管理员";
     const me = store.identity();
     if (!me) return "";
     return me.isSuperAdmin ? "超级管理员" : "普通账号";
+  };
+  const transport = () => {
+    if (store.mode() !== "http" || store.auth() !== "ok") return "开发数据";
+    return localAdmin() ? "本机会话（无需密码）" : "浏览器会话";
   };
   return (
     <Card testID="settings-account">
       <CardHeader
         title="当前账号"
-        description="这个浏览器登录的账号。退出后服务端会话立即失效，需要重新输入用户名和密码。"
+        description={
+          localAdmin()
+            ? "本机模式：当前以本机管理员身份使用 Keel，不需要密码。退出或切换账号后刷新不会自动恢复本机管理员，可在登录门显式继续。"
+            : "这个浏览器登录的账号。退出后服务端会话立即失效，需要重新输入用户名和密码。"
+        }
       />
       <CardContent>
         <View style={{ flexDirection: "column", gap: space.md }}>
@@ -1023,7 +1040,10 @@ function AccountSessionCard() {
               {name()}
             </Text>
             <If when={role() !== ""}>
-              <Badge variant={store.identity()?.isSuperAdmin ? "info" : "secondary"} label={role()} />
+              <Badge variant={store.identity()?.isSuperAdmin || localAdmin() ? "info" : "secondary"} label={role()} />
+            </If>
+            <If when={store.localMode()}>
+              <Badge variant="secondary" label="本机部署" testID="settings-local-mode" />
             </If>
           </View>
           <If when={handle() !== ""}>
@@ -1032,19 +1052,24 @@ function AccountSessionCard() {
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
             <LiveBadge testID="settings-live" />
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-              {store.mode() === "http" && store.auth() === "ok" ? "浏览器会话" : "开发数据"} · 租户 本部署
+              {transport()} · 租户 本部署
             </Text>
           </View>
           <View style={{ flexDirection: "row" }}>
             <Button
               testID="settings-logout"
               variant="outline"
-              label="退出登录"
-              accessibilityLabel="退出登录"
+              label={localAdmin() ? "退出 / 切换账号" : "退出登录"}
+              accessibilityLabel={localAdmin() ? "退出本机管理员或切换账号" : "退出登录"}
               onPress={() => void store.logout()}
               style={touchStyle()}
             />
           </View>
+          <If when={store.localLogoutPending()}>
+            <Text testID="settings-logout-pending" style={{ fontSize: typeScale.sm, color: color.danger }}>
+              退出没有完成：服务端尚未确认。请重试；下次启动会继续尝试。
+            </Text>
+          </If>
         </View>
       </CardContent>
     </Card>

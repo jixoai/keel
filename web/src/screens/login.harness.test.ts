@@ -105,3 +105,24 @@ test("加载态：会话文档未返回时是加载面，不是空表单", async
   await app.waitFor("id:auth-loading");
   expect(app.shows("id:login-username")).toBe(false);
 });
+
+// ---- 本机模式（change keel-local-admin, issue #148）-------------------------
+
+test("本机模式：直接进入主界面，不渲染凭证表单", async () => {
+  const app = await openGate("local");
+  await app.waitFor("id:harness-signed-in");
+  // The harness keeps LoginScreen mounted beside the signed-in view; the
+  // credential form and the local entry are the parts that must not render.
+  expect(app.shows("id:login-username")).toBe(false);
+  expect(app.shows("id:login-local-admin")).toBe(false);
+});
+
+test("本机模式：退出后登录门提供「以本机管理员继续」，按下即进入", async () => {
+  const app = await openGate("local-switched");
+  await app.waitFor("id:login-local-admin");
+  // The credential form is still available (switch to a password account).
+  expect(app.shows("id:login-username")).toBe(true);
+  await app.press("id:login-local-admin");
+  await app.waitFor("id:harness-signed-in");
+  expect(app.shows("id:login-username")).toBe(false);
+});
