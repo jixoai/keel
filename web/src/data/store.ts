@@ -1357,8 +1357,16 @@ class KeelStore {
    * Returns whether the server confirmed the logout. */
   async logout(): Promise<boolean> {
     const http = this.http;
+    if (!http) {
+      // Without a transport the server cannot confirm anything; never claim a
+      // successful logout or close the local state on a request that was not
+      // sent.
+      this.authNotice.set(null);
+      this.authError.set("还没有连接到 Keel 服务，无法退出登录。请刷新后重试。");
+      return false;
+    }
     try {
-      await http?.logout();
+      await http.logout();
     } catch (error) {
       this.localLogoutPending.set(true);
       rememberLocalLogoutPending(true);

@@ -47,6 +47,7 @@ let claimCalls = 0;
 let loginCalls = 0;
 let claimHeader: string | null = null;
 let logoutFail = false;
+let logoutLostResponse = false;
 
 const fetchImpl: FetchLike = async (input, init) => {
   const path = String(input).split("?")[0];
@@ -82,7 +83,10 @@ const fetchImpl: FetchLike = async (input, init) => {
       });
     case "POST /v1/auth/logout":
       if (logoutFail) return json(500, { error: "internal_error" });
+      // The server commits the opt-out, then the answer never reaches the
+      // client (a lost response / network drop).
       sessionDoc = switchedSession();
+      if (logoutLostResponse) throw new TypeError("network connection lost");
       return json(200, { authenticated: false, mode: "local-only", localEntryAvailable: true });
     case "GET /v1/auth/whoami":
       return json(200, whoamiDoc);
@@ -102,6 +106,7 @@ const prepare = (doc: Record<string, unknown>, whoami: Record<string, unknown>) 
   loginCalls = 0;
   claimHeader = null;
   logoutFail = false;
+  logoutLostResponse = false;
   store.useHTTPForTest(new KeelHttp("", fetchImpl));
   store.resetAuthForTest();
 };
@@ -180,6 +185,41 @@ test("本机模式：退出失败不谎报成功，下次探测先重试 opt-out
   expect(store.localAdmin()).toBe(false);
   expect(store.localLogoutPending()).toBe(false);
   expect(claimCalls).toBe(afterFailure);
+});
+
+test("本机模式：退出响应丢失但服务端已 opt-out，刷新停在登录门", async () => {
+  prepare(localAdminSession(), localAdminWhoami());
+  await store.reconnect();
+  expect(store.auth()).toBe("ok");
+
+  // The server commits the opt-out, but both the logout answer and the retry
+  // answer are lost. The reload must still land at the gate because the
+  // session document is anonymous, and it must not claim.
+  logoutLostResponse = true;
+  const ok = await store.logout();
+  expect(ok).toBe(false);
+  expect(store.auth()).toBe("ok");
+  expect(store.localLogoutPending()).toBe(true);
+  const beforeReload = claimCalls;
+
+  await store.reconnect();
+  expect(store.auth()).toBe("required");
+  expect(store.localAdmin()).toBe(false);
+  expect(store.localLogoutPending()).toBe(true);
+  expect(claimCalls).toBe(beforeReload);
+});
+
+test("本机模式：没有传输客户端时退出不谎报成功", async () => {
+  prepare(localAdminSession(), localAdminWhoami());
+  await store.reconnect();
+  expect(store.auth()).toBe("ok");
+
+  store.useHTTPForTest(null);
+  const ok = await store.logout();
+  expect(ok).toBe(false);
+  expect(store.auth()).toBe("ok");
+  expect(store.authNotice()).toBe(null);
+  expect(store.authError()).toContain("无法退出登录");
 });
 
 test("本机模式：显式「以本机管理员继续」恢复管理员身份", async () => {
