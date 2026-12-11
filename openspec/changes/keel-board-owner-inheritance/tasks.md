@@ -38,7 +38,7 @@
       resolution, explicit viewer narrowing, cross-tenant isolation.
 - [x] 4.2 Group-owned `superagent`: two group rows, group member writes,
       removing the sole account owner beside groups succeeds, 404 for a
-      non-owner member, tenant isolation.
+      non-owner member, tenant isolation; a team-bot owner is listed read-only.
 - [x] 4.3 Disabled owner: omitted from the effective view, does not hold the
       guard, direct cleanup removable, re-enable restores effectiveness.
 - [x] 4.4 Duplicate direct+inherited grant: `canRemove` true and removal keeps

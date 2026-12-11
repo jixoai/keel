@@ -308,6 +308,35 @@ func TestChannelAdminGroupOwnersAreEffective(t *testing.T) {
 	}
 }
 
+// TestChannelAdminTeamBotOwnerIsListedReadOnly covers the third subject type:
+// a team-bot owner is an effective, read-only management row.
+func TestChannelAdminTeamBotOwnerIsListedReadOnly(t *testing.T) {
+	env := newTestEnv(t, nil)
+	server := env.server()
+	ctx := context.Background()
+
+	env.ensureChannel(t, server, "crew")
+	env.waitChannelOwner(t, "crew", env.alice)
+	if _, err := env.st.CreateTeamBot(ctx, keelstore.TeamBotRecord{
+		TenantID: env.tenant, ID: "night-audit", Name: "Night Audit", Mission: "Close the day.",
+		Roster: json.RawMessage(`[]`), Revision: 1, ContentHash: "evidence",
+	}); err != nil {
+		t.Fatalf("create team bot: %v", err)
+	}
+	env.relationSubject(env.tenant, "crew", keelstore.RelationOwner,
+		keelstore.RelationSubjectTeamBot, "night-audit", env.alice.record.ID)
+	dropDirectOwner(t, env, env.tenant, "crew", env.alice.record.ID.String())
+
+	owners := manageOwners(t, env, server, "alice", "crew")
+	if len(owners) != 1 {
+		t.Fatalf("team-bot-owned channel owners = %+v, want one row", owners)
+	}
+	row := ownerBySubject(t, owners, keelstore.RelationSubjectTeamBot, "night-audit")
+	if row.DisplayName != "Night Audit" || row.CanRemove {
+		t.Fatalf("team bot row = %+v, want read-only Night Audit", row)
+	}
+}
+
 // TestChannelAdminDisabledOwnerIsNotEffective pins the active-principal
 // decision: a disabled account cannot authenticate, so it is omitted from the
 // effective owner view and does not keep the channel above the last-owner
