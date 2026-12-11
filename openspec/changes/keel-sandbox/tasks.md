@@ -1,0 +1,138 @@
+# Tasks: keel-sandbox
+
+> Slice markers are explicit. A task is checked only when its evidence exists in the
+> tree and the gates named on it were run. Unchecked tasks are not implemented and must
+> not be claimed in the PR or a status report.
+
+## 1. Slice 1 — primitives and rule language (this change)
+
+> The security review of the first draft split this slice into four reviewable
+> commits. The checks below reflect the fixed behavior, not the draft.
+
+### A. Definition model and rule evaluator
+
+- [x] A.1 `internal/sandbox`: definition model (`name`, `kind`, `owner`, `mounts`,
+      `files`, `commands`, `env`, `quota`, `guardianTimeoutMs`), validation and the
+      rule evaluator (allow/deny/guardian, aliases, precedence).
+      Evidence: `internal/sandbox/definition.go`, `rules.go`, package tests.
+- [x] A.2 Command aliases are refused on deny AND guardian rules; a guardian rule
+      covers the command identity, never one name of it.
+      Evidence: `validateCommands`, `TestGuardianAliasCannotBypass`,
+      `TestGuardianAliasResolutionAtTheGate`.
+- [x] A.3 File aliases are refused when the aliased subtree overlaps a deny or
+      guardian rule, and the evaluator translates an alias path back to its source
+      subtree before matching rules (second line of defence).
+      Evidence: `validateFiles`, `aliasSourceFor`,
+      `TestFileAliasCannotBypassGuardianPath`.
+- [x] A.4 Blacklist mode (`commands.default=allow`) needs
+      `defaultAllowAcknowledged`; the risk (bash/sh/tar/dd/chmod/kill in the
+      registry) is documented in the field and refusal message.
+      Evidence: `TestBlacklistRequiresAcknowledgement`.
+- [x] A.5 Run-time device root re-validation: every mount (declared or alias) is
+      canonicalized with `EvalSymlinks` and re-checked against `HostRoots` /
+      `ForbiddenRoots` before the shell is built, so a directory swapped for a
+      symlink after create is refused. The ephemeral `os.TempDir()/keel-layerfs`
+      root joins the forbidden set in `cmd/keel`.
+      Evidence: `ResolveDeviceRoot`, `TestHostPathSymlinkSwapRefusedAtRunTime`,
+      `TestAliasRootCannotPromoteAForbiddenRoot`.
+- [x] A.6 Update refuses a loosening (removing or weakening a guardian/deny rule,
+      changing either default to allow, adding/moving a device or exposing a new
+      alias) unless an operator-controlled `Approver` verifies a consent handle (with none wired, every loosening is refused; a token the model supplies itself is not consent); the refusal and the
+      approved loosening are audited with actor, token and reason.
+      Evidence: `loosening.go`, `TestOwnerCannotSelfElevateViaUpdate`,
+      `TestUpdateCannotStripGuardianRules`, `TestDescribeLooseningPinsTheWeakeningSet`.
+
+### B. bashbridge seam
+
+- [x] B.1 Per-session seam: extra mounts, host-mount constructor (read-only
+      `HostFS`, canonicalized root), command view and policy hook.
+- [x] B.2 The command view is enforced at the policy gate (full registry installed),
+      so a refused name yields a structural `policy.denied` trace event, not a text
+      "command not found". `OnTrace` forwards only policy denials.
+      Evidence: `hookPolicy`, `SessionOptions.OnTrace`,
+      `TestCommandViewIsTheAllowlist`, `TestCommandViewRefusalIsNotForgeable`.
+- [x] B.3 Windows/js: `HostMount` returns the typed `ErrHostUnsupported` up front;
+      `HostDevicesSupported()` (and the `KEEL_HOST_DEVICES_DISABLED` switch) make the
+      branch assertable on any host. The suite skips host-device tests only after
+      asserting the typed unsupported answer.
+      Evidence: `TestUnsupportedPlatformIsTyped`, `requireHostDevices`.
+
+### C. Service and runner
+
+- [x] C.1 Process-local `Definitions` registry and the service
+      (`list/create/update/delete/run`) with typed errors.
+- [x] C.2 Guardian interception consults the injected `Guardian`, denies on
+      nil/timeout/deny, records the denial and audits both allow and deny decisions.
+      Evidence: guardian timeout/unavailable tests, `TestAuditRecordsFileDenialsAndGuardianAllows`.
+- [x] C.3 Denials are derived only from the shell's structural `policy.denied`
+      channel plus this package's own policy decisions. Stderr text is never
+      evidence: forged text creates no denial, and a stderr flood cannot lose one.
+      Evidence: `denialLog.recordTrace`, `TestRunTimeDenialChannelIsStructural`.
+- [x] C.4 Output quota is enforced: the combined stdout+stderr volume is capped, the
+      run is terminated (ctx cancel) at `maxOutputBytes`, and the result carries
+      `quota_exceeded`. CPU/memory/disk remain declarations only.
+      Evidence: `outputBudget`, `TestOutputBudgetTerminatesARun`.
+- [x] C.5 Audit truth: `sandbox.denied` for file denials, `sandbox.guardian` with
+      decision=allow for guardian allows, `sandbox.update_refused` for refused
+      loosenings.
+      Evidence: audit tests.
+
+### D. HTTP, tool, access and wiring
+
+- [x] D.1 `sandbox` product extra tool (`list|create|update|delete|run`) with closed
+      action set, typed error documents, `approvalToken`/`reason` on update, and a
+      typed `sandbox_unsupported` answer for host devices.
+- [x] D.2 Permission keys `sandbox.read` / `sandbox.manage` / `sandbox.run` in
+      `internal/access/keys.go`, the tool permission map, the builtin preset tests
+      and the web display catalogue.
+- [x] D.3 HTTP read surface `GET /v1/sandboxes` (permission-gated by `sandbox.read`),
+      one row in the accessgate matrix, route declared at boot. The `Summary`
+      projection publishes mount points and never absolute host paths.
+      Evidence: handler tests, `TestSummaryDoesNotPublishHostPaths`.
+- [x] D.4 Wiring in `cmd/keel`: build the service from deployment options, register
+      the tool and the read route, forbid the ephemeral layerfs root.
+- [x] D.5 Gates: `gofmt -l` empty, `go vet ./...`, `go test -race -p 1` on every
+      affected package, Windows cross-compile/vet plus the unsupported-branch tests,
+      `openspec validate keel-sandbox --strict`, citations.
+
+### 1b. Transfer primitive (next; not this PR)
+
+- [ ] 1b.1 `sandbox cp` (both directions) with `maxFileBytes`/`maxFiles`/byte budget,
+      page/offset form and sha256 verification.
+- [ ] 1b.2 Copy events: `fs.write` on the workspace side, `sandbox.transfer` audit
+      event with direction/path/size/hash/caller.
+- [ ] 1b.3 Durable, node-affine sandbox definitions (PG + SQLite parity) and the
+      restart story; the definition must declare affinity or the store must be
+      node-local by construction.
+
+## 2. Slice 2 — guardian decision loop
+
+- [ ] 2.1 Notify the owning (parent) Bot with the guardian request; bounded delivery
+      through the existing notify surface.
+- [ ] 2.2 `sandbox decide {requestId, decision, reason}` tool action; idempotent by
+      request id; only the owning Bot/account may decide.
+- [ ] 2.3 Durable guardian records (request, decision, decider, reason, deadline) and
+      durable sandbox audit rows.
+- [ ] 2.4 Guardian tests: allow path executes, deny path refuses without side effects,
+      late decision after timeout is refused as stale.
+
+## 3. Slice 3 — multi-device and reference passing
+
+- [ ] 3.1 Several devices per Bot (multiple mounts) and per-device rule subsets.
+- [ ] 3.2 Reference passing: `sandbox` relation tuples (viewer/editor/owner) and
+      granted rule subsets (intersection with the definition's rules); resource-scoped
+      `sandbox.*` keys (breaking scope change).
+- [ ] 3.3 Tests: a recipient cannot exceed the granted subset; a revoked reference
+      fails on the next call; credentials never travel.
+
+## 4. Slice 4 — settings
+
+- [ ] 4.1 `GET/POST/PATCH/DELETE /v1/sandboxes` write surface + the settings page with
+      the five states (loading, empty, error, permission-denied, success).
+- [ ] 4.2 "Add this machine" one-click entry (creates a `root`-named definition only
+      when a host root is configured), never on by default.
+
+## 5. Real-process host sandbox (separate decision, not planned here)
+
+- [ ] 5.1 Decision record: OS-level containment, credentials, host write policy,
+      process lifecycle, network policy; `gbash` stays the virtual default.

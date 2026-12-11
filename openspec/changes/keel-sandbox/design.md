@@ -1,0 +1,334 @@
+# Design: keel-sandbox
+
+Status: slice 1 implemented in this change; later slices are recorded in `tasks.md` and are
+**not claimed**. The sections marked (design-only) are the contract the later slices implement.
+
+## 1. Vocabulary
+
+| term | meaning |
+| --- | --- |
+| **workspace** | the Bot's private, session-scoped, content-addressed disk (`internal/layerfs`, mounted by the bash bridge at `/workspace`). It is never shared between sessions. |
+| **sandbox** | a named, tenant-scoped *device view*: mounts (host directories virtualized read-only), a command view, ENV, quota, rules and an owner. It is shareable by reference. |
+| **device** | one mounted host directory inside a sandbox (the SSH-inspired unit: `sandbox:path`). |
+| **workspace transfer** | an explicit `sandbox cp` between the Bot workspace and a sandbox device. The only way content crosses the boundary. |
+| **guardian** | a rule mode: an intercepted request is decided by the owning Bot; denial by default on timeout. |
+| **root sandbox** | the reserved name for a sandbox that represents the whole host. It is *not* created by a default install and cannot map `/`; a real whole-host view is a later, higher-risk decision (see §3). |
+
+## 2. The workspace/sandbox boundary (non-negotiable)
+
+1. A workspace is the Bot's private disk. It is keyed by `(tenant, session)` and is
+   content-addressed; it is not a directory another Bot can mount.
+2. A sandbox is an external device. Mount paths are declared by the definition and are
+   **never** `/workspace`:
+   - the host mount default is `/host`;
+   - `/` is refused (a host root mapped at the sandbox root would make the sandbox the
+     whole OS without a rule boundary, and gbash's layout must own `/`);
+   - `/workspace`, `/bin`, `/usr/bin`, `/tmp` and their subtrees are reserved.
+3. `sandbox run` mounts the sandbox's devices only. The Bot's workspace is **not**
+   mounted into a sandbox run, so `run` cannot read or write workspace content by
+   accident. The session's cwd is the first device mount (or `/workspace` scratch for a
+   virtual sandbox with no device).
+4. Content moves only through `sandbox cp` (slice 1b). The primitive is directional,
+   bounded and audited; it is never a mount of one plane into the other.
+5. A Bot passes a *reference* (sandbox id + the granted rule subset), never a
+   credential. The recipient's run is evaluated against the granted subset only
+   (slice 3).
+
+## 3. Honest execution model: virtual file view, not host processes
+
+**gbash is a virtual host.** It has no real processes, `$$ == 1`, no network, and the
+command registry is the only command source. In this slice:
+
+- a `host` sandbox is a **virtualized read-only file view** of a host directory:
+  `gbash/fs.HostFS` (root-confined, symlink traversal denied by the bridge policy)
+  mounted at the sandbox mount point. It exposes files the keel process can read; it
+  does not execute host binaries.
+- a command rule selects which **virtual commands** (gbash registry names) exist in
+  the sandbox. `ls`/`cat` read through the mapped device; `node`, `python`, `git`,
+  `curl` do not exist and are not mapped.
+- a `virtual` sandbox has no host device; `run` sees the gbash base (in-memory) plus
+  the session scratch.
+
+**A real-process host sandbox (actual binaries, actual host cwd, real network) is a
+different, higher-risk design and MUST be its own decision slice.** It needs OS-level
+containment, credential isolation, filesystem write policy and process lifecycle that
+gbash deliberately does not provide. Slice 1 does **not** implement it and does not
+silently assume it: this document records the virtual view as the only supported host
+mapping. `docs/GBASH-CONTRACT.md` §3/§4 is the frozen contract that keeps the adapter
+honest.
+
+## 4. Definition model
+
+```text
+Sandbox {
+  id            uuid
+  name          token, tenant-unique, "root" reserved
+  kind          "host" | "virtual"
+  owner         { tenantID, botID, accountID }   // recorded at create from the caller
+  mounts[]      { point, hostPath, readOnly }    // host kind: 1..8; virtual kind: none
+  files         { default: allow|deny, rules[]: { mode, path, alias? } }
+  commands      { default: allow|deny, rules[]: { mode, name, alias? } }
+  env           map[string]string                // non-secret config only
+  quota         { cpuMillis, memoryBytes, diskBytes,  // declared, see §12
+                  maxConcurrency, maxCommandBytes, maxOutputBytes, runTimeoutMs }
+  guardianTimeoutMs
+  revision, createdAt, updatedAt
+}
+```
+
+- `kind: host` requires at least one mount and at least one command rule (a sandbox
+  whose command view is empty is not useful and is almost always a mistake).
+- `kind: virtual` must not declare mounts or file rules.
+- `hostPath` must be absolute, an existing directory, not `/`, not a symlink escape,
+  and inside a deployment-configured host root allowlist (`KEEL_SANDBOX_HOST_ROOTS`).
+  With no roots configured, `host` sandboxes are refused (fail closed); the default
+  install never exposes a host directory.
+- `readOnly` must be `true` in slice 1. A writable host mount is a separate decision:
+  it would make `sandbox run` write through to the host without the layerfs capture
+  semantics.
+- ENV: uppercase `NAME` grammar, bounded count/size, reserved names refused
+  (`PATH`, `PWD`, `SHELL`, `OLDPWD`, `IFS`, `LD_*`). Sandbox ENV is not a secret store;
+  credentials stay in `.env.team` / `.env.personal`.
+
+## 5. Rule language
+
+Modes: `allow`, `deny`, `guardian`. Evaluation is deterministic:
+
+- **File rules** are evaluated only inside a declared device mount.
+  - a path under a mount: `deny` wins over `guardian`, `guardian` wins over `allow`;
+    no matching rule uses the definition's `files.default` (`allow` for a mapped
+    device is the explicit grant of the mount itself);
+  - a write-class action (`write`, `mkdir`, `remove`, `rename`) on a read-only device
+    is always denied (`read_only_mount`), regardless of rules;
+  - a path outside every device mount is denied (`outside_sandbox_mounts`) — the
+    gbash base is not a device. The sandbox layout (`/bin`, `/usr/bin`, `/tmp`) and
+    the scratch `/workspace` are always readable; `/workspace` and `/tmp` are the only
+    writable roots.
+- **Command rules** define the command view. The command source is gbash's
+  registry; `bashbridge.Command` is the registry's injection seam (keel-owned
+  commands ride it). The full registry stays installed and the view is enforced at
+  the session policy gate, not by filtering the registry: a filtered registry makes
+  a refused name disappear, and the shell then reports only a text "command not
+  found" with no structural event — indistinguishable from a command that printed
+  the same text. Policy-gate enforcement gives every refusal a structural
+  `policy.denied` trace event (the denial channel):
+  - `deny` removes the name from the view; `allow` keeps it; `guardian` keeps it but
+    every execution is intercepted (the command runs only after an allow decision);
+  - `commands.default = deny` is the whitelist mode (only named commands exist) and is
+    the default; `allow` is the blacklist mode (all registry names exist except the
+    denied ones). Blacklist mode exposes shells, archivers and signal tools
+    (`bash`, `sh`, `tar`, `dd`, `chmod`, `kill`, ...) and therefore requires
+    `defaultAllowAcknowledged`; it is never a silent default;
+  - a name outside the view is a typed denial (`command_not_in_view`) derived from
+    the shell's structural `policy.denied` event, never from stderr text. A command
+    can print any message; a flood of stderr cannot hide a refusal, and text that
+    looks like a refusal cannot create one;
+  - `echo` is always allowed as a pure shell builtin (printing/state only); an
+    explicit deny rule still wins.
+- **Aliases**:
+  - a file rule alias exposes the rule's subtree at a second sandbox path (an
+    additional read-only mount of the same host subtree); alias points may not
+    collide with an existing mount, and the aliased subtree may not overlap a deny
+    or guardian rule. The evaluator also translates an alias path back to its
+    source subtree before matching, so an alias can never route around a protected
+    path even if a rule form reaches the evaluator without passing create-time
+    validation;
+  - a command rule alias registers an additional name that resolves to the same
+    registry command (`list -> ls`); the alias is part of the command view. It is
+    refused on deny and guardian rules: a guardian rule covers the command
+    identity, and an alias would be a second name the interception could miss. The
+    policy gate additionally resolves an alias to its target before consulting a
+    guardian rule (second line of defence).
+
+## 6. Execution (`sandbox run`)
+
+1. Resolve the definition by name/id in the caller's tenant.
+2. Require the caller to be the definition's owner Bot (or owning account) — slice 1;
+   reference passing adds granted subset evaluation (slice 3).
+3. Admit the run: per-sandbox concurrency semaphore (typed `quota_exceeded` when
+   full; no implicit queueing), command-bytes bound, run timeout (definition bound,
+   the call may not widen it).
+4. Re-canonicalize and re-validate every device root, including every alias root,
+   immediately before building the shell: `EvalSymlinks` then the same
+   `HostRoots`/`ForbiddenRoots` containment as create time. Create-time validation
+   cannot see a directory replaced by a symlink after the definition was accepted;
+   an alias root is derived from a sandbox path and is never trusted unresolved.
+5. Build one gbash session per call through `internal/bashbridge`:
+   - the workspace mount is a throwaway temp root at `/workspace` (no capture, no
+     layerfs write-through);
+   - each device is a read-only HostFS mount of its canonicalized root; aliases are
+     extra mounts;
+   - the registry is the full gbash registry plus keel injections; the command view
+     is enforced by the policy gate (see §5), so refusals are structural events;
+   - ENV is the definition's ENV (merged over the bridge base env);
+   - the session policy hook enforces §5 file rules and guardian command rules.
+6. Execute the script with a context deadline; stdout/stderr are captured through a
+   bounded window (`maxOutputBytes`) AND the combined byte volume is enforced: when
+   the run exceeds the budget the context is canceled (the virtual equivalent of
+   terminating the process), the result is flagged truncated and carries a typed
+   `quota_exceeded` denial. Retention alone would hide output without bounding work.
+7. Denials come from two structural sources only: this package's own policy
+   decisions, and the shell's `policy.denied` trace events (which also report the
+   bridge's command view and base-policy refusals). Stderr text is never evidence.
+8. Return `{exitCode, stdout, stderr, timedOut, duration, denials[]}`. A run with any
+   denial returns the typed error code of the first denial and still carries the
+   partial output and every denial.
+9. Audit every run and every denial as a structured event (§13); a guardian allow is
+   audited exactly like a guardian deny.
+
+There is no shell-level timeout command and no `ExecutionRequest.Timeout`; keel's
+timeout cancels the context and reports `sandbox_timeout`.
+
+## 7. Transfer: `sandbox cp` (design-only; slice 1b)
+
+`cp <sandbox>:<path> /workspace/<path>` and `cp /workspace/<path> <sandbox>:<path>`.
+
+- direction is explicit and each direction has its own permission posture: reading a
+  device requires the same file rules as a read; writing a device requires a writable
+  device (not slice 1) and `sandbox.manage`;
+- bounded by `maxFileBytes`, `maxFiles` and a total byte budget; a page/offset form
+  supports large files;
+- the copied bytes are hashed (sha256) on both sides; a mismatch aborts and records a
+  failed event; the workspace side commit is the normal `fs.write` path (hash is the
+  content identity), so a copy is an ordinary, replayable file write;
+- every transfer is audited with direction, sandbox, path, size, hash and caller.
+
+## 8. Reference passing (design-only; slice 3)
+
+A Bot hands another Bot a **reference**: sandbox id + the granted rule subset (and
+nothing else). The recipient's `run`/`cp` evaluates against the intersection of the
+sandbox's rules and the granted subset. Credentials never travel: a sandbox has none,
+and the host roots are deployment configuration the model never sees. Slice 3 adds the
+`sandbox` relation resource (viewer/editor/owner tuples) so `sandbox.read`/`run`
+become resource-scoped; slice 1 keys stay tenant-level (§10).
+
+## 9. Guardian protocol (interception in slice 1; notify/decide in slice 2)
+
+Interception points: the session policy hook (file actions and command names). A
+guardian match produces one request:
+
+```text
+GuardianRequest { id, tenantID, sandboxID, sandboxName, kind: command|file,
+                  subject, action?, callerBot, deadline }
+```
+
+- Slice 1: the sandbox service consults an injected `Guardian`; nil (no transport
+  wired) or a timeout denies (`guardian_unavailable` / `guardian_timeout`), the
+  denial is recorded and the run result carries it. Denial by default is the safe
+  half of the protocol and is what the accept tests exercise.
+- Slice 2: the request is delivered to the owning (parent) Bot through the existing
+  notify surface; the Bot decides with bash and the `sandbox decide {requestId,
+  decision, reason}` primitive (a tool action on the same `sandbox` tool). Decisions
+  are recorded with who decided and why; the deadline is `guardianTimeoutMs`.
+- Auditable: request, decision, decider, reason and deadline are stored as audit
+  events; a denied request never executes the command or the file action.
+
+## 10. Permissions
+
+Three new keys, all **tenant-level** (`RelationNone`, scopes `tenant|all`) because
+slice 1 sandboxes are tenant-global definitions with no relation tuples yet:
+
+| key | risk | covers |
+| --- | --- | --- |
+| `sandbox.read` | normal | list/describe definitions, HTTP `GET /v1/sandboxes` |
+| `sandbox.manage` | high | create/update/delete definitions (maps host directories) |
+| `sandbox.run` | high | execute a command in a sandbox |
+
+Rationale (the design must justify not reusing existing keys):
+
+- **not `shell.exec`**: `shell.exec` is the Bot's own session sandbox (its private
+  workspace, captured into layerfs). `sandbox.run` reaches an external, shared device
+  whose content other sessions may also use. Reusing `shell.exec` would silently give
+  every shell-capable Bot host-file reach and would make the two capabilities
+  impossible to revoke independently.
+- **not `file.read`/`file.write`**: those are tenant blob-storage keys; a sandbox is
+  not a blob and its paths are rules, not object ids.
+- `sandbox.manage` and `sandbox.run` are independent: an operator may run devices
+  without being able to map new host directories, and a tenant administrator may
+  configure devices without executing in them.
+- Slice 1 registers `sandbox.*` in `tenant-admin` (all keys at tenant scope) and the
+  tool permission map; it does not add them to `bot-operator` (a Bot that can map host
+  directories is a deliberate grant). The tool catalog test pins the tenant-admin
+  preset instead, like the owner tool.
+- When reference passing lands (slice 3), the keys become resource-scoped on a
+  `sandbox` relation and the allowed scopes widen; that is a breaking change recorded
+  in that slice.
+
+HTTP: `GET /v1/sandboxes` is `ModeKey` + `sandbox.read` in the accessgate matrix.
+Tool: `sandbox` actions map to the keys above in `internal/toolsurface/permissions.go`.
+
+## 11. Storage (slice 1 boundary)
+
+The sandbox definitions live in a **process-local registry** behind a `Definitions`
+interface, keyed by tenant, with name uniqueness and revisions. This is deliberate:
+
+- a sandbox maps host paths on **this node**; a shared database row created on another
+  replica would name a path that does not exist there. Durable storage must be
+  node-affine (or a definition must declare affinity) — that is a separate task;
+- the settings page (slice 4) and `sandbox cp` audit rows need the durable store and
+  land with it.
+
+Honest consequence: definitions are lost on restart in slice 1. The registry is
+seeded empty; no definition is auto-created and the default install exposes no host
+directory. The design records the node-affinity requirement so the later store does
+not repeat the mistake.
+
+## 12. Quota
+
+Fields exist for all four dimensions:
+`cpuMillis`, `memoryBytes`, `diskBytes`, `maxConcurrency`, `maxCommandBytes`,
+`maxOutputBytes`, `runTimeoutMs`.
+
+Enforced in slice 1:
+
+- `maxConcurrency`: per-sandbox semaphore; a run that finds no slot is refused
+  (`quota_exceeded`) instead of queueing;
+- `maxCommandBytes`: a script larger than the bound is refused before execution;
+- `maxOutputBytes`: a hard combined byte ceiling across stdout and stderr. When the
+  run passes it, the context is canceled (the run terminates) and the result carries
+  a `quota_exceeded` denial plus the retained head of each stream; retention alone
+  only hides output, it does not bound work;
+- `runTimeoutMs`: wall-clock deadline (`sandbox_timeout`).
+
+Declared, **not enforced** in slice 1: `cpuMillis`, `memoryBytes`, `diskBytes`. A
+virtual gbash sandbox has no processes, no resident memory and no writable device, so
+these have no measurable subject. They are recorded so the real-process slice (which
+must enforce them with OS controls) and the writable-device slice (disk) have the
+contract already in place. This document states the gap instead of implying the
+numbers are enforced.
+
+## 13. Security and audit
+
+- No host `/` mapping; reserved mount points; host roots allowlist; symlink escapes
+  denied by `HostFS` confinement plus `policy.SymlinkDeny`; the layerfs/CAS root is
+  forbidden as a host root (a mapped CAS would leak other sessions' objects).
+- Host mounts are read-only; the bridge refuses write-intent opens and the sandbox
+  policy denies write-class actions before the backend sees them.
+- No network and no host binaries (gbash contract); a sandbox cannot become an
+  exfiltration channel beyond the files it maps (the model can still read those and
+  print them — that is the capability, not a bug).
+- Guardian denies by default: an unwired transport or a missed deadline never
+  executes the request.
+- An update that loosens the definition (removes/weakens a guardian or deny rule,
+  changes a default to allow, adds or moves a device, exposes a new alias) needs an
+  operator-controlled `Approver` to verify a consent handle. Slice 1 wires no
+  approver and the model-facing tool cannot supply its own token, so a loosening
+  always fails closed; every refusal and every approved loosening is audited with
+  the actor and reason.
+- Audit events (slice 1: structured log records with fixed keys; durable rows in
+  slice 2): `sandbox.create|update|delete`, `sandbox.run` (caller, sandbox, exit,
+  duration, bytes), `sandbox.denied` (kind, subject, rule, reason),
+  `sandbox.guardian` (request, decision, decider, deadline).
+
+## 14. Slice plan
+
+1. **Slice 1 (this change)**: primitives + rule language + host read-only device +
+   command view + guardian interception/timeout + quota + read surface.
+1b. **Transfer**: `sandbox cp` with limits, hashes and audit; durable definitions.
+2. **Guardian loop**: notify the owning Bot, `sandbox decide`, durable decisions.
+3. **Multi-device and reference passing**: several devices per Bot, granted subsets,
+   `sandbox` relation tuples and resource-scoped keys.
+4. **Settings**: sandbox management page with all five states.
+
+`openspec/changes/keel-sandbox/tasks.md` carries these as unchecked tasks; a slice is
+claimable only when its tasks are checked with evidence.
