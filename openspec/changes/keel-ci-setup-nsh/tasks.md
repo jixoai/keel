@@ -85,7 +85,11 @@
   `@v1` 是可变 major tag（`v1`/`v1.0.0`/`main` 当前同指向 commit
   `1c198b17b9d7af36855917cf8c1934652c70e54c`）。
 - 5.3 `ci.yml` 声明 `components: web` 冗余（`nsh check` 不需要 `runtime/web`）；
-  实测把 `runtime/web` 与 `components/web.json` 删掉后 `nsh check` 仍通过。
+  实测：把分布里的 `runtime/web` 与 `components/` 记录删掉后，`nsh check` 仍 exit 0 并生成
+  `web/.nsh/types`（`fs`、`net.d.ts`、`nsh`、`nsh-extra.d.ts`）。
+- 5.4 本机**无法**运行 `nsh package --target web`：`~/.cargo/bin/rustc` 是悬空 symlink
+  （`rustup` 不存在），打包在 Rust/wasm 前置处报 `error run cargo: No such file or directory`。
+  因此「web 打包通过」只能引用 #182 的 CI 与 v0.15.0 既有发布，不得声称本机已验证。
 
 ## Workflow follow-up
 

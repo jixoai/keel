@@ -80,7 +80,8 @@ nsh 0.9.0 (24aaed6)
 ```
 
 这是 **macOS arm64 + 本地代理**的演练：它证明脚本语义（组件进缓存键、命中即跳过、
-PATH 由 action 写），**不**等于 runner 上的 linux-x86_64 真跑。
+PATH 由 action 写），**不**等于 runner 上的 linux-x86_64 真跑，也**不**证明之后
+`nsh package --target web` 会成功（本机缺 rustc，见第 4 节）。
 
 ## 4. 明确未验证（不得声称已验证）
 
@@ -90,6 +91,8 @@ PATH 由 action 写），**不**等于 runner 上的 linux-x86_64 真跑。
 | `release.yml` 的 `web-client` leg | 同上（`release` job `needs: [native-macos, web-client]` 且要求两者 success） |
 | macOS / Windows runner 上的 action 分支 | 本 change 的 CI 只覆盖 linux-x86_64 |
 | `v*` tag 之后的产物字节是否与 v0.15.0 一致 | 未打包，未比对 |
+| **本机跑 `nsh package --target web`** | 本机无可用 Rust 工具链：`~/.cargo/bin/cargo` 存在（huacnlee fork 1.102.0），但 `~/.cargo/bin/rustc` 是悬空 symlink → `rustup` 不存在，`rustc --version` 报 `command not found`。`nsh package --target web` 因 `error run cargo: No such file or directory` 在 Rust 步骤失败（编译 `nsh.json` 的 Rust/wasm nshm 前置）。**因此「web 打包能过」这一条本机无法证明，只能引用 #182 的 CI 与 v0.15.0 的既有发布。** |
+| `components: web` 对 `nsh package --target web` 的正面作用 | 只证明了脚本语义（组件进缓存键、命中即跳过、组件被装上）；**没有**证明「有 web 组件时打包必然成功」，因为本机缺 rustc。`nsh package` 的 Rust 前置失败与 web 运行时组件无关，两者不可混为一谈。 |
 
 ## 5. 对照：v0.15.0 发布健康度（说明改 CI 前基线）
 
