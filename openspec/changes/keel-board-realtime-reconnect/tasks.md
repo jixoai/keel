@@ -45,3 +45,19 @@
 - [x] 4.2 Gates: `cd web && nsh check`; targeted board TUI/data tests;
       `openspec validate keel-board-realtime-reconnect --strict`;
       kit-size/icon/imports/ui-alignment; clean worktree after evidence.
+
+## 5. Review fixes (PR #210)
+
+- [x] 5.1 P1: catch-up page reconciles with replay-inserted ids and loaded
+      pagination instead of replacing `queueIds`; >`PAGE_LIMIT` regression with
+      a newest task created while disconnected.
+- [x] 5.2 P2.1: already-loaded pages survive reconnect; no collapse to page 1.
+- [x] 5.3 P2.2: cached-root task-thread stale has an in-page 「重试」 and copy
+      no longer points at the removed refresh control.
+- [x] 5.4 P3: offline/401/403/404 covered; no-poll assertion exceeds the 1s
+      lease clock; uint64 ref comparison uses exact decimal order; reconnect
+      notice is shared by queue/task/sync/automation; unreachable task refresh
+      branch removed; manual copy is neutral; stopped board fetches cannot
+      report live.
+- [x] 5.5 Evidence seeds >50 work tasks and labels branch base vs
+      `origin/main` at capture separately.

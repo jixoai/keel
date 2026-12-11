@@ -10,6 +10,8 @@ import { expect, open, test } from "nsh/test";
 const app = (width = 1440) => open("../../../App.tsx", { width, host: { params: { fixture: true } } });
 const harness = (width: number, scenario: string) =>
   open("./harness.tsx", { width, host: { params: { scenario } } });
+const harnessWith = (width: number, params: Record<string, unknown>) =>
+  open("./harness.tsx", { width, host: { params } });
 
 async function openBoard(width = 1440) {
   const view = await app(width);
@@ -85,6 +87,32 @@ test("TUI: 任务队列断线——传输自行恢复后自动清掉断线态", 
   expect(view.accessibility("id:board-live")?.label).toBe("实时");
   expect(view.texts()).toContain("已恢复实时更新");
   expect(view.shows("id:board-refresh")).toBe(false);
+}, 120_000);
+
+test("TUI: 任务队列断线——offline 态显示已断开，重连恢复", async () => {
+  const view = await harness(1440, "stream-offline");
+  await view.waitFor("id:board-queue");
+  await view.waitFor("id:board-connection", { timeout: 20_000 });
+  const texts = view.texts().join("\n");
+  expect(texts).toContain("实时连接已断开");
+  expect(texts).toContain("断开前的数据");
+  expect(view.accessibility("id:board-live")?.label).toBe("已断开");
+  expect(view.shows("id:board-reconnect")).toBe(true);
+  await view.press("id:board-reconnect");
+  await view.waitUntil(() => !view.shows("id:board-connection"), { timeout: 20_000 });
+  expect(view.accessibility("id:board-live")?.label).toBe("实时");
+}, 120_000);
+
+test("TUI: 任务页缓存根 stale——页内重试可恢复", async () => {
+  const view = await harnessWith(1440, { scenario: "task-stale", task: "809" });
+  await view.waitFor("id:board-task-page");
+  await view.waitFor("id:board-task-stale", { timeout: 20_000 });
+  expect(view.shows("id:board-task-retry")).toBe(true);
+  expect(view.texts().join("\n")).toContain("重试读取任务");
+  await view.press("id:board-task-retry");
+  await view.waitUntil(() => !view.shows("id:board-task-stale"), { timeout: 20_000 });
+  expect(view.shows("id:board-task-page")).toBe(true);
+  expect(view.shows("id:board-task-error")).toBe(false);
 }, 120_000);
 
 test("TUI: 任务页——claim 丢失单一真相，正常任务完成与回复", async () => {

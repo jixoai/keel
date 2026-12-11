@@ -22,6 +22,7 @@ import {
   boardStore,
   boardThreadRefLabel,
   boardWatcherActionLabel,
+  compareBoardRef,
   defaultBoardQuery,
   effectiveTaskState,
   insertQueueId,
@@ -758,8 +759,9 @@ test("board store：断线不轮询；手动重连从最后 cursor 重开并只�
     boardStore.liveCursor.set("41");
     transport.streams[0].onState("reconnecting", 1);
     expect(boardStore.liveStatus()).toBe("reconnecting");
-    // No hidden timer may re-read the list while the stream is down.
-    await sleep(80);
+    // No hidden timer may re-read the list while the stream is down. The
+    // board store's only interval is the 1s lease clock; wait past it.
+    await sleep(1200);
     expect(transport.reads).toBe(1);
 
     boardStore.reconnect();
@@ -801,6 +803,108 @@ test("board store：恢复读到的旧分页 cursor 不回退 Last-Event-ID", as
     boardStore.reset();
     store.setBoardTransport(null);
   }
+});
+
+test("board store：重连页面不丢 replay 插入的新任务，也不丢已加载分页 (issue #185 P1/P2)", async () => {
+  class OverflowReplay extends FixtureBoard {
+    reads = 0;
+    streams: Array<Parameters<FixtureBoard["boardStream"]>[0]> = [];
+    override async boardTasks(query: Parameters<FixtureBoard["boardTasks"]>[0]) {
+      this.reads += 1;
+      const ids =
+        query.after === "50"
+          ? Array.from({ length: 10 }, (_, index) => String(51 + index))
+          : Array.from({ length: 50 }, (_, index) => String(1 + index));
+      const limit = query.limit ?? 50;
+      return {
+        tasks: ids.slice(0, limit).map((id) => ({ message: message(id), replies: 0 })),
+        cursor: ids[ids.length - 1] ?? "0",
+      };
+    }
+    override boardStream(opts: Parameters<FixtureBoard["boardStream"]>[0]) {
+      this.streams.push(opts);
+      if (this.streams.length === 1) {
+        opts.onState("live", 0);
+        return () => opts.onState("closed", 0);
+      }
+      if (this.streams.length === 2) {
+        // The replay lands before the catch-up page response: the newest root
+        // is not on page 1, so a page reset would make it invisible.
+        opts.onFrame({
+          id: "1005",
+          event: {
+            cursor: "1005",
+            type: "message.created",
+            createdAt: "2026-11-27T10:00:00.000Z",
+            payload: {},
+            message: message("999"),
+          },
+        });
+        opts.onState("live", 0);
+      }
+      return () => opts.onState("closed", 0);
+    }
+  }
+  const transport = new OverflowReplay();
+  setEffectivePermissions({ "board.read": "tenant", "board.write": "tenant", "board.manage": "tenant" }, false);
+  store.setBoardTransport(transport);
+  boardStore.reset();
+  try {
+    await boardStore.open();
+    expect(boardStore.queueIds().length).toBe(50);
+    expect(boardStore.hasMore()).toBe(true);
+    await boardStore.loadMore();
+    expect(boardStore.queueIds().length).toBe(60);
+    boardStore.reconnect();
+    await waitFor(() => transport.reads === 3, "catch-up page");
+    await waitFor(() => boardStore.queueIds().includes("999"), "replay row kept");
+    const ids = boardStore.queueIds();
+    expect(ids.length).toBe(61);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toContain("60");
+    expect(ids).toContain("999");
+    expect(ids[ids.length - 1]).toBe("999");
+  } finally {
+    boardStore.reset();
+    store.setBoardTransport(null);
+  }
+});
+
+test("board store：offline（401/403/404 形态）保持缓存，手动重连恢复", async () => {
+  class OfflineFirst extends FixtureBoard {
+    streams: Array<Parameters<FixtureBoard["boardStream"]>[0]> = [];
+    override boardStream(opts: Parameters<FixtureBoard["boardStream"]>[0]) {
+      this.streams.push(opts);
+      opts.onState(this.streams.length === 1 ? "offline" : "live", this.streams.length === 1 ? 1 : 0);
+      return () => opts.onState("closed", 0);
+    }
+  }
+  const transport = new OfflineFirst();
+  setEffectivePermissions({ "board.read": "tenant", "board.write": "tenant", "board.manage": "tenant" }, false);
+  store.setBoardTransport(transport);
+  boardStore.reset();
+  try {
+    await boardStore.open();
+    expect(boardStore.liveStatus()).toBe("offline");
+    const ids = [...boardStore.queueIds()];
+    expect(ids.length).toBeGreaterThan(0);
+    boardStore.reconnect();
+    expect(transport.streams.length).toBe(2);
+    await waitFor(() => boardStore.liveStatus() === "live", "offline reconnect");
+    expect(boardStore.queueIds()).toEqual(ids);
+  } finally {
+    boardStore.reset();
+    store.setBoardTransport(null);
+  }
+});
+
+test("board：uint64 ref 比较与插入不使用 Number 精度", () => {
+  const high = "9007199254740993";
+  const low = "9007199254740992";
+  expect(compareBoardRef(high, low)).toBe(1);
+  expect(compareBoardRef(low, high)).toBe(-1);
+  expect(compareBoardRef("18446744073709551615", high)).toBe(1);
+  expect(insertQueueId([high], low)).toEqual([low, high]);
 });
 
 test("board store：无 board.manage 时 sync/automation 直接给权限面，不发请求", async () => {

@@ -222,3 +222,46 @@ test("board store: hidden advances but does not show activity; duplicate/out-of-
     boardStore.reset();
   }
 });
+
+test("board SSE: 401/403/404 stop with offline and never schedule a retry", async () => {
+  for (const status of [401, 403, 404]) {
+    let calls = 0;
+    const states: string[] = [];
+    const fetchImpl = (async () => {
+      calls += 1;
+      return { ok: false, status, headers: { get: () => null }, body: null };
+    }) as unknown as FetchLike;
+    const http = new KeelHttp("", fetchImpl);
+    const stop = http.boardStream({ onFrame: () => {}, onState: (state) => states.push(state) });
+    await waitFor(() => states.includes("offline"), `offline ${status}`);
+    await sleep(50);
+    stop();
+    expect(calls).toBe(1);
+    expect(states).not.toContain("reconnecting");
+  }
+});
+
+test("board SSE: a stopped in-flight fetch cannot report live", async () => {
+  const pending: { release: ((value: unknown) => void) | null } = { release: null };
+  const fetchImpl = (async () =>
+    await new Promise((resolve) => {
+      pending.release = resolve;
+    })) as unknown as FetchLike;
+  const http = new KeelHttp("", fetchImpl);
+  const states: string[] = [];
+  const stop = http.boardStream({ onFrame: () => {}, onState: (state) => states.push(state) });
+  stop();
+  pending.release?.({
+    ok: true,
+    status: 200,
+    headers: { get: () => null },
+    body: {
+      getReader: () => ({
+        read: async () => ({ done: true, value: undefined }),
+        releaseLock: () => {},
+      }),
+    },
+  });
+  await sleep(60);
+  expect(states).not.toContain("live");
+});

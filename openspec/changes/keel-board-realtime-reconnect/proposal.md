@@ -33,9 +33,15 @@ backoff. The client must expose that mechanism instead of a manual reload.
   is available while offline or while a backoff retry is pending.
 - **Catch-up without duplicates or losses.** A reconnect that reaches `live`
   replays events after the cursor and reconciles the first page under the
-  current query. The queue page's cursor is monotonic (an older page read can
-  never lower it), and the existing cursor/seen gates de-duplicate at-least-once
-  delivery.
+  current query. The page response is merged with, not substituted for, the
+  rows this tab already has: replay-inserted rows survive even when they are
+  newer than page 1, and already-loaded pagination is preserved. The queue
+  page's cursor is monotonic using exact uint64 decimal order (a stale page
+  read can never lower it), and the existing cursor/seen gates de-duplicate
+  at-least-once delivery.
+- **Task-thread stale recovery.** A cached thread whose read fails now offers
+  an in-page 「重试」 (`board-task-retry`) instead of pointing at the removed
+  refresh control.
 - **No polling fallback.** Removing the button does not introduce a timer or a
   hidden list read; the queue reads only on open, filter/pagination changes,
   writes and reconnect catch-up.

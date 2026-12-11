@@ -215,8 +215,8 @@ function BoardConnectionNotice() {
   const down = () => status() === "offline" || status() === "reconnecting";
   const copy = () =>
     status() === "offline"
-      ? "实时连接已断开。队列停在断开前的数据；请检查网络或登录状态后重连。"
-      : "实时连接已断开，正在自动重连；队列暂时停在断开前的数据。";
+      ? "实时连接已断开。当前页面停在断开前的数据；请检查网络或登录状态后重连。"
+      : "实时连接已断开，正在重连；当前页面暂时停在断开前的数据。";
   return (
     <If when={down()}>
       <View style={{ paddingBottom: space.sm }}>
@@ -1244,11 +1244,9 @@ function BoardContent() {
   const refresh = () => {
     if (view() === "sync") void boardStore.loadSync();
     else if (view() === "automation") void boardStore.loadAutomation();
-    else if (taskId()) void boardStore.refreshThread();
-    else void boardStore.refresh();
   };
   const refreshing = () =>
-    boardStore.queueLoading() || boardStore.syncPhase() === "loading" || boardStore.automationPhase() === "loading";
+    boardStore.syncPhase() === "loading" || boardStore.automationPhase() === "loading";
   const title = () =>
     view() === "sync" ? "同步" : view() === "automation" ? "自动化" : taskId() ? `任务 #${taskId()}` : "任务队列";
   const purpose = () =>
@@ -1293,9 +1291,7 @@ function BoardContent() {
           refreshing={refreshing()}
         />
         <BoardNotice />
-        <If when={view() === "queue"}>
-          <BoardConnectionNotice />
-        </If>
+        <BoardConnectionNotice />
         <If when={view() === "queue" && taskId() !== null}>
           <BoardTaskPage
             taskId={taskId()!}

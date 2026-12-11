@@ -407,7 +407,7 @@ function TaskActions(props: { taskId: string; task: BoardTaskView; onOpenTask: (
           testID="board-stale-write-lock"
           tone="warning"
           icon="refresh"
-          text="实时更新中断：写操作暂不可用，先刷新任务再继续。"
+          text="实时更新中断：写操作暂不可用；先在任务页重试读取再继续。"
         />
       </If>
       <If
@@ -679,7 +679,25 @@ export function BoardTaskPage(props: { taskId: string; onBack: () => void; onOpe
       </If>
       <If when={!loading() && root() !== undefined}>
         <If when={stale()}>
-          <StateNote testID="board-task-stale" tone="warning" icon="refresh" text="显示的是上次读取的内容；正在重试实时更新。" />
+          <StateNote
+            testID="board-task-stale"
+            tone="warning"
+            icon="refresh"
+            text="显示的是上次读取的内容；实时更新已中断，可以重试读取任务。"
+          >
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm, paddingTop: space.xs }}>
+              <Button
+                testID="board-task-retry"
+                variant="outline"
+                size="sm"
+                icon="refresh"
+                label="重试"
+                accessibilityLabel="重试读取任务"
+                onPress={() => void boardStore.refreshThread()}
+                style={touchStyle()}
+              />
+            </View>
+          </StateNote>
         </If>
         <If
           when={isMobile()}

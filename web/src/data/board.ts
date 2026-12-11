@@ -396,16 +396,31 @@ export function visibleQueue(cache: BoardCache, ids: string[], query: BoardQuery
   return rows;
 }
 
+/** Compare board refs as unsigned decimal strings. Board refs are uint64 and
+ * exceed Number's 53-bit exact range, so Number() ordering can tie distinct
+ * ids; length-then-lexicographic is the exact decimal order. Non-decimal ids
+ * fall back to string order. */
+export function compareBoardRef(left: string, right: string): number {
+  if (left === right) return 0;
+  const a = left.trim();
+  const b = right.trim();
+  const decimal = /^\d+$/;
+  if (decimal.test(a) && decimal.test(b)) {
+    const na = a.replace(/^0+(?=\d)/, "");
+    const nb = b.replace(/^0+(?=\d)/, "");
+    if (na.length !== nb.length) return na.length < nb.length ? -1 : 1;
+    return na === nb ? 0 : na < nb ? -1 : 1;
+  }
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /** Insert a live root in root-id order (the queue's fixed order). */
 export function insertQueueId(ids: string[], id: string): string[] {
   if (ids.includes(id)) return ids;
-  const value = Number(id);
-  if (!Number.isFinite(value)) return [...ids, id];
   const next = [...ids];
   let at = next.length;
   for (let index = 0; index < next.length; index += 1) {
-    const candidate = Number(next[index]);
-    if (Number.isFinite(candidate) && candidate > value) {
+    if (compareBoardRef(next[index], id) > 0) {
       at = index;
       break;
     }
@@ -1515,6 +1530,26 @@ class BoardStoreImpl {
     await this.loadQueue(false);
   }
 
+  /** Reconcile a catch-up page with the rows this tab already has. The page is
+   * authoritative for its own ids; loaded later pages and rows inserted by a
+   * concurrent SSE replay are kept when they still match the current query.
+   * A page reset must never erase a replay-inserted task (issue #185 P1) or
+   * collapse already-loaded pagination (P2). */
+  private reconcileQueueIds(pageIds: string[]): string[] {
+    const cache = this.cache();
+    const query = this.query();
+    const now = this.clock();
+    const inPage = new Set(pageIds);
+    const matches = (id: string): boolean => {
+      const row = queueRowOf(cache, id);
+      return row !== undefined && matchesBoardQuery(cache, row, query, now);
+    };
+    const extras = this.queueIds().filter((id) => !inPage.has(id) && matches(id));
+    let merged = [...pageIds];
+    for (const id of extras) merged = insertQueueId(merged, id);
+    return merged;
+  }
+
   private async loadQueue(reset: boolean): Promise<void> {
     const api = this.api();
     if (!api) return;
@@ -1551,14 +1586,16 @@ class BoardStoreImpl {
       this.cache.set(cache);
       const ids = page.tasks.map((summary) => summary.message.id);
       if (reset) {
-        this.queueIds.set(ids);
+        const merged = this.reconcileQueueIds(ids);
+        this.queueIds.set(merged);
+        this.totalLoaded.set(merged.length);
       } else {
         const existing = this.queueIds();
         const merged = [...existing];
         for (const id of ids) if (!merged.includes(id)) merged.push(id);
         this.queueIds.set(merged);
+        this.totalLoaded.set(merged.length);
       }
-      this.totalLoaded.set((reset ? 0 : this.totalLoaded()) + ids.length);
       // An archive page from a board that has no `archived` field can never
       // satisfy the filter; stop paging instead of walking the whole queue.
       const archiveUnsupported =
@@ -2354,9 +2391,7 @@ class BoardStoreImpl {
       this.liveCursor.set(cursor);
       return;
     }
-    const next = Number(cursor);
-    const now = Number(current);
-    if (!Number.isFinite(next) || !Number.isFinite(now) || next > now) this.liveCursor.set(cursor);
+    if (compareBoardRef(cursor, current) > 0) this.liveCursor.set(cursor);
   }
 
   private connectStream(manual = false): void {
@@ -2398,9 +2433,8 @@ class BoardStoreImpl {
 
   private mergeFrame(frame: { id: string; event: BoardEventView | null }): void {
     if (this.seen.has(frame.id)) return;
-    const cursor = Number(frame.id);
-    const current = Number(this.liveCursor());
-    if (Number.isFinite(cursor) && Number.isFinite(current) && cursor <= current) return;
+    const current = this.liveCursor();
+    if (current && compareBoardRef(frame.id, current) <= 0) return;
     this.seen.add(frame.id);
     this.liveCursor.set(frame.id);
     if (!frame.event) {

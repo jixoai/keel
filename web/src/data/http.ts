@@ -3178,6 +3178,9 @@ export class KeelHttp implements SettingsApi, BoardApi {
           this.url(`/v1/board/events${params.length ? `?${params.join("&")}` : ""}`),
           { headers, signal: controller.signal },
         );
+        // A stop/reconnect can land while the fetch is in flight. The old
+        // stream must not report live over the new one.
+        if (stopped) return;
         if (!response.ok) {
           if (response.status === 404 || response.status === 403 || response.status === 401) {
             stopped = true;
@@ -3199,6 +3202,7 @@ export class KeelHttp implements SettingsApi, BoardApi {
         try {
           for (;;) {
             const { done, value } = await reader.read();
+            if (stopped) break;
             if (done) break;
             buffer += decoder.decode(value, { stream: true });
             buffer = buffer.replace(/\r\n/g, "\n");
