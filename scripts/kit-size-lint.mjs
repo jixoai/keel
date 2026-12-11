@@ -340,6 +340,10 @@ function surfaces(webDir) {
  * because it writes a non-zero `borderRadius` in its own style object, and it
  * carries the curve when that same object (or a spread into it) supplies
  * `borderCurve`. Comments are stripped first, so a doc line cannot satisfy it. */
+/** The corner-radius property names, from the generated vocabulary: every
+ * member of SIZE_KIND whose kind is `radius`. */
+const CORNER_PROPERTY = new RegExp(`\\b(${Object.keys(SIZE_KIND).filter((name) => SIZE_KIND[name] === "radius").sort((a, b) => b.length - a.length).join("|")})\\s*:\\s*([^,}]+)`, "g");
+
 function scanRounded(webDir) {
   const violations = [];
   const roots = [path.join(webDir, "src", "ui", "kit"), path.join(webDir, "src", "screens"), path.join(webDir, "App.tsx")];
@@ -354,7 +358,10 @@ function scanRounded(webDir) {
     const display = path.relative(path.dirname(webDir), file);
     const { text } = tokenize(fs.readFileSync(file, "utf8"));
     const { spans } = braceSpans(text);
-    for (const match of text.matchAll(/\b(borderRadius|borderTopLeftRadius|borderTopRightRadius|borderBottomLeftRadius|borderBottomRightRadius)\s*:\s*([^,}]+)/g)) {
+    // The radius names are derived from SIZE_KIND (kind === "radius"), not
+    // hand-listed: the logical four (`borderTopStartRadius`,
+    // `borderBottomEndRadius`, …) are the same contract as the physical four.
+    for (const match of text.matchAll(CORNER_PROPERTY)) {
       const value = match[2].trim();
       // A zero radius is a square corner and has no curve to ease; a pill is
       // circular by definition. Both are outside the contract; every other
@@ -480,28 +487,71 @@ function stripCommentsAndStrings(source) {
  * report lines) and its code text (comments and string/template contents
  * blanked, offsets and line breaks preserved). Every rule reads `text`, never
  * a line: a newline can then not hide a value, a comparison or an attribute. */
-/** Computed keys whose name is a literal (`["height"]:`, `['width']:`,
- * ``[`gap`]:``) are the same property as `height:`. They are normalised to
- * `  height  :` — the name placed where it was, every bracket/quote blanked —
- * so the byte length and every offset stay identical and the size scan sees
- * the real property. A computed key with an expression (`[k]:`) stays dynamic
- * and is not a name the lint can judge. */
-const COMPUTED_KEY = /\[\s*(?:"([A-Za-z_$][\w$]*)"|'([A-Za-z_$][\w$]*)'|`([A-Za-z_$][\w$]*)`)\s*\]\s*:/g;
-function normalizeComputedKeys(source) {
-  return source.replace(COMPUTED_KEY, (whole, double, single, template) => {
-    const name = double ?? single ?? template;
-    const at = whole.indexOf(name);
-    const chars = [...whole].map(() => " ");
-    for (let i = 0; i < name.length; i++) chars[at + i] = name[i];
-    // Keep the property's colon where it was: `["height"]:` becomes
-    // `  height  :` — same byte length, same offsets, a real property.
-    chars[whole.length - 1] = ":";
-    return chars.join("");
+/** Property-name spellings that are the same property as `name:`, folded to a
+ * plain name *before* any rule runs. Every replacement keeps the region's byte
+ * length (the name sits where it was, padding before the colon), so offsets
+ * and line numbers stay true.
+ *
+ *   1. computed keys with a literal name — `["height"]:`, `['width']:`,
+ *      ``[`gap`]:``;
+ *   2. quoted keys — `"height":`, `'width':`;
+ *   3. identifiers written with unicode escapes — `ma\u0072ginStart:`.
+ *
+ * A computed key whose expression is not a literal (`[k]:`), or a name that
+ * decodes to something not identifier-like, stays as written: the lint cannot
+ * judge a name it cannot see.
+ */
+const NAME_CHARS = "[A-Za-z_$][\\w$]*";
+const COMPUTED_KEY = new RegExp(`\\[\\s*(["'\`])(${NAME_CHARS})\\1\\s*\\]\\s*:`, "g");
+const QUOTED_KEY = new RegExp(`(["'])(${NAME_CHARS})\\1:`, "g");
+const ESCAPED_NAME = /\\u(?:([0-9a-fA-F]{4})|\\{([0-9a-fA-F]+)\\})/g;
+
+/** Fold one match to `name` + padding, keeping its total length and its colon
+ * at the same offset. */
+function foldName(whole, name, colon) {
+  const chars = [...whole].map(() => " ");
+  for (let i = 0; i < name.length && i < whole.length - 1; i++) chars[i] = name[i];
+  chars[chars.length - 1] = colon;
+  return chars.join("");
+}
+
+/** Decode a `\uXXXX` escape sequence to the character it names. */
+function decodeEscape(whole, four, braced) {
+  const code = four ?? braced;
+  const point = Number.parseInt(code, 16);
+  const ch = String.fromCodePoint(point);
+  // A decoded non-identifier character cannot be a property name; leave the
+  // source as written (the gate must not invent a name).
+  return /^[\w$]$/.test(ch) ? ch : whole;
+}
+
+/** Every property-name spelling folded to `name:`, offsets preserved. */
+function normalizePropertyNames(source) {
+  let text = source.replace(COMPUTED_KEY, (whole, quote, name) => foldName(whole, name, ":"));
+  // A quoted key only counts in key position: right after `{` or `,`.
+  text = text.replace(QUOTED_KEY, (whole, quote, name, offset, full) => {
+    let before = offset - 1;
+    while (before >= 0 && /\s/.test(full[before])) before--;
+    if (before < 0 || !(full[before] === "{" || full[before] === ",")) return whole;
+    return foldName(whole, name, ":");
+  });
+  // An identifier carrying escapes (`ma\u0072ginStart:`) is the same property
+  // once decoded. Only a token that sits in key position (after `{`/`,`) and is
+  // followed by a colon is a name; the rewritten token keeps its length and
+  // its colon offset.
+  return text.replace(/([A-Za-z_$][\w$]*(?:\\u(?:[0-9a-fA-F]{4}|\{[0-9a-fA-F]+\})[\w$]*)+)\s*:/g, (whole, token, offset, full) => {
+    let before = offset - 1;
+    while (before >= 0 && /\s/.test(full[before])) before--;
+    if (before >= 0 && full[before] !== "{" && full[before] !== ",") return whole;
+    const colon = whole.lastIndexOf(":");
+    const decoded = token.replace(ESCAPED_NAME, (seq, four, braced) => decodeEscape(seq, four, braced));
+    if (decoded === token || !new RegExp(`^${NAME_CHARS}$`).test(decoded)) return whole;
+    return foldName(token + colon, decoded, ":");
   });
 }
 
 function tokenize(source) {
-  const normalized = normalizeComputedKeys(source);
+  const normalized = normalizePropertyNames(source);
   return { source, lines: source.split("\n"), text: stripCommentsAndStrings(normalized) };
 }
 
@@ -837,6 +887,13 @@ function runSelfTest() {
   for (const property of Object.keys(SIZE_KIND)) {
     if (!new RegExp(`\\b${property}\\b`).test(SIZE_PROPERTIES.join(" "))) vocabularyProblems.push(`scan: ${property} is in SIZE_KIND but not scanned`);
   }
+  //    Corner radii: every radius member of SIZE_KIND must be in the corner
+  //    scan's name list, so a logical radius (`borderTopStartRadius`) cannot
+  //    fall outside the curve contract.
+  for (const property of Object.keys(SIZE_KIND)) {
+    if (SIZE_KIND[property] === "radius" && !CORNER_PROPERTY.test(`${property}: 8`)) vocabularyProblems.push(`corner: ${property} is a radius but the corner scan does not name it`);
+    CORNER_PROPERTY.lastIndex = 0;
+  }
   if (vocabularyProblems.length > 0) throw new Error(`vocabulary: ${vocabularyProblems.join("; ")}`);
 
   // 8. The adversarial matrix: every rule gets a multiline variant and an
@@ -865,6 +922,11 @@ function runSelfTest() {
     ["one-off-dimension", "computed", `export const A = <View style={{ ["height"]: 760 }} />;`, "height: 760"],
     ["one-off-dimension", "inset", `export const A = <View style={{ inset: 8 }} />;`, "inset: 8"],
     ["one-off-dimension", "start", `export const A = <View style={{ start: 40 }} />;`, "start: 40"],
+    ["one-off-dimension", "quoted-key", `export const A = <View style={{ "height": 760 }} />;`, "height: 760"],
+    ["off-ladder-gap", "quoted-key", `export const A = <View style={{ 'marginStart': 24 }} />;`, "marginStart: 24"],
+    ["off-ladder-gap", "escaped-name", "export const A = <View style={{ ma" + "\\" + "u0072ginStart: 24 }} />;", "marginStart: 24"],
+    ["rounded-without-curve", "logical-radius", `export const A = <View style={{ borderTopStartRadius: radius.md }} />;`, "borderRadius without borderCurve"],
+    ["rounded-without-curve", "logical-radius-end", `export const A = <View style={{ borderBottomEndRadius: radius.lg }} />;`, "borderRadius without borderCurve"],
   ];
   const matrixProblems = [];
   for (const [rule, variant, fixture, expected] of MATRIX) {
