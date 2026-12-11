@@ -51,7 +51,7 @@ setup-nsh resolved: nsh 0.9.0 (24aaed6)          # generate NSH typings
 「action + exact v0.9.0 + 缓存 + 无手写 PATH」这条链路；**不证明** `components: web`。
 后者见第 3 节。
 
-## 3. 本地演练（补 #182 CI 未覆盖的 `components: web` 路径）
+## 3. 本地演练（`components: web` 的脚本语义；该输入属 follow-up，不在本 change 契约内）
 
 用被 pin 的 action 自己的 `resolve.sh` / `install.sh`，在模拟 runner 环境里跑
 （`RUNNER_TOOL_CACHE` / `RUNNER_TEMP` / `GITHUB_OUTPUT` / `GITHUB_PATH` 均按 composite 的约定）：
