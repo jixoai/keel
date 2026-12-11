@@ -856,6 +856,10 @@ class KeelStore {
    * transcript's largest line box (34px) is exercised — the top veil's height
    * bound (issue #124 P2). Development transport only. */
   private headingFixtures = false;
+  /** `?fixture=1&longTitles=1`: sessions whose derived titles sit at the
+   * server's 60-rune limit, so the command palette's one-line row is exercised
+   * against the real title shape (issue #186). Development transport only. */
+  private longTitleFixtures = false;
   /** Add-flow test/evidence knobs for the development fixture: a delayed
    * credential write and one chosen settings save that answers 409. They do not
    * exist in a product launch (the fixture is only constructed in a dev
@@ -927,6 +931,7 @@ class KeelStore {
       const stress = Number(host.params?.stress ?? 0);
       this.stressMessages = Number.isFinite(stress) && stress > 0 ? Math.floor(stress) : 0;
       this.headingFixtures = host.params?.headings === true;
+      this.longTitleFixtures = host.params?.longTitles === true;
       const credentialDelay = Number(host.params?.fixtureCredentialDelayMs ?? 0);
       this.fixtureCredentialDelayMs =
         Number.isFinite(credentialDelay) && credentialDelay > 0 ? Math.floor(credentialDelay) : 0;
@@ -948,6 +953,7 @@ class KeelStore {
     const stress = Number(params.get("stress") ?? 0);
     this.stressMessages = Number.isFinite(stress) && stress > 0 ? Math.floor(stress) : 0;
     this.headingFixtures = params.get("headings") === "1";
+    this.longTitleFixtures = params.get("longTitles") === "1";
     const credentialDelay = Number(params.get("fixtureCredentialDelayMs") ?? 0);
     this.fixtureCredentialDelayMs =
       Number.isFinite(credentialDelay) && credentialDelay > 0 ? Math.floor(credentialDelay) : 0;
@@ -1005,6 +1011,7 @@ class KeelStore {
             missingCredentialSource: this.fixtureMissingCredentialSource,
           },
           this.headingFixtures,
+          this.longTitleFixtures,
         );
       }
       this.http = null;

@@ -18,6 +18,16 @@
 // colour, and every size it names is a token (`scripts/kit-imports.mjs` gates
 // the consumer surface).
 //
+// The card's own chrome is one surface: the search bar sits flush at the top
+// edge (the Dialog's inter-slot gap is cleared, since a palette has no header),
+// the input is transparent inside the bar, and the list keeps a token inset
+// above the rounded bottom. Rows are the kit's one-line command rows — a long
+// session title ellipsizes instead of wrapping under its neighbour (issue
+// #186). The states stay the kit's: idle (every group), typing (the native
+// filter), results, empty (the query matches nothing), and the command
+// catalog's loading/error faces in the 命令 group; the search suffix carries
+// the catalog read's spinner.
+//
 // The search field takes the keyboard focus on open (`autoFocus`): the kit's
 // `Command` forwards it to the native command, whose own `Input` focuses the
 // field once shown, so Mod+K opens a palette that is typed into directly.
@@ -33,7 +43,7 @@
 // (a prop or an nsh change), which this screen cannot do.
 import { cleanup, effect, keymap, openUrl, platform, signal, View, windowSize } from "nsh";
 import type { CommandItem } from "../ui/kit";
-import { Command, Dialog, Empty, EmptyDescription, EmptyTitle, space } from "../ui/kit";
+import { Command, Dialog, Empty, EmptyDescription, EmptyMedia, EmptyTitle, Spinner, space } from "../ui/kit";
 import { store } from "../data/store";
 import { can } from "../data/permissions";
 import { commandAvailabilityText, commandNeedsForm, commandUsesFreeText } from "../data/commands";
@@ -329,9 +339,10 @@ export function CommandPalette(props: {
       size="lg"
       // A palette is its search field: no title row and no close button. The
       // card's own padding would inset the search bar from the surface; the
-      // content fills it instead (the Command below is the card's body).
+      // content fills it instead (the Command below is the card's body), and
+      // the header/body gap is cleared so the bar meets the card's top edge.
       showClose={false}
-      style={{ padding: 0, margin: "auto" }}
+      style={{ padding: 0, margin: "auto", gap: 0 }}
       accessibilityLabel="命令面板"
       testID="command-palette"
     >
@@ -352,12 +363,23 @@ export function CommandPalette(props: {
         placeholder="搜索会话、命令、模型、设置或插件…"
         accessibilityLabel="命令面板"
         searchAccessibilityLabel="搜索命令"
+        // The command catalog is the one read this palette performs; while it
+        // lands the suffix shows its spinner and the list reports busy. The
+        // session rows are local, so they stay readable throughout.
+        loading={store.commandCatalogLoading()}
+        searchSuffix={
+          <If when={store.commandCatalogLoading()}>
+            <Spinner accessibilityLabel="正在读取命令目录" testID="command-palette-loading" />
+          </If>
+        }
         maxHeight={listCap()}
         // The kit's own empty slot, in the kit's empty-state vocabulary: an
         // empty query lists everything, so this is only a query that matches
-        // nothing.
+        // nothing. The card's own inset is the compact one — the palette is a
+        // popup, not a page's empty body.
         empty={
-          <Empty accessibilityLabel="没有匹配的命令">
+          <Empty accessibilityLabel="没有匹配的命令" testID="command-palette-empty" style={{ padding: space.xl }}>
+            <EmptyMedia icon="search" />
             <EmptyTitle label="没有匹配的命令" />
             <EmptyDescription label="换个关键词试试：会话、命令、模型、设置、插件。" />
           </Empty>
