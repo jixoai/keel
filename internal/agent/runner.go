@@ -435,7 +435,12 @@ func (r *Runner) toolsForRun(surface RunSurface, sessionID string) (*agenttool.T
 		}
 	}
 	out := agenttool.NewToolRegistry()
+	seen := make(map[string]bool, len(selected))
 	for _, tool := range selected {
+		if seen[tool.Name()] {
+			continue
+		}
+		seen[tool.Name()] = true
 		if err := out.Register(tool); err != nil {
 			return nil, fmt.Errorf("agent: agent binding tool surface: %w", err)
 		}

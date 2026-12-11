@@ -197,3 +197,22 @@ func findToolNamed(tools []agentcore.AgentTool, name string) agentcore.AgentTool
 	}
 	return nil
 }
+
+func TestToolsForRunDoesNotDuplicateTeamDelegationPrimitive(t *testing.T) {
+	host := agenttool.NewToolRegistry()
+	if err := host.Register(staticTool{name: SpawnToolName}); err != nil {
+		t.Fatal(err)
+	}
+	r := &Runner{Logger: discardLog(), Tools: host}
+	registry, err := r.toolsForRun(RunSurface{
+		AgentID:  "captain",
+		TeamMode: true,
+		ToolIDs:  map[string]bool{SpawnToolName: true},
+	}, "session-team")
+	if err != nil {
+		t.Fatalf("toolsForRun: %v", err)
+	}
+	if _, ok := registry.Get(SpawnToolName); !ok {
+		t.Fatal("the team delegation primitive is missing")
+	}
+}
