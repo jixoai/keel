@@ -58,7 +58,8 @@ volcengine、openrouter、siliconflow、ollama、lmstudio），另接受
 - 固定方盒 + 占位 glyph 先行：图片加载完成前、加载失败时、未知 provider 时都占
   同一个盒子，不产生布局位移。
 - 加载失败进入会话级失败集合，渲染中性占位（不会出现破图图标）。
-- `colorScheme()` 选择明/暗资产；TUI 目标不绘制图片，组件返回 `null`，不留下空格。
+- `colorScheme()` 选择明/暗资产；TUI 目标不绘制图片：有命名 `terminalFallback`
+  的面继续画原 lucide 图标，未命名的面返回 `null`，不留下空格。
 - 中性占位统一为一个 `color.muted` 圆角方块 + `layers` 线性 glyph，绝不伪造品牌。
 
 ### 4. 证据与文档
