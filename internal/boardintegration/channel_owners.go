@@ -410,6 +410,26 @@ func (c *ChannelOwners) LoadOwnerSet(ctx context.Context, tenant string, channel
 	return &ChannelOwnerSet{paths: paths, byPath: byPath}, nil
 }
 
+// newChannelOwnerSet builds a resolver over relation tuples read inside a
+// guarded delete transaction. paths is the channel followed by its ancestors.
+func newChannelOwnerSet(paths []string, relations []store.ResourceRelation) *ChannelOwnerSet {
+	byPath := make(map[string][]store.ResourceRelation, len(paths))
+	for _, relation := range relations {
+		byPath[relation.ResourceID] = append(byPath[relation.ResourceID], relation)
+	}
+	return &ChannelOwnerSet{paths: paths, byPath: byPath}
+}
+
+// Ancestors returns the channel's parent paths, most specific first. It is what
+// the guarded delete passes to the store so the post-delete read covers the
+// same inheritance chain as Owners.
+func (set *ChannelOwnerSet) Ancestors() []string {
+	if set == nil || len(set.paths) < 2 {
+		return nil
+	}
+	return append([]string(nil), set.paths[1:]...)
+}
+
 // Owners returns the effective owner set: for every subject, the nearest path
 // where it holds any relation decides its relation. A direct viewer/editor
 // therefore narrows an owner tuple on a parent instead of inheriting it, and
@@ -537,6 +557,44 @@ func (c *ChannelOwners) RevokeOwner(ctx context.Context, tenant string, channel 
 	}
 	if err := c.Store.DeleteResourceRelation(ctx, tenantID, BoardChannelResourceType, channel,
 		store.RelationOwner, store.RelationSubjectAccount, accountID.String()); err != nil {
+		return err
+	}
+	if c.Audit != nil {
+		if auditErr := c.Audit.AuditRelation(ctx, tenantID, actorID, "revoke", BoardChannelResourceType, channel, store.RelationOwner, store.RelationSubjectAccount, accountID.String()); auditErr != nil {
+			c.Logger.Warn("board channel owner revoke is unaudited", "channel", channel, "err", auditErr)
+		}
+	}
+	return nil
+}
+
+// RevokeOwnerGuarded removes one account's owner relation inside one store
+// transaction that re-reads the channel + ancestor owner set after the delete.
+// keep decides whether the remaining set still satisfies the last-owner
+// invariant; a false result rolls the delete back with
+// store.ErrRelationGuardRejected. The audit row is written only after commit.
+func (c *ChannelOwners) RevokeOwnerGuarded(ctx context.Context, tenant string, channel string, accountID uuid.UUID, actorID uuid.UUID, ancestorIDs []string, keep func([]store.ResourceRelation) (bool, error)) error {
+	if c == nil || c.Store == nil {
+		return errors.New("boardintegration: channel owners are not wired")
+	}
+	tenantID, err := uuid.Parse(strings.TrimSpace(tenant))
+	if err != nil || tenantID == uuid.Nil {
+		return errors.New("boardintegration: invalid tenant for channel owner")
+	}
+	channel = strings.Trim(strings.TrimSpace(channel), "/")
+	if err := protocol.ValidateChannel(channel); err != nil {
+		return err
+	}
+	if accountID == uuid.Nil {
+		return errors.New("boardintegration: channel owner account is required")
+	}
+	if actorID == uuid.Nil {
+		actorID = accountID
+	}
+	if err := c.Store.DeleteResourceRelationGuarded(ctx, store.ResourceRelation{
+		TenantID: tenantID, ResourceType: BoardChannelResourceType, ResourceID: channel,
+		Relation: store.RelationOwner, SubjectType: store.RelationSubjectAccount,
+		SubjectID: accountID.String(), CreatedBy: actorID,
+	}, ancestorIDs, keep); err != nil {
 		return err
 	}
 	if c.Audit != nil {

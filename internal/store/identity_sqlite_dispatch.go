@@ -117,6 +117,7 @@ type sqliteIdentityStore interface {
 	// ReBAC-lite relations (relations.go), including the board adoption path.
 	putResourceRelation(context.Context, ResourceRelation) (bool, error)
 	deleteResourceRelation(context.Context, uuid.UUID, string, string, string, string, string) error
+	deleteResourceRelationGuarded(context.Context, ResourceRelation, []string, func([]ResourceRelation) (bool, error)) error
 	putResourceRelationIfOrphan(context.Context, ResourceRelation, []string) (bool, error)
 	hasResourceRelation(context.Context, uuid.UUID, string, string, string, string, string) (bool, error)
 	listResourceRelations(context.Context, uuid.UUID, string, string, int) ([]ResourceRelation, error)

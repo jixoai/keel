@@ -10,12 +10,18 @@ package store
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+// ErrRelationGuardRejected means a guarded relation delete rolled back: the
+// keeper callback found the post-delete relation set no longer satisfies its
+// invariant (the board last-owner guard uses this).
+var ErrRelationGuardRejected = errors.New("store: guarded relation delete rejected")
 
 // Relation vocabulary (L3). There is no deny and no recursive rewrite.
 const (
@@ -119,6 +125,93 @@ func (s *Store) DeleteResourceRelation(ctx context.Context, tenantID uuid.UUID, 
 		return identityWriteError("delete resource relation", err)
 	}
 	return identityRowsResult("delete resource relation", tag.RowsAffected())
+}
+
+// DeleteResourceRelationGuarded removes one exact tuple atomically and lets the
+// caller veto the result against the resource's remaining relation set.
+//
+// PostgreSQL holds a transaction-scoped advisory lock keyed by
+// (tenant, resource_type, resource_id) for the whole delete + re-read, so two
+// concurrent removals on one channel serialize. SQLite takes the tenant's
+// BEGIN IMMEDIATE writer slot. After the delete, every remaining tuple of the
+// resource and ancestorIDs is read inside the same transaction and passed to
+// keep. When keep returns false (or an error) the delete rolls back and
+// ErrRelationGuardRejected is returned; ErrNotFound means the exact tuple was
+// absent. keep MUST be pure: on SQLite it runs while the tenant write slot is
+// held, so it must not call back into Store.
+func (s *Store) DeleteResourceRelationGuarded(ctx context.Context, relation ResourceRelation, ancestorIDs []string, keep func([]ResourceRelation) (bool, error)) error {
+	if s.identity != nil {
+		return s.identity.deleteResourceRelationGuarded(ctx, relation, ancestorIDs, keep)
+	}
+	relation.ResourceType = strings.TrimSpace(relation.ResourceType)
+	relation.ResourceID = strings.TrimSpace(relation.ResourceID)
+	relation.Relation = strings.TrimSpace(relation.Relation)
+	relation.SubjectType = strings.TrimSpace(relation.SubjectType)
+	relation.SubjectID = strings.TrimSpace(relation.SubjectID)
+	if err := validateResourceRelation(relation); err != nil {
+		return err
+	}
+	if keep == nil {
+		return errors.New("store: guarded relation delete needs a keeper")
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return identityWriteError("begin guarded relation delete", err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	lockKey := relation.TenantID.String() + "|" + relation.ResourceType + "|" + relation.ResourceID
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, lockKey); err != nil {
+		return identityWriteError("lock guarded relation delete", err)
+	}
+	tag, err := tx.Exec(ctx,
+		`DELETE FROM resource_relations
+		  WHERE tenant_id = $1 AND resource_type = $2 AND resource_id = $3
+		    AND relation = $4 AND subject_type = $5 AND subject_id = $6`,
+		relation.TenantID, relation.ResourceType, relation.ResourceID,
+		relation.Relation, relation.SubjectType, relation.SubjectID)
+	if err != nil {
+		return identityWriteError("delete guarded relation", err)
+	}
+	if err := identityRowsResult("delete guarded relation", tag.RowsAffected()); err != nil {
+		return err
+	}
+	ids := normalizedIDs(append([]string{relation.ResourceID}, ancestorIDs...))
+	rows, err := tx.Query(ctx,
+		`SELECT tenant_id, resource_type, resource_id, relation, subject_type,
+		        subject_id, created_by, created_at
+		   FROM resource_relations
+		  WHERE tenant_id = $1 AND resource_type = $2 AND resource_id = ANY($3)
+		  ORDER BY resource_id, relation, subject_type, subject_id
+		  LIMIT $4`, relation.TenantID, relation.ResourceType, ids, maxBatchRelationRows+1)
+	if err != nil {
+		return identityWriteError("read guarded relation set", err)
+	}
+	defer rows.Close()
+	remaining := make([]ResourceRelation, 0, 8)
+	for rows.Next() {
+		row, scanErr := scanResourceRelationRow(rows)
+		if scanErr != nil {
+			return identityWriteError("scan guarded relation set", scanErr)
+		}
+		remaining = append(remaining, row)
+		if len(remaining) > maxBatchRelationRows {
+			return errors.New("store: guarded relation set fan-in exceeds bound")
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return identityWriteError("read guarded relation set", err)
+	}
+	ok, err := keep(remaining)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrRelationGuardRejected
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return identityWriteError("commit guarded relation delete", err)
+	}
+	return nil
 }
 
 // PutResourceRelationIfOrphan writes one relation only when the resource, every

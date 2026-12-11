@@ -20,7 +20,13 @@
 - [x] 2.4 Effective owner means active principal: disabled accounts are omitted
       from the view/guard and their direct grant is cleanup-removable.
 - [x] 2.5 A per-request owner directory memoizes account/group/team-bot reads;
-      the channel list no longer re-reads one owner per channel.
+      the channel list no longer re-reads one owner per channel. Relation reads
+      remain one bounded read per channel (documented).
+- [x] 2.6 Owner removal is atomic in the store: PostgreSQL advisory xact lock
+      per (tenant, channel), SQLite `BEGIN IMMEDIATE`; delete + re-read +
+      rollback with 400 `last_owner` (#204).
+- [x] 2.7 Effective group/team-bot owners require a group member / non-empty
+      roster; empty subjects are omitted and cannot hold the guard.
 
 ## 3. Web
 
@@ -38,24 +44,31 @@
       resolution, explicit viewer narrowing, cross-tenant isolation.
 - [x] 4.2 Group-owned `superagent`: two group rows, group member writes,
       removing the sole account owner beside groups succeeds, 404 for a
-      non-owner member, tenant isolation; a team-bot owner is listed read-only.
+      non-owner member, tenant isolation; a staffed team-bot owner is listed
+      read-only and an empty roster is not effective.
 - [x] 4.3 Disabled owner: omitted from the effective view, does not hold the
       guard, direct cleanup removable, re-enable restores effectiveness.
 - [x] 4.4 Duplicate direct+inherited grant: `canRemove` true and removal keeps
       the inherited row.
-- [x] 4.5 Lite HTTP acceptance (`TestLiteBoardActionsHTTP`, SQLite) covers the
-      child inheritance and guard journey; PG create helpers wait for the
-      post-response owner grant.
-- [x] 4.6 Web data tests: inherited fixture rows, direct add/remove while
+- [x] 4.5 Empty group: omitted from the view and cannot hold the guard; adding
+      a member makes it effective.
+- [x] 4.6 Concurrent removals: 50 iterations in PG and 20 in the SQLite lite
+      server, each exactly one 200 + one 400 `last_owner` and one owner left.
+- [x] 4.7 Lite HTTP acceptance (`TestLiteBoardActionsHTTP`, SQLite) covers the
+      child inheritance, guard and concurrent-removal journey; PG create
+      helpers wait for the post-response owner grant.
+- [x] 4.8 Web data tests: inherited fixture rows, direct add/remove while
       inherited remains, duplicate removal, group row parser.
-- [x] 4.7 TUI: inherited `work/production` and group-owned `superagent` sheets.
+- [x] 4.9 TUI: inherited `work/production` and group-owned `superagent` sheets.
 
 ## 5. Evidence and gates
 
 - [x] 5.1 API transcript for parent/child/grandchild with `inheritedFrom`,
       guard responses, no secrets (`evidence/api/transcript.txt`).
 - [x] 5.2 UI owner sheets at 1440 and 390 for inherited and group-owned
-      channels (`evidence/ui/shots/`, generated `evidence/ui/index.html`).
+      channels (`evidence/ui/shots/`, generated `evidence/ui/index.html`);
+      group shots use the fixture transport, group behavior is covered against
+      the real PG store/ACL (split stated in the report).
 - [x] 5.3 `go test ./internal/boardintegration -count=1`,
       `go test ./cmd/keel -run TestLiteBoardActionsHTTP -count=1`,
       targeted web data/TUI tests, `nsh check`, kit lints,

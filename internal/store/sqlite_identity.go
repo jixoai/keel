@@ -2973,6 +2973,73 @@ func (b *sqliteBackend) deleteResourceRelation(ctx context.Context, tenantID uui
 	})
 }
 
+func (b *sqliteBackend) deleteResourceRelationGuarded(ctx context.Context, relation ResourceRelation, ancestorIDs []string, keep func([]ResourceRelation) (bool, error)) error {
+	relation.ResourceType = strings.TrimSpace(relation.ResourceType)
+	relation.ResourceID = strings.TrimSpace(relation.ResourceID)
+	relation.Relation = strings.TrimSpace(relation.Relation)
+	relation.SubjectType = strings.TrimSpace(relation.SubjectType)
+	relation.SubjectID = strings.TrimSpace(relation.SubjectID)
+	if err := validateResourceRelation(relation); err != nil {
+		return err
+	}
+	if keep == nil {
+		return fmt.Errorf("store: guarded relation delete needs a keeper")
+	}
+	ids := normalizedIDs(append([]string{relation.ResourceID}, ancestorIDs...))
+	return b.withTenantWriteTx(ctx, relation.TenantID, func(tx storage.Tx) error {
+		tag, err := tx.Exec(ctx,
+			`DELETE FROM resource_relations
+			  WHERE tenant_id = ?1 AND resource_type = ?2 AND resource_id = ?3
+			    AND relation = ?4 AND subject_type = ?5 AND subject_id = ?6`,
+			relation.TenantID.String(), relation.ResourceType, relation.ResourceID,
+			relation.Relation, relation.SubjectType, relation.SubjectID)
+		if err != nil {
+			return identityWriteError("delete guarded relation", err)
+		}
+		if err := identityRowsResult("delete guarded relation", tag.RowsAffected()); err != nil {
+			return err
+		}
+		args := []any{relation.TenantID.String(), relation.ResourceType}
+		placeholders := make([]string, 0, len(ids))
+		for _, id := range ids {
+			args = append(args, id)
+			placeholders = append(placeholders, fmt.Sprintf("?%d", len(args)))
+		}
+		args = append(args, maxBatchRelationRows+1)
+		rows, err := tx.Query(ctx,
+			`SELECT `+resourceRelationColumns+` FROM resource_relations
+			  WHERE tenant_id = ?1 AND resource_type = ?2 AND resource_id IN (`+strings.Join(placeholders, ",")+`)
+			  ORDER BY resource_id, relation, subject_type, subject_id
+			  LIMIT ?`+fmt.Sprint(len(args)), args...)
+		if err != nil {
+			return identityWriteError("read guarded relation set", err)
+		}
+		defer rows.Close()
+		remaining := make([]ResourceRelation, 0, 8)
+		for rows.Next() {
+			row, scanErr := scanResourceRelationSQLite(rows)
+			if scanErr != nil {
+				return identityWriteError("scan guarded relation set", scanErr)
+			}
+			remaining = append(remaining, row)
+			if len(remaining) > maxBatchRelationRows {
+				return fmt.Errorf("store: guarded relation set fan-in exceeds bound")
+			}
+		}
+		if err := rows.Err(); err != nil {
+			return identityWriteError("read guarded relation set", err)
+		}
+		ok, err := keep(remaining)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return ErrRelationGuardRejected
+		}
+		return nil
+	})
+}
+
 func (b *sqliteBackend) putResourceRelationIfOrphan(ctx context.Context, relation ResourceRelation, ancestorIDs []string) (bool, error) {
 	relation.ResourceType = strings.TrimSpace(relation.ResourceType)
 	relation.ResourceID = strings.TrimSpace(relation.ResourceID)

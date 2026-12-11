@@ -8,10 +8,13 @@ package boardintegration
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/access"
@@ -237,6 +240,14 @@ func TestChannelAdminGroupOwnersAreEffective(t *testing.T) {
 		env.relationSubject(env.tenant, "superagent", keelstore.RelationOwner,
 			keelstore.RelationSubjectGroup, groupID.String(), env.alice.record.ID)
 	}
+	// Both groups need a member to be effective owners; an empty group is
+	// covered separately below.
+	if _, err := env.st.AddPermissionGroupMember(ctx, env.tenant, tenantAdmin, env.bob.record.ID, env.alice.record.ID); err != nil {
+		t.Fatalf("add bob to tenant-admin: %v", err)
+	}
+	if _, err := env.st.AddPermissionGroupMember(ctx, env.tenant, botOperator, env.carol.record.ID, env.alice.record.ID); err != nil {
+		t.Fatalf("add carol to bot-operator: %v", err)
+	}
 	// Leave the channel group-owned only: the writer path does not grant a
 	// creator account, exactly like the superagent projection.
 	dropDirectOwner(t, env, env.tenant, "superagent", env.alice.record.ID.String())
@@ -262,9 +273,6 @@ func TestChannelAdminGroupOwnersAreEffective(t *testing.T) {
 	}
 
 	// A group member still writes; the authorizer resolves the group relation.
-	if _, err := env.st.AddPermissionGroupMember(ctx, env.tenant, tenantAdmin, env.bob.record.ID, env.alice.record.ID); err != nil {
-		t.Fatalf("add bob to tenant-admin: %v", err)
-	}
 	resp := env.do(t, server, http.MethodPost, "/v1/board/tasks", "bob", map[string]any{
 		"channel": "superagent", "text": "group owner can post",
 	})
@@ -309,7 +317,7 @@ func TestChannelAdminGroupOwnersAreEffective(t *testing.T) {
 }
 
 // TestChannelAdminTeamBotOwnerIsListedReadOnly covers the third subject type:
-// a team-bot owner is an effective, read-only management row.
+// a team-bot owner is effective only when its roster has at least one member.
 func TestChannelAdminTeamBotOwnerIsListedReadOnly(t *testing.T) {
 	env := newTestEnv(t, nil)
 	server := env.server()
@@ -327,6 +335,16 @@ func TestChannelAdminTeamBotOwnerIsListedReadOnly(t *testing.T) {
 		keelstore.RelationSubjectTeamBot, "night-audit", env.alice.record.ID)
 	dropDirectOwner(t, env, env.tenant, "crew", env.alice.record.ID.String())
 
+	// An empty roster authorizes no principal, so it is not effective.
+	if owners := manageOwners(t, env, server, "alice", "crew"); len(owners) != 0 {
+		t.Fatalf("empty team-bot owners = %+v, want none", owners)
+	}
+	if _, err := env.st.UpdateTeamBot(ctx, keelstore.TeamBotRecord{
+		TenantID: env.tenant, ID: "night-audit", Name: "Night Audit", Mission: "Close the day.",
+		Roster: json.RawMessage(`[{"botId":"night"}]`), Revision: 2, ContentHash: "evidence-2",
+	}, 1); err != nil {
+		t.Fatalf("give team bot a roster: %v", err)
+	}
 	owners := manageOwners(t, env, server, "alice", "crew")
 	if len(owners) != 1 {
 		t.Fatalf("team-bot-owned channel owners = %+v, want one row", owners)
@@ -335,6 +353,152 @@ func TestChannelAdminTeamBotOwnerIsListedReadOnly(t *testing.T) {
 	if row.DisplayName != "Night Audit" || row.CanRemove {
 		t.Fatalf("team bot row = %+v, want read-only Night Audit", row)
 	}
+}
+
+// TestChannelAdminEmptyGroupDoesNotHoldGuard pins the group half of the
+// active-principal rule: an empty group authorizes nobody, so it is omitted
+// from the owner view and cannot keep the last account owner above the guard.
+func TestChannelAdminEmptyGroupDoesNotHoldGuard(t *testing.T) {
+	env := newTestEnv(t, nil)
+	server := env.server()
+	ctx := context.Background()
+
+	env.ensureChannel(t, server, "group-empty")
+	env.waitChannelOwner(t, "group-empty", env.alice)
+	groupID := access.BuiltinGroupID(env.tenant, "auditor")
+	env.relationSubject(env.tenant, "group-empty", keelstore.RelationOwner,
+		keelstore.RelationSubjectGroup, groupID.String(), env.alice.record.ID)
+
+	owners := manageOwners(t, env, server, "alice", "group-empty")
+	if len(owners) != 1 || owners[0].AccountID != env.alice.record.ID.String() {
+		t.Fatalf("owners with an empty group = %+v, want alice only", owners)
+	}
+	resp := env.do(t, server, http.MethodPost, "/v1/board/channels/manage/owners", "alice", map[string]any{
+		"path": "group-empty", "accountId": env.alice.record.ID.String(), "action": "remove",
+	})
+	if resp.status != http.StatusBadRequest || !strings.Contains(string(resp.body), "last_owner") {
+		t.Fatalf("remove last owner beside an empty group = %d %s, want 400 last_owner", resp.status, resp.body)
+	}
+
+	if _, err := env.st.AddPermissionGroupMember(ctx, env.tenant, groupID, env.bob.record.ID, env.alice.record.ID); err != nil {
+		t.Fatalf("add bob to auditor: %v", err)
+	}
+	owners = manageOwners(t, env, server, "alice", "group-empty")
+	if len(owners) != 2 {
+		t.Fatalf("owners with a staffed group = %+v, want alice + group", owners)
+	}
+	if got := ownerBySubject(t, owners, keelstore.RelationSubjectGroup, groupID.String()); got.CanRemove {
+		t.Fatalf("group owner is removable: %+v", got)
+	}
+	resp = env.do(t, server, http.MethodPost, "/v1/board/channels/manage/owners", "alice", map[string]any{
+		"path": "group-empty", "accountId": env.alice.record.ID.String(), "action": "remove",
+	})
+	if resp.status != http.StatusOK {
+		t.Fatalf("remove alice beside a staffed group = %d %s", resp.status, resp.body)
+	}
+}
+
+// TestChannelAdminConcurrentOwnerRemoval is the #204 regression: two removals
+// of different direct owners must serialize on the store's per-channel guard.
+// Exactly one succeeds, one returns 400 last_owner, and one owner remains.
+func TestChannelAdminConcurrentOwnerRemoval(t *testing.T) {
+	env := newTestEnv(t, nil)
+	server := env.server()
+
+	env.ensureChannel(t, server, "race")
+	env.waitChannelOwner(t, "race", env.alice)
+	for _, owner := range []kAccount{env.bob, env.carol} {
+		resp := env.do(t, server, http.MethodPost, "/v1/board/channels/manage/owners", "alice", map[string]any{
+			"path": "race", "accountId": owner.record.ID.String(), "action": "add",
+		})
+		if resp.status != http.StatusOK {
+			t.Fatalf("seed owner %s = %d %s", owner.record.ID, resp.status, resp.body)
+		}
+	}
+	resp := env.do(t, server, http.MethodPost, "/v1/board/channels/manage/owners", "alice", map[string]any{
+		"path": "race", "accountId": env.alice.record.ID.String(), "action": "remove",
+	})
+	if resp.status != http.StatusOK {
+		t.Fatalf("drop creator owner = %d %s", resp.status, resp.body)
+	}
+	if got := len(manageOwners(t, env, server, "alice", "race")); got != 2 {
+		t.Fatalf("seed owners = %d, want bob + carol", got)
+	}
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	removeOwner := func(accountID string) (int, []byte, error) {
+		body := strings.NewReader(`{"path":"race","accountId":"` + accountID + `","action":"remove"}`)
+		request, err := http.NewRequest(http.MethodPost, server.URL+"/v1/board/channels/manage/owners", body)
+		if err != nil {
+			return 0, nil, err
+		}
+		request.Header.Set("content-type", "application/json")
+		request.Header.Set("X-Test-Who", "alice")
+		response, err := client.Do(request)
+		if err != nil {
+			return 0, nil, err
+		}
+		defer response.Body.Close()
+		payload, err := io.ReadAll(response.Body)
+		return response.StatusCode, payload, err
+	}
+
+	const iterations = 50
+	for iteration := 0; iteration < iterations; iteration++ {
+		for _, owner := range []kAccount{env.bob, env.carol} {
+			resp := env.do(t, server, http.MethodPost, "/v1/board/channels/manage/owners", "alice", map[string]any{
+				"path": "race", "accountId": owner.record.ID.String(), "action": "add",
+			})
+			if resp.status != http.StatusOK {
+				t.Fatalf("iteration %d: restore owner %s = %d %s", iteration, owner.record.ID, resp.status, resp.body)
+			}
+		}
+		if got := len(manageOwners(t, env, server, "alice", "race")); got != 2 {
+			t.Fatalf("iteration %d: owners before race = %d, want 2", iteration, got)
+		}
+		type result struct {
+			status int
+			body   []byte
+			err    error
+		}
+		results := make(chan result, 2)
+		start := make(chan struct{})
+		var wait sync.WaitGroup
+		for _, accountID := range []string{env.bob.record.ID.String(), env.carol.record.ID.String()} {
+			wait.Add(1)
+			go func(id string) {
+				defer wait.Done()
+				<-start
+				status, payload, err := removeOwner(id)
+				results <- result{status: status, body: payload, err: err}
+			}(accountID)
+		}
+		close(start)
+		wait.Wait()
+		close(results)
+		success, lastOwner := 0, 0
+		for outcome := range results {
+			if outcome.err != nil {
+				t.Fatalf("iteration %d: remove request: %v", iteration, outcome.err)
+			}
+			switch outcome.status {
+			case http.StatusOK:
+				success++
+			case http.StatusBadRequest:
+				if strings.Contains(string(outcome.body), "last_owner") {
+					lastOwner++
+				}
+			}
+		}
+		if success != 1 || lastOwner != 1 {
+			t.Fatalf("iteration %d: statuses success=%d last_owner=%d, want 1/1", iteration, success, lastOwner)
+		}
+		owners := manageOwners(t, env, server, "alice", "race")
+		if len(owners) != 1 {
+			t.Fatalf("iteration %d: owners after race = %+v, want exactly one", iteration, owners)
+		}
+	}
+	t.Logf("concurrent removals: %d iterations, each exactly one 200 + one 400 last_owner, one owner remained", iterations)
 }
 
 // TestChannelAdminDisabledOwnerIsNotEffective pins the active-principal

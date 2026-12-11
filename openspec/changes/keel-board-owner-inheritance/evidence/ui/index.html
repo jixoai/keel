@@ -12,11 +12,11 @@
   pre { background: #fff; border: 1px solid #d9dde4; border-radius: 8px; padding: 16px; overflow: auto; font-size: 12px; }
 </style>
 <h1>频道所有者继承与系统授权 — UI evidence</h1>
-<div class="meta">Issue #203 · generated 2026-12-11T17:00:27.637Z · fixture transport, no server data</div>
+<div class="meta">Issue #203 · generated 2026-12-11T17:45:03.626Z · inherited/group sheets use the fixture transport; group backend behavior is covered by the PostgreSQL integration and real superagent ACL tests (the HTTP owner route edits accounts only).</div>
 <h2>Owner sheets: work/production inherits work; superagent is group-owned</h2>
 <figure>
   <img src="shots/owner-group-superagent-1440x900.png" alt="owner-group-superagent-1440x900.png">
-  <figcaption>owner-group-superagent-1440x900.png · 1440×900 · 126668 bytes</figcaption>
+  <figcaption>owner-group-superagent-1440x900.png · 1440×900 · 126611 bytes</figcaption>
 </figure>
 <figure>
   <img src="shots/owner-group-superagent-390x844.png" alt="owner-group-superagent-390x844.png">
@@ -24,11 +24,11 @@
 </figure>
 <figure>
   <img src="shots/owner-inherited-1440x900.png" alt="owner-inherited-1440x900.png">
-  <figcaption>owner-inherited-1440x900.png · 1440×900 · 125323 bytes</figcaption>
+  <figcaption>owner-inherited-1440x900.png · 1440×900 · 125268 bytes</figcaption>
 </figure>
 <figure>
   <img src="shots/owner-inherited-390x844.png" alt="owner-inherited-390x844.png">
-  <figcaption>owner-inherited-390x844.png · 390×844 · 59444 bytes</figcaption>
+  <figcaption>owner-inherited-390x844.png · 390×844 · 59450 bytes</figcaption>
 </figure>
 <h2>API transcript</h2>
 <pre># Issue #203 owner inheritance API transcript
@@ -932,5 +932,20 @@ HTTP 200
     }
   ]
 }
+</pre>
+<h2>Concurrent removal regression (#204)</h2>
+<pre>== PostgreSQL boardintegration concurrent removal ==
+=== RUN   TestChannelAdminConcurrentOwnerRemoval
+    channel_owner_inheritance_pg_test.go:501: concurrent removals: 50 iterations, each exactly one 200 + one 400 last_owner, one owner remained
+--- PASS: TestChannelAdminConcurrentOwnerRemoval (0.74s)
+PASS
+ok  	github.com/jixoai/keel/internal/boardintegration	1.255s
+
+== SQLite lite server concurrent removal ==
+=== RUN   TestLiteBoardActionsHTTP
+    serve_lite_board_actions_e2e_test.go:335: SQLite concurrent removals: 20 iterations, each exactly one 200 + one 400 last_owner, one owner remained
+--- PASS: TestLiteBoardActionsHTTP (5.29s)
+PASS
+ok  	github.com/jixoai/keel/cmd/keel	6.041s
 </pre>
 </html>

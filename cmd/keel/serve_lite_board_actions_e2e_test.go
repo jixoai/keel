@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -256,6 +257,82 @@ func TestLiteBoardActionsHTTP(t *testing.T) {
 	if status != http.StatusBadRequest || !strings.Contains(string(payload), "last_owner") {
 		t.Fatalf("remove sole effective child owner = %d %s", status, payload)
 	}
+
+	// #204: two removals race on the SQLite store. The guarded delete is one
+	// BEGIN IMMEDIATE transaction; exactly one succeeds, one gets last_owner,
+	// and one owner remains. Repeat to make the race deterministic.
+	if status, payload := post("/v1/board/channels", `{"path":"race"}`); status != http.StatusCreated {
+		t.Fatalf("create race channel = %d %s", status, payload)
+	}
+	raceRemove := func(accountID string) (int, []byte, error) {
+		request, err := http.NewRequest(http.MethodPost, base+"/v1/board/channels/manage/owners",
+			strings.NewReader(`{"path":"race","accountId":"`+accountID+`","action":"remove"}`))
+		if err != nil {
+			return 0, nil, err
+		}
+		request.Header.Set("content-type", "application/json")
+		response, err := client.Do(request)
+		if err != nil {
+			return 0, nil, err
+		}
+		defer response.Body.Close()
+		raw, err := io.ReadAll(response.Body)
+		return response.StatusCode, raw, err
+	}
+	const raceIterations = 20
+	for iteration := 0; iteration < raceIterations; iteration++ {
+		for _, accountID := range []string{me.Account.ID, second.Account.AccountID} {
+			status, payload := post("/v1/board/channels/manage/owners",
+				`{"path":"race","accountId":"`+accountID+`","action":"add"}`)
+			if status != http.StatusOK {
+				t.Fatalf("race iteration %d: restore owner = %d %s", iteration, status, payload)
+			}
+		}
+		if got := len(ownersOf("race")); got != 2 {
+			t.Fatalf("race iteration %d: owners before = %d, want 2", iteration, got)
+		}
+		type result struct {
+			status int
+			body   []byte
+			err    error
+		}
+		results := make(chan result, 2)
+		start := make(chan struct{})
+		var wait sync.WaitGroup
+		for _, accountID := range []string{me.Account.ID, second.Account.AccountID} {
+			wait.Add(1)
+			go func(id string) {
+				defer wait.Done()
+				<-start
+				status, body, err := raceRemove(id)
+				results <- result{status: status, body: body, err: err}
+			}(accountID)
+		}
+		close(start)
+		wait.Wait()
+		close(results)
+		success, lastOwner := 0, 0
+		for outcome := range results {
+			if outcome.err != nil {
+				t.Fatalf("race iteration %d: %v", iteration, outcome.err)
+			}
+			switch outcome.status {
+			case http.StatusOK:
+				success++
+			case http.StatusBadRequest:
+				if strings.Contains(string(outcome.body), "last_owner") {
+					lastOwner++
+				}
+			}
+		}
+		if success != 1 || lastOwner != 1 {
+			t.Fatalf("race iteration %d: success=%d last_owner=%d, want 1/1", iteration, success, lastOwner)
+		}
+		if got := len(ownersOf("race")); got != 1 {
+			t.Fatalf("race iteration %d: owners after = %d, want 1", iteration, got)
+		}
+	}
+	t.Logf("SQLite concurrent removals: %d iterations, each exactly one 200 + one 400 last_owner, one owner remained", raceIterations)
 
 	// Sync starts off on a fresh tenant. The panel must receive the explicit
 	// sync_disabled code (not a bare 404 that reads as "task not found").
