@@ -13,6 +13,10 @@
 //   denied           no board.read and no task.read -> 404 page
 //   legacy           task.read only -> migration page
 //   reader           board.read only -> queue, no sync/automation tabs
+//   stream-disconnect     live, then reconnecting until the 「重连」 action
+//   stream-auto-recover   live, reconnecting, then live again on its own
+//   stream-offline        offline (401/403/404-shaped), then live on 重连
+//   task-stale            a cached task whose thread refresh fails once
 //   sync-reader      board.read only, deep link to /board/sync -> 403 page
 //   sync-error       manage, sync reads answer 500
 //   automation-error manage, automation reads answer 500
@@ -128,6 +132,69 @@ function stripMoves(api: BoardApi): BoardApi {
 function transport(): BoardApi {
   const base = new FixtureBoard();
   const name = scenario();
+  if (name === "stream-disconnect") {
+    // The first feed reports live, then drops to the reconnect ladder. The
+    // queue's own 「重连」 calls boardStream again; the second feed recovers.
+    let starts = 0;
+    base.boardStream = (opts) => {
+      starts += 1;
+      if (starts === 1) {
+        opts.onState("live", 0);
+        const timer = setTimeout(() => opts.onState("reconnecting", 1), 300);
+        return () => {
+          clearTimeout(timer);
+          opts.onState("closed", 0);
+        };
+      }
+      opts.onState("live", 0);
+      return () => opts.onState("closed", 0);
+    };
+    return base;
+  }
+  if (name === "stream-auto-recover") {
+    // The transport's own backoff reaches live again; no button press.
+    base.boardStream = (opts) => {
+      opts.onState("live", 0);
+      const drop = setTimeout(() => opts.onState("reconnecting", 1), 300);
+      const recover = setTimeout(() => opts.onState("live", 1), 2500);
+      return () => {
+        clearTimeout(drop);
+        clearTimeout(recover);
+        opts.onState("closed", 0);
+      };
+    };
+    return base;
+  }
+  if (name === "stream-offline") {
+    // The transport's offline branch (401/403/404) stops retrying; only the
+    // explicit reconnect reopens it.
+    let starts = 0;
+    base.boardStream = (opts) => {
+      starts += 1;
+      if (starts === 1) {
+        opts.onState("offline", 1);
+        return () => opts.onState("closed", 0);
+      }
+      opts.onState("live", 0);
+      return () => opts.onState("closed", 0);
+    };
+    return base;
+  }
+  if (name === "task-stale") {
+    let reads = 0;
+    const thread = base.boardThread.bind(base);
+    base.boardThread = async (id, after, limit) => {
+      reads += 1;
+      if (reads === 2) throw failure(500, "线程读取失败", "internal", "req-thread-stale");
+      const view = await thread(id, after, limit);
+      if (reads === 1) {
+        // A later read fails while the cached root is still on screen.
+        setTimeout(() => void boardStore.refreshThread(), 100);
+      }
+      return view;
+    };
+    return base;
+  }
   if (name === "reader" || name === "sync-reader") return readOnly(base);
   if (name === "no-moves") return stripMoves(base);
   if (name === "loading") {
@@ -394,6 +461,7 @@ function Harness() {
     else if (scenario().startsWith("sync-")) store.openBoard("sync");
     else if (scenario().startsWith("automation-")) store.openBoard("automation");
     else if (scenario() === "task-loading" || scenario() === "task-error") store.openBoard("queue", "999");
+    else if (scenario() === "task-stale") store.openBoard("queue", typeof params.task === "string" ? params.task : "809");
     else if (scenario() === "gone") store.openGone();
     else store.openBoard("queue", taskId, search);
     if (scenario().startsWith("channel-manage")) {

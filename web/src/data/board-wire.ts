@@ -1047,6 +1047,24 @@ export function mergeMessage(cache: BoardCache, message: BoardMessageView): Boar
   return next;
 }
 
+/** Compare board refs as unsigned decimal strings. Board refs are uint64 and
+ * exceed Number's 53-bit exact range, so Number() ordering can tie distinct
+ * ids; length-then-lexicographic is the exact decimal order. Non-decimal ids
+ * fall back to string order. Shared by the store and the HTTP stream cursor. */
+export function compareBoardRef(left: string, right: string): number {
+  if (left === right) return 0;
+  const a = left.trim();
+  const b = right.trim();
+  const decimal = /^\d+$/;
+  if (decimal.test(a) && decimal.test(b)) {
+    const na = a.replace(/^0+(?=\d)/, "");
+    const nb = b.replace(/^0+(?=\d)/, "");
+    if (na.length !== nb.length) return na.length < nb.length ? -1 : 1;
+    return na === nb ? 0 : na < nb ? -1 : 1;
+  }
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /** Merge a thread read: the root and its replies replace the cached thread. */
 export function mergeThread(cache: BoardCache, view: BoardThreadView): BoardCache {
   let next = mergeMessage(cache, view.message);

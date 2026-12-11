@@ -184,7 +184,7 @@ function LiveBadge() {
         : status() === "reconnecting"
           ? "重连中"
           : status() === "offline"
-            ? "离线"
+            ? "已断开"
             : "未连接";
   const variant = () =>
     status() === "live" ? "success" : status() === "offline" ? "destructive" : status() === "reconnecting" ? "warning" : "info";
@@ -196,8 +196,51 @@ function LastEventText() {
   const at = () => boardStore.lastEventAt();
   return (
     <Text testID="board-last-event" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-      {at() ? `最后更新 ${boardClock(at())}` : boardStore.liveStatus() === "live" ? "等待事件" : "显示的是已加载的数据"}
+      {at()
+        ? `最后更新 ${boardClock(at())}`
+        : boardStore.liveStatus() === "live"
+          ? "等待事件"
+          : boardStore.liveStatus() === "connecting"
+            ? "正在连接实时更新"
+            : "显示的是断开前加载的数据"}
     </Text>
+  );
+}
+
+/** The realtime queue's own connection face. While the stream is offline or
+ * retrying, the rows are explicitly pre-disconnect data and the only action is
+ * reopening the stream — never a list refresh or a polling fallback. */
+function BoardConnectionNotice() {
+  const status = () => boardStore.liveStatus();
+  const down = () => status() === "offline" || status() === "reconnecting";
+  const copy = () =>
+    status() === "offline"
+      ? "实时连接已断开。当前页面停在断开前的数据；请检查网络或登录状态后重连。"
+      : "实时连接已断开，正在重连；当前页面暂时停在断开前的数据。";
+  return (
+    <If when={down()}>
+      <View style={{ paddingBottom: space.sm }}>
+        <StateNote
+          testID="board-connection"
+          tone={status() === "offline" ? "warning" : "info"}
+          icon={status() === "offline" ? "wifi-off" : "refresh"}
+          text={copy()}
+        >
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm, paddingTop: space.xs }}>
+            <Button
+              testID="board-reconnect"
+              variant="outline"
+              size="sm"
+              icon="refresh"
+              label="重连"
+              accessibilityLabel="重连实时更新"
+              onPress={() => boardStore.reconnect()}
+              style={touchStyle()}
+            />
+          </View>
+        </StateNote>
+      </View>
+    </If>
   );
 }
 
@@ -333,17 +376,19 @@ function BoardHeader(props: {
           <If when={!isMobile()}>
             <LastEventText />
           </If>
-          <Button
-            testID="board-refresh"
-            variant="ghost"
-            size="sm"
-            icon="refresh"
-            label="刷新"
-            loading={props.refreshing}
-            accessibilityLabel="刷新任务面"
-            onPress={props.onRefresh}
-            style={touchStyle()}
-          />
+          <If when={props.view !== "queue"}>
+            <Button
+              testID="board-refresh"
+              variant="ghost"
+              size="sm"
+              icon="refresh"
+              label="刷新"
+              loading={props.refreshing}
+              accessibilityLabel="刷新任务面"
+              onPress={props.onRefresh}
+              style={touchStyle()}
+            />
+          </If>
           <If when={props.view === "queue" && !props.taskId && canWrite()}>
             <Button
               testID="board-new-task"
@@ -1199,11 +1244,9 @@ function BoardContent() {
   const refresh = () => {
     if (view() === "sync") void boardStore.loadSync();
     else if (view() === "automation") void boardStore.loadAutomation();
-    else if (taskId()) void boardStore.refreshThread();
-    else void boardStore.refresh();
   };
   const refreshing = () =>
-    boardStore.queueLoading() || boardStore.syncPhase() === "loading" || boardStore.automationPhase() === "loading";
+    boardStore.syncPhase() === "loading" || boardStore.automationPhase() === "loading";
   const title = () =>
     view() === "sync" ? "同步" : view() === "automation" ? "自动化" : taskId() ? `任务 #${taskId()}` : "任务队列";
   const purpose = () =>
@@ -1248,6 +1291,7 @@ function BoardContent() {
           refreshing={refreshing()}
         />
         <BoardNotice />
+        <BoardConnectionNotice />
         <If when={view() === "queue" && taskId() !== null}>
           <BoardTaskPage
             taskId={taskId()!}

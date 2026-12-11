@@ -132,6 +132,7 @@ import type {
   BoardWatcherView,
 } from "./board-wire";
 import {
+  compareBoardRef,
   parseActorsPage,
   parseChannelAdminPage,
   parseChannelAdminView,
@@ -3178,6 +3179,9 @@ export class KeelHttp implements SettingsApi, BoardApi {
           this.url(`/v1/board/events${params.length ? `?${params.join("&")}` : ""}`),
           { headers, signal: controller.signal },
         );
+        // A stop/reconnect can land while the fetch is in flight. The old
+        // stream must not report live over the new one.
+        if (stopped) return;
         if (!response.ok) {
           if (response.status === 404 || response.status === 403 || response.status === 401) {
             stopped = true;
@@ -3199,6 +3203,7 @@ export class KeelHttp implements SettingsApi, BoardApi {
         try {
           for (;;) {
             const { done, value } = await reader.read();
+            if (stopped) break;
             if (done) break;
             buffer += decoder.decode(value, { stream: true });
             buffer = buffer.replace(/\r\n/g, "\n");
@@ -3224,9 +3229,9 @@ export class KeelHttp implements SettingsApi, BoardApi {
                 // hidden event.
                 const parsed = parseStreamFrame(id, data.join("\n"));
                 if (parsed) {
-                  const seq = Number(parsed.id);
-                  const current = Number(cursor);
-                  if (!Number.isFinite(seq) || !Number.isFinite(current) || seq > current) cursor = parsed.id;
+                  // Board refs are uint64: Number() ties 9007199254740993
+                  // with ...992 and would leave Last-Event-ID behind.
+                  if (!cursor || compareBoardRef(parsed.id, cursor) > 0) cursor = parsed.id;
                   opts.onFrame(parsed);
                 }
               }

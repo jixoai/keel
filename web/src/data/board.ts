@@ -40,6 +40,7 @@ import type {
   BoardWatcherView,
 } from "./board-wire";
 import {
+  compareBoardRef,
   emptyBoardCache,
   mergeActors,
   mergeChannels,
@@ -51,6 +52,7 @@ import {
   parseThreadView,
   taskQueryParams,
 } from "./board-wire";
+export { compareBoardRef } from "./board-wire";
 import { KeelApiError } from "./http";
 import { can } from "./permissions";
 import { store } from "./store";
@@ -399,13 +401,10 @@ export function visibleQueue(cache: BoardCache, ids: string[], query: BoardQuery
 /** Insert a live root in root-id order (the queue's fixed order). */
 export function insertQueueId(ids: string[], id: string): string[] {
   if (ids.includes(id)) return ids;
-  const value = Number(id);
-  if (!Number.isFinite(value)) return [...ids, id];
   const next = [...ids];
   let at = next.length;
   for (let index = 0; index < next.length; index += 1) {
-    const candidate = Number(next[index]);
-    if (Number.isFinite(candidate) && candidate > value) {
+    if (compareBoardRef(next[index], id) > 0) {
       at = index;
       break;
     }
@@ -1396,6 +1395,20 @@ class BoardStoreImpl {
     this.connectStream();
   }
 
+  /** Reopen the feed now, keeping the cursor, query and cache. The queue's
+   * 「重连」 action calls this while offline or during a backoff wait; the
+   * transport still owns its own bounded retries. This is not a list refresh:
+   * the catch-up read happens only when the stream reaches `live`. */
+  reconnect(): void {
+    if (!this.opened) {
+      void this.open();
+      return;
+    }
+    this.closeStream?.();
+    this.closeStream = null;
+    this.connectStream(true);
+  }
+
   /** Stop the stream and ticker (leaving the route, or a test teardown). */
   close(): void {
     this.closeStream?.();
@@ -1501,6 +1514,26 @@ class BoardStoreImpl {
     await this.loadQueue(false);
   }
 
+  /** Reconcile a catch-up page with the rows this tab already has. The page is
+   * authoritative for its own ids; loaded later pages and rows inserted by a
+   * concurrent SSE replay are kept when they still match the current query.
+   * A page reset must never erase a replay-inserted task (issue #185 P1) or
+   * collapse already-loaded pagination (P2). */
+  private reconcileQueueIds(pageIds: string[]): string[] {
+    const cache = this.cache();
+    const query = this.query();
+    const now = this.clock();
+    const inPage = new Set(pageIds);
+    const matches = (id: string): boolean => {
+      const row = queueRowOf(cache, id);
+      return row !== undefined && matchesBoardQuery(cache, row, query, now);
+    };
+    const extras = this.queueIds().filter((id) => !inPage.has(id) && matches(id));
+    let merged = [...pageIds];
+    for (const id of extras) merged = insertQueueId(merged, id);
+    return merged;
+  }
+
   private async loadQueue(reset: boolean): Promise<void> {
     const api = this.api();
     if (!api) return;
@@ -1537,14 +1570,16 @@ class BoardStoreImpl {
       this.cache.set(cache);
       const ids = page.tasks.map((summary) => summary.message.id);
       if (reset) {
-        this.queueIds.set(ids);
+        const merged = this.reconcileQueueIds(ids);
+        this.queueIds.set(merged);
+        this.totalLoaded.set(merged.length);
       } else {
         const existing = this.queueIds();
         const merged = [...existing];
         for (const id of ids) if (!merged.includes(id)) merged.push(id);
         this.queueIds.set(merged);
+        this.totalLoaded.set(merged.length);
       }
-      this.totalLoaded.set((reset ? 0 : this.totalLoaded()) + ids.length);
       // An archive page from a board that has no `archived` field can never
       // satisfy the filter; stop paging instead of walking the whole queue.
       const archiveUnsupported =
@@ -1553,7 +1588,7 @@ class BoardStoreImpl {
         page.tasks.every((summary) => summary.message.task?.archived !== true);
       this.archiveUnsupported.set(archiveUnsupported);
       this.hasMore.set(!archiveUnsupported && ids.length >= PAGE_LIMIT);
-      if (page.cursor) this.liveCursor.set(page.cursor);
+      this.advanceLiveCursor(page.cursor);
       this.queueStale.set(false);
       if (reset) {
         this.phase.set("ready");
@@ -2331,7 +2366,19 @@ class BoardStoreImpl {
 
   // ---- stream -------------------------------------------------------------
 
-  private connectStream(): void {
+  /** Advance the replay cursor; a stale page read from a concurrent reconcile
+   * must never move `Last-Event-ID` backwards. */
+  private advanceLiveCursor(cursor: string | undefined): void {
+    if (!cursor) return;
+    const current = this.liveCursor();
+    if (!current) {
+      this.liveCursor.set(cursor);
+      return;
+    }
+    if (compareBoardRef(cursor, current) > 0) this.liveCursor.set(cursor);
+  }
+
+  private connectStream(manual = false): void {
     const api = this.api();
     if (!api) return;
     this.closeStream?.();
@@ -2342,9 +2389,12 @@ class BoardStoreImpl {
       query: queryToTaskQuery(this.query()),
       onState: (status, attempt) => {
         const was = this.liveStatus();
-        this.liveStatus.set(status);
+        // A manual reconnect starts a fresh transport attempt counter; keep
+        // the UI in 重连中 (not 连接中) until the first frame proves recovery.
+        const next = status === "connecting" && attempt === 0 && manual ? "reconnecting" : status;
+        this.liveStatus.set(next);
         this.liveAttempt.set(attempt);
-        if (status === "live" && (was === "reconnecting" || was === "offline")) {
+        if (next === "live" && (manual || was === "reconnecting" || was === "offline")) {
           this.flash("已恢复实时更新");
           void this.loadQueue(true);
           if (this.threadId()) void this.refreshThread();
@@ -2367,9 +2417,8 @@ class BoardStoreImpl {
 
   private mergeFrame(frame: { id: string; event: BoardEventView | null }): void {
     if (this.seen.has(frame.id)) return;
-    const cursor = Number(frame.id);
-    const current = Number(this.liveCursor());
-    if (Number.isFinite(cursor) && Number.isFinite(current) && cursor <= current) return;
+    const current = this.liveCursor();
+    if (current && compareBoardRef(frame.id, current) <= 0) return;
     this.seen.add(frame.id);
     this.liveCursor.set(frame.id);
     if (!frame.event) {
