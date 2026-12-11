@@ -2838,6 +2838,30 @@ func (b *sqliteBackend) permissionGroupMembership(ctx context.Context, tenantID,
 	return false, nil
 }
 
+func (b *sqliteBackend) permissionGroupHasEnabledMember(ctx context.Context, tenantID, groupID uuid.UUID) (bool, error) {
+	if tenantID == uuid.Nil || groupID == uuid.Nil {
+		return false, invalidIdentity("group enabled member", "tenant and group ids are required")
+	}
+	var enabled int64
+	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT EXISTS (
+			   SELECT 1
+			     FROM permission_groups g
+			     JOIN permission_group_members m
+			       ON m.tenant_id = g.tenant_id AND m.group_id = g.group_id
+			     JOIN accounts a
+			       ON a.tenant_id = m.tenant_id AND a.account_id = m.account_id
+			    WHERE g.tenant_id = ?1 AND g.group_id = ?2
+			      AND a.disabled_at IS NULL)`,
+			tenantID.String(), groupID.String()).Scan(&enabled)
+	})
+	if err != nil {
+		return false, identityReadError("group enabled member", err)
+	}
+	return enabled != 0, nil
+}
+
 func (b *sqliteBackend) upsertBuiltinPermissionGroup(ctx context.Context, tenantID, groupID uuid.UUID, name string) (PermissionGroupRecord, error) {
 	name = strings.TrimSpace(name)
 	if tenantID == uuid.Nil || groupID == uuid.Nil || name == "" {
@@ -2971,6 +2995,128 @@ func (b *sqliteBackend) deleteResourceRelation(ctx context.Context, tenantID uui
 		}
 		return identityRowsResult("delete resource relation", tag.RowsAffected())
 	})
+}
+
+func (b *sqliteBackend) deleteResourceRelationGuarded(ctx context.Context, relation ResourceRelation, ancestorIDs []string, keep func(RelationGuardReader, []ResourceRelation) (bool, error)) error {
+	relation.ResourceType = strings.TrimSpace(relation.ResourceType)
+	relation.ResourceID = strings.TrimSpace(relation.ResourceID)
+	relation.Relation = strings.TrimSpace(relation.Relation)
+	relation.SubjectType = strings.TrimSpace(relation.SubjectType)
+	relation.SubjectID = strings.TrimSpace(relation.SubjectID)
+	if err := validateResourceRelation(relation); err != nil {
+		return err
+	}
+	if keep == nil {
+		return fmt.Errorf("store: guarded relation delete needs a keeper")
+	}
+	ids := normalizedIDs(append([]string{relation.ResourceID}, ancestorIDs...))
+	return b.withTenantWriteTx(ctx, relation.TenantID, func(tx storage.Tx) error {
+		tag, err := tx.Exec(ctx,
+			`DELETE FROM resource_relations
+			  WHERE tenant_id = ?1 AND resource_type = ?2 AND resource_id = ?3
+			    AND relation = ?4 AND subject_type = ?5 AND subject_id = ?6`,
+			relation.TenantID.String(), relation.ResourceType, relation.ResourceID,
+			relation.Relation, relation.SubjectType, relation.SubjectID)
+		if err != nil {
+			return identityWriteError("delete guarded relation", err)
+		}
+		if err := identityRowsResult("delete guarded relation", tag.RowsAffected()); err != nil {
+			return err
+		}
+		args := []any{relation.TenantID.String(), relation.ResourceType}
+		placeholders := make([]string, 0, len(ids))
+		for _, id := range ids {
+			args = append(args, id)
+			placeholders = append(placeholders, fmt.Sprintf("?%d", len(args)))
+		}
+		args = append(args, maxBatchRelationRows+1)
+		rows, err := tx.Query(ctx,
+			`SELECT `+resourceRelationColumns+` FROM resource_relations
+			  WHERE tenant_id = ?1 AND resource_type = ?2 AND resource_id IN (`+strings.Join(placeholders, ",")+`)
+			  ORDER BY resource_id, relation, subject_type, subject_id
+			  LIMIT ?`+fmt.Sprint(len(args)), args...)
+		if err != nil {
+			return identityWriteError("read guarded relation set", err)
+		}
+		defer rows.Close()
+		remaining := make([]ResourceRelation, 0, 8)
+		for rows.Next() {
+			row, scanErr := scanResourceRelationSQLite(rows)
+			if scanErr != nil {
+				return identityWriteError("scan guarded relation set", scanErr)
+			}
+			remaining = append(remaining, row)
+			if len(remaining) > maxBatchRelationRows {
+				return fmt.Errorf("store: guarded relation set fan-in exceeds bound")
+			}
+		}
+		if err := rows.Err(); err != nil {
+			return identityWriteError("read guarded relation set", err)
+		}
+		ok, err := keep(sqliteRelationGuardReader{tx: tx}, remaining)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return ErrRelationGuardRejected
+		}
+		return nil
+	})
+}
+
+// sqliteRelationGuardReader reads identity state through the guarded-delete
+// transaction.
+type sqliteRelationGuardReader struct {
+	tx storage.Tx
+}
+
+func (r sqliteRelationGuardReader) Account(ctx context.Context, tenantID, accountID uuid.UUID) (AccountRecord, bool, error) {
+	record, err := scanAccountSQLite(r.tx.QueryRow(ctx,
+		`SELECT `+accountColumns+` FROM accounts WHERE tenant_id = ?1 AND account_id = ?2`,
+		tenantID.String(), accountID.String()))
+	if errors.Is(err, sql.ErrNoRows) {
+		return AccountRecord{}, false, nil
+	}
+	if err != nil {
+		return AccountRecord{}, false, identityReadError("guard account", err)
+	}
+	return record, true, nil
+}
+
+func (r sqliteRelationGuardReader) GroupHasEnabledMember(ctx context.Context, tenantID, groupID uuid.UUID) (bool, error) {
+	var enabled int64
+	if err := r.tx.QueryRow(ctx,
+		`SELECT EXISTS (
+		   SELECT 1
+		     FROM permission_groups g
+		     JOIN permission_group_members m
+		       ON m.tenant_id = g.tenant_id AND m.group_id = g.group_id
+		     JOIN accounts a
+		       ON a.tenant_id = m.tenant_id AND a.account_id = m.account_id
+		    WHERE g.tenant_id = ?1 AND g.group_id = ?2
+		      AND a.disabled_at IS NULL)`,
+		tenantID.String(), groupID.String()).Scan(&enabled); err != nil {
+		return false, identityReadError("guard group", err)
+	}
+	return enabled != 0, nil
+}
+
+func (r sqliteRelationGuardReader) TeamBotHasRoster(ctx context.Context, tenantID uuid.UUID, teamBotID string) (bool, error) {
+	var roster string
+	err := r.tx.QueryRow(ctx,
+		`SELECT roster FROM team_bots WHERE tenant_id = ?1 AND team_bot_id = ?2`,
+		tenantID.String(), teamBotID).Scan(&roster)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, identityReadError("guard team bot", err)
+	}
+	var entries []json.RawMessage
+	if err := json.Unmarshal([]byte(roster), &entries); err != nil {
+		return false, nil
+	}
+	return len(entries) > 0, nil
 }
 
 func (b *sqliteBackend) putResourceRelationIfOrphan(ctx context.Context, relation ResourceRelation, ancestorIDs []string) (bool, error) {

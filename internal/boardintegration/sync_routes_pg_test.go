@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/boardconfigstore"
 	keelstore "github.com/jixoai/keel/internal/store"
@@ -231,20 +232,27 @@ func TestSyncBootDisablesUnprovisionedRouteEntry(t *testing.T) {
 // recreated; every real client must tolerate that eventual grant too.
 func (env *testEnv) waitChannelOwner(t *testing.T, channel string, owner kAccount) {
 	t.Helper()
+	env.waitChannelOwnerIn(t, env.tenant, channel, owner.record.ID)
+}
+
+// waitChannelOwnerIn is waitChannelOwner for an explicit tenant; cross-tenant
+// fixtures need the same post-response grant wait.
+func (env *testEnv) waitChannelOwnerIn(t *testing.T, tenant uuid.UUID, channel string, accountID uuid.UUID) {
+	t.Helper()
 	deadline := time.Now().Add(3 * time.Second)
 	var relations []keelstore.ResourceRelation
 	var err error
 	for {
-		relations, err = env.st.ListResourceRelations(context.Background(), env.tenant, BoardChannelResourceType, channel, 0)
+		relations, err = env.st.ListResourceRelations(context.Background(), tenant, BoardChannelResourceType, channel, 0)
 		if err == nil {
 			for _, relation := range relations {
-				if relation.Relation == keelstore.RelationOwner && relation.SubjectID == owner.record.ID.String() {
+				if relation.Relation == keelstore.RelationOwner && relation.SubjectID == accountID.String() {
 					return
 				}
 			}
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("channel %s owner %s was not recorded: relations=%+v err=%v", channel, owner.record.ID, relations, err)
+			t.Fatalf("channel %s owner %s was not recorded: relations=%+v err=%v", channel, accountID, relations, err)
 		}
 		time.Sleep(5 * time.Millisecond)
 	}

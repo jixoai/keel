@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -160,7 +161,7 @@ func TestLiteBoardActionsHTTP(t *testing.T) {
 	if err := json.Unmarshal(payload, &second); err != nil || second.Account.AccountID == "" {
 		t.Fatalf("second account body = %s (%v)", payload, err)
 	}
-	ownersOf := func() []map[string]any {
+	ownersOf := func(path string) []map[string]any {
 		t.Helper()
 		status, payload := get("/v1/board/channels/manage")
 		if status != http.StatusOK {
@@ -176,14 +177,14 @@ func TestLiteBoardActionsHTTP(t *testing.T) {
 			t.Fatalf("manage list body = %s (%v)", payload, err)
 		}
 		for _, channel := range page.Channels {
-			if channel.Path == "room/tasks" {
+			if channel.Path == path {
 				return channel.Owners
 			}
 		}
-		t.Fatalf("room/tasks missing from manage list: %s", payload)
+		t.Fatalf("%s missing from manage list: %s", path, payload)
 		return nil
 	}
-	if got := len(ownersOf()); got != 1 {
+	if got := len(ownersOf("room/tasks")); got != 1 {
 		t.Fatalf("owners before add = %d, want 1", got)
 	}
 	status, payload = post("/v1/board/channels/manage/owners",
@@ -191,7 +192,7 @@ func TestLiteBoardActionsHTTP(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("add second owner = %d %s", status, payload)
 	}
-	if got := len(ownersOf()); got != 2 {
+	if got := len(ownersOf("room/tasks")); got != 2 {
 		t.Fatalf("owners after add = %d, want 2", got)
 	}
 	status, payload = post("/v1/board/channels/manage/owners",
@@ -199,7 +200,7 @@ func TestLiteBoardActionsHTTP(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("remove second owner = %d %s", status, payload)
 	}
-	if got := len(ownersOf()); got != 1 {
+	if got := len(ownersOf("room/tasks")); got != 1 {
 		t.Fatalf("owners after remove = %d, want 1", got)
 	}
 	status, payload = post("/v1/board/channels/manage/owners",
@@ -207,6 +208,131 @@ func TestLiteBoardActionsHTTP(t *testing.T) {
 	if status != http.StatusBadRequest || !strings.Contains(string(payload), "last_owner") {
 		t.Fatalf("remove last owner = %d %s", status, payload)
 	}
+
+	// Issue #203: a child channel inherits the parent's owner. The management
+	// view labels the inherited row, and removing the last direct owner is
+	// allowed while the inherited owner remains.
+	if status, payload := post("/v1/board/channels", `{"path":"room/tasks/night"}`); status != http.StatusCreated {
+		t.Fatalf("create child channel = %d %s", status, payload)
+	}
+	childOwner := func(accountID string) map[string]any {
+		t.Helper()
+		for _, owner := range ownersOf("room/tasks/night") {
+			if owner["accountId"] == accountID {
+				return owner
+			}
+		}
+		t.Fatalf("owner %s missing from child: %+v", accountID, ownersOf("room/tasks/night"))
+		return nil
+	}
+	if got := childOwner(me.Account.ID)["inheritedFrom"]; got != nil {
+		t.Fatalf("creator's direct child grant marked inherited: %v", got)
+	}
+	status, payload = post("/v1/board/channels/manage/owners",
+		`{"path":"room/tasks/night","accountId":"`+second.Account.AccountID+`","action":"add"}`)
+	if status != http.StatusOK {
+		t.Fatalf("add direct child owner = %d %s", status, payload)
+	}
+	status, payload = post("/v1/board/channels/manage/owners",
+		`{"path":"room/tasks/night","accountId":"`+me.Account.ID+`","action":"remove"}`)
+	if status != http.StatusOK {
+		t.Fatalf("remove last direct child owner with inherited owner = %d %s", status, payload)
+	}
+	if got := childOwner(me.Account.ID)["inheritedFrom"]; got != "room/tasks" {
+		t.Fatalf("child owner inheritedFrom = %v, want room/tasks", got)
+	}
+	if got := childOwner(second.Account.AccountID)["inheritedFrom"]; got != nil {
+		t.Fatalf("remaining direct child owner marked inherited: %v", got)
+	}
+	status, payload = post("/v1/board/channels/manage/owners",
+		`{"path":"room/tasks/night","accountId":"`+second.Account.AccountID+`","action":"remove"}`)
+	if status != http.StatusOK {
+		t.Fatalf("remove direct child owner = %d %s", status, payload)
+	}
+	if got := len(ownersOf("room/tasks/night")); got != 1 {
+		t.Fatalf("child owners after remove = %d, want inherited only", got)
+	}
+	status, payload = post("/v1/board/channels/manage/owners",
+		`{"path":"room/tasks/night","accountId":"`+me.Account.ID+`","action":"remove"}`)
+	if status != http.StatusBadRequest || !strings.Contains(string(payload), "last_owner") {
+		t.Fatalf("remove sole effective child owner = %d %s", status, payload)
+	}
+
+	// #204: two removals race on the SQLite store. The guarded delete is one
+	// BEGIN IMMEDIATE transaction; exactly one succeeds, one gets last_owner,
+	// and one owner remains. Repeat to make the race deterministic.
+	if status, payload := post("/v1/board/channels", `{"path":"race"}`); status != http.StatusCreated {
+		t.Fatalf("create race channel = %d %s", status, payload)
+	}
+	raceRemove := func(accountID string) (int, []byte, error) {
+		request, err := http.NewRequest(http.MethodPost, base+"/v1/board/channels/manage/owners",
+			strings.NewReader(`{"path":"race","accountId":"`+accountID+`","action":"remove"}`))
+		if err != nil {
+			return 0, nil, err
+		}
+		request.Header.Set("content-type", "application/json")
+		response, err := client.Do(request)
+		if err != nil {
+			return 0, nil, err
+		}
+		defer response.Body.Close()
+		raw, err := io.ReadAll(response.Body)
+		return response.StatusCode, raw, err
+	}
+	const raceIterations = 20
+	for iteration := 0; iteration < raceIterations; iteration++ {
+		for _, accountID := range []string{me.Account.ID, second.Account.AccountID} {
+			status, payload := post("/v1/board/channels/manage/owners",
+				`{"path":"race","accountId":"`+accountID+`","action":"add"}`)
+			if status != http.StatusOK {
+				t.Fatalf("race iteration %d: restore owner = %d %s", iteration, status, payload)
+			}
+		}
+		if got := len(ownersOf("race")); got != 2 {
+			t.Fatalf("race iteration %d: owners before = %d, want 2", iteration, got)
+		}
+		type result struct {
+			status int
+			body   []byte
+			err    error
+		}
+		results := make(chan result, 2)
+		start := make(chan struct{})
+		var wait sync.WaitGroup
+		for _, accountID := range []string{me.Account.ID, second.Account.AccountID} {
+			wait.Add(1)
+			go func(id string) {
+				defer wait.Done()
+				<-start
+				status, body, err := raceRemove(id)
+				results <- result{status: status, body: body, err: err}
+			}(accountID)
+		}
+		close(start)
+		wait.Wait()
+		close(results)
+		success, lastOwner := 0, 0
+		for outcome := range results {
+			if outcome.err != nil {
+				t.Fatalf("race iteration %d: %v", iteration, outcome.err)
+			}
+			switch outcome.status {
+			case http.StatusOK:
+				success++
+			case http.StatusBadRequest:
+				if strings.Contains(string(outcome.body), "last_owner") {
+					lastOwner++
+				}
+			}
+		}
+		if success != 1 || lastOwner != 1 {
+			t.Fatalf("race iteration %d: success=%d last_owner=%d, want 1/1", iteration, success, lastOwner)
+		}
+		if got := len(ownersOf("race")); got != 1 {
+			t.Fatalf("race iteration %d: owners after = %d, want 1", iteration, got)
+		}
+	}
+	t.Logf("SQLite concurrent removals: %d iterations, each exactly one 200 + one 400 last_owner, one owner remained", raceIterations)
 
 	// Sync starts off on a fresh tenant. The panel must receive the explicit
 	// sync_disabled code (not a bare 404 that reads as "task not found").

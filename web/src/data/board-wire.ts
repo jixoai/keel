@@ -144,12 +144,23 @@ export interface BoardChannelsPage {
   next?: string | null;
 }
 
-/** A channel owner as the keel administration route reports it. The account ID
- * is the stable key; names are display data resolved best effort. */
+/** Owner subject types the management view resolves: account grants are
+ * editable here; group/team-bot grants are system/shared and read-only. */
+export type BoardChannelOwnerSubject = "account" | "group" | "team_bot";
+
+/** A channel owner as the keel administration route reports it. `subjectId`
+ * keys the row (accountId is present for account rows); names are display data
+ * resolved best effort. A non-empty inheritedFrom names the nearest ancestor
+ * that grants ownership on this channel. `canRemove` is the server's guard
+ * decision (direct account grant whose removal leaves an effective owner). */
 export interface BoardChannelOwnerView {
-  accountId: string;
+  subjectType: BoardChannelOwnerSubject;
+  subjectId: string;
+  accountId?: string;
   username?: string;
   displayName?: string;
+  inheritedFrom?: string;
+  canRemove: boolean;
 }
 
 /** The channel administration view (issue #187). `path` remains the board's
@@ -812,11 +823,25 @@ export function parseChannelAdminView(value: unknown): BoardChannelAdminView | n
   if (Array.isArray(row.owners)) {
     for (const entry of row.owners) {
       const owner = recordOf(entry);
-      if (!owner || typeof owner.accountId !== "string" || !owner.accountId) continue;
+      if (!owner) continue;
+      const subjectType = owner.subjectType;
+      const subjectId = typeof owner.subjectId === "string" ? owner.subjectId : "";
+      const accountId = typeof owner.accountId === "string" ? owner.accountId : "";
+      if (
+        (subjectType !== "account" && subjectType !== "group" && subjectType !== "team_bot") ||
+        !subjectId ||
+        (subjectType === "account" && !accountId)
+      ) {
+        continue;
+      }
       owners.push({
-        accountId: owner.accountId,
+        subjectType,
+        subjectId,
+        ...(accountId ? { accountId } : {}),
         ...(typeof owner.username === "string" && owner.username ? { username: owner.username } : {}),
         ...(typeof owner.displayName === "string" && owner.displayName ? { displayName: owner.displayName } : {}),
+        ...(typeof owner.inheritedFrom === "string" && owner.inheritedFrom ? { inheritedFrom: owner.inheritedFrom } : {}),
+        canRemove: owner.canRemove === true,
       });
     }
   }

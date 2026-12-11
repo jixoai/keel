@@ -322,10 +322,17 @@ func (e *testEnv) grant(tenant, account uuid.UUID, key string) {
 
 func (e *testEnv) relation(tenant uuid.UUID, channel, relation string, account uuid.UUID) {
 	e.t.Helper()
+	e.relationSubject(tenant, channel, relation, keelstore.RelationSubjectAccount, account.String(), account)
+}
+
+// relationSubject writes one tuple with an explicit subject type. Group and
+// team-bot owner rows (the superagent operator ACL) need this seam.
+func (e *testEnv) relationSubject(tenant uuid.UUID, channel, relation, subjectType, subjectID string, createdBy uuid.UUID) {
+	e.t.Helper()
 	_, err := e.st.PutResourceRelation(context.Background(), keelstore.ResourceRelation{
 		TenantID: tenant, ResourceType: BoardChannelResourceType, ResourceID: channel,
-		Relation: relation, SubjectType: keelstore.RelationSubjectAccount,
-		SubjectID: account.String(), CreatedBy: account,
+		Relation: relation, SubjectType: subjectType,
+		SubjectID: subjectID, CreatedBy: createdBy,
 	})
 	if err != nil {
 		e.t.Fatalf("put relation: %v", err)

@@ -111,12 +111,14 @@ type sqliteIdentityStore interface {
 	listPermissionGroupGrantsForAccount(context.Context, uuid.UUID, uuid.UUID, int) ([]PermissionGroupGrantRecord, error)
 	listPermissionGroupsForAccount(context.Context, uuid.UUID, uuid.UUID, int) ([]PermissionGroupRecord, error)
 	permissionGroupMembership(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (bool, error)
+	permissionGroupHasEnabledMember(context.Context, uuid.UUID, uuid.UUID) (bool, error)
 	upsertBuiltinPermissionGroup(context.Context, uuid.UUID, uuid.UUID, string) (PermissionGroupRecord, error)
 	replacePermissionGroupGrants(context.Context, uuid.UUID, uuid.UUID, []PermissionGroupGrantRecord) error
 
 	// ReBAC-lite relations (relations.go), including the board adoption path.
 	putResourceRelation(context.Context, ResourceRelation) (bool, error)
 	deleteResourceRelation(context.Context, uuid.UUID, string, string, string, string, string) error
+	deleteResourceRelationGuarded(context.Context, ResourceRelation, []string, func(RelationGuardReader, []ResourceRelation) (bool, error)) error
 	putResourceRelationIfOrphan(context.Context, ResourceRelation, []string) (bool, error)
 	hasResourceRelation(context.Context, uuid.UUID, string, string, string, string, string) (bool, error)
 	listResourceRelations(context.Context, uuid.UUID, string, string, int) ([]ResourceRelation, error)

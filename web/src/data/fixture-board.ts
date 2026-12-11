@@ -635,24 +635,85 @@ export class FixtureBoard implements BoardApi {
   }
 
   async boardUpdateChannelOwner(input: BoardChannelOwnerInput): Promise<BoardChannelAdminView> {
-    const owners = this.channelOwners.get(input.path) ?? this.defaultOwners();
+    const owners = this.directOwners(input.path);
     const next =
       input.action === "add"
-        ? owners.some((owner) => owner.accountId === input.accountId)
+        ? owners.some((owner) => owner.subjectType === "account" && owner.accountId === input.accountId)
           ? owners
-          : [...owners, { accountId: input.accountId, displayName: input.accountId.slice(0, 8) }]
-        : owners.filter((owner) => owner.accountId !== input.accountId);
+          : [
+              ...owners,
+              {
+                subjectType: "account" as const,
+                subjectId: input.accountId,
+                accountId: input.accountId,
+                displayName: input.accountId.slice(0, 8),
+                canRemove: false,
+              },
+            ]
+        : owners.filter((owner) => !(owner.subjectType === "account" && owner.accountId === input.accountId));
     this.channelOwners.set(input.path, next);
     return this.channelAdminView(input.path);
   }
 
   private defaultOwners(): BoardChannelOwnerView[] {
-    return [{ accountId: fixtureCurrentAccountId, username: "lina", displayName: "李娜" }];
+    return [
+      {
+        subjectType: "account",
+        subjectId: fixtureCurrentAccountId,
+        accountId: fixtureCurrentAccountId,
+        username: "lina",
+        displayName: "李娜",
+        canRemove: false,
+      },
+    ];
+  }
+
+  /** Direct grants only. A nested channel starts with none; its owner rows come
+   * from the parent until an explicit add/remove writes this map. */
+  private directOwners(path: string): BoardChannelOwnerView[] {
+    const direct = this.channelOwners.get(path);
+    if (direct) return direct;
+    return path.includes("/") ? [] : this.defaultOwners();
+  }
+
+  /** The server's most-specific owner view: direct rows plus the nearest
+   * ancestor grant per subject, labelled with the path that actually holds it.
+   * `removedAccountId` resolves the post-removal set used by `canRemove`. */
+  private effectiveOwners(path: string, removedAccountId?: string): BoardChannelOwnerView[] {
+    const ownerKey = (owner: BoardChannelOwnerView) => `${owner.subjectType}:${owner.subjectId}`;
+    const owners = this.directOwners(path)
+      .filter(
+        (owner) =>
+          !(
+            removedAccountId !== undefined &&
+            owner.subjectType === "account" &&
+            owner.accountId === removedAccountId
+          ),
+      )
+      .map((owner) => ({ ...owner, canRemove: false }));
+    const index = path.lastIndexOf("/");
+    if (index >= 0) {
+      const parentPath = path.slice(0, index);
+      const seen = new Set(owners.map(ownerKey));
+      for (const owner of this.effectiveOwners(parentPath)) {
+        if (seen.has(ownerKey(owner))) continue;
+        seen.add(ownerKey(owner));
+        owners.push({ ...owner, inheritedFrom: owner.inheritedFrom ?? parentPath, canRemove: false });
+      }
+    }
+    if (removedAccountId === undefined) {
+      for (const owner of owners) {
+        if (owner.subjectType === "account" && !owner.inheritedFrom && owner.accountId) {
+          owner.canRemove = this.effectiveOwners(path, owner.accountId).length > 0;
+        }
+      }
+    }
+    return owners;
   }
 
   private channelAdminView(path: string): BoardChannelAdminView {
     const meta = this.channelMeta.get(path) ?? {};
-    const owners = this.channelOwners.get(path) ?? this.defaultOwners();
+    const owners = this.effectiveOwners(path);
     return {
       path,
       lastIndex: 900,

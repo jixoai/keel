@@ -142,6 +142,24 @@ func TestBoardChannelOperatorACLUsesRealGroupMembership(t *testing.T) {
 	if err := (boardChannelACL{store: st}).EnsureOperator(ctx, tenant, "superagent"); err != nil {
 		t.Fatalf("operator ACL: %v", err)
 	}
+	// The management owner view must resolve the same group subjects the
+	// authorizer uses, not an empty account-only list.
+	set, err := (&boardintegration.ChannelOwners{Store: st}).LoadOwnerSet(ctx, tenant.String(), "superagent")
+	if err != nil {
+		t.Fatalf("load owner set: %v", err)
+	}
+	groupOwners := make(map[string]bool)
+	for _, owner := range set.Owners() {
+		if owner.SubjectType == store.RelationSubjectGroup {
+			groupOwners[owner.SubjectID] = true
+		}
+	}
+	for _, name := range []string{"tenant-admin", "bot-operator"} {
+		groupID := access.BuiltinGroupID(tenant, name)
+		if !groupOwners[groupID.String()] {
+			t.Fatalf("superagent owner view lacks group %s: %+v", name, set.Owners())
+		}
+	}
 	for _, tc := range []struct {
 		name   string
 		record store.AccountRecord

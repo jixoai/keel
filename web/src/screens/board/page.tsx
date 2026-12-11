@@ -782,6 +782,7 @@ function ChannelManageSkeleton() {
 function ChannelManageRow(props: { channel: ReturnType<typeof boardStore.channelAdmin>[number] }) {
   const busy = () => boardStore.channelAdminBusy()[`${props.channel.path}:update`] === true;
   const active = () => boardStore.activeChannel() === props.channel.path;
+  const inherited = () => props.channel.owners.filter((owner) => !!owner.inheritedFrom).length;
   return (
     <View
       testID={`board-channel-manage-row-${props.channel.path}`}
@@ -793,7 +794,11 @@ function ChannelManageRow(props: { channel: ReturnType<typeof boardStore.channel
         <If when={props.channel.archived}>
           <Badge variant="warning" icon="layers" label="已归档" />
         </If>
-        <Badge variant="secondary" label={`${props.channel.owners.length} 位所有者`} />
+        <Badge
+          testID={`board-channel-owner-count-${props.channel.path}`}
+          variant="secondary"
+          label={`${props.channel.owners.length} 位有效所有者${inherited() > 0 ? ` · ${inherited()} 位继承` : ""}`}
+        />
       </View>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
         {props.channel.displayName?.trim() ? `显示名：${props.channel.displayName}` : "未设置显示名"}
@@ -1010,7 +1015,24 @@ function ChannelOwnersSheet() {
   const path = () => channelOwnersPath();
   const channel = () => boardStore.channelAdmin().find((row) => row.path === path());
   const busy = () => !!path() && boardStore.channelAdminBusy()[`${path()}:owners`] === true;
-  const ownerIds = () => new Set((channel()?.owners ?? []).map((owner) => owner.accountId));
+  const ownerIds = () =>
+    new Set(
+      (channel()?.owners ?? []).flatMap((owner) =>
+        owner.subjectType === "account" && owner.accountId ? [owner.accountId] : [],
+      ),
+    );
+  const ownerTitle = (owner: {
+    subjectType: string;
+    subjectId: string;
+    accountId?: string;
+    username?: string;
+    displayName?: string;
+  }) => {
+    const name = owner.displayName || owner.username || owner.accountId || owner.subjectId;
+    if (owner.subjectType === "group") return `群组 ${name}（系统授权）`;
+    if (owner.subjectType === "team_bot") return `Team Bot ${name}（共享授权）`;
+    return name;
+  };
   const candidates = () => {
     const owners = ownerIds();
     const seen = new Set<string>();
@@ -1030,29 +1052,43 @@ function ChannelOwnersSheet() {
       open={path() !== null}
       side={isMobile() ? "bottom" : "right"}
       title={`所有者 · ${path() ?? ""}`}
-      description="所有者可以管理频道与任意任务；至少保留一位所有者。"
+      description="所有者可以管理频道与任意任务；父频道所有者自动继承；群组/Team Bot 是系统授权，只读；已停用账号不计入有效所有者；至少保留一位所有者。"
       onOpenChange={(event) => !event.open && channelOwnersPath.set(null)}
       onClose={() => channelOwnersPath.set(null)}
       footer={<Button label="关闭" accessibilityLabel="关闭所有者管理" onPress={() => channelOwnersPath.set(null)} style={touchStyle()} />}
     >
       <View style={{ flexDirection: "column", gap: space.md }}>
-        <Each of={channel()?.owners ?? []} key={(owner) => owner.accountId}>
+        <Each of={channel()?.owners ?? []} key={(owner) => `${owner.subjectType}:${owner.subjectId}`}>
           {(owner) => (
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.border }}>
-              <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.sm, color: color.foreground }}>
-                {owner().displayName || owner().username || owner().accountId}
-              </Text>
-              <Button
-                testID={`board-channel-owner-remove-${owner().accountId}`}
-                variant="ghost"
-                size="sm"
-                icon="trash"
-                label="移除"
-                disabled={busy() || (channel()?.owners.length ?? 0) <= 1}
-                accessibilityLabel={`移除所有者 ${owner().accountId}`}
-                onPress={() => void boardStore.updateChannelOwner(path()!, owner().accountId, "remove")}
-                style={touchStyle()}
-              />
+              <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xs }}>
+                <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{ownerTitle(owner())}</Text>
+                <If when={!!owner().inheritedFrom}>
+                  <Badge
+                    testID={`board-channel-owner-inherited-${owner().subjectId}`}
+                    variant="outline"
+                    icon="users"
+                    label={`继承自 ${owner().inheritedFrom}`}
+                  />
+                </If>
+              </View>
+              <If when={owner().subjectType === "account"}>
+                <Button
+                  testID={`board-channel-owner-remove-${owner().subjectId}`}
+                  variant="ghost"
+                  size="sm"
+                  icon="trash"
+                  label="移除"
+                  disabled={busy() || !owner().canRemove}
+                  accessibilityLabel={
+                    owner().inheritedFrom
+                      ? `继承自 ${owner().inheritedFrom}，请在该父频道移除`
+                      : `移除所有者 ${owner().accountId || owner().subjectId}`
+                  }
+                  onPress={() => void boardStore.updateChannelOwner(path()!, owner().accountId!, "remove")}
+                  style={touchStyle()}
+                />
+              </If>
             </View>
           )}
         </Each>
