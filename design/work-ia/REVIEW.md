@@ -28,14 +28,15 @@
 ## 1. 怎么看
 
 1. 直接用浏览器打开 `design/work-ia/index.html`；无构建、无网络、无外部字体/图片。
-2. 顶部导航跳到 `01 1440`、`02 390`、`03 菜单`、`04 五态`、`05 动效`、`06 决策变体`、`07 规范`。
+2. 顶部导航跳到 `01 1440`、`02 768 平板`、`03 390`、`04 菜单`、`05 五态`、`06 动效`、`07 决策变体`、`08 规范`。
 3. 1440 舞台的控制条：
    - **Mode**：Bots / Projects / Sessions；
    - **State**：成功 / 加载 / 空 / 错误 / 权限 / 断线；
    - **Overlay**：无 / 新建项目 / 文件夹 / Project Board；
    - **Demo**：播放实时重排 / 置顶下一条 / 取消一条置顶 / 重置。
 4. 板面内也可直接操作：模式 tab、展开 Bot/项目、`⋯`、右键、Project chip、筛选、置顶菜单、项目创建/文件夹/Board 浮层。
-5. 390 帧为独立视口（390 × 844），第二行是项目详情、创建 Sheet、会话菜单底 Sheet；不含手机状态栏/浏览器 chrome。
+5. 768 帧为 768 × 1024 的平板带（rail 60 + 工作面板 300 + 会话主区 408），只覆盖 Bots；Projects/Sessions 的 768 与 1024 全宽仍是规范表。
+6. 390 帧为独立视口（390 × 844），第二行是项目详情、创建 Sheet、会话菜单底 Sheet；不含手机状态栏/浏览器 chrome。
 
 **数据纪律**：所有姓名、会话、时间、计数、channel 路径均为设计样例，板面与截图均标注「设计样例」；生产界面必须来自真实接口，不得复用这些字符串。
 
@@ -64,7 +65,7 @@
 | 5 | Project Logo | **生成式（首字 + 颜色 + 形状）+ 上传** | 只生成 / 只上传 | 只生成：删除上传与图片错误；只上传：删除颜色/形状/换一个样式，空 Logo 显示上传占位；存储设计不变 |
 | 6 | 全部/我的/共享给我 | **每模式过滤条（Bots/Sessions），Projects 隐藏** | 分类取代过滤 | 删除过滤行；Bots 只显示我的会话；Sessions 增加「我的 / 共享给我」分段；共享会话从工作主路径降级 |
 
-**结构影响**：#2、#3、#6 为大（布局/字段/过滤改变）；#4 为中（置顶区 header/行 meta/排序模式）；#1、#5 为小（排序文案/控件可见性）。三项大影响的并排小样在板面 `06 决策变体`。
+**结构影响**：#2、#3、#6 为大（布局/字段/过滤改变）；#4 为中（置顶区 header/行 meta/排序模式）；#1、#5 为小（排序文案/控件可见性）。三项大影响的并排小样在板面 `07 决策变体`。
 
 ---
 
@@ -79,10 +80,10 @@
 | **flat list shows cross-bot sessions** | `DESIGN.md §3.3` | `#sessions` 平铺 7 条未置顶（+2 置顶），跨 4 个 Bot，按 `updated_at` |
 | **pin moves the row only in Sessions** | `DESIGN.md §3.6` | `#sessions` 置顶后 s1 只在置顶区；`#bots` 顶部 + 原位两处都在；板面「置顶下一条」可看动画 |
 | **unpin restores the row** | 按 `updated_at` 计算插入位置 | `#sessions` 菜单「取消置顶」；行回到 7 条普通列表的对应位置 |
-| **project menu differs from session menu** | `DESIGN.md §4` 矩阵 | `03 菜单`：Bot / Session / Project / Project-Bot / Project-Session 五套 items 不重叠 |
+| **project menu differs from session menu** | `DESIGN.md §4` 矩阵 | `04 菜单`：Bot / Session / Project / Project-Bot / Project-Session 五套 items 不重叠 |
 | **board survives project archive** | `DESIGN.md §5.4`；Project 只存前缀 | `Overlay → Project Board`：常驻说明 + channel 前缀 + 关联 Board + per-bot 授权；归档/删除项目说明不影响 Board |
 | **reorder on push** | `DESIGN.md §7.2`；`LayoutAnimation.configureNext({duration:180})` | `Demo → 播放实时重排`；Sessions 中 s3/s4 上移，FLIP 180ms，不重建行 |
-| **补充：五态 + 断线** | `DESIGN.md §6` | `04 五态` 切换 Bots/Projects/Sessions；断线卡 + 舞台 `State → 断线` |
+| **补充：五态 + 断线** | `DESIGN.md §6` | `05 五态` 切换 Bots/Projects/Sessions；断线卡 + 舞台 `State → 断线` |
 | **补充：390 触控** | `DESIGN.md §8.2` | 三个 390 帧 + 项目详情/创建/菜单；触控审计 0 个 <44×44 |
 
 **已知验收缺口**：共享元素能力未证实（回退已设计）；工作区级实时流未实现（板面模拟）；`SessionSummary` 缺 bot 摘要/chips（服务端投影待补）；Project Logo 上传存储未设计；per-bot Board grant 未展开。
@@ -97,7 +98,8 @@
 |---|---|---|
 | `shots/1440-bots.png` | Bots 成功态；Pin 区 + 客服一号展开 + 3 条会话 + chips | 2880 × 1802 |
 | `shots/1440-projects-create.png` | Projects 树 + 新建项目 Sheet | 2880 × 1802 |
-| `shots/1440-sessions-pin.png` | Sessions； 置顶区 + 7 条普通会话 | 2880 × 1802 |
+| `shots/1440-sessions-pin.png` | Sessions；置顶区 + 7 条普通会话 | 2880 × 1802 |
+| `shots/768-bots.png` | 768 平板带 Bots；rail 60 + 面板 300 + 聊天 408 | 1536 × 2050 |
 | `shots/390-bots.png` | Bots 390；Pin header + 展开 + chips | 780 × 1690 |
 | `shots/390-projects.png` | Projects 390 列表 | 780 × 1690 |
 | `shots/390-sessions.png` | Sessions 390；置顶区展开 | 780 × 1690 |
@@ -119,6 +121,7 @@
 | 1440 舞台 | `1440 × 900`；工作面板 `360`；会话主区 `872`；无水平溢出（`scrollWidth == clientWidth`） |
 | 1440 Bots 列表 | 内容 `666 / 666`，最后一行完整；Bot `60`、Session `48/68`、Project `68` |
 | 1440 Sessions 列表 | `666 / 666`，7 条普通 + 2 条置顶完整；列表头 `全部会话 7` |
+| 768 Bots 帧 | `768 × 1024`；rail `60` + 工作面板 `300` + 会话主区 `408`；无水平溢出；Bots 列表 `803 / 803`，4 Bot + 3 会话完整；chips 1 + N |
 | 1440 Projects 列表 | 树可滚动（`scrollHeight 749 / clientHeight 700`）；最后一个项目在视口下方，属于列表滚动而非水平裁切 |
 | 390 帧 | 6 帧均 `390 × 844`，无水平溢出（`388 / 388`）；列表纵向滚动，底部 14px fade 作为滚动提示 |
 | 触控目标（390） | 自动审计：**0** 个可见 `button/input/[role=button]/[role=radio]/[role=tab]` 小于 `44 × 44`（搜索输入 44，chips 视觉 28 / 热区 44，菜单项 44） |
@@ -140,7 +143,7 @@
 | **Project Logo 上传存储/裁剪** | 板面只能演示 | 独立 API/存储设计；MIME/大小限制；失败回退 initials |
 | **per-bot Board grant** | Board 面板只能「去授权」 | 二阶段单独设计 grant/订阅层；不在本 change 假装可一键分发 |
 | **文件夹托管变体** | 若 Owner 选 Keel 托管，需要配额/备份/清理 | 单独存储设计；本 change 不展开 |
-| **1024 未做视觉帧** | 只有规范表，没有 1024 截图 | L5 首轮补 `1024 × 768` Bots/Projects 帧，实测 320 面板长文案 |
+| **1024 / 768 未做全量视觉帧** | 已补 768 Bots；768 Projects/Sessions 与 1024 全宽仍只有规范表 | L5 首轮补 `1024 × 768` 与 768 Projects/Sessions 帧；768 Bots 已可评审 |
 | **390 Bots 滚动** | 4 个 Bot + 展开 3 条会话不能一屏 | 保留滚动 + fade；或在移动端把 Pin header 合并进列表头，需 Owner 确认 |
 | **390 项目详情底部** | 成员/文件夹/Board 纵向排列，Board 说明需滚动看全 | 详情页滚动 + 板面 `Project Board` 浮层给完整说明；L5 可把 Board 改为 44px 折叠行 |
 | **undo toast 仅文本** | 板面归档/移除会话的 toast 没画撤销按钮 | 生产规格是 undo 按钮 + 2.8s 超时；板面只验证状态与文案 |
