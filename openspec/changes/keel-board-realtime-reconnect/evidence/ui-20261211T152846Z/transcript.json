@@ -1,0 +1,43 @@
+{
+  "base": "http://127.0.0.1:13684",
+  "port": 13684,
+  "head": "548e8b034a410326f1c936d217948ee6d5bbe406",
+  "branch": "task/keel-board-refresh",
+  "baseSha": "3c82b5102d7ed2d8c111f2b57ec915735f818c6e",
+  "generatedAt": "2026-12-11T15:29:49.626Z",
+  "runs": {
+    "before-1440": {
+      "refreshControls": 1,
+      "href": "http://127.0.0.1:13684/board?channel=work"
+    },
+    "before-390": {
+      "refreshControls": 1,
+      "href": "http://127.0.0.1:13684/board?channel=work"
+    },
+    "after-1440": {
+      "mode": "manual",
+      "refreshControls": 0,
+      "hrefBefore": "http://127.0.0.1:13684/board?channel=work",
+      "hrefAfter": "http://127.0.0.1:13684/board?channel=work",
+      "disconnectedAfterMs": 11802,
+      "connectionText": "实时连接已断开，正在自动重连；队列暂时停在断开前的数据。\n重连",
+      "badgeWhileDown": "重连中",
+      "newTaskId": "8",
+      "newRowCount": 1,
+      "oldRowCount": 1
+    },
+    "after-390": {
+      "mode": "auto",
+      "refreshControls": 0,
+      "hrefBefore": "http://127.0.0.1:13684/board?channel=work",
+      "hrefAfter": "http://127.0.0.1:13684/board?channel=work",
+      "disconnectedAfterMs": 11560,
+      "connectionText": "实时连接已断开，正在自动重连；队列暂时停在断开前的数\n据。\n重连",
+      "badgeWhileDown": "重连中",
+      "newTaskId": "10",
+      "newRowCount": 1,
+      "oldRowCount": 1
+    }
+  },
+  "ok": true
+}

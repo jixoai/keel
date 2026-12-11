@@ -41,7 +41,7 @@
       after queue (absent), disconnect (server killed), status + reconnect,
       recovery with a task created while disconnected; HTML report,
       `UNCOVERED=0`, head SHA recorded. Result:
-      `openspec/changes/keel-board-realtime-reconnect/evidence/ui-20261211T152450Z/report.html`.
+      `openspec/changes/keel-board-realtime-reconnect/evidence/ui-20261211T152846Z/report.html`.
 - [x] 4.2 Gates: `cd web && nsh check`; targeted board TUI/data tests;
       `openspec validate keel-board-realtime-reconnect --strict`;
       kit-size/icon/imports/ui-alignment; clean worktree after evidence.

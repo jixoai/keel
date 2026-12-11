@@ -1,0 +1,140 @@
+{
+  "seededIds": [
+    "4",
+    "6"
+  ],
+  "first": {
+    "task": {
+      "attachments": [],
+      "author": {
+        "avatar": null,
+        "handle": "local-admin",
+        "kind": "person",
+        "name": "Local Admin",
+        "verified": true
+      },
+      "blocks": [],
+      "by": {
+        "avatar": null,
+        "handle": "local-admin",
+        "kind": "person",
+        "name": "Local Admin",
+        "verified": true
+      },
+      "channel": "work",
+      "createdAt": "2026-12-11T15:29:50.870Z",
+      "deleted": false,
+      "editedAt": null,
+      "from": null,
+      "id": "4",
+      "labels": {
+        "board.task": "ready"
+      },
+      "links": [],
+      "noSync": false,
+      "origin": null,
+      "re": null,
+      "reactions": {},
+      "replyTo": null,
+      "revision": 4,
+      "task": {
+        "author": {
+          "avatar": null,
+          "handle": "local-admin",
+          "kind": "person",
+          "name": "Local Admin",
+          "verified": true
+        },
+        "blocked": null,
+        "by": "account:00000000-0000-0000-0000-00000000a002",
+        "claim": null,
+        "epoch": 0,
+        "for": null,
+        "moves": [
+          "claim",
+          "block",
+          "assign",
+          "needs",
+          "cancel",
+          "reply"
+        ],
+        "needs": [],
+        "owner": "account:00000000-0000-0000-0000-00000000a002",
+        "reason": null,
+        "result": null,
+        "state": "ready"
+      },
+      "text": "实时队列里的第一单",
+      "thread": "4",
+      "undelivered": {},
+      "version": 5
+    }
+  },
+  "second": {
+    "task": {
+      "attachments": [],
+      "author": {
+        "avatar": null,
+        "handle": "local-admin",
+        "kind": "person",
+        "name": "Local Admin",
+        "verified": true
+      },
+      "blocks": [],
+      "by": {
+        "avatar": null,
+        "handle": "local-admin",
+        "kind": "person",
+        "name": "Local Admin",
+        "verified": true
+      },
+      "channel": "work",
+      "createdAt": "2026-12-11T15:29:50.873Z",
+      "deleted": false,
+      "editedAt": null,
+      "from": null,
+      "id": "6",
+      "labels": {
+        "board.task": "ready"
+      },
+      "links": [],
+      "noSync": false,
+      "origin": null,
+      "re": null,
+      "reactions": {},
+      "replyTo": null,
+      "revision": 6,
+      "task": {
+        "author": {
+          "avatar": null,
+          "handle": "local-admin",
+          "kind": "person",
+          "name": "Local Admin",
+          "verified": true
+        },
+        "blocked": null,
+        "by": "account:00000000-0000-0000-0000-00000000a002",
+        "claim": null,
+        "epoch": 0,
+        "for": null,
+        "moves": [
+          "claim",
+          "block",
+          "assign",
+          "needs",
+          "cancel",
+          "reply"
+        ],
+        "needs": [],
+        "owner": "account:00000000-0000-0000-0000-00000000a002",
+        "reason": null,
+        "result": null,
+        "state": "ready"
+      },
+      "text": "实时队列里的第二单",
+      "thread": "6",
+      "undelivered": {},
+      "version": 7
+    }
+  }
+}
