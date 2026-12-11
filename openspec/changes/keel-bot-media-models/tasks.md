@@ -1,6 +1,9 @@
 # Tasks: keel-bot-media-models（PR1）
 
 > 基线：`origin/main` @ `5fb3991a`（#136 v20 已合入；任务起始于 `cd26376d`；同步上游一律用 merge，不 rebase、不 force）。
+> PR #155 已于 2026-12-10T23:49:52Z 以 head `380b9ff9` squash 合入（`10e1f692`）；
+> 本文件所在的 follow-up PR 基于 `origin/main` @ `06a07486`，只承接第三轮补丁
+> （PATCH 形状豁免 + 回归测试 + spec `selectable` 措辞），不重复 PR1 主体。
 > 本 PR 只做 PR1（写面 + 存储 + 迁移 + 校验 + provider 删除保护）。PR2–PR4 的任务在本 PR
 > 合入后追加勾选，下面只列 PR1。
 > 门禁：Go 1.27.3；`gofmt -l .` 空；`go vet ./...`；`go test ./...`；改动包 `-race`；
@@ -177,6 +180,12 @@
 - 脚本加固建议已单独起 issue jixoai/keel#175（不在本 PR 扩散）：`scripts/binary-size.sh`
   在 `before` 不可达时回退 `git merge-base origin/main HEAD`，并把差异原因写进错误信息，
   而不是硬失败。
+- PR #155 于 2026-12-10T23:49:52Z 以 head `380b9ff9` squash 合入（`10e1f692`）；第三轮补丁
+  `1bf3c15d` / `9f638c5f` 在合并后推送，push run `48677227192`（`1bf3c15d`）与 `48678608104`
+  （`9f638c5f`）的 test / test-windows / citations / image 全绿，`test` 内的
+  `binary size gate` 在 before 变为可达的 `380b9ff9` / `1bf3c15d` 后通过。
+- 因 #155 已合并，两个补丁改由 follow-up PR 承接（基线 `origin/main` @ `06a07486`）：
+  只含 PATCH 形状豁免、回归测试与 spec `selectable` 措辞，不重复 PR1 主体。
 - 上游同步规则：本 change 之后一律 `git merge origin/main`，不 rebase、不 force push。
 
 ## 残余风险
