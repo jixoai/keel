@@ -37,6 +37,9 @@ import {
   column,
   corners,
   paneWidth,
+  PANE_SEPARATOR_LAYOUT_PX,
+  ResizablePane,
+  WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX,
   rowHeight,
   tracking,} from "../../ui/kit";
 import { Icon, type IconName } from "../../ui/icons";
@@ -177,7 +180,10 @@ export function ChapterRail(props: { fluid?: boolean }) {
         width: props.fluid ? "100%" : compact() ? BOOK_RAIL_COMPACT_WIDTH_PX : BOOK_RAIL_WIDTH_PX,
         flexShrink: 0,
         minWidth: 0,
-        minHeight: 0,
+        // The fluid rail is a column of the resizable pane (a column layout),
+        // so it fills the panel vertically; the fixed rail is a row child and
+        // stretches on its own.
+        ...(props.fluid ? { flex: 1, minHeight: 0 } : { minHeight: 0 }),
         flexDirection: "column",
         backgroundColor: color.sidebar,
         backdropFilter: glassBlur(),
@@ -323,15 +329,24 @@ function BottomBar() {
   );
 }
 
+/** The container's main column is the workspace shell: its secondary
+ * navigation (264 floor), its 1px splitter, and the conversation's 320 floor.
+ * The chapter rail gives way first, so the shell's own columns keep their
+ * floors. At 1280 the room (1280 − 585 − 1 = 694) is above the rail's 320
+ * ceiling, so the reserve is a guard rather than a squeeze; it only bites if a
+ * stored width would otherwise take the conversation below its floor. */
+const BOOKS_PANES_MAIN_MIN_WIDTH_PX =
+  paneWidth.secondaryNav.min + PANE_SEPARATOR_LAYOUT_PX + WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX;
+
+/** The desktop band where the chapter rail is a resizable column: the same
+ * 1280 width at which the reference draws the labelled rail. The tablet band
+ * keeps the compact 60px rail (the conversation keeps its width, and the
+ * long-conversation TUI guard stays at the baseline's ~3.5s). */
+const booksPaneRail = () => !isMobile() && railWide();
+
 /** The shell below the global system bar: the desktop rail or the phone's
  * bottom tabs, and the chapter's paper. */
-export function BooksChrome(props: {
-  children?: JSX.Element;
-  /** `false`: the route owns the left navigation (the workspace passes the
-   * chapter rail into its three-column container, so it resizes with the
-   * other panes). The phone's bottom bar is the shell's either way. */
-  rail?: boolean;
-}) {
+export function BooksChrome(props: { children?: JSX.Element }) {
   // The team/bot chapters read one shared store; the shell warms it once (the
   // top band no longer owns a todo count, but the lists still need the data).
   effect(() => {
@@ -346,12 +361,24 @@ export function BooksChrome(props: {
   });
   return (
     <View testID="books-shell" style={{ flex: 1, minHeight: 0, backgroundColor: color.background }}>
-      <View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}>
-        <If when={!isMobile() && props.rail !== false}>
-          <ChapterRail />
-        </If>
-        <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>{props.children}</View>
-      </View>
+      <If
+        when={booksPaneRail()}
+        else={
+          <View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}>
+            <If when={!isMobile()}>
+              <ChapterRail />
+            </If>
+            <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>{props.children}</View>
+          </View>
+        }
+      >
+        <ResizablePane
+          testID="books-panes"
+          mainMinWidthPx={BOOKS_PANES_MAIN_MIN_WIDTH_PX}
+          leftNav={{ children: <ChapterRail fluid /> }}
+          main={<View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>{props.children}</View>}
+        />
+      </If>
       <If when={isMobile()}>
         <BottomBar />
       </If>

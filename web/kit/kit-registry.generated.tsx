@@ -6,9 +6,9 @@
 // is the kit's door, not a gallery bug: land the component, re-run the gate.
 // Every other export the kit has is only listed (kitUnlisted), not imported:
 // a module no manifest entry needs cannot break the gallery's build.
-// kit:      web/src/ui/kit
+// kit:      src/ui/kit
 // barrel:   ../src/ui/kit/index (public exit)
-// exported: 251 (imported 80, unlisted 171)
+// exported: 250 (imported 80, unlisted 170)
 // composite sub-components: 36
 // defined in more than one module (the shortest path wins, others listed):
 //   Accordion: also in ../src/ui/kit/components/accordion
@@ -472,6 +472,7 @@ export const kitDetected: string[] = [
   "glassTabsActive",
   "glassTabsTray",
   "hairline",
+  "handleDragJustEnded",
   "IconButton",
   "iconSize",
   "initialsOf",
@@ -486,7 +487,6 @@ export const kitDetected: string[] = [
   "Kbd",
   "KbdCap",
   "Label",
-  "LEGACY_WORKSPACE_SHELL_LAYOUT_STORAGE_KEY",
   "lineHeight",
   "menuRow",
   "motion",
@@ -505,7 +505,7 @@ export const kitDetected: string[] = [
   "PANE_BREAKPOINT_TABLET_PX",
   "PANE_BREAKPOINT_WIDE_PX",
   "PANE_HANDLE_LABELS",
-  "PANE_LEGACY_WIDTH_STORAGE_KEYS",
+  "PANE_SEPARATOR_LAYOUT_PX",
   "PANE_WIDTH_STORAGE_KEYS",
   "paneCollapseBelowPx",
   "paneFloor",
@@ -520,13 +520,13 @@ export const kitDetected: string[] = [
   "Progress",
   "RadioGroup",
   "radius",
-  "readLegacySidebarWidthRatio",
   "ResizableFocusedHandle",
   "ResizableGroupWidth",
   "ResizablePane",
   "ResizablePanel",
   "ResizablePanelGroup",
   "RESIZE_HANDLE_BAND_PX",
+  "RESIZE_HANDLE_GRIP_INSET_PX",
   "RESIZE_HANDLE_GRIP_PX",
   "RESIZE_HANDLE_INDICATOR_PX",
   "RESIZE_HANDLE_KEYBOARD_COARSE_STEP_PX",
@@ -607,7 +607,6 @@ export const kitDetected: string[] = [
   "WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX",
   "WORKSPACE_SIDEBAR_MAX_RATIO",
   "WORKSPACE_SIDEBAR_MIN_WIDTH_PX",
-  "WORKSPACE_SIDEBAR_WIDTH_STORAGE_KEY",
   "workspacePanelRadiusPx",
   "workspaceResizeHandleInsetPx",
   "WorkspaceShell",
@@ -687,6 +686,7 @@ export const kitUnlisted: string[] = [
   "glassTabsActive",
   "glassTabsTray",
   "hairline",
+  "handleDragJustEnded",
   "IconButton",
   "iconSize",
   "initialsOf",
@@ -698,7 +698,6 @@ export const kitUnlisted: string[] = [
   "InputGroupTextarea",
   "invalidRing",
   "KbdCap",
-  "LEGACY_WORKSPACE_SHELL_LAYOUT_STORAGE_KEY",
   "lineHeight",
   "menuRow",
   "motion",
@@ -710,7 +709,7 @@ export const kitUnlisted: string[] = [
   "PANE_BREAKPOINT_TABLET_PX",
   "PANE_BREAKPOINT_WIDE_PX",
   "PANE_HANDLE_LABELS",
-  "PANE_LEGACY_WIDTH_STORAGE_KEYS",
+  "PANE_SEPARATOR_LAYOUT_PX",
   "PANE_WIDTH_STORAGE_KEYS",
   "paneCollapseBelowPx",
   "paneFloor",
@@ -722,10 +721,10 @@ export const kitUnlisted: string[] = [
   "paneWidth",
   "popupSurface",
   "radius",
-  "readLegacySidebarWidthRatio",
   "ResizableFocusedHandle",
   "ResizableGroupWidth",
   "RESIZE_HANDLE_BAND_PX",
+  "RESIZE_HANDLE_GRIP_INSET_PX",
   "RESIZE_HANDLE_GRIP_PX",
   "RESIZE_HANDLE_INDICATOR_PX",
   "RESIZE_HANDLE_KEYBOARD_COARSE_STEP_PX",
@@ -783,7 +782,6 @@ export const kitUnlisted: string[] = [
   "WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX",
   "WORKSPACE_SIDEBAR_MAX_RATIO",
   "WORKSPACE_SIDEBAR_MIN_WIDTH_PX",
-  "WORKSPACE_SIDEBAR_WIDTH_STORAGE_KEY",
   "workspacePanelRadiusPx",
   "workspaceResizeHandleInsetPx",
   "workspaceSidebarCollapsedWidthPx",

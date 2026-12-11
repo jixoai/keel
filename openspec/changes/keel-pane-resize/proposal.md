@@ -15,15 +15,18 @@ assistive technology, and only one column supports the keyboard.
 #145 (the settings secondary navigation) and #144 (provider logos) are blocked
 on a reusable container: the settings page's second column must be the same
 resizable pane, not a fourth bespoke rail. This change lands that container and
-moves the three existing columns onto it without touching the conversation
-panel.
+brings the three existing columns onto one splitter behavior without touching
+the conversation panel.
 
 ## What Changes
 
 - New kit layout block `ResizablePane` (`web/src/ui/kit/layout/resizable-pane.tsx`):
   one container with up to three adjustable columns around the main content —
   `leftNav` (the chapter rail), `secondaryNav` (the session list) and
-  `extensionRail` (the status pane).
+  `extensionRail` (the status pane). It is the navigation-layer container: the
+  books chapter rail is its left column in the wide band (≥1280, where the
+  reference draws the labelled rail), and #145's
+  settings secondary navigation becomes its second column.
   - Pointer drag on the splitter: NSH's native `ResizablePanelGroup` moves the
     panel in the core, frame by frame (no JS round trip, no layout transition
     during a drag). The drawn band's feedback is opacity/transform only, read
@@ -33,45 +36,57 @@ panel.
     band is `role="adjustable"` with `accessibilityValue` min/max/now, so the
     web emits `aria-valuemin`/`aria-valuemax`/`aria-valuenow` on the range
     role NSH maps `adjustable` to.
-  - Double-click / double-tap on the splitter resets the column to its default
-    width.
+  - Double-click / double-tap on the splitter's own center resets the column to
+    its default width.
   - Widths persist in the device store (`Storage`, localStorage on the web)
-    under one key per column; a legacy sidebar key is adopted on first read.
+    under one `keel:pane:*` key per column. Alpha is zero-compat: no old
+    `zcode:workspace-shell:*` key and no migration shim.
     Persistence is capability-neutral: no `can()` gate, no server read.
-  - Min/max clamps derive from named token roles (`paneWidth`, `paneMaxRatio`)
-    and the shell's main-column floor; no call site writes a pixel.
-  - Four named breakpoints (1280 / 1024 / 768 / 390) with fixed collapse rules:
-    the right extension rail is not a column below 1024, the secondary
-    navigation collapses below 768, and the left navigation never collapses
-    (below 768 the books shell keeps it as the phone's bottom bar).
-- `WorkspaceShell` composes the wide branch from `ResizablePane` (secondary
-  navigation + main + extension rail) and gains an optional `leftNav` slot, so
-  the workspace route can host the chapter rail inside the same three-column
-  container. Its single-column branch, drawer, collapse strip, auto-collapse
-  policy and header are unchanged.
-- `BooksChrome` can hand its chapter rail to the route (`rail={false}` +
-  exported `ChapterRail`), so the workspace's left navigation is the resizable
-  pane instead of a fixed 208/60px column; the other chapters keep the fixed
-  rail. The rail is fluid inside the pane (labels at every width) and keeps its
-  existing fixed form everywhere else.
-- The right extension rail gains width persistence, keyboard adjustment and
-  double-click reset; the secondary navigation keeps its persisted key and
-  gains reset plus modified arrow steps; the left navigation gains drag,
-  keyboard, reset and persistence.
+  - Min/max clamps derive from named token roles (`paneWidth`, `paneMaxRatio`),
+    the shell's main-column floor and the room the other columns leave; no call
+    site writes a pixel. A step's committed width is always a width the split
+    can draw, so `aria-valuenow` never disagrees with the drawing.
+  - Four named breakpoints (1280 / 1024 / 768 / 390). The container's own rule
+    is the rail above 1024 and the secondary above 768; the app's rail gate is
+    the named 1024 breakpoint (strictly above it), since below 1280 the chapter
+    rail is the compact 60px form.
+- The workspace shell keeps its own native split (session list + main + status
+  pane) and gains the kit's grip, keyboard, reset, persistence and accessible
+  value on its two adjustable panels. It stays the shell because NSH 0.9.0 lays
+  a generic group directly above the conversation viewport an order of
+  magnitude slower (the long-conversation TUI guard regressed 3s → 36s); the
+  conversation's component tree is untouched. The shell restores the rail's
+  stored width before its mount auto-collapse policy judges the layout (a
+  breakpoint trip's remount previously judged the 45% default and closed the
+  rail and sidebar).
+- `BooksChrome` exports `ChapterRail` and hosts it as `ResizablePane`'s
+  `leftNav` from 1280px up (the labelled rail); below that the tablet band keeps
+  the reference's compact rail, and the phone keeps the bottom bar. The other
+  chapters keep the same shell; no route owns the rail through a prop.
+- The right extension rail gains width persistence, keyboard (inverted arrows),
+  double-click reset and an invert-aware aria value; the secondary navigation
+  moves to `keel:pane:secondary-nav-width-px` (the old `zcode:` key and the
+  legacy ratio migration are removed) and gains the grip, reset, modified
+  arrows and a 400px token ceiling; the left navigation (the chapter rail) gains
+  drag, keyboard, reset and persistence in the container band.
 - Token additions: `paneWidth` (default/min/max for the three roles) and
   `paneMaxRatio` (the secondary 50% and rail 65% ceilings).
 
 No change to the conversation panel: its column, dock, scroll and lazy guards
-are untouched; only the widths of the panes around it change.
+are untouched; only the widths of the panes around it change. The
+long-conversation TUI guard is part of the evidence and runs at ~6s here (the
+baseline runs ~3.5s; both are inside its 30s budget).
 
 ## Impact
 
 - `web/src/ui/kit/layout/resizable-pane.tsx` (new), `resizable.tsx`,
   `workspace-shell.tsx`, `sidebar.tsx`, `layout/index.ts`
 - `web/src/ui/kit/tokens.ts` (`paneWidth`, `paneMaxRatio`)
-- `web/src/screens/books/shell.tsx` (`ChapterRail` export, `rail` prop)
-- `web/App.tsx` (the left navigation slot, the rail's open flag)
-- `docs/UI-ALIGNMENT.md` §9 (the component and the #145/#144 reuse note)
+- `web/src/screens/books/shell.tsx` (`ChapterRail` export, the container in the
+  wide band, ≥1280)
+- `web/App.tsx` (the rail's fit gate and open flag)
+- `docs/UI-ALIGNMENT.md` §10 (the component and the #145/#144 reuse note)
 - Evidence: `scripts/pane-resize-evidence.mjs` (before/after at
-  1280/1024/768/390 + an HTML report) and the change's `evidence/` directory
+  1280/1025/1024/768/390, same-page trips, aria/containment/rail-height gates,
+  the TUI guard recorded in the report) and the change's `evidence/` directory
 - No Go code, no API, no storage schema.

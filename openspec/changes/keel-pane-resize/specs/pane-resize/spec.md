@@ -3,79 +3,84 @@
 ## Purpose
 
 Defines the three-column resizable shell of the app (issue #147): the left
-navigation, the secondary navigation and the right extension rail are one
-container with one set of behaviors — drag, keyboard, reset, persistence and
-four named breakpoints — and the conversation panel between them is untouched.
+navigation, the secondary navigation and the right extension rail each expose
+one set of behaviors — drag, keyboard, reset, persistence, accessible value —
+and the conversation panel between them is untouched.
+
+The reusable container (`ResizablePane`) is the navigation-layer container: the
+books chapter rail is one of its columns in the wide band (≥1280, the same width
+at which the reference draws the labelled rail), and #145's settings secondary
+navigation becomes another. The workspace shell keeps its own native split for
+the session list and the status pane: NSH 0.9.0 lays a generic group directly
+above the conversation viewport an order of magnitude slower (the
+long-conversation TUI guard), so the shell's columns carry the same splitter
+semantics through the kit's grip and bindings instead of a second container.
 
 ## ADDED Requirements
 
-### Requirement: One container for the three columns
+### Requirement: One splitter behavior across the three columns
 
-The app's three adjustable columns MUST be instances of one kit container,
-`ResizablePane` (`web/src/ui/kit/layout/resizable-pane.tsx`):
-`leftNav` (the chapter rail), `secondaryNav` (the session list) and
-`extensionRail` (the status pane), around a `main` slot that is never resized
-by a pane handle. `WorkspaceShell` MUST compose its wide branch from that
-container and MUST accept the left navigation as an optional slot.
+Every adjustable column MUST expose the same behavior, whether it is a
+`ResizablePane` column or one of the shell's own panels:
 
-#### Scenario: Three columns, one behavior
+- pointer drag (NSH's native group moves the panel in the core, frame by frame);
+- a focusable grip with `role="adjustable"`, an accessible name naming the
+  column and `accessibilityValue` `{ min, max, now }` (the web emits
+  `aria-valuemin` / `aria-valuemax` / `aria-valuenow` equal to the drawn width
+  after every commit);
+- keyboard steps while the grip has the focus — Left/Right = 16px,
+  Shift+Left/Right = 64px, Alt/Option+Left/Right = 4px, Home/End = the column's
+  minimum/maximum — with the rail's arrows inverted (the boundary moves, not the
+  pane's number);
+- a double click/tap on the grip's own center resets the column to its default
+  width;
+- width persistence under one `keel:pane:*` key per column.
 
-- **WHEN** the workspace is wider than 1023px and the right rail is open
-- **THEN** the chapter rail, the session list and the status pane each draw one
-  splitter from `ResizablePane`, and dragging any of them changes only that
-  column's width
-
-#### Scenario: Conversation panel untouched
-
-- **WHEN** any column is dragged, stepped or reset
-- **THEN** the conversation column keeps its own component tree (no re-mount,
-  no changed scroll/lazy props) and the chat-scroll and top-veil guards stay
-  green
-
-### Requirement: Drag, keyboard and reset
-
-A splitter MUST be draggable with a pointer (the width moves in the core, not
-through a JS round trip), MUST be keyboard adjustable when focused, and MUST
-reset its column to the default width on a double click (a double tap on a
-touch host). Keyboard steps: Left/Right = 16px, Shift+Left/Right = 64px,
-Alt/Option+Left/Right = 4px, Home/End = the column's minimum/maximum.
-
-The splitter MUST expose `role="adjustable"` with an accessible name naming the
-column and `accessibilityValue` `{ min, max, now }`; on the web that is a range
-role with `aria-valuemin`, `aria-valuemax` and `aria-valuenow` reflecting the
-column's current width. Drag feedback MUST animate only `opacity`/`transform`
-and MUST read its duration/curve from `useMotion()` and the `motion` tokens.
+The splitter's drag feedback MUST animate only `opacity`/`transform` through
+`useMotion()`; the width itself is the core's to move.
 
 #### Scenario: Keyboard resize
 
-- **GIVEN** the session list's splitter has the keyboard focus
+- **GIVEN** the session list's grip has the keyboard focus
 - **WHEN** the user presses Right, Shift+Right, Alt+Right, End and Home
 - **THEN** the width changes by 16, 64 and 4 points, then to the maximum and to
-  the minimum, each clamped to the column's range
+  the minimum, each clamped to the column's range, and `aria-valuenow` follows
 
 #### Scenario: Double-click reset
 
 - **GIVEN** the chapter rail has been dragged away from its default
-- **WHEN** the user double-clicks its splitter
+- **WHEN** the user double-clicks its grip's center
 - **THEN** the rail returns to its default width and the stored width is the
   default again
 
-#### Scenario: Splitter is a value widget
+#### Scenario: The grip's center is reachable
 
-- **WHEN** a screen reader reaches a splitter
-- **THEN** it reads the column's name, its min/max and its current width, and
-  the web element carries `aria-valuenow` equal to the drawn width
+- **WHEN** a grip is drawn beside NSH's native 9pt band
+- **THEN** the grip's center lies outside the band's hit area, so a pointer
+  reaches the grip (focus and double-click reset), not only the native drag
+
+#### Scenario: No stale value
+
+- **GIVEN** a column was dragged, stepped or reset
+- **WHEN** the screen reader reads the grip
+- **THEN** `aria-valuenow` equals the width the splitter drew (within the
+  layout's 1–2px rounding), at every breakpoint and after a same-page viewport
+  trip
 
 ### Requirement: Widths persist, without a capability gate
 
 Each column's width MUST persist in the device store (`Storage`; localStorage
-on the web) under one key per column and MUST be restored on mount; the
-secondary navigation MUST adopt the legacy
-`zcode:workspace-shell:sidebar-width-px` key when its own key is absent. The
-persistence MUST be capability-neutral: no `can()` gate and no server read, so
-an unauthenticated or restricted caller keeps the same widths. A commit
-(drag end, keyboard step, reset) writes; a restore never invents a width
-outside the column's range.
+on the web) under its `keel:pane:*` key and MUST be restored before the first
+drag. Alpha is zero-compat: no earlier key (`zcode:workspace-shell:*`) is read
+and no migration shim remains. The persistence MUST be capability-neutral: no
+`can()` gate and no server read. A commit (drag end, keyboard step, reset)
+writes; a group resize (a breakpoint trip squeezing panels) never writes. A
+restore never invents a width outside the column's range.
+
+The shell's rail width MUST be restored before its mount auto-collapse policy
+judges the layout; otherwise a remount after a breakpoint trip judged the 45%
+default and closed the rail and sidebar even though the reader's 240px rail
+left the conversation enough room.
 
 #### Scenario: Reload keeps the width
 
@@ -88,24 +93,30 @@ outside the column's range.
 - **WHEN** the caller has no plugin, board or share capabilities
 - **THEN** the three columns still restore their stored widths
 
-### Requirement: Four breakpoints and their collapse rules
+### Requirement: Four breakpoints, the rail's fit gate, and collapse rules
 
-The container MUST name the four breakpoints (1280, 1024, 768, 390) in
-constants and MUST apply these collapse rules from the viewport width:
+The kit MUST name the four breakpoints (1280, 1024, 768, 390) in constants. The
+container's own rule is: the rail is a column above 1024, the secondary above
+768, the left navigation never. The app's rail gate is the named 1024 breakpoint
+(strictly above it): at 1025 the chapter rail is the compact 60px form, so the
+four floors fit and the rail's own room keeps the conversation at its 320px. In
+the app:
 
 | viewport | left navigation | secondary navigation | right extension rail |
 |---|---|---|---|
 | ≥1280 | column, resizable | column, resizable | column, resizable (when open) |
-| 1024–1279 | column, resizable | column, resizable | column, resizable (when open) |
-| 768–1023 | column, resizable | column, resizable | not a column |
+| 1025–1279 | compact rail (not resizable) | column, resizable | column, resizable (when open) |
+| 768–1024 | compact rail (not resizable) | column, resizable | not a column |
 | <768 | the phone's bottom bar (still present) | collapses (single-column screen / drawer) | not a column |
 
 The left navigation MUST NOT collapse to nothing at any breakpoint. A hidden
-rail MUST NOT take layout width and MUST leave no splitter behind.
+rail MUST NOT take layout width and MUST leave no splitter behind. Crossing a
+band MUST NOT leave phantom splitters: the splitter count and the pane
+geometry before a same-page viewport trip equal those after the return.
 
 #### Scenario: 1024 hides the right rail
 
-- **WHEN** the viewport is 1024 and narrower
+- **WHEN** the viewport is 1024 or narrower
 - **THEN** the extension rail is not a column (no splitter, no width) even
   though the user left it open at a wider viewport
 
@@ -121,23 +132,44 @@ rail MUST NOT take layout width and MUST leave no splitter behind.
 - **THEN** the left navigation is still reachable (the books shell's bottom
   bar), the secondary navigation is collapsed and the right rail is absent
 
+#### Scenario: A trip returns the same layout
+
+- **GIVEN** 1280 with all three boundaries and the rail at 240px
+- **WHEN** the viewport goes to 1023 and back to 1280
+- **THEN** the splitter count and the pane widths return, the rail is full
+  height, and no column's right edge passes the viewport
+
 ### Requirement: Sizes come from tokens
 
 Every pane's default, minimum and maximum width MUST come from the named
 `paneWidth` roles and `paneMaxRatio` ceilings in
-`web/src/ui/kit/tokens.ts`, bounded by the shell's main-column floor; no page
-or layout call site writes a pane width as a number. The pane's content MUST
-fit: no column renders its content past its clip at any of the four
-breakpoints (no horizontal document overflow).
+`web/src/ui/kit/tokens.ts`, bounded by the shell's main-column floor and the
+room the other columns leave; no page or layout call site writes a pane width
+as a number. A splitter's Home/End and reset MUST commit a width the group can
+actually draw (its room), so the reported value and the drawn width agree.
 
 #### Scenario: No one-off width
 
 - **WHEN** `scripts/kit-size-lint.mjs --web web` scans the screens and app root
-- **THEN** it is clean, and `ResizablePane`'s widths read `paneWidth` /
+- **THEN** it is clean, and the panes' widths read `paneWidth` /
   `paneMaxRatio` only
 
 #### Scenario: No overflow at any breakpoint
 
-- **WHEN** the packaged app is measured at 1280, 1024, 768 and 390
-- **THEN** the document scroll width does not exceed the viewport at any of
-  them
+- **WHEN** the packaged app is measured at 1280, 1025, 1024, 768 and 390
+- **THEN** the document scroll width does not exceed the viewport, every
+  column's box stays inside it, and the shell's visible columns plus their 1px
+  splitters do not exceed the shell
+
+## Known NSH 0.9.0 limitations (documented, not hidden)
+
+- Each boundary draws NSH's native range control and the kit's grip; screen
+  readers therefore see two range widgets per boundary. The native one is the
+  pointer drag target; the grip is the keyboard/reset/value control.
+- Home/End inside NSH's web text inputs is swallowed by the runtime in both the
+  baseline and this change (verified with the same native-input probe on both
+  builds). The splitter bindings use `when: "notEditing"` and unmount with
+  their pane; this change does not fix the host's input behavior.
+- The sidebar's collapse/expand animates its width over 200ms; the rail's
+  open/close is immediate (its visibility is the shell flag's). The rail's
+  keyboard/pointer width changes are immediate in both.

@@ -33,7 +33,7 @@ import { store, type Notice, type Route } from "./src/data/store";
 import { installDesktopShell } from "./src/desktop/shell";
 import { KitGallery } from "./kit/KitGallery";
 import { BooksChapterRoute } from "./src/screens/books/chapters";
-import { BooksChrome, ChapterRail } from "./src/screens/books/shell";
+import { BooksChrome } from "./src/screens/books/shell";
 import { identityAccess } from "./src/data/identity-access";
 import { botAccess } from "./src/data/bots";
 import { resetBotsUi } from "./src/screens/books/bots";
@@ -217,12 +217,13 @@ const SIDE_PANE_STORAGE_KEY = "keel:workspace-shell:side-pane-open";
  * kit's column geometry is keyed on (1280 − 264 = 1016 → the 896/48 band). */
 const sidePaneOpen = signal(false);
 
-/** Can the shell hold the right extension rail? The named breakpoint is the
- * gate (issue #147): the rail is hidden below 1024, so the header's toggle is
- * too. `ResizablePane` clamps the rail's width against the other columns and
- * the conversation's floor, so the way in never squeezes the conversation; the
- * shell's own auto-collapse policy still closes the rail on the way down. */
-const sidePaneFits = () => !singleColumn() && windowSize().width >= PANE_BREAKPOINT_DESKTOP_PX;
+/** Can the shell hold the right extension rail? The named 1024 breakpoint is
+ * the gate (issue #147): at ≤1024 the rail is not a column, so the header's
+ * toggle is not either. From 1025 the chapter rail is the compact 60px form
+ * (the wide labelled rail starts at 1280), so the four floors fit and the
+ * rail's own room keeps the conversation at its 320px. The shell's
+ * auto-collapse policy still closes the rail on the way down. */
+const sidePaneFits = () => !singleColumn() && windowSize().width > PANE_BREAKPOINT_DESKTOP_PX;
 
 /** The pane's effective state: the reader's choice, only while it fits. */
 const paneOpen = () => sidePaneOpen() && sidePaneFits();
@@ -425,11 +426,14 @@ const keelChatNavigate = (intent: ChatViewNavigationIntent) => {
   }
 };
 
-/** The workspace: the kit's shell with its slots filled. The left
- * navigation (the chapter rail) and the secondary navigation (the session
- * list) are the container's two start-side columns, the status pane is its
- * extension rail (issue #147). On a single column the sidebar slot stays empty
- * on purpose — a drawer only the shell can close would fight the app's own two
+/** The workspace: the kit's shell with its slots filled. The chapter rail is
+ * the `ResizablePane` column around the shell (`BooksChrome`); inside it the
+ * shell owns the secondary navigation and the extension rail, with the same
+ * grips, keyboard, reset and persistence (issue #147). The shell stays the
+ * shell: NSH 0.9.0 lays a generic group directly above the conversation
+ * viewport an order of magnitude slower, so the container never wraps the
+ * conversation itself. On a single column the sidebar slot stays empty on
+ * purpose — a drawer only the shell can close would fight the app's own two
  * screens — and the main column shows the list or the conversation by
  * `screen`. */
 function Workspace() {
@@ -437,7 +441,6 @@ function Workspace() {
     <WorkspaceShell
       testID="workspace-shell"
       header={singleColumn() && screen() === "list" ? undefined : <WorkspaceHeader />}
-      leftNav={singleColumn() ? undefined : <ChapterRail fluid />}
       sidebar={
         singleColumn() ? undefined : <SessionList onSelect={selectSession} activeId={store.activeId()} wide />
       }
@@ -479,7 +482,7 @@ function Workspace() {
 function Routed() {
   return (
     <If when={appRoute() === "workspace"} else={<NotWorkspace />}>
-      <BooksChrome rail={false}>
+      <BooksChrome>
         <Workspace />
       </BooksChrome>
     </If>

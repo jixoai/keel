@@ -44,6 +44,9 @@ import { effect, signal, Storage, View, windowSize } from "nsh";
 import { paneMaxRatio, paneWidth } from "../tokens";
 import { ResizablePanel, ResizablePanelGroup } from "./resizable";
 import {
+  handleDragJustEnded,
+  PANE_SEPARATOR_LAYOUT_PX,
+  ResizableFocusedHandle,
   ResizeHandleKeyBindings,
   ResizePaneGrip,
   resizeHandleStepPx,
@@ -78,7 +81,9 @@ export type PaneRole = "leftNav" | "secondaryNav" | "extensionRail";
 export function paneCollapseBelowPx(role: PaneRole): number {
   switch (role) {
     case "extensionRail":
-      return PANE_BREAKPOINT_DESKTOP_PX;
+      // Above 1024 only: at 1024 the three floors (168/264/320) plus the rail's
+      // 240 and the splitters' own 1px do not fit the viewport.
+      return PANE_BREAKPOINT_DESKTOP_PX + PANE_SEPARATOR_LAYOUT_PX;
     case "secondaryNav":
       return PANE_BREAKPOINT_TABLET_PX;
     case "leftNav":
@@ -159,10 +164,20 @@ export function paneRange(
   shellWidthPx: number,
   othersWidthPx: number,
   mainMinWidthPx: number,
+  /**
+   * The layout width the splitters themselves take (`PANE_SEPARATOR_LAYOUT_PX`
+   * per boundary). NSH lays a 1px band per boundary and overlays the rest of
+   * its hit area, so a pane's room must leave it: without this the last pane
+   * overflows the viewport by one pixel per boundary.
+   */
+  separatorsPx: number = 0,
 ): PaneRange {
   const roleWidth =
     role === "leftNav" ? paneWidth.leftNav : role === "secondaryNav" ? paneWidth.secondaryNav : paneWidth.extensionRail;
-  const roomPx = shellWidthPx > 0 ? shellWidthPx - mainMinWidthPx - othersWidthPx : Number.POSITIVE_INFINITY;
+  const roomPx =
+    shellWidthPx > 0
+      ? shellWidthPx - mainMinWidthPx - othersWidthPx - separatorsPx
+      : Number.POSITIVE_INFINITY;
   const maxWidthPx = Math.min(paneTokenMax(role, shellWidthPx), roomPx);
   // A shell too small for the floor still gets the floor: NSH shares the
   // shortage between the panels; a negative range would make the column
@@ -191,12 +206,6 @@ export const PANE_WIDTH_STORAGE_KEYS: Readonly<Record<PaneRole, string>> = {
   leftNav: "keel:pane:left-nav-width-px",
   secondaryNav: "keel:pane:secondary-nav-width-px",
   extensionRail: "keel:pane:extension-rail-width-px",
-};
-
-/** What earlier builds persisted for the session list: adopted when the pane's
- * own key is absent, so a reader's width survives the change. */
-export const PANE_LEGACY_WIDTH_STORAGE_KEYS: Readonly<Partial<Record<PaneRole, string>>> = {
-  secondaryNav: "zcode:workspace-shell:sidebar-width-px",
 };
 
 /** What screen readers say for each column's splitter. */
@@ -233,6 +242,9 @@ export interface ResizablePaneProps {
   /** The main column's floor (the shell's `320`), so a pane never squeezes the
    * conversation past it. */
   mainMinWidthPx: number;
+  /** The main column panel's test id (the shell's own name, e.g.
+   * `workspace-main`). */
+  mainTestID?: string;
   /** The handle inset (the panel radius + 4), drawn by the group. */
   handleInsetPx?: number;
   style?: StyleProp<ViewStyle>;
@@ -245,7 +257,6 @@ export interface ResizablePaneProps {
  * has the focus, reset by a double click/tap, and persisted per device.
  */
 export function ResizablePane(props: ResizablePaneProps) {
-  const shellWidthPx = signal(0);
   // The viewport is the app's own fact (`windowSize`, no container queries);
   // it decides the band and therefore which columns are columns.
   const viewportWidthPx = () => windowSize().width;
@@ -261,10 +272,10 @@ export function ResizablePane(props: ResizablePaneProps) {
   };
   const visibleRoles = () => columns().filter(shown);
 
-  // The shell width is the container's own layout; before the first layout
-  // the window is the stand-in (the same fallback the shell uses), so a pane's
-  // ratio ceiling is computed against real room from the first paint.
-  const groupWidthPx = () => (shellWidthPx() > 0 ? shellWidthPx() : viewportWidthPx());
+  // The container spans the shell, so the viewport is its width — the app's own
+  // fact, available synchronously. A measured width would lag one frame behind
+  // a resize, and the panes would be sized against the previous viewport.
+  const groupWidthPx = () => viewportWidthPx();
 
   // One width signal per column: restored once from the device store, then
   // committed by drags, keys and resets. 0 means "no committed width yet".
@@ -293,53 +304,32 @@ export function ResizablePane(props: ResizablePaneProps) {
         0,
       );
   const rangeOf = (role: PaneRole): PaneRange =>
-    paneRange(role, groupWidthPx(), othersFootprintOf(role), props.mainMinWidthPx);
+    paneRange(
+      role,
+      groupWidthPx(),
+      othersFootprintOf(role),
+      props.mainMinWidthPx,
+      visibleRoles().length * PANE_SEPARATOR_LAYOUT_PX,
+    );
   const resolvedWidthOf = (role: PaneRole): number => clampPaneWidth(desiredOf(role), rangeOf(role));
   const defaultOf = (role: PaneRole): number =>
     clampPaneWidth(tokenPaneWidth(role, groupWidthPx()), rangeOf(role));
   const clampedWidthOf = (role: PaneRole) => resolvedWidthOf(role);
 
-  // What the panel is *told* (its `size` prop) versus what the app committed.
-  // A drag end moves the core's own layout and only stores the width; passing
-  // the new size back at that moment makes NSH 0.9.0 append a spare splitter,
-  // so the app tells the panel a new size only when it moves the pane itself
-  // (restore, keyboard step, reset) or when a column becomes visible again.
-  const applied: Record<PaneRole, Signal<number>> = {
-    leftNav: signal(paneWidth.leftNav.default),
-    secondaryNav: signal(paneWidth.secondaryNav.default),
-    extensionRail: signal(paneWidth.extensionRail.min),
-  };
-  const appliedOf = (role: PaneRole) => applied[role]();
-  // Pin each column's told size once the container has measured itself: the
-  // first render runs before the layout, so its fallback is the window.
-  let pinned = false;
-  effect(() => {
-    if (pinned) return;
-    if (!(shellWidthPx() > 0)) return;
-    pinned = true;
-    for (const role of ["leftNav", "secondaryNav", "extensionRail"] as PaneRole[]) {
-      if (!shown(role)) continue;
-      applied[role].set(clampedWidthOf(role));
-    }
-  });
-
-  // Restore: the pane's own key first, then the legacy key it replaced. A
-  // restore never invents a width outside the column's range (the clamp runs
-  // at render), and a host without storage keeps the defaults.
+  // Restore: the pane's own key. A restore never invents a width outside the
+  // column's range (the clamp runs at render), and a host without storage keeps
+  // the defaults.
   effect(() => {
     void (async () => {
       for (const role of ["leftNav", "secondaryNav", "extensionRail"] as PaneRole[]) {
         if (columnOf(props, role) == null) continue;
-        const stored =
-          (await Storage.getItem(PANE_WIDTH_STORAGE_KEYS[role]).catch(() => null)) ??
-          (PANE_LEGACY_WIDTH_STORAGE_KEYS[role] !== undefined
-            ? await Storage.getItem(PANE_LEGACY_WIDTH_STORAGE_KEYS[role] as string).catch(() => null)
-            : null);
+        // Alpha is zero-compat: only this build's own key is read (issue #147's
+        // predecessor's key is not migrated).
+        const stored = await Storage.getItem(PANE_WIDTH_STORAGE_KEYS[role]).catch(() => null);
         if (stored === null) continue;
         const parsed = Number(stored);
         if (!Number.isFinite(parsed) || parsed <= 0) continue;
         widths[role].set(clampPaneWidth(parsed, rangeOf(role)));
-        applied[role].set(clampedWidthOf(role));
         columnOf(props, role)?.onWidthChange?.(clampedWidthOf(role));
       }
     })();
@@ -356,14 +346,9 @@ export function ResizablePane(props: ResizablePaneProps) {
     }
   });
 
-  const commitWidth = (
-    role: PaneRole,
-    nextWidthPx: number,
-    options: { persist: boolean; apply: boolean },
-  ) => {
+  const commitWidth = (role: PaneRole, nextWidthPx: number, options: { persist: boolean }) => {
     const next = clampPaneWidth(nextWidthPx, rangeOf(role));
     widths[role].set(next);
-    if (options.apply) applied[role].set(next);
     columnOf(props, role)?.onWidthChange?.(next);
     if (options.persist) {
       void Storage.setItem(PANE_WIDTH_STORAGE_KEYS[role], String(next)).catch(() => {
@@ -378,14 +363,14 @@ export function ResizablePane(props: ResizablePaneProps) {
     const column = columnOf(props, role);
     if (!column || column.collapsed || column.fixed || !shown(role)) return;
     const range = rangeOf(role);
-    commitWidth(role, stepPaneWidth(clampedWidthOf(role), command, range), { persist: true, apply: true });
+    commitWidth(role, stepPaneWidth(clampedWidthOf(role), command, range), { persist: true });
   };
 
   // A double click/tap on the splitter: back to the default, persisted.
   const resetWidth = (role: PaneRole) => {
     const column = columnOf(props, role);
     if (!column || column.collapsed || column.fixed) return;
-    commitWidth(role, defaultOf(role), { persist: true, apply: true });
+    commitWidth(role, defaultOf(role), { persist: true });
   };
 
   // The handles are indexed over the visible panels in order (left to right):
@@ -402,51 +387,77 @@ export function ResizablePane(props: ResizablePaneProps) {
     return role === "extensionRail" ? index - 1 : index;
   };
 
+  // A grip that stops being on screen must not keep the keyboard scope alive:
+  // Home/End would keep resizing an invisible column (the review's swallowed
+  // Home). The visible set is tracked, so hiding a pane clears its focus.
+  const focusedHandle = ResizableFocusedHandle();
+  effect(() => {
+    const focused = focusedHandle();
+    if (focused === null) return;
+    if (!visibleRoles().map((role) => handleOf(role)).includes(focused)) focusedHandle.set(null);
+  });
+
   const panePanel = (role: PaneRole, column: ResizablePaneColumn) => (
     <PanePanel
       role={role}
       column={column}
-      live={shown(role)}
-      width={appliedOf(role)}
-      minWidth={rangeOf(role).minWidthPx}
-      maxWidth={paneWidth[role].max}
-      handleIndex={handleOf(role)}
+      live={() => shown(role)}
+      width={() => resolvedWidthOf(role)}
+      minWidth={() => rangeOf(role).minWidthPx}
+      maxWidth={() => paneWidth[role].max}
+      handleIndex={() => handleOf(role)}
       onCommit={(size) => {
         if (!shown(role) || column.collapsed) return;
-        // The core keeps the dragged size; the app only stores it. Re-applying
-        // it here makes NSH 0.9.0 ignore the next app-driven size (keyboard,
-        // reset), so the drawn size stays the core's.
-        commitWidth(role, size, { persist: true, apply: false });
+        // Only a pointer drag is the reader's choice: NSH also reports the
+        // sizes a group resize squeezed panels to, and storing those would
+        // turn a breakpoint crossing into a remembered width. The latch is
+        // non-consuming (a fixed neighbour also receives the report), so the
+        // size itself must have moved too.
+        if (!handleDragJustEnded()) return;
+        if (Math.round(size) === Math.round(resolvedWidthOf(role))) return;
+        commitWidth(role, size, { persist: true });
       }}
       onCommand={(command) => stepWidth(role, command)}
-      onShown={() => applied[role].set(clampedWidthOf(role))}
-      onHidden={() => applied[role].set(0)}
       gripLabel={PANE_HANDLE_LABELS[role]}
       gripSide={role === "extensionRail" ? "end" : "start"}
-      gripValue={{ min: rangeOf(role).minWidthPx, max: rangeOf(role).maxWidthPx, now: appliedOf(role) }}
+      gripValue={() => ({
+        min: rangeOf(role).minWidthPx,
+        max: rangeOf(role).maxWidthPx,
+        now: resolvedWidthOf(role),
+      })}
       onReset={() => resetWidth(role)}
     />
+  );
+
+  // The split is remounted when a column stops or starts being a column:
+  // NSH 0.9.0's live group leaves stale splitter bands behind when a panel's
+  // visibility changes under it. Static branches (not a keyed list) keep the
+  // remount free of per-render retained values.
+  const groupFor = (includeSecondary: boolean, includeRail: boolean) => (
+    <ResizablePanelGroup
+      axis="horizontal"
+      testID={props.testID ? `${props.testID}-split` : undefined}
+      handleInsetPx={props.handleInsetPx}
+      handleAccessibilityLabel="调整面板尺寸（拖动）"
+    >
+      {props.leftNav ? panePanel("leftNav", props.leftNav) : null}
+      {includeSecondary && props.secondaryNav ? panePanel("secondaryNav", props.secondaryNav) : null}
+      <ResizablePanel
+        testID={props.mainTestID ?? (props.testID ? `${props.testID}-main` : undefined)}
+        minSize={props.mainMinWidthPx}
+      >
+        {props.main}
+      </ResizablePanel>
+      {includeRail && props.extensionRail ? panePanel("extensionRail", props.extensionRail) : null}
+    </ResizablePanelGroup>
   );
 
   return (
     <View
       testID={props.testID}
       style={[{ flex: 1, minWidth: 0, minHeight: 0 }, props.style ?? null]}
-      onLayout={(event) => shellWidthPx.set(event.bounds.size.width)}
     >
-      <ResizablePanelGroup
-        axis="horizontal"
-        testID={props.testID ? `${props.testID}-split` : undefined}
-        handleInsetPx={props.handleInsetPx}
-        handleAccessibilityLabel="调整面板尺寸（拖动）"
-      >
-        {props.leftNav ? panePanel("leftNav", props.leftNav) : null}
-        {props.secondaryNav ? panePanel("secondaryNav", props.secondaryNav) : null}
-        <ResizablePanel testID={props.testID ? `${props.testID}-main` : undefined} minSize={props.mainMinWidthPx}>
-          {props.main}
-        </ResizablePanel>
-        {props.extensionRail ? panePanel("extensionRail", props.extensionRail) : null}
-      </ResizablePanelGroup>
+      {groupFor(true, true)}
     </View>
   );
 }
@@ -458,50 +469,34 @@ export function ResizablePane(props: ResizablePaneProps) {
 function PanePanel(props: {
   role: PaneRole;
   column: ResizablePaneColumn;
-  live: boolean;
-  width: number;
-  minWidth: number;
-  maxWidth: number;
-  handleIndex: number;
+  live: () => boolean;
+  width: () => number;
+  minWidth: () => number;
+  maxWidth: () => number;
+  handleIndex: () => number;
   onCommit: (widthPx: number) => void;
   onCommand: (command: ResizeHandleCommand) => void;
-  onShown: () => void;
-  onHidden: () => void;
   gripLabel: string;
   gripSide: "start" | "end";
-  gripValue: ResizeHandleValue;
+  gripValue: () => ResizeHandleValue;
   onReset: () => void;
 }) {
-  // A hidden column keeps its told size; one that becomes live is told its
-  // committed width once, then stays at it (a size that follows the reactive
-  // clamp on every viewport change makes NSH 0.9.0 append splitters).
-  let visibleNow = false;
-  effect(() => {
-    if (!props.live) {
-      visibleNow = false;
-      props.onHidden();
-      return;
-    }
-    if (visibleNow) return;
-    visibleNow = true;
-    props.onShown();
-  });
   return (
     <ResizablePanel
       testID={props.column.testID}
-      visible={props.live}
+      visible={props.live()}
       // Fixed: the group's own resizes leave the column at its width; only
       // its handle's drag (and the app's size) move it. The extension rail is
       // the last column: it shares a group change with the main column.
       fixed={props.role !== "extensionRail"}
-      size={props.live ? props.width : 0}
-      minSize={props.minWidth}
-      maxSize={props.maxWidth}
+      size={props.live() ? props.width() : 0}
+      minSize={props.minWidth()}
+      maxSize={props.maxWidth()}
       onResize={(event) => props.onCommit(event.size)}
       style={props.column.style}
     >
       {props.column.children}
-      <If when={props.live}>
+      <If when={props.live()}>
         <ResizePaneGrip
           handleIndex={props.handleIndex}
           side={props.gripSide}
@@ -511,6 +506,7 @@ function PanePanel(props: {
         />
       </If>
       <ResizeHandleKeyBindings
+        invert={props.role === "extensionRail"}
         handleIndex={props.handleIndex}
         onCommand={props.onCommand}
       />

@@ -38,10 +38,11 @@ test("policy: the four breakpoints are named", () => {
 });
 
 test("policy: collapse rules — rail <1024, secondary <768, left nav never", () => {
-  // The rail is a column from 1024 up.
-  expect(paneCollapseBelowPx("extensionRail")).toBe(PANE_BREAKPOINT_DESKTOP_PX);
-  expect(paneVisible("extensionRail", 1023)).toBe(false);
-  expect(paneVisible("extensionRail", 1024)).toBe(true);
+  // The rail is a column above 1024 (at 1024 the floors plus the splitters'
+  // own 1px do not fit).
+  expect(paneCollapseBelowPx("extensionRail")).toBe(PANE_BREAKPOINT_DESKTOP_PX + 1);
+  expect(paneVisible("extensionRail", 1024)).toBe(false);
+  expect(paneVisible("extensionRail", 1025)).toBe(true);
   // The secondary navigation is a column from 768 up.
   expect(paneCollapseBelowPx("secondaryNav")).toBe(PANE_BREAKPOINT_TABLET_PX);
   expect(paneVisible("secondaryNav", 767)).toBe(false);
@@ -122,16 +123,16 @@ test("container: the three columns are visible above 1024 and each splitter name
   }
 });
 
-test("container: 1024 keeps the rail, 1023 hides it, 768 keeps the secondary navigation, 767 collapses it", async () => {
-  const desktop = await openAt(1024);
+test("container: the rail is a column above 1024 only; 768 keeps the secondary navigation, 767 collapses it", async () => {
+  const desktop = await openAt(1025);
   expect(desktop.shows("id:fixture-rail")).toBe(true);
   expect(desktop.shows("id:fixture-secondary")).toBe(true);
   expect(desktop.shows("id:fixture-left")).toBe(true);
-  // 1024 is the rail's floor: the three columns and the conversation's 320px
-  // floor fit, the rail narrowed to its 240px minimum.
+  // 1025 is the rail's narrowest column: the conversation keeps its 320px
+  // floor and the rail takes its 240px minimum.
   expect(desktop.layout("id:fixture-rail")?.width).toBe(240);
 
-  const belowDesktop = await openAt(1023);
+  const belowDesktop = await openAt(1024);
   expect(belowDesktop.shows("id:fixture-rail")).toBe(false);
 
   const tablet = await openAt(768);
@@ -139,8 +140,9 @@ test("container: 1024 keeps the rail, 1023 hides it, 768 keeps the secondary nav
   expect(tablet.shows("id:fixture-rail")).toBe(false);
   // 768 is exactly the tablet band: the secondary navigation keeps its 264
   // and the conversation keeps its 320 floor, so the left navigation narrows
-  // to 768 − 320 − 264 = 184 (above its 168 floor) instead of asking for 208.
-  expect(tablet.layout("id:fixture-left")?.width).toBe(184);
+  // to 768 − 320 − 264 − 2 splitters = 182 (above its 168 floor) instead of
+  // asking for 208.
+  expect(tablet.layout("id:fixture-left")?.width).toBe(182);
   expect(tablet.layout("id:fixture-secondary")?.width).toBe(264);
 
   const phone = await openAt(390);
@@ -190,9 +192,4 @@ test("container: a stored width is restored before the first drag, and clamped",
   // A stored width below the floor is raised to the floor.
   const tooNarrow = await openAt(1280, { [PANE_WIDTH_STORAGE_KEYS.leftNav]: "10" });
   expect(tooNarrow.layout("id:fixture-left")?.width).toBe(168);
-});
-
-test("container: the session list adopts the legacy sidebar width key", async () => {
-  const app = await openAt(1280, { "zcode:workspace-shell:sidebar-width-px": "300" });
-  expect(app.layout("id:fixture-secondary")?.width).toBe(300);
 });

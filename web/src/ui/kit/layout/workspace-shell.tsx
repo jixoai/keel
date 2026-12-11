@@ -28,14 +28,27 @@
 //     style); `workspacePanelRadiusPx()` from `./sidebar` is the value the
 //     chrome rounds with when it draws a panel face.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
-import { effect, signal, untracked, View, windowSize } from "nsh";
-import { color, zIndex } from "../tokens";
+import { effect, signal, Storage, untracked, View, windowSize } from "nsh";
+import { color, paneWidth, zIndex } from "../tokens";
 import { glassBlur } from "../components/styles";
-import { ResizablePane } from "./resizable-pane";
-import { ResizableGroupWidth, ResizablePanel } from "./resizable";
 import {
+  clampMaxSize,
+  handleDragJustEnded,
+  PANE_SEPARATOR_LAYOUT_PX,
+  ResizableFocusedHandle,
+  ResizableGroupWidth,
+  ResizablePanel,
+  ResizablePanelGroup,
+  ResizeHandleKeyBindings,
+  ResizePaneGrip,
+  type ResizeHandleCommand,
+} from "./resizable";
+import { PANE_HANDLE_LABELS, PANE_WIDTH_STORAGE_KEYS, stepPaneWidth } from "./resizable-pane";
+import {
+  Sidebar,
   SidebarCollapseStrip,
   WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX,
+  WORKSPACE_SIDEBAR_MIN_WIDTH_PX,
   workspaceResizeHandleInsetPx,
   workspaceSidebarCollapsedWidthPx,
 } from "./sidebar";
@@ -93,10 +106,6 @@ export function autoCollapseDecision(event: {
 export interface WorkspaceShellProps {
   /** The h-12 header row (title, tabs, actions) — fixed height, no wrap. */
   header?: JSX.Element;
-  /** The left navigation (the chapter rail), a resizable column from the
-   * container (change keel-pane-resize): the workspace route passes it so all
-   * three columns resize alike. Without it the shell has two columns. */
-  leftNav?: JSX.Element;
   /** The sidebar's content; the shell owns the panel and its width. */
   sidebar?: JSX.Element;
   /** The conversation column (usually a `ConversationColumn`). */
@@ -120,30 +129,6 @@ export interface WorkspaceShellProps {
   testID?: string;
 }
 
-/** The session list's pane face: the kit `Sidebar`'s parameters (a pane
- * standing on its edge, lit where it faces the page). */
-function sidebarPanelStyle(): StyleProp<ViewStyle> {
-  return {
-    backgroundColor: color.sidebar,
-    borderRightWidth: 1,
-    borderColor: color.sidebarBorder,
-    backdropFilter: glassBlur(),
-    boxShadow: `inset -1px 0 0 ${color.glassEdge}, inset 0 1px 0 ${color.glassInner}`,
-  };
-}
-
-/** The right extension rail's face: the kit `SidePane`'s parameters (a glass
- * panel with a hairline against the conversation). */
-function sidePanePanelStyle(): StyleProp<ViewStyle> {
-  return {
-    backgroundColor: color.panel,
-    backdropFilter: glassBlur(),
-    borderLeftWidth: 1,
-    borderColor: color.border,
-    boxShadow: `inset 1px 0 0 ${color.glassEdge}, inset 0 1px 0 ${color.glassInner}`,
-  };
-}
-
 /** Sidebar + main (min 320px) + optional right pane, one draggable split. */
 export function WorkspaceShell(props: WorkspaceShellProps) {
   // Both flags are controllable-or-not: given `sidebarCollapsed` /
@@ -162,7 +147,6 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
     props.onSidePaneOpenChange?.(next);
   };
   const shellWidthPx = signal(0);
-  const leftNavWidthPx = signal(0);
   const sidebarWidthPx = signal(WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX);
   const sidePaneWidthPx = signal(0);
   const drawerOpen = signal(false);
@@ -177,12 +161,8 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
     const groupWidthPx = shellWidthPx() > 0 ? shellWidthPx() : windowSize().width;
     return Math.round(Math.max(SIDE_PANE_MIN_WIDTH_PX, groupWidthPx * SIDE_PANE_EXPANDED_RATIO));
   };
-  // The conversation width the auto-collapse policy measures: the shell's own
-  // columns (secondary navigation, conversation, right pane). The left
-  // navigation is the container's outer column (issue #147): it is excluded
-  // here so the policy keeps the reference's 480/360 thresholds for the
-  // workspace's columns, while `ResizablePane`'s clamps already reserve the
-  // conversation's 320px floor from the left navigation. The handles are
+  // The conversation column's width, as the reference measures it: everything
+  // the shell shows that is not the sidebar or the right pane. The handles are
   // absolutely placed overlays and take no layout width.
   const conversationWidthPx = () =>
     Math.max(
@@ -191,6 +171,47 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
         (sidebarCollapsed() ? workspaceSidebarCollapsedWidthPx() : sidebarWidthPx()) -
         paneWidthOrZero(),
     );
+
+  // The room each adjustable column may take without squeezing the main column
+  // past its floor: the split's width less the other columns and the two 1px
+  // splitter bands. The splitter's own range and Home/End use it, so the width
+  // the grip reports is the drawn one.
+  const splitWidthPx = () => (shellWidthPx() > 0 ? shellWidthPx() : windowSize().width);
+  const visibleSidebarWidthPx = () =>
+    sidebarCollapsed()
+      ? workspaceSidebarCollapsedWidthPx()
+      : sidebarWidthPx() > 0
+        ? sidebarWidthPx()
+        : WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX;
+  const sidebarRoomPx = () =>
+    Math.max(
+      WORKSPACE_SIDEBAR_MIN_WIDTH_PX,
+      splitWidthPx() - paneWidthOrZero() - WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX - 2 * PANE_SEPARATOR_LAYOUT_PX,
+    );
+  const sidePaneRoomPx = () =>
+    Math.max(
+      SIDE_PANE_MIN_WIDTH_PX,
+      splitWidthPx() - visibleSidebarWidthPx() - WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX - 2 * PANE_SEPARATOR_LAYOUT_PX,
+    );
+
+  // The rail's remembered width, restored before the mount policy judges the
+  // layout. On a breakpoint trip the shell remounts (the books container
+  // returns); without this the policy read the 45% default for a beat and
+  // closed both the rail and the sidebar even though the reader's 240px rail
+  // left the conversation 565px. Alpha: this build's key only.
+  const sidePaneWidthRestored = signal(false);
+  effect(() => {
+    void (async () => {
+      const stored = await Storage.getItem(PANE_WIDTH_STORAGE_KEYS.extensionRail).catch(() => null);
+      if (stored !== null) {
+        const parsed = Number(stored);
+        if (Number.isFinite(parsed) && parsed > 0) {
+          sidePaneWidthPx.set(Math.max(SIDE_PANE_MIN_WIDTH_PX, Math.min(Math.round(parsed), paneWidth.extensionRail.max)));
+        }
+      }
+      sidePaneWidthRestored.set(true);
+    })();
+  });
 
   // The auto-collapse policy: at mount, as soon as the shell has a width, and
   // then on window resizes (300ms of idle, as the reference). Mount matters on
@@ -209,12 +230,14 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
     if (decision.closeSidePane) setSidePaneOpen(false);
     if (decision.collapseSidebar) setSidebarCollapsed(true);
   };
-  // The mount pass waits on the shell's own measurement: before it, every width
-  // is the window's and the conversation's share is a guess.
+  // The mount pass waits on the shell's own measurement and the pane's stored
+  // width: before them, every width is the window's and the conversation's
+  // share is a guess.
   let mountPolicyRan = false;
   effect(() => {
     if (mountPolicyRan) return;
     if (!(shellWidthPx() > 0)) return;
+    if (!sidePaneWidthRestored()) return;
     mountPolicyRan = true;
     runAutoCollapse();
   });
@@ -261,43 +284,40 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
       <If
         when={singleColumn()}
         else={
-          <ResizablePane
+          <ResizablePanelGroup
+            axis="horizontal"
             testID="workspace-split"
-            mainMinWidthPx={WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX}
             handleInsetPx={workspaceResizeHandleInsetPx()}
-            leftNav={
-              props.leftNav
-                ? {
-                    children: props.leftNav,
-                    testID: "workspace-left-nav",
-                    onWidthChange: (widthPx) => leftNavWidthPx.set(widthPx),
-                  }
-                : undefined
-            }
-            secondaryNav={
-              props.sidebar
-                ? {
-                    children: props.sidebar,
-                    testID: "workspace-sidebar",
-                    collapsed: sidebarCollapsed(),
-                    onWidthChange: (widthPx) => sidebarWidthPx.set(widthPx),
-                    style: sidebarPanelStyle(),
-                  }
-                : undefined
-            }
-            extensionRail={
-              props.sidePane
-                ? {
-                    children: props.sidePane,
-                    testID: "workspace-side-pane",
-                    collapsed: !sidePaneOpen(),
-                    onWidthChange: (widthPx) => sidePaneWidthPx.set(widthPx),
-                    style: sidePanePanelStyle(),
-                  }
-                : undefined
-            }
-            main={<ShellColumn header={props.header}>{props.main}</ShellColumn>}
-          />
+            handleAccessibilityLabel="调整面板尺寸"
+          >
+            <If when={props.sidebar}>
+              <Sidebar
+                testID="workspace-sidebar"
+                collapsed={sidebarCollapsed()}
+                onCollapsedChange={(next) => setSidebarCollapsed(next)}
+                onWidthChange={(widthPx) => sidebarWidthPx.set(widthPx)}
+                groupWidthPx={() => shellWidthPx()}
+                roomWidthPx={sidebarRoomPx}
+              >
+                {props.sidebar}
+              </Sidebar>
+            </If>
+            <ResizablePanel testID="workspace-main" minSize={WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX}>
+              <ShellColumn header={props.header}>{props.main}</ShellColumn>
+            </ResizablePanel>
+            <If when={props.sidePane}>
+              <SidePane
+                testID="workspace-side-pane"
+                open={sidePaneOpen()}
+                handleIndex={() => (props.sidebar && !sidebarCollapsed() ? 1 : 0)}
+                groupWidthPx={() => shellWidthPx()}
+                roomWidthPx={sidePaneRoomPx}
+                onWidthChange={(widthPx) => sidePaneWidthPx.set(widthPx)}
+              >
+                {props.sidePane}
+              </SidePane>
+            </If>
+          </ResizablePanelGroup>
         }
       >
         {/* ≤767px: one column; the sidebar becomes a drawer over the main
@@ -355,11 +375,9 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
           </If>
         </View>
       </If>
-      {/* Collapsed, wide layout: the 4px (Windows 6px) strip sits where the
-          collapsed panel was — at the shell's left edge without a left
-          navigation, and after it when the container hosts one (issue #147: a
-          collapsed sidebar must not overlay the chapter rail). It is the same
-          affordance the single-column branch draws. */}
+      {/* Collapsed, wide layout: the 4px (Windows 6px) strip sits on the shell's
+          left edge, where the collapsed panel was — the same affordance the
+          single-column branch draws. */}
       <If when={props.sidebar && sidebarCollapsed() && !singleColumn()}>
         <SidebarCollapseStrip
           testID="sidebar-collapse-strip"
@@ -368,7 +386,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
             position: "absolute",
             top: 0,
             bottom: 0,
-            left: props.leftNav ? leftNavWidthPx() : 0,
+            left: 0,
             width: workspaceSidebarCollapsedWidthPx(),
             zIndex: zIndex.header,
           }}
@@ -446,14 +464,35 @@ export interface SidePaneProps {
    * user's drag, else takes 45% of the shell. */
   widthPx?: number;
   onWidthChange?: (widthPx: number) => void;
+  /** The boundary's handle index (1 with a visible sidebar, else 0). A getter:
+   * collapsing the sidebar renumbers it. */
+  handleIndex?: number | (() => number);
+  /** The split's own width, measured by the owner (the shell does). NSH
+   * 0.9.0's `ResizableGroupWidth` context is frozen at its first value. */
+  groupWidthPx?: () => number;
+  /** The room the sidebar and the main column's floor leave the rail. */
+  roomWidthPx?: () => number;
   children?: JSX.Element;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
-/** The right pane: 45% expanded, 0 collapsed, min 240px, max 65%. */
+/** The right pane: 45% expanded, 0 collapsed, min 240px, max 65%/560px. */
 export function SidePane(props: SidePaneProps) {
   const draggedWidthPx = signal(0);
+  const groupWidthPx = () => {
+    const measured = props.groupWidthPx ? props.groupWidthPx() : ResizableGroupWidth();
+    return measured > 0 ? measured : windowSize().width;
+  };
+  // The pane's role ceiling: the token's 560 and the shell's 65% share, whichever
+  // is smaller. The floor is the token's 240.
+  const maxWidthPx = () => {
+    const ratioMax = clampMaxSize(null, SIDE_PANE_MAX_RATIO, groupWidthPx()) ?? Number.POSITIVE_INFINITY;
+    const roomMax = props.roomWidthPx ? props.roomWidthPx() : Number.POSITIVE_INFINITY;
+    return Math.max(SIDE_PANE_MIN_WIDTH_PX, Math.min(paneWidth.extensionRail.max, ratioMax, roomMax));
+  };
+  const clampWidth = (widthPx: number) =>
+    Math.round(Math.max(SIDE_PANE_MIN_WIDTH_PX, Math.min(widthPx, maxWidthPx())));
   const expandedSizePx = () => {
     if (props.widthPx !== undefined) return props.widthPx;
     if (draggedWidthPx() > 0) return draggedWidthPx();
@@ -462,19 +501,73 @@ export function SidePane(props: SidePaneProps) {
     // the pane opens at its 45% instead of clamping to the 240px minimum — the
     // shell already reports that 45% in its layout event, so the drawn pane and
     // the reported one agree.
-    const groupWidthPx = ResizableGroupWidth() > 0 ? ResizableGroupWidth() : windowSize().width;
-    return Math.round(Math.max(SIDE_PANE_MIN_WIDTH_PX, groupWidthPx * SIDE_PANE_EXPANDED_RATIO));
+    return clampWidth(Math.round(groupWidthPx() * SIDE_PANE_EXPANDED_RATIO));
   };
+  const resolvedWidthPx = () => clampWidth(expandedSizePx());
+
+  const commitWidth = (nextWidthPx: number, options: { persist: boolean }) => {
+    const next = clampWidth(nextWidthPx);
+    draggedWidthPx.set(next);
+    props.onWidthChange?.(next);
+    if (options.persist) {
+      void Storage.setItem(PANE_WIDTH_STORAGE_KEYS.extensionRail, String(next));
+    }
+  };
+
+  // Restore the reader's last width once (alpha: this build's key only).
+  effect(() => {
+    void (async () => {
+      const stored = await Storage.getItem(PANE_WIDTH_STORAGE_KEYS.extensionRail);
+      if (stored === null) return;
+      const parsed = Number(stored);
+      if (!Number.isFinite(parsed) || parsed <= 0) return;
+      const restored = clampWidth(parsed);
+      draggedWidthPx.set(restored);
+      props.onWidthChange?.(restored);
+    })();
+  });
+
+  // Arrow/Home/End on the focused splitter, in the boundary's own direction:
+  // ← widens the rail (the boundary moves left), → narrows it.
+  const stepWidth = (command: ResizeHandleCommand) => {
+    if (!props.open) return;
+    commitWidth(
+      stepPaneWidth(resolvedWidthPx(), command, {
+        minWidthPx: SIDE_PANE_MIN_WIDTH_PX,
+        maxWidthPx: maxWidthPx(),
+      }),
+      { persist: true },
+    );
+  };
+  // A double click/tap on the splitter: back to the 45% share, persisted.
+  const resetWidth = () => {
+    if (!props.open) return;
+    commitWidth(Math.round(groupWidthPx() * SIDE_PANE_EXPANDED_RATIO), { persist: true });
+  };
+
+  // The rail closing hides its grip: it must not keep the keyboard scope alive.
+  const focusedHandle = ResizableFocusedHandle();
+  const handleIndexOf = () => (typeof props.handleIndex === "function" ? props.handleIndex() : (props.handleIndex ?? 1));
+  effect(() => {
+    if (!props.open && focusedHandle() === handleIndexOf()) focusedHandle.set(null);
+  });
+
   return (
     <ResizablePanel
       testID={props.testID}
       visible={props.open}
-      size={props.open ? expandedSizePx() : 0}
+      size={props.open ? resolvedWidthPx() : 0}
       minSize={SIDE_PANE_MIN_WIDTH_PX}
+      maxSize={maxWidthPx()}
       maxRatio={SIDE_PANE_MAX_RATIO}
       onResize={(event) => {
-        draggedWidthPx.set(event.size);
-        props.onWidthChange?.(event.size);
+        // Only the end of a pointer drag is the reader's choice. NSH also
+        // reports the sizes a group resize squeezed the pane to (the trip
+        // through a breakpoint), which must not overwrite the stored width.
+        if (!handleDragJustEnded()) return;
+        const next = Math.round(event.size);
+        if (next === Math.round(resolvedWidthPx())) return;
+        commitWidth(next, { persist: true });
       }}
       style={[
         {
@@ -488,6 +581,24 @@ export function SidePane(props: SidePaneProps) {
       ]}
     >
       {props.children}
+      <If when={props.open}>
+        <ResizePaneGrip
+          handleIndex={handleIndexOf}
+          side="end"
+          label={PANE_HANDLE_LABELS.extensionRail}
+          value={() => ({
+            min: SIDE_PANE_MIN_WIDTH_PX,
+            max: maxWidthPx(),
+            now: resolvedWidthPx(),
+          })}
+          onReset={resetWidth}
+        />
+        <ResizeHandleKeyBindings
+          invert
+          handleIndex={handleIndexOf}
+          onCommand={stepWidth}
+        />
+      </If>
     </ResizablePanel>
   );
 }

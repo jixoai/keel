@@ -6,37 +6,55 @@
 - [x] 1.2 Land `web/src/ui/kit/layout/resizable-pane.tsx`: the three-column
       container (left nav / secondary nav / main / extension rail) with the
       pure policy — `paneStep` (1280/1024/768/390), `paneCollapseBelowPx`
-      (rail 1024, secondary 768, left nav never), `clampPaneWidth` (token
-      floors/ceilings + the main-column reserve) and the keyboard command map.
+      (rail above 1024, secondary 768, left nav never), `clampPaneWidth` (token
+      floors/ceilings, the main-column reserve and the 1px-per-boundary
+      splitters).
 - [x] 1.3 Drag: NSH's native `ResizablePanelGroup` moves the width in the core;
       the drawn band uses `useMotion()` and animates only opacity/transform. A
-      drag end commits (clamped) and persists.
-- [x] 1.4 Keyboard: the focused splitter takes Left/Right (16px),
-      Shift+Left/Right (64px), Alt+Left/Right (4px), Home/End (min/max); the
-      band carries `role="adjustable"` plus `accessibilityValue` min/max/now
-      (the web emits aria-valuemin/aria-valuemax/aria-valuenow).
-- [x] 1.5 Double-click / double-tap on the splitter resets the column to its
-      default width and persists the reset.
-- [x] 1.6 Persistence: one device-storage key per column (secondary nav adopts
-      the legacy `zcode:workspace-shell:sidebar-width-px`), capability-neutral
-      (no `can()`, no server read).
-- [x] 1.7 Wire `WorkspaceShell`'s wide branch through `ResizablePane` and add
-      its optional `leftNav` slot; keep the single-column branch, drawer,
-      collapse strip, auto-collapse policy and header behavior unchanged.
-- [x] 1.8 Export `ChapterRail` and add `BooksChrome rail={false}`; App.tsx
-      passes the chapter rail into the workspace's `leftNav` slot, so the left
-      navigation is the resizable pane (fluid, labelled) instead of 208/60px.
-- [x] 1.9 Tests: headless policy/clamp/persistence/drag/breakpoint cases; a TUI
-      case for the four breakpoints and restore; the browser evidence script
-      drives keyboard (Tab + arrows/shift/alt/Home/End), double-click reset,
-      drag, reload persistence and the four breakpoints.
-- [x] 1.10 Evidence: `scripts/pane-resize-evidence.mjs` captures before/after
-      at 1280/1024/768/390, asserts no horizontal overflow and the named
-      collapse rules, and writes `report.json` + `index.html` (script
-      generated, never hand-written).
-- [x] 1.11 Gates: `nsh check`, `nsh test --target tui`, `kit-size-lint`,
-      `kit-icon-lint`, `kit-imports`, `openspec validate keel-pane-resize
-      --strict`; the existing chat-scroll/lazy TUI guards stay green.
-- [x] 1.12 Docs: `docs/UI-ALIGNMENT.md` §9 documents `ResizablePane`, its
-      parameters and that #145 (settings secondary navigation) and #144
-      (provider logos' layout) reuse it.
+      drag end commits (clamped) and persists; a group squeeze never persists
+      (the non-consuming drag-end latch plus the size-change check, so a fixed
+      neighbour cannot swallow the dragged column's report).
+- [x] 1.4 Keyboard: the focused grip takes Left/Right (16px),
+      Shift+Left/Right (64px), Alt+Left/Right (4px), Home/End (min/max), with
+      the rail's arrows inverted; the grip carries `role="adjustable"` plus a
+      reactive `accessibilityValue` (aria-valuemin/max/now), and its handle
+      index/aria are getters so they follow a breakpoint renumbering.
+- [x] 1.5 Double-click / double-tap on the grip's own center (outside the
+      native 9pt band, inset 5px) resets the column to its default width and
+      persists the reset.
+- [x] 1.6 Persistence: one `keel:pane:*` device-storage key per column,
+      capability-neutral (no `can()`, no server read). Alpha zero-compat: the
+      old `zcode:workspace-shell:sidebar-width-px` key and the legacy ratio
+      migration are removed.
+- [x] 1.7 BooksChrome hosts the chapter rail as `ResizablePane`'s `leftNav`
+      from 1280px up (the labelled wide rail); below it the tablet band keeps the
+      compact rail and the phone keeps the bottom bar.
+- [x] 1.8 The workspace shell keeps its own native split (NSH's generic group
+      above the conversation viewport regressed the long-conversation guard
+      3s → 36s) and its session list / status pane gain the same grip,
+      keyboard (inverted for the rail), reset, persistence and aria value. The
+      rail's room is a function of the other columns and the conversation
+      floor, so Home/End/reset never ask the split to squeeze. The shell
+      restores the rail's stored width before its mount auto-collapse policy
+      judges the layout.
+- [x] 1.9 Fix the same-page trip: crossing 1024 removes/restores the books
+      container; the splitter count and pane widths return, the rail keeps its
+      full height, and the shell's `ResizableGroupWidth` frozen-context issue
+      is worked around with the shell's own measured width.
+- [x] 1.10 Tests: headless policy/clamp/persistence/drag/breakpoint cases; the
+      conversation TUI guard (3 tests) stays green at ~6s; the browser evidence
+      script drives drag, keyboard, Home/End, reset, reload persistence, the
+      five widths and same-page trips (1280→1023→1280, 768→1280).
+- [x] 1.11 Evidence: `scripts/pane-resize-evidence.mjs` captures before/after
+      at 1280/1025/1024/768/390; asserts overflow, containment, the shell's
+      column sum, the rail's full height, the splitter count, aria-valuenow
+      after every action, the grip center's reachability and the trip return;
+      records the captured head SHA and runs the TUI guard into the report;
+      writes `report.json` + `index.html` (script generated, never hand-written).
+- [x] 1.12 Gates: `nsh check`, the kit size/icon/imports lints, `openspec
+      validate keel-pane-resize --strict`; the existing chat-scroll/lazy TUI
+      guards stay green.
+- [x] 1.13 Docs: `docs/UI-ALIGNMENT.md` §10 documents `ResizablePane`, its
+      parameters, the shell's parity path, the NSH 0.9.0 limitations and that
+      #145 (settings secondary navigation) and #144 (provider logos' layout)
+      reuse it.

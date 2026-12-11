@@ -9,7 +9,8 @@
 //   | maximum width             | 50% of the container (runtime, ratio clamp)              |
 //   | keyboard step             | 16px (arrows on the focused handle; Home/End = min/max)  |
 //   | collapsed width           | 4px (6px on Windows), 200ms width/opacity transition     |
-//   | persistence               | `zcode:workspace-shell:sidebar-width-px`, legacy key migrated |
+//   | persistence               | `keel:pane:secondary-nav-width-px` (alpha: no old key)    |
+//   | splitter                  | grip + arrows/Home/End + double-click reset (issue #147)  |
 //
 // The width lives here (it is the sidebar's own), the collapse flag lives with
 // the shell (window resizes and the single-column breakpoint decide it), hence
@@ -23,16 +24,20 @@
 //     reference (`resolveWorkspaceShellPanelRadiusPx`).
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { effect, platform, signal, Storage, Text, untracked, View, windowSize } from "nsh";
-import { color, radius as kitRadius, typeScale } from "../tokens";
+import { color, paneWidth, radius as kitRadius, typeScale } from "../tokens";
 import { focusRing, glassBlur } from "../components/styles";
 import {
   clampMaxSize,
+  handleDragJustEnded,
+  ResizableFocusedHandle,
   ResizableGroupWidth,
   ResizablePanel,
   ResizeHandleKeyBindings,
+  ResizePaneGrip,
   resizeHandleStepPx,
   type ResizeHandleCommand,
 } from "./resizable";
+import { PANE_HANDLE_LABELS, PANE_WIDTH_STORAGE_KEYS } from "./resizable-pane";
 
 export const WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX = 264;
 export const WORKSPACE_SIDEBAR_MIN_WIDTH_PX = 264;
@@ -41,11 +46,6 @@ export const WORKSPACE_SIDEBAR_COLLAPSED_WIDTH_PX = 4;
 export const WORKSPACE_SIDEBAR_COLLAPSED_WIDTH_WINDOWS_PX = 6;
 /** zcode: `duration-200` on the collapsed panel's width/opacity. */
 export const WORKSPACE_SIDEBAR_COLLAPSE_TRANSITION_MS = 200;
-/** The width the user's drag is persisted under (zcode's key, verbatim). */
-export const WORKSPACE_SIDEBAR_WIDTH_STORAGE_KEY = "zcode:workspace-shell:sidebar-width-px";
-/** What earlier builds persisted (a percentage ratio under a layout key). */
-export const LEGACY_WORKSPACE_SHELL_LAYOUT_STORAGE_KEY =
-  "react-resizable-panels:workspace-shell-layout:sidebar:content";
 /** zcode: the sidebar is the group's first panel, so its boundary is handle 0. */
 export const SIDEBAR_HANDLE_INDEX = 0;
 
@@ -65,24 +65,20 @@ export function clampWorkspaceSidebarWidth(widthPx: number, containerWidthPx?: n
   return Math.round(Math.max(WORKSPACE_SIDEBAR_MIN_WIDTH_PX, Math.min(widthPx, maxWidthPx)));
 }
 
-/** The ratio an old `react-resizable-panels` layout stored (`{ sidebar: 30 }`). */
-export function readLegacySidebarWidthRatio(raw: string | null): number | null {
-  if (raw === null) return null;
-  try {
-    const parsed = JSON.parse(raw) as { sidebar?: unknown };
-    const ratio = Number(parsed.sidebar);
-    return Number.isFinite(ratio) && ratio > 0 ? ratio / 100 : null;
-  } catch {
-    return null;
-  }
-}
-
 export interface SidebarProps {
   /** Collapsed: the panel shrinks to its 4px (Windows 6px) strip. */
   collapsed: boolean;
   onCollapsedChange?: (collapsed: boolean) => void;
   /** The width the sidebar settled on (restored, dragged, stepped). */
   onWidthChange?: (widthPx: number) => void;
+  /** The split's own width, when the owner measures it (the workspace shell
+   * does). NSH 0.9.0's `ResizableGroupWidth` context is frozen at its first
+   * value, so a panel that needs the live width asks its owner instead. */
+  groupWidthPx?: () => number;
+  /** The room the other columns leave this one (the shell knows the rail's
+   * width and the main column's floor), so a step never asks for a width the
+   * split must squeeze. */
+  roomWidthPx?: () => number;
   children?: JSX.Element;
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -96,59 +92,77 @@ export function Sidebar(props: SidebarProps) {
   // panel trail the pointer (the reference app keeps the same rule).
   const animatingWidth = signal(false);
 
-  // Restore the persisted width once, migrating the old layout key when this
-  // is the first run with the new one (zcode's migration, same semantics: the
-  // stored ratio becomes pixels against the shell's width).
+  // The split's width: the owner's measurement when it has one (the shell
+  // does), else NSH's context (frozen once), else the window stand-in.
+  const groupWidthPx = () => {
+    const measured = props.groupWidthPx ? props.groupWidthPx() : ResizableGroupWidth();
+    return measured > 0 ? measured : windowSize().width;
+  };
+
+  // Restore the persisted width once. Alpha is zero-compat: only this build's
+  // key is read; the old `zcode:` keys are not migrated (issue #147 review).
   effect(() => {
     void (async () => {
-      const stored = await Storage.getItem(WORKSPACE_SIDEBAR_WIDTH_STORAGE_KEY);
-      if (stored !== null) {
-        const parsed = Number(stored);
-        if (Number.isFinite(parsed) && parsed > 0) {
-          widthPx.set(clampWorkspaceSidebarWidth(parsed));
-        }
-        return;
-      }
-      const legacy = await Storage.getItem(LEGACY_WORKSPACE_SHELL_LAYOUT_STORAGE_KEY);
-      const ratio = readLegacySidebarWidthRatio(legacy);
-      if (ratio === null) return;
-      // The group's measured width is the truth; before its first layout (or
-      // in a host that never lays out) the window is the stand-in.
-      const containerWidthPx = untracked(() => {
-        const measured = ResizableGroupWidth();
-        return measured > 0 ? measured : windowSize().width;
-      });
-      const migratedWidthPx = clampWorkspaceSidebarWidth(ratio * containerWidthPx, containerWidthPx);
-      widthPx.set(migratedWidthPx);
-      void Storage.setItem(WORKSPACE_SIDEBAR_WIDTH_STORAGE_KEY, String(migratedWidthPx));
+      const stored = await Storage.getItem(PANE_WIDTH_STORAGE_KEYS.secondaryNav);
+      if (stored === null) return;
+      const parsed = Number(stored);
+      if (!Number.isFinite(parsed) || parsed <= 0) return;
+      const restored = untracked(() => Math.min(clampWorkspaceSidebarWidth(parsed, groupWidthPx()), maxWidthPx()));
+      widthPx.set(restored);
+      props.onWidthChange?.(restored);
     })();
   });
 
   const commitWidth = (nextWidthPx: number, options: { persist: boolean }) => {
-    const containerWidthPx = untracked(() => ResizableGroupWidth());
-    const resolvedWidthPx = clampWorkspaceSidebarWidth(nextWidthPx, containerWidthPx);
+    const containerWidthPx = untracked(groupWidthPx);
+    const ratioClamped = clampWorkspaceSidebarWidth(nextWidthPx, containerWidthPx);
+    const resolvedWidthPx = untracked(() => Math.min(ratioClamped, maxWidthPx()));
     widthPx.set(resolvedWidthPx);
     props.onWidthChange?.(resolvedWidthPx);
     if (options.persist) {
-      void Storage.setItem(WORKSPACE_SIDEBAR_WIDTH_STORAGE_KEY, String(resolvedWidthPx));
+      void Storage.setItem(PANE_WIDTH_STORAGE_KEYS.secondaryNav, String(resolvedWidthPx));
     }
   };
+
+  // The splitter's live range for `aria-valuemin/max` and Home/End: the token
+  // floor (264) and ceiling (400), the 50% split ceiling, and the room the
+  // other columns leave (so a step never asks for a width the split squeezes).
+  const maxWidthPx = () =>
+    Math.max(
+      WORKSPACE_SIDEBAR_MIN_WIDTH_PX,
+      Math.min(
+        paneWidth.secondaryNav.max,
+        clampMaxSize(null, WORKSPACE_SIDEBAR_MAX_RATIO, groupWidthPx()) ?? paneWidth.secondaryNav.max,
+        props.roomWidthPx ? props.roomWidthPx() : Number.POSITIVE_INFINITY,
+      ),
+    );
 
   // The keyboard step the spec fixed: arrows move 16px (Shift = 64px coarse,
   // Alt = 4px fine), Home/End go straight to the minimum / the 50% ceiling.
   const stepWidth = (command: ResizeHandleCommand) => {
     if (props.collapsed) return;
-    const containerWidthPx = untracked(() => ResizableGroupWidth());
-    const maxWidthPx = clampMaxSize(null, WORKSPACE_SIDEBAR_MAX_RATIO, containerWidthPx);
     if (command === "min") {
       commitWidth(WORKSPACE_SIDEBAR_MIN_WIDTH_PX, { persist: true });
     } else if (command === "max") {
-      if (maxWidthPx !== null) commitWidth(maxWidthPx, { persist: true });
+      commitWidth(maxWidthPx(), { persist: true });
     } else {
       const stepPx = resizeHandleStepPx(command);
       if (stepPx !== null) commitWidth(widthPx() + stepPx, { persist: true });
     }
   };
+
+  // A double click/tap on the splitter: back to the default width, persisted.
+  const resetWidth = () => {
+    if (props.collapsed) return;
+    commitWidth(WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX, { persist: true });
+  };
+
+  // A collapsed column's grip is gone: it must not keep the keyboard scope
+  // alive (Home/End would keep resizing an invisible column).
+  const focusedHandle = ResizableFocusedHandle();
+  effect(() => {
+    if (props.collapsed && focusedHandle() === SIDEBAR_HANDLE_INDEX) focusedHandle.set(null);
+  });
 
   const setCollapsed = (next: boolean) => {
     if (props.collapsed === next) return;
@@ -173,11 +187,16 @@ export function Sidebar(props: SidebarProps) {
       visible={!props.collapsed}
       size={widthPx()}
       minSize={WORKSPACE_SIDEBAR_MIN_WIDTH_PX}
+      maxSize={paneWidth.secondaryNav.max}
       maxRatio={WORKSPACE_SIDEBAR_MAX_RATIO}
       onResize={(event) => {
         // A drag of the collapsed strip is meaningless: only the expand
         // affordance brings it back.
         if (props.collapsed) return;
+        // Only the end of a pointer drag is the reader's choice; a group
+        // resize (a breakpoint trip) is not, and is ignored.
+        if (!handleDragJustEnded()) return;
+        if (Math.round(event.size) === Math.round(widthPx())) return;
         commitWidth(event.size, { persist: true });
       }}
       style={[
@@ -199,7 +218,20 @@ export function Sidebar(props: SidebarProps) {
       ]}
     >
       {props.children}
-      <ResizeHandleKeyBindings handleIndex={SIDEBAR_HANDLE_INDEX} onCommand={stepWidth} />
+      <If when={!props.collapsed}>
+        <ResizePaneGrip
+          handleIndex={SIDEBAR_HANDLE_INDEX}
+          side="start"
+          label={PANE_HANDLE_LABELS.secondaryNav}
+          value={() => ({
+            min: WORKSPACE_SIDEBAR_MIN_WIDTH_PX,
+            max: maxWidthPx(),
+            now: widthPx(),
+          })}
+          onReset={resetWidth}
+        />
+        <ResizeHandleKeyBindings handleIndex={SIDEBAR_HANDLE_INDEX} onCommand={stepWidth} />
+      </If>
     </ResizablePanel>
   );
 }

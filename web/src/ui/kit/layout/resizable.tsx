@@ -33,7 +33,7 @@
 //     (`adjustable`), not by the drawn band.
 //   · web/desktop: full fidelity — pointer hover, focus, the resize cursor.
 import type { JSX, Signal, StyleProp, ViewRef, ViewStyle } from "nsh";
-import { context, keymap, signal, View } from "nsh";
+import { context, effect, keymap, signal, View } from "nsh";
 import type { ResizeHandleContext } from "nsh/base";
 import {
   ResizablePanel as NshResizablePanel,
@@ -42,6 +42,9 @@ import {
 import { color, motion, useMotion } from "../tokens";
 import { focusRing } from "../components/styles";
 
+/** The layout width one splitter boundary takes (its 9pt hit area overlays the
+ * panels; the band itself is 1px in the flow). */
+export const PANE_SEPARATOR_LAYOUT_PX = 1;
 /** The drawn band, in points. zcode's handle is `w-1` (4px). */
 export const RESIZE_HANDLE_BAND_PX = 4;
 /** The indicator hairline shown while hovered/pressed/dragged/focused. */
@@ -49,6 +52,9 @@ export const RESIZE_HANDLE_INDICATOR_PX = 0.5;
 /** The interactive splitter grip's width: a pointer target just inside the
  * pane, beside the native band it resizes. */
 export const RESIZE_HANDLE_GRIP_PX = 8;
+/** The grip's inset from the pane edge: the native band's hit area overlays
+ * half of the 9pt band inside each pane, so the grip starts past it. */
+export const RESIZE_HANDLE_GRIP_INSET_PX = 5;
 /** One arrow-key step, in points (zcode's sidebar step). */
 export const RESIZE_HANDLE_KEYBOARD_STEP_PX = 16;
 /** One coarse step (Shift+arrow), in points: four keyboard steps. */
@@ -86,6 +92,42 @@ export function resizeHandleStepPx(command: ResizeHandleCommand): number | null 
     default:
       return null;
   }
+}
+
+/** When the last handle drag ended, in `Date.now()` terms (0 = never). A
+ * module value, not a signal: it is only read inside event handlers, and making
+ * it reactive would re-run every panel's report for one drag. */
+let lastHandleDragAt = 0;
+let handleWasDragging = false;
+function recordHandleState(state: string) {
+  if (state === "dragging") {
+    handleWasDragging = true;
+    lastHandleDragAt = Date.now();
+    return;
+  }
+  if (handleWasDragging) {
+    handleWasDragging = false;
+    lastHandleDragAt = Date.now();
+  }
+}
+/**
+ * Whether the `onResize` a panel just received is the end of a pointer drag.
+ * NSH also reports the sizes a group resize squeezed panels to, and those must
+ * never be stored as the reader's choice.
+ *
+ * Non-consuming on purpose: one drag report reaches every panel in the group
+ * (the dragged column and its fixed neighbours). A consuming latch would let
+ * the first fixed neighbour swallow it and leave the dragged column
+ * unpersisted — exactly the stale value the review found. A panel additionally
+ * checks that its own size moved, so a fixed neighbour never rewrites its
+ * width. The window is short (a quarter second): the report follows the release
+ * immediately, and a viewport resize after it is the shell policy's move, not
+ * the reader's.
+ */
+export function handleDragJustEnded(maxAgeMs: number = 250): boolean {
+  // Still dragging covers hosts where the release and `onResize` are not
+  // ordered with the state change; the timestamp covers the normal case.
+  return handleWasDragging || (lastHandleDragAt > 0 && Date.now() - lastHandleDragAt <= maxAgeMs);
 }
 
 /** What a splitter reports as its accessible value: the column's width. */
@@ -173,6 +215,11 @@ function ResizeHandleBand(props: {
   // Feedback is opacity/transform only, on the tokens' durations and curve;
   // the width itself is the core's to move, so nothing here transitions it.
   const feedback = useMotion();
+  effect(() => {
+    // "dragging" arrives when the gesture starts; the end is the state leaving
+    // it. `onResize` follows the release, so the panels read the end marker.
+    recordHandleState(props.handle.state);
+  });
   return (
     <View
       style={{
@@ -216,13 +263,17 @@ function ResizeHandleBand(props: {
  * own child survives every drag.
  */
 export function ResizePaneGrip(props: {
-  /** The boundary's handle index (the boundary after the index-th panel). */
-  handleIndex: number;
+  /** The boundary's handle index (the boundary after the index-th panel). A
+   * getter, because the index shifts when a column before it hides: a frozen
+   * number makes the grip focus the wrong boundary after a breakpoint trip. */
+  handleIndex: number | (() => number);
   /** Which edge of the pane the boundary is on. */
   side: "start" | "end";
   /** What screen readers say: the column this resizes. */
   label: string;
-  value: ResizeHandleValue;
+  /** The value `aria-valuenow` reads. A getter, so it follows drags, keys and
+   * resets: a frozen object left `aria-valuenow` at the mounted width. */
+  value: ResizeHandleValue | (() => ResizeHandleValue);
   /** The keyboard took the focus (the pane's bindings follow it). */
   onFocus?: () => void;
   onBlur?: () => void;
@@ -231,23 +282,25 @@ export function ResizePaneGrip(props: {
 }) {
   const focusedHandle = ResizableFocusedHandle();
   const feedback = useMotion();
+  const indexOf = () => (typeof props.handleIndex === "function" ? props.handleIndex() : props.handleIndex);
+  const valueOf = () => (typeof props.value === "function" ? props.value() : props.value);
   let self: ViewRef | null = null;
   return (
     <View
       ref={(node) => {
         self = node;
       }}
-      testID={`pane-grip-${props.handleIndex}`}
+      testID={`pane-grip-${indexOf()}`}
       focusable
       role="adjustable"
       accessibilityLabel={props.label}
-      accessibilityValue={{ min: props.value.min, max: props.value.max, now: props.value.now }}
+      accessibilityValue={valueOf()}
       onFocus={() => {
-        focusedHandle.set(props.handleIndex);
+        focusedHandle.set(indexOf());
         props.onFocus?.();
       }}
       onBlur={() => {
-        if (focusedHandle() === props.handleIndex) focusedHandle.set(null);
+        if (focusedHandle() === indexOf()) focusedHandle.set(null);
         props.onBlur?.();
       }}
       onPress={(event) => {
@@ -256,13 +309,14 @@ export function ResizePaneGrip(props: {
         self?.focus();
         if (event.clickCount >= 2) props.onReset();
       }}
-      activeStyle={feedback.active(1, 0.8)}
+      activeStyle={feedback.active(1, 0.7)}
+      hoverStyle={{ backgroundColor: color.hover }}
       focusStyle={focusRing()}
       style={{
         position: "absolute",
         top: 0,
         bottom: 0,
-        [props.side === "start" ? "right" : "left"]: 0,
+        [props.side === "start" ? "right" : "left"]: RESIZE_HANDLE_GRIP_INSET_PX,
         width: RESIZE_HANDLE_GRIP_PX,
         cursor: "ew-resize",
         ...(feedback.transition("opacity") as ViewStyle),
@@ -285,15 +339,24 @@ export function ResizePaneGrip(props: {
  * so all four forms have to be bound here.
  */
 export function ResizeHandleKeyBindings(props: {
-  /** The handle's index: the boundary after the `index`th visible panel. */
-  handleIndex: number;
+  /** The handle's index: the boundary after the `index`th visible panel. A
+   * getter, because hiding a column before it renumbers the boundary. */
+  handleIndex: number | (() => number);
   onCommand: (command: ResizeHandleCommand) => void;
   /** The splitter's axis: which arrow pair moves it (horizontal by default). */
   axis?: "horizontal" | "vertical";
+  /** An end-side column (the right rail): ← grows it and → shrinks it, because
+   * the arrow moves the boundary the reader sees, not the pane's number. */
+  invert?: boolean;
 }) {
+  const indexOf = () => (typeof props.handleIndex === "function" ? props.handleIndex() : props.handleIndex);
   return (
-    <If when={ResizableFocusedHandle()() === props.handleIndex}>
-      <ResizeHandleKeyScope axis={props.axis ?? "horizontal"} onCommand={props.onCommand} />
+    <If when={ResizableFocusedHandle()() === indexOf()}>
+      <ResizeHandleKeyScope
+        axis={props.axis ?? "horizontal"}
+        invert={props.invert ?? false}
+        onCommand={props.onCommand}
+      />
     </If>
   );
 }
@@ -301,32 +364,46 @@ export function ResizeHandleKeyBindings(props: {
 /** The bindings themselves, made only while its handle is focused. */
 function ResizeHandleKeyScope(props: {
   axis: "horizontal" | "vertical";
+  invert: boolean;
   onCommand: (command: ResizeHandleCommand) => void;
 }) {
   const horizontal = props.axis === "horizontal";
+  // The first arrow of each pair moves the boundary toward the start of the
+  // axis; for an end-side pane that grows it, so the pane commands swap.
+  const [towardStart, towardEnd] = props.invert
+    ? (["increase", "decrease"] as const)
+    : (["decrease", "increase"] as const);
+  const [coarseStart, coarseEnd] = props.invert
+    ? (["increaseCoarse", "decreaseCoarse"] as const)
+    : (["decreaseCoarse", "increaseCoarse"] as const);
+  const [fineStart, fineEnd] = props.invert
+    ? (["increaseFine", "decreaseFine"] as const)
+    : (["decreaseFine", "increaseFine"] as const);
   keymap.bind(
     horizontal
       ? {
-          left: () => props.onCommand("decrease"),
-          right: () => props.onCommand("increase"),
-          "shift+left": () => props.onCommand("decreaseCoarse"),
-          "shift+right": () => props.onCommand("increaseCoarse"),
-          "alt+left": () => props.onCommand("decreaseFine"),
-          "alt+right": () => props.onCommand("increaseFine"),
+          left: () => props.onCommand(towardStart),
+          right: () => props.onCommand(towardEnd),
+          "shift+left": () => props.onCommand(coarseStart),
+          "shift+right": () => props.onCommand(coarseEnd),
+          "alt+left": () => props.onCommand(fineStart),
+          "alt+right": () => props.onCommand(fineEnd),
           home: () => props.onCommand("min"),
           end: () => props.onCommand("max"),
         }
       : {
-          up: () => props.onCommand("decrease"),
-          down: () => props.onCommand("increase"),
-          "shift+up": () => props.onCommand("decreaseCoarse"),
-          "shift+down": () => props.onCommand("increaseCoarse"),
-          "alt+up": () => props.onCommand("decreaseFine"),
-          "alt+down": () => props.onCommand("increaseFine"),
+          up: () => props.onCommand(towardStart),
+          down: () => props.onCommand(towardEnd),
+          "shift+up": () => props.onCommand(coarseStart),
+          "shift+down": () => props.onCommand(coarseEnd),
+          "alt+up": () => props.onCommand(fineStart),
+          "alt+down": () => props.onCommand(fineEnd),
           home: () => props.onCommand("min"),
           end: () => props.onCommand("max"),
         },
-    { repeat: true },
+    // A text input keeps its own keys (Home, arrows): a splitter binding must
+    // never swallow them while the reader is editing.
+    { repeat: true, when: "notEditing" },
   );
   return null;
 }
