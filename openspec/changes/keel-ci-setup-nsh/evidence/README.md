@@ -85,7 +85,7 @@ PATH 由 action 写），**不**等于 runner 上的 linux-x86_64 真跑，也**
 
 ## 3b. 本 PR（#184）自己的 CI 运行（纯文档改动）
 
-run `48747570479`（`workflow_dispatch`，head `ea3d4136`）：
+run `48747570479`（`workflow_dispatch`，head `ea3d4136`）——**整 run conclusion = success**：
 
 | job | 结论 |
 |---|---|
@@ -93,9 +93,25 @@ run `48747570479`（`workflow_dispatch`，head `ea3d4136`）：
 | `test` | **success** |
 | `test-windows` | success |
 | `chaos-nightly` | success（dispatch 会跑这个 10 分钟 SIGKILL soak） |
-| `image` | 排队/后续完成（docker build，与文档改动无关） |
+| `image` | success |
 
-`test` job 内部步子全部 success，包括 `install NSH and generate typings`。
+`test` job 内部步子全部 success，包括 `install NSH and generate typings`。该步的真实日志
+（`evidence/ci-pr184-dispatch-test-job.txt`）值得单独看：
+
+```
+curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.9.0 sh -s --
+Installing NSH v0.9.0 for linux-x86_64
+Downloading .../nsh-linux-x86_64.tar.gz
+Verifying checksum
+Installing to /home/runner/.nsh
+Installed nsh 0.9.0 (24aaed6) to /home/runner/.nsh
+   Installed nsh-extra v0.9.0
+✓ built the Rust crate nsh-extra (1m 7s)
+```
+
+**这条日志正好证明「间歇性」而非「每次失败」**：旧 `curl | sh` 在这次 hosted run 上顺利
+通过。所以本 change 的动机不能用「旧方案必失败」来叙述，只能说「旧方案无重试，抖动时
+一次失败即整个 job 失败」。
 
 **必须说清这条 run 证明了什么、没证明什么**：本 PR 不改 `.github/`（
 `git diff --name-only origin/main...HEAD -- .github` 为空），所以这一步跑的是 main 上
