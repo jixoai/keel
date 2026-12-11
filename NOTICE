@@ -39,3 +39,10 @@ The board module's SQLite adapter uses github.com/liustack/sqlite (MIT) and SQLi
 (public domain). Board SQLite is compiled unconditionally into every keel binary;
 there is no build tag that excludes it. keel-board's NOTICE records the upstream
 attribution.
+
+This product includes brand SVG drawings from @lobehub/icons-static-svg v1.107.0
+(https://github.com/lobehub/lobe-icons), licensed under the MIT License — Copyright
+(c) 2023 LobeHub. The license text is in third_party/lobe-icons-LICENSE. The drawings
+are stored under web/assets/provider-logos/ after normalization (inline style removed,
+1em box mapped to 24, mono ink set to the theme foreground); the marks remain the
+trademarks of their owners and are used only to identify the provider being configured.

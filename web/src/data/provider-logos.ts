@@ -3,11 +3,12 @@
 // of the picker, the bot model picker). Unknown ids resolve to `undefined`,
 // never to another vendor's mark: the component draws one neutral placeholder.
 //
-// Source: the drawings are the MIT-licensed SVG files of
-// `@lobehub/icons-static-svg@1.107.0` (copyright LobeHub), copied verbatim
-// into `web/assets/provider-logos/` (the `-mono` entries are the source's
-// single-ink mark recoloured to the theme foreground; see
-// docs/PROVIDER-LOGOS.md). The brand marks themselves remain the trademarks
+// Source: the drawings are normalized from the MIT-licensed SVG files of
+// `@lobehub/icons-static-svg@1.107.0` (copyright LobeHub) into
+// `web/assets/provider-logos/`: brand marks drop the upstream inline style and
+// map the `1em` box to `24`, and the `-mono` entries are the source's single-ink
+// mark recoloured to the theme foreground (see docs/PROVIDER-LOGOS.md). The
+// brand marks themselves remain the trademarks
 // of their owners and are used only to identify the provider the reader is
 // configuring; there is no endorsement claim.
 //
@@ -103,7 +104,7 @@ export const PROVIDER_LOGOS: Readonly<Record<string, ProviderLogoEntry>> = {
     light: zhipu,
     dark: zhipu,
     kind: "brand",
-    source: "@lobehub/icons-static-svg@1.107.0/icons/chatglm-color.svg",
+    source: "@lobehub/icons-static-svg@1.107.0/icons/zhipu-color.svg",
     license: "MIT",
   },
   dashscope: {
@@ -186,18 +187,24 @@ export const PROVIDER_LOGO_ALIASES: Readonly<Record<string, string>> = {
  * explicit (and tested) so a new preset cannot silently fall into it. */
 export const PROVIDER_LOGOS_UNBRANDED: readonly string[] = ["apikeyfan", "wandapi"];
 
+/** Own-property read: an inherited `Object.prototype` name (`constructor`,
+ * `toString`, `__proto__`, …) is not a catalog or alias entry. */
+function ownValue<T>(map: Readonly<Record<string, T>>, key: string): T | undefined {
+  return Object.hasOwn(map, key) ? map[key] : undefined;
+}
+
 /** Resolve an id (or one of its aliases) to the catalog key, lower case. */
 export function providerLogoKeyOf(providerId: string | null | undefined): string | undefined {
   const id = providerId?.trim().toLowerCase();
   if (!id) return undefined;
-  if (PROVIDER_LOGOS[id] !== undefined) return id;
-  return PROVIDER_LOGO_ALIASES[id];
+  if (ownValue(PROVIDER_LOGOS, id) !== undefined) return id;
+  return ownValue(PROVIDER_LOGO_ALIASES, id);
 }
 
 /** The catalog entry for a provider id, or `undefined` (draw the placeholder). */
 export function providerLogoEntryOf(providerId: string | null | undefined): ProviderLogoEntry | undefined {
   const key = providerLogoKeyOf(providerId);
-  return key === undefined ? undefined : PROVIDER_LOGOS[key];
+  return key === undefined ? undefined : ownValue(PROVIDER_LOGOS, key);
 }
 
 /** The asset a surface draws for this provider and appearance. */
@@ -207,6 +214,7 @@ export function providerLogoAssetOf(
 ): { key: string; entry: ProviderLogoEntry; asset: ImageAsset } | undefined {
   const key = providerLogoKeyOf(providerId);
   if (key === undefined) return undefined;
-  const entry = PROVIDER_LOGOS[key];
+  const entry = ownValue(PROVIDER_LOGOS, key);
+  if (entry === undefined) return undefined;
   return { key, entry, asset: scheme === "dark" ? entry.dark : entry.light };
 }

@@ -69,6 +69,9 @@ test("TUI: 添加 Provider——首屏是可搜索的预设网格，含自定义
   expect(app.shows("id:provider-add-search")).toBe(true);
   expect(app.shows("id:provider-add-preset-openai")).toBe(true);
   expect(app.shows("id:provider-add-preset-ollama")).toBe(true);
+  // Terminal: the preset tile keeps its previous lucide mark and draws no
+  // provider image (the pure terminal decision is tested with the mapping).
+  expect(app.shows("id:provider-add-preset-logo-openai")).toBe(false);
   expect(app.shows("id:provider-add-custom")).toBe(true);
   expect(app.shows("id:provider-add-import")).toBe(true);
   expect(app.texts()).toContain("服务商");

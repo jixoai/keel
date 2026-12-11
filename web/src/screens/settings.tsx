@@ -1328,7 +1328,12 @@ function CurrentModelCard() {
           >
             <View style={{ gap: space.xs }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-                <ProviderLogo providerId={selection()?.providerId} size="md" testID="settings-default-provider-logo" />
+                <ProviderLogo
+                  providerId={selection()?.providerId}
+                  size="md"
+                  testID="settings-default-provider-logo"
+                  terminalFallback={{ name: "brain", size: iconSize.sm, tint: color.brand }}
+                />
                 <Text
                   testID="settings-default-provider"
                   style={{ fontSize: typeScale.sm, color: color.mutedForeground }}
@@ -3899,6 +3904,7 @@ function ProviderAddPresetTile(props: { preset: () => ProviderPreset }) {
         providerId={props.preset().id}
         size="lg"
         testID={`provider-add-preset-logo-${props.preset().id}`}
+        terminalFallback={{ name: props.preset().icon, size: iconSize.md, tint: color.brand }}
       />
       <View style={{ flex: 1, minWidth: 0, gap: space.xxs }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, flexWrap: "wrap" }}>

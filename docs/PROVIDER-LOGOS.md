@@ -26,7 +26,10 @@ zcode 的实现已定位并核对：
 
 全部图形来自 **`@lobehub/icons-static-svg@1.107.0`**（npm，MIT，
 Copyright © 2023 LobeHub，<https://github.com/lobehub/lobe-icons>）。
-`source` 列是固定版本的 unpkg 地址，可直接取回同一文件核对。
+`source` 列是固定版本的 unpkg 地址，可取回上游原文件核对。本地文件由上游文件
+**归一生成**，不是逐字节副本：品牌 mark 去掉内联 `style="flex:none;line-height:1"`、
+把 `1em` 盒改成 `24`；单色 mark 另把 `currentColor` 改成明/暗 ink。几何与配色不变。
+MIT 许可全文见 `third_party/lobe-icons-LICENSE`，`NOTICE` 有对应条目。
 
 | providerId | 本地文件 | 上游文件 | 许可 |
 |---|---|---|---|
@@ -35,7 +38,7 @@ Copyright © 2023 LobeHub，<https://github.com/lobehub/lobe-icons>）。
 | `google` | `google.svg` | [`gemini-color.svg`](https://unpkg.com/@lobehub/icons-static-svg@1.107.0/icons/gemini-color.svg) | MIT；Google Gemini 商标 |
 | `deepseek` | `deepseek.svg` | [`deepseek-color.svg`](https://unpkg.com/@lobehub/icons-static-svg@1.107.0/icons/deepseek-color.svg) | MIT；DeepSeek 商标 |
 | `moonshot` | `moonshot.svg` / `moonshot-dark.svg` | [`moonshot.svg`](https://unpkg.com/@lobehub/icons-static-svg@1.107.0/icons/moonshot.svg) | MIT；Moonshot / Kimi 商标 |
-| `zhipu` | `zhipu.svg` | [`chatglm-color.svg`](https://unpkg.com/@lobehub/icons-static-svg@1.107.0/icons/chatglm-color.svg) | MIT；Zhipu / GLM 商标 |
+| `zhipu` | `zhipu.svg` | [`zhipu-color.svg`](https://unpkg.com/@lobehub/icons-static-svg@1.107.0/icons/zhipu-color.svg) | MIT；Zhipu / GLM 商标 |
 | `dashscope` | `dashscope.svg` | [`alibabacloud-color.svg`](https://unpkg.com/@lobehub/icons-static-svg@1.107.0/icons/alibabacloud-color.svg) | MIT；Alibaba Cloud 商标 |
 | `volcengine` | `volcengine.svg` | [`volcengine-color.svg`](https://unpkg.com/@lobehub/icons-static-svg@1.107.0/icons/volcengine-color.svg) | MIT；Volcengine 商标 |
 | `openrouter` | `openrouter.svg` | [`openrouter-color.svg`](https://unpkg.com/@lobehub/icons-static-svg@1.107.0/icons/openrouter-color.svg) | MIT；OpenRouter 商标 |
@@ -45,8 +48,8 @@ Copyright © 2023 LobeHub，<https://github.com/lobehub/lobe-icons>）。
 
 说明：
 
-- **品牌色**：源文件本身就是厂商配色（Gemini、DeepSeek、GLM、阿里云、火山、
-  OpenRouter、SiliconCloud）时原样保留。
+- **品牌色**：源文件本身就是厂商配色（Gemini、DeepSeek、Zhipu、阿里云、火山、
+  OpenRouter、SiliconCloud）时保留原配色（只做第 2 节所述盒尺寸归一）。
 - **单色厂商**（OpenAI、Anthropic、Moonshot、Ollama、LM Studio）源只提供一个
   单色 mark；本仓按 `web/theme.json` 的 `foreground` 生成两种 ink：
   明色主题 `#404040`、暗色主题 `#d4d4d4`，几何不变。暗色文件只在
@@ -86,8 +89,10 @@ Copyright © 2023 LobeHub，<https://github.com/lobehub/lobe-icons>）。
 - 尺寸角色：`sm` = `iconSize.md`（16）、`md` = `iconSize.xl`（20）、
   `lg` = `box.mark`（26）。页面只传角色名，不写数字。
 - 资产是 SVG（矢量），任意 DPI 清晰；固定方盒保证加载前后不位移。
-- 未知 id、加载失败、TUI 目标：同一个中性占位（`color.muted` 圆角方块 +
-  `layers` 线性 glyph）。TUI 不绘制图片，组件返回 `null`，不留空格。
+- 未知 id、加载失败：同一个中性占位（`color.muted` 圆角方块 + `layers` 线性
+  glyph）。TUI 不绘制图片：改动前已有 lucide 图标的面（当前默认模型、添加
+  Provider 预设）继续画原图标（`terminalFallback`）；未指定该属性的面返回
+  `null`，不留空格。
 - 加载失败按资产 URL 记入会话级集合：同一失败文件不会反复闪回破图。
 
 ## 5. 新增一个厂商

@@ -11,7 +11,7 @@ import {
   providerLogoKeyOf,
 } from "./provider-logos";
 import { PROVIDER_PRESETS } from "./provider-presets";
-import { providerLogoBox, providerLogoView } from "../ui/provider-logo";
+import { providerLogoBox, providerLogoTerminalView, providerLogoView } from "../ui/provider-logo";
 
 test("logo mapping: every bundled provider preset is branded or explicitly unbranded", () => {
   const presetIds = new Set(PROVIDER_PRESETS.map((preset) => preset.id));
@@ -34,6 +34,22 @@ test("logo mapping: every bundled provider preset is branded or explicitly unbra
   }
   for (const id of Object.keys(PROVIDER_LOGOS)) {
     expect(presetIds.has(id)).toBe(true);
+  }
+});
+
+test("logo mapping: inherited Object.prototype names are unknown ids, not catalog entries", () => {
+  // `constructor` is a legal provider id (PROVIDER_ID_PATTERN) and every name
+  // here is an own-looking property read: a plain `map[id]` would return the
+  // prototype member and the component would dereference its undefined inks.
+  for (const id of ["constructor", "toString", "hasOwnProperty", "valueOf", "__proto__"]) {
+    expect(providerLogoKeyOf(id)).toBe(undefined);
+    expect(providerLogoEntryOf(id)).toBe(undefined);
+    expect(providerLogoAssetOf(id, "light")).toBe(undefined);
+    expect(providerLogoAssetOf(id, "dark")).toBe(undefined);
+    const view = providerLogoView(id, "light", "md");
+    expect(view.kind).toBe("placeholder");
+    expect(view.name).toBe("");
+    expect(view.asset).toBe(undefined);
   }
 });
 
@@ -74,6 +90,15 @@ test("logo mapping: mono entries carry one ink per scheme; brand marks keep thei
   }
   expect(providerLogoAssetOf("openai", "light")?.asset.url).not.toBe(providerLogoAssetOf("openai", "dark")?.asset.url);
   expect(providerLogoAssetOf("deepseek", "light")?.asset.url).toBe(providerLogoAssetOf("deepseek", "dark")?.asset.url);
+});
+
+test("terminal branch: a surface's previous lucide mark is the fallback; without one, nothing", () => {
+  // The two settings surfaces pass their old marks; a surface that never drew
+  // one (the new provider-card leading slot) draws nothing rather than a glyph.
+  expect(providerLogoTerminalView(undefined)).toEqual({ kind: "none" });
+  const fallback = { name: "brain" as const, size: 16, tint: "#ffffff" };
+  expect(providerLogoTerminalView(fallback)).toEqual({ kind: "fallback", fallback });
+  expect(providerLogoTerminalView({ name: "spark", tint: "#ffffff" }).kind).toBe("fallback");
 });
 
 test("logo fallback: a failed asset renders the placeholder in the same box (no layout shift)", () => {
