@@ -5,9 +5,9 @@
     143
   ],
   "phase": "after",
-  "generatedAt": "2026-12-11T02:21:16.503Z",
-  "dist": "/tmp/keel-ui-hygiene/r6-after/Keel",
-  "revision": "r6@2f344bd8",
+  "generatedAt": "2026-12-11T02:43:38.184Z",
+  "dist": "/tmp/keel-ui-hygiene/r7c-after/Keel",
+  "revision": "r7@65ca6efe",
   "viewports": [
     {
       "viewport": "1280x900",

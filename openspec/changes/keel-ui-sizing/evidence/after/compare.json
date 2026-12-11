@@ -1,14 +1,14 @@
 {
-  "before": "/Users/kzf/Dev/GitHub/jixoai/fde2e/.worktrees/keel-ui-hygiene/openspec/changes/keel-ui-sizing/evidence/before",
-  "after": "/Users/kzf/Dev/GitHub/jixoai/fde2e/.worktrees/keel-ui-hygiene/openspec/changes/keel-ui-sizing/evidence/after",
+  "before": "/Users/kzf/Development/GitHub/jixoai/fde2e/.worktrees/keel-ui-hygiene/openspec/changes/keel-ui-sizing/evidence/before",
+  "after": "/Users/kzf/Development/GitHub/jixoai/fde2e/.worktrees/keel-ui-hygiene/openspec/changes/keel-ui-sizing/evidence/after",
   "provenance": {
     "before": {
-      "revision": "origin/main@02cba31e",
-      "dist": "/tmp/keel-ui-hygiene/r6-before/Keel"
+      "revision": "origin/main@e25be9f6",
+      "dist": "/tmp/keel-ui-hygiene/r7c-before/Keel"
     },
     "after": {
-      "revision": "r6@2f344bd8",
-      "dist": "/tmp/keel-ui-hygiene/r6-after/Keel"
+      "revision": "r7@65ca6efe",
+      "dist": "/tmp/keel-ui-hygiene/r7c-after/Keel"
     }
   },
   "problems": [],

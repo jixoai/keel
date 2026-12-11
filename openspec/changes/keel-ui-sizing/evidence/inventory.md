@@ -5,9 +5,7 @@
 `size-inventory-before.md`; the verbatim runs are in `lint-proof.txt`.
 
 The gate scans the whole file, not lines: comments/strings are blanked with
-offsets preserved, computed keys are normalised, a size property's entire value
-expression is read, and every numeric literal in it fails unless it is 0 or 1.
-The property vocabulary is derived from NSH's own ViewStyle/LayoutStyle/
-TextStyle typings (`scripts/kit-size-vocabulary.mjs`), so a new or renamed
-length property is guarded without editing the gate; unknown members classify
-as a box (fail closed).
+offsets preserved; identifier escapes (`\uXXXX` / `\u{…}`) are decoded first,
+then computed/quoted/bare property names fold to `name:`; every numeric literal
+in a size value fails unless it is 0 or 1. The property vocabulary is derived
+from NSH's typings, fail-closed for unknown members.
