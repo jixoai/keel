@@ -1,0 +1,209 @@
+{
+  "change": "keel-pane-resize",
+  "issue": 147,
+  "phase": "before",
+  "generatedAt": "2026-12-11T09:35:18.569Z",
+  "dist": "/tmp/keel-pane-resize/before/Keel",
+  "revision": "7384f9295f177031344cea971dee4207d23c9f5b",
+  "viewports": [
+    {
+      "viewport": "1280x900",
+      "shot": "before/1280x900.png",
+      "boxes": {
+        "books-rail": {
+          "x": 0,
+          "y": 48,
+          "w": 208,
+          "h": 852
+        },
+        "session-list": {
+          "x": 208,
+          "y": 48,
+          "w": 263,
+          "h": 852
+        },
+        "conversation-panel": {
+          "x": 473,
+          "y": 96,
+          "w": 320,
+          "h": 804
+        },
+        "workspace-sidebar": {
+          "x": 208,
+          "y": 48,
+          "w": 264,
+          "h": 852
+        },
+        "workspace-side-pane": {
+          "x": 794,
+          "y": 48,
+          "w": 486,
+          "h": 852
+        },
+        "composer-dock": {
+          "x": 473,
+          "y": 803,
+          "w": 320,
+          "h": 97
+        },
+        "books-tabbar": null,
+        "aria:调整左侧导航宽度": null,
+        "aria:调整二级导航宽度": null,
+        "aria:调整右侧扩展栏宽度": null
+      },
+      "measurements": {
+        "overflow": {
+          "inner": 1280,
+          "doc": 1280
+        }
+      },
+      "problems": []
+    },
+    {
+      "viewport": "1024x900",
+      "shot": "before/1024x900.png",
+      "boxes": {
+        "books-rail": {
+          "x": 0,
+          "y": 48,
+          "w": 60,
+          "h": 852
+        },
+        "session-list": {
+          "x": 60,
+          "y": 48,
+          "w": 263,
+          "h": 852
+        },
+        "conversation-panel": {
+          "x": 325,
+          "y": 96,
+          "w": 699,
+          "h": 804
+        },
+        "workspace-sidebar": {
+          "x": 60,
+          "y": 48,
+          "w": 264,
+          "h": 852
+        },
+        "workspace-side-pane": {
+          "x": 60,
+          "y": 48,
+          "w": 0,
+          "h": 0
+        },
+        "composer-dock": {
+          "x": 325,
+          "y": 803,
+          "w": 699,
+          "h": 97
+        },
+        "books-tabbar": null,
+        "aria:调整左侧导航宽度": null,
+        "aria:调整二级导航宽度": null,
+        "aria:调整右侧扩展栏宽度": null
+      },
+      "measurements": {
+        "overflow": {
+          "inner": 1024,
+          "doc": 1024
+        }
+      },
+      "problems": []
+    },
+    {
+      "viewport": "768x1024",
+      "shot": "before/768x1024.png",
+      "boxes": {
+        "books-rail": {
+          "x": 0,
+          "y": 48,
+          "w": 60,
+          "h": 976
+        },
+        "session-list": {
+          "x": 60,
+          "y": 48,
+          "w": 263,
+          "h": 976
+        },
+        "conversation-panel": {
+          "x": 325,
+          "y": 96,
+          "w": 443,
+          "h": 928
+        },
+        "workspace-sidebar": {
+          "x": 60,
+          "y": 48,
+          "w": 264,
+          "h": 976
+        },
+        "workspace-side-pane": {
+          "x": 60,
+          "y": 48,
+          "w": 0,
+          "h": 0
+        },
+        "composer-dock": {
+          "x": 325,
+          "y": 927,
+          "w": 443,
+          "h": 97
+        },
+        "books-tabbar": null,
+        "aria:调整左侧导航宽度": null,
+        "aria:调整二级导航宽度": null,
+        "aria:调整右侧扩展栏宽度": null
+      },
+      "measurements": {
+        "overflow": {
+          "inner": 768,
+          "doc": 768
+        }
+      },
+      "problems": []
+    },
+    {
+      "viewport": "390x844",
+      "shot": "before/390x844.png",
+      "boxes": {
+        "books-rail": null,
+        "session-list": null,
+        "conversation-panel": {
+          "x": 0,
+          "y": 96,
+          "w": 390,
+          "h": 692
+        },
+        "workspace-sidebar": null,
+        "workspace-side-pane": null,
+        "composer-dock": {
+          "x": 0,
+          "y": 691,
+          "w": 390,
+          "h": 97
+        },
+        "books-tabbar": {
+          "x": 0,
+          "y": 788,
+          "w": 390,
+          "h": 56
+        },
+        "aria:调整左侧导航宽度": null,
+        "aria:调整二级导航宽度": null,
+        "aria:调整右侧扩展栏宽度": null
+      },
+      "measurements": {
+        "overflow": {
+          "inner": 390,
+          "doc": 390
+        }
+      },
+      "problems": []
+    }
+  ],
+  "interactions": [],
+  "pass": true
+}

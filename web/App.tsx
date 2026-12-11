@@ -33,7 +33,7 @@ import { store, type Notice, type Route } from "./src/data/store";
 import { installDesktopShell } from "./src/desktop/shell";
 import { KitGallery } from "./kit/KitGallery";
 import { BooksChapterRoute } from "./src/screens/books/chapters";
-import { BooksChrome } from "./src/screens/books/shell";
+import { BooksChrome, ChapterRail } from "./src/screens/books/shell";
 import { identityAccess } from "./src/data/identity-access";
 import { botAccess } from "./src/data/bots";
 import { resetBotsUi } from "./src/screens/books/bots";
@@ -76,11 +76,8 @@ import {
   type ToastTone,
   typeScale,
   weight,
-  WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX,
+  PANE_BREAKPOINT_DESKTOP_PX,
   WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX,
-  WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX,
-  SIDE_PANE_EXPANDED_RATIO,
-  SIDE_PANE_MIN_WIDTH_PX,
   WorkspaceShell,
 } from "./src/ui/kit";
 import { conversationState, runStateLabel, runStateTone, type RunTone } from "./src/ui/run-state";
@@ -220,18 +217,12 @@ const SIDE_PANE_STORAGE_KEY = "keel:workspace-shell:side-pane-open";
  * kit's column geometry is keyed on (1280 − 264 = 1016 → the 896/48 band). */
 const sidePaneOpen = signal(false);
 
-/** Can the shell hold three columns? The header's toggle appears only when the
- * sidebar, a conversation at the kit's own floor and the 45% pane fit at
- * once — below that the pane would squeeze the conversation past its minimum
- * and the header's own controls would clip (768px with the pane open is the
- * case that showed it). The shell's resize policy closes the pane on the way
- * down; this gates the way in. */
-const sidePaneFits = () => {
-  if (singleColumn()) return false;
-  const width = windowSize().width;
-  const pane = Math.max(SIDE_PANE_MIN_WIDTH_PX, Math.round(width * SIDE_PANE_EXPANDED_RATIO));
-  return width - WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX - pane >= WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX;
-};
+/** Can the shell hold the right extension rail? The named breakpoint is the
+ * gate (issue #147): the rail is hidden below 1024, so the header's toggle is
+ * too. `ResizablePane` clamps the rail's width against the other columns and
+ * the conversation's floor, so the way in never squeezes the conversation; the
+ * shell's own auto-collapse policy still closes the rail on the way down. */
+const sidePaneFits = () => !singleColumn() && windowSize().width >= PANE_BREAKPOINT_DESKTOP_PX;
 
 /** The pane's effective state: the reader's choice, only while it fits. */
 const paneOpen = () => sidePaneOpen() && sidePaneFits();
@@ -434,15 +425,19 @@ const keelChatNavigate = (intent: ChatViewNavigationIntent) => {
   }
 };
 
-/** The workspace: the kit's shell with its three slots filled. On a single
- * column the sidebar slot stays empty on purpose — a drawer only the shell can
- * close would fight the app's own two screens — and the main column shows the
- * list or the conversation by `screen`. */
+/** The workspace: the kit's shell with its slots filled. The left
+ * navigation (the chapter rail) and the secondary navigation (the session
+ * list) are the container's two start-side columns, the status pane is its
+ * extension rail (issue #147). On a single column the sidebar slot stays empty
+ * on purpose — a drawer only the shell can close would fight the app's own two
+ * screens — and the main column shows the list or the conversation by
+ * `screen`. */
 function Workspace() {
   return (
     <WorkspaceShell
       testID="workspace-shell"
       header={singleColumn() && screen() === "list" ? undefined : <WorkspaceHeader />}
+      leftNav={singleColumn() ? undefined : <ChapterRail fluid />}
       sidebar={
         singleColumn() ? undefined : <SessionList onSelect={selectSession} activeId={store.activeId()} wide />
       }
@@ -484,7 +479,7 @@ function Workspace() {
 function Routed() {
   return (
     <If when={appRoute() === "workspace"} else={<NotWorkspace />}>
-      <BooksChrome>
+      <BooksChrome rail={false}>
         <Workspace />
       </BooksChrome>
     </If>

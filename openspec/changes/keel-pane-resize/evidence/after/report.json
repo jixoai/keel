@@ -1,0 +1,308 @@
+{
+  "change": "keel-pane-resize",
+  "issue": 147,
+  "phase": "after",
+  "generatedAt": "2026-12-11T11:49:11.609Z",
+  "dist": "/tmp/keel-pane-resize/after/Keel",
+  "revision": "7384f929",
+  "viewports": [
+    {
+      "viewport": "1280x900",
+      "shot": "after/1280x900.png",
+      "boxes": {
+        "books-rail": {
+          "x": 0,
+          "y": 48,
+          "w": 208,
+          "h": 262
+        },
+        "session-list": {
+          "x": 209,
+          "y": 48,
+          "w": 263,
+          "h": 852
+        },
+        "conversation-panel": {
+          "x": 474,
+          "y": 96,
+          "w": 320,
+          "h": 804
+        },
+        "workspace-sidebar": {
+          "x": 209,
+          "y": 48,
+          "w": 264,
+          "h": 852
+        },
+        "workspace-side-pane": {
+          "x": 795,
+          "y": 48,
+          "w": 485,
+          "h": 852
+        },
+        "composer-dock": {
+          "x": 474,
+          "y": 803,
+          "w": 320,
+          "h": 97
+        },
+        "books-tabbar": null,
+        "aria:调整左侧导航宽度": {
+          "x": 200,
+          "y": 48,
+          "w": 8,
+          "h": 852
+        },
+        "aria:调整二级导航宽度": {
+          "x": 464,
+          "y": 48,
+          "w": 8,
+          "h": 852
+        },
+        "aria:调整右侧扩展栏宽度": {
+          "x": 796,
+          "y": 48,
+          "w": 8,
+          "h": 852
+        }
+      },
+      "measurements": {
+        "overflow": {
+          "inner": 1280,
+          "doc": 1280
+        }
+      },
+      "problems": []
+    },
+    {
+      "viewport": "1024x900",
+      "shot": "after/1024x900.png",
+      "boxes": {
+        "books-rail": {
+          "x": 0,
+          "y": 48,
+          "w": 208,
+          "h": 262
+        },
+        "session-list": {
+          "x": 209,
+          "y": 48,
+          "w": 263,
+          "h": 852
+        },
+        "conversation-panel": {
+          "x": 474,
+          "y": 96,
+          "w": 320,
+          "h": 804
+        },
+        "workspace-sidebar": {
+          "x": 209,
+          "y": 48,
+          "w": 264,
+          "h": 852
+        },
+        "workspace-side-pane": {
+          "x": 795,
+          "y": 48,
+          "w": 240,
+          "h": 852
+        },
+        "composer-dock": {
+          "x": 474,
+          "y": 803,
+          "w": 320,
+          "h": 97
+        },
+        "books-tabbar": null,
+        "aria:调整左侧导航宽度": {
+          "x": 200,
+          "y": 48,
+          "w": 8,
+          "h": 852
+        },
+        "aria:调整二级导航宽度": {
+          "x": 464,
+          "y": 48,
+          "w": 8,
+          "h": 852
+        },
+        "aria:调整右侧扩展栏宽度": {
+          "x": 796,
+          "y": 48,
+          "w": 8,
+          "h": 852
+        }
+      },
+      "measurements": {
+        "overflow": {
+          "inner": 1024,
+          "doc": 1024
+        }
+      },
+      "problems": []
+    },
+    {
+      "viewport": "768x1024",
+      "shot": "after/768x1024.png",
+      "boxes": {
+        "books-rail": {
+          "x": 0,
+          "y": 48,
+          "w": 184,
+          "h": 262
+        },
+        "session-list": {
+          "x": 185,
+          "y": 48,
+          "w": 263,
+          "h": 976
+        },
+        "conversation-panel": {
+          "x": 450,
+          "y": 96,
+          "w": 320,
+          "h": 928
+        },
+        "workspace-sidebar": {
+          "x": 185,
+          "y": 48,
+          "w": 264,
+          "h": 976
+        },
+        "workspace-side-pane": {
+          "x": 0,
+          "y": 48,
+          "w": 0,
+          "h": 0
+        },
+        "composer-dock": {
+          "x": 450,
+          "y": 927,
+          "w": 320,
+          "h": 97
+        },
+        "books-tabbar": null,
+        "aria:调整左侧导航宽度": {
+          "x": 176,
+          "y": 48,
+          "w": 8,
+          "h": 976
+        },
+        "aria:调整二级导航宽度": {
+          "x": 440,
+          "y": 48,
+          "w": 8,
+          "h": 976
+        },
+        "aria:调整右侧扩展栏宽度": null
+      },
+      "measurements": {
+        "overflow": {
+          "inner": 768,
+          "doc": 768
+        }
+      },
+      "problems": []
+    },
+    {
+      "viewport": "390x844",
+      "shot": "after/390x844.png",
+      "boxes": {
+        "books-rail": null,
+        "session-list": null,
+        "conversation-panel": {
+          "x": 0,
+          "y": 96,
+          "w": 390,
+          "h": 692
+        },
+        "workspace-sidebar": null,
+        "workspace-side-pane": null,
+        "composer-dock": {
+          "x": 0,
+          "y": 691,
+          "w": 390,
+          "h": 97
+        },
+        "books-tabbar": {
+          "x": 0,
+          "y": 788,
+          "w": 390,
+          "h": 56
+        },
+        "aria:调整左侧导航宽度": null,
+        "aria:调整二级导航宽度": null,
+        "aria:调整右侧扩展栏宽度": null
+      },
+      "measurements": {
+        "overflow": {
+          "inner": 390,
+          "doc": 390
+        }
+      },
+      "problems": []
+    }
+  ],
+  "interactions": [
+    {
+      "label": "secondary navigation opens at its role default",
+      "measured": 264,
+      "problems": []
+    },
+    {
+      "label": "pointer drag (+40px) commits the width",
+      "measured": 304,
+      "problems": [],
+      "shot": "after/drag.png"
+    },
+    {
+      "label": "drag end persists the width",
+      "measured": "304",
+      "problems": []
+    },
+    {
+      "label": "a reload restores the dragged width",
+      "measured": 304,
+      "problems": []
+    },
+    {
+      "label": "keyboard → (+16px)",
+      "measured": 280,
+      "problems": []
+    },
+    {
+      "label": "keyboard ⇧→ (+64px)",
+      "measured": 344,
+      "problems": []
+    },
+    {
+      "label": "keyboard ⌥← (−4px)",
+      "measured": 340,
+      "problems": []
+    },
+    {
+      "label": "keyboard End (column maximum)",
+      "measured": 400,
+      "problems": [],
+      "shot": "after/keyboard.png"
+    },
+    {
+      "label": "keyboard End before the reset",
+      "measured": 400,
+      "problems": []
+    },
+    {
+      "label": "double click resets to the role default",
+      "measured": 264,
+      "problems": []
+    },
+    {
+      "label": "reset persists the default",
+      "measured": "264",
+      "problems": [],
+      "shot": "after/reset.png"
+    }
+  ],
+  "pass": true
+}

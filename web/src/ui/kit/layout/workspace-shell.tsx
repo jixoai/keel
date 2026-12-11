@@ -31,13 +31,9 @@ import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { effect, signal, untracked, View, windowSize } from "nsh";
 import { color, zIndex } from "../tokens";
 import { glassBlur } from "../components/styles";
+import { ResizablePane } from "./resizable-pane";
+import { ResizableGroupWidth, ResizablePanel } from "./resizable";
 import {
-  ResizableGroupWidth,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from "./resizable";
-import {
-  Sidebar,
   SidebarCollapseStrip,
   WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX,
   workspaceResizeHandleInsetPx,
@@ -97,6 +93,10 @@ export function autoCollapseDecision(event: {
 export interface WorkspaceShellProps {
   /** The h-12 header row (title, tabs, actions) — fixed height, no wrap. */
   header?: JSX.Element;
+  /** The left navigation (the chapter rail), a resizable column from the
+   * container (change keel-pane-resize): the workspace route passes it so all
+   * three columns resize alike. Without it the shell has two columns. */
+  leftNav?: JSX.Element;
   /** The sidebar's content; the shell owns the panel and its width. */
   sidebar?: JSX.Element;
   /** The conversation column (usually a `ConversationColumn`). */
@@ -120,6 +120,30 @@ export interface WorkspaceShellProps {
   testID?: string;
 }
 
+/** The session list's pane face: the kit `Sidebar`'s parameters (a pane
+ * standing on its edge, lit where it faces the page). */
+function sidebarPanelStyle(): StyleProp<ViewStyle> {
+  return {
+    backgroundColor: color.sidebar,
+    borderRightWidth: 1,
+    borderColor: color.sidebarBorder,
+    backdropFilter: glassBlur(),
+    boxShadow: `inset -1px 0 0 ${color.glassEdge}, inset 0 1px 0 ${color.glassInner}`,
+  };
+}
+
+/** The right extension rail's face: the kit `SidePane`'s parameters (a glass
+ * panel with a hairline against the conversation). */
+function sidePanePanelStyle(): StyleProp<ViewStyle> {
+  return {
+    backgroundColor: color.panel,
+    backdropFilter: glassBlur(),
+    borderLeftWidth: 1,
+    borderColor: color.border,
+    boxShadow: `inset 1px 0 0 ${color.glassEdge}, inset 0 1px 0 ${color.glassInner}`,
+  };
+}
+
 /** Sidebar + main (min 320px) + optional right pane, one draggable split. */
 export function WorkspaceShell(props: WorkspaceShellProps) {
   // Both flags are controllable-or-not: given `sidebarCollapsed` /
@@ -138,6 +162,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
     props.onSidePaneOpenChange?.(next);
   };
   const shellWidthPx = signal(0);
+  const leftNavWidthPx = signal(0);
   const sidebarWidthPx = signal(WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX);
   const sidePaneWidthPx = signal(0);
   const drawerOpen = signal(false);
@@ -152,8 +177,12 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
     const groupWidthPx = shellWidthPx() > 0 ? shellWidthPx() : windowSize().width;
     return Math.round(Math.max(SIDE_PANE_MIN_WIDTH_PX, groupWidthPx * SIDE_PANE_EXPANDED_RATIO));
   };
-  // The conversation column's width, as the reference measures it: everything
-  // the shell shows that is not the sidebar or the right pane. The handles are
+  // The conversation width the auto-collapse policy measures: the shell's own
+  // columns (secondary navigation, conversation, right pane). The left
+  // navigation is the container's outer column (issue #147): it is excluded
+  // here so the policy keeps the reference's 480/360 thresholds for the
+  // workspace's columns, while `ResizablePane`'s clamps already reserve the
+  // conversation's 320px floor from the left navigation. The handles are
   // absolutely placed overlays and take no layout width.
   const conversationWidthPx = () =>
     Math.max(
@@ -232,35 +261,43 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
       <If
         when={singleColumn()}
         else={
-          <ResizablePanelGroup
-            axis="horizontal"
+          <ResizablePane
             testID="workspace-split"
+            mainMinWidthPx={WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX}
             handleInsetPx={workspaceResizeHandleInsetPx()}
-            handleAccessibilityLabel="调整面板尺寸"
-          >
-            <If when={props.sidebar}>
-              <Sidebar
-                testID="workspace-sidebar"
-                collapsed={sidebarCollapsed()}
-                onCollapsedChange={(next) => setSidebarCollapsed(next)}
-                onWidthChange={(widthPx) => sidebarWidthPx.set(widthPx)}
-              >
-                {props.sidebar}
-              </Sidebar>
-            </If>
-            <ResizablePanel testID="workspace-main" minSize={WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX}>
-              <ShellColumn header={props.header}>{props.main}</ShellColumn>
-            </ResizablePanel>
-            <If when={props.sidePane}>
-              <SidePane
-                testID="workspace-side-pane"
-                open={sidePaneOpen()}
-                onWidthChange={(widthPx) => sidePaneWidthPx.set(widthPx)}
-              >
-                {props.sidePane}
-              </SidePane>
-            </If>
-          </ResizablePanelGroup>
+            leftNav={
+              props.leftNav
+                ? {
+                    children: props.leftNav,
+                    testID: "workspace-left-nav",
+                    onWidthChange: (widthPx) => leftNavWidthPx.set(widthPx),
+                  }
+                : undefined
+            }
+            secondaryNav={
+              props.sidebar
+                ? {
+                    children: props.sidebar,
+                    testID: "workspace-sidebar",
+                    collapsed: sidebarCollapsed(),
+                    onWidthChange: (widthPx) => sidebarWidthPx.set(widthPx),
+                    style: sidebarPanelStyle(),
+                  }
+                : undefined
+            }
+            extensionRail={
+              props.sidePane
+                ? {
+                    children: props.sidePane,
+                    testID: "workspace-side-pane",
+                    collapsed: !sidePaneOpen(),
+                    onWidthChange: (widthPx) => sidePaneWidthPx.set(widthPx),
+                    style: sidePanePanelStyle(),
+                  }
+                : undefined
+            }
+            main={<ShellColumn header={props.header}>{props.main}</ShellColumn>}
+          />
         }
       >
         {/* ≤767px: one column; the sidebar becomes a drawer over the main
@@ -318,9 +355,11 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
           </If>
         </View>
       </If>
-      {/* Collapsed, wide layout: the 4px (Windows 6px) strip sits on the shell's
-          left edge, where the collapsed panel was — the same affordance the
-          single-column branch draws. */}
+      {/* Collapsed, wide layout: the 4px (Windows 6px) strip sits where the
+          collapsed panel was — at the shell's left edge without a left
+          navigation, and after it when the container hosts one (issue #147: a
+          collapsed sidebar must not overlay the chapter rail). It is the same
+          affordance the single-column branch draws. */}
       <If when={props.sidebar && sidebarCollapsed() && !singleColumn()}>
         <SidebarCollapseStrip
           testID="sidebar-collapse-strip"
@@ -329,7 +368,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
             position: "absolute",
             top: 0,
             bottom: 0,
-            left: 0,
+            left: props.leftNav ? leftNavWidthPx() : 0,
             width: workspaceSidebarCollapsedWidthPx(),
             zIndex: zIndex.header,
           }}

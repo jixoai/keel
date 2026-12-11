@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>keel-pane-resize · #147 evidence</title>
+<style>
+:root { color-scheme: dark; --bg:#0d0d10; --panel:#17171c; --ink:#f4f4f5; --muted:#a1a1aa; --line:#2a2a32; --ok:#4ade80; --bad:#f87171; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif; }
+main { max-width: 1440px; margin: 0 auto; padding: 32px 24px 64px; }
+h1 { font-size: 26px; margin: 0 0 6px; }
+h2 { font-size: 18px; margin: 32px 0 12px; }
+p { color: var(--muted); margin: 4px 0; }
+code { font-family: ui-monospace,SFMono-Regular,Menlo,monospace; font-size: 12px; }
+.banner { margin:16px 0 24px; padding:14px 16px; border-radius:12px; border:1px solid #14532d; background:#052e16; }
+table { width:100%; border-collapse: collapse; background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+th,td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); vertical-align:top; font-size:13px; }
+tr:last-child td { border-bottom:none; }
+.pass td:last-child { color: var(--ok); } .fail td:last-child { color: var(--bad); }
+.pair { display:grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 18px 0 28px; }
+figure { margin:0; background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+figure img { display:block; width:100%; height:auto; }
+figcaption { padding:8px 10px; color:var(--muted); font-size:12px; }
+.shots { display:grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap:16px; }
+</style>
+</head>
+<body>
+<main>
+<h1>keel-pane-resize · 三栏布局 resize（#147）</h1>
+<p>Change <code>keel-pane-resize</code> · before <code>7384f9295f177031344cea971dee4207d23c9f5b</code> · after <code>7384f929</code></p>
+<div class="banner"><strong>PASS</strong> — 4 视口 × 2 阶段；交互 11 步；UNCOVERED=0</div>
+<h2>四档断点几何（before / after 箱体，断言）</h2>
+<table><thead><tr><th>viewport</th><th>before 箱体</th><th>after 箱体</th><th>断言</th></tr></thead><tbody>
+<tr class="pass">
+  <td><code>1280x900</code></td>
+  <td>{&quot;books-rail&quot;:{&quot;x&quot;:0,&quot;y&quot;:48,&quot;w&quot;:208,&quot;h&quot;:852},&quot;session-list&quot;:{&quot;x&quot;:208,&quot;y&quot;:48,&quot;w&quot;:263,&quot;h&quot;:852},&quot;conversation-panel&quot;:{&quot;x&quot;:473,&quot;y&quot;:96,&quot;w&quot;:320,&quot;h&quot;:804},&quot;workspace-sidebar&quot;:{&quot;x&quot;:208,&quot;y&quot;:48,&quot;w&quot;:264,&quot;h&quot;:852},&quot;workspace-side-pane&quot;:{&quot;x&quot;:794,&quot;y&quot;:48,&quot;w&quot;:486,&quot;h&quot;:852},&quot;composer-dock&quot;:{&quot;x&quot;:473,&quot;y&quot;:803,&quot;w&quot;:320,&quot;h&quot;:97},&quot;books-tabbar&quot;:null,&quot;aria:调整左侧导航宽度&quot;:null,&quot;aria:调整二级导航宽度&quot;:null,&quot;aria:调整右侧扩展栏宽度&quot;:null}</td>
+  <td>{&quot;books-rail&quot;:{&quot;x&quot;:0,&quot;y&quot;:48,&quot;w&quot;:208,&quot;h&quot;:262},&quot;session-list&quot;:{&quot;x&quot;:209,&quot;y&quot;:48,&quot;w&quot;:263,&quot;h&quot;:852},&quot;conversation-panel&quot;:{&quot;x&quot;:474,&quot;y&quot;:96,&quot;w&quot;:320,&quot;h&quot;:804},&quot;workspace-sidebar&quot;:{&quot;x&quot;:209,&quot;y&quot;:48,&quot;w&quot;:264,&quot;h&quot;:852},&quot;workspace-side-pane&quot;:{&quot;x&quot;:795,&quot;y&quot;:48,&quot;w&quot;:485,&quot;h&quot;:852},&quot;composer-dock&quot;:{&quot;x&quot;:474,&quot;y&quot;:803,&quot;w&quot;:320,&quot;h&quot;:97},&quot;books-tabbar&quot;:null,&quot;aria:调整左侧导航宽度&quot;:{&quot;x&quot;:200,&quot;y&quot;:48,&quot;w&quot;:8,&quot;h&quot;:852},&quot;aria:调整二级导航宽度&quot;:{&quot;x&quot;:464,&quot;y&quot;:48,&quot;w&quot;:8,&quot;h&quot;:852},&quot;aria:调整右侧扩展栏宽度&quot;:{&quot;x&quot;:796,&quot;y&quot;:48,&quot;w&quot;:8,&quot;h&quot;:852}}</td>
+  <td>PASS</td>
+</tr>
+<tr class="pass">
+  <td><code>1024x900</code></td>
+  <td>{&quot;books-rail&quot;:{&quot;x&quot;:0,&quot;y&quot;:48,&quot;w&quot;:60,&quot;h&quot;:852},&quot;session-list&quot;:{&quot;x&quot;:60,&quot;y&quot;:48,&quot;w&quot;:263,&quot;h&quot;:852},&quot;conversation-panel&quot;:{&quot;x&quot;:325,&quot;y&quot;:96,&quot;w&quot;:699,&quot;h&quot;:804},&quot;workspace-sidebar&quot;:{&quot;x&quot;:60,&quot;y&quot;:48,&quot;w&quot;:264,&quot;h&quot;:852},&quot;workspace-side-pane&quot;:{&quot;x&quot;:60,&quot;y&quot;:48,&quot;w&quot;:0,&quot;h&quot;:0},&quot;composer-dock&quot;:{&quot;x&quot;:325,&quot;y&quot;:803,&quot;w&quot;:699,&quot;h&quot;:97},&quot;books-tabbar&quot;:null,&quot;aria:调整左侧导航宽度&quot;:null,&quot;aria:调整二级导航宽度&quot;:null,&quot;aria:调整右侧扩展栏宽度&quot;:null}</td>
+  <td>{&quot;books-rail&quot;:{&quot;x&quot;:0,&quot;y&quot;:48,&quot;w&quot;:208,&quot;h&quot;:262},&quot;session-list&quot;:{&quot;x&quot;:209,&quot;y&quot;:48,&quot;w&quot;:263,&quot;h&quot;:852},&quot;conversation-panel&quot;:{&quot;x&quot;:474,&quot;y&quot;:96,&quot;w&quot;:320,&quot;h&quot;:804},&quot;workspace-sidebar&quot;:{&quot;x&quot;:209,&quot;y&quot;:48,&quot;w&quot;:264,&quot;h&quot;:852},&quot;workspace-side-pane&quot;:{&quot;x&quot;:795,&quot;y&quot;:48,&quot;w&quot;:240,&quot;h&quot;:852},&quot;composer-dock&quot;:{&quot;x&quot;:474,&quot;y&quot;:803,&quot;w&quot;:320,&quot;h&quot;:97},&quot;books-tabbar&quot;:null,&quot;aria:调整左侧导航宽度&quot;:{&quot;x&quot;:200,&quot;y&quot;:48,&quot;w&quot;:8,&quot;h&quot;:852},&quot;aria:调整二级导航宽度&quot;:{&quot;x&quot;:464,&quot;y&quot;:48,&quot;w&quot;:8,&quot;h&quot;:852},&quot;aria:调整右侧扩展栏宽度&quot;:{&quot;x&quot;:796,&quot;y&quot;:48,&quot;w&quot;:8,&quot;h&quot;:852}}</td>
+  <td>PASS</td>
+</tr>
+<tr class="pass">
+  <td><code>768x1024</code></td>
+  <td>{&quot;books-rail&quot;:{&quot;x&quot;:0,&quot;y&quot;:48,&quot;w&quot;:60,&quot;h&quot;:976},&quot;session-list&quot;:{&quot;x&quot;:60,&quot;y&quot;:48,&quot;w&quot;:263,&quot;h&quot;:976},&quot;conversation-panel&quot;:{&quot;x&quot;:325,&quot;y&quot;:96,&quot;w&quot;:443,&quot;h&quot;:928},&quot;workspace-sidebar&quot;:{&quot;x&quot;:60,&quot;y&quot;:48,&quot;w&quot;:264,&quot;h&quot;:976},&quot;workspace-side-pane&quot;:{&quot;x&quot;:60,&quot;y&quot;:48,&quot;w&quot;:0,&quot;h&quot;:0},&quot;composer-dock&quot;:{&quot;x&quot;:325,&quot;y&quot;:927,&quot;w&quot;:443,&quot;h&quot;:97},&quot;books-tabbar&quot;:null,&quot;aria:调整左侧导航宽度&quot;:null,&quot;aria:调整二级导航宽度&quot;:null,&quot;aria:调整右侧扩展栏宽度&quot;:null}</td>
+  <td>{&quot;books-rail&quot;:{&quot;x&quot;:0,&quot;y&quot;:48,&quot;w&quot;:184,&quot;h&quot;:262},&quot;session-list&quot;:{&quot;x&quot;:185,&quot;y&quot;:48,&quot;w&quot;:263,&quot;h&quot;:976},&quot;conversation-panel&quot;:{&quot;x&quot;:450,&quot;y&quot;:96,&quot;w&quot;:320,&quot;h&quot;:928},&quot;workspace-sidebar&quot;:{&quot;x&quot;:185,&quot;y&quot;:48,&quot;w&quot;:264,&quot;h&quot;:976},&quot;workspace-side-pane&quot;:{&quot;x&quot;:0,&quot;y&quot;:48,&quot;w&quot;:0,&quot;h&quot;:0},&quot;composer-dock&quot;:{&quot;x&quot;:450,&quot;y&quot;:927,&quot;w&quot;:320,&quot;h&quot;:97},&quot;books-tabbar&quot;:null,&quot;aria:调整左侧导航宽度&quot;:{&quot;x&quot;:176,&quot;y&quot;:48,&quot;w&quot;:8,&quot;h&quot;:976},&quot;aria:调整二级导航宽度&quot;:{&quot;x&quot;:440,&quot;y&quot;:48,&quot;w&quot;:8,&quot;h&quot;:976},&quot;aria:调整右侧扩展栏宽度&quot;:null}</td>
+  <td>PASS</td>
+</tr>
+<tr class="pass">
+  <td><code>390x844</code></td>
+  <td>{&quot;books-rail&quot;:null,&quot;session-list&quot;:null,&quot;conversation-panel&quot;:{&quot;x&quot;:0,&quot;y&quot;:96,&quot;w&quot;:390,&quot;h&quot;:692},&quot;workspace-sidebar&quot;:null,&quot;workspace-side-pane&quot;:null,&quot;composer-dock&quot;:{&quot;x&quot;:0,&quot;y&quot;:691,&quot;w&quot;:390,&quot;h&quot;:97},&quot;books-tabbar&quot;:{&quot;x&quot;:0,&quot;y&quot;:788,&quot;w&quot;:390,&quot;h&quot;:56},&quot;aria:调整左侧导航宽度&quot;:null,&quot;aria:调整二级导航宽度&quot;:null,&quot;aria:调整右侧扩展栏宽度&quot;:null}</td>
+  <td>{&quot;books-rail&quot;:null,&quot;session-list&quot;:null,&quot;conversation-panel&quot;:{&quot;x&quot;:0,&quot;y&quot;:96,&quot;w&quot;:390,&quot;h&quot;:692},&quot;workspace-sidebar&quot;:null,&quot;workspace-side-pane&quot;:null,&quot;composer-dock&quot;:{&quot;x&quot;:0,&quot;y&quot;:691,&quot;w&quot;:390,&quot;h&quot;:97},&quot;books-tabbar&quot;:{&quot;x&quot;:0,&quot;y&quot;:788,&quot;w&quot;:390,&quot;h&quot;:56},&quot;aria:调整左侧导航宽度&quot;:null,&quot;aria:调整二级导航宽度&quot;:null,&quot;aria:调整右侧扩展栏宽度&quot;:null}</td>
+  <td>PASS</td>
+</tr>
+</tbody></table>
+<h2>交互（after 构建，真实指针与键盘）</h2>
+<table><thead><tr><th>步骤</th><th>实测</th><th>断言</th></tr></thead><tbody>
+<tr class="pass"><td>secondary navigation opens at its role default</td><td><code>264</code></td><td>PASS</td></tr>
+<tr class="pass"><td>pointer drag (+40px) commits the width</td><td><code>304</code></td><td>PASS</td></tr>
+<tr class="pass"><td>drag end persists the width</td><td><code>&quot;304&quot;</code></td><td>PASS</td></tr>
+<tr class="pass"><td>a reload restores the dragged width</td><td><code>304</code></td><td>PASS</td></tr>
+<tr class="pass"><td>keyboard → (+16px)</td><td><code>280</code></td><td>PASS</td></tr>
+<tr class="pass"><td>keyboard ⇧→ (+64px)</td><td><code>344</code></td><td>PASS</td></tr>
+<tr class="pass"><td>keyboard ⌥← (−4px)</td><td><code>340</code></td><td>PASS</td></tr>
+<tr class="pass"><td>keyboard End (column maximum)</td><td><code>400</code></td><td>PASS</td></tr>
+<tr class="pass"><td>keyboard End before the reset</td><td><code>400</code></td><td>PASS</td></tr>
+<tr class="pass"><td>double click resets to the role default</td><td><code>264</code></td><td>PASS</td></tr>
+<tr class="pass"><td>reset persists the default</td><td><code>&quot;264&quot;</code></td><td>PASS</td></tr>
+</tbody></table>
+<h2>1280 / 1024 / 768 / 390 · before → after</h2>
+<div class="pair"><figure><img src="before/1280x900.png" alt="before 1280x900" loading="lazy" /><figcaption>before · 1280x900</figcaption></figure><figure><img src="after/1280x900.png" alt="after 1280x900" loading="lazy" /><figcaption>after · 1280x900</figcaption></figure></div>
+<div class="pair"><figure><img src="before/1024x900.png" alt="before 1024x900" loading="lazy" /><figcaption>before · 1024x900</figcaption></figure><figure><img src="after/1024x900.png" alt="after 1024x900" loading="lazy" /><figcaption>after · 1024x900</figcaption></figure></div>
+<div class="pair"><figure><img src="before/768x1024.png" alt="before 768x1024" loading="lazy" /><figcaption>before · 768x1024</figcaption></figure><figure><img src="after/768x1024.png" alt="after 768x1024" loading="lazy" /><figcaption>after · 768x1024</figcaption></figure></div>
+<div class="pair"><figure><img src="before/390x844.png" alt="before 390x844" loading="lazy" /><figcaption>before · 390x844</figcaption></figure><figure><img src="after/390x844.png" alt="after 390x844" loading="lazy" /><figcaption>after · 390x844</figcaption></figure></div>
+<h2>交互截图（after）</h2>
+<div class="shots"><figure><img src="after/drag.png" alt="pointer drag (+40px) commits the width" loading="lazy" /><figcaption>pointer drag (+40px) commits the width</figcaption></figure>
+<figure><img src="after/keyboard.png" alt="keyboard End (column maximum)" loading="lazy" /><figcaption>keyboard End (column maximum)</figcaption></figure>
+<figure><img src="after/reset.png" alt="reset persists the default" loading="lazy" /><figcaption>reset persists the default</figcaption></figure></div>
+</main>
+</body>
+</html>

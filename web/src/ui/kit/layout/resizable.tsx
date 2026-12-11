@@ -32,24 +32,68 @@
 //     native handle's own name (`handleAccessibilityLabel`) and role
 //     (`adjustable`), not by the drawn band.
 //   · web/desktop: full fidelity — pointer hover, focus, the resize cursor.
-import type { JSX, Signal, StyleProp, ViewStyle } from "nsh";
+import type { JSX, Signal, StyleProp, ViewRef, ViewStyle } from "nsh";
 import { context, keymap, signal, View } from "nsh";
 import type { ResizeHandleContext } from "nsh/base";
 import {
   ResizablePanel as NshResizablePanel,
   ResizablePanelGroup as NshResizablePanelGroup,
 } from "nsh/base";
-import { color, motion } from "../tokens";
+import { color, motion, useMotion } from "../tokens";
+import { focusRing } from "../components/styles";
 
 /** The drawn band, in points. zcode's handle is `w-1` (4px). */
 export const RESIZE_HANDLE_BAND_PX = 4;
 /** The indicator hairline shown while hovered/pressed/dragged/focused. */
 export const RESIZE_HANDLE_INDICATOR_PX = 0.5;
+/** The interactive splitter grip's width: a pointer target just inside the
+ * pane, beside the native band it resizes. */
+export const RESIZE_HANDLE_GRIP_PX = 8;
 /** One arrow-key step, in points (zcode's sidebar step). */
 export const RESIZE_HANDLE_KEYBOARD_STEP_PX = 16;
+/** One coarse step (Shift+arrow), in points: four keyboard steps. */
+export const RESIZE_HANDLE_KEYBOARD_COARSE_STEP_PX = 64;
+/** One fine step (Alt/Option+arrow), in points: a quarter keyboard step. */
+export const RESIZE_HANDLE_KEYBOARD_FINE_STEP_PX = 4;
 
 /** A handle's keyboard command, in the axis' own terms. */
-export type ResizeHandleCommand = "decrease" | "increase" | "min" | "max";
+export type ResizeHandleCommand =
+  | "decrease"
+  | "increase"
+  | "min"
+  | "max"
+  | "decreaseCoarse"
+  | "increaseCoarse"
+  | "decreaseFine"
+  | "increaseFine";
+
+/** The signed points a step command moves; `null` for min/max (the owner
+ * resolves those against the column's clamps). */
+export function resizeHandleStepPx(command: ResizeHandleCommand): number | null {
+  switch (command) {
+    case "decrease":
+      return -RESIZE_HANDLE_KEYBOARD_STEP_PX;
+    case "increase":
+      return RESIZE_HANDLE_KEYBOARD_STEP_PX;
+    case "decreaseCoarse":
+      return -RESIZE_HANDLE_KEYBOARD_COARSE_STEP_PX;
+    case "increaseCoarse":
+      return RESIZE_HANDLE_KEYBOARD_COARSE_STEP_PX;
+    case "decreaseFine":
+      return -RESIZE_HANDLE_KEYBOARD_FINE_STEP_PX;
+    case "increaseFine":
+      return RESIZE_HANDLE_KEYBOARD_FINE_STEP_PX;
+    default:
+      return null;
+  }
+}
+
+/** What a splitter reports as its accessible value: the column's width. */
+export interface ResizeHandleValue {
+  min: number;
+  max: number;
+  now: number;
+}
 
 /** The group's own width, measured from its layout — 0 until the first layout
  * pass. A panel reads it to clamp a `maxRatio` at runtime. */
@@ -103,11 +147,7 @@ export function ResizablePanelGroup(props: KitResizablePanelGroupProps) {
           : { width: RESIZE_HANDLE_BAND_PX, height: "100%", backgroundColor: "transparent" }
       }
       renderHandle={(handle: ResizeHandleContext) => (
-        <ResizeHandleBand
-          handle={handle}
-          focusedHandleIndex={focusedHandleIndex}
-          insetPx={props.handleInsetPx ?? 0}
-        />
+        <ResizeHandleBand handle={handle} insetPx={props.handleInsetPx ?? 0} />
       )}
     >
       <ResizableGroupWidth.Provider value={widthPx()}>
@@ -119,21 +159,22 @@ export function ResizablePanelGroup(props: KitResizablePanelGroupProps) {
   );
 }
 
-/** The drawn band + indicator inside NSH's own handle band. */
+/** The drawn band + indicator inside NSH's own handle band.
+ *
+ * Visual only: the drag is the native handle's, and the column's accessible
+ * control is `ResizePaneGrip` inside the pane next to this band. NSH 0.9.0's
+ * web runtime rebuilds a dragged handle without its `renderHandle` content, so
+ * anything a user must reach (focus, value, reset) lives in the pane, not here.
+ */
 function ResizeHandleBand(props: {
   handle: ResizeHandleContext;
-  focusedHandleIndex: Signal<number | null>;
   insetPx: number;
 }) {
+  // Feedback is opacity/transform only, on the tokens' durations and curve;
+  // the width itself is the core's to move, so nothing here transitions it.
+  const feedback = useMotion();
   return (
     <View
-      // Focusing the band is what puts the arrow keys on it: the panel's owner
-      // binds them only while its own handle is the focused one.
-      focusable
-      role="adjustable"
-      accessibilityLabel={`调整面板尺寸（分隔条 ${props.handle.index + 1}）`}
-      onFocus={() => props.focusedHandleIndex.set(props.handle.index)}
-      onBlur={() => props.focusedHandleIndex.set(null)}
       style={{
         width: props.handle.axis === "horizontal" ? RESIZE_HANDLE_BAND_PX : "100%",
         height: props.handle.axis === "horizontal" ? "100%" : RESIZE_HANDLE_BAND_PX,
@@ -155,12 +196,78 @@ function ResizeHandleBand(props: {
           // Idle handles draw nothing (zcode's `after:opacity-0`); hover, press,
           // drag and keyboard focus all show the hairline.
           opacity: props.handle.state === "idle" ? 0 : 1,
-          transitionProperty: "opacity",
-          transitionDuration: motion.fast,
-          transitionTimingFunction: "ease-out",
+          ...(feedback.transition("opacity", motion.fast) as ViewStyle),
         }}
       />
     </View>
+  );
+}
+
+/**
+ * One column's splitter as an interactive control: a focusable strip inside
+ * the pane, next to the native band it resizes. It publishes which handle the
+ * keyboard is on (so the pane's arrow bindings fire), names the column, and
+ * carries the value screen readers read (`aria-valuenow` on the web's range
+ * role). A double click/tap resets the column; a press focuses it, so the
+ * arrows work right after the click.
+ *
+ * It is inside the pane rather than in `renderHandle` because NSH 0.9.0's web
+ * runtime rebuilds a dragged handle without its rendered content: the pane's
+ * own child survives every drag.
+ */
+export function ResizePaneGrip(props: {
+  /** The boundary's handle index (the boundary after the index-th panel). */
+  handleIndex: number;
+  /** Which edge of the pane the boundary is on. */
+  side: "start" | "end";
+  /** What screen readers say: the column this resizes. */
+  label: string;
+  value: ResizeHandleValue;
+  /** The keyboard took the focus (the pane's bindings follow it). */
+  onFocus?: () => void;
+  onBlur?: () => void;
+  /** A double click / double tap: reset the column. */
+  onReset: () => void;
+}) {
+  const focusedHandle = ResizableFocusedHandle();
+  const feedback = useMotion();
+  let self: ViewRef | null = null;
+  return (
+    <View
+      ref={(node) => {
+        self = node;
+      }}
+      testID={`pane-grip-${props.handleIndex}`}
+      focusable
+      role="adjustable"
+      accessibilityLabel={props.label}
+      accessibilityValue={{ min: props.value.min, max: props.value.max, now: props.value.now }}
+      onFocus={() => {
+        focusedHandle.set(props.handleIndex);
+        props.onFocus?.();
+      }}
+      onBlur={() => {
+        if (focusedHandle() === props.handleIndex) focusedHandle.set(null);
+        props.onBlur?.();
+      }}
+      onPress={(event) => {
+        // Focus on a press (a pointer user's first click then steps with the
+        // arrows), and a double click/tap resets the column.
+        self?.focus();
+        if (event.clickCount >= 2) props.onReset();
+      }}
+      activeStyle={feedback.active(1, 0.8)}
+      focusStyle={focusRing()}
+      style={{
+        position: "absolute",
+        top: 0,
+        bottom: 0,
+        [props.side === "start" ? "right" : "left"]: 0,
+        width: RESIZE_HANDLE_GRIP_PX,
+        cursor: "ew-resize",
+        ...(feedback.transition("opacity") as ViewStyle),
+      }}
+    />
   );
 }
 
@@ -172,28 +279,53 @@ function ResizeHandleBand(props: {
  * ```tsx
  * <ResizeHandleKeyBindings handleIndex={0} onCommand={(c) => stepSidebar(c)} />
  * ```
+ *
+ * The modifiers are the coarse and fine steps (`Shift` = 64px, `Alt` = 4px);
+ * the platform hands a modified keystroke to the app only while it is bound,
+ * so all four forms have to be bound here.
  */
 export function ResizeHandleKeyBindings(props: {
   /** The handle's index: the boundary after the `index`th visible panel. */
   handleIndex: number;
   onCommand: (command: ResizeHandleCommand) => void;
+  /** The splitter's axis: which arrow pair moves it (horizontal by default). */
+  axis?: "horizontal" | "vertical";
 }) {
   return (
     <If when={ResizableFocusedHandle()() === props.handleIndex}>
-      <ResizeHandleKeyScope onCommand={props.onCommand} />
+      <ResizeHandleKeyScope axis={props.axis ?? "horizontal"} onCommand={props.onCommand} />
     </If>
   );
 }
 
 /** The bindings themselves, made only while its handle is focused. */
-function ResizeHandleKeyScope(props: { onCommand: (command: ResizeHandleCommand) => void }) {
+function ResizeHandleKeyScope(props: {
+  axis: "horizontal" | "vertical";
+  onCommand: (command: ResizeHandleCommand) => void;
+}) {
+  const horizontal = props.axis === "horizontal";
   keymap.bind(
-    {
-      left: () => props.onCommand("decrease"),
-      right: () => props.onCommand("increase"),
-      home: () => props.onCommand("min"),
-      end: () => props.onCommand("max"),
-    },
+    horizontal
+      ? {
+          left: () => props.onCommand("decrease"),
+          right: () => props.onCommand("increase"),
+          "shift+left": () => props.onCommand("decreaseCoarse"),
+          "shift+right": () => props.onCommand("increaseCoarse"),
+          "alt+left": () => props.onCommand("decreaseFine"),
+          "alt+right": () => props.onCommand("increaseFine"),
+          home: () => props.onCommand("min"),
+          end: () => props.onCommand("max"),
+        }
+      : {
+          up: () => props.onCommand("decrease"),
+          down: () => props.onCommand("increase"),
+          "shift+up": () => props.onCommand("decreaseCoarse"),
+          "shift+down": () => props.onCommand("increaseCoarse"),
+          "alt+up": () => props.onCommand("decreaseFine"),
+          "alt+down": () => props.onCommand("increaseFine"),
+          home: () => props.onCommand("min"),
+          end: () => props.onCommand("max"),
+        },
     { repeat: true },
   );
   return null;

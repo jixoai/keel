@@ -264,3 +264,43 @@ node scripts/provider-logos-evidence.mjs --self-test
   provider 都落回同一个中性占位，盒子不变。
 - 资产来源、许可与厂商商标说明见 `docs/PROVIDER-LOGOS.md`；`zcode` 的
   `app.asar` 素材因许可不明未复制。
+## 11. 三栏容器 `ResizablePane`（issue #147）
+
+```bash
+nsh check                                  # web/
+nsh test --target tui                      # App/kit 的既有门
+nsh test src/ui/kit/layout/resizable-pane.test.tsx
+node scripts/pane-resize-evidence.mjs --self-test
+```
+
+`web/src/ui/kit/layout/resizable-pane.tsx` 是应用三栏（左导航 / 二级导航 /
+右扩展栏）的唯一容器：`WorkspaceShell` 的宽屏分支由它组成，`leftNav` 插槽承载
+账簿章节栏；`#145` 的设置二级导航与 `#144` 的 Provider 页面复用同一个容器，
+不得再写第四种栏位。
+
+| 项 | 值 | 来源 |
+|---|---|---|
+| 左导航默认 / 下限 / 上限 | 208 / 168 / 320 | `paneWidth.leftNav` |
+| 二级导航默认 / 下限 / 上限 | 264 / 264 / 400 | `paneWidth.secondaryNav` |
+| 右扩展栏下限 / 上限 | 240 / 560 | `paneWidth.extensionRail` |
+| 右扩展栏开合比例 | 展开 45% / 上限 65% | `paneMaxRatio` |
+| 二级导航上限比例 | 50% | `paneMaxRatio.secondaryNav` |
+| 拖拽 | NSH 原生 group 在核内逐帧移动；绘制带只用 opacity/transform 反馈 | `useMotion()` |
+| 键盘（分割条聚焦） | ←/→ 16px；⇧ ←/→ 64px；⌥ ←/→ 4px；Home/End = 下限/上限 | `RESIZE_HANDLE_KEYBOARD_*` |
+| 双击分割条 | 恢复默认宽度并持久化 | — |
+| 持久化 | `keel:pane:<column>-width-px`（`Storage`，web 即 localStorage）；二级导航在缺省时采纳旧的 `zcode:workspace-shell:sidebar-width-px` | `PANE_WIDTH_STORAGE_KEYS` / `PANE_LEGACY_WIDTH_STORAGE_KEYS` |
+| 断点 | 1280 / 1024 / 768 / 390 | `PANE_BREAKPOINT_*` |
+| 折叠规则 | 右栏 <1024 不成栏；二级导航 <768 塌缩（单列/抽屉）；左导航任何宽度都不消失（<768 为账簿 shell 的底部 tab） | `paneVisible` |
+
+约束：
+
+- 分割条的绘制带是 4px，落在 NSH 原生 9pt 命中带内；`role="adjustable"` 在 web 上
+  映射为 ARIA 范围角色，`accessibilityValue` 输出 `aria-valuemin/max/now`（当前宽度）。
+  NSH 的 `AccessibilityRole` 没有 `separator`，范围角色是它能表达的唯一带值角色。
+- 持久化是能力中性的：不经过 `can()`、不读服务端；未登录或受限调用者宽度一样保持。
+- 会话列（`main`）不是拖拽目标：`ResizablePane` 只给三栏画分割条，会话组件树
+  原样传入。
+- 宽度全部来自 `paneWidth` / `paneMaxRatio` 与主列 320px 下限；页面不得写像素。
+- 证据：`scripts/pane-resize-evidence.mjs` 在 1280/1024/768/390 四档拍 before/after，
+  断言无横向溢出与上述折叠规则，并真实执行拖拽 / 键盘 / 双击复位 / 刷新恢复，
+  报告由脚本生成（`openspec/changes/keel-pane-resize/evidence/index.html`）。

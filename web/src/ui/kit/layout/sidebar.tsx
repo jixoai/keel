@@ -30,7 +30,8 @@ import {
   ResizableGroupWidth,
   ResizablePanel,
   ResizeHandleKeyBindings,
-  RESIZE_HANDLE_KEYBOARD_STEP_PX,
+  resizeHandleStepPx,
+  type ResizeHandleCommand,
 } from "./resizable";
 
 export const WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX = 264;
@@ -133,20 +134,19 @@ export function Sidebar(props: SidebarProps) {
     }
   };
 
-  // The keyboard step the spec fixed: arrows move 16px, Home/End go straight to
-  // the minimum / the 50% ceiling.
-  const stepWidth = (command: "decrease" | "increase" | "min" | "max") => {
+  // The keyboard step the spec fixed: arrows move 16px (Shift = 64px coarse,
+  // Alt = 4px fine), Home/End go straight to the minimum / the 50% ceiling.
+  const stepWidth = (command: ResizeHandleCommand) => {
     if (props.collapsed) return;
     const containerWidthPx = untracked(() => ResizableGroupWidth());
     const maxWidthPx = clampMaxSize(null, WORKSPACE_SIDEBAR_MAX_RATIO, containerWidthPx);
-    if (command === "decrease") {
-      commitWidth(widthPx() - RESIZE_HANDLE_KEYBOARD_STEP_PX, { persist: true });
-    } else if (command === "increase") {
-      commitWidth(widthPx() + RESIZE_HANDLE_KEYBOARD_STEP_PX, { persist: true });
-    } else if (command === "min") {
+    if (command === "min") {
       commitWidth(WORKSPACE_SIDEBAR_MIN_WIDTH_PX, { persist: true });
-    } else if (maxWidthPx !== null) {
-      commitWidth(maxWidthPx, { persist: true });
+    } else if (command === "max") {
+      if (maxWidthPx !== null) commitWidth(maxWidthPx, { persist: true });
+    } else {
+      const stepPx = resizeHandleStepPx(command);
+      if (stepPx !== null) commitWidth(widthPx() + stepPx, { persist: true });
     }
   };
 
