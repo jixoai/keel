@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "Keel · 工作 IA 设计板（Bots / Projects / Sessions）",
+  "entry": "index.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": [
+    "html"
+  ],
+  "createdAt": "2026-12-11T10:00:00.000Z",
+  "updatedAt": "2026-12-11T10:00:00.000Z",
+  "metadata": {
+    "inferred": false,
+    "change": "keel-work-ia",
+    "issue": 195,
+    "designSample": true,
+    "screenshots": [
+      "shots/1440-bots.png",
+      "shots/1440-projects-create.png",
+      "shots/1440-sessions-pin.png",
+      "shots/390-bots.png",
+      "shots/390-projects.png",
+      "shots/390-sessions.png"
+    ]
+  }
+}
