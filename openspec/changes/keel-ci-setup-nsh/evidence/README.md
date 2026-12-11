@@ -1,0 +1,106 @@
+# Evidence: keel-ci-setup-nsh
+
+> 本目录记录本 change 的依据。**实现归 PR #182**（`task/keel-setup-nsh`）；本 change 只补
+> OpenSpec 记录。因此证据分两类：**(a) 上游事实**（用 `<PIN>` 前缀定位，可复现）、
+> **(b) 真实 CI 运行**（贴日志摘录与 run URL）。
+
+## 1. 上游事实（可复现命令，不 vendoring 上游代码）
+
+`setup-nsh` 的 ref 与 commit（2026-12-11 实测）：
+
+```
+$ gh api repos/native-shell/setup-nsh/commits/v1 --jq .sha
+1c198b17b9d7af36855917cf8c1934652c70e54c
+$ gh api repos/native-shell/setup-nsh/commits/v1.0.0 --jq .sha   # 同上
+$ gh api repos/native-shell/setup-nsh/commits/main --jq .sha     # 同上
+```
+
+三方对比（`<PIN>` = `native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c`）：
+
+| 事实 | 命令 | 结果 |
+|---|---|---|
+| shell 安装器**无重试** | `curl -fsSL https://nsh.dev/install.sh \| grep -c retry` | `0` |
+| shell 安装器的下载命令 | 同上，看 `curl -fsSL "$url" -o ...` | 只有 `-fsSL`，无 `--retry` |
+| action 下载**有重试** | `curl -fsSL https://raw.githubusercontent.com/native-shell/setup-nsh/<PIN>/scripts/install.sh \| grep -n -- --retry` | `--retry 5` / `--retry-delay 2` / `--retry-connrefused`（+ `--connect-timeout 15`） |
+| exact 版本零解析 | 同上 `scripts/resolve.sh`：`^v?[0-9]+\.[0-9]+\.[0-9]+$` 分支直接 `tag="$raw_version"` | `stable` 走 `releases/latest`（5 次重试），`nightly` 走 `nsh-release.json` |
+| 组件拼进缓存键 | 同上：`cache_key="setup-nsh-${platform}@${cachekey}@c:${components_key}"` | `setup-nsh-linux-x86_64@v0.9.0@c:web` |
+| 命中缓存跳过组件安装 | 同上 `install.sh`：`[ "$local_hit" != "true" ] && [ "$cache_hit" != "true" ]` 才 `component add` | 二次运行只打印 `nsh 0.9.0`，不装组件 |
+| action 自己写 PATH | 同上：`printf '%s\n' "${install_dir}/bin" >> "$GITHUB_PATH"` | `install_dir` = `$RUNNER_TOOL_CACHE/nsh/<cachekey>/<platform>` |
+| nsh 自动补组件**无重试** | `curl -fsSL https://raw.githubusercontent.com/longbridge/nsh/v0.9.0/crates/nsh-cli/src/component.rs \| grep -c retry` | `0`（`self_update.rs` 同样 `0`） |
+
+## 2. 真实 CI 运行（实现侧，#182）
+
+- PR: https://github.com/jixoai/keel/pull/182
+- Run: https://github.com/jixoai/keel/actions/runs/48740792010 （`pull_request`，head `8d0127e6`）
+- 结论：`citations` / `test` / `test-windows` / `image` = success，`chaos-nightly` = skipped。
+
+关键日志（`gh run view 48740792010 --log`）：
+
+```
+Download action repository 'native-shell/setup-nsh@v1' (SHA:1c198b17b9d7af36855917cf8c1934652c70e54c)
+Resolved NSH v0.9.0 (stable, linux-x86_64, cachekey=v0.9.0)
+Cache not found for input keys: setup-nsh-linux-x86_64@v0.9.0@base
+Downloading https://github.com/longbridge/nsh/releases/download/v0.9.0/nsh-linux-x86_64.tar.gz
+nsh 0.9.0 (24aaed6)
+setup-nsh resolved: nsh 0.9.0 (24aaed6)          # generate NSH typings
+   Installed nsh-extra v0.9.0
+✓ built the Rust crate nsh-extra (55.4s)
+```
+
+注意：那次运行 `NSH_INPUT_COMPONENTS` 为空（#182 未设 `components`），所以它证明的是
+「action + exact v0.9.0 + 缓存 + 无手写 PATH」这条链路；**不证明** `components: web`。
+后者见第 3 节。
+
+## 3. 本地演练（补 #182 CI 未覆盖的 `components: web` 路径）
+
+用被 pin 的 action 自己的 `resolve.sh` / `install.sh`，在模拟 runner 环境里跑
+（`RUNNER_TOOL_CACHE` / `RUNNER_TEMP` / `GITHUB_OUTPUT` / `GITHUB_PATH` 均按 composite 的约定）：
+
+```
+### resolve.sh (NSH_INPUT_VERSION=v0.9.0 NSH_INPUT_COMPONENTS=web)
+Resolved NSH v0.9.0 (stable, macos-arm64, cachekey=v0.9.0, components=web)
+components=web
+cache-key=setup-nsh-macos-arm64@v0.9.0@c:web
+local-hit=false
+
+### install.sh 第一次（缓存未命中，装组件）
+Downloading https://github.com/longbridge/nsh/releases/download/v0.9.0/nsh-macos-arm64.tar.gz
+Installing NSH components: web
+✓ installed `web` (308ms)
+nsh 0.9.0 (24aaed6)
+version=0.9.0
+nsh-version=nsh 0.9.0 (24aaed6)
+
+### GITHUB_PATH
+/tmp/nshaction-rehearsal/toolcache/nsh/v0.9.0/macos-arm64/bin
+
+### 第二次（local-hit=true，命中则跳过 component add）
+Using cached NSH at /tmp/nshaction-rehearsal/toolcache/nsh/v0.9.0/macos-arm64
+nsh 0.9.0 (24aaed6)
+```
+
+这是 **macOS arm64 + 本地代理**的演练：它证明脚本语义（组件进缓存键、命中即跳过、
+PATH 由 action 写），**不**等于 runner 上的 linux-x86_64 真跑。
+
+## 4. 明确未验证（不得声称已验证）
+
+| 项 | 原因 |
+|---|---|
+| `release.yml` 的 `native-macos` leg | 只能由 `v*` tag 触发；`workflow_dispatch` 也走同一 job，成功即 `gh release create/upload`（真发布），没有 dry run |
+| `release.yml` 的 `web-client` leg | 同上（`release` job `needs: [native-macos, web-client]` 且要求两者 success） |
+| macOS / Windows runner 上的 action 分支 | 本 change 的 CI 只覆盖 linux-x86_64 |
+| `v*` tag 之后的产物字节是否与 v0.15.0 一致 | 未打包，未比对 |
+
+## 5. 对照：v0.15.0 发布健康度（说明改 CI 前基线）
+
+```
+$ gh release view v0.15.0 --repo jixoai/keel
+published 2026-12-11T08:26:29Z
+assets: keel-0.15.0-{darwin-amd64,darwin-arm64,linux-amd64,linux-arm64}.tar.gz,
+        keel-0.15.0-windows-amd64.zip, keel-web-0.15.0.zip (16,194,550 bytes),
+        SHA256SUMS.txt (572 bytes)
+```
+
+`release` workflow run `48738805580`：`native-macos` / `web-client` / `release` 三者 success。
+即当前 `curl | sh` 版本在这一次 tag 上没抖——它是**间歇性**失败，不是每次失败；
+这正是本 change 要消除的不确定性。
