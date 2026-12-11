@@ -586,13 +586,18 @@ export class FixtureBoard implements BoardApi {
     const paths = ["work", "work/production", "work/release", "ops", ...this.createdChannels];
     const filtered = after ? paths.filter((path) => path > after) : paths;
     return {
-      channels: filtered.slice(0, limit).map((path) => ({
-        path,
-        lastIndex: 900,
-        messages: 12,
-        threads: 4,
-        can: { read: true, write: true, manage: true },
-      })),
+      channels: filtered.slice(0, limit).map((path) => {
+        const meta = this.channelMeta.get(path);
+        return {
+          path,
+          lastIndex: 900,
+          messages: 12,
+          threads: 4,
+          ...(meta?.displayName ? { displayName: meta.displayName } : {}),
+          ...(meta?.archived ? { archived: true, archivedAt: meta.archivedAt } : {}),
+          can: { read: true, write: true, manage: true },
+        };
+      }),
       cursor: "900",
     };
   }

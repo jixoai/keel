@@ -55,6 +55,7 @@ function permissions(): Record<string, "own" | "team" | "tenant" | "all"> {
     case "sync-reader":
     case "automation-reader":
     case "channel-manage-permission":
+    case "channel-meta-reader":
     case "no-channels-reader":
       return { ...READER };
     default:
@@ -259,6 +260,18 @@ function transport(): BoardApi {
     };
     return base;
   }
+  if (name === "channel-meta-reader") {
+    // A reader gets the same alias/archive facts from the enriched public
+    // channel list, not from the board.manage admin route.
+    base.boardChannels = async () => ({
+      channels: [
+        { path: "work", lastIndex: 900, messages: 12, threads: 4, displayName: "前台", archived: false },
+        { path: "ops", lastIndex: 900, messages: 12, threads: 4, displayName: "运营归档", archived: true },
+      ],
+      cursor: "0",
+    });
+    return base;
+  }
   if (name === "channel-meta") {
     // A fresh board load where the manager metadata already carries an alias
     // and an archived channel: the switcher must use both without opening the
@@ -322,7 +335,7 @@ function Harness() {
     store.auth.set("ok");
     boardStore.reset();
     const taskId = typeof params.task === "string" ? params.task : null;
-    const search = scenario() === "channel-meta" ? "channel=work" : typeof params.search === "string" ? params.search : "";
+    const search = scenario() === "channel-meta" || scenario() === "channel-meta-reader" ? "channel=work" : typeof params.search === "string" ? params.search : "";
     if (scenario() === "sync-reader") store.openBoard("sync");
     else if (scenario().startsWith("sync-")) store.openBoard("sync");
     else if (scenario().startsWith("automation-")) store.openBoard("automation");

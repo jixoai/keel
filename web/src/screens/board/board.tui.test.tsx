@@ -557,3 +557,14 @@ test("TUI: 改名失败在表单里可见，不留下卡住的 sheet (issue #187
   expect(view.texts().join("\n")).toContain("改名没有保存");
   expect(view.shows("id:board-channel-rename-input")).toBe(true);
 }, 120_000);
+
+test("TUI: 只读者首屏也使用别名并隐藏归档频道 (issue #187 review P1-A)", async () => {
+  const view = await harness(1440, "channel-meta-reader");
+  await view.waitFor("id:board-channel-select", { timeout: 20_000 });
+  await view.waitFor("text:/前台/", { timeout: 20_000 });
+  await view.press("id:board-channel-select");
+  await view.waitFor("text:/全部频道/", { timeout: 20_000 });
+  const options = view.texts().join("\n");
+  expect(options).not.toContain("运营归档");
+  expect(view.shows("id:board-channel-manage")).toBe(false);
+}, 120_000);

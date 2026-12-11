@@ -43,9 +43,10 @@
 
 ## 5. Review fixes (PR #196)
 
-- [x] 5.1 P1-A: preload channel admin metadata on board entry (route effect,
-      reactive to late whoami) so switcher aliases/archive flags are correct
-      without opening 管理频道; TUI first-load regression.
+- [x] 5.1 P1-A: enrich the public `GET /v1/board/channels` with displayName/
+      archived, preload manager metadata on board entry (route effect, reactive
+      to late whoami), and filter archived/use aliases for every viewer without
+      opening 管理频道; manager and reader TUI first-load regressions.
 - [x] 5.2 P1-B: `setActiveChannel` updates `setBoardSearch`, so the URL carries
       `?channel=` and reload preserves the switch; data-layer assertion.
 - [x] 5.3 P2.1: v21→v22 SQLite migration test with existing account/bot/session/

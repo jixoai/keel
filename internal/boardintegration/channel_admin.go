@@ -365,6 +365,64 @@ func (c *channelAdmin) fail(w http.ResponseWriter, action string, err error) {
 	writeAdminError(w, http.StatusServiceUnavailable, "unavailable", "channel administration is unavailable")
 }
 
+// listChannels enriches the board's public channel list with the keel-side
+// display name and archive mark. board remains the authority for which
+// channels exist and for the caller's read filter; this only adds the two
+// metadata fields every viewer needs to render an alias and omit archived
+// channels without board.manage. The management route stays the full
+// owner/edit surface.
+func (h *handler) listChannels(w http.ResponseWriter, r *http.Request) {
+	recorder := newBufferedResponse()
+	h.next.ServeHTTP(recorder, r)
+	status, header, original := recorder.result()
+	tenantID, ok := requestTenant(r)
+	if !ok || status != http.StatusOK || h.owners == nil || h.owners.Store == nil {
+		writeBuffered(w, header, status, original)
+		return
+	}
+	var page map[string]any
+	if err := json.Unmarshal(original, &page); err != nil {
+		writeBuffered(w, header, status, original)
+		return
+	}
+	rows, _ := page["channels"].([]any)
+	if len(rows) == 0 {
+		writeBuffered(w, header, status, original)
+		return
+	}
+	meta, err := h.owners.Store.ListBoardChannelMeta(r.Context(), tenantID)
+	if err != nil {
+		// The board list is still valid; a metadata failure must not hide it.
+		writeBuffered(w, header, status, original)
+		return
+	}
+	byPath := make(map[string]store.BoardChannelMeta, len(meta))
+	for _, row := range meta {
+		byPath[row.Channel] = row
+	}
+	for _, raw := range rows {
+		channel, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		path, _ := channel["path"].(string)
+		if path == "" {
+			continue
+		}
+		row, found := byPath[path]
+		channel["archived"] = found && row.ArchivedAt != nil
+		if found && row.DisplayName != "" {
+			channel["displayName"] = row.DisplayName
+		}
+	}
+	body, err := json.Marshal(page)
+	if err != nil {
+		writeBuffered(w, header, status, original)
+		return
+	}
+	writeBuffered(w, header, status, body)
+}
+
 func readChannelAdminBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, channelAdminBodyLimit+1))
 	if err != nil {

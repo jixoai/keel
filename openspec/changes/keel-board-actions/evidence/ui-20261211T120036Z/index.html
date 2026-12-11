@@ -11,7 +11,7 @@ figcaption{font-size:12px;color:#777;padding-top:4px}.bad{color:#a11}
 code{background:#f0eee9;padding:1px 5px;border-radius:4px}pre{white-space:pre-wrap;background:#1e1e1e;color:#ddd;padding:14px;border-radius:8px;font-size:12px;max-height:360px;overflow:auto}
 </style></head><body><main>
 <h1>Issue #187 · 任务面板动作与 Channel 管理 · before/after</h1>
-<p class="meta">Base <code>b0136da698bad2d69d06c0a011ec80633ad04b71</code> · real <code>keel serve</code> on port 13681 · generated 20261211T114836Z · <span class="pill">PASS</span></p>
+<p class="meta">Base <code>684c4b3d90332885caa66c035eca2c0f283da238</code> · real <code>keel serve</code> on port 13681 · generated 20261211T120036Z · <span class="pill">PASS</span></p>
 <section><h2>任务面板头部与新建任务</h2><p>Before: no channel concept; the filter shows the raw path `lobby`. After: the header switcher shows the alias 大堂 from the route-effect preload (opening 管理频道 is not required), and New Task defaults to the active channel.</p><div class="pair">
     <figure><img src="shots/before-queue.png" alt="任务面板头部与新建任务 before" /><figcaption>Before · 1440×900</figcaption></figure>
     <figure><img src="shots/after-queue.png" alt="任务面板头部与新建任务 after" /><figcaption>After · 1440×900</figcaption></figure>
@@ -60,18 +60,18 @@ code{background:#f0eee9;padding:1px 5px;border-radius:4px}pre{white-space:pre-wr
 <section><h2>首屏切换器选项</h2><p>Post-restart fresh load; the menu contains 大堂 and omits the archived 前台运营/运营归档. Committed recycle evidence: <code>after-recycle.txt</code>.</p><figure><img src="shots/after-channel-options.png" alt="channel switcher options" /><figcaption>Switcher options · first load</figcaption></figure></section>
 <section><h2>Capture commands</h2><pre>[ok] go build -o /tmp/keel-187-evidence/keel ./cmd/keel
   cwd /Users/kzf/Dev/GitHub/jixoai/fde2e/.worktrees/keel-board-actions
-  0.8s
+  5.9s
 
 [ok] nsh package --target web -o /tmp/keel-187-evidence/after
   cwd /Users/kzf/Dev/GitHub/jixoai/fde2e/.worktrees/keel-board-actions/web
-  27.8s
+  22.7s
 
 [ok] tar -xf tree.tar
   cwd /tmp/keel-187-before-ui
-  1.9s
+  2.3s
 
 [ok] nsh package --target web -o /tmp/keel-187-evidence/before
   cwd /tmp/keel-187-before-ui/web
-  36.9s</pre></section>
+  24.3s</pre></section>
 <section><h2>Evidence files</h2><p>after-automation-create.png, after-automation-empty.png, after-channel-archive.png, after-channel-manage-390.png, after-channel-manage.png, after-channel-options.png, after-channel-owner-390.png, after-channel-owner-added.png, after-channel-owner-removed.png, after-channel-owners.png, after-channel-rename-390.png, after-channel-rename-applied.png, after-channel-rename.png, after-new-task.png, after-queue-first-load.png, after-queue.png, after-sync-disabled.png, before-automation-empty.png, before-new-task.png, before-queue.png, before-sync-disabled.png</p><p>Missing: none</p></section>
 </main></body></html>

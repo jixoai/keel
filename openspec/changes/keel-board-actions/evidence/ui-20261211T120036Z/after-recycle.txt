@@ -1,4 +1,4 @@
-pid 54365
+pid 65299
 
 post-restart GET /v1/board/channels/manage
 {
@@ -10,7 +10,7 @@ post-restart GET /v1/board/channels/manage
       "threads": 1,
       "displayName": "前台运营",
       "archived": true,
-      "archivedAt": "2026-12-11T11:49:56.561Z",
+      "archivedAt": "2026-12-11T12:01:42.215Z",
       "owners": [
         {
           "accountId": "00000000-0000-0000-0000-00000000a002",
@@ -41,7 +41,7 @@ post-restart GET /v1/board/channels/manage
       "threads": 0,
       "displayName": "运营归档",
       "archived": true,
-      "archivedAt": "2026-12-11T11:49:46.549Z",
+      "archivedAt": "2026-12-11T12:01:33.768Z",
       "owners": [
         {
           "accountId": "00000000-0000-0000-0000-00000000a002",

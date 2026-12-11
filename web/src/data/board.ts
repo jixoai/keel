@@ -1157,10 +1157,13 @@ export function boardChannelSwitcherItems(
   active: string,
   label: (path: string) => string,
 ): Array<{ value: string; title: string }> {
-  const rows = adminReady ? channels.filter((channel) => {
-    const row = admin.find((entry) => entry.path === channel.path);
-    return row === undefined || !row.archived || channel.path === active;
-  }) : channels;
+  const rows = channels.filter((channel) => {
+    const row = adminReady ? admin.find((entry) => entry.path === channel.path) : undefined;
+    // The enriched public list carries `archived` for every viewer; the admin
+    // list fills it for a manager whose list raced the metadata read.
+    const archived = row?.archived ?? channel.archived === true;
+    return !archived || channel.path === active;
+  });
   return [
     { value: "", title: "全部频道" },
     ...rows.map((channel) => ({ value: channel.path, title: label(channel.path) })),
@@ -2027,7 +2030,9 @@ class BoardStoreImpl {
   channelLabel(path: string): string {
     if (!path) return "全部频道";
     const row = this.channelAdmin().find((channel) => channel.path === path);
-    return row?.displayName?.trim() || path;
+    if (row?.displayName?.trim()) return row.displayName.trim();
+    const publicRow = this.channels().find((channel) => channel.path === path);
+    return publicRow?.displayName?.trim() || path;
   }
 
   /** The active channel is the queue's channel filter; one source (the route

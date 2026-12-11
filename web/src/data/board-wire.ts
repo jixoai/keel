@@ -30,6 +30,12 @@ export interface BoardChannelView {
   lastIndex: number;
   messages: number;
   threads: number;
+  /** Keel-side display alias, present on the enriched public channel list. */
+  displayName?: string;
+  /** Keel-side archive mark; present on the enriched public channel list so
+   * every viewer, not only board.manage, can omit it from the switcher. */
+  archived?: boolean;
+  archivedAt?: string;
   can?: { read?: boolean; write?: boolean; manage?: boolean };
 }
 
@@ -765,6 +771,9 @@ export function parseChannelView(value: unknown): BoardChannelView | null {
     lastIndex: numberOr(channel.lastIndex),
     messages: numberOr(channel.messages),
     threads: numberOr(channel.threads),
+    ...(typeof channel.displayName === "string" && channel.displayName ? { displayName: channel.displayName } : {}),
+    ...(typeof channel.archived === "boolean" ? { archived: channel.archived } : {}),
+    ...(typeof channel.archivedAt === "string" && channel.archivedAt ? { archivedAt: channel.archivedAt } : {}),
     ...(can
       ? {
           can: {

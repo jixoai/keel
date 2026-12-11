@@ -36,7 +36,9 @@ basic management actions. Reproduced against a real isolated `keel serve`:
   the same routes.
 - **Channel administration.** Add keel-owned `GET/POST /v1/board/channels/manage`
   and `POST /v1/board/channels/manage/owners` behind `board.manage`:
-  - list channels with display name, archive mark and owners;
+  - list channels with display name, archive mark and owners; the public
+    `GET /v1/board/channels` is enriched with displayName/archived for every
+    viewer, while the management list keeps owners;
   - rename = display alias (the board path stays immutable per spec);
   - archive/unarchive = keel-side metadata; the board log and content stay;
   - add/remove owner relations through the existing `channel_owners` tuples,

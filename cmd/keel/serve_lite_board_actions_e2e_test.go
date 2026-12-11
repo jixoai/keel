@@ -135,6 +135,13 @@ func TestLiteBoardActionsHTTP(t *testing.T) {
 	if status != http.StatusOK || !strings.Contains(string(payload), `"archived":true`) {
 		t.Fatalf("archive channel = %d %s", status, payload)
 	}
+	// The public channel list carries the alias/archive mark, so a reader can
+	// render the header correctly without board.manage.
+	status, payload = get("/v1/board/channels")
+	if status != http.StatusOK || !strings.Contains(string(payload), `"displayName":"客房任务"`) ||
+		!strings.Contains(string(payload), `"archived":true`) {
+		t.Fatalf("enriched public channel list = %d %s", status, payload)
+	}
 	status, payload = post("/v1/board/channels/manage", `{"path":"room/tasks","archived":false}`)
 	if status != http.StatusOK || !strings.Contains(string(payload), `"archived":false`) {
 		t.Fatalf("restore channel = %d %s", status, payload)

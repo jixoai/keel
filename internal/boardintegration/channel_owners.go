@@ -68,6 +68,10 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.sse.ServeHTTP(w, r)
 		return
 	}
+	if r.Method == http.MethodGet && path == "/v1/board/channels" {
+		h.listChannels(w, r)
+		return
+	}
 	if r.Method == http.MethodPost && path == "/v1/board/channels" {
 		h.createChannel(w, r)
 		return
