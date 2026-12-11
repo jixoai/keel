@@ -10,18 +10,33 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // ErrRelationGuardRejected means a guarded relation delete rolled back: the
 // keeper callback found the post-delete relation set no longer satisfies its
 // invariant (the board last-owner guard uses this).
 var ErrRelationGuardRejected = errors.New("store: guarded relation delete rejected")
+
+// RelationGuardReader exposes the identity reads a guarded-delete keeper may
+// perform. Every method reads through the same transaction that holds the
+// delete lock, so account-disabled, group-membership and team-roster state
+// cannot change between the delete and the keeper's decision. Implementations
+// MUST use the transaction, never the pool.
+type RelationGuardReader interface {
+	Account(ctx context.Context, tenantID, accountID uuid.UUID) (AccountRecord, bool, error)
+	GroupHasEnabledMember(ctx context.Context, tenantID, groupID uuid.UUID) (bool, error)
+	TeamBotHasRoster(ctx context.Context, tenantID uuid.UUID, teamBotID string) (bool, error)
+}
 
 // Relation vocabulary (L3). There is no deny and no recursive rewrite.
 const (
@@ -137,9 +152,10 @@ func (s *Store) DeleteResourceRelation(ctx context.Context, tenantID uuid.UUID, 
 // resource and ancestorIDs is read inside the same transaction and passed to
 // keep. When keep returns false (or an error) the delete rolls back and
 // ErrRelationGuardRejected is returned; ErrNotFound means the exact tuple was
-// absent. keep MUST be pure: on SQLite it runs while the tenant write slot is
-// held, so it must not call back into Store.
-func (s *Store) DeleteResourceRelationGuarded(ctx context.Context, relation ResourceRelation, ancestorIDs []string, keep func([]ResourceRelation) (bool, error)) error {
+// absent. keep runs while the transaction/lock is held: it may use the
+// RelationGuardReader (which reads through the transaction) but MUST NOT call
+// back into Store.
+func (s *Store) DeleteResourceRelationGuarded(ctx context.Context, relation ResourceRelation, ancestorIDs []string, keep func(RelationGuardReader, []ResourceRelation) (bool, error)) error {
 	if s.identity != nil {
 		return s.identity.deleteResourceRelationGuarded(ctx, relation, ancestorIDs, keep)
 	}
@@ -201,7 +217,7 @@ func (s *Store) DeleteResourceRelationGuarded(ctx context.Context, relation Reso
 	if err := rows.Err(); err != nil {
 		return identityWriteError("read guarded relation set", err)
 	}
-	ok, err := keep(remaining)
+	ok, err := keep(pgRelationGuardReader{tx: tx}, remaining)
 	if err != nil {
 		return err
 	}
@@ -212,6 +228,62 @@ func (s *Store) DeleteResourceRelationGuarded(ctx context.Context, relation Reso
 		return identityWriteError("commit guarded relation delete", err)
 	}
 	return nil
+}
+
+// pgRelationGuardReader reads identity state through the guarded-delete
+// transaction.
+type pgRelationGuardReader struct {
+	tx storage.Tx
+}
+
+func (r pgRelationGuardReader) Account(ctx context.Context, tenantID, accountID uuid.UUID) (AccountRecord, bool, error) {
+	record, err := scanAccountRow(r.tx.QueryRow(ctx,
+		`SELECT tenant_id, account_id, username, display_name, kind,
+		        COALESCE(password_hash, ''), is_super_admin, disabled_at,
+		        created_at, updated_at
+		   FROM accounts WHERE tenant_id = $1 AND account_id = $2`, tenantID, accountID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return AccountRecord{}, false, nil
+	}
+	if err != nil {
+		return AccountRecord{}, false, identityWriteError("guard account", err)
+	}
+	return record, true, nil
+}
+
+func (r pgRelationGuardReader) GroupHasEnabledMember(ctx context.Context, tenantID, groupID uuid.UUID) (bool, error) {
+	var enabled bool
+	if err := r.tx.QueryRow(ctx,
+		`SELECT EXISTS (
+		   SELECT 1
+		     FROM permission_groups g
+		     JOIN permission_group_members m
+		       ON m.tenant_id = g.tenant_id AND m.group_id = g.group_id
+		     JOIN accounts a
+		       ON a.tenant_id = m.tenant_id AND a.account_id = m.account_id
+		    WHERE g.tenant_id = $1 AND g.group_id = $2
+		      AND a.disabled_at IS NULL)`, tenantID, groupID).Scan(&enabled); err != nil {
+		return false, identityWriteError("guard group", err)
+	}
+	return enabled, nil
+}
+
+func (r pgRelationGuardReader) TeamBotHasRoster(ctx context.Context, tenantID uuid.UUID, teamBotID string) (bool, error) {
+	var roster []byte
+	err := r.tx.QueryRow(ctx,
+		`SELECT roster FROM team_bots WHERE tenant_id = $1 AND team_bot_id = $2`,
+		tenantID, teamBotID).Scan(&roster)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, identityWriteError("guard team bot", err)
+	}
+	var entries []json.RawMessage
+	if err := json.Unmarshal(roster, &entries); err != nil {
+		return false, nil
+	}
+	return len(entries) > 0, nil
 }
 
 // PutResourceRelationIfOrphan writes one relation only when the resource, every

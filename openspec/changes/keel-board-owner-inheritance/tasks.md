@@ -25,8 +25,14 @@
 - [x] 2.6 Owner removal is atomic in the store: PostgreSQL advisory xact lock
       per (tenant, channel), SQLite `BEGIN IMMEDIATE`; delete + re-read +
       rollback with 400 `last_owner` (#204).
-- [x] 2.7 Effective group/team-bot owners require a group member / non-empty
-      roster; empty subjects are omitted and cannot hold the guard.
+- [x] 2.7 The guarded transaction re-reads active principal state through the
+      same transaction (account disabled, group enabled member, team roster);
+      the pre-read active map is not used for the decision.
+- [x] 2.8 Effective group/team-bot owners require an enabled group member /
+      non-empty roster; empty/disabled-only groups and empty rosters are omitted
+      and cannot hold the guard.
+- [x] 2.9 The post-remove response view uses a fresh owner directory, not the
+      pre-operation snapshot.
 
 ## 3. Web
 
@@ -50,16 +56,18 @@
       guard, direct cleanup removable, re-enable restores effectiveness.
 - [x] 4.4 Duplicate direct+inherited grant: `canRemove` true and removal keeps
       the inherited row.
-- [x] 4.5 Empty group: omitted from the view and cannot hold the guard; adding
-      a member makes it effective.
+- [x] 4.5 Empty and disabled-only groups: omitted from the view and cannot hold
+      the guard; adding an enabled member makes the group effective.
 - [x] 4.6 Concurrent removals: 50 iterations in PG and 20 in the SQLite lite
       server, each exactly one 200 + one 400 `last_owner` and one owner left.
-- [x] 4.7 Lite HTTP acceptance (`TestLiteBoardActionsHTTP`, SQLite) covers the
+- [x] 4.7 Identity-state races: a disable or group-membership removal after the
+      pre-read must reject the removal with 400 and keep the target relation.
+- [x] 4.8 Lite HTTP acceptance (`TestLiteBoardActionsHTTP`, SQLite) covers the
       child inheritance, guard and concurrent-removal journey; PG create
       helpers wait for the post-response owner grant.
-- [x] 4.8 Web data tests: inherited fixture rows, direct add/remove while
+- [x] 4.9 Web data tests: inherited fixture rows, direct add/remove while
       inherited remains, duplicate removal, group row parser.
-- [x] 4.9 TUI: inherited `work/production` and group-owned `superagent` sheets.
+- [x] 4.10 TUI: inherited `work/production` and group-owned `superagent` sheets.
 
 ## 5. Evidence and gates
 

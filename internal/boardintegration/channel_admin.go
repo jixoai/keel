@@ -48,6 +48,10 @@ type channelAdmin struct {
 	logger     interface {
 		Warn(msg string, args ...any)
 	}
+	// beforeGuardedRemove is a test seam that runs after the pre-read and
+	// before the guarded delete. Production leaves it nil; the concurrent
+	// disable/removal regression uses it to make the race deterministic.
+	beforeGuardedRemove func()
 }
 
 type channelOwnerView struct {
@@ -155,15 +159,14 @@ func (d *ownerDirectory) group(ctx context.Context, tenantID, groupID uuid.UUID)
 	return record, true, nil
 }
 
-func (d *ownerDirectory) groupHasMembers(ctx context.Context, tenantID, groupID uuid.UUID) (bool, error) {
+func (d *ownerDirectory) groupHasEnabledMember(ctx context.Context, tenantID, groupID uuid.UUID) (bool, error) {
 	if cached, ok := d.groupMembers[groupID]; ok {
 		return cached, nil
 	}
-	members, err := d.store.ListPermissionGroupMembers(ctx, tenantID, groupID, 1)
+	has, err := d.store.PermissionGroupHasEnabledMember(ctx, tenantID, groupID)
 	if err != nil {
 		return false, err
 	}
-	has := len(members) > 0
 	d.groupMembers[groupID] = has
 	return has, nil
 }
@@ -386,13 +389,14 @@ func (c *channelAdmin) updateOwners(w http.ResponseWriter, r *http.Request, tena
 	case "remove":
 		// The guard and the delete are one store transaction: the delete holds a
 		// per-channel advisory lock (PostgreSQL) or the tenant write slot
-		// (SQLite), re-reads the channel + ancestor owner set, and rolls back
-		// with ErrRelationGuardRejected when no effective owner remains. A
-		// pre-read still decides whether the target can be removed at all and
-		// supplies the active-state map for subjects already known to this
-		// request. A direct grant duplicated by an inherited owner is removable;
-		// so is a direct grant beside a group/team-bot owner. A disabled account
-		// is not effective and cannot keep the channel above the guard; a direct
+		// (SQLite), re-reads the channel + ancestor owner set, and re-evaluates
+		// each subject's active state through the same transaction before it
+		// commits. A disable/group-membership/roster change after the pre-read
+		// therefore cannot let the last effective owner disappear. A pre-read
+		// only decides whether the target is a direct or inherited grant. A
+		// direct grant duplicated by an inherited owner is removable; so is a
+		// direct grant beside a group/team-bot owner. A disabled account is not
+		// effective and cannot keep the channel above the guard; a direct
 		// disabled grant is cleanup and is allowed.
 		set, err := c.owners.LoadOwnerSet(r.Context(), tenantID.String(), channel.Path)
 		if err != nil {
@@ -412,36 +416,26 @@ func (c *channelAdmin) updateOwners(w http.ResponseWriter, r *http.Request, tena
 			writeAdminError(w, http.StatusBadRequest, "last_owner", "a channel must keep at least one owner")
 			return
 		}
-		known := make(map[string]bool, len(owners))
-		activeBySubject := make(map[string]bool, len(owners))
-		for _, owner := range owners {
-			key := owner.SubjectType + "\x00" + owner.SubjectID
-			known[key] = true
-			activeBySubject[key] = owner.Active
+		if target != nil && target.Direct && c.beforeGuardedRemove != nil {
+			c.beforeGuardedRemove()
 		}
-		keep := func(relations []store.ResourceRelation) (bool, error) {
+		keep := func(reader store.RelationGuardReader, relations []store.ResourceRelation) (bool, error) {
 			for _, owner := range newChannelOwnerSet(set.paths, relations).Owners() {
-				key := owner.SubjectType + "\x00" + owner.SubjectID
-				// A subject added after the pre-read is unknown here; count it
-				// as effective rather than false-refusing a legitimate removal.
-				if !known[key] || activeBySubject[key] {
+				active, err := ownerActiveInGuard(r.Context(), reader, tenantID, owner)
+				if err != nil {
+					return false, err
+				}
+				if active {
 					return true, nil
 				}
 			}
-			return false, nil
+			// No effective owner remains after the delete. A disabled/missing
+			// target is cleanup, not a last-owner loss; an active target is not.
+			return targetInactiveInGuard(r.Context(), reader, tenantID, accountID)
 		}
 		var revokeErr error
 		switch {
 		case target != nil && target.Direct:
-			if !target.Active {
-				// Disabled/missing account cleanup: no active owner exists to
-				// protect. The guarded delete still serializes with other
-				// removals and keeps the audit path.
-				revokeErr = c.owners.RevokeOwnerGuarded(r.Context(), tenantID.String(), channel.Path,
-					accountID, principal.AccountID, set.Ancestors(),
-					func([]store.ResourceRelation) (bool, error) { return true, nil })
-				break
-			}
 			revokeErr = c.owners.RevokeOwnerGuarded(r.Context(), tenantID.String(), channel.Path,
 				accountID, principal.AccountID, set.Ancestors(), keep)
 		default:
@@ -471,7 +465,7 @@ func (c *channelAdmin) updateOwners(w http.ResponseWriter, r *http.Request, tena
 	if !found {
 		meta = store.BoardChannelMeta{TenantID: tenantID, Channel: channel.Path}
 	}
-	view, err := c.view(r, tenantID, channel, meta, directory)
+	view, err := c.view(r, tenantID, channel, meta, newOwnerDirectory(c.store))
 	if err != nil {
 		c.fail(w, "read channel owners", err)
 		return
@@ -559,7 +553,7 @@ func (c *channelAdmin) annotateOwners(ctx context.Context, tenantID uuid.UUID, o
 				resolved.DisplayName = owner.SubjectID
 				break
 			}
-			hasMembers, err := directory.groupHasMembers(ctx, tenantID, groupID)
+			hasMembers, err := directory.groupHasEnabledMember(ctx, tenantID, groupID)
 			if err != nil {
 				return nil, err
 			}
@@ -599,6 +593,43 @@ func findOwner(owners []resolvedOwner, subjectType, subjectID string) *resolvedO
 		}
 	}
 	return nil
+}
+
+// ownerActiveInGuard evaluates one owner subject through the guarded-delete
+// transaction. It never reads the pre-request directory, so a concurrent
+// disable/membership/roster change is visible before the delete commits.
+func ownerActiveInGuard(ctx context.Context, reader store.RelationGuardReader, tenantID uuid.UUID, owner ChannelOwner) (bool, error) {
+	switch owner.SubjectType {
+	case store.RelationSubjectAccount:
+		if owner.AccountID == uuid.Nil {
+			return false, nil
+		}
+		record, found, err := reader.Account(ctx, tenantID, owner.AccountID)
+		if err != nil {
+			return false, err
+		}
+		return found && record.DisabledAt == nil, nil
+	case store.RelationSubjectGroup:
+		groupID, err := uuid.Parse(owner.SubjectID)
+		if err != nil {
+			return false, nil
+		}
+		return reader.GroupHasEnabledMember(ctx, tenantID, groupID)
+	case store.RelationSubjectTeamBot:
+		return reader.TeamBotHasRoster(ctx, tenantID, owner.SubjectID)
+	default:
+		return false, nil
+	}
+}
+
+// targetInactiveInGuard reports whether removing the target cannot lose an
+// effective owner: the account is missing or disabled in the same transaction.
+func targetInactiveInGuard(ctx context.Context, reader store.RelationGuardReader, tenantID, accountID uuid.UUID) (bool, error) {
+	record, found, err := reader.Account(ctx, tenantID, accountID)
+	if err != nil {
+		return false, err
+	}
+	return !found || record.DisabledAt != nil, nil
 }
 
 func (c *channelAdmin) meta(r *http.Request, tenantID uuid.UUID, channel string) (store.BoardChannelMeta, bool, error) {

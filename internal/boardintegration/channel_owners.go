@@ -572,7 +572,7 @@ func (c *ChannelOwners) RevokeOwner(ctx context.Context, tenant string, channel 
 // keep decides whether the remaining set still satisfies the last-owner
 // invariant; a false result rolls the delete back with
 // store.ErrRelationGuardRejected. The audit row is written only after commit.
-func (c *ChannelOwners) RevokeOwnerGuarded(ctx context.Context, tenant string, channel string, accountID uuid.UUID, actorID uuid.UUID, ancestorIDs []string, keep func([]store.ResourceRelation) (bool, error)) error {
+func (c *ChannelOwners) RevokeOwnerGuarded(ctx context.Context, tenant string, channel string, accountID uuid.UUID, actorID uuid.UUID, ancestorIDs []string, keep func(store.RelationGuardReader, []store.ResourceRelation) (bool, error)) error {
 	if c == nil || c.Store == nil {
 		return errors.New("boardintegration: channel owners are not wired")
 	}

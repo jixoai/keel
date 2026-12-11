@@ -12,7 +12,7 @@
   pre { background: #fff; border: 1px solid #d9dde4; border-radius: 8px; padding: 16px; overflow: auto; font-size: 12px; }
 </style>
 <h1>频道所有者继承与系统授权 — UI evidence</h1>
-<div class="meta">Issue #203 · generated 2026-12-11T17:45:03.626Z · inherited/group sheets use the fixture transport; group backend behavior is covered by the PostgreSQL integration and real superagent ACL tests (the HTTP owner route edits accounts only).</div>
+<div class="meta">Issue #203 · generated 2026-12-11T18:25:47.911Z · inherited/group sheets use the fixture transport; group backend behavior is covered by the PostgreSQL integration and real superagent ACL tests (the HTTP owner route edits accounts only).</div>
 <h2>Owner sheets: work/production inherits work; superagent is group-owned</h2>
 <figure>
   <img src="shots/owner-group-superagent-1440x900.png" alt="owner-group-superagent-1440x900.png">
@@ -934,18 +934,32 @@ HTTP 200
 }
 </pre>
 <h2>Concurrent removal regression (#204)</h2>
-<pre>== PostgreSQL boardintegration concurrent removal ==
+<pre>== PostgreSQL boardintegration relation/identity races ==
 === RUN   TestChannelAdminConcurrentOwnerRemoval
-    channel_owner_inheritance_pg_test.go:501: concurrent removals: 50 iterations, each exactly one 200 + one 400 last_owner, one owner remained
---- PASS: TestChannelAdminConcurrentOwnerRemoval (0.74s)
+    channel_owner_inheritance_pg_test.go:531: concurrent removals: 50 iterations, each exactly one 200 + one 400 last_owner, one owner remained
+--- PASS: TestChannelAdminConcurrentOwnerRemoval (0.44s)
+=== RUN   TestChannelAdminDisableDuringGuardedRemoval
+    channel_owner_inheritance_pg_test.go:614: guarded removal rejected after concurrent disable; bob relation remained
+--- PASS: TestChannelAdminDisableDuringGuardedRemoval (0.18s)
+=== RUN   TestChannelAdminMembershipRemovalDuringGuardedRemoval
+    channel_owner_inheritance_pg_test.go:683: guarded removal rejected after concurrent membership removal; alice relation remained
+--- PASS: TestChannelAdminMembershipRemovalDuringGuardedRemoval (0.17s)
 PASS
-ok  	github.com/jixoai/keel/internal/boardintegration	1.255s
+ok  	github.com/jixoai/keel/internal/boardintegration	1.071s
 
-== SQLite lite server concurrent removal ==
+== SQLite store guarded delete active-state reads ==
+=== RUN   TestSQLiteGuardedRelationDeleteReadsActiveState
+--- PASS: TestSQLiteGuardedRelationDeleteReadsActiveState (0.13s)
+=== RUN   TestSQLiteGuardedRelationDeleteReadsGroupAndTeamState
+--- PASS: TestSQLiteGuardedRelationDeleteReadsGroupAndTeamState (0.11s)
+PASS
+ok  	github.com/jixoai/keel/internal/store	0.502s
+
+== SQLite lite server concurrent removals ==
 === RUN   TestLiteBoardActionsHTTP
     serve_lite_board_actions_e2e_test.go:335: SQLite concurrent removals: 20 iterations, each exactly one 200 + one 400 last_owner, one owner remained
---- PASS: TestLiteBoardActionsHTTP (5.29s)
+--- PASS: TestLiteBoardActionsHTTP (5.32s)
 PASS
-ok  	github.com/jixoai/keel/cmd/keel	6.041s
+ok  	github.com/jixoai/keel/cmd/keel	5.826s
 </pre>
 </html>

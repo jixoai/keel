@@ -36,12 +36,15 @@ the authorizer already resolves.
 - **Atomic last-owner guard.** `action:"remove"` deletes and re-evaluates in one
   store transaction: PostgreSQL holds a `(tenant, channel)` transaction-scoped
   advisory lock, SQLite uses `BEGIN IMMEDIATE`; the transaction re-reads the
-  channel + ancestor effective set and rolls back with 400 `last_owner` when it
-  is empty. Concurrent removals serialize (exactly one 200, one 400), so two
-  requests can no longer both pass a read-then-delete guard. Removing the last
-  direct owner succeeds when an inherited/group/team-bot owner remains; a
-  direct grant duplicated by an inherited one is removable. Disabled accounts
-  are omitted from the view/guard while their direct grant remains
+  channel + ancestor relation set and re-evaluates each owner subject's active
+  state through the same transaction (account not disabled, group has an enabled
+  member, team roster non-empty), rolling back with 400 `last_owner` when the
+  effective set is empty. The pre-read cache is not used for that decision.
+  Concurrent removals serialize (exactly one 200, one 400), and a concurrent
+  disable/membership removal can no longer let the last owner disappear.
+  Removing the last direct owner succeeds when an inherited/group/team-bot owner
+  remains; a direct grant duplicated by an inherited one is removable. Disabled
+  accounts are omitted from the view/guard while their direct grant remains
   cleanup-able. The per-request owner directory memoizes identity lookups
   (O(unique owners)); relation reads remain one bounded read per channel.
 - **Web management sheet.** Inherited rows render 「继承自 <path>」; group rows
@@ -62,7 +65,10 @@ the authorizer already resolves.
 
 Out of scope: changing the authorizer's inheritance rule, granting group/team
 bot owners through the HTTP owner route, or the board module's immutable path
-model.
+model. Team-bot owners are recognized when their stored roster is non-empty
+JSON; there is no product path that creates a team-bot owner, so that branch is
+covered by the integration test and documented as a non-flow rather than a
+supported UI journey.
 
 ## Impact
 

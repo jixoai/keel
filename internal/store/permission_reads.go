@@ -130,6 +130,33 @@ func (s *Store) PermissionGroupMembership(ctx context.Context, tenantID, groupID
 	return false, nil
 }
 
+// PermissionGroupHasEnabledMember reports whether the group exists and has at
+// least one enabled account member. It is the active-principal test for a group
+// owner: an empty group, or one holding only disabled accounts, authorizes
+// nobody.
+func (s *Store) PermissionGroupHasEnabledMember(ctx context.Context, tenantID, groupID uuid.UUID) (bool, error) {
+	if s.identity != nil {
+		return s.identity.permissionGroupHasEnabledMember(ctx, tenantID, groupID)
+	}
+	if tenantID == uuid.Nil || groupID == uuid.Nil {
+		return false, invalidIdentity("group enabled member", "tenant and group ids are required")
+	}
+	var enabled bool
+	if err := s.pool.QueryRow(ctx,
+		`SELECT EXISTS (
+		   SELECT 1
+		     FROM permission_groups g
+		     JOIN permission_group_members m
+		       ON m.tenant_id = g.tenant_id AND m.group_id = g.group_id
+		     JOIN accounts a
+		       ON a.tenant_id = m.tenant_id AND a.account_id = m.account_id
+		    WHERE g.tenant_id = $1 AND g.group_id = $2
+		      AND a.disabled_at IS NULL)`, tenantID, groupID).Scan(&enabled); err != nil {
+		return false, identityWriteError("group enabled member", err)
+	}
+	return enabled, nil
+}
+
 // UpsertBuiltinPermissionGroup creates or refreshes a built-in group row. Only
 // the deployment seed calls it: builtin is forced true, and a name conflict
 // with a group of another id is ErrConflict (the seed then refuses to start

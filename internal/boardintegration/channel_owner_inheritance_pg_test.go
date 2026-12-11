@@ -149,6 +149,17 @@ func TestChannelAdminOwnerInheritance(t *testing.T) {
 	if resp.status != http.StatusOK {
 		t.Fatalf("remove direct child owner with inherited owner remaining = %d %s", resp.status, resp.body)
 	}
+	var removed struct {
+		Channel adminChannelRow `json:"channel"`
+	}
+	if err := json.Unmarshal(resp.body, &removed); err != nil {
+		t.Fatalf("remove response = %s (%v)", resp.body, err)
+	}
+	for _, owner := range removed.Channel.Owners {
+		if owner.AccountID == env.carol.record.ID.String() {
+			t.Fatalf("remove response still lists the removed owner: %+v", removed.Channel.Owners)
+		}
+	}
 	owners = manageOwners(t, env, server, "alice", "frontdesk/night")
 	if len(owners) != 1 || owners[0].AccountID != env.alice.record.ID.String() || owners[0].InheritedFrom != "frontdesk" {
 		t.Fatalf("child owners after remove = %+v, want the inherited alice only", owners)
@@ -355,10 +366,11 @@ func TestChannelAdminTeamBotOwnerIsListedReadOnly(t *testing.T) {
 	}
 }
 
-// TestChannelAdminEmptyGroupDoesNotHoldGuard pins the group half of the
-// active-principal rule: an empty group authorizes nobody, so it is omitted
-// from the owner view and cannot keep the last account owner above the guard.
-func TestChannelAdminEmptyGroupDoesNotHoldGuard(t *testing.T) {
+// TestChannelAdminGroupNeedsEnabledMember pins the group half of the
+// active-principal rule: an empty group, or one holding only disabled members,
+// authorizes nobody; it is omitted from the view and cannot keep the last
+// account owner above the guard.
+func TestChannelAdminGroupNeedsEnabledMember(t *testing.T) {
 	env := newTestEnv(t, nil)
 	server := env.server()
 	ctx := context.Background()
@@ -380,12 +392,30 @@ func TestChannelAdminEmptyGroupDoesNotHoldGuard(t *testing.T) {
 		t.Fatalf("remove last owner beside an empty group = %d %s, want 400 last_owner", resp.status, resp.body)
 	}
 
+	// A disabled-only group is still not effective.
+	if _, err := env.st.AddPermissionGroupMember(ctx, env.tenant, groupID, env.carol.record.ID, env.alice.record.ID); err != nil {
+		t.Fatalf("add carol to auditor: %v", err)
+	}
+	if err := env.st.SetAccountDisabled(ctx, env.tenant, env.carol.record.ID, true); err != nil {
+		t.Fatalf("disable carol: %v", err)
+	}
+	owners = manageOwners(t, env, server, "alice", "group-empty")
+	if len(owners) != 1 || owners[0].AccountID != env.alice.record.ID.String() {
+		t.Fatalf("owners with a disabled-only group = %+v, want alice only", owners)
+	}
+	resp = env.do(t, server, http.MethodPost, "/v1/board/channels/manage/owners", "alice", map[string]any{
+		"path": "group-empty", "accountId": env.alice.record.ID.String(), "action": "remove",
+	})
+	if resp.status != http.StatusBadRequest || !strings.Contains(string(resp.body), "last_owner") {
+		t.Fatalf("remove last owner beside a disabled-only group = %d %s, want 400 last_owner", resp.status, resp.body)
+	}
+
 	if _, err := env.st.AddPermissionGroupMember(ctx, env.tenant, groupID, env.bob.record.ID, env.alice.record.ID); err != nil {
 		t.Fatalf("add bob to auditor: %v", err)
 	}
 	owners = manageOwners(t, env, server, "alice", "group-empty")
 	if len(owners) != 2 {
-		t.Fatalf("owners with a staffed group = %+v, want alice + group", owners)
+		t.Fatalf("owners with an enabled group member = %+v, want alice + group", owners)
 	}
 	if got := ownerBySubject(t, owners, keelstore.RelationSubjectGroup, groupID.String()); got.CanRemove {
 		t.Fatalf("group owner is removable: %+v", got)
@@ -499,6 +529,158 @@ func TestChannelAdminConcurrentOwnerRemoval(t *testing.T) {
 		}
 	}
 	t.Logf("concurrent removals: %d iterations, each exactly one 200 + one 400 last_owner, one owner remained", iterations)
+}
+
+// TestChannelAdminDisableDuringGuardedRemoval is the identity-state half of
+// #204: the keeper must read active state through the delete transaction, not
+// from the pre-read map. The hook pauses the handler after its pre-read while
+// the test disables the only other owner; the guarded transaction then sees the
+// disabled account and rolls the removal back.
+func TestChannelAdminDisableDuringGuardedRemoval(t *testing.T) {
+	env := newTestEnv(t, nil)
+	server := env.server()
+	ctx := context.Background()
+
+	env.ensureChannel(t, server, "disable-race")
+	env.waitChannelOwner(t, "disable-race", env.alice)
+	for _, owner := range []kAccount{env.bob, env.carol} {
+		resp := env.do(t, server, http.MethodPost, "/v1/board/channels/manage/owners", "alice", map[string]any{
+			"path": "disable-race", "accountId": owner.record.ID.String(), "action": "add",
+		})
+		if resp.status != http.StatusOK {
+			t.Fatalf("seed owner %s = %d %s", owner.record.ID, resp.status, resp.body)
+		}
+	}
+	resp := env.do(t, server, http.MethodPost, "/v1/board/channels/manage/owners", "alice", map[string]any{
+		"path": "disable-race", "accountId": env.alice.record.ID.String(), "action": "remove",
+	})
+	if resp.status != http.StatusOK {
+		t.Fatalf("drop creator owner = %d %s", resp.status, resp.body)
+	}
+
+	reached := make(chan struct{})
+	proceed := make(chan struct{})
+	env.surf.handler.channels.beforeGuardedRemove = func() {
+		close(reached)
+		<-proceed
+	}
+	defer func() { env.surf.handler.channels.beforeGuardedRemove = nil }()
+
+	type result struct {
+		status int
+		body   []byte
+		err    error
+	}
+	results := make(chan result, 1)
+	go func() {
+		body := strings.NewReader(`{"path":"disable-race","accountId":"` + env.bob.record.ID.String() + `","action":"remove"}`)
+		request, err := http.NewRequest(http.MethodPost, server.URL+"/v1/board/channels/manage/owners", body)
+		if err != nil {
+			results <- result{err: err}
+			return
+		}
+		request.Header.Set("content-type", "application/json")
+		request.Header.Set("X-Test-Who", "alice")
+		response, err := (&http.Client{Timeout: 10 * time.Second}).Do(request)
+		if err != nil {
+			results <- result{err: err}
+			return
+		}
+		defer response.Body.Close()
+		payload, err := io.ReadAll(response.Body)
+		results <- result{status: response.StatusCode, body: payload, err: err}
+	}()
+
+	<-reached
+	if err := env.st.SetAccountDisabled(ctx, env.tenant, env.carol.record.ID, true); err != nil {
+		t.Fatalf("disable carol: %v", err)
+	}
+	close(proceed)
+	outcome := <-results
+	if outcome.err != nil {
+		t.Fatalf("remove request: %v", outcome.err)
+	}
+	if outcome.status != http.StatusBadRequest || !strings.Contains(string(outcome.body), "last_owner") {
+		t.Fatalf("remove during concurrent disable = %d %s, want 400 last_owner", outcome.status, outcome.body)
+	}
+	owners := manageOwners(t, env, server, "alice", "disable-race")
+	if len(owners) != 1 || owners[0].AccountID != env.bob.record.ID.String() {
+		t.Fatalf("owners after rejected removal = %+v, want bob (carol disabled)", owners)
+	}
+	if has, err := env.st.HasResourceRelation(ctx, env.tenant, BoardChannelResourceType, "disable-race",
+		keelstore.RelationOwner, keelstore.RelationSubjectAccount, env.bob.record.ID.String()); err != nil || !has {
+		t.Fatalf("bob owner relation after rollback = %v/%v", has, err)
+	}
+	t.Logf("guarded removal rejected after concurrent disable; bob relation remained")
+}
+
+// TestChannelAdminMembershipRemovalDuringGuardedRemoval is the group half of
+// the same identity-state race: the keeper must see a membership removal that
+// lands after the pre-read and roll the last-account-owner removal back.
+func TestChannelAdminMembershipRemovalDuringGuardedRemoval(t *testing.T) {
+	env := newTestEnv(t, nil)
+	server := env.server()
+	ctx := context.Background()
+
+	env.ensureChannel(t, server, "member-race")
+	env.waitChannelOwner(t, "member-race", env.alice)
+	groupID := access.BuiltinGroupID(env.tenant, "auditor")
+	if _, err := env.st.AddPermissionGroupMember(ctx, env.tenant, groupID, env.bob.record.ID, env.alice.record.ID); err != nil {
+		t.Fatalf("add bob to auditor: %v", err)
+	}
+	env.relationSubject(env.tenant, "member-race", keelstore.RelationOwner,
+		keelstore.RelationSubjectGroup, groupID.String(), env.alice.record.ID)
+
+	reached := make(chan struct{})
+	proceed := make(chan struct{})
+	env.surf.handler.channels.beforeGuardedRemove = func() {
+		close(reached)
+		<-proceed
+	}
+	defer func() { env.surf.handler.channels.beforeGuardedRemove = nil }()
+
+	type result struct {
+		status int
+		body   []byte
+		err    error
+	}
+	results := make(chan result, 1)
+	go func() {
+		body := strings.NewReader(`{"path":"member-race","accountId":"` + env.alice.record.ID.String() + `","action":"remove"}`)
+		request, err := http.NewRequest(http.MethodPost, server.URL+"/v1/board/channels/manage/owners", body)
+		if err != nil {
+			results <- result{err: err}
+			return
+		}
+		request.Header.Set("content-type", "application/json")
+		request.Header.Set("X-Test-Who", "alice")
+		response, err := (&http.Client{Timeout: 10 * time.Second}).Do(request)
+		if err != nil {
+			results <- result{err: err}
+			return
+		}
+		defer response.Body.Close()
+		payload, err := io.ReadAll(response.Body)
+		results <- result{status: response.StatusCode, body: payload, err: err}
+	}()
+
+	<-reached
+	if err := env.st.RemovePermissionGroupMember(ctx, env.tenant, groupID, env.bob.record.ID); err != nil {
+		t.Fatalf("remove bob from auditor: %v", err)
+	}
+	close(proceed)
+	outcome := <-results
+	if outcome.err != nil {
+		t.Fatalf("remove request: %v", outcome.err)
+	}
+	if outcome.status != http.StatusBadRequest || !strings.Contains(string(outcome.body), "last_owner") {
+		t.Fatalf("remove during concurrent membership removal = %d %s, want 400 last_owner", outcome.status, outcome.body)
+	}
+	owners := manageOwners(t, env, server, "alice", "member-race")
+	if len(owners) != 1 || owners[0].AccountID != env.alice.record.ID.String() {
+		t.Fatalf("owners after rejected removal = %+v, want alice (empty group omitted)", owners)
+	}
+	t.Logf("guarded removal rejected after concurrent membership removal; alice relation remained")
 }
 
 // TestChannelAdminDisabledOwnerIsNotEffective pins the active-principal

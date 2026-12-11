@@ -18,15 +18,18 @@
 成功；移除最后一个直接 owner 而仍有继承或群组 owner 时 MUST 成功；移除后有效 owner 为
 空时 MUST 返回 400 `last_owner` 且不改变任何关系。删除与判定 MUST 在同一个存储事务中
 原子完成：PostgreSQL MUST 对 `(tenant, channel)` 持有事务级 advisory lock，SQLite MUST
-使用 `BEGIN IMMEDIATE` 写事务；锁内删除、重读频道与祖先的有效 owner 集合，空则回滚。
-同一频道的并发 owner 删除 MUST 串行化，MUST NOT 出现两个删除都成功而 owner 归零。
+使用 `BEGIN IMMEDIATE` 写事务；锁内删除、重读频道与祖先的关系集合，并通过同一事务重新
+读取每个 owner 主体的当前启用状态（账号未停用、群组至少一个未停用成员、Team roster
+非空），空则回滚。预读缓存 MUST NOT 用于该判定；删除前发生的账号停用、群组成员移除或
+roster 清空 MUST 让该删除回滚为 400 `last_owner`。同一频道的并发 owner 删除 MUST
+串行化，MUST NOT 出现两个删除都成功而 owner 归零。
 
 有效 owner MUST 以当前可授权主体为准：已停用账号 MUST NOT 计入有效 owner 集合、
 MUST NOT 出现在管理视图中，也 MUST NOT 让子频道越过 last-owner 保护；其直接关系
-MAY 被清理删除。群组 owner MUST 仅在该群组至少有一个成员时有效；Team Bot owner MUST
-仅在其 roster 非空时有效；空群组/空 roster MUST NOT 出现在有效视图，也 MUST NOT 让
-last-owner 保护放行。管理视图 MUST 保持租户隔离：一个租户的祖先/群组 owner MUST NOT
-出现在另一租户的频道中，即使两者使用相同路径。
+MAY 被清理删除。群组 owner MUST 仅在该群组至少有一个未停用成员时有效；Team Bot owner
+MUST 仅在其 roster 非空时有效；空群组/仅停用成员群组/空 roster MUST NOT 出现在有效
+视图，也 MUST NOT 让 last-owner 保护放行。管理视图 MUST 保持租户隔离：一个租户的
+祖先/群组 owner MUST NOT 出现在另一租户的频道中，即使两者使用相同路径。
 
 #### Scenario: 子频道显示继承 owner
 
@@ -66,6 +69,19 @@ last-owner 保护放行。管理视图 MUST 保持租户隔离：一个租户的
 - **WHEN** 频道只有直接 owner A 与 B，两个请求同时删除 A 和 B
 - **THEN** 两个删除 MUST 串行化：恰好一个返回 200，另一个返回 400 `last_owner`
 - **AND** 频道最终仍有一位有效 owner，MUST NOT 出现 owner 归零
+
+#### Scenario: 删除期间其他 owner 被停用
+
+- **WHEN** 删除 A 的请求已通过预读，另一个请求在锁内判定前停用唯一其他 owner B
+- **THEN** 守卫事务 MUST 读到 B 已停用，删除 MUST 回滚为 400 `last_owner`
+- **AND** A 的直接关系 MUST 保留，MUST NOT 出现 owners 为空
+
+#### Scenario: 删除期间最后群组成员被移除
+
+- **WHEN** 移除直接 owner A 的请求已通过预读，另一个请求在锁内判定前移除唯一群组 owner
+  的最后一个启用成员
+- **THEN** 守卫事务 MUST 读到群组已无启用成员，删除 MUST 回滚为 400 `last_owner`
+- **AND** A 的直接关系 MUST 保留
 
 #### Scenario: 已停用账号不是有效 owner
 

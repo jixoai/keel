@@ -18,27 +18,34 @@ const evidence = join(root, "openspec/changes/keel-board-owner-inheritance/evide
 const shots = join(evidence, "shots");
 const web = join(root, "web");
 mkdirSync(shots, { recursive: true });
-for (const file of readdirSync(shots)) if (file.endsWith(".png")) rmSync(join(shots, file), { force: true });
+const reportOnly = process.env.REPORT_ONLY === "1";
+if (!reportOnly) {
+  for (const file of readdirSync(shots)) if (file.endsWith(".png")) rmSync(join(shots, file), { force: true });
+}
 
 const template = join(web, "evidence/board-owner-inheritance.template.tsx");
 const discovered = join(web, "board-owner-inheritance.test.tsx");
 const source = readFileSync(template, "utf8").replaceAll("__REPORT_DIR__", evidence.replaceAll("\\", "/"));
-writeFileSync(discovered, source);
 
 let status = 0;
 let output = "";
-try {
-  output = execFileSync("nsh", ["test", "--target", "web", "board-owner-inheritance.test.tsx"], {
-    cwd: web,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-    maxBuffer: 64 * 1024 * 1024,
-  });
-} catch (error) {
-  status = typeof error.status === "number" ? error.status : 1;
-  output = `${error.stdout ?? ""}\n${error.stderr ?? ""}`;
-} finally {
-  rmSync(discovered, { force: true });
+if (reportOnly) {
+  output = "report-only: reused existing screenshots\n";
+} else {
+  writeFileSync(discovered, source);
+  try {
+    output = execFileSync("nsh", ["test", "--target", "web", "board-owner-inheritance.test.tsx"], {
+      cwd: web,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 64 * 1024 * 1024,
+    });
+  } catch (error) {
+    status = typeof error.status === "number" ? error.status : 1;
+    output = `${error.stdout ?? ""}\n${error.stderr ?? ""}`;
+  } finally {
+    rmSync(discovered, { force: true });
+  }
 }
 writeFileSync(join(evidence, "nsh-test.log"), output);
 if (status !== 0) {
