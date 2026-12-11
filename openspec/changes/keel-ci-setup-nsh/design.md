@@ -137,8 +137,9 @@ post-job 还因并发 `Failed to save`）。把它写成 MUST 会得到一条无
   → 现状：`nsh package --target web` 若发现 `runtime/web` 缺失，会自己下载 17.1 MiB（17,951,338 B），
   该路径无重试。缓解有限：安装步骤的 action 有重试与缓存，但组件下载不在其内。
   这条必须在报告里如实写明，不得写成「抖动已消除」。
-- **macOS / Windows leg 未被 CI 覆盖**。CI 只跑 Linux/x86_64；action 的 macOS 与 Windows
-  分支（含其 `actions/cache` 行为）要到下一次 `v*` tag 才第一次真跑。
+- **macOS / Windows leg 未被 CI 覆盖**。装 NSH 的 `test` job 是 `ubuntu-latest`；
+  `test-windows` 虽在 CI 里存在，但不装 NSH。action 的 macOS 与 Windows 分支
+  （含其 `actions/cache` 行为）要到下一次 `v*` tag 才第一次真跑。
   → 已在 tasks 与报告里标明「未验证」，不得声称已验证。
 - **release.yml 无法在分支上 dry run**。它只 accept `v*` tag 或会真正发布的
   `workflow_dispatch`；任何「release 已验证」的说法都超出证据。
