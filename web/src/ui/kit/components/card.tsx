@@ -17,6 +17,7 @@
 // Props — CardHeader
 // | prop | type | default | notes |
 // |---|---|---|---|
+// | leading | JSX.Element? | – | a mark before the heading column (a provider logo) |
 // | title | string? | – | the card's title |
 // | description | string? | – | muted line under the title |
 // | action | JSX.Element? | – | trailing control (a menu, a button) |
@@ -91,6 +92,7 @@ export function Card(props: {
 }
 
 export function CardHeader(props: {
+  leading?: JSX.Element;
   title?: string;
   description?: string;
   action?: JSX.Element;
@@ -110,28 +112,31 @@ export function CardHeader(props: {
         props.style ?? null,
       ]}
     >
-      <View testID={props.headingTestID} style={{ flexDirection: "column", gap: space.xxs, flex: 1 }}>
-        {props.title !== undefined ? (
-          <Text
-            testID={props.titleTestID}
-            style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.cardForeground }}
-          >
-            {props.title}
-          </Text>
-        ) : null}
-        {props.description !== undefined ? (
-          // The description is prose that wraps: 1.5, not the host's ~1.25.
-          <Text
-            style={{
-              fontSize: typeScale.sm,
-              lineHeight: Math.round(typeScale.sm * lineHeight.normal),
-              color: color.mutedForeground,
-            }}
-          >
-            {props.description}
-          </Text>
-        ) : null}
-        {props.children}
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.md, flex: 1, minWidth: 0 }}>
+        {props.leading ?? null}
+        <View testID={props.headingTestID} style={{ flexDirection: "column", gap: space.xxs, flex: 1, minWidth: 0 }}>
+          {props.title !== undefined ? (
+            <Text
+              testID={props.titleTestID}
+              style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.cardForeground }}
+            >
+              {props.title}
+            </Text>
+          ) : null}
+          {props.description !== undefined ? (
+            // The description is prose that wraps: 1.5, not the host's ~1.25.
+            <Text
+              style={{
+                fontSize: typeScale.sm,
+                lineHeight: Math.round(typeScale.sm * lineHeight.normal),
+                color: color.mutedForeground,
+              }}
+            >
+              {props.description}
+            </Text>
+          ) : null}
+          {props.children}
+        </View>
       </View>
       {props.action}
     </View>

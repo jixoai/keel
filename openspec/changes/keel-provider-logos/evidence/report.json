@@ -1,0 +1,1008 @@
+{
+  "change": "keel-provider-logos",
+  "issue": 144,
+  "generatedAt": "2026-12-11T10:11:05.273Z",
+  "phases": {
+    "before": "/tmp/keel-provider-logos/before/Keel",
+    "after": "/tmp/keel-provider-logos/after/Keel"
+  },
+  "captures": [
+    {
+      "phase": "before",
+      "theme": "dark",
+      "viewport": "1280",
+      "surface": "providers",
+      "shot": "screens/before/dark-1280-providers.png",
+      "count": 0,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {},
+      "overflow": {
+        "inner": 1280,
+        "doc": 1280
+      }
+    },
+    {
+      "phase": "before",
+      "theme": "dark",
+      "viewport": "1280",
+      "surface": "presets",
+      "shot": "screens/before/dark-1280-presets.png",
+      "count": 0,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {},
+      "overflow": {
+        "inner": 1280,
+        "doc": 1280
+      }
+    },
+    {
+      "phase": "before",
+      "theme": "dark",
+      "viewport": "1280",
+      "surface": "model-cards",
+      "shot": "screens/before/dark-1280-model-cards.png",
+      "count": 0,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {},
+      "overflow": {
+        "inner": 1280,
+        "doc": 1280
+      }
+    },
+    {
+      "phase": "before",
+      "theme": "dark",
+      "viewport": "1280",
+      "surface": "bot-picker",
+      "shot": "screens/before/dark-1280-bot-picker.png",
+      "count": 0,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {},
+      "overflow": {
+        "inner": 1280,
+        "doc": 1280
+      }
+    },
+    {
+      "phase": "before",
+      "theme": "dark",
+      "viewport": "390",
+      "surface": "providers",
+      "shot": "screens/before/dark-390-providers.png",
+      "count": 0,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {},
+      "overflow": {
+        "inner": 390,
+        "doc": 390
+      }
+    },
+    {
+      "phase": "before",
+      "theme": "dark",
+      "viewport": "390",
+      "surface": "presets",
+      "shot": "screens/before/dark-390-presets.png",
+      "count": 0,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {},
+      "overflow": {
+        "inner": 390,
+        "doc": 390
+      }
+    },
+    {
+      "phase": "before",
+      "theme": "dark",
+      "viewport": "390",
+      "surface": "model-cards",
+      "shot": "screens/before/dark-390-model-cards.png",
+      "count": 0,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {},
+      "overflow": {
+        "inner": 390,
+        "doc": 390
+      }
+    },
+    {
+      "phase": "before",
+      "theme": "dark",
+      "viewport": "390",
+      "surface": "bot-picker",
+      "shot": "screens/before/dark-390-bot-picker.png",
+      "count": 0,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {},
+      "overflow": {
+        "inner": 390,
+        "doc": 390
+      }
+    },
+    {
+      "phase": "before",
+      "theme": "light",
+      "viewport": "1280",
+      "surface": "providers",
+      "shot": "screens/before/light-1280-providers.png",
+      "count": 0,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {},
+      "overflow": {
+        "inner": 1280,
+        "doc": 1280
+      }
+    },
+    {
+      "phase": "before",
+      "theme": "light",
+      "viewport": "1280",
+      "surface": "presets",
+      "shot": "screens/before/light-1280-presets.png",
+      "count": 0,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {},
+      "overflow": {
+        "inner": 1280,
+        "doc": 1280
+      }
+    },
+    {
+      "phase": "before",
+      "theme": "light",
+      "viewport": "1280",
+      "surface": "model-cards",
+      "shot": "screens/before/light-1280-model-cards.png",
+      "count": 0,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {},
+      "overflow": {
+        "inner": 1280,
+        "doc": 1280
+      }
+    },
+    {
+      "phase": "before",
+      "theme": "light",
+      "viewport": "1280",
+      "surface": "bot-picker",
+      "shot": "screens/before/light-1280-bot-picker.png",
+      "count": 0,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {},
+      "overflow": {
+        "inner": 1280,
+        "doc": 1280
+      }
+    },
+    {
+      "phase": "before",
+      "theme": "light",
+      "viewport": "390",
+      "surface": "providers",
+      "shot": "screens/before/light-390-providers.png",
+      "count": 0,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {},
+      "overflow": {
+        "inner": 390,
+        "doc": 390
+      }
+    },
+    {
+      "phase": "before",
+      "theme": "light",
+      "viewport": "390",
+      "surface": "presets",
+      "shot": "screens/before/light-390-presets.png",
+      "count": 0,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {},
+      "overflow": {
+        "inner": 390,
+        "doc": 390
+      }
+    },
+    {
+      "phase": "before",
+      "theme": "light",
+      "viewport": "390",
+      "surface": "model-cards",
+      "shot": "screens/before/light-390-model-cards.png",
+      "count": 0,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {},
+      "overflow": {
+        "inner": 390,
+        "doc": 390
+      }
+    },
+    {
+      "phase": "before",
+      "theme": "light",
+      "viewport": "390",
+      "surface": "bot-picker",
+      "shot": "screens/before/light-390-bot-picker.png",
+      "count": 0,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {},
+      "overflow": {
+        "inner": 390,
+        "doc": 390
+      }
+    },
+    {
+      "phase": "after",
+      "theme": "dark",
+      "viewport": "1280",
+      "surface": "providers",
+      "shot": "screens/after/dark-1280-providers.png",
+      "count": 4,
+      "images": 1,
+      "brokenImages": 0,
+      "boxes": {
+        "26x26": 4
+      },
+      "overflow": {
+        "inner": 1280,
+        "doc": 1280
+      }
+    },
+    {
+      "phase": "after",
+      "theme": "dark",
+      "viewport": "1280",
+      "surface": "presets",
+      "shot": "screens/after/dark-1280-presets.png",
+      "count": 14,
+      "images": 12,
+      "brokenImages": 0,
+      "boxes": {
+        "26x26": 14
+      },
+      "overflow": {
+        "inner": 1280,
+        "doc": 1280
+      }
+    },
+    {
+      "phase": "after",
+      "theme": "dark",
+      "viewport": "1280",
+      "surface": "model-cards",
+      "shot": "screens/after/dark-1280-model-cards.png",
+      "count": 6,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {
+        "16x16": 6
+      },
+      "overflow": {
+        "inner": 1280,
+        "doc": 1280
+      }
+    },
+    {
+      "phase": "after",
+      "theme": "dark",
+      "viewport": "1280",
+      "surface": "bot-picker",
+      "shot": "screens/after/dark-1280-bot-picker.png",
+      "count": 4,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {
+        "16x16": 4
+      },
+      "overflow": {
+        "inner": 1280,
+        "doc": 1280
+      }
+    },
+    {
+      "phase": "after",
+      "theme": "dark",
+      "viewport": "390",
+      "surface": "providers",
+      "shot": "screens/after/dark-390-providers.png",
+      "count": 4,
+      "images": 1,
+      "brokenImages": 0,
+      "boxes": {
+        "26x26": 4
+      },
+      "overflow": {
+        "inner": 390,
+        "doc": 390
+      }
+    },
+    {
+      "phase": "after",
+      "theme": "dark",
+      "viewport": "390",
+      "surface": "presets",
+      "shot": "screens/after/dark-390-presets.png",
+      "count": 14,
+      "images": 12,
+      "brokenImages": 0,
+      "boxes": {
+        "26x26": 14
+      },
+      "overflow": {
+        "inner": 390,
+        "doc": 390
+      }
+    },
+    {
+      "phase": "after",
+      "theme": "dark",
+      "viewport": "390",
+      "surface": "model-cards",
+      "shot": "screens/after/dark-390-model-cards.png",
+      "count": 6,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {
+        "16x16": 6
+      },
+      "overflow": {
+        "inner": 390,
+        "doc": 390
+      }
+    },
+    {
+      "phase": "after",
+      "theme": "dark",
+      "viewport": "390",
+      "surface": "bot-picker",
+      "shot": "screens/after/dark-390-bot-picker.png",
+      "count": 4,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {
+        "16x16": 4
+      },
+      "overflow": {
+        "inner": 390,
+        "doc": 390
+      }
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "viewport": "1280",
+      "surface": "providers",
+      "shot": "screens/after/light-1280-providers.png",
+      "count": 4,
+      "images": 1,
+      "brokenImages": 0,
+      "boxes": {
+        "26x26": 4
+      },
+      "overflow": {
+        "inner": 1280,
+        "doc": 1280
+      }
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "viewport": "1280",
+      "surface": "presets",
+      "shot": "screens/after/light-1280-presets.png",
+      "count": 14,
+      "images": 12,
+      "brokenImages": 0,
+      "boxes": {
+        "26x26": 14
+      },
+      "overflow": {
+        "inner": 1280,
+        "doc": 1280
+      }
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "viewport": "1280",
+      "surface": "model-cards",
+      "shot": "screens/after/light-1280-model-cards.png",
+      "count": 6,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {
+        "16x16": 6
+      },
+      "overflow": {
+        "inner": 1280,
+        "doc": 1280
+      }
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "viewport": "1280",
+      "surface": "bot-picker",
+      "shot": "screens/after/light-1280-bot-picker.png",
+      "count": 4,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {
+        "16x16": 4
+      },
+      "overflow": {
+        "inner": 1280,
+        "doc": 1280
+      }
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "viewport": "390",
+      "surface": "providers",
+      "shot": "screens/after/light-390-providers.png",
+      "count": 4,
+      "images": 1,
+      "brokenImages": 0,
+      "boxes": {
+        "26x26": 4
+      },
+      "overflow": {
+        "inner": 390,
+        "doc": 390
+      }
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "viewport": "390",
+      "surface": "presets",
+      "shot": "screens/after/light-390-presets.png",
+      "count": 14,
+      "images": 12,
+      "brokenImages": 0,
+      "boxes": {
+        "26x26": 14
+      },
+      "overflow": {
+        "inner": 390,
+        "doc": 390
+      }
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "viewport": "390",
+      "surface": "model-cards",
+      "shot": "screens/after/light-390-model-cards.png",
+      "count": 6,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {
+        "16x16": 6
+      },
+      "overflow": {
+        "inner": 390,
+        "doc": 390
+      }
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "viewport": "390",
+      "surface": "bot-picker",
+      "shot": "screens/after/light-390-bot-picker.png",
+      "count": 4,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {
+        "16x16": 4
+      },
+      "overflow": {
+        "inner": 390,
+        "doc": 390
+      }
+    }
+  ],
+  "extras": [
+    {
+      "phase": "before",
+      "kind": "broken-asset",
+      "shot": "screens/before/broken-1280-presets.png",
+      "count": 0,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {},
+      "sameBoxes": true
+    },
+    {
+      "phase": "before",
+      "kind": "delayed-load",
+      "viewport": "1280",
+      "shot": "screens/before/loaded-1280-presets.png",
+      "count": 0,
+      "images": 0,
+      "beforeBoxes": {},
+      "afterBoxes": {},
+      "sameBoxes": true,
+      "loadedImages": 0
+    },
+    {
+      "phase": "after",
+      "kind": "broken-asset",
+      "shot": "screens/after/broken-1280-presets.png",
+      "count": 14,
+      "images": 0,
+      "brokenImages": 0,
+      "boxes": {
+        "26x26": 14
+      },
+      "sameBoxes": true
+    },
+    {
+      "phase": "after",
+      "kind": "delayed-load",
+      "viewport": "1280",
+      "shot": "screens/after/loaded-1280-presets.png",
+      "count": 14,
+      "images": 12,
+      "beforeBoxes": {
+        "26x26": 14
+      },
+      "afterBoxes": {
+        "26x26": 14
+      },
+      "sameBoxes": true,
+      "loadedImages": 12
+    }
+  ],
+  "checks": [
+    {
+      "id": "before dark 1280 providers overflow",
+      "pass": true,
+      "detail": "document 1280px vs window 1280px"
+    },
+    {
+      "id": "before dark 1280 presets overflow",
+      "pass": true,
+      "detail": "document 1280px vs window 1280px"
+    },
+    {
+      "id": "before dark 1280 model-cards overflow",
+      "pass": true,
+      "detail": "document 1280px vs window 1280px"
+    },
+    {
+      "id": "before dark 1280 bot-picker overflow",
+      "pass": true,
+      "detail": "document 1280px vs window 1280px"
+    },
+    {
+      "id": "before dark 390 providers overflow",
+      "pass": true,
+      "detail": "document 390px vs window 390px"
+    },
+    {
+      "id": "before dark 390 presets overflow",
+      "pass": true,
+      "detail": "document 390px vs window 390px"
+    },
+    {
+      "id": "before dark 390 model-cards overflow",
+      "pass": true,
+      "detail": "document 390px vs window 390px"
+    },
+    {
+      "id": "before dark 390 bot-picker overflow",
+      "pass": true,
+      "detail": "document 390px vs window 390px"
+    },
+    {
+      "id": "before light 1280 providers overflow",
+      "pass": true,
+      "detail": "document 1280px vs window 1280px"
+    },
+    {
+      "id": "before light 1280 presets overflow",
+      "pass": true,
+      "detail": "document 1280px vs window 1280px"
+    },
+    {
+      "id": "before light 1280 model-cards overflow",
+      "pass": true,
+      "detail": "document 1280px vs window 1280px"
+    },
+    {
+      "id": "before light 1280 bot-picker overflow",
+      "pass": true,
+      "detail": "document 1280px vs window 1280px"
+    },
+    {
+      "id": "before light 390 providers overflow",
+      "pass": true,
+      "detail": "document 390px vs window 390px"
+    },
+    {
+      "id": "before light 390 presets overflow",
+      "pass": true,
+      "detail": "document 390px vs window 390px"
+    },
+    {
+      "id": "before light 390 model-cards overflow",
+      "pass": true,
+      "detail": "document 390px vs window 390px"
+    },
+    {
+      "id": "before light 390 bot-picker overflow",
+      "pass": true,
+      "detail": "document 390px vs window 390px"
+    },
+    {
+      "id": "before no page errors",
+      "pass": true,
+      "detail": "none"
+    },
+    {
+      "id": "after dark 1280 providers overflow",
+      "pass": true,
+      "detail": "document 1280px vs window 1280px"
+    },
+    {
+      "id": "after dark 1280 providers logos",
+      "pass": true,
+      "detail": "4 ProviderLogo boxes"
+    },
+    {
+      "id": "after dark 1280 providers images",
+      "pass": true,
+      "detail": "1 loaded image(s), 0 broken"
+    },
+    {
+      "id": "after dark 1280 providers token boxes",
+      "pass": true,
+      "detail": "boxes 26x26"
+    },
+    {
+      "id": "after dark 1280 presets overflow",
+      "pass": true,
+      "detail": "document 1280px vs window 1280px"
+    },
+    {
+      "id": "after dark 1280 presets logos",
+      "pass": true,
+      "detail": "14 ProviderLogo boxes"
+    },
+    {
+      "id": "after dark 1280 presets images",
+      "pass": true,
+      "detail": "12 loaded image(s), 0 broken"
+    },
+    {
+      "id": "after dark 1280 presets token boxes",
+      "pass": true,
+      "detail": "boxes 26x26"
+    },
+    {
+      "id": "after dark 1280 model-cards overflow",
+      "pass": true,
+      "detail": "document 1280px vs window 1280px"
+    },
+    {
+      "id": "after dark 1280 model-cards logos",
+      "pass": true,
+      "detail": "6 ProviderLogo boxes"
+    },
+    {
+      "id": "after dark 1280 model-cards images",
+      "pass": true,
+      "detail": "0 loaded image(s), 0 broken"
+    },
+    {
+      "id": "after dark 1280 model-cards token boxes",
+      "pass": true,
+      "detail": "boxes 16x16"
+    },
+    {
+      "id": "after dark 1280 bot-picker overflow",
+      "pass": true,
+      "detail": "document 1280px vs window 1280px"
+    },
+    {
+      "id": "after dark 1280 bot-picker logos",
+      "pass": true,
+      "detail": "4 ProviderLogo boxes"
+    },
+    {
+      "id": "after dark 1280 bot-picker images",
+      "pass": true,
+      "detail": "0 loaded image(s), 0 broken"
+    },
+    {
+      "id": "after dark 1280 bot-picker token boxes",
+      "pass": true,
+      "detail": "boxes 16x16"
+    },
+    {
+      "id": "after dark 390 providers overflow",
+      "pass": true,
+      "detail": "document 390px vs window 390px"
+    },
+    {
+      "id": "after dark 390 providers logos",
+      "pass": true,
+      "detail": "4 ProviderLogo boxes"
+    },
+    {
+      "id": "after dark 390 providers images",
+      "pass": true,
+      "detail": "1 loaded image(s), 0 broken"
+    },
+    {
+      "id": "after dark 390 providers token boxes",
+      "pass": true,
+      "detail": "boxes 26x26"
+    },
+    {
+      "id": "after dark 390 presets overflow",
+      "pass": true,
+      "detail": "document 390px vs window 390px"
+    },
+    {
+      "id": "after dark 390 presets logos",
+      "pass": true,
+      "detail": "14 ProviderLogo boxes"
+    },
+    {
+      "id": "after dark 390 presets images",
+      "pass": true,
+      "detail": "12 loaded image(s), 0 broken"
+    },
+    {
+      "id": "after dark 390 presets token boxes",
+      "pass": true,
+      "detail": "boxes 26x26"
+    },
+    {
+      "id": "after dark 390 model-cards overflow",
+      "pass": true,
+      "detail": "document 390px vs window 390px"
+    },
+    {
+      "id": "after dark 390 model-cards logos",
+      "pass": true,
+      "detail": "6 ProviderLogo boxes"
+    },
+    {
+      "id": "after dark 390 model-cards images",
+      "pass": true,
+      "detail": "0 loaded image(s), 0 broken"
+    },
+    {
+      "id": "after dark 390 model-cards token boxes",
+      "pass": true,
+      "detail": "boxes 16x16"
+    },
+    {
+      "id": "after dark 390 bot-picker overflow",
+      "pass": true,
+      "detail": "document 390px vs window 390px"
+    },
+    {
+      "id": "after dark 390 bot-picker logos",
+      "pass": true,
+      "detail": "4 ProviderLogo boxes"
+    },
+    {
+      "id": "after dark 390 bot-picker images",
+      "pass": true,
+      "detail": "0 loaded image(s), 0 broken"
+    },
+    {
+      "id": "after dark 390 bot-picker token boxes",
+      "pass": true,
+      "detail": "boxes 16x16"
+    },
+    {
+      "id": "after light 1280 providers overflow",
+      "pass": true,
+      "detail": "document 1280px vs window 1280px"
+    },
+    {
+      "id": "after light 1280 providers logos",
+      "pass": true,
+      "detail": "4 ProviderLogo boxes"
+    },
+    {
+      "id": "after light 1280 providers images",
+      "pass": true,
+      "detail": "1 loaded image(s), 0 broken"
+    },
+    {
+      "id": "after light 1280 providers token boxes",
+      "pass": true,
+      "detail": "boxes 26x26"
+    },
+    {
+      "id": "after light 1280 presets overflow",
+      "pass": true,
+      "detail": "document 1280px vs window 1280px"
+    },
+    {
+      "id": "after light 1280 presets logos",
+      "pass": true,
+      "detail": "14 ProviderLogo boxes"
+    },
+    {
+      "id": "after light 1280 presets images",
+      "pass": true,
+      "detail": "12 loaded image(s), 0 broken"
+    },
+    {
+      "id": "after light 1280 presets token boxes",
+      "pass": true,
+      "detail": "boxes 26x26"
+    },
+    {
+      "id": "after light 1280 model-cards overflow",
+      "pass": true,
+      "detail": "document 1280px vs window 1280px"
+    },
+    {
+      "id": "after light 1280 model-cards logos",
+      "pass": true,
+      "detail": "6 ProviderLogo boxes"
+    },
+    {
+      "id": "after light 1280 model-cards images",
+      "pass": true,
+      "detail": "0 loaded image(s), 0 broken"
+    },
+    {
+      "id": "after light 1280 model-cards token boxes",
+      "pass": true,
+      "detail": "boxes 16x16"
+    },
+    {
+      "id": "after light 1280 bot-picker overflow",
+      "pass": true,
+      "detail": "document 1280px vs window 1280px"
+    },
+    {
+      "id": "after light 1280 bot-picker logos",
+      "pass": true,
+      "detail": "4 ProviderLogo boxes"
+    },
+    {
+      "id": "after light 1280 bot-picker images",
+      "pass": true,
+      "detail": "0 loaded image(s), 0 broken"
+    },
+    {
+      "id": "after light 1280 bot-picker token boxes",
+      "pass": true,
+      "detail": "boxes 16x16"
+    },
+    {
+      "id": "after light 390 providers overflow",
+      "pass": true,
+      "detail": "document 390px vs window 390px"
+    },
+    {
+      "id": "after light 390 providers logos",
+      "pass": true,
+      "detail": "4 ProviderLogo boxes"
+    },
+    {
+      "id": "after light 390 providers images",
+      "pass": true,
+      "detail": "1 loaded image(s), 0 broken"
+    },
+    {
+      "id": "after light 390 providers token boxes",
+      "pass": true,
+      "detail": "boxes 26x26"
+    },
+    {
+      "id": "after light 390 presets overflow",
+      "pass": true,
+      "detail": "document 390px vs window 390px"
+    },
+    {
+      "id": "after light 390 presets logos",
+      "pass": true,
+      "detail": "14 ProviderLogo boxes"
+    },
+    {
+      "id": "after light 390 presets images",
+      "pass": true,
+      "detail": "12 loaded image(s), 0 broken"
+    },
+    {
+      "id": "after light 390 presets token boxes",
+      "pass": true,
+      "detail": "boxes 26x26"
+    },
+    {
+      "id": "after light 390 model-cards overflow",
+      "pass": true,
+      "detail": "document 390px vs window 390px"
+    },
+    {
+      "id": "after light 390 model-cards logos",
+      "pass": true,
+      "detail": "6 ProviderLogo boxes"
+    },
+    {
+      "id": "after light 390 model-cards images",
+      "pass": true,
+      "detail": "0 loaded image(s), 0 broken"
+    },
+    {
+      "id": "after light 390 model-cards token boxes",
+      "pass": true,
+      "detail": "boxes 16x16"
+    },
+    {
+      "id": "after light 390 bot-picker overflow",
+      "pass": true,
+      "detail": "document 390px vs window 390px"
+    },
+    {
+      "id": "after light 390 bot-picker logos",
+      "pass": true,
+      "detail": "4 ProviderLogo boxes"
+    },
+    {
+      "id": "after light 390 bot-picker images",
+      "pass": true,
+      "detail": "0 loaded image(s), 0 broken"
+    },
+    {
+      "id": "after light 390 bot-picker token boxes",
+      "pass": true,
+      "detail": "boxes 16x16"
+    },
+    {
+      "id": "after broken asset keeps boxes",
+      "pass": true,
+      "detail": "normal {\"26x26\":14} vs broken {\"26x26\":14}"
+    },
+    {
+      "id": "after broken asset has no broken image",
+      "pass": true,
+      "detail": "0 image(s), 0 broken"
+    },
+    {
+      "id": "after delayed load keeps boxes",
+      "pass": true,
+      "detail": "before {\"26x26\":14} vs after {\"26x26\":14}"
+    },
+    {
+      "id": "after delayed load loads images",
+      "pass": true,
+      "detail": "12 image(s)"
+    },
+    {
+      "id": "after no page errors",
+      "pass": true,
+      "detail": "none"
+    }
+  ],
+  "pass": true
+}

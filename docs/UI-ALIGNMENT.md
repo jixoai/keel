@@ -248,3 +248,19 @@ node scripts/kit-icon-lint.mjs --self-test && node scripts/kit-icon-lint.mjs --w
 - `Icon` 的 `Canvas` 是装饰：`accessibilityElementsHidden` 必须打开，可访问名由
   `IconButton label` / 文案承担（`canvas-without-a11y` 规则）。
 - `kit-icon: allow-<rule> <理由>` 是唯一的行内豁免，理由必填。
+
+## 10. Provider 品牌 Logo（issue #144）
+
+```bash
+node scripts/provider-logos-evidence.mjs --self-test
+```
+
+- Provider 列表、模型卡片、Bot 模型选择器只经 `ProviderLogo`
+  （`web/src/ui/provider-logo.tsx`）画厂商 mark；页面不得自行 import
+  `web/assets/provider-logos/**` 或维护第二张映射。
+- 品牌资产是 SVG 图片资产，不是 icon glyph：Path 留在 `web/assets/`，页面不内联；
+  `kit-icon-lint` 的 `inline-svg-path` 因此无需豁免。
+- 尺寸只传角色 `sm|md|lg`（16/20/26，来自 `iconSize`/`box`）；加载失败与未知
+  provider 都落回同一个中性占位，盒子不变。
+- 资产来源、许可与厂商商标说明见 `docs/PROVIDER-LOGOS.md`；`zcode` 的
+  `app.asar` 素材因许可不明未复制。

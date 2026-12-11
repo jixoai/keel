@@ -55,6 +55,7 @@ import {
   overlay,
   tracking,} from "../../ui/kit";
 import { Icon } from "../../ui/icons";
+import { ProviderLogo } from "../../ui/provider-logo";
 import { store } from "../../data/store";
 import { can, canAny } from "../../data/permissions";
 // Inline Bot creation writes Account + Role + Profile, so the UI gate must
@@ -482,13 +483,16 @@ function BotsTable(props: { rows: BotView[] }) {
               <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{modelKindLabel(bot().modelKind)}</Text>
             </Td>
             <Td>
-              <View style={{ flexDirection: "column", minWidth: 0 }}>
-                <Text style={{ fontSize: typeScale.sm, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-                  {displayNameOf(bot().defaultModel.modelId) || bot().defaultModel.modelId || t("identity.modelKind.unset")}
-                </Text>
-                <Text style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-                  {bot().defaultModel.providerId || "—"}
-                </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minWidth: 0 }}>
+                <ProviderLogo providerId={bot().defaultModel.providerId} size="sm" />
+                <View style={{ flexDirection: "column", minWidth: 0 }}>
+                  <Text style={{ fontSize: typeScale.sm, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
+                    {displayNameOf(bot().defaultModel.modelId) || bot().defaultModel.modelId || t("identity.modelKind.unset")}
+                  </Text>
+                  <Text style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
+                    {bot().defaultModel.providerId || "—"}
+                  </Text>
+                </View>
               </View>
             </Td>
             <Td>
@@ -1039,6 +1043,20 @@ function BotWorkSection() {
           disabled={!canManage() || modelItems().length === 0}
           searchable
           searchPlaceholder={t("identity.bots.work.searchModel")}
+          triggerLeading={
+            <ProviderLogo
+              providerId={draft()?.defaultModel?.providerId || bot()?.defaultModel.providerId}
+              size="sm"
+              testID="bot-default-model-logo"
+            />
+          }
+          renderItemLeading={(entry) => (
+            <ProviderLogo
+              providerId={modelOfKey(entry.value)?.providerId}
+              size="sm"
+              testID={`bot-default-model-option-logo-${entry.value}`}
+            />
+          )}
           onChange={(value) => {
             const model = value ? modelOfKey(value) : undefined;
             if (model) botAccess.setBotDefaultModel(model);
@@ -2278,6 +2296,20 @@ function BotCreateDialog() {
             value={botCreateModel()}
             searchable
             disabled={modelItems().length === 0 || botCreateBusy()}
+            triggerLeading={
+              <ProviderLogo
+                providerId={modelOfKey(botCreateModel())?.providerId}
+                size="sm"
+                testID="bot-create-model-logo"
+              />
+            }
+            renderItemLeading={(entry) => (
+              <ProviderLogo
+                providerId={modelOfKey(entry.value)?.providerId}
+                size="sm"
+                testID={`bot-create-model-option-logo-${entry.value}`}
+              />
+            )}
             onChange={(value) => botCreateModel.set(value ?? "")}
             accessibilityLabel={t("identity.bot.create.defaultModel")}
             height={fieldHeightProp()}

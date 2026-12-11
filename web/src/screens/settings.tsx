@@ -175,6 +175,7 @@ import {
   nshUpdaterAvailable,
 } from "../data/update-nsh";
 import { Icon } from "../ui/icons";
+import { ProviderLogo } from "../ui/provider-logo";
 import {
   AlertDialog,
   Badge,
@@ -1327,7 +1328,7 @@ function CurrentModelCard() {
           >
             <View style={{ gap: space.xs }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-                <Icon name="brain" size={iconSize.sm} tint={color.brand} />
+                <ProviderLogo providerId={selection()?.providerId} size="md" testID="settings-default-provider-logo" />
                 <Text
                   testID="settings-default-provider"
                   style={{ fontSize: typeScale.sm, color: color.mutedForeground }}
@@ -2025,6 +2026,13 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
       accessibilityLabel={`Provider ${providerNameOf(props.provider())}`}
     >
       <CardHeader
+        leading={
+          <ProviderLogo
+            providerId={props.provider().id}
+            size="lg"
+            testID={`provider-logo-${props.provider().id}`}
+          />
+        }
         title={providerNameOf(props.provider())}
         description={wire()}
         action={
@@ -3887,7 +3895,11 @@ function ProviderAddPresetTile(props: { preset: () => ProviderPreset }) {
         gap: space.sm,
       }}
     >
-      <Icon name={props.preset().icon} size={iconSize.md} tint={color.brand} />
+      <ProviderLogo
+        providerId={props.preset().id}
+        size="lg"
+        testID={`provider-add-preset-logo-${props.preset().id}`}
+      />
       <View style={{ flex: 1, minWidth: 0, gap: space.xxs }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, flexWrap: "wrap" }}>
           <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>
