@@ -105,6 +105,13 @@ The web build is deliberately fail-closed: v0.2.0 shipped without its zip becaus
 `continue-on-error`, and a partial release is worse than a red run that can be fixed and re-tagged
 (the `web-client` job).
 
+The drift is also caught before a tag exists: CI's `keel version drift gate` step runs
+`node scripts/inject-web-version.mjs --check` on every pull request, reusing the packaging step's
+own readers. It fails when `cmd/keel/main.go` and `web/nsh.json` disagree, naming both files and
+both values; it also fails when the manifest's `build` is not a positive integer, naming
+`web/nsh.json` and the value it found. A mixed-version PR therefore never reaches the tag-time
+`version gate` below.
+
 Reproducibility is the intent, not a guarantee: `-trimpath` and `-buildvcs=false` with a pinned
 toolchain make a rerun of the same source produce the same bytes
 (the `build release binaries` step); a different Go patch release or a different NSH pin is a

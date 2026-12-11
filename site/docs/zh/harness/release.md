@@ -94,6 +94,11 @@ macOS 的 `keel install` 用同一个二进制生成 ad-hoc 签名的 `.app`。*
 网页构建刻意 fail-closed：v0.2.0 曾因该步骤是 `continue-on-error` 而漏发 zip，而「半个发布」比一次
 可修复的红色构建更糟（`web-client` job）。
 
+漂移在 tag 存在之前就会被拦下：CI 的 `keel version drift gate` step 在每个 PR 上运行
+`node scripts/inject-web-version.mjs --check`，复用打包步骤自己的读取函数。`cmd/keel/main.go`
+与 `web/nsh.json` 不一致时失败（点名两个文件与两个值）；清单 `build` 不是正整数时也失败
+（点名 `web/nsh.json` 与读到的值）——混合版本的 PR 到不了下面的 tag 阶段 `version gate`。
+
 可复现是意图，不是保证：`-trimpath` 与 `-buildvcs=false` 加固定工具链让同一份源码重跑产出
 同样字节（`build release binaries` 步骤）；换了 Go 补丁版本或换了 NSH pin，就是换了输入。
 

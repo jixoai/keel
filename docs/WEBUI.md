@@ -25,6 +25,12 @@ script，第三方部署的 CSP 只要允许同源脚本（`script-src 'self'`�
 （`.github/workflows/release.yml`）走同一个脚本；`node scripts/inject-web-version.test.mjs`
 在 CI 里覆盖注入契约。
 
+同一个脚本的 `--check` 模式是 PR 门禁（CI 的 `keel version drift gate` step）：不打包、
+不建站点，只用打包时的同一组读取/比对函数校验 `cmd/keel/main.go` 与 `web/nsh.json` 的
+`version` 一致、`build` 为正整数。漂移在评审阶段就红，而不是等到 tag 已推送、只能删 tag
+或跳版本的 release 阶段。错误信息点名两个文件与两个值：
+`version drift: cmd/keel/main.go=0.14.0 web/nsh.json=0.13.0`。
+
 `keel serve` 同源托管该产物（`web/dist` 下的嵌套根会被自动识别）；未构建时 `/` 返回 JSON 404
 并给出构建指引。TUI 由 `keel tui` 启动（`KEEL_TUI_BIN` 或 `nsh run --target tui` 开发宿主）。
 NSH 0.9 起 `nsh package --target tui` 已可打包终端产物，但 keel 的发布流水线仍不构建它——这是
