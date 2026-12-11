@@ -46,24 +46,6 @@ the web build.
 - **THEN** `scripts/package-web.sh`, `package-native.sh` or `package-native-windows.sh`
   exits with its version error instead of producing a partial artifact
 
-### Requirement: The web runtime component is declared, not discovered
-
-Install sites whose job packages the web client MUST pass `components: web`. They MUST NOT
-rely on NSH adding the component on first use: that path downloads the component with no
-retry of its own, which is the failure mode this change removes.
-
-#### Scenario: component cached with the distribution
-
-- **WHEN** a job that packages the web client installs NSH
-- **THEN** `components: web` is set, and the install is a `runtime/web` distribution
-  already present after `actions/cache` restores the tool cache
-
-#### Scenario: web packaging needs no component download
-
-- **WHEN** `nsh package --target web` runs after the install step
-- **THEN** the web runtime is already in place, so the command performs no component
-  download and cannot fail on one
-
 ### Requirement: Version evidence and PATH are the action's, not hand-written
 
 Each install site MUST leave a step that prints the running NSH version (`nsh --version`,

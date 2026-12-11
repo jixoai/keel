@@ -35,8 +35,9 @@
       验证：`openspec validate keel-ci-setup-nsh --strict` 通过。
 - [x] 2.2 每条 requirement 至少 2 个 scenario，且 description ≤500 字符（strict 无 warning）。
       验证：同上（strict 对超长 description 报 warning 即失败）。
-- [x] 2.3 `design.md` 记录版本取舍（exact vs nightly vs stable）、`components: web` 的理由、
-      `continue-on-error` 的结论（维持删除）、残余风险与唯一 open question。
+- [x] 2.3 `design.md` 记录版本取舍（exact vs nightly vs stable）、`components: web` 的降级理由
+      （D2 = Future work，不进 MUST）、`continue-on-error` 的结论（维持删除）、残余风险与
+      唯一 open question。
       验证：人工走查（本文件第 3 节给出现场证据索引）。
 - [x] 2.4 proposal 写清「实现归 #182、本 change 只补记录」，避免把实现成果记到本 change。
       验证：阅读 `proposal.md` 开头与 `What Changes`。
@@ -49,8 +50,10 @@
 - [ ] 3.2 `release.yml` 的 `native-macos` job 同上。**状态：由 #182 完成**，验证同上。
 - [ ] 3.3 `release.yml` 的 `web-client` job 同上，且 `build the web client` 的 `export PATH`
       只剩 `$HOME/.cargo/bin` 与 `RUSTBIN`。**状态：由 #182 完成**，验证同上。
-- [ ] 3.4 三个安装点显式 `components: web`。**状态：#182 未做**（只设了 `version`）；
-      见本 change 的 Open Question/残余风险一节，属可后续补强项，不阻塞本契约。
+- 3.4（**非本 change 任务，已降级为 follow-up**）三个安装点显式 `components: web`。
+      **状态：#182 未实现**（只设了 `version`）。按编排侧裁决（2026-12-11），本 change 的
+      spec **不设**这条 MUST，只记录已实现契约；`components: web` 需在 #182 之后另开 PR。
+      依据与收益见 `design.md` D2。
 - [ ] 3.5 `web/README.md` 的安装行改为官方 action。**状态：由 #182 完成**。
 - [ ] 3.6 三处保留 `nsh --version`（或 `nsh-version` 输出）的日志步。**状态：由 #182 完成**
       （新增 `log the NSH version` / `generate NSH typings` 内的 echo）。
@@ -91,7 +94,8 @@
 - 5.2 `setup-nsh` 是第三方 action（Apache-2.0，9 stars，非 longbridge 官方组织）；
   `@v1` 是可变 major tag（`v1`/`v1.0.0`/`main` 当前同指向 commit
   `1c198b17b9d7af36855917cf8c1934652c70e54c`）。
-- 5.3 `ci.yml` 声明 `components: web` 冗余（`nsh check` 不需要 `runtime/web`）；
+- 5.3 若将来做 `components: web` follow-up，`ci.yml` 声明它属冗余（`nsh check` 不需要
+  `runtime/web`）；
   实测：把分布里的 `runtime/web` 与 `components/` 记录删掉后，`nsh check` 仍 exit 0 并生成
   `web/.nsh/types`（`fs`、`net.d.ts`、`nsh`、`nsh-extra.d.ts`）。
 - 5.4 本机**无法**运行 `nsh package --target web`：`~/.cargo/bin/rustc` 是悬空 symlink
@@ -101,8 +105,11 @@
 ## Workflow follow-up
 
 - 合并 #182（实现）后，本 change 归档前需确认 `ci` 主 spec 已并入本 delta。
-- **注意：#182 未实现 requirement 3**（`components: web`）。若 #182 按现状合并，main 上
-  「契约已定、实现未满足」只此一条；归档本 change 前须二选一：在 #182 合并时补上
-  `components: web`（3.4 勾选 + 该 run 日志进证据），或把 requirement 3 降级为后续
-  change 并把理由记进 design。不得在 3.4 仍空白时声称本 change 已全部落地。
-- 下一次 `v*` tag 发布后，回填 4.5 与 4.6 的真实证据。
+- **本 change 只记录已实现的契约**（官方 action、精确 v0.9.0、缓存、删手写 PATH、version
+  日志、失败即 fail job）。`components: web` **已按裁决降级为独立 follow-up**，需在 #182
+  之后另开 PR（三处 `with:` + 缓存键随 `c:web` 变化 + 首次必然 cache miss）；本 change 的
+  spec 不含该 MUST，因此不存在「契约已定、实现未满足」。
+- `components: web` follow-up 的落点：只对**打包 web 的 job**（`release.yml` 的
+  `web-client`）有实际收益；`ci.yml` 属冗余（`nsh check` 不需要 `runtime/web`，
+  见 5.3 实测）。
+- 下一次 `v*` tag 发布后，回填 4.5 / 4.6 / 4.7 的真实证据。

@@ -67,26 +67,26 @@ nightly 与 exact 之间重新选择，只需把现状固化成契约。
 钉到 `v1.0.0` / commit SHA 留作 Open Question，因为改成两者都不会改变本 change 的
 任何 scenario。
 
-### D2：显式 `components: web`，不靠「首次用到时自动补」
+### D2（降级为 Future work）：`components: web` 不在本 change 的契约内
 
-`nsh` 在命令缺少运行时组件时会自己下载（`runtime.rs` 的 `add_component` →
-`component::ensure` → `component::add`）。但 `component::add_from` 走
-`self_update::download`，没有重试循环；对照组：action 的 `install.sh` 有
-`--retry 5`。也就是说，「自动补组件」把一次无重试的 17.1 MB（`nsh-web.tar.gz` = 17,951,338 B）下载放在打包步骤里，
-正好复现我们想消除的抖动失败。
+`native-shell/setup-nsh` 有 `components` 输入；声明 `components: web` 会把 web 运行时并进
+缓存键（`setup-nsh-<platform>@v0.9.0@c:web`），命中缓存时连 `nsh component add web` 都跳过。
+这有价值，因为 `nsh` 自己的按需补组件路径**没有重试**：`runtime.rs` 的
+`add_component` → `component::ensure` → `component::add_from` → `self_update::download`
+里没有 retry 循环，一次抖动就让打包失败；它下载的 `nsh-web.tar.gz` 是 17.1 MB
+（17,951,338 B）。
 
-`components: web` 让组件在**安装步骤内**、由 action 的重试与缓存覆盖：
-`resolve.sh` 把 `components_key` 拼进缓存键
-（`setup-nsh-linux-x86_64@v0.9.0@c:web`），`install.sh` 在**非命中缓存**时才执行
-`nsh component add web`，命中缓存则跳过。缓存一旦热起来，web 运行时与 CLI 一起命中。
+**但 #182 没有实现它**（只设了 `version`）。若把「MUST 声明 `components: web`」写进本 change
+的 spec，main 上就会出现一条已冻结、却无实现对应的契约——那比不写更糟。因此：
 
-补充：`components: web` 只对**打包 web 的 job** 是必需的。
-`ci.yml` 的 `test` job 只跑 `nsh check`（TypeScript 类型检查），实测不需要
-`runtime/web`：把 `~/.nsh` 复制一份、删掉 `runtime/web` 与 `components/web.json` 后
-`nsh check` 仍然通过（`web/.nsh/types` 照常生成）。所以 `ci.yml` 也用 `components: web`
-是**冗余但无害**（多为一次 17.1 MB 的 `nsh-web.tar.gz` 下载，之后由缓存覆盖）；
-把它写成「打包 web 的 job MUST 声明」而不是「所有 job MUST 声明」，是为了让要求对应
-真实需要，同时允许 #182 的三处统一写法。
+- spec 里**不设**这条 requirement；本 change 的 MUST 只覆盖 #182 已实现的部分
+  （官方 action、精确 v0.9.0、缓存、删手写 PATH、version 日志、失败即 fail job）。
+- `components: web` 作为**独立 follow-up**：需在 #182 合并后另开 PR（改三处 `with:`
+  + 缓存键随之变化 + 首次必然 cache miss）。
+- 补充事实（供 follow-up 参考）：`ci.yml` 的 `test` job 只跑 `nsh check`，实测不需要
+  `runtime/web`——把分布的 `runtime/web` 与 `components/` 记录删掉后 `nsh check` 仍 exit 0
+  并生成 `web/.nsh/types`。所以 follow-up 里 `components: web` 只在**打包 web 的 job**
+  有实际收益，对 `ci.yml` 是冗余（多为一次 17.1 MB 下载）。
 
 ### D3：保留 version 日志步，不保留手写 PATH
 
@@ -120,12 +120,10 @@ release 不是「少一个附件」，而是「二进制不完整」；v0.2.0 �
   （`Download action repository 'native-shell/setup-nsh@v1' (SHA:1c198b1...)`），
   可在事故复盘时对上具体代码；本 change 的 requirements 只约束「用什么装、装哪个版本、
   怎么验」，换 action 实现不需要改 spec。
-- **`components: web` 让缓存键多一维**，第一次跑必然 miss（多一次 17.1 MB 下载）。
-  → 缓解：`cache-hit` 输出现成可观测；#182 的 CI 日志已证明 miss→download→`nsh 0.9.0`
-  的完整链路可用。
-- **`ci.yml` 也声明 `components: web` 属冗余**（`nsh check` 不需要它）。
-  → 取舍：宁可三处写法统一、少一条「这里为什么不一样」的隐式知识；代价被缓存吸收。
-  若未来在意这 17.1 MB，删 `ci.yml` 的 `components` 不违反本 spec（D2 只强制打包 job）。
+- **打包步骤仍有一次无重试的组件下载**（本 change 未解，属 D2 follow-up）。
+  → 现状：`nsh package --target web` 若发现 `runtime/web` 缺失，会自己下载 17.1 MB，
+  该路径无重试。缓解有限：安装步骤的 action 有重试与缓存，但组件下载不在其内。
+  这条必须在报告里如实写明，不得写成「抖动已消除」。
 - **macOS / Windows leg 未被 CI 覆盖**。CI 只跑 Linux/x86_64；action 的 macOS 与 Windows
   分支（含其 `actions/cache` 行为）要到下一次 `v*` tag 才第一次真跑。
   → 已在 tasks 与报告里标明「未验证」，不得声称已验证。
@@ -134,7 +132,8 @@ release 不是「少一个附件」，而是「二进制不完整」；v0.2.0 �
 
 ## Migration Plan
 
-无。这是 CI 内务，无数据、无 schema、无对外接口；回滚 = revert 一处 workflow 改动。
+无。这是 CI 内务，无数据、无 schema、无对外接口；本 change 本身不落 workflow 改动
+（实现归 #182），回滚 = 撤销对应 workflow 提交或本 change 的文档。
 
 ## Open Questions
 

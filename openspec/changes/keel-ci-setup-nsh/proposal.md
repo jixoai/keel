@@ -34,7 +34,7 @@
 - `ci.yml` 的 `test` job 与 `release.yml` 的 `native-macos`、`web-client` 两个 job MUST 用
   `native-shell/setup-nsh@v1` 安装 NSH，MUST NOT 再出现 `nsh.dev/install.sh` 管道。
 - 三处 MUST 显式声明同一个精确版本 `v0.9.0`，MUST NOT 用 `stable` 或 `nightly`。
-- 三处 MUST 显式声明 `components: web`；MUST NOT 依赖「首次用到时自动补组件」。
+- （`components: web` 不在本 change 的契约内：见「不做」与 `design.md` 的 Future work。）
 - 三处 MUST 保留一条打印 `nsh --version`（或 action 的 `nsh-version` 输出）的 step，便于
   证据追溯；MUST NOT 手写 `export PATH` / `GITHUB_PATH` 追加。
 - `release.yml` 的 web 打包步骤 MUST NOT 因安装失败而继续；安装失败 MUST 失败该 job。
@@ -43,8 +43,11 @@
 
 - `web/README.md` 的「安装」行 MUST 与 workflow 的实际安装方式一致。
 
-**不做**
+**不做 / 后续跟进**
 
+- **`components: web` 作为独立 follow-up**：`native-shell/setup-nsh` 支持 `components` 输入，
+  可把 web 运行时并入缓存键、避免打包步骤里一次无重试的组件下载；但 #182 未实现它，本 change
+  只记录已实现的契约，不写「已实现但未满足」的 MUST 要求。需在 #182 之后另开 PR。
 - 不改产品版本号、不改 `web/nsh.json`、不改 `nsh.lock`、不改打包脚本的版本门。
 - 不为 `windows-preview.yml` 做主修：该文件不在 `main`，只在他人分支
   `chore/win-preview-artifact`，属他人工作，记入残余风险移交。
