@@ -164,6 +164,9 @@ type authController struct {
 	// localSessionTestHook is a test-only rendezvous after the session row is
 	// minted and before the claim; production leaves it nil.
 	localSessionTestHook func(uuid.UUID)
+	// localRevokeTestHook is a test-only fault seam for the opt-out's
+	// account-wide revocation; production leaves it nil.
+	localRevokeTestHook func(context.Context) error
 }
 
 // localEntryEnabled reports the current local-admin auto-entry state.
@@ -1000,8 +1003,9 @@ func (a *authController) localSession(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := a.claimLocalEntry(r.Context(), result.Session.SessionID, generation); err != nil {
 		// The entry was closed while this request was in flight, or the claim
-		// could not be persisted. The minted row must not survive either way.
-		if revokeErr := a.revokeLocalAdminSessions(r.Context()); revokeErr != nil {
+		// could not be persisted. Revoke only the row this request minted: a
+		// concurrent explicit re-entry may already hold a legitimate session.
+		if revokeErr := a.revokeLocalSession(r.Context(), result.Session.SessionID); revokeErr != nil {
 			a.logger.Error("revoke superseded local session", "err", revokeErr)
 		}
 		if errors.Is(err, errLocalEntrySuperseded) {
@@ -1056,14 +1060,14 @@ func (a *authController) claimLocalEntry(ctx context.Context, sessionID uuid.UUI
 // optOutLocalEntry disables the local administrator entry: the durable
 // local.session.opted_out row wins over an older claim, so the switch survives
 // a restart, and live local sessions are revoked so a held local token cannot
-// keep acting. Every call advances the generation, including an already-off
-// entry, so an in-flight local-session claim can never land after an exit. The
-// error is returned when the fact cannot be persisted; the caller must not
-// report a successful logout/switch in that case.
+// keep acting. Every successful call advances the generation, including an
+// already-off entry, so an in-flight local-session claim can never land after
+// an exit. The caller must not report a successful logout/switch when this
+// returns an error: either the fact was not persisted, or some live local
+// sessions could not be revoked.
 func (a *authController) optOutLocalEntry(ctx context.Context, reason string, actor *uuid.UUID) error {
 	a.localEntryMu.Lock()
 	defer a.localEntryMu.Unlock()
-	a.localEntryGen.Add(1)
 	accountID := a.cfg.LocalAdmin.AccountID
 	event := store.AuthEvent{
 		TenantID: a.cfg.TenantID, AccountID: &accountID,
@@ -1079,11 +1083,14 @@ func (a *authController) optOutLocalEntry(ctx context.Context, reason string, ac
 		a.logger.Error("record local session opt-out", "err", err)
 		return fmt.Errorf("record local session opt-out: %w", err)
 	}
+	a.localEntryGen.Add(1)
 	a.localEntry.Store(false)
 	if err := a.revokeLocalAdminSessions(ctx); err != nil {
-		// The switch is already durable; a failed revoke is retried by the next
-		// exit and never re-enables the entry.
+		// The switch is durable, but a held local token may still be live; the
+		// caller must answer the failure so the client retries instead of
+		// believing the logout completed.
 		a.logger.Error("revoke local administrator sessions", "err", err)
+		return fmt.Errorf("revoke local administrator sessions: %w", err)
 	}
 	return nil
 }
@@ -1091,12 +1098,28 @@ func (a *authController) optOutLocalEntry(ctx context.Context, reason string, ac
 // revokeLocalAdminSessions ends every session held by the built-in local
 // administrator. It is safe to call repeatedly.
 func (a *authController) revokeLocalAdminSessions(ctx context.Context) error {
+	if hook := a.localRevokeTestHook; hook != nil {
+		return hook(ctx)
+	}
 	accountID := a.cfg.LocalAdmin.AccountID
 	if accountID == uuid.Nil {
 		return nil
 	}
 	if _, err := a.cfg.Store.RevokeAuthSessionsForAccount(ctx, a.cfg.TenantID, accountID); err != nil {
 		return fmt.Errorf("revoke local administrator sessions: %w", err)
+	}
+	return nil
+}
+
+// revokeLocalSession ends exactly one session row. The superseded-claim path
+// uses it instead of the account-wide revoke so a concurrent legitimate local
+// re-entry keeps its session.
+func (a *authController) revokeLocalSession(ctx context.Context, sessionID uuid.UUID) error {
+	if sessionID == uuid.Nil {
+		return nil
+	}
+	if err := a.cfg.Store.RevokeAuthSession(ctx, a.cfg.TenantID, sessionID); err != nil {
+		return fmt.Errorf("revoke local session: %w", err)
 	}
 	return nil
 }

@@ -859,7 +859,9 @@ func TestAuthLocalOnlyE2E(t *testing.T) {
 	}
 
 	// The explicit bootstrap mints a real session for the local administrator.
-	status, claimed, _ := env.do(env.client, http.MethodPost, "/v1/auth/local-session", nil, nil)
+	// The route's CSRF guard requires the custom header (the web client sends it).
+	status, claimed, _ := env.do(env.client, http.MethodPost, "/v1/auth/local-session", nil,
+		map[string]string{"X-Keel-Local-Session": "1"})
 	if status != http.StatusOK || claimed["authenticated"] != true || claimed["localAdmin"] != true {
 		t.Fatalf("local-only local-session: %d %v", status, claimed)
 	}
@@ -893,7 +895,8 @@ func TestAuthLocalOnlyE2E(t *testing.T) {
 	}
 
 	// Only the explicit local-session bootstrap restores the local admin.
-	status, again, _ := env.do(env.client, http.MethodPost, "/v1/auth/local-session", nil, nil)
+	status, again, _ := env.do(env.client, http.MethodPost, "/v1/auth/local-session", nil,
+		map[string]string{"X-Keel-Local-Session": "1"})
 	if status != http.StatusOK || again["localAdmin"] != true {
 		t.Fatalf("local-only re-entry: %d %v", status, again)
 	}

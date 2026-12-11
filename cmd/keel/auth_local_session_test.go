@@ -23,10 +23,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -581,7 +583,135 @@ func TestLocalAdminClaimOptOutRace(t *testing.T) {
 		if status, _ := env.do(http.MethodGet, "/v1/sessions", nil, ""); status != http.StatusUnauthorized {
 			t.Fatalf("anonymous after password-switch race = %d, want 401", status)
 		}
+		// A restart keeps the switched state too (the ledger, not memory).
+		env.restartController()
+		if status, _ := env.do(http.MethodGet, "/v1/sessions", nil, ""); status != http.StatusUnauthorized {
+			t.Fatalf("anonymous after password-switch race+restart = %d, want 401", status)
+		}
 	})
+}
+
+// TestLocalAdminLogoutRevokeFailure pins the honesty rule for a partial
+// logout: the opt-out fact is durable, but if the account-wide revocation
+// fails, the handler answers 500 instead of claiming success while another
+// local-admin token is still live. A later successful logout finishes it.
+func TestLocalAdminLogoutRevokeFailure(t *testing.T) {
+	env := newLocalSessionEnv(t, authModeLocalOnly)
+	if status, body := env.do(http.MethodPost, "/v1/auth/local-session", nil, ""); status != http.StatusOK {
+		t.Fatalf("first local session: %d %v", status, body)
+	}
+	status, second := env.do(http.MethodPost, "/v1/auth/local-session", nil, "")
+	if status != http.StatusOK {
+		t.Fatalf("second local session: %d %v", status, second)
+	}
+	secondToken, _ := second["token"].(string)
+	if secondToken == "" {
+		t.Fatalf("second local session lacks a token: %v", second)
+	}
+
+	env.ctrl.localRevokeTestHook = func(context.Context) error {
+		return errors.New("revocation unavailable")
+	}
+	// Log out anonymously: the entry is disabled by the durable fact, but the
+	// account-wide revocation fails.
+	status, body := env.do(http.MethodPost, "/v1/auth/logout", nil, "")
+	if status != http.StatusInternalServerError || body["code"] != "local_opt_out_failed" {
+		t.Fatalf("logout with failed revoke = %d %v, want 500 local_opt_out_failed", status, body)
+	}
+	// The failure is real: the other browser's token is still live.
+	if status, _ := env.do(http.MethodGet, "/v1/sessions", nil, secondToken); status != http.StatusOK {
+		t.Fatalf("held local token after failed revoke = %d, want 200", status)
+	}
+	if status, _ := env.do(http.MethodGet, "/v1/sessions", nil, ""); status != http.StatusUnauthorized {
+		t.Fatalf("anonymous after failed revoke = %d, want 401 (the opt-out fact is durable)", status)
+	}
+
+	// Once revocation works, a retry ends the held session.
+	env.ctrl.localRevokeTestHook = nil
+	status, body = env.do(http.MethodPost, "/v1/auth/logout", nil, "")
+	if status != http.StatusOK {
+		t.Fatalf("logout retry = %d %v, want 200", status, body)
+	}
+	if status, _ := env.do(http.MethodGet, "/v1/sessions", nil, secondToken); status != http.StatusUnauthorized {
+		t.Fatalf("held local token after revoke retry = %d, want 401", status)
+	}
+}
+
+// TestLocalAdminSupersededClaimKeepsReentry pins the blast radius of a losing
+// claim: it revokes only the row it minted, not a legitimate re-entry that
+// landed after the logout.
+func TestLocalAdminSupersededClaimKeepsReentry(t *testing.T) {
+	env := newLocalSessionEnv(t, authModeLocalOnly)
+	var hookMu sync.Mutex
+	hookCalls := 0
+	firstMinted := make(chan uuid.UUID, 1)
+	releaseFirst := make(chan struct{})
+	env.ctrl.localSessionTestHook = func(id uuid.UUID) {
+		hookMu.Lock()
+		call := hookCalls
+		hookCalls++
+		hookMu.Unlock()
+		if call == 0 {
+			firstMinted <- id
+			<-releaseFirst
+		}
+	}
+	type answer struct {
+		status int
+		body   map[string]any
+	}
+	postLocal := func() <-chan answer {
+		done := make(chan answer, 1)
+		go func() {
+			req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:13750/v1/auth/local-session", nil)
+			req.Host = "127.0.0.1:13750"
+			req.RemoteAddr = "127.0.0.1:41000"
+			req.Header.Set("X-Keel-Local-Session", "1")
+			rec := httptest.NewRecorder()
+			env.handler.ServeHTTP(rec, req)
+			var body map[string]any
+			_ = json.Unmarshal(rec.Body.Bytes(), &body)
+			done <- answer{status: rec.Code, body: body}
+		}()
+		return done
+	}
+
+	firstDone := postLocal()
+	firstID := <-firstMinted
+	// The exit lands while the first request sits between mint and claim.
+	if status, body := env.do(http.MethodPost, "/v1/auth/logout", nil, ""); status != http.StatusOK {
+		t.Fatalf("logout during in-flight claim = %d %v", status, body)
+	}
+	// A second, explicit re-entry claims normally after the logout.
+	secondDone := postLocal()
+	second := <-secondDone
+	if second.status != http.StatusOK || second.body["localAdmin"] != true {
+		t.Fatalf("explicit re-entry = %d %v", second.status, second.body)
+	}
+	secondToken, _ := second.body["token"].(string)
+	if secondToken == "" {
+		t.Fatalf("explicit re-entry lacks a token: %v", second.body)
+	}
+
+	// The stale claim loses and must not revoke the re-entry's session.
+	close(releaseFirst)
+	first := <-firstDone
+	if first.status != http.StatusConflict || first.body["code"] != "local_session_superseded" {
+		t.Fatalf("superseded claim = %d %v, want 409 local_session_superseded", first.status, first.body)
+	}
+	firstRow, err := env.st.GetAuthSession(context.Background(), env.tenant, firstID)
+	if err != nil {
+		t.Fatalf("read superseded session: %v", err)
+	}
+	if firstRow.Active(time.Now()) {
+		t.Fatalf("superseded session survived: %+v", firstRow)
+	}
+	if status, _ := env.do(http.MethodGet, "/v1/sessions", nil, secondToken); status != http.StatusOK {
+		t.Fatalf("re-entry token after superseded claim = %d, want 200", status)
+	}
+	if enabled, err := loadLocalEntryState(context.Background(), env.st, env.tenant); err != nil || !enabled {
+		t.Fatalf("durable local entry = %v, err=%v; want enabled by the re-entry", enabled, err)
+	}
 }
 
 func TestLocalAdminSessionRequiredMode(t *testing.T) {
