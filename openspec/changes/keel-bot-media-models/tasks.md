@@ -203,3 +203,58 @@
 - PR3：`openai-videos` 异步 job provider + 引用解析（i2v）。
 - PR4：session artifact 读回路由。
 - 四 PR 全绿后归档本 change，并把 `identity-access` 的 delta 合入 `openspec/specs/`。
+
+## PR2：运行时 MediaSelection + route map（2026-12-11）
+
+> 范围：Bot 的 `media` 字段进入运行时选择；`mediawiring` 从「tenant family 默认」扩展为
+> route map（Bot 默认 > tenant family 默认）；运行期不可执行的 Bot 引用 fail-closed。
+> 不在本 PR：per-input override、视频异步 wire（PR3）、artifact 读回（PR4）。
+
+- [x] 2.1 `internal/agentcore`：`MediaSelection{Image, Video MediaModelRef}`（plain
+      `providerId + modelId`，由 servicehost 从 `botteam.ModelRef` 投影；kernel 不可依赖
+      `botteam`）+ `WithMediaSelection`/`MediaSelectionFromContext`；零值不写入 context
+      （= family 默认）。
+- [x] 2.2 运行时注入链：`servicehost.loadBot` 解码 `BotRecord.MediaModels`（半引用/失效引用
+      原样携带，不重新校验）；`bindingResolver.ResolveBinding` 投影到
+      `agent.RunSurface.Media`；runner 把 selection 写到 attempt 的 tool context。
+      验证：`TestBindingCarriesBotMediaSelection`、`TestBindingCarriesStoredHalfMediaReference`、
+      `TestRunnerStampsMediaSelection`。
+- [x] 2.3 `mediawiring` route map：每个 image/video 模型一个 target（含 disabled /
+      provider 不可执行 / demo / 凭据缺失的原因）；Bot 引用命中精确 target；family 默认
+      路径保持既有 `chooseModel` 行为。工具在「有 tenant family 默认」或「文档声明了该
+      family 模型（即使不可执行）」时存在，以便 Bot 引用 fail-closed。
+      验证：`TestMediaSelectionFallsBackToTenantFamilyDefault`、
+      `TestMediaSelectionOverridesTheFamilyDefault`、`TestMediaSelectionIsPerFamily`、
+      `TestMediaSelectionToolExistsWhenNoDefaultIsExecutable`。
+- [x] 2.4 fail-closed：Bot 引用不存在/被禁用/wrong family/provider 不可执行/凭据缺失/
+      半引用 → `mediaadapter.Error{Kind: config}`；不静默回退 family 默认，不发 provider
+      请求。默认路径的凭据缺失保持既有 `missing_credentials`。
+      验证：`TestMediaSelectionFailsClosedWithoutFallback`（表驱动 8 例，wire 计数器断言 0 请求）。
+- [x] 2.5 文档：design 追加 PR2 小节；新增 `specs/media-runtime-selection/spec.md`；
+      proposal 补充 PR2 范围与能力清单。
+- [x] 2.6 门禁：`gofmt -l .` 空；`go vet ./...`；`go test ./...`；改动包 `-race`；
+      `openspec validate keel-bot-media-models --strict`；`node site/scripts/check-citations.mjs`。
+
+### PR2 验收记录（2026-12-11）
+
+- 门禁：`gofmt -l .` 空；`go vet ./...` 空；`go test ./...` 全绿（含
+  `internal/architecture` 的 kernel purity）；改动包
+  `go test -race -p 1 ./internal/agent ./internal/agentcore ./internal/mediawiring ./internal/servicehost`
+  全绿；`openspec validate keel-bot-media-models --strict` valid；
+  `node site/scripts/check-citations.mjs` 1500 citations OK（未改 lock）。
+- 负向测试：`TestMediaSelectionFailsClosedWithoutFallback` 覆盖 disabled / deleted
+  provider / wrong family / non-executable provider / credential missing / 半引用
+  （provider-only、model-only）/ video deleted provider；每个子测试断言
+  `error_type=config` 且 fake server 请求数为 0（无 family-default fallback）。
+- 运行时注入：`TestBindingCarriesBotMediaSelection`、
+  `TestBindingCarriesStoredHalfMediaReference`、
+  `TestBindingRefusesStoredNonObjectMediaDocument`、`TestRunnerStampsMediaSelection`
+  证明 Bot 记录 → `RunSurface.Media` → tool context 的链路；半引用不被坏行拦截，
+  非对象媒体文档不被静默当作未设置。
+- 默认路径：`TestMediaSelectionFallsBackToTenantFamilyDefault` 断言无选择时
+  image/video 仍解析到既有 family 默认；`TestMediaSelectionIsPerFamily` 断言只覆盖
+  image 时 video 仍走默认。
+- 设计注记：`internal/architecture` 禁止 kernel（含 `internal/agent`）依赖
+  `internal/botteam`，所以运行时承载类型是 `agentcore.MediaSelection` 的 plain
+  `MediaModelRef`；`botteam.ModelRef` 在 servicehost 边界投影。领域事实的语义不变。
+- repo 未引入新常驻进程；本地测试使用 `httptest.Server`，由 `t.Cleanup` 关闭。

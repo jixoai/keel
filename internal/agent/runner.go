@@ -874,7 +874,7 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	// Sampling executed by a tool of this attempt must resolve the same session
 	// selection the attempt resolved. An app-initiated tool call (no runner
 	// attempt) has no such key and keeps the deployment default.
-	runCtx = agentcore.WithToolModelSelection(runCtx, selectionForModel)
+	runCtx = agentcore.WithToolModelSelection(withSurfaceMediaSelection(runCtx, surface), selectionForModel)
 	// A previous process may have died after committing an assistant tool call
 	// but before committing its results. Execute the missing calls now (at least
 	// once) so the model sees a complete turn — through THIS attempt's filtered

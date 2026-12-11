@@ -23,6 +23,7 @@ type probeTool struct {
 	attempts []string
 	calls    []string
 	scopes   []agentcore.ToolRunScope
+	media    []agentcore.MediaSelection
 }
 
 func (p *probeTool) Name() string            { return "echo" }
@@ -34,10 +35,12 @@ func (p *probeTool) ExecutionMode() agentcore.ToolExecutionMode {
 
 func (p *probeTool) Execute(ctx context.Context, id string, _ json.RawMessage, _ agentcore.ToolUpdateFunc) (agentcore.AgentToolResult, error) {
 	scope, _ := agentcore.ToolRunScopeFromContext(ctx)
+	media, _ := agentcore.MediaSelectionFromContext(ctx)
 	p.mu.Lock()
 	p.attempts = append(p.attempts, agentcore.MCPAttemptFromContext(ctx))
 	p.calls = append(p.calls, agentcore.ToolCallIDFromContext(ctx))
 	p.scopes = append(p.scopes, scope)
+	p.media = append(p.media, media)
 	p.mu.Unlock()
 	return agentcore.AgentToolResult{
 		Content: agentcore.ContentList{agentcore.NewTextContent("probe ok")},
@@ -48,6 +51,12 @@ func (p *probeTool) snapshot() (attempts, calls []string, scopes []agentcore.Too
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return append([]string(nil), p.attempts...), append([]string(nil), p.calls...), append([]agentcore.ToolRunScope(nil), p.scopes...)
+}
+
+func (p *probeTool) mediaSnapshot() []agentcore.MediaSelection {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return append([]agentcore.MediaSelection(nil), p.media...)
 }
 
 func TestRunnerStampsAttemptScopeAndCallID(t *testing.T) {
@@ -97,5 +106,44 @@ func TestRunnerStampsAttemptScopeAndCallID(t *testing.T) {
 	}
 	if calls[0] == calls[1] {
 		t.Fatalf("two attempts reused the call id %q", calls[0])
+	}
+}
+
+// TestRunnerStampsMediaSelection proves the execution binding's media choice
+// reaches every tool call of the attempt: the media tools read it from the run
+// context and never from a model argument.
+func TestRunnerStampsMediaSelection(t *testing.T) {
+	st := testStore(t)
+	tenant, session := newSession(t, st)
+	ctx := context.Background()
+	probe := &probeTool{}
+	registry := agenttool.NewToolRegistry()
+	if err := registry.Register(probe); err != nil {
+		t.Fatalf("register probe: %v", err)
+	}
+	r, k := newTestRunner(t, st)
+	r.Assembly = staticAssembly{prompt: "probe", tools: registry}
+	selection := agentcore.MediaSelection{
+		Image: agentcore.MediaModelRef{ProviderID: "img-bot", ModelID: "img-bot-1"},
+		Video: agentcore.MediaModelRef{ProviderID: "vid-bot", ModelID: "vid-bot-1"},
+	}
+	r.Bindings = &stubBindings{surface: RunSurface{
+		AgentID: "bot_media",
+		ToolIDs: map[string]bool{"echo": true},
+		Media:   selection,
+	}}
+
+	if _, err := st.AppendEvent(ctx, tenant, session, store.EventUserMessage, map[string]string{"text": "echo media"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := execRun(t, k, r, tenant, session); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	media := probe.mediaSnapshot()
+	if len(media) != 1 {
+		t.Fatalf("probe executions = %d, want 1", len(media))
+	}
+	if media[0] != selection {
+		t.Fatalf("media selection on the tool context = %+v, want %+v", media[0], selection)
 	}
 }

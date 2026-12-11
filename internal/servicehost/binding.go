@@ -28,6 +28,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/agent"
+	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/botteam"
 	"github.com/jixoai/keel/internal/kernel"
 	"github.com/jixoai/keel/internal/modelcfg"
@@ -412,10 +413,27 @@ func loadBot(ctx context.Context, reader BindingReader, tenantID uuid.UUID, botI
 			bot.Avatar = &avatar
 		}
 	}
+	// The media document is decoded here so the run path can carry the Bot's
+	// choice, but it is deliberately not validated as part of the attempt:
+	// settings can disable or delete a target after the reference was written,
+	// and a historical half reference must not make every run of the Bot fail.
+	// The media tool is the fail-closed boundary for a reference it cannot
+	// execute (issue #133 PR2); the write surface keeps refusing new bad values.
+	if len(record.MediaModels) > 0 {
+		if strings.TrimSpace(string(record.MediaModels)) == "null" {
+			return botteam.Bot{}, fmt.Errorf("%s %q: stored media models must be an object", field, botID)
+		}
+		if err := json.Unmarshal(record.MediaModels, &bot.MediaModels); err != nil {
+			return botteam.Bot{}, fmt.Errorf("%s %q: stored media models are invalid: %w", field, botID, err)
+		}
+	}
 	bot = bot.Normalized()
+	media := bot.MediaModels
+	bot.MediaModels = botteam.MediaModels{}
 	if err := bot.Validate(); err != nil {
 		return botteam.Bot{}, fmt.Errorf("%s %q: stored bot is invalid: %w", field, botID, err)
 	}
+	bot.MediaModels = media
 	return bot, nil
 }
 
@@ -515,6 +533,7 @@ func (r *bindingResolver) ResolveBinding(ctx context.Context, scope kernel.Scope
 		AgentID:      binding.Bot.ID,
 		Mission:      binding.Mission(),
 		DefaultModel: commandModelBinding(binding.effectiveDefaultModel(), binding.Bot.DefaultReasoning),
+		Media:        mediaSelectionOf(binding.Bot.MediaModels),
 	}
 	if binding.TeamBot != nil {
 		surface.TeamID = binding.TeamBot.ID
@@ -569,6 +588,23 @@ func commandModelBinding(binding botteam.ModelRef, reasoning botteam.ReasoningLe
 		ProviderID:     strings.TrimSpace(binding.ProviderID),
 		ModelID:        strings.TrimSpace(binding.ModelID),
 		ReasoningLevel: strings.TrimSpace(string(reasoning)),
+	}
+}
+
+// mediaSelectionOf projects the Bot's stored media document onto the runtime's
+// plain-data form. A half or stale reference is carried unchanged: the media
+// tool validates it against the live catalog, so a run whose Bot names an
+// unusable media model keeps its text path and fails only the media call with a
+// typed config error (issue #133 PR2).
+func mediaSelectionOf(models botteam.MediaModels) agentcore.MediaSelection {
+	normalized := models.Normalized()
+	return agentcore.MediaSelection{
+		Image: agentcore.MediaModelRef{
+			ProviderID: normalized.Image.ProviderID, ModelID: normalized.Image.ModelID,
+		},
+		Video: agentcore.MediaModelRef{
+			ProviderID: normalized.Video.ProviderID, ModelID: normalized.Video.ModelID,
+		},
 	}
 }
 
