@@ -25,6 +25,13 @@ preserved, so a multiline expression is still one value. `0`, `1` and string
 values are structural and pass; a multiplication step is a named role
 (`step.depth`), never a numeric factor.
 
+Property-name spellings are folded before the rules run: identifier characters
+written as `\uXXXX`/`\u{…}` are decoded first (so a leading escape such as
+`\u0068eight:` or one inside a quoted/computed key reads as a plain name),
+then computed keys (`["height"]:`) and quoted keys (`"height":`) fold to the
+plain property. A property name that still carries an escape in key position
+MUST fail `escaped-name`: an escape hides the real property from review.
+
 The values a page uses MUST be reads: `space.*`, `typeScale.*`, `radius.*`,
 `iconSize.*`, `rowHeight.*`, `bandHeight.*`, `column.*`, `box.*`, `overlay.*`,
 `overlayHeight.*`, `controlHeight(...)`, `touchTarget`, or a named shell
