@@ -33,7 +33,8 @@
 
 - `ci.yml` 的 `test` job 与 `release.yml` 的 `native-macos`、`web-client` 两个 job MUST 用
   `native-shell/setup-nsh@v1` 安装 NSH，MUST NOT 再出现 `nsh.dev/install.sh` 管道。
-- 三处 MUST 显式声明同一个精确版本 `v0.9.0`，MUST NOT 用 `stable` 或 `nightly`。
+- 三处 MUST 显式声明同一个精确 release（今天 `v0.9.0`），MUST NOT 用 `stable` / `nightly` /
+  partial。
 - （`components: web` 不在本 change 的契约内：见「不做」与 `design.md` 的 Future work。）
 - 三处 MUST 保留一条打印 `nsh --version`（或 action 的 `nsh-version` 输出）的 step，便于
   证据追溯；MUST NOT 手写 `export PATH` / `GITHUB_PATH` 追加。
@@ -60,8 +61,8 @@
 
 ### Modified Capabilities
 
-- `ci`: 新增「NSH 工具链由官方 action 固定在精确版本、显式 web 组件、可缓存可追溯」的
-  行为要求，并明确禁 nightly / 禁手写 PATH。
+- `ci`: 新增「NSH 工具链由官方 action 安装、固定在同一精确版本、可缓存可追溯」的行为要求，
+  并明确禁 nightly / 禁手写 PATH。（`components: web` 不在 delta 内，属 follow-up。）
 
 ## Impact
 
