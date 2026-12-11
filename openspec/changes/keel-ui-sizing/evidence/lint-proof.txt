@@ -1,16 +1,20 @@
 # Lint proof — the rule, not the debt
 
 # Reproduce:
-#   node scripts/kit-size-vocabulary.mjs --check
+#   node scripts/kit-size-vocabulary.mjs --check --require-typings
 #   node scripts/kit-size-lint.mjs --self-test && node scripts/kit-size-lint.mjs --web web
 #   node scripts/kit-imports.mjs --self-test && node scripts/kit-imports.mjs --web web
 #   node scripts/ui-hygiene-evidence.mjs --self-test
 
 ## Self-tests (negative controls)
 kit-size-vocabulary: current (88 members)
-kit-size-lint: self-test PASS — debt-copy, JSX-prop, multiline, arithmetic/encoded, numeric separators, Skeleton-range, //-comment-curve, sibling-array-curve, vocabulary completeness, and the per-rule adversarial matrix (multiline/encoded/separator/computed/logical variants, clean controls) all behave
+kit-size-lint: self-test PASS — debt-copy, JSX-prop, multiline, arithmetic/encoded, numeric separators, Skeleton-range, //-comment-curve, sibling-array-curve, vocabulary completeness, escaped-name prose controls (comment/string/JSX text/attribute pass), and the per-rule adversarial matrix (multiline/encoded/separator/computed/logical/escaped variants) all behave
 kit-imports: self-test PASS — the violating fixture exits 1 with 6 violation(s) (legacy-primitives, layout-primitive, shell-magic-width, raw-color), the clean fixture exits 0
 ui-hygiene: self-test PASS — invalid/empty reports cannot compare; a valid pair passes
+
+## Vocabulary fails closed without typings (CI flag)
+# `--check --require-typings` with web/.nsh/types absent: exit 1
+# (lenient local `--check` alone keeps the committed vocabulary, exit 0)
 
 ## origin/main vs this branch
 kit-size-lint:  488 violation(s) in web/src/screens and web/App.tsx  →  kit-size-lint: clean — web/src/screens and web/App.tsx write no one-off sizes
@@ -25,33 +29,31 @@ kit-imports:    2 violation(s) in web/src/screens, web/App.tsx and web/src/ui/ki
      9 raw-radius
      1 raw-window-width
 
-### (7-1) leading escape: \u0068eight / \u{68}eight
+### (8-1a) escaped names in key position (must fail)
+web/src/screens/zz-plant.tsx:5 escaped-name ["\u0068eight"]: — writes a property name with unicode escapes — a property is spelled plainly; only a plain name can be reviewed
+web/src/screens/zz-plant.tsx:3 escaped-name "he\u0068ght": — writes a property name with unicode escapes — a property is spelled plainly; only a plain name can be reviewed
+web/src/screens/zz-plant.tsx:4 escaped-name "\u0068eight": — writes a property name with unicode escapes — a property is spelled plainly; only a plain name can be reviewed
 web/src/screens/zz-plant.tsx:1 escaped-name \u0068eight: — writes a property name with unicode escapes — a property is spelled plainly; only a plain name can be reviewed
+web/src/screens/zz-plant.tsx:2 escaped-name \u{68}eight: — writes a property name with unicode escapes — a property is spelled plainly; only a plain name can be reviewed
 web/src/screens/zz-plant.tsx:1 one-off-dimension height: 760 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
 web/src/screens/zz-plant.tsx:2 one-off-dimension height: 760 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-kit-size-lint: 3 violation(s) in web/src/screens and web/App.tsx
+kit-size-lint: 7 violation(s) in web/src/screens and web/App.tsx
 exit=1
 
-### (7-2) escape inside quoted/computed keys
-web/src/screens/zz-plant.tsx:1 escaped-name "he\u0068ght": — writes a property name with unicode escapes — a property is spelled plainly; only a plain name can be reviewed
-web/src/screens/zz-plant.tsx:2 escaped-name "\u0068eight": — writes a property name with unicode escapes — a property is spelled plainly; only a plain name can be reviewed
-web/src/screens/zz-plant.tsx:3 escaped-name ["\u0068eight"]: — writes a property name with unicode escapes — a property is spelled plainly; only a plain name can be reviewed
-web/src/screens/zz-plant.tsx:2 one-off-dimension height: 760 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-web/src/screens/zz-plant.tsx:3 one-off-dimension height: 760 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-kit-size-lint: 5 violation(s) in web/src/screens and web/App.tsx
+### (8-1b) the same spelling as prose (must pass)
+kit-size-lint: clean — web/src/screens and web/App.tsx write no one-off sizes
+exit=0
+
+### (7-1) leading escape
+web/src/screens/zz-plant.tsx:1 escaped-name \u0068eight: — writes a property name with unicode escapes — a property is spelled plainly; only a plain name can be reviewed
+web/src/screens/zz-plant.tsx:1 one-off-dimension height: 760 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+kit-size-lint: 2 violation(s) in web/src/screens and web/App.tsx
 exit=1
 
 ### (6-1) quoted keys
 web/src/screens/zz-plant.tsx:1 one-off-dimension height: 760 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
 web/src/screens/zz-plant.tsx:2 one-off-dimension width: 820 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-web/src/screens/zz-plant.tsx:3 off-ladder-gap gap: 5 — writes a gap/padding off the space ladder — read space.xxs..space.4xl
-web/src/screens/zz-plant.tsx:4 raw-font-size fontSize: 15 — writes a raw font size — read typeScale/lineHeight
-web/src/screens/zz-plant.tsx:5 raw-radius borderRadius: 13 — writes a raw border radius — read radius
-web/src/screens/zz-plant.tsx:6 off-ladder-gap marginStart: 24 — writes a gap/padding off the space ladder — read space.xxs..space.4xl
-web/src/screens/zz-plant.tsx:7 one-off-dimension inset: 16 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-web/src/screens/zz-plant.tsx:7 one-off-dimension left: 40 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-web/src/screens/zz-plant.tsx:5 rounded-without-curve borderRadius without borderCurve — a rounded surface has no borderCurve — spread corners() (components/styles) into its style
-kit-size-lint: 9 violation(s) in web/src/screens and web/App.tsx
+kit-size-lint: 2 violation(s) in web/src/screens and web/App.tsx
 exit=1
 
 ### (6-3) logical corner radii
@@ -60,34 +62,17 @@ web/src/screens/zz-plant.tsx:2 rounded-without-curve borderRadius without border
 kit-size-lint: 2 violation(s) in web/src/screens and web/App.tsx
 exit=1
 
-### (6-computed / P1b) computed keys
-web/src/screens/zz-plant.tsx:1 one-off-dimension height: 760 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-web/src/screens/zz-plant.tsx:2 off-ladder-gap gap: 5 — writes a gap/padding off the space ladder — read space.xxs..space.4xl
-web/src/screens/zz-plant.tsx:3 raw-font-size fontSize: 15 — writes a raw font size — read typeScale/lineHeight
-web/src/screens/zz-plant.tsx:4 raw-radius borderRadius: 13 — writes a raw border radius — read radius
-web/src/screens/zz-plant.tsx:5 off-ladder-gap marginStart: 24 — writes a gap/padding off the space ladder — read space.xxs..space.4xl
-web/src/screens/zz-plant.tsx:4 rounded-without-curve borderRadius without borderCurve — a rounded surface has no borderCurve — spread corners() (components/styles) into its style
-kit-size-lint: 6 violation(s) in web/src/screens and web/App.tsx
-exit=1
-
 ### (P1a) logical/positional props
 web/src/screens/zz-plant.tsx:1 off-ladder-gap marginStart: 24 — writes a gap/padding off the space ladder — read space.xxs..space.4xl
-web/src/screens/zz-plant.tsx:2 off-ladder-gap marginEnd: 18 — writes a gap/padding off the space ladder — read space.xxs..space.4xl
-web/src/screens/zz-plant.tsx:3 one-off-dimension start: 40 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-web/src/screens/zz-plant.tsx:4 one-off-dimension end: 12 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-web/src/screens/zz-plant.tsx:5 one-off-dimension left: 40 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-web/src/screens/zz-plant.tsx:6 one-off-dimension top: 24 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-web/src/screens/zz-plant.tsx:7 one-off-dimension right: 12 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-web/src/screens/zz-plant.tsx:8 one-off-dimension inset: 8 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-web/src/screens/zz-plant.tsx:8 off-ladder-gap paddingStart: 6 — writes a gap/padding off the space ladder — read space.xxs..space.4xl
-kit-size-lint: 9 violation(s) in web/src/screens and web/App.tsx
+web/src/screens/zz-plant.tsx:2 one-off-dimension start: 40 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-plant.tsx:3 one-off-dimension inset: 8 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+kit-size-lint: 3 violation(s) in web/src/screens and web/App.tsx
 exit=1
 
 ### (R5-1) numeric separators
 web/src/screens/zz-plant.tsx:1 one-off-dimension width: 8_20 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
 web/src/screens/zz-plant.tsx:2 one-off-dimension width: 0x3_40 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-web/src/screens/zz-plant.tsx:3 one-off-dimension width: 1_0e3 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-kit-size-lint: 3 violation(s) in web/src/screens and web/App.tsx
+kit-size-lint: 2 violation(s) in web/src/screens and web/App.tsx
 exit=1
 
 ### (R5-2) multiline window comparison
@@ -97,10 +82,9 @@ exit=1
 
 ### (R5-3) multiline size values
 web/src/screens/zz-plant.tsx:1 one-off-dimension width: 820 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-web/src/screens/zz-plant.tsx:3 off-ladder-gap gap: 5 — writes a gap/padding off the space ladder — read space.xxs..space.4xl
-web/src/screens/zz-plant.tsx:6 raw-radius borderRadius: 8 — writes a raw border radius — read radius
-web/src/screens/zz-plant.tsx:6 rounded-without-curve borderRadius without borderCurve — a rounded surface has no borderCurve — spread corners() (components/styles) into its style
-kit-size-lint: 4 violation(s) in web/src/screens and web/App.tsx
+web/src/screens/zz-plant.tsx:4 raw-radius borderRadius: 8 — writes a raw border radius — read radius
+web/src/screens/zz-plant.tsx:4 rounded-without-curve borderRadius without borderCurve — a rounded surface has no borderCurve — spread corners() (components/styles) into its style
+kit-size-lint: 3 violation(s) in web/src/screens and web/App.tsx
 exit=1
 
 ### (R4-a) debt copy
@@ -119,7 +103,7 @@ web/src/screens/zz-plant.tsx:1 rounded-without-curve borderRadius without border
 kit-size-lint: 2 violation(s) in web/src/screens and web/App.tsx
 exit=1
 
-### (R4-b) Skeleton: own attributes pass, before-tag size fails
+### (R4-b) Skeleton before-tag size fails, own attributes pass
 web/src/screens/zz-plant.tsx:1 one-off-dimension height: 48 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
 kit-size-lint: 1 violation(s) in web/src/screens and web/App.tsx
 exit=1
@@ -134,8 +118,7 @@ kit-size-lint: clean — web/src/screens and web/App.tsx write no one-off sizes 
 kit-imports: clean — web/src/screens and web/App.tsx import only the kit, write no shell widths and no raw colours; the kit itself writes no raw colour either  (exit 0)
 
 ## The compare is proven
-# vacuous after report `{viewports: [], pass:false}` → 'no viewports captured' + 'did not pass'
-# a viewport with `measurements: {}` → 'no measurements'
+# vacuous after report → 'no viewports captured' / 'no measurements' (exit 1)
 # a dropped surface / truncated viewport → 'surface missing' / 'no after capture'
 # every box moved +40x/+25y and one box removed → 213 regressions
 # provenance: compare.json records before/after revision + dist
