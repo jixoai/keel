@@ -101,10 +101,15 @@ GET /v1/auth/whoami → isSuperAdmin:true，permissions 全为 "all"（can() 为
     （`cmd/keel/auth.go:962-1030`）。
   - claim 与 opt-out 共用 `localEntryMu` 串行，并以 generation 判定：请求在铸造后、
     claim 前遇到 logout/密码登录时，claim 失败（409 `local_session_superseded`），
-    刚铸造的会话被撤销，入口保持 opted-out。
-  - opt-out 无法持久化时 handler 返回 500 `local_opt_out_failed`，不回答成功。
+    **只撤销该请求刚铸造的会话**（不撤销并发合法重入的会话），入口保持 opted-out。
+  - opt-out 无法持久化时 handler 返回 500 `local_opt_out_failed`，不回答成功；
+    账号级撤销失败时同样返回 500（客户端重试），绝不在仍有本地 token 可用时回答成功。
   - 审计 `local.session.claimed`：`account_id = local-admin`，detail
     `{mode, transport:"loopback", session_id}`。不写密码、token、原始 UA/IP。
+- **非目标（信任边界）**：插件 UI 与 Keel 同源，因此同源插件可以设置
+  `X-Keel-Local-Session: 1`。本机模式把"能访问回环地址的本机进程"视为同一信任域，
+  这不属于跨站请求；插件来源隔离（插件独立 origin / 每插件 nonce）不在本 change
+  范围内，另立 change 跟进。
 - `auth.Service.LocalAdminAccountID`：仅 local 模式由 `newAuthController` 注入。
   `AuthenticateSession` 对该账号放行（跳过 `account.Kind != "human"` 的撤销规则），
   返回 `Kind: PrincipalLocal`（`sessionBody` 因此输出 `localAdmin:true`）。

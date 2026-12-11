@@ -2,7 +2,7 @@ $ go test -race -v ./cmd/keel -run "TestLocalAdmin|TestLiteLocalAdminFirstScreen
 === RUN   TestLocalAdminSessionE2E
 --- PASS: TestLocalAdminSessionE2E (0.63s)
 === RUN   TestLocalAdminPasswordLoginSwitchE2E
---- PASS: TestLocalAdminPasswordLoginSwitchE2E (2.17s)
+--- PASS: TestLocalAdminPasswordLoginSwitchE2E (2.14s)
 === RUN   TestLocalAdminSessionRemoteRejected
 === RUN   TestLocalAdminSessionRemoteRejected/remote_peer_with_loopback_Host_and_the_local_bearer
 === RUN   TestLocalAdminSessionRemoteRejected/loopback_peer_with_a_forged_Host_and_the_local_bearer
@@ -18,7 +18,7 @@ $ go test -race -v ./cmd/keel -run "TestLocalAdmin|TestLiteLocalAdminFirstScreen
 === RUN   TestLocalAdminSessionCSRFGuard/cross-site_origin
 === RUN   TestLocalAdminSessionCSRFGuard/cross-site_fetch_metadata
 === RUN   TestLocalAdminSessionCSRFGuard/same-origin_request_with_the_preflight_header
---- PASS: TestLocalAdminSessionCSRFGuard (0.62s)
+--- PASS: TestLocalAdminSessionCSRFGuard (0.63s)
     --- PASS: TestLocalAdminSessionCSRFGuard/missing_preflight_header (0.00s)
     --- PASS: TestLocalAdminSessionCSRFGuard/cross-site_origin (0.00s)
     --- PASS: TestLocalAdminSessionCSRFGuard/cross-site_fetch_metadata (0.00s)
@@ -28,16 +28,20 @@ $ go test -race -v ./cmd/keel -run "TestLocalAdmin|TestLiteLocalAdminFirstScreen
 === RUN   TestLocalAdminClaimOptOutRace/password_login_wins_the_race
 --- PASS: TestLocalAdminClaimOptOutRace (2.74s)
     --- PASS: TestLocalAdminClaimOptOutRace/logout_wins_the_race (0.62s)
-    --- PASS: TestLocalAdminClaimOptOutRace/password_login_wins_the_race (2.12s)
+    --- PASS: TestLocalAdminClaimOptOutRace/password_login_wins_the_race (2.11s)
+=== RUN   TestLocalAdminLogoutRevokeFailure
+--- PASS: TestLocalAdminLogoutRevokeFailure (0.63s)
+=== RUN   TestLocalAdminSupersededClaimKeepsReentry
+--- PASS: TestLocalAdminSupersededClaimKeepsReentry (0.62s)
 === RUN   TestLocalAdminSessionRequiredMode
---- PASS: TestLocalAdminSessionRequiredMode (0.64s)
+--- PASS: TestLocalAdminSessionRequiredMode (0.62s)
 === RUN   TestLocalAdminSessionBotKeyIsNotLocalAdmin
---- PASS: TestLocalAdminSessionBotKeyIsNotLocalAdmin (0.64s)
+--- PASS: TestLocalAdminSessionBotKeyIsNotLocalAdmin (0.62s)
 === RUN   TestLiteLocalAdminFirstScreenE2E
-2026/12/11 08:11:31 INFO creation plugin started tools=5 template=webview-react-solidglass
-2026/12/11 08:11:31 INFO example plugin started plugin=keel.example tools=2 hooks=3 triggers=0
-2026/12/11 08:11:31 INFO plugin assembly generation=1 plugins=12 active=12 pending=0
---- PASS: TestLiteLocalAdminFirstScreenE2E (2.40s)
+2026/12/11 08:29:30 INFO creation plugin started tools=5 template=webview-react-solidglass
+2026/12/11 08:29:30 INFO example plugin started plugin=keel.example tools=2 hooks=3 triggers=0
+2026/12/11 08:29:30 INFO plugin assembly generation=1 plugins=12 active=12 pending=0
+--- PASS: TestLiteLocalAdminFirstScreenE2E (2.39s)
 PASS
-ok  	github.com/jixoai/keel/cmd/keel	12.150s
+ok  	github.com/jixoai/keel/cmd/keel	13.351s
 exit=0

@@ -44,6 +44,10 @@ MUST 能通过 `POST /v1/auth/local-session` 获得内置本机管理员的真�
 MUST 写入审计事实（`local.session.claimed` / `local.session.opted_out`），且能被
 `GET /v1/audit/events` 与密码账号的 `login.succeeded`/`logout` 区分。
 
+本机模式的信任边界是回环传输所在的本机进程：同源插件页面可以设置
+`X-Keel-Local-Session: 1`，MUST 视为已在本机信任域内。插件来源隔离
+（插件独立 origin / 每插件 nonce）是非目标，由后续 change 处理。
+
 #### Scenario: 本机启动直接进入
 - **WHEN** 全新安装以 `keel start` 启动，浏览器/native 访问 `http://127.0.0.1:<port>`
 - **THEN** 首屏是主界面，没有用户名/密码表单

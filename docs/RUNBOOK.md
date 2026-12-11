@@ -349,7 +349,7 @@ keel serve --project .
   任何权限，请求的权限必须是它自己已持有的子集，不能借新 Bot 提权。
   外部 agent 需要凭据时，用现有 Bot 页/CLI 签发它的 key，不会自动打印明文。
 - `[server].auth required|local-only|off`：`required` 默认；`local-only` 仅回环，本机客户端
-  以内置 local-admin 身份经 `POST /v1/auth/local-session` 进入；显式退出/密码登录后匿名
+  以内置 local-admin 身份经 `POST /v1/auth/local-session` 进入（CLI/curl 必须带 `X-Keel-Local-Session: 1`，跨站请求 403 `local_session_preflight_required`）；显式退出/密码登录后匿名
   回环返回 401，刷新停留在登录门（带"以本机管理员继续"），不静默恢复；`off` 必须显式
   `[server].insecure = true`，公网拒绝启动。
 - **零兼容**：`KEEL_SERVE_PASSWORD`、旧 cookie、旧 `api_keys`、旧 `agents`/`agent_teams` schema

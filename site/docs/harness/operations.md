@@ -82,7 +82,7 @@ Operational facts worth knowing before you expose the port:
   Only a CLI/admin password reset leaves a temporary credential that must be
   changed at first login. There is no first-visitor-becomes-admin path.
 - `local-only` answers loopback only. The local client enters as the built-in
-  local-admin through `POST /v1/auth/local-session` (loopback only; a real,
+  local-admin through `POST /v1/auth/local-session` (loopback only; CLI/curl must send `X-Keel-Local-Session: 1`, a cross-site request gets 403 `local_session_preflight_required`; a real,
   auditable, revocable session; `auth = "required"` answers 409
   `local_session_unavailable`). An explicit logout or a password login ends the
   local entry: anonymous loopback requests then answer 401 and a reload stays at
