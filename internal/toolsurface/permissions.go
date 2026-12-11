@@ -71,6 +71,10 @@ type ToolPermission struct {
 //     remove are high-risk lifecycle writes and need plugin.lifecycle.*.
 //   - media tools spend the deployment's provider credentials: media.invoke.
 //   - decision_ask spends the decision-model credential: decision.ask.
+//   - sandbox is the external device view: sandbox.read for list, sandbox.manage
+//     for definition writes, sandbox.run for execution. None of them reuses
+//     shell.exec/file.*: a sandbox is not the session workspace and not blob
+//     storage (change keel-sandbox, design §10).
 var toolPermissionCatalog = []ToolPermission{
 	{Tool: Bash, Action: ActionRun, Key: access.KeyShellExec},
 	{Tool: Bash, Action: ActionJobs, Key: access.KeyShellExec},
@@ -153,6 +157,12 @@ var toolPermissionCatalog = []ToolPermission{
 	// keep their independent OperatorAuthorizer.
 	{Tool: Report, Key: access.KeyTaskWrite},
 	{Tool: Ask, Key: access.KeyTaskWrite},
+
+	{Tool: Sandbox, Action: ActionList, Key: access.KeySandboxRead},
+	{Tool: Sandbox, Action: ActionCreate, Key: access.KeySandboxManage},
+	{Tool: Sandbox, Action: ActionUpdate, Key: access.KeySandboxManage},
+	{Tool: Sandbox, Action: ActionDelete, Key: access.KeySandboxManage},
+	{Tool: Sandbox, Action: ActionRun, Key: access.KeySandboxRun},
 }
 
 // ToolPermissionManifest returns a copy of the runtime tool permission map.
@@ -268,6 +278,7 @@ func knownToolActions() map[string][]string {
 		DecisionAsk:   {""},
 		Report:        {""},
 		Ask:           {""},
+		Sandbox:       append([]string(nil), sandboxActions...),
 	}
 }
 

@@ -67,8 +67,8 @@ description: 会话的 run 在哪里执行——组、带 epoch 的租约、可�
 ## 6. 接线与开关
 
 `keel serve` 与 `cmd/runtime` 把 gate 挂成准入闸门；gate 配置错误会让启动失败，而不是静默退回进程内
-worker 信号量（`cmd/keel/serve.go:940`）。因此 run 并发由数据库持久准入，内核只保留 event-rate 维度
-（`quota.Limits.EventsOnly`），一个 run 不会被计两次（`cmd/keel/serve.go:919`、
+worker 信号量（`cmd/keel/serve.go:941`）。因此 run 并发由数据库持久准入，内核只保留 event-rate 维度
+（`quota.Limits.EventsOnly`），一个 run 不会被计两次（`cmd/keel/serve.go:920`、
 `internal/quota/limits.go:227`）。
 
 | 环境变量 | 默认 | 含义 |

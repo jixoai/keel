@@ -128,6 +128,15 @@ const (
 	// Audit trail.
 	KeyAuditRead = "audit.read"
 
+	// Sandbox (change keel-sandbox). A sandbox is a tenant-scoped external
+	// device view, not the session's own sandbox: read lists definitions,
+	// manage maps host directories and edits rules, run executes inside the
+	// device. They are tenant-level in the slice without per-sandbox relation
+	// tuples; reference passing adds the resource-scoped refinement later.
+	KeySandboxRead   = "sandbox.read"
+	KeySandboxManage = "sandbox.manage"
+	KeySandboxRun    = "sandbox.run"
+
 	// Board (change keel-board-v1, Phase 1). read/write are resource-scoped
 	// against a board channel's viewer/editor relation; manage is the
 	// tenant-level administration key (channel metadata, sync entries, audit,
@@ -357,6 +366,12 @@ var keyCatalog = []KeySpec{
 
 	// Audit.
 	key(KeyAuditRead, "Read the audit trail", RiskHigh, RelationNone, tenantScopes...),
+
+	// Sandbox. A sandbox definition is tenant-global until reference passing
+	// introduces per-sandbox relations; the keys therefore carry no relation.
+	key(KeySandboxRead, "Read sandboxes", RiskNormal, RelationNone, tenantScopes...),
+	key(KeySandboxManage, "Manage sandboxes", RiskHigh, RelationNone, tenantScopes...),
+	key(KeySandboxRun, "Run sandbox commands", RiskHigh, RelationNone, tenantScopes...),
 
 	// Board. A channel is the resource for read/write; the relation vocabulary
 	// is the existing viewer/editor/owner set on resource_type=board_channel.

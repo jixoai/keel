@@ -288,6 +288,11 @@ var rules = []Rule{
 	resource(http.MethodGet, "/v1/realtime", access.KeySessionRead, "session", "query:session_id"),
 	route(http.MethodGet, "/v1/realtime/status", ModeKey, access.KeyAppRead),
 
+	// --- sandbox definitions (change keel-sandbox) -------------------------
+	// The read surface lists the tenant's sandbox definitions. It is a tenant
+	// setting, so it needs the tenant-level sandbox.read key.
+	route(http.MethodGet, "/v1/sandboxes", ModeKey, access.KeySandboxRead),
+
 	// --- external gateway sessions -----------------------------------------
 	route(http.MethodPost, "/v1/external/sessions", ModeHeldKey, access.KeySessionWrite),
 	route(http.MethodGet, "/v1/external/sessions", ModeHeldKey, access.KeySessionRead),

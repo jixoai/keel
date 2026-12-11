@@ -130,6 +130,14 @@ type Config struct {
 	// Partials is the in-process partial hub (non-persistent bypass). Nil makes
 	// ?partials=1 a no-op (the flag is then reported false by capabilities).
 	Partials *harnessext.PartialHub
+	// Sandboxes is the tenant read surface for sandbox definitions (change
+	// keel-sandbox). Nil answers 501 and reports the capability false.
+	Sandboxes SandboxLister
+	// SandboxHostDevices reports whether this deployment can map host
+	// directories (configured roots AND platform support). It is a deployment
+	// fact, never a guess: the settings page uses it to explain why a host
+	// sandbox cannot be created here.
+	SandboxHostDevices bool
 	// Plugins is the assembled extension runtime. Nil answers 503 on
 	// GET /v1/plugins.
 	Plugins *harnessext.Runtime
@@ -519,6 +527,7 @@ func (s *Server) routes() {
 	s.settingsRoutes()
 	s.updateRoutes()
 	s.skillsRoutes()
+	s.sandboxesRoutes()
 	s.completionRoutes()
 	s.taskPanelRoutes()
 	s.taskWriteRoutes()

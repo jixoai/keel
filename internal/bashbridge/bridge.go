@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/ewhauser/gbash"
-	gbfs "github.com/ewhauser/gbash/fs"
 	"github.com/ewhauser/gbash/policy"
 )
 
@@ -139,74 +138,12 @@ type Session struct {
 	closeErr  error
 }
 
-// NewSession provisions a sandbox session. The session has network disabled,
-// the default virtual host ($$ == 1) and only the registry's commands; host
-// binaries are unreachable by construction.
+// NewSession provisions a sandbox session with the bridge defaults: the
+// workspace mount, the full registry, network disabled, the default virtual
+// host ($$ == 1) and only the registry's commands; host binaries are
+// unreachable by construction.
 func (b *Bridge) NewSession(ctx context.Context) (*Session, error) {
-	mount, err := b.workspace.Mount(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("bashbridge: mount workspace: %w", err)
-	}
-	cleanup := mount.Cleanup
-	closeMount := func() error {
-		if cleanup == nil {
-			return nil
-		}
-		return cleanup()
-	}
-	fsFactory, point, err := mountFactory(mount)
-	if err != nil {
-		_ = closeMount()
-		return nil, err
-	}
-
-	registry := gbash.DefaultRegistry()
-	if err := registerCommands(registry, b.commands); err != nil {
-		_ = closeMount()
-		return nil, err
-	}
-	mounts := []gbfs.MountConfig{
-		{MountPoint: point, Factory: fsFactory},
-		// Explicit memory mounts keep "which backend owns this path" a property
-		// of this list, not of upstream layout internals (GBASH-CONTRACT §4.2).
-		{MountPoint: "/bin", Factory: gbfs.Memory()},
-		{MountPoint: "/usr/bin", Factory: gbfs.Memory()},
-		{MountPoint: "/tmp", Factory: gbfs.Memory()},
-	}
-	options := []gbash.Option{
-		gbash.WithRegistry(registry),
-		gbash.WithFileSystem(gbash.MountableFileSystem(gbash.MountableFileSystemOptions{
-			Base:       gbfs.Memory(),
-			Mounts:     mounts,
-			WorkingDir: point,
-		})),
-		gbash.WithPolicy(b.policy),
-		// No WithNetwork / WithHTTPAccess: curl and every other network command
-		// stays unregistered (GBASH-CONTRACT §4.3).
-		// No ExecutionRequest.Timeout is ever set: upstream's timeout kills the
-		// command, keel's timeout keeps it running (GBASH-CONTRACT §6.1).
-	}
-	if len(b.baseEnv) > 0 {
-		options = append(options, gbash.WithBaseEnv(copyEnv(b.baseEnv)))
-	}
-	runtime, err := gbash.New(options...)
-	if err != nil {
-		_ = closeMount()
-		return nil, fmt.Errorf("bashbridge: new runtime: %w", err)
-	}
-	session, err := runtime.NewSession(ctx)
-	if err != nil {
-		_ = closeMount()
-		return nil, fmt.Errorf("bashbridge: new session: %w", err)
-	}
-	return &Session{
-		bridge:  b,
-		runtime: runtime,
-		session: session,
-		mount:   mount,
-		workDir: point,
-		ctx:     ctx,
-	}, nil
+	return b.NewSessionWithOptions(ctx, SessionOptions{})
 }
 
 // WorkDir returns the session's default working directory (the mount point).
