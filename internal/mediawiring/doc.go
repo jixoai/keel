@@ -32,6 +32,24 @@
 // model cannot switch enforce to shadow or fail-open. It never calls a provider
 // during validation and never fabricates an answer.
 //
+// # Per-Bot media selection
+//
+// image and video use a route map over every model the tenant declares. The
+// runner stamps the attempt's Bot media choice (issue #133 PR2) on the tool
+// context; a complete image/video reference selects that exact provider/model,
+// and a zero family keeps the tenant family default. A reference the live
+// resolution cannot execute — deleted provider/model, disabled model, wrong
+// family, non-executable provider, missing credential, or a stored half
+// reference — is a typed config failure that never falls back and never touches
+// the wire. The selection is transport context, never a model argument.
+//
+// The host wires a family tool only when the tenant document has an executable
+// default (the pre-PR2 behavior). When a Bot selection names a family the host
+// did not wire (deleted provider/model, absent family, disabled-only,
+// demo-only, or a half reference), FailClosedMediaTools supplies the real tool
+// shape backed by the same typed config failure; the runner appends it only for
+// a Harness-granted name the host registry does not serve.
+//
 // # Failure shape
 //
 // A configured family with no usable credential still gets its tool, backed by

@@ -462,3 +462,97 @@ func TestReasoningVocabularyMatchesAgentcore(t *testing.T) {
 		}
 	}
 }
+
+// TestBindingCarriesBotMediaSelection pins the PR2 injection point: the Bot's
+// stored media document reaches the run surface as-is. A historical half
+// reference is not re-validated here; the media tool fails closed at call time
+// (issue jixoai/keel#133 PR2).
+func TestBindingCarriesBotMediaSelection(t *testing.T) {
+	fixture := newBindingFixture(t)
+	record := fixture.addBot(t, "media-bot", "Media Bot", false, []string{"image_generate"}, "")
+	record.MediaModels = json.RawMessage(`{
+	  "image": {"providerId": "img-bot", "modelId": "img-bot-1"},
+	  "video": {"providerId": "vid-bot", "modelId": "vid-bot-1"}
+	}`)
+	fixture.reader.bots[record.ID] = record
+	sessionID := uuid.New()
+	fixture.ownSession(sessionID, record.ID, "")
+
+	surface, err := (&bindingResolver{reader: fixture.reader, tenantID: fixture.tenant}).ResolveBinding(
+		context.Background(), kernel.Scope{TenantID: fixture.tenant, SessionID: sessionID}, nil)
+	if err != nil {
+		t.Fatalf("ResolveBinding: %v", err)
+	}
+	if surface.Media.Image.ProviderID != "img-bot" || surface.Media.Image.ModelID != "img-bot-1" ||
+		surface.Media.Video.ProviderID != "vid-bot" || surface.Media.Video.ModelID != "vid-bot-1" {
+		t.Fatalf("surface media = %+v", surface.Media)
+	}
+}
+
+func TestBindingCarriesStoredHalfMediaReference(t *testing.T) {
+	fixture := newBindingFixture(t)
+	record := fixture.addBot(t, "half-media-bot", "Half Media Bot", false, []string{"image_generate"}, "")
+	record.MediaModels = json.RawMessage(`{"image": {"providerId": "img-bot"}}`)
+	fixture.reader.bots[record.ID] = record
+	sessionID := uuid.New()
+	fixture.ownSession(sessionID, record.ID, "")
+
+	surface, err := (&bindingResolver{reader: fixture.reader, tenantID: fixture.tenant}).ResolveBinding(
+		context.Background(), kernel.Scope{TenantID: fixture.tenant, SessionID: sessionID}, nil)
+	if err != nil {
+		t.Fatalf("a stored half media reference must not fail the attempt binding: %v", err)
+	}
+	if surface.Media.Image.ProviderID != "img-bot" || surface.Media.Image.ModelID != "" {
+		t.Fatalf("surface media = %+v, want the half reference carried unchanged", surface.Media)
+	}
+}
+
+func TestBindingRefusesStoredNonObjectMediaDocument(t *testing.T) {
+	for _, raw := range []string{"null", `[{"providerId":"img"}]`, `"img-bot"`} {
+		fixture := newBindingFixture(t)
+		record := fixture.addBot(t, "bad-media-bot", "Bad Media Bot", false, nil, "")
+		record.MediaModels = json.RawMessage(raw)
+		fixture.reader.bots[record.ID] = record
+		if _, err := LoadBinding(context.Background(), fixture.reader, fixture.tenant,
+			json.RawMessage(`{"botId":"bad-media-bot"}`)); err == nil {
+			t.Fatalf("media document %s was accepted; a non-object document must not be read as unset", raw)
+		}
+	}
+}
+
+func TestResolveBindingFailsOnEffectiveBotMediaDocument(t *testing.T) {
+	fixture := newBindingFixture(t)
+	record := fixture.addBot(t, "bad-media-bot", "Bad Media Bot", false, nil, "")
+	record.MediaModels = json.RawMessage(`null`)
+	fixture.reader.bots[record.ID] = record
+	sessionID := uuid.New()
+	fixture.ownSession(sessionID, record.ID, "")
+	_, err := (&bindingResolver{reader: fixture.reader, tenantID: fixture.tenant}).ResolveBinding(
+		context.Background(), kernel.Scope{TenantID: fixture.tenant, SessionID: sessionID}, nil)
+	if err == nil {
+		t.Fatal("an effective Bot with a non-object media document must fail the attempt binding")
+	}
+	if !strings.Contains(err.Error(), "media models must be an object") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestTeamBindingIgnoresMemberMediaDocument(t *testing.T) {
+	fixture := newBindingFixture(t)
+	fixture.addBot(t, "captain", "Captain", false, []string{"bash"}, "Lead.")
+	member := fixture.addBot(t, "member", "Member", false, []string{"read"}, "")
+	member.MediaModels = json.RawMessage(`null`)
+	fixture.reader.bots[member.ID] = member
+	fixture.addTeam(t, "team", "Resolve tickets.", false,
+		botteam.RosterEntry{BotID: "captain", Role: botteam.RosterRoleCaptain},
+		botteam.RosterEntry{BotID: member.ID, Role: botteam.RosterRoleMember},
+	)
+	binding, err := LoadBinding(context.Background(), fixture.reader, fixture.tenant,
+		json.RawMessage(`{"teamBotId":"team"}`))
+	if err != nil {
+		t.Fatalf("a roster member's media document must not fail the team binding: %v", err)
+	}
+	if binding.Bot.ID != "captain" {
+		t.Fatalf("captain = %q", binding.Bot.ID)
+	}
+}

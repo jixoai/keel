@@ -19,6 +19,7 @@ import (
 	"github.com/jixoai/keel/internal/loadout"
 	"github.com/jixoai/keel/internal/mcp"
 	"github.com/jixoai/keel/internal/mcphost"
+	"github.com/jixoai/keel/internal/mediawiring"
 	"github.com/jixoai/keel/internal/provider"
 	"github.com/jixoai/keel/internal/servicegraph"
 	"github.com/jixoai/keel/internal/store"
@@ -774,6 +775,12 @@ func newPiLoopFactory(tenant host.TenantConfig, cfg Config) servicegraph.Factory
 			runner.Bindings = &bindingResolver{
 				reader: cfg.Bindings.Reader,
 			}
+			// A Bot selection whose family the host could not wire (deleted
+			// provider/model, absent family, demo-only, half reference) still
+			// gets the media capability as a typed fail-closed tool instead of
+			// disappearing from the surface. The runner only appends one when the
+			// Harness grants the name and the host registry does not serve it.
+			runner.MediaFallbacks = mediawiring.FailClosedMediaTools
 		}
 		// The MCP app context (P5.5) is read per attempt and merged into the last
 		// user message in memory. Without a source the prompt is untouched.

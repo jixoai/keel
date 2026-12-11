@@ -205,7 +205,7 @@ generation/revision; `pi-loop` is resolved from that lease (not from a global lo
 runs keep the old instances; the old generation enters `RETIRING` (accepts no new runs) and is
 unloaded in reverse order once references drop or the retire deadline passes. Past the deadline,
 `CollectExpired` force-unloads and marks still-held leases as broken — the holder must fail its run
-with a `drain-expired` diagnostic (`internal/servicehost/host.go:1183`, `docs/LOADOUT.md:111`).
+with a `drain-expired` diagnostic (`internal/servicehost/host.go:1185`, `docs/LOADOUT.md:111`).
 A host ticker calls `CollectExpired` periodically so an idle process does not keep a dead
 generation's effects around (`docs/LOADOUT.md:115`).
 

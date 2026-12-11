@@ -31,7 +31,7 @@ two shapes (`internal/provider/provider_interface.go:79`).
 ## 2. How a model gets resolved
 
 The `llm` service builds its `StreamFn` from the tenant document
-(`internal/servicehost/services.go:127`):
+(`internal/servicehost/services.go:128`):
 
 ```go
 svc := &llmService{stream: agent.FakeStream(), providerName: "fake", model: "fake"}

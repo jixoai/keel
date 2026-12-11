@@ -113,14 +113,19 @@ func Build(opts Options) Result {
 	decisionIssues := validateDecision(resolved)
 	result.Issues = append(result.Issues, decisionIssues...)
 
-	imageTool, imageState, imageIssues := buildImageTool(resolved, opts)
+	// The media catalog is shared by the image and video route maps: a Bot
+	// reference to a model of the other family must be diagnosed as a family
+	// error, not as a missing model.
+	mediaCatalog := resolvedMediaCatalog(resolved)
+
+	imageTool, imageState, imageIssues := buildImageTool(resolved, opts, mediaCatalog)
 	result.Issues = append(result.Issues, imageIssues...)
 	result.Families[FamilyImage] = imageState
 	if imageTool != nil {
 		result.Tools = append(result.Tools, imageTool)
 	}
 
-	videoTool, videoState, videoIssues := buildVideoTool(resolved, opts)
+	videoTool, videoState, videoIssues := buildVideoTool(resolved, opts, mediaCatalog)
 	result.Issues = append(result.Issues, videoIssues...)
 	result.Families[FamilyVideo] = videoState
 	if videoTool != nil {
@@ -318,7 +323,7 @@ func httpClient(opts Options) *http.Client {
 	return mediaadapter.BoundedHTTPClient(0)
 }
 
-func buildImageTool(resolved resolved, opts Options) (agentcore.AgentTool, FamilyState, []modelcfg.Issue) {
+func buildImageTool(resolved resolved, opts Options, catalog map[mediaModelKey]string) (agentcore.AgentTool, FamilyState, []modelcfg.Issue) {
 	state := FamilyState{Family: FamilyImage}
 	candidate, ok := chooseModel(resolved, FamilyImage)
 	if !ok {
@@ -335,36 +340,41 @@ func buildImageTool(resolved resolved, opts Options) (agentcore.AgentTool, Famil
 		state.Reason = "provider has no base URL"
 		return nil, state, []modelcfg.Issue{issue(candidate.provider.ProviderID, "api.baseUrl", "base URL is required")}
 	}
-	key, reason := credential(opts, candidate.provider)
-	var provider mediaadapter.ImageProvider
-	if reason != "" {
-		state.Reason = reason
-		provider = &failingImageProvider{reason: reason}
-	} else {
-		wire, err := mediaadapter.NewHTTPImageProvider(mediaadapter.HTTPImageConfig{
-			BaseURL: candidate.provider.API.BaseURL,
-			APIKey:  key,
-			Model:   candidate.model.ModelID,
-			Client:  httpClient(opts),
-		})
-		if err != nil {
-			state.Reason = err.Error()
-			return nil, state, []modelcfg.Issue{issue(candidate.provider.ProviderID, "media.image", err.Error())}
-		}
-		provider = wire
+	// Validate the default wire construction without resolving its credential:
+	// this keeps the pre-PR2 tool-presence rule for an invalid base URL while
+	// Build still performs no secret-store IO (the route resolves the real key
+	// when it is used).
+	if _, err := mediaadapter.NewHTTPImageProvider(mediaadapter.HTTPImageConfig{
+		BaseURL: candidate.provider.API.BaseURL,
+		Model:   candidate.model.ModelID,
+		Client:  httpClient(opts),
+	}); err != nil {
+		state.Reason = err.Error()
+		return nil, state, []modelcfg.Issue{issue(candidate.provider.ProviderID, "media.image", err.Error())}
 	}
+	routes := buildMediaRouteMap(resolved, opts, FamilyImage, catalog,
+		func(provider modelcfg.ProviderView, model modelcfg.ModelView, apiKey string) (mediaadapter.ImageProvider, error) {
+			return mediaadapter.NewHTTPImageProvider(mediaadapter.HTTPImageConfig{
+				BaseURL: provider.API.BaseURL,
+				APIKey:  apiKey,
+				Model:   model.ModelID,
+				Client:  httpClient(opts),
+			})
+		},
+		func(reason string) mediaadapter.ImageProvider { return &failingImageProvider{reason: reason} },
+	)
+	routes.target = &mediaRouteTarget{provider: candidate.provider, model: candidate.model}
 	adapter := &mediaadapter.ImageAdapter{
-		Provider:      provider,
+		Provider:      &routingImageProvider{routes: routes},
 		Store:         store(opts),
 		Fetcher:       fetcher(opts),
 		MaxAssetBytes: opts.MaxAssetBytes,
 	}
 	state.Wired = true
-	state.Reason = ""
 	return mediaadapter.NewImageTool(adapter), state, nil
 }
 
-func buildVideoTool(resolved resolved, opts Options) (agentcore.AgentTool, FamilyState, []modelcfg.Issue) {
+func buildVideoTool(resolved resolved, opts Options, catalog map[mediaModelKey]string) (agentcore.AgentTool, FamilyState, []modelcfg.Issue) {
 	state := FamilyState{Family: FamilyVideo}
 	candidate, ok := chooseModel(resolved, FamilyVideo)
 	if !ok {
@@ -381,32 +391,33 @@ func buildVideoTool(resolved resolved, opts Options) (agentcore.AgentTool, Famil
 		state.Reason = "provider has no base URL"
 		return nil, state, []modelcfg.Issue{issue(candidate.provider.ProviderID, "api.baseUrl", "base URL is required")}
 	}
-	key, reason := credential(opts, candidate.provider)
-	var provider mediaadapter.VideoProvider
-	if reason != "" {
-		state.Reason = reason
-		provider = &failingVideoProvider{reason: reason}
-	} else {
-		wire, err := mediaadapter.NewHTTPVideoProvider(mediaadapter.HTTPVideoConfig{
-			BaseURL: candidate.provider.API.BaseURL,
-			APIKey:  key,
-			Model:   candidate.model.ModelID,
-			Client:  httpClient(opts),
-		})
-		if err != nil {
-			state.Reason = err.Error()
-			return nil, state, []modelcfg.Issue{issue(candidate.provider.ProviderID, "media.video", err.Error())}
-		}
-		provider = wire
+	if _, err := mediaadapter.NewHTTPVideoProvider(mediaadapter.HTTPVideoConfig{
+		BaseURL: candidate.provider.API.BaseURL,
+		Model:   candidate.model.ModelID,
+		Client:  httpClient(opts),
+	}); err != nil {
+		state.Reason = err.Error()
+		return nil, state, []modelcfg.Issue{issue(candidate.provider.ProviderID, "media.video", err.Error())}
 	}
+	routes := buildMediaRouteMap(resolved, opts, FamilyVideo, catalog,
+		func(provider modelcfg.ProviderView, model modelcfg.ModelView, apiKey string) (mediaadapter.VideoProvider, error) {
+			return mediaadapter.NewHTTPVideoProvider(mediaadapter.HTTPVideoConfig{
+				BaseURL: provider.API.BaseURL,
+				APIKey:  apiKey,
+				Model:   model.ModelID,
+				Client:  httpClient(opts),
+			})
+		},
+		func(reason string) mediaadapter.VideoProvider { return &failingVideoProvider{reason: reason} },
+	)
+	routes.target = &mediaRouteTarget{provider: candidate.provider, model: candidate.model}
 	adapter := &mediaadapter.VideoAdapter{
-		Provider:      provider,
+		Provider:      &routingVideoProvider{routes: routes},
 		Store:         store(opts),
 		Fetcher:       fetcher(opts),
 		MaxAssetBytes: opts.MaxAssetBytes,
 	}
 	state.Wired = true
-	state.Reason = ""
 	return mediaadapter.NewVideoTool(adapter), state, nil
 }
 

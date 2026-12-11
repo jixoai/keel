@@ -48,13 +48,24 @@ func newMediaServer(t *testing.T) *mediaServer {
 			Body:   string(body),
 		})
 		m.mu.Unlock()
+		// Echo the requested model so a test can assert the tool result's model
+		// equals the Bot selection (a real provider returns the model it ran).
+		requestModel := func(fallback string) string {
+			var request struct {
+				Model string `json:"model"`
+			}
+			if err := json.Unmarshal(body, &request); err == nil && request.Model != "" {
+				return request.Model
+			}
+			return fallback
+		}
 		switch r.URL.Path {
 		case "/images/generations":
 			png := base64.StdEncoding.EncodeToString([]byte("png-bytes"))
-			_, _ = io.WriteString(w, `{"model":"img-1","data":[{"b64_json":"`+png+`","mime_type":"image/png","width":8,"height":6}],`+
+			_, _ = io.WriteString(w, `{"model":"`+requestModel("img-1")+`","data":[{"b64_json":"`+png+`","mime_type":"image/png","width":8,"height":6}],`+
 				`"usage":{"input_tokens":3,"output_tokens":4,"cost":9.99}}`)
 		case "/videos/generations":
-			_, _ = io.WriteString(w, `{"model":"vid-1","data":[{"url":"`+m.server.URL+`/asset.mp4","mime_type":"video/mp4","duration_ms":1000}],`+
+			_, _ = io.WriteString(w, `{"model":"`+requestModel("vid-1")+`","data":[{"url":"`+m.server.URL+`/asset.mp4","mime_type":"video/mp4","duration_ms":1000}],`+
 				`"usage":{"input_tokens":5}}`)
 		case "/asset.mp4":
 			w.Header().Set("Content-Type", "video/mp4")

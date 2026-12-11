@@ -171,7 +171,15 @@ type Runner struct {
 	// consulted per attempt (next to Models), so a team/agent edit applies to
 	// the next attempt without touching an attempt already in flight.
 	Bindings BindingResolver
-	Tools    *agenttool.ToolRegistry
+	// MediaFallbacks builds the fail-closed media tools for an attempt whose Bot
+	// selection names a family the host registry did not wire (a deleted
+	// provider/model, an absent family, demo-only, or a stored half reference).
+	// The runner appends one only for a Harness-granted media tool name the host
+	// registry does not serve, so the model gets a typed config failure instead
+	// of an unknown tool while no provider request can leave the process. Nil
+	// disables the seam.
+	MediaFallbacks func(agentcore.MediaSelection) []agentcore.AgentTool
+	Tools          *agenttool.ToolRegistry
 	// ToolAccess authorizes every model tool call before execution (A4.2b1).
 	// The product layer resolves the session's principal (Bot Account ∩
 	// Harness) and checks the tool's required key/relation. Nil is fail-closed:
@@ -367,12 +375,19 @@ func (r *Runner) systemPromptFor(surface RunSurface) string {
 // the binding's Harness whitelist, or the whole registry for a run with no
 // binding (the operator/manager case). A non-nil empty map means the Harness
 // grants no tool and yields an empty registry.
+//
+// A Harness-granted media tool the host registry does not serve is filled from
+// MediaFallbacks: the Bot selected a media model whose family the host could
+// not wire (deleted provider/model, absent family, demo-only, half reference),
+// and the attempt must still expose the capability so the call fails with the
+// typed config error instead of "unknown tool".
 // sessionID is diagnostic context only (the team auto-keep warning names it).
 func (r *Runner) toolsForRun(surface RunSurface, sessionID string) (*agenttool.ToolRegistry, error) {
 	registry := r.registry()
-	if registry == nil || surface.ToolIDs == nil {
+	if surface.ToolIDs == nil {
 		return registry, nil
 	}
+	fallbacks := r.mediaFallbackTools(surface)
 	names := make([]string, 0, len(surface.ToolIDs))
 	for name, enabled := range surface.ToolIDs {
 		if !enabled {
@@ -382,19 +397,33 @@ func (r *Runner) toolsForRun(surface RunSurface, sessionID string) (*agenttool.T
 	}
 	// A tool id the registry does not serve (an uninstalled plugin) is dropped
 	// with a diagnostic: the spec keeps the user's configuration and shows it as
-	// unavailable, it never blocks the run.
+	// unavailable, it never blocks the run. A media tool with a Bot selection is
+	// the exception: the fallback keeps the capability and fails typed.
+	selected := make([]agentcore.AgentTool, 0, len(names))
 	for _, name := range names {
-		if _, ok := registry.Get(name); !ok {
-			r.Logger.Warn("bot harness names an unavailable tool", "tool", name, "bot", surface.AgentID)
+		if registry != nil {
+			if tool, ok := registry.Get(name); ok {
+				selected = append(selected, tool)
+				continue
+			}
 		}
+		if tool, ok := fallbacks[name]; ok {
+			selected = append(selected, tool)
+			continue
+		}
+		r.Logger.Warn("bot harness names an unavailable tool", "tool", name, "bot", surface.AgentID)
 	}
 	if surface.TeamMode {
 		// R3: a team whose captain could never delegate is a silently broken
 		// product. The delegation primitive stays available unless the captain
 		// explicitly disabled it in its own grants (an explicit decision wins).
 		if enabled, declared := surface.ToolIDs[SpawnToolName]; !declared || enabled {
-			if _, ok := registry.Get(SpawnToolName); ok {
-				names = append(names, SpawnToolName)
+			var spawn agentcore.AgentTool
+			if registry != nil {
+				spawn, _ = registry.Get(SpawnToolName)
+			}
+			if spawn != nil {
+				selected = append(selected, spawn)
 			} else {
 				// The registry does not serve the primitive. Nothing can be added
 				// to the surface, but a captain silently unable to delegate is
@@ -405,11 +434,39 @@ func (r *Runner) toolsForRun(surface RunSurface, sessionID string) (*agenttool.T
 			}
 		}
 	}
-	subset, err := registry.Subset(names)
-	if err != nil {
-		return nil, fmt.Errorf("agent: agent binding tool surface: %w", err)
+	out := agenttool.NewToolRegistry()
+	seen := make(map[string]bool, len(selected))
+	for _, tool := range selected {
+		if seen[tool.Name()] {
+			continue
+		}
+		seen[tool.Name()] = true
+		if err := out.Register(tool); err != nil {
+			return nil, fmt.Errorf("agent: agent binding tool surface: %w", err)
+		}
 	}
-	return subset, nil
+	return out, nil
+}
+
+// mediaFallbackTools materializes the fail-closed media tools for a selection
+// the host registry did not serve. A zero selection yields none: the family
+// keeps its pre-PR2 absent-tool behavior.
+func (r *Runner) mediaFallbackTools(surface RunSurface) map[string]agentcore.AgentTool {
+	if r.MediaFallbacks == nil || surface.Media.IsZero() {
+		return nil
+	}
+	tools := r.MediaFallbacks(surface.Media)
+	if len(tools) == 0 {
+		return nil
+	}
+	out := make(map[string]agentcore.AgentTool, len(tools))
+	for _, tool := range tools {
+		if tool == nil || tool.Name() == "" {
+			continue
+		}
+		out[tool.Name()] = tool
+	}
+	return out
 }
 
 // SpawnToolName is the delegation primitive a team run always keeps. It is the
@@ -874,7 +931,7 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	// Sampling executed by a tool of this attempt must resolve the same session
 	// selection the attempt resolved. An app-initiated tool call (no runner
 	// attempt) has no such key and keeps the deployment default.
-	runCtx = agentcore.WithToolModelSelection(runCtx, selectionForModel)
+	runCtx = agentcore.WithToolModelSelection(withSurfaceMediaSelection(runCtx, surface), selectionForModel)
 	// A previous process may have died after committing an assistant tool call
 	// but before committing its results. Execute the missing calls now (at least
 	// once) so the model sees a complete turn — through THIS attempt's filtered

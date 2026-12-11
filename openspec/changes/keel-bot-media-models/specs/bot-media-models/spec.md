@@ -5,7 +5,8 @@
 Bot 文档的媒体模型引用：一个 Bot 可以声明自己的图片模型与视频模型（各自
 `providerId + modelId`），与文本默认模型并列但不互相替代。本规格只覆盖**事实写面**：
 HTTP 写/读投影、持久化、形状与目录校验、清除语义，以及 provider 删除保护的字段报告。
-运行时如何选中这些引用（`mediawiring` 解析链、视频 wire、artifact 读回）不属于本规格。
+运行时如何选中这些引用见 `media-runtime-selection` 规格；视频 wire 与 artifact 读回
+仍属于后续 PR。
 
 ## ADDED Requirements
 

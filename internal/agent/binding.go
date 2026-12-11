@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/kernel"
 )
 
@@ -83,6 +84,22 @@ type RunSurface struct {
 	// DefaultModel is the Bot's default model, used only when the input fact
 	// named no model (the selection > Bot default > tenant default order).
 	DefaultModel *SurfaceModelBinding
+	// Media is the Bot's per-family image/video model choice (issue #133 PR2).
+	// It is carried as stored: a complete reference is carried to the media
+	// tool, which validates it against the live catalog and fails closed with a
+	// typed config error instead of falling back. A zero value means the Bot
+	// declared no media model, so each family keeps the tenant family default.
+	Media agentcore.MediaSelection
+}
+
+// withSurfaceMediaSelection stamps the attempt's media choice on the tool
+// execution context. It always writes, including a zero selection: zero is the
+// "this attempt chose no media model" fact that clears any parent context's
+// selection, and the media tools then use the tenant family default. The helper
+// lives here (not in the runner) so the runner's hot path stays a single
+// expression.
+func withSurfaceMediaSelection(ctx context.Context, surface RunSurface) context.Context {
+	return agentcore.WithMediaSelection(ctx, surface.Media)
 }
 
 // Bound reports whether the surface names an execution identity.
