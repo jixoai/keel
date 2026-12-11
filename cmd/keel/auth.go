@@ -244,9 +244,11 @@ func (a *authController) serve(w http.ResponseWriter, r *http.Request, next http
 		return
 	}
 	// Probes and the public static app do not require a session: the login form
-	// must be able to load. /metrics follows the pre-existing operator contract.
+	// must be able to load, a container liveness probe has no credential, and a
+	// readiness probe must be reachable exactly when the auth layer itself may
+	// be unhealthy. /metrics follows the pre-existing operator contract.
 	if !protectedPluginUI &&
-		(path == "/v1/health" || path == "/v1/ready" || path == "/metrics" || !strings.HasPrefix(path, "/v1")) {
+		(path == "/v1/health" || path == "/v1/live" || path == "/v1/ready" || path == "/metrics" || !strings.HasPrefix(path, "/v1")) {
 		next.ServeHTTP(w, r)
 		return
 	}

@@ -165,7 +165,7 @@ closed); two matching manifests or an ambiguous trusted-tool declaration fail st
 
 The host generates the loopback wire URL and the secret **before** `manager.Boot`, so a
 declaring sidecar's first process starts with the same secret the handler verifies
-(`cmd/keel/serve.go:3069`). A manifest that declares only one name fails activation with
+(`cmd/keel/serve.go:3074`). A manifest that declares only one name fails activation with
 the missing name in its diagnostics; a manifest that declares neither receives neither
 value. The host-env consumer is frozen to the one audience plugin after boot, so a later
 install cannot acquire the secret without a restart that re-derives the route.

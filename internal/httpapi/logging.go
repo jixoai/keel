@@ -153,7 +153,7 @@ func sessionIDFromPath(path string) string {
 
 func probePath(path string) bool {
 	switch path {
-	case "/v1/health", "/v1/ready", "/metrics":
+	case "/v1/health", "/v1/live", "/v1/ready", "/metrics":
 		return true
 	}
 	return false

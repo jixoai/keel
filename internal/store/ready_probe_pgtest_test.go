@@ -117,3 +117,81 @@ func TestCheckReadyRequiresEveryKernelColumn(t *testing.T) {
 		t.Fatalf("restored temp schema not ready: %v", err)
 	}
 }
+
+// TestProbeReadyReportsSchemaAndMigrationStates pins the failure state of the
+// merged catalog probe: a missing required table is a schema failure, a missing
+// migrated column (in an otherwise complete schema) is a migration failure.
+//
+// It runs in a throwaway database created for this test, so it never drops or
+// renames anything in the shared test database. CREATE DATABASE needs a role
+// with CREATEDB; a least-privilege role skips the test explicitly rather than
+// mutating public.
+func TestProbeReadyReportsSchemaAndMigrationStates(t *testing.T) {
+	dsn := os.Getenv("KEEL_TEST_DSN")
+	ctx := context.Background()
+	admin, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Close()
+	database := "keel_ready_state_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{database}.Sanitize()); err != nil {
+		t.Skipf("CREATE DATABASE unavailable (least-privilege role): %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+pgx.Identifier{database}.Sanitize()+" WITH (FORCE)")
+	})
+	parsed, err := url.Parse(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed.Path = "/" + database
+	st, err := Open(ctx, Config{DSN: parsed.String()})
+	if err != nil {
+		t.Fatalf("open throwaway store: %v", err)
+	}
+	defer st.Close()
+	// Open applies the store schema; the kernel and handoff migrations are boot
+	// steps, so apply them here exactly as a running process would.
+	applyKernelSchema(t, st)
+	applyHandoffSchema(t, st)
+	// DDL in the throwaway database runs on its own pool; the admin pool is
+	// connected to the shared test database and only creates/drops it.
+	dbAdmin, err := pgxpool.New(ctx, parsed.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dbAdmin.Close()
+
+	report := st.ProbeReady(ctx)
+	if report.State != ReadyOK {
+		t.Fatalf("complete schema state = %q err = %v", report.State, report.Err)
+	}
+
+	// Missing migrated column in an otherwise complete schema → migration.
+	if _, err := dbAdmin.Exec(ctx,
+		"ALTER TABLE "+pgx.Identifier{"public"}.Sanitize()+".runs DROP COLUMN loadout_generation"); err != nil {
+		t.Fatal(err)
+	}
+	report = st.ProbeReady(ctx)
+	if report.State != ReadyMigration {
+		t.Fatalf("missing column state = %q err = %v, want migration", report.State, report.Err)
+	}
+	if report.Err == nil || !strings.Contains(report.Err.Error(), "loadout_generation") {
+		t.Fatalf("missing-column detail = %v, want the column named", report.Err)
+	}
+
+	// Missing required table → schema. browser_port_journal is in the readiness
+	// contract and no other store test depends on it inside this throwaway DB.
+	if _, err := dbAdmin.Exec(ctx,
+		"DROP TABLE "+pgx.Identifier{"public"}.Sanitize()+".browser_port_journal CASCADE"); err != nil {
+		t.Fatal(err)
+	}
+	report = st.ProbeReady(ctx)
+	if report.State != ReadySchema {
+		t.Fatalf("missing table state = %q err = %v, want schema", report.State, report.Err)
+	}
+	if report.Err == nil || !strings.Contains(report.Err.Error(), "browser_port_journal") {
+		t.Fatalf("missing-table detail = %v, want the table named", report.Err)
+	}
+}

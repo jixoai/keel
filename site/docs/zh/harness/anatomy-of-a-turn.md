@@ -140,7 +140,7 @@ provider 失败由 loop 以终止消息 `stopReason: error` 交付，worker 将�
 ## 8. ⑧ 投影
 
 客户端视图只由已提交事件构建。SSE 端点以 `id: <seq>` 发出它们；partials 以无 id 的帧旁路
-传输（`internal/httpapi/server.go:668`，见[流式与 partial](/zh/harness/streaming-and-partial)）。
+传输（`internal/httpapi/server.go:676`，见[流式与 partial](/zh/harness/streaming-and-partial)）。
 `@keel/chat-surface` 解析载荷，投影为 turns/work segments/queue/decisions，并以
 `run.started`/`run.finished` 作为回合边界（`packages/chat-surface/src/projection.ts`）。
 

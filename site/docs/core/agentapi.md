@@ -31,18 +31,19 @@ Auth differs by deployment, and it is a network middleware concern, never a kern
 
 ## 2. Core shell endpoints
 
-From `internal/httpapi/server.go:236`:
+From `internal/httpapi/server.go:243`:
 
 | Method | Path | Semantics |
 |---|---|---|
 | `GET` | `/v1/health` | liveness; always 200, includes goroutine/heap counters |
-| `GET` | `/v1/ready` | PG ping + running-schema check (tables and kernel migration columns); 503 + `Retry-After` when not ready or draining |
+| `GET` | `/v1/live` | liveness for containers/load balancers: always 200, never touches a store (`internal/httpapi/ready.go:300`) |
+| `GET` | `/v1/ready` | readiness: store reachable + running schema (tables and kernel migration columns); 503 + `Retry-After` when not ready or draining. Success is cached 1.5s and failures at most 0.2s, with one in-flight probe shared by concurrent requests (`internal/httpapi/ready.go:44`) |
 | `GET` | `/v1/metrics` · `GET` `/metrics` | JSON snapshot and Prometheus text 0.0.4; fixed label cardinality, no tenant/session/run labels |
 | `POST` | `/v1/tenants` | create a tenant (admin key); body `{"name":"…"}`, id from `X-Tenant-ID` |
 | `PUT`/`GET` | `/v1/tenants/{id}/config` | replace / read the tenant configuration document; unknown fields or bad values 400, oversized body 413, unknown tenant 404 |
 | `GET` | `/v1/tenants/{id}/usage` | token counts grouped by session/provider/model plus totals (counts only — no prices) |
 | `POST` | `/v1/sessions` | create a session; returns `{"sessionId":"…"}` |
-| `POST` | `/v1/sessions/{id}/input` | commit an input; body `{"text","requestId?","delivery?:queue\|guide","selection?"}`. **201** new commit, **200** idempotent repeat, **202** when the run is waiting for a group slot (`queued{position,etaSeconds}`); 429 is reserved for the tenant quota / memory ceiling, never for queueing (`internal/httpapi/server.go:537`) |
+| `POST` | `/v1/sessions/{id}/input` | commit an input; body `{"text","requestId?","delivery?:queue\|guide","selection?"}`. **201** new commit, **200** idempotent repeat, **202** when the run is waiting for a group slot (`queued{position,etaSeconds}`); 429 is reserved for the tenant quota / memory ceiling, never for queueing (`internal/httpapi/server.go:545`) |
 | `POST` | `/v1/sessions/{id}/retry` | re-ask an earlier input; the ledger records `retryOf` with the earlier seq |
 | `POST` | `/v1/sessions/{id}/run` | queue a run without new input (404 for missing/cross-tenant sessions, and it does not create a runs row for them) |
 | `GET` | `/v1/sessions/{id}/run` | run row: `status`/`attempts`/`cursorSeq`/`lastError`/`leaseUntil` |
@@ -57,7 +58,7 @@ From `internal/httpapi/server.go:236`:
 | `POST` | `/v1/runtime/stop` | graceful desktop stop: shutdown drain, then exit (loopback desktop needs no admin key; other deployments keep the operator key; 501 without a stop path) |
 
 Verified response shapes (`created` is what separates 201 from an idempotent 200; a queued run
-answers 202 with the same body plus a `queued` block — `internal/httpapi/server.go:964`):
+answers 202 with the same body plus a `queued` block — `internal/httpapi/server.go:972`):
 
 ```json
 // POST /v1/sessions
@@ -168,7 +169,7 @@ External sessions never enter the native run/lease flow; their events are Keel's
 | 404 | unknown session/tenant for this tenant (a foreign tenant's resource answers exactly the same way) |
 | 409 | conflicting state: external session on a native endpoint, a decision already answered, or a native edge write into an external session |
 | 413 | request body over the configured limit |
-| 429 | capacity refusal: the tenant run quota or a memory budget is spent; retry after `Retry-After`. A full *group slot* is not a 429 — it is the 202 queued admission above (`internal/httpapi/server.go:889`) |
+| 429 | capacity refusal: the tenant run quota or a memory budget is spent; retry after `Retry-After`. A full *group slot* is not a 429 — it is the 202 queued admission above (`internal/httpapi/server.go:897`) |
 | 501 | the operation is not wired in this process (for example cancel across processes) — the API refuses instead of pretending |
 | 503 | not ready, draining, or an unwired product seam ("decisions are not wired", "triggers are not wired") |
 | 502 | sub-agent or backend failure |

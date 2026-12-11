@@ -72,10 +72,12 @@ SQLite 在 `internal/store/sqliteadapter` / `internal/kernel/sqlite.go` 的迁�
 - **追加即通知**。PostgreSQL mount 的 `AFTER INSERT` 触发器发
   `pg_notify('keel_events', tenant:session:seq)`（`internal/store/schema.sql:207`）；SQLite
   使用进程内 commit bus。订阅者按自己的游标重读日志，因此丢一次通知只损失一个心跳周期。
-- **就绪检查深入到 schema**。`GET /v1/ready` 不只 Ping core mount（SQLite 控制库或
-  PostgreSQL），还检查运行 schema（内核迁移
-  0001/0003/0004/0005 的列、外部会话标记、handoff 表）。缺任一列的旧库返回 503，而不是假装就绪
-  （`docs/RUNBOOK.md`）。
+- **就绪检查深入到 schema，并与存活分离**。`GET /v1/ready` 不只 Ping core mount（SQLite
+  控制库或 PostgreSQL），还检查运行 schema（内核迁移 0001/0003/0004/0005 的列、外部会话标记、
+  handoff 表）；ping 与一次合并的目录查询并行，总成本是最慢探针而不是两者之和
+  （`internal/store/ready.go:222`）。缺任一列的旧库返回 503，而不是假装就绪（`docs/RUNBOOK.md`）。
+  `GET /v1/live` 是存活探针：不访问 store 即返回 200，因此库慢或不可达不会让容器重启。成功的
+  就绪结果复用 1.5s、失败最多缓存 0.2s，并发请求共享一次在飞探针（`internal/httpapi/ready.go:44`）。
 
 ## 2. Blob：库内 64KiB 分块 + CAS 溢出
 

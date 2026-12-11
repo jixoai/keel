@@ -150,8 +150,8 @@ assembled surface.
 | --- | --- |
 | `keel doctor` | build identity, config pairing (secret/tenant/auth mode), storage mount/engine/schema, web artifact, TUI artifact; with `--db`: core reachability and schema presence. Read-only — never migrates, never writes, never starts the worker (`cmd/keel/doctor.go`) |
 | `keel version` | module version, VCS revision (+dirty), Go toolchain (`cmd/keel/main.go:167`) |
-| `GET /v1/health` | process liveness |
-| `GET /v1/ready` | store readiness (migrations applied) |
+| `GET /v1/health` · `GET /v1/live` | process liveness (the latter never touches a store) |
+| `GET /v1/ready` | store readiness (migrations applied); `ready_state` + per-probe `durations_ms`, cached 1.5s on success and ≤0.2s on failure |
 | `GET /v1/metrics` (JSON) and `GET /metrics` (Prometheus) | stream/scheduler/admission counters, run metrics |
 | `GET /v1/plugins` | inventory: root, revision, generation, per-plugin state/source/path/content hash, tools, prompt sections, hooks summary, diagnostics |
 | `GET /v1/plugins/audit` | lifecycle trail plus refused approvals and permission denials |

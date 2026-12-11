@@ -47,17 +47,17 @@ the wait instead of pretending the run started:
 
 | Response | When |
 |---|---|
-| `201` | new submission, run admitted immediately (`internal/httpapi/server.go:537`) |
+| `201` | new submission, run admitted immediately (`internal/httpapi/server.go:545`) |
 | `200` | the same `requestId` was already committed (idempotent repeat) |
-| `202` + `queued{position, active, limit, etaKnown, etaSeconds, etaSamples, etaBasis}` | the run waits in a full group (`internal/httpapi/server.go:967`) |
-| `429` + `Retry-After` | the tenant run quota is spent, or the group's memory budget is full (`internal/httpapi/server.go:906`) |
+| `202` + `queued{position, active, limit, etaKnown, etaSeconds, etaSamples, etaBasis}` | the run waits in a full group (`internal/httpapi/server.go:975`) |
+| `429` + `Retry-After` | the tenant run quota is spent, or the group's memory budget is full (`internal/httpapi/server.go:914`) |
 | `409` + `reason` | placement conflict: `epoch_mismatch`, `lease_held`, `group_draining`, `group_unavailable`, `pin_requires_group`, `already_placed` (`internal/placement/types.go:105`) |
 | `501` | a memory-bounded group without an estimate — retrying cannot help (`internal/placement/types.go:384`) |
 
 The queue position is 1-based and the ETA is derived only from observed attempts
 (`avgDuration × ceil(position/limit)`, averaged over a 20-sample window, 50 retained per group)
 (`internal/placement/types.go:463`). With no history, `etaSeconds` is `null` and no `Retry-After` is
-sent — an unknown wait is never reported as zero (`internal/httpapi/server.go:992`).
+sent — an unknown wait is never reported as zero (`internal/httpapi/server.go:1000`).
 
 Promotion is one guarded transition, `queued → pending`, running FIFO on `ReleaseRun`, on a terminal
 attempt settlement, and from a recovery sweep, so a crash converges the queue

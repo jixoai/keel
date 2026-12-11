@@ -1206,28 +1206,42 @@ scrape_configs:
 
 ## 就绪探针（GET /v1/ready）
 
-- `GET /v1/health`：进程存活 + goroutine/heap（永远 200，用于 liveness）。
+| 端点 | 语义 | 依赖 | 失败怎么办 |
+| --- | --- | --- | --- |
+| `GET /v1/health` | 进程存活 + goroutine/heap，恒 200 | 无 | 进程应重启（行为不变） |
+| `GET /v1/live` | liveness：只证明进程与 HTTP 栈存活，恒 200 | 无 | 同上；容器/LB 的 liveness 用它或 health |
+| `GET /v1/ready` | store 可达 + 运行 schema 已应用 | store | 摘除实例，**不重启** |
+
 - `GET /v1/ready`：core store `Ping`（SQLite 控制库或 PostgreSQL mount）+ 运行 schema 检查
   （表与迁移列），未就绪返回
-  **503 + Retry-After**；排水期间也返回 503（`"draining": true`），让 LB 摘实例。
+  **503 + Retry-After**；排水期间也返回 503（`"draining": true`）且 `ready_state="draining"`，
+  让 LB 摘实例。
   检查覆盖 store 基础表、kernel 0001/0003/0004/0005 列（lease/fencing、loadout pin、
   pending_input/read_watermark、loadout_generation/loadout_owner_epoch）、sessions 的
   external 标记列，以及 handoff 的 `runtime_instances`/`handoffs` 表；旧库缺任一列/表即
   503，不会误报 ready。
   响应体不包含内部主机/表名，细节只进日志。
+- 就绪结果缓存：成功 1.5s、失败最多 0.2s；同一时刻至多一个真实探针在飞，并发请求共享它。
+  响应体固定含 `ready_state`（`ping`|`schema`|`migration`|`ok`|`starting`|`draining`|
+  `internal`）与 `durations_ms`（`ping`/`schema`/`migration`/`total`，单位 ms）。PostgreSQL
+  的合并目录查询不单独计时 migration，因此该字段为 `null`；SQLite 的版本 PRAGMA 独立计时。
+- 探针自身 panic 时 `ready_state="internal"`：这是检查器缺陷（不是库故障），进程继续服务，
+  下一次请求（失败窗口过后）重新探测。
 
 ```bash
 curl -i http://127.0.0.1:13740/v1/ready
+# 503 响应形状（细节只在日志）：{"ready":false,"draining":false,"ready_state":"schema",
+#   "durations_ms":{"ping":3,"schema":12,"migration":null,"total":13}}
 ```
 
-Kubernetes 探针建议：liveness → `/v1/health`（initialDelay 10s），readiness →
+Kubernetes 探针建议：liveness → `/v1/health` 或 `/v1/live`（initialDelay 10s），readiness →
 `/v1/ready`（period 5s，timeout 3s，failureThreshold 3）。
 
 ## SIGTERM 排水
 
 - **SIGINT**：保持旧行为，立即取消并关闭。
 - **SIGTERM**：先进入 draining（新 API 请求一律 `503 + Retry-After`，`/v1/health`、
-  `/v1/ready`、`/metrics` 例外），worker 停止认领新 run；每条已建立的 SSE 连接先
+  `/v1/live`、`/v1/ready`、`/metrics` 例外），worker 停止认领新 run；每条已建立的 SSE 连接先
   补发未读事件，再收到：
 
   ```

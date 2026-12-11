@@ -80,10 +80,15 @@ Two store behaviours matter for the runtime:
   `pg_notify('keel_events', tenant:session:seq)` (`internal/store/schema.sql:207`); SQLite uses an
   in-process commit bus. Subscribers re-read the log after their cursor, so a dropped notification
   costs one heartbeat interval, never data.
-- **Readiness is schema-deep.** `GET /v1/ready` pings the core mount (SQLite control file or
-  PostgreSQL) *and* checks the running schema (kernel
-  migrations 0001/0003/0004/0005 columns, external session marks, handoff tables). An old database
-  missing any of them answers 503 instead of pretending to be ready (`docs/RUNBOOK.md`).
+- **Readiness is schema-deep and split from liveness.** `GET /v1/ready` pings the core mount
+  (SQLite control file or PostgreSQL) *and* checks the running schema (kernel
+  migrations 0001/0003/0004/0005 columns, external session marks, handoff tables); the ping and
+  one merged catalog query run concurrently, so the cost is the slowest probe rather than their
+  sum (`internal/store/ready.go:222`). An old database missing any of them answers 503 instead of
+  pretending to be ready (`docs/RUNBOOK.md`). `GET /v1/live` is the liveness probe: it answers
+  200 without touching the store, so a slow or unavailable database cannot make a container
+  restart. A successful readiness result is reused for 1.5s and a failure for at most 0.2s,
+  with one in-flight probe shared by concurrent requests (`internal/httpapi/ready.go:44`).
 
 ## 2. Blobs: 64KiB chunks in the database, overflow in a CAS
 

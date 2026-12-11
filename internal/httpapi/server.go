@@ -84,6 +84,9 @@ type Config struct {
 	// Ready backs GET /v1/ready. Nil means the process is ready as soon as it
 	// is listening.
 	Ready ReadyChecker
+	// ReadyMetrics observes the readiness probe: keel_ready_probe_seconds{probe}
+	// and keel_ready_cached_total{result}. Nil disables reporting.
+	ReadyMetrics ReadyMetrics
 	// Drain coordinates SIGTERM drainage. Nil disables drain behavior. A
 	// *ModeDrainer additionally distinguishes shutdown from handoff drains
 	// (see runtime.go).
@@ -188,6 +191,9 @@ type Server struct {
 	mux *routemux.Mux
 	// handler is the mux, optionally wrapped by the route permission gate.
 	handler http.Handler
+	// readyProbe caches successful readiness probes and collapses concurrent
+	// misses into one in-flight probe (ready.go).
+	readyProbe *readyProbe
 }
 
 // New builds the server and its routes.
@@ -231,6 +237,7 @@ func New(cfg Config) *Server {
 		cfg.Blobs.CASDir = cfg.CASDir
 	}
 	s := &Server{cfg: cfg, mux: routemux.New()}
+	s.readyProbe = newReadyProbe(cfg.Ready, cfg.ReadyMetrics, nil)
 	s.routes()
 	s.handler = s.mux
 	if cfg.Access != nil {
@@ -256,6 +263,7 @@ var sseExitLogs int64
 
 func (s *Server) routes() {
 	s.mux.HandleFunc("GET /v1/health", s.health)
+	s.mux.HandleFunc("GET /v1/live", s.live)
 	s.mux.HandleFunc("GET /v1/ready", s.ready)
 	s.mux.HandleFunc("GET /v1/metrics", s.metrics)
 	s.mux.HandleFunc("GET /metrics", s.prometheusMetrics)

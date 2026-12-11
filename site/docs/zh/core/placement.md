@@ -43,16 +43,16 @@ description: 会话的 run 在哪里执行——组、带 epoch 的租约、可�
 
 | 响应 | 何时 |
 |---|---|
-| `201` | 新提交且 run 已被准入（`internal/httpapi/server.go:537`） |
+| `201` | 新提交且 run 已被准入（`internal/httpapi/server.go:545`） |
 | `200` | 同一 `requestId` 已提交过（幂等重复） |
-| `202` + `queued{position, active, limit, etaKnown, etaSeconds, etaSamples, etaBasis}` | run 在满组中等待（`internal/httpapi/server.go:967`） |
-| `429` + `Retry-After` | 租户 run 配额耗尽，或组内存预算已满（`internal/httpapi/server.go:906`） |
+| `202` + `queued{position, active, limit, etaKnown, etaSeconds, etaSamples, etaBasis}` | run 在满组中等待（`internal/httpapi/server.go:975`） |
+| `429` + `Retry-After` | 租户 run 配额耗尽，或组内存预算已满（`internal/httpapi/server.go:914`） |
 | `409` + `reason` | 放置冲突：`epoch_mismatch`、`lease_held`、`group_draining`、`group_unavailable`、`pin_requires_group`、`already_placed`（`internal/placement/types.go:105`） |
 | `501` | 内存受限组缺少估算——重试也不会好（`internal/placement/types.go:384`） |
 
 队列位置从 1 开始，ETA 只由已观测的 attempt 推导（`avgDuration × ceil(position/limit)`，20 样本窗口、
 每组保留 50 条）（`internal/placement/types.go:463`）。没有历史时 `etaSeconds` 是 `null`，也不发
-`Retry-After`——未知的等待绝不报成 0（`internal/httpapi/server.go:992`）。
+`Retry-After`——未知的等待绝不报成 0（`internal/httpapi/server.go:1000`）。
 
 提升是唯一的受守卫状态迁移 `queued → pending`，按 FIFO 在 `ReleaseRun`、终态 attempt 结算与恢复扫描时
 执行，因此崩溃后队列会收敛（`internal/placement/types.go:16`）。`queued` 行永远不会被内核 claim。

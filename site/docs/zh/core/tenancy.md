@@ -39,7 +39,7 @@ run 与事件预算在租户配置文档里；流、带宽与存储预算在 `te
 
 | 词汇 | 维度 | 执行点 | 拒绝方式 |
 |---|---|---|---|
-| 租户文档（`host.QuotaConfig`） | `runConcurrency`、`eventsPerMinute` | run 并发：持久放置闸门；事件速率：内核进程内 token bucket | `429`（`internal/httpapi/server.go:878`） |
+| 租户文档（`host.QuotaConfig`） | `runConcurrency`、`eventsPerMinute` | run 并发：持久放置闸门；事件速率：内核进程内 token bucket | `429`（`internal/httpapi/server.go:886`） |
 | `tenants` 配额列 | `quota_streams`、`quota_bytes_per_sec`、`quota_storage_bytes` | 进程边缘，在任何账本行存在之前 | `429` / `413`（`internal/quota/edge.go:9`） |
 
 run 并发由放置闸门做持久准入，内核只保留 event-rate 桶；这个分工是刻意的，一个 run 不会被计两次
@@ -77,7 +77,7 @@ curl -s http://127.0.0.1:13750/v1/quota \
 ```
 
 `/v1/quota` 需要带 app-read 权限的 key；运维路由在访问矩阵里标记为 `ModeOperator`，普通租户凭据无法做
-provisioning（`internal/accessgate/matrix.go:175`、`internal/accessgate/matrix.go:486`）。
+provisioning（`internal/accessgate/matrix.go:180`、`internal/accessgate/matrix.go:491`）。
 
 ## 5. 单租户 `keel serve` 与多租户 `cmd/runtime`
 
