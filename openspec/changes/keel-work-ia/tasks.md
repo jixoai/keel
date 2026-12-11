@@ -1,0 +1,51 @@
+# Tasks: keel-work-ia
+
+> 状态：设计已按 #195 Owner 确认结论重做；实现待设计终审。切片顺序即 PR 顺序，每片独立 CI 绿门 + 独立复核。
+
+## D. 设计（先行）
+
+- [x] D.1 读 #195 与现有 `SessionList`/`App.tsx`/store 投影，产出三模式 IA、菜单矩阵、Pin 行为、五态、响应式与 TUI。
+- [x] D.2 OpenDesign 设计板：Bots / Projects / Sessions + Device/Sandbox 管理 + 项目/Bot/Session 关联面板 + Pin 拖拽 + 复合 Logo + 五态。
+- [x] D.3 按 Owner 2026-12-11T12:21:05Z 决策重做：Sandbox 正交模型、CLI-first 验收、共享只进 Sessions、复合 Logo、Pin 拖拽。
+- [ ] D.4 独立视觉/模型评审（P0/P1 清零）后交 Owner 确认。
+
+## A. 导航骨架与数据投影
+
+- [ ] A.1 「工作区」→「工作」；测试与 locale 同步。
+- [ ] A.2 二级导航三模式切换器；共享会话只进 Sessions，删除过滤条。
+- [ ] A.3 工作区级列表投影：`SessionSummary` 带 Bot 摘要 + Project chips；`botId`、`last_user_message_at`、`latest_session_created_at` 进入契约。
+- [ ] A.4 实时重排：工作区列表事件流/等价机制；NSH 列表动画能力勘察，落选型说明。
+
+## B. Project 核心
+
+- [ ] B.1 数据模型：`projects`、`project_members`（显式）、`project_sessions`（M2M）、复合 Logo 配置；PG + SQLite 租户 schema 递增；RLS。
+- [ ] B.2 API：Project CRUD、成员增删、Session 关联/解除、Project 列表（含 Bot 与最新会话）；权限键。
+- [ ] B.3 UI：Projects 三级列表 + Project 创建/复合 Logo + 创建时持久化成员/Sandbox 组与访问/来源 Session + Session chips 跳转定位；新项目顶部插入并展开。
+- [ ] B.4 项目 Sandbox 授权组：`project_sandboxes` 关联/移除（只授权，不删除 Sandbox）；创建时写入所选 Sandbox 与访问；成员有效授权 = 项目组 ∪ Bot 额外 ∪ 所有者。
+- [ ] B.5 权限：`project.read` / `project.manage`；零会话成员；移除成员不删 Session。
+
+## C. Device / Sandbox
+
+- [ ] C.1 数据：`devices`（SSH 地址、来源、状态；密钥引用只在设备管理）、`sandboxes`（device_id、parent_address、owner_bot_id、路径/命令策略、access；根 Sandbox 的 parent_address 为空）、`project_sandboxes`、`bot_sandboxes`、`session_sandboxes`；schema 递增。
+- [ ] C.2 约束：一个 Sandbox 只属于一个 Device；设备本身是根 Sandbox；非根父链无环并到达设备根；根父地址为空；OwnerBot 当前设备全能力；删除有子级/会话在用拒绝；设备移除在无子 Sandbox/无 Session 使用时级联根 Sandbox 与关联。
+- [ ] C.3 CLI：`device list|add|remove|probe`、`sandbox list|create|update|delete|grant`、`project/bot/session sandbox` 关联；稳定错误码与 `--json`。
+- [ ] C.4 UI：设备与 Sandbox 管理 Sheet（设备/Sandbox tab、添加/探测/新建/授权、五态）；项目设置 Sandbox tab；Bot 授权面板；Session Bash Sandbox 面板。
+- [ ] C.5 运行时：SSH client、known_hosts/密钥引用、探测错误映射（`device_exists` / `device_probe_failed`）、Bash 执行层策略（可拆后续切片，但接口先定）。
+
+## D. Pin 与复合 Logo
+
+- [ ] D.1 数据：`session_pins(tenant_id, owner_account_id, session_id, pinned_at, sort_key, sort_version)`；pin/unpin/order API。
+- [ ] D.2 UI：三 tab 的 Pin 区；Sessions 普通列表排除；拖拽 grip + 键盘 Space/↑↓/Enter/Esc；409 刷新；先落 LayoutAnimation + fade 回退。
+- [ ] D.3 实时：pin/unpin/order 推送与重排动画。
+- [ ] D.4 复合 Logo：文字/emoji、字号、图案、渐变起止色/角度、形状；项目行/chip/预览同步；NSH 实现。
+
+## E. Project × Board（正交，二阶段）
+
+- [ ] E.1 Project↔channel 路径/前缀映射（Keel 无自有 board 行；勿假设 `boards` 表）。
+- [ ] E.2 Board 分发给 Bot：现有 relation subject 只有 account/group/team_bot，需新增 per-bot/team grant 或订阅层；拆分/归档交互。
+
+## F. 验证与收尾
+
+- [ ] F.1 E2E：三模式切换、Project 创建/成员/Sandbox 关联、Device/Sandbox 管理与 CLI 验收故事、Pin 拖拽与 409、复合 Logo、断线重连、重启后状态保持；每步截图 + HTML 报告。
+- [ ] F.2 兼容性：alpha 零兼容；旧数据默认无 Project/Pin/Sandbox，列表仍可用。
+- [ ] F.3 文档/OpenSpec 归档；按批发版 + release 产品变更清单。
