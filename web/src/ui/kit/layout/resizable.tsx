@@ -33,7 +33,7 @@
 //     (`adjustable`), not by the drawn band.
 //   · web/desktop: full fidelity — pointer hover, focus, the resize cursor.
 import type { JSX, Signal, StyleProp, ViewRef, ViewStyle } from "nsh";
-import { context, effect, keymap, signal, View } from "nsh";
+import { context, effect, keymap, platform, signal, View } from "nsh";
 import type { ResizeHandleContext } from "nsh/base";
 import {
   ResizablePanel as NshResizablePanel,
@@ -47,6 +47,12 @@ import { focusRing } from "../components/styles";
 export const PANE_SEPARATOR_LAYOUT_PX = 1;
 /** The drawn band, in points. zcode's handle is `w-1` (4px). */
 export const RESIZE_HANDLE_BAND_PX = 4;
+/** The in-flow width one boundary takes on this host. A terminal does not lay
+ * out `handleStyle`, so NSH's native 9pt handle itself sits in the flow; it
+ * measures 8px between panels. Web/desktop keep the 1px band. */
+export function paneSeparatorLayoutPx(): number {
+  return platform.idiom === "terminal" ? 8 : PANE_SEPARATOR_LAYOUT_PX;
+}
 /** The indicator hairline shown while hovered/pressed/dragged/focused. */
 export const RESIZE_HANDLE_INDICATOR_PX = 0.5;
 /** The interactive splitter grip's width: a pointer target just inside the

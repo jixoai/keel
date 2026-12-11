@@ -3,6 +3,7 @@
 // offers the action — key held and the caller owns the resource (or is a
 // deployment super admin).
 import { expect, test } from "nsh/test";
+import { t } from "nsh/i18n";
 import { resetPermissions, setEffectivePermissions } from "./permissions";
 import { canShareResource, relationLabel, sharedBadgeOf } from "./shares";
 import { store } from "./store";
@@ -35,10 +36,12 @@ test("share gating: key + ownership; a super admin passes; an editor key alone d
   store.identity.set(null);
 });
 
-test("share labels: viewer/editor words and the 已共享 badge only above zero", () => {
-  expect(relationLabel("viewer")).toBe("可查看");
-  expect(relationLabel("editor")).toBe("可编辑");
+test("share labels: viewer/editor words and the shared badge only above zero", () => {
+  // Both sides read the one locale table: no Chinese/English literal here can
+  // disagree with what the UI renders.
+  expect(relationLabel("viewer")).toBe(t("share.relation.viewer"));
+  expect(relationLabel("editor")).toBe(t("share.relation.editor"));
   expect(sharedBadgeOf(0)).toBe(undefined);
   expect(sharedBadgeOf(undefined)).toBe(undefined);
-  expect(sharedBadgeOf(2)).toBe("已共享 2");
+  expect(sharedBadgeOf(2)).toBe(t("share.badge", { count: 2 }));
 });

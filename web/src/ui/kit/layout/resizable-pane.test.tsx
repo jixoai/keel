@@ -139,11 +139,13 @@ test("container: the rail is a column above 1024 only; 768 keeps the secondary n
   expect(tablet.shows("id:fixture-secondary")).toBe(true);
   expect(tablet.shows("id:fixture-rail")).toBe(false);
   // 768 is exactly the tablet band: the secondary navigation keeps its 264
-  // and the conversation keeps its 320 floor, so the left navigation narrows
-  // to 768 − 320 − 264 − 2 splitters = 182 (above its 168 floor) instead of
-  // asking for 208.
-  expect(tablet.layout("id:fixture-left")?.width).toBe(182);
+  // and the conversation keeps its 320 floor. The terminal lays its native
+  // handle out in the flow (8px per boundary, not the kit's 1px band), so the
+  // left navigation narrows to 768 − 320 − 264 − 2×8 = 168, its floor.
+  expect(tablet.layout("id:fixture-left")?.width).toBe(168);
   expect(tablet.layout("id:fixture-secondary")?.width).toBe(264);
+  // The conversation's 320px floor is what the extra separator room protects.
+  expect(tablet.layout("id:fixture-main-content")?.width).toBe(320);
 
   const phone = await openAt(390);
   expect(phone.shows("id:fixture-secondary")).toBe(false);
@@ -183,7 +185,11 @@ test("container: a drag commits the width and persists it", async () => {
 
 test("container: a stored width is restored before the first drag, and clamped", async () => {
   const stored = await openAt(1280, { [PANE_WIDTH_STORAGE_KEYS.leftNav]: "260" });
-  expect(stored.layout("id:fixture-left")?.width).toBe(260);
+  // The commit/restore is 260 (the readout); the terminal lays panels on its
+  // 8px cell grid, so the drawn box snaps down to 256 while the stored value
+  // stays 260.
+  expect(stored.texts()).toContain("260|264|412");
+  expect(stored.layout("id:fixture-left")?.width).toBe(256);
 
   // Out of range: the role ceiling (320) wins over the stored value.
   const tooWide = await openAt(1280, { [PANE_WIDTH_STORAGE_KEYS.leftNav]: "999" });
@@ -192,4 +198,21 @@ test("container: a stored width is restored before the first drag, and clamped",
   // A stored width below the floor is raised to the floor.
   const tooNarrow = await openAt(1280, { [PANE_WIDTH_STORAGE_KEYS.leftNav]: "10" });
   expect(tooNarrow.layout("id:fixture-left")?.width).toBe(168);
+});
+
+test("container: a constrained breakpoint squeeze leaves storage unchanged", async () => {
+  // The TUI target rejects `app.setViewport` (the terminal size is fixed by
+  // `open`), so the squeeze is the fixed constrained viewport: a stored 320 is
+  // clamped to 168 at 768, but the clamped value must not be written back.
+  // The drag test above is the positive branch (a reader drag does write).
+  const wide = await openAt(1280);
+  expect(wide.storage()).toEqual({});
+
+  const squeezed = await openAt(768, { [PANE_WIDTH_STORAGE_KEYS.leftNav]: "320" });
+  expect(squeezed.texts()).toContain("168|264|0");
+  expect(squeezed.storage()[PANE_WIDTH_STORAGE_KEYS.leftNav]).toBe("320");
+
+  // Crossing into the tablet band also opens no key for a default column.
+  const tablet = await openAt(768);
+  expect(tablet.storage()).toEqual({});
 });

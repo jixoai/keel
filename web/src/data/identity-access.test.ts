@@ -5,11 +5,12 @@
 // disabled options (`grant ⊆ own`) and the exact diff a save sends. Both are
 // pure enough to pin here, through the same store the pages use.
 import { expect, test } from "nsh/test";
+import { t } from "nsh/i18n";
 import type { PermissionGroupDetail } from "./identity";
 import { identityAccess } from "./identity-access";
 import type { IdentityApi } from "./identity-api";
 import { setEffectivePermissions } from "./permissions";
-import { scopeDisabledReason } from "./permission-catalog";
+import { scopeDisabledReason, scopeLabel } from "./permission-catalog";
 import { store } from "./store";
 
 const round = {
@@ -22,16 +23,19 @@ const round = {
 
 test("范围上限：超过自己持有的范围禁用并给原因", () => {
   round.start();
+  // The expected sentences come from the same locale table the UI reads.
+  const maxHeld = (scope: "own" | "team" | "tenant" | "all") =>
+    t("identity.groups.maxHeld", { scope: scopeLabel(scope) });
   // session.read: the caller holds 本团队.
   expect(scopeDisabledReason("session.read", "own", "team")).toBeUndefined();
   expect(scopeDisabledReason("session.read", "team", "team")).toBeUndefined();
-  expect(scopeDisabledReason("session.read", "tenant", "team")).toBe("最高 本团队，超出你的权限。");
-  expect(scopeDisabledReason("session.read", "all", "team")).toBe("最高 本团队，超出你的权限。");
+  expect(scopeDisabledReason("session.read", "tenant", "team")).toBe(maxHeld("team"));
+  expect(scopeDisabledReason("session.read", "all", "team")).toBe(maxHeld("team"));
   // A tenant-only key cannot use own/team at all.
-  expect(scopeDisabledReason("account.read", "team", "tenant")).toBe("这项能力仅支持租户级范围。");
+  expect(scopeDisabledReason("account.read", "team", "tenant")).toBe(t("identity.groups.scopeTenantOnly"));
   expect(scopeDisabledReason("account.read", "tenant", "tenant")).toBeUndefined();
   // No key, no grant.
-  expect(scopeDisabledReason("bot.manage", "team", undefined)).toBe("你没有这项能力，不能授予。");
+  expect(scopeDisabledReason("bot.manage", "team", undefined)).toBe(t("identity.groups.cannotGrant"));
   // A deployment administrator holds everything.
   setEffectivePermissions({}, true);
   expect(scopeDisabledReason("session.read", "all", "all")).toBeUndefined();

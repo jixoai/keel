@@ -17,7 +17,10 @@ test("catalog: every section count equals its visible entries", () => {
     total += sectionCount(section.id);
   }
   expect(total).toBe(CATALOG_ENTRIES.length);
-  expect(CATALOG_ENTRIES.length).toBe(PORTED_ENTRIES.length + 3);
+  // The catalog is all-ported since upstream 0ab5d27 (the old '+ 3' counted
+  // three entries that were blocked before that port; keeping it would require
+  // inventing blocked entries that no longer exist).
+  expect(CATALOG_ENTRIES.length).toBe(PORTED_ENTRIES.length);
 });
 
 test("catalog: every entry appears once and every section is non-empty", () => {

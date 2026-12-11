@@ -438,6 +438,9 @@
   "identity.groups.scopeValue": "Scope · %{scope}",
   "identity.groups.ceiling": "Max: %{scope}",
   "identity.groups.maxGrant": "You can grant at most %{scope}.",
+  "identity.groups.maxHeld": "Max %{scope}; beyond your grant.",
+  "identity.groups.scopeTenantOnly": "This capability only supports the tenant scope.",
+  "identity.groups.scopeUnsupported": "This capability does not offer that scope.",
   "identity.groups.domainToggle": "%{action} %{domain} capabilities",
   "identity.groups.domainGranted": "%{granted} / %{total} granted",
   "identity.groups.reviewBefore": "Review before registering",
@@ -770,5 +773,7 @@
   "identity.common.scopeUnset": ", not granted",
   "identity.common.scopeReadonly": ", read-only",
   "share.badge": "Shared %{count}",
+  "share.relation.viewer": "Can view",
+  "share.relation.editor": "Can edit",
   "identity.bots.open": "Open Bot %{name}"
 }

@@ -438,6 +438,9 @@
   "identity.groups.scopeValue": "范围 · %{scope}",
   "identity.groups.ceiling": "最高：%{scope}",
   "identity.groups.maxGrant": "你最多只能授予「%{scope}」。",
+  "identity.groups.maxHeld": "最高 %{scope}，超出你的权限。",
+  "identity.groups.scopeTenantOnly": "这项能力仅支持租户级范围。",
+  "identity.groups.scopeUnsupported": "这项能力没有这个范围。",
   "identity.groups.domainToggle": "%{action} %{domain} 能力",
   "identity.groups.domainGranted": "已授 %{granted} / %{total}",
   "identity.groups.reviewBefore": "登记前可核对",
@@ -770,5 +773,7 @@
   "identity.common.scopeUnset": "，未授予",
   "identity.common.scopeReadonly": "，只读",
   "share.badge": "已共享 %{count}",
+  "share.relation.viewer": "可查看",
+  "share.relation.editor": "可编辑",
   "identity.bots.open": "打开 Bot %{name}"
 }

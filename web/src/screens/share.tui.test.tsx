@@ -3,9 +3,23 @@
 // source filter. The fixture transport carries real in-memory tuples, so the
 // add/revoke transitions these tests drive are the same calls the live
 // transport makes.
-import { expect, open, test } from "nsh/test";
+import { afterEach, expect, open, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
 
-const app = (width = 1440) => open("../../App.tsx", { width, host: { params: { fixture: true } } });
+afterEach(() => setLocale(null));
+
+/** The Chinese labels this file asserts come from the locale table, so the app
+ * must be opened in zh-CN: the nsh default follows the host machine and would
+ * resolve `t()` to English on an English CI machine. */
+const app = (width = 1440) => {
+  setLocale("zh-CN");
+  return open("../../App.tsx", {
+    width,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { fixture: true } },
+  });
+};
 
 test("TUI: 会话共享——共享给我筛选、所有者门、添加与撤销", async () => {
   const view = await app();

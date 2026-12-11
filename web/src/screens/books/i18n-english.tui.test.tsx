@@ -50,20 +50,64 @@ const FIXTURE_DATA = [
   "生产 Webhook",
   "旧版触发器",
 ];
-/** The TUI host abbreviates the global system bar to these labels; they are
- * shell chrome, not a delivered surface. Filtered as whole text nodes so the
- * delivered screens are still checked character for character. */
-const SYSTEM_BAR_CHROME = new Set(["声", "音设", "通知2", "浅色", "命令"]);
-const expectNoChineseUi = (texts: string[]) => {
-  let joined = texts
-    .filter((text) => !SYSTEM_BAR_CHROME.has(text))
-    .join("\n");
+/** The TUI host abbreviates each global system-bar action to one short label;
+ * they are shell chrome, not a delivered surface. The exclusion is scoped to
+ * that action's own testID and counted, never applied to the string globally:
+ * the ChapterRail's translated `shell.settings` (and any other 设置) must still
+ * fail the guard if it is not translated. */
+const SYSTEM_BAR_CHROME: ReadonlyArray<{ id: string; label: string }> = [
+  { id: "system-bar-sound", label: "声" },
+  { id: "system-bar-sound-settings", label: "音设" },
+  { id: "system-bar-notifications", label: "通知2" },
+  { id: "system-bar-theme", label: "浅色" },
+  { id: "system-bar-settings", label: "设置" },
+  { id: "system-bar-command", label: "命令" },
+];
+
+type GuardView = {
+  texts: () => string[];
+  count: (selector: string) => number;
+};
+
+/** How many times each chrome label actually renders inside its own system-bar
+ * action; a duplicate elsewhere is not covered by this count. */
+const systemBarChrome = (view: GuardView): Map<string, number> => {
+  const chrome = new Map<string, number>();
+  for (const { id, label } of SYSTEM_BAR_CHROME) {
+    const count = view.count(`id:${id} >> text:${label}`);
+    if (count > 0) chrome.set(label, count);
+  }
+  return chrome;
+};
+
+const expectNoChineseUi = (view: GuardView, chrome = systemBarChrome(view)) => {
+  const remainingChrome = new Map(chrome);
+  const remaining: string[] = [];
+  for (const text of view.texts()) {
+    const covered = remainingChrome.get(text) ?? 0;
+    if (covered > 0) {
+      remainingChrome.set(text, covered - 1);
+      continue;
+    }
+    remaining.push(text);
+  }
+  let joined = remaining.join("\n");
   // Longest first: the full fixture sentence must go before its prefix.
   for (const data of [...FIXTURE_DATA].sort((left, right) => right.length - left.length)) {
     joined = joined.split(data).join("");
   }
   expect(joined).not.toMatch(/[\u3400-\u9fff]/);
 };
+
+test("English: the guard covers only the system-bar action, not a duplicate 设置", () => {
+  const view = (texts: string[]) => ({ texts: () => texts, count: () => 0 });
+  // No chrome count: a lone 设置 is real UI and fails.
+  expect(() => expectNoChineseUi(view(["设置"]))).toThrow();
+  // One chrome occurrence is forgiven; a second, non-chrome 设置 still fails.
+  const chrome = new Map([["设置", 1]]);
+  expect(() => expectNoChineseUi(view(["设置", "设置"]), chrome)).toThrow();
+  expect(() => expectNoChineseUi(view(["设置"]), new Map([["设置", 1]]))).not.toThrow();
+});
 
 test("English: accounts page labels are translated", async () => {
   const view = await app();
@@ -149,7 +193,7 @@ test("English: account capabilities render translated capability names", async (
   expect(page).toContain("Manage Bots");
   expect(page).not.toContain("查看会话");
   expect(page).not.toContain("管理 Bot");
-  expectNoChineseUi(view.texts());
+  expectNoChineseUi(view);
 });
 
 test("English: Bot work, keys, sessions and try run are translated", async () => {
@@ -167,7 +211,7 @@ test("English: Bot work, keys, sessions and try run are translated", async () =>
   expect(page).toContain("Tools");
   expect(page).not.toContain("工作说明");
   expect(page).not.toContain("模型类型决定");
-  expectNoChineseUi(view.texts());
+  expectNoChineseUi(view);
 
   await view.press("id:bot-section-keys");
   await view.waitFor("id:bot-keys");
@@ -178,7 +222,7 @@ test("English: Bot work, keys, sessions and try run are translated", async () =>
   expect(page).not.toContain("签发密钥");
   expect(page).not.toContain("已吊销");
   expect(page).not.toContain("未命名密钥");
-  expectNoChineseUi(view.texts());
+  expectNoChineseUi(view);
 
   await view.press("id:bot-section-sessions");
   await view.waitFor("id:bot-sessions");
@@ -186,7 +230,7 @@ test("English: Bot work, keys, sessions and try run are translated", async () =>
   expect(page).toContain("Recent sessions");
   expect(page).toContain("Go to workspace");
   expect(page).not.toContain("去工作区");
-  expectNoChineseUi(view.texts());
+  expectNoChineseUi(view);
 
   await view.press("id:bot-try");
   await view.waitFor("id:bot-try-run");
@@ -196,7 +240,7 @@ test("English: Bot work, keys, sessions and try run are translated", async () =>
   expect(page).not.toContain("开始试跑");
   expect(page).not.toContain("试跑任务");
   expect(page).not.toContain("查订单物流");
-  expectNoChineseUi(view.texts());
+  expectNoChineseUi(view);
 });
 
 test("English: phone Bot capability rows translate scope and grant titles", async () => {
@@ -212,5 +256,5 @@ test("English: phone Bot capability rows translate scope and grant titles", asyn
   expect(page).not.toContain("账号范围");
   expect(page).not.toContain("有效能力");
   expect(page).not.toContain("Bot 授权");
-  expectNoChineseUi(view.texts());
+  expectNoChineseUi(view);
 });

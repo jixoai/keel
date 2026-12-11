@@ -1359,6 +1359,12 @@ test("identity stream: logout clears the identity/Bot chapters and drops an in-f
       sessionCalls += 1;
       return json(200, { sessions: [] });
     }
+    if (path === "/v1/auth/logout") {
+      // store.logout() only clears the local session state after the server
+      // confirms; without this answer the case would test the failed-logout
+      // path instead of the mid-flush session guard.
+      return json(200, { authenticated: false });
+    }
     if (path === "/v1/auth/whoami") {
       // The `all` flush calls loadIdentity() first; without a whoami answer the
       // permissions would be cleared and the flush would stop before the held

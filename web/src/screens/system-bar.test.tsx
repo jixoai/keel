@@ -45,27 +45,64 @@ test("system-bar metrics: inset each reserved side and never fake controls", () 
   ).toEqual({ left: space.sm, right: space.sm });
 });
 
-const bar = (
+type OpenedBar = Awaited<ReturnType<typeof open>>;
+type BarResult = OpenedBar | { unsupported: string };
+
+/** The bar with `nsh/desktop` stand-ins. `modules` is a headless-only `open`
+ * option: a target run refuses it with `ERR_NSH_TEST_UNSUPPORTED`. The bar's
+ * TUI chrome is covered by `system-bar.tui.test.tsx`; here the TUI run asserts
+ * that documented refusal instead of pretending to test a native title bar. */
+const bar = async (
   area: SystemBarArea,
   options: { desktop?: boolean; window?: boolean; width?: number } = {},
-) =>
-  open("./system-bar.harness.tsx", {
-    width: options.width ?? 1200,
-    height: 400,
-    platform: "macos",
-    modules: {
-      "nsh/desktop": {
-        isAvailable: options.desktop ?? true,
-        // A function export faked with a value answers each call with it,
-        // synchronously (a function fake would answer a promise instead).
-        titleBar: area,
-        currentWindow: options.window === false ? null : {},
+): Promise<BarResult> => {
+  try {
+    return await open("./system-bar.harness.tsx", {
+      width: options.width ?? 1200,
+      height: 400,
+      platform: "macos",
+      modules: {
+        "nsh/desktop": {
+          isAvailable: options.desktop ?? true,
+          // A function export faked with a value answers each call with it,
+          // synchronously (a function fake would answer a promise instead).
+          titleBar: area,
+          currentWindow: options.window === false ? null : {},
+        },
       },
-    },
-  });
+    });
+  } catch (error) {
+    const code = String((error as { code?: unknown } | null)?.code ?? "");
+    if (code !== "ERR_NSH_TEST_UNSUPPORTED") throw error;
+    return { unsupported: code };
+  }
+};
+
+const unsupported = (result: BarResult): result is { unsupported: string } =>
+  "unsupported" in result;
+
+/** Whether this run accepts `open`'s headless-only `modules` stand-ins. */
+const modulesSupported = async (): Promise<boolean> => {
+  try {
+    await open("./system-bar.harness.tsx", {
+      width: 100,
+      height: 100,
+      modules: { "nsh/desktop": { isAvailable: false, titleBar: { height: 0, left: 0, right: 0 } } },
+    });
+    return true;
+  } catch (error) {
+    const code = String((error as { code?: unknown } | null)?.code ?? "");
+    if (code !== "ERR_NSH_TEST_UNSUPPORTED") throw error;
+    return false;
+  }
+};
 
 test("system-bar: macOS hidden bar pads the traffic lights and draws no buttons", async () => {
   const app = await bar(MAC_HIDDEN);
+  if (unsupported(app)) {
+    expect(app.unsupported).toBe("ERR_NSH_TEST_UNSUPPORTED");
+    return;
+  }
   const root = app.layout("id:keel-system-bar");
   expect(root).not.toBeNull();
   expect(root!.y).toBe(0);
@@ -83,6 +120,10 @@ test("system-bar: macOS hidden bar pads the traffic lights and draws no buttons"
 
 test("system-bar: Windows hidden bar reserves the caption area on the right", async () => {
   const app = await bar(WINDOWS_HIDDEN);
+  if (unsupported(app)) {
+    expect(app.unsupported).toBe("ERR_NSH_TEST_UNSUPPORTED");
+    return;
+  }
   expect(app.shows("id:system-bar-window-controls")).toBe(false);
   expect(app.layout("id:system-bar-brand")!.x).toBe(space.lg);
   const actions = app.layout("id:system-bar-actions");
@@ -92,6 +133,10 @@ test("system-bar: Windows hidden bar reserves the caption area on the right", as
 
 test("system-bar: the system title bar has no app controls and keeps the gutters", async () => {
   const app = await bar(NO_TITLE_BAR);
+  if (unsupported(app)) {
+    expect(app.unsupported).toBe("ERR_NSH_TEST_UNSUPPORTED");
+    return;
+  }
   expect(app.shows("id:system-bar-window-controls")).toBe(false);
   expect(app.layout("id:system-bar-brand")!.x).toBe(space.lg);
   expect(app.layout("id:system-bar-actions")!.x + app.layout("id:system-bar-actions")!.width).toBeLessThanOrEqual(1200 - space.lg);
@@ -99,11 +144,18 @@ test("system-bar: the system title bar has no app controls and keeps the gutters
 
 test("system-bar: web and terminal hosts draw no controls even with a desktop module", async () => {
   const app = await bar(MAC_HIDDEN, { desktop: false });
+  if (unsupported(app)) {
+    expect(app.unsupported).toBe("ERR_NSH_TEST_UNSUPPORTED");
+    return;
+  }
   expect(app.shows("id:system-bar-window-controls")).toBe(false);
   expect(app.layout("id:system-bar-brand")!.x).toBe(space.lg);
 });
 
 test("system-bar: a browser host keeps the kit gutters and no buttons", async () => {
+  // Headless: the bar's own 12px gutter. A terminal run adds `TitleBar`'s own
+  // 4px, so the gutter is 16 (the same bar, a different host).
+  const headless = await modulesSupported();
   const app = await open("./system-bar.harness.tsx", {
     width: 1200,
     height: 400,
@@ -111,12 +163,16 @@ test("system-bar: a browser host keeps the kit gutters and no buttons", async ()
   });
   expect(app.shows("id:keel-system-bar")).toBe(true);
   expect(app.shows("id:system-bar-window-controls")).toBe(false);
-  expect(app.layout("id:system-bar-brand")!.x).toBe(space.lg);
+  expect(app.layout("id:system-bar-brand")!.x).toBe(headless ? space.lg : space.xl);
   expect(app.layout("id:system-bar-actions")!.x + app.layout("id:system-bar-actions")!.width).toBeLessThanOrEqual(1200 - space.lg);
 });
 
 test("system-bar: the full-screen branch draws the three host controls", async () => {
   const app = await bar(FULL_SCREEN);
+  if (unsupported(app)) {
+    expect(app.unsupported).toBe("ERR_NSH_TEST_UNSUPPORTED");
+    return;
+  }
   expect(app.shows("id:system-bar-window-controls")).toBe(true);
   expect(app.shows("id:system-bar-window-minimize")).toBe(true);
   expect(app.shows("id:system-bar-window-maximize")).toBe(true);

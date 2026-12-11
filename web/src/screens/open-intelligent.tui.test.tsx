@@ -32,14 +32,12 @@ test("TUI: 插件页默认显示内置组件库，打开后渲染终端目录", 
   await app.waitFor("id:open-intelligent-catalog");
   // The terminal view is explicit about its reduced surface.
   expect(app.texts()).toContain("终端视图");
-  // The complete inventory is present, including the blocked entries.
+  // The complete inventory is present. All upstream entries are ported since
+  // 0ab5d27, so the files section lists their names, not "(blocked)" rows.
   expect(app.texts()).toContain("完整清单");
-  expect(app.texts().join("\n")).toContain("FileInput (blocked)");
-  expect(app.texts().join("\n")).toContain("ImageCropper (blocked)");
-  expect(app.texts().join("\n")).toContain("Preferences (blocked)");
-  // The blocked rows carry at least one reason and one alternative.
-  expect(app.texts().join("\n")).toContain("No cross-platform file-picker");
-  expect(app.texts().join("\n")).toContain("替代：");
+  expect(app.texts().join("\n")).toContain("FileInput · ImageCropper · Preferences");
+  expect(app.texts().join("\n")).toContain("55 / 55 ported");
+  expect(app.texts().join("\n")).not.toContain("(blocked)");
   // The five faces are all named.
   for (const face of ["加载", "空", "错", "权限不足", "成功"]) {
     expect(app.texts()).toContain(face);

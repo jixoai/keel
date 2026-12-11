@@ -235,6 +235,10 @@ function BarAction(props: {
   count?: number;
 }) {
   const control = () => (isMobile() ? { width: BOOK_TOUCH_PX, height: BOOK_TOUCH_PX } : null);
+  // A narrow terminal has no touch floor and its text labels are wider than
+  // the phone's 44px icon targets; without compact padding the six actions
+  // consume the row and leave the plugin top-band slot 24px (issue #138).
+  const terminalCompact = () => platform.idiom === "terminal" && isMobile();
   return (
     <If
       when={platform.idiom === "terminal"}
@@ -281,6 +285,7 @@ function BarAction(props: {
         accessibilityLabel={props.label}
         selected={props.selected}
         onPress={props.onPress}
+        style={terminalCompact() ? { paddingHorizontal: space.xxs, minWidth: 0 } : undefined}
       />
     </If>
   );
