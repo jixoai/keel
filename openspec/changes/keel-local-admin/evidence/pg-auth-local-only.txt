@@ -1,6 +1,6 @@
 $ KEEL_TEST_DSN=postgres://kzf@127.0.0.1:5432/keel_test_review?sslmode=disable go test -race -p 1 ./cmd/keel -run TestAuthLocalOnlyE2E -count=1 -v
 === RUN   TestAuthLocalOnlyE2E
---- PASS: TestAuthLocalOnlyE2E (0.18s)
+--- PASS: TestAuthLocalOnlyE2E (0.14s)
 PASS
-ok  	github.com/jixoai/keel/cmd/keel	1.840s
+ok  	github.com/jixoai/keel/cmd/keel	1.775s
 exit=0
