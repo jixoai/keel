@@ -43,6 +43,26 @@ func NewToolRegistry() *ToolRegistry {
 	}
 }
 
+// ArgumentValidator is an optional tool interface for a tool whose advertised
+// schema is deliberately stricter than the schema the harness should enforce.
+// The owner tool advertises its closed action set as an enum so the model sees
+// the capability boundary, but an out-of-set call MUST reach the tool's own
+// typed unknown_action envelope (hint, next_action, availableActions) instead
+// of being replaced by a generic validation error with no structured content.
+type ArgumentValidator interface {
+	ValidationSchema() json.RawMessage
+}
+
+// ValidationSchemaOf returns the schema the registry should validate against:
+// ArgumentValidator's narrower contract when implemented, the advertised schema
+// otherwise. Wrappers forward it so a wrapped tool keeps the same enforcement.
+func ValidationSchemaOf(tool agentcore.AgentTool) json.RawMessage {
+	if validator, ok := tool.(ArgumentValidator); ok {
+		return validator.ValidationSchema()
+	}
+	return tool.Schema()
+}
+
 // Register adds a tool, compiling its JSON Schema up front so bad schemas fail
 // at registration rather than on first call. A duplicate name is an error. A
 // tool whose Schema() is empty is registered with no validation.
@@ -56,7 +76,7 @@ func (r *ToolRegistry) Register(tool agentcore.AgentTool) error {
 	if _, exists := r.tools[name]; exists {
 		return fmt.Errorf("registry: tool %q already registered", name)
 	}
-	if raw := tool.Schema(); len(bytes.TrimSpace(raw)) > 0 && !bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+	if raw := ValidationSchemaOf(tool); len(bytes.TrimSpace(raw)) > 0 && !bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
 		sch, err := compileSchema(name, raw)
 		if err != nil {
 			return fmt.Errorf("registry: tool %q schema: %w", name, err)

@@ -1153,6 +1153,183 @@ func TestOwnerToolUpdateBotRechecksAuthorityBeforeGrantWrite(t *testing.T) {
 	}
 }
 
+// P1 regression: the live re-check inside the revocation window is a public
+// update_bot path, so it MUST return the same typed owner envelope as every
+// other refusal (code/message/hint/next_action), not a bare ErrorResult.
+//
+// Exact sequence: while the caller still holds both keys, an admin-created Bot
+// is granted file.read+file.write; then the caller's file.write is revoked in
+// the window between resolution and the grant write; then update_bot asks for
+// the same file.read+file.write set. Resolution passes, the re-check refuses
+// file.write, and nothing is written.
+func TestOwnerToolRecheckGrantHoldingsRefusalIsTyped(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackend(t)
+	botID := createBotForTest(t, backend, ctx,
+		`{"name":"Revocation Window","botId":"revocation-window","tools":["read","write"],"permissions":["file.read","file.write"]}`)
+	groupID := access.BuiltinGroupID(tenant, "tenant-admin")
+
+	var hookErr error
+	backend.beforeGrantWrite = func() {
+		// Revoke exactly one key: the caller keeps every other grant, so a
+		// denial can only come from the re-check's per-key holding test.
+		hookErr = backend.store.RemovePermissionGroupGrant(context.Background(), tenant, groupID,
+			access.KeyFileWrite, string(access.ScopeTenant))
+	}
+	result, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+		`{"botId":"`+botID+`","permissions":["file.read","file.write"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hookErr != nil {
+		t.Fatalf("revocation hook: %v", hookErr)
+	}
+	if result.IsError == nil || !*result.IsError {
+		t.Fatal("a caller whose file.write was revoked in the window was allowed to persist")
+	}
+	problem := decodeOwnerError(t, result.StructuredContent)
+	if problem["code"] != toolsurface.CodePermissionDenied {
+		t.Fatalf("code = %v, want permission_denied", problem["code"])
+	}
+	if problem["permission"] != access.KeyFileWrite {
+		t.Fatalf("permission = %v, want %s", problem["permission"], access.KeyFileWrite)
+	}
+	hint := ownerString(t, problem, "hint")
+	if !containsAll(hint, access.KeyFileWrite, "list_permissions", "grant") {
+		t.Fatalf("re-check refusal hint does not name the missing key and the repair:\n%s", hint)
+	}
+	next := ownerMap(t, problem, "next_action")
+	if next["tool"] != toolsurface.Owner || next["action"] != toolsurface.ActionListPermissions {
+		t.Fatalf("next_action = %+v, want owner.list_permissions", next)
+	}
+	example := ownerMap(t, next, "example")
+	if example["held"] != true {
+		t.Fatalf("next_action example = %+v, want held:true", example)
+	}
+	// The refused write must not have changed the Bot's grants.
+	record, err := backend.store.GetBot(ctx, tenant, botID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := backend.store.GetProfile(ctx, tenant, record.ProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	grants := grantKeyMap(t, backend, ctx, tenant, profile.AccountID)
+	for _, key := range []string{access.KeyFileRead, access.KeyFileWrite} {
+		if _, held := grants[key]; !held {
+			t.Fatalf("refused update changed grants: %v, missing %s", grants, key)
+		}
+	}
+}
+
+// P2 regression: when the caller holds bot.manage but has no relation to the
+// target Bot, the denial reason is missing_relation. The hint must name the
+// relation requirement, not tell the caller to request a key it already holds.
+func TestOwnerToolMissingRelationHintNamesRelation(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackend(t)
+	botID := createBotForTest(t, backend, ctx,
+		`{"name":"Unrelated","botId":"unrelated","tools":["read"],"permissions":["file.read"]}`)
+	owner, err := backend.store.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownerProfile, err := backend.store.GetProfile(ctx, tenant, owner.ProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Remove the creator relation create_bot wrote for the owner account. The
+	// key grant stays, so only the resource relation is missing.
+	if err := backend.store.DeleteResourceRelation(ctx, tenant, "bot", botID,
+		store.RelationOwner, store.RelationSubjectAccount, ownerProfile.AccountID.String()); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+		`{"botId":"`+botID+`","name":"Renamed"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError == nil || !*result.IsError {
+		t.Fatal("update_bot without the owner relation was accepted")
+	}
+	problem := decodeOwnerError(t, result.StructuredContent)
+	if problem["code"] != toolsurface.CodePermissionDenied {
+		t.Fatalf("code = %v, want permission_denied", problem["code"])
+	}
+	if problem["reason"] != "missing_relation" {
+		t.Fatalf("reason = %v, want missing_relation", problem["reason"])
+	}
+	hint := ownerString(t, problem, "hint")
+	if !containsAll(hint, access.KeyBotManage, "relation", string(access.RelationOwner), botID) {
+		t.Fatalf("missing_relation hint does not name the held key, the relation and the Bot:\n%s", hint)
+	}
+	if strings.Contains(hint, "lacks "+access.KeyBotManage) {
+		t.Fatalf("missing_relation hint still tells the caller to obtain a key it holds:\n%s", hint)
+	}
+	next := ownerMap(t, problem, "next_action")
+	if next["action"] != toolsurface.ActionListBots {
+		t.Fatalf("next_action = %+v, want list_bots", next)
+	}
+	record, err := backend.store.GetBot(ctx, tenant, botID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.Name != "Unrelated" {
+		t.Fatalf("refused update changed the name to %q", record.Name)
+	}
+}
+
+// P2 regression: the roster preflight authorizes each seat with bot.invoke.
+// Its denial must carry the decision reason too, otherwise a missing relation
+// still produces the generic "grant bot.invoke" hint.
+func TestOwnerToolRosterMissingRelationHintNamesRelation(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackend(t)
+	memberID := createBotForTest(t, backend, ctx,
+		`{"name":"Roster Member","botId":"roster-member","tools":["read"],"permissions":["file.read"]}`)
+	owner, err := backend.store.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownerProfile, err := backend.store.GetProfile(ctx, tenant, owner.ProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := backend.store.DeleteResourceRelation(ctx, tenant, "bot", memberID,
+		store.RelationOwner, store.RelationSubjectAccount, ownerProfile.AccountID.String()); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := backend.Invoke(ctx, toolsurface.ActionCreateTeam, json.RawMessage(
+		`{"name":"Roster Team","mission":"m","roster":[{"botId":"`+memberID+`","role":"captain"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError == nil || !*result.IsError {
+		t.Fatal("create_team seated a member without the invoke relation")
+	}
+	problem := decodeOwnerError(t, result.StructuredContent)
+	if problem["code"] != toolsurface.CodePermissionDenied {
+		t.Fatalf("code = %v, want permission_denied", problem["code"])
+	}
+	if problem["reason"] != "missing_relation" {
+		t.Fatalf("reason = %v, want missing_relation", problem["reason"])
+	}
+	if problem["permission"] != access.KeyBotInvoke {
+		t.Fatalf("permission = %v, want %s", problem["permission"], access.KeyBotInvoke)
+	}
+	hint := ownerString(t, problem, "hint")
+	if !containsAll(hint, access.KeyBotInvoke, "relation", string(access.RelationViewer), memberID) {
+		t.Fatalf("roster missing_relation hint does not name the held key, the required viewer relation and the Bot:\n%s", hint)
+	}
+	if strings.Contains(hint, "lacks "+access.KeyBotInvoke) {
+		t.Fatalf("roster missing_relation hint still tells the caller to obtain a key it holds:\n%s", hint)
+	}
+	next := ownerMap(t, problem, "next_action")
+	if next["action"] != toolsurface.ActionListBots {
+		t.Fatalf("next_action = %+v, want list_bots", next)
+	}
+}
+
 // P1: a rejected update (incoherent resulting Harness) must not have written
 // any grant. The exact review reproduction: permissions ["file.read"] on a Bot
 // that still declares write.

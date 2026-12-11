@@ -3,6 +3,8 @@ package toolsurface
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/jixoai/keel/internal/agentcore"
@@ -19,6 +21,28 @@ func (b *recordingOwnerBackend) Invoke(_ context.Context, action string, args js
 	return agentcore.AgentToolResult{
 		Content: agentcore.ContentList{agentcore.NewTextContent("ok")},
 	}, nil
+}
+
+// refusingOwnerBackend mirrors the production owner backend's unknown-action
+// contract: the aggregate tool delegates an out-of-set action so the backend
+// can return the full typed envelope, not the generic validation error.
+type refusingOwnerBackend struct {
+	action string
+}
+
+func (b *refusingOwnerBackend) Invoke(_ context.Context, action string, _ json.RawMessage) (agentcore.AgentToolResult, error) {
+	b.action = action
+	result, err := ErrorResultWithFeedback(CodeUnknownAction, Owner,
+		"unknown action "+action, map[string]any{"availableActions": OwnerActions()},
+		ToolFeedback{
+			Hint: fmt.Sprintf("owner has a closed action set; %s is not one of them. Use one of: %s. "+
+				"list_bots/list_teams show current identity state and list_permissions shows the permission catalog.",
+				action, strings.Join(OwnerActions(), ", ")),
+			NextAction: NextAction(Owner, ActionListPermissions, map[string]any{
+				"action": ActionListPermissions,
+			}),
+		})
+	return result, err
 }
 
 func TestOwnerToolDispatchesItsClosedActions(t *testing.T) {
@@ -42,11 +66,15 @@ func TestOwnerToolDispatchesItsClosedActions(t *testing.T) {
 }
 
 func TestOwnerToolUnknownActionIsTyped(t *testing.T) {
-	tool := NewOwnerTool(&recordingOwnerBackend{})
+	backend := &refusingOwnerBackend{}
+	tool := NewOwnerTool(backend)
 	result, err := tool.Execute(context.Background(), "call-1",
 		json.RawMessage(`{"action":"delete_everything"}`), nil)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if backend.action != "delete_everything" {
+		t.Fatalf("backend action = %q, want the out-of-set action delegated to the owner envelope", backend.action)
 	}
 	if result.IsError == nil || !*result.IsError {
 		t.Fatal("unknown action did not produce an error result")
@@ -58,6 +86,16 @@ func TestOwnerToolUnknownActionIsTyped(t *testing.T) {
 	inner, _ := document["error"].(map[string]any)
 	if inner["code"] != CodeUnknownAction {
 		t.Fatalf("code = %v, want %s", inner["code"], CodeUnknownAction)
+	}
+	if hint, _ := inner["hint"].(string); hint == "" {
+		t.Fatalf("unknown-action envelope has no hint: %+v", inner)
+	}
+	if _, ok := inner["next_action"]; !ok {
+		t.Fatalf("unknown-action envelope has no next_action: %+v", inner)
+	}
+	available, ok := inner["availableActions"].([]string)
+	if !ok || len(available) != len(OwnerActions()) {
+		t.Fatalf("availableActions = %#v", inner["availableActions"])
 	}
 }
 
