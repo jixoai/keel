@@ -77,13 +77,43 @@ export function resolveApiBase({ hostAvailable, platformOs, env }: ApiBaseInputs
   return (typeof configured === "string" ? httpBaseOf(configured) : "") || DEFAULT_NATIVE_API_BASE;
 }
 
-/** The base for the running app. */
-export function apiBase(): string {
-  return resolveApiBase({
+/** The launch facts the running app exposes. Not user input: a page's query
+ * string, `host.params` or a request header never reaches this resolver. */
+export function launchInputs(): ApiBaseInputs {
+  return {
     hostAvailable: host.available(),
     platformOs: platform.os,
     env: processEnv(),
-  });
+  };
+}
+
+/** The base for the running app. */
+export function apiBase(): string {
+  return resolveApiBase(launchInputs());
+}
+
+/**
+ * True when this launch is the packaged NSH native app, not a browser page or
+ * an embedding host (`nsh test`, TUI).
+ *
+ * This is the existing launch-capability signal from `resolveApiBase`, reused
+ * rather than a second switch: only the native app has no host module, a
+ * desktop platform and the launcher's `KEEL_AGENT_URL` grant (`nsh.json`
+ * `capabilities.process.env`). A browser page cannot acquire it — the wasm
+ * runtime reports `platform.os === "web"` and no process environment — and a
+ * query parameter, `host.params` or a request header is never an input.
+ *
+ * A native launch whose `KEEL_AGENT_URL` is missing is an unusable launch
+ * (there is no address to call); it stays on the web path rather than being
+ * guessed native from the platform alone (which would also catch TUI/tests).
+ */
+export function nativeShellFrom(inputs: ApiBaseInputs): boolean {
+  return resolveApiBase(inputs) !== "";
+}
+
+/** Is this launch the NSH native app? */
+export function isNativeShell(): boolean {
+  return nativeShellFrom(launchInputs());
 }
 
 /** Fetch credentials mode for a request that still reads a scoped cookie

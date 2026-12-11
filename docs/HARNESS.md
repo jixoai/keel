@@ -59,6 +59,10 @@ keel version
   `POST /v1/auth/local-session` 以内置 local-admin 进入（CLI/curl 必须带 `X-Keel-Local-Session: 1`，跨站请求 403 `local_session_preflight_required`）；显式退出/密码登录后匿名回环返回
   401，刷新停在登录门（带"以本机管理员继续"），不静默恢复；`off` 需显式
   `[server].insecure = true` 且公网拒绝启动。
+- **Native 壳与 Web 分离（#189）**：打包的 NSH 原生壳（`KEEL_AGENT_URL` 启动契约、
+  无 web host）没有登录门，也没有"退出登录/切换账号"：启动自动 claim 本机管理员，
+  设置页身份固定为"本机管理员"；浏览器页面保留登录门与退出/切换。判定只读启动
+  事实，不接受查询参数/请求头。多窗口/多 Profile 评估见 `docs/MULTI-PROFILE.md`。
 - 静态 UI 同源托管 `web/dist`（`nsh package --target web` 的产物；未构建时 JSON 404 带构建指引）。
 - `keel serve` 是**单租户**产品进程（`[server].tenant`）：插件安装/状态/审计按该 tenant 存储与过滤
   （`plugins(tenant_id,id)`、`plugin_audit.tenant_id` NOT NULL；manager 绑定这一个 tenant，不存在部署级

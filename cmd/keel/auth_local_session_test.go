@@ -820,3 +820,103 @@ func TestLocalAdminSessionBotKeyIsNotLocalAdmin(t *testing.T) {
 		t.Fatalf("valid bot key inherited the local administrator: %v", body)
 	}
 }
+
+// TestLocalAdminIdentityHeadersCannotChooseIdentity pins the native shell's
+// security boundary (issue #189): the identity is the server's local-admin
+// principal, and a forged X-Account-ID / X-Tenant-ID / X-Bot-ID (or a user
+// header such as X-Forwarded-User) cannot select another account. A forged
+// session bearer is rejected instead of falling back to the local admin.
+func TestLocalAdminIdentityHeadersCannotChooseIdentity(t *testing.T) {
+	env := newLocalSessionEnv(t, authModeLocalOnly)
+	forged := map[string]string{
+		"X-Tenant-ID":          uuid.New().String(),
+		"X-Account-ID":         uuid.New().String(),
+		"X-Bot-ID":             "forged-bot",
+		"X-Forwarded-User":     "root",
+		"X-Keel-Local-Session": "1",
+	}
+
+	status, body := env.doRaw(http.MethodGet, "/v1/auth/whoami", nil, "",
+		"127.0.0.1:13750", "127.0.0.1:41000", forged)
+	if status != http.StatusOK {
+		t.Fatalf("anonymous local whoami = %d %v", status, body)
+	}
+	if body["accountId"] != localAdminIDString || body["tenantId"] != env.tenant.String() || body["botId"] != "" {
+		t.Fatalf("forged identity headers reached the handler: %v", body)
+	}
+
+	// The claim path is the native shell's entry. Its session document must
+	// name the built-in local admin, never the headers' account.
+	status, claimed := env.doRaw(http.MethodPost, "/v1/auth/local-session", nil, "",
+		"127.0.0.1:13750", "127.0.0.1:41000", forged)
+	if status != http.StatusOK || claimed["localAdmin"] != true {
+		t.Fatalf("local session with forged headers = %d %v", status, claimed)
+	}
+	account, _ := claimed["account"].(map[string]any)
+	if account["id"] != localAdminIDString || account["username"] != localAdminUsername {
+		t.Fatalf("local session identity = %v, want %s", account, localAdminIDString)
+	}
+
+	// A bearer that looks like a session token but does not verify is a 401,
+	// not a silent fallback to the local administrator.
+	status, body = env.doRaw(http.MethodGet, "/v1/auth/whoami", nil, "keel_sess_v1.invalid.invalid",
+		"127.0.0.1:13750", "127.0.0.1:41000", forged)
+	if status != http.StatusUnauthorized {
+		t.Fatalf("invalid bearer = %d %v, want 401", status, body)
+	}
+	if body["accountId"] == localAdminIDString {
+		t.Fatalf("invalid bearer inherited the local administrator: %v", body)
+	}
+}
+
+// TestRequiredAuthRejectsForgedIdentityHeaders keeps the remote/Web deployment
+// unchanged (issue #189): auth=required has no local entry, and forged identity
+// headers grant nothing.
+func TestRequiredAuthRejectsForgedIdentityHeaders(t *testing.T) {
+	env := newLocalSessionEnv(t, authModeRequired)
+	// Bootstrap a real super admin so the deployment has accounts: the
+	// anonymous answer must be 401, not the no-admin 503.
+	setup, hash, err := auth.MintSetupToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.st.CreateBootstrapToken(context.Background(), env.tenant, hash,
+		time.Now().UTC().Add(time.Hour), "local-session-test"); err != nil {
+		t.Fatalf("create bootstrap token: %v", err)
+	}
+	if _, err := env.ctrl.service.Bootstrap(context.Background(), setup, "root", "root-password-123", "Root"); err != nil {
+		t.Fatalf("bootstrap: %v", err)
+	}
+	forged := map[string]string{
+		"X-Tenant-ID":          uuid.New().String(),
+		"X-Account-ID":         uuid.New().String(),
+		"X-Bot-ID":             "forged-bot",
+		"X-Keel-Local-Session": "1",
+	}
+
+	for _, tc := range []struct {
+		method string
+		path   string
+	}{
+		{http.MethodGet, "/v1/auth/whoami"},
+		{http.MethodGet, "/v1/sessions"},
+	} {
+		status, body := env.doRaw(tc.method, tc.path, nil, "",
+			"127.0.0.1:13750", "127.0.0.1:41000", forged)
+		if status != http.StatusUnauthorized {
+			t.Fatalf("%s %s anonymous + forged headers = %d %v, want 401", tc.method, tc.path, status, body)
+		}
+	}
+
+	status, body := env.doRaw(http.MethodPost, "/v1/auth/local-session", nil, "",
+		"127.0.0.1:13750", "127.0.0.1:41000", forged)
+	if status != http.StatusConflict || body["code"] != "local_session_unavailable" {
+		t.Fatalf("required local-session = %d %v, want 409 local_session_unavailable", status, body)
+	}
+
+	status, body = env.doRaw(http.MethodGet, "/v1/auth/whoami", nil, "keel_sess_v1.invalid.invalid",
+		"127.0.0.1:13750", "127.0.0.1:41000", forged)
+	if status != http.StatusUnauthorized {
+		t.Fatalf("required forged bearer = %d %v, want 401", status, body)
+	}
+}
