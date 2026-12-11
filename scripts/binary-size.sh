@@ -14,6 +14,8 @@
 # Usage:
 #   scripts/binary-size.sh                      # base = HEAD (uncommitted delta)
 #   scripts/binary-size.sh --base origin/main   # base = a ref (CI pull request)
+#   scripts/binary-size.sh --base "$BASE" --fallback-base origin/main
+#   scripts/binary-size.sh --base "$BASE" --print-base  # resolve only (fixtures)
 #   scripts/binary-size.sh --budget-kb 256 --targets "linux/amd64"
 #   scripts/binary-size.sh --bins "./cmd/runtime"
 #
@@ -23,16 +25,21 @@
 #
 # The base revision must be present in the local object store: the CI checkout
 # uses fetch-depth 0 (shallow clones cannot measure a delta), and a local run
-# needs the base commit reachable (git fetch it first if not).
+# needs the base commit reachable (git fetch it first if not). A force-push can
+# orphan the push event's `before` commit; --fallback-base makes the gate
+# compare against the merge-base with that ref (for example origin/main) and
+# print the substitution instead of failing on missing history.
 set -euo pipefail
 
 base_ref="HEAD"
+fallback_ref=""
+print_base=0
 budget_kb="${KEEL_BINARY_SIZE_BUDGET_KB:-128}"
 targets=("linux/amd64" "linux/arm64")
 bins=("./cmd/keel" "./cmd/runtime")
 
 usage() {
-  sed -n '2,26p' "$0" | sed 's/^# ?//'
+  sed -n '2,/^set -euo pipefail/p' "$0" | sed '$d' | sed 's/^# ?//'
 }
 
 while [ "$#" -gt 0 ]; do
@@ -40,6 +47,10 @@ while [ "$#" -gt 0 ]; do
     --base)
       [ "$#" -ge 2 ] || { echo "binary-size: --base needs a value" >&2; exit 2; }
       base_ref="$2"; shift 2 ;;
+    --fallback-base)
+      [ "$#" -ge 2 ] || { echo "binary-size: --fallback-base needs a value" >&2; exit 2; }
+      fallback_ref="$2"; shift 2 ;;
+    --print-base) print_base=1; shift ;;
     --budget-kb)
       [ "$#" -ge 2 ] || { echo "binary-size: --budget-kb needs a value" >&2; exit 2; }
       budget_kb="$2"; shift 2 ;;
@@ -70,9 +81,29 @@ fi
 
 repo_root="$(git rev-parse --show-toplevel)"
 if ! base_sha="$(git -C "$repo_root" rev-parse --verify --quiet "$base_ref^{commit}")"; then
-  echo "binary-size: base revision '$base_ref' is not in this clone." >&2
-  echo "binary-size: the gate needs the base commit's tree (CI: actions/checkout fetch-depth: 0)." >&2
-  exit 2
+  if [ -n "$fallback_ref" ]; then
+    # A force-push can orphan the push event's `before` commit. Comparing
+    # against the merge-base with the target branch still measures everything
+    # this branch adds; the warning makes the substituted base explicit.
+    if ! fallback_sha="$(git -C "$repo_root" rev-parse --verify --quiet "$fallback_ref^{commit}")"; then
+      echo "binary-size: fallback revision '$fallback_ref' is not in this clone." >&2
+      exit 2
+    fi
+    if ! base_sha="$(git -C "$repo_root" merge-base "$fallback_sha" HEAD)"; then
+      echo "binary-size: no merge-base between '$fallback_ref' and HEAD." >&2
+      exit 2
+    fi
+    echo "binary-size: base revision '$base_ref' is not in this clone; falling back to the merge-base with '$fallback_ref' ($base_sha)." >&2
+  else
+    echo "binary-size: base revision '$base_ref' is not in this clone." >&2
+    echo "binary-size: the gate needs the base commit's tree (CI: actions/checkout fetch-depth: 0)." >&2
+    echo "binary-size: pass --fallback-base origin/main to compare against a reachable merge-base." >&2
+    exit 2
+  fi
+fi
+if [ "$print_base" -eq 1 ]; then
+  echo "$base_sha"
+  exit 0
 fi
 
 work_dir="$(mktemp -d "${TMPDIR:-/tmp}/keel-size.XXXXXX")"
