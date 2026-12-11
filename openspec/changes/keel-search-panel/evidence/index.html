@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keel-search-panel evidence · #186</title>
+<style>
+  :root { color-scheme: dark; --bg: #111214; --panel: #1b1d21; --line: #30343a; --text: #e8e9ea; --muted: #9aa0a6; --ok: #2e7d32; --bad: #b3261e; }
+  body { margin: 0; padding: 32px; background: var(--bg); color: var(--text); font: 14px/1.5 -apple-system, "SF Pro Text", "PingFang SC", sans-serif; }
+  h1, h2, h3 { font-weight: 600; } code { background: #262a2f; padding: 1px 5px; border-radius: 4px; }
+  section { margin: 0 0 32px; padding: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 16px; }
+  th, td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; white-space: pre-wrap; }
+  th { color: var(--muted); font-weight: 500; }
+  tr.pass td:first-child, td.pass { color: #8dd18f; } tr.fail td:first-child, td.fail { color: #ff8f88; }
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; align-items: start; }
+  figure { margin: 0; } img { width: 100%; border: 1px solid var(--line); border-radius: 8px; display: block; }
+  figcaption { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; }
+  .badge.ok { background: #123d18; color: #8dd18f; } .badge.bad { background: #431713; color: #ff8f88; }
+</style>
+</head>
+<body>
+<h1>keel-search-panel · issue #186 (feedback #178 item 3)</h1>
+<section>
+  <p>Surface: the global command palette (Mod+K). The screenshot's stacked titles are 60-rune session titles wrapping inside fixed 28px rows; this change makes every row one line, gives the search bar one surface, clears the card's top inset, and takes the 44px touch floor at 390.</p>
+  <p>Head: <code>2a0ce2c46d66a352c83d8d7478bac08fc7f8f16c</code> · build revision: <code>2a0ce2c4</code> · captured: 2026-12-11T17:22:09.040Z · dirty: false · before: <code>562bb869</code> <span class="badge bad">expected failures</span> · after: <span class="badge ok">PASS</span></p>
+  <p>UNCOVERED: <strong>0</strong> · gates: panel bounds, document overflow, search field inside the card and 44/32px, row height 32/44px, row overlap, one-line text inside its row, one highlighted row, focus, arrows, empty state, Escape's two stages.</p>
+</section>
+<section><h2>Gates — before</h2><table><thead><tr><th>viewport</th><th>gates</th><th>problems</th></tr></thead><tbody><tr class="fail"><td>1440×900</td><td>FAIL</td><td>search field 30 &lt; 32 at 1440
+row 0: 28 &lt; 32 at 1440
+row 1: 28 &lt; 32 at 1440
+row 2: 28 &lt; 32 at 1440
+row 3: 28 &lt; 32 at 1440
+row 4: 28 &lt; 32 at 1440
+row 5: 28 &lt; 32 at 1440
+row 6: 28 &lt; 32 at 1440
+row 7: 28 &lt; 32 at 1440
+row 0: text above its row
+row 1: text above its row
+row 2: text above its row
+row 3: text above its row</td></tr><tr class="fail"><td>1024×900</td><td>FAIL</td><td>search field 30 &lt; 32 at 1024
+row 0: 28 &lt; 32 at 1024
+row 1: 28 &lt; 32 at 1024
+row 2: 28 &lt; 32 at 1024
+row 3: 28 &lt; 32 at 1024
+row 4: 28 &lt; 32 at 1024
+row 5: 28 &lt; 32 at 1024
+row 6: 28 &lt; 32 at 1024
+row 7: 28 &lt; 32 at 1024
+row 0: text above its row
+row 1: text above its row
+row 2: text above its row
+row 3: text above its row</td></tr><tr class="fail"><td>768×1024</td><td>FAIL</td><td>search field 30 &lt; 32 at 768
+row 0: 28 &lt; 32 at 768
+row 1: 28 &lt; 32 at 768
+row 2: 28 &lt; 32 at 768
+row 3: 28 &lt; 32 at 768
+row 4: 28 &lt; 32 at 768
+row 5: 28 &lt; 32 at 768
+row 6: 28 &lt; 32 at 768
+row 7: 28 &lt; 32 at 768
+row 0: text above its row
+row 1: text above its row
+row 2: text above its row
+row 3: text above its row</td></tr><tr class="fail"><td>390×844</td><td>FAIL</td><td>search field 30 &lt; 44 at 390
+row 0: 28 &lt; 44 at 390
+row 1: 28 &lt; 44 at 390
+row 2: 28 &lt; 44 at 390
+row 3: 28 &lt; 44 at 390
+row 4: 28 &lt; 44 at 390
+row 5: 28 &lt; 44 at 390
+row 6: 28 &lt; 44 at 390
+row 7: 28 &lt; 44 at 390
+row 0: text above its row
+row 1: text above its row
+row 2: text above its row
+row 3: text above its row</td></tr><tr class="fail"><td>587×244 (witness)</td><td>FAIL</td><td>search field 30 &lt; 44 at 587
+row 0: 28 &lt; 44 at 587
+row 1: 28 &lt; 44 at 587
+row 2: 28 &lt; 44 at 587
+row 3: 28 &lt; 44 at 587
+row 4: 28 &lt; 44 at 587
+row 5: 28 &lt; 44 at 587
+row 6: 28 &lt; 44 at 587
+row 7: 28 &lt; 44 at 587
+row 0: text above its row
+row 1: text above its row
+row 2: text above its row
+row 3: text above its row</td></tr></tbody></table></section>
+<section><h2>Gates — after</h2><table><thead><tr><th>viewport</th><th>gates</th><th>problems</th></tr></thead><tbody><tr class="pass"><td>1440×900</td><td>PASS</td><td>—</td></tr><tr class="pass"><td>1024×900</td><td>PASS</td><td>—</td></tr><tr class="pass"><td>768×1024</td><td>PASS</td><td>—</td></tr><tr class="pass"><td>390×844</td><td>PASS</td><td>—</td></tr><tr class="pass"><td>587×244 (witness)</td><td>PASS</td><td>—</td></tr></tbody></table></section>
+<section><h2>Coverage — after</h2><table><thead><tr><th>state</th><th>1440</th><th>1024</th><th>768</th><th>390</th></tr></thead><tbody><tr><td>idle</td><td class="pass">covered</td><td class="pass">covered</td><td class="pass">covered</td><td class="pass">covered</td></tr><tr><td>typing</td><td class="pass">covered</td><td class="pass">covered</td><td class="pass">covered</td><td class="pass">covered</td></tr><tr><td>results</td><td class="pass">covered</td><td class="pass">covered</td><td class="pass">covered</td><td class="pass">covered</td></tr><tr><td>empty</td><td class="pass">covered</td><td class="pass">covered</td><td class="pass">covered</td><td class="pass">covered</td></tr><tr><td>focus</td><td class="pass">covered</td><td class="pass">covered</td><td class="pass">covered</td><td class="pass">covered</td></tr><tr><td>arrows</td><td class="pass">covered</td><td class="pass">covered</td><td class="pass">covered</td><td class="pass">covered</td></tr><tr><td>escape</td><td class="pass">covered</td><td class="pass">covered</td><td class="pass">covered</td><td class="pass">covered</td></tr></tbody></table></section>
+<section><h2>State screenshots</h2><h3>before</h3><div class="row"><h3>1440×900</h3><figure><img src="before/results-1440x900.png" alt="before 1440 results"><figcaption>before · 1440×900 · results</figcaption></figure><figure><img src="before/empty-1440x900.png" alt="before 1440 empty"><figcaption>before · 1440×900 · empty</figcaption></figure><figure><img src="before/idle-1440x900.png" alt="before 1440 idle"><figcaption>before · 1440×900 · idle</figcaption></figure></div><div class="row"><h3>1024×900</h3><figure><img src="before/results-1024x900.png" alt="before 1024 results"><figcaption>before · 1024×900 · results</figcaption></figure><figure><img src="before/empty-1024x900.png" alt="before 1024 empty"><figcaption>before · 1024×900 · empty</figcaption></figure><figure><img src="before/idle-1024x900.png" alt="before 1024 idle"><figcaption>before · 1024×900 · idle</figcaption></figure></div><div class="row"><h3>768×1024</h3><figure><img src="before/results-768x1024.png" alt="before 768 results"><figcaption>before · 768×1024 · results</figcaption></figure><figure><img src="before/empty-768x1024.png" alt="before 768 empty"><figcaption>before · 768×1024 · empty</figcaption></figure><figure><img src="before/idle-768x1024.png" alt="before 768 idle"><figcaption>before · 768×1024 · idle</figcaption></figure></div><div class="row"><h3>390×844</h3><figure><img src="before/results-390x844.png" alt="before 390 results"><figcaption>before · 390×844 · results</figcaption></figure><figure><img src="before/empty-390x844.png" alt="before 390 empty"><figcaption>before · 390×844 · empty</figcaption></figure><figure><img src="before/idle-390x844.png" alt="before 390 idle"><figcaption>before · 390×844 · idle</figcaption></figure></div><h3>after</h3><div class="row"><h3>1440×900</h3><figure><img src="after/results-1440x900.png" alt="after 1440 results"><figcaption>after · 1440×900 · results</figcaption></figure><figure><img src="after/empty-1440x900.png" alt="after 1440 empty"><figcaption>after · 1440×900 · empty</figcaption></figure><figure><img src="after/idle-1440x900.png" alt="after 1440 idle"><figcaption>after · 1440×900 · idle</figcaption></figure></div><div class="row"><h3>1024×900</h3><figure><img src="after/results-1024x900.png" alt="after 1024 results"><figcaption>after · 1024×900 · results</figcaption></figure><figure><img src="after/empty-1024x900.png" alt="after 1024 empty"><figcaption>after · 1024×900 · empty</figcaption></figure><figure><img src="after/idle-1024x900.png" alt="after 1024 idle"><figcaption>after · 1024×900 · idle</figcaption></figure></div><div class="row"><h3>768×1024</h3><figure><img src="after/results-768x1024.png" alt="after 768 results"><figcaption>after · 768×1024 · results</figcaption></figure><figure><img src="after/empty-768x1024.png" alt="after 768 empty"><figcaption>after · 768×1024 · empty</figcaption></figure><figure><img src="after/idle-768x1024.png" alt="after 768 idle"><figcaption>after · 768×1024 · idle</figcaption></figure></div><div class="row"><h3>390×844</h3><figure><img src="after/results-390x844.png" alt="after 390 results"><figcaption>after · 390×844 · results</figcaption></figure><figure><img src="after/empty-390x844.png" alt="after 390 empty"><figcaption>after · 390×844 · empty</figcaption></figure><figure><img src="after/idle-390x844.png" alt="after 390 idle"><figcaption>after · 390×844 · idle</figcaption></figure></div></section>
+</body>
+</html>

@@ -27,5 +27,5 @@
 - [x] 4.1 `nsh check`, targeted TUI tests, `kit-size-lint`, `kit-icon-lint`,
       `kit-imports`, `ui-alignment`, `openspec validate --strict`; record the
       head SHA in the evidence report.
-- [ ] 4.2 Commit and push `task/keel-search-panel`; open the PR referencing
+- [x] 4.2 Commit and push `task/keel-search-panel`; open the PR referencing
       #186 with file:line and commands. No merge (independent review).
