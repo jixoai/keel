@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -625,6 +626,52 @@ func TestBotMediaModelsRenameSucceedsAfterModelDisabled(t *testing.T) {
 		`{"media": {"image": {"providerId": "imgprov", "modelId": "img-1"}}}`)
 	if touched.Code != http.StatusBadRequest {
 		t.Fatalf("touch disabled status = %d body=%s", touched.Code, touched.Body.String())
+	}
+}
+
+// TestBotMediaModelsStoredHalfReferenceDoesNotLockUnrelatedUpdates pins the
+// shape half of the same rule: a stored document that is already a half
+// reference (a row written before this edge existed, or by a non-HTTP writer)
+// must not make every later PATCH a 400. The untouched document is carried
+// verbatim; only a request that names the broken family is refused.
+func TestBotMediaModelsStoredHalfReferenceDoesNotLockUnrelatedUpdates(t *testing.T) {
+	api, st, tenant, _ := newMediaBotAPI(t, mediaCatalog())
+	botID := createMediaBot(t, api, tenant, "stored-half")
+	stored, err := st.GetBot(context.Background(), tenant, botID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Bypass the edge once: the store accepts a shape-valid object whose
+	// image family is a half reference (the domain check lives at the edge).
+	stored.MediaModels = json.RawMessage(`{"image":{"providerId":"imgprov"}}`)
+	if _, err := st.UpdateBot(context.Background(), stored, false); err != nil {
+		t.Fatalf("seed stored half reference: %v", err)
+	}
+
+	renamed := patchBotRaw(t, api, tenant, botID, `{"name":"Renamed Around Half"}`)
+	if renamed.Code != http.StatusOK {
+		t.Fatalf("rename-only status = %d body=%s (a stored half reference locked an unrelated write)",
+			renamed.Code, renamed.Body.String())
+	}
+	bot := getBotBody(t, api, tenant, botID)
+	var name string
+	if err := json.Unmarshal(bot["name"], &name); err != nil || name != "Renamed Around Half" {
+		t.Fatalf("rename did not persist: name=%q err=%v", name, err)
+	}
+	if raw := string(bot["media"]); !strings.Contains(raw, `"providerId":"imgprov"`) {
+		t.Fatalf("rename disturbed the stored document: %s", raw)
+	}
+
+	// Naming a family is judged as a shape, so the same half reference is
+	// refused when the request supplies it.
+	touched := patchBotRaw(t, api, tenant, botID,
+		`{"media": {"image": {"providerId": "imgprov"}}}`)
+	if touched.Code != http.StatusBadRequest {
+		t.Fatalf("touched half status = %d body=%s", touched.Code, touched.Body.String())
+	}
+	if fields := refusalFields(t, touched.Body.Bytes()); len(fields) != 1 ||
+		fields[0].Field != "media.image" || fields[0].Code != "incomplete_model" {
+		t.Fatalf("touched half fields = %+v", fields)
 	}
 }
 

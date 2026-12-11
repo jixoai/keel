@@ -96,8 +96,9 @@ func (s *Server) validateBotMediaModels(media *botteam.MediaModels) error
 - 校验范围是请求实际写入的家族，而不是合并后的完整文档。PATCH 缺省 `media`（或 `null`）
   时不重新校验已存引用：settings 变更可以让一个存量引用失效，运行期 fail-closed 是 PR2
   的事实，但不能因此锁死改名、Harness、`defaultModel` 或归档写入。请求触碰失效家族时
-  仍然 400；`{}` 清除后再写合法引用是修复路径。`validateBot` 对合并文档的形状校验也
-  只覆盖请求触碰的文档（存量引用原样写回，不重新做形状判定）。
+  仍然 400；`{}` 清除后再写合法引用是修复路径。形状校验（`validateBot`）同样只看请求
+  触碰的文档：PATCH 缺省 `media`/`null` 时先把合并值里的媒体文档掩成零值再校验，
+  存量引用（包括历史半引用行）原样写回，不会被一次改名重新判定。
 - 读取：`botView` 增加 `Media botteam.MediaModels \`json:"media,omitzero"\``，`botViewOf`
   解码 `record.MediaModels`（坏 JSON 按空，与 `defaultModel` 的 best-effort 一致）。
 - CLI：`botView` 镜像字段并同样使用 `omitzero`（未设置时 `show`/`list --json` 都不出现
@@ -143,7 +144,7 @@ fail-closed）。这一缺口记录在 tasks 的残余风险里，不假装 DELE
 ## 6. 迁移版本顺序（已落地）
 
 #136（`keel-bot-reasoning-avatar`）已合入 main，占用 SQLite tenant v20
-（`default_reasoning`/`avatar`）。本 PR rebase 到该 main，把媒体列追加为
+（`default_reasoning`/`avatar`）。本 PR merge 该 main，把媒体列追加为
 `tenantSchemaV21` + `tenantSpec.version = 21`，测试为 `schema_v21_test.go` 的
 v20 → v21 升级（种子 `tenantSpec.migrations[:20]`、`PRAGMA user_version = 20`、
 checksum 取 `migrations[20]`），断言 v20 行的 `default_reasoning`/`avatar` 原样保留、
