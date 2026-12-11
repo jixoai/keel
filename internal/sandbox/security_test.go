@@ -605,3 +605,127 @@ func TestPlatformUnsupportedIsTyped(t *testing.T) {
 
 var _ = errors.Is
 var _ = fmt.Sprintf
+
+// TestBuiltinsAreConfined is the P0-2 regression suite. A whitelist that only
+// filters the registry leaves the interpreter's builtins reachable: `source`/
+// `.` execute host content, `printf`/`test`/`pwd`/`type` run without a rule, and
+// a guardian rule on a builtin was never consulted. Each probe below failed
+// before the fix.
+func TestBuiltinsAreConfined(t *testing.T) {
+	requireHostDevices(t)
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "evil.sh"), []byte("echo HOST-CONTENT-EXECUTED\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "secret.txt"), []byte("SECRET"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	caller := testCaller(uuid.New())
+	service, _ := newRecordingService(t, []string{root}, nil, nil)
+
+	// view={ls}: every unlisted builtin must be refused, and `source` must not
+	// execute the host file even though the file itself is a readable device.
+	created, err := service.Create(context.Background(), caller, hostSandbox(caller.TenantID, root, "ls"))
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	cases := []struct {
+		script string
+		code   string
+		kind   string
+	}{
+		{"printf 'PRINTF-RAN\\n'", DenialBuiltinNotInView, "builtin"},
+		{"test -f /host/secret.txt", DenialBuiltinNotInView, "builtin"},
+		{"pwd", DenialBuiltinNotInView, "builtin"},
+		{"type ls", DenialBuiltinNotInView, "builtin"},
+		{"source /host/evil.sh", DenialBuiltinNotInView, "builtin"},
+		{". /host/evil.sh", DenialBuiltinNotInView, "builtin"},
+	}
+	for _, testCase := range cases {
+		result, runErr := service.Run(context.Background(), caller, created.Name, RunRequest{Command: testCase.script})
+		if runErr == nil {
+			t.Fatalf("%q ran under a whitelist (stdout=%q)", testCase.script, result.Stdout)
+		}
+		if strings.Contains(result.Stdout, "HOST-CONTENT-EXECUTED") || strings.Contains(result.Stdout, "PRINTF-RAN") {
+			t.Fatalf("%q executed: %q", testCase.script, result.Stdout)
+		}
+		found := false
+		for _, denial := range result.Denials {
+			if denial.Code == testCase.code && denial.Kind == testCase.kind {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("%q denials = %+v, want %s/%s", testCase.script, result.Denials, testCase.kind, testCase.code)
+		}
+	}
+
+	// A named builtin is allowed; its file reads are still gated by the path
+	// policy.
+	def := hostSandbox(caller.TenantID, root, "ls", "test", "echo")
+	def.Name = "named-builtins"
+	named, err := service.Create(context.Background(), caller, def)
+	if err != nil {
+		t.Fatalf("create named: %v", err)
+	}
+	result, runErr := service.Run(context.Background(), caller, named.Name, RunRequest{Command: "test -f /host/secret.txt; echo status=$?"})
+	if runErr != nil {
+		t.Fatalf("named builtin run: %v (%+v)", runErr, result)
+	}
+	if !strings.Contains(result.Stdout, "status=0") {
+		t.Fatalf("named test stdout = %q", result.Stdout)
+	}
+}
+
+// TestGuardianBuiltinIsIntercepted pins the guardian half of P0-2: a guardian
+// rule on a builtin (printf) is consulted exactly like a command.
+func TestGuardianBuiltinIsIntercepted(t *testing.T) {
+	requireHostDevices(t)
+	root := t.TempDir()
+	caller := testCaller(uuid.New())
+	service, _ := newRecordingService(t, []string{root}, nil, nil) // nil guardian => deny
+	def := hostSandbox(caller.TenantID, root)
+	def.Name = "printf-guardian"
+	def.Commands.Rules = []CommandRule{
+		{Mode: ModeGuardian, Name: "printf"},
+		{Mode: ModeAllow, Name: "ls"},
+	}
+	created, err := service.Create(context.Background(), caller, def)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	result, runErr := service.Run(context.Background(), caller, created.Name, RunRequest{Command: "printf 'GUARDIAN-BYPASSED\\n'"})
+	if runErr == nil {
+		t.Fatalf("a guardian builtin ran without a decision (stdout=%q)", result.Stdout)
+	}
+	if !containsDenial(result.Denials, DenialGuardianUnavailable) {
+		t.Fatalf("denials = %+v, want guardian_unavailable", result.Denials)
+	}
+	if strings.Contains(result.Stdout, "GUARDIAN-BYPASSED") {
+		t.Fatalf("guarded builtin output leaked: %q", result.Stdout)
+	}
+}
+
+// TestBuiltinDenyRuleWins pins that an explicit deny rule removes a builtin
+// from the closed set in both command modes.
+func TestBuiltinDenyRuleWins(t *testing.T) {
+	requireHostDevices(t)
+	root := t.TempDir()
+	caller := testCaller(uuid.New())
+	service, _ := newRecordingService(t, []string{root}, nil, nil)
+	def := hostSandbox(caller.TenantID, root, "ls", "printf")
+	def.Name = "deny-printf"
+	// Replace the allow rule rather than duplicating it: one rule per name.
+	def.Commands.Rules[1] = CommandRule{Mode: ModeDeny, Name: "printf"}
+	created, err := service.Create(context.Background(), caller, def)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	result, runErr := service.Run(context.Background(), caller, created.Name, RunRequest{Command: "printf 'x\\n'"})
+	if runErr == nil {
+		t.Fatalf("a denied builtin ran: %q", result.Stdout)
+	}
+	if !containsDenial(result.Denials, DenialBuiltinNotInView) && !containsDenial(result.Denials, DenialCommandRule) {
+		t.Fatalf("denials = %+v, want a builtin/command rule denial", result.Denials)
+	}
+}

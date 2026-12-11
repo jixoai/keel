@@ -126,6 +126,13 @@ const (
 // first (limits, symlink denial).
 type Policy interface {
 	AllowCommand(ctx context.Context, name string, argv []string) error
+	// AllowBuiltin is consulted before a shell builtin runs. Builtins are not
+	// registry commands: they are dispatched by the interpreter itself, so a
+	// command-view filter alone cannot see them. A session policy that means to
+	// confine the shell MUST answer here too (`source` reads and executes a file,
+	// `printf` is a program-like builtin, and `builtin`/`command` are wrappers
+	// that re-enter this gate for their target).
+	AllowBuiltin(ctx context.Context, name string, argv []string) error
 	AllowPath(ctx context.Context, action PathAction, target string) error
 }
 
@@ -400,10 +407,18 @@ func (p hookPolicy) AllowCommand(ctx context.Context, name string, argv []string
 }
 
 func (p hookPolicy) AllowBuiltin(ctx context.Context, name string, argv []string) error {
-	if p.base == nil {
+	if p.base != nil {
+		if err := p.base.AllowBuiltin(ctx, name, argv); err != nil {
+			return err
+		}
+	}
+	if p.hook == nil {
 		return nil
 	}
-	return p.base.AllowBuiltin(ctx, name, argv)
+	if err := p.hook.AllowBuiltin(ctx, name, argv); err != nil {
+		return &policy.DeniedError{Subject: fmt.Sprintf("builtin %q", name), Reason: err.Error()}
+	}
+	return nil
 }
 
 func (p hookPolicy) AllowPath(ctx context.Context, action policy.FileAction, target string) error {

@@ -42,6 +42,12 @@ const (
 	// DenialShellPolicy is the shell's own base-policy refusal (byte limits,
 	// symlink denial) as reported by the structural trace channel.
 	DenialShellPolicy = "shell_policy_denied"
+	// DenialBuiltinNotInView is a shell builtin outside the sandbox's closed
+	// builtin set (source/eval/exec/mapfile and the dispatch escapes).
+	DenialBuiltinNotInView = "builtin_not_in_view"
+	// DenialCommandRule is an explicit command rule refusal (a deny rule, or a
+	// guardian rule that did not allow the request).
+	DenialCommandRule = "command_rule_denied"
 )
 
 // Error is the typed failure. Denials carries the per-request facts of a run

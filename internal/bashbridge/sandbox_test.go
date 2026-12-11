@@ -43,6 +43,7 @@ func requireHostDevices(t *testing.T) {
 type recorderPolicy struct {
 	mu       sync.Mutex
 	commands []string
+	builtins []string
 	paths    []string
 	denyPath string
 }
@@ -51,6 +52,13 @@ func (p *recorderPolicy) AllowCommand(_ context.Context, name string, _ []string
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.commands = append(p.commands, name)
+	return nil
+}
+
+func (p *recorderPolicy) AllowBuiltin(_ context.Context, name string, _ []string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.builtins = append(p.builtins, name)
 	return nil
 }
 

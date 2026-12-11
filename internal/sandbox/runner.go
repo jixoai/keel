@@ -225,6 +225,49 @@ func (p *execPolicy) AllowCommand(ctx context.Context, name string, _ []string) 
 	return nil
 }
 
+// AllowBuiltin implements bashbridge.Policy. Builtins never reach the registry,
+// so this is the only place that can confine them:
+//
+//  1. the closed allowlist decides existence (source/eval/exec/mapfile and the
+//     rest of the dispatch escapes do not exist in a sandbox);
+//  2. an explicit deny command rule for the name wins;
+//  3. a guardian command rule intercepts the builtin exactly like a command
+//     (printf is a program-like builtin and must be interceptable).
+func (p *execPolicy) AllowBuiltin(ctx context.Context, name string, _ []string) error {
+	name = builtinRuleName(name)
+	if !p.def.builtinView()[name] {
+		denial := Denial{
+			Code: DenialBuiltinNotInView, Kind: "builtin", Subject: name,
+			Reason: "the builtin is not in this sandbox's closed builtin set",
+		}
+		p.denials.add(denial)
+		p.service.audit("sandbox.denied", p.def, p.caller, "", map[string]any{
+			"kind": denial.Kind, "code": denial.Code, "subject": denial.Subject,
+			"reason": denial.Reason,
+		})
+		return errors.New(ruleDenialMarker + denial.Reason)
+	}
+	switch mode := commandRuleMode(p.def, name); mode {
+	case ModeDeny:
+		denial := Denial{
+			Code: DenialCommandRule, Kind: "builtin", Subject: name,
+			Reason: "denied by the command rule on " + name,
+		}
+		p.denials.add(denial)
+		p.service.audit("sandbox.denied", p.def, p.caller, "", map[string]any{
+			"kind": denial.Kind, "code": denial.Code, "subject": denial.Subject,
+			"reason": denial.Reason,
+		})
+		return errors.New(ruleDenialMarker + denial.Reason)
+	case ModeGuardian:
+		allowed, reason := p.askGuardian(ctx, "builtin", name, "")
+		if !allowed {
+			return errors.New(ruleDenialMarker + reason)
+		}
+	}
+	return nil
+}
+
 // AllowPath implements bashbridge.Policy: deny/allow/guardian per the rule
 // language. A denial is recorded once, audited, and returned to the shell.
 func (p *execPolicy) AllowPath(ctx context.Context, action bashbridge.PathAction, target string) error {

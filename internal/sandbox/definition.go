@@ -721,21 +721,41 @@ func validateQuota(quota *Quota, guardianTimeoutMS *int64) error {
 	return nil
 }
 
-// shellBuiltins are the pure shell constructs a sandbox always keeps available:
-// printing and state inspection. gbash rewrites `echo` to a registry command
-// when the full registry is installed (which it is, so the view gate can report
-// refusals structurally), so it must be allowed explicitly or every `echo` in a
-// script would be denied. The set is small on purpose and cannot reach a file,
-// the network or a process of its own: a redirect it performs is still gated by
-// the path policy.
+// sandboxBuiltins is the CLOSED set of shell builtins a sandbox may execute.
+// Everything not listed is denied, because the interpreter's builtin vocabulary
+// is much larger than a sandbox's intent:
 //
-// commands.default=deny with an explicit deny rule for one of these names still
-// wins (see commandView): the builtin is only a floor, never an override.
-var shellBuiltins = map[string]bool{"echo": true}
+//   - `source`/`.` read and execute a file through the shell (host content
+//     becomes code, and its file reads are not policy-gated the way a command's
+//     are);
+//   - `eval`, `exec`, `builtin`, `command`, `enable`, `alias`, `unalias` are
+//     dispatch/expansion escapes;
+//   - `ulimit`, `trap`, `wait`, `times`, `shopt`, `hash` are process/shell
+//     state controls with no sandbox meaning;
+//   - `mapfile`/`readarray` read files into variables wholesale.
+//
+// The set is deliberately small and explicit: control flow, printing, variable
+// state, and the predicates a script needs. `echo` and `printf` are here so a
+// script can report its own state; a guardian or deny command rule on them still
+// wins (see commandRulesForBuiltin).
+var sandboxBuiltins = map[string]bool{
+	":": true, "[": true, "true": true, "false": true, "test": true,
+	"echo": true, "printf": true, "pwd": true,
+	"break": true, "continue": true, "exit": true, "return": true,
+	"shift": true, "set": true, "unset": true, "export": true, "readonly": true,
+	"local": true, "declare": true, "typeset": true,
+	"read": true, "cd": true, "type": true,
+}
+
+// builtinRuleName maps a builtin to the name a command rule uses for it. The
+// rule vocabulary is the gbash registry's, so a predicate builtin is matched
+// through its registry spelling when one exists; otherwise the builtin name
+// itself is the rule name.
+func builtinRuleName(name string) string { return name }
 
 // commandView is the session's exact command set: the registry names the view
-// keeps. It is computed from the rules, not from a per-command callback, so the
-// shell's own `command -v` is truthful.
+// keeps, plus the builtins the sandbox allows. It is computed from the rules,
+// not from a per-command callback, so the shell's own `command -v` is truthful.
 func (d Definition) commandView(catalog []string) []string {
 	denied := make(map[string]bool, len(d.Commands.Rules))
 	named := make(map[string]bool, len(d.Commands.Rules))
@@ -753,8 +773,16 @@ func (d Definition) commandView(catalog []string) []string {
 				view = append(view, name)
 			}
 		}
-		for name := range shellBuiltins {
-			if !denied[name] {
+		// Builtins that gbash rewrites to registry commands (echo, read, set,
+		// export, ...) are dispatched through the command path, so the command
+		// view is what gates them; they enter it only when a rule names them
+		// (builtinView below applies the same rule to the pure builtins). A
+		// whitelist means what it says: an unnamed builtin does not exist.
+		for name := range sandboxBuiltins {
+			if denied[name] || !catalogHas(catalog, name) {
+				continue
+			}
+			if named[name] {
 				view = append(view, name)
 			}
 		}
@@ -766,6 +794,48 @@ func (d Definition) commandView(catalog []string) []string {
 		}
 	}
 	return view
+}
+
+func catalogHas(catalog []string, name string) bool {
+	for _, candidate := range catalog {
+		if candidate == name {
+			return true
+		}
+	}
+	return false
+}
+
+// builtinView is the builtin set the run installs: the closed sandbox set minus
+// any explicit deny rule. In blacklist mode a deny rule must still remove a
+// builtin, so the set is always expressed here rather than left implicit.
+func (d Definition) builtinView() map[string]bool {
+	denied := make(map[string]bool, len(d.Commands.Rules))
+	named := make(map[string]bool, len(d.Commands.Rules))
+	for _, rule := range d.Commands.Rules {
+		if rule.Mode == ModeDeny {
+			denied[rule.Name] = true
+			continue
+		}
+		named[rule.Name] = true
+	}
+	out := make(map[string]bool, len(sandboxBuiltins))
+	for name := range sandboxBuiltins {
+		if denied[name] {
+			continue
+		}
+		switch d.Commands.Default {
+		case ModeDeny:
+			// Whitelist: a builtin must be named, except the pure no-ops that
+			// `&&`/`||`/`if` and a script's own control flow depend on. They have no
+			// argument surface and no reach of their own.
+			if named[name] || name == ":" || name == "true" || name == "false" {
+				out[name] = true
+			}
+		default:
+			out[name] = true
+		}
+	}
+	return out
 }
 
 // commandAliases are the (alias -> target) pairs the bridge registers.
