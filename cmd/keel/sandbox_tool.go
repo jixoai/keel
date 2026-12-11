@@ -136,6 +136,9 @@ func (b *sandboxToolBackend) Invoke(ctx context.Context, action string, raw json
 		if ref == "" {
 			return sandboxRefusal(toolsurface.CodeInvalidArguments, "delete needs the sandbox name or id", nil)
 		}
+		// No approval token is forwarded from model input: the model-facing tool
+		// can only delete an unprotected definition. A protected one fails closed
+		// and needs the operator surface (sandbox.Service.DeleteWithRequest).
 		if err := b.service.Delete(ctx, caller, ref); err != nil {
 			return sandboxErrorResult(err, nil)
 		}

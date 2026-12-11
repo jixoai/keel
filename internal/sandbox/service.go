@@ -41,8 +41,9 @@ type Service struct {
 	logger   *slog.Logger
 	now      func() time.Time
 
-	mu    sync.Mutex
-	gates map[uuid.UUID]*sandboxGate
+	mu         sync.Mutex
+	gates      map[uuid.UUID]*sandboxGate
+	tombstones map[string]Definition
 }
 
 // NewService builds the service. The catalog's command vocabulary is required
@@ -167,6 +168,24 @@ func (s *Service) Create(ctx context.Context, caller Caller, def Definition) (De
 	if err != nil {
 		return Definition{}, err
 	}
+	// A create over a deleted definition is a replacement, not a fresh start:
+	// compare it against what it replaced, so delete-and-recreate cannot shed a
+	// protection. The tombstone only matters when the delete itself was refused
+	// or approved; either way the new definition must not be weaker.
+	if previous, ok := s.deletedFor(caller.TenantID, validated.Name); ok {
+		loosening := DescribeLoosening(previous, validated)
+		if len(loosening) > 0 {
+			if reason := s.approvalReason(ctx, caller, previous, validated, ""); reason != "" {
+				s.audit("sandbox.create_refused", previous, caller, reason, map[string]any{
+					"loosening": loosening,
+				})
+				return Definition{}, &Error{
+					Code:    CodeNotApproved,
+					Message: "this sandbox replaces a deleted definition with weaker rules without approval: " + strings.Join(loosening, "; "),
+				}
+			}
+		}
+	}
 	created, err := s.defs.Create(ctx, validated)
 	if err != nil {
 		return Definition{}, err
@@ -259,7 +278,28 @@ func (s *Service) Update(ctx context.Context, caller Caller, ref string, req Upd
 }
 
 // Delete removes a definition the caller owns.
+//
+// A definition with protected rules (guardian or deny) cannot be deleted without
+// an approval: delete-and-recreate is the cheapest self-elevation (the owner
+// removes the guarded definition, creates an unguarded one on the same host
+// directory and reads the protected file). Deletion is therefore refused on the
+// same terms as a loosening update, and the deleted definition's protections are
+// remembered by name so a recreate in the same tenant is compared against them.
 func (s *Service) Delete(ctx context.Context, caller Caller, ref string) error {
+	return s.DeleteWithRequest(ctx, caller, ref, DeleteRequest{})
+}
+
+// DeleteRequest carries the consent handle for deleting a protected definition.
+type DeleteRequest struct {
+	// ApprovalToken is verified by the operator Approver; with none wired the
+	// delete of a protected definition fails closed.
+	ApprovalToken string
+	// Reason is recorded in the audit row with the token.
+	Reason string
+}
+
+// DeleteWithRequest is Delete with the operator consent handle.
+func (s *Service) DeleteWithRequest(ctx context.Context, caller Caller, ref string, req DeleteRequest) error {
 	current, found, err := s.defs.Get(ctx, caller.TenantID, ref)
 	if err != nil {
 		return err
@@ -270,10 +310,27 @@ func (s *Service) Delete(ctx context.Context, caller Caller, ref string) error {
 	if !current.owns(caller) {
 		return errorf(CodeNotOwner, "only the sandbox owner may delete it")
 	}
+	protections := DescribeProtections(current)
+	if len(protections) > 0 {
+		if reason := s.approvalReason(ctx, caller, current, current, req.ApprovalToken); reason != "" {
+			s.audit("sandbox.delete_refused", current, caller, reason, map[string]any{
+				"protections": protections,
+			})
+			return &Error{
+				Code:    CodeNotApproved,
+				Message: "this sandbox has protected rules and cannot be deleted without approval: " + strings.Join(protections, "; "),
+			}
+		}
+	}
 	if err := s.defs.Delete(ctx, caller.TenantID, current.ID); err != nil {
 		return err
 	}
-	s.audit("sandbox.delete", current, caller, "", nil)
+	s.rememberDeleted(current)
+	extra := map[string]any{"protections": protections}
+	if req.ApprovalToken != "" {
+		extra["reason"] = strings.TrimSpace(req.Reason)
+	}
+	s.audit("sandbox.delete", current, caller, "", extra)
 	return nil
 }
 
@@ -340,6 +397,48 @@ func (s *Service) acquire(id uuid.UUID, limit int) (func(), bool) {
 		return func() {}, false
 	}
 	return gate.release, true
+}
+
+// approvalReason returns "" when the change may proceed and a reason string when
+// it must be refused. It is the single place that decides what consent means:
+// a deployment with no Approver cannot accept any consent, because a token the
+// caller supplies itself is not consent.
+func (s *Service) approvalReason(ctx context.Context, caller Caller, current, candidate Definition, token string) string {
+	if s.approver == nil {
+		return "no approval verifier is wired in this deployment"
+	}
+	if strings.TrimSpace(token) == "" {
+		return "the change has no approval token"
+	}
+	if err := s.approver.ApproveLoosening(ctx, caller, current, candidate, token); err != nil {
+		return "the approval was refused: " + err.Error()
+	}
+	return ""
+}
+
+// rememberDeleted keeps a tombstone of the last definition for a name in that
+// tenant, so Create compares a recreate against what it replaced instead of
+// minting a fresh definition. Bounded by definition count (the registry is
+// process-local in this slice).
+func (s *Service) rememberDeleted(def Definition) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.tombstones == nil {
+		s.tombstones = make(map[string]Definition)
+	}
+	key := def.Owner.TenantID.String() + "\x00" + def.Name
+	s.tombstones[key] = def
+}
+
+func (s *Service) deletedFor(tenantID uuid.UUID, name string) (Definition, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.tombstones == nil {
+		return Definition{}, false
+	}
+	key := tenantID.String() + "\x00" + name
+	def, ok := s.tombstones[key]
+	return def, ok
 }
 
 // audit emits one structured audit event. Slice 1 records these as log records

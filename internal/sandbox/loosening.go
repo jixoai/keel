@@ -247,3 +247,28 @@ func unionFilePaths(a, b Definition) []string {
 	add(b.Files.Rules)
 	return out
 }
+
+// DescribeProtections lists the rules a definition relies on to withhold
+// something: guardian and deny rules, plus a deny default. They are the parts an
+// owner must not be able to shed by deleting or replacing the definition.
+func DescribeProtections(def Definition) []string {
+	var out []string
+	for _, rule := range def.Commands.Rules {
+		if rule.Mode == ModeDeny || rule.Mode == ModeGuardian {
+			out = append(out, "command "+rule.Name+" is "+string(rule.Mode))
+		}
+	}
+	for _, rule := range def.Files.Rules {
+		if rule.Mode == ModeDeny || rule.Mode == ModeGuardian {
+			out = append(out, "file path "+rule.Path+" is "+string(rule.Mode))
+		}
+	}
+	if def.Files.Default == ModeDeny {
+		out = append(out, "files.default is deny")
+	}
+	if def.Commands.Default == ModeDeny {
+		out = append(out, "commands.default is deny")
+	}
+	sort.Strings(out)
+	return out
+}

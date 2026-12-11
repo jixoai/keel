@@ -22,8 +22,10 @@ const (
 	CodeNotWired       Code = "sandbox_not_wired"
 	CodeHostRootDenied Code = "sandbox_host_root_denied"
 	CodeUnsupported    Code = "sandbox_unsupported"
-	// CodeNotApproved is the refusal for a loosening update without an approval
-	// token: the owner cannot raise its own permissions by rewriting rules.
+	// CodeNotApproved is the refusal for a loosening update, or for deleting or
+	// recreating a definition with protected rules, without an approval: the
+	// owner cannot raise its own permissions by rewriting, removing or replacing
+	// the definition.
 	CodeNotApproved Code = "sandbox_not_approved"
 )
 

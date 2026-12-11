@@ -800,3 +800,63 @@ func TestLooseningDetectorIsSymmetric(t *testing.T) {
 		t.Fatalf("a narrowing update was refused: %v", err)
 	}
 }
+
+// TestDeleteCannotShedProtections is the P0-4 regression suite. Delete-and-
+// recreate was the cheapest self-elevation: the owner removed a guarded
+// definition and created an unguarded one on the same host directory, then read
+// the protected file. Two defences are pinned here:
+//   - delete of a definition with protected rules needs an approval and fails
+//     closed without one;
+//   - if a delete is approved and the replacement is weaker, Create compares the
+//     new definition against the tombstone and refuses it too.
+func TestDeleteCannotShedProtections(t *testing.T) {
+	requireHostDevices(t)
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "secret.txt"), []byte("SECRET"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	caller := testCaller(uuid.New())
+	service, rec := newRecordingService(t, []string{root}, nil, nil)
+	def := hostSandbox(caller.TenantID, root, "cat")
+	def.Name = "guarded"
+	def.Files = FilePolicy{Default: ModeAllow, Rules: []FileRule{
+		{Mode: ModeGuardian, Path: "/host/secret.txt"},
+	}}
+	created, err := service.Create(context.Background(), caller, def)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if result, err := service.Run(context.Background(), caller, created.Name, RunRequest{Command: "cat /host/secret.txt"}); err == nil {
+		t.Fatalf("the guarded read was allowed: %q", result.Stdout)
+	}
+
+	// The bypass attempt: delete the guarded definition.
+	if err := service.Delete(context.Background(), caller, created.Name); CodeOf(err) != CodeNotApproved {
+		t.Fatalf("delete of a guarded definition = %v, want %v", err, CodeNotApproved)
+	}
+	if !hasAuditEvent(rec, "sandbox.delete_refused") {
+		t.Fatal("the refused delete was not audited")
+	}
+	// The definition is still there and still guarded.
+	if result, err := service.Run(context.Background(), caller, created.Name, RunRequest{Command: "cat /host/secret.txt"}); err == nil {
+		t.Fatalf("the refused delete removed the protection: %q", result.Stdout)
+	}
+
+	// Even with an approving operator, a weaker replacement is refused: the
+	// tombstone makes the recreate a replacement rather than a fresh sandbox.
+	approvedService, _ := newRecordingServiceWithApprover(t, []string{root}, nil, nil, approvingVerifier{token: "approve-1"})
+	approvedCreated, err := approvedService.Create(context.Background(), caller, def)
+	if err != nil {
+		t.Fatalf("create in approving service: %v", err)
+	}
+	if err := approvedService.DeleteWithRequest(context.Background(), caller, approvedCreated.Name, DeleteRequest{ApprovalToken: "approve-1"}); err != nil {
+		t.Fatalf("approved delete: %v", err)
+	}
+	weaker := hostSandbox(caller.TenantID, root, "cat")
+	weaker.Name = "guarded"
+	if _, err := approvedService.Create(context.Background(), caller, weaker); err == nil {
+		t.Fatal("delete-and-recreate shed the guardian without approval")
+	} else if code := CodeOf(err); code != CodeNotApproved {
+		t.Fatalf("recreate refusal = %q, want %v (err=%v)", code, CodeNotApproved, err)
+	}
+}
