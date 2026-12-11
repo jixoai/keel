@@ -1,0 +1,96 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8" />
+<title>Issue #185 · board realtime-only queue</title>
+<style>
+body{font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0;background:#f6f5f2;color:#1d1d1b}
+main{max-width:1180px;margin:0 auto;padding:40px 24px 80px}h1{font-size:28px;margin:0 0 6px}
+.meta{color:#666;margin:0 0 24px}.pill{display:inline-block;padding:2px 10px;border-radius:999px;background:#dff3e4;color:#1f6b34}
+section{background:#fff;border:1px solid #e4e1da;border-radius:12px;padding:18px 20px;margin:18px 0}
+h2{font-size:18px;margin:0 0 4px}p{margin:0 0 12px;color:#555}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}figure{margin:0}img{width:100%;border:1px solid #ddd;border-radius:8px;display:block}
+figcaption{font-size:12px;color:#777;padding-top:4px}.bad{color:#a11}
+code{background:#f0eee9;padding:1px 5px;border-radius:4px}pre{white-space:pre-wrap;background:#1e1e1e;color:#ddd;padding:14px;border-radius:8px;font-size:12px;max-height:420px;overflow:auto}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:6px 10px;text-align:left;font-size:13px}
+</style></head><body><main>
+<h1>Issue #185 · 任务队列移除刷新，断线只保留实时状态与重连</h1>
+<p class="meta">Head <code>ce1e6c6365ed60aa78b05242b5e6c9e1ff0c2e34</code> · branch <code>task/keel-board-refresh</code> · branch base <code>a1351f251f0c7fea479ede714747e7b70d301022</code> · origin/main at capture <code>3c82b5102d7ed2d8c111f2b57ec915735f818c6e</code> · real <code>keel serve</code> on port 13684 · generated 20261211T160032Z · <span class="pill">PASS</span> · <strong>UNCOVERED=0</strong></p>
+<section><h2>Before / after · 队列</h2><p>Before (origin/main at capture) still renders the manual 刷新 control. After has no refresh control; the queue is live-only. Both are real packaged bundles over the real server. The normal screenshots use the two-task frontdesk channel; the overflow probe uses the 55-task work channel.</p>
+<div class="pair"><figure><img src="shots/before-queue-1440.png" alt="Before · 1440" /><figcaption>Before · 1440 · 1440×900</figcaption></figure><figure><img src="shots/after-queue-1440.png" alt="After · 1440" /><figcaption>After · 1440 · 1440×900</figcaption></figure></div>
+<div class="pair"><figure><img src="shots/before-queue-390.png" alt="Before · 390" /><figcaption>Before · 390 · 390×844</figcaption></figure><figure><img src="shots/after-queue-390.png" alt="After · 390" /><figcaption>After · 390 · 390×844</figcaption></figure></div></section>
+<section><h2>断线状态</h2><p>The server was killed while the page stayed open. The queue keeps the rows it already had, the badge leaves 实时, and 「实时连接已断开」 + 「重连」 replace the refresh button. The copy names the rows as pre-disconnect data.</p>
+<div class="pair"><figure><img src="shots/after-disconnect-1440.png" alt="Disconnected · 1440 (55-task work)" /><figcaption>Disconnected · 1440 (55-task work) · 1440×900</figcaption></figure><figure><img src="shots/after-disconnect-390.png" alt="Disconnected · 390 (frontdesk)" /><figcaption>Disconnected · 390 (frontdesk) · 390×844</figcaption></figure></div></section>
+<section><h2>恢复与 >50 行回放</h2><p>After restarting the same server and creating a task while the stream was down: 1440 (55-task work channel; page 1 is 50 and the other 5 arrive live) presses 「重连」 after one blocked retry; 390 lets the transport backoff reconnect. Both catch up from the cursor. The 1440 newest task is outside page 1, so this directly covers the P1 race: loaded rows before 55, after 56 (page 1 + already-loaded rows + the replay-inserted newest row), new row count 1. Old rows remain.</p>
+<div class="pair"><figure><img src="shots/after-recovered-1440.png" alt="Recovered · 1440 (overflow probe)" /><figcaption>Recovered · 1440 (overflow probe) · 1440×900</figcaption></figure><figure><img src="shots/after-recovered-390.png" alt="Recovered · 390" /><figcaption>Recovered · 390 · 390×844</figcaption></figure></div></section>
+<section><h2>Assertions</h2><table><tr><th>Run</th><th>mode/kind</th><th>refresh controls</th><th>rows before → after</th><th>final URL</th><th>new rows</th><th>old rows</th></tr><tr><td>before-1440</td><td><code>normal</code></td><td>1</td><td>—</td><td><code>http://127.0.0.1:13684/board?channel=frontdesk</code></td><td>—</td><td>—</td></tr>
+<tr><td>before-390</td><td><code>normal</code></td><td>1</td><td>—</td><td><code>http://127.0.0.1:13684/board?channel=frontdesk</code></td><td>—</td><td>—</td></tr>
+<tr><td>after-1440</td><td><code>normal</code></td><td>0</td><td>2</td><td><code>http://127.0.0.1:13684/board?channel=frontdesk</code></td><td>—</td><td>—</td></tr>
+<tr><td>after-390</td><td><code>normal</code></td><td>0</td><td>2</td><td><code>http://127.0.0.1:13684/board?channel=frontdesk</code></td><td>—</td><td>—</td></tr>
+<tr><td>after-1440-overflow</td><td><code>manual</code></td><td>0</td><td>55 → 56</td><td><code>http://127.0.0.1:13684/board?channel=work</code></td><td>1</td><td>1</td></tr>
+<tr><td>after-390-recovery</td><td><code>auto</code></td><td>0</td><td>2 → 3</td><td><code>http://127.0.0.1:13684/board?channel=frontdesk</code></td><td>1</td><td>1</td></tr></table>
+<pre>{
+  &quot;overflow&quot;: {
+    &quot;seededWorkTasks&quot;: 55,
+    &quot;pageLimit&quot;: 50,
+    &quot;newestTaskDuringDisconnect&quot;: &quot;118&quot;,
+    &quot;rowsBefore&quot;: 55,
+    &quot;rowsAfter&quot;: 56,
+    &quot;visibleNewRowCount&quot;: 1
+  },
+  &quot;runs&quot;: {
+    &quot;before-1440&quot;: {
+      &quot;refreshControls&quot;: 1,
+      &quot;href&quot;: &quot;http://127.0.0.1:13684/board?channel=frontdesk&quot;
+    },
+    &quot;before-390&quot;: {
+      &quot;refreshControls&quot;: 1,
+      &quot;href&quot;: &quot;http://127.0.0.1:13684/board?channel=frontdesk&quot;
+    },
+    &quot;after-1440&quot;: {
+      &quot;kind&quot;: &quot;normal&quot;,
+      &quot;refreshControls&quot;: 0,
+      &quot;href&quot;: &quot;http://127.0.0.1:13684/board?channel=frontdesk&quot;,
+      &quot;rows&quot;: 2
+    },
+    &quot;after-390&quot;: {
+      &quot;kind&quot;: &quot;normal&quot;,
+      &quot;refreshControls&quot;: 0,
+      &quot;href&quot;: &quot;http://127.0.0.1:13684/board?channel=frontdesk&quot;,
+      &quot;rows&quot;: 2
+    },
+    &quot;after-1440-overflow&quot;: {
+      &quot;mode&quot;: &quot;manual&quot;,
+      &quot;channel&quot;: &quot;work&quot;,
+      &quot;refreshControls&quot;: 0,
+      &quot;hrefBefore&quot;: &quot;http://127.0.0.1:13684/board?channel=work&quot;,
+      &quot;hrefAfter&quot;: &quot;http://127.0.0.1:13684/board?channel=work&quot;,
+      &quot;disconnectedAfterMs&quot;: 12269,
+      &quot;connectionText&quot;: &quot;实时连接已断开，正在重连；当前页面暂时停在断开前的数据。\n重连&quot;,
+      &quot;badgeWhileDown&quot;: &quot;重连中&quot;,
+      &quot;rowsBefore&quot;: 55,
+      &quot;rowsAfter&quot;: 56,
+      &quot;loadMoreBefore&quot;: 1,
+      &quot;newTaskId&quot;: &quot;118&quot;,
+      &quot;newRowCount&quot;: 1,
+      &quot;oldRowCount&quot;: 1
+    },
+    &quot;after-390-recovery&quot;: {
+      &quot;mode&quot;: &quot;auto&quot;,
+      &quot;channel&quot;: &quot;frontdesk&quot;,
+      &quot;refreshControls&quot;: 0,
+      &quot;hrefBefore&quot;: &quot;http://127.0.0.1:13684/board?channel=frontdesk&quot;,
+      &quot;hrefAfter&quot;: &quot;http://127.0.0.1:13684/board?channel=frontdesk&quot;,
+      &quot;disconnectedAfterMs&quot;: 11936,
+      &quot;connectionText&quot;: &quot;实时连接已断开，正在重连；当前页面暂时停在断开前的数\n据。\n重连&quot;,
+      &quot;badgeWhileDown&quot;: &quot;重连中&quot;,
+      &quot;rowsBefore&quot;: 2,
+      &quot;rowsAfter&quot;: 3,
+      &quot;loadMoreBefore&quot;: 0,
+      &quot;newTaskId&quot;: &quot;120&quot;,
+      &quot;newRowCount&quot;: 1,
+      &quot;oldRowCount&quot;: 1
+    }
+  }
+}</pre></section>
+<section><h2>Coverage</h2><p>Required captures: 8; present: 8; missing: none. <strong>UNCOVERED=0</strong></p>
+<table><tr><th>Capture</th><th>Bytes</th></tr><tr><td>before-queue-1440.png</td><td>73324</td></tr><tr><td>before-queue-390.png</td><td>54366</td></tr><tr><td>after-queue-1440.png</td><td>72739</td></tr><tr><td>after-queue-390.png</td><td>53694</td></tr><tr><td>after-disconnect-1440.png</td><td>118597</td></tr><tr><td>after-disconnect-390.png</td><td>49982</td></tr><tr><td>after-recovered-1440.png</td><td>117550</td></tr><tr><td>after-recovered-390.png</td><td>51283</td></tr></table></section>
+<section><h2>Commands</h2><pre></pre></section>
+</main></body></html>
