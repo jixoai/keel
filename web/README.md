@@ -9,7 +9,7 @@
 | 项 | 值 |
 |---|---|
 | CLI | **nsh 0.9.0 (24aaed6)**，2026-12-09 由 0.8.1 (98b97b1) `nsh update` 升级 |
-| 安装 | `curl -fsSL https://nsh.dev/install.sh \| NSH_VERSION=v0.9.0 sh -s --`（校验 `sha256` 通过） |
+| 安装 | CI 用官方 action `native-shell/setup-nsh@v1`（`with: version: v0.9.0`，SHA-256 校验 + 缓存，自动上 PATH）；本机锁同一版本，升级走 `nsh upgrade` |
 | 组件 | `web`、`tui`（由 `nsh package/run/test` 自动安装）；Rust 1.100.1 + `wasm32-unknown-unknown` + `llvm-tools` + `wasm-bindgen-cli 0.2.129`（web 打包的 nshm 前置） |
 | 关键特性 | `List alignment="bottom"`、`--target tui` 开发宿主、`TextView` markdown/streaming、`Picker`、`host` 通道、`nsh test --target tui`、`nshm`（`nsh add` + `nsh.lock`）、`app.fake` |
 | 本地参考检出 | `~/Development/GitHub/longbridge/nsh` |

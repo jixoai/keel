@@ -62,12 +62,18 @@ jobs:
       # The property vocabulary is derived from NSH's typings, so this job
       # installs NSH and generates them (`nsh check`) before the strict
       # `--require-typings` check: without typings the check would be vacuous
-      # and is made to fail closed on a PR.
-      - name: install NSH and generate typings
+      # and is made to fail closed on a PR. The official setup action pins the
+      # exact version (no version resolution), verifies the download and puts
+      # `nsh` on PATH; its `nsh-version` output is logged so a drift is visible
+      # in the job (issue #181).
+      - uses: native-shell/setup-nsh@v1
+        id: nsh
+        with:
+          version: v0.9.0
+      - name: generate NSH typings
         run: |
           set -euo pipefail
-          curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.9.0 sh -s --
-          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+          echo "setup-nsh resolved: ${{ steps.nsh.outputs.nsh-version }}"
           cd web && nsh check
       # The page sizing and icon gates (issues #142/#143): a screen writes no
       # one-off size and draws no icon from a character. Both are Node-only;
