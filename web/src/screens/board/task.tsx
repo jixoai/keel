@@ -34,7 +34,6 @@ import {
   radius,
   space,
   typeScale,
-  useMotion,
   weight,
 } from "../../ui/kit";
 import {
@@ -448,11 +447,9 @@ export function BoardTaskCard(props: { taskId: string; task: BoardTaskView; mess
   });
   const claimLost = () =>
     state() === "claimed" && boardStore.isMyActor(props.task.claim?.actor) && !boardStore.heldByThisTab(props.taskId, now()) && !lease().expired;
-  const feedback = useMotion();
   return (
     <Card
       testID="board-task-card"
-      hoverStyle={feedback.lift()}
       style={{
         padding: isMobile() ? space.md : space.lg,
         gap: isMobile() ? space.sm : space.md,

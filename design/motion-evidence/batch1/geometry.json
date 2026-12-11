@@ -1,12 +1,1973 @@
 {
   "report": {
     "batch": 1,
-    "generatedAt": "2026-12-10T17:16:26.918Z",
-    "base": "http://127.0.0.1:13697",
+    "generatedAt": "2026-12-10T23:20:13.893Z",
+    "base": "http://127.0.0.1:13693",
     "dists": {
       "app": {
         "after": "/tmp/keel-motion-after-app/Keel",
         "before": "/tmp/keel-motion-before-app/Keel"
+      }
+    }
+  },
+  "builds": {
+    "before": {
+      "bundle": "app.fe7fdb23e7.js",
+      "commit": "cd26376d"
+    },
+    "after": {
+      "bundle": "app.40761c59f3.js",
+      "commit": "abae2776"
+    }
+  },
+  "provenance": {
+    "before": "cd26376d",
+    "after": "abae2776",
+    "merge": "3a474af5"
+  },
+  "dialog_truth": {
+    "before": {
+      "390": {
+        "enteringOpacity": 0,
+        "firstPainted": 0.0502595,
+        "nativeAnimation": "fade",
+        "settledOpacity": 1
+      },
+      "1280": {
+        "enteringOpacity": 0,
+        "firstPainted": 0.0501233,
+        "nativeAnimation": "fade",
+        "settledOpacity": 1
+      }
+    },
+    "after": {
+      "390": {
+        "enteringOpacity": 0,
+        "firstPainted": 0.0499828,
+        "nativeAnimation": "fade",
+        "settledOpacity": 1
+      },
+      "1280": {
+        "enteringOpacity": 0,
+        "firstPainted": 0.0502822,
+        "nativeAnimation": "fade",
+        "settledOpacity": 1
+      }
+    }
+  },
+  "sheet_motion": {
+    "before": {
+      "1280-normal": {
+        "samples": [
+          {
+            "t": 98,
+            "y": 966,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 106,
+            "y": 966,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 132,
+            "y": 946.48,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 138,
+            "y": 928.01,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 156,
+            "y": 910.37,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 174,
+            "y": 893.61,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 189,
+            "y": 877.62,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 206,
+            "y": 862.32,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 222,
+            "y": 847.83,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 239,
+            "y": 834.29,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 256,
+            "y": 821.5,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 272,
+            "y": 809.84,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 289,
+            "y": 799.24,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 305,
+            "y": 789.7,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 322,
+            "y": 781.58,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 339,
+            "y": 774.88,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 356,
+            "y": 769.86,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 372,
+            "y": 766.81,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 389,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 406,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 422,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 439,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 455,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 472,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 489,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 505,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 522,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 539,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 555,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 572,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 589,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 605,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 622,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 639,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 656,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 672,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 689,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 705,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 722,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          }
+        ],
+        "startY": 966,
+        "endY": 766,
+        "travel": 200
+      },
+      "1280-reduced": {
+        "samples": [
+          {
+            "t": 96,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 103,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 121,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 137,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 153,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 172,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 188,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 204,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 222,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 238,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 253,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 271,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 288,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 305,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 320,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 338,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 355,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 370,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 387,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 404,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 420,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 438,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 455,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 472,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 487,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 505,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 521,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 538,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 555,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 572,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 588,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 604,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 621,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 638,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 655,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 671,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 688,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 705,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          }
+        ],
+        "startY": 766,
+        "endY": 766,
+        "travel": 0
+      },
+      "390-normal": {
+        "samples": [
+          {
+            "t": 63,
+            "y": 910,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 65,
+            "y": 910,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 82,
+            "y": 890.59,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 98,
+            "y": 872.12,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 117,
+            "y": 854.47,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 133,
+            "y": 837.71,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 148,
+            "y": 821.62,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 167,
+            "y": 806.32,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 182,
+            "y": 791.92,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 200,
+            "y": 778.29,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 217,
+            "y": 765.64,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 233,
+            "y": 753.91,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 248,
+            "y": 743.24,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 267,
+            "y": 733.76,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 282,
+            "y": 725.62,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 299,
+            "y": 718.91,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 315,
+            "y": 713.88,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 332,
+            "y": 710.82,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 349,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 367,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 382,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 399,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 415,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 432,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 448,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 466,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 482,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 500,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 515,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 533,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 549,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 567,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 583,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 600,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 615,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 633,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 650,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 667,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          }
+        ],
+        "startY": 910,
+        "endY": 710,
+        "travel": 200
+      },
+      "390-reduced": {
+        "samples": [
+          {
+            "t": 54,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 56,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 72,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 89,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 106,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 123,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 140,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 155,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 173,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 190,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 205,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 223,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 240,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 255,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 272,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 290,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 307,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 323,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 340,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 357,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 373,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 390,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 405,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 422,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 440,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 455,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 472,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 490,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 505,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 523,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 540,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 557,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 573,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 590,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 605,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 623,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 639,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 657,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 672,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          }
+        ],
+        "startY": 710,
+        "endY": 710,
+        "travel": 0
+      }
+    },
+    "after": {
+      "1280-normal": {
+        "samples": [
+          {
+            "t": 86,
+            "y": 966,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 89,
+            "y": 966,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 102,
+            "y": 966,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 119,
+            "y": 948.87,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 136,
+            "y": 930.39,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 152,
+            "y": 912.65,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 169,
+            "y": 895.69,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 186,
+            "y": 879.6,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 202,
+            "y": 864.2,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 219,
+            "y": 849.61,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 235,
+            "y": 835.87,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 252,
+            "y": 823.12,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 269,
+            "y": 811.26,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 285,
+            "y": 800.52,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 302,
+            "y": 790.88,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 319,
+            "y": 782.53,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 335,
+            "y": 775.67,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 352,
+            "y": 770.41,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 369,
+            "y": 767.09,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 386,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 402,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 419,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 436,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 452,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 469,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 485,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 502,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 519,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 536,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 552,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 569,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 586,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 602,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 619,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 636,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 652,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 669,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 685,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 702,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          }
+        ],
+        "startY": 966,
+        "endY": 766,
+        "travel": 200
+      },
+      "1280-reduced": {
+        "samples": [
+          {
+            "t": 97,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 108,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 124,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 140,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 157,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 174,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 191,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 208,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 225,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 241,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 258,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 274,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 291,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 306,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 323,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 341,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 358,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 373,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 391,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 408,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 425,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 441,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 456,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 474,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 491,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 508,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 523,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 539,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 557,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 575,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 590,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 607,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 624,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 640,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 658,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 675,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 691,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          },
+          {
+            "t": 707,
+            "y": 766,
+            "height": 77,
+            "transform": "none"
+          }
+        ],
+        "startY": 766,
+        "endY": 766,
+        "travel": 0
+      },
+      "390-normal": {
+        "samples": [
+          {
+            "t": 61,
+            "y": 910,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 64,
+            "y": 910,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 80,
+            "y": 890.48,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 98,
+            "y": 872.01,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 113,
+            "y": 854.37,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 129,
+            "y": 837.61,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 146,
+            "y": 821.62,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 163,
+            "y": 806.23,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 180,
+            "y": 791.83,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 197,
+            "y": 778.21,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 213,
+            "y": 765.57,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 231,
+            "y": 753.84,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 247,
+            "y": 743.24,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 264,
+            "y": 733.7,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 281,
+            "y": 725.62,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 296,
+            "y": 718.91,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 313,
+            "y": 713.88,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 329,
+            "y": 710.81,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 346,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 363,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 379,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 396,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 414,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 430,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 446,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 463,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 481,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 498,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 513,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 530,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 546,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 563,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 580,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 598,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 614,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 632,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 648,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 664,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          }
+        ],
+        "startY": 910,
+        "endY": 710,
+        "travel": 200
+      },
+      "390-reduced": {
+        "samples": [
+          {
+            "t": 74,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 77,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 87,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 102,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 119,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 136,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 153,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 170,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 187,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 202,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 219,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 235,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 253,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 270,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 285,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 304,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 320,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 336,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 354,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 371,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 387,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 402,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 419,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 437,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 452,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 470,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 485,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 502,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 519,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 543,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 552,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 571,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 587,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 603,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 619,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 637,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 653,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 669,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 685,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          },
+          {
+            "t": 702,
+            "y": 710,
+            "height": 61,
+            "transform": "none"
+          }
+        ],
+        "startY": 710,
+        "endY": 710,
+        "travel": 0
       }
     }
   },
@@ -20,6 +1981,11 @@
             "timing": "ease",
             "transform": "none",
             "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
             "x": 216,
             "y": 287,
             "width": 247,
@@ -28,12 +1994,36 @@
             "layoutHeight": 46
           },
           "press": {
+            "focused": true,
+            "beforePress": {
+              "property": "all",
+              "duration": "0s",
+              "timing": "ease",
+              "transform": "none",
+              "opacity": 1,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": false,
+              "x": 216,
+              "y": 287,
+              "width": 247,
+              "height": 46,
+              "layoutWidth": 247,
+              "layoutHeight": 46
+            },
             "down": {
               "property": "all",
               "duration": "0s",
               "timing": "ease",
               "transform": "none",
               "opacity": 1,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": false,
               "x": 216,
               "y": 287,
               "width": 247,
@@ -47,6 +2037,11 @@
               "timing": "ease",
               "transform": "none",
               "opacity": 1,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": false,
               "x": 216,
               "y": 287,
               "width": 247,
@@ -54,6 +2049,12 @@
               "layoutWidth": 247,
               "layoutHeight": 46
             }
+          },
+          "clip": {
+            "x": 198,
+            "y": 269,
+            "width": 283,
+            "height": 82
           }
         },
         "task-card-1280": {
@@ -63,6 +2064,11 @@
             "timing": "ease",
             "transform": "none",
             "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
             "x": 900,
             "y": 219,
             "width": 340,
@@ -76,12 +2082,23 @@
             "timing": "ease",
             "transform": "none",
             "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
             "x": 900,
             "y": 219,
             "width": 340,
             "height": 417,
             "layoutWidth": 340,
             "layoutHeight": 417
+          },
+          "clip": {
+            "x": 890,
+            "y": 209,
+            "width": 360,
+            "height": 437
           }
         },
         "session-row-390": {
@@ -91,6 +2108,11 @@
             "timing": "ease",
             "transform": "none",
             "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
             "x": 8,
             "y": 287,
             "width": 374,
@@ -99,12 +2121,36 @@
             "layoutHeight": 46
           },
           "press": {
+            "focused": true,
+            "beforePress": {
+              "property": "all",
+              "duration": "0s",
+              "timing": "ease",
+              "transform": "none",
+              "opacity": 1,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": false,
+              "x": 8,
+              "y": 287,
+              "width": 374,
+              "height": 46,
+              "layoutWidth": 374,
+              "layoutHeight": 46
+            },
             "down": {
               "property": "all",
               "duration": "0s",
               "timing": "ease",
               "transform": "none",
               "opacity": 1,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": false,
               "x": 8,
               "y": 287,
               "width": 374,
@@ -113,6 +2159,12 @@
               "layoutHeight": 46
             },
             "up": null
+          },
+          "clip": {
+            "x": 0,
+            "y": 269,
+            "width": 390,
+            "height": 82
           }
         },
         "task-card-390": {
@@ -122,6 +2174,11 @@
             "timing": "ease",
             "transform": "none",
             "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
             "x": 12,
             "y": 243,
             "width": 366,
@@ -135,21 +2192,37 @@
             "timing": "ease",
             "transform": "none",
             "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
             "x": 12,
             "y": 243,
             "width": 366,
             "height": 305,
             "layoutWidth": 366,
             "layoutHeight": 305
+          },
+          "clip": {
+            "x": 2,
+            "y": 233,
+            "width": 386,
+            "height": 325
           }
         },
-        "provider-dialog-1280": {
-          "trigger": {
+        "provider-button-1280": {
+          "idle": {
             "property": "all",
             "duration": "0s",
             "timing": "ease",
             "transform": "none",
             "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
             "x": 1127,
             "y": 555,
             "width": 46,
@@ -157,71 +2230,549 @@
             "layoutWidth": 46,
             "layoutHeight": 24
           },
-          "entering": {
-            "dialogOpacity": 0.152574,
-            "dialog": {
-              "x": 0,
-              "y": 0,
-              "width": 1280,
-              "height": 900
+          "press": {
+            "focused": true,
+            "beforePress": {
+              "property": "all",
+              "duration": "0s",
+              "timing": "ease",
+              "transform": "none",
+              "opacity": 1,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": false,
+              "x": 1127,
+              "y": 555,
+              "width": 46,
+              "height": 24,
+              "layoutWidth": 46,
+              "layoutHeight": 24
             },
-            "card": {
-              "x": 420,
-              "y": 90,
-              "width": 440,
-              "height": 720
+            "down": {
+              "property": "all",
+              "duration": "0s",
+              "timing": "ease",
+              "transform": "none",
+              "opacity": 0.85,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": false,
+              "x": 1127,
+              "y": 555,
+              "width": 46,
+              "height": 24,
+              "layoutWidth": 46,
+              "layoutHeight": 24
             },
-            "scrim": {
-              "x": 0,
-              "y": 0,
-              "width": 1280,
-              "height": 900,
-              "opacity": 1
-            },
-            "focusInside": true,
-            "focusLabel": "关闭"
+            "up": {
+              "property": "all",
+              "duration": "0s",
+              "timing": "ease",
+              "transform": "none",
+              "opacity": 1,
+              "outlineStyle": "none",
+              "outlineWidth": "3px",
+              "outlineColor": "rgb(242, 242, 247)",
+              "nativeAnimation": null,
+              "reduced": false,
+              "x": 1127,
+              "y": 555,
+              "width": 46,
+              "height": 24,
+              "layoutWidth": 46,
+              "layoutHeight": 24
+            }
           },
-          "settled": {
-            "dialogOpacity": 1,
-            "dialog": {
-              "x": 0,
-              "y": 0,
-              "width": 1280,
-              "height": 900
-            },
-            "card": {
-              "x": 420,
-              "y": 90,
-              "width": 440,
-              "height": 720
-            },
-            "scrim": {
-              "x": 0,
-              "y": 0,
-              "width": 1280,
-              "height": 900,
-              "opacity": 1
-            },
-            "focusInside": true,
-            "focusLabel": "关闭"
+          "clip": {
+            "x": 1109,
+            "y": 537,
+            "width": 82,
+            "height": 60
           }
         },
-        "provider-dialog-390": {
-          "trigger": {
+        "provider-dialog-1280": {
+          "button": {
             "property": "all",
             "duration": "0s",
             "timing": "ease",
             "transform": "none",
             "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
+            "x": 1127,
+            "y": 555,
+            "width": 46,
+            "height": 24,
+            "layoutWidth": 46,
+            "layoutHeight": 24
+          },
+          "samples": [
+            {
+              "t": 458,
+              "opacity": 0,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 463,
+              "opacity": 0,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 472,
+              "opacity": 0,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 489,
+              "opacity": 0.0501233,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 506,
+              "opacity": 0.152551,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 522,
+              "opacity": 0.294788,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 539,
+              "opacity": 0.444614,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 556,
+              "opacity": 0.575268,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 572,
+              "opacity": 0.682255,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 589,
+              "opacity": 0.767076,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 606,
+              "opacity": 0.833629,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 622,
+              "opacity": 0.885094,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 639,
+              "opacity": 0.92479,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 656,
+              "opacity": 0.954299,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            }
+          ],
+          "settled": {
+            "dialogOpacity": 1,
+            "nativeAnimation": "fade",
+            "dialog": {
+              "x": 0,
+              "y": 0,
+              "width": 1280,
+              "height": 900
+            },
+            "card": {
+              "x": 420,
+              "y": 90,
+              "width": 440,
+              "height": 720
+            },
+            "scrim": {
+              "x": 0,
+              "y": 0,
+              "width": 1280,
+              "height": 900,
+              "opacity": 1
+            },
+            "focusInside": true,
+            "focusLabel": "关闭"
+          },
+          "enteringCard": {
+            "x": 420,
+            "y": 90,
+            "width": 440,
+            "height": 720
+          }
+        },
+        "provider-button-390": {
+          "idle": {
+            "property": "all",
+            "duration": "0s",
+            "timing": "ease",
+            "transform": "none",
+            "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
             "x": 310,
-            "y": 862,
+            "y": 448,
             "width": 46,
             "height": 44,
             "layoutWidth": 46,
             "layoutHeight": 44
           },
-          "entering": {
-            "dialogOpacity": 0.152543,
+          "press": {
+            "focused": true,
+            "beforePress": {
+              "property": "all",
+              "duration": "0s",
+              "timing": "ease",
+              "transform": "none",
+              "opacity": 1,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": false,
+              "x": 310,
+              "y": 448,
+              "width": 46,
+              "height": 44,
+              "layoutWidth": 46,
+              "layoutHeight": 44
+            },
+            "down": {
+              "property": "all",
+              "duration": "0s",
+              "timing": "ease",
+              "transform": "none",
+              "opacity": 0.85,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": false,
+              "x": 310,
+              "y": 448,
+              "width": 46,
+              "height": 44,
+              "layoutWidth": 46,
+              "layoutHeight": 44
+            },
+            "up": {
+              "property": "all",
+              "duration": "0s",
+              "timing": "ease",
+              "transform": "none",
+              "opacity": 1,
+              "outlineStyle": "none",
+              "outlineWidth": "3px",
+              "outlineColor": "rgb(242, 242, 247)",
+              "nativeAnimation": null,
+              "reduced": false,
+              "x": 310,
+              "y": 448,
+              "width": 46,
+              "height": 44,
+              "layoutWidth": 46,
+              "layoutHeight": 44
+            }
+          },
+          "clip": {
+            "x": 292,
+            "y": 430,
+            "width": 82,
+            "height": 80
+          }
+        },
+        "provider-dialog-390": {
+          "button": {
+            "property": "all",
+            "duration": "0s",
+            "timing": "ease",
+            "transform": "none",
+            "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
+            "x": 310,
+            "y": 448,
+            "width": 46,
+            "height": 44,
+            "layoutWidth": 46,
+            "layoutHeight": 44
+          },
+          "samples": [
+            {
+              "t": 447,
+              "opacity": 0,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 453,
+              "opacity": 0,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 458,
+              "opacity": 0,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 475,
+              "opacity": 0.0502595,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 492,
+              "opacity": 0.152017,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 508,
+              "opacity": 0.295062,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 525,
+              "opacity": 0.444014,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 541,
+              "opacity": 0.576195,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 557,
+              "opacity": 0.682426,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 575,
+              "opacity": 0.767211,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 590,
+              "opacity": 0.833384,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 607,
+              "opacity": 0.885175,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 622,
+              "opacity": 0.924851,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 640,
+              "opacity": 0.954495,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 656,
+              "opacity": 0.975604,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            }
+          ],
+          "settled": {
+            "dialogOpacity": 1,
+            "nativeAnimation": "fade",
             "dialog": {
               "x": 0,
               "y": 0,
@@ -244,8 +2795,263 @@
             "focusInside": true,
             "focusLabel": "关闭"
           },
+          "enteringCard": {
+            "x": 12,
+            "y": 62,
+            "width": 366,
+            "height": 720
+          }
+        },
+        "reduced-session-row-1280": {
+          "idle": {
+            "property": "none",
+            "duration": "0s",
+            "timing": "ease",
+            "transform": "none",
+            "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": true,
+            "x": 216,
+            "y": 287,
+            "width": 247,
+            "height": 46,
+            "layoutWidth": 247,
+            "layoutHeight": 46
+          },
+          "press": {
+            "focused": true,
+            "beforePress": {
+              "property": "none",
+              "duration": "0s",
+              "timing": "ease",
+              "transform": "none",
+              "opacity": 1,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": true,
+              "x": 216,
+              "y": 287,
+              "width": 247,
+              "height": 46,
+              "layoutWidth": 247,
+              "layoutHeight": 46
+            },
+            "down": {
+              "property": "none",
+              "duration": "0s",
+              "timing": "ease",
+              "transform": "none",
+              "opacity": 1,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": true,
+              "x": 216,
+              "y": 287,
+              "width": 247,
+              "height": 46,
+              "layoutWidth": 247,
+              "layoutHeight": 46
+            },
+            "up": {
+              "property": "none",
+              "duration": "0s",
+              "timing": "ease",
+              "transform": "none",
+              "opacity": 1,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": true,
+              "x": 216,
+              "y": 287,
+              "width": 247,
+              "height": 46,
+              "layoutWidth": 247,
+              "layoutHeight": 46
+            }
+          },
+          "clip": {
+            "x": 198,
+            "y": 269,
+            "width": 283,
+            "height": 82
+          }
+        },
+        "reduced-provider-dialog-1280": {
+          "samples": [
+            {
+              "t": 99,
+              "opacity": 0,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 102,
+              "opacity": 0,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 108,
+              "opacity": 1,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            }
+          ],
           "settled": {
             "dialogOpacity": 1,
+            "nativeAnimation": "fade",
+            "dialog": {
+              "x": 0,
+              "y": 0,
+              "width": 1280,
+              "height": 900
+            },
+            "card": {
+              "x": 420,
+              "y": 90,
+              "width": 440,
+              "height": 720
+            },
+            "scrim": {
+              "x": 0,
+              "y": 0,
+              "width": 1280,
+              "height": 900,
+              "opacity": 1
+            },
+            "focusInside": true,
+            "focusLabel": "关闭"
+          }
+        },
+        "reduced-session-row-390": {
+          "idle": {
+            "property": "none",
+            "duration": "0s",
+            "timing": "ease",
+            "transform": "none",
+            "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": true,
+            "x": 8,
+            "y": 287,
+            "width": 374,
+            "height": 46,
+            "layoutWidth": 374,
+            "layoutHeight": 46
+          },
+          "press": {
+            "focused": true,
+            "beforePress": {
+              "property": "none",
+              "duration": "0s",
+              "timing": "ease",
+              "transform": "none",
+              "opacity": 1,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": true,
+              "x": 8,
+              "y": 287,
+              "width": 374,
+              "height": 46,
+              "layoutWidth": 374,
+              "layoutHeight": 46
+            },
+            "down": {
+              "property": "none",
+              "duration": "0s",
+              "timing": "ease",
+              "transform": "none",
+              "opacity": 1,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": true,
+              "x": 8,
+              "y": 287,
+              "width": 374,
+              "height": 46,
+              "layoutWidth": 374,
+              "layoutHeight": 46
+            },
+            "up": null
+          },
+          "clip": {
+            "x": 0,
+            "y": 269,
+            "width": 390,
+            "height": 82
+          }
+        },
+        "reduced-provider-dialog-390": {
+          "samples": [
+            {
+              "t": 120,
+              "opacity": 0,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 124,
+              "opacity": 0,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 137,
+              "opacity": 1,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            }
+          ],
+          "settled": {
+            "dialogOpacity": 1,
+            "nativeAnimation": "fade",
             "dialog": {
               "x": 0,
               "y": 0,
@@ -280,6 +3086,11 @@
             "timing": "cubic-bezier(0.2, 0, 0, 1)",
             "transform": "none",
             "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
             "x": 216,
             "y": 287,
             "width": 247,
@@ -288,16 +3099,40 @@
             "layoutHeight": 46
           },
           "press": {
+            "focused": true,
+            "beforePress": {
+              "property": "opacity, transform",
+              "duration": "0.12s",
+              "timing": "cubic-bezier(0.2, 0, 0, 1)",
+              "transform": "none",
+              "opacity": 1,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": false,
+              "x": 216,
+              "y": 287,
+              "width": 247,
+              "height": 46,
+              "layoutWidth": 247,
+              "layoutHeight": 46
+            },
             "down": {
               "property": "opacity, transform",
               "duration": "0.12s",
               "timing": "cubic-bezier(0.2, 0, 0, 1)",
-              "transform": "matrix(0.996364, 0, 0, 0.996364, 0, 0)",
-              "opacity": 0.927282,
-              "x": 216.45,
+              "transform": "matrix(0.996731, 0, 0, 0.996731, 0, 0)",
+              "opacity": 0.934628,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": false,
+              "x": 216.4,
               "y": 287.08,
-              "width": 246.1,
-              "height": 45.83,
+              "width": 246.19,
+              "height": 45.85,
               "layoutWidth": 247,
               "layoutHeight": 46
             },
@@ -307,6 +3142,11 @@
               "timing": "cubic-bezier(0.2, 0, 0, 1)",
               "transform": "none",
               "opacity": 1,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": false,
               "x": 216,
               "y": 287,
               "width": 247,
@@ -314,15 +3154,26 @@
               "layoutWidth": 247,
               "layoutHeight": 46
             }
+          },
+          "clip": {
+            "x": 198,
+            "y": 269,
+            "width": 283,
+            "height": 82
           }
         },
         "task-card-1280": {
           "idle": {
-            "property": "opacity, transform",
-            "duration": "0.12s",
-            "timing": "cubic-bezier(0.2, 0, 0, 1)",
+            "property": "all",
+            "duration": "0s",
+            "timing": "ease",
             "transform": "none",
             "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
             "x": 900,
             "y": 219,
             "width": 340,
@@ -331,17 +3182,84 @@
             "layoutHeight": 417
           },
           "hover": {
-            "property": "opacity, transform",
-            "duration": "0.12s",
-            "timing": "cubic-bezier(0.2, 0, 0, 1)",
-            "transform": "matrix(1, 0, 0, 1, 0, -1)",
+            "property": "all",
+            "duration": "0s",
+            "timing": "ease",
+            "transform": "none",
             "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
             "x": 900,
-            "y": 218,
+            "y": 219,
             "width": 340,
             "height": 417,
             "layoutWidth": 340,
             "layoutHeight": 417
+          },
+          "clip": {
+            "x": 890,
+            "y": 209,
+            "width": 360,
+            "height": 437
+          }
+        },
+        "interactive-card-1280": {
+          "idle": {
+            "property": "opacity",
+            "duration": "0.12s",
+            "timing": "cubic-bezier(0.2, 0, 0, 1)",
+            "transform": "none",
+            "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
+            "x": 460,
+            "y": 457,
+            "width": 358,
+            "height": 140,
+            "layoutWidth": 358,
+            "layoutHeight": 140
+          },
+          "hover": {
+            "property": "opacity",
+            "duration": "0.12s",
+            "timing": "cubic-bezier(0.2, 0, 0, 1)",
+            "transform": "none",
+            "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
+            "x": 460,
+            "y": 457,
+            "width": 358,
+            "height": 140,
+            "layoutWidth": 358,
+            "layoutHeight": 140
+          },
+          "active": {
+            "property": "opacity",
+            "duration": "0.12s",
+            "timing": "cubic-bezier(0.2, 0, 0, 1)",
+            "transform": "none",
+            "opacity": 0.947651,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
+            "x": 460,
+            "y": 457,
+            "width": 358,
+            "height": 140,
+            "layoutWidth": 358,
+            "layoutHeight": 140
           }
         },
         "session-row-390": {
@@ -351,6 +3269,11 @@
             "timing": "cubic-bezier(0.2, 0, 0, 1)",
             "transform": "none",
             "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
             "x": 8,
             "y": 287,
             "width": 374,
@@ -359,12 +3282,36 @@
             "layoutHeight": 46
           },
           "press": {
+            "focused": true,
+            "beforePress": {
+              "property": "opacity, transform",
+              "duration": "0.12s",
+              "timing": "cubic-bezier(0.2, 0, 0, 1)",
+              "transform": "none",
+              "opacity": 1,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": false,
+              "x": 8,
+              "y": 287,
+              "width": 374,
+              "height": 46,
+              "layoutWidth": 374,
+              "layoutHeight": 46
+            },
             "down": {
               "property": "opacity, transform",
               "duration": "0.12s",
               "timing": "cubic-bezier(0.2, 0, 0, 1)",
-              "transform": "matrix(0.99673, 0, 0, 0.99673, 0, 0)",
-              "opacity": 0.934606,
+              "transform": "matrix(0.996731, 0, 0, 0.996731, 0, 0)",
+              "opacity": 0.934613,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": false,
               "x": 8.61,
               "y": 287.08,
               "width": 372.78,
@@ -373,15 +3320,26 @@
               "layoutHeight": 46
             },
             "up": null
+          },
+          "clip": {
+            "x": 0,
+            "y": 269,
+            "width": 390,
+            "height": 82
           }
         },
         "task-card-390": {
           "idle": {
-            "property": "opacity, transform",
-            "duration": "0.12s",
-            "timing": "cubic-bezier(0.2, 0, 0, 1)",
+            "property": "all",
+            "duration": "0s",
+            "timing": "ease",
             "transform": "none",
             "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
             "x": 12,
             "y": 243,
             "width": 366,
@@ -390,26 +3348,98 @@
             "layoutHeight": 305
           },
           "hover": {
-            "property": "opacity, transform",
-            "duration": "0.12s",
-            "timing": "cubic-bezier(0.2, 0, 0, 1)",
-            "transform": "matrix(1, 0, 0, 1, 0, -1)",
+            "property": "all",
+            "duration": "0s",
+            "timing": "ease",
+            "transform": "none",
             "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
             "x": 12,
-            "y": 242,
+            "y": 243,
             "width": 366,
             "height": 305,
             "layoutWidth": 366,
             "layoutHeight": 305
+          },
+          "clip": {
+            "x": 2,
+            "y": 233,
+            "width": 386,
+            "height": 325
           }
         },
-        "provider-dialog-1280": {
-          "trigger": {
+        "interactive-card-390": {
+          "idle": {
+            "property": "opacity",
+            "duration": "0.12s",
+            "timing": "cubic-bezier(0.2, 0, 0, 1)",
+            "transform": "none",
+            "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
+            "x": 46,
+            "y": 442,
+            "width": 298,
+            "height": 140,
+            "layoutWidth": 298,
+            "layoutHeight": 140
+          },
+          "hover": {
+            "property": "opacity",
+            "duration": "0.12s",
+            "timing": "cubic-bezier(0.2, 0, 0, 1)",
+            "transform": "none",
+            "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
+            "x": 46,
+            "y": 442,
+            "width": 298,
+            "height": 140,
+            "layoutWidth": 298,
+            "layoutHeight": 140
+          },
+          "active": {
+            "property": "opacity",
+            "duration": "0.12s",
+            "timing": "cubic-bezier(0.2, 0, 0, 1)",
+            "transform": "none",
+            "opacity": 0.947692,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
+            "x": 46,
+            "y": 442,
+            "width": 298,
+            "height": 140,
+            "layoutWidth": 298,
+            "layoutHeight": 140
+          }
+        },
+        "provider-button-1280": {
+          "idle": {
             "property": "opacity, transform",
             "duration": "0.12s",
             "timing": "cubic-bezier(0.2, 0, 0, 1)",
             "transform": "none",
             "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
             "x": 1127,
             "y": 555,
             "width": 46,
@@ -417,71 +3447,538 @@
             "layoutWidth": 46,
             "layoutHeight": 24
           },
-          "entering": {
-            "dialogOpacity": 0.15233,
-            "dialog": {
-              "x": 0,
-              "y": 0,
-              "width": 1280,
-              "height": 900
+          "press": {
+            "focused": true,
+            "beforePress": {
+              "property": "opacity, transform",
+              "duration": "0.12s",
+              "timing": "cubic-bezier(0.2, 0, 0, 1)",
+              "transform": "none",
+              "opacity": 1,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": false,
+              "x": 1127,
+              "y": 555,
+              "width": 46,
+              "height": 24,
+              "layoutWidth": 46,
+              "layoutHeight": 24
             },
-            "card": {
-              "x": 420,
-              "y": 90,
-              "width": 440,
-              "height": 720
+            "down": {
+              "property": "opacity, transform",
+              "duration": "0.12s",
+              "timing": "cubic-bezier(0.2, 0, 0, 1)",
+              "transform": "matrix(0.987748, 0, 0, 0.987748, 0, 0)",
+              "opacity": 0.877476,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": false,
+              "x": 1127.28,
+              "y": 555.15,
+              "width": 45.44,
+              "height": 23.71,
+              "layoutWidth": 46,
+              "layoutHeight": 24
             },
-            "scrim": {
-              "x": 0,
-              "y": 0,
-              "width": 1280,
-              "height": 900,
-              "opacity": 1
-            },
-            "focusInside": true,
-            "focusLabel": "关闭"
+            "up": {
+              "property": "opacity, transform",
+              "duration": "0.12s",
+              "timing": "cubic-bezier(0.2, 0, 0, 1)",
+              "transform": "none",
+              "opacity": 1,
+              "outlineStyle": "none",
+              "outlineWidth": "3px",
+              "outlineColor": "rgb(242, 242, 247)",
+              "nativeAnimation": null,
+              "reduced": false,
+              "x": 1127,
+              "y": 555,
+              "width": 46,
+              "height": 24,
+              "layoutWidth": 46,
+              "layoutHeight": 24
+            }
           },
-          "settled": {
-            "dialogOpacity": 1,
-            "dialog": {
-              "x": 0,
-              "y": 0,
-              "width": 1280,
-              "height": 900
-            },
-            "card": {
-              "x": 420,
-              "y": 90,
-              "width": 440,
-              "height": 720
-            },
-            "scrim": {
-              "x": 0,
-              "y": 0,
-              "width": 1280,
-              "height": 900,
-              "opacity": 1
-            },
-            "focusInside": true,
-            "focusLabel": "关闭"
+          "clip": {
+            "x": 1109,
+            "y": 537,
+            "width": 82,
+            "height": 60
           }
         },
-        "provider-dialog-390": {
-          "trigger": {
+        "provider-dialog-1280": {
+          "button": {
             "property": "opacity, transform",
             "duration": "0.12s",
             "timing": "cubic-bezier(0.2, 0, 0, 1)",
             "transform": "none",
             "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
+            "x": 1127,
+            "y": 555,
+            "width": 46,
+            "height": 24,
+            "layoutWidth": 46,
+            "layoutHeight": 24
+          },
+          "samples": [
+            {
+              "t": 425,
+              "opacity": 0,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 431,
+              "opacity": 0,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 441,
+              "opacity": 0,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 459,
+              "opacity": 0.0502822,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 476,
+              "opacity": 0.152055,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 492,
+              "opacity": 0.29602,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 508,
+              "opacity": 0.444057,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 524,
+              "opacity": 0.575518,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 543,
+              "opacity": 0.682455,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 558,
+              "opacity": 0.767234,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 574,
+              "opacity": 0.833401,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 591,
+              "opacity": 0.885189,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 608,
+              "opacity": 0.924862,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 625,
+              "opacity": 0.954503,
+              "animation": "fade",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            }
+          ],
+          "settled": {
+            "dialogOpacity": 1,
+            "nativeAnimation": "fade",
+            "dialog": {
+              "x": 0,
+              "y": 0,
+              "width": 1280,
+              "height": 900
+            },
+            "card": {
+              "x": 420,
+              "y": 90,
+              "width": 440,
+              "height": 720
+            },
+            "scrim": {
+              "x": 0,
+              "y": 0,
+              "width": 1280,
+              "height": 900,
+              "opacity": 1
+            },
+            "focusInside": true,
+            "focusLabel": "关闭"
+          },
+          "enteringCard": {
+            "x": 420,
+            "y": 90,
+            "width": 440,
+            "height": 720
+          }
+        },
+        "provider-button-390": {
+          "idle": {
+            "property": "opacity, transform",
+            "duration": "0.12s",
+            "timing": "cubic-bezier(0.2, 0, 0, 1)",
+            "transform": "none",
+            "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
             "x": 310,
-            "y": 862,
+            "y": 448,
             "width": 46,
             "height": 44,
             "layoutWidth": 46,
             "layoutHeight": 44
           },
-          "entering": {
-            "dialogOpacity": 0.152909,
+          "press": {
+            "focused": true,
+            "beforePress": {
+              "property": "opacity, transform",
+              "duration": "0.12s",
+              "timing": "cubic-bezier(0.2, 0, 0, 1)",
+              "transform": "none",
+              "opacity": 1,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": false,
+              "x": 310,
+              "y": 448,
+              "width": 46,
+              "height": 44,
+              "layoutWidth": 46,
+              "layoutHeight": 44
+            },
+            "down": {
+              "property": "opacity, transform",
+              "duration": "0.12s",
+              "timing": "cubic-bezier(0.2, 0, 0, 1)",
+              "transform": "matrix(0.987744, 0, 0, 0.987744, 0, 0)",
+              "opacity": 0.877439,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": false,
+              "x": 310.28,
+              "y": 448.27,
+              "width": 45.44,
+              "height": 43.46,
+              "layoutWidth": 46,
+              "layoutHeight": 44
+            },
+            "up": {
+              "property": "opacity, transform",
+              "duration": "0.12s",
+              "timing": "cubic-bezier(0.2, 0, 0, 1)",
+              "transform": "none",
+              "opacity": 1,
+              "outlineStyle": "none",
+              "outlineWidth": "3px",
+              "outlineColor": "rgb(242, 242, 247)",
+              "nativeAnimation": null,
+              "reduced": false,
+              "x": 310,
+              "y": 448,
+              "width": 46,
+              "height": 44,
+              "layoutWidth": 46,
+              "layoutHeight": 44
+            }
+          },
+          "clip": {
+            "x": 292,
+            "y": 430,
+            "width": 82,
+            "height": 80
+          }
+        },
+        "provider-dialog-390": {
+          "button": {
+            "property": "opacity, transform",
+            "duration": "0.12s",
+            "timing": "cubic-bezier(0.2, 0, 0, 1)",
+            "transform": "none",
+            "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": false,
+            "x": 310,
+            "y": 448,
+            "width": 46,
+            "height": 44,
+            "layoutWidth": 46,
+            "layoutHeight": 44
+          },
+          "samples": [
+            {
+              "t": 417,
+              "opacity": 0,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 423,
+              "opacity": 0,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 437,
+              "opacity": 0,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 453,
+              "opacity": 0.0499828,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 471,
+              "opacity": 0.152314,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 486,
+              "opacity": 0.295418,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 503,
+              "opacity": 0.444348,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 521,
+              "opacity": 0.57576,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 538,
+              "opacity": 0.682649,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 553,
+              "opacity": 0.767386,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 571,
+              "opacity": 0.833521,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 587,
+              "opacity": 0.885281,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 605,
+              "opacity": 0.924932,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 620,
+              "opacity": 0.954403,
+              "animation": "fade",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            }
+          ],
+          "settled": {
+            "dialogOpacity": 1,
+            "nativeAnimation": "fade",
             "dialog": {
               "x": 0,
               "y": 0,
@@ -504,29 +4001,11 @@
             "focusInside": true,
             "focusLabel": "关闭"
           },
-          "settled": {
-            "dialogOpacity": 1,
-            "dialog": {
-              "x": 0,
-              "y": 0,
-              "width": 390,
-              "height": 844
-            },
-            "card": {
-              "x": 12,
-              "y": 62,
-              "width": 366,
-              "height": 720
-            },
-            "scrim": {
-              "x": 0,
-              "y": 0,
-              "width": 390,
-              "height": 844,
-              "opacity": 1
-            },
-            "focusInside": true,
-            "focusLabel": "关闭"
+          "enteringCard": {
+            "x": 12,
+            "y": 62,
+            "width": 366,
+            "height": 720
           }
         },
         "reduced-session-row-1280": {
@@ -536,6 +4015,11 @@
             "timing": "ease",
             "transform": "none",
             "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": true,
             "x": 216,
             "y": 287,
             "width": 247,
@@ -544,12 +4028,36 @@
             "layoutHeight": 46
           },
           "press": {
+            "focused": true,
+            "beforePress": {
+              "property": "none",
+              "duration": "0s",
+              "timing": "ease",
+              "transform": "none",
+              "opacity": 1,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": true,
+              "x": 216,
+              "y": 287,
+              "width": 247,
+              "height": 46,
+              "layoutWidth": 247,
+              "layoutHeight": 46
+            },
             "down": {
               "property": "none",
               "duration": "0s",
               "timing": "ease",
               "transform": "none",
               "opacity": 0.92,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": true,
               "x": 216,
               "y": 287,
               "width": 247,
@@ -563,6 +4071,11 @@
               "timing": "ease",
               "transform": "none",
               "opacity": 1,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": true,
               "x": 216,
               "y": 287,
               "width": 247,
@@ -570,6 +4083,118 @@
               "layoutWidth": 247,
               "layoutHeight": 46
             }
+          },
+          "clip": {
+            "x": 198,
+            "y": 269,
+            "width": 283,
+            "height": 82
+          }
+        },
+        "reduced-provider-dialog-1280": {
+          "samples": [
+            {
+              "t": 99,
+              "opacity": 1,
+              "animation": "none",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 103,
+              "opacity": 1,
+              "animation": "none",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 126,
+              "opacity": 1,
+              "animation": "none",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 141,
+              "opacity": 1,
+              "animation": "none",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 157,
+              "opacity": 1,
+              "animation": "none",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 175,
+              "opacity": 1,
+              "animation": "none",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            },
+            {
+              "t": 192,
+              "opacity": 1,
+              "animation": "none",
+              "card": {
+                "x": 420,
+                "y": 90,
+                "width": 440,
+                "height": 720
+              }
+            }
+          ],
+          "settled": {
+            "dialogOpacity": 1,
+            "nativeAnimation": "none",
+            "dialog": {
+              "x": 0,
+              "y": 0,
+              "width": 1280,
+              "height": 900
+            },
+            "card": {
+              "x": 420,
+              "y": 90,
+              "width": 440,
+              "height": 720
+            },
+            "scrim": {
+              "x": 0,
+              "y": 0,
+              "width": 1280,
+              "height": 900,
+              "opacity": 1
+            },
+            "focusInside": true,
+            "focusLabel": "关闭"
           }
         },
         "reduced-session-row-390": {
@@ -579,6 +4204,11 @@
             "timing": "ease",
             "transform": "none",
             "opacity": 1,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(242, 242, 247)",
+            "nativeAnimation": null,
+            "reduced": true,
             "x": 8,
             "y": 287,
             "width": 374,
@@ -587,12 +4217,36 @@
             "layoutHeight": 46
           },
           "press": {
+            "focused": true,
+            "beforePress": {
+              "property": "none",
+              "duration": "0s",
+              "timing": "ease",
+              "transform": "none",
+              "opacity": 1,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": true,
+              "x": 8,
+              "y": 287,
+              "width": 374,
+              "height": 46,
+              "layoutWidth": 374,
+              "layoutHeight": 46
+            },
             "down": {
               "property": "none",
               "duration": "0s",
               "timing": "ease",
               "transform": "none",
               "opacity": 0.92,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "outlineColor": "rgba(212, 212, 212, 0.65)",
+              "nativeAnimation": null,
+              "reduced": true,
               "x": 8,
               "y": 287,
               "width": 374,
@@ -601,12 +4255,164 @@
               "layoutHeight": 46
             },
             "up": null
+          },
+          "clip": {
+            "x": 0,
+            "y": 269,
+            "width": 390,
+            "height": 82
           }
         },
-        "reduced-provider-dialog-1280": {
-          "opacity": 1
+        "reduced-provider-dialog-390": {
+          "samples": [
+            {
+              "t": 90,
+              "opacity": 1,
+              "animation": "none",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            },
+            {
+              "t": 94,
+              "opacity": 1,
+              "animation": "none",
+              "card": {
+                "x": 12,
+                "y": 62,
+                "width": 366,
+                "height": 720
+              }
+            }
+          ],
+          "settled": {
+            "dialogOpacity": 1,
+            "nativeAnimation": "none",
+            "dialog": {
+              "x": 0,
+              "y": 0,
+              "width": 390,
+              "height": 844
+            },
+            "card": {
+              "x": 12,
+              "y": 62,
+              "width": 366,
+              "height": 720
+            },
+            "scrim": {
+              "x": 0,
+              "y": 0,
+              "width": 390,
+              "height": 844,
+              "opacity": 1
+            },
+            "focusInside": true,
+            "focusLabel": "关闭"
+          }
         }
       }
+    }
+  },
+  "clips": {
+    "before:session-row-press:1280": {
+      "x": 198,
+      "y": 269,
+      "width": 283,
+      "height": 82
+    },
+    "before:task-card-hover:1280": {
+      "x": 890,
+      "y": 209,
+      "width": 360,
+      "height": 437
+    },
+    "before:session-row-press:390": {
+      "x": 0,
+      "y": 269,
+      "width": 390,
+      "height": 82
+    },
+    "before:task-card-hover:390": {
+      "x": 2,
+      "y": 233,
+      "width": 386,
+      "height": 325
+    },
+    "before:button-press:1280": {
+      "x": 1109,
+      "y": 537,
+      "width": 82,
+      "height": 60
+    },
+    "before:button-press:390": {
+      "x": 292,
+      "y": 430,
+      "width": 82,
+      "height": 80
+    },
+    "before:reduced-session-row-press:1280": {
+      "x": 198,
+      "y": 269,
+      "width": 283,
+      "height": 82
+    },
+    "before:reduced-session-row-press:390": {
+      "x": 0,
+      "y": 269,
+      "width": 390,
+      "height": 82
+    },
+    "after:session-row-press:1280": {
+      "x": 198,
+      "y": 269,
+      "width": 283,
+      "height": 82
+    },
+    "after:task-card-hover:1280": {
+      "x": 890,
+      "y": 209,
+      "width": 360,
+      "height": 437
+    },
+    "after:session-row-press:390": {
+      "x": 0,
+      "y": 269,
+      "width": 390,
+      "height": 82
+    },
+    "after:task-card-hover:390": {
+      "x": 2,
+      "y": 233,
+      "width": 386,
+      "height": 325
+    },
+    "after:button-press:1280": {
+      "x": 1109,
+      "y": 537,
+      "width": 82,
+      "height": 60
+    },
+    "after:button-press:390": {
+      "x": 292,
+      "y": 430,
+      "width": 82,
+      "height": 80
+    },
+    "after:reduced-session-row-press:1280": {
+      "x": 198,
+      "y": 269,
+      "width": 283,
+      "height": 82
+    },
+    "after:reduced-session-row-press:390": {
+      "x": 0,
+      "y": 269,
+      "width": 390,
+      "height": 82
     }
   },
   "checks": [
@@ -641,6 +4447,25 @@
       }
     },
     {
+      "id": "card-no-hover-feedback-before-1280",
+      "label": "任务卡没有 hover 抬升/过渡（卡片无 onPress；before 基线也没有，#154 的假提示已撤回）",
+      "ok": true,
+      "detail": {
+        "idle": "none",
+        "hover": "none",
+        "property": "all",
+        "duration": "0s"
+      }
+    },
+    {
+      "id": "interactive-card-absent-before-1280",
+      "label": "before 构建的 gallery 没有交互 Card 单元（该 API 由本批引入，交互证据只覆盖 after）",
+      "ok": true,
+      "detail": {
+        "galleryCardPress": 0
+      }
+    },
+    {
       "id": "row-no-layout-shift-before-390",
       "label": "会话行按压不改变布局盒（transform/opacity 只做视觉）",
       "ok": true,
@@ -667,6 +4492,40 @@
         "hover": [
           366,
           305
+        ]
+      }
+    },
+    {
+      "id": "card-no-hover-feedback-before-390",
+      "label": "任务卡没有 hover 抬升/过渡（卡片无 onPress；before 基线也没有，#154 的假提示已撤回）",
+      "ok": true,
+      "detail": {
+        "idle": "none",
+        "hover": "none",
+        "property": "all",
+        "duration": "0s"
+      }
+    },
+    {
+      "id": "interactive-card-absent-before-390",
+      "label": "before 构建的 gallery 没有交互 Card 单元（该 API 由本批引入，交互证据只覆盖 after）",
+      "ok": true,
+      "detail": {
+        "galleryCardPress": 0
+      }
+    },
+    {
+      "id": "button-no-layout-shift-before-1280",
+      "label": "按钮按压不改变布局盒",
+      "ok": true,
+      "detail": {
+        "idle": [
+          46,
+          24
+        ],
+        "down": [
+          46,
+          24
         ]
       }
     },
@@ -722,10 +4581,42 @@
       }
     },
     {
+      "id": "dialog-fade-preexisting-before-1280",
+      "label": "正常动态下对话框以淡入进入（before 构建已如此，不是本批新增）",
+      "ok": true,
+      "detail": {
+        "entering": 0,
+        "settled": 1
+      }
+    },
+    {
+      "id": "dialog-animation-normal-before-1280",
+      "label": "正常动态下原生层收到的 animation 是 fade（两构建一致）",
+      "ok": true,
+      "detail": {
+        "nativeAnimation": "fade"
+      }
+    },
+    {
       "id": "dialog-closes-before-1280",
       "label": "Esc 关闭对话框并回到列表",
       "ok": true,
       "detail": null
+    },
+    {
+      "id": "button-no-layout-shift-before-390",
+      "label": "按钮按压不改变布局盒",
+      "ok": true,
+      "detail": {
+        "idle": [
+          46,
+          44
+        ],
+        "down": [
+          46,
+          44
+        ]
+      }
     },
     {
       "id": "dialog-settled-frame-before-390",
@@ -779,8 +4670,203 @@
       }
     },
     {
+      "id": "dialog-fade-preexisting-before-390",
+      "label": "正常动态下对话框以淡入进入（before 构建已如此，不是本批新增）",
+      "ok": true,
+      "detail": {
+        "entering": 0,
+        "settled": 1
+      }
+    },
+    {
+      "id": "dialog-animation-normal-before-390",
+      "label": "正常动态下原生层收到的 animation 是 fade（两构建一致）",
+      "ok": true,
+      "detail": {
+        "nativeAnimation": "fade"
+      }
+    },
+    {
       "id": "dialog-closes-before-390",
       "label": "Esc 关闭对话框并回到列表",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "reduced-row-platform-before-1280",
+      "label": "减弱动态：平台设置到达应用（nsh-reduce）",
+      "ok": true,
+      "detail": {
+        "reduced": true
+      }
+    },
+    {
+      "id": "reduced-row-no-transform-before-1280",
+      "label": "减弱动态：按压不带 scale（transform 片段被去掉）",
+      "ok": true,
+      "detail": {
+        "down": "none"
+      }
+    },
+    {
+      "id": "reduced-dialog-animation-before-1280",
+      "label": "减弱动态：原生层收到的 animation 是 none（before 构建仍是 fade）",
+      "ok": true,
+      "detail": {
+        "nativeAnimation": "fade",
+        "expected": "fade"
+      }
+    },
+    {
+      "id": "reduced-dialog-readable-before-1280",
+      "label": "减弱动态：对话框仍然打开并可读",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "reduced-dialog-closes-before-1280",
+      "label": "减弱动态：Esc 仍然关闭并回到列表",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "reduced-row-platform-before-390",
+      "label": "减弱动态：平台设置到达应用（nsh-reduce）",
+      "ok": true,
+      "detail": {
+        "reduced": true
+      }
+    },
+    {
+      "id": "reduced-row-no-transform-before-390",
+      "label": "减弱动态：按压不带 scale（transform 片段被去掉）",
+      "ok": true,
+      "detail": {
+        "down": "none"
+      }
+    },
+    {
+      "id": "reduced-dialog-animation-before-390",
+      "label": "减弱动态：原生层收到的 animation 是 none（before 构建仍是 fade）",
+      "ok": true,
+      "detail": {
+        "nativeAnimation": "fade",
+        "expected": "fade"
+      }
+    },
+    {
+      "id": "reduced-dialog-readable-before-390",
+      "label": "减弱动态：对话框仍然打开并可读",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "reduced-dialog-closes-before-390",
+      "label": "减弱动态：Esc 仍然关闭并回到列表",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "sheet-open-before-1280",
+      "label": "Sheet 打开并落在可读面板（1280）",
+      "ok": true,
+      "detail": {
+        "startY": 966,
+        "endY": 766,
+        "samples": 39
+      }
+    },
+    {
+      "id": "sheet-slides-in-before-1280",
+      "label": "Sheet 正常动态：面板从边缘滑入（首段 y 低于稳定位）",
+      "ok": true,
+      "detail": {
+        "startY": 966,
+        "endY": 766,
+        "travel": 200
+      }
+    },
+    {
+      "id": "sheet-closes-before-1280",
+      "label": "Sheet 通过「完成」关闭并卸载面板",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "sheet-open-before-1280-reduced",
+      "label": "Sheet 打开并落在可读面板（1280 · 减弱动态）",
+      "ok": true,
+      "detail": {
+        "startY": 766,
+        "endY": 766,
+        "samples": 38
+      }
+    },
+    {
+      "id": "sheet-reduced-parity-before-1280",
+      "label": "Sheet 减弱动态：面板首帧即稳定位（无滑入）",
+      "ok": true,
+      "detail": {
+        "startY": 766,
+        "endY": 766,
+        "travel": 0
+      }
+    },
+    {
+      "id": "sheet-closes-before-1280-reduced",
+      "label": "Sheet 通过「完成」关闭并卸载面板",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "sheet-open-before-390",
+      "label": "Sheet 打开并落在可读面板（390）",
+      "ok": true,
+      "detail": {
+        "startY": 910,
+        "endY": 710,
+        "samples": 38
+      }
+    },
+    {
+      "id": "sheet-slides-in-before-390",
+      "label": "Sheet 正常动态：面板从边缘滑入（首段 y 低于稳定位）",
+      "ok": true,
+      "detail": {
+        "startY": 910,
+        "endY": 710,
+        "travel": 200
+      }
+    },
+    {
+      "id": "sheet-closes-before-390",
+      "label": "Sheet 通过「完成」关闭并卸载面板",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "sheet-open-before-390-reduced",
+      "label": "Sheet 打开并落在可读面板（390 · 减弱动态）",
+      "ok": true,
+      "detail": {
+        "startY": 710,
+        "endY": 710,
+        "samples": 39
+      }
+    },
+    {
+      "id": "sheet-reduced-parity-before-390",
+      "label": "Sheet 减弱动态：面板首帧即稳定位（无滑入）",
+      "ok": true,
+      "detail": {
+        "startY": 710,
+        "endY": 710,
+        "travel": 0
+      }
+    },
+    {
+      "id": "sheet-closes-before-390-reduced",
+      "label": "Sheet 通过「完成」关闭并卸载面板",
       "ok": true,
       "detail": null
     },
@@ -801,7 +4887,7 @@
     },
     {
       "id": "row-transition-after-1280",
-      "label": "会话行有 opacity/transform 过渡（120ms 或系统减弱时 0）",
+      "label": "会话行有 opacity/transform 过渡（120ms）",
       "ok": true,
       "detail": {
         "property": "opacity, transform",
@@ -813,8 +4899,19 @@
       "label": "会话行压下面带 scale（transform 生效）",
       "ok": true,
       "detail": {
-        "down": "matrix(0.996364, 0, 0, 0.996364, 0, 0)",
+        "down": "matrix(0.996731, 0, 0, 0.996731, 0, 0)",
         "up": "none"
+      }
+    },
+    {
+      "id": "row-focus-ring-survives-press-after-1280",
+      "label": "按压不丢键盘焦点环（focusStyle 的 outline 仍在）",
+      "ok": true,
+      "detail": {
+        "focused": "2px",
+        "pressed": "2px",
+        "outlineStyle": "solid",
+        "outlineColor": "rgba(212, 212, 212, 0.65)"
       }
     },
     {
@@ -833,21 +4930,33 @@
       }
     },
     {
-      "id": "card-transition-after-1280",
-      "label": "任务卡有 opacity/transform 过渡（120ms 或系统减弱时 0）",
+      "id": "card-no-hover-feedback-after-1280",
+      "label": "任务卡没有 hover 抬升/过渡（卡片无 onPress；before 基线也没有，#154 的假提示已撤回）",
       "ok": true,
       "detail": {
-        "property": "opacity, transform",
+        "idle": "none",
+        "hover": "none",
+        "property": "all",
+        "duration": "0s"
+      }
+    },
+    {
+      "id": "interactive-card-opacity-only-after-1280",
+      "label": "交互 Card（gallery press 状态）：过渡只含 opacity，不含 transform（玻璃面不逐帧重栅格化）",
+      "ok": true,
+      "detail": {
+        "property": "opacity",
         "duration": "0.12s"
       }
     },
     {
-      "id": "card-hover-lift-after-1280",
-      "label": "任务卡悬停有 translateY 抬升",
+      "id": "interactive-card-active-opacity-after-1280",
+      "label": "交互 Card 按压面生效为 opacity（transform 不参与）",
       "ok": true,
       "detail": {
-        "idle": "none",
-        "hover": "matrix(1, 0, 0, 1, 0, -1)"
+        "idle": 1,
+        "active": 0.947651,
+        "transform": "none"
       }
     },
     {
@@ -867,7 +4976,7 @@
     },
     {
       "id": "row-transition-after-390",
-      "label": "会话行有 opacity/transform 过渡（120ms 或系统减弱时 0）",
+      "label": "会话行有 opacity/transform 过渡（120ms）",
       "ok": true,
       "detail": {
         "property": "opacity, transform",
@@ -879,7 +4988,18 @@
       "label": "会话行压下面带 scale（transform 生效）",
       "ok": true,
       "detail": {
-        "down": "matrix(0.99673, 0, 0, 0.99673, 0, 0)"
+        "down": "matrix(0.996731, 0, 0, 0.996731, 0, 0)"
+      }
+    },
+    {
+      "id": "row-focus-ring-survives-press-after-390",
+      "label": "按压不丢键盘焦点环（focusStyle 的 outline 仍在）",
+      "ok": true,
+      "detail": {
+        "focused": "2px",
+        "pressed": "2px",
+        "outlineStyle": "solid",
+        "outlineColor": "rgba(212, 212, 212, 0.65)"
       }
     },
     {
@@ -898,8 +5018,53 @@
       }
     },
     {
-      "id": "card-transition-after-390",
-      "label": "任务卡有 opacity/transform 过渡（120ms 或系统减弱时 0）",
+      "id": "card-no-hover-feedback-after-390",
+      "label": "任务卡没有 hover 抬升/过渡（卡片无 onPress；before 基线也没有，#154 的假提示已撤回）",
+      "ok": true,
+      "detail": {
+        "idle": "none",
+        "hover": "none",
+        "property": "all",
+        "duration": "0s"
+      }
+    },
+    {
+      "id": "interactive-card-opacity-only-after-390",
+      "label": "交互 Card（gallery press 状态）：过渡只含 opacity，不含 transform（玻璃面不逐帧重栅格化）",
+      "ok": true,
+      "detail": {
+        "property": "opacity",
+        "duration": "0.12s"
+      }
+    },
+    {
+      "id": "interactive-card-active-opacity-after-390",
+      "label": "交互 Card 按压面生效为 opacity（transform 不参与）",
+      "ok": true,
+      "detail": {
+        "idle": 1,
+        "active": 0.947692,
+        "transform": "none"
+      }
+    },
+    {
+      "id": "button-no-layout-shift-after-1280",
+      "label": "按钮按压不改变布局盒",
+      "ok": true,
+      "detail": {
+        "idle": [
+          46,
+          24
+        ],
+        "down": [
+          46,
+          24
+        ]
+      }
+    },
+    {
+      "id": "button-transition-after-1280",
+      "label": "按钮有 opacity/transform 过渡（120ms）",
       "ok": true,
       "detail": {
         "property": "opacity, transform",
@@ -907,12 +5072,21 @@
       }
     },
     {
-      "id": "card-hover-lift-after-390",
-      "label": "任务卡悬停有 translateY 抬升",
+      "id": "button-press-transform-after-1280",
+      "label": "按钮压下面带 scale",
       "ok": true,
       "detail": {
-        "idle": "none",
-        "hover": "matrix(1, 0, 0, 1, 0, -1)"
+        "down": "matrix(0.987748, 0, 0, 0.987748, 0, 0)"
+      }
+    },
+    {
+      "id": "button-focus-ring-survives-press-after-1280",
+      "label": "按钮按压不丢键盘焦点环",
+      "ok": true,
+      "detail": {
+        "focused": "2px",
+        "pressed": "2px",
+        "outlineColor": "rgba(212, 212, 212, 0.65)"
       }
     },
     {
@@ -967,12 +5141,20 @@
       }
     },
     {
-      "id": "dialog-fades-in-after-1280",
-      "label": "对话框以透明度进入（首帧透明度 < 1，稳定后为 1）",
+      "id": "dialog-fade-preexisting-after-1280",
+      "label": "正常动态下对话框以淡入进入（before 构建已如此，不是本批新增）",
       "ok": true,
       "detail": {
-        "entering": 0.15233,
+        "entering": 0,
         "settled": 1
+      }
+    },
+    {
+      "id": "dialog-animation-normal-after-1280",
+      "label": "正常动态下原生层收到的 animation 是 fade（两构建一致）",
+      "ok": true,
+      "detail": {
+        "nativeAnimation": "fade"
       }
     },
     {
@@ -980,6 +5162,48 @@
       "label": "Esc 关闭对话框并回到列表",
       "ok": true,
       "detail": null
+    },
+    {
+      "id": "button-no-layout-shift-after-390",
+      "label": "按钮按压不改变布局盒",
+      "ok": true,
+      "detail": {
+        "idle": [
+          46,
+          44
+        ],
+        "down": [
+          46,
+          44
+        ]
+      }
+    },
+    {
+      "id": "button-transition-after-390",
+      "label": "按钮有 opacity/transform 过渡（120ms）",
+      "ok": true,
+      "detail": {
+        "property": "opacity, transform",
+        "duration": "0.12s"
+      }
+    },
+    {
+      "id": "button-press-transform-after-390",
+      "label": "按钮压下面带 scale",
+      "ok": true,
+      "detail": {
+        "down": "matrix(0.987744, 0, 0, 0.987744, 0, 0)"
+      }
+    },
+    {
+      "id": "button-focus-ring-survives-press-after-390",
+      "label": "按钮按压不丢键盘焦点环",
+      "ok": true,
+      "detail": {
+        "focused": "2px",
+        "pressed": "2px",
+        "outlineColor": "rgba(212, 212, 212, 0.65)"
+      }
     },
     {
       "id": "dialog-settled-frame-after-390",
@@ -1033,12 +5257,20 @@
       }
     },
     {
-      "id": "dialog-fades-in-after-390",
-      "label": "对话框以透明度进入（首帧透明度 < 1，稳定后为 1）",
+      "id": "dialog-fade-preexisting-after-390",
+      "label": "正常动态下对话框以淡入进入（before 构建已如此，不是本批新增）",
       "ok": true,
       "detail": {
-        "entering": 0.152909,
+        "entering": 0,
         "settled": 1
+      }
+    },
+    {
+      "id": "dialog-animation-normal-after-390",
+      "label": "正常动态下原生层收到的 animation 是 fade（两构建一致）",
+      "ok": true,
+      "detail": {
+        "nativeAnimation": "fade"
       }
     },
     {
@@ -1048,68 +5280,456 @@
       "detail": null
     },
     {
-      "id": "reduced-row-duration-1280",
-      "label": "减弱动态：过渡时长为 0",
+      "id": "reduced-row-platform-after-1280",
+      "label": "减弱动态：平台设置到达应用（nsh-reduce）",
       "ok": true,
       "detail": {
-        "duration": "0s"
+        "reduced": true
       }
     },
     {
-      "id": "reduced-row-no-transform-1280",
-      "label": "减弱动态：按压不带 scale",
-      "ok": true,
-      "detail": {
-        "down": "none"
-      }
-    },
-    {
-      "id": "reduced-row-duration-390",
-      "label": "减弱动态：过渡时长为 0",
-      "ok": true,
-      "detail": {
-        "duration": "0s"
-      }
-    },
-    {
-      "id": "reduced-row-no-transform-390",
-      "label": "减弱动态：按压不带 scale",
+      "id": "reduced-row-no-transform-after-1280",
+      "label": "减弱动态：按压不带 scale（transform 片段被去掉）",
       "ok": true,
       "detail": {
         "down": "none"
       }
     },
     {
-      "id": "reduced-dialog-readable",
+      "id": "reduced-row-opacity-feedback-after-1280",
+      "label": "减弱动态：按压仍有 opacity 反馈（active() 只留 opacity）",
+      "ok": true,
+      "detail": {
+        "idle": 1,
+        "down": 0.92
+      }
+    },
+    {
+      "id": "reduced-dialog-animation-after-1280",
+      "label": "减弱动态：原生层收到的 animation 是 none（before 构建仍是 fade）",
+      "ok": true,
+      "detail": {
+        "nativeAnimation": "none",
+        "expected": "none"
+      }
+    },
+    {
+      "id": "reduced-dialog-readable-after-1280",
       "label": "减弱动态：对话框仍然打开并可读",
       "ok": true,
       "detail": null
     },
     {
-      "id": "reduced-dialog-no-fade",
-      "label": "减弱动态：对话框不做淡入（首帧即全不透明）",
+      "id": "reduced-dialog-no-fade-after-1280",
+      "label": "减弱动态：对话框首帧即全不透明（不再淡入）",
       "ok": true,
       "detail": {
-        "opacity": 1
+        "firstOpacity": 1,
+        "nativeAnimation": "none"
       }
     },
     {
-      "id": "reduced-dialog-closes",
-      "label": "减弱动态：Esc 仍然关闭",
+      "id": "reduced-dialog-closes-after-1280",
+      "label": "减弱动态：Esc 仍然关闭并回到列表",
       "ok": true,
       "detail": null
     },
     {
-      "id": "coverage",
-      "label": "每个改动视觉面都有证据（UNCOVERED=0）",
+      "id": "reduced-row-platform-after-390",
+      "label": "减弱动态：平台设置到达应用（nsh-reduce）",
       "ok": true,
       "detail": {
-        "uncovered": 0
+        "reduced": true
+      }
+    },
+    {
+      "id": "reduced-row-no-transform-after-390",
+      "label": "减弱动态：按压不带 scale（transform 片段被去掉）",
+      "ok": true,
+      "detail": {
+        "down": "none"
+      }
+    },
+    {
+      "id": "reduced-row-opacity-feedback-after-390",
+      "label": "减弱动态：按压仍有 opacity 反馈（active() 只留 opacity）",
+      "ok": true,
+      "detail": {
+        "idle": 1,
+        "down": 0.92
+      }
+    },
+    {
+      "id": "reduced-dialog-animation-after-390",
+      "label": "减弱动态：原生层收到的 animation 是 none（before 构建仍是 fade）",
+      "ok": true,
+      "detail": {
+        "nativeAnimation": "none",
+        "expected": "none"
+      }
+    },
+    {
+      "id": "reduced-dialog-readable-after-390",
+      "label": "减弱动态：对话框仍然打开并可读",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "reduced-dialog-no-fade-after-390",
+      "label": "减弱动态：对话框首帧即全不透明（不再淡入）",
+      "ok": true,
+      "detail": {
+        "firstOpacity": 1,
+        "nativeAnimation": "none"
+      }
+    },
+    {
+      "id": "reduced-dialog-closes-after-390",
+      "label": "减弱动态：Esc 仍然关闭并回到列表",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "sheet-open-after-1280",
+      "label": "Sheet 打开并落在可读面板（1280）",
+      "ok": true,
+      "detail": {
+        "startY": 966,
+        "endY": 766,
+        "samples": 39
+      }
+    },
+    {
+      "id": "sheet-slides-in-after-1280",
+      "label": "Sheet 正常动态：面板从边缘滑入（首段 y 低于稳定位）",
+      "ok": true,
+      "detail": {
+        "startY": 966,
+        "endY": 766,
+        "travel": 200
+      }
+    },
+    {
+      "id": "sheet-closes-after-1280",
+      "label": "Sheet 通过「完成」关闭并卸载面板",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "sheet-open-after-1280-reduced",
+      "label": "Sheet 打开并落在可读面板（1280 · 减弱动态）",
+      "ok": true,
+      "detail": {
+        "startY": 766,
+        "endY": 766,
+        "samples": 38
+      }
+    },
+    {
+      "id": "sheet-reduced-parity-after-1280",
+      "label": "Sheet 减弱动态：面板首帧即稳定位（无滑入）",
+      "ok": true,
+      "detail": {
+        "startY": 766,
+        "endY": 766,
+        "travel": 0
+      }
+    },
+    {
+      "id": "sheet-closes-after-1280-reduced",
+      "label": "Sheet 通过「完成」关闭并卸载面板",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "sheet-open-after-390",
+      "label": "Sheet 打开并落在可读面板（390）",
+      "ok": true,
+      "detail": {
+        "startY": 910,
+        "endY": 710,
+        "samples": 38
+      }
+    },
+    {
+      "id": "sheet-slides-in-after-390",
+      "label": "Sheet 正常动态：面板从边缘滑入（首段 y 低于稳定位）",
+      "ok": true,
+      "detail": {
+        "startY": 910,
+        "endY": 710,
+        "travel": 200
+      }
+    },
+    {
+      "id": "sheet-closes-after-390",
+      "label": "Sheet 通过「完成」关闭并卸载面板",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "sheet-open-after-390-reduced",
+      "label": "Sheet 打开并落在可读面板（390 · 减弱动态）",
+      "ok": true,
+      "detail": {
+        "startY": 710,
+        "endY": 710,
+        "samples": 40
+      }
+    },
+    {
+      "id": "sheet-reduced-parity-after-390",
+      "label": "Sheet 减弱动态：面板首帧即稳定位（无滑入）",
+      "ok": true,
+      "detail": {
+        "startY": 710,
+        "endY": 710,
+        "travel": 0
+      }
+    },
+    {
+      "id": "sheet-closes-after-390-reduced",
+      "label": "Sheet 通过「完成」关闭并卸载面板",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "dialog-frames-identical-1280",
+      "label": "正常动态：对话框稳定帧 before/after 逐字节相同（before 已淡入，不是新增淡入）",
+      "ok": true,
+      "detail": {
+        "before": "061b43fb2d7e87b1cb45badb281c803d4599a2595d99cc26612567c740247403",
+        "after": "061b43fb2d7e87b1cb45badb281c803d4599a2595d99cc26612567c740247403"
+      }
+    },
+    {
+      "id": "dialog-frames-identical-390",
+      "label": "正常动态：对话框稳定帧 before/after 逐字节相同（before 已淡入，不是新增淡入）",
+      "ok": true,
+      "detail": {
+        "before": "c8e65cda066acc8d9c48611c6ebf3a506c552d7eba993e9dbef8ca79a07fa01d",
+        "after": "c8e65cda066acc8d9c48611c6ebf3a506c552d7eba993e9dbef8ca79a07fa01d"
+      }
+    },
+    {
+      "id": "crop-clip-identical-task-card-1280",
+      "label": "任务卡 crop：before/after 使用同一 viewport 矩形（像素可比）",
+      "ok": true,
+      "detail": {
+        "before": {
+          "x": 890,
+          "y": 209,
+          "width": 360,
+          "height": 437
+        },
+        "after": {
+          "x": 890,
+          "y": 209,
+          "width": 360,
+          "height": 437
+        }
+      }
+    },
+    {
+      "id": "crop-clip-identical-task-card-390",
+      "label": "任务卡 crop：before/after 使用同一 viewport 矩形（像素可比）",
+      "ok": true,
+      "detail": {
+        "before": {
+          "x": 2,
+          "y": 233,
+          "width": 386,
+          "height": 325
+        },
+        "after": {
+          "x": 2,
+          "y": 233,
+          "width": 386,
+          "height": 325
+        }
+      }
+    },
+    {
+      "id": "crop-clip-identical-session-row-1280",
+      "label": "会话行 crop：before/after 使用同一 viewport 矩形（像素可比）",
+      "ok": true,
+      "detail": {
+        "before": {
+          "x": 198,
+          "y": 269,
+          "width": 283,
+          "height": 82
+        },
+        "after": {
+          "x": 198,
+          "y": 269,
+          "width": 283,
+          "height": 82
+        }
+      }
+    },
+    {
+      "id": "crop-clip-identical-session-row-390",
+      "label": "会话行 crop：before/after 使用同一 viewport 矩形（像素可比）",
+      "ok": true,
+      "detail": {
+        "before": {
+          "x": 0,
+          "y": 269,
+          "width": 390,
+          "height": 82
+        },
+        "after": {
+          "x": 0,
+          "y": 269,
+          "width": 390,
+          "height": 82
+        }
+      }
+    },
+    {
+      "id": "provenance-labelled",
+      "label": "两个构建都标注了源码提交",
+      "ok": true,
+      "detail": {
+        "before": "cd26376d",
+        "after": "abae2776"
+      }
+    },
+    {
+      "id": "provenance-before-reachable",
+      "label": "before 提交在本仓库可达",
+      "ok": true,
+      "detail": {
+        "before": "cd26376d"
+      }
+    },
+    {
+      "id": "provenance-after-reachable",
+      "label": "after 提交在本仓库可达",
+      "ok": true,
+      "detail": {
+        "after": "abae2776"
+      }
+    },
+    {
+      "id": "provenance-before-ancestor",
+      "label": "before 提交是 HEAD 的祖先",
+      "ok": true,
+      "detail": {
+        "before": "cd26376d"
+      }
+    },
+    {
+      "id": "provenance-after-ancestor",
+      "label": "after 提交是 HEAD 的祖先",
+      "ok": true,
+      "detail": {
+        "after": "abae2776"
+      }
+    },
+    {
+      "id": "provenance-merge-baseline",
+      "label": "批次 1 的合并提交 3a474af5 在本仓库可达且是 HEAD 的祖先",
+      "ok": true,
+      "detail": {
+        "merge": "3a474af5",
+        "reachable": true,
+        "ancestor": true
+      }
+    },
+    {
+      "id": "coverage-0",
+      "label": "覆盖：Button press（设置页 provider 配置按钮；6 variants 同一 activeStyle/transition 入口）",
+      "ok": true,
+      "detail": {
+        "missing": [],
+        "absentPrefixes": [],
+        "failed": []
+      }
+    },
+    {
+      "id": "coverage-1",
+      "label": "覆盖：Card：玻璃卡只过渡 opacity（after 的 gallery 交互卡实测）；任务卡是纯容器（无 hover 抬升）",
+      "ok": true,
+      "detail": {
+        "missing": [],
+        "absentPrefixes": [],
+        "failed": []
+      }
+    },
+    {
+      "id": "coverage-2",
+      "label": "覆盖：会话列表行 press + 键盘焦点环按压存活",
+      "ok": true,
+      "detail": {
+        "missing": [],
+        "absentPrefixes": [],
+        "failed": []
+      }
+    },
+    {
+      "id": "coverage-3",
+      "label": "覆盖：Dialog open/close（设置 provider；before 已 fade，正常态稳定帧相同）",
+      "ok": true,
+      "detail": {
+        "missing": [],
+        "absentPrefixes": [],
+        "failed": []
+      }
+    },
+    {
+      "id": "coverage-4",
+      "label": "覆盖：减弱动态：会话行（无 transform，opacity-only 按压）",
+      "ok": true,
+      "detail": {
+        "missing": [],
+        "absentPrefixes": [],
+        "failed": []
+      }
+    },
+    {
+      "id": "coverage-5",
+      "label": "覆盖：减弱动态：Dialog/AlertDialog 入口（native animation fade → none）",
+      "ok": true,
+      "detail": {
+        "missing": [],
+        "absentPrefixes": [],
+        "failed": []
+      }
+    },
+    {
+      "id": "coverage-6",
+      "label": "覆盖：Sheet（board queue 筛选）：原生滑入；减弱动态首帧即稳定（1280 经 `/` 键，390 经筛选按钮）",
+      "ok": true,
+      "detail": {
+        "missing": [],
+        "absentPrefixes": [],
+        "failed": []
+      }
+    },
+    {
+      "id": "coverage-7",
+      "label": "覆盖：Dialog/AlertDialog 统一入口；Sheet 原生 motion",
+      "ok": true,
+      "detail": {
+        "missing": [],
+        "absentPrefixes": [],
+        "failed": []
+      }
+    },
+    {
+      "id": "coverage",
+      "label": "每个声明面都有磁盘上的 before/after 帧且其断言全过（UNCOVERED=0）",
+      "ok": true,
+      "detail": {
+        "uncovered": 0,
+        "missingFrames": []
       }
     },
     {
       "id": "no-console-errors",
-      "label": "没有页面异常",
+      "label": "所有页面（含减弱动态）无 pageerror",
       "ok": true,
       "detail": []
     }
@@ -1118,105 +5738,440 @@
   "shot_list": [
     {
       "name": "before-session-row-press-1280.png",
-      "label": "会话行按压中（鼠标按下）· 1280"
+      "label": "会话行按压中（焦点+鼠标按下）· 1280",
+      "sha256": "0092fe4d04737aadb475a9ade3ba9b75f9ebcc1ccd6a6f8e957007c9b013649e",
+      "clip": {
+        "x": 198,
+        "y": 269,
+        "width": 283,
+        "height": 82
+      }
     },
     {
       "name": "before-task-card-hover-1280.png",
-      "label": "任务卡悬停 · 1280"
+      "label": "任务卡悬停（纯容器，无反馈）· 1280",
+      "sha256": "219a0cde8346f4447087e295474b5ddc844a328bbe8d97449b6e339bc195c6a9"
     },
     {
       "name": "before-task-card-hover-crop-1280.png",
-      "label": "任务卡悬停（放大）· 1280"
+      "label": "任务卡悬停（固定裁剪放大）· 1280",
+      "sha256": "973fd45cd203e793665c6ddf8a4ee1b9fd77656614c10e0ec07e99c4c23f3e91",
+      "clip": {
+        "x": 890,
+        "y": 209,
+        "width": 360,
+        "height": 437
+      }
     },
     {
       "name": "before-session-row-press-390.png",
-      "label": "会话行按压中（鼠标按下）· 390"
+      "label": "会话行按压中（焦点+鼠标按下）· 390",
+      "sha256": "7550f91a9f020bccf2709d6adaee6c00fc715f564ded521a1a31e12d4481d6a4",
+      "clip": {
+        "x": 0,
+        "y": 269,
+        "width": 390,
+        "height": 82
+      }
     },
     {
       "name": "before-task-card-hover-390.png",
-      "label": "任务卡悬停 · 390"
+      "label": "任务卡悬停（纯容器，无反馈）· 390",
+      "sha256": "415f6295af235904ad394b63ca8e60c7269501d8c91ed42c548f6ab83124e408"
     },
     {
       "name": "before-task-card-hover-crop-390.png",
-      "label": "任务卡悬停（放大）· 390"
+      "label": "任务卡悬停（固定裁剪放大）· 390",
+      "sha256": "687af24420bcbe9236376762f647e5613159f3695032fa09738837917b3f19e9",
+      "clip": {
+        "x": 2,
+        "y": 233,
+        "width": 386,
+        "height": 325
+      }
+    },
+    {
+      "name": "before-button-press-1280.png",
+      "label": "Provider 配置按钮按压中（焦点+鼠标按下）· 1280",
+      "sha256": "62ae5bf19946e244c8b3e6302d3d21799940b36fddab9c1161dbf792648b9c2a",
+      "clip": {
+        "x": 1109,
+        "y": 537,
+        "width": 82,
+        "height": 60
+      }
     },
     {
       "name": "before-settings-dialog-open-1280.png",
-      "label": "设置 Provider 对话框（已稳定）· 1280"
+      "label": "设置 Provider 对话框（已稳定；正常动态下两构建相同）· 1280",
+      "sha256": "061b43fb2d7e87b1cb45badb281c803d4599a2595d99cc26612567c740247403"
     },
     {
       "name": "before-settings-dialog-closed-1280.png",
-      "label": "对话框关闭后回到列表 · 1280"
+      "label": "对话框关闭后回到列表 · 1280",
+      "sha256": "445faa52f457cc1739905baa74b5a1e5a39b6075f8ccc58f460f87a1fa7abe09"
+    },
+    {
+      "name": "before-button-press-390.png",
+      "label": "Provider 配置按钮按压中（焦点+鼠标按下）· 390",
+      "sha256": "3adf713951d1440b10f9ffa9f1fee349c4bf0087b89629080332896835249bc6",
+      "clip": {
+        "x": 292,
+        "y": 430,
+        "width": 82,
+        "height": 80
+      }
     },
     {
       "name": "before-settings-dialog-open-390.png",
-      "label": "设置 Provider 对话框（已稳定）· 390"
+      "label": "设置 Provider 对话框（已稳定；正常动态下两构建相同）· 390",
+      "sha256": "c8e65cda066acc8d9c48611c6ebf3a506c552d7eba993e9dbef8ca79a07fa01d"
     },
     {
       "name": "before-settings-dialog-closed-390.png",
-      "label": "对话框关闭后回到列表 · 390"
+      "label": "对话框关闭后回到列表 · 390",
+      "sha256": "b1174f183a7b9b2f29675edaf40dce0e47cc1a3715525a643dc2f82c7a12e0eb"
+    },
+    {
+      "name": "before-reduced-session-row-press-1280.png",
+      "label": "减弱动态 · 会话行按压中 · 1280",
+      "sha256": "0092fe4d04737aadb475a9ade3ba9b75f9ebcc1ccd6a6f8e957007c9b013649e",
+      "clip": {
+        "x": 198,
+        "y": 269,
+        "width": 283,
+        "height": 82
+      }
+    },
+    {
+      "name": "before-reduced-settings-dialog-open-1280.png",
+      "label": "减弱动态 · 对话框打开 · 1280",
+      "sha256": "061b43fb2d7e87b1cb45badb281c803d4599a2595d99cc26612567c740247403"
+    },
+    {
+      "name": "before-reduced-session-row-press-390.png",
+      "label": "减弱动态 · 会话行按压中 · 390",
+      "sha256": "7550f91a9f020bccf2709d6adaee6c00fc715f564ded521a1a31e12d4481d6a4",
+      "clip": {
+        "x": 0,
+        "y": 269,
+        "width": 390,
+        "height": 82
+      }
+    },
+    {
+      "name": "before-reduced-settings-dialog-open-390.png",
+      "label": "减弱动态 · 对话框打开 · 390",
+      "sha256": "c8e65cda066acc8d9c48611c6ebf3a506c552d7eba993e9dbef8ca79a07fa01d"
+    },
+    {
+      "name": "before-sheet-open-1280.png",
+      "label": "任务筛选抽屉打开 · 1280",
+      "sha256": "dcbe3aec5df8c835d35ff6f2bb19123113ce3e64c789080ba568a47067db7e7e"
+    },
+    {
+      "name": "before-sheet-reduced-open-1280.png",
+      "label": "减弱动态 · 任务筛选抽屉打开 · 1280",
+      "sha256": "dcbe3aec5df8c835d35ff6f2bb19123113ce3e64c789080ba568a47067db7e7e"
+    },
+    {
+      "name": "before-sheet-open-390.png",
+      "label": "任务筛选抽屉打开 · 390",
+      "sha256": "4a2886fd94995747a6546d5a1b9ded865547f65b97773ea55a02ba20203ea247"
+    },
+    {
+      "name": "before-sheet-reduced-open-390.png",
+      "label": "减弱动态 · 任务筛选抽屉打开 · 390",
+      "sha256": "4a2886fd94995747a6546d5a1b9ded865547f65b97773ea55a02ba20203ea247"
     },
     {
       "name": "after-session-row-press-1280.png",
-      "label": "会话行按压中（鼠标按下）· 1280"
+      "label": "会话行按压中（焦点+鼠标按下）· 1280",
+      "sha256": "4943bccc47c48169d2eff7ac3d56162da2d28af149a5aec851939b704754038d",
+      "clip": {
+        "x": 198,
+        "y": 269,
+        "width": 283,
+        "height": 82
+      }
     },
     {
       "name": "after-task-card-hover-1280.png",
-      "label": "任务卡悬停 · 1280"
+      "label": "任务卡悬停（纯容器，无反馈）· 1280",
+      "sha256": "2f6ce91797df463fd7deec76efaf824d47064955a4f9368125b9257da9206a23"
     },
     {
       "name": "after-task-card-hover-crop-1280.png",
-      "label": "任务卡悬停（放大）· 1280"
+      "label": "任务卡悬停（固定裁剪放大）· 1280",
+      "sha256": "973fd45cd203e793665c6ddf8a4ee1b9fd77656614c10e0ec07e99c4c23f3e91",
+      "clip": {
+        "x": 890,
+        "y": 209,
+        "width": 360,
+        "height": 437
+      }
+    },
+    {
+      "name": "gallery-card-press-1280.png",
+      "label": "gallery 交互 Card 按压中（opacity 面）· 1280",
+      "sha256": "c1a4a9cc08a79eda33dcd6f2a038547f02f1df59af02f2a6cf4512fa57badbac"
     },
     {
       "name": "after-session-row-press-390.png",
-      "label": "会话行按压中（鼠标按下）· 390"
+      "label": "会话行按压中（焦点+鼠标按下）· 390",
+      "sha256": "91adf9f22aecaa127065e755f0c894037dfafad9b5abea1a40dac9545b5405ab",
+      "clip": {
+        "x": 0,
+        "y": 269,
+        "width": 390,
+        "height": 82
+      }
     },
     {
       "name": "after-task-card-hover-390.png",
-      "label": "任务卡悬停 · 390"
+      "label": "任务卡悬停（纯容器，无反馈）· 390",
+      "sha256": "3321c1ddfe0ac82102fd30c8422c7446de45280bbbdb071572dae3f3138f89b5"
     },
     {
       "name": "after-task-card-hover-crop-390.png",
-      "label": "任务卡悬停（放大）· 390"
+      "label": "任务卡悬停（固定裁剪放大）· 390",
+      "sha256": "687af24420bcbe9236376762f647e5613159f3695032fa09738837917b3f19e9",
+      "clip": {
+        "x": 2,
+        "y": 233,
+        "width": 386,
+        "height": 325
+      }
+    },
+    {
+      "name": "gallery-card-press-390.png",
+      "label": "gallery 交互 Card 按压中（opacity 面）· 390",
+      "sha256": "640b63282e3f1480fe3eb848748401ccf7f5f797318f2694b82c8d29e7444c52"
+    },
+    {
+      "name": "after-button-press-1280.png",
+      "label": "Provider 配置按钮按压中（焦点+鼠标按下）· 1280",
+      "sha256": "4b8afdbf4a9a97f8abf3af972af840b5fd6156b877fa475c1e0666b763941270",
+      "clip": {
+        "x": 1109,
+        "y": 537,
+        "width": 82,
+        "height": 60
+      }
     },
     {
       "name": "after-settings-dialog-open-1280.png",
-      "label": "设置 Provider 对话框（已稳定）· 1280"
+      "label": "设置 Provider 对话框（已稳定；正常动态下两构建相同）· 1280",
+      "sha256": "061b43fb2d7e87b1cb45badb281c803d4599a2595d99cc26612567c740247403"
     },
     {
       "name": "after-settings-dialog-closed-1280.png",
-      "label": "对话框关闭后回到列表 · 1280"
+      "label": "对话框关闭后回到列表 · 1280",
+      "sha256": "445faa52f457cc1739905baa74b5a1e5a39b6075f8ccc58f460f87a1fa7abe09"
+    },
+    {
+      "name": "after-button-press-390.png",
+      "label": "Provider 配置按钮按压中（焦点+鼠标按下）· 390",
+      "sha256": "c18a722bada3e21638dec9106ea4bad66149d9ec31114e66de761751d8cd4bdb",
+      "clip": {
+        "x": 292,
+        "y": 430,
+        "width": 82,
+        "height": 80
+      }
     },
     {
       "name": "after-settings-dialog-open-390.png",
-      "label": "设置 Provider 对话框（已稳定）· 390"
+      "label": "设置 Provider 对话框（已稳定；正常动态下两构建相同）· 390",
+      "sha256": "c8e65cda066acc8d9c48611c6ebf3a506c552d7eba993e9dbef8ca79a07fa01d"
     },
     {
       "name": "after-settings-dialog-closed-390.png",
-      "label": "对话框关闭后回到列表 · 390"
+      "label": "对话框关闭后回到列表 · 390",
+      "sha256": "b1174f183a7b9b2f29675edaf40dce0e47cc1a3715525a643dc2f82c7a12e0eb"
     },
     {
-      "name": "reduced-session-row-press-1280.png",
-      "label": "减弱动态 · 会话行按压中 · 1280"
+      "name": "after-reduced-session-row-press-1280.png",
+      "label": "减弱动态 · 会话行按压中 · 1280",
+      "sha256": "2d597fc78073b18fa982c144bbf861244c9530796dade3fd9e0addd02a2eebe8",
+      "clip": {
+        "x": 198,
+        "y": 269,
+        "width": 283,
+        "height": 82
+      }
     },
     {
-      "name": "reduced-session-row-press-390.png",
-      "label": "减弱动态 · 会话行按压中 · 390"
+      "name": "after-reduced-settings-dialog-open-1280.png",
+      "label": "减弱动态 · 对话框打开 · 1280",
+      "sha256": "061b43fb2d7e87b1cb45badb281c803d4599a2595d99cc26612567c740247403"
     },
     {
-      "name": "reduced-settings-dialog-open-1280.png",
-      "label": "减弱动态 · 对话框打开 · 1280"
+      "name": "after-reduced-session-row-press-390.png",
+      "label": "减弱动态 · 会话行按压中 · 390",
+      "sha256": "00230a8d56cd2ccc10e72cec7ddd7cd799cfa1a5509e85cb6052ef8dd115e027",
+      "clip": {
+        "x": 0,
+        "y": 269,
+        "width": 390,
+        "height": 82
+      }
+    },
+    {
+      "name": "after-reduced-settings-dialog-open-390.png",
+      "label": "减弱动态 · 对话框打开 · 390",
+      "sha256": "c8e65cda066acc8d9c48611c6ebf3a506c552d7eba993e9dbef8ca79a07fa01d"
+    },
+    {
+      "name": "after-sheet-open-1280.png",
+      "label": "任务筛选抽屉打开 · 1280",
+      "sha256": "dcbe3aec5df8c835d35ff6f2bb19123113ce3e64c789080ba568a47067db7e7e"
+    },
+    {
+      "name": "after-sheet-reduced-open-1280.png",
+      "label": "减弱动态 · 任务筛选抽屉打开 · 1280",
+      "sha256": "dcbe3aec5df8c835d35ff6f2bb19123113ce3e64c789080ba568a47067db7e7e"
+    },
+    {
+      "name": "after-sheet-open-390.png",
+      "label": "任务筛选抽屉打开 · 390",
+      "sha256": "4a2886fd94995747a6546d5a1b9ded865547f65b97773ea55a02ba20203ea247"
+    },
+    {
+      "name": "after-sheet-reduced-open-390.png",
+      "label": "减弱动态 · 任务筛选抽屉打开 · 390",
+      "sha256": "93894e54a3bc7d2b4c83bfd174d3d77a8380b37e923b38fb8fa06bb260d57a27"
     }
   ],
-  "builds": {
-    "before": {
-      "bundle": "app.fe7fdb23e7.js",
-      "commit": "cd26376d"
+  "shot_hashes": {
+    "total": 42,
+    "unique": 25
+  },
+  "coverage": [
+    {
+      "surface": "Button press（设置页 provider 配置按钮；6 variants 同一 activeStyle/transition 入口）",
+      "frames": [
+        "before-button-press-1280.png",
+        "before-button-press-390.png",
+        "after-button-press-1280.png",
+        "after-button-press-390.png"
+      ],
+      "checkPrefixes": [
+        "button-"
+      ]
     },
-    "after": {
-      "bundle": "app.e0320872a5.js",
-      "commit": "5baddcb5"
+    {
+      "surface": "Card：玻璃卡只过渡 opacity（after 的 gallery 交互卡实测）；任务卡是纯容器（无 hover 抬升）",
+      "frames": [
+        "before-task-card-hover-1280.png",
+        "before-task-card-hover-390.png",
+        "after-task-card-hover-1280.png",
+        "after-task-card-hover-390.png",
+        "before-task-card-hover-crop-1280.png",
+        "before-task-card-hover-crop-390.png",
+        "after-task-card-hover-crop-1280.png",
+        "after-task-card-hover-crop-390.png",
+        "gallery-card-press-1280.png",
+        "gallery-card-press-390.png"
+      ],
+      "checkPrefixes": [
+        "card-",
+        "interactive-card-"
+      ]
+    },
+    {
+      "surface": "会话列表行 press + 键盘焦点环按压存活",
+      "frames": [
+        "before-session-row-press-1280.png",
+        "before-session-row-press-390.png",
+        "after-session-row-press-1280.png",
+        "after-session-row-press-390.png"
+      ],
+      "checkPrefixes": [
+        "row-"
+      ]
+    },
+    {
+      "surface": "Dialog open/close（设置 provider；before 已 fade，正常态稳定帧相同）",
+      "frames": [
+        "before-settings-dialog-open-1280.png",
+        "before-settings-dialog-open-390.png",
+        "after-settings-dialog-open-1280.png",
+        "after-settings-dialog-open-390.png",
+        "before-settings-dialog-closed-1280.png",
+        "before-settings-dialog-closed-390.png",
+        "after-settings-dialog-closed-1280.png",
+        "after-settings-dialog-closed-390.png"
+      ],
+      "checkPrefixes": [
+        "dialog-"
+      ]
+    },
+    {
+      "surface": "减弱动态：会话行（无 transform，opacity-only 按压）",
+      "frames": [
+        "before-reduced-session-row-press-1280.png",
+        "before-reduced-session-row-press-390.png",
+        "after-reduced-session-row-press-1280.png",
+        "after-reduced-session-row-press-390.png"
+      ],
+      "checkPrefixes": [
+        "reduced-row-"
+      ]
+    },
+    {
+      "surface": "减弱动态：Dialog/AlertDialog 入口（native animation fade → none）",
+      "frames": [
+        "before-reduced-settings-dialog-open-1280.png",
+        "before-reduced-settings-dialog-open-390.png",
+        "after-reduced-settings-dialog-open-1280.png",
+        "after-reduced-settings-dialog-open-390.png"
+      ],
+      "checkPrefixes": [
+        "reduced-dialog-"
+      ]
+    },
+    {
+      "surface": "Sheet（board queue 筛选）：原生滑入；减弱动态首帧即稳定（1280 经 `/` 键，390 经筛选按钮）",
+      "frames": [
+        "before-sheet-open-1280.png",
+        "before-sheet-open-390.png",
+        "after-sheet-open-1280.png",
+        "after-sheet-open-390.png",
+        "before-sheet-reduced-open-1280.png",
+        "before-sheet-reduced-open-390.png",
+        "after-sheet-reduced-open-1280.png",
+        "after-sheet-reduced-open-390.png"
+      ],
+      "checkPrefixes": [
+        "sheet-"
+      ]
+    },
+    {
+      "surface": "Dialog/AlertDialog 统一入口；Sheet 原生 motion",
+      "frames": [
+        "before-settings-dialog-open-1280.png",
+        "before-settings-dialog-open-390.png",
+        "after-settings-dialog-open-1280.png",
+        "after-settings-dialog-open-390.png",
+        "before-reduced-settings-dialog-open-1280.png",
+        "before-reduced-settings-dialog-open-390.png",
+        "after-reduced-settings-dialog-open-1280.png",
+        "after-reduced-settings-dialog-open-390.png",
+        "before-sheet-open-1280.png",
+        "before-sheet-open-390.png",
+        "after-sheet-open-1280.png",
+        "after-sheet-open-390.png",
+        "before-sheet-reduced-open-1280.png",
+        "before-sheet-reduced-open-390.png",
+        "after-sheet-reduced-open-1280.png",
+        "after-sheet-reduced-open-390.png"
+      ],
+      "checkPrefixes": [
+        "dialog-",
+        "reduced-dialog-",
+        "sheet-"
+      ]
     }
-  }
+  ]
 }

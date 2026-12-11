@@ -19,6 +19,15 @@
 // States: open · closing (native exit) · closed (`open={false}` renders
 // nothing) · each of the four sides. TUI: the panel renders as a block with the
 // title/description/body text.
+//
+// Motion: the native Sheet owns its enter/exit — a slide from `side` plus a
+// backdrop fade — and collapses both to "at once" when the platform reports
+// `reduceMotion()` (nsh-base `SheetMotion`). `nsh/base` 0.9's `SheetProps` has
+// no `animation` prop (the sheet wraps its own dialog layer with
+// `ModalAnimation::None`), so there is no value to forward from
+// `useMotion().overlayAnimation()`: the unified overlay entry covers `Dialog`
+// and `AlertDialog`, while the sheet's reduced-motion parity is the native
+// motion's own and is asserted by `motion.test.tsx` and the browser evidence.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { safeAreaInsets, Text, View, windowSize } from "nsh";
 import { Button as NativeButton, Sheet as NativeSheet, type OpenChangeReason } from "nsh/base";
@@ -48,6 +57,7 @@ export function Sheet(props: {
   const side = () => props.side ?? "bottom";
   const vertical = () => side() === "left" || side() === "right";
   const insets = safeAreaInsets();
+  const part = (name: string) => (props.testID !== undefined ? `${props.testID}-${name}` : undefined);
   // Percentage caps do not survive the style pipeline; points from the window
   // keep a bottom sheet inside a short viewport (and a side sheet full-height).
   const panelMaxHeight = () =>
@@ -88,6 +98,7 @@ export function Sheet(props: {
       ]}
     >
       <View
+        testID={part("panel")}
         role="region"
         accessibilityLabel={props.accessibilityLabel ?? props.title}
         style={{ flexDirection: "column", gap: space.lg, flex: 1 }}

@@ -15,10 +15,11 @@
 // has not landed renders as "missing child: <Name>" instead of breaking the
 // build). The kit's `harness-*.tsx` files are the usage reference.
 import { Text, View } from "nsh";
+import { color } from "../src/ui/kit/tokens";
 
 export type KitGroupId = "base" | "form" | "container" | "overlay" | "layout" | "block";
 
-export type KitStateId = "default" | "disabled" | "error" | "empty";
+export type KitStateId = "default" | "disabled" | "error" | "empty" | "press";
 
 export type KitState = { id: KitStateId; props?: Record<string, unknown> };
 
@@ -292,7 +293,22 @@ export const KIT_MANIFEST: KitEntry[] = [
         ),
       };
     },
-    states: defaultThenEmpty({ children: null }),
+    // A "press" cell is the live proof of Card's interactive API (onPress +
+    // hover/active faces): the gallery is the only packaged page that renders
+    // it, so the motion evidence can measure its transition without inventing
+    // a product screen. A plain container keeps `defaultThenEmpty`.
+    states: [
+      {
+        id: "press",
+        props: {
+          testID: "gallery-card-press",
+          onPress: () => {},
+          hoverStyle: { borderColor: color.ring },
+          activeStyle: { opacity: 0.92 },
+        },
+      },
+      ...defaultThenEmpty({ children: null }),
+    ],
   },
   {
     name: "ScrollArea",
