@@ -18,12 +18,14 @@
 // | disabled | boolean? | false | does not open; dimmed |
 // | invalid | boolean? | false | destructive trigger border + ring |
 // | placement / align | "top"\|"bottom" / "start"\|"center"\|"end"? | "bottom"/"start" | desktop popup side |
+// | triggerLeading | JSX.Element? | – | a mark before the trigger's title (the chosen provider's logo) |
+// | renderItemLeading | (entry) => JSX.Element? | – | a mark before each row's title (the row's provider logo) |
 // | accessibilityLabel | string? | – | what screen readers call the choice |
 // | testID | string? | – | `id:` selector for tests |
 //
 // States: empty (placeholder) · chosen · open (expanded trigger) · disabled ·
 // invalid. TUI: the trigger is one row with the chosen title and `▾`.
-import type { StyleProp, ViewStyle } from "nsh";
+import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Text, View } from "nsh";
 import { Select as NativeSelect, type SelectEntry, type SelectItem } from "nsh/base";
 import { Icon } from "../../icons";
@@ -51,6 +53,10 @@ export function Select(props: {
   invalid?: boolean;
   placement?: "top" | "bottom" | "left" | "right";
   align?: "start" | "center" | "end";
+  /** A mark before the trigger's title (the chosen provider's logo). */
+  triggerLeading?: JSX.Element;
+  /** A mark before each row's title (the row's provider logo). */
+  renderItemLeading?: (entry: SelectEntry) => JSX.Element;
   accessibilityLabel?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
@@ -99,14 +105,19 @@ export function Select(props: {
       clearButtonAccessibilityLabel="清除选择"
       renderItem={(entry: SelectEntry) => (
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flex: 1 }}>
-          <Text
-            style={{
-              fontSize: typeScale.base,
-              color: entry.disabled ? color.mutedForeground : color.popoverForeground,
-            }}
-          >
-            {entry.title}
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flex: 1, minWidth: 0 }}>
+            {props.renderItemLeading?.(entry) ?? null}
+            <Text
+              style={{
+                flexShrink: 1,
+                minWidth: 0,
+                fontSize: typeScale.base,
+                color: entry.disabled ? color.mutedForeground : color.popoverForeground,
+              }}
+            >
+              {entry.title}
+            </Text>
+          </View>
           {entry.value === props.value ? <Icon name="check" size={12} tint={color.primary} /> : null}
         </View>
       )}
@@ -148,23 +159,26 @@ export function Select(props: {
                 }),
           }}
         >
-          <Text
-            style={{
-              flexShrink: 1,
-              minWidth: 0,
-              fontSize: typeScale.base,
-              lineHeight: typeScale.base,
-              numberOfLines: 1,
-              textOverflow: "ellipsis",
-              color: props.disabled
-                ? color.mutedForeground
-                : title() === undefined
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flex: 1, minWidth: 0 }}>
+            {props.triggerLeading ?? null}
+            <Text
+              style={{
+                flexShrink: 1,
+                minWidth: 0,
+                fontSize: typeScale.base,
+                lineHeight: typeScale.base,
+                numberOfLines: 1,
+                textOverflow: "ellipsis",
+                color: props.disabled
                   ? color.mutedForeground
-                  : color.foreground,
-            }}
-          >
-            {title() ?? props.placeholder ?? "请选择"}
-          </Text>
+                  : title() === undefined
+                    ? color.mutedForeground
+                    : color.foreground,
+              }}
+            >
+              {title() ?? props.placeholder ?? "请选择"}
+            </Text>
+          </View>
           <Icon name="chevron-down" size={controlIconSize(size())} tint={color.mutedForeground} />
         </View>
       }

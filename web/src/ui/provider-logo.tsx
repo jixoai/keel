@@ -1,0 +1,198 @@
+// ProviderLogo — one component for every surface that names a provider, so a
+// vendor's mark is drawn from one source and an unknown id never borrows
+// another vendor's identity.
+//
+// Props
+// | prop | type | default | notes |
+// |---|---|---|---|
+// | providerId | string? | – | the document's provider id (aliases resolve in `provider-logos.ts`) |
+// | size | "sm" \| "md" \| "lg" | "md" | 16 / 20 / 26 px, from `iconSize` and `box` tokens |
+// | accessibilityLabel | string? | – | absent keeps the mark decorative (the adjacent text names the provider) |
+// | testID | string? | – | `id:` selector for tests; a terminal fallback uses `<testID>-fallback` |
+// | terminalFallback | {name,size,tint}? | – | the lucide mark a surface drew before the brand logo; terminal only |
+// | style | StyleProp<ViewStyle>? | – | overrides |
+//
+// States: known id → the vendor's SVG (brand colours, or the mono mark in the
+// scheme's ink) · unknown id / load error → one neutral placeholder · terminal
+// target → no image: the surface's previous lucide mark when it names one,
+// nothing otherwise. The image box is the same in every state, so a load or a
+// failure
+// never moves the row. The asset itself is an image file, not an icon glyph:
+// `scripts/kit-icon-lint.mjs` scans screens for inline SVG paths, and this
+// component imports assets so a screen never writes one.
+import { colorScheme, Image, platform, signal, View } from "nsh";
+import type { ImageAsset, StyleProp, ViewStyle } from "nsh";
+import {
+  providerLogoAssetOf,
+  type ProviderLogoScheme,
+  type ProviderLogoSize,
+} from "../data/provider-logos";
+import { Icon, type IconName } from "./icons";
+import { box, color, corners, iconSize, radius } from "./kit";
+
+/** The one box a size role means. It never depends on an asset's state: the
+ * placeholder and the loaded image occupy exactly this square. */
+export function providerLogoBox(size: ProviderLogoSize = "md"): number {
+  return size === "sm" ? iconSize.md : size === "lg" ? box.mark : iconSize.xl;
+}
+
+export interface ProviderLogoView {
+  kind: "logo" | "placeholder";
+  /** The vendor's readable name (empty for an unknown id). */
+  name: string;
+  /** The square's edge, in points, from `providerLogoBox`. */
+  box: number;
+  /** Present only for `kind: "logo"`. */
+  asset?: ImageAsset;
+  /** Present only for `kind: "logo"`; keyed into the failure set. */
+  url?: string;
+}
+
+/** The pure decision the component renders: a known, working asset or the one
+ * neutral placeholder. `failed` lets a load error fall back without changing
+ * the box (the no-layout-shift contract). */
+export function providerLogoView(
+  providerId: string | null | undefined,
+  scheme: ProviderLogoScheme,
+  size: ProviderLogoSize = "md",
+  failed: (url: string) => boolean = () => false,
+): ProviderLogoView {
+  const resolved = providerLogoAssetOf(providerId, scheme);
+  const square = providerLogoBox(size);
+  if (resolved === undefined || failed(resolved.asset.url)) {
+    return { kind: "placeholder", name: resolved?.entry.name ?? "", box: square };
+  }
+  return {
+    kind: "logo",
+    name: resolved.entry.name,
+    box: square,
+    asset: resolved.asset,
+    url: resolved.asset.url,
+  };
+}
+
+/** Assets that failed to load stay failed for the session: a broken file does
+ * not become good by re-rendering, and the placeholder must remain. */
+const failedAssets = signal<Record<string, true>>({});
+const loadedAssets = signal<Record<string, true>>({});
+
+const markFailed = (url: string) => {
+  const failed = failedAssets();
+  if (Object.hasOwn(failed, url) && failed[url] === true) return;
+  failedAssets.set({ ...failed, [url]: true });
+};
+const markLoaded = (url: string) => {
+  const loaded = loadedAssets();
+  if (Object.hasOwn(loaded, url) && loaded[url] === true) return;
+  loadedAssets.set({ ...loaded, [url]: true });
+};
+
+/** What a terminal draws instead: the lucide mark a surface used before the
+ * brand logo. A terminal cannot show the image, and losing the icon entirely
+ * would be a visible regression, so the surface names its previous glyph. */
+export interface ProviderLogoTerminalFallback {
+  readonly name: IconName;
+  readonly size?: number;
+  readonly tint: string;
+}
+
+/** The terminal's decision: the surface's previous lucide mark when it names
+ * one, nothing otherwise. Pure so the TUI branch is testable without drawing
+ * (the terminal view tree drops a canvas-only box). */
+export type ProviderLogoTerminalView =
+  | { readonly kind: "fallback"; readonly fallback: ProviderLogoTerminalFallback }
+  | { readonly kind: "none" };
+
+export function providerLogoTerminalView(
+  fallback: ProviderLogoTerminalFallback | undefined,
+): ProviderLogoTerminalView {
+  return fallback === undefined ? { kind: "none" } : { kind: "fallback", fallback };
+}
+
+export function ProviderLogo(props: {
+  providerId?: string | null;
+  size?: ProviderLogoSize;
+  accessibilityLabel?: string;
+  testID?: string;
+  terminalFallback?: ProviderLogoTerminalFallback;
+  style?: StyleProp<ViewStyle>;
+}) {
+  // A terminal cannot draw the image. Surfaces that used a lucide mark before
+  // keep it (no visible TUI regression); without one, the terminal shows
+  // nothing rather than a stand-in glyph that would read as noise beside the
+  // provider's own name.
+  if (platform.idiom === "terminal") {
+    const terminal = providerLogoTerminalView(props.terminalFallback);
+    if (terminal.kind === "none") return null;
+    return (
+      <View testID={props.testID === undefined ? undefined : `${props.testID}-fallback`}>
+        <Icon name={terminal.fallback.name} size={terminal.fallback.size} tint={terminal.fallback.tint} />
+      </View>
+    );
+  }
+  const scheme = (): ProviderLogoScheme => (colorScheme() === "dark" ? "dark" : "light");
+  const view = () =>
+    providerLogoView(props.providerId, scheme(), props.size ?? "md", (url) => {
+      const failed = failedAssets();
+      return Object.hasOwn(failed, url) && failed[url] === true;
+    });
+  /** A terminal draws no image: it keeps the placeholder's glyph. */
+  const showsImage = () => view().kind === "logo";
+  const loaded = () => {
+    const url = view().url;
+    if (url === undefined) return false;
+    const loadedSet = loadedAssets();
+    return Object.hasOwn(loadedSet, url) && loadedSet[url] === true;
+  };
+  const glyphSize = () => (props.size === "lg" ? iconSize.md : iconSize.sm);
+  return (
+    <View
+      testID={props.testID}
+      accessibilityLabel={props.accessibilityLabel}
+      accessibilityElementsHidden={props.accessibilityLabel === undefined}
+      style={[
+        {
+          width: view().box,
+          height: view().box,
+          flexShrink: 0,
+          alignItems: "center",
+          justifyContent: "center",
+          overflow: "hidden",
+          borderRadius: radius.sm,
+          ...corners(),
+          backgroundColor: color.muted,
+        },
+        props.style ?? null,
+      ]}
+    >
+      <If when={!showsImage() || !loaded()}>
+        <Icon name="layers" size={glyphSize()} tint={color.mutedForeground} />
+      </If>
+      <If when={showsImage()}>
+        <Image
+          src={view().asset as ImageAsset}
+          accessibilityElementsHidden
+          // The SVG is vector: it is crisp at every DPI; the fixed box above
+          // makes loading unable to shift the row.
+          fadeDuration={0}
+          onLoad={() => {
+            const url = view().url;
+            if (url !== undefined) markLoaded(url);
+          }}
+          onError={() => {
+            const url = view().url;
+            if (url !== undefined) markFailed(url);
+          }}
+          style={{
+            position: "absolute",
+            left: 0,
+            top: 0,
+            width: "100%",
+            height: "100%",
+            objectFit: "contain",
+          }}
+        />
+      </If>
+    </View>
+  );
+}

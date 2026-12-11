@@ -29,6 +29,7 @@ import {
   selectionLabel,
 } from "../data/wire";
 import { Icon } from "../ui/icons";
+import { ProviderLogo } from "../ui/provider-logo";
 import {
   Badge,
   Button,
@@ -217,6 +218,11 @@ function PickerModelRow(props: { model: () => ModelView }) {
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+        <ProviderLogo
+          providerId={props.model().providerId}
+          size="sm"
+          testID={`picker-model-logo-${props.model().providerId}-${props.model().modelId}`}
+        />
         <Button
           variant="ghost"
           size="sm"
@@ -388,6 +394,11 @@ function PickerGroups() {
         {(group) => (
           <View style={{ gap: space.sm }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+              <ProviderLogo
+                providerId={group().providerId}
+                size="sm"
+                testID={`picker-provider-logo-${group().providerId}`}
+              />
               <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.mutedForeground }}>
                 {group().name}
               </Text>

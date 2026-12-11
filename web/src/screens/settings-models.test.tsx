@@ -34,6 +34,17 @@ test("TUI: 模型分区——当前默认区显示 provider 与模型，常态�
   expect(app.shows("id:settings-refresh-models")).toBe(false);
 });
 
+test("TUI: 当前默认模型在终端不绘制品牌图片（保留原 lucide 分支）", async () => {
+  const app = await openModels();
+  await app.waitFor("id:settings-default-model");
+
+  // The terminal cannot draw the SVG: the ProviderLogo image box is absent.
+  // The fallback mark the branch names is pinned by the pure decision in
+  // src/data/provider-logos.test.ts (a terminal's view tree drops a
+  // canvas-only box, so a `shows` on the icon would be false there either way).
+  expect(app.shows("id:settings-default-provider-logo")).toBe(false);
+});
+
 test("TUI: 模型分区——一个 provider 一张卡片，带已配置/不可用徽标与模型 chips", async () => {
   const app = await openModels();
   await app.waitFor("id:provider-card-s2api");
