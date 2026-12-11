@@ -4,7 +4,7 @@
 > 设计正文：`design/work-ia/DESIGN.md`
 > 设计板：`design/work-ia/index.html`（单文件、无外部资源、无网络）
 > 截图：`design/work-ia/shots/`（2x；每张底部有「设计样例 · 非生产数据」板记）
-> 状态：**设计包完成；第三轮 re-review FIX 已处理，待 Owner 拍板 6 项决策；不含生产代码**
+> 状态：**设计包完成；第三轮 re-review 与第四轮 P1/P2/P3 修复已处理，待 Owner 拍板 6 项决策；不含生产代码**
 
 ---
 
@@ -14,7 +14,7 @@
 |---|---|---|
 | Product coherence | **9 / 10** | 三模式是同一批 Session 的投影；Bot 真源在「员工」、Board 真源在 keel-board、Project 只做 channel 前缀映射；工作面板不编辑 Bot，也不把 Board 画成项目行。 |
 | Journey continuity | **8.5 / 10** | 模式切换保留主区会话；chip 跳转有清搜索 → 展开 → 滚动 → 高亮 → 焦点 → 返回；390 项目 drill-in 保留列表状态。扣分项：共享元素与工作区实时流仍是待能力/数据面，板上只做 CSS 形态演示。 |
-| IA integrity | **9 / 10** | 「一个概念一个真源」在三种投影里成立；Pin 是账号级跨模式层，不是项目属性；Project 与 Board 正交。 |
+| IA integrity | **9 / 10** | 「一个概念一个真源」在三种投影里成立；Pin 推荐默认是账号级跨模式层（待 #195 决策 4），不是项目属性；Project 与 Board 正交。 |
 | Interaction clarity | **9 / 10** | 每一级独立菜单；右键/`⋯`/`Shift+F10` 同 items；只有不可逆动作进确认。创建 Sheet 的错误/提交中/失败重试、项目改名/只读、置顶与 chip 跳转都可复现；权限态可返回。扣分项：「关联到项目」「共享」「导出」沿用现有流程，只给入口与文案，不展开 Sheet。 |
 | State visibility | **9 / 10** | 加载/空/错/权限/成功五态；断线/重连/重连失败；部分失败只坏一块。空态与权限态不再显示计数、置顶或会话内容；权限态明确标注深链 403。 |
 | Visual quality | **8.5 / 10** | 深色令牌、hairline、20/48/60/68 的行节奏、单一白色主操作；项目 Logo 是唯一局部色。扣分项：会话主区样例偏空；移动端与项目树是滚动容器，最后一行以 fade +「向下滚动」提示；Projects L3 长标题允许 5px 省略。 |
@@ -110,6 +110,18 @@ Deferred（有原因，不在本轮偷偷改设计）：
 
 ---
 
+## 0.3 第四轮 P1/P2/P3 修复（PR #202）
+
+| # | 问题 | 处理 | 证据 |
+|---|---|---|---|
+| P1 | 从项目菜单打开设置总落到「售后支持」：`setOverlay` 把 `openProject` 重置为 `prj-support`，标题显示支持，但 `projectDraft`/保存目标是点击的项目 | 项目菜单显式传 `projectId` + 目标 tab；`setOverlay` 只在没有项目作用域时回落 support；基本/成员状态按项目计算；文件夹与 Board 面板读取目标项目的挂载根与 channel；Logo 也随项目初始化并在保存时写回 | `design/work-ia/verify.mjs`：88/88；发布质检、知识库整理分别改名后仅目标行与 chip 更新；`1440-project-settings`、`1440-project-folders`、`1440-project-boards` 以发布质检重录 |
+| P2 | REVIEW 把 Pin 写成账号级结论 | 第 0 节与第 2 节改为「推荐默认，待 #195 决策 4」，与 DESIGN/spec 一致 | 本文件 §0、§2 |
+| P3 | 零会话项目成员只有代码路径、样例数据未覆盖；DESIGN 自检漏 768 | 知识库整理新增零会话成员「文档校对」，项目树/成员 tab 显示「还没有会话」；DESIGN 补充验收与自检加入 768 帧 | 审计 `prj-kb:bot-docs` 行与「还没有会话」；`1440-projects-tree`、`390-projects` 重录；`DESIGN.md §12/§15` |
+
+> 复核命令：`PLAYWRIGHT_MODULE=<playwright> CHROMIUM_PATH=<chrome-headless-shell> node design/work-ia/verify.mjs --shots`（`--shots` 只用 headless 重录受影响帧并复用原板记，不读取图片内容）。
+
+---
+
 ## 1. 怎么看
 
 1. 直接用浏览器打开 `design/work-ia/index.html`；无构建、无网络、无外部字体/图片。
@@ -134,7 +146,7 @@ Deferred（有原因，不在本轮偷偷改设计）：
 1. **同一批 Session，三种投影。** 任一 Session 在 Bots / Projects / Sessions 的标题、预览、时间一致；计数来自同一投影；切换模式不重复读、不复制。
 2. **Bots 只回答「我和谁在干活」。** 一级 Bot 按 Owner 最近发言排序；Bot 回复不跳；名册去「员工」；只显示有可见会话的 Bot。
 3. **Projects 只回答「这件事归在哪个目标下」。** Project → 成员 Bot → 最新（按 `create_time`）+ 查看其余；Project 拥有成员/文件夹/Logo/前缀映射，不拥有 Board 行、不拥有 Bot/Session。
-4. **Pin 是账号级快捷层。** 三模式顶部都在；Bots/Projects 原位保留，Sessions 从普通列表移除并动画进入；共享元素待勘察，先保证 LayoutAnimation 回退（板上为 CSS 模拟）。
+4. **Pin 推荐默认是账号级快捷层（待 #195 决策 4）。** 三模式顶部都在；Bots/Projects 原位保留，Sessions 从普通列表移除并动画进入；共享元素待勘察，先保证 LayoutAnimation 回退（板上为 CSS 模拟）。
 5. **Board 与 Project 正交。** Board 是 keel-board 的 channel 路径；项目只记录前缀；分发给 Bot 需要 per-bot 授权；归档/删除项目不影响 Board。
 
 ---
@@ -192,10 +204,10 @@ Deferred（有原因，不在本轮偷偷改设计）：
 | `shots/1440-create-folder-error.png` | 路径越界错误 | 2880 × 1866 |
 | `shots/1440-create-loading.png` | 提交中；主按钮禁用，取消可用 | 2880 × 1866 |
 | `shots/1440-create-failure.png` | 提交失败 + 重试 | 2880 × 1866 |
-| `shots/1440-project-settings.png` | 项目设置 · 基本：可编辑名称/说明，保存/取消 | 2880 × 1866 |
+| `shots/1440-project-settings.png` | 项目设置 · 基本（发布质检）：可编辑名称/说明，保存/取消；标题、字段与 Logo 均指向目标项目 | 2880 × 1866 |
 | `shots/1440-project-settings-readonly.png` | 项目设置 · 基本：无 `project.manage` 只读态 | 2880 × 1866 |
-| `shots/1440-project-folders.png` | 项目设置 · 文件夹 | 2880 × 1866 |
-| `shots/1440-project-boards.png` | Project Board（二阶段 + per-bot 授权说明） | 2880 × 1866 |
+| `shots/1440-project-folders.png` | 项目设置 · 文件夹（发布质检）：项目专属挂载与路径校验 | 2880 × 1866 |
+| `shots/1440-project-boards.png` | Project Board（发布质检）：项目 channel 前缀 + per-bot 授权说明 | 2880 × 1866 |
 | `shots/1440-sessions-pin.png` | Sessions；置顶区 + 7 条普通会话 | 2880 × 1866 |
 | `shots/1440-project-jump-release.png` | chip 跳转 Release 项目 + 行高亮 | 2880 × 1866 |
 | `shots/1440-chip-more.png` | `+N` chip 展开项目列表 | 2880 × 1866 |
@@ -229,7 +241,7 @@ Deferred（有原因，不在本轮偷偷改设计）：
 | 390 帧 | 6 个内容帧均 `390 × 844`，无水平溢出（`388 / 388`）；创建/菜单截图另带 27px「静态样式」帧标签（图片高 871），列表纵向滚动 |
 | 触控目标（390） | 自动审计：**0** 个可见 `button/input/[role=button]/[role=radio]/[role=tab]` 小于 `44 × 44`（搜索输入 44，chips 视觉 28 / 热区 44，菜单项 44） |
 | 状态真实性 | 空：Pin 0、筛选 0/0/0、0 行、无会话内容；加载：Pin 骨架、筛选禁用、0 计数；错误：Pin 错误 + 重试、筛选禁用；权限：0 tab/搜索/筛选/置顶、会话区不泄露 |
-| 交互 | 新建项目可输入；空名称/上传/路径错误可见；提交中主按钮禁用但 X/取消可用；失败重试进入 loading 后成功；项目基本 tab 可改名/改说明并更新行与 chips，只读态禁用全部字段/Logo；菜单可置顶；chip 跳转后 Back 可回；Bot 回复顺序不变；`+N` popover 入镜 |
+| 交互 | 新建项目可输入；空名称/上传/路径错误可见；提交中主按钮禁用但 X/取消可用；失败重试进入 loading 后成功；项目设置从 发布质检/知识库整理 打开时标题/名称/说明/Logo 均指向该项目，保存只更新目标行与 chips；零会话成员显示「还没有会话」；只读态禁用全部字段/Logo；菜单可置顶；chip 跳转后 Back 可回；Bot 回复顺序不变；`+N` popover 入镜 |
 | 可访问性 | 模式切换/置顶/chip 跳转有 polite live region 播报；pin 菜单有 `aria-pressed`；390 触控 0 个 <44；768 主控件 44 |
 | 控制台 | 0 page error / console error |
 | 外部资源 | 0 `<link>` / `<img>` / `http(s)` / fetch / @font-face；系统字体 + 内联 SVG sprite |

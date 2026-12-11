@@ -1289,12 +1289,13 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     { id: "bot-release", name: "发布守门员", headline: "发布检查", lastUser: 95, lastUserLabel: "13:05", order: 1 },
     { id: "bot-orders", name: "订单查询", headline: "订单与退款", lastUser: 80, lastUserLabel: "昨天", order: 2 },
     { id: "bot-kb", name: "知识库小助手", headline: "资料维护", lastUser: 79, lastUserLabel: "昨天", order: 3 },
+    { id: "bot-docs", name: "文档校对", headline: "术语与排版", lastUser: 0, lastUserLabel: "—", order: 4 },
   ];
 
   const PROJECTS = [
-    { id: "prj-support", name: "售后支持", desc: "客服与退款的日常处理", initial: "售", tone: "blue", shape: "rounded", members: ["bot-support", "bot-orders"] },
-    { id: "prj-release", name: "发布质检", desc: "发布前检查与回滚演练", initial: "发", tone: "amber", shape: "circle", members: ["bot-release", "bot-support"] },
-    { id: "prj-kb", name: "知识库整理", desc: "FAQ、目录与文档维护", initial: "知", tone: "green", shape: "rounded", members: ["bot-kb", "bot-support"] },
+    { id: "prj-support", name: "售后支持", desc: "客服与退款的日常处理", initial: "售", tone: "blue", shape: "rounded", members: ["bot-support", "bot-orders"], folderRoot: "/srv/keel/workspaces/acme/support", channel: "#acme-support", boards: ["退款", "换货"] },
+    { id: "prj-release", name: "发布质检", desc: "发布前检查与回滚演练", initial: "发", tone: "amber", shape: "circle", members: ["bot-release", "bot-support"], folderRoot: "/srv/keel/workspaces/acme/release", channel: "#acme-release", boards: ["发布检查", "回滚演练"] },
+    { id: "prj-kb", name: "知识库整理", desc: "FAQ、目录与文档维护", initial: "知", tone: "green", shape: "rounded", members: ["bot-kb", "bot-support", "bot-docs"], folderRoot: "/srv/keel/workspaces/acme/kb", channel: "#acme-kb", boards: ["资料整理", "FAQ 维护"] },
   ];
 
   const SESSIONS = [
@@ -1365,9 +1366,12 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
   const initial = (name) => (name || "?").trim().slice(0, 1).toUpperCase();
   const ic = (name, cls = "") => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const FOLDER_ROOT = "/srv/keel/workspaces/acme/support";
-  const folderPathValid = (path) => {
+  const folderRootFor = (project) => (project && project.folderRoot) || FOLDER_ROOT;
+  const channelFor = (project) => (project && project.channel) || "#acme-support";
+  const boardsFor = (project) => (project && project.boards) || ["退款", "换货"];
+  const folderPathValid = (path, root = FOLDER_ROOT) => {
     const value = String(path || "").trim();
-    return value === FOLDER_ROOT || value.startsWith(FOLDER_ROOT + "/");
+    return value === root || value.startsWith(root + "/");
   };
 
   const liveSessions = () => SESSIONS.filter((s) => !state.deletedSessions.has(s.id));
@@ -1821,30 +1825,36 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     const project = projectById(state.openProject) || PROJECTS[0];
     const draft = state.projectDraft || baseProjectDraft(project.id);
     const readonly = state.projectReadonly;
+    const root = folderRootFor(project);
+    const channel = channelFor(project);
+    const boardNames = boardsFor(project);
+    const memberBots = projectMembers(project);
     const basic = `${readonly ? `<div class="board-note" style="border-color:rgba(255,255,255,.10);background:rgba(255,255,255,.035);color:#c9c9c9"><b>只读预览。</b>需要「管理项目」能力才能改名或改说明；当前只展示，不写回。</div>` : ""}
       <label class="field"><span class="fl">名称 <span style="color:var(--dim);font-weight:400">必填 · 40 字</span></span><input class="inp" data-project-name maxlength="40" value="${esc(draft.name)}" aria-label="项目名称" aria-invalid="${draft.nameError}" ${readonly ? "disabled" : ""}>${draft.nameError ? `<span class="field-error" role="alert">给项目起一个名字。</span>` : ""}<span class="hint">改名会影响项目行与会话的 Project chip；不会改变已有会话。</span></label>
       <label class="field"><span class="fl">一句话说明 <span style="color:var(--dim);font-weight:400">可选 · 80 字</span></span><input class="inp" data-project-desc maxlength="80" value="${esc(draft.desc)}" aria-label="项目说明" ${readonly ? "disabled" : ""}>${draft.descError ? `<span class="field-error" role="alert">说明最多 80 字。</span>` : ""}</label>
-      <div class="field"><span class="fl">状态</span><div class="readonly-value">进行中 · 2 Bot · 4 会话</div></div>
+      <div class="field"><span class="fl">状态</span><div class="readonly-value">进行中 · ${memberBots.length} Bot · ${projectSessions(project.id).length} 会话</div></div>
       <div class="field"><span class="fl">Logo</span>${logoPick(state.logoDraft || { initial: "售", tone: "blue", shape: "rounded" }, true, readonly)}</div>`;
     const members = `<div class="board-note" style="border-color:rgba(255,255,255,.10);background:rgba(255,255,255,.035);color:#c9c9c9"><b>成员与关联是两件事。</b>成员用于项目内协作与权限；会话关联始终在会话菜单里显式完成，移除成员不会自动关联或删除任何会话。</div>
-      <div class="field"><span class="fl">成员 Bots <span style="color:var(--dim);font-weight:400">2</span></span>
-        <div class="member-line"><span class="avatar">客</span><span>客服一号 <span class="sub">客服专员</span></span><span class="count">3 个会话</span></div>
-        <div class="member-line"><span class="avatar">订</span><span>订单查询 <span class="sub">订单与退款</span></span><span class="count">2 个会话</span></div>
+      <div class="field"><span class="fl">成员 Bots <span style="color:var(--dim);font-weight:400">${memberBots.length}</span></span>
+        ${memberBots.map((b) => {
+          const count = projectBotSessions(project.id, b.id).length;
+          return `<div class="member-line" data-member-bot="${b.id}"><span class="avatar">${esc(initial(b.name))}</span><span>${esc(b.name)} <span class="sub">${esc(b.headline)}</span></span><span class="count">${count ? count + " 个会话" : "还没有会话"}</span></div>`;
+        }).join("")}
         <button class="btn-sm" data-action="add-member">${ic("plus", "sm")} 添加 Bot</button>
       </div>`;
-    const folders = `<div class="board-note" style="border-color:rgba(255,255,255,.10);background:rgba(255,255,255,.035);color:#c9c9c9"><b>一个项目共享一个挂载。</b>成员 Bot 看到同一个目录；权限在项目层，不在每个 Bot 上重复配。只能添加 ${FOLDER_ROOT} 的根目录或子路径。</div>
+    const folders = `<div class="board-note" style="border-color:rgba(255,255,255,.10);background:rgba(255,255,255,.035);color:#c9c9c9"><b>一个项目共享一个挂载。</b>成员 Bot 看到同一个目录；权限在项目层，不在每个 Bot 上重复配。只能添加 ${root} 的根目录或子路径。</div>
       <div class="field"><span class="fl">已关联文件夹 <span style="color:var(--dim);font-weight:400">2</span></span>
-        <div class="folder-line"><span class="path">${FOLDER_ROOT}</span><span class="access">读写</span><button class="icon-btn" aria-label="更多">${ic("more", "sm")}</button></div>
-        <div class="folder-line"><span class="path">${FOLDER_ROOT}/exports</span><span class="access">只读</span><button class="icon-btn" aria-label="更多">${ic("more", "sm")}</button></div>
+        <div class="folder-line"><span class="path">${root}</span><span class="access">读写</span><button class="icon-btn" aria-label="更多">${ic("more", "sm")}</button></div>
+        <div class="folder-line"><span class="path">${root}/exports</span><span class="access">只读</span><button class="icon-btn" aria-label="更多">${ic("more", "sm")}</button></div>
         <span class="folder-note">移除后，新的运行不再挂载；正在运行的会话保留当前挂载，直到结束。</span>
       </div>
       <div class="field"><span class="fl">添加文件夹</span>
-        <div class="field-row"><input class="inp" data-folder-path style="flex:1" value="${esc(state.folderSheetPath)}" placeholder="${FOLDER_ROOT}/archive" aria-label="文件夹路径" aria-invalid="${!!state.folderSheetError}"><button class="btn" data-action="add-folder">${ic("folder-plus", "sm")} 添加</button></div>
+        <div class="field-row"><input class="inp" data-folder-path style="flex:1" value="${esc(state.folderSheetPath)}" placeholder="${root}/archive" aria-label="文件夹路径" aria-invalid="${!!state.folderSheetError}"><button class="btn" data-action="add-folder">${ic("folder-plus", "sm")} 添加</button></div>
         ${state.folderSheetError ? `<span class="field-error" role="alert">${esc(state.folderSheetError)}</span>` : `<span class="folder-note">路径必须是共享挂载下的绝对路径；不需要在项目里重复登记根目录。</span>`}
       </div>`;
     const board = `<div class="board-note"><b>Board 不属于项目。</b> Keel 没有自有 board 行；Board 是 keel-board 里按 tenant 的 channel 路径。项目只记录一个前缀；把 Board 分发给 Bot 需要 per-bot 授权。</div>
-      <div class="field"><span class="fl">Channel 前缀</span><div class="readonly-value">#acme-support</div><span class="hint">归档或删除项目不会影响关联的 Board。</span></div>
-      <div class="field"><button class="btn" data-overlay-open="boards">打开 Project Board 面板</button></div>`;
+      <div class="field"><span class="fl">Channel 前缀</span><div class="readonly-value">${esc(channel)}</div><span class="hint">归档或删除项目不会影响关联的 Board。</span></div>
+      <div class="field"><button class="btn" data-overlay-open="boards" data-overlay-project="${project.id}">打开 Project Board 面板</button></div>`;
     return `<div class="overlay" data-overlay-backdrop="1">
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="folder-title">
         <div class="sheet-head"><h3 id="folder-title">项目设置 · ${esc(project.name)}</h3><span class="sub">${tabLabel}</span><button class="icon-btn" data-close-overlay="1" aria-label="关闭">${ic("x")}</button></div>
@@ -1856,16 +1866,19 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
   }
 
   function boardSheet() {
+    const project = projectById(state.openProject) || PROJECTS[0];
+    const channel = channelFor(project);
+    const boardNames = boardsFor(project);
     return `<div class="overlay" data-overlay-backdrop="1">
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="board-title">
-        <div class="sheet-head"><h3 id="board-title">项目 Board</h3><span class="badge neutral">二阶段</span><button class="icon-btn" data-close-overlay="1" aria-label="关闭">${ic("x")}</button></div>
+        <div class="sheet-head"><h3 id="board-title">项目 Board</h3><span class="sub">${esc(project.name)} · 二阶段</span><button class="icon-btn" data-close-overlay="1" aria-label="关闭">${ic("x")}</button></div>
         <div class="sheet-body">
           <div class="board-note"><b>Board 不属于项目。</b> Keel 没有自有 board 行；Board 是 keel-board 里按 tenant 的 channel 路径。项目只记录一个前缀；把 Board 分发给 Bot 需要 per-bot 授权。</div>
-          <label class="field"><span class="fl">Channel 前缀</span><input class="inp" value="#acme-support" aria-label="Channel 前缀"><span class="hint">前缀只做映射，不改变 Board 的所有权与可见性。</span></label>
+          <label class="field"><span class="fl">Channel 前缀</span><input class="inp" value="${esc(channel)}" aria-label="Channel 前缀"><span class="hint">前缀只做映射，不改变 Board 的所有权与可见性。</span></label>
           <div class="field"><span class="fl">关联 Board</span>
             <div class="board-list">
-              <div class="board-item"><span class="path">#acme-support/退款</span><span class="state">可被 2 个 Bot 访问</span><button class="btn-sm">打开</button></div>
-              <div class="board-item"><span class="path">#acme-support/换货</span><span class="state warn">需要 per-bot 授权</span><button class="btn-sm">去授权</button></div>
+              <div class="board-item"><span class="path">${esc(channel)}/${esc(boardNames[0])}</span><span class="state">可被 ${projectMembers(project).length} 个 Bot 访问</span><button class="btn-sm">打开</button></div>
+              <div class="board-item"><span class="path">${esc(channel)}/${esc(boardNames[1])}</span><span class="state warn">需要 per-bot 授权</span><button class="btn-sm">去授权</button></div>
             </div>
           </div>
           <div class="folder-note">归档或删除项目不会影响这些 Board。Board 仍可独立存在、拆分、归档。</div>
@@ -2144,7 +2157,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       </div>
       <div class="list-scroll">
         ${tabletPinZone()}
-        ${listHead("Bots", sortedBots().length, "按你最近发言")}
+        ${listHead("Bots", sortedBots().filter((b) => botSessions(b.id).length).length, "按你最近发言")}
         ${sortedBots().map(tabletBotRow).join("")}
       </div>
       <div class="work-foot"><span class="dot"></span>实时 · 已同步 14:32<span class="right">keel-work-ia</span></div>
@@ -2334,8 +2347,9 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       return;
     }
     if (action === "folders" || action === "project-settings") {
-      if (type === "project" && id && projectById(id)) state.openProject = id;
-      setOverlay("folders");
+      const scoped = type === "project" && id && projectById(id) ? id : state.openProject;
+      if (scoped) state.openProject = scoped;
+      setOverlay("folders", { projectId: scoped, tab: action === "project-settings" ? "basic" : "folders" });
       return;
     }
     if (action === "members") { showToast("项目设置 → 成员（设计规格，板面未展开）"); return; }
@@ -2511,22 +2525,35 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     el.innerHTML = `当前 URL：<code>${esc(query)}</code> · 模式切换与 chip 跳转使用 pushState`;
   }
 
-  function setOverlay(name) {
+  function setOverlay(name, opts = {}) {
     if (name === "none" || !name) { state.overlay = null; state.pending = null; renderApp(); syncControls(); return; }
+    const scopedProject = (name === "folders" || name === "boards") && opts.projectId && projectById(opts.projectId) ? opts.projectId : null;
     if (name === "create") {
       state.createVariant = "normal";
       state.createDraft = baseCreateDraft();
       state.createRequest += 1;
+      state.logoDraft = { initial: "售", tone: "blue", shape: "rounded" };
     }
     if (name === "folders" || name === "boards") {
+      if (scopedProject) state.openProject = scopedProject;
       const p = projectById(state.openProject) || PROJECTS[0];
       state.projectDraft = baseProjectDraft(p.id);
+      if (name === "folders") {
+        state.folderSheetTab = ["basic", "members", "folders", "board"].includes(opts.tab) ? opts.tab : "folders";
+        state.folderSheetPath = folderRootFor(p) + "/archive";
+        state.folderSheetError = "";
+        state.logoDraft = { initial: p.initial, tone: p.tone, shape: p.shape };
+      }
     }
     if (name === "create" || name === "folders" || name === "boards") {
       state.mode = "projects";
-      state.openProject = "prj-support";
       state.ui = "success";
-      state.openProjectBots = new Set(["bot-support"]);
+      if (name === "create" || !scopedProject) {
+        state.openProject = "prj-support";
+        state.openProjectBots = new Set(["bot-support"]);
+      } else {
+        state.openProjectBots = new Set();
+      }
     }
     state.overlay = name;
     renderApp();
@@ -2899,7 +2926,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     }
 
     const overlayOpen = e.target.closest("[data-overlay-open]");
-    if (overlayOpen) { setOverlay(overlayOpen.dataset.overlayOpen || "create"); return; }
+    if (overlayOpen) { setOverlay(overlayOpen.dataset.overlayOpen || "create", { projectId: overlayOpen.dataset.overlayProject || null }); return; }
     const closeOverlay = e.target.closest("[data-close-overlay]");
     if (closeOverlay) { state.overlay = null; state.pending = null; renderApp(); syncControls(); return; }
     if (e.target.matches("[data-overlay-backdrop]") && e.target.closest("#app-screen")) {
@@ -3011,8 +3038,9 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     if (action === "add-folder") {
       const isCreate = state.overlay === "create";
       const path = isCreate ? state.createDraft.folderPath : state.folderSheetPath;
-      if (!path.trim() || !folderPathValid(path)) {
-        const message = `这个路径不在项目的共享挂载下。只能填写 ${FOLDER_ROOT} 或其子路径。`;
+      const root = isCreate ? FOLDER_ROOT : folderRootFor(projectById(state.openProject));
+      if (!path.trim() || !folderPathValid(path, root)) {
+        const message = `这个路径不在项目的共享挂载下。只能填写 ${root} 或其子路径。`;
         if (isCreate) state.createDraft.folderError = true; else state.folderSheetError = message;
         renderApp(); return;
       }
@@ -3033,6 +3061,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       p.name = name;
       p.desc = draft.desc.trim();
       p.initial = initial(name);
+      if (state.logoDraft) { p.tone = state.logoDraft.tone || p.tone; p.shape = state.logoDraft.shape || p.shape; }
       state.logoDraft = { ...(state.logoDraft || { tone: "blue", shape: "rounded" }), initial: initial(name) };
       state.overlay = null;
       state.projectDraft = null;
