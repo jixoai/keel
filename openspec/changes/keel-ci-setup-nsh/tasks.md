@@ -73,11 +73,13 @@
       验证：`gh run view 48740792010 --log`，摘录归档到 `evidence/ci-pr182-test-job.txt`。
 - [x] 4.2 该 run 的 job 结论：`citations` / `test` / `test-windows` / `image` 全 success，
       `chaos-nightly` skipped。验证：`gh run view 48740792010 --json jobs`。
-- [x] 4.2b cache 证据的准确边界：该 run 的日志是
+- [x] 4.2b cache 证据的准确边界：#182 是唯一真跑 `setup-nsh` 的 CI run。该 run 的日志是
       `Cache not found for input keys: setup-nsh-linux-x86_64@v0.9.0@base`，post-job 是
       `Failed to save: Unable to reserve cache with key …, another job may be creating this cache.`
-      → **cache step 已配置、miss→download 已验证；cross-run cache hit 未验证**（本 change
-      的 run 同样如此）。验证：`grep -E "Cache not found|Failed to save" evidence/ci-pr182-test-job.txt`。
+      → **cache step 已配置、miss→download 已验证；cross-run cache hit 未验证**。本 change
+      的 run 只改文档、`test` job 仍走旧 `curl | sh`，没有 setup-nsh 步骤，不能当作 hit 或
+      miss 的证据；本地演练的 `local-hit=true` 是本地 toolcache。验证：
+      `grep -E "Cache not found|Failed to save" evidence/ci-pr182-test-job.txt`。
 - [x] 4.3 v0.15.0 release 已发布（说明当前 release 链路健康，可作为「改 CI 后仍需一次
       真 tag 才能证明 release leg」的对照）：`gh release view v0.15.0`，2026-12-11T08:26:29Z，
       7 个资产（5 个平台 tar/zip + `keel-web-0.15.0.zip` + `SHA256SUMS.txt`）。
@@ -92,8 +94,9 @@
       dispatch 也会真发布）。**明确记为未验证**，不得声称已验证。
 - [ ] 4.6 macOS / Windows runner 上的 action 分支未验证。`ci.yml` 有 `test-windows`
       （windows-latest），但该 job **不装 NSH**；唯一装 NSH 的 `test` job 是
-      `runs-on: ubuntu-latest`，所以 action 的 macOS/Windows 分支（含其
-      `actions/cache` 行为）没有覆盖。**明确记为未验证**。
+      `runs-on: ubuntu-latest`，所以 action 的 **Windows 分支不会运行**。macOS 分支可能在
+      下一次 `v*` tag 由 `release.yml` 的 `native-macos`（`runs-on: macos-15`）首次执行；
+      Windows 仍无执行路径。**两者都不得声称已验证。**
 - [ ] 4.7 **setup-nsh 在 self-hosted runner 上的真实稳定性未验证**：原始动机是 self-hosted
       上的下载/SSL/代理抖动，但 #182 与本 change 的 CI 都跑在 GitHub hosted runner
       （`runs-on: ubuntu-latest`）。改后的抖动是否消除，只在真实 self-hosted 池上才能证明。

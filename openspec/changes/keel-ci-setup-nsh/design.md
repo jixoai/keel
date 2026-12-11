@@ -119,10 +119,13 @@ release 不是「少一个附件」，而是「二进制不完整」；v0.2.0 �
 
 `setup-nsh` 默认 `cache: true`，把整个分布缓存在
 `$RUNNER_TOOL_CACHE/nsh/<cachekey>/<platform>` 下。本 change **不**写「MUST hit cache」这类
-requirement：没有任何一次命中被观测到（#182 与本 change 的 run 全是 `Cache not found`，
-post-job 还因并发 `Failed to save`）。把它写成 MUST 会得到一条无法验收的要求；写成
-「MUST 配置 cache」也只是重复 action 的默认值。所以 spec 只要求「用官方 action」，
-缓存的收益作为预期行为记录在这里，命中与否列入未验证。
+requirement：没有任何一次跨 run 的 Actions cache 命中被观测到。唯一真跑 `setup-nsh` 的 CI
+run 是 #182（`Cache not found`，post-job 因并发 `Failed to save`）；本 change 的 run 只改
+文档，`test` job 仍执行旧的 `curl | sh`，根本没有 `setup-nsh` 步骤，因此既不是 hit 也不是
+miss 的证据。第 3 节本地演练的第二次 `local-hit=true` 命中的是本地 toolcache，同样不是
+Actions cache。把它写成 MUST 会得到一条无法验收的要求；写成「MUST 配置 cache」也只是重复
+action 的默认值。所以 spec 只要求「用官方 action」，缓存的收益作为预期行为记录在这里，命中
+与否列入未验证。
 
 ## Risks / Trade-offs
 
@@ -137,10 +140,11 @@ post-job 还因并发 `Failed to save`）。把它写成 MUST 会得到一条无
   → 现状：`nsh package --target web` 若发现 `runtime/web` 缺失，会自己下载 17.1 MiB（17,951,338 B），
   该路径无重试。缓解有限：安装步骤的 action 有重试与缓存，但组件下载不在其内。
   这条必须在报告里如实写明，不得写成「抖动已消除」。
-- **macOS / Windows leg 未被 CI 覆盖**。装 NSH 的 `test` job 是 `ubuntu-latest`；
-  `test-windows` 虽在 CI 里存在，但不装 NSH。action 的 macOS 与 Windows 分支
-  （含其 `actions/cache` 行为）要到下一次 `v*` tag 才第一次真跑。
-  → 已在 tasks 与报告里标明「未验证」，不得声称已验证。
+- **macOS / Windows leg 未被本分支的 CI 覆盖**。装 NSH 的 `test` job 是 `ubuntu-latest`；
+  `test-windows` 虽在 CI 里存在，但不装 NSH，所以 action 的 **Windows 分支不会被任何 CI
+  job 执行**。macOS 分支可能在下一次 `v*` tag 由 `release.yml` 的 `native-macos`
+  （`runs-on: macos-15`）第一次真跑；即便跑，也不属于本分支已验证的范围。
+  → Windows 明确记为未验证；macOS 记为「tag 时可能覆盖」，不得声称已验证。
 - **release.yml 无法在分支上 dry run**。它只 accept `v*` tag 或会真正发布的
   `workflow_dispatch`；任何「release 已验证」的说法都超出证据。
 
