@@ -42,7 +42,8 @@ import {
   useMotion,
   weight,
   type BadgeVariant,
-  corners,} from "../../ui/kit";
+  corners,
+  tracking,} from "../../ui/kit";
 import { Icon, type IconName } from "../../ui/icons";
 import { store } from "../../data/store";
 import { riskLabel, type CapabilityRisk } from "../../data/permission-catalog";
@@ -224,7 +225,7 @@ export function Kicker(props: { icon?: IconName; text: string; testID?: string }
         style={{
           fontFamily: font.mono,
           fontSize: typeScale.sm,
-          letterSpacing: 0.5,
+          letterSpacing: tracking.heading,
           color: color.mutedForeground,
         }}
       >
@@ -261,7 +262,7 @@ export function SheetHead(props: {
             lineHeight: Math.round((isMobile() ? typeScale.section : typeScale["3xl"]) * lineHeight.tight),
             fontWeight: weight.semibold,
             color: color.foreground,
-            letterSpacing: -0.4,
+            letterSpacing: tracking.display,
           }}
         >
           {props.title}
@@ -309,10 +310,10 @@ export function BandHead(props: { num: string; title: string; right?: JSX.Elemen
         borderBottomColor: color.border,
       }}
     >
-      <Text style={{ fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 1, color: color.mutedForeground, paddingBottom: space.xxs }}>
+      <Text style={{ fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: tracking.mono, color: color.mutedForeground, paddingBottom: space.xxs }}>
         {props.num}
       </Text>
-      <Text style={{ fontSize: typeScale.section, fontWeight: weight.semibold, color: color.foreground, letterSpacing: -0.2 }}>
+      <Text style={{ fontSize: typeScale.section, fontWeight: weight.semibold, color: color.foreground, letterSpacing: tracking.tight }}>
         {props.title}
       </Text>
       {props.right ? (
@@ -453,7 +454,7 @@ export function ObjectSpine(props: {
               lineHeight: Math.round(typeScale["2xl"] * lineHeight.tight),
               fontWeight: weight.semibold,
               color: color.foreground,
-              letterSpacing: -0.3,
+              letterSpacing: tracking.tighter,
               numberOfLines: 2,
               textOverflow: "ellipsis",
             }}

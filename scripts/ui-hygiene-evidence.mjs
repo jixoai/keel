@@ -420,7 +420,12 @@ if (process.argv[2] === "--compare") {
   const before = read(BEFORE);
   const after = read(AFTER);
   const problems = [...validateReport(before, "before"), ...validateReport(after, "after"), ...compareReports(before, after)];
-  writeFileSync(join(AFTER, "compare.json"), `${JSON.stringify({ before: BEFORE, after: AFTER, problems, pass: problems.length === 0 }, null, 2)}\n`);
+  // Provenance: an artifact ties to the commit it was built from. A build made
+  // from a different revision than the other phase is reported (not failed —
+  // comparing a branch against main is the normal case), and an unknown
+  // revision is recorded so a reviewer can see the tie.
+  const provenance = { before: { revision: before.revision ?? "unknown", dist: before.dist }, after: { revision: after.revision ?? "unknown", dist: after.dist } };
+  writeFileSync(join(AFTER, "compare.json"), `${JSON.stringify({ before: BEFORE, after: AFTER, provenance, problems, pass: problems.length === 0 }, null, 2)}\n`);
   for (const problem of problems) console.error(`REGRESSION ${problem}`);
   console.log(
     problems.length === 0
@@ -464,6 +469,9 @@ const report = {
   phase: PHASE,
   generatedAt: new Date().toISOString(),
   dist: build,
+  /** The commit the packaged build was made from (passed by the caller so an
+   * artifact ties to a revision, not just a temp directory). */
+  revision: process.env.E2E_REVISION || "unknown",
   viewports: [],
   pass: false,
 };

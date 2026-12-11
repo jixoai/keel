@@ -513,6 +513,27 @@ export const box = {
   panel: 640,
 } as const;
 
+/** Absolute offsets for an SVG-like layout (the run graph's ticks and
+ * captions): a positioned element reads a role, never a bare 4/13/170. */
+export const offset = {
+  /** 2px — a caption's baseline nudge above its line. */
+  caption: 2,
+  /** 3px — a badge's inset from a corner. */
+  badge: 3,
+  /** 4px — the gap between a mark and its caption. */
+  inset: 4,
+  /** 13px — a caption's drop below its edge (the graph's row height). */
+  edge: 13,
+  /** 16px — a card's top inset inside its lane. */
+  lane: 16,
+  /** 22px — a tick label's centring on its gridline. */
+  tick: 22,
+  /** 46px — a last tick's label width (the graph's trailing measure). */
+  lastTick: 46,
+  /** 170px — the run graph's fact column width. */
+  fact: 170,
+} as const;
+
 /** Per-depth indentation: a task event's tree step (14px) and a run graph
  * lane's rhythm. A page multiplies a depth by this, never by a literal. */
 export const step = {
@@ -598,6 +619,31 @@ export const typeScale = {
   section: 20,
   "2xl": 24,
   "3xl": 30,
+} as const;
+
+/** Letter spacing (CSS `letter-spacing`) for the product's stamps: a mono
+ * column header or a small-caps kicker reads a role, never a bare 0.6. */
+export const tracking = {
+  /** 0.2 — a dense inline label. */
+  inline: 0.2,
+  /** 0.3 — a stamped caption. */
+  caption: 0.3,
+  /** 0.4 — a mono column key. */
+  column: 0.4,
+  /** 0.5 — a small-caps heading. */
+  heading: 0.5,
+  /** 0.6 — a mono table header. */
+  header: 0.6,
+  /** 1.4 — a wide-tracked stamp (a plugin's label). */
+  wide: 1.4,
+  /** -0.2 — a large heading's optical tightening. */
+  tight: -0.2,
+  /** -0.3 — a section title's optical tightening. */
+  tighter: -0.3,
+  /** -0.4 — a display numeral's optical tightening. */
+  display: -0.4,
+  /** 1 — a mono legend's unit tracking. */
+  mono: 1,
 } as const;
 
 /** Unitless line heights, paired with `typeScale`. */

@@ -64,6 +64,7 @@ jobs:
       # their self-tests must fail their fixture before the screens scan clean.
       - name: kit hygiene lint
         run: |
+          node scripts/kit-size-vocabulary.mjs --check
           node scripts/kit-size-lint.mjs --self-test
           node scripts/kit-size-lint.mjs --web web
           node scripts/kit-imports.mjs --self-test

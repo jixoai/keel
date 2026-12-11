@@ -19,7 +19,8 @@ import { signal, Text, View } from "nsh";
 import { color, font, radius, space, typeScale, weight,
   corners,
   rowHeight,
-  box,} from "../../ui/kit";
+  box,
+  tracking,} from "../../ui/kit";
 import { currentPluginTarget } from "../../plugins/forms";
 import { pluginSlots } from "../../plugins";
 import { PluginSlot, PluginTopBandEntry } from "../../plugins/slots";
@@ -161,7 +162,7 @@ export function BrandMark() {
           style={{
             fontSize: typeScale.sm,
             fontWeight: weight.semibold,
-            letterSpacing: 1.4,
+            letterSpacing: tracking.wide,
             color: color.foreground,
           }}
         >

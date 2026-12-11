@@ -190,8 +190,17 @@ node scripts/kit-size-lint.mjs --self-test && node scripts/kit-size-lint.mjs --w
 node scripts/kit-imports.mjs --self-test && node scripts/kit-imports.mjs --web web
 ```
 
+- **属性词表是推导出来的**：`scripts/kit-size-vocabulary.mjs` 从 NSH 的
+  `ViewStyle`/`LayoutStyle`/`TextStyle` 类型（`web/.nsh/types`）推导每个可带数字的
+  属性及其类别（dimension/spacing/font/radius/hairline），写入
+  `kit-size-vocabulary.generated.mjs`（入库）；不认识的成员按 dimension 兜底（fail
+  closed）。`--check` 在 CI/`kit-gate.sh` 里防止词表过期，self-test 另有一条完整性
+  用例（typings 里每个数字属性都必须在表内且被扫描）。
+- **计算键**：`["height"]:`、`['width']:`、``[`gap`]:`` 与 `height:` 同义：分词前按位
+  归一化（括号/引号清空、名字与冒号留在原位），字节长度与偏移不变。
 - **尺寸**：屏幕只读令牌或具名角色——`space` 阶梯、`typeScale`、`radius`、
   `iconSize`、`touchTarget`、`rowHeight`、`bandHeight`、`column`、`box`、`overlay`、
+  `offset`（绝对定位的角色：tick/edge/lane…）、`tracking`（字距角色）、
   `overlayHeight`；断点是一个具名常量（`isMobile()`、`MODELS_COMPACT_MAX_WINDOW_PX`），
   不在 JSX 里比较窗口宽度。**没有数值白名单**：`width: 720`、`maxHeight={720}`、
   `maxHeight={isMobile() ? 520 : 600}`、`props.maxWidth ?? 1040`、
@@ -205,6 +214,8 @@ node scripts/kit-imports.mjs --self-test && node scripts/kit-imports.mjs --web w
   是内容的替身，不是页面选的盒子。例外只覆盖尺寸属性**落在 `<Skeleton …>` 标签
   自身属性区间内**（`<Skeleton` 之后、闭合 `>` 之前）；标签之前的尺寸、同一行其它
   组件都不豁免。
+- **hairline**：`border*Width`/`outlineWidth`/`strokeWidth` 只允许 0/1/2，其余报
+  `raw-hairline`。
 - **圆角几何**：非零、非胶囊的 `borderRadius` 必须和 `borderCurve: "continuous"`
   在**同一个 style 对象**里（kit 用 `corners()`，屏幕直接写该属性或 spread
   `corners()`）。注释里的 `borderCurve` 不算；胶囊（`radius.pill`/9999）本来就是

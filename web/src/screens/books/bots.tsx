@@ -52,7 +52,8 @@ import {
   corners,
   overlayHeight,
   box,
-  overlay,} from "../../ui/kit";
+  overlay,
+  tracking,} from "../../ui/kit";
 import { Icon } from "../../ui/icons";
 import { store } from "../../data/store";
 import { can, canAny } from "../../data/permissions";
@@ -1157,11 +1158,11 @@ function BotCapabilitiesSection() {
                 borderBottomColor: color.border,
               }}
             >
-              <Text style={{ flex: 1, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.capability")}</Text>
-              <Text style={{ width: column.idWide, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.risk")}</Text>
-              <Text style={{ width: column.scope, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.accountScope")}</Text>
-              <Text style={{ width: column.botGrant, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.botGrant")}</Text>
-              <Text style={{ width: column.grant, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.effective")}</Text>
+              <Text style={{ flex: 1, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: tracking.header, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.capability")}</Text>
+              <Text style={{ width: column.idWide, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: tracking.header, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.risk")}</Text>
+              <Text style={{ width: column.scope, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: tracking.header, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.accountScope")}</Text>
+              <Text style={{ width: column.botGrant, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: tracking.header, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.botGrant")}</Text>
+              <Text style={{ width: column.grant, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: tracking.header, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.effective")}</Text>
             </View>
             <Each of={rows()} key={(row) => row.key}>
               {(row) => <BotCapabilityRow row={row()} canManage={canManage()} />}

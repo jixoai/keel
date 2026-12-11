@@ -34,7 +34,8 @@ import {
   column,
   corners,
   overlayHeight,
-  step,} from "../../ui/kit";
+  step,
+  offset,} from "../../ui/kit";
 import { Icon } from "../../ui/icons";
 import { store } from "../../data/store";
 import { identityAccess } from "../../data/identity-access";
@@ -710,7 +711,7 @@ function RunLanes(props: { run: RunProjection }) {
               <Text
                 style={{
                   position: "absolute",
-                  left: Math.max(0, tick().left === layout().trackWidth ? layout().trackWidth - 46 : tick().left - 22),
+                  left: Math.max(0, tick().left === layout().trackWidth ? layout().trackWidth - offset.lastTick : tick().left - offset.tick),
                   top: 0,
                   fontFamily: font.mono,
                   fontSize: typeScale.key,
@@ -731,7 +732,7 @@ function RunLanes(props: { run: RunProjection }) {
         <View
           style={{
             position: "absolute",
-            left: 170,
+            left: offset.fact,
             top: 0,
             width: layout().trackWidth,
             height: layout().cells.length * laneRowHeight,
@@ -787,8 +788,8 @@ function RunLanes(props: { run: RunProjection }) {
                   <Text
                     style={{
                       position: "absolute",
-                      left: childX() + 4,
-                      top: childY() + 13,
+                      left: childX() + offset.inset,
+                      top: childY() + offset.edge,
                       fontSize: typeScale.key,
                       color: refused() ? color.danger : color.mutedForeground,
                       backgroundColor: color.background,
@@ -811,7 +812,7 @@ function RunLanes(props: { run: RunProjection }) {
               backgroundColor: color.border,
             }}
           />
-          <Text style={{ position: "absolute", left: 4, top: 2, fontSize: typeScale.key, color: color.mutedForeground }}>下发使命</Text>
+          <Text style={{ position: "absolute", left: offset.inset, top: offset.caption, fontSize: typeScale.key, color: color.mutedForeground }}>下发使命</Text>
         </View>
       </View>
     </View>
@@ -865,7 +866,7 @@ function LaneRow(props: { cell: LaneCell; parentName: string }) {
           style={{
             position: "absolute",
             left: props.cell.left,
-            top: 16,
+            top: offset.lane,
             width: props.cell.width,
             height: box.tile,
             borderRadius: radius.xs, ...corners(),

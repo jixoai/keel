@@ -62,7 +62,8 @@ import {
   box,
   controlHeight,
   corners,
-  overlay,} from "../ui/kit";
+  overlay,
+  offset,} from "../ui/kit";
 import { Icon, type IconName } from "../ui/icons";
 import { BOOK_TOUCH_PX, LiveBadge, PressRow, formatWhen, isMobile } from "./books/common";
 import { BrandMark, PluginTopPanels, topBandHasContent } from "./books/plugin-top-panels";
@@ -252,8 +253,8 @@ function BarAction(props: {
               accessibilityElementsHidden
               style={{
                 position: "absolute",
-                top: 3,
-                right: 3,
+                top: offset.badge,
+                right: offset.badge,
                 minWidth: box.counter,
                 height: box.counter,
                 paddingHorizontal: space.dense,

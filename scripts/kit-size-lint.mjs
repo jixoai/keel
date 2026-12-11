@@ -87,16 +87,32 @@ const RULES = {
     reason:
       "writes the 44px touch floor — pass touchStyle()/touchTargetStyle()/touchHeightProp() from the kit",
   },
+  hairline: {
+    id: "raw-hairline",
+    reason: "writes a border/outline width — a hairline is 0, 1 or 2; read the kit's hairline/outline helpers",
+  },
 };
 
-const DIMENSION_KEYS = ["width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight", "flexBasis", "basis"];
-const FONT_KEYS = ["fontSize", "lineHeight"];
-const RADIUS_KEYS = ["borderRadius", "borderTopLeftRadius", "borderTopRightRadius", "borderBottomLeftRadius", "borderBottomRightRadius"];
-const SPACING_KEYS = [
-  "gap", "rowGap", "columnGap",
-  "padding", "paddingHorizontal", "paddingVertical", "paddingTop", "paddingBottom", "paddingLeft", "paddingRight", "paddingStart", "paddingEnd",
-  "margin", "marginTop", "marginBottom", "marginLeft", "marginRight", "marginHorizontal", "marginVertical",
-];
+// The property vocabulary is *derived*, not hand-listed: SIZE_KIND comes from
+// NSH's own ViewStyle/LayoutStyle/TextStyle typings via
+// `scripts/kit-size-vocabulary.mjs` (committed as .generated.mjs), so a new or
+// renamed length property (`marginStart`, `inset*`, `translateX`) is guarded
+// without editing this file. Unknown members are classified `dimension` at
+// generation time (fail closed).
+import { SIZE_KIND } from "./kit-size-vocabulary.generated.mjs";
+import { deriveVocabulary } from "./kit-size-vocabulary.mjs";
+
+/** The properties the gate scans: every generated dimension/spacing/font/
+ * radius/hairline member, plus `basis` (NSH's shorthand alias). */
+const SIZE_PROPERTIES = Object.keys(SIZE_KIND).sort();
+
+/** The kind of a property: the generated table first, then a small explicit
+ * fallback so an ungenerated alias (`basis`) still resolves. */
+function kindOf(property) {
+  const kind = SIZE_KIND[property];
+  if (kind === "dimension" || kind === "spacing" || kind === "font" || kind === "radius" || kind === "hairline") return kind;
+  return "other";
+}
 
 /** The one component whose size props are content stand-ins: a loading bar
  * approximates the text it replaces, so its numbers are the *shape of a
@@ -145,21 +161,20 @@ function codeOnly(line) {
   return out;
 }
 
-function kindOf(property) {
-  if (DIMENSION_KEYS.includes(property)) return "dimension";
-  if (FONT_KEYS.includes(property)) return "font";
-  if (RADIUS_KEYS.includes(property)) return "radius";
-  if (SPACING_KEYS.includes(property)) return "spacing";
-  return "other";
-}
-
-/** A size property and the start of its value: `width: …` or `width={…}`. */
-const SIZE_PROPERTY = new RegExp(`\\b(${DIMENSION_KEYS.join("|")}|${FONT_KEYS.join("|")}|${RADIUS_KEYS.join("|")}|${SPACING_KEYS.join("|")})\\s*(?::|=)\\s*`, "g");
+/** A size property and the start of its value: `width: …` or `width={…}`. The
+ * alternation is longest-first so `marginStart` is not read as `margin`. */
+const SIZE_PROPERTY = new RegExp(`\\b(${[...SIZE_PROPERTIES].sort((a, b) => b.length - a.length).join("|")})\\s*(?::|=)\\s*`, "g");
 
 /** The rule a (kind, property, value) belongs to: the touch floor wins for a
  * dimension at 44 so the message names the helper. */
 function ruleFor(kind, property, value) {
+  if (kind === "hairline") {
+    // A hairline is 0 (none), 1 (a pixel) or 2 (a ring stroke); any other
+    // border width is a page-chosen magnitude. `null` means "legal".
+    return [0, 1, 2].includes(value) ? null : RULES.hairline;
+  }
   if (kind === "dimension" && value === 44 && ["height", "minHeight", "width", "minWidth"].includes(property)) return RULES.touch;
+  if (kind === "dimension" && value === 44) return RULES.touch;
   return RULES[kind];
 }
 
@@ -465,8 +480,29 @@ function stripCommentsAndStrings(source) {
  * report lines) and its code text (comments and string/template contents
  * blanked, offsets and line breaks preserved). Every rule reads `text`, never
  * a line: a newline can then not hide a value, a comparison or an attribute. */
+/** Computed keys whose name is a literal (`["height"]:`, `['width']:`,
+ * ``[`gap`]:``) are the same property as `height:`. They are normalised to
+ * `  height  :` — the name placed where it was, every bracket/quote blanked —
+ * so the byte length and every offset stay identical and the size scan sees
+ * the real property. A computed key with an expression (`[k]:`) stays dynamic
+ * and is not a name the lint can judge. */
+const COMPUTED_KEY = /\[\s*(?:"([A-Za-z_$][\w$]*)"|'([A-Za-z_$][\w$]*)'|`([A-Za-z_$][\w$]*)`)\s*\]\s*:/g;
+function normalizeComputedKeys(source) {
+  return source.replace(COMPUTED_KEY, (whole, double, single, template) => {
+    const name = double ?? single ?? template;
+    const at = whole.indexOf(name);
+    const chars = [...whole].map(() => " ");
+    for (let i = 0; i < name.length; i++) chars[at + i] = name[i];
+    // Keep the property's colon where it was: `["height"]:` becomes
+    // `  height  :` — same byte length, same offsets, a real property.
+    chars[whole.length - 1] = ":";
+    return chars.join("");
+  });
+}
+
 function tokenize(source) {
-  return { source, lines: source.split("\n"), text: stripCommentsAndStrings(source) };
+  const normalized = normalizeComputedKeys(source);
+  return { source, lines: source.split("\n"), text: stripCommentsAndStrings(normalized) };
 }
 
 const lineAt = (text, offset) => text.slice(0, offset).split("\n").length;
@@ -505,6 +541,7 @@ function scanFile(file, display) {
     if (placeholders.some(([start, end]) => start < match.index && match.index + match[0].length + expression.length <= end)) continue;
     for (const literal of numericLiterals(expression)) {
       const rule = ruleFor(kind, property, Number(literal.replace(/_/g, "")));
+      if (rule === null) continue;
       if (exempt(rule.id, match.index)) continue;
       violations.push({ file: display, line: lineAt(text, match.index), rule: rule.id, value: `${property}: ${literal}`, reason: rule.reason });
     }
@@ -780,6 +817,28 @@ function runSelfTest() {
       `}`,
     ].join("\n"),
   );
+  // 7b. Completeness: every number-bearing member of the installed typings is
+  //     in the generated vocabulary with a size kind. A NSH rename or a new
+  //     length property that the generator missed fails here, not in review.
+  const vocabularyProblems = [];
+  try {
+    const types = path.resolve(DEFAULT_WEB, ".nsh/types/nsh/types.d.ts");
+    if (fs.existsSync(types)) {
+      const derived = deriveVocabulary(fs.readFileSync(types, "utf8"));
+      for (const [property] of derived) {
+        if (!(property in SIZE_KIND)) vocabularyProblems.push(`ties: ${property} is number-bearing but not in SIZE_KIND`);
+      }
+    }
+  } catch (error) {
+    vocabularyProblems.push(`vocabulary check failed: ${error.message}`);
+  }
+  //    and the gate's own scan regex must name each guarded property, so a
+  //    property cannot be in the table yet invisible to the scan.
+  for (const property of Object.keys(SIZE_KIND)) {
+    if (!new RegExp(`\\b${property}\\b`).test(SIZE_PROPERTIES.join(" "))) vocabularyProblems.push(`scan: ${property} is in SIZE_KIND but not scanned`);
+  }
+  if (vocabularyProblems.length > 0) throw new Error(`vocabulary: ${vocabularyProblems.join("; ")}`);
+
   // 8. The adversarial matrix: every rule gets a multiline variant and an
   //    encoded/separator variant; both must fail. This is the structural
   //    control — a future line-scoped regex or a new literal spelling surfaces
@@ -800,6 +859,12 @@ function runSelfTest() {
     ["raw-window-width", "separator", `export const A = <View when={windowSize().width < 1_024}>x</View>;`, "windowSize().width comparison"],
     ["rounded-without-curve", "multiline", `export const A = <View style={{\n  borderRadius:\n    8,\n}} />;`, "borderRadius without borderCurve"],
     ["rounded-without-curve", "separator", `export const A = <View style={{ borderRadius: 1_2 }} />;`, "borderRadius without borderCurve"],
+    ["rounded-without-curve", "computed", `export const A = <View style={{ ["borderRadius"]: 13 }} />;`, "borderRadius without borderCurve"],
+    ["off-ladder-gap", "logical", `export const A = <View style={{ marginStart: 24 }} />;`, "marginStart: 24"],
+    ["off-ladder-gap", "computed", `export const A = <View style={{ ["gap"]: 5 }} />;`, "gap: 5"],
+    ["one-off-dimension", "computed", `export const A = <View style={{ ["height"]: 760 }} />;`, "height: 760"],
+    ["one-off-dimension", "inset", `export const A = <View style={{ inset: 8 }} />;`, "inset: 8"],
+    ["one-off-dimension", "start", `export const A = <View style={{ start: 40 }} />;`, "start: 40"],
   ];
   const matrixProblems = [];
   for (const [rule, variant, fixture, expected] of MATRIX) {
@@ -810,6 +875,8 @@ function runSelfTest() {
     fs.rmSync(path.join(screens, "matrix.tsx"));
     if (hits.length === 0) matrixProblems.push(`${rule}/${variant} was not caught`);
   }
+  // The computed-key corner case runs through scanRounded, which reads the
+  // same normalized text.
   // The Skeleton range control: the placeholder's own numbers pass, a number
   // before the tag fails (its multiline form too).
   write("matrix.tsx", `export const A = <Skeleton width={48} height={12} />;\nexport const B = <View style={{ height:\n  48,\n}}><Skeleton /></View>;`);
@@ -839,7 +906,7 @@ function runSelfTest() {
   }
 
   fs.rmSync(dir, { recursive: true, force: true });
-  console.log("kit-size-lint: self-test PASS — debt-copy, JSX-prop, multiline, arithmetic/encoded, numeric separators, Skeleton-range, //-comment-curve, sibling-array-curve, and the per-rule adversarial matrix (multiline + encoded/separator variants, clean controls) all behave");
+  console.log("kit-size-lint: self-test PASS — debt-copy, JSX-prop, multiline, arithmetic/encoded, numeric separators, Skeleton-range, //-comment-curve, sibling-array-curve, vocabulary completeness, and the per-rule adversarial matrix (multiline/encoded/separator/computed/logical variants, clean controls) all behave");
   return 0;
 }
 

@@ -37,7 +37,7 @@ import {
   column,
   corners,
   rowHeight,
-} from "../../ui/kit";
+  tracking,} from "../../ui/kit";
 import { Icon, type IconName } from "../../ui/icons";
 import { store } from "../../data/store";
 import { botAccess } from "../../data/bots";
@@ -127,7 +127,7 @@ function RailEntry(props: { chapter: ChapterEntry }) {
               width: box.legend.width,
               fontFamily: font.mono,
               fontSize: typeScale.key,
-              letterSpacing: 0.4,
+              letterSpacing: tracking.column,
               color: active() ? color.foreground : color.mutedForeground,
             }}
           >
@@ -186,7 +186,7 @@ function ChapterRail() {
               paddingBottom: space.sm,
               fontSize: typeScale.sm,
               fontWeight: weight.medium,
-              letterSpacing: 0.5,
+              letterSpacing: tracking.heading,
               color: color.mutedForeground,
               textTransform: "uppercase",
             }}
