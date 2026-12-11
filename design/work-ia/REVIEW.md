@@ -15,8 +15,8 @@
 | Product coherence | **9 / 10** | 三模式是同一批 Session 的投影；Bot 真源在「员工」、Board 真源在 keel-board、Device/Sandbox 正交于 Project/Bot/Session；Project 只做授权组/channel 前缀映射。 |
 | Journey continuity | **8.5 / 10** | 模式切换保留主区会话；chip 跳转有清搜索 → 展开 → 滚动 → 高亮 → 焦点 → 返回；390 项目 drill-in 保留列表状态。扣分项：共享元素与工作区实时流仍是待能力/数据面。 |
 | IA integrity | **9.5 / 10** | 「一个概念一个真源」在三种投影 + Device/Sandbox 里成立；Pin 账号级 + 拖拽；Project/Bot/Session 的 Sandbox 关联是三张独立表，不做派生；共享会话只进 Sessions。 |
-| Interaction clarity | **9 / 10** | 每一级独立菜单；右键/`⋯`/`Shift+F10` 同 items；只有不可逆动作进确认。创建/设置/设备/Sandbox/Pin 拖拽/复合 Logo 都可复现；权限态可返回。扣分项：「关联到项目」「共享…」「导出」沿用现有流程，只给入口与文案。 |
-| State visibility | **8.5 / 10** | 列表五态与断线/重连/重连失败；部分失败只坏一块。Device/Sandbox 五态矩阵是 DESIGN §5.5 的验收规格；设计板演示成功/探测，不声称逐态截图。 |
+| Interaction clarity | **9 / 10** | 每一级独立菜单；右键/`⋯`/`Shift+F10` 同 items；破坏性动作进确认，可逆动作优先 undo；删除会话的 4 秒撤销在对话框里明写。创建/设置/设备/Sandbox/Pin 拖拽/复合 Logo 都可复现；权限态可返回。扣分项：「关联到项目」「共享…」「导出」沿用现有流程，只给入口与文案。 |
+| State visibility | **8.5 / 10** | 列表五态与断线/重连/重连失败；部分失败只坏一块。Device/Sandbox 五态矩阵是 DESIGN §5.5 的验收规格；设计板演示成功/格式预检，不声称真实 SSH 探测或逐态截图。 |
 | Visual quality | **8.5 / 10** | 深色令牌、hairline、20/48/60/68 的行节奏、单一白色主操作；Project Logo 是唯一局部色。扣分项：会话主区样例偏空；移动端与项目树是滚动容器；Projects L3 长标题允许 5px 省略。 |
 | **VERDICT** | **SHIP（设计包，修订模型）** | 无核心维度 < 7；IA/Journey 无结构性失败。独立复审仍由评审方执行，本表不自称替代复审。 |
 | **发布会截图测试** | **能** | Bots/Sessions/768 帧达到发布会截图水准；创建/设置/设备/Sandbox 是内部工具流程，不作为发布会主视觉。 |
@@ -45,7 +45,7 @@
 - `DESIGN.md`：重写 §2/§3/§5/§11/§12/§13/§15；新增 Device/Sandbox 管理面、CLI 流程与验收故事；删除文件夹/挂载语义与过滤条。
 - `index.html`：设备/Sandbox 管理 Sheet、项目 Sandbox tab、Bot/Session 关联面板、Pin 拖拽/键盘/409、复合 Logo、共享只进 Sessions；URL 支持 `?overlay=devices|sandboxes|project-sandboxes|bot-sandboxes|session-sandboxes` 与 hash 别名。
 - `openspec/changes/keel-work-ia/`：proposal/tasks/`work-navigation` spec 更新；新增 `device-sandbox` spec 与 CLI 验收 scenario。
-- `verify.mjs`：174 条设计板断言；`--shots` 重录 35 张图并执行 310 条检查（不读取图片内容）。
+- `verify.mjs`：193 条设计板断言；`--shots` 重录 35 张图并执行 329 条检查（不读取图片内容）。
 - `REVIEW.md`：本文。
 
 ---
@@ -100,7 +100,7 @@
 | reorder on push | LayoutAnimation 180ms；按 id 合并 | 顺序变化且有动画，不整表重建 |
 
 **补充验收（设计板）**
-- `verify.mjs`：174/174；1440 app 1440×900（rail 208 / work 360 / chat 872）；768 768×1024（60/300/408）；390 390×844；无横向溢出；all six 390 `.m-app` frames 的可见交互目标 ≥44×44；0 console error。
+- `verify.mjs`：193/193；1440 app 1440×900（rail 208 / work 360 / chat 872）；768 768×1024（60/300/408）；390 390×844；无横向溢出；all six 390 `.m-app` frames 的可见交互目标 ≥44×44；0 console error。
 - 设备/Sandbox：设备 3 → 添加后 4 → 移除后 3；根 Sandbox 地址为 `device://…` 且与 SSH 地址分离；Sandbox 7 → 创建后 8；重名返回 `sandbox_exists`；直接授权写 `bot_sandboxes` 并出现在 Bot/Session 面板；项目关联添加/移除；Session 显式集合。
 - Pin：键盘与拖拽顺序变化；Esc 恢复拿起前顺序；冲突 demo 刷新顺序并 toast；共享 Pin 不进入 Bots/Projects。
 - 共享：Bots 无 s9、Sessions 有 s9；无过滤条；零会话 Bot 可搜索并在 Bots 底部提示「还有 N 个 Bot 没有会话」。
@@ -161,7 +161,7 @@
 | 外部资源 | 0 `<link>` / `<img>` / `http(s)` / fetch / @font-face；系统字体 + 内联 SVG sprite |
 | 截图板记 | 每张底部有「设计样例 · 非生产数据」；2x |
 
-**说明**：`1440-menus/states/decisions` 是 section 截图，尺寸与 app 帧不同；`1440-motion` 沿用上一轮（本轮未改其内容）。Projects 树在 1440 需要纵向滚动才能看到第三个项目；Bots/Sessions 一屏完整。`verify.mjs` 审计 174/174；带 `--shots` 的完整运行 310/310。
+**说明**：`1440-menus/states/decisions` 是 section 截图，尺寸与 app 帧不同；`1440-motion` 沿用上一轮（本轮未改其内容）。Projects 树在 1440 需要纵向滚动才能看到第三个项目；Bots/Sessions 一屏完整。`verify.mjs` 审计 193/193；带 `--shots` 的完整运行 329/329。
 
 ---
 
@@ -177,7 +177,7 @@
 | per-bot Board grant 未设计 | Board 面板显示「授权状态未接入」，只保留入口 | 二阶段单独设计 grant/订阅层 |
 | Logo 上传存储/裁剪未设计 | 上传只能存在于设计板；复合控件不依赖图片 | 单独 API/存储设计 |
 | 1024/768 全量视觉帧 | 768 Bots 有帧；768 Projects/Sessions 与 1024 全宽只有规范 | L5 补帧 |
-| Device/Sandbox 五态逐态截图 | 五态矩阵是 §5.5 规格；板上演示成功/探测与列表五态帧 | 若要逐态评审，补探测失败/权限/加载截图 |
+| Device/Sandbox 五态逐态截图 | 五态矩阵是 §5.5 规格；板上演示成功/格式预检与列表五态帧 | 若要逐态评审，补真实探测失败/权限/加载截图 |
 | TUI 原型 | 只有规格，无终端 golden | L5 前补 |
 | 浅色主题 | 锁定深色 | 不在本 change |
 
@@ -194,9 +194,10 @@
 - [x] Session Sandbox 只选 Bot 有效授权子集；项目移除不删 Sandbox/Bot 额外授权。
 - [x] 项目设置从 发布质检/知识库整理 打开时标题/字段/Logo/Sandbox 指向目标项目；保存只更新目标。
 - [x] 复合 Logo 五组控件可操作；保存后项目行/chip 同步。
-- [x] 创建项目持久化所选 Sandbox 组与访问；零成员可创建；从 Session 入口创建后会话加入新项目；新项目顶部插入。
+- [x] 创建项目持久化所选 Sandbox 组与访问；零成员可创建；从 Session 入口创建后会话加入新项目；新项目首次插入顶部，随后按最近活动排序。
+- [x] 会话关联项目前 Bot 必须是成员：已有项目先确认加入成员；从会话创建预加成员并阻止移除。
 - [x] 新项目 Board 为空时显示空态，不渲染 undefined channel 子路径。
-- [x] 设备添加校验 SSH 格式与重复地址（`device_probe_failed` / `device_exists`）；设备移除有级联确认。
+- [x] 设备添加做地址格式/重复预检（validation-only，`device_probe_failed` / `device_exists`）；真实 SSH 连通/认证探测失败仍是运行时切片；设备移除有级联确认。
 - [x] 每一级菜单独立；右键/`⋯`/`Shift+F10` 同 items；Sandbox 入口在对应对象。
 - [x] 创建/设置/设备添加/Pin 拖拽有错误、重试或成功态；Device/Sandbox 五态矩阵按 DESIGN §5.5 规格验收，不声称逐态截图。
 - [x] 六个 390 帧触控 0 个 <44；无水平溢出；项目 drill-in。

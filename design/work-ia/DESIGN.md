@@ -16,7 +16,7 @@
 4. **Device / Sandbox 是正交基础设施。** 设备本身就是该设备的根 Sandbox（内置 SSH client 连接，密钥只在设备管理）；一个 Sandbox 只属于一个设备，是纯配置（父地址 + 所有者 + 路径/命令白黑名单，不含密钥）。Project/Bot/Session 各自独立关联 Sandbox，不做派生；Project 只是「围绕项目授权一组 Sandbox」的便利层。
 5. **Sessions 是唯一平铺检索面。** 所有可见 Bot 的会话按 `updated_at` 排，共享会话也只在这里出现；消息全文检索只在这里出现，避免三处各搜一遍。
 6. **Pin 是账号级 Session 快捷层（已确认）。** 三模式顶部都出现；Bots/Projects 原位保留，Sessions 从普通列表移除并动画进入置顶区；支持拖拽排序（键盘可操作，409 冲突刷新）。共享元素是「待能力勘察」，设计同时给出 `LayoutAnimation` 回退，回退路径不依赖未证实能力。
-7. **每一级有独立菜单。** Bot / Session / Project / Project-Bot / Project-Session 各用自己的菜单，不复用一套万能菜单；Device/Sandbox 管理与 Project/Bot/Session 的 Sandbox 关联各有入口；只有不可逆动作才进确认对话框。
+7. **每一级有独立菜单。** Bot / Session / Project / Project-Bot / Project-Session 各用自己的菜单，不复用一套万能菜单；Device/Sandbox 管理与 Project/Bot/Session 的 Sandbox 关联各有入口；破坏性动作进确认，可逆动作优先 undo toast；删除会话虽有 4 秒撤销，仍保留 AlertDialog 并明确写出撤销窗口。
 8. **Board 与 Project 正交。** Board 仍是 keel-board 的 tenant channel 路径；Project 只记录前缀映射。「把 Board 分发给 Bot」需要 per-bot grant，设计板如实显示「需要授权」，不把 Board 画成项目里的行。
 
 ### 0.1 关键判断与证据
@@ -450,7 +450,7 @@
 - 「管理 Board」「分发 Board」→ 二阶段项目设置；工作树不放 Board 行。
 - 「删除 Bot」→ 员工章；工作里不提供。
 - 「重命名会话」→ 当前产品没有会话重命名实体；不发明。
-- 「新建项目」不在 Session 菜单里直接建；「关联到项目…」弹层里给「新建项目」入口，创建后把当前会话加入项目；用户从「关联到项目」入口进入，视为显式关联（一个动作闭合）。
+- 「新建项目」不在 Session 菜单里直接建；「关联到项目…」弹层里给「新建项目」入口，创建后把当前会话加入项目；用户从「关联到项目」入口进入，视为显式关联（一个动作闭合）。会话 Bot 必须先是项目成员：已有项目先弹「加入成员并关联」确认；新建项目把会话 Bot 预先加入成员，关联期间不可移除。
 
 **右键与按钮一致性**
 - 同一菜单组件，同一 items 数组；按钮触发与 contextmenu 触发只差锚点。
@@ -473,7 +473,7 @@
 
 ### 5.1 创建流程（单 Sheet，不是向导）
 
-**入口**：Projects 模式头部 `+`；Projects 空态「新建项目」；Session 菜单「关联到项目… → 新建项目」（创建后把当前会话加入项目；用户从「关联到项目」入口进入，视为显式关联）。
+**入口**：Projects 模式头部 `+`；Projects 空态「新建项目」；Session 菜单「关联到项目… → 新建项目」（创建后把当前会话加入项目；用户从「关联到项目」入口进入，视为显式关联）。从会话创建时，会话 Bot 预先加入成员并在表单中可见；关联期间移除它会被阻止并说明原因。
 
 **权限**：`project.manage`；无权限时入口隐藏，空态只说明缺什么，不给假按钮。
 
@@ -499,13 +499,13 @@
    - 已选 chips（Sandbox 名称 + 地址 + 移除）；`添加 Sandbox` 打开选择器，列出按设备分组的 Sandbox。
    - 说明：「Project 只把 Sandbox 授权给成员 Bot；不拥有目录、不保存密钥。Project/Bot/Session 是独立关联表。」
    - 每个已选 Sandbox 在创建时写入 `project_sandboxes`；Sandbox 访问默认 `read,write`，可在「Sandbox 访问」选择器改为只读/读写删。创建后再补或行内调整。
-   - 可跳过；创建后项目设置 → Sandbox 或 CLI 再补。
+   - 「Sandbox 访问」会应用到本次所有已选 Sandbox；可跳过；创建后项目设置 → Sandbox 或 CLI 再补。
    - 错误：设备离线/无授权时行内「这个 Sandbox 当前不可用：设备离线或授权不足。先探测设备，或换一个 Sandbox。」
 6. **底部**
    - 次按钮 `取消`；主按钮 `创建项目`（唯一白色实心）。
    - 创建中：按钮 loading，表单禁用；失败保留输入 + 错误条 + 重试。
-   - 成功：Sheet 关闭；Projects 模式顶部插入新项目行（68px 淡入 120ms），展开并显示「还没有会话」+「添加 Bot / 新建会话」；toast「项目已创建」。
-   - 从会话菜单创建：成功后自动把该会话关联到新项目，toast「项目已创建，会话已加入」。
+   - 成功：Sheet 关闭；Projects 模式首次渲染把新项目行插到顶部（68px 淡入 120ms）并展开，之后回到按最近活动排序；toast「项目已创建」。
+   - 从会话菜单创建：成功后自动把该会话关联到新项目，toast「项目已创建，会话已加入」；会话 Bot 已在成员中，因此不会落入「历史成员」。
 
 **字段错误**：全部行内，不用 toast 代替；顶部汇总只在提交时出现。
 

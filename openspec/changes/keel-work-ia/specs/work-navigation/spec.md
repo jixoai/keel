@@ -46,6 +46,14 @@ Project 成员 MUST 是显式成员关系，不得由项目内 Session 自动派
 - **WHEN** 阅读者把 Bot 加入一个还没有 Session 的 Project
 - **THEN** 该 Bot 作为成员显示，项目仍为空项目，不创建 Session
 
+#### Scenario: session association requires its Bot to be a member
+- **WHEN** a reader links a Session to a Project whose member list does not include the Session's Bot
+- **THEN** the link MUST NOT update `project_sessions` until the reader confirms adding that Bot as a member
+- **AND** the confirmation MUST explain that the Bot becomes a current member, not a historical one
+- **WHEN** a reader creates a Project from Session → 关联到项目 → 新建项目
+- **THEN** the Session's Bot MUST be pre-added to the draft members and visible in the create sheet
+- **AND** removing that Bot while the source Session is pending MUST be blocked with an explanation
+
 #### Scenario: remove member keeps sessions
 - **WHEN** 阅读者把一个成员 Bot 移出 Project
 - **THEN** 该 Bot 已有且仍关联到该项目的 Session 保留在项目里

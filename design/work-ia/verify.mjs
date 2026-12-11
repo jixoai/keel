@@ -494,6 +494,9 @@ async function runAudit(browser) {
   check("new project Board does not render undefined paths", !createdBoard.undefined, JSON.stringify(createdBoard));
   await page.evaluate(() => window.keelBoard.closeOverlay());
   await page.evaluate(() => window.keelBoard.closeOverlay());
+  await openProjectSettings(page, createdProject.id, "project-settings");
+  await page.evaluate(() => window.keelBoard.closeOverlay());
+  check("new project reveal does not pin it forever", await page.evaluate((id) => document.querySelector("#app-screen [data-project-row]")?.dataset.projectRow !== id, createdProject.id));
 
   // Create with zero members from the same sheet.
   await page.locator('#app-screen [data-overlay-open="create"]').click();
@@ -515,17 +518,54 @@ async function runAudit(browser) {
   eq("zero-member project still keeps its Sandbox group", await page.locator('#app-screen [data-project-sandbox]').count(), 1);
   await page.evaluate(() => window.keelBoard.closeOverlay());
 
-  // Create from Session → link-project → new project.
+  // Create from a non-member Bot's session: pre-add member, block its removal, then link.
   await page.locator('[data-mode-tab="sessions"]').click();
-  await openMenu(page, '#app-screen [data-row][data-kind="session"][data-id="s3"] .kebab', "link-project");
+  await openMenu(page, '#app-screen [data-row][data-kind="session"][data-id="s4"] .kebab', "link-project");
   await page.waitForSelector("#link-project-title");
   await page.locator('[data-action="create-project-for-session"]').click();
   await page.waitForSelector("[data-create-name]");
-  await page.locator("[data-create-name]").fill("会话带入项目");
+  eq("create-from-session pre-adds the session Bot", await page.locator('[data-create-member="bot-kb"]').count(), 1);
+  await page.locator('[data-create-member="bot-kb"] [data-action="remove-create-member"]').click();
+  await sleep(80);
+  includes("linked Bot removal is blocked with explanation", await page.locator(".app-toast").textContent(), "先保留 知识库小助手");
+  eq("linked Bot stays in create members", await page.locator('[data-create-member="bot-kb"]').count(), 1);
+  await page.locator("[data-create-name]").fill("知识库会话项目");
   await page.locator('.sheet-foot [data-action="create-project"]').click();
   await page.waitForFunction(() => window.keelBoard.state.overlay === null, null, { timeout: 3000 });
+  const linkedProject = await page.evaluate(() => {
+    const row = [...document.querySelectorAll("#app-screen [data-project-row]")].find((el) => el.textContent.includes("知识库会话项目"));
+    return { id: row?.dataset.projectRow, open: row?.classList.contains("open") };
+  });
+  check("create-from-session project is open", !!linkedProject.id && linkedProject.open, JSON.stringify(linkedProject));
+  eq("create-from-session keeps the Bot as a current member", await page.locator(`#app-screen [data-kind="project-bot"][data-project-bot="${linkedProject.id}:bot-kb"]`).count(), 1);
   await page.locator('[data-mode-tab="sessions"]').click();
-  includes("create-from-session adds the session to the new project", await page.locator('#app-screen [data-row][data-id="s3"] .chips-line').textContent(), "会话带入项目");
+  includes("create-from-session adds the session to the new project", await page.locator('#app-screen [data-row][data-id="s4"] .chips-line').textContent(), "知识库会话项目");
+
+  // Existing project link requires adding the session Bot first, with a confirm.
+  await openMenu(page, '#app-screen [data-row][data-kind="session"][data-id="s4"] .kebab', "link-project");
+  await page.waitForSelector("#link-project-title");
+  includes("non-member target shows membership warning", await page.locator('[data-link-project="prj-support"]').textContent(), "需先加入 知识库小助手");
+  await page.locator('[data-link-project="prj-support"] [data-action="link-session-project"]').click();
+  await page.waitForSelector("#app-screen .confirm");
+  includes("membership confirm explains the join", await page.locator("#app-screen .confirm p").textContent(), "加入成员后");
+  await page.locator('[data-confirm="link-member-session"]').click();
+  await sleep(120);
+  await page.locator('[data-mode-tab="projects"]').click();
+  if (!(await page.locator('[data-project-row="prj-support"]').evaluate((el) => el.classList.contains("open")))) {
+    await page.locator('[data-project-row="prj-support"] .row-hit').click();
+    await sleep(80);
+  }
+  const linkedMember = await page.evaluate(() => {
+    const body = document.querySelector('#app-screen [data-project-row="prj-support"]')?.nextElementSibling;
+    return {
+      current: document.querySelectorAll('#app-screen [data-kind="project-bot"][data-project-bot="prj-support:bot-kb"]').length,
+      history: document.querySelectorAll('#app-screen [data-history-member="prj-support:bot-kb"]').length,
+      session: body?.querySelectorAll('[data-row][data-id="s4"]').length,
+    };
+  });
+  eq("link confirm adds the Bot as current member", linkedMember.current, 1);
+  eq("linked session is not rendered as history", linkedMember.history, 0);
+  eq("linked session appears in the project", linkedMember.session, 1);
 
   // --- URLs / CLI section --------------------------------------------------
   for (const [hash, overlay, tab] of [["#devices", "devices", "devices"], ["#sandboxes", "devices", "sandboxes"], ["#project-sandboxes", "folders", "sandboxes"], ["#bot-sandboxes", "bot-sandboxes", null], ["#session-sandboxes", "session-sandboxes", null]]) {
@@ -586,6 +626,21 @@ async function runAudit(browser) {
   eq("removed member is not rendered as a current member", historyMember.currentRows, 0);
   check("retained sessions stay under historical member", historyMember.retained.includes("s3") && historyMember.retained.includes("s8"), JSON.stringify(historyMember));
   check("retained sessions are marked 已移出", historyMember.badges.length === 2 && historyMember.badges.every((x) => x === "已移出"), JSON.stringify(historyMember));
+  eq("history session kebab uses the project-session menu", await page.evaluate(() => document.querySelector('#app-screen [data-history-session="1"][data-id="s3"] .kebab')?.dataset.menu), "projectSession");
+  await page.locator('#app-screen [data-history-session="1"][data-id="s3"] .kebab').click();
+  const historyMenuItems = await page.locator("[data-menu-action]").allTextContents();
+  includes("history menu offers locate", historyMenuItems.join(" "), "在 Bots 中定位");
+  includes("history menu offers remove", historyMenuItems.join(" "), "从项目移除");
+  await page.keyboard.press("Escape");
+  const restMenu = async () => page.evaluate(() => {
+    const body = document.querySelector('#app-screen [data-project-row="prj-support"]')?.nextElementSibling;
+    return [...(body?.querySelectorAll('[data-row][data-kind="session"] .kebab') || [])].find((el) => el.dataset.id === "s1")?.dataset.menu;
+  });
+  if (!(await restMenu())) {
+    await page.locator('#app-screen .more-row[data-toggle-project-bot="bot-support"]').first().click();
+    await sleep(80);
+  }
+  eq("查看其余 session kebab uses the project-session menu", await restMenu(), "projectSession");
 
   // Delete-session dialog and undo agree.
   await page.locator('[data-mode-tab="sessions"]').click();
@@ -656,6 +711,20 @@ async function runAudit(browser) {
     return previews;
   });
   check("390 logo preview is 64×64 and unclipped", logoFrames.length > 0 && logoFrames.every((x) => x.w === 64 && x.h === 64 && !x.clipped), JSON.stringify(logoFrames));
+  const mobileSearch = page.locator('#mobile-row-1 [data-m-search][data-m-search-mode="bots"]');
+  await mobileSearch.fill("文档校对");
+  await sleep(80);
+  const mobileZero = await page.evaluate(() => {
+    const app = document.querySelector('#mobile-row-1 [data-m-search][data-m-search-mode="bots"]')?.closest(".m-app");
+    const row = app?.querySelector('[data-m-zero-bot="bot-docs"]');
+    return { row: !!row, text: row?.querySelector(".row-sub")?.textContent.trim(), action: row?.nextElementSibling?.textContent.trim() };
+  });
+  check("mobile search finds a zero-session Bot", mobileZero.row, JSON.stringify(mobileZero));
+  includes("mobile zero-session Bot action is visible", mobileZero.action, "这个 Bot 还没有会话");
+  includes("mobile zero-session Bot offers new session", mobileZero.action, "新建会话");
+  await mobileSearch.fill("");
+  await sleep(80);
+  includes("mobile Bots footer counts zero-session Bots", await page.evaluate(() => document.querySelector('#mobile-row-1 [data-m-search][data-m-search-mode="bots"]')?.closest(".m-app")?.querySelector(".m-zero-foot")?.textContent.trim()), "还有 3 个 Bot 没有会话");
 
   check("no console errors", consoleErrors.length === 0, JSON.stringify(consoleErrors));
   await context.close();

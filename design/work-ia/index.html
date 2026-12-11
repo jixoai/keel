@@ -508,6 +508,10 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
 .picker-row .pr-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .picker-row .pr-name{color:#e2e2e2}
 .picker-row .pr-addr{font:10.5px var(--mono);color:var(--dim)}
+.picker-row .pr-warn{font-size:10.5px;color:var(--warning)}
+.m-zero-foot{display:flex;align-items:center;gap:6px;padding:10px 18px 12px 52px;border-top:1px solid var(--line-soft);font-size:12px;color:var(--dim)}
+.m-zero-action{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 18px 8px 52px;color:var(--dim);font-size:12px}
+.m-zero-action .btn-sm{min-height:44px;color:var(--link)}
 .check{width:16px;height:16px;border:1px solid var(--line);border-radius:4px;display:inline-flex;align-items:center;justify-content:center;flex:none;color:transparent;font-size:10px}
 .check.on{background:var(--info-tint);border-color:rgba(64,153,255,.45);color:#cfe6ff}
 .mono{font-family:var(--mono)}
@@ -1196,12 +1200,12 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
 <section id="menus" class="section" aria-label="菜单矩阵">
   <div class="section-head">
     <h2><span class="num">04</span>每一级一个菜单</h2>
-    <p class="lede">右侧 <code>⋯</code>、右键、移动端长按、键盘 <code>Shift+F10</code> 打开同一套 items、同一顺序。不可用项写原因；完全无路径的动作隐藏。只有不可逆动作进确认对话框。</p>
+    <p class="lede">右侧 <code>⋯</code>、右键、移动端长按、键盘 <code>Shift+F10</code> 打开同一套 items、同一顺序。不可用项写原因；完全无路径的动作隐藏。破坏性动作进确认；可逆动作用 undo；删除会话在确认框里写明 4 秒撤销。</p>
   </div>
   <div class="menus-grid" id="menus-grid"></div>
   <div class="caption"><div><b>同一菜单，不同锚点</b> · 右键菜单与按钮菜单使用同一个组件与同一数组；不是两套菜单。菜单按列表种类独立：Bot / Session / Project / Project-Bot / Project-Session。</div><div class="right">220px · item 30 / 44</div></div>
   <div class="dialogs-grid" id="dialogs-grid"></div>
-  <div class="caption"><div><b>破坏性确认</b> · 删除会话、删除项目、移出项目成员需要确认；归档项目、从项目移除会话、取消置顶用 undo toast，不打断。</div><div class="right">AlertDialog · 420px</div></div>
+  <div class="caption"><div><b>破坏性确认</b> · 删除会话、删除项目、移出项目成员需要确认；删除会话明确 4 秒撤销；归档项目、从项目移除会话、取消置顶用 undo toast，不打断。</div><div class="right">AlertDialog · 420px</div></div>
 </section>
 
 <section id="states" class="section" aria-label="五态">
@@ -1714,8 +1718,8 @@ NAME       ADDRESS                       STATUS   SANDBOXES
   const sortedProjects = () => [...liveProjects()].sort((a, b) => {
     const aa = archivedProject(a), ba = archivedProject(b);
     if (aa !== ba) return aa ? 1 : -1;
-    const anew = a.createdAt || 0, bnew = b.createdAt || 0;
-    if (anew !== bnew) return bnew - anew;
+    const ar = state.revealProject === a.id, br = state.revealProject === b.id;
+    if (ar !== br) return ar ? -1 : 1;
     return (projectLastActivity(b) - projectLastActivity(a)) || (PROJECTS.indexOf(a) - PROJECTS.indexOf(b));
   });
 
@@ -1765,7 +1769,7 @@ NAME       ADDRESS                       STATUS   SANDBOXES
         <span class="row-meta"><span class="t">${esc(s.timeLabel)}</span></span>
       </button>
       ${grip}
-      <button class="kebab" data-menu="session" data-id="${s.id}" aria-label="会话操作 ${esc(s.title)}">${ic("more")}</button>
+      <button class="kebab" data-menu="${opts.menuType || "session"}" data-id="${s.id}"${opts.menuProject ? ` data-project="${opts.menuProject}"` : ""} aria-label="会话操作 ${esc(s.title)}">${ic("more")}</button>
       ${chips ? `<div class="chips-line">${chips}</div>` : ""}
     </div>`;
   }
@@ -1833,7 +1837,7 @@ NAME       ADDRESS                       STATUS   SANDBOXES
         <span class="row-meta"><span class="s">${sessions.length} 个会话</span></span>
       </div>
     </div>
-    ${sessions.map((s) => sessionRow(s, { avatar: false, project: true, history: true, context: `history-${p.id}`, excludeProject: p.id, chips: 1, pinMark: false })).join("")}`;
+    ${sessions.map((s) => sessionRow(s, { avatar: false, project: true, history: true, menuType: "projectSession", menuProject: p.id, context: `history-${p.id}`, excludeProject: p.id, chips: 1, pinMark: false })).join("")}`;
   }
 
   function projectBotBlock(p, b) {
@@ -1864,7 +1868,7 @@ NAME       ADDRESS                       STATUS   SANDBOXES
         ${projectChips(latest, { excludeProject: p.id, max: 2 }) ? `<div class="chips-line">${projectChips(latest, { excludeProject: p.id, max: 2 })}</div>` : ""}
       </div>` : `<div class="project-empty-row">${ic("message", "sm")} 还没有会话 <button data-new-session="${b.id}">新建会话</button></div>`}
     ${rest.length ? `<button class="more-row" data-toggle-project-bot="${b.id}" aria-expanded="${moreOpen}">${ic(moreOpen ? "chevron-down" : "chevron-right", "sm")} ${moreOpen ? "收起" : `查看其余 ${rest.length} 条会话`}</button>` : ""}
-    ${moreOpen ? rest.map((s) => sessionRow(s, { avatar: false, project: true, context: `project-${p.id}`, excludeProject: p.id, chips: 1, pinMark: false })).join("") : ""}`;
+    ${moreOpen ? rest.map((s) => sessionRow(s, { avatar: false, project: true, menuType: "projectSession", menuProject: p.id, context: `project-${p.id}`, excludeProject: p.id, chips: 1, pinMark: false })).join("") : ""}`;
   }
 
   function pinZone() {
@@ -2089,6 +2093,7 @@ NAME       ADDRESS                       STATUS   SANDBOXES
     if (state.overlay === "sandbox-grant") return sandboxGrantSheet();
     if (state.overlay === "sandbox-picker") return sandboxPickerSheet();
     if (state.overlay === "link-project") return linkProjectSheet();
+    if (state.overlay === "link-member-confirm") return linkMemberConfirm();
     if (state.overlay === "bot-sandboxes") return botSandboxesSheet();
     if (state.overlay === "session-sandboxes") return sessionSandboxesSheet();
     if (state.overlay === "delete-session") return deleteSessionConfirm();
@@ -2130,7 +2135,7 @@ NAME       ADDRESS                       STATUS   SANDBOXES
         <div class="sheet-head"><h3 id="create-title">新建项目</h3><span class="sub">单 Sheet · 不需要向导</span><button class="icon-btn" data-close-overlay="1" aria-label="关闭">${ic("x")}</button></div>
         <div class="sheet-body${loading ? " busy" : ""}">
           ${draft.submitError ? `<div class="submit-error" role="alert">项目没创建成功。服务暂时没有响应。你的输入还在。<button class="btn-sm" data-action="create-project">重试</button></div>` : ""}
-          ${state.linkSessionAfterCreate ? `<div class="board-note"><b>创建后会把当前会话加入这个项目。</b>这是你从「关联到项目」入口进入的显式关联。</div>` : ""}
+          ${state.linkSessionAfterCreate ? `<div class="board-note"><b>创建后会把当前会话加入这个项目。</b>${esc(botById(sessionById(state.linkSessionAfterCreate)?.botId)?.name || "会话的 Bot")} 已自动加入成员；移除它会被阻止，除非取消本次创建。</div>` : ""}
           <div class="field"><span class="fl">Logo</span>${logoPick(logo, false)}${draft.uploadError ? `<span class="field-error">这张图读不了。换一张 PNG 或 JPG，或使用复合 Logo。<button class="btn-sm" data-action="use-generated">使用复合 Logo</button></span>` : ""}</div>
           <label class="field"><span class="fl">名称 <span style="color:var(--dim);font-weight:400">必填 · 40 字</span></span><input class="inp" data-create-name maxlength="40" value="${esc(draft.name)}" placeholder="例如：售后支持" aria-label="项目名称" aria-invalid="${draft.nameError}" ${loading ? "disabled" : ""}>${draft.nameError ? `<span class="field-error" role="alert">给项目起一个名字。</span>` : ""}<span class="hint">显示在项目行和会话的 Project chip 上。</span></label>
           <label class="field"><span class="fl">一句话说明 <span style="color:var(--dim);font-weight:400">可选 · 80 字</span></span><input class="inp" data-create-desc maxlength="80" value="${esc(draft.desc)}" placeholder="这个项目在做什么、边界是什么" aria-label="项目说明" ${loading ? "disabled" : ""}></label>
@@ -2141,7 +2146,7 @@ NAME       ADDRESS                       STATUS   SANDBOXES
           <div class="field"><span class="fl">Sandbox <span style="color:var(--dim);font-weight:400">授权组</span></span>
             <div class="selected-chips">${(draft.sandboxIds || []).map((id) => sandboxById(id)).filter(Boolean).map((s) => `<span class="sel-chip">${ic("server", "xs")}${esc(s.name)}<button class="x" data-action="remove-create-sandbox" data-sandbox="${s.id}" aria-label="移除 ${esc(s.name)}">${ic("x", "xs")}</button></span>`).join("")}<button class="btn-sm" data-action="pick-create-sandbox" ${loading ? "disabled" : ""}>${ic("plus", "sm")} 添加 Sandbox</button></div>
             <span class="hint">Project 只把 Sandbox 授权给成员 Bot；不拥有目录、不保存密钥。可以创建后再补。</span>
-            <label class="field" style="margin-top:6px"><span class="fl">Sandbox 访问</span><select class="inp" data-create-sandbox-access aria-label="创建时 Sandbox 访问">${accessOptions(draft.sandboxAccess || "read,write")}</select><span class="hint">创建时写入 project_sandboxes；之后可在项目 Sandbox 行内调整。</span></label>
+            <label class="field" style="margin-top:6px"><span class="fl">Sandbox 访问</span><select class="inp" data-create-sandbox-access aria-label="创建时 Sandbox 访问">${accessOptions(draft.sandboxAccess || "read,write")}</select><span class="hint">所选访问会应用到本次全部已选 Sandbox，创建时写入 project_sandboxes；之后可在项目 Sandbox 行内调整。</span></label>
             ${draft.sandboxError ? `<span class="field-error" role="alert">这个 Sandbox 当前不可用：设备离线或授权不足。先探测设备，或换一个 Sandbox。</span>` : ""}
           </div>
         </div>
@@ -2323,15 +2328,41 @@ NAME       ADDRESS                       STATUS   SANDBOXES
 
   function linkProjectSheet() {
     const session = sessionById(state.linkSessionId) || sessionById(state.activeSession) || SESSIONS[0];
+    const bot = botById(session.botId);
     const projects = sortedProjects().filter((p) => !archivedProject(p));
     return `<div class="overlay" data-overlay-backdrop="1"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="link-project-title">
       <div class="sheet-head"><h3 id="link-project-title">关联到项目</h3><span class="sub">${esc(session.title)}</span><button class="icon-btn" data-close-overlay="1" aria-label="关闭">${ic("x")}</button></div>
       <div class="sheet-body">
-        <div class="board-note"><b>关联是显式动作。</b>选择已有项目只追加一条项目关联；选择「新建项目」会创建容器并把当前会话加入。</div>
-        <div class="picker-list">${projects.map((p) => { const on = session.projectIds.includes(p.id); const sessions = projectSessions(p.id).length; return `<div class="picker-row" data-link-project="${p.id}">${logoMarkup(p, "project-logo mini")}<div class="pr-main"><span class="pr-name">${esc(p.name)}</span><span class="pr-addr">${projectMembers(p).length} Bot · ${sessions} 会话</span></div>${on ? `<span class="badge neutral">已关联</span>` : `<button class="btn-sm" data-action="link-session-project" data-project="${p.id}">加入</button>`}</div>`; }).join("") || `<div class="project-empty-row">还没有项目，先新建一个。</div>`}</div>
+        <div class="board-note"><b>关联是显式动作，且 Bot 必须先是项目成员。</b>${esc(bot ? bot.name : "这个 Bot")} 还不是成员的项目会先要求加入成员，确认后才关联；选择「新建项目」会自动把它加入成员并把当前会话带入。</div>
+        <div class="picker-list">${projects.map((p) => { const on = session.projectIds.includes(p.id); const member = p.members.includes(session.botId); const sessions = projectSessions(p.id).length; return `<div class="picker-row" data-link-project="${p.id}">${logoMarkup(p, "project-logo mini")}<div class="pr-main"><span class="pr-name">${esc(p.name)}</span><span class="pr-addr">${projectMembers(p).length} Bot · ${sessions} 会话</span>${!on && !member ? `<span class="pr-warn">需先加入 ${esc(bot ? bot.name : "这个 Bot")}</span>` : ""}</div>${on ? `<span class="badge neutral">已关联</span>` : `<button class="btn-sm" data-action="link-session-project" data-project="${p.id}">${member ? "加入" : "先加入并关联"}</button>`}</div>`; }).join("") || `<div class="project-empty-row">还没有项目，先新建一个。</div>`}</div>
       </div>
       <div class="sheet-foot"><button class="btn ghost" data-close-overlay="1">取消</button><button class="btn primary" data-action="create-project-for-session">${ic("plus", "sm")} 新建项目</button></div>
     </div></div>`;
+  }
+
+  function linkMemberConfirm() {
+    const pending = state.pending || {};
+    const p = pending.projectId ? projectById(pending.projectId) : null;
+    const b = pending.botId ? botById(pending.botId) : null;
+    return `<div class="overlay" data-overlay-backdrop="1"><div class="confirm" role="alertdialog" aria-modal="true">
+      <h3>先把 ${esc(b ? b.name : "这个 Bot")} 加入项目？</h3><p>${esc(b ? b.name : "这个 Bot")} 还不是「${esc(p ? p.name : "这个项目")}」的成员。加入成员后，这条会话才能出现在项目里；之后移除成员会把它归到「历史成员」。</p>
+      <div class="actions"><button class="btn ghost" data-close-overlay="1">取消</button><button class="btn primary" data-confirm="link-member-session">加入并关联</button></div>
+    </div></div>`;
+  }
+
+  function attemptLinkSession(sessionId, projectId) {
+    const s = sessionById(sessionId);
+    const p = projectById(projectId);
+    if (!s || !p) return;
+    if (!p.members.includes(s.botId)) {
+      state.pending = { type: "link-member", sessionId: s.id, projectId: p.id, botId: s.botId };
+      setOverlay("link-member-confirm");
+      return;
+    }
+    if (!s.projectIds.includes(p.id)) s.projectIds.push(p.id);
+    state.overlay = null;
+    renderApp(); renderMobile(); syncControls();
+    showToast("已关联到 " + p.name);
   }
 
   function sandboxPickerSheet() {
@@ -2476,18 +2507,23 @@ NAME       ADDRESS                       STATUS   SANDBOXES
 
   function mBotRow(b) {
     const mode = "bots";
-    const sessions = botSessions(b.id).filter((s) => mQuerySession(mode, s));
-    if (!sessions.length) return "";
-    const open = state.mobile.botsOpen === b.id;
-    return `<div class="m-row m-bot-row" data-m-row data-kind="bot" data-id="${b.id}">
+    const q = mQuery(mode);
+    const all = botSessions(b.id);
+    const nameMatch = !!q && `${b.name} ${b.headline}`.toLowerCase().includes(q);
+    const sessions = all.filter((s) => !q || nameMatch || mQuerySession(mode, s));
+    const zero = !all.length;
+    if (!sessions.length && !(zero && nameMatch)) return "";
+    const open = zero ? true : state.mobile.botsOpen === b.id;
+    const sub = zero ? "这个 Bot 还没有会话" : b.headline;
+    return `<div class="m-row m-bot-row" data-m-row data-kind="bot" data-id="${b.id}"${zero ? ` data-m-zero-bot="${b.id}"` : ""}>
       <button class="m-row-main" data-m-toggle-bot="${b.id}" aria-expanded="${open}">
         <span class="avatar">${esc(initial(b.name))}</span>
-        <span class="row-text"><span class="row-title">${esc(b.name)}</span><span class="row-sub">${esc(b.headline)}</span></span>
+        <span class="row-text"><span class="row-title">${esc(b.name)}</span><span class="row-sub">${esc(sub)}</span></span>
         <span class="row-meta"><span class="t">${esc(b.lastUserLabel)}</span><span class="s">${sessions.length} 个会话</span></span>
         <span style="color:var(--dim);margin-left:2px">${ic(open ? "chevron-down" : "chevron-right", "sm")}</span>
       </button>
       <button class="m-kebab" data-m-menu="bot" data-id="${b.id}" aria-label="Bot 操作 ${esc(b.name)}">${ic("more")}</button>
-    </div>${open ? sessions.map((s) => mSessionRow(s, { avatar: false, child: true, excludeProject: undefined })).join("") : ""}`;
+    </div>${open ? (sessions.length ? sessions.map((s) => mSessionRow(s, { avatar: false, child: true, excludeProject: undefined })).join("") : `<div class="m-zero-action">${ic("message", "sm")} 这个 Bot 还没有会话 <button class="btn-sm" data-action="new-session">新建会话</button></div>`) : ""}`;
   }
 
   function mProjectRow(p) {
@@ -2536,9 +2572,12 @@ NAME       ADDRESS                       STATUS   SANDBOXES
   }
 
   function mBotList() {
+    const q = mQuery("bots");
+    const zeroBots = sortedBots().filter((b) => !botSessions(b.id).length);
     const rows = sortedBots().map(mBotRow).filter(Boolean).join("");
     const empty = `<div class="empty m-empty"><span class="eicon">${ic("bot", "lg")}</span><h4>还没有 Bot 和你对话</h4><p>去「员工」看看有哪些 AI 员工，或新建一个会话。</p><div class="empty-actions"><button class="btn-sm primary">新建会话</button></div></div>`;
-    return `<div class="m-list">${mPin("bots")}<div class="m-list-head"><span>Bots</span><span class="sort">按你最近发言</span></div>${rows || empty}</div>`;
+    const zeroFoot = !q && rows && zeroBots.length ? `<div class="m-zero-foot">${ic("bot", "sm")} 还有 ${zeroBots.length} 个 Bot 没有会话</div>` : "";
+    return `<div class="m-list">${mPin("bots")}<div class="m-list-head"><span>Bots</span><span class="sort">按你最近发言</span></div>${rows || empty}${zeroFoot}</div>`;
   }
 
   function mProjectList() {
@@ -2907,14 +2946,7 @@ NAME       ADDRESS                       STATUS   SANDBOXES
       return;
     }
     if (action === "link-session-project") {
-      const s = sessionById(state.linkSessionId);
-      const projectId = state.actionEl?.dataset.project;
-      if (s && projectId && projectById(projectId) && !s.projectIds.includes(projectId)) {
-        s.projectIds.push(projectId);
-      }
-      state.overlay = null;
-      renderApp(); renderMobile(); syncControls();
-      showToast("已关联到 " + (projectById(projectId)?.name || "项目"));
+      attemptLinkSession(state.linkSessionId, state.actionEl?.dataset.project);
       return;
     }
     if (action === "create-project-for-session") {
@@ -3061,7 +3093,6 @@ NAME       ADDRESS                       STATUS   SANDBOXES
       members: [...(draft.members || [])],
       channel: `#acme-new-${state.createdProjectSeq}`,
       boards: [],
-      createdAt: Date.now(),
     };
     PROJECTS.push(record);
     const access = ["read", "read,write", "read,write,delete"].includes(draft.sandboxAccess) ? draft.sandboxAccess : "read,write";
@@ -3072,7 +3103,10 @@ NAME       ADDRESS                       STATUS   SANDBOXES
     });
     if (state.linkSessionAfterCreate) {
       const linked = sessionById(state.linkSessionAfterCreate);
-      if (linked && !linked.projectIds.includes(id)) linked.projectIds.push(id);
+      if (linked) {
+        if (!record.members.includes(linked.botId)) record.members.push(linked.botId);
+        if (!linked.projectIds.includes(id)) linked.projectIds.push(id);
+      }
       state.linkSessionAfterCreate = null;
     }
     return record;
@@ -3132,6 +3166,8 @@ NAME       ADDRESS                       STATUS   SANDBOXES
       state.createVariant = "normal";
       state.createDraft = baseCreateDraft();
       state.linkSessionAfterCreate = opts.linkSession || null;
+      const linked = opts.linkSession ? sessionById(opts.linkSession) : null;
+      if (linked && !state.createDraft.members.includes(linked.botId)) state.createDraft.members.push(linked.botId);
       state.createRequest += 1;
       state.logoDraft = { text: "售后", pattern: "grid", from: "#1f4f7a", to: "#4099ff", angle: 135, fontScale: 1, shape: "rounded" };
     }
@@ -3506,7 +3542,7 @@ NAME       ADDRESS                       STATUS   SANDBOXES
     const grid = document.getElementById("dialogs-grid");
     if (!grid) return;
     grid.innerHTML = `
-      <div class="dialog-card"><span class="tag">SESSION · IRREVERSIBLE</span><div class="confirm"><h3>删除这个会话？</h3><p>对话记录会从列表移除，4 秒内可以在提示里撤销。项目标签与会话中的工具记录也会一起消失。</p><div class="actions"><button class="btn ghost">取消</button><button class="btn danger">删除会话</button></div></div></div>
+      <div class="dialog-card"><span class="tag">SESSION · 4S UNDO</span><div class="confirm"><h3>删除这个会话？</h3><p>对话记录会从列表移除，4 秒内可以在提示里撤销。项目标签与会话中的工具记录也会一起消失。</p><div class="actions"><button class="btn ghost">取消</button><button class="btn danger">删除会话</button></div></div></div>
       <div class="dialog-card"><span class="tag">PROJECT · ASSOCIATIONS ONLY</span><div class="confirm"><h3>删除这个项目？</h3><p>只移除项目分组、成员与 Sandbox 关联；会话、Bot 和 Board 都不会被删除。</p><div class="actions"><button class="btn ghost">取消</button><button class="btn danger">删除项目</button></div></div></div>
       <div class="dialog-card"><span class="tag">MEMBER · FUTURE WORK</span><div class="confirm"><h3>把 客服一号 移出项目？</h3><p>它已有的会话仍留在项目里；之后的新会话不会自动加入，关联始终在会话菜单里显式完成。</p><div class="actions"><button class="btn ghost">取消</button><button class="btn danger">移出项目</button></div></div></div>`;
   }
@@ -3735,12 +3771,7 @@ NAME       ADDRESS                       STATUS   SANDBOXES
   function doAction(action) {
     if (action === "new-session") { showToast("沿用现有新建会话"); return; }
     if (action === "link-session-project") {
-      const s = sessionById(state.linkSessionId);
-      const projectId = state.actionEl?.dataset.project;
-      if (s && projectId && projectById(projectId) && !s.projectIds.includes(projectId)) s.projectIds.push(projectId);
-      state.overlay = null;
-      renderApp(); renderMobile(); syncControls();
-      showToast("已关联到 " + (projectById(projectId)?.name || "项目"));
+      attemptLinkSession(state.linkSessionId, state.actionEl?.dataset.project);
       return;
     }
     if (action === "create-project-for-session") { setOverlay("create", { linkSession: state.linkSessionId }); return; }
@@ -3760,6 +3791,12 @@ NAME       ADDRESS                       STATUS   SANDBOXES
     }
     if (action === "remove-create-member") {
       const botId = state.actionEl?.dataset.bot;
+      const linked = state.linkSessionAfterCreate ? sessionById(state.linkSessionAfterCreate) : null;
+      if (linked && linked.botId === botId) {
+        showToast("这条会话要加入新项目，先保留 " + (botById(botId)?.name || "这个 Bot") + "；取消创建可放弃");
+        announce("关联会话需要保留这个成员");
+        return;
+      }
       state.createDraft.members = (state.createDraft.members || []).filter((x) => x !== botId);
       renderApp();
       announce("已移除成员 " + (botById(botId)?.name || ""));
@@ -4017,6 +4054,12 @@ NAME       ADDRESS                       STATUS   SANDBOXES
       const p = projectById(pending.projectId);
       if (p) p.members = p.members.filter((b) => b !== pending.botId);
     }
+    if (kind === "link-member-session" && pending) {
+      const p = projectById(pending.projectId);
+      const s = sessionById(pending.sessionId);
+      if (p && !p.members.includes(pending.botId)) p.members.push(pending.botId);
+      if (p && s && !s.projectIds.includes(p.id)) s.projectIds.push(p.id);
+    }
     if (kind === "device-remove" && pending) {
       const device = deviceById(pending.id);
       const root = device ? (sandboxesForDevice(device.id).find((s) => s.isDeviceRoot) || deviceRootSandbox(device)) : null;
@@ -4045,6 +4088,7 @@ NAME       ADDRESS                       STATUS   SANDBOXES
       });
       return;
     }
+    if (kind === "link-member-session") { showToast("已加入成员并关联会话（设计样例）"); return; }
     if (kind === "device-remove") { showToast("设备已移除；根 Sandbox 一并清理（设计样例）"); return; }
     showToast(kind === "delete-project" ? "项目已删除；会话、Bot 与 Board 保留（设计样例）" : "已移出项目（设计样例）");
   }
