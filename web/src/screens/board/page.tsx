@@ -752,7 +752,7 @@ function ChannelManageRow(props: { channel: ReturnType<typeof boardStore.channel
         <Badge
           testID={`board-channel-owner-count-${props.channel.path}`}
           variant="secondary"
-          label={`${props.channel.owners.length} 位所有者${inherited() > 0 ? ` · ${inherited()} 位继承` : ""}`}
+          label={`${props.channel.owners.length} 位有效所有者${inherited() > 0 ? ` · ${inherited()} 位继承` : ""}`}
         />
       </View>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
