@@ -1,0 +1,10 @@
+curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.9.0 sh -s --
+cd web && nsh check
+Installing NSH v0.9.0 for linux-x86_64
+Downloading https://github.com/longbridge/nsh/releases/download/v0.9.0/nsh-linux-x86_64.tar.gz
+Verifying checksum
+Extracting nsh-linux-x86_64.tar.gz
+Installing to /home/runner/.nsh
+Installed nsh 0.9.0 (24aaed6) to /home/runner/.nsh
+   Installed nsh-extra v0.9.0
+✓ built the Rust crate nsh-extra (1m 7s)
