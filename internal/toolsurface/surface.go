@@ -48,6 +48,7 @@ const (
 	// fs.capture, without ending the run or starting a command.
 	ActionCheckpoint = "checkpoint"
 	ActionList       = "list"
+	ActionDelete     = "delete"
 	ActionDesc       = "describe"
 	ActionCall       = "call"
 	ActionLs         = "ls"

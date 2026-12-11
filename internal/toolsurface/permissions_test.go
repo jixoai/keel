@@ -14,9 +14,9 @@ func TestPermissionCatalogIsComplete(t *testing.T) {
 		t.Fatal("permission catalog is empty")
 	}
 	// The eleven builtin tools, the five model tools built by mediawiring,
-	// the two super-agent worker tools and the owner administration tool
-	// (product extras).
-	for _, tool := range append(BuiltinNames(), ImageGenerate, VideoGenerate, SpeechTTS, SpeechSTT, DecisionAsk, Report, Ask, Owner) {
+	// the two super-agent worker tools, the owner administration tool and the
+	// sandbox device tool (product extras).
+	for _, tool := range append(BuiltinNames(), ImageGenerate, VideoGenerate, SpeechTTS, SpeechSTT, DecisionAsk, Report, Ask, Owner, Sandbox) {
 		found := false
 		for _, entry := range ToolPermissionManifest() {
 			if entry.Tool == tool {
@@ -75,6 +75,11 @@ func TestRequiredKeyMapping(t *testing.T) {
 		{DecisionAsk, "", access.KeyDecisionAsk},
 		{Report, "", access.KeyTaskWrite},
 		{Ask, "", access.KeyTaskWrite},
+		{Sandbox, ActionList, access.KeySandboxRead},
+		{Sandbox, ActionCreate, access.KeySandboxManage},
+		{Sandbox, ActionUpdate, access.KeySandboxManage},
+		{Sandbox, ActionDelete, access.KeySandboxManage},
+		{Sandbox, ActionRun, access.KeySandboxRun},
 		{Owner, ActionCreateBot, access.KeyAccountPermissionGrant},
 		{Owner, ActionCreateTeam, access.KeyTeamBotManage},
 		{Owner, ActionListBots, access.KeyBotRead},
@@ -155,8 +160,10 @@ func TestBotOperatorHoldsTheWholeToolSurface(t *testing.T) {
 		// The owner administration tool is not part of the operator preset: it
 		// mints permission subjects and therefore needs tenant-admin-level
 		// account.permission.grant. TestOwnerToolBelongsToTenantAdmin pins the
-		// right preset instead.
-		if entry.Tool == Owner {
+		// right preset instead. The sandbox tool is the same: mapping host
+		// directories is an explicit tenant-admin grant, never an operator
+		// default (change keel-sandbox).
+		if entry.Tool == Owner || entry.Tool == Sandbox {
 			continue
 		}
 		if !held[entry.Key] {
@@ -180,6 +187,28 @@ func TestOwnerToolBelongsToTenantAdmin(t *testing.T) {
 		}
 		if !held[entry.Key] {
 			t.Fatalf("tenant-admin does not hold %q (owner action %q)", entry.Key, entry.Action)
+		}
+	}
+}
+
+// TestSandboxToolBelongsToTenantAdmin pins the sandbox tool to the administrator
+// preset: mapping host directories and running commands against them is a
+// deliberate grant, not an operator default.
+func TestSandboxToolBelongsToTenantAdmin(t *testing.T) {
+	preset, ok := access.LookupBuiltinGroup("tenant-admin")
+	if !ok {
+		t.Fatal("tenant-admin preset missing")
+	}
+	held := make(map[string]bool, len(preset.Grants))
+	for _, grant := range preset.Grants {
+		held[grant.Key] = true
+	}
+	for _, entry := range ToolPermissionManifest() {
+		if entry.Tool != Sandbox {
+			continue
+		}
+		if !held[entry.Key] {
+			t.Fatalf("tenant-admin does not hold %q (sandbox action %q)", entry.Key, entry.Action)
 		}
 	}
 }

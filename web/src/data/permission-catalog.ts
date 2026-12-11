@@ -111,6 +111,13 @@ export const CAPABILITIES: CapabilitySpec[] = [
   spec("shell.exec", "执行命令", "high"),
   spec("task.read", "查看任务", "normal"),
   spec("task.write", "写任务", "normal"),
+  // Sandbox (change keel-sandbox): a tenant-scoped external device view. Read
+  // lists definitions, manage maps host directories and edits rules, run
+  // executes inside the device. All three are tenant-level until reference
+  // passing adds per-sandbox relations.
+  spec("sandbox.read", "查看沙盒", "normal", TENANT_SCOPES),
+  spec("sandbox.manage", "管理沙盒", "high", TENANT_SCOPES),
+  spec("sandbox.run", "在沙盒内执行", "high", TENANT_SCOPES),
   // The board (keel-board-v1): the one task face. `board.manage` opens sync
   // and automation; it is a tenant-scoped management key.
   spec("board.read", "查看任务面", "normal"),
