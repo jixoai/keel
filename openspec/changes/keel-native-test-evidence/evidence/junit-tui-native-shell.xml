@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nsh test" tests="2" failures="0" errors="0" skipped="1" time="1.086">
+  <testsuite name="src/screens/native-shell.test.tsx" tests="2" failures="0" errors="0" skipped="1" time="0.904">
+    <testcase classname="src/screens/native-shell.test.tsx" name="native-only（KEEL_AGENT_URL + --target macos） › 原生壳冒烟：启动契约命中，自动以本机管理员进入且无退出控件" time="0.000">
+      <skipped/>
+    </testcase>
+    <testcase classname="src/screens/native-shell.test.tsx" name="Web 回退（TUI/headless 非原生宿主） › 保持登录门，不渲染设置卡" time="0.904"/>
+  </testsuite>
+</testsuites>

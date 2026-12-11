@@ -1,0 +1,5 @@
+$ cd web && nsh check
+exit=0
+
+$ openspec validate keel-native-test-evidence --strict
+Change 'keel-native-test-evidence' is valid

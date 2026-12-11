@@ -104,3 +104,36 @@ bridge fetch、实时语音 WebSocket 握手）无法加 header：客户端先�
   重连、搜索、删除确认…）。
 - `web/qa/tui/*.png|txt`：6 个 TUI 终端状态（cell dump 渲染）。
 - `web/qa/tui-test.log`：TUI 测试 5/5。
+
+## 8. Native 证据与测试目标
+
+`native-shell.test.tsx` 与 `native-settings.test.tsx` 断言的是**打包原生壳**的行为：
+启动契约命中、store 自动 claim 本机管理员会话、没有登录门/退出控件、设置页显示本机
+管理员卡。它们只在真实 AppKit 宿主 + launcher 环境变量下执行；TUI/headless 没有 native
+信号，runner 把 native 套件显示为 `skipped`（不是 `✓ ... (0ms)`）。
+
+```bash
+cd web
+
+# TUI：native 套件 skipped，仅 Web 回退用例执行
+nsh test --target tui src/screens/native-shell.test.tsx
+nsh test --target tui src/screens/native-settings.test.tsx
+
+# Native：两个文件分别执行（nsh test 一次只接受一个 PATH）
+KEEL_AGENT_URL=http://127.0.0.1:13750 nsh test --target macos src/screens/native-shell.test.tsx
+KEEL_AGENT_URL=http://127.0.0.1:13750 nsh test --target macos src/screens/native-settings.test.tsx
+```
+
+- `native-shell.test.tsx`：启动契约判定为 native → store 自动 claim 本地管理员会话，
+  不渲染登录门/退出控件。TUI 下只验证 Web 回退（登录门在、设置卡不在），用例名写明
+  「Web 回退」，不声称 native 覆盖。
+- `native-settings.test.tsx`：完整 `SettingsScreen` 在 native 壳里的「通用 › 当前账号」
+  卡，无 `退出 / 切换账号`；该用例同时把截图写到
+  `openspec/changes/archive/2026-12-11-keel-native-admin/evidence/native-settings-after.png`。
+- `store.local-admin.test.ts` / `auth-gate.test.tsx`：claim 500 / 网络错误落到 native
+  重试面，不回退密码登录、不无限重试，服务恢复后重试可进入。它们是 TUI 用例，用 test
+  seam 显式播放 native 启动，不依赖 macOS 宿主。
+
+**CI 不运行这些 native 测试**：`.github/workflows/ci.yml` 只有 `nsh check` 与 Go 测试，
+没有 `nsh test` 步骤（跟踪 issue #199；本轮不改 workflow）。因此 TUI 绿色或 CI 绿色都
+不能当作 native 验收；native 证据必须来自上面 `--target macos` 的原始输出。

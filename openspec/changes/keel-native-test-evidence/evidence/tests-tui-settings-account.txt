@@ -1,0 +1,5 @@
+$ nsh test --target tui src/screens/settings-account.test.tsx
+✓ src/screens/settings-account.test.tsx › 原生壳：账号卡只标注本机管理员，不出现退出/切换账号 (703ms)
+✓ src/screens/settings-account.test.tsx › Web 本机部署：账号卡保留退出 / 切换账号 (645ms)
+✓ src/screens/settings-account.test.tsx › Web 远程部署：账号卡保留退出登录 (767ms)
+✓ 3 tests: 3 passed, 0 failed (2.2s)

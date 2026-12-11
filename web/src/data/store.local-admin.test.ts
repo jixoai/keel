@@ -47,6 +47,7 @@ let claimCalls = 0;
 let loginCalls = 0;
 let logoutCalls = 0;
 let claimHeader: string | null = null;
+let claimFail: "http-500" | "network" | null = null;
 let logoutFail = false;
 let logoutLostResponse = false;
 
@@ -63,6 +64,11 @@ const fetchImpl: FetchLike = async (input, init) => {
         raw instanceof Headers
           ? raw.get("X-Keel-Local-Session")
           : ((raw as Record<string, string> | undefined)?.["X-Keel-Local-Session"] ?? null);
+      // The native claim's failure paths (issue #198): the server answers 500,
+      // or the request never gets an answer. Both must land on the native
+      // retry face, not the credential form.
+      if (claimFail === "http-500") return json(500, { error: "internal_error" });
+      if (claimFail === "network") throw new TypeError("network connection lost");
       sessionDoc = claimedSession();
       return json(200, claimedSession());
     }
@@ -108,6 +114,7 @@ const prepare = (doc: Record<string, unknown>, whoami: Record<string, unknown>, 
   loginCalls = 0;
   logoutCalls = 0;
   claimHeader = null;
+  claimFail = null;
   logoutFail = false;
   logoutLostResponse = false;
   store.useHTTPForTest(new KeelHttp("", fetchImpl));
@@ -323,6 +330,58 @@ test("原生壳：旧的退出待确认标记被忽略，不调用 logout 且仍
   expect(store.auth()).toBe("ok");
   expect(store.localAdmin()).toBe(true);
   expect(store.localLogoutPending()).toBe(false);
+});
+
+test("原生壳：claim 500 落到 native 重试面，不回退密码登录", async () => {
+  prepare(switchedSession(), localAdminWhoami(), true);
+  claimFail = "http-500";
+
+  await store.reconnect();
+
+  // A failed claim is not a lost identity and not a reason to show a form:
+  // the launch is still native, so the native gate owns the retry.
+  expect(store.nativeShell()).toBe(true);
+  expect(store.auth()).toBe("required");
+  expect(store.authError()).toContain("无法以本机管理员进入");
+  expect(store.authError()).toContain("请重试");
+  expect(store.identity()).toBe(null);
+  expect(store.localAdmin()).toBe(false);
+  expect(can("app.read")).toBe(false);
+  expect(claimCalls).toBe(1);
+  expect(loginCalls).toBe(0);
+
+  // The failed probe does not start a retry loop: the retry face's button is
+  // the only retry, so another claim does not appear on its own.
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(claimCalls).toBe(1);
+
+  // The reader retries (`NativeAdminGate`'s 重试 calls reconnect) after the
+  // server recovers; the claim runs once more and enters without a credential
+  // exchange.
+  claimFail = null;
+  await store.reconnect();
+  expect(claimCalls).toBe(2);
+  expect(loginCalls).toBe(0);
+  expect(store.auth()).toBe("ok");
+  expect(store.localAdmin()).toBe(true);
+  expect(store.identity()?.username).toBe("local-admin");
+  expect(store.authError()).toBe(null);
+});
+
+test("原生壳：claim 网络错误同样落到重试面，身份不发明", async () => {
+  prepare(switchedSession(), localAdminWhoami(), true);
+  claimFail = "network";
+
+  await store.reconnect();
+
+  expect(store.nativeShell()).toBe(true);
+  expect(store.auth()).toBe("required");
+  expect(store.authError()).toContain("无法以本机管理员进入");
+  expect(store.authError()).toContain("network connection lost");
+  expect(store.identity()).toBe(null);
+  expect(store.localAdmin()).toBe(false);
+  expect(claimCalls).toBe(1);
+  expect(loginCalls).toBe(0);
 });
 
 test("Web（非原生）：无会话启动停在登录门，不自动 claim", async () => {
