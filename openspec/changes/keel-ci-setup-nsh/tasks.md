@@ -17,7 +17,7 @@
 - [x] 1.4 `continue-on-error` 已不在 `release.yml`：`git grep -n "continue-on-error" origin/main -- .github`
       无命中，且 `web-client` 步注释写明 v0.2.0 因此漏发 zip。验证：同上命令 + 读该步注释。
 - [x] 1.5 官方 action 的输入/输出与实现核对（`native-shell/setup-nsh@v1` 的 `action.yml`、
-      `scripts/resolve.sh`、`scripts/install.sh`）：`version` 接受
+      上游的 `scripts/resolve.sh`、`scripts/install.sh`）：`version` 接受
       `stable|nightly|partial|exact`；`v0.9.0` 这种 exact 形式**零网络解析**；
       下载用 `--retry 5 --retry-delay 2 --retry-connrefused --connect-timeout 15` 并校验
       `.sha256`；`components` 非空时把 `c:<components>` 拼进缓存键，命中缓存则跳过
