@@ -1,0 +1,31 @@
+# run 48756587347 — PR #182, head 8e080c34, event pull_request, conclusion success
+# Source: gh run view 48756587347 --log (test job)
+# Jobs: test / test-windows / citations / image success; chaos-nightly skipped.
+
+test | Download action repository 'native-shell/setup-nsh@v1' (SHA:1c198b17b9d7af36855917cf8c1934652c70e54c)
+test | with:
+test |   version: v0.9.0
+test |   cache: true
+test |   token: ***
+test | env:
+test |   NSH_INPUT_VERSION: v0.9.0
+test |   NSH_INPUT_COMPONENTS: 
+test |   NSH_ACTION_REF: v1
+test | Resolved NSH v0.9.0 (stable, linux-x86_64, cachekey=v0.9.0)
+test | ##[start-action display=Cache NSH distribution;id=nsh.cache]
+test |   path: /opt/hostedtoolcache/nsh/v0.9.0/linux-x86_64
+test |   key: setup-nsh-linux-x86_64@v0.9.0@base
+test | Cache hit for: setup-nsh-linux-x86_64@v0.9.0@base
+test | Cache restored successfully
+test | Cache restored from key: setup-nsh-linux-x86_64@v0.9.0@base
+test | ##[end-action id=nsh.cache;outcome=success;conclusion=success;duration_ms=2335]
+test | ##[start-action display=Install NSH;id=nsh.install-unix]
+test |   NSH_CACHE_HIT: true
+test | Using cached NSH at /opt/hostedtoolcache/nsh/v0.9.0/linux-x86_64
+test | nsh 0.9.0 (24aaed6)
+test | ##[end-action id=nsh.install-unix;outcome=success;conclusion=success;duration_ms=91]
+test | generate NSH typings | echo "setup-nsh resolved: nsh 0.9.0 (24aaed6)"
+test | generate NSH typings | test "0.9.0" = "0.9.0"
+test | generate NSH typings | setup-nsh resolved: nsh 0.9.0 (24aaed6)
+test | Post Run native-shell/setup-nsh@v1
+test | Cache hit occurred on the primary key setup-nsh-linux-x86_64@v0.9.0@base, not saving cache.

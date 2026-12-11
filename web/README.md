@@ -319,3 +319,9 @@ node scripts/ui-alignment.mjs --web web
 - 附件不在冻结的 `SurfaceCommands.send` / `InputView` 中；客户端以 `attachments` 扩展字段发送，
   并在 UI 侧按 requestId 索引展示。若核心/协议定形，改 `HttpCommands.sendWithAttachments` 一处即可。
 - `/v1/sessions` 与 `/v1/capabilities` 之外的扩展面（plugins/triggers）本期 UI 未消费。
+
+## 本地打包提示
+
+`scripts/package-native.sh` 与 `scripts/package-native-windows.sh` 只从 `PATH` 找 `nsh`
+（不再 prepend `$HOME/.nsh/bin`）。本机新装 nsh 后，按安装器提示把 nsh 的 `bin` 目录加入
+`PATH`，或重开 shell 让 profile 生效；否则脚本会在 `command -v nsh` 处失败。

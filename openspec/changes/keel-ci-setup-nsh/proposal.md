@@ -73,8 +73,12 @@
 
 - 能力：`openspec/specs/ci/spec.md`（下个 change 归档时并入）。
 - 代码（由 #182 承载，本 change 不落实现）：`.github/workflows/ci.yml`（1 处）、
-  `.github/workflows/release.yml`（2 处）、`web/README.md`（1 行）。
-- 不改：`cmd/keel/**`、`internal/**`、`scripts/package-*.sh`、`web/nsh.json`、`web/nsh.lock`、
+  `.github/workflows/release.yml`（2 处）、`web/README.md`（1 行），以及
+  `scripts/package-native.sh` / `scripts/package-native-windows.sh` 各一处——删除 stale 的
+  `$HOME/.nsh/bin` PATH prepend，改为只从 `PATH` 找 `nsh`。
+- `#216` 回填另删除 `scripts/keel-storage-e2e/run.sh` 中同样的 `$HOME/.nsh/bin` prepend
+  （非 CI 安装点；本地仍要求 `nsh` 在 `PATH`）。
+- 不改：`cmd/keel/**`、`internal/**`、`scripts/package-web.sh`、`web/nsh.json`、`web/nsh.lock`、
   `conformance.yml`、`site.yml`。
 - 使用点清单（`main` @ `7384f929` 实测）：`ci.yml` 1 处 + `release.yml` 2 处，
   `conformance.yml` / `site.yml` 无 NSH 安装。

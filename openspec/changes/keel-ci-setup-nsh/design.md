@@ -28,7 +28,7 @@ nightly 与 exact 之间重新选择，只需把现状固化成契约。
   写成可验收要求，避免下一批改动漂回 `curl | sh` 或 nightly。
 - 用已验证的失败模式（连接被重置 / TLS 中断）说明为什么 action 的 retry 是行为要求，
   而不是风格偏好。缓存是 action 的内建行为（`cache: true`），本 change 不为其单设 MUST；
-  跨 run 命中仍是未验证项（见 Risks）。
+  跨 run 命中已由 #182 的 run `48756587347` 观测到（见 D5）。
 
 **Non-Goals**
 
@@ -62,12 +62,13 @@ nightly 与 exact 之间重新选择，只需把现状固化成契约。
 上游的发布节奏；而 native 缓存键已含 `0.9.0`，`stable` 一旦解析到 0.10 就会出现
 「缓存键说 0.9.0、实际装 0.10」的错配。
 
-**为什么不是「`v1` 也行」**：action 的 `v1` / `v1.0.0` / `main` 目前指向同一 commit
-`1c198b17b9d7af36855917cf8c1934652c70e54c`（已用 API 核对）。`@v1` 是可变 major tag，
-与本仓其它 action（`actions/checkout@v7.0.1`、`docker/setup-buildx-action@v4.4.1`）的
-精确 pin 惯例不一致。本 change 的要求只约束 **NSH 版本**，不约束 action ref；ref 是否
-钉到 `v1.0.0` / commit SHA 留作 Open Question，因为改成两者都不会改变本 change 的
-任何 scenario。
+**action ref 已定为 A（`@v1`）**：action 的 `v1` / `v1.0.0` / `main` 目前指向同一 commit
+`1c198b17b9d7af36855917cf8c1934652c70e54c`（已用 API 核对）。本仓 pin 风格并不统一
+（`actions/checkout@v7.0.1`、`docker/setup-buildx-action@v4.4.1` 是精确 patch，
+`actions/cache@v4`、`upload/download-artifact@v4` 是 major-only），所以 A/B/C 是威胁模型
+选择而不是惯例违规。Owner 在 #183 选定 **A：保持 `@v1`**，跟随上游安全修复；版本正确性
+由 CI 的 `test "${{ steps.nsh.outputs.version }}" = "0.9.0"` 精确断言兜底，major tag
+移动不会静默换掉运行时版本。本 change 的要求仍只约束 **NSH 版本**，不约束 action ref。
 
 ### D2（降级为 Future work）：`components: web` 不在本 change 的契约内
 
@@ -119,13 +120,18 @@ release 不是「少一个附件」，而是「二进制不完整」；v0.2.0 �
 
 `setup-nsh` 默认 `cache: true`，把整个分布缓存在
 `$RUNNER_TOOL_CACHE/nsh/<cachekey>/<platform>` 下。本 change **不**写「MUST hit cache」这类
-requirement：没有任何一次跨 run 的 Actions cache 命中被观测到。唯一真跑 `setup-nsh` 的 CI
-run 是 #182（`Cache not found`，post-job 因并发 `Failed to save`）；本 change 的 run 只改
-文档，`test` job 仍执行旧的 `curl | sh`，根本没有 `setup-nsh` 步骤，因此既不是 hit 也不是
-miss 的证据。第 3 节本地演练的第二次 `local-hit=true` 命中的是本地 toolcache，同样不是
-Actions cache。把它写成 MUST 会得到一条无法验收的要求；写成「MUST 配置 cache」也只是重复
-action 的默认值。所以 spec 只要求「用官方 action」，缓存的收益作为预期行为记录在这里，命中
-与否列入未验证。
+requirement：命中取决于 runner 的 cache 状态，不是可稳定验收的行为；写成「MUST 配置
+cache」也只是重复 action 的默认值。所以 spec 只要求「用官方 action」，缓存收益作为观测到的
+行为记录在这里。
+
+跨 run 命中已有实证：#182 的后续 run `48756587347`（`pull_request`，head `8e080c34`）的
+`test` job 日志为 `Cache hit for: setup-nsh-linux-x86_64@v0.9.0@base`、
+`Cache restored from key: setup-nsh-linux-x86_64@v0.9.0@base`、`NSH_CACHE_HIT: true`、
+`Using cached NSH at /opt/hostedtoolcache/nsh/v0.9.0/linux-x86_64`，post-job 为
+`Cache hit occurred on the primary key …, not saving cache.`；同一 run 的
+`generate NSH typings` 仍执行 `test "0.9.0" = "0.9.0"`（setup-nsh 的 `version` 输出）。
+更早的 run `48740792010`（head `8d0127e6`）是 cold `Cache not found` → download。两条
+合起来覆盖 miss 与 hit 路径。
 
 ## Risks / Trade-offs
 
@@ -153,9 +159,8 @@ action 的默认值。所以 spec 只要求「用官方 action」，缓存的收
 无。这是 CI 内务，无数据、无 schema、无对外接口；本 change 本身不落 workflow 改动
 （实现归 #182），回滚 = 撤销对应 workflow 提交或本 change 的文档。
 
-## Open Questions
+## Resolved Questions
 
-- action 的 ref（`@v1`）是否该钉到 `v1.0.0` 或 commit SHA
-  `1c198b17b9d7af36855917cf8c1934652c70e54c`，以匹配本仓「action 精确 pin」的既有惯例？
-  本 change 的 requirement 只写「官方 setup-nsh action（ref 另行 pin）」，所以换 ref 不需要
-  改 spec；这条可在后续维护 change 或 dependabot 里处理。
+- action ref：Owner 在 #183 选择 **A（`@v1`）**；`v1`/`v1.0.0`/`main` 当时同指向 commit
+  `1c198b17b9d7af36855917cf8c1934652c70e54c`。供应链风险（major tag 可被上游移动）保留在
+  Risks；运行时版本由 CI 的 `0.9.0` 精确断言保证。无其它 open question。
