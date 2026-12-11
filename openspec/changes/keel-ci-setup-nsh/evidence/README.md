@@ -83,6 +83,26 @@ nsh 0.9.0 (24aaed6)
 PATH 由 action 写），**不**等于 runner 上的 linux-x86_64 真跑，也**不**证明之后
 `nsh package --target web` 会成功（本机缺 rustc，见第 4 节）。
 
+## 3b. 本 PR（#184）自己的 CI 运行（纯文档改动）
+
+run `48747570479`（`workflow_dispatch`，head `ea3d4136`）：
+
+| job | 结论 |
+|---|---|
+| `citations` | success |
+| `test` | **success** |
+| `test-windows` | success |
+| `chaos-nightly` | success（dispatch 会跑这个 10 分钟 SIGKILL soak） |
+| `image` | 排队/后续完成（docker build，与文档改动无关） |
+
+`test` job 内部步子全部 success，包括 `install NSH and generate typings`。
+
+**必须说清这条 run 证明了什么、没证明什么**：本 PR 不改 `.github/`（
+`git diff --name-only origin/main...HEAD -- .github` 为空），所以这一步跑的是 main 上
+**未改的** `curl -fsSL https://nsh.dev/install.sh | ...`。它证明的是「纯文档改动不破坏
+既有门禁」，**不是** setup-nsh 的证据。setup-nsh 的真实运行证据只有第 2 节的 #182 与
+第 3 节的本地演练。
+
 ## 4. 明确未验证（不得声称已验证）
 
 | 项 | 原因 |

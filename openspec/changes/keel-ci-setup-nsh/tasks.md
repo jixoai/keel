@@ -72,10 +72,13 @@
 - [x] 4.3 v0.15.0 release 已发布（说明当前 release 链路健康，可作为「改 CI 后仍需一次
       真 tag 才能证明 release leg」的对照）：`gh release view v0.15.0`，2026-12-11T08:26:29Z，
       7 个资产（5 个平台 tar/zip + `keel-web-0.15.0.zip` + `SHA256SUMS.txt`）。
-- [x] 4.4 本分支（**无 workflow 改动**）的 `workflow_dispatch` 真跑作用有限，须如实标注：
-      它跑的是 main 上**未改**的 `ci.yml`，即旧 `curl | sh` 路径，因此**不是** setup-nsh 的证据；
-      它证明的是「本 change 是纯文档改动，既有 CI 仍绿、不破坏任何门」。真实 setup-nsh 运行
-      证据只有 4.1/4.2 的 #182 与第 3 节的本地演练。
+- [x] 4.4 本分支（**无 workflow 改动**）的 `workflow_dispatch` 真跑：run `48747570479`
+      （head `ea3d4136`）。`citations` / `test` / `test-windows` / `chaos-nightly` 全 success；
+      `test` 内步子全 success（含 `install NSH and generate typings`）。
+      **作用有限、须如实标注**：本 change 不改 `.github/`，所以该步跑的是 main 上未改的
+      `curl | sh`；它证明「纯文档改动不破坏既有门」，**不是** setup-nsh 的证据。
+      setup-nsh 的真实证据只有 4.1/4.2 的 #182 与 `evidence/README.md` 第 3 节的本地演练。
+      验证：`gh run view 48747570479 --json jobs`。
 - [ ] 4.5 `release.yml` 的 `native-macos` / `web-client` leg 尚未真跑（只能由 `v*` tag 触发，
       dispatch 也会真发布）。**明确记为未验证**，不得声称已验证。
 - [ ] 4.6 macOS / Windows runner 上的 action 分支未验证（CI 只覆盖 linux-x86_64）。
