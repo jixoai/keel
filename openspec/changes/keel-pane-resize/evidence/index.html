@@ -28,8 +28,8 @@ figcaption { padding:8px 10px; color:var(--muted); font-size:12px; }
 <body>
 <main>
 <h1>keel-pane-resize · 三栏布局 resize（#147）</h1>
-<p>Change <code>keel-pane-resize</code> · before <code>7384f929</code> · after <code>6a57d0ef</code> · captured head <code>6a57d0ef1d194d1a6f3cdc2ee61463d242805a7f</code></p>
-<div class="banner"><strong>PASS</strong> — 5 视口 × 2 阶段；交互 18 步；同页 trip 5 步；TUI 已跑；UNCOVERED=0</div>
+<p>Change <code>keel-pane-resize</code> · before <code>a1351f25</code> · after <code>6129e8ec</code> · captured head <code>6129e8ecc1f3a24cd0901da131d113df1a043f09</code></p>
+<div class="banner"><strong>PASS</strong> — 5 视口 × 2 阶段；交互 22 步；同页 trip 5 步；TUI 已跑；UNCOVERED=0</div>
 <h2>断点几何（before / after 箱体，断言）</h2>
 <p>1025 是 1024 边界的见证视口：右栏从 1025 起成栏（<1280 时左栏是 60px 紧凑栏），1024 隐藏右栏；1280 全开。</p>
 <table><thead><tr><th>viewport</th><th>before 箱体</th><th>after 箱体</th><th>断言</th></tr></thead><tbody>
@@ -73,8 +73,12 @@ figcaption { padding:8px 10px; color:var(--muted); font-size:12px; }
 <tr class="pass"><td>390x844 断点几何</td><td><code>{&quot;boxes&quot;:{&quot;books-shell&quot;:{&quot;x&quot;:0,&quot;y&quot;:48,&quot;w&quot;:390,&quot;h&quot;:796},&quot;books-panes&quot;:null,&quot;books-rail&quot;:null,&quot;workspace-shell&quot;:{&quot;x&quot;:0,&quot;y&quot;:48,&quot;w&quot;:390,&quot;h&quot;:740},&quot;workspace-sidebar&quot;:null,&quot;workspace-main&quot;:null,&quot;workspace-side-pane&quot;:null,&quot;conversation-panel&quot;:{&quot;x&quot;:0,&quot;y&quot;:96,&quot;w&quot;:390,&quot;h&quot;:692},&quot;composer-dock&quot;:{&quot;x&quot;:0,&quot;y&quot;:691,&quot;w&quot;:390,&quot;h&quot;:97},&quot;books-tabbar&quot;:{&quot;x&quot;:0,&quot;y&quot;:788,&quot;w&quot;:390,&quot;h&quot;:56}},&quot;grips&quot;:[],&quot;bandCount&quot;:0,&quot;overflow&quot;:{&quot;inner&quot;:390,&quot;doc&quot;:390}}</code></td><td>PASS</td></tr>
 <tr class="pass"><td>chapter rail drag (+40px): the pane width, aria and storage follow</td><td><code>{&quot;before&quot;:208,&quot;after&quot;:248,&quot;aria&quot;:{&quot;label&quot;:&quot;调整左侧导航宽度&quot;,&quot;now&quot;:248,&quot;min&quot;:168,&quot;max&quot;:320,&quot;testID&quot;:&quot;pane-grip-0&quot;,&quot;centerCovered&quot;:false},&quot;stored&quot;:&quot;248&quot;}</code></td><td>PASS</td></tr>
 <tr class="pass"><td>a reload restores the chapter rail width (and aria agrees)</td><td><code>{&quot;width&quot;:248,&quot;aria&quot;:{&quot;label&quot;:&quot;调整左侧导航宽度&quot;,&quot;now&quot;:248,&quot;min&quot;:168,&quot;max&quot;:320,&quot;testID&quot;:&quot;pane-grip-0&quot;,&quot;centerCovered&quot;:false}}</code></td><td>PASS</td></tr>
+<tr class="pass"><td>chapter rail grip center double click resets to 208</td><td><code>{&quot;width&quot;:208,&quot;aria&quot;:{&quot;label&quot;:&quot;调整左侧导航宽度&quot;,&quot;now&quot;:208,&quot;min&quot;:168,&quot;max&quot;:320,&quot;testID&quot;:&quot;pane-grip-0&quot;,&quot;centerCovered&quot;:false},&quot;stored&quot;:&quot;208&quot;}</code></td><td>PASS</td></tr>
 <tr class="pass"><td>the rail opens at its 45% share (drawing equals aria)</td><td><code>{&quot;rail&quot;:482,&quot;aria&quot;:{&quot;label&quot;:&quot;调整右侧扩展栏宽度&quot;,&quot;now&quot;:482,&quot;min&quot;:240,&quot;max&quot;:485,&quot;testID&quot;:&quot;pane-grip-1&quot;,&quot;centerCovered&quot;:false},&quot;bandCount&quot;:3}</code></td><td>PASS</td></tr>
 <tr class="pass"><td>rail drag (−80px drawn width): the pane, aria and storage follow</td><td><code>{&quot;rail&quot;:402,&quot;aria&quot;:{&quot;label&quot;:&quot;调整右侧扩展栏宽度&quot;,&quot;now&quot;:402,&quot;min&quot;:240,&quot;max&quot;:485,&quot;testID&quot;:&quot;pane-grip-1&quot;,&quot;centerCovered&quot;:false},&quot;stored&quot;:&quot;402&quot;}</code></td><td>PASS</td></tr>
+<tr class="pass"><td>session list drag (+40px): the pane width, aria and storage follow</td><td><code>{&quot;before&quot;:264,&quot;after&quot;:304,&quot;aria&quot;:{&quot;label&quot;:&quot;调整二级导航宽度&quot;,&quot;now&quot;:304,&quot;min&quot;:264,&quot;max&quot;:400,&quot;testID&quot;:&quot;pane-grip-0&quot;,&quot;centerCovered&quot;:false},&quot;stored&quot;:&quot;304&quot;}</code></td><td>PASS</td></tr>
+<tr class="pass"><td>a reload restores the session list width (and aria agrees)</td><td><code>{&quot;width&quot;:304,&quot;aria&quot;:{&quot;label&quot;:&quot;调整二级导航宽度&quot;,&quot;now&quot;:304,&quot;min&quot;:264,&quot;max&quot;:400,&quot;testID&quot;:&quot;pane-grip-0&quot;,&quot;centerCovered&quot;:false}}</code></td><td>PASS</td></tr>
+<tr class="pass"><td>session list grip center double click resets to 264</td><td><code>{&quot;width&quot;:264,&quot;aria&quot;:{&quot;label&quot;:&quot;调整二级导航宽度&quot;,&quot;now&quot;:264,&quot;min&quot;:264,&quot;max&quot;:400,&quot;testID&quot;:&quot;pane-grip-0&quot;,&quot;centerCovered&quot;:false},&quot;stored&quot;:&quot;264&quot;}</code></td><td>PASS</td></tr>
 <tr class="pass"><td>chapter rail ArrowRight</td><td><code>{&quot;width&quot;:224,&quot;aria&quot;:{&quot;label&quot;:&quot;调整左侧导航宽度&quot;,&quot;now&quot;:224,&quot;min&quot;:168,&quot;max&quot;:320,&quot;testID&quot;:&quot;pane-grip-0&quot;,&quot;centerCovered&quot;:false}}</code></td><td>PASS</td></tr>
 <tr class="pass"><td>chapter rail Shift+ArrowRight</td><td><code>{&quot;width&quot;:288,&quot;aria&quot;:{&quot;label&quot;:&quot;调整左侧导航宽度&quot;,&quot;now&quot;:288,&quot;min&quot;:168,&quot;max&quot;:320,&quot;testID&quot;:&quot;pane-grip-0&quot;,&quot;centerCovered&quot;:false}}</code></td><td>PASS</td></tr>
 <tr class="pass"><td>chapter rail Alt+ArrowLeft</td><td><code>{&quot;width&quot;:284,&quot;aria&quot;:{&quot;label&quot;:&quot;调整左侧导航宽度&quot;,&quot;now&quot;:284,&quot;min&quot;:168,&quot;max&quot;:320,&quot;testID&quot;:&quot;pane-grip-0&quot;,&quot;centerCovered&quot;:false}}</code></td><td>PASS</td></tr>
@@ -92,7 +96,7 @@ figcaption { padding:8px 10px; color:var(--muted); font-size:12px; }
 </tbody></table>
 <h2>长会话 TUI 守门（after 源码，报告内记录）</h2>
 <table><thead><tr><th>命令</th><th>结果</th><th>断言</th></tr></thead><tbody>
-<tr class="pass"><td><code>nsh test --target tui src/screens/conversation.tui.test.tsx</code></td><td><code>3 tests: 3 passed, 0 failed (7.1s)</code> · 7624ms</td><td>PASS</td></tr>
+<tr class="pass"><td><code>nsh test --target tui src/screens/conversation.tui.test.tsx</code></td><td><code>3 tests: 3 passed, 0 failed (5.1s)</code> · 5444ms</td><td>PASS</td></tr>
 </tbody></table>
 <h2>1280 / 1025 / 1024 / 768 / 390 · before → after</h2>
 <div class="pair"><figure><img src="before/1280x900.png" alt="before 1280x900" loading="lazy" /><figcaption>before · 1280x900</figcaption></figure><figure><img src="after/1280x900.png" alt="after 1280x900" loading="lazy" /><figcaption>after · 1280x900</figcaption></figure></div>
@@ -102,7 +106,10 @@ figcaption { padding:8px 10px; color:var(--muted); font-size:12px; }
 <div class="pair"><figure><img src="before/390x844.png" alt="before 390x844" loading="lazy" /><figcaption>before · 390x844</figcaption></figure><figure><img src="after/390x844.png" alt="after 390x844" loading="lazy" /><figcaption>after · 390x844</figcaption></figure></div>
 <h2>交互截图（after）</h2>
 <div class="shots"><figure><img src="after/drag-left.png" alt="chapter rail drag (+40px): the pane width, aria and storage follow" loading="lazy" /><figcaption>chapter rail drag (+40px): the pane width, aria and storage follow</figcaption></figure>
+<figure><img src="after/reset-left.png" alt="chapter rail grip center double click resets to 208" loading="lazy" /><figcaption>chapter rail grip center double click resets to 208</figcaption></figure>
 <figure><img src="after/drag-rail.png" alt="rail drag (−80px drawn width): the pane, aria and storage follow" loading="lazy" /><figcaption>rail drag (−80px drawn width): the pane, aria and storage follow</figcaption></figure>
+<figure><img src="after/drag-session.png" alt="session list drag (+40px): the pane width, aria and storage follow" loading="lazy" /><figcaption>session list drag (+40px): the pane width, aria and storage follow</figcaption></figure>
+<figure><img src="after/reset-session.png" alt="session list grip center double click resets to 264" loading="lazy" /><figcaption>session list grip center double click resets to 264</figcaption></figure>
 <figure><img src="after/keyboard-left.png" alt="chapter rail Home" loading="lazy" /><figcaption>chapter rail Home</figcaption></figure>
 <figure><img src="after/reset-rail.png" alt="rail grip center double click resets to 45%" loading="lazy" /><figcaption>rail grip center double click resets to 45%</figcaption></figure>
 <figure><img src="after/home-search.png" alt="Home after the rail closed: the rail grip is gone and no pane resizes" loading="lazy" /><figcaption>Home after the rail closed: the rail grip is gone and no pane resizes</figcaption></figure>

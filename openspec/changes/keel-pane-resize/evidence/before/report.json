@@ -2,10 +2,10 @@
   "change": "keel-pane-resize",
   "issue": 147,
   "phase": "before",
-  "generatedAt": "2026-12-11T14:02:26.126Z",
+  "generatedAt": "2026-12-11T15:23:34.106Z",
   "dist": "/tmp/keel-pane-resize/before/Keel",
-  "revision": "7384f929",
-  "head": "35c27edb93c97554fadb80ff6bbc8fde85b94d8e",
+  "revision": "a1351f25",
+  "head": "b556e0326003602fec052fd1ac6b3b46081a5518",
   "dirty": false,
   "viewports": [
     {
