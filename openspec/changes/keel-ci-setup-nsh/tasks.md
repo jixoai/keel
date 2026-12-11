@@ -94,7 +94,8 @@
   工作流 id 443228775）**不在 `main`**，只在他人分支 `chore/win-preview-artifact`，
   且仍用 `curl | sh` + `NSH_VERSION=v0.8.1`。属他人工作，未改动；建议由该分支 owner
   在合并前统一到本契约。
-- 5.2 `setup-nsh` 是第三方 action（Apache-2.0，9 stars，非 longbridge 官方组织）；
+- 5.2 `setup-nsh` 是第三方 action（Apache-2.0，10 stars，`native-shell` 组织而非
+  `longbridge`；但它装的是 `longbridge/nsh` 的官方发布物）；
   `@v1` 是可变 major tag（`v1`/`v1.0.0`/`main` 当前同指向 commit
   `1c198b17b9d7af36855917cf8c1934652c70e54c`）。
 - 5.3 若将来做 `components: web` follow-up，`ci.yml` 声明它属冗余（`nsh check` 不需要

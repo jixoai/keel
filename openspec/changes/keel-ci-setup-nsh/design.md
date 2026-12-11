@@ -115,8 +115,10 @@ release 不是「少一个附件」，而是「二进制不完整」；v0.2.0 �
 
 ## Risks / Trade-offs
 
-- **action 是第三方依赖**（`native-shell/setup-nsh`，Apache-2.0，9 stars，非 longbridge
-  官方组织）。→ 缓解：Download 步骤日志记录解析到的 commit SHA
+- **action 是第三方依赖**（`native-shell/setup-nsh`，Apache-2.0，10 stars）。它不是
+  `longbridge` 组织下的仓库（`longbridge/setup-nsh` 为 404），但它操作的 `REPOSITORY`
+  正是 `longbridge/nsh`——即它装的是官方发布物，只是安装器由社区组织维护。
+  → 缓解：Download 步骤日志记录解析到的 commit SHA
   （`Download action repository 'native-shell/setup-nsh@v1' (SHA:1c198b1...)`），
   可在事故复盘时对上具体代码；本 change 的 requirements 只约束「用什么装、装哪个版本、
   怎么验」，换 action 实现不需要改 spec。
