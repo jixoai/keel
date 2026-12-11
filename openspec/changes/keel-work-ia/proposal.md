@@ -8,7 +8,7 @@ Owner 反馈（#195）：现「工作区」只有一条会话列表，「顶部�
 
 1. Bots L1 排序：Owner 最近一次主动消息（`last_user_message_at`）；Bot 回复不改变排序。
 2. Project ↔ Bot：显式成员；零会话成员允许。
-3. Sandbox：与 Project/Bot/Session **正交**；设备本身是 Sandbox；一个 Sandbox 只关联一个设备；Sandbox 是纯配置（父地址、所有者 Bot、路径/命令白名单，不含密钥）；Project 是 Sandbox 授权组，Bot 可收额外 Sandbox，Session 只选择 Bash 可用集合。先以 CLI 验收数据模型。
+3. Sandbox：与 Project/Bot/Session **正交**；设备本身是 Sandbox；一个 Sandbox 只属于一个设备；设备本身是该设备的根 Sandbox（根父地址为空）；Sandbox 是纯配置（父地址、所有者 Bot、路径/命令白名单，不含密钥）；Project 是 Sandbox 授权组，Bot 可收额外 Sandbox，Session 只选择 Bash 可用集合。先以 CLI 验收数据模型。
 4. Pin：账号级 + 拖拽排序；键盘可操作；并发冲突用版本号处理。
 5. Logo：通用复合控件（前景文字/emoji 自动换行、字号、背景图案、可调渐变/颜色）；NSH 内实现。
 6. 分类取代过滤：移除「全部/我的/共享给我」；共享会话只出现在 Sessions tab。
@@ -32,13 +32,14 @@ Owner 反馈（#195）：现「工作区」只有一条会话列表，「顶部�
 ### 3. Device / Sandbox（正交）
 
 - **Device**：内置 SSH client 连接；密钥与 known_hosts 只在设备管理；设备本身是顶层 Sandbox（`device://<id>`）；OwnerBot 对当前设备全能力。
-- **Sandbox**：纯配置，不含密钥；`device_id` 唯一；`parent_address` 指向父 Sandbox（最上层父级是设备）；所有者 Bot；路径/命令白名单 + 黑名单；权限读/写/删。
+- **Sandbox**：纯配置，不含密钥；`device_id` 唯一；设备根本身是 Sandbox 且 `parent_address = null`，非根 Sandbox 的 `parent_address` 指向同设备的父 Sandbox 并最终到达设备根；所有者 Bot；路径/命令白名单 + 黑名单；权限读/写/删。
 - **关联表**（独立，不派生）：
   - `project_sandboxes(project_id, sandbox_id, access)`：项目授权组。
-  - `bot_sandboxes(bot_id, sandbox_id, access)`：Bot 额外授权。
+  - `bot_sandboxes(bot_id, sandbox_id, access)`：Bot 额外授权；`keel sandbox grant` 的直接授权也写这张表，不另设 `sandbox.grants`。
   - `session_sandboxes(session_id, sandbox_id)`：Bash 可用集合，必须是 Bot 有效授权的子集。
-- **CLI 面**：`keel device list|add|remove|probe`；`keel sandbox list|create|update|delete|grant`；`keel project sandbox add|remove`；`keel bot sandbox add|remove`；`keel session sandbox set|list`。约束：一个 Sandbox 一个设备、父链无环、顶层父级是设备、OwnerBot 权限与授权语义。
+- **CLI 面**：`keel device list|add|remove|probe`；`keel sandbox list|create|update|delete|grant`；`keel project sandbox add|remove`；`keel bot sandbox add|remove`；`keel session sandbox set|list`。约束：一个 Sandbox 只属于一个设备、非根父链无环并到达设备根、根父地址为空、OwnerBot 权限与授权语义。
 - **UI**：章节 05 设备打开设备与 Sandbox 管理 Sheet；项目设置 → Sandbox；Bot 菜单 → Sandbox 授权；Session 菜单 → Bash Sandbox；均显示独立关联说明与五态。
+- **设备移除**：当前设备不可移除；根 Sandbox 不计入「还有 Sandbox」；存在子 Sandbox 或任一 Sandbox 被 Session 使用时拒绝；通过后级联删除设备、根 Sandbox 与根 Sandbox 关联。
 
 ### 4. Pin（置顶）
 

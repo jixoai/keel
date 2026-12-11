@@ -13,7 +13,7 @@
 1. **这是同一批 Session 的三种投影，不是三个列表。** 「工作」章取代「工作区」；二级导航从「会话」标题 + 单一列表，换成 `Bots | Projects | Sessions`。三种模式共享一个会话存储、一套行契约、一套置顶规则；切换不复制、不重读、不新造会话。
 2. **Bots 是「我和谁在干活」的索引。** Bot 一级、Session 二级；只出现有可见会话的 Bot（Bot 名册的真源仍是「员工」）。一级按 Owner 最近主动发言排序（已确认），Bot 回复不让列表跳动。共享会话只出现在 Sessions，不进入 Bots/Projects。
 3. **Projects 是「这件事归在哪个目标下」的容器。** Project 一级、Bot 二级、Session 三级；Project 拥有成员、Sandbox 授权组、Logo 与 channel 前缀映射，**不拥有** Sandbox、Board 行、Bot 或 Session。
-4. **Device / Sandbox 是正交基础设施。** 设备本身就是一个 Sandbox（内置 SSH client 连接，密钥只在设备管理）；一个 Sandbox 只关联一个设备，是纯配置（父地址 + 所有者 + 路径/命令白黑名单，不含密钥）。Project/Bot/Session 各自独立关联 Sandbox，不做派生；Project 只是「围绕项目授权一组 Sandbox」的便利层。
+4. **Device / Sandbox 是正交基础设施。** 设备本身就是该设备的根 Sandbox（内置 SSH client 连接，密钥只在设备管理）；一个 Sandbox 只属于一个设备，是纯配置（父地址 + 所有者 + 路径/命令白黑名单，不含密钥）。Project/Bot/Session 各自独立关联 Sandbox，不做派生；Project 只是「围绕项目授权一组 Sandbox」的便利层。
 5. **Sessions 是唯一平铺检索面。** 所有可见 Bot 的会话按 `updated_at` 排，共享会话也只在这里出现；消息全文检索只在这里出现，避免三处各搜一遍。
 6. **Pin 是账号级 Session 快捷层（已确认）。** 三模式顶部都出现；Bots/Projects 原位保留，Sessions 从普通列表移除并动画进入置顶区；支持拖拽排序（键盘可操作，409 冲突刷新）。共享元素是「待能力勘察」，设计同时给出 `LayoutAnimation` 回退，回退路径不依赖未证实能力。
 7. **每一级有独立菜单。** Bot / Session / Project / Project-Bot / Project-Session 各用自己的菜单，不复用一套万能菜单；Device/Sandbox 管理与 Project/Bot/Session 的 Sandbox 关联各有入口；只有不可逆动作才进确认对话框。
@@ -381,10 +381,10 @@
 - 默认最多展示 3 条；第 4 条起收进「全部 N 条」，展开后继续滚动；展开状态按模式记忆。
 - 空置顶：一行 32px（390 44px）「置顶会话会固定在这里。在会话菜单里选择『置顶』。」不放大空态卡片。
 - 搜索中隐藏置顶区（Sessions 搜索结果包含置顶行）。
-- 置顶区与来源无关；账号级 Pin 只受搜索影响。
+- 置顶区随当前模式的可见集合：Bots/Projects 只显示非共享会话的 Pin，共享会话的 Pin 只出现在 Sessions；共享会话也只能在 Sessions 置顶。账号级 Pin 本身仍只受搜索影响。
 
 **行为**
-- Bots/Projects：置顶会话在置顶区出现，**同时**在原 Bot/项目层级原位保留。这是刻意的重复，用置顶区 header 解释；Bots L2/Projects L3 不重复 pin 图标（窄列优先标题），Sessions 平铺行保留 pin 图标。
+- Bots/Projects：非共享的置顶会话在置顶区出现，**同时**在原 Bot/项目层级原位保留；共享会话的 Pin 不进入这两个模式。这是刻意的重复，用置顶区 header 解释；Bots L2/Projects L3 不重复 pin 图标（窄列优先标题），Sessions 平铺行保留 pin 图标。
 - Sessions：置顶后从普通列表移除，动画进入置顶区；取消置顶后按 `updated_at` 回到普通列表应在的位置。
 - 首次在 Bots/Projects 置顶时 toast：「已置顶。它在其他视图顶部也会出现，原位保留。」Sessions 置顶 toast：「已置顶，已移到顶部。」
 - 取消置顶：菜单项；无确认（可逆）；toast「已取消置顶」。
@@ -537,7 +537,7 @@
 - CLI 对应：`keel project sandbox add|remove <project> <sandbox> [--access ...]`；详见 §5.6。
 
 **为什么不是文件夹**
-- 一个 Sandbox 只关联一个设备；Project 可以有多台设备上的 Sandbox。
+- 一个 Sandbox 只属于一个设备；设备本身是该设备的根 Sandbox，根 Sandbox 的 parent 为空。Project 可以关联多台设备上的 Sandbox。
 - 路径/命令白黑名单属于 Sandbox；项目层不重复配目录或密钥。
 - Bot 可以收到项目之外的额外 Sandbox；Session 只选择 Bash 可用集合。三者独立，不做派生。
 
@@ -579,15 +579,16 @@ Channel 前缀   #acme-support                  [保存]
 
 **设备 tab**
 - 顶部常驻说明：「设备本身就是一个 Sandbox。内置 SSH client 连接；密钥与 known_hosts 只在设备管理，Sandbox 不含密钥。OwnerBot 对当前设备全能力。」
-- 行：状态点（online/offline/probing）、设备名（当前设备 Badge）、SSH 地址、来源（本机/SSH 配置/手动）、Sandbox 数、最近探测；动作「探测」「移除」。
-- 添加设备：名称、SSH 地址、从本机 SSH 配置导入（只导入地址/用户，不导入密钥内容）；先探测通过才可添加；添加时自动生成 `device://<id>` 根 Sandbox，OwnerBot 获得完整能力。
-- 移除设备：有 Sandbox 或 Session 在用时拒绝，文案「先删除或迁移它的 Sandbox」；当前设备不可移除。
+- 行：状态点（online/offline/probing）、设备名（当前设备 Badge）、SSH 连接地址（`ssh://user@host:port` 或「本机」）、来源（本机/SSH 配置/手动）、Sandbox 数、最近探测；动作「探测」「移除」。
+- 地址分两层：`ssh_address` 是设备的 SSH 连接目标，用于探测/连接；`root_address` 是设备根 Sandbox 的地址（`device://<id>`），只在建根 Sandbox 时生成。设备行展示 SSH 地址，Sandbox 树展示根/子 Sandbox 地址；两者不互相覆盖。
+- 添加设备：名称、SSH 地址、从本机 SSH 配置导入（只导入地址/用户，不导入密钥内容）；先探测通过才可添加；添加时保留 SSH 地址，并自动生成 `device://<id>` 根 Sandbox，OwnerBot 获得完整能力。
+- 移除设备：当前设备不可移除；根 Sandbox 不算「设备还有 Sandbox」；若存在子 Sandbox 或任一 Session 在使用该设备的 Sandbox，拒绝并提示先删除/迁移；通过后级联删除设备、根 Sandbox 与根 Sandbox 的 Project/Bot 关联。CLI 错误码 `device_current_immutable` / `device_has_sandboxes`。
 - CLI：`keel device list|add|remove|probe`。
 
 **Sandbox tab**
 - 按设备分组树；行：名称、地址（mono）、父地址、所有者 Bot、路径/命令白名单与限制数、授权数；动作「授权」「+ 子 Sandbox」。
 - 新建/编辑 Sandbox：父 Sandbox 选择（设备根或已有 Sandbox）、名称、所有者 Bot、允许/禁止路径、允许/禁止命令、默认访问（读/写/删）；地址由父地址 + 名称生成。
-- 约束：一个 Sandbox 只关联一个设备（父与子同设备）；父链无环；最上层父级必须是设备；Sandbox 不含密钥；删除有子级或 Session 在用的 Sandbox 拒绝。
+- 约束：一个 Sandbox 只属于一个设备（父与子同设备）；非根 Sandbox 的 `parent_address` 必须指向同一设备上的父 Sandbox，父链无环并最终到达该设备的根 Sandbox；设备根 Sandbox 的 `parent_address` 为 null（不是「必须有一个父设备地址」）。Sandbox 不含密钥；删除有子级或 Session 在用的 Sandbox 拒绝。
 - 授权：选 Bot + 访问（read/write/delete）；默认不给删除；项目授权组与 Bot 额外授权都是独立表。
 - 五态：
   - 加载：设备行骨架 + Sandbox 树骨架；探测按钮禁用。
@@ -595,6 +596,7 @@ Channel 前缀   #acme-support                  [保存]
   - 错：设备行内「探测失败 · 重试」；Sandbox 树保留已加载项，行内条「Sandbox 没读到 · 重试」。
   - 权限：只读条「你可以查看，但不能修改设备或 Sandbox」；写操作禁用并写原因。
   - 成功：设备状态 + Sandbox 树 + 授权数；探测成功 toast。
+- 验收口径：以上五态是实现与评审的规格；设计板演示成功/探测与列表五态帧，不声称 Device/Sandbox 每个状态都有独立截图。
 
 **关联面板**
 - **项目设置 → Sandbox**：`project_sandboxes`；添加/移除只改授权组；成员 Bot 的有效授权见 Bot 面板。
@@ -616,11 +618,11 @@ Channel 前缀   #acme-support                  [保存]
 | 命令 | 语义 | 关键校验 / 错误 |
 |---|---|---|
 | `keel device list` | 列设备与 Sandbox 数 | 无 |
-| `keel device add --name <n> --address ssh://user@host:port [--from-ssh-config <alias>]` | 添加设备并生成 `device://<id>` 根 Sandbox | 地址必须是 SSH；探测失败 `device_probe_failed`；重复地址 `device_exists` |
-| `keel device remove <device>` | 移除设备 | 当前设备 `device_current_immutable`；有 Sandbox `device_has_sandboxes` |
+| `keel device add --name <n> --address ssh://user@host:port [--from-ssh-config <alias>]` | 保存 SSH 连接地址，并生成独立的 `device://<id>` 根 Sandbox | 地址必须是 SSH；探测失败 `device_probe_failed`；重复地址 `device_exists` |
+| `keel device remove <device>` | 校验无子 Sandbox、无 Session 使用后，级联删除设备、根 Sandbox 与其 Project/Bot 关联 | 当前设备 `device_current_immutable`；有子 Sandbox 或任一 Sandbox 被 Session 使用 `device_has_sandboxes`；根 Sandbox 本身不阻止删除 |
 | `keel device probe <device>` | 探测 SSH/认证/主机指纹 | 失败 `device_probe_failed` |
 | `keel sandbox list [--device <d>] [--parent <addr>]` | 列 Sandbox 树 | 无 |
-| `keel sandbox create --parent <addr> --name <n> --owner <bot> [--allow-path ...] [--deny-path ...] [--allow-command ...] [--deny-command ...] [--access read,write,delete]` | 在父地址下建子 Sandbox；地址由父地址生成 | 父不存在 `sandbox_parent_not_found`；跨设备 `sandbox_device_mismatch`；顶层父不是设备 `sandbox_parent_not_device`；重名 `sandbox_exists` |
+| `keel sandbox create --parent <addr> --name <n> --owner <bot> [--allow-path ...] [--deny-path ...] [--allow-command ...] [--deny-command ...] [--access read,write,delete]` | 在父 Sandbox 下建子 Sandbox；父必须是同一设备上、可到达设备根的 Sandbox；地址由父地址生成 | 父不存在 `sandbox_parent_not_found`；跨设备 `sandbox_device_mismatch`；父链不能到达设备根/父地址类型不对 `sandbox_parent_not_device`；重名 `sandbox_exists` |
 | `keel sandbox update <sandbox> [--parent ...] [--name ...] [--owner ...] [--allow-path ...] ...` | 改配置/父级 | 父链有环 `sandbox_parent_cycle`；跨设备 `sandbox_device_mismatch`；无 `sandbox.manage` `permission_denied` |
 | `keel sandbox delete <sandbox>` | 删除 Sandbox | 有子级 `sandbox_has_children`；Session 在用 `sandbox_in_use`；根 Sandbox `sandbox_device_root` |
 | `keel sandbox grant <sandbox> --bot <b> --access read[,write][,delete]` | 给 Bot 直接授权 | 无 `sandbox.grant` `permission_denied`；Bot 不存在 `bot_not_found` |
@@ -1046,7 +1048,7 @@ Channel 前缀   #acme-support                  [保存]
 | `work.sandbox.commands` | 允许命令 / 禁止命令 | |
 | `work.sandbox.grant` | 授权 | |
 | `work.sandbox.granted` | 已授权 · %{bot} | |
-| `work.sandbox.note` | 一个 Sandbox 只关联一个设备；父链必须无环，顶层父级是设备。 | |
+| `work.sandbox.note` | 一个 Sandbox 只属于一个设备；非根 Sandbox 的父链必须无环并最终到达设备根，根 Sandbox 的父地址为空。 | |
 | `work.sandbox.notAuthorized` | 不在 Bot 有效授权内 | |
 | `work.sandbox.inUse` | 有子级或会话在用，不能删除 | |
 | `work.pin.drag` | 拖动排序 | |
@@ -1071,7 +1073,7 @@ Channel 前缀   #acme-support                  [保存]
 |---|---|---|---|
 | 1 | Bots 排序键 | Owner 最近一次主动消息（`last_user_message_at`） | 列表头「按你最近发言」；行时间同键；Bot 回复不改变 L1；无变体 |
 | 2 | Project ↔ Bot 成员 | 显式成员，零会话成员允许 | 成员段 + 零会话「还没有会话」；移除成员保留会话；不从会话派生 |
-| 3 | Sandbox | 正交于 Project/Bot/Session；设备本身是 Sandbox；一个 Sandbox 一个设备；纯配置（父地址/所有者/白名单，不含密钥）；Project 是授权组，Bot 可额外，Session 只选 Bash 可用集合；CLI 先验收 | 设备/Sandbox 管理 Sheet；项目 Sandbox tab；Bot/Session 面板；§5.5/§5.6 数据模型与 CLI |
+| 3 | Sandbox | 正交于 Project/Bot/Session；设备本身是根 Sandbox；一个 Sandbox 只属于一个设备；纯配置（父地址/所有者/白名单，不含密钥）；Project 是授权组，Bot 可额外，Session 只选 Bash 可用集合；CLI 先验收 | 设备/Sandbox 管理 Sheet；项目 Sandbox tab；Bot/Session 面板；§5.5/§5.6 数据模型与 CLI |
 | 4 | Pin | 账号级 + 拖拽排序；键盘可操作；冲突处理 | `sort_key` + `sort_version`；grip + Space/↑↓/Enter/Esc；409 刷新；§3.6 |
 | 5 | Logo | 通用复合控件：前景文字/emoji 自动换行、字号、背景图案、可调渐变/颜色 | `logoPick` 5 组控件；项目行/chip 同步；NSH 渐变+图案+文本；§5.1 |
 | 6 | 分类取代过滤 | 移除全部/我的/共享给我；共享会话只进 Sessions | Bots/Projects 排除 `shared`；Sessions 标「共享」；§2.5 |
@@ -1080,7 +1082,7 @@ Channel 前缀   #acme-support                  [保存]
 1. Device 是 SSH 连接目标；设备本身是顶层 Sandbox（`device://…`），OwnerBot 有当前设备完整能力。
 2. Sandbox 由 OwnerBot 从父级切出：路径/命令白名单 + 黑名单；有 `parent_address` 与所有者 Bot；不含密钥。
 3. Project 关联 Sandbox 是授权组；Bot 可收项目外额外 Sandbox；Session 只选择 Bash 可用集合；三者独立表。
-4. 权限决定读/写/删；删除默认不随授权给出；父链无环、跨设备拒绝、顶层父级必须是设备。
+4. 权限决定读/写/删；删除默认不随授权给出；非根 Sandbox 的父链无环、跨设备拒绝、最终到达设备根；根 Sandbox 的父地址为空。
 5. CLI 先跑通 §5.6 的验收故事，再落 UI；UI 的每个对象都能在 CLI 独立操作。
 
 ## 12. 验收映射（OpenSpec scenarios）
@@ -1092,15 +1094,15 @@ Channel 前缀   #acme-support                  [保存]
 | **project chip navigates** | §3.4 十步协议：切模式、清搜索、展开、滚动、高亮、焦点、历史、失败分支 | 点击 chip 后 Projects 模式展开目标项目并高亮目标会话；Back 回原模式 |
 | **latest session chosen by creation time** | Projects L2「最新」按 `create_time` 最大；L3 按 `updated_at` | 两条会话，一条 create 早但 update 晚；L2 显示 create 晚的那条 |
 | **flat list shows cross-bot sessions** | Sessions 平铺所有可见 Bot 的会话，按 updated_at | 列表包含多个 Bot 的会话；排序正确 |
-| **pin moves the row only in Sessions** | 三模式置顶区；Bots/Projects 原位保留；Sessions 排除普通列表 | Sessions pin 后普通列表不含；Bots/Projects 两处都在 |
+| **pin moves the row only in Sessions** | 三模式置顶区；Bots/Projects 原位保留并过滤共享 Pin；Sessions 排除普通列表 | Sessions pin 后普通列表不含；Bots/Projects 两处都在；共享 Pin 只在 Sessions |
 | **unpin restores the row** | 取消后按 updated_at 计算插入位置；回退动画 | unpin 后行回到正确位置 |
 | **project menu differs from session menu** | §4 矩阵：不同 items/权限/确认 | 打开两个菜单，items 不重叠（除通用打开） |
 | **board survives project archive** | §5.4：Board 不在项目实体里；归档只影响项目行 | 归档项目后，Board 仍按 channel 路径可打开 |
 | **reorder on push** | §7.2：LayoutAnimation 180ms；按 id 合并；不重建行 | 推送新消息后顺序变化且有动画；DOM/视图节点不整表重建 |
-| **shared sessions only in Sessions** | §2.5/§3.3：Bots/Projects 投影排除 `shared`；Sessions 平铺包含并标「共享」 | Bots 无 s9；Sessions 有 s9 + 共享 Badge；计数一致 |
+| **shared sessions only in Sessions** | §2.5/§3.3：Bots/Projects 投影排除 `shared`，其 Pin 也排除；Sessions 平铺包含并标「共享」 | Bots 无 s9；Sessions 有 s9 + 共享 Badge；共享 Pin 只在 Sessions |
 | **pin drag/keyboard order + 409** | §3.6：`sort_key` + `sort_version`；grip 拖拽；Space/↑↓/Enter；409 刷新 | 拖拽/键盘后顺序变化；模拟冲突刷新且 toast；不覆盖他人 |
 | **composite logo** | §5.1：文字/emoji、字号、图案、渐变、形状；项目行/chip 同步 | 修改 5 组控件后保存，项目行和 chip 的文本/背景更新 |
-| **sandbox one device / acyclic / root device** | §5.5/§5.6：`device_id` 单值；父链环检测；顶层父级设备 | CLI 跨设备/环/顶层非设备分别返回稳定错误码 |
+| **sandbox one device / acyclic / root device** | §5.5/§5.6：`device_id` 单值；非根父链环检测并到达设备根；根父地址为空 | CLI 跨设备/环/非根父级无效分别返回稳定错误码 |
 | **project/bot/session associations independent** | §5.3/§5.5：三张独立表；有效授权并集；Session 子集 | 项目移除不删 Sandbox；Bot 额外授权保留；Session 超集拒绝 |
 | **device/sandbox CLI acceptance** | §5.6 验收故事 1–7 | 命令按序执行，状态与错误码符合表；状态落库可复查 |
 
@@ -1157,7 +1159,7 @@ Channel 前缀   #acme-support                  [保存]
 - [ ] chips 是否永不换行，1440/1024/768/390 分别 2/1/1/1 + `+N`？
 - [ ] 置顶是否三模式出现；Sessions 排除；Bots/Projects 原位保留；空态与搜索规则是否成立？
 - [ ] Pin 是否账号级 + 拖拽/键盘排序；409 是否刷新而不覆盖？
-- [ ] Device/Sandbox 是否一设备一 Sandbox、父链无环、顶层父级是设备、不含密钥？
+- [ ] Device/Sandbox 是否一个 Sandbox 只属于一个设备、设备本身是根 Sandbox、非根父链无环并到达设备根、根父地址为空、不含密钥？
 - [ ] Project/Bot/Session 的 Sandbox 关联是否三张独立表；Session 是否只取有效授权子集？
 - [ ] CLI 是否跑通 §5.6 的 7 个验收故事与稳定错误码？
 - [ ] 共享会话是否只出现在 Sessions，Bots/Projects 是否无过滤条？

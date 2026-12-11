@@ -26,8 +26,8 @@
 
 ## C. Device / Sandbox
 
-- [ ] C.1 数据：`devices`（SSH 地址、来源、状态；密钥引用只在设备管理）、`sandboxes`（device_id、parent_address、owner_bot_id、路径/命令策略、access）、`project_sandboxes`、`bot_sandboxes`、`session_sandboxes`；schema 递增。
-- [ ] C.2 约束：一个 Sandbox 一个 Device；父链无环；顶层父级是 Device；OwnerBot 当前设备全能力；删除有子级/会话在用拒绝。
+- [ ] C.1 数据：`devices`（SSH 地址、来源、状态；密钥引用只在设备管理）、`sandboxes`（device_id、parent_address、owner_bot_id、路径/命令策略、access；根 Sandbox 的 parent_address 为空）、`project_sandboxes`、`bot_sandboxes`、`session_sandboxes`；schema 递增。
+- [ ] C.2 约束：一个 Sandbox 只属于一个 Device；设备本身是根 Sandbox；非根父链无环并到达设备根；根父地址为空；OwnerBot 当前设备全能力；删除有子级/会话在用拒绝；设备移除在无子 Sandbox/无 Session 使用时级联根 Sandbox 与关联。
 - [ ] C.3 CLI：`device list|add|remove|probe`、`sandbox list|create|update|delete|grant`、`project/bot/session sandbox` 关联；稳定错误码与 `--json`。
 - [ ] C.4 UI：设备与 Sandbox 管理 Sheet（设备/Sandbox tab、添加/探测/新建/授权、五态）；项目设置 Sandbox tab；Bot 授权面板；Session Bash Sandbox 面板。
 - [ ] C.5 运行时：SSH client、known_hosts/密钥引用、探测错误映射、Bash 执行层策略（可拆后续切片，但接口先定）。

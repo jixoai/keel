@@ -66,7 +66,7 @@ Sessions 模式 MUST 只渲染 SessionList；每行 MUST 展示 Bot 头像、标
 
 ### Requirement: Pinned sessions
 
-Pin 的归属 MUST 是账号级（`owner_account_id`），不是租户级或项目属性。置顶区 MUST 在三个模式中都出现，并与 SessionList 同构。排序 MUST 由 `sort_key` 决定，支持拖拽与键盘：focus handle 后 Space/Enter 拿起、`↑/↓` 移动、Space/Enter 放下、Esc 取消。提交 MUST 携带 `sort_version`；`409` 时 MUST 刷新服务端顺序并提示，不得覆盖他人修改。在 Sessions 模式中，已 Pin 的 Session MUST 从普通列表移除；在 Bots/Projects 模式中 MUST 保持原位显示。Pin/unpin motion MUST 使用 NSH `LayoutAnimation.configureNext` + fade 回退；共享元素 MAY 仅在能力探测确认后作为增强，MUST NOT 被要求。
+Pin 的归属 MUST 是账号级（`owner_account_id`），不是租户级或项目属性。置顶区 MUST 在三个模式中都出现，并与 SessionList 同构。共享会话只在 Sessions 可见，因此共享会话的 Pin MUST 从 Bots/Projects 的置顶区排除，并且只能在 Sessions 置顶。排序 MUST 由 `sort_key` 决定，支持拖拽与键盘：focus handle 后 Space/Enter 拿起、`↑/↓` 移动、Space/Enter 放下、Esc 取消。提交 MUST 携带 `sort_version`；`409` 时 MUST 刷新服务端顺序并提示，不得覆盖他人修改。在 Sessions 模式中，已 Pin 的 Session MUST 从普通列表移除；在 Bots/Projects 模式中 MUST 保持原位显示。Pin/unpin motion MUST 使用 NSH `LayoutAnimation.configureNext` + fade 回退；共享元素 MAY 仅在能力探测确认后作为增强，MUST NOT 被要求。
 
 #### Scenario: pin moves the row only in Sessions
 - **WHEN** 阅读者在 Sessions 模式 Pin 一条 Session
