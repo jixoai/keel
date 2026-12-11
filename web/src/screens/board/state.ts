@@ -32,6 +32,10 @@ export const newChannelPath = signal("");
 /** Channel management (issue #187): the list sheet, one rename draft and the
  * owner drawer. All are board.manage-gated in the page. */
 export const channelManageOpen = signal(false);
+/** The channel a sheet switch chose. The address moves after the sheet's
+ * close has removed its history entry, not in the closing turn (review
+ * P1-B). */
+export const channelSwitchPending = signal<string | null>(null);
 export const channelRenamePath = signal<string | null>(null);
 export const channelRenameDraft = signal("");
 export const channelOwnersPath = signal<string | null>(null);
@@ -83,6 +87,7 @@ export function resetBoardUi(): void {
   newChannelOpen.set(false);
   newChannelPath.set("");
   channelManageOpen.set(false);
+  channelSwitchPending.set(null);
   channelRenamePath.set(null);
   channelRenameDraft.set("");
   channelOwnersPath.set(null);

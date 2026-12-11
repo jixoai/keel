@@ -350,7 +350,7 @@ function AutomationSkeleton() {
 }
 
 function NewWatcherSheet() {
-  const channels = () => boardStore.channels();
+  const channels = () => boardStore.channelChoices();
   const busy = () => boardStore.automationBusy()["new-watcher"] === true;
   const valid = () => !!newWatcherChannel().trim() && !!newWatcherText().trim() && !busy();
   return (
@@ -434,7 +434,7 @@ function NewWatcherSheet() {
 }
 
 function NewScheduleSheet() {
-  const channels = () => boardStore.channels();
+  const channels = () => boardStore.channelChoices();
   const busy = () => boardStore.automationBusy()["new-schedule"] === true;
   const valid = () => !!newScheduleChannel().trim() && !!newScheduleText().trim() && !busy();
   return (
@@ -566,13 +566,13 @@ function AutomationContent() {
             primaryLabel="新建定时任务"
             primaryTestID="board-schedule-create-open"
             onPrimary={() => {
-              newScheduleChannel.set(boardStore.channels()[0]?.path ?? "");
+              newScheduleChannel.set(boardStore.channelChoices()[0]?.path ?? "");
               newScheduleText.set("");
               newScheduleOpen.set(true);
             }}
             secondaryLabel="新建监视器"
             onSecondary={() => {
-              newWatcherChannel.set(boardStore.channels()[0]?.path ?? "");
+              newWatcherChannel.set(boardStore.channelChoices()[0]?.path ?? "");
               newWatcherText.set("");
               newWatcherOpen.set(true);
             }}
@@ -588,7 +588,7 @@ function AutomationContent() {
               label="新建监视器"
               accessibilityLabel="新建监视器"
               onPress={() => {
-                newWatcherChannel.set(boardStore.channels()[0]?.path ?? "");
+                newWatcherChannel.set(boardStore.channelChoices()[0]?.path ?? "");
                 newWatcherText.set("");
                 newWatcherOpen.set(true);
               }}
@@ -602,7 +602,7 @@ function AutomationContent() {
               label="新建定时任务"
               accessibilityLabel="新建定时任务"
               onPress={() => {
-                newScheduleChannel.set(boardStore.channels()[0]?.path ?? "");
+                newScheduleChannel.set(boardStore.channelChoices()[0]?.path ?? "");
                 newScheduleText.set("");
                 newScheduleOpen.set(true);
               }}

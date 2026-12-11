@@ -1457,10 +1457,16 @@ class BoardStoreImpl {
     await this.loadQueue(true);
   }
 
-  /** Replace the query and read the first page. The caller owns the URL. */
-  async setQuery(patch: Partial<BoardQuery>): Promise<void> {
+  /** Replace the query in memory and return it. The caller owns the URL. */
+  private applyQuery(patch: Partial<BoardQuery>): BoardQuery {
     const next = { ...this.query(), ...patch };
     this.query.set(next);
+    return next;
+  }
+
+  /** Replace the query and read the first page. The caller owns the URL. */
+  async setQuery(patch: Partial<BoardQuery>): Promise<void> {
+    this.applyQuery(patch);
     await this.loadQueue(true);
     this.connectStream();
   }
@@ -2035,6 +2041,22 @@ class BoardStoreImpl {
     return publicRow?.displayName?.trim() || path;
   }
 
+  /** Whether a channel is archived. The admin list is authoritative for a
+   * manager; every other viewer reads the public list's enriched mark. */
+  channelArchived(path: string): boolean {
+    const row = this.channelAdmin().find((channel) => channel.path === path);
+    if (row) return row.archived;
+    return this.channels().find((channel) => channel.path === path)?.archived === true;
+  }
+
+  /** Channels a new choice may offer. Archived channels stay readable by path
+   * (the queue can still filter to one already active), but no create or
+   * switch selector offers them (review P2). Pass the current value so a
+   * filter keeps showing the channel it is already on. */
+  channelChoices(include = ""): BoardChannelView[] {
+    return this.channels().filter((channel) => channel.path === include || !this.channelArchived(channel.path));
+  }
+
   /** The active channel is the queue's channel filter; one source (the route
    * search owns it), so the header, the filter bar and the switcher agree. */
   activeChannel(): string {
@@ -2042,11 +2064,13 @@ class BoardStoreImpl {
   }
 
   async setActiveChannel(path: string): Promise<void> {
-    await this.setQuery({ channel: path });
-    // The route search is the single navigation truth (queue.tsx's
-    // applyBoardQuery does the same); without this the URL stayed /board and a
-    // reload fell back to 全部频道.
-    store.setBoardSearch(boardSearchOf(this.query()));
+    // Write the address synchronously with the state, before any read. The
+    // management sheet closes in the same turn as this call; awaiting the
+    // queue first let NSH's sheet-close history step run before the address
+    // existed, so a switch from the sheet left the old URL (review P1-B).
+    store.setBoardSearch(boardSearchOf(this.applyQuery({ channel: path })));
+    await this.loadQueue(true);
+    this.connectStream();
   }
 
   /** Load the channel administration view. Permission and unsupported states

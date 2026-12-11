@@ -11,9 +11,14 @@
 //   3. drives Chromium with Playwright, taking the same routes in both builds;
 //   4. writes report.html with each pair, the commands and their logs.
 //
+// Browser paths are discovered from the home directory (npx cache and the
+// Playwright browser cache); override with PLAYWRIGHT_MODULE and
+// PLAYWRIGHT_CHROMIUM on another machine.
+//
 // Usage: node scripts/board-actions-evidence.mjs [--keep]
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -38,11 +43,34 @@ const rustAr = execFileSync("bash", ["-lc", "ls ~/.rustup/toolchains/*/lib/rustl
 if (rustAr) execFileSync("ln", ["-sf", rustAr, join(tools, "llvm-ar")]);
 const env = { ...process.env, PATH: `${tools}:${process.env.PATH ?? ""}` };
 
-const playwrightModule =
-  process.env.PLAYWRIGHT_MODULE ?? "/Users/kzf/.npm/_npx/9833c18b2d85bc59/node_modules/playwright/index.mjs";
-const chromiumExecutable =
-  process.env.PLAYWRIGHT_CHROMIUM ??
-  "/Users/kzf/Library/Caches/ms-playwright/chromium-1228/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
+function findPlaywrightModule() {
+  if (process.env.PLAYWRIGHT_MODULE) return process.env.PLAYWRIGHT_MODULE;
+  const cache = join(homedir(), ".npm/_npx");
+  if (existsSync(cache)) {
+    for (const entry of readdirSync(cache)) {
+      const candidate = join(cache, entry, "node_modules/playwright/index.mjs");
+      if (existsSync(candidate)) return candidate;
+    }
+  }
+  throw new Error("playwright not found; set PLAYWRIGHT_MODULE");
+}
+function findChromium() {
+  if (process.env.PLAYWRIGHT_CHROMIUM) return process.env.PLAYWRIGHT_CHROMIUM;
+  const cache = join(homedir(), "Library/Caches/ms-playwright");
+  if (existsSync(cache)) {
+    for (const build of readdirSync(cache).filter((name) => name.startsWith("chromium-")).sort().reverse()) {
+      for (const pattern of ["chrome-mac-arm64", "chrome-mac-x64", "chrome-linux", "chrome-win"]) {
+        const mac = join(cache, build, pattern, "Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing");
+        if (existsSync(mac)) return mac;
+        const linux = join(cache, build, pattern, "chrome");
+        if (existsSync(linux)) return linux;
+      }
+    }
+  }
+  throw new Error("Chromium not found; set PLAYWRIGHT_CHROMIUM");
+}
+const playwrightModule = findPlaywrightModule();
+const chromiumExecutable = findChromium();
 
 const results = [];
 function run(label, command, args, cwd) {

@@ -164,7 +164,9 @@ function StateTabs(props: { query: BoardQuery }) {
 }
 
 function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
-  const channels = () => boardStore.channels();
+  // Archived channels are not offered as a new filter; the one already being
+  // filtered stays visible by path so the page is not silently lying.
+  const channels = () => boardStore.channelChoices(props.query.channel);
   const facets = () => boardLabelFacets(boardStore.cache());
   const actors = () => boardStore.actors();
   const channelItems = () => [

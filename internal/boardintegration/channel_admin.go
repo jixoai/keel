@@ -18,6 +18,7 @@ package boardintegration
 // row keyed by that same path.
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -381,7 +382,9 @@ func (h *handler) listChannels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var page map[string]any
-	if err := json.Unmarshal(original, &page); err != nil {
+	if decoded, ok := decodeChannelPage(original); ok {
+		page = decoded
+	} else {
 		writeBuffered(w, header, status, original)
 		return
 	}
@@ -395,6 +398,34 @@ func (h *handler) listChannels(w http.ResponseWriter, r *http.Request) {
 		// The board list is still valid; a metadata failure must not hide it.
 		writeBuffered(w, header, status, original)
 		return
+	}
+	body, ok := enrichChannelPage(page, meta)
+	if !ok {
+		writeBuffered(w, header, status, original)
+		return
+	}
+	writeBuffered(w, header, status, body)
+}
+
+// decodeChannelPage reads the board's page without rounding its numbers:
+// lastIndex is uint64 and can exceed 2^53.
+func decodeChannelPage(original []byte) (map[string]any, bool) {
+	var page map[string]any
+	decoder := json.NewDecoder(bytes.NewReader(original))
+	decoder.UseNumber()
+	if err := decoder.Decode(&page); err != nil {
+		return nil, false
+	}
+	return page, true
+}
+
+// enrichChannelPage adds `archived` to every row and `displayName` where a
+// non-empty alias exists. It reports false when the page cannot be rewritten,
+// in which case the caller passes the board's original bytes through.
+func enrichChannelPage(page map[string]any, meta []store.BoardChannelMeta) ([]byte, bool) {
+	rows, _ := page["channels"].([]any)
+	if len(rows) == 0 {
+		return nil, false
 	}
 	byPath := make(map[string]store.BoardChannelMeta, len(meta))
 	for _, row := range meta {
@@ -417,10 +448,9 @@ func (h *handler) listChannels(w http.ResponseWriter, r *http.Request) {
 	}
 	body, err := json.Marshal(page)
 	if err != nil {
-		writeBuffered(w, header, status, original)
-		return
+		return nil, false
 	}
-	writeBuffered(w, header, status, body)
+	return body, true
 }
 
 func readChannelAdminBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {

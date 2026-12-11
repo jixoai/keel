@@ -539,7 +539,12 @@ test("board store：频道管理加载、切换、改名、归档与所有者 (i
     expect(boardStore.channelLabel("work")).toBe("工作台");
     expect(await boardStore.updateChannel({ path: "work", archived: true })).toBe(true);
     expect(boardStore.channelAdmin().find((channel) => channel.path === "work")?.archived).toBe(true);
+    // Archived channels are not a new choice anywhere (filter bar, new task,
+    // automation), but an already-addressed path stays readable (review P2).
+    expect(boardStore.channelChoices().some((channel) => channel.path === "work")).toBe(false);
+    expect(boardStore.channelChoices("work").some((channel) => channel.path === "work")).toBe(true);
     expect(await boardStore.updateChannel({ path: "work", archived: false })).toBe(true);
+    expect(boardStore.channelChoices().some((channel) => channel.path === "work")).toBe(true);
 
     // Add an account that is not already an owner and prove the count grows
     // (review P2.4: the old test always re-added the existing owner).

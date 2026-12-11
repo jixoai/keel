@@ -48,7 +48,8 @@
       to late whoami), and filter archived/use aliases for every viewer without
       opening 管理频道; manager and reader TUI first-load regressions.
 - [x] 5.2 P1-B: `setActiveChannel` updates `setBoardSearch`, so the URL carries
-      `?channel=` and reload preserves the switch; data-layer assertion.
+      `?channel=`; data-layer assertion. **Superseded by 5.8** — the in-memory
+      assertion did not cover NSH's overlay history step.
 - [x] 5.3 P2.1: v21→v22 SQLite migration test with existing account/bot/session/
       event rows, `PRAGMA user_version=22`, table usability, ledger checksum.
 - [x] 5.4 P2.2/P2.3: evidence script restarts the server, re-reads
@@ -60,3 +61,14 @@
       tests; no CI change in this PR.
 - [x] 5.7 P3: SQLite `updated_at` default parity, RLS comment, footer gate,
       icon token; inheritance and last-owner race filed as #203/#204.
+- [x] 5.8 P1-B second pass: address writes go through `UrlScheme.setUrl` (not
+      raw host `pushState`); a sheet switch queues its channel and runs after
+      the sheet close, so NSH's `history.go` cannot pop it. Real-browser test
+      `scripts/board-channel-url.e2e.mjs` records pushes/gos/popstate, asserts
+      the final URL after close, reloads `/board?channel=work%2Fproduction`,
+      and proves archived channels are absent from every new-choice selector
+      while a path-addressed archived channel stays readable.
+- [x] 5.9 P3 second pass: public-list enrichment decodes with
+      `json.Decoder.UseNumber` (uint64 `lastIndex` precision test); evidence
+      script browser paths are discovered from the home directory with env
+      overrides; opening 管理频道 reuses the preloaded admin list.

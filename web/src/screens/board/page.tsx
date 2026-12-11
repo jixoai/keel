@@ -50,6 +50,7 @@ import {
   copyText,
   fieldHeightProp,
   isMobile,
+  navigateAfterDialogClose,
   touchStyle,
 } from "../books/common";
 import { Icon } from "../../ui/icons";
@@ -69,6 +70,7 @@ import {
   newChannelOpen,
   newChannelPath,
   channelManageOpen,
+  channelSwitchPending,
   channelRenamePath,
   channelRenameDraft,
   channelOwnersPath,
@@ -135,7 +137,9 @@ function ChannelSwitcher() {
           accessibilityLabel={boardStore.canManageChannels() ? "管理频道" : "创建频道"}
           onPress={() => {
             if (boardStore.canManageChannels()) {
-              void boardStore.loadChannelAdmin();
+              // The route-entry preload already has the list; opening the
+              // sheet must not fire a second read (review P3).
+              void boardStore.ensureChannelAdmin();
               channelManageOpen.set(true);
             } else {
               newChannelPath.set("");
@@ -268,7 +272,7 @@ function BoardHeader(props: {
   // board v0.2.1's channel view carries no per-channel `can` block, so the
   // client filters nothing here: the channel list already contains only
   // readable channels, and the server re-checks write authority on every post.
-  const writableChannels = () => boardStore.channels();
+  const writableChannels = () => boardStore.channelChoices();
   const startNewTask = () => {
     if (boardStore.channelsLoaded() && !writableChannels().length) {
       // A fresh board has no channel yet: go through the create entry instead
@@ -279,7 +283,8 @@ function BoardHeader(props: {
       }
       return;
     }
-    newTaskChannel.set(boardStore.activeChannel() || writableChannels()[0]?.path || "");
+    const active = boardStore.activeChannel();
+    newTaskChannel.set(writableChannels().some((channel) => channel.path === active) ? active : writableChannels()[0]?.path ?? "");
     newTaskText.set("");
     newTaskLabelKey.set("");
     newTaskLabelValue.set("");
@@ -407,9 +412,9 @@ export function GonePage() {
 // ---- new task -------------------------------------------------------------
 
 function NewTaskSheet(props: { onCreated: (id: string) => void }) {
-  // No per-channel `can` block in board v0.2.1: the select lists readable
-  // channels and the server re-checks write authority on submit.
-  const channels = () => boardStore.channels();
+  // No per-channel `can` block in board v0.2.1: the select lists readable,
+  // non-archived channels and the server re-checks write authority on submit.
+  const channels = () => boardStore.channelChoices();
   const candidates = () =>
     boardStore
       .queueIds()
@@ -736,7 +741,11 @@ function ChannelManageRow(props: { channel: ReturnType<typeof boardStore.channel
           disabled={active()}
           accessibilityLabel={`切换到频道 ${props.channel.path}`}
           onPress={() => {
-            void boardStore.setActiveChannel(props.channel.path);
+            // Close the sheet first and let its close remove the sheet's
+            // history entry; writing the address in the same turn made NSH's
+            // `history.go(-2)` pop it too (review P1-B). `onClose` below
+            // performs the queued switch once the sheet has settled.
+            channelSwitchPending.set(props.channel.path);
             channelManageOpen.set(false);
           }}
           style={touchStyle()}
@@ -795,7 +804,16 @@ function ChannelManageSheet() {
       title="频道管理"
       description="频道路径由任务流创建且不可改名；这里维护显示名、归档状态与所有者。"
       onOpenChange={(event) => !event.open && channelManageOpen.set(false)}
-      onClose={() => channelManageOpen.set(false)}
+      onClose={() => {
+        channelManageOpen.set(false);
+        const pending = channelSwitchPending();
+        if (pending !== null) {
+          channelSwitchPending.set(null);
+          // The native close has run; give NSH's own history step a turn to
+          // land before pushing the address (the Dialog-close pattern).
+          navigateAfterDialogClose(() => void boardStore.setActiveChannel(pending));
+        }
+      }}
       footer={
         <>
           <If when={can("board.manage")}>
