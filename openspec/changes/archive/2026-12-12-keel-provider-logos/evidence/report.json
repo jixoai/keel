@@ -3,8 +3,8 @@
   "issue": 144,
   "generatedAt": "2026-12-11T12:14:16.754Z",
   "phases": {
-    "before": "/tmp/keel-provider-logos/before/Keel",
-    "after": "/tmp/keel-provider-logos/rebase-after/Keel"
+    "before": "before · base 7384f929",
+    "after": "after · code c72127e8"
   },
   "captures": [
     {
@@ -1007,9 +1007,12 @@
   "pass": true,
   "provenance": {
     "baseCommit": "7384f9295f177031344cea971dee4207d23c9f5b",
-    "evidenceCommit": "5721e5b2947811d93eb84edea3b8aaeab91b49c0",
+    "baseLabel": "v0.15.0",
+    "previousEvidenceCommit": "5721e5b2947811d93eb84edea3b8aaeab91b49c0",
+    "previousEvidenceNote": "that commit's report still recorded the pre-rebase code commit 88bab868 and its superseded captures; the final captures are the ones committed with this report (first committed in 7c179406, merged as 2092b4a4)",
     "codeCommit": "c72127e8be41e7bcd5d05e0c0455503066f0a5e9",
     "rebasedOnto": "684c4b3d90332885caa66c035eca2c0f283da238",
+    "baselineNote": "the before build is v0.15.0 (7384f929); the after branch was rebased onto 684c4b3d, so the A/B pair also includes four main commits (55baaffe, 7aa939f3, b0136da6, 684c4b3d) and is not a pure-logo baseline; the logo measurements and checks isolate the component",
     "captures": 32,
     "checks": 86,
     "reproduce": "node scripts/provider-logos-evidence.mjs --before <build at baseCommit> --after <build at codeCommit>",

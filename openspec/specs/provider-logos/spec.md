@@ -1,13 +1,12 @@
 # provider-logos Specification
 
 ## Purpose
-
 Defines the one provider brand-mark catalog and the one `ProviderLogo`
 component used by the provider list, the model cards and the bot model picker:
 local SVG assets with recorded provenance, a neutral placeholder for unknown
 providers and load failures, token-only sizes, and scheme-aware inks.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: One mapping, one component
 
@@ -90,8 +89,18 @@ The logo box MUST be identical before load, after load, on load failure, and
 for an unknown id: loading or failure MUST NOT move the row. A broken asset
 MUST render the neutral placeholder (never a broken-image icon). The component
 MUST pick the light or dark asset from `colorScheme()`; a single-ink source
-MUST ship both inks. On the terminal target the component MUST draw nothing
-rather than occupying a blank box.
+MUST ship both inks. On the terminal target the component MUST NOT draw the
+image: it MUST keep the surface's named fallback mark when one is provided,
+and draw nothing (no blank box) otherwise.
+
+#### Scenario: terminal keeps the named fallback mark
+- **WHEN** a terminal surface renders `ProviderLogo` with a `terminalFallback`
+  mark (the lucide icon that surface drew before the brand logo)
+- **THEN** the component renders that fallback mark instead of the brand image
+  (the TUI view tree may drop a canvas-only box; the branch is what the pure
+  terminal decision pins)
+- **AND** a surface that names no fallback renders nothing instead of an empty
+  box
 
 #### Scenario: broken asset falls back in the same box
 - **WHEN** an asset URL fails to load
@@ -113,6 +122,6 @@ asset request) and horizontal overflow.
 
 #### Scenario: before/after report exists
 - **WHEN** the evidence script runs for the baseline and the change
-- **THEN** `openspec/changes/keel-provider-logos/evidence/index.html` shows
+- **THEN** `openspec/changes/archive/2026-12-12-keel-provider-logos/evidence/index.html` shows
   before/after pairs for the provider list, model cards and bot model picker
 - **AND** `report.json` records the measured boxes and the pass/fail gates

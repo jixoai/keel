@@ -28,7 +28,8 @@
 - [x] 2.2 Add `web/src/ui/provider-logo.tsx`: `ProviderLogo` with `sm`/`md`/`lg`
       token sizes, `providerLogoBox`, the pure `providerLogoView` decision,
       scheme-aware assets, fixed box, one neutral placeholder, image load/error
-      handling, and no drawing on the terminal target.
+      handling, and the terminal branch that keeps the surface's named
+      `terminalFallback` lucide mark (nothing when no fallback is named).
 - [x] 2.3 Kit hooks: `CardHeader.leading` (a mark before the heading column) and
       `Select.triggerLeading` / `Select.renderItemLeading` (the model picker's
       trigger and rows). Defaults render exactly as before.
@@ -55,7 +56,7 @@
       the same box as the loaded logo for every provider × scheme × size.
 - [x] 4.4 Alias resolution and scheme variants (mono entries differ light/dark;
       brand entries share one file).
-      Evidence: `nsh test --target tui src/data/provider-logos.test.ts` 5/5.
+      Evidence: `nsh test --target tui src/data/provider-logos.test.ts` 7/7.
 
 ## 5. Evidence
 
@@ -63,14 +64,20 @@
 - [x] 5.2 `node scripts/kit-size-lint.mjs --web web`,
       `node scripts/kit-icon-lint.mjs --web web`,
       `node scripts/kit-imports.mjs --web web` all clean; no exemption added.
-- [x] 5.3 Relevant TUI tests: provider-logos 5/5, settings-models 28/28,
-      App.tui 16/16, bots-teams.
+- [x] 5.3 Relevant TUI tests: provider-logos 7/7, settings-models 29/29,
+      App.tui 16/16, bots-teams 29/29.
 - [x] 5.4 Scripted browser evidence: `scripts/provider-logos-evidence.mjs`
       captures Provider list, model cards and Bot model picker at 1280/390 for
-      the baseline (`7384f929`) and this change, asserts logo boxes, loading
-      and failure placeholders, no horizontal overflow, and writes
-      `evidence/index.html` + `report.json`.
-- [x] 5.5 `openspec validate keel-provider-logos --strict`.
+      the baseline (`7384f929`, v0.15.0) and this change, asserts logo boxes,
+      loading and failure placeholders, no horizontal overflow, and writes
+      `evidence/index.html` + `report.json`. The after branch was rebased onto
+      `684c4b3d`, so the A/B pair also includes four main commits
+      (`55baaffe`, `7aa939f3`, `b0136da6`, `684c4b3d`); the report's provenance
+      and banner state this. Phase labels are relative (no `/tmp` paths) and
+      the provenance keeps base/code/rebased-onto SHAs.
+- [x] 5.5 `openspec validate keel-provider-logos --strict` before archiving;
+      the merged spec re-validates with
+      `openspec validate provider-logos --type spec --strict`.
 
 ## 6. Explicitly not in this change
 

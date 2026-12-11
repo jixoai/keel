@@ -3,7 +3,7 @@
 > 单一映射：`web/src/data/provider-logos.ts`；单一组件：`web/src/ui/provider-logo.tsx`。
 > 三处使用：Provider 列表（设置 · 模型接入）、模型卡片（本会话模型选择器 /
 > 当前默认模型）、Bot 模型选择器（员工 · Bot 的默认模型与列表模型列）。
-> 变更：`openspec/changes/keel-provider-logos`（issue #144，UI 轨 #161）。
+> 变更：`openspec/changes/archive/2026-12-12-keel-provider-logos`（issue #144，UI 轨 #161）。
 
 ## 1. 为什么不是 zcode 的素材
 
@@ -90,9 +90,11 @@ MIT 许可全文见 `third_party/lobe-icons-LICENSE`，`NOTICE` 有对应条目�
   `lg` = `box.mark`（26）。页面只传角色名，不写数字。
 - 资产是 SVG（矢量），任意 DPI 清晰；固定方盒保证加载前后不位移。
 - 未知 id、加载失败：同一个中性占位（`color.muted` 圆角方块 + `layers` 线性
-  glyph）。TUI 不绘制图片：改动前已有 lucide 图标的面（当前默认模型、添加
-  Provider 预设）继续画原图标（`terminalFallback`）；未指定该属性的面返回
-  `null`，不留空格。
+  glyph）。TUI 不绘制品牌图片：有命名 `terminalFallback` 的面（当前默认模型、
+  添加 Provider 预设）在组件树里保留原 lucide 标记，未命名的面返回 `null`，
+  不留空格。可观察性：TUI 测试视图树会丢弃仅含 Canvas 的方盒，cell 截图也不
+  栅格化该图标，因此测试断言的是品牌图片盒缺席与纯决策
+  （`providerLogoTerminalView`），不是终端上的图标像素。
 - 加载失败按资产 URL 记入会话级集合：同一失败文件不会反复闪回破图。
 
 ## 5. 新增一个厂商

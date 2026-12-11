@@ -14,7 +14,15 @@
 //
 // Usage:
 //   node scripts/provider-logos-evidence.mjs --before <packaged build> --after <packaged build>
+//     [--base-commit <sha>] [--base-label <tag>] [--code-commit <sha>]
+//     [--rebased-onto <sha>] [--previous-evidence-commit <sha>]
+//     [--previous-evidence-note <text>] [--baseline-note <text>]
 //   node scripts/provider-logos-evidence.mjs --self-test
+//   node scripts/provider-logos-evidence.mjs --render-only   (re-render index.html from report.json)
+//
+// The report names phases relatively (`before · base <sha>`) and records the
+// SHAs under `provenance`: no machine-local build path is written, so the
+// checked-in report stays readable anywhere.
 //
 // Environment:
 //   E2E_PORT         first loopback port to try (default 13750)
@@ -39,7 +47,34 @@ const argValue = (name) => {
   const index = args.indexOf(name);
   return index >= 0 ? args[index + 1] : undefined;
 };
-const OUT = process.env.E2E_EVIDENCE || join(REPO, "openspec/changes", CHANGE, "evidence");
+/** Provenance flags: machine-readable SHAs for the report. The build paths
+ * themselves are not written into the report, so it stays portable. */
+const PROVENANCE = {
+  baseCommit: argValue("--base-commit"),
+  baseLabel: argValue("--base-label"),
+  codeCommit: argValue("--code-commit"),
+  rebasedOnto: argValue("--rebased-onto"),
+  previousEvidenceCommit: argValue("--previous-evidence-commit"),
+  previousEvidenceNote: argValue("--previous-evidence-note"),
+  baselineNote: argValue("--baseline-note"),
+};
+const shortSha = (sha) => (typeof sha === "string" && sha.length > 8 ? sha.slice(0, 8) : sha);
+/** The phase labels a report carries: relative names plus the SHA they were
+ * built at, never a machine-local path. */
+const phaseLabel = (phase) => {
+  const sha = phase === "before" ? PROVENANCE.baseCommit : PROVENANCE.codeCommit;
+  return sha ? `${phase} · ${phase === "before" ? "base" : "code"} ${shortSha(sha)}` : phase;
+};
+/** The change's evidence directory: the live change while it is open, its
+ * archive entry once it is archived. */
+const evidenceRoot = () => {
+  const live = join(REPO, "openspec/changes", CHANGE);
+  if (existsSync(live)) return join(live, "evidence");
+  const archive = join(REPO, "openspec/changes/archive");
+  const entry = existsSync(archive) ? readdirSync(archive).find((name) => name.endsWith(`-${CHANGE}`)) : undefined;
+  return entry ? join(archive, entry, "evidence") : join(REPO, "openspec/changes", CHANGE, "evidence");
+};
+const OUT = process.env.E2E_EVIDENCE || evidenceRoot();
 const HEADLESS = (process.env.E2E_HEADLESS || "true") !== "false";
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const PLAYWRIGHT = process.env.PLAYWRIGHT_CORE || "playwright-core";
@@ -366,6 +401,27 @@ const htmlEscape = (text) =>
 
 function renderReport(report) {
   const captures = report.captures;
+  const provenance = report.provenance && typeof report.provenance === "object" ? report.provenance : {};
+  const baseSha = shortSha(provenance.baseCommit);
+  const codeSha = shortSha(provenance.codeCommit);
+  const rebaseSha = shortSha(provenance.rebasedOnto);
+  const commitLine =
+    baseSha && codeSha
+      ? `Baseline <code>${htmlEscape(baseSha)}</code>${
+          provenance.baseLabel ? ` (${htmlEscape(provenance.baseLabel)})` : ""
+        } → after <code>${htmlEscape(codeSha)}</code>${
+          rebaseSha ? `, rebased onto <code>${htmlEscape(rebaseSha)}</code>` : ""
+        }.`
+      : `Baseline <code>${htmlEscape(report.phases.before)}</code>,
+  change <code>${htmlEscape(report.phases.after)}</code>.`;
+  const previousEvidence = provenance.previousEvidenceCommit
+    ? `<p class="summary">Previous evidence commit <code>${htmlEscape(shortSha(provenance.previousEvidenceCommit))}</code>${
+        provenance.previousEvidenceNote ? `: ${htmlEscape(provenance.previousEvidenceNote)}` : "."
+      }</p>`
+    : "";
+  const baselineNote = provenance.baselineNote
+    ? `<p class="summary">Baseline note: ${htmlEscape(provenance.baselineNote)}</p>`
+    : "";
   const rows = [];
   for (const theme of THEMES) {
     for (const viewport of VIEWPORTS) {
@@ -376,8 +432,8 @@ function renderReport(report) {
         <section class="pair">
           <h3>${htmlEscape(surface)} · ${theme} · ${viewport.id}px</h3>
           <div class="shots">
-            <figure><figcaption>before (${htmlEscape(report.phases.before)})</figcaption><img src="${htmlEscape(before?.shot ?? "")}" alt="before ${htmlEscape(surface)} ${theme} ${viewport.id}"></figure>
-            <figure><figcaption>after (${htmlEscape(report.phases.after)})</figcaption><img src="${htmlEscape(after?.shot ?? "")}" alt="after ${htmlEscape(surface)} ${theme} ${viewport.id}"></figure>
+            <figure><figcaption>${htmlEscape(report.phases.before)}</figcaption><img src="${htmlEscape(before?.shot ?? "")}" alt="before ${htmlEscape(surface)} ${theme} ${viewport.id}"></figure>
+            <figure><figcaption>${htmlEscape(report.phases.after)}</figcaption><img src="${htmlEscape(after?.shot ?? "")}" alt="after ${htmlEscape(surface)} ${theme} ${viewport.id}"></figure>
           </div>
           <table class="metrics">
             <tr><th>phase</th><th>logos</th><th>images</th><th>broken</th><th>boxes</th><th>overflow</th></tr>
@@ -427,15 +483,18 @@ function renderReport(report) {
 <h1>Provider logos · before/after evidence</h1>
 <p class="summary">
   Issue #144 (UI track #161), change <code>${htmlEscape(CHANGE)}</code>.
-  Baseline <code>${htmlEscape(report.phases.before)}</code>,
-  change <code>${htmlEscape(report.phases.after)}</code>.
+  ${commitLine}
   Captured ${htmlEscape(report.generatedAt)} with playwright-core + Chrome at
-  deviceScaleFactor 2. Assets: 12 vendors from
+  deviceScaleFactor 2. Phase labels are relative (no machine-local build
+  paths); the full SHAs stay in <code>report.json</code>'s provenance block.
+  Assets: 12 vendors from
   <code>@lobehub/icons-static-svg@1.107.0</code> (MIT, Copyright © LobeHub);
   <code>apikeyfan</code>/<code>wandapi</code> keep the neutral placeholder.
   zcode's <code>app.asar</code> assets were not copied (no recorded
   redistribution grant). Full table: <code>docs/PROVIDER-LOGOS.md</code>.
 </p>
+${previousEvidence}
+${baselineNote}
 
 <h2>Checks</h2>
 <table><tr><th>result</th><th>check</th><th>detail</th></tr>${checkRows}</table>
@@ -556,15 +615,27 @@ async function run() {
     await browser.close();
   }
 
+  const provenance = {};
+  for (const [key, value] of Object.entries(PROVENANCE)) {
+    if (value !== undefined) provenance[key] = value;
+  }
+  if (Object.keys(provenance).length > 0) {
+    provenance.captures = captures.length;
+    provenance.checks = checks.length;
+    provenance.reproduce =
+      "node scripts/provider-logos-evidence.mjs --before <build at baseCommit> --after <build at codeCommit>";
+    provenance.selfTest = "node scripts/provider-logos-evidence.mjs --self-test";
+  }
   const report = {
     change: CHANGE,
     issue: 144,
     generatedAt: new Date().toISOString(),
-    phases: { before: beforeDir, after: afterDir },
+    phases: { before: phaseLabel("before"), after: phaseLabel("after") },
     captures,
     extras,
     checks,
     pass: checks.every((check) => check.pass),
+    ...(Object.keys(provenance).length > 0 ? { provenance } : {}),
   };
   const problems = validateReport(report);
   if (problems.length) report.pass = false;
