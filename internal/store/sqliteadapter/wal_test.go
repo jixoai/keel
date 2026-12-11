@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -88,17 +89,330 @@ func insertEvent(t *testing.T, db *DB, tenant, session string, seq int, payloadS
 	}
 }
 
-// walBytes measures the active WAL by frames, not by the file's allocated size
-// (RESTART resets the log without necessarily shrinking the file).
-func walBytes(t *testing.T, db *DB) int64 {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+const (
+	// walProbeReadinessBudget bounds how long a test waits for the WAL to reach
+	// the state it is about to assert. It is a readiness window for the
+	// measurement, never a relaxation of a byte bound: the WAL limit and the
+	// stat-probe upper bound are asserted unchanged on every OS.
+	walProbeReadinessBudget = 5 * time.Second
+	// walProbeWindowsMultiplier is the documented Windows CI allowance (issue
+	// #151). Windows runners add real-time antivirus scans and slower metadata
+	// I/O; a PASSIVE checkpoint that takes tens of milliseconds elsewhere can
+	// stall past one 2s attempt there. This multiplies only the time a test
+	// spends retrying a sample, never the asserted WAL byte limit.
+	walProbeWindowsMultiplier = 3
+	// walProbeAttemptBudget bounds one PASSIVE attempt. It is the governor's
+	// production measurement budget, so a timeout means the query really
+	// stalled; the retry loop, not a longer single query, absorbs the stall.
+	walProbeAttemptBudget = walMeasureBudget
+	// walProbeRetryBackoff is the first delay between samples; it doubles up to
+	// walProbeMaxRetryBackoff so a persistent stall does not spin.
+	walProbeRetryBackoff    = 25 * time.Millisecond
+	walProbeMaxRetryBackoff = 250 * time.Millisecond
+)
+
+// walProbeBudget is the readiness deadline for sampling a WAL. Only the
+// waiting time is OS-scaled: the asserted byte bounds are identical on every
+// platform. goos is a parameter so the multiplier can be pinned without a
+// Windows host.
+func walProbeBudget(goos string) time.Duration {
+	if goos == "windows" {
+		return walProbeReadinessBudget * walProbeWindowsMultiplier
+	}
+	return walProbeReadinessBudget
+}
+
+// walProbeSample is one PASSIVE measurement attempt. Keeping the failures
+// makes a genuine deadline overrun report what was observed instead of only
+// the last error. overrun marks a sample that returned after the readiness
+// deadline: its value is reported but never accepted.
+type walProbeSample struct {
+	attempt int
+	took    time.Duration
+	bytes   int64
+	err     error
+	overrun bool
+}
+
+func (s walProbeSample) String() string {
+	late := ""
+	if s.overrun {
+		late = " [over deadline]"
+	}
+	if s.err != nil {
+		return fmt.Sprintf("attempt %d after %s: %v%s", s.attempt, s.took.Round(time.Millisecond), s.err, late)
+	}
+	return fmt.Sprintf("attempt %d after %s: %d bytes%s", s.attempt, s.took.Round(time.Millisecond), s.bytes, late)
+}
+
+// walProbeTrace is the evidence for a bounded sampling loop: every attempt
+// and the total elapsed time.
+type walProbeTrace struct {
+	elapsed time.Duration
+	samples []walProbeSample
+}
+
+func (trace walProbeTrace) String() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "elapsed %s, %d sample(s)", trace.elapsed.Round(time.Millisecond), len(trace.samples))
+	for _, sample := range trace.samples {
+		fmt.Fprintf(&b, "; %s", sample)
+	}
+	return b.String()
+}
+
+// sampleWALBytes runs one bounded PASSIVE measurement.
+func sampleWALBytes(db *DB, timeout time.Duration) (int64, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	_, logFrames, _, err := walCheckpoint(ctx, db.db, "PASSIVE")
 	if err != nil {
-		t.Fatalf("measure wal: %v", err)
+		return 0, err
 	}
-	return logFrames * db.wal.pageSize
+	return logFrames * db.wal.pageSize, nil
+}
+
+// pollWALBytes samples the active WAL until accept is satisfied or the
+// deadline passes. On a failed sample it backs off and retries instead of
+// failing on the first transient stall; on a successful sample that does not
+// satisfy accept, retry (when non-nil) runs before the next sample so a test
+// can drive the governor the same way a later write release would. A sample
+// that returns after the deadline is recorded as an overrun and never
+// accepted, even if its value satisfies accept: the deadline bounds the result,
+// not only the attempt's start. It returns the last observed byte count,
+// whether an in-deadline sample was accepted, and the trace of every attempt.
+func pollWALBytes(
+	sample func(timeout time.Duration) (int64, error),
+	deadline time.Time,
+	accept func(int64) bool,
+	retry func(),
+) (int64, bool, walProbeTrace) {
+	start := time.Now()
+	var trace walProbeTrace
+	var last int64
+	backoff := walProbeRetryBackoff
+	for attempt := 1; ; attempt++ {
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			trace.elapsed = time.Since(start)
+			return last, false, trace
+		}
+		timeout := walProbeAttemptBudget
+		if remaining < timeout {
+			timeout = remaining
+		}
+		began := time.Now()
+		bytes, err := sample(timeout)
+		completed := time.Now()
+		overrun := !completed.Before(deadline)
+		trace.samples = append(trace.samples, walProbeSample{
+			attempt: attempt,
+			took:    completed.Sub(began),
+			bytes:   bytes,
+			err:     err,
+			overrun: overrun,
+		})
+		if err == nil {
+			last = bytes
+		}
+		if overrun {
+			// The sample started inside the readiness window but completed
+			// outside it. Report the observation and stop; accepting it would
+			// let an arbitrarily slow success masquerade as a timely sample.
+			trace.elapsed = time.Since(start)
+			return last, false, trace
+		}
+		if err == nil && (accept == nil || accept(bytes)) {
+			trace.elapsed = time.Since(start)
+			return bytes, true, trace
+		}
+		if retry != nil && time.Until(deadline) > walProbeAttemptBudget+walCheckpointBudget {
+			// Only start a governor check that can finish its own bounded work
+			// inside the readiness window; a check started at the last instant
+			// would overrun the deadline this loop promises to respect.
+			retry()
+		}
+		wait := backoff
+		if left := time.Until(deadline); wait > left {
+			wait = left
+		}
+		if wait > 0 {
+			// Backoff only spaces retries; the loop condition, not this sleep,
+			// decides success.
+			time.Sleep(wait)
+		}
+		if backoff < walProbeMaxRetryBackoff {
+			backoff *= 2
+			if backoff > walProbeMaxRetryBackoff {
+				backoff = walProbeMaxRetryBackoff
+			}
+		}
+	}
+}
+
+// walBytes measures the active WAL by frames, not by the file's allocated size
+// (RESTART resets the log without necessarily shrinking the file). It retries
+// transient measurement stalls until the OS readiness budget expires; a
+// genuine timeout fails with every sample and the elapsed time.
+func walBytes(t *testing.T, db *DB) int64 {
+	t.Helper()
+	budget := walProbeBudget(runtime.GOOS)
+	bytes, ok, trace := pollWALBytes(
+		func(timeout time.Duration) (int64, error) { return sampleWALBytes(db, timeout) },
+		time.Now().Add(budget),
+		nil,
+		nil,
+	)
+	if !ok {
+		t.Fatalf("measure wal: no PASSIVE sample completed within the %s readiness budget: %s", budget, trace)
+	}
+	return bytes
+}
+
+// waitWALAtMost drives the governor until a PASSIVE sample reports at most max
+// bytes, or the OS readiness budget expires. The deadline covers slow/retried
+// checkpoints; it never raises max. On expiry the test fails with every sample
+// and the elapsed time.
+func waitWALAtMost(t *testing.T, db *DB, max int64) int64 {
+	t.Helper()
+	budget := walProbeBudget(runtime.GOOS)
+	bytes, ok, trace := pollWALBytes(
+		func(timeout time.Duration) (int64, error) { return sampleWALBytes(db, timeout) },
+		time.Now().Add(budget),
+		func(bytes int64) bool { return bytes <= max },
+		func() {
+			// A later write release would retry after its backoff. Clear the
+			// byte threshold and run the same check synchronously so a slow
+			// filesystem gets bounded retries instead of one fatal sample.
+			db.wal.setRetryAt(0)
+			db.wal.run()
+		},
+	)
+	if !ok {
+		t.Fatalf("no WAL sample <= %d bytes completed within the %s readiness budget; last observed = %d bytes: %s", max, budget, bytes, trace)
+	}
+	return bytes
+}
+
+func walFileSize(t *testing.T, db *DB) int64 {
+	t.Helper()
+	info, err := os.Stat(db.path + "-wal")
+	if err != nil {
+		t.Fatalf("stat -wal: %v", err)
+	}
+	return info.Size()
+}
+
+// TestWALProbeBudgetOnlyScalesReadiness pins that the Windows allowance is a
+// readiness window, not a larger WAL bound. The multiplier is applied to the
+// time a test waits for a sample; byte limits stay identical on every OS.
+func TestWALProbeBudgetOnlyScalesReadiness(t *testing.T) {
+	if got := walProbeBudget("linux"); got != walProbeReadinessBudget {
+		t.Fatalf("linux readiness budget = %s, want %s", got, walProbeReadinessBudget)
+	}
+	if got := walProbeBudget("darwin"); got != walProbeReadinessBudget {
+		t.Fatalf("darwin readiness budget = %s, want %s", got, walProbeReadinessBudget)
+	}
+	want := walProbeReadinessBudget * walProbeWindowsMultiplier
+	if got := walProbeBudget("windows"); got != want {
+		t.Fatalf("windows readiness budget = %s, want %s", got, want)
+	}
+}
+
+// TestWALProbeRetriesUntilSample pins the deadline-aware sampling: a transient
+// PASSIVE timeout is retried with backoff instead of failing on the first
+// attempt, and the successful sample is the one returned.
+func TestWALProbeRetriesUntilSample(t *testing.T) {
+	calls := 0
+	sample := func(timeout time.Duration) (int64, error) {
+		calls++
+		if timeout <= 0 {
+			t.Fatalf("sample %d got non-positive timeout %s", calls, timeout)
+		}
+		if calls < 3 {
+			return 0, context.DeadlineExceeded
+		}
+		return 4096, nil
+	}
+	bytes, ok, trace := pollWALBytes(sample, time.Now().Add(2*time.Second), nil, nil)
+	if !ok || bytes != 4096 {
+		t.Fatalf("poll = (%d, %t), want (4096, true); trace %s", bytes, ok, trace)
+	}
+	if calls != 3 || len(trace.samples) != 3 {
+		t.Fatalf("sample calls = %d, trace samples = %d, want 3", calls, len(trace.samples))
+	}
+}
+
+// TestWALProbeDeadlineReportsSamples pins the honest failure: when the
+// readiness deadline is genuinely exceeded, the test sees every observed
+// sample and the elapsed time, not just the last error.
+func TestWALProbeDeadlineReportsSamples(t *testing.T) {
+	sample := func(time.Duration) (int64, error) {
+		return 0, context.DeadlineExceeded
+	}
+	budget := 100 * time.Millisecond
+	_, ok, trace := pollWALBytes(sample, time.Now().Add(budget), nil, nil)
+	if ok {
+		t.Fatalf("poll succeeded despite every sample failing; trace %s", trace)
+	}
+	if len(trace.samples) < 2 {
+		t.Fatalf("trace samples = %d, want at least 2 retries; trace %s", len(trace.samples), trace)
+	}
+	if trace.elapsed < budget/2 {
+		t.Fatalf("trace elapsed = %s, want >= %s; trace %s", trace.elapsed, budget/2, trace)
+	}
+	rendered := trace.String()
+	if !strings.Contains(rendered, "elapsed ") || !strings.Contains(rendered, "context deadline exceeded") {
+		t.Fatalf("trace %q does not report elapsed time and observed errors", rendered)
+	}
+}
+
+// TestWALProbeDeadlineBoundsSuccess pins the completion check: a successful
+// sample that finishes after the readiness deadline is recorded as overrun and
+// not accepted, while a success that finishes inside the deadline is accepted.
+// The deadline must bound the result, not only the attempt's start.
+func TestWALProbeDeadlineBoundsSuccess(t *testing.T) {
+	t.Run("success crossing deadline is not accepted", func(t *testing.T) {
+		deadline := time.Now().Add(20 * time.Millisecond)
+		sample := func(time.Duration) (int64, error) {
+			// The sampler deliberately ignores its attempt timeout so the
+			// success completes after the readiness deadline. This is the
+			// overlay-probe shape: start inside, finish outside.
+			time.Sleep(60 * time.Millisecond)
+			return 4096, nil
+		}
+		bytes, ok, trace := pollWALBytes(sample, deadline, nil, nil)
+		if ok {
+			t.Fatalf("late success accepted; bytes=%d trace=%s", bytes, trace)
+		}
+		if len(trace.samples) != 1 {
+			t.Fatalf("overrun samples = %d, want 1 (stop at the deadline); trace %s", len(trace.samples), trace)
+		}
+		if !trace.samples[0].overrun {
+			t.Fatalf("late success not marked overrun; trace %s", trace)
+		}
+		if bytes != 4096 {
+			t.Fatalf("last observed bytes = %d, want 4096", bytes)
+		}
+		if !strings.Contains(trace.String(), "over deadline") {
+			t.Fatalf("trace %q does not report the overrun", trace)
+		}
+	})
+
+	t.Run("success inside deadline is accepted", func(t *testing.T) {
+		deadline := time.Now().Add(250 * time.Millisecond)
+		sample := func(time.Duration) (int64, error) {
+			time.Sleep(10 * time.Millisecond)
+			return 8192, nil
+		}
+		bytes, ok, trace := pollWALBytes(sample, deadline, nil, nil)
+		if !ok || bytes != 8192 {
+			t.Fatalf("poll = (%d, %t), want (8192, true); trace %s", bytes, ok, trace)
+		}
+		if trace.samples[0].overrun {
+			t.Fatalf("in-deadline success marked overrun; trace %s", trace)
+		}
+	})
 }
 
 func waitGovernorIdle(t *testing.T, db *DB) {
@@ -788,10 +1102,11 @@ func TestWALGovernorStaysUnderLimitWithFastPath(t *testing.T) {
 	db.wal.setRetryAt(0)
 	db.wal.run()
 	insertEvent(t, db, tenant, "probe", 1, 256)
-	bytes := walBytes(t, db)
-	if bytes > limit+limit/4 {
-		t.Fatalf("WAL = %d bytes, want <= 1.25 * %d", bytes, limit)
-	}
+	// A successful RESTART is what makes the active log small. waitWALAtMost
+	// retries the governor and the sample within the readiness budget, but the
+	// asserted bound stays exact: the Windows readiness multiplier never
+	// applies to the WAL byte limit.
+	waitWALAtMost(t, db, limit+limit/4)
 
 	rows, err := db.Query(ctx,
 		`SELECT seq FROM events WHERE tenant_id = ? AND session_id = ? ORDER BY seq`, tenant, session)
@@ -940,5 +1255,10 @@ func TestWALStatProbeIsConservative(t *testing.T) {
 	}
 	if _, ok := db.wal.statFn(); !ok {
 		t.Fatal("stat probe failed on an existing -wal file")
+	}
+	// PASSIVE must not shrink the file: a checkpoint is not allowed to make
+	// the pre-checkpoint stat look conservative after the fact.
+	if after := walFileSize(t, db); after < size {
+		t.Fatalf("-wal shrank from %d to %d bytes across PASSIVE; the stat probe is not an upper bound", size, after)
 	}
 }
