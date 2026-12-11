@@ -1,6 +1,6 @@
 # Size inventory — gate violations on `origin/main`
 
-Total: **456** violations in **65** files.
+Total: **459** violations in **66** files.
 
 | file | violations |
 |---|---:|
@@ -27,6 +27,7 @@ Total: **456** violations in **65** files.
 | `web/src/screens/board/automation.tsx` | 5 |
 | `web/src/screens/board/page.tsx` | 5 |
 | `web/src/screens/books/persona-editor.tsx` | 4 |
+| `web/App.tsx` | 3 |
 | `web/src/screens/login.tsx` | 3 |
 | `web/src/screens/model-picker.tsx` | 3 |
 | `web/src/screens/session-status-pane.tsx` | 3 |
