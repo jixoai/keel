@@ -1,11 +1,14 @@
-# After — task/keel-web-baseline
+# After — task/keel-web-baseline (P2 head)
 
 Command:
     cd web && nsh test --target tui
 
 Result (macOS arm64, nsh 0.9.0, 2026-12-12):
-    960 tests: 958 passed, 0 failed, 2 skipped (21m 17s)
+    962 tests: 960 passed, 0 failed, 2 skipped (20m 59s)
     EXIT=0
+
+The baseline had 960 tests; this run includes two added P2 regression tests (the
+English-guard negative case and the constrained pane-squeeze case).
 
 Failures: none.
 
@@ -15,11 +18,11 @@ Skips (2, both existing native-only suites; they require KEEL_AGENT_URL + --targ
 
 Key cases in this run (all pass):
 - src/screens/books/table-geometry.tui.test.tsx 3/3 (1280, 1024, 1440)
-- src/screens/books/i18n-english.tui.test.tsx 7/7
+- src/screens/books/i18n-english.tui.test.tsx 8/8 (incl. non-chrome 设置 guard)
 - src/plugins/slots.tui.test.tsx 3/3
 - src/screens/share.tui.test.tsx 3/3
 - src/screens/system-bar.test.tsx 7/7 (target contract)
-- src/ui/kit/layout/resizable-pane.test.tsx 9/9
+- src/ui/kit/layout/resizable-pane.test.tsx 10/10 (incl. constrained squeeze)
 - src/screens/open-intelligent.tui.test.tsx 6/6
 - realtime.test.tsx 12/12
 

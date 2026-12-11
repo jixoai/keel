@@ -199,3 +199,20 @@ test("container: a stored width is restored before the first drag, and clamped",
   const tooNarrow = await openAt(1280, { [PANE_WIDTH_STORAGE_KEYS.leftNav]: "10" });
   expect(tooNarrow.layout("id:fixture-left")?.width).toBe(168);
 });
+
+test("container: a constrained breakpoint squeeze leaves storage unchanged", async () => {
+  // The TUI target rejects `app.setViewport` (the terminal size is fixed by
+  // `open`), so the squeeze is the fixed constrained viewport: a stored 320 is
+  // clamped to 168 at 768, but the clamped value must not be written back.
+  // The drag test above is the positive branch (a reader drag does write).
+  const wide = await openAt(1280);
+  expect(wide.storage()).toEqual({});
+
+  const squeezed = await openAt(768, { [PANE_WIDTH_STORAGE_KEYS.leftNav]: "320" });
+  expect(squeezed.texts()).toContain("168|264|0");
+  expect(squeezed.storage()[PANE_WIDTH_STORAGE_KEYS.leftNav]).toBe("320");
+
+  // Crossing into the tablet band also opens no key for a default column.
+  const tablet = await openAt(768);
+  expect(tablet.storage()).toEqual({});
+});

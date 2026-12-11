@@ -42,6 +42,14 @@ NOT mix a translated fragment with a hardcoded Chinese sentence.
 - **THEN** it sets `setLocale("zh-CN")` and opens the app with `locale: "zh-CN"`
 - **AND** it resets the locale after the test
 
+#### Scenario: shell chrome exclusion is scoped
+- **WHEN** an English-surface guard ignores a terminal system-bar label
+- **THEN** it counts that label inside the action's own testID and subtracts only those occurrences
+- **AND** the same string elsewhere (the ChapterRail's `shell.settings`, a plugin panel, a
+  delivered surface) still fails the guard
+- **AND** a negative test pins zero chrome counts, one chrome count plus a duplicate, and
+  exactly one chrome count
+
 ### Requirement: TUI geometry follows the terminal host
 
 Geometry assertions MUST use stable semantic nodes (`role`, `testID`) and a fixed viewport.
@@ -63,6 +71,14 @@ panel widths are laid on an 8px cell grid. A test MUST NOT be reduced to no asse
 - **WHEN** a 260px left navigation is restored
 - **THEN** the committed/read-out width is 260
 - **AND** the drawn box is 256 because the terminal snaps to its 8px grid
+
+#### Scenario: constrained breakpoint squeeze
+- **WHEN** a stored 320px left navigation is opened at 768 (or a default column opens at a
+  constrained width)
+- **THEN** the clamped read-out is 168 (`168|264|0`), but `storage` still holds `320`
+- **AND** a default 1280/768 open writes no key; because `app.setViewport` is rejected under
+  `--target tui`, the fixed constrained opens plus the drag-persistence test are the
+  equivalence for the squeeze and the reader-drag branches
 
 ### Requirement: Asynchronous TUI tests are deterministic
 

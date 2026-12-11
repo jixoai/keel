@@ -34,8 +34,10 @@
     `relationLabel` 的 viewer/editor；`identity.groups.cannotGrant` 复用已有 key。
   - 测试用 `t(key)` 读同一张表（`shares.test.ts`、`identity-access.test.ts`），不再写死中文；
     `share.tui.test.tsx` 显式以 zh-CN 打开（它断言的是中文界面）。
-  - English 守卫把系统栏的「设置」当作它已经声明为 shell chrome 的整节点过滤掉；交付面仍逐字
-    检查（`i18n-english.tui.test.tsx`）。
+  - English 守卫不再按字符串全局删除系统栏 chrome：每个终端短标签只在它自己的
+    `id:system-bar-*` 动作节点内按渲染次数扣除；ChapterRail `shell.settings` 或任何其他位置的
+    同名「设置」仍会失败。负向用例覆盖 0 次、1 次 chrome + 1 个重复、恰好 1 次三种情况
+    （`i18n-english.tui.test.tsx`）。
 - **TUI 几何按宿主事实断言**
   - `table-geometry.tui.test.tsx` 改用当前可访问名：头像 `image` 不进入 cell name
     （`客服一号 …`、`客服团队 …`、`李娜 lina`、`客服组`）。

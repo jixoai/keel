@@ -24,9 +24,11 @@
 - [x] 2.4 `share.tui.test.tsx` 显式以 zh-CN 打开并 `afterEach setLocale(null)`；
       不再依赖宿主 locale（中文宿主通过、英文宿主失败）。
       验证：`nsh test --target tui src/screens/share.tui.test.tsx` 3/3。
-- [x] 2.5 `i18n-english.tui.test.tsx` 的 shell chrome 过滤补「设置」（系统栏动作的终端标签，
-      与已过滤的「命令」同一来源）；交付面仍逐字检查。
-      验证：7/7。
+- [x] 2.5 `i18n-english.tui.test.tsx` 的 shell chrome 过滤按**系统栏动作自身 testID**计数
+      （`id:system-bar-* >> text:<label>`），不再按字符串全局删除；同一字符串出现在
+      ChapterRail/交付面时仍然计入。新增负向用例：无 chrome 计数的 `设置` 必失败、chrome
+      计数 1 但出现两次仍失败、恰好一次才放行。
+      验证：`nsh test --target tui src/screens/books/i18n-english.tui.test.tsx` 8/8。
 
 ## 3. TUI 几何
 
@@ -42,8 +44,12 @@
       验证：`container: a drag commits the width and persists it` 通过且 storage 写入 248。
 - [x] 3.4 存储宽度在 TUI 8px 网格取整：260 的提交读数仍是 260，绘制盒 256；测试同时断言
       两者，其余 clamp（320 / 168）不变。
-      验证：`resizable-pane.test.tsx` 9/9。
-- [x] 3.5 kit registry 随新导出重生成（`cd web && node kit/gen-registry.mjs`）：
+      验证：`resizable-pane.test.tsx` 10/10。
+- [x] 3.5 约束断点挤压不写存储：TUI 不支持 `app.setViewport`（终端尺寸由 `open` 固定），
+      因此用固定视口复现——768 下 stored 320 被 clamp 成 168（读数 `168|264|0`），
+      `storage` 仍是 `320`；默认 1280/768 不新增 key。与 3.3 的正向 drag 持久化互为对照。
+      验证：`container: a constrained breakpoint squeeze leaves storage unchanged`。
+- [x] 3.6 kit registry 随新导出重生成（`cd web && node kit/gen-registry.mjs`）：
       `exported 252 (unlisted 172)`，`kit-registry.generated.tsx` 与生成器一致。
       验证：`node web/kit/gen-registry.mjs` 后 `git diff --exit-code` 无差异。
 
@@ -72,11 +78,14 @@
 ## 6. 证据与门
 
 - [x] 6.1 `cd web && nsh check`：退出码 0，无诊断。
-- [x] 6.2 全量 `cd web && nsh test --target tui`：960 tests，958 passed / 0 failed / 2 skipped
-      （21m17s，EXIT=0）；after 日志与计数写入 `evidence/after.txt`。
+- [x] 6.2 全量 `cd web && nsh test --target tui`：962 tests，960 passed / 0 failed / 2 skipped
+      （20m59s，EXIT=0；基线 960 个 + 本 change 新增 2 个 P2 回归用例）；after 日志与计数写入
+      `evidence/after.txt`。
 - [x] 6.3 `cd web && KIT_SHOTS_DIR=/tmp/keel-kit-gate-138 bash ../scripts/kit-gate.sh`：
       registry / ui-alignment / table-columns / size / icon / imports / check-web / check-kit /
       tui-web / package-kit / 三个 viewport 的 probe 与 coverage 全部 PASS；
       `tui-web` 960 tests / 958 passed / 0 failed / 2 skipped，`kit-gate: PASS`，EXIT=0。
+      kit gate 跑在产品代码提交 `4e6bc5ef`；P2 提交只改测试与 evidence，新增的 2 个用例由
+      6.2 的 962-test 全量 run 覆盖。
 - [x] 6.4 `openspec validate keel-web-test-baseline --strict` 通过。
 - [x] 6.5 提交、推送、开 PR（引用 #138），不合并；正文含 before/after 计数、命令与失败名单。
