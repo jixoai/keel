@@ -29,6 +29,22 @@ export const newTaskOpen = signal(false);
  * the zero-channel empty state opens this instead of dead-ending (issue #146). */
 export const newChannelOpen = signal(false);
 export const newChannelPath = signal("");
+/** Channel management (issue #187): the list sheet, one rename draft and the
+ * owner drawer. All are board.manage-gated in the page. */
+export const channelManageOpen = signal(false);
+export const channelRenamePath = signal<string | null>(null);
+export const channelRenameDraft = signal("");
+export const channelOwnersPath = signal<string | null>(null);
+export const channelOwnerDraft = signal("");
+/** Automation creation sheets. */
+export const newWatcherOpen = signal(false);
+export const newWatcherChannel = signal("");
+export const newWatcherText = signal("");
+export const newWatcherTypes = signal("message.posted");
+export const newScheduleOpen = signal(false);
+export const newScheduleChannel = signal("");
+export const newScheduleText = signal("");
+export const newScheduleEvery = signal(3600);
 export const filterSheetOpen = signal(false);
 export const shortcutHelpOpen = signal(false);
 export const moreSheetOpen = signal(false);
@@ -66,6 +82,19 @@ export function resetBoardUi(): void {
   newTaskOpen.set(false);
   newChannelOpen.set(false);
   newChannelPath.set("");
+  channelManageOpen.set(false);
+  channelRenamePath.set(null);
+  channelRenameDraft.set("");
+  channelOwnersPath.set(null);
+  channelOwnerDraft.set("");
+  newWatcherOpen.set(false);
+  newWatcherChannel.set("");
+  newWatcherText.set("");
+  newWatcherTypes.set("message.posted");
+  newScheduleOpen.set(false);
+  newScheduleChannel.set("");
+  newScheduleText.set("");
+  newScheduleEvery.set(3600);
   filterSheetOpen.set(false);
   shortcutHelpOpen.set(false);
   moreSheetOpen.set(false);

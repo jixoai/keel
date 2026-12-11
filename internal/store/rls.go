@@ -109,6 +109,9 @@ var rlsTenantTables = []string{
 	"permission_group_grants",
 	"permission_grants",
 	"resource_relations",
+	// Board channel display/archive metadata (issue #187): tenant data keyed by
+	// the board's immutable channel path.
+	"board_channel_meta",
 	"auth_sessions",
 	"auth_events",
 	"bot_api_keys",

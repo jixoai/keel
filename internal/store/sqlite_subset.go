@@ -155,6 +155,12 @@ type sqliteSubset interface {
 	reconcileBrowserPortJournal(context.Context, uuid.UUID, string, string, time.Time) (BrowserPortJournalRow, error)
 	purgeBrowserPortJournal(context.Context, uuid.UUID, time.Time) (int64, error)
 
+	// Board channel display/archive metadata (sqlite_board_channel_meta.go,
+	// tenant schema v22, issue #187).
+	getBoardChannelMeta(context.Context, uuid.UUID, string) (BoardChannelMeta, error)
+	listBoardChannelMeta(context.Context, uuid.UUID) ([]BoardChannelMeta, error)
+	upsertBoardChannelMeta(context.Context, BoardChannelMeta) (BoardChannelMeta, error)
+
 	// Blob store and byte usage (sqlite_blobs.go). addRef stays tenant-scoped;
 	// casBlobExists, pendingThumbnails and releaseExpired are operator scans
 	// over initialized tenant files because their PostgreSQL SQL is global.

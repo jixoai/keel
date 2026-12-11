@@ -483,3 +483,49 @@ test("TUI: 390 手机——两行 wrap tabs（全部可见可点）、筛选收�
   await view.press("id:board-filter-archive");
   await view.waitFor("id:board-row-826", { timeout: 20_000 });
 }, 120_000);
+
+test("TUI: 频道管理——列表/切换/改名/归档/所有者与五态 (issue #187)", async () => {
+  const view = await harness(1440, "channel-manage");
+  await view.waitFor("id:board-channel-manage-row-work", { timeout: 20_000 });
+  const texts = view.texts().join("\n");
+  expect(texts).toContain("频道管理");
+  expect(texts).toContain("work/production");
+  expect(texts).toContain("所有者");
+  expect(view.shows("id:board-channel-switch-work")).toBe(true);
+  expect(view.shows("id:board-channel-rename-work")).toBe(true);
+  expect(view.shows("id:board-channel-archive-work")).toBe(true);
+  await view.press("id:board-channel-rename-work");
+  await view.waitFor("id:board-channel-rename-input", { timeout: 20_000 });
+
+  const owners = await harness(1440, "channel-manage");
+  await owners.waitFor("id:board-channel-manage-row-work", { timeout: 20_000 });
+  await owners.press("id:board-channel-owners-work");
+  await owners.waitFor("text:/至少保留一位所有者/", { timeout: 20_000 });
+
+  const empty = await harness(1440, "channel-manage-empty");
+  await empty.waitFor("id:board-channel-manage-empty", { timeout: 20_000 });
+
+  const loading = await harness(1440, "channel-manage-loading");
+  await loading.waitFor("id:board-channel-manage-skeleton", { timeout: 20_000 });
+
+  const failed = await harness(1440, "channel-manage-error");
+  await failed.waitFor("id:board-channel-manage-error", { timeout: 20_000 });
+
+  const denied = await harness(1440, "channel-manage-permission");
+  await denied.waitFor("id:board-channel-manage-permission", { timeout: 20_000 });
+  expect(denied.texts().join("\n")).toContain("board.manage");
+}, 120_000);
+
+test("TUI: 同步未启用与自动化创建入口 (issue #187)", async () => {
+  const sync = await harness(1440, "sync-disabled");
+  await sync.waitFor("id:board-sync-disabled", { timeout: 20_000 });
+  const syncText = sync.texts().join("\n");
+  expect(syncText).toContain("同步未启用");
+  expect(syncText).toContain("board.sync.enabled");
+  expect(sync.shows("id:board-sync-error")).toBe(false);
+
+  const automation = await harness(1440, "automation-empty");
+  await automation.waitFor("id:board-schedule-create-open", { timeout: 20_000 });
+  await automation.press("id:board-schedule-create-open");
+  await automation.waitFor("id:board-schedule-create-text", { timeout: 20_000 });
+}, 120_000);

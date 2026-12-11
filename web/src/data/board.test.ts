@@ -453,6 +453,118 @@ test("board HTTP：live schedule 走 DELETE，dead 走 clear", async () => {
   expect(calls.at(-1)?.url).toContain("/v1/board/schedules/dead-1/clear");
 });
 
+test("board HTTP：新建任务只在 claim 时携带 lease（issue #187）", async () => {
+  const bodies: string[] = [];
+  const fetchImpl = (async (_url: unknown, init?: RequestInit) => {
+    bodies.push(String(init?.body ?? ""));
+    return {
+      ok: true,
+      status: 201,
+      headers: { get: () => null },
+      json: async () => ({
+        task: {
+          id: "1",
+          channel: "work",
+          text: "测试",
+          createdAt: new Date().toISOString(),
+          task: { state: "ready", owner: "account:1", by: "account:1", needs: [], epoch: 1 },
+        },
+      }),
+      text: async () => "",
+    };
+  }) as unknown as FetchLike;
+  const http = new KeelHttp("", fetchImpl);
+
+  // The sheet always has a default 900s lease; an unchecked claim must not
+  // send it, or the board answers 400 "lease: `lease` goes with `claim`".
+  await http.boardCreateTask({ channel: "work", text: "普通任务", claim: false, lease: 900 });
+  const ordinary = JSON.parse(bodies.at(-1)!) as Record<string, unknown>;
+  expect(ordinary.lease).toBeUndefined();
+  expect(ordinary.claim).toBeUndefined();
+
+  await http.boardCreateTask({ channel: "work", text: "认领任务", claim: true, lease: 30 });
+  const claimed = JSON.parse(bodies.at(-1)!) as Record<string, unknown>;
+  expect(claimed.claim).toBe(true);
+  expect(claimed.lease).toBe(30);
+});
+
+test("board：sync_disabled 是配置态，不是任务不存在 (issue #187)", () => {
+  const failure = boardFailureOf(
+    new KeelApiError(404, "the board sync is disabled for this tenant", [], undefined, "sync_disabled"),
+  );
+  expect(failure.kind).toBe("sync_disabled");
+  expect(boardFailureCopy(failure).title).toBe("同步未启用");
+});
+
+test("board store：同步关闭时进入 disabled 面，不显示重试错误页 (issue #187)", async () => {
+  class SyncOff extends FixtureBoard {
+    override async boardSyncEntries(): Promise<never> {
+      throw new KeelApiError(404, "the board sync is disabled for this tenant", [], undefined, "sync_disabled");
+    }
+  }
+  setEffectivePermissions({ "board.read": "tenant", "board.write": "tenant", "board.manage": "tenant" }, false);
+  store.setBoardTransport(new SyncOff());
+  boardStore.reset();
+  try {
+    await boardStore.open();
+    await boardStore.loadSync();
+    expect(boardStore.syncPhase()).toBe("disabled");
+    expect(boardStore.syncError()?.kind).toBe("sync_disabled");
+    expect(boardStore.sync()).toBeNull();
+  } finally {
+    boardStore.reset();
+    store.setBoardTransport(null);
+  }
+});
+
+test("board store：频道管理加载、切换、改名、归档与所有者 (issue #187)", async () => {
+  setEffectivePermissions({ "board.read": "tenant", "board.write": "tenant", "board.manage": "tenant" }, false);
+  store.setBoardTransport(new FixtureBoard());
+  boardStore.reset();
+  try {
+    await boardStore.open();
+    await boardStore.loadChannelAdmin();
+    expect(boardStore.channelAdminPhase()).toBe("ready");
+    expect(boardStore.channelAdmin().some((channel) => channel.path === "work")).toBe(true);
+    expect(boardStore.canManageChannels()).toBe(true);
+
+    await boardStore.setActiveChannel("work/production");
+    expect(boardStore.activeChannel()).toBe("work/production");
+    expect(boardStore.query().channel).toBe("work/production");
+
+    expect(await boardStore.updateChannel({ path: "work", displayName: "工作台" })).toBe(true);
+    expect(boardStore.channelLabel("work")).toBe("工作台");
+    expect(await boardStore.updateChannel({ path: "work", archived: true })).toBe(true);
+    expect(boardStore.channelAdmin().find((channel) => channel.path === "work")?.archived).toBe(true);
+    expect(await boardStore.updateChannel({ path: "work", archived: false })).toBe(true);
+
+    const ownerId = boardStore.actors()[0]?.id.replace(/^account:/, "").split("+")[0] ?? "";
+    if (ownerId) {
+      expect(await boardStore.updateChannelOwner("work", ownerId, "add")).toBe(true);
+    }
+  } finally {
+    boardStore.reset();
+    store.setBoardTransport(null);
+  }
+});
+
+test("board store：自动化创建监视器与定时任务 (issue #187)", async () => {
+  setEffectivePermissions({ "board.read": "tenant", "board.write": "tenant", "board.manage": "tenant" }, false);
+  store.setBoardTransport(new FixtureBoard());
+  boardStore.reset();
+  try {
+    await boardStore.open();
+    await boardStore.loadAutomation();
+    expect(await boardStore.createWatcher({ channel: "work", text: "收到新任务", types: ["message.posted"] })).toBe(true);
+    expect(boardStore.automation()?.watchers.length ?? 0).toBeGreaterThan(0);
+    expect(await boardStore.createSchedule({ channel: "work", text: "每天提醒", everySeconds: 86400 })).toBe(true);
+    expect(boardStore.automation()?.schedules.some((schedule) => schedule.channel === "work")).toBe(true);
+  } finally {
+    boardStore.reset();
+    store.setBoardTransport(null);
+  }
+});
+
 test("board store：/me 缺失时身份未知但队列仍可用", async () => {
   class NoMe extends FixtureBoard {
     override async boardMe(): Promise<never> {

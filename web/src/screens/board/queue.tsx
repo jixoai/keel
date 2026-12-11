@@ -169,7 +169,7 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
   const actors = () => boardStore.actors();
   const channelItems = () => [
     { value: "", title: "全部频道" },
-    ...channels().map((channel) => ({ value: channel.path, title: channel.path })),
+    ...channels().map((channel) => ({ value: channel.path, title: boardStore.channelLabel(channel.path) })),
   ];
   const labelItems = () => {
     const items = [{ value: "", title: "全部标签" }];

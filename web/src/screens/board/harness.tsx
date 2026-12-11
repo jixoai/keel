@@ -32,6 +32,7 @@ import { setEffectivePermissions } from "../../data/permissions";
 import { store } from "../../data/store";
 import { BooksChrome } from "../books/shell";
 import { BoardPage, GonePage } from "./page";
+import { channelManageOpen, newScheduleOpen, newWatcherOpen } from "./state";
 
 const scenario = (): string => String((host.params as Record<string, unknown> | undefined)?.scenario ?? "success");
 
@@ -53,6 +54,7 @@ function permissions(): Record<string, "own" | "team" | "tenant" | "all"> {
     case "reader":
     case "sync-reader":
     case "automation-reader":
+    case "channel-manage-permission":
     case "no-channels-reader":
       return { ...READER };
     default:
@@ -240,9 +242,35 @@ function transport(): BoardApi {
     };
     return base;
   }
+  if (name === "sync-disabled") {
+    const off = async (): Promise<never> => {
+      throw failure(404, "the board sync is disabled for this tenant", "sync_disabled");
+    };
+    base.boardSyncEntries = off;
+    base.boardSyncStatus = off;
+    base.boardSyncInbox = off;
+    base.boardSyncFailures = off;
+    base.boardSyncCredentials = off;
+    return base;
+  }
   if (name === "automation-error") {
     base.boardWatchers = async () => {
       throw failure(500, "自动化状态不可用", "internal", "req-auto-1");
+    };
+    return base;
+  }
+  if (name === "channel-manage-empty") {
+    base.boardChannelAdmin = async () => ({ channels: [] });
+    return base;
+  }
+  if (name === "channel-manage-loading") {
+    const never = <T,>(): Promise<T> => new Promise<T>(() => {});
+    base.boardChannelAdmin = never;
+    return base;
+  }
+  if (name === "channel-manage-error") {
+    base.boardChannelAdmin = async () => {
+      throw failure(500, "频道管理不可用", "internal", "req-channel-1");
     };
     return base;
   }
@@ -278,6 +306,20 @@ function Harness() {
     else if (scenario() === "task-loading" || scenario() === "task-error") store.openBoard("queue", "999");
     else if (scenario() === "gone") store.openGone();
     else store.openBoard("queue", taskId, search);
+    if (scenario().startsWith("channel-manage")) {
+      // The board page's route effect resets the sheets after the first route
+      // change; open after that pass so the scenario lands on the sheet.
+      setTimeout(() => {
+        void boardStore.loadChannelAdmin();
+        channelManageOpen.set(true);
+      }, 50);
+    }
+    if (scenario() === "automation-create-schedule") {
+      setTimeout(() => newScheduleOpen.set(true), 50);
+    }
+    if (scenario() === "automation-create-watcher") {
+      setTimeout(() => newWatcherOpen.set(true), 50);
+    }
   });
   return (
     <BooksChrome>

@@ -1,0 +1,59 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8" />
+<title>Issue #187 · board actions before/after</title>
+<style>
+body{font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0;background:#f6f5f2;color:#1d1d1b}
+main{max-width:1180px;margin:0 auto;padding:40px 24px 80px}h1{font-size:28px;margin:0 0 6px}
+.meta{color:#666;margin:0 0 24px}.pill{display:inline-block;padding:2px 10px;border-radius:999px;background:#dff3e4;color:#1f6b34}
+section{background:#fff;border:1px solid #e4e1da;border-radius:12px;padding:18px 20px;margin:18px 0}
+h2{font-size:18px;margin:0 0 4px}p{margin:0 0 12px;color:#555}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}figure{margin:0}img{width:100%;border:1px solid #ddd;border-radius:8px;display:block}
+figcaption{font-size:12px;color:#777;padding-top:4px}.bad{color:#a11}
+code{background:#f0eee9;padding:1px 5px;border-radius:4px}pre{white-space:pre-wrap;background:#1e1e1e;color:#ddd;padding:14px;border-radius:8px;font-size:12px;max-height:360px;overflow:auto}
+</style></head><body><main>
+<h1>Issue #187 · 任务面板动作与 Channel 管理 · before/after</h1>
+<p class="meta">Base <code>7384f9295f177031344cea971dee4207d23c9f5b</code> · real <code>keel serve</code> on port 13681 · generated 20261211T102050Z · <span class="pill">PASS</span></p>
+<section><h2>任务面板头部与新建任务</h2><p>Before: no channel concept, only a filter and a one-time create sheet. After: active-channel switcher + 管理频道 in the header; New Task defaults to the active channel.</p><div class="pair">
+    <figure><img src="shots/before-queue.png" alt="任务面板头部与新建任务 before" /><figcaption>Before · 1440×900</figcaption></figure>
+    <figure><img src="shots/after-queue.png" alt="任务面板头部与新建任务 after" /><figcaption>After · 1440×900</figcaption></figure>
+  </div></section>
+<section><h2>新建任务表单</h2><p>The form is visually unchanged. The 400 fix is the request body: lease is now sent only with claim; see the HTTP transcript and board HTTP test.</p><div class="pair">
+    <figure><img src="shots/before-new-task.png" alt="新建任务表单 before" /><figcaption>Before · 1440×900</figcaption></figure>
+    <figure><img src="shots/after-new-task.png" alt="新建任务表单 after" /><figcaption>After · 1440×900</figcaption></figure>
+  </div></section>
+<section><h2>Channel 管理</h2><p>Before: no list/switch/rename/archive/owner surface. After: the board.manage sheet lists every channel with display name, archive mark and owner count.</p><div class="pair">
+    <figure><img src="shots/before-queue.png" alt="Channel 管理 before" /><figcaption>Before · 1440×900</figcaption></figure>
+    <figure><img src="shots/after-channel-manage.png" alt="Channel 管理 after" /><figcaption>After · 1440×900</figcaption></figure>
+  </div></section>
+<section><h2>Channel 改名 / 所有者</h2><p>Rename changes only the display alias (the path is immutable). The owner sheet adds/removes existing board_channel owner relations and refuses the last owner.</p><div class="pair">
+    <figure><img src="shots/before-queue.png" alt="Channel 改名 / 所有者 before" /><figcaption>Before · 1440×900</figcaption></figure>
+    <figure><img src="shots/after-channel-rename.png" alt="Channel 改名 / 所有者 after" /><figcaption>After · 1440×900</figcaption></figure>
+  </div></section>
+<section><h2>自动化空态与创建</h2><p>Before: dead end claiming automation is deployment-only. After: create schedule/watcher entries; the next pair shows the schedule form.</p><div class="pair">
+    <figure><img src="shots/before-automation-empty.png" alt="自动化空态与创建 before" /><figcaption>Before · 1440×900</figcaption></figure>
+    <figure><img src="shots/after-automation-empty.png" alt="自动化空态与创建 after" /><figcaption>After · 1440×900</figcaption></figure>
+  </div></section>
+<section><h2>自动化创建表单</h2><p>The create sheet writes POST /v1/board/schedules (hourly/daily/weekly) or POST /v1/board/watchers with the bounded post action.</p><div class="pair">
+    <figure><img src="shots/before-automation-empty.png" alt="自动化创建表单 before" /><figcaption>Before · 1440×900</figcaption></figure>
+    <figure><img src="shots/after-automation-create.png" alt="自动化创建表单 after" /><figcaption>After · 1440×900</figcaption></figure>
+  </div></section>
+<section><h2>同步未启用</h2><p>Before: the real 404 sync_disabled was rendered as 任务不存在 / 任务不存在，或你没有访问这个频道. After: an explicit 同步未启用 face naming board.sync.enabled, with no retry loop.</p><div class="pair">
+    <figure><img src="shots/before-sync-disabled.png" alt="同步未启用 before" /><figcaption>Before · 1440×900</figcaption></figure>
+    <figure><img src="shots/after-sync-disabled.png" alt="同步未启用 after" /><figcaption>After · 1440×900</figcaption></figure>
+  </div></section>
+<section><h2>Capture commands</h2><pre>[ok] go build -o /tmp/keel-187-evidence/keel ./cmd/keel
+  cwd /Users/kzf/Dev/GitHub/jixoai/fde2e/.worktrees/keel-board-actions
+  1.2s
+
+[ok] nsh package --target web -o /tmp/keel-187-evidence/after
+  cwd /Users/kzf/Dev/GitHub/jixoai/fde2e/.worktrees/keel-board-actions/web
+  38.0s
+
+[ok] tar -xf tree.tar
+  cwd /tmp/keel-187-before-ui
+  6.4s
+
+[ok] nsh package --target web -o /tmp/keel-187-evidence/before
+  cwd /tmp/keel-187-before-ui/web
+  71.3s</pre></section>
+<section><h2>Evidence files</h2><p>after-automation-create.png, after-automation-empty.png, after-channel-manage.png, after-channel-owners.png, after-channel-rename.png, after-new-task.png, after-queue.png, after-sync-disabled.png, before-automation-empty.png, before-new-task.png, before-queue.png, before-sync-disabled.png</p><p>Missing: none</p></section>
+</main></body></html>

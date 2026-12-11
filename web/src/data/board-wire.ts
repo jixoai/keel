@@ -138,6 +138,39 @@ export interface BoardChannelsPage {
   next?: string | null;
 }
 
+/** A channel owner as the keel administration route reports it. The account ID
+ * is the stable key; names are display data resolved best effort. */
+export interface BoardChannelOwnerView {
+  accountId: string;
+  username?: string;
+  displayName?: string;
+}
+
+/** The channel administration view (issue #187). `path` remains the board's
+ * immutable channel path; `displayName` is the operator alias. */
+export interface BoardChannelAdminView extends BoardChannelView {
+  displayName?: string;
+  archived: boolean;
+  archivedAt?: string;
+  owners: BoardChannelOwnerView[];
+}
+
+export interface BoardChannelAdminPage {
+  channels: BoardChannelAdminView[];
+}
+
+export interface BoardChannelUpdateInput {
+  path: string;
+  displayName?: string;
+  archived?: boolean;
+}
+
+export interface BoardChannelOwnerInput {
+  path: string;
+  accountId: string;
+  action: "add" | "remove";
+}
+
 export interface BoardActorsPage {
   actors: Array<BoardActorView & { id: string }>;
   cursor: BoardRef;
@@ -329,6 +362,12 @@ export interface BoardApi {
    * still satisfies the interface; the zero-channel empty state then keeps its
    * copy-request form instead of offering a dead button. */
   boardCreateChannel?(path: string): Promise<BoardChannelView>;
+  /** Channel administration (issue #187): optional on a transport that predates
+   * the keel-owned manage routes. The header switcher still works; the manage
+   * entry stays hidden instead of offering a dead action. */
+  boardChannelAdmin?(): Promise<BoardChannelAdminPage>;
+  boardUpdateChannel?(input: BoardChannelUpdateInput): Promise<BoardChannelAdminView>;
+  boardUpdateChannelOwner?(input: BoardChannelOwnerInput): Promise<BoardChannelAdminView>;
   boardActors(limit?: number): Promise<BoardActorsPage>;
   boardTasks(query: BoardTaskQuery): Promise<BoardTasksPage>;
   boardThread(id: BoardRef, after?: string, limit?: number): Promise<BoardThreadView>;
@@ -374,9 +413,26 @@ export interface BoardApi {
   boardSyncRetryOutbox(id: string): Promise<{ retried: boolean }>;
   boardWatchers(): Promise<{ watchers: BoardWatcherView[] }>;
   boardWatcherEnable(id: string, enabled: boolean): Promise<BoardWatcherView>;
+  /** POST /v1/board/watchers. The post action's text is the only parameter the
+   * UI may set; no URL is accepted. */
+  boardWatcherCreate?(input: {
+    channel: string;
+    text: string;
+    types?: string[];
+    labels?: Record<string, string>;
+    bot?: string;
+  }): Promise<BoardWatcherView>;
   boardWatcherDeliveries(id: string): Promise<{ deliveries: BoardWatcherDelivery[]; depth?: BoardWatcherDeliveryDepth }>;
   boardWatcherRetryDelivery(id: string, seq: string): Promise<{ retried: boolean }>;
   boardSchedules(): Promise<{ schedules: BoardScheduleView[] }>;
+  /** POST /v1/board/schedules. The schedule body is never returned by reads. */
+  boardScheduleCreate?(input: {
+    channel: string;
+    text: string;
+    everySeconds?: number;
+    times?: number;
+    labels?: Record<string, string>;
+  }): Promise<BoardScheduleView>;
   boardScheduleEnable(id: string, enabled: boolean): Promise<BoardScheduleView>;
   /** Cancel a schedule: DELETE for a live plan, `/clear` for a dead one. A
    * dead plan is removed (null), a live plan answers its canceled view. */
@@ -735,6 +791,45 @@ export function parseChannelsPage(value: unknown): BoardChannelsPage {
     cursor: refOf(row.cursor) ?? "",
     ...(typeof row.next === "string" ? { next: row.next } : {}),
   };
+}
+
+/** The channel administration view: the board's channel fields plus the
+ * keel-side display/archive metadata and owner relations. */
+export function parseChannelAdminView(value: unknown): BoardChannelAdminView | null {
+  const channel = parseChannelView(value);
+  const row = recordOf(value);
+  if (!channel || !row) return null;
+  const owners: BoardChannelOwnerView[] = [];
+  if (Array.isArray(row.owners)) {
+    for (const entry of row.owners) {
+      const owner = recordOf(entry);
+      if (!owner || typeof owner.accountId !== "string" || !owner.accountId) continue;
+      owners.push({
+        accountId: owner.accountId,
+        ...(typeof owner.username === "string" && owner.username ? { username: owner.username } : {}),
+        ...(typeof owner.displayName === "string" && owner.displayName ? { displayName: owner.displayName } : {}),
+      });
+    }
+  }
+  return {
+    ...channel,
+    ...(typeof row.displayName === "string" && row.displayName ? { displayName: row.displayName } : {}),
+    archived: row.archived === true,
+    ...(typeof row.archivedAt === "string" && row.archivedAt ? { archivedAt: row.archivedAt } : {}),
+    owners,
+  };
+}
+
+export function parseChannelAdminPage(value: unknown): BoardChannelAdminPage {
+  const row = recordOf(value) ?? {};
+  const channels: BoardChannelAdminView[] = [];
+  if (Array.isArray(row.channels)) {
+    for (const entry of row.channels) {
+      const channel = parseChannelAdminView(entry);
+      if (channel) channels.push(channel);
+    }
+  }
+  return { channels };
 }
 
 export function parseActorsPage(value: unknown): BoardActorsPage {
