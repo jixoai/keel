@@ -1,27 +1,54 @@
 # Lint proof — the rule, not the debt
 
 # Reproduce:
+#   node scripts/kit-size-vocabulary.mjs --check
 #   node scripts/kit-size-lint.mjs --self-test && node scripts/kit-size-lint.mjs --web web
 #   node scripts/kit-imports.mjs --self-test && node scripts/kit-imports.mjs --web web
 #   node scripts/ui-hygiene-evidence.mjs --self-test
 
 ## Self-tests (negative controls)
-kit-size-lint: self-test PASS — debt-copy, JSX-prop, multiline, arithmetic/encoded, numeric separators, Skeleton-range, //-comment-curve, sibling-array-curve, and the per-rule adversarial matrix (multiline + encoded/separator variants, clean controls) all behave
+kit-size-vocabulary: current (88 members)
+kit-size-lint: self-test PASS — debt-copy, JSX-prop, multiline, arithmetic/encoded, numeric separators, Skeleton-range, //-comment-curve, sibling-array-curve, vocabulary completeness, and the per-rule adversarial matrix (multiline/encoded/separator/computed/logical variants, clean controls) all behave
 kit-imports: self-test PASS — the violating fixture exits 1 with 6 violation(s) (legacy-primitives, layout-primitive, shell-magic-width, raw-color), the clean fixture exits 0
 ui-hygiene: self-test PASS — invalid/empty reports cannot compare; a valid pair passes
 
 ## origin/main vs this branch
-kit-size-lint:  464 violation(s) in web/src/screens and web/App.tsx  →  kit-size-lint: clean — web/src/screens and web/App.tsx write no one-off sizes
+kit-size-lint:  488 violation(s) in web/src/screens and web/App.tsx  →  kit-size-lint: clean — web/src/screens and web/App.tsx write no one-off sizes
 kit-imports:    2 violation(s) in web/src/screens, web/App.tsx and web/src/ui/kit  →  kit-imports: clean — web/src/screens and web/App.tsx import only the kit, write no shell widths and no raw colours; the kit itself writes no raw colour either
 
 ## origin/main size violations by rule
-   245 one-off-dimension
+   257 one-off-dimension
    117 rounded-without-curve
     53 touch-literal
     37 off-ladder-gap
+    14 raw-font-size
      9 raw-radius
-     2 raw-font-size
      1 raw-window-width
+
+### (P1a) logical/positional props
+web/src/screens/zz-plant.tsx:1 off-ladder-gap marginStart: 24 — writes a gap/padding off the space ladder — read space.xxs..space.4xl
+web/src/screens/zz-plant.tsx:2 off-ladder-gap marginEnd: 18 — writes a gap/padding off the space ladder — read space.xxs..space.4xl
+web/src/screens/zz-plant.tsx:3 one-off-dimension start: 40 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-plant.tsx:4 one-off-dimension end: 12 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-plant.tsx:5 one-off-dimension left: 40 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-plant.tsx:6 one-off-dimension top: 24 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-plant.tsx:7 one-off-dimension right: 12 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-plant.tsx:8 one-off-dimension inset: 8 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-plant.tsx:8 off-ladder-gap paddingStart: 6 — writes a gap/padding off the space ladder — read space.xxs..space.4xl
+kit-size-lint: 9 violation(s) in web/src/screens and web/App.tsx
+exit=1
+
+### (P1b) computed keys
+web/src/screens/zz-plant.tsx:1 one-off-dimension height: 760 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-plant.tsx:2 one-off-dimension width: 820 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-plant.tsx:3 off-ladder-gap gap: 5 — writes a gap/padding off the space ladder — read space.xxs..space.4xl
+web/src/screens/zz-plant.tsx:4 raw-font-size fontSize: 15 — writes a raw font size — read typeScale/lineHeight
+web/src/screens/zz-plant.tsx:5 raw-radius borderRadius: 13 — writes a raw border radius — read radius
+web/src/screens/zz-plant.tsx:6 off-ladder-gap marginStart: 24 — writes a gap/padding off the space ladder — read space.xxs..space.4xl
+web/src/screens/zz-plant.tsx:7 off-ladder-gap marginEnd: 18 — writes a gap/padding off the space ladder — read space.xxs..space.4xl
+web/src/screens/zz-plant.tsx:5 rounded-without-curve borderRadius without borderCurve — a rounded surface has no borderCurve — spread corners() (components/styles) into its style
+kit-size-lint: 8 violation(s) in web/src/screens and web/App.tsx
+exit=1
 
 ### (1) numeric separators
 web/src/screens/zz-plant.tsx:1 one-off-dimension width: 8_20 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
@@ -79,14 +106,10 @@ kit-size-lint: clean — web/src/screens and web/App.tsx write no one-off sizes 
 kit-imports: clean — web/src/screens and web/App.tsx import only the kit, write no shell widths and no raw colours; the kit itself writes no raw colour either  (exit 0)
 
 ## The compare is proven
-# (P2) vacuous after report `{viewports: [], pass:false}`:
-#   REGRESSION after: the phase did not pass (pass=false)
-#   REGRESSION after: no viewports captured
-# (P2) a viewport with `measurements: {}`:
-#   REGRESSION after 1280x900: no measurements
-# (d) a dropped surface and a truncated viewport:
-#   REGRESSION 1280x900 conversation: surface missing after the change
-#   REGRESSION 390x844: no after capture (the change dropped a viewport the baseline measured)
-# every box moved +40x/+25y and one box removed: 213 regressions
+# vacuous after report `{viewports: [], pass:false}` → 'no viewports captured' + 'did not pass'
+# a viewport with `measurements: {}` → 'no measurements'
+# a dropped surface / truncated viewport → 'surface missing' / 'no after capture'
+# every box moved +40x/+25y and one box removed → 213 regressions
+# provenance: compare.json records before/after revision + dist
 # The real before/after compare:
-#   ui-hygiene: compare PASS — no box moved past 2px, no press target shrank, no overflow grew
+#   ui-hygiene: compare PASS — no box moved past 2px, no press target shrunk, no overflow grew

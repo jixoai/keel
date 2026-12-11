@@ -9,7 +9,7 @@
       product) fails unless 0/1; `Skeleton`'s exception is its own tag's
       attribute range; per-style-object corner rule that ignores `//` comments
       and accepts a sibling `corners()` in a style array.
-- [x] 1.3 Sweep every violation (464 on `origin/main`) to a named read; verify
+- [x] 1.3 Sweep every violation (488 on `origin/main`) to a named read; verify
       each replacement resolves to the original pixel value (six 36→38 drifts
       were caught and corrected to `box.row`).
 - [x] 1.4 Restore the two unintended geometry changes the first pass made:

@@ -1,28 +1,28 @@
 # Size inventory — gate violations on `origin/main`
 
-Total: **464** violations in **66** files.
+Total: **488** violations in **66** files.
 
 | file | violations |
 |---|---:|
-| `web/src/screens/books/run.tsx` | 52 |
+| `web/src/screens/books/run.tsx` | 60 |
+| `web/src/screens/books/bots.tsx` | 43 |
+| `web/src/screens/books/groups.tsx` | 42 |
 | `web/src/screens/settings.tsx` | 41 |
-| `web/src/screens/books/groups.tsx` | 40 |
-| `web/src/screens/books/bots.tsx` | 38 |
 | `web/src/screens/books/accounts.tsx` | 29 |
 | `web/src/screens/books/teams.tsx` | 28 |
 | `web/src/screens/board/queue.tsx` | 21 |
 | `web/src/screens/books/task-panel.tsx` | 20 |
+| `web/src/screens/books/shell.tsx` | 15 |
 | `web/src/screens/messages.tsx` | 14 |
-| `web/src/screens/books/shell.tsx` | 13 |
+| `web/src/screens/books/common.tsx` | 13 |
 | `web/src/screens/board/task.tsx` | 12 |
 | `web/src/screens/books/records.tsx` | 12 |
 | `web/src/screens/attachment-row.tsx` | 9 |
 | `web/src/screens/board/sync.tsx` | 9 |
-| `web/src/screens/books/common.tsx` | 9 |
 | `web/src/screens/settings-storage.tsx` | 9 |
+| `web/src/screens/system-bar.tsx` | 9 |
+| `web/src/screens/books/plugin-top-panels.tsx` | 8 |
 | `web/src/screens/settings-skills.tsx` | 8 |
-| `web/src/screens/books/plugin-top-panels.tsx` | 7 |
-| `web/src/screens/system-bar.tsx` | 7 |
 | `web/src/screens/share-dialog.tsx` | 6 |
 | `web/src/screens/board/automation.tsx` | 5 |
 | `web/src/screens/board/page.tsx` | 5 |
@@ -73,10 +73,11 @@ Total: **464** violations in **66** files.
 
 By rule:
 
-- `one-off-dimension`: 245
+- `one-off-dimension`: 257
 - `rounded-without-curve`: 117
 - `touch-literal`: 53
 - `off-ladder-gap`: 37
+- `raw-font-size`: 14
 - `raw-radius`: 9
-- `raw-font-size`: 2
 - `raw-window-width`: 1
+- `488`: 1
