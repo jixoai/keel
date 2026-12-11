@@ -35,6 +35,8 @@ import {
   boardQueryFromSearch,
   boardSearchOf,
   boardStore,
+  newTaskChannelSelectable,
+  normalizeNewTaskChannel,
   type BoardQuery,
 } from "../../data/board";
 import { can } from "../../data/permissions";
@@ -85,6 +87,23 @@ import {
 } from "./state";
 
 // ---- route helpers --------------------------------------------------------
+
+/** Normalize the new-task sheet's channel on every opening: a value that is
+ * no longer selectable (for example a channel archived since the last sheet)
+ * must not stay hidden behind the Select's placeholder and be submitted
+ * anyway (review residual P2). */
+function normalizeNewTaskChannelChoice(): void {
+  newTaskChannel.set(
+    normalizeNewTaskChannel(newTaskChannel(), boardStore.activeChannel(), boardStore.channelChoices()),
+  );
+}
+
+/** Open the new-task sheet from any entry point (header, queue empty state,
+ * channel creation): the channel is normalized before it is shown. */
+function openNewTaskSheet(): void {
+  normalizeNewTaskChannelChoice();
+  newTaskOpen.set(true);
+}
 
 const sameQuery = (left: BoardQuery, right: BoardQuery): boolean =>
   left.state === right.state &&
@@ -283,8 +302,7 @@ function BoardHeader(props: {
       }
       return;
     }
-    const active = boardStore.activeChannel();
-    newTaskChannel.set(writableChannels().some((channel) => channel.path === active) ? active : writableChannels()[0]?.path ?? "");
+    normalizeNewTaskChannelChoice();
     newTaskText.set("");
     newTaskLabelKey.set("");
     newTaskLabelValue.set("");
@@ -425,7 +443,9 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
   const labelError = () =>
     newTaskLabelKey().trim().startsWith("board.") ? "系统标签由任务状态维护，不能手动设置。" : "";
   const valid = () =>
-    !!newTaskChannel().trim() &&
+    // The board requires a channel for a new thread. A stale hidden value
+    // that no longer appears in the select must not pass (residual P2).
+    newTaskChannelSelectable(newTaskChannel(), channels()) &&
     !!newTaskText().trim() &&
     !labelError() &&
     !boardStore.actionInFlight();
@@ -639,7 +659,7 @@ function ChannelSheet() {
       newTaskClaim.set(false);
       newTaskLease.set(900);
       newTaskNeeds.set([]);
-      newTaskOpen.set(true);
+      openNewTaskSheet();
     });
   };
   return (
@@ -1235,7 +1255,7 @@ function BoardContent() {
         <If when={view() === "queue" && taskId() === null}>
           <BoardQueue
             onOpenTask={(id) => store.openBoardTask(id)}
-            onNewTask={() => newTaskOpen.set(true)}
+            onNewTask={openNewTaskSheet}
             onCreateChannel={() => {
               newChannelPath.set("");
               newChannelOpen.set(true);

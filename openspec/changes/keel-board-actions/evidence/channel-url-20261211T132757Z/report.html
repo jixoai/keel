@@ -1,6 +1,36 @@
-{
+<!doctype html><meta charset="utf-8"><title>Board channel URL evidence</title>
+<style>body{font:14px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;margin:24px;max-width:1100px}pre{background:#f5f5f4;padding:12px;overflow:auto;border-radius:8px}td,th{border:1px solid #ddd;padding:6px 10px;text-align:left}table{border-collapse:collapse}</style>
+<h1>Board channel URL — real browser evidence</h1>
+<p>Real <code>keel serve</code> + packaged web build + Chromium. <code>pushes</code>/<code>gos</code> are instrumented <code>history</code> calls; <code>pops</code> are popstate landings after the overlay closed.</p>
+<table><tr><th>Run</th><th>Final channel</th><th>Href</th><th>pushes</th><th>gos</th><th>pops</th></tr>
+<tr><td>header</td><td>work/production</td><td><code>http://127.0.0.1:13683/board?channel=work%2Fproduction</code></td><td><code>["undefined"]</code></td><td><code>[]</code></td><td><code>[]</code></td></tr>
+<tr><td>sheet</td><td>work/production</td><td><code>http://127.0.0.1:13683/board?channel=work%2Fproduction</code></td><td><code>["undefined","http://127.0.0.1:13683/board?channel=work%2Fproduction"]</code></td><td><code>[-1]</code></td><td><code>["http://127.0.0.1:13683/board?channel=frontdesk"]</code></td></tr>
+</table>
+<h2>After reload</h2><pre>{
+  "header": "http://127.0.0.1:13683/board?channel=work%2Fproduction",
+  "sheet": "http://127.0.0.1:13683/board?channel=work%2Fproduction"
+}</pre>
+<h2>Archived channels</h2><pre>{
+  "headerOffersArchived": false,
+  "filterOffersArchived": false,
+  "newTaskOffersArchived": false,
+  "scheduleOffersArchived": false,
+  "activeArchivedReadable": true,
+  "activeArchivedHref": "http://127.0.0.1:13683/board?channel=ops"
+}</pre>
+<h2>Stale archived channel from the empty state</h2><pre>{
+  "emptyState": "board-queue-empty-filtered",
+  "channelPlaceholderShown": true,
+  "submitDisabled": true,
+  "sheetStillOpen": true,
+  "taskPageOpen": false,
+  "rowCountAfter": 0,
+  "href": "http://127.0.0.1:13683/board?channel=ops&state=completed",
+  "draftStillInSheet": false
+}</pre>
+<h2>Full transcript</h2><pre>{
   "base": "http://127.0.0.1:13683",
-  "generatedAt": "2026-12-11T12:49:12.014Z",
+  "generatedAt": "2026-12-11T13:27:58.067Z",
   "runs": {
     "header": {
       "afterClose": {
@@ -119,5 +149,15 @@
     "activeArchivedReadable": true,
     "activeArchivedHref": "http://127.0.0.1:13683/board?channel=ops"
   },
+  "residual": {
+    "emptyState": "board-queue-empty-filtered",
+    "channelPlaceholderShown": true,
+    "submitDisabled": true,
+    "sheetStillOpen": true,
+    "taskPageOpen": false,
+    "rowCountAfter": 0,
+    "href": "http://127.0.0.1:13683/board?channel=ops&state=completed",
+    "draftStillInSheet": false
+  },
   "ok": true
-}
+}</pre>

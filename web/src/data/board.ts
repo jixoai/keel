@@ -1170,6 +1170,25 @@ export function boardChannelSwitcherItems(
   ];
 }
 
+/** Whether a channel path may be submitted for a new task. Empty is the
+ * queue's "全部频道" filter, not a place to create a task: the board requires
+ * a channel for a new thread (`POST /v1/board/tasks`). */
+export function newTaskChannelSelectable(path: string, choices: BoardChannelView[]): boolean {
+  const trimmed = path.trim();
+  return trimmed !== "" && choices.some((channel) => channel.path === trimmed);
+}
+
+/** Normalize the new-task sheet's channel. A stale value (for example a
+ * channel archived since the last sheet) is not kept: use the active channel
+ * when it is still selectable, otherwise leave the choice empty for the
+ * reader. A selectable value stays as it is; an empty one follows the active
+ * channel (the old `active || first` intent) and stays empty when neither is
+ * selectable. */
+export function normalizeNewTaskChannel(path: string, active: string, choices: BoardChannelView[]): string {
+  if (path.trim() !== "" && newTaskChannelSelectable(path, choices)) return path.trim();
+  return newTaskChannelSelectable(active, choices) ? active.trim() : "";
+}
+
 const PAGE_LIMIT = 50;
 
 /** A 32-byte base64url token, generated in this tab. The server only stores

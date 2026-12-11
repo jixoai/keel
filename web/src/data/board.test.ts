@@ -3,7 +3,7 @@
 // an injected clock, query round-trips, the optimistic write/rollback path and
 // the sync/automation reads.
 import { expect, test } from "nsh/test";
-import type { BoardApi, BoardCache, BoardMessageView, BoardTaskView } from "./board-wire";
+import type { BoardApi, BoardCache, BoardChannelView, BoardMessageView, BoardTaskView } from "./board-wire";
 import {
   boardFailureCopy,
   boardFailureOf,
@@ -27,6 +27,8 @@ import {
   insertQueueId,
   interimMovesForState,
   matchesBoardQuery,
+  newTaskChannelSelectable,
+  normalizeNewTaskChannel,
   queryToTaskQuery,
   queueRowOf,
   taskMoves,
@@ -775,4 +777,29 @@ test("board store：watcher 开关失败时回滚到原值", async () => {
     boardStore.reset();
     store.setBoardTransport(null);
   }
+});
+
+test("board store：已归档频道的残留值不会成为新建任务频道 (issue #187 residual P2)", () => {
+  const channel = (path: string, archived = false): BoardChannelView => ({
+    path,
+    lastIndex: 0,
+    messages: 0,
+    threads: 0,
+    archived,
+  });
+  // channelChoices() excludes archived rows, so the archived tmp2 is absent.
+  const choices = [channel("work")];
+  // The repro: tmp2 was selected before archiving; the active filter is tmp2.
+  expect(normalizeNewTaskChannel("tmp2", "tmp2", choices)).toBe("");
+  // A valid active channel wins over the stale value.
+  expect(normalizeNewTaskChannel("tmp2", "work", choices)).toBe("work");
+  // A still-selectable current value is kept; an empty one follows a valid
+  // active channel and stays empty when the active channel is not selectable.
+  expect(normalizeNewTaskChannel("work", "", choices)).toBe("work");
+  expect(normalizeNewTaskChannel("", "work", choices)).toBe("work");
+  expect(normalizeNewTaskChannel("", "", choices)).toBe("");
+  // Submit gate: archived and empty are not submittable; a live path is.
+  expect(newTaskChannelSelectable("tmp2", choices)).toBe(false);
+  expect(newTaskChannelSelectable("", choices)).toBe(false);
+  expect(newTaskChannelSelectable("work", choices)).toBe(true);
 });

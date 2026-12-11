@@ -72,3 +72,9 @@
       `json.Decoder.UseNumber` (uint64 `lastIndex` precision test); evidence
       script browser paths are discovered from the home directory with env
       overrides; opening 管理频道 reuses the preloaded admin list.
+- [x] 5.10 Residual P2 (final review): every new-task entry point normalizes
+      `newTaskChannel` against `channelChoices()`, and `valid` requires the
+      selected path to be selectable; a stale archived value can no longer be
+      submitted from the queue empty state. Tests: data normalization/gate
+      cases, TUI invalid/valid empty-state flows, and the real-browser
+      `board-queue-empty-new-task` case (disabled submit, no task row).

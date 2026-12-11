@@ -289,6 +289,51 @@ function transport(): BoardApi {
     };
     return base;
   }
+  if (name === "channel-meta-archived" || name === "channel-meta-empty") {
+    // Empty queue so the 新建任务 entry point is the empty state. The archived
+    // variant's active channel is archived too: the sheet must not keep it as
+    // a hidden value behind the Select placeholder (residual P2).
+    base.boardTasks = async () => ({ tasks: [], cursor: "" });
+    base.boardChannels = async () => ({
+      channels: [
+        { path: "work", lastIndex: 900, messages: 0, threads: 0, displayName: "前台", archived: false },
+        {
+          path: "ops",
+          lastIndex: 900,
+          messages: 0,
+          threads: 0,
+          displayName: "运营归档",
+          archived: true,
+          archivedAt: new Date().toISOString(),
+        },
+      ],
+      cursor: "",
+    });
+    base.boardChannelAdmin = async () => ({
+      channels: [
+        {
+          path: "work",
+          lastIndex: 900,
+          messages: 0,
+          threads: 0,
+          displayName: "前台",
+          archived: false,
+          owners: [{ accountId: "account:lina", username: "lina", displayName: "李娜" }],
+        },
+        {
+          path: "ops",
+          lastIndex: 900,
+          messages: 0,
+          threads: 0,
+          displayName: "运营归档",
+          archived: true,
+          archivedAt: new Date().toISOString(),
+          owners: [{ accountId: "account:lina", username: "lina", displayName: "李娜" }],
+        },
+      ],
+    });
+    return base;
+  }
   if (name === "channel-manage-empty") {
     base.boardChannelAdmin = async () => ({ channels: [] });
     return base;
@@ -335,7 +380,16 @@ function Harness() {
     store.auth.set("ok");
     boardStore.reset();
     const taskId = typeof params.task === "string" ? params.task : null;
-    const search = scenario() === "channel-meta" || scenario() === "channel-meta-reader" ? "channel=work" : typeof params.search === "string" ? params.search : "";
+    const search =
+      scenario() === "channel-meta" || scenario() === "channel-meta-reader"
+        ? "channel=work"
+        : scenario() === "channel-meta-archived"
+          ? "channel=ops"
+          : scenario() === "channel-meta-empty"
+            ? "channel=work"
+            : typeof params.search === "string"
+              ? params.search
+              : "";
     if (scenario() === "sync-reader") store.openBoard("sync");
     else if (scenario().startsWith("sync-")) store.openBoard("sync");
     else if (scenario().startsWith("automation-")) store.openBoard("automation");

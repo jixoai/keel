@@ -568,3 +568,27 @@ test("TUI: 只读者首屏也使用别名并隐藏归档频道 (issue #187 revie
   expect(options).not.toContain("运营归档");
   expect(view.shows("id:board-channel-manage")).toBe(false);
 }, 120_000);
+
+test("TUI: 空态新建任务不会提交已归档频道的残留选择 (issue #187 residual P2)", async () => {
+  const view = await harness(1440, "channel-meta-archived");
+  await view.waitFor("id:board-queue-empty-filtered", { timeout: 20_000 });
+  // The empty state's secondary entry is the one that used to open the sheet
+  // without normalizing the hidden channel value.
+  await view.press("id:board-queue-empty-new-task");
+  await view.waitFor("id:board-new-task-text", { timeout: 20_000 });
+  await view.type("id:board-new-task-text", "不应创建到归档频道");
+  // The archived active channel was normalized away: the Select shows its
+  // placeholder instead of a hidden path (and the submit gate rejects it).
+  expect(view.texts().join("\n")).toContain("选择频道");
+}, 120_000);
+
+test("TUI: 空态新建任务在有效频道上仍可提交 (issue #187 residual P2)", async () => {
+  const view = await harness(1440, "channel-meta-empty");
+  await view.waitFor("id:board-queue-empty-filtered", { timeout: 20_000 });
+  await view.press("id:board-queue-empty-new-task");
+  await view.waitFor("id:board-new-task-text", { timeout: 20_000 });
+  await view.type("id:board-new-task-text", "有效频道新任务");
+  await view.press("id:board-new-task-submit");
+  await view.waitFor("id:board-task-page", { timeout: 20_000 });
+  expect(view.texts().join("\n")).toContain("有效频道新任务");
+}, 120_000);

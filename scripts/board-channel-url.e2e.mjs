@@ -310,6 +310,42 @@ try {
     activeArchivedReadable: archivedFilter.includes("运营归档") && archivedState.body.includes("运营归档旧单"),
     activeArchivedHref: archivedState.href,
   };
+
+  // 4. Stale archived channel from the queue empty state (residual P2):
+  // active channel ops is archived, the queue has no completed task, and the
+  // empty state's 新建任务 used to open the sheet with the stale ops value
+  // hidden behind the placeholder. The submit must stay disabled instead of
+  // creating a task in the archived channel.
+  await page.goto(`${base}/board?channel=ops&state=completed`, { waitUntil: "domcontentloaded" });
+  await wait("board-page");
+  await page.locator(tid("board-queue-empty-filtered")).waitFor({ state: "visible", timeout: 30_000 });
+  await page.locator(tid("board-queue-empty-new-task")).click();
+  await wait("board-new-task-text");
+  await page.locator(tid("board-new-task-text")).click();
+  await page.keyboard.type("不应创建到归档频道");
+  const beforeSubmit = await snapshot();
+  // NSH renders a disabled Button with aria-disabled; Playwright refuses to
+  // click it, which is the gate we want (no submission path at all).
+  const submitDisabled = (await page.locator(tid("board-new-task-submit")).getAttribute("aria-disabled")) === "true";
+  assert.ok(submitDisabled, "archived stale channel: 创建任务 must be disabled");
+  await page.waitForTimeout(300);
+  const sheetStillOpen = await page.locator(tid("board-new-task-text")).isVisible();
+  const taskPageOpen = await page.locator(tid("board-task-page")).isVisible();
+  const rowCountAfter = await page.locator('[data-testid^="board-row-"]').count();
+  const afterSubmit = await snapshot();
+  assert.ok(sheetStillOpen, "archived stale channel: the sheet must stay open (submit disabled)");
+  assert.ok(!taskPageOpen, "archived stale channel: no task page may open");
+  assert.equal(rowCountAfter, 0, "archived stale channel: no task row created");
+  transcript.residual = {
+    emptyState: "board-queue-empty-filtered",
+    channelPlaceholderShown: beforeSubmit.body.includes("选择频道"),
+    submitDisabled,
+    sheetStillOpen,
+    taskPageOpen,
+    rowCountAfter,
+    href: afterSubmit.href,
+    draftStillInSheet: afterSubmit.body.includes("不应创建到归档频道"),
+  };
   await page.close();
 
   transcript.ok = true;
@@ -330,6 +366,7 @@ ${["header", "sheet"]
 </table>
 <h2>After reload</h2><pre>${JSON.stringify({ header: transcript.runs.header.reload.href, sheet: transcript.runs.sheet.reload.href }, null, 2)}</pre>
 <h2>Archived channels</h2><pre>${JSON.stringify(transcript.archived, null, 2)}</pre>
+<h2>Stale archived channel from the empty state</h2><pre>${JSON.stringify(transcript.residual, null, 2)}</pre>
 <h2>Full transcript</h2><pre>${JSON.stringify(transcript, null, 2)}</pre>
 `,
   );

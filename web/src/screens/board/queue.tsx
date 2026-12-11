@@ -566,6 +566,7 @@ function QueueEmpty(props: {
         primaryLabel="清空筛选"
         onPrimary={props.onClear}
         secondaryLabel="新建任务"
+        secondaryTestID="board-queue-empty-new-task"
         onSecondary={props.onNewTask}
       />
     );
@@ -577,6 +578,7 @@ function QueueEmpty(props: {
       title="队列是空的"
       description="没有打开的任务。新任务会实时出现在这里。"
       primaryLabel="新建任务"
+      primaryTestID="board-queue-empty-new-task"
       onPrimary={props.onNewTask}
       secondaryLabel="查看已完成"
       onSecondary={props.onShowAll}
