@@ -92,7 +92,7 @@ external service; the binary never embeds it.
 Open `http://127.0.0.1:13750`, enter the setup token plus the username and password for the first
 super admin: that password is the final credential, so the browser enters the app directly. Only a
 temporary password minted by a CLI/admin reset forces a change at first login
-(`cmd/keel/auth.go:580`; the flag is set only by a password reset — `internal/store/auth_events.go:173`). There is no passphrase and no
+(`cmd/keel/auth.go:675`; the flag is set only by a password reset — `internal/store/auth_events.go:181`). There is no passphrase and no
 first-visitor-becomes-admin path. Machines use a Bot-bound key (`keel_bot_...`), never a browser
 login. The exact login/CSRF requests and every endpoint shape are in the
 [AgentAPI reference](/core/agentapi).
