@@ -40,12 +40,13 @@
 //   · web/desktop: full fidelity — hover, focus, the resize cursor, keyboard
 //     stepping, double-click reset, `aria-valuenow` on the range role.
 import type { JSX, Signal, StyleProp, ViewStyle } from "nsh";
-import { effect, signal, Storage, View, windowSize } from "nsh";
+import { effect, platform, signal, Storage, View, windowSize } from "nsh";
 import { paneMaxRatio, paneWidth } from "../tokens";
 import { ResizablePanel, ResizablePanelGroup } from "./resizable";
 import {
   handleDragJustEnded,
   PANE_SEPARATOR_LAYOUT_PX,
+  paneSeparatorLayoutPx,
   ResizableFocusedHandle,
   ResizeHandleKeyBindings,
   ResizePaneGrip,
@@ -276,6 +277,17 @@ export function ResizablePane(props: ResizablePaneProps) {
   // fact, available synchronously. A measured width would lag one frame behind
   // a resize, and the panes would be sized against the previous viewport.
   const groupWidthPx = () => viewportWidthPx();
+  // The boundary's in-flow width is the host's fact: a terminal lays NSH's
+  // native handle out (8px measured), while web/desktop keep the kit's 1px
+  // band. The range reserves it so the main column keeps its floor.
+  const separatorLayoutPx = paneSeparatorLayoutPx();
+  /** The viewport the latest render laid out for. A terminal's group reports a
+   * size report both when the reader drags a handle and when a viewport change
+   * squeezes the panels; only the first happens at an unchanged viewport. */
+  let lastViewportPx = viewportWidthPx();
+  effect(() => {
+    lastViewportPx = viewportWidthPx();
+  });
 
   // One width signal per column: restored once from the device store, then
   // committed by drags, keys and resets. 0 means "no committed width yet".
@@ -309,7 +321,7 @@ export function ResizablePane(props: ResizablePaneProps) {
       groupWidthPx(),
       othersFootprintOf(role),
       props.mainMinWidthPx,
-      visibleRoles().length * PANE_SEPARATOR_LAYOUT_PX,
+      visibleRoles().length * separatorLayoutPx,
     );
   const resolvedWidthOf = (role: PaneRole): number => clampPaneWidth(desiredOf(role), rangeOf(role));
   const defaultOf = (role: PaneRole): number =>
@@ -408,12 +420,19 @@ export function ResizablePane(props: ResizablePaneProps) {
       handleIndex={() => handleOf(role)}
       onCommit={(size) => {
         if (!shown(role) || column.collapsed) return;
-        // Only a pointer drag is the reader's choice: NSH also reports the
+        // Only the reader's drag is a committed width: NSH also reports the
         // sizes a group resize squeezed panels to, and storing those would
         // turn a breakpoint crossing into a remembered width. The latch is
         // non-consuming (a fixed neighbour also receives the report), so the
         // size itself must have moved too.
-        if (!handleDragJustEnded()) return;
+        //
+        // A terminal never mounts the drawn band (the host draws the handle),
+        // so the latch cannot be set there. Its group only squeezes panels on
+        // a viewport change: a report at the viewport the render laid out is
+        // the reader's drag.
+        const terminalDrag =
+          platform.idiom === "terminal" && viewportWidthPx() === lastViewportPx;
+        if (!handleDragJustEnded() && !terminalDrag) return;
         if (Math.round(size) === Math.round(resolvedWidthOf(role))) return;
         commitWidth(role, size, { persist: true });
       }}

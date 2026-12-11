@@ -1,0 +1,26 @@
+# After — task/keel-web-baseline
+
+Command:
+    cd web && nsh test --target tui
+
+Result (macOS arm64, nsh 0.9.0, 2026-12-12):
+    960 tests: 958 passed, 0 failed, 2 skipped (21m 17s)
+    EXIT=0
+
+Failures: none.
+
+Skips (2, both existing native-only suites; they require KEEL_AGENT_URL + --target macos):
+- src/screens/native-settings.test.tsx › native-only（KEEL_AGENT_URL + --target macos） › 原生设置页：本机管理员没有退出/切换账号
+- src/screens/native-shell.test.tsx › native-only（KEEL_AGENT_URL + --target macos） › 原生壳冒烟：启动契约命中，自动以本机管理员进入且无退出控件
+
+Key cases in this run (all pass):
+- src/screens/books/table-geometry.tui.test.tsx 3/3 (1280, 1024, 1440)
+- src/screens/books/i18n-english.tui.test.tsx 7/7
+- src/plugins/slots.tui.test.tsx 3/3
+- src/screens/share.tui.test.tsx 3/3
+- src/screens/system-bar.test.tsx 7/7 (target contract)
+- src/ui/kit/layout/resizable-pane.test.tsx 9/9
+- src/screens/open-intelligent.tui.test.tsx 6/6
+- realtime.test.tsx 12/12
+
+The two skipped suites are the only non-passing lines; no allowed-failure list exists.

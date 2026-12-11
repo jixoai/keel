@@ -8,7 +8,7 @@
 // a module no manifest entry needs cannot break the gallery's build.
 // kit:      src/ui/kit
 // barrel:   ../src/ui/kit/index (public exit)
-// exported: 251 (imported 80, unlisted 171)
+// exported: 252 (imported 80, unlisted 172)
 // composite sub-components: 36
 // defined in more than one module (the shortest path wins, others listed):
 //   Accordion: also in ../src/ui/kit/components/accordion
@@ -511,6 +511,7 @@ export const kitDetected: string[] = [
   "paneFloor",
   "paneMaxRatio",
   "paneRange",
+  "paneSeparatorLayoutPx",
   "paneStep",
   "paneTokenMax",
   "paneVisible",
@@ -716,6 +717,7 @@ export const kitUnlisted: string[] = [
   "paneFloor",
   "paneMaxRatio",
   "paneRange",
+  "paneSeparatorLayoutPx",
   "paneStep",
   "paneTokenMax",
   "paneVisible",

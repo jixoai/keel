@@ -285,15 +285,15 @@ export function scopeDisabledReason(
   const allowed = scopesOf(key);
   if (!allowed.includes(scope)) {
     return scope === "own" || scope === "team"
-      ? "这项能力仅支持租户级范围。"
-      : "这项能力没有这个范围。";
+      ? t("identity.groups.scopeTenantOnly")
+      : t("identity.groups.scopeUnsupported");
   }
   if (held === undefined) {
-    return "你没有这项能力，不能授予。";
+    return t("identity.groups.cannotGrant");
   }
   const heldIndex = ALL_SCOPES.indexOf(held);
   if (ALL_SCOPES.indexOf(scope) > heldIndex) {
-    return `最高 ${scopeLabel(held)}，超出你的权限。`;
+    return t("identity.groups.maxHeld", { scope: scopeLabel(held) });
   }
   return undefined;
 }

@@ -81,7 +81,7 @@ export const sharedBadgeOf = (count: number | undefined): string | undefined =>
   typeof count === "number" && count > 0 ? t("share.badge", { count }) : undefined;
 
 export const relationLabel = (relation: ShareRelation): string =>
-  relation === "editor" ? "可编辑" : "可查看";
+  t(relation === "editor" ? "share.relation.editor" : "share.relation.viewer");
 
 export const shareSubjectLabel = (share: ShareView): string =>
   share.displayName || share.username || share.subjectId;

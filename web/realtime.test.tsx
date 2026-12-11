@@ -27,9 +27,34 @@ const HANDLERS = {
   "keel.realtime.mute": { ok: true, muted: true },
 };
 
-/** Opens the harness with the fake web host. The terminal target refuses
- * `host.handlers`, so it opens without one and the test takes the honest
- * unsupported branch instead. */
+/** Whether this run accepts `host.handlers` (the headless branch). The answer
+ * is a target fact, not a per-case one: probe it once, so a terminal run makes
+ * one rejected open instead of one per case. The old per-case probe opened the
+ * harness twice (a doomed host.handlers open, then the real one); the failed
+ * engines were the only nondeterministic resource path in this file. */
+let hostSupport: Promise<boolean> | null = null;
+const hostSupported = (): Promise<boolean> => {
+  if (!hostSupport) {
+    hostSupport = (async () => {
+      try {
+        await open("./realtime-harness.tsx", {
+          clock: {},
+          width: 390,
+          host: { params: {}, handlers: HANDLERS },
+        });
+        return true;
+      } catch (error) {
+        const code = String((error as { code?: unknown } | null)?.code ?? "");
+        if (code === "ERR_NSH_TEST_UNSUPPORTED") return false;
+        throw error;
+      }
+    })();
+  }
+  return hostSupport;
+};
+
+/** Opens the harness once, with the fake web host only where the host accepts
+ * `host.handlers`. The terminal target takes the honest unsupported branch. */
 const launch = async (
   options: { width?: number; params?: Record<string, unknown>; start?: unknown; preflight?: unknown } = {},
 ) => {
@@ -38,22 +63,13 @@ const launch = async (
     ...(options.start === undefined ? {} : { "keel.realtime.start": options.start }),
     ...(options.preflight === undefined ? {} : { "keel.realtime.preflight": options.preflight }),
   };
-  try {
-    const app = await open("./realtime-harness.tsx", {
-      clock: {},
-      ...(options.width ? { width: options.width } : {}),
-      host: { params: options.params ?? {}, handlers },
-    });
-    return { app, hosted: true as const };
-  } catch (error) {
-    const code = String((error as { code?: unknown } | null)?.code ?? "");
-    if (code !== "ERR_NSH_TEST_UNSUPPORTED") throw error;
-    const app = await open("./realtime-harness.tsx", {
-      clock: {},
-      ...(options.width ? { width: options.width } : {}),
-    });
-    return { app, hosted: false as const };
-  }
+  const hosted = await hostSupported();
+  const app = await open("./realtime-harness.tsx", {
+    clock: {},
+    ...(options.width ? { width: options.width } : {}),
+    ...(hosted ? { host: { params: options.params ?? {}, handlers } } : {}),
+  });
+  return { app, hosted };
 };
 
 const sendEvent = (app: App, event: Record<string, unknown>) =>
