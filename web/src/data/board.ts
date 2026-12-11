@@ -1396,6 +1396,20 @@ class BoardStoreImpl {
     this.connectStream();
   }
 
+  /** Reopen the feed now, keeping the cursor, query and cache. The queue's
+   * 「重连」 action calls this while offline or during a backoff wait; the
+   * transport still owns its own bounded retries. This is not a list refresh:
+   * the catch-up read happens only when the stream reaches `live`. */
+  reconnect(): void {
+    if (!this.opened) {
+      void this.open();
+      return;
+    }
+    this.closeStream?.();
+    this.closeStream = null;
+    this.connectStream(true);
+  }
+
   /** Stop the stream and ticker (leaving the route, or a test teardown). */
   close(): void {
     this.closeStream?.();
@@ -1553,7 +1567,7 @@ class BoardStoreImpl {
         page.tasks.every((summary) => summary.message.task?.archived !== true);
       this.archiveUnsupported.set(archiveUnsupported);
       this.hasMore.set(!archiveUnsupported && ids.length >= PAGE_LIMIT);
-      if (page.cursor) this.liveCursor.set(page.cursor);
+      this.advanceLiveCursor(page.cursor);
       this.queueStale.set(false);
       if (reset) {
         this.phase.set("ready");
@@ -2331,7 +2345,21 @@ class BoardStoreImpl {
 
   // ---- stream -------------------------------------------------------------
 
-  private connectStream(): void {
+  /** Advance the replay cursor; a stale page read from a concurrent reconcile
+   * must never move `Last-Event-ID` backwards. */
+  private advanceLiveCursor(cursor: string | undefined): void {
+    if (!cursor) return;
+    const current = this.liveCursor();
+    if (!current) {
+      this.liveCursor.set(cursor);
+      return;
+    }
+    const next = Number(cursor);
+    const now = Number(current);
+    if (!Number.isFinite(next) || !Number.isFinite(now) || next > now) this.liveCursor.set(cursor);
+  }
+
+  private connectStream(manual = false): void {
     const api = this.api();
     if (!api) return;
     this.closeStream?.();
@@ -2342,9 +2370,12 @@ class BoardStoreImpl {
       query: queryToTaskQuery(this.query()),
       onState: (status, attempt) => {
         const was = this.liveStatus();
-        this.liveStatus.set(status);
+        // A manual reconnect starts a fresh transport attempt counter; keep
+        // the UI in 重连中 (not 连接中) until the first frame proves recovery.
+        const next = status === "connecting" && attempt === 0 && manual ? "reconnecting" : status;
+        this.liveStatus.set(next);
         this.liveAttempt.set(attempt);
-        if (status === "live" && (was === "reconnecting" || was === "offline")) {
+        if (next === "live" && (manual || was === "reconnecting" || was === "offline")) {
           this.flash("已恢复实时更新");
           void this.loadQueue(true);
           if (this.threadId()) void this.refreshThread();

@@ -13,6 +13,8 @@
 //   denied           no board.read and no task.read -> 404 page
 //   legacy           task.read only -> migration page
 //   reader           board.read only -> queue, no sync/automation tabs
+//   stream-disconnect     live, then reconnecting until the 「重连」 action
+//   stream-auto-recover   live, reconnecting, then live again on its own
 //   sync-reader      board.read only, deep link to /board/sync -> 403 page
 //   sync-error       manage, sync reads answer 500
 //   automation-error manage, automation reads answer 500
@@ -128,6 +130,39 @@ function stripMoves(api: BoardApi): BoardApi {
 function transport(): BoardApi {
   const base = new FixtureBoard();
   const name = scenario();
+  if (name === "stream-disconnect") {
+    // The first feed reports live, then drops to the reconnect ladder. The
+    // queue's own 「重连」 calls boardStream again; the second feed recovers.
+    let starts = 0;
+    base.boardStream = (opts) => {
+      starts += 1;
+      if (starts === 1) {
+        opts.onState("live", 0);
+        const timer = setTimeout(() => opts.onState("reconnecting", 1), 300);
+        return () => {
+          clearTimeout(timer);
+          opts.onState("closed", 0);
+        };
+      }
+      opts.onState("live", 0);
+      return () => opts.onState("closed", 0);
+    };
+    return base;
+  }
+  if (name === "stream-auto-recover") {
+    // The transport's own backoff reaches live again; no button press.
+    base.boardStream = (opts) => {
+      opts.onState("live", 0);
+      const drop = setTimeout(() => opts.onState("reconnecting", 1), 300);
+      const recover = setTimeout(() => opts.onState("live", 1), 2500);
+      return () => {
+        clearTimeout(drop);
+        clearTimeout(recover);
+        opts.onState("closed", 0);
+      };
+    };
+    return base;
+  }
   if (name === "reader" || name === "sync-reader") return readOnly(base);
   if (name === "no-moves") return stripMoves(base);
   if (name === "loading") {

@@ -733,6 +733,76 @@ test("board store：离开/回到任务面只回收并重连 SSE，不重建缓�
   }
 });
 
+test("board store：断线不轮询；手动重连从最后 cursor 重开并只追赶一次", async () => {
+  class Reconnectable extends FixtureBoard {
+    reads = 0;
+    streams: Array<Parameters<FixtureBoard["boardStream"]>[0]> = [];
+    override async boardTasks(query: Parameters<FixtureBoard["boardTasks"]>[0]) {
+      this.reads += 1;
+      return await super.boardTasks(query);
+    }
+    override boardStream(opts: Parameters<FixtureBoard["boardStream"]>[0]) {
+      this.streams.push(opts);
+      opts.onState("live", 0);
+      return () => opts.onState("closed", 0);
+    }
+  }
+  const transport = new Reconnectable();
+  setEffectivePermissions({ "board.read": "tenant", "board.write": "tenant", "board.manage": "tenant" }, false);
+  store.setBoardTransport(transport);
+  boardStore.reset();
+  try {
+    await boardStore.open();
+    expect(transport.reads).toBe(1);
+    const ids = [...boardStore.queueIds()];
+    boardStore.liveCursor.set("41");
+    transport.streams[0].onState("reconnecting", 1);
+    expect(boardStore.liveStatus()).toBe("reconnecting");
+    // No hidden timer may re-read the list while the stream is down.
+    await sleep(80);
+    expect(transport.reads).toBe(1);
+
+    boardStore.reconnect();
+    expect(transport.streams.length).toBe(2);
+    expect(transport.streams[1].after).toBe("41");
+    await waitFor(() => boardStore.liveStatus() === "live", "live after reconnect");
+    // The catch-up read happens on live, under the same query, exactly once.
+    await waitFor(() => transport.reads === 2, "one catch-up read");
+    expect(boardStore.queueIds()).toEqual(ids);
+    expect(new Set(boardStore.queueIds()).size).toBe(boardStore.queueIds().length);
+    // The reconnected feed still advances the cursor for hidden events.
+    transport.streams[1].onFrame({ id: "825", event: null });
+    expect(boardStore.liveCursor()).toBe("825");
+  } finally {
+    boardStore.reset();
+    store.setBoardTransport(null);
+  }
+});
+
+test("board store：恢复读到的旧分页 cursor 不回退 Last-Event-ID", async () => {
+  class OlderPage extends FixtureBoard {
+    override async boardTasks(query: Parameters<FixtureBoard["boardTasks"]>[0]) {
+      const page = await super.boardTasks(query);
+      return { ...page, cursor: "40" };
+    }
+  }
+  setEffectivePermissions({ "board.read": "tenant", "board.write": "tenant", "board.manage": "tenant" }, false);
+  store.setBoardTransport(new OlderPage());
+  boardStore.reset();
+  try {
+    await boardStore.open();
+    boardStore.liveCursor.set("50");
+    await boardStore.refresh();
+    expect(boardStore.liveCursor()).toBe("50");
+    boardStore.liveCursor.set("");
+    await boardStore.refresh();
+    expect(boardStore.liveCursor()).toBe("40");
+  } finally {
+    boardStore.reset();
+    store.setBoardTransport(null);
+  }
+});
+
 test("board store：无 board.manage 时 sync/automation 直接给权限面，不发请求", async () => {
   let calls = 0;
   const fixture = new FixtureBoard();

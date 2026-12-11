@@ -56,6 +56,37 @@ test("TUI: 任务队列——状态 tabs、最早优先、行内状态/依赖/�
   expect(view.shows("id:board-row-812")).toBe(false);
 }, 120_000);
 
+test("TUI: 任务队列断线——无刷新按钮，显示断线与重连，重连恢复实时", async () => {
+  const view = await harness(1440, "stream-disconnect");
+  await view.waitFor("id:board-queue");
+  // The realtime queue never offers a manual refresh control.
+  expect(view.shows("id:board-refresh")).toBe(false);
+  await view.waitFor("id:board-connection", { timeout: 20_000 });
+  const texts = view.texts().join("\n");
+  expect(texts).toContain("实时连接已断开");
+  expect(texts).toContain("断开前的数据");
+  expect(view.shows("id:board-reconnect")).toBe(true);
+  expect(view.accessibility("id:board-live")?.label).not.toBe("实时");
+  const rowWasThere = view.shows("id:board-row-812");
+  await view.press("id:board-reconnect");
+  await view.waitUntil(() => !view.shows("id:board-connection"), { timeout: 20_000 });
+  expect(view.accessibility("id:board-live")?.label).toBe("实时");
+  expect(view.texts()).toContain("已恢复实时更新");
+  expect(view.shows("id:board-refresh")).toBe(false);
+  expect(view.shows("id:board-row-812")).toBe(rowWasThere);
+}, 120_000);
+
+test("TUI: 任务队列断线——传输自行恢复后自动清掉断线态", async () => {
+  const view = await harness(1440, "stream-auto-recover");
+  await view.waitFor("id:board-queue");
+  await view.waitFor("id:board-connection", { timeout: 20_000 });
+  expect(view.texts().join("\n")).toContain("实时连接已断开");
+  await view.waitUntil(() => !view.shows("id:board-connection"), { timeout: 20_000 });
+  expect(view.accessibility("id:board-live")?.label).toBe("实时");
+  expect(view.texts()).toContain("已恢复实时更新");
+  expect(view.shows("id:board-refresh")).toBe(false);
+}, 120_000);
+
 test("TUI: 任务页——claim 丢失单一真相，正常任务完成与回复", async () => {
   const view = await openBoard(1440);
   await openTask(view, "812");
