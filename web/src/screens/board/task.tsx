@@ -407,7 +407,7 @@ function TaskActions(props: { taskId: string; task: BoardTaskView; onOpenTask: (
           testID="board-stale-write-lock"
           tone="warning"
           icon="refresh"
-          text="实时更新中断：写操作暂不可用；先在任务页重试读取再继续。"
+          text="任务读取失败：写操作暂不可用；先在任务页重试读取再继续。"
         />
       </If>
       <If
@@ -598,7 +598,7 @@ function Composer(props: { taskId: string; task: BoardTaskView }) {
       }}
     >
       <If when={boardStore.threadStale()}>
-        <StateNote tone="warning" icon="refresh" text="实时更新中断：回复暂不可用。" />
+        <StateNote tone="warning" icon="refresh" text="任务读取失败：回复暂不可用；先重试读取任务。" />
       </If>
       <If when={canReply()}>
         <Textarea
@@ -683,7 +683,7 @@ export function BoardTaskPage(props: { taskId: string; onBack: () => void; onOpe
             testID="board-task-stale"
             tone="warning"
             icon="refresh"
-            text="显示的是上次读取的内容；实时更新已中断，可以重试读取任务。"
+            text="显示的是上次读取的内容；本次任务读取失败，可以重试读取任务。"
           >
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm, paddingTop: space.xs }}>
               <Button

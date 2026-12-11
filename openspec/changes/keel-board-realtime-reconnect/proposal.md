@@ -37,11 +37,13 @@ backoff. The client must expose that mechanism instead of a manual reload.
   rows this tab already has: replay-inserted rows survive even when they are
   newer than page 1, and already-loaded pagination is preserved. The queue
   page's cursor is monotonic using exact uint64 decimal order (a stale page
-  read can never lower it), and the existing cursor/seen gates de-duplicate
+  read can never lower it), the HTTP SSE reader advances `Last-Event-ID` with
+  the same comparator, and the existing cursor/seen gates de-duplicate
   at-least-once delivery.
 - **Task-thread stale recovery.** A cached thread whose read fails now offers
   an in-page 「重试」 (`board-task-retry`) instead of pointing at the removed
-  refresh control.
+  refresh control. The copy describes the failed thread read/cached content;
+  it does not claim the SSE stream is down, so the live badge may stay 实时.
 - **No polling fallback.** Removing the button does not introduce a timer or a
   hidden list read; the queue reads only on open, filter/pagination changes,
   writes and reconnect catch-up.

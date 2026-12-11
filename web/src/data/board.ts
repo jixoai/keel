@@ -40,6 +40,7 @@ import type {
   BoardWatcherView,
 } from "./board-wire";
 import {
+  compareBoardRef,
   emptyBoardCache,
   mergeActors,
   mergeChannels,
@@ -51,6 +52,7 @@ import {
   parseThreadView,
   taskQueryParams,
 } from "./board-wire";
+export { compareBoardRef } from "./board-wire";
 import { KeelApiError } from "./http";
 import { can } from "./permissions";
 import { store } from "./store";
@@ -394,24 +396,6 @@ export function visibleQueue(cache: BoardCache, ids: string[], query: BoardQuery
     rows.push(row);
   }
   return rows;
-}
-
-/** Compare board refs as unsigned decimal strings. Board refs are uint64 and
- * exceed Number's 53-bit exact range, so Number() ordering can tie distinct
- * ids; length-then-lexicographic is the exact decimal order. Non-decimal ids
- * fall back to string order. */
-export function compareBoardRef(left: string, right: string): number {
-  if (left === right) return 0;
-  const a = left.trim();
-  const b = right.trim();
-  const decimal = /^\d+$/;
-  if (decimal.test(a) && decimal.test(b)) {
-    const na = a.replace(/^0+(?=\d)/, "");
-    const nb = b.replace(/^0+(?=\d)/, "");
-    if (na.length !== nb.length) return na.length < nb.length ? -1 : 1;
-    return na === nb ? 0 : na < nb ? -1 : 1;
-  }
-  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /** Insert a live root in root-id order (the queue's fixed order). */

@@ -108,7 +108,12 @@ test("TUI: 任务页缓存根 stale——页内重试可恢复", async () => {
   await view.waitFor("id:board-task-page");
   await view.waitFor("id:board-task-stale", { timeout: 20_000 });
   expect(view.shows("id:board-task-retry")).toBe(true);
-  expect(view.texts().join("\n")).toContain("重试读取任务");
+  const staleTexts = view.texts().join("\n");
+  expect(staleTexts).toContain("本次任务读取失败");
+  expect(staleTexts).toContain("任务读取失败");
+  expect(staleTexts).not.toContain("实时更新中断");
+  // A failed thread read is not proof that the SSE stream is down.
+  expect(view.accessibility("id:board-live")?.label).toBe("实时");
   await view.press("id:board-task-retry");
   await view.waitUntil(() => !view.shows("id:board-task-stale"), { timeout: 20_000 });
   expect(view.shows("id:board-task-page")).toBe(true);

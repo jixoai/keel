@@ -241,6 +241,37 @@ test("board SSE: 401/403/404 stop with offline and never schedule a retry", asyn
   }
 });
 
+test("board SSE: uint64 cursor advances beyond Number precision", async () => {
+  const headers: Array<string | undefined> = [];
+  let calls = 0;
+  const fetchImpl = (async (_input: unknown, init: RequestInit) => {
+    calls += 1;
+    const map = (init.headers ?? {}) as Record<string, string>;
+    headers.push(map["Last-Event-ID"]);
+    if (calls === 1) {
+      const first = sseBody(["id: 9007199254740992\n\n", "id: 9007199254740993\n\n"]);
+      first.close();
+      return { ok: true, status: 200, headers: { get: () => null }, body: first.body };
+    }
+    return { ok: true, status: 200, headers: { get: () => null }, body: sseBody([]).body };
+  }) as unknown as FetchLike;
+
+  const http = new KeelHttp("", fetchImpl);
+  const frames: string[] = [];
+  const stop = http.boardStream({
+    after: "",
+    onFrame: (frame) => frames.push(frame.id),
+    onState: () => {},
+  });
+  try {
+    await waitFor(() => frames.length === 2, "uint64 frames");
+    await waitFor(() => calls >= 2, "reconnect", 3000);
+    expect(headers[1]).toBe("9007199254740993");
+  } finally {
+    stop();
+  }
+});
+
 test("board SSE: a stopped in-flight fetch cannot report live", async () => {
   const pending: { release: ((value: unknown) => void) | null } = { release: null };
   const fetchImpl = (async () =>

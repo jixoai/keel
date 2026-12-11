@@ -132,6 +132,7 @@ import type {
   BoardWatcherView,
 } from "./board-wire";
 import {
+  compareBoardRef,
   parseActorsPage,
   parseChannelAdminPage,
   parseChannelAdminView,
@@ -3228,9 +3229,9 @@ export class KeelHttp implements SettingsApi, BoardApi {
                 // hidden event.
                 const parsed = parseStreamFrame(id, data.join("\n"));
                 if (parsed) {
-                  const seq = Number(parsed.id);
-                  const current = Number(cursor);
-                  if (!Number.isFinite(seq) || !Number.isFinite(current) || seq > current) cursor = parsed.id;
+                  // Board refs are uint64: Number() ties 9007199254740993
+                  // with ...992 and would leave Last-Event-ID behind.
+                  if (!cursor || compareBoardRef(parsed.id, cursor) > 0) cursor = parsed.id;
                   opts.onFrame(parsed);
                 }
               }
