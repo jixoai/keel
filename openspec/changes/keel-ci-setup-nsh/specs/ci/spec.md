@@ -86,5 +86,11 @@ It MUST NOT document a shell pipe that no workflow runs.
 #### Scenario: README matches the workflow
 
 - **WHEN** a reader follows `web/README.md`'s install row
-- **THEN** it names `native-shell/setup-nsh@v1` with `version: v0.9.0`, the same install
-  the three workflow sites use
+- **THEN** it names `native-shell/setup-nsh@v1` with the pinned version, the same install
+  the workflow sites use
+
+#### Scenario: a stale install row is a defect
+
+- **WHEN** the README still documents a shell pipe or a version the workflows no longer use
+- **THEN** that row is treated as a documentation defect to fix in the same change, not as
+  neutral historical text
