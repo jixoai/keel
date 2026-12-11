@@ -970,7 +970,24 @@ function ChannelOwnersSheet() {
   const path = () => channelOwnersPath();
   const channel = () => boardStore.channelAdmin().find((row) => row.path === path());
   const busy = () => !!path() && boardStore.channelAdminBusy()[`${path()}:owners`] === true;
-  const ownerIds = () => new Set((channel()?.owners ?? []).map((owner) => owner.accountId));
+  const ownerIds = () =>
+    new Set(
+      (channel()?.owners ?? []).flatMap((owner) =>
+        owner.subjectType === "account" && owner.accountId ? [owner.accountId] : [],
+      ),
+    );
+  const ownerTitle = (owner: {
+    subjectType: string;
+    subjectId: string;
+    accountId?: string;
+    username?: string;
+    displayName?: string;
+  }) => {
+    const name = owner.displayName || owner.username || owner.accountId || owner.subjectId;
+    if (owner.subjectType === "group") return `群组 ${name}（系统授权）`;
+    if (owner.subjectType === "team_bot") return `Team Bot ${name}（共享授权）`;
+    return name;
+  };
   const candidates = () => {
     const owners = ownerIds();
     const seen = new Set<string>();
@@ -990,43 +1007,43 @@ function ChannelOwnersSheet() {
       open={path() !== null}
       side={isMobile() ? "bottom" : "right"}
       title={`所有者 · ${path() ?? ""}`}
-      description="所有者可以管理频道与任意任务；父频道所有者自动继承，继承项需在父频道移除；至少保留一位所有者。"
+      description="所有者可以管理频道与任意任务；父频道所有者自动继承；群组/Team Bot 是系统授权，只读；已停用账号不计入有效所有者；至少保留一位所有者。"
       onOpenChange={(event) => !event.open && channelOwnersPath.set(null)}
       onClose={() => channelOwnersPath.set(null)}
       footer={<Button label="关闭" accessibilityLabel="关闭所有者管理" onPress={() => channelOwnersPath.set(null)} style={touchStyle()} />}
     >
       <View style={{ flexDirection: "column", gap: space.md }}>
-        <Each of={channel()?.owners ?? []} key={(owner) => owner.accountId}>
+        <Each of={channel()?.owners ?? []} key={(owner) => `${owner.subjectType}:${owner.subjectId}`}>
           {(owner) => (
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.border }}>
               <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xs }}>
-                <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
-                  {owner().displayName || owner().username || owner().accountId}
-                </Text>
+                <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{ownerTitle(owner())}</Text>
                 <If when={!!owner().inheritedFrom}>
                   <Badge
-                    testID={`board-channel-owner-inherited-${owner().accountId}`}
+                    testID={`board-channel-owner-inherited-${owner().subjectId}`}
                     variant="outline"
                     icon="users"
                     label={`继承自 ${owner().inheritedFrom}`}
                   />
                 </If>
               </View>
-              <Button
-                testID={`board-channel-owner-remove-${owner().accountId}`}
-                variant="ghost"
-                size="sm"
-                icon="trash"
-                label="移除"
-                disabled={busy() || !!owner().inheritedFrom || (channel()?.owners.length ?? 0) <= 1}
-                accessibilityLabel={
-                  owner().inheritedFrom
-                    ? `继承自 ${owner().inheritedFrom}，请在该父频道移除`
-                    : `移除所有者 ${owner().accountId}`
-                }
-                onPress={() => void boardStore.updateChannelOwner(path()!, owner().accountId, "remove")}
-                style={touchStyle()}
-              />
+              <If when={owner().subjectType === "account"}>
+                <Button
+                  testID={`board-channel-owner-remove-${owner().subjectId}`}
+                  variant="ghost"
+                  size="sm"
+                  icon="trash"
+                  label="移除"
+                  disabled={busy() || !owner().canRemove}
+                  accessibilityLabel={
+                    owner().inheritedFrom
+                      ? `继承自 ${owner().inheritedFrom}，请在该父频道移除`
+                      : `移除所有者 ${owner().accountId || owner().subjectId}`
+                  }
+                  onPress={() => void boardStore.updateChannelOwner(path()!, owner().accountId!, "remove")}
+                  style={touchStyle()}
+                />
+              </If>
             </View>
           )}
         </Each>

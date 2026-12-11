@@ -55,8 +55,8 @@ const images = readdirSync(shots)
   .filter((name) => name.endsWith(".png"))
   .sort()
   .map((name) => ({ name, ...pngSize(join(shots, name)) }));
-if (images.length !== 2) {
-  console.error(`expected 2 screenshots, found ${images.length}`);
+if (images.length !== 4) {
+  console.error(`expected 4 screenshots, found ${images.length}`);
   process.exit(1);
 }
 
@@ -86,9 +86,9 @@ const html = `<!doctype html>
   figcaption { color: #5b6472; font-size: 12px; margin-top: 8px; }
   pre { background: #fff; border: 1px solid #d9dde4; border-radius: 8px; padding: 16px; overflow: auto; font-size: 12px; }
 </style>
-<h1>频道所有者继承 — UI evidence</h1>
+<h1>频道所有者继承与系统授权 — UI evidence</h1>
 <div class="meta">Issue #203 · generated ${new Date().toISOString()} · fixture transport, no server data</div>
-<h2>Owner sheet: work/production inherits work</h2>
+<h2>Owner sheets: work/production inherits work; superagent is group-owned</h2>
 ${shotRows}
 <h2>API transcript</h2>
 <pre>${escape(apiTranscript)}</pre>

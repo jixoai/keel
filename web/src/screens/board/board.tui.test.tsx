@@ -509,6 +509,14 @@ test("TUI: 频道管理——列表/切换/改名/归档/所有者与五态 (iss
   await inherited.press("id:board-channel-owners-work/production");
   await inherited.waitFor("text:/继承自 work/", { timeout: 20_000 });
 
+  // The superagent channel is group-owned; the sheet names the system grants
+  // instead of showing an empty owner list.
+  const groupOwned = await harness(1440, "channel-manage-group");
+  await groupOwned.waitFor("id:board-channel-manage-row-superagent", { timeout: 20_000 });
+  await groupOwned.press("id:board-channel-owners-superagent");
+  await groupOwned.waitFor("text:/群组 tenant-admin（系统授权）/", { timeout: 20_000 });
+  expect(groupOwned.texts().join("\n")).toContain("群组 bot-operator（系统授权）");
+
   const empty = await harness(1440, "channel-manage-empty");
   await empty.waitFor("id:board-channel-manage-empty", { timeout: 20_000 });
 

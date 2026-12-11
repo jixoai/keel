@@ -364,26 +364,33 @@ func (c *ChannelOwners) ClaimOrphan(ctx context.Context, tenant string, channel 
 	return true, nil
 }
 
-// ChannelOwner is one owner as the channel management view resolves it.
+// ChannelOwner is one effective owner subject on a channel. SubjectType is
+// account, group or team_bot, matching the relation tuple's subject type.
 // InheritedFrom is empty for a direct grant; otherwise it names the nearest
 // ancestor whose owner relation the authorizer would apply to this channel.
+// Direct is false for an inherited grant (and for an account whose direct grant
+// is being removed, when resolved with WithoutDirect).
 type ChannelOwner struct {
+	SubjectType   string
+	SubjectID     string
 	AccountID     uuid.UUID
 	InheritedFrom string
+	Direct        bool
 }
 
-// ListEffectiveOwners returns the owners the board authorizer resolves for a
-// channel: direct account owner tuples plus owner tuples inherited from the
-// nearest ancestor that names the account. It is a read of the same relation
-// rows the authorizer already uses; no second ownership model.
-//
-// The walk is most-specific-wins, exactly like Authorizer.channelRelation: the
-// first path where an account holds any relation decides its effective
-// relation, so an explicit viewer/editor on a child narrows an owner tuple on
-// its parent instead of inheriting it. Group and team-bot owner tuples are not
-// listed here because owner management grants account subjects only; they
-// still participate in the authorizer's decision for their members.
-func (c *ChannelOwners) ListEffectiveOwners(ctx context.Context, tenant string, channel string) ([]ChannelOwner, error) {
+// ChannelOwnerSet is one bounded read of a channel and its ancestors plus the
+// resolver that applies the authorizer's most-specific-wins walk. Loading it
+// once lets the management view and the last-owner guard resolve both the
+// current set and the post-removal set without extra reads.
+type ChannelOwnerSet struct {
+	paths  []string
+	byPath map[string][]store.ResourceRelation
+}
+
+// LoadOwnerSet reads the channel's and every ancestor's relation tuples in one
+// bounded query. It is the same relation source the authorizer uses; no second
+// ownership model.
+func (c *ChannelOwners) LoadOwnerSet(ctx context.Context, tenant string, channel string) (*ChannelOwnerSet, error) {
 	if c == nil || c.Store == nil {
 		return nil, errors.New("boardintegration: channel owners are not wired")
 	}
@@ -396,35 +403,76 @@ func (c *ChannelOwners) ListEffectiveOwners(ctx context.Context, tenant string, 
 		return nil, err
 	}
 	paths := append([]string{channel}, channelAncestors(channel)...)
-	// One bounded read for the channel and every ancestor. The store fails
-	// closed when the tuple fan-in exceeds its bound.
 	byPath, err := c.Store.ListResourceRelationsForResources(ctx, tenantID, BoardChannelResourceType, paths, 0)
 	if err != nil {
 		return nil, err
 	}
+	return &ChannelOwnerSet{paths: paths, byPath: byPath}, nil
+}
+
+// Owners returns the effective owner set: for every subject, the nearest path
+// where it holds any relation decides its relation. A direct viewer/editor
+// therefore narrows an owner tuple on a parent instead of inheriting it, and
+// only subjects whose effective relation is owner are returned. Account, group
+// and team-bot owner tuples are all included; owner management lists group and
+// team-bot rows read-only because those subjects are system/shared grants.
+func (set *ChannelOwnerSet) Owners() []ChannelOwner {
+	return set.resolve(nil)
+}
+
+// WithoutDirect resolves the set as if the exact-path owner tuple of one
+// subject were removed. Other relations the subject holds on that path still
+// narrow the ancestor walk; a subject whose only direct tuple is the owner
+// falls back to its nearest ancestor grant. The guard uses this to judge the
+// post-removal effective set rather than the current row count.
+func (set *ChannelOwnerSet) WithoutDirect(subjectType, subjectID string) []ChannelOwner {
+	return set.resolve(&ownerRemoval{subjectType: subjectType, subjectID: subjectID})
+}
+
+type ownerRemoval struct {
+	subjectType string
+	subjectID   string
+}
+
+func (set *ChannelOwnerSet) resolve(removal *ownerRemoval) []ChannelOwner {
+	if set == nil {
+		return nil
+	}
 	out := make([]ChannelOwner, 0, 4)
-	// seen remembers every subject that had any relation on a more specific
-	// path. Its relation there is the effective one, so an ancestor tuple must
-	// not resurrect a narrowed grant.
+	// seen remembers every subject that had any surviving relation on a more
+	// specific path. Its relation there is the effective one, so an ancestor
+	// tuple must not resurrect a narrowed grant.
 	seen := make(map[string]bool, 8)
-	for index, path := range paths {
-		relations := byPath[path]
+	for index, path := range set.paths {
+		relations := set.byPath[path]
 		if len(relations) == 0 {
 			continue
 		}
-		owners := make(map[string]uuid.UUID, len(relations))
+		owners := make(map[string]ChannelOwner, len(relations))
 		atPath := make(map[string]bool, len(relations))
 		for _, relation := range relations {
 			key := relation.SubjectType + "\x00" + relation.SubjectID
+			if removal != nil && index == 0 && relation.Relation == store.RelationOwner &&
+				relation.SubjectType == removal.subjectType && relation.SubjectID == removal.subjectID {
+				// Dropping this tuple is the removal being evaluated. If the
+				// subject has another relation on this path, the loop below
+				// still marks it seen and blocks ancestor inheritance.
+				continue
+			}
 			atPath[key] = true
-			if relation.Relation != store.RelationOwner || relation.SubjectType != store.RelationSubjectAccount {
+			if relation.Relation != store.RelationOwner {
 				continue
 			}
-			id, parseErr := uuid.Parse(relation.SubjectID)
-			if parseErr != nil || id == uuid.Nil {
+			owner, ok := effectiveOwner(relation)
+			if !ok {
 				continue
 			}
-			owners[key] = id
+			if index > 0 {
+				owner.InheritedFrom = path
+			} else {
+				owner.Direct = true
+			}
+			owners[key] = owner
 		}
 		keys := make([]string, 0, len(owners))
 		for key := range owners {
@@ -434,17 +482,36 @@ func (c *ChannelOwners) ListEffectiveOwners(ctx context.Context, tenant string, 
 		}
 		sort.Strings(keys)
 		for _, key := range keys {
-			owner := ChannelOwner{AccountID: owners[key]}
-			if index > 0 {
-				owner.InheritedFrom = path
-			}
-			out = append(out, owner)
+			out = append(out, owners[key])
 		}
 		for key := range atPath {
 			seen[key] = true
 		}
 	}
-	return out, nil
+	return out
+}
+
+// effectiveOwner converts one stored owner tuple into a management subject.
+// Account ids must parse; group and team-bot ids stay text. Unknown subject
+// types and malformed ids grant nothing, so they are omitted (fail closed).
+func effectiveOwner(relation store.ResourceRelation) (ChannelOwner, bool) {
+	subjectID := strings.TrimSpace(relation.SubjectID)
+	if subjectID == "" {
+		return ChannelOwner{}, false
+	}
+	owner := ChannelOwner{SubjectType: relation.SubjectType, SubjectID: subjectID}
+	switch relation.SubjectType {
+	case store.RelationSubjectAccount:
+		id, err := uuid.Parse(subjectID)
+		if err != nil || id == uuid.Nil {
+			return ChannelOwner{}, false
+		}
+		owner.AccountID = id
+	case store.RelationSubjectGroup, store.RelationSubjectTeamBot:
+	default:
+		return ChannelOwner{}, false
+	}
+	return owner, true
 }
 
 // RevokeOwner removes one account's owner relation and audits the revoke. A

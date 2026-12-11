@@ -318,7 +318,16 @@ function transport(): BoardApi {
           threads: 0,
           displayName: "前台",
           archived: false,
-          owners: [{ accountId: "account:lina", username: "lina", displayName: "李娜" }],
+          owners: [
+            {
+              subjectType: "account",
+              subjectId: "account:lina",
+              accountId: "account:lina",
+              username: "lina",
+              displayName: "李娜",
+              canRemove: false,
+            },
+          ],
         },
         {
           path: "ops",
@@ -328,7 +337,46 @@ function transport(): BoardApi {
           displayName: "运营归档",
           archived: true,
           archivedAt: new Date().toISOString(),
-          owners: [{ accountId: "account:lina", username: "lina", displayName: "李娜" }],
+          owners: [
+            {
+              subjectType: "account",
+              subjectId: "account:lina",
+              accountId: "account:lina",
+              username: "lina",
+              displayName: "李娜",
+              canRemove: false,
+            },
+          ],
+        },
+      ],
+    });
+    return base;
+  }
+  if (name === "channel-manage-group") {
+    // The product's superagent channel is group-owned; the sheet must show the
+    // system grants instead of an empty owner list.
+    base.boardChannelAdmin = async () => ({
+      channels: [
+        {
+          path: "superagent",
+          lastIndex: 900,
+          messages: 0,
+          threads: 0,
+          archived: false,
+          owners: [
+            {
+              subjectType: "group",
+              subjectId: "group:tenant-admin",
+              displayName: "tenant-admin",
+              canRemove: false,
+            },
+            {
+              subjectType: "group",
+              subjectId: "group:bot-operator",
+              displayName: "bot-operator",
+              canRemove: false,
+            },
+          ],
         },
       ],
     });

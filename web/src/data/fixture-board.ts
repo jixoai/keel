@@ -638,16 +638,34 @@ export class FixtureBoard implements BoardApi {
     const owners = this.directOwners(input.path);
     const next =
       input.action === "add"
-        ? owners.some((owner) => owner.accountId === input.accountId)
+        ? owners.some((owner) => owner.subjectType === "account" && owner.accountId === input.accountId)
           ? owners
-          : [...owners, { accountId: input.accountId, displayName: input.accountId.slice(0, 8) }]
-        : owners.filter((owner) => owner.accountId !== input.accountId);
+          : [
+              ...owners,
+              {
+                subjectType: "account" as const,
+                subjectId: input.accountId,
+                accountId: input.accountId,
+                displayName: input.accountId.slice(0, 8),
+                canRemove: false,
+              },
+            ]
+        : owners.filter((owner) => !(owner.subjectType === "account" && owner.accountId === input.accountId));
     this.channelOwners.set(input.path, next);
     return this.channelAdminView(input.path);
   }
 
   private defaultOwners(): BoardChannelOwnerView[] {
-    return [{ accountId: fixtureCurrentAccountId, username: "lina", displayName: "李娜" }];
+    return [
+      {
+        subjectType: "account",
+        subjectId: fixtureCurrentAccountId,
+        accountId: fixtureCurrentAccountId,
+        username: "lina",
+        displayName: "李娜",
+        canRemove: false,
+      },
+    ];
   }
 
   /** Direct grants only. A nested channel starts with none; its owner rows come
@@ -659,16 +677,36 @@ export class FixtureBoard implements BoardApi {
   }
 
   /** The server's most-specific owner view: direct rows plus the nearest
-   * ancestor grant per account, labelled with the path that actually holds it. */
-  private effectiveOwners(path: string): BoardChannelOwnerView[] {
-    const owners = this.directOwners(path).map((owner) => ({ ...owner }));
+   * ancestor grant per subject, labelled with the path that actually holds it.
+   * `removedAccountId` resolves the post-removal set used by `canRemove`. */
+  private effectiveOwners(path: string, removedAccountId?: string): BoardChannelOwnerView[] {
+    const ownerKey = (owner: BoardChannelOwnerView) => `${owner.subjectType}:${owner.subjectId}`;
+    const owners = this.directOwners(path)
+      .filter(
+        (owner) =>
+          !(
+            removedAccountId !== undefined &&
+            owner.subjectType === "account" &&
+            owner.accountId === removedAccountId
+          ),
+      )
+      .map((owner) => ({ ...owner, canRemove: false }));
     const index = path.lastIndexOf("/");
-    if (index < 0) return owners;
-    const parentPath = path.slice(0, index);
-    const seen = new Set(owners.map((owner) => owner.accountId));
-    for (const owner of this.effectiveOwners(parentPath)) {
-      if (seen.has(owner.accountId)) continue;
-      owners.push({ ...owner, inheritedFrom: owner.inheritedFrom ?? parentPath });
+    if (index >= 0) {
+      const parentPath = path.slice(0, index);
+      const seen = new Set(owners.map(ownerKey));
+      for (const owner of this.effectiveOwners(parentPath)) {
+        if (seen.has(ownerKey(owner))) continue;
+        seen.add(ownerKey(owner));
+        owners.push({ ...owner, inheritedFrom: owner.inheritedFrom ?? parentPath, canRemove: false });
+      }
+    }
+    if (removedAccountId === undefined) {
+      for (const owner of owners) {
+        if (owner.subjectType === "account" && !owner.inheritedFrom && owner.accountId) {
+          owner.canRemove = this.effectiveOwners(path, owner.accountId).length > 0;
+        }
+      }
     }
     return owners;
   }

@@ -20,32 +20,42 @@ the authorizer already resolves.
 
 ## What Changes
 
-- **Effective owner read.** `ChannelOwners.ListEffectiveOwners` walks the
-  channel and its ancestors (one bounded `resource_relations` read), applies
-  the authorizer's most-specific-wins rule per account, and returns direct plus
-  inherited owner rows. An explicit viewer/editor at a more specific path
-  narrows an ancestor owner exactly as it does in `Authorizer.channelRelation`.
-- **Management API.** `GET/POST /v1/board/channels/manage` and
-  `/manage/owners` owner rows may carry `inheritedFrom: <ancestor path>`.
-  Direct rows omit it. Effective owner count is the length of `owners`; the UI
-  also shows how many are inherited.
-- **Last-owner guard.** `action:"remove"` counts the effective owner set, not
-  the direct rows. Removing the last direct owner is allowed when an inherited
-  owner remains; a channel with exactly one effective owner still returns
-  400 `last_owner`.
-- **Web management sheet.** Inherited rows render 「继承自 <path>」 and their
-  remove button is disabled; only direct grants are removable on the channel.
-  Direct/inherited counts appear on the channel row. The fixture transport
-  models the same inheritance for screenshots and tests.
+- **Effective owner read.** `ChannelOwners.LoadOwnerSet` reads the channel and
+  its ancestors once, applies the authorizer's most-specific-wins rule per
+  subject, and resolves account, group and team-bot owner rows. The product's
+  `superagent` channel is group-owned (`tenant-admin`/`bot-operator`), so the
+  management view must name those system grants instead of showing zero owners.
+  An explicit viewer/editor at a more specific path narrows an ancestor owner
+  exactly as it does in `Authorizer.channelRelation`.
+- **Management API.** owner rows carry `subjectType`, `subjectId`,
+  `accountId` (accounts), best-effort display names, `inheritedFrom` for
+  inherited rows and `canRemove` for the server's guard decision. Group and
+  team-bot rows are read-only system/shared grants.
+- **Last-owner guard.** `action:"remove"` evaluates the effective set after
+  removing the target's direct tuple, not the current row count. Removing the
+  last direct owner succeeds when an inherited, group or team-bot owner
+  remains; a direct grant duplicated by an inherited one is removable; a
+  channel whose post-removal effective set is empty returns 400 `last_owner`.
+  Disabled accounts are not effective (they cannot authenticate), so they are
+  omitted from the view/guard while their direct grant remains cleanup-able.
+  The per-request owner directory memoizes account/group/team-bot lookups, so
+  the channel list is O(unique owners), not O(channels × owners).
+- **Web management sheet.** Inherited rows render 「继承自 <path>」; group rows
+  render 「群组 <name>（系统授权）」 and team-bot rows 「Team Bot <name>（共享授权）」.
+  Remove is offered only for account rows and follows `canRemove`, which fixes
+  both group-owned channels and the duplicate direct+inherited case. The
+  fixture transport models the same resolution for screenshots and tests.
 - **Tests/evidence.** Go integration coverage for parent/child/grandchild
-  resolution, narrowing, last-owner guard and tenant isolation; the lite HTTP
-  acceptance drives the same journey over SQLite; web data/TUI tests cover
-  `inheritedFrom` parsing, labels and disabled removal; 1440/390 screenshots
-  and an API transcript live under `evidence/`.
+  resolution, group-owned superagent, group-member writes, disabled owners,
+  duplicate direct+inherited removal, post-removal guard and tenant isolation;
+  the lite HTTP acceptance drives the account journey over SQLite; web data/TUI
+  tests cover subject parsing, group labels and `canRemove`; 1440/390
+  screenshots (inherited and group-owned) and an API transcript live under
+  `evidence/`.
 
-Out of scope: changing the authorizer's inheritance rule, group/team-bot owner
-listing (owner management grants account subjects only), or the board module's
-immutable path model.
+Out of scope: changing the authorizer's inheritance rule, granting group/team
+bot owners through the HTTP owner route, or the board module's immutable path
+model.
 
 ## Impact
 

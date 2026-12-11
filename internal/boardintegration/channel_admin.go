@@ -15,10 +15,13 @@ package boardintegration
 //
 // Every route requires board.manage at tenant scope. Channel existence is read
 // under the board's own snapshot; metadata is the keel-side display/archive
-// row keyed by that same path.
+// row keyed by that same path. Owners are the effective set the authorizer
+// resolves (account, group and team bot); the owner route edits account grants
+// only, so group/team-bot rows are read-only system/shared grants.
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -48,12 +51,116 @@ type channelAdmin struct {
 }
 
 type channelOwnerView struct {
-	AccountID   string `json:"accountId"`
+	// SubjectType is account, group or team_bot. Owner management adds and
+	// removes account grants only; group/team-bot rows are system or shared
+	// grants and are read-only here.
+	SubjectType string `json:"subjectType"`
+	SubjectID   string `json:"subjectId"`
+	AccountID   string `json:"accountId,omitempty"`
 	Username    string `json:"username,omitempty"`
 	DisplayName string `json:"displayName,omitempty"`
 	// InheritedFrom names the nearest ancestor path that grants ownership.
-	// It is empty for a direct relation; only direct relations are removable.
+	// It is empty for a direct relation.
 	InheritedFrom string `json:"inheritedFrom,omitempty"`
+	// CanRemove is the server's guard decision for this row: only a direct
+	// account grant whose removal leaves at least one effective owner is
+	// removable; inherited and group/team-bot rows are always false.
+	CanRemove bool `json:"canRemove"`
+}
+
+// resolvedOwner is one effective owner subject with its display data and
+// active state. Active means the authorizer could reach this subject now: the
+// account exists and is enabled, or the group/team bot exists. A disabled
+// account is not an effective owner (the edge and principal validation reject
+// it), so it neither appears in the owner sheet nor holds the last-owner guard.
+type resolvedOwner struct {
+	ChannelOwner
+	Username    string
+	DisplayName string
+	Active      bool
+}
+
+// ownerDirectory memoizes identity lookups for one request. A channel list
+// would otherwise resolve the same owner once per channel (N+1); each account,
+// group and team bot is read at most once here, so the list is O(unique
+// owners) rather than O(channels × owners). Missing rows are cached too.
+type ownerDirectory struct {
+	store    *store.Store
+	accounts map[uuid.UUID]accountLookup
+	groups   map[uuid.UUID]groupLookup
+	teamBots map[string]teamBotLookup
+}
+
+type accountLookup struct {
+	record store.AccountRecord
+	found  bool
+}
+
+type groupLookup struct {
+	record store.PermissionGroupRecord
+	found  bool
+}
+
+type teamBotLookup struct {
+	record store.TeamBotRecord
+	found  bool
+}
+
+func newOwnerDirectory(st *store.Store) *ownerDirectory {
+	return &ownerDirectory{
+		store:    st,
+		accounts: make(map[uuid.UUID]accountLookup),
+		groups:   make(map[uuid.UUID]groupLookup),
+		teamBots: make(map[string]teamBotLookup),
+	}
+}
+
+func (d *ownerDirectory) account(ctx context.Context, tenantID, accountID uuid.UUID) (store.AccountRecord, bool, error) {
+	if cached, ok := d.accounts[accountID]; ok {
+		return cached.record, cached.found, nil
+	}
+	record, err := d.store.GetAccount(ctx, tenantID, accountID)
+	if errors.Is(err, store.ErrNotFound) {
+		d.accounts[accountID] = accountLookup{}
+		return store.AccountRecord{}, false, nil
+	}
+	if err != nil {
+		return store.AccountRecord{}, false, err
+	}
+	d.accounts[accountID] = accountLookup{record: record, found: true}
+	return record, true, nil
+}
+
+func (d *ownerDirectory) group(ctx context.Context, tenantID, groupID uuid.UUID) (store.PermissionGroupRecord, bool, error) {
+	if cached, ok := d.groups[groupID]; ok {
+		return cached.record, cached.found, nil
+	}
+	record, err := d.store.GetPermissionGroup(ctx, tenantID, groupID)
+	if errors.Is(err, store.ErrNotFound) {
+		d.groups[groupID] = groupLookup{}
+		return store.PermissionGroupRecord{}, false, nil
+	}
+	if err != nil {
+		return store.PermissionGroupRecord{}, false, err
+	}
+	d.groups[groupID] = groupLookup{record: record, found: true}
+	return record, true, nil
+}
+
+func (d *ownerDirectory) teamBot(ctx context.Context, tenantID uuid.UUID, teamBotID string) (store.TeamBotRecord, bool, error) {
+	if cached, ok := d.teamBots[teamBotID]; ok {
+		return cached.record, cached.found, nil
+	}
+	record, err := d.store.GetTeamBot(ctx, tenantID, teamBotID)
+	if errors.Is(err, store.ErrNotFound) {
+		d.teamBots[teamBotID] = teamBotLookup{}
+		return store.TeamBotRecord{}, false, nil
+	}
+	if err != nil {
+		return store.TeamBotRecord{}, false, err
+	}
+	d.teamBots[teamBotID] = teamBotLookup{record: record, found: true}
+	return record, true, nil
 }
 
 type channelAdminView struct {
@@ -149,8 +256,9 @@ func (c *channelAdmin) list(w http.ResponseWriter, r *http.Request, tenantID uui
 		byPath[row.Channel] = row
 	}
 	out := make([]channelAdminView, 0, len(channels))
+	directory := newOwnerDirectory(c.store)
 	for _, channel := range channels {
-		view, viewErr := c.view(r, tenantID, channel, byPath[channel.Path])
+		view, viewErr := c.view(r, tenantID, channel, byPath[channel.Path], directory)
 		if viewErr != nil {
 			c.fail(w, "read channel owners", viewErr)
 			return
@@ -210,7 +318,7 @@ func (c *channelAdmin) update(w http.ResponseWriter, r *http.Request, tenantID u
 		c.fail(w, "write channel metadata", err)
 		return
 	}
-	view, err := c.view(r, tenantID, channel, saved)
+	view, err := c.view(r, tenantID, channel, saved, newOwnerDirectory(c.store))
 	if err != nil {
 		c.fail(w, "read channel owners", err)
 		return
@@ -232,6 +340,7 @@ func (c *channelAdmin) updateOwners(w http.ResponseWriter, r *http.Request, tena
 	if !ok {
 		return
 	}
+	directory := newOwnerDirectory(c.store)
 	accountID, err := uuid.Parse(strings.TrimSpace(input.AccountID))
 	if err != nil || accountID == uuid.Nil {
 		writeAdminError(w, http.StatusBadRequest, "invalid_request", "accountId must be a UUID")
@@ -252,16 +361,39 @@ func (c *channelAdmin) updateOwners(w http.ResponseWriter, r *http.Request, tena
 			return
 		}
 	case "remove":
-		// The guard counts the effective owner set the authorizer resolves:
-		// a direct owner on a child whose parent still owns the channel is
-		// removable, while the last effective owner is not. Inherited rows
-		// are read-only here; only the ancestor path can revoke them.
-		owners, err := c.owners.ListEffectiveOwners(r.Context(), tenantID.String(), channel.Path)
+		// The guard evaluates the effective owner set the authorizer resolves
+		// and the set that would remain after dropping this direct grant. A
+		// direct grant duplicated by an inherited owner is removable; so is a
+		// direct grant beside a group/team-bot owner. A disabled account is not
+		// effective and cannot keep the channel above the guard; a direct
+		// disabled grant is cleanup and is allowed.
+		set, err := c.owners.LoadOwnerSet(r.Context(), tenantID.String(), channel.Path)
 		if err != nil {
 			c.fail(w, "read channel owners", err)
 			return
 		}
-		if len(owners) <= 1 {
+		owners, err := c.annotateOwners(r.Context(), tenantID, set.Owners(), directory)
+		if err != nil {
+			c.fail(w, "read channel owners", err)
+			return
+		}
+		active := activeOwners(owners)
+		target := findOwner(owners, store.RelationSubjectAccount, accountID.String())
+		switch {
+		case target != nil && target.Direct && target.Active:
+			post, err := c.annotateOwners(r.Context(), tenantID,
+				set.WithoutDirect(store.RelationSubjectAccount, accountID.String()), directory)
+			if err != nil {
+				c.fail(w, "read channel owners", err)
+				return
+			}
+			if len(activeOwners(post)) == 0 {
+				writeAdminError(w, http.StatusBadRequest, "last_owner", "a channel must keep at least one owner")
+				return
+			}
+		case target != nil && !target.Direct && target.Active && len(active) <= 1:
+			// An inherited-only target cannot be removed on this path; keep the
+			// sole-effective-owner refusal instead of claiming success.
 			writeAdminError(w, http.StatusBadRequest, "last_owner", "a channel must keep at least one owner")
 			return
 		}
@@ -285,7 +417,7 @@ func (c *channelAdmin) updateOwners(w http.ResponseWriter, r *http.Request, tena
 	if !found {
 		meta = store.BoardChannelMeta{TenantID: tenantID, Channel: channel.Path}
 	}
-	view, err := c.view(r, tenantID, channel, meta)
+	view, err := c.view(r, tenantID, channel, meta, directory)
 	if err != nil {
 		c.fail(w, "read channel owners", err)
 		return
@@ -293,7 +425,7 @@ func (c *channelAdmin) updateOwners(w http.ResponseWriter, r *http.Request, tena
 	writeAdminJSON(w, http.StatusOK, map[string]any{"channel": view})
 }
 
-func (c *channelAdmin) view(r *http.Request, tenantID uuid.UUID, channel *boardlog.Channel, meta store.BoardChannelMeta) (channelAdminView, error) {
+func (c *channelAdmin) view(r *http.Request, tenantID uuid.UUID, channel *boardlog.Channel, meta store.BoardChannelMeta, directory *ownerDirectory) (channelAdminView, error) {
 	view := channelAdminView{
 		Path:        channel.Path,
 		LastIndex:   channel.LastIndex,
@@ -306,22 +438,109 @@ func (c *channelAdmin) view(r *http.Request, tenantID uuid.UUID, channel *boardl
 	if meta.ArchivedAt != nil {
 		view.ArchivedAt = protocol.FormatTime(*meta.ArchivedAt)
 	}
-	owners, err := c.owners.ListEffectiveOwners(r.Context(), tenantID.String(), channel.Path)
+	set, err := c.owners.LoadOwnerSet(r.Context(), tenantID.String(), channel.Path)
 	if err != nil {
 		return channelAdminView{}, err
 	}
-	for _, account := range owners {
-		owner := channelOwnerView{
-			AccountID:     account.AccountID.String(),
-			InheritedFrom: account.InheritedFrom,
+	owners, err := c.annotateOwners(r.Context(), tenantID, set.Owners(), directory)
+	if err != nil {
+		return channelAdminView{}, err
+	}
+	for _, owner := range activeOwners(owners) {
+		row := channelOwnerView{
+			SubjectType:   owner.SubjectType,
+			SubjectID:     owner.SubjectID,
+			Username:      owner.Username,
+			DisplayName:   owner.DisplayName,
+			InheritedFrom: owner.InheritedFrom,
 		}
-		if record, err := c.store.GetAccount(r.Context(), tenantID, account.AccountID); err == nil {
-			owner.Username = record.Username
-			owner.DisplayName = record.DisplayName
+		if owner.SubjectType == store.RelationSubjectAccount {
+			row.AccountID = owner.AccountID.String()
 		}
-		view.Owners = append(view.Owners, owner)
+		if owner.SubjectType == store.RelationSubjectAccount && owner.Direct {
+			post, err := c.annotateOwners(r.Context(), tenantID,
+				set.WithoutDirect(owner.SubjectType, owner.SubjectID), directory)
+			if err != nil {
+				return channelAdminView{}, err
+			}
+			row.CanRemove = len(activeOwners(post)) > 0
+		}
+		view.Owners = append(view.Owners, row)
 	}
 	return view, nil
+}
+
+// annotateOwners resolves display data and the active state for every owner
+// subject. Disabled accounts are inactive; a group or team bot is active while
+// its row exists (the authorizer resolves membership through that row). The
+// directory memoizes the lookups for the whole request.
+func (c *channelAdmin) annotateOwners(ctx context.Context, tenantID uuid.UUID, owners []ChannelOwner, directory *ownerDirectory) ([]resolvedOwner, error) {
+	out := make([]resolvedOwner, 0, len(owners))
+	for _, owner := range owners {
+		resolved := resolvedOwner{ChannelOwner: owner}
+		switch owner.SubjectType {
+		case store.RelationSubjectAccount:
+			record, found, err := directory.account(ctx, tenantID, owner.AccountID)
+			if err != nil {
+				return nil, err
+			}
+			if !found {
+				resolved.DisplayName = owner.SubjectID
+				break
+			}
+			resolved.Username = record.Username
+			resolved.DisplayName = record.DisplayName
+			resolved.Active = record.DisabledAt == nil
+		case store.RelationSubjectGroup:
+			groupID, err := uuid.Parse(owner.SubjectID)
+			if err != nil {
+				resolved.DisplayName = owner.SubjectID
+				break
+			}
+			record, found, err := directory.group(ctx, tenantID, groupID)
+			if err != nil {
+				return nil, err
+			}
+			if !found {
+				resolved.DisplayName = owner.SubjectID
+				break
+			}
+			resolved.DisplayName = record.Name
+			resolved.Active = true
+		case store.RelationSubjectTeamBot:
+			record, found, err := directory.teamBot(ctx, tenantID, owner.SubjectID)
+			if err != nil {
+				return nil, err
+			}
+			if !found {
+				resolved.DisplayName = owner.SubjectID
+				break
+			}
+			resolved.DisplayName = record.Name
+			resolved.Active = true
+		}
+		out = append(out, resolved)
+	}
+	return out, nil
+}
+
+func activeOwners(owners []resolvedOwner) []resolvedOwner {
+	out := make([]resolvedOwner, 0, len(owners))
+	for _, owner := range owners {
+		if owner.Active {
+			out = append(out, owner)
+		}
+	}
+	return out
+}
+
+func findOwner(owners []resolvedOwner, subjectType, subjectID string) *resolvedOwner {
+	for index := range owners {
+		if owners[index].SubjectType == subjectType && owners[index].SubjectID == subjectID {
+			return &owners[index]
+		}
+	}
+	return nil
 }
 
 func (c *channelAdmin) meta(r *http.Request, tenantID uuid.UUID, channel string) (store.BoardChannelMeta, bool, error) {

@@ -136,12 +136,35 @@ request POST /v1/board/channels/manage/owners \
   "{\"path\":\"frontdesk/night/audit\",\"accountId\":\"$ACCOUNT_B\",\"action\":\"remove\"}" 200
 request GET /v1/board/channels/manage "" 200
 
+# P2.1: A owns the child directly and through frontdesk. Adding the direct
+# duplicate shows one effective row with canRemove:true; removing it keeps the
+# inherited row.
+request POST /v1/board/channels/manage/owners \
+  "{\"path\":\"frontdesk/night\",\"accountId\":\"$ACCOUNT_A\",\"action\":\"add\"}" 200
+request GET /v1/board/channels/manage "" 200
+request POST /v1/board/channels/manage/owners \
+  "{\"path\":\"frontdesk/night\",\"accountId\":\"$ACCOUNT_A\",\"action\":\"remove\"}" 200
+request GET /v1/board/channels/manage "" 200
+
 # Remove the only inherited source (B on the child), leaving A as the sole
 # effective owner of the grandchild, then prove the guard refuses the removal.
 request POST /v1/board/channels/manage/owners \
   "{\"path\":\"frontdesk/night\",\"accountId\":\"$ACCOUNT_B\",\"action\":\"remove\"}" 200
 request POST /v1/board/channels/manage/owners \
   "{\"path\":\"frontdesk/night/audit\",\"accountId\":\"$ACCOUNT_A\",\"action\":\"remove\"}" 400
+request GET /v1/board/channels/manage "" 200
+
+# P2.2: a disabled account is not an effective owner. It is omitted from the
+# view, cannot hold the guard, and its direct grant is cleanup-removable.
+request POST /v1/board/channels '{"path":"desk"}' 201
+request POST /v1/board/channels/manage/owners \
+  "{\"path\":\"desk\",\"accountId\":\"$ACCOUNT_B\",\"action\":\"add\"}" 200
+request POST "/v1/accounts/$ACCOUNT_B/disable" '{"disabled":true,"reason":"evidence"}' 200
+request GET /v1/board/channels/manage "" 200
+request POST /v1/board/channels/manage/owners \
+  "{\"path\":\"desk\",\"accountId\":\"$ACCOUNT_A\",\"action\":\"remove\"}" 400
+request POST /v1/board/channels/manage/owners \
+  "{\"path\":\"desk\",\"accountId\":\"$ACCOUNT_B\",\"action\":\"remove\"}" 200
 request GET /v1/board/channels/manage "" 200
 
 jq -n --arg tenant "$TENANT" --arg a "$ACCOUNT_A" --arg b "$ACCOUNT_B" \
