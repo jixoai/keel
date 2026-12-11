@@ -96,8 +96,13 @@ func (s *Service) runOnce(ctx context.Context, def Definition, caller Caller, co
 	for _, mount := range effective.Mounts {
 		resolved, err := s.catalog.ResolveDeviceRoot(mount.HostPath)
 		if err != nil {
+			// The audit row names the mount POINT, never the host path: an
+			// absolute host path is deployment layout (the storage root, a team
+			// share) and belongs only in the operator's own logs, which the service
+			// already carries through the refusal error. The tenant-visible row
+			// stays layout-free.
 			s.audit("sandbox.denied", def, caller, "device root refused at run time", map[string]any{
-				"mount": mount.Point, "reason": err.Error(),
+				"mount": mount.Point, "code": CodeOf(err),
 			})
 			return RunResult{}, err
 		}

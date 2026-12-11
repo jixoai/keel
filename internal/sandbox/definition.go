@@ -516,14 +516,13 @@ func (c Catalog) ResolveDeviceRoot(hostPath string) (string, error) {
 // pointing into a directory that is (or has become) a symlink into a forbidden
 // root would otherwise turn the alias into a read hole.
 func (c Catalog) validateAliasRoots(def Definition) error {
-	for index, mount := range def.aliasMounts() {
+	for _, mount := range def.aliasMounts() {
 		if _, err := c.ResolveDeviceRoot(mount.HostPath); err != nil {
 			if typed, ok := err.(*Error); ok {
 				return &Error{Code: typed.Code, Message: "alias " + mount.Point + ": " + typed.Message}
 			}
 			return err
 		}
-		_ = index
 	}
 	return nil
 }

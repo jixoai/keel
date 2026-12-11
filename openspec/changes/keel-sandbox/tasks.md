@@ -35,6 +35,13 @@
       root joins the forbidden set in `cmd/keel`.
       Evidence: `ResolveDeviceRoot`, `TestHostPathSymlinkSwapRefusedAtRunTime`,
       `TestAliasRootCannotPromoteAForbiddenRoot`.
+- [x] A.6b Delete or replace cannot shed protection: a delete of a definition with
+      guardian/deny rules (or a deny default) needs an operator approval, and a
+      recreate in the same tenant is compared against the deleted definition, so
+      delete-and-recreate cannot weaken it. The model-facing tool supplies no
+      token, so both paths fail closed.
+      Evidence: `DescribeProtections`, `DeleteWithRequest`, the tombstone in
+      `rememberDeleted`, `TestDeleteCannotShedProtections`.
 - [x] A.6 Update refuses a loosening (removing or weakening a guardian/deny rule,
       changing either default to allow, adding/moving a device or exposing a new
       alias) unless an operator-controlled `Approver` verifies a consent handle (with none wired, every loosening is refused; a token the model supplies itself is not consent); the refusal and the
@@ -51,6 +58,14 @@
       "command not found". `OnTrace` forwards only policy denials.
       Evidence: `hookPolicy`, `SessionOptions.OnTrace`,
       `TestCommandViewIsTheAllowlist`, `TestCommandViewRefusalIsNotForgeable`.
+- [x] B.4 Builtins are gated too: `AllowBuiltin` routes through the session policy
+      and the sandbox installs a CLOSED builtin set, so `source`/`.` (which execute
+      a file), `eval`/`exec`/`builtin`/`command` (dispatch escapes) and
+      `mapfile`/`readarray` do not exist; a deny rule removes a builtin and a
+      guardian rule intercepts one.
+      Evidence: `hookPolicy.AllowBuiltin`, `sandboxBuiltins`,
+      `TestBuiltinsAreConfined`, `TestGuardianBuiltinIsIntercepted`,
+      `TestBuiltinDenyRuleWins`.
 - [x] B.3 Windows/js: `HostMount` returns the typed `ErrHostUnsupported` up front;
       `HostDevicesSupported()` (and the `KEEL_HOST_DEVICES_DISABLED` switch) make the
       branch assertable on any host. The suite skips host-device tests only after
@@ -65,9 +80,11 @@
       nil/timeout/deny, records the denial and audits both allow and deny decisions.
       Evidence: guardian timeout/unavailable tests, `TestAuditRecordsFileDenialsAndGuardianAllows`.
 - [x] C.3 Denials are derived only from the shell's structural `policy.denied`
-      channel plus this package's own policy decisions. Stderr text is never
-      evidence: forged text creates no denial, and a stderr flood cannot lose one.
-      Evidence: `denialLog.recordTrace`, `TestRunTimeDenialChannelIsStructural`.
+      channel plus this package's own policy decisions (commands, builtins and
+      paths). Stderr text is never evidence: forged text creates no denial, and a
+      stderr flood cannot lose one.
+      Evidence: `denialLog.recordTrace`, `AllowBuiltin`,
+      `TestRunTimeDenialChannelIsStructural`, `TestBuiltinsAreConfined`.
 - [x] C.4 Output quota is enforced: the combined stdout+stderr volume is capped, the
       run is terminated (ctx cancel) at `maxOutputBytes`, and the result carries
       `quota_exceeded`. CPU/memory/disk remain declarations only.
@@ -80,8 +97,10 @@
 ### D. HTTP, tool, access and wiring
 
 - [x] D.1 `sandbox` product extra tool (`list|create|update|delete|run`) with closed
-      action set, typed error documents, `approvalToken`/`reason` on update, and a
-      typed `sandbox_unsupported` answer for host devices.
+      action set, typed error documents, a typed `sandbox_unsupported` answer for
+      host devices, and NO approval token on any action: the model-facing tool
+      cannot mint its own consent, so a loosening update, a delete of a protected
+      definition and a weaker replacement all fail closed through the service.
 - [x] D.2 Permission keys `sandbox.read` / `sandbox.manage` / `sandbox.run` in
       `internal/access/keys.go`, the tool permission map, the builtin preset tests
       and the web display catalogue.

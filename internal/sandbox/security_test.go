@@ -223,6 +223,17 @@ func TestHostPathSymlinkSwapRefusedAtRunTime(t *testing.T) {
 	if !hasAuditEvent(rec, "sandbox.denied") {
 		t.Fatal("the run-time device refusal was not audited")
 	}
+	// The tenant-visible audit row must not publish the absolute host path.
+	for _, record := range rec.records {
+		if record.Event != "sandbox.denied" {
+			continue
+		}
+		for key, value := range record.Extra {
+			if text, ok := value.(string); ok && strings.Contains(text, root) {
+				t.Fatalf("audit row %q published the host path: %s=%q", record.Event, key, text)
+			}
+		}
+	}
 }
 
 // TestGuardianAliasCannotBypass is the reviewer's second bypass: a guardian
