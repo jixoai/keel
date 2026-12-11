@@ -376,7 +376,7 @@ function QueueRow(props: { row: BoardQueueRow; selected: boolean; onPress: () =>
       accessibilityLabel={`打开任务 #${props.row.id} ${firstLine()}`}
       selected={props.selected}
       onPress={props.onPress}
-      style={{ minHeight: isMobile() ? rowHeight.base * 2 + space.xs : rowHeight.task, paddingVertical: isMobile() ? space.sm : space.xs, gap: space.md }}
+      style={{ minHeight: isMobile() ? rowHeight.board : rowHeight.task, paddingVertical: isMobile() ? space.sm : space.xs, gap: space.md }}
     >
       <View style={{ width: isMobile() ? column.id : column.idWide, flexShrink: 0, flexDirection: "column", gap: space.xxs }}>
         <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.foreground }}>#{props.row.id}</Text>
@@ -441,7 +441,7 @@ function QueueSkeleton() {
               flexDirection: isMobile() ? "column" : "row",
               alignItems: isMobile() ? "flex-start" : "center",
               gap: space.sm,
-              minHeight: isMobile() ? rowHeight.base * 2 + space.xs : rowHeight.task,
+              minHeight: isMobile() ? rowHeight.board : rowHeight.task,
               paddingVertical: space.xs,
               borderBottomWidth: 1,
               borderBottomColor: color.border,

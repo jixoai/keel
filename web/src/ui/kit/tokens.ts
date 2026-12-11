@@ -334,6 +334,8 @@ export const rowHeight = {
   band: 56,
   /** 60px — a board queue row on a pointer layout (three lines). */
   task: 60,
+  /** 92px — the same row on a phone (two lines plus its meta line). */
+  board: 92,
   /** 64px — a run/job row (name + three facts). */
   tall: 64,
 } as const;

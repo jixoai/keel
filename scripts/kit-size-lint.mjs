@@ -179,6 +179,24 @@ function sizeExpression(code, from) {
     depth = 1;
     started = true;
   }
+  // A quoted attribute value (`width="100%"`) is one token: it ends at its own
+  // closing quote, not at the next comma or tag.
+  if (!started && (code[i] === '"' || code[i] === "'" || code[i] === "`")) {
+    const quoteChar = code[i];
+    let j = i + 1;
+    while (j < code.length) {
+      if (code[j] === "\\") {
+        j += 2;
+        continue;
+      }
+      if (code[j] === quoteChar) {
+        j++;
+        break;
+      }
+      j++;
+    }
+    return code.slice(i, j);
+  }
   let out = "";
   for (; i < code.length; i++) {
     const ch = code[i];
@@ -200,6 +218,10 @@ function sizeExpression(code, from) {
       continue;
     }
     if (ch === ")" || ch === "]" || ch === "}") {
+      // The value's own closing bracket at its own level ends it; for a JSX
+      // prop that is the `}` matched by `started`, for a style property it is
+      // the containing object's `}` (or a `)`/`]` in a scalar expression).
+      if (depth === 0) break;
       depth--;
       if (started && depth === 0) break;
       out += ch;
@@ -214,39 +236,34 @@ function sizeExpression(code, from) {
   return expression === "" ? null : expression;
 }
 
-/** The numeric literals in an expression, with string literals removed first
- * (a `"100%"` is structural) and `0`/`1` dropped (a grow factor or a zero).
- * An identifier or member chain is a name and has no literal to find. */
+/** Every numeric literal in an expression, with string literals blanked
+ * (`"100%"` is structural). The grammar covers decimal, exponent, hex, binary
+ * and octal forms and a unary sign, so `+820`, `1e3` and `0x340` are the same
+ * magnitude as `820`. `0` and `1` are structural (a zero, a grow factor); any
+ * other number is a page-chosen size. Identifiers/member chains have no
+ * literal to find, and a step is named (`step.depth`), never a product. */
+const NUMERIC_LITERAL = /(?<![\w$.])(?:0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)(?![\w.])/g;
 function numericLiterals(expression) {
-  const withoutStrings = expression.replace(/"[^"]*"|'[^']*'|`[^`]*`/g, "\u0000");
-  return [...withoutStrings.matchAll(/(^|[^\w.$+])((?:[0-9]+(?:\.?[0-9]+)?)(?![0-9.]))/g)]
-    .filter((match) => {
-      const literal = match[2];
-      if (literal === "0" || literal === "1") return false;
-      // A factor is not a dimension: `Math.round(text * 1.45)`, `depth * 14`
-      // dimension the *step*, and the step belongs to its own named constant.
-      let after = match.index + match[0].length;
-      const rest = withoutStrings.slice(after);
-      if (/^\s*\*/.test(rest) || /^\s*\//.test(rest)) return false;
-      // A step's own multiplier (`depth * 14`) is a layout rhythm; the 14 is
-      // the step, not the box.
-      const before = withoutStrings.slice(0, match.index + match[1].length);
-      if (/\*\s*$/.test(before) || /\/\s*$/.test(before)) return false;
-      return true;
-    })
-    .map((match) => match[2]);
+  const literals = [];
+  for (const match of expression.matchAll(NUMERIC_LITERAL)) {
+    const value = Number(match[0]);
+    if (value === 0 || value === 1) continue;
+    literals.push(match[0]);
+  }
+  return literals;
 }
 
-/** Does `offset` sit inside a `Skeleton` tag's own attribute text? The
- * placeholder's numbers are the shape of the text it replaces; a number
- * elsewhere on the line (another component) is not excused. */
-function isPlaceholderExpression(code, offset, expression) {
-  const tag = new RegExp(`<${CONTENT_PLACEHOLDER_COMPONENT}\\b`).exec(code);
-  while (!tag) return false;
-  // The tag's attribute text ends at its `>` or `/>`; a number inside it is the
-  // placeholder's, one after it belongs to the next component.
-  const end = tagEnd(code, tag.index + tag[0].length);
-  return offset < end && end >= offset + (expression?.length ?? 0);
+/** The `<Skeleton …>` tags' attribute ranges in a source text: `[start, end]`
+ * between the tag's `<` and its closing `>`. A size property is exempt only
+ * when its own offset lies inside one of these ranges — a placeholder's
+ * numbers are the shape of the text it replaces, not a box the page chose. A
+ * property *before* the tag, or in a sibling after it, is not excused. */
+function placeholderTags(text) {
+  const ranges = [];
+  for (const match of text.matchAll(new RegExp(`<${CONTENT_PLACEHOLDER_COMPONENT}\\b`, "g"))) {
+    ranges.push([match.index, tagEnd(text, match.index + match[0].length)]);
+  }
+  return ranges;
 }
 
 /** The end of an opening tag's attribute text, walking quotes and braces from
@@ -394,71 +411,133 @@ function propSpan(text, spans, offset) {
   return best;
 }
 
+/** The whole file with comments and string/template contents blanked out,
+ * offsets and line breaks preserved. Every rule then runs over the real code
+ * text, so a value split across lines is still one expression. Exemption
+ * comments are read from the original source by line. */
+function stripCommentsAndStrings(source) {
+  let out = "";
+  let quote = null;
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (quote) {
+      if (ch === "\\") {
+        out += " ";
+        if (i + 1 < source.length) out += source[i + 1] === "\n" ? "\n" : " ";
+        i++;
+        continue;
+      }
+      if (ch === quote) {
+        quote = null;
+        out += ch;
+        continue;
+      }
+      out += ch === "\n" ? "\n" : " ";
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      out += ch;
+      continue;
+    }
+    if (ch === "/" && source[i + 1] === "/") {
+      while (i < source.length && source[i] !== "\n") {
+        out += " ";
+        i++;
+      }
+      out += "\n";
+      continue;
+    }
+    if (ch === "/" && source[i + 1] === "*") {
+      out += "  ";
+      i += 2;
+      while (i < source.length && !(source[i] === "*" && source[i + 1] === "/")) {
+        out += source[i] === "\n" ? "\n" : " ";
+        i++;
+      }
+      if (i < source.length) {
+        out += "  ";
+        i++;
+      }
+      continue;
+    }
+    out += ch;
+  }
+  return out;
+}
+
+const lineAt = (text, offset) => text.slice(0, offset).split("\n").length;
+
 function scanFile(file, display) {
   const violations = [];
-  const lines = fs.readFileSync(file, "utf8").split("\n");
-  for (let index = 0; index < lines.length; index++) {
-    const raw = lines[index];
-    const trimmed = raw.trim();
-    if (trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*")) continue;
-    // An exemption on this line or the line above, with a required reason.
-    for (let look = index; look >= index - 1 && look >= 0; look--) {
-      const exemption = lines[look].match(EXEMPTIONS);
-      if (!exemption) continue;
-      if (exemption[2].trim() === "") {
-        violations.push({ file: display, line: index + 1, rule: "exemption-without-reason", value: "", reason: "an allow-* exemption needs a reason after it" });
-      }
+  const source = fs.readFileSync(file, "utf8");
+  const lines = source.split("\n");
+  const text = stripCommentsAndStrings(source);
+  const placeholders = placeholderTags(text);
+
+  // An exemption comment without a reason is its own violation; the reason is
+  // what makes an allow reviewable.
+  for (const [index, lineText] of lines.entries()) {
+    const exemption = lineText.match(EXEMPTIONS);
+    if (exemption && exemption[2].trim() === "") {
+      violations.push({ file: display, line: index + 1, rule: "exemption-without-reason", value: "", reason: "an allow-* exemption needs a reason after it" });
     }
-    const exempt = (rule) => {
-      for (let look = index; look >= index - 1 && look >= 0; look--) {
-        const match = lines[look].match(EXEMPTIONS);
-        if (match && match[1] === rule && match[2].trim() !== "") return true;
-      }
-      return false;
-    };
-    const code = codeOnly(raw);
-    // Every numeric size is one call-site number, wherever it sits in the
-    // value expression: a plain literal (`width: 720`, `maxHeight={720}`), a
-    // ternary branch (`isMobile() ? 520 : 600`), a `??` fallback
-    // (`props.maxWidth ?? 1040`), a `Math.max(...)` argument. The scan reads
-    // the property, takes its whole value expression, and collects the numeric
-    // literals in it; `0`/`1`, identifiers/member chains and string literals
-    // (`"100%"`) are structural, not magnitudes.
-    for (const match of code.matchAll(SIZE_PROPERTY)) {
-      const property = match[1];
-      const kind = kindOf(property);
-      if (kind === "other") continue;
-      // `const minWidth = …` declares a variable; `props.maxWidth = …` writes
-      // a member. Neither is a style property, and a local name is exactly how
-      // a page is supposed to express a derived size.
-      const before = code.slice(Math.max(0, match.index - 24), match.index);
-      if (/\b(?:const|let|var|function)\s+$/.test(before) || /\.\s*$/.test(before)) continue;
-      // `match[0]` ends right after `=`; the value starts there (a JSX prop's
-      // first character is its opening `{`).
-      const expression = sizeExpression(code, match.index + match[0].length);
-      if (expression === null) continue;
-      if (isPlaceholderExpression(code, match.index, expression)) continue; // Skeleton's own props
-      for (const literal of numericLiterals(expression)) {
-        const value = Number(literal);
-        if (exempt(ruleFor(kind, property, value).id)) continue;
-        const rule = ruleFor(kind, property, value);
-        violations.push({ file: display, line: index + 1, rule: rule.id, value: `${property}: ${literal}`, reason: rule.reason });
-      }
+  }
+  const exempt = (rule, offset) => {
+    const line = lineAt(text, offset);
+    for (let look = line - 1; look >= line - 2 && look >= 0; look--) {
+      const match = lines[look].match(EXEMPTIONS);
+      if (match && match[1] === rule && match[2].trim() !== "") return true;
     }
-    // A window breakpoint written in a page: it must be a named constant
-    // (a page never compares a width inline in JSX), and the named constants
-    // themselves are where the numbers belong.
-    const namedDeclaration = /^\s*(?:export\s+)?(?:const|function)\s+[\w$]+/;
-    const windowPattern = /\bwindowSize\(\)\.width\s*(?:<|<=|>|>=|===|!==|==)\s*[0-9]+|\bwindowSize\(\)\.width\s*[<>]=?\s*[0-9]+/g;
-    if (windowPattern.test(code) && !namedDeclaration.test(code) && !exempt("raw-window-width")) {
-      violations.push({
-        file: display,
-        line: index + 1,
-        rule: "raw-window-width",
-        value: "windowSize().width comparison",
-        reason: "compares a window width in a page — a breakpoint belongs in a named constant (books/common or the kit)",
-      });
+    return false;
+  };
+
+  // A size value is one expression, wherever it starts and however many lines
+  // it spans: a plain literal, a ternary branch, a `??` fallback, a call
+  // argument, a subtraction, a product. The property and its whole value are
+  // read from the blanked file, then every numeric literal in the value is a
+  // violation unless it is 0 or 1.
+  for (const match of text.matchAll(SIZE_PROPERTY)) {
+    const property = match[1];
+    const kind = kindOf(property);
+    if (kind === "other") continue;
+    // `const minWidth = …` declares a variable; `props.maxWidth = …` writes
+    // a member. Neither is a style property, and a local name is exactly how
+    // a page is supposed to express a derived size.
+    const before = text.slice(Math.max(0, match.index - 24), match.index);
+    if (/\b(?:const|let|var|function)\s+$/.test(before) || /\.\s*$/.test(before)) continue;
+    const from = match.index + match[0].length;
+    const expression = sizeExpression(text, from);
+    if (expression === null) continue;
+    // The Skeleton exception is the tag's own attribute range: the property
+    // must start after `<Skeleton` and end before its `>`.
+    if (placeholders.some(([start, end]) => start < match.index && match.index + match[0].length + expression.length <= end)) continue;
+    const line = lineAt(text, match.index);
+    for (const literal of numericLiterals(expression)) {
+      const value = Number(literal);
+      const rule = ruleFor(kind, property, value);
+      if (exempt(rule.id, match.index)) continue;
+      violations.push({ file: display, line, rule: rule.id, value: `${property}: ${literal}`, reason: rule.reason });
     }
+  }
+
+  // A window breakpoint written in a page: it must be a named constant
+  // (a page never compares a width inline in JSX), and the named constants
+  // themselves are where the numbers belong.
+  const namedDeclaration = /^\s*(?:export\s+)?(?:const|function)\s+[\w$]+/;
+  const windowPattern = /\bwindowSize\(\)\.width\s*(?:<|<=|>|>=|===|!==|==)\s*[0-9]+|\bwindowSize\(\)\.width\s*[<>]=?\s*[0-9]+/g;
+  for (const [index, lineText] of lines.entries()) {
+    const code = codeOnly(lineText);
+    if (!windowPattern.test(code) || namedDeclaration.test(code)) continue;
+    const lineOffset = lines.slice(0, index).join("\n").length + (index > 0 ? 1 : 0);
+    if (exempt("raw-window-width", lineOffset)) continue;
+    violations.push({
+      file: display,
+      line: index + 1,
+      rule: "raw-window-width",
+      value: "windowSize().width comparison",
+      reason: "compares a window width in a page — a breakpoint belongs in a named constant (books/common or the kit)",
+    });
   }
   return violations;
 }
@@ -544,6 +623,51 @@ function runSelfTest() {
   write("factor.tsx", `export const H = <View style={{ paddingLeft: depth * step.depth, lineHeight: Math.round(typeScale.sm * lineHeight.snug) }} />;`);
   if (scanFile(path.join(screens, "factor.tsx"), path.join(displayRoot, "factor.tsx")).length > 0) {
     throw new Error("a named step multiplication was reported as a size literal");
+  }
+
+  // 2c. Multiline values and arithmetic/encoded literals are the same
+  //     magnitude: the scan reads the whole expression, not one line.
+  write(
+    "multiline.tsx",
+    [
+      `import { Dialog, View } from "nsh";`,
+      `export const A = <Dialog`,
+      `  maxHeight={isMobile()`,
+      `    ? 520`,
+      `    : 600}`,
+      `/>;`,
+      `export const B = <View style={{`,
+      `  width: 820,`,
+      `  flex: 1,`,
+      `}} />;`,
+    ].join("\n"),
+  );
+  const multiline = scanFile(path.join(screens, "multiline.tsx"), path.join(displayRoot, "multiline.tsx"));
+  for (const value of ["520", "600", "820"]) {
+    if (!multiline.some((violation) => violation.rule === "one-off-dimension" && violation.value.includes(value))) {
+      throw new Error(`a multiline size (${value}) did not fail`);
+    }
+  }
+  write(
+    "arithmetic.tsx",
+    [
+      `export const A = <View style={{ width: 240 * 2 }} />;`,
+      `export const B = <View style={{ width: +820 }} />;`,
+      `export const C = <View style={{ width: 1e3 }} />;`,
+      `export const D = <View style={{ width: 0x340 }} />;`,
+      `export const E = <View style={{ width: 2 * 260 }} />;`,
+    ].join("\n"),
+  );
+  const arithmetic = scanFile(path.join(screens, "arithmetic.tsx"), path.join(displayRoot, "arithmetic.tsx"));
+  if (arithmetic.filter((violation) => violation.rule === "one-off-dimension").length < 5) {
+    throw new Error("the arithmetic/encoded size fixtures did not all fail");
+  }
+
+  // 2d. The Skeleton exception is the tag's own attribute range: a size
+  //     *before* the tag is not the placeholder's.
+  write("skel-before.tsx", `export const A = <View style={{ height: 48, flex: 1 }}><Skeleton /></View>;`);
+  if (!scanFile(path.join(screens, "skel-before.tsx"), path.join(displayRoot, "skel-before.tsx")).some((violation) => violation.value === "height: 48")) {
+    throw new Error("a size before the <Skeleton> tag was excused");
   }
 
   // 3. The touch floor as a literal, in both forms.
@@ -651,14 +775,14 @@ function runSelfTest() {
       `}`,
     ].join("\n"),
   );
-  for (const file of ["debt.tsx", "jsx.tsx", "jsx-ok.tsx", "touch.tsx", "exempt.tsx", "ladders.tsx"]) fs.rmSync(path.join(screens, file));
+  for (const file of ["debt.tsx", "jsx.tsx", "jsx-ok.tsx", "touch.tsx", "exempt.tsx", "ladders.tsx", "multiline.tsx", "arithmetic.tsx", "skel-before.tsx", "factor.tsx", "placeholder.tsx"]) fs.rmSync(path.join(screens, file), { force: true });
   const clean = scanFile(path.join(screens, "good.tsx"), path.join(displayRoot, "good.tsx"));
   if (clean.length > 0) {
     throw new Error(`the clean fixture still reports ${clean.length} violation(s): ${clean.map((v) => `${v.line}:${v.rule}`).join(", ")}`);
   }
 
   fs.rmSync(dir, { recursive: true, force: true });
-  console.log("kit-size-lint: self-test PASS — debt-copy, JSX-prop, expression-valued (ternary/??/Math.max/subtraction), touch-literal, placeholder-scope, //-comment-curve, sibling-array-curve fixtures all behave; a token-only fixture passes");
+  console.log("kit-size-lint: self-test PASS — debt-copy, JSX-prop, multiline, arithmetic/encoded (240*2, +820, 1e3, 0x340), touch-literal, Skeleton-range, //-comment-curve, sibling-array-curve fixtures all behave; a token-only fixture passes");
   return 0;
 }
 

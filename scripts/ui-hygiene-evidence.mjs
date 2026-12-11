@@ -33,6 +33,7 @@ const REPO = fileURLToPath(new URL("../", import.meta.url));
 /** `--compare` reads two captured phases; it captures nothing, so it must not
  * clean or write a phase's directory. */
 const COMPARE = process.argv[2] === "--compare";
+const SELF_TEST = process.argv[2] === "--self-test";
 const PHASE = process.argv[2] === "before" ? "before" : "after";
 const CHANGE = "keel-ui-sizing";
 /** The change's evidence directory: the live change while it is open, its
@@ -44,7 +45,7 @@ const evidenceRoot = () => {
   const entry = existsSync(archive) ? readdirSync(archive).find((name) => name.endsWith(`-${CHANGE}`)) : undefined;
   return entry ? join(archive, entry, "evidence") : join(REPO, "openspec/changes", CHANGE, "evidence");
 };
-const OUT = COMPARE ? null : process.env.E2E_EVIDENCE || join(evidenceRoot(), PHASE);
+const OUT = COMPARE || SELF_TEST ? null : process.env.E2E_EVIDENCE || join(evidenceRoot(), PHASE);
 if (OUT !== null) {
   mkdirSync(OUT, { recursive: true });
   for (const file of readdirSync(OUT)) if (file.endsWith(".png") || file.endsWith(".json")) rmSync(join(OUT, file), { force: true });
@@ -64,7 +65,7 @@ const loadPlaywright = async () => {
 };
 
 /** The `--compare` mode reads reports only: no build, no browser. */
-const mode = process.argv[2] === "--compare" ? "compare" : "capture";
+const mode = COMPARE ? "compare" : SELF_TEST ? "self-test" : "capture";
 const dist = () => {
   const argument = process.env.E2E_DIST || join(REPO, "web/dist/web/keel");
   // `nsh package -o DIR` writes DIR/<app>/index.html; a hand-made bundle may be
@@ -278,21 +279,31 @@ const overflow = async (page) =>
  * Rules: every measured box stays within 2px of the baseline; no press target's
  * width or height shrinks (matched by label); no horizontal overflow grows.
  * Writes compare.json beside the after report. */
-if (process.argv[2] === "--compare") {
-  const arg = (name, fallback) => {
-    const index = process.argv.indexOf(name);
-    return index > 0 && process.argv[index + 1] ? resolve(process.argv[index + 1]) : fallback;
-  };
-  const root = evidenceRoot();
-  const BEFORE = arg("--before", join(root, "before"));
-  const AFTER = arg("--after", join(root, "after"));
-  const read = (dir) => {
-    const file = join(dir, "report.json");
-    if (!existsSync(file)) throw new Error(`no report.json at ${file}; run the capture first`);
-    return JSON.parse(readFileSync(file, "utf8"));
-  };
-  const before = read(BEFORE);
-  const after = read(AFTER);
+/** A report is evidence only if it recorded a passing phase: a JSON with no
+ * viewports, or a viewport with no measurements, compares vacuously and must
+ * not pass. */
+export function validateReport(report, phase) {
+  const problems = [];
+  if (!report || typeof report !== "object") return [`${phase}: not a report`];
+  if (report.pass !== true) problems.push(`${phase}: the phase did not pass (pass=${report.pass})`);
+  if (!Array.isArray(report.viewports) || report.viewports.length === 0) {
+    problems.push(`${phase}: no viewports captured`);
+    return problems;
+  }
+  for (const entry of report.viewports) {
+    if (!entry || typeof entry.viewport !== "string") {
+      problems.push(`${phase}: a viewport has no id`);
+      continue;
+    }
+    if (!entry.measurements || typeof entry.measurements !== "object" || Object.keys(entry.measurements).length === 0) {
+      problems.push(`${phase} ${entry.viewport}: no measurements`);
+    }
+  }
+  return problems;
+}
+
+/** The cross-phase comparison. Returns the problems; an empty list passes. */
+function compareReports(before, after) {
   const problems = [];
   // The comparison covers the union: a viewport or a surface that existed in
   // one phase and vanished in the other is a regression, not a skip. Deleting
@@ -380,6 +391,35 @@ if (process.argv[2] === "--compare") {
       }
     }
   }
+  return problems;
+}
+
+/** `--compare`: read both phases' report.json and assert the change did not
+ * regress layout or the touch floor. No browser is launched.
+ *
+ *   node scripts/ui-hygiene-evidence.mjs --compare --before <dir> --after <dir>
+ *
+ * Rules: both reports are valid and passed; every measured box stays within
+ * 2px in x/y/w/h; no press target shrinks; no Switch/Radio row moves, shrinks
+ * or disappears; no horizontal overflow grows; a viewport or surface present in
+ * one phase and absent in the other fails. Writes compare.json beside the
+ * after report. */
+if (process.argv[2] === "--compare") {
+  const arg = (name, fallback) => {
+    const index = process.argv.indexOf(name);
+    return index > 0 && process.argv[index + 1] ? resolve(process.argv[index + 1]) : fallback;
+  };
+  const root = evidenceRoot();
+  const BEFORE = arg("--before", join(root, "before"));
+  const AFTER = arg("--after", join(root, "after"));
+  const read = (dir) => {
+    const file = join(dir, "report.json");
+    if (!existsSync(file)) throw new Error(`no report.json at ${file}; run the capture first`);
+    return JSON.parse(readFileSync(file, "utf8"));
+  };
+  const before = read(BEFORE);
+  const after = read(AFTER);
+  const problems = [...validateReport(before, "before"), ...validateReport(after, "after"), ...compareReports(before, after)];
   writeFileSync(join(AFTER, "compare.json"), `${JSON.stringify({ before: BEFORE, after: AFTER, problems, pass: problems.length === 0 }, null, 2)}\n`);
   for (const problem of problems) console.error(`REGRESSION ${problem}`);
   console.log(
@@ -389,6 +429,30 @@ if (process.argv[2] === "--compare") {
   );
   process.exit(problems.length === 0 ? 0 : 1);
 }
+
+/** `--self-test`: the negative controls for report validity, without a
+ * browser or a build. */
+if (process.argv[2] === "--self-test") {
+  const valid = {
+    pass: true,
+    viewports: [{ viewport: "1280x900", measurements: { settings: { "settings-rail": { x: 0, y: 0, w: 10, h: 10 } } } }],
+  };
+  const checks = [
+    ["a valid pair passes", validateReport(valid, "before").length + validateReport(valid, "after").length + compareReports(valid, valid).length === 0],
+    ["empty viewports + pass:false fails", validateReport({ pass: false, viewports: [] }, "after").length > 0],
+    ["a viewport with empty measurements fails", validateReport({ pass: true, viewports: [{ viewport: "1280x900", measurements: {} }] }, "after").length > 0],
+    ["a missing viewport fails", compareReports(valid, { pass: true, viewports: [] }).some((problem) => problem.includes("no after capture")) || validateReport({ pass: true, viewports: [] }, "after").length > 0],
+  ];
+  const failed = checks.filter(([, ok]) => !ok);
+  if (failed.length > 0) {
+    console.error("ui-hygiene: self-test FAIL");
+    for (const [label] of failed) console.error(`  ${label}`);
+    process.exit(1);
+  }
+  console.log("ui-hygiene: self-test PASS — invalid/empty reports cannot compare; a valid pair passes");
+  process.exit(0);
+}
+
 
 const playwright = await loadPlaywright();
 const { chromium } = playwright;
