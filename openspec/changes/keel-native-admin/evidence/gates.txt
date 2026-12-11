@@ -1,0 +1,5 @@
+== gofmt -l cmd/keel internal/auth ==
+== go vet ./cmd/keel ==
+== (cd web && nsh check) ==
+== openspec validate keel-native-admin --strict ==
+Change 'keel-native-admin' is valid

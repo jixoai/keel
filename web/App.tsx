@@ -45,7 +45,7 @@ import { CommandPalette } from "./src/screens/command-palette";
 import { deleteRequest } from "./src/screens/delete-dialog";
 import { KeelHarnessChatView } from "./src/embed/chat-view";
 import type { ChatViewNavigationIntent } from "./src/embed/contract";
-import { LoginScreen } from "./src/screens/login";
+import { AuthGate } from "./src/screens/auth-gate";
 import { SessionModelChip, SessionModelFacts, SessionModelPicker } from "./src/screens/model-picker";
 import { PluginsScreen } from "./src/screens/plugins";
 import { SessionList } from "./src/screens/session-list";
@@ -701,11 +701,12 @@ function App() {
       <SystemBar />
       <View style={{ flex: 1, minHeight: 0 }}>
         {/* The auth gate is the app's outer wall: only an authenticated session
-            renders the product. `required` (login), `bootstrap` (the deployment
-            has no super admin), `must-change` (the forced password change) and
-            `unknown` (the boot probe, or a dead service) all render the gate. */}
+            renders the product. Web keeps the login gate (`required`,
+            `bootstrap`, `must-change`, `unknown`); the native shell renders its
+            local-administrator entry/retry face instead, never a credential
+            form or logout (issue #189). */}
         <If when={store.auth() !== "ok"} else={<Routed />}>
-          <LoginScreen />
+          <AuthGate />
         </If>
       </View>
       <NoticeToasts />

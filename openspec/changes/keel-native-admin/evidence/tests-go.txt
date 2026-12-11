@@ -1,0 +1,3 @@
+go test ./cmd/keel ./internal/auth -count=1
+ok  	github.com/jixoai/keel/cmd/keel	47.568s
+ok  	github.com/jixoai/keel/internal/auth	12.001s

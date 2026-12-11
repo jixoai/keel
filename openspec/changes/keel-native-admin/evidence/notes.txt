@@ -1,0 +1,68 @@
+keel-native-admin (issue #189) evidence
+======================================
+
+Behavior matrix
+---------------
+native local (nsh package --target macos / keel start):
+  detection: host.available()==false, platform.os!="web", KEEL_AGENT_URL granted
+  boot: auto POST /v1/auth/local-session (X-Keel-Local-Session: 1) -> local admin
+  gate: no LoginScreen; NativeAdminGate loading/retry only
+  settings: identity 本机管理员; no 退出/切换账号; no 退出登录
+web local (browser on http://127.0.0.1:<port>):
+  detection: web host / platform.os=="web"
+  boot: unchanged from #174 (ambient local admin auto-claim; after logout the gate
+        offers 以本机管理员继续)
+  gate: LoginScreen; settings: 退出 / 切换账号
+web remote (auth=required):
+  detection: false
+  gate: username/password login; settings: 退出登录
+native pointed at auth=required (not produced by today's launcher):
+  no local entry -> NativeAdminGate unavailable + retry, never a credential form
+
+Screenshots
+-----------
+native-settings-after.png
+  The full settings page in a real macOS AppKit window drawn by
+  `nsh test --target macos` with KEEL_AGENT_URL set (the same launch contract as
+  the packaged app). The store detected native at runtime, auto-claimed the
+  local-admin session and rendered 通用 › 当前账号 with no logout control.
+  command: KEEL_AGENT_URL=http://127.0.0.1:13750 nsh test --target macos \
+             src/screens/native-settings.test.tsx
+
+native-settings-before.png
+  Pre-change behavior rendered by the packaged web build with a local-admin
+  session (the old native app used exactly this Web-local branch: local admin
+  card + 退出 / 切换账号). Used as the "before" state.
+  command: node /tmp/native-admin-evidence.mjs --mode admin --port 13691 \
+             --dist /tmp/keel-web-after/Keel --out .../native-settings-before.png
+
+web-login-gate.png
+  The same packaged build in a browser against an auth=required deployment:
+  the Web login gate is unchanged.
+  command: node /tmp/native-admin-evidence.mjs --mode login --port 13692 \
+             --dist /tmp/keel-web-after/Keel --out .../web-login-gate.png
+
+Test output
+-----------
+tests-web.txt          affected TUI suites (9+11+3+3+11+1 tests, all green)
+tests-native-macos.txt native-shell smoke on the real AppKit host (1 test green)
+tests-go.txt           go test ./cmd/keel ./internal/auth (all green)
+gates.txt              gofmt, go vet, nsh check, openspec validate --strict
+
+Security facts pinned
+---------------------
+- forged X-Account-ID/X-Tenant-ID/X-Bot-ID/X-Forwarded-User on a loopback
+  local-only request still resolves to the built-in local admin (server replaces
+  the headers in servePrincipal).
+- a keel_sess_* bearer that does not verify is 401, never a local-admin fallback.
+- auth=required: anonymous/forged headers -> 401; local-session -> 409.
+- Native detection has no user-controlled input: only host/platform/process.env
+  from the launch contract.
+
+Residual risks
+--------------
+- A mid-session 401 in native lands on NativeAdminGate's retry face; the user
+  must press 重试. Boot/expired-session paths re-claim automatically.
+- Native pointed at auth=required has no usable identity today (out of scope for
+  #189; multi-profile assessment covers remote profiles).
+- Multi-window/multi-profile is not implemented; see docs/MULTI-PROFILE.md.

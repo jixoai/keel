@@ -82,7 +82,7 @@ provisioning（`internal/accessgate/matrix.go:184`、`internal/accessgate/matrix
 ## 5. 单租户 `keel serve` 与多租户 `cmd/runtime`
 
 `keel serve` 是**单个租户**的产品进程（项目配置的 `[server].tenant`）：它的扩展读接口（plugins/triggers）返回
-该进程的全局装配状态，要做多租户复用需要另立 change（`docs/HARNESS.md:65`）。进程级资源无法在一个
+该进程的全局装配状态，要做多租户复用需要另立 change（`docs/HARNESS.md:69`）。进程级资源无法在一个
 进程里假装按租户隔离——MCP 目录就是文档举的例子——因此多租户部署是**每租户一个进程**
 （`docs/HOST.md:262`）。
 

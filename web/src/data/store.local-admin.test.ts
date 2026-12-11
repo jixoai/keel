@@ -5,7 +5,7 @@
 // follows the whoami answer, so these cases assert the admin set through the
 // same gate the product uses.
 import { expect, test } from "nsh/test";
-import { KeelHttp, currentSessionToken, type FetchLike } from "./http";
+import { KeelHttp, currentSessionToken, rememberLocalLogoutPending, type FetchLike } from "./http";
 import { can } from "./permissions";
 import { store } from "./store";
 
@@ -45,6 +45,7 @@ let sessionDoc: Record<string, unknown> = {};
 let whoamiDoc: Record<string, unknown> = {};
 let claimCalls = 0;
 let loginCalls = 0;
+let logoutCalls = 0;
 let claimHeader: string | null = null;
 let logoutFail = false;
 let logoutLostResponse = false;
@@ -82,6 +83,7 @@ const fetchImpl: FetchLike = async (input, init) => {
         account: { id: "acc-operator", username: "operator", displayName: "Operator", isSuperAdmin: false },
       });
     case "POST /v1/auth/logout":
+      logoutCalls += 1;
       if (logoutFail) return json(500, { error: "internal_error" });
       // The server commits the opt-out, then the answer never reaches the
       // client (a lost response / network drop).
@@ -99,16 +101,20 @@ const fetchImpl: FetchLike = async (input, init) => {
   }
 };
 
-const prepare = (doc: Record<string, unknown>, whoami: Record<string, unknown>) => {
+const prepare = (doc: Record<string, unknown>, whoami: Record<string, unknown>, native = false) => {
   sessionDoc = doc;
   whoamiDoc = whoami;
   claimCalls = 0;
   loginCalls = 0;
+  logoutCalls = 0;
   claimHeader = null;
   logoutFail = false;
   logoutLostResponse = false;
   store.useHTTPForTest(new KeelHttp("", fetchImpl));
   store.resetAuthForTest();
+  // `resetAuthForTest` restores the launch fact (false in this test host);
+  // a native case plays the packaged shell explicitly.
+  store.setNativeShellForTest(native);
 };
 
 const localAdminWhoami = () => ({
@@ -257,4 +263,74 @@ test("本机模式：切到密码账号后刷新仍是该账号，不回弹本�
   expect(store.auth()).toBe("required");
   expect(store.localAdmin()).toBe(false);
   expect(claimCalls).toBe(0);
+});
+
+// ---- the native shell (issue #189) ----------------------------------------
+
+test("原生壳：无会话启动自动以本机管理员进入，不停在登录门", async () => {
+  prepare(switchedSession(), localAdminWhoami(), true);
+  await store.reconnect();
+
+  // The native flag is the launch fact (played by the test seam), not the
+  // session document.
+  expect(store.nativeShell()).toBe(true);
+  // The store claims the explicit local entry itself; there is no `login()`
+  // and no form.
+  expect(claimCalls).toBe(1);
+  expect(loginCalls).toBe(0);
+  expect(store.auth()).toBe("ok");
+  expect(store.localMode()).toBe(true);
+  expect(store.localAdmin()).toBe(true);
+  expect(store.identity()?.username).toBe("local-admin");
+  expect(can("app.read")).toBe(true);
+});
+
+test("原生壳：残留的密码账号会话被本机管理员身份覆盖", async () => {
+  const operatorSession = {
+    authenticated: true,
+    mode: "local-only",
+    localEntryAvailable: true,
+    token: "keel_sess_operator",
+    sessionId: "s-operator",
+    tenantId: "t-local",
+    account: { id: "acc-operator", username: "operator", displayName: "Operator", isSuperAdmin: false },
+  };
+  prepare(operatorSession, localAdminWhoami(), true);
+
+  await store.reconnect();
+
+  // The native app locks the local administrator: a leftover password bearer
+  // (an older build's session, or the same OS user's browser login) is
+  // replaced by a fresh local-admin session, not entered with.
+  expect(claimCalls).toBe(1);
+  expect(store.auth()).toBe("ok");
+  expect(store.localAdmin()).toBe(true);
+  expect(store.identity()?.username).toBe("local-admin");
+  expect(can("app.read")).toBe(true);
+});
+
+test("原生壳：旧的退出待确认标记被忽略，不调用 logout 且仍自动进入", async () => {
+  prepare(switchedSession(), localAdminWhoami(), true);
+  // A previous (now removed) native logout could have left this flag in
+  // storage. The native shell has no logout control, so it must neither retry
+  // an opt-out nor stop at the gate.
+  rememberLocalLogoutPending(true);
+
+  await store.reconnect();
+
+  expect(logoutCalls).toBe(0);
+  expect(claimCalls).toBe(1);
+  expect(store.auth()).toBe("ok");
+  expect(store.localAdmin()).toBe(true);
+  expect(store.localLogoutPending()).toBe(false);
+});
+
+test("Web（非原生）：无会话启动停在登录门，不自动 claim", async () => {
+  prepare(switchedSession(), localAdminWhoami(), false);
+  await store.reconnect();
+
+  expect(store.nativeShell()).toBe(false);
+  expect(claimCalls).toBe(0);
+  expect(store.auth()).toBe("required");
+  expect(store.localEntryAvailable()).toBe(true);
 });

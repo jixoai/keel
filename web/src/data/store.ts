@@ -16,7 +16,7 @@ import {
   rememberLocalLogoutPending,
   type FetchLike,
 } from "./http";
-import { apiBase } from "./native-origin";
+import { apiBase, isNativeShell } from "./native-origin";
 import {
   applyTargetAvailability,
   commandFieldErrors,
@@ -473,6 +473,15 @@ class KeelStore {
   /** A logout could not reach the server, so the local entry may still be
    * enabled there. The next boot retries the opt-out before it may auto-claim. */
   readonly localLogoutPending = signal(false);
+  /** True when this launch is the packaged NSH native app (issue #189).
+   *
+   * The native app runs as the operating-system user, who already owns the
+   * machine and therefore the app: it enters as the built-in local
+   * administrator, has no login gate and no logout/switch-account affordance.
+   * The fact comes from the launch contract (`native-origin.ts`), never from a
+   * query parameter, `host.params` or a request header. A browser page, a TUI
+   * and a test host keep false and the Web behavior. */
+  readonly nativeShell = signal(isNativeShell());
   /** The caller's identity and effective permissions (whoami); `null` until
    * the first successful read, and on the login gate. */
   readonly identity = signal<WhoAmI | null>(null);
@@ -970,6 +979,13 @@ class KeelStore {
     // A logout that never reached the server left the local entry enabled
     // there; its retry state survives a browser reload (change keel-local-admin).
     this.localLogoutPending.set(await hydrateLocalLogoutPending());
+    // The native shell has no logout/switch-account control (issue #189), so a
+    // pending opt-out from an older build is stale: it must not suppress the
+    // local-administrator entry, and there is no browser logout to retry.
+    if (this.nativeShell()) {
+      this.localLogoutPending.set(false);
+      rememberLocalLogoutPending(false);
+    }
     // Development only: the scripted transport stands in for a live service.
     // The product never reaches this branch — it is asked for at launch.
     if (await this.devLaunch()) {
@@ -1080,7 +1096,9 @@ class KeelStore {
           this.identity.set(null);
           this.localAdmin.set(false);
           resetPermissions();
-          return;
+          // No return: the common branch below lets the native shell re-enter
+          // as the local administrator instead of stopping at a gate it must
+          // never render.
         }
       } else {
         // An honest offline face: the transport stays a real one (its calls fail
@@ -1101,6 +1119,20 @@ class KeelStore {
     this.localMode.set(session.mode === "local-only" || session.mode === "off");
     this.localEntryAvailable.set(session.localEntryAvailable === true);
     if (session.authenticated) {
+      // Native shell: the OS user is the local administrator. A leftover
+      // password-account bearer (from an older build, or from the same browser
+      // profile) is replaced by the local-admin entry rather than entered with;
+      // the server revokes the previous session when the entry is claimed
+      // (issue #189, POST /v1/auth/local-session). A native session that is
+      // already the local admin with a session row enters as-is.
+      if (
+        this.nativeShell() &&
+        this.localEntryAvailable() &&
+        !(session.localAdmin === true && session.sessionId)
+      ) {
+        await this.claimNativeAdmin(http, token);
+        return;
+      }
       // Local mode, ambient local admin (no session row yet): claim the real
       // local-admin session before entering, so the identity is auditable,
       // revocable and carries a session id (change keel-local-admin). A failed
@@ -1126,11 +1158,45 @@ class KeelStore {
     this.identity.set(null);
     this.localAdmin.set(false);
     resetPermissions();
+    // Native shell with no session (a first launch, an expired local session,
+    // or a stale opt-out): enter as the local administrator. This is the
+    // explicit local-session entry the Web gate offers, applied automatically
+    // because the OS user already owns the machine. There is no login form to
+    // show; a failure lands on the native retry face (auth stays `required`).
+    if (this.nativeShell() && this.localEntryAvailable()) {
+      this.localLogoutPending.set(false);
+      rememberLocalLogoutPending(false);
+      await this.claimNativeAdmin(http, token);
+      return;
+    }
     if (session.bootstrapRequired) {
       this.auth.set("bootstrap");
       return;
     }
     this.auth.set("required");
+  }
+
+  /** Claim the built-in local administrator's real session and enter, for the
+   * native shell (issue #189). The Web login gate keeps its explicit
+   * "以本机管理员继续" action and is not affected. A failure records a native
+   * retry sentence; the caller returns without rendering a credential form. */
+  private async claimNativeAdmin(http: KeelHttp, token: number): Promise<void> {
+    try {
+      const claimed = await http.localSession();
+      if (token !== this.detectToken) return;
+      await this.finishSignIn(http, claimed, token);
+    } catch (error) {
+      if (token !== this.detectToken) return;
+      console.warn(`[keel] native local administrator session unavailable: ${errorMessageOf(error)}`);
+      this.mode.set("http");
+      this.sessionsLoading.set(false);
+      setDeploymentCapabilities(null);
+      this.identity.set(null);
+      this.localAdmin.set(false);
+      resetPermissions();
+      this.auth.set("required");
+      this.authError.set(`无法以本机管理员进入：${errorMessageOf(error)}。请重试。`);
+    }
   }
 
   /** Record the session as the app's identity while whoami is still loading
@@ -3254,8 +3320,16 @@ class KeelStore {
     this.localAdmin.set(false);
     this.localEntryAvailable.set(false);
     this.localLogoutPending.set(false);
+    this.nativeShell.set(isNativeShell());
     rememberLocalLogoutPending(false);
     this.mode.set("http");
+  }
+
+  /** Test only: play a native-shell launch where no launcher environment is
+   * present (headless/TUI tests). The product never calls this: the flag is
+   * computed from `native-origin.ts` at construction and has no user input. */
+  setNativeShellForTest(native: boolean): void {
+    this.nativeShell.set(native);
   }
 
   /** Test only: cancel the boot probe and settle as a live service. A harness
