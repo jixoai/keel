@@ -16,8 +16,9 @@ NSH 固定到具体 release（不用 nightly），所以升级必须同时改 CI
 ## What Changes
 
 - **工具链 pin 升到 0.9.0**：`.github/workflows/release.yml` 的 `native-macos` 与 `web-client`
-  两个 job 的 `NSH_VERSION=v0.9.0`；native 缓存键随工具链换代
-  （`nsh-native-<arch>-0.9.0-rust-1.100.1-v1`，Rust 仍固定 1.100.1）。
+  两个 job 通过官方 `native-shell/setup-nsh@v1` 安装 NSH（`with: version: v0.9.0`；2026-12-11
+  的 #181 替换了原来的 `NSH_VERSION=v0.9.0` + curl 安装，pin 语义不变）；native 缓存键随工具链
+  换代（`nsh-native-<arch>-0.9.0-rust-1.100.1-v1`，Rust 仍固定 1.100.1）。
   `scripts/package-native.sh`、`scripts/package-native-windows.sh` 与 `scripts/package-web.sh`
   的版本门从 0.8.x 改为 0.9.x（web 脚本此前没有门，现补上）。
 - **`nsh-extra` 升到 0.9.0**：`web/nsh.json` 的 `^0.9.0`，`web/nsh.lock` 记录 0.9.0 的

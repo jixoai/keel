@@ -46,14 +46,18 @@ jobs:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
 
       # Official install (issue #181): exact tag means zero network resolution,
-      # the download is SHA-256 verified, and `nsh` lands on PATH.
+      # the download is SHA-256 verified, and `nsh` lands on PATH. The action's
+      # `version` output is parsed from the installed binary's own
+      # `nsh --version`, so the assertion below fails closed on a wrong install.
       - uses: native-shell/setup-nsh@v1
         id: nsh
         with:
           version: v0.9.0
 
-      - name: log the NSH version
-        run: echo "setup-nsh resolved ${{ steps.nsh.outputs.nsh-version }}" && nsh --version
+      - name: verify the NSH pin
+        run: |
+          echo "setup-nsh resolved ${{ steps.nsh.outputs.nsh-version }}"
+          test "${{ steps.nsh.outputs.version }}" = "0.9.0"
 
       - name: install Rust 1.100.1 and targets
         run: |
@@ -214,14 +218,18 @@ jobs:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
 
       # Official install (issue #181): exact tag means zero network resolution,
-      # the download is SHA-256 verified, and `nsh` lands on PATH.
+      # the download is SHA-256 verified, and `nsh` lands on PATH. The action's
+      # `version` output is parsed from the installed binary's own
+      # `nsh --version`, so the assertion below fails closed on a wrong install.
       - uses: native-shell/setup-nsh@v1
         id: nsh
         with:
           version: v0.9.0
 
-      - name: log the NSH version
-        run: echo "setup-nsh resolved ${{ steps.nsh.outputs.nsh-version }}" && nsh --version
+      - name: verify the NSH pin
+        run: |
+          echo "setup-nsh resolved ${{ steps.nsh.outputs.nsh-version }}"
+          test "${{ steps.nsh.outputs.version }}" = "0.9.0"
 
       - uses: actions/cache@v4
         with:

@@ -5,9 +5,12 @@
 
 ## 1. 工具链 pin
 
-- [x] 1.1 `.github/workflows/release.yml`：`native-macos` 与 `web-client` 两个 job 的
-      `NSH_VERSION=v0.9.0`。
-      验证：`grep -n NSH_VERSION .github/workflows/release.yml` 两处均为 `v0.9.0`。
+- [x] 1.1 `.github/workflows/release.yml`：`native-macos` 与 `web-client` 两个 job 通过官方
+      `native-shell/setup-nsh@v1` 的 `with: version: v0.9.0` 安装 NSH，并断言 action 输出
+      `version` 等于 `0.9.0`（#181 起替换原先的 `NSH_VERSION=v0.9.0` + curl 安装；该变量
+      已不存在）。
+      验证：`rg -n 'version: v0\.9\.0' .github/workflows` 三处（`ci.yml` 一处、`release.yml`
+      两处）都位于 `setup-nsh` 的 `with:` 下；`rg 'nsh\.dev/install\.sh' .github` 无输出。
 - [x] 1.2 native 缓存键换代：`nsh-native-${{ runner.arch }}-0.9.0-rust-1.100.1-v1`；Rust 仍由
       `install Rust 1.100.1 and targets` 步骤固定。
       验证：`grep -n "nsh-native-" .github/workflows/release.yml` 只余 0.9.0 键。
