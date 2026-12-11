@@ -623,6 +623,25 @@ export const KIT_MANIFEST: KitEntry[] = [
     note: "shadcn 形态：PanelGroup + Panel（handle 4px band / 16px 键盘步长在组件内）",
   },
   {
+    name: "ResizablePane",
+    wide: true,
+    group: "layout",
+    base: {
+      testID: "gallery-resizable-pane",
+      mainMinWidthPx: 320,
+      leftNav: { children: text("左导航") },
+      secondaryNav: { children: text("二级导航") },
+      extensionRail: { children: text("右扩展栏") },
+      main: text("主区"),
+    },
+    states: [
+      { id: "default" },
+      { id: "empty", props: { secondaryNav: null, extensionRail: null } },
+      { id: "error", props: { leftNav: { children: text("左导航"), collapsed: true } } },
+    ],
+    note: "三栏容器（#147）：拖拽/键盘/双击复位/持久化与 1280/1024/768/390 折叠规则在组件内",
+  },
+  {
     name: "Sidebar",
     group: "layout",
     base: { collapsed: false, children: text("侧栏内容") },
