@@ -45,11 +45,19 @@ jobs:
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
 
-      - name: install NSH
+      # Official install (issue #181): exact tag means zero network resolution,
+      # the download is SHA-256 verified, and `nsh` lands on PATH. The action's
+      # `version` output is parsed from the installed binary's own
+      # `nsh --version`, so the assertion below fails closed on a wrong install.
+      - uses: native-shell/setup-nsh@v1
+        id: nsh
+        with:
+          version: v0.9.0
+
+      - name: verify the NSH pin
         run: |
-          set -euo pipefail
-          curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.9.0 sh -s --
-          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+          echo "setup-nsh resolved ${{ steps.nsh.outputs.nsh-version }}"
+          test "${{ steps.nsh.outputs.version }}" = "0.9.0"
 
       - name: install Rust 1.100.1 and targets
         run: |
@@ -209,11 +217,19 @@ jobs:
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
 
-      - name: install NSH
+      # Official install (issue #181): exact tag means zero network resolution,
+      # the download is SHA-256 verified, and `nsh` lands on PATH. The action's
+      # `version` output is parsed from the installed binary's own
+      # `nsh --version`, so the assertion below fails closed on a wrong install.
+      - uses: native-shell/setup-nsh@v1
+        id: nsh
+        with:
+          version: v0.9.0
+
+      - name: verify the NSH pin
         run: |
-          set -euo pipefail
-          curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.9.0 sh -s --
-          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+          echo "setup-nsh resolved ${{ steps.nsh.outputs.nsh-version }}"
+          test "${{ steps.nsh.outputs.version }}" = "0.9.0"
 
       - uses: actions/cache@v4
         with:
@@ -235,7 +251,9 @@ jobs:
             cargo install wasm-bindgen-cli --version 0.2.129 --locked
           fi
           RUSTBIN="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
-          export PATH="$HOME/.nsh/bin:$HOME/.cargo/bin:$RUSTBIN:$PATH"
+          # nsh is already on PATH from the setup action; only the Rust toolchain
+          # locations are added here (issue #181).
+          export PATH="$HOME/.cargo/bin:$RUSTBIN:$PATH"
           nsh --version
           wasm-bindgen --version
           ./scripts/package-web.sh "$RUNNER_TEMP/webdist"

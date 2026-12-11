@@ -57,7 +57,9 @@ cat >"$shim/rustc" <<EOF
 exec rustup run "$toolchain" rustc "\$@"
 EOF
 chmod +x "$shim/cargo" "$shim/rustc"
-export PATH="$shim:$HOME/.nsh/bin:$HOME/.cargo/bin:$PATH"
+# nsh comes from PATH (the official setup action in CI, the user's install
+# locally); only the shimmed rustup toolchain is prepended here.
+export PATH="$shim:$HOME/.cargo/bin:$PATH"
 export RUSTUP_TOOLCHAIN="$toolchain"
 
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/web/.nsh/target-native}"

@@ -5,12 +5,15 @@
 ### Requirement: NSH 工具链固定到具体 release
 
 客户端的构建与发布 MUST 把 NSH 固定到具体 release（`v0.9.0`），MUST NOT 跟随 nightly。发布
-workflow 的每个构建 job MUST 安装同一版本，native 缓存键 MUST 随工具链版本换代，Rust 工具链
-MUST 在本地打包脚本与 workflow 中固定到同一版本。
+workflow 的每个构建 job MUST 通过官方 `native-shell/setup-nsh@v1` 的 `with: version` 安装同一
+版本（不使用已删除的 `NSH_VERSION` / curl 安装），并在安装后断言解析出的版本恰为 `0.9.0`；
+native 缓存键 MUST 随工具链版本换代，Rust 工具链 MUST 在本地打包脚本与 workflow 中固定到同一版本。
 
 #### Scenario: 两个 release job 同一 pin
 - **WHEN** 检查 `.github/workflows/release.yml`
-- **THEN** `native-macos` 与 `web-client` 两个 job 的 `NSH_VERSION` 都是 `v0.9.0`
+- **THEN** `native-macos` 与 `web-client` 两个 job 都用 `uses: native-shell/setup-nsh@v1` +
+  `with: version: v0.9.0` 安装 NSH
+- **AND** 两个 job 都在安装后断言 action 输出 `version` 等于 `0.9.0`
 - **AND** native 缓存键含 `0.9.0` 与固定的 Rust 版本
 
 #### Scenario: 拒绝错版本
