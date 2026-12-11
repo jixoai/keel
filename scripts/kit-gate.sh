@@ -147,11 +147,15 @@ step ui-alignment-web node "$ROOT/scripts/ui-alignment.mjs" --web "$WEB" || true
 step table-columns-self-test node "$ROOT/scripts/table-columns.mjs" --self-test || true
 step table-columns-web node "$ROOT/scripts/table-columns.mjs" --web "$WEB" || true
 
-# 2c. The page sizing gate (issue #142): a screen writes no number. The
-#     self-test must fail its fixtures, then the product screens scan clean.
+# 2c. The page sizing and icon gates (issues #142/#143): a screen writes no
+#     one-off size and draws no icon from a character; the property vocabulary
+#     must match NSH's typings. The self-tests must fail their fixtures, then
+#     the product screens must scan clean.
 step kit-size-vocabulary node "$ROOT/scripts/kit-size-vocabulary.mjs" --check --require-typings || true
 step kit-size-self-test node "$ROOT/scripts/kit-size-lint.mjs" --self-test || true
 step kit-size-web node "$ROOT/scripts/kit-size-lint.mjs" --web "$WEB" || true
+step kit-icon-self-test node "$ROOT/scripts/kit-icon-lint.mjs" --self-test || true
+step kit-icon-web node "$ROOT/scripts/kit-icon-lint.mjs" --web "$WEB" || true
 step kit-imports-self-test node "$ROOT/scripts/kit-imports.mjs" --self-test || true
 step kit-imports-web node "$ROOT/scripts/kit-imports.mjs" --web "$WEB" || true
 
