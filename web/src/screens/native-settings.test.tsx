@@ -7,7 +7,8 @@
 import { expect, open, test } from "nsh/test";
 import { isNativeShell } from "../data/native-origin";
 
-const NATIVE_SHOT = "../openspec/changes/keel-native-admin/evidence/native-settings-after.png";
+const NATIVE_SHOT =
+  "../openspec/changes/archive/2026-12-11-keel-native-admin/evidence/native-settings-after.png";
 
 test("原生设置页：本机管理员没有退出/切换账号", async () => {
   if (!isNativeShell()) return;
