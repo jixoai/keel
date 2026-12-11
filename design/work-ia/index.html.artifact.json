@@ -9,7 +9,7 @@
     "html"
   ],
   "createdAt": "2026-12-11T10:00:00.000Z",
-  "updatedAt": "2026-12-11T16:20:00.000Z",
+  "updatedAt": "2026-12-11T17:10:00.000Z",
   "metadata": {
     "inferred": false,
     "change": "keel-work-ia",
@@ -25,6 +25,8 @@
       "shots/1440-create-folder-error.png",
       "shots/1440-create-loading.png",
       "shots/1440-create-failure.png",
+      "shots/1440-project-settings.png",
+      "shots/1440-project-settings-readonly.png",
       "shots/1440-project-folders.png",
       "shots/1440-project-boards.png",
       "shots/1440-sessions-pin.png",
@@ -46,6 +48,11 @@
       "shots/1440-states.png",
       "shots/1440-motion.png",
       "shots/1440-decision-variants.png"
+    ],
+    "knownLimitations": [
+      "1440 Projects L3 s3 title uses a ~5px one-line ellipsis (131/126) at the 360px work panel; accepted by DESIGN.md and recorded here rather than compressing the 36px tree indent.",
+      "Folder and Board sheets do not yet have the full five-state matrix; explicitly deferred to L5 in REVIEW.md.",
+      "390 project-create and 390 session-menu screenshots are static style frames and include a visible 静态样式 label."
     ]
   }
 }

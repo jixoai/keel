@@ -4,7 +4,7 @@
 > 设计正文：`design/work-ia/DESIGN.md`
 > 设计板：`design/work-ia/index.html`（单文件、无外部资源、无网络）
 > 截图：`design/work-ia/shots/`（2x；每张底部有「设计样例 · 非生产数据」板记）
-> 状态：**设计包完成；第二轮 FIX 已处理，待 Owner 拍板 6 项决策；不含生产代码**
+> 状态：**设计包完成；第三轮 re-review FIX 已处理，待 Owner 拍板 6 项决策；不含生产代码**
 
 ---
 
@@ -15,10 +15,10 @@
 | Product coherence | **9 / 10** | 三模式是同一批 Session 的投影；Bot 真源在「员工」、Board 真源在 keel-board、Project 只做 channel 前缀映射；工作面板不编辑 Bot，也不把 Board 画成项目行。 |
 | Journey continuity | **8.5 / 10** | 模式切换保留主区会话；chip 跳转有清搜索 → 展开 → 滚动 → 高亮 → 焦点 → 返回；390 项目 drill-in 保留列表状态。扣分项：共享元素与工作区实时流仍是待能力/数据面，板上只做 CSS 形态演示。 |
 | IA integrity | **9 / 10** | 「一个概念一个真源」在三种投影里成立；Pin 是账号级跨模式层，不是项目属性；Project 与 Board 正交。 |
-| Interaction clarity | **8.5 / 10** | 每一级独立菜单；右键/`⋯`/`Shift+F10` 同 items；只有不可逆动作进确认。创建 Sheet 的名称/上传/路径错误、提交中与失败均可复现；权限态可返回。扣分项：「关联到项目」「共享」「导出」沿用现有流程，只给入口与文案，不展开 Sheet。 |
-| State visibility | **9 / 10** | 加载/空/错/权限/成功五态；断线/重连/重连失败；部分失败只坏一块。空态与权限态不再显示计数、置顶或会话内容。 |
-| Visual quality | **8.5 / 10** | 深色令牌、hairline、20/48/60/68 的行节奏、单一白色主操作；项目 Logo 是唯一局部色。扣分项：会话主区样例偏空；移动端与项目树是滚动容器，最后一行以 fade 表示可继续滚动；Projects L3 长标题允许 5px 省略。 |
-| **VERDICT** | **SHIP（设计包，修复后自检）** | 无核心维度 < 7；IA/Journey 无结构性失败。独立复审仍由评审方执行，本表不自称替代复审。 |
+| Interaction clarity | **9 / 10** | 每一级独立菜单；右键/`⋯`/`Shift+F10` 同 items；只有不可逆动作进确认。创建 Sheet 的错误/提交中/失败重试、项目改名/只读、置顶与 chip 跳转都可复现；权限态可返回。扣分项：「关联到项目」「共享」「导出」沿用现有流程，只给入口与文案，不展开 Sheet。 |
+| State visibility | **9 / 10** | 加载/空/错/权限/成功五态；断线/重连/重连失败；部分失败只坏一块。空态与权限态不再显示计数、置顶或会话内容；权限态明确标注深链 403。 |
+| Visual quality | **8.5 / 10** | 深色令牌、hairline、20/48/60/68 的行节奏、单一白色主操作；项目 Logo 是唯一局部色。扣分项：会话主区样例偏空；移动端与项目树是滚动容器，最后一行以 fade +「向下滚动」提示；Projects L3 长标题允许 5px 省略。 |
+| **VERDICT** | **SHIP（设计包，第三轮修复后自检）** | 无核心维度 < 7；IA/Journey 无结构性失败。独立复审仍由评审方执行，本表不自称替代复审。 |
 | **发布会截图测试** | **能** | 工作面板的 Bots/Sessions/768 帧达到发布会截图水准；创建/设置 Sheet 是内部工具流程，不作为发布会主视觉。 |
 
 **一句话**：这不是「加三个 tab」，而是把「工作」做成同一批会话的三种收纳方式，并把 Project、Pin、Board 三个容易打架的概念各自钉回真源。
@@ -43,16 +43,16 @@
 
 | # | 问题 | 处理 |
 |---|---|---|
-| 1 | 截图未覆盖新建错误/提交中/失败、五态、chip 跳转、Bot 回复等 | 截图扩到 29 张，覆盖核心三模式、创建 5 态、项目文件夹/Board、chip 跳转/+N、四类 live 状态、Bot 回复、菜单/五态/动效/决策变体 |
+| 1 | 截图未覆盖新建错误/提交中/失败、五态、chip 跳转、Bot 回复等 | 截图扩到 31 张，覆盖核心三模式、创建 5 态、项目设置/文件夹/Board、chip 跳转/+N、四类 live 状态、Bot 回复、菜单/五态/动效/决策变体 |
 | 2 | 1440 行标题被 Pin 标记/状态 Badge 挤到省略；`.row-meta` 与 `⋯` 重叠 | Bots L2 / Projects L3 隐藏重复 Pin 标记；latest 的「最新」移到预览行；`.latest-row .row-hit` 补回 34px 右内边距；审计 0 条 meta/kebab 重叠 |
 | 3 | 768 框有 1px 边框吃宽度，列变成 60/300/406 | `.t-app` 改 inset 阴影描边，内容精确 768 = 60 + 300 + 408 |
 | 4 | 768 Pin/会话标题被截断 | 会话行右内边距 54→50；Pin 与 L2 标题 147/147、150/150，完整显示 |
-| 5 | 768 仍有 20px 小目标 | tab/筛选/`⋯`/图标/发送全部 44；余下 4 个可见 chip 为 20px，仅指针设备（768–1023 按 pointer-first），已在 `DESIGN.md §8.3` 与本节声明 |
+| 5 | 768 仍有 20px 小目标 | tab/筛选/`⋯`/图标/发送全部 44；余下 5 个可见 chip（3 个项目 chip + 2 个 `+N`）为 20px，仅指针设备（768–1023 按 pointer-first），已在 `DESIGN.md §8.3` 与本节声明 |
 | 6 | 390 Sessions 标成「置顶区展开」，实际默认折叠 | 改为「置顶区折叠」，与 `sessionsPinOpen:false` 一致 |
 | 7 | 768 图标 rail 隐藏文字后无可访问名称 | 5 个 rail item 均加 `aria-label`（工作/任务/员工/团队/设置） |
 | 8 | 空/加载/权限态仍显示计数、置顶或会话内容 | 空态：Pin 0、筛选 0/0/0、无行、无会话内容；加载：Pin 骨架、筛选禁用、无计数；错误：Pin 错误 + 重试、筛选禁用；权限：无 tab/搜索/筛选/置顶，会话区不泄露内容 |
 | 9 | 「最新」标签占标题宽度 | 移到预览行前；latest 标题完整 |
-| 10 | 1440 截图与 artifact 清单缺新状态 | `index.html.artifact.json` 列出全部 29 张；截图全部重录并加「设计样例」板记 |
+| 10 | 1440 截图与 artifact 清单缺新状态 | `index.html.artifact.json` 列出全部 31 张；截图全部重录并加「设计样例」板记 |
 | 11 | 1024/768 缺口没有在同一处说清 | 本文件 §5.3 明确：768 Bots 有视觉帧；768 Projects/Sessions 与 1024 全宽仍只有规范表，留 L5 |
 
 ### P3 — 廉价项已修；剩余明确 deferred
@@ -72,6 +72,41 @@ Deferred（有原因，不在本轮偷偷改设计）：
 | undo toast 的撤销按钮 | 板面只有文本 toast；生产规格是 undo + 2.8s，未画控件 |
 | TUI golden | 只有规格，无终端快照 |
 | 消息全文搜索 | 只在 Sessions；全局搜索需要命令面板，不塞进工作面板 |
+
+---
+
+## 0.2 第三轮 re-review 处理记录
+
+> re-review of `d0378cde`：FIX，无 P0。以下为第三轮修复；`REVIEW` 只记录设计包证据，不替代独立复审。
+
+### P1 — 2/2 已修
+
+| # | 问题 | 处理 | 证据 |
+|---|---|---|---|
+| 1 | Project 改名缺失：基本 tab 全只读，和 DESIGN 的可编辑/改名提示矛盾 | 基本 tab 改为真实表单：名称（必填、`maxlength=40`）、说明（`maxlength=80`）、保存/取消；名称空/超长校验；保存后项目行、Project chips、静态菜单同步更新；新增只读态（无 `project.manage`）时字段与 Logo 控件全部禁用、保存消失 | 行为审计：改名为「客户成功」后项目行与 chips 立即更新；只读态 `nameDisabled:true`、无保存按钮；`1440-project-settings`、`1440-project-settings-readonly` |
+| 2 | 失败重试是 no-op：`重试` 又走同一 failure 分支 | 重试清除 forced failure → 进入「创建中…」→ 650ms 后成功关闭 Sheet；主按钮 `aria-busy`，失败态文案「重试」；取消/关闭仍可中断 | 审计：重试中按钮「创建中…」且 disabled，随后 overlay 关闭、toast「项目已创建」；`1440-create-failure` |
+
+### P2 — 9 已修，1 明确 deferred，1 接受并记录
+
+| # | 问题 | 处理 |
+|---|---|---|
+| 1 | 1440 Projects 只看到 2 个项目，第三行 5px，无滚动提示 | 列表底部加渐隐 +「向下滚动 · 3 个项目」提示；滚到底自动消失；审计 `771/702` 时可复现 |
+| 2 | `1440-menus.png` 还有自动加入旧文案 | 改为「之后的新会话不会自动加入，关联始终在会话菜单里显式完成」；重录 `1440-menus` |
+| 3 | 768 实际有 5 个 20px chip，不是 4 个 | 明确为 5 个（3 个项目 chip + 2 个 `+2`），全部 pointer-first；主控件 44。REVIEW/DESIGN 计数统一 |
+| 4 | `1440-chip-more.png` 没拍到 +N popover | +N popover 改为 app 内定位，普通 app 截图即包含；已重录 `1440-chip-more` |
+| 5 | DESIGN 仍把账号级 Pin 写成硬默认 | 改为「推荐默认，待 #195 决策 4」；§0、§1.2、§3.6 与决策变体一致 |
+| 6 | 1440 Projects L3 仍有 5px 标题省略 | 接受为一行省略（131/126）；写入 artifact `knownLimitations`，不再宣称「全部标题完整」 |
+| 7 | spec 的 Bots 排序 MUST 指向「待决项」，不可测 | spec 改为可测的条件口径：推荐默认 `last_user_message_at`；若改选则 `created_at`；两个 scenario 都可断言 |
+| 8 | spec 没有 Project 成员要求 | 新增「Project membership」requirement + 零会话成员/移除成员两个 scenario；明确显式成员是推荐默认，改选派生时删除成员 UI |
+| 9 | 文件夹/Board 浮层没有五态 | **明确 deferred**：本轮只做创建 Sheet 五态；文件夹/Board 的 empty/error/permission 留给 L5 组件化，不在板面假装已覆盖 |
+| 10 | 名称/说明的 40/80 字没有 maxlength/校验 | 创建与设置两处输入都加 `maxlength=40/80`；设置保存前再校验空/超长；说明超长有 `descError` |
+| 11 | 权限态渲染工作导航 + 卡片，和「无 session.read 不渲染工作章」冲突 | 明确为**深链 403**：正常导航不出现工作章，只有深链/直接 URL 才显示；面板加「深链 403」Badge，DESIGN §6.3 同步 |
+
+### P3 — 已修 / 明确保留
+
+已修：chip 计数 5；DESIGN `#9a9a9a` 改为 `--dim` token；self-check 补 768 行；spec Pin 不再写死「当前操作账号」；390 创建/菜单帧加「静态样式」标签并按 cell 截图；pin 菜单加 `aria-pressed`；新增 polite live region，播报模式切换、置顶/取消置顶、chip 跳转定位。
+
+保留：原生 LayoutAnimation/共享元素能力、工作区实时流、`SessionSummary`、Logo 存储、per-bot Board grant、1024/768 全量帧、undo toast、TUI golden、全局消息搜索、文件夹/Board Sheet 五态。
 
 ---
 
@@ -145,7 +180,7 @@ Deferred（有原因，不在本轮偷偷改设计）：
 
 ## 5. 截图与几何验证
 
-### 5.1 截图清单（全部 2x；每张底部 +32px 板记）
+### 5.1 截图清单（31 张，全部 2x；每张底部 +32px 板记）
 
 | 文件 | 内容 | 最终像素 |
 |---|---|---|
@@ -157,6 +192,8 @@ Deferred（有原因，不在本轮偷偷改设计）：
 | `shots/1440-create-folder-error.png` | 路径越界错误 | 2880 × 1866 |
 | `shots/1440-create-loading.png` | 提交中；主按钮禁用，取消可用 | 2880 × 1866 |
 | `shots/1440-create-failure.png` | 提交失败 + 重试 | 2880 × 1866 |
+| `shots/1440-project-settings.png` | 项目设置 · 基本：可编辑名称/说明，保存/取消 | 2880 × 1866 |
+| `shots/1440-project-settings-readonly.png` | 项目设置 · 基本：无 `project.manage` 只读态 | 2880 × 1866 |
 | `shots/1440-project-folders.png` | 项目设置 · 文件夹 | 2880 × 1866 |
 | `shots/1440-project-boards.png` | Project Board（二阶段 + per-bot 授权说明） | 2880 × 1866 |
 | `shots/1440-sessions-pin.png` | Sessions；置顶区 + 7 条普通会话 | 2880 × 1866 |
@@ -172,8 +209,8 @@ Deferred（有原因，不在本轮偷偷改设计）：
 | `shots/390-projects.png` | Projects 390 列表 | 780 × 1754 |
 | `shots/390-sessions.png` | Sessions 390；置顶区折叠 | 780 × 1754 |
 | `shots/390-project-detail.png` | 390 项目详情（drill-in） | 780 × 1754 |
-| `shots/390-project-create.png` | 390 新建项目全屏 Sheet | 780 × 1754 |
-| `shots/390-session-menu.png` | 390 会话菜单底 Sheet | 780 × 1754 |
+| `shots/390-project-create.png` | 390 新建项目全屏 Sheet；带「静态样式」帧标签 | 780 × 1806 |
+| `shots/390-session-menu.png` | 390 会话菜单底 Sheet；带「静态样式」帧标签 | 780 × 1806 |
 | `shots/1440-menus.png` | 五级菜单 + 三个确认对话框 | 2880 × 1788 |
 | `shots/1440-states.png` | 五态 + 断线 | 2880 × 1852 |
 | `shots/1440-motion.png` | 置顶故事板 + 动效令牌 | 2880 × 1644 |
@@ -186,13 +223,14 @@ Deferred（有原因，不在本轮偷偷改设计）：
 | 1440 舞台 | `1440 × 900`；工作面板 `360`；会话主区 `872`；无水平溢出（`scrollWidth == clientWidth`） |
 | 1440 Bots 列表 | 内容 `668 / 668`，最后一行完整；Bot `60`、Session `48/68`、Project `68`；标题 0 条溢出 |
 | 1440 Sessions 列表 | `668 / 668`，7 条普通 + 2 条置顶完整；列表头 `全部会话 7`；标题 0 条溢出 |
-| 1440 Projects 列表 | 树可滚动（`771 / 702`）；最后一个项目在视口下方，属于列表滚动而非水平裁切；L3 s3 标题 131/126（5px 省略，允许），`.row-meta` 与 `⋯` 0 重叠 |
+| 1440 Projects 列表 | 树可滚动（`771 / 702`）；底部渐隐 +「向下滚动 · 3 个项目」提示，滚到底自动消失；L3 s3 标题 131/126（5px 省略，允许），`.row-meta` 与 `⋯` 0 重叠 |
 | 768 Bots 帧 | `768 × 1024`；rail `60` + 工作面板 `300` + 会话主区 `408`；无水平溢出；列表 `753 / 753`，4 Bot + 3 会话 + 1 置顶完整；标题 sw==cw（0 溢出）；Pin 1 行 +「全部 2 条」 |
-| 768 目标 | tab/筛选/`⋯`/图标/发送均 44；余下 4 个可见 chip 为 20px，仅指针设备；无其他 <44 目标 |
-| 390 帧 | 6 帧均 `390 × 844`，无水平溢出（`388 / 388`）；列表纵向滚动，底部 14px fade 作为滚动提示 |
+| 768 目标 | tab/筛选/`⋯`/图标/发送均 44；余下 5 个可见 chip（3 个项目 chip + 2 个 `+2`）为 20px，仅指针设备；无其他 <44 目标 |
+| 390 帧 | 6 个内容帧均 `390 × 844`，无水平溢出（`388 / 388`）；创建/菜单截图另带 27px「静态样式」帧标签（图片高 871），列表纵向滚动 |
 | 触控目标（390） | 自动审计：**0** 个可见 `button/input/[role=button]/[role=radio]/[role=tab]` 小于 `44 × 44`（搜索输入 44，chips 视觉 28 / 热区 44，菜单项 44） |
 | 状态真实性 | 空：Pin 0、筛选 0/0/0、0 行、无会话内容；加载：Pin 骨架、筛选禁用、0 计数；错误：Pin 错误 + 重试、筛选禁用；权限：0 tab/搜索/筛选/置顶、会话区不泄露 |
-| 交互 | 新建项目可输入；空名称/上传/路径错误可见；提交中主按钮禁用但 X/取消可用；失败可重试；菜单可置顶；chip 跳转后 Back 可回；Bot 回复顺序不变 |
+| 交互 | 新建项目可输入；空名称/上传/路径错误可见；提交中主按钮禁用但 X/取消可用；失败重试进入 loading 后成功；项目基本 tab 可改名/改说明并更新行与 chips，只读态禁用全部字段/Logo；菜单可置顶；chip 跳转后 Back 可回；Bot 回复顺序不变；`+N` popover 入镜 |
+| 可访问性 | 模式切换/置顶/chip 跳转有 polite live region 播报；pin 菜单有 `aria-pressed`；390 触控 0 个 <44；768 主控件 44 |
 | 控制台 | 0 page error / console error |
 | 外部资源 | 0 `<link>` / `<img>` / `http(s)` / fetch / @font-face；系统字体 + 内联 SVG sprite |
 | 截图板记 | 每张底部有「设计样例 · 非生产数据」；最终高度 = 内容 2x + 64px |
@@ -216,6 +254,7 @@ Deferred（有原因，不在本轮偷偷改设计）：
 | **`SessionSummary` 缺 botId 摘要/chips** | 三模式无法真实渲染 | 服务端投影补 bot 摘要、`lastUserMessageAt`、chips；前端不 N+1 |
 | **Project Logo 上传存储/裁剪** | 板面只能演示 | 独立 API/存储设计；MIME/大小限制；失败回退 initials |
 | **per-bot Board grant** | Board 面板只能「去授权」 | 二阶段单独设计 grant/订阅层；不在本 change 假装可一键分发 |
+| **文件夹/Board Sheet 五态** | 本轮只覆盖创建 Sheet 的加载/空/错/权限/成功；文件夹/Board 只有默认与行内错误 | 明确 deferred；L5 把文件夹/Board 抽成同一 Sheet 组件时补 empty/error/permission/loading 与截图 |
 | **文件夹托管变体** | 若 Owner 选 Keel 托管，需要配额/备份/清理 | 单独存储设计；本 change 不展开 |
 | **1024 / 768 全量视觉帧** | 已补 768 Bots；768 Projects/Sessions 与 1024 全宽仍只有规范表 | L5 补 `1024 × 768` 与 768 Projects/Sessions 帧；768 Bots 已可评审 |
 | **390 Bots 滚动** | 4 个 Bot + 展开 3 条会话不能一屏 | 保留滚动 + fade；或在移动端把 Pin header 合并进列表头，需 Owner 确认 |
@@ -236,12 +275,15 @@ Deferred（有原因，不在本轮偷偷改设计）：
 - [x] chips 不换行；1440 2 个、1024 1 个、390 1 个 + `+N`；`+N` 可展开。
 - [x] 置顶三模式出现；Sessions 移除普通行；Bots/Projects 原位保留；空态/搜索规则成立。
 - [x] 每一级菜单独立；`⋯` / 右键 / `Shift+F10` 同 items；破坏性动作有确认。
-- [x] Project 创建 1 屏：Logo（生成/上传/颜色/形状）、名称、说明、成员、文件夹；错误/提交中/失败可复现。
+- [x] Project 创建 1 屏：Logo（生成/上传/颜色/形状）、名称、说明、成员、文件夹；错误/提交中/失败可复现；失败重试进入 loading 后成功。
+- [x] Project 设置 · 基本可改名/改说明（40/80 maxlength），保存后项目行与 chips 更新；只读态字段与 Logo 控件全部禁用。
 - [x] 文件夹管理：登记路径 + 读写/只读 + 共享挂载语义 + 移除说明；路径必须在挂载内。
 - [x] Board 面板：不是行、需要 per-bot grant、归档/删除项目不影响 Board。
-- [x] 五态 + 断线 + 部分失败；空/加载/错误/权限不显示不该显示的计数、置顶或会话内容。
-- [x] 390 触控 0 个 <44；无水平溢出；项目 drill-in；底部 tab 4+设置。
-- [x] 768 主控件 44；4 个 20px chip 为 pointer-only 并已声明；列宽 60/300/408。
+- [x] 五态 + 断线 + 部分失败；空/加载/错误/权限不显示不该显示的计数、置顶或会话内容；权限态标「深链 403」。
+- [x] 390 触控 0 个 <44；无水平溢出；项目 drill-in；底部 tab 4+设置；创建/菜单静态帧有标签。
+- [x] 768 主控件 44；5 个 20px chip（3 项目 + 2 个 `+2`）为 pointer-only 并已声明；列宽 60/300/408。
+- [x] Projects 1440 有底部渐隐 +「向下滚动 · 3 个项目」提示，滚到底消失。
+- [x] 模式切换/置顶/chip 跳转有 polite live region；pin 菜单有 `aria-pressed`。
 - [x] TUI 无图片、状态带文字、时间保留、菜单文本化。
 - [x] 文案人话、无内部 id、无 AI 味、无假指标；所有样例与截图标注。
 - [x] `web/`、`internal/` 未改；本 PR 只有 `design/work-ia/` 与 `openspec/changes/keel-work-ia/`。
@@ -250,7 +292,7 @@ Deferred（有原因，不在本轮偷偷改设计）：
 
 ## 8. 改动范围与证明
 
-- 修改/新增 `design/work-ia/`：`DESIGN.md`、`index.html`、`index.html.artifact.json`、`REVIEW.md`、`shots/*.png`（29 张）。
+- 修改/新增 `design/work-ia/`：`DESIGN.md`、`index.html`、`index.html.artifact.json`、`REVIEW.md`、`shots/*.png`（31 张）。
 - 包含 `openspec/changes/keel-work-ia/` 的设计先行 change（proposal/tasks/spec）；实现任务仍为规划。
 - 未改 `web/`、`internal/`；未提交任何生产代码或密钥。
 - 设计板无外部资源、无网络请求；所有图标为内联 lucide path，字体为系统字体。

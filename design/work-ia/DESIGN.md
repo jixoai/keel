@@ -14,7 +14,7 @@
 2. **Bots 是「我和谁在干活」的索引。** Bot 一级、Session 二级；只出现有可见会话的 Bot（Bot 名册的真源仍是「员工」）。一级按 Owner 最近主动发言排序，Bot 回复不让列表跳动。
 3. **Projects 是「这件事归在哪个目标下」的容器。** Project 一级、Bot 二级、Session 三级；Project 拥有成员、文件夹、Logo 与 channel 前缀映射，**不拥有** Board 行，也不拥有 Bot 或 Session。
 4. **Sessions 是唯一平铺检索面。** 所有可见 Bot 的会话按 `updated_at` 排；消息全文检索只在这里出现，避免三处各搜一遍。
-5. **Pin 是账号级的 Session 快捷层。** 三模式顶部都出现；Bots/Projects 原位保留，Sessions 从普通列表移除并动画进入置顶区。共享元素是「待能力勘察」，设计同时给出 `LayoutAnimation` 回退，回退路径不依赖未证实能力。
+5. **Pin 是账号级推荐默认的 Session 快捷层（范围与排序待 #195 决策 4）。** 三模式顶部都出现；Bots/Projects 原位保留，Sessions 从普通列表移除并动画进入置顶区。共享元素是「待能力勘察」，设计同时给出 `LayoutAnimation` 回退，回退路径不依赖未证实能力。
 6. **每一级有独立菜单。** Bot / Session / Project / Project-Bot / Project-Session 各用自己的菜单，不复用一套万能菜单；只有不可逆动作才进确认对话框。
 7. **Board 与 Project 正交。** Board 仍是 keel-board 的 tenant channel 路径；Project 只记录前缀映射。「把 Board 分发给 Bot」需要 per-bot grant，设计板如实显示「需要授权」，不把 Board 画成项目里的行。
 
@@ -41,7 +41,7 @@
 - 章节文案「工作区」→「工作」；路由 id 可保留 `workspace`。
 - 二级导航：三模式切换器 `Bots | Projects | Sessions`，默认模式持久化到本机。
 - 引入 Project：成员、文件夹、Logo、channel 前缀映射；Session ↔ Project 多对多；Session ↔ Bot 仍严格 1-1。
-- 引入 Pin：账号级 Session 置顶；三模式可见；Sessions 内移入置顶区。
+- 引入 Pin：推荐账号级 Session 置顶（待 #195 决策 4）；三模式可见；Sessions 内移入置顶区。
 - 每一级独立菜单；右键与右侧按钮同一套 items。
 - 五态、断线态、390 触控与 TUI 回退。
 
@@ -52,7 +52,7 @@
 - 不把 Board 变成 Project 的子实体，不假设 `boards` 表存在。
 - 不做跨租户 Project、多 Profile/多窗口、Project 数据迁移。
 - 不做 Project 内自动建会话、自动分配 Bot；创建项目只建容器。
-- 不做 Pin 手动拖拽排序（v1）；不做租户级共享 Pin（v1）。
+- 不做 Pin 手动拖拽排序（推荐默认；若 Owner 选手动排序再补键盘排序）；不把租户级共享 Pin 作为默认（推荐账号级，最终范围待 #195 决策 4）。
 - 不做「共享中心」一级页面；共享会话仍通过 `共享给我` 过滤与 Sessions 出现。
 
 ### 1.3 用户与 JTBD
@@ -88,7 +88,7 @@
 | ProjectSession | 项目里的会话 | 同上（关联关系） | 三级行；`project_sessions` 多对多 |
 | ProjectMember | 项目成员 | 项目设置 → 成员 | 二级 Bot 行；显式成员可先于会话存在 |
 | ProjectFolder | 项目文件夹 | 项目设置 → 文件夹 | 只读摘要；一个项目共享一个挂载 |
-| Pin | 置顶 | 会话菜单 → 置顶 | 三模式置顶区；账号级；不是项目属性 |
+| Pin | 置顶 | 会话菜单 → 置顶 | 三模式置顶区；账号级（推荐默认）；不是项目属性 |
 | BoardChannel | Board | keel-board 模块 | 项目设置 → Board 里的 channel 前缀映射；**不是行** |
 | RunState / Queue | 运行中 / 排队中 / 失败 | 会话运行事实 | 行尾 Badge；不新增实体 |
 
@@ -149,7 +149,7 @@
 | 当前模式内的滚动位置 | 本次应用会话、按模式各一份 | 内存 | 应用重启；Back 恢复 |
 | 当前模式内的搜索词 | 本次应用会话、按模式各一份 | 内存 | 应用重启；chip 跳转清空 |
 | 过滤 `all/mine/shared` | 本次应用会话、按模式各一份 | 内存 | 启动回 `all`；切模式保留 |
-| 置顶 | 账号级、跨设备（服务端） | `session_pins` | 取消置顶 |
+| 置顶 | 账号级（推荐默认）、跨设备（服务端） | `session_pins` | 取消置顶 |
 | 工作面板宽度 | 本机、跨启动 | 复用 `keel:workspace-shell:sidebar-width-px` | 拖拽；clamp 320–480 |
 | 当前会话 | 路由/状态 | 现有 store/URL | 用户切换 |
 | `view/project/session` 深链 | URL query | 浏览器历史 | 用户导航 |
@@ -362,7 +362,7 @@
 
 ### 3.6 Pin（置顶）
 
-**归属**：账号级（`session_pins(tenant_id, owner_account_id, session_id, pinned_at, sort_key)` 的推荐默认）。同一租户不同账号互不影响。
+**归属（推荐默认，待 #195 决策 4）**：账号级（`session_pins(tenant_id, owner_account_id, session_id, pinned_at, sort_key)` 的推荐默认）。同一租户不同账号互不影响；若 Owner 改选租户级或手动排序，按 §11 的备选调整 Pin 区标签、可见性与排序 UI。
 
 **出现**
 - 三模式顶部都有置顶区，结构与会话行同构：Bot 头像、标题、预览、时间、chips、运行 Badge。
@@ -489,12 +489,12 @@
 
 桌面：从项目菜单「项目设置…」打开 560px Sheet，左侧 4 个分节（基本 / 成员 / 文件夹 / Board）或顶部 segmented；390 全屏 Sheet 用顶部 segmented。真实内容分节，不把所有字段堆一页。
 
-- **基本**：Logo、名称、说明、归档状态、创建时间（只读）。
+- **基本**：Logo、名称（必填，40 字）、说明（80 字）、状态；名称/说明可编辑，保存后项目行与 Project chips 同步更新，取消丢弃。
 - **成员**：成员列表（头像/名字/头衔/会话数）+ 添加/移除；移除确认。
 - **文件夹**：见 5.3。
 - **Board**：见 5.4；模块关闭时整节隐藏。
 
-**只读态**：无 `project.manage` 时，字段只读、主按钮消失、顶部条「你可以查看，但不能修改项目」；文件夹/Board 同样只读。
+**只读态**：无 `project.manage` 时，名称/说明/Logo 控件只读、保存按钮消失、顶部条「只读预览。需要『管理项目』能力…」；文件夹/Board 同样只读。
 
 ### 5.3 文件夹管理
 
@@ -598,6 +598,8 @@ Channel 前缀   #acme-support                  [保存]
 | 无 `session.export` | 导出项隐藏 | 无 |
 | 无 `session.delete` / 非 owner | 删除项隐藏 | 无 |
 
+**深链 403**：无 `session.read` 时，正常工作导航不出现「工作」章；只有深链或直接 URL 进入时才渲染 403 面板（截图的权限态即深链态）。不要把 403 当成常规入口。
+
 **不泄露原则**：权限态与空态下，会话主区不保留样例会话内容。权限态显示中性的「没有可显示的会话」，空态只提示从左侧新建；避免「列表说没有会话、右侧还在展示会话」的自相矛盾。
 
 ### 6.4 断线 / 实时降级
@@ -687,7 +689,7 @@ Channel 前缀   #acme-support                  [保存]
 
 - 1024：工作面板 320；项目树仍单列 accordion；不改成双栏索引；`⋯` 在 hover/focus 出现（指针设备）。
 - 768：工作面板 300；Bot 头衔可截断；项目说明可截断；chips 1；不显示「全部 N 条」的第二行文字，只显示计数。视觉帧见设计板 `02 768`（仅 Bots）；Projects/Sessions 仍按本节实现。
-- 768–1023 按 **pointer-first**：项目 chips 视觉 20px、可点区域随行容器，不强制扩到 44；tab/筛选/`⋯`/图标/发送仍 44。只有 390–767 的触控断点强制所有目标 ≥44。
+- 768–1023 按 **pointer-first**：每行 chips 1（+`+N`），当前帧共 5 个可见 chip（3 个项目 chip + 2 个 `+2`），视觉 20px、可点区域随行容器，不强制扩到 44；tab/筛选/`⋯`/图标/发送仍 44。只有 390–767 的触控断点强制所有目标 ≥44。
 - 项目设置 Sheet 在 768 为 520 宽居中；≤767 全屏。
 
 ### 8.4 尺寸验收
@@ -732,7 +734,7 @@ Channel 前缀   #acme-support                  [保存]
 
 ### 9.3 对比度与字号
 
-- 正文 `#d4d4d4` on `#161616`；次级 `#b5b5b5`；11px mono 标签用 `#9a9a9a`（≥4.5:1）。
+- 正文 `#d4d4d4` on `#161616`；次级 `#b5b5b5`；11px mono 标签用 `--dim`（当前映射 `--muted-fg`，`#b5b5b5`，≥4.5:1）。
 - 禁止 10px 中文；chips/时间/计数 ≥12（mono 时间可 11.5，但中文项目名 ≥12）。
 - 状态不只靠颜色：Badge 带文字（运行中/排队中/失败/待确认）；置顶带 pin 图标 + 「置顶」文本。
 - 选中态不只靠底色：左侧 2px 前景条 + `aria-current`。

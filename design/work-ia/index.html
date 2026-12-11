@@ -73,6 +73,7 @@ body{
 }
 button,input,textarea,select{font-family:inherit;color:inherit}
 button{cursor:pointer}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 h1,h2,h3,h4,p,ol,ul,dl,dd,dt,figure{margin:0;padding:0}
 ol,ul{list-style:none}
 svg{display:block}
@@ -197,7 +198,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
 .rail-item.active .icon{color:#f4f4f4}
 .rail-foot{margin-top:auto;border-top:1px solid var(--line-soft);padding-top:8px}
 
-.work{width:360px;flex:none;display:flex;flex-direction:column;min-height:0;background:var(--sidebar);border-right:1px solid var(--sidebar-border);backdrop-filter:blur(18px)}
+.work{width:360px;flex:none;position:relative;display:flex;flex-direction:column;min-height:0;background:var(--sidebar);border-right:1px solid var(--sidebar-border);backdrop-filter:blur(18px)}
 .work-head{flex:none;padding:10px 12px 0}
 .work-kicker{display:flex;align-items:center;justify-content:space-between;height:28px}
 .work-kicker .k{font:500 11px var(--mono);letter-spacing:.08em;color:var(--dim);text-transform:uppercase}
@@ -334,6 +335,9 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
 
 .work-foot{flex:none;height:28px;display:flex;align-items:center;gap:6px;padding:0 14px;border-top:1px solid var(--line-soft);font-size:12px;color:var(--dim)}
 .work-foot .dot{width:5px;height:5px;border-radius:50%;background:var(--success)}
+.project-scroll-cue{position:absolute;left:0;right:0;bottom:28px;z-index:3;display:flex;align-items:flex-end;justify-content:center;height:42px;padding-bottom:4px;background:linear-gradient(to top,rgba(14,14,14,.96) 28%,rgba(14,14,14,0) 100%);font-size:11.5px;color:var(--dim);pointer-events:none;opacity:0;transition:opacity 120ms ease}
+.project-scroll-cue.show{opacity:1}
+.project-scroll-cue .icon{width:12px;height:12px;margin-bottom:1px}
 .work-foot .right{margin-left:auto;font:11px var(--mono);color:var(--dim)}
 .offline-strip{flex:none;display:flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-bottom:1px solid var(--line-soft);background:rgba(255,255,255,.03);font-size:12px;color:#c9c9c9}
 .offline-strip .icon{color:var(--warning)}
@@ -380,6 +384,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
 .btn-sm:hover{background:var(--hover)}
 .btn-sm.primary{background:var(--primary);border-color:var(--primary);color:var(--primary-ink);font-weight:500}
 .btn-sm.ghost{border-color:transparent;color:var(--dim)}
+.btn-sm:disabled,.btn-sm[disabled],.swatch-btn:disabled,.shape-btn:disabled{opacity:.4;pointer-events:none}
 .sk{height:9px;border-radius:4px;background:rgba(255,255,255,.08);animation:skPulse 1.6s ease-in-out infinite}
 .sk.row-sk{display:flex;align-items:center;gap:8px;padding:10px 8px;height:64px}
 .sk.row-sk .sq{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.07);flex:none;animation:skPulse 1.6s ease-in-out infinite}
@@ -408,6 +413,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
 .field .hint{font-size:12px;color:var(--dim);line-height:1.55}
 .inp{height:34px;padding:0 9px;border:1px solid var(--field-edge);border-radius:6px;background:var(--field);color:var(--fg);font-size:13px;outline:0}
 .inp:focus{border-color:var(--focus-line)}
+.inp:disabled{opacity:.55;cursor:not-allowed}
 .inp::placeholder{color:#8f8f8f}
 .field-row{display:flex;align-items:center;gap:8px}
 .logo-pick{display:flex;align-items:flex-start;gap:14px}
@@ -1021,6 +1027,13 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       </div>
     </div>
     <div class="control-group">
+      <span class="control-label">Project settings</span>
+      <div class="seg" data-control="project-readonly">
+        <button data-project-readonly="false" class="active">可编辑</button>
+        <button data-project-readonly="true">只读</button>
+      </div>
+    </div>
+    <div class="control-group">
       <span class="control-label">Pin motion</span>
       <div class="seg" data-control="pin-motion">
         <button data-pin-motion="fallback" class="active">回退（CSS 模拟）</button>
@@ -1332,6 +1345,9 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     folderSheetTab: "folders",
     folderSheetPath: "/srv/keel/workspaces/acme/support/archive",
     folderSheetError: "",
+    projectDraft: null,
+    projectReadonly: false,
+    createRequest: 0,
     scroll: { bots: 0, projects: 0, sessions: 0 },
     mobile: {
       botsOpen: "bot-support",
@@ -1594,7 +1610,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     const isProjects = mode === "projects";
     if (state.ui === "permission") {
       return `<section class="work" aria-label="工作">
-        <div class="work-kicker"><span class="k">01 / 工作</span></div>
+        <div class="work-kicker"><span class="k">01 / 工作</span><span class="badge neutral">深链 403</span></div>
         <div class="list-scroll">${permissionState(isProjects ? "projects" : kind)}</div>
         <div class="work-foot"><span class="dot" style="background:var(--warning)"></span>没有读取权限<span class="right">keel-work-ia</span></div>
       </section>`;
@@ -1611,6 +1627,8 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       : empty ? filterRow({ zero: true })
       : filterRow());
     const offline = state.ui === "offline" ? `<div class="offline-strip">${ic("wifi-off", "sm")} 实时已断开，正在重连…<button class="retry" data-retry-online="1">立即重试</button></div>` : "";
+    const projectCount = sortedProjects().filter((p) => !archivedProject(p)).length;
+    const projectCue = isProjects && !loading && !empty && !error && projectCount > 2 ? `<div class="project-scroll-cue" aria-hidden="true">${ic("chevron-down", "xs")} 向下滚动 · ${projectCount} 个项目</div>` : "";
     const searchDisabled = loading || empty || error;
     return `<section class="work${isProjects ? " projects" : ""}" aria-label="工作">
       <div class="work-head">
@@ -1623,6 +1641,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       </div>
       ${offline}
       <div class="list-scroll" data-list-scroll>${content}</div>
+      ${projectCue}
       <div class="work-foot"><span class="dot" style="${state.ui === "offline" ? "background:var(--warning)" : ""}"></span>${state.ui === "offline" ? "已断开 · 最后同步 14:31" : loading ? "正在读取…" : empty ? "还没有数据" : error ? "读取失败" : "实时 · 已同步 14:32"}<span class="right">keel-work-ia</span></div>
     </section>`;
   }
@@ -1712,7 +1731,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
   }
 
   function appShell() {
-    return `${sysbar()}<div class="app-body">${rail()}${workPanel()}${chat()}</div>${overlayHTML()}${state.toast ? `<div class="app-toast">${ic("check", "sm")} ${esc(state.toast)}</div>` : ""}`;
+    return `${sysbar()}<div class="app-body">${rail()}${workPanel()}${chat()}</div><div id="app-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>${overlayHTML()}${state.toast ? `<div class="app-toast">${ic("check", "sm")} ${esc(state.toast)}</div>` : ""}`;
   }
 
   function renderApp() {
@@ -1722,8 +1741,20 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     if (scrollEl) state.scroll[state.mode] = scrollEl.scrollTop;
     el.innerHTML = appShell();
     const next = el.querySelector("[data-list-scroll]");
-    if (next) next.scrollTop = state.scroll[state.mode] || 0;
+    if (next) {
+      next.scrollTop = state.scroll[state.mode] || 0;
+      next.addEventListener("scroll", syncProjectCue, { passive: true });
+    }
+    syncProjectCue();
+    requestAnimationFrame(syncProjectCue);
     syncControls();
+  }
+  function syncProjectCue() {
+    const list = document.querySelector("#app-screen .work.projects [data-list-scroll]");
+    const cue = document.querySelector("#app-screen .project-scroll-cue");
+    if (!list || !cue) return;
+    const remaining = list.scrollHeight - list.scrollTop - list.clientHeight;
+    cue.classList.toggle("show", remaining > 6);
   }
   // ---- overlays ----------------------------------------------------------
   function overlayHTML() {
@@ -1737,18 +1768,18 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     return "";
   }
 
-  function logoPick(project, compact) {
+  function logoPick(project, compact, readonly = false) {
     return `<div class="logo-pick">
       <div class="logo-preview logo-${project.tone}" style="${project.shape === "circle" ? "border-radius:999px" : project.shape === "square" ? "border-radius:6px" : ""}">${esc(project.initial)}</div>
       <div class="logo-controls">
-        <div class="logo-line"><button class="btn-sm" data-action="regen-logo">${ic("refresh", "sm")} 换一个样式</button><button class="btn-sm" data-action="upload-logo">${ic("upload", "sm")} 上传图片</button></div>
+        <div class="logo-line"><button class="btn-sm" data-action="regen-logo" ${readonly ? "disabled" : ""}>${ic("refresh", "sm")} 换一个样式</button><button class="btn-sm" data-action="upload-logo" ${readonly ? "disabled" : ""}>${ic("upload", "sm")} 上传图片</button></div>
         <div class="logo-line"><span class="lbl">颜色</span><span class="swatches">
-          ${["blue", "green", "amber", "red", "teal", "neutral"].map((tone) => `<button class="swatch-btn${tone === project.tone ? " on" : ""}" data-logo-tone="${tone}" aria-label="颜色 ${tone}"><i class="logo-${tone}"></i></button>`).join("")}
+          ${["blue", "green", "amber", "red", "teal", "neutral"].map((tone) => `<button class="swatch-btn${tone === project.tone ? " on" : ""}" data-logo-tone="${tone}" aria-label="颜色 ${tone}" ${readonly ? "disabled" : ""}><i class="logo-${tone}"></i></button>`).join("")}
         </span></div>
         <div class="logo-line"><span class="lbl">形状</span><span class="shape-btns">
-          <button class="shape-btn${project.shape === "rounded" ? " on" : ""}" data-logo-shape="rounded" aria-label="圆角方"><i class="r"></i></button>
-          <button class="shape-btn${project.shape === "circle" ? " on" : ""}" data-logo-shape="circle" aria-label="圆形"><i class="c"></i></button>
-          <button class="shape-btn${project.shape === "square" ? " on" : ""}" data-logo-shape="square" aria-label="方角"><i class="s"></i></button>
+          <button class="shape-btn${project.shape === "rounded" ? " on" : ""}" data-logo-shape="rounded" aria-label="圆角方" ${readonly ? "disabled" : ""}><i class="r"></i></button>
+          <button class="shape-btn${project.shape === "circle" ? " on" : ""}" data-logo-shape="circle" aria-label="圆形" ${readonly ? "disabled" : ""}><i class="c"></i></button>
+          <button class="shape-btn${project.shape === "square" ? " on" : ""}" data-logo-shape="square" aria-label="方角" ${readonly ? "disabled" : ""}><i class="s"></i></button>
         </span></div>
         ${compact ? "" : `<div class="hint">Logo 用于项目行与会话的 Project chip；不上传时用名字首字生成，保存后仍可更换。</div>`}
       </div>
@@ -1765,8 +1796,8 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
         <div class="sheet-body${loading ? " busy" : ""}">
           ${draft.submitError ? `<div class="submit-error" role="alert">项目没创建成功。服务暂时没有响应。你的输入还在。<button class="btn-sm" data-action="create-project">重试</button></div>` : ""}
           <div class="field"><span class="fl">Logo</span>${logoPick(logo, false)}${draft.uploadError ? `<span class="field-error">这张图读不了。换一张 PNG 或 JPG，或使用生成式 Logo。<button class="btn-sm" data-action="use-generated">使用生成式</button></span>` : ""}</div>
-          <label class="field"><span class="fl">名称 <span style="color:var(--dim);font-weight:400">必填 · 40 字</span></span><input class="inp" data-create-name value="${esc(draft.name)}" placeholder="例如：售后支持" aria-label="项目名称" aria-invalid="${draft.nameError}" ${loading ? "disabled" : ""}>${draft.nameError ? `<span class="field-error" role="alert">给项目起一个名字。</span>` : ""}<span class="hint">显示在项目行和会话的 Project chip 上。</span></label>
-          <label class="field"><span class="fl">一句话说明 <span style="color:var(--dim);font-weight:400">可选 · 80 字</span></span><input class="inp" data-create-desc value="${esc(draft.desc)}" placeholder="这个项目在做什么、边界是什么" aria-label="项目说明" ${loading ? "disabled" : ""}></label>
+          <label class="field"><span class="fl">名称 <span style="color:var(--dim);font-weight:400">必填 · 40 字</span></span><input class="inp" data-create-name maxlength="40" value="${esc(draft.name)}" placeholder="例如：售后支持" aria-label="项目名称" aria-invalid="${draft.nameError}" ${loading ? "disabled" : ""}>${draft.nameError ? `<span class="field-error" role="alert">给项目起一个名字。</span>` : ""}<span class="hint">显示在项目行和会话的 Project chip 上。</span></label>
+          <label class="field"><span class="fl">一句话说明 <span style="color:var(--dim);font-weight:400">可选 · 80 字</span></span><input class="inp" data-create-desc maxlength="80" value="${esc(draft.desc)}" placeholder="这个项目在做什么、边界是什么" aria-label="项目说明" ${loading ? "disabled" : ""}></label>
           <div class="field"><span class="fl">成员 Bots <span style="color:var(--dim);font-weight:400">显式成员</span></span>
             <div class="selected-chips"><span class="sel-chip"><span class="avatar">客</span>客服一号<span class="x">${ic("x", "xs")}</span></span><span class="sel-chip"><span class="avatar">订</span>订单查询<span class="x">${ic("x", "xs")}</span></span><button class="btn-sm" data-action="add-bot" ${loading ? "disabled" : ""}>${ic("plus", "sm")} 添加 Bot</button></div>
             <span class="hint">成员可以先于会话加入；移除成员不删除已有会话，也不会自动关联新会话。</span>
@@ -1778,7 +1809,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
             <span class="folder-note">项目内所有成员 Bot 共享这一个挂载；只接受挂载根目录或子路径，v1 登记已有目录，不由 Keel 托管创建。</span>
           </div>
         </div>
-        <div class="sheet-foot"><button class="btn ghost" data-close-overlay="1">取消</button><button class="btn primary" data-action="create-project" ${loading ? "disabled" : ""}>${loading ? "创建中…" : "创建项目"}</button></div>
+        <div class="sheet-foot"><button class="btn ghost" data-close-overlay="1">取消</button><button class="btn primary" data-action="create-project" aria-busy="${loading}" ${loading ? "disabled" : ""}>${loading ? "创建中…" : draft.submitError ? "重试" : "创建项目"}</button></div>
       </div>
     </div>`;
   }
@@ -1787,10 +1818,14 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     const tab = state.folderSheetTab;
     const tabLabel = tab === "basic" ? "基本" : tab === "members" ? "成员" : tab === "board" ? "Board" : "文件夹";
     const tabBtn = (id, label) => `<button class="sheet-tab${tab === id ? " on" : ""}" data-sheet-tab="${id}" aria-selected="${tab === id}">${label}</button>`;
-    const basic = `<div class="field"><span class="fl">名称</span><div class="readonly-value">售后支持</div><span class="hint">改名会影响项目行与会话的 Project chip；不会改变已有会话。</span></div>
-      <div class="field"><span class="fl">一句话说明</span><div class="readonly-value">客服与退款的日常处理</div></div>
+    const project = projectById(state.openProject) || PROJECTS[0];
+    const draft = state.projectDraft || baseProjectDraft(project.id);
+    const readonly = state.projectReadonly;
+    const basic = `${readonly ? `<div class="board-note" style="border-color:rgba(255,255,255,.10);background:rgba(255,255,255,.035);color:#c9c9c9"><b>只读预览。</b>需要「管理项目」能力才能改名或改说明；当前只展示，不写回。</div>` : ""}
+      <label class="field"><span class="fl">名称 <span style="color:var(--dim);font-weight:400">必填 · 40 字</span></span><input class="inp" data-project-name maxlength="40" value="${esc(draft.name)}" aria-label="项目名称" aria-invalid="${draft.nameError}" ${readonly ? "disabled" : ""}>${draft.nameError ? `<span class="field-error" role="alert">给项目起一个名字。</span>` : ""}<span class="hint">改名会影响项目行与会话的 Project chip；不会改变已有会话。</span></label>
+      <label class="field"><span class="fl">一句话说明 <span style="color:var(--dim);font-weight:400">可选 · 80 字</span></span><input class="inp" data-project-desc maxlength="80" value="${esc(draft.desc)}" aria-label="项目说明" ${readonly ? "disabled" : ""}>${draft.descError ? `<span class="field-error" role="alert">说明最多 80 字。</span>` : ""}</label>
       <div class="field"><span class="fl">状态</span><div class="readonly-value">进行中 · 2 Bot · 4 会话</div></div>
-      <div class="field"><span class="fl">Logo</span>${logoPick(state.logoDraft || { initial: "售", tone: "blue", shape: "rounded" }, true)}</div>`;
+      <div class="field"><span class="fl">Logo</span>${logoPick(state.logoDraft || { initial: "售", tone: "blue", shape: "rounded" }, true, readonly)}</div>`;
     const members = `<div class="board-note" style="border-color:rgba(255,255,255,.10);background:rgba(255,255,255,.035);color:#c9c9c9"><b>成员与关联是两件事。</b>成员用于项目内协作与权限；会话关联始终在会话菜单里显式完成，移除成员不会自动关联或删除任何会话。</div>
       <div class="field"><span class="fl">成员 Bots <span style="color:var(--dim);font-weight:400">2</span></span>
         <div class="member-line"><span class="avatar">客</span><span>客服一号 <span class="sub">客服专员</span></span><span class="count">3 个会话</span></div>
@@ -1812,10 +1847,10 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       <div class="field"><button class="btn" data-overlay-open="boards">打开 Project Board 面板</button></div>`;
     return `<div class="overlay" data-overlay-backdrop="1">
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="folder-title">
-        <div class="sheet-head"><h3 id="folder-title">项目设置 · 售后支持</h3><span class="sub">${tabLabel}</span><button class="icon-btn" data-close-overlay="1" aria-label="关闭">${ic("x")}</button></div>
+        <div class="sheet-head"><h3 id="folder-title">项目设置 · ${esc(project.name)}</h3><span class="sub">${tabLabel}</span><button class="icon-btn" data-close-overlay="1" aria-label="关闭">${ic("x")}</button></div>
         <div class="sheet-tabs" role="tablist">${tabBtn("basic", "基本")}${tabBtn("members", "成员")}${tabBtn("folders", "文件夹")}${tabBtn("board", "Board")}</div>
         <div class="sheet-body">${tab === "basic" ? basic : tab === "members" ? members : tab === "board" ? board : folders}</div>
-        <div class="sheet-foot"><button class="btn primary" data-close-overlay="1">完成</button></div>
+        <div class="sheet-foot">${tab === "basic" && !readonly ? `<button class="btn ghost" data-close-overlay="1">取消</button><button class="btn primary" data-action="save-project">保存</button>` : `<button class="btn primary" data-close-overlay="1">完成</button>`}</div>
       </div>
     </div>`;
   }
@@ -2056,7 +2091,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     const sheet = `<div class="m-menu-sheet" data-overlay-backdrop="1"><div class="m-menu-panel">
       <div class="m-grab"></div><div class="m-menu-title">会话操作 · 退款流程里客户要求换货</div>
       <button class="m-menu-item">${ic("message", "sm")} 打开会话</button>
-      <button class="m-menu-item">${ic("pin", "sm")} 置顶会话</button>
+      <button class="m-menu-item" aria-pressed="true">${ic("pin", "sm")} 取消置顶</button>
       <button class="m-menu-item">${ic("folder", "sm")} 关联到项目…</button>
       <button class="m-menu-item">${ic("share", "sm")} 共享…</button>
       <button class="m-menu-item">${ic("download", "sm")} 导出会话</button>
@@ -2143,8 +2178,8 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     ].join("");
     row2.innerHTML = [
       mobileCell("m-detail", "项目详情 · 390", "drill-in / 成员与最新会话", mProjectDetail(state.mobile.detailProject)),
-      mobileCell("m-create", "新建项目 · 390", "全屏 Sheet", mCreateSheet()),
-      mobileCell("m-menu", "会话菜单 · 390", "底部 Sheet / 44px items", mMenuSheet()),
+      mobileCell("m-create", "新建项目 · 390", "全屏 Sheet · 静态样式", mCreateSheet()),
+      mobileCell("m-menu", "会话菜单 · 390", "底部 Sheet · 静态样式", mMenuSheet()),
     ].join("");
   }
   // ---- menus -------------------------------------------------------------
@@ -2217,8 +2252,9 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     return `<div class="menu" role="menu" aria-label="${staticMode ? "菜单示例" : "操作菜单"}">${items.map((item) => {
       if (item.sep) return `<div class="menu-sep"></div>`;
       const attrs = staticMode ? "" : ` data-menu-action="${item.action}" data-menu-id="${id}" data-menu-type="${type}"${item.projectId ? ` data-menu-project="${item.projectId}"` : ""}`;
+      const pinPressed = type === "session" && item.action === "pin" ? ` aria-pressed="${state.pinned.has(id)}"` : "";
       const disabled = staticMode && type === "session" && item.action === "share";
-      return `<button class="menu-item${item.danger ? " danger" : ""}${disabled ? " disabled" : ""}"${attrs} role="menuitem" ${disabled ? "disabled" : ""}>${ic(item.icon, "sm")}<span>${esc(item.label)}</span>${disabled ? `<span class="why">仅所有者</span>` : ""}</button>`;
+      return `<button class="menu-item${item.danger ? " danger" : ""}${disabled ? " disabled" : ""}"${attrs}${pinPressed} role="menuitem" ${disabled ? "disabled" : ""}>${ic(item.icon, "sm")}<span>${esc(item.label)}</span>${disabled ? `<span class="why">仅所有者</span>` : ""}</button>`;
     }).join("")}</div>`;
   }
 
@@ -2235,14 +2271,22 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     const wrap = document.createElement("div");
     wrap.innerHTML = html;
     menuEl = wrap.firstElementChild;
-    document.body.appendChild(menuEl);
+    const host = type === "chips" ? document.querySelector("#app-screen") : document.body;
+    const hostRect = host === document.body ? null : host.getBoundingClientRect();
+    host.appendChild(menuEl);
     const rect = menuTrigger ? menuTrigger.getBoundingClientRect() : { left: event.clientX, right: event.clientX, top: event.clientY, bottom: event.clientY };
     let left = Math.min(Math.max(8, rect.right - 228), window.innerWidth - 236);
     let top = rect.bottom + 4;
     if (top + menuEl.offsetHeight > window.innerHeight - 8) top = Math.max(8, rect.top - menuEl.offsetHeight - 4);
-    menuEl.style.position = "fixed";
-    menuEl.style.left = left + "px";
-    menuEl.style.top = top + "px";
+    if (hostRect) {
+      menuEl.style.position = "absolute";
+      menuEl.style.left = (left - hostRect.left) + "px";
+      menuEl.style.top = (top - hostRect.top) + "px";
+    } else {
+      menuEl.style.position = "fixed";
+      menuEl.style.left = left + "px";
+      menuEl.style.top = top + "px";
+    }
     menuEl.style.zIndex = "400";
     if (menuTrigger) menuTrigger.classList.add("menu-open");
     const first = menuEl.querySelector(".menu-item");
@@ -2289,7 +2333,11 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       showToast("已归档 " + (projectById(id) ? projectById(id).name : "项目") + "（设计样例）");
       return;
     }
-    if (action === "folders" || action === "project-settings") { setOverlay("folders"); return; }
+    if (action === "folders" || action === "project-settings") {
+      if (type === "project" && id && projectById(id)) state.openProject = id;
+      setOverlay("folders");
+      return;
+    }
     if (action === "members") { showToast("项目设置 → 成员（设计规格，板面未展开）"); return; }
     if (action === "locate-bot") {
       const s = sessionById(id);
@@ -2326,6 +2374,11 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
   }
 
   // ---- state / pin / reorder / jump --------------------------------------
+  function announce(text) {
+    const el = document.getElementById("app-live");
+    if (el) el.textContent = text;
+  }
+
   function showToast(text) {
     const app = document.getElementById("app-screen");
     if (!app) return;
@@ -2389,6 +2442,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     renderMobile();
     syncControls();
     syncURL(true);
+    announce("已切换到 " + (mode === "bots" ? "Bots" : mode === "projects" ? "Projects" : "Sessions"));
   }
 
   function setUI(ui) {
@@ -2409,6 +2463,11 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       loading: false,
       submitError: false,
     };
+  }
+
+  function baseProjectDraft(id = "prj-support") {
+    const p = projectById(id) || PROJECTS[0];
+    return { id: p.id, name: p.name, desc: p.desc, nameError: false, descError: false };
   }
 
   function setCreateVariant(name) {
@@ -2438,6 +2497,10 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
 
   function setSheetTab(tab) {
     state.folderSheetTab = tab;
+    if (tab === "basic") {
+      const p = projectById(state.openProject) || PROJECTS[0];
+      if (!state.projectDraft || state.projectDraft.id !== p.id) state.projectDraft = baseProjectDraft(p.id);
+    }
     renderApp();
   }
 
@@ -2453,6 +2516,11 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     if (name === "create") {
       state.createVariant = "normal";
       state.createDraft = baseCreateDraft();
+      state.createRequest += 1;
+    }
+    if (name === "folders" || name === "boards") {
+      const p = projectById(state.openProject) || PROJECTS[0];
+      state.projectDraft = baseProjectDraft(p.id);
     }
     if (name === "create" || name === "folders" || name === "boards") {
       state.mode = "projects";
@@ -2501,6 +2569,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       else if (state.mode === "sessions" && was) showToast("已取消置顶。");
       else if (!was) showToast("已置顶。它在其他视图顶部也会出现，原位保留。");
       else showToast("已取消置顶。");
+      announce(!was ? `已置顶 ${s.title}` : `已取消置顶 ${s.title}`);
     };
     if (motion === "fallback" && source && !reducedMotion()) {
       source.classList.add("pin-fade-out");
@@ -2611,6 +2680,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       if (projectRow) { try { projectRow.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" }); } catch (e) { /* noop */ } flashRow(projectRow); }
       if (row) { try { row.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" }); } catch (e) { /* noop */ } flashRow(row); }
       const msg = s && row ? `已在项目 ${p.name} 中定位会话 ${s.title}。` : `已打开项目 ${p.name}，但这条会话不在当前项目里。`;
+      announce(msg);
       showToast(msg);
     });
   }
@@ -2651,13 +2721,14 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     document.querySelectorAll("[data-stage-state]").forEach((b) => b.classList.toggle("active", b.dataset.stageState === state.ui));
     document.querySelectorAll("[data-stage-overlay]").forEach((b) => b.classList.toggle("active", (state.overlay || "none") === b.dataset.stageOverlay));
     document.querySelectorAll("[data-create-variant]").forEach((b) => b.classList.toggle("active", b.dataset.createVariant === state.createVariant));
+    document.querySelectorAll("[data-project-readonly]").forEach((b) => b.classList.toggle("active", String(state.projectReadonly) === b.dataset.projectReadonly));
     document.querySelectorAll("[data-pin-motion]").forEach((b) => b.classList.toggle("active", b.dataset.pinMotion === state.pinMotion));
     document.querySelectorAll("[data-state-mode]").forEach((b) => b.classList.toggle("active", b.dataset.stateMode === stateLab.mode));
   }
 
   // ---- static board sections ---------------------------------------------
   function miniRow(kind, title, sub, meta) {
-    const av = kind === "project" ? `<span class="lg">售</span>` : `<span class="av">${initial(title)}</span>`;
+    const av = kind === "project" ? `<span class="lg">${esc(initial(title))}</span>` : `<span class="av">${initial(title)}</span>`;
     return `<div class="mini-row">${av}<span class="tx">${esc(title)}${sub ? ` <span style="color:#8d8b85">· ${esc(sub)}</span>` : ""}</span><span class="mono" style="font-size:9px;color:#777">${esc(meta || "")}</span><span class="dots">${ic("more", "xs")}</span></div>`;
   }
 
@@ -2667,7 +2738,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     const cards = [
       ["bot", "bot-support", "Bot 菜单", "Bots L1", miniRow("bot", "客服一号", "客服专员", "14:32")],
       ["session", "s1", "Session 菜单", "Bots L2 / Sessions / 置顶", miniRow("bot", "退款流程里客户要求换货", "客服一号", "14:32")],
-      ["project", "prj-support", "Project 菜单", "Projects L1", miniRow("project", "售后支持", "2 Bot · 4 会话", "")],
+      ["project", "prj-support", "Project 菜单", "Projects L1", miniRow("project", projectById("prj-support").name, `${projectMembers(projectById("prj-support")).length} Bot · ${projectSessions("prj-support").length} 会话`, "")],
       ["projectBot", "bot-support", "Project-Bot 菜单", "Projects L2", miniRow("bot", "客服一号", "售后支持", "14:32")],
       ["projectSession", "s3", "Project-Session 菜单", "Projects L3", miniRow("bot", "订单 A-1024 状态不对", "订单查询", "11:20")],
     ];
@@ -2680,7 +2751,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     grid.innerHTML = `
       <div class="dialog-card"><span class="tag">SESSION · IRREVERSIBLE</span><div class="confirm"><h3>删除这个会话？</h3><p>对话记录会从这台部署移除，无法恢复。项目标签与会话中的工具记录也会一起消失。</p><div class="actions"><button class="btn ghost">取消</button><button class="btn danger">删除会话</button></div></div></div>
       <div class="dialog-card"><span class="tag">PROJECT · ASSOCIATIONS ONLY</span><div class="confirm"><h3>删除这个项目？</h3><p>只移除项目分组、成员与文件夹关联；会话、Bot 和 Board 都不会被删除。</p><div class="actions"><button class="btn ghost">取消</button><button class="btn danger">删除项目</button></div></div></div>
-      <div class="dialog-card"><span class="tag">MEMBER · FUTURE WORK</span><div class="confirm"><h3>把 客服一号 移出项目？</h3><p>它已有的会话仍留在项目里；之后的新会话不会再自动加入。</p><div class="actions"><button class="btn ghost">取消</button><button class="btn danger">移出项目</button></div></div></div>`;
+      <div class="dialog-card"><span class="tag">MEMBER · FUTURE WORK</span><div class="confirm"><h3>把 客服一号 移出项目？</h3><p>它已有的会话仍留在项目里；之后的新会话不会自动加入，关联始终在会话菜单里显式完成。</p><div class="actions"><button class="btn ghost">取消</button><button class="btn danger">移出项目</button></div></div></div>`;
   }
 
   function variantCard(no, title, impact, recVisual, altVisual, recText, altText, delta) {
@@ -2819,6 +2890,13 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     }
     const stateMode = e.target.closest("[data-state-mode]");
     if (stateMode) { stateLab.mode = stateMode.dataset.stateMode; syncControls(); renderStates(); return; }
+    const projectReadonly = e.target.closest("[data-project-readonly]");
+    if (projectReadonly) {
+      state.projectReadonly = projectReadonly.dataset.projectReadonly === "true";
+      renderApp();
+      syncControls();
+      return;
+    }
 
     const overlayOpen = e.target.closest("[data-overlay-open]");
     if (overlayOpen) { setOverlay(overlayOpen.dataset.overlayOpen || "create"); return; }
@@ -2943,6 +3021,31 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       showToast("已添加文件夹（设计样例）");
       return;
     }
+    if (action === "save-project") {
+      const draft = state.projectDraft;
+      if (!draft) return;
+      if (state.projectReadonly) { showToast("只读：需要「管理项目」能力"); return; }
+      const p = projectById(draft.id);
+      if (!p) return;
+      const name = draft.name.trim();
+      if (!name || name.length > 40) { draft.nameError = true; renderApp(); return; }
+      if (draft.desc.trim().length > 80) { draft.descError = true; renderApp(); return; }
+      p.name = name;
+      p.desc = draft.desc.trim();
+      p.initial = initial(name);
+      state.logoDraft = { ...(state.logoDraft || { tone: "blue", shape: "rounded" }), initial: initial(name) };
+      state.overlay = null;
+      state.projectDraft = null;
+      state.folderSheetTab = "folders";
+      renderApp();
+      renderTablet();
+      renderMobile();
+      renderMenus();
+      syncControls();
+      announce(`项目已保存：${name}`);
+      showToast(`项目已保存：${name}（设计样例）`);
+      return;
+    }
     if (action === "create-project") {
       const draft = state.createDraft;
       if (draft.loading) return;
@@ -2950,6 +3053,27 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       draft.nameError = false;
       if (draft.folderPath.trim() && !folderPathValid(draft.folderPath)) { draft.folderError = true; renderApp(); return; }
       draft.folderError = false;
+      if (state.createVariant === "failure" && draft.submitError) {
+        state.createVariant = "normal";
+        draft.submitError = false;
+        draft.loading = true;
+        const request = ++state.createRequest;
+        renderApp();
+        syncControls();
+        setTimeout(() => {
+          if (request !== state.createRequest || state.overlay !== "create") return;
+          const name = state.createDraft.name.trim();
+          state.overlay = null;
+          state.createVariant = "normal";
+          state.createDraft = baseCreateDraft();
+          renderApp();
+          renderMobile();
+          syncControls();
+          announce(`项目已创建：${name}`);
+          showToast(`项目已创建：${name}（设计样例）`);
+        }, 650);
+        return;
+      }
       if (state.createVariant === "failure") { draft.submitError = true; renderApp(); return; }
       const name = draft.name.trim();
       state.overlay = null;
@@ -2957,6 +3081,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       state.createDraft = baseCreateDraft();
       renderApp();
       renderMobile();
+      announce(`项目已创建：${name}`);
       showToast(`项目已创建：${name}（设计样例）`);
       return;
     }
@@ -3024,14 +3149,31 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       return;
     }
     if (e.target.matches("[data-create-name]")) {
-      state.createDraft.name = e.target.value;
+      state.createDraft.name = e.target.value.slice(0, 40);
       state.createDraft.nameError = false;
       e.target.setAttribute("aria-invalid", "false");
       const field = e.target.closest(".field");
       if (field) field.querySelectorAll(".field-error").forEach((el) => el.remove());
       return;
     }
-    if (e.target.matches("[data-create-desc]")) { state.createDraft.desc = e.target.value; return; }
+    if (e.target.matches("[data-create-desc]")) { state.createDraft.desc = e.target.value.slice(0, 80); return; }
+    if (e.target.matches("[data-project-name]")) {
+      if (!state.projectDraft) state.projectDraft = baseProjectDraft();
+      state.projectDraft.name = e.target.value.slice(0, 40);
+      state.projectDraft.nameError = false;
+      e.target.setAttribute("aria-invalid", "false");
+      const field = e.target.closest(".field");
+      if (field) field.querySelectorAll(".field-error").forEach((el) => el.remove());
+      return;
+    }
+    if (e.target.matches("[data-project-desc]")) {
+      if (!state.projectDraft) state.projectDraft = baseProjectDraft();
+      state.projectDraft.desc = e.target.value.slice(0, 80);
+      state.projectDraft.descError = false;
+      const field = e.target.closest(".field");
+      if (field) field.querySelectorAll(".field-error").forEach((el) => el.remove());
+      return;
+    }
     if (e.target.matches("[data-create-folder]")) {
       state.createDraft.folderPath = e.target.value;
       state.createDraft.folderError = false;
@@ -3138,6 +3280,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     closeOverlay: () => setOverlay(null),
     setCreateVariant,
     setSheetTab,
+    setProjectReadonly: (value) => { state.projectReadonly = !!value; renderApp(); syncControls(); },
     setPinMotion: (value) => { state.pinMotion = value; syncControls(); },
     playReorder,
     pinNext,

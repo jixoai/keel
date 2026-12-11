@@ -13,11 +13,12 @@
 
 ### Requirement: Bots mode hierarchy
 
-Bots 模式 MUST 以 Bot 为一级列表、Session 为二级列表。一级行 MUST 展示头像、名字、头衔；二级行 MUST 展示标题、最后内容、相对时间、Project chips。一级排序键 MUST 是 Owner 主动发起对话的时间（具体口径为 #195 待决项）；二级排序 MUST 按 Session `updated_at` 倒序。
+Bots 模式 MUST 以 Bot 为一级列表、Session 为二级列表。一级行 MUST 展示头像、名字、头衔；二级行 MUST 展示标题、最后内容、相对时间、Project chips。一级排序键 MUST 按 #195 决策 1 的可测试口径实现：推荐默认是 Owner 主动发起对话的时间（`last_user_message_at`）；若 Owner 改选，则 MUST 使用该 Bot 最近一条 Session 的 `created_at`。二级排序 MUST 按 Session `updated_at` 倒序。
 
 #### Scenario: bot list does not jump on bot replies
 - **WHEN** 某 Bot 回复一条消息但 Owner 未发言
-- **THEN** 该 Bot 在一级列表中的位置不变
+- **THEN** 该 Bot 在一级列表中的位置不变（默认 `last_user_message_at` 口径）
+- **AND** 若 Owner 已选择「最近新建会话」口径，Bot 回复同样不改变 `created_at` 排序
 
 #### Scenario: project chip navigates
 - **WHEN** 阅读者点击二级行上的 Project chip
@@ -31,6 +32,21 @@ Projects 模式 MUST 以 Project 为一级列表、Bot 为二级列表、Session
 - **WHEN** 一个 Bot 在项目下有多条 Session
 - **THEN** 二级行展示 `create_time` 最大的那条的最后内容，而不是 `updated_at` 最大的那条
 
+### Requirement: Project membership
+
+若 #195 决策 2 采用推荐默认，Project 成员 MUST 是显式成员关系，不得由项目内 Session 自动派生。成员 Bot MUST 可以在没有任何 Session 时加入，并显示「还没有会话」；添加或移除成员 MUST NOT 自动关联、自动解除或删除任何 Session；新 Session MUST 只在会话菜单里显式关联。
+
+#### Scenario: zero-session member is allowed
+- **WHEN** 阅读者把 Bot 加入一个还没有 Session 的 Project
+- **THEN** 该 Bot 作为成员显示，项目仍为空项目，不创建 Session
+
+#### Scenario: remove member keeps sessions
+- **WHEN** 阅读者把一个成员 Bot 移出 Project
+- **THEN** 该 Bot 已有且仍关联到该项目的 Session 保留在项目里
+- **AND** 之后的新 Session 不会自动加入该项目
+
+若 Owner 在 #195 决策 2 改选「会话派生成员」，上述成员表与零会话成员 UI MUST 删除，项目成员改由可见 Session 的 Bot 集合推导；本 requirement 的显式成员约束不再适用。
+
 ### Requirement: Sessions mode is a flat list with project chips
 
 Sessions 模式 MUST 只渲染 SessionList；每行 MUST 展示 Bot 头像、标题、最后内容、时间与 Project chips；排序 MUST 按 `updated_at` 倒序。
@@ -41,7 +57,7 @@ Sessions 模式 MUST 只渲染 SessionList；每行 MUST 展示 Bot 头像、标
 
 ### Requirement: Pinned sessions
 
-Pin 管理 MUST 作用于当前操作账号，直到 #195 决策 4（范围与排序）拍板；账号级与 `pinned_at` 倒序是推荐默认，不是本 spec 的硬性冻结。若最终选择租户级或手动排序，Pin 区标签、可见性与排序 UI MUST 按该选择调整。Pin 区 MUST 在三个模式中都出现，并与 SessionList 同构。在 Sessions 模式中，已 Pin 的 Session MUST 从普通列表移除；在 Bots/Projects 模式中 MUST 保持原位显示。Pin/unpin motion MUST 使用 NSH `LayoutAnimation.configureNext` + fade 回退；共享元素 MAY 仅在能力探测确认后作为增强，MUST NOT 被要求。
+Pin 的归属与排序 MUST 按 #195 决策 4 拍板：推荐默认是账号级（`owner_account_id`）与 `pinned_at` 倒序；若选择租户级，则 Pin 区 MUST 按租户共享语义展示；若选择手动排序，则 MUST 提供可键盘操作的排序与冲突处理。Pin 区 MUST 在三个模式中都出现，并与 SessionList 同构。在 Sessions 模式中，已 Pin 的 Session MUST 从普通列表移除；在 Bots/Projects 模式中 MUST 保持原位显示。Pin/unpin motion MUST 使用 NSH `LayoutAnimation.configureNext` + fade 回退；共享元素 MAY 仅在能力探测确认后作为增强，MUST NOT 被要求。
 
 #### Scenario: pin moves the row only in Sessions
 - **WHEN** 阅读者在 Sessions 模式 Pin 一条 Session
