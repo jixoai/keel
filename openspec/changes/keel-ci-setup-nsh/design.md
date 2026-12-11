@@ -24,7 +24,7 @@ nightly 与 exact 之间重新选择，只需把现状固化成契约。
 
 **Goals**
 
-- 把「官方 action + 精确 v0.9.0 + 显式 web 组件 + 无手写 PATH + 保留 version 日志」
+- 把「官方 action + 同一精确 release + 无手写 PATH + 保留 version 日志 + 失败即 fail job」
   写成可验收要求，避免下一批改动漂回 `curl | sh` 或 nightly。
 - 用已验证的失败模式（连接被重置 / TLS 中断）说明为什么 action 的 retry 与缓存是
   行为要求，而不是风格偏好。

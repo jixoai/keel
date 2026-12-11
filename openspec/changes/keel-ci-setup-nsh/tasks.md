@@ -30,7 +30,7 @@
 
 ## 2. 行为契约（本 change 的产出）
 
-- [x] 2.1 `specs/ci/spec.md` 写定 6 条 requirement：官方 action、精确版本、显式 web 组件、
+- [x] 2.1 `specs/ci/spec.md` 写定 **5 条 requirement**：官方 action、同一精确版本、
       版本证据与无手写 PATH、安装失败即 job 失败、文档与实际安装一致。
       验证：`openspec validate keel-ci-setup-nsh --strict` 通过。
 - [x] 2.2 每条 requirement 至少 2 个 scenario，且 description ≤500 字符（strict 无 warning）。
