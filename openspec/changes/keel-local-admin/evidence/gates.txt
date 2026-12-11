@@ -1,11 +1,17 @@
 $ gofmt -l cmd internal
 $ go vet ./...
+vet ok
 $ go test -race -p 1 ./cmd/keel ./internal/auth ./internal/harnessapi ./internal/accessgate -count=1
-ok  	github.com/jixoai/keel/cmd/keel	112.040s
-ok  	github.com/jixoai/keel/internal/auth	14.256s
-ok  	github.com/jixoai/keel/internal/harnessapi	19.047s
-ok  	github.com/jixoai/keel/internal/accessgate	1.510s
+ok  	github.com/jixoai/keel/cmd/keel	91.780s
+ok  	github.com/jixoai/keel/internal/auth	14.291s
+ok  	github.com/jixoai/keel/internal/harnessapi	24.483s
+ok  	github.com/jixoai/keel/internal/accessgate	1.342s
+exit=0
+
+$ openspec validate keel-local-admin --strict
+Change 'keel-local-admin' is valid
 exit=0
 $ node site/scripts/check-citations.mjs
 citations checked: 1492
 CITATIONS OK (1492)
+exit=0

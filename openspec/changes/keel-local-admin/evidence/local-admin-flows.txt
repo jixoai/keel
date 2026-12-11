@@ -1,6 +1,10 @@
 Local administrator session flows after the change (binary built from this
 branch, keel start --no-open --addr 127.0.0.1:13698, KEEL_HOME=/tmp/keel-local-admin-home2,
 2026-12-11 07:27-07:29 local time). Verbatim responses, trimmed to one line each.
+Post-review note: POST /v1/auth/local-session now requires
+X-Keel-Local-Session: 1 (cross-site 403); the response shapes below are
+unchanged and the guarded path is covered by the race/CSRF tests and the
+browser run (browser-evidence.txt). The bearer token is redacted.
 
 === 1. anonymous session doc (fresh install; no credential form)
 {"account":{"displayName":"Local Admin","id":"00000000-0000-0000-0000-00000000a002",

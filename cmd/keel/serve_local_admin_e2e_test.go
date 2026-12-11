@@ -37,8 +37,23 @@ func TestLiteLocalAdminFirstScreenE2E(t *testing.T) {
 		t.Fatalf("local session document = %v", session)
 	}
 
-	// The explicit bootstrap mints the session the client stores.
-	status, raw = liteDo(t, &http.Client{}, http.MethodPost, base+"/v1/auth/local-session", nil, "")
+	// The explicit bootstrap mints the session the client stores. The web
+	// client sends the preflight header; the route refuses a simple POST.
+	request, err := http.NewRequest(http.MethodPost, base+"/v1/auth/local-session", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("X-Keel-Local-Session", "1")
+	response, err := (&http.Client{}).Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err = io.ReadAll(response.Body)
+	response.Body.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	status = response.StatusCode
 	if status != http.StatusOK {
 		t.Fatalf("local session bootstrap = %d %s", status, raw)
 	}
