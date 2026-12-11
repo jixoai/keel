@@ -68,7 +68,7 @@ if [[ "$SKIP_BUILD" != "1" ]]; then
   ( cd "$ROOT" && GOTOOLCHAIN=auto go build -trimpath -ldflags "-s -w" -o "$BIN" ./cmd/keel ) \
     >"$EVIDENCE/logs/go-build.log" 2>&1 || fail "go build failed (see logs/go-build.log)"
   say "packaging the web build -> $WEB_ROOT (this takes a few minutes)"
-  ( cd "$ROOT/web" && PATH="$HOME/.cargo/bin:$HOME/.nsh/bin:$PATH" nsh package --target web -o "$CACHE/web" ) \
+  ( cd "$ROOT/web" && PATH="$HOME/.cargo/bin:$PATH" nsh package --target web -o "$CACHE/web" ) \
     >"$EVIDENCE/logs/nsh-package.log" 2>&1 || fail "nsh package failed (see logs/nsh-package.log)"
 fi
 [[ -x "$BIN" ]] || fail "missing keel binary: $BIN"
@@ -115,7 +115,7 @@ say "anchor CLI binary: branch build (the head carries the anchor unification)"
 
 # ---- targeted UI tests already green on the branch ------------------------
 say "running the targeted storage UI tests (not the full tui suite)"
-( cd "$ROOT/web" && PATH="$HOME/.cargo/bin:$HOME/.nsh/bin:$PATH" nsh test src/screens/settings-storage.test.tsx ) \
+( cd "$ROOT/web" && PATH="$HOME/.cargo/bin:$PATH" nsh test src/screens/settings-storage.test.tsx ) \
   >"$EVIDENCE/logs/nsh-storage-tests.log" 2>&1 || say "targeted UI tests reported a failure (see logs/nsh-storage-tests.log)"
 
 # ---- the real two-mount lane ---------------------------------------------
