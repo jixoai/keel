@@ -128,6 +128,10 @@ jobs:
       # and the change (stripped, CGO off) and fails when a target grows past the
       # budget; a PDF/image/video parser or any other new dependency must be
       # measured here before it can land.
+      - name: binary size gate resolution fixtures
+        # Issue #173: a force-push orphans the push event's `before` commit.
+        # The fixture pins the script's fallback/error paths without building.
+        run: bash scripts/binary-size.resolve.test.sh
       - name: binary size gate
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
@@ -155,7 +159,7 @@ jobs:
           # the binary, and release.yml is where that is checked). Do not
           # special-case SQLite out of this measurement: an exclusion would let
           # the next dependency hide in the same slot.
-          ./scripts/binary-size.sh --base "$base" --budget-kb 8192
+          ./scripts/binary-size.sh --base "$base" --fallback-base origin/main --budget-kb 8192
       # The catalog is the only machine-readable coverage truth; COVERAGE.md
       # §A/§B/§C are mapped onto it and §H is generated. A stale catalog or an
       # ungenerated §H fails here (docs/PLUGIN-CATALOG.md).
