@@ -72,7 +72,7 @@ nightly 与 exact 之间重新选择，只需把现状固化成契约。
 `nsh` 在命令缺少运行时组件时会自己下载（`runtime.rs` 的 `add_component` →
 `component::ensure` → `component::add`）。但 `component::add_from` 走
 `self_update::download`，没有重试循环；对照组：action 的 `install.sh` 有
-`--retry 5`。也就是说，「自动补组件」把一次无重试的 100 MB 级下载放在打包步骤里，
+`--retry 5`。也就是说，「自动补组件」把一次无重试的 17.1 MB（`nsh-web.tar.gz` = 17,951,338 B）下载放在打包步骤里，
 正好复现我们想消除的抖动失败。
 
 `components: web` 让组件在**安装步骤内**、由 action 的重试与缓存覆盖：
@@ -84,7 +84,7 @@ nightly 与 exact 之间重新选择，只需把现状固化成契约。
 `ci.yml` 的 `test` job 只跑 `nsh check`（TypeScript 类型检查），实测不需要
 `runtime/web`：把 `~/.nsh` 复制一份、删掉 `runtime/web` 与 `components/web.json` 后
 `nsh check` 仍然通过（`web/.nsh/types` 照常生成）。所以 `ci.yml` 也用 `components: web`
-是**冗余但无害**（多为一次 ~18 MB 的 `nsh-web.tar.gz` 下载，之后由缓存覆盖）；
+是**冗余但无害**（多为一次 17.1 MB 的 `nsh-web.tar.gz` 下载，之后由缓存覆盖）；
 把它写成「打包 web 的 job MUST 声明」而不是「所有 job MUST 声明」，是为了让要求对应
 真实需要，同时允许 #182 的三处统一写法。
 
@@ -120,12 +120,12 @@ release 不是「少一个附件」，而是「二进制不完整」；v0.2.0 �
   （`Download action repository 'native-shell/setup-nsh@v1' (SHA:1c198b1...)`），
   可在事故复盘时对上具体代码；本 change 的 requirements 只约束「用什么装、装哪个版本、
   怎么验」，换 action 实现不需要改 spec。
-- **`components: web` 让缓存键多一维**，第一次跑必然 miss（多一次 ~18 MB 下载）。
+- **`components: web` 让缓存键多一维**，第一次跑必然 miss（多一次 17.1 MB 下载）。
   → 缓解：`cache-hit` 输出现成可观测；#182 的 CI 日志已证明 miss→download→`nsh 0.9.0`
   的完整链路可用。
 - **`ci.yml` 也声明 `components: web` 属冗余**（`nsh check` 不需要它）。
   → 取舍：宁可三处写法统一、少一条「这里为什么不一样」的隐式知识；代价被缓存吸收。
-  若未来在意这 ~18 MB，删 `ci.yml` 的 `components` 不违反本 spec（D2 只强制打包 job）。
+  若未来在意这 17.1 MB，删 `ci.yml` 的 `components` 不违反本 spec（D2 只强制打包 job）。
 - **macOS / Windows leg 未被 CI 覆盖**。CI 只跑 Linux/x86_64；action 的 macOS 与 Windows
   分支（含其 `actions/cache` 行为）要到下一次 `v*` tag 才第一次真跑。
   → 已在 tasks 与报告里标明「未验证」，不得声称已验证。

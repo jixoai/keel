@@ -15,8 +15,9 @@
 - `install.sh` 的下载命令只有 `curl -fsSL`，**没有** `--retry` / `--retry-connrefused` /
   `--connect-timeout`；一次连接被重置（`curl: (35) Recv failure: Connection reset by peer`）
   或 TLS 握手被中断（`SSL_ERROR_SYSCALL`）就整个 step 失败，没有第二次机会。
-- 每个 job 每次都重新下载整个分布（`nsh-linux-x86_64.tar.gz` 约 122 MB、
-  `nsh-macos-arm64.tar.gz` 约 109 MB），没有跨 run 缓存。抖动窗口随下载时长线性放大。
+- 每个 job 每次都重新下载整个分布（`nsh-linux-x86_64.tar.gz` 116.6 MB =
+  122,315,744 B；`nsh-macos-arm64.tar.gz` 103.7 MB = 108,778,230 B），没有跨 run
+  缓存。抖动窗口随下载时长线性放大。
 - 三个 job 各自复制同一段 PATH 维护（`echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"`），
   与 nsh 自己的安装布局耦合，任一处漏写就是「nsh: command not found」。
 
