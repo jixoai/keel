@@ -2,10 +2,10 @@
   "change": "keel-pane-resize",
   "issue": 147,
   "phase": "after",
-  "generatedAt": "2026-12-11T14:01:35.529Z",
+  "generatedAt": "2026-12-11T15:22:43.063Z",
   "dist": "/tmp/keel-pane-resize/after/Keel",
-  "revision": "6a57d0ef",
-  "head": "6a57d0ef1d194d1a6f3cdc2ee61463d242805a7f",
+  "revision": "6129e8ec",
+  "head": "6129e8ecc1f3a24cd0901da131d113df1a043f09",
   "dirty": false,
   "viewports": [
     {
@@ -835,6 +835,23 @@
       "problems": []
     },
     {
+      "label": "chapter rail grip center double click resets to 208",
+      "measured": {
+        "width": 208,
+        "aria": {
+          "label": "调整左侧导航宽度",
+          "now": 208,
+          "min": 168,
+          "max": 320,
+          "testID": "pane-grip-0",
+          "centerCovered": false
+        },
+        "stored": "208"
+      },
+      "problems": [],
+      "shot": "after/reset-left.png"
+    },
+    {
       "label": "the rail opens at its 45% share (drawing equals aria)",
       "measured": {
         "rail": 482,
@@ -866,6 +883,56 @@
       },
       "problems": [],
       "shot": "after/drag-rail.png"
+    },
+    {
+      "label": "session list drag (+40px): the pane width, aria and storage follow",
+      "measured": {
+        "before": 264,
+        "after": 304,
+        "aria": {
+          "label": "调整二级导航宽度",
+          "now": 304,
+          "min": 264,
+          "max": 400,
+          "testID": "pane-grip-0",
+          "centerCovered": false
+        },
+        "stored": "304"
+      },
+      "problems": [],
+      "shot": "after/drag-session.png"
+    },
+    {
+      "label": "a reload restores the session list width (and aria agrees)",
+      "measured": {
+        "width": 304,
+        "aria": {
+          "label": "调整二级导航宽度",
+          "now": 304,
+          "min": 264,
+          "max": 400,
+          "testID": "pane-grip-0",
+          "centerCovered": false
+        }
+      },
+      "problems": []
+    },
+    {
+      "label": "session list grip center double click resets to 264",
+      "measured": {
+        "width": 264,
+        "aria": {
+          "label": "调整二级导航宽度",
+          "now": 264,
+          "min": 264,
+          "max": 400,
+          "testID": "pane-grip-0",
+          "centerCovered": false
+        },
+        "stored": "264"
+      },
+      "problems": [],
+      "shot": "after/reset-session.png"
     },
     {
       "label": "chapter rail ArrowRight",
@@ -1091,8 +1158,8 @@
   "tui": {
     "command": "nsh test --target tui src/screens/conversation.tui.test.tsx",
     "exit": 0,
-    "durationMs": 7624,
-    "summary": "3 tests: 3 passed, 0 failed (7.1s)",
+    "durationMs": 5444,
+    "summary": "3 tests: 3 passed, 0 failed (5.1s)",
     "problems": []
   },
   "pass": true
