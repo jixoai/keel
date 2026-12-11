@@ -200,6 +200,44 @@ jobs:
       - name: plugin catalog
         run: node scripts/plugin-catalog.mjs --check
 
+  web-tests:
+    # Issue #199: the web/TUI suite is the behavior coverage for `web/`, but it
+    # used to run only on developer machines, so a PR could be all green while a
+    # board/chat behavior regressed. This job runs the same FULL suite as the
+    # release baseline (`nsh test --target tui`, 962 tests at the #218 zero
+    # baseline) on every pull request and main push.
+    #
+    # Fail-closed on purpose: no allowed-failure/quarantine list, no retry to
+    # hide a flake, no `continue-on-error`. Native-only cases need a real AppKit
+    # host, so they report as `○ ... skipped` and stay visible in the totals —
+    # they are not deleted and not counted as passes.
+    #
+    # No `needs`: the Go `test`/`test-windows` jobs and this one start in
+    # parallel, and the `image` job keeps depending only on `test`.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+      # Same pin as every other NSH install site (issue #181/#183). A wrong
+      # runtime is a failed PR, not a silently different toolchain.
+      - uses: native-shell/setup-nsh@v1
+        id: nsh
+        with:
+          version: v0.9.0
+      - name: verify the NSH pin
+        run: |
+          set -euo pipefail
+          echo "setup-nsh resolved: ${{ steps.nsh.outputs.nsh-version }}"
+          test "${{ steps.nsh.outputs.version }}" = "0.9.0"
+      - name: full web/TUI suite
+        # The full suite: no path, no --filter. Under --target the files run one
+        # at a time, and `--jobs` does not apply, so this is deterministic.
+        # A failing test exits non-zero and fails the PR.
+        run: |
+          set -euo pipefail
+          cd web
+          nsh test --target tui
+
   test-windows:
     # Compile/unit gate on a native Windows runner. GitHub's Windows runners do
     # not support the Linux PostgreSQL service container, so KEEL_TEST_DSN

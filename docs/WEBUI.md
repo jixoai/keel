@@ -10,7 +10,7 @@ TUI target 里运行（`keel tui`）。它只消费两样东西：`@keel/chat-su
 ```bash
 cd web
 nsh check                                   # 类型检查
-nsh test --target tui                       # 同一份代码在终端宿主上的 5 条行为测试
+nsh test --target tui                       # 同一份代码在 TUI 宿主上跑全量行为测试
 cd ..
 scripts/package-web.sh                      # 静态站点 → web/dist/web/keel/Keel/（含 theme.json）
 ```
@@ -134,6 +134,19 @@ KEEL_AGENT_URL=http://127.0.0.1:13750 nsh test --target macos src/screens/native
   重试面，不回退密码登录、不无限重试，服务恢复后重试可进入。它们是 TUI 用例，用 test
   seam 显式播放 native 启动，不依赖 macOS 宿主。
 
-**CI 不运行这些 native 测试**：`.github/workflows/ci.yml` 只有 `nsh check` 与 Go 测试，
-没有 `nsh test` 步骤（跟踪 issue #199；本轮不改 workflow）。因此 TUI 绿色或 CI 绿色都
-不能当作 native 验收；native 证据必须来自上面 `--target macos` 的原始输出。
+**CI 的 web/TUI 门禁（issue #199 已接线）**：`.github/workflows/ci.yml` 的 `web-tests`
+job 在每个 PR 与 main push 上跑全量 `cd web && nsh test --target tui`。它跑在
+`ubuntu-latest`、`timeout-minutes: 40`，NSH 由 `native-shell/setup-nsh@v1` 固定在
+`v0.9.0`，并断言 action 的 resolved `version` 恰为 `0.9.0`。该 job 与 Go 的 `test` /
+`test-windows` 并行，不是它们的 `needs`；没有 quarantine/allowed-failure 清单、没有
+重试、没有 `continue-on-error`，任何用例失败即红。
+
+全量基线（#218 归零后）是 962 tests / 960 passed / 0 failed / 2 native-only skips。
+两条 skip 就是上面两个 native-only 用例，runner 以 `○ ... skipped` 和 totals 里的
+skipped 展示，属于可见的跳过，不是伪造的通过。TUI 绿色仍不能当作 native 验收；native
+证据必须来自上面 `--target macos` 的原始输出。
+
+运行时预算：单 job 目标 ≤25 分钟。首次 PR run 的实测墙钟与总数记录在
+`openspec/changes/keel-ci-web-tests/evidence/`；若超过 25 分钟，suite 必须拆成 2 个
+deterministic shards，两个分片的测试文件并集必须覆盖全部测试文件（manifest + 本地
+dry run 证明），不得静默丢文件。
