@@ -1178,15 +1178,17 @@ export function newTaskChannelSelectable(path: string, choices: BoardChannelView
   return trimmed !== "" && choices.some((channel) => channel.path === trimmed);
 }
 
-/** Normalize the new-task sheet's channel. A stale value (for example a
- * channel archived since the last sheet) is not kept: use the active channel
- * when it is still selectable, otherwise leave the choice empty for the
- * reader. A selectable value stays as it is; an empty one follows the active
- * channel (the old `active || first` intent) and stays empty when neither is
- * selectable. */
-export function normalizeNewTaskChannel(path: string, active: string, choices: BoardChannelView[]): string {
-  if (path.trim() !== "" && newTaskChannelSelectable(path, choices)) return path.trim();
-  return newTaskChannelSelectable(active, choices) ? active.trim() : "";
+/** Normalize the new-task sheet's channel on every open. The active channel
+ * wins when it is selectable (the old `active || first` default), otherwise
+ * the first selectable channel, otherwise empty. A previous sheet's value is
+ * never preferred over the active channel; it was stale input. `preferred`
+ * is only the explicit path just created by the create-channel flow, and is
+ * kept when the refreshed list already carries it. */
+export function normalizeNewTaskChannel(active: string, choices: BoardChannelView[], preferred = ""): string {
+  const created = preferred.trim();
+  if (created !== "" && newTaskChannelSelectable(created, choices)) return created;
+  if (newTaskChannelSelectable(active, choices)) return active.trim();
+  return choices[0]?.path ?? "";
 }
 
 const PAGE_LIMIT = 50;
@@ -2194,6 +2196,16 @@ class BoardStoreImpl {
       const found = current.some((channel) => channel.path === updated.path);
       return found ? current.map((channel) => (channel.path === updated.path ? updated : channel)) : [...current, updated];
     });
+  }
+
+  /** Keep a just-created channel in the choice list even if the follow-up
+   * public-list read raced the create. The create response proves it exists,
+   * so the new-task sheet can keep the explicit path instead of falling back
+   * to another channel. */
+  rememberChannel(path: string): void {
+    const trimmed = path.trim();
+    if (trimmed === "" || this.channels().some((channel) => channel.path === trimmed)) return;
+    this.channels.update((rows) => [...rows, { path: trimmed, lastIndex: 0, messages: 0, threads: 0 }]);
   }
 
   /** Create a channel (POST /v1/board/channels). The creator becomes its owner,

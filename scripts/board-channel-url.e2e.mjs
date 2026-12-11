@@ -165,12 +165,13 @@ for (;;) {
 let browser;
 const transcript = { base, generatedAt: new Date().toISOString(), runs: {}, archived: {} };
 try {
-  for (const path of ["frontdesk", "work", "work/production", "ops"]) {
+  for (const path of ["frontdesk", "work", "work/production", "tmp3", "ops"]) {
     await request("POST", "/v1/board/channels", { path });
   }
   await request("POST", "/v1/board/tasks", { channel: "work", text: "工作台待办", labels: {}, for: null });
   await request("POST", "/v1/board/tasks", { channel: "work/production", text: "制作排期：周三拍摄", labels: {}, for: null });
   await request("POST", "/v1/board/tasks", { channel: "ops", text: "运营归档旧单", labels: {}, for: null });
+  await request("POST", "/v1/board/channels/manage", { path: "work", displayName: "工作台" });
   await request("POST", "/v1/board/channels/manage", { path: "work/production", displayName: "制作部" });
   await request("POST", "/v1/board/channels/manage", { path: "ops", displayName: "运营归档", archived: true });
 
@@ -311,40 +312,80 @@ try {
     activeArchivedHref: archivedState.href,
   };
 
-  // 4. Stale archived channel from the queue empty state (residual P2):
-  // active channel ops is archived, the queue has no completed task, and the
-  // empty state's 新建任务 used to open the sheet with the stale ops value
-  // hidden behind the placeholder. The submit must stay disabled instead of
-  // creating a task in the archived channel.
-  await page.goto(`${base}/board?channel=ops&state=completed`, { waitUntil: "domcontentloaded" });
-  await wait("board-page");
+  // 4. Header default: the previous sheet value must not outrank the active
+  // channel. Open once on work (sheet value becomes work), switch active to
+  // work/production, reopen from the header: the field must be 制作部.
+  await openBoard("?channel=work");
+  await page.locator(tid("board-new-task")).click();
+  await wait("board-new-task-text");
+  await page.getByText("取消", { exact: true }).last().click();
+  await page.locator(tid("board-new-task-text")).waitFor({ state: "hidden", timeout: 15_000 });
+  await page.locator(tid("board-channel-select")).click();
+  await clickText("制作部");
+  await page.waitForTimeout(500);
+  await page.locator(tid("board-new-task")).click();
+  await wait("board-new-task-text");
+  const headerDefaultField = await page.locator(tid("board-new-task-channel")).innerText();
+  assert.ok(headerDefaultField.includes("制作部"), `header default: expected 制作部, got ${headerDefaultField}`);
+  assert.ok(!headerDefaultField.includes("工作台"), "header default: previous work must not win");
+  await page.getByText("取消", { exact: true }).last().click();
+  await page.locator(tid("board-new-task-text")).waitFor({ state: "hidden", timeout: 15_000 });
+  transcript.headerDefault = {
+    active: "work/production",
+    previous: "work",
+    field: headerDefaultField,
+  };
+
+  // 5. Stale archived channel from the queue empty state: make tmp3 the
+  // previous sheet value, archive it, switch active to work, then open 新建任务
+  // from the empty state. The field must be 工作台 (work) and the submit must
+  // create in work, never tmp3.
+  await page.locator(tid("board-channel-select")).click();
+  await clickText("tmp3");
+  await page.waitForTimeout(500);
+  await page.locator(tid("board-new-task")).click();
+  await wait("board-new-task-text");
+  await page.getByText("取消", { exact: true }).last().click();
+  await page.locator(tid("board-new-task-text")).waitFor({ state: "hidden", timeout: 15_000 });
+
+  await page.locator(tid("board-channel-manage")).click();
+  await wait("board-channel-manage-row-tmp3");
+  await page.locator(tid("board-channel-archive-tmp3")).click();
+  await page.locator(tid("board-channel-manage-row-tmp3")).locator("text=已归档").waitFor({ state: "visible", timeout: 30_000 });
+  await page.getByText("关闭", { exact: true }).last().click();
+  await page.locator(tid("board-channel-manage-row-tmp3")).waitFor({ state: "hidden", timeout: 15_000 });
+
+  await page.locator(tid("board-channel-select")).click();
+  await clickText("工作台");
+  await page.waitForTimeout(500);
+  await page.locator(tid("board-state-tab-completed")).click();
   await page.locator(tid("board-queue-empty-filtered")).waitFor({ state: "visible", timeout: 30_000 });
   await page.locator(tid("board-queue-empty-new-task")).click();
   await wait("board-new-task-text");
+  const staleField = await page.locator(tid("board-new-task-channel")).innerText();
+  assert.ok(staleField.includes("工作台"), `stale archive: expected 工作台, got ${staleField}`);
+  assert.ok(!staleField.includes("tmp3"), "stale archive: tmp3 must not be in the field");
   await page.locator(tid("board-new-task-text")).click();
-  await page.keyboard.type("不应创建到归档频道");
-  const beforeSubmit = await snapshot();
-  // NSH renders a disabled Button with aria-disabled; Playwright refuses to
-  // click it, which is the gate we want (no submission path at all).
-  const submitDisabled = (await page.locator(tid("board-new-task-submit")).getAttribute("aria-disabled")) === "true";
-  assert.ok(submitDisabled, "archived stale channel: 创建任务 must be disabled");
-  await page.waitForTimeout(300);
-  const sheetStillOpen = await page.locator(tid("board-new-task-text")).isVisible();
-  const taskPageOpen = await page.locator(tid("board-task-page")).isVisible();
-  const rowCountAfter = await page.locator('[data-testid^="board-row-"]').count();
-  const afterSubmit = await snapshot();
-  assert.ok(sheetStillOpen, "archived stale channel: the sheet must stay open (submit disabled)");
-  assert.ok(!taskPageOpen, "archived stale channel: no task page may open");
-  assert.equal(rowCountAfter, 0, "archived stale channel: no task row created");
-  transcript.residual = {
+  await page.keyboard.type("归档残留回归任务");
+  const staleSubmitDisabled = (await page.locator(tid("board-new-task-submit")).getAttribute("aria-disabled")) === "true";
+  assert.equal(staleSubmitDisabled, false, "stale archive: a valid work channel keeps submit enabled");
+  await page.locator(tid("board-new-task-submit")).click();
+  await page.locator(tid("board-task-page")).waitFor({ state: "visible", timeout: 30_000 });
+  const taskBody = await page.locator(tid("board-task-page")).innerText();
+  assert.ok(taskBody.includes("归档残留回归任务"), "stale archive: the task was created");
+  assert.ok(taskBody.includes("work"), "stale archive: the task landed in work");
+  assert.ok(!taskBody.includes("tmp3"), "stale archive: the task never landed in tmp3");
+  transcript.staleArchive = {
+    active: "work",
+    previous: "tmp3",
+    archivedBeforeOpen: true,
     emptyState: "board-queue-empty-filtered",
-    channelPlaceholderShown: beforeSubmit.body.includes("选择频道"),
-    submitDisabled,
-    sheetStillOpen,
-    taskPageOpen,
-    rowCountAfter,
-    href: afterSubmit.href,
-    draftStillInSheet: afterSubmit.body.includes("不应创建到归档频道"),
+    field: staleField,
+    submitDisabled: staleSubmitDisabled,
+    taskCreated: taskBody.includes("归档残留回归任务"),
+    taskLandedInWork: taskBody.includes("work"),
+    taskLandedInTmp3: taskBody.includes("tmp3"),
+    href: await page.evaluate(() => location.href),
   };
   await page.close();
 
@@ -366,7 +407,8 @@ ${["header", "sheet"]
 </table>
 <h2>After reload</h2><pre>${JSON.stringify({ header: transcript.runs.header.reload.href, sheet: transcript.runs.sheet.reload.href }, null, 2)}</pre>
 <h2>Archived channels</h2><pre>${JSON.stringify(transcript.archived, null, 2)}</pre>
-<h2>Stale archived channel from the empty state</h2><pre>${JSON.stringify(transcript.residual, null, 2)}</pre>
+<h2>Header default vs previous value</h2><pre>${JSON.stringify(transcript.headerDefault, null, 2)}</pre>
+<h2>Stale archived channel from the empty state</h2><pre>${JSON.stringify(transcript.staleArchive, null, 2)}</pre>
 <h2>Full transcript</h2><pre>${JSON.stringify(transcript, null, 2)}</pre>
 `,
   );

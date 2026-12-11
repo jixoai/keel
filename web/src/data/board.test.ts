@@ -779,7 +779,7 @@ test("board store：watcher 开关失败时回滚到原值", async () => {
   }
 });
 
-test("board store：已归档频道的残留值不会成为新建任务频道 (issue #187 residual P2)", () => {
+test("board store：新建任务频道默认取活跃频道，而不是上次的残留值 (issue #187 residual P2)", () => {
   const channel = (path: string, archived = false): BoardChannelView => ({
     path,
     lastIndex: 0,
@@ -787,18 +787,19 @@ test("board store：已归档频道的残留值不会成为新建任务频道 (i
     threads: 0,
     archived,
   });
-  // channelChoices() excludes archived rows, so the archived tmp2 is absent.
-  const choices = [channel("work")];
-  // The repro: tmp2 was selected before archiving; the active filter is tmp2.
-  expect(normalizeNewTaskChannel("tmp2", "tmp2", choices)).toBe("");
-  // A valid active channel wins over the stale value.
-  expect(normalizeNewTaskChannel("tmp2", "work", choices)).toBe("work");
-  // A still-selectable current value is kept; an empty one follows a valid
-  // active channel and stays empty when the active channel is not selectable.
-  expect(normalizeNewTaskChannel("work", "", choices)).toBe("work");
-  expect(normalizeNewTaskChannel("", "work", choices)).toBe("work");
-  expect(normalizeNewTaskChannel("", "", choices)).toBe("");
-  // Submit gate: archived and empty are not submittable; a live path is.
+  // channelChoices() excludes archived rows, so an archived tmp2 is absent.
+  const choices = [channel("work"), channel("work/production"), channel("tmp3")];
+  // The active channel wins; a previous sheet's value is not an input here.
+  expect(normalizeNewTaskChannel("work/production", choices)).toBe("work/production");
+  expect(normalizeNewTaskChannel("work", choices)).toBe("work");
+  // 全部频道 (empty active) falls back to the first selectable channel.
+  expect(normalizeNewTaskChannel("", choices)).toBe("work");
+  // An archived/absent active channel also falls back to the first channel.
+  expect(normalizeNewTaskChannel("tmp2", choices)).toBe("work");
+  expect(normalizeNewTaskChannel("", [])).toBe("");
+  // The explicit path just created is the one exception, kept when present.
+  expect(normalizeNewTaskChannel("work", choices, "tmp3")).toBe("tmp3");
+  // Submit gate: archived/absent and empty are not submittable; a live path is.
   expect(newTaskChannelSelectable("tmp2", choices)).toBe(false);
   expect(newTaskChannelSelectable("", choices)).toBe(false);
   expect(newTaskChannelSelectable("work", choices)).toBe(true);

@@ -73,8 +73,11 @@
       script browser paths are discovered from the home directory with env
       overrides; opening 管理频道 reuses the preloaded admin list.
 - [x] 5.10 Residual P2 (final review): every new-task entry point normalizes
-      `newTaskChannel` against `channelChoices()`, and `valid` requires the
-      selected path to be selectable; a stale archived value can no longer be
-      submitted from the queue empty state. Tests: data normalization/gate
-      cases, TUI invalid/valid empty-state flows, and the real-browser
-      `board-queue-empty-new-task` case (disabled submit, no task row).
+      `newTaskChannel` to the active channel when selectable, else the first
+      selectable channel, else ""; a previous sheet value never outranks the
+      active channel, and `valid` requires a selectable path. The create-channel
+      flow keeps its explicit path via `rememberChannel`. Tests: data
+      normalization/gate cases, TUI empty-state fallback/valid flows, and the
+      real-browser header-default (previous work, active work/production →
+      制作部) and stale-archive (previous tmp3, archived, active work → 工作台;
+      task lands in work) probes.

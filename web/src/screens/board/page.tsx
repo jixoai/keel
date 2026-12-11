@@ -88,20 +88,20 @@ import {
 
 // ---- route helpers --------------------------------------------------------
 
-/** Normalize the new-task sheet's channel on every opening: a value that is
- * no longer selectable (for example a channel archived since the last sheet)
- * must not stay hidden behind the Select's placeholder and be submitted
- * anyway (review residual P2). */
-function normalizeNewTaskChannelChoice(): void {
+/** Normalize the new-task sheet's channel on every opening. The active
+ * channel (or, when it is 全部频道, the first selectable channel) is the
+ * default; a previous sheet's value is stale input and is not preferred over
+ * it. `preferred` is only the explicit channel just created. */
+function normalizeNewTaskChannelChoice(preferred = ""): void {
   newTaskChannel.set(
-    normalizeNewTaskChannel(newTaskChannel(), boardStore.activeChannel(), boardStore.channelChoices()),
+    normalizeNewTaskChannel(boardStore.activeChannel(), boardStore.channelChoices(), preferred),
   );
 }
 
 /** Open the new-task sheet from any entry point (header, queue empty state,
  * channel creation): the channel is normalized before it is shown. */
-function openNewTaskSheet(): void {
-  normalizeNewTaskChannelChoice();
+function openNewTaskSheet(preferred = ""): void {
+  normalizeNewTaskChannelChoice(preferred);
   newTaskOpen.set(true);
 }
 
@@ -659,7 +659,10 @@ function ChannelSheet() {
       newTaskClaim.set(false);
       newTaskLease.set(900);
       newTaskNeeds.set([]);
-      openNewTaskSheet();
+      // The create answer proves the channel exists even if the follow-up
+      // public-list read came back without it; keep the explicit path.
+      boardStore.rememberChannel(path);
+      openNewTaskSheet(path);
     });
   };
   return (
