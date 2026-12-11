@@ -63,17 +63,24 @@
       `Cache not found for input keys: setup-nsh-linux-x86_64@v0.9.0@base`、
       `Downloading https://github.com/longbridge/nsh/releases/download/v0.9.0/nsh-linux-x86_64.tar.gz`、
       `nsh 0.9.0 (24aaed6)`，随后 `nsh check` 与 `kit hygiene lint` 全绿。
-      验证：`gh run view 48740792010 --log`，摘录归档到 `evidence/ci-pr182.txt`。
+      验证：`gh run view 48740792010 --log`，摘录归档到 `evidence/ci-pr182-test-job.txt`。
 - [x] 4.2 该 run 的 job 结论：`citations` / `test` / `test-windows` / `image` 全 success，
       `chaos-nightly` skipped。验证：`gh run view 48740792010 --json jobs`。
 - [x] 4.3 v0.15.0 release 已发布（说明当前 release 链路健康，可作为「改 CI 后仍需一次
       真 tag 才能证明 release leg」的对照）：`gh release view v0.15.0`，2026-12-11T08:26:29Z，
       7 个资产（5 个平台 tar/zip + `keel-web-0.15.0.zip` + `SHA256SUMS.txt`）。
-- [x] 4.4 本分支 `workflow_dispatch` 真跑：见 `evidence/CI-DISPATCH.md`（本节在 CI 完成后补齐）。
+- [x] 4.4 本分支（**无 workflow 改动**）的 `workflow_dispatch` 真跑作用有限，须如实标注：
+      它跑的是 main 上**未改**的 `ci.yml`，即旧 `curl | sh` 路径，因此**不是** setup-nsh 的证据；
+      它证明的是「本 change 是纯文档改动，既有 CI 仍绿、不破坏任何门」。真实 setup-nsh 运行
+      证据只有 4.1/4.2 的 #182 与第 3 节的本地演练。
 - [ ] 4.5 `release.yml` 的 `native-macos` / `web-client` leg 尚未真跑（只能由 `v*` tag 触发，
       dispatch 也会真发布）。**明确记为未验证**，不得声称已验证。
 - [ ] 4.6 macOS / Windows runner 上的 action 分支未验证（CI 只覆盖 linux-x86_64）。
       **明确记为未验证**。
+- [ ] 4.7 **setup-nsh 在 self-hosted runner 上的真实稳定性未验证**：原始动机是 self-hosted
+      上的下载/SSL/代理抖动，但 #182 与本 change 的 CI 都跑在 GitHub hosted runner
+      （`runs-on: ubuntu-latest`）。改后的抖动是否消除，只在真实 self-hosted 池上才能证明。
+      **不得据此声称「已解决 self-hosted 抖动」。**
 
 ## 5. 残余风险（移交跟踪，本 change 不修）
 
