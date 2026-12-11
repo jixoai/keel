@@ -93,9 +93,11 @@ type RunSurface struct {
 }
 
 // withSurfaceMediaSelection stamps the attempt's media choice on the tool
-// execution context. A zero selection leaves the context unchanged: the media
-// tools then use the tenant family default. The helper lives here (not in the
-// runner) so the runner's hot path stays a single expression.
+// execution context. It always writes, including a zero selection: zero is the
+// "this attempt chose no media model" fact that clears any parent context's
+// selection, and the media tools then use the tenant family default. The helper
+// lives here (not in the runner) so the runner's hot path stays a single
+// expression.
 func withSurfaceMediaSelection(ctx context.Context, surface RunSurface) context.Context {
 	return agentcore.WithMediaSelection(ctx, surface.Media)
 }

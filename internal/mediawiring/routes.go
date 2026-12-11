@@ -12,10 +12,10 @@ package mediawiring
 // Each family keeps a map of every declared family model, including disabled
 // and incomplete ones, so a Bot reference gets a precise failure (disabled,
 // wrong family, provider not executable) instead of being reported as "not
-// found". Targets store the provider/model metadata only: the credential is
-// resolved and the wire client constructed when the route is actually used, so
-// Build (and a host republish) never touches the secret store and a settings
-// write that rotates a credential applies to the next call.
+// found". Targets store the provider/model metadata only: for image/video the
+// credential is resolved and the wire client constructed when the route is
+// actually used, so building this route map (and a host republish) never touches
+// the secret store; TTS/STT/decision keep their existing Build-time preflight.
 //
 // The default route keeps the pre-media behaviour: the tenant's selection (or
 // first enabled family model) is what a run without a Bot choice uses, and a

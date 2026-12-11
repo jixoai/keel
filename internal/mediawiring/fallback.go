@@ -65,7 +65,7 @@ func failClosedMediaReason(family string, reference agentcore.MediaModelRef) str
 			family)
 	}
 	return fmt.Sprintf(
-		"bot media.%s: the selected model %s/%s is not available in this deployment's model catalog; the host did not wire a %s route",
+		"bot media.%s: the selected model %s/%s is not available in this deployment's model catalog; the host has no %s route",
 		family, reference.ProviderID, reference.ModelID, family)
 }
 

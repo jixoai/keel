@@ -746,7 +746,7 @@
       "161": "d10b36aa74a59bcf4a88185837f658afaf3646eff2bb16c3928d0e9335e945d2",
       "254": "4b60d8b6399ba25ec23ca7ba8e857d415e695b769dcacbc7d1cf14bd70ddeca4",
       "356": "982a8ae0624802b10c3efaf81febc101e409b42c04bf45c36a44c2de7af8b8d6",
-      "1184": "91eed2c742cf8dacade79c4fc5804e7037269f6d69a6fdafacae58d7c6680634"
+      "1185": "91eed2c742cf8dacade79c4fc5804e7037269f6d69a6fdafacae58d7c6680634"
     },
     "internal/servicehost/models.go": {
       "575": "7f829e92a715bb0d8766d2ff29ebdaa6615ba0a975d1d64cc84b8813d41ae3f5"
@@ -909,7 +909,7 @@
       "internal/loadout/loadout.go:83",
       "internal/servicegraph/descriptor.go:26",
       "internal/servicegraph/lifecycle.go:49",
-      "internal/servicehost/host.go:1184",
+      "internal/servicehost/host.go:1185",
       "internal/store/schema.sql:52",
       "internal/store/schema.sql:207"
     ],
@@ -1730,7 +1730,7 @@
       "internal/loadout/loadout.go:83",
       "internal/servicegraph/descriptor.go:26",
       "internal/servicegraph/lifecycle.go:49",
-      "internal/servicehost/host.go:1184",
+      "internal/servicehost/host.go:1185",
       "internal/store/schema.sql:52",
       "internal/store/schema.sql:207"
     ],

@@ -216,3 +216,81 @@ func TestToolsForRunDoesNotDuplicateTeamDelegationPrimitive(t *testing.T) {
 		t.Fatal("the team delegation primitive is missing")
 	}
 }
+
+// TestFailClosedMediaToolFillsAHostBuildWithoutExecutableFamily closes the
+// disabled-only and demo-only cases through the runner: Build leaves the family
+// unwired (pre-PR2), and a Bot selection still gets the typed config tool.
+func TestFailClosedMediaToolFillsAHostBuildWithoutExecutableFamily(t *testing.T) {
+	tests := []struct {
+		name      string
+		models    string
+		selection agentcore.MediaSelection
+	}{
+		{
+			name: "disabled-only family",
+			models: `{
+			  "providers": [
+			    {"id": "img-off", "type": "image",
+			     "api": {"type": "openai-chat-completions", "baseUrl": "https://img.example.invalid/v1"},
+			     "access": {"type": "api-key", "env": "IMG_OFF_KEY"},
+			     "modelIds": ["img-off-1"]}
+			  ],
+			  "modelRules": [{"match": "img-off-1", "config": {"enabled": false}}]
+			}`,
+			selection: agentcore.MediaSelection{Image: agentcore.MediaModelRef{ProviderID: "img-off", ModelID: "img-off-1"}},
+		},
+		{
+			name: "demo-only family",
+			models: `{
+			  "providers": [
+			    {"id": "demo-img", "type": "image",
+			     "api": {"type": "demo"},
+			     "access": {"type": "none"},
+			     "modelIds": ["demo-img-1"]}
+			  ]
+			}`,
+			selection: agentcore.MediaSelection{Image: agentcore.MediaModelRef{ProviderID: "demo-img", ModelID: "demo-img-1"}},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			built := mediawiring.Build(mediawiring.Options{Models: json.RawMessage(test.models)})
+			if tool := findToolNamed(built.Tools, "image_generate"); tool != nil {
+				t.Fatalf("the host must not wire image_generate: %+v", built.Families)
+			}
+			r := &Runner{Logger: discardLog(), MediaFallbacks: mediawiring.FailClosedMediaTools}
+			registry, err := r.toolsForRun(RunSurface{
+				AgentID: "bot_media",
+				ToolIDs: map[string]bool{"image_generate": true},
+				Media:   test.selection,
+			}, "session-unwired-family")
+			if err != nil {
+				t.Fatalf("toolsForRun: %v", err)
+			}
+			image, ok := registry.Get("image_generate")
+			if !ok {
+				t.Fatal("the attempt surface lost image_generate")
+			}
+			fallbackFailure(t, image)
+		})
+	}
+}
+
+func TestToolsForRunWithoutBindingKeepsTheHostRegistry(t *testing.T) {
+	host := agenttool.NewToolRegistry()
+	if err := host.Register(staticTool{name: "echo"}); err != nil {
+		t.Fatal(err)
+	}
+	r := &Runner{Logger: discardLog(), MediaFallbacks: mediawiring.FailClosedMediaTools, Tools: host}
+	registry, err := r.toolsForRun(RunSurface{
+		Media: agentcore.MediaSelection{
+			Image: agentcore.MediaModelRef{ProviderID: "ghost", ModelID: "ghost-1"},
+		},
+	}, "session-no-binding")
+	if err != nil {
+		t.Fatalf("toolsForRun: %v", err)
+	}
+	if registry != host {
+		t.Fatal("a run without a binding must keep the host registry, not filter it")
+	}
+}

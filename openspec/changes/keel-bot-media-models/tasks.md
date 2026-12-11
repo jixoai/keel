@@ -212,8 +212,8 @@
 
 - [x] 2.1 `internal/agentcore`：`MediaSelection{Image, Video MediaModelRef}`（plain
       `providerId + modelId`，由 servicehost 从 `botteam.ModelRef` 投影；kernel 不可依赖
-      `botteam`）+ `WithMediaSelection`/`MediaSelectionFromContext`；零值不写入 context
-      （= family 默认）。
+      `botteam`）+ `WithMediaSelection`/`MediaSelectionFromContext`；每次 attempt 都写入
+      （含零值），零值 = family 默认并清除父 context 继承。
 - [x] 2.2 运行时注入链：`servicehost.loadBot` 解码 `BotRecord.MediaModels`（半引用/失效引用
       原样携带，不重新校验）；`bindingResolver.ResolveBinding` 投影到
       `agent.RunSurface.Media`；runner 把 selection 写到 attempt 的 tool context。
@@ -293,3 +293,22 @@
   `TestSurfaceMediaSelectionClearsParentContext`。
 - P3：`tool.result.model` 断言加入默认/override 路由测试；provider 存活但模型被删、
   absent-family、no-selection 均有测试。
+
+### PR2 delta 复核（2026-12-12）
+
+- P2-1：生产接缝有测试。新增 servicehost 集成测试
+  `TestRuntimeWiresMediaFallbacksForABoundBotSelection`：带 Bindings reader 启动
+  runtime，取 pi-loop 的 runner，断言 `MediaFallbacks != nil`，并调用 fallback
+  得到 typed config、provider 请求 0。已做 mutation（把
+  `runner.MediaFallbacks = mediawiring.FailClosedMediaTools` 替换为
+  `_ = mediawiring.FailClosedMediaTools`）确认测试变红后恢复。
+- P2-2：wrong-family 文案/spec 对齐。spec 的 wrong-family 场景限定为「host 已接线
+  该 family」；host 完全未接线时 fallback 只承诺 not available + config + 0 请求，
+  不承诺指出原 family。`fallback.go` 的 “a image route” 改为 “no image route”。
+- P3：`internal/agent/binding.go` 的 zero-selection 注释、`tasks.md` 2.1 的
+  “零值不写入 context”统一改为「每次 attempt 写入（含零值）」；`host.go` /
+  `routes.go` 的 Build 不访问 secret store 限定为 image/video
+  （TTS/STT/decision 保持既有 Build 期 preflight）。
+- P3：disabled-only / demo-only 走 runner 的用例落库：
+  `TestFailClosedMediaToolFillsAHostBuildWithoutExecutableFamily`；
+  可选 invariant `TestToolsForRunWithoutBindingKeepsTheHostRegistry` 一并加入。

@@ -59,7 +59,8 @@ MUST NOT 发起任何 provider 请求，MUST NOT 回退到 tenant family 默认�
 - **THEN** 返回 `error_type: "config"`，wire 请求数为 0，不静默换模型
 
 #### Scenario: wrong family
-- **GIVEN** Bot 的 `media.image` 指向一个 `providerType: video` 的模型
+- **GIVEN** host 已接线 image family（存在 image route map），且 Bot 的 `media.image`
+  指向一个 `providerType: video` 的模型
 - **WHEN** 调用图片生成工具
 - **THEN** 返回 `error_type: "config"`，错误指出该模型属于 video，wire 请求数为 0
 

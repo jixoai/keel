@@ -985,9 +985,10 @@ func (r *Runtime) refreshAssembly() error {
 	extra = append(extra, r.cfg.Product.ExtraTools...)
 	// Media tools are generation configuration, not a static product tool: the
 	// assembly built them from the current tenant document, and a republish must
-	// rebuild them from the same document instead of dropping them. The builder
-	// records route metadata only (no credential resolution, no network IO), so
-	// calling it on a republish is safe.
+	// rebuild them from the same document instead of dropping them. For image and
+	// video, the builder records route metadata only (no credential resolution,
+	// no network IO); TTS/STT/decision keep their pre-existing Build-time
+	// credential/config preflight. Calling the builder on a republish is safe.
 	if r.cfg.Product.MediaTools != nil {
 		mediaTools, err := r.cfg.Product.MediaTools(r.tenantConfig())
 		if err != nil {
