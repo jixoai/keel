@@ -23,18 +23,18 @@ database converges instead of being recreated (`internal/store/schema.sql:703`).
 
 - The application does not connect as the table owner: it `SET ROLE`s into a dedicated
   non-owner role (`keel_app`, created `NOLOGIN NOSUPERUSER NOBYPASSRLS`), because owners and
-  superusers bypass RLS (`internal/store/rls.go:46`, `internal/store/rls.go:262`).
+  superusers bypass RLS (`internal/store/rls.go:46`, `internal/store/rls.go:265`).
 - Every tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` and one `tenant_isolation` policy
   whose `USING`/`WITH CHECK` compare `tenant_id` with `current_setting('app.tenant_id', true)`.
   The missing-ok form makes an unset setting NULL, so a forgotten predicate returns **zero rows**
   rather than another tenant's data, and the operator path opts out explicitly with
-  `app.bypass_rls = 'on'` (`internal/store/rls.go:295`).
-- The protected table list is explicit in one place (`internal/store/rls.go:57`). `plugins` is
+  `app.bypass_rls = 'on'` (`internal/store/rls.go:298`).
+- The protected table list is explicit in one place (`internal/store/rls.go:66`). `plugins` is
   excluded on purpose: plugin enablement is a process fact, not a tenant fact, and the tenant role
   gets no grant on it at all (`internal/store/rls.go:54`).
 - The migration is idempotent, serialised by an advisory lock and retried on concurrent-catalog
   errors; a cluster that cannot create the role fails loudly instead of leaving `FORCE` RLS with no
-  role to serve (`internal/store/rls.go:123`).
+  role to serve (`internal/store/rls.go:126`).
 - `disable_rls = true` on a `postgres` mount is the explicit escape hatch for a managed cluster
   that forbids `CREATE ROLE`; it is never inferred. The legacy `KEEL_RLS=off` input is gone.
 

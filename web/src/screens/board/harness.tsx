@@ -259,6 +259,23 @@ function transport(): BoardApi {
     };
     return base;
   }
+  if (name === "channel-meta") {
+    // A fresh board load where the manager metadata already carries an alias
+    // and an archived channel: the switcher must use both without opening the
+    // management sheet (issue #187 review P1-A).
+    const admin = base.boardChannelAdmin.bind(base);
+    base.boardChannelAdmin = async () => {
+      const page = await admin();
+      return {
+        channels: page.channels.map((channel) => {
+          if (channel.path === "work") return { ...channel, displayName: "前台" };
+          if (channel.path === "ops") return { ...channel, displayName: "运营归档", archived: true, archivedAt: new Date().toISOString() };
+          return channel;
+        }),
+      };
+    };
+    return base;
+  }
   if (name === "channel-manage-empty") {
     base.boardChannelAdmin = async () => ({ channels: [] });
     return base;
@@ -271,6 +288,12 @@ function transport(): BoardApi {
   if (name === "channel-manage-error") {
     base.boardChannelAdmin = async () => {
       throw failure(500, "频道管理不可用", "internal", "req-channel-1");
+    };
+    return base;
+  }
+  if (name === "channel-manage-rename-error") {
+    base.boardUpdateChannel = async () => {
+      throw failure(500, "改名没有保存", "internal", "req-rename-1");
     };
     return base;
   }
@@ -299,7 +322,7 @@ function Harness() {
     store.auth.set("ok");
     boardStore.reset();
     const taskId = typeof params.task === "string" ? params.task : null;
-    const search = typeof params.search === "string" ? params.search : "";
+    const search = scenario() === "channel-meta" ? "channel=work" : typeof params.search === "string" ? params.search : "";
     if (scenario() === "sync-reader") store.openBoard("sync");
     else if (scenario().startsWith("sync-")) store.openBoard("sync");
     else if (scenario().startsWith("automation-")) store.openBoard("automation");
@@ -309,8 +332,10 @@ function Harness() {
     if (scenario().startsWith("channel-manage")) {
       // The board page's route effect resets the sheets after the first route
       // change; open after that pass so the scenario lands on the sheet.
-      setTimeout(() => {
-        void boardStore.loadChannelAdmin();
+      setTimeout(async () => {
+        // The page's route effect preloads; wait for it before opening the
+        // sheet so the test starts from the face a user sees after load.
+        await boardStore.ensureChannelAdmin();
         channelManageOpen.set(true);
       }, 50);
     }

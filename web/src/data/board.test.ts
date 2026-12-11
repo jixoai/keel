@@ -531,6 +531,9 @@ test("board store：频道管理加载、切换、改名、归档与所有者 (i
     await boardStore.setActiveChannel("work/production");
     expect(boardStore.activeChannel()).toBe("work/production");
     expect(boardStore.query().channel).toBe("work/production");
+    // The route search is the single navigation truth: the URL now carries the
+    // channel and a reload restores it (review P1-B).
+    expect(store.routeSearch()).toContain("channel=work%2Fproduction");
 
     expect(await boardStore.updateChannel({ path: "work", displayName: "工作台" })).toBe(true);
     expect(boardStore.channelLabel("work")).toBe("工作台");
@@ -538,10 +541,20 @@ test("board store：频道管理加载、切换、改名、归档与所有者 (i
     expect(boardStore.channelAdmin().find((channel) => channel.path === "work")?.archived).toBe(true);
     expect(await boardStore.updateChannel({ path: "work", archived: false })).toBe(true);
 
-    const ownerId = boardStore.actors()[0]?.id.replace(/^account:/, "").split("+")[0] ?? "";
-    if (ownerId) {
-      expect(await boardStore.updateChannelOwner("work", ownerId, "add")).toBe(true);
-    }
+    // Add an account that is not already an owner and prove the count grows
+    // (review P2.4: the old test always re-added the existing owner).
+    const before = boardStore.channelAdmin().find((channel) => channel.path === "work");
+    const existing = new Set((before?.owners ?? []).map((owner) => owner.accountId));
+    const candidate = boardStore
+      .actors()
+      .map((actor) => actor.id.replace(/^account:/, "").split("+")[0])
+      .find((id) => id && !existing.has(id));
+    expect(candidate).toBeDefined();
+    expect(await boardStore.updateChannelOwner("work", candidate!, "add")).toBe(true);
+    const after = boardStore.channelAdmin().find((channel) => channel.path === "work");
+    expect(after?.owners.length).toBe(existing.size + 1);
+    expect(await boardStore.updateChannelOwner("work", candidate!, "remove")).toBe(true);
+    expect(boardStore.channelAdmin().find((channel) => channel.path === "work")?.owners.length).toBe(existing.size);
   } finally {
     boardStore.reset();
     store.setBoardTransport(null);

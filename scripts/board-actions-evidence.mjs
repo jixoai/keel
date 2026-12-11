@@ -136,101 +136,205 @@ tenants = "./data/tenants"
 `,
 );
 
+const request = async (method, path, body) => {
+  const response = await fetch(`${base}${path}`, {
+    method,
+    headers: body ? { "content-type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await response.text();
+  if (!response.ok) throw new Error(`${method} ${path} = ${response.status}: ${text}`);
+  return text ? JSON.parse(text) : {};
+};
+
 let server = await startServer(join(work, "after/Keel"), "after");
+let secondOwner;
 try {
-  const channel = await fetch(`${base}/v1/board/channels`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ path: "frontdesk" }),
+  for (const path of ["frontdesk", "lobby", "ops"]) {
+    await request("POST", "/v1/board/channels", { path });
+  }
+  await request("POST", "/v1/board/tasks", {
+    channel: "lobby", text: "整理今天的客房清洁清单", labels: {}, for: null,
   });
-  if (!channel.ok) throw new Error(`create channel: ${channel.status} ${await channel.text()}`);
-  const task = await fetch(`${base}/v1/board/tasks`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ channel: "frontdesk", text: "整理今天的客房清洁清单", labels: {}, for: null }),
+  await request("POST", "/v1/board/tasks", {
+    channel: "frontdesk", text: "准备明天的交接班", labels: {}, for: null,
   });
-  if (!task.ok) throw new Error(`create task: ${task.status} ${await task.text()}`);
-  writeFileSync(join(evidence, "seed.json"), JSON.stringify({ channel: "frontdesk", task: await task.json() }, null, 2));
+  // Seed the metadata a fresh load must honor without opening 管理频道: an
+  // alias on the active channel and an archived channel that must not appear.
+  await request("POST", "/v1/board/channels/manage", { path: "lobby", displayName: "大堂" });
+  await request("POST", "/v1/board/channels/manage", { path: "ops", displayName: "运营归档", archived: true });
+  const account = await request("POST", "/v1/accounts", {
+    username: "frontdesk-owner", displayName: "前台主管", kind: "service",
+  });
+  secondOwner = account.account?.accountId;
+  if (!secondOwner) throw new Error(`second account has no accountId: ${JSON.stringify(account)}`);
+  writeFileSync(join(evidence, "seed.json"), JSON.stringify({
+    channels: ["frontdesk", "lobby", "ops"], aliases: { lobby: "大堂", ops: "运营归档" }, secondOwner,
+  }, null, 2));
 } catch (error) {
   await stopServer(server, "after");
   throw error;
 }
 
-// 3. Browser capture.
+// 3. Browser capture. The after run performs real mutations; the before run
+// uses the same seeded data but the old UI cannot manage channels.
 const playwright = await import(pathToFileURL(playwrightModule).href);
 const browser = await playwright.chromium.launch({ executablePath: chromiumExecutable, headless: true });
-async function capture(label) {
+const tid = (id) => `[data-testid="${id}"]`;
+async function shot(page, name) {
+  // Let the native sheet/dialog slide settle; an early shot caught a sheet
+  // half-way in and clipped its right edge.
+  await page.waitForTimeout(450);
+  await page.screenshot({ path: join(shots, name), fullPage: true });
+  console.log(`  shot ${name}`);
+}
+async function captureAfter() {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  const shot = async (name) => {
-    // Let the native sheet/dialog slide settle; an early shot caught a sheet
-    // half-way in and clipped its right edge.
-    await page.waitForTimeout(450);
-    await page.screenshot({ path: join(shots, name), fullPage: true });
-    console.log(`  shot ${name}`);
-  };
-  const tid = (id) => `[data-testid="${id}"]`;
   const wait = (id, timeout = 30_000) => page.locator(tid(id)).first().waitFor({ state: "visible", timeout });
 
-  await page.goto(`${base}/board`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${base}/board?channel=lobby`, { waitUntil: "domcontentloaded" });
   await wait("board-page");
-  await wait("board-row-3");
-  if (label === "after") await wait("board-channel-select");
-  await shot(`${label}-queue.png`);
+  await wait("board-channel-select");
+  // P1-A: the alias arrives from the route-effect preload, not the sheet.
+  await page.locator("text=大堂").first().waitFor({ state: "visible", timeout: 30_000 });
+  await page.locator('[data-testid^="board-row-"]').first().waitFor({ state: "visible", timeout: 30_000 });
+  await shot(page, "after-queue.png");
 
   await page.locator(tid("board-new-task")).click();
   await wait("board-new-task-text");
-  await shot(`${label}-new-task.png`);
+  await shot(page, "after-new-task.png");
 
-  if (label === "after") {
-    await page.goto(`${base}/board`, { waitUntil: "domcontentloaded" });
-    await wait("board-page");
-    await page.locator(tid("board-channel-manage")).click();
-    await wait("board-channel-manage-row-frontdesk");
-    await shot("after-channel-manage.png");
+  await page.goto(`${base}/board`, { waitUntil: "domcontentloaded" });
+  await wait("board-page");
+  await page.locator(tid("board-channel-manage")).click();
+  await wait("board-channel-manage-row-frontdesk");
+  await shot(page, "after-channel-manage.png");
 
-    await page.locator(tid("board-channel-rename-frontdesk")).click();
-    await wait("board-channel-rename-input");
-    await shot("after-channel-rename.png");
+  // Real rename: type and save, then wait for the row to show the alias.
+  await page.locator(tid("board-channel-rename-frontdesk")).click();
+  await wait("board-channel-rename-input");
+  await shot(page, "after-channel-rename.png");
+  // NSH's Input is a custom element: focus it and type, Playwright's fill does
+  // not apply to the wrapper div.
+  await page.locator(tid("board-channel-rename-input")).click();
+  await page.keyboard.type("前台运营");
+  await page.locator(tid("board-channel-rename-submit")).click();
+  await page.locator("text=显示名：前台运营").first().waitFor({ state: "visible", timeout: 30_000 });
+  await shot(page, "after-channel-rename-applied.png");
 
-    await page.goto(`${base}/board`, { waitUntil: "domcontentloaded" });
-    await wait("board-page");
-    await page.locator(tid("board-channel-manage")).click();
-    await wait("board-channel-manage-row-frontdesk");
-    await page.locator(tid("board-channel-owners-frontdesk")).click();
-    await page
-      .locator('[data-testid="board-channel-owner-select"], [data-testid="board-channel-owner-input"]')
-      .first()
-      .waitFor({ state: "visible", timeout: 30_000 });
-    await shot("after-channel-owners.png");
-  }
+  // Real archive: the row keeps the channel and gains the archived mark.
+  await page.locator(tid("board-channel-archive-frontdesk")).click();
+  await page.locator(tid("board-channel-manage-row-frontdesk")).locator("text=已归档").waitFor({ state: "visible", timeout: 30_000 });
+  await shot(page, "after-channel-archive.png");
+
+  // Real owner mutation: add a non-owner account, then remove it.
+  await page.goto(`${base}/board`, { waitUntil: "domcontentloaded" });
+  await wait("board-page");
+  await page.locator(tid("board-channel-manage")).click();
+  await wait("board-channel-manage-row-frontdesk");
+  await page.locator(tid("board-channel-owners-frontdesk")).click();
+  await wait("board-channel-owner-input");
+  await shot(page, "after-channel-owners.png");
+  await page.locator(tid("board-channel-owner-input")).click();
+  await page.keyboard.type(secondOwner);
+  await page.locator(tid("board-channel-owner-add")).click();
+  await page.locator("text=前台主管").first().waitFor({ state: "visible", timeout: 30_000 });
+  await shot(page, "after-channel-owner-added.png");
+  await page.locator(tid(`board-channel-owner-remove-${secondOwner}`)).click();
+  await page.locator(tid(`board-channel-owner-remove-${secondOwner}`)).waitFor({ state: "hidden", timeout: 30_000 });
+  await shot(page, "after-channel-owner-removed.png");
+
+  // 390-wide management sheets (the project's mobile gate width).
+  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const mwait = (id, timeout = 30_000) => mobile.locator(tid(id)).first().waitFor({ state: "visible", timeout });
+  await mobile.goto(`${base}/board`, { waitUntil: "domcontentloaded" });
+  await mwait("board-page");
+  await mobile.locator(tid("board-channel-manage")).click();
+  await mwait("board-channel-manage-row-frontdesk");
+  await shot(mobile, "after-channel-manage-390.png");
+  await mobile.locator(tid("board-channel-rename-frontdesk")).click();
+  await mwait("board-channel-rename-input");
+  await shot(mobile, "after-channel-rename-390.png");
+  await mobile.goto(`${base}/board`, { waitUntil: "domcontentloaded" });
+  await mwait("board-page");
+  await mobile.locator(tid("board-channel-manage")).click();
+  await mwait("board-channel-manage-row-frontdesk");
+  await mobile.locator(tid("board-channel-owners-frontdesk")).click();
+  await mwait("board-channel-owner-input");
+  await shot(mobile, "after-channel-owner-390.png");
+  await mobile.close();
 
   await page.goto(`${base}/board/automation`, { waitUntil: "domcontentloaded" });
   await wait("board-automation-empty");
-  await shot(`${label}-automation-empty.png`);
-  if (label === "after") {
-    await page.locator(tid("board-schedule-create-open")).click();
-    await wait("board-schedule-create-text");
-    await shot("after-automation-create.png");
-  }
+  await shot(page, "after-automation-empty.png");
+  await page.locator(tid("board-schedule-create-open")).click();
+  await wait("board-schedule-create-text");
+  await shot(page, "after-automation-create.png");
 
   await page.goto(`${base}/board/sync`, { waitUntil: "domcontentloaded" });
-  if (label === "after") {
-    await wait("board-sync-disabled");
-    await shot("after-sync-disabled.png");
-  } else {
-    await wait("board-sync-error");
-    await shot("before-sync-disabled.png");
-  }
+  await wait("board-sync-disabled");
+  await shot(page, "after-sync-disabled.png");
+  await page.close();
+}
+async function captureBefore() {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const wait = (id, timeout = 30_000) => page.locator(tid(id)).first().waitFor({ state: "visible", timeout });
+  await page.goto(`${base}/board?channel=lobby`, { waitUntil: "domcontentloaded" });
+  await wait("board-page");
+  await page.locator('[data-testid^="board-row-"]').first().waitFor({ state: "visible", timeout: 30_000 });
+  await shot(page, "before-queue.png");
+  await page.locator(tid("board-new-task")).click();
+  await wait("board-new-task-text");
+  await shot(page, "before-new-task.png");
+  await page.goto(`${base}/board/automation`, { waitUntil: "domcontentloaded" });
+  await wait("board-automation-empty");
+  await shot(page, "before-automation-empty.png");
+  await page.goto(`${base}/board/sync`, { waitUntil: "domcontentloaded" });
+  await wait("board-sync-error");
+  await shot(page, "before-sync-disabled.png");
   await page.close();
 }
 try {
-  await capture("after");
+  await captureAfter();
 } finally {
   await stopServer(server, "after");
 }
+
+// 3b. Restart the same binary/project and prove the mutations are durable.
+server = await startServer(join(work, "after/Keel"), "after-restart");
+try {
+  const manage = await request("GET", "/v1/board/channels/manage");
+  const frontdesk = manage.channels.find((channel) => channel.path === "frontdesk");
+  if (!frontdesk || frontdesk.displayName !== "前台运营" || frontdesk.archived !== true || frontdesk.owners.length !== 1) {
+    throw new Error(`post-restart manage state = ${JSON.stringify(frontdesk)}`);
+  }
+  const recycle = readFileSync(join(evidence, "after-recycle.txt"), "utf8");
+  writeFileSync(join(evidence, "after-recycle.txt"),
+    `${recycle}\npost-restart GET /v1/board/channels/manage\n${JSON.stringify(manage, null, 2)}\n`);
+  // First load after restart: alias visible, archived channels absent from the
+  // switcher without opening the management sheet (review P1-A).
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const wait = (id, timeout = 30_000) => page.locator(tid(id)).first().waitFor({ state: "visible", timeout });
+  await page.goto(`${base}/board?channel=lobby`, { waitUntil: "domcontentloaded" });
+  await wait("board-page");
+  await wait("board-channel-select");
+  await page.locator("text=大堂").first().waitFor({ state: "visible", timeout: 30_000 });
+  await shot(page, "after-queue-first-load.png");
+  await page.locator(tid("board-channel-select")).click();
+  await page.waitForTimeout(300);
+  const menu = await page.locator("body").innerText();
+  if (!menu.includes("大堂") || menu.includes("前台运营") || menu.includes("运营归档")) {
+    throw new Error("the switcher menu did not honor aliases/archives on first load");
+  }
+  await shot(page, "after-channel-options.png");
+  await page.close();
+} finally {
+  await stopServer(server, "after-restarted");
+}
+
 server = await startServer(join(work, "before/Keel"), "before");
 try {
-  await capture("before");
+  await captureBefore();
 } finally {
   await stopServer(server, "before");
   await browser.close();
@@ -242,7 +346,11 @@ const files = readdirSync(shots).filter((name) => name.endsWith(".png")).sort();
 const required = [
   "before-queue.png", "before-new-task.png", "before-automation-empty.png", "before-sync-disabled.png",
   "after-queue.png", "after-new-task.png", "after-channel-manage.png", "after-channel-rename.png",
-  "after-channel-owners.png", "after-automation-empty.png", "after-automation-create.png", "after-sync-disabled.png",
+  "after-channel-rename-applied.png", "after-channel-archive.png", "after-channel-owners.png",
+  "after-channel-owner-added.png", "after-channel-owner-removed.png",
+  "after-channel-manage-390.png", "after-channel-rename-390.png", "after-channel-owner-390.png",
+  "after-queue-first-load.png", "after-channel-options.png",
+  "after-automation-empty.png", "after-automation-create.png", "after-sync-disabled.png",
 ];
 const missing = required.filter((name) => !existsSync(join(shots, name)));
 const png = (name) => {
@@ -276,13 +384,22 @@ code{background:#f0eee9;padding:1px 5px;border-radius:4px}pre{white-space:pre-wr
 </style></head><body><main>
 <h1>Issue #187 · 任务面板动作与 Channel 管理 · before/after</h1>
 <p class="meta">Base <code>${esc(baseSha)}</code> · real <code>keel serve</code> on port ${port} · generated ${esc(stamp)} · <span class="pill">${status}</span></p>
-${pair("任务面板头部与新建任务", "before-queue.png", "after-queue.png", "Before: no channel concept, only a filter and a one-time create sheet. After: active-channel switcher + 管理频道 in the header; New Task defaults to the active channel.")}
+${pair("任务面板头部与新建任务", "before-queue.png", "after-queue.png", "Before: no channel concept; the filter shows the raw path `lobby`. After: the header switcher shows the alias 大堂 from the route-effect preload (opening 管理频道 is not required), and New Task defaults to the active channel.")}
 ${pair("新建任务表单", "before-new-task.png", "after-new-task.png", "The form is visually unchanged. The 400 fix is the request body: lease is now sent only with claim; see the HTTP transcript and board HTTP test.")}
-${pair("Channel 管理", "before-queue.png", "after-channel-manage.png", "Before: no list/switch/rename/archive/owner surface. After: the board.manage sheet lists every channel with display name, archive mark and owner count.")}
-${pair("Channel 改名 / 所有者", "before-queue.png", "after-channel-rename.png", "Rename changes only the display alias (the path is immutable). The owner sheet adds/removes existing board_channel owner relations and refuses the last owner.")}
+${pair("Channel 改名：真实提交", "after-channel-manage.png", "after-channel-rename-applied.png", "The after run types 前台运营 and presses 保存; the row refreshes with 显示名：前台运营. The path stays frontdesk (rename is a display alias).")}
+${pair("Channel 归档：真实提交", "after-channel-rename-applied.png", "after-channel-archive.png", "The after run presses 归档; the row gains 已归档 and the active queue filter is cleared so the header stops offering it.")}
+${pair("Channel 所有者：真实增删", "after-channel-owners.png", "after-channel-owner-added.png", "A second service account (前台主管) is added through the owner sheet; the owner count rises from 1 to 2. The next pair removes it and returns to 1.")}
+${pair("Channel 所有者：移除", "after-channel-owner-added.png", "after-channel-owner-removed.png", "Removing the second owner is a real relation delete; the last-owner guard remains server-enforced.")}
+${pair("首屏元数据（重启后）", "after-channel-manage.png", "after-queue-first-load.png", "After a real process restart, a fresh /board?channel=lobby load shows the 大堂 alias from channelAdmin preload. The switcher's option menu is asserted to contain 大堂 and exclude archived 前台运营/运营归档 (see after-channel-options.png).")}
 ${pair("自动化空态与创建", "before-automation-empty.png", "after-automation-empty.png", "Before: dead end claiming automation is deployment-only. After: create schedule/watcher entries; the next pair shows the schedule form.")}
 ${pair("自动化创建表单", "before-automation-empty.png", "after-automation-create.png", "The create sheet writes POST /v1/board/schedules (hourly/daily/weekly) or POST /v1/board/watchers with the bounded post action.")}
 ${pair("同步未启用", "before-sync-disabled.png", "after-sync-disabled.png", "Before: the real 404 sync_disabled was rendered as 任务不存在 / 任务不存在，或你没有访问这个频道. After: an explicit 同步未启用 face naming board.sync.enabled, with no retry loop.")}
+<section><h2>390-wide 管理面板</h2><p>Real web viewport 390×844 (the project's mobile gate width).</p><div class="pair">
+<figure><img src="shots/after-channel-manage-390.png" alt="390 channel manage" /><figcaption>管理 · 390</figcaption></figure>
+<figure><img src="shots/after-channel-rename-390.png" alt="390 channel rename" /><figcaption>改名 · 390</figcaption></figure>
+<figure><img src="shots/after-channel-owner-390.png" alt="390 channel owners" /><figcaption>所有者 · 390</figcaption></figure>
+</div></section>
+<section><h2>首屏切换器选项</h2><p>Post-restart fresh load; the menu contains 大堂 and omits the archived 前台运营/运营归档. Committed recycle evidence: <code>after-recycle.txt</code>.</p><figure><img src="shots/after-channel-options.png" alt="channel switcher options" /><figcaption>Switcher options · first load</figcaption></figure></section>
 <section><h2>Capture commands</h2><pre>${esc(results.map((row) => `[${row.status === 0 ? "ok" : "FAIL"}] ${row.command}\n  cwd ${row.cwd}\n  ${row.seconds}s`).join("\n\n"))}</pre></section>
 <section><h2>Evidence files</h2><p>${esc(files.join(", "))}</p><p>Missing: ${missing.length === 0 ? "none" : esc(missing.join(", "))}</p></section>
 </main></body></html>`;

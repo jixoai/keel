@@ -1865,15 +1865,16 @@ var tenantSchemaV21 = []string{
 // It mirrors PostgreSQL's board_channel_meta one-for-one: TEXT UUIDs, INTEGER
 // Unix microseconds, tenant_id first in the key and the archive index. The
 // row is keyed by the board's immutable channel path; a missing row means the
-// defaults (no display name, not archived). This is an append-only migration:
-// v1-v21 are untouched.
+// defaults (no display name, not archived). updated_at keeps PostgreSQL's
+// DEFAULT now() parity so a SQL insert that omits it still gets a timestamp.
+// This is an append-only migration: v1-v21 are untouched.
 var tenantSchemaV22 = []string{
 	`CREATE TABLE board_channel_meta (
 		tenant_id    TEXT NOT NULL,
 		channel      TEXT NOT NULL,
 		display_name TEXT NOT NULL DEFAULT '',
 		archived_at  INTEGER,
-		updated_at   INTEGER NOT NULL,
+		updated_at   INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
 		PRIMARY KEY (tenant_id, channel)
 	)`,
 

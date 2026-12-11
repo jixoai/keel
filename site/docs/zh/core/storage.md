@@ -26,9 +26,9 @@ PostgreSQL mount 的 schema 每行带 `tenant_id` 与复合键。行级安全（
 每张租户表都 `ENABLE` + `FORCE ROW LEVEL SECURITY`，
 `tenant_isolation` 策略把 `tenant_id` 与 `current_setting('app.tenant_id', true)` 比较，应用以专用
 非属主角色（`keel_app`，`NOLOGIN NOSUPERUSER NOBYPASSRLS`）而不是表属主身份连接
-（`internal/store/rls.go:262`、`internal/store/rls.go:57`）。未设置该变量时取值为 NULL，因此一条忘了
+（`internal/store/rls.go:265`、`internal/store/rls.go:66`）。未设置该变量时取值为 NULL，因此一条忘了
 租户谓词的查询返回零行，而不是别的租户的数据；运维路径（provisioning、租户确定前的鉴权查询）显式用
-`app.bypass_rls = 'on'` 放行（`internal/store/rls.go:295`）。
+`app.bypass_rls = 'on'` 放行（`internal/store/rls.go:298`）。
 
 PostgreSQL mount 上的 `disable_rls = true`（项目/全局部署配置）是托管集群禁止
 `CREATE ROLE` 时的显式逃生门，永远不会被自动关闭。围绕这份 schema 的隔离与配额层见

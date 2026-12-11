@@ -21,6 +21,7 @@ import {
   radius,
   space,
   typeScale,
+  iconSize,
   column,
   corners,
   rowHeight,
@@ -28,6 +29,7 @@ import {
 } from "../../ui/kit";
 import {
   activeFilterCount,
+  boardChannelSwitcherItems,
   boardClock,
   boardFailureCopy,
   boardQueryFromSearch,
@@ -98,28 +100,19 @@ const sameQuery = (left: BoardQuery, right: BoardQuery): boolean =>
  * the new-task sheet read. Readers can switch; only board.manage sees the
  * management entry. */
 function ChannelSwitcher() {
-  const channels = () => {
-    const all = boardStore.channels();
-    if (!boardStore.canManageChannels()) return all;
-    const admin = boardStore.channelAdmin();
-    if (boardStore.channelAdminPhase() !== "ready") return all;
-    return all.filter((channel) => {
-      const row = admin.find((entry) => entry.path === channel.path);
-      return row === undefined || !row.archived || channel.path === boardStore.activeChannel();
-    });
-  };
   const active = () => boardStore.activeChannel();
-  const items = () => [
-    { value: "", title: "全部频道" },
-    ...channels().map((channel) => ({
-      value: channel.path,
-      title: boardStore.channelLabel(channel.path),
-    })),
-  ];
+  const items = () =>
+    boardChannelSwitcherItems(
+      boardStore.channels(),
+      boardStore.channelAdmin(),
+      boardStore.canManageChannels() && boardStore.channelAdminPhase() === "ready",
+      active(),
+      (path: string) => boardStore.channelLabel(path),
+    );
   const canCreate = () => (can("board.write") || can("board.manage")) && boardStore.canCreateChannel();
   return (
     <View testID="board-channel-switcher" style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm }}>
-      <Icon name="layers" size={16} tint={color.mutedForeground} />
+      <Icon name="layers" size={iconSize.md} tint={color.mutedForeground} />
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>当前频道</Text>
       <View style={{ minWidth: isMobile() ? "100%" : column.node, flexGrow: 1, maxWidth: isMobile() ? "100%" : column.nodemax }}>
         <Select
@@ -805,19 +798,21 @@ function ChannelManageSheet() {
       onClose={() => channelManageOpen.set(false)}
       footer={
         <>
-          <Button
-            testID="board-channel-manage-create"
-            variant="outline"
-            icon="plus"
-            label="创建频道"
-            accessibilityLabel="创建频道"
-            onPress={() => {
-              channelManageOpen.set(false);
-              newChannelPath.set("");
-              newChannelOpen.set(true);
-            }}
-            style={touchStyle()}
-          />
+          <If when={can("board.manage")}>
+            <Button
+              testID="board-channel-manage-create"
+              variant="outline"
+              icon="plus"
+              label="创建频道"
+              accessibilityLabel="创建频道"
+              onPress={() => {
+                channelManageOpen.set(false);
+                newChannelPath.set("");
+                newChannelOpen.set(true);
+              }}
+              style={touchStyle()}
+            />
+          </If>
           <Button label="关闭" accessibilityLabel="关闭频道管理" onPress={() => channelManageOpen.set(false)} style={touchStyle()} />
         </>
       }
@@ -912,6 +907,14 @@ function ChannelRenameSheet() {
           accessibilityLabel="频道显示名"
           onChange={(value) => channelRenameDraft.set(value)}
         />
+        <If when={boardStore.channelAdminError() !== null}>
+          <StateNote
+            testID="board-channel-rename-error"
+            tone="danger"
+            icon="alert"
+            text={boardStore.channelAdminError()?.message ?? "改名没有生效。"}
+          />
+        </If>
       </View>
     </Sheet>
   );
@@ -1050,11 +1053,22 @@ export function BoardPage() {
     if (reset) resetBoardUi();
     const parsed = boardQueryFromSearch(search);
     const token = ++routeToken;
+    // Read the manager key inside the effect so a late whoami answer reruns
+    // the preload; defer the store writes out of the effect body.
+    const manage = can("board.manage");
+    if (manage) {
+      setTimeout(() => {
+        if (boardStore.canManageChannels()) void boardStore.ensureChannelAdmin();
+      }, 0);
+    }
     void boardStore.open().then(() => {
       // A slow first boot must not overwrite a filter the reader set while it
       // was in flight.
       if (token !== routeToken) return;
       if (!sameQuery(parsed, boardStore.query())) void boardStore.setQuery(parsed);
+      // Preload the manager metadata once per connection: the header must use
+      // aliases and omit archived channels without opening 管理频道.
+      if (manage && boardStore.canManageChannels()) void boardStore.ensureChannelAdmin();
       boardStore.resumeLive();
     });
     if (nextView === "queue" && nextTask) void boardStore.openThread(nextTask);

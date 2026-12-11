@@ -529,3 +529,31 @@ test("TUI: 同步未启用与自动化创建入口 (issue #187)", async () => {
   await automation.press("id:board-schedule-create-open");
   await automation.waitFor("id:board-schedule-create-text", { timeout: 20_000 });
 }, 120_000);
+
+test("TUI: 首屏频道元数据——别名与已归档不出现在切换器 (issue #187 review P1-A)", async () => {
+  const view = await harness(1440, "channel-meta");
+  await view.waitFor("id:board-channel-select", { timeout: 20_000 });
+  // The active channel is work and its alias comes from the admin read that the
+  // route effect now preloads; opening 管理频道 is not required.
+  await view.waitFor("text:/前台/", { timeout: 20_000 });
+  const header = view.texts().join("\n");
+  expect(header).toContain("前台");
+  // The archived channel's alias is not offered. Opening the picker proves the
+  // option list, not just the selected label.
+  await view.press("id:board-channel-select");
+  await view.waitFor("text:/全部频道/", { timeout: 20_000 });
+  const options = view.texts().join("\n");
+  expect(options).not.toContain("运营归档");
+}, 120_000);
+
+test("TUI: 改名失败在表单里可见，不留下卡住的 sheet (issue #187 review P2.5)", async () => {
+  const view = await harness(1440, "channel-manage-rename-error");
+  await view.waitFor("id:board-channel-manage-row-work", { timeout: 20_000 });
+  await view.press("id:board-channel-rename-work");
+  await view.waitFor("id:board-channel-rename-input", { timeout: 20_000 });
+  await view.type("id:board-channel-rename-input", "工作台");
+  await view.press("id:board-channel-rename-submit");
+  await view.waitFor("id:board-channel-rename-error", { timeout: 20_000 });
+  expect(view.texts().join("\n")).toContain("改名没有保存");
+  expect(view.shows("id:board-channel-rename-input")).toBe(true);
+}, 120_000);

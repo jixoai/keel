@@ -139,16 +139,66 @@ func TestLiteBoardActionsHTTP(t *testing.T) {
 	if status != http.StatusOK || !strings.Contains(string(payload), `"archived":false`) {
 		t.Fatalf("restore channel = %d %s", status, payload)
 	}
-	// Removing the only owner is refused; an idempotent add is accepted.
+	// Add an account that is not already an owner, then remove it: the count
+	// must move in both directions before the last-owner guard is exercised.
+	status, payload = post("/v1/accounts", `{"username":"frontdesk-owner","displayName":"前台主管","kind":"service"}`)
+	if status != http.StatusCreated && status != http.StatusOK {
+		t.Fatalf("create second account = %d %s", status, payload)
+	}
+	var second struct {
+		Account struct {
+			AccountID string `json:"accountId"`
+		} `json:"account"`
+	}
+	if err := json.Unmarshal(payload, &second); err != nil || second.Account.AccountID == "" {
+		t.Fatalf("second account body = %s (%v)", payload, err)
+	}
+	ownersOf := func() []map[string]any {
+		t.Helper()
+		status, payload := get("/v1/board/channels/manage")
+		if status != http.StatusOK {
+			t.Fatalf("manage list = %d %s", status, payload)
+		}
+		var page struct {
+			Channels []struct {
+				Path   string           `json:"path"`
+				Owners []map[string]any `json:"owners"`
+			} `json:"channels"`
+		}
+		if err := json.Unmarshal(payload, &page); err != nil {
+			t.Fatalf("manage list body = %s (%v)", payload, err)
+		}
+		for _, channel := range page.Channels {
+			if channel.Path == "room/tasks" {
+				return channel.Owners
+			}
+		}
+		t.Fatalf("room/tasks missing from manage list: %s", payload)
+		return nil
+	}
+	if got := len(ownersOf()); got != 1 {
+		t.Fatalf("owners before add = %d, want 1", got)
+	}
+	status, payload = post("/v1/board/channels/manage/owners",
+		`{"path":"room/tasks","accountId":"`+second.Account.AccountID+`","action":"add"}`)
+	if status != http.StatusOK {
+		t.Fatalf("add second owner = %d %s", status, payload)
+	}
+	if got := len(ownersOf()); got != 2 {
+		t.Fatalf("owners after add = %d, want 2", got)
+	}
+	status, payload = post("/v1/board/channels/manage/owners",
+		`{"path":"room/tasks","accountId":"`+second.Account.AccountID+`","action":"remove"}`)
+	if status != http.StatusOK {
+		t.Fatalf("remove second owner = %d %s", status, payload)
+	}
+	if got := len(ownersOf()); got != 1 {
+		t.Fatalf("owners after remove = %d, want 1", got)
+	}
 	status, payload = post("/v1/board/channels/manage/owners",
 		`{"path":"room/tasks","accountId":"`+me.Account.ID+`","action":"remove"}`)
 	if status != http.StatusBadRequest || !strings.Contains(string(payload), "last_owner") {
 		t.Fatalf("remove last owner = %d %s", status, payload)
-	}
-	status, payload = post("/v1/board/channels/manage/owners",
-		`{"path":"room/tasks","accountId":"`+me.Account.ID+`","action":"add"}`)
-	if status != http.StatusOK {
-		t.Fatalf("add owner = %d %s", status, payload)
 	}
 
 	// Sync starts off on a fresh tenant. The panel must receive the explicit

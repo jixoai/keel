@@ -40,3 +40,22 @@
 - [x] 4.1 Before/after screenshots via a generated web-target test and HTML
       report under `openspec/changes/keel-board-actions/evidence/`.
 - [x] 4.2 `kit-size-lint`, `kit-icon-lint`, `nsh check`, board data/TUI tests.
+
+## 5. Review fixes (PR #196)
+
+- [x] 5.1 P1-A: preload channel admin metadata on board entry (route effect,
+      reactive to late whoami) so switcher aliases/archive flags are correct
+      without opening 管理频道; TUI first-load regression.
+- [x] 5.2 P1-B: `setActiveChannel` updates `setBoardSearch`, so the URL carries
+      `?channel=` and reload preserves the switch; data-layer assertion.
+- [x] 5.3 P2.1: v21→v22 SQLite migration test with existing account/bot/session/
+      event rows, `PRAGMA user_version=22`, table usability, ledger checksum.
+- [x] 5.4 P2.2/P2.3: evidence script restarts the server, re-reads
+      `GET /v1/board/channels/manage` into `after-recycle.txt`, performs real
+      rename/archive/add-remove-owner mutations, and captures 390-wide sheets.
+- [x] 5.5 P2.4/P2.5: non-owner account coverage (server + web) and a visible
+      rename error in the sheet.
+- [x] 5.6 P2.7: PR body notes the project-wide gap that CI does not run web
+      tests; no CI change in this PR.
+- [x] 5.7 P3: SQLite `updated_at` default parity, RLS comment, footer gate,
+      icon token; inheritance and last-owner race filed as #203/#204.

@@ -1146,6 +1146,27 @@ export interface BoardNotice {
   text: string;
 }
 
+/** The header switcher's options. A manager's admin read supplies aliases and
+ * archived flags; archived channels are not offered, and the active channel is
+ * always present so a deep link keeps a label. A reader without the manage
+ * route sees the plain board list. */
+export function boardChannelSwitcherItems(
+  channels: BoardChannelView[],
+  admin: BoardChannelAdminView[],
+  adminReady: boolean,
+  active: string,
+  label: (path: string) => string,
+): Array<{ value: string; title: string }> {
+  const rows = adminReady ? channels.filter((channel) => {
+    const row = admin.find((entry) => entry.path === channel.path);
+    return row === undefined || !row.archived || channel.path === active;
+  }) : channels;
+  return [
+    { value: "", title: "全部频道" },
+    ...rows.map((channel) => ({ value: channel.path, title: label(channel.path) })),
+  ];
+}
+
 const PAGE_LIMIT = 50;
 
 /** A 32-byte base64url token, generated in this tab. The server only stores
@@ -1190,6 +1211,10 @@ class BoardStoreImpl {
    * manage route and a manager still sees the full five states. */
   readonly channelAdmin = signal<BoardChannelAdminView[]>([]);
   readonly channelAdminPhase = signal<BoardSectionPhase>("idle");
+  /** True after a successful admin read for the current connection; the route
+   * effect preloads once so the header uses aliases and hides archived
+   * channels before the management sheet is ever opened. */
+  readonly channelAdminLoaded = signal(false);
   readonly channelAdminError = signal<BoardFailure | null>(null);
   readonly channelAdminBusy = signal<Record<string, boolean>>({});
   readonly actors = signal<Array<BoardActorView & { id: string }>>([]);
@@ -1287,6 +1312,7 @@ class BoardStoreImpl {
     this.channelsLoaded.set(false);
     this.channelAdmin.set([]);
     this.channelAdminPhase.set("idle");
+    this.channelAdminLoaded.set(false);
     this.channelAdminError.set(null);
     this.channelAdminBusy.set({});
     this.actors.set([]);
@@ -2012,10 +2038,25 @@ class BoardStoreImpl {
 
   async setActiveChannel(path: string): Promise<void> {
     await this.setQuery({ channel: path });
+    // The route search is the single navigation truth (queue.tsx's
+    // applyBoardQuery does the same); without this the URL stayed /board and a
+    // reload fell back to 全部频道.
+    store.setBoardSearch(boardSearchOf(this.query()));
   }
 
   /** Load the channel administration view. Permission and unsupported states
    * never issue a request; the sheet keeps the plain list in that case. */
+  /** Load once per connection; the board page calls this on route entry so
+   * the switcher never needs the sheet to show aliases/hide archives. */
+  async ensureChannelAdmin(): Promise<void> {
+    if (this.channelAdminLoaded() || this.channelAdminPhase() === "loading") return;
+    if (!can("board.manage")) {
+      this.channelAdminPhase.set("permission");
+      return;
+    }
+    await this.loadChannelAdmin();
+  }
+
   async loadChannelAdmin(): Promise<void> {
     if (!can("board.manage")) {
       this.channelAdminPhase.set("permission");
@@ -2033,6 +2074,7 @@ class BoardStoreImpl {
     try {
       const page = await api.boardChannelAdmin();
       this.channelAdmin.set(page.channels);
+      this.channelAdminLoaded.set(true);
       this.channelAdminPhase.set(page.channels.length ? "ready" : "empty");
     } catch (error) {
       const failure = boardFailureOf(error);
@@ -2057,6 +2099,11 @@ class BoardStoreImpl {
     try {
       const updated = await api.boardUpdateChannel(input);
       this.replaceChannelAdmin(updated);
+      if (input.archived === true && this.activeChannel() === updated.path) {
+        // An archived channel is not an active choice; clear the queue filter
+        // so the header does not keep offering it.
+        await this.setActiveChannel("");
+      }
       this.flash(input.archived === true ? `已归档频道 ${updated.path}` : input.archived === false ? `已恢复频道 ${updated.path}` : `已更新频道 ${updated.path}`);
       return true;
     } catch (error) {

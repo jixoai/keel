@@ -73,6 +73,13 @@ MUST 说明先创建频道。
 
 - **WHEN** 用户在头部选择 `work/production`
 - **THEN** 队列按该频道过滤，头部显示该频道，新建任务默认选中它
+- **AND** 地址栏 search 变为 `channel=work%2Fproduction`，刷新后仍停在该频道
+
+#### Scenario: 首屏使用别名并隐藏归档频道
+
+- **WHEN** 租户已有显示名/归档元数据，用户首次打开 `/board`
+- **THEN** 头部与筛选器直接显示别名，无需先打开「管理频道」
+- **AND** 已归档频道不出现在切换器选项中；管理员在管理面仍可看到它们
 
 #### Scenario: 管理显示名
 
@@ -87,9 +94,14 @@ MUST 说明先创建频道。
 
 #### Scenario: 所有者管理
 
-- **WHEN** 管理员为频道添加一个同租户账号为所有者
-- **THEN** 该账号获得 `board_channel` 的 owner 关系并可执行 owner 动作
-- **AND** 移除最后一位所有者返回 400 `last_owner`，不改变关系
+- **WHEN** 管理员为频道添加一个同租户且当前不是所有者的账号
+- **THEN** 该账号获得 `board_channel` 的 owner 关系，所有者数量增加
+- **AND** 移除该账号后数量回落；移除最后一位所有者返回 400 `last_owner`，不改变关系
+
+#### Scenario: 改名失败在表单内可见
+
+- **WHEN** 管理员提交显示名但服务端拒绝
+- **THEN** 改名 sheet 保持打开并显示错误文案，不留下无反馈的卡住状态
 
 #### Scenario: 无 board.manage
 

@@ -1,0 +1,54 @@
+pid 54365
+
+post-restart GET /v1/board/channels/manage
+{
+  "channels": [
+    {
+      "path": "frontdesk",
+      "lastIndex": 7,
+      "messages": 1,
+      "threads": 1,
+      "displayName": "前台运营",
+      "archived": true,
+      "archivedAt": "2026-12-11T11:49:56.561Z",
+      "owners": [
+        {
+          "accountId": "00000000-0000-0000-0000-00000000a002",
+          "username": "local-admin",
+          "displayName": "Local Admin"
+        }
+      ]
+    },
+    {
+      "path": "lobby",
+      "lastIndex": 5,
+      "messages": 1,
+      "threads": 1,
+      "displayName": "大堂",
+      "archived": false,
+      "owners": [
+        {
+          "accountId": "00000000-0000-0000-0000-00000000a002",
+          "username": "local-admin",
+          "displayName": "Local Admin"
+        }
+      ]
+    },
+    {
+      "path": "ops",
+      "lastIndex": 0,
+      "messages": 0,
+      "threads": 0,
+      "displayName": "运营归档",
+      "archived": true,
+      "archivedAt": "2026-12-11T11:49:46.549Z",
+      "owners": [
+        {
+          "accountId": "00000000-0000-0000-0000-00000000a002",
+          "username": "local-admin",
+          "displayName": "Local Admin"
+        }
+      ]
+    }
+  ]
+}
