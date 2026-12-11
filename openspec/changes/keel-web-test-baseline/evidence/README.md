@@ -34,6 +34,10 @@ nsh test --target tui src/screens/open-intelligent.tui.test.tsx  # 6/6
 nsh test --target tui src/ui/kit/layout/resizable-pane.test.tsx  # 9/9
 nsh test --target tui realtime.test.tsx                          # 12/12, 8 consecutive runs
 nsh test realtime.test.tsx                                       # 12/12 headless, 8 consecutive runs
+cd web && KIT_SHOTS_DIR=/tmp/keel-kit-gate-138 bash ../scripts/kit-gate.sh
+# kit-gate: PASS — registry/ui-alignment/table-columns/size/icon/imports/
+# check-web/check-kit/tui-web/package-kit/3 viewports/coverage all PASS;
+# tui-web 960/958/0/2; coverage 46/46 at 390/768/1280.
 ```
 
 ## Production fixes

@@ -74,7 +74,9 @@
 - [x] 6.1 `cd web && nsh check`：退出码 0，无诊断。
 - [x] 6.2 全量 `cd web && nsh test --target tui`：960 tests，958 passed / 0 failed / 2 skipped
       （21m17s，EXIT=0）；after 日志与计数写入 `evidence/after.txt`。
-- [ ] 6.3 `bash scripts/kit-gate.sh`：registry / ui-alignment / table-columns / size / icon /
-      imports / check-web / check-kit / tui-web / package-kit / 浏览器 probe 全 PASS。
+- [x] 6.3 `cd web && KIT_SHOTS_DIR=/tmp/keel-kit-gate-138 bash ../scripts/kit-gate.sh`：
+      registry / ui-alignment / table-columns / size / icon / imports / check-web / check-kit /
+      tui-web / package-kit / 三个 viewport 的 probe 与 coverage 全部 PASS；
+      `tui-web` 960 tests / 958 passed / 0 failed / 2 skipped，`kit-gate: PASS`，EXIT=0。
 - [x] 6.4 `openspec validate keel-web-test-baseline --strict` 通过。
-- [ ] 6.5 提交、推送、开 PR（引用 #138），不合并；正文含 before/after 计数、命令与失败名单。
+- [x] 6.5 提交、推送、开 PR（引用 #138），不合并；正文含 before/after 计数、命令与失败名单。
