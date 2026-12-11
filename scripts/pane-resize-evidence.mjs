@@ -161,16 +161,27 @@ export function columnSumProblems(label, boxes) {
   return sum > shell.w + 1 ? [`${label}: columns ${sum} > shell ${shell.w}`] : [];
 }
 
-/** The rail is a full-height column: the review found it 262px in a 852px
- * shell. */
+/** Every present column is full height against its own shell: the review found
+ * the extension rail 262px in an 852px shell, and the chapter rail lives under
+ * the books shell (a different ancestor), so both pairs are checked. */
 export function railHeightProblems(boxes) {
-  const rail = boxes["workspace-side-pane"];
-  const shell = boxes["workspace-shell"];
-  if (!rail || rail.w <= 0) return [];
-  if (!shell) return ["rail: the shell is not measured"];
-  return Math.abs(rail.h - shell.h) > 2
-    ? [`rail: height ${rail.h} != shell height ${shell.h}`]
-    : [];
+  const pairs = [
+    ["workspace-side-pane", "workspace-shell"],
+    ["workspace-sidebar", "workspace-shell"],
+    ["books-rail", "books-shell"],
+  ];
+  const problems = [];
+  for (const [paneId, shellId] of pairs) {
+    const pane = boxes[paneId];
+    if (!pane || pane.w <= 0) continue;
+    const shell = boxes[shellId];
+    if (!shell) {
+      problems.push(`${paneId}: ${shellId} is not measured`);
+      continue;
+    }
+    if (Math.abs(pane.h - shell.h) > 2) problems.push(`${paneId}: height ${pane.h} != ${shellId} height ${shell.h}`);
+  }
+  return problems;
 }
 
 /** The grip's `aria-valuenow` is the width the splitter drew. */
@@ -326,6 +337,8 @@ if (MODE === "self-test") {
     "workspace-sidebar": { x: 208, y: 48, w: 264, h: 852 },
     "workspace-main": { x: 473, y: 48, w: width - 208 - 264 - 2, h: 852 },
     "workspace-side-pane": { x: width - 242, y: 48, w: 241, h: 852 },
+    "books-shell": { x: 0, y: 48, w: width, h: 852 },
+    "books-rail": { x: 0, y: 48, w: 208, h: 852 },
     ...overrides,
   });
   const checks = [
@@ -344,6 +357,7 @@ if (MODE === "self-test") {
     ["a right overflow fails", containmentProblems("v", { rail: { x: 1200, w: 90 } }, 1280).length > 0],
     ["a full rail height passes", railHeightProblems(boxesAt(1280)).length === 0],
     ["a 262px rail fails", railHeightProblems(boxesAt(1280, { "workspace-side-pane": { x: 1000, y: 48, w: 241, h: 262 } })).length > 0],
+    ["a 262px chapter rail fails", railHeightProblems(boxesAt(1280, { "books-rail": { x: 0, y: 48, w: 208, h: 262 } })).length > 0],
     ["aria equal to the drawn width passes", ariaProblems("left", 208, 208).length === 0],
     ["stale aria fails", ariaProblems("left", 208, 248).length > 0],
     ["a returning splitter count passes", splitterCountProblems("trip", 3, 3).length === 0],
@@ -561,7 +575,7 @@ async function capture() {
       const railOpenWidth = 482; // 45% of the 1071px split with the 208px chapter rail
 
       // 1. The chapter rail's pointer drag commits, persists and survives a reload.
-      await withPage(async ({ page, shot, dragBand, step }) => {
+      await withPage(async ({ page, shot, dragBand, grip, step }) => {
         await openWorkspace(page, base, 1280);
         const before = await shot();
         const defaultWidth = widthOf(before, "books-rail");
@@ -583,6 +597,22 @@ async function capture() {
           ...widthProblems("chapter rail reload", (defaultWidth ?? 0) + 40, measured.width),
           ...ariaProblems("chapter rail reload", measured.aria?.now, measured.width),
         ]);
+        const leftGrip = await grip(HANDLE_LABELS.leftNav).boundingBox();
+        if (!leftGrip) {
+          await step("chapter rail grip center double click", async () => ({ error: "no grip box" }), () => ["the chapter rail grip is not drawn"]);
+        } else {
+          await page.mouse.dblclick(leftGrip.x + leftGrip.width / 2, leftGrip.y + leftGrip.height / 2);
+          await page.waitForTimeout(400);
+          const reset = await shot();
+          await step("chapter rail grip center double click resets to 208", async () => ({ width: widthOf(reset, "books-rail"), aria: gripOf(reset, HANDLE_LABELS.leftNav), stored: storedBySuffix(await storageOf(page), PANE_STORAGE_KEYS.leftNav) }), (measured) => [
+            ...widthProblems("chapter rail reset", 208, measured.width),
+            ...ariaProblems("chapter rail reset", measured.aria?.now, measured.width),
+            ...(Number(measured.stored) === 208 ? [] : [`stored ${JSON.stringify(measured.stored)}, expected "208"`]),
+            ...(measured.aria?.centerCovered ? ["the chapter rail grip's center is inside the native band"] : []),
+          ]);
+          await page.screenshot({ path: join(OUT, "reset-left.png"), fullPage: false });
+          report.interactions[report.interactions.length - 1].shot = `${PHASE}/reset-left.png`;
+        }
       });
 
       // 2. The extension rail: pointer drag commits the shell's remembered width.
@@ -604,6 +634,57 @@ async function capture() {
         ]);
         await page.screenshot({ path: join(OUT, "drag-rail.png"), fullPage: false });
         report.interactions[report.interactions.length - 1].shot = `${PHASE}/drag-rail.png`;
+      });
+
+      // 3. The session list (secondary navigation): drag, persistence, reload
+      //    and a double click on its grip's own center. The rail is closed so
+      //    the session list's room is the full split (with the rail open its
+      //    room is ~267px by design).
+      await withPage(async ({ page, shot, dragBand, grip, step }) => {
+        await openWorkspace(page, base, 1280);
+        const toggle = page.locator('[data-testid="workspace-header-side-pane"]');
+        try {
+          await toggle.click({ timeout: 3000 });
+        } catch {
+          await toggle.evaluate((el) => el.click());
+        }
+        await page.waitForTimeout(500);
+        const before = await shot();
+        const defaultWidth = widthOf(before, "workspace-sidebar");
+        await dragBand(SHELL_BAND_LABEL, 0, 40);
+        const after = await shot();
+        await step("session list drag (+40px): the pane width, aria and storage follow", async () => ({ before: defaultWidth, after: widthOf(after, "workspace-sidebar"), aria: gripOf(after, HANDLE_LABELS.secondaryNav), stored: storedBySuffix(await storageOf(page), PANE_STORAGE_KEYS.secondaryNav) }), (measured) => [
+          ...widthProblems("session list drag", (defaultWidth ?? 0) + 40, measured.after),
+          ...ariaProblems("session list drag", measured.aria?.now, measured.after),
+          ...(Number(measured.stored) === measured.after ? [] : [`stored ${JSON.stringify(measured.stored)}, expected ${measured.after}`]),
+          ...(measured.aria?.centerCovered ? ["the session list grip's center is inside the native band"] : []),
+        ]);
+        await page.screenshot({ path: join(OUT, "drag-session.png"), fullPage: false });
+        report.interactions[report.interactions.length - 1].shot = `${PHASE}/drag-session.png`;
+        await page.reload({ waitUntil: "load" });
+        await page.waitForSelector('[data-testid="workspace-shell"]', { timeout: 30_000 });
+        await page.waitForTimeout(800);
+        const reloaded = await shot();
+        await step("a reload restores the session list width (and aria agrees)", async () => ({ width: widthOf(reloaded, "workspace-sidebar"), aria: gripOf(reloaded, HANDLE_LABELS.secondaryNav) }), (measured) => [
+          ...widthProblems("session list reload", (defaultWidth ?? 0) + 40, measured.width),
+          ...ariaProblems("session list reload", measured.aria?.now, measured.width),
+        ]);
+        const sessionGrip = await grip(HANDLE_LABELS.secondaryNav).boundingBox();
+        if (!sessionGrip) {
+          await step("session list grip center double click", async () => ({ error: "no grip box" }), () => ["the session list grip is not drawn"]);
+        } else {
+          await page.mouse.dblclick(sessionGrip.x + sessionGrip.width / 2, sessionGrip.y + sessionGrip.height / 2);
+          await page.waitForTimeout(400);
+          const reset = await shot();
+          await step("session list grip center double click resets to 264", async () => ({ width: widthOf(reset, "workspace-sidebar"), aria: gripOf(reset, HANDLE_LABELS.secondaryNav), stored: storedBySuffix(await storageOf(page), PANE_STORAGE_KEYS.secondaryNav) }), (measured) => [
+            ...widthProblems("session list reset", 264, measured.width),
+            ...ariaProblems("session list reset", measured.aria?.now, measured.width),
+            ...(Number(measured.stored) === 264 ? [] : [`stored ${JSON.stringify(measured.stored)}, expected "264"`]),
+            ...(measured.aria?.centerCovered ? ["the session list grip's center is inside the native band"] : []),
+          ]);
+          await page.screenshot({ path: join(OUT, "reset-session.png"), fullPage: false });
+          report.interactions[report.interactions.length - 1].shot = `${PHASE}/reset-session.png`;
+        }
       });
 
       // 3. The chapter rail's keyboard: arrows, coarse, fine, Home/End, each

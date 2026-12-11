@@ -58,3 +58,19 @@
       parameters, the shell's parity path, the NSH 0.9.0 limitations and that
       #145 (settings secondary navigation) and #144 (provider logos' layout)
       reuse it.
+- [x] 1.14 Full-suite margin: memoize the conversation's `rowsOf` per
+      projection view (the draft/empty/list reads each rebuilt the 1000-row
+      map/sort; under the full suite's parallel load one JS call crossed the
+      host's 2000ms budget). No test budget raised.
+- [x] 1.15 Evidence round 2: assert the chapter rail's full height against
+      `books-shell`, the session list's drag/persistence/reload, and the
+      chapter/session-list grip-center double-click resets; keep the rail's
+      240px trip.
+- [x] 1.16 Review follow-ups: derive the sidebar/rail constants from the
+      `paneWidth`/`paneMaxRatio` tokens (no second copy), give the grip 8px
+      `hitSlop` (24px target; precision-control exception documented), state
+      the intended 1025–1279 compact-rail contract, and guarantee only the
+      integrated app path's viewport trip (the gallery's component-level trip
+      is NSH-stale and documented).
+- [x] 1.17 Rebase onto current `origin/main` (a1351f25; #196 added §10) and
+      renumber the UI-ALIGNMENT section to §11.

@@ -16,6 +16,13 @@ above the conversation viewport an order of magnitude slower (the
 long-conversation TUI guard), so the shell's columns carry the same splitter
 semantics through the kit's grip and bindings instead of a second container.
 
+Intended contract (narrower than "all three columns adjustable at every
+width"): the chapter rail is adjustable in the wide band (≥1280). In 1025–1279
+it is the reference's fixed 60px compact rail, with no grip: the conversation
+needs the width, and resizing a 60px icon rail would only cost it. The
+container itself supports a resizable left column at 1025 (kit gallery/tests);
+the app chooses not to mount it there.
+
 ## ADDED Requirements
 
 ### Requirement: One splitter behavior across the three columns
@@ -114,6 +121,14 @@ rail MUST NOT take layout width and MUST leave no splitter behind. Crossing a
 band MUST NOT leave phantom splitters: the splitter count and the pane
 geometry before a same-page viewport trip equal those after the return.
 
+#### Scenario: 1025–1279 keeps the compact left rail (intended contract)
+
+- **GIVEN** the viewport is 1100
+- **WHEN** the books chrome lays out
+- **THEN** the chapter rail is the compact 60px navigation with no grip; the
+  container's left column is mounted in the wide band only. The session list
+  and the rail remain the columns they were
+
 #### Scenario: 1024 hides the right rail
 
 - **WHEN** the viewport is 1024 or narrower
@@ -166,10 +181,28 @@ actually draw (its room), so the reported value and the drawn width agree.
 - Each boundary draws NSH's native range control and the kit's grip; screen
   readers therefore see two range widgets per boundary. The native one is the
   pointer drag target; the grip is the keyboard/reset/value control.
+- Target size is a precision-control exception (WCAG 2.5.5): NSH's native band
+  is 9pt (thicker on touch screens), and the kit's grip is an 8px face with
+  8px of `hitSlop` on each side — a 24px pointer target beside it. The cluster
+  is not 44px; the accessible path is the focusable grip with the keyboard.
+- The chapter rail's height is asserted against the books shell
+  (`books-rail.h == books-shell.h`) and the session list/rail against the
+  workspace shell; a 262px-style regression fails the evidence gate.
+- The shell's auto-collapse policy (reference values: rail closes under a
+  480px conversation, sidebar under 360px) still runs on a resize idle and at
+  mount. With the rail at its 45% share at 1280 the conversation is 323px, so
+  the policy would close the rail on the next idle; the evidence's trip narrows
+  the rail to its 240px floor first. This is disclosed; changing the reference
+  thresholds is a product decision outside #147.
 - Home/End inside NSH's web text inputs is swallowed by the runtime in both the
   baseline and this change (verified with the same native-input probe on both
   builds). The splitter bindings use `when: "notEditing"` and unmount with
   their pane; this change does not fix the host's input behavior.
+- The generic container's component-level viewport trip can leave NSH's stale
+  splitter bands (the gallery probe shows 6 → 4 after 1440→1023); only the
+  integrated app path's trip is guaranteed and asserted (the container unmounts
+  at the 1280 gate, so its groups are fresh, and the evidence checks the
+  splitter count 3→1→3). A component-level trip test is not claimed.
 - The sidebar's collapse/expand animates its width over 200ms; the rail's
   open/close is immediate (its visibility is the shell flag's). The rail's
   keyboard/pointer width changes are immediate in both.

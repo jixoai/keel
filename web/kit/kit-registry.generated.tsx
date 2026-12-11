@@ -8,7 +8,7 @@
 // a module no manifest entry needs cannot break the gallery's build.
 // kit:      src/ui/kit
 // barrel:   ../src/ui/kit/index (public exit)
-// exported: 250 (imported 80, unlisted 170)
+// exported: 251 (imported 80, unlisted 171)
 // composite sub-components: 36
 // defined in more than one module (the shortest path wins, others listed):
 //   Accordion: also in ../src/ui/kit/components/accordion
@@ -526,6 +526,7 @@ export const kitDetected: string[] = [
   "ResizablePanel",
   "ResizablePanelGroup",
   "RESIZE_HANDLE_BAND_PX",
+  "RESIZE_HANDLE_GRIP_HIT_SLOP_PX",
   "RESIZE_HANDLE_GRIP_INSET_PX",
   "RESIZE_HANDLE_GRIP_PX",
   "RESIZE_HANDLE_INDICATOR_PX",
@@ -724,6 +725,7 @@ export const kitUnlisted: string[] = [
   "ResizableFocusedHandle",
   "ResizableGroupWidth",
   "RESIZE_HANDLE_BAND_PX",
+  "RESIZE_HANDLE_GRIP_HIT_SLOP_PX",
   "RESIZE_HANDLE_GRIP_INSET_PX",
   "RESIZE_HANDLE_GRIP_PX",
   "RESIZE_HANDLE_INDICATOR_PX",

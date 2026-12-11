@@ -29,7 +29,7 @@
 //     chrome rounds with when it draws a panel face.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { effect, signal, Storage, untracked, View, windowSize } from "nsh";
-import { color, paneWidth, zIndex } from "../tokens";
+import { color, paneMaxRatio, paneWidth, zIndex } from "../tokens";
 import { glassBlur } from "../components/styles";
 import {
   clampMaxSize,
@@ -60,9 +60,9 @@ export const WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX = 320;
 /** ≤ this, the shell is one column with a drawer (zcode's 767px breakpoint). */
 export const WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX = 767;
 /** The right pane's expanded size, as a share of the shell. */
-export const SIDE_PANE_EXPANDED_RATIO = 0.45;
-export const SIDE_PANE_MIN_WIDTH_PX = 240;
-export const SIDE_PANE_MAX_RATIO = 0.65;
+export const SIDE_PANE_EXPANDED_RATIO = paneMaxRatio.extensionRailDefault;
+export const SIDE_PANE_MIN_WIDTH_PX = paneWidth.extensionRail.min;
+export const SIDE_PANE_MAX_RATIO = paneMaxRatio.extensionRail;
 /** The conversation width that closes the right pane. */
 export const CONVERSATION_AUTO_COLLAPSE_SIDE_PANE_WIDTH_PX = 480;
 /** The conversation width that closes the sidebar. */
@@ -147,7 +147,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
     props.onSidePaneOpenChange?.(next);
   };
   const shellWidthPx = signal(0);
-  const sidebarWidthPx = signal(WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX);
+  const sidebarWidthPx = signal<number>(WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX);
   const sidePaneWidthPx = signal(0);
   const drawerOpen = signal(false);
 

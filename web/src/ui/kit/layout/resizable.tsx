@@ -55,6 +55,9 @@ export const RESIZE_HANDLE_GRIP_PX = 8;
 /** The grip's inset from the pane edge: the native band's hit area overlays
  * half of the 9pt band inside each pane, so the grip starts past it. */
 export const RESIZE_HANDLE_GRIP_INSET_PX = 5;
+/** The grip's pointer/touch slop beyond its 8px face (24px total): enough to
+ * reach it without aiming at the native band, without covering pane content. */
+export const RESIZE_HANDLE_GRIP_HIT_SLOP_PX = 8;
 /** One arrow-key step, in points (zcode's sidebar step). */
 export const RESIZE_HANDLE_KEYBOARD_STEP_PX = 16;
 /** One coarse step (Shift+arrow), in points: four keyboard steps. */
@@ -312,6 +315,12 @@ export function ResizePaneGrip(props: {
       activeStyle={feedback.active(1, 0.7)}
       hoverStyle={{ backgroundColor: color.hover }}
       focusStyle={focusRing()}
+      // The visible grip is 8px; the pointer/touch target is 24px (8px of
+      // slop on either side). NSH's native band beside it is the drag target
+      // and grows on touch screens; the cluster stays under WCAG 2.5.5's
+      // 44px, a documented precision-control exception (splitters are
+      // continuous controls, and the keyboard path is the accessible one).
+      hitSlop={{ left: RESIZE_HANDLE_GRIP_HIT_SLOP_PX, right: RESIZE_HANDLE_GRIP_HIT_SLOP_PX, top: 0, bottom: 0 }}
       style={{
         position: "absolute",
         top: 0,

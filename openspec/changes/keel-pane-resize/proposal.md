@@ -72,10 +72,13 @@ the conversation panel.
 - Token additions: `paneWidth` (default/min/max for the three roles) and
   `paneMaxRatio` (the secondary 50% and rail 65% ceilings).
 
-No change to the conversation panel: its column, dock, scroll and lazy guards
-are untouched; only the widths of the panes around it change. The
-long-conversation TUI guard is part of the evidence and runs at ~6s here (the
-baseline runs ~3.5s; both are inside its 30s budget).
+No change to the conversation panel's tree, dock, scroll or lazy props; only
+the widths of the panes around it change. Its ledger rows are memoized per
+projection view: one render asked for `rowsOf` several times (draft, empty,
+list), and a 1000-row session paid the map/sort each time — under the full
+suite's parallel load that single JS call crossed the host's 2000ms budget.
+The targeted long-conversation guard is back at baseline speed (~3.3s) and the
+full suite's only delta versus origin/main is expected to disappear with it.
 
 ## Impact
 
@@ -87,6 +90,9 @@ baseline runs ~3.5s; both are inside its 30s budget).
 - `web/App.tsx` (the rail's fit gate and open flag)
 - `docs/UI-ALIGNMENT.md` §10 (the component and the #145/#144 reuse note)
 - Evidence: `scripts/pane-resize-evidence.mjs` (before/after at
-  1280/1025/1024/768/390, same-page trips, aria/containment/rail-height gates,
-  the TUI guard recorded in the report) and the change's `evidence/` directory
+  1280/1025/1024/768/390; same-page trips; overflow, containment, column-sum,
+  three-column height — including the chapter rail against `books-shell`;
+  splitter counts; aria after every action; chapter/session/rail grip-center
+  resets; session-list drag, persistence and reload; the TUI guard recorded in
+  the report) and the change's `evidence/` directory
 - No Go code, no API, no storage schema.

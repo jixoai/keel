@@ -276,7 +276,9 @@ node scripts/pane-resize-evidence.mjs --self-test
 `web/src/ui/kit/layout/resizable-pane.tsx` 是可复用的导航层三栏容器（左导航 /
 二级导航 / 主列 / 右扩展栏）。账簿章节栏在宽屏带（≥1280px，参考稿显示带文字标签的宽栏）是它的 `leftNav`
 列；`#145` 的设置二级导航与 `#144` 的 Provider 页面复用同一个容器，不得再写
-第四种栏位。
+第四种栏位。**收窄后的既定契约**：章节栏只在宽屏带（≥1280）可拖拽；1025–1279
+保留参考稿的 60px 紧凑栏（无握把），把宽度留给会话列。容器本身在 1025 也支持
+左栏（kit gallery / 测试覆盖），是应用选择不在这里挂载它。
 
 工作区的会话列表与状态栏留在 `WorkspaceShell` 自己的原生 split 上：NSH 0.9.0
 在会话视口正上方再套一层通用 group 会让长会话 TUI 守门从 ~3s 退化到 ~36s
@@ -311,15 +313,27 @@ kit 语义**——同一个 `ResizePaneGrip`、同一组 `resizeHandleStepPx` �
   `windowSize()`（它横跨整个视口）。
 - 拖拽结束用非消费式闩锁（`handleDragJustEnded`）+ 自身宽度变化判断：组内被
   固定栏也会收到同一次报告，消费式闩锁会让先到的固定栏吞掉它，造成宽度不落库。
+- 命中尺寸是精度控件的例外（WCAG 2.5.5）：NSH 原生带 9pt（触屏更宽），握把
+  本体 8px + 两侧各 8px `hitSlop` = 24px。合计仍不到 44px；可访问路径是聚焦
+  握把后的键盘操作。
 - 持久化能力中性：不过 `can()`、不读服务端；断点 trip 引起的 group squeeze
   绝不写回。右栏宽度在 mount 自动折叠策略判断前先恢复（否则 trip 回来后策略
   读 45% 默认值，把右栏与会话列表一起关掉）。
 - 会话列（`main`）不是拖拽目标；会话组件树原样传入。容器放在 `BooksChrome`
   外层，不进入会话视口。
-- 视口 trip：跨 1024 会挂载/卸载薄册容器；分割条计数与栏宽必须回到原值
-  （trip 前 3 条 → 1023 时 1 条 → 回 1280 仍 3 条），右栏高度等于 shell 高度。
+- 视口 trip：跨 1280 会挂载/卸载账簿容器；分割条计数与栏宽必须回到原值
+  （trip 前 3 条 → 1023 时 1 条 → 回 1280 仍 3 条）。高度断言覆盖三对：右栏对
+  `workspace-shell`、会话列表对 `workspace-shell`、章节栏对 `books-shell`。
+- 通用容器（gallery）的组件级 trip 受 NSH 0.9.0 残留分割条影响（1440→1023
+  探针 6 → 4）；本 PR 只保证并断言集成应用路径（容器在 1280 门槛重新挂载，
+  evidence 的 3→1→3）。组件级 trip 不在保证范围。
+- shell 的自动折叠策略（参考值：会话 <480 关右栏、<360 收会话列表）仍在
+  resize idle 与 mount 时运行。1280 下右栏 45% 默认值让会话只剩 323px，下一次
+  idle 会关右栏；evidence 的 trip 先把右栏降到 240px 下限。改参考阈值是产品
+  决策，不在 #147 内（已在 PR 中披露）。
 - 证据：`scripts/pane-resize-evidence.mjs` 在 1280/1025/1024/768/390 拍 before/
-  after；断言 overflow、每个箱体在视口内、shell 列和、右栏全高、分割条计数、
-  每个动作后的 aria-valuenow、握把中心可点、同页 trip 回归；报告记录真实 head
-  SHA 并内嵌长会话 TUI 守门结果（`openspec/changes/keel-pane-resize/evidence/
-  index.html`）。
+  after；断言 overflow、每个箱体在视口内、shell 列和、三栏全高（含章节栏对
+  `books-shell`）、分割条计数、每个动作后的 aria-valuenow、握把中心可点、
+  章节栏/会话列表/右栏三者的中心双击复位、会话列表的拖拽+持久化+刷新恢复、
+  同页 trip 回归；报告记录真实 head SHA 并内嵌长会话 TUI 守门结果
+  （`openspec/changes/keel-pane-resize/evidence/index.html`）。

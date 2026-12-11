@@ -24,7 +24,7 @@
 //     reference (`resolveWorkspaceShellPanelRadiusPx`).
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { effect, platform, signal, Storage, Text, untracked, View, windowSize } from "nsh";
-import { color, paneWidth, radius as kitRadius, typeScale } from "../tokens";
+import { color, paneMaxRatio, paneWidth, radius as kitRadius, typeScale } from "../tokens";
 import { focusRing, glassBlur } from "../components/styles";
 import {
   clampMaxSize,
@@ -39,9 +39,9 @@ import {
 } from "./resizable";
 import { PANE_HANDLE_LABELS, PANE_WIDTH_STORAGE_KEYS } from "./resizable-pane";
 
-export const WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX = 264;
-export const WORKSPACE_SIDEBAR_MIN_WIDTH_PX = 264;
-export const WORKSPACE_SIDEBAR_MAX_RATIO = 0.5;
+export const WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX = paneWidth.secondaryNav.default;
+export const WORKSPACE_SIDEBAR_MIN_WIDTH_PX = paneWidth.secondaryNav.min;
+export const WORKSPACE_SIDEBAR_MAX_RATIO = paneMaxRatio.secondaryNav;
 export const WORKSPACE_SIDEBAR_COLLAPSED_WIDTH_PX = 4;
 export const WORKSPACE_SIDEBAR_COLLAPSED_WIDTH_WINDOWS_PX = 6;
 /** zcode: `duration-200` on the collapsed panel's width/opacity. */
@@ -86,7 +86,7 @@ export interface SidebarProps {
 
 /** The left column: a fixed panel of the shell's split, 264px by default. */
 export function Sidebar(props: SidebarProps) {
-  const widthPx = signal(WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX);
+  const widthPx = signal<number>(WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX);
   // Width transitions run only for a collapse/expand, never during a drag: a
   // transition while the core moves the width frame by frame would make the
   // panel trail the pointer (the reference app keeps the same rule).
