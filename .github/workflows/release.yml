@@ -52,7 +52,8 @@ jobs:
         with:
           version: v0.9.0
 
-      - run: echo "setup-nsh resolved ${{ steps.nsh.outputs.nsh-version }}" && nsh --version
+      - name: log the NSH version
+        run: echo "setup-nsh resolved ${{ steps.nsh.outputs.nsh-version }}" && nsh --version
 
       - name: install Rust 1.100.1 and targets
         run: |
@@ -219,7 +220,8 @@ jobs:
         with:
           version: v0.9.0
 
-      - run: echo "setup-nsh resolved ${{ steps.nsh.outputs.nsh-version }}" && nsh --version
+      - name: log the NSH version
+        run: echo "setup-nsh resolved ${{ steps.nsh.outputs.nsh-version }}" && nsh --version
 
       - uses: actions/cache@v4
         with:
