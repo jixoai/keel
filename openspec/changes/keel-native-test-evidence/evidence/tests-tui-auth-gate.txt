@@ -1,0 +1,6 @@
+$ nsh test --target tui src/screens/auth-gate.test.tsx
+✓ src/screens/auth-gate.test.tsx › 原生壳：登录门不渲染，自动以本机管理员进入 (527ms)
+✓ src/screens/auth-gate.test.tsx › Web（非原生）：保留登录门与凭据表单 (556ms)
+✓ src/screens/auth-gate.test.tsx › 原生壳：服务没有本机入口时是重试面，不是密码表单 (769ms)
+✓ src/screens/auth-gate.test.tsx › 原生壳：claim 失败落到 native 重试面，重试恢复后进入 (973ms)
+✓ 4 tests: 4 passed, 0 failed (3.0s)

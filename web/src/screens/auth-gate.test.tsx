@@ -38,3 +38,22 @@ test("原生壳：服务没有本机入口时是重试面，不是密码表单",
   expect(app.shows("id:native-admin-retry")).toBe(true);
   expect(app.texts().join("\n")).toContain("本机管理员入口不可用");
 });
+
+test("原生壳：claim 失败落到 native 重试面，重试恢复后进入", async () => {
+  const app = await openGate("native-claim-fails");
+  await app.waitFor("id:native-admin-unavailable");
+
+  // A failed local-session POST is a server error, not a reason to show a
+  // credential form: the native gate keeps its retry face.
+  expect(app.shows("id:login-gate")).toBe(false);
+  expect(app.shows("id:login-username")).toBe(false);
+  expect(app.shows("id:native-admin-retry")).toBe(true);
+  expect(app.texts().join("\n")).toContain("无法以本机管理员进入");
+
+  // The harness fails only the first claim; the retry (the same call the
+  // button makes) must enter without a password.
+  await app.press("id:native-admin-retry");
+  await app.waitFor("id:harness-signed-in");
+  expect(app.shows("id:login-gate")).toBe(false);
+  expect(app.texts().join("\n")).toContain("已进入应用");
+});

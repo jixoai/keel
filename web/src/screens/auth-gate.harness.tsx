@@ -5,6 +5,8 @@
 //
 //   native              a local-only deployment with the local-admin entry
 //   native-unavailable  a deployment with no local entry (auth=required)
+//   native-claim-fails  a native launch whose first local-session POST answers
+//                       500; the retry then succeeds (issue #198)
 //   web                 an ordinary Web deployment (the login gate stays)
 //
 // The transport is the real `KeelHttp`; only `fetch` is stubbed, so the same
@@ -49,6 +51,10 @@ const claimed = (): unknown => ({
   account: localAdminAccount,
 });
 
+// The failure scenario fails the first claim only: the test presses the
+// native retry button, and the second POST proves recovery.
+let claimAttempts = 0;
+
 const stub: FetchLike = async (input, init) => {
   const path = String(input).split("?")[0];
   const method = (init?.method ?? "GET").toUpperCase();
@@ -56,6 +62,10 @@ const stub: FetchLike = async (input, init) => {
     case "GET /v1/auth/session":
       return json(200, sessionDoc());
     case "POST /v1/auth/local-session":
+      claimAttempts += 1;
+      if (scenario() === "native-claim-fails" && claimAttempts === 1) {
+        return json(500, { error: "internal_error" });
+      }
       return json(200, claimed());
     case "GET /v1/auth/whoami":
       return json(200, {
