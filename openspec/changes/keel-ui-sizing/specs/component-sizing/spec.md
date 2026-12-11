@@ -28,7 +28,8 @@ values are structural and pass; a multiplication step is a named role
 Property-name spellings are folded before the rules run: identifier characters
 written as `\uXXXX`/`\u{…}` are decoded first (so a leading escape such as
 `\u0068eight:` or one inside a quoted/computed key reads as a plain name),
-then computed keys (`["height"]:`) and quoted keys (`"height":`) fold to the
+then computed keys (`["height"]:`, a quoted literal) and bare bracket keys
+(`[height]:`, a bound identifier) and quoted keys (`"height":`) fold to the
 plain property. A property name that still carries an escape in key position
 MUST fail `escaped-name`: an escape hides the real property from review. Key
 position is decided on the masked text at the raw offsets (comment and string

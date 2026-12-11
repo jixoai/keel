@@ -276,13 +276,15 @@ function numericLiterals(expression) {
   return literals;
 }
 
-/** The three spellings of an escaped property key, each including its colon:
- * a computed key `["…"]:`, a quoted key `"…":`, and a bare name `\u0068eight:`.
- * Each is matched against the masked text, where a string value's content is
- * blanks and a comment is gone. */
+/** The spellings of an escaped property key, each including its colon: a
+ * computed key `["…"]:`, a quoted key `"…":`, a bare bracket key
+ * `[\u0068eight]:`, and a bare name `\u0068eight:`. Each is matched against
+ * the masked text, where a string value's content is blanks and a comment is
+ * gone. */
 const ESCAPE_ATOM = "\\\\u(?:[0-9a-fA-F]{4}|\\{[0-9a-fA-F]+\\})";
 const ESCAPED_KEY_FORMS = [
   new RegExp(`\\[\\s*(["'\`])(?:[^"'\`\\n]*${ESCAPE_ATOM}[^"'\`\\n]*)\\1\\s*\\]\\s*:`, "g"),
+  new RegExp(`\\[\\s*((?:[\\w$]|${ESCAPE_ATOM})+)\\s*\\]\\s*:`, "g"),
   new RegExp(`(["'\`])(?:[^"'\`\\n]*${ESCAPE_ATOM}[^"'\`\\n]*)\\1\\s*:`, "g"),
   new RegExp(`(?<![\\w$.])(?:[\\w$]|${ESCAPE_ATOM})+\\s*:`, "g"),
 ];
@@ -511,7 +513,9 @@ function stripCommentsAndStrings(source) {
  *   1. computed keys with a literal name — `["height"]:`, `['width']:`,
  *      ``[`gap`]:``;
  *   2. quoted keys — `"height":`, `'width':`;
- *   3. identifiers written with unicode escapes — `ma\u0072ginStart:`.
+ *   3. identifiers written with unicode escapes — `ma\u0072ginStart:`;
+ *   4. bare bracket keys — `[height]:` (a bound identifier), which compile to
+ *      the same property as the quoted form once the binding resolves.
  *
  * A computed key whose expression is not a literal (`[k]:`), or a name that
  * decodes to something not identifier-like, stays as written: the lint cannot
@@ -519,6 +523,7 @@ function stripCommentsAndStrings(source) {
  */
 const NAME_CHARS = "[A-Za-z_$][\\w$]*";
 const COMPUTED_KEY = new RegExp(`\\[\\s*(["'\`])(${NAME_CHARS})\\1\\s*\\]\\s*:`, "g");
+const BARE_COMPUTED_KEY = new RegExp(`\\[\\s*(${NAME_CHARS})\\s*\\]\\s*:`, "g");
 const QUOTED_KEY = new RegExp(`(["'])(${NAME_CHARS})\\1:`, "g");
 const ESCAPED_NAME = /\\u(?:([0-9a-fA-F]{4})|\{([0-9a-fA-F]+)\})/g;
 
@@ -617,6 +622,14 @@ function unescapeIdentifiers(source) {
  * names. */
 function normalizePropertyNames(source) {
   let text = unescapeIdentifiers(source).replace(COMPUTED_KEY, (whole, quote, name) => foldName(whole, name, ":"));
+  // A bare bracket key (`[height]:`) is the same property as `height:` once the
+  // binding resolves. It only counts in key position (right after `{`/`,`).
+  text = text.replace(BARE_COMPUTED_KEY, (whole, name, offset, full) => {
+    let before = offset - 1;
+    while (before >= 0 && /\s/.test(full[before])) before--;
+    if (before < 0 || !(full[before] === "{" || full[before] === ",")) return whole;
+    return foldName(whole, name, ":");
+  });
   // A quoted key only counts in key position: right after `{` or `,`.
   text = text.replace(QUOTED_KEY, (whole, quote, name, offset, full) => {
     let before = offset - 1;
@@ -1078,6 +1091,8 @@ function runSelfTest() {
     ["one-off-dimension", "leading-escape", "export const A = <View style={{ \\u0068eight: 760 }} />;", "height: 760"],
     ["escaped-name", "quoted-escape", "export const A = <View style={{ \"he\\u0068ght\": 760 }} />;", "he\\u0068ght"],
     ["escaped-name", "computed-escape", "export const A = <View style={{ [\"\\u0068eight\"]: 760 }} />;", "\\u0068eight"],
+    ["one-off-dimension", "bare-computed", "export const A = <View style={{ [height]: 760 }} />;", "height: 760"],
+    ["escaped-name", "bare-computed-escape", "export const A = <View style={{ [\\u0068eight]: 760 }} />;", "\\u0068eight"],
   ];
   const matrixProblems = [];
   for (const [rule, variant, fixture, expected] of MATRIX) {

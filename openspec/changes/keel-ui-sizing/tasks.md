@@ -35,5 +35,6 @@
       judged on the raw-offset mask (comments/string contents blanked, offsets
       unchanged), so a brace or comma inside prose cannot make a word look like
       a key; prose controls cover comment, string, JSX text, attribute and
-      template forms. The adversarial matrix is 29 rows (every rule × multiline,
-      encoded, separator, computed, quoted, escaped, logical).
+      template forms. The adversarial matrix is 31 rows (every rule × multiline,
+      encoded, separator, computed (quoted and bare bracket), quoted, escaped,
+      logical).

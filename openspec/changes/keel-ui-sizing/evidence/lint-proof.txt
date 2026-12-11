@@ -31,18 +31,26 @@ kit-imports:    2 violation(s) in web/src/screens, web/App.tsx and web/src/ui/ki
 
 ### (8-1a) escaped names in key position (must fail)
 web/src/screens/zz-plant.tsx:5 escaped-name ["\u0068eight"]: — writes a property name with unicode escapes — a property is spelled plainly; only a plain name can be reviewed
+web/src/screens/zz-plant.tsx:6 escaped-name [\u0068eight]: — writes a property name with unicode escapes — a property is spelled plainly; only a plain name can be reviewed
 web/src/screens/zz-plant.tsx:3 escaped-name "he\u0068ght": — writes a property name with unicode escapes — a property is spelled plainly; only a plain name can be reviewed
 web/src/screens/zz-plant.tsx:4 escaped-name "\u0068eight": — writes a property name with unicode escapes — a property is spelled plainly; only a plain name can be reviewed
 web/src/screens/zz-plant.tsx:1 escaped-name \u0068eight: — writes a property name with unicode escapes — a property is spelled plainly; only a plain name can be reviewed
 web/src/screens/zz-plant.tsx:2 escaped-name \u{68}eight: — writes a property name with unicode escapes — a property is spelled plainly; only a plain name can be reviewed
 web/src/screens/zz-plant.tsx:1 one-off-dimension height: 760 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
 web/src/screens/zz-plant.tsx:2 one-off-dimension height: 760 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
-kit-size-lint: 7 violation(s) in web/src/screens and web/App.tsx
+kit-size-lint: 8 violation(s) in web/src/screens and web/App.tsx
 exit=1
 
 ### (8-1b) the same spelling as prose (must pass)
 kit-size-lint: clean — web/src/screens and web/App.tsx write no one-off sizes
 exit=0
+
+### (9-1) a bare bracket key naming a size is caught too
+web/src/screens/zz-plant.tsx:3 escaped-name [\u0068eight]: — writes a property name with unicode escapes — a property is spelled plainly; only a plain name can be reviewed
+web/src/screens/zz-plant.tsx:1 one-off-dimension height: 760 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-plant.tsx:2 one-off-dimension height: 760 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+kit-size-lint: 3 violation(s) in web/src/screens and web/App.tsx
+exit=1
 
 ### (7-1) leading escape
 web/src/screens/zz-plant.tsx:1 escaped-name \u0068eight: — writes a property name with unicode escapes — a property is spelled plainly; only a plain name can be reviewed
