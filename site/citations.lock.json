@@ -137,7 +137,7 @@
       "156": "c969c6e8a6725bb18e38542f6621fabaeb89170d984a5336692c2cb56ab9f915"
     },
     "docs/HARNESS.md": {
-      "65": "ed01b4e6d84689de84169a4aabb783d69dffd352913aa2caaf50d4110e7c165d"
+      "69": "ed01b4e6d84689de84169a4aabb783d69dffd352913aa2caaf50d4110e7c165d"
     },
     "docs/HOST.md": {
       "61": "87548b03c2b04cc0dba68d0e91ed0d63ed0d4f868a4e51f6e42648d1ebc19db6",
@@ -189,10 +189,10 @@
       "262": "9a48881d4f6de1f0bc65455b1a8ac6993d4a7c2beefd4bec3f22113f5a7a794c"
     },
     "docs/RUNBOOK.md": {
-      "891": "b776b22916dfce407a3e3d5330b0a9a6088e58a5c601c4ff481f6a2c9c704353",
-      "966": "7b5b962dcb319dd95765aa3ef8a75c518ad34ebd62617f9857104b91363e1df5",
-      "986": "bd5187c95c6c6094157df87e0b4ecc716df83c6c0cf8b41bc14e3c0fa1ca7c52",
-      "1071": "919db30b4be9d1b13786b6b53c8bba3e89db0b4706e1e7987a8ec1778d027823"
+      "893": "b776b22916dfce407a3e3d5330b0a9a6088e58a5c601c4ff481f6a2c9c704353",
+      "968": "7b5b962dcb319dd95765aa3ef8a75c518ad34ebd62617f9857104b91363e1df5",
+      "988": "bd5187c95c6c6094157df87e0b4ecc716df83c6c0cf8b41bc14e3c0fa1ca7c52",
+      "1073": "919db30b4be9d1b13786b6b53c8bba3e89db0b4706e1e7987a8ec1778d027823"
     },
     "docs/SERVICE-GRAPH.md": {
       "30": "a3c355f13a79be9b0901a3d855bdd7b165069b31558c3c8c0adc14992f88779d",
@@ -858,7 +858,7 @@
       "13": "a2c2339691fc48fbd14fb307292dff3e21222712d9240810742d7df0c6d74dfb"
     },
     "web/src/screens/settings.tsx": {
-      "6334": "5b7c2fc5b18b464d797a5141cb373ecf0d84f79a14e11c7b3da779f1b9742a06"
+      "6351": "5b7c2fc5b18b464d797a5141cb373ecf0d84f79a14e11c7b3da779f1b9742a06"
     }
   },
   "documents": {
@@ -1047,7 +1047,7 @@
       "docs/LOADOUT.md:44",
       "docs/LOADOUT.md:48",
       "docs/LOADOUT.md:115",
-      "docs/RUNBOOK.md:966",
+      "docs/RUNBOOK.md:968",
       "internal/loadout/conformance.go:18",
       "internal/loadout/conformance.go:18",
       "internal/loadout/conformance.go:55",
@@ -1064,7 +1064,7 @@
       "docs/MATURITY.md:8",
       "docs/MATURITY.md:37",
       "docs/MATURITY.md:51",
-      "docs/RUNBOOK.md:986"
+      "docs/RUNBOOK.md:988"
     ],
     "docs/core/files.md": [
       "cmd/keel/edge_quota.go:58",
@@ -1207,8 +1207,8 @@
       "docs/BLOB-LIFECYCLE.md:161",
       "docs/LOADOUT.md:168",
       "docs/MATURITY.md:23",
-      "docs/RUNBOOK.md:891",
-      "docs/RUNBOOK.md:1071",
+      "docs/RUNBOOK.md:893",
+      "docs/RUNBOOK.md:1073",
       "internal/blob/gc.go:86",
       "internal/blob/gc.go:142",
       "internal/blob/stream.go:116",
@@ -1234,7 +1234,7 @@
     ],
     "docs/core/tenancy.md": [
       "cmd/keel/serve.go:922",
-      "docs/HARNESS.md:65",
+      "docs/HARNESS.md:69",
       "docs/HOST.md:172",
       "docs/HOST.md:177",
       "docs/HOST.md:178",
@@ -1488,7 +1488,7 @@
       "scripts/plugin-catalog.mjs:13",
       "web/src/plugins/slots.tsx:1",
       "web/src/screens/plugins.tsx:1",
-      "web/src/screens/settings.tsx:6334"
+      "web/src/screens/settings.tsx:6351"
     ],
     "docs/harness/plugins/kinds.md": [
       "cmd/keel/plugins_ui.go:17",
@@ -1868,7 +1868,7 @@
       "docs/LOADOUT.md:44",
       "docs/LOADOUT.md:48",
       "docs/LOADOUT.md:115",
-      "docs/RUNBOOK.md:966",
+      "docs/RUNBOOK.md:968",
       "internal/loadout/conformance.go:18",
       "internal/loadout/conformance.go:18",
       "internal/loadout/conformance.go:55",
@@ -1885,7 +1885,7 @@
       "docs/MATURITY.md:8",
       "docs/MATURITY.md:37",
       "docs/MATURITY.md:51",
-      "docs/RUNBOOK.md:986"
+      "docs/RUNBOOK.md:988"
     ],
     "docs/zh/core/files.md": [
       "cmd/keel/edge_quota.go:58",
@@ -2030,8 +2030,8 @@
       "docs/BLOB-LIFECYCLE.md:161",
       "docs/LOADOUT.md:168",
       "docs/MATURITY.md:23",
-      "docs/RUNBOOK.md:891",
-      "docs/RUNBOOK.md:1071",
+      "docs/RUNBOOK.md:893",
+      "docs/RUNBOOK.md:1073",
       "internal/blob/gc.go:86",
       "internal/blob/gc.go:142",
       "internal/blob/stream.go:116",
@@ -2057,7 +2057,7 @@
     ],
     "docs/zh/core/tenancy.md": [
       "cmd/keel/serve.go:922",
-      "docs/HARNESS.md:65",
+      "docs/HARNESS.md:69",
       "docs/HOST.md:172",
       "docs/HOST.md:177",
       "docs/HOST.md:178",
@@ -2311,7 +2311,7 @@
       "scripts/plugin-catalog.mjs:13",
       "web/src/plugins/slots.tsx:1",
       "web/src/screens/plugins.tsx:1",
-      "web/src/screens/settings.tsx:6334"
+      "web/src/screens/settings.tsx:6351"
     ],
     "docs/zh/harness/plugins/kinds.md": [
       "cmd/keel/plugins_ui.go:17",
