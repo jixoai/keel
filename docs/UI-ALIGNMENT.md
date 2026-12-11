@@ -196,8 +196,12 @@ node scripts/kit-imports.mjs --self-test && node scripts/kit-imports.mjs --web w
   `kit-size-vocabulary.generated.mjs`（入库）；不认识的成员按 dimension 兜底（fail
   closed）。`--check` 在 CI/`kit-gate.sh` 里防止词表过期，self-test 另有一条完整性
   用例（typings 里每个数字属性都必须在表内且被扫描）。
-- **计算键**：`["height"]:`、`['width']:`、``[`gap`]:`` 与 `height:` 同义：分词前按位
-  归一化（括号/引号清空、名字与冒号留在原位），字节长度与偏移不变。
+- **属性名写法归一化**：分词前先**解码**标识符里的 `\uXXXX`/`\u{…}`，再把
+  计算键（`["height"]:`）、引号键（`"height":`/`'width':`）与裸名折叠成 `name:`
+  ——名字与冒号留在原位，字节长度与偏移不变。落在键位置、却带转义的属性名本身
+  报 `escaped-name`（转义把真实属性藏起来，且解码后不一定还是尺寸角色）。
+  `— follow-up: `<Text>height: 760</Text>`（正文里出现 `name: 数值`）目前会被
+  尺寸规则误报，是既有精度问题，另行处理，本轮不改。
 - **尺寸**：屏幕只读令牌或具名角色——`space` 阶梯、`typeScale`、`radius`、
   `iconSize`、`touchTarget`、`rowHeight`、`bandHeight`、`column`、`box`、`overlay`、
   `offset`（绝对定位的角色：tick/edge/lane…）、`tracking`（字距角色）、

@@ -87,6 +87,11 @@ const RULES = {
     reason:
       "writes the 44px touch floor — pass touchStyle()/touchTargetStyle()/touchHeightProp() from the kit",
   },
+  escapedName: {
+    id: "escaped-name",
+    reason:
+      "writes a property name with unicode escapes — a property is spelled plainly; only a plain name can be reviewed",
+  },
   hairline: {
     id: "raw-hairline",
     reason: "writes a border/outline width — a hairline is 0, 1 or 2; read the kit's hairline/outline helpers",
@@ -504,7 +509,7 @@ function stripCommentsAndStrings(source) {
 const NAME_CHARS = "[A-Za-z_$][\\w$]*";
 const COMPUTED_KEY = new RegExp(`\\[\\s*(["'\`])(${NAME_CHARS})\\1\\s*\\]\\s*:`, "g");
 const QUOTED_KEY = new RegExp(`(["'])(${NAME_CHARS})\\1:`, "g");
-const ESCAPED_NAME = /\\u(?:([0-9a-fA-F]{4})|\\{([0-9a-fA-F]+)\\})/g;
+const ESCAPED_NAME = /\\u(?:([0-9a-fA-F]{4})|\{([0-9a-fA-F]+)\})/g;
 
 /** Fold one match to `name` + padding, keeping its total length and its colon
  * at the same offset. */
@@ -525,9 +530,24 @@ function decodeEscape(whole, four, braced) {
   return /^[\w$]$/.test(ch) ? ch : whole;
 }
 
-/** Every property-name spelling folded to `name:`, offsets preserved. */
+/** Decode `\uXXXX` / `\u{…}` sequences that name an identifier character,
+ * over the whole source and BEFORE any folding. A leading escape
+ * (`\u0068eight:`) or one inside a quoted/computed key
+ * (`"he\u0068ght":`) then reads as a plain name in every later pass.
+ *
+ * Only identifier characters are decoded, so a sequence can never introduce or
+ * remove a line break: line numbers stay true for the rest of the gate. Any
+ * other escape (a quote, a newline, a symbol) is left as written — the lint
+ * must not invent a name or reflow the file. */
+function unescapeIdentifiers(source) {
+  return source.replace(ESCAPED_NAME, (whole, four, braced) => decodeEscape(whole, four, braced));
+}
+
+/** Every property-name spelling folded to `name:`, offsets preserved. Runs on
+ * the already-unescaped source, so the name patterns only ever see plain
+ * names. */
 function normalizePropertyNames(source) {
-  let text = source.replace(COMPUTED_KEY, (whole, quote, name) => foldName(whole, name, ":"));
+  let text = unescapeIdentifiers(source).replace(COMPUTED_KEY, (whole, quote, name) => foldName(whole, name, ":"));
   // A quoted key only counts in key position: right after `{` or `,`.
   text = text.replace(QUOTED_KEY, (whole, quote, name, offset, full) => {
     let before = offset - 1;
@@ -559,7 +579,8 @@ const lineAt = (text, offset) => text.slice(0, offset).split("\n").length;
 
 function scanFile(file, display) {
   const violations = [];
-  const { lines, text } = tokenize(fs.readFileSync(file, "utf8"));
+  const source = fs.readFileSync(file, "utf8");
+  const { lines, text } = tokenize(source);
   const placeholders = placeholderTags(text);
 
   // An exemption comment without a reason is its own violation.
@@ -577,6 +598,28 @@ function scanFile(file, display) {
     }
     return false;
   };
+
+  // An escaped property name in key position (`\u0068eight:`, `"he\u0068ght":`,
+  // `["\u0068eight"]:`) is refused outright: escapes hide the real property
+  // from review, and a decoded name may not even be a size role. Read from the
+  // raw source (before unescaping) with its own offsets.
+  for (const match of source.matchAll(/([^\s{};()]+)\s*:/g)) {
+    const token = match[1];
+    if (!token.includes("\\u")) continue;
+    // A property name: bare (`\u0068eight:`), quoted (`"he\u0068ght":`,
+    // `'he\u0068ght':`) or a computed key (`["\u0068eight"]:`). A colon
+    // inside a sentence ("note:") is prose and is skipped by the key check.
+    const name = token.replace(/^[\[\]"'`]+|[\[\]"'`]+$/g, "");
+    if (!/^(?:[\w$]|\\u(?:[0-9a-fA-F]{4}|\{[0-9a-fA-F]+\}))+$/.test(name)) continue;
+    if (exempt("escaped-name", match.index)) continue;
+    violations.push({
+      file: display,
+      line: lineAt(source, match.index),
+      rule: "escaped-name",
+      value: `${token}:`.slice(0, 40),
+      reason: RULES.escapedName.reason,
+    });
+  }
 
   // 1-4, 6: a size property and its whole value expression, over the whole
   // file. A number anywhere in the expression fails unless it is 0 or 1.
@@ -927,6 +970,9 @@ function runSelfTest() {
     ["off-ladder-gap", "escaped-name", "export const A = <View style={{ ma" + "\\" + "u0072ginStart: 24 }} />;", "marginStart: 24"],
     ["rounded-without-curve", "logical-radius", `export const A = <View style={{ borderTopStartRadius: radius.md }} />;`, "borderRadius without borderCurve"],
     ["rounded-without-curve", "logical-radius-end", `export const A = <View style={{ borderBottomEndRadius: radius.lg }} />;`, "borderRadius without borderCurve"],
+    ["one-off-dimension", "leading-escape", "export const A = <View style={{ \\u0068eight: 760 }} />;", "height: 760"],
+    ["escaped-name", "quoted-escape", "export const A = <View style={{ \"he\\u0068ght\": 760 }} />;", "he\\u0068ght"],
+    ["one-off-dimension", "computed-escape", "export const A = <View style={{ [\"\\u0068eight\"]: 760 }} />;", "height: 760"],
   ];
   const matrixProblems = [];
   for (const [rule, variant, fixture, expected] of MATRIX) {

@@ -29,3 +29,8 @@
       1280×900 and 390×844.
 - [x] 1.8 Split `kit-imports`/`kit-gate` wiring with the sizing gate; icon gate
       lives in `keel-ui-icons`.
+- [x] 1.9 Property-name spellings: identifiers are unescaped first
+      (`\uXXXX` / `\u{…}`), then computed/quoted/bare names fold to `name:`;
+      an escaped name in key position fails `escaped-name`. The adversarial
+      matrix is 29 rows (every rule × multiline, encoded, separator,
+      computed, quoted, escaped, logical).
