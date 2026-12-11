@@ -81,10 +81,11 @@ host 的 Build MUST 保持 PR2 之前的存在性规则：只有该 family 存�
 Bot 媒体选择的 attempt MUST NOT 因为「该 family 声明了 disabled/不可执行模型」而多出
 一个工具；文档中该 family 完全没有模型时 MUST 保持 absent-family 语义（不接线）。
 
-当 attempt 的 Bot 媒体选择对该 family 非零（完整引用或半引用）时，该 attempt MUST
-仍然暴露该 family 的媒体工具，即使 host 没有接线它：provider/model 被删除、整个
-family 不存在、只剩 disabled 模型、demo-only，或存量半引用都 MUST 得到一个 typed
-`config` 失败，MUST NOT 以“工具不存在”静默消失，MUST NOT 发起 provider 请求。
+当 attempt 的 Bot 媒体选择对该 family 非零（完整引用或半引用）、且 Bot 的 Harness
+授予该工具名时，该 attempt MUST 仍然暴露该 family 的媒体工具，即使 host 没有接线它：
+provider/model 被删除、整个 family 不存在、只剩 disabled 模型、demo-only，或存量
+半引用都 MUST 得到一个 typed `config` 失败，MUST NOT 以“工具不存在”静默消失，
+MUST NOT 发起 provider 请求。
 
 #### Scenario: 只有 disabled 模型且没有 Bot 选择
 - **GIVEN** tenant 文档只声明一个 disabled 的图片模型，且 Bot 没有 `media.image`
