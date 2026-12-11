@@ -53,7 +53,9 @@ import {
   typeScale,
   weight,
   type SelectItem,
-} from "../ui/kit";
+  radius,
+  column,
+  corners,} from "../ui/kit";
 import { fieldHeightProp, isMobile, touchStyle } from "./books/common";
 
 // ---- form state (module-level, like the other settings sections) ----------
@@ -135,7 +137,7 @@ function ErrorBlock(props: { text: string; code?: string | null; onRetry: () => 
       style={{
         gap: space.md,
         padding: space.lg,
-        borderRadius: 12,
+        borderRadius: radius.lg, ...corners(),
         borderWidth: 1,
         borderColor: color.danger,
         backgroundColor: color.dangerTint,
@@ -168,7 +170,7 @@ function SkillRow(props: { skill: SkillRecordView }) {
       style={{
         gap: space.md,
         padding: space.lg,
-        borderRadius: 12,
+        borderRadius: radius.lg, ...corners(),
         borderWidth: 1,
         borderColor: color.border,
         backgroundColor: color.card,
@@ -369,7 +371,7 @@ function DetailDialog() {
               <Badge variant="outline" label={`来源 ${detail()?.sourceId ?? ""}`} />
             </If>
           </View>
-          <Scroll style={{ maxHeight: 220 }}>
+          <Scroll style={{ maxHeight: column.rail }}>
             <Text
               testID="skill-detail-body"
               style={{
@@ -530,7 +532,7 @@ export function SkillsSection() {
               style={{
                 gap: space.xs,
                 padding: space.md,
-                borderRadius: 12,
+                borderRadius: radius.lg, ...corners(),
                 borderWidth: 1,
                 borderColor: color.danger,
                 backgroundColor: color.dangerTint,
@@ -585,7 +587,7 @@ export function SkillsSection() {
                   onChange={(checked) => installAllowUntrusted.set(checked)}
                   label={`允许未信任源 ${installAllowUntrusted() ? "是" : "否"}`}
                   accessibilityLabel="允许从未信任源安装"
-                  style={isMobile() ? { minHeight: 44 } : undefined}
+                  style={touchStyle()}
                 />
               </Field>
             </FieldGroup>

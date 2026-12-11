@@ -59,6 +59,7 @@ export function Popover(props: {
           maxHeight: "88%",
           padding: space.lg,
           borderRadius: radius.lg,
+          borderCurve: "continuous",
           ...glassPopover(),
         },
         props.style ?? null,

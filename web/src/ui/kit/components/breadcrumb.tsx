@@ -96,6 +96,7 @@ export function BreadcrumbLink(props: {
           height: 24,
           paddingHorizontal: space.xs,
           borderRadius: radius.sm,
+          borderCurve: "continuous",
         },
         props.style ?? null,
       ]}

@@ -107,6 +107,7 @@ export function AccordionItem(props: {
             height: 36,
             paddingHorizontal: space.sm,
             borderRadius: radius.sm,
+            borderCurve: "continuous",
           }}
         >
           <Text style={{ flex: 1, fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground }}>

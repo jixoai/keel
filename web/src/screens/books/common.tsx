@@ -28,16 +28,22 @@ import {
   Segmented,
   alpha,
   color,
+  column,
   controlHeight,
   font,
   lineHeight,
   radius,
+  rowHeight,
   space,
+  touchTarget,
+  touchTargetStyle as kitTouchTargetStyle,
+  touchStyle as kitTouchStyle,
   typeScale,
   useMotion,
   weight,
   type BadgeVariant,
-} from "../../ui/kit";
+  corners,
+  tracking,} from "../../ui/kit";
 import { Icon, type IconName } from "../../ui/icons";
 import { store } from "../../data/store";
 import { riskLabel, type CapabilityRisk } from "../../data/permission-catalog";
@@ -51,7 +57,7 @@ export const BOOK_PAPER_MAX_WIDTH_PX = 1040;
 export const BOOK_MATRIX_MAX_WIDTH_PX = 820;
 export const BOOK_MOBILE_MAX_PX = 767;
 export const BOOK_WIDE_MIN_PX = 1440;
-export const BOOK_TOUCH_PX = 44;
+export const BOOK_TOUCH_PX = touchTarget;
 /** The one field height the shell's toolbars, filters and forms share: 34px on
  * a pointer layout, the 44px touch floor on a phone. A Select, an Input, a
  * range segment, a scope stamp and a form button all read this, so a row has
@@ -72,8 +78,10 @@ export const recordsInline = (): boolean => windowSize().width >= BOOK_RECORDS_I
 
 /** A control that meets the 44px touch floor on a phone and keeps the kit's
  * own height elsewhere. */
-export const touchStyle = (): StyleProp<ViewStyle> =>
-  isMobile() ? { height: BOOK_TOUCH_PX, minHeight: BOOK_TOUCH_PX } : null;
+export const touchStyle = (): StyleProp<ViewStyle> => kitTouchStyle(isMobile());
+
+/** A 44 × 44 square press target (a phone's icon button). */
+export const touchSquare = (): StyleProp<ViewStyle> => kitTouchTargetStyle(isMobile());
 
 /** The height of a field-row control on this layout. */
 export const fieldHeight = (): number => (isMobile() ? BOOK_TOUCH_PX : BOOK_FIELD_HEIGHT_PX);
@@ -217,7 +225,7 @@ export function Kicker(props: { icon?: IconName; text: string; testID?: string }
         style={{
           fontFamily: font.mono,
           fontSize: typeScale.sm,
-          letterSpacing: 0.5,
+          letterSpacing: tracking.heading,
           color: color.mutedForeground,
         }}
       >
@@ -254,7 +262,7 @@ export function SheetHead(props: {
             lineHeight: Math.round((isMobile() ? typeScale.section : typeScale["3xl"]) * lineHeight.tight),
             fontWeight: weight.semibold,
             color: color.foreground,
-            letterSpacing: -0.4,
+            letterSpacing: tracking.display,
           }}
         >
           {props.title}
@@ -302,10 +310,10 @@ export function BandHead(props: { num: string; title: string; right?: JSX.Elemen
         borderBottomColor: color.border,
       }}
     >
-      <Text style={{ fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 1, color: color.mutedForeground, paddingBottom: 2 }}>
+      <Text style={{ fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: tracking.mono, color: color.mutedForeground, paddingBottom: space.xxs }}>
         {props.num}
       </Text>
-      <Text style={{ fontSize: typeScale.section, fontWeight: weight.semibold, color: color.foreground, letterSpacing: -0.2 }}>
+      <Text style={{ fontSize: typeScale.section, fontWeight: weight.semibold, color: color.foreground, letterSpacing: tracking.tight }}>
         {props.title}
       </Text>
       {props.right ? (
@@ -428,7 +436,7 @@ export function ObjectSpine(props: {
     <View
       testID={props.testID ?? "object-spine"}
       style={{
-        width: isWide() ? BOOK_SPINE_WIDTH_PX : 200,
+        width: isWide() ? BOOK_SPINE_WIDTH_PX : column.prose,
         flexShrink: 0,
         minHeight: 0,
         flexDirection: "column",
@@ -446,7 +454,7 @@ export function ObjectSpine(props: {
               lineHeight: Math.round(typeScale["2xl"] * lineHeight.tight),
               fontWeight: weight.semibold,
               color: color.foreground,
-              letterSpacing: -0.3,
+              letterSpacing: tracking.tighter,
               numberOfLines: 2,
               textOverflow: "ellipsis",
             }}
@@ -476,7 +484,7 @@ export function ObjectSpine(props: {
               <Each of={props.facts} key={(fact) => fact.label}>
                 {(fact) => (
                   <View style={{ flexDirection: "row", alignItems: "baseline", gap: space.sm }}>
-                    <Text style={{ width: 58, flexShrink: 0, fontSize: typeScale.sm, color: color.mutedForeground }}>
+                    <Text style={{ width: column.fact, flexShrink: 0, fontSize: typeScale.sm, color: color.mutedForeground }}>
                       {fact().label}
                     </Text>
                     <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.sm, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
@@ -505,7 +513,7 @@ export function ObjectSpine(props: {
                       flexDirection: "row",
                       alignItems: "center",
                       gap: space.sm,
-                      minHeight: 32,
+                      minHeight: rowHeight.compact,
                       paddingHorizontal: space.xs,
                       borderLeftWidth: 2,
                       borderLeftColor: active() ? color.foreground : "transparent",
@@ -580,7 +588,7 @@ export function navigateAfterDialogClose(open: () => void): void {
 export function FactLine(props: { label: string; value: string; mono?: boolean; wrap?: boolean }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "baseline", gap: space.md, minWidth: 0 }}>
-      <Text style={{ width: 64, flexShrink: 0, fontSize: typeScale.sm, color: color.mutedForeground }}>{props.label}</Text>
+      <Text style={{ width: column.idWide, flexShrink: 0, fontSize: typeScale.sm, color: color.mutedForeground }}>{props.label}</Text>
       <Text
         style={{
           flex: 1,
@@ -624,13 +632,13 @@ export function ScopeStamp(props: { label: string; unset?: boolean; disabled?: b
       focusStyle={booksFocusStyle()}
       style={{
         height: fieldHeight(),
-        minWidth: 120,
+        minWidth: column.label,
         paddingHorizontal: space.sm,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
         gap: space.xs,
-        borderRadius: radius.sm,
+        borderRadius: radius.sm, ...corners(),
         borderWidth: 1,
         borderStyle: unset() ? "dashed" : "solid",
         borderColor: unset() ? color.border : props.disabled ? color.border : color.fieldEdge,
@@ -662,7 +670,7 @@ export function StateNote(props: { tone: "info" | "warning" | "danger" | "succes
         alignItems: "flex-start",
         gap: space.md,
         padding: space.md,
-        borderRadius: radius.md,
+        borderRadius: radius.md, ...corners(),
         backgroundColor: face(),
         borderWidth: 1,
         borderColor: alpha(ink(), 0.3),
@@ -705,7 +713,7 @@ export function PageLoading(props: { rows?: number; label?: string; testID?: str
                 flexDirection: "row",
                 alignItems: "center",
                 gap: space.md,
-                height: 44,
+                height: rowHeight.base,
                 borderBottomWidth: 1,
                 borderBottomColor: color.border,
               }}

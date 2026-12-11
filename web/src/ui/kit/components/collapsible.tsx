@@ -103,6 +103,7 @@ export function CollapsibleTrigger(props: {
           minHeight: props.height ?? 32,
           paddingHorizontal: space.sm,
           borderRadius: radius.md,
+          borderCurve: "continuous",
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flex: 1 }}>

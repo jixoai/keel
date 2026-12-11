@@ -35,7 +35,12 @@ import {
   space,
   typeScale,
   weight,
-} from "../../ui/kit";
+  column,
+  controlHeight,
+  corners,
+  rowHeight,
+  box,
+  overlay,} from "../../ui/kit";
 import {
   BOARD_MOVE_LABEL,
   BOARD_KEY_MOVES,
@@ -208,7 +213,7 @@ function TaskFacts(props: { task: BoardTaskView; message: BoardMessageView }) {
   };
   if (isMobile()) {
     return (
-      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: space.md, rowGap: 2 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: space.md, rowGap: space.xxs }}>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
           创建者 <Text style={{ color: color.foreground }}>{owner()}</Text>
         </Text>
@@ -702,7 +707,7 @@ export function BoardTaskPage(props: { taskId: string; onBack: () => void; onOpe
                       <Composer taskId={props.taskId} task={row()!.task} />
                     </If>
                 </View>
-                <View style={{ width: 340, flexShrink: 0, minHeight: 0 }}>
+                <View style={{ width: column.inspector, flexShrink: 0, minHeight: 0 }}>
                   <ScrollArea testID="board-task-card-scroll" style={{ flex: 1, minHeight: 0 }}>
                     <BoardTaskCard taskId={props.taskId} task={row()!.task} message={root()!} onOpenTask={props.onOpenTask} />
                   </ScrollArea>
@@ -751,7 +756,7 @@ function ThreadBody(props: {
           flexDirection: "column",
           gap: space.sm,
           padding: isMobile() ? space.md : space.lg,
-          borderRadius: radius.lg,
+          borderRadius: radius.lg, ...corners(),
           backgroundColor: color.muted,
           borderWidth: 1,
           borderColor: color.border,
@@ -765,7 +770,7 @@ function ThreadBody(props: {
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{formatWhen(props.root.createdAt)}</Text>
           <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>{props.root.channel}</Text>
         </View>
-        <View style={{ flexDirection: "column", gap: 2 }}>
+        <View style={{ flexDirection: "column", gap: space.xxs }}>
           <Text
             style={{
               fontSize: typeScale.lg,
@@ -1189,7 +1194,7 @@ function NeedsDialog(props: { taskId: string; task: BoardTaskView | undefined })
       open={dialog()?.kind === "needs"}
       title={`前置依赖 #${props.taskId}`}
       description="最多 20 个前置；保存空数组表示无前置。"
-      maxHeight={isMobile() ? 520 : 600}
+      maxHeight={isMobile() ? overlay.search : overlay.picker}
       onOpenChange={(event) => !event.open && closeDialog()}
       footer={
         <>
@@ -1221,8 +1226,8 @@ function NeedsDialog(props: { taskId: string; task: BoardTaskView | undefined })
           onChange={(value) => needsQuery.set(value)}
         />
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>已选 {needsPicked().length}/20</Text>
-        <View style={{ borderWidth: 1, borderColor: color.border, borderRadius: radius.md }}>
-          <View style={{ flexDirection: "column", padding: space.sm, gap: 2 }}>
+        <View style={{ borderWidth: 1, borderColor: color.border, borderRadius: radius.md , ...corners()}}>
+          <View style={{ flexDirection: "column", padding: space.sm, gap: space.xxs }}>
             <Each of={candidates()} key={(entry) => entry.id}>
               {(entry) => (
                 <Checkbox
@@ -1232,7 +1237,7 @@ function NeedsDialog(props: { taskId: string; task: BoardTaskView | undefined })
                   label={`#${entry().id} ${(entry().message?.text.split("\n")[0] ?? "").slice(0, 48)}`}
                   accessibilityLabel={`前置任务 #${entry().id}`}
                   onChange={() => toggle(entry().id)}
-                  style={{ minHeight: 36 }}
+                  style={{ minHeight: box.row }}
                 />
               )}
             </Each>
@@ -1276,11 +1281,11 @@ function ShortcutHelp() {
       onOpenChange={(event) => !event.open && closeDialog()}
       footer={<Button label="关闭" accessibilityLabel="关闭快捷键帮助" onPress={closeDialog} style={touchStyle()} />}
     >
-      <View style={{ flexDirection: "column", gap: 4 }}>
+      <View style={{ flexDirection: "column", gap: space.xs }}>
         <Each of={rows} key={([key]) => key}>
           {(row) => (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 28 }}>
-              <Text style={{ width: 120, fontFamily: font.mono, fontSize: typeScale.sm, color: color.foreground }}>{row()[0]}</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: controlHeight("default") }}>
+              <Text style={{ width: column.label, fontFamily: font.mono, fontSize: typeScale.sm, color: color.foreground }}>{row()[0]}</Text>
               <Text style={{ flex: 1, fontSize: typeScale.sm, color: color.mutedForeground }}>{row()[1]}</Text>
             </View>
           )}

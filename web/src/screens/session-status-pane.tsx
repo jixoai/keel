@@ -38,6 +38,10 @@ import {
   typeScale,
   weight,
   type BadgeVariant,
+  radius,
+  corners,
+  rowHeight,
+  box,
 } from "../ui/kit";
 import {
   conversationState,
@@ -155,7 +159,7 @@ function DeliverableRow(props: { row: DeliverableView; onOpen: () => void }) {
         flexDirection: "row",
         alignItems: "center",
         gap: space.sm,
-        minHeight: 36,
+        minHeight: box.row,
         paddingVertical: space.xxs,
         borderBottomWidth: 1,
         borderBottomColor: color.border,
@@ -195,7 +199,7 @@ function DeliverablePreviewCard(props: { preview: DeliverablePreview; onClose: (
         flexDirection: "column",
         gap: space.xs,
         padding: space.md,
-        borderRadius: 8,
+        borderRadius: radius.md, ...corners(),
         borderWidth: 1,
         borderColor: color.border,
         backgroundColor: color.card,

@@ -135,6 +135,7 @@ export function Combobox(props: {
           height: fieldHeight(),
           paddingHorizontal: controlPadding(size()),
           borderRadius: controlRadius(size()),
+          borderCurve: "continuous",
           ...glassField(),
           borderColor: props.invalid ? color.destructive : color.fieldEdge,
         },

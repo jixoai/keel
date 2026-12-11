@@ -148,6 +148,7 @@ export function InputGroup(props: {
             alignSelf: "stretch",
             minHeight: height(),
             borderRadius: controlRadius(size()),
+            borderCurve: "continuous",
             ...glassField(),
             borderColor: props.invalid ? color.destructive : color.fieldEdge,
           },

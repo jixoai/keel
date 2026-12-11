@@ -166,6 +166,7 @@ export function Dialog(props: {
               // is outside the body Scroll so it never scrolls away.
               paddingBottom: space.xl + insets().bottom,
               borderRadius: radius.xl,
+              borderCurve: "continuous",
               ...glassPopover(),
               overflow: "hidden",
               // `fill` needs a definite card; an explicit `maxHeight` only
@@ -208,6 +209,7 @@ export function Dialog(props: {
                     alignItems: "center",
                     justifyContent: "center",
                     borderRadius: radius.sm,
+                    borderCurve: "continuous",
                   }}
                 >
                   <Icon name="x" size={14} tint={color.mutedForeground} />

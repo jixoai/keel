@@ -60,6 +60,7 @@ export function EmptyMedia(props: { icon?: IconName; tone?: "neutral" | "brand" 
         width: 44,
         height: 44,
         borderRadius: radius.pill,
+        borderCurve: "continuous",
         alignItems: "center",
         justifyContent: "center",
         ...glassControl(),

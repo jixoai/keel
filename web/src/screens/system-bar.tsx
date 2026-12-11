@@ -59,7 +59,11 @@ import {
   space,
   typeScale,
   weight,
-} from "../ui/kit";
+  box,
+  controlHeight,
+  corners,
+  overlay,
+  offset,} from "../ui/kit";
 import { Icon, type IconName } from "../ui/icons";
 import { BOOK_TOUCH_PX, LiveBadge, PressRow, formatWhen, isMobile } from "./books/common";
 import { BrandMark, PluginTopPanels, topBandHasContent } from "./books/plugin-top-panels";
@@ -249,11 +253,11 @@ function BarAction(props: {
               accessibilityElementsHidden
               style={{
                 position: "absolute",
-                top: 3,
-                right: 3,
-                minWidth: 14,
-                height: 14,
-                paddingHorizontal: 3,
+                top: offset.badge,
+                right: offset.badge,
+                minWidth: box.counter,
+                height: box.counter,
+                paddingHorizontal: space.dense,
                 borderRadius: radius.pill,
                 backgroundColor: color.danger,
                 alignItems: "center",
@@ -348,7 +352,7 @@ function WindowButton(props: {
       accessibilityLabel={props.label}
       desktop={{ windowControl: props.control }}
       hoverStyle={{ backgroundColor: props.danger ? color.dangerTint : color.hover }}
-      style={{ width: 40, height: 28, alignItems: "center", justifyContent: "center", borderRadius: radius.sm }}
+      style={{ width: box.windowControl, height: controlHeight("default"), alignItems: "center", justifyContent: "center", borderRadius: radius.sm , ...corners()}}
     >
       {props.children}
     </View>
@@ -412,7 +416,7 @@ function NotificationPanel(props: { onOpenSession?: (sessionId: string) => void 
       title="通知"
       description="需要你决定的审批，和这台客户端最近的提示。"
       size="default"
-      maxHeight={520}
+      maxHeight={overlay.search}
     >
       <View style={{ flexDirection: "column", gap: space.md }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>

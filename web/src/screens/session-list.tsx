@@ -79,7 +79,7 @@ import {
   useMotion,
   weight,
   type BadgeVariant,
-} from "../ui/kit";
+  corners,} from "../ui/kit";
 import {
   conversationState,
   queueDetail,
@@ -256,7 +256,7 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
             gap: space.sm,
             paddingHorizontal: space.md,
             paddingVertical: space.sm,
-            borderRadius: radius.md,
+            borderRadius: radius.md, ...corners(),
           },
           feedback.transition(),
         ]}

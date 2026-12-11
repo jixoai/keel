@@ -76,7 +76,8 @@ import {
   typeScale,
   weight,
   type BadgeVariant,
-} from "../ui/kit";
+  column,
+  corners,} from "../ui/kit";
 import { CliCapabilityRow } from "./cli-capability";
 import { prefillComposer } from "./composer";
 import { currentPluginTarget } from "../plugins/forms";
@@ -361,7 +362,7 @@ const headText = () => ({ fontSize: typeScale.sm, color: color.mutedForeground }
  * quiet but still read, so it takes the same 12px floor as the table header. */
 function Fact(props: { label: string; value: string }) {
   return (
-    <View style={{ gap: space.xxs, minWidth: 96 }}>
+    <View style={{ gap: space.xxs, minWidth: column.metric }}>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{props.label}</Text>
       <Text
         style={{
@@ -1150,7 +1151,7 @@ function PluginPage(props: { id: string }) {
               style={{
                 flex: 1,
                 minHeight: 0,
-                borderRadius: radius.lg,
+                borderRadius: radius.lg, ...corners(),
                 borderWidth: 1,
                 borderColor: color.border,
                 backgroundColor: color.card,

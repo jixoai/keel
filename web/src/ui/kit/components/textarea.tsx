@@ -59,6 +59,7 @@ export function Textarea(props: {
           ...glassField(),
           minHeight: minHeight(),
           borderRadius: controlRadius("default"),
+          borderCurve: "continuous",
           paddingHorizontal: space.md,
           paddingVertical: space.sm,
           fontSize: typeScale.base,

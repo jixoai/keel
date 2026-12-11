@@ -64,7 +64,9 @@ import {
   Badge,
   Button,
   alpha,
+  box,
   color,
+  column,
   radius,
   IconButton,
   space,
@@ -329,7 +331,7 @@ function WorkspaceHeader() {
           so it keeps at least this much and the row's other occupants give way
           (the state word drops at the single column, the model chip becomes an
           icon there) instead of the title collapsing into "…". */}
-      <View style={{ flex: 1, minWidth: 120, flexDirection: "column", gap: space.xxs }}>
+      <View style={{ flex: 1, minWidth: column.label, flexDirection: "column", gap: space.xxs }}>
         <Text
           testID="workspace-header-title"
           style={{
@@ -626,11 +628,11 @@ function App() {
       mode: "hover",
       minThumbLength: 40,
       vertical: {
-        style: { width: 10, backgroundColor: "transparent" },
+        style: { width: box.scrollbar, backgroundColor: "transparent" },
         thumbStyle: { borderRadius: radius.pill, backgroundColor: alpha(color.foreground, 0.22) },
       },
       horizontal: {
-        style: { height: 10, backgroundColor: "transparent" },
+        style: { height: box.scrollbar, backgroundColor: "transparent" },
         thumbStyle: { borderRadius: radius.pill, backgroundColor: alpha(color.foreground, 0.22) },
       },
     });

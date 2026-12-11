@@ -74,6 +74,7 @@ export function Table(props: {
           ? {}
           : {
               borderRadius: radius.lg,
+              borderCurve: "continuous",
               ...glassCard(),
               overflow: "hidden",
             },

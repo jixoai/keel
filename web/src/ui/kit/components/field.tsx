@@ -74,6 +74,7 @@ export function Field(props: {
                 lineHeight: Math.round(typeScale.sm * lineHeight.normal),
                 color: color.destructive,
                 borderRadius: radius.none,
+                borderCurve: "continuous",
               }}
             >
               {props.error ?? ""}

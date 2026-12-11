@@ -26,7 +26,11 @@ import {
   space,
   typeScale,
   type BadgeVariant,
-} from "../../ui/kit";
+  corners,
+  rowHeight,
+  column,
+  touchTarget,
+  box,} from "../../ui/kit";
 import {
   BOARD_STATE_TABS,
   BOARD_STATE_TAB_LABEL,
@@ -122,14 +126,14 @@ function StateTabs(props: { query: BoardQuery }) {
             // A wrapped list has no single shared bottom edge for the native
             // indicator, so the selected tab carries its own 2px underline
             // (the desktop indicator's color) plus the selected tray token.
-            selectedStyle={isMobile() ? { backgroundColor: color.selected, borderRadius: radius.sm } : undefined}
+            selectedStyle={isMobile() ? { backgroundColor: color.selected, borderRadius: radius.sm , ...corners()} : undefined}
             underline={isMobile()}
             onPress={() => {
               applyBoardQuery({ state: state() });
               reveal();
             }}
             accessibilityLabel={`${BOARD_STATE_TAB_LABEL[state()]}${selected() ? "，当前" : ""}`}
-            style={{ minHeight: isMobile() ? 44 : 36, paddingHorizontal: space.md }}
+            style={{ minHeight: isMobile() ? touchTarget : box.row, paddingHorizontal: space.md }}
           />
         );
       }}
@@ -192,7 +196,7 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
       testID="board-filter-bar"
       style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm }}
     >
-      <View style={{ minWidth: isMobile() ? "100%" : 140, flexGrow: 1 }}>
+      <View style={{ minWidth: isMobile() ? "100%" : column.filterWide, flexGrow: 1 }}>
         <Select
           testID="board-filter-channel"
           items={channelItems()}
@@ -204,7 +208,7 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           onChange={(value) => applyBoardQuery({ channel: value ?? "" })}
         />
       </View>
-      <View style={{ minWidth: isMobile() ? "100%" : 120, flexGrow: 1 }}>
+      <View style={{ minWidth: isMobile() ? "100%" : column.filter, flexGrow: 1 }}>
         <Select
           testID="board-filter-label"
           items={labelItems()}
@@ -224,7 +228,7 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           }}
         />
       </View>
-      <View style={{ minWidth: isMobile() ? "100%" : 120, flexGrow: 1 }}>
+      <View style={{ minWidth: isMobile() ? "100%" : column.filter, flexGrow: 1 }}>
         <Select
           testID="board-filter-owner"
           items={ownerItems()}
@@ -236,7 +240,7 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           onChange={(value) => applyBoardQuery({ owner: value ?? "" })}
         />
       </View>
-      <View style={{ minWidth: isMobile() ? "100%" : 120, flexGrow: 1 }}>
+      <View style={{ minWidth: isMobile() ? "100%" : column.filter, flexGrow: 1 }}>
         <Select
           testID="board-filter-for"
           items={forItems()}
@@ -258,7 +262,7 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
         disabled={props.disabled}
         accessibilityLabel={props.query.archived ? "只看归档任务，已开启" : "只看归档任务"}
         onPress={() => applyBoardQuery({ archived: !props.query.archived })}
-        style={isMobile() ? { width: "100%", minHeight: 44, height: 44 } : touchStyle()}
+        style={[touchStyle(), isMobile() ? { width: "100%" } : null]}
       />
       <If when={!emptyQuery(props.query) && !isMobile()}>
         <Button
@@ -317,7 +321,7 @@ function ActiveFilterChips(props: { query: BoardQuery }) {
               label={chip().label}
               accessibilityLabel={`移除筛选 ${chip().label}`}
               onPress={() => applyBoardQuery(chip().clear)}
-              style={{ minHeight: 32 }}
+              style={{ minHeight: rowHeight.compact }}
             />
           )}
         </Each>
@@ -372,13 +376,13 @@ function QueueRow(props: { row: BoardQueueRow; selected: boolean; onPress: () =>
       accessibilityLabel={`打开任务 #${props.row.id} ${firstLine()}`}
       selected={props.selected}
       onPress={props.onPress}
-      style={{ minHeight: isMobile() ? 92 : 60, paddingVertical: isMobile() ? space.sm : space.xs, gap: space.md }}
+      style={{ minHeight: isMobile() ? rowHeight.board : rowHeight.task, paddingVertical: isMobile() ? space.sm : space.xs, gap: space.md }}
     >
-      <View style={{ width: isMobile() ? 60 : 64, flexShrink: 0, flexDirection: "column", gap: 2 }}>
+      <View style={{ width: isMobile() ? column.id : column.idWide, flexShrink: 0, flexDirection: "column", gap: space.xxs }}>
         <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.foreground }}>#{props.row.id}</Text>
         <StateBadge state={state()} testID={`board-row-state-${props.row.id}`} />
       </View>
-      <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: 4 }}>
+      <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xs }}>
         <Text
           style={{
             fontSize: typeScale.base,
@@ -392,7 +396,7 @@ function QueueRow(props: { row: BoardQueueRow; selected: boolean; onPress: () =>
         </Text>
         <RowMeta row={props.row} />
       </View>
-      <View style={{ width: isMobile() ? 92 : 160, flexShrink: 0, alignItems: "flex-end", gap: 2 }}>
+      <View style={{ width: isMobile() ? column.time : column.wide, flexShrink: 0, alignItems: "flex-end", gap: space.xxs }}>
         <Text
           style={{
             fontFamily: font.mono,
@@ -437,7 +441,7 @@ function QueueSkeleton() {
               flexDirection: isMobile() ? "column" : "row",
               alignItems: isMobile() ? "flex-start" : "center",
               gap: space.sm,
-              minHeight: isMobile() ? 92 : 60,
+              minHeight: isMobile() ? rowHeight.board : rowHeight.task,
               paddingVertical: space.xs,
               borderBottomWidth: 1,
               borderBottomColor: color.border,

@@ -94,6 +94,7 @@ export function PaginationLink(props: {
           justifyContent: "center",
           gap: space.xs,
           borderRadius: radius.sm,
+          borderCurve: "continuous",
         },
         active()
           ? glassPrimary()

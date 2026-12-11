@@ -156,6 +156,7 @@ export function SettingsShell(props: SettingsShellProps) {
             // rounded-xl on the web, rounded-md on Windows (the reference's
             // panel-radius branch).
             borderRadius: kitRadius.lg,
+            borderCurve: "continuous",
             backgroundColor: color.card,
             backdropFilter: glassBlur(),
             boxShadow: `inset 0 1px 0 ${color.glassRim}, inset 0 0 0 1px ${color.glassInner}`,
@@ -287,6 +288,7 @@ function SettingsRailButton(props: {
         gap: props.stacked ? 4 : 8,
         paddingHorizontal: props.wide ? 10 : 0,
         borderRadius: kitRadius.md,
+        borderCurve: "continuous",
         ...(props.selected ? glassState() : {}),
         transitionProperty: "background-color",
         transitionDuration: motion.fast,

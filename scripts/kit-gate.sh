@@ -147,6 +147,14 @@ step ui-alignment-web node "$ROOT/scripts/ui-alignment.mjs" --web "$WEB" || true
 step table-columns-self-test node "$ROOT/scripts/table-columns.mjs" --self-test || true
 step table-columns-web node "$ROOT/scripts/table-columns.mjs" --web "$WEB" || true
 
+# 2c. The page sizing gate (issue #142): a screen writes no number. The
+#     self-test must fail its fixtures, then the product screens scan clean.
+step kit-size-vocabulary node "$ROOT/scripts/kit-size-vocabulary.mjs" --check --require-typings || true
+step kit-size-self-test node "$ROOT/scripts/kit-size-lint.mjs" --self-test || true
+step kit-size-web node "$ROOT/scripts/kit-size-lint.mjs" --web "$WEB" || true
+step kit-imports-self-test node "$ROOT/scripts/kit-imports.mjs" --self-test || true
+step kit-imports-web node "$ROOT/scripts/kit-imports.mjs" --web "$WEB" || true
+
 # 3. Both apps type-check. `nsh check` in web/ also covers web/kit's sources
 #    (its tsconfig includes **/*.tsx); the kit app is checked on its own too,
 #    because it has its own entry, theme resolution and .nsh/types.

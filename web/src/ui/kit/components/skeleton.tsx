@@ -32,6 +32,7 @@ export function Skeleton(props: {
         width: index === lines() - 1 && lines() > 1 ? "80%" : (props.width ?? "100%"),
         height: props.height ?? 12,
         borderRadius: props.radius ?? radiusToken.sm,
+        borderCurve: "continuous",
         backgroundColor: color.muted,
         boxShadow: `inset 0 1px 0 ${color.glassInner}, inset 0 0 0 1px ${color.glassEdge}`,
         animationName: "pulse",

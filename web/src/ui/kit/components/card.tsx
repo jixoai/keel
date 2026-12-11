@@ -73,6 +73,7 @@ export function Card(props: {
           gap: props.size === "sm" ? space.md : space.lg,
           padding: pad(),
           borderRadius: radius.lg,
+          borderCurve: "continuous",
           ...glassCard(),
           overflow: "hidden",
         },

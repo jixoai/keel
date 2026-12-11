@@ -57,6 +57,7 @@ function CommandRow(props: { entry: CommandEntry; highlighted: boolean }) {
         width: "100%",
         height: 28,
         borderRadius: radius.sm,
+        borderCurve: "continuous",
         // The one state (vendor `glass-chosen`): a small pane of clear glass,
         // not a flat grey wash, so the keyboard cursor reads at a glance.
         ...(props.highlighted ? glassStateFill() : {}),

@@ -62,7 +62,10 @@ import {
   typeScale,
   weight,
   type BadgeVariant,
-} from "../ui/kit";
+  box,
+  column,
+  corners,
+  overlay,} from "../ui/kit";
 import { McpAppSlot } from "../surfaces/mcp-app";
 import { currentPluginTarget } from "../plugins/forms";
 import { PluginMessagePartSlot, PluginToolRendererEntry, PluginToolRendererSlot } from "../plugins/slots";
@@ -175,7 +178,7 @@ function UserInputRow(props: {
         size="sm"
         style={{
           maxWidth: "86%",
-          borderBottomRightRadius: radius.sm,
+          borderBottomRightRadius: radius.sm, ...corners(),
           paddingHorizontal: space.lg,
           paddingVertical: space.md,
           gap: space.none,
@@ -425,7 +428,7 @@ function ToolRow(props: { call: ToolCallView; waiting?: boolean }) {
             gap: space.sm,
             padding: space.md,
             marginBottom: space.md,
-            borderRadius: radius.md,
+            borderRadius: radius.md, ...corners(),
             backgroundColor: color.muted,
             borderWidth: 1,
             borderColor: color.border,
@@ -488,9 +491,9 @@ function ToolRow(props: { call: ToolCallView; waiting?: boolean }) {
       >
         <View
           style={{
-            width: 22,
-            height: 22,
-            borderRadius: radius.sm,
+            width: box.chip,
+            height: box.chip,
+            borderRadius: radius.sm, ...corners(),
             alignItems: "center",
             justifyContent: "center",
             backgroundColor: toneFace(),
@@ -755,7 +758,7 @@ export function TurnErrorBanner(props: { compact?: boolean }) {
       <View
         style={{
           width: "100%",
-          maxWidth: 880,
+          maxWidth: column.thread,
           alignSelf: "center",
           marginBottom: space.sm,
         }}
@@ -837,7 +840,7 @@ export function OfflineBanner() {
       <View
         style={{
           width: "100%",
-          maxWidth: 880,
+          maxWidth: column.thread,
           alignSelf: "center",
           marginBottom: space.sm,
         }}
@@ -887,7 +890,7 @@ function CompactionRow(props: { note?: string }) {
         <Text
           style={{
             alignSelf: "flex-start",
-            maxWidth: 680,
+            maxWidth: column.reading,
             numberOfLines: 3,
             textOverflow: "ellipsis",
             fontSize: typeScale.sm,
@@ -1546,9 +1549,9 @@ export function ApprovalCard(props: {
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
         <View
           style={{
-            width: 26,
-            height: 26,
-            borderRadius: radius.md,
+            width: box.mark,
+            height: box.mark,
+            borderRadius: radius.md, ...corners(),
             alignItems: "center",
             justifyContent: "center",
             backgroundColor: fill(),
@@ -1633,7 +1636,7 @@ export function ApprovalCard(props: {
                                   minHeight: rowMinHeight(),
                                   paddingHorizontal: space.lg,
                                   paddingVertical: space.md,
-                                  borderRadius: radius.md,
+                                  borderRadius: radius.md, ...corners(),
                                   borderWidth: 1,
                                   backgroundColor: color.card,
                                 },
@@ -1728,7 +1731,7 @@ export function ApprovalCard(props: {
             gap: space.md,
             paddingHorizontal: space.md,
             minHeight: space["3xl"],
-            borderRadius: radius.md,
+            borderRadius: radius.md, ...corners(),
             backgroundColor: color.muted,
             alignSelf: "flex-start",
           }}
@@ -1871,7 +1874,7 @@ export function EmptyConversation(props: { onSuggestion: (text: string) => void;
       {/* A hidden composer has nowhere to put the suggestion: the buttons would
           set a draft no visible input can show. */}
       <If when={props.suggestions !== false}>
-        <EmptyContent style={{ flexWrap: "wrap", justifyContent: "center", maxWidth: 560 }}>
+        <EmptyContent style={{ flexWrap: "wrap", justifyContent: "center", maxWidth: overlay.sheet }}>
           {suggestions.map((text) => (
             <Button
               variant="secondary"

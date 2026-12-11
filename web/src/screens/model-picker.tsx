@@ -50,7 +50,8 @@ import {
   space,
   typeScale,
   weight,
-} from "../ui/kit";
+  corners,
+  overlay,} from "../ui/kit";
 
 export const pickerOpen = signal(false);
 
@@ -206,7 +207,7 @@ function PickerModelRow(props: { model: () => ModelView }) {
       style={{
         gap: space.xs,
         padding: space.sm,
-        borderRadius: radius.lg,
+        borderRadius: radius.lg, ...corners(),
         borderWidth: 1,
         // The current row reads at a glance: a full-strength accent edge over a
         // tinted face, plus the state badge below (brand is the theme's accent,
@@ -420,7 +421,7 @@ export function SessionModelPicker() {
       size="default"
       // The popup never grows past its natural height: the model list below
       // carries its own viewport cap and scrolls inside it.
-      maxHeight={600}
+      maxHeight={overlay.picker}
       // Center the card in the runtime's dialog layer: nsh's dialog popup sits
       // where its own style puts it, and `margin: auto` is the documented way
       // to center it there (nsh `elements/dialog.md`, "a card centered over
@@ -600,7 +601,7 @@ export function SessionModelPicker() {
             no false "more below" hint. */}
         <View style={{ position: "relative" }}>
           <ScrollArea
-            maxHeight={380}
+            maxHeight={overlay.compact}
             fade
             accessibilityLabel="可选模型"
             contentStyle={{ paddingBottom: space["2xl"] }}

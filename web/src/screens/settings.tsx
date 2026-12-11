@@ -229,7 +229,10 @@ import {
   weight,
   type SelectItem,
   type SettingsSectionEntry,
-} from "../ui/kit";
+  box,
+  column,
+  corners,
+  overlay,} from "../ui/kit";
 import { defaultReasoningFor } from "./model-picker";
 import {
   CredentialField,
@@ -240,7 +243,7 @@ import {
 import { CheckpointsSection } from "./settings-checkpoints";
 import { SkillsSection } from "./settings-skills";
 import { StorageSection, loadStorageSection } from "./settings-storage";
-import { BOOK_TOUCH_PX, LiveBadge, PressRow, fieldHeightProp, isMobile, touchStyle } from "./books/common";
+import { BOOK_TOUCH_PX, LiveBadge, PressRow, fieldHeightProp, isMobile, touchSquare, touchStyle } from "./books/common";
 import { managementDoors } from "./books/management";
 import { pluginSlots, runDataAction, type PluginActionHandlers } from "../plugins";
 import { PluginActionButtons, PluginSettingsSections } from "../plugins/slots";
@@ -845,7 +848,7 @@ function GeneralSection() {
               label={`逐字预览 ${store.showPartials() ? "开" : "关"}`}
               accessibilityLabel="切换逐字预览"
               testID="settings-partials"
-              style={isMobile() ? { minHeight: 44 } : undefined}
+              style={touchStyle()}
             />
           </Field>
         </CardContent>
@@ -1114,7 +1117,7 @@ function AppearanceSection() {
             onChange={(value) => applyAppearance(value as Appearance)}
             accessibilityLabel={t("settings.appearance.preference")}
             testID="settings-appearance-preference"
-            optionStyle={isMobile() ? { minHeight: 44 } : undefined}
+            optionStyle={touchStyle()}
           />
         </Field>
         <Field
@@ -1131,7 +1134,7 @@ function AppearanceSection() {
             onChange={(value) => applyLocale(value as LocalePreference)}
             accessibilityLabel={t("settings.language.title")}
             testID="settings-language-preference"
-            optionStyle={isMobile() ? { minHeight: 44 } : undefined}
+            optionStyle={touchStyle()}
           />
         </Field>
       </CardContent>
@@ -1161,6 +1164,9 @@ function AppearanceSection() {
  * rail, 16px page + card padding): a model name and its facts cannot share a
  * row, so the facts stack and `参数` becomes a 44×44 icon button. */
 const MODELS_COMPACT_MAX_WINDOW_PX = 640;
+/** The provider card's footer stacks the credential line above the actions
+ * below this width (the card's prose and its buttons cannot share a row). */
+const PROVIDER_ACTIONS_STACK_MAX_WINDOW_PX = 560;
 
 /** The four model facts, in the design's two layouts: capability / price /
  * unit on three lines when the card is narrow, one wrapping line otherwise.
@@ -2084,14 +2090,14 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
                       icon="tool"
                       accessibilityLabel={`编辑模型 ${displayNameOf(modelId())} 的参数`}
                       onPress={() => openModelEditor(props.provider().id, modelId())}
-                      style={{ width: 44, height: 44, minWidth: 44 }}
+                      style={touchSquare()}
                     />
                   </If>
                 </View>
                 <View
                   style={{
                     flex: windowSize().width < MODELS_COMPACT_MAX_WINDOW_PX ? undefined : 1,
-                    minWidth: windowSize().width < MODELS_COMPACT_MAX_WINDOW_PX ? 0 : 220,
+                    minWidth: windowSize().width < MODELS_COMPACT_MAX_WINDOW_PX ? 0 : column.rail,
                     flexShrink: 1,
                   }}
                 >
@@ -2119,7 +2125,7 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
         </View>
       </CardContent>
       <If
-        when={windowSize().width < 560}
+        when={windowSize().width < PROVIDER_ACTIONS_STACK_MAX_WINDOW_PX}
         else={
           <CardFooter>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, flexWrap: "wrap", flex: 1, minWidth: 0 }}>
@@ -2197,7 +2203,7 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
               icon="copy"
               accessibilityLabel={`复制 ${providerNameOf(props.provider())}`}
               onPress={() => openAddProvider("copy", props.provider().id)}
-              style={{ width: 44, height: 44, minWidth: 44 }}
+              style={touchSquare()}
             />
             <Button
               testID={`provider-configure-${props.provider().id}`}
@@ -2223,7 +2229,7 @@ function ProvidersSection() {
   return (
     <View style={{ gap: space.lg }}>
       <View style={{ flexDirection: "row", alignItems: "flex-end", gap: space.md, flexWrap: "wrap" }}>
-        <View style={{ flex: 1, minWidth: 200, gap: space.xxs }}>
+        <View style={{ flex: 1, minWidth: column.prose, gap: space.xxs }}>
           <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>
             Provider
           </Text>
@@ -2410,7 +2416,7 @@ function ProviderConfigDialog() {
         // layer's default puts it and a tall form overflows over the sidebar.
         // The cap keeps a long form on screen; the body below scrolls inside it.
         style={{ margin: "auto" }}
-        maxHeight={720}
+        maxHeight={overlay.form}
         title={title()}
         description={
           isNew()
@@ -3852,20 +3858,20 @@ function ProviderAddPresetTile(props: { preset: () => ProviderPreset }) {
       onPress={() => chooseProviderAddPreset(props.preset())}
       style={{
         flexGrow: 1,
-        flexBasis: 200,
+        flexBasis: column.prose,
         minWidth: 0,
         alignItems: "flex-start",
         padding: space.md,
         borderWidth: 1,
         borderBottomWidth: 1,
         borderColor: color.border,
-        borderRadius: radius.lg,
+        borderRadius: radius.lg, ...corners(),
         backgroundColor: color.card,
         gap: space.sm,
       }}
     >
       <Icon name={props.preset().icon} size={iconSize.md} tint={color.brand} />
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: space.xxs }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, flexWrap: "wrap" }}>
           <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>
             {props.preset().name}
@@ -4007,7 +4013,7 @@ function ProviderAddEndpointStep() {
       <If when={!!preset()}>
         <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.md }}>
           <Icon name={preset()?.icon ?? "spark"} size={iconSize.lg} tint={color.brand} />
-          <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flex: 1, gap: space.xxs }}>
             <Text style={{ fontSize: typeScale.lg, fontWeight: weight.semibold, color: color.foreground }}>
               {preset()?.name ?? ""}
             </Text>
@@ -4459,7 +4465,7 @@ function ProviderAddModelsStep() {
           style={{
             borderWidth: 1,
             borderColor: color.border,
-            borderRadius: radius.md,
+            borderRadius: radius.md, ...corners(),
             padding: space.sm,
             gap: space.xxs,
           }}
@@ -4602,7 +4608,7 @@ function ProviderAddCapabilityPanel() {
           </If>
           <FieldGroup>
             <View style={{ flexDirection: "row", gap: space.md, flexWrap: "wrap" }}>
-              <View style={{ flex: 1, minWidth: 160 }}>
+              <View style={{ flex: 1, minWidth: column.wide }}>
                 <Field label="上下文窗口（tokens）" hint="留空 = 未声明。">
                   <Input
                     testID="provider-add-capability-context"
@@ -4619,7 +4625,7 @@ function ProviderAddCapabilityPanel() {
                   />
                 </Field>
               </View>
-              <View style={{ flex: 1, minWidth: 160 }}>
+              <View style={{ flex: 1, minWidth: column.wide }}>
                 <Field label="最大输出（tokens）" hint="留空 = 未声明。">
                   <Input
                     testID="provider-add-capability-max-output"
@@ -4788,7 +4794,7 @@ function ProviderAddImportStep() {
           <CardContent>
             <Each of={providerAddImportRows()} key={(row) => row.id}>
               {(row) => (
-                <View style={{ gap: 2, paddingVertical: space.xs }}>
+                <View style={{ gap: space.xxs, paddingVertical: space.xs }}>
                   <Text style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground }}>
                     {row().name ?? row().id}
                   </Text>
@@ -4814,8 +4820,8 @@ function ProviderAddSuccessStep() {
     <View style={{ gap: space.lg, alignItems: "center" }}>
       <View
         style={{
-          width: 48,
-          height: 48,
+          width: box.success,
+          height: box.success,
           borderRadius: radius.pill,
           backgroundColor: color.successTint,
           alignItems: "center",
@@ -4955,8 +4961,8 @@ function ProviderAddDialog() {
     <Dialog
       testID="provider-add-dialog"
       open={providerAddOpen()}
-      style={{ margin: "auto", maxWidth: 640 }}
-      maxHeight={780}
+      style={{ margin: "auto", maxWidth: overlay.dialog }}
+      maxHeight={overlay.tall}
       title={providerAddTitle()}
       description={providerAddDescription()}
       closeOnEscape={!providerAddFlowBusy()}
@@ -4998,7 +5004,7 @@ function ProviderAddDialog() {
 /** A checkbox row that writes a modality/capability flag. */
 function FlagRow(props: { testID: string; label: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return (
-    <View style={{ minWidth: 96, flexGrow: 1, flexBasis: "auto" }}>
+    <View style={{ minWidth: column.metric, flexGrow: 1, flexBasis: "auto" }}>
       <Switch
         testID={props.testID}
         checked={props.checked}
@@ -5107,7 +5113,7 @@ function ModelMetadataDialog() {
       testID="model-metadata-dialog"
       open={open()}
       style={{ margin: "auto" }}
-      maxHeight={760}
+      maxHeight={overlay.settings}
       title={title()}
       description="改这一个模型的事实并立即生效。"
       onOpenChange={(event) => {
@@ -5160,7 +5166,7 @@ function ModelMetadataDialog() {
       </If>
       <FieldGroup>
         <View style={{ flexDirection: "row", gap: space.md, flexWrap: "wrap" }}>
-          <View style={{ flex: 1, minWidth: 160 }}>
+          <View style={{ flex: 1, minWidth: column.wide }}>
             <Field label="上下文窗口（tokens）">
               <Input
                 testID="model-context-window"
@@ -5171,7 +5177,7 @@ function ModelMetadataDialog() {
               />
             </Field>
           </View>
-          <View style={{ flex: 1, minWidth: 160 }}>
+          <View style={{ flex: 1, minWidth: column.wide }}>
             <Field label="最大输出（tokens）">
               <Input
                 testID="model-max-output"
@@ -5214,7 +5220,7 @@ function ModelMetadataDialog() {
           />
         </View>
         <View style={{ flexDirection: "row", gap: space.md, flexWrap: "wrap" }}>
-          <View style={{ flex: 1, minWidth: 200 }}>
+          <View style={{ flex: 1, minWidth: column.prose }}>
             <Field label="币种" hint="ISO-4217 三位代码；留空只显示数字。">
               <Select
                 testID="model-pricing-currency"
@@ -5225,7 +5231,7 @@ function ModelMetadataDialog() {
               />
             </Field>
           </View>
-          <View style={{ flex: 1, minWidth: 140 }}>
+          <View style={{ flex: 1, minWidth: column.field }}>
             <Field label="输入">
               <Input
                 testID="model-pricing-input"
@@ -5236,7 +5242,7 @@ function ModelMetadataDialog() {
               />
             </Field>
           </View>
-          <View style={{ flex: 1, minWidth: 140 }}>
+          <View style={{ flex: 1, minWidth: column.field }}>
             <Field label="输出">
               <Input
                 testID="model-pricing-output"
@@ -5249,7 +5255,7 @@ function ModelMetadataDialog() {
           </View>
         </View>
         <View style={{ flexDirection: "row", gap: space.md, flexWrap: "wrap" }}>
-          <View style={{ flex: 1, minWidth: 140 }}>
+          <View style={{ flex: 1, minWidth: column.field }}>
             <Field label="缓存读取">
               <Input
                 testID="model-pricing-cache-read"
@@ -5260,7 +5266,7 @@ function ModelMetadataDialog() {
               />
             </Field>
           </View>
-          <View style={{ flex: 1, minWidth: 140 }}>
+          <View style={{ flex: 1, minWidth: column.field }}>
             <Field label="缓存写入">
               <Input
                 testID="model-pricing-cache-write"
@@ -5271,7 +5277,7 @@ function ModelMetadataDialog() {
               />
             </Field>
           </View>
-          <View style={{ flex: 2, minWidth: 200 }}>
+          <View style={{ flex: 2, minWidth: column.prose }}>
             <Field label="备注" hint="例如 off-peak 折扣、价格来源；只用于展示。">
               <Input
                 testID="model-pricing-notes"
@@ -5447,7 +5453,7 @@ function ChangeDefaultDialog() {
       testID="default-model-dialog"
       open={replaceOpen()}
       style={{ margin: "auto" }}
-      maxHeight={640}
+      maxHeight={overlay.dialog}
       title="更换默认模型"
       description="保存后新的默认选择立即生效；在飞的任务继续用旧配置跑完。"
       onOpenChange={(event) => {
@@ -5824,7 +5830,7 @@ function SecretRow(props: { secret: () => SecretMeta }) {
         alignItems: "center",
         gap: space.md,
         padding: space.md,
-        borderRadius: radius.md,
+        borderRadius: radius.md, ...corners(),
         borderWidth: 1,
         borderColor: color.border,
         flexWrap: "wrap",
@@ -6036,7 +6042,7 @@ function PluginRow(props: { plugin: () => PluginStatusView }) {
       style={{
         gap: space.sm,
         padding: space.md,
-        borderRadius: radius.md,
+        borderRadius: radius.md, ...corners(),
         borderWidth: 1,
         borderColor: color.border,
       }}
@@ -6120,7 +6126,7 @@ function TriggerRow(props: { trigger: () => TriggerStatusView }) {
       style={{
         gap: space.sm,
         padding: space.md,
-        borderRadius: radius.md,
+        borderRadius: radius.md, ...corners(),
         borderWidth: 1,
         borderColor: color.border,
       }}
@@ -6721,7 +6727,7 @@ function CapabilityRow(props: { row: () => CapabilityRowView }) {
       style={{
         gap: space.sm,
         padding: space.md,
-        borderRadius: radius.md,
+        borderRadius: radius.md, ...corners(),
         borderWidth: 1,
         borderColor: color.border,
       }}
@@ -6735,7 +6741,7 @@ function CapabilityRow(props: { row: () => CapabilityRowView }) {
           <Text
             style={{
               flex: 1,
-              minWidth: 160,
+              minWidth: column.wide,
               fontSize: typeScale.sm,
               lineHeight: Math.round(typeScale.sm * lineHeight.normal),
               color: color.mutedForeground,

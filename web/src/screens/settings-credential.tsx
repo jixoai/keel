@@ -22,7 +22,8 @@ import {
   Segmented,
   Select,
   type SelectItem,
-} from "../ui/kit";
+  corners,
+  lineHeight,} from "../ui/kit";
 import { color, font, space, typeScale } from "../ui/kit";
 import { FIXED_SECRET_MASK, secretPreviewLabel } from "../data/model-catalog";
 import { fieldHeight, fieldHeightProp } from "./books/common";
@@ -225,14 +226,14 @@ export function CredentialField(props: {
           <View
             testID={`${testID()}-unavailable`}
             style={{
-              borderRadius: space.sm,
+              borderRadius: space.sm, ...corners(),
               borderWidth: 1,
               borderColor: color.border,
               backgroundColor: color.muted,
               padding: space.sm,
             }}
           >
-            <Text style={{ fontSize: typeScale.sm, lineHeight: Math.round(typeScale.sm * 1.45), color: color.mutedForeground }}>
+            <Text style={{ fontSize: typeScale.sm, lineHeight: Math.round(typeScale.sm * lineHeight.code), color: color.mutedForeground }}>
               {secretStorageUnavailableText(props.secretStorageReason)}
             </Text>
           </View>

@@ -72,6 +72,7 @@ export function Segmented<T extends string>(props: {
           gap: space.xxs,
           height: trayHeight(),
           borderRadius: controlRadius(size()),
+          borderCurve: "continuous",
           backgroundColor: color.muted,
           // The 1px edge is an inset shadow: drawn over the tray, it takes no
           // height from the options and needs no border-width arithmetic.
@@ -112,6 +113,7 @@ export function Segmented<T extends string>(props: {
                 gap: space.xs,
                 paddingHorizontal: controlPadding(size()),
                 borderRadius: radius.xs,
+                borderCurve: "continuous",
                 backgroundColor: active() && !disabled() ? color.selected : "transparent",
                 opacity: disabled() ? 0.5 : 1,
               }}

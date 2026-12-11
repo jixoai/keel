@@ -10,7 +10,8 @@
 // object the account may not read renders the four-part permission page.
 import { effect, View } from "nsh";
 import { t } from "nsh/i18n";
-import { color, space } from "../../ui/kit";
+import { color, space,
+  column,} from "../../ui/kit";
 import { store } from "../../data/store";
 import { canAny } from "../../data/permissions";
 import { identityAccess } from "../../data/identity-access";
@@ -172,7 +173,7 @@ function NarrowIdentity() {
   const objectId = () => store.routeObjectId();
   return (
     <Paper>
-      <View style={{ width: 220, paddingBottom: space.md }}>
+      <View style={{ width: column.rail, paddingBottom: space.md }}>
         <IdentitySegmented section={section()} groupCount={identityAccess.groups().length || undefined} />
       </View>
       <If when={section() === "accounts"} else={<NarrowGroups />}>

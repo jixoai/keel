@@ -33,7 +33,11 @@ import {
   space,
   typeScale,
   weight,
-} from "../../ui/kit";
+  box,
+  column,
+  corners,
+  rowHeight,
+  tracking,} from "../../ui/kit";
 import { Icon, type IconName } from "../../ui/icons";
 import { store } from "../../data/store";
 import { botAccess } from "../../data/bots";
@@ -46,7 +50,7 @@ import {
   Kicker,
   booksFocusStyle,
   isMobile,
-  touchStyle,
+  touchStyle, BOOK_PAPER_MAX_WIDTH_PX,
 } from "./common";
 import { MANAGEMENT_KEYS, TASK_KEYS } from "./management";
 
@@ -106,11 +110,11 @@ function RailEntry(props: { chapter: ChapterEntry }) {
           alignItems: "center",
           justifyContent: compact() ? "center" : "flex-start",
           gap: space.sm,
-          height: compact() ? BOOK_TOUCH_PX : 40,
+          height: compact() ? BOOK_TOUCH_PX : rowHeight.head,
           width: compact() ? BOOK_TOUCH_PX : undefined,
           alignSelf: compact() ? "center" : undefined,
           paddingHorizontal: compact() ? 0 : space.md,
-          borderRadius: radius.md,
+          borderRadius: radius.md, ...corners(),
         },
         active() ? glassState() : {},
       ]}
@@ -120,10 +124,10 @@ function RailEntry(props: { chapter: ChapterEntry }) {
         else={
           <Text
             style={{
-              width: 18,
+              width: box.legend.width,
               fontFamily: font.mono,
               fontSize: typeScale.key,
-              letterSpacing: 0.4,
+              letterSpacing: tracking.column,
               color: active() ? color.foreground : color.mutedForeground,
             }}
           >
@@ -182,7 +186,7 @@ function ChapterRail() {
               paddingBottom: space.sm,
               fontSize: typeScale.sm,
               fontWeight: weight.medium,
-              letterSpacing: 0.5,
+              letterSpacing: tracking.heading,
               color: color.mutedForeground,
               textTransform: "uppercase",
             }}
@@ -209,11 +213,11 @@ function ChapterRail() {
             alignItems: "center",
             justifyContent: compact() ? "center" : "flex-start",
             gap: space.sm,
-            height: compact() ? BOOK_TOUCH_PX : 40,
+            height: compact() ? BOOK_TOUCH_PX : rowHeight.head,
             width: compact() ? BOOK_TOUCH_PX : undefined,
             alignSelf: compact() ? "center" : undefined,
             paddingHorizontal: compact() ? 0 : space.md,
-            borderRadius: radius.md,
+            borderRadius: radius.md, ...corners(),
           }}
         >
           <Icon name="settings" size={16} tint={color.mutedForeground} />
@@ -240,7 +244,7 @@ function BottomBar() {
         backgroundColor: color.background,
         borderTopWidth: 1,
         borderTopColor: color.border,
-        minHeight: BOOK_TOUCH_PX + 12,
+        minHeight: BOOK_TOUCH_PX + space.lg,
         paddingTop: space.xxs,
         paddingBottom: space.sm + insets().bottom,
       }}
@@ -262,14 +266,14 @@ function BottomBar() {
                 minHeight: BOOK_TOUCH_PX,
                 alignItems: "center",
                 justifyContent: "center",
-                gap: 3,
+                gap: space.dense,
               }}
             >
               <View
                 style={{
-                  width: 24,
-                  height: 2,
-                  borderRadius: 1,
+                  width: box.tile,
+                  height: box.bar,
+                  borderRadius: radius.hairline, ...corners(),
                   backgroundColor: active() ? color.foreground : "transparent",
                 }}
               />
@@ -292,7 +296,7 @@ function BottomBar() {
           navigation. 身份 and 记录 are entered from settings. */}
       <View
         style={{
-          width: BOOK_TOUCH_PX + 4,
+          width: BOOK_TOUCH_PX + space.xs,
           borderLeftWidth: 1,
           borderLeftColor: color.border,
           alignItems: "center",
@@ -350,7 +354,7 @@ export function IndexColumn(props: { children?: JSX.Element; testID?: string }) 
     <View
       testID={props.testID ?? "identity-index"}
       style={{
-        width: 280,
+        width: column.index,
         flexShrink: 0,
         minHeight: 0,
         flexDirection: "column",
@@ -374,7 +378,7 @@ export function Paper(props: { children?: JSX.Element; testID?: string; maxWidth
           flex: 1,
           minHeight: 0,
           width: "100%",
-          maxWidth: props.maxWidth ?? 1040,
+          maxWidth: props.maxWidth ?? BOOK_PAPER_MAX_WIDTH_PX,
           alignSelf: "center",
           paddingHorizontal: isMobile() ? space.lg : space["2xl"],
           paddingTop: space.lg,

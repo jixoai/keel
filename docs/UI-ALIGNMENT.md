@@ -107,6 +107,17 @@ import { fieldHeight, fieldHeightProp, touchStyle } from "./books/common";
 `fieldHeight()` 返回 34（桌面）/ 44（≤767），`fieldHeightProp()` 返回 `undefined`（桌面）
 / 44（触屏），`touchStyle()` 返回同样的高度样式。页面不得手写 `height: 44`。
 
+kit 侧的 helper（`web/src/ui/kit/components/styles.tsx`，change `keel-ui-hygiene`）
+是触屏下限的唯一入口，页面把“是不是手机”作为布尔传给它们，不自己比较窗口宽度：
+
+```tsx
+import { touchHeightProp, touchStyle, touchTargetStyle } from "../ui/kit";
+
+<Input size="field" height={touchHeightProp(isCompact())} />
+<Button style={touchStyle(isCompact())} />
+<IconButton icon="plus" label="新建会话" style={touchTargetStyle(isCompact())} />
+```
+
 ## 5. Dense 例外
 
 `sm` / `default` / `lg` 只用于 dense chrome：菜单行、命令面板、图标按钮、表格工具条、
@@ -168,3 +179,55 @@ node scripts/ui-alignment.mjs --web web
    centerY 差 0、高度差 ≤1px，1280 与 390 各一次。
 9. 跑 `node scripts/ui-alignment.mjs --self-test` 与 `--web web`，并跑相关
    `nsh test`（headless / `--target tui`；几何用例再跑 `--target web`）。
+
+## 8. 尺寸卫生门（issue #142）
+
+字段对齐之外，页面还不得自带尺寸数字。两道 Node 门禁（change
+`keel-ui-sizing`，CI 的 `kit hygiene lint` 步骤与 `scripts/kit-gate.sh` 都跑）：
+
+```bash
+node scripts/kit-size-lint.mjs --self-test && node scripts/kit-size-lint.mjs --web web
+node scripts/kit-imports.mjs --self-test && node scripts/kit-imports.mjs --web web
+```
+
+- **属性词表是推导出来的**：`scripts/kit-size-vocabulary.mjs` 从 NSH 的
+  `ViewStyle`/`LayoutStyle`/`TextStyle` 类型（`web/.nsh/types`）推导每个可带数字的
+  属性及其类别（dimension/spacing/font/radius/hairline），写入
+  `kit-size-vocabulary.generated.mjs`（入库）；不认识的成员按 dimension 兜底（fail
+  closed）。`--check` 在 CI/`kit-gate.sh` 里防止词表过期，self-test 另有一条完整性
+  用例（typings 里每个数字属性都必须在表内且被扫描）。
+- **转义只在键位置解码**：注释、字符串值、JSX 文本里的同名拼写是正文，不解码也
+  不报；`escaped-name` 只落在对象字面量键位置（`{`/`,` 之后、`{` 开的是对象而非
+  JSX 子表达式）。键位置在**原始偏移的掩码文本**（注释/字符串内容清空、偏移不移
+  动）上判定：注释或字符串里的花括号、逗号是正文，不会让一个词看起来像键；模板
+  字面量同理。
+- **属性名写法归一化**：分词前先**解码**标识符里的 `\uXXXX`/`\u{…}`，再把
+  计算键（`["height"]:`）、裸括号键（`[height]:`，绑定到同名标识符）、引号键
+  （`"height":`/`'width':`）与裸名折叠成 `name:`——名字与冒号留在原位，字节长度
+  与偏移不变。落在键位置、却带转义的属性名本身报 `escaped-name`（转义把真实属性
+  藏起来，且解码后不一定还是尺寸角色）。
+  `— follow-up: `<Text>height: 760</Text>`（正文里出现 `name: 数值`）目前会被
+  尺寸规则误报，是既有精度问题，另行处理，本轮不改。
+- **尺寸**：屏幕只读令牌或具名角色——`space` 阶梯、`typeScale`、`radius`、
+  `iconSize`、`touchTarget`、`rowHeight`、`bandHeight`、`column`、`box`、`overlay`、
+  `offset`（绝对定位的角色：tick/edge/lane…）、`tracking`（字距角色）、
+  `overlayHeight`；断点是一个具名常量（`isMobile()`、`MODELS_COMPACT_MAX_WINDOW_PX`），
+  不在 JSX 里比较窗口宽度。**没有数值白名单**：`width: 720`、`maxHeight={720}`、
+  `maxHeight={isMobile() ? 520 : 600}`、`props.maxWidth ?? 1040`、
+  `Math.max(1040, 200)`、`windowSize().width - 32`、`width: 240 * 2`、`+820`、
+  `1e3`、`0x340` 一律失败——扫描读**整份文件**（注释/字符串按位清空，偏移保留），
+  取尺寸属性的**整个值表达式**，表达式里任何数字都算，跨行也算。因为同一个数字
+  既可能是 `overlay.form` 的值，也可能是被复制的债；只有**名字**能区分两者。
+  `0`/`1`（grow/shrink、结构零）与字符串（`"100%"`）不是量级；乘法步长必须自己
+  有名字（`depth * step.depth`），不能写因子数字。
+- **唯一例外**是 `Skeleton`：占位条模拟被替换文字的形状，它的 `width`/`height`
+  是内容的替身，不是页面选的盒子。例外只覆盖尺寸属性**落在 `<Skeleton …>` 标签
+  自身属性区间内**（`<Skeleton` 之后、闭合 `>` 之前）；标签之前的尺寸、同一行其它
+  组件都不豁免。
+- **hairline**：`border*Width`/`outlineWidth`/`strokeWidth` 只允许 0/1/2，其余报
+  `raw-hairline`。
+- **圆角几何**：非零、非胶囊的 `borderRadius` 必须和 `borderCurve: "continuous"`
+  在**同一个 style 对象**里（kit 用 `corners()`，屏幕直接写该属性或 spread
+  `corners()`）。注释里的 `borderCurve` 不算；胶囊（`radius.pill`/9999）本来就是
+  圆，不需要曲面。kit 与 screens 同一规则。
+- `kit-size: allow-<rule> <理由>` 是唯一的行内豁免，理由必填。

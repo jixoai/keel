@@ -19,6 +19,7 @@ import {
   Segmented,
   Sheet,
   color,
+  column,
   font,
   lineHeight,
   radius,
@@ -26,6 +27,13 @@ import {
   typeScale,
   weight,
   type BadgeVariant,
+  box,
+  controlHeight,
+  overlayHeight,
+  corners,
+  step,
+  touchTarget,
+  rowHeight,
 } from "../../ui/kit";
 import { Icon } from "../../ui/icons";
 import {
@@ -50,7 +58,19 @@ import {
   type TaskTreeRow,
 } from "../../data/tasks";
 import { capabilityOf } from "../../data/permission-catalog";
-import { formatWhen, fieldHeight, Hairline, PageEmpty, PageError, PageLoading, PagePermission, StateNote, isMobile, touchStyle } from "./common";
+import {
+  BOOK_TOUCH_PX,
+  Hairline,
+  PageEmpty,
+  PageError,
+  PageLoading,
+  PagePermission,
+  StateNote,
+  fieldHeight,
+  formatWhen,
+  isMobile,
+  touchStyle,
+} from "./common";
 
 const STATUS_VARIANT: Record<ReturnType<typeof cardTone>, BadgeVariant> = {
   info: "info",
@@ -214,7 +234,7 @@ function TaskGraph(props: { panel: ReturnType<typeof taskPanelAccess.panel> exte
   return (
     <View testID="task-panel-graph" style={{ flexDirection: "column", gap: space.sm }}>
       <If when={branches().length > 0}>
-        <View style={{ flexDirection: "column", gap: space.xxs, padding: space.sm, borderRadius: radius.md, backgroundColor: color.hoverFaint, borderWidth: 1, borderColor: color.border }}>
+        <View style={{ flexDirection: "column", gap: space.xxs, padding: space.sm, borderRadius: radius.md, ...corners(), backgroundColor: color.hoverFaint, borderWidth: 1, borderColor: color.border }}>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>分叉原点</Text>
           <Each of={branches()} key={(branch) => branch.taskId}>
             {(branch) => (
@@ -254,9 +274,9 @@ function TreeRow(props: { row: TaskTreeRow }) {
         flexDirection: isMobile() ? "column" : "row",
         alignItems: isMobile() ? "stretch" : "center",
         gap: space.sm,
-        minHeight: isMobile() ? 52 : 44,
+        minHeight: isMobile() ? rowHeight.index : touchTarget,
         paddingVertical: space.xs,
-        paddingLeft: space.xs + props.row.depth * 14,
+        paddingLeft: space.xs + props.row.depth * step.depth,
         paddingRight: space.xs,
         borderBottomWidth: 1,
         borderBottomColor: color.border,
@@ -265,7 +285,7 @@ function TreeRow(props: { row: TaskTreeRow }) {
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, minWidth: 0, flex: isMobile() ? undefined : 1 }}>
         <If when={!props.row.member && props.row.depth === 0 && !props.row.externalParent}>
-          <View style={{ width: 6, height: 6, borderRadius: radius.pill, backgroundColor: color.foreground }} />
+          <View style={{ width: box.dot, height: box.dot, borderRadius: radius.pill, backgroundColor: color.foreground }} />
         </If>
         <If when={props.row.depth > 0}>
           <Icon name={props.row.edge === "分叉" ? "layers" : "arrow-down"} size={11} tint={color.mutedForeground} />
@@ -319,7 +339,7 @@ function TaskEventStream(props: { panel: NonNullable<ReturnType<typeof taskPanel
   };
   return (
     <View testID="task-panel-events" style={{ flexDirection: "column", gap: space.xs }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 28 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: controlHeight("default") }}>
         <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
           {filterName() ? `只看 ${filterName()}` : "这次会话的全部任务事件"}
         </Text>
@@ -369,7 +389,7 @@ function EventRow(props: { line: TaskEventLine }) {
       testID={`task-panel-event-${event().seq}`}
       style={{
         flexDirection: "column",
-        gap: 2,
+        gap: space.xxs,
         paddingVertical: space.xs,
         paddingHorizontal: space.xs,
         borderBottomWidth: 1,
@@ -377,7 +397,7 @@ function EventRow(props: { line: TaskEventLine }) {
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minWidth: 0 }}>
-        <Text style={{ width: 44, flexShrink: 0, fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground }}>
+        <Text style={{ width: column.seq, flexShrink: 0, fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground }}>
           {event().seq}
         </Text>
         <Badge variant={tone() as BadgeVariant} label={eventKindLabel(event().kind)} />
@@ -394,7 +414,7 @@ function EventRow(props: { line: TaskEventLine }) {
       <If when={props.line.detail !== ""}>
         <Text
           style={{
-            paddingLeft: 44 + space.sm,
+            paddingLeft: column.seq + space.sm,
             fontSize: typeScale.sm,
             lineHeight: Math.round(typeScale.sm * lineHeight.normal),
             color: color.mutedForeground,
@@ -440,7 +460,7 @@ function TaskResources(props: { panel: NonNullable<ReturnType<typeof taskPanelAc
                   flexDirection: "row",
                   alignItems: "center",
                   gap: space.sm,
-                  minHeight: 44,
+                  ...touchStyle(),
                   paddingHorizontal: space.xs,
                   borderBottomWidth: 1,
                   borderBottomColor: color.border,
@@ -531,7 +551,7 @@ function SessionFileAttribution(props: { panel: NonNullable<ReturnType<typeof ta
                 flexDirection: "row",
                 alignItems: "center",
                 gap: space.sm,
-                minHeight: isMobile() ? 44 : 40,
+                minHeight: isMobile() ? touchTarget : rowHeight.head,
                 paddingHorizontal: space.xs,
                 borderBottomWidth: 1,
                 borderBottomColor: color.border,
@@ -598,7 +618,7 @@ function ResourcePreviewCard() {
         flexDirection: "column",
         gap: space.xs,
         padding: space.sm,
-        borderRadius: radius.md,
+        borderRadius: radius.md, ...corners(),
         borderWidth: 1,
         borderColor: changed() === true ? color.warning : color.border,
         backgroundColor: color.hoverFaint,
@@ -628,13 +648,13 @@ function ResourcePreviewCard() {
           这张卡记录的是 {shortHash(attachment()?.hash)}，文件现在是 {shortHash(view()?.hash)}。下面是当前内容，不是卡记录的那一份。
         </Text>
       </If>
-      <ScrollArea style={{ maxHeight: 240 }} accessibilityLabel={`资源 ${view()?.path ?? ""} 内容`}>
+      <ScrollArea style={{ maxHeight: box.panelPreview }} accessibilityLabel={`资源 ${view()?.path ?? ""} 内容`}>
         <Text
           testID="task-panel-preview-content"
           style={{
             fontFamily: font.mono,
             fontSize: typeScale.key,
-            lineHeight: 16,
+            lineHeight: lineHeight.normal,
             color: color.foreground,
             userSelect: "text",
           }}
@@ -686,9 +706,9 @@ export function TaskPanelEntry(props: { sessionId: string; open: boolean; onOpen
         flexDirection: "row",
         alignItems: "center",
         gap: space.sm,
-        minHeight: isMobile() ? 44 : 36,
+        minHeight: isMobile() ? touchTarget : box.row,
         paddingHorizontal: space.md,
-        borderRadius: radius.md,
+        borderRadius: radius.md, ...corners(),
         borderWidth: 1,
         borderColor: color.border,
         backgroundColor: color.hoverFaint,
@@ -717,7 +737,7 @@ export function TaskPanelSheet(props: { open: boolean; sessionId: string; onClos
       testID="task-panel-sheet"
       open={props.open}
       side="bottom"
-      style={{ height: 640, maxHeight: "92%" }}
+      style={{ height: overlayHeight.tall, maxHeight: "92%" }}
       title="任务面板"
       description="任务图、事件流与资源引用；全部是这次会话账本的投影。"
       onOpenChange={(event) => {

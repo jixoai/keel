@@ -23,7 +23,9 @@ import {
   space,
   typeScale,
   weight,
-} from "../ui/kit";
+  box,
+  column,
+  corners,} from "../ui/kit";
 import { Icon } from "../ui/icons";
 import {
   relationLabel,
@@ -70,9 +72,9 @@ function ShareRow(props: { share: () => ShareView }) {
     >
       <View
         style={{
-          width: 30,
-          height: 30,
-          borderRadius: radius.md,
+          width: box.action,
+          height: box.action,
+          borderRadius: radius.md, ...corners(),
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: color.muted,
@@ -186,7 +188,7 @@ function ShareAdd() {
               { value: "group", title: "权限组" },
             ]}
             accessibilityLabel="共享给账号还是权限组"
-            style={{ width: 120 }}
+            style={{ width: column.label }}
           />
           <Select
             testID="share-subject"
@@ -198,7 +200,7 @@ function ShareAdd() {
             placeholder={shares.directoryLoading() ? "读取目录…" : "选择对象"}
             disabled={shares.directoryLoading() || options().length === 0}
             accessibilityLabel="选择共享对象"
-            style={{ flex: 1, minWidth: 180 }}
+            style={{ flex: 1, minWidth: column.node }}
           />
           <Select
             testID="share-relation"
@@ -211,7 +213,7 @@ function ShareAdd() {
               { value: "editor", title: "可编辑" },
             ]}
             accessibilityLabel="共享关系"
-            style={{ width: 120 }}
+            style={{ width: column.label }}
           />
           <Button
             testID="share-add"

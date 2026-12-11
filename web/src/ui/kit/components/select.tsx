@@ -28,7 +28,7 @@ import { Text, View } from "nsh";
 import { Select as NativeSelect, type SelectEntry, type SelectItem } from "nsh/base";
 import { Icon } from "../../icons";
 import { color, radius, space, typeScale } from "../tokens";
-import { controlFieldHeight, controlHeight, controlIconSize, controlPadding, controlRadius, focusRing, glassField, invalidRing, menuRow, popupSurface, withoutUndefined, type ControlSize } from "./styles";
+import { controlFieldHeight, controlHeight, controlIconSize, controlPadding, controlRadius, corners, focusRing, glassField, invalidRing, menuRow, popupSurface, withoutUndefined, type ControlSize } from "./styles";
 
 export type { SelectItem };
 
@@ -86,6 +86,7 @@ export function Select(props: {
         ...glassField(),
         height: controlHeight("sm"),
         borderRadius: controlRadius("sm"),
+        borderCurve: "continuous",
         paddingHorizontal: space.sm,
         fontSize: typeScale.sm,
         color: color.foreground,
@@ -142,6 +143,7 @@ export function Select(props: {
                   height: props.height ?? controlHeight(size()),
                   paddingHorizontal: controlPadding(size()),
                   borderRadius: controlRadius(size()),
+                  borderCurve: "continuous",
                   borderColor: props.invalid ? color.destructive : color.fieldEdge,
                 }),
           }}
@@ -172,7 +174,7 @@ export function Select(props: {
       // Drawing one here would be the second ring the composite contract bans.
       focusStyle={ghost() ? undefined : props.invalid ? invalidRing() : focusRing()}
       disabledStyle={{ opacity: 0.5 }}
-      style={[{ alignSelf: "stretch", borderRadius: ghost() ? 0 : controlRadius(size()) }, withoutUndefined(props.style)]}
+      style={[{ alignSelf: "stretch", borderRadius: ghost() ? 0 : controlRadius(size()), ...corners() }, withoutUndefined(props.style)]}
     />
   );
 }

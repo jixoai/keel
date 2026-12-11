@@ -35,10 +35,15 @@ import {
   font,
   lineHeight,
   radius,
+  rowHeight,
   space,
   typeScale,
   weight,
-} from "../../ui/kit";
+  bandHeight,
+  column,
+  corners,
+  overlayHeight,
+  overlay,} from "../../ui/kit";
 import { Icon } from "../../ui/icons";
 import { store } from "../../data/store";
 import { can } from "../../data/permissions";
@@ -68,7 +73,7 @@ import {
   formatWhen,
   isMobile,
   isNarrow,
-  touchStyle,
+  touchStyle, BOOK_PAPER_MAX_WIDTH_PX,
 } from "./common";
 import { BackToIndex } from "./shell";
 
@@ -221,7 +226,7 @@ export function TeamsIndex() {
             accessibilityLabel="搜索团队"
             size="field"
             height={fieldHeightProp()}
-            style={{ width: isMobile() ? "100%" : 280 }}
+            style={{ width: isMobile() ? "100%" : column.index }}
           />
           <Select
             testID="teams-status-filter"
@@ -235,7 +240,7 @@ export function TeamsIndex() {
             onChange={(value) => botAccess.teamsStatus.set((value ?? "all") as "all" | "active" | "archived")}
             accessibilityLabel="按状态筛选"
             height={fieldHeightProp()}
-            style={{ width: isMobile() ? "100%" : 150 }}
+            style={{ width: isMobile() ? "100%" : column.scopeWide }}
           />
         </View>
 
@@ -369,7 +374,7 @@ function TeamsTable(props: { rows: TeamBotView[] }) {
               <PressRow
                 accessibilityLabel={`打开团队 ${team().name}`}
                 onPress={() => store.openTeam(team().teamBotId)}
-                style={{ borderBottomWidth: 0, minHeight: 44, marginHorizontal: -space.lg, paddingHorizontal: space.lg }}
+                style={{ borderBottomWidth: 0, marginHorizontal: -space.lg, paddingHorizontal: space.lg, ...touchStyle() }}
               >
                 <BookAvatar name={team().name} />
                 <View style={{ flexDirection: "column", minWidth: 0 }}>
@@ -422,11 +427,11 @@ function TeamsCards(props: { rows: TeamBotView[] }) {
               alignItems: "stretch",
               gap: space.xs,
               padding: space.md,
-              borderRadius: radius.md,
+              borderRadius: radius.md, ...corners(),
               borderWidth: 1,
               borderColor: color.border,
               borderBottomWidth: 1,
-              minHeight: 64,
+              minHeight: rowHeight.tall,
             }}
           >
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
@@ -565,7 +570,7 @@ export function TeamPage(props: { teamId: string }) {
           <View
             style={{
               width: "100%",
-              maxWidth: 1040,
+              maxWidth: BOOK_PAPER_MAX_WIDTH_PX,
               alignSelf: "center",
               paddingHorizontal: isMobile() ? space.lg : space["2xl"],
               paddingTop: space.lg,
@@ -648,7 +653,7 @@ export function TeamPage(props: { teamId: string }) {
           </View>
         </ScrollArea>
         <If when={!isMobile() && team() !== null && !failed() && botAccess.teamChanges().length > 0}>
-          <View style={{ width: "100%", maxWidth: 1040, alignSelf: "center", paddingHorizontal: space["2xl"] }}>
+          <View style={{ width: "100%", maxWidth: BOOK_PAPER_MAX_WIDTH_PX, alignSelf: "center", paddingHorizontal: space["2xl"] }}>
             <TeamSignoff />
           </View>
         </If>
@@ -672,7 +677,7 @@ function TeamSummary() {
           flexDirection: "column",
           gap: space.xs,
           padding: space.md,
-          borderRadius: radius.md,
+          borderRadius: radius.md, ...corners(),
           borderWidth: 1,
           borderColor: color.border,
           backgroundColor: color.hoverFaint,
@@ -724,7 +729,7 @@ function TeamMobileBar(props: { canManage: boolean }) {
         label={dirty() ? "启动前检查" : "去启动前检查"}
         accessibilityLabel="去启动前检查"
         onPress={() => teamSection.set("roster")}
-        style={{ flex: 1, height: 44 }}
+        style={[touchStyle(), { flex: 1 }]}
       />
       <If when={dirty()}>
         <Button
@@ -737,7 +742,7 @@ function TeamMobileBar(props: { canManage: boolean }) {
             teamConfirmHigh.set({});
             teamLedgerOpen.set(true);
           }}
-          style={{ flex: 1, height: 44 }}
+          style={[touchStyle(), { flex: 1 }]}
         />
       </If>
     </View>
@@ -751,7 +756,7 @@ function TeamMissionSection() {
   const draft = () => botAccess.teamDraft();
   const canManage = () => can("team_bot.manage", { archived: team()?.archived === true });
   return (
-    <View testID="team-mission" style={{ flexDirection: "column", gap: space.md, maxWidth: 760 }}>
+    <View testID="team-mission" style={{ flexDirection: "column", gap: space.md, maxWidth: column.panel }}>
       <StateNote
         tone="info"
         icon="info"
@@ -864,12 +869,12 @@ function TeamRosterSection() {
                 flexDirection: "row",
                 alignItems: "center",
                 gap: space.sm,
-                minHeight: 44,
+                minHeight: rowHeight.base,
                 paddingHorizontal: space.sm,
                 borderWidth: 1,
                 borderStyle: "dashed",
                 borderColor: color.border,
-                borderRadius: radius.md,
+                borderRadius: radius.md, ...corners(),
               }}
             >
               <Icon name="plus" size={14} tint={color.mutedForeground} />
@@ -891,14 +896,14 @@ function TeamRosterSection() {
         </View>
         <View
           style={{
-            width: isNarrow() ? "100%" : 320,
+            width: isNarrow() ? "100%" : column.attachment,
             flexShrink: 0,
             flexDirection: "column",
             gap: space.md,
             padding: isNarrow() ? 0 : space.md,
             borderWidth: isNarrow() ? 0 : 1,
             borderColor: color.border,
-            borderRadius: radius.md,
+            borderRadius: radius.md, ...corners(),
             backgroundColor: isNarrow() ? undefined : color.hoverFaint,
           }}
         >
@@ -925,7 +930,7 @@ function RosterRow(props: { seat: RosterEntry; captain: boolean; canManage: bool
         flexDirection: "row",
         alignItems: "center",
         gap: space.md,
-        minHeight: 56,
+        minHeight: bandHeight.chapter,
         paddingVertical: space.sm,
         paddingHorizontal: space.sm,
         borderTopWidth: 1,
@@ -990,7 +995,7 @@ function Preflight() {
   const rows = () => botAccess.preflight();
   const pass = () => botAccess.preflightPass();
   return (
-    <View testID="team-preflight" style={{ flexDirection: "column", gap: space.sm, maxWidth: 760 }}>
+    <View testID="team-preflight" style={{ flexDirection: "column", gap: space.sm, maxWidth: column.panel }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
         <Text style={{ fontSize: typeScale.section, fontWeight: weight.semibold, color: color.foreground }}>启动前检查</Text>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
@@ -1024,7 +1029,7 @@ function PreflightRowView(props: { row: PreflightRow }) {
       }}
     >
       <Icon name={row().ok ? "check" : "alert"} size={14} tint={row().ok ? color.success : color.warning} />
-      <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: 2 }}>
+      <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
         <Text style={{ fontSize: typeScale.base, color: color.foreground }}>{row().title}</Text>
         <Text style={{ fontSize: typeScale.sm, lineHeight: Math.round(typeScale.sm * lineHeight.normal), color: color.mutedForeground }}>
           {row().detail}
@@ -1059,7 +1064,7 @@ function TeamStartPanel() {
     return "";
   };
   return (
-    <View style={{ flexDirection: "column", gap: space.sm, maxWidth: 760 }}>
+    <View style={{ flexDirection: "column", gap: space.sm, maxWidth: column.panel }}>
       <Button
         testID="team-start"
         size={isMobile() ? "lg" : "default"}
@@ -1146,7 +1151,7 @@ function TeamRunsSection() {
   const team = () => botAccess.teamDetail();
   const runs = () => botAccess.startedRuns()[team()?.teamBotId ?? ""] ?? [];
   return (
-    <View testID="team-runs" style={{ flexDirection: "column", gap: space.md, maxWidth: 820 }}>
+    <View testID="team-runs" style={{ flexDirection: "column", gap: space.md, maxWidth: column.matrix }}>
       <If
         when={runs().length > 0}
         else={
@@ -1198,7 +1203,7 @@ function TeamRunsSection() {
 function TeamRecordsSection() {
   const team = () => botAccess.teamDetail();
   return (
-    <View testID="team-records" style={{ flexDirection: "column", gap: space.md, maxWidth: 720 }}>
+    <View testID="team-records" style={{ flexDirection: "column", gap: space.md, maxWidth: column.prosePanel }}>
       <PageUnavailable
         icon="activity"
         title="这个团队的操作记录在记录 05 里"
@@ -1255,7 +1260,7 @@ function TeamLedgerSheet() {
       testID="team-ledger-sheet"
       open={teamLedgerOpen()}
       side={isMobile() ? "bottom" : "right"}
-      style={isMobile() ? { height: 560, maxHeight: "88%" } : undefined}
+      style={isMobile() ? { height: overlayHeight.create, maxHeight: "88%" } : undefined}
       title={`确认 ${changes().length} 项变更`}
       description="登记前核对：这次变更会影响这个团队的下一次启动。"
       onOpenChange={(event) => {
@@ -1288,7 +1293,7 @@ function TeamLedgerSheet() {
           </Text>
           <Each of={changes()} key={(change) => `${change.kind}-${change.memberId ?? ""}`}>
             {(change) => (
-              <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.md, minHeight: 40, paddingVertical: space.xs, borderTopWidth: 1, borderTopColor: color.border }}>
+              <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.md, minHeight: rowHeight.head, paddingVertical: space.xs, borderTopWidth: 1, borderTopColor: color.border }}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={{ fontSize: typeScale.base, color: color.foreground }}>
                     {change().label}
@@ -1314,7 +1319,7 @@ function TeamLedgerSheet() {
                   teamConfirmHigh.update((map) => ({ ...map, [`${change().kind}-${change().memberId ?? ""}`]: checked }))
                 }
                 label={`我确认更换队长为「${change().to}」（高危）`}
-                style={isMobile() ? { minHeight: 44 } : undefined}
+                style={touchStyle()}
               />
             )}
           </Each>
@@ -1386,7 +1391,7 @@ function TeamAddMemberDialog() {
       testID="team-add-member-sheet"
       open={teamAddMemberOpen()}
       side={isMobile() ? "bottom" : "right"}
-      style={isMobile() ? { height: 560, maxHeight: "88%" } : undefined}
+      style={isMobile() ? { height: overlayHeight.create, maxHeight: "88%" } : undefined}
       title="添加成员"
       description="从你能调用的 Bot 里选。团队不会因此获得它们的权限。"
       onOpenChange={(event) => {
@@ -1424,7 +1429,7 @@ function TeamAddMemberDialog() {
                   return (
                     <View
                       testID={`team-candidate-${bot().botId}`}
-                      style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 56, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: color.border }}
+                      style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: bandHeight.chapter, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: color.border }}
                     >
                       <BookAvatar name={bot().name} />
                       <View style={{ flex: 1, minWidth: 0 }}>
@@ -1527,7 +1532,7 @@ function TeamCreateDialog() {
       title="新建团队"
       description="一句使命 + 一名队长；其他成员可以在创建后加入。"
       size="lg"
-      maxHeight={isMobile() ? 560 : 640}
+      maxHeight={isMobile() ? overlay.sheet : overlay.dialog}
       onOpenChange={(event) => {
         if (!event.open) teamCreateOpen.set(false);
       }}

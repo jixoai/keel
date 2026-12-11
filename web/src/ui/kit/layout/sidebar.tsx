@@ -252,6 +252,7 @@ export function SidebarCollapseStrip(props: {
               width: 2,
               height: 28,
               borderRadius: 1,
+              borderCurve: "continuous",
               backgroundColor: color.mutedForeground,
               opacity: 0.6,
             }}

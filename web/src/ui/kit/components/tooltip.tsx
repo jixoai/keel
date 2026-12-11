@@ -54,6 +54,7 @@ export function Tooltip(props: {
           paddingHorizontal: space.md,
           paddingVertical: space.sm,
           borderRadius: radius.md,
+          borderCurve: "continuous",
           ...glassPopover(),
         },
         props.style ?? null,

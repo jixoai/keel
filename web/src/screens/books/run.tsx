@@ -25,10 +25,17 @@ import {
   font,
   lineHeight,
   radius,
+  rowHeight,
   space,
   typeScale,
   weight,
-} from "../../ui/kit";
+  bandHeight,
+  box,
+  column,
+  corners,
+  overlayHeight,
+  step,
+  offset,} from "../../ui/kit";
 import { Icon } from "../../ui/icons";
 import { store } from "../../data/store";
 import { identityAccess } from "../../data/identity-access";
@@ -36,7 +43,8 @@ import { botAccess, formatRunDuration, runNodeDepthLabel, runStatusLabel, type R
 import { capabilityOf } from "../../data/permission-catalog";
 import { can, capabilityIsKnown } from "../../data/capabilities";
 import { isTaskPanelReadable, taskPanelAccess } from "../../data/tasks";
-import { formatWhen } from "./common";
+import { formatWhen, BOOK_PAPER_MAX_WIDTH_PX,
+} from "./common";
 import {
   BookAvatar,
   PageEmpty,
@@ -266,7 +274,7 @@ export function TeamRunPage(props: { teamId: string; runId: string }) {
           <View
             style={{
               width: "100%",
-              maxWidth: 1040,
+              maxWidth: BOOK_PAPER_MAX_WIDTH_PX,
               alignSelf: "center",
               paddingHorizontal: isMobile() ? space.lg : space["2xl"],
               paddingTop: space.lg,
@@ -311,7 +319,7 @@ export function TeamRunPage(props: { teamId: string; runId: string }) {
           </View>
         </ScrollArea>
         <If when={!isNarrow() && run() !== null && !failed()}>
-          <RunInspector node={selected()} width={isWide() ? 330 : 300} onClose={() => undefined} />
+          <RunInspector node={selected()} width={isWide() ? column.aside : column.nodemax} onClose={() => undefined} />
         </If>
       </View>
       <If when={isMobile() && run() !== null && !failed()}>
@@ -366,7 +374,7 @@ function RunSummary(props: { runId: string; teamId: string }) {
           flexDirection: "column",
           gap: space.xs,
           padding: space.md,
-          borderRadius: radius.md,
+          borderRadius: radius.md, ...corners(),
           borderWidth: 1,
           borderColor: color.border,
           backgroundColor: color.hoverFaint,
@@ -399,7 +407,7 @@ function RunLoading() {
       <View style={{ flexDirection: "column", gap: space.sm, paddingTop: space.md }}>
         <Each of={[0, 1, 2, 3]} key={(index) => index}>
           {(index) => (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, height: 44 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, height: rowHeight.base }}>
               <Skeleton width={110} height={12} accessibilityLabel="加载中" />
               <Skeleton width="42%" height={20} accessibilityLabel="加载中" />
             </View>
@@ -439,7 +447,7 @@ export function RunBody(props: { run: RunProjection; isRunning: boolean }) {
             size="field"
             height={fieldHeight()}
             fullWidth
-            style={{ width: isMobile() ? 180 : 160 }}
+            style={{ width: isMobile() ? column.node : column.wide }}
             items={[
               { id: "lanes", label: "泳道" },
               { id: "graph", label: "图" },
@@ -473,7 +481,7 @@ export function RunBody(props: { run: RunProjection; isRunning: boolean }) {
             style={{
               flexDirection: "column",
               padding: space.md,
-              borderRadius: radius.md,
+              borderRadius: radius.md, ...corners(),
               borderWidth: 1,
               borderColor: color.border,
               backgroundColor: color.hoverFaint,
@@ -512,7 +520,7 @@ export function RunBody(props: { run: RunProjection; isRunning: boolean }) {
             <View style={{ flex: 1, minWidth: 0 }}>
               <RunEventList run={run()} />
             </View>
-            <View style={{ width: 280, flexShrink: 0 }}>
+            <View style={{ width: column.index, flexShrink: 0 }}>
               <NarrowInspectorEntry />
             </View>
           </View>
@@ -545,7 +553,7 @@ function StopButton(props: { testID: string; mobile?: boolean; onPress: () => vo
       onPress={props.onPress}
       style={[
         { borderColor: alpha(color.danger, 0.55) },
-        props.mobile === true ? { flex: 1, height: 44 } : { width: "100%" },
+        props.mobile === true ? [touchStyle(), { flex: 1 }] : { width: "100%" },
       ]}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
@@ -571,14 +579,14 @@ function FailureBanner(props: { node: RunNode; onOpen: () => void }) {
         alignItems: isMobile() ? "stretch" : "center",
         gap: space.md,
         padding: space.md,
-        borderRadius: radius.md,
+        borderRadius: radius.md, ...corners(),
         backgroundColor: color.dangerTint,
         borderWidth: 1,
         borderColor: color.danger,
       }}
     >
       <Icon name="alert" size={14} tint={color.danger} />
-      <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: 2 }}>
+      <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
         <Text style={{ fontSize: typeScale.base, color: color.foreground }}>
           <Text style={{ fontWeight: weight.semibold }}>{props.node.name} 失败</Text>
           {props.node.startedAt ? ` · ${clockOf(props.node.startedAt)}` : ""}
@@ -677,7 +685,7 @@ function RunLanes(props: { run: RunProjection }) {
   };
   const parentName = (cell: LaneCell): string =>
     layout().cells.find((candidate) => candidate.node.id === cell.node.parentId)?.node.name ?? "";
-  const rowHeight = 56;
+  const laneRowHeight = 56;
   return (
     <View testID="run-lanes" style={{ flexDirection: "column", gap: space.xs }}>
       <View
@@ -690,20 +698,20 @@ function RunLanes(props: { run: RunProjection }) {
           borderBottomColor: color.border,
         }}
       >
-        <Text style={{ width: 170, fontSize: typeScale.sm, color: color.mutedForeground }}>使命</Text>
+        <Text style={{ width: column.factWide, fontSize: typeScale.sm, color: color.mutedForeground }}>使命</Text>
         <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.base, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
           {props.run.mission || "使命未返回"}
         </Text>
       </View>
       <View style={{ flexDirection: "row" }}>
-        <View style={{ width: 170, flexShrink: 0 }} />
-        <View style={{ flex: 1, minWidth: 0, height: 22, position: "relative" }}>
+        <View style={{ width: column.factWide, flexShrink: 0 }} />
+        <View style={{ flex: 1, minWidth: 0, height: box.chip, position: "relative" }}>
           <Each of={axis()} key={(tick) => tick.left}>
             {(tick) => (
               <Text
                 style={{
                   position: "absolute",
-                  left: Math.max(0, tick().left === layout().trackWidth ? layout().trackWidth - 46 : tick().left - 22),
+                  left: Math.max(0, tick().left === layout().trackWidth ? layout().trackWidth - offset.lastTick : tick().left - offset.tick),
                   top: 0,
                   fontFamily: font.mono,
                   fontSize: typeScale.key,
@@ -724,10 +732,10 @@ function RunLanes(props: { run: RunProjection }) {
         <View
           style={{
             position: "absolute",
-            left: 170,
+            left: offset.fact,
             top: 0,
             width: layout().trackWidth,
-            height: layout().cells.length * rowHeight,
+            height: layout().cells.length * laneRowHeight,
             pointerEvents: "none",
           }}
         >
@@ -739,8 +747,8 @@ function RunLanes(props: { run: RunProjection }) {
           <Each of={layout().cells} key={(cell) => `edge-${cell.node.id}`}>
             {(cell) => {
               const parent = () => layout().cells.find((candidate) => candidate.node.id === cell().node.parentId);
-              const parentY = () => (parent()?.row ?? 0) * rowHeight + 28;
-              const childY = () => cell().row * rowHeight + 28;
+              const parentY = () => (parent()?.row ?? 0) * laneRowHeight + 28;
+              const childY = () => cell().row * laneRowHeight + 28;
               const parentEnd = () => (parent()?.left ?? 0) + (parent()?.width ?? 0);
               const childX = () => cell().left;
               const refused = () => cell().node.status === "failed";
@@ -780,12 +788,12 @@ function RunLanes(props: { run: RunProjection }) {
                   <Text
                     style={{
                       position: "absolute",
-                      left: childX() + 4,
-                      top: childY() + 13,
+                      left: childX() + offset.inset,
+                      top: childY() + offset.edge,
                       fontSize: typeScale.key,
                       color: refused() ? color.danger : color.mutedForeground,
                       backgroundColor: color.background,
-                      paddingHorizontal: 2,
+                      paddingHorizontal: space.xxs,
                     }}
                   >
                     {edgeLabel(cell().node)}
@@ -800,11 +808,11 @@ function RunLanes(props: { run: RunProjection }) {
               left: layout().cells[0]?.left ?? 0,
               top: 0,
               width: 1,
-              height: 26,
+              height: box.mark,
               backgroundColor: color.border,
             }}
           />
-          <Text style={{ position: "absolute", left: 4, top: 2, fontSize: typeScale.key, color: color.mutedForeground }}>下发使命</Text>
+          <Text style={{ position: "absolute", left: offset.inset, top: offset.caption, fontSize: typeScale.key, color: color.mutedForeground }}>下发使命</Text>
         </View>
       </View>
     </View>
@@ -829,13 +837,13 @@ function LaneRow(props: { cell: LaneCell; parentName: string }) {
       style={{
         flexDirection: "row",
         alignItems: "stretch",
-        height: 64,
+        height: bandHeight.object,
         borderTopWidth: 1,
         borderTopColor: color.border,
         backgroundColor: node().status === "failed" ? color.dangerTint : undefined,
       }}
     >
-      <View style={{ width: 170, flexShrink: 0, flexDirection: "row", alignItems: "center", gap: space.xs, paddingLeft: (node().depth - 1) * 10 }}>
+      <View style={{ width: column.factWide, flexShrink: 0, flexDirection: "row", alignItems: "center", gap: space.xs, paddingLeft: (node().depth - 1) * space.lg }}>
         <BookAvatar name={node().name} />
         <View style={{ minWidth: 0, flexDirection: "column" }}>
           <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
@@ -858,10 +866,10 @@ function LaneRow(props: { cell: LaneCell; parentName: string }) {
           style={{
             position: "absolute",
             left: props.cell.left,
-            top: 16,
+            top: offset.lane,
             width: props.cell.width,
-            height: 24,
-            borderRadius: radius.xs,
+            height: box.tile,
+            borderRadius: radius.xs, ...corners(),
             borderWidth: 1,
             borderStyle: face().borderStyle,
             borderColor: selected() ? color.foreground : face().borderColor,
@@ -896,12 +904,12 @@ function LaneRow(props: { cell: LaneCell; parentName: string }) {
 function RunTimeline(props: { run: RunProjection }) {
   const rows = () => props.run.nodes;
   return (
-    <View testID="run-timeline" style={{ flexDirection: "column", gap: 0, width: windowSize().width - 32, alignSelf: "stretch" }}>
+    <View testID="run-timeline" style={{ flexDirection: "column", gap: 0, width: windowSize().width - box.gutter, alignSelf: "stretch" }}>
       <Each of={rows()} key={(node) => `timeline-${node.id}`}>
         {(node) => (
           <View style={{ flexDirection: "column", gap: 0, width: "100%", alignSelf: "stretch" }}>
             <If when={node().kind !== "captain"}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, paddingVertical: 2, paddingLeft: (node().depth - 1) * 14 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, paddingVertical: space.xxs, paddingLeft: (node().depth - 1) * step.depth }}>
                 <Icon
                   name={node().status === "failed" ? "x" : node().edge === "create" || node().edge === "fork" ? "layers" : "arrow-down"}
                   size={11}
@@ -923,17 +931,17 @@ function RunTimeline(props: { run: RunProjection }) {
               accessibilityLabel={`查看节点 ${node().name}，${runStatusLabel(node().status)}`}
               accessibilityState={{ selected: botAccess.runSelected() === node().id }}
               style={{
-                marginLeft: (node().depth - 1) * 14,
+                marginLeft: (node().depth - 1) * step.depth,
                 alignSelf: "stretch",
                 padding: space.md,
-                borderRadius: radius.md,
+                borderRadius: radius.md, ...corners(),
                 borderWidth: 1,
                 borderStyle: node().status === "pending" ? "dashed" : "solid",
                 borderColor: node().status === "failed" ? color.danger : botAccess.runSelected() === node().id ? color.foreground : color.border,
                 backgroundColor: node().status === "failed" ? color.dangerTint : color.hoverFaint,
-                minHeight: 56,
+                minHeight: bandHeight.chapter,
                 flexDirection: "column",
-                gap: 2,
+                gap: space.xxs,
               }}
             >
               <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
@@ -955,7 +963,7 @@ function RunTimeline(props: { run: RunProjection }) {
                   : `${barDuration(node().durationMs)} · ${tokensText(node().tokens)}`}
               </Text>
               <If when={node().status === "failed"}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, paddingTop: 2 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, paddingTop: space.xxs }}>
                   <Text style={{ fontSize: typeScale.sm, color: color.danger }}>查看原因</Text>
                   <Icon name="chevron-right" size={11} tint={color.danger} />
                 </View>
@@ -983,12 +991,12 @@ function RunGraph(props: { run: RunProjection }) {
       <View
         style={{
           padding: space.md,
-          borderRadius: radius.md,
+          borderRadius: radius.md, ...corners(),
           borderWidth: 1,
           borderColor: color.info,
           backgroundColor: color.infoTint,
           flexDirection: "column",
-          gap: 2,
+          gap: space.xxs,
         }}
       >
         <Text style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground }}>
@@ -1036,25 +1044,25 @@ function GraphNode(props: { node: RunNode }) {
       accessibilityLabel={`查看节点 ${node().name}，${runStatusLabel(node().status)}`}
       accessibilityState={{ selected: selected() }}
       style={{
-        minWidth: 180,
+        minWidth: column.node,
         flexGrow: 1,
-        maxWidth: 300,
+        maxWidth: column.nodemax,
         padding: space.sm,
-        borderRadius: radius.md,
+        borderRadius: radius.md, ...corners(),
         borderWidth: 1,
         borderStyle: node().status === "pending" ? "dashed" : "solid",
         borderColor: node().status === "failed" ? color.danger : selected() ? color.foreground : color.border,
         backgroundColor: node().status === "failed" ? color.dangerTint : color.hoverFaint,
         opacity: dimmed() ? 0.6 : 1,
         flexDirection: "column",
-        gap: 2,
+        gap: space.xxs,
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
         <View
           style={{
-            width: 6,
-            height: 6,
+            width: box.dot,
+            height: box.dot,
             borderRadius: radius.pill,
             backgroundColor:
               node().status === "failed"
@@ -1072,7 +1080,7 @@ function GraphNode(props: { node: RunNode }) {
         {statusBadge(node().status)}
       </View>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-        {parent() ? `← ${parent()!.name} · ${edgeLabel(node())}` : node().subtitle ?? node().agent ?? "运行节点"}
+        {parent() ? `上级 ${parent()!.name} · ${edgeLabel(node())}` : node().subtitle ?? node().agent ?? "运行节点"}
       </Text>
       <Text
         testID={`run-depth-${node().id}`}
@@ -1180,7 +1188,7 @@ function NodeActions(props: { node: RunNode | undefined }) {
           flexDirection: "column",
           gap: space.sm,
           padding: space.sm,
-          borderRadius: radius.md,
+          borderRadius: radius.md, ...corners(),
           borderWidth: 1,
           borderColor: color.border,
           backgroundColor: color.hoverFaint,
@@ -1301,7 +1309,7 @@ function InspectorBody(props: { node: RunNode | undefined }) {
             <View style={{ flexDirection: "column", gap: space.xs }}>
               <Each of={tools()} key={(tool) => tool.id}>
                 {(tool) => (
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 30, borderTopWidth: 1, borderTopColor: color.border }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: rowHeight.dense, borderTopWidth: 1, borderTopColor: color.border }}>
                     <Text style={{ flex: 1, minWidth: 0, fontFamily: font.mono, fontSize: typeScale.key, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
                       {tool().name}
                     </Text>
@@ -1337,7 +1345,7 @@ function InspectorBody(props: { node: RunNode | undefined }) {
             <View style={{ flexDirection: "column", gap: space.xs }}>
               <Each of={denials()} key={(denial) => denial.key}>
                 {(denial) => (
-                  <View style={{ flexDirection: "column", gap: 2, paddingVertical: space.xs, borderTopWidth: 1, borderTopColor: color.border }}>
+                  <View style={{ flexDirection: "column", gap: space.xxs, paddingVertical: space.xs, borderTopWidth: 1, borderTopColor: color.border }}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
                       <Text style={{ flex: 1, minWidth: 0, fontFamily: font.mono, fontSize: typeScale.key, color: color.foreground }}>
                         {denial().key}
@@ -1377,7 +1385,7 @@ function InspectorBody(props: { node: RunNode | undefined }) {
 function FactRow(props: { label: string; value: string; mono?: boolean; testID?: string }) {
   return (
     <View testID={props.testID} style={{ flexDirection: "row", alignItems: "baseline", gap: space.sm }}>
-      <Text style={{ width: 72, flexShrink: 0, fontSize: typeScale.sm, color: color.mutedForeground }}>{props.label}</Text>
+      <Text style={{ width: column.micro, flexShrink: 0, fontSize: typeScale.sm, color: color.mutedForeground }}>{props.label}</Text>
       <Text
         style={{
           flex: 1,
@@ -1441,11 +1449,11 @@ function NarrowInspectorEntry() {
         flexDirection: "column",
         gap: space.sm,
         padding: space.md,
-        borderRadius: radius.md,
+        borderRadius: radius.md, ...corners(),
         borderWidth: 1,
         borderColor: color.border,
         backgroundColor: color.hoverFaint,
-        minHeight: 150,
+        minHeight: box.preview,
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
@@ -1475,7 +1483,7 @@ function RunEventList(props: { run: RunProjection }) {
   const rows = () => props.run.nodes.filter((node) => node.kind !== "captain").slice(0, 8);
   return (
     <If when={rows().length > 0}>
-      <View testID="run-events" style={{ flexDirection: "column", gap: space.xs, maxWidth: 820 }}>
+      <View testID="run-events" style={{ flexDirection: "column", gap: space.xs, maxWidth: column.matrix }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
           <Text style={{ fontSize: typeScale.section, fontWeight: weight.semibold, color: color.foreground }}>运行事件</Text>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{rows().length} 条</Text>
@@ -1487,7 +1495,7 @@ function RunEventList(props: { run: RunProjection }) {
               accessibilityLabel={`查看事件 ${node().name}`}
               onPress={() => botAccess.runSelected.set(node().id)}
             >
-              <Text style={{ width: 72, flexShrink: 0, fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground }}>
+              <Text style={{ width: column.micro, flexShrink: 0, fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground }}>
                 {clockOf(node().startedAt)}
               </Text>
               <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.sm, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
@@ -1528,7 +1536,7 @@ function captainSummaryText(runId: string): string | undefined {
 function CaptainSummary(props: { runId: string }) {
   const text = () => captainSummaryText(props.runId);
   return (
-    <View style={{ flexDirection: "column", gap: space.xs, maxWidth: 820 }}>
+    <View style={{ flexDirection: "column", gap: space.xs, maxWidth: column.matrix }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
         <Text style={{ fontSize: typeScale.section, fontWeight: weight.semibold, color: color.foreground }}>队长小结</Text>
         <Hairline style={{ flex: 1 }} />
@@ -1549,7 +1557,7 @@ function CaptainSummary(props: { runId: string }) {
 function RunNotes(props: { run: RunProjection }) {
   return (
     <If when={props.run.gaps.length > 0}>
-      <View testID="run-notes" style={{ flexDirection: "column", gap: space.xs, maxWidth: 820 }}>
+      <View testID="run-notes" style={{ flexDirection: "column", gap: space.xs, maxWidth: column.matrix }}>
         <StateNote tone="info" icon="info" text="这份运行账只显示已经读到的部分；下面几处还没有接通。">
           <Each of={props.run.gaps} key={(gap) => gap}>
             {(gap) => (
@@ -1587,7 +1595,7 @@ function RunMobileBar(props: { isRunning: boolean; runId: string; onInspector: (
         label="检查器"
         accessibilityLabel="打开检查器"
         onPress={props.onInspector}
-        style={{ flex: 1, height: 44 }}
+        style={[touchStyle(), { flex: 1 }]}
       />
       <If
         when={props.isRunning}
@@ -1602,7 +1610,7 @@ function RunMobileBar(props: { isRunning: boolean; runId: string; onInspector: (
               store.openChapter("workspace");
               void store.openSession(props.runId);
             }}
-            style={{ flex: 1, height: 44 }}
+            style={[touchStyle(), { flex: 1 }]}
           />
         }
       >
@@ -1619,7 +1627,7 @@ function RunInspectorSheet(props: { onStop: () => void }) {
       testID="run-inspector-sheet"
       open={inspectorOpen()}
       side="bottom"
-      style={{ height: 620, maxHeight: "86%" }}
+      style={{ height: overlayHeight.inspector, maxHeight: "86%" }}
       title={node()?.name ?? "检查器"}
       description={node() ? shortSpan(node()!.startedAt, node()!.endedAt) : ""}
       onOpenChange={(event) => {
@@ -1662,7 +1670,7 @@ function GraphSheet() {
       testID="run-graph-sheet"
       open={graphSheetOpen()}
       side="bottom"
-      style={{ height: 680, maxHeight: "92%" }}
+      style={{ height: overlayHeight.full, maxHeight: "92%" }}
       title="运行图"
       description="同一份账本的拓扑视角；节点按调用深度分层。"
       onOpenChange={(event) => {

@@ -58,6 +58,27 @@ jobs:
       # the test suite.
       - name: keel version drift gate
         run: node scripts/inject-web-version.mjs --check
+
+      # The property vocabulary is derived from NSH's typings, so this job
+      # installs NSH and generates them (`nsh check`) before the strict
+      # `--require-typings` check: without typings the check would be vacuous
+      # and is made to fail closed on a PR.
+      - name: install NSH and generate typings
+        run: |
+          set -euo pipefail
+          curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.9.0 sh -s --
+          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+          cd web && nsh check
+      # The page sizing and icon gates (issues #142/#143): a screen writes no
+      # one-off size and draws no icon from a character. Both are Node-only;
+      # their self-tests must fail their fixture before the screens scan clean.
+      - name: kit hygiene lint
+        run: |
+          node scripts/kit-size-vocabulary.mjs --check --require-typings
+          node scripts/kit-size-lint.mjs --self-test
+          node scripts/kit-size-lint.mjs --web web
+          node scripts/kit-imports.mjs --self-test
+          node scripts/kit-imports.mjs --web web
       # The packaging step's version injection is Node-only: a fixture tree
       # covers version drift, idempotency, the external fact file and the
       # index gz/br rewrite without an NSH install. The real web build stays

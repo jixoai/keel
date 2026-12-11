@@ -6,7 +6,38 @@
 // snapshot a token at module load, so an appearance switch re-renders them.
 import type { OS, StyleProp, ViewStyle } from "nsh";
 import { platform } from "nsh";
-import { alpha, color, radius, space } from "../tokens";
+import { alpha, color, radius, space, touchTarget } from "../tokens";
+
+/** Rounded surfaces ease their corners into the edges (iOS's continuous
+ * curvature). NSH maps `borderCurve: "continuous"` to CSS `corner-shape:
+ * superellipse(...)` on the web and to the native curve elsewhere; browsers
+ * without `corner-shape` keep circular corners, so a pill stays a pill.
+ * Every kit component with a `borderRadius` spreads this, and
+ * `scripts/kit-size-lint.mjs` fails a rounded skin that omits it. */
+export const corners = (): Pick<ViewStyle, "borderCurve"> => ({ borderCurve: "continuous" });
+
+/** The 44px touch floor, for a control whose own ladder height sits under it.
+ * Pages never compare window widths themselves: `compact` is the call site's
+ * one layout fact (the kit's own breakpoints already read `windowSize`). */
+export const touchFloor = (compact: boolean): number => (compact ? touchTarget : controlHeight("default"));
+
+/** The `style` spread that puts a control on the 44px floor: a floor, not a
+ * cap — `minHeight` lets a taller control keep its own height and a shorter
+ * one grow to the touch target. A `height` would freeze a two-line button at
+ * 44px and clip it. Nothing (the component's own size) on a pointer layout. */
+export const touchStyle = (compact: boolean): StyleProp<ViewStyle> =>
+  compact ? { minHeight: touchTarget } : null;
+
+/** A 44 × 44 square press target (a phone's icon button): `minWidth` and
+ * `minHeight`, so a wider label still lays out and a square icon clears the
+ * floor without being capped at it. */
+export const touchTargetStyle = (compact: boolean): StyleProp<ViewStyle> =>
+  compact ? { minWidth: touchTarget, minHeight: touchTarget } : null;
+
+/** The touch floor for a control that takes an explicit height (Input,
+ * Select, Combobox, InputGroup, Segmented): `undefined` leaves the size
+ * ladder in charge on a pointer layout. */
+export const touchHeightProp = (compact: boolean): number | undefined => (compact ? touchTarget : undefined);
 
 /** The dense control ladder the kit uses for sm/default/lg sizes, plus the
  * shell's one *field* size. `field` is the height every toolbar, filter row and
@@ -56,7 +87,8 @@ export const withoutUndefined = <T extends object>(style: StyleProp<T>): StylePr
  * WCAG non-text floor actually sees).
  *
  * `color.ring` is a translucent wash meant for a resting border: in the dark
- * appearance it is `rgba(255,255,255,0.15)`, and multiplying it by `0.35` again
+ * appearance it is the theme's white at 0.15 alpha, and multiplying it by
+ * `0.35` again
  * left an effective alpha of 0.0525 — measured 1.14:1 against the background,
  * where 1.4.11 asks for 3:1. The ring therefore derives from the foreground
  * token at `0.65`: measured 5.78:1 on the dark background (5.44 on the panel,
@@ -96,6 +128,7 @@ export const invalidRing = (): StyleProp<ViewStyle> => ({
 export const fieldShell = (size: ControlSize = "default"): StyleProp<ViewStyle> => ({
   height: controlHeight(size),
   borderRadius: controlRadius(size),
+  ...corners(),
   paddingHorizontal: controlPadding(size),
   ...glassField(),
 });
@@ -232,6 +265,7 @@ export const glassTabsActive = (): StyleProp<ViewStyle> => ({
 export const popupSurface = (r: number = radius.lg): StyleProp<ViewStyle> => ({
   ...glassPopover(),
   borderRadius: r,
+  ...corners(),
   padding: space.xs,
 });
 
@@ -243,4 +277,5 @@ export const menuRow = (): StyleProp<ViewStyle> => ({
   height: controlHeight("default"),
   paddingHorizontal: space.sm,
   borderRadius: radius.sm,
+  ...corners(),
 });

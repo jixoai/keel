@@ -54,7 +54,9 @@ import {
   typeScale,
   weight,
   type SelectItem,
-} from "../ui/kit";
+  radius,
+  corners,
+  column,} from "../ui/kit";
 import { Icon } from "../ui/icons";
 // The storage gate is a *feature* bit from `GET /v1/capabilities`
 // (`storage.manage`), not an account permission key: the account half is the
@@ -145,7 +147,7 @@ function StatusRow(props: { label: string; value: string; testID?: string }) {
         gap: isMobile() ? space.xxs : space.md,
       }}
     >
-      <Text style={{ width: isMobile() ? undefined : 128, fontSize: typeScale.sm, color: color.mutedForeground }}>
+      <Text style={{ width: isMobile() ? undefined : column.labelNarrow, fontSize: typeScale.sm, color: color.mutedForeground }}>
         {props.label}
       </Text>
       <Text
@@ -230,10 +232,10 @@ function EngineCard(props: { engine: StorageEngineView; testID?: string }) {
       testID={props.testID}
       style={{
         flex: 1,
-        minWidth: isMobile() ? undefined : 260,
+        minWidth: isMobile() ? undefined : column.valueWide,
         gap: space.sm,
         padding: space.lg,
-        borderRadius: 12,
+        borderRadius: radius.lg, ...corners(),
         borderWidth: 1,
         borderColor: color.border,
         backgroundColor: color.muted,
@@ -333,7 +335,7 @@ function MountRow(props: { mount: StorageMountView }) {
         flexDirection: "column",
         gap: space.sm,
         padding: space.lg,
-        borderRadius: 12,
+        borderRadius: radius.lg, ...corners(),
         borderWidth: 1,
         borderColor: color.border,
       }}
@@ -499,7 +501,7 @@ function BindingRow(props: {
     >
       <Text
         style={{
-          width: isMobile() ? undefined : 200,
+          width: isMobile() ? undefined : column.prose,
           fontSize: typeScale.sm,
           fontWeight: weight.medium,
           color: color.foreground,
@@ -747,7 +749,7 @@ function AddMountCard() {
             style={{
               gap: space.sm,
               padding: space.lg,
-              borderRadius: 12,
+              borderRadius: radius.lg, ...corners(),
               borderWidth: 1,
               borderColor: color.border,
               backgroundColor: color.muted,

@@ -31,12 +31,19 @@ import {
   color,
   font,
   lineHeight,
+  overlayHeight,
   radius,
+  rowHeight,
   space,
   typeScale,
   weight,
   zIndex,
-} from "../../ui/kit";
+  bandHeight,
+  box,
+  column,
+  corners,
+  overlay,
+  touchTarget,} from "../../ui/kit";
 import { Icon, type IconName } from "../../ui/icons";
 import { store } from "../../data/store";
 import {
@@ -128,7 +135,7 @@ function GroupIndexRow(props: { group: PermissionGroupSummary; selected: boolean
       accessibilityLabel={t("identity.groups.open", { name: groupDisplayName(props.group.name, props.group.builtin) })}
       selected={props.selected}
       onPress={() => store.openIdentityObject("groups", props.group.groupId)}
-      style={{ borderBottomWidth: 0, minHeight: 52, borderRadius: radius.sm }}
+      style={{ borderBottomWidth: 0, minHeight: rowHeight.index, borderRadius: radius.sm , ...corners()}}
     >
       <Avatar name={groupDisplayName(props.group.name, props.group.builtin)} size="sm" />
       <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: 1 }}>
@@ -353,7 +360,7 @@ function GroupsTable() {
                 <PressRow
                   accessibilityLabel={t("identity.groups.open", { name: groupDisplayName(group().name, group().builtin) })}
                   onPress={() => store.openIdentityObject("groups", group().groupId)}
-                  style={{ borderBottomWidth: 0, minHeight: 44, marginHorizontal: -space.lg, paddingHorizontal: space.lg }}
+                  style={{ borderBottomWidth: 0, marginHorizontal: -space.lg, paddingHorizontal: space.lg, ...touchStyle() }}
                 >
                   <Avatar name={groupDisplayName(group().name, group().builtin)} size="sm" />
                   <Text style={{ fontSize: typeScale.base, color: color.foreground }}>{groupDisplayName(group().name, group().builtin)}</Text>
@@ -401,10 +408,10 @@ function GroupsCards() {
               alignItems: "stretch",
               gap: space.xs,
               padding: space.md,
-              borderRadius: radius.md,
+              borderRadius: radius.md, ...corners(),
               borderWidth: 1,
               borderColor: color.border,
-              minHeight: 64,
+              minHeight: rowHeight.tall,
             }}
           >
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
@@ -504,7 +511,7 @@ export function GroupPage(props: { groupId: string; showBack: boolean }) {
                   label={t("identity.groups.continueMembers")}
                   accessibilityLabel={t("identity.groups.continueMembers")}
                   onPress={() => addMemberDialog.set(true)}
-                  style={isMobile() ? { minHeight: 44 } : undefined}
+                  style={touchStyle()}
                 />
               </View>
             </StateNote>
@@ -656,7 +663,7 @@ function GroupMatrix(props: { editable: boolean; builtin: boolean }) {
             accessibilityLabel={t("identity.groups.searchCapabilities")}
             size="field"
             height={fieldHeightProp()}
-            style={{ width: isMobile() ? 150 : 220 }}
+            style={{ width: isMobile() ? column.scopeWide : column.fieldMax }}
           />
         }
       />
@@ -668,9 +675,9 @@ function GroupMatrix(props: { editable: boolean; builtin: boolean }) {
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
           <View
             style={{
-              width: 18,
-              height: 10,
-              borderRadius: radius.xs,
+              width: box.legend.width,
+              height: box.legend.height,
+              borderRadius: radius.xs, ...corners(),
               borderWidth: 1,
               borderStyle: "dashed",
               borderColor: color.border,
@@ -679,9 +686,9 @@ function GroupMatrix(props: { editable: boolean; builtin: boolean }) {
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.notGranted")}</Text>
           <View
             style={{
-              width: 18,
-              height: 10,
-              borderRadius: radius.xs,
+              width: box.legend.width,
+              height: box.legend.height,
+              borderRadius: radius.xs, ...corners(),
               borderWidth: 1,
               borderColor: color.fieldEdge,
               backgroundColor: color.muted,
@@ -715,24 +722,24 @@ function GroupMatrix(props: { editable: boolean; builtin: boolean }) {
             alignItems: "center",
             borderBottomWidth: 1,
             borderBottomColor: color.border,
-            maxWidth: 820,
+            maxWidth: column.matrix,
           }}
         >
           <Text style={{ flex: 1, fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.capabilities")}</Text>
-          <Text style={{ width: 74, fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.risk")}</Text>
-          <Text style={{ width: 168, fontSize: typeScale.sm, color: color.mutedForeground }}>KEY</Text>
-          <Text style={{ width: 150, fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.scope")}</Text>
+          <Text style={{ width: column.risk, fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.risk")}</Text>
+          <Text style={{ width: column.key, fontSize: typeScale.sm, color: color.mutedForeground }}>KEY</Text>
+          <Text style={{ width: column.scopeWide, fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.scope")}</Text>
         </View>
       </If>
       <Each of={domains()} key={(domain) => domain.id}>
         {(domain) => (
-          <View testID={`group-domain-${domain().id}`} style={{ flexDirection: "column", maxWidth: 820 }}>
+          <View testID={`group-domain-${domain().id}`} style={{ flexDirection: "column", maxWidth: column.matrix }}>
             <PressRow
               accessibilityLabel={t("identity.groups.domainToggle", { action: isOpen(domain()) ? t("identity.groups.collapse") : t("identity.groups.expand"), domain: domain().label })}
               onPress={() => toggle(domain())}
               style={{
                 borderBottomWidth: 0,
-                minHeight: isMobile() ? 44 : 36,
+                minHeight: isMobile() ? touchTarget : box.row,
                 paddingHorizontal: 0,
                 position: "sticky",
                 top: 0,
@@ -809,7 +816,7 @@ function CapabilityRow(props: {
       }}
     >
       <If when={!isMobile()} else={<CapabilityRowPhone capability={props.capability} canEdit={canEdit()} microLabel={microLabel()} />}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 46 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: rowHeight.two }}>
           <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "baseline", gap: space.sm }}>
             <Text
               style={{
@@ -835,15 +842,15 @@ function CapabilityRow(props: {
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.unknownCapability")}</Text>
             </If>
           </View>
-          <View style={{ width: 74 }}>
+          <View style={{ width: column.risk }}>
             <RiskBadge risk={capabilityOf(props.capability.key).risk} />
           </View>
           <Text
-            style={{ width: 168, fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}
+            style={{ width: column.key, fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}
           >
             {props.capability.key}
           </Text>
-          <View style={{ width: 150 }}>
+          <View style={{ width: column.scopeWide }}>
             <ScopeStamp
               testID={`capability-scope-${props.capability.key}`}
               label={scopeLabel(value())}
@@ -910,7 +917,7 @@ function ScopeSheet() {
       side={isMobile() ? "bottom" : "right"}
       title={key() ? capabilityLabel(key()!) : t("identity.group.scope.title")}
       description={t("identity.groups.scopeHint")}
-      style={isMobile() ? { height: 360, maxHeight: "80%" } : undefined}
+      style={isMobile() ? { height: overlayHeight.scope, maxHeight: "80%" } : undefined}
       onOpenChange={(event) => {
         if (!event.open) close();
       }}
@@ -958,7 +965,7 @@ function ScopeChoice(props: { label: string; selected: boolean; reason?: string;
       disabled={disabled()}
       selected={props.selected}
       style={[
-        { borderBottomWidth: 1, minHeight: 48, alignItems: "flex-start", paddingVertical: space.sm },
+        { borderBottomWidth: 1, minHeight: bandHeight.toolbar, alignItems: "flex-start", paddingVertical: space.sm },
         disabled() ? { opacity: 0.85 } : null,
       ]}
     >
@@ -992,7 +999,7 @@ function GroupChanges(props: { editable: boolean }) {
         <BandHead num="—" title={t("identity.groups.changes")} right={<Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.reviewBefore")}</Text>} />
         <Each of={changes()} key={(change) => change.key}>
           {(change) => (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 32, borderTopWidth: 1, borderTopColor: color.border }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: rowHeight.compact, borderTopWidth: 1, borderTopColor: color.border }}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: typeScale.base, color: color.foreground }}>
                   {capabilityLabel(change().key)}
@@ -1154,7 +1161,7 @@ function LedgerSheet() {
       testID="group-ledger-sheet"
       open={ledgerOpen()}
       side={isMobile() ? "bottom" : "right"}
-      style={isMobile() ? { height: 520, maxHeight: "88%" } : undefined}
+      style={isMobile() ? { height: overlayHeight.picker, maxHeight: "88%" } : undefined}
       title={t("identity.groups.confirmChanges", { count: changes().length })}
       description={t("identity.groups.confirmHint")}
       onOpenChange={(event) => {
@@ -1186,10 +1193,10 @@ function LedgerSheet() {
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
         {t("identity.group.registrar", { name: me()?.displayName || me()?.username || t("identity.group.yourAccount") })} · {identityAccess.currentRoleLabel()}
       </Text>
-      <ScrollArea maxHeight={isMobile() ? 260 : 360} style={{ flexDirection: "column" }}>
+      <ScrollArea maxHeight={isMobile() ? column.ceiling : overlayHeight.scope} style={{ flexDirection: "column" }}>
         <Each of={changes()} key={(change) => change.key}>
           {(change) => (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 36, borderTopWidth: 1, borderTopColor: color.border }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: box.row, borderTopWidth: 1, borderTopColor: color.border }}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: typeScale.base, color: color.foreground }}>{capabilityLabel(change().key)}</Text>
                 <Text style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground }}>{change().key}</Text>
@@ -1216,7 +1223,7 @@ function LedgerSheet() {
               checked={confirmHighRisk()[change().key] === true}
               onChange={(checked) => confirmHighRisk.update((map) => ({ ...map, [change().key]: checked }))}
               label={t("identity.groups.confirmHighRisk", { target: target() })}
-              style={isMobile() ? { minHeight: 44 } : undefined}
+              style={touchStyle()}
             />
           );
         }}
@@ -1297,7 +1304,7 @@ function GroupMembers(props: { groupId: string; builtin: boolean }) {
           return (
             <View
               testID={`group-member-${member().accountId}`}
-              style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 44, borderTopWidth: 1, borderTopColor: color.border }}
+              style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: rowHeight.base, borderTopWidth: 1, borderTopColor: color.border }}
             >
               <Avatar name={name} size="sm" />
               <View style={{ flex: 1, minWidth: 0 }}>
@@ -1359,7 +1366,7 @@ function AddMemberDialog(props: { groupId: string }) {
       }}
       title={t("identity.group.members.addDialogTitle")}
       description={t("identity.group.members.addDialogDescription")}
-      maxHeight={isMobile() ? 520 : 600}
+      maxHeight={isMobile() ? overlay.search : overlay.picker}
       footer={<Button variant="ghost" label={t("common.close")} accessibilityLabel={t("common.close")} onPress={close} style={touchStyle()} />}
     >
       <Input
@@ -1459,7 +1466,7 @@ function CreateGroupDialog() {
       }}
       title={t("identity.group.create.title")}
       description={t("identity.group.create.description")}
-      maxHeight={isMobile() ? 520 : 600}
+      maxHeight={isMobile() ? overlay.search : overlay.picker}
       footer={
         <>
           <Button variant="ghost" label={t("common.cancel")} accessibilityLabel={t("common.cancel")} onPress={close} style={touchStyle()} />
@@ -1494,7 +1501,7 @@ function CreateGroupDialog() {
               accessibilityLabel={t("identity.group.presets.blank")}
               selected={presetId() === null}
               onPress={() => presetId.set(null)}
-              style={{ borderBottomWidth: 0, borderRadius: radius.sm }}
+              style={{ borderBottomWidth: 0, borderRadius: radius.sm , ...corners()}}
             >
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: typeScale.base, color: color.foreground }}>{t("identity.group.presets.blank")}</Text>
@@ -1510,7 +1517,7 @@ function CreateGroupDialog() {
                   accessibilityLabel={groupDisplayName(group().name, group().builtin)}
                   selected={presetId() === group().groupId}
                   onPress={() => presetId.set(group().groupId)}
-                  style={{ borderBottomWidth: 0, borderRadius: radius.sm }}
+                  style={{ borderBottomWidth: 0, borderRadius: radius.sm , ...corners()}}
                 >
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>

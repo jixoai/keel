@@ -22,7 +22,9 @@
 // from the rest of the app. A refused credential is the field's own error; a
 // submit in flight is the Button's loading state.
 import { signal, Text, View } from "nsh";
-import { Button, Card, CardContent, CardHeader, Empty, EmptyContent, EmptyDescription, EmptyTitle, Field, Input, Spinner, color, space, typeScale } from "../ui/kit";
+import { Button, Card, CardContent, CardHeader, Empty, EmptyContent, EmptyDescription, EmptyTitle, Field, Input, Spinner, color, space, typeScale, radius,
+  corners,
+  overlay,} from "../ui/kit";
 import { store } from "../data/store";
 
 /** One quiet strip above the form: a success/notice or a refusal that belongs
@@ -37,7 +39,7 @@ function GateCallout(props: { tone: "success" | "warning" | "danger"; text: stri
       accessibilityLabel={props.text}
       style={{
         backgroundColor: tint(),
-        borderRadius: 6,
+        borderRadius: radius.sm, ...corners(),
         paddingVertical: space.sm,
         paddingHorizontal: space.md,
       }}
@@ -180,7 +182,7 @@ export function LoginScreen() {
         accessibilityLabel="登录 Keel"
         // shadcn's login column (`max-w-sm`, 24rem): the form never widens
         // into a page-wide panel on a large window.
-        style={{ width: "100%", maxWidth: 400 }}
+        style={{ width: "100%", maxWidth: overlay.list }}
       >
         <CardHeader title={title()} description={description()} />
         <CardContent>

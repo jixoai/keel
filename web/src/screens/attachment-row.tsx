@@ -35,12 +35,14 @@ import {
   Skeleton,
   Spinner,
   color,
+  column,
   focusRingInset,
   iconSize,
   radius,
   space,
   typeScale,
-} from "../ui/kit";
+  box,
+  corners,} from "../ui/kit";
 import { apiBase } from "../data/native-origin";
 import { PluginAttachmentPreview } from "../plugins/slots";
 import type { SlotRegistry } from "../plugins/registry";
@@ -237,7 +239,7 @@ export function AttachmentRow(props: {
       size="sm"
       testID={`attachment-${props.item.fileId || `local-${props.index}`}`}
       accessibilityLabel={`附件 ${name()}`}
-      style={{ alignSelf: "flex-end", maxWidth: "100%", width: 320, gap: space.sm, padding: space.sm }}
+      style={{ alignSelf: "flex-end", maxWidth: "100%", width: column.attachment, gap: space.sm, padding: space.sm }}
     >
       <If when={status() === "loading"}>
         <View testID="attachment-state-loading" style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
@@ -296,7 +298,7 @@ export function AttachmentRow(props: {
             alignItems: "center",
             gap: space.sm,
             padding: space.sm,
-            borderRadius: radius.sm,
+            borderRadius: radius.sm, ...corners(),
             backgroundColor: color.muted,
             borderWidth: 1,
             borderColor: color.border,
@@ -312,10 +314,10 @@ export function AttachmentRow(props: {
         <View
           style={{
             position: "relative",
-            width: 280,
+            width: column.index,
             maxWidth: "100%",
-            height: 158,
-            borderRadius: radius.sm,
+            height: box.thumb,
+            borderRadius: radius.sm, ...corners(),
             overflow: "hidden",
             borderWidth: 1,
             borderColor: color.border,
@@ -325,7 +327,7 @@ export function AttachmentRow(props: {
           <If when={access() === "checking" || (!thumbLoaded() && !thumbFailure())}>
             <Skeleton
               width="100%"
-              height={158}
+              height={box.thumb}
               radius={radius.sm}
               accessibilityLabel="缩略图正在生成"
               testID="attachment-thumb-pending"
@@ -354,7 +356,7 @@ export function AttachmentRow(props: {
                 left: 0,
                 top: 0,
                 width: "100%",
-                height: 158,
+                height: box.thumb,
                 objectFit: "cover",
                 opacity: thumbLoaded() ? 1 : 0,
               }}
@@ -366,10 +368,10 @@ export function AttachmentRow(props: {
         <View
           testID={part().thumbStatus === "failed" ? "attachment-thumb-failed" : "attachment-thumb-none"}
           style={{
-            width: 280,
+            width: column.index,
             maxWidth: "100%",
-            height: 96,
-            borderRadius: radius.sm,
+            height: box.thumbEmpty,
+            borderRadius: radius.sm, ...corners(),
             alignItems: "center",
             justifyContent: "center",
             gap: space.xs,
