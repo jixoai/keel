@@ -309,6 +309,17 @@ numbers are enforced.
   print them — that is the capability, not a bug).
 - Guardian denies by default: an unwired transport or a missed deadline never
   executes the request.
+- Delete of a definition carrying explicit guardian/deny rules needs the same
+  approval, and a same-name recreate is compared against the deleted definition
+  (a tombstone). The deny DEFAULT is not a protection: `commands.default=deny` is
+  how every ordinary sandbox is spelled, and treating it as protected would make
+  delete unreachable while protecting no named subject.
+- Slice-1 scope limit, stated honestly: protection is per definition NAME. An owner
+  with `sandbox.manage` can create a sibling over the same host root with weaker
+  rules and read the same files. This is not a fail-open bypass of the rule
+  language (each definition's rules hold), but it is not device-level isolation
+  either. Device-level isolation needs per-host-root / per-sandbox relation tuples
+  and belongs to slice 3 with reference passing; issue #179 records the probe.
 - An update that loosens the definition (removes/weakens a guardian or deny rule,
   changes a default to allow, adds or moves a device, exposes a new alias) needs an
   operator-controlled `Approver` to verify a consent handle. Slice 1 wires no

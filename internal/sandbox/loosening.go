@@ -248,9 +248,10 @@ func unionFilePaths(a, b Definition) []string {
 	return out
 }
 
-// DescribeProtections lists the rules a definition relies on to withhold
-// something: guardian and deny rules, plus a deny default. They are the parts an
-// owner must not be able to shed by deleting or replacing the definition.
+// DescribeProtections lists the explicit rules a definition relies on to
+// withhold something: guardian and deny rules, by name. They are the parts an
+// owner must not be able to shed by deleting the definition. The default mode is
+// deliberately NOT listed (see the comment in the body).
 func DescribeProtections(def Definition) []string {
 	var out []string
 	for _, rule := range def.Commands.Rules {
@@ -263,12 +264,14 @@ func DescribeProtections(def Definition) []string {
 			out = append(out, "file path "+rule.Path+" is "+string(rule.Mode))
 		}
 	}
-	if def.Files.Default == ModeDeny {
-		out = append(out, "files.default is deny")
-	}
-	if def.Commands.Default == ModeDeny {
-		out = append(out, "commands.default is deny")
-	}
+	// The deny DEFAULT is not a protection by itself. Wide defaults are how every
+	// ordinary sandbox is spelled (`commands.default=deny` plus allow rules, or
+	// `files.default=allow`), so treating the default as protected would make
+	// delete unreachable for every standard sandbox while protecting nothing
+	// specific: the default carries no named subject that a recreate could shed.
+	// What a delete can actually strip is a named rule; those are counted above.
+	// (The recreate gate below covers the one default-shaped hole: a recreate
+	// whose DEFAULT is weaker than the deleted definition's explicit rules.)
 	sort.Strings(out)
 	return out
 }

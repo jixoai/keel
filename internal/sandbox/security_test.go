@@ -871,3 +871,79 @@ func TestDeleteCannotShedProtections(t *testing.T) {
 		t.Fatalf("recreate refusal = %q, want %v (err=%v)", code, CodeNotApproved, err)
 	}
 }
+
+// TestDeleteReachableForStandardSandboxes pins the P1 residual: the deny
+// DEFAULT is how every ordinary sandbox is spelled, so treating it as a
+// protection made Delete unreachable for every host and virtual sandbox while
+// protecting no named subject. Only explicit guardian/deny rules may require
+// approval.
+func TestDeleteReachableForStandardSandboxes(t *testing.T) {
+	requireHostDevices(t)
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "x.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	caller := testCaller(uuid.New())
+	service, rec := newRecordingService(t, []string{root}, nil, nil)
+
+	// The canonical host definition: commands.default=deny + allow rules, no
+	// explicit deny/guardian rule anywhere.
+	host := hostSandbox(caller.TenantID, root, "ls", "cat")
+	created, err := service.Create(context.Background(), caller, host)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if protections := DescribeProtections(created); len(protections) != 0 {
+		t.Fatalf("a standard host sandbox reports protections %v", protections)
+	}
+	if err := service.Delete(context.Background(), caller, created.Name); err != nil {
+		t.Fatalf("delete of a standard host sandbox: %v", err)
+	}
+	if !hasAuditEvent(rec, "sandbox.delete") {
+		t.Fatal("the delete was not audited")
+	}
+
+	// A virtual sandbox is the same shape and must be deletable too.
+	virtual := Definition{
+		Name:     "virtual",
+		Kind:     KindVirtual,
+		Owner:    Owner{TenantID: caller.TenantID, BotID: caller.BotID},
+		Commands: CommandPolicy{Default: ModeDeny, Rules: []CommandRule{{Mode: ModeAllow, Name: "ls"}}},
+	}
+	virtualCreated, err := service.Create(context.Background(), caller, virtual)
+	if err != nil {
+		t.Fatalf("create virtual: %v", err)
+	}
+	if err := service.Delete(context.Background(), caller, virtualCreated.Name); err != nil {
+		t.Fatalf("delete of a virtual sandbox: %v", err)
+	}
+
+	// An explicit protected rule still requires approval.
+	guarded := hostSandbox(caller.TenantID, root, "cat")
+	guarded.Name = "guarded"
+	guarded.Files = FilePolicy{Default: ModeAllow, Rules: []FileRule{
+		{Mode: ModeGuardian, Path: "/host/secret.txt"},
+	}}
+	guardedCreated, err := service.Create(context.Background(), caller, guarded)
+	if err != nil {
+		t.Fatalf("create guarded: %v", err)
+	}
+	if protections := DescribeProtections(guardedCreated); len(protections) == 0 {
+		t.Fatalf("a guarded sandbox reports no protections")
+	}
+	if err := service.Delete(context.Background(), caller, guardedCreated.Name); CodeOf(err) != CodeNotApproved {
+		t.Fatalf("delete of a guarded sandbox = %v, want %v", err, CodeNotApproved)
+	}
+
+	// A deny rule is the other protected shape.
+	denied := hostSandbox(caller.TenantID, root, "cat", "ls")
+	denied.Name = "denied"
+	denied.Files = FilePolicy{Default: ModeAllow, Rules: []FileRule{{Mode: ModeDeny, Path: "/host/x.txt"}}}
+	deniedCreated, err := service.Create(context.Background(), caller, denied)
+	if err != nil {
+		t.Fatalf("create denied: %v", err)
+	}
+	if err := service.Delete(context.Background(), caller, deniedCreated.Name); CodeOf(err) != CodeNotApproved {
+		t.Fatalf("delete of a denied sandbox = %v, want %v", err, CodeNotApproved)
+	}
+}

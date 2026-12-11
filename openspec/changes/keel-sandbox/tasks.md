@@ -37,11 +37,21 @@
       `TestAliasRootCannotPromoteAForbiddenRoot`.
 - [x] A.6b Delete or replace cannot shed protection: a delete of a definition with
       guardian/deny rules (or a deny default) needs an operator approval, and a
-      recreate in the same tenant is compared against the deleted definition, so
-      delete-and-recreate cannot weaken it. The model-facing tool supplies no
+      recreate UNDER THE SAME NAME in the same tenant is compared against the
+      deleted definition, so delete-and-recreate cannot weaken it. A recreate
+      under a NEW name is not compared; it is the sibling-scope limit documented
+      below, not a gap in this gate. The model-facing tool supplies no
       token, so both paths fail closed.
       Evidence: `DescribeProtections`, `DeleteWithRequest`, the tombstone in
-      `rememberDeleted`, `TestDeleteCannotShedProtections`.
+      `rememberDeleted`, `TestDeleteCannotShedProtections`,
+      `TestDeleteReachableForStandardSandboxes`.
+      **Slice-1 scope limit (not a fail-open bypass, and not built here):**
+      protection is per definition NAME. An owner holding `sandbox.manage` can
+      create a SIBLING sandbox over the same host root with weaker rules and read
+      the same files. The delete/recreate gate closes the same-name path only; a
+      per-host-root or per-sandbox relation tuple that binds host reach to the
+      definition that declared it is a slice-3 item (it needs the relation store
+      the guardian slice brings). Tracked as issue #179 with the probe.
 - [x] A.6 Update refuses a loosening (removing or weakening a guardian/deny rule,
       changing either default to allow, adding/moving a device or exposing a new
       alias) unless an operator-controlled `Approver` verifies a consent handle (with none wired, every loosening is refused; a token the model supplies itself is not consent); the refusal and the
