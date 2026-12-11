@@ -16,6 +16,7 @@
 // | confirmLabel | string? | "确认" | the primary action |
 // | cancelLabel | string? | "取消" | the secondary action; omit to hide it |
 // | destructive | boolean? | false | the confirm runs in the destructive face |
+// | size | ButtonSize? | "default" | both actions' control size (a page may pass "field") |
 // | onConfirm | () => void? | – | confirm pressed (the app closes the dialog) |
 // | onCancel | () => void? | – | cancel / Escape / backdrop |
 // | closeOnEscape / closeOnBackdropPress | boolean? | true | native close policy |
@@ -30,7 +31,7 @@ import { Scroll, safeAreaInsets, Text, View, windowSize } from "nsh";
 import { Dialog as NativeDialog } from "nsh/base";
 import { Icon } from "../../icons";
 import { alpha, color, radius, space, typeScale, useMotion, weight } from "../tokens";
-import { Button } from "./button";
+import { Button, type ButtonSize } from "./button";
 import { glassBlur, glassPopover } from "./styles";
 
 /** Where the footer stops being one row and stacks, shadcn's `sm` (`flex-col-reverse
@@ -52,6 +53,7 @@ export function AlertDialog(props: {
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
+  size?: ButtonSize;
   onConfirm?: () => void;
   onCancel?: () => void;
   closeOnEscape?: boolean;
@@ -189,6 +191,7 @@ export function AlertDialog(props: {
         {props.cancelLabel !== undefined ? (
           <Button
             variant="outline"
+            size={props.size}
             label={props.cancelLabel}
             onPress={() => {
               props.onCancel?.();
@@ -199,6 +202,7 @@ export function AlertDialog(props: {
         ) : null}
         <Button
           variant={props.destructive ? "destructive" : "default"}
+          size={props.size}
           label={props.confirmLabel ?? "确认"}
           onPress={props.onConfirm}
           testID={props.testID !== undefined ? `${props.testID}-confirm` : undefined}

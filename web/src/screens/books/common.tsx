@@ -42,6 +42,7 @@ import {
   useMotion,
   weight,
   type BadgeVariant,
+  type ButtonSize,
   corners,
   tracking,} from "../../ui/kit";
 import { Icon, type IconName } from "../../ui/icons";
@@ -694,15 +695,16 @@ export function StateNote(props: { tone: "info" | "warning" | "danger" | "succes
 /** Loading: a paper-shaped skeleton (rows matching the table's own rhythm). */
 export function PageLoading(props: { rows?: number; label?: string; testID?: string }) {
   const rows = () => props.rows ?? 6;
+  const label = () => props.label ?? t("common.loading");
   return (
     <View
       testID={props.testID}
-      accessibilityLabel={props.label ?? "加载中"}
+      accessibilityLabel={label()}
       style={{ flexDirection: "column", gap: space.xl, paddingVertical: space.xl }}
     >
       <View style={{ flexDirection: "column", gap: space.sm }}>
-        <Skeleton width={180} height={22} accessibilityLabel="加载中" />
-        <Skeleton width="55%" height={12} accessibilityLabel="加载中" />
+        <Skeleton width={180} height={22} accessibilityLabel={label()} />
+        <Skeleton width="55%" height={12} accessibilityLabel={label()} />
       </View>
       <View style={{ flexDirection: "column", gap: 0 }}>
         <Each of={Array.from({ length: rows() }, (_, index) => index)} key={(index) => index}>
@@ -718,10 +720,10 @@ export function PageLoading(props: { rows?: number; label?: string; testID?: str
                 borderBottomColor: color.border,
               }}
             >
-              <Skeleton width={28} height={28} radius={radius.pill} accessibilityLabel="加载中" />
-              <Skeleton width="32%" height={10} accessibilityLabel="加载中" />
-              <Skeleton width="18%" height={10} accessibilityLabel="加载中" />
-              <Skeleton width="14%" height={10} accessibilityLabel="加载中" />
+              <Skeleton width={28} height={28} radius={radius.pill} accessibilityLabel={label()} />
+              <Skeleton width="32%" height={10} accessibilityLabel={label()} />
+              <Skeleton width="18%" height={10} accessibilityLabel={label()} />
+              <Skeleton width="14%" height={10} accessibilityLabel={label()} />
             </View>
           )}
         </Each>
@@ -731,8 +733,22 @@ export function PageLoading(props: { rows?: number; label?: string; testID?: str
 }
 
 /** Error: what failed, that the reader's edits (when any) are still there, one
- * retry, and the server's request id when it answered one. */
-export function PageError(props: { title: string; message: string; onRetry?: () => void; retrying?: boolean; requestId?: string; testID?: string }) {
+ * retry, and the server's request id when it answered one. A screen with its
+ * own locale keys passes the labels; the defaults keep the legacy Chinese face
+ * for screens that have not moved yet. */
+export function PageError(props: {
+  title: string;
+  message: string;
+  onRetry?: () => void;
+  retrying?: boolean;
+  requestId?: string;
+  testID?: string;
+  requestLabel?: string;
+  retryLabel?: string;
+  retryingLabel?: string;
+  retryA11y?: string;
+  buttonSize?: ButtonSize;
+}) {
   return (
     <Empty testID={props.testID} accessibilityLabel={props.title}>
       <EmptyMedia icon="alert" tone="danger" />
@@ -740,7 +756,7 @@ export function PageError(props: { title: string; message: string; onRetry?: () 
       <EmptyDescription label={props.message} />
       {props.requestId ? (
         <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>
-          请求编号 {props.requestId}
+          {props.requestLabel ?? "请求编号"} {props.requestId}
         </Text>
       ) : null}
       {props.onRetry ? (
@@ -748,9 +764,10 @@ export function PageError(props: { title: string; message: string; onRetry?: () 
           <Button
             testID={props.testID ? `${props.testID}-retry` : undefined}
             variant="outline"
-            label={props.retrying ? "重试中…" : "重试"}
+            size={props.buttonSize}
+            label={props.retrying ? (props.retryingLabel ?? "重试中…") : (props.retryLabel ?? "重试")}
             loading={props.retrying}
-            accessibilityLabel="重试"
+            accessibilityLabel={props.retryA11y ?? "重试"}
             onPress={props.onRetry}
             style={touchStyle()}
           />
@@ -772,6 +789,7 @@ export function PageEmpty(props: {
   testID?: string;
   primaryTestID?: string;
   secondaryTestID?: string;
+  buttonSize?: ButtonSize;
 }) {
   return (
     <Empty testID={props.testID} accessibilityLabel={props.title}>
@@ -783,6 +801,7 @@ export function PageEmpty(props: {
           {props.primaryLabel && props.onPrimary ? (
             <Button
               testID={props.primaryTestID}
+              size={props.buttonSize}
               label={props.primaryLabel}
               accessibilityLabel={props.primaryLabel}
               onPress={props.onPrimary}
@@ -793,6 +812,7 @@ export function PageEmpty(props: {
             <Button
               testID={props.secondaryTestID}
               variant="outline"
+              size={props.buttonSize}
               label={props.secondaryLabel}
               accessibilityLabel={props.secondaryLabel}
               onPress={props.onSecondary}
@@ -806,7 +826,9 @@ export function PageEmpty(props: {
 }
 
 /** 权限不足 (a page the reader reached without the capability). Four parts:
- * what happened, what is missing, who to ask, and the next step. */
+ * what happened, what is missing, who to ask, and the next step. A localized
+ * screen passes title/description/request/backLabel/copyLabel/technicalDetail
+ * and an account name; the defaults keep the legacy Chinese face. */
 export function PagePermission(props: {
   /** What the page needs, in words: 「查看账号」. */
   capability: string;
@@ -814,34 +836,54 @@ export function PagePermission(props: {
   capabilityKey?: string;
   testID?: string;
   onCopyRequest?: () => void;
+  title?: string;
+  description?: string;
+  request?: string;
+  backLabel?: string;
+  copyLabel?: string;
+  technicalDetail?: string;
+  accountName?: string;
+  buttonSize?: ButtonSize;
 }) {
-  const account = () => store.identity()?.displayName || store.identity()?.username || "你的账号";
+  const account = () => props.accountName || store.identity()?.displayName || store.identity()?.username || "你的账号";
   const request = () =>
+    props.request ??
     `我需要「${props.capability}」能力${props.capabilityKey ? `（${props.capabilityKey}）` : ""}，请把我的账号「${account()}」加入有该能力的权限组。`;
   const copy = () => {
     void copyText(request());
     props.onCopyRequest?.();
   };
+  const title = () => props.title ?? "你没有查看这个页面的权限";
   return (
-    <Empty testID={props.testID ?? "page-permission"} accessibilityLabel="你没有查看这个页面的权限">
+    <Empty testID={props.testID ?? "page-permission"} accessibilityLabel={title()}>
       <EmptyMedia icon="lock" tone="danger" />
-      <EmptyTitle label="你没有查看这个页面的权限" />
+      <EmptyTitle label={title()} />
       <EmptyDescription
-        label={`需要「${props.capability}」能力。找这台部署的管理员，把你的账号「${account()}」加入有该能力的权限组。`}
+        label={
+          props.description ??
+          `需要「${props.capability}」能力。找这台部署的管理员，把你的账号「${account()}」加入有该能力的权限组。`
+        }
       />
       <EmptyContent>
-        <Button label="返回工作区" accessibilityLabel="返回工作区" onPress={() => store.openChapter("workspace")} style={touchStyle()} />
+        <Button
+          size={props.buttonSize}
+          label={props.backLabel ?? "返回工作区"}
+          accessibilityLabel={props.backLabel ?? "返回工作区"}
+          onPress={() => store.openChapter("workspace")}
+          style={touchStyle()}
+        />
         <Button
           variant="outline"
-          label="复制申请说明"
-          accessibilityLabel="复制申请说明"
+          size={props.buttonSize}
+          label={props.copyLabel ?? "复制申请说明"}
+          accessibilityLabel={props.copyLabel ?? "复制申请说明"}
           onPress={copy}
           style={touchStyle()}
         />
       </EmptyContent>
       {props.capabilityKey ? (
         <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>
-          技术详情：需要 {props.capabilityKey}
+          {props.technicalDetail ?? `技术详情：需要 ${props.capabilityKey}`}
         </Text>
       ) : null}
     </Empty>

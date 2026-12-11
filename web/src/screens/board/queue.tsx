@@ -5,6 +5,7 @@
 // needs, owner and lease/outcome. The five states keep the tabs and filters
 // visible, so a retry never loses the reader's place.
 import { Text, View, keymap, type ViewRef } from "nsh";
+import { t } from "nsh/i18n";
 import {
   Badge,
   Button,
@@ -29,11 +30,10 @@ import {
   corners,
   rowHeight,
   column,
-  touchTarget,
-  box,} from "../../ui/kit";
+  touchTarget,} from "../../ui/kit";
 import {
   BOARD_STATE_TABS,
-  BOARD_STATE_TAB_LABEL,
+  boardStateTabLabel,
   activeFilterCount,
   boardActorName,
   boardDeadlineText,
@@ -121,7 +121,7 @@ function StateTabs(props: { query: BoardQuery }) {
               setTimeout(reveal, 0);
             }}
             testID={`board-state-tab-${state()}`}
-            label={BOARD_STATE_TAB_LABEL[state()]}
+            label={boardStateTabLabel(state())}
             selected={selected()}
             // A wrapped list has no single shared bottom edge for the native
             // indicator, so the selected tab carries its own 2px underline
@@ -132,8 +132,8 @@ function StateTabs(props: { query: BoardQuery }) {
               applyBoardQuery({ state: state() });
               reveal();
             }}
-            accessibilityLabel={`${BOARD_STATE_TAB_LABEL[state()]}${selected() ? "，当前" : ""}`}
-            style={{ minHeight: isMobile() ? touchTarget : box.row, paddingHorizontal: space.md }}
+            accessibilityLabel={`${boardStateTabLabel(state())}${selected() ? t("board.view.currentSuffix") : ""}`}
+            style={{ height: isMobile() ? touchTarget : rowHeight.line, paddingHorizontal: space.md }}
           />
         );
       }}
@@ -146,7 +146,7 @@ function StateTabs(props: { query: BoardQuery }) {
         else={
           <ScrollArea horizontal style={{ width: "100%" }}>
             <View style={{ flexDirection: "row", paddingBottom: space.xs }}>
-              <Tabs variant="line" accessibilityLabel="任务状态" testID="board-state-tablist">
+              <Tabs variant="line" accessibilityLabel={t("board.queue.stateTabsA11y")} testID="board-state-tablist">
                 {tabList()}
               </Tabs>
             </View>
@@ -155,7 +155,7 @@ function StateTabs(props: { query: BoardQuery }) {
       >
         {/* ≤767: wrap every state onto a second row; "全部" is the escape hatch
             and must not sit off the right edge with no scroll affordance. */}
-        <Tabs wrap variant="line" accessibilityLabel="任务状态" testID="board-state-tablist">
+        <Tabs wrap variant="line" accessibilityLabel={t("board.queue.stateTabsA11y")} testID="board-state-tablist">
           {tabList()}
         </Tabs>
       </If>
@@ -170,11 +170,11 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
   const facets = () => boardLabelFacets(boardStore.cache());
   const actors = () => boardStore.actors();
   const channelItems = () => [
-    { value: "", title: "全部频道" },
+    { value: "", title: t("board.channel.all") },
     ...channels().map((channel) => ({ value: channel.path, title: boardStore.channelLabel(channel.path) })),
   ];
   const labelItems = () => {
-    const items = [{ value: "", title: "全部标签" }];
+    const items = [{ value: "", title: t("board.filter.allLabels") }];
     for (const facet of facets()) {
       for (const value of facet.values) {
         items.push({ value: `${facet.key}=${value}`, title: boardLabelFilterTitle(facet.key, value) });
@@ -183,12 +183,12 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
     return items;
   };
   const ownerItems = () => [
-    { value: "", title: "全部创建者" },
+    { value: "", title: t("board.filter.allCreators") },
     ...actors().map((actor) => ({ value: actor.id, title: actor.name || actor.handle || actor.id })),
   ];
   const forItems = () => [
-    { value: "all", title: "全部指派对象" },
-    { value: "pool", title: "池中（未指派）" },
+    { value: "all", title: t("board.filter.allAssignees") },
+    { value: "pool", title: t("board.filter.poolUnassigned") },
     ...actors().map((actor) => ({ value: actor.id, title: actor.name || actor.handle || actor.id })),
   ];
   const labelValue = () =>
@@ -203,10 +203,11 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           testID="board-filter-channel"
           items={channelItems()}
           value={props.query.channel}
-          placeholder="全部频道"
+          placeholder={t("board.channel.all")}
           disabled={props.disabled}
+          size="field"
           height={fieldHeightProp()}
-          accessibilityLabel="按频道筛选"
+          accessibilityLabel={t("board.filter.channelA11y")}
           onChange={(value) => applyBoardQuery({ channel: value ?? "" })}
         />
       </View>
@@ -215,10 +216,11 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           testID="board-filter-label"
           items={labelItems()}
           value={labelValue()}
-          placeholder="全部标签"
+          placeholder={t("board.filter.allLabels")}
           disabled={props.disabled}
+          size="field"
           height={fieldHeightProp()}
-          accessibilityLabel="按标签筛选"
+          accessibilityLabel={t("board.filter.labelA11y")}
           onChange={(value) => {
             const raw = value ?? "";
             const cut = raw.indexOf("=");
@@ -235,10 +237,11 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           testID="board-filter-owner"
           items={ownerItems()}
           value={props.query.owner}
-          placeholder="全部创建者"
+          placeholder={t("board.filter.allCreators")}
           disabled={props.disabled}
+          size="field"
           height={fieldHeightProp()}
-          accessibilityLabel="按创建者筛选"
+          accessibilityLabel={t("board.filter.ownerA11y")}
           onChange={(value) => applyBoardQuery({ owner: value ?? "" })}
         />
       </View>
@@ -247,22 +250,23 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           testID="board-filter-for"
           items={forItems()}
           value={props.query.for}
-          placeholder="全部指派对象"
+          placeholder={t("board.filter.allAssignees")}
           disabled={props.disabled}
+          size="field"
           height={fieldHeightProp()}
-          accessibilityLabel="按指派筛选"
+          accessibilityLabel={t("board.filter.forA11y")}
           onChange={(value) => applyBoardQuery({ for: value ?? "all" })}
         />
       </View>
       <Button
         testID="board-filter-archive"
         variant={props.query.archived ? "default" : "outline"}
-        size={isMobile() ? "default" : "sm"}
+        size="field"
         icon="layers"
-        label="归档"
+        label={t("board.filter.archive")}
         selected={props.query.archived}
         disabled={props.disabled}
-        accessibilityLabel={props.query.archived ? "只看归档任务，已开启" : "只看归档任务"}
+        accessibilityLabel={props.query.archived ? t("board.filter.archiveOnA11y") : t("board.filter.archiveA11y")}
         onPress={() => applyBoardQuery({ archived: !props.query.archived })}
         style={[touchStyle(), isMobile() ? { width: "100%" } : null]}
       />
@@ -270,9 +274,9 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
         <Button
           testID="board-filter-clear"
           variant="ghost"
-          size="sm"
-          label="清空"
-          accessibilityLabel="清空筛选"
+          size="default"
+          label={t("board.filter.clear")}
+          accessibilityLabel={t("board.filter.clearA11y")}
           onPress={() =>
             applyBoardQuery({ channel: "", labelKey: "", labelValue: "", owner: "", for: "all", archived: false })
           }
@@ -286,29 +290,29 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
 function ActiveFilterChips(props: { query: BoardQuery }) {
   const chips = () => {
     const out: Array<{ id: string; label: string; clear: Partial<BoardQuery> }> = [];
-    if (props.query.channel) out.push({ id: "channel", label: `频道 ${props.query.channel}`, clear: { channel: "" } });
+    if (props.query.channel) out.push({ id: "channel", label: t("board.query.channel", { channel: props.query.channel }), clear: { channel: "" } });
     if (props.query.labelKey) {
       out.push({
         id: "label",
-        label: `标签 ${boardLabelFilterTitle(props.query.labelKey, props.query.labelValue)}`,
+        label: t("board.query.label", { label: boardLabelFilterTitle(props.query.labelKey, props.query.labelValue) }),
         clear: { labelKey: "", labelValue: "" },
       });
     }
     if (props.query.owner) {
       out.push({
         id: "owner",
-        label: `创建者 ${boardActorName(boardStore.cache(), props.query.owner)}`,
+        label: t("board.query.owner", { name: boardActorName(boardStore.cache(), props.query.owner) }),
         clear: { owner: "" },
       });
     }
     if (props.query.for !== "all") {
       out.push({
         id: "for",
-        label: props.query.for === "pool" ? "池中" : `指派 ${boardActorName(boardStore.cache(), props.query.for)}`,
+        label: props.query.for === "pool" ? t("board.actor.pool") : t("board.query.assignee", { name: boardActorName(boardStore.cache(), props.query.for) }),
         clear: { for: "all" },
       });
     }
-    if (props.query.archived) out.push({ id: "archived", label: "只看归档", clear: { archived: false } });
+    if (props.query.archived) out.push({ id: "archived", label: t("board.filter.onlyArchived"), clear: { archived: false } });
     return out;
   };
   return (
@@ -321,7 +325,7 @@ function ActiveFilterChips(props: { query: BoardQuery }) {
               variant="secondary"
               icon="x"
               label={chip().label}
-              accessibilityLabel={`移除筛选 ${chip().label}`}
+              accessibilityLabel={t("board.filter.removeA11y", { label: chip().label })}
               onPress={() => applyBoardQuery(chip().clear)}
               style={{ minHeight: rowHeight.compact }}
             />
@@ -341,11 +345,11 @@ function RowMeta(props: { row: BoardQueueRow }) {
         {props.row.channel}
       </Text>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-        创建者 {boardActorName(cache(), props.row.task.owner)}
+        {t("board.query.owner", { name: boardActorName(cache(), props.row.task.owner) })}
       </Text>
       <If when={props.row.task.for !== null && props.row.task.for !== undefined}>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          指派 {boardActorName(cache(), props.row.task.for)}
+          {t("board.query.assignee", { name: boardActorName(cache(), props.row.task.for) })}
         </Text>
       </If>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
@@ -363,7 +367,7 @@ function RowMeta(props: { row: BoardQueueRow }) {
 function QueueRow(props: { row: BoardQueueRow; selected: boolean; onPress: () => void }) {
   const now = () => boardStore.clock();
   const state = () => effectiveTaskState(props.row.task, now());
-  const firstLine = () => (props.row.message.text.split("\n")[0] || "未命名任务").trim();
+  const firstLine = () => (props.row.message.text.split("\n")[0] || t("board.queue.untitled")).trim();
   const deadline = () => boardDeadlineText(props.row.task, props.row.message, now(), props.row.last);
   const deadlineInk = () => {
     if (state() !== "claimed") return color.mutedForeground;
@@ -375,12 +379,12 @@ function QueueRow(props: { row: BoardQueueRow; selected: boolean; onPress: () =>
   return (
     <PressRow
       testID={`board-row-${props.row.id}`}
-      accessibilityLabel={`打开任务 #${props.row.id} ${firstLine()}`}
+      accessibilityLabel={t("board.queue.openA11y", { id: props.row.id, title: firstLine() })}
       selected={props.selected}
       onPress={props.onPress}
       style={{ minHeight: isMobile() ? rowHeight.board : rowHeight.task, paddingVertical: isMobile() ? space.sm : space.xs, gap: space.md }}
     >
-      <View style={{ width: isMobile() ? column.id : column.idWide, flexShrink: 0, flexDirection: "column", gap: space.xxs }}>
+      <View style={{ width: column.boardId, flexShrink: 0, flexDirection: "column", gap: space.xxs }}>
         <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.foreground }}>#{props.row.id}</Text>
         <StateBadge state={state()} testID={`board-row-state-${props.row.id}`} />
       </View>
@@ -411,7 +415,7 @@ function QueueRow(props: { row: BoardQueueRow; selected: boolean; onPress: () =>
           {deadline()}
         </Text>
         <If when={props.row.replies > 0}>
-          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{props.row.replies} 条回复</Text>
+          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{props.row.replies === 1 ? t("board.queue.replyOne") : t("board.queue.replies", { count: props.row.replies })}</Text>
         </If>
         <If when={(props.row.task.result ?? "") !== ""}>
           <Text
@@ -434,7 +438,7 @@ function QueueRow(props: { row: BoardQueueRow; selected: boolean; onPress: () =>
 function QueueSkeleton() {
   const rows = () => (isMobile() ? 3 : 6);
   return (
-    <View testID="board-queue-skeleton" accessibilityLabel="加载中" style={{ flexDirection: "column" }}>
+    <View testID="board-queue-skeleton" accessibilityLabel={t("board.common.loading")} style={{ flexDirection: "column" }}>
       <Each of={Array.from({ length: rows() }, (_, index) => index)} key={(index) => index}>
         {(index) => (
           <View
@@ -450,13 +454,13 @@ function QueueSkeleton() {
             }}
           >
             <View style={{ flexDirection: "row", gap: space.sm, alignItems: "center" }}>
-              <Skeleton width={48} height={12} accessibilityLabel="加载中" />
-              <Skeleton width={72} height={20} radius={radius.pill} accessibilityLabel="加载中" />
+              <Skeleton width={48} height={12} accessibilityLabel={t("board.common.loading")} />
+              <Skeleton width={72} height={20} radius={radius.pill} accessibilityLabel={t("board.common.loading")} />
             </View>
-            <Skeleton width={isMobile() ? "86%" : "40%"} height={12} accessibilityLabel="加载中" />
-            <Skeleton width={isMobile() ? "62%" : "22%"} height={10} accessibilityLabel="加载中" />
+            <Skeleton width={isMobile() ? "86%" : "40%"} height={12} accessibilityLabel={t("board.common.loading")} />
+            <Skeleton width={isMobile() ? "62%" : "22%"} height={10} accessibilityLabel={t("board.common.loading")} />
             <View style={{ flex: 1 }} />
-            <Skeleton width={isMobile() ? 90 : 140} height={10} accessibilityLabel="加载中" />
+            <Skeleton width={isMobile() ? 90 : 140} height={10} accessibilityLabel={t("board.common.loading")} />
           </View>
         )}
       </Each>
@@ -468,25 +472,26 @@ function QueueError(props: { failure: NonNullable<ReturnType<typeof boardStore.q
   return (
     <Empty testID="board-queue-error" accessibilityLabel={props.failure.message}>
       <EmptyMedia icon="alert" tone="danger" />
-      <EmptyTitle label="没能读到任务队列" />
+      <EmptyTitle label={t("board.queue.errorTitle")} />
       <EmptyDescription
         label={
           boardStore.queueIds().length > 0
-            ? `${props.failure.message.replace(/。$/, "")}。已加载的任务保留并标记为过期；筛选没有丢。`
-            : `${props.failure.message.replace(/。$/, "")}。没有读到任何任务；筛选仍然保留，可以直接重试。`
+            ? t("board.queue.errorLoaded", { message: props.failure.message.replace(/[。.]$/, "") })
+            : t("board.queue.errorEmpty", { message: props.failure.message.replace(/[。.]$/, "") })
         }
       />
       <If when={props.failure.requestId !== undefined}>
         <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>
-          请求编号 {props.failure.requestId}
+          {t("board.common.requestId", { id: props.failure.requestId ?? "" })}
         </Text>
       </If>
       <EmptyContent>
         <Button
           testID="board-queue-retry"
           variant="outline"
-          label="重试"
-          accessibilityLabel="重试读取任务队列"
+          label={t("board.common.retry")}
+          accessibilityLabel={t("board.queue.retryA11y")}
+          size="field"
           onPress={() => void boardStore.refresh()}
           style={touchStyle()}
         />
@@ -516,12 +521,13 @@ function QueueEmpty(props: {
         <PageEmpty
           testID="board-queue-empty-channels"
           icon="inbox"
-          title="还没有任务频道"
-          description="任务按频道隔离。创建第一个频道后，就能在这里新建并跟踪任务。"
-          primaryLabel="创建频道"
+          title={t("board.queue.emptyChannelsTitle")}
+          description={t("board.queue.emptyChannelsDescription")}
+          primaryLabel={t("board.channel.create")}
           primaryTestID="board-empty-create-channel"
+          buttonSize="field"
           onPrimary={props.onCreateChannel}
-          secondaryLabel="返回工作区"
+          secondaryLabel={t("board.queue.backWorkspace")}
           onSecondary={() => store.openChapter("workspace")}
         />
       );
@@ -530,11 +536,12 @@ function QueueEmpty(props: {
       <PageEmpty
         testID="board-queue-empty-channels"
         icon="lock"
-        title="你还没有可访问的频道"
-        description="任务按频道隔离。找频道所有者或租户管理员给你查看或编辑权限。"
-        primaryLabel="复制申请说明"
-        onPrimary={() => void copyText("请给我一个任务面频道的查看权限。")}
-        secondaryLabel="返回工作区"
+        title={t("board.queue.noAccessTitle")}
+        description={t("board.queue.noAccessDescription")}
+        primaryLabel={t("board.migration.copy")}
+        buttonSize="field"
+        onPrimary={() => void copyText(t("board.queue.noAccessRequest"))}
+        secondaryLabel={t("board.queue.backWorkspace")}
         onSecondary={() => store.openChapter("workspace")}
       />
     );
@@ -544,13 +551,14 @@ function QueueEmpty(props: {
       <PageEmpty
         testID="board-queue-empty-archived"
         icon="layers"
-        title="还没有归档任务"
+        title={t("board.queue.archivedTitle")}
         description={
           boardStore.archiveUnsupported()
-            ? "归档标记暂未上报；这里不会伪造归档记录。"
-            : "旧的超级助理工单归档后会出现在这里，只读保留；不会恢复旧看板。"
+            ? t("board.queue.archivedUnsupported")
+            : t("board.queue.archivedLegacy")
         }
-        primaryLabel="返回队列"
+        primaryLabel={t("board.queue.backQueue")}
+        buttonSize="field"
         onPrimary={props.onClear}
       />
     );
@@ -561,11 +569,12 @@ function QueueEmpty(props: {
       <PageEmpty
         testID="board-queue-empty-filtered"
         icon="search"
-        title="没有符合筛选的任务"
-        description={summary ? `当前筛选：${summary}。` : "当前筛选没有匹配到任务。"}
-        primaryLabel="清空筛选"
+        title={t("board.queue.filteredTitle")}
+        description={summary ? t("board.queue.filteredSummary", { summary }) : t("board.queue.filteredNone")}
+        primaryLabel={t("board.filter.clearA11y")}
+        buttonSize="field"
         onPrimary={props.onClear}
-        secondaryLabel="新建任务"
+        secondaryLabel={t("board.action.newTask")}
         secondaryTestID="board-queue-empty-new-task"
         onSecondary={props.onNewTask}
       />
@@ -575,12 +584,13 @@ function QueueEmpty(props: {
     <PageEmpty
       testID="board-queue-empty"
       icon="inbox"
-      title="队列是空的"
-      description="没有打开的任务。新任务会实时出现在这里。"
-      primaryLabel="新建任务"
+      title={t("board.queue.emptyTitle")}
+      description={t("board.queue.emptyDescription")}
+      primaryLabel={t("board.action.newTask")}
       primaryTestID="board-queue-empty-new-task"
+      buttonSize="field"
       onPrimary={props.onNewTask}
-      secondaryLabel="查看已完成"
+      secondaryLabel={t("board.queue.viewCompleted")}
       onSecondary={props.onShowAll}
     />
   );
@@ -651,10 +661,10 @@ export function BoardQueue(props: {
           <Button
             testID="board-filter-open"
             variant="outline"
-            size="default"
+            size="field"
             icon="search"
-            label={activeFilterCount(query()) > 0 ? `筛选 · ${activeFilterCount(query())}` : "筛选"}
-            accessibilityLabel="打开任务筛选"
+            label={activeFilterCount(query()) > 0 ? t("board.filter.buttonWithCount", { count: activeFilterCount(query()) }) : t("board.filter.button")}
+            accessibilityLabel={t("board.filter.openA11y")}
             onPress={() => filterSheetOpen.set(true)}
             style={touchStyle()}
           />
@@ -665,8 +675,8 @@ export function BoardQueue(props: {
         testID="board-filter-sheet"
         open={filterSheetOpen()}
         side="bottom"
-        title="筛选任务"
-        description="按频道、标签、创建者或指派人收窄队列；条件可随时移除。"
+        title={t("board.filter.sheetTitle")}
+        description={t("board.filter.sheetDescription")}
         onOpenChange={(event) => !event.open && filterSheetOpen.set(false)}
         onClose={() => filterSheetOpen.set(false)}
         footer={
@@ -674,8 +684,9 @@ export function BoardQueue(props: {
             <Button
               testID="board-filter-reset"
               variant="ghost"
-              label="重置"
-              accessibilityLabel="重置筛选"
+              size="field"
+              label={t("board.filter.reset")}
+              accessibilityLabel={t("board.filter.resetA11y")}
               disabled={activeFilterCount(query()) === 0}
               onPress={() =>
                 applyBoardQuery({ channel: "", labelKey: "", labelValue: "", owner: "", for: "all", archived: false })
@@ -686,11 +697,12 @@ export function BoardQueue(props: {
               testID="board-filter-selected-count"
               style={{ alignSelf: "center", fontSize: typeScale.sm, color: color.mutedForeground }}
             >
-              已选 {activeFilterCount(query())} 项
+              {t("board.filter.selectedCount", { count: activeFilterCount(query()) })}
             </Text>
             <Button
-              label="完成"
-              accessibilityLabel="关闭筛选"
+              size="field"
+              label={t("board.filter.done")}
+              accessibilityLabel={t("board.filter.closeA11y")}
               onPress={() => filterSheetOpen.set(false)}
               style={touchStyle()}
             />
@@ -705,7 +717,7 @@ export function BoardQueue(props: {
       <If when={stale() && error() !== null}>
         <View testID="board-queue-stale" style={{ paddingBottom: space.sm }}>
           <Text style={{ fontSize: typeScale.sm, color: color.warning }}>
-            显示的是上次读取的内容；{error()?.message ?? "刷新失败"}
+            {t("board.queue.stale", { message: error()?.message ?? t("board.queue.refreshFailed") })}
           </Text>
         </View>
       </If>
@@ -752,17 +764,17 @@ export function BoardQueue(props: {
       <If when={rows().length > 0}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingTop: space.md }}>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-            最早优先 · 本页 {rows().length} 条
+            {t("board.queue.pageLine", { count: rows().length })}
           </Text>
           <View style={{ flex: 1 }} />
           <If when={boardStore.hasMore()}>
             <Button
               testID="board-load-more"
               variant="outline"
-              size="sm"
-              label={boardStore.queueMore() ? "加载中…" : "加载更多"}
+              size="default"
+              label={boardStore.queueMore() ? t("board.queue.loadingMore") : t("board.queue.loadMore")}
               loading={boardStore.queueMore()}
-              accessibilityLabel="加载更多任务"
+              accessibilityLabel={t("board.queue.loadMoreA11y")}
               onPress={() => void boardStore.loadMore()}
               style={touchStyle()}
             />

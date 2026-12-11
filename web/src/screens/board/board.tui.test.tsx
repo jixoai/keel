@@ -5,13 +5,38 @@
 // five states and permission faces run in `harness.tsx` inside the app's
 // module graph (a test's graph is not the app's). Every assertion is on
 // visible text/accessibility state or a real transition, never on sample data.
-import { expect, open, test } from "nsh/test";
+import { afterEach, expect, open, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
 
-const app = (width = 1440) => open("../../../App.tsx", { width, host: { params: { fixture: true } } });
-const harness = (width: number, scenario: string) =>
-  open("./harness.tsx", { width, host: { params: { scenario } } });
-const harnessWith = (width: number, params: Record<string, unknown>) =>
-  open("./harness.tsx", { width, host: { params } });
+const zh = () => setLocale("zh-CN");
+afterEach(() => setLocale(null));
+const app = (width = 1440) => {
+  zh();
+  return open("../../../App.tsx", {
+    width,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { fixture: true } },
+  });
+};
+const harness = (width: number, scenario: string) => {
+  zh();
+  return open("./harness.tsx", {
+    width,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { scenario } },
+  });
+};
+const harnessWith = (width: number, params: Record<string, unknown>) => {
+  zh();
+  return open("./harness.tsx", {
+    width,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params },
+  });
+};
 
 async function openBoard(width = 1440) {
   const view = await app(width);
@@ -442,8 +467,11 @@ test("TUI: 旧 /superagent 下线页，不是重定向", async () => {
 }, 120_000);
 
 test("TUI: 假时钟——认领租约到点，卡片按 ready 呈现并说明 lease ran out", async () => {
+  zh();
   const view = await open("../../../App.tsx", {
     width: 1440,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
     host: { params: { fixture: true } },
     clock: {},
   });
@@ -487,8 +515,11 @@ test("TUI: 390 任务页——线程根与已有回复首屏可读，Composer �
 }, 120_000);
 
 test("TUI: 390 筛选参数——活动条件以 chips 展示，可逐个移除", async () => {
+  zh();
   const filtered = await open("./harness.tsx", {
     width: 390,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
     host: { params: { scenario: "success", search: "channel=work/release" } },
   });
   await filtered.waitFor("id:board-filter-chip-channel", { timeout: 20_000 });
