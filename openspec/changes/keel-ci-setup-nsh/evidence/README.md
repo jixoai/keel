@@ -15,6 +15,10 @@ $ gh api repos/native-shell/setup-nsh/commits/v1.0.0 --jq .sha   # 同上
 $ gh api repos/native-shell/setup-nsh/commits/main --jq .sha     # 同上
 ```
 
+Owner 在 #183 选择 **A（保持 `@v1`）**。CI 不依赖 ref 不可变性来保证版本：`test` job 在
+`generate NSH typings` 里执行 `test "${{ steps.nsh.outputs.version }}" = "0.9.0"`，run
+`48756587347` 的展开日志为 `test "0.9.0" = "0.9.0"`。
+
 三方对比（`<PIN>` = `native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c`）：
 
 | 事实 | 命令 | 结果 |
@@ -48,14 +52,30 @@ setup-nsh resolved: nsh 0.9.0 (24aaed6)          # generate NSH typings
 ✓ built the Rust crate nsh-extra (55.4s)
 ```
 
-**这条 run 的 cache 状态必须说清**：日志是 `Cache not found for input keys:
+**这条 run 是 cold miss→download**：日志是 `Cache not found for input keys:
 setup-nsh-linux-x86_64@v0.9.0@base`，post-job 是
-`Failed to save: Unable to reserve cache with key …, another job may be creating this cache.`
-所以它证明的是「action + exact v0.9.0 + **cache step 已配置、miss→download 跑通** + 无手写
-PATH」，**不证明** cross-run Actions cache hit：跨 run 命中从未被观测到。本 change 的 run
-只改文档，`test` job 仍执行旧的 `curl | sh`（没有 setup-nsh 步骤），因此它们不构成 cache
-证据（既非 hit 也非 miss）；第 3 节本地演练的第二次 `local-hit=true` 是本地 toolcache，也
-不是 Actions cache。
+`Failed to save: Unable to reserve cache with key …, another job may be creating this cache.`。
+它证明的是「action + exact v0.9.0 + **cache step 已配置、miss→download 跑通** + 无手写 PATH」。
+
+跨 run 命中由同一 PR 的后续 run `48756587347`（`pull_request`，head `8e080c34`，
+conclusion success）证明；`test` job 日志（摘录归档在
+`evidence/ci-pr182-cache-hit-test-job.txt`）：
+
+```
+Cache hit for: setup-nsh-linux-x86_64@v0.9.0@base
+Cache restored from key: setup-nsh-linux-x86_64@v0.9.0@base
+NSH_CACHE_HIT: true
+Using cached NSH at /opt/hostedtoolcache/nsh/v0.9.0/linux-x86_64
+nsh 0.9.0 (24aaed6)
+...
+test "0.9.0" = "0.9.0"        # generate NSH typings: setup-nsh version output
+```
+
+post-job 为 `Cache hit occurred on the primary key setup-nsh-linux-x86_64@v0.9.0@base, not
+saving cache.`。因此 Actions cache 的 miss（`48740792010`）与 hit（`48756587347`）两条路径
+都有真实 CI 证据。本 change 自己的 dispatch run `48747570479` 只改文档、仍走旧 `curl | sh`，
+不构成 setup-nsh 的 cache 证据；第 3 节本地演练的第二次 `local-hit=true` 是本地 toolcache，
+同样不是 Actions cache。
 
 那次运行 `NSH_INPUT_COMPONENTS` 为空（#182 未设 `components`），所以它也**不证明**
 `components: web`；后者见第 3 节。
@@ -134,11 +154,13 @@ Installed nsh 0.9.0 (24aaed6) to /home/runner/.nsh
 |---|---|
 | `release.yml` 的 `native-macos` leg | 只能由 `v*` tag 触发；`workflow_dispatch` 也走同一 job，成功即 `gh release create/upload`（真发布），没有 dry run |
 | `release.yml` 的 `web-client` leg | 同上（`release` job `needs: [native-macos, web-client]` 且要求两者 success） |
-| **cross-run `actions/cache` 命中** | 只有 #182 真跑 `setup-nsh`：`Cache not found` + post-job `Failed to save … another job may be creating this cache.`；本 change 的 run 不执行 setup-nsh（走旧 `curl \| sh`），没有 cache step。**没有一次跨 run 命中被观测到**；本地演练的 `local-hit=true` 是本地 toolcache。所以不写成已验证。 |
 | macOS / Windows runner 上的 action 分支 | 装 NSH 的 `test` job 是 `ubuntu-latest`；`test-windows` 存在但不装 NSH，所以 **Windows 分支不会运行**。macOS 分支可能在 `v*` tag 由 `release.yml` 的 `native-macos`（`macos-15`）首次执行。 |
 | `v*` tag 之后的产物字节是否与 v0.15.0 一致 | 未打包，未比对 |
 | **本机跑 `nsh package --target web`** | 本机无可用 Rust 工具链：`~/.cargo/bin/cargo` 存在（huacnlee fork 1.102.0），但 `~/.cargo/bin/rustc` 是悬空 symlink → `rustup` 不存在，`rustc --version` 报 `command not found`。`nsh package --target web` 因 `error run cargo: No such file or directory` 在 Rust 步骤失败（编译 `nsh.json` 的 Rust/wasm nshm 前置）。**因此「web 打包能过」这一条本机无法证明，只能引用 #182 的 CI 与 v0.15.0 的既有发布。** |
 | `components: web` 对 `nsh package --target web` 的正面作用 | 只证明了脚本语义（组件进缓存键、命中即跳过、组件被装上）；**没有**证明「有 web 组件时打包必然成功」，因为本机缺 rustc。`nsh package` 的 Rust 前置失败与 web 运行时组件无关，两者不可混为一谈。 |
+
+cross-run `actions/cache` 命中**不再**是未验证项：run `48756587347` 已命中
+（`Cache hit for: setup-nsh-linux-x86_64@v0.9.0@base` / `NSH_CACHE_HIT: true`），见第 2 节。
 
 ## 5. 对照：v0.15.0 发布健康度（说明改 CI 前基线）
 

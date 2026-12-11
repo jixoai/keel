@@ -40,7 +40,8 @@
       `grep -c "#### Scenario:"` = 11；`openspec validate --strict` 无 warning。
 - [x] 2.3 `design.md` 记录版本取舍（exact vs nightly vs stable）、`components: web` 的降级理由
       （D2 = Future work，不进 MUST）、`continue-on-error` 的结论（维持删除）、残余风险与
-      唯一 open question。
+      action ref 的决定（#183 选 A：保持 `@v1`；CI 用 setup-nsh 的 `version` 输出断言
+      精确 `0.9.0`）。
       验证：人工走查（本文件第 3 节给出现场证据索引）。
 - [x] 2.4 proposal 写清「实现归 #182、本 change 只补记录」，避免把实现成果记到本 change。
       验证：阅读 `proposal.md` 开头与 `What Changes`。
@@ -48,8 +49,9 @@
 ## 3. 实现（由 PR #182 承载，本 change 不重复做）
 
 - [ ] 3.1 `ci.yml` 的 `test` job 改用 `native-shell/setup-nsh@v1` + `version: v0.9.0`，
-      删除 curl 管道与 `GITHUB_PATH` 追加。**状态：由 #182 完成**（head `8d0127e6`），
-      验证：`git show origin/task/keel-setup-nsh:.github/workflows/ci.yml | grep -n setup-nsh`。
+      删除 curl 管道与 `GITHUB_PATH` 追加。**状态：由 #182 完成**（首个 head `8d0127e6`，
+      合并 head `8e080c34`），
+      验证：`git show d4a06700:.github/workflows/ci.yml | grep -n setup-nsh`。
 - [ ] 3.2 `release.yml` 的 `native-macos` job 同上。**状态：由 #182 完成**，验证同上。
 - [ ] 3.3 `release.yml` 的 `web-client` job 同上，且 `build the web client` 的 `export PATH`
       只剩 `$HOME/.cargo/bin` 与 `RUSTBIN`。**状态：由 #182 完成**，验证同上。
@@ -63,8 +65,8 @@
 
 ## 4. 证据（真实运行，非推断）
 
-- [x] 4.1 #182 的 CI run `48740792010`（PR，head `8d0127e6`，`test` job success）日志含
-      （**只证明 miss→download 这条路径，没有任何一次 cache hit**）：
+- [x] 4.1 #182 的首个 CI run `48740792010`（PR，head `8d0127e6`，`test` job success）日志含
+      （**该 run 是 cold miss→download；跨 run hit 见 4.2b**）：
       `Download action repository 'native-shell/setup-nsh@v1' (SHA:1c198b17...)`、
       `Resolved NSH v0.9.0 (stable, linux-x86_64, cachekey=v0.9.0)`、
       `Cache not found for input keys: setup-nsh-linux-x86_64@v0.9.0@base`、
@@ -73,13 +75,18 @@
       验证：`gh run view 48740792010 --log`，摘录归档到 `evidence/ci-pr182-test-job.txt`。
 - [x] 4.2 该 run 的 job 结论：`citations` / `test` / `test-windows` / `image` 全 success，
       `chaos-nightly` skipped。验证：`gh run view 48740792010 --json jobs`。
-- [x] 4.2b cache 证据的准确边界：#182 是唯一真跑 `setup-nsh` 的 CI run。该 run 的日志是
-      `Cache not found for input keys: setup-nsh-linux-x86_64@v0.9.0@base`，post-job 是
-      `Failed to save: Unable to reserve cache with key …, another job may be creating this cache.`
-      → **cache step 已配置、miss→download 已验证；cross-run cache hit 未验证**。本 change
-      的 run 只改文档、`test` job 仍走旧 `curl | sh`，没有 setup-nsh 步骤，不能当作 hit 或
-      miss 的证据；本地演练的 `local-hit=true` 是本地 toolcache。验证：
-      `grep -E "Cache not found|Failed to save" evidence/ci-pr182-test-job.txt`。
+- [x] 4.2b 跨 run cache hit 已由 #182 的后续 run `48756587347` 证明（`pull_request`，
+      head `8e080c34`，conclusion success；`test` job 日志）：
+      `Cache hit for: setup-nsh-linux-x86_64@v0.9.0@base`、
+      `Cache restored from key: setup-nsh-linux-x86_64@v0.9.0@base`、
+      `NSH_CACHE_HIT: true`、
+      `Using cached NSH at /opt/hostedtoolcache/nsh/v0.9.0/linux-x86_64`，
+      post-job 为 `Cache hit occurred on the primary key …, not saving cache.`。
+      同 run 的 `generate NSH typings` 执行了 `test "0.9.0" = "0.9.0"`（setup-nsh 的
+      `version` 输出），即缓存命中路径上仍断言精确 `0.9.0`。更早的 run `48740792010`
+      是 cold `Cache not found` → download；两条合起来覆盖 miss 与 hit 两条路径。
+      验证：`gh run view 48756587347 --log`，摘录归档到
+      `evidence/ci-pr182-cache-hit-test-job.txt`。
 - [x] 4.3 v0.15.0 release 已发布（说明当前 release 链路健康，可作为「改 CI 后仍需一次
       真 tag 才能证明 release leg」的对照）：`gh release view v0.15.0`，2026-12-11T08:26:29Z，
       7 个资产（5 个平台 tar/zip + `keel-web-0.15.0.zip` + `SHA256SUMS.txt`）。
@@ -88,7 +95,7 @@
       `test` 内步子全 success（含 `install NSH and generate typings`）。
       **作用有限、须如实标注**：本 change 不改 `.github/`，所以该步跑的是 main 上未改的
       `curl | sh`；它证明「纯文档改动不破坏既有门」，**不是** setup-nsh 的证据。
-      setup-nsh 的真实证据只有 4.1/4.2 的 #182 与 `evidence/README.md` 第 3 节的本地演练。
+      setup-nsh 的真实证据只有 4.1/4.2/4.2b 的 #182 与 `evidence/README.md` 第 3 节的本地演练。
       验证：`gh run view 48747570479 --json jobs`。
 - [ ] 4.5 `release.yml` 的 `native-macos` / `web-client` leg 尚未真跑（只能由 `v*` tag 触发，
       dispatch 也会真发布）。**明确记为未验证**，不得声称已验证。
@@ -111,7 +118,10 @@
 - 5.2 `setup-nsh` 是第三方 action（Apache-2.0；2026-12-11 观测 10 stars，`native-shell` 组织而非
   `longbridge`；但它装的是 `longbridge/nsh` 的官方发布物）；
   `@v1` 是可变 major tag（`v1`/`v1.0.0`/`main` 当前同指向 commit
-  `1c198b17b9d7af36855917cf8c1934652c70e54c`）。
+  `1c198b17b9d7af36855917cf8c1934652c70e54c`）。**已决（#183 选 A）：保持 `@v1`**，
+  跟随上游安全修复；运行时版本由 CI 的
+  `test "${{ steps.nsh.outputs.version }}" = "0.9.0"` 精确断言，major tag 移动不会静默
+  换掉版本。
 - 5.3 若将来做 `components: web` follow-up，`ci.yml` 声明它属冗余（`nsh check` 不需要
   `runtime/web`）；
   实测：把分布里的 `runtime/web` 与 `components/` 记录删掉后，`nsh check` 仍 exit 0 并生成
