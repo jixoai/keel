@@ -4,21 +4,24 @@
 
 ### Requirement: NSH installs through the official setup action
 
-CI and release jobs that need NSH MUST install it with `native-shell/setup-nsh@v1`.
-The workflows MUST NOT pipe `https://nsh.dev/install.sh` into a shell. The action MUST
-provide the download retry/backoff and SHA-256 verification that the shell installer
-lacks, and MUST put `nsh` on `PATH` itself.
+CI and release jobs that need NSH MUST install the official action
+`native-shell/setup-nsh` (the ref is pinned separately). The workflows MUST NOT pipe
+`https://nsh.dev/install.sh` into a shell. The action MUST retry the download with
+backoff — the one thing the shell installer lacks — MUST verify the asset against its
+`.sha256`, and MUST put `nsh` on `PATH` itself.
 
 #### Scenario: no shell installer left
 
 - **WHEN** the workflow files under `.github/workflows/` are searched for `nsh.dev/install.sh`
-- **THEN** no match exists, and every NSH install site is a `native-shell/setup-nsh@v1` step
+- **THEN** no match exists, and every NSH install site is the official setup action
 
-#### Scenario: retry and checksum are the action's job
+#### Scenario: retry is the gap, not the checksum
 
 - **WHEN** a runner's first connection to the NSH release asset is reset
 - **THEN** the action retries the download, then verifies the asset against its `.sha256`
   and fails the step only after the retries are exhausted
+- **AND** the retry is what the shell installer lacked: it already verified the `.sha256`
+  (`Verifying checksum` in `install.sh`), so the installed action keeps that and adds retry
 
 ### Requirement: NSH is pinned to one exact version everywhere
 
@@ -86,7 +89,7 @@ It MUST NOT document a shell pipe that no workflow runs.
 #### Scenario: README matches the workflow
 
 - **WHEN** a reader follows `web/README.md`'s install row
-- **THEN** it names `native-shell/setup-nsh@v1` with the pinned version, the same install
+- **THEN** it names the official setup action with the pinned version, the same install
   the workflow sites use
 
 #### Scenario: a stale install row is a defect

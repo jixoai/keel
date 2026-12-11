@@ -14,8 +14,10 @@
       无命中。
 - [x] 1.3 当前 pin 不是 nightly 而是精确 `v0.9.0`：`web/README.md:11` 为
       `nsh 0.9.0 (24aaed6)`；`release.yml` native 缓存键含 `0.9.0`。验证：两处 `grep`。
-- [x] 1.4 `continue-on-error` 已不在 `release.yml`：`git grep -n "continue-on-error" origin/main -- .github`
-      无命中，且 `web-client` 步注释写明 v0.2.0 因此漏发 zip。验证：同上命令 + 读该步注释。
+- [x] 1.4 `continue-on-error` 字段已从 `release.yml` 删除：`git grep -n "continue-on-error"
+      origin/main -- .github` **只命中一处注释**（`release.yml:228`
+      `# because this step was continue-on-error.`），没有任何 `continue-on-error:` 字段本身；
+      该注释同时写明 v0.2.0 因此漏发 zip。验证：该 grep 的输出行号 + 读该步注释。
 - [x] 1.5 官方 action 的输入/输出与实现核对（`native-shell/setup-nsh@v1` 的 `action.yml`、
       上游的 `scripts/resolve.sh`、`scripts/install.sh`）：`version` 接受
       `stable|nightly|partial|exact`；`v0.9.0` 这种 exact 形式**零网络解析**；
@@ -33,8 +35,9 @@
 - [x] 2.1 `specs/ci/spec.md` 写定 **5 条 requirement**：官方 action、同一精确版本、
       版本证据与无手写 PATH、安装失败即 job 失败、文档与实际安装一致。
       验证：`openspec validate keel-ci-setup-nsh --strict` 通过。
-- [x] 2.2 每条 requirement 至少 2 个 scenario，且 description ≤500 字符（strict 无 warning）。
-      验证：同上（strict 对超长 description 报 warning 即失败）。
+- [x] 2.2 每条 requirement 至少 2 个 scenario（现 5 条 / 11 个 scenario），且 description
+      ≤500 字符（strict 无 warning）。验证：`grep -c "### Requirement:"` = 5、
+      `grep -c "#### Scenario:"` = 11；`openspec validate --strict` 无 warning。
 - [x] 2.3 `design.md` 记录版本取舍（exact vs nightly vs stable）、`components: web` 的降级理由
       （D2 = Future work，不进 MUST）、`continue-on-error` 的结论（维持删除）、残余风险与
       唯一 open question。
@@ -60,7 +63,8 @@
 
 ## 4. 证据（真实运行，非推断）
 
-- [x] 4.1 #182 的 CI run `48740792010`（PR，head `8d0127e6`，`test` job success）日志含：
+- [x] 4.1 #182 的 CI run `48740792010`（PR，head `8d0127e6`，`test` job success）日志含
+      （**只证明 miss→download 这条路径，没有任何一次 cache hit**）：
       `Download action repository 'native-shell/setup-nsh@v1' (SHA:1c198b17...)`、
       `Resolved NSH v0.9.0 (stable, linux-x86_64, cachekey=v0.9.0)`、
       `Cache not found for input keys: setup-nsh-linux-x86_64@v0.9.0@base`、
@@ -69,6 +73,11 @@
       验证：`gh run view 48740792010 --log`，摘录归档到 `evidence/ci-pr182-test-job.txt`。
 - [x] 4.2 该 run 的 job 结论：`citations` / `test` / `test-windows` / `image` 全 success，
       `chaos-nightly` skipped。验证：`gh run view 48740792010 --json jobs`。
+- [x] 4.2b cache 证据的准确边界：该 run 的日志是
+      `Cache not found for input keys: setup-nsh-linux-x86_64@v0.9.0@base`，post-job 是
+      `Failed to save: Unable to reserve cache with key …, another job may be creating this cache.`
+      → **cache step 已配置、miss→download 已验证；cross-run cache hit 未验证**（本 change
+      的 run 同样如此）。验证：`grep -E "Cache not found|Failed to save" evidence/ci-pr182-test-job.txt`。
 - [x] 4.3 v0.15.0 release 已发布（说明当前 release 链路健康，可作为「改 CI 后仍需一次
       真 tag 才能证明 release leg」的对照）：`gh release view v0.15.0`，2026-12-11T08:26:29Z，
       7 个资产（5 个平台 tar/zip + `keel-web-0.15.0.zip` + `SHA256SUMS.txt`）。
@@ -81,8 +90,10 @@
       验证：`gh run view 48747570479 --json jobs`。
 - [ ] 4.5 `release.yml` 的 `native-macos` / `web-client` leg 尚未真跑（只能由 `v*` tag 触发，
       dispatch 也会真发布）。**明确记为未验证**，不得声称已验证。
-- [ ] 4.6 macOS / Windows runner 上的 action 分支未验证（CI 只覆盖 linux-x86_64）。
-      **明确记为未验证**。
+- [ ] 4.6 macOS / Windows runner 上的 action 分支未验证。`ci.yml` 有 `test-windows`
+      （windows-latest），但该 job **不装 NSH**；唯一装 NSH 的 `test` job 是
+      `runs-on: ubuntu-latest`，所以 action 的 macOS/Windows 分支（含其
+      `actions/cache` 行为）没有覆盖。**明确记为未验证**。
 - [ ] 4.7 **setup-nsh 在 self-hosted runner 上的真实稳定性未验证**：原始动机是 self-hosted
       上的下载/SSL/代理抖动，但 #182 与本 change 的 CI 都跑在 GitHub hosted runner
       （`runs-on: ubuntu-latest`）。改后的抖动是否消除，只在真实 self-hosted 池上才能证明。
@@ -94,7 +105,7 @@
   工作流 id 443228775）**不在 `main`**，只在他人分支 `chore/win-preview-artifact`，
   且仍用 `curl | sh` + `NSH_VERSION=v0.8.1`。属他人工作，未改动；建议由该分支 owner
   在合并前统一到本契约。
-- 5.2 `setup-nsh` 是第三方 action（Apache-2.0，10 stars，`native-shell` 组织而非
+- 5.2 `setup-nsh` 是第三方 action（Apache-2.0；2026-12-11 观测 10 stars，`native-shell` 组织而非
   `longbridge`；但它装的是 `longbridge/nsh` 的官方发布物）；
   `@v1` 是可变 major tag（`v1`/`v1.0.0`/`main` 当前同指向 commit
   `1c198b17b9d7af36855917cf8c1934652c70e54c`）。

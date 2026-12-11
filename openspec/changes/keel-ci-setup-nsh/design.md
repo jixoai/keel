@@ -26,8 +26,9 @@ nightly 与 exact 之间重新选择，只需把现状固化成契约。
 
 - 把「官方 action + 同一精确 release + 无手写 PATH + 保留 version 日志 + 失败即 fail job」
   写成可验收要求，避免下一批改动漂回 `curl | sh` 或 nightly。
-- 用已验证的失败模式（连接被重置 / TLS 中断）说明为什么 action 的 retry 与缓存是
-  行为要求，而不是风格偏好。
+- 用已验证的失败模式（连接被重置 / TLS 中断）说明为什么 action 的 retry 是行为要求，
+  而不是风格偏好。缓存是 action 的内建行为（`cache: true`），本 change 不为其单设 MUST；
+  跨 run 命中仍是未验证项（见 Risks）。
 
 **Non-Goals**
 
@@ -48,9 +49,10 @@ nightly 与 exact 之间重新选择，只需把现状固化成契约。
    直接冲突。
 2. **nightly 有实际事故**。`web/README.md` 记录「不跟随 nightly：nightly 是滚动目标，
    0.6.x nightly 曾移除 `Speech` 导出导致 web 构建失败」。这不是理论风险。
-3. **打包脚本已经硬拒非 0.9.x**。`scripts/package-web.sh:30`、`package-native.sh:27`、
-   `package-native-windows.sh:25` 的 `case` 只接受 `0.9.*`。pin nightly 要么立刻撞门，
-   要么被迫放宽门——两个都不可接受。
+3. **打包脚本只接受 0.9.x**。`scripts/package-web.sh:30`、`package-native.sh:27`、
+   `package-native-windows.sh:25` 的 `case` 只接受 `0.9.*`。0.9.x 的 nightly 能过这道门，
+   所以「pin nightly」不会当场失败，反而更危险：它每天换 build 却照样通过门，
+   字节漂移只能靠肉眼比对产物发现。
 4. **exact 解析零网络调用**。action 的 `resolve.sh` 对 `^v?[0-9]+\.[0-9]+\.[0-9]+$`
    直接 `tag="$raw_version"`，不查 API；`stable` 要请求 `releases/latest`（5 次重试），
    `nightly` 要拉 `nsh-release.json` 才能算出 `cachekey`。self-hosted 抖动场景下，
@@ -73,26 +75,26 @@ nightly 与 exact 之间重新选择，只需把现状固化成契约。
 缓存键（`setup-nsh-<platform>@v0.9.0@c:web`），命中缓存时连 `nsh component add web` 都跳过。
 这有价值，因为 `nsh` 自己的按需补组件路径**没有重试**：`runtime.rs` 的
 `add_component` → `component::ensure` → `component::add_from` → `self_update::download`
-里没有 retry 循环，一次抖动就让打包失败；它下载的 `nsh-web.tar.gz` 是 17.1 MB
-（17,951,338 B）。
+里没有 retry 循环，一次抖动就让打包失败；它下载的 `nsh-web.tar.gz` 是 17,951,338 B ≈ 17.1 MiB。
 
 **但 #182 没有实现它**（只设了 `version`）。若把「MUST 声明 `components: web`」写进本 change
 的 spec，main 上就会出现一条已冻结、却无实现对应的契约——那比不写更糟。因此：
 
 - spec 里**不设**这条 requirement；本 change 的 MUST 只覆盖 #182 已实现的部分
-  （官方 action、精确 v0.9.0、缓存、删手写 PATH、version 日志、失败即 fail job）。
-- `components: web` 作为**独立 follow-up**：需在 #182 合并后另开 PR（改三处 `with:`
-  + 缓存键随之变化 + 首次必然 cache miss）。
+  （官方 action、同一精确 release、删手写 PATH、version 日志、失败即 fail job）。
+- `components: web` 作为**独立 follow-up**：需在 #182 合并后另开 PR。最小改动是只给
+  **打包 web 的 job**（`release.yml` 的 `web-client`）加 `components: web`；若三处统一写法，
+  另两处属冗余（见下条）。加了该输入后缓存键变成 `…@c:web`，首次必然 cache miss。
 - 补充事实（供 follow-up 参考）：`ci.yml` 的 `test` job 只跑 `nsh check`，实测不需要
   `runtime/web`——把分布的 `runtime/web` 与 `components/` 记录删掉后 `nsh check` 仍 exit 0
   并生成 `web/.nsh/types`。所以 follow-up 里 `components: web` 只在**打包 web 的 job**
-  有实际收益，对 `ci.yml` 是冗余（多为一次 17.1 MB 下载）。
+  有实际收益，对 `ci.yml` 是冗余（多为一次 17.1 MiB 下载）。
 
 ### D3：保留 version 日志步，不保留手写 PATH
 
-- `nsh --version` 是发布证据的一部分：`docs/RELEASE.md` 与 `web/README.md` 都以
-  `nsh 0.9.0 (24aaed6)` 作为「哪个工具链编出了这个包」的锚点。action 输出
-  `nsh-version`，但把版本落在 job 日志里需要一步显式打印。
+- `nsh --version` 是发布证据的一部分：`web/README.md:11` 与 `docs/WEBUI.md:63` 都以
+  `nsh 0.9.0 (24aaed6)` 作为「哪个工具链编出了这个包」的锚点（`docs/RELEASE.md` 里没有
+  这条版本号）。action 输出 `nsh-version`，但把版本落在 job 日志里需要一步显式打印。
 - 手写 PATH 必须删：action 的 `install.sh` 已经
   `printf '%s\n' "${install_dir}/bin" >> "$GITHUB_PATH"`，而
   `install_dir` 是 `$RUNNER_TOOL_CACHE/nsh/<cachekey>/<platform>`，**不是** `~/.nsh`。
@@ -113,9 +115,18 @@ step was continue-on-error.」，并且 `release` job 的 `needs: [native-macos,
 （`release-distribution` 的「Compressed embedded web payload」），一个没有 web 包的
 release 不是「少一个附件」，而是「二进制不完整」；v0.2.0 就是这么漏发的。
 
+### D5：缓存是 action 的内建行为，本 change 不为其单设 MUST
+
+`setup-nsh` 默认 `cache: true`，把整个分布缓存在
+`$RUNNER_TOOL_CACHE/nsh/<cachekey>/<platform>` 下。本 change **不**写「MUST hit cache」这类
+requirement：没有任何一次命中被观测到（#182 与本 change 的 run 全是 `Cache not found`，
+post-job 还因并发 `Failed to save`）。把它写成 MUST 会得到一条无法验收的要求；写成
+「MUST 配置 cache」也只是重复 action 的默认值。所以 spec 只要求「用官方 action」，
+缓存的收益作为预期行为记录在这里，命中与否列入未验证。
+
 ## Risks / Trade-offs
 
-- **action 是第三方依赖**（`native-shell/setup-nsh`，Apache-2.0，10 stars）。它不是
+- **action 是第三方依赖**（`native-shell/setup-nsh`，Apache-2.0；2026-12-11 观测 10 stars）。它不是
   `longbridge` 组织下的仓库（`longbridge/setup-nsh` 为 404），但它操作的 `REPOSITORY`
   正是 `longbridge/nsh`——即它装的是官方发布物，只是安装器由社区组织维护。
   → 缓解：Download 步骤日志记录解析到的 commit SHA
@@ -123,7 +134,7 @@ release 不是「少一个附件」，而是「二进制不完整」；v0.2.0 �
   可在事故复盘时对上具体代码；本 change 的 requirements 只约束「用什么装、装哪个版本、
   怎么验」，换 action 实现不需要改 spec。
 - **打包步骤仍有一次无重试的组件下载**（本 change 未解，属 D2 follow-up）。
-  → 现状：`nsh package --target web` 若发现 `runtime/web` 缺失，会自己下载 17.1 MB，
+  → 现状：`nsh package --target web` 若发现 `runtime/web` 缺失，会自己下载 17.1 MiB（17,951,338 B），
   该路径无重试。缓解有限：安装步骤的 action 有重试与缓存，但组件下载不在其内。
   这条必须在报告里如实写明，不得写成「抖动已消除」。
 - **macOS / Windows leg 未被 CI 覆盖**。CI 只跑 Linux/x86_64；action 的 macOS 与 Windows
@@ -139,6 +150,7 @@ release 不是「少一个附件」，而是「二进制不完整」；v0.2.0 �
 
 ## Open Questions
 
-- `setup-nsh@v1` 是否该钉到 `v1.0.0` 或 commit SHA `1c198b17b9d7af36855917cf8c1934652c70e54c`，
-  以匹配本仓「action 精确 pin」的既有惯例？不影响本 change 的 requirements 与 scenarios，
-  可在后续维护 change 或 dependabot 里处理。
+- action 的 ref（`@v1`）是否该钉到 `v1.0.0` 或 commit SHA
+  `1c198b17b9d7af36855917cf8c1934652c70e54c`，以匹配本仓「action 精确 pin」的既有惯例？
+  本 change 的 requirement 只写「官方 setup-nsh action（ref 另行 pin）」，所以换 ref 不需要
+  改 spec；这条可在后续维护 change 或 dependabot 里处理。

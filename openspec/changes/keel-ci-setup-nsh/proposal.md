@@ -10,21 +10,25 @@
 `ci.yml` 的 `test` job（生成 typings 后跑 `kit hygiene` 的严格门）与 `release.yml` 的
 `native-macos`、`web-client` 两个 job（打包 macOS/Windows 原生客户端与 web 客户端）。
 
-这套管道在 self-hosted runner 上反复因下载/SSL/代理抖动失败，原因可逐条对上：
+这套管道在抖动时会直接失败：它没有任何重试，所以单次连接重置或 TLS 中断就是整个 step
+失败——不是「反复观测到失败」，而是「失败一次就没有第二次机会」。原因可逐条对上：
 
 - `install.sh` 的下载命令只有 `curl -fsSL`，**没有** `--retry` / `--retry-connrefused` /
   `--connect-timeout`；一次连接被重置（`curl: (35) Recv failure: Connection reset by peer`）
   或 TLS 握手被中断（`SSL_ERROR_SYSCALL`）就整个 step 失败，没有第二次机会。
-- 每个 job 每次都重新下载整个分布（`nsh-linux-x86_64.tar.gz` 116.6 MB =
-  122,315,744 B；`nsh-macos-arm64.tar.gz` 103.7 MB = 108,778,230 B），没有跨 run
-  缓存。抖动窗口随下载时长线性放大。
+- 每个 job 每次都重新下载整个分布（`nsh-linux-x86_64.tar.gz` 122,315,744 B ≈ 116.6 MiB；
+  `nsh-macos-arm64.tar.gz` 108,778,230 B ≈ 103.7 MiB），没有跨 run 缓存。抖动窗口随
+  下载时长线性放大。
 - 三个 job 各自复制同一段 PATH 维护（`echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"`），
   与 nsh 自己的安装布局耦合，任一处漏写就是「nsh: command not found」。
 
-官方 composite action `native-shell/setup-nsh@v1`（Apache-2.0）覆盖同一件事，且把上述三点
-都补齐了：下载用 `--retry 5 --retry-delay 2 --retry-connrefused --connect-timeout 15`，
-先取同名 `.sha256` 再校验，按 `$RUNNER_TOOL_CACHE/nsh/<cachekey>/<platform>` 走
-`actions/cache`，自己把 `<install-dir>/bin` 写进 `GITHUB_PATH`，并输出
+官方 composite action `native-shell/setup-nsh`（Apache-2.0）装同一个发布物，并补上了
+上述缺口里最要紧的一条——**重试**：下载用
+`--retry 5 --retry-delay 2 --retry-connrefused --connect-timeout 15`，重试耗尽才失败。
+它同时保留 SHA-256 校验（旧脚本也有：下载 `.sha256` 后 `shasum -a 256 -c` /
+`sha256sum -c`，日志里的 `Verifying checksum` 就是它），按
+`$RUNNER_TOOL_CACHE/nsh/<cachekey>/<platform>` 走 `actions/cache`，自己把
+`<install-dir>/bin` 写进 `GITHUB_PATH`，并输出
 `version` / `nsh-version` / `tag` / `channel` / `cachekey` / `cache-hit`。
 
 ## What Changes
