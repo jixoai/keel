@@ -4,19 +4,20 @@
 > 输入：`openspec/changes/keel-work-ia/proposal.md`、`tasks.md`、`specs/work-navigation/spec.md`、#195 的 Owner 评论与模型更正
 > 设计板：`design/work-ia/index.html`（静态单文件；所有数据为设计样例，非生产数据）
 > 既有语言：`design/PRODUCT-DESIGN.md` §9、`web/theme.json`、`web/src/ui/kit/tokens.ts`
-> 本文只定义产品与界面，不改 OpenSpec、不写实现。
+> 本文只定义产品与界面；同 change 的 proposal/tasks/specs 承载 OpenSpec 增量，生产代码不在本 PR。
 
 ---
 
 ## 0. 一页结论
 
 1. **这是同一批 Session 的三种投影，不是三个列表。** 「工作」章取代「工作区」；二级导航从「会话」标题 + 单一列表，换成 `Bots | Projects | Sessions`。三种模式共享一个会话存储、一套行契约、一套置顶规则；切换不复制、不重读、不新造会话。
-2. **Bots 是「我和谁在干活」的索引。** Bot 一级、Session 二级；只出现有可见会话的 Bot（Bot 名册的真源仍是「员工」）。一级按 Owner 最近主动发言排序，Bot 回复不让列表跳动。
-3. **Projects 是「这件事归在哪个目标下」的容器。** Project 一级、Bot 二级、Session 三级；Project 拥有成员、文件夹、Logo 与 channel 前缀映射，**不拥有** Board 行，也不拥有 Bot 或 Session。
-4. **Sessions 是唯一平铺检索面。** 所有可见 Bot 的会话按 `updated_at` 排；消息全文检索只在这里出现，避免三处各搜一遍。
-5. **Pin 是账号级推荐默认的 Session 快捷层（范围与排序待 #195 决策 4）。** 三模式顶部都出现；Bots/Projects 原位保留，Sessions 从普通列表移除并动画进入置顶区。共享元素是「待能力勘察」，设计同时给出 `LayoutAnimation` 回退，回退路径不依赖未证实能力。
-6. **每一级有独立菜单。** Bot / Session / Project / Project-Bot / Project-Session 各用自己的菜单，不复用一套万能菜单；只有不可逆动作才进确认对话框。
-7. **Board 与 Project 正交。** Board 仍是 keel-board 的 tenant channel 路径；Project 只记录前缀映射。「把 Board 分发给 Bot」需要 per-bot grant，设计板如实显示「需要授权」，不把 Board 画成项目里的行。
+2. **Bots 是「我和谁在干活」的索引。** Bot 一级、Session 二级；只出现有可见会话的 Bot（Bot 名册的真源仍是「员工」）。一级按 Owner 最近主动发言排序（已确认），Bot 回复不让列表跳动。共享会话只出现在 Sessions，不进入 Bots/Projects。
+3. **Projects 是「这件事归在哪个目标下」的容器。** Project 一级、Bot 二级、Session 三级；Project 拥有成员、Sandbox 授权组、Logo 与 channel 前缀映射，**不拥有** Sandbox、Board 行、Bot 或 Session。
+4. **Device / Sandbox 是正交基础设施。** 设备本身就是一个 Sandbox（内置 SSH client 连接，密钥只在设备管理）；一个 Sandbox 只关联一个设备，是纯配置（父地址 + 所有者 + 路径/命令白黑名单，不含密钥）。Project/Bot/Session 各自独立关联 Sandbox，不做派生；Project 只是「围绕项目授权一组 Sandbox」的便利层。
+5. **Sessions 是唯一平铺检索面。** 所有可见 Bot 的会话按 `updated_at` 排，共享会话也只在这里出现；消息全文检索只在这里出现，避免三处各搜一遍。
+6. **Pin 是账号级 Session 快捷层（已确认）。** 三模式顶部都出现；Bots/Projects 原位保留，Sessions 从普通列表移除并动画进入置顶区；支持拖拽排序（键盘可操作，409 冲突刷新）。共享元素是「待能力勘察」，设计同时给出 `LayoutAnimation` 回退，回退路径不依赖未证实能力。
+7. **每一级有独立菜单。** Bot / Session / Project / Project-Bot / Project-Session 各用自己的菜单，不复用一套万能菜单；Device/Sandbox 管理与 Project/Bot/Session 的 Sandbox 关联各有入口；只有不可逆动作才进确认对话框。
+8. **Board 与 Project 正交。** Board 仍是 keel-board 的 tenant channel 路径；Project 只记录前缀映射。「把 Board 分发给 Bot」需要 per-bot grant，设计板如实显示「需要授权」，不把 Board 画成项目里的行。
 
 ### 0.1 关键判断与证据
 
@@ -28,7 +29,8 @@
 | 列表行、五态、字号、触控与令牌 | `design/PRODUCT-DESIGN.md` §5/§8/§9；`web/theme.json`；`web/src/ui/kit/tokens.ts` | A（项目验收判据与现有令牌） | 沿用，不另起一套 |
 | 现有工作区是 264px 会话侧栏 + 会话主区 | `web/App.tsx` `Workspace`；`web/src/ui/kit/layout/sidebar.tsx` | A（现有代码） | 新三模式需要把工作面板加宽到 360/320 |
 | 工作区级实时列表流尚不存在 | #195 评论；`proposal.md` §5 | A（Owner 陈述 + change 范围） | 设计假设 SSE `work` 事件，API 待落 |
-| 显式项目成员、登记宿主目录、账号级 Pin、生成 Logo + 上传 | #195 六项待决中的推荐默认 | B（推荐方案，未拍板） | 本文按默认设计，变体见 §11 |
+| Device/Sandbox 正交、显式成员、账号级 Pin + 拖拽、复合 Logo、共享只进 Sessions | #195 Owner 决策回复（2026-12-11T12:21:05Z） | A（已拍板） | 本文按确认结论重做，不再保留待决变体 |
+| 设备本身是 Sandbox；Sandbox 纯配置、一个设备、父地址、所有者、路径/命令白名单 | #195 Owner 决策回复；CLI-first 要求 | A（一手模型） | 数据模型与 CLI 验收见 §5.5 |
 | 「Bots 只显示有会话的 Bot」 | 本文判断 | C（设计判断） | 最小验证：5 人可用性测试，任务「找到上周和某 Bot 的会话」是否更短 |
 | Pin 区默认只展示 3 条 | 本文判断 | C（设计判断） | 最小验证：置顶 8 条时列表可用高度是否仍 ≥ 4 行 |
 
@@ -39,29 +41,33 @@
 ### 1.1 这次改什么
 
 - 章节文案「工作区」→「工作」；路由 id 可保留 `workspace`。
-- 二级导航：三模式切换器 `Bots | Projects | Sessions`，默认模式持久化到本机。
-- 引入 Project：成员、文件夹、Logo、channel 前缀映射；Session ↔ Project 多对多；Session ↔ Bot 仍严格 1-1。
-- 引入 Pin：推荐账号级 Session 置顶（待 #195 决策 4）；三模式可见；Sessions 内移入置顶区。
-- 每一级独立菜单；右键与右侧按钮同一套 items。
+- 二级导航：三模式切换器 `Bots | Projects | Sessions`，默认模式持久化到本机；共享会话只进 Sessions，不再有过滤条。
+- 引入 Project：显式成员、Sandbox 授权组、复合 Logo、channel 前缀映射；Session ↔ Project 多对多；Session ↔ Bot 仍严格 1-1。
+- 引入 Device / Sandbox：设备本身是 Sandbox；Sandbox 纯配置、一设备、父地址、所有者、路径/命令白名单；Project/Bot/Session 独立关联表；OwnerBot 对当前设备全能力；CLI 先验收。
+- 引入 Pin：账号级 Session 置顶 + 拖拽/键盘排序（已确认）；三模式可见；Sessions 内移入置顶区。
+- 引入复合 Logo 控件：前景文字/emoji 自动换行、字号、背景图案、可调渐变与颜色、形状。
+- 每一级独立菜单；右键与右侧按钮同一套 items；Device/Sandbox 与关联面板有独立入口。
 - 五态、断线态、390 触控与 TUI 回退。
 
 ### 1.2 这次不做什么
 
 - 不做第二套会话数据，不做「工作」实体。
-- 不在工作面板编辑 Bot 的人设、模型、能力；这些真源在「员工」。
+- 不在工作面板编辑 Bot 的人设、模型、能力；这些真源在「员工」。Sandbox 授权是权限动作，不是编辑人设。
 - 不把 Board 变成 Project 的子实体，不假设 `boards` 表存在。
+- 不把 Sandbox 建模成 Project 的子实体，也不把目录挂载写成项目属性；关联表独立。
 - 不做跨租户 Project、多 Profile/多窗口、Project 数据迁移。
 - 不做 Project 内自动建会话、自动分配 Bot；创建项目只建容器。
-- 不做 Pin 手动拖拽排序（推荐默认；若 Owner 选手动排序再补键盘排序）；不把租户级共享 Pin 作为默认（推荐账号级，最终范围待 #195 决策 4）。
-- 不做「共享中心」一级页面；共享会话仍通过 `共享给我` 过滤与 Sessions 出现。
+- 不做租户级共享 Pin；Pin 固定账号级 + 拖拽排序。
+- 不做「共享中心」一级页面；共享会话只出现在 Sessions。
+- 不实现真实 SSH 连接/密钥托管；本 change 定义设备管理面、数据模型与 CLI 语义，运行时在后续切片。
 
 ### 1.3 用户与 JTBD
 
 | 角色 | 在工作里要做的事 | 成功的样子 | 失败的样子（要防的） |
 |---|---|---|---|
 | **Owner / 高频使用者** | 同时盯多个 Bot、多个项目的会话；把常看的固定在顶部；从项目反查某条会话 | 3 秒内找到「上次那个退款会话」；切模式不迷失；置顶永远在 | 列表自己跳；置顶在 Sessions 消失；点项目标签跳到空页 |
-| **团队成员** | 看共享给自己的会话；分清哪些是「我的」、哪些是「共享给我」 | 过滤条一眼懂；共享来源写在预览行；不会把共享会话当成自己的 | 误以为可以删除/共享；过滤后不知道 Bot 为什么不见了 |
-| **项目负责人** | 建项目、拉 Bot、登记共享文件夹、把会话归到项目 | 建项目 1 屏完成；成员可以先于会话加入；文件夹只有一个挂载语义 | 项目里出现「幽灵 Bot」；文件夹权限说不清；项目删了会话没了 |
+| **团队成员** | 看共享给自己的会话；在 Sessions 里找到别人分享的会话 | 共享会话只出现在 Sessions，行内标「共享」并写来源；不会把它当成自己的 | 在 Bots/Projects 里找不到共享会话；误以为可以删除/共享 |
+| **项目负责人** | 建项目、拉 Bot、把项目关联到一组 Sandbox、把会话归到项目 | 建项目 1 屏完成；成员可以先于会话加入；Project 只是 Sandbox 授权组，权限在 Sandbox/设备 | 项目里出现「幽灵 Bot」；把 Sandbox 当项目目录；删项目误删 Sandbox |
 | **审计/旁观者** | 只读查看项目结构 | 只读条常驻；写操作隐藏或禁用并写原因 | 点得到按钮、点了才 403 |
 
 ### 1.4 设计原则（落到判据）
@@ -82,17 +88,21 @@
 
 | 对象 | 用户语言 | 唯一真源 | 在工作里的出现方式 |
 |---|---|---|---|
-| Session | 会话 | 工作 → 任一模式打开会话 | 三种投影 + 置顶区；Bots/Projects 里是二级/三级行 |
-| Bot | Bot / AI 员工 | 员工 → Bot 详情 | 只读索引行（头像/名字/头衔）；菜单跳员工；不在这里编辑 |
+| Session | 会话 | 工作 → 任一模式打开会话 | 三种投影 + 置顶区；Bots/Projects 里是二级/三级行；共享会话只在 Sessions |
+| Bot | Bot / AI 员工 | 员工 → Bot 详情 | 只读索引行（头像/名字/头衔）；菜单跳员工 / Sandbox 授权；不在这里编辑人设 |
 | Project | 项目 | 工作 → Projects → 项目详情/项目设置 | 一级行 + 会话上的 Project chip + 创建/设置 Sheet |
 | ProjectSession | 项目里的会话 | 同上（关联关系） | 三级行；`project_sessions` 多对多 |
 | ProjectMember | 项目成员 | 项目设置 → 成员 | 二级 Bot 行；显式成员可先于会话存在 |
-| ProjectFolder | 项目文件夹 | 项目设置 → 文件夹 | 只读摘要；一个项目共享一个挂载 |
-| Pin | 置顶 | 会话菜单 → 置顶 | 三模式置顶区；账号级（推荐默认）；不是项目属性 |
+| Device | 设备 | 设备与 Sandbox（内置 SSH client） | 设备管理 Sheet；设备本身是顶层 Sandbox；密钥与 known_hosts 只在设备管理 |
+| Sandbox | Sandbox | 设备与 Sandbox / 项目设置 / Bot / Session 面板 | 纯配置：`device_id`、`parent_address`、所有者 Bot、路径/命令白名单；不含密钥 |
+| ProjectSandbox | 项目授权组 | 项目设置 → Sandbox | `project_sandboxes(project_id, sandbox_id, access)`；不是目录挂载 |
+| BotSandbox | Bot 额外授权 | Bot 菜单 → Sandbox 授权 | `bot_sandboxes(bot_id, sandbox_id, access)`；与项目授权组并集 |
+| SessionSandbox | Bash 可用集合 | 会话菜单 → Bash Sandbox | `session_sandboxes(session_id, sandbox_id)`；必须是 Bot 有效授权的子集 |
+| Pin | 置顶 | 会话菜单 → 置顶 | 三模式置顶区；账号级；支持拖拽/键盘排序与 409 冲突刷新；不是项目属性 |
 | BoardChannel | Board | keel-board 模块 | 项目设置 → Board 里的 channel 前缀映射；**不是行** |
 | RunState / Queue | 运行中 / 排队中 / 失败 | 会话运行事实 | 行尾 Badge；不新增实体 |
 
-**真源纪律**：工作面板里任何「编辑 Bot」「改模型」「改人设」入口都不存在；任何「Board 列表」都不存在于项目树。工作只做索引、分组、跳转与置顶。
+**真源纪律**：工作面板里任何「编辑 Bot」「改模型」「改人设」入口都不存在；任何「Board 列表」都不存在于项目树。工作只做索引、分组、跳转、置顶与授权。Project/Bot/Session 与 Sandbox 的关联是独立表，不从项目成员或会话推导；Session 的 Sandbox 集合不自动继承项目。
 
 ### 2.2 章节与工作面板
 
@@ -104,9 +114,8 @@
 │ 02 任务      │ ┌ Bots │ Projects │ Sessions ┐│ 客服一号 · 客服专员  运行中 │
 │ 03 员工      │ │ AI员工│  项目    │  会话    ││ ─────────────────────────  │
 │ 04 团队      │ └──────┴──────────┴──────────┘│  [消息]                    │
-│              │ ⌕ 搜索 Bot 或会话              │                            │
-│              │ [全部 9] [我的 8] [共享给我 1] │                            │
-│              │ ▴ 置顶 · 2                     │                            │
+│ 05 设备      │ ⌕ 搜索 Bot 或会话              │                            │
+│              │ ▴ 置顶 · 2   ⋮⋮ 拖动排序        │                            │
 │              │   退款流程…        14:32       │                            │
 │              │   发布前检查…      13:05       │                            │
 │              │ ── Bots · 4 ─────── 按你最近发言│                            │
@@ -121,18 +130,18 @@
 └──────────────┴────────────────────────────────┴────────────────────────────┘
 ```
 
-- **章节带**：沿用现有全局系统栏；「01 工作」替换「01 工作区」。章节导航在 ≥1280 为 208 宽，768–1279 为 60 宽，≤767 变底部 tab。
+- **章节带**：沿用现有全局系统栏；「01 工作」替换「01 工作区」。章节导航在 ≥1280 为 208 宽，768–1279 为 60 宽，≤767 变底部 tab；新增「05 设备」打开设备与 Sandbox 管理。
 - **工作面板**：从现有 264px 会话侧栏升级为 360px（≥1280）/ 320px（1024–1279）/ 300px（768–1023）；可拖拽范围 320–480（≥1024）。390 全宽单列。
 - **会话主区**：保持现有 WorkspaceShell 的会话视图；切模式不关闭当前会话，主区不重建。
 - **工作面板不是页面**：没有独立「工作首页」。它就是工作区侧栏，三模式在同一个面板里换投影。
 
 ### 2.3 三模式的层级
 
-| 模式 | L1 | L2 | L3 | 平铺？ | 搜索范围 | 过滤条 |
+| 模式 | L1 | L2 | L3 | 平铺？ | 搜索范围 | 共享会话 |
 |---|---|---|---|---|---|---|
-| **Bots** | Bot（有可见 Session 的 Bot） | 该 Bot 的 Session | — | 否 | Bot 名/头衔 + 会话标题/预览 | 全部/我的/共享给我 |
-| **Projects** | Project | 项目成员 Bot | 该 Bot 在项目下的 Session；“查看其余 N 条”展开 | 否 | 项目名/说明 + 成员 Bot 名 | 不显示 |
-| **Sessions** | Session | — | — | 是 | 会话标题/预览 + 服务端消息命中 | 全部/我的/共享给我 |
+| **Bots** | Bot（有可见 Session 的 Bot） | 该 Bot 的 Session | — | 否 | Bot 名/头衔 + 会话标题/预览 | 不出现 |
+| **Projects** | Project | 项目成员 Bot | 该 Bot 在项目下的 Session；“查看其余 N 条”展开 | 否 | 项目名/说明 + 成员 Bot 名 | 不出现 |
+| **Sessions** | Session | — | — | 是 | 会话标题/预览 + 服务端消息命中 | 只在这里出现，标「共享」 |
 
 **视觉区分**（不读标签也能认）：
 
@@ -148,11 +157,11 @@
 | 当前模式内的展开项 | 本次应用会话、按模式各一份 | 内存 signal | 应用重启；chip 跳转可覆盖 |
 | 当前模式内的滚动位置 | 本次应用会话、按模式各一份 | 内存 | 应用重启；Back 恢复 |
 | 当前模式内的搜索词 | 本次应用会话、按模式各一份 | 内存 | 应用重启；chip 跳转清空 |
-| 过滤 `all/mine/shared` | 本次应用会话、按模式各一份 | 内存 | 启动回 `all`；切模式保留 |
-| 置顶 | 账号级（推荐默认）、跨设备（服务端） | `session_pins` | 取消置顶 |
+| 置顶顺序 | 账号级、服务端 | `session_pins.sort_key` + `sort_version` | 拖拽/键盘保存；409 刷新 |
+| Sandbox 管理页签/草稿 | 本次应用会话 | 内存 | 关闭 Sheet |
 | 工作面板宽度 | 本机、跨启动 | 复用 `keel:workspace-shell:sidebar-width-px` | 拖拽；clamp 320–480 |
 | 当前会话 | 路由/状态 | 现有 store/URL | 用户切换 |
-| `view/project/session` 深链 | URL query | 浏览器历史 | 用户导航 |
+| `view/project/session/overlay` 深链 | URL query | 浏览器历史 | 用户导航 |
 
 规则：
 
@@ -162,7 +171,7 @@
 4. **默认模式跨启动持久化**；首次进入默认 Bots（有可见 Bot 时），没有 Bot 但有 Project 时落 Projects，否则 Sessions。默认值只在没有存储时生效。
 5. **不持久化草稿**：新建项目 Sheet 关闭时若有未保存输入，确认「放弃这个项目的草稿？」。
 
-### 2.5 搜索与过滤
+### 2.5 搜索
 
 **一个搜索框，按模式换作用域；没有全局搜索。** 全局搜索仍由命令面板承担。
 
@@ -173,13 +182,13 @@
 | Sessions | 搜索会话或消息 | 会话标题/预览 + 服务端消息命中 | 平铺结果；消息命中在列表上方，沿用现有 `MessageHits` | 是 |
 
 - 搜索是**当前模式的过滤**，不改变数据；切换模式时该模式的搜索词还在，但输入框显示的是目标模式自己的词。
-- **chip 跳转清空 Projects 搜索与过滤**，否则目标项目可能被搜索隐藏。
+- **没有「全部/我的/共享给我」过滤条**（已确认由分类取代）：Bots 与 Projects 不渲染共享会话；Sessions 是唯一包含共享会话的 tab。
+- **chip 跳转清空 Projects 搜索**，否则目标项目可能被搜索隐藏。
 - 搜索中隐藏置顶区（避免同一行出现两次）；Sessions 的搜索结果**包含已置顶会话**，行首带 pin 图标，保证搜索覆盖面。清空搜索后置顶区回来，已置顶行从普通列表移除。
 - 搜索无结果：标题「没有匹配的{对象}」，说明「换个关键词，或清除搜索。」动作「清除搜索」；Bots/Projects 追加「在 Sessions 中搜索消息」链接（需 `session.search`）。
-- **过滤条只在 Bots 与 Sessions 出现**；Projects 隐藏整行，不占位、不留灰条。Projects 的可见性由项目权限与成员关系决定，不用「我的/共享」二分。
-- 过滤作用于**会话**，不作用于 Bot/Project 行：Bots 中某 Bot 过滤后 0 条会话时整行隐藏，列表底部写「已按『共享给我』筛选，隐藏 2 个 Bot」。Sessions 直接过滤行。
-- **置顶区不受来源过滤影响**：我置顶的共享会话仍然要出现在我的置顶区；只受搜索影响。过滤计数在加载完成前不显示，避免 `0` 闪烁。
-- 计数是「当前投影内的会话数」，不是 Bot 数：`全部 9` / `我的 8` / `共享给我 1`。Projects 不显示计数条。
+- **共享会话**：只出现在 Sessions，行内标「共享」并在预览保留来源短语；Bots/Projects 的会话投影排除 `shared`，计数也不含共享。
+- **置顶区**：只受搜索影响，不受来源影响；账号级 Pin 在三个模式都在。
+- 计数是「当前投影内的会话数」，不是 Bot 数；Projects 不显示计数条。
 
 ### 2.6 排序与实时
 
@@ -191,7 +200,7 @@
 | Projects L2 | 该 Bot 在项目下 Session 的最大 `create_time`（即二级展示的「最新」） | 倒序 | 新会话创建推进；已有会话的新消息不改变二级位置 |
 | Projects L3 | Session `updated_at` | 倒序 | 新消息推进 |
 | Sessions | Session `updated_at` | 倒序 | 新消息推进 |
-| 置顶区 | `pinned_at` | 倒序 | 新 pin 置顶；取消后按 `updated_at` 回原位 |
+| 置顶区 | `sort_key`（账号级，拖拽/键盘维护）；新 pin 按 `pinned_at` 放到顶部 | 自定义 | 拖动/键盘保存；`sort_version` 409 时重载服务端顺序 |
 | Project chips | 项目最近活动（项目内最大 `updated_at`） | 倒序 | 服务端返回顺序即权威，前端不再排序 |
 
 - **并列 tie-breaker**：`sessionId` / `projectId` 升序，保证两次推送顺序稳定，不让行抖动。
@@ -207,8 +216,10 @@
 |---|---|---|
 | 章节「工作区」 | 「工作」 | locale `shell.chapter.workspace`；路由 id 保留 `workspace` |
 | 工作区侧栏 264 + 会话列表 | 工作面板 360/320/300 + 三模式 | `SessionList` 拆成 `WorkPanel` + 三个投影；`WorkspaceShell` 侧栏宽度与 min 调整 |
-| 侧栏标题「会话 / AI 员工会话」 | 模式切换器 + 搜索 + 过滤 | 标题不再重复 |
-| 会话行：标题/预览/时间/状态 | 会话行 + Bot 头像 + Project chips | `SessionSummary` 增加 bot 摘要/chips；行组件统一 |
+| 侧栏标题「会话 / AI 员工会话」 | 模式切换器 + 搜索 | 标题不再重复；过滤条删除 |
+| 会话行：标题/预览/时间/状态 | 会话行 + Bot 头像 + Project chips + 共享 Badge（仅 Sessions） | `SessionSummary` 增加 bot 摘要/chips；行组件统一 |
+| 章节导航 01–04 | 01 工作 / 02 任务 / 03 员工 / 04 团队 / 05 设备 | 05 打开设备与 Sandbox 管理 |
+| 设置页 | 设备与 Sandbox 也提供全局入口；项目/Bot/Session 各有授权面板 | 独立关联表，不在工作面板里编辑 Bot 人设 |
 | 刷新按钮 | 不保留手动刷新，实时流 + 错误重试 | 吸收 #185 |
 | 「工作区」文案 | 「工作」 | 设置页「返回工作区」同步改「返回工作」 |
 
@@ -247,12 +258,11 @@
 
 **排序说明**
 - 列表头右侧的排序说明是常驻小字：`按你最近发言`；不是 tooltip。
-- 行时间就是排序键（Owner 最近发言）。Bot 回复不刷新这个时间；会话行内的时间才是最后消息时间。
-- Owner 选「最近新建会话」变体时，说明改为 `按最近新建`，行时间改 `last_session_created_at`。
+- 行时间就是排序键（Owner 最近发言）。Bot 回复不刷新这个时间；会话行内的时间才是最后消息时间。该排序键已由 Owner 确认，不再提供变体。
+- 共享会话不进入 Bots：`botSessions` 排除 `shared`；共享只出现在 Sessions。
 
 **空态**
 - 没有任何可见会话：「还没有 Bot 和你对话」/「去『员工』看看有哪些 AI 员工，或新建一个会话。」动作「新建会话」；有 `bot.read` 时给「去员工」。
-- 过滤后为空：见 §2.5。
 - 搜索无结果：见 §2.5。
 
 ### 3.2 Projects 模式
@@ -283,14 +293,14 @@
 - L3 Session 行：48/68px，缩进 36px；不重复 Bot 头像；chips **排除当前项目**（避免在同项目里重复一个显而易见的 chip），保留其他项目 chips；没有其他 chip 时不占行。
 - 项目内的 Bot 行不显示「运行中」等会话状态；状态在最新/会话行上。
 
-**成员与派生（默认显式）**
+**成员（已确认显式）**
 - 项目成员可以先于会话存在；成员行即使没有会话也显示（带「还没有会话」）。
 - 只有成员 Bot 出现在 L2；非成员 Bot 的会话不能关联到项目（关联时先加成员）。
 - 移除成员：已有会话留在项目（`project_sessions` 不删），成员行消失；项目树下方出现「历史成员 · 1」折叠区，列出已移出成员及其会话，标注「已移出」。否则那些会话在项目里变成孤儿。
-- 若 Owner 选「从会话派生」变体：没有成员表；L2 只显示有项目会话的 Bot；创建 Sheet 没有成员选择；移除成员动作消失；历史成员区消失。详见 §11.2。
+- 已确认不使用「从会话派生」；不存在该变体。
 
 **空态**
-- 没有项目：「还没有项目」/「项目把一个目标下的 Bot、会话和文件夹放在一起。」动作「新建项目」（有 `project.manage`）；无权限时只说明缺什么。
+- 没有项目：「还没有项目」/「项目把一个目标下的 Bot、会话和 Sandbox 放在一起。」动作「新建项目」（有 `project.manage`）；无权限时只说明缺什么。
 - 项目没有成员且没有会话：「这个项目还没有成员」/「先添加 Bot，或把已有会话关联进来。」动作「添加 Bot」。
 - 项目有成员但没有会话：成员行 + 「还没有会话」；项目头下一行提示「成员可以先于会话加入；在会话菜单里『关联到项目』。」不自动创建会话。
 - 归档项目全部收起时：底部「已归档 · 1」一行。
@@ -316,7 +326,7 @@
 **协议**
 1. 检查 `project.read`；无权限时 chip 不渲染（不是禁用）。
 2. 切到 Projects 模式；120ms 内容淡入；模式切换器指示器 180ms 滑动。
-3. 清空 Projects 搜索与过滤（过滤本来不存在）。
+3. 清空 Projects 搜索（没有过滤条）。
 4. 展开目标项目；收起其他项目；展开目标 Bot 的「查看其余会话」如果目标是二级 Bot 的会话？**不**：先展开项目，定位到该会话；如果该会话在「最新」位置，直接高亮；否则展开对应 Bot 的「查看其余」使该会话可见。
 5. 滚动到目标项目（`scrollIntoView({block:"nearest"})`，260ms；reduced motion 瞬间），再滚动到目标会话。
 6. 高亮：项目头 1.6s info-tint 左侧 2px 条；目标会话 2.4s info-tint + 2px 左侧条。高亮只变颜色，不做缩放。
@@ -345,7 +355,7 @@
 | 置顶区 header | 28px | 28px | 44px（可折叠） |
 | 模式切换 | 36px | 36px | 44px |
 | 搜索 | 34px | 34px | 44px |
-| 过滤 pill | 26px | 26px | 32px 视觉 / 44 行 |
+| Pin drag handle | 22×26（行内） | 22×26 | 44×44（长按拿起） |
 | `⋯` | 28×28 | 28×28 | 44×44 |
 | 菜单项 | 30px | 30px | 44px |
 | Project 创建 Sheet | 560px 宽 | 560px 宽 | 全屏 Sheet |
@@ -356,21 +366,22 @@
 - 390：头衔/说明保留；chips 1 + `+N`；时间常显；`⋯` 常显（触屏无 hover），44×44；行高加大承载第三行。
 - 任何宽度都不出现：伪造时间、`0` 计数、占位头像图、假项目色块。
 
-**共享/来源标记**
-- 共享给我会话的预览前加「由 李娜 共享 · 可编辑」来源短语（沿用现有逻辑），并在行尾给「共享」小徽章？不加第二个徽章；来源短语足够。
+**共享标记**
+- 共享会话**只出现在 Sessions**；行内给「共享」中性 Badge，预览保留「由 李娜 共享 · 可编辑」来源短语。
+- Bots/Projects 不渲染共享会话；因此不会出现「同一共享会话在三处重复」。
 - 只读会话：行不显示锁，打开会话后由会话头说明；列表不制造第二个状态。
 
 ### 3.6 Pin（置顶）
 
-**归属（推荐默认，待 #195 决策 4）**：账号级（`session_pins(tenant_id, owner_account_id, session_id, pinned_at, sort_key)` 的推荐默认）。同一租户不同账号互不影响；若 Owner 改选租户级或手动排序，按 §11 的备选调整 Pin 区标签、可见性与排序 UI。
+**归属（已确认）**：账号级（`session_pins(tenant_id, owner_account_id, session_id, pinned_at, sort_key, sort_version)`）。同一租户不同账号互不影响；不做租户级共享 Pin。
 
 **出现**
 - 三模式顶部都有置顶区，结构与会话行同构：Bot 头像、标题、预览、时间、chips、运行 Badge。
-- 置顶区 header：`置顶 · 2`；pin 图标；右侧「全部 N 条」（N>3 时）或折叠 chevron。
+- 置顶区 header：`置顶 · 2`；pin 图标；>1 条时显示「拖动排序」；右侧「全部 N 条」（N>3 时）或折叠 chevron。
 - 默认最多展示 3 条；第 4 条起收进「全部 N 条」，展开后继续滚动；展开状态按模式记忆。
 - 空置顶：一行 32px（390 44px）「置顶会话会固定在这里。在会话菜单里选择『置顶』。」不放大空态卡片。
 - 搜索中隐藏置顶区（Sessions 搜索结果包含置顶行）。
-- 来源过滤不影响置顶区。
+- 置顶区与来源无关；账号级 Pin 只受搜索影响。
 
 **行为**
 - Bots/Projects：置顶会话在置顶区出现，**同时**在原 Bot/项目层级原位保留。这是刻意的重复，用置顶区 header 解释；Bots L2/Projects L3 不重复 pin 图标（窄列优先标题），Sessions 平铺行保留 pin 图标。
@@ -381,7 +392,14 @@
 - 删除会话：服务端删除 pin；置顶区行 120ms 淡出，不弹错误。
 - 断线：置顶菜单禁用并写「断线时不能修改置顶」；已置顶状态保留。
 
-**排序**：`pinned_at` 倒序；v1 不做手动拖拽。Owner 选手动排序变体时，置顶区进入「排序」模式，行前 44px drag handle（390 长按），并给「恢复按置顶时间」；见 §11.4。
+**排序（已确认：拖拽 + 键盘 + 冲突处理）**
+- 账号级 `sort_key` 决定置顶区顺序；新 pin 放在置顶区顶部。
+- 置顶行右侧有 22×26 的 drag handle（390 为 44×44 热区，长按拿起）；指针拖拽时显示 before/after 插入线。
+- 键盘：focus handle 后 Space/Enter 拿起，`↑/↓` 移动，Space/Enter 放下，Esc 取消；播报「置顶移到第 N 条」并把焦点留在 handle。
+- 保存：`PUT /v1/pins/order` 带 ordered session ids + `sort_version`；成功更新本地顺序。
+- 冲突：`409` 返回服务端最新顺序；客户端一次性替换并 toast「置顶顺序已被另一台设备更新；已刷新为最新顺序」，不覆盖别人的修改。
+- 断线：禁用拖拽/键盘提交并写原因；已加载顺序保留。
+- 不做「恢复按置顶时间」作为主路径；如需重置，用菜单里的显式「按置顶时间重置」（后续）。
 
 **共享元素动效计划**
 - **生产机制（待能力勘察）**：测量源行与目标行的 `measureInWindow`；若 NSH 0.9 能提供 overlay clone + `animateTo`/共享元素等价物，克隆头像 + 标题 + chips 的视觉块，从源矩形到目标矩形 260ms `cubic-bezier(0.2,0,0,1)`；源/目标在落地前隐藏，落地后显形。
@@ -415,11 +433,17 @@
 
 | 级别 | 行 | 菜单项（顺序） | 权限/禁用 | 确认 |
 |---|---|---|---|---|
-| **Bot** | Bots L1 | 新建会话；打开 Bot 详情；复制 Bot 名称 | 新建需 `bot.invoke`，否则禁用「你需要这个 Bot 的调用权」；详情需 `bot.read`，否则隐藏 | 无 |
-| **Session** | Bots L2 / L3 / Sessions / 置顶区 | 打开会话；置顶/取消置顶；关联到项目…；共享…；导出会话；删除会话 | 置顶需 `session.pin`，否则隐藏；关联需 `project.read` + `project.manage`（目标项目），否则禁用并写原因；共享仅 owner/`canShare`；导出需 `session.export`；删除仅 owner/`session.delete` | 删除会话：AlertDialog |
-| **Project** | Projects L1 | 新建会话…；管理成员；管理文件夹；项目设置…；归档项目；删除项目 | 新建/管理需 `project.manage`；归档需 `project.manage`；删除需 `project.manage` + 二次确认 | 删除项目：AlertDialog；归档：无确认，undo toast |
-| **Project-Bot** | Projects L2 | 新建会话；打开 Bot 详情；移出项目 | 新建需 `bot.invoke` + 成员关系；详情需 `bot.read`；移出需 `project.manage` | 移出成员：AlertDialog（已有会话仍留项目） |
-| **Project-Session** | Projects L3 | 打开会话；置顶/取消置顶；在 Bots 中定位；从项目移除；共享…；导出会话；删除会话 | 同 Session；「在 Bots 中定位」无 `bot.read` 也可（只是切投影）；「从项目移除」需 `project.manage` | 从项目移除：无确认，undo toast |
+| **Bot** | Bots L1 | 新建会话；打开 Bot 详情；Sandbox 授权…；复制 Bot 名称 | 新建需 `bot.invoke`；详情需 `bot.read`；Sandbox 授权需 `bot.manage` + `sandbox.grant` | 无 |
+| **Session** | Bots L2 / L3 / Sessions / 置顶区 | 打开会话；置顶/取消置顶；关联到项目…；Bash Sandbox…；共享…；导出会话；删除会话 | 置顶需 `session.pin`；关联需 `project.read` + `project.manage`；Bash Sandbox 需 `session.write`；共享仅 owner/`canShare`；导出需 `session.export`；删除仅 owner/`session.delete` | 删除会话：AlertDialog |
+| **Project** | Projects L1 | 新建会话…；管理成员；管理 Sandbox；项目设置…；归档项目；删除项目 | 新建/管理需 `project.manage`；Sandbox 关联需 `project.manage` + `sandbox.grant`；删除需 `project.manage` + 二次确认 | 删除项目：AlertDialog；归档：无确认，undo toast |
+| **Project-Bot** | Projects L2 | 新建会话；打开 Bot 详情；Sandbox 授权…；移出项目 | 新建需 `bot.invoke` + 成员关系；详情需 `bot.read`；Sandbox 授权需 `sandbox.grant`；移出需 `project.manage` | 移出成员：AlertDialog（已有会话仍留项目） |
+| **Project-Session** | Projects L3 | 打开会话；置顶/取消置顶；在 Bots 中定位；从项目移除；Bash Sandbox…；共享…；导出会话；删除会话 | 同 Session；「在 Bots 中定位」只是切投影；「从项目移除」需 `project.manage` | 从项目移除：无确认，undo toast |
+
+**Device / Sandbox 入口**
+- 章节导航「05 设备」打开「设备与 Sandbox」Sheet：设备 tab（list/add/remove/probe）与 Sandbox tab（树/create/update/delete/grant）。
+- 项目设置 → Sandbox tab：列出 `project_sandboxes`，添加/移除只改授权组，不删除 Sandbox。
+- Bot 菜单 → Sandbox 授权：列出项目授权组 + Bot 额外授权；可添加/移除 `bot_sandboxes`。
+- Session 菜单 → Bash Sandbox：从 Bot 有效授权里选择 `session_sandboxes`；不允许超出有效授权。
 
 **为什么这些不放进工作菜单**
 - 「编辑 Bot」「改模型」「改人设」→ 员工章；工作里只跳转。
@@ -437,7 +461,7 @@
 | 动作 | 可逆？ | 交互 | 文案 |
 |---|---|---|---|
 | 删除会话 | 否 | AlertDialog，主按钮 `删除会话` 危险色 | 「删除这个会话？」/「对话记录会从这台部署移除，无法恢复。」 |
-| 删除项目 | 否（关联丢失） | AlertDialog，主按钮 `删除项目` | 「删除这个项目？」/「只移除项目分组、成员与文件夹关联；会话、Bot 和 Board 都不会被删除。」 |
+| 删除项目 | 否（关联丢失） | AlertDialog，主按钮 `删除项目` | 「删除这个项目？」/「只移除项目分组、成员与 Sandbox 关联；会话、Bot 和 Board 都不会被删除。」 |
 | 移出项目成员 | 可逆（重新加入）但影响未来 | AlertDialog | 「把 客服一号 移出项目？」/「它已有的会话仍留在项目里；新的会话只有在会话菜单里显式「关联到项目」时才会加入。」 |
 | 归档项目 | 可逆 | 即时 + undo toast | 「已归档 售后支持 · 撤销」 |
 | 从项目移除会话 | 可逆 | 即时 + undo toast | 「已从项目移除 · 撤销」 |
@@ -455,28 +479,27 @@
 
 **表单（560px；390 全屏 Sheet）**
 
-1. **Logo（64px）**
-   - 预览：名字首字 + 颜色 + 形状；名字为空时显示 `项`。
-   - 控件：`换一个样式`（重新生成颜色/形状组合）；颜色 6 选 1（中性/蓝/绿/琥珀/红/青，全部取主题角色的低饱和 tint）；形状 3 选 1（圆角方 12 / 圆形 / 方角 4）；`上传图片`（PNG/JPG/WebP，≤2MB）。
-   - 上传后：预览换成图片；`移除图片` 回到生成式；上传失败字段级错误「这张图读不了。换一张 PNG 或 JPG。」
-   - 生成式与上传都失败时（无资产）：回退 initials + neutral；不显示破图。
+1. **Logo（64px，复合控件）**
+   - 预览：前景文字/emoji + 背景渐变/图案 + 形状；名字为空时默认 `项`。
+   - 控件：文字输入（最多 8 字，自动换行，可放 1 个 emoji）、字号 3 档（小/中/大）、图案 4 选 1（无/网格/圆点/斜纹）、渐变 4 个预设 + 起止色 picker + 0–360 角度、形状 3 选 1（圆角方 12 / 圆形 / 方角 4）。
+   - `上传图片` 只作为品牌图补充；上传失败字段级错误「这张图读不了。换一张 PNG 或 JPG。」复合控件始终可用，无图片也能成立。
+   - NSH 实现：线性渐变 + 重复线性/径向图案 + 文本自动换行；不依赖图片资源。
 2. **名称**（必填，40 字）
    - 自动聚焦；placeholder「例如：售后支持」；实时计数 `0 / 40`。
    - 空：「给项目起一个名字。」
    - 重名：允许，但行内提示「已有一个同名项目；建议在说明里写清区别。」
 3. **一句话说明**（可选，80 字）
    - placeholder「这个项目在做什么、边界是什么」；显示在项目行第二行。
-4. **成员 Bots（默认显式）**
+4. **成员 Bots（已确认显式）**
    - 已选 chips（头像 + 名字 + 移除）；`添加 Bot` 打开搜索选择器（名字/头衔；只列可调用 `bot.invoke` 的 Bot）。
    - 说明：「成员可以先于会话加入；移除成员不删除已有会话，也不会自动关联新会话。」
    - 无可用 Bot：「还没有可调用的 Bot。先去『员工』创建或获取调用权。」链接到员工。
    - 允许 0 个成员创建（先建容器）；但创建后项目行显示「还没有成员」。
-5. **文件夹（默认登记宿主目录）**
-   - 一行一个：path（mono 12）+ 访问（只读/读写）+ 移除。
-   - `添加文件夹`：输入绝对路径，placeholder `/srv/keel/workspaces/acme/support`；访问默认读写。
-   - 说明：「项目内所有成员 Bot 共享这一个挂载；v1 登记已有目录，不由 Keel 托管创建。」
-   - 路径错误：「这个目录不存在，或 Keel 没有权限读取。」
-   - 可跳过；创建后项目设置里再补。
+5. **Sandbox（授权组，不是文件夹）**
+   - 已选 chips（Sandbox 名称 + 地址 + 移除）；`添加 Sandbox` 打开选择器，列出按设备分组的 Sandbox。
+   - 说明：「Project 只把 Sandbox 授权给成员 Bot；不拥有目录、不保存密钥。Project/Bot/Session 是独立关联表。」
+   - 可跳过；创建后项目设置 → Sandbox 或 CLI 再补。
+   - 错误：设备离线/无授权时行内「这个 Sandbox 当前不可用：设备离线或授权不足。先探测设备，或换一个 Sandbox。」
 6. **底部**
    - 次按钮 `取消`；主按钮 `创建项目`（唯一白色实心）。
    - 创建中：按钮 loading，表单禁用；失败保留输入 + 错误条 + 重试。
@@ -487,40 +510,36 @@
 
 ### 5.2 项目设置（同一表单 + 分节）
 
-桌面：从项目菜单「项目设置…」打开 560px Sheet，左侧 4 个分节（基本 / 成员 / 文件夹 / Board）或顶部 segmented；390 全屏 Sheet 用顶部 segmented。真实内容分节，不把所有字段堆一页。
+桌面：从项目菜单「项目设置…」打开 560px Sheet，顶部 4 个分节（基本 / 成员 / Sandbox / Board）；390 全屏 Sheet 用顶部 segmented。真实内容分节，不把所有字段堆一页。
 
-- **基本**：Logo、名称（必填，40 字）、说明（80 字）、状态；名称/说明可编辑，保存后项目行与 Project chips 同步更新，取消丢弃。
+- **基本**：复合 Logo、名称（必填，40 字）、说明（80 字）、状态；名称/说明可编辑，保存后项目行与 Project chips 同步更新，取消丢弃。
 - **成员**：成员列表（头像/名字/头衔/会话数）+ 添加/移除；移除确认。
-- **文件夹**：见 5.3。
+- **Sandbox**：见 5.3。
 - **Board**：见 5.4；模块关闭时整节隐藏。
 
-**只读态**：无 `project.manage` 时，名称/说明/Logo 控件只读、保存按钮消失、顶部条「只读预览。需要『管理项目』能力…」；文件夹/Board 同样只读。
+**只读态**：无 `project.manage` 时，名称/说明/Logo 控件只读、保存按钮消失、顶部条「只读预览。需要『管理项目』能力…」；Sandbox/Board 同样只读。
 
-### 5.3 文件夹管理
+### 5.3 项目 Sandbox（授权组，不是文件夹）
 
-**默认语义（登记 + 项目内共享一个挂载）**
+**语义**：Project ↔ Sandbox 是独立关联表 `project_sandboxes(project_id, sandbox_id, access)`。项目把一组 Sandbox 授权给项目成员 Bot；Sandbox 仍属于设备，有父地址与所有者，不含密钥。项目不拥有目录，也不拥有 Sandbox。
 
 ```
 项目 售后支持
-└── 挂载 /srv/keel/workspaces/acme/support  （所有成员 Bot 共享）
-    ├── /srv/.../support/inbox      读写
-    ├── /srv/.../support/exports    只读
-    └── /srv/.../support/archive    只读
+├── sandbox://local/support   所有者 OwnerBot · 项目授权 读写
+└── sandbox://local/kb        所有者 OwnerBot · 项目授权 只读
 ```
 
-- 项目可以关联多个文件夹，但 v1 共享**一个** sandbox 挂载；多个目录是挂载下的子路径，不是每个 Bot 各自挂载。
-- 每行：路径（mono 12，可复制）、访问（读写/只读）、被多少成员使用（只显示数字，不编造用量）、`⋯`（复制路径 / 移除）。
-- 添加：输入绝对路径 + 访问；服务端校验存在性与权限；错误行内。
-- 移除：即时 + undo toast；文案「移除后，新的运行不再挂载；正在运行的会话保留当前挂载，直到结束。」
-- 说明常驻：「所有成员 Bot 看到同一个目录；权限在项目层，不在每个 Bot 上重复配。」
-- 路径校验：只接受共享挂载根目录 `/srv/keel/workspaces/acme/support` 或其子路径；挂载外的绝对路径拒绝，错误写清允许的前缀。
-- 没有文件夹：空态「还没有关联文件夹」/「项目可以先不挂目录；需要共享文件时再添加。」+「添加文件夹」。
+- 每行：Sandbox 名称、地址（mono 12）、设备、所有者、项目授权（读/写/删）、移除；「移除」只撤销项目授权组，不删除 Sandbox，也不影响其他关联。
+- 添加：打开 Sandbox 选择器（按设备分组），选择后写 `project_sandboxes`；默认 `read`，可在行内改为 `read,write` / `read,write,delete`。
+- 成员 Bot 的有效授权 = 项目授权组 ∪ Bot 额外授权；Project 不自动把 Sandbox 写进 Bot 表，也不写进 Session。
+- 成员/会话关联仍独立：移除成员不影响 `project_sessions`；移除项目不影响 Sandbox。
+- 空态：「还没有关联 Sandbox」/「项目只是 Sandbox 的授权组；需要时再添加。」+「添加 Sandbox」。
+- CLI 对应：`keel project sandbox add|remove <project> <sandbox> [--access ...]`；详见 §5.6。
 
-**Keel 托管变体（若 Owner 选托管）**
-- 字段变 `名称 + 根目录（由 Keel 生成）+ 配额`；不显示宿主路径。
-- 主按钮「新建文件夹」；说明「Keel 会在部署数据目录下创建并挂载；删除项目不自动删除目录。」
-- 配额不显示假用量；只显示上限与「由部署管理员配置」。
-- 风险：备份、清理、迁移责任转移给 Keel；需要单独的存储设计。本文不展开。
+**为什么不是文件夹**
+- 一个 Sandbox 只关联一个设备；Project 可以有多台设备上的 Sandbox。
+- 路径/命令白黑名单属于 Sandbox；项目层不重复配目录或密钥。
+- Bot 可以收到项目之外的额外 Sandbox；Session 只选择 Bash 可用集合。三者独立，不做派生。
 
 ### 5.4 项目 Board（与 Project 正交，二阶段）
 
@@ -554,6 +573,71 @@ Channel 前缀   #acme-support                  [保存]
 
 ---
 
+### 5.5 Device / Sandbox 管理面
+
+**入口**：章节导航「05 设备」打开「设备与 Sandbox」Sheet；`#devices` / `#sandboxes` 深链；项目设置 → Sandbox、Bot 菜单 → Sandbox 授权、Session 菜单 → Bash Sandbox 打开关联面板。权限：`device.read` / `device.manage` / `sandbox.grant` / `session.write`。
+
+**设备 tab**
+- 顶部常驻说明：「设备本身就是一个 Sandbox。内置 SSH client 连接；密钥与 known_hosts 只在设备管理，Sandbox 不含密钥。OwnerBot 对当前设备全能力。」
+- 行：状态点（online/offline/probing）、设备名（当前设备 Badge）、SSH 地址、来源（本机/SSH 配置/手动）、Sandbox 数、最近探测；动作「探测」「移除」。
+- 添加设备：名称、SSH 地址、从本机 SSH 配置导入（只导入地址/用户，不导入密钥内容）；先探测通过才可添加；添加时自动生成 `device://<id>` 根 Sandbox，OwnerBot 获得完整能力。
+- 移除设备：有 Sandbox 或 Session 在用时拒绝，文案「先删除或迁移它的 Sandbox」；当前设备不可移除。
+- CLI：`keel device list|add|remove|probe`。
+
+**Sandbox tab**
+- 按设备分组树；行：名称、地址（mono）、父地址、所有者 Bot、路径/命令白名单与限制数、授权数；动作「授权」「+ 子 Sandbox」。
+- 新建/编辑 Sandbox：父 Sandbox 选择（设备根或已有 Sandbox）、名称、所有者 Bot、允许/禁止路径、允许/禁止命令、默认访问（读/写/删）；地址由父地址 + 名称生成。
+- 约束：一个 Sandbox 只关联一个设备（父与子同设备）；父链无环；最上层父级必须是设备；Sandbox 不含密钥；删除有子级或 Session 在用的 Sandbox 拒绝。
+- 授权：选 Bot + 访问（read/write/delete）；默认不给删除；项目授权组与 Bot 额外授权都是独立表。
+- 五态：
+  - 加载：设备行骨架 + Sandbox 树骨架；探测按钮禁用。
+  - 空：设备 tab「还没有设备」+「添加设备」；Sandbox tab「这台设备还没有子 Sandbox」+「新建 Sandbox」。
+  - 错：设备行内「探测失败 · 重试」；Sandbox 树保留已加载项，行内条「Sandbox 没读到 · 重试」。
+  - 权限：只读条「你可以查看，但不能修改设备或 Sandbox」；写操作禁用并写原因。
+  - 成功：设备状态 + Sandbox 树 + 授权数；探测成功 toast。
+
+**关联面板**
+- **项目设置 → Sandbox**：`project_sandboxes`；添加/移除只改授权组；成员 Bot 的有效授权见 Bot 面板。
+- **Bot 菜单 → Sandbox 授权**：项目授权组（只读来源）+ Bot 额外授权（可增删）；有效授权 = 并集；删除只移除对应关联。
+- **Session 菜单 → Bash Sandbox**：列出 Bot 有效授权的 Sandbox，勾选写 `session_sandboxes`；不在有效授权内的不可选；保存的是显式子集，不运行时推导。
+- 三张表都显示「独立关联」说明；空态给下一步，不显示假计数。
+
+**URL / 深链**
+- `?overlay=devices` / `?overlay=sandboxes`：设备 / Sandbox tab。
+- `?overlay=project-basic|project-members|project-sandboxes|project-board&project=<id>`。
+- `?overlay=bot-sandboxes&bot=<botId>`。
+- `?overlay=session-sandboxes&session_panel=<sessionId>`。
+- hash 别名：`#devices`、`#sandboxes`、`#project-sandboxes`、`#bot-sandboxes`、`#session-sandboxes`。
+
+### 5.6 CLI 流程与验收（先于 UI）
+
+**原则**：UI 的每个对象必须能在 CLI 里独立操作；CLI 成功/失败语义就是数据模型的可执行证明。所有命令支持 `--json` 输出；错误返回非零退出码与稳定 `code`。
+
+| 命令 | 语义 | 关键校验 / 错误 |
+|---|---|---|
+| `keel device list` | 列设备与 Sandbox 数 | 无 |
+| `keel device add --name <n> --address ssh://user@host:port [--from-ssh-config <alias>]` | 添加设备并生成 `device://<id>` 根 Sandbox | 地址必须是 SSH；探测失败 `device_probe_failed`；重复地址 `device_exists` |
+| `keel device remove <device>` | 移除设备 | 当前设备 `device_current_immutable`；有 Sandbox `device_has_sandboxes` |
+| `keel device probe <device>` | 探测 SSH/认证/主机指纹 | 失败 `device_probe_failed` |
+| `keel sandbox list [--device <d>] [--parent <addr>]` | 列 Sandbox 树 | 无 |
+| `keel sandbox create --parent <addr> --name <n> --owner <bot> [--allow-path ...] [--deny-path ...] [--allow-command ...] [--deny-command ...] [--access read,write,delete]` | 在父地址下建子 Sandbox；地址由父地址生成 | 父不存在 `sandbox_parent_not_found`；跨设备 `sandbox_device_mismatch`；顶层父不是设备 `sandbox_parent_not_device`；重名 `sandbox_exists` |
+| `keel sandbox update <sandbox> [--parent ...] [--name ...] [--owner ...] [--allow-path ...] ...` | 改配置/父级 | 父链有环 `sandbox_parent_cycle`；跨设备 `sandbox_device_mismatch`；无 `sandbox.manage` `permission_denied` |
+| `keel sandbox delete <sandbox>` | 删除 Sandbox | 有子级 `sandbox_has_children`；Session 在用 `sandbox_in_use`；根 Sandbox `sandbox_device_root` |
+| `keel sandbox grant <sandbox> --bot <b> --access read[,write][,delete]` | 给 Bot 直接授权 | 无 `sandbox.grant` `permission_denied`；Bot 不存在 `bot_not_found` |
+| `keel project sandbox add\|remove <project> <sandbox> [--access ...]` | 项目授权组 | 无 `project.manage` / `sandbox.grant`；Sandbox 不存在 |
+| `keel bot sandbox add\|remove <bot> <sandbox> [--access ...]` | Bot 额外授权 | 无 `sandbox.grant`；不能删除项目授权组行（需从项目移除） |
+| `keel session sandbox set <session> <sandbox...>` | 覆盖 Session 的 Bash 可用集合 | 超出 Bot 有效授权 `sandbox_not_authorized`；Session 不存在 `session_not_found` |
+| `keel session sandbox list <session>` | 列当前集合与来源（project/bot） | 无 |
+
+**CLI 验收故事（必须在实现前跑通）**
+1. `device add` 当前设备 → `device://local` 根 Sandbox 出现；OwnerBot `sandbox list` 能看到根。
+2. `sandbox create --parent device://local --name support` → 子地址 `sandbox://local/support`；`sandbox create --parent device://prod/...` 返回 `sandbox_device_mismatch`。
+3. `sandbox update` 把父指向自己的后代 → `sandbox_parent_cycle`。
+4. `sandbox grant` 给 `bot-release` read → `bot sandbox add` 再给 write；`keel bot sandbox list` 显示并集。
+5. `project sandbox add` 后，项目成员 Bot 的 effective 集合包含该 Sandbox；移除项目关联后，仅保留 Bot 额外授权。
+6. `session sandbox set` 选择未授权 Sandbox → `sandbox_not_authorized`；选择授权子集成功，`session sandbox list` 显示显式行。
+7. 删除有子级/Session 在用的 Sandbox → 拒绝；删除后 `device list` 计数更新。
+
 ## 6. 五态与断线
 
 ### 6.1 页面级矩阵（按列表）
@@ -563,7 +647,7 @@ Channel 前缀   #acme-support                  [保存]
 | **置顶区** | 2 行骨架（60/68） | 「置顶会话会固定在这里。在会话菜单里选择『置顶』。」 | 32px 行内条「置顶没读到 · 重试」；普通列表不受影响 | 无 `session.pin` → 整个置顶区隐藏 | 置顶行 + header 计数；下一步「打开会话」 |
 | **Bots L1** | 4 行 64 骨架 | 「还没有 Bot 和你对话」/「去『员工』看看有哪些 AI 员工，或新建一个会话。」 | 「没能读到 Bot 列表。服务暂时没有响应。」+ 重试 + 编号 | 无 `session.read` → 工作章不渲染；无 `bot.read` → 仍显示 Bots（会话投影带摘要），隐藏「打开 Bot 详情」 | Bot 行 + 展开会话；下一步「打开会话」 |
 | **Bots L2** | 3 行 48/68 骨架（缩进 44） | 「这个 Bot 还没有会话」+「新建会话」 | 行内条「会话没读到 · 重试」；Bot 行仍可展开 | 只读/共享来源照常显示；不能删除/共享的项禁用并写原因 | 会话行 + chips + Badge；下一步「打开会话」 |
-| **Projects L1** | 3 行 68 骨架 | 「还没有项目」/「项目把一个目标下的 Bot、会话和文件夹放在一起。」+「新建项目」 | 「没能读到项目列表。」+ 重试 | 无 `project.read` → 模式隐藏；深链 → 403 面板「需要『查看项目』能力」+「返回会话」 | 项目行 + meta；下一步「打开项目」 |
+| **Projects L1** | 3 行 68 骨架 | 「还没有项目」/「项目把一个目标下的 Bot、会话和 Sandbox 放在一起。」+「新建项目」 | 「没能读到项目列表。」+ 重试 | 无 `project.read` → 模式隐藏；深链 → 403 面板「需要『查看项目』能力」+「返回会话」 | 项目行 + meta；下一步「打开项目」 |
 | **Projects L2/L3** | 项目头 + 2 个 Bot 骨架 | 「这个项目还没有成员」+「添加 Bot」；有成员无会话 → 「还没有会话」 | 项目头仍显示，正文行内错误条 + 重试 | 只读条「你可以查看，但不能修改项目」；管理项禁用 | 成员行 + 最新 + 查看其余；下一步「新建会话」或「查看会话」 |
 | **Sessions** | 6 行 48/68 骨架 | 「还没有会话」/「新建一个会话，Keel 会从第一条消息开始。」+「新建会话」 | 「没能读到会话列表。」+ 重试 + 编号 | 无 `session.read` → 不渲染；共享撤销后行消失，不弹错 | 平铺行 + chips + Badge；下一步「打开会话」 |
 | **消息命中** | 「搜索中…」 | 「没有匹配的历史消息。」 | 行内红字 + 重试 | 无 `session.search` → 不出现 | 命中列表 + 「继续搜索」 |
@@ -575,9 +659,8 @@ Channel 前缀   #acme-support                  [保存]
 | 场景 | 标题 | 说明 | 动作 |
 |---|---|---|---|
 | Bots 完全空 | 还没有 Bot 和你对话 | 去「员工」看看有哪些 AI 员工，或新建一个会话。 | 新建会话 / 去员工（有 `bot.read`） |
-| Bots 无共享会话 | 没有共享给你的会话 | 别人把会话分享给你后，会出现在这里。 | 看全部会话 |
 | Bots 搜索空 | 没有匹配的 Bot 或会话 | 换个关键词，或清除搜索。 | 清除搜索 / 在 Sessions 中搜索消息 |
-| Projects 空 | 还没有项目 | 项目把一个目标下的 Bot、会话和文件夹放在一起。 | 新建项目（有权限）/ 了解项目 |
+| Projects 空 | 还没有项目 | 项目把一个目标下的 Bot、会话和 Sandbox 放在一起。 | 新建项目（有权限）/ 了解项目 |
 | Projects 搜索空 | 没有匹配的项目或成员 | 换个关键词，或清除搜索。 | 清除搜索 / 在 Sessions 中搜索消息 |
 | 项目无成员 | 这个项目还没有成员 | 先添加 Bot，或把已有会话关联进来。 | 添加 Bot |
 | 项目成员无会话 | 还没有会话 | 成员可以先于会话加入；在会话菜单里「关联到项目」。 | 新建会话 |
@@ -605,7 +688,7 @@ Channel 前缀   #acme-support                  [保存]
 ### 6.4 断线 / 实时降级
 
 - **连接中**：工作面板底部 28px「连接中…」+ 细 spinner；列表骨架。
-- **已断开**：搜索与过滤仍可用（本地数据）；顶部 32px 条「实时已断开，正在重连…」+ wifi-off 图标，**不用琥珀**（琥珀留给未保存/待办）；写操作（置顶、关联、创建项目、移出成员）禁用并写原因「断线时不能修改」。
+- **已断开**：搜索仍可用（本地数据）；顶部 32px 条「实时已断开，正在重连…」+ wifi-off 图标，**不用琥珀**（琥珀留给未保存/待办）；写操作（置顶、关联、创建项目、移出成员、Sandbox 授权）禁用并写原因「断线时不能修改」。
 - **重连失败**：条变「重连失败 · 手动重试」+ 重试按钮；不自动弹窗。
 - **恢复**：条换「已恢复」1.6s 后消失；未读的变更一次性应用，只播一次重排动画；不逐条跳动。
 - **服务端拒绝写**：保留本地状态回滚 + toast「置顶没有保存，已恢复」；不静默。
@@ -676,11 +759,11 @@ Channel 前缀   #acme-support                  [保存]
 
 ### 8.2 390 规则
 
-- 顶部系统栏 44；工作头 44（标题「工作」+ 当前模式的主操作）；模式切换 44；搜索 44；过滤 44；列表头 28；行高见 §3.5。
-- 项目模式是 **drill-in**：项目列表 → 项目详情页（返回「项目」+ 项目名 + `⋯`）；项目详情里成员/会话/文件夹/Board 纵向排列。不在 390 用三级 accordion 硬塞。
+- 顶部系统栏 44；工作头 44（标题「工作」+ 当前模式的主操作）；模式切换 44；搜索 44；列表头 28；行高见 §3.5。
+- 项目模式是 **drill-in**：项目列表 → 项目详情页（返回「项目」+ 项目名 + `⋯`）；项目详情里成员/会话/Sandbox/Board 纵向排列。不在 390 用三级 accordion 硬塞。
 - 置顶区在 390 默认折叠为 44px header；展开后行 96/108；不占满屏。
 - 底部导航 4 章 + 设置：工作 / 任务 / 员工 / 团队 + 齿轮；标签 11.5，图标 18；不换行，不塞第 6 项。
-- 所有可点目标 ≥44×44：模式 tab、搜索、过滤、行、`⋯`、chips、链接、Sheet 主按钮。chips 视觉 28 高，热区纵向扩到 44；`+N` 最小宽度 44。
+- 所有可点目标 ≥44×44：模式 tab、搜索、行、`⋯`、chips、链接、Sheet 主按钮、Pin grip。chips 视觉 28 高，热区纵向扩到 44；`+N` 最小宽度 44。
 - 行内最多 2 个可点区域：整行 + `⋯`；chips 是行内第三类可点区域，因此移动端每行最多 2 个 chips 目标（1 个 chip + `+N`），且行点击区从 chips 区域下方开始，避免误触。
 - 键盘：390 也支持外接键盘；Tab 顺序同桌面；`Shift+F10` 打开菜单。
 - 会话打开为全屏；返回后回到原模式、滚动与展开。
@@ -689,7 +772,7 @@ Channel 前缀   #acme-support                  [保存]
 
 - 1024：工作面板 320；项目树仍单列 accordion；不改成双栏索引；`⋯` 在 hover/focus 出现（指针设备）。
 - 768：工作面板 300；Bot 头衔可截断；项目说明可截断；chips 1；不显示「全部 N 条」的第二行文字，只显示计数。视觉帧见设计板 `02 768`（仅 Bots）；Projects/Sessions 仍按本节实现。
-- 768–1023 按 **pointer-first**：每行 chips 1（+`+N`），当前帧共 5 个可见 chip（3 个项目 chip + 2 个 `+2`），视觉 20px、可点区域随行容器，不强制扩到 44；tab/筛选/`⋯`/图标/发送仍 44。只有 390–767 的触控断点强制所有目标 ≥44。
+- 768–1023 按 **pointer-first**：每行 chips 1（+`+N`），当前帧共 5 个可见 chip（3 个项目 chip + 2 个 `+2`），视觉 20px、可点区域随行容器，不强制扩到 44；tab/`⋯`/图标/发送仍 44。只有 390–767 的触控断点强制所有目标 ≥44。
 - 项目设置 Sheet 在 768 为 520 宽居中；≤767 全屏。
 
 ### 8.4 尺寸验收
@@ -699,7 +782,7 @@ Channel 前缀   #acme-support                  [保存]
 | 1440×900 | 章节导航 + 360 工作面板 + 会话主区；三模式可切；Bot 展开；项目三级；置顶区；chips 2 | 工作面板 > 480；主区 < 560；行文字重叠；chips 换行 |
 | 1024×768 | 60 图标导航 + 320 工作面板 + 主区；chips 1；项目树可展开 | 两列卡片挤成窄条；`⋯` 遮标题；时间折行 |
 | 768×1024 | 60 + 300 + 主区；Bots 视觉帧已出；项目树可展开；`⋯` 可用 | 横向滚动；项目说明挤压名字；底部被遮挡 |
-| 390×844 | 顶部栏 + 三模式 + 搜索/过滤 + 置顶 + 列表 + 底部 tab；项目 drill-in；触控 44 | 横向滚动；按钮折行；chips 换行；`⋯` 与标题重叠；底部 tab 盖住最后一行 |
+| 390×844 | 顶部栏 + 三模式 + 搜索 + 置顶 + 列表 + 底部 tab；项目 drill-in；触控 44 | 横向滚动；按钮折行；chips 换行；`⋯` 与标题重叠；底部 tab 盖住最后一行 |
 | 375×812 | 同上，间距更紧 | 同上；标题被 `⋯` 截成 1 字 |
 
 ---
@@ -710,14 +793,13 @@ Channel 前缀   #acme-support                  [保存]
 
 - 模式切换器：`tablist` + 三个 `tab`（`aria-selected`），关联 `tabpanel`；左右箭头切换，Home/End 到首尾；Enter/Space 激活。虽然内容不是独立页面，仍用 tab 语义，因为它切换的是同一面板的投影。
 - 搜索：`search` role，`aria-label="搜索{对象}"`；清除按钮 44 on mobile。
-- 过滤：`radiogroup`（全部/我的/共享给我），不是三个独立 toggle。
 - 列表：不用 ARIA `tree`（行同时是导航与菜单，tree 的键盘模型会冲突）；用 disclosure 列表：
   - Bot/Project 行：`button` + `aria-expanded` + `aria-controls`。
   - 展开区域：`role="group"` + `aria-label="客服一号 的会话"`。
   - 会话行：`button`（打开会话），`aria-current="page"` 表示当前打开；不是 `link`。
   - 行内 `⋯`：独立 `button`，`aria-label="会话操作 退款流程里客户要求换货"`；不嵌套在行 button 内（用并排容器，避免嵌套交互）。
 - 置顶区：`region` + `aria-label="置顶会话"`；header 是 `button`（折叠/展开）。
-- 焦点顺序：模式切换 → 搜索 → 过滤 → 置顶 header → 置顶行 → 列表头（不可聚焦）→ 项目/ Bot 行 → 展开区 → `⋯`。展开区的 `⋯` 在行后，不打断阅读顺序。
+- 焦点顺序：模式切换 → 搜索 → 置顶 header → 置顶行（含 drag handle）→ 列表头（不可聚焦）→ 项目/ Bot 行 → 展开区 → `⋯`。展开区的 `⋯` 在行后，不打断阅读顺序。
 - 行快捷键：`Enter` 打开；`Shift+F10` / `Menu` 菜单；`←/→` 折叠/展开（焦点在父行时）；`↑/↓` 在行间移动焦点（可选增强，不替代 Tab）。
 - 焦点环：2px `focus-line`，1px offset；不使用浏览器默认蓝。
 - 菜单：`menu` / `menuitem`；方向键循环，Esc 关闭，选择后焦点回行。
@@ -729,7 +811,7 @@ Channel 前缀   #acme-support                  [保存]
 - 会话行：`aria-label="打开会话 退款流程里客户要求换货，客服一号，14:32，项目 售后支持"`。
 - Project 行：`aria-label="售后支持，3 个 Bot，5 个会话，已展开"`。
 - 置顶按钮：`aria-pressed` + label「置顶会话 退款流程里客户要求换货」/「取消置顶会话 …」。
-- live region（polite）：模式切换「已切换到 Projects」；过滤「已筛选 共享给我，1 条会话」；chip 跳转定位结果；置顶/取消置顶；重排时焦点行位置；断线/恢复。
+- live region（polite）：模式切换「已切换到 Projects」；chip 跳转定位结果；置顶/取消置顶；拖拽/键盘排序「置顶移到第 N 条」；409「置顶顺序冲突，已刷新」；断线/恢复。
 - 不用 `aria-live` 播报每次时间变化或每次后台推送，避免噪音。
 
 ### 9.3 对比度与字号
@@ -778,10 +860,12 @@ Channel 前缀   #acme-support                  [保存]
 | Project chip | 项目标签 | 正文里可简称「项目」 |
 | Pin | 置顶 | 不叫「收藏」「固定」 |
 | Member Bot | 成员 | 项目里的 Bot；不叫「成员机器人」 |
-| Folder | 文件夹 | 不叫「目录挂载」（技术详情里才出现） |
+| Device | 设备 | 内置 SSH 连接；设备本身是顶层 Sandbox |
+| Sandbox | Sandbox | 纯配置：父地址、所有者、路径/命令白名单；不含密钥 |
+| Folder | — | 不再作为项目属性；路径只属于 Sandbox |
 | Channel prefix | Channel 前缀 | Board 面板里保留技术词，附一句解释 |
 | Archived | 已归档 | 不叫「停用」 |
-| Shared with me | 共享给我 | 沿用现有 |
+| Shared session | 共享会话 | 只出现在 Sessions；行内标「共享」 |
 | Run state | 运行中 / 排队中 / 失败 / 待确认 | 沿用 `run-state` 词表 |
 
 ### 10.2 文案表（zh）与 i18n key
@@ -804,11 +888,7 @@ Channel 前缀   #acme-support                  [保存]
 | `work.search.emptyTitle` | 没有匹配的%{object} | `%{object}` = Bot/项目/会话 |
 | `work.search.emptyBody` | 换个关键词，或清除搜索。 | |
 | `work.search.messages` | 在 Sessions 中搜索消息 | Bots/Projects 结果底部 |
-| `work.filter.label` | 筛选会话来源 | radiogroup |
-| `work.filter.all` | 全部 | 带计数 |
-| `work.filter.mine` | 我的 | |
-| `work.filter.shared` | 共享给我 | |
-| `work.filter.hiddenBots` | 已按「%{filter}」筛选，隐藏 %{count} 个 Bot | Bots 底部 |
+| `work.shared.badge` | 共享 | 只出现在 Sessions |
 | `work.sort.bots` | 按你最近发言 | 常驻小字 |
 | `work.sort.sessions` | 按最近更新 | 常驻小字 |
 | `work.list.bots` | Bots | 列表头 |
@@ -837,7 +917,7 @@ Channel 前缀   #acme-support                  [保存]
 | `work.empty.bots.sharedTitle` | 没有共享给你的会话 | |
 | `work.empty.bots.sharedBody` | 别人把会话分享给你后，会出现在这里。 | |
 | `work.empty.projects.title` | 还没有项目 | |
-| `work.empty.projects.body` | 项目把一个目标下的 Bot、会话和文件夹放在一起。 | |
+| `work.empty.projects.body` | 项目把一个目标下的 Bot、会话和 Sandbox 放在一起。 | |
 | `work.empty.projectMembers.title` | 这个项目还没有成员 | |
 | `work.empty.projectMembers.body` | 先添加 Bot，或把已有会话关联进来。 | |
 | `work.empty.sessions.title` | 还没有会话 | |
@@ -869,9 +949,11 @@ Channel 前缀   #acme-support                  [保存]
 | `work.menu.bot.newSession` | 新建会话 | Bot |
 | `work.menu.bot.open` | 打开 Bot 详情 | |
 | `work.menu.bot.copy` | 复制 Bot 名称 | |
+| `work.menu.bot.sandboxes` | Sandbox 授权… | |
+| `work.menu.session.sandboxes` | Bash Sandbox… | |
 | `work.menu.project.newSession` | 新建会话… | Project |
 | `work.menu.project.members` | 管理成员 | |
-| `work.menu.project.folders` | 管理文件夹 | |
+| `work.menu.project.sandboxes` | 管理 Sandbox | |
 | `work.menu.project.settings` | 项目设置… | |
 | `work.menu.project.archive` | 归档项目 | |
 | `work.menu.project.delete` | 删除项目 | 危险 |
@@ -884,7 +966,7 @@ Channel 前缀   #acme-support                  [保存]
 | `work.confirm.deleteSession.body` | 对话记录会从这台部署移除，无法恢复。 | |
 | `work.confirm.deleteSession.action` | 删除会话 | 危险 |
 | `work.confirm.deleteProject.title` | 删除这个项目？ | |
-| `work.confirm.deleteProject.body` | 只移除项目分组、成员与文件夹关联；会话、Bot 和 Board 都不会被删除。 | |
+| `work.confirm.deleteProject.body` | 只移除项目分组、成员与 Sandbox 关联；会话、Bot 和 Board 都不会被删除。 | |
 | `work.confirm.deleteProject.action` | 删除项目 | 危险 |
 | `work.confirm.removeMember.title` | 把 %{bot} 移出项目？ | |
 | `work.confirm.removeMember.body` | 它已有的会话仍留在项目里；新的会话只有在会话菜单里显式「关联到项目」时才会加入。 | |
@@ -895,30 +977,31 @@ Channel 前缀   #acme-support                  [保存]
 | `work.project.create.namePlaceholder` | 例如：售后支持 | |
 | `work.project.create.desc` | 一句话说明 | |
 | `work.project.create.descPlaceholder` | 这个项目在做什么、边界是什么 | |
-| `work.project.create.logo` | Logo | |
-| `work.project.create.regenerate` | 换一个样式 | |
-| `work.project.create.upload` | 上传图片 | |
-| `work.project.create.removeImage` | 移除图片 | |
+| `work.project.create.logo` | Logo | 复合控件 |
+| `work.project.create.logoText` | 文字 / emoji | 最多 8 字，自动换行 |
+| `work.project.create.logoSize` | 字号 | 小/中/大 |
+| `work.project.create.logoPattern` | 图案 | 无/网格/圆点/斜纹 |
+| `work.project.create.logoGradient` | 渐变 | 起止色 + 角度 |
+| `work.project.create.upload` | 上传图片 | 可选品牌图 |
 | `work.project.create.members` | 成员 Bots | |
 | `work.project.create.addBot` | 添加 Bot | |
 | `work.project.create.membersNote` | 成员可以先于会话加入；移除成员不删除已有会话，也不会自动关联新会话。 | |
-| `work.project.create.folders` | 文件夹 | |
-| `work.project.create.addFolder` | 添加文件夹 | |
-| `work.project.create.folderPath` | /srv/keel/workspaces/acme/support | |
-| `work.project.create.folderNote` | 项目内所有成员 Bot 共享这一个挂载；v1 登记已有目录，不由 Keel 托管创建。 | |
+| `work.project.create.sandboxes` | Sandbox | |
+| `work.project.create.addSandbox` | 添加 Sandbox | |
+| `work.project.create.sandboxNote` | Project 只把 Sandbox 授权给成员 Bot；不拥有目录、不保存密钥。 | |
+| `work.project.create.sandboxError` | 这个 Sandbox 当前不可用：设备离线或授权不足。 | |
 | `work.project.create.submit` | 创建项目 | |
 | `work.project.create.created` | 项目已创建 | |
 | `work.project.create.createdLinked` | 项目已创建，会话已加入 | |
 | `work.project.settings.title` | 项目设置 | |
 | `work.project.settings.basic` | 基本 | |
 | `work.project.settings.members` | 成员 | |
-| `work.project.settings.folders` | 文件夹 | |
+| `work.project.settings.sandboxes` | Sandbox | |
 | `work.project.settings.board` | Board | |
-| `work.project.folders.emptyTitle` | 还没有关联文件夹 | |
-| `work.project.folders.emptyBody` | 项目可以先不挂目录；需要共享文件时再添加。 | |
-| `work.project.folders.removeToast` | 已移除文件夹 · 撤销 | |
-| `work.project.folders.removeNote` | 移除后，新的运行不再挂载；正在运行的会话保留当前挂载，直到结束。 | |
-| `work.project.folders.sharedNote` | 所有成员 Bot 看到同一个目录；权限在项目层。 | |
+| `work.project.sandboxes.emptyTitle` | 还没有关联 Sandbox | |
+| `work.project.sandboxes.emptyBody` | 项目只是 Sandbox 的授权组；需要时再添加。 | |
+| `work.project.sandboxes.removeToast` | 已撤销项目授权 · 不删除 Sandbox | |
+| `work.project.sandboxes.note` | 项目授权组只影响成员 Bot；Sandbox 仍属于设备。 | |
 | `work.project.board.title` | 项目 Board | |
 | `work.project.board.badge` | 二阶段 | |
 | `work.project.board.note` | Board 不属于项目。项目只记录 channel 前缀；Board 仍由 keel-board 管理，可独立归档、拆分。 | |
@@ -947,89 +1030,58 @@ Channel 前缀   #acme-support                  [保存]
 | `shell.chapter.workspace` | 工作 | 替换「工作区」 |
 | `settings.backToWorkspace` | 返回工作 | 替换「返回工作区」 |
 
+| `work.device.title` | 设备与 Sandbox | 章节 05 |
+| `work.device.tab.devices` | 设备 | |
+| `work.device.tab.sandboxes` | Sandbox | |
+| `work.device.add` | 添加设备 | |
+| `work.device.probe` | 探测 | |
+| `work.device.probeOk` | 探测通过 | |
+| `work.device.probeFailed` | 连不上这台设备。检查地址、网络与设备管理里的密钥。 | |
+| `work.device.note` | 设备本身就是一个 Sandbox。密钥只在设备管理，Sandbox 不含密钥。 | |
+| `work.device.removeBlocked` | 先删除或迁移它的 Sandbox | |
+| `work.sandbox.create` | 新建 Sandbox | |
+| `work.sandbox.parent` | 父 Sandbox | |
+| `work.sandbox.owner` | 所有者 Bot | |
+| `work.sandbox.paths` | 允许路径 / 禁止路径 | |
+| `work.sandbox.commands` | 允许命令 / 禁止命令 | |
+| `work.sandbox.grant` | 授权 | |
+| `work.sandbox.granted` | 已授权 · %{bot} | |
+| `work.sandbox.note` | 一个 Sandbox 只关联一个设备；父链必须无环，顶层父级是设备。 | |
+| `work.sandbox.notAuthorized` | 不在 Bot 有效授权内 | |
+| `work.sandbox.inUse` | 有子级或会话在用，不能删除 | |
+| `work.pin.drag` | 拖动排序 | |
+| `work.pin.dragHint` | 空格拿起，上下键移动，回车放下 | |
+| `work.pin.conflict` | 置顶顺序已被另一台设备更新；已刷新为最新顺序。 | |
+| `work.logo.composite` | 文字 / emoji · 字号 · 图案 · 渐变 | 复合 Logo |
+| `work.device.schema` | `keel device list\|add\|remove\|probe` | CLI |
+| `work.sandbox.schema` | `keel sandbox list\|create\|update\|delete\|grant` | CLI |
+| `work.assoc.project` | 项目 Sandbox 授权组 | |
+| `work.assoc.bot` | Bot 额外 Sandbox | |
+| `work.assoc.session` | Bash Sandbox | |
+
 **文案纪律**：不用「智能」「一键」「秒级」「赋能」；不写内部 id、`project_id`、fixture；错误说清「发生了什么 / 缺什么 / 找谁 / 下一步」。
 
 ---
 
-## 11. 六项决策变体
+## 11. 已确认决策与落地
 
-> 推荐默认已写进正文。以下每项给出 Owner 选备选时**确切改什么**；不改 IA 骨架，只改布局/控件/文案/数据面。
+> #195 Owner 回复（2026-12-11T12:21:05Z）已拍板；不再保留推荐/备选变体。以下写清每项决定与设计落地。
 
-### 11.1 Bots 排序
-
-| | 推荐：Owner 最近发言 | 备选：最近新建会话 |
-|---|---|---|
-| 数据 | `last_user_message_at` | `sessions.max(created_at)` per bot |
-| 行时间 | Owner 最近发言时间 | 最近新建会话时间 |
-| 排序说明 | `按你最近发言` | `按最近新建` |
-| 实时触发 | Owner 发消息推进；Bot 回复不动 | 新建会话推进；发消息不动 |
-| 设计变化 | 无（正文） | 列表头小字、行时间、重排 demo 的触发事件；空 Bot 仍不出现 |
-
-**代价**：备选让「新建但没说话」的会话把 Bot 顶到最前，可能不是用户想找的；推荐更贴近「我和谁在聊」。
-
-### 11.2 Project ↔ Bot 成员
-
-| | 推荐：显式成员 | 备选：从会话派生 |
-|---|---|---|
-| 数据 | `project_members(project_id, bot_id)` | 无成员表；按项目会话的 `bot_id` 聚合 |
-| 创建 Sheet | 「成员 Bots」多选；可先加成员后建会话 | 无成员选择；创建后只能通过关联会话带入 Bot |
-| 项目树 | 成员行可无会话（「还没有会话」）；项目可 0 会话 | 只显示有项目会话的 Bot；0 会话项目只显示空态 |
-| 移除动作 | 「移出项目」+ 确认；历史成员区 | 无「移出」；只能移除会话关联 |
-| 文件夹权限 | 按成员授予（后续） | 只能按项目会话推断，权限模型更弱 |
-| 设计变化 | 正文 | 删除创建 Sheet 成员段；删除 Project-Bot 菜单「移出项目」；删除历史成员区；空态改为「项目里还没有会话」 |
-
-**代价**：派生模型简单，但无法先组队、无法给「还没有会话」的 Bot 配文件夹；推荐显式。
-
-### 11.3 Project 文件夹
-
-| | 推荐：登记宿主目录 + 项目内共享挂载 | 备选：Keel 托管创建 |
-|---|---|---|
-| 字段 | 绝对路径 + 只读/读写 | 名称 + Keel 生成目录 + 配额 |
-| 主按钮 | 添加文件夹 | 新建文件夹 |
-| 说明 | 「v1 登记已有目录，不由 Keel 托管创建。」 | 「Keel 会在部署数据目录下创建并挂载；删除项目不自动删除目录。」 |
-| 错误 | 目录不存在/无权限 | 配额不足/名称冲突/创建失败 |
-| 备份/清理 | 宿主负责 | Keel 负责（需要新设计） |
-| 设计变化 | 正文 | 文件夹 Sheet 字段、错误、空态、项目设置说明；创建 Sheet 的文件夹段同改 |
-
-**代价**：托管更「开箱即用」，但把存储生命周期、备份、配额、迁移都拉进本 change；推荐登记。
-
-### 11.4 Pin 范围与排序
-
-| | 推荐：账号级 + pinned_at 倒序 | 备选 A：租户全局 | 备选 B：手动排序 |
+| # | 决策 | Owner 结论 | 设计落地 |
 |---|---|---|---|
-| 数据 | `owner_account_id` | 租户级一行/多账号可见 | 增加 `sort_key` |
-| 置顶区 header | `置顶 · 2` | `团队置顶 · 2`；行显示「李娜 置顶」 | `置顶 · 2` + `排序` 按钮 |
-| 菜单项 | 置顶/取消置顶 | 置顶（团队可见）/取消 | 置顶/取消 + 拖动排序 |
-| 行交互 | 无 | 不能取消别人的 pin；只能取消自己的 | 行前 drag handle；390 长按；`恢复按置顶时间` |
-| 冲突 | 无 | 两人同时 pin 同一 session：一行，显示最近 pin 人 | 两人同时排序：按 `sort_key`，冲突提示「列表已被更新」 |
-| 设计变化 | 正文 | header、行 meta、菜单文案、空态「团队还没有置顶」 | 置顶区进入排序模式；焦点/键盘上移下移（`Alt+↑/↓`）；不做拖拽也能键盘排序 |
+| 1 | Bots 排序键 | Owner 最近一次主动消息（`last_user_message_at`） | 列表头「按你最近发言」；行时间同键；Bot 回复不改变 L1；无变体 |
+| 2 | Project ↔ Bot 成员 | 显式成员，零会话成员允许 | 成员段 + 零会话「还没有会话」；移除成员保留会话；不从会话派生 |
+| 3 | Sandbox | 正交于 Project/Bot/Session；设备本身是 Sandbox；一个 Sandbox 一个设备；纯配置（父地址/所有者/白名单，不含密钥）；Project 是授权组，Bot 可额外，Session 只选 Bash 可用集合；CLI 先验收 | 设备/Sandbox 管理 Sheet；项目 Sandbox tab；Bot/Session 面板；§5.5/§5.6 数据模型与 CLI |
+| 4 | Pin | 账号级 + 拖拽排序；键盘可操作；冲突处理 | `sort_key` + `sort_version`；grip + Space/↑↓/Enter/Esc；409 刷新；§3.6 |
+| 5 | Logo | 通用复合控件：前景文字/emoji 自动换行、字号、背景图案、可调渐变/颜色 | `logoPick` 5 组控件；项目行/chip 同步；NSH 渐变+图案+文本；§5.1 |
+| 6 | 分类取代过滤 | 移除全部/我的/共享给我；共享会话只进 Sessions | Bots/Projects 排除 `shared`；Sessions 标「共享」；§2.5 |
 
-**代价**：租户级会让置顶变成团队公告，误触影响他人；手动排序增加状态与冲突。推荐账号级 + 时间序。
-
-### 11.5 Project Logo
-
-| | 推荐：生成式（颜色+形状）+ 上传 | 备选：只生成 / 只上传 |
-|---|---|---|
-| 创建 Sheet | 预览 + 换一个样式 + 6 色 + 3 形状 + 上传 | 只生成：无上传；只上传：无生成控件 |
-| 无图回退 | initials + neutral | 同上 |
-| 设计变化 | 正文 | 只生成：删除上传/移除图片与错误；只上传：删除生成控件，空 Logo 显示上传占位 |
-| 代价 | 生成式给默认身份，上传给真实品牌；两套都要存储/校验 | 少一套控件，但项目容易长得一样或强制用户找图 |
-
-**判断**：推荐两套都留；生成器只做「颜色 + 形状 + 首字」，不做可调渐变/图案，避免 AI 味。
-
-### 11.6 全部 / 我的 / 共享给我
-
-| | 推荐：每模式过滤条（Bots/Sessions） | 备选：分类取代过滤 |
-|---|---|---|
-| Bots | 全部/我的/共享给我；过滤会话，Bot 0 条则隐藏 | 只显示「我的」会话的 Bot；共享会话不在 Bots 出现 |
-| Sessions | 过滤条 + 平铺全部 | 分两段：「我的」与「共享给我」；或只保留「共享给我」入口 |
-| Projects | 隐藏 | 不变 |
-| 计数 | 三档计数 | 无过滤条；分段标题带计数 |
-| 设计变化 | 正文 | 删除过滤行；Bots 顶部说明「只显示你发起的会话」；Sessions 增加分段；共享会话的可发现性下降，需要在 Sessions 给显式区块 |
-
-**代价**：分类取代会让「共享给我」从工作主路径降级，用户可能找不到别人分享的会话；推荐保留过滤条，Projects 不显示。
-
----
+**正交模型的落地秩序**
+1. Device 是 SSH 连接目标；设备本身是顶层 Sandbox（`device://…`），OwnerBot 有当前设备完整能力。
+2. Sandbox 由 OwnerBot 从父级切出：路径/命令白名单 + 黑名单；有 `parent_address` 与所有者 Bot；不含密钥。
+3. Project 关联 Sandbox 是授权组；Bot 可收项目外额外 Sandbox；Session 只选择 Bash 可用集合；三者独立表。
+4. 权限决定读/写/删；删除默认不随授权给出；父链无环、跨设备拒绝、顶层父级必须是设备。
+5. CLI 先跑通 §5.6 的验收故事，再落 UI；UI 的每个对象都能在 CLI 独立操作。
 
 ## 12. 验收映射（OpenSpec scenarios）
 
@@ -1045,6 +1097,12 @@ Channel 前缀   #acme-support                  [保存]
 | **project menu differs from session menu** | §4 矩阵：不同 items/权限/确认 | 打开两个菜单，items 不重叠（除通用打开） |
 | **board survives project archive** | §5.4：Board 不在项目实体里；归档只影响项目行 | 归档项目后，Board 仍按 channel 路径可打开 |
 | **reorder on push** | §7.2：LayoutAnimation 180ms；按 id 合并；不重建行 | 推送新消息后顺序变化且有动画；DOM/视图节点不整表重建 |
+| **shared sessions only in Sessions** | §2.5/§3.3：Bots/Projects 投影排除 `shared`；Sessions 平铺包含并标「共享」 | Bots 无 s9；Sessions 有 s9 + 共享 Badge；计数一致 |
+| **pin drag/keyboard order + 409** | §3.6：`sort_key` + `sort_version`；grip 拖拽；Space/↑↓/Enter；409 刷新 | 拖拽/键盘后顺序变化；模拟冲突刷新且 toast；不覆盖他人 |
+| **composite logo** | §5.1：文字/emoji、字号、图案、渐变、形状；项目行/chip 同步 | 修改 5 组控件后保存，项目行和 chip 的文本/背景更新 |
+| **sandbox one device / acyclic / root device** | §5.5/§5.6：`device_id` 单值；父链环检测；顶层父级设备 | CLI 跨设备/环/顶层非设备分别返回稳定错误码 |
+| **project/bot/session associations independent** | §5.3/§5.5：三张独立表；有效授权并集；Session 子集 | 项目移除不删 Sandbox；Bot 额外授权保留；Session 超集拒绝 |
+| **device/sandbox CLI acceptance** | §5.6 验收故事 1–7 | 命令按序执行，状态与错误码符合表；状态落库可复查 |
 
 **补充验收**（不属于 OpenSpec，但设计板必须成立）：
 - 1440/1024/768/390 无横向滚动、无文字重叠、chips 不换行；768 Bots 帧已落板（rail 60 + 面板 300 + 会话 408）。
@@ -1062,12 +1120,12 @@ Channel 前缀   #acme-support                  [保存]
 | 共享元素能力未证实 | Pin 动画只能用回退 | NSH 0.9 能力勘察：measure/overlay/clone/animateTo；先落 LayoutAnimation 回退 |
 | 工作区级实时流未实现 | 重排/新会话提示无数据源 | 数据面：`work` SSE 或等价事件；契约先定 `session.updated/created`、`pin.changed`、`project.changed` |
 | `SessionSummary` 无 bot 摘要/chips | 三模式无法渲染 | 服务端投影补 `bot` 摘要、`lastUserMessageAt`、chips；前端不 N+1 |
-| Project Logo 上传存储/裁剪未设计 | 上传只能存在于设计板 | 单独 API/存储设计；限制 MIME/大小；失败回退 |
+| Project Logo 上传存储/裁剪未设计 | 上传只能存在于设计板；复合控件本身不依赖图片 | 单独 API/存储设计；限制 MIME/大小；失败回退 |
 | per-bot Board grant 未设计 | Board 面板只能「去授权」 | 二阶段单独设计 grant/订阅层 |
-| 文件夹托管变体未展开 | 若 Owner 选托管，需要配额/备份/清理 | 单独存储设计；本 change 不做 |
+| SSH 连接/密钥托管未实现 | 设备管理面只有设计样例与 CLI 语义 | 运行时切片：SSH client、known_hosts、探测与错误映射 |
+| Sandbox 策略执行未实现 | 路径/命令白名单只有配置与 CLI 校验 | 运行时在 Bash 执行层接策略；本 change 先冻结模型 |
 | 1024 / 768 未做全量视觉帧 | 已补 768 Bots；768 Projects/Sessions 与 1024 全宽仍只有规范表，长文案截断可能过度 | L5 补 1024×768 与 768 Projects/Sessions 帧；必要时 1024 隐藏头衔第二行 |
 | 全局搜索 | Bots/Projects 只本地搜，消息只在 Sessions | 若 Owner 要全局，做命令面板，不塞进工作面板 |
-| Pin 手动排序 | v1 无拖拽 | 若 Owner 选，补键盘排序与冲突处理 |
 | TUI 原型 | 只有规格，无终端截图 | L5 前补 TUI golden |
 | 浅色主题 | 锁定深色 | 不在本 change |
 
@@ -1082,10 +1140,11 @@ Channel 前缀   #acme-support                  [保存]
   - Density：**balanced-dense**。行 52–68；一屏 8–10 条会话；不牺牲可扫性换密度。
   - Weight：**medium**。标题 500/600；正文 400；深色底不用细体。
   - Seriousness：**serious**。动效只做状态与空间连续性；不做装饰。
-- **结构**：章节导航 + 工作面板 + 会话主区；工作面板内部靠「模式切换 + 搜索/过滤 + 置顶 + 树/平铺」四段，不铺卡片。
+- **结构**：章节导航 + 工作面板 + 会话主区；工作面板内部靠「模式切换 + 搜索 + 置顶 + 树/平铺」四段，不铺卡片；05 设备打开设备与 Sandbox 管理。
 - **组件来源**：shadcn 官方件经 `web/src/ui/kit/` 收编；行用 `View` + `Text` + `Badge` + `DropdownMenu`/`ContextMenu`；菜单/Sheet/Dialog 不手写仿制；图标 lucide 单色 1.8pt。
-- **禁止**：渐变、发光、玻璃叠玻璃、彩色图标、紫色 AI 味、卡片套卡片、行内投影、假数据、假 chrome。
-- **记忆点**：置顶区是唯一「跨模式常驻」的层；项目 Logo + 三级缩进让 Projects 一眼不同于 Bots/Sessions；chips 是会话与项目的唯一横向连接。
+- **禁止**：UI 表面渐变、发光、玻璃叠玻璃、彩色图标、紫色 AI 味、卡片套卡片、行内投影、假数据、假 chrome。
+- **例外**：Project Logo 复合控件的背景渐变/图案是唯一允许的渐变；它只存在于 40–64px Logo 内部，不扩散到行/面板。
+- **记忆点**：置顶区是唯一「跨模式常驻」的层；项目 Logo + 三级缩进让 Projects 一眼不同于 Bots/Sessions；chips 是会话与项目的唯一横向连接；Sandbox 树用设备 → 父子地址表达正交关系。
 
 ---
 
@@ -1097,9 +1156,14 @@ Channel 前缀   #acme-support                  [保存]
 - [ ] 每条 Session 行是否有标题、预览、时间、chips、状态（有则显示）？
 - [ ] chips 是否永不换行，1440/1024/768/390 分别 2/1/1/1 + `+N`？
 - [ ] 置顶是否三模式出现；Sessions 排除；Bots/Projects 原位保留；空态与搜索规则是否成立？
+- [ ] Pin 是否账号级 + 拖拽/键盘排序；409 是否刷新而不覆盖？
+- [ ] Device/Sandbox 是否一设备一 Sandbox、父链无环、顶层父级是设备、不含密钥？
+- [ ] Project/Bot/Session 的 Sandbox 关联是否三张独立表；Session 是否只取有效授权子集？
+- [ ] CLI 是否跑通 §5.6 的 7 个验收故事与稳定错误码？
+- [ ] 共享会话是否只出现在 Sessions，Bots/Projects 是否无过滤条？
 - [ ] 每一级菜单是否独立；右键/`⋯`/`Shift+F10` 是否同一套？
 - [ ] 删除会话/删除项目/移出成员是否有确认；归档/移除会话是否有 undo？
-- [ ] Project 创建是否 1 屏完成；Logo/成员/文件夹是否都有空态与错误？
+- [ ] Project 创建是否 1 屏完成；复合 Logo/成员/Sandbox 是否都有空态与错误？
 - [ ] Board 面板是否明确「不是行」「需要 per-bot grant」「归档项目不影响 Board」？
 - [ ] 五态 + 断线是否每个列表都有；部分失败是否只坏一块？
 - [ ] 390 是否所有触控 ≥44；是否无横向滚动；项目是否 drill-in？

@@ -226,6 +226,14 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
 .list-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:999px}
 
 .pin-zone{margin:2px 0 6px;border-bottom:1px solid var(--line-soft);padding-bottom:6px}
+.pin-zone .row.session-row{position:relative}
+.pin-zone .row-hit{padding-right:72px}
+.pin-grip{position:absolute;right:40px;top:50%;transform:translateY(-50%);width:22px;height:26px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;color:var(--dim);cursor:grab;z-index:2;font-size:12px;letter-spacing:-1px;touch-action:none}
+.pin-grip:hover{background:var(--hover);color:#e8e8e8}
+.pin-grip.grabbed{background:var(--info-tint);color:#cfe6ff;cursor:grabbing}
+.pin-zone .row.dragging{opacity:.45}
+.pin-zone .row.drop-before{box-shadow:inset 0 2px 0 var(--info)}
+.pin-zone .row.drop-after{box-shadow:inset 0 -2px 0 var(--info)}
 .pin-zone .row.selected{box-shadow:none;background:rgba(255,255,255,.07)}
 .pin-head{display:flex;align-items:center;gap:6px;height:28px;color:var(--muted-fg);font-size:12px}
 .pin-head .icon{color:var(--dim)}
@@ -306,6 +314,19 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
 .logo-red{background:rgba(255,92,92,.12);color:#ffb3b3}
 .logo-teal{background:rgba(45,180,170,.15);color:#a6e6df}
 .logo-neutral{background:rgba(255,255,255,.07);color:#d4d4d4}
+.project-logo,.m-project-logo,.logo-preview,.cl{position:relative;overflow:hidden}
+.project-logo .logo-pattern,.m-project-logo .logo-pattern,.logo-preview .logo-pattern{position:absolute;inset:0;pointer-events:none;opacity:.32;border-radius:inherit}
+.logo-pattern.pattern-none{display:none}
+.logo-pattern.pattern-grid{background-image:linear-gradient(rgba(255,255,255,.5) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.5) 1px,transparent 1px);background-size:8px 8px}
+.logo-pattern.pattern-dots{background-image:radial-gradient(rgba(255,255,255,.7) 1px,transparent 1.4px);background-size:7px 7px}
+.logo-pattern.pattern-diagonal{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.55) 0 1px,transparent 1px 8px)}
+.logo-text{position:relative;z-index:1;display:block;max-width:88%;text-align:center;white-space:pre-line;word-break:break-all;line-height:.95;font-weight:650;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.28);font-size:calc(16px * var(--logo-scale,1))}
+.project-logo.sm .logo-text{font-size:calc(14px * var(--logo-scale,1))}
+.project-logo.lg .logo-text{font-size:calc(22px * var(--logo-scale,1))}
+.logo-preview .logo-text{font-size:calc(24px * var(--logo-scale,1))}
+.m-project-logo .logo-text{font-size:calc(16px * var(--logo-scale,1))}
+.cl .logo-pattern{display:none}
+.cl{color:#fff;font-weight:650}
 .project-row .row-title{font-size:14px}
 .project-row .row-sub{font-size:12px}
 .project-row .row-meta{font-size:11.5px}
@@ -430,6 +451,62 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
 .shape-btn.on{border-color:rgba(255,255,255,.36);background:var(--selected);color:#fff}
 .shape-btn i{width:12px;height:12px;background:currentColor;opacity:.8}
 .shape-btn i.r{border-radius:3px}.shape-btn i.c{border-radius:999px}.shape-btn i.s{border-radius:1px}
+.logo-text-inp{height:28px;width:110px;padding:0 7px;font-size:12px}
+.color-inp{width:26px;height:22px;padding:0;border:1px solid var(--line);border-radius:4px;background:none}
+.angle-inp{width:76px;accent-color:var(--link)}
+.chip-btns{display:flex;gap:3px;flex-wrap:wrap}
+.chip-btn{height:22px;padding:0 6px;border:1px solid var(--line);border-radius:4px;color:var(--dim);font-size:11px;white-space:nowrap}
+.chip-btn.on{border-color:rgba(255,255,255,.34);background:var(--selected);color:#fff}
+.grad-dots{display:flex;gap:4px}
+.grad-dot{width:18px;height:18px;border-radius:50%;border:1px solid rgba(255,255,255,.18);padding:0}
+.grad-dot.on{box-shadow:0 0 0 2px rgba(255,255,255,.28)}
+.status-dot{width:7px;height:7px;border-radius:50%;background:var(--dim);display:inline-block;flex:none}
+.status-dot.online{background:var(--success);box-shadow:0 0 0 3px rgba(70,191,114,.12)}
+.status-dot.offline{background:var(--danger)}
+.status-dot.probing{background:var(--warning)}
+.device-row{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--line-soft);font-size:12px}
+.device-row:last-child{border-bottom:0}
+.device-row .name{font-size:12.5px;font-weight:500;color:#e4e4e4;white-space:nowrap}
+.device-row .addr{font:11px var(--mono);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.device-row .meta{font-size:11px;color:var(--dim);white-space:nowrap}
+.device-row .actions{margin-left:auto;display:flex;gap:4px;flex:none}
+.device-state{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--dim);white-space:nowrap}
+.sandbox-tree{display:flex;flex-direction:column;gap:2px}
+.sandbox-group{border-bottom:1px solid var(--line-soft);padding:4px 0 8px}
+.sandbox-group:last-child{border-bottom:0}
+.sandbox-group-head{display:flex;align-items:center;gap:6px;height:26px;font-size:11.5px;color:var(--dim)}
+.sandbox-group-head .addr{font:10.5px var(--mono);color:#aaa}
+.sandbox-row{display:flex;align-items:flex-start;gap:8px;padding:7px 6px 7px calc(6px + var(--depth,0px));border-radius:6px;font-size:12px}
+.sandbox-row:hover{background:rgba(255,255,255,.035)}
+.sandbox-row .sbox-icon{width:18px;height:18px;border-radius:4px;background:rgba(255,255,255,.06);display:inline-flex;align-items:center;justify-content:center;color:var(--dim);flex:none;margin-top:1px}
+.sandbox-row .sbox-main{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+.sandbox-row .sbox-name{font-size:12px;color:#e1e1e1;font-weight:500;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sandbox-row .sbox-addr{font:10.5px var(--mono);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sandbox-row .sbox-meta{font-size:10.5px;color:var(--dim);display:flex;gap:6px;flex-wrap:wrap}
+.sandbox-row .actions{display:flex;gap:4px;flex:none;margin-top:1px}
+.policy-chip{display:inline-flex;align-items:center;height:17px;padding:0 4px;border:1px solid var(--line-soft);border-radius:3px;font-size:10px;color:#b9b9b9;background:rgba(255,255,255,.03);white-space:nowrap}
+.policy-chip.warn{color:#ffc08a;border-color:rgba(255,138,48,.22)}
+.access-pill{display:inline-flex;align-items:center;height:18px;padding:0 5px;border:1px solid var(--line-soft);border-radius:4px;font:10.5px var(--mono);color:#cfcfcf;white-space:nowrap}
+.assoc-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line-soft);font-size:12px}
+.assoc-row:last-child{border-bottom:0}
+.assoc-row .assoc-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.assoc-row .assoc-name{color:#e4e4e4;font-weight:500}
+.assoc-row .assoc-addr{font:10.5px var(--mono);color:var(--dim)}
+.assoc-row .assoc-src{font-size:10.5px;color:var(--dim)}
+.assoc-row .assoc-actions{display:flex;gap:4px;flex:none}
+.picker-list{display:flex;flex-direction:column;gap:4px;max-height:260px;overflow-y:auto;border:1px solid var(--line-soft);border-radius:8px;padding:4px}
+.picker-row{display:flex;align-items:center;gap:8px;min-height:38px;padding:4px 8px;border-radius:6px;font-size:12px}
+.picker-row:hover{background:rgba(255,255,255,.04)}
+.picker-row .pr-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.picker-row .pr-name{color:#e2e2e2}
+.picker-row .pr-addr{font:10.5px var(--mono);color:var(--dim)}
+.check{width:16px;height:16px;border:1px solid var(--line);border-radius:4px;display:inline-flex;align-items:center;justify-content:center;flex:none;color:transparent;font-size:10px}
+.check.on{background:var(--info-tint);border-color:rgba(64,153,255,.45);color:#cfe6ff}
+.mono{font-family:var(--mono)}
+.cli-block{border:1px solid var(--line);border-radius:8px;background:#101012;padding:10px 12px;font:11px/1.7 var(--mono);color:#c9c9c9;white-space:pre-wrap;overflow-x:auto}
+.cli-block b{color:#f0f0f0;font-weight:600}
+.cli-block .ok{color:#9fdfb6}
+.cli-block .err{color:#ffb0b0}
 .selected-chips{display:flex;flex-wrap:wrap;gap:4px;min-height:26px;align-items:center}
 .sel-chip{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 6px;border:1px solid var(--line-soft);border-radius:5px;background:rgba(255,255,255,.04);font-size:12px;color:#d6d6d6}
 .sel-chip .avatar{width:18px;height:18px;font-size:8px}
@@ -930,6 +1007,9 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></symbol>
   <symbol id="i-folder-plus" viewBox="0 0 24 24"><path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
   <symbol id="i-panel" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></symbol>
   <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
   <symbol id="i-command" viewBox="0 0 24 24"><path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/></symbol>
 </svg>
@@ -968,8 +1048,9 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
   <a href="#menus"><b>04</b>菜单矩阵</a>
   <a href="#states"><b>05</b>五态</a>
   <a href="#motion"><b>06</b>动效</a>
-  <a href="#variants"><b>07</b>决策变体</a>
-  <a href="#spec"><b>08</b>规范</a>
+  <a href="#variants"><b>07</b>决策</a>
+  <a href="#device-model"><b>08</b>设备与 Sandbox</a>
+  <a href="#spec"><b>09</b>规范</a>
 </nav>
 <main class="doc" id="top">
 
@@ -984,7 +1065,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
 <section id="stage" class="section" aria-label="1440 三模式">
   <div class="section-head">
     <h2><span class="num">01</span>1440 · 三模式工作面板</h2>
-    <p class="lede">章节导航 208 + 工作面板 360 + 会话主区 872。用下面的模式按钮切换 Bots / Projects / Sessions；板面里的模式切换器、展开、<code>⋯</code>、右键、项目 chip 与置顶也都可操作。项目创建、文件夹管理、Project Board 通过浮层按钮打开。</p>
+    <p class="lede">章节导航 208 + 工作面板 360 + 会话主区 872。用下面的模式按钮切换 Bots / Projects / Sessions；板面里的模式切换器、展开、<code>⋯</code>、右键、项目 chip 与置顶也都可操作。设备/Sandbox、项目创建、Project Board 通过浮层按钮打开。</p>
   </div>
   <div class="stage-bar" aria-label="板书演示控制">
     <div class="control-group">
@@ -1011,7 +1092,9 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       <div class="seg" data-control="stage-overlay">
         <button data-stage-overlay="none" class="active">无</button>
         <button data-stage-overlay="create">新建项目</button>
-        <button data-stage-overlay="folders">文件夹</button>
+        <button data-stage-overlay="devices">设备</button>
+        <button data-stage-overlay="sandboxes">Sandbox</button>
+        <button data-stage-overlay="folders">项目 Sandbox</button>
         <button data-stage-overlay="boards">Project Board</button>
       </div>
     </div>
@@ -1021,7 +1104,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
         <button data-create-variant="normal" class="active">正常</button>
         <button data-create-variant="empty-name">空名称</button>
         <button data-create-variant="upload-error">上传错误</button>
-        <button data-create-variant="folder-error">路径错误</button>
+        <button data-create-variant="sandbox-error">Sandbox 错误</button>
         <button data-create-variant="loading">提交中</button>
         <button data-create-variant="failure">提交失败</button>
       </div>
@@ -1047,6 +1130,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
         <button data-demo="bot-reply">Bot 回复（不跳）</button>
         <button data-demo="pin">置顶下一条</button>
         <button data-demo="unpin">取消一条置顶</button>
+        <button data-demo="pin-conflict">模拟置顶冲突</button>
         <button data-demo="reset">重置</button>
       </div>
     </div>
@@ -1072,7 +1156,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     <p class="lede">768–1023 的降阶：章节导航收为 60 图标带，工作面板 300，会话主区 408；chips 收为 1 + N，时间常显，行高不放宽。这里只补 Bots 帧验证 768 断点；Projects / Sessions 的 768 与 1024 全宽仍是规范表，L5 补全。</p>
   </div>
   <div class="tablet-wrap"><div id="tablet-screen" class="t-app" role="region" aria-label="768 工作 Bots 设计样例"></div></div>
-  <div class="caption"><div><b>设计样例</b> · 768 × 1024 指针优先平板带；rail 60 + 工作面板 300 + 会话主区 408。Bots 展开、Pin 区、chips 1 + N 与 1440 同源。tabs/filters/kebab/icon/send 已抬到 44；chips 保持 20px 指针尺寸，390 的 chips 为 44 热区。</div><div class="right">768 × 1024 · pointer-first</div></div>
+  <div class="caption"><div><b>设计样例</b> · 768 × 1024 指针优先平板带；rail 60 + 工作面板 300 + 会话主区 408。Bots 展开、Pin 区、chips 1 + N 与 1440 同源。tabs/search/kebab/icon/send 已抬到 44；chips 保持 20px 指针尺寸，390 的 chips 为 44 热区。</div><div class="right">768 × 1024 · pointer-first</div></div>
   <div class="notes">
     <div class="note"><div class="n">RAIL 60</div><b>图标带</b><p>768–1023 不显示章节文字，保留 44px 命中与 2px 选中条；工作面板仍是主操作面。</p></div>
     <div class="note"><div class="n">PANEL 300</div><b>单 chip</b><p>会话行收为 1 个 Project chip + +N；时间常显，标题完整（不截断主会话标题）。768 为指针优先，chips 20px；390 才用 44 热区。</p></div>
@@ -1176,17 +1260,62 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
   <div class="caption"><div><b>回退必须先绿</b> · <code>LayoutAnimation.configureNext</code> / <code>ViewRef.animateLayout</code> 是必选回退；共享元素只在能力探测通过后启用。板上时间条是设计令牌，不是原生实测。E2E 在 pin 后 300ms 断言置顶区含该 id、Sessions 普通列表不含。</div><div class="right">180 / 260 · standard / emphasis</div></div>
 </section>
 
-<section id="variants" class="section" aria-label="决策变体">
+<section id="variants" class="section" aria-label="已确认决策">
   <div class="section-head">
-    <h2><span class="num">07</span>#195 六项决策 · 推荐默认与备选</h2>
-    <p class="lede">正文按推荐默认设计。下面每张卡写清：Owner 选备选时布局/控件/文案/数据面确切改什么。结构影响大的三项（成员、文件夹、过滤）给出并排小样。</p>
+    <h2><span class="num">07</span>#195 六项决策 · 已确认</h2>
+    <p class="lede">Owner 已拍板：Bots 按 Owner 最近消息；显式成员；Device/Sandbox 正交；Pin 账号级 + 拖拽；Logo 复合控件；共享会话只进 Sessions。下面每张卡给出落地方式与证据。</p>
   </div>
   <div class="variants-grid" id="variants-grid"></div>
 </section>
 
+<section id="device-model" class="section" aria-label="设备与 Sandbox">
+  <div class="section-head">
+    <h2><span class="num">08</span>设备与 Sandbox · 正交模型</h2>
+    <p class="lede">设备本身是 Sandbox；Sandbox 是纯配置，一个 Sandbox 只关联一个设备，父地址指向上级 Sandbox（最上层是设备），所有者主要是 Bot。Project、Bot、Session 与 Sandbox 各自独立关联，不做派生。</p>
+  </div>
+  <div class="spec-grid">
+    <div class="spec-card">
+      <h3>对象与边界</h3>
+      <table class="spec-table">
+        <thead><tr><th>对象</th><th>真源 / 关系</th></tr></thead>
+        <tbody>
+          <tr><td>Device</td><td>内置 SSH client 连接；密钥与 known_hosts 只在设备管理；设备本身是顶层 Sandbox</td></tr>
+          <tr><td>Sandbox</td><td><code>device_id</code> 唯一；<code>parent_address</code>；所有者 Bot；路径/命令白黑名单；不含密钥</td></tr>
+          <tr><td>Project ↔ Sandbox</td><td><code>project_sandboxes(project_id, sandbox_id, access)</code>：围绕项目授权一组 Sandbox</td></tr>
+          <tr><td>Bot ↔ Sandbox</td><td><code>bot_sandboxes(bot_id, sandbox_id, access)</code>：项目之外的额外授权</td></tr>
+          <tr><td>Session ↔ Sandbox</td><td><code>session_sandboxes(session_id, sandbox_id)</code>：Bash 可用集合，必须是 Bot 有效授权的子集</td></tr>
+          <tr><td>权限</td><td>读 / 写 / 删；OwnerBot 对当前设备全能力；删除默认不随授权给出</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="spec-card">
+      <h3>CLI 验收（先于 UI）</h3>
+      <div class="cli-block"><b>keel device list</b>
+NAME       ADDRESS                       STATUS   SANDBOXES
+当前设备   device://local                online   4
+生产机     ssh://deploy@10.0.4.21:22     online   2
+
+<b>keel sandbox create</b> --parent device://local --name ops \\
+  --owner bot-owner --allow-path /srv/app --deny-command 'rm -rf'
+<span class="ok">created sandbox://local/ops</span>
+
+<b>keel sandbox grant</b> sandbox://local/ops --bot bot-release --access read,write
+<span class="ok">granted bot-release read,write</span>
+
+<b>keel project sandbox add</b> prj-release sbx-local-release --access write
+<b>keel bot sandbox add</b> bot-release sbx-prod-deploy --access read
+<b>keel session sandbox set</b> s2 sbx-local-release sbx-prod-deploy
+
+<span class="err">keel sandbox create --parent sandbox://prod/deploy --name x  # device mismatch</span>
+<span class="err">keel sandbox update sbx-local-support --parent sandbox://local/support  # cycle</span></div>
+      <p class="hint">约束：一个 Sandbox 一个设备；父链无环；顶层父级必须是设备；Session 选择超出 Bot 有效授权时返回 <code>sandbox_not_authorized</code>；删除有子级或会话在用的 Sandbox 返回 <code>sandbox_in_use</code>。</p>
+    </div>
+  </div>
+</section>
+
 <section id="spec" class="section" aria-label="规范">
   <div class="section-head">
-    <h2><span class="num">08</span>规范摘录</h2>
+    <h2><span class="num">09</span>规范摘录</h2>
     <p class="lede">完整规范见 <code>design/work-ia/DESIGN.md</code>。这里是执行时必须对齐的硬数字与红线。</p>
   </div>
   <div class="spec-grid">
@@ -1221,8 +1350,8 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     <div class="spec-card">
       <h3>可访问性硬门</h3>
       <ul class="spec-list">
-        <li><b>焦点顺序</b>：模式 → 搜索 → 过滤 → 置顶 → 列表 → 行 → ⋯；展开区在行后。</li>
-        <li><b>语义</b>：模式 tablist；过滤 radiogroup；列表用 disclosure（button + aria-expanded），不用 ARIA tree。</li>
+        <li><b>焦点顺序</b>：模式 → 搜索 → 置顶 → 列表 → 行 → ⋯；展开区在行后。</li>
+        <li><b>语义</b>：模式 tablist；列表用 disclosure（button + aria-expanded），不用 ARIA tree；置顶 drag handle 可聚焦。</li>
         <li><b>标签</b>：Bot/Project 行含名称、头衔/计数、时间、展开态；会话行含 Bot 与项目名。</li>
         <li><b>触控</b>：390 所有可点目标 ≥44×44；chips 视觉 28，热区 44；⋯ 常显。</li>
         <li><b>对比度</b>：正文 #d4d4d4；次级 #b5b5b5；11px mono ≥4.5:1；禁止 10px 中文。</li>
@@ -1242,7 +1371,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     <div class="spec-card">
       <h3>状态与部分失败</h3>
       <ul class="spec-list">
-        <li><b>加载</b>：骨架行宽稳定；计数不显示；搜索/过滤禁用。</li>
+        <li><b>加载</b>：骨架行宽稳定；计数不显示；搜索禁用。</li>
         <li><b>空</b>：每个模式一句解释 + 一个主操作；置顶空态是一行 28/44，不放大卡片。</li>
         <li><b>错</b>：列表错误 + 重试 + 编号；部分错误只坏一块（chips / 置顶 / 成员）。</li>
         <li><b>权限</b>：无 project.read 模式隐藏；深链 403；无 project.manage 只读条 + 禁用原因。</li>
@@ -1285,17 +1414,19 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
 
   // ---- design sample data ------------------------------------------------
   const BOTS = [
+    { id: "bot-owner", name: "OwnerBot", headline: "所有者 · 当前设备全能力", lastUser: 0, lastUserLabel: "—", order: -1 },
     { id: "bot-support", name: "客服一号", headline: "客服专员", lastUser: 100, lastUserLabel: "14:32", order: 0 },
     { id: "bot-release", name: "发布守门员", headline: "发布检查", lastUser: 95, lastUserLabel: "13:05", order: 1 },
     { id: "bot-orders", name: "订单查询", headline: "订单与退款", lastUser: 80, lastUserLabel: "昨天", order: 2 },
     { id: "bot-kb", name: "知识库小助手", headline: "资料维护", lastUser: 79, lastUserLabel: "昨天", order: 3 },
     { id: "bot-docs", name: "文档校对", headline: "术语与排版", lastUser: 0, lastUserLabel: "—", order: 4 },
+    { id: "bot-ops", name: "运维值守", headline: "服务器与发布", lastUser: 0, lastUserLabel: "—", order: 5 },
   ];
 
   const PROJECTS = [
-    { id: "prj-support", name: "售后支持", desc: "客服与退款的日常处理", initial: "售", tone: "blue", shape: "rounded", members: ["bot-support", "bot-orders"], folderRoot: "/srv/keel/workspaces/acme/support", channel: "#acme-support", boards: ["退款", "换货"] },
-    { id: "prj-release", name: "发布质检", desc: "发布前检查与回滚演练", initial: "发", tone: "amber", shape: "circle", members: ["bot-release", "bot-support"], folderRoot: "/srv/keel/workspaces/acme/release", channel: "#acme-release", boards: ["发布检查", "回滚演练"] },
-    { id: "prj-kb", name: "知识库整理", desc: "FAQ、目录与文档维护", initial: "知", tone: "green", shape: "rounded", members: ["bot-kb", "bot-support", "bot-docs"], folderRoot: "/srv/keel/workspaces/acme/kb", channel: "#acme-kb", boards: ["资料整理", "FAQ 维护"] },
+    { id: "prj-support", name: "售后支持", desc: "客服与退款的日常处理", initial: "售", tone: "blue", shape: "rounded", logo: { text: "售后", pattern: "grid", from: "#1f4f7a", to: "#4099ff", angle: 135, fontScale: 1 }, members: ["bot-support", "bot-orders"], channel: "#acme-support", boards: ["退款", "换货"] },
+    { id: "prj-release", name: "发布质检", desc: "发布前检查与回滚演练", initial: "发", tone: "amber", shape: "circle", logo: { text: "发布", pattern: "diagonal", from: "#6b3f0a", to: "#ff8a30", angle: 45, fontScale: 1 }, members: ["bot-release", "bot-support"], channel: "#acme-release", boards: ["发布检查", "回滚演练"] },
+    { id: "prj-kb", name: "知识库整理", desc: "FAQ、目录与文档维护", initial: "知", tone: "green", shape: "rounded", logo: { text: "知识库", pattern: "dots", from: "#144d2c", to: "#46bf72", angle: 160, fontScale: 0.9 }, members: ["bot-kb", "bot-support", "bot-docs"], channel: "#acme-kb", boards: ["资料整理", "FAQ 维护"] },
   ];
 
   const SESSIONS = [
@@ -1310,17 +1441,57 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     { id: "s9", botId: "bot-support", title: "整理退款原因分类", preview: "由 李娜 共享 · 按问题类型归类，先不生成报表。", timeLabel: "周一", updated: 58, created: 57, projectIds: [], status: null, shared: true, ownerName: "李娜" },
   ];
 
-  const DATA0 = JSON.parse(JSON.stringify({ BOTS, PROJECTS, SESSIONS }));
+  // Device / Sandbox sample data. Devices own keys; sandboxes are config-only.
+  const DEVICES = [
+    { id: "dev-local", name: "本机", address: "device://local", transport: "本机", status: "online", current: true, ownerBotId: "bot-owner", source: "本机", lastProbe: "14:31" },
+    { id: "dev-prod", name: "生产机", address: "ssh://deploy@10.0.4.21:22", transport: "SSH", status: "online", current: false, ownerBotId: "bot-owner", source: "本机 SSH 配置", lastProbe: "14:28" },
+    { id: "dev-stage", name: "预发机", address: "ssh://deploy@10.0.4.31:22", transport: "SSH", status: "offline", current: false, ownerBotId: "bot-owner", source: "手动添加", lastProbe: "昨天" },
+  ];
+
+  const SANDBOXES = [
+    { id: "sbx-local-root", address: "device://local", name: "当前设备", deviceId: "dev-local", parentAddress: null, ownerBotId: "bot-owner", isDeviceRoot: true, policy: { pathsAllow: ["/"], pathsDeny: [], commandsAllow: [], commandsDeny: [] }, grants: [] },
+    { id: "sbx-local-support", address: "sandbox://local/support", name: "售后工作区", deviceId: "dev-local", parentAddress: "device://local", ownerBotId: "bot-owner", isDeviceRoot: false, policy: { pathsAllow: ["/srv/keel/support"], pathsDeny: ["/srv/keel/support/secrets"], commandsAllow: ["rg", "git", "tar"], commandsDeny: ["rm -rf", "curl"] }, grants: [{ botId: "bot-support", access: "write" }, { botId: "bot-orders", access: "read" }] },
+    { id: "sbx-local-release", address: "sandbox://local/release", name: "发布工作区", deviceId: "dev-local", parentAddress: "device://local", ownerBotId: "bot-owner", isDeviceRoot: false, policy: { pathsAllow: ["/srv/keel/releases"], pathsDeny: ["/srv/keel/releases/private"], commandsAllow: ["git", "make", "deploy"], commandsDeny: ["rm -rf"] }, grants: [{ botId: "bot-release", access: "write" }, { botId: "bot-support", access: "read" }] },
+    { id: "sbx-local-kb", address: "sandbox://local/kb", name: "知识库工作区", deviceId: "dev-local", parentAddress: "device://local", ownerBotId: "bot-owner", isDeviceRoot: false, policy: { pathsAllow: ["/srv/keel/kb"], pathsDeny: [], commandsAllow: ["rg", "git"], commandsDeny: ["rm -rf"] }, grants: [{ botId: "bot-kb", access: "write" }, { botId: "bot-docs", access: "read" }] },
+    { id: "sbx-prod-root", address: "device://prod", name: "生产机", deviceId: "dev-prod", parentAddress: null, ownerBotId: "bot-owner", isDeviceRoot: true, policy: { pathsAllow: ["/"], pathsDeny: [], commandsAllow: [], commandsDeny: [] }, grants: [] },
+    { id: "sbx-prod-deploy", address: "sandbox://prod/deploy", name: "生产部署", deviceId: "dev-prod", parentAddress: "device://prod", ownerBotId: "bot-ops", isDeviceRoot: false, policy: { pathsAllow: ["/srv/app"], pathsDeny: ["/srv/app/.env"], commandsAllow: ["systemctl", "docker", "deploy"], commandsDeny: ["rm -rf", "curl"] }, grants: [{ botId: "bot-release", access: "read" }] },
+    { id: "sbx-stage-root", address: "device://stage", name: "预发机", deviceId: "dev-stage", parentAddress: null, ownerBotId: "bot-owner", isDeviceRoot: true, policy: { pathsAllow: ["/"], pathsDeny: [], commandsAllow: [], commandsDeny: [] }, grants: [] },
+  ];
+
+  const PROJECT_SANDBOXES = [
+    { projectId: "prj-support", sandboxId: "sbx-local-support", access: "write" },
+    { projectId: "prj-release", sandboxId: "sbx-local-release", access: "write" },
+    { projectId: "prj-kb", sandboxId: "sbx-local-kb", access: "read" },
+  ];
+
+  const BOT_SANDBOXES = [
+    { botId: "bot-release", sandboxId: "sbx-prod-deploy", access: "read" },
+    { botId: "bot-ops", sandboxId: "sbx-prod-deploy", access: "write" },
+  ];
+
+  const SESSION_SANDBOXES = [
+    { sessionId: "s1", sandboxId: "sbx-local-support" },
+    { sessionId: "s2", sandboxId: "sbx-local-release" },
+    { sessionId: "s2", sandboxId: "sbx-prod-deploy" },
+    { sessionId: "s3", sandboxId: "sbx-local-support" },
+    { sessionId: "s4", sandboxId: "sbx-local-kb" },
+    { sessionId: "s5", sandboxId: "sbx-local-support" },
+    { sessionId: "s6", sandboxId: "sbx-local-release" },
+    { sessionId: "s8", sandboxId: "sbx-local-support" },
+  ];
+
+  const DATA0 = JSON.parse(JSON.stringify({ BOTS, PROJECTS, SESSIONS, DEVICES, SANDBOXES, PROJECT_SANDBOXES, BOT_SANDBOXES, SESSION_SANDBOXES }));
 
   const state = {
     mode: "bots",
     ui: "success",
     overlay: null,
     queries: { bots: "", projects: "", sessions: "" },
-    filters: { bots: "all", projects: "all", sessions: "all" },
     pinned: new Set(["s1", "s2"]),
     pinOrder: { s1: 2, s2: 1 },
     pinExpanded: false,
+    pinGrab: null,
+    pinDragging: null,
     openBot: "bot-support",
     openProject: "prj-support",
     openProjectBots: new Set(["bot-support"]),
@@ -1336,18 +1507,25 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     createDraft: {
       name: "售后支持",
       desc: "客服与退款的日常处理",
-      folderPath: "/srv/keel/workspaces/acme/support/archive",
+      sandboxIds: ["sbx-local-support"],
       nameError: false,
-      folderError: false,
+      sandboxError: false,
       uploadError: false,
       loading: false,
       submitError: false,
     },
-    folderSheetTab: "folders",
-    folderSheetPath: "/srv/keel/workspaces/acme/support/archive",
-    folderSheetError: "",
+    projectSheetTab: "sandboxes",
     projectDraft: null,
     projectReadonly: false,
+    deviceTab: "devices",
+    deviceDraft: { name: "", address: "", importFrom: "manual", probe: "idle" },
+    sandboxDraft: { parentAddress: "device://local", name: "", ownerBotId: "bot-owner", pathsAllow: "/srv/keel", pathsDeny: "", commandsAllow: "", commandsDeny: "", access: "read,write" },
+    sandboxGrantId: null,
+    sandboxPicker: null,
+    sandboxError: "",
+    assocBot: null,
+    assocSession: null,
+    assocProject: null,
     createRequest: 0,
     scroll: { bots: 0, projects: 0, sessions: 0 },
     mobile: {
@@ -1365,20 +1543,109 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const initial = (name) => (name || "?").trim().slice(0, 1).toUpperCase();
   const ic = (name, cls = "") => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-  const FOLDER_ROOT = "/srv/keel/workspaces/acme/support";
-  const folderRootFor = (project) => (project && project.folderRoot) || FOLDER_ROOT;
+  const LOGO_TONES = {
+    blue: ["#1f4f7a", "#4099ff"],
+    green: ["#144d2c", "#46bf72"],
+    amber: ["#6b3f0a", "#ff8a30"],
+    red: ["#5b1f1f", "#ff6b6b"],
+    teal: ["#0f4a4a", "#2dd4bf"],
+    neutral: ["#333338", "#77777c"],
+  };
+  const normalizeLogo = (logo = {}) => ({
+    text: logo.text || "项",
+    pattern: logo.pattern || "none",
+    from: logo.from || "#333338",
+    to: logo.to || "#77777c",
+    angle: logo.angle == null ? 135 : Number(logo.angle),
+    fontScale: logo.fontScale || 1,
+    shape: logo.shape || "rounded",
+  });
+  const logoOf = (project) => {
+    const tone = LOGO_TONES[project && project.tone] || LOGO_TONES.neutral;
+    const base = normalizeLogo({ ...(project && project.logo), text: (project && project.logo && project.logo.text) || (project && project.initial) || "项", shape: (project && project.logo && project.logo.shape) || (project && project.shape), from: (project && project.logo && project.logo.from) || tone[0], to: (project && project.logo && project.logo.to) || tone[1] });
+    return base;
+  };
+  const logoStyle = (logo) => {
+    const l = normalizeLogo(logo);
+    return `--logo-from:${l.from};--logo-to:${l.to};--logo-angle:${l.angle};background:linear-gradient(${l.angle}deg,${l.from},${l.to})`;
+  };
+  const logoPatternClass = (logo) => `pattern-${normalizeLogo(logo).pattern}`;
+  const logoMarkup = (project, cls = "", extraStyle = "") => {
+    const l = logoOf(project);
+    return `<span class="${cls} ${l.shape}" style="${logoStyle(l)}${extraStyle ? ";" + extraStyle : ""}"><i class="logo-pattern ${logoPatternClass(l)}"></i><span class="logo-text" style="--logo-scale:${l.fontScale}">${esc(l.text)}</span></span>`;
+  };
+  const logoMini = (project) => {
+    const l = logoOf(project);
+    return `<span class="cl" style="${logoStyle(l)}">${esc(l.text.slice(0, 1))}</span>`;
+  };
   const channelFor = (project) => (project && project.channel) || "#acme-support";
   const boardsFor = (project) => (project && project.boards) || ["退款", "换货"];
-  const folderPathValid = (path, root = FOLDER_ROOT) => {
-    const value = String(path || "").trim();
-    return value === root || value.startsWith(root + "/");
+
+  const deviceById = (id) => byId(DEVICES, id);
+  const sandboxById = (id) => byId(SANDBOXES, id);
+  const sandboxByAddress = (address) => SANDBOXES.find((s) => s.address === address);
+  const sandboxesForDevice = (deviceId) => SANDBOXES.filter((s) => s.deviceId === deviceId);
+  const sandboxDevice = (sandbox) => deviceById(sandbox && sandbox.deviceId);
+  const sandboxOwner = (sandbox) => botById(sandbox && sandbox.ownerBotId);
+  const sandboxChildren = (sandbox) => SANDBOXES.filter((s) => s.parentAddress === sandbox.address);
+  const sandboxChain = (sandbox) => {
+    const chain = [];
+    const seen = new Set();
+    let cur = sandbox;
+    while (cur && !seen.has(cur.id)) {
+      seen.add(cur.id);
+      chain.unshift(cur);
+      cur = cur.parentAddress ? sandboxByAddress(cur.parentAddress) : null;
+    }
+    return chain;
   };
+  const sandboxDepth = (sandbox) => Math.max(0, sandboxChain(sandbox).length - 1);
+  const projectSandboxLinks = (projectId) => PROJECT_SANDBOXES.filter((x) => x.projectId === projectId);
+  const botSandboxLinks = (botId) => BOT_SANDBOXES.filter((x) => x.botId === botId);
+  const sessionSandboxIds = (sessionId) => SESSION_SANDBOXES.filter((x) => x.sessionId === sessionId).map((x) => x.sandboxId);
+  const accessSet = (access) => new Set(String(access || "").split(",").map((x) => x.trim()).filter(Boolean));
+  const accessMerge = (a, b) => [...new Set([...accessSet(a), ...accessSet(b)])].join(",");
+  const accessLabel = (access) => {
+    const set = accessSet(access);
+    return ["read", "write", "delete"].filter((x) => set.has(x)).map((x) => ({ read: "读", write: "写", delete: "删" }[x])).join("/") || "只读";
+  };
+  const effectiveBotSandboxes = (botId) => {
+    const map = new Map();
+    const add = (sandboxId, access) => { if (sandboxById(sandboxId)) map.set(sandboxId, accessMerge(map.get(sandboxId), access)); };
+    PROJECT_SANDBOXES.forEach((link) => {
+      const p = projectById(link.projectId);
+      if (p && p.members.includes(botId)) add(link.sandboxId, link.access);
+    });
+    BOT_SANDBOXES.filter((x) => x.botId === botId).forEach((link) => add(link.sandboxId, link.access));
+    if (botId === "bot-owner") {
+      DEVICES.filter((d) => d.current).forEach((d) => sandboxesForDevice(d.id).forEach((s) => add(s.id, "read,write,delete")));
+    }
+    return [...map.entries()].map(([sandboxId, access]) => ({ sandbox: sandboxById(sandboxId), access })).filter((x) => x.sandbox);
+  };
+  const sandboxGrantSummary = (sandbox) => {
+    const rows = [];
+    sandbox.grants.forEach((g) => rows.push({ botId: g.botId, access: g.access, source: "直接授权" }));
+    PROJECT_SANDBOXES.filter((x) => x.sandboxId === sandbox.id).forEach((link) => {
+      const p = projectById(link.projectId);
+      if (p) p.members.forEach((botId) => rows.push({ botId, access: link.access, source: `项目 · ${p.name}` }));
+    });
+    BOT_SANDBOXES.filter((x) => x.sandboxId === sandbox.id).forEach((link) => rows.push({ botId: link.botId, access: link.access, source: "Bot 额外授权" }));
+    return rows;
+  };
+  const sandboxPolicyChips = (sandbox) => {
+    const chips = [];
+    if (sandbox.isDeviceRoot) chips.push(`<span class="policy-chip">设备根 Sandbox</span>`);
+    sandbox.policy.pathsAllow.slice(0, 2).forEach((p) => chips.push(`<span class="policy-chip">路径 ${esc(p)}</span>`));
+    sandbox.policy.commandsAllow.slice(0, 2).forEach((c) => chips.push(`<span class="policy-chip">命令 ${esc(c)}</span>`));
+    const deny = sandbox.policy.pathsDeny.length + sandbox.policy.commandsDeny.length;
+    if (deny) chips.push(`<span class="policy-chip warn">${deny} 条限制</span>`);
+    return chips.join("");
+  };
+  const formatAccess = (access) => accessSet(access).has("delete") ? "读写删" : accessSet(access).has("write") ? "读写" : "只读";
 
   const liveSessions = () => SESSIONS.filter((s) => !state.deletedSessions.has(s.id));
   const liveProjects = () => PROJECTS.filter((p) => !state.deletedProjects.has(p.id));
   const modeQuery = () => (state.queries[state.mode] || "").trim().toLowerCase();
-  const modeFilter = () => state.filters[state.mode] || "all";
-  const filterSession = (s) => (modeFilter() === "mine" ? !s.shared : modeFilter() === "shared" ? !!s.shared : true);
   const querySession = (s) => {
     const q = modeQuery();
     if (!q) return true;
@@ -1393,9 +1660,9 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
   };
   const sortedSessions = (list) => [...list].sort((a, b) => (b.updated - a.updated) || a.id.localeCompare(b.id));
   const pinnedList = () => [...state.pinned].map(sessionById).filter(Boolean).sort((a, b) => (state.pinOrder[b.id] || 0) - (state.pinOrder[a.id] || 0));
-  const botSessions = (botId) => sortedSessions(liveSessions().filter((s) => s.botId === botId));
+  const botSessions = (botId) => sortedSessions(liveSessions().filter((s) => s.botId === botId && !s.shared));
   const projectMembers = (p) => p.members.map(botById).filter(Boolean);
-  const projectSessions = (projectId) => liveSessions().filter((s) => s.projectIds.includes(projectId));
+  const projectSessions = (projectId) => liveSessions().filter((s) => !s.shared && s.projectIds.includes(projectId));
   const projectBotSessions = (projectId, botId) => sortedSessions(projectSessions(projectId).filter((s) => s.botId === botId));
   const projectBotLatest = (projectId, botId) => {
     const list = projectSessions(projectId).filter((s) => s.botId === botId);
@@ -1427,7 +1694,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     const max = opts.max == null ? 2 : opts.max;
     const shown = projects.slice(0, max);
     const rest = projects.length - shown.length;
-    return shown.map((p) => `<button class="chip${archivedProject(p) ? " archived" : ""}" data-chip-project="${p.id}" data-chip-session="${s.id}" aria-label="在 Projects 中打开 ${esc(p.name)}"><span class="cl logo-${p.tone}">${esc(p.initial)}</span><span class="cn">${esc(p.name)}</span>${archivedProject(p) ? ic("archive", "xs") : ""}</button>`).join("") +
+    return shown.map((p) => `<button class="chip${archivedProject(p) ? " archived" : ""}" data-chip-project="${p.id}" data-chip-session="${s.id}" aria-label="在 Projects 中打开 ${esc(p.name)}">${logoMini(p)}<span class="cn">${esc(p.name)}</span>${archivedProject(p) ? ic("archive", "xs") : ""}</button>`).join("") +
       (rest > 0 ? `<button class="chip more" data-chip-more="${s.id}" aria-label="还有 ${rest} 个项目">+${rest}</button>` : "");
   };
 
@@ -1443,16 +1710,19 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     const showAvatar = opts.avatar !== false;
     const classes = ["row", "session-row", opts.flat ? "flat" : "", opts.project ? "project" : "", chips ? "with-chips" : ""].join(" ").trim();
     const status = opts.hideBadge ? "" : statusBadge(s);
+    const shared = s.shared ? `<span class="badge neutral">共享</span>` : "";
+    const grip = opts.pinRow ? `<button class="pin-grip${state.pinGrab === s.id ? " grabbed" : ""}" data-pin-grip="${s.id}" aria-label="拖动排序 ${esc(s.title)}；空格拿起，上下键移动，回车放下">⋮⋮</button>` : "";
     const label = `打开会话 ${s.title}，${bot.name}，${s.timeLabel}${statusWord(s) ? "，" + statusWord(s) : ""}${s.projectIds.length ? "，项目 " + s.projectIds.map((id) => { const p = projectById(id); return p ? p.name : ""; }).filter(Boolean).join("、") : ""}`;
-    return `<div class="${classes}${selected}" data-row data-kind="session" data-id="${s.id}" data-flip-key="s:${s.id}:${opts.context || "list"}"${opts.pinRow ? ` data-pin-row="${s.id}"` : ""}>
+    return `<div class="${classes}${selected}" data-row data-kind="session" data-id="${s.id}"${s.shared ? ` data-shared="1"` : ""} data-flip-key="s:${s.id}:${opts.context || "list"}"${opts.pinRow ? ` data-pin-row="${s.id}"` : ""}>
       <button class="row-hit" data-open-session="${s.id}" aria-label="${esc(label)}" aria-current="${state.activeSession === s.id ? "page" : "false"}">
         ${showAvatar ? `<span class="avatar sm">${esc(initial(bot.name))}</span>` : ""}
         <span class="row-text">
-          <span class="row-title-line">${pinned && opts.pinMark !== false ? pinMark() : ""}<span class="row-title">${esc(s.title)}</span>${status}</span>
+          <span class="row-title-line">${pinned && opts.pinMark !== false ? pinMark() : ""}<span class="row-title">${esc(s.title)}</span>${status}${shared}</span>
           <span class="row-sub">${esc(s.preview)}</span>
         </span>
         <span class="row-meta"><span class="t">${esc(s.timeLabel)}</span></span>
       </button>
+      ${grip}
       <button class="kebab" data-menu="session" data-id="${s.id}" aria-label="会话操作 ${esc(s.title)}">${ic("more")}</button>
       ${chips ? `<div class="chips-line">${chips}</div>` : ""}
     </div>`;
@@ -1460,7 +1730,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
 
   function botRow(b) {
     const q = modeQuery();
-    const all = botSessions(b.id).filter(filterSession);
+    const all = botSessions(b.id);
     const nameMatch = !!q && `${b.name} ${b.headline}`.toLowerCase().includes(q);
     const sessions = all.filter((s) => !q || nameMatch || querySession(s));
     if (!sessions.length) return "";
@@ -1487,7 +1757,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     const meta = `${members.length} Bot · ${sessions.length} 会话`;
     return `<div class="row project-row${open ? " open" : ""}" data-row data-kind="project" data-id="${p.id}" data-project-row="${p.id}">
       <button class="row-hit" data-toggle-project="${p.id}" aria-expanded="${open}" aria-label="${esc(`${p.name}，${members.length} 个 Bot，${sessions.length} 个会话，${archivedProject(p) ? "已归档" : open ? "已展开" : "已收起"}`)}">
-        <span class="project-logo ${p.shape} logo-${p.tone}">${esc(p.initial)}</span>
+        ${logoMarkup(p, "project-logo")}
         <span class="row-text">
           <span class="row-title-line"><span class="row-title">${esc(p.name)}</span>${archivedProject(p) ? `<span class="badge neutral">已归档</span>` : ""}</span>
           <span class="row-sub">${esc(p.desc)}</span>
@@ -1555,28 +1825,22 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
 
   function botList() {
     const rows = sortedBots().map(botRow).filter(Boolean).join("");
-    const hidden = sortedBots().filter((b) => {
-      const list = botSessions(b.id).filter(filterSession);
-      const q = modeQuery();
-      const nameMatch = !!q && `${b.name} ${b.headline}`.toLowerCase().includes(q);
-      return list.length > 0 && list.filter(querySession).length === 0 && !nameMatch;
-    }).length;
-    const empty = `<div class="empty" aria-live="polite"><span class="eicon">${ic("bot", "lg")}</span><h4>${modeFilter() === "shared" ? "没有共享给你的会话" : "还没有 Bot 和你对话"}</h4><p>${modeFilter() === "shared" ? "别人把会话分享给你后，会出现在这里。" : "去「员工」看看有哪些 AI 员工，或新建一个会话。"}</p><div class="empty-actions"><button class="btn-sm primary" data-action="new-session">新建会话</button>${modeFilter() === "shared" ? `<button class="btn-sm" data-filter="all">看全部会话</button>` : `<button class="btn-sm" data-action="goto-bots">去员工</button>`}</div></div>`;
+    const empty = `<div class="empty" aria-live="polite"><span class="eicon">${ic("bot", "lg")}</span><h4>还没有 Bot 和你对话</h4><p>去「员工」看看有哪些 AI 员工，或新建一个会话。共享会话只在 Sessions 出现。</p><div class="empty-actions"><button class="btn-sm primary" data-action="new-session">新建会话</button><button class="btn-sm" data-action="goto-bots">去员工</button></div></div>`;
     const body = rows || empty;
-    return `${listHead("Bots", sortedBots().filter((b) => botSessions(b.id).filter(filterSession).filter(querySession).length).length, "按你最近发言")}${body}${hidden && rows ? `<div class="pin-empty">${ic("users", "xs")} 已按「${modeFilter() === "mine" ? "我的" : "共享给我"}」筛选，隐藏 ${hidden} 个 Bot</div>` : ""}`;
+    return `${listHead("Bots", sortedBots().filter((b) => botSessions(b.id).filter(querySession).length).length, "按你最近发言")}${body}`;
   }
 
   function projectList() {
     const all = sortedProjects().filter(queryProject).filter((p) => !archivedProject(p));
     const archived = sortedProjects().filter(queryProject).filter((p) => archivedProject(p));
-    const empty = `<div class="empty"><span class="eicon">${ic("folder", "lg")}</span><h4>还没有项目</h4><p>项目把一个目标下的 Bot、会话和文件夹放在一起。</p><div class="empty-actions"><button class="btn-sm primary" data-overlay-open="create">新建项目</button></div></div>`;
+    const empty = `<div class="empty"><span class="eicon">${ic("folder", "lg")}</span><h4>还没有项目</h4><p>项目把一个目标下的 Bot、会话和 Sandbox 放在一起。</p><div class="empty-actions"><button class="btn-sm primary" data-overlay-open="create">新建项目</button></div></div>`;
     const rows = all.map((p) => projectRow(p)).join("") || (archived.length ? "" : empty);
     return `${listHead("Projects", all.length, "按最近活动")}${rows}${archived.length ? `<div class="archived-zone"><button class="section-label" data-show-archived="1">${ic("archive", "xs")} 已归档 · ${archived.length} ${ic(state.showArchived ? "chevron-down" : "chevron-right", "xs")}</button>${state.showArchived ? archived.map((p) => projectRow(p)).join("") : ""}</div>` : ""}`;
   }
 
   function sessionList() {
     const q = modeQuery();
-    const source = liveSessions().filter(filterSession).filter(querySession);
+    const source = liveSessions().filter(querySession);
     const normal = q ? source : source.filter((s) => !state.pinned.has(s.id));
     const allPinned = !q && source.length > 0 && normal.length === 0;
     const empty = `<div class="empty"><span class="eicon">${ic(allPinned ? "pin" : "message", "lg")}</span><h4>${allPinned ? "全部会话都置顶了" : "还没有会话"}</h4><p>${allPinned ? "取消置顶后，会话会回到这里。" : "新建一个会话，Keel 会从第一条消息开始。"}</p><div class="empty-actions">${allPinned ? `<button class="btn-sm" data-scroll-top="1">回到置顶区</button>` : `<button class="btn-sm primary" data-action="new-session">新建会话</button>`}</div></div>`;
@@ -1626,10 +1890,6 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       : error ? `${pinErrorZone()}${errorState(kind)}`
       : empty ? `${pinEmptyZone()}${emptyFor(kind)}`
       : `${pinZone()}${isProjects ? projectList() : mode === "sessions" ? sessionList() : botList()}`;
-    const filter = isProjects ? "" : (loading ? filterRow({ disabled: true, hideCounts: true })
-      : error ? filterRow({ disabled: true, hideCounts: true })
-      : empty ? filterRow({ zero: true })
-      : filterRow());
     const offline = state.ui === "offline" ? `<div class="offline-strip">${ic("wifi-off", "sm")} 实时已断开，正在重连…<button class="retry" data-retry-online="1">立即重试</button></div>` : "";
     const projectCount = sortedProjects().filter((p) => !archivedProject(p)).length;
     const projectCue = isProjects && !loading && !empty && !error && projectCount > 2 ? `<div class="project-scroll-cue" aria-hidden="true">${ic("chevron-down", "xs")} 向下滚动 · ${projectCount} 个项目</div>` : "";
@@ -1641,7 +1901,6 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
           ${modeTab("bots", "Bots", "AI 员工")}${modeTab("projects", "Projects", "项目")}${modeTab("sessions", "Sessions", "会话")}
         </div>
         <label class="search">${ic("search", "sm")}<input data-search value="${esc(state.queries[mode])}" placeholder="${loading ? "正在读取…" : isProjects ? "搜索项目或成员" : mode === "sessions" ? "搜索会话或消息" : "搜索 Bot 或会话"}" aria-label="搜索${isProjects ? "项目或成员" : mode === "sessions" ? "会话或消息" : "Bot 或会话"}" ${searchDisabled ? "disabled" : ""}></label>
-        ${filter}
       </div>
       ${offline}
       <div class="list-scroll" data-list-scroll>${content}</div>
@@ -1651,27 +1910,13 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
   }
 
   function emptyFor(kind) {
-    if (kind === "projects") return `<div class="empty"><span class="eicon">${ic("folder", "lg")}</span><h4>还没有项目</h4><p>项目把一个目标下的 Bot、会话和文件夹放在一起。</p><div class="empty-actions"><button class="btn-sm primary" data-overlay-open="create">新建项目</button></div></div>`;
+    if (kind === "projects") return `<div class="empty"><span class="eicon">${ic("folder", "lg")}</span><h4>还没有项目</h4><p>项目把一个目标下的 Bot、会话和 Sandbox 放在一起。</p><div class="empty-actions"><button class="btn-sm primary" data-overlay-open="create">新建项目</button></div></div>`;
     if (kind === "sessions") return `<div class="empty"><span class="eicon">${ic("message", "lg")}</span><h4>还没有会话</h4><p>新建一个会话，Keel 会从第一条消息开始。</p><div class="empty-actions"><button class="btn-sm primary" data-action="new-session">新建会话</button></div></div>`;
     return `<div class="empty"><span class="eicon">${ic("bot", "lg")}</span><h4>还没有 Bot 和你对话</h4><p>去「员工」看看有哪些 AI 员工，或新建一个会话。</p><div class="empty-actions"><button class="btn-sm primary" data-action="new-session">新建会话</button><button class="btn-sm" data-action="goto-bots">去员工</button></div></div>`;
   }
 
   function modeTab(id, title, sub) {
     return `<button class="mode-tab${state.mode === id ? " active" : ""}" role="tab" aria-selected="${state.mode === id}" data-mode-tab="${id}"><b>${title}</b><span>${sub}</span></button>`;
-  }
-
-  function filterRow(opts = {}) {
-    const all = opts.zero ? 0 : liveSessions().length;
-    const mine = opts.zero ? 0 : liveSessions().filter((s) => !s.shared).length;
-    const shared = opts.zero ? 0 : liveSessions().filter((s) => s.shared).length;
-    const f = state.filters[state.mode] || "all";
-    return `<div class="filter" role="radiogroup" aria-label="筛选会话来源">
-      ${filterBtn("all", "全部", opts.hideCounts ? null : all, f, opts.disabled)}${filterBtn("mine", "我的", opts.hideCounts ? null : mine, f, opts.disabled)}${filterBtn("shared", "共享给我", opts.hideCounts ? null : shared, f, opts.disabled)}
-    </div>`;
-  }
-
-  function filterBtn(id, label, n, active, disabled) {
-    return `<button role="radio" aria-checked="${active === id}" class="${active === id ? "active" : ""}" data-filter="${id}" ${disabled ? "disabled" : ""}>${label}${n == null ? "" : `<span class="n">${n}</span>`}</button>`;
   }
 
   function pinEmptyZone() {
@@ -1688,11 +1933,12 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       ["board", "02", "任务", "inbox"],
       ["bots", "03", "员工", "bot"],
       ["teams", "04", "团队", "users"],
+      ["devices", "05", "设备", "server"],
     ];
     return `<aside class="rail" aria-label="章节导航">
       <div class="rail-label">章节</div>
       <nav class="rail-nav">
-        ${items.map(([id, num, label, icon]) => `<button class="rail-item${id === "workspace" ? " active" : ""}" aria-label="${label}" aria-current="${id === "workspace" ? "page" : "false"}"><span class="num">${num}</span>${ic(icon, "lg")}<span>${label}</span></button>`).join("")}
+        ${items.map(([id, num, label, icon]) => `<button class="rail-item${id === "workspace" ? " active" : ""}" ${id === "devices" ? `data-overlay-open="devices"` : ""} aria-label="${label}" aria-current="${id === "workspace" ? "page" : "false"}"><span class="num">${num}</span>${ic(icon, "lg")}<span>${label}</span></button>`).join("")}
       </nav>
       <div class="rail-foot"><button class="rail-item" aria-label="设置">${ic("settings", "lg")}<span>设置</span></button></div>
     </aside>`;
@@ -1766,26 +2012,38 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     if (state.overlay === "create") return createSheet();
     if (state.overlay === "folders") return folderSheet();
     if (state.overlay === "boards") return boardSheet();
+    if (state.overlay === "devices") return devicesSheet();
+    if (state.overlay === "device-add") return deviceAddSheet();
+    if (state.overlay === "sandbox-create") return sandboxCreateSheet();
+    if (state.overlay === "sandbox-grant") return sandboxGrantSheet();
+    if (state.overlay === "sandbox-picker") return sandboxPickerSheet();
+    if (state.overlay === "bot-sandboxes") return botSandboxesSheet();
+    if (state.overlay === "session-sandboxes") return sessionSandboxesSheet();
     if (state.overlay === "delete-session") return deleteSessionConfirm();
     if (state.overlay === "delete-project") return deleteProjectConfirm();
     if (state.overlay === "remove-member") return removeMemberConfirm();
     return "";
   }
 
-  function logoPick(project, compact, readonly = false) {
+  function logoPick(logo, compact, readonly = false) {
+    const l = normalizeLogo(logo);
+    const radius = l.shape === "circle" ? "border-radius:999px" : l.shape === "square" ? "border-radius:6px" : "border-radius:16px";
+    const scaleBtn = (value, label) => `<button class="chip-btn${Number(l.fontScale) === value ? " on" : ""}" data-logo-scale="${value}" aria-label="字号 ${label}" ${readonly ? "disabled" : ""}>${label}</button>`;
+    const patternBtn = (id, label) => `<button class="chip-btn${l.pattern === id ? " on" : ""}" data-logo-pattern="${id}" aria-label="背景 ${label}" ${readonly ? "disabled" : ""}>${label}</button>`;
+    const preset = (id, from, to, label) => `<button class="grad-dot${l.from === from && l.to === to ? " on" : ""}" data-logo-preset="${id}" data-from="${from}" data-to="${to}" aria-label="渐变 ${label}" style="background:linear-gradient(135deg,${from},${to})" ${readonly ? "disabled" : ""}></button>`;
     return `<div class="logo-pick">
-      <div class="logo-preview logo-${project.tone}" style="${project.shape === "circle" ? "border-radius:999px" : project.shape === "square" ? "border-radius:6px" : ""}">${esc(project.initial)}</div>
+      <div class="logo-preview ${l.shape}" style="${logoStyle(l)};${radius}"><i class="logo-pattern ${logoPatternClass(l)}"></i><span class="logo-text" style="--logo-scale:${l.fontScale}">${esc(l.text)}</span></div>
       <div class="logo-controls">
-        <div class="logo-line"><button class="btn-sm" data-action="regen-logo" ${readonly ? "disabled" : ""}>${ic("refresh", "sm")} 换一个样式</button><button class="btn-sm" data-action="upload-logo" ${readonly ? "disabled" : ""}>${ic("upload", "sm")} 上传图片</button></div>
-        <div class="logo-line"><span class="lbl">颜色</span><span class="swatches">
-          ${["blue", "green", "amber", "red", "teal", "neutral"].map((tone) => `<button class="swatch-btn${tone === project.tone ? " on" : ""}" data-logo-tone="${tone}" aria-label="颜色 ${tone}" ${readonly ? "disabled" : ""}><i class="logo-${tone}"></i></button>`).join("")}
-        </span></div>
+        <div class="logo-line"><span class="lbl">文字</span><input class="inp logo-text-inp" data-logo-text maxlength="8" value="${esc(l.text)}" aria-label="Logo 文字或 emoji" ${readonly ? "disabled" : ""}><span class="hint">最多 8 字，自动换行；可放 1 个 emoji</span></div>
+        <div class="logo-line"><span class="lbl">字号</span><span class="chip-btns">${scaleBtn(0.8, "小")}${scaleBtn(1, "中")}${scaleBtn(1.2, "大")}</span></div>
+        <div class="logo-line"><span class="lbl">图案</span><span class="chip-btns">${patternBtn("none", "无")}${patternBtn("grid", "网格")}${patternBtn("dots", "圆点")}${patternBtn("diagonal", "斜纹")}</span></div>
+        <div class="logo-line"><span class="lbl">渐变</span><span class="grad-dots">${preset("blue", "#1f4f7a", "#4099ff", "蓝")}${preset("green", "#144d2c", "#46bf72", "绿")}${preset("amber", "#6b3f0a", "#ff8a30", "橙")}${preset("neutral", "#333338", "#77777c", "灰")}</span><input class="color-inp" type="color" data-logo-from value="${l.from}" aria-label="渐变起始色" ${readonly ? "disabled" : ""}><input class="color-inp" type="color" data-logo-to value="${l.to}" aria-label="渐变结束色" ${readonly ? "disabled" : ""}><input class="angle-inp" type="range" min="0" max="360" step="15" data-logo-angle value="${l.angle}" aria-label="渐变角度" ${readonly ? "disabled" : ""}><span class="hint">${l.angle}°</span></div>
         <div class="logo-line"><span class="lbl">形状</span><span class="shape-btns">
-          <button class="shape-btn${project.shape === "rounded" ? " on" : ""}" data-logo-shape="rounded" aria-label="圆角方" ${readonly ? "disabled" : ""}><i class="r"></i></button>
-          <button class="shape-btn${project.shape === "circle" ? " on" : ""}" data-logo-shape="circle" aria-label="圆形" ${readonly ? "disabled" : ""}><i class="c"></i></button>
-          <button class="shape-btn${project.shape === "square" ? " on" : ""}" data-logo-shape="square" aria-label="方角" ${readonly ? "disabled" : ""}><i class="s"></i></button>
+          <button class="shape-btn${l.shape === "rounded" ? " on" : ""}" data-logo-shape="rounded" aria-label="圆角方" ${readonly ? "disabled" : ""}><i class="r"></i></button>
+          <button class="shape-btn${l.shape === "circle" ? " on" : ""}" data-logo-shape="circle" aria-label="圆形" ${readonly ? "disabled" : ""}><i class="c"></i></button>
+          <button class="shape-btn${l.shape === "square" ? " on" : ""}" data-logo-shape="square" aria-label="方角" ${readonly ? "disabled" : ""}><i class="s"></i></button>
         </span></div>
-        ${compact ? "" : `<div class="hint">Logo 用于项目行与会话的 Project chip；不上传时用名字首字生成，保存后仍可更换。</div>`}
+        ${compact ? "" : `<div class="logo-line"><button class="btn-sm" data-action="upload-logo" ${readonly ? "disabled" : ""}>${ic("upload", "sm")} 上传图片</button><span class="hint">复合 Logo 是主路径；上传只用于品牌图。</span></div>`}
       </div>
     </div>`;
   }
@@ -1793,24 +2051,23 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
   function createSheet() {
     const draft = state.createDraft;
     const loading = draft.loading;
-    const logo = state.logoDraft || { initial: "售", tone: "blue", shape: "rounded" };
+    const logo = state.logoDraft || { text: "售后", pattern: "grid", from: "#1f4f7a", to: "#4099ff", angle: 135, fontScale: 1, shape: "rounded" };
     return `<div class="overlay" data-overlay-backdrop="1">
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="create-title">
         <div class="sheet-head"><h3 id="create-title">新建项目</h3><span class="sub">单 Sheet · 不需要向导</span><button class="icon-btn" data-close-overlay="1" aria-label="关闭">${ic("x")}</button></div>
         <div class="sheet-body${loading ? " busy" : ""}">
           ${draft.submitError ? `<div class="submit-error" role="alert">项目没创建成功。服务暂时没有响应。你的输入还在。<button class="btn-sm" data-action="create-project">重试</button></div>` : ""}
-          <div class="field"><span class="fl">Logo</span>${logoPick(logo, false)}${draft.uploadError ? `<span class="field-error">这张图读不了。换一张 PNG 或 JPG，或使用生成式 Logo。<button class="btn-sm" data-action="use-generated">使用生成式</button></span>` : ""}</div>
+          <div class="field"><span class="fl">Logo</span>${logoPick(logo, false)}${draft.uploadError ? `<span class="field-error">这张图读不了。换一张 PNG 或 JPG，或使用复合 Logo。<button class="btn-sm" data-action="use-generated">使用复合 Logo</button></span>` : ""}</div>
           <label class="field"><span class="fl">名称 <span style="color:var(--dim);font-weight:400">必填 · 40 字</span></span><input class="inp" data-create-name maxlength="40" value="${esc(draft.name)}" placeholder="例如：售后支持" aria-label="项目名称" aria-invalid="${draft.nameError}" ${loading ? "disabled" : ""}>${draft.nameError ? `<span class="field-error" role="alert">给项目起一个名字。</span>` : ""}<span class="hint">显示在项目行和会话的 Project chip 上。</span></label>
           <label class="field"><span class="fl">一句话说明 <span style="color:var(--dim);font-weight:400">可选 · 80 字</span></span><input class="inp" data-create-desc maxlength="80" value="${esc(draft.desc)}" placeholder="这个项目在做什么、边界是什么" aria-label="项目说明" ${loading ? "disabled" : ""}></label>
           <div class="field"><span class="fl">成员 Bots <span style="color:var(--dim);font-weight:400">显式成员</span></span>
             <div class="selected-chips"><span class="sel-chip"><span class="avatar">客</span>客服一号<span class="x">${ic("x", "xs")}</span></span><span class="sel-chip"><span class="avatar">订</span>订单查询<span class="x">${ic("x", "xs")}</span></span><button class="btn-sm" data-action="add-bot" ${loading ? "disabled" : ""}>${ic("plus", "sm")} 添加 Bot</button></div>
             <span class="hint">成员可以先于会话加入；移除成员不删除已有会话，也不会自动关联新会话。</span>
           </div>
-          <div class="field"><span class="fl">文件夹 <span style="color:var(--dim);font-weight:400">共享挂载</span></span>
-            <div class="folder-line"><span class="path">${FOLDER_ROOT}</span><span class="access">读写</span><button class="icon-btn" aria-label="移除文件夹" ${loading ? "disabled" : ""}>${ic("x", "sm")}</button></div>
-            <div class="field-row"><input class="inp" data-create-folder style="flex:1" value="${esc(draft.folderPath)}" placeholder="${FOLDER_ROOT}/…" aria-label="文件夹路径" aria-invalid="${draft.folderError}" ${loading ? "disabled" : ""}><button class="btn" data-action="add-folder" ${loading ? "disabled" : ""}>${ic("folder-plus", "sm")} 添加文件夹</button></div>
-            ${draft.folderError ? `<span class="field-error" role="alert">这个路径不在项目的共享挂载下。只能填写 ${FOLDER_ROOT} 或其子路径。</span>` : ""}
-            <span class="folder-note">项目内所有成员 Bot 共享这一个挂载；只接受挂载根目录或子路径，v1 登记已有目录，不由 Keel 托管创建。</span>
+          <div class="field"><span class="fl">Sandbox <span style="color:var(--dim);font-weight:400">授权组</span></span>
+            <div class="selected-chips">${(draft.sandboxIds || []).map((id) => sandboxById(id)).filter(Boolean).map((s) => `<span class="sel-chip">${ic("server", "xs")}${esc(s.name)}<button class="x" data-action="remove-create-sandbox" data-sandbox="${s.id}" aria-label="移除 ${esc(s.name)}">${ic("x", "xs")}</button></span>`).join("")}<button class="btn-sm" data-action="pick-create-sandbox" ${loading ? "disabled" : ""}>${ic("plus", "sm")} 添加 Sandbox</button></div>
+            <span class="hint">Project 只把 Sandbox 授权给成员 Bot；不拥有目录、不保存密钥。可以创建后再补。</span>
+            ${draft.sandboxError ? `<span class="field-error" role="alert">这个 Sandbox 当前不可用：设备离线或授权不足。先探测设备，或换一个 Sandbox。</span>` : ""}
           </div>
         </div>
         <div class="sheet-foot"><button class="btn ghost" data-close-overlay="1">取消</button><button class="btn primary" data-action="create-project" aria-busy="${loading}" ${loading ? "disabled" : ""}>${loading ? "创建中…" : draft.submitError ? "重试" : "创建项目"}</button></div>
@@ -1819,21 +2076,21 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
   }
 
   function folderSheet() {
-    const tab = state.folderSheetTab;
-    const tabLabel = tab === "basic" ? "基本" : tab === "members" ? "成员" : tab === "board" ? "Board" : "文件夹";
+    const tab = state.projectSheetTab;
+    const tabLabel = tab === "basic" ? "基本" : tab === "members" ? "成员" : tab === "board" ? "Board" : "Sandbox";
     const tabBtn = (id, label) => `<button class="sheet-tab${tab === id ? " on" : ""}" data-sheet-tab="${id}" aria-selected="${tab === id}">${label}</button>`;
     const project = projectById(state.openProject) || PROJECTS[0];
     const draft = state.projectDraft || baseProjectDraft(project.id);
     const readonly = state.projectReadonly;
-    const root = folderRootFor(project);
     const channel = channelFor(project);
     const boardNames = boardsFor(project);
     const memberBots = projectMembers(project);
+    const projectSbx = projectSandboxLinks(project.id).map((link) => ({ link, sandbox: sandboxById(link.sandboxId) })).filter((x) => x.sandbox);
     const basic = `${readonly ? `<div class="board-note" style="border-color:rgba(255,255,255,.10);background:rgba(255,255,255,.035);color:#c9c9c9"><b>只读预览。</b>需要「管理项目」能力才能改名或改说明；当前只展示，不写回。</div>` : ""}
       <label class="field"><span class="fl">名称 <span style="color:var(--dim);font-weight:400">必填 · 40 字</span></span><input class="inp" data-project-name maxlength="40" value="${esc(draft.name)}" aria-label="项目名称" aria-invalid="${draft.nameError}" ${readonly ? "disabled" : ""}>${draft.nameError ? `<span class="field-error" role="alert">给项目起一个名字。</span>` : ""}<span class="hint">改名会影响项目行与会话的 Project chip；不会改变已有会话。</span></label>
       <label class="field"><span class="fl">一句话说明 <span style="color:var(--dim);font-weight:400">可选 · 80 字</span></span><input class="inp" data-project-desc maxlength="80" value="${esc(draft.desc)}" aria-label="项目说明" ${readonly ? "disabled" : ""}>${draft.descError ? `<span class="field-error" role="alert">说明最多 80 字。</span>` : ""}</label>
-      <div class="field"><span class="fl">状态</span><div class="readonly-value">进行中 · ${memberBots.length} Bot · ${projectSessions(project.id).length} 会话</div></div>
-      <div class="field"><span class="fl">Logo</span>${logoPick(state.logoDraft || { initial: "售", tone: "blue", shape: "rounded" }, true, readonly)}</div>`;
+      <div class="field"><span class="fl">状态</span><div class="readonly-value">进行中 · ${memberBots.length} Bot · ${projectSessions(project.id).length} 会话 · ${projectSbx.length} Sandbox</div></div>
+      <div class="field"><span class="fl">Logo</span>${logoPick(state.logoDraft || {}, true, readonly)}</div>`;
     const members = `<div class="board-note" style="border-color:rgba(255,255,255,.10);background:rgba(255,255,255,.035);color:#c9c9c9"><b>成员与关联是两件事。</b>成员用于项目内协作与权限；会话关联始终在会话菜单里显式完成，移除成员不会自动关联或删除任何会话。</div>
       <div class="field"><span class="fl">成员 Bots <span style="color:var(--dim);font-weight:400">${memberBots.length}</span></span>
         ${memberBots.map((b) => {
@@ -1842,24 +2099,25 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
         }).join("")}
         <button class="btn-sm" data-action="add-member">${ic("plus", "sm")} 添加 Bot</button>
       </div>`;
-    const folders = `<div class="board-note" style="border-color:rgba(255,255,255,.10);background:rgba(255,255,255,.035);color:#c9c9c9"><b>一个项目共享一个挂载。</b>成员 Bot 看到同一个目录；权限在项目层，不在每个 Bot 上重复配。只能添加 ${root} 的根目录或子路径。</div>
-      <div class="field"><span class="fl">已关联文件夹 <span style="color:var(--dim);font-weight:400">2</span></span>
-        <div class="folder-line"><span class="path">${root}</span><span class="access">读写</span><button class="icon-btn" aria-label="更多">${ic("more", "sm")}</button></div>
-        <div class="folder-line"><span class="path">${root}/exports</span><span class="access">只读</span><button class="icon-btn" aria-label="更多">${ic("more", "sm")}</button></div>
-        <span class="folder-note">移除后，新的运行不再挂载；正在运行的会话保留当前挂载，直到结束。</span>
+    const sandboxes = `<div class="board-note"><b>Project 是 Sandbox 的授权组。</b>关联的 Sandbox 授权给项目成员 Bot；Sandbox 本身属于设备，不属于项目。Bot 还可以有额外 Sandbox；Session 只选择 Bash 能用哪些。</div>
+      <div class="field"><span class="fl">已关联 Sandbox <span style="color:var(--dim);font-weight:400">${projectSbx.length}</span></span>
+        ${projectSbx.length ? projectSbx.map(({ link, sandbox }) => {
+          const device = sandboxDevice(sandbox);
+          const owner = sandboxOwner(sandbox);
+          return `<div class="assoc-row" data-project-sandbox="${sandbox.id}"><span class="sbox-icon">${ic("server", "sm")}</span><div class="assoc-main"><span class="assoc-name">${esc(sandbox.name)}</span><span class="assoc-addr">${esc(sandbox.address)} · ${esc(device ? device.name : "设备")}</span><span class="assoc-src">所有者 ${esc(owner ? owner.name : "—")} · 项目授权 ${accessLabel(link.access)}</span></div><span class="access-pill">${accessLabel(link.access)}</span>${readonly ? "" : `<button class="btn-sm ghost" data-action="remove-project-sandbox" data-sandbox="${sandbox.id}">移除</button>`}</div>`;
+        }).join("") : `<div class="project-empty-row">${ic("server", "sm")} 还没有关联 Sandbox <button data-action="add-project-sandbox">添加 Sandbox</button></div>`}
+        ${readonly ? "" : `<button class="btn-sm" data-action="add-project-sandbox">${ic("plus", "sm")} 添加 Sandbox</button>`}
+        <span class="folder-note">CLI：<code>keel project sandbox add &lt;project&gt; &lt;sandbox&gt; --access read|write|delete</code>；移除只撤销授权组，不删除 Sandbox。</span>
       </div>
-      <div class="field"><span class="fl">添加文件夹</span>
-        <div class="field-row"><input class="inp" data-folder-path style="flex:1" value="${esc(state.folderSheetPath)}" placeholder="${root}/archive" aria-label="文件夹路径" aria-invalid="${!!state.folderSheetError}"><button class="btn" data-action="add-folder">${ic("folder-plus", "sm")} 添加</button></div>
-        ${state.folderSheetError ? `<span class="field-error" role="alert">${esc(state.folderSheetError)}</span>` : `<span class="folder-note">路径必须是共享挂载下的绝对路径；不需要在项目里重复登记根目录。</span>`}
-      </div>`;
+      <div class="field"><span class="fl">成员的有效授权</span><span class="hint">有效授权 = 项目授权组 ∪ Bot 额外授权；Session 再从中选择 Bash 可用集合，不自动推导。</span></div>`;
     const board = `<div class="board-note"><b>Board 不属于项目。</b> Keel 没有自有 board 行；Board 是 keel-board 里按 tenant 的 channel 路径。项目只记录一个前缀；把 Board 分发给 Bot 需要 per-bot 授权。</div>
       <div class="field"><span class="fl">Channel 前缀</span><div class="readonly-value">${esc(channel)}</div><span class="hint">归档或删除项目不会影响关联的 Board。</span></div>
       <div class="field"><button class="btn" data-overlay-open="boards" data-overlay-project="${project.id}">打开 Project Board 面板</button></div>`;
     return `<div class="overlay" data-overlay-backdrop="1">
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="folder-title">
         <div class="sheet-head"><h3 id="folder-title">项目设置 · ${esc(project.name)}</h3><span class="sub">${tabLabel}</span><button class="icon-btn" data-close-overlay="1" aria-label="关闭">${ic("x")}</button></div>
-        <div class="sheet-tabs" role="tablist">${tabBtn("basic", "基本")}${tabBtn("members", "成员")}${tabBtn("folders", "文件夹")}${tabBtn("board", "Board")}</div>
-        <div class="sheet-body">${tab === "basic" ? basic : tab === "members" ? members : tab === "board" ? board : folders}</div>
+        <div class="sheet-tabs" role="tablist">${tabBtn("basic", "基本")}${tabBtn("members", "成员")}${tabBtn("sandboxes", "Sandbox")}${tabBtn("board", "Board")}</div>
+        <div class="sheet-body">${tab === "basic" ? basic : tab === "members" ? members : tab === "board" ? board : sandboxes}</div>
         <div class="sheet-foot">${tab === "basic" && !readonly ? `<button class="btn ghost" data-close-overlay="1">取消</button><button class="btn primary" data-action="save-project">保存</button>` : `<button class="btn primary" data-close-overlay="1">完成</button>`}</div>
       </div>
     </div>`;
@@ -1888,6 +2146,161 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     </div>`;
   }
 
+  function sandboxRowMarkup(sandbox, opts = {}) {
+    const owner = sandboxOwner(sandbox);
+    const device = sandboxDevice(sandbox);
+    const depth = opts.flat ? 0 : sandboxDepth(sandbox) * 10;
+    return `<div class="sandbox-row" data-sandbox-row="${sandbox.id}" style="--depth:${depth}px">
+      <span class="sbox-icon">${sandbox.isDeviceRoot ? ic("server", "sm") : ic("terminal", "sm")}</span>
+      <div class="sbox-main">
+        <span class="sbox-name">${esc(sandbox.name)} ${sandbox.isDeviceRoot ? `<span class="badge neutral">设备</span>` : ""}</span>
+        <span class="sbox-addr">${esc(sandbox.address)} · 父 ${esc(sandbox.parentAddress || "—")}</span>
+        <span class="sbox-meta">所有者 ${esc(owner ? owner.name : "—")} · ${sandboxPolicyChips(sandbox)}</span>
+      </div>
+      <span class="access-pill">${opts.accessLabel || formatAccess("read,write")}</span>
+      <div class="actions">${opts.actions == null ? `<button class="btn-sm" data-action="sandbox-grant" data-sandbox="${sandbox.id}">授权</button><button class="btn-sm ghost" data-action="sandbox-create-child" data-sandbox="${sandbox.id}">+ 子 Sandbox</button>` : opts.actions}</div>
+    </div>`;
+  }
+
+  function devicesSheet() {
+    const tab = state.deviceTab;
+    const tabLabel = tab === "sandboxes" ? "Sandbox" : "设备";
+    const tabBtn = (id, label) => `<button class="sheet-tab${tab === id ? " on" : ""}" data-device-tab="${id}" aria-selected="${tab === id}">${label}</button>`;
+    const deviceRows = DEVICES.map((d) => `<div class="device-row" data-device-row="${d.id}">
+      <span class="status-dot ${d.status}"></span>
+      <div style="min-width:0"><div class="name">${esc(d.name)}${d.current ? ` <span class="badge neutral">当前设备</span>` : ""}</div><div class="addr">${esc(d.address)} · ${esc(d.source)}</div></div>
+      <span class="meta">${sandboxesForDevice(d.id).length} Sandbox · ${esc(d.lastProbe)}</span>
+      <div class="actions"><button class="btn-sm" data-action="probe-device" data-device="${d.id}">探测</button>${d.current ? "" : `<button class="btn-sm ghost" data-action="remove-device" data-device="${d.id}">移除</button>`}</div>
+    </div>`).join("");
+    const sandboxGroups = DEVICES.map((d) => {
+      const list = SANDBOXES.filter((s) => s.deviceId === d.id).sort((a, b) => (sandboxDepth(a) - sandboxDepth(b)) || a.address.localeCompare(b.address));
+      return `<div class="sandbox-group" data-device-group="${d.id}"><div class="sandbox-group-head"><span class="status-dot ${d.status}"></span>${esc(d.name)}<span class="addr">${esc(d.address)}</span><span style="margin-left:auto">${list.length} 个</span></div>${list.map((s) => sandboxRowMarkup(s)).join("")}</div>`;
+    }).join("");
+    const devices = `<div class="board-note"><b>设备本身就是一个 Sandbox。</b>内置 SSH client 连接设备；密钥只存在设备管理，Sandbox 只存配置。OwnerBot 拥有当前设备的完整能力。</div>
+      <div class="field"><span class="fl">设备 <span style="color:var(--dim);font-weight:400">${DEVICES.length}</span></span>${deviceRows}
+        <div class="field-row"><button class="btn-sm" data-overlay-open="device-add">${ic("plus", "sm")} 添加设备</button><button class="btn-sm" data-action="import-ssh">从本机 SSH 配置导入</button></div>
+        <span class="folder-note">CLI：<code>keel device list|add|remove|probe</code>。探测只验证连通与认证，不改 Sandbox。</span>
+      </div>`;
+    const sandboxes = `<div class="board-note"><b>Sandbox 是纯配置，不是凭据。</b>一个 Sandbox 只关联一个设备；parent 地址指向父 Sandbox，最上层是设备。权限决定读/写/删；不在这里保存密钥。</div>
+      <div class="field"><span class="fl">Sandbox 树 <span style="color:var(--dim);font-weight:400">${SANDBOXES.length}</span></span>${sandboxGroups}
+        <div class="field-row"><button class="btn-sm" data-overlay-open="sandbox-create">${ic("plus", "sm")} 新建 Sandbox</button><button class="btn-sm" data-action="sandbox-grant" data-sandbox="${SANDBOXES.find((s) => !s.isDeviceRoot)?.id || SANDBOXES[0].id}">授权 Bot</button></div>
+        <span class="folder-note">CLI：<code>keel sandbox list|create|update|delete|grant</code>。父链必须无环；重复父级或跨设备父级会被拒绝。</span>
+      </div>`;
+    return `<div class="overlay" data-overlay-backdrop="1">
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="devices-title">
+        <div class="sheet-head"><h3 id="devices-title">设备与 Sandbox</h3><span class="sub">${tabLabel}</span><button class="icon-btn" data-close-overlay="1" aria-label="关闭">${ic("x")}</button></div>
+        <div class="sheet-tabs" role="tablist">${tabBtn("devices", "设备")}${tabBtn("sandboxes", "Sandbox")}</div>
+        <div class="sheet-body">${tab === "sandboxes" ? sandboxes : devices}</div>
+        <div class="sheet-foot"><button class="btn" data-close-overlay="1">关闭</button></div>
+      </div>
+    </div>`;
+  }
+
+  function deviceAddSheet() {
+    const d = state.deviceDraft;
+    return `<div class="overlay" data-overlay-backdrop="1"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="device-add-title">
+      <div class="sheet-head"><h3 id="device-add-title">添加设备</h3><span class="sub">SSH · 密钥在设备管理</span><button class="icon-btn" data-close-overlay="1" aria-label="关闭">${ic("x")}</button></div>
+      <div class="sheet-body">
+        <div class="board-note"><b>设备是一个顶层 Sandbox。</b>添加后会生成 <code>device://&lt;id&gt;</code> 根 Sandbox；OwnerBot 获得完整能力，其他 Bot 需要显式授权。</div>
+        <label class="field"><span class="fl">名称</span><input class="inp" data-device-name maxlength="40" value="${esc(d.name)}" placeholder="例如：生产机" aria-label="设备名称"></label>
+        <label class="field"><span class="fl">地址</span><input class="inp" data-device-address value="${esc(d.address)}" placeholder="ssh://deploy@10.0.4.21:22" aria-label="设备地址"><span class="hint">只接受 SSH 地址；密钥与 known_hosts 由设备管理维护，不写入 Sandbox。</span></label>
+        <label class="field"><span class="fl">从本机配置</span><select class="inp" data-device-import aria-label="从本机配置导入"><option value="manual"${d.importFrom === "manual" ? " selected" : ""}>手动填写</option><option value="ssh-config"${d.importFrom === "ssh-config" ? " selected" : ""}>~/.ssh/config 中选择</option></select><span class="hint">选择后只导入地址与用户名，不导入密钥内容。</span></label>
+        ${d.probe === "ready" ? `<div class="board-note"><b>探测通过。</b>SSH 认证与主机指纹已验证，可以添加。</div>` : d.probe === "failed" ? `<div class="submit-error" role="alert">连不上这台设备。检查地址、网络与设备管理里的密钥。</div>` : ""}
+      </div>
+      <div class="sheet-foot"><button class="btn ghost" data-action="probe-device-draft">${d.probe === "ready" ? "重新探测" : "探测"}</button><button class="btn primary" data-action="add-device" ${d.probe === "ready" ? "" : "disabled"}>添加设备</button></div>
+    </div></div>`;
+  }
+
+  function sandboxCreateSheet() {
+    const d = state.sandboxDraft;
+    const parents = SANDBOXES.map((s) => `<option value="${s.address}"${d.parentAddress === s.address ? " selected" : ""}>${esc(s.address)} · ${esc(s.name)}</option>`).join("");
+    return `<div class="overlay" data-overlay-backdrop="1"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sandbox-create-title">
+      <div class="sheet-head"><h3 id="sandbox-create-title">新建 Sandbox</h3><span class="sub">纯配置 · 不含密钥</span><button class="icon-btn" data-close-overlay="1" aria-label="关闭">${ic("x")}</button></div>
+      <div class="sheet-body">
+        <div class="board-note"><b>父级必须是同一台设备上的 Sandbox 或设备根。</b>子 Sandbox 的地址由父地址 + 名称生成；父链必须无环。</div>
+        <label class="field"><span class="fl">父 Sandbox</span><select class="inp" data-sandbox-parent aria-label="父 Sandbox">${parents}</select></label>
+        <label class="field"><span class="fl">名称</span><input class="inp" data-sandbox-name maxlength="40" value="${esc(d.name)}" placeholder="例如：生产部署" aria-label="Sandbox 名称"></label>
+        <label class="field"><span class="fl">所有者 Bot</span><select class="inp" data-sandbox-owner aria-label="所有者 Bot">${BOTS.map((b) => `<option value="${b.id}"${d.ownerBotId === b.id ? " selected" : ""}>${esc(b.name)} · ${esc(b.headline)}</option>`).join("")}</select><span class="hint">所有者默认可读/写；删除权限仍由授权决定。</span></label>
+        <div class="field-row"><label class="field" style="flex:1"><span class="fl">允许路径</span><input class="inp" data-sandbox-paths value="${esc(d.pathsAllow)}" placeholder="/srv/keel/app" aria-label="允许路径"></label><label class="field" style="flex:1"><span class="fl">禁止路径</span><input class="inp" data-sandbox-deny-paths value="${esc(d.pathsDeny)}" placeholder="/srv/keel/app/.env" aria-label="禁止路径"></label></div>
+        <div class="field-row"><label class="field" style="flex:1"><span class="fl">允许命令</span><input class="inp" data-sandbox-commands value="${esc(d.commandsAllow)}" placeholder="git,make,deploy" aria-label="允许命令"></label><label class="field" style="flex:1"><span class="fl">禁止命令</span><input class="inp" data-sandbox-deny-commands value="${esc(d.commandsDeny)}" placeholder="rm -rf,curl" aria-label="禁止命令"></label></div>
+        <label class="field"><span class="fl">授予访问</span><select class="inp" data-sandbox-access aria-label="默认访问"><option value="read"${d.access === "read" ? " selected" : ""}>只读</option><option value="read,write"${d.access === "read,write" ? " selected" : ""}>读写</option><option value="read,write,delete"${d.access === "read,write,delete" ? " selected" : ""}>读写删</option></select></label>
+        ${state.sandboxError ? `<div class="submit-error" role="alert">${esc(state.sandboxError)}</div>` : ""}
+      </div>
+      <div class="sheet-foot"><button class="btn ghost" data-close-overlay="1">取消</button><button class="btn primary" data-action="add-sandbox">创建 Sandbox</button></div>
+    </div></div>`;
+  }
+
+  function sandboxGrantSheet() {
+    const sandbox = sandboxById(state.sandboxGrantId) || SANDBOXES.find((s) => !s.isDeviceRoot);
+    if (!sandbox) return "";
+    const owner = sandboxOwner(sandbox);
+    return `<div class="overlay" data-overlay-backdrop="1"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sandbox-grant-title">
+      <div class="sheet-head"><h3 id="sandbox-grant-title">授权 Sandbox</h3><span class="sub">${esc(sandbox.name)}</span><button class="icon-btn" data-close-overlay="1" aria-label="关闭">${ic("x")}</button></div>
+      <div class="sheet-body">
+        <div class="board-note"><b>授权是独立表。</b>Sandbox 的归属不随 Project/Bot/Session 推导；这里只添加一条直接授权。<code>${esc(sandbox.address)}</code> 所有者 ${esc(owner ? owner.name : "—")}。</div>
+        <label class="field"><span class="fl">Bot</span><select class="inp" data-grant-bot aria-label="授权 Bot">${BOTS.map((b) => `<option value="${b.id}">${esc(b.name)} · ${esc(b.headline)}</option>`).join("")}</select></label>
+        <label class="field"><span class="fl">访问</span><select class="inp" data-grant-access aria-label="授权访问"><option value="read">只读</option><option value="read,write">读写</option><option value="read,write,delete">读写删</option></select></label>
+        <div class="field"><span class="fl">当前授权</span>${sandboxGrantSummary(sandbox).map((g) => { const b = botById(g.botId); return `<div class="assoc-row"><div class="assoc-main"><span class="assoc-name">${esc(b ? b.name : g.botId)}</span><span class="assoc-src">${esc(g.source)}</span></div><span class="access-pill">${accessLabel(g.access)}</span></div>`; }).join("") || `<span class="hint">还没有授权。</span>`}</div>
+        <span class="folder-note">CLI：<code>keel sandbox grant ${esc(sandbox.id)} --bot &lt;bot&gt; --access read|write|delete</code>。默认不给删除；删除权限需显式授予。</span>
+      </div>
+      <div class="sheet-foot"><button class="btn ghost" data-close-overlay="1">取消</button><button class="btn primary" data-action="add-sandbox-grant">授权</button></div>
+    </div></div>`;
+  }
+
+  function sandboxPickerSheet() {
+    const picker = state.sandboxPicker || { kind: "project", id: state.openProject };
+    const title = picker.kind === "create" ? "选择 Sandbox" : picker.kind === "bot" ? "给 Bot 添加 Sandbox" : "给项目添加 Sandbox";
+    const selected = picker.kind === "create" ? new Set(state.createDraft.sandboxIds) : picker.kind === "bot" ? new Set(botSandboxLinks(picker.id).map((x) => x.sandboxId)) : new Set(projectSandboxLinks(picker.id).map((x) => x.sandboxId));
+    const rows = SANDBOXES.map((s) => {
+      const device = sandboxDevice(s);
+      const on = selected.has(s.id);
+      return `<div class="picker-row" data-picker-sandbox="${s.id}"><span class="check${on ? " on" : ""}">${ic("check", "xs")}</span><div class="pr-main"><span class="pr-name">${esc(s.name)}</span><span class="pr-addr">${esc(s.address)} · ${esc(device ? device.name : "设备")} · ${esc(sandboxOwner(s)?.name || "—")}</span></div><button class="btn-sm${on ? " ghost" : ""}" data-action="toggle-sandbox-pick" data-sandbox="${s.id}">${on ? "移除" : "添加"}</button></div>`;
+    }).join("");
+    return `<div class="overlay" data-overlay-backdrop="1"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sandbox-picker-title">
+      <div class="sheet-head"><h3 id="sandbox-picker-title">${title}</h3><span class="sub">独立关联表</span><button class="icon-btn" data-close-overlay="1" aria-label="关闭">${ic("x")}</button></div>
+      <div class="sheet-body"><div class="board-note"><b>Project、Bot、Session 各自关联 Sandbox。</b>这里只改当前对象的关联；不会因项目成员身份推导 Bot 授权，也不会复制 Sandbox。</div><div class="picker-list">${rows}</div></div>
+      <div class="sheet-foot"><button class="btn primary" data-close-overlay="1">完成</button></div>
+    </div></div>`;
+  }
+
+  function botSandboxesSheet() {
+    const bot = botById(state.assocBot) || BOTS[0];
+    const effective = effectiveBotSandboxes(bot.id);
+    const projectRows = PROJECT_SANDBOXES.filter((link) => { const p = projectById(link.projectId); return p && p.members.includes(bot.id); });
+    const extra = BOT_SANDBOXES.filter((link) => link.botId === bot.id);
+    const rows = [...projectRows.map((link) => ({ link, source: `项目 · ${projectById(link.projectId)?.name || ""}`, removable: false })), ...extra.map((link) => ({ link, source: "Bot 额外授权", removable: true }))];
+    return `<div class="overlay" data-overlay-backdrop="1"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bot-sandboxes-title">
+      <div class="sheet-head"><h3 id="bot-sandboxes-title">Sandbox 授权</h3><span class="sub">${esc(bot.name)}</span><button class="icon-btn" data-close-overlay="1" aria-label="关闭">${ic("x")}</button></div>
+      <div class="sheet-body">
+        <div class="board-note"><b>项目授权组 ∪ Bot 额外授权 = 有效授权。</b>Session 只能从有效授权里选择 Bash 可用集合；三者是独立表，不自动推导。</div>
+        <div class="field"><span class="fl">有效 Sandbox <span style="color:var(--dim);font-weight:400">${effective.length}</span></span>
+          ${rows.map(({ link, source, removable }) => { const s = sandboxById(link.sandboxId); if (!s) return ""; return `<div class="assoc-row" data-bot-sandbox="${s.id}"><span class="sbox-icon">${ic("server", "sm")}</span><div class="assoc-main"><span class="assoc-name">${esc(s.name)}</span><span class="assoc-addr">${esc(s.address)}</span><span class="assoc-src">${esc(source)}</span></div><span class="access-pill">${accessLabel(link.access)}</span>${removable ? `<button class="btn-sm ghost" data-action="remove-bot-sandbox" data-sandbox="${s.id}">移除</button>` : ""}</div>`; }).join("") || `<div class="project-empty-row">还没有 Sandbox 授权</div>`}
+          <button class="btn-sm" data-action="add-bot-sandbox">${ic("plus", "sm")} 添加 Sandbox</button>
+        </div>
+        <span class="folder-note">CLI：<code>keel bot sandbox add|remove &lt;bot&gt; &lt;sandbox&gt; --access read|write|delete</code>。</span>
+      </div>
+      <div class="sheet-foot"><button class="btn primary" data-close-overlay="1">完成</button></div>
+    </div></div>`;
+  }
+
+  function sessionSandboxesSheet() {
+    const session = sessionById(state.assocSession) || sessionById(state.activeSession) || SESSIONS[0];
+    const bot = botById(session.botId);
+    const effective = effectiveBotSandboxes(session.botId);
+    const selected = new Set(sessionSandboxIds(session.id));
+    return `<div class="overlay" data-overlay-backdrop="1"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="session-sandboxes-title">
+      <div class="sheet-head"><h3 id="session-sandboxes-title">Bash Sandbox</h3><span class="sub">${esc(session.title)}</span><button class="icon-btn" data-close-overlay="1" aria-label="关闭">${ic("x")}</button></div>
+      <div class="sheet-body">
+        <div class="board-note"><b>Session 只选择 Bash 能用哪些 Sandbox。</b>可选集合来自 ${esc(bot ? bot.name : "Bot")} 的有效授权（项目组 ∪ 额外授权）；保存的是显式 session_sandboxes 行，不运行时推导。</div>
+        <div class="field"><span class="fl">可用 Sandbox <span style="color:var(--dim);font-weight:400">${selected.size} / ${effective.length}</span></span>
+          ${effective.map(({ sandbox, access }) => `<div class="picker-row" data-session-sandbox="${sandbox.id}"><span class="check${selected.has(sandbox.id) ? " on" : ""}">${ic("check", "xs")}</span><div class="pr-main"><span class="pr-name">${esc(sandbox.name)}</span><span class="pr-addr">${esc(sandbox.address)} · ${esc(sandboxDevice(sandbox)?.name || "设备")}</span></div><span class="access-pill">${accessLabel(access)}</span><button class="btn-sm${selected.has(sandbox.id) ? " ghost" : ""}" data-action="toggle-session-sandbox" data-sandbox="${sandbox.id}">${selected.has(sandbox.id) ? "取消" : "加入"}</button></div>`).join("") || `<div class="project-empty-row">这个 Bot 还没有 Sandbox 授权。先在 Bot 的 Sandbox 面板或项目授权组里添加。</div>`}
+        </div>
+        <span class="folder-note">CLI：<code>keel session sandbox set &lt;session&gt; &lt;sandbox...&gt;</code> / <code>keel session sandbox list &lt;session&gt;</code>。不在 Bot 有效授权内的 Sandbox 会被拒绝。</span>
+      </div>
+      <div class="sheet-foot"><button class="btn primary" data-close-overlay="1">完成</button></div>
+    </div></div>`;
+  }
+
   function deleteSessionConfirm() {
     return `<div class="overlay" data-overlay-backdrop="1"><div class="confirm" role="alertdialog" aria-modal="true">
       <h3>删除这个会话？</h3><p>对话记录会从这台部署移除，无法恢复。项目标签与会话中的工具记录也会一起消失。</p>
@@ -1897,7 +2310,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
 
   function deleteProjectConfirm() {
     return `<div class="overlay" data-overlay-backdrop="1"><div class="confirm" role="alertdialog" aria-modal="true">
-      <h3>删除这个项目？</h3><p>只移除项目分组、成员与文件夹关联；会话、Bot 和 Board 都不会被删除。</p>
+      <h3>删除这个项目？</h3><p>只移除项目分组、成员与 Sandbox 关联；会话、Bot 和 Board 都不会被删除。</p>
       <div class="actions"><button class="btn ghost" data-close-overlay="1">取消</button><button class="btn danger" data-confirm="delete-project">删除项目</button></div>
     </div></div>`;
   }
@@ -1913,8 +2326,6 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
 
   // ---- mobile ------------------------------------------------------------
   const mQuery = (mode) => (state.mobile.queries && state.mobile.queries[mode] || "").trim().toLowerCase();
-  const mFilter = (mode) => state.filters[mode] || "all";
-  const mFilterSession = (mode, s) => (mFilter(mode) === "mine" ? !s.shared : mFilter(mode) === "shared" ? !!s.shared : true);
   const mQuerySession = (mode, s) => {
     const q = mQuery(mode);
     if (!q) return true;
@@ -1938,7 +2349,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     if (!projects.length) return "";
     const shown = projects.slice(0, 1);
     const rest = projects.length - shown.length;
-    return shown.map((p) => `<span class="m-chip-wrap"><button class="m-chip" data-chip-project="${p.id}" data-chip-session="${s.id}" aria-label="在 Projects 中打开 ${esc(p.name)}"><span class="m-chip-face"><span class="cl logo-${p.tone}">${esc(p.initial)}</span>${esc(p.name)}</span></button></span>`).join("") +
+    return shown.map((p) => `<span class="m-chip-wrap"><button class="m-chip" data-chip-project="${p.id}" data-chip-session="${s.id}" aria-label="在 Projects 中打开 ${esc(p.name)}"><span class="m-chip-face">${logoMini(p)}${esc(p.name)}</span></button></span>`).join("") +
       (rest > 0 ? `<span class="m-chip-wrap"><button class="m-chip more" data-chip-more="${s.id}" aria-label="还有 ${rest} 个项目"><span class="m-chip-face">+${rest}</span></button></span>` : "");
   }
 
@@ -1947,10 +2358,10 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     if (!bot) return "";
     const chips = mChips(s, opts.excludeProject);
     const selected = state.activeSession === s.id ? " selected" : "";
-    return `<div class="m-row m-session-row${chips ? " with-chips" : ""}${opts.child ? " m-session-child" : ""}${selected}" data-m-row data-kind="session" data-id="${s.id}">
+    return `<div class="m-row m-session-row${chips ? " with-chips" : ""}${opts.child ? " m-session-child" : ""}${selected}" data-m-row data-kind="session" data-id="${s.id}"${s.shared ? ` data-shared="1"` : ""}>
       <button class="m-row-main" data-m-open-session="${s.id}" aria-label="打开会话 ${esc(s.title)}，${esc(bot.name)}">
         ${opts.avatar === false ? "" : `<span class="avatar">${esc(initial(bot.name))}</span>`}
-        <span class="row-text"><span class="row-title-line">${state.pinned.has(s.id) && opts.pinMark !== false ? pinMark() : ""}<span class="row-title">${esc(s.title)}</span>${statusBadge(s)}</span><span class="row-sub">${esc(s.preview)}</span></span>
+        <span class="row-text"><span class="row-title-line">${state.pinned.has(s.id) && opts.pinMark !== false ? pinMark() : ""}<span class="row-title">${esc(s.title)}</span>${statusBadge(s)}${s.shared ? `<span class="badge neutral">共享</span>` : ""}</span><span class="row-sub">${esc(s.preview)}</span></span>
         <span class="row-meta"><span class="t">${esc(s.timeLabel)}</span></span>
       </button>
       <button class="m-kebab" data-m-menu="session" data-id="${s.id}" aria-label="会话操作 ${esc(s.title)}">${ic("more")}</button>
@@ -1960,7 +2371,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
 
   function mBotRow(b) {
     const mode = "bots";
-    const sessions = botSessions(b.id).filter((s) => mFilterSession(mode, s)).filter((s) => mQuerySession(mode, s));
+    const sessions = botSessions(b.id).filter((s) => mQuerySession(mode, s));
     if (!sessions.length) return "";
     const open = state.mobile.botsOpen === b.id;
     return `<div class="m-row m-bot-row" data-m-row data-kind="bot" data-id="${b.id}">
@@ -1977,7 +2388,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
   function mProjectRow(p) {
     return `<div class="m-row m-project-row" data-m-row data-kind="project" data-id="${p.id}">
       <button class="m-row-main" data-m-project="${p.id}" aria-label="${esc(p.name)}，${projectMembers(p).length} 个 Bot，${projectSessions(p.id).length} 个会话">
-        <span class="m-project-logo logo-${p.tone} ${p.shape === "circle" ? "circle" : p.shape === "square" ? "square" : ""}">${esc(p.initial)}</span>
+        ${logoMarkup(p, "m-project-logo")}
         <span class="row-text"><span class="row-title">${esc(p.name)}</span><span class="row-sub">${esc(p.desc)}</span></span>
         <span class="row-meta"><span class="s">${projectMembers(p).length} Bot · ${projectSessions(p.id).length} 会话</span></span>
         <span style="color:var(--dim);margin-left:2px">${ic("chevron-right", "sm")}</span>
@@ -1992,15 +2403,6 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       <button class="mode-tab m${mode === "projects" ? " active" : ""}" data-m-mode="projects" role="tab" aria-selected="${mode === "projects"}"><b>Projects</b><span>项目</span></button>
       <button class="mode-tab m${mode === "sessions" ? " active" : ""}" data-m-mode="sessions" role="tab" aria-selected="${mode === "sessions"}"><b>Sessions</b><span>会话</span></button>
     </div>`;
-  }
-
-  function mFilterRow(mode) {
-    const all = liveSessions().length;
-    const mine = liveSessions().filter((s) => !s.shared).length;
-    const shared = liveSessions().filter((s) => s.shared).length;
-    const f = mFilter(mode);
-    const btn = (id, label, n) => `<button class="${f === id ? "active" : ""}" data-m-filter="${id}" data-m-filter-mode="${mode}" role="radio" aria-checked="${f === id}"><span class="face">${label}<span class="n">${n}</span></span></button>`;
-    return `<div class="m-filter" role="radiogroup" aria-label="筛选会话来源">${btn("all", "全部", all)}${btn("mine", "我的", mine)}${btn("shared", "共享给我", shared)}</div>`;
   }
 
   function mPin(mode) {
@@ -2023,7 +2425,6 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       <div class="m-head"><h1>工作</h1><span class="sub">${mode === "bots" ? "AI 员工" : mode === "projects" ? "项目" : "会话"}</span><div class="right"><button class="icon-btn" ${mode === "projects" ? `data-overlay-open="create" aria-label="新建项目"` : `data-action="new-session" aria-label="新建会话"`}>${ic("plus")}</button></div></div>
       ${mModes(mode)}
       <div class="m-search"><div class="search">${ic("search", "sm")}<input data-m-search data-m-search-mode="${mode}" value="${esc(state.mobile.queries && state.mobile.queries[mode] || "")}" placeholder="${mode === "projects" ? "搜索项目或成员" : mode === "sessions" ? "搜索会话或消息" : "搜索 Bot 或会话"}" aria-label="搜索"></div></div>
-      ${mode === "projects" ? "" : mFilterRow(mode)}
       ${content}
       ${opts.tabs === false ? "" : mTabs()}
     </div>`;
@@ -2039,13 +2440,13 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     const all = sortedProjects().filter((p) => mQueryProject("projects", p)).filter((p) => !archivedProject(p));
     const archived = sortedProjects().filter((p) => mQueryProject("projects", p)).filter((p) => archivedProject(p));
     const rows = all.map(mProjectRow).join("");
-    const empty = `<div class="empty m-empty"><span class="eicon">${ic("folder", "lg")}</span><h4>还没有项目</h4><p>项目把一个目标下的 Bot、会话和文件夹放在一起。</p><div class="empty-actions"><button class="btn-sm primary" data-overlay-open="create">新建项目</button></div></div>`;
+    const empty = `<div class="empty m-empty"><span class="eicon">${ic("folder", "lg")}</span><h4>还没有项目</h4><p>项目把一个目标下的 Bot、会话和 Sandbox 放在一起。</p><div class="empty-actions"><button class="btn-sm primary" data-overlay-open="create">新建项目</button></div></div>`;
     return `<div class="m-list">${mPin("projects")}<div class="m-list-head"><span>Projects</span><span class="sort">按最近活动</span></div>${rows || (archived.length ? "" : empty)}${archived.length ? `<div class="archived-zone"><div class="m-archived">${ic("archive", "sm")} 已归档 · ${archived.length}</div></div>` : ""}</div>`;
   }
 
   function mSessionList() {
     const q = mQuery("sessions");
-    const source = liveSessions().filter((s) => mFilterSession("sessions", s)).filter((s) => mQuerySession("sessions", s));
+    const source = liveSessions().filter((s) => mQuerySession("sessions", s));
     const normal = q ? source : source.filter((s) => !state.pinned.has(s.id));
     const rows = normal.map((s) => mSessionRow(s, {})).join("");
     const empty = `<div class="empty m-empty"><span class="eicon">${ic("message", "lg")}</span><h4>${source.length && !normal.length ? "全部会话都置顶了" : "还没有会话"}</h4><p>${source.length && !normal.length ? "取消置顶后，会话会回到这里。" : "新建一个会话，Keel 会从第一条消息开始。"}</p></div>`;
@@ -2060,7 +2461,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       <div class="m-top"><div class="m-brand"><span class="brand-mark">K</span><span class="brand-name">KEEL</span></div><div class="right"><span class="avatar" style="width:24px;height:24px;font-size:10px">李</span></div></div>
       <div class="m-detail-head"><button class="back" data-m-back-projects="1" aria-label="返回项目列表">${ic("chevron-left")}</button><span class="title">${esc(p.name)}</span><div class="right"><button class="icon-btn" data-m-menu="project" data-id="${p.id}" aria-label="项目操作">${ic("more")}</button></div></div>
       <div class="m-detail">
-        <div class="m-hero"><span class="m-project-logo logo-${p.tone} ${p.shape === "circle" ? "circle" : p.shape === "square" ? "square" : ""}" style="width:56px;height:56px;font-size:22px;border-radius:14px">${esc(p.initial)}</span><div class="info"><h2>${esc(p.name)}</h2><p>${esc(p.desc)}</p><div class="meta">${members.length} Bot · ${sessions.length} 会话 · 2 个文件夹</div><div class="m-actions"><button class="btn primary">${ic("plus", "sm")} 新建会话</button><button class="btn">${ic("settings", "sm")} 设置</button></div></div></div>
+        <div class="m-hero">${logoMarkup(p, "m-project-logo", "width:56px;height:56px;font-size:22px;border-radius:14px")}<div class="info"><h2>${esc(p.name)}</h2><p>${esc(p.desc)}</p><div class="meta">${members.length} Bot · ${sessions.length} 会话 · ${projectSandboxLinks(p.id).length} 个 Sandbox</div><div class="m-actions"><button class="btn primary">${ic("plus", "sm")} 新建会话</button><button class="btn">${ic("settings", "sm")} 设置</button></div></div></div>
         <div class="m-section"><div class="m-section-head">成员与最新会话<span class="n">${members.length} Bot</span></div>
           ${members.map((b) => {
             const latest = projectBotLatest(p.id, b.id);
@@ -2071,10 +2472,9 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
             </div>`;
           }).join("")}
         </div>
-        <div class="m-section"><div class="m-section-head">文件夹<span class="n">2 个路径 · 1 个挂载</span></div>
-          <div class="m-folder-row">${ic("folder", "sm")}<span class="path">/srv/keel/workspaces/acme/support</span><span class="access">读写</span></div>
-          <div class="m-folder-row">${ic("folder", "sm")}<span class="path">…/support/exports</span><span class="access">只读</span></div>
-          <p style="font-size:11px;color:var(--dim);line-height:1.55">所有成员 Bot 看到同一个目录；权限在项目层。</p>
+        <div class="m-section"><div class="m-section-head">Sandbox<span class="n">1 个授权组</span></div>
+          <div class="m-folder-row">${ic("server", "sm")}<span class="path">sbx-local-support</span><span class="access">读写</span></div>
+          <p style="font-size:11px;color:var(--dim);line-height:1.55">Project 只是 Sandbox 授权组；Sandbox 属于设备，不拥有目录，不保存密钥。Bot 可另有额外 Sandbox。</p>
         </div>
         <div class="m-section"><div class="m-section-head">Board<span class="n">二阶段</span></div>
           <div class="m-board-note">Board 不属于项目。项目只记录 channel 前缀；分发给 Bot 需要 per-bot 授权。归档项目不会影响 Board。</div>
@@ -2088,11 +2488,11 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     const sheet = `<div class="m-sheet" data-overlay-backdrop="1"><div class="m-sheet-panel">
       <div class="m-sheet-head"><h3>新建项目</h3><div class="right"><button class="icon-btn" data-close-overlay="1" aria-label="关闭">${ic("x")}</button></div></div>
       <div class="m-sheet-body">
-        <div class="field"><span class="fl">Logo</span>${logoPick(state.logoDraft || { initial: "售", tone: "blue", shape: "rounded" }, true)}</div>
+        <div class="field"><span class="fl">Logo</span>${logoPick(state.logoDraft || {}, true)}</div>
         <label class="field"><span class="fl">名称</span><input class="inp" value="售后支持" aria-label="项目名称"><span class="hint">显示在项目行和会话的 Project chip 上。</span></label>
         <label class="field"><span class="fl">一句话说明</span><input class="inp" value="客服与退款的日常处理" aria-label="项目说明"></label>
         <div class="field"><span class="fl">成员 Bots</span><div class="selected-chips"><span class="sel-chip"><span class="avatar">客</span>客服一号<button class="x" aria-label="移除 客服一号">${ic("x", "xs")}</button></span><span class="sel-chip"><span class="avatar">订</span>订单查询<button class="x" aria-label="移除 订单查询">${ic("x", "xs")}</button></span><button class="btn-sm">${ic("plus", "sm")} 添加</button></div><span class="hint">成员可以先于会话加入；移除成员不会删除已有会话。</span></div>
-        <div class="field"><span class="fl">文件夹</span><div class="folder-line"><span class="path">/srv/keel/workspaces/acme/support</span><span class="access">读写</span></div><span class="folder-note">项目内所有成员 Bot 共享这一个挂载；v1 登记已有目录。</span></div>
+        <div class="field"><span class="fl">Sandbox</span><div class="selected-chips"><span class="sel-chip">${ic("server", "xs")}售后工作区<button class="x" aria-label="移除 售后工作区">${ic("x", "xs")}</button></span><button class="btn-sm">${ic("plus", "sm")} 添加</button></div><span class="folder-note">Project 只把 Sandbox 授权给成员 Bot；不拥有目录、不保存密钥。</span></div>
       </div>
       <div class="m-sheet-foot"><button class="btn ghost">取消</button><button class="btn primary">创建项目</button></div>
     </div></div>`;
@@ -2106,6 +2506,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       <button class="m-menu-item">${ic("message", "sm")} 打开会话</button>
       <button class="m-menu-item" aria-pressed="true">${ic("pin", "sm")} 取消置顶</button>
       <button class="m-menu-item">${ic("folder", "sm")} 关联到项目…</button>
+      <button class="m-menu-item">${ic("terminal", "sm")} Bash Sandbox…</button>
       <button class="m-menu-item">${ic("share", "sm")} 共享…</button>
       <button class="m-menu-item">${ic("download", "sm")} 导出会话</button>
       <button class="m-menu-item danger">${ic("trash", "sm")} 删除会话</button>
@@ -2149,11 +2550,6 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
           <button class="mode-tab" role="tab" aria-selected="false"><b>Sessions</b><span>会话</span></button>
         </div>
         <div class="search">${ic("search", "sm")}<span>搜索 Bot 或会话</span></div>
-        <div class="filter" role="radiogroup" aria-label="筛选会话来源">
-          <button class="active" role="radio" aria-checked="true">全部<span class="n">9</span></button>
-          <button role="radio" aria-checked="false">我的<span class="n">8</span></button>
-          <button role="radio" aria-checked="false">共享给我<span class="n">1</span></button>
-        </div>
       </div>
       <div class="list-scroll">
         ${tabletPinZone()}
@@ -2201,6 +2597,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       return [
         { label: "新建会话", icon: "plus", action: "new-session" },
         { label: "打开 Bot 详情", icon: "external", action: "open-bot" },
+        { label: "Sandbox 授权…", icon: "server", action: "bot-sandboxes" },
         { label: "复制 Bot 名称", icon: "copy", action: "copy-bot" },
       ];
     }
@@ -2212,6 +2609,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
         { label: pinned ? "取消置顶" : "置顶会话", icon: "pin", action: "pin" },
         { sep: true },
         { label: "关联到项目…", icon: "folder", action: "link-project" },
+        { label: "Bash Sandbox…", icon: "terminal", action: "session-sandboxes" },
         { label: "共享…", icon: "share", action: "share" },
         { label: "导出会话", icon: "download", action: "export" },
         { sep: true },
@@ -2222,7 +2620,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       return [
         { label: "新建会话…", icon: "plus", action: "new-session" },
         { label: "管理成员", icon: "users", action: "members" },
-        { label: "管理文件夹", icon: "folder", action: "folders" },
+        { label: "管理 Sandbox", icon: "server", action: "folders" },
         { label: "项目设置…", icon: "settings", action: "project-settings" },
         { sep: true },
         { label: "归档项目", icon: "archive", action: "archive-project" },
@@ -2233,6 +2631,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       return [
         { label: "新建会话", icon: "plus", action: "new-session" },
         { label: "打开 Bot 详情", icon: "external", action: "open-bot" },
+        { label: "Sandbox 授权…", icon: "server", action: "bot-sandboxes" },
         { sep: true },
         { label: "移出项目", icon: "users", action: "remove-member", danger: true },
       ];
@@ -2246,6 +2645,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
         { label: "在 Bots 中定位", icon: "bot", action: "locate-bot" },
         { label: "从项目移除", icon: "x", action: "remove-from-project" },
         { sep: true },
+        { label: "Bash Sandbox…", icon: "terminal", action: "session-sandboxes" },
         { label: "共享…", icon: "share", action: "share" },
         { label: "导出会话", icon: "download", action: "export" },
         { sep: true },
@@ -2349,9 +2749,11 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     if (action === "folders" || action === "project-settings") {
       const scoped = type === "project" && id && projectById(id) ? id : state.openProject;
       if (scoped) state.openProject = scoped;
-      setOverlay("folders", { projectId: scoped, tab: action === "project-settings" ? "basic" : "folders" });
+      setOverlay("folders", { projectId: scoped, tab: action === "project-settings" ? "basic" : "sandboxes" });
       return;
     }
+    if (action === "bot-sandboxes") { state.assocBot = id; setOverlay("bot-sandboxes"); return; }
+    if (action === "session-sandboxes" && sessionById(id)) { state.assocSession = id; setOverlay("session-sandboxes"); return; }
     if (action === "members") { showToast("项目设置 → 成员（设计规格，板面未展开）"); return; }
     if (action === "locate-bot") {
       const s = sessionById(id);
@@ -2411,10 +2813,14 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     params.set("view", state.mode);
     if (state.mode === "projects" && state.openProject) params.set("project", state.openProject);
     if (state.activeSession) params.set("session", state.activeSession);
+    const overlay = state.overlay === "folders" ? "project-" + (state.projectSheetTab || "sandboxes") : state.overlay;
+    if (["devices", "project-basic", "project-members", "project-sandboxes", "project-board", "bot-sandboxes", "session-sandboxes"].includes(overlay)) params.set("overlay", overlay);
+    if (overlay === "bot-sandboxes" && state.assocBot) params.set("bot", state.assocBot);
+    if (overlay === "session-sandboxes" && state.assocSession) params.set("session_panel", state.assocSession);
     const hash = location.hash || "";
     const url = `?${params.toString()}${hash}`;
     try {
-      history[push ? "pushState" : "replaceState"]({ view: state.mode, project: state.openProject, session: state.activeSession }, "", url);
+      history[push ? "pushState" : "replaceState"]({ view: state.mode, project: state.openProject, session: state.activeSession, overlay }, "", url);
     } catch (err) { /* file:// or restricted host */ }
     updateURLDemo();
   }
@@ -2425,6 +2831,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     const view = params.get("view");
     const project = params.get("project");
     const session = params.get("session");
+    const overlay = params.get("overlay");
     if (["bots", "projects", "sessions"].includes(view)) state.mode = view;
     else if (fromPop) {
       state.mode = "bots";
@@ -2444,6 +2851,16 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       }
     }
     if (session && sessionById(session)) state.activeSession = session;
+    if (overlay === "devices") { state.overlay = "devices"; state.deviceTab = "devices"; }
+    if (overlay && overlay.startsWith("project-")) {
+      state.overlay = "folders";
+      state.projectSheetTab = overlay.replace(/^project-/, "") || "sandboxes";
+      state.projectDraft = baseProjectDraft(state.openProject || "prj-support");
+      state.openProject = state.projectDraft.id;
+      state.logoDraft = { ...logoOf(projectById(state.openProject)) };
+    }
+    if (overlay === "bot-sandboxes") { state.overlay = "bot-sandboxes"; state.assocBot = params.get("bot") || BOTS[0].id; }
+    if (overlay === "session-sandboxes") { state.overlay = "session-sandboxes"; state.assocSession = params.get("session_panel") || state.activeSession || "s1"; }
     updateURLDemo();
   }
 
@@ -2470,9 +2887,9 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     return {
       name: "售后支持",
       desc: "客服与退款的日常处理",
-      folderPath: FOLDER_ROOT + "/archive",
+      sandboxIds: ["sbx-local-support"],
       nameError: false,
-      folderError: false,
+      sandboxError: false,
       uploadError: false,
       loading: false,
       submitError: false,
@@ -2496,9 +2913,8 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       state.createDraft.nameError = true;
     } else if (name === "upload-error") {
       state.createDraft.uploadError = true;
-    } else if (name === "folder-error") {
-      state.createDraft.folderPath = "/srv/keel/other";
-      state.createDraft.folderError = true;
+    } else if (name === "sandbox-error") {
+      state.createDraft.sandboxError = true;
     } else if (name === "loading") {
       state.createDraft.loading = true;
     } else if (name === "failure") {
@@ -2510,10 +2926,11 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
   }
 
   function setSheetTab(tab) {
-    state.folderSheetTab = tab;
+    state.projectSheetTab = tab;
     if (tab === "basic") {
       const p = projectById(state.openProject) || PROJECTS[0];
       if (!state.projectDraft || state.projectDraft.id !== p.id) state.projectDraft = baseProjectDraft(p.id);
+      state.logoDraft = { ...logoOf(p) };
     }
     renderApp();
   }
@@ -2532,19 +2949,18 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       state.createVariant = "normal";
       state.createDraft = baseCreateDraft();
       state.createRequest += 1;
-      state.logoDraft = { initial: "售", tone: "blue", shape: "rounded" };
+      state.logoDraft = { text: "售后", pattern: "grid", from: "#1f4f7a", to: "#4099ff", angle: 135, fontScale: 1, shape: "rounded" };
     }
     if (name === "folders" || name === "boards") {
       if (scopedProject) state.openProject = scopedProject;
       const p = projectById(state.openProject) || PROJECTS[0];
       state.projectDraft = baseProjectDraft(p.id);
       if (name === "folders") {
-        state.folderSheetTab = ["basic", "members", "folders", "board"].includes(opts.tab) ? opts.tab : "folders";
-        state.folderSheetPath = folderRootFor(p) + "/archive";
-        state.folderSheetError = "";
-        state.logoDraft = { initial: p.initial, tone: p.tone, shape: p.shape };
+        state.projectSheetTab = ["basic", "members", "sandboxes", "board"].includes(opts.tab) ? opts.tab : "sandboxes";
+        state.logoDraft = { ...logoOf(p) };
       }
     }
+    if (name === "devices") state.deviceTab = opts.tab === "sandboxes" ? "sandboxes" : "devices";
     if (name === "create" || name === "folders" || name === "boards") {
       state.mode = "projects";
       state.ui = "success";
@@ -2558,6 +2974,121 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     state.overlay = name;
     renderApp();
     syncControls();
+    syncURL(false);
+  }
+
+  function setPinOrder(ids) {
+    ids.forEach((id, i) => { state.pinOrder[id] = ids.length - i; });
+    renderApp();
+    renderTablet();
+    renderMobile();
+  }
+
+  function focusPinGrip(id) {
+    requestAnimationFrame(() => {
+      const grip = document.querySelector(`[data-pin-grip="${id}"]`);
+      if (grip) grip.focus({ preventScroll: true });
+    });
+  }
+
+  function movePin(id, delta) {
+    const ids = pinnedList().map((s) => s.id);
+    const from = ids.indexOf(id);
+    if (from < 0) return;
+    const to = Math.max(0, Math.min(ids.length - 1, from + delta));
+    if (to === from) return;
+    ids.splice(from, 1);
+    ids.splice(to, 0, id);
+    setPinOrder(ids);
+    focusPinGrip(id);
+    announce(`置顶移到第 ${to + 1} 条`);
+  }
+
+  function dropPin(dragId, targetId, after) {
+    const ids = pinnedList().map((s) => s.id).filter((id) => id !== dragId);
+    const idx = ids.indexOf(targetId);
+    if (idx < 0) return;
+    ids.splice(after ? idx + 1 : idx, 0, dragId);
+    setPinOrder(ids);
+    focusPinGrip(dragId);
+    announce(`置顶已移动，第 ${ids.indexOf(dragId) + 1} 条`);
+    showToast("置顶顺序已保存（设计样例）");
+  }
+
+  function simulatePinConflict() {
+    const ids = pinnedList().map((s) => s.id);
+    if (ids.length < 2) { showToast("至少需要两条置顶才能演示冲突"); return; }
+    setPinOrder([...ids].reverse());
+    showToast("置顶顺序已被另一台设备更新；已刷新为最新顺序（设计样例，409 处理）");
+    announce("置顶顺序冲突，已刷新为最新顺序");
+  }
+
+  function onPinDragStart(e) {
+    const grip = e.target.closest("[data-pin-grip]");
+    if (!grip) return;
+    state.pinDragging = grip.dataset.pinGrip;
+    const row = grip.closest(".row");
+    if (row) row.classList.add("dragging");
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = "move";
+      try { e.dataTransfer.setData("text/plain", state.pinDragging); } catch (err) { /* noop */ }
+    }
+  }
+
+  function onPinPointerDown(e) {
+    const grip = e.target.closest("[data-pin-grip]");
+    if (!grip || e.button !== 0) return;
+    e.preventDefault();
+    state.pinDragging = grip.dataset.pinGrip;
+    grip.classList.add("grabbed");
+    grip.setPointerCapture?.(e.pointerId);
+  }
+
+  function onPinPointerMove(e) {
+    if (!state.pinDragging) return;
+    const row = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-pin-row]");
+    document.querySelectorAll(".pin-zone .row.drop-before,.pin-zone .row.drop-after").forEach((el) => el.classList.remove("drop-before", "drop-after"));
+    if (!row) return;
+    const rect = row.getBoundingClientRect();
+    row.classList.add(e.clientY > rect.top + rect.height / 2 ? "drop-after" : "drop-before");
+  }
+
+  function onPinPointerUp(e) {
+    if (!state.pinDragging) return;
+    const row = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-pin-row]");
+    if (row) {
+      const rect = row.getBoundingClientRect();
+      dropPin(state.pinDragging, row.dataset.pinRow, e.clientY > rect.top + rect.height / 2);
+    }
+    state.pinDragging = null;
+    document.querySelectorAll(".pin-zone .row.dragging,.pin-zone .row.drop-before,.pin-zone .row.drop-after,.pin-grip.grabbed").forEach((el) => el.classList.remove("dragging", "drop-before", "drop-after", "grabbed"));
+  }
+
+  function onPinDragOver(e) {
+    if (!state.pinDragging) return;
+    const row = e.target.closest("[data-pin-row]");
+    if (!row) return;
+    e.preventDefault();
+    const rect = row.getBoundingClientRect();
+    const after = e.clientY > rect.top + rect.height / 2;
+    document.querySelectorAll(".pin-zone .row.drop-before,.pin-zone .row.drop-after").forEach((el) => el.classList.remove("drop-before", "drop-after"));
+    row.classList.add(after ? "drop-after" : "drop-before");
+  }
+
+  function onPinDrop(e) {
+    if (!state.pinDragging) return;
+    const row = e.target.closest("[data-pin-row]");
+    if (!row) return;
+    e.preventDefault();
+    const rect = row.getBoundingClientRect();
+    dropPin(state.pinDragging, row.dataset.pinRow, e.clientY > rect.top + rect.height / 2);
+    state.pinDragging = null;
+    document.querySelectorAll(".pin-zone .row.dragging,.pin-zone .row.drop-before,.pin-zone .row.drop-after").forEach((el) => el.classList.remove("dragging", "drop-before", "drop-after"));
+  }
+
+  function onPinDragEnd() {
+    state.pinDragging = null;
+    document.querySelectorAll(".pin-zone .row.dragging,.pin-zone .row.drop-before,.pin-zone .row.drop-after").forEach((el) => el.classList.remove("dragging", "drop-before", "drop-after"));
   }
 
   function togglePin(id, sourceRow) {
@@ -2685,7 +3216,6 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     if (!p) { showToast("这个项目已不存在。"); return; }
     state.mode = "projects";
     state.queries.projects = "";
-    state.filters.projects = "all";
     state.overlay = null;
     state.openProject = projectId;
     state.openProjectBots = new Set();
@@ -2716,14 +3246,20 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     BOTS.length = 0; BOTS.push(...JSON.parse(JSON.stringify(DATA0.BOTS)));
     PROJECTS.length = 0; PROJECTS.push(...JSON.parse(JSON.stringify(DATA0.PROJECTS)));
     SESSIONS.length = 0; SESSIONS.push(...JSON.parse(JSON.stringify(DATA0.SESSIONS)));
+    DEVICES.length = 0; DEVICES.push(...JSON.parse(JSON.stringify(DATA0.DEVICES)));
+    SANDBOXES.length = 0; SANDBOXES.push(...JSON.parse(JSON.stringify(DATA0.SANDBOXES)));
+    PROJECT_SANDBOXES.length = 0; PROJECT_SANDBOXES.push(...JSON.parse(JSON.stringify(DATA0.PROJECT_SANDBOXES)));
+    BOT_SANDBOXES.length = 0; BOT_SANDBOXES.push(...JSON.parse(JSON.stringify(DATA0.BOT_SANDBOXES)));
+    SESSION_SANDBOXES.length = 0; SESSION_SANDBOXES.push(...JSON.parse(JSON.stringify(DATA0.SESSION_SANDBOXES)));
     state.mode = "bots";
     state.ui = "success";
     state.overlay = null;
     state.queries = { bots: "", projects: "", sessions: "" };
-    state.filters = { bots: "all", projects: "all", sessions: "all" };
     state.pinned = new Set(["s1", "s2"]);
     state.pinOrder = { s1: 2, s2: 1 };
     state.pinExpanded = false;
+    state.pinGrab = null;
+    state.pinDragging = null;
     state.openBot = "bot-support";
     state.openProject = "prj-support";
     state.openProjectBots = new Set(["bot-support"]);
@@ -2733,6 +3269,15 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     state.deletedSessions = new Set();
     state.deletedProjects = new Set();
     state.pending = null;
+    state.deviceTab = "devices";
+    state.deviceDraft = { name: "", address: "", importFrom: "manual", probe: "idle" };
+    state.sandboxDraft = { parentAddress: "device://local", name: "", ownerBotId: "bot-owner", pathsAllow: "/srv/keel", pathsDeny: "", commandsAllow: "", commandsDeny: "", access: "read,write" };
+    state.sandboxGrantId = null;
+    state.sandboxPicker = null;
+    state.sandboxError = "";
+    state.assocBot = null;
+    state.assocSession = null;
+    state.logoDraft = { text: "售后", pattern: "grid", from: "#1f4f7a", to: "#4099ff", angle: 135, fontScale: 1, shape: "rounded" };
     state.mobile.botsOpen = "bot-support";
     state.mobile.projectsScreen = "list";
     state.mobile.sessionsPinOpen = false;
@@ -2777,61 +3322,37 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     if (!grid) return;
     grid.innerHTML = `
       <div class="dialog-card"><span class="tag">SESSION · IRREVERSIBLE</span><div class="confirm"><h3>删除这个会话？</h3><p>对话记录会从这台部署移除，无法恢复。项目标签与会话中的工具记录也会一起消失。</p><div class="actions"><button class="btn ghost">取消</button><button class="btn danger">删除会话</button></div></div></div>
-      <div class="dialog-card"><span class="tag">PROJECT · ASSOCIATIONS ONLY</span><div class="confirm"><h3>删除这个项目？</h3><p>只移除项目分组、成员与文件夹关联；会话、Bot 和 Board 都不会被删除。</p><div class="actions"><button class="btn ghost">取消</button><button class="btn danger">删除项目</button></div></div></div>
+      <div class="dialog-card"><span class="tag">PROJECT · ASSOCIATIONS ONLY</span><div class="confirm"><h3>删除这个项目？</h3><p>只移除项目分组、成员与 Sandbox 关联；会话、Bot 和 Board 都不会被删除。</p><div class="actions"><button class="btn ghost">取消</button><button class="btn danger">删除项目</button></div></div></div>
       <div class="dialog-card"><span class="tag">MEMBER · FUTURE WORK</span><div class="confirm"><h3>把 客服一号 移出项目？</h3><p>它已有的会话仍留在项目里；之后的新会话不会自动加入，关联始终在会话菜单里显式完成。</p><div class="actions"><button class="btn ghost">取消</button><button class="btn danger">移出项目</button></div></div></div>`;
   }
 
-  function variantCard(no, title, impact, recVisual, altVisual, recText, altText, delta) {
+  function decisionCard(no, title, confirmed, landing, evidence, visual) {
     return `<div class="variant-card">
-      <div class="variant-head"><span class="no">${no}</span><h3>${title}</h3><span class="impact${impact === "大" ? " big" : ""}">结构影响：${impact}</span></div>
+      <div class="variant-head"><span class="no">${no}</span><h3>${title}</h3><span class="impact">已确认</span></div>
       <div class="variant-cols">
-        <div class="variant-col"><div class="vt"><span class="dot"></span><b>推荐 · 默认</b></div>${recVisual}<div class="delta">${recText}</div></div>
-        <div class="variant-col alt"><div class="vt"><span class="dot"></span><b>备选 · 若 Owner 改选</b></div>${altVisual}<div class="delta">${altText}</div></div>
+        <div class="variant-col"><div class="vt"><span class="dot"></span><b>Owner 已确认</b></div>${visual}<div class="delta">${confirmed}</div></div>
+        <div class="variant-col alt"><div class="vt"><span class="dot"></span><b>设计落地</b></div><div class="delta">${landing}</div></div>
       </div>
-      <p><b style="color:#d9d7d1">确切改动：</b>${delta}</p>
+      <p><b style="color:#d9d7d1">证据：</b>${evidence}</p>
     </div>`;
   }
 
   function renderVariants() {
     const grid = document.getElementById("variants-grid");
     if (!grid) return;
-    const sortRec = `<div class="mini-panel"><div class="mp-row"><span class="av">客</span><span class="tx">客服一号</span><span class="tm">14:32</span></div><div class="mp-row"><span class="av">发</span><span class="tx">发布守门员</span><span class="tm">13:05</span></div><div class="mp-note">按你最近发言 · Bot 回复不改变顺序</div></div>`;
-    const sortAlt = `<div class="mini-panel"><div class="mp-row"><span class="av">订</span><span class="tx">订单查询</span><span class="tm">刚刚</span></div><div class="mp-row"><span class="av">客</span><span class="tx">客服一号</span><span class="tm">14:32</span></div><div class="mp-note">按最近新建 · 新建但未发言会顶到最前</div></div>`;
-    const memberRec = `<div class="mini-panel"><div class="mp-row"><span class="lg">售</span><span class="tx">售后支持</span></div><div class="mp-row"><span class="av">知</span><span class="tx">知识库小助手</span><span class="tm">还没有会话</span></div><div class="mp-note">成员可以先于会话加入</div></div>`;
-    const memberAlt = `<div class="mini-panel"><div class="mp-row"><span class="lg">售</span><span class="tx">售后支持</span></div><div class="mp-row"><span class="av">客</span><span class="tx">客服一号</span><span class="tm">3 会话</span></div><div class="mp-note">只显示有项目会话的 Bot</div></div>`;
-    const folderRec = `<div class="mini-panel"><div class="mp-field">/srv/keel/workspaces/acme/support</div><div class="mp-row"><span class="tx">访问：读写</span></div><div class="mp-note">登记宿主目录 · 项目内共享一个挂载</div></div>`;
-    const folderAlt = `<div class="mini-panel"><div class="mp-field">名称：售后支持</div><div class="mp-field">根目录：Keel 生成 · 配额 20 GB</div><div class="mp-note">Keel 托管创建 · 备份/清理责任转移</div></div>`;
-    const pinRec = `<div class="mini-panel"><div class="mp-row" style="color:#d6d6d6"><span class="tx">置顶 · 2</span></div><div class="mp-row"><span class="av">客</span><span class="tx">退款流程里客户要求换货</span><span class="tm">14:32</span></div><div class="mp-note">账号级 · pinned_at 倒序</div></div>`;
-    const pinAlt = `<div class="mini-panel"><div class="mp-row" style="color:#d6d6d6"><span class="tx">团队置顶 · 2</span></div><div class="mp-row"><span class="mp-drag">≡</span><span class="av">客</span><span class="tx">退款流程里客户要求换货</span><span class="tm">李娜</span></div><div class="mp-note">租户级 + 手动排序（拖拽/键盘）</div></div>`;
-    const logoRec = `<div class="mini-panel"><div class="mp-logo-row"><span class="mp-logo">售</span><span class="mp-swatches"><i style="background:#4099ff"></i><i style="background:#46bf72"></i><i style="background:#ff8a30"></i></span></div><div class="mp-row"><span class="tx">换一个样式 · 上传图片</span></div><div class="mp-note">生成式 + 上传</div></div>`;
-    const logoAlt = `<div class="mini-panel"><div class="mp-logo-row"><span class="mp-logo">售</span></div><div class="mp-row"><span class="tx">换一个样式</span></div><div class="mp-note">只生成 · 无上传 / 或只上传</div></div>`;
-    const filterRec = `<div class="mini-panel"><div class="mp-filter"><span class="on">全部 9</span><span>我的 8</span><span>共享给我 1</span></div><div class="mp-row"><span class="av">客</span><span class="tx">客服一号</span><span class="tm">14:32</span></div><div class="mp-note">Bots / Sessions 保留过滤条；Projects 隐藏</div></div>`;
-    const filterAlt = `<div class="mini-panel"><div class="mp-row"><span class="tx" style="color:#d6d6d6">我的会话</span></div><div class="mp-row"><span class="av">客</span><span class="tx">客服一号</span></div><div class="mp-note">共享只出现在 Sessions 的独立区块</div></div>`;
+    const sortVisual = `<div class="mini-panel"><div class="mp-row"><span class="av">客</span><span class="tx">客服一号</span><span class="tm">14:32</span></div><div class="mp-row"><span class="av">发</span><span class="tx">发布守门员</span><span class="tm">13:05</span></div><div class="mp-note">按你最近发言 · Bot 回复不改变顺序</div></div>`;
+    const memberVisual = `<div class="mini-panel"><div class="mp-row"><span class="lg">售</span><span class="tx">售后支持</span></div><div class="mp-row"><span class="av">文</span><span class="tx">文档校对</span><span class="tm">还没有会话</span></div><div class="mp-note">显式成员 · 可以先于会话加入</div></div>`;
+    const sandboxVisual = `<div class="mini-panel"><div class="mp-row"><span class="tx">device://local</span><span class="tm">设备根</span></div><div class="mp-row"><span class="tx">└ sandbox://local/support</span><span class="tm">项目授权</span></div><div class="mp-row"><span class="tx">└ sandbox://prod/deploy</span><span class="tm">Bot 额外</span></div><div class="mp-note">一个 Sandbox 一个设备 · Project/Bot/Session 独立关联</div></div>`;
+    const pinVisual = `<div class="mini-panel"><div class="mp-row" style="color:#d6d6d6"><span class="tx">置顶 · 2</span><span class="tm">拖动排序</span></div><div class="mp-row"><span class="mp-drag">⋮⋮</span><span class="av">客</span><span class="tx">退款流程里客户要求换货</span><span class="tm">14:32</span></div><div class="mp-row"><span class="mp-drag">⋮⋮</span><span class="av">发</span><span class="tx">发布前检查 0.16.0</span><span class="tm">13:05</span></div><div class="mp-note">账号级 · sort_key 拖拽 + 键盘 + 409 冲突</div></div>`;
+    const logoVisual = `<div class="mini-panel"><div class="mp-logo-row"><span class="mp-logo" style="background:linear-gradient(135deg,#1f4f7a,#4099ff)">售后</span><span class="mp-swatches"><i style="background:#4099ff"></i><i style="background:#46bf72"></i><i style="background:#ff8a30"></i></span></div><div class="mp-row"><span class="tx">文字/emoji · 字号 · 图案 · 渐变 · 形状</span></div><div class="mp-note">NSH 内用渐变/重复渐变 + 自动换行文本实现</div></div>`;
+    const sharedVisual = `<div class="mini-panel"><div class="mp-row"><span class="tx" style="color:#d6d6d6">Bots</span><span class="tm">无共享会话</span></div><div class="mp-row"><span class="av">客</span><span class="tx">客服一号</span><span class="tm">14:32</span></div><div class="mp-row"><span class="tx" style="color:#d6d6d6">Sessions</span><span class="tm">共享 1</span></div><div class="mp-row"><span class="av">客</span><span class="tx">整理退款原因分类</span><span class="tm">共享</span></div><div class="mp-note">共享会话只出现在 Sessions</div></div>`;
     grid.innerHTML = [
-      variantCard("01", "Bots 排序键", "小", sortRec, sortAlt,
-        "Owner 最近一次发言。行时间与排序键一致；Bot 回复不刷新时间。",
-        "最近一次新建会话。新会话即使未发言也会把 Bot 顶到最前。",
-        "列表头小字「按你最近发言」→「按最近新建」；行时间改用 last_session_created_at；重排 demo 的触发事件从 Owner 消息改为 session.created。数据面排序键换一个，IA 不变。"),
-      variantCard("02", "Project ↔ Bot 成员", "大", memberRec, memberAlt,
-        "显式成员：可先组队、给无会话 Bot 配文件夹与权限；项目可 0 会话。",
-        "从项目会话派生：没有成员表；Bot 随会话出现；空项目只能等会话。",
-        "创建/设置 Sheet 删除「成员 Bots」段；Project-Bot 菜单删除「移出项目」；删除历史成员区；项目空态改为「项目里还没有会话」。文件夹权限只能按会话推断。"),
-      variantCard("03", "Project 文件夹", "大", folderRec, folderAlt,
-        "登记宿主已有目录；项目内共享一个挂载；读写/只读在项目层。",
-        "Keel 托管创建目录；字段变名称 + 根目录 + 配额；备份/清理由 Keel 负责。",
-        "文件夹 Sheet 字段、空态、错误与说明全换；创建 Sheet 的文件夹段同改；新增配额/备份/迁移设计。路径校验从「存在且可读」变「名称不冲突、配额足够」。"),
-      variantCard("04", "Pin 范围与排序", "中", pinRec, pinAlt,
-        "账号级；pinned_at 倒序；无手动排序；置顶区 header 只写「置顶」。",
-        "租户级或手动排序：header 写「团队置顶」，行显示 pin 人；或增加 drag handle 与「恢复按置顶时间」。",
-        "置顶区 header、行 meta、菜单文案（置顶（团队可见））、空态（团队还没有置顶）全改；手动排序需拖拽 + 键盘上移下移 + 冲突提示。"),
-      variantCard("05", "Project Logo", "小", logoRec, logoAlt,
-        "生成式（首字 + 颜色 + 形状）+ 上传；无图回退 initials + neutral。",
-        "只生成或只上传：少一套控件，但项目身份要么趋同，要么强制找图。",
-        "只生成：删除「上传图片」「移除图片」与图片错误；只上传：删除颜色/形状/换一个样式，空 Logo 显示上传占位。存储与裁剪设计不变。"),
-      variantCard("06", "全部 / 我的 / 共享给我", "大", filterRec, filterAlt,
-        "Bots / Sessions 保留每模式过滤条；Projects 隐藏；置顶不受来源过滤影响。",
-        "分类取代过滤：Bots 只显示我的会话；共享会话只在 Sessions 的独立区块出现。",
-        "删除过滤行；Bots 顶部说明「只显示你发起的会话」；Sessions 增加「我的 / 共享给我」分段；计数与空态改成分段标题。共享会话从工作主路径降级。"),
+      decisionCard("01", "Bots 排序键", "Owner 最近一次主动消息时间（last_user_message_at）；Bot 回复、后台事件不改变排序。", "列表头常驻「按你最近发言」；行时间使用同一个键；Bot 回复 demo 只刷新 L2 时间。", "行时间与排序键一致；bot-reply demo 前后 L1 顺序不变。", sortVisual),
+      decisionCard("02", "Project ↔ Bot 成员", "显式成员表；零会话成员允许，显示「还没有会话」。", "创建/设置 Sheet 保留成员段；Project-Bot 菜单保留「移出项目」；成员行即使无会话也显示。", "项目树 kb 的「文档校对」零会话成员；成员 tab 同文案。", memberVisual),
+      decisionCard("03", "Device / Sandbox 正交模型", "设备本身就是 Sandbox；一个 Sandbox 只关联一个设备；Sandbox 是纯配置（不含密钥），有父地址与所有者；Project/Bot/Session 各自独立关联 Sandbox。", "Project 只是授权组；Bot 可收额外 Sandbox；Session 只选择 Bash 可用集合。CLI 先验证：device list/add/remove/probe、sandbox list/create/update/delete/grant、project/bot/session sandbox 关联。", "设备/Sandbox 管理浮层、项目 Sandbox tab、Bot/Session 面板；verify.mjs 断言地址、父链、授权集合。", sandboxVisual),
+      decisionCard("04", "Pin 范围与排序", "账号级 + 支持拖拽排序；键盘可拿起/移动/放下；冲突用版本号处理。", "置顶区行前 grip；Space 拿起，↑/↓ 移动，Enter 放下；409 时刷新顺序并 toast；不把租户级作为默认。", "拖拽与键盘 demo；「模拟置顶冲突」按钮；sort_version 契约写进 spec。", pinVisual),
+      decisionCard("05", "Logo 复合控件", "前景文字/emoji 自动换行、字号、背景图案、可调渐变与颜色；NSH 内实现。", "项目创建/设置共用 logoPick：文字、字号、图案、渐变起止色与角度、形状；保存后项目行与 chip 同步。", "Logo 控件 5 组可操作；项目行/chip 渐变与文字更新；无图片依赖。", logoVisual),
+      decisionCard("06", "分类取代过滤", "移除全部/我的/共享给我；共享会话只出现在 Sessions tab。", "Bots 与 Projects 不渲染共享会话；Sessions 平铺包含共享行并标「共享」；搜索仍按模式。", "Bots 无 filter、无 s9；Sessions 有 s9 与共享 Badge。", sharedVisual),
     ].join("");
   }
 
@@ -2847,7 +3368,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       const copy = mode === "bots"
         ? ["还没有 Bot 和你对话", "去「员工」看看有哪些 AI 员工，或新建一个会话。", "新建会话"]
         : mode === "projects"
-          ? ["还没有项目", "项目把一个目标下的 Bot、会话和文件夹放在一起。", "新建项目"]
+          ? ["还没有项目", "项目把一个目标下的 Bot、会话和 Sandbox 放在一起。", "新建项目"]
           : ["还没有会话", "新建一个会话，Keel 会从第一条消息开始。", "新建会话"];
       body = `<div class="mini-empty"><span class="ei">${ic(mode === "projects" ? "folder" : mode === "bots" ? "bot" : "message", "sm")}</span><b>${copy[0]}</b><p>${copy[1]}</p><span class="b${mode === "bots" ? "" : " primary"}">${copy[2]}</span></div>`;
     } else if (ui === "error") {
@@ -2866,7 +3387,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     const successCount = mode === "bots" ? 4 : mode === "projects" ? 3 : 7;
     const listCount = ui === "empty" ? "0" : (ui === "success" ? String(successCount) : "—");
     const chromeOff = ["loading", "empty", "error"].includes(ui) ? " off" : "";
-    const chrome = ui === "permission" ? "" : `<div class="mini-search${chromeOff}">${ic("search", "xs")} ${mode === "projects" ? "搜索项目或成员" : mode === "sessions" ? "搜索会话或消息" : "搜索 Bot 或会话"}</div>${mode === "projects" ? "" : `<div class="mini-filter${["loading", "error"].includes(ui) ? " off" : ""}"><span class="on">全部</span><span>我的</span><span>共享给我</span></div>`}`;
+    const chrome = ui === "permission" ? "" : `<div class="mini-search${chromeOff}">${ic("search", "xs")} ${mode === "projects" ? "搜索项目或成员" : mode === "sessions" ? "搜索会话或消息" : "搜索 Bot 或会话"}</div>`;
     return `<div class="state-card"><div class="state-card-head"><b>${labels[ui]}</b><span class="n">${num} / ${mode.toUpperCase()}</span></div><div class="state-mini">${chrome}<div class="mini-listlabel"><span>${mode === "projects" ? "Projects" : mode === "bots" ? "Bots" : "全部会话"}</span><span>${listCount}</span></div>${body}</div></div>`;
   }
 
@@ -2875,7 +3396,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     if (!grid) return;
     grid.innerHTML = ["loading", "empty", "error", "permission", "success"].map((ui) => stateCard(stateLab.mode, ui)).join("");
     const off = document.getElementById("offline-card");
-    if (off) off.innerHTML = `<div class="offline-demo"><div class="strip">${ic("wifi-off", "sm")} 实时已断开，正在重连…<span class="retry">立即重试</span></div><div class="rows">${["退款流程里客户要求换货 · 14:32", "发布前检查 0.16.0 · 13:05", "订单 A-1024 状态不对 · 11:20"].map((t) => `<div class="r"><span class="av">${initial(t)}</span><span class="tx">${esc(t.split(" · ")[0])}</span><span class="tm">${esc(t.split(" · ")[1] || "")}</span></div>`).join("")}</div></div><div class="offline-note"><b>断线不是错误态。</b> 已加载内容保留，搜索与过滤仍可用；写操作（置顶、关联、创建项目、移出成员）禁用并写原因。条不用琥珀（琥珀只表示未保存/待办），用 wifi-off + 中性面。恢复后「已恢复」1.6s 消失，未读变更一次性重排，不逐条跳动。重连失败才出现「手动重试」。</div>`;
+    if (off) off.innerHTML = `<div class="offline-demo"><div class="strip">${ic("wifi-off", "sm")} 实时已断开，正在重连…<span class="retry">立即重试</span></div><div class="rows">${["退款流程里客户要求换货 · 14:32", "发布前检查 0.16.0 · 13:05", "订单 A-1024 状态不对 · 11:20"].map((t) => `<div class="r"><span class="av">${initial(t)}</span><span class="tx">${esc(t.split(" · ")[0])}</span><span class="tm">${esc(t.split(" · ")[1] || "")}</span></div>`).join("")}</div></div><div class="offline-note"><b>断线不是错误态。</b> 已加载内容保留，搜索仍可用；写操作（置顶、关联、创建项目、移出成员、Sandbox 授权）禁用并写原因。条不用琥珀（琥珀只表示未保存/待办），用 wifi-off + 中性面。恢复后「已恢复」1.6s 消失，未读变更一次性重排，不逐条跳动。重连失败才出现「手动重试」。</div>`;
   }
 
   // ---- events -------------------------------------------------------------
@@ -2898,12 +3419,20 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     if (pinMotion) { state.pinMotion = pinMotion.dataset.pinMotion; syncControls(); showToast(state.pinMotion === "shared" ? "共享元素：仅 CSS 克隆演示；生产待能力勘察" : "回退：源淡出 120ms + 布局 180ms + 目标淡入 180ms（CSS 模拟）"); return; }
     const sheetTab = e.target.closest("[data-sheet-tab]");
     if (sheetTab) { setSheetTab(sheetTab.dataset.sheetTab); return; }
+    const deviceTab = e.target.closest("[data-device-tab]");
+    if (deviceTab) { state.deviceTab = deviceTab.dataset.deviceTab; renderApp(); return; }
     const stageMode = e.target.closest("[data-stage-mode]");
     if (stageMode) { setMode(stageMode.dataset.stageMode); return; }
     const stageState = e.target.closest("[data-stage-state]");
     if (stageState) { setUI(stageState.dataset.stageState); return; }
     const stageOverlay = e.target.closest("[data-stage-overlay]");
-    if (stageOverlay) { setOverlay(stageOverlay.dataset.stageOverlay === "none" ? null : stageOverlay.dataset.stageOverlay); return; }
+    if (stageOverlay) {
+      const value = stageOverlay.dataset.stageOverlay;
+      if (value === "none") setOverlay(null);
+      else if (value === "sandboxes") setOverlay("devices", { tab: "sandboxes" });
+      else setOverlay(value);
+      return;
+    }
     const demo = e.target.closest("[data-demo]");
     if (demo) {
       const d = demo.dataset.demo;
@@ -2911,6 +3440,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       else if (d === "bot-reply") botReplyDemo();
       else if (d === "pin") pinNext();
       else if (d === "unpin") unpinOne();
+      else if (d === "pin-conflict") simulatePinConflict();
       else if (d === "reset") resetAll();
       else if (d === "goto-sessions") { setMode("sessions"); document.getElementById("stage").scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth" }); }
       return;
@@ -2928,17 +3458,15 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     const overlayOpen = e.target.closest("[data-overlay-open]");
     if (overlayOpen) { setOverlay(overlayOpen.dataset.overlayOpen || "create", { projectId: overlayOpen.dataset.overlayProject || null }); return; }
     const closeOverlay = e.target.closest("[data-close-overlay]");
-    if (closeOverlay) { state.overlay = null; state.pending = null; renderApp(); syncControls(); return; }
+    if (closeOverlay) { state.overlay = null; state.pending = null; renderApp(); syncControls(); syncURL(false); return; }
     if (e.target.matches("[data-overlay-backdrop]") && e.target.closest("#app-screen")) {
-      state.overlay = null; state.pending = null; renderApp(); syncControls(); return;
+      state.overlay = null; state.pending = null; renderApp(); syncControls(); syncURL(false); return;
     }
     const confirm = e.target.closest("[data-confirm]");
     if (confirm) { doConfirm(confirm.dataset.confirm); return; }
 
     const modeTab = e.target.closest("[data-mode-tab]");
     if (modeTab) { setMode(modeTab.dataset.modeTab); return; }
-    const filter = e.target.closest("[data-filter]");
-    if (filter) { state.filters[state.mode] = filter.dataset.filter; renderApp(); return; }
     const toggleBot = e.target.closest("[data-toggle-bot]");
     if (toggleBot) { state.openBot = state.openBot === toggleBot.dataset.toggleBot ? null : toggleBot.dataset.toggleBot; renderApp(); return; }
     const toggleProject = e.target.closest("[data-toggle-project]");
@@ -2982,16 +3510,18 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       showToast("已复制");
       return;
     }
-    const logoTone = e.target.closest("[data-logo-tone]");
-    if (logoTone) { state.logoDraft.tone = logoTone.dataset.logoTone; renderApp(); renderMobile(); return; }
+    const logoScale = e.target.closest("[data-logo-scale]");
+    if (logoScale) { state.logoDraft.fontScale = Number(logoScale.dataset.logoScale); renderApp(); renderMobile(); return; }
+    const logoPattern = e.target.closest("[data-logo-pattern]");
+    if (logoPattern) { state.logoDraft.pattern = logoPattern.dataset.logoPattern; renderApp(); renderMobile(); return; }
+    const logoPreset = e.target.closest("[data-logo-preset]");
+    if (logoPreset) { state.logoDraft.from = logoPreset.dataset.from; state.logoDraft.to = logoPreset.dataset.to; renderApp(); renderMobile(); return; }
     const logoShape = e.target.closest("[data-logo-shape]");
     if (logoShape) { state.logoDraft.shape = logoShape.dataset.logoShape; renderApp(); renderMobile(); return; }
     const action = e.target.closest("[data-action]");
-    if (action) { doAction(action.dataset.action); return; }
+    if (action) { state.actionEl = action; doAction(action.dataset.action); return; }
 
     // mobile interactions
-    const mFilter = e.target.closest("[data-m-filter]");
-    if (mFilter) { state.filters[mFilter.dataset.mFilterMode] = mFilter.dataset.mFilter; renderMobile(); return; }
     const mPinToggle = e.target.closest("[data-m-pin-toggle]");
     if (mPinToggle) {
       const mode = mPinToggle.dataset.mPinToggle;
@@ -3023,31 +3553,125 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     if (action === "panel") { showToast("工作面板宽度可拖拽 320–480（设计规格）"); return; }
     if (action === "open-sample") { state.activeSession = "s1"; renderApp(); return; }
     if (action === "back-sessions") { if (state.ui === "permission") setUI("success"); setMode("sessions"); return; }
-    if (action === "regen-logo") {
-      const tones = ["blue", "green", "amber", "red", "teal", "neutral"];
-      const shapes = ["rounded", "circle", "square"];
-      const t = (tones.indexOf(state.logoDraft.tone) + 1) % tones.length;
-      const sh = (shapes.indexOf(state.logoDraft.shape) + 1) % shapes.length;
-      state.logoDraft.tone = tones[t]; state.logoDraft.shape = shapes[sh];
-      renderApp(); renderMobile(); return;
-    }
     if (action === "upload-logo") { showToast("图片选择器（设计板未接文件系统）"); return; }
     if (action === "add-bot" || action === "add-member") { showToast("打开 Bot 选择器（设计规格）"); return; }
     if (action === "retry-pin") { renderApp(); showToast("置顶已重新读取（设计样例）"); return; }
     if (action === "use-generated") { state.createDraft.uploadError = false; renderApp(); return; }
-    if (action === "add-folder") {
-      const isCreate = state.overlay === "create";
-      const path = isCreate ? state.createDraft.folderPath : state.folderSheetPath;
-      const root = isCreate ? FOLDER_ROOT : folderRootFor(projectById(state.openProject));
-      if (!path.trim() || !folderPathValid(path, root)) {
-        const message = `这个路径不在项目的共享挂载下。只能填写 ${root} 或其子路径。`;
-        if (isCreate) state.createDraft.folderError = true; else state.folderSheetError = message;
-        renderApp(); return;
-      }
-      if (isCreate) state.createDraft.folderError = false; else state.folderSheetError = "";
-      renderApp();
-      showToast("已添加文件夹（设计样例）");
+    if (action === "probe-device") {
+      const id = state.actionEl?.dataset.device;
+      const d = deviceById(id);
+      if (!d) return;
+      d.status = "probing"; renderApp();
+      setTimeout(() => { d.status = "online"; d.lastProbe = "刚刚"; renderApp(); showToast("探测通过 · " + d.name); }, 450);
       return;
+    }
+    if (action === "probe-device-draft") {
+      state.deviceDraft.probe = "probing"; renderApp();
+      setTimeout(() => { state.deviceDraft.probe = "ready"; renderApp(); }, 450);
+      return;
+    }
+    if (action === "add-device") {
+      const d = state.deviceDraft;
+      if (!d.name.trim() || !d.address.trim()) { showToast("先填写设备名称与地址"); return; }
+      if (d.probe !== "ready") { showToast("先探测通过再添加设备"); return; }
+      const id = "dev-" + Date.now().toString(36);
+      const addr = `device://${id.replace(/^dev-/, "")}`;
+      DEVICES.push({ id, name: d.name.trim(), address: addr, transport: "SSH", status: "online", current: false, ownerBotId: "bot-owner", source: d.importFrom === "ssh-config" ? "本机 SSH 配置" : "手动添加", lastProbe: "刚刚" });
+      SANDBOXES.push({ id: `sbx-${id.replace(/^dev-/, "")}-root`, address: addr, name: d.name.trim(), deviceId: id, parentAddress: null, ownerBotId: "bot-owner", isDeviceRoot: true, policy: { pathsAllow: ["/"], pathsDeny: [], commandsAllow: [], commandsDeny: [] }, grants: [] });
+      state.deviceDraft = { name: "", address: "", importFrom: "manual", probe: "idle" };
+      state.overlay = "devices";
+      state.deviceTab = "devices";
+      renderApp(); showToast("设备已添加，根 Sandbox 已生成");
+      return;
+    }
+    if (action === "import-ssh") {
+      state.deviceDraft = { name: "生产机 2", address: "ssh://deploy@10.0.4.29:22", importFrom: "ssh-config", probe: "idle" };
+      setOverlay("device-add");
+      return;
+    }
+    if (action === "remove-device") {
+      showToast("设备移除前先删除或迁移它的 Sandbox（设计样例）");
+      return;
+    }
+    if (action === "sandbox-create-child") {
+      const parent = sandboxByAddress(state.actionEl?.dataset.sandbox);
+      if (parent) state.sandboxDraft.parentAddress = parent.address;
+      state.sandboxDraft.name = "";
+      setOverlay("sandbox-create");
+      return;
+    }
+    if (action === "add-sandbox") {
+      const d = state.sandboxDraft;
+      const parent = sandboxByAddress(d.parentAddress);
+      if (!parent) { state.sandboxError = "父 Sandbox 不存在。"; renderApp(); return; }
+      if (!d.name.trim()) { state.sandboxError = "给 Sandbox 起一个名字。"; renderApp(); return; }
+      const slug = d.name.trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5]+/g, "-").replace(/^-|-$/g, "") || "sandbox";
+      const base = parent.isDeviceRoot ? parent.address.replace(/^device:\/\//, "sandbox://") + "/" + slug : parent.address + "/" + slug;
+      let address = base;
+      let n = 2;
+      while (sandboxByAddress(address)) address = base + "-" + n++;
+      SANDBOXES.push({ id: "sbx-" + Date.now().toString(36), address, name: d.name.trim(), deviceId: parent.deviceId, parentAddress: parent.address, ownerBotId: d.ownerBotId, isDeviceRoot: false, policy: { pathsAllow: d.pathsAllow.split(",").map((x) => x.trim()).filter(Boolean), pathsDeny: d.pathsDeny.split(",").map((x) => x.trim()).filter(Boolean), commandsAllow: d.commandsAllow.split(",").map((x) => x.trim()).filter(Boolean), commandsDeny: d.commandsDeny.split(",").map((x) => x.trim()).filter(Boolean) }, access: d.access, grants: [] });
+      state.sandboxError = "";
+      state.overlay = "devices";
+      state.deviceTab = "sandboxes";
+      renderApp(); showToast("Sandbox 已创建：" + address);
+      return;
+    }
+    if (action === "sandbox-grant") {
+      state.sandboxGrantId = state.actionEl?.dataset.sandbox || null;
+      setOverlay("sandbox-grant");
+      return;
+    }
+    if (action === "add-sandbox-grant") {
+      const sandbox = sandboxById(state.sandboxGrantId);
+      const botId = document.querySelector("[data-grant-bot]")?.value;
+      const access = document.querySelector("[data-grant-access]")?.value || "read";
+      if (!sandbox || !botId) return;
+      const existing = sandbox.grants.find((g) => g.botId === botId);
+      if (existing) existing.access = accessMerge(existing.access, access); else sandbox.grants.push({ botId, access });
+      renderApp(); showToast("已授权 · " + (botById(botId)?.name || botId));
+      return;
+    }
+    if (action === "pick-create-sandbox") { state.sandboxPicker = { kind: "create" }; setOverlay("sandbox-picker"); return; }
+    if (action === "remove-create-sandbox") {
+      const id = state.actionEl?.dataset.sandbox;
+      state.createDraft.sandboxIds = state.createDraft.sandboxIds.filter((x) => x !== id);
+      renderApp(); return;
+    }
+    if (action === "add-project-sandbox") { state.sandboxPicker = { kind: "project", id: state.openProject }; setOverlay("sandbox-picker"); return; }
+    if (action === "remove-project-sandbox") {
+      const id = state.actionEl?.dataset.sandbox;
+      const idx = PROJECT_SANDBOXES.findIndex((x) => x.projectId === state.openProject && x.sandboxId === id);
+      if (idx >= 0) PROJECT_SANDBOXES.splice(idx, 1);
+      renderApp(); showToast("已撤销项目授权 · 不删除 Sandbox"); return;
+    }
+    if (action === "add-bot-sandbox") { state.sandboxPicker = { kind: "bot", id: state.assocBot || BOTS[0].id }; setOverlay("sandbox-picker"); return; }
+    if (action === "remove-bot-sandbox") {
+      const id = state.actionEl?.dataset.sandbox;
+      const idx = BOT_SANDBOXES.findIndex((x) => x.botId === state.assocBot && x.sandboxId === id);
+      if (idx >= 0) BOT_SANDBOXES.splice(idx, 1);
+      renderApp(); showToast("已移除 Bot 额外授权"); return;
+    }
+    if (action === "toggle-sandbox-pick") {
+      const id = state.actionEl?.dataset.sandbox;
+      const picker = state.sandboxPicker || { kind: "project", id: state.openProject };
+      if (picker.kind === "create") {
+        state.createDraft.sandboxIds = state.createDraft.sandboxIds.includes(id) ? state.createDraft.sandboxIds.filter((x) => x !== id) : [...state.createDraft.sandboxIds, id];
+      } else if (picker.kind === "project") {
+        const idx = PROJECT_SANDBOXES.findIndex((x) => x.projectId === picker.id && x.sandboxId === id);
+        if (idx >= 0) PROJECT_SANDBOXES.splice(idx, 1); else PROJECT_SANDBOXES.push({ projectId: picker.id, sandboxId: id, access: "read" });
+      } else if (picker.kind === "bot") {
+        const idx = BOT_SANDBOXES.findIndex((x) => x.botId === picker.id && x.sandboxId === id);
+        if (idx >= 0) BOT_SANDBOXES.splice(idx, 1); else BOT_SANDBOXES.push({ botId: picker.id, sandboxId: id, access: "read" });
+      }
+      renderApp(); return;
+    }
+    if (action === "toggle-session-sandbox") {
+      const id = state.actionEl?.dataset.sandbox;
+      const sessionId = state.assocSession || state.activeSession;
+      const idx = SESSION_SANDBOXES.findIndex((x) => x.sessionId === sessionId && x.sandboxId === id);
+      if (idx >= 0) SESSION_SANDBOXES.splice(idx, 1); else SESSION_SANDBOXES.push({ sessionId, sandboxId: id });
+      renderApp(); return;
     }
     if (action === "save-project") {
       const draft = state.projectDraft;
@@ -3061,16 +3685,20 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       p.name = name;
       p.desc = draft.desc.trim();
       p.initial = initial(name);
-      if (state.logoDraft) { p.tone = state.logoDraft.tone || p.tone; p.shape = state.logoDraft.shape || p.shape; }
-      state.logoDraft = { ...(state.logoDraft || { tone: "blue", shape: "rounded" }), initial: initial(name) };
+      if (state.logoDraft) {
+        p.logo = normalizeLogo({ ...state.logoDraft, text: state.logoDraft.text || initial(name) });
+        p.shape = p.logo.shape;
+      }
+      state.logoDraft = { ...logoOf(p) };
       state.overlay = null;
       state.projectDraft = null;
-      state.folderSheetTab = "folders";
+      state.projectSheetTab = "sandboxes";
       renderApp();
       renderTablet();
       renderMobile();
       renderMenus();
       syncControls();
+      syncURL(false);
       announce(`项目已保存：${name}`);
       showToast(`项目已保存：${name}（设计样例）`);
       return;
@@ -3080,8 +3708,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       if (draft.loading) return;
       if (!draft.name.trim()) { draft.nameError = true; renderApp(); return; }
       draft.nameError = false;
-      if (draft.folderPath.trim() && !folderPathValid(draft.folderPath)) { draft.folderError = true; renderApp(); return; }
-      draft.folderError = false;
+      if (draft.sandboxError) { renderApp(); return; }
       if (state.createVariant === "failure" && draft.submitError) {
         state.createVariant = "normal";
         draft.submitError = false;
@@ -3203,22 +3830,21 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
       if (field) field.querySelectorAll(".field-error").forEach((el) => el.remove());
       return;
     }
-    if (e.target.matches("[data-create-folder]")) {
-      state.createDraft.folderPath = e.target.value;
-      state.createDraft.folderError = false;
-      e.target.setAttribute("aria-invalid", "false");
-      const field = e.target.closest(".field");
-      if (field) field.querySelectorAll(".field-error").forEach((el) => el.remove());
-      return;
-    }
-    if (e.target.matches("[data-folder-path]")) {
-      state.folderSheetPath = e.target.value;
-      state.folderSheetError = "";
-      e.target.setAttribute("aria-invalid", "false");
-      const field = e.target.closest(".field");
-      if (field) field.querySelectorAll(".field-error").forEach((el) => el.remove());
-      return;
-    }
+    if (e.target.matches("[data-logo-text]")) { state.logoDraft.text = e.target.value.slice(0, 8); renderApp(); renderMobile(); return; }
+    if (e.target.matches("[data-logo-from]")) { state.logoDraft.from = e.target.value; renderApp(); renderMobile(); return; }
+    if (e.target.matches("[data-logo-to]")) { state.logoDraft.to = e.target.value; renderApp(); renderMobile(); return; }
+    if (e.target.matches("[data-logo-angle]")) { state.logoDraft.angle = Number(e.target.value); renderApp(); renderMobile(); return; }
+    if (e.target.matches("[data-device-name]")) { state.deviceDraft.name = e.target.value.slice(0, 40); state.deviceDraft.probe = "idle"; return; }
+    if (e.target.matches("[data-device-address]")) { state.deviceDraft.address = e.target.value; state.deviceDraft.probe = "idle"; return; }
+    if (e.target.matches("[data-device-import]")) { state.deviceDraft.importFrom = e.target.value; return; }
+    if (e.target.matches("[data-sandbox-parent]")) { state.sandboxDraft.parentAddress = e.target.value; state.sandboxError = ""; return; }
+    if (e.target.matches("[data-sandbox-name]")) { state.sandboxDraft.name = e.target.value.slice(0, 40); state.sandboxError = ""; return; }
+    if (e.target.matches("[data-sandbox-owner]")) { state.sandboxDraft.ownerBotId = e.target.value; return; }
+    if (e.target.matches("[data-sandbox-paths]")) { state.sandboxDraft.pathsAllow = e.target.value; return; }
+    if (e.target.matches("[data-sandbox-deny-paths]")) { state.sandboxDraft.pathsDeny = e.target.value; return; }
+    if (e.target.matches("[data-sandbox-commands]")) { state.sandboxDraft.commandsAllow = e.target.value; return; }
+    if (e.target.matches("[data-sandbox-deny-commands]")) { state.sandboxDraft.commandsDeny = e.target.value; return; }
+    if (e.target.matches("[data-sandbox-access]")) { state.sandboxDraft.access = e.target.value; return; }
     if (e.target.matches("[data-m-search]")) {
       const mode = e.target.dataset.mSearchMode;
       state.mobile.queries[mode] = e.target.value;
@@ -3249,6 +3875,31 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
   }
 
   function onKeyDown(e) {
+    const grip = e.target.closest("[data-pin-grip]");
+    if (grip) {
+      const id = grip.dataset.pinGrip;
+      if (e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        state.pinGrab = state.pinGrab === id ? null : id;
+        renderApp();
+        focusPinGrip(id);
+        announce(state.pinGrab === id ? "已拿起置顶，使用上下键移动，回车或空格放下，Esc 取消" : "已放下置顶");
+        return;
+      }
+      if (state.pinGrab === id && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+        e.preventDefault();
+        movePin(id, e.key === "ArrowUp" ? -1 : 1);
+        return;
+      }
+      if (state.pinGrab === id && e.key === "Escape") {
+        e.preventDefault();
+        state.pinGrab = null;
+        renderApp();
+        focusPinGrip(id);
+        announce("已取消置顶排序");
+        return;
+      }
+    }
     if (e.key === "Escape") {
       if (menuEl) { closeMenu(true); return; }
       if (state.overlay) { state.overlay = null; state.pending = null; renderApp(); syncControls(); }
@@ -3267,6 +3918,13 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
 
   function applyHash() {
     const h = (location.hash || "").replace("#", "");
+    if (h === "devices") { state.mode = "projects"; state.overlay = "devices"; state.deviceTab = "devices"; state.ui = "success"; return; }
+    if (h === "sandboxes") { state.mode = "projects"; state.overlay = "devices"; state.deviceTab = "sandboxes"; state.ui = "success"; return; }
+    if (h === "project-sandboxes") { state.mode = "projects"; state.overlay = "folders"; state.projectSheetTab = "sandboxes"; state.openProject = "prj-support"; state.projectDraft = baseProjectDraft("prj-support"); state.ui = "success"; return; }
+    if (h === "project-basic") { state.mode = "projects"; state.overlay = "folders"; state.projectSheetTab = "basic"; state.openProject = "prj-support"; state.projectDraft = baseProjectDraft("prj-support"); state.logoDraft = { ...logoOf(projectById("prj-support")) }; state.ui = "success"; return; }
+    if (h === "project-board") { state.mode = "projects"; state.overlay = "folders"; state.projectSheetTab = "board"; state.openProject = "prj-support"; state.projectDraft = baseProjectDraft("prj-support"); state.ui = "success"; return; }
+    if (h === "bot-sandboxes") { state.overlay = "bot-sandboxes"; state.assocBot = "bot-release"; state.ui = "success"; return; }
+    if (h === "session-sandboxes") { state.overlay = "session-sandboxes"; state.assocSession = "s2"; state.mode = "sessions"; state.activeSession = "s2"; state.ui = "success"; return; }
     const map = {
       "projects-create": ["projects", "create"],
       "projects-folders": ["projects", "folders"],
@@ -3285,7 +3943,7 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
   }
 
   // ---- init ---------------------------------------------------------------
-  state.logoDraft = state.logoDraft || { initial: "售", tone: "blue", shape: "rounded" };
+  state.logoDraft = state.logoDraft || { text: "售后", pattern: "grid", from: "#1f4f7a", to: "#4099ff", angle: 135, fontScale: 1, shape: "rounded" };
   state.mobile.queries = state.mobile.queries || { bots: "", projects: "", sessions: "" };
   renderMenus();
   renderDialogs();
@@ -3299,6 +3957,13 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
   document.addEventListener("input", onInput);
   document.addEventListener("contextmenu", onContextMenu);
   document.addEventListener("keydown", onKeyDown);
+  document.addEventListener("dragstart", onPinDragStart);
+  document.addEventListener("dragover", onPinDragOver);
+  document.addEventListener("drop", onPinDrop);
+  document.addEventListener("dragend", onPinDragEnd);
+  document.addEventListener("pointerdown", onPinPointerDown);
+  document.addEventListener("pointermove", onPinPointerMove);
+  document.addEventListener("pointerup", onPinPointerUp);
   window.addEventListener("hashchange", () => { applyHash(); renderAll(); });
   window.addEventListener("popstate", () => { applyURL(true); renderAll(); });
 
@@ -3314,9 +3979,11 @@ h1{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-.015em;max-wid
     playReorder,
     pinNext,
     unpinOne,
+    movePin,
+    simulatePinConflict,
     reset: resetAll,
     state,
-    version: "1.0",
+    version: "1.1",
   };
 })();
 

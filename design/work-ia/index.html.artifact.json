@@ -1,7 +1,7 @@
 {
   "version": 1,
   "kind": "html",
-  "title": "Keel · 工作 IA 设计板（Bots / Projects / Sessions）",
+  "title": "Keel · 工作 IA 设计板（Bots / Projects / Sessions / Device + Sandbox）",
   "entry": "index.html",
   "renderer": "html",
   "status": "complete",
@@ -9,7 +9,7 @@
     "html"
   ],
   "createdAt": "2026-12-11T10:00:00.000Z",
-  "updatedAt": "2026-12-11T14:46:00.000Z",
+  "updatedAt": "2026-12-12T00:00:00.000Z",
   "metadata": {
     "inferred": false,
     "change": "keel-work-ia",
@@ -22,12 +22,12 @@
       "shots/1440-projects-create.png",
       "shots/1440-create-empty-name.png",
       "shots/1440-create-upload-error.png",
-      "shots/1440-create-folder-error.png",
+      "shots/1440-create-sandbox-error.png",
       "shots/1440-create-loading.png",
       "shots/1440-create-failure.png",
       "shots/1440-project-settings.png",
       "shots/1440-project-settings-readonly.png",
-      "shots/1440-project-folders.png",
+      "shots/1440-project-sandboxes.png",
       "shots/1440-project-boards.png",
       "shots/1440-sessions-pin.png",
       "shots/1440-project-jump-release.png",
@@ -37,6 +37,10 @@
       "shots/1440-live-error.png",
       "shots/1440-live-permission.png",
       "shots/1440-bot-reply.png",
+      "shots/1440-devices.png",
+      "shots/1440-sandboxes.png",
+      "shots/1440-bot-sandboxes.png",
+      "shots/1440-session-sandboxes.png",
       "shots/768-bots.png",
       "shots/390-bots.png",
       "shots/390-projects.png",
@@ -47,12 +51,13 @@
       "shots/1440-menus.png",
       "shots/1440-states.png",
       "shots/1440-motion.png",
-      "shots/1440-decision-variants.png"
+      "shots/1440-decisions.png"
     ],
     "knownLimitations": [
       "1440 Projects L3 s3 title uses a ~5px one-line ellipsis (131/126) at the 360px work panel; accepted by DESIGN.md and recorded here rather than compressing the 36px tree indent.",
-      "Folder and Board sheets do not yet have the full five-state matrix; explicitly deferred to L5 in REVIEW.md.",
-      "390 project-create and 390 session-menu screenshots are static style frames and include a visible 静态样式 label."
+      "Device/Sandbox and folder/Board sheets do not have every five-state screenshot; DESIGN.md §5.5 defines the matrix and the board demos probe/create/grant flows.",
+      "390 project-create and 390 session-menu screenshots are static style frames and include a visible 静态样式 label.",
+      "1440-menus/states/decisions are section captures; their heights differ from app-frame captures and are recorded in REVIEW.md §5.1."
     ]
   }
 }

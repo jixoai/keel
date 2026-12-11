@@ -11,14 +11,20 @@
 - **THEN** 同一 Session 在任一模式中出现时标题、最后内容、时间一致
 - **AND** 切换不触发会话重复创建或重复读取
 
+#### Scenario: shared sessions only in Sessions
+- **WHEN** 一条 Session 被标记为共享
+- **THEN** 它 MUST 只出现在 Sessions 模式
+- **AND** Bots 与 Projects 模式 MUST NOT 渲染它或把它计入计数
+- **AND** 三个模式 MUST NOT 再提供「全部 / 我的 / 共享给我」过滤条
+
 ### Requirement: Bots mode hierarchy
 
-Bots 模式 MUST 以 Bot 为一级列表、Session 为二级列表。一级行 MUST 展示头像、名字、头衔；二级行 MUST 展示标题、最后内容、相对时间、Project chips。一级排序键 MUST 按 #195 决策 1 的可测试口径实现：推荐默认是 Owner 主动发起对话的时间（`last_user_message_at`）；若 Owner 改选，则 MUST 使用该 Bot 最近一条 Session 的 `created_at`。二级排序 MUST 按 Session `updated_at` 倒序。
+Bots 模式 MUST 以 Bot 为一级列表、Session 为二级列表。一级行 MUST 展示头像、名字、头衔；二级行 MUST 展示标题、最后内容、相对时间、Project chips。一级排序键 MUST 是 Owner 最近一次主动消息时间（`last_user_message_at`）；二级排序 MUST 按 Session `updated_at` 倒序。Bots MUST NOT 渲染共享 Session。
 
 #### Scenario: bot list does not jump on bot replies
 - **WHEN** 某 Bot 回复一条消息但 Owner 未发言
-- **THEN** 该 Bot 在一级列表中的位置不变（默认 `last_user_message_at` 口径）
-- **AND** 若 Owner 已选择「最近新建会话」口径，Bot 回复同样不改变 `created_at` 排序
+- **THEN** 该 Bot 在一级列表中的位置不变
+- **AND** 该 Bot 的二级 Session 时间/排序可以更新
 
 #### Scenario: project chip navigates
 - **WHEN** 阅读者点击二级行上的 Project chip
@@ -26,7 +32,7 @@ Bots 模式 MUST 以 Bot 为一级列表、Session 为二级列表。一级行 M
 
 ### Requirement: Projects mode hierarchy
 
-Projects 模式 MUST 以 Project 为一级列表、Bot 为二级列表、Session 为三级列表。Project 一级 MUST 展示 Logo（上传或生成）。Bot 二级 MUST 展示头像、名字、头衔与该 Bot 在该项目下 `create_time` 最新的 Session 内容；「查看其余 N 条会话」MUST 展开三级 Session 列表（没有更多时为「收起」）。
+Projects 模式 MUST 以 Project 为一级列表、Bot 为二级列表、Session 为三级列表。Project 一级 MUST 展示复合 Logo。Bot 二级 MUST 展示头像、名字、头衔与该 Bot 在该项目下 `create_time` 最新的 Session 内容；「查看其余 N 条会话」MUST 展开三级 Session 列表（没有更多时为「收起」）。Projects MUST NOT 渲染共享 Session。
 
 #### Scenario: latest session chosen by creation time
 - **WHEN** 一个 Bot 在项目下有多条 Session
@@ -34,7 +40,7 @@ Projects 模式 MUST 以 Project 为一级列表、Bot 为二级列表、Session
 
 ### Requirement: Project membership
 
-若 #195 决策 2 采用推荐默认，Project 成员 MUST 是显式成员关系，不得由项目内 Session 自动派生。成员 Bot MUST 可以在没有任何 Session 时加入，并显示「还没有会话」；添加或移除成员 MUST NOT 自动关联、自动解除或删除任何 Session；新 Session MUST 只在会话菜单里显式关联。
+Project 成员 MUST 是显式成员关系，不得由项目内 Session 自动派生。成员 Bot MUST 可以在没有任何 Session 时加入，并显示「还没有会话」；添加或移除成员 MUST NOT 自动关联、自动解除或删除任何 Session；新 Session MUST 只在会话菜单里显式关联。
 
 #### Scenario: zero-session member is allowed
 - **WHEN** 阅读者把 Bot 加入一个还没有 Session 的 Project
@@ -45,19 +51,22 @@ Projects 模式 MUST 以 Project 为一级列表、Bot 为二级列表、Session
 - **THEN** 该 Bot 已有且仍关联到该项目的 Session 保留在项目里
 - **AND** 之后的新 Session 不会自动加入该项目
 
-若 Owner 在 #195 决策 2 改选「会话派生成员」，上述成员表与零会话成员 UI MUST 删除，项目成员改由可见 Session 的 Bot 集合推导；本 requirement 的显式成员约束不再适用。
-
 ### Requirement: Sessions mode is a flat list with project chips
 
-Sessions 模式 MUST 只渲染 SessionList；每行 MUST 展示 Bot 头像、标题、最后内容、时间与 Project chips；排序 MUST 按 `updated_at` 倒序。
+Sessions 模式 MUST 只渲染 SessionList；每行 MUST 展示 Bot 头像、标题、最后内容、时间与 Project chips；排序 MUST 按 `updated_at` 倒序。Sessions MUST 是唯一包含共享 Session 的模式；共享行 MUST 标「共享」并保留来源短语。
 
 #### Scenario: flat list shows cross-bot sessions
 - **WHEN** 阅读者进入 Sessions 模式
 - **THEN** 所有可见 Bot 的 Session 在同一列表按 `updated_at` 排序
 
+#### Scenario: shared session is visible in Sessions
+- **WHEN** 一条共享 Session 存在
+- **THEN** Sessions 列表包含它并显示共享标记
+- **AND** Bots/Projects 不包含它
+
 ### Requirement: Pinned sessions
 
-Pin 的归属与排序 MUST 按 #195 决策 4 拍板：推荐默认是账号级（`owner_account_id`）与 `pinned_at` 倒序；若选择租户级，则 Pin 区 MUST 按租户共享语义展示；若选择手动排序，则 MUST 提供可键盘操作的排序与冲突处理。Pin 区 MUST 在三个模式中都出现，并与 SessionList 同构。在 Sessions 模式中，已 Pin 的 Session MUST 从普通列表移除；在 Bots/Projects 模式中 MUST 保持原位显示。Pin/unpin motion MUST 使用 NSH `LayoutAnimation.configureNext` + fade 回退；共享元素 MAY 仅在能力探测确认后作为增强，MUST NOT 被要求。
+Pin 的归属 MUST 是账号级（`owner_account_id`），不是租户级或项目属性。置顶区 MUST 在三个模式中都出现，并与 SessionList 同构。排序 MUST 由 `sort_key` 决定，支持拖拽与键盘：focus handle 后 Space/Enter 拿起、`↑/↓` 移动、Space/Enter 放下、Esc 取消。提交 MUST 携带 `sort_version`；`409` 时 MUST 刷新服务端顺序并提示，不得覆盖他人修改。在 Sessions 模式中，已 Pin 的 Session MUST 从普通列表移除；在 Bots/Projects 模式中 MUST 保持原位显示。Pin/unpin motion MUST 使用 NSH `LayoutAnimation.configureNext` + fade 回退；共享元素 MAY 仅在能力探测确认后作为增强，MUST NOT 被要求。
 
 #### Scenario: pin moves the row only in Sessions
 - **WHEN** 阅读者在 Sessions 模式 Pin 一条 Session
@@ -68,19 +77,40 @@ Pin 的归属与排序 MUST 按 #195 决策 4 拍板：推荐默认是账号级�
 - **WHEN** 阅读者取消 Pin
 - **THEN** 该 Session 回到按其 `updated_at` 应在的位置
 
+#### Scenario: drag and keyboard reorder
+- **WHEN** 阅读者拖动置顶 handle，或聚焦 handle 后用键盘移动
+- **THEN** Pin 区顺序 MUST 更新并保存 `sort_key`
+- **AND** 焦点 MUST 留在刚移动的 handle 上，并播报新位置
+
+#### Scenario: stale sort version
+- **WHEN** 保存 Pin 顺序时服务端返回 `409`（`sort_version` 不匹配）
+- **THEN** 客户端 MUST 用服务端最新顺序替换本地顺序
+- **AND** MUST 提示「置顶顺序已被另一台设备更新；已刷新为最新顺序」，不得静默覆盖
+
+### Requirement: Composite Project Logo
+
+Project Logo MUST 是通用复合控件：前景文字/emoji（自动换行）、字号、背景图案、可调渐变起止色与角度、形状。保存后项目行、Project chip 与设置预览 MUST 同步更新；无图片也能成立。实现 MUST 可在 NSH 内用渐变/图案/文本完成。
+
+#### Scenario: composite logo persists
+- **WHEN** 阅读者修改 Logo 文字、字号、图案、渐变或形状并保存
+- **THEN** 项目行与所有 Project chips MUST 显示新 Logo
+- **AND** 刷新后仍保留该配置
+
 ### Requirement: Per-level menus
 
-每个一级/二级/三级列表行 MUST 提供右侧菜单按钮与右键菜单；菜单项 MUST 按列表种类独立定义，不得复用一套万能菜单。
+每个一级/二级/三级列表行 MUST 提供右侧菜单按钮与右键菜单；菜单项 MUST 按列表种类独立定义，不得复用一套万能菜单。Project 菜单 MUST 提供「管理 Sandbox」；Bot / Project-Bot 菜单 MUST 提供「Sandbox 授权…」；Session / Project-Session 菜单 MUST 提供「Bash Sandbox…」。
 
 #### Scenario: project menu differs from session menu
 - **WHEN** 阅读者打开 Project 行菜单与 Session 行菜单
-- **THEN** 两者展示各自领域允许的操作
+- **THEN** 两者展示各自领域允许的操作，Sandbox 入口只出现在对应对象
 
-### Requirement: Project folders and board orthogonality
+### Requirement: Project sandboxes and Board orthogonality
 
-Project MUST 能关联多个文件夹，并让项目内多个 Bot 共享该工作目录（具体托管/登记语义为 #195 待决项）。关联文件夹 MUST 是项目共享挂载的根目录或其子路径；挂载之外的绝对路径 MUST 被拒绝并给出原因。Project 与 Board-Channel MUST 正交：Project 可关联 Board（channel 路径），Board 仍可独立存在、拆分与归档；不得把 Project 建模为 Board 的父实体。
+Project ↔ Sandbox MUST 是独立关联表 `project_sandboxes(project_id, sandbox_id, access)`：Project 只把 Sandbox 授权给成员 Bot，不拥有 Sandbox 或目录，不保存密钥。关联/移除 MUST NOT 删除 Sandbox，也 MUST NOT 自动写 `bot_sandboxes` 或 `session_sandboxes`。Project 与 Board-Channel MUST 正交：Project 可关联 Board（channel 路径），Board 仍可独立存在、拆分与归档；不得把 Project 建模为 Board 的父实体。
 
-Session ↔ Project 的关联 MUST 始终是显式动作；添加或移除 Project 成员 MUST NOT 自动关联、自动解除或删除 Session。
+#### Scenario: project sandbox grant is independent
+- **WHEN** 阅读者把 Sandbox 关联到 Project，再移除
+- **THEN** Sandbox 本身、Bot 额外授权与 Session 集合 MUST 保持原样（除非另有显式操作）
 
 #### Scenario: board survives project archive
 - **WHEN** 一个关联了 Board 的 Project 被归档
