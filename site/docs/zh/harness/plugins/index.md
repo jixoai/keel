@@ -111,7 +111,8 @@ type Plugin struct {
 可安装包另有 `keel.plugin-market`、`keel.web-search` 与 `keel.context-memory`；其状态以
 `plugins/COVERAGE.md` 为准。子代理原语是 harness 内建的 `agent` 工具，不是插件工具
 （`internal/toolsurface`）。设置界面渲染装配结果——generation、逐插件状态、提供的工具、
-(`web/src/screens/settings.tsx:6332`).
+hooks、触发器、诊断（`web/src/screens/settings.tsx:6332`）。
+
 ### 2.3 仍然推迟的部分
 
 | 推迟项 | 原因 | 记录在哪 |

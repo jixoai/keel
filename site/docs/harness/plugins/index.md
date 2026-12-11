@@ -143,6 +143,7 @@ sub-agent primitive is the harness-owned `agent` tool, not a plugin tool
 (`internal/toolsurface`). The settings screen renders the assembled surface —
 generation, per-plugin state, provided tools, hooks, triggers, diagnostics
 (`web/src/screens/settings.tsx:6332`).
+
 ### 2.3 What is deferred
 
 | Deferred item | Why | Where it is recorded |
