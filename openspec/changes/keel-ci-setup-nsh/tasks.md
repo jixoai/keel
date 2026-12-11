@@ -89,7 +89,9 @@
 
 ## Workflow follow-up
 
-- 合并 #182（实现）后，本 change 归档前需确认 `ci` 主 spec 已并入本 delta；
-  若 #182 先合并，本 change 的 requirements 已描述既有事实，无冲突。
-- 若 #182 合并时补了 `components: web`（3.4 未勾），归档时勾 3.4 并在证据里补该 run 日志。
+- 合并 #182（实现）后，本 change 归档前需确认 `ci` 主 spec 已并入本 delta。
+- **注意：#182 未实现 requirement 3**（`components: web`）。若 #182 按现状合并，main 上
+  「契约已定、实现未满足」只此一条；归档本 change 前须二选一：在 #182 合并时补上
+  `components: web`（3.4 勾选 + 该 run 日志进证据），或把 requirement 3 降级为后续
+  change 并把理由记进 design。不得在 3.4 仍空白时声称本 change 已全部落地。
 - 下一次 `v*` tag 发布后，回填 4.5 与 4.6 的真实证据。

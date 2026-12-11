@@ -22,21 +22,27 @@ lacks, and MUST put `nsh` on `PATH` itself.
 
 ### Requirement: NSH is pinned to one exact version everywhere
 
-Every install site MUST declare the same exact version, `v0.9.0`. The workflows MUST NOT
-use the `stable` or `nightly` channels. `nightly` MUST stay excluded because it is a
-rolling target: the web client compiles the `nsh-extra` Rust/wasm module, so a nightly
-drift changes shipped bytes, and an earlier nightly dropped the `Speech` export and
-broke the web build.
+Every install site MUST declare one exact release version, and all sites MUST agree on it.
+The workflows MUST NOT use `stable` or `nightly`. `nightly` MUST stay excluded because it
+is a rolling target: the web client compiles the `nsh-extra` Rust/wasm module, so a nightly
+drift changes shipped bytes, and an earlier nightly dropped the `Speech` export and broke
+the web build.
 
 #### Scenario: one pin across jobs
 
 - **WHEN** the `with: version:` of every setup action step is read
-- **THEN** all of them are `v0.9.0`, matching `web/README.md`'s pinned
-  `nsh 0.9.0 (24aaed6)`
+- **THEN** every value is the same exact release (`v0.9.0` today), and that value matches
+  the version `web/README.md` pins and the `0.9.x` gate in `scripts/package-*.sh`
+
+#### Scenario: no channel selector
+
+- **WHEN** any install site is searched for a version input
+- **THEN** no site passes `stable`, `nightly`, or a partial version such as `0.9`
 
 #### Scenario: a drifted toolchain is refused
 
-- **WHEN** a runner resolves an NSH that is not 0.9.x and proceeds to packaging
+- **WHEN** a runner resolves an NSH outside the major/minor the packaging scripts accept
+  and proceeds to packaging
 - **THEN** `scripts/package-web.sh`, `package-native.sh` or `package-native-windows.sh`
   exits with its version error instead of producing a partial artifact
 
