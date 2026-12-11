@@ -2,9 +2,9 @@
   "change": "keel-pane-resize",
   "issue": 147,
   "phase": "after",
-  "generatedAt": "2026-12-11T11:49:11.609Z",
+  "generatedAt": "2026-12-11T11:57:48.130Z",
   "dist": "/tmp/keel-pane-resize/after/Keel",
-  "revision": "7384f929",
+  "revision": "b6d6b33e25dcabd2d96d069eb70ce67b69b8b672",
   "viewports": [
     {
       "viewport": "1280x900",
