@@ -366,7 +366,7 @@ func teamMembers(ctx context.Context, reader BindingReader, tenantID uuid.UUID, 
 		if botID == "" {
 			continue
 		}
-		if _, err := loadBot(ctx, reader, tenantID, botID, "roster.botId"); err != nil {
+		if _, err := loadBotIgnoringMedia(ctx, reader, tenantID, botID, "roster.botId"); err != nil {
 			return nil, err
 		}
 		if seat.Role == botteam.RosterRoleCaptain && botID == captain {
@@ -377,8 +377,22 @@ func teamMembers(ctx context.Context, reader BindingReader, tenantID uuid.UUID, 
 	return members, nil
 }
 
-// loadBot reads one Bot row and refuses a missing, archived or invalid one.
+// loadBot reads one Bot row and refuses a missing, archived or invalid one. It
+// is the effective-Bot loader: a non-object media document is an attempt-level
+// binding error because it cannot be interpreted as a selection.
 func loadBot(ctx context.Context, reader BindingReader, tenantID uuid.UUID, botID, field string) (botteam.Bot, error) {
+	return loadBotWithMedia(ctx, reader, tenantID, botID, field, true)
+}
+
+// loadBotIgnoringMedia reads one Bot row for roster/membership purposes. The
+// media document is not decoded: a roster member's stale or malformed media
+// fact must not drag an unrelated team attempt down. The effective Bot (the
+// captain or the selected bot) still goes through loadBot.
+func loadBotIgnoringMedia(ctx context.Context, reader BindingReader, tenantID uuid.UUID, botID, field string) (botteam.Bot, error) {
+	return loadBotWithMedia(ctx, reader, tenantID, botID, field, false)
+}
+
+func loadBotWithMedia(ctx context.Context, reader BindingReader, tenantID uuid.UUID, botID, field string, decodeMedia bool) (botteam.Bot, error) {
 	botID = strings.TrimSpace(botID)
 	if botID == "" {
 		return botteam.Bot{}, fmt.Errorf("%w: %s is empty", ErrBindingMissing, field)
@@ -419,7 +433,10 @@ func loadBot(ctx context.Context, reader BindingReader, tenantID uuid.UUID, botI
 	// and a historical half reference must not make every run of the Bot fail.
 	// The media tool is the fail-closed boundary for a reference it cannot
 	// execute (issue #133 PR2); the write surface keeps refusing new bad values.
-	if len(record.MediaModels) > 0 {
+	// A document that is not an object is different: it cannot be read as a
+	// selection, so it is an attempt-level binding error for the effective Bot.
+	// Roster members skip media decoding entirely (loadBotIgnoringMedia).
+	if decodeMedia && len(record.MediaModels) > 0 {
 		if strings.TrimSpace(string(record.MediaModels)) == "null" {
 			return botteam.Bot{}, fmt.Errorf("%s %q: stored media models must be an object", field, botID)
 		}
@@ -560,7 +577,7 @@ func memberRoster(ctx context.Context, reader BindingReader, tenantID uuid.UUID,
 			continue
 		}
 		label := ""
-		if bot, err := loadBot(ctx, reader, tenantID, id, "roster.botId"); err == nil {
+		if bot, err := loadBotIgnoringMedia(ctx, reader, tenantID, id, "roster.botId"); err == nil {
 			label = bot.Name
 		}
 		out = append(out, agent.RosterMember{

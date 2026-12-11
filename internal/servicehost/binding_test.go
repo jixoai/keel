@@ -519,3 +519,40 @@ func TestBindingRefusesStoredNonObjectMediaDocument(t *testing.T) {
 		}
 	}
 }
+
+func TestResolveBindingFailsOnEffectiveBotMediaDocument(t *testing.T) {
+	fixture := newBindingFixture(t)
+	record := fixture.addBot(t, "bad-media-bot", "Bad Media Bot", false, nil, "")
+	record.MediaModels = json.RawMessage(`null`)
+	fixture.reader.bots[record.ID] = record
+	sessionID := uuid.New()
+	fixture.ownSession(sessionID, record.ID, "")
+	_, err := (&bindingResolver{reader: fixture.reader, tenantID: fixture.tenant}).ResolveBinding(
+		context.Background(), kernel.Scope{TenantID: fixture.tenant, SessionID: sessionID}, nil)
+	if err == nil {
+		t.Fatal("an effective Bot with a non-object media document must fail the attempt binding")
+	}
+	if !strings.Contains(err.Error(), "media models must be an object") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestTeamBindingIgnoresMemberMediaDocument(t *testing.T) {
+	fixture := newBindingFixture(t)
+	fixture.addBot(t, "captain", "Captain", false, []string{"bash"}, "Lead.")
+	member := fixture.addBot(t, "member", "Member", false, []string{"read"}, "")
+	member.MediaModels = json.RawMessage(`null`)
+	fixture.reader.bots[member.ID] = member
+	fixture.addTeam(t, "team", "Resolve tickets.", false,
+		botteam.RosterEntry{BotID: "captain", Role: botteam.RosterRoleCaptain},
+		botteam.RosterEntry{BotID: member.ID, Role: botteam.RosterRoleMember},
+	)
+	binding, err := LoadBinding(context.Background(), fixture.reader, fixture.tenant,
+		json.RawMessage(`{"teamBotId":"team"}`))
+	if err != nil {
+		t.Fatalf("a roster member's media document must not fail the team binding: %v", err)
+	}
+	if binding.Bot.ID != "captain" {
+		t.Fatalf("captain = %q", binding.Bot.ID)
+	}
+}

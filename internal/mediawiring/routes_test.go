@@ -15,6 +15,7 @@ import (
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/agenttool"
 	"github.com/jixoai/keel/internal/mediaadapter"
+	"github.com/jixoai/keel/internal/modelcfg"
 )
 
 const mediaRoutingDocumentTemplate = `{
@@ -122,9 +123,15 @@ func TestMediaSelectionFallsBackToTenantFamilyDefault(t *testing.T) {
 	if image.IsError {
 		t.Fatalf("image_generate failed: %s", contentText(t, image.Result))
 	}
+	if got := decodeImageOutput(t, image).Model; got != "img-default-1" {
+		t.Fatalf("image tool.result.model = %q, want img-default-1", got)
+	}
 	video := runTool(t, result.Tools, "video_generate", `{"prompt":"a paper boat"}`, "session-default-video")
 	if video.IsError {
 		t.Fatalf("video_generate failed: %s", contentText(t, video.Result))
+	}
+	if got := decodeVideoOutput(t, video).Model; got != "vid-default-1" {
+		t.Fatalf("video tool.result.model = %q, want vid-default-1", got)
 	}
 
 	imageRequests := requestsFor(server.snapshot(), "/images/generations")
@@ -164,10 +171,16 @@ func TestMediaSelectionOverridesTheFamilyDefault(t *testing.T) {
 	if image.IsError {
 		t.Fatalf("image_generate failed: %s", contentText(t, image.Result))
 	}
+	if got := decodeImageOutput(t, image).Model; got != "img-bot-1" {
+		t.Fatalf("image tool.result.model = %q, want img-bot-1", got)
+	}
 	video := runToolWithMediaSelection(t, result.Tools, "video_generate",
 		`{"prompt":"a paper boat"}`, "session-bot-video", selection)
 	if video.IsError {
 		t.Fatalf("video_generate failed: %s", contentText(t, video.Result))
+	}
+	if got := decodeVideoOutput(t, video).Model; got != "vid-bot-1" {
+		t.Fatalf("video tool.result.model = %q, want vid-bot-1", got)
 	}
 
 	imageRequests := requestsFor(server.snapshot(), "/images/generations")
@@ -297,10 +310,11 @@ func TestMediaSelectionFailsClosedWithoutFallback(t *testing.T) {
 	}
 }
 
-func TestMediaSelectionToolExistsWhenNoDefaultIsExecutable(t *testing.T) {
-	// A tenant whose only image model is disabled still exposes image_generate
-	// so a Bot reference to it fails with a typed config error instead of the
-	// tool silently disappearing (the "never silently fall back" rule).
+// TestBuildOmitsFamilyWithoutExecutableDefault pins the pre-PR2 host behavior:
+// a family whose only model is disabled has no executable default, so the host
+// does not wire its tool. The per-attempt fallback (not Build) is what gives a
+// Bot selection a typed config error; see the agent fallback tests.
+func TestBuildOmitsFamilyWithoutExecutableDefault(t *testing.T) {
 	server := newMediaServer(t)
 	document := json.RawMessage(`{
 	  "providers": [
@@ -319,17 +333,120 @@ func TestMediaSelectionToolExistsWhenNoDefaultIsExecutable(t *testing.T) {
 		Artifacts:  openArtifactStore(t),
 		Fetcher:    mediaadapter.NewHTTPFetcherWithOptions(mediaadapter.HTTPFetcherOptions{AllowPrivateHosts: true}),
 	})
-	tool := findTool(t, result.Tools, "image_generate")
-	if tool == nil {
-		t.Fatalf("image_generate is absent with a declared but disabled family: %+v", result.Families)
+	if tool := findTool(t, result.Tools, "image_generate"); tool != nil {
+		t.Fatalf("image_generate must not be wired without an executable default: %+v", result.Families)
 	}
-	outcome := runToolWithMediaSelection(t, result.Tools, "image_generate",
-		`{"prompt":"must not reach the wire"}`, "session-no-default",
-		agentcore.MediaSelection{Image: agentcore.MediaModelRef{ProviderID: "img-off", ModelID: "img-off-1"}})
-	requireConfigFailure(t, outcome)
+	if result.Families[FamilyImage].Configured || result.Families[FamilyImage].Wired {
+		t.Fatalf("image state = %+v, want absent", result.Families[FamilyImage])
+	}
 	if got := len(server.snapshot()); got != 0 {
 		t.Fatalf("provider requests = %+v, want none", server.snapshot())
 	}
+}
+
+// TestMediaSelectionExecutesStoredModelOutsideWriteSurfaceFlags pins the
+// accepted runtime boundary: the write surface requires provider selectable and
+// model executable, but a stored reference may predate those flags. The runtime
+// checks the wire facts (provider executable, model enabled, credential), so a
+// minimal model still executes.
+func TestMediaSelectionExecutesStoredModelOutsideWriteSurfaceFlags(t *testing.T) {
+	server := newMediaServer(t)
+	document := json.RawMessage(strings.Replace(
+		string(mediaRoutingDocument(server.server.URL)),
+		`"modelRules": [`,
+		`"modelRules": [{"match": "img-bot-1", "config": {"properties": null, "options": null}},`,
+		1))
+	// Prove the fixture really is outside the write-surface gates: the provider
+	// is executable, but neither it nor the model is selectable/complete.
+	resolved, err := resolve(Options{Models: document})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var provider modelcfg.ProviderView
+	var model modelcfg.ModelView
+	for _, candidate := range resolved.resolution.Providers {
+		if candidate.ProviderID != "img-bot" {
+			continue
+		}
+		provider = candidate
+		for _, candidateModel := range candidate.Models {
+			if candidateModel.ModelID == "img-bot-1" {
+				model = candidateModel
+			}
+		}
+	}
+	if !provider.Executable || !model.Enabled {
+		t.Fatalf("fixture must be wire-executable: provider=%+v model=%+v", provider, model)
+	}
+	if provider.Selectable || model.Executable || model.Selectable {
+		t.Fatalf("fixture must be outside the write-surface gates: provider=%+v model=%+v", provider, model)
+	}
+	result := Build(Options{
+		Models:     document,
+		Credential: credentialLookup(routingCredentials()),
+		Artifacts:  openArtifactStore(t),
+		Fetcher:    mediaadapter.NewHTTPFetcherWithOptions(mediaadapter.HTTPFetcherOptions{AllowPrivateHosts: true}),
+	})
+	selection := agentcore.MediaSelection{
+		Image: agentcore.MediaModelRef{ProviderID: "img-bot", ModelID: "img-bot-1"},
+	}
+	outcome := runToolWithMediaSelection(t, result.Tools, "image_generate",
+		`{"prompt":"a lighthouse"}`, "session-stored-minimal", selection)
+	if outcome.IsError {
+		t.Fatalf("a stored reference outside the write-surface flags must still execute: %s", contentText(t, outcome.Result))
+	}
+	if got := decodeImageOutput(t, outcome).Model; got != "img-bot-1" {
+		t.Fatalf("tool.result.model = %q, want img-bot-1", got)
+	}
+}
+
+// TestFailClosedMediaToolsShapes pins the per-attempt fallback tool: real names
+// and schemas, a typed config failure for every call, and an "incomplete"
+// reason for a stored half reference. It never needs a provider.
+func TestFailClosedMediaToolsShapes(t *testing.T) {
+	tools := FailClosedMediaTools(agentcore.MediaSelection{
+		Image: agentcore.MediaModelRef{ProviderID: "ghost", ModelID: "ghost-1"},
+		Video: agentcore.MediaModelRef{ProviderID: "vid-bot"},
+	})
+	if len(tools) != 2 {
+		t.Fatalf("fallback tools = %d, want image+video", len(tools))
+	}
+	image := findTool(t, tools, "image_generate")
+	if image == nil {
+		t.Fatalf("image fallback missing: %v", tools)
+	}
+	imageOutcome := runTool(t, tools, "image_generate", `{"prompt":"x"}`, "session-fallback")
+	imageFailure := requireConfigFailure(t, imageOutcome)
+	if !strings.Contains(imageFailure.Error, "ghost/ghost-1") {
+		t.Fatalf("image fallback error = %q", imageFailure.Error)
+	}
+	video := findTool(t, tools, "video_generate")
+	if video == nil {
+		t.Fatalf("video fallback missing: %v", tools)
+	}
+	videoOutcome := runTool(t, tools, "video_generate", `{"prompt":"x"}`, "session-fallback")
+	videoFailure := requireConfigFailure(t, videoOutcome)
+	if !strings.Contains(videoFailure.Error, "incomplete") {
+		t.Fatalf("video fallback error = %q, want incomplete", videoFailure.Error)
+	}
+}
+
+func decodeImageOutput(t *testing.T, outcome agentcore.AgentToolCallOutcome) mediaadapter.ImageToolOutput {
+	t.Helper()
+	var output mediaadapter.ImageToolOutput
+	if err := json.Unmarshal([]byte(contentText(t, outcome.Result)), &output); err != nil {
+		t.Fatalf("decode image output: %v", err)
+	}
+	return output
+}
+
+func decodeVideoOutput(t *testing.T, outcome agentcore.AgentToolCallOutcome) mediaadapter.VideoToolOutput {
+	t.Helper()
+	var output mediaadapter.VideoToolOutput
+	if err := json.Unmarshal([]byte(contentText(t, outcome.Result)), &output); err != nil {
+		t.Fatalf("decode video output: %v", err)
+	}
+	return output
 }
 
 func requestsFor(requests []recordedRequest, path string) []recordedRequest {
@@ -340,4 +457,108 @@ func requestsFor(requests []recordedRequest, path string) []recordedRequest {
 		}
 	}
 	return out
+}
+
+// TestFailClosedMediaToolsCoverUnwiredFamilies pins the P1 review cases where
+// the host cannot wire a family at all: a live provider whose selected model was
+// removed, an absent family, and a demo-only family. Build stays pre-PR2 (no
+// tool), while the per-attempt fallback keeps the capability and fails typed.
+func TestFailClosedMediaToolsCoverUnwiredFamilies(t *testing.T) {
+	tests := []struct {
+		name      string
+		models    json.RawMessage
+		selection agentcore.MediaSelection
+		wantIn    string
+	}{
+		{
+			name: "provider alive but selected model removed",
+			models: json.RawMessage(`{
+			  "providers": [
+			    {"id": "img", "type": "image",
+			     "api": {"type": "openai-chat-completions", "baseUrl": "SERVER"},
+			     "access": {"type": "api-key", "env": "IMG_BOT_KEY"},
+			     "modelIds": []}
+			  ]
+			}`),
+			selection: agentcore.MediaSelection{Image: agentcore.MediaModelRef{ProviderID: "img", ModelID: "img-bot-1"}},
+			wantIn:    "not available",
+		},
+		{
+			name:      "family absent",
+			models:    json.RawMessage(`{"providers": []}`),
+			selection: agentcore.MediaSelection{Image: agentcore.MediaModelRef{ProviderID: "ghost", ModelID: "ghost-1"}},
+			wantIn:    "not available",
+		},
+		{
+			name: "demo-only family",
+			models: json.RawMessage(`{
+			  "providers": [
+			    {"id": "demo-img", "type": "image",
+			     "api": {"type": "demo"},
+			     "access": {"type": "none"},
+			     "modelIds": ["demo-img-1"]}
+			  ]
+			}`),
+			selection: agentcore.MediaSelection{Image: agentcore.MediaModelRef{ProviderID: "demo-img", ModelID: "demo-img-1"}},
+			wantIn:    "not available",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			server := newMediaServer(t)
+			document := json.RawMessage(strings.ReplaceAll(string(test.models), "SERVER", server.server.URL))
+			result := Build(Options{
+				Models:     document,
+				Credential: credentialLookup(routingCredentials()),
+				Artifacts:  openArtifactStore(t),
+				Fetcher:    mediaadapter.NewHTTPFetcherWithOptions(mediaadapter.HTTPFetcherOptions{AllowPrivateHosts: true}),
+			})
+			if tool := findTool(t, result.Tools, "image_generate"); tool != nil {
+				t.Fatalf("the host must not wire image_generate for this document: %+v", result.Families)
+			}
+			tools := FailClosedMediaTools(test.selection)
+			image := findTool(t, tools, "image_generate")
+			if image == nil {
+				t.Fatalf("the per-attempt fallback is missing: %v", tools)
+			}
+			failure := requireConfigFailure(t, runTool(t, tools, "image_generate", `{"prompt":"x"}`, "session-unwired"))
+			if !strings.Contains(failure.Error, test.wantIn) {
+				t.Fatalf("fallback error = %q, want %q", failure.Error, test.wantIn)
+			}
+			if got := len(server.snapshot()); got != 0 {
+				t.Fatalf("provider requests = %+v, want none", server.snapshot())
+			}
+		})
+	}
+}
+
+// TestMediaCredentialsResolveOnlyWhenARouteIsUsed is the P2-1 review fix: Build
+// records route metadata without touching the credential resolver, and one tool
+// call resolves exactly the selected route's credential.
+func TestMediaCredentialsResolveOnlyWhenARouteIsUsed(t *testing.T) {
+	server := newMediaServer(t)
+	base := credentialLookup(routingCredentials())
+	calls := 0
+	credential := func(access modelcfg.Access) (string, string) {
+		calls++
+		return base(access)
+	}
+	result := Build(Options{
+		Models:     mediaRoutingDocument(server.server.URL),
+		Credential: credential,
+		Artifacts:  openArtifactStore(t),
+		Fetcher:    mediaadapter.NewHTTPFetcherWithOptions(mediaadapter.HTTPFetcherOptions{AllowPrivateHosts: true}),
+	})
+	if calls != 0 {
+		t.Fatalf("Build resolved %d credentials; it must only record route metadata", calls)
+	}
+	outcome := runToolWithMediaSelection(t, result.Tools, "image_generate",
+		`{"prompt":"a lighthouse"}`, "session-lazy-credential",
+		agentcore.MediaSelection{Image: agentcore.MediaModelRef{ProviderID: "img-bot", ModelID: "img-bot-1"}})
+	if outcome.IsError {
+		t.Fatalf("image_generate failed: %s", contentText(t, outcome.Result))
+	}
+	if calls != 1 {
+		t.Fatalf("credential calls = %d, want exactly the selected route", calls)
+	}
 }

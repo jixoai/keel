@@ -188,7 +188,7 @@ tool.result commit      kernel pairs it with the call; duplicates deduped by too
   `tools` service is a view of it, not a copy (`docs/LOADOUT.md` §2).
 - Execution is **at-least-once** across crashes: a call committed without its
   result is re-executed by the next attempt, and the kernel keeps exactly one
-  result per `toolCallId` (`internal/agent/runner.go:852`, `:960`). Tools that
+  result per `toolCallId` (`internal/agent/runner.go:904`, `:960`). Tools that
   have side effects are expected to carry their own idempotency keys
   (`docs/ARCHITECTURE.md` §3).
 - Tool results can be large; the executor trims them and the transcript stays

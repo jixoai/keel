@@ -11,11 +11,17 @@ package mediawiring
 //
 // Each family keeps a map of every declared family model, including disabled
 // and incomplete ones, so a Bot reference gets a precise failure (disabled,
-// wrong family, not executable) instead of being reported as "not found". The
-// default route is built with the pre-media behaviour (including the typed
-// missing_credentials failure when the provider's credential cannot be
-// resolved); the Bot route is stricter because the reference is the Bot's
-// configuration, so a missing credential there is a config error too.
+// wrong family, provider not executable) instead of being reported as "not
+// found". Targets store the provider/model metadata only: the credential is
+// resolved and the wire client constructed when the route is actually used, so
+// Build (and a host republish) never touches the secret store and a settings
+// write that rotates a credential applies to the next call.
+//
+// The default route keeps the pre-media behaviour: the tenant's selection (or
+// first enabled family model) is what a run without a Bot choice uses, and a
+// missing credential is the typed missing_credentials failure. A Bot route is
+// stricter because the reference is the Bot's configuration: a missing
+// credential there is a config error too.
 
 import (
 	"context"
@@ -32,30 +38,45 @@ type mediaModelKey struct {
 	ModelID    string
 }
 
-// mediaRouteTarget is one model's runtime route. ok is false when the target
-// cannot execute; reason is then a sanitized explanation safe to show a model
-// or an operator.
-type mediaRouteTarget[P any] struct {
-	provider P
-	ok       bool
+// mediaRouteTarget is one model's static route metadata. reason is set when the
+// target cannot execute for a configuration reason known without resolving a
+// credential (demo provider, non-executable provider, disabled model).
+type mediaRouteTarget struct {
+	provider modelcfg.ProviderView
+	model    modelcfg.ModelView
 	reason   string
 }
 
 // mediaRouteMap resolves one family's provider for an attempt.
 type mediaRouteMap[P any] struct {
 	family  string
-	target  mediaRouteTarget[P] // default route (tenant family default)
-	targets map[mediaModelKey]mediaRouteTarget[P]
+	target  *mediaRouteTarget // default route (tenant family default)
+	targets map[mediaModelKey]mediaRouteTarget
 	// catalog maps every resolved image/video model to its family so a Bot
 	// reference to another family gets the family error, not "missing".
 	catalog map[mediaModelKey]string
+	opts    Options
+	build   func(modelcfg.ProviderView, modelcfg.ModelView, string) (P, error)
+	// missing is the default-route stand-in for a provider whose credential
+	// cannot be resolved: it implements P and returns the typed
+	// missing_credentials error without a request.
+	missing func(string) P
 }
 
-func newMediaRouteMap[P any](family string, catalog map[mediaModelKey]string) *mediaRouteMap[P] {
+func newMediaRouteMap[P any](
+	family string,
+	catalog map[mediaModelKey]string,
+	opts Options,
+	build func(modelcfg.ProviderView, modelcfg.ModelView, string) (P, error),
+	missing func(string) P,
+) *mediaRouteMap[P] {
 	return &mediaRouteMap[P]{
 		family:  family,
-		targets: make(map[mediaModelKey]mediaRouteTarget[P]),
+		targets: make(map[mediaModelKey]mediaRouteTarget),
 		catalog: catalog,
+		opts:    opts,
+		build:   build,
+		missing: missing,
 	}
 }
 
@@ -68,14 +89,11 @@ func (m *mediaRouteMap[P]) resolve(ctx context.Context) (P, error) {
 	selection, _ := agentcore.MediaSelectionFromContext(ctx)
 	reference := mediaSelectionRef(selection, m.family)
 	if reference.IsZero() {
-		if m.target.ok {
-			return m.target.provider, nil
+		if m.target == nil {
+			return zero, botMediaConfigError(m.family,
+				fmt.Sprintf("no executable %s model is configured", m.family))
 		}
-		reason := m.target.reason
-		if reason == "" {
-			reason = fmt.Sprintf("no executable %s model is configured", m.family)
-		}
-		return zero, botMediaConfigError(m.family, reason)
+		return m.materialize(*m.target, false)
 	}
 	if !reference.Complete() {
 		return zero, botMediaConfigError(m.family,
@@ -98,10 +116,35 @@ func (m *mediaRouteMap[P]) resolve(ctx context.Context) (P, error) {
 		return zero, botMediaConfigError(m.family, fmt.Sprintf(
 			"model %s/%s has no %s route", reference.ProviderID, reference.ModelID, m.family))
 	}
-	if !target.ok {
+	return m.materialize(target, true)
+}
+
+// materialize resolves one target's credential and constructs its wire client
+// at call time. botRoute selects the error shape: a Bot's own configuration
+// problem is a config error, while the default route keeps the historical
+// missing_credentials provider.
+func (m *mediaRouteMap[P]) materialize(target mediaRouteTarget, botRoute bool) (P, error) {
+	var zero P
+	if target.reason != "" {
 		return zero, botMediaConfigError(m.family, target.reason)
 	}
-	return target.provider, nil
+	apiKey, reason := credential(m.opts, target.provider)
+	if reason != "" {
+		if botRoute {
+			return zero, botMediaConfigError(m.family, fmt.Sprintf(
+				"provider %s has no usable credential: %s", target.provider.ProviderID, reason))
+		}
+		if m.missing == nil {
+			return zero, botMediaConfigError(m.family, reason)
+		}
+		return m.missing(reason), nil
+	}
+	wire, err := m.build(target.provider, target.model, apiKey)
+	if err != nil {
+		return zero, botMediaConfigError(m.family, fmt.Sprintf(
+			"provider %s cannot be built: %s", target.provider.ProviderID, err.Error()))
+	}
+	return wire, nil
 }
 
 // mediaSelectionRef returns the reference the family names. The zero value is
@@ -147,24 +190,6 @@ func resolvedMediaCatalog(resolved resolved) map[mediaModelKey]string {
 	return catalog
 }
 
-// familyDeclared reports whether the tenant document declares at least one
-// routable (non-demo) model of the family, regardless of enabled state. It
-// decides whether a family tool must exist to fail closed for a Bot reference;
-// an absent family still produces no tool, matching the pre-media behaviour.
-func familyDeclared(resolved resolved, family string) bool {
-	for _, provider := range resolved.resolution.Providers {
-		if provider.API.Type == modelcfg.APITypeDemo {
-			continue
-		}
-		for _, model := range provider.Models {
-			if model.ProviderType == family {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 // routingImageProvider is the image provider a media tool holds: it resolves
 // the attempt's media selection on every call and delegates to the selected
 // provider. Resolution failures are typed config errors and never touch the
@@ -200,25 +225,27 @@ func (p *routingVideoProvider) GenerateVideo(ctx context.Context, req mediaadapt
 	return provider.GenerateVideo(ctx, req)
 }
 
-// buildMediaRouteMap resolves every declared model of one family. build is the
-// family's wire constructor; it is called only for targets that pass the
-// provider/credential gate. A target that fails any gate is kept with a reason
-// so a Bot reference to it is a precise config failure.
+// buildMediaRouteMap records every declared model of one family with its static
+// route metadata. It resolves no credential and constructs no wire client: a
+// host republish must stay IO-free, and the credential is resolved when the
+// route is actually used. build and missing are the family's lazy
+// materialization hooks.
 func buildMediaRouteMap[P any](
 	resolved resolved,
 	opts Options,
 	family string,
 	catalog map[mediaModelKey]string,
 	build func(modelcfg.ProviderView, modelcfg.ModelView, string) (P, error),
+	missing func(string) P,
 ) *mediaRouteMap[P] {
-	routes := newMediaRouteMap[P](family, catalog)
+	routes := newMediaRouteMap(family, catalog, opts, build, missing)
 	for _, provider := range resolved.resolution.Providers {
 		for _, model := range provider.Models {
 			if model.ProviderType != family {
 				continue
 			}
 			key := mediaModelKey{ProviderID: provider.ProviderID, ModelID: model.ModelID}
-			target := mediaRouteTarget[P]{}
+			target := mediaRouteTarget{provider: provider, model: model}
 			switch {
 			case provider.API.Type == modelcfg.APITypeDemo:
 				target.reason = fmt.Sprintf(
@@ -231,21 +258,6 @@ func buildMediaRouteMap[P any](
 			case !model.Enabled:
 				target.reason = fmt.Sprintf(
 					"model %s/%s is disabled", provider.ProviderID, model.ModelID)
-			default:
-				apiKey, reason := credential(opts, provider)
-				if reason != "" {
-					target.reason = fmt.Sprintf(
-						"provider %s has no usable credential: %s", provider.ProviderID, reason)
-				} else {
-					wire, err := build(provider, model, apiKey)
-					if err != nil {
-						target.reason = fmt.Sprintf(
-							"provider %s cannot be built: %s", provider.ProviderID, err.Error())
-					} else {
-						target.provider = wire
-						target.ok = true
-					}
-				}
 			}
 			routes.targets[key] = target
 		}

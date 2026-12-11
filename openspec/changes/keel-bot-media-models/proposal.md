@@ -46,7 +46,9 @@ PR1 不改 `mediawiring`、不改视频 wire、不加 artifact 路由。
 - 运行时（PR2）：Bot 的 `media` 经执行绑定投影到 `agent.RunSurface.Media`，runner 把
   `MediaSelection` 写到 attempt 的 tool context；`mediawiring` 改为 image/video route
   map（Bot 引用 > tenant family 默认），引用不存在/被禁用/wrong family/provider 不可执行/
-  凭据缺失/半引用时返回 typed `config`，不回退、不发 provider 请求。
+  凭据缺失/半引用时返回 typed `config`，不回退、不发 provider 请求。host 只接线可执行
+  默认模型；Bot selection 非零但 host 未接线时，attempt 追加 fail-closed 媒体工具，
+  所以「唯一模型被删/整个 family absent」也得到 typed config 而不是 unknown tool。
 - **不**改视频 wire；**不**新增 artifact 读回路由；**不**改 TTS/STT/decision 的模型
   选择（分别属于 PR3/PR4 与既有路径）。
 

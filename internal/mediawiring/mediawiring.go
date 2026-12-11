@@ -326,60 +326,31 @@ func httpClient(opts Options) *http.Client {
 func buildImageTool(resolved resolved, opts Options, catalog map[mediaModelKey]string) (agentcore.AgentTool, FamilyState, []modelcfg.Issue) {
 	state := FamilyState{Family: FamilyImage}
 	candidate, ok := chooseModel(resolved, FamilyImage)
-	hasFamily := familyDeclared(resolved, FamilyImage)
-	if !ok && !hasFamily {
+	if !ok {
 		return nil, state, nil
 	}
 	state.Configured = true
-	if ok {
-		state.ProviderID, state.ModelID = candidate.provider.ProviderID, candidate.model.ModelID
-	}
+	state.ProviderID, state.ModelID = candidate.provider.ProviderID, candidate.model.ModelID
 	if opts.Artifacts == nil && !opts.validateOnly {
 		state.Reason = "no artifact store: generated images could not be referenced"
-		if ok {
-			return nil, state, []modelcfg.Issue{issue(candidate.provider.ProviderID, "media.artifacts",
-				"this deployment has no artifact store, so image generation cannot return a layerfs reference")}
-		}
-		return nil, state, nil
+		return nil, state, []modelcfg.Issue{issue(candidate.provider.ProviderID, "media.artifacts",
+			"this deployment has no artifact store, so image generation cannot return a layerfs reference")}
 	}
-	// The default route keeps the pre-media behaviour: the tenant's selection
-	// (or first enabled family model) is the route a run without a Bot choice
-	// uses, and a missing credential is the typed missing_credentials failure.
-	// The tool is still wired when only non-default routes exist, so a Bot
-	// reference can fail closed with a typed config error instead of silently
-	// losing the capability.
-	var issues []modelcfg.Issue
-	defaultTarget := mediaRouteTarget[mediaadapter.ImageProvider]{}
-	switch {
-	case ok && strings.TrimSpace(candidate.provider.API.BaseURL) == "":
+	if strings.TrimSpace(candidate.provider.API.BaseURL) == "" {
 		state.Reason = "provider has no base URL"
-		defaultTarget.reason = state.Reason
-		issues = append(issues, issue(candidate.provider.ProviderID, "api.baseUrl", "base URL is required"))
-	case ok:
-		key, reason := credential(opts, candidate.provider)
-		if reason != "" {
-			state.Reason = reason
-			defaultTarget.provider = &failingImageProvider{reason: reason}
-			defaultTarget.ok = true
-		} else {
-			wire, err := mediaadapter.NewHTTPImageProvider(mediaadapter.HTTPImageConfig{
-				BaseURL: candidate.provider.API.BaseURL,
-				APIKey:  key,
-				Model:   candidate.model.ModelID,
-				Client:  httpClient(opts),
-			})
-			if err != nil {
-				state.Reason = err.Error()
-				defaultTarget.reason = state.Reason
-				issues = append(issues, issue(candidate.provider.ProviderID, "media.image", err.Error()))
-			} else {
-				defaultTarget.provider = wire
-				defaultTarget.ok = true
-			}
-		}
-	default:
-		state.Reason = "no executable image model is configured"
-		defaultTarget.reason = state.Reason
+		return nil, state, []modelcfg.Issue{issue(candidate.provider.ProviderID, "api.baseUrl", "base URL is required")}
+	}
+	// Validate the default wire construction without resolving its credential:
+	// this keeps the pre-PR2 tool-presence rule for an invalid base URL while
+	// Build still performs no secret-store IO (the route resolves the real key
+	// when it is used).
+	if _, err := mediaadapter.NewHTTPImageProvider(mediaadapter.HTTPImageConfig{
+		BaseURL: candidate.provider.API.BaseURL,
+		Model:   candidate.model.ModelID,
+		Client:  httpClient(opts),
+	}); err != nil {
+		state.Reason = err.Error()
+		return nil, state, []modelcfg.Issue{issue(candidate.provider.ProviderID, "media.image", err.Error())}
 	}
 	routes := buildMediaRouteMap(resolved, opts, FamilyImage, catalog,
 		func(provider modelcfg.ProviderView, model modelcfg.ModelView, apiKey string) (mediaadapter.ImageProvider, error) {
@@ -389,8 +360,10 @@ func buildImageTool(resolved resolved, opts Options, catalog map[mediaModelKey]s
 				Model:   model.ModelID,
 				Client:  httpClient(opts),
 			})
-		})
-	routes.target = defaultTarget
+		},
+		func(reason string) mediaadapter.ImageProvider { return &failingImageProvider{reason: reason} },
+	)
+	routes.target = &mediaRouteTarget{provider: candidate.provider, model: candidate.model}
 	adapter := &mediaadapter.ImageAdapter{
 		Provider:      &routingImageProvider{routes: routes},
 		Store:         store(opts),
@@ -398,60 +371,33 @@ func buildImageTool(resolved resolved, opts Options, catalog map[mediaModelKey]s
 		MaxAssetBytes: opts.MaxAssetBytes,
 	}
 	state.Wired = true
-	return mediaadapter.NewImageTool(adapter), state, issues
+	return mediaadapter.NewImageTool(adapter), state, nil
 }
 
 func buildVideoTool(resolved resolved, opts Options, catalog map[mediaModelKey]string) (agentcore.AgentTool, FamilyState, []modelcfg.Issue) {
 	state := FamilyState{Family: FamilyVideo}
 	candidate, ok := chooseModel(resolved, FamilyVideo)
-	hasFamily := familyDeclared(resolved, FamilyVideo)
-	if !ok && !hasFamily {
+	if !ok {
 		return nil, state, nil
 	}
 	state.Configured = true
-	if ok {
-		state.ProviderID, state.ModelID = candidate.provider.ProviderID, candidate.model.ModelID
-	}
+	state.ProviderID, state.ModelID = candidate.provider.ProviderID, candidate.model.ModelID
 	if opts.Artifacts == nil && !opts.validateOnly {
 		state.Reason = "no artifact store: generated videos could not be referenced"
-		if ok {
-			return nil, state, []modelcfg.Issue{issue(candidate.provider.ProviderID, "media.artifacts",
-				"this deployment has no artifact store, so video generation cannot return a layerfs reference")}
-		}
-		return nil, state, nil
+		return nil, state, []modelcfg.Issue{issue(candidate.provider.ProviderID, "media.artifacts",
+			"this deployment has no artifact store, so video generation cannot return a layerfs reference")}
 	}
-	var issues []modelcfg.Issue
-	defaultTarget := mediaRouteTarget[mediaadapter.VideoProvider]{}
-	switch {
-	case ok && strings.TrimSpace(candidate.provider.API.BaseURL) == "":
+	if strings.TrimSpace(candidate.provider.API.BaseURL) == "" {
 		state.Reason = "provider has no base URL"
-		defaultTarget.reason = state.Reason
-		issues = append(issues, issue(candidate.provider.ProviderID, "api.baseUrl", "base URL is required"))
-	case ok:
-		key, reason := credential(opts, candidate.provider)
-		if reason != "" {
-			state.Reason = reason
-			defaultTarget.provider = &failingVideoProvider{reason: reason}
-			defaultTarget.ok = true
-		} else {
-			wire, err := mediaadapter.NewHTTPVideoProvider(mediaadapter.HTTPVideoConfig{
-				BaseURL: candidate.provider.API.BaseURL,
-				APIKey:  key,
-				Model:   candidate.model.ModelID,
-				Client:  httpClient(opts),
-			})
-			if err != nil {
-				state.Reason = err.Error()
-				defaultTarget.reason = state.Reason
-				issues = append(issues, issue(candidate.provider.ProviderID, "media.video", err.Error()))
-			} else {
-				defaultTarget.provider = wire
-				defaultTarget.ok = true
-			}
-		}
-	default:
-		state.Reason = "no executable video model is configured"
-		defaultTarget.reason = state.Reason
+		return nil, state, []modelcfg.Issue{issue(candidate.provider.ProviderID, "api.baseUrl", "base URL is required")}
+	}
+	if _, err := mediaadapter.NewHTTPVideoProvider(mediaadapter.HTTPVideoConfig{
+		BaseURL: candidate.provider.API.BaseURL,
+		Model:   candidate.model.ModelID,
+		Client:  httpClient(opts),
+	}); err != nil {
+		state.Reason = err.Error()
+		return nil, state, []modelcfg.Issue{issue(candidate.provider.ProviderID, "media.video", err.Error())}
 	}
 	routes := buildMediaRouteMap(resolved, opts, FamilyVideo, catalog,
 		func(provider modelcfg.ProviderView, model modelcfg.ModelView, apiKey string) (mediaadapter.VideoProvider, error) {
@@ -461,8 +407,10 @@ func buildVideoTool(resolved resolved, opts Options, catalog map[mediaModelKey]s
 				Model:   model.ModelID,
 				Client:  httpClient(opts),
 			})
-		})
-	routes.target = defaultTarget
+		},
+		func(reason string) mediaadapter.VideoProvider { return &failingVideoProvider{reason: reason} },
+	)
+	routes.target = &mediaRouteTarget{provider: candidate.provider, model: candidate.model}
 	adapter := &mediaadapter.VideoAdapter{
 		Provider:      &routingVideoProvider{routes: routes},
 		Store:         store(opts),
@@ -470,7 +418,7 @@ func buildVideoTool(resolved resolved, opts Options, catalog map[mediaModelKey]s
 		MaxAssetBytes: opts.MaxAssetBytes,
 	}
 	state.Wired = true
-	return mediaadapter.NewVideoTool(adapter), state, issues
+	return mediaadapter.NewVideoTool(adapter), state, nil
 }
 
 // Summary renders one line per family for a boot log or an evidence run.
@@ -483,11 +431,6 @@ func summary(result Result) string {
 	for _, family := range familyOrder {
 		state := result.Families[family]
 		switch {
-		case state.Wired && state.ProviderID == "":
-			// The family has declared models but no executable default: the tool
-			// exists only so a Bot's media reference can be resolved (or fail
-			// closed) at call time.
-			parts = append(parts, family+"=bot-routed")
 		case state.Wired:
 			parts = append(parts, fmt.Sprintf("%s=%s/%s", family, state.ProviderID, state.ModelID))
 		case state.Configured:

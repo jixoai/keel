@@ -8,10 +8,10 @@
 // already follows. The product layer projects botteam.ModelRef onto these
 // strings.
 //
-// Absence means "the Bot declared no model for this family": the media tool
-// then uses the tenant family default. A present but half reference is carried
-// as-is; the media tool validates it against the live resolution and fails
-// closed.
+// Absence means no attempt stamped a selection; a stamped zero value means the
+// Bot declared no model for this family. Both resolve to the tenant family
+// default. The attempt always stamps its own value (even zero), so a parent
+// context's selection cannot leak into the next attempt.
 
 package agentcore
 
@@ -43,17 +43,16 @@ func (s MediaSelection) IsZero() bool { return s.Image.IsZero() && s.Video.IsZer
 type mediaSelectionKey struct{}
 
 // WithMediaSelection returns a context carrying the attempt's media model
-// choice. A zero selection leaves the context unchanged: absence is the tenant
-// family default, not an explicit empty choice.
+// choice. It always stamps the value, including the zero selection: an attempt
+// with no Bot media choice must clear whatever selection a parent context
+// carried, so the tools resolve the tenant family default for this attempt.
 func WithMediaSelection(ctx context.Context, selection MediaSelection) context.Context {
-	if selection.IsZero() {
-		return ctx
-	}
 	return context.WithValue(ctx, mediaSelectionKey{}, selection)
 }
 
 // MediaSelectionFromContext returns the attempt's media model choice. ok is
-// false when no selection was stamped on the context.
+// false when no attempt stamped a selection at all; a stamped zero selection is
+// a real "no Bot choice" fact.
 func MediaSelectionFromContext(ctx context.Context) (MediaSelection, bool) {
 	selection, ok := ctx.Value(mediaSelectionKey{}).(MediaSelection)
 	return selection, ok

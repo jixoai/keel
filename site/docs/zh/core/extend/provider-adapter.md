@@ -27,7 +27,7 @@ type Provider interface {
 
 ## 2. 模型如何被解析
 
-`llm` 服务从租户文档构建 `StreamFn`（`internal/servicehost/services.go:127`）：
+`llm` 服务从租户文档构建 `StreamFn`（`internal/servicehost/services.go:128`）：
 
 ```go
 svc := &llmService{stream: agent.FakeStream(), providerName: "fake", model: "fake"}

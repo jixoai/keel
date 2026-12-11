@@ -220,18 +220,26 @@
       验证：`TestBindingCarriesBotMediaSelection`、`TestBindingCarriesStoredHalfMediaReference`、
       `TestRunnerStampsMediaSelection`。
 - [x] 2.3 `mediawiring` route map：每个 image/video 模型一个 target（含 disabled /
-      provider 不可执行 / demo / 凭据缺失的原因）；Bot 引用命中精确 target；family 默认
-      路径保持既有 `chooseModel` 行为。工具在「有 tenant family 默认」或「文档声明了该
-      family 模型（即使不可执行）」时存在，以便 Bot 引用 fail-closed。
+      provider 不可执行 / demo 的静态原因）；target 只存元信息，凭据与 wire 在命中时
+      解析/构造；Bot 引用命中精确 target；family 默认路径保持既有 `chooseModel` 行为。
+      **host Build 保持 pre-PR2 存在性**：没有可执行默认模型时不接线；Bot selection
+      非零但 host 未接线时，runner 通过 `mediawiring.FailClosedMediaTools` 追加
+      fail-closed 工具（Harness 授予时）。
       验证：`TestMediaSelectionFallsBackToTenantFamilyDefault`、
       `TestMediaSelectionOverridesTheFamilyDefault`、`TestMediaSelectionIsPerFamily`、
-      `TestMediaSelectionToolExistsWhenNoDefaultIsExecutable`。
+      `TestBuildOmitsFamilyWithoutExecutableDefault`、
+      `TestToolsForRunAddsFailClosedMediaToolForUnwiredSelection`、
+      `TestFailClosedMediaToolsCoverUnwiredFamilies`、
+      `TestMediaCredentialsResolveOnlyWhenARouteIsUsed`。
 - [x] 2.4 fail-closed：Bot 引用不存在/被禁用/wrong family/provider 不可执行/凭据缺失/
       半引用 → `mediaadapter.Error{Kind: config}`；不静默回退 family 默认，不发 provider
-      请求。默认路径的凭据缺失保持既有 `missing_credentials`。
-      验证：`TestMediaSelectionFailsClosedWithoutFallback`（表驱动 8 例，wire 计数器断言 0 请求）。
+      请求。默认路径的凭据缺失保持既有 `missing_credentials`。工具存在性由 host 默认
+      或 attempt selection 决定（见 2.3）。
+      验证：`TestMediaSelectionFailsClosedWithoutFallback`（表驱动 8 例，wire 计数器断言 0 请求）；
+      `TestFailClosedMediaToolsShapes`；`TestToolsForRunKeepsPrePR2AbsentFamilyWithoutSelection`。
 - [x] 2.5 文档：design 追加 PR2 小节；新增 `specs/media-runtime-selection/spec.md`；
-      proposal 补充 PR2 范围与能力清单。
+      proposal 补充 PR2 范围与能力清单。spec/design 统一工具存在性规则，明确运行期
+      不重复写面 `selectable`/模型 `executable`，以及坏媒体文档的 attempt/team 边界。
 - [x] 2.6 门禁：`gofmt -l .` 空；`go vet ./...`；`go test ./...`；改动包 `-race`；
       `openspec validate keel-bot-media-models --strict`；`node site/scripts/check-citations.mjs`。
 
@@ -258,3 +266,30 @@
   `internal/botteam`，所以运行时承载类型是 `agentcore.MediaSelection` 的 plain
   `MediaModelRef`；`botteam.ModelRef` 在 servicehost 边界投影。领域事实的语义不变。
 - repo 未引入新常驻进程；本地测试使用 `httptest.Server`，由 `t.Cleanup` 关闭。
+
+### PR2 复核修复（2026-12-12）
+
+- P1：统一工具存在性规则。host Build 回到 pre-PR2（只有可执行默认模型才接线）；
+  attempt 的 Bot media selection 非零但 host 未接线时，runner 从
+  `mediawiring.FailClosedMediaTools` 追加同名 fail-closed 工具（Harness 授予时），
+  唯一模型被删、整 family absent、disabled-only、demo-only、半引用都得到
+  `error_type=config`、0 请求。无 selection + disabled-only 回到工具不存在。
+  验证：`TestBuildOmitsFamilyWithoutExecutableDefault`、
+  `TestFailClosedMediaToolsCoverUnwiredFamilies`、
+  `TestFailClosedMediaToolsShapes`、
+  `TestToolsForRunAddsFailClosedMediaToolForUnwiredSelection`、
+  `TestToolsForRunKeepsPrePR2AbsentFamilyWithoutSelection`。
+- P2-1：route target 只存 provider/model 元信息；凭据与 wire 在命中时解析/构造。
+  `TestMediaCredentialsResolveOnlyWhenARouteIsUsed` 断言 Build 0 次、一次调用 1 次。
+- P2-2：无 selection + 只有 disabled 模型时工具不存在（host 保持 pre-PR2 存在性）。
+- P2-3：effective Bot 的非对象/`null` 媒体文档是 attempt 级 binding 错误；roster
+  member 用 `loadBotIgnoringMedia`，坏行不拖垮 team。
+  验证：`TestResolveBindingFailsOnEffectiveBotMediaDocument`、
+  `TestTeamBindingIgnoresMemberMediaDocument`。
+- P2-4：spec/design 明确运行期不重复写面 `selectable`/模型 `executable`；
+  `TestMediaSelectionExecutesStoredModelOutsideWriteSurfaceFlags` 锁定存量引用可执行。
+- P2-5：`WithMediaSelection` 每次 attempt 都写（含零值），清除父 context 继承；
+  验证：`TestWithMediaSelectionClearsInheritedSelection`、
+  `TestSurfaceMediaSelectionClearsParentContext`。
+- P3：`tool.result.model` 断言加入默认/override 路由测试；provider 存活但模型被删、
+  absent-family、no-selection 均有测试。

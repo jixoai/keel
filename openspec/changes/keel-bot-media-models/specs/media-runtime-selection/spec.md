@@ -74,14 +74,76 @@ MUST NOT 发起任何 provider 请求，MUST NOT 回退到 tenant family 默认�
 - **WHEN** 该 Bot 的图片工具被调用
 - **THEN** 返回 `error_type: "config"`；attempt 本身仍可运行文本工具
 
-### Requirement: 家族工具的存在性
+### Requirement: 媒体工具的存在性由 host 默认与 attempt selection 共同决定
 
-tenant 文档声明了某 family 的模型（包括 disabled 或 provider 不可执行的模型）时，
-该 family 的工具 MUST 仍然存在，以便 Bot 引用在运行期得到 typed config 错误，而不是
-工具静默消失。文档中该 family 完全没有模型时 MAY 不接线该工具（absent family 的
-既有语义）；此时不会发生任何静默回退或 provider 请求，但也不提供 typed config。
+host 的 Build MUST 保持 PR2 之前的存在性规则：只有该 family 存在可执行的默认模型
+（tenant selection 命中或第一个 enabled family 模型）时才接线该 family 工具。没有
+Bot 媒体选择的 attempt MUST NOT 因为「该 family 声明了 disabled/不可执行模型」而多出
+一个工具；文档中该 family 完全没有模型时 MUST 保持 absent-family 语义（不接线）。
 
-#### Scenario: 只有 disabled 模型仍暴露工具
-- **GIVEN** tenant 文档只声明一个 disabled 的图片模型
-- **WHEN** 一个 Bot 引用它并调用图片工具
-- **THEN** 工具存在且返回 `error_type: "config"`，wire 请求数为 0
+当 attempt 的 Bot 媒体选择对该 family 非零（完整引用或半引用）时，该 attempt MUST
+仍然暴露该 family 的媒体工具，即使 host 没有接线它：provider/model 被删除、整个
+family 不存在、只剩 disabled 模型、demo-only，或存量半引用都 MUST 得到一个 typed
+`config` 失败，MUST NOT 以“工具不存在”静默消失，MUST NOT 发起 provider 请求。
+
+#### Scenario: 只有 disabled 模型且没有 Bot 选择
+- **GIVEN** tenant 文档只声明一个 disabled 的图片模型，且 Bot 没有 `media.image`
+- **WHEN** Build 组装 host 工具面
+- **THEN** image_generate 不存在，行为与 PR2 之前一致
+
+#### Scenario: 唯一模型被删除但 Bot 仍选择它
+- **GIVEN** Bot 的 `media.image` 指向 `img/img-1`，settings 删除后该 provider 仍存活但
+  目录中已没有该模型（或整个 family 没有模型）
+- **WHEN** 该 attempt 调用图片工具
+- **THEN** attempt 的工具面仍有 image_generate，返回 `error_type: "config"`，
+  wire 请求数为 0
+
+#### Scenario: family 完全不存在
+- **GIVEN** 租户文档没有任何 image provider，但 Bot 仍声明 `media.image`
+- **WHEN** 该 attempt 调用图片工具
+- **THEN** attempt 注入 fail-closed 的 image_generate，返回 `error_type: "config"`，
+  wire 请求数为 0
+
+#### Scenario: demo-only family
+- **GIVEN** 唯一的 image 模型属于 demo provider，Bot 的 `media.image` 指向它
+- **WHEN** 该 attempt 调用图片工具
+- **THEN** 返回 `error_type: "config"`，wire 请求数为 0（demo provider 不执行 Bot 选择）
+
+#### Scenario: 半引用历史行
+- **GIVEN** 存储的 Bot 文档含
+  `media: {"image": {"providerId": "img-bot"}}`（历史/非 HTTP 写入）
+- **WHEN** 该 attempt 调用图片工具
+- **THEN** 工具存在且返回 `error_type: "config"`，错误指出引用不完整（incomplete），
+  wire 请求数为 0；attempt 本身仍可运行文本工具
+
+### Requirement: 运行期只校验 wire 必需事实
+
+运行期对 Bot 引用的门槛 MUST 只覆盖 wire 实际需要的事实：provider 可见/`executable`、
+非 demo、模型存在、family 匹配、模型 `enabled`、provider 凭据可解析。运行期 MUST NOT
+重复写面的 provider `selectable` 或模型 `executable`（properties/options 完整性）
+门槛：写面写入的引用 MUST 更严格，存量引用 MAY 指向这两个标志已不成立但 wire 仍可执行
+的模型。这是接受的边界，不是静默回退。
+
+#### Scenario: 存量引用越过写面标志仍执行
+- **GIVEN** 一个存量 Bot 的 `media.image` 指向 enabled 但未声明 properties/options 的
+  媒体模型（写面今天会拒绝）
+- **WHEN** 该 attempt 调用图片工具
+- **THEN** 该模型仍被执行（provider 请求使用它的 model id），不因写面标志失败
+
+### Requirement: 坏媒体文档的边界
+
+effective Bot 的 `media` 文档为 JSON `null` 或非对象时 MUST 作为 attempt 级 binding
+错误拒绝：它无法被解释成任何选择，MUST NOT 被当作“未设置”并回退 family 默认。
+team roster member 的媒体文档 MUST NOT 参与 team binding 解码：一个成员的坏行
+MUST NOT 拖垮整个 team attempt；effective Bot（captain 或输入选中的 Bot）仍按上述
+规则处理。
+
+#### Scenario: effective Bot 的坏文档阻断 attempt
+- **GIVEN** session 所属 Bot 的 `media` 存储为 JSON `null`
+- **WHEN** attempt 解析执行绑定
+- **THEN** binding 返回错误，不启动模型调用
+
+#### Scenario: 成员的坏文档不拖垮 team
+- **GIVEN** 一个 TeamBot 的 roster member 存储了坏 `media` 文档，captain 的文档合法
+- **WHEN** 该 team attempt 解析执行绑定
+- **THEN** binding 成功，captain 的媒体选择按规则生效

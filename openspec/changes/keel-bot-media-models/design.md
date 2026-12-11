@@ -164,57 +164,71 @@ Bot 当时的引用（可能已失效/半引用）。`MediaModelRef` 是 plain `
 `internal/botteam`，所以运行时承载类型必须是无产品依赖的 plain data；servicehost 是唯一
 做 domain → runtime 投影的位置。它是 transient context 值，不落库、不进模型参数。
 
-注入链只有三处：
+注入链有四处：
 
-1. `servicehost.loadBot` 解码 `BotRecord.MediaModels`。**媒体不参与 `bot.Validate()`**：
-   存量半引用、settings 变更后的失效引用不能导致整次文本运行失败；媒体是独立能力，
-   由工具边界 fail-closed。`media` 文档为 JSON `null`/malformed 时仍按坏行拒绝（否则
-   `null` 会被静默当作未设置并回退 family 默认）。
+1. `servicehost.loadBot` 解码 `BotRecord.MediaModels`。**媒体不参与
+   `bot.Validate()`**：存量半引用、settings 变更后的失效引用不能导致整次文本运行失败；
+   媒体是独立能力，由工具边界 fail-closed。effective Bot 的 `media` 文档为 JSON
+   `null`/非对象时按 attempt 级 binding 错误拒绝（无法解释成选择，不能静默回退）；
+   team roster member 不参与媒体解码（`loadBotIgnoringMedia`），成员坏行不拖垮 team。
 2. `bindingResolver.ResolveBinding` 把 `binding.Bot.MediaModels` 投影到
    `agent.RunSurface.Media`（与 `DefaultModel` 同一层，team 模式取 captain 的 Bot）。
-3. runner 在 attempt 的 tool context 上 `agentcore.WithMediaSelection(...)`；零值不写
-   context，absence 才是「family 默认」。工具从 context 读取，模型 schema 没有
-   provider/model 参数。
+3. runner 在 attempt 的 tool context 上 `agentcore.WithMediaSelection(...)`；**每次
+   attempt 都写**，零值也写，清除父 context 可能遗留的 selection。工具从 context
+   读取，模型 schema 没有 provider/model 参数。
+4. 当 host 没有接线该 family 工具而 selection 非零时，runner 在 Harness 授予该工具名
+   时从 `mediawiring.FailClosedMediaTools` 追加一个 fail-closed 工具；零选择不追加。
 
 ### 7.2 route map 形状
 
 `internal/mediawiring/routes.go` 为 image/video 各建一个 route map：
 
 ```go
-type mediaRouteTarget[P any] struct { provider P; ok bool; reason string }
+type mediaRouteTarget struct { provider modelcfg.ProviderView; model modelcfg.ModelView; reason string }
 type mediaRouteMap[P any] struct {
     family  string
-    target  mediaRouteTarget[P]            // tenant family default（既有 chooseModel）
-    targets map[mediaModelKey]mediaRouteTarget[P]
+    target  *mediaRouteTarget              // tenant family default（既有 chooseModel）
+    targets map[mediaModelKey]mediaRouteTarget
     catalog map[mediaModelKey]string       // image/video 全量，用于 wrong-family 诊断
+    opts    Options
+    build   func(provider, model, apiKey) (P, error)
+    missing func(reason string) P          // default 路径的 typed missing_credentials
 }
 ```
 
-- 文档中的每个 image/video 模型都进 `targets`，包括 disabled、provider 不可执行、demo、
-  凭据缺失；`reason` 是安全的配置原因。这样 Bot 引用得到「disabled / not executable /
+- 文档中的每个 image/video 模型都进 `targets`，包括 disabled、provider 不可执行、demo；
+  `reason` 是安全的静态配置原因。这样 Bot 引用得到「disabled / not executable /
   wrong family / not found」的精确分类，而不是笼统一句不可用。
 - `catalog` 同时收 image 与 video，Bot 把 video 模型写进 image 槽时返回 family 错误。
 - 选择解析顺序：Bot reference（完整）→ 精确 target；Bot reference（半引用）→ config；
   Bot reference 零值 → `target`（既有 family 默认）。**没有**任何「Bot target 失败后
   再试 family 默认」的分支。
+- target 只存 provider/model 元信息；凭据解析与 wire client 构造发生在
+  `materialize`（命中该 route 时）。Build/republish 不访问 secret store。默认 route
+  的凭据缺失仍返回 pre-PR2 的 `KindMissingCredentials`；Bot route 的凭据缺失是
+  `KindConfig`。
 - 运行时门槛只要求 wire 需要的事实：provider 可见/`Executable`、非 demo、模型存在、
   family 匹配、`Enabled`、凭据可解析；不把 PR1 写面的 `Selectable`/模型
   `Executable`（properties/options 完整性，属于 LLM 请求要求）重复成媒体 wire 门槛。
-  写面仍按 PR1 更严格校验；运行期对存量/删改后的引用按本层 fail-closed。
+  写面仍按 PR1 更严格校验；存量引用因此 MAY 越过这两个标志执行，这是接受的边界
+  （`TestMediaSelectionExecutesStoredModelOutsideWriteSurfaceFlags` 锁定）。
 
 ### 7.3 工具存在性与 fail-closed
 
-- `familyDeclared`（文档里有非 demo 的该 family 模型，含 disabled）为真时工具必须存在，
-  即使没有可执行的 family 默认；调用时无 Bot 选择会得到 `config`（「no executable ...
-  model is configured」），有 Bot 选择则按 target 解析或 `config`。
+- **host Build 保持 pre-PR2**：只有该 family 存在可执行默认模型（`chooseModel` 命中，
+  且 artifact store/base URL 可用）时接线工具；只有 disabled/不可执行模型的 family
+  不会因为声明了模型而多出工具（无 Bot 选择时行为不变）。
+- **attempt 补位**：Bot 的 media selection 对该 family 非零（完整或半引用）而 host
+  没有接线同名工具时，runner 从 `mediawiring.FailClosedMediaTools` 追加一个
+  fail-closed 工具（仅当 Harness 授予该工具名）。provider/model 被删除、family 完全
+  不存在、只剩 disabled 模型、demo-only、半引用都得到 `error_type: "config"`，
+  不会以“工具不存在”消失。零选择不追加。
 - Bot 引用的失败统一是 `mediaadapter.Error{Kind: KindConfig}`（`error_type: "config"`），
   解析发生在 provider 调用之前，因此 wire 计数器为 0。默认路径保持旧行为：凭据缺失
   仍是 `KindMissingCredentials`（`failingImageProvider`/`failingVideoProvider`），
   这是 pre-PR2 的既有分类，不把「无 Bot 引用」的部署行为改掉。
-- 边界：文档里该 family **一个模型都没有** 时工具不接线（与 pre-PR2 的 absent family
-  语义一致）。若 Bot 引用指向的 provider 是唯一一家且被 settings 删除，工具消失，
-  运行不会回退到任何其它模型，但得到的是「工具不存在」而不是 typed config；要把它
-  也变成 typed config 需要 per-attempt 重建工具面，属于后续工作，本 PR 不做。
+- 坏媒体文档：effective Bot 的非对象/`null` 文档是 attempt 级 binding 错误；
+  roster member 不解码媒体文档，成员坏行不拖垮 team（`loadBotIgnoringMedia`）。
 
 ### 7.4 不做
 
