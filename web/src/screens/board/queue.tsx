@@ -164,12 +164,14 @@ function StateTabs(props: { query: BoardQuery }) {
 }
 
 function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
-  const channels = () => boardStore.channels();
+  // Archived channels are not offered as a new filter; the one already being
+  // filtered stays visible by path so the page is not silently lying.
+  const channels = () => boardStore.channelChoices(props.query.channel);
   const facets = () => boardLabelFacets(boardStore.cache());
   const actors = () => boardStore.actors();
   const channelItems = () => [
     { value: "", title: "全部频道" },
-    ...channels().map((channel) => ({ value: channel.path, title: channel.path })),
+    ...channels().map((channel) => ({ value: channel.path, title: boardStore.channelLabel(channel.path) })),
   ];
   const labelItems = () => {
     const items = [{ value: "", title: "全部标签" }];
@@ -564,6 +566,7 @@ function QueueEmpty(props: {
         primaryLabel="清空筛选"
         onPrimary={props.onClear}
         secondaryLabel="新建任务"
+        secondaryTestID="board-queue-empty-new-task"
         onSecondary={props.onNewTask}
       />
     );
@@ -575,6 +578,7 @@ function QueueEmpty(props: {
       title="队列是空的"
       description="没有打开的任务。新任务会实时出现在这里。"
       primaryLabel="新建任务"
+      primaryTestID="board-queue-empty-new-task"
       onPrimary={props.onNewTask}
       secondaryLabel="查看已完成"
       onSecondary={props.onShowAll}

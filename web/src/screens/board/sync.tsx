@@ -666,6 +666,16 @@ function SyncContent() {
           onRetry={() => void boardStore.loadSync()}
         />
       </If>
+      <If when={phase() === "disabled" && !data()}>
+        <PageEmpty
+          testID="board-sync-disabled"
+          icon="layers"
+          title="同步未启用"
+          description="这个租户还没有开启外部同步（board.sync.enabled）；任务、频道与自动化不受影响。请租户管理员在租户配置里开启后再回来。"
+          primaryLabel="返回队列"
+          onPrimary={() => store.openBoard("queue")}
+        />
+      </If>
       <If when={data() !== null}>
         <If when={stale()}>
           <StateNote testID="board-sync-stale" tone="warning" icon="refresh" text="显示的是上次读取的内容；正在重试健康状态。" />

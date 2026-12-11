@@ -18,6 +18,7 @@ import type {
   BoardActorView,
   BoardApi,
   BoardCache,
+  BoardChannelAdminView,
   BoardChannelView,
   BoardClaimView,
   BoardEventView,
@@ -989,7 +990,16 @@ export const BOARD_KEY_MOVES: Record<string, BoardMove> = {
 
 // ---- failures -------------------------------------------------------------
 
-export type BoardFailureKind = "auth" | "permission" | "not_found" | "disabled" | "unavailable" | "network" | "conflict" | "invalid";
+export type BoardFailureKind =
+  | "auth"
+  | "permission"
+  | "not_found"
+  | "disabled"
+  | "sync_disabled"
+  | "unavailable"
+  | "network"
+  | "conflict"
+  | "invalid";
 
 export interface BoardFailure {
   kind: BoardFailureKind;
@@ -1014,6 +1024,17 @@ export function boardFailureOf(error: unknown): BoardFailure {
         status: error.status,
         code,
         message: "任务看板未启用。",
+        ...(error.requestId ? { requestId: error.requestId } : {}),
+      };
+    }
+    if (code === "sync_disabled") {
+      // Sync is an opt-in tenant switch. Its 404 is not "missing task": the
+      // panel must name the switch instead of showing the task-not-found copy.
+      return {
+        kind: "sync_disabled",
+        status: error.status,
+        code,
+        message: "同步未启用。",
         ...(error.requestId ? { requestId: error.requestId } : {}),
       };
     }
@@ -1075,6 +1096,12 @@ export function boardFailureCopy(failure: BoardFailure): {
       };
     case "disabled":
       return { title: "任务看板未启用", description: "这个租户还没有开启任务看板。找租户管理员开启后再试。", action: "back" };
+    case "sync_disabled":
+      return {
+        title: "同步未启用",
+        description: "这个租户还没有开启外部同步；任务、频道与自动化不受影响。由租户管理员在租户配置里打开 board.sync.enabled 后生效。",
+        action: "back",
+      };
     case "unavailable":
       return { title: "服务暂时不可用", description: "没有写入任何内容；稍后重试。", action: "retry" };
     case "conflict":
@@ -1090,7 +1117,7 @@ export function boardFailureCopy(failure: BoardFailure): {
 // ---- the data -------------------------------------------------------------
 
 export type BoardPhase = "idle" | "loading" | "ready" | "error" | "permission" | "not_found" | "disabled";
-export type BoardSectionPhase = "idle" | "loading" | "ready" | "error" | "permission" | "empty";
+export type BoardSectionPhase = "idle" | "loading" | "ready" | "error" | "permission" | "empty" | "disabled";
 
 export interface BoardSyncData {
   entries: BoardSyncEntryView[];
@@ -1117,6 +1144,51 @@ export interface BoardActionFailure {
 export interface BoardNotice {
   tone: "info" | "success" | "warning";
   text: string;
+}
+
+/** The header switcher's options. A manager's admin read supplies aliases and
+ * archived flags; archived channels are not offered, and the active channel is
+ * always present so a deep link keeps a label. A reader without the manage
+ * route sees the plain board list. */
+export function boardChannelSwitcherItems(
+  channels: BoardChannelView[],
+  admin: BoardChannelAdminView[],
+  adminReady: boolean,
+  active: string,
+  label: (path: string) => string,
+): Array<{ value: string; title: string }> {
+  const rows = channels.filter((channel) => {
+    const row = adminReady ? admin.find((entry) => entry.path === channel.path) : undefined;
+    // The enriched public list carries `archived` for every viewer; the admin
+    // list fills it for a manager whose list raced the metadata read.
+    const archived = row?.archived ?? channel.archived === true;
+    return !archived || channel.path === active;
+  });
+  return [
+    { value: "", title: "全部频道" },
+    ...rows.map((channel) => ({ value: channel.path, title: label(channel.path) })),
+  ];
+}
+
+/** Whether a channel path may be submitted for a new task. Empty is the
+ * queue's "全部频道" filter, not a place to create a task: the board requires
+ * a channel for a new thread (`POST /v1/board/tasks`). */
+export function newTaskChannelSelectable(path: string, choices: BoardChannelView[]): boolean {
+  const trimmed = path.trim();
+  return trimmed !== "" && choices.some((channel) => channel.path === trimmed);
+}
+
+/** Normalize the new-task sheet's channel on every open. The active channel
+ * wins when it is selectable (the old `active || first` default), otherwise
+ * the first selectable channel, otherwise empty. A previous sheet's value is
+ * never preferred over the active channel; it was stale input. `preferred`
+ * is only the explicit path just created by the create-channel flow, and is
+ * kept when the refreshed list already carries it. */
+export function normalizeNewTaskChannel(active: string, choices: BoardChannelView[], preferred = ""): string {
+  const created = preferred.trim();
+  if (created !== "" && newTaskChannelSelectable(created, choices)) return created;
+  if (newTaskChannelSelectable(active, choices)) return active.trim();
+  return choices[0]?.path ?? "";
 }
 
 const PAGE_LIMIT = 50;
@@ -1158,6 +1230,17 @@ class BoardStoreImpl {
   /** Whether the channel read answered; an empty list on a failure is not
    * proof that the reader has no readable channel. */
   readonly channelsLoaded = signal(false);
+  /** Channel administration (issue #187): display/archive/owner rows behind
+   * board.manage. Kept separate from the plain list so a reader never needs the
+   * manage route and a manager still sees the full five states. */
+  readonly channelAdmin = signal<BoardChannelAdminView[]>([]);
+  readonly channelAdminPhase = signal<BoardSectionPhase>("idle");
+  /** True after a successful admin read for the current connection; the route
+   * effect preloads once so the header uses aliases and hides archived
+   * channels before the management sheet is ever opened. */
+  readonly channelAdminLoaded = signal(false);
+  readonly channelAdminError = signal<BoardFailure | null>(null);
+  readonly channelAdminBusy = signal<Record<string, boolean>>({});
   readonly actors = signal<Array<BoardActorView & { id: string }>>([]);
   readonly me = signal<BoardMeView | null>(null);
   /** The identity read answered (true) or failed (false): a board without
@@ -1251,6 +1334,11 @@ class BoardStoreImpl {
     this.totalLoaded.set(0);
     this.channels.set([]);
     this.channelsLoaded.set(false);
+    this.channelAdmin.set([]);
+    this.channelAdminPhase.set("idle");
+    this.channelAdminLoaded.set(false);
+    this.channelAdminError.set(null);
+    this.channelAdminBusy.set({});
     this.actors.set([]);
     this.me.set(null);
     this.meLoaded.set(false);
@@ -1390,10 +1478,16 @@ class BoardStoreImpl {
     await this.loadQueue(true);
   }
 
-  /** Replace the query and read the first page. The caller owns the URL. */
-  async setQuery(patch: Partial<BoardQuery>): Promise<void> {
+  /** Replace the query in memory and return it. The caller owns the URL. */
+  private applyQuery(patch: Partial<BoardQuery>): BoardQuery {
     const next = { ...this.query(), ...patch };
     this.query.set(next);
+    return next;
+  }
+
+  /** Replace the query and read the first page. The caller owns the URL. */
+  async setQuery(patch: Partial<BoardQuery>): Promise<void> {
+    this.applyQuery(patch);
     await this.loadQueue(true);
     this.connectStream();
   }
@@ -1945,6 +2039,175 @@ class BoardStoreImpl {
    * there is no `answer` action to send from this client. A blocked task is
    * answered in the super-agent surface; the board sees the resulting reply. */
 
+  /** Whether the transport implements channel administration. The header
+   * switcher works without it; the "管理频道" entry is only shown when the
+   * route exists, so it never offers a dead action (issue #187). */
+  canManageChannels(): boolean {
+    const api = this.api();
+    return (
+      can("board.manage") &&
+      typeof api?.boardChannelAdmin === "function" &&
+      typeof api?.boardUpdateChannel === "function" &&
+      typeof api?.boardUpdateChannelOwner === "function"
+    );
+  }
+
+  /** The display label for a channel: the operator alias when one is loaded,
+   * otherwise the immutable board path. */
+  channelLabel(path: string): string {
+    if (!path) return "全部频道";
+    const row = this.channelAdmin().find((channel) => channel.path === path);
+    if (row?.displayName?.trim()) return row.displayName.trim();
+    const publicRow = this.channels().find((channel) => channel.path === path);
+    return publicRow?.displayName?.trim() || path;
+  }
+
+  /** Whether a channel is archived. The admin list is authoritative for a
+   * manager; every other viewer reads the public list's enriched mark. */
+  channelArchived(path: string): boolean {
+    const row = this.channelAdmin().find((channel) => channel.path === path);
+    if (row) return row.archived;
+    return this.channels().find((channel) => channel.path === path)?.archived === true;
+  }
+
+  /** Channels a new choice may offer. Archived channels stay readable by path
+   * (the queue can still filter to one already active), but no create or
+   * switch selector offers them (review P2). Pass the current value so a
+   * filter keeps showing the channel it is already on. */
+  channelChoices(include = ""): BoardChannelView[] {
+    return this.channels().filter((channel) => channel.path === include || !this.channelArchived(channel.path));
+  }
+
+  /** The active channel is the queue's channel filter; one source (the route
+   * search owns it), so the header, the filter bar and the switcher agree. */
+  activeChannel(): string {
+    return this.query().channel;
+  }
+
+  async setActiveChannel(path: string): Promise<void> {
+    // Write the address synchronously with the state, before any read. The
+    // management sheet closes in the same turn as this call; awaiting the
+    // queue first let NSH's sheet-close history step run before the address
+    // existed, so a switch from the sheet left the old URL (review P1-B).
+    store.setBoardSearch(boardSearchOf(this.applyQuery({ channel: path })));
+    await this.loadQueue(true);
+    this.connectStream();
+  }
+
+  /** Load the channel administration view. Permission and unsupported states
+   * never issue a request; the sheet keeps the plain list in that case. */
+  /** Load once per connection; the board page calls this on route entry so
+   * the switcher never needs the sheet to show aliases/hide archives. */
+  async ensureChannelAdmin(): Promise<void> {
+    if (this.channelAdminLoaded() || this.channelAdminPhase() === "loading") return;
+    if (!can("board.manage")) {
+      this.channelAdminPhase.set("permission");
+      return;
+    }
+    await this.loadChannelAdmin();
+  }
+
+  async loadChannelAdmin(): Promise<void> {
+    if (!can("board.manage")) {
+      this.channelAdminPhase.set("permission");
+      this.channelAdminError.set(null);
+      return;
+    }
+    const api = this.api();
+    if (!api?.boardChannelAdmin) {
+      this.channelAdminPhase.set("error");
+      this.channelAdminError.set({ kind: "network", message: "这个客户端没有频道管理接口。" });
+      return;
+    }
+    this.channelAdminPhase.set("loading");
+    this.channelAdminError.set(null);
+    try {
+      const page = await api.boardChannelAdmin();
+      this.channelAdmin.set(page.channels);
+      this.channelAdminLoaded.set(true);
+      this.channelAdminPhase.set(page.channels.length ? "ready" : "empty");
+    } catch (error) {
+      const failure = boardFailureOf(error);
+      this.channelAdminError.set(failure);
+      if (this.channelAdmin().length > 0) {
+        // Keep the rows the manager already saw; the sheet shows the error as
+        // a stale note instead of blanking the list.
+        this.channelAdminPhase.set("ready");
+      } else {
+        this.channelAdminPhase.set(failure.kind === "permission" ? "permission" : "error");
+      }
+    }
+  }
+
+  /** Rename (display alias; the path is immutable) or archive a channel. */
+  async updateChannel(input: { path: string; displayName?: string; archived?: boolean }): Promise<boolean> {
+    const api = this.api();
+    if (!api?.boardUpdateChannel) return false;
+    const key = `${input.path}:update`;
+    this.channelAdminBusy.update((current) => ({ ...current, [key]: true }));
+    this.channelAdminError.set(null);
+    try {
+      const updated = await api.boardUpdateChannel(input);
+      this.replaceChannelAdmin(updated);
+      if (input.archived === true && this.activeChannel() === updated.path) {
+        // An archived channel is not an active choice; clear the queue filter
+        // so the header does not keep offering it.
+        await this.setActiveChannel("");
+      }
+      this.flash(input.archived === true ? `已归档频道 ${updated.path}` : input.archived === false ? `已恢复频道 ${updated.path}` : `已更新频道 ${updated.path}`);
+      return true;
+    } catch (error) {
+      this.channelAdminError.set(boardFailureOf(error));
+      return false;
+    } finally {
+      this.channelAdminBusy.update((current) => {
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
+    }
+  }
+
+  async updateChannelOwner(path: string, accountId: string, action: "add" | "remove"): Promise<boolean> {
+    const api = this.api();
+    if (!api?.boardUpdateChannelOwner) return false;
+    const key = `${path}:owners`;
+    this.channelAdminBusy.update((current) => ({ ...current, [key]: true }));
+    this.channelAdminError.set(null);
+    try {
+      const updated = await api.boardUpdateChannelOwner({ path, accountId, action });
+      this.replaceChannelAdmin(updated);
+      this.flash(action === "add" ? `已添加频道所有者` : `已移除频道所有者`);
+      return true;
+    } catch (error) {
+      this.channelAdminError.set(boardFailureOf(error));
+      return false;
+    } finally {
+      this.channelAdminBusy.update((current) => {
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
+    }
+  }
+
+  private replaceChannelAdmin(updated: BoardChannelAdminView): void {
+    this.channelAdmin.update((current) => {
+      const found = current.some((channel) => channel.path === updated.path);
+      return found ? current.map((channel) => (channel.path === updated.path ? updated : channel)) : [...current, updated];
+    });
+  }
+
+  /** Keep a just-created channel in the choice list even if the follow-up
+   * public-list read raced the create. The create response proves it exists,
+   * so the new-task sheet can keep the explicit path instead of falling back
+   * to another channel. */
+  rememberChannel(path: string): void {
+    const trimmed = path.trim();
+    if (trimmed === "" || this.channels().some((channel) => channel.path === trimmed)) return;
+    this.channels.update((rows) => [...rows, { path: trimmed, lastIndex: 0, messages: 0, threads: 0 }]);
+  }
+
   /** Create a channel (POST /v1/board/channels). The creator becomes its owner,
    * so this is the fresh-install bootstrap: the zero-channel empty state can
    * offer a usable workspace with no configuration step (issue #146). The
@@ -1964,6 +2227,9 @@ class BoardStoreImpl {
       this.channels.set(page.channels);
       this.channelsLoaded.set(true);
       this.cache.set(mergeChannels(this.cache(), page.channels));
+      if (this.channelAdminPhase() === "ready" || this.channelAdminPhase() === "empty") {
+        void this.loadChannelAdmin();
+      }
       this.flash(`已创建频道 ${created.path}`);
       return created.path;
     } catch (error) {
@@ -2219,7 +2485,13 @@ class BoardStoreImpl {
     } catch (error) {
       const failure = boardFailureOf(error);
       this.syncError.set(failure);
-      if (this.sync()) {
+      if (failure.kind === "sync_disabled") {
+        // The tenant switch is off: every sync route answers 404 sync_disabled.
+        // That is a configuration state, not an unhealthy entry, so the panel
+        // renders the disabled face instead of an error/retry loop.
+        this.sync.set(null);
+        this.syncPhase.set("disabled");
+      } else if (this.sync()) {
         this.syncStale.set(true);
         this.syncPhase.set("ready");
       } else {
@@ -2311,6 +2583,62 @@ class BoardStoreImpl {
       } else {
         this.automationPhase.set(failure.kind === "permission" ? "permission" : "error");
       }
+    }
+  }
+
+  async createWatcher(input: {
+    channel: string;
+    text: string;
+    types?: string[];
+    labels?: Record<string, string>;
+    bot?: string;
+  }): Promise<boolean> {
+    const api = this.api();
+    if (!api?.boardWatcherCreate) return false;
+    this.automationBusy.update((current) => ({ ...current, "new-watcher": true }));
+    this.automationError.set(null);
+    try {
+      await api.boardWatcherCreate(input);
+      await this.loadAutomation();
+      this.flash("已创建监视器");
+      return true;
+    } catch (error) {
+      this.automationError.set(boardFailureOf(error));
+      return false;
+    } finally {
+      this.automationBusy.update((current) => {
+        const next = { ...current };
+        delete next["new-watcher"];
+        return next;
+      });
+    }
+  }
+
+  async createSchedule(input: {
+    channel: string;
+    text: string;
+    everySeconds?: number;
+    times?: number;
+    labels?: Record<string, string>;
+  }): Promise<boolean> {
+    const api = this.api();
+    if (!api?.boardScheduleCreate) return false;
+    this.automationBusy.update((current) => ({ ...current, "new-schedule": true }));
+    this.automationError.set(null);
+    try {
+      await api.boardScheduleCreate(input);
+      await this.loadAutomation();
+      this.flash("已创建定时任务");
+      return true;
+    } catch (error) {
+      this.automationError.set(boardFailureOf(error));
+      return false;
+    } finally {
+      this.automationBusy.update((current) => {
+        const next = { ...current };
+        delete next["new-schedule"];
+        return next;
+      });
     }
   }
 

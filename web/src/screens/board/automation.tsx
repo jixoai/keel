@@ -10,9 +10,11 @@ import {
   Badge,
   Button,
   ScrollArea,
+  Select,
   Sheet,
   Skeleton,
   Switch,
+  Textarea,
   color,
   font,
   space,
@@ -31,8 +33,19 @@ import {
 } from "../../data/board";
 import type { BoardScheduleView, BoardWatcherView } from "../../data/board-wire";
 import { store } from "../../data/store";
-import { PageEmpty, PageError, PagePermission, StateNote, isMobile, touchStyle } from "../books/common";
-import { scheduleCancelId, watcherSheetId } from "./state";
+import { PageEmpty, PageError, PagePermission, StateNote, fieldHeightProp, isMobile, touchStyle } from "../books/common";
+import {
+  newScheduleChannel,
+  newScheduleEvery,
+  newScheduleOpen,
+  newScheduleText,
+  newWatcherChannel,
+  newWatcherOpen,
+  newWatcherText,
+  newWatcherTypes,
+  scheduleCancelId,
+  watcherSheetId,
+} from "./state";
 
 /** The automation store's status set (board v0.1.1):
  * pending / disabled / done / canceled / dead. Unknown tokens stay verbatim. */
@@ -336,6 +349,173 @@ function AutomationSkeleton() {
   );
 }
 
+function NewWatcherSheet() {
+  const channels = () => boardStore.channelChoices();
+  const busy = () => boardStore.automationBusy()["new-watcher"] === true;
+  const valid = () => !!newWatcherChannel().trim() && !!newWatcherText().trim() && !busy();
+  return (
+    <Sheet
+      testID="board-watcher-create-sheet"
+      open={newWatcherOpen()}
+      side={isMobile() ? "bottom" : "right"}
+      title="新建监视器"
+      description="监视器在匹配的事件出现时，以机器人身份向频道发一条固定消息；它不接受运行时 URL。"
+      onOpenChange={(event) => !event.open && newWatcherOpen.set(false)}
+      onClose={() => newWatcherOpen.set(false)}
+      footer={
+        <>
+          <Button variant="ghost" label="取消" accessibilityLabel="取消新建监视器" onPress={() => newWatcherOpen.set(false)} style={touchStyle()} />
+          <Button
+            testID="board-watcher-create-submit"
+            label="创建监视器"
+            loading={busy()}
+            disabled={!valid()}
+            accessibilityLabel="创建监视器"
+            onPress={() => {
+              if (!valid()) return;
+              void boardStore
+                .createWatcher({
+                  channel: newWatcherChannel(),
+                  text: newWatcherText().trim(),
+                  ...(newWatcherTypes() ? { types: [newWatcherTypes()] } : {}),
+                })
+                .then((ok) => {
+                  if (!ok) return;
+                  newWatcherOpen.set(false);
+                  newWatcherText.set("");
+                });
+            }}
+            style={touchStyle()}
+          />
+        </>
+      }
+    >
+      <View style={{ flexDirection: "column", gap: space.md }}>
+        <Select
+          testID="board-watcher-create-channel"
+          items={channels().map((channel) => ({ value: channel.path, title: boardStore.channelLabel(channel.path) }))}
+          value={newWatcherChannel()}
+          placeholder="选择频道"
+          height={fieldHeightProp()}
+          accessibilityLabel="监视器频道"
+          onChange={(value) => newWatcherChannel.set(value ?? "")}
+        />
+        <Select
+          testID="board-watcher-create-type"
+          items={[
+            { value: "", title: "所有事件" },
+            { value: "message.posted", title: "有新消息时" },
+            { value: "task.claimed", title: "任务被认领时" },
+            { value: "task.completed", title: "任务完成时" },
+          ]}
+          value={newWatcherTypes()}
+          height={fieldHeightProp()}
+          accessibilityLabel="监视器触发事件"
+          onChange={(value) => newWatcherTypes.set(value ?? "")}
+        />
+        <Textarea
+          testID="board-watcher-create-text"
+          value={newWatcherText()}
+          placeholder="匹配时发出的固定消息。"
+          rows={3}
+          maxLength={2000}
+          accessibilityLabel="监视器动作消息"
+          onChange={(value) => newWatcherText.set(value)}
+        />
+        <If when={channels().length === 0}>
+          <StateNote tone="warning" icon="alert" text="还没有频道；先创建频道再添加监视器。" />
+        </If>
+        <If when={boardStore.automationError() !== null}>
+          <StateNote testID="board-watcher-create-error" tone="danger" icon="alert" text={boardStore.automationError()?.message ?? "创建失败。"} />
+        </If>
+      </View>
+    </Sheet>
+  );
+}
+
+function NewScheduleSheet() {
+  const channels = () => boardStore.channelChoices();
+  const busy = () => boardStore.automationBusy()["new-schedule"] === true;
+  const valid = () => !!newScheduleChannel().trim() && !!newScheduleText().trim() && !busy();
+  return (
+    <Sheet
+      testID="board-schedule-create-sheet"
+      open={newScheduleOpen()}
+      side={isMobile() ? "bottom" : "right"}
+      title="新建定时任务"
+      description="按计划向频道发一条消息；发送前会重新校验创建者的频道权限。"
+      onOpenChange={(event) => !event.open && newScheduleOpen.set(false)}
+      onClose={() => newScheduleOpen.set(false)}
+      footer={
+        <>
+          <Button variant="ghost" label="取消" accessibilityLabel="取消新建定时任务" onPress={() => newScheduleOpen.set(false)} style={touchStyle()} />
+          <Button
+            testID="board-schedule-create-submit"
+            label="创建定时任务"
+            loading={busy()}
+            disabled={!valid()}
+            accessibilityLabel="创建定时任务"
+            onPress={() => {
+              if (!valid()) return;
+              void boardStore
+                .createSchedule({
+                  channel: newScheduleChannel(),
+                  text: newScheduleText().trim(),
+                  everySeconds: newScheduleEvery(),
+                })
+                .then((ok) => {
+                  if (!ok) return;
+                  newScheduleOpen.set(false);
+                  newScheduleText.set("");
+                });
+            }}
+            style={touchStyle()}
+          />
+        </>
+      }
+    >
+      <View style={{ flexDirection: "column", gap: space.md }}>
+        <Select
+          testID="board-schedule-create-channel"
+          items={channels().map((channel) => ({ value: channel.path, title: boardStore.channelLabel(channel.path) }))}
+          value={newScheduleChannel()}
+          placeholder="选择频道"
+          height={fieldHeightProp()}
+          accessibilityLabel="定时任务频道"
+          onChange={(value) => newScheduleChannel.set(value ?? "")}
+        />
+        <Select
+          testID="board-schedule-create-every"
+          items={[
+            { value: "3600", title: "每小时" },
+            { value: "86400", title: "每天" },
+            { value: "604800", title: "每周" },
+          ]}
+          value={String(newScheduleEvery())}
+          height={fieldHeightProp()}
+          accessibilityLabel="发送频率"
+          onChange={(value) => newScheduleEvery.set(Number(value ?? "3600"))}
+        />
+        <Textarea
+          testID="board-schedule-create-text"
+          value={newScheduleText()}
+          placeholder="到点发送的消息内容。"
+          rows={3}
+          maxLength={10000}
+          accessibilityLabel="定时任务消息"
+          onChange={(value) => newScheduleText.set(value)}
+        />
+        <If when={channels().length === 0}>
+          <StateNote tone="warning" icon="alert" text="还没有频道；先创建频道再添加定时任务。" />
+        </If>
+        <If when={boardStore.automationError() !== null}>
+          <StateNote testID="board-schedule-create-error" tone="danger" icon="alert" text={boardStore.automationError()?.message ?? "创建失败。"} />
+        </If>
+      </View>
+    </Sheet>
+  );
+}
+
 export function BoardAutomation() {
   return (
     <If
@@ -382,18 +562,59 @@ function AutomationContent() {
             testID="board-automation-empty"
             icon="clock"
             title="还没有监视器或定时任务"
-            description="自动化在部署配置里声明；这里只显示运行状态与启停。"
-            primaryLabel="返回队列"
-            onPrimary={() => store.openBoard("queue")}
+            description="创建监视器，在匹配事件出现时自动发消息；或创建一个按小时/天/周发送的定时任务。"
+            primaryLabel="新建定时任务"
+            primaryTestID="board-schedule-create-open"
+            onPrimary={() => {
+              newScheduleChannel.set(boardStore.channelChoices()[0]?.path ?? "");
+              newScheduleText.set("");
+              newScheduleOpen.set(true);
+            }}
+            secondaryLabel="新建监视器"
+            onSecondary={() => {
+              newWatcherChannel.set(boardStore.channelChoices()[0]?.path ?? "");
+              newWatcherText.set("");
+              newWatcherOpen.set(true);
+            }}
           />
         </If>
         <If when={data()!.watchers.length > 0 || data()!.schedules.length > 0}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm, paddingBottom: space.sm }}>
+            <Button
+              testID="board-watcher-create-open"
+              variant="outline"
+              size="sm"
+              icon="plus"
+              label="新建监视器"
+              accessibilityLabel="新建监视器"
+              onPress={() => {
+                newWatcherChannel.set(boardStore.channelChoices()[0]?.path ?? "");
+                newWatcherText.set("");
+                newWatcherOpen.set(true);
+              }}
+              style={touchStyle()}
+            />
+            <Button
+              testID="board-schedule-create-open"
+              variant="outline"
+              size="sm"
+              icon="plus"
+              label="新建定时任务"
+              accessibilityLabel="新建定时任务"
+              onPress={() => {
+                newScheduleChannel.set(boardStore.channelChoices()[0]?.path ?? "");
+                newScheduleText.set("");
+                newScheduleOpen.set(true);
+              }}
+              style={touchStyle()}
+            />
+          </View>
           <ScrollArea testID="board-automation-scroll" style={{ flex: 1, minHeight: 0 }}>
             <View style={{ flexDirection: "column", gap: space.xl, paddingBottom: space.xl }}>
               <View style={{ flexDirection: "column", gap: space.sm }}>
                 <Text style={{ fontSize: typeScale.section, fontWeight: weight.semibold, color: color.foreground }}>监视器</Text>
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                  动作在部署时声明，界面只做启停；停用立即生效，可再切换。
+                  监视器在这里创建；动作只用部署内置的 post，不接受运行时 URL。停用立即生效，可再切换。
                 </Text>
                 <If when={data()!.watchers.length === 0}>
                   <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>没有监视器。</Text>
@@ -419,6 +640,8 @@ function AutomationContent() {
         </If>
       </If>
       <WatcherSheet />
+      <NewWatcherSheet />
+      <NewScheduleSheet />
       <CancelScheduleDialog />
     </View>
   );

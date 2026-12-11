@@ -771,6 +771,7 @@ export function PageEmpty(props: {
   onSecondary?: () => void;
   testID?: string;
   primaryTestID?: string;
+  secondaryTestID?: string;
 }) {
   return (
     <Empty testID={props.testID} accessibilityLabel={props.title}>
@@ -790,6 +791,7 @@ export function PageEmpty(props: {
           ) : null}
           {props.secondaryLabel && props.onSecondary ? (
             <Button
+              testID={props.secondaryTestID}
               variant="outline"
               label={props.secondaryLabel}
               accessibilityLabel={props.secondaryLabel}

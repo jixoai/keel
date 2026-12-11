@@ -14,11 +14,14 @@ import {
   ScrollArea,
   Select,
   Sheet,
+  Skeleton,
   Textarea,
   color,
+  font,
   radius,
   space,
   typeScale,
+  iconSize,
   column,
   corners,
   rowHeight,
@@ -26,11 +29,14 @@ import {
 } from "../../ui/kit";
 import {
   activeFilterCount,
+  boardChannelSwitcherItems,
   boardClock,
   boardFailureCopy,
   boardQueryFromSearch,
   boardSearchOf,
   boardStore,
+  newTaskChannelSelectable,
+  normalizeNewTaskChannel,
   type BoardQuery,
 } from "../../data/board";
 import { can } from "../../data/permissions";
@@ -38,6 +44,7 @@ import { store } from "../../data/store";
 import {
   BOOK_PAPER_MAX_WIDTH_PX,
   PageEmpty,
+  PageError,
   PagePermission,
   PageUnavailable,
   SheetHead,
@@ -45,6 +52,7 @@ import {
   copyText,
   fieldHeightProp,
   isMobile,
+  navigateAfterDialogClose,
   touchStyle,
 } from "../books/common";
 import { Icon } from "../../ui/icons";
@@ -63,6 +71,12 @@ import {
   newTaskLabelValue,
   newChannelOpen,
   newChannelPath,
+  channelManageOpen,
+  channelSwitchPending,
+  channelRenamePath,
+  channelRenameDraft,
+  channelOwnersPath,
+  channelOwnerDraft,
   newTaskLease,
   newTaskNeeds,
   newTaskOpen,
@@ -74,6 +88,23 @@ import {
 
 // ---- route helpers --------------------------------------------------------
 
+/** Normalize the new-task sheet's channel on every opening. The active
+ * channel (or, when it is 全部频道, the first selectable channel) is the
+ * default; a previous sheet's value is stale input and is not preferred over
+ * it. `preferred` is only the explicit channel just created. */
+function normalizeNewTaskChannelChoice(preferred = ""): void {
+  newTaskChannel.set(
+    normalizeNewTaskChannel(boardStore.activeChannel(), boardStore.channelChoices(), preferred),
+  );
+}
+
+/** Open the new-task sheet from any entry point (header, queue empty state,
+ * channel creation): the channel is normalized before it is shown. */
+function openNewTaskSheet(preferred = ""): void {
+  normalizeNewTaskChannelChoice(preferred);
+  newTaskOpen.set(true);
+}
+
 const sameQuery = (left: BoardQuery, right: BoardQuery): boolean =>
   left.state === right.state &&
   left.channel === right.channel &&
@@ -82,6 +113,64 @@ const sameQuery = (left: BoardQuery, right: BoardQuery): boolean =>
   left.owner === right.owner &&
   left.for === right.for &&
   left.archived === right.archived;
+
+// ---- channel switcher -----------------------------------------------------
+
+/** The header's channel control (issue #187). The active channel is the queue's
+ * channel filter, so switching here changes the same query the filter bar and
+ * the new-task sheet read. Readers can switch; only board.manage sees the
+ * management entry. */
+function ChannelSwitcher() {
+  const active = () => boardStore.activeChannel();
+  const items = () =>
+    boardChannelSwitcherItems(
+      boardStore.channels(),
+      boardStore.channelAdmin(),
+      boardStore.canManageChannels() && boardStore.channelAdminPhase() === "ready",
+      active(),
+      (path: string) => boardStore.channelLabel(path),
+    );
+  const canCreate = () => (can("board.write") || can("board.manage")) && boardStore.canCreateChannel();
+  return (
+    <View testID="board-channel-switcher" style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm }}>
+      <Icon name="layers" size={iconSize.md} tint={color.mutedForeground} />
+      <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>当前频道</Text>
+      <View style={{ minWidth: isMobile() ? "100%" : column.node, flexGrow: 1, maxWidth: isMobile() ? "100%" : column.nodemax }}>
+        <Select
+          testID="board-channel-select"
+          items={items()}
+          value={active()}
+          placeholder="全部频道"
+          height={fieldHeightProp()}
+          accessibilityLabel="切换当前频道"
+          onChange={(value) => applyBoardQuery({ channel: value ?? "" })}
+        />
+      </View>
+      <If when={boardStore.canManageChannels() || canCreate()}>
+        <Button
+          testID="board-channel-manage"
+          variant="outline"
+          size="sm"
+          icon={boardStore.canManageChannels() ? "settings" : "plus"}
+          label={boardStore.canManageChannels() ? "管理频道" : "创建频道"}
+          accessibilityLabel={boardStore.canManageChannels() ? "管理频道" : "创建频道"}
+          onPress={() => {
+            if (boardStore.canManageChannels()) {
+              // The route-entry preload already has the list; opening the
+              // sheet must not fire a second read (review P3).
+              void boardStore.ensureChannelAdmin();
+              channelManageOpen.set(true);
+            } else {
+              newChannelPath.set("");
+              newChannelOpen.set(true);
+            }
+          }}
+          style={touchStyle()}
+        />
+      </If>
+    </View>
+  );
+}
 
 // ---- header ---------------------------------------------------------------
 
@@ -202,7 +291,7 @@ function BoardHeader(props: {
   // board v0.2.1's channel view carries no per-channel `can` block, so the
   // client filters nothing here: the channel list already contains only
   // readable channels, and the server re-checks write authority on every post.
-  const writableChannels = () => boardStore.channels();
+  const writableChannels = () => boardStore.channelChoices();
   const startNewTask = () => {
     if (boardStore.channelsLoaded() && !writableChannels().length) {
       // A fresh board has no channel yet: go through the create entry instead
@@ -213,7 +302,7 @@ function BoardHeader(props: {
       }
       return;
     }
-    newTaskChannel.set(writableChannels()[0]?.path ?? "");
+    normalizeNewTaskChannelChoice();
     newTaskText.set("");
     newTaskLabelKey.set("");
     newTaskLabelValue.set("");
@@ -285,6 +374,7 @@ function BoardHeader(props: {
           <Badge variant="outline" label={`${filtered()} 个筛选`} />
         </If>
       </View>
+      <ChannelSwitcher />
     </SheetHead>
   );
 }
@@ -340,9 +430,9 @@ export function GonePage() {
 // ---- new task -------------------------------------------------------------
 
 function NewTaskSheet(props: { onCreated: (id: string) => void }) {
-  // No per-channel `can` block in board v0.2.1: the select lists readable
-  // channels and the server re-checks write authority on submit.
-  const channels = () => boardStore.channels();
+  // No per-channel `can` block in board v0.2.1: the select lists readable,
+  // non-archived channels and the server re-checks write authority on submit.
+  const channels = () => boardStore.channelChoices();
   const candidates = () =>
     boardStore
       .queueIds()
@@ -353,7 +443,9 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
   const labelError = () =>
     newTaskLabelKey().trim().startsWith("board.") ? "系统标签由任务状态维护，不能手动设置。" : "";
   const valid = () =>
-    !!newTaskChannel().trim() &&
+    // The board requires a channel for a new thread. A stale hidden value
+    // that no longer appears in the select must not pass (residual P2).
+    newTaskChannelSelectable(newTaskChannel(), channels()) &&
     !!newTaskText().trim() &&
     !labelError() &&
     !boardStore.actionInFlight();
@@ -406,7 +498,7 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>频道</Text>
             <Select
               testID="board-new-task-channel"
-              items={channels().map((channel) => ({ value: channel.path, title: channel.path }))}
+              items={channels().map((channel) => ({ value: channel.path, title: boardStore.channelLabel(channel.path) }))}
               value={newTaskChannel()}
               placeholder="选择频道"
               height={fieldHeightProp()}
@@ -567,7 +659,10 @@ function ChannelSheet() {
       newTaskClaim.set(false);
       newTaskLease.set(900);
       newTaskNeeds.set([]);
-      newTaskOpen.set(true);
+      // The create answer proves the channel exists even if the follow-up
+      // public-list read came back without it; keep the explicit path.
+      boardStore.rememberChannel(path);
+      openNewTaskSheet(path);
     });
   };
   return (
@@ -622,6 +717,356 @@ function ChannelSheet() {
   );
 }
 
+// ---- channel management ---------------------------------------------------
+
+function ChannelManageSkeleton() {
+  return (
+    <View testID="board-channel-manage-skeleton" style={{ flexDirection: "column", gap: space.sm }}>
+      <Each of={[0, 1, 2]} key={(index) => index}>
+        {(index) => (
+          <View style={{ flexDirection: "column", gap: space.xs, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.border }}>
+            <Skeleton width="38%" height={14} accessibilityLabel="加载中" />
+            <Skeleton width="62%" height={10} accessibilityLabel="加载中" />
+          </View>
+        )}
+      </Each>
+    </View>
+  );
+}
+
+function ChannelManageRow(props: { channel: ReturnType<typeof boardStore.channelAdmin>[number] }) {
+  const busy = () => boardStore.channelAdminBusy()[`${props.channel.path}:update`] === true;
+  const active = () => boardStore.activeChannel() === props.channel.path;
+  return (
+    <View
+      testID={`board-channel-manage-row-${props.channel.path}`}
+      style={{ flexDirection: "column", gap: space.sm, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: color.border }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm }}>
+        <Text style={{ fontFamily: font.mono, fontSize: typeScale.base, color: color.foreground }}>{props.channel.path}</Text>
+        <Badge variant={active() ? "info" : "outline"} label={active() ? "当前" : "可切换"} />
+        <If when={props.channel.archived}>
+          <Badge variant="warning" icon="layers" label="已归档" />
+        </If>
+        <Badge variant="secondary" label={`${props.channel.owners.length} 位所有者`} />
+      </View>
+      <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+        {props.channel.displayName?.trim() ? `显示名：${props.channel.displayName}` : "未设置显示名"}
+        {` · ${props.channel.messages} 条消息 · ${props.channel.threads} 个线程`}
+      </Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+        <Button
+          testID={`board-channel-switch-${props.channel.path}`}
+          variant={active() ? "default" : "outline"}
+          size="sm"
+          icon="check"
+          label={active() ? "使用中" : "切换"}
+          disabled={active()}
+          accessibilityLabel={`切换到频道 ${props.channel.path}`}
+          onPress={() => {
+            // Close the sheet first and let its close remove the sheet's
+            // history entry; writing the address in the same turn made NSH's
+            // `history.go(-2)` pop it too (review P1-B). `onClose` below
+            // performs the queued switch once the sheet has settled.
+            channelSwitchPending.set(props.channel.path);
+            channelManageOpen.set(false);
+          }}
+          style={touchStyle()}
+        />
+        <Button
+          testID={`board-channel-rename-${props.channel.path}`}
+          variant="ghost"
+          size="sm"
+          icon="message"
+          label="改名"
+          accessibilityLabel={`修改频道 ${props.channel.path} 的显示名`}
+          onPress={() => {
+            channelRenamePath.set(props.channel.path);
+            channelRenameDraft.set(props.channel.displayName ?? "");
+          }}
+          style={touchStyle()}
+        />
+        <Button
+          testID={`board-channel-archive-${props.channel.path}`}
+          variant="ghost"
+          size="sm"
+          icon="layers"
+          label={props.channel.archived ? "恢复" : "归档"}
+          loading={busy()}
+          accessibilityLabel={props.channel.archived ? `恢复频道 ${props.channel.path}` : `归档频道 ${props.channel.path}`}
+          onPress={() => void boardStore.updateChannel({ path: props.channel.path, archived: !props.channel.archived })}
+          style={touchStyle()}
+        />
+        <Button
+          testID={`board-channel-owners-${props.channel.path}`}
+          variant="ghost"
+          size="sm"
+          icon="users"
+          label="所有者"
+          accessibilityLabel={`管理频道 ${props.channel.path} 的所有者`}
+          onPress={() => {
+            channelOwnersPath.set(props.channel.path);
+            channelOwnerDraft.set("");
+          }}
+          style={touchStyle()}
+        />
+      </View>
+    </View>
+  );
+}
+
+function ChannelManageSheet() {
+  const rows = () => boardStore.channelAdmin();
+  const phase = () => boardStore.channelAdminPhase();
+  const error = () => boardStore.channelAdminError();
+  return (
+    <Sheet
+      testID="board-channel-manage-sheet"
+      open={channelManageOpen()}
+      side={isMobile() ? "bottom" : "right"}
+      title="频道管理"
+      description="频道路径由任务流创建且不可改名；这里维护显示名、归档状态与所有者。"
+      onOpenChange={(event) => !event.open && channelManageOpen.set(false)}
+      onClose={() => {
+        channelManageOpen.set(false);
+        const pending = channelSwitchPending();
+        if (pending !== null) {
+          channelSwitchPending.set(null);
+          // The native close has run; give NSH's own history step a turn to
+          // land before pushing the address (the Dialog-close pattern).
+          navigateAfterDialogClose(() => void boardStore.setActiveChannel(pending));
+        }
+      }}
+      footer={
+        <>
+          <If when={can("board.manage")}>
+            <Button
+              testID="board-channel-manage-create"
+              variant="outline"
+              icon="plus"
+              label="创建频道"
+              accessibilityLabel="创建频道"
+              onPress={() => {
+                channelManageOpen.set(false);
+                newChannelPath.set("");
+                newChannelOpen.set(true);
+              }}
+              style={touchStyle()}
+            />
+          </If>
+          <Button label="关闭" accessibilityLabel="关闭频道管理" onPress={() => channelManageOpen.set(false)} style={touchStyle()} />
+        </>
+      }
+    >
+      <ScrollArea style={{ flex: 1, minHeight: 0 }}>
+        <If when={phase() === "permission"}>
+          <View testID="board-channel-manage-permission" style={{ paddingVertical: space["2xl"] }}>
+            <PagePermission capability="管理任务面" capabilityKey="board.manage" />
+          </View>
+        </If>
+        <If when={phase() === "loading" && rows().length === 0}>
+          <ChannelManageSkeleton />
+        </If>
+        <If when={phase() === "error" && rows().length === 0}>
+          <PageError
+            testID="board-channel-manage-error"
+            title={boardFailureCopy(error() ?? { kind: "network", message: "读取失败。" }).title}
+            message={boardFailureCopy(error() ?? { kind: "network", message: "读取失败。" }).description}
+            requestId={error()?.requestId}
+            onRetry={() => void boardStore.loadChannelAdmin()}
+          />
+        </If>
+        <If when={phase() === "empty" && rows().length === 0}>
+          <PageEmpty
+            testID="board-channel-manage-empty"
+            icon="inbox"
+            title="还没有频道"
+            description="创建第一个频道后，任务、任务队列和自动化都以它为边界。"
+            primaryLabel="创建频道"
+            onPrimary={() => {
+              channelManageOpen.set(false);
+              newChannelPath.set("");
+              newChannelOpen.set(true);
+            }}
+          />
+        </If>
+        <If when={rows().length > 0}>
+          <If when={error() !== null && phase() === "ready"}>
+            <StateNote testID="board-channel-manage-stale" tone="warning" icon="alert" text={error()?.message ?? "上次操作没有生效。"} />
+          </If>
+          <View style={{ flexDirection: "column" }}>
+            <Each of={rows()} key={(channel) => channel.path}>
+              {(channel) => <ChannelManageRow channel={channel()} />}
+            </Each>
+          </View>
+        </If>
+      </ScrollArea>
+    </Sheet>
+  );
+}
+
+function ChannelRenameSheet() {
+  const path = () => channelRenamePath();
+  const valid = () => !!path() && !boardStore.channelAdminBusy()[`${path()}:update`];
+  return (
+    <Sheet
+      testID="board-channel-rename-sheet"
+      open={path() !== null}
+      side={isMobile() ? "bottom" : "right"}
+      title="修改显示名"
+      description="只改显示名；频道路径保持不变，任务与权限不会移动。"
+      onOpenChange={(event) => !event.open && channelRenamePath.set(null)}
+      onClose={() => channelRenamePath.set(null)}
+      footer={
+        <>
+          <Button variant="ghost" label="取消" accessibilityLabel="取消改名" onPress={() => channelRenamePath.set(null)} style={touchStyle()} />
+          <Button
+            testID="board-channel-rename-submit"
+            label="保存"
+            accessibilityLabel="保存频道显示名"
+            disabled={!valid()}
+            loading={!!path() && boardStore.channelAdminBusy()[`${path()}:update`] === true}
+            onPress={() => {
+              const target = path();
+              if (!target) return;
+              void boardStore.updateChannel({ path: target, displayName: channelRenameDraft() }).then((ok) => {
+                if (ok) channelRenamePath.set(null);
+              });
+            }}
+            style={touchStyle()}
+          />
+        </>
+      }
+    >
+      <View style={{ flexDirection: "column", gap: space.sm }}>
+        <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>{path()}</Text>
+        <Input
+          testID="board-channel-rename-input"
+          value={channelRenameDraft()}
+          placeholder="例如 客房运营"
+          maxLength={200}
+          accessibilityLabel="频道显示名"
+          onChange={(value) => channelRenameDraft.set(value)}
+        />
+        <If when={boardStore.channelAdminError() !== null}>
+          <StateNote
+            testID="board-channel-rename-error"
+            tone="danger"
+            icon="alert"
+            text={boardStore.channelAdminError()?.message ?? "改名没有生效。"}
+          />
+        </If>
+      </View>
+    </Sheet>
+  );
+}
+
+function ChannelOwnersSheet() {
+  const path = () => channelOwnersPath();
+  const channel = () => boardStore.channelAdmin().find((row) => row.path === path());
+  const busy = () => !!path() && boardStore.channelAdminBusy()[`${path()}:owners`] === true;
+  const ownerIds = () => new Set((channel()?.owners ?? []).map((owner) => owner.accountId));
+  const candidates = () => {
+    const owners = ownerIds();
+    const seen = new Set<string>();
+    const out: Array<{ id: string; label: string }> = [];
+    for (const actor of boardStore.actors()) {
+      if (actor.kind !== "person") continue;
+      const id = actor.id.replace(/^account:/, "").split("+")[0];
+      if (!id || owners.has(id) || seen.has(id)) continue;
+      seen.add(id);
+      out.push({ id, label: actor.name || actor.handle || id });
+    }
+    return out;
+  };
+  return (
+    <Sheet
+      testID="board-channel-owners-sheet"
+      open={path() !== null}
+      side={isMobile() ? "bottom" : "right"}
+      title={`所有者 · ${path() ?? ""}`}
+      description="所有者可以管理频道与任意任务；至少保留一位所有者。"
+      onOpenChange={(event) => !event.open && channelOwnersPath.set(null)}
+      onClose={() => channelOwnersPath.set(null)}
+      footer={<Button label="关闭" accessibilityLabel="关闭所有者管理" onPress={() => channelOwnersPath.set(null)} style={touchStyle()} />}
+    >
+      <View style={{ flexDirection: "column", gap: space.md }}>
+        <Each of={channel()?.owners ?? []} key={(owner) => owner.accountId}>
+          {(owner) => (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.border }}>
+              <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.sm, color: color.foreground }}>
+                {owner().displayName || owner().username || owner().accountId}
+              </Text>
+              <Button
+                testID={`board-channel-owner-remove-${owner().accountId}`}
+                variant="ghost"
+                size="sm"
+                icon="trash"
+                label="移除"
+                disabled={busy() || (channel()?.owners.length ?? 0) <= 1}
+                accessibilityLabel={`移除所有者 ${owner().accountId}`}
+                onPress={() => void boardStore.updateChannelOwner(path()!, owner().accountId, "remove")}
+                style={touchStyle()}
+              />
+            </View>
+          )}
+        </Each>
+        <View style={{ flexDirection: "column", gap: space.xs }}>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>添加所有者</Text>
+          <If
+            when={candidates().length > 0}
+            else={
+              <Input
+                testID="board-channel-owner-input"
+                value={channelOwnerDraft()}
+                placeholder="账号 ID（UUID）"
+                accessibilityLabel="输入要添加的频道所有者账号 ID"
+                onChange={(value) => channelOwnerDraft.set(value)}
+              />
+            }
+          >
+            <Select
+              testID="board-channel-owner-select"
+              items={[{ value: "", title: "选择账号" }, ...candidates().map((entry) => ({ value: entry.id, title: entry.label }))]}
+              value={channelOwnerDraft()}
+              placeholder="选择账号"
+              height={fieldHeightProp()}
+              accessibilityLabel="选择要添加的频道所有者"
+              onChange={(value) => channelOwnerDraft.set(value ?? "")}
+            />
+          </If>
+          <Button
+            testID="board-channel-owner-add"
+            variant="outline"
+            size="sm"
+            icon="user-plus"
+            label={busy() ? "处理中…" : "添加"}
+            loading={busy()}
+            disabled={!channelOwnerDraft() || busy()}
+            accessibilityLabel="添加频道所有者"
+            onPress={() => {
+              const target = path();
+              if (!target || !channelOwnerDraft()) return;
+              void boardStore.updateChannelOwner(target, channelOwnerDraft(), "add").then((ok) => {
+                if (ok) channelOwnerDraft.set("");
+              });
+            }}
+            style={touchStyle()}
+          />
+        </View>
+        <If when={boardStore.channelAdminError() !== null}>
+          <StateNote
+            testID="board-channel-owner-error"
+            tone="danger"
+            icon="alert"
+            text={boardStore.channelAdminError()?.message ?? "操作没有生效。"}
+          />
+        </If>
+      </View>
+    </Sheet>
+  );
+}
+
 // ---- the page -------------------------------------------------------------
 
 export function BoardPage() {
@@ -649,11 +1094,22 @@ export function BoardPage() {
     if (reset) resetBoardUi();
     const parsed = boardQueryFromSearch(search);
     const token = ++routeToken;
+    // Read the manager key inside the effect so a late whoami answer reruns
+    // the preload; defer the store writes out of the effect body.
+    const manage = can("board.manage");
+    if (manage) {
+      setTimeout(() => {
+        if (boardStore.canManageChannels()) void boardStore.ensureChannelAdmin();
+      }, 0);
+    }
     void boardStore.open().then(() => {
       // A slow first boot must not overwrite a filter the reader set while it
       // was in flight.
       if (token !== routeToken) return;
       if (!sameQuery(parsed, boardStore.query())) void boardStore.setQuery(parsed);
+      // Preload the manager metadata once per connection: the header must use
+      // aliases and omit archived channels without opening 管理频道.
+      if (manage && boardStore.canManageChannels()) void boardStore.ensureChannelAdmin();
       boardStore.resumeLive();
     });
     if (nextView === "queue" && nextTask) void boardStore.openThread(nextTask);
@@ -802,7 +1258,7 @@ function BoardContent() {
         <If when={view() === "queue" && taskId() === null}>
           <BoardQueue
             onOpenTask={(id) => store.openBoardTask(id)}
-            onNewTask={() => newTaskOpen.set(true)}
+            onNewTask={openNewTaskSheet}
             onCreateChannel={() => {
               newChannelPath.set("");
               newChannelOpen.set(true);
@@ -817,6 +1273,9 @@ function BoardContent() {
         </If>
         <NewTaskSheet onCreated={(id) => store.openBoardTask(id)} />
         <ChannelSheet />
+        <ChannelManageSheet />
+        <ChannelRenameSheet />
+        <ChannelOwnersSheet />
         <TaskDialogs taskId={taskId() ?? ""} />
       </View>
     </View>

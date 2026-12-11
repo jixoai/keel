@@ -54,12 +54,15 @@ const RLSRoleName = "keel_app"
 // plugin state belongs to the installing tenant, and bundled rows are seeded
 // per tenant, so the policy is precise rather than a lie.
 //
-// The board's `board_*` tables are deliberately NOT listed here. They are owned
-// and migrated by github.com/jixoai/keel-board and carry their own
-// `keel.tenant_id` policies (internal/boardintegration); adding them would put
-// a second, app.tenant_id-based policy on the same table, and the two settings
-// would have to be set together on every board connection. Board queries run on
-// the board store's own pool, never through keel's TenantScoped path.
+// The board module's own `board_*` tables are deliberately NOT listed here.
+// They are owned and migrated by github.com/jixoai/keel-board and carry their
+// own `keel.tenant_id` policies (internal/boardintegration); adding them would
+// put a second, app.tenant_id-based policy on the same table, and the two
+// settings would have to be set together on every board connection. Board
+// queries run on the board store's own pool, never through keel's TenantScoped
+// path. `board_channel_meta` is the one exception: it is a keel-owned table
+// (display name/archive mark) in keel's core store, not board's storage, so it
+// uses the same app.tenant_id policy as the other rows above.
 var rlsTenantTables = []string{
 	"tenants",
 	"sessions",
@@ -109,6 +112,9 @@ var rlsTenantTables = []string{
 	"permission_group_grants",
 	"permission_grants",
 	"resource_relations",
+	// Board channel display/archive metadata (issue #187): tenant data keyed by
+	// the board's immutable channel path.
+	"board_channel_meta",
 	"auth_sessions",
 	"auth_events",
 	"bot_api_keys",

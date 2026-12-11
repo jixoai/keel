@@ -3,7 +3,7 @@
 // the data layer talks to fetch. The fixture transport exists for development
 // only (`?fixture=1` on the page, `host.params.fixture` elsewhere): a failed
 // connection is an offline face with a retry, never a demo standing in for it.
-import { host, platform, signal } from "nsh";
+import { UrlScheme, host, platform, signal } from "nsh";
 import { resetFileTickets } from "./attachments";
 import { createCoreEngine, type CoreEngine } from "./core";
 import { FixtureClient } from "./fixture";
@@ -1594,9 +1594,20 @@ class KeelStore {
    * tests — just ignores it). */
   private navigate(path: string) {
     if (!this.routePlumbed) return;
-    // The call goes through the same channel as the route read: the web host
-    // module answers `keel.navigate` with a pushState (a `host.post` would be
-    // dropped — the host module's returned object only wires `call`).
+    // Use NSH's own address API, not a raw host pushState. NSH pushes one
+    // history entry per open sheet/modal and removes it with a `history.go`
+    // step when the overlay closes. An entry written behind its back is one
+    // of the entries that close pops, so a channel switch made from a
+    // Select/sheet reverted as soon as the overlay closed (review P1-B).
+    // `UrlScheme.setUrl` lets NSH fold the address into the overlay's closing
+    // turn: the entry the sheet leaves takes the new address instead of being
+    // gone back over.
+    try {
+      UrlScheme.setUrl(path, { history: "push" });
+      return;
+    } catch {
+      /* an older runtime without the address API: fall back to the host */
+    }
     void host.call("keel.navigate", { path }, { timeout: 1200 }).catch(() => {
       /* the route is still correct in-app */
     });

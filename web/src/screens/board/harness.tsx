@@ -32,6 +32,7 @@ import { setEffectivePermissions } from "../../data/permissions";
 import { store } from "../../data/store";
 import { BooksChrome } from "../books/shell";
 import { BoardPage, GonePage } from "./page";
+import { channelManageOpen, newScheduleOpen, newWatcherOpen } from "./state";
 
 const scenario = (): string => String((host.params as Record<string, unknown> | undefined)?.scenario ?? "success");
 
@@ -53,6 +54,8 @@ function permissions(): Record<string, "own" | "team" | "tenant" | "all"> {
     case "reader":
     case "sync-reader":
     case "automation-reader":
+    case "channel-manage-permission":
+    case "channel-meta-reader":
     case "no-channels-reader":
       return { ...READER };
     default:
@@ -240,9 +243,115 @@ function transport(): BoardApi {
     };
     return base;
   }
+  if (name === "sync-disabled") {
+    const off = async (): Promise<never> => {
+      throw failure(404, "the board sync is disabled for this tenant", "sync_disabled");
+    };
+    base.boardSyncEntries = off;
+    base.boardSyncStatus = off;
+    base.boardSyncInbox = off;
+    base.boardSyncFailures = off;
+    base.boardSyncCredentials = off;
+    return base;
+  }
   if (name === "automation-error") {
     base.boardWatchers = async () => {
       throw failure(500, "自动化状态不可用", "internal", "req-auto-1");
+    };
+    return base;
+  }
+  if (name === "channel-meta-reader") {
+    // A reader gets the same alias/archive facts from the enriched public
+    // channel list, not from the board.manage admin route.
+    base.boardChannels = async () => ({
+      channels: [
+        { path: "work", lastIndex: 900, messages: 12, threads: 4, displayName: "前台", archived: false },
+        { path: "ops", lastIndex: 900, messages: 12, threads: 4, displayName: "运营归档", archived: true },
+      ],
+      cursor: "0",
+    });
+    return base;
+  }
+  if (name === "channel-meta") {
+    // A fresh board load where the manager metadata already carries an alias
+    // and an archived channel: the switcher must use both without opening the
+    // management sheet (issue #187 review P1-A).
+    const admin = base.boardChannelAdmin.bind(base);
+    base.boardChannelAdmin = async () => {
+      const page = await admin();
+      return {
+        channels: page.channels.map((channel) => {
+          if (channel.path === "work") return { ...channel, displayName: "前台" };
+          if (channel.path === "ops") return { ...channel, displayName: "运营归档", archived: true, archivedAt: new Date().toISOString() };
+          return channel;
+        }),
+      };
+    };
+    return base;
+  }
+  if (name === "channel-meta-archived" || name === "channel-meta-empty") {
+    // Empty queue so the 新建任务 entry point is the empty state. The archived
+    // variant's active channel is archived too: the sheet must not keep it as
+    // a hidden value behind the Select placeholder (residual P2).
+    base.boardTasks = async () => ({ tasks: [], cursor: "" });
+    base.boardChannels = async () => ({
+      channels: [
+        { path: "work", lastIndex: 900, messages: 0, threads: 0, displayName: "前台", archived: false },
+        {
+          path: "ops",
+          lastIndex: 900,
+          messages: 0,
+          threads: 0,
+          displayName: "运营归档",
+          archived: true,
+          archivedAt: new Date().toISOString(),
+        },
+      ],
+      cursor: "",
+    });
+    base.boardChannelAdmin = async () => ({
+      channels: [
+        {
+          path: "work",
+          lastIndex: 900,
+          messages: 0,
+          threads: 0,
+          displayName: "前台",
+          archived: false,
+          owners: [{ accountId: "account:lina", username: "lina", displayName: "李娜" }],
+        },
+        {
+          path: "ops",
+          lastIndex: 900,
+          messages: 0,
+          threads: 0,
+          displayName: "运营归档",
+          archived: true,
+          archivedAt: new Date().toISOString(),
+          owners: [{ accountId: "account:lina", username: "lina", displayName: "李娜" }],
+        },
+      ],
+    });
+    return base;
+  }
+  if (name === "channel-manage-empty") {
+    base.boardChannelAdmin = async () => ({ channels: [] });
+    return base;
+  }
+  if (name === "channel-manage-loading") {
+    const never = <T,>(): Promise<T> => new Promise<T>(() => {});
+    base.boardChannelAdmin = never;
+    return base;
+  }
+  if (name === "channel-manage-error") {
+    base.boardChannelAdmin = async () => {
+      throw failure(500, "频道管理不可用", "internal", "req-channel-1");
+    };
+    return base;
+  }
+  if (name === "channel-manage-rename-error") {
+    base.boardUpdateChannel = async () => {
+      throw failure(500, "改名没有保存", "internal", "req-rename-1");
     };
     return base;
   }
@@ -271,13 +380,38 @@ function Harness() {
     store.auth.set("ok");
     boardStore.reset();
     const taskId = typeof params.task === "string" ? params.task : null;
-    const search = typeof params.search === "string" ? params.search : "";
+    const search =
+      scenario() === "channel-meta" || scenario() === "channel-meta-reader"
+        ? "channel=work"
+        : scenario() === "channel-meta-archived"
+          ? "channel=ops"
+          : scenario() === "channel-meta-empty"
+            ? "channel=work"
+            : typeof params.search === "string"
+              ? params.search
+              : "";
     if (scenario() === "sync-reader") store.openBoard("sync");
     else if (scenario().startsWith("sync-")) store.openBoard("sync");
     else if (scenario().startsWith("automation-")) store.openBoard("automation");
     else if (scenario() === "task-loading" || scenario() === "task-error") store.openBoard("queue", "999");
     else if (scenario() === "gone") store.openGone();
     else store.openBoard("queue", taskId, search);
+    if (scenario().startsWith("channel-manage")) {
+      // The board page's route effect resets the sheets after the first route
+      // change; open after that pass so the scenario lands on the sheet.
+      setTimeout(async () => {
+        // The page's route effect preloads; wait for it before opening the
+        // sheet so the test starts from the face a user sees after load.
+        await boardStore.ensureChannelAdmin();
+        channelManageOpen.set(true);
+      }, 50);
+    }
+    if (scenario() === "automation-create-schedule") {
+      setTimeout(() => newScheduleOpen.set(true), 50);
+    }
+    if (scenario() === "automation-create-watcher") {
+      setTimeout(() => newWatcherOpen.set(true), 50);
+    }
   });
   return (
     <BooksChrome>

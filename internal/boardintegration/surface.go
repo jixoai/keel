@@ -324,10 +324,14 @@ func New(ctx context.Context, opts Options) (*Surface, error) {
 	manager.Attach(server, deploymentTenant.String())
 	runCtx, cancel := context.WithCancel(context.Background())
 	admin := &syncAdmin{manager: manager, bridge: opts.Access, tenant: deploymentTenant, next: server, logger: opts.Logger}
+	channelsAdmin := &channelAdmin{
+		board: board, owners: owners, store: opts.Store, authorizer: authorizer, logger: opts.Logger,
+	}
 	handler := &handler{
 		next:       server,
 		board:      board,
 		owners:     owners,
+		channels:   channelsAdmin,
 		sse:        &sseHandler{next: server, heartbeat: opts.Heartbeat, lifetime: opts.StreamLifetime, logger: opts.Logger},
 		syncAdmin:  admin,
 		identity:   identity,

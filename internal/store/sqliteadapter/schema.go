@@ -83,7 +83,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       21,
+	version:       22,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -107,6 +107,7 @@ var tenantSpec = schemaSpec{
 		{version: 19, statements: tenantSchemaV19},
 		{version: 20, statements: tenantSchemaV20},
 		{version: 21, statements: tenantSchemaV21},
+		{version: 22, statements: tenantSchemaV22},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -131,6 +132,7 @@ var tenantSpec = schemaSpec{
 		"plugin_dependency",
 		"plugin_action_tasks",
 		"browser_port_journal",
+		"board_channel_meta",
 		"command_invocations",
 		"compaction_tasks",
 		"file_manifest",
@@ -1857,4 +1859,25 @@ var tenantSchemaV20 = []string{
 // column is the only change.
 var tenantSchemaV21 = []string{
 	`ALTER TABLE bots ADD COLUMN media_models TEXT NOT NULL DEFAULT '{}'`,
+}
+
+// tenantSchemaV22 adds the board channel administration metadata (issue #187).
+// It mirrors PostgreSQL's board_channel_meta one-for-one: TEXT UUIDs, INTEGER
+// Unix microseconds, tenant_id first in the key and the archive index. The
+// row is keyed by the board's immutable channel path; a missing row means the
+// defaults (no display name, not archived). updated_at keeps PostgreSQL's
+// DEFAULT now() parity so a SQL insert that omits it still gets a timestamp.
+// This is an append-only migration: v1-v21 are untouched.
+var tenantSchemaV22 = []string{
+	`CREATE TABLE board_channel_meta (
+		tenant_id    TEXT NOT NULL,
+		channel      TEXT NOT NULL,
+		display_name TEXT NOT NULL DEFAULT '',
+		archived_at  INTEGER,
+		updated_at   INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, channel)
+	)`,
+
+	`CREATE INDEX board_channel_meta_archived
+		ON board_channel_meta (tenant_id, archived_at)`,
 }

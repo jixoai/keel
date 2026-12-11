@@ -102,6 +102,10 @@ import {
 import type {
   BoardActorsPage,
   BoardApi,
+  BoardChannelAdminPage,
+  BoardChannelAdminView,
+  BoardChannelOwnerInput,
+  BoardChannelUpdateInput,
   BoardChannelView,
   BoardChannelsPage,
   BoardCreateTaskInput,
@@ -129,6 +133,8 @@ import type {
 } from "./board-wire";
 import {
   parseActorsPage,
+  parseChannelAdminPage,
+  parseChannelAdminView,
   parseChannelView,
   parseChannelsPage,
   parseMessage,
@@ -2649,6 +2655,35 @@ export class KeelHttp implements SettingsApi, BoardApi {
     return channel;
   }
 
+  async boardChannelAdmin(): Promise<BoardChannelAdminPage> {
+    const response = await this.request("/v1/board/channels/manage");
+    return parseChannelAdminPage(await response.json());
+  }
+
+  async boardUpdateChannel(input: BoardChannelUpdateInput): Promise<BoardChannelAdminView> {
+    const response = await this.boardWrite("/v1/board/channels/manage", {
+      path: input.path,
+      ...(input.displayName !== undefined ? { displayName: input.displayName } : {}),
+      ...(input.archived !== undefined ? { archived: input.archived } : {}),
+    });
+    const body = asRecord(await response.json());
+    const channel = parseChannelAdminView(body.channel);
+    if (!channel) throw new KeelApiError(500, "服务端没有返回频道");
+    return channel;
+  }
+
+  async boardUpdateChannelOwner(input: BoardChannelOwnerInput): Promise<BoardChannelAdminView> {
+    const response = await this.boardWrite("/v1/board/channels/manage/owners", {
+      path: input.path,
+      accountId: input.accountId,
+      action: input.action,
+    });
+    const body = asRecord(await response.json());
+    const channel = parseChannelAdminView(body.channel);
+    if (!channel) throw new KeelApiError(500, "服务端没有返回频道");
+    return channel;
+  }
+
   async boardActors(limit = 200): Promise<BoardActorsPage> {
     const response = await this.request(`/v1/board/actors?limit=${encodeURIComponent(String(limit))}`);
     return parseActorsPage(await response.json());
@@ -2706,7 +2741,11 @@ export class KeelHttp implements SettingsApi, BoardApi {
       ...(input.needs?.length ? { needs: input.needs } : {}),
       ...(input.for !== undefined ? { for: input.for } : {}),
       ...(input.claim ? { claim: true } : {}),
-      ...(input.lease ? { lease: input.lease } : {}),
+      // The board refuses a lease without a claim (`lease` goes with `claim`);
+      // the UI keeps a default lease for the claim checkbox, so it must only
+      // reach the wire when claiming. Issue #187: sending it unconditionally
+      // made every ordinary "新建任务" a 400.
+      ...(input.claim && input.lease ? { lease: input.lease } : {}),
       ...(input.token ? { token: input.token } : {}),
       ...(input.idempotencyKey ? { id: input.idempotencyKey } : {}),
     });
@@ -3000,6 +3039,23 @@ export class KeelHttp implements SettingsApi, BoardApi {
     return parseWatcher(body.watcher ?? body);
   }
 
+  async boardWatcherCreate(input: {
+    channel: string;
+    text: string;
+    types?: string[];
+    labels?: Record<string, string>;
+    bot?: string;
+  }): Promise<BoardWatcherView> {
+    const response = await this.boardWrite("/v1/board/watchers", {
+      channel: input.channel,
+      action: { name: "post", params: { text: input.text } },
+      ...(input.types?.length || input.labels ? { filter: { types: input.types ?? [], labels: input.labels ?? {} } } : {}),
+      ...(input.bot ? { bot: input.bot } : {}),
+    });
+    const body = asRecord(await response.json());
+    return parseWatcher(body.watcher ?? body);
+  }
+
   async boardWatcherDeliveries(id: string): Promise<{ deliveries: BoardWatcherDelivery[]; depth?: BoardWatcherDeliveryDepth }> {
     const response = await this.request(`/v1/board/watchers/${encodeURIComponent(id)}/deliveries`);
     const body = asRecord(await response.json());
@@ -3045,6 +3101,24 @@ export class KeelHttp implements SettingsApi, BoardApi {
     const response = await this.request("/v1/board/schedules");
     const body = asRecord(await response.json());
     return { schedules: listOf(body.schedules).map(parseSchedule) };
+  }
+
+  async boardScheduleCreate(input: {
+    channel: string;
+    text: string;
+    everySeconds?: number;
+    times?: number;
+    labels?: Record<string, string>;
+  }): Promise<BoardScheduleView> {
+    const response = await this.boardWrite("/v1/board/schedules", {
+      channel: input.channel,
+      text: input.text,
+      ...(input.everySeconds ? { everySeconds: input.everySeconds } : {}),
+      ...(input.times ? { times: input.times } : {}),
+      ...(input.labels && Object.keys(input.labels).length ? { labels: input.labels } : {}),
+    });
+    const body = asRecord(await response.json());
+    return parseSchedule(body.schedule);
   }
 
   async boardScheduleEnable(id: string, enabled: boolean): Promise<BoardScheduleView> {

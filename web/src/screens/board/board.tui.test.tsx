@@ -483,3 +483,117 @@ test("TUI: 390 手机——两行 wrap tabs（全部可见可点）、筛选收�
   await view.press("id:board-filter-archive");
   await view.waitFor("id:board-row-826", { timeout: 20_000 });
 }, 120_000);
+
+test("TUI: 频道管理——列表/切换/改名/归档/所有者与五态 (issue #187)", async () => {
+  const view = await harness(1440, "channel-manage");
+  await view.waitFor("id:board-channel-manage-row-work", { timeout: 20_000 });
+  const texts = view.texts().join("\n");
+  expect(texts).toContain("频道管理");
+  expect(texts).toContain("work/production");
+  expect(texts).toContain("所有者");
+  expect(view.shows("id:board-channel-switch-work")).toBe(true);
+  expect(view.shows("id:board-channel-rename-work")).toBe(true);
+  expect(view.shows("id:board-channel-archive-work")).toBe(true);
+  await view.press("id:board-channel-rename-work");
+  await view.waitFor("id:board-channel-rename-input", { timeout: 20_000 });
+
+  const owners = await harness(1440, "channel-manage");
+  await owners.waitFor("id:board-channel-manage-row-work", { timeout: 20_000 });
+  await owners.press("id:board-channel-owners-work");
+  await owners.waitFor("text:/至少保留一位所有者/", { timeout: 20_000 });
+
+  const empty = await harness(1440, "channel-manage-empty");
+  await empty.waitFor("id:board-channel-manage-empty", { timeout: 20_000 });
+
+  const loading = await harness(1440, "channel-manage-loading");
+  await loading.waitFor("id:board-channel-manage-skeleton", { timeout: 20_000 });
+
+  const failed = await harness(1440, "channel-manage-error");
+  await failed.waitFor("id:board-channel-manage-error", { timeout: 20_000 });
+
+  const denied = await harness(1440, "channel-manage-permission");
+  await denied.waitFor("id:board-channel-manage-permission", { timeout: 20_000 });
+  expect(denied.texts().join("\n")).toContain("board.manage");
+}, 120_000);
+
+test("TUI: 同步未启用与自动化创建入口 (issue #187)", async () => {
+  const sync = await harness(1440, "sync-disabled");
+  await sync.waitFor("id:board-sync-disabled", { timeout: 20_000 });
+  const syncText = sync.texts().join("\n");
+  expect(syncText).toContain("同步未启用");
+  expect(syncText).toContain("board.sync.enabled");
+  expect(sync.shows("id:board-sync-error")).toBe(false);
+
+  const automation = await harness(1440, "automation-empty");
+  await automation.waitFor("id:board-schedule-create-open", { timeout: 20_000 });
+  await automation.press("id:board-schedule-create-open");
+  await automation.waitFor("id:board-schedule-create-text", { timeout: 20_000 });
+}, 120_000);
+
+test("TUI: 首屏频道元数据——别名与已归档不出现在切换器 (issue #187 review P1-A)", async () => {
+  const view = await harness(1440, "channel-meta");
+  await view.waitFor("id:board-channel-select", { timeout: 20_000 });
+  // The active channel is work and its alias comes from the admin read that the
+  // route effect now preloads; opening 管理频道 is not required.
+  await view.waitFor("text:/前台/", { timeout: 20_000 });
+  const header = view.texts().join("\n");
+  expect(header).toContain("前台");
+  // The archived channel's alias is not offered. Opening the picker proves the
+  // option list, not just the selected label.
+  await view.press("id:board-channel-select");
+  await view.waitFor("text:/全部频道/", { timeout: 20_000 });
+  const options = view.texts().join("\n");
+  expect(options).not.toContain("运营归档");
+}, 120_000);
+
+test("TUI: 改名失败在表单里可见，不留下卡住的 sheet (issue #187 review P2.5)", async () => {
+  const view = await harness(1440, "channel-manage-rename-error");
+  await view.waitFor("id:board-channel-manage-row-work", { timeout: 20_000 });
+  await view.press("id:board-channel-rename-work");
+  await view.waitFor("id:board-channel-rename-input", { timeout: 20_000 });
+  await view.type("id:board-channel-rename-input", "工作台");
+  await view.press("id:board-channel-rename-submit");
+  await view.waitFor("id:board-channel-rename-error", { timeout: 20_000 });
+  expect(view.texts().join("\n")).toContain("改名没有保存");
+  expect(view.shows("id:board-channel-rename-input")).toBe(true);
+}, 120_000);
+
+test("TUI: 只读者首屏也使用别名并隐藏归档频道 (issue #187 review P1-A)", async () => {
+  const view = await harness(1440, "channel-meta-reader");
+  await view.waitFor("id:board-channel-select", { timeout: 20_000 });
+  await view.waitFor("text:/前台/", { timeout: 20_000 });
+  await view.press("id:board-channel-select");
+  await view.waitFor("text:/全部频道/", { timeout: 20_000 });
+  const options = view.texts().join("\n");
+  expect(options).not.toContain("运营归档");
+  expect(view.shows("id:board-channel-manage")).toBe(false);
+}, 120_000);
+
+test("TUI: 空态新建任务不提交已归档频道，回落到第一个可读频道 (issue #187 residual P2)", async () => {
+  const view = await harness(1440, "channel-meta-archived");
+  await view.waitFor("id:board-queue-empty-filtered", { timeout: 20_000 });
+  // The empty state's secondary entry is the one that used to open the sheet
+  // without normalizing the hidden channel value.
+  await view.press("id:board-queue-empty-new-task");
+  await view.waitFor("id:board-new-task-text", { timeout: 20_000 });
+  // Active ops is archived: the sheet falls back to work (前台), never ops.
+  expect(view.texts().join("\n")).toContain("前台");
+  await view.type("id:board-new-task-text", "落到可读频道的新任务");
+  await view.press("id:board-new-task-submit");
+  await view.waitFor("id:board-task-page", { timeout: 20_000 });
+  const text = view.texts().join("\n");
+  expect(text).toContain("落到可读频道的新任务");
+  expect(text).toContain("work");
+  expect(text).not.toContain("运营归档旧单");
+}, 120_000);
+
+test("TUI: 空态新建任务在有效频道上仍可提交 (issue #187 residual P2)", async () => {
+  const view = await harness(1440, "channel-meta-empty");
+  await view.waitFor("id:board-queue-empty-filtered", { timeout: 20_000 });
+  await view.press("id:board-queue-empty-new-task");
+  await view.waitFor("id:board-new-task-text", { timeout: 20_000 });
+  await view.type("id:board-new-task-text", "有效频道新任务");
+  await view.press("id:board-new-task-submit");
+  await view.waitFor("id:board-task-page", { timeout: 20_000 });
+  expect(view.texts().join("\n")).toContain("有效频道新任务");
+}, 120_000);

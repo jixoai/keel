@@ -12,6 +12,11 @@
 import type {
   BoardActorsPage,
   BoardApi,
+  BoardChannelAdminPage,
+  BoardChannelAdminView,
+  BoardChannelOwnerInput,
+  BoardChannelOwnerView,
+  BoardChannelUpdateInput,
   BoardChannelView,
   BoardChannelsPage,
   BoardCreateTaskInput,
@@ -122,6 +127,9 @@ export class FixtureBoard implements BoardApi {
   /** Channels created through POST /v1/board/channels (the fresh-install
    * bootstrap); the sample paths above are the seeded tenant. */
   private readonly createdChannels: string[] = [];
+  /** Issue #187 channel administration state. */
+  private readonly channelMeta = new Map<string, { displayName?: string; archived?: boolean; archivedAt?: string }>();
+  private readonly channelOwners = new Map<string, BoardChannelOwnerView[]>();
   private readonly tasks: FixtureTask[] = [
     {
       id: "798",
@@ -578,13 +586,18 @@ export class FixtureBoard implements BoardApi {
     const paths = ["work", "work/production", "work/release", "ops", ...this.createdChannels];
     const filtered = after ? paths.filter((path) => path > after) : paths;
     return {
-      channels: filtered.slice(0, limit).map((path) => ({
-        path,
-        lastIndex: 900,
-        messages: 12,
-        threads: 4,
-        can: { read: true, write: true, manage: true },
-      })),
+      channels: filtered.slice(0, limit).map((path) => {
+        const meta = this.channelMeta.get(path);
+        return {
+          path,
+          lastIndex: 900,
+          messages: 12,
+          threads: 4,
+          ...(meta?.displayName ? { displayName: meta.displayName } : {}),
+          ...(meta?.archived ? { archived: true, archivedAt: meta.archivedAt } : {}),
+          can: { read: true, write: true, manage: true },
+        };
+      }),
       cursor: "900",
     };
   }
@@ -599,6 +612,57 @@ export class FixtureBoard implements BoardApi {
       messages: 0,
       threads: 0,
       can: { read: true, write: true, manage: true },
+    };
+  }
+
+  async boardChannelAdmin(): Promise<BoardChannelAdminPage> {
+    const paths = ["work", "work/production", "work/release", "ops", ...this.createdChannels];
+    return { channels: paths.map((path) => this.channelAdminView(path)) };
+  }
+
+  async boardUpdateChannel(input: BoardChannelUpdateInput): Promise<BoardChannelAdminView> {
+    const current = this.channelMeta.get(input.path) ?? {};
+    this.channelMeta.set(input.path, {
+      ...current,
+      ...(input.displayName !== undefined ? { displayName: input.displayName.trim() } : {}),
+      ...(input.archived !== undefined
+        ? input.archived
+          ? { archived: true, archivedAt: iso(0) }
+          : { archived: false, archivedAt: undefined }
+        : {}),
+    });
+    return this.channelAdminView(input.path);
+  }
+
+  async boardUpdateChannelOwner(input: BoardChannelOwnerInput): Promise<BoardChannelAdminView> {
+    const owners = this.channelOwners.get(input.path) ?? this.defaultOwners();
+    const next =
+      input.action === "add"
+        ? owners.some((owner) => owner.accountId === input.accountId)
+          ? owners
+          : [...owners, { accountId: input.accountId, displayName: input.accountId.slice(0, 8) }]
+        : owners.filter((owner) => owner.accountId !== input.accountId);
+    this.channelOwners.set(input.path, next);
+    return this.channelAdminView(input.path);
+  }
+
+  private defaultOwners(): BoardChannelOwnerView[] {
+    return [{ accountId: fixtureCurrentAccountId, username: "lina", displayName: "李娜" }];
+  }
+
+  private channelAdminView(path: string): BoardChannelAdminView {
+    const meta = this.channelMeta.get(path) ?? {};
+    const owners = this.channelOwners.get(path) ?? this.defaultOwners();
+    return {
+      path,
+      lastIndex: 900,
+      messages: 12,
+      threads: 4,
+      can: { read: true, write: true, manage: true },
+      ...(meta.displayName ? { displayName: meta.displayName } : {}),
+      archived: meta.archived === true,
+      ...(meta.archivedAt ? { archivedAt: meta.archivedAt } : {}),
+      owners,
     };
   }
 
@@ -895,6 +959,26 @@ export class FixtureBoard implements BoardApi {
     return { ...watcher };
   }
 
+  async boardWatcherCreate(input: {
+    channel: string;
+    text: string;
+    types?: string[];
+    labels?: Record<string, string>;
+    bot?: string;
+  }): Promise<BoardWatcherView> {
+    const watcher: BoardWatcherView = {
+      id: `watcher-${++this.sequence}`,
+      channel: input.channel,
+      filter: { types: input.types ?? [], labels: input.labels ?? {} },
+      action: "post",
+      enabled: true,
+      createdAt: iso(0),
+      updatedAt: iso(0),
+    };
+    this.watchers.push(watcher);
+    return { ...watcher };
+  }
+
   async boardWatcherDeliveries(id: string): Promise<{ deliveries: BoardWatcherDelivery[]; depth?: BoardWatcherDeliveryDepth }> {
     const watcher = this.watchers.find((row) => row.id === id);
     if (!watcher) return { deliveries: [], depth: { pending: 0, leased: 0, done: 0, dead: 0 } };
@@ -926,6 +1010,31 @@ export class FixtureBoard implements BoardApi {
 
   async boardSchedules(): Promise<{ schedules: BoardScheduleView[] }> {
     return { schedules: this.schedules.map((schedule) => ({ ...schedule })) };
+  }
+
+  async boardScheduleCreate(input: {
+    channel: string;
+    text: string;
+    everySeconds?: number;
+    times?: number;
+    labels?: Record<string, string>;
+  }): Promise<BoardScheduleView> {
+    const now = Date.now();
+    const schedule: BoardScheduleView = {
+      id: `schedule-${++this.sequence}`,
+      channel: input.channel,
+      labels: input.labels ?? {},
+      creator: fixtureCurrentAccountId,
+      nextRunAt: new Date(now + (input.everySeconds ?? 3600) * 1000).toISOString(),
+      ...(input.everySeconds ? { everySeconds: input.everySeconds } : {}),
+      sent: 0,
+      status: "pending",
+      attempts: 0,
+      createdAt: new Date(now).toISOString(),
+      updatedAt: new Date(now).toISOString(),
+    };
+    this.schedules.push(schedule);
+    return { ...schedule };
   }
 
   async boardScheduleEnable(id: string, enabled: boolean): Promise<BoardScheduleView> {

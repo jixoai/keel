@@ -1516,6 +1516,22 @@ CREATE TABLE IF NOT EXISTS resource_relations (
 CREATE INDEX IF NOT EXISTS resource_relations_by_subject
     ON resource_relations (tenant_id, subject_type, subject_id);
 
+-- Board channel administration metadata (issue #187). The board log owns the
+-- channel and its immutable path; this table only carries the display name and
+-- archive mark an operator manages from the board UI. A missing row means the
+-- defaults (no display name, not archived), so no backfill is needed.
+CREATE TABLE IF NOT EXISTS board_channel_meta (
+    tenant_id    uuid NOT NULL,
+    channel      text NOT NULL,
+    display_name text NOT NULL DEFAULT '',
+    archived_at  timestamptz,
+    updated_at   timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, channel)
+);
+
+CREATE INDEX IF NOT EXISTS board_channel_meta_archived
+    ON board_channel_meta (tenant_id, archived_at);
+
 -- Browser auth sessions (A2 owns the cookie/Argon2id path). The unique
 -- session_id index is the pre-tenant lookup path; a cookie names its session,
 -- not its tenant.

@@ -32,6 +32,7 @@ type handler struct {
 	next       http.Handler
 	board      *boardlog.Board
 	owners     *ChannelOwners
+	channels   *channelAdmin
 	sse        *sseHandler
 	syncAdmin  *syncAdmin
 	identity   *Identity
@@ -59,8 +60,16 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.syncAdmin.ServeHTTP(w, r)
 		return
 	}
+	if h.channels != nil && h.channels.handles(r) {
+		h.channels.ServeHTTP(w, r)
+		return
+	}
 	if r.Method == http.MethodGet && path == boardserverEventsPath {
 		h.sse.ServeHTTP(w, r)
+		return
+	}
+	if r.Method == http.MethodGet && path == "/v1/board/channels" {
+		h.listChannels(w, r)
 		return
 	}
 	if r.Method == http.MethodPost && path == "/v1/board/channels" {
@@ -352,6 +361,71 @@ func (c *ChannelOwners) ClaimOrphan(ctx context.Context, tenant string, channel 
 		}
 	}
 	return true, nil
+}
+
+// ListOwners returns the account IDs that own a channel. It is a read of the
+// same relation rows the authorizer already uses; no second ownership model.
+func (c *ChannelOwners) ListOwners(ctx context.Context, tenant string, channel string) ([]uuid.UUID, error) {
+	if c == nil || c.Store == nil {
+		return nil, errors.New("boardintegration: channel owners are not wired")
+	}
+	tenantID, err := uuid.Parse(strings.TrimSpace(tenant))
+	if err != nil || tenantID == uuid.Nil {
+		return nil, errors.New("boardintegration: invalid tenant for channel owner")
+	}
+	channel = strings.Trim(strings.TrimSpace(channel), "/")
+	if err := protocol.ValidateChannel(channel); err != nil {
+		return nil, err
+	}
+	relations, err := c.Store.ListResourceRelations(ctx, tenantID, BoardChannelResourceType, channel, 500)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]uuid.UUID, 0, 4)
+	for _, relation := range relations {
+		if relation.Relation != store.RelationOwner || relation.SubjectType != store.RelationSubjectAccount {
+			continue
+		}
+		id, parseErr := uuid.Parse(relation.SubjectID)
+		if parseErr != nil || id == uuid.Nil {
+			continue
+		}
+		out = append(out, id)
+	}
+	return out, nil
+}
+
+// RevokeOwner removes one account's owner relation and audits the revoke. A
+// missing tuple is reported by the store; the caller decides whether that is a
+// 404 or an idempotent no-op.
+func (c *ChannelOwners) RevokeOwner(ctx context.Context, tenant string, channel string, accountID uuid.UUID, actorID uuid.UUID) error {
+	if c == nil || c.Store == nil {
+		return errors.New("boardintegration: channel owners are not wired")
+	}
+	tenantID, err := uuid.Parse(strings.TrimSpace(tenant))
+	if err != nil || tenantID == uuid.Nil {
+		return errors.New("boardintegration: invalid tenant for channel owner")
+	}
+	channel = strings.Trim(strings.TrimSpace(channel), "/")
+	if err := protocol.ValidateChannel(channel); err != nil {
+		return err
+	}
+	if accountID == uuid.Nil {
+		return errors.New("boardintegration: channel owner account is required")
+	}
+	if actorID == uuid.Nil {
+		actorID = accountID
+	}
+	if err := c.Store.DeleteResourceRelation(ctx, tenantID, BoardChannelResourceType, channel,
+		store.RelationOwner, store.RelationSubjectAccount, accountID.String()); err != nil {
+		return err
+	}
+	if c.Audit != nil {
+		if auditErr := c.Audit.AuditRelation(ctx, tenantID, actorID, "revoke", BoardChannelResourceType, channel, store.RelationOwner, store.RelationSubjectAccount, accountID.String()); auditErr != nil {
+			c.Logger.Warn("board channel owner revoke is unaudited", "channel", channel, "err", auditErr)
+		}
+	}
+	return nil
 }
 
 // Run is the repair loop. It scans every channel.created event and the earliest
