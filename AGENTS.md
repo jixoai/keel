@@ -33,7 +33,7 @@ specs 增量），再实现，再按 change 验收。change 全部任务完成�
    批次之间 main 允许有未发版提交，但不得超过 1 天。minor bump，纯修复可 patch；
    版本号与 `web/nsh.json` 的 `version`/`build` 同步。
 6. **Release 必须带 changelog**：`docs/releases/v<version>.md` 是 GitHub Release 正文初始内容的唯一来源；
-   缺文件 workflow 硬失败（`release.yml` 已强制），不允许通用模板发布。规则详见 `docs/releases/README.md`。
+   缺文件 workflow 硬失败（`release.yml` 已强制），不允许通用模板发布；正文必须先给「产品变更清单」（`⒈`–`⒛` + Emoji，一条一个可肉眼验收的产品级变化），技术段引用编号。规则详见 `docs/releases/README.md`。
 7. **端到端自证**：发版前用同一 tag 的构建产物自证（构建 → SHA-256 → 启动 → `/v1/health`、`/v1/ready`、
    关键接口冒烟）；发版后下载已发布资产，用其 `SHA256SUMS.txt` 校验（本机构建字节不承诺可复现），
    结果追加到 release 页面正文（不改 notes 文件）或后续 issue。不得把 Owner 当作唯一测试工具。
