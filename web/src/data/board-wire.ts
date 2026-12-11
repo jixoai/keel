@@ -145,11 +145,14 @@ export interface BoardChannelsPage {
 }
 
 /** A channel owner as the keel administration route reports it. The account ID
- * is the stable key; names are display data resolved best effort. */
+ * is the stable key; names are display data resolved best effort. A
+ * non-empty inheritedFrom names the nearest ancestor that grants ownership on
+ * this channel; such a row is read-only here (revoke it on the ancestor). */
 export interface BoardChannelOwnerView {
   accountId: string;
   username?: string;
   displayName?: string;
+  inheritedFrom?: string;
 }
 
 /** The channel administration view (issue #187). `path` remains the board's
@@ -817,6 +820,7 @@ export function parseChannelAdminView(value: unknown): BoardChannelAdminView | n
         accountId: owner.accountId,
         ...(typeof owner.username === "string" && owner.username ? { username: owner.username } : {}),
         ...(typeof owner.displayName === "string" && owner.displayName ? { displayName: owner.displayName } : {}),
+        ...(typeof owner.inheritedFrom === "string" && owner.inheritedFrom ? { inheritedFrom: owner.inheritedFrom } : {}),
       });
     }
   }

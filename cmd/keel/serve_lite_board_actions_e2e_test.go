@@ -160,7 +160,7 @@ func TestLiteBoardActionsHTTP(t *testing.T) {
 	if err := json.Unmarshal(payload, &second); err != nil || second.Account.AccountID == "" {
 		t.Fatalf("second account body = %s (%v)", payload, err)
 	}
-	ownersOf := func() []map[string]any {
+	ownersOf := func(path string) []map[string]any {
 		t.Helper()
 		status, payload := get("/v1/board/channels/manage")
 		if status != http.StatusOK {
@@ -176,14 +176,14 @@ func TestLiteBoardActionsHTTP(t *testing.T) {
 			t.Fatalf("manage list body = %s (%v)", payload, err)
 		}
 		for _, channel := range page.Channels {
-			if channel.Path == "room/tasks" {
+			if channel.Path == path {
 				return channel.Owners
 			}
 		}
-		t.Fatalf("room/tasks missing from manage list: %s", payload)
+		t.Fatalf("%s missing from manage list: %s", path, payload)
 		return nil
 	}
-	if got := len(ownersOf()); got != 1 {
+	if got := len(ownersOf("room/tasks")); got != 1 {
 		t.Fatalf("owners before add = %d, want 1", got)
 	}
 	status, payload = post("/v1/board/channels/manage/owners",
@@ -191,7 +191,7 @@ func TestLiteBoardActionsHTTP(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("add second owner = %d %s", status, payload)
 	}
-	if got := len(ownersOf()); got != 2 {
+	if got := len(ownersOf("room/tasks")); got != 2 {
 		t.Fatalf("owners after add = %d, want 2", got)
 	}
 	status, payload = post("/v1/board/channels/manage/owners",
@@ -199,13 +199,62 @@ func TestLiteBoardActionsHTTP(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("remove second owner = %d %s", status, payload)
 	}
-	if got := len(ownersOf()); got != 1 {
+	if got := len(ownersOf("room/tasks")); got != 1 {
 		t.Fatalf("owners after remove = %d, want 1", got)
 	}
 	status, payload = post("/v1/board/channels/manage/owners",
 		`{"path":"room/tasks","accountId":"`+me.Account.ID+`","action":"remove"}`)
 	if status != http.StatusBadRequest || !strings.Contains(string(payload), "last_owner") {
 		t.Fatalf("remove last owner = %d %s", status, payload)
+	}
+
+	// Issue #203: a child channel inherits the parent's owner. The management
+	// view labels the inherited row, and removing the last direct owner is
+	// allowed while the inherited owner remains.
+	if status, payload := post("/v1/board/channels", `{"path":"room/tasks/night"}`); status != http.StatusCreated {
+		t.Fatalf("create child channel = %d %s", status, payload)
+	}
+	childOwner := func(accountID string) map[string]any {
+		t.Helper()
+		for _, owner := range ownersOf("room/tasks/night") {
+			if owner["accountId"] == accountID {
+				return owner
+			}
+		}
+		t.Fatalf("owner %s missing from child: %+v", accountID, ownersOf("room/tasks/night"))
+		return nil
+	}
+	if got := childOwner(me.Account.ID)["inheritedFrom"]; got != nil {
+		t.Fatalf("creator's direct child grant marked inherited: %v", got)
+	}
+	status, payload = post("/v1/board/channels/manage/owners",
+		`{"path":"room/tasks/night","accountId":"`+second.Account.AccountID+`","action":"add"}`)
+	if status != http.StatusOK {
+		t.Fatalf("add direct child owner = %d %s", status, payload)
+	}
+	status, payload = post("/v1/board/channels/manage/owners",
+		`{"path":"room/tasks/night","accountId":"`+me.Account.ID+`","action":"remove"}`)
+	if status != http.StatusOK {
+		t.Fatalf("remove last direct child owner with inherited owner = %d %s", status, payload)
+	}
+	if got := childOwner(me.Account.ID)["inheritedFrom"]; got != "room/tasks" {
+		t.Fatalf("child owner inheritedFrom = %v, want room/tasks", got)
+	}
+	if got := childOwner(second.Account.AccountID)["inheritedFrom"]; got != nil {
+		t.Fatalf("remaining direct child owner marked inherited: %v", got)
+	}
+	status, payload = post("/v1/board/channels/manage/owners",
+		`{"path":"room/tasks/night","accountId":"`+second.Account.AccountID+`","action":"remove"}`)
+	if status != http.StatusOK {
+		t.Fatalf("remove direct child owner = %d %s", status, payload)
+	}
+	if got := len(ownersOf("room/tasks/night")); got != 1 {
+		t.Fatalf("child owners after remove = %d, want inherited only", got)
+	}
+	status, payload = post("/v1/board/channels/manage/owners",
+		`{"path":"room/tasks/night","accountId":"`+me.Account.ID+`","action":"remove"}`)
+	if status != http.StatusBadRequest || !strings.Contains(string(payload), "last_owner") {
+		t.Fatalf("remove sole effective child owner = %d %s", status, payload)
 	}
 
 	// Sync starts off on a fresh tenant. The panel must receive the explicit

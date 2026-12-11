@@ -635,7 +635,7 @@ export class FixtureBoard implements BoardApi {
   }
 
   async boardUpdateChannelOwner(input: BoardChannelOwnerInput): Promise<BoardChannelAdminView> {
-    const owners = this.channelOwners.get(input.path) ?? this.defaultOwners();
+    const owners = this.directOwners(input.path);
     const next =
       input.action === "add"
         ? owners.some((owner) => owner.accountId === input.accountId)
@@ -650,9 +650,32 @@ export class FixtureBoard implements BoardApi {
     return [{ accountId: fixtureCurrentAccountId, username: "lina", displayName: "李娜" }];
   }
 
+  /** Direct grants only. A nested channel starts with none; its owner rows come
+   * from the parent until an explicit add/remove writes this map. */
+  private directOwners(path: string): BoardChannelOwnerView[] {
+    const direct = this.channelOwners.get(path);
+    if (direct) return direct;
+    return path.includes("/") ? [] : this.defaultOwners();
+  }
+
+  /** The server's most-specific owner view: direct rows plus the nearest
+   * ancestor grant per account, labelled with the path that actually holds it. */
+  private effectiveOwners(path: string): BoardChannelOwnerView[] {
+    const owners = this.directOwners(path).map((owner) => ({ ...owner }));
+    const index = path.lastIndexOf("/");
+    if (index < 0) return owners;
+    const parentPath = path.slice(0, index);
+    const seen = new Set(owners.map((owner) => owner.accountId));
+    for (const owner of this.effectiveOwners(parentPath)) {
+      if (seen.has(owner.accountId)) continue;
+      owners.push({ ...owner, inheritedFrom: owner.inheritedFrom ?? parentPath });
+    }
+    return owners;
+  }
+
   private channelAdminView(path: string): BoardChannelAdminView {
     const meta = this.channelMeta.get(path) ?? {};
-    const owners = this.channelOwners.get(path) ?? this.defaultOwners();
+    const owners = this.effectiveOwners(path);
     return {
       path,
       lastIndex: 900,

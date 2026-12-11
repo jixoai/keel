@@ -51,6 +51,9 @@ type channelOwnerView struct {
 	AccountID   string `json:"accountId"`
 	Username    string `json:"username,omitempty"`
 	DisplayName string `json:"displayName,omitempty"`
+	// InheritedFrom names the nearest ancestor path that grants ownership.
+	// It is empty for a direct relation; only direct relations are removable.
+	InheritedFrom string `json:"inheritedFrom,omitempty"`
 }
 
 type channelAdminView struct {
@@ -249,7 +252,11 @@ func (c *channelAdmin) updateOwners(w http.ResponseWriter, r *http.Request, tena
 			return
 		}
 	case "remove":
-		owners, err := c.owners.ListOwners(r.Context(), tenantID.String(), channel.Path)
+		// The guard counts the effective owner set the authorizer resolves:
+		// a direct owner on a child whose parent still owns the channel is
+		// removable, while the last effective owner is not. Inherited rows
+		// are read-only here; only the ancestor path can revoke them.
+		owners, err := c.owners.ListEffectiveOwners(r.Context(), tenantID.String(), channel.Path)
 		if err != nil {
 			c.fail(w, "read channel owners", err)
 			return
@@ -299,15 +306,18 @@ func (c *channelAdmin) view(r *http.Request, tenantID uuid.UUID, channel *boardl
 	if meta.ArchivedAt != nil {
 		view.ArchivedAt = protocol.FormatTime(*meta.ArchivedAt)
 	}
-	owners, err := c.owners.ListOwners(r.Context(), tenantID.String(), channel.Path)
+	owners, err := c.owners.ListEffectiveOwners(r.Context(), tenantID.String(), channel.Path)
 	if err != nil {
 		return channelAdminView{}, err
 	}
-	for _, accountID := range owners {
-		owner := channelOwnerView{AccountID: accountID.String()}
-		if account, err := c.store.GetAccount(r.Context(), tenantID, accountID); err == nil {
-			owner.Username = account.Username
-			owner.DisplayName = account.DisplayName
+	for _, account := range owners {
+		owner := channelOwnerView{
+			AccountID:     account.AccountID.String(),
+			InheritedFrom: account.InheritedFrom,
+		}
+		if record, err := c.store.GetAccount(r.Context(), tenantID, account.AccountID); err == nil {
+			owner.Username = record.Username
+			owner.DisplayName = record.DisplayName
 		}
 		view.Owners = append(view.Owners, owner)
 	}

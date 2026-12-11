@@ -40,6 +40,7 @@ import {
   mergeEvent,
   mergeMessage,
   mergeTask,
+  parseChannelAdminView,
   parseStreamFrame,
   parseTask,
   taskQueryParams,
@@ -566,6 +567,60 @@ test("board store：频道管理加载、切换、改名、归档与所有者 (i
     boardStore.reset();
     store.setBoardTransport(null);
   }
+});
+
+test("board store：子频道继承父频道所有者并标记 inheritedFrom (issue #203)", async () => {
+  setEffectivePermissions({ "board.read": "tenant", "board.write": "tenant", "board.manage": "tenant" }, false);
+  store.setBoardTransport(new FixtureBoard());
+  boardStore.reset();
+  try {
+    await boardStore.open();
+    await boardStore.loadChannelAdmin();
+    const inherited = boardStore.channelAdmin().find((channel) => channel.path === "work/production");
+    expect(inherited?.owners.length).toBe(1);
+    expect(inherited?.owners[0].inheritedFrom).toBe("work");
+
+    // A direct grant on the child sits next to the inherited row.
+    const ownerIds = new Set((inherited?.owners ?? []).map((owner) => owner.accountId));
+    const candidate = boardStore
+      .actors()
+      .map((actor) => actor.id.replace(/^account:/, "").split("+")[0])
+      .find((id) => id && !ownerIds.has(id));
+    expect(candidate).toBeDefined();
+    expect(await boardStore.updateChannelOwner("work/production", candidate!, "add")).toBe(true);
+    const withDirect = boardStore.channelAdmin().find((channel) => channel.path === "work/production");
+    expect(withDirect?.owners.length).toBe(2);
+    expect(withDirect?.owners.find((owner) => owner.accountId === candidate)?.inheritedFrom).toBeUndefined();
+    expect(withDirect?.owners.find((owner) => owner.accountId === inherited?.owners[0].accountId)?.inheritedFrom).toBe(
+      "work",
+    );
+
+    // Removing the direct child grant leaves the inherited owner and its label.
+    expect(await boardStore.updateChannelOwner("work/production", candidate!, "remove")).toBe(true);
+    const after = boardStore.channelAdmin().find((channel) => channel.path === "work/production");
+    expect(after?.owners.length).toBe(1);
+    expect(after?.owners[0].accountId).toBe(inherited?.owners[0].accountId);
+    expect(after?.owners[0].inheritedFrom).toBe("work");
+  } finally {
+    boardStore.reset();
+    store.setBoardTransport(null);
+  }
+});
+
+test("board wire：频道所有者 inheritedFrom 透传 (issue #203)", () => {
+  const view = parseChannelAdminView({
+    path: "frontdesk/night",
+    lastIndex: 900,
+    messages: 0,
+    threads: 0,
+    archived: false,
+    owners: [
+      { accountId: "account:direct", displayName: "Direct" },
+      { accountId: "account:parent", displayName: "Parent", inheritedFrom: "frontdesk" },
+    ],
+  });
+  expect(view?.owners[0].inheritedFrom).toBeUndefined();
+  expect(view?.owners[1].inheritedFrom).toBe("frontdesk");
 });
 
 test("board store：自动化创建监视器与定时任务 (issue #187)", async () => {

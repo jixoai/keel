@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -363,9 +364,26 @@ func (c *ChannelOwners) ClaimOrphan(ctx context.Context, tenant string, channel 
 	return true, nil
 }
 
-// ListOwners returns the account IDs that own a channel. It is a read of the
-// same relation rows the authorizer already uses; no second ownership model.
-func (c *ChannelOwners) ListOwners(ctx context.Context, tenant string, channel string) ([]uuid.UUID, error) {
+// ChannelOwner is one owner as the channel management view resolves it.
+// InheritedFrom is empty for a direct grant; otherwise it names the nearest
+// ancestor whose owner relation the authorizer would apply to this channel.
+type ChannelOwner struct {
+	AccountID     uuid.UUID
+	InheritedFrom string
+}
+
+// ListEffectiveOwners returns the owners the board authorizer resolves for a
+// channel: direct account owner tuples plus owner tuples inherited from the
+// nearest ancestor that names the account. It is a read of the same relation
+// rows the authorizer already uses; no second ownership model.
+//
+// The walk is most-specific-wins, exactly like Authorizer.channelRelation: the
+// first path where an account holds any relation decides its effective
+// relation, so an explicit viewer/editor on a child narrows an owner tuple on
+// its parent instead of inheriting it. Group and team-bot owner tuples are not
+// listed here because owner management grants account subjects only; they
+// still participate in the authorizer's decision for their members.
+func (c *ChannelOwners) ListEffectiveOwners(ctx context.Context, tenant string, channel string) ([]ChannelOwner, error) {
 	if c == nil || c.Store == nil {
 		return nil, errors.New("boardintegration: channel owners are not wired")
 	}
@@ -377,20 +395,54 @@ func (c *ChannelOwners) ListOwners(ctx context.Context, tenant string, channel s
 	if err := protocol.ValidateChannel(channel); err != nil {
 		return nil, err
 	}
-	relations, err := c.Store.ListResourceRelations(ctx, tenantID, BoardChannelResourceType, channel, 500)
+	paths := append([]string{channel}, channelAncestors(channel)...)
+	// One bounded read for the channel and every ancestor. The store fails
+	// closed when the tuple fan-in exceeds its bound.
+	byPath, err := c.Store.ListResourceRelationsForResources(ctx, tenantID, BoardChannelResourceType, paths, 0)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]uuid.UUID, 0, 4)
-	for _, relation := range relations {
-		if relation.Relation != store.RelationOwner || relation.SubjectType != store.RelationSubjectAccount {
+	out := make([]ChannelOwner, 0, 4)
+	// seen remembers every subject that had any relation on a more specific
+	// path. Its relation there is the effective one, so an ancestor tuple must
+	// not resurrect a narrowed grant.
+	seen := make(map[string]bool, 8)
+	for index, path := range paths {
+		relations := byPath[path]
+		if len(relations) == 0 {
 			continue
 		}
-		id, parseErr := uuid.Parse(relation.SubjectID)
-		if parseErr != nil || id == uuid.Nil {
-			continue
+		owners := make(map[string]uuid.UUID, len(relations))
+		atPath := make(map[string]bool, len(relations))
+		for _, relation := range relations {
+			key := relation.SubjectType + "\x00" + relation.SubjectID
+			atPath[key] = true
+			if relation.Relation != store.RelationOwner || relation.SubjectType != store.RelationSubjectAccount {
+				continue
+			}
+			id, parseErr := uuid.Parse(relation.SubjectID)
+			if parseErr != nil || id == uuid.Nil {
+				continue
+			}
+			owners[key] = id
 		}
-		out = append(out, id)
+		keys := make([]string, 0, len(owners))
+		for key := range owners {
+			if !seen[key] {
+				keys = append(keys, key)
+			}
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			owner := ChannelOwner{AccountID: owners[key]}
+			if index > 0 {
+				owner.InheritedFrom = path
+			}
+			out = append(out, owner)
+		}
+		for key := range atPath {
+			seen[key] = true
+		}
 	}
 	return out, nil
 }

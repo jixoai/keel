@@ -1,0 +1,381 @@
+# Issue #203 owner inheritance API transcript
+# fixture: keel serve --project (SQLite, auth=off), 2026-12-11T16:24:30Z
+# accounts and ids below are throwaway fixture values; no secrets
+
+$ curl -sS -X GET /v1/board/me
+HTTP 200
+{
+  "account": {
+    "id": "00000000-0000-0000-0000-00000000a002",
+    "username": "local-admin",
+    "displayName": "Local Admin"
+  },
+  "bot": null,
+  "actor": "account:00000000-0000-0000-0000-00000000a002",
+  "actorName": "Local Admin",
+  "tenant": "00000000-0000-0000-0000-00000000a001",
+  "can": {
+    "board": {
+      "read": true,
+      "write": true,
+      "manage": true
+    }
+  },
+  "channels": {}
+}
+
+$ curl -sS -X POST /v1/accounts -H content-type:application/json -d {"username":"owner-b-evidence","displayName":"前台二管","kind":"service"}
+HTTP 201
+{
+  "account": {
+    "accountId": "177ffefa-dad0-4dbf-88d7-220221b5dcde",
+    "username": "owner-b-evidence",
+    "displayName": "前台二管",
+    "kind": "service",
+    "isSuperAdmin": false,
+    "disabledAt": null,
+    "createdAt": "2026-12-11T16:24:30.648572Z",
+    "updatedAt": "2026-12-11T16:24:30.648572Z"
+  }
+}
+
+$ curl -sS -X POST /v1/board/channels -H content-type:application/json -d {"path":"frontdesk"}
+HTTP 201
+{
+  "channel": {
+    "path": "frontdesk",
+    "lastIndex": 0,
+    "messages": 0,
+    "threads": 0
+  },
+  "created": true
+}
+
+$ curl -sS -X POST /v1/board/channels -H content-type:application/json -d {"path":"frontdesk/night"}
+HTTP 201
+{
+  "channel": {
+    "path": "frontdesk/night",
+    "lastIndex": 0,
+    "messages": 0,
+    "threads": 0
+  },
+  "created": true
+}
+
+$ curl -sS -X POST /v1/board/channels/manage/owners -H content-type:application/json -d {"path":"frontdesk/night","accountId":"177ffefa-dad0-4dbf-88d7-220221b5dcde","action":"add"}
+HTTP 200
+{
+  "channel": {
+    "path": "frontdesk/night",
+    "lastIndex": 0,
+    "messages": 0,
+    "threads": 0,
+    "archived": false,
+    "owners": [
+      {
+        "accountId": "00000000-0000-0000-0000-00000000a002",
+        "username": "local-admin",
+        "displayName": "Local Admin"
+      },
+      {
+        "accountId": "177ffefa-dad0-4dbf-88d7-220221b5dcde",
+        "username": "owner-b-evidence",
+        "displayName": "前台二管"
+      }
+    ]
+  }
+}
+
+$ curl -sS -X POST /v1/board/channels/manage/owners -H content-type:application/json -d {"path":"frontdesk/night","accountId":"00000000-0000-0000-0000-00000000a002","action":"remove"}
+HTTP 200
+{
+  "channel": {
+    "path": "frontdesk/night",
+    "lastIndex": 0,
+    "messages": 0,
+    "threads": 0,
+    "archived": false,
+    "owners": [
+      {
+        "accountId": "177ffefa-dad0-4dbf-88d7-220221b5dcde",
+        "username": "owner-b-evidence",
+        "displayName": "前台二管"
+      },
+      {
+        "accountId": "00000000-0000-0000-0000-00000000a002",
+        "username": "local-admin",
+        "displayName": "Local Admin",
+        "inheritedFrom": "frontdesk"
+      }
+    ]
+  }
+}
+
+$ curl -sS -X GET /v1/board/channels/manage
+HTTP 200
+{
+  "channels": [
+    {
+      "path": "frontdesk",
+      "lastIndex": 0,
+      "messages": 0,
+      "threads": 0,
+      "archived": false,
+      "owners": [
+        {
+          "accountId": "00000000-0000-0000-0000-00000000a002",
+          "username": "local-admin",
+          "displayName": "Local Admin"
+        }
+      ]
+    },
+    {
+      "path": "frontdesk/night",
+      "lastIndex": 0,
+      "messages": 0,
+      "threads": 0,
+      "archived": false,
+      "owners": [
+        {
+          "accountId": "177ffefa-dad0-4dbf-88d7-220221b5dcde",
+          "username": "owner-b-evidence",
+          "displayName": "前台二管"
+        },
+        {
+          "accountId": "00000000-0000-0000-0000-00000000a002",
+          "username": "local-admin",
+          "displayName": "Local Admin",
+          "inheritedFrom": "frontdesk"
+        }
+      ]
+    }
+  ]
+}
+
+$ curl -sS -X POST /v1/board/channels -H content-type:application/json -d {"path":"frontdesk/night/audit"}
+HTTP 201
+{
+  "channel": {
+    "path": "frontdesk/night/audit",
+    "lastIndex": 0,
+    "messages": 0,
+    "threads": 0
+  },
+  "created": true
+}
+
+$ curl -sS -X POST /v1/board/channels/manage/owners -H content-type:application/json -d {"path":"frontdesk/night/audit","accountId":"177ffefa-dad0-4dbf-88d7-220221b5dcde","action":"add"}
+HTTP 200
+{
+  "channel": {
+    "path": "frontdesk/night/audit",
+    "lastIndex": 0,
+    "messages": 0,
+    "threads": 0,
+    "archived": false,
+    "owners": [
+      {
+        "accountId": "00000000-0000-0000-0000-00000000a002",
+        "username": "local-admin",
+        "displayName": "Local Admin"
+      },
+      {
+        "accountId": "177ffefa-dad0-4dbf-88d7-220221b5dcde",
+        "username": "owner-b-evidence",
+        "displayName": "前台二管"
+      }
+    ]
+  }
+}
+
+$ curl -sS -X POST /v1/board/channels/manage/owners -H content-type:application/json -d {"path":"frontdesk/night/audit","accountId":"00000000-0000-0000-0000-00000000a002","action":"remove"}
+HTTP 200
+{
+  "channel": {
+    "path": "frontdesk/night/audit",
+    "lastIndex": 0,
+    "messages": 0,
+    "threads": 0,
+    "archived": false,
+    "owners": [
+      {
+        "accountId": "177ffefa-dad0-4dbf-88d7-220221b5dcde",
+        "username": "owner-b-evidence",
+        "displayName": "前台二管"
+      },
+      {
+        "accountId": "00000000-0000-0000-0000-00000000a002",
+        "username": "local-admin",
+        "displayName": "Local Admin",
+        "inheritedFrom": "frontdesk"
+      }
+    ]
+  }
+}
+
+$ curl -sS -X POST /v1/board/channels/manage/owners -H content-type:application/json -d {"path":"frontdesk/night/audit","accountId":"177ffefa-dad0-4dbf-88d7-220221b5dcde","action":"remove"}
+HTTP 200
+{
+  "channel": {
+    "path": "frontdesk/night/audit",
+    "lastIndex": 0,
+    "messages": 0,
+    "threads": 0,
+    "archived": false,
+    "owners": [
+      {
+        "accountId": "177ffefa-dad0-4dbf-88d7-220221b5dcde",
+        "username": "owner-b-evidence",
+        "displayName": "前台二管",
+        "inheritedFrom": "frontdesk/night"
+      },
+      {
+        "accountId": "00000000-0000-0000-0000-00000000a002",
+        "username": "local-admin",
+        "displayName": "Local Admin",
+        "inheritedFrom": "frontdesk"
+      }
+    ]
+  }
+}
+
+$ curl -sS -X GET /v1/board/channels/manage
+HTTP 200
+{
+  "channels": [
+    {
+      "path": "frontdesk",
+      "lastIndex": 0,
+      "messages": 0,
+      "threads": 0,
+      "archived": false,
+      "owners": [
+        {
+          "accountId": "00000000-0000-0000-0000-00000000a002",
+          "username": "local-admin",
+          "displayName": "Local Admin"
+        }
+      ]
+    },
+    {
+      "path": "frontdesk/night",
+      "lastIndex": 0,
+      "messages": 0,
+      "threads": 0,
+      "archived": false,
+      "owners": [
+        {
+          "accountId": "177ffefa-dad0-4dbf-88d7-220221b5dcde",
+          "username": "owner-b-evidence",
+          "displayName": "前台二管"
+        },
+        {
+          "accountId": "00000000-0000-0000-0000-00000000a002",
+          "username": "local-admin",
+          "displayName": "Local Admin",
+          "inheritedFrom": "frontdesk"
+        }
+      ]
+    },
+    {
+      "path": "frontdesk/night/audit",
+      "lastIndex": 0,
+      "messages": 0,
+      "threads": 0,
+      "archived": false,
+      "owners": [
+        {
+          "accountId": "177ffefa-dad0-4dbf-88d7-220221b5dcde",
+          "username": "owner-b-evidence",
+          "displayName": "前台二管",
+          "inheritedFrom": "frontdesk/night"
+        },
+        {
+          "accountId": "00000000-0000-0000-0000-00000000a002",
+          "username": "local-admin",
+          "displayName": "Local Admin",
+          "inheritedFrom": "frontdesk"
+        }
+      ]
+    }
+  ]
+}
+
+$ curl -sS -X POST /v1/board/channels/manage/owners -H content-type:application/json -d {"path":"frontdesk/night","accountId":"177ffefa-dad0-4dbf-88d7-220221b5dcde","action":"remove"}
+HTTP 200
+{
+  "channel": {
+    "path": "frontdesk/night",
+    "lastIndex": 0,
+    "messages": 0,
+    "threads": 0,
+    "archived": false,
+    "owners": [
+      {
+        "accountId": "00000000-0000-0000-0000-00000000a002",
+        "username": "local-admin",
+        "displayName": "Local Admin",
+        "inheritedFrom": "frontdesk"
+      }
+    ]
+  }
+}
+
+$ curl -sS -X POST /v1/board/channels/manage/owners -H content-type:application/json -d {"path":"frontdesk/night/audit","accountId":"00000000-0000-0000-0000-00000000a002","action":"remove"}
+HTTP 400
+{
+  "code": "last_owner",
+  "error": "a channel must keep at least one owner"
+}
+
+$ curl -sS -X GET /v1/board/channels/manage
+HTTP 200
+{
+  "channels": [
+    {
+      "path": "frontdesk",
+      "lastIndex": 0,
+      "messages": 0,
+      "threads": 0,
+      "archived": false,
+      "owners": [
+        {
+          "accountId": "00000000-0000-0000-0000-00000000a002",
+          "username": "local-admin",
+          "displayName": "Local Admin"
+        }
+      ]
+    },
+    {
+      "path": "frontdesk/night",
+      "lastIndex": 0,
+      "messages": 0,
+      "threads": 0,
+      "archived": false,
+      "owners": [
+        {
+          "accountId": "00000000-0000-0000-0000-00000000a002",
+          "username": "local-admin",
+          "displayName": "Local Admin",
+          "inheritedFrom": "frontdesk"
+        }
+      ]
+    },
+    {
+      "path": "frontdesk/night/audit",
+      "lastIndex": 0,
+      "messages": 0,
+      "threads": 0,
+      "archived": false,
+      "owners": [
+        {
+          "accountId": "00000000-0000-0000-0000-00000000a002",
+          "username": "local-admin",
+          "displayName": "Local Admin",
+          "inheritedFrom": "frontdesk"
+        }
+      ]
+    }
+  ]
+}

@@ -502,6 +502,13 @@ test("TUI: 频道管理——列表/切换/改名/归档/所有者与五态 (iss
   await owners.press("id:board-channel-owners-work");
   await owners.waitFor("text:/至少保留一位所有者/", { timeout: 20_000 });
 
+  // Issue #203: a nested channel's owner row is inherited from its parent and
+  // labelled with the path that actually grants it.
+  const inherited = await harness(1440, "channel-manage");
+  await inherited.waitFor("id:board-channel-manage-row-work/production", { timeout: 20_000 });
+  await inherited.press("id:board-channel-owners-work/production");
+  await inherited.waitFor("text:/继承自 work/", { timeout: 20_000 });
+
   const empty = await harness(1440, "channel-manage-empty");
   await empty.waitFor("id:board-channel-manage-empty", { timeout: 20_000 });
 
