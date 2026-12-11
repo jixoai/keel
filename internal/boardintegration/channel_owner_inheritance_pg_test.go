@@ -560,11 +560,11 @@ func TestChannelAdminDisableDuringGuardedRemoval(t *testing.T) {
 
 	reached := make(chan struct{})
 	proceed := make(chan struct{})
-	env.surf.handler.channels.beforeGuardedRemove = func() {
+	env.surf.handler.channels.setBeforeGuardedRemove(func() {
 		close(reached)
 		<-proceed
-	}
-	defer func() { env.surf.handler.channels.beforeGuardedRemove = nil }()
+	})
+	defer env.surf.handler.channels.setBeforeGuardedRemove(nil)
 
 	type result struct {
 		status int
@@ -633,11 +633,11 @@ func TestChannelAdminMembershipRemovalDuringGuardedRemoval(t *testing.T) {
 
 	reached := make(chan struct{})
 	proceed := make(chan struct{})
-	env.surf.handler.channels.beforeGuardedRemove = func() {
+	env.surf.handler.channels.setBeforeGuardedRemove(func() {
 		close(reached)
 		<-proceed
-	}
-	defer func() { env.surf.handler.channels.beforeGuardedRemove = nil }()
+	})
+	defer env.surf.handler.channels.setBeforeGuardedRemove(nil)
 
 	type result struct {
 		status int

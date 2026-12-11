@@ -27,6 +27,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -51,7 +52,21 @@ type channelAdmin struct {
 	// beforeGuardedRemove is a test seam that runs after the pre-read and
 	// before the guarded delete. Production leaves it nil; the concurrent
 	// disable/removal regression uses it to make the race deterministic.
+	// hookMu keeps the test write race-free under -race.
+	hookMu              sync.Mutex
 	beforeGuardedRemove func()
+}
+
+func (c *channelAdmin) setBeforeGuardedRemove(fn func()) {
+	c.hookMu.Lock()
+	c.beforeGuardedRemove = fn
+	c.hookMu.Unlock()
+}
+
+func (c *channelAdmin) guardedRemoveHook() func() {
+	c.hookMu.Lock()
+	defer c.hookMu.Unlock()
+	return c.beforeGuardedRemove
 }
 
 type channelOwnerView struct {
@@ -416,8 +431,10 @@ func (c *channelAdmin) updateOwners(w http.ResponseWriter, r *http.Request, tena
 			writeAdminError(w, http.StatusBadRequest, "last_owner", "a channel must keep at least one owner")
 			return
 		}
-		if target != nil && target.Direct && c.beforeGuardedRemove != nil {
-			c.beforeGuardedRemove()
+		if target != nil && target.Direct {
+			if hook := c.guardedRemoveHook(); hook != nil {
+				hook()
+			}
 		}
 		keep := func(reader store.RelationGuardReader, relations []store.ResourceRelation) (bool, error) {
 			for _, owner := range newChannelOwnerSet(set.paths, relations).Owners() {
