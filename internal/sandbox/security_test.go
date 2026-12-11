@@ -947,3 +947,48 @@ func TestDeleteReachableForStandardSandboxes(t *testing.T) {
 		t.Fatalf("delete of a denied sandbox = %v, want %v", err, CodeNotApproved)
 	}
 }
+
+// TestDeleteDefaultOnlyThenWeakRecreate pins the exact boundary the default-only
+// rule relies on: a definition protected ONLY by its denying default can be
+// deleted without approval, and a same-name recreate that drops that default to
+// files.default=allow is still refused by the tombstone comparison. So "the
+// default is not a delete protection" does not open the delete-then-recreate
+// path — it only makes ordinary deletes possible.
+func TestDeleteDefaultOnlyThenWeakRecreate(t *testing.T) {
+	requireHostDevices(t)
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "private.txt"), []byte("PRIVATE"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	caller := testCaller(uuid.New())
+	service, _ := newRecordingService(t, []string{root}, nil, nil)
+
+	// Only the default withholds something here: no explicit deny/guardian rule.
+	def := hostSandbox(caller.TenantID, root, "cat")
+	def.Name = "default-only"
+	def.Files = FilePolicy{Default: ModeDeny}
+	created, err := service.Create(context.Background(), caller, def)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if protections := DescribeProtections(created); len(protections) != 0 {
+		t.Fatalf("a default-only definition reports protections %v", protections)
+	}
+	if err := service.Delete(context.Background(), caller, created.Name); err != nil {
+		t.Fatalf("delete of a default-only definition: %v", err)
+	}
+
+	// The weaker same-name recreate: files.default flips to allow, so the read the
+	// deleted definition refused becomes reachable. The tombstone must refuse it.
+	weaker := def
+	weaker.Files = FilePolicy{Default: ModeAllow}
+	if _, err := service.Create(context.Background(), caller, weaker); err == nil {
+		t.Fatal("a same-name recreate weakened the deleted definition's deny default")
+	} else if code := CodeOf(err); code != CodeNotApproved {
+		t.Fatalf("weaker recreate = %q, want %v (err=%v)", code, CodeNotApproved, err)
+	}
+	// Nothing was stored: the recreate failure leaves no definition behind.
+	if _, found, err := service.Get(context.Background(), caller.TenantID, "default-only"); err != nil || found {
+		t.Fatalf("get after refused recreate: found=%v err=%v", found, err)
+	}
+}

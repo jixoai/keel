@@ -36,7 +36,7 @@
       Evidence: `ResolveDeviceRoot`, `TestHostPathSymlinkSwapRefusedAtRunTime`,
       `TestAliasRootCannotPromoteAForbiddenRoot`.
 - [x] A.6b Delete or replace cannot shed protection: a delete of a definition with
-      guardian/deny rules (or a deny default) needs an operator approval, and a
+      guardian/deny rules (the deny DEFAULT is not a protection) needs an operator approval, and a
       recreate UNDER THE SAME NAME in the same tenant is compared against the
       deleted definition, so delete-and-recreate cannot weaken it. A recreate
       under a NEW name is not compared; it is the sibling-scope limit documented
