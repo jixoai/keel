@@ -311,7 +311,21 @@ function LlmConversation(props: {
   // the first layout lands — the window is the stand-in for that one frame.
   const paneWidthPx = signal(0);
   const paneWidth = () => (paneWidthPx() > 0 ? paneWidthPx() : windowSize().width);
-  const rows = () => rowsOf(store.conversation());
+  // The ledger rows, derived once per view: `draft`, `empty`, the list's
+  // props and the empty state all ask for them in one render, and a 1000-row
+  // session paid the map/sort each time (the full-suite guard's 2000ms JS
+  // budget). The projection view is immutable — the engine replaces it — so
+  // identity is the cache key.
+  let rowsView: ConversationView | null | undefined;
+  let rowsCache: Row[] = [];
+  const rows = () => {
+    const view = store.conversation();
+    if (view !== rowsView) {
+      rowsView = view;
+      rowsCache = rowsOf(view);
+    }
+    return rowsCache;
+  };
   // The centered (draft) layout, defined once and nowhere else: nothing to read
   // yet — no open session, or a session whose snapshot is in and has no rows.
   // The reference's `centeredEmptyLayout = centerEmptyStateWithDock &&

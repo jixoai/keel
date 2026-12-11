@@ -36,6 +36,10 @@ import {
   box,
   column,
   corners,
+  paneWidth,
+  PANE_SEPARATOR_LAYOUT_PX,
+  ResizablePane,
+  WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX,
   rowHeight,
   tracking,} from "../../ui/kit";
 import { Icon, type IconName } from "../../ui/icons";
@@ -82,8 +86,10 @@ const chapterVisible = (chapter: ChapterEntry): boolean =>
 
 /** The rail's two widths: labelled from 1280, icon-only on the tablet band.
  * The compact rail keeps 768 and 1024 from losing a chapter's width to labels
- * the bottom bar already taught. */
-export const BOOK_RAIL_WIDTH_PX = 208;
+ * the bottom bar already taught. The labelled default is the kit's own pane
+ * role (`paneWidth.leftNav.default`), so the workspace's resizable left
+ * navigation and a fixed rail open at the same width. */
+export const BOOK_RAIL_WIDTH_PX = paneWidth.leftNav.default;
 export const BOOK_RAIL_COMPACT_WIDTH_PX = 60;
 export const BOOK_RAIL_WIDE_MIN_PX = 1280;
 
@@ -91,9 +97,9 @@ const railWide = (): boolean => windowSize().width >= BOOK_RAIL_WIDE_MIN_PX;
 
 // ---- the left rail ---------------------------------------------------------
 
-function RailEntry(props: { chapter: ChapterEntry }) {
+function RailEntry(props: { chapter: ChapterEntry; compact: boolean }) {
   const active = () => store.route() === props.chapter.id;
-  const compact = () => !railWide();
+  const compact = () => props.compact;
   return (
     <View
       testID={`books-chapter-${props.chapter.id}`}
@@ -160,16 +166,24 @@ function RailEntry(props: { chapter: ChapterEntry }) {
 
 /** The desktop chapter rail: navigation, and the one settings entry. It is a
  * pane standing at the page's left edge, with a hairline against the paper. */
-function ChapterRail() {
-  const compact = () => !railWide();
+export function ChapterRail(props: { fluid?: boolean }) {
+  // A fluid rail is a column of `ResizablePane`: the pane sets the width, so
+  // the rail fills it and keeps its labels (a 60px icon form cannot be
+  // resized meaningfully). Every other route keeps the fixed compact/wide
+  // branch.
+  const compact = () => !props.fluid && !railWide();
   return (
     <View
       testID="books-rail"
       accessibilityLabel={t("shell.navigation")}
       style={{
-        width: compact() ? BOOK_RAIL_COMPACT_WIDTH_PX : BOOK_RAIL_WIDTH_PX,
+        width: props.fluid ? "100%" : compact() ? BOOK_RAIL_COMPACT_WIDTH_PX : BOOK_RAIL_WIDTH_PX,
         flexShrink: 0,
-        minHeight: 0,
+        minWidth: 0,
+        // The fluid rail is a column of the resizable pane (a column layout),
+        // so it fills the panel vertically; the fixed rail is a row child and
+        // stretches on its own.
+        ...(props.fluid ? { flex: 1, minHeight: 0 } : { minHeight: 0 }),
         flexDirection: "column",
         backgroundColor: color.sidebar,
         backdropFilter: glassBlur(),
@@ -195,7 +209,7 @@ function ChapterRail() {
           </Text>
         </If>
         <Each of={CHAPTERS.filter((chapter) => chapterVisible(chapter))} key={(chapter) => chapter.id}>
-          {(chapter) => <RailEntry chapter={chapter()} />}
+          {(chapter) => <RailEntry chapter={chapter()} compact={compact()} />}
         </Each>
       </View>
       <Hairline />
@@ -315,6 +329,21 @@ function BottomBar() {
   );
 }
 
+/** The container's main column is the workspace shell: its secondary
+ * navigation (264 floor), its 1px splitter, and the conversation's 320 floor.
+ * The chapter rail gives way first, so the shell's own columns keep their
+ * floors. At 1280 the room (1280 − 585 − 1 = 694) is above the rail's 320
+ * ceiling, so the reserve is a guard rather than a squeeze; it only bites if a
+ * stored width would otherwise take the conversation below its floor. */
+const BOOKS_PANES_MAIN_MIN_WIDTH_PX =
+  paneWidth.secondaryNav.min + PANE_SEPARATOR_LAYOUT_PX + WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX;
+
+/** The desktop band where the chapter rail is a resizable column: the same
+ * 1280 width at which the reference draws the labelled rail. The tablet band
+ * keeps the compact 60px rail (the conversation keeps its width, and the
+ * long-conversation TUI guard stays at the baseline's ~3.5s). */
+const booksPaneRail = () => !isMobile() && railWide();
+
 /** The shell below the global system bar: the desktop rail or the phone's
  * bottom tabs, and the chapter's paper. */
 export function BooksChrome(props: { children?: JSX.Element }) {
@@ -332,12 +361,24 @@ export function BooksChrome(props: { children?: JSX.Element }) {
   });
   return (
     <View testID="books-shell" style={{ flex: 1, minHeight: 0, backgroundColor: color.background }}>
-      <View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}>
-        <If when={!isMobile()}>
-          <ChapterRail />
-        </If>
-        <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>{props.children}</View>
-      </View>
+      <If
+        when={booksPaneRail()}
+        else={
+          <View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}>
+            <If when={!isMobile()}>
+              <ChapterRail />
+            </If>
+            <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>{props.children}</View>
+          </View>
+        }
+      >
+        <ResizablePane
+          testID="books-panes"
+          mainMinWidthPx={BOOKS_PANES_MAIN_MIN_WIDTH_PX}
+          leftNav={{ children: <ChapterRail fluid /> }}
+          main={<View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>{props.children}</View>}
+        />
+      </If>
       <If when={isMobile()}>
         <BottomBar />
       </If>

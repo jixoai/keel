@@ -264,3 +264,76 @@ node scripts/provider-logos-evidence.mjs --self-test
   provider 都落回同一个中性占位，盒子不变。
 - 资产来源、许可与厂商商标说明见 `docs/PROVIDER-LOGOS.md`；`zcode` 的
   `app.asar` 素材因许可不明未复制。
+## 11. 三栏容器 `ResizablePane`（issue #147）
+
+```bash
+nsh check                                  # web/
+nsh test --target tui                      # App/kit 的既有门（含长会话守门）
+nsh test src/ui/kit/layout/resizable-pane.test.tsx
+node scripts/pane-resize-evidence.mjs --self-test
+```
+
+`web/src/ui/kit/layout/resizable-pane.tsx` 是可复用的导航层三栏容器（左导航 /
+二级导航 / 主列 / 右扩展栏）。账簿章节栏在宽屏带（≥1280px，参考稿显示带文字标签的宽栏）是它的 `leftNav`
+列；`#145` 的设置二级导航与 `#144` 的 Provider 页面复用同一个容器，不得再写
+第四种栏位。**收窄后的既定契约**：章节栏只在宽屏带（≥1280）可拖拽；1025–1279
+保留参考稿的 60px 紧凑栏（无握把），把宽度留给会话列。容器本身在 1025 也支持
+左栏（kit gallery / 测试覆盖），是应用选择不在这里挂载它。
+
+工作区的会话列表与状态栏留在 `WorkspaceShell` 自己的原生 split 上：NSH 0.9.0
+在会话视口正上方再套一层通用 group 会让长会话 TUI 守门从 ~3s 退化到 ~36s
+（本次已在 36.9s 复现；容器放在 `BooksChrome` 外层时 ~6s）。两栏因此走**同一套
+kit 语义**——同一个 `ResizePaneGrip`、同一组 `resizeHandleStepPx` 命令、同一个
+拖拽结束闩锁与相同的 `keel:pane:*` 键——只是宿主还是 shell 的 group。
+
+| 项 | 值 | 来源 |
+|---|---|---|
+| 左导航默认 / 下限 / 上限 | 208 / 168 / 320 | `paneWidth.leftNav` |
+| 二级导航默认 / 下限 / 上限 | 264 / 264 / 400 | `paneWidth.secondaryNav` |
+| 右扩展栏下限 / 上限 | 240 / 560 | `paneWidth.extensionRail` |
+| 右扩展栏开合比例 | 展开 45% / 上限 65% | `paneMaxRatio` |
+| 二级导航上限比例 | 50% | `paneMaxRatio.secondaryNav` |
+| 拖拽 | NSH 原生 group 在核内逐帧移动；绘制带只用 opacity/transform 反馈 | `useMotion()` |
+| 键盘（握把聚焦） | ←/→ 16px；⇧ ←/→ 64px；⌥ ←/→ 4px；Home/End = 下限/上限；右栏方向反转（← 变宽） | `RESIZE_HANDLE_KEYBOARD_*` |
+| 双击握把中心 | 恢复默认宽度并持久化（握把中心在原生 9pt 带之外：inner inset 5px） | — |
+| 持久化 | 每条栏 `keel:pane:<column>-width-px`（`Storage`，web 即 localStorage）；Alpha 零兼容：不读旧的 `zcode:workspace-shell:*` | `PANE_WIDTH_STORAGE_KEYS` |
+| 断点常量 | 1280 / 1024 / 768 / 390 | `PANE_BREAKPOINT_*` |
+| 应用右栏门 | 严格 >1024px（1025 起）；<1280 时左栏是 60px 紧凑栏，四列下限足够，右栏按 room 夹紧 | `sidePaneFits`（App.tsx） |
+| 容器自身折叠规则 | 右栏 >1024 成栏；二级导航 ≥768；左导航不消失 | `paneVisible` |
+
+约束：
+
+- 握把是 `role="adjustable"`，web 上映射为 ARIA 范围角色，`accessibilityValue`
+  输出 `aria-valuemin/max/now`；`now` 必须是**画出来的宽度**，因此 Home/End/
+  reset 的提交都按“其他栏 + 1px 分割线 + 主列 320 下限”留出的 room 夹紧。
+  NSH 的原生把手同带一个范围角色（每边界两个 range 控件）——原生把手是拖拽
+  目标，握把是键盘/复位/读值控件；这是 0.9.0 的已知限制，不隐藏。
+- NSH 0.9.0 的 `ResizableGroupWidth` context 在首个值后冻结，shell 用自己
+  `onLayout` 测到的宽度（`groupWidthPx` prop）计算 50%/65% 与 room；容器用
+  `windowSize()`（它横跨整个视口）。
+- 拖拽结束用非消费式闩锁（`handleDragJustEnded`）+ 自身宽度变化判断：组内被
+  固定栏也会收到同一次报告，消费式闩锁会让先到的固定栏吞掉它，造成宽度不落库。
+- 命中尺寸是精度控件的例外（WCAG 2.5.5）：NSH 原生带 9pt（触屏更宽），握把
+  本体 8px + 两侧各 8px `hitSlop` = 24px。合计仍不到 44px；可访问路径是聚焦
+  握把后的键盘操作。
+- 持久化能力中性：不过 `can()`、不读服务端；断点 trip 引起的 group squeeze
+  绝不写回。右栏宽度在 mount 自动折叠策略判断前先恢复（否则 trip 回来后策略
+  读 45% 默认值，把右栏与会话列表一起关掉）。
+- 会话列（`main`）不是拖拽目标；会话组件树原样传入。容器放在 `BooksChrome`
+  外层，不进入会话视口。
+- 视口 trip：跨 1280 会挂载/卸载账簿容器；分割条计数与栏宽必须回到原值
+  （trip 前 3 条 → 1023 时 1 条 → 回 1280 仍 3 条）。高度断言覆盖三对：右栏对
+  `workspace-shell`、会话列表对 `workspace-shell`、章节栏对 `books-shell`。
+- 通用容器（gallery）的组件级 trip 受 NSH 0.9.0 残留分割条影响（1440→1023
+  探针 6 → 4）；本 PR 只保证并断言集成应用路径（容器在 1280 门槛重新挂载，
+  evidence 的 3→1→3）。组件级 trip 不在保证范围。
+- shell 的自动折叠策略（参考值：会话 <480 关右栏、<360 收会话列表）仍在
+  resize idle 与 mount 时运行。1280 下右栏 45% 默认值让会话只剩 323px，下一次
+  idle 会关右栏；evidence 的 trip 先把右栏降到 240px 下限。改参考阈值是产品
+  决策，不在 #147 内（已在 PR 中披露）。
+- 证据：`scripts/pane-resize-evidence.mjs` 在 1280/1025/1024/768/390 拍 before/
+  after；断言 overflow、每个箱体在视口内、shell 列和、三栏全高（含章节栏对
+  `books-shell`）、分割条计数、每个动作后的 aria-valuenow、握把中心可点、
+  章节栏/会话列表/右栏三者的中心双击复位、会话列表的拖拽+持久化+刷新恢复、
+  同页 trip 回归；报告记录真实 head SHA 并内嵌长会话 TUI 守门结果
+  （`openspec/changes/keel-pane-resize/evidence/index.html`）。

@@ -464,6 +464,38 @@ export const column = {
 } as const;
 
 /**
+ * The three resizable columns of the app shell (change keel-pane-resize, issue
+ * #147): the left navigation (the chapter rail), the secondary navigation (the
+ * session list) and the right extension rail. The default is the width a
+ * column opens at (and returns to on a double-click); `min`/`max` are its
+ * clamps. The layout block `ResizablePane` reads these roles — no page writes
+ * a pane width.
+ */
+export const paneWidth = {
+  /** 208px default · 168px floor · 320px ceiling — the left navigation. */
+  leftNav: { default: 208, min: 168, max: 320 },
+  /** 264px default/floor · 400px ceiling — the secondary navigation. */
+  secondaryNav: { default: 264, min: 264, max: 400 },
+  /** 240px floor · 560px ceiling — the right extension rail (its default is a
+   * share of the shell, `paneMaxRatio.extensionRailDefault`). */
+  extensionRail: { min: 240, max: 560 },
+} as const;
+
+/**
+ * The share ceilings of the resizable columns (the reference app's maxima) and
+ * the extension rail's opening share. Ratios, not pixels: they follow the
+ * shell's measured width.
+ */
+export const paneMaxRatio = {
+  /** The secondary navigation never takes more than half the shell. */
+  secondaryNav: 0.5,
+  /** The extension rail never takes more than 65% of the shell. */
+  extensionRail: 0.65,
+  /** The extension rail opens at 45% of the shell (zcode's `SidePane`). */
+  extensionRailDefault: 0.45,
+} as const;
+
+/**
  * Named box measurements the chrome itself draws (not controls: those read
  * `iconSize`, `typeScale` or `controlHeight`). The role names the thing, so a
  * page never carries a bare `48`.

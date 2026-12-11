@@ -6,9 +6,9 @@
 // is the kit's door, not a gallery bug: land the component, re-run the gate.
 // Every other export the kit has is only listed (kitUnlisted), not imported:
 // a module no manifest entry needs cannot break the gallery's build.
-// kit:      web/src/ui/kit
+// kit:      src/ui/kit
 // barrel:   ../src/ui/kit/index (public exit)
-// exported: 203 (imported 79, unlisted 124)
+// exported: 251 (imported 80, unlisted 171)
 // composite sub-components: 36
 // defined in more than one module (the shortest path wins, others listed):
 //   Accordion: also in ../src/ui/kit/components/accordion
@@ -78,32 +78,33 @@ import { PaginationPrevious as kit49 } from "../src/ui/kit/index";
 import { Popover as kit50 } from "../src/ui/kit/index";
 import { Progress as kit51 } from "../src/ui/kit/index";
 import { RadioGroup as kit52 } from "../src/ui/kit/index";
-import { ResizablePanel as kit53 } from "../src/ui/kit/layout/resizable"; // direct (not re-exported by the barrel)
-import { ResizablePanelGroup as kit54 } from "../src/ui/kit/layout/resizable"; // direct (not re-exported by the barrel)
-import { ScrollArea as kit55 } from "../src/ui/kit/index";
-import { Segmented as kit56 } from "../src/ui/kit/index";
-import { Select as kit57 } from "../src/ui/kit/index";
-import { Separator as kit58 } from "../src/ui/kit/index";
-import { SettingsShell as kit59 } from "../src/ui/kit/layout/settings-shell"; // direct (not re-exported by the barrel)
-import { Sheet as kit60 } from "../src/ui/kit/index";
-import { Sidebar as kit61 } from "../src/ui/kit/layout/sidebar"; // direct (not re-exported by the barrel)
-import { SidePane as kit62 } from "../src/ui/kit/layout/workspace-shell"; // direct (not re-exported by the barrel)
-import { Skeleton as kit63 } from "../src/ui/kit/index";
-import { Spinner as kit64 } from "../src/ui/kit/index";
-import { Switch as kit65 } from "../src/ui/kit/index";
-import { Tab as kit66 } from "../src/ui/kit/index";
-import { Table as kit67 } from "../src/ui/kit/index";
-import { TableBody as kit68 } from "../src/ui/kit/components/table"; // direct (not re-exported by the barrel)
-import { TableBodyRow as kit69 } from "../src/ui/kit/index";
-import { TableHeaderRow as kit70 } from "../src/ui/kit/index";
-import { Tabs as kit71 } from "../src/ui/kit/index";
-import { TabsContent as kit72 } from "../src/ui/kit/index";
-import { Td as kit73 } from "../src/ui/kit/index";
-import { Textarea as kit74 } from "../src/ui/kit/index";
-import { Th as kit75 } from "../src/ui/kit/index";
-import { Toast as kit76 } from "../src/ui/kit/index";
-import { Tooltip as kit77 } from "../src/ui/kit/index";
-import { WorkspaceShell as kit78 } from "../src/ui/kit/layout/workspace-shell"; // direct (not re-exported by the barrel)
+import { ResizablePane as kit53 } from "../src/ui/kit/layout/resizable-pane"; // direct (not re-exported by the barrel)
+import { ResizablePanel as kit54 } from "../src/ui/kit/layout/resizable"; // direct (not re-exported by the barrel)
+import { ResizablePanelGroup as kit55 } from "../src/ui/kit/layout/resizable"; // direct (not re-exported by the barrel)
+import { ScrollArea as kit56 } from "../src/ui/kit/index";
+import { Segmented as kit57 } from "../src/ui/kit/index";
+import { Select as kit58 } from "../src/ui/kit/index";
+import { Separator as kit59 } from "../src/ui/kit/index";
+import { SettingsShell as kit60 } from "../src/ui/kit/layout/settings-shell"; // direct (not re-exported by the barrel)
+import { Sheet as kit61 } from "../src/ui/kit/index";
+import { Sidebar as kit62 } from "../src/ui/kit/layout/sidebar"; // direct (not re-exported by the barrel)
+import { SidePane as kit63 } from "../src/ui/kit/layout/workspace-shell"; // direct (not re-exported by the barrel)
+import { Skeleton as kit64 } from "../src/ui/kit/index";
+import { Spinner as kit65 } from "../src/ui/kit/index";
+import { Switch as kit66 } from "../src/ui/kit/index";
+import { Tab as kit67 } from "../src/ui/kit/index";
+import { Table as kit68 } from "../src/ui/kit/index";
+import { TableBody as kit69 } from "../src/ui/kit/components/table"; // direct (not re-exported by the barrel)
+import { TableBodyRow as kit70 } from "../src/ui/kit/index";
+import { TableHeaderRow as kit71 } from "../src/ui/kit/index";
+import { Tabs as kit72 } from "../src/ui/kit/index";
+import { TabsContent as kit73 } from "../src/ui/kit/index";
+import { Td as kit74 } from "../src/ui/kit/index";
+import { Textarea as kit75 } from "../src/ui/kit/index";
+import { Th as kit76 } from "../src/ui/kit/index";
+import { Toast as kit77 } from "../src/ui/kit/index";
+import { Tooltip as kit78 } from "../src/ui/kit/index";
+import { WorkspaceShell as kit79 } from "../src/ui/kit/layout/workspace-shell"; // direct (not re-exported by the barrel)
 
 /** name -> the export, for the gallery's dynamic render. */
 export const kitComponents: Record<string, unknown> = {
@@ -160,32 +161,33 @@ export const kitComponents: Record<string, unknown> = {
   "Popover": kit50,
   "Progress": kit51,
   "RadioGroup": kit52,
-  "ResizablePanel": kit53,
-  "ResizablePanelGroup": kit54,
-  "ScrollArea": kit55,
-  "Segmented": kit56,
-  "Select": kit57,
-  "Separator": kit58,
-  "SettingsShell": kit59,
-  "Sheet": kit60,
-  "Sidebar": kit61,
-  "SidePane": kit62,
-  "Skeleton": kit63,
-  "Spinner": kit64,
-  "Switch": kit65,
-  "Tab": kit66,
-  "Table": kit67,
-  "TableBody": kit68,
-  "TableBodyRow": kit69,
-  "TableHeaderRow": kit70,
-  "Tabs": kit71,
-  "TabsContent": kit72,
-  "Td": kit73,
-  "Textarea": kit74,
-  "Th": kit75,
-  "Toast": kit76,
-  "Tooltip": kit77,
-  "WorkspaceShell": kit78,
+  "ResizablePane": kit53,
+  "ResizablePanel": kit54,
+  "ResizablePanelGroup": kit55,
+  "ScrollArea": kit56,
+  "Segmented": kit57,
+  "Select": kit58,
+  "Separator": kit59,
+  "SettingsShell": kit60,
+  "Sheet": kit61,
+  "Sidebar": kit62,
+  "SidePane": kit63,
+  "Skeleton": kit64,
+  "Spinner": kit65,
+  "Switch": kit66,
+  "Tab": kit67,
+  "Table": kit68,
+  "TableBody": kit69,
+  "TableBodyRow": kit70,
+  "TableHeaderRow": kit71,
+  "Tabs": kit72,
+  "TabsContent": kit73,
+  "Td": kit74,
+  "Textarea": kit75,
+  "Th": kit76,
+  "Toast": kit77,
+  "Tooltip": kit78,
+  "WorkspaceShell": kit79,
 };
 
 /** name -> the module it came from (shown in the gallery's source line). */
@@ -243,6 +245,7 @@ export const kitComponentSources: Record<string, string> = {
   "Popover": "../src/ui/kit/index",
   "Progress": "../src/ui/kit/index",
   "RadioGroup": "../src/ui/kit/index",
+  "ResizablePane": "../src/ui/kit/layout/resizable-pane",
   "ResizablePanel": "../src/ui/kit/layout/resizable",
   "ResizablePanelGroup": "../src/ui/kit/layout/resizable",
   "ScrollArea": "../src/ui/kit/index",
@@ -326,6 +329,7 @@ export const kitComponentVia: Record<string, string> = {
   "Popover": "barrel",
   "Progress": "barrel",
   "RadioGroup": "barrel",
+  "ResizablePane": "direct",
   "ResizablePanel": "direct",
   "ResizablePanelGroup": "direct",
   "ScrollArea": "barrel",
@@ -368,9 +372,13 @@ export const kitDetected: string[] = [
   "AlertDialog",
   "AlertTitle",
   "alpha",
+  "assertCellWidth",
+  "assertTemplateFitsRow",
   "autoCollapseDecision",
   "Avatar",
   "Badge",
+  "bandHeight",
+  "box",
   "Breadcrumb",
   "BreadcrumbEllipsis",
   "BreadcrumbItem",
@@ -387,10 +395,12 @@ export const kitDetected: string[] = [
   "CardHeader",
   "Checkbox",
   "clampMaxSize",
+  "clampPaneWidth",
   "clampWorkspaceSidebarWidth",
   "Collapsible",
   "CollapsibleTrigger",
   "color",
+  "column",
   "Combobox",
   "Command",
   "COMPOSER_BACK_TO_BOTTOM_GAP_PX",
@@ -426,6 +436,8 @@ export const kitDetected: string[] = [
   "conversationColumnMaxWidthPx",
   "conversationColumnOffsetPx",
   "ConversationStatusRail",
+  "corners",
+  "defaultPaneWidth",
   "Dialog",
   "disabledOpacity",
   "DropdownMenu",
@@ -441,6 +453,7 @@ export const kitDetected: string[] = [
   "FieldGroup",
   "fieldShell",
   "focusRing",
+  "focusRingInset",
   "font",
   "GLASS_BLUR",
   "GLASS_BLUR_CONTROL",
@@ -459,6 +472,7 @@ export const kitDetected: string[] = [
   "glassTabsActive",
   "glassTabsTray",
   "hairline",
+  "handleDragJustEnded",
   "IconButton",
   "iconSize",
   "initialsOf",
@@ -473,10 +487,12 @@ export const kitDetected: string[] = [
   "Kbd",
   "KbdCap",
   "Label",
-  "LEGACY_WORKSPACE_SHELL_LAYOUT_STORAGE_KEY",
   "lineHeight",
   "menuRow",
   "motion",
+  "offset",
+  "overlay",
+  "overlayHeight",
   "Pagination",
   "PaginationContent",
   "PaginationEllipsis",
@@ -484,21 +500,44 @@ export const kitDetected: string[] = [
   "PaginationLink",
   "PaginationNext",
   "PaginationPrevious",
+  "PANE_BREAKPOINT_DESKTOP_PX",
+  "PANE_BREAKPOINT_PHONE_PX",
+  "PANE_BREAKPOINT_TABLET_PX",
+  "PANE_BREAKPOINT_WIDE_PX",
+  "PANE_HANDLE_LABELS",
+  "PANE_SEPARATOR_LAYOUT_PX",
+  "PANE_WIDTH_STORAGE_KEYS",
+  "paneCollapseBelowPx",
+  "paneFloor",
+  "paneMaxRatio",
+  "paneRange",
+  "paneStep",
+  "paneTokenMax",
+  "paneVisible",
+  "paneWidth",
   "Popover",
   "popupSurface",
   "Progress",
   "RadioGroup",
   "radius",
-  "readLegacySidebarWidthRatio",
   "ResizableFocusedHandle",
   "ResizableGroupWidth",
+  "ResizablePane",
   "ResizablePanel",
   "ResizablePanelGroup",
   "RESIZE_HANDLE_BAND_PX",
+  "RESIZE_HANDLE_GRIP_HIT_SLOP_PX",
+  "RESIZE_HANDLE_GRIP_INSET_PX",
+  "RESIZE_HANDLE_GRIP_PX",
   "RESIZE_HANDLE_INDICATOR_PX",
+  "RESIZE_HANDLE_KEYBOARD_COARSE_STEP_PX",
+  "RESIZE_HANDLE_KEYBOARD_FINE_STEP_PX",
   "RESIZE_HANDLE_KEYBOARD_STEP_PX",
   "ResizeHandleKeyBindings",
+  "resizeHandleStepPx",
+  "ResizePaneGrip",
   "row",
+  "rowHeight",
   "ScrollArea",
   "Segmented",
   "Select",
@@ -521,6 +560,8 @@ export const kitDetected: string[] = [
   "Skeleton",
   "space",
   "Spinner",
+  "step",
+  "stepPaneWidth",
   "Switch",
   "Tab",
   "Table",
@@ -528,11 +569,15 @@ export const kitDetected: string[] = [
   "TableBodyRow",
   "TableCaption",
   "TableCell",
+  "tableCellCount",
+  "tableCellLayout",
   "TableFooter",
   "TableHead",
   "TableHeader",
   "TableHeaderRow",
   "TableRow",
+  "tableRowLayout",
+  "tableTrackCount",
   "Tabs",
   "TabsContent",
   "Td",
@@ -540,9 +585,17 @@ export const kitDetected: string[] = [
   "Th",
   "Toast",
   "ToastViewport",
+  "tokenPaneWidth",
   "Tooltip",
   "TooltipText",
+  "touchFloor",
+  "touchHeightProp",
+  "touchStyle",
+  "touchTarget",
+  "touchTargetStyle",
+  "tracking",
   "typeScale",
+  "useMotion",
   "weight",
   "withoutUndefined",
   "WORKSPACE_SHELL_DRAWER_MAX_WIDTH_PX",
@@ -555,7 +608,6 @@ export const kitDetected: string[] = [
   "WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX",
   "WORKSPACE_SIDEBAR_MAX_RATIO",
   "WORKSPACE_SIDEBAR_MIN_WIDTH_PX",
-  "WORKSPACE_SIDEBAR_WIDTH_STORAGE_KEY",
   "workspacePanelRadiusPx",
   "workspaceResizeHandleInsetPx",
   "WorkspaceShell",
@@ -569,13 +621,19 @@ export const kitUnlisted: string[] = [
   "AccordionPanel",
   "AccordionTrigger",
   "alpha",
+  "assertCellWidth",
+  "assertTemplateFitsRow",
   "autoCollapseDecision",
+  "bandHeight",
+  "box",
   "BreadcrumbEllipsis",
   "buttonFace",
   "ButtonGroup",
   "clampMaxSize",
+  "clampPaneWidth",
   "clampWorkspaceSidebarWidth",
   "color",
+  "column",
   "COMPOSER_BACK_TO_BOTTOM_GAP_PX",
   "COMPOSER_BACK_TO_BOTTOM_SIZE_PX",
   "COMPOSER_DOCK_INSET_PX",
@@ -604,10 +662,13 @@ export const kitUnlisted: string[] = [
   "conversationColumnInsetPx",
   "conversationColumnMaxWidthPx",
   "conversationColumnOffsetPx",
+  "corners",
+  "defaultPaneWidth",
   "disabledOpacity",
   "FieldGroup",
   "fieldShell",
   "focusRing",
+  "focusRingInset",
   "font",
   "GLASS_BLUR",
   "GLASS_BLUR_CONTROL",
@@ -626,6 +687,7 @@ export const kitUnlisted: string[] = [
   "glassTabsActive",
   "glassTabsTray",
   "hairline",
+  "handleDragJustEnded",
   "IconButton",
   "iconSize",
   "initialsOf",
@@ -637,20 +699,44 @@ export const kitUnlisted: string[] = [
   "InputGroupTextarea",
   "invalidRing",
   "KbdCap",
-  "LEGACY_WORKSPACE_SHELL_LAYOUT_STORAGE_KEY",
   "lineHeight",
   "menuRow",
   "motion",
+  "offset",
+  "overlay",
+  "overlayHeight",
+  "PANE_BREAKPOINT_DESKTOP_PX",
+  "PANE_BREAKPOINT_PHONE_PX",
+  "PANE_BREAKPOINT_TABLET_PX",
+  "PANE_BREAKPOINT_WIDE_PX",
+  "PANE_HANDLE_LABELS",
+  "PANE_SEPARATOR_LAYOUT_PX",
+  "PANE_WIDTH_STORAGE_KEYS",
+  "paneCollapseBelowPx",
+  "paneFloor",
+  "paneMaxRatio",
+  "paneRange",
+  "paneStep",
+  "paneTokenMax",
+  "paneVisible",
+  "paneWidth",
   "popupSurface",
   "radius",
-  "readLegacySidebarWidthRatio",
   "ResizableFocusedHandle",
   "ResizableGroupWidth",
   "RESIZE_HANDLE_BAND_PX",
+  "RESIZE_HANDLE_GRIP_HIT_SLOP_PX",
+  "RESIZE_HANDLE_GRIP_INSET_PX",
+  "RESIZE_HANDLE_GRIP_PX",
   "RESIZE_HANDLE_INDICATOR_PX",
+  "RESIZE_HANDLE_KEYBOARD_COARSE_STEP_PX",
+  "RESIZE_HANDLE_KEYBOARD_FINE_STEP_PX",
   "RESIZE_HANDLE_KEYBOARD_STEP_PX",
   "ResizeHandleKeyBindings",
+  "resizeHandleStepPx",
+  "ResizePaneGrip",
   "row",
+  "rowHeight",
   "SETTINGS_BREADCRUMB_HEIGHT_PX",
   "SETTINGS_CONTENT_MAX_WIDTH_PX",
   "SETTINGS_RAIL_WIDE_MIN_WINDOW_PX",
@@ -663,15 +749,29 @@ export const kitUnlisted: string[] = [
   "SIDEBAR_HANDLE_INDEX",
   "SidebarCollapseStrip",
   "space",
+  "step",
+  "stepPaneWidth",
   "TableCaption",
   "TableCell",
+  "tableCellCount",
+  "tableCellLayout",
   "TableFooter",
   "TableHead",
   "TableHeader",
   "TableRow",
+  "tableRowLayout",
+  "tableTrackCount",
   "ToastViewport",
+  "tokenPaneWidth",
   "TooltipText",
+  "touchFloor",
+  "touchHeightProp",
+  "touchStyle",
+  "touchTarget",
+  "touchTargetStyle",
+  "tracking",
   "typeScale",
+  "useMotion",
   "weight",
   "withoutUndefined",
   "WORKSPACE_SHELL_DRAWER_MAX_WIDTH_PX",
@@ -684,7 +784,6 @@ export const kitUnlisted: string[] = [
   "WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX",
   "WORKSPACE_SIDEBAR_MAX_RATIO",
   "WORKSPACE_SIDEBAR_MIN_WIDTH_PX",
-  "WORKSPACE_SIDEBAR_WIDTH_STORAGE_KEY",
   "workspacePanelRadiusPx",
   "workspaceResizeHandleInsetPx",
   "workspaceSidebarCollapsedWidthPx",

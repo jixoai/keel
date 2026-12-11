@@ -76,11 +76,8 @@ import {
   type ToastTone,
   typeScale,
   weight,
-  WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX,
+  PANE_BREAKPOINT_DESKTOP_PX,
   WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX,
-  WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX,
-  SIDE_PANE_EXPANDED_RATIO,
-  SIDE_PANE_MIN_WIDTH_PX,
   WorkspaceShell,
 } from "./src/ui/kit";
 import { conversationState, runStateLabel, runStateTone, type RunTone } from "./src/ui/run-state";
@@ -220,18 +217,13 @@ const SIDE_PANE_STORAGE_KEY = "keel:workspace-shell:side-pane-open";
  * kit's column geometry is keyed on (1280 − 264 = 1016 → the 896/48 band). */
 const sidePaneOpen = signal(false);
 
-/** Can the shell hold three columns? The header's toggle appears only when the
- * sidebar, a conversation at the kit's own floor and the 45% pane fit at
- * once — below that the pane would squeeze the conversation past its minimum
- * and the header's own controls would clip (768px with the pane open is the
- * case that showed it). The shell's resize policy closes the pane on the way
- * down; this gates the way in. */
-const sidePaneFits = () => {
-  if (singleColumn()) return false;
-  const width = windowSize().width;
-  const pane = Math.max(SIDE_PANE_MIN_WIDTH_PX, Math.round(width * SIDE_PANE_EXPANDED_RATIO));
-  return width - WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX - pane >= WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX;
-};
+/** Can the shell hold the right extension rail? The named 1024 breakpoint is
+ * the gate (issue #147): at ≤1024 the rail is not a column, so the header's
+ * toggle is not either. From 1025 the chapter rail is the compact 60px form
+ * (the wide labelled rail starts at 1280), so the four floors fit and the
+ * rail's own room keeps the conversation at its 320px. The shell's
+ * auto-collapse policy still closes the rail on the way down. */
+const sidePaneFits = () => !singleColumn() && windowSize().width > PANE_BREAKPOINT_DESKTOP_PX;
 
 /** The pane's effective state: the reader's choice, only while it fits. */
 const paneOpen = () => sidePaneOpen() && sidePaneFits();
@@ -434,10 +426,16 @@ const keelChatNavigate = (intent: ChatViewNavigationIntent) => {
   }
 };
 
-/** The workspace: the kit's shell with its three slots filled. On a single
- * column the sidebar slot stays empty on purpose — a drawer only the shell can
- * close would fight the app's own two screens — and the main column shows the
- * list or the conversation by `screen`. */
+/** The workspace: the kit's shell with its slots filled. The chapter rail is
+ * the `ResizablePane` column around the shell (`BooksChrome`); inside it the
+ * shell owns the secondary navigation and the extension rail, with the same
+ * grips, keyboard, reset and persistence (issue #147). The shell stays the
+ * shell: NSH 0.9.0 lays a generic group directly above the conversation
+ * viewport an order of magnitude slower, so the container never wraps the
+ * conversation itself. On a single column the sidebar slot stays empty on
+ * purpose — a drawer only the shell can close would fight the app's own two
+ * screens — and the main column shows the list or the conversation by
+ * `screen`. */
 function Workspace() {
   return (
     <WorkspaceShell
