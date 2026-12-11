@@ -8,7 +8,7 @@
 
 ## Self-tests (negative controls)
 kit-size-vocabulary: current (88 members)
-kit-size-lint: self-test PASS — debt-copy, JSX-prop, multiline, arithmetic/encoded, numeric separators, Skeleton-range, //-comment-curve, sibling-array-curve, vocabulary completeness, escaped-name prose controls (comment/string/JSX text/attribute pass), and the per-rule adversarial matrix (multiline/encoded/separator/computed/logical/escaped variants) all behave
+kit-size-lint: self-test PASS — debt-copy, JSX-prop, multiline, arithmetic/encoded, numeric separators, Skeleton-range, //-comment-curve, sibling-array-curve, vocabulary completeness, escaped-name prose controls (comment/string/JSX text/attribute/template pass, braces and commas included), and the per-rule adversarial matrix (multiline/encoded/separator/computed/logical/escaped variants) all behave
 kit-imports: self-test PASS — the violating fixture exits 1 with 6 violation(s) (legacy-primitives, layout-primitive, shell-magic-width, raw-color), the clean fixture exits 0
 ui-hygiene: self-test PASS — invalid/empty reports cannot compare; a valid pair passes
 

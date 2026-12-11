@@ -546,8 +546,19 @@ function decodeEscape(whole, four, braced) {
  * own quote/bracket and whitespace) is `{` or `,`, and the `{` that opens the
  * key list must be an object rather than a JSX child expression. JSX `{...}`
  * follows `>` (`<Text>{"x"}</Text>`), so text or a string there is prose. */
-function isPropertyKey(source, offset) {
+function isPropertyKey(source, offset, token) {
+  // `source` is the masked text (comments and string contents blanked; a quoted
+  // key's delimiters and its colon survive, its content does not).
+  //
+  // A token that begins inside a comment or a string is blanked at its own
+  // offset: the mask holds a space where the token's first structural
+  // character (its bracket, quote or name) should be. That is prose whatever
+  // the braces around it look like. Everywhere a key can live, that first
+  // character is real code and survives the mask.
+  if (token !== undefined && source[offset] !== token[0]) return false;
   let before = offset - 1;
+  // The token's own opening `[`/quote is not structure: skip it.
+  if (before >= 0 && (source[before] === "[" || source[before] === '"' || source[before] === "'" || source[before] === "`")) before--;
   while (before >= 0 && /[\s"'`[]/.test(source[before])) before--;
   if (before < 0) return false;
   if (source[before] !== "{" && source[before] !== ",") return false;
@@ -591,7 +602,7 @@ function unescapeIdentifiers(source) {
   for (const match of source.matchAll(KEY_TOKEN)) {
     const token = match[0];
     const at = match.index;
-    if (!token.includes("\\u") || !isPropertyKey(masked, at)) continue;
+    if (!token.includes("\\u") || !isPropertyKey(masked, at, token)) continue;
     const decoded = token.replace(ESCAPED_NAME, (seq, four, braced) => decodeEscape(seq, four, braced));
     if (new RegExp(`^${NAME_CHARS}$`).test(decoded)) {
       out += source.slice(cursor, at) + decoded;
@@ -639,6 +650,11 @@ function scanFile(file, display) {
   const violations = [];
   const source = fs.readFileSync(file, "utf8");
   const { lines, text } = tokenize(source);
+  // A mask at the *raw* offsets: comments and string contents blanked, nothing
+  // decoded or folded, so a match index from `source` points at the same
+  // character here. (`text` is normalised and may be shorter, which is why the
+  // key test cannot use it.)
+  const masked = stripCommentsAndStrings(source);
   const placeholders = placeholderTags(text);
 
   // An exemption comment without a reason is its own violation.
@@ -669,7 +685,10 @@ function scanFile(file, display) {
     for (const match of source.matchAll(form)) {
       const token = match[0];
       if (!token.includes("\\u")) continue;
-      if (!isPropertyKey(source, match.index)) continue;
+      // Key position is judged on the *masked* text at the same offset: braces
+      // and commas inside a comment or a string are prose, not structure, and
+      // must not make the token look like a key.
+      if (!isPropertyKey(masked, match.index, token)) continue;
       if (exempt("escaped-name", match.index)) continue;
       violations.push({
         file: display,
@@ -1007,6 +1026,14 @@ function runSelfTest() {
     ["string value", `export const A = <Text>{"${"\\"}u0068eight: 760"}</Text>;`],
     ["jsx text", `export const A = <Text>note ${"\\"}u0068eight: 760</Text>;`],
     ["attribute label", `export const A = <View accessibilityLabel="${"\\"}u0068eight: 760" />;`],
+    ["comment with braces", `// e.g. { ${"\\"}u0068eight: 760 }\nexport const A = 1;`],
+    ["block comment with a comma", `/* a, { ${"\\"}u0068eight: 760 } */\nexport const A = 1;`],
+    ["string value with braces", `export const A = <Text>{"{ ${"\\"}u0068eight: 760 }"}</Text>;`],
+    ["label with braces", `export const A = <View accessibilityLabel="{ ${"\\"}u0068eight: 760 }" />;`],
+    ["javascript string in JSX", `export const A = <Text>{'{ ${"\\"}u0068eight: 760 }'}</Text>;`],
+    ["template literal in JSX", `export const A = <Text>{\`note { ${"\\"}u0068eight: 760 }\`}</Text>;`],
+    ["template literal label", `export const A = <View accessibilityLabel={\`{ ${"\\"}u0068eight: 760 }\`} />;`],
+    ["template literal value", `export const A = { label: \`x { ${"\\"}u0068eight: 760 }\` };`],
   ];
   const proseProblems = [];
   for (const [label, fixture] of PROSE) {
@@ -1092,7 +1119,7 @@ function runSelfTest() {
   }
 
   fs.rmSync(dir, { recursive: true, force: true });
-  console.log("kit-size-lint: self-test PASS — debt-copy, JSX-prop, multiline, arithmetic/encoded, numeric separators, Skeleton-range, //-comment-curve, sibling-array-curve, vocabulary completeness, escaped-name prose controls (comment/string/JSX text/attribute pass), and the per-rule adversarial matrix (multiline/encoded/separator/computed/logical/escaped variants) all behave");
+  console.log("kit-size-lint: self-test PASS — debt-copy, JSX-prop, multiline, arithmetic/encoded, numeric separators, Skeleton-range, //-comment-curve, sibling-array-curve, vocabulary completeness, escaped-name prose controls (comment/string/JSX text/attribute/template pass, braces and commas included), and the per-rule adversarial matrix (multiline/encoded/separator/computed/logical/escaped variants) all behave");
   return 0;
 }
 
