@@ -30,7 +30,10 @@ written as `\uXXXX`/`\u{…}` are decoded first (so a leading escape such as
 `\u0068eight:` or one inside a quoted/computed key reads as a plain name),
 then computed keys (`["height"]:`) and quoted keys (`"height":`) fold to the
 plain property. A property name that still carries an escape in key position
-MUST fail `escaped-name`: an escape hides the real property from review.
+MUST fail `escaped-name`: an escape hides the real property from review. Key
+position is decided on the masked text at the raw offsets (comment and string
+contents blanked, nothing decoded or folded): a brace or comma inside a comment,
+a string or a template literal is prose, so the same spelling there passes.
 
 The values a page uses MUST be reads: `space.*`, `typeScale.*`, `radius.*`,
 `iconSize.*`, `rowHeight.*`, `bandHeight.*`, `column.*`, `box.*`, `overlay.*`,

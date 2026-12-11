@@ -31,6 +31,9 @@
       lives in `keel-ui-icons`.
 - [x] 1.9 Property-name spellings: identifiers are unescaped first
       (`\uXXXX` / `\u{…}`), then computed/quoted/bare names fold to `name:`;
-      an escaped name in key position fails `escaped-name`. The adversarial
-      matrix is 29 rows (every rule × multiline, encoded, separator,
-      computed, quoted, escaped, logical).
+      an escaped name in key position fails `escaped-name`. Key position is
+      judged on the raw-offset mask (comments/string contents blanked, offsets
+      unchanged), so a brace or comma inside prose cannot make a word look like
+      a key; prose controls cover comment, string, JSX text, attribute and
+      template forms. The adversarial matrix is 29 rows (every rule × multiline,
+      encoded, separator, computed, quoted, escaped, logical).
