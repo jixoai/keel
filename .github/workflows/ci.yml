@@ -1,7 +1,11 @@
 name: CI
 
 on:
+  # PR branches run once via `pull_request`; a bare `push` also ran every PR
+  # branch commit, so one revision queued the full suite twice (#212). Pushes to
+  # main still run; tag builds stay release.yml-only (`v*` tags).
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
   schedule:
