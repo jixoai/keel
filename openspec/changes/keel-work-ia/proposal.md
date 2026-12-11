@@ -15,14 +15,14 @@ Owner 反馈（#195）：现「工作区」只有一条会话列表，「顶部�
 ### 2. 三种分类视图
 
 - **Bots**：一级 Bot（头像/名字/头衔），按 Owner 最近主动发起对话时间排序；二级为该 Bot 的 Session（标题、最后内容、时间、Project chips；按 `updated_at`）。Project chip 点击跳到 Projects tab、定位并展开对应 Project，标出该 Session 在 Project 中的位置。
-- **Projects**：一级 Project（Logo 可自定义/生成）；二级 Bot（头像/名字/头衔 + 该 Bot 在该项目下 `create_time` 最新的 Session 内容）；「查看更多会话」三级列表。
+- **Projects**：一级 Project（Logo 可自定义/生成）；二级 Bot（头像/名字/头衔 + 该 Bot 在该项目下 `create_time` 最新的 Session 内容）；「查看其余 N 条会话」三级列表。
 - **Sessions**：纯 SessionList（Bot 头像、标题、最后内容/时间、Project chips；按 `updated_at`）。
 - Project chips 需要 Session ↔ Project 多对多；Session 与 Bot 仍严格 1-1（`sessions.bot_id` 不变）。
 
 ### 3. Pin（置顶）
 
 - Pin 区在三个 tab 都出现，与 SessionList 同构。
-- 在 Sessions tab，Pin 后该条从下方普通列表消失，并用共享元素动画移入 Pin 区；在 Bots/Projects tab 正常显示、不受影响。
+- 在 Sessions tab，Pin 后该条从下方普通列表消失并进入 Pin 区；默认动效为 `LayoutAnimation.configureNext` + fade 回退，共享元素仅在能力探测通过后作为增强。在 Bots/Projects tab 正常显示、不受影响。
 - Pin 归属与排序口径见 #195 的待决项（推荐账号级、`pinned_at` 倒序）。
 
 ### 4. Project 数据与工作目录
@@ -33,7 +33,7 @@ Owner 反馈（#195）：现「工作区」只有一条会话列表，「顶部�
 ### 5. 数据面与实时
 
 - 会话列表投影补齐：`last_user_message_at`（Bots 排序）、`latest_session_created_at`（Projects 二级排序）、Bot 摘要（名字/头衔/头像）、Project chips。
-- 工作区级列表流（或等价机制）支持实时重排；列表重排使用 NSH 列表动画或 nsh-0.9 共享元素，先做能力勘察。
+- 工作区级列表流（或等价机制）支持实时重排；列表重排使用 NSH `LayoutAnimation.configureNext`；共享元素先做能力勘察，仅作为确认后的增强。
 - 权限键：`project.read` / `project.manage` / `session.pin`（名称待定）；Project 文件夹走 sandbox 权限。
 
 ## 待 Owner 拍板（#195 评论，2026-12-11）

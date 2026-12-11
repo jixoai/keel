@@ -9,20 +9,43 @@
     "html"
   ],
   "createdAt": "2026-12-11T10:00:00.000Z",
-  "updatedAt": "2026-12-11T10:00:00.000Z",
+  "updatedAt": "2026-12-11T16:20:00.000Z",
   "metadata": {
     "inferred": false,
     "change": "keel-work-ia",
     "issue": 195,
     "designSample": true,
+    "watermark": "设计样例 · 非生产数据",
     "screenshots": [
       "shots/1440-bots.png",
+      "shots/1440-projects-tree.png",
       "shots/1440-projects-create.png",
+      "shots/1440-create-empty-name.png",
+      "shots/1440-create-upload-error.png",
+      "shots/1440-create-folder-error.png",
+      "shots/1440-create-loading.png",
+      "shots/1440-create-failure.png",
+      "shots/1440-project-folders.png",
+      "shots/1440-project-boards.png",
       "shots/1440-sessions-pin.png",
+      "shots/1440-project-jump-release.png",
+      "shots/1440-chip-more.png",
+      "shots/1440-live-empty.png",
+      "shots/1440-live-loading.png",
+      "shots/1440-live-error.png",
+      "shots/1440-live-permission.png",
+      "shots/1440-bot-reply.png",
       "shots/768-bots.png",
       "shots/390-bots.png",
       "shots/390-projects.png",
-      "shots/390-sessions.png"
+      "shots/390-sessions.png",
+      "shots/390-project-detail.png",
+      "shots/390-project-create.png",
+      "shots/390-session-menu.png",
+      "shots/1440-menus.png",
+      "shots/1440-states.png",
+      "shots/1440-motion.png",
+      "shots/1440-decision-variants.png"
     ]
   }
 }

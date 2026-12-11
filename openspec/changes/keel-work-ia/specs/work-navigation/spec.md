@@ -25,7 +25,7 @@ Bots 模式 MUST 以 Bot 为一级列表、Session 为二级列表。一级行 M
 
 ### Requirement: Projects mode hierarchy
 
-Projects 模式 MUST 以 Project 为一级列表、Bot 为二级列表、Session 为三级列表。Project 一级 MUST 展示 Logo（上传或生成）。Bot 二级 MUST 展示头像、名字、头衔与该 Bot 在该项目下 `create_time` 最新的 Session 内容；「查看更多会话」MUST 展开三级 Session 列表。
+Projects 模式 MUST 以 Project 为一级列表、Bot 为二级列表、Session 为三级列表。Project 一级 MUST 展示 Logo（上传或生成）。Bot 二级 MUST 展示头像、名字、头衔与该 Bot 在该项目下 `create_time` 最新的 Session 内容；「查看其余 N 条会话」MUST 展开三级 Session 列表（没有更多时为「收起」）。
 
 #### Scenario: latest session chosen by creation time
 - **WHEN** 一个 Bot 在项目下有多条 Session
@@ -41,11 +41,11 @@ Sessions 模式 MUST 只渲染 SessionList；每行 MUST 展示 Bot 头像、标
 
 ### Requirement: Pinned sessions
 
-Pin MUST 按账号归属（同一租户不同账号互不影响）。Pin 区 MUST 在三个模式中都出现，并与 SessionList 同构。在 Sessions 模式中，已 Pin 的 Session MUST 从普通列表移除，并以共享元素动画进入 Pin 区；在 Bots/Projects 模式中 MUST 保持原位显示。
+Pin 管理 MUST 作用于当前操作账号，直到 #195 决策 4（范围与排序）拍板；账号级与 `pinned_at` 倒序是推荐默认，不是本 spec 的硬性冻结。若最终选择租户级或手动排序，Pin 区标签、可见性与排序 UI MUST 按该选择调整。Pin 区 MUST 在三个模式中都出现，并与 SessionList 同构。在 Sessions 模式中，已 Pin 的 Session MUST 从普通列表移除；在 Bots/Projects 模式中 MUST 保持原位显示。Pin/unpin motion MUST 使用 NSH `LayoutAnimation.configureNext` + fade 回退；共享元素 MAY 仅在能力探测确认后作为增强，MUST NOT 被要求。
 
 #### Scenario: pin moves the row only in Sessions
 - **WHEN** 阅读者在 Sessions 模式 Pin 一条 Session
-- **THEN** 该行从普通列表消失并动画进入 Pin 区
+- **THEN** 该行从普通列表消失并进入 Pin 区（默认回退为 LayoutAnimation + fade；共享元素仅在能力探测通过后）
 - **AND** 同一 Session 在 Bots/Projects 模式仍按原层级显示
 
 #### Scenario: unpin restores the row
@@ -62,7 +62,9 @@ Pin MUST 按账号归属（同一租户不同账号互不影响）。Pin 区 MUS
 
 ### Requirement: Project folders and board orthogonality
 
-Project MUST 能关联多个文件夹，并让项目内多个 Bot 共享该工作目录（具体托管/登记语义为 #195 待决项）。Project 与 Board-Channel MUST 正交：Project 可关联 Board（channel 路径），Board 仍可独立存在、拆分与归档；不得把 Project 建模为 Board 的父实体。
+Project MUST 能关联多个文件夹，并让项目内多个 Bot 共享该工作目录（具体托管/登记语义为 #195 待决项）。关联文件夹 MUST 是项目共享挂载的根目录或其子路径；挂载之外的绝对路径 MUST 被拒绝并给出原因。Project 与 Board-Channel MUST 正交：Project 可关联 Board（channel 路径），Board 仍可独立存在、拆分与归档；不得把 Project 建模为 Board 的父实体。
+
+Session ↔ Project 的关联 MUST 始终是显式动作；添加或移除 Project 成员 MUST NOT 自动关联、自动解除或删除 Session。
 
 #### Scenario: board survives project archive
 - **WHEN** 一个关联了 Board 的 Project 被归档
@@ -70,7 +72,7 @@ Project MUST 能关联多个文件夹，并让项目内多个 Bot 共享该工�
 
 ### Requirement: Realtime reordering is animated
 
-模式内列表 MUST 消费实时变更；当新数据改变排序时 MUST 使用 NSH 布局动画（`LayoutAnimation.configureNext`）或经证实的共享元素能力，不得无条件禁止重排。
+模式内列表 MUST 消费实时变更；当新数据改变排序时 MUST 使用 NSH 布局动画（`LayoutAnimation.configureNext`）并配 fade 回退；经证实的共享元素 MAY 作为增强，不得无条件禁止重排。
 
 #### Scenario: reorder on push
 - **WHEN** 一条 Session 的 `updated_at` 因新消息推进
