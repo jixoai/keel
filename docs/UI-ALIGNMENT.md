@@ -195,13 +195,16 @@ node scripts/kit-imports.mjs --self-test && node scripts/kit-imports.mjs --web w
   `overlayHeight`；断点是一个具名常量（`isMobile()`、`MODELS_COMPACT_MAX_WINDOW_PX`），
   不在 JSX 里比较窗口宽度。**没有数值白名单**：`width: 720`、`maxHeight={720}`、
   `maxHeight={isMobile() ? 520 : 600}`、`props.maxWidth ?? 1040`、
-  `Math.max(1040, 200)`、`windowSize().width - 32` 一律失败——数字出现在尺寸值的
-  **任何位置**都算，因为同一个数字既可能是 `overlay.form` 的值，也可能是被复制的债；
-  只有**名字**能区分两者。`0`/`1`（grow/shrink、结构零）、字符串（`"100%"`）与
-  乘法因子（`depth * step.depth`）不是量级，因子本身要有名字。
+  `Math.max(1040, 200)`、`windowSize().width - 32`、`width: 240 * 2`、`+820`、
+  `1e3`、`0x340` 一律失败——扫描读**整份文件**（注释/字符串按位清空，偏移保留），
+  取尺寸属性的**整个值表达式**，表达式里任何数字都算，跨行也算。因为同一个数字
+  既可能是 `overlay.form` 的值，也可能是被复制的债；只有**名字**能区分两者。
+  `0`/`1`（grow/shrink、结构零）与字符串（`"100%"`）不是量级；乘法步长必须自己
+  有名字（`depth * step.depth`），不能写因子数字。
 - **唯一例外**是 `Skeleton`：占位条模拟被替换文字的形状，它的 `width`/`height`
-  是内容的替身，不是页面选的盒子。例外只覆盖 `<Skeleton …>` 标签自己的属性文本，
-  同一行其它组件仍是页面的盒子。
+  是内容的替身，不是页面选的盒子。例外只覆盖尺寸属性**落在 `<Skeleton …>` 标签
+  自身属性区间内**（`<Skeleton` 之后、闭合 `>` 之前）；标签之前的尺寸、同一行其它
+  组件都不豁免。
 - **圆角几何**：非零、非胶囊的 `borderRadius` 必须和 `borderCurve: "continuous"`
   在**同一个 style 对象**里（kit 用 `corners()`，屏幕直接写该属性或 spread
   `corners()`）。注释里的 `borderCurve` 不算；胶囊（`radius.pill`/9999）本来就是

@@ -1,12 +1,12 @@
 {
-  "change": "keel-ui-hygiene",
+  "change": "keel-ui-sizing",
   "issue": [
     142,
     143
   ],
   "phase": "before",
-  "generatedAt": "2026-12-10T21:54:16.040Z",
-  "dist": "/tmp/keel-ui-hygiene/main-before/Keel",
+  "generatedAt": "2026-12-11T00:39:01.977Z",
+  "dist": "/tmp/keel-ui-hygiene/final-before/Keel",
   "viewports": [
     {
       "viewport": "1280x900",

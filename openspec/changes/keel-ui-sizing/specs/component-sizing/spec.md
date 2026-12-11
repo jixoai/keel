@@ -17,9 +17,13 @@ A screen or the app root MUST NOT write a numeric size literal. The gate
 whether the value is a style-object property (`width: 720`), a JSX numeric
 prop (`maxHeight={720}`), or a number anywhere inside the value expression:
 a ternary branch (`isMobile() ? 520 : 600`), a `??` fallback
-(`props.maxWidth ?? 1040`), a call argument (`Math.max(1040, 200)`) or a
-subtraction (`windowSize().width - 32`). `0`, `1`, string values and a
-multiplication factor (whose step is named) are structural and pass.
+(`props.maxWidth ?? 1040`), a call argument (`Math.max(1040, 200)`), a
+subtraction (`windowSize().width - 32`), a product (`240 * 2`, `2 * 260`), an
+encoded literal (`+820`, `1e3`, `0x340`), or a value split across lines. The
+scan reads the whole file with comments and string literals blanked and offsets
+preserved, so a multiline expression is still one value. `0`, `1` and string
+values are structural and pass; a multiplication step is a named role
+(`step.depth`), never a numeric factor.
 
 The values a page uses MUST be reads: `space.*`, `typeScale.*`, `radius.*`,
 `iconSize.*`, `rowHeight.*`, `bandHeight.*`, `column.*`, `box.*`, `overlay.*`,

@@ -1,22 +1,22 @@
 # Size inventory — gate violations on `origin/main`
 
-Total: **459** violations in **66** files.
+Total: **464** violations in **66** files.
 
 | file | violations |
 |---|---:|
-| `web/src/screens/books/run.tsx` | 49 |
+| `web/src/screens/books/run.tsx` | 52 |
 | `web/src/screens/settings.tsx` | 41 |
 | `web/src/screens/books/groups.tsx` | 40 |
 | `web/src/screens/books/bots.tsx` | 38 |
 | `web/src/screens/books/accounts.tsx` | 29 |
 | `web/src/screens/books/teams.tsx` | 28 |
 | `web/src/screens/board/queue.tsx` | 21 |
-| `web/src/screens/books/task-panel.tsx` | 19 |
+| `web/src/screens/books/task-panel.tsx` | 20 |
 | `web/src/screens/messages.tsx` | 14 |
 | `web/src/screens/books/shell.tsx` | 13 |
 | `web/src/screens/board/task.tsx` | 12 |
 | `web/src/screens/books/records.tsx` | 12 |
-| `web/src/screens/attachment-row.tsx` | 10 |
+| `web/src/screens/attachment-row.tsx` | 9 |
 | `web/src/screens/board/sync.tsx` | 9 |
 | `web/src/screens/books/common.tsx` | 9 |
 | `web/src/screens/settings-storage.tsx` | 9 |
@@ -33,8 +33,10 @@ Total: **459** violations in **66** files.
 | `web/src/screens/session-status-pane.tsx` | 3 |
 | `web/src/ui/kit/components/select.tsx` | 3 |
 | `web/src/ui/kit/components/tabs.tsx` | 3 |
+| `web/src/screens/conversation.tsx` | 2 |
 | `web/src/screens/plugins.tsx` | 2 |
 | `web/src/screens/settings-checkpoints.tsx` | 2 |
+| `web/src/screens/settings-credential.tsx` | 2 |
 | `web/src/ui/kit/components/alert.tsx` | 2 |
 | `web/src/ui/kit/components/checkbox.tsx` | 2 |
 | `web/src/ui/kit/components/dialog.tsx` | 2 |
@@ -44,9 +46,7 @@ Total: **459** violations in **66** files.
 | `web/src/ui/kit/layout/settings-shell.tsx` | 2 |
 | `web/src/screens/books/chapters.tsx` | 1 |
 | `web/src/screens/books/identity.tsx` | 1 |
-| `web/src/screens/conversation.tsx` | 1 |
 | `web/src/screens/session-list.tsx` | 1 |
-| `web/src/screens/settings-credential.tsx` | 1 |
 | `web/src/ui/kit/components/accordion.tsx` | 1 |
 | `web/src/ui/kit/components/alert-dialog.tsx` | 1 |
 | `web/src/ui/kit/components/breadcrumb.tsx` | 1 |
@@ -76,8 +76,8 @@ By rule:
 - `one-off-dimension`: 245
 - `rounded-without-curve`: 117
 - `touch-literal`: 53
-- `off-ladder-gap`: 33
+- `off-ladder-gap`: 37
 - `raw-radius`: 9
-- `raw-font-size`: 1
+- `raw-font-size`: 2
 - `raw-window-width`: 1
-- `459`: 1
+- `464`: 1
