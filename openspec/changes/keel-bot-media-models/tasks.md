@@ -174,8 +174,9 @@
   in this clone`。原因不是尺寸超标，而是该分支历史被上游重写后旧 head 不可达，而 gate
   以 push event 的 `before`（`ff841921`）为 base；re-run 无法修复（对象不存在）。补一个
   轻量提交使新的 push event `before` 变成可达的 `380b9ff9` 即可恢复比较。
-- 脚本加固建议（另开 issue，不在本 PR 扩散）：`scripts/binary-size.sh` 在 `before` 不可达
-  时回退 `git merge-base origin/main HEAD`，并把差异原因写进错误信息，而不是硬失败。
+- 脚本加固建议已单独起 issue jixoai/keel#175（不在本 PR 扩散）：`scripts/binary-size.sh`
+  在 `before` 不可达时回退 `git merge-base origin/main HEAD`，并把差异原因写进错误信息，
+  而不是硬失败。
 - 上游同步规则：本 change 之后一律 `git merge origin/main`，不 rebase、不 force push。
 
 ## 残余风险
