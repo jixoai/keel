@@ -83,7 +83,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       22,
+	version:       23,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -108,6 +108,7 @@ var tenantSpec = schemaSpec{
 		{version: 20, statements: tenantSchemaV20},
 		{version: 21, statements: tenantSchemaV21},
 		{version: 22, statements: tenantSchemaV22},
+		{version: 23, statements: tenantSchemaV23},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -164,6 +165,11 @@ var tenantSpec = schemaSpec{
 		"mcp_oauth_credentials",
 		"mcp_oauth_pending",
 		"mcp_app_contexts",
+		// Work IA (keel-work-ia T0).
+		"projects",
+		"project_members",
+		"project_sessions",
+		"session_pins",
 	},
 }
 
@@ -1880,4 +1886,68 @@ var tenantSchemaV22 = []string{
 
 	`CREATE INDEX board_channel_meta_archived
 		ON board_channel_meta (tenant_id, archived_at)`,
+}
+
+// tenantSchemaV23 adds the Work IA containers (change keel-work-ia, T0 S.1).
+// It mirrors PostgreSQL's projects/project_members/project_sessions/
+// session_pins field for field: TEXT UUIDs and JSON, INTEGER Unix microseconds.
+// project_sessions is keyed (tenant, session, project) so a session's Project
+// chips are one prefix scan. The tenant guard discovers the four tables from
+// their tenant_id columns and installs the isolation triggers automatically.
+var tenantSchemaV23 = []string{
+	`CREATE TABLE projects (
+		tenant_id   TEXT NOT NULL,
+		project_id  TEXT NOT NULL,
+		name        TEXT NOT NULL,
+		description TEXT NOT NULL DEFAULT '',
+		logo        TEXT NOT NULL DEFAULT '{}',
+		archived_at INTEGER,
+		created_at  INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		updated_at  INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, project_id)
+	)`,
+
+	`CREATE INDEX projects_by_tenant
+		ON projects (tenant_id, archived_at, updated_at DESC)`,
+
+	`CREATE TABLE project_members (
+		tenant_id  TEXT NOT NULL,
+		project_id TEXT NOT NULL,
+		bot_id     TEXT NOT NULL,
+		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, project_id, bot_id),
+		FOREIGN KEY (tenant_id, project_id) REFERENCES projects (tenant_id, project_id) ON DELETE CASCADE,
+		FOREIGN KEY (tenant_id, bot_id) REFERENCES bots (tenant_id, bot_id) ON DELETE CASCADE
+	)`,
+
+	`CREATE INDEX project_members_by_bot
+		ON project_members (tenant_id, bot_id, project_id)`,
+
+	`CREATE TABLE project_sessions (
+		tenant_id  TEXT NOT NULL,
+		session_id TEXT NOT NULL,
+		project_id TEXT NOT NULL,
+		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, session_id, project_id),
+		FOREIGN KEY (tenant_id, project_id) REFERENCES projects (tenant_id, project_id) ON DELETE CASCADE,
+		FOREIGN KEY (tenant_id, session_id) REFERENCES sessions (tenant_id, session_id) ON DELETE CASCADE
+	)`,
+
+	`CREATE INDEX project_sessions_by_project
+		ON project_sessions (tenant_id, project_id, created_at DESC)`,
+
+	`CREATE TABLE session_pins (
+		tenant_id        TEXT NOT NULL,
+		owner_account_id TEXT NOT NULL,
+		session_id       TEXT NOT NULL,
+		pinned_at        INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		sort_key         INTEGER NOT NULL DEFAULT 0,
+		sort_version     INTEGER NOT NULL DEFAULT 0,
+		PRIMARY KEY (tenant_id, owner_account_id, session_id),
+		FOREIGN KEY (tenant_id, owner_account_id) REFERENCES accounts (tenant_id, account_id) ON DELETE CASCADE,
+		FOREIGN KEY (tenant_id, session_id) REFERENCES sessions (tenant_id, session_id) ON DELETE CASCADE
+	)`,
+
+	`CREATE INDEX session_pins_order
+		ON session_pins (tenant_id, owner_account_id, sort_key DESC, pinned_at DESC)`,
 }

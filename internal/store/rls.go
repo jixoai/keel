@@ -132,6 +132,12 @@ var rlsTenantTables = []string{
 	// BrowserPort unknown-outcome journal (keel-browser-port). A journal row is
 	// tenant data; the caller/operator read paths still filter tenant_id.
 	"browser_port_journal",
+	// Work IA (keel-work-ia T0): projects, explicit membership, the session
+	// association and account-scoped pins. Every row belongs to one tenant.
+	"projects",
+	"project_members",
+	"project_sessions",
+	"session_pins",
 }
 
 // ApplyRLS applies the RLS migration. It is safe to run on every boot, on a
