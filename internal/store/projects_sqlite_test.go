@@ -1,0 +1,200 @@
+package store
+
+// SQLite coverage for the Work IA store surface (change keel-work-ia, T0 S.2):
+// project CRUD, explicit membership, session M2M, account-scoped pins and the
+// reorder version conflict.
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"path/filepath"
+	"testing"
+
+	"github.com/google/uuid"
+)
+
+func TestSQLiteProjectMembershipAndSessionLinks(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "projects.db"))
+	ctx := context.Background()
+	account, _, _, bot := sqliteIdentityFixture(t, st)
+	tenant := account.TenantID
+
+	project, err := st.CreateProject(ctx, ProjectRecord{
+		TenantID: tenant, ProjectID: uuid.New(), Name: "  售后支持  ",
+		Description: "退款与换货", Logo: json.RawMessage(`{"text":"售","shape":"square"}`),
+	})
+	if err != nil {
+			t.Fatal(err)
+	}
+	if project.Name != "售后支持" || project.Description != "退款与换货" {
+		t.Fatalf("project = %+v", project)
+	}
+	if project.CreatedAt.IsZero() || project.UpdatedAt.IsZero() {
+		t.Fatalf("timestamps not read back: %+v", project)
+	}
+	got, err := st.GetProject(ctx, tenant, project.ProjectID)
+	if err != nil || string(got.Logo) != string(project.Logo) {
+		t.Fatalf("get = %+v err=%v", got, err)
+	}
+	list, err := st.ListProjects(ctx, tenant, false, 0)
+	if err != nil || len(list) != 1 || list[0].ProjectID != project.ProjectID {
+		t.Fatalf("list = %+v err=%v", list, err)
+	}
+
+	if created, err := st.AddProjectMember(ctx, tenant, project.ProjectID, bot.ID); err != nil || !created {
+		t.Fatalf("add member created=%v err=%v", created, err)
+	}
+	if created, err := st.AddProjectMember(ctx, tenant, project.ProjectID, bot.ID); err != nil || created {
+		t.Fatalf("duplicate member created=%v err=%v", created, err)
+	}
+	members, err := st.ListProjectMembers(ctx, tenant, project.ProjectID, 0)
+	if err != nil || len(members) != 1 || members[0].BotID != bot.ID {
+		t.Fatalf("members = %+v err=%v", members, err)
+	}
+
+	sessionID := uuid.New()
+	if err := st.CreateOwnedSession(ctx, SessionOwnership{
+		TenantID: tenant, SessionID: sessionID, BotID: bot.ID,
+		AccountID: account.ID, CreatedByAccountID: account.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if created, err := st.LinkProjectSession(ctx, tenant, project.ProjectID, sessionID, false); err != nil || !created {
+		t.Fatalf("link created=%v err=%v", created, err)
+	}
+	if created, err := st.LinkProjectSession(ctx, tenant, project.ProjectID, sessionID, false); err != nil || created {
+		t.Fatalf("duplicate link created=%v err=%v", created, err)
+	}
+	links, err := st.ListProjectSessions(ctx, tenant, project.ProjectID, 0)
+	if err != nil || len(links) != 1 || links[0].SessionID != sessionID {
+		t.Fatalf("links = %+v err=%v", links, err)
+	}
+	chips, err := st.ListProjectChipsForSessions(ctx, tenant, []uuid.UUID{sessionID})
+	if err != nil || len(chips[sessionID]) != 1 || chips[sessionID][0].ProjectID != project.ProjectID {
+		t.Fatalf("chips = %+v err=%v", chips, err)
+	}
+	projects, err := st.ListSessionProjects(ctx, tenant, sessionID)
+	if err != nil || len(projects) != 1 || projects[0].ProjectID != project.ProjectID {
+		t.Fatalf("session projects = %+v err=%v", projects, err)
+	}
+
+	// Removing a member does not remove the session link.
+	if err := st.RemoveProjectMember(ctx, tenant, project.ProjectID, bot.ID); err != nil {
+		t.Fatal(err)
+	}
+	if links, err := st.ListProjectSessions(ctx, tenant, project.ProjectID, 0); err != nil || len(links) != 1 {
+		t.Fatalf("links after member removal = %+v err=%v", links, err)
+	}
+	if err := st.UnlinkProjectSession(ctx, tenant, project.ProjectID, sessionID); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UnlinkProjectSession(ctx, tenant, project.ProjectID, sessionID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("second unlink err = %v", err)
+	}
+
+	// A new session whose Bot is not a member requires explicit confirmation.
+	secondSession := uuid.New()
+	if err := st.CreateOwnedSession(ctx, SessionOwnership{
+		TenantID: tenant, SessionID: secondSession, BotID: bot.ID,
+		AccountID: account.ID, CreatedByAccountID: account.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.LinkProjectSession(ctx, tenant, project.ProjectID, secondSession, false); !errors.Is(err, ErrProjectMemberRequired) {
+		t.Fatalf("link without member err = %v", err)
+	}
+	if _, err := st.LinkProjectSession(ctx, tenant, project.ProjectID, secondSession, true); err != nil {
+		t.Fatalf("link with addMember: %v", err)
+	}
+	if members, _ := st.ListProjectMembers(ctx, tenant, project.ProjectID, 0); len(members) != 1 {
+		t.Fatalf("member was not added by confirmed link: %+v", members)
+	}
+
+	if err := st.SetProjectArchived(ctx, tenant, project.ProjectID, true); err != nil {
+		t.Fatal(err)
+	}
+	if active, _ := st.ListProjects(ctx, tenant, false, 0); len(active) != 0 {
+		t.Fatalf("archived project still in active list: %+v", active)
+	}
+	if all, _ := st.ListProjects(ctx, tenant, true, 0); len(all) != 1 {
+		t.Fatalf("archived project missing from includeArchived: %+v", all)
+	}
+}
+
+func TestSQLitePinsOrderAndVersionConflict(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "pins.db"))
+	ctx := context.Background()
+	account, _, _, bot := sqliteIdentityFixture(t, st)
+	tenant := account.TenantID
+
+	sessions := []uuid.UUID{uuid.New(), uuid.New(), uuid.New()}
+	for _, sessionID := range sessions {
+		if err := st.CreateOwnedSession(ctx, SessionOwnership{
+			TenantID: tenant, SessionID: sessionID, BotID: bot.ID,
+			AccountID: account.ID, CreatedByAccountID: account.ID,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, version, err := st.PinSession(ctx, tenant, account.ID, sessions[0])
+	if err != nil || version != 1 || first.SortVersion != 1 {
+		t.Fatalf("pin first = %+v version=%d err=%v", first, version, err)
+	}
+	second, version, err := st.PinSession(ctx, tenant, account.ID, sessions[1])
+	if err != nil || version != 2 {
+		t.Fatalf("pin second = %+v version=%d err=%v", second, version, err)
+	}
+	pins, err := st.ListSessionPins(ctx, tenant, account.ID)
+	if err != nil || len(pins) != 2 || pins[0].SessionID != sessions[1] {
+		t.Fatalf("pins = %+v err=%v", pins, err)
+	}
+	// The second pin is above the first.
+	if pins[0].SortKey <= pins[1].SortKey {
+		t.Fatalf("sort keys = %d, %d", pins[0].SortKey, pins[1].SortKey)
+	}
+
+	reordered, version, err := st.ReorderSessionPins(ctx, tenant, account.ID,
+		[]uuid.UUID{sessions[0], sessions[1]}, 2)
+	if err != nil || version != 3 {
+		t.Fatalf("reorder version=%d err=%v", version, err)
+	}
+	if reordered[0].SessionID != sessions[0] || reordered[1].SessionID != sessions[1] {
+		t.Fatalf("reordered = %+v", reordered)
+	}
+
+	// A stale writer gets the authoritative order and does not change it.
+	_, _, err = st.ReorderSessionPins(ctx, tenant, account.ID,
+		[]uuid.UUID{sessions[1], sessions[0]}, 2)
+	var conflict *PinVersionConflictError
+	if !errors.As(err, &conflict) || conflict.CurrentVersion != 3 || len(conflict.Pins) != 2 {
+		t.Fatalf("stale reorder err = %#v", err)
+	}
+	after, _ := st.ListSessionPins(ctx, tenant, account.ID)
+	if after[0].SessionID != sessions[0] || after[1].SessionID != sessions[1] {
+		t.Fatalf("stale reorder modified order: %+v", after)
+	}
+
+	if removed, err := st.UnpinSession(ctx, tenant, account.ID, sessions[0]); err != nil || !removed {
+		t.Fatalf("unpin removed=%v err=%v", removed, err)
+	}
+	if removed, err := st.UnpinSession(ctx, tenant, account.ID, sessions[0]); err != nil || removed {
+		t.Fatalf("repeat unpin removed=%v err=%v", removed, err)
+	}
+
+	// A different account has an independent pin list.
+	otherAccount := uuid.New()
+	if _, err := st.CreateAccount(ctx, AccountRecord{
+		TenantID: tenant, ID: otherAccount, Username: "other-" + otherAccount.String()[:8],
+		DisplayName: "Other", Kind: "human",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if pins, err := st.ListSessionPins(ctx, tenant, otherAccount); err != nil || len(pins) != 0 {
+		t.Fatalf("other account pins = %+v err=%v", pins, err)
+	}
+	// The first account still has its remaining pin.
+	if pins, _ := st.ListSessionPins(ctx, tenant, account.ID); len(pins) != 1 || pins[0].SessionID != sessions[1] {
+		t.Fatalf("owner pins after unpin = %+v", pins)
+	}
+}

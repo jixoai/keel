@@ -20,6 +20,14 @@ const (
 	// KeySessionShare is separate from session.write so an editor cannot
 	// re-share a session (widening access); sharing needs the owner relation.
 	KeySessionShare = "session.share"
+	// KeySessionPin is the account-scoped pin/reorder action. It is a
+	// resource-scoped read action: a caller may only pin a session it can see.
+	KeySessionPin = "session.pin"
+
+	// Projects (change keel-work-ia). Project membership is explicit data, not
+	// a permission relation, so these are tenant-level actions.
+	KeyProjectRead   = "project.read"
+	KeyProjectManage = "project.manage"
 
 	// Roles and profiles. Role is identity/soul only and never grants a
 	// permission; these keys govern editing the documents, not authority.
@@ -276,6 +284,14 @@ var keyCatalog = []KeySpec{
 	key(KeySessionWrite, "Write sessions", RiskNormal, RelationForAction(ActionWrite), resourceScopes...),
 	key(KeySessionDelete, "Delete sessions", RiskHigh, RelationForAction(ActionDelete), resourceScopes...),
 	key(KeySessionShare, "Share sessions", RiskHigh, RelationForAction(ActionManage), resourceScopes...),
+	// Pinning is account-scoped, but the session must still be visible to the
+	// caller: the resource relation is read.
+	key(KeySessionPin, "Pin sessions", RiskNormal, RelationForAction(ActionRead), resourceScopes...),
+
+	// Projects (change keel-work-ia). Membership is data, not a relation, so
+	// read/manage are tenant-level keys.
+	key(KeyProjectRead, "Read projects", RiskNormal, RelationNone, tenantScopes...),
+	key(KeyProjectManage, "Manage projects", RiskHigh, RelationNone, tenantScopes...),
 
 	// Roles and profiles.
 	key(KeyRoleRead, "Read roles", RiskNormal, RelationNone, tenantScopes...),
