@@ -63,7 +63,9 @@ PR1 不改 `mediawiring`、不改视频 wire、不加 artifact 路由。
   `error.code` 与 `error.message` 都脱敏。
 - 会话产物读回（PR4）：`GET/HEAD /v1/sessions/{id}/artifacts/{sha256:<64hex>}` 以
   `session.read` 关系服务该 session 产生/引用的 layerfs 对象；`Content-Type` 来自写入时
-  持久化的 artifact 元数据（缺失/非法即拒绝，不嗅探），支持单段 `Range`
+  持久化的 artifact 元数据（按 (tenant, session) 归属，同字节跨租户/session
+  互不覆盖；缺失/非法即拒绝，不嗅探；不可服务或与 kind 不匹配的 MIME 写入即失败），
+  支持单段 `Range`
   （`start-end`/`start-`/`-suffix`）的 206/`Content-Range` 与非法/越界 416；响应流式
   读 layerfs，禁止整文件入内存。错误 session/租户/未授权按既有语义 404/403，不泄露
   存在性。
@@ -105,9 +107,9 @@ PR1 不改 `mediawiring`、不改视频 wire、不加 artifact 路由。
   `references.go` 的引用解析、`wire.go` 的 GET/bounded response、image/video adapter
   的引用接入）与 `internal/mediawiring`（video route 构造 job wire、image/video
   adapter 注入 `ReferenceResolver`）。
-- 代码（PR4）：`internal/artifactstore`（artifact 元数据记录 + tenant+session owner
-  marker + 严格 ref 解析 + 流式打开）、`internal/mediaadapter`（`LayerFSStore.Put`
-  写元数据与 owner marker）、
+- 代码（PR4）：`internal/artifactstore`（owner 作用域 artifact 元数据记录 +
+  tenant+session owner marker + 严格 ref 解析 + 流式打开）、`internal/mediaadapter`（`LayerFSStore.Put`
+  写 owner 元数据与 owner marker）、
   `internal/harnessapi`（`session_artifacts.go` 的 GET/HEAD handler 与 capability）、
   `internal/accessgate`（route matrix 的 session.read/HEAD 声明）、`cmd/keel`（把
   process-wide layerfs store 接到 harnessapi）。

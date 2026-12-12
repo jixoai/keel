@@ -57,9 +57,10 @@ type Artifact struct {
 
 // ArtifactInput is one write. Session is the layerfs retention owner; the
 // adapter never guesses it (a tool call reads it from the run scope). The
-// tenant half of the readback owner marker comes from that same run scope in
-// the Put context (agentcore.ToolRunScope); a caller outside a run writes no
-// owner marker and the HTTP artifact route refuses the object.
+// tenant half of the readback owner marker and owner-scoped metadata comes from
+// that same run scope in the Put context (agentcore.ToolRunScope); a caller
+// outside a run writes neither, so the HTTP artifact route refuses the object
+// instead of reading a tenant-less record.
 type ArtifactInput struct {
 	Session        string
 	Kind           string
@@ -78,11 +79,12 @@ type ArtifactStore interface {
 
 // LayerFSStore is the production ArtifactStore: it writes the bytes into the
 // layerfs content-addressed store, records the read-side metadata the session
-// artifact route serves (one record per object beside the CAS) and one
-// retention reference for the session. NextSeq supplies the reference sequence
-// (normally the event sequence the caller is about to commit); nil falls back
-// to a time-seeded counter so a standalone call cannot leave an unreferenced
-// object, and two process starts do not reuse the same (session, seq) pair.
+// artifact route serves (one record per tenant+session+object in the owner
+// directory) and one retention reference for the session. NextSeq supplies the
+// reference sequence (normally the event sequence the caller is about to
+// commit); nil falls back to a time-seeded counter so a standalone call cannot
+// leave an unreferenced object, and two process starts do not reuse the same
+// (session, seq) pair.
 type LayerFSStore struct {
 	Store   *layerfs.Store
 	NextSeq func(context.Context) (int64, error)
@@ -108,37 +110,44 @@ func (s *LayerFSStore) Put(ctx context.Context, in ArtifactInput) (Artifact, err
 	if len(in.Data) == 0 {
 		return Artifact{}, requestError("artifact", "put", "artifact bytes are empty", nil)
 	}
+	// Validate the declared MIME before writing anything: an unservable or
+	// kind-mismatched type must fail the tool call, never leave bytes/retain or
+	// return a reference that the readback route would 404.
+	mimeType, err := artifactMime(in.Kind, in.Mime)
+	if err != nil {
+		return Artifact{}, err
+	}
 	hash, size, err := s.Store.PutBytes(in.Data)
 	if err != nil {
 		return Artifact{}, artifactError("artifact", "put", err)
 	}
-	mimeType := artifactMime(in.Kind, in.Mime)
-	// The read-side metadata is written before the retention reference: a crash
-	// between the two leaves an unreferenced object (GC may collect it) rather
-	// than a retained artifact the session artifact route can never serve. A
-	// metadata write failure fails the tool call instead of returning a
-	// reference that 404s.
-	metadata := artifactstore.Metadata{
-		Kind:           in.Kind,
-		Mime:           mimeType,
-		Size:           size,
-		Width:          in.Width,
-		Height:         in.Height,
-		DurationMillis: in.DurationMillis,
-		Name:           in.Name,
-	}
-	if err := artifactstore.NewMetadataStore(s.Store.Root()).Put(hash, metadata); err != nil {
-		return Artifact{}, &Error{
-			Family: "artifact", Op: "metadata", Kind: KindArtifact,
-			Message:   "artifact metadata could not be stored: " + err.Error(),
-			Retryable: true, Err: err,
-		}
-	}
-	// The tenant+session owner marker is what the HTTP readback route checks.
-	// The run scope is the tenant authority; an adapter called outside a run
-	// (unit tests, CLI helpers) writes metadata but no owner marker, and the
-	// route refuses it rather than guessing a tenant.
+	// The read-side metadata and owner marker are written before the retention
+	// reference: a crash between the two leaves an unreferenced object (GC may
+	// collect it) rather than a retained artifact the session artifact route
+	// can never serve. Either write failure fails the tool call instead of
+	// returning a reference that 404s.
+	//
+	// Both records are owner-scoped and only exist when the call carries a tool
+	// run scope: the scope's tenant plus the retention session is the owner key.
+	// Without a scope there is no tenant authority, so no metadata is written at
+	// all (the readback route already refuses such objects).
 	if scope, ok := agentcore.ToolRunScopeFromContext(ctx); ok {
+		metadata := artifactstore.Metadata{
+			Kind:           in.Kind,
+			Mime:           mimeType,
+			Size:           size,
+			Width:          in.Width,
+			Height:         in.Height,
+			DurationMillis: in.DurationMillis,
+			Name:           in.Name,
+		}
+		if err := artifactstore.NewMetadataStore(s.Store.Root()).Put(scope.TenantID, in.Session, hash, metadata); err != nil {
+			return Artifact{}, &Error{
+				Family: "artifact", Op: "metadata", Kind: KindArtifact,
+				Message:   "artifact metadata could not be stored: " + err.Error(),
+				Retryable: true, Err: err,
+			}
+		}
 		if err := artifactstore.NewOwnerStore(s.Store.Root()).Put(scope.TenantID, in.Session, hash); err != nil {
 			return Artifact{}, &Error{
 				Family: "artifact", Op: "owner", Kind: KindArtifact,
@@ -180,26 +189,46 @@ func (s *LayerFSStore) seq(ctx context.Context) (int64, error) {
 	return s.fallback.Add(1), nil
 }
 
-func artifactMime(kind, declared string) string {
-	if strings.TrimSpace(declared) != "" {
-		// The provider controls this string. Keep only a canonical media type:
-		// parameters are dropped and an unparseable value falls back to the
-		// family default instead of reaching a response header or a metadata
-		// record verbatim.
-		if parsed, _, err := mime.ParseMediaType(strings.TrimSpace(declared)); err == nil && parsed != "" {
-			return parsed
+// artifactMime resolves the declared MIME for one artifact. An empty declared
+// value uses the kind's family default. A declared value must parse and be
+// servable by the readback route, and its family must match the kind
+// (application/octet-stream is allowed for any media kind): a provider/caller
+// value is never silently replaced by a family default, because that would
+// hide a broken declaration behind a successful write.
+func artifactMime(kind, declared string) (string, error) {
+	declared = strings.TrimSpace(declared)
+	if declared == "" {
+		switch kind {
+		case ArtifactImage:
+			return "image/png", nil
+		case ArtifactVideo:
+			return "video/mp4", nil
+		case ArtifactAudio:
+			return "audio/wav", nil
+		default:
+			return "application/octet-stream", nil
 		}
 	}
-	switch kind {
-	case ArtifactImage:
-		return "image/png"
-	case ArtifactVideo:
-		return "video/mp4"
-	case ArtifactAudio:
-		return "audio/wav"
-	default:
-		return "application/octet-stream"
+	parsed, _, err := mime.ParseMediaType(declared)
+	if err != nil || parsed == "" {
+		return "", &Error{
+			Family: "artifact", Op: "mime", Kind: KindRequest,
+			Message: fmt.Sprintf("artifact MIME %q is not parseable", declared),
+			Fields:  []FieldError{{Field: "mime", Message: "must be a valid media type"}},
+			Err:     err,
+		}
 	}
+	if err := artifactstore.ValidateServableMime(kind, parsed); err != nil {
+		return "", &Error{
+			Family: "artifact", Op: "mime", Kind: KindRequest,
+			Message: err.Error(),
+			Fields: []FieldError{{
+				Field: "mime", Message: "must be image/*, video/*, audio/* or application/octet-stream and match the artifact kind",
+			}},
+			Err: err,
+		}
+	}
+	return parsed, nil
 }
 
 // FetchedAsset is the bytes of one provider-hosted asset.

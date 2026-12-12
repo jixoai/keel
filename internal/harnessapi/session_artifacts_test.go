@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -191,6 +192,21 @@ func (e *sessionArtifactRouteEnv) artifactPath(session uuid.UUID, ref string) st
 	return "/v1/sessions/" + session.String() + "/artifacts/" + ref
 }
 
+// writeRawOwnerMetadata places a record directly in one owner directory,
+// bypassing MetadataStore.Put's validation. It models a legacy/corrupt record
+// so the read path's non-servable defense stays covered.
+func writeRawOwnerMetadata(t *testing.T, cas *layerfs.Store, tenant, session uuid.UUID, hash layerfs.Hash, raw []byte) {
+	t.Helper()
+	ownerSum := sha256.Sum256([]byte(tenant.String() + "\x00" + session.String()))
+	dir := filepath.Join(cas.Root(), "artifacts", "owners", hex.EncodeToString(ownerSum[:]))
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, string(hash)+".json"), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func (e *sessionArtifactRouteEnv) get(t *testing.T, tenant, session uuid.UUID, ref string) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, e.artifactPath(session, ref), nil)
@@ -228,6 +244,12 @@ func TestSessionArtifactRouteReadsExactBytesAndContentType(t *testing.T) {
 	}
 	if got := rec.Header().Get("Content-Type"); got != "image/png" {
 		t.Fatalf("Content-Type = %q, want image/png", got)
+	}
+	if got := rec.Header().Get("ETag"); got != `"`+env.artifact.BlobID+`"` {
+		t.Fatalf("ETag = %q, want %q", got, `"`+env.artifact.BlobID+`"`)
+	}
+	if got := rec.Header().Get("Content-Security-Policy"); got != "default-src 'none'; sandbox" {
+		t.Fatalf("Content-Security-Policy = %q, want %q", got, "default-src 'none'; sandbox")
 	}
 	if got := rec.Header().Get("Content-Length"); got != strconv.Itoa(len(env.payload)) {
 		t.Fatalf("Content-Length = %q, want %d", got, len(env.payload))
@@ -288,6 +310,9 @@ func TestSessionArtifactRouteRangeForms(t *testing.T) {
 			wantRange := "bytes " + strconv.Itoa(tc.start) + "-" + strconv.Itoa(tc.end) + "/" + strconv.Itoa(size)
 			if got := rec.Header().Get("Content-Range"); got != wantRange {
 				t.Fatalf("Content-Range = %q, want %q", got, wantRange)
+			}
+			if got := rec.Header().Get("ETag"); got != `"`+env.artifact.BlobID+`"` {
+				t.Fatalf("206 ETag = %q, want %q", got, `"`+env.artifact.BlobID+`"`)
 			}
 			if got := rec.Header().Get("Content-Length"); got != strconv.Itoa(tc.end-tc.start+1) {
 				t.Fatalf("Content-Length = %q, want %d", got, tc.end-tc.start+1)
@@ -376,6 +401,12 @@ func TestSessionArtifactRouteHead(t *testing.T) {
 			if got := rec.Header().Get("Content-Type"); got != "image/png" {
 				t.Fatalf("Content-Type = %q", got)
 			}
+			if got := rec.Header().Get("ETag"); got != `"`+env.artifact.BlobID+`"` {
+				t.Fatalf("HEAD ETag = %q, want %q", got, `"`+env.artifact.BlobID+`"`)
+			}
+			if got := rec.Header().Get("Content-Security-Policy"); got != "default-src 'none'; sandbox" {
+				t.Fatalf("HEAD Content-Security-Policy = %q, want %q", got, "default-src 'none'; sandbox")
+			}
 		})
 	}
 }
@@ -432,11 +463,18 @@ func TestSessionArtifactRouteHidesOtherSessionsAndTenants(t *testing.T) {
 	if err := artifactstore.NewOwnerStore(env.cas.Root()).Put(env.tenant.String(), env.owner.String(), activeHash); err != nil {
 		t.Fatal(err)
 	}
-	if err := env.metadata.Put(activeHash, artifactstore.Metadata{
+	if err := env.metadata.Put(env.tenant.String(), env.owner.String(), activeHash, artifactstore.Metadata{
 		Kind: mediaadapter.ArtifactImage, Mime: "text/html", Size: int64(len(active)),
-	}); err != nil {
-		t.Fatal(err)
+	}); err == nil {
+		t.Fatal("metadata Put accepted text/html")
 	}
+	// Simulate a legacy/corrupt record written around the storage invariant:
+	// the read path must still refuse it rather than serve active content.
+	rawMetadata, _ := json.Marshal(artifactstore.Metadata{
+		BlobID: activeHash.Prefixed(), Kind: mediaadapter.ArtifactImage,
+		Mime: "text/html", Size: int64(len(active)),
+	})
+	writeRawOwnerMetadata(t, env.cas, env.tenant, env.owner, activeHash, rawMetadata)
 	if rec := env.get(t, env.tenant, env.owner, activeHash.Prefixed()); rec.Code != http.StatusNotFound {
 		t.Fatalf("text/html status = %d body=%s, want 404", rec.Code, rec.Body.String())
 	}

@@ -390,24 +390,36 @@ blobRef = "sha256:" + 64 hex        (prefix/hex 大小写不敏感，规范化�
 
 layerfs 只存字节与 `(session, seq)` 引用，没有 MIME。读回要求
 `Content-Type: image/png|video/mp4|...` 来自 artifact 元数据且「无元数据时拒绝，不猜」，
-所以 `mediaadapter.LayerFSStore.Put` 在写 CAS 之后、写保留引用之前落一条
-`<layerfs root>/artifacts/<sha256>.json`：
+所以 `mediaadapter.LayerFSStore.Put` 在写 CAS 之后、写保留引用之前，按
+`(tenant, session)` owner 落一条
+`<layerfs root>/artifacts/owners/<hash(tenant,session)>/<sha256>.json`（与 owner
+marker 同目录）：
 
 ```json
 {"blobId":"sha256:...","kind":"image","mime":"image/png","size":123,"name":"..."}
 ```
 
+- 元数据按 (tenant, session) 归属，不是全局内容事实：同一字节被多个租户/session 写入时
+  各自保留自己的 MIME/kind/name，后写者不能覆盖先写者。reader 只读请求 tenant/session
+  的 owner 目录；Alpha 零兼容，全局 `<layerfs root>/artifacts/<sha256>.json` 旧记录不
+  读取、不迁移，按缺失 404。
+- 只有 `agentcore.ToolRunScopeFromContext(ctx)` 存在时才写 owner 元数据与 owner marker
+  （tenant 来自 scope，session 是保留 owner）；没有 scope 的调用不写任何元数据，读回
+  路由本来就拒绝这种对象。
 - 写入用临时文件 + rename（Windows 上 rename 覆盖失败时 remove + rename，与
   `selfupdate/settings.go` 同一回退）；file sync 后提交。
-- 顺序是 CAS → metadata → owner marker → retain：崩溃在 metadata/marker 之前留下未
-  引用对象（GC 可回收），不会留下「会话已保留但永远 404」的对象；任一写入失败使工具
-  调用失败，不返回一个不可读的引用。
-- MIME 在写入时用 `mime.ParseMediaType` 规范化（去掉参数、拒绝不可解析值，回退到
-  family 默认）；读取端只接受可解析且属于 `image/`、`video/`、`audio/` 或
-  `application/octet-stream` 的类型。provider 给出的 `text/html` 等主动内容不被内联，
-  按不可读处理（404），而不是猜一个安全类型。
-- 元数据是内容事实（同一字节被多个 session 引用时共享一条记录）；归属是
-  tenant+session 产生标记 + layerfs 引用，二者不混写。
+- 顺序是 CAS →（有 scope 时）metadata → owner marker → retain：崩溃在
+  metadata/marker 之前留下未引用对象（GC 可回收），不会留下「会话已保留但永远
+  404」的对象；任一写入失败使工具调用失败，不返回一个不可读的引用。
+- MIME 在写入时用 `mime.ParseMediaType` 规范化（去掉参数）；不可解析值、非
+  `image/`/`video/`/`audio/`/`application/octet-stream` 类型、以及与 kind 家族不匹配的
+  类型（image kind + `video/mp4` 等）都直接使写入失败，不再回退 family 默认；
+  `application/octet-stream` 可作为任意媒体 kind 的声明值；declared 为空时才按 kind 用
+  family 默认。`MetadataStore.Put` 重复同一可服务性校验作为存储层不变量，读取端仍保留
+  对既有记录「不可服务即 404」的防御。
+- 元数据与归属是同一 owner 目录下的两类记录，但职责不同：元数据回答「这个 owner 声明
+  的类型/名字」，产生标记回答「这个 (tenant, session) 是否产生过该对象」；读回同时
+  校验产生标记、layerfs 引用与 owner 元数据。
 
 ### 9.3 Range、HEAD 与流式
 

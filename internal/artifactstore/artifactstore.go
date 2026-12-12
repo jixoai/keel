@@ -3,12 +3,14 @@
 // The bytes live in internal/layerfs, content addressed by their sha256. The
 // layerfs reference journal records which sessions retain an object, but it
 // deliberately carries no media facts (MIME type, kind, name). This package
-// adds one small JSON record beside the CAS so an HTTP read can answer with the
-// adapter-declared Content-Type instead of sniffing bytes, and it opens an
-// object only when the named session's retention references it:
+// adds one small JSON record per (tenant, session, object) so an HTTP read can
+// answer with the adapter-declared Content-Type instead of sniffing bytes, and
+// it opens an object only when the named session's retention references it:
 //
-//   - <layerfs root>/artifacts/<sha256>.json: MIME/kind/size/name one record
-//     per object (content facts; the same bytes shared by sessions share it).
+//   - <layerfs root>/artifacts/owners/<hash(tenant, session)>/<sha256>.json:
+//     MIME/kind/size/name as that owner stored the object. Metadata is
+//     owner-scoped: the same bytes written by another tenant or session keep
+//     their own record and never overwrite this one.
 //   - <layerfs root>/artifacts/owners/<hash(tenant, session)>/<sha256>: the
 //     tenant+session that produced the object (the readback ownership fact).
 //   - layerfs refs.log: (session, seq) retention references; the object stays
@@ -17,6 +19,10 @@
 // A missing metadata record is not guessed from the bytes: the artifact is
 // simply not readable (ErrNotFound). This is the "无元数据时拒绝，不猜" rule of
 // the session-artifacts specification.
+//
+// Alpha 零兼容：the pre-owner global <layerfs root>/artifacts/<sha256>.json
+// layout is not read and is not migrated; those records are treated as missing
+// (404).
 package artifactstore
 
 import (
@@ -37,9 +43,9 @@ import (
 )
 
 // metadataDirName is the directory beside the layerfs CAS root that holds the
-// per-object metadata records. It is not part of the CAS layout: layerfs only
-// scans two-character directories for objects, so this name is never mistaken
-// for one.
+// owner directories (metadata records and owner markers). It is not part of
+// the CAS layout: layerfs only scans two-character directories for objects, so
+// this name is never mistaken for one.
 const metadataDirName = "artifacts"
 
 // maxMetadataBytes bounds one metadata record. The record is written by this
@@ -81,9 +87,40 @@ type Metadata struct {
 	DurationMillis int64  `json:"durationMillis,omitempty"`
 }
 
-// MetadataStore persists one Metadata record per object hash. Safe for
-// concurrent use: every write goes through a temporary file and a rename.
+// ValidateServableMime enforces the read route's media allowlist and the
+// kind/family relation. mediaType must already be a canonical media type (no
+// parameters): image/*, video/*, audio/* are servable, and
+// application/octet-stream is allowed for every media kind. A media kind must
+// match its own family (an image kind cannot claim video/mp4); an empty kind
+// only requires a servable type. The read path keeps its own defensive check
+// for records written before this invariant existed.
+func ValidateServableMime(kind, mediaType string) error {
+	if !servableMime(mediaType) {
+		return fmt.Errorf("artifactstore: artifact MIME %q is not servable", mediaType)
+	}
+	if mediaType == "application/octet-stream" {
+		return nil
+	}
+	switch kind {
+	case "":
+		return nil
+	case "image", "video", "audio":
+		if !strings.HasPrefix(mediaType, kind+"/") {
+			return fmt.Errorf("artifactstore: artifact kind %q does not match MIME %q", kind, mediaType)
+		}
+		return nil
+	default:
+		return fmt.Errorf("artifactstore: artifact kind %q cannot carry MIME %q", kind, mediaType)
+	}
+}
+
+// MetadataStore persists one Metadata record per (tenant, session, object
+// hash). Records live in the owner directory beside the owner marker, so the
+// same bytes written by different tenants/sessions never overwrite each other.
+// Safe for concurrent use: every write goes through a temporary file and a
+// rename.
 type MetadataStore struct {
+	// Dir is <layerfs root>/artifacts/owners.
 	Dir string
 }
 
@@ -95,22 +132,30 @@ func NewMetadataStore(layerfsRoot string) *MetadataStore {
 	if root == "" {
 		return &MetadataStore{}
 	}
-	return &MetadataStore{Dir: filepath.Join(root, metadataDirName)}
+	return &MetadataStore{Dir: filepath.Join(root, metadataDirName, "owners")}
 }
 
-// Put records the metadata of one object. It normalizes BlobID to the hash and
-// MIME to its canonical media type (parameters are dropped) and rejects an
-// unparseable MIME: a record that cannot name a type must never be served.
-func (s *MetadataStore) Put(hash layerfs.Hash, meta Metadata) error {
+// Put records the metadata of one object for one (tenant, session) owner. It
+// normalizes BlobID to the hash and MIME to its canonical media type
+// (parameters are dropped) and rejects an unparseable or unservable MIME: a
+// record that cannot be served must never be written.
+func (s *MetadataStore) Put(tenantID, sessionID string, hash layerfs.Hash, meta Metadata) error {
 	if s == nil || strings.TrimSpace(s.Dir) == "" {
 		return ErrNotConfigured
 	}
 	if !hash.Valid() {
 		return fmt.Errorf("artifactstore: invalid object hash %q", string(hash))
 	}
+	owner, _, _, err := ownerKey(tenantID, sessionID)
+	if err != nil {
+		return err
+	}
 	mediaType, _, err := mime.ParseMediaType(strings.TrimSpace(meta.Mime))
 	if err != nil || mediaType == "" {
 		return fmt.Errorf("artifactstore: invalid artifact MIME %q", meta.Mime)
+	}
+	if err := ValidateServableMime(meta.Kind, mediaType); err != nil {
+		return err
 	}
 	if meta.Size <= 0 {
 		return fmt.Errorf("artifactstore: artifact size %d is not positive", meta.Size)
@@ -128,10 +173,11 @@ func (s *MetadataStore) Put(hash layerfs.Hash, meta Metadata) error {
 		return fmt.Errorf("artifactstore: metadata record is %d bytes (max %d)", len(raw), maxMetadataBytes)
 	}
 
-	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
+	dir := filepath.Join(s.Dir, owner)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("artifactstore: create metadata directory: %w", err)
 	}
-	tmp, err := os.CreateTemp(s.Dir, "artifact-*.json")
+	tmp, err := os.CreateTemp(dir, "artifact-*.json")
 	if err != nil {
 		return fmt.Errorf("artifactstore: create metadata record: %w", err)
 	}
@@ -152,11 +198,11 @@ func (s *MetadataStore) Put(hash layerfs.Hash, meta Metadata) error {
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("artifactstore: close metadata record: %w", err)
 	}
-	path := s.path(hash)
+	path := s.path(owner, hash)
 	if err := os.Rename(tmpName, path); err != nil {
 		// Windows refuses a rename over an existing file. The record for one
-		// hash is content-derived and tiny; removing then renaming is the
-		// same accepted fallback the settings file uses.
+		// owner+hash is tiny; removing then renaming is the same accepted
+		// fallback the settings file uses.
 		if removeErr := os.Remove(path); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
 			return fmt.Errorf("artifactstore: replace metadata record: %w", err)
 		}
@@ -166,6 +212,10 @@ func (s *MetadataStore) Put(hash layerfs.Hash, meta Metadata) error {
 	}
 	// Best-effort directory fsync so the rename survives a crash; a platform
 	// that cannot sync a directory (Windows) still keeps the record visible.
+	if directory, openErr := os.Open(dir); openErr == nil {
+		_ = directory.Sync()
+		_ = directory.Close()
+	}
 	if directory, openErr := os.Open(s.Dir); openErr == nil {
 		_ = directory.Sync()
 		_ = directory.Close()
@@ -173,17 +223,22 @@ func (s *MetadataStore) Put(hash layerfs.Hash, meta Metadata) error {
 	return nil
 }
 
-// Get reads one metadata record. ok is false when no record exists or when the
-// record names no servable MIME type; callers treat both as not readable. A
-// malformed record, a mismatched blob id or a non-positive size is ErrCorrupt.
-func (s *MetadataStore) Get(hash layerfs.Hash) (Metadata, bool, error) {
+// Get reads one owner's metadata record. ok is false when no record exists for
+// this (tenant, session) or when the record names no servable MIME type;
+// callers treat both as not readable. A malformed record, a mismatched blob id
+// or a non-positive size is ErrCorrupt.
+func (s *MetadataStore) Get(tenantID, sessionID string, hash layerfs.Hash) (Metadata, bool, error) {
 	if s == nil || strings.TrimSpace(s.Dir) == "" {
 		return Metadata{}, false, ErrNotConfigured
 	}
 	if !hash.Valid() {
 		return Metadata{}, false, ErrInvalidBlobRef
 	}
-	file, err := os.Open(s.path(hash))
+	owner, _, _, err := ownerKey(tenantID, sessionID)
+	if err != nil {
+		return Metadata{}, false, err
+	}
+	file, err := os.Open(s.path(owner, hash))
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return Metadata{}, false, nil
@@ -227,8 +282,8 @@ func (s *MetadataStore) Get(hash layerfs.Hash) (Metadata, bool, error) {
 	return meta, true, nil
 }
 
-func (s *MetadataStore) path(hash layerfs.Hash) string {
-	return filepath.Join(s.Dir, string(hash)+".json")
+func (s *MetadataStore) path(owner string, hash layerfs.Hash) string {
+	return filepath.Join(s.Dir, owner, string(hash)+".json")
 }
 
 // OwnerStore records which (tenant, session) produced one artifact object.
@@ -382,10 +437,12 @@ type SessionArtifact struct {
 
 // Reader opens artifacts for one (tenant, session). A session may read an
 // object only when it produced it (the tenant+session owner marker written at
-// Put) and its layerfs retention still references it. The handler performs the
-// tenant/session lookup and relation decision before calling it; this marker
-// additionally prevents a colliding client-supplied session UUID in another
-// tenant from reaching the bytes.
+// Put) and its layerfs retention still references it. Metadata is read from
+// that same owner directory, so a different tenant/session that stored the
+// same bytes cannot change this reader's Content-Type/kind/name. The handler
+// performs the tenant/session lookup and relation decision before calling it;
+// this marker additionally prevents a colliding client-supplied session UUID
+// in another tenant from reaching the bytes.
 type Reader struct {
 	Store    *layerfs.Store
 	Metadata *MetadataStore
@@ -426,7 +483,7 @@ func (r *Reader) OpenSessionArtifact(ctx context.Context, tenantID, sessionID uu
 	if !owned || !referencedBySession(r.Store, hash, sessionID.String()) {
 		return SessionArtifact{}, ErrNotFound
 	}
-	meta, ok, err := r.Metadata.Get(hash)
+	meta, ok, err := r.Metadata.Get(tenantID.String(), sessionID.String(), hash)
 	if err != nil {
 		return SessionArtifact{}, err
 	}

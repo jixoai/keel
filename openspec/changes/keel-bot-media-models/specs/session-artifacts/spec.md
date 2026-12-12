@@ -44,13 +44,30 @@ session 中存在。
 - **WHEN** 该租户请求 session A 产生的 artifact
 - **THEN** 响应 404（tenant+session 产生标记不匹配），而不是靠「session 行存在」放行
 
+### Requirement: artifact 元数据按 (tenant, session) 归属
+
+元数据 MUST 按 (tenant, session) 归属持久化，与 tenant+session 产生标记位于同一
+owner 目录；同一字节在不同租户或不同 session 的元数据 MUST NOT 相互覆盖。读回
+MUST 使用请求 tenant/session 自己的 owner 记录；旧全局记录 MUST NOT 作为回退。
+
+#### Scenario: 跨租户同字节元数据隔离
+- **GIVEN** tenant A 以 `image/png` 写入字节 X，tenant B 以 `image/jpeg` 写入完全相同
+  的字节 X
+- **WHEN** 两个租户分别读回该 ref
+- **THEN** A 的 `Content-Type` 仍为 `image/png`，B 为 `image/jpeg`；B 的写入 MUST NOT
+  覆盖 A 的元数据
+
+#### Scenario: 同租户不同 session 同字节元数据隔离
+- **GIVEN** 同一租户的 session A 与 session B 写入相同字节，分别声明 `image/png`
+  与 `image/jpeg`
+- **WHEN** 两个 session 分别读回
+- **THEN** 各自得到自己声明的 `Content-Type`，元数据互不覆盖
+
 ### Requirement: Content-Type 来自 artifact 元数据，不嗅探
 
-产物写入时 MUST 持久化读回元数据（至少 MIME、kind、size）。读回路由的
-`Content-Type` MUST 来自该元数据记录，MUST NOT 由读回端嗅探字节猜测。MIME MUST 可
-解析且属于 `image/`、`video/`、`audio/` 或 `application/octet-stream`；元数据缺失、
-MIME 为空/非法或属于其它顶层类型（例如 provider 提供的 `text/html`）时，路由 MUST
-按不可读拒绝（404），MUST NOT 发明 `Content-Type`。
+读回路由的 `Content-Type` MUST 来自请求 owner 的元数据记录，MUST NOT 由读回端嗅探
+字节猜测。元数据缺失、MIME 为空/非法或属于其它顶层类型（例如 provider 提供的
+`text/html`）时，路由 MUST 按不可读拒绝（404），MUST NOT 发明 `Content-Type`。
 
 `Content-Length` MUST 是对象字节数；`X-Content-Type-Options: nosniff` MUST 被设置，
 防止浏览器把 provider 影响的字节重新解释为主动内容。响应 MUST 标记为私有缓存
@@ -65,6 +82,19 @@ MIME 为空/非法或属于其它顶层类型（例如 provider 提供的 `text/
 - **GIVEN** 一个被 session 引用保留、但没有 artifact 元数据的 layerfs 对象
 - **WHEN** 调用方读回该 ref
 - **THEN** 响应 404，而不是根据字节猜测类型
+
+### Requirement: 写入时 MIME 必须可服务且与 kind 匹配
+
+写入时声明的 MIME MUST 可解析且属于 `image/`、`video/`、`audio/` 或
+`application/octet-stream`，且媒体家族 MUST 与 kind 匹配（`application/octet-stream`
+可用于任意媒体 kind）；不可服务或与 kind 不匹配的 MIME MUST 使写入失败，而不是落一条
+读回时 404 的记录。declared 为空时才按 kind 使用 family 默认值。
+
+#### Scenario: 不可服务 MIME 写入失败
+- **GIVEN** image kind 的产物声明 `text/html`、`video/mp4`（与 kind 不匹配）或非法
+  MIME 字符串
+- **WHEN** 写入 artifact
+- **THEN** 写入 MUST 失败，且 MUST NOT 产生保留引用或可读回的 artifact 引用
 
 ### Requirement: HTTP Range
 
