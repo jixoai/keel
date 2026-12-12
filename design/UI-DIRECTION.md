@@ -56,7 +56,7 @@ Keel is the load-bearing spine that lets independent Agent work become one trust
 - **24 / 32px**: same silhouette and open counters, suitable for header and favicon. Header marks use theme-specific monochrome jade/green exports; UI icons remain lucide.
 - **512 / 1024px**: jade field, graphite structural mark, platform-appropriate corner/clear-space treatment. No bevel, gradient or black drop shadow.
 - **Dark / light**: the transparent mark is jade on graphite and botanical green on paper. The colored app tile is a stable brand asset, not a second application theme. A black/white silhouette is valid for template and print use.
-- **Destinations**: `web/icon.png` (NSH app source), `cmd/keel/assets/icon.png` (Go/native release asset), PNG favicon 16/32 plus ICO, apple-touch PNG, native ICNS/ICO, header SVGs and the native tray SVG. Generated sizes and checksums are recorded by the generator; native packaging uses the NSH `icon` setting and existing release copy path.
+- **Destinations**: `web/icon.png` is the committed NSH app source; `web/assets/brand/` carries header SVGs and 16/24/32/512/1024 renders, and `web/assets/tray-star.svg` is the monochrome native tray source (the established release path keeps its filename, not its old shape). `cmd/keel/assets/icon.png` is ignored release staging, copied from `web/icon.png`; it is never force-added. NSH derives the packaged favicon and native ICNS/ICO from the `icon` setting. Generated sizes and checksums are recorded by the generator; actual native packaging remains a maintainer/device gate.
 
 ## 3. Information architecture
 

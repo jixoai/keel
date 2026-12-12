@@ -172,7 +172,7 @@
   "shell.openChapter": "打开%{chapter}",
   "shell.openSettings": "打开设置",
   "shell.settings": "设置",
-  "shell.chapter.workspace": "工作区",
+  "shell.chapter.workspace": "工作",
   "shell.chapter.board": "任务",
   "shell.chapter.bots": "员工",
   "shell.chapter.teams": "团队",

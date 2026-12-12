@@ -48,7 +48,7 @@ const DESKTOP_FACTS = [
 
 async function openModels(width: number) {
   const view = await open("../../App.tsx", { width, host: { params: { fixture: true } } });
-  await view.press("id:system-bar-settings");
+  await view.press(width <= 767 ? "id:books-mobile-settings" : "id:books-settings");
   await view.waitFor("id:settings-page", { timeout: 30_000 });
   await view.waitFor("id:settings-default-facts", { timeout: 30_000 });
   return view;

@@ -1,11 +1,10 @@
 // The global system bar — the shell IA change.
 //
-// One bar for every route: the brand / window-drag area on the left, the
-// plugin top-band slot in the middle, and the system controls on the right
-// (sound on/off + sound settings, the notification panel, the light/dark
-// switch, the command palette, and window controls only where the host lets an
-// app draw them). It replaces the books shell's per-page brand strip and the
-// settings page's empty title band; each screen keeps its own toolbar below it.
+// One bar for every route: the Joined Keel mark / window-drag area on the left,
+// the plugin top-band slot in the middle, and a few global actions on the right.
+// Sound's toggle and preferences share one official menu; the chapter shell owns
+// Settings navigation, so the duplicate shortcut appears only on standalone
+// plugin/gallery routes. Host window controls remain native and conditional.
 //
 // Host rules this file follows:
 //   · the window's hidden title bar (`nsh.json` `window.titleBar`) puts the app
@@ -51,6 +50,8 @@ import {
 import {
   Button,
   Dialog,
+  DropdownMenu,
+  DropdownMenuItem,
   glassBlur,
   IconButton,
   Switch,
@@ -160,8 +161,7 @@ export function SystemBar() {
   );
 }
 
-/** The right end: the five system controls, then the window buttons only when
- * the host gives the app their area. */
+/** The right end: primary system actions and native controls supplied by the host. */
 function SystemBarActions() {
   const soundOn = () => soundPreferences().enabled;
   const dark = () => colorScheme() === "dark";
@@ -172,21 +172,30 @@ function SystemBarActions() {
       testID="system-bar-actions"
       style={{ flexShrink: 0, flexDirection: "row", alignItems: "center", gap: isMobile() ? space.xxs : space.xs }}
     >
-      <BarAction
-        testID="system-bar-sound"
-        icon={soundOn() ? "volume" : "volume-off"}
-        label={soundOn() ? "关闭提示音" : "打开提示音"}
-        terminalLabel={soundOn() ? "声" : "静"}
-        selected={soundOn()}
-        onPress={() => setSoundEnabled(!soundOn())}
-      />
-      <BarAction
-        testID="system-bar-sound-settings"
-        icon="settings"
-        label="声音设置"
-        terminalLabel="音设"
-        onPress={() => soundSettingsOpen.set(true)}
-      />
+      <DropdownMenu
+        testID="system-bar-sound-menu"
+        accessibilityLabel="声音设置与提示音开关"
+        trigger={
+          <If when={platform.idiom === "terminal"} else={
+            <IconButton testID="system-bar-sound" icon={soundOn() ? "volume" : "volume-off"}
+              label="声音选项" selected={soundOn()}
+              style={isMobile() ? { width: BOOK_TOUCH_PX, height: BOOK_TOUCH_PX } : undefined} />
+          }>
+            <Button testID="system-bar-sound" variant="ghost" label="声音"
+              accessibilityLabel="声音选项" selected={soundOn()} />
+          </If>
+        }
+      >
+        <DropdownMenuItem
+          testID="system-bar-sound-toggle"
+          icon={soundOn() ? "volume-off" : "volume"}
+          label={soundOn() ? "关闭提示音" : "打开提示音"}
+          checked={soundOn()}
+          onSelect={() => setSoundEnabled(!soundOn())}
+        />
+        <DropdownMenuItem testID="system-bar-sound-settings" icon="settings"
+          label="声音设置" onSelect={() => soundSettingsOpen.set(true)} />
+      </DropdownMenu>
       <BarAction
         testID="system-bar-notifications"
         icon="bell"
@@ -202,13 +211,15 @@ function SystemBarActions() {
         terminalLabel={dark() ? "浅色" : "深色"}
         onPress={toggleTheme}
       />
-      <BarAction
-        testID="system-bar-settings"
-        icon="settings"
-        label="打开设置"
-        terminalLabel="设置"
-        onPress={() => store.openSettings()}
-      />
+      <If when={store.route() === "plugins" || store.route() === "kit"}>
+        <BarAction
+          testID="system-bar-settings"
+          icon="settings"
+          label="打开设置"
+          terminalLabel="设置"
+          onPress={() => store.openSettings()}
+        />
+      </If>
       <BarAction
         testID="system-bar-command"
         icon="command"

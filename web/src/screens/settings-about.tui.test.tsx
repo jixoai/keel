@@ -22,7 +22,7 @@ const openAbout = async (width: number, injectNsh = true) => {
     // toolchain version rides the development launch (the fixture transport).
     host: { params: { fixture: true, ...(injectNsh ? { build: { nsh: NSH } } : {}) } },
   });
-  await app.press("id:system-bar-settings");
+  await app.press(width <= 767 ? "id:books-mobile-settings" : "id:books-settings");
   await app.waitFor("id:settings-page");
   await app.press("id:settings-section-about");
   await app.waitFor("id:settings-about");

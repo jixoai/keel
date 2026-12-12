@@ -6,20 +6,20 @@
 - [x] 1.3 Capture and inspect the actual baseline at 1280/390 before changing production UI code (1280 provided Chrome baseline; 390 true-viewport in-app browser; precise 2× CDP pairs supplemented by maintainer before package overwrite).
 
 ## 2. First vertical slice (P0 / slice 1)
-- [ ] 2.1 Replace semantic theme palettes application-wide (board/settings/plugins/auth/TUI/five states inherit the same source); define restrained surfaces, typography, spacing and interaction hierarchy.
-- [ ] 2.1a Design 3 product-semantic brand concepts, select 1, ship reproducible SVG/geometry + 16/24/32/512/1024 renders, header, favicon, native app and monochrome tray assets; inspect small/large on light/dark.
-- [ ] 2.2 Simplify desktop/mobile navigation and shared system chrome while preserving route, host and capability behavior.
-- [ ] 2.3 Upgrade the session list and workspace header, keeping realtime updates and making session creation discoverable.
-- [ ] 2.4 Upgrade the welcome, reading column and composer; preserve stream, draft, queue, guide, stop, approval and scroll behavior.
+- [x] 2.1 Replace semantic theme palettes application-wide (board/settings/plugins/auth/TUI/five states inherit the same source); define restrained surfaces, typography, spacing and interaction hierarchy.
+- [x] 2.1a Design 3 product-semantic brand concepts, select 1, ship reproducible SVG/geometry + 16/24/32/512/1024 renders, header, favicon, native app and monochrome tray assets; inspect small/large on light/dark.
+- [x] 2.2 Simplify desktop/mobile navigation and shared system chrome while preserving route, host and capability behavior.
+- [x] 2.3 Upgrade the session list and workspace header, keeping realtime updates and making session creation discoverable.
+- [x] 2.4 Upgrade the welcome, reading column and composer; preserve stream, draft, queue, guide, stop, approval and scroll behavior.
 - [ ] 2.5 Verify loading/empty/error/permission/success, 44px touch targets and 1280/390 layouts; verify light/dark.
 
 ## 3. Evidence and engineering gates (P0 / slice 1)
-- [ ] 3.1 Add focused TUI tests for responsive navigation, welcome prefills and state guidance.
-- [ ] 3.2 Run `cd web && nsh check` and relevant `nsh test --target tui <file>`; retain exact results.
-- [ ] 3.3 Run every executable `scripts/kit-*.mjs --self-test` and `--web web`; do not run the generated vocabulary as a CLI.
-- [ ] 3.4 Run `pnpm exec openspec validate keel-ui-overhaul --strict`.
+- [x] 3.1 Add focused TUI tests for responsive navigation, welcome prefills and state guidance.
+- [x] 3.2 Run `cd web && nsh check` and relevant `nsh test --target tui <file>`; retain exact results.
+- [x] 3.3 Run every executable `scripts/kit-*.mjs --self-test` and `--web web`; do not run the generated vocabulary as a CLI.
+- [x] 3.4 Run `pnpm exec openspec validate keel-ui-overhaul --strict`.
 - [ ] 3.5 Capture after and each interaction step, inspect screenshots, fix visual defects and generate the HTML report with UI-file `UNCOVERED=0`.
-- [ ] 3.6 Record external gaps in root `NEEDS.md`, create focused local commits with the required attribution, and hand off without push/PR/deploy.
+- [x] 3.6 Record external gaps in root `NEEDS.md`, create focused local commits with the required attribution, and hand off without push/PR/deploy.
 - [ ] 3.7 Archive this Phase 1 change only after acceptance and independent review; later slices use their own changes.
 
 ## Review gates (Phase 1)

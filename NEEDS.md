@@ -1,0 +1,31 @@
+# Remaining acceptance needs — Keel UI overhaul Phase 1
+
+State: source changes are local to `task/keel-ui-overhaul`. The worktree preview uses `?fixture=1`; this is layout/interaction evidence, not proof of production service behavior. This file remains open until independent review and external acceptance are complete.
+
+## Before PR evidence is finalized
+
+- [ ] After the final source commit, recapture the eight `after-{welcome,chat}-{1280,390}-{dark,light}.png` frames with the maintainer's exact 2× CDP pipeline. The current eight frames predate the final English chapter-label shortening (`Tasks` → `Board`, `Employees` → `Bots`); keep the original `before/` frames unchanged.
+- [ ] Generate and inspect the final step-by-step HTML report from that same frozen commit. The current in-browser interaction checks used the local fixture and 1× browser screenshots; they are supplementary, not replacements for the 2× comparison frames.
+- [ ] Publish the report through the approved public reporting path when the maintainer opens the PR; no public host, PR, push, deployment, or production change was performed here.
+
+## Observed follow-up outside Phase 1
+
+- [ ] At 390px in English Settings, the secondary navigation truncates several labels (including Appearance, Model access, Checkpoints, Capabilities and Shortcuts). Triage this in the Settings follow-up slice; it was observed but intentionally not folded into the workspace-first scope.
+
+## Independent review gates
+
+- [ ] A — independent security review of capability gates, authentication boundaries, fixture isolation and secret handling.
+- [ ] B — independent function/linkage review of navigation, session ownership, real-service SSE/update behavior, approvals, failure recovery and draft persistence.
+- [ ] C — independent visual/device review of 375/390/768/1440 layouts, dark/light, five states, touch bounds and overflow.
+- [ ] Resolve all P0/P1 findings and record remaining P2 items before calling Phase 1 accepted. Do not archive this OpenSpec change before that point.
+
+## Real environment and host verification
+
+- [ ] Run the critical journey against an authorized real service/tenant; verify actual session creation (including explicit Bot choice when multiple Bots are available), SSE updates, send/approval/failure behavior and permissions. Fixture transport cannot establish these claims.
+- [ ] Verify packaged native app icons, derived favicon/ICNS/ICO and tray artwork on supported host/device builds. `nsh package --target web` verifies only the web bundle; it does not prove native packaging or device rendering.
+- [ ] Complete real native/touch hardware checks and the CI/release acceptance path. TUI tests and browser emulation are not native-device evidence.
+- [ ] Revisit the known NSH 0.9.0 web-test runner failure (`nsh-testing` wasm `Screen::chain` cfg error) when upstream/toolchain support is available; do not attribute that known host compile issue to this UI change or claim the Web test shard passed.
+
+## Local evidence boundary
+
+- TUI checks and the packaged fixture preview prove only the exercised local paths. They do not substitute for the independent A/B/C reviews, CI, real service, native-device, PR, deployment or post-deployment verification above.

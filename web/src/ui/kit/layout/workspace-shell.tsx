@@ -29,7 +29,7 @@
 //     chrome rounds with when it draws a panel face.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { effect, signal, Storage, untracked, View, windowSize } from "nsh";
-import { color, paneMaxRatio, paneWidth, zIndex } from "../tokens";
+import { color, paneMaxRatio, paneWidth, space, workshop, zIndex } from "../tokens";
 import { glassBlur } from "../components/styles";
 import {
   clampMaxSize,
@@ -53,8 +53,8 @@ import {
   workspaceSidebarCollapsedWidthPx,
 } from "./sidebar";
 
-/** The header/toolbar row: h-12. */
-export const WORKSPACE_SHELL_HEADER_HEIGHT_PX = 48;
+/** #228 · 2026-12-12：Quiet Workshop 的固定标题带。 */
+export const WORKSPACE_SHELL_HEADER_HEIGHT_PX = workshop.headerHeight;
 /** The main column never gets narrower than this. */
 export const WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX = 320;
 /** ≤ this, the shell is one column with a drawer (zcode's 767px breakpoint). */
@@ -444,8 +444,8 @@ function ShellColumn(props: { header?: JSX.Element; children: JSX.Element }) {
               minWidth: 0,
               flexDirection: "row",
               alignItems: "center",
-              paddingHorizontal: 12,
-              gap: 8,
+              paddingHorizontal: space.xl,
+              gap: space.md,
             }}
           >
             {props.header}

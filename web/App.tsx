@@ -18,9 +18,9 @@
 //
 // The workspace's right pane is its own screen
 // (`src/screens/session-status-pane.tsx`) — the open session's running facts.
-// The settings page's 外观 section can still switch the scheme at runtime; the
-// launch appearance is locked to dark (`nsh.json`) because the light palette
-// has not been through acceptance.
+// The settings page and the global appearance control can switch the semantic
+// scheme at runtime; the packaged launch remains dark until the maintainer
+// chooses a different product default.
 //
 // NSH components run once: every reactive read lives in the vnode getters (JSX
 // or an `<If>`), never in a body-level `if` or a local.
@@ -76,6 +76,7 @@ import {
   type ToastTone,
   typeScale,
   weight,
+  touchTargetStyle,
   PANE_BREAKPOINT_DESKTOP_PX,
   WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX,
   WorkspaceShell,
@@ -273,6 +274,7 @@ function HeaderAction(props: {
   selected?: boolean;
   testID?: string;
 }) {
+  const touch = () => singleColumn() && platform.idiom !== "terminal";
   return (
     <If
       when={platform.idiom === "terminal"}
@@ -282,6 +284,7 @@ function HeaderAction(props: {
           icon={props.icon}
           label={props.label}
           selected={props.selected}
+          style={touch() ? touchTargetStyle(true) : undefined}
           onPress={props.onPress}
         />
       }

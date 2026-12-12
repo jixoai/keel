@@ -42,9 +42,6 @@ import {
   CollapsibleTrigger,
   Empty,
   EmptyContent,
-  EmptyDescription,
-  EmptyMedia,
-  EmptyTitle,
   IconButton,
   Separator,
   Spinner,
@@ -65,7 +62,10 @@ import {
   box,
   column,
   corners,
-  overlay,} from "../ui/kit";
+  workshop,
+  touchTarget,
+} from "../ui/kit";
+import { KeelMark } from "../ui/keel-brand";
 import { McpAppSlot } from "../surfaces/mcp-app";
 import { currentPluginTarget } from "../plugins/forms";
 import { PluginMessagePartSlot, PluginToolRendererEntry, PluginToolRendererSlot } from "../plugins/slots";
@@ -1847,40 +1847,40 @@ export function QueuePanel(props: { queue: QueueItemView[]; onRemove?: (requestI
   );
 }
 
-/** A greeting for the hour the panel was opened on (C14). */
-function greetingFor(date: Date): string {
-  const hour = date.getHours();
-  if (hour >= 5 && hour < 11) return "早上好";
-  if (hour >= 11 && hour < 13) return "中午好";
-  if (hour >= 13 && hour < 18) return "下午好";
-  if (hour >= 18 && hour < 23) return "晚上好";
-  return "夜深了";
-}
-
 export function EmptyConversation(props: { onSuggestion: (text: string) => void; suggestions?: boolean }) {
   const suggestions = [
-    "帮我总结一下这周的发布准备情况",
-    "检查三个服务的健康状态",
-    "把行动项按负责人分组",
+    "先问我几句，再帮我梳理今天的优先事项",
+    "把这段材料整理成清晰的行动项",
+    "帮我检查一项工作，并说明结果依据",
   ];
   return (
-    <Empty accessibilityLabel="空会话" style={{ flex: 1, justifyContent: "center" }}>
-      <EmptyMedia icon="spark" tone="brand" />
-      <View style={{ alignItems: "center", gap: space.sm }}>
-        <EmptyTitle label={`${greetingFor(new Date())}，我是 Keel`} />
-        <EmptyDescription label="发送一条消息，Keel 会在这里开始工作。" />
-        <EmptyDescription label="运行中可以补充引导，需要时再处理审批。" />
+    <Empty
+      testID="conversation-welcome"
+      accessibilityLabel="Keel 工作台欢迎区"
+      style={{ flex: 1, minHeight: 0, justifyContent: "center", paddingHorizontal: space.xl, paddingVertical: space["2xl"], gap: space["4xl"] }}
+    >
+      <KeelMark size={workshop.welcomeMark} accessibilityLabel="Joined Keel 品牌标记" />
+      <View style={{ width: "100%", maxWidth: workshop.welcomeMeasure, alignItems: "center", gap: space.md }}>
+        <Text style={{ fontSize: typeScale["3xl"], fontWeight: weight.semibold, color: color.foreground, textAlign: "center" }}>
+          从一件事开始
+        </Text>
+        <Text style={{ fontSize: typeScale.base, lineHeight: Math.round(typeScale.base * lineHeight.relaxed),
+          color: color.mutedForeground, textAlign: "center" }}>
+          说清你想完成什么。Keel 会协助推进，并把过程与结果留在这里。
+        </Text>
       </View>
-      {/* A hidden composer has nowhere to put the suggestion: the buttons would
-          set a draft no visible input can show. */}
+      {/* Suggestions only prefill the real composer; they never submit a turn. */}
       <If when={props.suggestions !== false}>
-        <EmptyContent style={{ flexWrap: "wrap", justifyContent: "center", maxWidth: overlay.sheet }}>
+        <EmptyContent style={{ width: "100%", maxWidth: workshop.welcomeMeasure,
+          flexDirection: "column", alignItems: "stretch", gap: space.sm }}>
           {suggestions.map((text) => (
             <Button
               variant="secondary"
+              icon="message"
               label={text}
-              accessibilityLabel={`使用建议 ${text}`}
+              accessibilityLabel={`填入建议，不会发送：${text}`}
               focusStyle={focusRingInset()}
+              style={{ minHeight: touchTarget, alignSelf: "stretch", justifyContent: "flex-start", paddingHorizontal: space.lg }}
               onPress={() => props.onSuggestion(text)}
             />
           ))}
