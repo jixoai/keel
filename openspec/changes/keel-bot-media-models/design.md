@@ -318,11 +318,13 @@ at-least-once 重放；只靠 provider 的 `Idempotency-Key` 不够（不是所�
 - `VideoTool.Execute` 把 durable `callID` 写进 tool context；job provider 以
   `session + "\x00" + callID` 为 key。
 - `LayerFSVideoJobJournal`（`<layerfs root>/video-jobs/<sha256(key)>.json`）在 create
-  **前**查、create **后先写 jobId** 再轮询。重放命中时直接恢复 poll，绝不再 POST。
-- 记录同时保存 provider/model fingerprint；绑定变化时 fail closed，不去 poll 另一个
-  endpoint 的 job。
-- 没有 journal、callID 或 session 时，create 前返回 typed `config`，不进行任何计费
-  请求。journal 读坏/写失败同样 fail closed；写失败时 job 已创建，错误标记不可重试。
+  **前原子 reserve**：`O_CREATE|O_EXCL` 写 `creating` 记录，只有一个 winner 可 POST；
+  loser 等待并读取 winner 的 jobId 后 resume。create **后先写 jobId** 再轮询；记录带
+  provider/model fingerprint，绑定变化时 fail closed。
+- 只有 `creating` 无 jobId（上一次创建结果未知）、journal 读坏、reserve/Put 写失败、
+  缺 journal/callID/session 都 fail closed（config/artifact，非重试），绝不盲 POST。
+  reserve 写失败发生在 create 前，create 计数为 0；jobId Put 失败发生在 create 后，
+  错误标记不可重试且不再轮询。
 - create 请求同时带 `Idempotency-Key: keel-video-<sha256(key)>` 作为第二道防线。
 - 记录不删除：删除会在 tool.result 尚未提交时重新打开 create 窗口。
 
@@ -337,14 +339,23 @@ at-least-once 重放；只靠 provider 的 `Idempotency-Key` 不够（不是所�
   data URL，也没有 `base64.EncodeToString`。`postJSON` 的注释明确 media wire 必须用
   `postStream`。
 - 8MiB layerfs i2v 用例验证服务端解码后的字节与对象逐字节一致。
+- 流式 JSON writer 的 `"`/`\` 转义修复为单反斜线；`json.Unmarshal` round-trip
+  覆盖引号、反斜线、换行、控制字符与 Unicode，并用真实 image provider fake server
+  断言收到的 prompt 与输入逐字节一致。
 
 **P1-3 job 错误 code 脱敏。** provider 的 `error.code` 与 `error.message` 都经
 `sanitize(..., apiKey)`（含长度上限）后再进入错误；回归用例把 code 设成 API key，
 断言结果只出现 `[redacted]`。
 
 **P2。** create 500 用例断言 create 计数恰为 1；内容 JSON 下载补齐
-`b64_json` / `data` 字符串 / `data.b64_json` 三种形状与 MIME/字节断言。
+`b64_json` / `data` 字符串 / `data.b64_json` 三种形状与 MIME/字节断言。404/405 同步
+回退改用 `jobCtx`，回退超 job deadline 返回 `timeout`/`retryable:false`；journal
+腐坏、reserve 失败、jobId Put 失败、fingerprint mismatch 都有 create/poll 计数断言。
 
-残余：create 响应成功后、journal rename 完成前的进程崩溃窗口由 `Idempotency-Key`
-兜底；不支持该头的网关仍可能重复计费。同步回退没有 job id 可恢复，只带独立
-namespace 的 `Idempotency-Key`；journal 记录当前不清理（每次 tool call 一个小 JSON）。
+残余：create 前原子 reserve 已消除并发/重放双 POST；create 成功后、jobId Put 完成前的
+崩溃会留下 creating 记录，重放按“结果未知”fail closed（不重复 POST，需人工确认/
+清理），reserve 的数据与目录已 fsync（best effort），`Idempotency-Key` 仅第二道防线。
+同步回退没有 job id 可恢复，只带独立 namespace 的 `Idempotency-Key`；journal 记录当前
+不清理（每次 tool call 一个小 JSON）。chunked / 无 Content-Length 的请求尚未用真实
+网关验证；若网关拒绝，后续方案是流式写入有界临时文件并设置已知 `Content-Length`，
+本轮不实现。

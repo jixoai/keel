@@ -452,6 +452,48 @@
         还原后绿。
       - 把 `jobFailure` 的 code 脱敏去掉 → code 泄露用例变红，还原后绿。
 
-- 残余风险：create 成功后、journal rename 完成前的崩溃窗口依赖 `Idempotency-Key`
-  兜底（不支持该头的网关仍可能重复计费）；同步回退只有 `Idempotency-Key`、没有
-  job id 可恢复；journal 记录当前不清理（每次 tool call 一个小 JSON）。
+- 残余风险：create 前原子 reserve 已消除并发/重放双 POST；create 成功后、jobId Put
+  完成前的崩溃会留下 creating 记录，重放按“结果未知”fail closed（不重复 POST，需人工
+  确认/清理）；reserve 的数据与目录已 fsync（best effort），`Idempotency-Key` 仅第二道
+  防线。同步回退没有 job id 可恢复，reservation 保持 creating，重放 fail closed（不会
+  重复同步生成）。journal 记录当前不清理（每次 tool call 一个小 JSON）。chunked/无
+  Content-Length 尚未用真实网关验证；若被拒绝，后续退化为有界临时文件 + 已知
+  `Content-Length`。
+
+### PR3 delta 复核修复（2026-12-12，0 P0 / 2 P1 / 3 P2）
+
+- [x] P1-1 流式 JSON 转义：`writeJSONString` 的 `"`/`\` 改为单反斜线 + 原字符；
+      控制字符继续 `\u00xx`/`\n`/`\r`/`\t`。
+      验证：`TestWriteJSONStringRoundTrip`（引号/反斜线/换行/控制字符/Unicode 的
+      `json.Unmarshal` round-trip）、`TestImageWireJSONEscapingRoundTrip`（真实
+      HTTPImageProvider → fake server，断言收到的 prompt 逐字节一致）。
+- [x] P1-2 journal 原子 claim：`VideoJobJournal.Reserve` 用
+      `O_CREATE|O_EXCL` 写 `creating` 记录，只有 winner 可 POST；loser 在
+      `ReserveWait` 内等待 jobId 后 resume。只有 creating 无 jobId、journal 读坏、
+      reserve 写失败、jobId Put 失败、fingerprint mismatch 都 fail closed；
+      reserve 失败 create=0，jobId Put 失败 create=1/poll=0。
+      验证：`TestOpenAIVideoJobConcurrentReplayClaimsOnce`（barrier 双并发 create=1）、
+      `TestOpenAIVideoJobCreatingReservationFailsClosed`（create=0）、
+      `TestOpenAIVideoJobCorruptJournalFailsClosed`（create/poll=0）、
+      `TestOpenAIVideoJobReserveFailureDoesNotCreate`、
+      `TestOpenAIVideoJobPostCreateJournalFailureDoesNotPoll`、
+      `TestOpenAIVideoJobFingerprintMismatchDoesNotCreateOrPoll`。
+- [x] P2-1 404/405 同步回退改用 `jobCtx`；回退超 job deadline 时
+      `contextFailure` 返回 `timeout`/`retryable:false`。
+      验证：`TestOpenAIVideoJobFallbackHonorsJobDeadline`（create=1、fallback=1、
+      timeout）。
+- [x] P2-2 journal 腐坏/reserve 失败/Put 失败/fingerprint mismatch 回归覆盖（同上）。
+- [x] P2-3 chunked/无 Content-Length 未用真实网关验证；design 记录后续方案：若网关
+      拒绝 chunked，退化为有界临时文件 + 已知 `Content-Length`，本轮不实现。
+- [x] 门禁（delta 轮）：`gofmt -l .` 空；`go vet ./...` 0；`go build ./...` 0；
+      `go test ./...` 0（135 个包，含无测试包）；受影响包
+      `go test -race -p 1 ./internal/mediaadapter ./internal/mediawiring ./internal/servicehost`
+      全绿（回退 deadline 用例的计数器已改 atomic，race 0）；
+      `openspec validate keel-bot-media-models --strict` valid；
+      `node site/scripts/check-citations.mjs` 1500 OK；
+      `scripts/binary-size.sh --base origin/main --budget-kb 8192` OK
+      （keel linux/amd64 +108 KiB、arm64 +128 KiB；runtime amd64 +48 KiB、arm64 +0）。
+- [x] mutation 证据（本轮，修复后还原）：
+      - 把转义符号改回 raw 双反斜线 → `TestWriteJSONStringRoundTrip` 变红（invalid JSON）。
+      - 去掉 `O_EXCL`（改 `O_CREATE|O_WRONLY`）→ barrier 并发用例 create=2，变红。
+      - 回退改回原始 `ctx` → 回退 deadline 用例不再 timeout，变红。

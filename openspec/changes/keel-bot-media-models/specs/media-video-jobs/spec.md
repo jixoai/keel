@@ -57,23 +57,27 @@ MUST NOT 回退到其它 wire；返回的错误 MUST 标记 `retryable:false`。
 - **THEN** 只发出一次创建请求，返回非重试错误，MUST NOT 调用同步
   `/videos/generations`
 
-### Requirement: 崩溃重放不得重复创建计费 job
+### Requirement: 崩溃重放与并发不得重复创建计费 job
 
-runner 对未提交的 tool call 是 at-least-once 重放，视频 job 创建是可计费请求。每个
-job 创建 MUST 以 durable tool call 身份（session + toolCallId）为 key：
-
-- create 前 MUST 查询持久 journal；命中 MUST 直接恢复该 job 的轮询/下载，MUST NOT 再次
-  `POST /videos`。
-- create 成功后 MUST 先把 job id 写入 journal，再开始轮询；记录 MUST 带 provider/model
-  fingerprint，绑定变化时 MUST fail closed。
-- 没有 journal、session 或 toolCallId 时 MUST 在 create 前返回 typed `config`，MUST NOT
-  发起计费请求；journal 读坏或写失败 MUST fail closed。
-- create 请求 MAY 额外带 `Idempotency-Key` 作为第二道防线，但 MUST NOT 只依赖它。
+runner 对未提交 tool call 是 at-least-once 重放，job 创建可计费。create 前 MUST 原子
+reserve（如 `O_CREATE|O_EXCL`）认领 (session, toolCallId)：只有一个 winner 可 POST；
+loser 等待 jobId 后 resume；只有 creating 无 jobId、journal 读坏或写失败 MUST fail
+closed（`config`，不盲 POST）。create 成功后 MUST 先写 jobId 再轮询，记录带
+provider/model fingerprint；`Idempotency-Key` 仅第二道防线。
 
 #### Scenario: 创建后崩溃/重放
 - **GIVEN** 首次调用创建了 job 并把 job id 写入 journal，随后在轮询阶段超时/崩溃
 - **WHEN** runner 以同一 session + toolCallId 重放
 - **THEN** 创建请求计数仍为 1，重放继续轮询并下载结果
+
+#### Scenario: 并发同一 tool call
+- **WHEN** 两个相同 (session, toolCallId) 的调用同时执行
+- **THEN** 只有一个 winner 发出创建请求；另一个等待后 resume 同一个 job，
+  创建请求计数为 1
+
+#### Scenario: 有 creating 记录但没有 job id
+- **WHEN** journal 中只有一个 creating 记录（上一次创建结果未知）
+- **THEN** 返回 `error_type:"config"`、`retryable:false`，创建与轮询请求计数都为 0
 
 #### Scenario: 缺少 journal 或 call id
 - **WHEN** job provider 没有 journal，或 context 没有 tool call id/session
@@ -101,7 +105,8 @@ job 创建 MUST 以 durable tool call 身份（session + toolCallId）为 key：
 
 当且仅当 `POST /videos` 返回 404/405（provider 不实现 job 端点）时，provider MAY 回退
 到同步 `POST /videos/generations`。回退 MUST 发生在任何 job 存在之前；其它创建失败
-（400/429/5xx/超时/网络）MUST NOT 回退或重试。
+（400/429/5xx/超时/网络）MUST NOT 回退或重试。回退请求 MUST 受同一个 job 总超时约束；
+总超时耗尽 MUST 返回 `timeout`、`retryable:false`。
 
 #### Scenario: 404 回退
 - **WHEN** `POST /videos` 返回 404

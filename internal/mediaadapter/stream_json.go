@@ -135,7 +135,7 @@ func writeJSONString(w io.Writer, s string) error {
 		c := s[index]
 		switch {
 		case c == '"' || c == '\\':
-			if _, err := io.WriteString(w, `\\`); err != nil {
+			if _, err := io.WriteString(w, "\\"); err != nil {
 				return err
 			}
 			if _, err := w.Write([]byte{c}); err != nil {

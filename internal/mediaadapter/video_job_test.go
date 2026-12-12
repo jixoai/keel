@@ -9,8 +9,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -849,4 +851,327 @@ func (p *callIDRecordingProvider) GenerateVideo(ctx context.Context, _ VideoRequ
 	p.callID, _ = ToolCallIDFromContext(ctx)
 	p.requests++
 	return VideoBatch{Assets: []ProviderAsset{{Data: []byte("mp4"), Mime: "video/mp4"}}}, nil
+}
+
+func TestOpenAIVideoJobConcurrentReplayClaimsOnce(t *testing.T) {
+	var mu sync.Mutex
+	creates := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/videos":
+			mu.Lock()
+			creates++
+			mu.Unlock()
+			// Hold the winner long enough for the loser to observe the
+			// reservation without a job id.
+			time.Sleep(40 * time.Millisecond)
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"id":"video_concurrent","status":"queued","model":"vid-1"}`)
+		case r.Method == http.MethodGet && r.URL.Path == "/videos/video_concurrent":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"id":"video_concurrent","status":"completed","model":"vid-1"}`)
+		case r.Method == http.MethodGet && r.URL.Path == "/videos/video_concurrent/content":
+			w.Header().Set("Content-Type", "video/mp4")
+			_, _ = w.Write([]byte("concurrent-mp4"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	journal := &LayerFSVideoJobJournal{
+		Dir:         t.TempDir(),
+		ReserveWait: time.Second,
+		ReservePoll: 5 * time.Millisecond,
+	}
+	provider, err := NewOpenAIVideoProvider(OpenAIVideoConfig{
+		BaseURL: server.URL, APIKey: "video-key", Model: "vid-model",
+		PollInterval: time.Millisecond,
+		JobTimeout:   2 * time.Second,
+		Journal:      journal,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := jobCallContext(t, "session-concurrent", "call-concurrent")
+	start := make(chan struct{})
+	errs := make(chan error, 2)
+	var wg sync.WaitGroup
+	for index := 0; index < 2; index++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			_, err := provider.GenerateVideo(ctx, VideoRequest{Prompt: "concurrent"})
+			errs <- err
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("concurrent call failed: %v", err)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if creates != 1 {
+		t.Fatalf("create calls = %d, want exactly 1 for two concurrent copies of one tool call", creates)
+	}
+}
+
+func TestOpenAIVideoJobCreatingReservationFailsClosed(t *testing.T) {
+	creates := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		creates++
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+
+	journal := &LayerFSVideoJobJournal{
+		Dir:         t.TempDir(),
+		ReserveWait: 20 * time.Millisecond,
+		ReservePoll: 5 * time.Millisecond,
+	}
+	key, err := videoJobJournalKey("session-creating", "call-creating")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fingerprint := videoJobFingerprint(server.URL, "vid-model")
+	if _, claimed, err := journal.Reserve(context.Background(), key, fingerprint); err != nil || !claimed {
+		t.Fatalf("seed reservation: claimed=%v err=%v", claimed, err)
+	}
+	provider, err := NewOpenAIVideoProvider(OpenAIVideoConfig{
+		BaseURL: server.URL, APIKey: "video-key", Model: "vid-model",
+		Journal: journal,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = provider.GenerateVideo(jobCallContext(t, "session-creating", "call-creating"), VideoRequest{Prompt: "x"})
+	var typed *Error
+	if !asAdapterError(err, &typed) || typed.Kind != KindConfig || typed.Retryable {
+		t.Fatalf("error = %v, want a non-retryable config error for an unknown create outcome", err)
+	}
+	if !strings.Contains(typed.Message, "unknown outcome") {
+		t.Fatalf("message = %q, want the unknown-outcome explanation", typed.Message)
+	}
+	if creates != 0 {
+		t.Fatalf("create calls = %d, want 0", creates)
+	}
+}
+
+func TestOpenAIVideoJobCorruptJournalFailsClosed(t *testing.T) {
+	creates, polls := 0, 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			creates++
+		} else {
+			polls++
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+
+	journal := &LayerFSVideoJobJournal{
+		Dir:         t.TempDir(),
+		ReserveWait: 20 * time.Millisecond,
+		ReservePoll: 5 * time.Millisecond,
+	}
+	if err := os.MkdirAll(journal.Dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	key, err := videoJobJournalKey("session-corrupt", "call-corrupt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, err := journal.recordPath(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"jobId":`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	provider, err := NewOpenAIVideoProvider(OpenAIVideoConfig{
+		BaseURL: server.URL, APIKey: "video-key", Model: "vid-model",
+		Journal: journal,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = provider.GenerateVideo(jobCallContext(t, "session-corrupt", "call-corrupt"), VideoRequest{Prompt: "x"})
+	var typed *Error
+	if !asAdapterError(err, &typed) || typed.Kind != KindConfig || typed.Retryable {
+		t.Fatalf("error = %v, want a non-retryable config error", err)
+	}
+	if creates != 0 || polls != 0 {
+		t.Fatalf("wire calls = create %d poll %d, want 0/0", creates, polls)
+	}
+}
+
+type failingReserveJournal struct {
+	err error
+}
+
+func (f *failingReserveJournal) Reserve(context.Context, string, string) (VideoJobRecord, bool, error) {
+	return VideoJobRecord{}, false, f.err
+}
+
+func (f *failingReserveJournal) Put(context.Context, string, VideoJobRecord) error { return nil }
+
+func TestOpenAIVideoJobReserveFailureDoesNotCreate(t *testing.T) {
+	creates := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		creates++
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+	provider, err := NewOpenAIVideoProvider(OpenAIVideoConfig{
+		BaseURL: server.URL, APIKey: "video-key", Model: "vid-model",
+		Journal: &failingReserveJournal{err: &Error{
+			Family: FamilyVideo, Op: "journal", Kind: KindArtifact,
+			Message: "reservation store is unavailable",
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = provider.GenerateVideo(jobCallContext(t, "session-reserve-fail", "call-reserve-fail"), VideoRequest{Prompt: "x"})
+	var typed *Error
+	if !asAdapterError(err, &typed) || typed.Kind != KindArtifact || typed.Retryable {
+		t.Fatalf("error = %v, want a non-retryable artifact error", err)
+	}
+	if creates != 0 {
+		t.Fatalf("create calls = %d, want 0", creates)
+	}
+}
+
+type putFailJournal struct {
+	fingerprint string
+	err         error
+}
+
+func (f *putFailJournal) Reserve(_ context.Context, _ string, fingerprint string) (VideoJobRecord, bool, error) {
+	f.fingerprint = fingerprint
+	return VideoJobRecord{Fingerprint: fingerprint, State: videoJobStateCreating}, true, nil
+}
+
+func (f *putFailJournal) Put(context.Context, string, VideoJobRecord) error { return f.err }
+
+func TestOpenAIVideoJobPostCreateJournalFailureDoesNotPoll(t *testing.T) {
+	creates, polls := 0, 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/videos":
+			creates++
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"id":"video_put_fail","status":"queued"}`)
+		case r.Method == http.MethodGet:
+			polls++
+			w.WriteHeader(http.StatusInternalServerError)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	provider, err := NewOpenAIVideoProvider(OpenAIVideoConfig{
+		BaseURL: server.URL, APIKey: "video-key", Model: "vid-model",
+		Journal: &putFailJournal{err: &Error{
+			Family: FamilyVideo, Op: "journal", Kind: KindArtifact,
+			Message: "journal write failed",
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = provider.GenerateVideo(jobCallContext(t, "session-put-fail", "call-put-fail"), VideoRequest{Prompt: "x"})
+	var typed *Error
+	if !asAdapterError(err, &typed) || typed.Kind != KindArtifact || typed.Retryable {
+		t.Fatalf("error = %v, want a non-retryable artifact error", err)
+	}
+	if creates != 1 || polls != 0 {
+		t.Fatalf("wire calls = create %d poll %d, want 1/0 (job created, journal write failed)", creates, polls)
+	}
+}
+
+func TestOpenAIVideoJobFingerprintMismatchDoesNotCreateOrPoll(t *testing.T) {
+	creates, polls := 0, 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			creates++
+		} else {
+			polls++
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+
+	journal := &LayerFSVideoJobJournal{Dir: t.TempDir()}
+	key, err := videoJobJournalKey("session-fp", "call-fp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := journal.Put(context.Background(), key, VideoJobRecord{
+		JobID: "video_old", Fingerprint: "different-provider/model", State: videoJobStateCreated,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	provider, err := NewOpenAIVideoProvider(OpenAIVideoConfig{
+		BaseURL: server.URL, APIKey: "video-key", Model: "vid-model",
+		Journal: journal,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = provider.GenerateVideo(jobCallContext(t, "session-fp", "call-fp"), VideoRequest{Prompt: "x"})
+	var typed *Error
+	if !asAdapterError(err, &typed) || typed.Kind != KindConfig || typed.Retryable {
+		t.Fatalf("error = %v, want a non-retryable config error", err)
+	}
+	if !strings.Contains(typed.Message, "different provider/model") {
+		t.Fatalf("message = %q", typed.Message)
+	}
+	if creates != 0 || polls != 0 {
+		t.Fatalf("wire calls = create %d poll %d, want 0/0", creates, polls)
+	}
+}
+
+func TestOpenAIVideoJobFallbackHonorsJobDeadline(t *testing.T) {
+	var creates, fallbacks atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/videos":
+			creates.Add(1)
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = io.WriteString(w, `{"error":{"message":"no videos endpoint"}}`)
+		case "/videos/generations":
+			fallbacks.Add(1)
+			time.Sleep(200 * time.Millisecond)
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"model":"vid-legacy","data":[{"url":"`+serverURL(r)+`/asset.mp4","mime_type":"video/mp4"}]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	provider, err := NewOpenAIVideoProvider(OpenAIVideoConfig{
+		BaseURL: server.URL, APIKey: "video-key", Model: "vid-model",
+		JobTimeout:   60 * time.Millisecond,
+		PollInterval: 5 * time.Millisecond,
+		Journal:      &LayerFSVideoJobJournal{Dir: t.TempDir(), ReserveWait: 20 * time.Millisecond, ReservePoll: 5 * time.Millisecond},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = provider.GenerateVideo(jobCallContext(t, "session-fallback-deadline", "call-fallback-deadline"), VideoRequest{Prompt: "fallback"})
+	var typed *Error
+	if !asAdapterError(err, &typed) || typed.Kind != KindTimeout || typed.Retryable {
+		t.Fatalf("error = %v, want a non-retryable timeout honoring the job deadline", err)
+	}
+	if creates.Load() != 1 || fallbacks.Load() != 1 {
+		t.Fatalf("wire calls = create %d fallback %d, want 1/1", creates.Load(), fallbacks.Load())
+	}
 }

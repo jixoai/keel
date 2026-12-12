@@ -231,15 +231,18 @@ func (p *OpenAIVideoProvider) GenerateVideo(ctx context.Context, req VideoReques
 	jobCtx, cancel := context.WithTimeout(ctx, p.jobTimeout)
 	defer cancel()
 
-	record, found, journalErr := p.journal.Get(jobCtx, key)
+	record, claimed, journalErr := p.journal.Reserve(jobCtx, key, fingerprint)
 	if journalErr != nil {
-		return VideoBatch{}, &Error{
-			Family: FamilyVideo, Op: "journal", Kind: KindConfig, Retryable: false,
-			Message: "the video job journal could not be read; refusing to create a duplicate job",
-			Err:     journalErr,
+		if jobCtx.Err() != nil {
+			return VideoBatch{}, p.contextFailure(jobCtx, jobCtx.Err(), "journal")
 		}
+		return VideoBatch{}, nonRetryableVideoError("journal", journalErr)
 	}
-	if found {
+	if !claimed {
+		if strings.TrimSpace(record.JobID) == "" {
+			return VideoBatch{}, configError(FamilyVideo, "journal",
+				"a previous video job create has an unknown outcome (no job id); refusing to POST again; manual confirmation required")
+		}
 		if record.Fingerprint != fingerprint {
 			return VideoBatch{}, &Error{
 				Family: FamilyVideo, Op: "journal", Kind: KindConfig, Retryable: false,
@@ -259,8 +262,19 @@ func (p *OpenAIVideoProvider) GenerateVideo(ctx context.Context, req VideoReques
 		// Only a missing job endpoint is a compatibility fact. A 400/5xx/timeout
 		// may have created (and billed) a job; falling back or retrying there
 		// could produce a second charge.
-		if (status == http.StatusNotFound || status == http.StatusMethodNotAllowed) && p.fallback != nil {
-			return p.fallback.GenerateVideo(ctx, req)
+		if status == http.StatusNotFound || status == http.StatusMethodNotAllowed {
+			if p.fallback != nil {
+				// The reservation stays "creating": a replay must fail closed
+				// instead of running a second synchronous generation.
+				batch, fallbackErr := p.fallback.GenerateVideo(jobCtx, req)
+				if fallbackErr != nil {
+					if jobCtx.Err() != nil {
+						return VideoBatch{}, p.contextFailure(jobCtx, jobCtx.Err(), "create")
+					}
+					return VideoBatch{}, nonRetryableVideoError("create", fallbackErr)
+				}
+				return batch, nil
+			}
 		}
 		if jobCtx.Err() != nil {
 			return VideoBatch{}, p.contextFailure(jobCtx, jobCtx.Err(), "create")
