@@ -429,3 +429,108 @@ func TestWorkIAPinRoutesAndConflict(t *testing.T) {
 		t.Fatalf("unpin = %d", code)
 	}
 }
+
+func TestWorkIASharedSessionsOnlyInSessionsMode(t *testing.T) {
+	api, st, tenant, accountID, botID := newWorkIATestAPI(t)
+	server := httptest.NewServer(api)
+	defer server.Close()
+	ctx := context.Background()
+
+	// A second Bot owned by another account, with a session shared to a viewer.
+	otherAccount, err := st.CreateAccount(ctx, store.AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "other-" + tenant.String()[:8],
+		DisplayName: "Other", Kind: "human",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	role, err := st.CreateRole(ctx, store.RoleRecord{TenantID: tenant, ID: uuid.New(), Name: "共享 Bot"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := st.CreateProfile(ctx, store.ProfileRecord{
+		TenantID: tenant, ID: uuid.New(), AccountID: otherAccount.ID, RoleID: role.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bot2, err := st.CreateBot(ctx, store.BotRecord{
+		TenantID: tenant, ID: "shared-" + tenant.String()[:8], Name: "共享 Bot",
+		ProfileID: profile.ID, ModelKind: "text",
+		DefaultModel: json.RawMessage(`{"providerId":"fake","modelId":"fake"}`), Harness: json.RawMessage(`{}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine := createWorkIASession(t, st, tenant, accountID, botID, "mine")
+	shared := uuid.New()
+	if err := st.CreateOwnedSession(ctx, store.SessionOwnership{
+		TenantID: tenant, SessionID: shared, BotID: bot2.ID,
+		AccountID: otherAccount.ID, CreatedByAccountID: otherAccount.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AppendEvent(ctx, tenant, shared, "user.message", map[string]any{"text": "shared"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.PutResourceRelation(ctx, store.ResourceRelation{
+		TenantID: tenant, ResourceType: "session", ResourceID: shared.String(),
+		Relation: store.RelationViewer, SubjectType: store.RelationSubjectAccount,
+		SubjectID: accountID.String(), CreatedBy: otherAccount.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Link both into a project: Bots/Projects must exclude the shared row.
+	project, err := st.CreateProject(ctx, store.ProjectRecord{TenantID: tenant, ProjectID: uuid.New(), Name: "p"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AddProjectMember(ctx, tenant, project.ProjectID, botID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AddProjectMember(ctx, tenant, project.ProjectID, bot2.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.LinkProjectSession(ctx, tenant, project.ProjectID, mine, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.LinkProjectSession(ctx, tenant, project.ProjectID, shared, false); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, mode := range []string{"bots", "projects"} {
+		var page struct {
+			Sessions []struct {
+				SessionID string `json:"sessionId"`
+			} `json:"sessions"`
+		}
+		if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/sessions?view="+mode, tenant, nil, &page); code != http.StatusOK {
+			t.Fatalf("%s = %d", mode, code)
+		}
+		if len(page.Sessions) != 1 || page.Sessions[0].SessionID != mine.String() {
+			t.Fatalf("%s must exclude shared: %+v", mode, page.Sessions)
+		}
+	}
+	var flat struct {
+		Sessions []struct {
+			SessionID string `json:"sessionId"`
+			Shared    bool   `json:"shared"`
+		} `json:"sessions"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/sessions?view=sessions", tenant, nil, &flat); code != http.StatusOK {
+		t.Fatalf("sessions = %d", code)
+	}
+	if len(flat.Sessions) != 2 {
+		t.Fatalf("sessions must include shared: %+v", flat.Sessions)
+	}
+	foundShared := false
+	for _, row := range flat.Sessions {
+		if row.SessionID == shared.String() && row.Shared {
+			foundShared = true
+		}
+	}
+	if !foundShared {
+		t.Fatalf("shared row missing/unmarked: %+v", flat.Sessions)
+	}
+}

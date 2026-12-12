@@ -25,7 +25,7 @@ func TestSQLiteProjectMembershipAndSessionLinks(t *testing.T) {
 		Description: "退款与换货", Logo: json.RawMessage(`{"text":"售","shape":"square"}`),
 	})
 	if err != nil {
-			t.Fatal(err)
+		t.Fatal(err)
 	}
 	if project.Name != "售后支持" || project.Description != "退款与换货" {
 		t.Fatalf("project = %+v", project)
@@ -40,6 +40,18 @@ func TestSQLiteProjectMembershipAndSessionLinks(t *testing.T) {
 	list, err := st.ListProjects(ctx, tenant, false, 0)
 	if err != nil || len(list) != 1 || list[0].ProjectID != project.ProjectID {
 		t.Fatalf("list = %+v err=%v", list, err)
+	}
+
+	// Another tenant cannot see the project, even by id.
+	otherTenant := uuid.New()
+	if created, err := st.CreateTenantReport(ctx, otherTenant, "other-"+otherTenant.String()[:8]); err != nil || !created {
+		t.Fatalf("create other tenant: created=%v err=%v", created, err)
+	}
+	if _, err := st.GetProject(ctx, otherTenant, project.ProjectID); !errors.Is(err, ErrProjectNotFound) {
+		t.Fatalf("foreign get err = %v", err)
+	}
+	if list, err := st.ListProjects(ctx, otherTenant, true, 0); err != nil || len(list) != 0 {
+		t.Fatalf("foreign list = %+v err=%v", list, err)
 	}
 
 	if created, err := st.AddProjectMember(ctx, tenant, project.ProjectID, bot.ID); err != nil || !created {

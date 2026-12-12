@@ -72,7 +72,12 @@ const sessionSelect = `SELECT s.session_id, s.created_at, s.updated_at,
            AND e.kind = 'user.message') AS last_user_message_at,
        (SELECT max(s2.created_at) FROM sessions s2
          WHERE s2.tenant_id = s.tenant_id AND s2.bot_id = s.bot_id
-           AND s2.archived_at IS NULL) AS latest_session_created_at,
+           AND s2.archived_at IS NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM resource_relations rr
+              WHERE rr.tenant_id = s2.tenant_id AND rr.resource_type = 'session'
+                AND rr.resource_id = s2.session_id::text
+                AND rr.relation IN ('viewer', 'editor'))) AS latest_session_created_at,
        COALESCE(first_input.text, '') AS first_input_text,
        COALESCE(owner_rel.subject_id, s.account_id::text, '') AS owner_account_id,
        COALESCE(s.created_by_account_id::text, '') AS created_by_account_id,
@@ -128,6 +133,11 @@ const botActivityJoin = `LEFT JOIN LATERAL (
          JOIN sessions s3 ON s3.tenant_id = e.tenant_id AND s3.session_id = e.session_id
         WHERE s3.tenant_id = s.tenant_id AND s3.bot_id = s.bot_id
           AND s3.archived_at IS NULL AND e.kind = 'user.message'
+          AND NOT EXISTS (
+            SELECT 1 FROM resource_relations rr
+             WHERE rr.tenant_id = s3.tenant_id AND rr.resource_type = 'session'
+               AND rr.resource_id = s3.session_id::text
+               AND rr.relation IN ('viewer', 'editor'))
   ) bot_activity ON true`
 
 const sharedSessionExists = `EXISTS (
@@ -356,7 +366,40 @@ func (l *PGSessionLister) collectSessionPage(ctx context.Context, tenantID uuid.
 			page.NextCursor = encodeWorkCursor("projects", last.sortTime, last.updated, last.id)
 		}
 	}
+	if l.store != nil && len(page.Sessions) > 0 {
+		chips, err := l.attachProjectChips(ctx, tenantID, page.Sessions)
+		if err != nil {
+			return SessionPage{}, fmt.Errorf("harnessapi: list sessions: %w", err)
+		}
+		page.Sessions = chips
+	}
 	return page, nil
+}
+
+// attachProjectChips resolves the page's Project chips in one store query so a
+// direct lister caller sees the same projection the HTTP handler returns.
+func (l *PGSessionLister) attachProjectChips(ctx context.Context, tenantID uuid.UUID, sessions []SessionSummary) ([]SessionSummary, error) {
+	ids := make([]uuid.UUID, 0, len(sessions))
+	for _, summary := range sessions {
+		if id, err := uuid.Parse(summary.SessionID); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	chips, err := l.store.ListProjectChipsForSessions(ctx, tenantID, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range sessions {
+		id, err := uuid.Parse(sessions[i].SessionID)
+		if err != nil {
+			continue
+		}
+		sessions[i].ProjectChips = chips[id]
+		if sessions[i].ProjectChips == nil {
+			sessions[i].ProjectChips = []store.ProjectChip{}
+		}
+	}
+	return sessions, nil
 }
 
 type sessionCursor struct {

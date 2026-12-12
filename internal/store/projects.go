@@ -213,6 +213,22 @@ func (s *Store) projectLogoText() string {
 	return "logo::text"
 }
 
+// projectSharedSessionExists is the SQL predicate for "this session has a
+// viewer/editor share". Bots/Projects projections and project activity must
+// ignore those rows.
+func (s *Store) projectSharedSessionExists(sessionAlias string) string {
+	idExpr := sessionAlias + ".session_id"
+	if s.sqlite == nil {
+		idExpr += "::text"
+	}
+	return `EXISTS (
+		SELECT 1 FROM resource_relations rr
+		 WHERE rr.tenant_id = ` + sessionAlias + `.tenant_id
+		   AND rr.resource_type = 'session'
+		   AND rr.resource_id = ` + idExpr + `
+		   AND rr.relation IN ('viewer', 'editor'))`
+}
+
 func (s *Store) projectQuery(query string) string {
 	if s.sqlite != nil {
 		return query
@@ -453,12 +469,15 @@ func (s *Store) ListProjects(ctx context.Context, tenantID uuid.UUID, includeArc
 			 ORDER BY CASE WHEN p.archived_at IS NULL THEN 0 ELSE 1 END,
 			          CASE WHEN EXISTS (
 			              SELECT 1 FROM project_sessions ps
-			               WHERE ps.tenant_id = p.tenant_id AND ps.project_id = p.project_id)
+			                JOIN sessions s ON s.tenant_id = ps.tenant_id AND s.session_id = ps.session_id
+			               WHERE ps.tenant_id = p.tenant_id AND ps.project_id = p.project_id
+			                 AND NOT `+s.projectSharedSessionExists("s")+`)
 			          THEN 0 ELSE 1 END,
 			          COALESCE((
 			              SELECT MAX(s.updated_at) FROM project_sessions ps
 			                JOIN sessions s ON s.tenant_id = ps.tenant_id AND s.session_id = ps.session_id
-			               WHERE ps.tenant_id = p.tenant_id AND ps.project_id = p.project_id), p.created_at) DESC,
+			               WHERE ps.tenant_id = p.tenant_id AND ps.project_id = p.project_id
+			                 AND NOT `+s.projectSharedSessionExists("s")+`), p.created_at) DESC,
 			          p.project_id ASC
 			 LIMIT ?`), s.projectIDArg(tenantID), limit)
 		if err != nil {
@@ -625,6 +644,9 @@ func (s *Store) ListProjectMembers(ctx context.Context, tenantID, projectID uuid
 	}
 	var records []ProjectMemberRecord
 	err := s.projectRead(ctx, tenantID, func(db projectDB) error {
+		if err := s.projectExists(ctx, db, tenantID, projectID); err != nil {
+			return err
+		}
 		rows, err := db.Query(ctx, s.projectQuery(`
 			SELECT `+s.projectTextID("project_id")+`, bot_id, `+s.projectTime("created_at")+`
 			  FROM project_members
@@ -746,6 +768,9 @@ func (s *Store) ListProjectSessions(ctx context.Context, tenantID, projectID uui
 	}
 	var records []ProjectSessionRecord
 	err := s.projectRead(ctx, tenantID, func(db projectDB) error {
+		if err := s.projectExists(ctx, db, tenantID, projectID); err != nil {
+			return err
+		}
 		rows, err := db.Query(ctx, s.projectQuery(`
 			SELECT `+s.projectTextID("session_id")+`, `+s.projectTime("created_at")+`
 			  FROM project_sessions
@@ -832,7 +857,8 @@ func (s *Store) ListProjectChipsForSessions(ctx context.Context, tenantID uuid.U
 			       COALESCE((
 			           SELECT MAX(s2.updated_at) FROM project_sessions ps2
 			             JOIN sessions s2 ON s2.tenant_id = ps2.tenant_id AND s2.session_id = ps2.session_id
-			            WHERE ps2.tenant_id = p.tenant_id AND ps2.project_id = p.project_id), p.updated_at) AS activity
+			            WHERE ps2.tenant_id = p.tenant_id AND ps2.project_id = p.project_id
+			              AND NOT `+s.projectSharedSessionExists("s2")+`), p.updated_at) AS activity
 			  FROM project_sessions ps
 			  JOIN projects p ON p.tenant_id = ps.tenant_id AND p.project_id = ps.project_id
 			 WHERE ps.tenant_id = ? AND ps.session_id IN (`+strings.Join(placeholders, ",")+`)
@@ -866,6 +892,17 @@ func (s *Store) ListProjectChipsForSessions(ctx context.Context, tenantID uuid.U
 		return nil, err
 	}
 	return out, nil
+}
+
+// lockPinOwner serializes one account's pin mutations on PostgreSQL. SQLite
+// already serializes writers with BEGIN IMMEDIATE, so it needs no extra lock.
+func (s *Store) lockPinOwner(ctx context.Context, db projectDB, tenantID, owner uuid.UUID) error {
+	if s.sqlite != nil {
+		return nil
+	}
+	_, err := db.Exec(ctx, s.projectQuery(
+		`SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))`), tenantID.String(), owner.String())
+	return err
 }
 
 func (s *Store) pinVersion(ctx context.Context, db projectDB, tenantID, owner uuid.UUID) (int64, error) {
@@ -936,6 +973,9 @@ func (s *Store) PinSession(ctx context.Context, tenantID, ownerAccountID, sessio
 	var pin SessionPinRecord
 	var version int64
 	err := s.projectWrite(ctx, tenantID, func(db projectDB) error {
+		if err := s.lockPinOwner(ctx, db, tenantID, ownerAccountID); err != nil {
+			return err
+		}
 		var one int
 		err := db.QueryRow(ctx, s.projectQuery(
 			`SELECT 1 FROM sessions WHERE tenant_id = ? AND session_id = ?`),
@@ -997,6 +1037,9 @@ func (s *Store) bumpPinVersion(ctx context.Context, db projectDB, tenantID, owne
 func (s *Store) UnpinSession(ctx context.Context, tenantID, ownerAccountID, sessionID uuid.UUID) (bool, error) {
 	removed := false
 	err := s.projectWrite(ctx, tenantID, func(db projectDB) error {
+		if err := s.lockPinOwner(ctx, db, tenantID, ownerAccountID); err != nil {
+			return err
+		}
 		tag, err := db.Exec(ctx, s.projectQuery(
 			`DELETE FROM session_pins WHERE tenant_id = ? AND owner_account_id = ? AND session_id = ?`),
 			s.projectIDArg(tenantID), s.projectIDArg(ownerAccountID), s.projectIDArg(sessionID))
@@ -1023,6 +1066,9 @@ func (s *Store) ReorderSessionPins(ctx context.Context, tenantID, ownerAccountID
 	var pins []SessionPinRecord
 	var version int64
 	err := s.projectWrite(ctx, tenantID, func(db projectDB) error {
+		if err := s.lockPinOwner(ctx, db, tenantID, ownerAccountID); err != nil {
+			return err
+		}
 		current, err := s.listPinsTx(ctx, db, tenantID, ownerAccountID)
 		if err != nil {
 			return err

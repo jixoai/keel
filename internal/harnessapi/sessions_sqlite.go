@@ -42,7 +42,12 @@ const sqliteSessionSelect = `SELECT s.session_id, s.created_at, s.updated_at,
            AND e.kind = 'user.message') AS last_user_message_at,
        (SELECT max(s2.created_at) FROM sessions s2
          WHERE s2.tenant_id = s.tenant_id AND s2.bot_id = s.bot_id
-           AND s2.archived_at IS NULL) AS latest_session_created_at,
+           AND s2.archived_at IS NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM resource_relations rr
+              WHERE rr.tenant_id = s2.tenant_id AND rr.resource_type = 'session'
+                AND rr.resource_id = s2.session_id
+                AND rr.relation IN ('viewer', 'editor'))) AS latest_session_created_at,
        COALESCE((SELECT json_extract(e.payload, '$.text') FROM events e
                   WHERE e.tenant_id = s.tenant_id AND e.session_id = s.session_id
                     AND e.kind = 'user.message'
@@ -89,7 +94,12 @@ const sqliteBotActivity = `SELECT max(e.created_at)
          FROM events e
          JOIN sessions s3 ON s3.tenant_id = e.tenant_id AND s3.session_id = e.session_id
         WHERE s3.tenant_id = s.tenant_id AND s3.bot_id = s.bot_id
-          AND s3.archived_at IS NULL AND e.kind = 'user.message'`
+          AND s3.archived_at IS NULL AND e.kind = 'user.message'
+          AND NOT EXISTS (
+            SELECT 1 FROM resource_relations rr
+             WHERE rr.tenant_id = s3.tenant_id AND rr.resource_type = 'session'
+               AND rr.resource_id = s3.session_id
+               AND rr.relation IN ('viewer', 'editor'))`
 
 const sqliteSharedSessionExists = `EXISTS (
          SELECT 1 FROM resource_relations rr
@@ -287,6 +297,13 @@ func (l *PGSessionLister) listSessionSummariesSQLiteMode(ctx context.Context, te
 		case "projects":
 			page.NextCursor = encodeWorkCursor("projects", last.sortTime, last.updated, last.id)
 		}
+	}
+	if l.store != nil && len(page.Sessions) > 0 {
+		chips, err := l.attachProjectChips(ctx, tenantID, page.Sessions)
+		if err != nil {
+			return SessionPage{}, fmt.Errorf("harnessapi: list sessions: %w", err)
+		}
+		page.Sessions = chips
 	}
 	return page, nil
 }

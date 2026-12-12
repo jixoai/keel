@@ -64,7 +64,10 @@ type sessionPinView struct {
 type pinOrderRequest struct {
 	SessionIDs       []string `json:"sessionIds"`
 	OrderedSessionID []string `json:"orderedSessionIds"`
+	OrderedIDs       []string `json:"orderedIds"`
+	IDs              []string `json:"ids"`
 	SortVersion      int64    `json:"sortVersion"`
+	Version          int64    `json:"version"`
 }
 
 func projectViewOf(record store.ProjectRecord) projectView {
@@ -807,6 +810,16 @@ func (s *Server) reorderSessionPins(w http.ResponseWriter, r *http.Request) {
 	if len(ids) == 0 {
 		ids = body.OrderedSessionID
 	}
+	if len(ids) == 0 {
+		ids = body.OrderedIDs
+	}
+	if len(ids) == 0 {
+		ids = body.IDs
+	}
+	expectedVersion := body.SortVersion
+	if expectedVersion == 0 {
+		expectedVersion = body.Version
+	}
 	ordered := make([]uuid.UUID, 0, len(ids))
 	for _, raw := range ids {
 		id, err := uuid.Parse(strings.TrimSpace(raw))
@@ -842,7 +855,7 @@ func (s *Server) reorderSessionPins(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	pins, version, err := s.cfg.Identity.ReorderSessionPins(r.Context(), tenantID, principal.AccountID, ordered, body.SortVersion)
+	pins, version, err := s.cfg.Identity.ReorderSessionPins(r.Context(), tenantID, principal.AccountID, ordered, expectedVersion)
 	if err != nil {
 		var conflict *store.PinVersionConflictError
 		if errors.As(err, &conflict) {
