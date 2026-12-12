@@ -2,6 +2,19 @@
 
 ## ADDED Requirements
 
+### Requirement: Editorial Workshop visual language
+The graphical workspace MUST use a deliberate display/title/prose/body/meta hierarchy, unboxed assistant prose, right-aligned neutral-tinted user input, a vertical activity spine, full-width decision actions, a floating composer and borderless session navigation. Existing Phase 2 data, keyboard focus scopes, scroll ownership, decision writes, queue/guide/stop, SSE and embed contracts MUST remain unchanged. Tokens and the existing NSH kit are the sole visual foundation.
+
+#### Scenario: Reader opens the redesigned workspace
+- **WHEN** the workspace is rendered at 1280×900 or 390×844 in either appearance
+- **THEN** assistant prose is 17px with 29px leading, body text is at least 15px, the welcome display is 40px, and the reading column is at most 720px
+- **AND** user input, editorial answer, activity spine, 56px-minimum decision actions and floating composer have distinct shapes without nested bordered cards
+
+#### Scenario: Reader navigates sessions or encounters a non-success state
+- **WHEN** a session is selected, searched, loading, empty, unavailable or read-only
+- **THEN** 56px index rows, a 3px jade selection bar and restrained tone separation remain coherent with the workspace, controls meet the 44px touch floor, and state wording offers only real available actions
+- **AND** the 52px system bar preserves routes, native controls and plugin slots without a bottom border
+
 ### Requirement: Working conversation reading hierarchy
 The workspace MUST distinguish user inputs, assistant answers, optional reasoning, tool activity, human decisions and settled run facts while preserving ledger order and the complete readable answer on every host. Folded activity MUST summarize its actual lifecycle; opening it MUST reveal the corresponding details without changing conversation data.
 

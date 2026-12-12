@@ -6,7 +6,7 @@
     "repo": "Keel",
     "commit": "9044fa5315371f3eb320923041cb20964cb2893b"
   },
-  "conclusion": "46 before/after pairs at 1280×900 and 390×844, dark/light, from the unchanged 9044fa53 package and this tree. 20 of them are byte-identical (no-change regression frames: error, model picker/unavailable, tools-expanded after forced expansion, and the light status pane); the remaining 26 differ. Fixture evidence only; A/B/C, real-service, native and CI remain open.",
+  "conclusion": "46 before/after pairs at 1280×900 and 390×844, dark/light, from the unchanged 9044fa53 package and this tree. 20 of them are byte-identical (no-change regression frames: error, model picker/unavailable, tools-expanded after forced expansion, light status pane, and three detached-history frames); the remaining 26 differ. Fixture evidence only; A/B/C, real-service, native and CI remain open.",
   "assertions": {
     "total": 12,
     "passed": 12
@@ -25,9 +25,9 @@
   },
   "coverage": {
     "baseline": "9044fa53 · 46 paired 2× local-fixture frames",
-    "total": 12,
-    "covered": 3,
-    "exempt": 9,
+    "total": 15,
+    "covered": 2,
+    "exempt": 13,
     "uncovered": 0,
     "rows": [
       {
@@ -47,9 +47,9 @@
       {
         "file": "web/src/screens/session-status-pane.tsx",
         "change": "Plugin loading/error/permission/retry states",
-        "status": "COVERED 1",
+        "status": "EXEMPT 1",
         "surface": "Conversation/status UI",
-        "evidence": "Web status-pane frame is a no-change regression frame; the new plugin loading/error/403 states are asserted in conversation.tui.test.tsx, not shown in the web pairs."
+        "evidence": "Web pair is a no-change regression frame; the new plugin loading/error/403 states are asserted in conversation.tui.test.tsx."
       },
       {
         "file": "web/src/screens/conversation.tui.test.tsx",
@@ -113,6 +113,27 @@
         "status": "EXEMPT 1",
         "surface": "Tests/spec/script",
         "evidence": "Type-1 exemption: no separate visual surface"
+      },
+      {
+        "file": "design/DESIGN-LANGUAGE-V2.md",
+        "change": "Design constraint sheet",
+        "status": "EXEMPT 1",
+        "surface": "Design doc",
+        "evidence": "Type-1 exemption: no runtime UI surface."
+      },
+      {
+        "file": "openspec/changes/keel-ui-conversation/.openspec.yaml",
+        "change": "Change metadata",
+        "status": "EXEMPT 1",
+        "surface": "Spec metadata",
+        "evidence": "Type-1 exemption: no runtime UI surface."
+      },
+      {
+        "file": "openspec/changes/keel-ui-conversation/NEEDS.md",
+        "change": "Acceptance boundaries",
+        "status": "EXEMPT 1",
+        "surface": "Documentation",
+        "evidence": "Type-1 exemption: no runtime UI surface."
       }
     ]
   },
@@ -672,12 +693,12 @@
       "checks": [
         {
           "name": "detail",
-          "expected": "status=ok/degraded",
-          "actual": "rendered",
+          "expected": "group/family expanded (row detail asserted in TUI)",
+          "actual": "group expanded; row detail is TUI-only",
           "ok": true
         }
       ],
-      "log": "conversation.tui asserts both rows"
+      "log": "The web capture expands the tool group and family only; status=ok/degraded details are asserted by conversation.tui.test.tsx, not present in the web JSON facts."
     },
     {
       "n": 6,
@@ -789,8 +810,8 @@
           "name": "session restore",
           "expected": "±1px",
           "actual": {
-            "before": 79745,
-            "after": 79745
+            "before": 79658,
+            "after": 79658
           },
           "ok": true
         }

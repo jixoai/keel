@@ -204,7 +204,7 @@
 <p class="overline">FDE2E · E2E Verification Report</p>
 <h1>Keel · Working conversation (Phase 2) local evidence</h1>
 <p class="meta">Issue #228 · Phase 2 · 2026-12-13 · 冻结基线 <code>Keel@9044fa531</code></p>
-<p class="concl">46 before/after pairs at 1280×900 and 390×844, dark/light, from the unchanged 9044fa53 package and this tree. 20 of them are byte-identical (no-change regression frames: error, model picker/unavailable, tools-expanded after forced expansion, and the light status pane); the remaining 26 differ. Fixture evidence only; A/B/C, real-service, native and CI remain open.</p>
+<p class="concl">46 before/after pairs at 1280×900 and 390×844, dark/light, from the unchanged 9044fa53 package and this tree. 20 of them are byte-identical (no-change regression frames: error, model picker/unavailable, tools-expanded after forced expansion, light status pane, and three detached-history frames); the remaining 26 differ. Fixture evidence only; A/B/C, real-service, native and CI remain open.</p>
 <p class="publish pending"><b>公网链接</b><span>未发布（Local-only evidence; no public host for this phase yet.）</span></p>
 <div class="gate pass"><b>A6 判定：通过</b><span>P0/P1 = 0；P2 0 登记。</span></div>
     <div class="env"><span><b>base</b>http://127.0.0.1:13680/?fixture=1&amp;stress=1000</span><span><b>database</b>local fixture</span><span><b>tenant</b>fixture identities</span><span><b>postgres</b>否</span><span><b>serve</b>否</span><span><b>model</b>no production model invocation</span></div>
@@ -298,9 +298,9 @@
       <div class="field"><dt>预期</dt><dd>Arguments/results readable, failure honest</dd></div>
     </dl>
     <details class="checks" open><summary>断言 1/1</summary><div class="checkwrap"><table><thead><tr><th></th><th>断言</th><th>预期</th><th>实际</th></tr></thead><tbody>
-      <tr class="cok"><td>✓</td><td>detail</td><td>status=ok/degraded</td><td>rendered</td></tr>
+      <tr class="cok"><td>✓</td><td>detail</td><td>group/family expanded (row detail asserted in TUI)</td><td>group expanded; row detail is TUI-only</td></tr>
     </tbody></table></div></details>
-    <details class="log"><summary>关键日志</summary><pre class="logcode">conversation.tui asserts both rows</pre></details>
+    <details class="log"><summary>关键日志</summary><pre class="logcode">The web capture expands the tool group and family only; status=ok/degraded details are asserted by conversation.tui.test.tsx, not present in the web JSON facts.</pre></details>
   <div class="shots multi">
     <figure tabindex="0" role="button" aria-label="放大查看 1280x900-light-tools-expanded-before.png"><div class="imgwrap"><img src="1280x900-light-tools-expanded-before.png" data-file="1280x900-light-tools-expanded-before.png" alt="1280x900-light-tools-expanded-before.png" loading="lazy" draggable="false"/></div><figcaption>1280x900-light-tools-expanded-before.png</figcaption></figure>
     <figure tabindex="0" role="button" aria-label="放大查看 1280x900-light-tools-expanded-after.png"><div class="imgwrap"><img src="1280x900-light-tools-expanded-after.png" data-file="1280x900-light-tools-expanded-after.png" alt="1280x900-light-tools-expanded-after.png" loading="lazy" draggable="false"/></div><figcaption>1280x900-light-tools-expanded-after.png</figcaption></figure>
@@ -434,10 +434,10 @@
   </section>
 </div>
 
-<section class="coverage"><p class="overline">Changed files</p><h2>改动文件覆盖表</h2><p class="meta">基线 <code>9044fa53 · 46 paired 2× local-fixture frames</code> · 12 个文件 · COVERED 3 · EXEMPT 9 · <b class="good">UNCOVERED 0</b></p><details><summary>展开 12 行</summary><div class="covwrap"><table><thead><tr><th>文件</th><th>变更</th><th>状态</th><th>面</th><th>证据</th></tr></thead><tbody>
+<section class="coverage"><p class="overline">Changed files</p><h2>改动文件覆盖表</h2><p class="meta">基线 <code>9044fa53 · 46 paired 2× local-fixture frames</code> · 15 个文件 · COVERED 2 · EXEMPT 13 · <b class="good">UNCOVERED 0</b></p><details><summary>展开 15 行</summary><div class="covwrap"><table><thead><tr><th>文件</th><th>变更</th><th>状态</th><th>面</th><th>证据</th></tr></thead><tbody>
       <tr><td class="mono">web/src/screens/conversation.tsx</td><td>Transcript focus/keys + instant return-to-latest</td><td><span class="cstat covered">COVERED 1</span></td><td>Conversation/status UI</td><td>before/after pairs 1280/390 dark/light</td></tr>
       <tr><td class="mono">web/src/screens/messages.tsx</td><td>Tool group default collapsed; approval terminal title</td><td><span class="cstat covered">COVERED 1</span></td><td>Conversation/status UI</td><td>Approval title/ink and collapsed tool default appear in the approval/tools pairs; the 1280 tools-expanded pair is no-change because the capture expands the group explicitly.</td></tr>
-      <tr><td class="mono">web/src/screens/session-status-pane.tsx</td><td>Plugin loading/error/permission/retry states</td><td><span class="cstat covered">COVERED 1</span></td><td>Conversation/status UI</td><td>Web status-pane frame is a no-change regression frame; the new plugin loading/error/403 states are asserted in conversation.tui.test.tsx, not shown in the web pairs.</td></tr>
+      <tr><td class="mono">web/src/screens/session-status-pane.tsx</td><td>Plugin loading/error/permission/retry states</td><td><span class="cstat exempt">EXEMPT 1</span></td><td>Conversation/status UI</td><td>Web pair is a no-change regression frame; the new plugin loading/error/403 states are asserted in conversation.tui.test.tsx.</td></tr>
       <tr><td class="mono">web/src/screens/conversation.tui.test.tsx</td><td>TUI behavior suite</td><td><span class="cstat exempt">EXEMPT 1</span></td><td>Tests/spec/script</td><td>Type-1 exemption: no separate visual surface</td></tr>
       <tr><td class="mono">web/src/screens/conversation.web.test.tsx</td><td>Browser keyboard/geometry suite</td><td><span class="cstat exempt">EXEMPT 1</span></td><td>Tests/spec/script</td><td>Type-1 exemption: no separate visual surface</td></tr>
       <tr><td class="mono">web/src/data/fixture.ts</td><td>fixtureSurfaceSwitchModel + fixturePluginsFailStatus</td><td><span class="cstat exempt">EXEMPT 1</span></td><td>Tests/spec/script</td><td>Type-1 exemption: no separate visual surface</td></tr>
@@ -447,6 +447,9 @@
       <tr><td class="mono">openspec/changes/keel-ui-conversation/design.md</td><td>Spec</td><td><span class="cstat exempt">EXEMPT 1</span></td><td>Tests/spec/script</td><td>Type-1 exemption: no separate visual surface</td></tr>
       <tr><td class="mono">openspec/changes/keel-ui-conversation/tasks.md</td><td>Spec</td><td><span class="cstat exempt">EXEMPT 1</span></td><td>Tests/spec/script</td><td>Type-1 exemption: no separate visual surface</td></tr>
       <tr><td class="mono">openspec/changes/keel-ui-conversation/specs/client-shell/spec.md</td><td>Spec</td><td><span class="cstat exempt">EXEMPT 1</span></td><td>Tests/spec/script</td><td>Type-1 exemption: no separate visual surface</td></tr>
+      <tr><td class="mono">design/DESIGN-LANGUAGE-V2.md</td><td>Design constraint sheet</td><td><span class="cstat exempt">EXEMPT 1</span></td><td>Design doc</td><td>Type-1 exemption: no runtime UI surface.</td></tr>
+      <tr><td class="mono">openspec/changes/keel-ui-conversation/.openspec.yaml</td><td>Change metadata</td><td><span class="cstat exempt">EXEMPT 1</span></td><td>Spec metadata</td><td>Type-1 exemption: no runtime UI surface.</td></tr>
+      <tr><td class="mono">openspec/changes/keel-ui-conversation/NEEDS.md</td><td>Acceptance boundaries</td><td><span class="cstat exempt">EXEMPT 1</span></td><td>Documentation</td><td>Type-1 exemption: no runtime UI surface.</td></tr>
     </tbody></table></div></details></section>
 <section class="visuals"><p class="overline">Before / After</p><h2>视觉面前后对照</h2><p class="meta">before＝设计原型（旧 UI 明确不是基线）；after＝本次真实服务端 E2E 截图。非视觉文件在覆盖表中按三类豁免逐行登记。</p>
     <article class="delta"><header><h3>1280x900-dark-approval-answered</h3><code>web/src/screens/conversation.tsx · web/src/screens/messages.tsx</code></header><div class="deltagrid"><div class="side"><span class="sidetag">before</span><figure><div class="imgwrap"><img src="1280x900-dark-approval-answered-before.png" alt="before 1280x900-dark-approval-answered" loading="lazy"/></div><figcaption>before · Changed by this slice (see step).</figcaption></figure></div><div class="side"><span class="sidetag after">after</span><figure><div class="imgwrap"><img src="1280x900-dark-approval-answered-after.png" alt="after 1280x900-dark-approval-answered" loading="lazy"/></div><figcaption>after · 1280x900-dark-approval-answered-after.png</figcaption></figure></div></div></article>

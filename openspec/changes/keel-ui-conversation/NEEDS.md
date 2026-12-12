@@ -12,13 +12,13 @@ Boundaries recorded: the fixture has no cancellation transition; expired approva
 
 - COVERED: `conversation.tsx` and `messages.tsx` (their behavior appears in the differing before/after pairs: keyboard/latest behavior in TUI+browser, approval title/ink, collapsed tool default).
 - `session-status-pane.tsx`: the new plugin loading/error/403 states are asserted in `conversation.tui.test.tsx`; the 1280 light web status-pane pair is byte-identical, so it is recorded as a no-change regression frame rather than claimed coverage.
-- 20 of the 46 pairs are byte-identical no-change regression frames (error, model picker/unavailable, forced-expanded tools, light status pane); the report lists them explicitly.
+- 20 of the 46 pairs are byte-identical no-change regression frames (error, model picker/unavailable, forced-expanded tools, light status pane, and three detached-history frames); the report lists them explicitly.
 - EXEMPT (type 1, no separate visual surface): `conversation.tui.test.tsx`, `conversation.web.test.tsx`, `fixture.ts`/`store.ts` evidence flags, the capture script and OpenSpec artifacts.
 - UNCOVERED: 0.
 
 ## Verification blocked or incomplete
 
-- `nsh test --target web` is blocked by upstream `nsh-testing v0.9.0` (`screen.rs:2789`). The TUI-target run of `conversation.web.test.tsx` is **vacuous for its browser-only cases** (`forward()` rejects with `ERR_NSH_TEST_UNSUPPORTED`, the case returns early); it must not be cited as browser coverage. Browser behavior rests on the packaged-build CDP captures (46 candidate states per side) and remains unverified as a test run.
+- `nsh test --target web` is blocked by upstream `nsh-testing v0.9.0` (`screen.rs:2789`). The TUI-target run of `conversation.web.test.tsx` is **vacuous for its browser-only cases** (`forward()` rejects with `ERR_NSH_TEST_UNSUPPORTED`, the case returns early); it must not be cited as browser coverage. The browser *keyboard* behavior is not covered at all: the CDP capture script sends no Home/End/PageUp/PageDown. The packaged pairs cover layout/state, not key handling.
 - Real service/tenant, real SSE latency, native devices and windows/real-hardware touch are not exercised. Fixture evidence only.
 - Cancellation transitions and real-service five-state failures remain unverified end to end.
 
