@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -12,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jixoai/keel/internal/artifactstore"
 	"github.com/jixoai/keel/internal/layerfs"
 )
 
@@ -71,11 +73,12 @@ type ArtifactStore interface {
 }
 
 // LayerFSStore is the production ArtifactStore: it writes the bytes into the
-// layerfs content-addressed store and records one retention reference for the
-// session. NextSeq supplies the reference sequence (normally the event
-// sequence the caller is about to commit); nil falls back to a time-seeded
-// counter so a standalone call cannot leave an unreferenced object, and two
-// process starts do not reuse the same (session, seq) pair.
+// layerfs content-addressed store, records the read-side metadata the session
+// artifact route serves (one record per object beside the CAS) and one
+// retention reference for the session. NextSeq supplies the reference sequence
+// (normally the event sequence the caller is about to commit); nil falls back
+// to a time-seeded counter so a standalone call cannot leave an unreferenced
+// object, and two process starts do not reuse the same (session, seq) pair.
 type LayerFSStore struct {
 	Store   *layerfs.Store
 	NextSeq func(context.Context) (int64, error)
@@ -105,6 +108,28 @@ func (s *LayerFSStore) Put(ctx context.Context, in ArtifactInput) (Artifact, err
 	if err != nil {
 		return Artifact{}, artifactError("artifact", "put", err)
 	}
+	mimeType := artifactMime(in.Kind, in.Mime)
+	// The read-side metadata is written before the retention reference: a crash
+	// between the two leaves an unreferenced object (GC may collect it) rather
+	// than a retained artifact the session artifact route can never serve. A
+	// metadata write failure fails the tool call instead of returning a
+	// reference that 404s.
+	metadata := artifactstore.Metadata{
+		Kind:           in.Kind,
+		Mime:           mimeType,
+		Size:           size,
+		Width:          in.Width,
+		Height:         in.Height,
+		DurationMillis: in.DurationMillis,
+		Name:           in.Name,
+	}
+	if err := artifactstore.NewMetadataStore(s.Store.Root()).Put(hash, metadata); err != nil {
+		return Artifact{}, &Error{
+			Family: "artifact", Op: "metadata", Kind: KindArtifact,
+			Message:   "artifact metadata could not be stored: " + err.Error(),
+			Retryable: true, Err: err,
+		}
+	}
 	seq, err := s.seq(ctx)
 	if err != nil {
 		return Artifact{}, artifactError("artifact", "put", err)
@@ -115,7 +140,7 @@ func (s *LayerFSStore) Put(ctx context.Context, in ArtifactInput) (Artifact, err
 	return Artifact{
 		Kind:           in.Kind,
 		BlobID:         hash.Prefixed(),
-		Mime:           artifactMime(in.Kind, in.Mime),
+		Mime:           mimeType,
 		Size:           size,
 		Width:          in.Width,
 		Height:         in.Height,
@@ -138,9 +163,15 @@ func (s *LayerFSStore) seq(ctx context.Context) (int64, error) {
 	return s.fallback.Add(1), nil
 }
 
-func artifactMime(kind, mime string) string {
-	if strings.TrimSpace(mime) != "" {
-		return strings.TrimSpace(mime)
+func artifactMime(kind, declared string) string {
+	if strings.TrimSpace(declared) != "" {
+		// The provider controls this string. Keep only a canonical media type:
+		// parameters are dropped and an unparseable value falls back to the
+		// family default instead of reaching a response header or a metadata
+		// record verbatim.
+		if parsed, _, err := mime.ParseMediaType(strings.TrimSpace(declared)); err == nil && parsed != "" {
+			return parsed
+		}
 	}
 	switch kind {
 	case ArtifactImage:

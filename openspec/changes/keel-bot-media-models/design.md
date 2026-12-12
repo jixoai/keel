@@ -361,3 +361,68 @@ at-least-once 重放；只靠 provider 的 `Idempotency-Key` 不够（不是所�
 不清理（每次 tool call 一个小 JSON）。chunked / 无 Content-Length 的请求尚未用真实
 网关验证；若网关拒绝，后续方案是流式写入有界临时文件并设置已知 `Content-Length`，
 本轮不实现。
+
+## 9. PR4：session artifact 读回与 Range
+
+### 9.1 路由与访问边界
+
+```text
+GET|HEAD /v1/sessions/{id}/artifacts/{blobRef}
+blobRef = "sha256:" + 64 hex        (prefix/hex 大小写不敏感，规范化为小写)
+```
+
+- accessgate 在 matrix 里声明为 session 资源上的 `session.read`（GET 与 HEAD 各一条；
+  `HEAD` 由 net/http 的 GET pattern 服务，但 gate 按方法匹配，必须显式声明，否则 HEAD
+  会默认拒绝）。租户级 `media.read` 不授权该路由。
+- handler 先做 `requireSession`（tenant + session 归属），再做 blob 引用/元数据校验；
+  错误 session、跨租户与未知 ref 都回答同一个 404，未授权回答 403，避免存在性泄露。
+- 归属记录是 layerfs 的保留引用（`Store.Refs` 含 `Session`）：媒体工具 `Put` 与文件
+  写入路径都写引用，所以「产生或引用」不需要第二张表。session id 是服务端生成的 UUID
+  （`(tenant_id, session_id)` 复合主键），handler 的租户归属校验先于引用校验；错误
+  session 的同一 ref 不会被服务。
+
+### 9.2 artifact 元数据（为什么不能嗅探）
+
+layerfs 只存字节与 `(session, seq)` 引用，没有 MIME。读回要求
+`Content-Type: image/png|video/mp4|...` 来自 artifact 元数据且「无元数据时拒绝，不猜」，
+所以 `mediaadapter.LayerFSStore.Put` 在写 CAS 之后、写保留引用之前落一条
+`<layerfs root>/artifacts/<sha256>.json`：
+
+```json
+{"blobId":"sha256:...","kind":"image","mime":"image/png","size":123,"name":"..."}
+```
+
+- 写入用临时文件 + rename（Windows 上 rename 覆盖失败时 remove + rename，与
+  `selfupdate/settings.go` 同一回退）；file sync 后提交。
+- 顺序是 CAS → metadata → retain：崩溃在 metadata 之前留下未引用对象（GC 可回收），
+  不会留下「会话已保留但永远 404」的对象；metadata 写失败使工具调用失败，不返回一个
+  不可读的引用。
+- MIME 在写入时用 `mime.ParseMediaType` 规范化（去掉参数、拒绝不可解析值，回退到
+  family 默认）；读取端只接受可解析且属于 `image/`、`video/`、`audio/` 或
+  `application/octet-stream` 的类型。provider 给出的 `text/html` 等主动内容不被内联，
+  按不可读处理（404），而不是猜一个安全类型。
+- 元数据是内容事实（同一字节被多个 session 引用时共享一条记录），会话归属仍只看
+  layerfs 引用，二者不混写。
+
+### 9.3 Range、HEAD 与流式
+
+- handler 设置 `Content-Type`（元数据）、`Content-Length`（ServeContent）、
+  `X-Content-Type-Options: nosniff`、`Content-Security-Policy: default-src 'none';
+  sandbox`、`Cache-Control: private, max-age=3600` 与内容寻址 `ETag`，然后把打开的
+  `*layerfs.Object` 交给 `http.ServeContent`。
+- ServeContent 处理单段 `bytes=start-end`、`bytes=start-`、`bytes=-suffix`：
+  206 + `Content-Range: bytes start-end/size`；`end` 超过 EOF 截断；起点 ≥ size 的
+  越界范围 416 + `Content-Range: bytes */size`；语法非法/反向范围同样 416（不保证
+  携带 unsatisfied-range 形式）。HEAD 由同一个 GET pattern 服务，只回头不回体。
+- ServeContent 用 `io.CopyN` 从文件流式写响应（固定大小缓冲），不 `ReadAll`、不
+  按文件大小分配；32 MiB fixture 的回归断言读回路径累计分配远小于 32 MiB（实测约
+  50 KB）。
+
+### 9.4 不做与前置
+
+- 不做 UI/BFF（omni-v2 `omni-v2-media-generation` 另行交付）、per-input 模型覆盖、
+  真实视频生成 E2E。
+- 本 PR 之前写入、没有元数据记录的 layerfs 对象不可读回（404）；Alpha 零兼容，不补
+  迁移、不嗅探、不回填。真实 provider E2E（图片 + 视频 + i2v）仍需部署侧 OpenAI
+  videos 通道与实际计费一次，PR3 的探测证据（Magpie 无 video 模型、A6API 反爬/TLS、
+  S2API `/videos` 404）记录为 PR4 的前置，而不是伪造证据。

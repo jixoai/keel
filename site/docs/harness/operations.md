@@ -102,7 +102,7 @@ Operational facts worth knowing before you expose the port:
   old process before the new binary starts.
 - Repository convention: development ports live in **13610–13799**; `keel
   serve` uses 13750 by default and the TUI assumes the same origin
-  (`cmd/keel/serve.go:66`).
+  (`cmd/keel/serve.go:67`).
 
 ### Static UI
 

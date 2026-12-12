@@ -238,6 +238,12 @@ var rules = []Rule{
 	// file.read never reaches another session's artifact through HTTP either.
 	resource(http.MethodGet, "/v1/sessions/{id}/files/{path...}", access.KeySessionRead, "session", "path:id"),
 	resource(http.MethodGet, "/v1/sessions/{id}/file-preview", access.KeySessionRead, "session", "path:id"),
+	// Generated media artifacts (issue #133 PR4) are one session's layerfs reads:
+	// the same session.read relation as the file reads, so a coarse media.read
+	// never reaches another session's bytes. HEAD shares the GET decision; the
+	// product mux registers both methods.
+	resource(http.MethodGet, "/v1/sessions/{id}/artifacts/{blobRef}", access.KeySessionRead, "session", "path:id"),
+	resource(http.MethodHead, "/v1/sessions/{id}/artifacts/{blobRef}", access.KeySessionRead, "session", "path:id"),
 	// The W12 product reads. Tenant-wide search is a collection read (the
 	// handler filters candidates through Visible); export and deliverables are
 	// one session's resource reads.

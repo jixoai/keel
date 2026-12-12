@@ -2,10 +2,10 @@
 
 > 立项：jixoai/keel#133（Owner 在 `jixoai/fde2e-omni-v2#48` 裁决图片/视频都要支持；
 > v1 通过插件、omni-v2 通过 Bot）。本 change 分四个 PR 递进；PR1（Bot 级媒体模型写面 +
-> 存储 + 迁移 + 校验 + provider 删除保护）与 PR2（运行时
-> `MediaSelection`/`mediawiring` route map + 负向测试）已合入 `main`；PR3
-> （`openai-videos` 异步 job + 引用解析）由当前 PR 交付；PR4（session artifact 读回）
-> 在同一 change 下继续勾选。
+> 存储 + 迁移 + 校验 + provider 删除保护）、PR2（运行时
+> `MediaSelection`/`mediawiring` route map + 负向测试）与 PR3（`openai-videos`
+> 异步 job + 引用解析）已合入 `main`；PR4（session artifact 读回 + Range）由当前 PR
+> 交付，真实 provider E2E 仍需部署侧配置 OpenAI videos 通道（见 PR3 探测）。
 
 ## Why
 
@@ -61,8 +61,16 @@ PR1 不改 `mediawiring`、不改视频 wire、不加 artifact 路由。
   防线）；图片引用只保留 layerfs 句柄，四条 wire 用 `io.Pipe` + `base64.NewEncoder`
   流式写请求体，禁止整图 `ReadAll`/`EncodeToString`/`json.Marshal`；job 的
   `error.code` 与 `error.message` 都脱敏。
-- **不**新增 artifact 读回路由（PR4）；**不**改 TTS/STT/decision 的模型选择与 wire；
-  **不**做 per-input 模型覆盖。
+- 会话产物读回（PR4）：`GET/HEAD /v1/sessions/{id}/artifacts/{sha256:<64hex>}` 以
+  `session.read` 关系服务该 session 产生/引用的 layerfs 对象；`Content-Type` 来自写入时
+  持久化的 artifact 元数据（缺失/非法即拒绝，不嗅探），支持单段 `Range`
+  （`start-end`/`start-`/`-suffix`）的 206/`Content-Range` 与非法/越界 416；响应流式
+  读 layerfs，禁止整文件入内存。错误 session/租户/未授权按既有语义 404/403，不泄露
+  存在性。
+- **不**做 UI/BFF（omni-v2 `omni-v2-media-generation` 另行交付）、per-input 模型覆盖与
+  TTS/STT/decision 的模型选择/wire 改造；真实图片/视频 provider E2E 受部署通道阻塞，
+  如实记录为前置条件（PR3 探测：Magpie 无 video 模型；A6API 反爬/TLS；S2API videos
+  404）。
 
 ## Capabilities
 
@@ -75,6 +83,9 @@ PR1 不改 `mediawiring`、不改视频 wire、不加 artifact 路由。
 - `media-video-jobs`: 视频 OpenAI videos 异步 job 生命周期（创建/轮询/下载、超时与
   不重试、终态错误分类、无 job 端点的同步回退）与媒体输入引用解析
   （`sha256:`→data URL、`https:`/`data:` 透传、拒绝本地路径/`http:`、32 MiB 与图片类型）。
+- `session-artifacts`: 生成媒体产物的会话作用域 HTTP 读回（严格
+  `sha256:` ref、`session.read`、session/租户归属、元数据驱动 `Content-Type`、单段
+  Range 的 206/416、HEAD、流式读回不整文件入内存）。
 
 ### Modified Capabilities
 
@@ -94,6 +105,11 @@ PR1 不改 `mediawiring`、不改视频 wire、不加 artifact 路由。
   `references.go` 的引用解析、`wire.go` 的 GET/bounded response、image/video adapter
   的引用接入）与 `internal/mediawiring`（video route 构造 job wire、image/video
   adapter 注入 `ReferenceResolver`）。
+- 代码（PR4）：`internal/artifactstore`（artifact 元数据记录 + session 引用校验 +
+  严格 ref 解析 + 流式打开）、`internal/mediaadapter`（`LayerFSStore.Put` 写元数据）、
+  `internal/harnessapi`（`session_artifacts.go` 的 GET/HEAD handler 与 capability）、
+  `internal/accessgate`（route matrix 的 session.read/HEAD 声明）、`cmd/keel`（把
+  process-wide layerfs store 接到 harnessapi）。
 - API：`botView` 增加 `media`（未设置时不出现）；写请求 `media` 为可选对象。
 - 数据：PG 幂等 ALTER；SQLite 追加 v21 迁移（v20 文件升级保留全部行，包括 #136 的
   `default_reasoning`/`avatar`，新列默认 `{}`）。

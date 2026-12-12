@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -387,5 +388,45 @@ func TestBotOperatorPresetSatisfiesTriggerRoute(t *testing.T) {
 	seam := &fakeSeam{principal: principal, grants: grants}
 	if rec := do(t, newGate(seam), http.MethodGet, "/v1/triggers", tenant, nil); rec.Code != http.StatusOK {
 		t.Fatalf("bot-operator GET /v1/triggers: %d, want 200", rec.Code)
+	}
+}
+
+// TestSessionArtifactRouteUsesSessionRead pins issue #133 PR4's route: the
+// artifact read is a session.read resource read (GET and HEAD), not a
+// tenant-level media key, so a coarse grant cannot reach another session's
+// bytes.
+func TestSessionArtifactRouteUsesSessionRead(t *testing.T) {
+	if err := accessgate.CheckRoutes([]string{
+		"GET /v1/sessions/{id}/artifacts/{blobRef}",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	tenant, principal := tenantPrincipal()
+	sessionID := uuid.New()
+	blobRef := "sha256:" + strings.Repeat("a", 64)
+	path := "/v1/sessions/" + sessionID.String() + "/artifacts/" + blobRef
+
+	allow := &fakeSeam{principal: principal, allowKeys: map[string]bool{access.KeySessionRead: true}}
+	handler := newGate(allow)
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		allow.calls = nil
+		if rec := do(t, handler, method, path, tenant, nil); rec.Code != http.StatusOK {
+			t.Fatalf("%s %s = %d, want 200", method, path, rec.Code)
+		}
+		if len(allow.calls) != 1 {
+			t.Fatalf("%s decisions = %+v", method, allow.calls)
+		}
+		call := allow.calls[0]
+		if call.key != access.KeySessionRead || call.resource.Type != "session" ||
+			call.resource.ID != sessionID.String() || call.resource.TenantID != tenant {
+			t.Fatalf("%s decision = %+v", method, call)
+		}
+	}
+
+	// media.read is a tenant capability key; it never authorizes one session's
+	// artifact read.
+	denied := &fakeSeam{principal: principal, allowKeys: map[string]bool{access.KeyMediaRead: true}}
+	if rec := do(t, newGate(denied), http.MethodGet, path, tenant, nil); rec.Code != http.StatusForbidden {
+		t.Fatalf("media.read-only GET = %d, want 403", rec.Code)
 	}
 }

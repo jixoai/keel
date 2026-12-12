@@ -201,7 +201,7 @@
 
 - PR2：`MediaSelection` context + `mediawiring` route map（Bot 引用优先于 family 默认）。
 - PR3：`openai-videos` 异步 job provider + 引用解析（i2v）。
-- PR4：session artifact 读回路由。
+- PR4：session artifact 读回路由（已交付，见下方 PR4 小节）。
 - 四 PR 全绿后归档本 change，并把 `identity-access` 的 delta 合入 `openspec/specs/`。
 
 ## PR2：运行时 MediaSelection + route map（2026-12-11）
@@ -514,3 +514,101 @@
       `go test -race -p 1 ./internal/mediaadapter ./internal/mediawiring ./internal/servicehost`
       全绿；`openspec validate keel-bot-media-models --strict` valid；
       `node site/scripts/check-citations.mjs` 1500 OK。
+
+## PR4：session artifact 读回与 Range（2026-12-12）
+
+> 范围：`GET/HEAD /v1/sessions/{id}/artifacts/{sha256:<64hex>}`、session-scoped
+> `session.read` + Range + 元数据驱动 Content-Type + 流式读回；不做 UI/BFF、
+> per-input override 与真实 provider 生成 E2E。
+> 基线：`origin/main` @ `1604e4e3`（PR3 已合入）；工作树
+> `/Users/kzf/Development/GitHub/jixoai/fde2e/.worktrees/keel-media-artifact-readback`，
+> 分支 `task/keel-media-artifact-readback`。
+
+- [x] 4.1 路由与访问：`internal/harnessapi/session_artifacts.go` 的 GET/HEAD handler；
+      `internal/accessgate/matrix.go` 声明 session 资源的 `session.read`（GET 与 HEAD
+      各一条）；harnessapi mux 同时注册 GET 与 HEAD，满足 `internal/httpapi`
+      的双向 route drift 检查。错误 session/租户/未授权按既有语义 404/403，不泄露
+      blob 存在性；capability 增加 `session.artifacts`。
+- [x] 4.2 归属与元数据：`internal/artifactstore` 的严格 `ParseBlobRef`
+      （`sha256:` 前缀 + 64 hex，大小写不敏感、规范化小写）、`MetadataStore`
+      （`<layerfs root>/artifacts/<sha256>.json`，原子写、大小/JSON/MIME 校验）、
+      `Reader.OpenSessionArtifact`（layerfs 引用 → 元数据 → 打开 CAS 对象，绝不嗅探）。
+      `internal/mediaadapter.LayerFSStore.Put` 在 CAS 之后、保留引用之前写元数据；
+      元数据写失败使工具调用失败，不返回不可读引用。MIME 写入时
+      `mime.ParseMediaType` 规范化；读回只接受 `image/`、`video/`、`audio/` 或
+      `application/octet-stream`，`text/html` 等主动类型拒绝。
+- [x] 4.3 Range/HEAD：handler 设置元数据 `Content-Type`、`X-Content-Type-Options:
+      nosniff`、CSP `default-src 'none'; sandbox`、`Cache-Control: private` 与内容寻址
+      `ETag`，交给 `http.ServeContent`；单段 `start-end`/`start-`/`-suffix` 为 206 +
+      `Content-Range`，越界/非法 416（越界带 `bytes */size`），HEAD 只回头不回体。
+- [x] 4.4 流式红线：ServeContent 从 `*layerfs.Object` 以固定缓冲 `io.CopyN`；
+      32 MiB 全量读回用例断言 handler 累计分配 `50496` 字节（远小于 32 MiB）。
+- [x] 4.5 测试（不依赖真实 provider）：
+      `TestSessionArtifactRouteReadsExactBytesAndContentType`（200/`image/png`/
+      `Content-Length`/body sha256 == blobId/`nosniff`/private cache/大写 ref）、
+      `TestSessionArtifactRouteRangeForms`（三种形态 + 整文件 + end 越界截断）、
+      `TestSessionArtifactRouteRejectsUnsatisfiableRanges`（start≥size、反向、非法单位/
+      语法 → 416）、`TestSessionArtifactRouteHead`（200/206、空体、同头）、
+      `TestSessionArtifactRouteHidesOtherSessionsAndTenants`（同租户错误 session、
+      跨租户、未知 ref、无元数据、`text/html` 都 404）、
+      `TestSessionArtifactRouteNeedsSessionRead`（403 + `requiredKey=session.read`）、
+      `TestSessionArtifactRouteRejectsMalformedBlobRefs`（裸 hex、短/长、错误前缀、
+      非 hex、空格、encoded traversal → 400）、`TestSessionArtifactRouteNotWired`
+      （501）、`TestSessionArtifactRouteStreamsWithoutWholeFileAllocation`；
+      `internal/artifactstore` 覆盖 `ParseBlobRef`、元数据往返/腐坏、错误 session、
+      缺失/非法元数据、对象缺失、未配置；`internal/mediaadapter` 覆盖
+      `LayerFSStore.Put` 写可读元数据且其它 session 不可读；
+      `internal/accessgate.TestSessionArtifactRouteUsesSessionRead` 覆盖 GET/HEAD
+      决策与 `media.read` 不授权；`internal/httpapi` 的
+      `TestEveryV1RouteHasPermissionDeclaration` 覆盖 matrix↔mux 双向 drift。
+- [x] 4.6 spec/design：新增 `specs/session-artifacts/spec.md`；design §9 记录路由/
+      归属/元数据/Range/流式与不做项；proposal 更新 PR4 范围、能力与影响。
+- [x] 4.7 门禁：`gofmt -l .` 空；`go vet ./...` 0；`go build ./...` 0；
+      `go test ./...` exit 0（112 个包 ok + 24 个无测试包）；
+      `go test -race -p 1 ./internal/artifactstore ./internal/mediaadapter
+      ./internal/accessgate ./internal/harnessapi ./cmd/keel` 全绿；
+      `openspec validate keel-bot-media-models --strict` valid；
+      `node site/scripts/check-citations.mjs` 1500 OK。
+- [x] 4.8 真实 provider E2E：**阻塞于部署通道**。PR3 已记录 Magpie 无 video 模型、
+      A6API 反爬/TLS、S2API `/v1/videos` 404；本 PR 不伪造生成证据，真实图片/视频
+      （含 i2v）E2E 作为部署配置前置（启用 OpenAI videos 通道并实际计费一次）。
+
+### PR4 验收记录（2026-12-12）
+
+- 工作树 `.../.worktrees/keel-media-artifact-readback`，分支
+  `task/keel-media-artifact-readback`，基线 `origin/main` @ `1604e4e3`。
+- 路由：`GET|HEAD /v1/sessions/{id}/artifacts/{sha256:<64hex>}`；
+  矩阵规则 `session.read` + `session`/`path:id`；错误 session、跨租户、未知 ref 与
+  无元数据对象统一 404，`session.read` 缺失 403。
+- 归属：`Reader` 遍历 `layerfs.Store.Refs(hash)` 要求 `Session == sessionID`；handler 的
+  `requireSession` 先完成 tenant/session 归属校验，再检查引用；同一 ref 在另一个
+  session 的测试为 404。
+- 元数据：`LayerFSStore.Put` 写 `<CAS root>/artifacts/<sha256>.json`；读回元数据
+  `image/png` 即响应 `image/png`，字节不以 PNG 签名开头也不影响（无嗅探）；无记录/
+  `text/html` 均 404。
+- Range：`bytes=0-15`、`bytes=1000-`、`bytes=-16`、`bytes=0-` 均为 206 且切片/
+  `Content-Range` 精确；`bytes=4096-` 为 416 + `bytes */1024`；HEAD 200/206 空体。
+- 流式证据：32 MiB fixture 全量读回 `streamed 33554432 bytes with 50496 bytes
+  allocated`。
+- mutation（均修复后还原并复跑绿）：
+  - 关闭 `Reader` 的 layerfs 引用检查（`if false && ...`）→
+    `TestSessionArtifactRouteHidesOtherSessionsAndTenants` 变红（错误 session 200）。
+  - handler 改为 `io.ReadAll` 整文件写出 → 流式用例变红
+    （`allocated 77267976 bytes; the handler must stream`）。
+  - `ParseBlobRef` 接受裸 64 hex → 非法 ref 用例变红（bare hex 200）。
+- citations：matrix/api/serve 的行号漂移使 lock 过期；先按旧行文本把 site 引用逐条
+  重定位（仅 line number 变化，未改 claim），再 `--update` 重建 lock
+  （1500 citations / 565 targets / 71 documents）。
+
+### PR4 残余风险与未覆盖
+
+- 本 PR 之前写入、没有 `artifacts/<sha256>.json` 记录的 layerfs 对象不可读回
+  （404）；Alpha 零兼容，不迁移、不嗅探、不回填。
+- 单段 Range 是契约并已测试；多段 Range 仍由 net/http 返回 multipart/byteranges，
+  未纳入契约/测试。语法非法范围的 416 不保证携带 `Content-Range`（net/http 只在
+  越界时设置），spec 只对越界要求该头。
+- 真实 provider E2E（图片 + 视频 + i2v，实际计费一次）仍阻塞于部署通道；本 PR 的
+  证据是 fixture artifact + 真实 SQLite/layerfs/HTTP/accessgate。
+- 元数据记录与 P3 journal 一样不主动清理；每条 artifact 一个小 JSON。TTS/STT 也走
+  `LayerFSStore.Put`，因此同样写元数据（读回路由只接受媒体家族）。
+- UI/BFF、per-input 模型覆盖与 omni-v2 的 tool.result 帧/artifact 代理不在本 PR。

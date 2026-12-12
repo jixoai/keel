@@ -298,6 +298,12 @@ type Config struct {
 	// FilePreview is the panel's resource preview: the session file manifest's
 	// bounded read. Nil omits GET /v1/sessions/{id}/file-preview.
 	FilePreview SessionFileReader
+	// SessionArtifacts is the layerfs-backed read of one generated media
+	// artifact (issue #133 PR4): GET/HEAD
+	// /v1/sessions/{id}/artifacts/{sha256:<hex>}. The implementation checks the
+	// session's retention reference and returns the adapter-declared MIME; nil
+	// answers 501 and the capability flag is false.
+	SessionArtifacts SessionArtifactReader
 	// SessionExists validates that a session belongs to the tenant before a
 	// product endpoint writes to it (a decision opened on a missing session
 	// would be an orphan row). Nil skips the check (tests without a store).
@@ -529,6 +535,7 @@ func (s *Server) routes() {
 	s.skillsRoutes()
 	s.sandboxesRoutes()
 	s.completionRoutes()
+	s.sessionArtifactRoutes()
 	s.taskPanelRoutes()
 	s.taskWriteRoutes()
 	s.sessionQueryRoutes()
@@ -810,6 +817,9 @@ func (s *Server) capabilities(w http.ResponseWriter, r *http.Request) {
 		"task.panel":          s.cfg.TaskPanel != nil,
 		"task.write":          s.cfg.TaskWrites != nil,
 		"session.filePreview": s.cfg.FilePreview != nil,
+		// session.artifacts is the layerfs readback route for generated media
+		// (issue #133 PR4). False means the route answers 501 not_wired.
+		"session.artifacts": s.cfg.SessionArtifacts != nil,
 		// The W12 product reads: bounded transcript search/export and the
 		// manifest-backed delivery projection. Each flag follows the seam it
 		// needs; a deployment without one leaves the client's entry out.

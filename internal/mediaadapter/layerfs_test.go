@@ -3,10 +3,14 @@ package mediaadapter
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/artifactstore"
 	"github.com/jixoai/keel/internal/layerfs"
 )
 
@@ -142,5 +146,46 @@ func TestLayerFSStoreRequiresSession(t *testing.T) {
 	var typed *Error
 	if !asAdapterError(err, &typed) || typed.Kind != KindRequest {
 		t.Fatalf("error = %v", err)
+	}
+}
+
+// TestLayerFSStoreWritesReadableArtifactMetadata is the writer side of issue
+// #133 PR4: a Put writes the MIME/kind/size record the session artifact route
+// serves, and the reader opens the object for that session only.
+func TestLayerFSStoreWritesReadableArtifactMetadata(t *testing.T) {
+	store := openTestLayerFS(t)
+	ctx := context.Background()
+	session := uuid.New()
+	adapter := &LayerFSStore{
+		Store:   store,
+		NextSeq: func(context.Context) (int64, error) { return 1, nil },
+	}
+	payload := []byte("readback-bytes")
+	artifact, err := adapter.Put(ctx, ArtifactInput{
+		Session: session.String(), Kind: ArtifactImage, Mime: "image/png; charset=binary", Data: payload,
+		Name: "lighthouse.png",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if artifact.Mime != "image/png" {
+		t.Fatalf("artifact MIME = %q, want canonical image/png", artifact.Mime)
+	}
+	reader := &artifactstore.Reader{Store: store, Metadata: artifactstore.NewMetadataStore(store.Root())}
+	opened, err := reader.OpenSessionArtifact(ctx, session, artifact.BlobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = opened.Content.Close() }()
+	if opened.Mime != "image/png" || opened.Size != int64(len(payload)) || opened.Name != "lighthouse.png" {
+		t.Fatalf("opened = %+v", opened)
+	}
+	body, err := io.ReadAll(opened.Content)
+	if err != nil || string(body) != string(payload) {
+		t.Fatalf("body = %q err=%v", body, err)
+	}
+	// A session without a retention reference cannot read the same object.
+	if _, err := reader.OpenSessionArtifact(ctx, uuid.New(), artifact.BlobID); !errors.Is(err, artifactstore.ErrNotFound) {
+		t.Fatalf("other session error = %v, want ErrNotFound", err)
 	}
 }

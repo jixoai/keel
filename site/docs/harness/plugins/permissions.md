@@ -56,7 +56,7 @@ explicitly declared variables, with references resolved from `${NAME}` /
 `internal/host/config.go:219`). The same discipline protects model credentials
 today: `secret:` references fail closed when the tenant secret store is
 unavailable — nothing is ever stored or served in plaintext
-(`cmd/keel/serve.go:1032`).
+(`cmd/keel/serve.go:1033`).
 
 ### The boundary, stated once
 

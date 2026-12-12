@@ -85,7 +85,7 @@ DSN 不写进文档）。见
   另加 CAS），因此 `kill -9` 是被支持的失败模式，而不是事故（`docs/ARCHITECTURE.md` §3）。
   SQLite 部署是单进程：新二进制启动前先停掉旧进程。
 - 仓库约定：开发端口位于 **13610–13799**；`keel serve` 默认 13750，TUI 默认连同一 origin
-  （`cmd/keel/serve.go:66`）。
+  （`cmd/keel/serve.go:67`）。
 
 ### 静态 UI
 
