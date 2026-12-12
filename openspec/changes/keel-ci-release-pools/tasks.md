@@ -61,8 +61,16 @@
 - [x] 5.3 Local end-to-end run of the leg script for linux/amd64,
       windows/amd64 and darwin/arm64 against a synthetic web payload and the
       NSH macOS app produced by `nsh package --target macos`; each produced its
-      archive and sidecar, and `sha256sum -c` verified them (see evidence
-      below).
+      archive and sidecar, and `sha256sum -c` verified them:
+      `keel-0.17.0-linux-amd64.tar.gz` 18M
+      `6a1d5777c93dfd2a2eaf3578611004c612a8465eaae54233d2e0ae025f8a2c25`,
+      `keel-0.17.0-windows-amd64.zip` 19M
+      `90b7616ced9c82fb94594982ce6fbc9d4c14706fa139351537dda2b8b32df531` (PE
+      icon verification ran in the same leg: 7 sizes, 16..256),
+      `keel-0.17.0-darwin-arm64.tar.gz` 37M
+      `9406a0650abbdc8982a5bb1e9cb765352a75873eacc03047bee44e80194ed899`.
+      The local run wrote the archives under `build/` and `dist/`; both were
+      removed afterwards and are not committed.
 - [x] 5.4 `bash -n scripts/package-native-windows.sh`.
 - [ ] 5.5 A real tag run with the new workflow is required before the next
       release (Owner/release review). The expected numbers are in
