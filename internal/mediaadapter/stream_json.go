@@ -109,17 +109,33 @@ func (o *jsonObjectWriter) close() error {
 }
 
 // writeJSONString writes s as a JSON string without building a second copy.
-// It is deliberately small: media fields are prompts, model ids and URLs, not
-// arbitrary application objects.
+// Long safe ASCII runs (for example a data URL) are written in bounded chunks,
+// not one byte at a time; the original string is never duplicated wholesale.
 func writeJSONString(w io.Writer, s string) error {
 	if _, err := io.WriteString(w, `"`); err != nil {
 		return err
 	}
 	for index := 0; index < len(s); {
+		start := index
+		for index < len(s) {
+			c := s[index]
+			if c < 0x20 || c == '"' || c == '\\' || c >= utf8.RuneSelf {
+				break
+			}
+			index++
+		}
+		if index > start {
+			if err := writeStringChunks(w, s[start:index]); err != nil {
+				return err
+			}
+		}
+		if index >= len(s) {
+			break
+		}
 		c := s[index]
 		switch {
 		case c == '"' || c == '\\':
-			if _, err := io.WriteString(w, `\`); err != nil {
+			if _, err := io.WriteString(w, `\\`); err != nil {
 				return err
 			}
 			if _, err := w.Write([]byte{c}); err != nil {
@@ -146,11 +162,6 @@ func writeJSONString(w io.Writer, s string) error {
 				return err
 			}
 			index++
-		case c < utf8.RuneSelf:
-			if _, err := w.Write([]byte{c}); err != nil {
-				return err
-			}
-			index++
 		default:
 			r, size := utf8.DecodeRuneInString(s[index:])
 			if r == utf8.RuneError && size == 1 {
@@ -168,6 +179,24 @@ func writeJSONString(w io.Writer, s string) error {
 	}
 	_, err := io.WriteString(w, `"`)
 	return err
+}
+
+// writeStringChunks writes a string in bounded pieces. The chunk slice is
+// converted by io.WriteString at 32KiB, so a large data URL is not copied as
+// one additional string.
+func writeStringChunks(w io.Writer, value string) error {
+	const chunk = 32 << 10
+	for len(value) > 0 {
+		size := len(value)
+		if size > chunk {
+			size = chunk
+		}
+		if _, err := io.WriteString(w, value[:size]); err != nil {
+			return err
+		}
+		value = value[size:]
+	}
+	return nil
 }
 
 // writeMediaInputJSON writes one resolved input as a JSON value: a quoted URL,
