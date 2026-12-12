@@ -1532,6 +1532,8 @@ func TestEventKindsMatchStore(t *testing.T) {
 		KindResumeAttempt:        store.EventResumeAttempt,
 		KindNotificationAck:      store.EventNotificationAck,
 		KindNotificationPushSent: store.EventNotificationPushSent,
+		KindInputEdit:            store.EventInputEdit,
+		KindInputWithdraw:        store.EventInputWithdraw,
 	}
 	for kind, want := range pairs {
 		if string(kind) != want {
@@ -1604,7 +1606,8 @@ func TestCommitClassesAndEdgeWhitelist(t *testing.T) {
 			want = ClassExternal
 		case KindFSCaptureFailed, KindConfigRotated, KindPlacementJoined,
 			KindPlacementLeft, KindSupervisionEscalated, KindGuardrailTripped,
-			KindResumeAttempt, KindNotificationAck, KindNotificationPushSent:
+			KindResumeAttempt, KindNotificationAck, KindNotificationPushSent,
+			KindInputEdit, KindInputWithdraw:
 			want = ClassSystem
 		}
 		if class != want {

@@ -317,6 +317,37 @@ func (t *sqliteTxn) FindToolCall(ctx context.Context, callID string) (ToolCallRe
 	return ToolCallRef{}, false, nil
 }
 
+// InputFacts reads the ledger rows the pending-input projection folds, under
+// the tenant writer lock the transaction already holds (the same serialization
+// point PostgreSQL's FOR UPDATE provides).
+func (t *sqliteTxn) InputFacts(ctx context.Context) ([]PendingInputFact, error) {
+	rows, err := t.txn.Query(ctx,
+		`SELECT seq, kind, payload FROM events
+		 WHERE tenant_id = ?1 AND session_id = ?2
+		   AND kind IN (?3, ?4, ?5, ?6)
+		 ORDER BY seq`,
+		t.tenantID.String(), t.sessionID.String(),
+		string(KindUserMessage), string(KindAssistantMessage),
+		string(KindInputEdit), string(KindInputWithdraw))
+	if err != nil {
+		return nil, fmt.Errorf("kernel: input facts: %w", sqliteFail(err))
+	}
+	defer rows.Close()
+	var out []PendingInputFact
+	for rows.Next() {
+		var (
+			seq     int64
+			kind    string
+			payload []byte
+		)
+		if err := rows.Scan(&seq, &kind, &payload); err != nil {
+			return nil, fmt.Errorf("kernel: scan input fact: %w", sqliteFail(err))
+		}
+		out = append(out, PendingInputFact{Seq: seq, Kind: kind, Payload: payload})
+	}
+	return out, rows.Err()
+}
+
 // Append allocates the next sequence, inserts the event and stages the
 // sessions.next_seq update in the open transaction. The sequence materializes
 // only on Commit; a rollback leaves no gap because both writes disappear.

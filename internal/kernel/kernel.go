@@ -121,6 +121,16 @@ const (
 
 	KindNotificationAck      EventKind = "notification.ack"
 	KindNotificationPushSent EventKind = "notification.push_sent"
+
+	// Pending-input facts (change keel-message-cards). They are bookkeeping
+	// events the server writes on behalf of a client mutation: input.edit marks
+	// a card as being edited (and carries the saved text/attachments/delivery),
+	// input.withdraw removes a card from every client's stack. They are committed
+	// on the SYSTEM lane because a client mutation must not carry a run fence:
+	// editing a queued card happens while a run is executing, and the write is
+	// still the server's decision (it has already refused a consumed input).
+	KindInputEdit     EventKind = "input.edit"
+	KindInputWithdraw EventKind = "input.withdraw"
 )
 
 // Run status values for the runs row (mirrored from internal/store). Queued is
@@ -475,6 +485,15 @@ const (
 	// append, so the external gateway's "record but never wake" contract stays
 	// intact while the native client API cannot strand an input.
 	ReasonExternalSession Reason = "external-session"
+	// ReasonInputFrozen: a run would consume a pending input an edit froze. The
+	// send is refused until the edit commits or is cancelled.
+	ReasonInputFrozen Reason = "input-frozen"
+	// ReasonInputConsumed: a mutation targeted an already consumed input.
+	ReasonInputConsumed Reason = "input-consumed"
+	// ReasonInputNotFound: the requestId names no submitted input.
+	ReasonInputNotFound Reason = "input-not-found"
+	// ReasonInputWithdrawn: the input was withdrawn and is no longer editable.
+	ReasonInputWithdrawn Reason = "input-withdrawn"
 )
 
 // Sentinel errors. Every rejection wraps one of these, so callers branch with
@@ -526,6 +545,17 @@ var (
 	// ErrExternalSession: a native edge write targeted a session owned by an
 	// external backend; the input would never be picked up by a native run.
 	ErrExternalSession = errors.New("kernel: session is owned by an external backend")
+	// ErrInputFrozen: a send would consume a pending input that is frozen behind
+	// an in-progress edit (change keel-message-cards). The server refuses to
+	// consume it until the edit commits or is cancelled.
+	ErrInputFrozen = errors.New("kernel: pending input is frozen by an in-progress edit")
+	// ErrInputConsumed: a mutation targeted an input a run already consumed.
+	ErrInputConsumed = errors.New("kernel: input already consumed by a run")
+	// ErrInputNotFound: no submitted input carries the requestId.
+	ErrInputNotFound = errors.New("kernel: input not found")
+	// ErrInputWithdrawn: the input was withdrawn; a later edit is not
+	// addressable state (withdraw itself stays idempotent).
+	ErrInputWithdrawn = errors.New("kernel: input already withdrawn")
 	// ErrStoreFailure: the persistence layer failed; nothing was appended.
 	ErrStoreFailure = errors.New("kernel: store failure")
 )
@@ -799,6 +829,14 @@ func (k *Kernel) commitOnce(ctx context.Context, req CommitRequest) (Receipt, er
 				return Receipt{}, k.reject(ReasonInvalidRequest, OpCommit, req.Scope, req.Kind, req.Token, err.Error(), ErrInvalidRequest)
 			}
 		}
+	case KindInputEdit:
+		if err := validateInputEditPayload(req.Payload); err != nil {
+			return Receipt{}, k.reject(ReasonInvalidRequest, OpCommit, req.Scope, req.Kind, req.Token, err.Error(), ErrInvalidRequest)
+		}
+	case KindInputWithdraw:
+		if err := validateInputWithdrawPayload(req.Payload); err != nil {
+			return Receipt{}, k.reject(ReasonInvalidRequest, OpCommit, req.Scope, req.Kind, req.Token, err.Error(), ErrInvalidRequest)
+		}
 	}
 
 	txn, err := k.log.BeginSession(ctx, req.Scope.TenantID, req.Scope.SessionID)
@@ -886,6 +924,35 @@ func (k *Kernel) commitOnce(ctx context.Context, req CommitRequest) (Receipt, er
 		if call.ToolName != "" && ref.ToolName != "" && call.ToolName != ref.ToolName {
 			return Receipt{}, k.reject(ReasonToolResultMismatch, OpCommit, req.Scope, req.Kind, req.Token,
 				fmt.Sprintf("call %q is named %q but the result is named %q", call.ToolCallID, ref.ToolName, call.ToolName), ErrToolResultMismatch)
+		}
+	}
+
+	// Pending-input contract (change keel-message-cards), decided under the
+	// session lock:
+	//   - a run may not consume a frozen input: the assistant message's
+	//     inputSeqs is the consumption fact, and an earlier pending input still
+	//     being edited must block it (409 input_frozen semantics upstream);
+	//   - an input.edit/input.withdraw may only address an input that is still
+	//     pending (not consumed, not withdrawn). A consumed input is refused
+	//     here so the refusal and the append are one decision.
+	switch req.Kind {
+	case KindAssistantMessage:
+		if err := refuseFrozenConsumption(ctx, txn, req.Payload); err != nil {
+			return Receipt{}, k.reject(ReasonInputFrozen, OpCommit, req.Scope, req.Kind, req.Token, err.Error(), ErrInputFrozen)
+		}
+	case KindInputEdit, KindInputWithdraw:
+		if err := refuseInputMutation(ctx, txn, req.Kind, req.Payload); err != nil {
+			reason := ReasonInvalidRequest
+			sentinel := ErrInvalidRequest
+			switch {
+			case errors.Is(err, ErrInputConsumed):
+				reason, sentinel = ReasonInputConsumed, ErrInputConsumed
+			case errors.Is(err, ErrInputNotFound):
+				reason, sentinel = ReasonInputNotFound, ErrInputNotFound
+			case errors.Is(err, ErrInputWithdrawn):
+				reason, sentinel = ReasonInputWithdrawn, ErrInputWithdrawn
+			}
+			return Receipt{}, k.reject(reason, OpCommit, req.Scope, req.Kind, req.Token, err.Error(), sentinel)
 		}
 	}
 

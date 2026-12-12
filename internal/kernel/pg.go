@@ -301,6 +301,37 @@ func (t *pgTxn) FindToolCall(ctx context.Context, callID string) (ToolCallRef, b
 	return ToolCallRef{}, false, nil
 }
 
+// InputFacts reads the ledger rows the pending-input projection folds: the
+// submissions, the consumption facts, and the edit/withdraw markers. The scan is
+// bounded to those four kinds and by seq inside the session transaction.
+func (t *pgTxn) InputFacts(ctx context.Context) ([]PendingInputFact, error) {
+	rows, err := t.tx.Query(ctx,
+		`SELECT seq, kind, payload FROM events
+		 WHERE tenant_id = $1 AND session_id = $2
+		   AND kind IN ($3, $4, $5, $6)
+		 ORDER BY seq`,
+		t.tenantID, t.sessionID,
+		string(KindUserMessage), string(KindAssistantMessage),
+		string(KindInputEdit), string(KindInputWithdraw))
+	if err != nil {
+		return nil, fmt.Errorf("kernel: input facts: %w", pgFail(err))
+	}
+	defer rows.Close()
+	var out []PendingInputFact
+	for rows.Next() {
+		var (
+			seq     int64
+			kind    string
+			payload []byte
+		)
+		if err := rows.Scan(&seq, &kind, &payload); err != nil {
+			return nil, fmt.Errorf("kernel: scan input fact: %w", pgFail(err))
+		}
+		out = append(out, PendingInputFact{Seq: seq, Kind: kind, Payload: payload})
+	}
+	return out, rows.Err()
+}
+
 // toolCallPath builds the jsonpath matching a toolCall block with this id. The
 // id is JSON-escaped, so any id is safe, and the path travels as a bind
 // parameter (never string-concatenated into SQL).
