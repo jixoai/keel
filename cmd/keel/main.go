@@ -47,7 +47,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	// subcommand flag parsing; the values live for this invocation only (a
 	// second run in the same process, as tests do, starts clean).
 	switch args[0] {
-	case "bot", "team-bot", "model", "skills":
+	case "bot", "team-bot", "model", "skills", "project", "session":
 		cliAuthUsername, cliAuthPasswordFile = "", ""
 		rest, err := extractAuthFlags(args[1:])
 		if err != nil {
@@ -73,6 +73,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runTUICmd(args[1:], stdout, stderr)
 	case "bot":
 		return runBotCmd(args[1:], stdout, stderr)
+	case "project":
+		return runProjectCmd(args[1:], stdout, stderr)
+	case "session":
+		return runSessionCmd(args[1:], stdout, stderr)
 	case "team-bot":
 		return runTeamBotCmd(args[1:], stdout, stderr)
 	case "model":
@@ -112,6 +116,8 @@ Usage:
   keel daemon [flags]    Host every project declared by the global config
   keel tui [flags]       Run the NSH TUI client against a running keel serve
   keel bot <cmd>         Manage Bots (list|show|create|update|archive|start|keys|key-create|key-revoke)
+  keel project <cmd>     Manage Projects (list|create|update|archive|member|session)
+  keel session <cmd>     Pin sessions (pin|unpin|pins|reorder)
   keel team-bot <cmd>    Manage TeamBots (list|show|create|update|archive|roster|start)
   keel model <cmd>       Read/manage the model registry (providers|list|show|catalog|provider ...)
   keel skills <cmd>      Manage the tenant skill library (list|show|install|update|pin|unpin|remove|sources)
@@ -152,7 +158,7 @@ Environment (update):
   KEEL_GH_PROXY            alias for KEEL_DOWNLOAD_MIRROR
   KEEL_HOME                install state dir (update.json, runtime, data)
 
-Environment (tui, bot, team-bot, model, skills):
+Environment (tui, bot, team-bot, model, skills, project, session):
   KEEL_TUI_BIN             path to the NSH TUI binary
   KEEL_AGENT_URL           Harness API base URL (default http://127.0.0.1:13750)
   KEEL_ACCOUNT_USERNAME    human account login name (keel bot/team-bot/model/skills)

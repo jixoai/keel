@@ -1,0 +1,689 @@
+package harnessapi
+
+// Work IA HTTP/projection coverage over a real SQLite tenant (change
+// keel-work-ia, T0 S.2/S.3). The same routes the CLI consumes are exercised
+// here: project create/member/link, session projection modes, and pin/reorder
+// with the typed 409.
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/access"
+	"github.com/jixoai/keel/internal/store"
+)
+
+func newWorkIATestAPI(t *testing.T) (*Server, *store.Store, uuid.UUID, uuid.UUID, string) {
+	api, st, tenant, accountID, botID, _ := newWorkIATestAPIWithAccess(t)
+	return api, st, tenant, accountID, botID
+}
+
+// newWorkIATestAPIWithAccess is newWorkIATestAPI plus the fake access seam, so a
+// test can narrow session visibility after the fixture is built.
+func newWorkIATestAPIWithAccess(t *testing.T) (*Server, *store.Store, uuid.UUID, uuid.UUID, string, *fakeAccess) {
+	t.Helper()
+	ctx := context.Background()
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "work-ia.db"),
+	})
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	t.Cleanup(st.Close)
+	tenant := uuid.New()
+	if created, err := st.CreateTenantReport(ctx, tenant, "work-"+tenant.String()[:8]); err != nil || !created {
+		t.Fatalf("create tenant: created=%v err=%v", created, err)
+	}
+	account, err := st.CreateAccount(ctx, store.AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "owner-" + tenant.String()[:8],
+		DisplayName: "Owner", Kind: "human",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	role, err := st.CreateRole(ctx, store.RoleRecord{
+		TenantID: tenant, ID: uuid.New(), Name: "客服专员", Instruction: "Be kind.",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := st.CreateProfile(ctx, store.ProfileRecord{
+		TenantID: tenant, ID: uuid.New(), AccountID: account.ID, RoleID: role.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bot, err := st.CreateBot(ctx, store.BotRecord{
+		TenantID: tenant, ID: "bot-" + tenant.String()[:8], Name: "客服一号",
+		ProfileID: profile.ID, ModelKind: "text",
+		DefaultModel: json.RawMessage(`{"providerId":"fake","modelId":"fake"}`),
+		Harness:      json.RawMessage(`{}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fa := &fakeAccess{
+		principal:  access.Principal{TenantID: tenant, AccountID: account.ID},
+		visibleAll: true,
+		grants: access.Grants{
+			access.KeySessionPin:    access.ScopeAll,
+			access.KeyProjectRead:   access.ScopeTenant,
+			access.KeyProjectManage: access.ScopeTenant,
+		},
+	}
+	api := New(Config{
+		Identity: st,
+		Access:   fa,
+		Sessions: NewPGSessionLister(st),
+		Logger:   testLogger(),
+	})
+	return api, st, tenant, account.ID, bot.ID, fa
+}
+
+func createWorkIASession(t *testing.T, st *store.Store, tenant, accountID uuid.UUID, botID string, text string) uuid.UUID {
+	t.Helper()
+	ctx := context.Background()
+	sessionID := uuid.New()
+	if err := st.CreateOwnedSession(ctx, store.SessionOwnership{
+		TenantID: tenant, SessionID: sessionID, BotID: botID,
+		AccountID: accountID, CreatedByAccountID: accountID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if text != "" {
+		if _, err := st.AppendEvent(ctx, tenant, sessionID, "user.message", map[string]any{"text": text}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return sessionID
+}
+
+func decodeWorkBody(t *testing.T, recorder *httptest.ResponseRecorder) map[string]any {
+	t.Helper()
+	var body map[string]any
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode %s: %v", recorder.Body.String(), err)
+	}
+	return body
+}
+
+func TestWorkIAProjectRoutesAndProjection(t *testing.T) {
+	api, st, tenant, accountID, botID := newWorkIATestAPI(t)
+	server := httptest.NewServer(api)
+	defer server.Close()
+	ctx := context.Background()
+
+	// Create a project with an explicit member.
+	created := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/projects", tenant, map[string]any{
+		"name": "售后支持", "description": "退款与换货", "memberBotIds": []string{botID},
+		"logo": map[string]any{"text": "售", "shape": "square"},
+	}, nil)
+	if created != http.StatusCreated {
+		t.Fatalf("create project = %d", created)
+	}
+	var projectAnswer struct {
+		Project struct {
+			ProjectID string `json:"projectId"`
+			Name      string `json:"name"`
+		} `json:"project"`
+	}
+	// Re-read through the list route (the create body is asserted below).
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/projects", tenant, nil, &projectAnswer); code != http.StatusOK {
+		t.Fatalf("list projects = %d", code)
+	}
+	_ = projectAnswer
+	var list struct {
+		Projects []struct {
+			ProjectID string `json:"projectId"`
+			Name      string `json:"name"`
+		} `json:"projects"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/projects", tenant, nil, &list); code != http.StatusOK || len(list.Projects) != 1 {
+		t.Fatalf("list = %d %+v", code, list)
+	}
+	projectID := list.Projects[0].ProjectID
+	if list.Projects[0].Name != "售后支持" {
+		t.Fatalf("project name = %q", list.Projects[0].Name)
+	}
+
+	sessionID := createWorkIASession(t, st, tenant, accountID, botID, "退款流程")
+	if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/projects/"+projectID+"/sessions", tenant,
+		map[string]any{"sessionId": sessionID.String()}, nil); code != http.StatusCreated {
+		t.Fatalf("link session = %d", code)
+	}
+
+	// The session projection carries the Bot summary, last user message, latest
+	// session creation and the project chip.
+	var page struct {
+		Sessions []struct {
+			SessionID              string  `json:"sessionId"`
+			LastUserMessageAt      *string `json:"lastUserMessageAt"`
+			LatestSessionCreatedAt *string `json:"latestSessionCreatedAt"`
+			Bot                    *struct {
+				ID    string `json:"id"`
+				Name  string `json:"name"`
+				Title string `json:"title"`
+			} `json:"bot"`
+			ProjectChips []struct {
+				ProjectID string `json:"projectId"`
+				Name      string `json:"name"`
+			} `json:"projectChips"`
+		} `json:"sessions"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/sessions", tenant, nil, &page); code != http.StatusOK {
+		t.Fatalf("sessions = %d", code)
+	}
+	if len(page.Sessions) != 1 {
+		t.Fatalf("sessions = %+v", page.Sessions)
+	}
+	row := page.Sessions[0]
+	if row.Bot == nil || row.Bot.ID != botID || row.Bot.Name != "客服一号" || row.Bot.Title != "客服专员" {
+		t.Fatalf("bot = %+v", row.Bot)
+	}
+	if row.LastUserMessageAt == nil || *row.LastUserMessageAt == "" {
+		t.Fatalf("lastUserMessageAt missing: %+v", row)
+	}
+	if row.LatestSessionCreatedAt == nil || *row.LatestSessionCreatedAt == "" {
+		t.Fatalf("latestSessionCreatedAt missing: %+v", row)
+	}
+	if len(row.ProjectChips) != 1 || row.ProjectChips[0].ProjectID != projectID {
+		t.Fatalf("chips = %+v", row.ProjectChips)
+	}
+
+	// Project detail exposes the explicit member and its L2 latest session.
+	var detail struct {
+		Members []struct {
+			BotID string `json:"botId"`
+		} `json:"members"`
+		Bots []struct {
+			BotID         string `json:"botId"`
+			LatestSession *struct {
+				SessionID string `json:"sessionId"`
+			} `json:"latestSession"`
+		} `json:"bots"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/projects/"+projectID, tenant, nil, &detail); code != http.StatusOK {
+		t.Fatalf("detail = %d", code)
+	}
+	if len(detail.Members) != 1 || detail.Members[0].BotID != botID {
+		t.Fatalf("members = %+v", detail.Members)
+	}
+	if len(detail.Bots) != 1 || detail.Bots[0].LatestSession == nil || detail.Bots[0].LatestSession.SessionID != sessionID.String() {
+		t.Fatalf("bots = %+v", detail.Bots)
+	}
+
+	// Session → projects route.
+	var sessionProjects struct {
+		Projects []struct {
+			ProjectID string `json:"projectId"`
+		} `json:"projects"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/sessions/"+sessionID.String()+"/projects", tenant, nil, &sessionProjects); code != http.StatusOK {
+		t.Fatalf("session projects = %d", code)
+	}
+	if len(sessionProjects.Projects) != 1 || sessionProjects.Projects[0].ProjectID != projectID {
+		t.Fatalf("session projects = %+v", sessionProjects.Projects)
+	}
+
+	// Archive hides the project from the default list.
+	if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/projects/"+projectID+"/archive", tenant, nil, nil); code != http.StatusOK {
+		t.Fatalf("archive = %d", code)
+	}
+	var active struct {
+		Projects []any `json:"projects"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/projects", tenant, nil, &active); code != http.StatusOK || len(active.Projects) != 0 {
+		t.Fatalf("active = %d %+v", code, active)
+	}
+	_ = ctx
+}
+
+func TestWorkIAProjectionOrdering(t *testing.T) {
+	api, st, tenant, accountID, botID := newWorkIATestAPI(t)
+	server := httptest.NewServer(api)
+	defer server.Close()
+	ctx := context.Background()
+
+	// A second Bot and two sessions. The Owner speaks to bot one, then bot two,
+	// then bot one replies (bot reply must not move Bots L1).
+	role, err := st.CreateRole(ctx, store.RoleRecord{TenantID: tenant, ID: uuid.New(), Name: "发布守门员"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	account2, err := st.CreateAccount(ctx, store.AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "bot2-" + tenant.String()[:8], DisplayName: "Bot Two", Kind: "bot",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile2, err := st.CreateProfile(ctx, store.ProfileRecord{
+		TenantID: tenant, ID: uuid.New(), AccountID: account2.ID, RoleID: role.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bot2, err := st.CreateBot(ctx, store.BotRecord{
+		TenantID: tenant, ID: "bot2-" + tenant.String()[:8], Name: "发布守门员",
+		ProfileID: profile2.ID, ModelKind: "text",
+		DefaultModel: json.RawMessage(`{"providerId":"fake","modelId":"fake"}`), Harness: json.RawMessage(`{}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	session1 := createWorkIASession(t, st, tenant, accountID, botID, "first")
+	session2 := uuid.New()
+	if err := st.CreateOwnedSession(ctx, store.SessionOwnership{
+		TenantID: tenant, SessionID: session2, BotID: bot2.ID,
+		AccountID: account2.ID, CreatedByAccountID: accountID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AppendEvent(ctx, tenant, session2, "user.message", map[string]any{"text": "second"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AppendEvent(ctx, tenant, session1, "assistant.message", map[string]any{"text": "bot reply"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Bots mode: bot2's latest Owner message is newer than bot1's, even though
+	// bot1's session was updated by the assistant reply.
+	var bots struct {
+		Sessions []struct {
+			SessionID string `json:"sessionId"`
+			Bot       *struct {
+				ID string `json:"id"`
+			} `json:"bot"`
+		} `json:"sessions"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/sessions?view=bots", tenant, nil, &bots); code != http.StatusOK {
+		t.Fatalf("bots = %d", code)
+	}
+	if len(bots.Sessions) != 2 || bots.Sessions[0].SessionID != session2.String() {
+		t.Fatalf("bots order = %+v", bots.Sessions)
+	}
+	if bots.Sessions[0].Bot == nil || bots.Sessions[0].Bot.ID != bot2.ID {
+		t.Fatalf("bots first bot = %+v", bots.Sessions[0].Bot)
+	}
+
+	// Sessions mode: the assistant reply advanced session1's updated_at.
+	var sessions struct {
+		Sessions []struct {
+			SessionID string `json:"sessionId"`
+		} `json:"sessions"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/sessions?view=sessions", tenant, nil, &sessions); code != http.StatusOK {
+		t.Fatalf("sessions = %d", code)
+	}
+	if len(sessions.Sessions) != 2 || sessions.Sessions[0].SessionID != session1.String() {
+		t.Fatalf("sessions order = %+v", sessions.Sessions)
+	}
+
+	// Projects mode only returns linked sessions, newest created first.
+	project, err := st.CreateProject(ctx, store.ProjectRecord{
+		TenantID: tenant, ProjectID: uuid.New(), Name: "p",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AddProjectMember(ctx, tenant, project.ProjectID, botID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AddProjectMember(ctx, tenant, project.ProjectID, bot2.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.LinkProjectSession(ctx, tenant, project.ProjectID, session1, false); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(2 * time.Millisecond)
+	if _, err := st.LinkProjectSession(ctx, tenant, project.ProjectID, session2, false); err != nil {
+		t.Fatal(err)
+	}
+	var projectView struct {
+		Sessions []struct {
+			SessionID string `json:"sessionId"`
+		} `json:"sessions"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/sessions?view=projects", tenant, nil, &projectView); code != http.StatusOK {
+		t.Fatalf("projects view = %d", code)
+	}
+	if len(projectView.Sessions) != 2 || projectView.Sessions[0].SessionID != session2.String() {
+		t.Fatalf("projects order = %+v", projectView.Sessions)
+	}
+}
+
+func TestWorkIAPinRoutesAndConflict(t *testing.T) {
+	api, st, tenant, accountID, botID := newWorkIATestAPI(t)
+	server := httptest.NewServer(api)
+	defer server.Close()
+	session1 := createWorkIASession(t, st, tenant, accountID, botID, "one")
+	session2 := createWorkIASession(t, st, tenant, accountID, botID, "two")
+
+	var pinned struct {
+		SortVersion int64 `json:"sortVersion"`
+		Pin         struct {
+			SessionID string `json:"sessionId"`
+		} `json:"pin"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodPut, server.URL+"/v1/session-pins/"+session1.String(), tenant, nil, &pinned); code != http.StatusOK {
+		t.Fatalf("pin 1 = %d", code)
+	}
+	if pinned.SortVersion != 1 || pinned.Pin.SessionID != session1.String() {
+		t.Fatalf("pin 1 = %+v", pinned)
+	}
+	if code := doJSON(t, server.Client(), http.MethodPut, server.URL+"/v1/session-pins/"+session2.String(), tenant, nil, &pinned); code != http.StatusOK {
+		t.Fatalf("pin 2 = %d", code)
+	}
+	if pinned.SortVersion != 2 {
+		t.Fatalf("pin 2 version = %d", pinned.SortVersion)
+	}
+
+	var list struct {
+		Pins []struct {
+			SessionID string `json:"sessionId"`
+		} `json:"pins"`
+		SortVersion int64 `json:"sortVersion"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/session-pins", tenant, nil, &list); code != http.StatusOK {
+		t.Fatalf("pins = %d", code)
+	}
+	if list.SortVersion != 2 || len(list.Pins) != 2 || list.Pins[0].SessionID != session2.String() {
+		t.Fatalf("pins = %+v", list)
+	}
+
+	var reordered struct {
+		SortVersion int64 `json:"sortVersion"`
+		Pins        []struct {
+			SessionID string `json:"sessionId"`
+		} `json:"pins"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodPut, server.URL+"/v1/pins/order", tenant,
+		map[string]any{"sessionIds": []string{session1.String(), session2.String()}, "sortVersion": 2}, &reordered); code != http.StatusOK {
+		t.Fatalf("reorder = %d", code)
+	}
+	if reordered.SortVersion != 3 || reordered.Pins[0].SessionID != session1.String() {
+		t.Fatalf("reordered = %+v", reordered)
+	}
+
+	var conflict struct {
+		Code        string `json:"code"`
+		SortVersion int64  `json:"sortVersion"`
+		Pins        []struct {
+			SessionID string `json:"sessionId"`
+		} `json:"pins"`
+	}
+	code := doJSON(t, server.Client(), http.MethodPut, server.URL+"/v1/session-pins/order", tenant,
+		map[string]any{"sessionIds": []string{session2.String(), session1.String()}, "sortVersion": 2}, &conflict)
+	if code != http.StatusConflict {
+		t.Fatalf("stale reorder = %d", code)
+	}
+	if conflict.Code != "pin_version_conflict" || conflict.SortVersion != 3 || len(conflict.Pins) != 2 {
+		t.Fatalf("conflict = %+v", conflict)
+	}
+	// The conflict did not overwrite the successful order.
+	if conflict.Pins[0].SessionID != session1.String() {
+		t.Fatalf("conflict order = %+v", conflict.Pins)
+	}
+
+	if code := doJSON(t, server.Client(), http.MethodDelete, server.URL+"/v1/session-pins/"+session1.String(), tenant, nil, nil); code != http.StatusOK {
+		t.Fatalf("unpin = %d", code)
+	}
+}
+
+func TestWorkIASharedSessionsOnlyInSessionsMode(t *testing.T) {
+	api, st, tenant, accountID, botID := newWorkIATestAPI(t)
+	server := httptest.NewServer(api)
+	defer server.Close()
+	ctx := context.Background()
+
+	// A second Bot owned by another account, with a session shared to a viewer.
+	otherAccount, err := st.CreateAccount(ctx, store.AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "other-" + tenant.String()[:8],
+		DisplayName: "Other", Kind: "human",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	role, err := st.CreateRole(ctx, store.RoleRecord{TenantID: tenant, ID: uuid.New(), Name: "共享 Bot"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := st.CreateProfile(ctx, store.ProfileRecord{
+		TenantID: tenant, ID: uuid.New(), AccountID: otherAccount.ID, RoleID: role.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bot2, err := st.CreateBot(ctx, store.BotRecord{
+		TenantID: tenant, ID: "shared-" + tenant.String()[:8], Name: "共享 Bot",
+		ProfileID: profile.ID, ModelKind: "text",
+		DefaultModel: json.RawMessage(`{"providerId":"fake","modelId":"fake"}`), Harness: json.RawMessage(`{}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine := createWorkIASession(t, st, tenant, accountID, botID, "mine")
+	shared := uuid.New()
+	if err := st.CreateOwnedSession(ctx, store.SessionOwnership{
+		TenantID: tenant, SessionID: shared, BotID: bot2.ID,
+		AccountID: otherAccount.ID, CreatedByAccountID: otherAccount.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AppendEvent(ctx, tenant, shared, "user.message", map[string]any{"text": "shared"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.PutResourceRelation(ctx, store.ResourceRelation{
+		TenantID: tenant, ResourceType: "session", ResourceID: shared.String(),
+		Relation: store.RelationViewer, SubjectType: store.RelationSubjectAccount,
+		SubjectID: accountID.String(), CreatedBy: otherAccount.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Link both into a project: Bots/Projects must exclude the shared row.
+	project, err := st.CreateProject(ctx, store.ProjectRecord{TenantID: tenant, ProjectID: uuid.New(), Name: "p"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AddProjectMember(ctx, tenant, project.ProjectID, botID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AddProjectMember(ctx, tenant, project.ProjectID, bot2.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.LinkProjectSession(ctx, tenant, project.ProjectID, mine, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.LinkProjectSession(ctx, tenant, project.ProjectID, shared, false); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, mode := range []string{"bots", "projects"} {
+		var page struct {
+			Sessions []struct {
+				SessionID string `json:"sessionId"`
+			} `json:"sessions"`
+		}
+		if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/sessions?view="+mode, tenant, nil, &page); code != http.StatusOK {
+			t.Fatalf("%s = %d", mode, code)
+		}
+		if len(page.Sessions) != 1 || page.Sessions[0].SessionID != mine.String() {
+			t.Fatalf("%s must exclude shared: %+v", mode, page.Sessions)
+		}
+	}
+	var flat struct {
+		Sessions []struct {
+			SessionID string `json:"sessionId"`
+			Shared    bool   `json:"shared"`
+		} `json:"sessions"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/sessions?view=sessions", tenant, nil, &flat); code != http.StatusOK {
+		t.Fatalf("sessions = %d", code)
+	}
+	if len(flat.Sessions) != 2 {
+		t.Fatalf("sessions must include shared: %+v", flat.Sessions)
+	}
+	foundShared := false
+	for _, row := range flat.Sessions {
+		if row.SessionID == shared.String() && row.Shared {
+			foundShared = true
+		}
+	}
+	if !foundShared {
+		t.Fatalf("shared row missing/unmarked: %+v", flat.Sessions)
+	}
+}
+
+// TestWorkIAPinsHideInvisibleSessions closes the leak the A-axis review found:
+// list filters a pin whose session became invisible, but the 409 conflict body
+// and the reorder's "must contain every pin" rule still saw the unfiltered set.
+func TestWorkIAPinsHideInvisibleSessions(t *testing.T) {
+	api, st, tenant, accountID, botID, fa := newWorkIATestAPIWithAccess(t)
+	server := httptest.NewServer(api)
+	defer server.Close()
+	shown := createWorkIASession(t, st, tenant, accountID, botID, "shown")
+	hidden := createWorkIASession(t, st, tenant, accountID, botID, "hidden")
+
+	for _, id := range []uuid.UUID{shown, hidden} {
+		if code := doJSON(t, server.Client(), http.MethodPut, server.URL+"/v1/session-pins/"+id.String(), tenant, nil, nil); code != http.StatusOK {
+			t.Fatalf("pin %s = %d", id, code)
+		}
+	}
+
+	// `hidden` loses visibility (its share was revoked).
+	fa.visibleAll = false
+	fa.visible = access.VisibleResult{
+		IDs:      []string{shown.String()},
+		Scope:    access.ScopeTenant,
+		Decision: access.Decision{Allow: true, Reason: access.ReasonAllow, Key: access.KeySessionPin, Scope: access.ScopeTenant},
+	}
+
+	var list struct {
+		Pins []struct {
+			SessionID string `json:"sessionId"`
+		} `json:"pins"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/session-pins", tenant, nil, &list); code != http.StatusOK {
+		t.Fatalf("pins = %d", code)
+	}
+	if len(list.Pins) != 1 || list.Pins[0].SessionID != shown.String() {
+		t.Fatalf("list leaked an invisible pin: %+v", list.Pins)
+	}
+
+	// The visible subset alone must reorder successfully: the server appends the
+	// stranded pin instead of demanding it from a client that cannot see it.
+	var reordered struct {
+		SortVersion int64 `json:"sortVersion"`
+		Pins        []struct {
+			SessionID string `json:"sessionId"`
+		} `json:"pins"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodPut, server.URL+"/v1/session-pins/order", tenant,
+		map[string]any{"sessionIds": []string{shown.String()}, "sortVersion": 2}, &reordered); code != http.StatusOK {
+		t.Fatalf("reorder of the visible subset = %d (the stranded pin deadlocks the order)", code)
+	}
+	for _, pin := range reordered.Pins {
+		if pin.SessionID == hidden.String() {
+			t.Fatalf("reorder answer leaked the invisible pin: %+v", reordered.Pins)
+		}
+	}
+	if reordered.Pins[0].SessionID != shown.String() {
+		t.Fatalf("visible pin did not take the top slot: %+v", reordered.Pins)
+	}
+
+	// A stale version still conflicts, but the conflict body must not name the
+	// invisible session.
+	var conflict struct {
+		Code        string `json:"code"`
+		SortVersion int64  `json:"sortVersion"`
+		Pins        []struct {
+			SessionID string `json:"sessionId"`
+		} `json:"pins"`
+	}
+	code := doJSON(t, server.Client(), http.MethodPut, server.URL+"/v1/session-pins/order", tenant,
+		map[string]any{"sessionIds": []string{shown.String()}, "sortVersion": 1}, &conflict)
+	if code != http.StatusConflict {
+		t.Fatalf("stale reorder = %d", code)
+	}
+	if conflict.Code != "pin_version_conflict" {
+		t.Fatalf("conflict code = %q", conflict.Code)
+	}
+	for _, pin := range conflict.Pins {
+		if pin.SessionID == hidden.String() {
+			t.Fatalf("conflict body leaked the invisible pin: %+v", conflict.Pins)
+		}
+	}
+}
+
+// TestWorkIAProjectReadDoesNotRevealUnreadableSessions closes the second leak:
+// project.read is a tenant-scope key, so its detail answer must not list sessions
+// the caller cannot read through `session.read`.
+func TestWorkIAProjectReadDoesNotRevealUnreadableSessions(t *testing.T) {
+	api, st, tenant, accountID, botID, fa := newWorkIATestAPIWithAccess(t)
+	server := httptest.NewServer(api)
+	defer server.Close()
+	shown := createWorkIASession(t, st, tenant, accountID, botID, "shown")
+	hidden := createWorkIASession(t, st, tenant, accountID, botID, "hidden")
+	var created struct {
+		Project struct {
+			ProjectID string `json:"projectId"`
+		} `json:"project"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/projects", tenant,
+		map[string]any{"name": "只读项目", "memberBotIds": []string{botID}}, &created); code != http.StatusCreated {
+		t.Fatalf("create project = %d", code)
+	}
+	projectID, err := uuid.Parse(created.Project.ProjectID)
+	if err != nil {
+		t.Fatalf("project id %q: %v", created.Project.ProjectID, err)
+	}
+
+	for _, id := range []uuid.UUID{shown, hidden} {
+		if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/projects/"+projectID.String()+"/sessions", tenant,
+			map[string]any{"sessionId": id.String()}, nil); code != http.StatusCreated {
+			t.Fatalf("link %s = %d", id, code)
+		}
+	}
+
+	// The caller keeps project.read but loses read on one of the sessions.
+	fa.visibleAll = false
+	fa.visible = access.VisibleResult{
+		IDs:      []string{shown.String()},
+		Scope:    access.ScopeTenant,
+		Decision: access.Decision{Allow: true, Reason: access.ReasonAllow, Key: access.KeySessionRead, Scope: access.ScopeTenant},
+	}
+
+	var detail struct {
+		Sessions []struct {
+			SessionID string `json:"sessionId"`
+		} `json:"sessions"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/projects/"+projectID.String(), tenant, nil, &detail); code != http.StatusOK {
+		t.Fatalf("project detail = %d", code)
+	}
+	if len(detail.Sessions) != 1 || detail.Sessions[0].SessionID != shown.String() {
+		t.Fatalf("project detail revealed an unreadable session: %+v", detail.Sessions)
+	}
+
+	// The sibling list route is a second door to the same rows; filtering the
+	// detail alone would leave it open.
+	var linked struct {
+		Sessions []struct {
+			SessionID string `json:"sessionId"`
+		} `json:"sessions"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/projects/"+projectID.String()+"/sessions", tenant, nil, &linked); code != http.StatusOK {
+		t.Fatalf("project sessions = %d", code)
+	}
+	if len(linked.Sessions) != 1 || linked.Sessions[0].SessionID != shown.String() {
+		t.Fatalf("project sessions route revealed an unreadable session: %+v", linked.Sessions)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -66,6 +67,17 @@ const sessionSelect = `SELECT s.session_id, s.created_at, s.updated_at,
        COALESCE(r.status, '') AS run_status,
        (SELECT max(e.created_at) FROM events e
          WHERE e.tenant_id = s.tenant_id AND e.session_id = s.session_id) AS last_message_at,
+       (SELECT max(e.created_at) FROM events e
+         WHERE e.tenant_id = s.tenant_id AND e.session_id = s.session_id
+           AND e.kind = 'user.message') AS last_user_message_at,
+       (SELECT max(s2.created_at) FROM sessions s2
+         WHERE s2.tenant_id = s.tenant_id AND s2.bot_id = s.bot_id
+           AND s2.archived_at IS NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM resource_relations rr
+              WHERE rr.tenant_id = s2.tenant_id AND rr.resource_type = 'session'
+                AND rr.resource_id = s2.session_id::text
+                AND rr.relation IN ('viewer', 'editor'))) AS latest_session_created_at,
        COALESCE(first_input.text, '') AS first_input_text,
        COALESCE(owner_rel.subject_id, s.account_id::text, '') AS owner_account_id,
        COALESCE(s.created_by_account_id::text, '') AS created_by_account_id,
@@ -75,7 +87,13 @@ const sessionSelect = `SELECT s.session_id, s.created_at, s.updated_at,
           WHERE rr.tenant_id = s.tenant_id AND rr.resource_type = 'session'
             AND rr.resource_id = s.session_id::text
             AND rr.relation IN ('viewer', 'editor')
-       ) AS shared
+       ) AS shared,
+       COALESCE(b.bot_id, '') AS bot_id,
+       COALESCE(b.name, '') AS bot_name,
+       COALESCE(bot_role.name, '') AS bot_title,
+       COALESCE(bot_profile.account_id::text, '') AS bot_account_id,
+       COALESCE(b.avatar::text, '') AS bot_avatar,
+       s.updated_at AS work_sort
   FROM sessions s
   LEFT JOIN runs r ON r.tenant_id = s.tenant_id AND r.session_id = s.session_id
   LEFT JOIN LATERAL (
@@ -98,16 +116,61 @@ const sessionSelect = `SELECT s.session_id, s.created_at, s.updated_at,
   LEFT JOIN accounts owner_account
     ON owner_account.tenant_id = s.tenant_id
    AND owner_account.account_id::text = owner_rel.subject_id
+  LEFT JOIN bots b
+    ON b.tenant_id = s.tenant_id AND b.bot_id = s.bot_id
+  LEFT JOIN profiles bot_profile
+    ON bot_profile.tenant_id = b.tenant_id AND bot_profile.profile_id = b.profile_id
+  LEFT JOIN roles bot_role
+    ON bot_role.tenant_id = bot_profile.tenant_id AND bot_role.role_id = bot_profile.role_id
  WHERE s.tenant_id = $1
    AND s.archived_at IS NULL`
 
-// ListSessionSummaries reads one page, newest activity first.
+// botActivityJoin computes the Bot-level ordering key: the Owner's latest
+// user.message across every session of this Bot. Bot replies never appear.
+const botActivityJoin = `LEFT JOIN LATERAL (
+       SELECT max(e.created_at) AS at
+         FROM events e
+         JOIN sessions s3 ON s3.tenant_id = e.tenant_id AND s3.session_id = e.session_id
+        WHERE s3.tenant_id = s.tenant_id AND s3.bot_id = s.bot_id
+          AND s3.archived_at IS NULL AND e.kind = 'user.message'
+          AND NOT EXISTS (
+            SELECT 1 FROM resource_relations rr
+             WHERE rr.tenant_id = s3.tenant_id AND rr.resource_type = 'session'
+               AND rr.resource_id = s3.session_id::text
+               AND rr.relation IN ('viewer', 'editor'))
+  ) bot_activity ON true`
+
+const sharedSessionExists = `EXISTS (
+         SELECT 1 FROM resource_relations rr
+          WHERE rr.tenant_id = s.tenant_id AND rr.resource_type = 'session'
+            AND rr.resource_id = s.session_id::text
+            AND rr.relation IN ('viewer', 'editor'))`
+
+// ListSessionSummaries reads the default Sessions projection (updated_at).
 func (l *PGSessionLister) ListSessionSummaries(ctx context.Context, tenantID uuid.UUID, limit int, after string) (SessionPage, error) {
+	return l.listSessionSummaries(ctx, tenantID, "sessions", limit, after)
+}
+
+// ListSessionSummariesMode reads one of the server-ordered work projections.
+// Bots: the Bot's latest Owner message, then session updated_at. Projects:
+// session created_at (the L2 "latest" key). Both exclude shared sessions, as
+// the work-navigation spec requires.
+func (l *PGSessionLister) ListSessionSummariesMode(ctx context.Context, tenantID uuid.UUID, mode string, limit int, after string) (SessionPage, error) {
+	if mode != "bots" && mode != "projects" {
+		return SessionPage{}, fmt.Errorf("harnessapi: unknown session mode %q", mode)
+	}
+	if l != nil && l.sqlite {
+		return l.listSessionSummariesSQLiteMode(ctx, tenantID, mode, limit, after)
+	}
+	return l.listSessionSummaries(ctx, tenantID, mode, limit, after)
+}
+
+func (l *PGSessionLister) listSessionSummaries(ctx context.Context, tenantID uuid.UUID, mode string, limit int, after string) (SessionPage, error) {
 	if l == nil {
 		return SessionPage{}, fmt.Errorf("harnessapi: session lister is not configured")
 	}
 	if l.sqlite {
-		return l.listSessionSummariesSQLite(ctx, tenantID, limit, after)
+		return l.listSessionSummariesSQLiteMode(ctx, tenantID, mode, limit, after)
 	}
 	if l.db == nil {
 		return SessionPage{}, fmt.Errorf("harnessapi: session lister is not configured")
@@ -115,25 +178,90 @@ func (l *PGSessionLister) ListSessionSummaries(ctx context.Context, tenantID uui
 	if limit <= 0 || limit > maxSessionsLimit {
 		limit = defaultSessionsLimit
 	}
-	query := sessionSelect + `
- ORDER BY s.updated_at DESC, s.session_id DESC
- LIMIT $2`
-	args := []any{tenantID, limit + 1}
-	if after != "" {
-		cursor, err := decodeSessionCursor(after)
-		if err != nil {
-			return SessionPage{}, err
-		}
-		query = sessionSelect + `
-   AND (s.updated_at, s.session_id) < ($2::timestamptz, $3::uuid)
- ORDER BY s.updated_at DESC, s.session_id DESC
- LIMIT $4`
-		args = []any{tenantID, cursor.updatedAt, cursor.sessionID, limit + 1}
+	query := sessionSelect
+	sortExpr := "s.updated_at"
+	if mode != "sessions" {
+		query = strings.Replace(query, "s.updated_at AS work_sort", "@@SORT@@ AS work_sort", 1)
+		// Bots and Projects never render shared sessions.
+		query += " AND NOT " + sharedSessionExists
 	}
+	switch mode {
+	case "sessions":
+		query += `
+			ORDER BY s.updated_at DESC, s.session_id DESC
+			LIMIT $2`
+		if after != "" {
+			cursor, err := decodeSessionCursor(after)
+			if err != nil {
+				return SessionPage{}, err
+			}
+			query = sessionSelect + `
+			   AND (s.updated_at, s.session_id) < ($2::timestamptz, $3::uuid)
+			 ORDER BY s.updated_at DESC, s.session_id DESC
+			 LIMIT $4`
+			return l.collectSessionPage(ctx, tenantID, mode, limit, query,
+				[]any{tenantID, cursor.updatedAt, cursor.sessionID, limit + 1})
+		}
+		return l.collectSessionPage(ctx, tenantID, mode, limit, query, []any{tenantID, limit + 1})
+	case "bots":
+		query = strings.Replace(query, " WHERE s.tenant_id = $1", " "+botActivityJoin+" WHERE s.tenant_id = $1", 1)
+		query = strings.Replace(query, "@@SORT@@", "COALESCE(bot_activity.at, 'epoch'::timestamptz)", 1)
+		sortExpr = "COALESCE(bot_activity.at, 'epoch'::timestamptz)"
+		query += " AND s.bot_id IS NOT NULL"
+		query += `
+			ORDER BY ` + sortExpr + ` DESC, s.updated_at DESC, s.session_id DESC
+			LIMIT $2`
+		if after != "" {
+			cursor, err := decodeWorkCursor(after, "bots")
+			if err != nil {
+				return SessionPage{}, err
+			}
+			query = strings.TrimSuffix(query, `
+			ORDER BY `+sortExpr+` DESC, s.updated_at DESC, s.session_id DESC
+			LIMIT $2`)
+			query += `
+			   AND (` + sortExpr + `, s.updated_at, s.session_id) < ($2::timestamptz, $3::timestamptz, $4::uuid)
+			 ORDER BY ` + sortExpr + ` DESC, s.updated_at DESC, s.session_id DESC
+			 LIMIT $5`
+			return l.collectSessionPage(ctx, tenantID, mode, limit, query,
+				[]any{tenantID, cursor.sort, cursor.updated, cursor.id, limit + 1})
+		}
+		return l.collectSessionPage(ctx, tenantID, mode, limit, query, []any{tenantID, limit + 1})
+	case "projects":
+		query = strings.Replace(query, "@@SORT@@", "s.created_at", 1)
+		sortExpr = "s.created_at"
+		query += ` AND EXISTS (
+			SELECT 1 FROM project_sessions ps
+			 WHERE ps.tenant_id = s.tenant_id AND ps.session_id = s.session_id)`
+		query += `
+			ORDER BY s.created_at DESC, s.session_id DESC
+			LIMIT $2`
+		if after != "" {
+			cursor, err := decodeWorkCursor(after, "projects")
+			if err != nil {
+				return SessionPage{}, err
+			}
+			query = strings.Replace(sessionSelect, "s.updated_at AS work_sort", "s.created_at AS work_sort", 1) + ` AND NOT ` + sharedSessionExists + ` AND EXISTS (
+				SELECT 1 FROM project_sessions ps
+				 WHERE ps.tenant_id = s.tenant_id AND ps.session_id = s.session_id)
+			   AND (s.created_at, s.session_id) < ($2::timestamptz, $3::uuid)
+			 ORDER BY s.created_at DESC, s.session_id DESC
+			 LIMIT $4`
+			return l.collectSessionPage(ctx, tenantID, mode, limit, query,
+				[]any{tenantID, cursor.sort, cursor.id, limit + 1})
+		}
+		return l.collectSessionPage(ctx, tenantID, mode, limit, query, []any{tenantID, limit + 1})
+	default:
+		return SessionPage{}, fmt.Errorf("harnessapi: unknown session mode %q", mode)
+	}
+}
+
+func (l *PGSessionLister) collectSessionPage(ctx context.Context, tenantID uuid.UUID, mode string, limit int, query string, args []any) (SessionPage, error) {
 	type row struct {
-		summary SessionSummary
-		updated time.Time
-		id      uuid.UUID
+		summary  SessionSummary
+		updated  time.Time
+		sortTime time.Time
+		id       uuid.UUID
 	}
 	collected := make([]row, 0, limit+1)
 	// collect reads one page into collected. It runs inside the tenant-scoped
@@ -153,14 +281,24 @@ func (l *PGSessionLister) ListSessionSummaries(ctx context.Context, tenantID uui
 				lastSeq       int64
 				runStatus     string
 				lastMessageAt sql.NullTime
+				lastUserAt    sql.NullTime
+				latestCreated sql.NullTime
 				firstInput    sql.NullString
 				ownerAccount  string
 				createdBy     string
 				ownerName     string
 				shared        bool
+				botID         string
+				botName       string
+				botTitle      string
+				botAccount    string
+				botAvatar     sql.NullString
+				workSort      time.Time
 			)
-			if err := rows.Scan(&sessionID, &createdAt, &updatedAt, &lastSeq, &runStatus, &lastMessageAt, &firstInput,
-				&ownerAccount, &createdBy, &ownerName, &shared); err != nil {
+			if err := rows.Scan(&sessionID, &createdAt, &updatedAt, &lastSeq, &runStatus,
+				&lastMessageAt, &lastUserAt, &latestCreated, &firstInput,
+				&ownerAccount, &createdBy, &ownerName, &shared,
+				&botID, &botName, &botTitle, &botAccount, &botAvatar, &workSort); err != nil {
 				return fmt.Errorf("harnessapi: scan session: %w", err)
 			}
 			summary := SessionSummary{
@@ -179,7 +317,23 @@ func (l *PGSessionLister) ListSessionSummaries(ctx context.Context, tenantID uui
 				at := lastMessageAt.Time.UTC()
 				summary.LastMessageAt = &at
 			}
-			collected = append(collected, row{summary: summary, updated: updatedAt, id: sessionID})
+			if lastUserAt.Valid {
+				at := lastUserAt.Time.UTC()
+				summary.LastUserMessageAt = &at
+			}
+			if latestCreated.Valid {
+				at := latestCreated.Time.UTC()
+				summary.LatestSessionCreatedAt = &at
+			}
+			if botID != "" {
+				summary.Bot = &SessionBotSummary{
+					ID: botID, Name: botName, Title: botTitle, AccountID: botAccount,
+				}
+				if botAvatar.Valid && botAvatar.String != "" {
+					summary.Bot.Avatar = json.RawMessage(botAvatar.String)
+				}
+			}
+			collected = append(collected, row{summary: summary, updated: updatedAt, sortTime: workSort, id: sessionID})
 		}
 		return rows.Err()
 	}
@@ -203,9 +357,49 @@ func (l *PGSessionLister) ListSessionSummaries(ctx context.Context, tenantID uui
 	}
 	if page.HasMore && len(collected) > 0 {
 		last := collected[len(collected)-1]
-		page.NextCursor = encodeSessionCursor(last.updated, last.id)
+		switch mode {
+		case "sessions":
+			page.NextCursor = encodeSessionCursor(last.updated, last.id)
+		case "bots":
+			page.NextCursor = encodeWorkCursor("bots", last.sortTime, last.updated, last.id)
+		case "projects":
+			page.NextCursor = encodeWorkCursor("projects", last.sortTime, last.updated, last.id)
+		}
+	}
+	if l.store != nil && len(page.Sessions) > 0 {
+		chips, err := l.attachProjectChips(ctx, tenantID, page.Sessions)
+		if err != nil {
+			return SessionPage{}, fmt.Errorf("harnessapi: list sessions: %w", err)
+		}
+		page.Sessions = chips
 	}
 	return page, nil
+}
+
+// attachProjectChips resolves the page's Project chips in one store query so a
+// direct lister caller sees the same projection the HTTP handler returns.
+func (l *PGSessionLister) attachProjectChips(ctx context.Context, tenantID uuid.UUID, sessions []SessionSummary) ([]SessionSummary, error) {
+	ids := make([]uuid.UUID, 0, len(sessions))
+	for _, summary := range sessions {
+		if id, err := uuid.Parse(summary.SessionID); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	chips, err := l.store.ListProjectChipsForSessions(ctx, tenantID, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range sessions {
+		id, err := uuid.Parse(sessions[i].SessionID)
+		if err != nil {
+			continue
+		}
+		sessions[i].ProjectChips = chips[id]
+		if sessions[i].ProjectChips == nil {
+			sessions[i].ProjectChips = []store.ProjectChip{}
+		}
+	}
+	return sessions, nil
 }
 
 type sessionCursor struct {
@@ -236,4 +430,49 @@ func decodeSessionCursor(cursor string) (sessionCursor, error) {
 		return sessionCursor{}, fmt.Errorf("%w: bad session id", ErrBadCursor)
 	}
 	return sessionCursor{updatedAt: time.UnixMicro(micros).UTC(), sessionID: sessionID}, nil
+}
+
+// workCursor is the keyset of a server-ordered work mode. Bots order by
+// (bot activity, session updated_at, id); Projects by (created_at, id). The
+// mode is part of the cursor so a cursor cannot be replayed into another
+// projection and silently skip rows.
+type workCursor struct {
+	sort    time.Time
+	updated time.Time
+	id      uuid.UUID
+}
+
+func encodeWorkCursor(mode string, sort, updated time.Time, id uuid.UUID) string {
+	raw := "v1:" + mode + ":" +
+		strconv.FormatInt(sort.UnixMicro(), 10) + ":" +
+		strconv.FormatInt(updated.UnixMicro(), 10) + ":" + id.String()
+	return base64.RawURLEncoding.EncodeToString([]byte(raw))
+}
+
+func decodeWorkCursor(cursor, mode string) (workCursor, error) {
+	raw, err := base64.RawURLEncoding.DecodeString(strings.TrimSpace(cursor))
+	if err != nil {
+		return workCursor{}, fmt.Errorf("%w: not base64url", ErrBadCursor)
+	}
+	parts := strings.Split(string(raw), ":")
+	if len(parts) != 5 || parts[0] != "v1" || parts[1] != mode {
+		return workCursor{}, fmt.Errorf("%w: expected %s work cursor", ErrBadCursor, mode)
+	}
+	sortMicros, err := strconv.ParseInt(parts[2], 10, 64)
+	if err != nil {
+		return workCursor{}, fmt.Errorf("%w: bad sort timestamp", ErrBadCursor)
+	}
+	updatedMicros, err := strconv.ParseInt(parts[3], 10, 64)
+	if err != nil {
+		return workCursor{}, fmt.Errorf("%w: bad updated timestamp", ErrBadCursor)
+	}
+	id, err := uuid.Parse(parts[4])
+	if err != nil {
+		return workCursor{}, fmt.Errorf("%w: bad session id", ErrBadCursor)
+	}
+	return workCursor{
+		sort:    time.UnixMicro(sortMicros).UTC(),
+		updated: time.UnixMicro(updatedMicros).UTC(),
+		id:      id,
+	}, nil
 }

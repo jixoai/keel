@@ -541,6 +541,9 @@ func (s *Server) routes() {
 	s.sessionQueryRoutes()
 	s.deliverableRoutes()
 	s.mux.HandleFunc("GET /v1/sessions", s.listSessions)
+	// Work IA (keel-work-ia T0): Projects, project↔session links and
+	// account-scoped pins. The handlers are in projects.go.
+	s.projectRoutes()
 	s.mux.HandleFunc("GET /v1/sessions/{id}/team-tasks", s.listTeamTasks)
 	// The external run projection (change keel-oar-renderer): read-only, always
 	// registered so an unwired deployment can answer 501 instead of 404.

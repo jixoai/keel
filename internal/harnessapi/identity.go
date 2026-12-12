@@ -393,6 +393,31 @@ var identityEndpointCatalog = []access.Endpoint{
 	// projection names and times, never rows, so the existing tenant discovery
 	// key is the authority; the hub scopes every event to the caller's tenant.
 	{Kind: access.EndpointHTTP, Name: "GET /v1/identity/events", RequiredKey: access.KeyAppRead},
+
+	// Work IA (keel-work-ia T0): Projects, project↔session links and
+	// account-scoped pins. Project membership is data; project.read/manage are
+	// tenant-level keys. Pin is resource-scoped to a visible session.
+	{Kind: access.EndpointHTTP, Name: "GET /v1/projects", RequiredKey: access.KeyProjectRead},
+	{Kind: access.EndpointHTTP, Name: "POST /v1/projects", RequiredKey: access.KeyProjectManage},
+	{Kind: access.EndpointHTTP, Name: "GET /v1/projects/{id}", RequiredKey: access.KeyProjectRead},
+	{Kind: access.EndpointHTTP, Name: "PATCH /v1/projects/{id}", RequiredKey: access.KeyProjectManage},
+	{Kind: access.EndpointHTTP, Name: "DELETE /v1/projects/{id}", RequiredKey: access.KeyProjectManage},
+	{Kind: access.EndpointHTTP, Name: "POST /v1/projects/{id}/archive", RequiredKey: access.KeyProjectManage},
+	{Kind: access.EndpointHTTP, Name: "POST /v1/projects/{id}/restore", RequiredKey: access.KeyProjectManage},
+	{Kind: access.EndpointHTTP, Name: "GET /v1/projects/{id}/members", RequiredKey: access.KeyProjectRead},
+	{Kind: access.EndpointHTTP, Name: "POST /v1/projects/{id}/members", RequiredKey: access.KeyProjectManage},
+	{Kind: access.EndpointHTTP, Name: "DELETE /v1/projects/{id}/members/{botId}", RequiredKey: access.KeyProjectManage},
+	{Kind: access.EndpointHTTP, Name: "GET /v1/projects/{id}/sessions", RequiredKey: access.KeyProjectRead},
+	{Kind: access.EndpointHTTP, Name: "POST /v1/projects/{id}/sessions", RequiredKey: access.KeyProjectManage},
+	{Kind: access.EndpointHTTP, Name: "DELETE /v1/projects/{id}/sessions/{sessionId}", RequiredKey: access.KeyProjectManage},
+	{Kind: access.EndpointHTTP, Name: "GET /v1/sessions/{id}/projects", RequiredKey: access.KeyProjectRead},
+	{Kind: access.EndpointHTTP, Name: "POST /v1/sessions/{id}/projects", RequiredKey: access.KeyProjectManage},
+	{Kind: access.EndpointHTTP, Name: "DELETE /v1/sessions/{id}/projects/{projectId}", RequiredKey: access.KeyProjectManage},
+	{Kind: access.EndpointHTTP, Name: "GET /v1/session-pins", RequiredKey: access.KeySessionPin},
+	{Kind: access.EndpointHTTP, Name: "PUT /v1/session-pins/{sessionId}", RequiredKey: access.KeySessionPin},
+	{Kind: access.EndpointHTTP, Name: "DELETE /v1/session-pins/{sessionId}", RequiredKey: access.KeySessionPin},
+	{Kind: access.EndpointHTTP, Name: "PUT /v1/session-pins/order", RequiredKey: access.KeySessionPin},
+	{Kind: access.EndpointHTTP, Name: "PUT /v1/pins/order", RequiredKey: access.KeySessionPin},
 }
 
 // IdentityEndpoints returns a copy of the declarative key map: the coverage

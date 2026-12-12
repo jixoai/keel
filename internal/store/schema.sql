@@ -1825,3 +1825,72 @@ CREATE INDEX IF NOT EXISTS browser_port_journal_purge
 
 CREATE INDEX IF NOT EXISTS browser_port_journal_created
     ON browser_port_journal (tenant_id, created_at DESC);
+
+-- Work IA (change keel-work-ia, T0 S.1): Project is a session container, not a
+-- Board parent. Membership is explicit; project_sessions is an independent M2M
+-- relation, so removing a member never cascades to sessions. The logo is a
+-- composite configuration document (text/emoji, pattern, gradient, shape), not
+-- an uploaded blob. All tables are tenant-scoped and join rlsTenantTables.
+CREATE TABLE IF NOT EXISTS projects (
+    tenant_id   uuid NOT NULL,
+    project_id  uuid NOT NULL,
+    name        text NOT NULL,
+    description text NOT NULL DEFAULT '',
+    logo        jsonb NOT NULL DEFAULT '{}'::jsonb,
+    archived_at timestamptz,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    updated_at  timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, project_id)
+);
+
+CREATE INDEX IF NOT EXISTS projects_by_tenant
+    ON projects (tenant_id, archived_at, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS project_members (
+    tenant_id  uuid NOT NULL,
+    project_id uuid NOT NULL,
+    bot_id     text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, project_id, bot_id),
+    CONSTRAINT project_members_project_fk FOREIGN KEY (tenant_id, project_id)
+        REFERENCES projects (tenant_id, project_id) ON DELETE CASCADE,
+    CONSTRAINT project_members_bot_fk FOREIGN KEY (tenant_id, bot_id)
+        REFERENCES bots (tenant_id, bot_id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS project_members_by_bot
+    ON project_members (tenant_id, bot_id, project_id);
+
+CREATE TABLE IF NOT EXISTS project_sessions (
+    tenant_id  uuid NOT NULL,
+    session_id uuid NOT NULL,
+    project_id uuid NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, session_id, project_id),
+    CONSTRAINT project_sessions_project_fk FOREIGN KEY (tenant_id, project_id)
+        REFERENCES projects (tenant_id, project_id) ON DELETE CASCADE,
+    CONSTRAINT project_sessions_session_fk FOREIGN KEY (tenant_id, session_id)
+        REFERENCES sessions (tenant_id, session_id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS project_sessions_by_project
+    ON project_sessions (tenant_id, project_id, created_at DESC);
+
+-- Pin is account-scoped. sort_key is the manual order (larger = higher);
+-- sort_version is the optimistic concurrency token for reorder (409 on stale).
+CREATE TABLE IF NOT EXISTS session_pins (
+    tenant_id        uuid NOT NULL,
+    owner_account_id uuid NOT NULL,
+    session_id       uuid NOT NULL,
+    pinned_at        timestamptz NOT NULL DEFAULT now(),
+    sort_key         bigint NOT NULL DEFAULT 0,
+    sort_version     bigint NOT NULL DEFAULT 0,
+    PRIMARY KEY (tenant_id, owner_account_id, session_id),
+    CONSTRAINT session_pins_account_fk FOREIGN KEY (tenant_id, owner_account_id)
+        REFERENCES accounts (tenant_id, account_id) ON DELETE CASCADE,
+    CONSTRAINT session_pins_session_fk FOREIGN KEY (tenant_id, session_id)
+        REFERENCES sessions (tenant_id, session_id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS session_pins_order
+    ON session_pins (tenant_id, owner_account_id, sort_key DESC, pinned_at DESC);

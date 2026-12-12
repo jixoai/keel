@@ -2,14 +2,18 @@ package harnessapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/harnessext"
 	"github.com/jixoai/keel/internal/sessiontitle"
+	"github.com/jixoai/keel/internal/store"
 )
 
 // Session listing and cancellation.
@@ -26,6 +30,17 @@ const (
 // ErrBadCursor is a malformed pagination cursor (400).
 var ErrBadCursor = errors.New("harnessapi: malformed pagination cursor")
 
+// SessionBotSummary is the Bot identity embedded in a session row so the
+// three work projections never need an N+1 Bot lookup. Title is the Bot's
+// role/persona name (the product's "头衔").
+type SessionBotSummary struct {
+	ID        string          `json:"id"`
+	Name      string          `json:"name"`
+	Title     string          `json:"title"`
+	AccountID string          `json:"accountId,omitempty"`
+	Avatar    json.RawMessage `json:"avatar,omitempty"`
+}
+
 // SessionSummary is one row of GET /v1/sessions. The six spec fields are
 // sessionId, createdAt, updatedAt, lastSeq, runStatus, lastMessageAt;
 // parentSessionId is additive and only present for sub-agent sessions.
@@ -37,8 +52,16 @@ type SessionSummary struct {
 	RunStatus string    `json:"runStatus"`
 	// LastMessageAt is always present (null when the session has no events):
 	// the spec makes it part of every item, not an omission.
-	LastMessageAt   *time.Time `json:"lastMessageAt"`
-	ParentSessionID string     `json:"parentSessionId,omitempty"`
+	LastMessageAt *time.Time `json:"lastMessageAt"`
+	// LastUserMessageAt is the Owner's latest active message in THIS session.
+	// Bot replies do not advance it. Always present, null when no user message.
+	LastUserMessageAt *time.Time `json:"lastUserMessageAt"`
+	// LatestSessionCreatedAt is the newest session creation time among all
+	// sessions of the same Bot. It is the aggregate that Projects L2 orders by.
+	LatestSessionCreatedAt *time.Time `json:"latestSessionCreatedAt"`
+	// Bot is nil for a pre-A4 unowned session.
+	Bot             *SessionBotSummary `json:"bot,omitempty"`
+	ParentSessionID string             `json:"parentSessionId,omitempty"`
 	// Title is the display name the list renders: derived from the session's
 	// FIRST user message by deriveSessionTitle, empty when the session has no
 	// user message. Always present, so the client never has to fall back to
@@ -59,6 +82,9 @@ type SessionSummary struct {
 	// SharedWithMe is computed against the caller after the visibility filter:
 	// a visible session owned by another account is a session shared with me.
 	SharedWithMe bool `json:"sharedWithMe"`
+	// ProjectChips are the session's Project memberships, server-ordered by
+	// project activity. Always present as an array.
+	ProjectChips []store.ProjectChip `json:"projectChips"`
 }
 
 // deriveSessionTitle is the harnessapi face of internal/sessiontitle: the
@@ -81,6 +107,13 @@ type SessionPage struct {
 // PGSessionLister (internal/harnessapi); tests supply a fake.
 type SessionLister interface {
 	ListSessionSummaries(ctx context.Context, tenantID uuid.UUID, limit int, after string) (SessionPage, error)
+}
+
+// SessionModeLister is the optional server-side work projection: mode is
+// "bots" or "projects" (sessions is the default flat list). Implementations
+// MUST order rows themselves; the client never sorts a mode.
+type SessionModeLister interface {
+	ListSessionSummariesMode(ctx context.Context, tenantID uuid.UUID, mode string, limit int, after string) (SessionPage, error)
 }
 
 // listSessions implements GET /v1/sessions?limit=&after=.
@@ -110,7 +143,28 @@ func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	page, err := s.cfg.Sessions.ListSessionSummaries(r.Context(), tenantID, limit, r.URL.Query().Get("after"))
+	mode := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("view")))
+	if mode == "" {
+		mode = strings.ToLower(strings.TrimSpace(r.URL.Query().Get("mode")))
+	}
+	switch mode {
+	case "", "sessions":
+		mode = "sessions"
+	case "bots", "projects":
+	default:
+		writeErr(w, http.StatusBadRequest, fmt.Errorf("unknown view %q (want bots, projects or sessions)", mode))
+		return
+	}
+	after := r.URL.Query().Get("after")
+	var page SessionPage
+	if mode == "sessions" {
+		page, err = s.cfg.Sessions.ListSessionSummaries(r.Context(), tenantID, limit, after)
+	} else if modeLister, ok := s.cfg.Sessions.(SessionModeLister); ok {
+		page, err = modeLister.ListSessionSummariesMode(r.Context(), tenantID, mode, limit, after)
+	} else {
+		writeErr(w, http.StatusNotImplemented, fmt.Errorf("the %s work projection is not supported by this deployment", mode))
+		return
+	}
 	if err != nil {
 		if errors.Is(err, ErrBadCursor) {
 			writeErr(w, http.StatusBadRequest, err)
@@ -145,7 +199,32 @@ func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) {
 		}
 		page.Sessions = filtered
 	}
+	// Project chips are a store-side join, not a per-row client lookup. A
+	// deployment without the identity store still answers with empty arrays.
+	if s.cfg.Identity != nil && len(page.Sessions) > 0 {
+		ids := make([]uuid.UUID, 0, len(page.Sessions))
+		for _, summary := range page.Sessions {
+			if id, err := uuid.Parse(summary.SessionID); err == nil {
+				ids = append(ids, id)
+			}
+		}
+		chips, err := s.cfg.Identity.ListProjectChipsForSessions(r.Context(), tenantID, ids)
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, err)
+			return
+		}
+		for i := range page.Sessions {
+			id, err := uuid.Parse(page.Sessions[i].SessionID)
+			if err != nil {
+				continue
+			}
+			page.Sessions[i].ProjectChips = chips[id]
+		}
+	}
 	for i := range page.Sessions {
+		if page.Sessions[i].ProjectChips == nil {
+			page.Sessions[i].ProjectChips = []store.ProjectChip{}
+		}
 		summary := &page.Sessions[i]
 		// The visibility filter above is the authority: a row that survived it is
 		// readable. If its owner is another account, it reached me through a
