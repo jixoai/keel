@@ -35,10 +35,28 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const WEB = path.join(ROOT, "web");
 const MANIFEST = path.join(HERE, "web-tests-shards.json");
+// The shards the CI matrix runs. Change this and `.github/workflows/ci.yml`
+// together: `--check` fails if the manifest has any other set, so a new shard
+// cannot exist outside the matrix (and a matrix shard cannot go missing).
+export const SHARD_NAMES = ["a", "b"];
 const TEST_GLOBS = ["web/*.test.ts", "web/*.test.tsx", "web/**/*.test.ts", "web/**/*.test.tsx"];
 const TEST_SUFFIXES = [".test.ts", ".test.tsx"];
 const SKIP_DIRS = new Set(["node_modules", ".nsh", "target", "dist"]);
 const ANSI = /\x1b\[[0-9;]*m/g;
+
+/** The `web-tests` matrix's shard names, read from the workflow. The workflow
+ * is the other half of the manifest's promise: a shard that exists only in the
+ * manifest is never run, so `--check` compares both directions. */
+export function workflowShards() {
+  const text = fs.readFileSync(path.join(ROOT, ".github/workflows/ci.yml"), "utf8");
+  const match = /web-tests:[\s\S]*?\n\s*shard:\s*\[([^\]]+)\]/.exec(text);
+  if (!match) return [];
+  return match[1]
+    .split(",")
+    .map((name) => name.trim().replace(/^["']|["']$/g, ""))
+    .filter(Boolean)
+    .sort();
+}
 
 /** Every tracked test file, as a path relative to `web/`, sorted. */
 export function testFilesInRepo() {
@@ -76,6 +94,11 @@ export function validateShards(repoFiles, shards) {
   const known = new Set(repoFiles);
   const assigned = new Map(); // file -> shard
   const names = Object.keys(shards ?? {});
+  const expected = [...SHARD_NAMES].sort().join(",");
+  const actual = [...names].sort().join(",");
+  if (actual !== expected) {
+    errors.push(`manifest shards must be exactly ${expected} (the CI matrix); got ${actual || "(none)"}`);
+  }
 
   if (names.length === 0) errors.push("manifest has no shards");
   for (const name of names) {
@@ -156,6 +179,11 @@ function sameSet(left, right) {
 
 function checkManifest(shards) {
   const errors = validateShards(testFilesInRepo(), shards);
+  const expected = [...SHARD_NAMES].sort().join(",");
+  const workflow = workflowShards().join(",");
+  if (workflow !== expected) {
+    errors.push(`ci.yml web-tests matrix must be exactly [${SHARD_NAMES.join(", ")}]; got [${workflow || "(none)"}]`);
+  }
   const disk = testFilesOnDisk();
   const repo = testFilesInRepo();
   if (!sameSet(disk, repo)) {
@@ -180,13 +208,19 @@ function holdComplement(shardFiles) {
   const keep = new Set(shardFiles);
   const hold = fs.mkdtempSync(path.join(ROOT, ".shard-hold-"));
   const moves = [];
-  for (const file of all) {
-    if (keep.has(file)) continue;
-    const from = path.join(WEB, file);
-    const to = path.join(hold, file);
-    fs.mkdirSync(path.dirname(to), { recursive: true });
-    fs.renameSync(from, to);
-    moves.push({ from, to });
+  try {
+    for (const file of all) {
+      if (keep.has(file)) continue;
+      const from = path.join(WEB, file);
+      const to = path.join(hold, file);
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      fs.renameSync(from, to);
+      moves.push({ from, to });
+    }
+  } catch (error) {
+    // A half-moved tree must not survive a failed setup: put back what moved.
+    restore({ hold, moves });
+    throw error;
   }
   return { hold, moves, moved: moves.length };
 }
@@ -233,48 +267,64 @@ async function main() {
 
     const started = Date.now();
     let held;
-    const restoreAndExit = (code) => {
-      if (!held) process.exit(code);
-      try {
-        const restored = restore(held);
-        console.error(`web-tests shards: restored ${restored} files`);
-      } catch (error) {
-        console.error(`web-tests shards: RESTORE FAILED: ${error instanceof Error ? error.message : String(error)}`);
-        process.exit(1);
-      }
-      process.exit(code);
+    let restoring = false;
+    let code = 1;
+    const restoreHeld = () => {
+      if (restoring || !held) return 0;
+      restoring = true;
+      const restored = restore(held);
+      held = undefined;
+      return restored;
     };
     for (const signal of ["SIGINT", "SIGTERM"]) {
-      process.once(signal, () => restoreAndExit(signal === "SIGINT" ? 130 : 143));
+      process.once(signal, () => {
+        try {
+          restoreHeld();
+        } catch (error) {
+          console.error(`web-tests shards: RESTORE FAILED: ${error instanceof Error ? error.message : String(error)}`);
+          process.exit(1);
+        }
+        process.exit(signal === "SIGINT" ? 130 : 143);
+      });
     }
 
-    held = holdComplement(files);
-    const onDisk = testFilesOnDisk();
-    if (!sameSet(onDisk, [...files].sort())) {
-      console.error(`web-tests shards: after moving the other shard out, the tree does not equal shard ${argument}`);
-      restoreAndExit(1);
-    }
-    console.log(`web-tests shards: shard ${argument} keeps ${files.length} files; moved ${held.moved} to ${path.basename(held.hold)}`);
+    const runShard = async () => {
+      held = holdComplement(files);
+      const onDisk = testFilesOnDisk();
+      if (!sameSet(onDisk, [...files].sort())) {
+        console.error(`web-tests shards: after moving the other shard out, the tree does not equal shard ${argument}`);
+        return 1;
+      }
+      console.log(`web-tests shards: shard ${argument} keeps ${files.length} files; moved ${held.moved} to ${path.basename(held.hold)}`);
+      const totalFiles = files.length + held.moved;
 
-    const result = await runSuite();
-    let restored;
+      const result = await runSuite();
+      const totals = parseTotals(result.output);
+      if (totals === undefined) {
+        console.error(`web-tests shards: shard ${argument} produced no totals line (nsh exited ${result.status})`);
+        return 1;
+      }
+      const restored = restoreHeld();
+      console.log(
+        `\nSHARD ${argument}: ${files.length}/${totalFiles} files, ${totals.tests} tests: ${totals.passed} passed, ${totals.failed} failed, ${totals.skipped} skipped (${formatDuration(totals.durationMs)} suite, ${formatDuration(Date.now() - started)} wall, ${restored} restored)`,
+      );
+      return result.status === 0 && totals.failed === 0 ? 0 : 1;
+    };
+
     try {
-      restored = restore(held);
+      code = await runShard();
     } catch (error) {
-      console.error(`web-tests shards: RESTORE FAILED: ${error instanceof Error ? error.message : String(error)}`);
-      process.exit(1);
+      console.error(`web-tests shards: ${error instanceof Error ? error.message : String(error)}`);
+      code = 1;
+    } finally {
+      try {
+        restoreHeld();
+      } catch (error) {
+        console.error(`web-tests shards: RESTORE FAILED: ${error instanceof Error ? error.message : String(error)}`);
+        code = 1;
+      }
     }
-    held = undefined;
-    const totals = parseTotals(result.output);
-    const wall = formatDuration(Date.now() - started);
-    if (totals === undefined) {
-      console.error(`web-tests shards: shard ${argument} produced no totals line (nsh exited ${result.status})`);
-      process.exit(1);
-    }
-    console.log(
-      `\nSHARD ${argument}: ${files.length}/${files.length + restored} files, ${totals.tests} tests: ${totals.passed} passed, ${totals.failed} failed, ${totals.skipped} skipped (${formatDuration(totals.durationMs)} suite, ${wall} wall)`,
-    );
-    process.exit(result.status === 0 && totals.failed === 0 ? 0 : 1);
+    process.exit(code);
   }
   console.error("usage: node scripts/web-tests-shards.mjs --check | run <shard>");
   process.exit(2);

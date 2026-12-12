@@ -32,7 +32,9 @@ the job but keeps 33 minutes would not satisfy it.
   balanced at ~10.5 minutes of test time each.
 - Checker: `node scripts/web-tests-shards.mjs --check` (also run inside both CI
   shard jobs). It fails on a file assigned to no shard, to both shards, to a
-  stale/renamed path, or to a path outside `web/`; `scripts/web-tests-shards.test.mjs`
+  stale/renamed path, or to a path outside `web/`; the manifest's shard names
+  must also be exactly `a,b` (the CI matrix), so a third shard cannot silently
+  live outside the matrix and a missing matrix shard fails. `scripts/web-tests-shards.test.mjs`
   pins those cases.
 - Runner: each shard moves the other shard's test files out of `web/` (into a
   repo-root `.shard-hold-*` directory), then runs the same no-path
@@ -58,15 +60,38 @@ the job but keeps 33 minutes would not satisfy it.
   `469 tests: 467 passed, 0 failed, 2 skipped (9m 0s)`. The sum is
   986/984/0/2, equal to the single-job run; the two native-only skips are in
   shard b.
+- Capture note: `local-shards.txt` was produced from the working tree that
+  became `6db1d01c`; at capture time the shard scripts were untracked on top of
+  `e8d7afef` (the parent). The committed `6db1d01c` `--check` matches the same
+  129-file manifest.
 - The runner restored the tree after both shards: `git status` shows no deleted
   test files and no `.shard-hold-*` directory remains.
 
 ## 4. CI proof of the sharded gate
 
-- First sharded PR run: PENDING (both job URLs, wall times, per-shard totals).
-- Red path: PENDING (a temporary broken assertion in
-  `web/src/data/board.test.ts`, SHAs and the failing run URL).
-- Revert / final head: PENDING (both shards green, final head SHA).
+- First sharded PR run: [run `48954626640`](https://github.com/jixoai/keel/actions/runs/48954626640)
+  at `6db1d01c`.
+  - `web-tests (a)`: 08:52:53Z → 09:11:43Z (18m50s job); runner totals
+    `SHARD a: 64/129 files, 517 tests: 517 passed, 0 failed, 0 skipped
+    (16m 2.0s suite, 18m 31.8s wall)`.
+  - `web-tests (b)`: 08:52:53Z → 09:16:30Z (23m37s job); runner totals
+    `SHARD b: 65/129 files, 469 tests: 467 passed, 0 failed, 2 skipped
+    (19m 52.0s suite, 23m 16.7s wall)`. The two skips are the visible
+    native-only cases (`native-settings`, `native-shell`).
+  - Sum: 986 tests / 984 passed / 0 failed / 2 skipped, equal to the
+    single-job run. Both shard jobs are under the 25-minute budget on a cold
+    build cache; this run populated the cache for later revisions.
+- Red path: `fc17e7cd` deliberately expected `"red-path-must-fail"` for
+  `boardStateLabel("waiting")`. Run `48957379976`: `web-tests (a)` **failed**
+  at 09:46:14Z on `web/src/data/board.test.ts › board：七态词表与租约到期按
+  ready 呈现` (`expected "等待依赖" to be "red-path-must-fail"`, `error 517
+  tests: 516 passed, 1 failed (19m 13s)`); `web-tests (b)` stayed green at
+  09:43:25Z. This is the required red path: the gate is not a rename of a
+  green-only job.
+- Revert / final head: this commit restores the assertion, so the final tree
+  contains no break. Its run is the PR head's final `web-tests` pair, recorded
+  in PR #223 and its checks; `node scripts/web-tests-shards.mjs --check` passes
+  on this tree.
 
 ## 5. Reproduce locally
 
@@ -77,6 +102,8 @@ node scripts/web-tests-shards.mjs run a
 node scripts/web-tests-shards.mjs run b
 ```
 
-The runner restores the moved files even when the suite fails. If a run is
-killed with SIGKILL, the files stay in `.shard-hold-*/`; move them back or
-`git checkout -- web/` before re-running (`.shard-hold-*/` is gitignored).
+The runner restores the moved files in a `finally` (suite failure, setup
+error, SIGINT/SIGTERM). SIGKILL cannot be caught: the files stay in
+`.shard-hold-*/`; move them back first (they are the only copy), and only use
+`git checkout -- web/` when you have no uncommitted test changes.
+(`.shard-hold-*/` is gitignored.)

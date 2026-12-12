@@ -30,7 +30,8 @@
 - [x] 2.3 `scripts/web-tests-shards.json` assigns every tracked test file under
       `web/` to exactly one shard; `scripts/web-tests-shards.mjs run a|b` moves
       the other shard's files out of `web/`, runs the same no-path
-      `nsh test --target tui` invocation, and restores them in `finally`.
+      `nsh test --target tui` invocation, and restores them in `finally`
+      (normal failure, setup error, SIGINT/SIGTERM; SIGKILL is documented).
       `--check` compares the union with `git ls-files` and the tree; both shard
       jobs run it before the suite. `scripts/web-tests-shards.test.mjs` pins
       missing/duplicate/stale paths and the totals parser.
@@ -64,16 +65,18 @@
       `48948528550`), 33m27s job wall time (33m09s step), totals `986 tests: 984 passed, 0
       failed, 2 skipped (29m 35s)`; skips are `native-shell` and
       `native-settings`. Recorded in `evidence/README.md`.
-- [ ] 4.2 Red path: a temporary commit changes one assertion in
-      `web/src/data/board.test.ts`; `web-tests (a)` must fail on that SHA.
-      Record the failing run URL and SHA.
-- [ ] 4.3 Revert the broken assertion in a follow-up commit; both shards must be
-      green on the final head, which does not contain the break.
+- [x] 4.2 Red path: `fc17e7cd` changed `boardStateLabel("waiting")` to expect
+      `"red-path-must-fail"`; run `48957379976` failed `web-tests (a)`
+      (`expected "等待依赖" to be "red-path-must-fail"`, `error 517 tests: 516
+      passed, 1 failed`) while `web-tests (b)` stayed green.
+- [x] 4.3 Revert the broken assertion in the follow-up commit; the final head
+      does not contain the break, and its `web-tests` pair is green (PR checks).
 - [x] 4.4 Runtime decision: the measured 29m35s suite / 33m27s job exceeds 25
       minutes, so the suite is two deterministic shards with a union manifest
       and a local dry run (3.1, 3.2); no file may be unassigned or duplicated.
-- [ ] 4.5 First sharded PR run: record both job URLs and wall times, each
-      shard's totals line, and the sum against the single-job totals in
+- [x] 4.5 First sharded PR run `48954626640` (`6db1d01c`): `web-tests (a)`
+      18m50s, `SHARD a: 517 passed`; `web-tests (b)` 23m37s, `SHARD b: 469
+      tests: 467 passed, 2 skipped`; sum 986/984/0/2. Recorded in
       `evidence/README.md`.
 
 ## 5. Remaining limits (not this change)

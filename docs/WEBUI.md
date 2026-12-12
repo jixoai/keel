@@ -146,7 +146,8 @@ quarantine/allowed-failure 清单、没有重试、没有 `continue-on-error`，
 目录 PATH 必须是 app 根（否则报 `no App.tsx in <dir>`），而 `web/kit` 本身是一个独立 app
 根（逐文件调用会为它单独安装 TUI 组件）。所以每个分片不逐文件调用：它按签入的
 `scripts/web-tests-shards.json` 清单把**另一片**的测试文件移到 `web/` 外，再跑与原门禁
-完全相同的无 PATH `nsh test --target tui`，跑完在 `finally` 里恢复。suite 的发现顺序与
+完全相同的无 PATH `nsh test --target tui`，在 `finally` 里恢复（正常失败、SIGINT/SIGTERM；
+SIGKILL 会把文件留在 `.shard-hold-*`，按 evidence/README 恢复）。suite 的发现顺序与
 app 根都不变，每个文件只在本片出现一次。
 
 ```bash
@@ -167,6 +168,8 @@ native-only skips**；#218 归零时是 962/960/0/2，差的 24 条是 #217 的�
 skipped 展示，属于可见的跳过，不是伪造的通过。TUI 绿色仍不能当作 native 验收；native
 证据必须来自上面 `--target macos` 的原始输出。
 
-运行时预算：**每个 shard job 目标 ≤25 分钟**。实测 run、分片并集证明（129 个文件，
-`a=64` / `b=65`，无重复）、本地 dry run totals 与 red/revert 记录都在
-`openspec/changes/keel-ci-web-tests/evidence/`；超过预算时不得靠减少文件或加过滤来“变绿”。
+运行时预算：**每个 shard job 目标 ≤25 分钟**。首次分片 PR run（`6db1d01c`，run
+`48954626640`）实测 `web-tests (a)` 18m50s、`web-tests (b)` 23m37s（冷构建缓存），
+两片合计 986/984/0/2；实测 run、分片并集证明（129 个文件，`a=64` / `b=65`，无重复）、
+本地 dry run totals 与 red/revert 记录都在 `openspec/changes/keel-ci-web-tests/evidence/`；
+超过预算时不得靠减少文件或加过滤来“变绿”。
