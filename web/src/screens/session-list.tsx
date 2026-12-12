@@ -11,7 +11,7 @@
 // What the panel holds, top to bottom:
 //   · the header row — h-12 (`WORKSPACE_SHELL_HEADER_HEIGHT_PX`, the height the
 //     shell gives its own header): the logo tile (12px-rounded, the reference's
-//     titlebar mark), the wordmark, and two `IconButton`s — 新建会话 / 刷新会话.
+//     titlebar mark), the wordmark and the single primary new-session button.
 //     The settings entry is the shell's (the desktop rail's bottom row, the
 //     phone's bottom-bar gear), so the list does not repeat it (A4.4f).
 //   · the search field — the kit's `Input` (the hand-drawn glass pill is gone).
@@ -36,10 +36,8 @@
 //     carries no mode wording at all (task X1).
 //
 // Registered deviations from the zcode reference:
-//   · the selected row's face is `color.sidebarAccent`. The reference paints
-//     `bg-selected` (`styles.css:698`), which has no Keel token;
-//     `sidebar-accent` is the theme's own wash over the sidebar and is the only
-//     selection face this file draws.
+//   · v2 selection is deliberately narrower than a full-row face: a 3px jade
+//     rail plus a 3% jade tint, using the product's selection tokens.
 //   · the rows are flat like the reference's (`TaskListItem.tsx:570-577`): no
 //     fill, no outline, `radius.md`, and their actions appear on the pointer
 //     (or on the open row in a terminal). The washes are the only faces: a
@@ -74,15 +72,19 @@ import {
   Skeleton,
   Tooltip,
   WORKSPACE_SHELL_HEADER_HEIGHT_PX,
+  alpha,
+  box,
   color,
   focusRing,
   radius,
+  rowHeight,
   space,
   typeScale,
   useMotion,
   weight,
   type BadgeVariant,
-  corners,} from "../ui/kit";
+  corners,
+} from "../ui/kit";
 import {
   conversationState,
   queueDetail,
@@ -247,30 +249,38 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
         // Tabbing onto the row reveals the same action the pointer does.
         onFocus={() => focused.set(true)}
         onBlur={() => focused.set(false)}
-        // The selection is the accessibility state itself (`selectedStyle`), so
-        // the face and `accessibilityState.selected` can never drift apart. The
-        // row is flat like the reference's (`TaskListItem.tsx:570-577`, no
-        // fill, no outline): the washes are the only faces, so a selected row
-        // is a highlight over the sidebar — never a darker card than its
-        // neighbours, and never a bordered one (that card look is what made
-        // eleven outlined tiles fight over the column's width).
-        selectedStyle={{ backgroundColor: color.sidebarAccent }}
-        hoverStyle={props.active ? undefined : { backgroundColor: color.hover }}
+        // The selected state is a restrained jade wash plus a 3px rail. The
+        // row stays flat: no outline, card face or shadow competes with titles.
+        selectedStyle={{ backgroundColor: alpha(color.primary, 0.03) }}
+        hoverStyle={{ backgroundColor: props.active ? alpha(color.primary, 0.03) : color.hover }}
         activeStyle={feedback.active(0.996, 0.92)}
         focusStyle={focusRing()}
         style={[
           {
+            minHeight: rowHeight.sessionTall,
             flexDirection: "row",
-            alignItems: "center",
-            gap: space.sm,
-            paddingHorizontal: space.md,
-            paddingVertical: space.sm,
-            borderRadius: radius.md, ...corners(),
+            alignItems: "stretch",
+            gap: space.md,
+            paddingLeft: space.none,
+            paddingRight: space.md,
+            borderRadius: radius.md,
+            ...corners(),
           },
           feedback.transition(),
         ]}
       >
-        <View style={{ flexDirection: "column", flex: 1, minWidth: 0, gap: space.xxs }}>
+        <View
+          testID={`session-row-rail-${row().sessionId}`}
+          accessibilityElementsHidden
+          style={{
+            width: box.selectionRail,
+            flexShrink: 0,
+            marginVertical: space.sm,
+            borderRadius: radius.pill,
+            backgroundColor: props.active ? color.primary : "transparent",
+          }}
+        />
+        <View style={{ flexDirection: "column", flex: 1, minWidth: 0, gap: space.xxs, paddingVertical: space.sm }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <Highlighted
               text={title()}
@@ -279,7 +289,7 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
                 numberOfLines: 1,
                 textOverflow: "ellipsis",
                 fontSize: typeScale.base,
-                fontWeight: props.active ? weight.semibold : weight.medium,
+                fontWeight: weight.semibold,
                 color: color.sidebarForeground,
               }}
             />
@@ -307,7 +317,7 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
                 flex: 1,
                 numberOfLines: 1,
                 textOverflow: "ellipsis",
-                fontSize: typeScale.sm,
+                fontSize: typeScale.caption,
                 color: color.mutedForeground,
               }}
             />
@@ -320,7 +330,7 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
               <Text
                 style={{
                   flexShrink: 0,
-                  fontSize: typeScale.sm,
+                  fontSize: typeScale.key,
                   color: color.mutedForeground,
                   fontVariant: ["tabular-nums"],
                 }}
@@ -554,7 +564,7 @@ export function SessionList(props: { onSelect: (id: string) => void; activeId: s
         <Text style={{ flex: 1, fontSize: typeScale.xl, fontWeight: weight.semibold, color: color.sidebarForeground }}>
           会话
         </Text>
-        <Button testID="session-new" variant="outline" icon="plus" label="新建"
+        <Button testID="session-new" variant="default" icon="plus" label="新建"
           accessibilityLabel="新建会话" style={touchTargetStyle(isMobile())}
           onPress={() => void createSessionFromWorkspace().then((id) => { if (id) props.onSelect(id); })} />
       </View>
@@ -567,6 +577,16 @@ export function SessionList(props: { onSelect: (id: string) => void; activeId: s
           placeholder={searchAvailable() ? "搜索会话或消息" : "搜索会话"}
           accessibilityLabel="搜索会话"
           testID="session-search"
+          style={{
+            borderWidth: 0,
+            backgroundColor: color.input,
+            borderRadius: radius.md,
+          }}
+          focusStyle={{
+            borderWidth: 0,
+            borderBottomWidth: box.bar,
+            borderBottomColor: color.primary,
+          }}
         />
       </View>
       {/* The source filter: the server already decided visibility and computed
@@ -611,7 +631,7 @@ export function SessionList(props: { onSelect: (id: string) => void; activeId: s
           <SessionListEmpty searching={query().trim().length > 0} />
         </If>
         <If when={!store.sessionsLoading() && store.sessionsError() === null && rows().length > 0}>
-          <View style={{ flexDirection: "column", gap: space.sm, padding: space.md }}>
+          <View style={{ flexDirection: "column", gap: space.none, padding: space.md }}>
             <Each of={rows()} key={(row) => row.sessionId}>
               {(row) => (
                 <SessionRow

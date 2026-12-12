@@ -10,8 +10,9 @@
 // | onPress | () => void? | – | navigates (a crumb with no handler is plain text) |
 // | disabled | boolean? | false | not navigable right now |
 // | accessibilityLabel | string? | label | what screen readers say |
+// | size | "sm"? | default | dense chrome uses the 13px meta scale |
 // Props — BreadcrumbPage: `label` — the current page (`aria-current`); it is
-// never pressable.
+// never pressable. `size="sm"` uses meta scale and truncates within a constrained row.
 // Props — BreadcrumbSeparator: `icon` (default `chevron-right`) or children.
 // Props — BreadcrumbEllipsis: a collapsed middle ("…", `dots`).
 //
@@ -75,6 +76,7 @@ export function BreadcrumbLink(props: {
   children?: JSX.Element;
   accessibilityLabel?: string;
   testID?: string;
+  size?: "sm" | "default";
   style?: StyleProp<ViewStyle>;
 }) {
   const plain = () => props.onPress === undefined;
@@ -102,7 +104,7 @@ export function BreadcrumbLink(props: {
       ]}
     >
       {props.label !== undefined ? (
-        <Text style={{ fontSize: typeScale.base, color: plain() ? color.foreground : color.mutedForeground }}>
+        <Text style={{ fontSize: props.size === "sm" ? typeScale.caption : typeScale.base, color: plain() ? color.foreground : color.mutedForeground }}>
           {props.label}
         </Text>
       ) : null}
@@ -111,7 +113,7 @@ export function BreadcrumbLink(props: {
   );
 }
 
-export function BreadcrumbPage(props: { label?: string; children?: JSX.Element; testID?: string; style?: StyleProp<ViewStyle> }) {
+export function BreadcrumbPage(props: { label?: string; children?: JSX.Element; testID?: string; size?: "sm" | "default"; style?: StyleProp<ViewStyle> }) {
   return (
     <View
       testID={props.testID}
@@ -120,7 +122,18 @@ export function BreadcrumbPage(props: { label?: string; children?: JSX.Element; 
       style={[{ flexDirection: "row", alignItems: "center", height: 24, paddingHorizontal: space.xs }, props.style ?? null]}
     >
       {props.label !== undefined ? (
-        <Text style={{ fontSize: typeScale.base, color: color.foreground }}>{props.label}</Text>
+        <Text
+          style={{
+            flex: props.size === "sm" ? 1 : undefined,
+            minWidth: props.size === "sm" ? 0 : undefined,
+            numberOfLines: props.size === "sm" ? 1 : undefined,
+            textOverflow: props.size === "sm" ? "ellipsis" : undefined,
+            fontSize: props.size === "sm" ? typeScale.caption : typeScale.base,
+            color: color.foreground,
+          }}
+        >
+          {props.label}
+        </Text>
       ) : null}
       {props.children}
     </View>

@@ -18,12 +18,12 @@
 // | maxLength / readonly / autoFocus | number/boolean? | – | native pass-through |
 // | accessibilityLabel | string? | placeholder | what screen readers say |
 // | testID | string? | – | `id:` selector for tests (also how `type` finds it) |
+// | focusStyle | StyleProp<ViewStyle>? | kit ring | focus-only appearance override; invalid state stays destructive |
 //
 // States: default · hover (border lightens) · focus ring · disabled (dimmed,
 // unfocusable) · invalid (destructive ring) · empty (placeholder shows). TUI:
 // one editable row; `type("id:…")` types into it.
-import type { StyleProp } from "nsh";
-import type { InputStyle } from "nsh";
+import type { InputStyle, StyleProp, ViewStyle } from "nsh";
 import { Input as NativeInput } from "nsh/base";
 import { alpha, color, typeScale } from "../tokens";
 import { controlHeight, controlPadding, controlRadius, focusRing, glassField, invalidRing, withoutUndefined, type ControlSize } from "./styles";
@@ -48,6 +48,7 @@ export function Input(props: {
   onSubmit?: (text: string) => void;
   accessibilityLabel?: string;
   testID?: string;
+  focusStyle?: StyleProp<ViewStyle>;
   style?: StyleProp<InputStyle>;
 }) {
   const size = () => props.size ?? "default";
@@ -68,7 +69,7 @@ export function Input(props: {
       onSubmit={(event) => props.onSubmit?.(event.text)}
       accessibilityLabel={props.accessibilityLabel ?? props.placeholder}
       hoverStyle={{ borderColor: color.ring }}
-      focusStyle={props.invalid ? invalidRing() : focusRing()}
+      focusStyle={props.invalid ? invalidRing() : props.focusStyle ?? focusRing()}
       disabledStyle={{ opacity: 0.5 }}
       style={[
         {

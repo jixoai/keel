@@ -110,16 +110,44 @@ test("TUI: 审批到期后显示不可作答状态", async () => {
   expect(app.enabled("label:批准发布")).toBe(false);
 });
 
-test("TUI: 开放审批写入选择并回显权威状态", async () => {
+test("TUI: 开放审批使用 20px 问题与 kit Button 动作行，作答回显权威状态", async () => {
   const app = await openApp();
   await app.waitFor("label:打开会话 发布审批", { timeout: 30_000 });
   await app.press("label:打开会话 发布审批");
   await app.waitFor("text:需要你的确认");
-  await app.waitFor("label:批准发布");
-  await app.press("label:批准发布");
+  await app.waitFor("id:approval-option-approve");
+  await app.waitFor("id:approval-option-hold");
+
+  expect(app.spanStyle("id:approval-question >> text:是否在 22:00–23:00 窗口发布 Keel 0.1.0？").fontSize).toBe(20);
+  // TUI layout is a terminal-cell grid; these checks cover presence and
+  // readability only. Pixel row height is certified by approval-layout.test.tsx.
+  for (const optionId of ["approve", "hold", "notify"] as const) {
+    const option = app.layout(`id:approval-option-${optionId}`);
+    expect(option).toBeDefined();
+    expect(option!.hidden).toBe(false);
+    expect(option!.clipped).toBe(false);
+    expect(option!.width).toBeGreaterThan(0);
+  }
+
+  await app.press("id:approval-option-approve");
   await app.waitFor("text:已确认");
   await app.waitFor("text:批准发布 · 已记录你的选择");
   await app.waitFor("text:/已记录你的选择，我会继续执行并汇报结果/", { timeout: 10_000 });
+});
+
+test("TUI: 审批箭头游标与 Enter 保持终端快捷作答", async () => {
+  const app = await openApp();
+  await app.waitFor("label:打开会话 发布审批", { timeout: 30_000 });
+  await app.press("label:打开会话 发布审批");
+  await app.waitFor("id:approval-option-hold");
+
+  // The recommendation is the default Enter target. One arrow moves the
+  // local cursor to the second action; only the subsequent Enter answers it.
+  await app.keyboard.press("down");
+  await app.keyboard.press("enter");
+  await app.waitFor("text:已确认");
+  await app.waitFor("text:暂缓 · 已记录你的选择");
+  await app.waitFor("text:/已暂缓发布，当前版本保持不变。/");
 });
 
 test("TUI: 运行中的队列、引导与停止保留明确状态", async () => {

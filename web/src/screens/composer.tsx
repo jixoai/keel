@@ -50,6 +50,9 @@ import {
   IconButton,
   Kbd,
   lineHeight,
+  radius,
+  rowHeight,
+  box,
   space,
   Tab,
   Tabs,
@@ -150,32 +153,63 @@ function QueueCard(props: { queue: QueueItemView[] }) {
   const items = () => props.queue.filter((item) => item.delivery !== "guide");
   return (
     <If when={items().length > 0}>
-      <Card size="sm" testID="composer-queue" accessibilityLabel="发送队列">
+      <Card
+        size="sm"
+        testID="composer-queue"
+        accessibilityLabel="发送队列"
+        style={{
+          gap: space.md,
+          padding: space.none,
+          borderWidth: 0,
+          borderRadius: radius.none,
+          backgroundColor: "transparent",
+          boxShadow: "none",
+        }}
+      >
         <CardHeader
-          title="队列"
+          title="待发送"
           description="当前任务结束后按顺序发送"
           action={
             <Badge
               variant="secondary"
               label={`${items().length} 条`}
-              accessibilityLabel={`队列 ${items().length} 条`}
+              accessibilityLabel={`待发送 ${items().length} 条`}
               testID="composer-queue-count"
             />
           }
         />
-        <CardContent>
+        <CardContent style={{ gap: space.sm }}>
           {items().map((item, index) => (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+            <View
+              testID={`composer-queue-item-${index + 1}`}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: space.md,
+                minHeight: rowHeight.sessionTall,
+                paddingVertical: space.xs,
+              }}
+            >
               <Text
                 style={{
-                  fontSize: typeScale.xs,
+                  width: box.tile,
+                  fontSize: typeScale.key,
                   color: color.mutedForeground,
                   fontVariant: ["tabular-nums"],
                 }}
               >
-                {index + 1}
+                {String(index + 1).padStart(2, "0")}
               </Text>
-              <Text style={{ flex: 1, numberOfLines: 1, fontSize: typeScale.sm, color: color.foreground }}>
+              <Text
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  numberOfLines: 2,
+                  fontSize: typeScale.base,
+                  lineHeight: Math.round(typeScale.base * lineHeight.normal),
+                  color: color.foreground,
+                }}
+              >
                 {item.text}
               </Text>
               <If when={!!item.immediate}>

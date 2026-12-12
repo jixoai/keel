@@ -70,8 +70,8 @@ export function MessageResponse(props: {
   testID?: string;
 }) {
   const streaming = () => props.streaming === true;
-  const scale = () => (props.compact ? typeScale.sm : typeScale.base);
-  const textLine = () => Math.round(scale() * (props.compact ? lineHeight.relaxed : lineHeight.normal));
+  const scale = () => (props.compact ? typeScale.caption : typeScale.prose);
+  const textLine = () => Math.round(scale() * (props.compact ? lineHeight.relaxed : lineHeight.prose));
   return (
     <TextView
       testID={props.testID}
@@ -92,6 +92,12 @@ export function MessageResponse(props: {
           color: props.compact ? color.mutedForeground : color.foreground,
         },
         paragraph: { fontSize: scale(), lineHeight: textLine() },
+        heading1: { fontSize: typeScale["2xl"], lineHeight: Math.round(typeScale["2xl"] * lineHeight.tight) },
+        heading2: { fontSize: typeScale.xl, lineHeight: Math.round(typeScale.xl * lineHeight.tight) },
+        heading3: { fontSize: typeScale.lg, lineHeight: Math.round(typeScale.lg * lineHeight.tight) },
+        heading4: { fontSize: typeScale.base, lineHeight: Math.round(typeScale.base * lineHeight.snug) },
+        heading5: { fontSize: typeScale.base, lineHeight: Math.round(typeScale.base * lineHeight.snug) },
+        heading6: { fontSize: typeScale.caption, lineHeight: Math.round(typeScale.caption * lineHeight.snug) },
         code: {
           fontFamily: font.mono,
           color: props.compact ? color.mutedForeground : color.foreground,
