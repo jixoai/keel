@@ -399,9 +399,11 @@ func buildVideoTool(resolved resolved, opts Options, catalog map[mediaModelKey]s
 		return nil, state, []modelcfg.Issue{issue(candidate.provider.ProviderID, "api.baseUrl", "base URL is required")}
 	}
 	if _, err := mediaadapter.NewOpenAIVideoProvider(mediaadapter.OpenAIVideoConfig{
-		BaseURL: candidate.provider.API.BaseURL,
-		Model:   candidate.model.ModelID,
-		Client:  httpClient(opts),
+		BaseURL:       candidate.provider.API.BaseURL,
+		Model:         candidate.model.ModelID,
+		Client:        httpClient(opts),
+		MaxAssetBytes: opts.MaxAssetBytes,
+		Fetcher:       fetcher(opts),
 	}); err != nil {
 		state.Reason = err.Error()
 		return nil, state, []modelcfg.Issue{issue(candidate.provider.ProviderID, "media.video", err.Error())}
