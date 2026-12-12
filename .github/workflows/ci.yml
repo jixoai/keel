@@ -17,8 +17,21 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  # Issue #212: the single `test` job used to run the 20 static gates and then
+  # `go test -race` in one job. In run 48974028108 the job took 25m41s and the
+  # race step alone 21m24s, so a Node lint failure waited ~21 minutes behind the
+  # race detector while a race build failure queued behind 20 lint steps. The
+  # gate work and the race/store suites now run as two independent jobs; both
+  # stay fail-closed (no continue-on-error, no filtering) and `image` requires
+  # both, so neither lane can be skipped.
+  gates:
+    # Static/behavior gates that need no -race and no build of the product:
+    # Node/NSH lints, gofmt, vet, the cross-platform hotrestart build, the
+    # size/CI-resolution fixtures, plugin catalog. The PostgreSQL service here
+    # exists only for the pgtest store suite at the end (a fresh container per
+    # job, so the race job's migrations cannot collide with it).
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:18
@@ -126,26 +139,15 @@ jobs:
           GOOS=windows GOARCH=amd64 go build ./internal/hotrestart/...
           GOOS=windows GOARCH=amd64 go vet ./internal/hotrestart/...
           GOOS=windows GOARCH=amd64 go test -c -o /dev/null ./internal/hotrestart/...
-      - name: go test -race
-        env:
-          KEEL_TEST_DSN: postgres://postgres:runtime@127.0.0.1:5432/runtime?sslmode=disable
-        # Every integration package opens the same PostgreSQL service. Several
-        # suites exercise schema migrations and legacy-table refusal, so package
-        # binaries must not open it concurrently; `-p 1` is the supported
-        # integration mode (tests within a package still run normally).
-        # -timeout 30m: SQLite is compiled unconditionally now, so the store
-        # package runs its full SQLite suite (roughly 200 tests, several of them
-        # multi-tenant writers) under the race detector. That exceeds Go's 10m
-        # per-package default, which used to cover only the tagged subset.
-        run: go test -race -p 1 -timeout 30m ./...
       # SQLite is the always-compiled standard storage, so the untagged
-      # `go test -race ./...` above already covers the store, kernel, placement,
-      # board, superagent, plugin-namespace and cmd/keel SQLite suites. This
-      # job runs the whole pgtest store binary: it holds the PostgreSQL tests
-      # that cannot live in the default in-package binary (the readiness schema
-      # probe needs CREATE SCHEMA rights, and the run/queue regression shares
-      # its migrated helper). The tag moves that PG-only path; it never skips
-      # SQLite.
+      # `go test -race ./...` in the race job already covers the store, kernel,
+      # placement, board, superagent, plugin-namespace and cmd/keel SQLite
+      # suites. This job runs the whole pgtest store binary: it holds the
+      # PostgreSQL tests that cannot live in the default in-package binary (the
+      # readiness schema probe needs CREATE SCHEMA rights, and the run/queue
+      # regression shares its migrated helper). The tag moves that PG-only path;
+      # it never skips SQLite. It ran only ~1m (12:50:05→12:51:08 in run
+      # 48974028108), so it rides the fast lane instead of the race job.
       - name: go test -tags pgtest (PostgreSQL store suite)
         env:
           KEEL_TEST_DSN: postgres://postgres:runtime@127.0.0.1:5432/runtime?sslmode=disable
@@ -199,6 +201,48 @@ jobs:
       # ungenerated §H fails here (docs/PLUGIN-CATALOG.md).
       - name: plugin catalog
         run: node scripts/plugin-catalog.mjs --check
+
+  race:
+    # Issue #212: the race detector is the long pole (21m24s of the old
+    # `test` job in run 48974028108). It now has its own job and budget so the
+    # static gates answer in minutes instead of waiting behind it, and so a
+    # race failure is attributable to one check name. Fail-closed: no filtering,
+    # no retry, `-timeout 30m` keeps a hung run from passing.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: runtime
+          POSTGRES_DB: runtime
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d runtime"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      # No history: only the gates job builds the base commit's tree for the
+      # binary-size gate; the race suites read the checkout only.
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: "1.27.3"
+          cache: true
+      - name: go test -race
+        env:
+          KEEL_TEST_DSN: postgres://postgres:runtime@127.0.0.1:5432/runtime?sslmode=disable
+        # Every integration package opens the same PostgreSQL service. Several
+        # suites exercise schema migrations and legacy-table refusal, so package
+        # binaries must not open it concurrently; `-p 1` is the supported
+        # integration mode (tests within a package still run normally).
+        # -timeout 30m: SQLite is compiled unconditionally now, so the store
+        # package runs its full SQLite suite (roughly 200 tests, several of them
+        # multi-tenant writers) under the race detector. That exceeds Go's 10m
+        # per-package default, which used to cover only the tagged subset.
+        run: go test -race -p 1 -timeout 30m ./...
 
   web-tests:
     # Issue #199: the web/TUI suite is the behavior coverage for `web/`, but it
@@ -316,7 +360,9 @@ jobs:
 
   image:
     runs-on: ubuntu-latest
-    needs: test
+    # Both Go lanes must pass before the image is built: the split (#212) must
+    # not create a path where a failed race or gate job still ships an image.
+    needs: [gates, race]
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: docker/setup-buildx-action@v4.4.1

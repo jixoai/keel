@@ -138,7 +138,7 @@ KEEL_AGENT_URL=http://127.0.0.1:13750 nsh test --target macos src/screens/native
 在**每个 PR 与 main push** 上跑全量 web/TUI 套件，两个并行分片 job（`web-tests (a)`、
 `web-tests (b)`）。它们跑在 `ubuntu-latest`、`timeout-minutes: 40`，NSH 由
 `native-shell/setup-nsh@v1` 固定在 `v0.9.0`，并断言 action 的 resolved `version` 恰为
-`0.9.0`。两个 job 与 Go 的 `test` / `test-windows` 并行，不是它们的 `needs`；没有
+`0.9.0`。两个 job 与 Go 的 `gates` / `race` / `test-windows` 并行，不是它们的 `needs`；没有
 quarantine/allowed-failure 清单、没有重试、没有 `continue-on-error`，任何用例失败即红。
 
 分片是实测后的决定，不是预设：单 job 首次 PR run（`e8d7afef`，run `48948528550`）耗时
