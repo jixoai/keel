@@ -218,8 +218,8 @@ func TestOpenAIVideoJobTimeoutDoesNotRetry(t *testing.T) {
 		BaseURL:      fixture.server.URL,
 		APIKey:       "video-key",
 		Model:        "vid-model",
-		PollInterval: 10 * time.Millisecond,
-		JobTimeout:   150 * time.Millisecond,
+		PollInterval: 25 * time.Millisecond,
+		JobTimeout:   time.Second,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -399,7 +399,7 @@
   create 1 次、poll queued→in_progress→completed 2 次、content 1 次；body 含
   `"seconds":"5"`、`"resolution":"768p"`、无 `size`、`input_reference.image_url` 为
   data URL；artifact 元数据 1280x720/5000ms。
-- 超时/重试：`TestOpenAIVideoJobTimeoutDoesNotRetry`（150ms 总超时、创建 1 次、poll>1、
+- 超时/重试：`TestOpenAIVideoJobTimeoutDoesNotRetry`（1s 总超时、创建 1 次、poll>1、
   content 0、`timeout` + `retryable:false`）；
   `TestOpenAIVideoJobCreateFailureIsNotRetriedOrFellBack`（500 → 0 次同步回退）。
 - 终态：failed（`content_policy` + message）为 `upstream_error`、cancelled 为
