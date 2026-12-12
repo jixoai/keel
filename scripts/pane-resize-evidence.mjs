@@ -2,6 +2,15 @@
 // keel-pane-resize evidence — issue #147's three-column resize, script
 // generated, never hand written.
 //
+// SUPERSEDED FOR THE CHAPTER RAIL (2026-12-12, #228): Quiet Workshop Phase 1
+// replaces the resizable left navigation with a fixed 80px labelled rail
+// (`design/UI-DIRECTION.md` §5). The left-navigation drag/keyboard assertions
+// below describe the pre-#228 shell and are retained for the completed
+// keel-pane-resize evidence; the current app-shell contract (fixed rail, the
+// session list and extension rail still resizable) is recorded in
+// `openspec/changes/keel-ui-overhaul/specs/app-shell/spec.md`. Do not use this
+// runner as the current left-rail acceptance gate.
+//
 // Two packaged builds are photographed at the named widths (1280 / 1025 /
 // 1024 / 768 / 390): the baseline (`before`, origin/main) and the change
 // (`after`). The after build is then driven for real, and the report is written
@@ -396,6 +405,37 @@ async function capture() {
   const server = await serve(port, dist);
   const base = `http://127.0.0.1:${port}`;
   const browser = await chromium.launch({ executablePath: CHROME, headless: HEADLESS });
+
+  // #228 replaced the resizable chapter rail with a fixed 80px rail. Keep the
+  // historical runner honest: when the build has the fixed rail and no left
+  // pane, record the supersession instead of failing on removed grips.
+  if (MODE === "after") {
+    const probe = await browser.newPage();
+    await probe.goto(`${base}/?fixture=1`, { waitUntil: "load", timeout: 30_000 }).catch(() => null);
+    await probe.waitForTimeout(1500);
+    const layout = await probe
+      .evaluate(() => ({
+        rail: Boolean(document.querySelector('[data-testid="books-rail"]')),
+        panes: Boolean(document.querySelector('[data-testid="books-panes"]')),
+      }))
+      .catch(() => ({ rail: false, panes: false }));
+    await probe.close();
+    if (layout.rail && !layout.panes) {
+      writeFileSync(join(OUT, "superseded.json"), JSON.stringify({
+        change: CHANGE,
+        phase: PHASE,
+        generatedAt: new Date().toISOString(),
+        supersededBy: "#228 Quiet Workshop Phase 1 fixed 80px rail",
+        currentContract: "openspec/changes/keel-ui-overhaul/specs/app-shell/spec.md",
+        layout,
+      }, null, 2));
+      console.log("pane-resize: left-navigation lane superseded by #228 fixed rail; recorded superseded.json");
+      await browser.close();
+      server.close();
+      return;
+    }
+  }
+
   const report = {
     change: CHANGE,
     issue: 147,

@@ -74,11 +74,11 @@ test("policy: clamps come from the pane roles, not literals", () => {
 
 test("policy: the extension rail opens at its share, the navigation at its role default", () => {
   expect(defaultPaneWidth("leftNav", 1280, paneRange("leftNav", 1280, 264 + 0, 320))).toBe(208);
-  expect(defaultPaneWidth("secondaryNav", 1280, paneRange("secondaryNav", 1280, 208 + 0, 320))).toBe(264);
-  // 45% of 1280 = 576, clamped to the room the other columns leave (488).
-  expect(defaultPaneWidth("extensionRail", 1280, paneRange("extensionRail", 1280, 208 + 264, 320))).toBe(488);
-  // 45% of 1024 = 461, but the room is 1024-320-208-264 = 232 → the 240 floor wins.
-  expect(defaultPaneWidth("extensionRail", 1024, paneRange("extensionRail", 1024, 208 + 264, 320))).toBe(240);
+  expect(defaultPaneWidth("secondaryNav", 1280, paneRange("secondaryNav", 1280, 208 + 0, 320))).toBe(296);
+  // 45% of 1280 = 576, clamped to the room the other columns leave (456).
+  expect(defaultPaneWidth("extensionRail", 1280, paneRange("extensionRail", 1280, 208 + 296, 320))).toBe(456);
+  // 45% of 1024 = 461, but the room is 1024-320-208-296 = 200 → the 240 floor wins.
+  expect(defaultPaneWidth("extensionRail", 1024, paneRange("extensionRail", 1024, 208 + 296, 320))).toBe(240);
 });
 
 test("policy: keyboard steps — 16px, 64px coarse, 4px fine, min/max", () => {
@@ -111,7 +111,7 @@ test("container: the three columns are visible above 1024 and each splitter name
   expect(app.shows("id:fixture-secondary")).toBe(true);
   expect(app.shows("id:fixture-rail")).toBe(true);
   expect(app.layout("id:fixture-left")?.width).toBe(208);
-  expect(app.layout("id:fixture-secondary")?.width).toBe(264);
+  expect(app.layout("id:fixture-secondary")?.width).toBe(296);
   // 45% of 1440 is 648, over the rail's 560 ceiling.
   expect(app.layout("id:fixture-rail")?.width).toBe(560);
   // Three splitters, each naming the column it resizes (the accessible name is
@@ -188,7 +188,7 @@ test("container: a stored width is restored before the first drag, and clamped",
   // The commit/restore is 260 (the readout); the terminal lays panels on its
   // 8px cell grid, so the drawn box snaps down to 256 while the stored value
   // stays 260.
-  expect(stored.texts()).toContain("260|264|412");
+  expect(stored.texts()).toContain("260|296|380");
   expect(stored.layout("id:fixture-left")?.width).toBe(256);
 
   // Out of range: the role ceiling (320) wins over the stored value.

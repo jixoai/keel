@@ -1,5 +1,13 @@
 # pane-resize Specification
 
+> **Superseded for the chapter rail (2026-12-12, #228).** Quiet Workshop Phase 1
+> replaces the ≥1280 resizable chapter rail with a fixed 80px labelled rail
+> (`design/UI-DIRECTION.md` §5: “stable, not another resizable content pane”).
+> The session list and extension rail keep the splitter contract below; the
+> left-navigation clauses and the left-rail checks in
+> `scripts/pane-resize-evidence.mjs` describe the pre-#228 shell and remain as
+> historical evidence for this completed change.
+
 ## Purpose
 
 Defines the three-column resizable shell of the app (issue #147): the left

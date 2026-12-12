@@ -56,6 +56,7 @@ import {
   Tooltip,
   typeScale,
   weight,
+  touchTargetStyle,
 } from "../ui/kit";
 
 import {
@@ -252,6 +253,11 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
   // definition, so the mode control shows 队列 and 引导 is disabled. A host
   // that hid the guide tab cannot leave a stale guide selection behind.
   const effectiveMode = (): Delivery => (busy() && options().guide ? mode() : "queue");
+  // Mode is a control for an active run only. Do not carry a hidden Guide
+  // selection across the idle period into the next run.
+  effect(() => {
+    if (!busy() && mode() !== "queue") mode.set("queue");
+  });
   const canSend = () => sendEnabled() && (!!draft().trim() || attachments().length > 0);
   const submitOnEnter = () => platform.idiom !== "phone";
   // The shell reports its single-column layout (≤767px) as `compact`: with a
@@ -261,6 +267,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
   // is open), so the measured width drops the hint too.
   const showHint = () => !props.compact && (composerWidth() === 0 || composerWidth() >= 460);
   const fieldHeight = () => Math.min(Math.max(inputHeight(), oneLine()), fieldCeiling());
+  const touchLayout = () => props.compact === true || platform.idiom === "phone";
 
   // `$` opens the grouped menu once per session: the first activation loads
   // skills/files/tasks, later keystrokes reuse the answer. The load leaves the
@@ -636,7 +643,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
         ? mode() === "guide"
           ? "输入引导，注入当前任务…"
           : "输入消息，当前任务后发送…"
-        : "给 Keel 发消息，空闲时直接开始…");
+        : "说说你想完成什么…");
   const hint = () =>
     stopping()
       ? "停止中，引导将转为队列"
@@ -861,14 +868,32 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
         </If>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
           <If when={options().attachments}>
-            <IconButton
-              testID="composer-attach"
-              icon="paperclip"
-              label="添加附件"
-              onPress={() => void addPicked()}
-            />
+            {/* A terminal draws no icon-only action: the same attach action
+                becomes a short text button there. */}
+            <If
+              when={platform.idiom === "terminal"}
+              else={
+                <IconButton
+                  testID="composer-attach"
+                  icon="paperclip"
+                  label="添加附件"
+                  style={touchTargetStyle(touchLayout())}
+                  onPress={() => void addPicked()}
+                />
+              }
+            >
+              <Button
+                testID="composer-attach"
+                variant="ghost"
+                size="sm"
+                label="添加附件"
+                accessibilityLabel="添加附件"
+                style={touchTargetStyle(touchLayout())}
+                onPress={() => void addPicked()}
+              />
+            </If>
           </If>
-          <If when={options().queue || options().guide}>
+          <If when={busy() && (options().queue || options().guide)}>
             <Tabs accessibilityLabel="投递方式" testID="composer-mode">
               <If when={options().queue}>
                 <Tab
@@ -876,6 +901,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
                   label="队列"
                   icon="clock"
                   selected={effectiveMode() === "queue"}
+                  style={touchTargetStyle(touchLayout())}
                   onPress={() => mode.set("queue")}
                 />
               </If>
@@ -886,13 +912,14 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
                   icon="external"
                   selected={effectiveMode() === "guide"}
                   disabled={!busy()}
+                  style={touchTargetStyle(touchLayout())}
                   onPress={() => mode.set("guide")}
                 />
               </If>
             </Tabs>
           </If>
           <View style={{ flex: 1 }} />
-          <If when={showHint()}>
+          <If when={showHint() && busy()}>
             <Text
               testID="composer-hint"
               style={{ numberOfLines: 1, fontSize: typeScale.sm, color: color.mutedForeground }}
@@ -910,21 +937,40 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
               loading={stopping()}
               disabled={stopping()}
               accessibilityLabel={stopping() ? "正在停止" : "停止当前任务"}
+              style={touchTargetStyle(touchLayout())}
               onPress={() => void stop()}
             />
           </If>
           <If when={options().send}>
-            <Button
-              testID="composer-send"
-              variant="default"
-              size="icon"
-              icon="arrow-up"
-              loading={sending()}
-              disabled={!canSend() || stopping() || sending() || commandSubmitting()}
-              accessibilityLabel="发送"
-              onPress={() => void send()}
-              tooltip={submitOnEnter() ? sendHint() : undefined}
-            />
+            <If
+              when={platform.idiom === "terminal"}
+              else={
+                <Button
+                  testID="composer-send"
+                  variant="default"
+                  size="icon"
+                  icon="arrow-up"
+                  loading={sending()}
+                  disabled={!canSend() || stopping() || sending() || commandSubmitting()}
+                  accessibilityLabel="发送"
+                  style={touchTargetStyle(touchLayout())}
+                  onPress={() => void send()}
+                  tooltip={submitOnEnter() ? sendHint() : undefined}
+                />
+              }
+            >
+              <Button
+                testID="composer-send"
+                variant="default"
+                size="sm"
+                label={sending() ? "发送中" : "发送"}
+                loading={sending()}
+                disabled={!canSend() || stopping() || sending() || commandSubmitting()}
+                accessibilityLabel="发送"
+                style={touchTargetStyle(touchLayout())}
+                onPress={() => void send()}
+              />
+            </If>
           </If>
         </View>
       </ComposerSurface>

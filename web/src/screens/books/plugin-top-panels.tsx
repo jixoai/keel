@@ -16,11 +16,8 @@
 // sideways at 390/768/1024/1440.
 import type { JSX } from "nsh";
 import { signal, Text, View } from "nsh";
-import { color, font, radius, space, typeScale, weight,
-  corners,
-  rowHeight,
-  box,
-  tracking,} from "../../ui/kit";
+import { color, radius, space, typeScale, rowHeight, corners, tracking, weight, iconSize } from "../../ui/kit";
+import { KeelMark } from "../../ui/keel-brand";
 import { currentPluginTarget } from "../../plugins/forms";
 import { pluginSlots } from "../../plugins";
 import { PluginSlot, PluginTopBandEntry } from "../../plugins/slots";
@@ -124,50 +121,16 @@ export function PluginTopPanels(props: { testID?: string }) {
   );
 }
 
-/** The system bar's brand: a K tile and the wordmark. It sits inside the
- * window's drag region; it never grows a control of its own. */
+/** Shared product-specific Joined Keel mark; this title-bar wrapper keeps the
+ * product wordmark but delegates geometry and host fallback to the UI asset. */
 export function BrandMark() {
   const compact = () => isMobile();
   return (
-    <View
-      accessibilityLabel="Keel"
-      style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexShrink: 0 }}
-    >
-      <View
-        style={{
-          width: compact() ? box.glyph : box.chip,
-          height: compact() ? box.glyph : box.chip,
-          borderRadius: radius.sm, ...corners(),
-          alignItems: "center",
-          justifyContent: "center",
-          borderWidth: 1,
-          borderColor: color.glassEdge,
-          backgroundColor: color.glassControl,
-          boxShadow: `inset 0 1px 0 ${color.glassRim}`,
-        }}
-      >
-        <Text
-          style={{
-            fontFamily: font.mono,
-            fontSize: typeScale.key,
-            fontWeight: weight.semibold,
-            color: color.foreground,
-          }}
-        >
-          K
-        </Text>
-      </View>
+    <View accessibilityLabel="Keel" style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexShrink: 0 }}>
+      <KeelMark size={iconSize.xl} />
       <If when={!compact()}>
-        <Text
-          style={{
-            fontSize: typeScale.sm,
-            fontWeight: weight.semibold,
-            letterSpacing: tracking.wide,
-            color: color.foreground,
-          }}
-        >
-          KEEL
-        </Text>
+        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, letterSpacing: tracking.wide,
+          color: color.foreground }}>KEEL</Text>
       </If>
     </View>
   );

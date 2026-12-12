@@ -52,7 +52,9 @@ import {
   typeScale,
   weight,
   corners,
-  overlay,} from "../ui/kit";
+  overlay,
+  touchTargetStyle,
+} from "../ui/kit";
 
 export const pickerOpen = signal(false);
 
@@ -151,6 +153,7 @@ export function SessionModelChip(props: { iconOnly?: boolean } = {}) {
           variant="outline"
           icon="brain"
           label={`本会话模型：${label()}`}
+          style={touchTargetStyle(true)}
           onPress={() => openModelPicker()}
         />
       }

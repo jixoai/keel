@@ -311,6 +311,18 @@ export const space = {
  */
 export const touchTarget = 44;
 
+/** Quiet Workshop 的持久布局角色。主导航固定而紧凑；二级会话索引仍可调整。
+ * 原始需求：#228，2026-12-12。屏幕只读角色，不写壳层魔数。 */
+export const workshop = {
+  railWidth: 80,
+  railEntryHeight: 64,
+  headerHeight: 64,
+  systemBarHeight: 52,
+  welcomeMark: 52,
+  welcomeMeasure: 480,
+  suggestionWidth: 200,
+} as const;
+
 /** The dense-row heights the books paper uses for one-, two- and four-line
  * rows: a row that carries a name and a state reads `rowHeight.one`, a row
  * with a description reads `rowHeight.tall`. `rowHeight.base` is the 44px band
@@ -477,8 +489,8 @@ export const column = {
 export const paneWidth = {
   /** 208px default · 168px floor · 320px ceiling — the left navigation. */
   leftNav: { default: 208, min: 168, max: 320 },
-  /** 264px default/floor · 400px ceiling — the secondary navigation. */
-  secondaryNav: { default: 264, min: 264, max: 400 },
+  /** 296px default · 264px floor · 400px ceiling — the session index. */
+  secondaryNav: { default: 296, min: 264, max: 400 },
   /** 240px floor · 560px ceiling — the right extension rail (its default is a
    * share of the shell, `paneMaxRatio.extensionRailDefault`). */
   extensionRail: { min: 240, max: 560 },

@@ -56,11 +56,9 @@ const FIXTURE_DATA = [
  * the ChapterRail's translated `shell.settings` (and any other 设置) must still
  * fail the guard if it is not translated. */
 const SYSTEM_BAR_CHROME: ReadonlyArray<{ id: string; label: string }> = [
-  { id: "system-bar-sound", label: "声" },
-  { id: "system-bar-sound-settings", label: "音设" },
+  { id: "system-bar-sound", label: "声音" },
   { id: "system-bar-notifications", label: "通知2" },
   { id: "system-bar-theme", label: "浅色" },
-  { id: "system-bar-settings", label: "设置" },
   { id: "system-bar-command", label: "命令" },
 ];
 
@@ -144,6 +142,17 @@ test("English: permission groups page labels are translated", async () => {
   expect(page).not.toContain("查看会话");
 });
 
+test("English: compact chapter labels use the product terms", async () => {
+  const view = await app();
+  const labels = view.texts().join("\n");
+  expect(labels).toContain("Work");
+  expect(labels).toContain("Board");
+  expect(labels).toContain("Bots");
+  expect(labels).toContain("Teams");
+  expect(labels).not.toContain("Employees");
+  expect(labels).not.toContain("Tasks");
+});
+
 test("English: Settings → Appearance is translated", async () => {
   const view = await app();
   await view.press("id:books-settings");
@@ -168,7 +177,7 @@ test("English: Bot index and identity page labels are translated", async () => {
   await view.press("id:books-chapter-bots");
   await view.waitFor("id:bots-head");
   const index = view.texts().join("\n");
-  expect(index).toContain("Employees");
+  expect(index).toContain("Bots");
   expect(index).toContain("Available");
   expect(index).not.toContain("全部模型类型");
   await view.press("label:Open Bot 客服一号");

@@ -99,25 +99,23 @@ test("TUI: 系统栏是全局壳，章节只留四个日常章；身份/记录�
   await phone.waitFor("id:identity-segment");
 });
 
-test("TUI: 系统栏——声音开关/声音设置、通知面板、主题与命令面板", async () => {
+test("TUI: 系统栏——声音选项合并，通知、主题与命令仍可直达", async () => {
   const view = await app(1440);
   expect(view.shows("id:system-bar-sound")).toBe(true);
-  expect(view.shows("id:system-bar-sound-settings")).toBe(true);
+  expect(view.shows("id:system-bar-sound-settings")).toBe(false);
+  expect(view.shows("id:system-bar-settings")).toBe(false);
   expect(view.shows("id:system-bar-notifications")).toBe(true);
   expect(view.shows("id:system-bar-theme")).toBe(true);
   expect(view.shows("id:system-bar-command")).toBe(true);
   // The terminal/browser host reserves no app-drawn window buttons.
   expect(view.shows("id:system-bar-window-controls")).toBe(false);
 
-  // Sound: the terminal host spells the state out (声/静); the headless phone
-  // host renders the same control icon-only. Both keep the control reachable;
-  // only the terminal can assert its word.
-  if (view.texts().includes("声")) {
-    await view.press("id:system-bar-sound");
-    await view.waitFor("text:静");
-  } else {
-    await view.press("id:system-bar-sound");
-  }
+  await view.press("id:system-bar-sound");
+  await view.waitFor("id:system-bar-sound-toggle");
+  expect(view.texts().join("\\n")).toContain("提示音");
+  await view.press("id:system-bar-sound-toggle");
+  await view.press("id:system-bar-sound");
+  await view.waitFor("id:system-bar-sound-settings");
   await view.press("id:system-bar-sound-settings");
   await view.waitFor("id:sound-settings");
   expect(view.texts().join("\n")).toContain("提示音");

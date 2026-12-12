@@ -116,6 +116,14 @@ test("TUI: composer 开关——send 隐藏 / stop 隐藏 / 整体关闭", async
   expect(off.shows("id:composer-dock")).toBe(false);
 });
 
+test("TUI: composer 核心动作有可见文字——附件与发送不是 icon-only", async () => {
+  const app = await harness("captain");
+  await app.waitFor("id:composer-send");
+  const screen = screenOf(app);
+  expect(screen).toContain("添加附件");
+  expect(screen).toContain("发送");
+});
+
 test("TUI: onMention/onSend——宿主接管的发送不写存储", async () => {
   const app = await harness("mention");
   await app.waitFor("id:composer-input");

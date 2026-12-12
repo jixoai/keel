@@ -6,12 +6,29 @@
 // catalog's terminal view (not hand the address to a browser), and the five
 // key controls plus the five-state vocabulary must be readable as native
 // views.
-import { expect, open, test } from "nsh/test";
+import { afterEach, expect, open, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
 
-const openApp = () => open("../../App.tsx", { host: { params: { fixture: true } } });
+afterEach(() => setLocale(null));
+const zhCN = () => setLocale("zh-CN");
 
-const openAppWithPluginFixtures = () =>
-  open("../../App.tsx", { host: { params: { fixture: true, plugins: true } } });
+const openApp = () => {
+  zhCN();
+  return open("../../App.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { fixture: true } },
+  });
+};
+
+const openAppWithPluginFixtures = () => {
+  zhCN();
+  return open("../../App.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { fixture: true, plugins: true } },
+  });
+};
 
 const openPlugins = async () => {
   const app = await openApp();

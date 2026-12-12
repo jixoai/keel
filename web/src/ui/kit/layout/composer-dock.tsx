@@ -220,7 +220,7 @@ export function ComposerSurface(props: ComposerSurfaceProps) {
           borderCurve: "continuous",
           borderWidth: 1,
           borderColor: props.error ? color.danger : color.border,
-          backgroundColor: color.input,
+          backgroundColor: color.field,
           transitionProperty: "border-color, background-color",
           transitionDuration: motion.fast,
           transitionTimingFunction: "ease-out",

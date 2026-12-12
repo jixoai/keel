@@ -24,6 +24,35 @@ const openApp = () => open("./App.tsx", { host: { params: { fixture: true } } })
  * deliverables/export entry only fits at ≥1024. */
 const openWideApp = () => open("./App.tsx", { width: 1440, host: { params: { fixture: true } } });
 
+test("TUI: 空闲会话不前置投递模式；建议只预填，外观切换不丢草稿", async () => {
+  const app = await openWideApp();
+  await app.waitFor("id:session-row-demo-empty");
+  await app.press("id:session-row-demo-empty");
+  await app.waitFor("id:conversation-welcome");
+  await app.waitFor("id:composer-input");
+  expect(app.shows("id:composer-mode")).toBe(false);
+  expect(app.texts()).toContain("新会话 · 刚刚");
+
+  const suggestion = "先问我几句，再帮我梳理今天的优先事项";
+  await app.press(`label:填入建议，不会发送：${suggestion}`);
+  await app.waitFor(`text:/${suggestion}/`);
+  expect(app.value("id:composer-input")).toBe(suggestion);
+  expect(app.shows("id:conversation-welcome")).toBe(true);
+
+  await app.press("id:system-bar-theme");
+  expect(app.value("id:composer-input")).toBe(suggestion);
+  expect(app.shows("id:conversation-welcome")).toBe(true);
+  await app.press("id:system-bar-theme");
+  expect(app.value("id:composer-input")).toBe(suggestion);
+});
+
+test("TUI: 多员工租户的新建入口先让读者明确选择员工", async () => {
+  const app = await openWideApp();
+  await app.press("id:session-new");
+  await app.waitFor("id:bots-index");
+  expect(app.texts().join("\\n")).toContain("多位员工");
+});
+
 test("TUI: 会话列表 → 打开会话 → 输入 → 显示回复", async () => {
   const app = await openApp();
   expect(app.texts()).toContain("发布准备周报");
@@ -69,7 +98,7 @@ test("TUI: 逐字预览开关", async () => {
   // The token-level partial switch lives in the settings page's 通用 section
   // (change keel-harness-shell: the sidebar footer carries only the connection
   // badge — the workspace shows no switch). One switch, the store's one fact.
-  await app.press("id:system-bar-settings");
+  await app.press("id:books-mobile-settings");
   await app.press("id:settings-section-general");
   await app.waitFor("text:逐字预览 开");
   await app.press("label:切换逐字预览");
@@ -84,7 +113,7 @@ test("TUI: 设置页——模型分区两层结构（默认卡 + provider 卡片
 
   // 工作区入口（窄屏在会话列表头部）→ 独立设置页（工作区不再是当前 shell）。
   await app.press("label:返回会话列表");
-  await app.press("id:system-bar-settings");
+  await app.press("id:books-mobile-settings");
   await app.waitFor("text:当前默认模型");
   expect(app.texts()).toContain("部署默认");
   expect(app.texts().join("\n")).toContain("第 3 版");
@@ -335,11 +364,11 @@ test("TUI: 打磨——不落裸 id/等待确认不是思考/错误横幅与重�
   // C8：空态建议只预填——草稿就是建议原文，且空态仍在（没有自动发送）。
   await app.press("label:返回会话列表");
   await app.press("text:还没有消息");
-  await app.waitFor("text:/我是 Keel/");
-  await app.press("label:使用建议 把行动项按负责人分组");
-  await app.waitFor("text:/把行动项按负责人分组/");
-  expect(app.value("id:composer-input")).toBe("把行动项按负责人分组");
-  expect(app.texts()).toContain("发送一条消息，Keel 会在这里开始工作。");
+  await app.waitFor("text:从一件事开始");
+  await app.press("label:填入建议，不会发送：把这段材料整理成清晰的行动项");
+  await app.waitFor("text:/把这段材料整理成清晰的行动项/");
+  expect(app.value("id:composer-input")).toBe("把这段材料整理成清晰的行动项");
+  expect(app.shows("id:conversation-welcome")).toBe(true);
 });
 
 // The global command palette (change keel-harness-shell, S2): Mod+K opens it
@@ -408,7 +437,7 @@ test("TUI: MCP app 结果——不挂 iframe，文本兜底与能力提示", asy
 
 test("TUI: 设置页——检查点策略读取、收窄与恢复租户默认", async () => {
   const app = await openApp();
-  await app.press("id:system-bar-settings");
+  await app.press("id:books-mobile-settings");
   await app.waitFor("id:settings-section-general");
   await app.press("id:settings-section-checkpoints");
   await app.waitFor("id:settings-checkpoint-section");

@@ -65,8 +65,11 @@ import {
   EmptyDescription,
   EmptyMedia,
   EmptyTitle,
-  IconButton,
   Input,
+  Tab,
+  Tabs,
+  touchTargetStyle,
+  touchHeightProp,
   ScrollArea,
   Skeleton,
   Tooltip,
@@ -92,6 +95,11 @@ import { sessionTitle } from "../ui/session-title";
 import { exportSummary, searchAvailable, sessionQueryAccess } from "../data/session-query";
 import { PluginSidebarSlot } from "../plugins/slots";
 import { requestDelete } from "./delete-dialog";
+import { isMobile } from "./books/common";
+
+/** The kit draws the field's 1px border inside the control, so the outer
+ * height needs 2px over the 44px touch floor for the editable box itself. */
+const MOBILE_SEARCH_FIELD_HEIGHT = (touchHeightProp(true) ?? 44) + 2;
 
 const query = signal("");
 const refreshing = signal(false);
@@ -511,45 +519,23 @@ export function SessionList(props: { onSelect: (id: string) => void; activeId: s
   };
   return (
     <View testID="session-list" style={{ flexDirection: "column", flex: 1, minWidth: 0 }}>
-      {/* L1 · the panel's own header, h-12 — the shell's header height. */}
-      <View
-        style={{
-          height: WORKSPACE_SHELL_HEADER_HEIGHT_PX,
-          flexShrink: 0,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: space.sm,
-          paddingHorizontal: space.md,
-          borderBottomWidth: 1,
-          borderColor: color.sidebarBorder,
-        }}
-      >
-        {/* The global system bar carries the product's brand and the window's
-            drag area; this panel's header names the panel only. */}
-        <View style={{ flexDirection: "column", flex: 1, minWidth: 0 }}>
-          <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.sidebarForeground }}>
-            会话
-          </Text>
-          {/* 12px is the UI floor; 9px CJK ink read as a solid block. */}
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>AI 员工会话</Text>
-        </View>
-        {/* The two icon buttons are borderless and gapless-looking at 6px: a
-            row gap one step wider (8px) plus their own padding keeps them apart
-            as two targets, so 「新建会话」 and 「刷新会话」 are not one press
-            away from each other by accident. */}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-          <IconButton icon="plus" label="新建会话" onPress={() => void createSessionFromWorkspace()} />
-          <IconButton
-            icon="refresh"
-            label="刷新会话"
-            disabled={refreshing()}
-            onPress={() => void refresh()}
-          />
-        </View>
+      {/* #228 · 2026-12-12：可发现的新会话入口；正常列表只走实时流。 */}
+      <View style={{
+        height: WORKSPACE_SHELL_HEADER_HEIGHT_PX, flexShrink: 0,
+        flexDirection: "row", alignItems: "center", gap: space.md,
+        paddingHorizontal: space.xl, borderBottomWidth: 1, borderColor: color.sidebarBorder,
+      }}>
+        <Text style={{ flex: 1, fontSize: typeScale.xl, fontWeight: weight.semibold, color: color.sidebarForeground }}>
+          会话
+        </Text>
+        <Button testID="session-new" variant="outline" icon="plus" label="新建"
+          accessibilityLabel="新建会话" style={touchTargetStyle(isMobile())}
+          onPress={() => void createSessionFromWorkspace().then((id) => { if (id) props.onSelect(id); })} />
       </View>
       {/* L1 · the search: the kit's Input, nothing drawn around it. */}
       <View style={{ paddingHorizontal: space.md, paddingVertical: space.md }}>
         <Input
+          height={isMobile() ? MOBILE_SEARCH_FIELD_HEIGHT : undefined}
           value={query()}
           onChange={(value) => query.set(value)}
           placeholder={searchAvailable() ? "搜索会话或消息" : "搜索会话"}
@@ -560,34 +546,15 @@ export function SessionList(props: { onSelect: (id: string) => void; activeId: s
       {/* The source filter: the server already decided visibility and computed
           `sharedWithMe` against this account, so these are projections of one
           list, never three reads. */}
-      <View
-        testID="session-source-filter"
-        style={{ flexDirection: "row", alignItems: "center", gap: space.xs, paddingHorizontal: space.md, paddingBottom: space.md }}
-      >
-        <Button
-          testID="session-filter-all"
-          variant={source() === "all" ? "secondary" : "ghost"}
-          size="sm"
-          label="全部"
-          selected={source() === "all"}
-          onPress={() => source.set("all")}
-        />
-        <Button
-          testID="session-filter-mine"
-          variant={source() === "mine" ? "secondary" : "ghost"}
-          size="sm"
-          label="我的"
-          selected={source() === "mine"}
-          onPress={() => source.set("mine")}
-        />
-        <Button
-          testID="session-filter-shared"
-          variant={source() === "shared" ? "secondary" : "ghost"}
-          size="sm"
-          label="共享给我"
-          selected={source() === "shared"}
-          onPress={() => source.set("shared")}
-        />
+      <View style={{ paddingHorizontal: space.xl, paddingBottom: space.lg }}>
+        <Tabs testID="session-source-filter" accessibilityLabel="会话来源">
+          <Tab testID="session-filter-all" label="全部" selected={source() === "all"}
+            style={touchTargetStyle(isMobile())} onPress={() => source.set("all")} />
+          <Tab testID="session-filter-mine" label="我的" selected={source() === "mine"}
+            style={touchTargetStyle(isMobile())} onPress={() => source.set("mine")} />
+          <Tab testID="session-filter-shared" label="共享给我" selected={source() === "shared"}
+            style={touchTargetStyle(isMobile())} onPress={() => source.set("shared")} />
+        </Tabs>
       </View>
       <ScrollArea
         testID="session-list-scroll"
