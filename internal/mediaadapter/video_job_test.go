@@ -1148,7 +1148,7 @@ func TestOpenAIVideoJobFallbackHonorsJobDeadline(t *testing.T) {
 			_, _ = io.WriteString(w, `{"error":{"message":"no videos endpoint"}}`)
 		case "/videos/generations":
 			fallbacks.Add(1)
-			time.Sleep(200 * time.Millisecond)
+			time.Sleep(2 * time.Second)
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(w, `{"model":"vid-legacy","data":[{"url":"`+serverURL(r)+`/asset.mp4","mime_type":"video/mp4"}]}`)
 		default:
@@ -1159,7 +1159,7 @@ func TestOpenAIVideoJobFallbackHonorsJobDeadline(t *testing.T) {
 
 	provider, err := NewOpenAIVideoProvider(OpenAIVideoConfig{
 		BaseURL: server.URL, APIKey: "video-key", Model: "vid-model",
-		JobTimeout:   60 * time.Millisecond,
+		JobTimeout:   500 * time.Millisecond,
 		PollInterval: 5 * time.Millisecond,
 		Journal:      &LayerFSVideoJobJournal{Dir: t.TempDir(), ReserveWait: 20 * time.Millisecond, ReservePoll: 5 * time.Millisecond},
 	})
