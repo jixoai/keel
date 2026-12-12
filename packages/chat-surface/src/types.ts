@@ -8,8 +8,31 @@
 /** 服务端事件（wire 形状）：GET /v1/sessions/{id}/events 的 events[] 元素。 */
 export interface WireEvent {
   seq: number;
-  kind: string; // user.message | assistant.message | tool.result | compaction | run.finished | decision | external.event
+  kind: string; // user.message | assistant.message | tool.result | compaction | run.finished | decision | external.event | input.edit | input.withdraw
   payload: unknown;
+}
+
+/** `input.edit` 的 wire payload：把一条未消费输入置为「编辑中」或解除编辑。
+ *
+ * `editing=false` 是解除（提交/取消都解冻后续卡片）；`text`/`attachments`/
+ * `delivery` 与 `editing=true` 同时出现表示「编辑并保存」——服务端按同一
+ * seq 顺序写入编辑后的输入。服务端是冻结判定的唯一权威：`editing` 标记
+ * 之前的输入不受影响，其后的未消费输入全部按 seq 冻结。 */
+export interface InputEditPayload {
+  requestId: string;
+  editing: boolean;
+  /** 保存的文本；省略表示只切换编辑标记（不读 text 即不动）。 */
+  text?: string;
+  /** 保存的投递模式；省略保留原值。 */
+  delivery?: Delivery;
+  /** 保存的附件；省略保留原值（不读 attachments 即不动）。 */
+  attachments?: unknown[];
+}
+
+/** `input.withdraw` 的 wire payload：撤回一条未消费输入。撤回是终态——
+ * 该 requestId 之后不得再被消费，所有客户端的 `pendingInputs[]` 同时消失。 */
+export interface InputWithdrawPayload {
+  requestId: string;
 }
 
 /** 投递模式（与 protocol-v1 一致）。 */
@@ -107,6 +130,40 @@ export interface QueueItemView {
   delivery: Delivery;
   /** 用户显式「立即发送」抢占。 */
   immediate?: boolean;
+  /** 该输入引用的已上传附件（`fileId`+展示元数据）。省略表示没有附件。 */
+  attachments?: UnknownAttachmentView[];
+  /** `input.edit` 置为 true：卡片处于「编辑中」，它与其后的卡片冻结。 */
+  editing?: boolean;
+  /** 输入的提交时间（epoch ms，账本事件时间戳）；没有时间戳时省略。 */
+  createdAt?: number;
+}
+
+/** 输入携带的一个附件引用。它与 `GET /v1/files` 的返回值同形：`fileId`
+ * 是权威指针，其余字段只是展示事实；未知字段不参与投影。 */
+export interface UnknownAttachmentView {
+  fileId?: string;
+  name?: string;
+  mime?: string;
+  size?: number;
+  url?: string;
+}
+
+/** `GET /v1/sessions/{id}` 的 `pendingInputs[]`：一条未消费用户输入的
+ * 服务端投影。它是所有客户端卡片的唯一真值——客户端不得自造卡片状态。
+ *
+ * `seq` 是它在账本里的位置（冻结按 seq 排序）；`frozen` 由服务端按「存在
+ * 一条 editing 且 seq 不晚于自己」推导，客户端直接读它，不再本地猜测。 */
+export interface PendingInputView extends QueueItemView {
+  seq: number;
+  /** 服务端推导：该输入此刻被冻结（不发送）。 */
+  frozen?: boolean;
+}
+
+/** `pendingInputs[]` 的整组投影。`frozenRequestIds` 是冻结集合的扁平形式，
+ * 便于客户端一次性回答「这张卡能不能发」。 */
+export interface PendingInputsView {
+  pendingInputs: PendingInputView[];
+  frozenRequestIds?: string[];
 }
 
 /** One command invocation as the chat renders it (`command.invoked`).
@@ -165,6 +222,11 @@ export interface SurfaceCommands {
   stop(): Promise<void>;
   answerDecision(decisionId: string, answer: string): Promise<void>;
   upload?(file: Blob): Promise<{ fileId: string }>;
+  /** 编辑一条未消费输入。`text`/`attachments`/`delivery` 省略即保留原值；
+   * 返回服务端的权威投影（已消费 → 409 `input_consumed`）。 */
+  editInput?(requestId: string, patch: { text?: string; attachments?: unknown[]; delivery?: Delivery }): Promise<PendingInputView>;
+  /** 撤回一条未消费输入（幂等；已消费 → 409 `input_consumed`）。 */
+  withdrawInput?(requestId: string): Promise<void>;
 }
 
 /** 事件源抽象：HTTP/SSE、测试 fixture、或 BFF 代理。 */
