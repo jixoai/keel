@@ -54,6 +54,15 @@ output=0` 也按免费展示，但文档里保留声明的数字。
 **未知键一律拒绝**（`unknown field "inputPrice"`），包括 `cost` 这种别名：
 Alpha 零兼容，旧方言不保留垫片。
 
+### 1.1 provider 的 `api.wire`：媒体族传输选择器
+
+provider 的 `api` 块除 `type`/`baseUrl`/`headers` 外可声明可选的 `wire`。它只在
+`type: image` / `type: video` 上有意义，唯一接受值是 `"task-job"`（异步任务式媒体
+wire：submit → `GET {base}/tasks/{id}` → `result` URL）。缺省/空值 = 现有行为：
+图片走同步 OpenAI-images wire、视频走 openai-videos 异步 job wire。未知 token 与
+「在非媒体 family 上声明 wire」都在解析时拒绝，不会被当成缺省值静默接受；工具
+schema 不新增 `wire`/`model` 参数（wire 是部署配置，不是模型选择）。
+
 模态声明是**执行事实**：附件分发按 `properties.inputFormat` 决定原生 part
 还是文本块；未声明任何输入模态的模型按纯文本处理。`GET /v1/models` 的
 `enforcement.media` 因此为 `true`（与 modality-input 车道对齐），客户端不再

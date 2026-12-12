@@ -542,6 +542,14 @@ func validateProviderConfig(provider ProviderConfig) error {
 			return fmt.Errorf("api.baseUrl: %w", err)
 		}
 	}
+	if !validMediaWire(provider.API.Wire) {
+		return fmt.Errorf("api.wire %q is not supported (want %q or omitted)",
+			provider.API.Wire, MediaWireTaskJob)
+	}
+	if strings.TrimSpace(provider.API.Wire) != "" && !isMediaFamily(provider.Type) {
+		return fmt.Errorf("api.wire %q is only meaningful on an image or video provider; this provider is %q",
+			provider.API.Wire, normalizeProviderType(provider.Type))
+	}
 	if err := validateHeaders(provider.API.Headers); err != nil {
 		return err
 	}
@@ -663,6 +671,18 @@ func requireSchemaVersion(doc map[string]any) error {
 func validAPIType(apiType string) bool {
 	switch apiType {
 	case APITypeOpenAIChatCompletions, APITypeOpenAIResponses, APITypeAnthropicMessages, APITypeDemo:
+		return true
+	default:
+		return false
+	}
+}
+
+// validMediaWire reports whether a declared media wire token is one this
+// package understands. An absent wire is the existing OpenAI-shaped behaviour
+// and is valid; any other token is refused rather than guessed.
+func validMediaWire(wire string) bool {
+	switch strings.TrimSpace(wire) {
+	case "", MediaWireTaskJob:
 		return true
 	default:
 		return false

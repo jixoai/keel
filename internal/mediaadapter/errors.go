@@ -46,11 +46,18 @@ type FieldError struct {
 
 // Error is the adapter's typed failure. Message is sanitized: it never carries
 // the credential, and upstream bodies are bounded and scrubbed.
+//
+// TaskID is set by the asynchronous task-job wire once a provider has
+// acknowledged a submit. It is not a credential: it is the handle an operator
+// needs to inspect or resume a task whose poll timed out. It is deliberately
+// kept next to the error instead of only inside Message so a caller (and the
+// tool failure envelope) can retain it without parsing prose.
 type Error struct {
 	Family    string       `json:"family"`
 	Op        string       `json:"op"`
 	Kind      ErrorKind    `json:"kind"`
 	Status    int          `json:"status,omitempty"`
+	TaskID    string       `json:"taskId,omitempty"`
 	Message   string       `json:"message"`
 	Retryable bool         `json:"retryable"`
 	Fields    []FieldError `json:"fields,omitempty"`
@@ -72,10 +79,20 @@ func (e *Error) Error() string {
 	if prefix == "" {
 		prefix = "mediaadapter"
 	}
-	if e.Message == "" {
+	message := e.Message
+	if e.TaskID != "" && !strings.Contains(message, e.TaskID) {
+		// A task id is the operator's handle to a billable task; surfacing it
+		// in the text as well as the field keeps a log line actionable.
+		if message == "" {
+			message = "task " + e.TaskID
+		} else {
+			message = message + " (task " + e.TaskID + ")"
+		}
+	}
+	if message == "" {
 		return prefix
 	}
-	return prefix + ": " + e.Message
+	return prefix + ": " + message
 }
 
 func (e *Error) Unwrap() error { return e.Err }

@@ -125,6 +125,12 @@ func validateProviderPatch(obj map[string]any) error {
 				return errors.New("api.baseUrl must be a string")
 			}
 		}
+		if wire, ok := api["wire"]; ok && wire != nil {
+			value, ok := wire.(string)
+			if !ok || !validMediaWire(value) {
+				return fmt.Errorf("api.wire must be %q or omitted", MediaWireTaskJob)
+			}
+		}
 		if headers, ok := api["headers"]; ok && headers != nil {
 			h, ok := headers.(map[string]any)
 			if !ok {

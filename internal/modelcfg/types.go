@@ -138,10 +138,37 @@ func validReasoningLevel(value string) bool {
 // API describes the wire protocol, endpoint and static headers of a provider.
 // Headers are static, non-secret values (for example an API-version header);
 // credentials belong to Access.
+//
+// Wire is the media-family transport selector. It is absent on every provider
+// that predates it, and an absent value is the existing behaviour: the image
+// family speaks the synchronous OpenAI-images wire, the video family the
+// OpenAI videos job wire. APITypeTaskJob names the asynchronous task-job wire
+// (submit -> GET /tasks/{id} -> result URL) an APIMart-derived gateway needs.
+// It is a family-level fact, not a chat protocol: a provider declaring it must
+// be an image or video provider.
 type API struct {
 	Type    string            `json:"type"`
 	BaseURL string            `json:"baseUrl"`
 	Headers map[string]string `json:"headers,omitempty"`
+	Wire    string            `json:"wire,omitempty"`
+}
+
+// MediaWireTaskJob is the media wire token for the asynchronous task-job
+// transport (submit -> shared /tasks/{id} poll -> result URL). It is a value of
+// API.Wire, not of API.Type: the submit endpoints are still the OpenAI-shaped
+// image/video generation paths.
+const MediaWireTaskJob = "task-job"
+
+// isMediaFamily reports whether a provider family is one the media wires serve.
+// A wire token names a transport for image/video; declaring it on another
+// family is a configuration error (the chat driver would never read it).
+func isMediaFamily(providerType string) bool {
+	switch normalizeProviderType(providerType) {
+	case ProviderTypeImage, ProviderTypeVideo:
+		return true
+	default:
+		return false
+	}
 }
 
 // Access references a credential. Env is an environment variable *name*; Ref

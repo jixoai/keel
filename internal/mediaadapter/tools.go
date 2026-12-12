@@ -60,11 +60,14 @@ const (
 
 // ToolFailure is the failure envelope shared by the media tools. Request is the
 // input echo that makes a retry possible without reconstructing the call; it
-// never contains image bytes or credentials.
+// never contains image bytes or credentials. TaskID is the asynchronous task
+// handle when a provider already acknowledged a submit (a timed-out poll keeps
+// it so an operator can inspect or resume the task without resubmitting).
 type ToolFailure struct {
 	Success   bool         `json:"success"`
 	Error     string       `json:"error"`
 	ErrorType string       `json:"error_type"`
+	TaskID    string       `json:"task_id,omitempty"`
 	Retryable bool         `json:"retryable"`
 	Fields    []FieldError `json:"fields,omitempty"`
 	Request   any          `json:"request,omitempty"`
@@ -102,7 +105,24 @@ func toolFailureFromError(family string, err error, request any) agentcore.Agent
 		if kind == "" {
 			kind = string(KindProviderUnavailable)
 		}
-		return toolFailure(typed.Error(), kind, typed.Retryable, typed.Fields, request)
+		result := toolFailure(typed.Error(), kind, typed.Retryable, typed.Fields, request)
+		if typed.TaskID != "" {
+			// The task may already be billable; keep the handle in the stable
+			// envelope (and in Details) so an operator can resume it without
+			// resubmitting.
+			if payload, ok := result.StructuredContent.(ToolFailure); ok {
+				payload.TaskID = typed.TaskID
+				raw, _ := json.Marshal(payload)
+				result.Content = agentcore.ContentList{agentcore.NewTextContent(string(raw))}
+				result.StructuredContent = payload
+				result.Details = map[string]any{
+					"errorType": kind,
+					"retryable": typed.Retryable,
+					"taskId":    typed.TaskID,
+				}
+			}
+		}
+		return result
 	}
 	if err != nil {
 		return toolFailure(err.Error(), string(KindProviderUnavailable), true, nil, request)
