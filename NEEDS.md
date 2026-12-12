@@ -4,9 +4,9 @@ State: source changes are local to `task/keel-ui-overhaul`. The worktree preview
 
 ## Before PR evidence is finalized
 
-- [ ] After the final source commit, recapture the eight `after-{welcome,chat}-{1280,390}-{dark,light}.png` frames with the maintainer's exact 2× CDP pipeline. The current eight frames predate the final English chapter-label shortening (`Tasks` → `Board`, `Employees` → `Bots`); keep the original `before/` frames unchanged.
-- [ ] Generate and inspect the final step-by-step HTML report from that same frozen commit. The current in-browser interaction checks used the local fixture and 1× browser screenshots; they are supplementary, not replacements for the 2× comparison frames.
-- [ ] Publish the report through the approved public reporting path when the maintainer opens the PR; no public host, PR, push, deployment, or production change was performed here.
+- [x] After source commit `39f411545c65502831dbbb50a0dce3c9bbb46c55`, the maintainer recaptured all eight `after-{welcome,chat}-{1280,390}-{dark,light}.png` frames with the exact 2× CDP pipeline. 1280 frames are 2560×1800; 390 frames are 780×1688; all eight SHA-256 values differ. Original `before/` frames were left unchanged.
+- [x] Generated the step-by-step HTML report from that frozen source commit: `.agents/reports/keel/keel-ui-overhaul/report.html` (ignored local artifact), 8 steps, 29/29 local evidence checks, 16 timeline screenshots, 42 changed-file rows, `UNCOVERED=0`. The interaction frames are local-fixture 1× evidence; they supplement but do not replace the final 2× comparison frames. This report does not assert independent or production acceptance.
+- [ ] Publish the report through the approved public reporting path only after the maintainer is authorized to open the PR; no public host, PR, push, deployment, or production change was performed here.
 
 ## Observed follow-up outside Phase 1
 

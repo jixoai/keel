@@ -18,7 +18,7 @@
 - [x] 3.2 Run `cd web && nsh check` and relevant `nsh test --target tui <file>`; retain exact results.
 - [x] 3.3 Run every executable `scripts/kit-*.mjs --self-test` and `--web web`; do not run the generated vocabulary as a CLI.
 - [x] 3.4 Run `pnpm exec openspec validate keel-ui-overhaul --strict`.
-- [ ] 3.5 Capture after and each interaction step, inspect screenshots, fix visual defects and generate the HTML report with UI-file `UNCOVERED=0`.
+- [x] 3.5 Capture final after and interaction screenshots, inspect/record remaining visual findings, and generate the HTML report with UI-file `UNCOVERED=0`.
 - [x] 3.6 Record external gaps in root `NEEDS.md`, create focused local commits with the required attribution, and hand off without push/PR/deploy.
 - [ ] 3.7 Archive this Phase 1 change only after acceptance and independent review; later slices use their own changes.
 

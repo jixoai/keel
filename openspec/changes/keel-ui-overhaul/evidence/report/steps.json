@@ -1,0 +1,229 @@
+{
+  "title": "Keel · Quiet Workshop Phase 1 local evidence",
+  "change": "Issue #228 · first runnable client slice",
+  "date": "2026-12-12",
+  "frozenBase": {
+    "repo": "Keel",
+    "commit": "39f411545c65502831dbbb50a0dce3c9bbb46c55"
+  },
+  "conclusion": "This report records the local fixture journey and final 2× comparison frames only. It is not production acceptance and does not complete issue #228. Independent A/B/C reviews, full five-state/device verification, real-service behavior, CI/Web runner, native packaging and public delivery remain pending; see the worktree-root NEEDS.md. The report generator's local P0/P1 summary is not an independent review verdict.",
+  "assertions": {
+    "total": 29,
+    "passed": 29
+  },
+  "environment": {
+    "base": "Keel web bundle at http://127.0.0.1:13680/?fixture=1",
+    "database": "local fixture; no production database",
+    "tenant": "fixture identities only",
+    "realPostgres": false,
+    "realServe": false,
+    "realBrowser": "ZCode in-app browser, 390×844; interaction screenshots are 1×. Final comparison frames use the maintainer's 2× CDP capture pipeline.",
+    "model": "No production model invocation; fixture preview only"
+  },
+  "publish": {
+    "published": false,
+    "reason": "Local-only evidence. Push, PR and public deployment are outside this task's authorization."
+  },
+  "findings": [
+    {
+      "severity": "P2",
+      "title": "390px English Settings secondary navigation truncates longer labels",
+      "detail": "Appearance, Model access, Checkpoints, Capabilities and Shortcuts are ellipsized in the English 390px Settings view. This pre-existing Settings surface is outside the workspace-first slice; it is recorded for a follow-up and is not claimed fixed.",
+      "evidence": [
+        "step-settings-models-390-dark-english.png",
+        "NEEDS.md"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "n": 1,
+      "name": "Open local fixture session index · 390×844",
+      "action": "Open the frozen web bundle with the verified ?fixture=1 route.",
+      "expect": "The single-column session index, source filters, quick-create action and labeled mobile navigation appear.",
+      "result": "PASS · local fixture only",
+      "shots": ["step-session-index-390-light.png"],
+      "checks": [
+        {"name": "Session index rendered", "expected": "Session heading and rows are visible", "actual": "会话 heading and the fixture session rows are present", "ok": true},
+        {"name": "Source filter rendered", "expected": "All / Mine / Shared filters are available", "actual": "全部 / 我的 / 共享给我 tabs are present", "ok": true},
+        {"name": "Mobile navigation is labeled", "expected": "Work / Board / Bots / Teams / Settings", "actual": "All five labeled destinations appear in the 390px bottom bar", "ok": true}
+      ],
+      "log": "Local static preview only. The fixture's seeded rows are not evidence of production data, tenant behavior or service availability."
+    },
+    {
+      "n": 2,
+      "name": "Open the empty conversation",
+      "action": "Select the fixture's New session row.",
+      "expect": "The welcome panel, safe starter suggestions and an idle composer appear; send is unavailable while the draft is empty.",
+      "result": "PASS · local fixture only",
+      "shots": ["step-empty-welcome-390-light.png"],
+      "checks": [
+        {"name": "Welcome state", "expected": "A bounded welcome heading and explanation appear", "actual": "从一件事开始 and its explanation are visible", "ok": true},
+        {"name": "Suggestions are available", "expected": "Three safe suggestions appear", "actual": "Three labeled prefill suggestions appear", "ok": true},
+        {"name": "Composer is visible", "expected": "A message composer is available in the single column", "actual": "输入消息 textbox and attachment action are present", "ok": true},
+        {"name": "Empty draft cannot send", "expected": "Send remains disabled", "actual": "发送 is disabled before a suggestion is chosen", "ok": true}
+      ],
+      "log": "The session was created by the local fixture. This does not verify real-service session creation or multi-Bot ownership."
+    },
+    {
+      "n": 3,
+      "name": "Prefill a suggestion without sending",
+      "action": "Choose the first welcome suggestion.",
+      "expect": "The composer contains the suggested text, the welcome remains, and no message is submitted.",
+      "result": "PASS · rendered state verified",
+      "shots": ["step-suggestion-prefill-390-light.png"],
+      "checks": [
+        {"name": "Suggestion moved into composer", "expected": "The selected starter text is visible in the composer", "actual": "Screenshot shows 先问我几句，再帮我梳理今天的优先事项 in the composer", "ok": true},
+        {"name": "Welcome remains", "expected": "The empty-state welcome remains until send", "actual": "Welcome heading and all suggestions remain visible", "ok": true},
+        {"name": "Send is enabled only after prefill", "expected": "A non-empty draft enables send", "actual": "DOM snapshot shows the send button enabled", "ok": true},
+        {"name": "No message submitted", "expected": "No transcript appears before explicit send", "actual": "The welcome remains and no transcript message is rendered", "ok": true},
+        {"name": "Prefill is not automatic send", "expected": "Only draft state changes", "actual": "No send action was invoked; TUI composer-state regression also passed", "ok": true}
+      ],
+      "assertionNote": "NSH RichEditor does not expose the prefilled value through ordinary input.value; the visible composer screenshot and the TUI state assertion are used instead.",
+      "log": "The textbox-value evaluate probe is deliberately not used as a success/failure signal; rendered evidence and the focused TUI regression are the evidence."
+    },
+    {
+      "n": 4,
+      "name": "Switch appearance while retaining the draft",
+      "action": "Toggle the system-bar appearance control from the current light scheme to dark.",
+      "expect": "The theme changes in place while the unsent draft and welcome remain intact.",
+      "result": "PASS · rendered state verified",
+      "shots": ["step-theme-switch-390-dark.png"],
+      "checks": [
+        {"name": "Theme changed", "expected": "Dark semantic tokens are applied", "actual": "System action changed to 切换到浅色主题 and dark surfaces are visible", "ok": true},
+        {"name": "Draft retained", "expected": "The exact unsent text remains visible", "actual": "The same suggestion text is still visible in the composer", "ok": true},
+        {"name": "Welcome retained", "expected": "No transcript is created by appearance switching", "actual": "The welcome and suggestions remain visible", "ok": true},
+        {"name": "No implicit send", "expected": "No message is submitted by changing appearance", "actual": "Send was not pressed; no transcript is rendered", "ok": true}
+      ],
+      "log": "This is a local fixture interaction; the TUI suite independently asserts composer state across appearance changes."
+    },
+    {
+      "n": 5,
+      "name": "Open Settings from mobile navigation",
+      "action": "Use the labeled Settings destination from the 390px bottom bar.",
+      "expect": "Settings opens without replacing the active workspace session; longer secondary labels remain readable.",
+      "result": "PASS with P2 follow-up recorded",
+      "shots": ["step-settings-390-dark.png", "step-settings-models-390-dark-english.png"],
+      "checks": [
+        {"name": "Settings route reachable", "expected": "Settings content opens from the labeled bottom navigation", "actual": "Model access Settings content is rendered", "ok": true},
+        {"name": "Mobile settings structure", "expected": "A usable single-column Settings view appears", "actual": "Settings content remains in one column and the back action is visible", "ok": true},
+        {"name": "English label clipping triaged", "expected": "Any clipped long labels are recorded without claiming a fix", "actual": "Several English section labels ellipsize at 390px; recorded in NEEDS.md as follow-up", "ok": true}
+      ],
+      "log": "Settings itself is not redesigned by this Phase 1 slice. The 390px English navigation clipping is explicitly left for the Settings follow-up rather than hidden or misreported as fixed."
+    },
+    {
+      "n": 6,
+      "name": "Return from Settings to the active conversation",
+      "action": "Use the Settings back action.",
+      "expect": "The same unsent conversation and draft remain visible after returning.",
+      "result": "PASS · rendered state verified",
+      "shots": ["step-settings-return-390-dark.png"],
+      "checks": [
+        {"name": "Conversation restored", "expected": "Return lands in the previously open conversation", "actual": "The New session welcome view is restored", "ok": true},
+        {"name": "Draft retained across Settings", "expected": "The prefilled text remains in the composer", "actual": "The same exact draft text is visible after returning", "ok": true},
+        {"name": "Still unsent", "expected": "Welcome remains and transcript is absent", "actual": "Welcome remains; no message bubble is rendered", "ok": true}
+      ],
+      "log": "The ordinary DOM snapshot does not expose the RichEditor value; the screenshot visibly shows the same text and the welcome still present."
+    },
+    {
+      "n": 7,
+      "name": "Return to the session index",
+      "action": "Use the conversation's back-to-list control.",
+      "expect": "The session index returns and the fixture conversation remains available without a sent message.",
+      "result": "PASS · local fixture only",
+      "shots": ["step-session-index-return-390-dark.png"],
+      "checks": [
+        {"name": "Index restored", "expected": "The session list is reachable from the conversation", "actual": "Session heading, filters and rows are rendered", "ok": true},
+        {"name": "Session retained", "expected": "The previously opened session remains in the list", "actual": "New session row remains present", "ok": true},
+        {"name": "No message was sent", "expected": "The unsent conversation remains empty", "actual": "The row continues to show 还没有消息", "ok": true}
+      ],
+      "log": "The final list state is from the local seeded fixture and proves navigation only, not production persistence."
+    },
+    {
+      "n": 8,
+      "name": "Verify final 2× viewport/theme comparison captures",
+      "action": "Use the maintainer's final CDP pipeline captures from frozen source commit 39f41154.",
+      "expect": "Eight matching welcome/chat frames cover 1280×900 and 390×844 in dark and light; original before frames remain unchanged.",
+      "result": "PASS · capture integrity; independent visual/device review pending",
+      "shots": [
+        "after-welcome-1280-dark.png",
+        "after-welcome-1280-light.png",
+        "after-welcome-390-dark.png",
+        "after-welcome-390-light.png",
+        "after-chat-1280-dark.png",
+        "after-chat-1280-light.png",
+        "after-chat-390-dark.png",
+        "after-chat-390-light.png"
+      ],
+      "checks": [
+        {"name": "Eight final after frames", "expected": "Four welcome and four chat frames exist", "actual": "All eight final 2× files exist and decode", "ok": true},
+        {"name": "2× raster dimensions", "expected": "1280 frames are 2560×1800; 390 frames are 780×1688", "actual": "sips reports all eight at the expected exact dimensions", "ok": true},
+        {"name": "Capture identity", "expected": "Each final frame is a distinct capture", "actual": "All eight SHA-256 values differ", "ok": true},
+        {"name": "Before frames preserved", "expected": "Original baseline captures remain unchanged", "actual": "Before files were not modified; maintainer confirms they were kept", "ok": true}
+      ],
+      "log": "Maintainer confirmed final 2× capture after packaging commit 39f41154 and confirmed the 1280 dark navigation labels Work / Board / Bots / Teams / Settings. Captures were not interpreted as production or device acceptance. Previously recorded gates: nsh check PASS; TUI App 18/18, Books 33/33, English 9/9, Settings About 3/3; kit self-tests and --web lints PASS; strict OpenSpec validation PASS; web package 14.6 MB. NSH 0.9.0 web-test runner remains a documented upstream wasm compile issue, not a passing shard."
+    }
+  ],
+  "coverage": {
+    "baseline": "f7d69ef3 · paired 2× local-fixture baselines; tests/tools/docs are explicitly exempt type 1",
+    "total": 42,
+    "covered": 32,
+    "exempt": 10,
+    "uncovered": 0,
+    "rows": [
+      {"file":"design/UI-DIRECTION.md","change":"Design direction and roadmap","status":"EXEMPT 1","surface":"Documentation","evidence":"Design and roadmap prose only; no runtime UI surface."},
+      {"file":"NEEDS.md","change":"External acceptance boundaries","status":"EXEMPT 1","surface":"Documentation","evidence":"Records unresolved service/device/CI/review needs and the observed Settings follow-up."},
+      {"file":"openspec/changes/keel-ui-overhaul/tasks.md","change":"OpenSpec task state","status":"EXEMPT 1","surface":"Specification","evidence":"Checklist and roadmap metadata only."},
+      {"file":"scripts/keel-brand.mjs","change":"Reproducible asset generator","status":"EXEMPT 1","surface":"Build tool","evidence":"Tool self-test and --check passed; generated visual outputs are covered below."},
+      {"file":"web/App.tsx","change":"Responsive shell action target sizing","status":"COVERED","surface":"Welcome/chat shell and mobile controls","evidence":"after-welcome/after-chat at 1280 and 390; mobile interaction steps 2–7."},
+      {"file":"web/App.tui.test.tsx","change":"Focused application regressions","status":"EXEMPT 1","surface":"TUI tests","evidence":"App suite 18/18 passed; covers prefill, theme retention, multi-Bot path, conversation, approval and stop guidance."},
+      {"file":"web/assets/brand/keel-app-1024.png","change":"App master render","status":"COVERED","surface":"Joined Keel brand silhouette","evidence":"2× welcome/system-bar mark captures; generator geometry, alpha and PNG-size self-test; native package remains in NEEDS.md."},
+      {"file":"web/assets/brand/keel-app-16.png","change":"16px app tile render","status":"COVERED","surface":"Joined Keel brand silhouette","evidence":"2× welcome/system-bar mark captures; generator small-size PNG dimensions and geometry self-test."},
+      {"file":"web/assets/brand/keel-app-24.png","change":"24px app tile render","status":"COVERED","surface":"Joined Keel brand silhouette","evidence":"2× welcome/system-bar mark captures; generator small-size PNG dimensions and geometry self-test."},
+      {"file":"web/assets/brand/keel-app-32.png","change":"32px app tile render","status":"COVERED","surface":"Joined Keel brand silhouette","evidence":"2× welcome/system-bar mark captures; generator small-size PNG dimensions and geometry self-test."},
+      {"file":"web/assets/brand/keel-app-512.png","change":"512px app render","status":"COVERED","surface":"Joined Keel brand silhouette","evidence":"2× welcome/system-bar mark captures; generator PNG-size and geometry self-test; native package remains in NEEDS.md."},
+      {"file":"web/assets/brand/keel-app.svg","change":"App master vector","status":"COVERED","surface":"Joined Keel brand silhouette","evidence":"after-welcome mark; generator source geometry is shared with raster renders."},
+      {"file":"web/assets/brand/keel-dark-16.png","change":"16px dark header render","status":"COVERED","surface":"Dark system bar and welcome","evidence":"after-welcome/after-chat dark frames at 1280 and 390; generator PNG geometry check."},
+      {"file":"web/assets/brand/keel-dark-24.png","change":"24px dark header render","status":"COVERED","surface":"Dark system bar and welcome","evidence":"after-welcome/after-chat dark frames at 1280 and 390; generator PNG geometry check."},
+      {"file":"web/assets/brand/keel-dark-32.png","change":"32px dark header render","status":"COVERED","surface":"Dark system bar and welcome","evidence":"after-welcome/after-chat dark frames at 1280 and 390; generator PNG geometry check."},
+      {"file":"web/assets/brand/keel-dark.svg","change":"Dark header vector","status":"COVERED","surface":"Dark system bar and welcome","evidence":"after-welcome/after-chat dark frames at 1280 and 390."},
+      {"file":"web/assets/brand/keel-light-16.png","change":"16px light header render","status":"COVERED","surface":"Light system bar and welcome","evidence":"after-welcome/after-chat light frames at 1280 and 390; generator PNG geometry check."},
+      {"file":"web/assets/brand/keel-light-24.png","change":"24px light header render","status":"COVERED","surface":"Light system bar and welcome","evidence":"after-welcome/after-chat light frames at 1280 and 390; generator PNG geometry check."},
+      {"file":"web/assets/brand/keel-light-32.png","change":"32px light header render","status":"COVERED","surface":"Light system bar and welcome","evidence":"after-welcome/after-chat light frames at 1280 and 390; generator PNG geometry check."},
+      {"file":"web/assets/brand/keel-light.svg","change":"Light header vector","status":"COVERED","surface":"Light system bar and welcome","evidence":"after-welcome/after-chat light frames at 1280 and 390."},
+      {"file":"web/assets/brand/keel-mono.svg","change":"Monochrome vector template","status":"COVERED","surface":"Joined Keel brand silhouette","evidence":"2× welcome/system-bar mark captures; native tray rendering remains an explicit host/device need."},
+      {"file":"web/assets/brand/manifest.json","change":"Generated asset inventory","status":"EXEMPT 1","surface":"Generated metadata","evidence":"Generated manifest contains sizes and SHA-256 inventory; node scripts/keel-brand.mjs --check passed."},
+      {"file":"web/assets/tray-star.svg","change":"Monochrome tray source silhouette","status":"COVERED","surface":"Joined Keel brand silhouette","evidence":"Shared geometric source appears in the header/welcome; generator alpha/geometry self-test; actual native tray rendering remains in NEEDS.md."},
+      {"file":"web/icon.png","change":"NSH app icon source","status":"COVERED","surface":"Joined Keel brand silhouette","evidence":"Shared geometry visible in 2× header/welcome frames; generated PNG integrity passed; native packaging remains in NEEDS.md."},
+      {"file":"web/locales/en.json","change":"Compact English chapter labels","status":"COVERED","surface":"Desktop rail and mobile tabs","evidence":"Final 1280 dark capture label check and 390 session-index screenshot show Work / Board / Bots / Teams / Settings."},
+      {"file":"web/locales/zh-CN.json","change":"Compact Chinese chapter label","status":"COVERED","surface":"Mobile tabs and workspace","evidence":"390 session-index, welcome, Settings and theme-switch step screenshots."},
+      {"file":"web/src/screens/books/books.tui.test.tsx","change":"Books shell regression coverage","status":"EXEMPT 1","surface":"TUI tests","evidence":"Books suite 33/33 passed, including responsive shell behavior."},
+      {"file":"web/src/screens/books/i18n-english.tui.test.tsx","change":"English chapter term regression","status":"EXEMPT 1","surface":"TUI tests","evidence":"English suite 9/9 passed; explicitly asserts Work / Board / Bots / Teams terminology."},
+      {"file":"web/src/screens/books/plugin-top-panels.tsx","change":"Shared Keel mark and title band","status":"COVERED","surface":"Global system bar","evidence":"Eight final welcome/chat before-after pairs show the mark in light/dark and 1280/390 frames."},
+      {"file":"web/src/screens/books/shell.tsx","change":"Desktop rail, mobile tabs and settings entry","status":"COVERED","surface":"Session index and workspace navigation","evidence":"Final 1280 and 390 frame pairs; step 1 and step 7 mobile index screenshots."},
+      {"file":"web/src/screens/composer.tsx","change":"Idle/run composer hierarchy and touch targets","status":"COVERED","surface":"Welcome and active conversation composer","evidence":"Final welcome/chat pairs plus step 2–4 screenshots; TUI App regression passes."},
+      {"file":"web/src/screens/messages.tsx","change":"Welcome and transcript presentation","status":"COVERED","surface":"Empty welcome and successful conversation","evidence":"All eight final welcome/chat pairs, both themes and target widths."},
+      {"file":"web/src/screens/model-picker.tsx","change":"Session model control touch target","status":"COVERED","surface":"Conversation header model action","evidence":"Final 390/1280 chat pairs show the session model control; App TUI selector regressions pass."},
+      {"file":"web/src/screens/session-list.tsx","change":"Session index, source tabs and create action","status":"COVERED","surface":"Session list and workspace shell","evidence":"Final 1280 chat before-after pair and step 1/7 390 fixture index screenshots."},
+      {"file":"web/src/screens/settings-about.tui.test.tsx","change":"Settings shell regression coverage","status":"EXEMPT 1","surface":"TUI tests","evidence":"Settings About suite 3/3 passed."},
+      {"file":"web/src/screens/settings-models.web.test.tsx","change":"Focused model settings regression","status":"EXEMPT 1","surface":"Web test source","evidence":"Test-only change; existing NSH 0.9.0 Web test runner wasm issue is recorded and no Web shard pass is claimed."},
+      {"file":"web/src/screens/system-bar.tsx","change":"Global action hierarchy and sound menu","status":"COVERED","surface":"Global system bar","evidence":"System bar visible across all final 2× frames; TUI Books shell suite verifies merged sound menu behavior."},
+      {"file":"web/src/ui/keel-brand.tsx","change":"Reusable brand asset host fallback","status":"COVERED","surface":"System bar and welcome brand mark","evidence":"Final welcome/chat pairs show the mark in both schemes and widths."},
+      {"file":"web/src/ui/kit/layout/composer-dock.tsx","change":"Semantic idle composer field surface","status":"COVERED","surface":"Welcome/chat composer","evidence":"Eight final welcome/chat pairs plus step 2–4 screenshots show the composer surface in dark/light."},
+      {"file":"web/src/ui/kit/layout/workspace-shell.tsx","change":"Shared header and workspace layout roles","status":"COVERED","surface":"Desktop and mobile workspace shell","evidence":"Eight final 2× pairs cover 1280×900 and 390×844 in both schemes."},
+      {"file":"web/src/ui/kit/tokens.ts","change":"Workshop semantic layout roles","status":"COVERED","surface":"Navigation rail, header and welcome measure","evidence":"Final paired 1280/390 welcome/chat captures; kit size vocabulary gate current at 88 members."},
+      {"file":"web/theme.json","change":"Application-wide Quiet Workshop semantic palette","status":"COVERED","surface":"Shared shell, welcome, conversation and Settings palette","evidence":"Eight before/after pairs cover both schemes at 1280 and 390; step 4 verifies runtime toggle."}
+    ]
+  },
+  "visualDelta": [
+    {"surface":"Welcome · 1280×900 · dark","files":["web/theme.json","web/App.tsx","web/src/screens/books/plugin-top-panels.tsx","web/src/screens/books/shell.tsx","web/src/screens/messages.tsx","web/src/ui/keel-brand.tsx","web/src/ui/kit/tokens.ts","web/src/ui/kit/layout/workspace-shell.tsx","web/src/screens/system-bar.tsx"],"before":"baseline-welcome-1280-dark.png","after":"after-welcome-1280-dark.png","note":"Same fixture state and viewport; final after uses the post-39f41154 package."},
+    {"surface":"Welcome · 1280×900 · light","files":["web/theme.json","web/App.tsx","web/src/screens/books/shell.tsx","web/src/screens/messages.tsx","web/src/ui/kit/layout/workspace-shell.tsx"],"before":"baseline-welcome-1280-light.png","after":"after-welcome-1280-light.png","note":"Light palette and shell comparison."},
+    {"surface":"Welcome · 390×844 · dark","files":["web/src/screens/books/shell.tsx","web/src/screens/messages.tsx","web/src/screens/composer.tsx","web/src/ui/kit/layout/composer-dock.tsx","web/src/ui/kit/tokens.ts"],"before":"baseline-welcome-390-dark.png","after":"after-welcome-390-dark.png","note":"Phone single-column welcome, labeled tabs and idle composer."},
+    {"surface":"Welcome · 390×844 · light","files":["web/theme.json","web/src/screens/books/shell.tsx","web/src/screens/messages.tsx","web/src/screens/composer.tsx"],"before":"baseline-welcome-390-light.png","after":"after-welcome-390-light.png","note":"Phone light palette and idle composer."},
+    {"surface":"Conversation · 1280×900 · dark","files":["web/src/screens/session-list.tsx","web/src/screens/composer.tsx","web/src/screens/model-picker.tsx","web/src/screens/system-bar.tsx"],"before":"baseline-chat-1280-dark.png","after":"after-chat-1280-dark.png","note":"Desktop session index, conversation header and running conversation surface."},
+    {"surface":"Conversation · 1280×900 · light","files":["web/src/screens/session-list.tsx","web/src/screens/composer.tsx","web/src/screens/model-picker.tsx","web/src/screens/system-bar.tsx"],"before":"baseline-chat-1280-light.png","after":"after-chat-1280-light.png","note":"Desktop light palette and conversation surface."},
+    {"surface":"Conversation · 390×844 · dark","files":["web/src/screens/books/shell.tsx","web/src/screens/session-list.tsx","web/src/screens/composer.tsx","web/src/screens/model-picker.tsx","web/src/screens/system-bar.tsx"],"before":"baseline-chat-390-dark.png","after":"after-chat-390-dark.png","note":"Phone conversation and touch controls in dark scheme."},
+    {"surface":"Conversation · 390×844 · light","files":["web/src/screens/books/shell.tsx","web/src/screens/session-list.tsx","web/src/screens/composer.tsx","web/src/screens/model-picker.tsx"],"before":"baseline-chat-390-light.png","after":"after-chat-390-light.png","note":"Phone conversation and touch controls in light scheme."},
+    {"surface":"Joined Keel brand silhouette","files":["web/assets/brand/keel-app-1024.png","web/assets/brand/keel-app-16.png","web/assets/brand/keel-app-24.png","web/assets/brand/keel-app-32.png","web/assets/brand/keel-app-512.png","web/assets/brand/keel-app.svg","web/assets/brand/keel-dark-16.png","web/assets/brand/keel-dark-24.png","web/assets/brand/keel-dark-32.png","web/assets/brand/keel-dark.svg","web/assets/brand/keel-light-16.png","web/assets/brand/keel-light-24.png","web/assets/brand/keel-light-32.png","web/assets/brand/keel-light.svg","web/assets/brand/keel-mono.svg","web/assets/tray-star.svg","web/icon.png"],"before":"baseline-welcome-1280-dark.png","after":"after-welcome-1280-dark.png","note":"The shared silhouette is visible in the shell/welcome. Generator self-tests validate source geometry and raster integrity; native app/tray host rendering is explicitly not claimed."}
+  ]
+}
