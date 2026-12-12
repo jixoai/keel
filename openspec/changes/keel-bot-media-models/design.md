@@ -372,8 +372,8 @@ blobRef = "sha256:" + 64 hex        (prefix/hex 大小写不敏感，规范化�
 ```
 
 - accessgate 在 matrix 里声明为 session 资源上的 `session.read`（GET 与 HEAD 各一条；
-  `HEAD` 由 net/http 的 GET pattern 服务，但 gate 按方法匹配，必须显式声明，否则 HEAD
-  会默认拒绝）。租户级 `media.read` 不授权该路由。
+  harnessapi mux 也显式注册两个方法，满足 matrix↔mux 的双向 drift 检查；gate 按方法
+  匹配，漏掉 HEAD 会默认拒绝）。租户级 `media.read` 不授权该路由。
 - handler 先做 `requireSession`（tenant + session 归属），再做 blob 引用/元数据校验；
   错误 session、跨租户与未知 ref 都回答同一个 404，未授权回答 403，避免存在性泄露。
 - 归属记录是 layerfs 的保留引用（`Store.Refs` 含 `Session`）：媒体工具 `Put` 与文件
@@ -413,7 +413,8 @@ layerfs 只存字节与 `(session, seq)` 引用，没有 MIME。读回要求
 - ServeContent 处理单段 `bytes=start-end`、`bytes=start-`、`bytes=-suffix`：
   206 + `Content-Range: bytes start-end/size`；`end` 超过 EOF 截断；起点 ≥ size 的
   越界范围 416 + `Content-Range: bytes */size`；语法非法/反向范围同样 416（不保证
-  携带 unsatisfied-range 形式）。HEAD 由同一个 GET pattern 服务，只回头不回体。
+  携带 unsatisfied-range 形式）。HEAD 在 mux 显式注册，与 GET 共用同一个 handler，
+  只回头不回体。
 - ServeContent 用 `io.CopyN` 从文件流式写响应（固定大小缓冲），不 `ReadAll`、不
   按文件大小分配；32 MiB fixture 的回归断言读回路径累计分配远小于 32 MiB（实测约
   50 KB）。
