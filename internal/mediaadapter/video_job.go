@@ -707,7 +707,10 @@ func (p *OpenAIVideoProvider) jobFailure(job openAIVideoJob, status string, kind
 		// The provider controls both fields. An upstream may echo a credential
 		// in either; sanitize both and bound them before they reach a log, an
 		// event or the model context.
-		code := sanitize(job.Error.Code, p.wire.apiKey)
+		code := ""
+		if strings.TrimSpace(job.Error.Code) != "" {
+			code = sanitize(job.Error.Code, p.wire.apiKey)
+		}
 		detail := sanitize(job.Error.Message, p.wire.apiKey)
 		switch {
 		case code != "" && detail != "":
