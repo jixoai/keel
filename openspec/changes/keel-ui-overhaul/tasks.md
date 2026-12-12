@@ -25,9 +25,9 @@
 
 ## Review gates (Phase 1)
 - [x] A — Independent security review: capability gates, authentication boundary, fixture isolation, no secrets. **MERGE** (no P0/P1) on `63925bd4`; the later fix range has no security surface.
-- [ ] B — Independent function/linkage review: navigation → state → UI, no lost drafts, live events, failed actions readable. **NO-MERGE** on `53e9451a`; the width tests, fixed-rail spec/script and TUI icon-only findings are fixed in the current head; re-review pending.
+- [x] B — Independent function/linkage review: navigation → state → UI, no lost drafts, live events, failed actions readable. **MERGE** on `60f97715` after the width-test, fixed-rail contract and TUI icon-only P1s were closed.
 - [x] C — Independent visual/device review: 1280/390, light/dark, five states, touch floors, no overflow. **MERGE** on `53e9451a` after the 390 welcome correction; P2s tracked in `NEEDS.md`.
-- [ ] P0/P1 findings cleared; remaining P2 items explicitly tracked. Do not equate local gate success with production acceptance.
+- [x] P0/P1 findings cleared; remaining P2 items explicitly tracked in `NEEDS.md`. Do not equate local gate success with production acceptance; five-state/real-service/native and archive remain open.
 
 ## Full-client roadmap (planned, not Phase 1 completion claims)
 

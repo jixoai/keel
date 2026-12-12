@@ -16,18 +16,21 @@ State: source changes are local to `task/keel-ui-overhaul`. The worktree preview
 - B-axis P1 (width test drift): the kit's session-index default is 296px; the pane policy tests now assert 296 and the 260|296|380 readout. The session list and extension rail keep their splitter behavior.
 - B-axis P1 (fixed rail vs the old pane-resize contract): recorded as a deliberate Phase 1 decision in `design/UI-DIRECTION.md` §5 and the `app-shell` delta; `keel-pane-resize` is marked historical for the left rail, and its evidence runner records a supersession instead of failing on removed grips.
 - B-axis P1 (TUI icon-only composer): the terminal now draws visible `添加附件` and `发送` buttons, with a focused `chat-view.tui.test.tsx` assertion; the web icon controls are unchanged.
-- C-axis re-review returned **MERGE** on `53e9451a`; the B-axis fixes are pending re-review. Five-state completeness, 375/768/1440, native rendering and real-service proof remain open.
+- C-axis re-review returned **MERGE** on `53e9451a`; the B-axis re-review returned **MERGE** on `60f97715` after the P1 fixes. Five-state completeness, 375/768/1440, native rendering and real-service proof remain open.
 
 ## Observed follow-up outside Phase 1
 
 - [ ] At 390px in English Settings, the secondary navigation truncates several labels (including Appearance, Model access, Checkpoints, Capabilities and Shortcuts). Triage this in the Settings follow-up slice; it was observed but intentionally not folded into the workspace-first scope.
+- [ ] A host that flips `composer.guide` off while a run is active can leave the mode/placeholder/hint stale; read `effectiveMode()` in those surfaces (B-axis P2).
+- [ ] `scripts/system-bar-shell-e2e.mjs` still expects the old inline sound settings; update it for the menu-based sound control (B-axis P2).
+- [ ] Keep the report's `UNCOVERED=0` framed as file-level screenshot coverage, not five-state or core-flow functional acceptance (B-axis P2; the PR body states this).
 
 ## Independent review gates
 
 - [x] A — independent security review of capability gates, authentication boundaries, fixture isolation and secret handling. **Result: MERGE** (no P0/P1) on `63925bd4`; the later fix range has no security surface.
-- [ ] B — independent function/linkage review of navigation, session ownership, real-service SSE/update behavior, approvals, failure recovery and draft persistence. **Result: NO-MERGE** on `53e9451a` (width test drift, fixed-rail spec/script, TUI icon-only composer); fixes are in the current head, re-review pending.
+- [x] B — independent function/linkage review of navigation, session ownership, real-service SSE/update behavior, approvals, failure recovery and draft persistence. **Result: MERGE** on `60f97715` after the width-test, fixed-rail contract and TUI icon-only P1s were closed.
 - [x] C — independent visual/device review of 375/390/768/1440 layouts, dark/light, five states, touch bounds and overflow. **Result: MERGE** on `53e9451a` after the 390 welcome correction; P2s remain tracked.
-- [ ] Resolve all P0/P1 findings and record remaining P2 items before calling Phase 1 accepted. Do not archive this OpenSpec change before that point.
+- [x] Resolve all P0/P1 findings and record remaining P2 items before calling Phase 1 accepted. A/B/C are MERGE and P2s are above; Phase 1 acceptance still requires the real-service/native/five-state items below. Do not archive this OpenSpec change before that point.
 
 ## Real environment and host verification
 
