@@ -97,6 +97,10 @@ import { PluginSidebarSlot } from "../plugins/slots";
 import { requestDelete } from "./delete-dialog";
 import { isMobile } from "./books/common";
 
+/** The kit draws the field's 1px border inside the control, so the outer
+ * height needs 2px over the 44px touch floor for the editable box itself. */
+const MOBILE_SEARCH_FIELD_HEIGHT = (touchHeightProp(true) ?? 44) + 2;
+
 const query = signal("");
 const refreshing = signal(false);
 /** The list's source filter: every visible session, only mine, or the ones
@@ -531,7 +535,7 @@ export function SessionList(props: { onSelect: (id: string) => void; activeId: s
       {/* L1 · the search: the kit's Input, nothing drawn around it. */}
       <View style={{ paddingHorizontal: space.md, paddingVertical: space.md }}>
         <Input
-          height={touchHeightProp(isMobile())}
+          height={isMobile() ? MOBILE_SEARCH_FIELD_HEIGHT : undefined}
           value={query()}
           onChange={(value) => query.set(value)}
           placeholder={searchAvailable() ? "搜索会话或消息" : "搜索会话"}

@@ -4,9 +4,16 @@ State: source changes are local to `task/keel-ui-overhaul`. The worktree preview
 
 ## Before PR evidence is finalized
 
-- [x] After source commit `39f411545c65502831dbbb50a0dce3c9bbb46c55`, the maintainer recaptured all eight `after-{welcome,chat}-{1280,390}-{dark,light}.png` frames with the exact 2× CDP pipeline. 1280 frames are 2560×1800; 390 frames are 780×1688; all eight SHA-256 values differ. Original `before/` frames were left unchanged.
+- [x] After source commit `39f411545c65502831dbbb50a0dce3c9bbb46c55`, the maintainer recaptured all eight `after-{welcome,chat}-{1280,390}-{dark,light}.png` frames with the exact 2× CDP pipeline. 1280 frames are 2560×1800; 390 frames are 780×1688; all eight SHA-256 values differ. Original `before/` frames were left unchanged; the later C-axis correction below replaces only the 390 welcome pair.
 - [x] Generated the step-by-step HTML report from that frozen source commit: `.agents/reports/keel/keel-ui-overhaul/report.html` (ignored local artifact), 8 steps, 29/29 local evidence checks, 16 timeline screenshots, 42 changed-file rows, `UNCOVERED=0`. The interaction frames are local-fixture 1× evidence; they supplement but do not replace the final 2× comparison frames. This report does not assert independent or production acceptance.
 - [ ] Publish the report through the approved public reporting path only after the maintainer is authorized to open the PR; no public host, PR, push, deployment, or production change was performed here.
+
+## Review corrections (2026-12-12)
+
+- C-axis P1 (the 390 welcome pair showed the session list): replaced the four 390 welcome frames (`baseline-welcome-390-{dark,light}.png`, `after-welcome-390-{dark,light}.png`) and their `evidence/report/` copies with true empty-conversation states, captured after opening `session-row-demo-empty` at 390×844. They remain 2× (780×1688) and the report references the same filenames.
+- C-axis P2 (search below the 44px floor): the 390 search's editable box measured 356×42 inside a 374×44 shell. `session-list.tsx` now requests 46px so the field itself is 44px; the rebuilt bundle measured 356×44 inside 374×46, and the step-1 1× screenshot was recaptured.
+- C-axis P2 (mislabeled Settings step): `step-settings-models-390-dark-english.png` showed the light scheme; it is now `step-settings-models-390-english.png` with no theme claim. The clipped English Settings labels remain an open follow-up.
+- C-axis re-review is pending; B-axis remains pending. Five-state completeness, 375/768/1440, native rendering and real-service proof remain open.
 
 ## Observed follow-up outside Phase 1
 

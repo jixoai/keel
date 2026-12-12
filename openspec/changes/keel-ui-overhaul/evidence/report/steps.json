@@ -30,7 +30,7 @@
       "title": "390px English Settings secondary navigation truncates longer labels",
       "detail": "Appearance, Model access, Checkpoints, Capabilities and Shortcuts are ellipsized in the English 390px Settings view. This pre-existing Settings surface is outside the workspace-first slice; it is recorded for a follow-up and is not claimed fixed.",
       "evidence": [
-        "step-settings-models-390-dark-english.png",
+        "step-settings-models-390-english.png",
         "NEEDS.md"
       ]
     }
@@ -103,7 +103,7 @@
       "action": "Use the labeled Settings destination from the 390px bottom bar.",
       "expect": "Settings opens without replacing the active workspace session; longer secondary labels remain readable.",
       "result": "PASS with P2 follow-up recorded",
-      "shots": ["step-settings-390-dark.png", "step-settings-models-390-dark-english.png"],
+      "shots": ["step-settings-390-dark.png", "step-settings-models-390-english.png"],
       "checks": [
         {"name": "Settings route reachable", "expected": "Settings content opens from the labeled bottom navigation", "actual": "Model access Settings content is rendered", "ok": true},
         {"name": "Mobile settings structure", "expected": "A usable single-column Settings view appears", "actual": "Settings content remains in one column and the back action is visible", "ok": true},
