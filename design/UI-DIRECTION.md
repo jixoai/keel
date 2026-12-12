@@ -1,0 +1,168 @@
+# Keel · Quiet Workshop
+
+Design direction for issue #228 · 2026-12-12 · Phase 1
+
+## Product promise
+
+**A composed place to think, delegate and finish work.** Keel should feel capable before it feels technical. The reader always understands where they are, what is happening, and the next useful action. High-end means restraint, legibility and continuity—not oversized decoration.
+
+Owner's creative brief is authoritative: independent design, no OpenDesign, no obligation to reproduce the previous DESIGN.md. This direction respects the existing shadcn-derived NSH kit and realtime engine rather than inventing a second product underneath them.
+
+## 1. Visual language
+
+### Palette: graphite, paper, jade
+
+- **Graphite** is slightly warm, not absolute black. Navigation is the quietest/darkest plane; the conversation is a clear, open working surface. Cards rise through a small luminance step, not black drop shadows.
+- **Paper** is a soft off-white, with pale mineral navigation and true dark ink. Light mode is a deliberately composed palette, never an inverted screenshot.
+- **Jade** is the sole identity accent: a soft, desaturated green in dark mode and a deep botanical green on paper. Use it for the primary action, current navigation and keyboard focus—not every icon or line.
+- Status hues remain semantic: amber needs attention, red means a failed/destructive action, green confirms a completed action, blue means information. A status always has words or an icon as well as color.
+- All colors live in `web/theme.json`; the typed kit surface is the only consumer API. No inline color literals in screens.
+
+### Typography
+
+- Local system sans: SF/Segoe UI/PingFang; no network font dependency, no synthetic display typeface. Mono only for shortcuts, IDs, timings and technical details.
+- 14px working text, 12px supporting metadata, 16px prominent row/toolbar text, 20px section headings, 28–32px welcome headline. The 12px metadata floor is real ink, not decorative microtype.
+- Weight does the work: 400 supporting prose, 500 interactive labels, 600 titles. Avoid all-caps CJK and wide letter spacing in everyday navigation.
+- Conversation prose stays within a readable measure. Long code and tool output scroll within their surface, never widen the page.
+
+### Rhythm, density and shape
+
+- Keep the existing 4px spacing vocabulary, with 8/12px control rhythm, 16px panel gutters, 24/32px section rhythm and 40px welcome breathing room.
+- Use compact persistent chrome and generous content space. Do not confuse premium with empty: session rows remain scannable two-line rows and every content panel earns its width.
+- Controls use soft 8px corners; panels 12px; the composer 16px. Pills mean a compact status, never an entire layout.
+- Dividers establish information groups. Avoid a rectangle around every item and nested cards inside cards.
+- A focus ring is a sharp, visible semantic outline. Hover is a small surface change; selected is distinguishable without hovering.
+
+### Motion
+
+- Daily navigation and keyboard actions are immediate. No entrance choreography when switching sessions.
+- Pointer feedback uses the kit's existing subtle press scale and 120–160ms color/opacity transitions.
+- Occasional dialogs/toasts use 180–220ms ease-out. No bounce, scrolling marquee or perpetual decorative motion.
+- Reduced-motion preferences are inherited from the kit. Streaming text remains data, not an animation effect.
+
+## 2. Brand mark — a structure, not an initial
+
+Keel is the load-bearing spine that lets independent Agent work become one trustworthy deliverable. Three concepts were considered from that product meaning:
+
+| Concept | Geometric construction / metaphor | Why Keel |
+| --- | --- | --- |
+| **Joined Keel · selected** | Two upright ribs descend into one joined lower hull; a continuous central spine carries the joint | Independent work stays composable, a single durable spine carries the result. Neither a letter K nor a generic sparkle/robot face |
+| Dock joint | Two open brackets slide into a central negative-space socket | Expresses plug-in composition and a stable runtime, but reads too much like generic developer tooling at 16px |
+| Delivery bed | Three small modules sit on one broad foundation line | Expresses safe delivery and orchestration, but the tiny modules lose identity in a tray and resemble a dashboard chart |
+
+**Selected geometry.** A 32-unit square; the center spine runs from (16,4) to (16,28); ribs run from (6,7) through (6,15), (16,23), (26,15) to (26,7). A single 3-unit rounded stroke makes the joint visible without a decorative border. The form has no letterform, star, face or implied “AI magic.” Source geometry and asset derivation live in `scripts/keel-brand.mjs`; palette values are read from `web/theme.json` rather than duplicated.
+
+- **16px**: three strong vertical starts, two clean diagonals and one centered keel; no text or fine inset. Tray is a transparent black-alpha template. Small-size exports are checked visually at 1× and 2×.
+- **24 / 32px**: same silhouette and open counters, suitable for header and favicon. Header marks use theme-specific monochrome jade/green exports; UI icons remain lucide.
+- **512 / 1024px**: jade field, graphite structural mark, platform-appropriate corner/clear-space treatment. No bevel, gradient or black drop shadow.
+- **Dark / light**: the transparent mark is jade on graphite and botanical green on paper. The colored app tile is a stable brand asset, not a second application theme. A black/white silhouette is valid for template and print use.
+- **Destinations**: `web/icon.png` (NSH app source), `cmd/keel/assets/icon.png` (Go/native release asset), PNG favicon 16/32 plus ICO, apple-touch PNG, native ICNS/ICO, header SVGs and the native tray SVG. Generated sizes and checksums are recorded by the generator; native packaging uses the NSH `icon` setting and existing release copy path.
+
+## 3. Information architecture
+
+```text
+System bar     Keel / current place       [command] [notifications] [appearance]
+              plugin contributions use real, bounded slots
+
+Desktop        Work rail   Session index                  Working surface
+               Workspace   New conversation                Title + model + details
+               Board       Search                         
+               Bots        All / Mine / Shared              Transcript / welcome
+               Teams       Recent sessions                 
+               Settings                                  Composer + next action
+
+Phone          System bar
+               Session index OR one conversation + Back
+               Labelled daily tabs + settings
+```
+
+### Navigation decisions
+
+1. Replace numbered chapters with a **compact, labelled working rail**. Icons and text stay together; remembering that “03” means employees is not a user task. The rail is stable, not another resizable content pane.
+2. The session index owns creation, search and the existing all/mine/shared views. New conversation is the one clear action. Refresh is recovery, not an everyday task; the normal list is event-driven.
+3. The conversation owns its title, model and current state. Details are opt-in. Avoid redundant state pills and truncation battles, especially on 390px.
+4. Keep deep links, browser history and capability gates. No dead destinations or role-name checks. Settings/plugins/auth retain their current routing in Phase 1.
+5. The phone is a deliberate single-column product. Tabs are labelled, touch targets are ≥44px, and conversation Back preserves the open session. Shared shell actions must not consume the whole header.
+6. Existing `keel-work-ia` (Bots/Projects/Sessions, pins and devices) is a separate approved domain change. This slice does not counterfeit those entities. Its structure can fit this visual language later without changing the engine.
+
+## 3. Workspace experience
+
+### First use / empty
+
+The welcome is useful, not a marketing screen. One calm headline and a short explanation lead into 2–3 grounded starting points such as organizing a plan, checking a project or drafting a document. Suggestions **prefill** the composer; they never send on behalf of the reader. A visible composer means the next action is obvious.
+
+### Existing conversation
+
+Give the transcript more space by reducing chrome, not by shrinking type. User input and assistant work have different visual weight. Tools/approvals remain actionable and honest. Connection loss preserves history and draft, says what is retrying, and never claims the work completed.
+
+### Composer
+
+A softly elevated writing surface with a visible boundary, comfortable text inset and one unambiguous send action. Keep attachments available. Queue/guide are advanced delivery choices that matter **during a run**; do not make an idle reader learn the execution protocol to write their first message. Running/stopping/error states remain explicit and preserve current semantics.
+
+### State vocabulary
+
+| State | Reader's question | Treatment / next action |
+| --- | --- | --- |
+| Loading | Is it responding? | Bounded skeleton in the actual content region; no fake conversation |
+| Empty | What can I do here? | Clear title, one explanation, useful safe action; search-empty offers clear search |
+| Error | Is my work safe? | Plain-language reason near the failed action, preserve draft/history, retry only where meaningful |
+| Permission / read-only | Why can I not act? | Explicit read-only/permission wording; hide unavailable destinations through capabilities; do not invite impossible writes |
+| Success | What changed / what next? | Actual persisted/streamed result, current selection, one next useful action; no fake “all systems operational” metrics |
+
+## 4. Component strategy and architecture
+
+- Use `web/src/ui/kit` as the sole screen component import. Its documented shadcn official-source ports, NSH native interaction primitives and monochrome lucide paths remain the component foundation.
+- Compose official Button, Input, Tabs, Empty, Skeleton, Badge, DropdownMenu, Dialog, Tooltip and layout blocks. No new hand-drawn button/menu/dialog or custom state engine.
+- Theme is shared. Layout role constants live in kit tokens/layout, not screen magic numbers. Screens own content and interaction orchestration; stores own data and truth.
+- Preserve the frozen chat-surface contract, the embedding boundary and SSE replay/deduplication. No API/schema migration is needed for Phase 1. Future backend changes are allowed, but must be explicit, minimal and tested.
+- NSH components execute once; reactive reads stay inside JSX getters / If. Never capture live route, theme or session state into a body-level constant.
+- TUI uses the same TSX. Every icon-only action has readable terminal wording. Do not equate browser emulation or TUI stubs with native-device acceptance.
+
+## 5. Full-client delivery sequence
+
+| Slice | Priority | Scope and design outcome |
+| --- | --- | --- |
+| 1 · Foundation / this phase | P0 | Dark/light tokens, compact shell/navigation, quieter system bar, session index, welcome and composer, responsive 1280/390, TUI regression |
+| 2 · Working conversation | P0 | Message/tool hierarchy, approvals, model picker, status pane, long-history reading, keyboard/reduced motion and TUI transcript |
+| 3 · Board | P0 | Queue → task → reply/action → live result, ownership/needs hierarchy, sync/automation, all five states |
+| 4 · Setup and trust | P0 | Auth/bootstrap/change-password, providers/secrets/storage/update; no dead-end first run, legible mobile forms |
+| 5 · Extensions and people | P1 | Plugins, employees/teams/identity/records; coherent dense tables and real plugin availability, no default raw JSON wall |
+| 6 · Cross-host finish | P0 | Native system chrome, physical touch/keyboard verification, full TUI shards, light-mode audit, release-build evidence |
+
+Each slice gets its own acceptance surface and evidence. This document is a direction and roadmap, not a claim that the entire client is redesigned.
+
+## 6. Owner semantics and defect backlog
+
+### #195: future work navigation, not decorative tabs
+
+The approved model is **Work → Bots | Projects | Sessions**, three projections of the same Session set. It replaces the existing all/mine/shared filter when the domain slice ships; shared sessions appear only in Sessions. Phase 1 retains the real existing source views until those contracts exist—no fake Project or Pin endpoint.
+
+- Bots order uses the most recent Owner-authored message received by that Bot; Bot replies cannot jump the index. Projects show the Bot's newest **created** session within that project, not its most recently updated one.
+- Project↔Bot is explicit membership, including members without sessions. Project↔Session is many-to-many; Session↔Bot remains one-to-one. The session summary must eventually carry Bot identity and Project chips rather than an N-request UI join.
+- Pins are account-scoped, draggable and keyboard-sortable with versioned conflict handling. The Pin region appears in all views; pinning in Sessions moves the entry out of the ordinary list, while Bots/Projects retain their entries. Shared-element motion is a progressive enhancement, not a correctness dependency.
+- Project Logo is a reusable composite control (text/emoji, wrapping, font size, background pattern and adjustable gradient colors), not fixed templates. This specific user-authored identity exception is not a license for decorative UI gradients.
+- Device is the credential boundary and itself a root Sandbox. A Sandbox belongs to exactly one Device and contains no credentials; parent addresses form an acyclic chain to that root. Project, Bot, Session and Sandbox are orthogonal; their association/grant tables must stay independent. Session selects which authorized Sandboxes Bash can use. Validate this model CLI-first before drawing a management surface.
+- Project→Board means channel path/prefix mapping, never `boards.project_id`. Per-Bot/team grants and real SSH/device import remain explicit follow-up work.
+- The compact rail and session index are stable slots; the future projection selector replaces the source-filter region without changing the conversation/embedding layout or realtime owner.
+
+### #94 / #178 / #103: acceptance backlog
+
+| Defect / principle | Owning slice and concrete check |
+| --- | --- |
+| Employee/team header-data column misalignment; permanently empty activity column | 5: common measured table layout; do not render a fabricated activity fact |
+| Model settings 390 clipped fact rows; tiny/low-contrast credential labels | 4: wrap facts, ≥12px supporting text, field-specific contrast and 390 screenshot |
+| Board sync retry outside 390; nine queue tabs overflowing; channel management missing | 3: bounded adaptive controls, visible channel switch/manage, actions→write→event→UI |
+| Transcript paints through header; failure duplicated in bubble/banner; tool JSON wall | 2: opaque header/clip boundary, one readable failure reason, structured tool summary with details disclosure |
+| Version/build misinformation and full-width build badge | 4: injected release facts only, bounded badge, explicit unknown |
+| Plugin empty placeholders with only permission warnings; multilingual copy | 5: actual capability-aware five states and locale-backed copy |
+| 28px composer / Board touch targets | 1 composer, 3 Board: measured ≥44px touch bounds, not icon-size assertions |
+| Normal queue refresh controls | 1 removes session refresh from everyday chrome; 3 removes Board refresh in favor of SSE recovery |
+| Native logout | 4/6: preserve native local-admin boundary; no web-only logout control in native shell |
+| Self-explanation, progressive disclosure, spatial continuity, keyboard-first, optimistic truth, undo, five states, context, intent | All slices: verify a useful next action, retain context/draft, never animate a keyboard user into waiting; destructive behavior stays explicit until an undo contract exists |
+
+## 7. Acceptance and known boundaries
+
+- First capture before, then implement, then inspect after. 1280×900 and 390×844, 2× raster, actual theme switch, fonts settled. Every changed production UI file maps to before/after evidence; five states are driven in the real component tree, not painted into report images.
+- Script-generated HTML report + coverage; `nsh check`, relevant TUI files, kit self-tests/web lints and strict OpenSpec validation.
+- NSH 0.9.0's known web-test/`nsh run --target web` wasm issue uses the release `nsh package --target web` preview path; it is not silently “fixed” in application code.
+- Local fixture evidence demonstrates interaction/layout, not production backend acceptance. Real service, native hardware, public report hosting, CI shards and deployment remain explicit maintainer handoff needs.

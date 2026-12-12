@@ -1,0 +1,42 @@
+# Tasks — issue #228 / Phase 1
+
+## 1. Direction and baseline (P0 / slice 1)
+- [x] 1.1 Read client architecture, official-kit provenance, active specs and issue #228; freeze Phase 1 scope.
+- [x] 1.2 Publish visual language, navigation, component strategy and the full-client slice roadmap in `design/UI-DIRECTION.md`; include #195 Owner semantics and #94/#178/#103 defect/acceptance mapping.
+- [x] 1.3 Capture and inspect the actual baseline at 1280/390 before changing production UI code (1280 provided Chrome baseline; 390 true-viewport in-app browser; precise 2× CDP pairs supplemented by maintainer before package overwrite).
+
+## 2. First vertical slice (P0 / slice 1)
+- [ ] 2.1 Replace semantic theme palettes application-wide (board/settings/plugins/auth/TUI/five states inherit the same source); define restrained surfaces, typography, spacing and interaction hierarchy.
+- [ ] 2.1a Design 3 product-semantic brand concepts, select 1, ship reproducible SVG/geometry + 16/24/32/512/1024 renders, header, favicon, native app and monochrome tray assets; inspect small/large on light/dark.
+- [ ] 2.2 Simplify desktop/mobile navigation and shared system chrome while preserving route, host and capability behavior.
+- [ ] 2.3 Upgrade the session list and workspace header, keeping realtime updates and making session creation discoverable.
+- [ ] 2.4 Upgrade the welcome, reading column and composer; preserve stream, draft, queue, guide, stop, approval and scroll behavior.
+- [ ] 2.5 Verify loading/empty/error/permission/success, 44px touch targets and 1280/390 layouts; verify light/dark.
+
+## 3. Evidence and engineering gates (P0 / slice 1)
+- [ ] 3.1 Add focused TUI tests for responsive navigation, welcome prefills and state guidance.
+- [ ] 3.2 Run `cd web && nsh check` and relevant `nsh test --target tui <file>`; retain exact results.
+- [ ] 3.3 Run every executable `scripts/kit-*.mjs --self-test` and `--web web`; do not run the generated vocabulary as a CLI.
+- [ ] 3.4 Run `pnpm exec openspec validate keel-ui-overhaul --strict`.
+- [ ] 3.5 Capture after and each interaction step, inspect screenshots, fix visual defects and generate the HTML report with UI-file `UNCOVERED=0`.
+- [ ] 3.6 Record external gaps in root `NEEDS.md`, create focused local commits with the required attribution, and hand off without push/PR/deploy.
+- [ ] 3.7 Archive this Phase 1 change only after acceptance and independent review; later slices use their own changes.
+
+## Review gates (Phase 1)
+- [ ] A — Independent security review: capability gates, authentication boundary, fixture isolation, no secrets. Evidence/result returned by reviewer.
+- [ ] B — Independent function/linkage review: navigation → state → UI, no lost drafts, live events, failed actions readable. Evidence/result returned by reviewer.
+- [ ] C — Independent visual/device review: 1280/390, light/dark, five states, touch floors, no overflow. Evidence/result returned by reviewer.
+- [ ] P0/P1 findings cleared; remaining P2 items explicitly tracked. Do not equate local gate success with production acceptance.
+
+## Full-client roadmap (planned, not Phase 1 completion claims)
+
+| Priority | Slice | Surfaces | Acceptance focus |
+| --- | --- | --- | --- |
+| P0 | 1 · Quiet Workshop foundation | theme, app shell/navigation, system bar, workspace/session/chat welcome/composer; TUI regression | First runnable 1280/390 vertical slice, dark/light, five states, no protocol regressions |
+| P0 | 2 · Working conversation | message/tool/approval hierarchy, model picker, status pane, keyboard and long-history navigation; TUI transcript | Streaming + detached scroll + approvals + stop + failure recovery, full reading density and accessibility |
+| P0 | 3 · Board | queue, task/thread, need/action sheets, sync, automation | Clear task ownership/next action, complete write→SSE→UI loop, all five states; independent of #197 |
+| P0 | 4 · Setup and trust | auth/bootstrap/password change, settings/models/secrets/storage/update | First successful session, field-level errors, permissions, destructive confirmation, 390 forms |
+| P1 | 5 · Extensions and people | plugins, bots, teams, identity/records, plugin slots | Coherent navigation, installation/availability truth, dense lists, no raw JSON as default UI |
+| P0 | 6 · Cross-host finish | system bar polish, web/native/TUI parity, empty/error vocabulary, light scheme audit, keyboard/reduced motion | Real native/touch hardware, full TUI shards, leak/overflow and regression evidence, release build |
+
+Sequencing is delivery-driven, not a reduction in Owner scope. API/schema changes are permitted whenever a later slice cannot deliver a coherent experience on the current contract; each must include migration and tests. Existing `keel-work-ia` plans remain separate and must not be silently half-implemented here.
