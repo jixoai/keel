@@ -1,9 +1,10 @@
 package boardintegration
 
-// Issue #203: the channel management owner view and the last-owner guard
-// resolve the same effective owner set the authorizer uses: account, group and
-// team-bot owner subjects, inherited from parents, with disabled accounts
-// non-effective.
+// Issue #231: the channel management owner view and the last-owner guard are
+// direct-only: owner rows on the exact channel path, account/group/team-bot
+// subjects, disabled accounts non-effective. The authorizer's read/write
+// inheritance is unchanged, so an ancestor owner still reads and writes a
+// child but is not listed as its owner and cannot satisfy the child's guard.
 
 import (
 	"context"
@@ -102,52 +103,78 @@ func TestChannelAdminOwnerInheritance(t *testing.T) {
 	env.ensureChannel(t, server, "frontdesk/night")
 	env.waitChannelOwner(t, "frontdesk", env.alice)
 	env.waitChannelOwner(t, "frontdesk/night", env.alice)
-	// The creator's direct grant would hide inheritance; drop it so the child
-	// is owned only through frontdesk.
+	// Drop the child's direct grant so only the ancestor owner relation remains.
 	dropDirectOwner(t, env, env.tenant, "frontdesk/night", env.alice.record.ID.String())
 
-	owners := manageOwners(t, env, server, "alice", "frontdesk/night")
-	if len(owners) != 1 {
-		t.Fatalf("child owners = %+v, want one inherited owner", owners)
-	}
-	if owners[0].AccountID != env.alice.record.ID.String() || owners[0].InheritedFrom != "frontdesk" {
-		t.Fatalf("child owner = %+v, want alice inherited from frontdesk", owners[0])
-	}
-	if owners[0].CanRemove {
-		t.Fatalf("inherited owner is removable: %+v", owners[0])
+	// (a) An ancestor owner is not an owner of the child.
+	if owners := manageOwners(t, env, server, "alice", "frontdesk/night"); len(owners) != 0 {
+		t.Fatalf("child owners = %+v, want none: owner relations are direct-only", owners)
 	}
 	// The parent row is a direct grant and must not claim inheritance; it is
-	// the parent's sole owner, so the guard keeps it.
+	// the parent's sole direct owner, so the guard keeps it.
 	parent := manageOwners(t, env, server, "alice", "frontdesk")
-	if len(parent) != 1 || parent[0].InheritedFrom != "" || parent[0].CanRemove {
+	if len(parent) != 1 || parent[0].AccountID != env.alice.record.ID.String() ||
+		parent[0].InheritedFrom != "" || parent[0].CanRemove {
 		t.Fatalf("parent owners = %+v, want one guarded direct owner", parent)
 	}
 
-	// A direct child owner is added next to the inherited one.
+	// (d) The ancestor owner still authorizes read/write on the child.
+	if resp := env.do(t, server, http.MethodPost, "/v1/board/messages", "alice", map[string]any{
+		"channel": "frontdesk/night", "text": "ancestor owner can write",
+	}); resp.status != http.StatusCreated {
+		t.Fatalf("ancestor owner write on child = %d %s", resp.status, resp.body)
+	}
+	if resp := env.do(t, server, http.MethodGet, "/v1/board/messages?channel=frontdesk/night", "alice", nil); resp.status != http.StatusOK {
+		t.Fatalf("ancestor owner read on child = %d %s", resp.status, resp.body)
+	}
+
+	// A direct child owner is added next to the ancestor owner.
 	resp := env.do(t, server, http.MethodPost, "/v1/board/channels/manage/owners", "alice", map[string]any{
 		"path": "frontdesk/night", "accountId": env.carol.record.ID.String(), "action": "add",
 	})
 	if resp.status != http.StatusOK {
 		t.Fatalf("add direct child owner = %d %s", resp.status, resp.body)
 	}
-	owners = manageOwners(t, env, server, "alice", "frontdesk/night")
-	if len(owners) != 2 {
-		t.Fatalf("child owners after add = %+v, want inherited + direct", owners)
+	owners := manageOwners(t, env, server, "alice", "frontdesk/night")
+	if len(owners) != 1 {
+		t.Fatalf("child owners after add = %+v, want direct carol only", owners)
 	}
-	if got := ownerByAccount(t, owners, env.carol.record.ID.String()); got.InheritedFrom != "" || !got.CanRemove {
-		t.Fatalf("direct owner flagged wrong: %+v", got)
-	}
-	if got := ownerByAccount(t, owners, env.alice.record.ID.String()); got.InheritedFrom != "frontdesk" || got.CanRemove {
-		t.Fatalf("inherited owner flagged wrong: %+v", got)
+	if got := ownerByAccount(t, owners, env.carol.record.ID.String()); got.InheritedFrom != "" || got.CanRemove {
+		t.Fatalf("sole direct owner flagged wrong: %+v", got)
 	}
 
-	// Removing the last direct owner is allowed because the inherited owner
-	// still authorizes the child.
+	// (c) Removing the only direct owner is refused even though an ancestor
+	// owner exists; the ancestor owner cannot satisfy the direct-owner guard.
+	resp = env.do(t, server, http.MethodPost, "/v1/board/channels/manage/owners", "alice", map[string]any{
+		"path": "frontdesk/night", "accountId": env.carol.record.ID.String(), "action": "remove",
+	})
+	if resp.status != http.StatusBadRequest || !strings.Contains(string(resp.body), "last_owner") {
+		t.Fatalf("remove sole direct owner with ancestor owner = %d %s, want 400 last_owner", resp.status, resp.body)
+	}
+	if has, err := env.st.HasResourceRelation(context.Background(), env.tenant, BoardChannelResourceType,
+		"frontdesk/night", keelstore.RelationOwner, keelstore.RelationSubjectAccount, env.carol.record.ID.String()); err != nil || !has {
+		t.Fatalf("direct owner relation after refused remove = %v/%v", has, err)
+	}
+
+	// (b) A direct owner is removable once another direct owner remains.
+	resp = env.do(t, server, http.MethodPost, "/v1/board/channels/manage/owners", "alice", map[string]any{
+		"path": "frontdesk/night", "accountId": env.bob.record.ID.String(), "action": "add",
+	})
+	if resp.status != http.StatusOK {
+		t.Fatalf("add second direct child owner = %d %s", resp.status, resp.body)
+	}
+	owners = manageOwners(t, env, server, "alice", "frontdesk/night")
+	if len(owners) != 2 {
+		t.Fatalf("child owners with two direct owners = %+v, want carol + bob", owners)
+	}
+	if got := ownerByAccount(t, owners, env.carol.record.ID.String()); !got.CanRemove {
+		t.Fatalf("direct owner beside another direct owner is not removable: %+v", got)
+	}
 	resp = env.do(t, server, http.MethodPost, "/v1/board/channels/manage/owners", "alice", map[string]any{
 		"path": "frontdesk/night", "accountId": env.carol.record.ID.String(), "action": "remove",
 	})
 	if resp.status != http.StatusOK {
-		t.Fatalf("remove direct child owner with inherited owner remaining = %d %s", resp.status, resp.body)
+		t.Fatalf("remove direct child owner beside another direct owner = %d %s", resp.status, resp.body)
 	}
 	var removed struct {
 		Channel adminChannelRow `json:"channel"`
@@ -161,20 +188,11 @@ func TestChannelAdminOwnerInheritance(t *testing.T) {
 		}
 	}
 	owners = manageOwners(t, env, server, "alice", "frontdesk/night")
-	if len(owners) != 1 || owners[0].AccountID != env.alice.record.ID.String() || owners[0].InheritedFrom != "frontdesk" {
-		t.Fatalf("child owners after remove = %+v, want the inherited alice only", owners)
+	if len(owners) != 1 || owners[0].AccountID != env.bob.record.ID.String() || owners[0].InheritedFrom != "" {
+		t.Fatalf("child owners after remove = %+v, want direct bob only", owners)
 	}
-
-	// The sole effective owner is still protected, even though it is inherited.
-	resp = env.do(t, server, http.MethodPost, "/v1/board/channels/manage/owners", "alice", map[string]any{
-		"path": "frontdesk/night", "accountId": env.alice.record.ID.String(), "action": "remove",
-	})
-	if resp.status != http.StatusBadRequest || !strings.Contains(string(resp.body), "last_owner") {
-		t.Fatalf("remove sole effective owner = %d %s, want 400 last_owner", resp.status, resp.body)
-	}
-	if has, err := env.st.HasResourceRelation(context.Background(), env.tenant, BoardChannelResourceType,
-		"frontdesk", keelstore.RelationOwner, keelstore.RelationSubjectAccount, env.alice.record.ID.String()); err != nil || !has {
-		t.Fatalf("parent owner relation after refused remove = %v/%v", has, err)
+	if owners[0].CanRemove {
+		t.Fatalf("sole remaining direct owner is removable: %+v", owners[0])
 	}
 }
 
@@ -182,7 +200,7 @@ func TestChannelAdminOwnerNestedResolutionAndTenantIsolation(t *testing.T) {
 	env := newTestEnv(t, nil)
 	server := env.server()
 
-	// Tenant A: frontdesk (alice) -> frontdesk/night (carol) -> audit (none).
+	// Tenant A: frontdesk (alice), frontdesk/night (carol), audit (no direct).
 	env.ensureChannel(t, server, "frontdesk")
 	env.ensureChannel(t, server, "frontdesk/night")
 	env.waitChannelOwner(t, "frontdesk", env.alice)
@@ -193,39 +211,52 @@ func TestChannelAdminOwnerNestedResolutionAndTenantIsolation(t *testing.T) {
 	env.waitChannelOwner(t, "frontdesk/night/audit", env.alice)
 	dropDirectOwner(t, env, env.tenant, "frontdesk/night/audit", env.alice.record.ID.String())
 
+	// Ancestor owners (parent carol, grandparent alice) are not owners of the
+	// grandchild, which has no direct owner row.
+	if owners := manageOwners(t, env, server, "alice", "frontdesk/night/audit"); len(owners) != 0 {
+		t.Fatalf("grandchild owners = %+v, want none: owner relations are direct-only", owners)
+	}
+
+	// A direct row is the grandchild's only owner source.
+	env.relation(env.tenant, "frontdesk/night/audit", keelstore.RelationOwner, env.bob.record.ID)
 	owners := manageOwners(t, env, server, "alice", "frontdesk/night/audit")
-	if len(owners) != 2 {
-		t.Fatalf("grandchild owners = %+v, want alice + carol", owners)
+	if len(owners) != 1 || owners[0].AccountID != env.bob.record.ID.String() || owners[0].InheritedFrom != "" {
+		t.Fatalf("grandchild owners with direct bob = %+v, want direct bob only", owners)
 	}
-	if got := ownerByAccount(t, owners, env.alice.record.ID.String()); got.InheritedFrom != "frontdesk" {
-		t.Fatalf("alice inheritedFrom = %q, want frontdesk", got.InheritedFrom)
-	}
-	if got := ownerByAccount(t, owners, env.carol.record.ID.String()); got.InheritedFrom != "frontdesk/night" {
-		t.Fatalf("carol inheritedFrom = %q, want frontdesk/night", got.InheritedFrom)
+	if owners[0].CanRemove {
+		t.Fatalf("sole direct grandchild owner is removable: %+v", owners[0])
 	}
 
-	// Most-specific-wins: a direct viewer at night narrows alice's owner at
-	// frontdesk, so the grandchild no longer inherits her ownership.
-	env.relation(env.tenant, "frontdesk/night", keelstore.RelationViewer, env.alice.record.ID)
-	owners = manageOwners(t, env, server, "alice", "frontdesk/night/audit")
-	if len(owners) != 1 || owners[0].AccountID != env.carol.record.ID.String() || owners[0].InheritedFrom != "frontdesk/night" {
-		t.Fatalf("grandchild owners after narrowing = %+v, want carol inherited from frontdesk/night", owners)
-	}
-
-	// Tenant B uses the same paths. Dave owns other/frontdesk and inherits it
-	// on other/frontdesk/night; neither direction may leak.
+	// Tenant B uses the same paths. Dave's parent owner is not listed on his
+	// child after the direct grant is removed.
 	createChannelAs(t, env, server, "dave", "frontdesk")
 	createChannelAs(t, env, server, "dave", "frontdesk/night")
 	env.waitChannelOwnerIn(t, env.other, "frontdesk", env.dave.record.ID)
 	env.waitChannelOwnerIn(t, env.other, "frontdesk/night", env.dave.record.ID)
 	dropDirectOwner(t, env, env.other, "frontdesk/night", env.dave.record.ID.String())
 	otherOwners := manageOwners(t, env, server, "dave", "frontdesk/night")
-	if len(otherOwners) != 1 || otherOwners[0].AccountID != env.dave.record.ID.String() || otherOwners[0].InheritedFrom != "frontdesk" {
-		t.Fatalf("other tenant child owners = %+v, want dave inherited from frontdesk", otherOwners)
+	if len(otherOwners) != 0 {
+		t.Fatalf("other tenant child owners = %+v, want none", otherOwners)
+	}
+	// Re-add a direct owner in tenant B: it must not appear in tenant A.
+	resp := env.do(t, server, http.MethodPost, "/v1/board/channels/manage/owners", "dave", map[string]any{
+		"path": "frontdesk/night", "accountId": env.dave.record.ID.String(), "action": "add",
+	})
+	if resp.status != http.StatusOK {
+		t.Fatalf("re-add tenant B direct child owner = %d %s", resp.status, resp.body)
+	}
+	otherOwners = manageOwners(t, env, server, "dave", "frontdesk/night")
+	if len(otherOwners) != 1 || otherOwners[0].AccountID != env.dave.record.ID.String() || otherOwners[0].InheritedFrom != "" {
+		t.Fatalf("other tenant child owners = %+v, want direct dave only", otherOwners)
 	}
 	for _, owner := range owners {
 		if owner.AccountID == env.dave.record.ID.String() {
 			t.Fatalf("tenant A grandchild leaked tenant B owner: %+v", owners)
+		}
+	}
+	for _, owner := range manageOwners(t, env, server, "alice", "frontdesk/night") {
+		if owner.AccountID == env.dave.record.ID.String() {
+			t.Fatalf("tenant A child leaked tenant B direct owner: %+v", owner)
 		}
 	}
 	for _, owner := range otherOwners {
@@ -745,10 +776,12 @@ func TestChannelAdminDisabledOwnerIsNotEffective(t *testing.T) {
 	}
 }
 
-// TestChannelAdminDuplicateDirectAndInheritedOwnerRemovable is P2.1: the same
-// account owning the child directly and through its parent must be able to drop
-// the redundant direct grant. The guard evaluates the post-removal set.
-func TestChannelAdminDuplicateDirectAndInheritedOwnerRemovable(t *testing.T) {
+// TestChannelAdminLastDirectOwnerNotRescuedByAncestor pins issue #231: an
+// account may be a direct owner of the child and an owner of the parent, but
+// the ancestor row is not part of the child's owner set. Removing the child's
+// only direct owner must therefore return last_owner, while the parent owner
+// keeps its read/write access through the authorizer.
+func TestChannelAdminLastDirectOwnerNotRescuedByAncestor(t *testing.T) {
 	env := newTestEnv(t, nil)
 	server := env.server()
 
@@ -758,17 +791,28 @@ func TestChannelAdminDuplicateDirectAndInheritedOwnerRemovable(t *testing.T) {
 	env.waitChannelOwner(t, "frontdesk/night", env.alice)
 
 	owners := manageOwners(t, env, server, "alice", "frontdesk/night")
-	if len(owners) != 1 || owners[0].AccountID != env.alice.record.ID.String() || !owners[0].CanRemove {
-		t.Fatalf("duplicate owner view = %+v, want one removable direct alice", owners)
+	if len(owners) != 1 || owners[0].AccountID != env.alice.record.ID.String() ||
+		owners[0].InheritedFrom != "" || owners[0].CanRemove {
+		t.Fatalf("duplicate owner view = %+v, want one guarded direct alice", owners)
 	}
 	resp := env.do(t, server, http.MethodPost, "/v1/board/channels/manage/owners", "alice", map[string]any{
 		"path": "frontdesk/night", "accountId": env.alice.record.ID.String(), "action": "remove",
 	})
-	if resp.status != http.StatusOK {
-		t.Fatalf("remove duplicate direct owner = %d %s", resp.status, resp.body)
+	if resp.status != http.StatusBadRequest || !strings.Contains(string(resp.body), "last_owner") {
+		t.Fatalf("remove only direct owner beside ancestor owner = %d %s, want 400 last_owner", resp.status, resp.body)
 	}
-	owners = manageOwners(t, env, server, "alice", "frontdesk/night")
-	if len(owners) != 1 || owners[0].InheritedFrom != "frontdesk" || owners[0].CanRemove {
-		t.Fatalf("owner after duplicate removal = %+v, want inherited alice", owners)
+	if has, err := env.st.HasResourceRelation(context.Background(), env.tenant, BoardChannelResourceType,
+		"frontdesk/night", keelstore.RelationOwner, keelstore.RelationSubjectAccount, env.alice.record.ID.String()); err != nil || !has {
+		t.Fatalf("child direct owner relation after rollback = %v/%v", has, err)
+	}
+	if has, err := env.st.HasResourceRelation(context.Background(), env.tenant, BoardChannelResourceType,
+		"frontdesk", keelstore.RelationOwner, keelstore.RelationSubjectAccount, env.alice.record.ID.String()); err != nil || !has {
+		t.Fatalf("parent owner relation after refused child removal = %v/%v", has, err)
+	}
+	// The ancestor relation still authorizes the child through the authorizer.
+	if resp := env.do(t, server, http.MethodPost, "/v1/board/messages", "alice", map[string]any{
+		"channel": "frontdesk/night", "text": "still writable through the ancestor owner",
+	}); resp.status != http.StatusCreated {
+		t.Fatalf("ancestor owner write after refused direct removal = %d %s", resp.status, resp.body)
 	}
 }

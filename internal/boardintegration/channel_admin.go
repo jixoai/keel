@@ -78,12 +78,12 @@ type channelOwnerView struct {
 	AccountID   string `json:"accountId,omitempty"`
 	Username    string `json:"username,omitempty"`
 	DisplayName string `json:"displayName,omitempty"`
-	// InheritedFrom names the nearest ancestor path that grants ownership.
-	// It is empty for a direct relation.
+	// InheritedFrom is retained for wire compatibility. Owner relations are
+	// direct-only (issue #231), so it is always empty.
 	InheritedFrom string `json:"inheritedFrom,omitempty"`
 	// CanRemove is the server's guard decision for this row: only a direct
-	// account grant whose removal leaves at least one effective owner is
-	// removable; inherited and group/team-bot rows are always false.
+	// account grant whose removal leaves at least one effective direct owner
+	// is removable; group/team-bot rows are always false.
 	CanRemove bool `json:"canRemove"`
 }
 
@@ -404,15 +404,15 @@ func (c *channelAdmin) updateOwners(w http.ResponseWriter, r *http.Request, tena
 	case "remove":
 		// The guard and the delete are one store transaction: the delete holds a
 		// per-channel advisory lock (PostgreSQL) or the tenant write slot
-		// (SQLite), re-reads the channel + ancestor owner set, and re-evaluates
+		// (SQLite), re-reads the channel's direct owner rows, and re-evaluates
 		// each subject's active state through the same transaction before it
-		// commits. A disable/group-membership/roster change after the pre-read
-		// therefore cannot let the last effective owner disappear. A pre-read
-		// only decides whether the target is a direct or inherited grant. A
-		// direct grant duplicated by an inherited owner is removable; so is a
-		// direct grant beside a group/team-bot owner. A disabled account is not
-		// effective and cannot keep the channel above the guard; a direct
-		// disabled grant is cleanup and is allowed.
+		// commits. Ancestor owner rows are never part of this set (issue #231):
+		// they still authorize read/write, but they cannot keep a channel above
+		// the last-owner guard. A disable/group-membership/roster change after
+		// the pre-read therefore cannot let the last direct owner disappear. A
+		// direct grant beside a direct group/team-bot owner is removable. A
+		// disabled account is not effective and cannot keep the channel above the
+		// guard; a direct disabled grant is cleanup and is allowed.
 		set, err := c.owners.LoadOwnerSet(r.Context(), tenantID.String(), channel.Path)
 		if err != nil {
 			c.fail(w, "read channel owners", err)
@@ -423,15 +423,8 @@ func (c *channelAdmin) updateOwners(w http.ResponseWriter, r *http.Request, tena
 			c.fail(w, "read channel owners", err)
 			return
 		}
-		active := activeOwners(owners)
 		target := findOwner(owners, store.RelationSubjectAccount, accountID.String())
-		if target != nil && !target.Direct && target.Active && len(active) <= 1 {
-			// An inherited-only target cannot be removed on this path; keep the
-			// sole-effective-owner refusal instead of claiming success.
-			writeAdminError(w, http.StatusBadRequest, "last_owner", "a channel must keep at least one owner")
-			return
-		}
-		if target != nil && target.Direct {
+		if target != nil {
 			if hook := c.guardedRemoveHook(); hook != nil {
 				hook()
 			}
@@ -446,16 +439,16 @@ func (c *channelAdmin) updateOwners(w http.ResponseWriter, r *http.Request, tena
 					return true, nil
 				}
 			}
-			// No effective owner remains after the delete. A disabled/missing
-			// target is cleanup, not a last-owner loss; an active target is not.
+			// No effective direct owner remains after the delete. A
+			// disabled/missing target is cleanup, not a last-owner loss; an
+			// active target is not.
 			return targetInactiveInGuard(r.Context(), reader, tenantID, accountID)
 		}
 		var revokeErr error
-		switch {
-		case target != nil && target.Direct:
+		if target != nil {
 			revokeErr = c.owners.RevokeOwnerGuarded(r.Context(), tenantID.String(), channel.Path,
 				accountID, principal.AccountID, set.Ancestors(), keep)
-		default:
+		} else {
 			revokeErr = c.owners.RevokeOwner(r.Context(), tenantID.String(), channel.Path, accountID, principal.AccountID)
 		}
 		if errors.Is(revokeErr, store.ErrRelationGuardRejected) {
