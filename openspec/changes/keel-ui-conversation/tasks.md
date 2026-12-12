@@ -50,9 +50,18 @@ Recorded boundary NEEDS: the unchanged fixture has no cancellation transition; e
 
 ## 5. Integrated visual and behavior evidence
 
-- [x] 5.1 Capture actual after screenshots for the required five states and interactions at 1280×900/390×844 in dark/light; verify screenshots are nonblank, state-specific and pair with the same fixture data as baseline.
-- [x] 5.2 Generate the HTML report with the repository E2E script; include each step's action/expected/assertion/log summary, before/after pairs and a per-file coverage table; enumerate all no-visual-surface exemptions and verify `UNCOVERED=0`.
-- [x] 5.3 Run strict OpenSpec validation, `cd web && nsh check`, focused `nsh test --target tui` and web tests, applicable kit self-tests, responsive geometry/touch-target checks and report generation; record exact commands, exit codes and remaining NEEDS.
+- [ ] 5.1 Re-capture actual after screenshots for the required five states and interactions at 1280×900/390×844 in dark/light after the v2 follow-up; verify screenshots are nonblank, state-specific and pair with the same fixture data as baseline. **Owner: coordinator; prior after set predates this follow-up.**
+- [ ] 5.2 Regenerate the HTML report with the repository E2E script; include each step's action/expected/assertion/log summary, before/after pairs and a per-file coverage table; enumerate all no-visual-surface exemptions and verify `UNCOVERED=0`. **Owner: coordinator.**
+- [ ] 5.3 Run strict OpenSpec validation, `cd web && nsh check`, focused `nsh test --target tui` and web tests, applicable kit self-tests, responsive geometry/touch-target checks and report generation; record exact commands, exit codes and remaining NEEDS. **Local typecheck and focused UI tests are recorded in the v2 follow-up checkpoint below; report/gates remain outstanding.**
+
+### V2 follow-up checkpoint (2026-12-13)
+
+- Refined the conversation index to 56px rows, 15px semibold titles, 13px preview metadata, an inset 3px jade selection rail over a 3% tint, a filled primary create action and a borderless search field with a jade focus underline. Existing source filters, stable row identity, actions and routing are unchanged.
+- Updated system chrome to 52px with blurred translucent tint and no bottom border; added a compact kit Breadcrumb for the current route/session and a connection prompt only for an active workspace session whose transport is not `open`. Brand wordmark now follows 16px / 0.08em tokens.
+- Welcome suggestions are now flat 56px rows with leading message icon and trailing arrow; the callback continues to prefill only. Queue presentation remains a read-only view over the existing local optimistic queue and visibly says `本地乐观队列；服务端真值待 pendingInputs[] 接入`.
+- No `pendingInputs[]` type, server contract, backend/DB, board slice, evidence script, PR, deployment, archive or issue close was added. Pending-input editing/withdrawal/frozen states remain blocked; board acceptance items remain in their own slice.
+- Focused checks: `cd web && nsh check` — exit 0; `nsh test src/screens/session-index-layout.test.tsx` — 2 passed; `nsh test src/screens/conversation-welcome.layout.test.tsx` — 1 passed; `nsh test --target tui src/screens/composer-queue-preview.tui.test.tsx` — 1 passed; `nsh test src/screens/system-bar.test.tsx` — 8 passed. These did not rerun approval verification suites.
+- `pnpm exec openspec validate keel-ui-conversation --strict` — `Change 'keel-ui-conversation' is valid`. The earlier after screenshots/report are stale relative to this follow-up; coordinator must recapture the visual set and regenerate the report. A/B/C reviews remain outstanding.
 
 ## Review gates
 
