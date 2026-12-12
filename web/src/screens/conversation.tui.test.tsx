@@ -7,9 +7,17 @@
 // the composer is absent. The pixel clipping itself is proven by
 // `conversation.web.test.tsx` on a real browser viewport.
 import { expect, open, test } from "nsh/test";
+import { store } from "../data/store";
 
-const openApp = (stress = 0, width = 1200) =>
-  open("../../App.tsx", { width, host: { params: { fixture: true, ...(stress > 0 ? { stress } : {}) } } });
+const openApp = (
+  stress = 0,
+  width = 1200,
+  fixtureParams: Record<string, boolean | number> = {},
+) =>
+  open("../../App.tsx", {
+    width,
+    host: { params: { fixture: true, ...(stress > 0 ? { stress } : {}), ...fixtureParams } },
+  });
 
 const bottom = (box: { y: number; height: number }) => box.y + box.height;
 
@@ -63,4 +71,260 @@ test("TUI: 只读会话——徽标在视口之上，历史仍可滚动", async 
   expect(app.texts()).toContain("只读");
   expect(app.shows("id:composer-input")).toBe(false);
   expect(app.shows("id:conversation-list")).toBe(true);
+});
+
+test("TUI: 工具工作默认收束，展开后仍能读到结果与失败细节", async () => {
+  const app = await openApp();
+  await app.waitFor("label:打开会话 并行工具检查");
+  await app.press("label:打开会话 并行工具检查");
+  await app.waitFor("text:/api 与 worker 正常/");
+
+  const screen = () => app.texts().join("\\n");
+  expect(screen()).toContain("3 个工具，1 个失败");
+  expect(screen()).toContain("api 与 worker 正常");
+  expect(screen()).not.toContain("status=ok version=0.1.0 p95=42ms");
+
+  await app.press("label:工具调用组");
+  await app.press("label:工具家族 探索");
+  await app.press("id:conversation-list >> text:health.check >> nth=0");
+  await app.waitFor("text:/status=ok version/");
+  await app.press("id:conversation-list >> text:health.check >> nth=2");
+  await app.waitFor("text:/status=degraded upstream=503 retry=2/");
+  expect(screen()).toContain("status=degraded upstream=503 retry=2");
+});
+
+test("TUI: 审批到期后显示不可作答状态", async () => {
+  const app = await open("../../App.tsx", {
+    clock: {},
+    host: { params: { fixture: true } },
+  });
+  await app.waitFor("label:打开会话 发布审批", { timeout: 30_000 });
+  await app.press("label:打开会话 发布审批");
+  await app.waitFor("text:需要你的确认");
+  const clock = app.clock;
+  expect(clock).not.toBeNull();
+  await clock!.runFor(120_000);
+  await app.waitFor("text:已超时");
+  expect(app.texts()).toContain("已超时");
+  expect(app.shows("label:批准发布")).toBe(true);
+  expect(app.enabled("label:批准发布")).toBe(false);
+});
+
+test("TUI: 开放审批写入选择并回显权威状态", async () => {
+  const app = await openApp();
+  await app.waitFor("label:打开会话 发布审批", { timeout: 30_000 });
+  await app.press("label:打开会话 发布审批");
+  await app.waitFor("text:需要你的确认");
+  await app.waitFor("label:批准发布");
+  await app.press("label:批准发布");
+  await app.waitFor("text:已确认");
+  await app.waitFor("text:批准发布 · 已记录你的选择");
+  await app.waitFor("text:/已记录你的选择，我会继续执行并汇报结果/", { timeout: 10_000 });
+});
+
+test("TUI: 运行中的队列、引导与停止保留明确状态", async () => {
+  const app = await openApp();
+  await app.waitFor("label:打开会话 会议纪要整理", { timeout: 30_000 });
+  await app.press("label:打开会话 会议纪要整理");
+  await app.waitFor("id:composer-input");
+  await app.waitFor("text:/等待引导当前任务/");
+  await app.waitFor("id:composer-stop");
+
+  await app.type("id:composer-input", "queue while running");
+  await app.press("id:composer-send");
+  await app.waitFor("id:composer-queue");
+  expect(app.texts()).toContain("queue while running");
+
+  await app.press("id:composer-mode-guide");
+  await app.type("id:composer-input", "guide the current run");
+  await app.press("id:composer-send");
+  await app.waitFor("text:/guide the current run/");
+
+  await app.press("id:composer-stop");
+  await app.waitFor("text:已停止");
+  expect(app.texts()).toContain("queue while running");
+  expect(app.texts()).toContain("guide the current run");
+});
+
+test("TUI: 模型选择区分会话与租户默认，状态栏随当前会话更新", async () => {
+  const app = await openApp();
+  await app.waitFor("label:打开会话 并行工具检查", { timeout: 30_000 });
+  await app.press("label:打开会话 并行工具检查");
+  await app.waitFor("id:conversation-list", { timeout: 30_000 });
+
+  await app.press("label:本会话模型：DeepSeek V4.1 Flash · 高");
+  await app.waitFor("id:session-model-picker");
+  await app.waitFor("text:未选择 · 使用租户默认");
+  expect(app.texts()).toContain("租户默认");
+  expect(app.texts()).toContain("只读");
+  await app.waitFor("label:选择模型 DeepSeek V4.1 Flash");
+  await app.press("label:选择模型 DeepSeek V4.1 Flash >> nth=0");
+  await app.waitFor("text:本会话使用中");
+  await app.press("label:恢复默认");
+  await app.waitFor("text:未选择 · 使用租户默认");
+  await app.keyboard.press("escape");
+  await app.waitFor("id:session-model-picker", { state: "gone" });
+
+  await app.press("label:展开右侧状态栏");
+  await app.waitFor("id:session-status-pane");
+  await app.waitFor("text:服务已连接");
+  await app.waitFor("text:3 次");
+  await app.press("label:打开会话 发布准备周报");
+  await app.waitFor("text:服务已连接");
+  expect(app.texts()).not.toContain("工具调用");
+});
+
+test("TUI: 长历史可聚焦翻页，Home/End 跳转且编辑器保留自身按键", async () => {
+  const app = await openApp(1000, 1200);
+  await app.press("label:打开会话 1000 条消息（压测）");
+  await app.waitFor("id:conversation-list", { timeout: 30_000 });
+  expect(app.texts()).toContain("Page Up/Down 翻页 · Home 最早 · End 最新");
+
+  const stressRows = () =>
+    [...new Set(app.texts())].filter((text) => {
+      if (!/^压测消息 \d+：/.test(text) || text.startsWith("压测消息 500")) return false;
+      const box = app.layout(`id:conversation-list >> text:${text}`);
+      return !!box && !box.clipped;
+    });
+  const newestRows = stressRows();
+  await app.scroll("id:conversation-list", -300);
+  await app.waitFor("label:回到底部");
+  const scrolledRows = stressRows();
+  expect(scrolledRows).not.toEqual(newestRows);
+
+  const transcriptCopy = "id:conversation-list >> label:复制 >> nth=0";
+  await app.press(transcriptCopy);
+  await app.keyboard.press("home");
+  await app.waitFor("label:回到底部");
+
+  const oldestPage = stressRows();
+  expect(oldestPage.length > 0).toBe(true);
+  await app.keyboard.press("pagedown");
+  await app.waitFor("label:回到底部");
+  const nextPage = stressRows();
+  expect(nextPage).not.toEqual(oldestPage);
+
+  await app.keyboard.press("pageup");
+  await app.waitFor("label:回到底部");
+  await app.wait(100);
+  const anchorText = stressRows()[0];
+  expect(anchorText).toBeDefined();
+  const anchorBefore = app.layout(`id:conversation-list >> text:${anchorText}`);
+  expect(anchorBefore).toBeDefined();
+
+  await app.press("label:打开会话 发布准备周报");
+  await app.waitFor("id:conversation-list");
+  await app.press("label:打开会话 1000 条消息（压测）");
+  await app.waitFor("label:回到底部");
+  await app.wait(100);
+  const anchorRestored = app.layout(`id:conversation-list >> text:${anchorText}`);
+  expect(anchorRestored).toBeDefined();
+  expect(Math.abs(anchorRestored!.y - anchorBefore!.y)).toBeLessThanOrEqual(1);
+
+  await app.type("id:composer-input", "draft stays in the editor");
+  await app.keyboard.press("end");
+  expect(app.value("id:composer-input")).toBe("draft stays in the editor");
+  expect(app.shows("label:回到底部")).toBe(true);
+
+  await app.press(transcriptCopy);
+  await app.keyboard.press("end");
+  await app.waitFor("label:回到底部", { state: "gone" });
+
+  await app.type("id:composer-input", "detached live update");
+  await app.submit("id:composer-input");
+  await app.waitFor("text:/正在思考/");
+  await app.scroll("id:conversation-list", -300);
+  await app.waitFor("label:回到底部");
+  const liveAnchor = stressRows()[0];
+  expect(liveAnchor).toBeDefined();
+  const liveAnchorBefore = app.layout(`id:conversation-list >> text:${liveAnchor}`);
+  expect(liveAnchorBefore).toBeDefined();
+
+  await app.wait(4_000);
+  expect(app.shows("label:回到底部")).toBe(true);
+  const liveAnchorAfter = app.layout(`id:conversation-list >> text:${liveAnchor}`);
+  expect(liveAnchorAfter).toBeDefined();
+  // The TUI lays the same text at the same row after SSE content arrives: its
+  // y must not jump back to the bottom (a tolerant bound absorbs the
+  // terminal's cell rounding; a following list would move it hundreds of px).
+  expect(Math.abs(liveAnchorAfter!.y - liveAnchorBefore!.y)).toBeLessThanOrEqual(48);
+  await app.press("label:回到底部");
+  await app.waitFor("label:回到底部", { state: "gone" });
+  await app.waitFor("text:/同一份界面直接消费 Harness API/");
+}, 60_000);
+
+test("TUI: 模型服务端注册表不可用时给出明确恢复说明，不展示假模型列表", async () => {
+  const app = await open("../../App.tsx", {
+    host: { params: { fixture: true, fixtureRegistryUnavailable: true } },
+  });
+  await app.waitFor("label:打开会话 并行工具检查", { timeout: 30_000 });
+  await app.press("label:打开会话 并行工具检查");
+  await app.waitFor("label:本会话模型：DeepSeek V4.1 Flash · 高");
+  await app.press("label:本会话模型：DeepSeek V4.1 Flash · 高");
+  await app.waitFor("id:session-model-picker");
+  await app.waitFor("id:model-registry-note");
+  expect(app.texts()).toContain("真实模型暂不可用");
+  expect(app.texts().join("\\n")).toContain("确认服务运行后重试。");
+  expect(app.shows("label:选择模型 DeepSeek V4.1 Flash")).toBe(false);
+});
+
+test("TUI: 跨面板模型先要求确认，多员工租户按既有规则转到员工页", async () => {
+  const app = await openApp(0, 1200, { fixtureSurfaceSwitchModel: true });
+  await app.waitFor("label:打开会话 并行工具检查", { timeout: 30_000 });
+  await app.press("label:打开会话 并行工具检查");
+  await app.waitFor("id:conversation-list");
+  const originalSession = store.activeId();
+  await app.press("label:本会话模型：DeepSeek V4.1 Flash · 高");
+  await app.waitFor("id:session-model-picker");
+  await app.waitFor("label:选择模型 Fixture Realtime");
+  await app.press("label:选择模型 Fixture Realtime");
+  // The change is not applied to the open session: the confirm card owns it.
+  await app.waitFor("id:surface-switch-confirm");
+  expect(store.activeId()).toBe(originalSession);
+  expect(app.texts()).toContain("需要新建会话");
+
+  // Cancel leaves the open session and its model untouched.
+  await app.press("label:取消");
+  await app.waitFor("id:surface-switch-confirm", { state: "gone" });
+  expect(store.activeId()).toBe(originalSession);
+
+  // Confirming in a multi-Bot tenant routes to the employee chapter (the
+  // workspace shortcut cannot choose a Bot; existing create-session rule).
+  await app.press("label:选择模型 Fixture Realtime");
+  await app.waitFor("id:surface-switch-confirm");
+  await app.press("label:新建会话并应用");
+  await app.waitFor("text:Employees", { timeout: 30_000 });
+  expect(store.activeId()).toBe(originalSession);
+});
+
+test("TUI: 状态栏插件读取失败可重试并恢复成功清单", async () => {
+  const app = await openApp(0, 1200, { fixturePluginsFailStatus: 503 });
+  await app.waitFor("label:打开会话 并行工具检查", { timeout: 30_000 });
+  await app.press("label:打开会话 并行工具检查");
+  await app.waitFor("id:conversation-list", { timeout: 30_000 });
+  await app.press("label:展开右侧状态栏");
+  await app.waitFor("id:session-status-pane");
+  await app.waitFor("id:session-status-plugins-error");
+  expect(app.texts()).toContain("插件信息暂不可用");
+  expect(app.texts()).toContain("当前无法读取插件事实；连接恢复后可以重试。");
+  expect(app.shows("id:session-status-plugins-retry")).toBe(true);
+  expect(app.texts().join("\\n")).not.toContain("/v1/plugins");
+
+  // The retry is a real re-read; a still-failing fixture keeps the honest
+  // error (and the retry stays reachable) rather than claiming recovery.
+  await app.press("id:session-status-plugins-retry");
+  await app.waitFor("id:session-status-plugins-error");
+});
+
+test("TUI: 插件清单 403 只说明权限且不显示无效重试", async () => {
+  const app = await openApp(0, 1200, { fixturePluginsFailStatus: 403 });
+  await app.waitFor("label:打开会话 并行工具检查", { timeout: 30_000 });
+  await app.press("label:打开会话 并行工具检查");
+  await app.waitFor("id:conversation-list", { timeout: 30_000 });
+  await app.press("label:展开右侧状态栏");
+  await app.waitFor("id:session-status-pane");
+  await app.waitFor("id:session-status-plugins-error");
+  expect(app.texts()).toContain("权限不足");
+  expect(app.texts()).toContain("当前账号没有读取插件清单的权限。");
+  expect(app.shows("id:session-status-plugins-retry")).toBe(false);
 });

@@ -543,6 +543,12 @@ export interface FixtureOptions {
    * no resolved row for any provider — the state where the provider badge used
    * to call an unknown row 已配置. */
   registryUnavailable?: boolean;
+  /** Add one selectable realtime model to exercise the cross-surface session
+   * confirmation; development tests only. */
+  surfaceSwitchModel?: boolean;
+  /** Fail the plugin inventory read with this status (503 → retryable,
+   * 403 → permission); playback/evidence only. */
+  pluginsFailStatus?: number;
   /** Start the demo tenant on a document whose second provider has no base
    * URL: its models are complete, its provider is not. The card must show the
    * provider 不可用 and its model 不可执行 (server: independent facts). */
@@ -1348,7 +1354,17 @@ export class FixtureClient implements SettingsApi, BoardApi {
       throw new KeelApiError(503, "the registry is unavailable");
     }
     const resolution = this.resolveSelection(this.settingsState.document);
-    return { providers: resolution.providers, issues: resolution.issues };
+    const providers = [...resolution.providers];
+    if (this.options.surfaceSwitchModel) {
+      providers.push({
+        providerId: "fixture-realtime",
+        name: "Realtime Fixture",
+        providerType: "realtime",
+        executable: true,
+        selectable: true,
+      });
+    }
+    return { providers, issues: resolution.issues };
   }
 
   async models(): Promise<ModelsResponse> {
@@ -1367,16 +1383,23 @@ export class FixtureClient implements SettingsApi, BoardApi {
           !(provider.issues ?? []).some((issue) => /^access(\.(env|ref))?$/.test(issue.field)),
       ]),
     );
-    return {
-      models: resolution.models.filter(
-        (model) =>
-          model.enabled === true &&
-          model.executable === true &&
-          credentialed.get(model.providerId) === true,
-      ),
-      issues: [],
-      enforcement: { toolCall: true, media: true },
-    };
+    const models = resolution.models.filter(
+      (model) =>
+        model.enabled === true &&
+        model.executable === true &&
+        credentialed.get(model.providerId) === true,
+    );
+    if (this.options.surfaceSwitchModel) {
+      models.push({
+        providerId: "fixture-realtime",
+        modelId: "fixture-realtime",
+        providerType: "realtime",
+        enabled: true,
+        executable: true,
+        selectable: true,
+      });
+    }
+    return { models, issues: [], enforcement: { toolCall: true, media: true } };
   }
 
   async secrets(): Promise<SecretsView> {
@@ -1828,6 +1851,10 @@ export class FixtureClient implements SettingsApi, BoardApi {
   }
 
   async plugins(): Promise<PluginsView> {
+    if (this.options.pluginsFailStatus) {
+      const status = this.options.pluginsFailStatus;
+      throw new KeelApiError(status, status === 403 ? "forbidden" : "the plugin inventory is unavailable");
+    }
     const started = new Date(Date.now() - 3_600_000).toISOString();
     const plugins = [
         {

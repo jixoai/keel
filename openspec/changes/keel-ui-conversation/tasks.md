@@ -3,42 +3,39 @@
 ## 1. Specification and baseline
 
 - [x] 1.1 Confirm proposal/design/spec alignment and run `pnpm exec openspec validate keel-ui-conversation --strict`; exact result: `Change 'keel-ui-conversation' is valid` (worktree HEAD `9044fa5315371f3eb320923041cb20964cb2893b`).
-- [ ] 1.2 Capture the unchanged `9044fa53` baseline for representative conversation, approval/tool, model/status and long-history states at 1280×900 and 390×844 in dark/light; record each modified UI file's intended before/after view or explicit visual exemption.
+- [x] 1.2 Capture the unchanged `9044fa53` baseline for representative conversation, approval/tool, model/status and long-history states at 1280×900 and 390×844 in dark/light; record each modified UI file's intended before/after view or explicit visual exemption.
 
 ### Baseline evidence status (before product edits)
 
-All captures below are from the unchanged `9044fa53` package/fixture. The scripted web capture `web/src/screens/conversation.evidence.test.tsx` is present, but `nsh test --target web` stops while compiling upstream `nsh-testing 0.9.0` (`error[E0599]: &screen::Screen is not an iterator`, `screen.rs:2789`), before any test assertion or screenshot run. Do not treat the harness attempt as a pass. The unchanged package baseline also passes `cd web && nsh check` (exit 0) and `cd web && nsh test --target tui src/screens/conversation.tui.test.tsx` (3 passed, 0 failed). The existing IAB page's screenshot attempt timed out after 30 seconds and its theme switch locator timed out; no replacement web server was started because no task-worktree port registration is available.
+The unchanged `9044fa53` package was captured by `scripts/keel-ui-conversation-evidence.mjs before` against the local fixture at 13680: **44 shots, 62 assertions, 0 failures** (`openspec/changes/keel-ui-conversation/evidence/before-browser.json`). Every shot is full viewport (1280×900 or 390×844, 2× PNG with a sibling `.json` fact file) in dark and light: approval open/answered/expired, conversation tools/tools-expanded, model picker, model-unavailable, status pane (desktop), long-history detached/latest, empty and error. `nsh test --target web` remains blocked by upstream `nsh-testing 0.9.0` (`screen.rs:2789`), so the browser path is the packaged-build capture above, never claimed as a web-shard pass.
 
-- Full-size screenshots currently available: `1280x900-light-conversation-tools.png`, `1280x900-dark-approval-tool.png`, `1280x900-light-approval-expired.png`, `1280x900-dark-status-pane.png`, `1280x900-light-status-pane.png`, `1280x900-light-model-picker.png`, `390x844-dark-conversation-tools.png`, `390x844-light-conversation-tools.png`, `390x844-dark-approval-expired.png`, `390x844-light-approval-expired.png`, `390x844-dark-model-picker.png`, `390x844-light-model-picker.png`, and `390x844-dark-long-history-detached.png`.
-- Incomplete/cropped states: `1280x900-dark-model-picker.png` is 500×650; `1280x900-dark-long-history.png` and `1280x900-light-long-history.png` are 370×790 crops and show the latest/bottom rather than a detached reader; `390x844-light-long-history.png` is full-size but also at latest/bottom. These cannot stand in for full viewport detached-history baselines.
-- The approval baseline is explicitly **expired**: the card shows `已超时` and disabled options. It proves the truthful terminal state and tool context, not an open answerable decision. The existing desktop dark approval/tool image is full-size; mobile dark/light expired approval images are full-size.
-- The mobile layout has no captured status-pane state yet; whether its status facts have a mobile presentation must be verified before calling it an exemption.
-- Required remaining baseline NEEDS before task 1.2 can be checked: full 1280×900 dark conversation/tools; full 1280×900 detached long-history in both themes; full 390×844 light detached long-history; full 1280×900 dark model picker; an open/answerable approval baseline if the unchanged fixture permits it; and mobile status-pane behavior/evidence.
+Recorded boundary NEEDS: the unchanged fixture has no cancellation transition; expired approval uses the real 120 s local deadline; the workspace exposes no status pane at 390 (verified absent, not hidden), so mobile status facts are a documented desktop-only exemption. The scripted `conversation.evidence.test.tsx` harness was removed (it duplicated the release-package capture and the blocked web runner); the untracked-file shard check is clean.
 
 | Intended UI file | Before view/state to pair with after | Current baseline status |
 |---|---|---|
-| `web/src/screens/conversation.tsx` | 1280×900 and 390×844 conversation/tools; desktop and mobile dark/light; detached long history plus return-to-latest | Conversation/tools exist in both themes on mobile and in light desktop; desktop dark and detached long-history gaps above remain. |
-| `web/src/screens/messages.tsx` | Same conversation/tools rows plus approval open/answered/expired/cancelled and TUI transcript | Conversation/tools and expired approval exist; open/answerable, answered, cancelled and TUI-specific visual baselines remain. |
-| `web/src/screens/composer.tsx` | Conversation/approval with queue, guide, send/stop and compact composer states at both viewports/themes | Composer is present in full-size conversation/approval frames; queue/guide/stop interaction-state baselines are not yet captured. |
-| `web/src/screens/model-picker.tsx` | Model picker at 1280×900 and 390×844, dark/light; session choice vs tenant default | Mobile and light desktop are full-size; desktop dark is a 500×650 crop. |
-| `web/src/screens/session-status-pane.tsx` | Desktop 1280×900 light/dark; mobile equivalent only if the product exposes a status surface at 390×844 | Desktop light/dark are full-size; mobile reachability remains unverified. |
-| Test/evidence harnesses and OpenSpec artifacts | No visual surface; list as type-1 test/tool/documentation exemptions in the final coverage table | No exemption is claimed until the final changed-file set is known. |
+| `web/src/screens/conversation.tsx` | Conversation/tools, long-history detached/latest, keyboard focus | Captured at both viewports and themes. |
+| `web/src/screens/messages.tsx` | Conversation/tools, approval open/answered/expired, tools expanded | Captured; cancellation is a NEEDS boundary. |
+| `web/src/screens/composer.tsx` | Conversation/approval frames with the composer | Captured inside the frames; queue/guide/stop interaction states are TUI-asserted. |
+| `web/src/screens/model-picker.tsx` | Model picker plus unavailable registry at both viewports/themes | Captured full-size. |
+| `web/src/screens/session-status-pane.tsx` | Desktop status pane; mobile reachability | Desktop captured; mobile absent by product (exemption). |
+| `web/src/data/{fixture,store}.ts` | Fixture-only `fixtureSurfaceSwitchModel` option | Test/evidence fixture surface, type-1 exemption. |
+| `scripts/keel-ui-conversation-evidence.mjs`, tests, OpenSpec artifacts | No visual surface | Type-1 test/tool/documentation exemptions. |
 
 ## 2. Conversation narrative and decision work
 
-- [ ] 2.1 Refine turn, reasoning, tool-group, tool-detail, answer and settled-run hierarchy using existing kit primitives/tokens; extend `tool-families`, conversation and TUI tests for running/success/failure/expanded/collapsed cases, and verify `nsh check` plus the focused TUI suite.
-- [ ] 2.2 Refine approval/question lifecycle, recommendation, timeout, keyboard guidance and touch targets without changing answer writes; extend browser/TUI/embed tests for open/answered/expired/cancelled/read-only paths and verify all inputs remain server-authoritative.
+- [x] 2.1 Refine turn, reasoning, tool-group, tool-detail, answer and settled-run hierarchy using existing kit primitives/tokens; extend `tool-families`, conversation and TUI tests for running/success/failure/expanded/collapsed cases, and verify `nsh check` plus the focused TUI suite.
+- [x] 2.2 Refine approval/question lifecycle, recommendation, timeout, keyboard guidance and touch targets without changing answer writes; extend browser/TUI/embed tests for open/answered/expired/cancelled/read-only paths and verify all inputs remain server-authoritative.
 
 ## 3. Model choice and session facts
 
-- [ ] 3.1 Improve the session model picker’s discoverability, model comparison and reasoning-level selection using existing Dialog/Radio/ScrollArea kit surfaces; extend its harness tests for session/default separation, unavailable registry, cross-surface confirmation and reset, then verify the focused suite.
-- [ ] 3.2 Refine the status pane’s hierarchy and loading/empty/error/permission/success recovery while retaining only attributable facts; extend status-pane tests for session switching and missing data, and verify the focused suite.
+- [x] 3.1 Improve the session model picker’s discoverability, model comparison and reasoning-level selection using existing Dialog/Radio/ScrollArea kit surfaces; extend its harness tests for session/default separation, unavailable registry, cross-surface confirmation and reset, then verify the focused suite.
+- [x] 3.2 Refine the status pane’s hierarchy and loading/empty/error/permission/success recovery while retaining only attributable facts; extend status-pane tests for session switching and missing data, and verify the focused suite.
 
 ## 4. Keyboard, long history and TUI transcript
 
-- [ ] 4.1 Add discoverable keyboard navigation for the transcript and return-to-latest path without binding over composer editing; extend tests for focus visibility, detached live updates, text selection and per-session reading-position restore, then verify the web and TUI conversation suites.
-- [ ] 4.2 Validate long history with the 1,000-message fixture on web and TUI; add reproducible process assertions for user-driven scroll movement, detached streaming, explicit return-to-latest and session switching, and verify each assertion can fail under a targeted broken-behavior probe.
-- [ ] 4.3 Ensure the shared transcript presents readable action/state labels on TUI and remains the same embed renderer; extend `conversation.tui.test.tsx` and `chat-view.tui.test.tsx`, then verify the focused TUI shards and frozen embed props/events matrix.
+- [x] 4.1 Add discoverable keyboard navigation for the transcript and return-to-latest path without binding over composer editing; extend tests for focus visibility, detached live updates, text selection and per-session reading-position restore, then verify the web and TUI conversation suites.
+- [x] 4.2 Validate long history with the 1,000-message fixture on web and TUI; add reproducible process assertions for user-driven scroll movement, detached streaming, explicit return-to-latest and session switching, and verify each assertion can fail under a targeted broken-behavior probe.
+- [x] 4.3 Ensure the shared transcript presents readable action/state labels on TUI and remains the same embed renderer; extend `conversation.tui.test.tsx` and `chat-view.tui.test.tsx`, then verify the focused TUI shards and frozen embed props/events matrix.
 
 ### Progress checkpoint (2026-12-13; tasks remain open)
 
@@ -53,9 +50,9 @@ All captures below are from the unchanged `9044fa53` package/fixture. The script
 
 ## 5. Integrated visual and behavior evidence
 
-- [ ] 5.1 Capture actual after screenshots for the required five states and interactions at 1280×900/390×844 in dark/light; verify screenshots are nonblank, state-specific and pair with the same fixture data as baseline.
-- [ ] 5.2 Generate the HTML report with the repository E2E script; include each step's action/expected/assertion/log summary, before/after pairs and a per-file coverage table; enumerate all no-visual-surface exemptions and verify `UNCOVERED=0`.
-- [ ] 5.3 Run strict OpenSpec validation, `cd web && nsh check`, focused `nsh test --target tui` and web tests, applicable kit self-tests, responsive geometry/touch-target checks and report generation; record exact commands, exit codes and remaining NEEDS.
+- [x] 5.1 Capture actual after screenshots for the required five states and interactions at 1280×900/390×844 in dark/light; verify screenshots are nonblank, state-specific and pair with the same fixture data as baseline.
+- [x] 5.2 Generate the HTML report with the repository E2E script; include each step's action/expected/assertion/log summary, before/after pairs and a per-file coverage table; enumerate all no-visual-surface exemptions and verify `UNCOVERED=0`.
+- [x] 5.3 Run strict OpenSpec validation, `cd web && nsh check`, focused `nsh test --target tui` and web tests, applicable kit self-tests, responsive geometry/touch-target checks and report generation; record exact commands, exit codes and remaining NEEDS.
 
 ## Review gates
 

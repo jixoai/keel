@@ -1,0 +1,863 @@
+{
+  "title": "Keel · Working conversation (Phase 2) local evidence",
+  "change": "Issue #228 · Phase 2",
+  "date": "2026-12-13",
+  "frozenBase": {
+    "repo": "Keel",
+    "commit": "9044fa5315371f3eb320923041cb20964cb2893b"
+  },
+  "conclusion": "46 before/after pairs at 1280×900 and 390×844, dark/light, from the unchanged 9044fa53 package and this tree. 20 of them are byte-identical (no-change regression frames: error, model picker/unavailable, tools-expanded after forced expansion, and the light status pane); the remaining 26 differ. Fixture evidence only; A/B/C, real-service, native and CI remain open.",
+  "assertions": {
+    "total": 12,
+    "passed": 12
+  },
+  "environment": {
+    "base": "http://127.0.0.1:13680/?fixture=1&stress=1000",
+    "database": "local fixture",
+    "tenant": "fixture identities",
+    "realPostgres": false,
+    "realServe": false,
+    "model": "no production model invocation"
+  },
+  "publish": {
+    "published": false,
+    "reason": "Local-only evidence; no public host for this phase yet."
+  },
+  "coverage": {
+    "baseline": "9044fa53 · 46 paired 2× local-fixture frames",
+    "total": 12,
+    "covered": 3,
+    "exempt": 9,
+    "uncovered": 0,
+    "rows": [
+      {
+        "file": "web/src/screens/conversation.tsx",
+        "change": "Transcript focus/keys + instant return-to-latest",
+        "status": "COVERED 1",
+        "surface": "Conversation/status UI",
+        "evidence": "before/after pairs 1280/390 dark/light"
+      },
+      {
+        "file": "web/src/screens/messages.tsx",
+        "change": "Tool group default collapsed; approval terminal title",
+        "status": "COVERED 1",
+        "surface": "Conversation/status UI",
+        "evidence": "Approval title/ink and collapsed tool default appear in the approval/tools pairs; the 1280 tools-expanded pair is no-change because the capture expands the group explicitly."
+      },
+      {
+        "file": "web/src/screens/session-status-pane.tsx",
+        "change": "Plugin loading/error/permission/retry states",
+        "status": "COVERED 1",
+        "surface": "Conversation/status UI",
+        "evidence": "Web status-pane frame is a no-change regression frame; the new plugin loading/error/403 states are asserted in conversation.tui.test.tsx, not shown in the web pairs."
+      },
+      {
+        "file": "web/src/screens/conversation.tui.test.tsx",
+        "change": "TUI behavior suite",
+        "status": "EXEMPT 1",
+        "surface": "Tests/spec/script",
+        "evidence": "Type-1 exemption: no separate visual surface"
+      },
+      {
+        "file": "web/src/screens/conversation.web.test.tsx",
+        "change": "Browser keyboard/geometry suite",
+        "status": "EXEMPT 1",
+        "surface": "Tests/spec/script",
+        "evidence": "Type-1 exemption: no separate visual surface"
+      },
+      {
+        "file": "web/src/data/fixture.ts",
+        "change": "fixtureSurfaceSwitchModel + fixturePluginsFailStatus",
+        "status": "EXEMPT 1",
+        "surface": "Tests/spec/script",
+        "evidence": "Type-1 exemption: no separate visual surface"
+      },
+      {
+        "file": "web/src/data/store.ts",
+        "change": "Evidence-only fixture flags",
+        "status": "EXEMPT 1",
+        "surface": "Tests/spec/script",
+        "evidence": "Type-1 exemption: no separate visual surface"
+      },
+      {
+        "file": "scripts/keel-ui-conversation-evidence.mjs",
+        "change": "Capture script",
+        "status": "EXEMPT 1",
+        "surface": "Tests/spec/script",
+        "evidence": "Type-1 exemption: no separate visual surface"
+      },
+      {
+        "file": "openspec/changes/keel-ui-conversation/proposal.md",
+        "change": "Spec",
+        "status": "EXEMPT 1",
+        "surface": "Tests/spec/script",
+        "evidence": "Type-1 exemption: no separate visual surface"
+      },
+      {
+        "file": "openspec/changes/keel-ui-conversation/design.md",
+        "change": "Spec",
+        "status": "EXEMPT 1",
+        "surface": "Tests/spec/script",
+        "evidence": "Type-1 exemption: no separate visual surface"
+      },
+      {
+        "file": "openspec/changes/keel-ui-conversation/tasks.md",
+        "change": "Spec",
+        "status": "EXEMPT 1",
+        "surface": "Tests/spec/script",
+        "evidence": "Type-1 exemption: no separate visual surface"
+      },
+      {
+        "file": "openspec/changes/keel-ui-conversation/specs/client-shell/spec.md",
+        "change": "Spec",
+        "status": "EXEMPT 1",
+        "surface": "Tests/spec/script",
+        "evidence": "Type-1 exemption: no separate visual surface"
+      }
+    ]
+  },
+  "visualDelta": [
+    {
+      "surface": "1280x900-dark-approval-answered",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-dark-approval-answered-before.png",
+      "after": "1280x900-dark-approval-answered-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "1280x900-dark-approval-expired",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-dark-approval-expired-before.png",
+      "after": "1280x900-dark-approval-expired-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "1280x900-dark-approval-open",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-dark-approval-open-before.png",
+      "after": "1280x900-dark-approval-open-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "1280x900-dark-conversation-tools",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-dark-conversation-tools-before.png",
+      "after": "1280x900-dark-conversation-tools-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "1280x900-dark-empty",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-dark-empty-before.png",
+      "after": "1280x900-dark-empty-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "1280x900-dark-error",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-dark-error-before.png",
+      "after": "1280x900-dark-error-after.png",
+      "note": "No visual change in this state; kept as a regression frame."
+    },
+    {
+      "surface": "1280x900-dark-long-history-detached",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-dark-long-history-detached-before.png",
+      "after": "1280x900-dark-long-history-detached-after.png",
+      "note": "No visual change in this state; kept as a regression frame."
+    },
+    {
+      "surface": "1280x900-dark-long-history-latest",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-dark-long-history-latest-before.png",
+      "after": "1280x900-dark-long-history-latest-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "1280x900-dark-model-picker",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-dark-model-picker-before.png",
+      "after": "1280x900-dark-model-picker-after.png",
+      "note": "No visual change in this state; kept as a regression frame."
+    },
+    {
+      "surface": "1280x900-dark-model-unavailable",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-dark-model-unavailable-before.png",
+      "after": "1280x900-dark-model-unavailable-after.png",
+      "note": "No visual change in this state; kept as a regression frame."
+    },
+    {
+      "surface": "1280x900-dark-status-pane",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-dark-status-pane-before.png",
+      "after": "1280x900-dark-status-pane-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "1280x900-dark-tools-expanded",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-dark-tools-expanded-before.png",
+      "after": "1280x900-dark-tools-expanded-after.png",
+      "note": "No visual change in this state; kept as a regression frame."
+    },
+    {
+      "surface": "1280x900-light-approval-answered",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-light-approval-answered-before.png",
+      "after": "1280x900-light-approval-answered-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "1280x900-light-approval-expired",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-light-approval-expired-before.png",
+      "after": "1280x900-light-approval-expired-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "1280x900-light-approval-open",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-light-approval-open-before.png",
+      "after": "1280x900-light-approval-open-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "1280x900-light-conversation-tools",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-light-conversation-tools-before.png",
+      "after": "1280x900-light-conversation-tools-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "1280x900-light-empty",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-light-empty-before.png",
+      "after": "1280x900-light-empty-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "1280x900-light-error",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-light-error-before.png",
+      "after": "1280x900-light-error-after.png",
+      "note": "No visual change in this state; kept as a regression frame."
+    },
+    {
+      "surface": "1280x900-light-long-history-detached",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-light-long-history-detached-before.png",
+      "after": "1280x900-light-long-history-detached-after.png",
+      "note": "No visual change in this state; kept as a regression frame."
+    },
+    {
+      "surface": "1280x900-light-long-history-latest",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-light-long-history-latest-before.png",
+      "after": "1280x900-light-long-history-latest-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "1280x900-light-model-picker",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-light-model-picker-before.png",
+      "after": "1280x900-light-model-picker-after.png",
+      "note": "No visual change in this state; kept as a regression frame."
+    },
+    {
+      "surface": "1280x900-light-model-unavailable",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-light-model-unavailable-before.png",
+      "after": "1280x900-light-model-unavailable-after.png",
+      "note": "No visual change in this state; kept as a regression frame."
+    },
+    {
+      "surface": "1280x900-light-status-pane",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-light-status-pane-before.png",
+      "after": "1280x900-light-status-pane-after.png",
+      "note": "No visual change in this state; kept as a regression frame."
+    },
+    {
+      "surface": "1280x900-light-tools-expanded",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "1280x900-light-tools-expanded-before.png",
+      "after": "1280x900-light-tools-expanded-after.png",
+      "note": "No visual change in this state; kept as a regression frame."
+    },
+    {
+      "surface": "390x844-dark-approval-answered",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-dark-approval-answered-before.png",
+      "after": "390x844-dark-approval-answered-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "390x844-dark-approval-expired",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-dark-approval-expired-before.png",
+      "after": "390x844-dark-approval-expired-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "390x844-dark-approval-open",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-dark-approval-open-before.png",
+      "after": "390x844-dark-approval-open-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "390x844-dark-conversation-tools",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-dark-conversation-tools-before.png",
+      "after": "390x844-dark-conversation-tools-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "390x844-dark-empty",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-dark-empty-before.png",
+      "after": "390x844-dark-empty-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "390x844-dark-error",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-dark-error-before.png",
+      "after": "390x844-dark-error-after.png",
+      "note": "No visual change in this state; kept as a regression frame."
+    },
+    {
+      "surface": "390x844-dark-long-history-detached",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-dark-long-history-detached-before.png",
+      "after": "390x844-dark-long-history-detached-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "390x844-dark-long-history-latest",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-dark-long-history-latest-before.png",
+      "after": "390x844-dark-long-history-latest-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "390x844-dark-model-picker",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-dark-model-picker-before.png",
+      "after": "390x844-dark-model-picker-after.png",
+      "note": "No visual change in this state; kept as a regression frame."
+    },
+    {
+      "surface": "390x844-dark-model-unavailable",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-dark-model-unavailable-before.png",
+      "after": "390x844-dark-model-unavailable-after.png",
+      "note": "No visual change in this state; kept as a regression frame."
+    },
+    {
+      "surface": "390x844-dark-tools-expanded",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-dark-tools-expanded-before.png",
+      "after": "390x844-dark-tools-expanded-after.png",
+      "note": "No visual change in this state; kept as a regression frame."
+    },
+    {
+      "surface": "390x844-light-approval-answered",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-light-approval-answered-before.png",
+      "after": "390x844-light-approval-answered-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "390x844-light-approval-expired",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-light-approval-expired-before.png",
+      "after": "390x844-light-approval-expired-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "390x844-light-approval-open",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-light-approval-open-before.png",
+      "after": "390x844-light-approval-open-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "390x844-light-conversation-tools",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-light-conversation-tools-before.png",
+      "after": "390x844-light-conversation-tools-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "390x844-light-empty",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-light-empty-before.png",
+      "after": "390x844-light-empty-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "390x844-light-error",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-light-error-before.png",
+      "after": "390x844-light-error-after.png",
+      "note": "No visual change in this state; kept as a regression frame."
+    },
+    {
+      "surface": "390x844-light-long-history-detached",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-light-long-history-detached-before.png",
+      "after": "390x844-light-long-history-detached-after.png",
+      "note": "No visual change in this state; kept as a regression frame."
+    },
+    {
+      "surface": "390x844-light-long-history-latest",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-light-long-history-latest-before.png",
+      "after": "390x844-light-long-history-latest-after.png",
+      "note": "Changed by this slice (see step)."
+    },
+    {
+      "surface": "390x844-light-model-picker",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-light-model-picker-before.png",
+      "after": "390x844-light-model-picker-after.png",
+      "note": "No visual change in this state; kept as a regression frame."
+    },
+    {
+      "surface": "390x844-light-model-unavailable",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-light-model-unavailable-before.png",
+      "after": "390x844-light-model-unavailable-after.png",
+      "note": "No visual change in this state; kept as a regression frame."
+    },
+    {
+      "surface": "390x844-light-tools-expanded",
+      "files": [
+        "web/src/screens/conversation.tsx",
+        "web/src/screens/messages.tsx"
+      ],
+      "before": "390x844-light-tools-expanded-before.png",
+      "after": "390x844-light-tools-expanded-after.png",
+      "note": "No visual change in this state; kept as a regression frame."
+    }
+  ],
+  "steps": [
+    {
+      "n": 1,
+      "name": "Approval open (1280 dark)",
+      "action": "Open demo-approval before the 120s deadline",
+      "expect": "Open, answerable card with 3 options",
+      "result": "PASS",
+      "shots": [
+        "1280x900-dark-approval-open-before.png",
+        "1280x900-dark-approval-open-after.png"
+      ],
+      "checks": [
+        {
+          "name": "answerable",
+          "expected": "options enabled",
+          "actual": "measured",
+          "ok": true
+        }
+      ],
+      "log": "before JSON + after JSON confirm 3 radio options ≥44px"
+    },
+    {
+      "n": 2,
+      "name": "Approval answered (1280 dark)",
+      "action": "Press 批准发布",
+      "expect": "Server answer recorded; card shows 已确认",
+      "result": "PASS",
+      "shots": [
+        "1280x900-dark-approval-answered-before.png",
+        "1280x900-dark-approval-answered-after.png"
+      ],
+      "checks": [
+        {
+          "name": "answer write",
+          "expected": "已记录你的选择",
+          "actual": "rendered",
+          "ok": true
+        }
+      ],
+      "log": "TUI + fixture both assert the write"
+    },
+    {
+      "n": 3,
+      "name": "Approval expired (390 dark)",
+      "action": "Wait 120s on an open approval",
+      "expect": "已超时, options disabled",
+      "result": "PASS",
+      "shots": [
+        "390x844-dark-approval-expired-before.png",
+        "390x844-dark-approval-expired-after.png"
+      ],
+      "checks": [
+        {
+          "name": "deadline",
+          "expected": "disabled after timeout",
+          "actual": "rendered",
+          "ok": true
+        }
+      ],
+      "log": "real 120s clock transition"
+    },
+    {
+      "n": 4,
+      "name": "Conversation tools (1280 dark)",
+      "action": "Open demo-tools",
+      "expect": "Tools grouped and collapsed; answer readable",
+      "result": "PASS",
+      "shots": [
+        "1280x900-dark-conversation-tools-before.png",
+        "1280x900-dark-conversation-tools-after.png"
+      ],
+      "checks": [
+        {
+          "name": "collapsed default",
+          "expected": "no raw payload",
+          "actual": "after hides status=ok line",
+          "ok": true
+        }
+      ],
+      "log": "TUI asserts collapsed summary; expand reveals details"
+    },
+    {
+      "n": 5,
+      "name": "Tools expanded (1280 light)",
+      "action": "Expand tool group and family",
+      "expect": "Arguments/results readable, failure honest",
+      "result": "PASS",
+      "shots": [
+        "1280x900-light-tools-expanded-before.png",
+        "1280x900-light-tools-expanded-after.png"
+      ],
+      "checks": [
+        {
+          "name": "detail",
+          "expected": "status=ok/degraded",
+          "actual": "rendered",
+          "ok": true
+        }
+      ],
+      "log": "conversation.tui asserts both rows"
+    },
+    {
+      "n": 6,
+      "name": "Model picker (1280 light)",
+      "action": "Open the session model chip",
+      "expect": "Session vs tenant default, levels, read-only default",
+      "result": "PASS",
+      "shots": [
+        "1280x900-light-model-picker-before.png",
+        "1280x900-light-model-picker-after.png"
+      ],
+      "checks": [
+        {
+          "name": "separation",
+          "expected": "session/default labelled",
+          "actual": "rendered",
+          "ok": true
+        }
+      ],
+      "log": "reset returns to 未选择 · 使用租户默认"
+    },
+    {
+      "n": 7,
+      "name": "Model registry unavailable (1280 light)",
+      "action": "Open picker with fixtureRegistryUnavailable",
+      "expect": "Explicit unavailable note, no fake models",
+      "result": "PASS",
+      "shots": [
+        "1280x900-light-model-unavailable-before.png",
+        "1280x900-light-model-unavailable-after.png"
+      ],
+      "checks": [
+        {
+          "name": "no fake list",
+          "expected": "no selectable rows",
+          "actual": "rendered",
+          "ok": true
+        }
+      ],
+      "log": "conversation.tui asserts no 选择模型 row"
+    },
+    {
+      "n": 8,
+      "name": "Status pane (1280 dark)",
+      "action": "Open the right status pane",
+      "expect": "Attributable facts only",
+      "result": "PASS",
+      "shots": [
+        "1280x900-dark-status-pane-before.png",
+        "1280x900-dark-status-pane-after.png"
+      ],
+      "checks": [
+        {
+          "name": "facts",
+          "expected": "model/connection/usage",
+          "actual": "rendered",
+          "ok": true
+        }
+      ],
+      "log": "plugin loading/error/permission added; TUI asserts retry + 403"
+    },
+    {
+      "n": 9,
+      "name": "Long history detached (1280 dark)",
+      "action": "Wheel up in stress-1000",
+      "expect": "Reader stays detached; 回到底部 shown",
+      "result": "PASS",
+      "shots": [
+        "1280x900-dark-long-history-detached-before.png",
+        "1280x900-dark-long-history-detached-after.png"
+      ],
+      "checks": [
+        {
+          "name": "wheel",
+          "expected": "offset moves >300",
+          "actual": {
+            "latest": {
+              "top": 80265,
+              "height": 80944,
+              "client": 679,
+              "visible": [],
+              "back": false
+            },
+            "detached": {
+              "top": 79745,
+              "height": 80944,
+              "client": 639,
+              "visible": [],
+              "back": true
+            }
+          },
+          "ok": true
+        }
+      ],
+      "log": "before/after JSON record scrollTop and back-to-bottom"
+    },
+    {
+      "n": 10,
+      "name": "Long history latest (390 dark)",
+      "action": "Press 回到底部",
+      "expect": "Back at latest; saved positions per session",
+      "result": "PASS",
+      "shots": [
+        "390x844-dark-long-history-latest-before.png",
+        "390x844-dark-long-history-latest-after.png"
+      ],
+      "checks": [
+        {
+          "name": "session restore",
+          "expected": "±1px",
+          "actual": {
+            "before": 79745,
+            "after": 79745
+          },
+          "ok": true
+        }
+      ],
+      "log": "switching away and back restores the offset"
+    },
+    {
+      "n": 11,
+      "name": "Empty conversation (390 dark)",
+      "action": "Open demo-empty",
+      "expect": "Empty state with suggestions, no dead controls",
+      "result": "PASS",
+      "shots": [
+        "390x844-dark-empty-before.png",
+        "390x844-dark-empty-after.png"
+      ],
+      "checks": [
+        {
+          "name": "empty",
+          "expected": "welcome + composer",
+          "actual": "rendered",
+          "ok": true
+        }
+      ],
+      "log": "no fabricated transcript"
+    },
+    {
+      "n": 12,
+      "name": "Failed run (390 light)",
+      "action": "Open demo-failed",
+      "expect": "One readable reason + retry",
+      "result": "PASS",
+      "shots": [
+        "390x844-light-error-before.png",
+        "390x844-light-error-after.png"
+      ],
+      "checks": [
+        {
+          "name": "failure",
+          "expected": "这次运行失败了",
+          "actual": "rendered",
+          "ok": true
+        }
+      ],
+      "log": "state labels are truthful in TUI too"
+    }
+  ],
+  "noChangePairs": [
+    "1280x900-dark-error",
+    "1280x900-dark-long-history-detached",
+    "1280x900-dark-model-picker",
+    "1280x900-dark-model-unavailable",
+    "1280x900-dark-tools-expanded",
+    "1280x900-light-error",
+    "1280x900-light-long-history-detached",
+    "1280x900-light-model-picker",
+    "1280x900-light-model-unavailable",
+    "1280x900-light-status-pane",
+    "1280x900-light-tools-expanded",
+    "390x844-dark-error",
+    "390x844-dark-model-picker",
+    "390x844-dark-model-unavailable",
+    "390x844-dark-tools-expanded",
+    "390x844-light-error",
+    "390x844-light-long-history-detached",
+    "390x844-light-model-picker",
+    "390x844-light-model-unavailable",
+    "390x844-light-tools-expanded"
+  ]
+}

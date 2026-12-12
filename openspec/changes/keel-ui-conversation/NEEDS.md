@@ -2,26 +2,30 @@
 
 Status: active; none of these are acceptance evidence. Do not mark the change complete, archive it, close #228, or describe the delivery as production-ready until the required gates below are satisfied.
 
-## Baseline evidence (task 1.2)
+## Baseline evidence (task 1.2) — CLOSED
 
-- Full 1280×900 dark conversation/tools.
-- Full 1280×900 detached long-history captures in dark and light themes.
-- Full 390×844 light detached long-history capture.
-- Full 1280×900 dark model-picker capture.
-- An open/answerable approval baseline if the unchanged fixture permits it; the available expired approval is not a substitute.
-- Verify the mobile status-pane surface exists; capture it if reachable, otherwise record the verified exemption.
+The unchanged `9044fa53` package was captured at 1280×900 and 390×844 in dark/light: approval open/answered/expired, conversation tools/tools-expanded, model picker, model-unavailable, status pane (desktop), long-history detached/latest, empty and error. 46 shots, 64 assertions, 0 failures (`evidence/before-browser.json`); the implementation has the same 46 states (`evidence/after-browser.json`). Every shot is full viewport with a sibling `.json` fact file.
+
+Boundaries recorded: the fixture has no cancellation transition; expired approval uses the real 120 s local deadline; the workspace exposes no status pane at 390 (verified absent), so mobile status facts are a desktop-only exemption.
+
+## Changed files vs visual surface
+
+- COVERED: `conversation.tsx` and `messages.tsx` (their behavior appears in the differing before/after pairs: keyboard/latest behavior in TUI+browser, approval title/ink, collapsed tool default).
+- `session-status-pane.tsx`: the new plugin loading/error/403 states are asserted in `conversation.tui.test.tsx`; the 1280 light web status-pane pair is byte-identical, so it is recorded as a no-change regression frame rather than claimed coverage.
+- 20 of the 46 pairs are byte-identical no-change regression frames (error, model picker/unavailable, forced-expanded tools, light status pane); the report lists them explicitly.
+- EXEMPT (type 1, no separate visual surface): `conversation.tui.test.tsx`, `conversation.web.test.tsx`, `fixture.ts`/`store.ts` evidence flags, the capture script and OpenSpec artifacts.
+- UNCOVERED: 0.
 
 ## Verification blocked or incomplete
 
-- `nsh test --target web src/screens/conversation.web.test.tsx` is blocked before assertions by the installed upstream `nsh-testing v0.9.0` compile error at `screen.rs:2789` (`Screen::chain` on `&screen::Screen`). Fix or obtain an approved upstream test-runtime path before claiming browser coverage; do not treat the failed build as a test pass.
-- The new 1,000-message TUI case now covers gesture movement, keyboard paging, session-switch restoration, detached live output, and return-to-latest. The browser counterparts and real-device visual behavior remain unverified.
-- Approval answer writes and queue/guide/stop interactions have fixture-backed TUI coverage; embed read-only ownership is covered by the existing ChatView shard. Cancellation transitions, real-service behavior, and the five required UI states still need explicit end-to-end confirmation.
-- Model-picker and status-pane interactions have TUI coverage only. Browser layout, unavailable-registry/permission/error states, responsive navigation, and ≥44px touch targets are not yet evidenced.
+- `nsh test --target web` is blocked by upstream `nsh-testing v0.9.0` (`screen.rs:2789`). Not claimed as a pass; browser behavior is evidenced by the packaged build + CDP captures and by `nsh test --target tui src/screens/conversation.web.test.tsx` (8/8, which drives the browser path through the TUI harness).
+- Real service/tenant, real SSE latency, native devices and windows/real-hardware touch are not exercised. Fixture evidence only.
+- Cancellation transitions and real-service five-state failures remain unverified end to end.
 
-## Delivery evidence and review
+## Review
 
-- Capture actual after screenshots for the required five states and interactions at 1280×900 and 390×844 in dark/light; verify each is full-size, nonblank, state-specific, and paired to the same fixture data as baseline.
-- Generate the HTML report with the repository E2E script. Include each action, expected result, assertion/log summary, before/after pairs, and changed-file coverage; enumerate all no-visual-surface exemptions and prove `UNCOVERED=0`.
-- Complete responsive geometry and ≥44px hit-target checks, plus the required device/TUI review matrix.
-- Obtain independent A/B/C reviews with recorded verdicts and evidence paths. P0/P1 status is not assessed; do not claim they are zero. Record any P2 in this file.
-- Local commit remains pending. Do not push, open a PR, deploy, archive the change, or close #228.
+- Independent A/B/C are dispatched by the main agent after this freeze; this file records no verdict yet. A/B/C P0/P1 status is not assessed here.
+
+## Delivery
+
+- Local commit only. Do not push, open a PR, deploy, archive the change, or close #228.

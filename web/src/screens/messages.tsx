@@ -583,7 +583,7 @@ function ToolFamilyGroup(props: {
 function ToolGroup(props: { segment: WorkSegment; running: boolean; waiting?: boolean }) {
   const key = props.segment.segmentId;
   const calls = () => props.segment.toolCalls;
-  const open = () => isOpen(expandedTools(), key, true);
+  const open = () => isOpen(expandedTools(), key, false);
   const failed = () => calls().filter((call) => toolTone(call) === "failed").length;
   return (
     <Card size="sm" style={{ padding: space.sm, gap: space.none }}>
@@ -622,7 +622,7 @@ function ToolGroup(props: { segment: WorkSegment; running: boolean; waiting?: bo
           icon="tool"
           label={summarizeCalls(calls(), props.running)}
           expanded={open()}
-          onPress={() => toggle(expandedTools, key, true)}
+          onPress={() => toggle(expandedTools, key, false)}
           accessibilityLabel="工具调用组"
           focusStyle={focusRingInset()}
         >
@@ -1534,16 +1534,17 @@ export function ApprovalCard(props: {
     keymap.bind("enter", () => keyboardReady() && answerCursor(), { when: "notEditing" });
   }
 
-  const title = () => (open() ? "需要你的确认" : answered() ? "已确认" : timedOut() ? "已超时" : "已取消");
+  const title = () =>
+    answered() ? "已确认" : cancelled() ? "已取消" : timedOut() || expired() ? "已超时" : "需要你的确认";
   /** Waiting — the card is parked on the human — is the warning family: this
    * theme has no `interaction-confirmation-*` pair (zcode's green waiting
    * treatment), so the warning tokens carry it. Registered deviation. */
   const waiting = () => open() && !expired();
   const icon = (): IconName => (waiting() ? "alert" : answered() ? "check" : "clock");
   const ink = () =>
-    waiting() || timedOut() || cancelled() ? color.warning : color.mutedForeground;
+    waiting() || timedOut() || expired() || cancelled() ? color.warning : color.mutedForeground;
   const fill = () =>
-    waiting() || timedOut() || cancelled() ? color.warningTint : color.muted;
+    waiting() || timedOut() || expired() || cancelled() ? color.warningTint : color.muted;
 
   return (
     // The row's `px-4`, as the turns have it: the message column carries the

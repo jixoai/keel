@@ -1,0 +1,234 @@
+{
+  "pairs": [
+    {
+      "key": "1280x900-dark-approval-answered",
+      "before": "1280x900-dark-approval-answered-before.png",
+      "after": "1280x900-dark-approval-answered-after.png"
+    },
+    {
+      "key": "1280x900-dark-approval-expired",
+      "before": "1280x900-dark-approval-expired-before.png",
+      "after": "1280x900-dark-approval-expired-after.png"
+    },
+    {
+      "key": "1280x900-dark-approval-open",
+      "before": "1280x900-dark-approval-open-before.png",
+      "after": "1280x900-dark-approval-open-after.png"
+    },
+    {
+      "key": "1280x900-dark-conversation-tools",
+      "before": "1280x900-dark-conversation-tools-before.png",
+      "after": "1280x900-dark-conversation-tools-after.png"
+    },
+    {
+      "key": "1280x900-dark-empty",
+      "before": "1280x900-dark-empty-before.png",
+      "after": "1280x900-dark-empty-after.png"
+    },
+    {
+      "key": "1280x900-dark-error",
+      "before": "1280x900-dark-error-before.png",
+      "after": "1280x900-dark-error-after.png"
+    },
+    {
+      "key": "1280x900-dark-long-history-detached",
+      "before": "1280x900-dark-long-history-detached-before.png",
+      "after": "1280x900-dark-long-history-detached-after.png"
+    },
+    {
+      "key": "1280x900-dark-long-history-latest",
+      "before": "1280x900-dark-long-history-latest-before.png",
+      "after": "1280x900-dark-long-history-latest-after.png"
+    },
+    {
+      "key": "1280x900-dark-model-picker",
+      "before": "1280x900-dark-model-picker-before.png",
+      "after": "1280x900-dark-model-picker-after.png"
+    },
+    {
+      "key": "1280x900-dark-model-unavailable",
+      "before": "1280x900-dark-model-unavailable-before.png",
+      "after": "1280x900-dark-model-unavailable-after.png"
+    },
+    {
+      "key": "1280x900-dark-status-pane",
+      "before": "1280x900-dark-status-pane-before.png",
+      "after": "1280x900-dark-status-pane-after.png"
+    },
+    {
+      "key": "1280x900-dark-tools-expanded",
+      "before": "1280x900-dark-tools-expanded-before.png",
+      "after": "1280x900-dark-tools-expanded-after.png"
+    },
+    {
+      "key": "1280x900-light-approval-answered",
+      "before": "1280x900-light-approval-answered-before.png",
+      "after": "1280x900-light-approval-answered-after.png"
+    },
+    {
+      "key": "1280x900-light-approval-expired",
+      "before": "1280x900-light-approval-expired-before.png",
+      "after": "1280x900-light-approval-expired-after.png"
+    },
+    {
+      "key": "1280x900-light-approval-open",
+      "before": "1280x900-light-approval-open-before.png",
+      "after": "1280x900-light-approval-open-after.png"
+    },
+    {
+      "key": "1280x900-light-conversation-tools",
+      "before": "1280x900-light-conversation-tools-before.png",
+      "after": "1280x900-light-conversation-tools-after.png"
+    },
+    {
+      "key": "1280x900-light-empty",
+      "before": "1280x900-light-empty-before.png",
+      "after": "1280x900-light-empty-after.png"
+    },
+    {
+      "key": "1280x900-light-error",
+      "before": "1280x900-light-error-before.png",
+      "after": "1280x900-light-error-after.png"
+    },
+    {
+      "key": "1280x900-light-long-history-detached",
+      "before": "1280x900-light-long-history-detached-before.png",
+      "after": "1280x900-light-long-history-detached-after.png"
+    },
+    {
+      "key": "1280x900-light-long-history-latest",
+      "before": "1280x900-light-long-history-latest-before.png",
+      "after": "1280x900-light-long-history-latest-after.png"
+    },
+    {
+      "key": "1280x900-light-model-picker",
+      "before": "1280x900-light-model-picker-before.png",
+      "after": "1280x900-light-model-picker-after.png"
+    },
+    {
+      "key": "1280x900-light-model-unavailable",
+      "before": "1280x900-light-model-unavailable-before.png",
+      "after": "1280x900-light-model-unavailable-after.png"
+    },
+    {
+      "key": "1280x900-light-status-pane",
+      "before": "1280x900-light-status-pane-before.png",
+      "after": "1280x900-light-status-pane-after.png"
+    },
+    {
+      "key": "1280x900-light-tools-expanded",
+      "before": "1280x900-light-tools-expanded-before.png",
+      "after": "1280x900-light-tools-expanded-after.png"
+    },
+    {
+      "key": "390x844-dark-approval-answered",
+      "before": "390x844-dark-approval-answered-before.png",
+      "after": "390x844-dark-approval-answered-after.png"
+    },
+    {
+      "key": "390x844-dark-approval-expired",
+      "before": "390x844-dark-approval-expired-before.png",
+      "after": "390x844-dark-approval-expired-after.png"
+    },
+    {
+      "key": "390x844-dark-approval-open",
+      "before": "390x844-dark-approval-open-before.png",
+      "after": "390x844-dark-approval-open-after.png"
+    },
+    {
+      "key": "390x844-dark-conversation-tools",
+      "before": "390x844-dark-conversation-tools-before.png",
+      "after": "390x844-dark-conversation-tools-after.png"
+    },
+    {
+      "key": "390x844-dark-empty",
+      "before": "390x844-dark-empty-before.png",
+      "after": "390x844-dark-empty-after.png"
+    },
+    {
+      "key": "390x844-dark-error",
+      "before": "390x844-dark-error-before.png",
+      "after": "390x844-dark-error-after.png"
+    },
+    {
+      "key": "390x844-dark-long-history-detached",
+      "before": "390x844-dark-long-history-detached-before.png",
+      "after": "390x844-dark-long-history-detached-after.png"
+    },
+    {
+      "key": "390x844-dark-long-history-latest",
+      "before": "390x844-dark-long-history-latest-before.png",
+      "after": "390x844-dark-long-history-latest-after.png"
+    },
+    {
+      "key": "390x844-dark-model-picker",
+      "before": "390x844-dark-model-picker-before.png",
+      "after": "390x844-dark-model-picker-after.png"
+    },
+    {
+      "key": "390x844-dark-model-unavailable",
+      "before": "390x844-dark-model-unavailable-before.png",
+      "after": "390x844-dark-model-unavailable-after.png"
+    },
+    {
+      "key": "390x844-dark-tools-expanded",
+      "before": "390x844-dark-tools-expanded-before.png",
+      "after": "390x844-dark-tools-expanded-after.png"
+    },
+    {
+      "key": "390x844-light-approval-answered",
+      "before": "390x844-light-approval-answered-before.png",
+      "after": "390x844-light-approval-answered-after.png"
+    },
+    {
+      "key": "390x844-light-approval-expired",
+      "before": "390x844-light-approval-expired-before.png",
+      "after": "390x844-light-approval-expired-after.png"
+    },
+    {
+      "key": "390x844-light-approval-open",
+      "before": "390x844-light-approval-open-before.png",
+      "after": "390x844-light-approval-open-after.png"
+    },
+    {
+      "key": "390x844-light-conversation-tools",
+      "before": "390x844-light-conversation-tools-before.png",
+      "after": "390x844-light-conversation-tools-after.png"
+    },
+    {
+      "key": "390x844-light-empty",
+      "before": "390x844-light-empty-before.png",
+      "after": "390x844-light-empty-after.png"
+    },
+    {
+      "key": "390x844-light-error",
+      "before": "390x844-light-error-before.png",
+      "after": "390x844-light-error-after.png"
+    },
+    {
+      "key": "390x844-light-long-history-detached",
+      "before": "390x844-light-long-history-detached-before.png",
+      "after": "390x844-light-long-history-detached-after.png"
+    },
+    {
+      "key": "390x844-light-long-history-latest",
+      "before": "390x844-light-long-history-latest-before.png",
+      "after": "390x844-light-long-history-latest-after.png"
+    },
+    {
+      "key": "390x844-light-model-picker",
+      "before": "390x844-light-model-picker-before.png",
+      "after": "390x844-light-model-picker-after.png"
+    },
+    {
+      "key": "390x844-light-model-unavailable",
+      "before": "390x844-light-model-unavailable-before.png",
+      "after": "390x844-light-model-unavailable-after.png"
+    },
+    {
+      "key": "390x844-light-tools-expanded",
+      "before": "390x844-light-tools-expanded-before.png",
+      "after": "390x844-light-tools-expanded-after.png"
+    }
+  ]
+}

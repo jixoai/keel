@@ -1,0 +1,10 @@
+{
+  "w": 390,
+  "h": 844,
+  "text": "1\n并行工具检查\nDeepSeek V4.1 Flash · 高\n检查 api、worker、web 三个服务的健康状\n态。\n复制\n25 分钟前\nKeel\n#1\n思考 · 持续了几秒\n3 个工具，1 个失败\n需要留意\n探索\n3 个 · 1 个失败\nhealth.check\nservice=api · timeoutMs=20…\n2.0s\nhealth.check\nservice=worker · timeoutMs…\n2.5s\nhealth.check\nservice=web · timeoutMs=2…\n3.0s\napi 与 worker 正常；web 上游返回 503（已重试 2\n次），建议先切到只读降级页。\n复制回答\n重试\n24 分钟前\n完成 · 5.1s · ↑2.2k ↓268\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…\nWork\nBoard\nBots\nTeams\nSettings\n本会话模型\n会话选择会随之后每条输入发送，不修改租户配置；恢复\n默认后输入不再携带会话选择。\n本会话当前\n未选择 · 使用租户默认\n租户默认\nDeepSeek V4.1 Flash · 高\n只读\n租户默认在设置页的「模型」分区修改；此处只读显示，不会改动配置。\ns2api/deepseek-v4.1-flash · 高\nS2API\nDeepSeek V4.1 Flash\n128K 上下文 · 仅文本输入 · 工具调用 · 思考档 关/低/中/高 · 对话\n输出上限 8,192 · 输入 USD 0.27 · 输出 USD 1.10 / 1M tokens\n思考档\n关\n低\n中\n高\nA6API\nDeepSeek V4.1 Flash\n128K 上下文 · 仅文本输入 · 工具调用 · 思考档 关/低/中/高 · 对话\n输出上限 8,192 · 输入 USD 0.27 · 输出 USD 1.10 / 1M tokens\n思考档\n关\n低\n中\n高\nMagpie\nGroup Free\n128K 上下文 · 仅文本输入 · 工具调用 · 思考档 关/低/中/高 · 对话\n输出上限 8,192 · 免费\n免费\n思考档\n关\n低\n中\n高\n恢复默认",
+  "bodyWidth": 390,
+  "list": {
+    "width": 390,
+    "height": 538
+  }
+}

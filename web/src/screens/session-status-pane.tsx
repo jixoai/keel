@@ -484,6 +484,33 @@ export function SessionStatusPane() {
           <If when={toolCallCount() > 0}>
             <StatusFact label="工具调用" value={`${toolCallCount()} 次`} />
           </If>
+          <If when={store.pluginsLoading() && !store.plugins()}>
+            <Skeleton testID="session-status-plugins-loading" lines={2} accessibilityLabel="正在读取插件事实" />
+          </If>
+          <If when={!store.plugins() && !!store.pluginsError()}>
+            <Alert
+              testID="session-status-plugins-error"
+              variant={store.pluginsErrorStatus() === 403 ? "destructive" : "default"}
+              icon={store.pluginsErrorStatus() === 403 ? "lock" : "alert"}
+              title={store.pluginsErrorStatus() === 403 ? "权限不足" : "插件信息暂不可用"}
+              description={
+                store.pluginsErrorStatus() === 403
+                  ? "当前账号没有读取插件清单的权限。"
+                  : "当前无法读取插件事实；连接恢复后可以重试。"
+              }
+              action={
+                store.pluginsErrorStatus() === 403 ? undefined : (
+                  <Button
+                    testID="session-status-plugins-retry"
+                    variant="outline"
+                    size="sm"
+                    label="重试"
+                    onPress={() => void store.loadPlugins()}
+                  />
+                )
+              }
+            />
+          </If>
           <If when={!!store.plugins()}>
             <StatusFact
               label="插件"
