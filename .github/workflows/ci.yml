@@ -200,6 +200,86 @@ jobs:
       - name: plugin catalog
         run: node scripts/plugin-catalog.mjs --check
 
+  web-tests:
+    # Issue #199: the web/TUI suite is the behavior coverage for `web/`, but it
+    # used to run only on developer machines, so a PR could be all green while a
+    # board/chat behavior regressed. This gate runs the same FULL suite as the
+    # release baseline (`nsh test --target tui`, 986 tests at the #217 head) on
+    # every pull request and main push.
+    #
+    # Two deterministic shards, not by choice: the first single-job run
+    # (e8d7afef, run 48948528550) took 33m27s of job wall time (33m09s suite step), 29m35s in
+    # the runner's totals, over the change's 25-minute budget. `nsh test` takes
+    # one PATH and a directory PATH must be an app root, so each shard runs the
+    # checked-in `scripts/web-tests-shards.json` manifest by moving the other
+    # shard's test files out of `web/` and then running the same no-path
+    # `nsh test --target tui` invocation as the single-job gate. `--check` runs
+    # in both jobs: a test file that no shard lists (or that two shards list)
+    # fails before a single test runs.
+    #
+    # Fail-closed on purpose, in both shards: no allowed-failure/quarantine
+    # list, no retry to hide a flake, no `continue-on-error`. Native-only cases
+    # need a real AppKit host, so they report as `○ ... skipped` and stay
+    # visible in the totals — they are not deleted and not counted as passes.
+    #
+    # `fail-fast: false` keeps the other shard's result when one goes red, so
+    # the failing file is attributable.
+    #
+    # No `needs`: the Go `test`/`test-windows` jobs and this one start in
+    # parallel, and the `image` job keeps depending only on `test`.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [a, b]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+      # Same pin as every other NSH install site (issue #181/#183). A wrong
+      # runtime is a failed PR, not a silently different toolchain.
+      - uses: native-shell/setup-nsh@v1
+        id: nsh
+        with:
+          version: v0.9.0
+      - name: verify the NSH pin
+        run: |
+          set -euo pipefail
+          echo "setup-nsh resolved: ${{ steps.nsh.outputs.nsh-version }}"
+          test "${{ steps.nsh.outputs.version }}" = "0.9.0"
+      # A cold suite pays ~14 minutes building NSH's Rust app module and the TUI
+      # host (3m28s + 10m41s in the single-job run). NSH keeps the cargo output
+      # in `~/.cargo/targets` and the built app/host in `~/.nsh/{nshms,builds}`,
+      # so a cache hit removes that cost from every PR revision. The key follows
+      # the NSH version and the app's nsh.lock; the shard suffix keeps the two
+      # parallel jobs from saving the same key.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/targets
+            ~/.nsh/nshms
+            ~/.nsh/builds
+          key: nsh-web-tests-${{ runner.os }}-0.9.0-${{ hashFiles('web/nsh.lock') }}-${{ matrix.shard }}
+          restore-keys: |
+            nsh-web-tests-${{ runner.os }}-0.9.0-${{ hashFiles('web/nsh.lock') }}-
+            nsh-web-tests-${{ runner.os }}-0.9.0-
+      - name: verify the shard manifests
+        # No NSH needed: the fixture proves the checker rejects an unassigned,
+        # duplicated or stale path; --check compares the manifest with
+        # `git ls-files`. Both shard jobs run this, so the gate cannot lose a
+        # test file in either shard's copy of the tree.
+        run: |
+          set -euo pipefail
+          node scripts/web-tests-shards.test.mjs
+          node scripts/web-tests-shards.mjs --check
+      - name: full web/TUI suite (shard ${{ matrix.shard }})
+        # No path, no --filter, no retry, no allowed failures: the runner holds
+        # the other shard's files outside web/ (and verifies the remaining tree
+        # equals this shard's manifest), then runs the same suite invocation as
+        # the single-job gate.
+        run: node scripts/web-tests-shards.mjs run ${{ matrix.shard }}
+
   test-windows:
     # Compile/unit gate on a native Windows runner. GitHub's Windows runners do
     # not support the Linux PostgreSQL service container, so KEEL_TEST_DSN
