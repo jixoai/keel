@@ -41,11 +41,11 @@ Recorded boundary NEEDS: the unchanged fixture has no cancellation transition; e
 
 - Implemented the first keyboard and tool-hierarchy slice: transcript region is focusable/labeled with a TUI hint; Home/End/PageUp/PageDown dispatch through the existing `ListRef`; tool activity now defaults collapsed, and the nested disclosure's default toggle is corrected. TUI coverage exercises collapsed summaries, expanded success/failure details, approval answer writes and deadline expiry, queue/guide/stop flows, model/default separation and reset, status-pane session switching, 1,000-message gesture/paging, ±1 position restoration, detached streaming and return-to-latest, and composer-key ownership.
 - `cd web && nsh check` — exit 0.
-- `cd web && nsh test --target tui src/screens/conversation.tui.test.tsx` — exit 0, 9 passed, 0 failed (42.7s; longest case 24.9s).
+- `cd web && nsh test --target tui src/screens/conversation.tui.test.tsx` — exit 0, 13 passed, 0 failed (50.2s).
 - `cd web && nsh test --target tui src/screens/tool-families.test.ts` — exit 0, 8 passed, 0 failed (41ms).
 - `cd web && nsh test --target tui src/embed/chat-view.tui.test.tsx` — exit 0, 12 passed, 0 failed (11.5s), including approval ownership, read-only locking, composer switches and host events.
 - `pnpm exec openspec validate keel-ui-conversation --strict` — `Change 'keel-ui-conversation' is valid`.
-- `cd web && nsh test --target web src/screens/conversation.web.test.tsx` — exit 1 before assertions: upstream `nsh-testing v0.9.0` fails to compile at `screen.rs:2789` (`&screen::Screen is not an iterator`, `Screen::chain`). The new browser keyboard case is therefore still unverified; no browser assertions or screenshots ran.
+- `cd web && nsh test --target web src/screens/conversation.web.test.tsx` — exit 1 before assertions: upstream `nsh-testing v0.9.0` fails to compile at `screen.rs:2789`. **The TUI-target 8/8 is vacuous for the browser-only cases** (`forward()` rejects with `ERR_NSH_TEST_UNSUPPORTED` and the case returns); the file and NEEDS now state that explicitly. Browser behavior is proven only by the packaged-build CDP candidate captures (46 before/after states), not by a web test run.
 - These results do not close tasks 2.1, 4.1, 4.2 or 4.3: full behavior/lifecycle, web execution, detached-live/session-switch probes, embed matrix, screenshots and delivery gates remain NEEDS.
 
 ## 5. Integrated visual and behavior evidence

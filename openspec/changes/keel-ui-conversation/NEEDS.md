@@ -18,7 +18,7 @@ Boundaries recorded: the fixture has no cancellation transition; expired approva
 
 ## Verification blocked or incomplete
 
-- `nsh test --target web` is blocked by upstream `nsh-testing v0.9.0` (`screen.rs:2789`). Not claimed as a pass; browser behavior is evidenced by the packaged build + CDP captures and by `nsh test --target tui src/screens/conversation.web.test.tsx` (8/8, which drives the browser path through the TUI harness).
+- `nsh test --target web` is blocked by upstream `nsh-testing v0.9.0` (`screen.rs:2789`). The TUI-target run of `conversation.web.test.tsx` is **vacuous for its browser-only cases** (`forward()` rejects with `ERR_NSH_TEST_UNSUPPORTED`, the case returns early); it must not be cited as browser coverage. Browser behavior rests on the packaged-build CDP captures (46 candidate states per side) and remains unverified as a test run.
 - Real service/tenant, real SSE latency, native devices and windows/real-hardware touch are not exercised. Fixture evidence only.
 - Cancellation transitions and real-service five-state failures remain unverified end to end.
 
