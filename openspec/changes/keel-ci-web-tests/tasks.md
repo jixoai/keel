@@ -1,14 +1,15 @@
 # Tasks: keel-ci-web-tests
 
-> Issue: jixoai/keel#199. Base: `origin/main` @ `b4827cb9` (#218 baseline,
-> #221 trigger dedup). Branch: `task/keel-199-ci-web`.
+> Issue: jixoai/keel#199. Base: `origin/main` @ `f7d69ef3` (#226 merged; #217
+> head, #218 baseline, #221 trigger dedup). Branch: `task/keel-199-ci-web`.
 
 ## 1. Baseline facts
 
-- [x] 1.1 #218 zeroed the TUI baseline: full `nsh test --target tui` reports
-      962 tests, 960 passed, 0 failed, 2 native-only skips (20m59s on the
-      baseline machine). Source: commit message `a0df01b1` and
-      `openspec/changes/keel-web-test-baseline/evidence/`.
+- [x] 1.1 #218 zeroed the TUI baseline: 962 tests, 960 passed, 0 failed, 2
+      native-only skips at `a0df01b1` (20m59s on the baseline machine). At
+      `9b80c9ec` the full suite is 986 tests, 984 passed, 0 failed, 2 skipped
+      (`48948528550`), because #217 added the board locale cases. Source:
+      `openspec/changes/keel-web-test-baseline/evidence/` and the CI log.
 - [x] 1.2 The two skips are the native-only cases in
       `web/src/screens/native-shell.test.tsx` and
       `web/src/screens/native-settings.test.tsx`; the runner prints them as
@@ -18,41 +19,62 @@
 
 ## 2. Change
 
-- [x] 2.1 `ci.yml` gains a `web-tests` job: `ubuntu-latest`,
+- [x] 2.1 `ci.yml` gains the `web-tests` gate: `ubuntu-latest`,
       `timeout-minutes: 40`, `actions/checkout@v7.0.1`,
-      `native-shell/setup-nsh@v1` with `version: v0.9.0`, an assertion that the
-      action's resolved `version` output is exactly `0.9.0`, then
-      `cd web && nsh test --target tui`.
-- [x] 2.2 The suite step passes no path and no `--filter`; the job has no
-      allowed-failure list, no retry and no `continue-on-error`.
-- [x] 2.3 The job has no `needs`; `test`/`test-windows` do not depend on it and
-      `image` still depends only on `test`. Existing jobs and triggers are
-      unchanged.
-- [x] 2.4 `docs/WEBUI.md` records the job, the pinned NSH version, the runtime
-      budget, the native-skip distinction and that #199 is wired.
+      `native-shell/setup-nsh@v1` with `version: v0.9.0`, and an assertion that
+      the action's resolved `version` output is exactly `0.9.0`.
+- [x] 2.2 Measured single-job run `48948528550` (`e8d7afef`) took 33m27s of job
+      wall time (33m09s suite step, 29m35s runner totals), over the 25-minute
+      budget, so the gate is a two-shard matrix (`shard: [a, b]`,
+      `fail-fast: false`).
+- [x] 2.3 `scripts/web-tests-shards.json` assigns every tracked test file under
+      `web/` to exactly one shard; `scripts/web-tests-shards.mjs run a|b` moves
+      the other shard's files out of `web/`, runs the same no-path
+      `nsh test --target tui` invocation, and restores them in `finally`.
+      `--check` compares the union with `git ls-files` and the tree; both shard
+      jobs run it before the suite. `scripts/web-tests-shards.test.mjs` pins
+      missing/duplicate/stale paths and the totals parser.
+- [x] 2.4 Both shards fail closed: no allowed-failure list, no retry, no
+      `continue-on-error`; the runner propagates the suite's non-zero exit.
+      No `--filter` narrows any invocation.
+- [x] 2.5 The shard jobs have no `needs`; `test`/`test-windows` do not depend on
+      them and `image` still depends only on `test`. Existing jobs and triggers
+      are unchanged. A `~/.cargo/{registry,git,targets}` +
+      `~/.nsh/{nshms,builds}` cache removes the ~14-minute cold NSH build from
+      later revisions.
+- [x] 2.6 `docs/WEBUI.md` records the gate, the pinned NSH version, the runtime
+      budget and shard decision, the native-skip distinction and that #199 is
+      wired.
 
 ## 3. Local proof
 
-- [x] 3.1 Full local `nsh test --target tui` on the change tree: 962 tests,
-      960 passed, 0 failed, 2 native-only skips. Log excerpt in
-      `evidence/local-full-tui.txt`.
-- [x] 3.2 `openspec validate keel-ci-web-tests --strict` is valid.
-- [ ] 3.3 YAML parse of `ci.yml`: job names before/after differ only by the
-      added `web-tests`, and no existing job step changed.
+- [x] 3.1 `node scripts/web-tests-shards.test.mjs` passes; `--check` reports 129
+      tracked test files, `a=64`, `b=65`, no duplicates, union matches
+      `git ls-files`.
+- [x] 3.2 Local shard dry run on the change tree: shard a `517/517 passed`,
+      shard b `469 tests: 467 passed, 2 skipped`; sum 986/984/0/2, equal to the
+      single-job run. Raw log in `evidence/local-shards.txt`.
+- [x] 3.3 `openspec validate keel-ci-web-tests --strict` is valid.
+- [x] 3.4 YAML parse of `ci.yml`: job names before/after differ only by the
+      `web-tests` matrix, and no existing job step changed.
 
 ## 4. CI proof
 
-- [ ] 4.1 First PR run: `web-tests` green; record the run URL, job wall time,
-      totals line and the two skip names in `evidence/README.md`.
+- [x] 4.1 First single-job PR run: `web-tests` green at `e8d7afef` (run
+      `48948528550`), 33m27s job wall time (33m09s step), totals `986 tests: 984 passed, 0
+      failed, 2 skipped (29m 35s)`; skips are `native-shell` and
+      `native-settings`. Recorded in `evidence/README.md`.
 - [ ] 4.2 Red path: a temporary commit changes one assertion in
-      `web/src/data/board.test.ts`; `web-tests` must fail on that SHA. Record
-      the failing run URL and SHA.
-- [ ] 4.3 Revert the broken assertion in a follow-up commit; `web-tests` must be
+      `web/src/data/board.test.ts`; `web-tests (a)` must fail on that SHA.
+      Record the failing run URL and SHA.
+- [ ] 4.3 Revert the broken assertion in a follow-up commit; both shards must be
       green on the final head, which does not contain the break.
-- [ ] 4.4 Runtime decision: if the job takes at most 25 minutes, keep one job
-      and record the decision; if it exceeds 25 minutes, implement two
-      deterministic shards with a union/split manifest and a local dry run
-      before claiming completion.
+- [x] 4.4 Runtime decision: the measured 29m35s suite / 33m27s job exceeds 25
+      minutes, so the suite is two deterministic shards with a union manifest
+      and a local dry run (3.1, 3.2); no file may be unassigned or duplicated.
+- [ ] 4.5 First sharded PR run: record both job URLs and wall times, each
+      shard's totals line, and the sum against the single-job totals in
+      `evidence/README.md`.
 
 ## 5. Remaining limits (not this change)
 

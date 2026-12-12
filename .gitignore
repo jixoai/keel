@@ -32,3 +32,6 @@ __pycache__/
 
 # report/evidence trees are never versioned (they may carry local paths)
 /.agents/reports/
+
+# web-test shard hold (scripts/web-tests-shards.mjs; transient, restored in finally)
+/.shard-hold-*/
