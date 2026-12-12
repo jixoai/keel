@@ -4,9 +4,18 @@
 // chunk contribution draws in the top band, the sidebar and the settings
 // sections. The terminal has no WebView but a chunk is a host-tree component,
 // so all three render there — the spec's "chunk works in TUI" rule.
-import { expect, open, test } from "nsh/test";
+import { afterEach, expect, open, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
 
-const openApp = () => open("../../App.tsx", { host: { params: { fixture: true, plugins: true } } });
+afterEach(() => setLocale(null));
+const openApp = () => {
+  setLocale("zh-CN");
+  return open("../../App.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { fixture: true, plugins: true } },
+  });
+};
 
 test("TUI: 系统栏的插件槽渲染 chunk 贡献，侧栏与设置同时保留", async () => {
   const app = await openApp();

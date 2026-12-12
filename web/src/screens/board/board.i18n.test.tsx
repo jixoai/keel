@@ -84,7 +84,7 @@ const FIXTURE_DATA = [
 ];
 /** The TUI host abbreviates the global system bar to these labels; they are
  * shell chrome, not the board surface. */
-const SYSTEM_BAR_CHROME = new Set(["声", "音设", "通知2", "浅色", "命令", "设置", "章节"]);
+const SYSTEM_BAR_CHROME = new Set(["声", "声音", "音设", "通知2", "浅色", "命令", "设置", "章节"]);
 
 const expectNoChineseUi = (texts: string[]) => {
   let joined = texts.filter((text) => !SYSTEM_BAR_CHROME.has(text)).join("\n");
