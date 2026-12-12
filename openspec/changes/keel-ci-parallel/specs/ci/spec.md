@@ -53,7 +53,7 @@ parallelizable test work without lowering that build.
 - **THEN** it shows 20m22.0s suite / 23m52.8s wall for `web-tests (a)` and 19m15.0s / 22m39.7s for
   `web-tests (b)`, of which roughly 13-14 minutes is the same NSH `nsh-extra`/TUI host build in
   both jobs, so a third shard lowers the parallelizable test work to about 6.3 minutes each and
-  the expected wall time to about 14-16 minutes rather than a linear halving; the shard count
+  the expected wall time to about 21 minutes rather than a linear halving; the shard count
   MUST NOT be raised again until that fixed build cost is removed
 
 #### Scenario: over budget, two exhaustive shards

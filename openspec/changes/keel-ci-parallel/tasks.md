@@ -57,7 +57,13 @@
 
 - Key path before: 27.2m (PR run 48974028108), set by `test` 25m45s and the
   ~23.9m shard.
-- Key path after: ~16m, set by `race` (~21m including setup, now parallel to
-  `gates` ~3m) and the three shards (~13-14m fixed NSH build + ~6.3m tests).
-- The shard count stops at three: a fourth shard buys ~2m and cannot go below
+- Key path after: **~21m**, set by `race` (~21m including setup, now parallel to
+  `gates` ~3m) and the three shards (~14m fixed NSH build + ~6.3m tests + ~0.7m
+  handoff, serial; the 14m is measured as 23m52.8s shard wall minus 9m28s of
+  per-file test execution).
+- Correction to this slice's first estimate: three shards do **not** reach
+  14-16m. The fixed build is the floor, so the web gate can only approach 14m;
+  the 22m40s/23m53s two-shard baseline drops by ~2-3m, not ~8m. The remaining
+  lever is sharing one build across shards, not adding shards.
+- The shard count stops at three: a fourth shard buys ~2.4m and cannot go below
   the fixed build, which must be removed first (recorded in the `ci` spec).

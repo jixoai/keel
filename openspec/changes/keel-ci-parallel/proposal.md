@@ -51,7 +51,7 @@ race step, not the Windows machine. Two structural wastes:
   `gates` + `race` pair, and the observed fixed per-shard cost becomes a
   recorded constraint on the shard count.
 - `docs/WEBUI.md`: records the three-shard decision, the fixed-cost arithmetic
-  and the expected 14-16 minute wall time, replacing the two-shard paragraph.
+  and the expected ~21 minute wall time, replacing the two-shard paragraph.
 - `docs/PLUGIN-CATALOG.md`: names the `gates` job (the catalog check moved with
   the split).
 
@@ -70,7 +70,7 @@ race step, not the Windows machine. Two structural wastes:
 ## Impact
 
 - CI wall clock: the best PR run was 27.2m end to end; expected next run is
-  ~16m (race) with the web gate ~14-16m, and the two start in parallel.
+  ~21m (race) with the web gate ~21m, and the two start in parallel.
 - Runner minutes: +2 extra `web-tests` jobs (~13 min build each, ~6 min tests
   each) against two jobs of ~23 and ~20 minutes. Costs rise on hosted runners
   while the critical path falls; on a self-hosted pool the build cache is

@@ -252,14 +252,17 @@ jobs:
     # every pull request and main push.
     #
     # Three deterministic shards (issue #212 widened it from two): the suite
-    # work is only half of a shard's wall time. Run 48976643418 measured 20m22.0s
-    # suite / 23m52.8s wall for shard a and 19m15.0s / 22m39.7s for shard b:
-    # ~13-14 minutes of that is the same NSH Rust/host build every job pays
-    # before the first test, so a third shard cuts the parallelizable test work
-    # from ~10m to ~6.3m at unchanged build cost. The split is still fixed and
-    # measured: `scripts/web-tests-shards.json` is balanced from the per-file
-    # runtimes of run 48976643418 (greedy longest-processing-time, 1s per-file
-    # margin), and `--check` proves the union equals every tracked test file.
+    # work is only half of a shard's wall time. Run 48976643418 measured
+    # 23m52.8s wall for shard a (9m28s of per-file test execution) and 22m39.7s
+    # for shard b: ~14 minutes of each is the same NSH Rust/host build every job
+    # pays before the first test. A third shard cuts the parallelizable test
+    # work from ~10m to ~6.3m at unchanged build cost, so the expected wall is
+    # ~21m (14m build + 6.3m tests + handoff), not a linear halving: the fixed
+    # build is the floor and a fourth shard buys only ~2.4m. The split is fixed
+    # and measured: `scripts/web-tests-shards.json` is balanced from the
+    # per-file runtimes of run 48976643418 (greedy longest-processing-time, 1s
+    # per-file margin), and `--check` proves the union equals every tracked
+    # test file.
     # `nsh test` takes one PATH and a directory PATH must be an app root, so each
     # shard moves the other shards' files out of `web/` and then runs the same
     # no-path `nsh test --target tui` invocation as the single-job gate.
