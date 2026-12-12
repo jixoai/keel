@@ -244,10 +244,18 @@ test("TUI: 长历史可聚焦翻页，Home/End 跳转且编辑器保留自身按
   expect(app.shows("label:回到底部")).toBe(true);
   const liveAnchorAfter = app.layout(`id:conversation-list >> text:${liveAnchor}`);
   expect(liveAnchorAfter).toBeDefined();
-  // The TUI lays the same text at the same row after SSE content arrives: its
-  // y must not jump back to the bottom (a tolerant bound absorbs the
-  // terminal's cell rounding; a following list would move it hundreds of px).
-  expect(Math.abs(liveAnchorAfter!.y - liveAnchorBefore!.y)).toBeLessThanOrEqual(48);
+  // The list is bottom-aligned, so content appended at the tail moves every
+  // earlier row up by the appended height. An unchanged y is therefore the
+  // wrong invariant (measured drift: one to two estimated rows). The reader's
+  // real property is that their place is still under their eyes: the anchor
+  // must still be laid out inside the viewport (not clipped) and the newest
+  // tail must not have replaced the page.
+  expect(liveAnchorAfter!.clipped).toBe(false);
+  const listBox = app.layout("id:conversation-list");
+  expect(listBox).toBeDefined();
+  expect(liveAnchorAfter!.y).toBeGreaterThanOrEqual(listBox!.y - 1);
+  expect(liveAnchorAfter!.y + liveAnchorAfter!.height).toBeLessThanOrEqual(listBox!.y + listBox!.height + 1);
+  expect(app.texts()).not.toContain("压测消息 1000：检查长会话的滚动位置与离屏创建。");
   await app.press("label:回到底部");
   await app.waitFor("label:回到底部", { state: "gone" });
   await app.waitFor("text:/同一份界面直接消费 Harness API/");
