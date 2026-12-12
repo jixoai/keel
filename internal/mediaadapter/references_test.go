@@ -1,7 +1,6 @@
 package mediaadapter
 
 import (
-	"bytes"
 	"context"
 	"encoding/base64"
 	"strings"
@@ -14,7 +13,7 @@ func pngBytes() []byte {
 	return []byte("\x89PNG\r\n\x1a\nreference-image-bytes")
 }
 
-func TestReferenceResolverSha256BecomesImageDataURL(t *testing.T) {
+func TestReferenceResolverSha256ReturnsBlobReference(t *testing.T) {
 	store := openLayerFS(t)
 	raw := pngBytes()
 	hash, _, err := store.PutBytes(raw)
@@ -26,16 +25,14 @@ func TestReferenceResolverSha256BecomesImageDataURL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const prefix = "data:image/png;base64,"
-	if !strings.HasPrefix(resolved, prefix) {
-		t.Fatalf("resolved = %q, want the png data URL prefix", resolved)
+	if resolved.Blob == nil {
+		t.Fatalf("resolved = %+v, want a blob reference (no materialized bytes)", resolved)
 	}
-	decoded, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(resolved, prefix))
-	if err != nil {
-		t.Fatal(err)
+	if resolved.URL != "" {
+		t.Fatalf("resolved.URL = %q, want empty for a blob", resolved.URL)
 	}
-	if !bytes.Equal(decoded, raw) {
-		t.Fatalf("decoded bytes = %q, want %q", decoded, raw)
+	if resolved.Blob.Hash != hash || resolved.Blob.Mime != "image/png" || resolved.Blob.Size != int64(len(raw)) {
+		t.Fatalf("blob = %+v, want hash=%s mime=image/png size=%d", resolved.Blob, hash.Prefixed(), len(raw))
 	}
 }
 
@@ -52,8 +49,8 @@ func TestReferenceResolverPassesHTTPSAndDataThrough(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", reference, err)
 		}
-		if resolved != reference {
-			t.Fatalf("%s: resolved = %q, want pass-through", reference, resolved)
+		if resolved.URL != reference || resolved.Blob != nil {
+			t.Fatalf("%s: resolved = %+v, want URL pass-through", reference, resolved)
 		}
 	}
 }
@@ -77,6 +74,7 @@ func TestReferenceResolverRejectsLocalPathsAndUnsupportedSchemes(t *testing.T) {
 		{name: "data text", field: "image_url", reference: "data:text/plain;base64,aGVsbG8=", want: "supported image MIME"},
 		{name: "data svg", field: "image_url", reference: "data:image/svg+xml;base64,PHN2Zy8+", want: "supported image MIME"},
 		{name: "data invalid base64", field: "image_url", reference: "data:image/png;base64,!!!", want: "not valid base64"},
+		{name: "data invalid percent", field: "image_url", reference: "data:image/png,%zz", want: "percent-encoding"},
 		{name: "empty", field: "reference_image_urls[0]", reference: "   ", want: "empty"},
 	}
 	for _, test := range tests {
@@ -199,11 +197,11 @@ func TestImageAdapterResolvesLayerFSReferencesBeforeProvider(t *testing.T) {
 		t.Fatalf("provider calls = %d", len(provider.requests))
 	}
 	request := provider.requests[0]
-	if !strings.HasPrefix(request.ImageURL, "data:image/png;base64,") {
-		t.Fatalf("image_url = %q", request.ImageURL)
+	if request.ImageInput.Blob == nil || request.ImageInput.Blob.Hash != hash {
+		t.Fatalf("image input = %+v, want the layerfs blob", request.ImageInput)
 	}
-	if len(request.ReferenceImageURLs) != 1 || !strings.HasPrefix(request.ReferenceImageURLs[0], "data:image/png;base64,") {
-		t.Fatalf("references = %q", request.ReferenceImageURLs)
+	if len(request.ReferenceImageInputs) != 1 || request.ReferenceImageInputs[0].Blob == nil {
+		t.Fatalf("reference inputs = %+v", request.ReferenceImageInputs)
 	}
 }
 

@@ -354,6 +354,7 @@ func buildImageTool(resolved resolved, opts Options, catalog map[mediaModelKey]s
 		BaseURL: candidate.provider.API.BaseURL,
 		Model:   candidate.model.ModelID,
 		Client:  httpClient(opts),
+		Store:   opts.Artifacts,
 	}); err != nil {
 		state.Reason = err.Error()
 		return nil, state, []modelcfg.Issue{issue(candidate.provider.ProviderID, "media.image", err.Error())}
@@ -365,6 +366,7 @@ func buildImageTool(resolved resolved, opts Options, catalog map[mediaModelKey]s
 				APIKey:  apiKey,
 				Model:   model.ModelID,
 				Client:  httpClient(opts),
+				Store:   opts.Artifacts,
 			})
 		},
 		func(reason string) mediaadapter.ImageProvider { return &failingImageProvider{reason: reason} },
@@ -404,6 +406,7 @@ func buildVideoTool(resolved resolved, opts Options, catalog map[mediaModelKey]s
 		Client:        httpClient(opts),
 		MaxAssetBytes: opts.MaxAssetBytes,
 		Fetcher:       fetcher(opts),
+		Store:         opts.Artifacts,
 	}); err != nil {
 		state.Reason = err.Error()
 		return nil, state, []modelcfg.Issue{issue(candidate.provider.ProviderID, "media.video", err.Error())}
@@ -417,6 +420,7 @@ func buildVideoTool(resolved resolved, opts Options, catalog map[mediaModelKey]s
 				Client:        httpClient(opts),
 				MaxAssetBytes: opts.MaxAssetBytes,
 				Fetcher:       fetcher(opts),
+				Store:         opts.Artifacts,
 			})
 		},
 		func(reason string) mediaadapter.VideoProvider { return &failingVideoProvider{reason: reason} },

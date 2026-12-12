@@ -1,0 +1,302 @@
+package mediaadapter
+
+// Streaming JSON request bodies.
+//
+// Media requests may carry a layerfs image reference. The image must never be
+// read into a []byte or base64-encoded into a string: a 32MiB image would then
+// coexist with a ~43MiB base64 copy and the json.Marshal buffer. The writers
+// below serialize request objects by hand: scalar fields use a small bounded
+// write, and a BlobReference is opened and piped through base64.NewEncoder
+// directly into the HTTP request body. See references.go for the matching
+// resolver contract.
+
+import (
+	"encoding/base64"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/jixoai/keel/internal/layerfs"
+)
+
+// streamJSONBody starts a goroutine that writes one JSON body into a pipe and
+// returns the read side for the HTTP transport. An error from write is surfaced
+// to the transport through CloseWithError. The caller owns the reader and
+// should close it once the request finishes.
+func streamJSONBody(write func(io.Writer) error) *io.PipeReader {
+	reader, writer := io.Pipe()
+	go func() {
+		if err := write(writer); err != nil {
+			_ = writer.CloseWithError(err)
+			return
+		}
+		_ = writer.Close()
+	}()
+	return reader
+}
+
+// jsonObjectWriter is a small streaming JSON object writer. It exists so a
+// media request can interleave a streamed image with ordinary scalar fields
+// without materializing the whole request.
+type jsonObjectWriter struct {
+	w      io.Writer
+	first  bool
+	closed bool
+}
+
+func newJSONObject(w io.Writer) *jsonObjectWriter {
+	_, _ = io.WriteString(w, "{")
+	return &jsonObjectWriter{w: w, first: true}
+}
+
+func (o *jsonObjectWriter) key(name string) error {
+	if !o.first {
+		if _, err := io.WriteString(o.w, ","); err != nil {
+			return err
+		}
+	}
+	o.first = false
+	if err := writeJSONString(o.w, name); err != nil {
+		return err
+	}
+	_, err := io.WriteString(o.w, ":")
+	return err
+}
+
+func (o *jsonObjectWriter) stringField(name, value string) error {
+	if err := o.key(name); err != nil {
+		return err
+	}
+	return writeJSONString(o.w, value)
+}
+
+func (o *jsonObjectWriter) intField(name string, value int) error {
+	if err := o.key(name); err != nil {
+		return err
+	}
+	_, err := io.WriteString(o.w, strconv.Itoa(value))
+	return err
+}
+
+func (o *jsonObjectWriter) boolField(name string, value bool) error {
+	if err := o.key(name); err != nil {
+		return err
+	}
+	if value {
+		_, err := io.WriteString(o.w, "true")
+		return err
+	}
+	_, err := io.WriteString(o.w, "false")
+	return err
+}
+
+func (o *jsonObjectWriter) rawField(name string, write func(io.Writer) error) error {
+	if err := o.key(name); err != nil {
+		return err
+	}
+	return write(o.w)
+}
+
+func (o *jsonObjectWriter) close() error {
+	if o.closed {
+		return nil
+	}
+	o.closed = true
+	_, err := io.WriteString(o.w, "}")
+	return err
+}
+
+// writeJSONString writes s as a JSON string without building a second copy.
+// It is deliberately small: media fields are prompts, model ids and URLs, not
+// arbitrary application objects.
+func writeJSONString(w io.Writer, s string) error {
+	if _, err := io.WriteString(w, `"`); err != nil {
+		return err
+	}
+	for index := 0; index < len(s); {
+		c := s[index]
+		switch {
+		case c == '"' || c == '\\':
+			if _, err := io.WriteString(w, `\`); err != nil {
+				return err
+			}
+			if _, err := w.Write([]byte{c}); err != nil {
+				return err
+			}
+			index++
+		case c == '\n':
+			if _, err := io.WriteString(w, `\n`); err != nil {
+				return err
+			}
+			index++
+		case c == '\r':
+			if _, err := io.WriteString(w, `\r`); err != nil {
+				return err
+			}
+			index++
+		case c == '\t':
+			if _, err := io.WriteString(w, `\t`); err != nil {
+				return err
+			}
+			index++
+		case c < 0x20:
+			if _, err := fmt.Fprintf(w, `\u%04x`, c); err != nil {
+				return err
+			}
+			index++
+		case c < utf8.RuneSelf:
+			if _, err := w.Write([]byte{c}); err != nil {
+				return err
+			}
+			index++
+		default:
+			r, size := utf8.DecodeRuneInString(s[index:])
+			if r == utf8.RuneError && size == 1 {
+				if _, err := io.WriteString(w, `\ufffd`); err != nil {
+					return err
+				}
+				index++
+				continue
+			}
+			if _, err := w.Write([]byte(s[index : index+size])); err != nil {
+				return err
+			}
+			index += size
+		}
+	}
+	_, err := io.WriteString(w, `"`)
+	return err
+}
+
+// writeMediaInputJSON writes one resolved input as a JSON value: a quoted URL,
+// or a quoted data URL whose payload is streamed from layerfs. It never builds
+// the data URL string in memory.
+func writeMediaInputJSON(w io.Writer, input MediaInput, store *layerfs.Store) error {
+	if input.Blob == nil {
+		return writeJSONString(w, input.URL)
+	}
+	if store == nil {
+		return configError("media", "stream", "a layerfs image reference needs an artifact store")
+	}
+	if !input.Blob.Hash.Valid() || input.Blob.Size <= 0 || supportedImageMIME(input.Blob.Mime) == "" {
+		return configError("media", "stream", "the layerfs image reference is malformed")
+	}
+	object, err := store.Open(input.Blob.Hash)
+	if err != nil {
+		return &Error{
+			Family: "media", Op: "stream", Kind: KindRequest,
+			Message: fmt.Sprintf("layerfs object %s is not available", input.Blob.Hash.Prefixed()),
+			Err:     err,
+		}
+	}
+	defer func() { _ = object.Close() }()
+	if _, err := io.WriteString(w, `"data:`+input.Blob.Mime+`;base64,`); err != nil {
+		return err
+	}
+	encoder := base64.NewEncoder(base64.StdEncoding, w)
+	copied, copyErr := io.Copy(encoder, io.LimitReader(object, input.Blob.Size))
+	closeErr := encoder.Close()
+	if copyErr != nil {
+		return copyErr
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	if copied != input.Blob.Size {
+		return &Error{
+			Family: "media", Op: "stream", Kind: KindRequest,
+			Message: fmt.Sprintf("layerfs object %s changed while it was streamed", input.Blob.Hash.Prefixed()),
+		}
+	}
+	_, err = io.WriteString(w, `"`)
+	return err
+}
+
+// effectiveMediaInput prefers the structured resolver output and falls back to
+// the legacy string a direct caller may supply.
+func effectiveMediaInput(structured MediaInput, legacy string) MediaInput {
+	if !structured.IsZero() {
+		return structured
+	}
+	legacy = strings.TrimSpace(legacy)
+	if legacy == "" {
+		return MediaInput{}
+	}
+	return MediaInput{URL: legacy}
+}
+
+func effectiveMediaInputs(structured []MediaInput, legacy []string) []MediaInput {
+	if len(structured) > 0 {
+		out := make([]MediaInput, 0, len(structured))
+		for _, input := range structured {
+			if !input.IsZero() {
+				out = append(out, input)
+			}
+		}
+		return out
+	}
+	if len(legacy) == 0 {
+		return nil
+	}
+	out := make([]MediaInput, 0, len(legacy))
+	for _, value := range legacy {
+		value = strings.TrimSpace(value)
+		if value != "" {
+			out = append(out, MediaInput{URL: value})
+		}
+	}
+	return out
+}
+
+// writeOptionalString writes a field only when value is non-empty.
+func (o *jsonObjectWriter) optionalString(name, value string) error {
+	if strings.TrimSpace(value) == "" {
+		return nil
+	}
+	return o.stringField(name, value)
+}
+
+// writeOptionalInt writes a field only when value is non-zero.
+func (o *jsonObjectWriter) optionalInt(name string, value int) error {
+	if value == 0 {
+		return nil
+	}
+	return o.intField(name, value)
+}
+
+// writeOptionalBool writes a field only when value is non-nil.
+func (o *jsonObjectWriter) optionalBool(name string, value *bool) error {
+	if value == nil {
+		return nil
+	}
+	return o.boolField(name, *value)
+}
+
+// writeOptionalIntPtr writes a field only when value is non-nil.
+func (o *jsonObjectWriter) optionalIntPtr(name string, value *int) error {
+	if value == nil {
+		return nil
+	}
+	return o.intField(name, *value)
+}
+
+// writeMediaInputsArray writes a JSON array of resolved inputs.
+func writeMediaInputsArray(w io.Writer, inputs []MediaInput, store *layerfs.Store) error {
+	if _, err := io.WriteString(w, "["); err != nil {
+		return err
+	}
+	for index, input := range inputs {
+		if index > 0 {
+			if _, err := io.WriteString(w, ","); err != nil {
+				return err
+			}
+		}
+		if err := writeMediaInputJSON(w, input, store); err != nil {
+			return err
+		}
+	}
+	_, err := io.WriteString(w, "]")
+	return err
+}

@@ -32,6 +32,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/jixoai/keel/internal/layerfs"
 )
 
 // Defaults for the video job lifecycle. The total deadline bounds create +
@@ -66,6 +68,13 @@ type OpenAIVideoConfig struct {
 	JobTimeout time.Duration
 	// PollInterval is the delay between status polls. Zero uses 2 seconds.
 	PollInterval time.Duration
+	// Store is the layerfs object store used to stream image inputs. Nil is
+	// legal for a text-to-video call; a layerfs reference then fails closed.
+	Store *layerfs.Store
+	// Journal is the durable tool-call -> job-id journal. Zero derives a
+	// layerfs journal from Store; nil with no Store makes GenerateVideo fail
+	// closed (a billable job needs crash-replay protection).
+	Journal VideoJobJournal
 }
 
 // OpenAIVideoProvider implements VideoProvider over the OpenAI videos job
@@ -79,6 +88,8 @@ type OpenAIVideoProvider struct {
 	maxAsset     int64
 	fetcher      AssetFetcher
 	fallback     *HTTPVideoProvider
+	store        *layerfs.Store
+	journal      VideoJobJournal
 }
 
 var _ VideoProvider = (*OpenAIVideoProvider)(nil)
@@ -111,6 +122,10 @@ func NewOpenAIVideoProvider(cfg OpenAIVideoConfig) (*OpenAIVideoProvider, error)
 	if fetcher == nil {
 		fetcher = NewHTTPFetcher(cfg.MaxAssetBytes)
 	}
+	journal := cfg.Journal
+	if journal == nil && cfg.Store != nil {
+		journal = NewLayerFSVideoJobJournal(cfg.Store.Root())
+	}
 	provider := &OpenAIVideoProvider{
 		wire:         wire,
 		model:        strings.TrimSpace(cfg.Model),
@@ -119,6 +134,8 @@ func NewOpenAIVideoProvider(cfg OpenAIVideoConfig) (*OpenAIVideoProvider, error)
 		pollInterval: pollInterval,
 		maxAsset:     maxAsset,
 		fetcher:      fetcher,
+		store:        cfg.Store,
+		journal:      journal,
 	}
 	// The fallback is a compatibility path, not a retry: it is used only when
 	// the job endpoint itself is absent (404/405), i.e. before a job exists.
@@ -128,6 +145,7 @@ func NewOpenAIVideoProvider(cfg OpenAIVideoConfig) (*OpenAIVideoProvider, error)
 		Model:            cfg.Model,
 		Client:           cfg.Client,
 		MaxResponseBytes: cfg.MaxResponseBytes,
+		Store:            cfg.Store,
 	}); err == nil {
 		provider.fallback = fallback
 	}
@@ -137,16 +155,12 @@ func NewOpenAIVideoProvider(cfg OpenAIVideoConfig) (*OpenAIVideoProvider, error)
 // Name reports the wire family, for diagnostics.
 func (p *OpenAIVideoProvider) Name() string { return "openai-videos" }
 
-type openAIVideoInputReference struct {
-	ImageURL string `json:"image_url,omitempty"`
-}
-
 type openAIVideoCreateRequest struct {
-	Model          string                     `json:"model,omitempty"`
-	Prompt         string                     `json:"prompt"`
-	Seconds        string                     `json:"seconds,omitempty"`
-	Resolution     string                     `json:"resolution,omitempty"`
-	InputReference *openAIVideoInputReference `json:"input_reference,omitempty"`
+	Model      string
+	Prompt     string
+	Seconds    string
+	Resolution string
+	Input      MediaInput
 }
 
 type openAIVideoJobError struct {
@@ -181,18 +195,66 @@ type openAIVideoJob struct {
 }
 
 // GenerateVideo implements VideoProvider: create, poll, download.
+//
+// Crash replay: the runner may replay an uncommitted tool call. The durable
+// tool call id + session key is looked up before create; a hit resumes the
+// journaled job and never POSTs again. After a create, the job id is written to
+// the journal before polling. The Idempotency-Key header is a second defense;
+// it is not the primary one because not every gateway honors it.
 func (p *OpenAIVideoProvider) GenerateVideo(ctx context.Context, req VideoRequest) (VideoBatch, error) {
 	if p == nil || p.wire == nil {
 		return VideoBatch{}, configError(FamilyVideo, "generate", "video job wire is not configured")
+	}
+	callID, ok := ToolCallIDFromContext(ctx)
+	if !ok {
+		return VideoBatch{}, configError(FamilyVideo, "generate",
+			"video generation requires a stable tool call id for crash replay protection")
+	}
+	session, ok := artifactSession(ctx)
+	if !ok {
+		return VideoBatch{}, configError(FamilyVideo, "generate",
+			"video generation requires a session for crash replay protection")
+	}
+	key, err := videoJobJournalKey(session, callID)
+	if err != nil {
+		return VideoBatch{}, err
+	}
+	if p.journal == nil {
+		return VideoBatch{}, configError(FamilyVideo, "generate",
+			"video job journal is not configured; refusing to create a billable job without crash replay protection")
 	}
 	payload, err := p.createPayload(req)
 	if err != nil {
 		return VideoBatch{}, err
 	}
+	fingerprint := videoJobFingerprint(p.wire.baseURL, payload.Model)
 	jobCtx, cancel := context.WithTimeout(ctx, p.jobTimeout)
 	defer cancel()
 
-	raw, status, createErr := p.wire.postJSON(jobCtx, FamilyVideo, "create", p.path, payload, nil)
+	record, found, journalErr := p.journal.Get(jobCtx, key)
+	if journalErr != nil {
+		return VideoBatch{}, &Error{
+			Family: FamilyVideo, Op: "journal", Kind: KindConfig, Retryable: false,
+			Message: "the video job journal could not be read; refusing to create a duplicate job",
+			Err:     journalErr,
+		}
+	}
+	if found {
+		if record.Fingerprint != fingerprint {
+			return VideoBatch{}, &Error{
+				Family: FamilyVideo, Op: "journal", Kind: KindConfig, Retryable: false,
+				Message: "the journaled video job belongs to a different provider/model; refusing to poll or create",
+			}
+		}
+		return p.finishJob(jobCtx, openAIVideoJob{ID: record.JobID}, req, payload.Model)
+	}
+
+	body := streamJSONBody(func(w io.Writer) error {
+		return writeOpenAIVideoCreate(w, payload, p.store)
+	})
+	defer func() { _ = body.Close() }()
+	headers := map[string]string{"Idempotency-Key": videoJobIdempotencyKey(key)}
+	raw, status, createErr := p.wire.postStream(jobCtx, FamilyVideo, "create", p.path, body, headers)
 	if createErr != nil {
 		// Only a missing job endpoint is a compatibility fact. A 400/5xx/timeout
 		// may have created (and billed) a job; falling back or retrying there
@@ -209,8 +271,24 @@ func (p *OpenAIVideoProvider) GenerateVideo(ctx context.Context, req VideoReques
 	if err != nil {
 		return VideoBatch{}, err
 	}
+	if err := p.journal.Put(context.WithoutCancel(jobCtx), key, VideoJobRecord{JobID: job.ID, Fingerprint: fingerprint}); err != nil {
+		// The job exists and may be billed. Do not continue with a state that a
+		// replay cannot recognize: a retry would create a second job.
+		return VideoBatch{}, &Error{
+			Family: FamilyVideo, Op: "journal", Kind: KindArtifact, Retryable: false,
+			Message: fmt.Sprintf("video job %s was created but its replay journal could not be written; refusing to continue", job.ID),
+			Err:     err,
+		}
+	}
+	return p.finishJob(jobCtx, job, req, payload.Model)
+}
+
+// finishJob polls and downloads one job. It is shared by the create and replay
+// paths so a replay cannot diverge from the original lifecycle.
+func (p *OpenAIVideoProvider) finishJob(ctx context.Context, job openAIVideoJob, req VideoRequest, fallbackModel string) (VideoBatch, error) {
+	var err error
 	if !job.terminal() {
-		job, err = p.poll(jobCtx, job)
+		job, err = p.poll(ctx, job)
 		if err != nil {
 			return VideoBatch{}, err
 		}
@@ -231,7 +309,7 @@ func (p *OpenAIVideoProvider) GenerateVideo(ctx context.Context, req VideoReques
 		}
 	}
 
-	asset, err := p.downloadContent(jobCtx, job)
+	asset, err := p.downloadContent(ctx, job)
 	if err != nil {
 		return VideoBatch{}, err
 	}
@@ -245,7 +323,7 @@ func (p *OpenAIVideoProvider) GenerateVideo(ctx context.Context, req VideoReques
 	asset.Width = width
 	asset.Height = height
 	return VideoBatch{
-		Model:  firstNonEmpty(job.Model, payload.Model),
+		Model:  firstNonEmpty(job.Model, fallbackModel),
 		Assets: []ProviderAsset{asset},
 		Usage: Usage{
 			InputTokens:  firstPositive(job.Usage.InputTokens, job.Usage.PromptTokens),
@@ -263,26 +341,63 @@ func (p *OpenAIVideoProvider) createPayload(req VideoRequest) (openAIVideoCreate
 	if req.DurationSeconds > 0 {
 		payload.Seconds = strconv.Itoa(req.DurationSeconds)
 	}
-	references := make([]string, 0, 1+len(req.ReferenceImageURLs))
-	if strings.TrimSpace(req.ImageURL) != "" {
-		references = append(references, strings.TrimSpace(req.ImageURL))
-	}
-	for _, reference := range req.ReferenceImageURLs {
-		if strings.TrimSpace(reference) != "" {
-			references = append(references, strings.TrimSpace(reference))
-		}
-	}
-	if len(references) > 1 {
+	primary := effectiveMediaInput(req.ImageInput, req.ImageURL)
+	references := effectiveMediaInputs(req.ReferenceImageInputs, req.ReferenceImageURLs)
+	if !primary.IsZero() && len(references) > 0 {
 		return openAIVideoCreateRequest{}, requestError(FamilyVideo, "generate",
 			"the openai-videos wire accepts one input reference", []FieldError{{
 				Field:   "reference_image_urls",
 				Message: "at most one image_to_video input (image_url wins over the reference list)",
 			}})
 	}
-	if len(references) == 1 {
-		payload.InputReference = &openAIVideoInputReference{ImageURL: references[0]}
+	if len(references) > 1 {
+		return openAIVideoCreateRequest{}, requestError(FamilyVideo, "generate",
+			"the openai-videos wire accepts one input reference", []FieldError{{
+				Field:   "reference_image_urls",
+				Message: "at most one image_to_video input",
+			}})
+	}
+	if !primary.IsZero() {
+		payload.Input = primary
+	} else if len(references) == 1 {
+		payload.Input = references[0]
 	}
 	return payload, nil
+}
+
+// writeOpenAIVideoCreate serializes one create request while streaming a
+// layerfs image through base64.NewEncoder. No image bytes or base64 string are
+// materialized here.
+func writeOpenAIVideoCreate(w io.Writer, payload openAIVideoCreateRequest, store *layerfs.Store) error {
+	object := newJSONObject(w)
+	if payload.Model != "" {
+		if err := object.stringField("model", payload.Model); err != nil {
+			return err
+		}
+	}
+	if err := object.stringField("prompt", payload.Prompt); err != nil {
+		return err
+	}
+	if err := object.optionalString("seconds", payload.Seconds); err != nil {
+		return err
+	}
+	if err := object.optionalString("resolution", payload.Resolution); err != nil {
+		return err
+	}
+	if !payload.Input.IsZero() {
+		if err := object.rawField("input_reference", func(inner io.Writer) error {
+			reference := newJSONObject(inner)
+			if err := reference.rawField("image_url", func(value io.Writer) error {
+				return writeMediaInputJSON(value, payload.Input, store)
+			}); err != nil {
+				return err
+			}
+			return reference.close()
+		}); err != nil {
+			return err
+		}
+	}
+	return object.close()
 }
 
 func parseVideoJob(raw []byte, op string) (openAIVideoJob, error) {
@@ -589,7 +704,10 @@ func (p *OpenAIVideoProvider) jobPath(id string) string {
 func (p *OpenAIVideoProvider) jobFailure(job openAIVideoJob, status string, kind ErrorKind) *Error {
 	message := "video job " + status
 	if job.Error != nil {
-		code := strings.TrimSpace(job.Error.Code)
+		// The provider controls both fields. An upstream may echo a credential
+		// in either; sanitize both and bound them before they reach a log, an
+		// event or the model context.
+		code := sanitize(job.Error.Code, p.wire.apiKey)
 		detail := sanitize(job.Error.Message, p.wire.apiKey)
 		switch {
 		case code != "" && detail != "":

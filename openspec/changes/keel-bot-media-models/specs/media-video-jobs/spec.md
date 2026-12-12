@@ -32,8 +32,9 @@ job 的模型、时长与尺寸 MUST 取自 provider 响应（缺失时回退请
 #### Scenario: 终态失败与取消
 - **WHEN** job 状态变为 `failed`（带 `error.code`/`error.message`）或 `cancelled`
 - **THEN** `failed` 返回 `error_type:"upstream_error"`、`cancelled` 返回
-  `error_type:"cancelled"`，两者都 `retryable:false`；消息包含 provider 的
-  code/message（经脱敏），MUST NOT 下载内容、MUST NOT 创建第二个 job
+  `error_type:"cancelled"`，两者都 `retryable:false`；`error.code` 与
+  `error.message` 都 MUST 经凭据脱敏与长度限制后再进入错误，MUST NOT 下载内容、
+  MUST NOT 创建第二个 job
 
 ### Requirement: 超时不自动重试，避免二次计费
 
@@ -55,6 +56,28 @@ MUST NOT 回退到其它 wire；返回的错误 MUST 标记 `retryable:false`。
 - **WHEN** `POST /videos` 返回 500
 - **THEN** 只发出一次创建请求，返回非重试错误，MUST NOT 调用同步
   `/videos/generations`
+
+### Requirement: 崩溃重放不得重复创建计费 job
+
+runner 对未提交的 tool call 是 at-least-once 重放，视频 job 创建是可计费请求。每个
+job 创建 MUST 以 durable tool call 身份（session + toolCallId）为 key：
+
+- create 前 MUST 查询持久 journal；命中 MUST 直接恢复该 job 的轮询/下载，MUST NOT 再次
+  `POST /videos`。
+- create 成功后 MUST 先把 job id 写入 journal，再开始轮询；记录 MUST 带 provider/model
+  fingerprint，绑定变化时 MUST fail closed。
+- 没有 journal、session 或 toolCallId 时 MUST 在 create 前返回 typed `config`，MUST NOT
+  发起计费请求；journal 读坏或写失败 MUST fail closed。
+- create 请求 MAY 额外带 `Idempotency-Key` 作为第二道防线，但 MUST NOT 只依赖它。
+
+#### Scenario: 创建后崩溃/重放
+- **GIVEN** 首次调用创建了 job 并把 job id 写入 journal，随后在轮询阶段超时/崩溃
+- **WHEN** runner 以同一 session + toolCallId 重放
+- **THEN** 创建请求计数仍为 1，重放继续轮询并下载结果
+
+#### Scenario: 缺少 journal 或 call id
+- **WHEN** job provider 没有 journal，或 context 没有 tool call id/session
+- **THEN** 返回 `error_type:"config"`，创建请求计数为 0
 
 ### Requirement: A6API/Magpie 兼容的创建形状
 
@@ -99,15 +122,21 @@ provider Bearer token 发给重定向目标。内容响应 MAY 是二进制或 J
 - **WHEN** `/content` 返回 302 到 `https://storage.example/asset.mp4`
 - **THEN** 视频字节从该 URL 获取，且该请求没有 `Authorization` 头
 
+#### Scenario: JSON base64 内容
+- **WHEN** `/content` 返回 `{"b64_json":"..."}`、`{"data":"..."}` 或
+  `{"data":{"b64_json":"..."}}`
+- **THEN** 三种形状都解码为同一视频字节，MIME 为 `video/mp4`
+
 ### Requirement: 媒体引用解析为 provider 可执行的输入
 
 图片与视频工具（i2i/i2v）的 `image_url` 与 `reference_image_urls` MUST 在 provider
 调用前解析：
 
-- `sha256:<hex>` MUST 从 layerfs 读取对象，校验大小与图片类型后编码为
-  `data:<mime>;base64,...`；
+- `sha256:<hex>` MUST 解析为 layerfs 对象句柄（hash/mime/size）：只读有界前缀做类型
+  嗅探、用 stat 校验大小，MUST NOT 读取整图或生成完整 base64 字符串；wire MUST 把对象
+  流式编码进请求体；
 - `https:` URL MUST 原样透传（provider 自行获取）；
-- `data:` URL MUST 原样透传，但 MUST 校验其声明的是受支持的图片 MIME 与大小；
+- `data:` URL MUST 原样透传，但 MUST 用有界流式解码校验解码后大小与声明 MIME；
 - 本地路径（绝对/相对/Windows/家目录）、`http:`、`file:`、`ftp:` 以及其它协议 MUST
   返回 typed 请求错误，字段路径 MUST 指向具体参数（例如
   `reference_image_urls[1]`）。
@@ -122,6 +151,20 @@ provider Bearer token 发给重定向目标。内容响应 MAY 是二进制或 J
 #### Scenario: 本地路径与 http 被拒
 - **WHEN** `image_url` 是 `/tmp/a.png`、`C:\a.png` 或 `http://example.com/a.png`
 - **THEN** 返回 `invalid_request`，provider 请求数为 0
+
+### Requirement: 媒体输入不得整图进内存
+
+image/video wire 的请求体 MUST 流式构造：layerfs 图片 MUST 通过
+`base64.NewEncoder` 从对象直接写入 HTTP body（`io.Pipe`/chunked），MUST NOT 先
+`io.ReadAll` 整图、MUST NOT 调用 `base64.EncodeToString` 生成完整 data URL，也 MUST NOT
+`json.Marshal` 包含完整 data URL 的请求对象。`data:` URL 的大小校验 MUST 为有界流式
+解码，不得为验大小先分配完整解码缓冲。
+
+#### Scenario: 大图流式 i2v
+- **GIVEN** 一个 8MiB 的 layerfs PNG 引用
+- **WHEN** 视频工具把它作为 `image_url` 创建 job
+- **THEN** provider 收到的 `input_reference.image_url` 解码后与对象逐字节一致，
+  且实现路径不出现整图 `ReadAll` 或 `EncodeToString`
 
 ### Requirement: 引用大小与类型边界
 

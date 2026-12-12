@@ -24,6 +24,20 @@ func ArtifactSessionFromContext(ctx context.Context) (string, bool) {
 	return session, ok && session != ""
 }
 
+type toolCallIDKey struct{}
+
+// WithToolCallID attaches the durable tool call id the runner replays. Media
+// providers that create billable jobs use it as their crash-replay identity.
+func WithToolCallID(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, toolCallIDKey{}, strings.TrimSpace(id))
+}
+
+// ToolCallIDFromContext reads the durable tool call id.
+func ToolCallIDFromContext(ctx context.Context) (string, bool) {
+	id, ok := ctx.Value(toolCallIDKey{}).(string)
+	return id, ok && strings.TrimSpace(id) != ""
+}
+
 // artifactSession resolves the retention owner of one tool call. A serving
 // runtime stamps the attempt's (tenant, session) scope on every tool context
 // (agentcore.WithToolRunScope); an explicit WithArtifactSession wins for a
@@ -319,13 +333,19 @@ func (t *VideoTool) ExecutionMode() agentcore.ToolExecutionMode {
 }
 
 // Execute implements agentcore.AgentTool.
-func (t *VideoTool) Execute(ctx context.Context, _ string, args json.RawMessage, _ agentcore.ToolUpdateFunc) (toolResult agentcore.AgentToolResult, err error) {
+func (t *VideoTool) Execute(ctx context.Context, callID string, args json.RawMessage, _ agentcore.ToolUpdateFunc) (toolResult agentcore.AgentToolResult, err error) {
 	defer recoverToolPanic(FamilyVideo, &toolResult, &err)
 	var input VideoToolArgs
 	if err := json.Unmarshal(args, &input); err != nil {
 		return toolFailure("arguments are not valid JSON: "+err.Error(), ToolCodeInvalidArguments, false, nil, nil), nil
 	}
 	echo := newVideoRequestEcho(input)
+	callID = strings.TrimSpace(callID)
+	if callID == "" {
+		return toolFailure("video generation requires a stable tool call id for crash replay protection",
+			ToolCodeInvalidArguments, false, nil, echo), nil
+	}
+	ctx = WithToolCallID(ctx, callID)
 	session, ok := artifactSession(ctx)
 	if !ok {
 		return toolFailure("the video adapter has no session for artifact retention",

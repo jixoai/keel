@@ -54,8 +54,13 @@ PR1 不改 `mediawiring`、不改视频 wire、不加 artifact 路由。
   内轮询、超时不重试（避免二次计费），终态 failed/cancelled 有稳定错误分类；创建形状
   用 `resolution` 与字符串 `seconds`（不发送 A6API 会 400 的 `size`）；没有 job 端点的
   provider（404/405）在创建前回退既有同步 wire。媒体工具的 `image_url`/
-  `reference_image_urls` 支持 `sha256:` layerfs 引用（转 data URL，i2i/i2v）、
-  `https:`/`data:` 透传，拒绝本地路径与 `http:`，统一 32 MiB 与图片类型校验。
+  `reference_image_urls` 支持 `sha256:` layerfs 引用（i2i/i2v）、`https:`/`data:`
+  透传，拒绝本地路径与 `http:`，统一 32 MiB 与图片类型校验。
+- 复核修复（PR3）：视频 job 以 durable `session + toolCallId` journal 防崩溃重放重复
+  计费（create 前查、create 后先落 jobId、重放只 poll；`Idempotency-Key` 仅第二道
+  防线）；图片引用只保留 layerfs 句柄，四条 wire 用 `io.Pipe` + `base64.NewEncoder`
+  流式写请求体，禁止整图 `ReadAll`/`EncodeToString`/`json.Marshal`；job 的
+  `error.code` 与 `error.message` 都脱敏。
 - **不**新增 artifact 读回路由（PR4）；**不**改 TTS/STT/decision 的模型选择与 wire；
   **不**做 per-input 模型覆盖。
 

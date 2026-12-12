@@ -5,8 +5,11 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
+
+	"github.com/jixoai/keel/internal/layerfs"
 )
 
 // ImageRequest is one image generation (or reference-guided edit) call. Model
@@ -26,6 +29,12 @@ type ImageRequest struct {
 	N                  int
 	ImageURL           string
 	ReferenceImageURLs []string
+	// ImageInput and ReferenceImageInputs are the resolved structured form.
+	// A layerfs sha256 reference becomes a Blob and is streamed by the wire;
+	// URL/data references carry the pass-through string. Providers prefer these
+	// fields when set and fall back to the legacy strings otherwise.
+	ImageInput           MediaInput
+	ReferenceImageInputs []MediaInput
 }
 
 // hermesImageAspectRatios maps the Hermes static aspect_ratio values onto the
@@ -169,12 +178,14 @@ func (a *ImageAdapter) Generate(ctx context.Context, session string, req ImageRe
 				Field: "size", Message: "expected WIDTHxHEIGHT",
 			}})
 	}
-	imageURL, references, err := ResolveImageInputs(ctx, a.References, FamilyImage, req.ImageURL, req.ReferenceImageURLs)
+	imageInput, referenceInputs, err := ResolveImageInputs(ctx, a.References, FamilyImage, req.ImageURL, req.ReferenceImageURLs)
 	if err != nil {
 		return ImageResult{}, err
 	}
-	req.ImageURL = imageURL
-	req.ReferenceImageURLs = references
+	req.ImageInput = imageInput
+	req.ReferenceImageInputs = referenceInputs
+	req.ImageURL = imageInput.LegacyURL()
+	req.ReferenceImageURLs = LegacyMediaURLs(referenceInputs)
 
 	batch, err := guard(FamilyImage, "generate", func() (ImageBatch, error) {
 		return a.Provider.GenerateImage(ctx, req)
@@ -325,6 +336,7 @@ type HTTPImageProvider struct {
 	wire  *wireClient
 	model string
 	path  string
+	store *layerfs.Store
 
 	name string
 }
@@ -339,6 +351,9 @@ type HTTPImageConfig struct {
 	// Client and MaxResponseBytes are optional overrides.
 	Client           *http.Client
 	MaxResponseBytes int64
+	// Store is the layerfs store used to stream sha256 image inputs. Nil is
+	// legal for URL/data references; a Blob input then fails closed.
+	Store *layerfs.Store
 }
 
 // NewHTTPImageProvider validates and builds one image wire client.
@@ -355,6 +370,7 @@ func NewHTTPImageProvider(cfg HTTPImageConfig) (*HTTPImageProvider, error) {
 		wire:  wire,
 		model: strings.TrimSpace(cfg.Model),
 		path:  path,
+		store: cfg.Store,
 		name:  "http-images",
 	}, nil
 }
@@ -365,13 +381,11 @@ var _ ImageProvider = (*HTTPImageProvider)(nil)
 func (p *HTTPImageProvider) Name() string { return p.name }
 
 type imageWireRequest struct {
-	Model              string   `json:"model,omitempty"`
-	Prompt             string   `json:"prompt"`
-	N                  int      `json:"n,omitempty"`
-	Size               string   `json:"size,omitempty"`
-	NegativePrompt     string   `json:"negative_prompt,omitempty"`
-	ImageURL           string   `json:"image_url,omitempty"`
-	ReferenceImageURLs []string `json:"reference_image_urls,omitempty"`
+	Model          string `json:"model,omitempty"`
+	Prompt         string `json:"prompt"`
+	N              int    `json:"n,omitempty"`
+	Size           string `json:"size,omitempty"`
+	NegativePrompt string `json:"negative_prompt,omitempty"`
 }
 
 type imageWireAsset struct {
@@ -402,15 +416,19 @@ func (p *HTTPImageProvider) GenerateImage(ctx context.Context, req ImageRequest)
 		return ImageBatch{}, configError(FamilyImage, "generate", "image wire is not configured")
 	}
 	payload := imageWireRequest{
-		Model:              firstNonEmpty(req.Model, p.model),
-		Prompt:             strings.TrimSpace(req.Prompt),
-		N:                  req.N,
-		Size:               strings.TrimSpace(req.Size),
-		NegativePrompt:     strings.TrimSpace(req.NegativePrompt),
-		ImageURL:           strings.TrimSpace(req.ImageURL),
-		ReferenceImageURLs: req.ReferenceImageURLs,
+		Model:          firstNonEmpty(req.Model, p.model),
+		Prompt:         strings.TrimSpace(req.Prompt),
+		N:              req.N,
+		Size:           strings.TrimSpace(req.Size),
+		NegativePrompt: strings.TrimSpace(req.NegativePrompt),
 	}
-	raw, _, err := p.wire.postJSON(ctx, FamilyImage, "generate", p.path, payload, nil)
+	imageInput := effectiveMediaInput(req.ImageInput, req.ImageURL)
+	referenceInputs := effectiveMediaInputs(req.ReferenceImageInputs, req.ReferenceImageURLs)
+	body := streamJSONBody(func(w io.Writer) error {
+		return writeImageWireRequest(w, payload, imageInput, referenceInputs, p.store)
+	})
+	defer func() { _ = body.Close() }()
+	raw, _, err := p.wire.postStream(ctx, FamilyImage, "generate", p.path, body, nil)
 	if err != nil {
 		return ImageBatch{}, err
 	}
@@ -429,6 +447,44 @@ func (p *HTTPImageProvider) GenerateImage(ctx context.Context, req ImageRequest)
 		},
 	}
 	return batch, nil
+}
+
+// writeImageWireRequest serializes the image request while streaming layerfs
+// image inputs through base64.NewEncoder. Scalar fields only are materialized.
+func writeImageWireRequest(w io.Writer, payload imageWireRequest, imageInput MediaInput, referenceInputs []MediaInput, store *layerfs.Store) error {
+	object := newJSONObject(w)
+	if payload.Model != "" {
+		if err := object.stringField("model", payload.Model); err != nil {
+			return err
+		}
+	}
+	if err := object.stringField("prompt", payload.Prompt); err != nil {
+		return err
+	}
+	if err := object.optionalInt("n", payload.N); err != nil {
+		return err
+	}
+	if err := object.optionalString("size", payload.Size); err != nil {
+		return err
+	}
+	if err := object.optionalString("negative_prompt", payload.NegativePrompt); err != nil {
+		return err
+	}
+	if !imageInput.IsZero() {
+		if err := object.rawField("image_url", func(value io.Writer) error {
+			return writeMediaInputJSON(value, imageInput, store)
+		}); err != nil {
+			return err
+		}
+	}
+	if len(referenceInputs) > 0 {
+		if err := object.rawField("reference_image_urls", func(value io.Writer) error {
+			return writeMediaInputsArray(value, referenceInputs, store)
+		}); err != nil {
+			return err
+		}
+	}
+	return object.close()
 }
 
 // parseImageAssets accepts either an OpenAI images envelope (data[] entries

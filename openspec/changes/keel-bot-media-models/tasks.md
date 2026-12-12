@@ -409,3 +409,45 @@
   `invalid_request` 且 provider 0 请求。
 - 真实 provider：Magpie 无 video 模型；A6API 被反爬/TLS 阻断；S2API 明确 404
   “Videos API is not supported”。本 PR 无真实视频生成证据，已记录为 PR4/配置前置。
+
+### PR3 复核修复（2026-12-12，0 P0 / 3 P1 / 2 P2 全修）
+
+- [x] P1-1 崩溃重放不重复创建计费 job：
+      `VideoTool.Execute` 把 durable callID 写进 context；job provider 以
+      `session + "\x00" + callID` 为 key 查/写 `LayerFSVideoJobJournal`
+      （`<layerfs root>/video-jobs/<sha256(key)>.json`）。create 前查、create 后先写
+      jobId 再轮询；命中 journal 只恢复 poll。记录带 provider/model fingerprint；
+      journal/callID/session 缺失、journal 读坏/写失败都 fail closed；create 额外带
+      `Idempotency-Key: keel-video-<sha256(key)>` 作第二道防线。
+      验证：`TestOpenAIVideoJobReplayResumesJournaledJobWithoutCreatingAgain`
+      （首次 create 后轮询超时 → 同 key 重放 → create 计数仍 1、继续 poll 到完成）、
+      `TestOpenAIVideoJobMissingJournalOrToolCallIDFailsClosed`、
+      `TestVideoToolPassesCallIDToProvider`。
+- [x] P1-2 整图内存红线：
+      `ReferenceResolver` 对 `sha256:` 只 open + stat + 512B 前缀嗅探，返回
+      `BlobReference{Hash,Mime,Size}`；data URL 用 bounded `base64.NewDecoder` +
+      `io.Copy(io.Discard)` 验大小。image/video/sync/job 四条 wire 改为手写流式 JSON
+      （`io.Pipe` + `base64.NewEncoder`），不再 `json.Marshal` 整个 data URL，也不再
+      `base64.EncodeToString`。`postJSON` 注释明确 media wire 必须用 `postStream`。
+      验证：`TestOpenAIVideoJobStreamsLargeLayerFSInput`（8MiB layerfs PNG，服务端解码
+      后逐字节一致）、`TestReferenceResolverSha256ReturnsBlobReference`、
+      `TestImageAdapterResolvesLayerFSReferencesBeforeProvider`；`references.go` 顶部
+      写明禁止 `io.ReadAll`/`EncodeToString` 的代码审查约束。
+- [x] P1-3 job 错误 code 脱敏：`error.code` 与 `error.message` 都走
+      `sanitize(..., apiKey)`（含 512 字节上限）。
+      验证：`TestOpenAIVideoJobFailureCodeIsSanitized`（code=API key，结果只出现
+      `[redacted]`）。
+- [x] P2-1 create 失败测试补计数：`TestOpenAIVideoJobCreateFailureIsNotRetriedOrFellBack`
+      断言 500 后 create 计数恰为 1。
+- [x] P2-2 内容 JSON 下载补形状：`TestOpenAIVideoJobContentJSONBase64Forms` 覆盖
+      `b64_json`、`data` 字符串、`data.b64_json`，断言字节与 `video/mp4`。
+- [x] 门禁（复核轮）：`gofmt -l .` 空；`go vet ./...` 0；`go build ./...` 0；
+      `go test ./...` 111 包全绿；受改动包 `-race` 全绿；
+      `openspec validate keel-bot-media-models --strict` valid；
+      `node site/scripts/check-citations.mjs` 1500 OK。
+- [x] mutation 证据（本地，修复后还原）：
+      - 把 journal 查询改成恒 miss → `TestOpenAIVideoJobReplay...` 变红（create 计数
+        2），还原后绿。
+      - 把 `writeMediaInputJSON` 的 blob 流改成写空 payload → 大图流式用例变红，
+        还原后绿。
+      - 把 `jobFailure` 的 code 脱敏去掉 → code 泄露用例变红，还原后绿。

@@ -307,3 +307,39 @@ video route 构造它，image route 不变。
   查询。S2API 有 video 模型但 `/v1/videos` 明确 404 “Videos API is not supported for
   this platform”。因此本 PR 不伪造真实生成证据；真实视频 E2E 作为 PR4/部署配置前置
   （需要启用 OpenAI videos 通道并实际计费一次）。
+
+### 8.6 复核修复：崩溃重放、整图内存与错误脱敏（2026-12-12）
+
+**P1-1 崩溃重放不得重复创建计费 job。** runner 对未提交的 tool call 是
+at-least-once 重放；只靠 provider 的 `Idempotency-Key` 不够（不是所有网关都实现）。
+因此：
+
+- `VideoTool.Execute` 把 durable `callID` 写进 tool context；job provider 以
+  `session + "\x00" + callID` 为 key。
+- `LayerFSVideoJobJournal`（`<layerfs root>/video-jobs/<sha256(key)>.json`）在 create
+  **前**查、create **后先写 jobId** 再轮询。重放命中时直接恢复 poll，绝不再 POST。
+- 记录同时保存 provider/model fingerprint；绑定变化时 fail closed，不去 poll 另一个
+  endpoint 的 job。
+- 没有 journal、callID 或 session 时，create 前返回 typed `config`，不进行任何计费
+  请求。journal 读坏/写失败同样 fail closed；写失败时 job 已创建，错误标记不可重试。
+- create 请求同时带 `Idempotency-Key: keel-video-<sha256(key)>` 作为第二道防线。
+- 记录不删除：删除会在 tool.result 尚未提交时重新打开 create 窗口。
+
+**P1-2 整图内存红线。** 输入图片不再以完整 `[]byte` 或完整 base64 字符串存在：
+
+- `ReferenceResolver` 对 `sha256:` 只 open + stat + 读 512B 前缀做
+  `DetectContentType`，返回 `BlobReference{Hash,Mime,Size}`，不读图片正文。
+- `data:` URL 的大小校验用 `base64.NewDecoder` + bounded `io.Copy` 流式完成；非 base64
+  只按编码长度做上界拒绝，不整块解码。
+- image/video/sync/job 四条 wire 都改为手写流式 JSON：`io.Pipe` +
+  `base64.NewEncoder` 直接把 layerfs 对象写进请求体；没有 `json.Marshal` 整个
+  data URL，也没有 `base64.EncodeToString`。`postJSON` 的注释明确 media wire 必须用
+  `postStream`。
+- 8MiB layerfs i2v 用例验证服务端解码后的字节与对象逐字节一致。
+
+**P1-3 job 错误 code 脱敏。** provider 的 `error.code` 与 `error.message` 都经
+`sanitize(..., apiKey)`（含长度上限）后再进入错误；回归用例把 code 设成 API key，
+断言结果只出现 `[redacted]`。
+
+**P2。** create 500 用例断言 create 计数恰为 1；内容 JSON 下载补齐
+`b64_json` / `data` 字符串 / `data.b64_json` 三种形状与 MIME/字节断言。

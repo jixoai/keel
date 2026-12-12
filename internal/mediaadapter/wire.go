@@ -60,19 +60,24 @@ func (c *wireClient) endpoint(path string) (string, error) {
 	return c.baseURL + path, nil
 }
 
-// newRequest builds one request against the configured base. body may be nil.
-// The credential is attached here and never travels to another host: the
-// shared client disables redirects.
+// newRequest builds one request with an in-memory body (or none).
 func (c *wireClient) newRequest(ctx context.Context, method, path string, body []byte, contentType string, headers map[string]string) (*http.Request, error) {
-	endpoint, err := c.endpoint(path)
-	if err != nil {
-		return nil, err
-	}
 	var reader io.Reader
 	if body != nil {
 		reader = bytes.NewReader(body)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, endpoint, reader)
+	return c.newRequestReader(ctx, method, path, reader, contentType, headers)
+}
+
+// newRequestReader builds one request against the configured base from a
+// streaming body. The credential is attached here and never travels to another
+// host: the shared client disables redirects.
+func (c *wireClient) newRequestReader(ctx context.Context, method, path string, body io.Reader, contentType string, headers map[string]string) (*http.Request, error) {
+	endpoint, err := c.endpoint(path)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, method, endpoint, body)
 	if err != nil {
 		return nil, &Error{Family: "provider", Op: "request", Kind: KindConfig, Message: "provider request could not be built", Err: err}
 	}
@@ -113,6 +118,10 @@ func (c *wireClient) readResponse(resp *http.Response, family, op string) ([]byt
 
 // postJSON sends one JSON body and returns the response bytes. Non-2xx
 // responses are typed upstream errors carrying a bounded, scrubbed message.
+//
+// Image/video media wires MUST use postStream instead when a request may carry
+// a layerfs image reference: json.Marshal would materialize the full data URL
+// next to the image. postJSON is for bounded, image-free documents.
 func (c *wireClient) postJSON(ctx context.Context, family, op, path string, payload any, headers map[string]string) ([]byte, int, error) {
 	body, err := json.Marshal(payload)
 	if err != nil {
@@ -122,6 +131,22 @@ func (c *wireClient) postJSON(ctx context.Context, family, op, path string, payl
 	if err != nil {
 		return nil, 0, err
 	}
+	resp, err := c.client.Do(req)
+	if err != nil {
+		return nil, 0, providerError(family, op, err)
+	}
+	return c.readResponse(resp, family, op)
+}
+
+// postStream sends one streaming JSON body. The transport uses chunked
+// transfer encoding; the producer goroutine is unblocked if the request fails
+// early because the caller closes the pipe reader.
+func (c *wireClient) postStream(ctx context.Context, family, op, path string, body io.Reader, headers map[string]string) ([]byte, int, error) {
+	req, err := c.newRequestReader(ctx, http.MethodPost, path, body, "application/json", headers)
+	if err != nil {
+		return nil, 0, err
+	}
+	req.ContentLength = -1
 	resp, err := c.client.Do(req)
 	if err != nil {
 		return nil, 0, providerError(family, op, err)
