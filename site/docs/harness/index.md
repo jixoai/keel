@@ -71,9 +71,9 @@ keel serve (one process)
 ├─ HTTP edge            /v1/tenants, /v1/sessions/{id}/input, /v1/sessions/{id}/events[/stream],
 │                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:177
 ├─ Product API (Harness API)
-│   ├─ discovery        GET /v1/capabilities                        internal/harnessapi/api.go:739
+│   ├─ discovery        GET /v1/capabilities                        internal/harnessapi/api.go:742
 │   ├─ sessions         GET /v1/sessions, POST …/{id}/cancel        internal/harnessapi/api.go:543
-│   ├─ decisions        GET/POST /v1/sessions/{id}/decisions[/…]    internal/harnessapi/api.go:554
+│   ├─ decisions        GET/POST /v1/sessions/{id}/decisions[/…]    internal/harnessapi/api.go:557
 │   ├─ tasks            POST/PATCH /v1/sessions/{id}/tasks[/…]      internal/harnessapi/task_write.go:100
 │   ├─ plugins          GET /v1/plugins, POST …/install|{id}/enable|disable|uninstall|update,
 │   │                   GET …/audit, POST /v1/plugin-approvals/{id} internal/harnessapi/plugins.go:56

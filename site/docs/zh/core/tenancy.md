@@ -20,11 +20,11 @@ revision（`internal/store/schema.sql:16`）。`quota_storage_bytes` 通过 `ALT
 
 - 应用不以表属主身份连接：它 `SET ROLE` 到专用非属主角色（`keel_app`，创建时
   `NOLOGIN NOSUPERUSER NOBYPASSRLS`），因为属主与超级用户会绕过 RLS（`internal/store/rls.go:46`、
-  `internal/store/rls.go:265`）。
+  `internal/store/rls.go:271`）。
 - 每张租户表都 `ENABLE` + `FORCE ROW LEVEL SECURITY`，并有一条 `tenant_isolation` 策略，其
   `USING`/`WITH CHECK` 把 `tenant_id` 与 `current_setting('app.tenant_id', true)` 比较。missing-ok
   形式让未设置的变量取 NULL，因此忘记谓词的查询返回**零行**而不是别的租户的数据；运维路径显式用
-  `app.bypass_rls = 'on'` 放行（`internal/store/rls.go:298`）。
+  `app.bypass_rls = 'on'` 放行（`internal/store/rls.go:287`）。
 - 受保护表清单只在一处维护（`internal/store/rls.go:66`）。`plugins` 被刻意排除：插件启用是进程事实而
   不是租户事实，租户角色在它上面没有任何授权（`internal/store/rls.go:54`）。
 - 迁移幂等、用 advisory lock 串行化、对并发目录写错误重试；无法创建角色的集群会**明确失败**，而不是
@@ -77,7 +77,7 @@ curl -s http://127.0.0.1:13750/v1/quota \
 ```
 
 `/v1/quota` 需要带 app-read 权限的 key；运维路由在访问矩阵里标记为 `ModeOperator`，普通租户凭据无法做
-provisioning（`internal/accessgate/matrix.go:184`、`internal/accessgate/matrix.go:506`）。
+provisioning（`internal/accessgate/matrix.go:184`、`internal/accessgate/matrix.go:533`）。
 
 ## 5. 单租户 `keel serve` 与多租户 `cmd/runtime`
 
