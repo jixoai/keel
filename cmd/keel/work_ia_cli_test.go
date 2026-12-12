@@ -46,7 +46,9 @@ func (a workIACLIAccess) Effective(context.Context, access.Principal) (access.Gr
 		access.KeyProjectManage: access.ScopeTenant,
 	}, nil
 }
-func (a workIACLIAccess) CanGrant(context.Context, access.Principal, []access.Grant) error { return nil }
+func (a workIACLIAccess) CanGrant(context.Context, access.Principal, []access.Grant) error {
+	return nil
+}
 func (a workIACLIAccess) BotOwnerAccount(context.Context, uuid.UUID, string) (uuid.UUID, bool, error) {
 	return a.accountID, false, nil
 }
