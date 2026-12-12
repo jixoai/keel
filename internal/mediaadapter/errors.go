@@ -25,6 +25,10 @@ const (
 	KindUpstream ErrorKind = "upstream_error"
 	// KindTimeout is a context deadline or client timeout.
 	KindTimeout ErrorKind = "timeout"
+	// KindCancelled is a provider job that was cancelled, or a caller context
+	// cancelled before the job reached a terminal state. It is not retryable:
+	// a retry would create a second job and bill again.
+	KindCancelled ErrorKind = "cancelled"
 	// KindProviderUnavailable is a recovered provider panic or transport failure.
 	// The attempt may be retried.
 	KindProviderUnavailable ErrorKind = "provider_unavailable"

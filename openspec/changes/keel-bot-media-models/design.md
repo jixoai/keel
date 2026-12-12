@@ -233,6 +233,131 @@ type mediaRouteMap[P any] struct {
 ### 7.4 不做
 
 - 不读取 input 事实的 per-input 媒体覆盖。
-- 不改 video wire（仍同步 `POST /videos/generations`；PR3）。
+- 不改 video wire（PR3 已改；本节记录 PR2 当时的边界）。
 - 不加 artifact HTTP 读回（PR4）。
 - 不改 TTS/STT/decision 的 `chooseModel` 路径；`MediaSelection` 只覆盖 image/video。
+
+## 8. PR3：openai-videos 异步 job 与引用解析
+
+### 8.1 为什么是 job，而不是一个更长的 POST
+
+视频 provider（A6API/Magpie 的 OpenAI videos 兼容面）不是一个同步请求：创建返回 job，
+状态要轮询，结果从 `/content` 取。把这些塞进一个 HTTP 请求只能把超时拉长到整个生成
+时长，失败后也无法判断「是创建没成功，还是任务已计费但响应丢了」。因此 PR3 引入
+`mediaadapter.OpenAIVideoProvider`，实现 `VideoProvider` 接口；`mediawiring` 的
+video route 构造它，image route 不变。
+
+### 8.2 协议与形状
+
+- `POST {base}/videos`（JSON）：`model`、`prompt`、`seconds`（字符串）、`resolution`
+  （字符串）、可选 `input_reference.image_url`。
+  - `seconds` 来自工具的整数 `duration`（`strconv.Itoa`）；0 时省略。
+  - **不发送 `size`**：A6API 对 `size` 恒 400；`resolution` 是该网关的时长/清晰度提示。
+  - 该 wire 只接受一个输入引用；`image_url` 优先于 `reference_image_urls`，多于一个
+    完整引用是 `invalid_request`，不静默丢弃。
+  - `negative_prompt`/`aspect_ratio`/`seed`/`audio` 不在 OpenAI videos 创建形状里，
+    该 wire 不下发；provider 用自己的默认值。工具 schema 仍保留这些字段给同步回退与
+    其它 provider。
+- `GET {base}/videos/{id}`：状态大小写不敏感；`queued`/`in_progress`/未知非终态继续
+  轮询；`completed`/`succeeded`/`success` 进入下载；`failed` 与 `cancelled`/
+  `canceled` 是终态错误。
+- `GET {base}/videos/{id}/content`：带 provider 凭据请求。3xx 重定向的 Location 交给
+  不带凭据的 `AssetFetcher`（复用 `HTTPFetcher` 的 SSRF 边界），**绝不**把 Bearer
+  token 发给存储域。2xx 可以是二进制或 JSON（`url`/`b64_json`/`data`），两种都受同一
+  字节上限约束。响应中的 `seconds`/`size`（以及 provider 若提供的 duration/dimension）
+  回填到 artifact 元数据。
+
+### 8.3 超时与重试策略
+
+- 总超时 `JobTimeout`（默认 10 分钟）覆盖创建、轮询与内容下载；轮询间隔
+  `PollInterval`（默认 2 秒）。
+- **创建恰好一次**。创建的超时/网络错误/5xx 一律不重试、不回退：请求可能已经创建并
+  计费，重试就是第二次计费。错误统一 `retryable:false`。
+- 轮询与内容下载是幂等 GET：传输错误、429、5xx 在总超时内按轮询间隔重试；内容下载
+  最多 3 次。终态 `failed`（`KindUpstream`）/`cancelled`（`KindCancelled`）立即返回，不重试。
+- 总超时耗尽 → `KindTimeout` + `retryable:false`，消息明确说明未重试；调用方取消
+  （非 deadline）→ 新增的 `KindCancelled` + `retryable:false`。两者都不会创建第二个 job。
+- 唯一回退：`POST /videos` 返回 404/405（provider 没有 job 端点）时，在任何 job 存在
+  之前回退到同步 `POST /videos/generations`。400/429/5xx/超时都不回退。
+
+### 8.4 引用解析
+
+工具输入 `image_url` 与 `reference_image_urls` 在 adapter 调 provider 之前统一走
+`mediaadapter.ReferenceResolver`（`mediawiring` 用同一个 layerfs store 与
+`MaxAssetBytes` 构造）：
+
+- `sha256:<hex>`：`layerfs.ParseHash` → `Store.Open` → stat 校验 ≤ `MaxBytes`（默认
+  `DefaultAssetBytes` 32 MiB）→ 只读 512B 前缀做 `http.DetectContentType`（png/jpeg/
+  gif/webp）→ 返回 `BlobReference{Hash,Mime,Size}`；wire 再把对象通过
+  `base64.NewEncoder` 流式写成 `data:<mime>;base64,...`。对象缺失/非图片/超限都是
+  `invalid_request`，字段路径为 `image_url` 或 `reference_image_urls[i]`。
+- `https:`：校验绝对 URL、host、无内嵌凭据后原样透传（provider 自行获取）。
+- `data:`：校验声明 MIME 是受支持图片、payload 可解码且解码后不超限，然后原样透传。
+- 本地路径（绝对/相对/`~`/Windows）、`http:`、`file:`、`ftp:` 及其它 scheme：
+  `invalid_request`，不调用 provider。`http:` 不降级成 `https:`，也不尝试本地读取。
+
+### 8.5 测试与证据边界
+
+- fake provider（httptest）覆盖：创建/轮询 `queued→in_progress→completed`、`failed`、
+  `cancelled`、内容下载（二进制、redirect、JSON URL）、总超时、创建不重试、404 同步
+  回退、500 不回退、`resolution`/`seconds` 形状、无 `size`、i2v 单引用约束。
+- 引用解析覆盖：sha256→BlobReference+流式 data URL（i2i 与 i2v）、https/data 透传、32 MiB/小上限、
+  非图片、缺失对象、本地路径/`http:`/`file:`/`ftp:`/内嵌凭据、列表索引字段。
+- 真实 provider：Magpie `/v1/models` 仅有 `group/free`（text/image 输入、text 输出），
+  没有 video 模型；A6API 在本机 TLS 被重置且返回反爬 HTML，无法完成 `/v1/models`
+  查询。S2API 有 video 模型但 `/v1/videos` 明确 404 “Videos API is not supported for
+  this platform”。因此本 PR 不伪造真实生成证据；真实视频 E2E 作为 PR4/部署配置前置
+  （需要启用 OpenAI videos 通道并实际计费一次）。
+
+### 8.6 复核修复：崩溃重放、整图内存与错误脱敏（2026-12-12）
+
+**P1-1 崩溃重放不得重复创建计费 job。** runner 对未提交的 tool call 是
+at-least-once 重放；只靠 provider 的 `Idempotency-Key` 不够（不是所有网关都实现）。
+因此：
+
+- `VideoTool.Execute` 把 durable `callID` 写进 tool context；job provider 以
+  `session + "\x00" + callID` 为 key。
+- `LayerFSVideoJobJournal`（`<layerfs root>/video-jobs/<sha256(key)>.json`）在 create
+  **前原子 reserve**：`O_CREATE|O_EXCL` 写 `creating` 记录，只有一个 winner 可 POST；
+  loser 等待并读取 winner 的 jobId 后 resume。create **后先写 jobId** 再轮询；记录带
+  provider/model fingerprint，绑定变化时 fail closed。
+- 只有 `creating` 无 jobId（上一次创建结果未知）、journal 读坏、reserve/Put 写失败、
+  缺 journal/callID/session 都 fail closed（config/artifact，非重试），绝不盲 POST。
+  reserve 写失败发生在 create 前，create 计数为 0；jobId Put 失败发生在 create 后，
+  错误标记不可重试且不再轮询。
+- create 请求同时带 `Idempotency-Key: keel-video-<sha256(key)>` 作为第二道防线。
+- 记录不删除：删除会在 tool.result 尚未提交时重新打开 create 窗口。
+
+**P1-2 整图内存红线。** 输入图片不再以完整 `[]byte` 或完整 base64 字符串存在：
+
+- `ReferenceResolver` 对 `sha256:` 只 open + stat + 读 512B 前缀做
+  `DetectContentType`，返回 `BlobReference{Hash,Mime,Size}`，不读图片正文。
+- `data:` URL 的大小校验用 `base64.NewDecoder` + bounded `io.Copy` 流式完成；非 base64
+  只按编码长度做上界拒绝，不整块解码。scheme 判定只对固定前缀做 `EqualFold`，不
+  `ToLower` 整条引用；`sha256:` 在 `ParseHash` 前先按 7+64 字节上限拒绝超长引用。
+  64MiB data URL 回归断言拒绝路径的 `TotalAlloc` 增量小于 16MiB。
+- image/video/sync/job 四条 wire 都改为手写流式 JSON：`io.Pipe` +
+  `base64.NewEncoder` 直接把 layerfs 对象写进请求体；没有 `json.Marshal` 整个
+  data URL，也没有 `base64.EncodeToString`。`postJSON` 的注释明确 media wire 必须用
+  `postStream`。
+- 8MiB layerfs i2v 用例验证服务端解码后的字节与对象逐字节一致。
+- 流式 JSON writer 的 `"`/`\` 转义修复为单反斜线；`json.Unmarshal` round-trip
+  覆盖引号、反斜线、换行、控制字符与 Unicode，并用真实 image provider fake server
+  断言收到的 prompt 与输入逐字节一致。
+
+**P1-3 job 错误 code 脱敏。** provider 的 `error.code` 与 `error.message` 都经
+`sanitize(..., apiKey)`（含长度上限）后再进入错误；回归用例把 code 设成 API key，
+断言结果只出现 `[redacted]`。
+
+**P2。** create 500 用例断言 create 计数恰为 1；内容 JSON 下载补齐
+`b64_json` / `data` 字符串 / `data.b64_json` 三种形状与 MIME/字节断言。404/405 同步
+回退改用 `jobCtx`，回退超 job deadline 返回 `timeout`/`retryable:false`；journal
+腐坏、reserve 失败、jobId Put 失败、fingerprint mismatch 都有 create/poll 计数断言。
+
+残余：create 前原子 reserve 已消除并发/重放双 POST；create 成功后、jobId Put 完成前的
+崩溃会留下 creating 记录，重放按“结果未知”fail closed（不重复 POST，需人工确认/
+清理），reserve 的数据与目录已 fsync（best effort），`Idempotency-Key` 仅第二道防线。
+同步回退没有 job id 可恢复，只带独立 namespace 的 `Idempotency-Key`；journal 记录当前
+不清理（每次 tool call 一个小 JSON）。chunked / 无 Content-Length 的请求尚未用真实
+网关验证；若网关拒绝，后续方案是流式写入有界临时文件并设置已知 `Content-Length`，
+本轮不实现。

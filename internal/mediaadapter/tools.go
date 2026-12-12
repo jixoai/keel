@@ -24,6 +24,20 @@ func ArtifactSessionFromContext(ctx context.Context) (string, bool) {
 	return session, ok && session != ""
 }
 
+type toolCallIDKey struct{}
+
+// WithToolCallID attaches the durable tool call id the runner replays. Media
+// providers that create billable jobs use it as their crash-replay identity.
+func WithToolCallID(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, toolCallIDKey{}, strings.TrimSpace(id))
+}
+
+// ToolCallIDFromContext reads the durable tool call id.
+func ToolCallIDFromContext(ctx context.Context) (string, bool) {
+	id, ok := ctx.Value(toolCallIDKey{}).(string)
+	return id, ok && strings.TrimSpace(id) != ""
+}
+
 // artifactSession resolves the retention owner of one tool call. A serving
 // runtime stamps the attempt's (tenant, session) scope on every tool context
 // (agentcore.WithToolRunScope); an explicit WithArtifactSession wins for a
@@ -182,8 +196,8 @@ func (t *ImageTool) Schema() json.RawMessage {
 		    "negative_prompt": {"type": "string", "description": "Keel extension: content to avoid in the output, when the backend supports it."},
 		    "size": {"type": "string", "description": "Keel extension: explicit output size as WIDTHxHEIGHT; wins over aspect_ratio."},
 		    "n": {"type": "integer", "minimum": 1, "maximum": 8, "description": "Keel extension: number of images to generate."},
-	    "image_url": {"type": "string", "description": "Optional source image for an image-to-image edit (data URL or provider URL)."},
-	    "reference_image_urls": {"type": "array", "items": {"type": "string"}, "maxItems": 8, "description": "Optional reference images."}
+	    "image_url": {"type": "string", "description": "Optional source image for an image-to-image edit. Accepts a layerfs sha256: reference returned by an earlier media tool, an https URL, or a data:image/... URL."},
+	    "reference_image_urls": {"type": "array", "items": {"type": "string"}, "maxItems": 8, "description": "Optional reference images (sha256: layerfs references, https URLs or data:image URLs)."}
 	  },
 	  "required": ["prompt"],
 	  "additionalProperties": false
@@ -303,8 +317,8 @@ func (t *VideoTool) Schema() json.RawMessage {
 	    "duration": {"type": "integer", "minimum": 0, "maximum": 300, "description": "Desired duration in seconds; providers clamp to their supported range."},
 	    "aspect_ratio": {"type": "string", "description": "Output aspect ratio, for example 16:9."},
 	    "resolution": {"type": "string", "description": "Output resolution, for example 1080p."},
-	    "image_url": {"type": "string", "description": "Optional source image for image-to-video."},
-	    "reference_image_urls": {"type": "array", "items": {"type": "string"}, "maxItems": 8, "description": "Optional reference images."},
+	    "image_url": {"type": "string", "description": "Optional source image for image-to-video. Accepts a layerfs sha256: reference returned by an earlier media tool, an https URL, or a data:image/... URL."},
+	    "reference_image_urls": {"type": "array", "items": {"type": "string"}, "maxItems": 8, "description": "Optional reference images (sha256: layerfs references, https URLs or data:image URLs); the OpenAI videos wire uses at most one input reference."},
 	    "seed": {"type": "integer", "description": "Reproducibility seed, when supported."},
 	    "audio": {"type": "boolean", "description": "Request native audio, when supported."}
 	  },
@@ -319,13 +333,19 @@ func (t *VideoTool) ExecutionMode() agentcore.ToolExecutionMode {
 }
 
 // Execute implements agentcore.AgentTool.
-func (t *VideoTool) Execute(ctx context.Context, _ string, args json.RawMessage, _ agentcore.ToolUpdateFunc) (toolResult agentcore.AgentToolResult, err error) {
+func (t *VideoTool) Execute(ctx context.Context, callID string, args json.RawMessage, _ agentcore.ToolUpdateFunc) (toolResult agentcore.AgentToolResult, err error) {
 	defer recoverToolPanic(FamilyVideo, &toolResult, &err)
 	var input VideoToolArgs
 	if err := json.Unmarshal(args, &input); err != nil {
 		return toolFailure("arguments are not valid JSON: "+err.Error(), ToolCodeInvalidArguments, false, nil, nil), nil
 	}
 	echo := newVideoRequestEcho(input)
+	callID = strings.TrimSpace(callID)
+	if callID == "" {
+		return toolFailure("video generation requires a stable tool call id for crash replay protection",
+			ToolCodeInvalidArguments, false, nil, echo), nil
+	}
+	ctx = WithToolCallID(ctx, callID)
 	session, ok := artifactSession(ctx)
 	if !ok {
 		return toolFailure("the video adapter has no session for artifact retention",

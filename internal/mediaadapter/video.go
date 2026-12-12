@@ -5,8 +5,11 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
+
+	"github.com/jixoai/keel/internal/layerfs"
 )
 
 // VideoRequest is one video generation call. The shape mirrors Hermes
@@ -23,6 +26,12 @@ type VideoRequest struct {
 	ReferenceImageURLs []string
 	Seed               *int
 	Audio              *bool
+	// ImageInput and ReferenceImageInputs are the resolved structured form.
+	// A layerfs sha256 reference becomes a Blob and is streamed by the wire;
+	// URL/data references carry the pass-through string. Providers prefer these
+	// fields when set and fall back to the legacy strings otherwise.
+	ImageInput           MediaInput
+	ReferenceImageInputs []MediaInput
 }
 
 // VideoBatch is a provider response before persistence.
@@ -51,6 +60,10 @@ type VideoAdapter struct {
 	Store         ArtifactStore
 	Fetcher       AssetFetcher
 	MaxAssetBytes int64
+	// References resolves sha256:/data:/https: image inputs (i2v) before the
+	// provider call. Nil still validates and passes data/https references
+	// through, but a sha256 reference then fails closed (no layerfs store).
+	References *ReferenceResolver
 }
 
 // MaxVideosPerCall bounds one call; providers normally return one.
@@ -86,6 +99,14 @@ func (a *VideoAdapter) Generate(ctx context.Context, session string, req VideoRe
 				Message: fmt.Sprintf("at most %d reference images are accepted", MaxReferenceImages),
 			}})
 	}
+	imageInput, referenceInputs, err := ResolveImageInputs(ctx, a.References, FamilyVideo, req.ImageURL, req.ReferenceImageURLs)
+	if err != nil {
+		return VideoResult{}, err
+	}
+	req.ImageInput = imageInput
+	req.ReferenceImageInputs = referenceInputs
+	req.ImageURL = imageInput.LegacyURL()
+	req.ReferenceImageURLs = LegacyMediaURLs(referenceInputs)
 
 	batch, err := guard(FamilyVideo, "generate", func() (VideoBatch, error) {
 		return a.Provider.GenerateVideo(ctx, req)
@@ -195,6 +216,7 @@ type HTTPVideoProvider struct {
 	wire  *wireClient
 	model string
 	path  string
+	store *layerfs.Store
 	name  string
 }
 
@@ -207,6 +229,9 @@ type HTTPVideoConfig struct {
 	Path             string
 	Client           *http.Client
 	MaxResponseBytes int64
+	// Store is the layerfs store used to stream sha256 image inputs. Nil is
+	// legal for URL/data references; a Blob input then fails closed.
+	Store *layerfs.Store
 }
 
 // NewHTTPVideoProvider validates and builds one video wire client.
@@ -219,7 +244,7 @@ func NewHTTPVideoProvider(cfg HTTPVideoConfig) (*HTTPVideoProvider, error) {
 	if path == "" {
 		path = "/videos/generations"
 	}
-	return &HTTPVideoProvider{wire: wire, model: strings.TrimSpace(cfg.Model), path: path, name: "http-videos"}, nil
+	return &HTTPVideoProvider{wire: wire, model: strings.TrimSpace(cfg.Model), path: path, store: cfg.Store, name: "http-videos"}, nil
 }
 
 var _ VideoProvider = (*HTTPVideoProvider)(nil)
@@ -228,16 +253,14 @@ var _ VideoProvider = (*HTTPVideoProvider)(nil)
 func (p *HTTPVideoProvider) Name() string { return p.name }
 
 type videoWireRequest struct {
-	Model              string   `json:"model,omitempty"`
-	Prompt             string   `json:"prompt"`
-	NegativePrompt     string   `json:"negative_prompt,omitempty"`
-	Duration           int      `json:"duration,omitempty"`
-	AspectRatio        string   `json:"aspect_ratio,omitempty"`
-	Resolution         string   `json:"resolution,omitempty"`
-	ImageURL           string   `json:"image_url,omitempty"`
-	ReferenceImageURLs []string `json:"reference_image_urls,omitempty"`
-	Seed               *int     `json:"seed,omitempty"`
-	Audio              *bool    `json:"audio,omitempty"`
+	Model          string `json:"model,omitempty"`
+	Prompt         string `json:"prompt"`
+	NegativePrompt string `json:"negative_prompt,omitempty"`
+	Duration       int    `json:"duration,omitempty"`
+	AspectRatio    string `json:"aspect_ratio,omitempty"`
+	Resolution     string `json:"resolution,omitempty"`
+	Seed           *int   `json:"seed,omitempty"`
+	Audio          *bool  `json:"audio,omitempty"`
 }
 
 type videoWireAsset struct {
@@ -268,18 +291,22 @@ func (p *HTTPVideoProvider) GenerateVideo(ctx context.Context, req VideoRequest)
 		return VideoBatch{}, configError(FamilyVideo, "generate", "video wire is not configured")
 	}
 	payload := videoWireRequest{
-		Model:              firstNonEmpty(req.Model, p.model),
-		Prompt:             strings.TrimSpace(req.Prompt),
-		NegativePrompt:     strings.TrimSpace(req.NegativePrompt),
-		Duration:           req.DurationSeconds,
-		AspectRatio:        strings.TrimSpace(req.AspectRatio),
-		Resolution:         strings.TrimSpace(req.Resolution),
-		ImageURL:           strings.TrimSpace(req.ImageURL),
-		ReferenceImageURLs: req.ReferenceImageURLs,
-		Seed:               req.Seed,
-		Audio:              req.Audio,
+		Model:          firstNonEmpty(req.Model, p.model),
+		Prompt:         strings.TrimSpace(req.Prompt),
+		NegativePrompt: strings.TrimSpace(req.NegativePrompt),
+		Duration:       req.DurationSeconds,
+		AspectRatio:    strings.TrimSpace(req.AspectRatio),
+		Resolution:     strings.TrimSpace(req.Resolution),
+		Seed:           req.Seed,
+		Audio:          req.Audio,
 	}
-	raw, _, err := p.wire.postJSON(ctx, FamilyVideo, "generate", p.path, payload, nil)
+	imageInput := effectiveMediaInput(req.ImageInput, req.ImageURL)
+	referenceInputs := effectiveMediaInputs(req.ReferenceImageInputs, req.ReferenceImageURLs)
+	body := streamJSONBody(func(w io.Writer) error {
+		return writeVideoWireRequest(w, payload, imageInput, referenceInputs, p.store)
+	})
+	defer func() { _ = body.Close() }()
+	raw, _, err := p.wire.postStream(ctx, FamilyVideo, "generate", p.path, body, syncVideoIdempotencyHeaders(ctx))
 	if err != nil {
 		return VideoBatch{}, err
 	}
@@ -292,6 +319,73 @@ func (p *HTTPVideoProvider) GenerateVideo(ctx context.Context, req VideoRequest)
 		Assets: assets,
 		Usage:  usage,
 	}, nil
+}
+
+// writeVideoWireRequest serializes the legacy synchronous video request while
+// streaming layerfs image inputs through base64.NewEncoder.
+func writeVideoWireRequest(w io.Writer, payload videoWireRequest, imageInput MediaInput, referenceInputs []MediaInput, store *layerfs.Store) error {
+	object := newJSONObject(w)
+	if payload.Model != "" {
+		if err := object.stringField("model", payload.Model); err != nil {
+			return err
+		}
+	}
+	if err := object.stringField("prompt", payload.Prompt); err != nil {
+		return err
+	}
+	if err := object.optionalString("negative_prompt", payload.NegativePrompt); err != nil {
+		return err
+	}
+	if err := object.optionalInt("duration", payload.Duration); err != nil {
+		return err
+	}
+	if err := object.optionalString("aspect_ratio", payload.AspectRatio); err != nil {
+		return err
+	}
+	if err := object.optionalString("resolution", payload.Resolution); err != nil {
+		return err
+	}
+	if !imageInput.IsZero() {
+		if err := object.rawField("image_url", func(value io.Writer) error {
+			return writeMediaInputJSON(value, imageInput, store)
+		}); err != nil {
+			return err
+		}
+	}
+	if len(referenceInputs) > 0 {
+		if err := object.rawField("reference_image_urls", func(value io.Writer) error {
+			return writeMediaInputsArray(value, referenceInputs, store)
+		}); err != nil {
+			return err
+		}
+	}
+	if err := object.optionalIntPtr("seed", payload.Seed); err != nil {
+		return err
+	}
+	if err := object.optionalBool("audio", payload.Audio); err != nil {
+		return err
+	}
+	return object.close()
+}
+
+// syncVideoIdempotencyHeaders adds the second-line idempotency defense to the
+// legacy synchronous wire. It uses a distinct namespace from the job endpoint
+// so a provider cannot confuse a failed job create (404) with the fallback
+// generation. Missing tool call context simply omits the header.
+func syncVideoIdempotencyHeaders(ctx context.Context) map[string]string {
+	session, ok := artifactSession(ctx)
+	if !ok {
+		return nil
+	}
+	callID, ok := ToolCallIDFromContext(ctx)
+	if !ok {
+		return nil
+	}
+	key, err := videoJobJournalKey(session, callID)
+	if err != nil {
+		return nil
+	}
+	return map[string]string{"Idempotency-Key": videoJobIdempotencyKey("sync\x00" + key)}
 }
 
 func parseVideoAssets(raw []byte, maxBytes int64) ([]ProviderAsset, string, Usage, error) {
