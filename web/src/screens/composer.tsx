@@ -868,13 +868,30 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
         </If>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
           <If when={options().attachments}>
-            <IconButton
-              testID="composer-attach"
-              icon="paperclip"
-              label="添加附件"
-              style={touchTargetStyle(touchLayout())}
-              onPress={() => void addPicked()}
-            />
+            {/* A terminal draws no icon-only action: the same attach action
+                becomes a short text button there. */}
+            <If
+              when={platform.idiom === "terminal"}
+              else={
+                <IconButton
+                  testID="composer-attach"
+                  icon="paperclip"
+                  label="添加附件"
+                  style={touchTargetStyle(touchLayout())}
+                  onPress={() => void addPicked()}
+                />
+              }
+            >
+              <Button
+                testID="composer-attach"
+                variant="ghost"
+                size="sm"
+                label="添加附件"
+                accessibilityLabel="添加附件"
+                style={touchTargetStyle(touchLayout())}
+                onPress={() => void addPicked()}
+              />
+            </If>
           </If>
           <If when={busy() && (options().queue || options().guide)}>
             <Tabs accessibilityLabel="投递方式" testID="composer-mode">
@@ -925,18 +942,35 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
             />
           </If>
           <If when={options().send}>
-            <Button
-              testID="composer-send"
-              variant="default"
-              size="icon"
-              icon="arrow-up"
-              loading={sending()}
-              disabled={!canSend() || stopping() || sending() || commandSubmitting()}
-              accessibilityLabel="发送"
-              style={touchTargetStyle(touchLayout())}
-              onPress={() => void send()}
-              tooltip={submitOnEnter() ? sendHint() : undefined}
-            />
+            <If
+              when={platform.idiom === "terminal"}
+              else={
+                <Button
+                  testID="composer-send"
+                  variant="default"
+                  size="icon"
+                  icon="arrow-up"
+                  loading={sending()}
+                  disabled={!canSend() || stopping() || sending() || commandSubmitting()}
+                  accessibilityLabel="发送"
+                  style={touchTargetStyle(touchLayout())}
+                  onPress={() => void send()}
+                  tooltip={submitOnEnter() ? sendHint() : undefined}
+                />
+              }
+            >
+              <Button
+                testID="composer-send"
+                variant="default"
+                size="sm"
+                label={sending() ? "发送中" : "发送"}
+                loading={sending()}
+                disabled={!canSend() || stopping() || sending() || commandSubmitting()}
+                accessibilityLabel="发送"
+                style={touchTargetStyle(touchLayout())}
+                onPress={() => void send()}
+              />
+            </If>
           </If>
         </View>
       </ComposerSurface>

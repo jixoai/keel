@@ -13,7 +13,10 @@ State: source changes are local to `task/keel-ui-overhaul`. The worktree preview
 - C-axis P1 (the 390 welcome pair showed the session list): replaced the four 390 welcome frames (`baseline-welcome-390-{dark,light}.png`, `after-welcome-390-{dark,light}.png`) and their `evidence/report/` copies with true empty-conversation states, captured after opening `session-row-demo-empty` at 390×844. They remain 2× (780×1688) and the report references the same filenames.
 - C-axis P2 (search below the 44px floor): the 390 search's editable box measured 356×42 inside a 374×44 shell. `session-list.tsx` now requests 46px so the field itself is 44px; the rebuilt bundle measured 356×44 inside 374×46, and the step-1 1× screenshot was recaptured.
 - C-axis P2 (mislabeled Settings step): `step-settings-models-390-dark-english.png` showed the light scheme; it is now `step-settings-models-390-english.png` with no theme claim. The clipped English Settings labels remain an open follow-up.
-- C-axis re-review is pending; B-axis remains pending. Five-state completeness, 375/768/1440, native rendering and real-service proof remain open.
+- B-axis P1 (width test drift): the kit's session-index default is 296px; the pane policy tests now assert 296 and the 260|296|380 readout. The session list and extension rail keep their splitter behavior.
+- B-axis P1 (fixed rail vs the old pane-resize contract): recorded as a deliberate Phase 1 decision in `design/UI-DIRECTION.md` §5 and the `app-shell` delta; `keel-pane-resize` is marked historical for the left rail, and its evidence runner records a supersession instead of failing on removed grips.
+- B-axis P1 (TUI icon-only composer): the terminal now draws visible `添加附件` and `发送` buttons, with a focused `chat-view.tui.test.tsx` assertion; the web icon controls are unchanged.
+- C-axis re-review returned **MERGE** on `53e9451a`; the B-axis fixes are pending re-review. Five-state completeness, 375/768/1440, native rendering and real-service proof remain open.
 
 ## Observed follow-up outside Phase 1
 
@@ -21,9 +24,9 @@ State: source changes are local to `task/keel-ui-overhaul`. The worktree preview
 
 ## Independent review gates
 
-- [ ] A — independent security review of capability gates, authentication boundaries, fixture isolation and secret handling.
-- [ ] B — independent function/linkage review of navigation, session ownership, real-service SSE/update behavior, approvals, failure recovery and draft persistence.
-- [ ] C — independent visual/device review of 375/390/768/1440 layouts, dark/light, five states, touch bounds and overflow.
+- [x] A — independent security review of capability gates, authentication boundaries, fixture isolation and secret handling. **Result: MERGE** (no P0/P1) on `63925bd4`; the later fix range has no security surface.
+- [ ] B — independent function/linkage review of navigation, session ownership, real-service SSE/update behavior, approvals, failure recovery and draft persistence. **Result: NO-MERGE** on `53e9451a` (width test drift, fixed-rail spec/script, TUI icon-only composer); fixes are in the current head, re-review pending.
+- [x] C — independent visual/device review of 375/390/768/1440 layouts, dark/light, five states, touch bounds and overflow. **Result: MERGE** on `53e9451a` after the 390 welcome correction; P2s remain tracked.
 - [ ] Resolve all P0/P1 findings and record remaining P2 items before calling Phase 1 accepted. Do not archive this OpenSpec change before that point.
 
 ## Real environment and host verification

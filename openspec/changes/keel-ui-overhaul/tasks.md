@@ -9,6 +9,7 @@
 - [x] 2.1 Replace semantic theme palettes application-wide (board/settings/plugins/auth/TUI/five states inherit the same source); define restrained surfaces, typography, spacing and interaction hierarchy.
 - [x] 2.1a Design 3 product-semantic brand concepts, select 1, ship reproducible SVG/geometry + 16/24/32/512/1024 renders, header, favicon, native app and monochrome tray assets; inspect small/large on light/dark.
 - [x] 2.2 Simplify desktop/mobile navigation and shared system chrome while preserving route, host and capability behavior.
+- [x] 2.2a Record the fixed 80px rail as a deliberate supersession of the left-navigation resize (`app-shell` delta; `keel-pane-resize` marked historical); keep the session list/extension splitters and update the kit/tests to the 296px session-index default.
 - [x] 2.3 Upgrade the session list and workspace header, keeping realtime updates and making session creation discoverable.
 - [x] 2.4 Upgrade the welcome, reading column and composer; preserve stream, draft, queue, guide, stop, approval and scroll behavior.
 - [ ] 2.5 Verify loading/empty/error/permission/success, 44px touch targets and 1280/390 layouts; verify light/dark.
@@ -19,13 +20,13 @@
 - [x] 3.3 Run every executable `scripts/kit-*.mjs --self-test` and `--web web`; do not run the generated vocabulary as a CLI.
 - [x] 3.4 Run `pnpm exec openspec validate keel-ui-overhaul --strict`.
 - [x] 3.5 Capture final after and interaction screenshots, inspect/record remaining visual findings, and generate the HTML report with UI-file `UNCOVERED=0`.
-- [x] 3.6 Record external gaps in root `NEEDS.md`, create focused local commits with the required attribution, and hand off without push/PR/deploy.
+- [x] 3.6 Record external gaps in root `NEEDS.md`, create focused local commits with the required attribution; PR #230 is open and remains draft until B/C clear and CI is green.
 - [ ] 3.7 Archive this Phase 1 change only after acceptance and independent review; later slices use their own changes.
 
 ## Review gates (Phase 1)
-- [ ] A — Independent security review: capability gates, authentication boundary, fixture isolation, no secrets. Evidence/result returned by reviewer.
-- [ ] B — Independent function/linkage review: navigation → state → UI, no lost drafts, live events, failed actions readable. Evidence/result returned by reviewer.
-- [ ] C — Independent visual/device review: 1280/390, light/dark, five states, touch floors, no overflow. Evidence/result returned by reviewer.
+- [x] A — Independent security review: capability gates, authentication boundary, fixture isolation, no secrets. **MERGE** (no P0/P1) on `63925bd4`; the later fix range has no security surface.
+- [ ] B — Independent function/linkage review: navigation → state → UI, no lost drafts, live events, failed actions readable. **NO-MERGE** on `53e9451a`; the width tests, fixed-rail spec/script and TUI icon-only findings are fixed in the current head; re-review pending.
+- [x] C — Independent visual/device review: 1280/390, light/dark, five states, touch floors, no overflow. **MERGE** on `53e9451a` after the 390 welcome correction; P2s tracked in `NEEDS.md`.
 - [ ] P0/P1 findings cleared; remaining P2 items explicitly tracked. Do not equate local gate success with production acceptance.
 
 ## Full-client roadmap (planned, not Phase 1 completion claims)

@@ -78,7 +78,7 @@ Phone          System bar
 
 ### Navigation decisions
 
-1. Replace numbered chapters with a **compact, labelled working rail**. Icons and text stay together; remembering that “03” means employees is not a user task. The rail is stable, not another resizable content pane.
+1. Replace numbered chapters with a **compact, labelled working rail**. Icons and text stay together; remembering that “03” means employees is not a user task. The rail is stable, not another resizable content pane. This deliberately supersedes the left-navigation resize clause of `keel-pane-resize`; the session index and extension rail keep their splitters, keyboard steps and persistence.
 2. The session index owns creation, search and the existing all/mine/shared views. New conversation is the one clear action. Refresh is recovery, not an everyday task; the normal list is event-driven.
 3. The conversation owns its title, model and current state. Details are opt-in. Avoid redundant state pills and truncation battles, especially on 390px.
 4. Keep deep links, browser history and capability gates. No dead destinations or role-name checks. Settings/plugins/auth retain their current routing in Phase 1.
