@@ -119,6 +119,11 @@ func (s *MetadataStore) Put(hash layerfs.Hash, meta Metadata) error {
 		return fmt.Errorf("artifactstore: encode metadata: %w", err)
 	}
 	raw = append(raw, '\n')
+	// The read side refuses records beyond this bound; writing one would make
+	// the artifact silently unreadable, so the writer enforces the same limit.
+	if len(raw) > maxMetadataBytes {
+		return fmt.Errorf("artifactstore: metadata record is %d bytes (max %d)", len(raw), maxMetadataBytes)
+	}
 
 	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
 		return fmt.Errorf("artifactstore: create metadata directory: %w", err)

@@ -116,6 +116,13 @@ func TestMetadataStoreRejectsBadRecords(t *testing.T) {
 	if err := metadata.Put(hash, Metadata{Kind: "image", Mime: "image/png", Size: 0}); err == nil {
 		t.Fatal("Put accepted a zero size")
 	}
+	// The writer enforces the reader's bound: a record larger than
+	// maxMetadataBytes would be written but never readable.
+	if err := metadata.Put(hash, Metadata{
+		Kind: "image", Mime: "image/png", Size: 5, Name: strings.Repeat("x", maxMetadataBytes),
+	}); err == nil {
+		t.Fatal("Put accepted an oversized record")
+	}
 
 	// Two JSON documents in one record is corruption, not "last wins".
 	path := filepath.Join(metadata.Dir, string(hash)+".json")
