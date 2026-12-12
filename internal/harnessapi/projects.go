@@ -552,7 +552,7 @@ func (s *Server) removeProjectMember(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) listProjectSessions(w http.ResponseWriter, r *http.Request) {
-	_, tenantID, ok := s.requireKey(w, r, access.KeyProjectRead)
+	principal, tenantID, ok := s.requireKey(w, r, access.KeyProjectRead)
 	if !ok {
 		return
 	}
@@ -563,6 +563,13 @@ func (s *Server) listProjectSessions(w http.ResponseWriter, r *http.Request) {
 	links, err := s.cfg.Identity.ListProjectSessions(r.Context(), tenantID, projectID, maxIdentityPageLimit)
 	if err != nil {
 		writeProjectStoreError(w, err)
+		return
+	}
+	// The sibling of the project detail: `project.read` alone must not name a
+	// session the caller cannot read, so the linked set passes through the same
+	// `session.read` filter.
+	links, visibleOK := s.visibleProjectLinks(w, r, principal, links)
+	if !visibleOK {
 		return
 	}
 	views := make([]projectSessionView, 0, len(links))

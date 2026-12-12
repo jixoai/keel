@@ -672,4 +672,18 @@ func TestWorkIAProjectReadDoesNotRevealUnreadableSessions(t *testing.T) {
 	if len(detail.Sessions) != 1 || detail.Sessions[0].SessionID != shown.String() {
 		t.Fatalf("project detail revealed an unreadable session: %+v", detail.Sessions)
 	}
+
+	// The sibling list route is a second door to the same rows; filtering the
+	// detail alone would leave it open.
+	var linked struct {
+		Sessions []struct {
+			SessionID string `json:"sessionId"`
+		} `json:"sessions"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/projects/"+projectID.String()+"/sessions", tenant, nil, &linked); code != http.StatusOK {
+		t.Fatalf("project sessions = %d", code)
+	}
+	if len(linked.Sessions) != 1 || linked.Sessions[0].SessionID != shown.String() {
+		t.Fatalf("project sessions route revealed an unreadable session: %+v", linked.Sessions)
+	}
 }
