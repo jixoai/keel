@@ -21,6 +21,13 @@ import (
 )
 
 func newWorkIATestAPI(t *testing.T) (*Server, *store.Store, uuid.UUID, uuid.UUID, string) {
+	api, st, tenant, accountID, botID, _ := newWorkIATestAPIWithAccess(t)
+	return api, st, tenant, accountID, botID
+}
+
+// newWorkIATestAPIWithAccess is newWorkIATestAPI plus the fake access seam, so a
+// test can narrow session visibility after the fixture is built.
+func newWorkIATestAPIWithAccess(t *testing.T) (*Server, *store.Store, uuid.UUID, uuid.UUID, string, *fakeAccess) {
 	t.Helper()
 	ctx := context.Background()
 	st, err := store.Open(ctx, store.Config{
@@ -78,7 +85,7 @@ func newWorkIATestAPI(t *testing.T) (*Server, *store.Store, uuid.UUID, uuid.UUID
 		Sessions: NewPGSessionLister(st),
 		Logger:   testLogger(),
 	})
-	return api, st, tenant, account.ID, bot.ID
+	return api, st, tenant, account.ID, bot.ID, fa
 }
 
 func createWorkIASession(t *testing.T, st *store.Store, tenant, accountID uuid.UUID, botID string, text string) uuid.UUID {
@@ -532,5 +539,137 @@ func TestWorkIASharedSessionsOnlyInSessionsMode(t *testing.T) {
 	}
 	if !foundShared {
 		t.Fatalf("shared row missing/unmarked: %+v", flat.Sessions)
+	}
+}
+
+// TestWorkIAPinsHideInvisibleSessions closes the leak the A-axis review found:
+// list filters a pin whose session became invisible, but the 409 conflict body
+// and the reorder's "must contain every pin" rule still saw the unfiltered set.
+func TestWorkIAPinsHideInvisibleSessions(t *testing.T) {
+	api, st, tenant, accountID, botID, fa := newWorkIATestAPIWithAccess(t)
+	server := httptest.NewServer(api)
+	defer server.Close()
+	shown := createWorkIASession(t, st, tenant, accountID, botID, "shown")
+	hidden := createWorkIASession(t, st, tenant, accountID, botID, "hidden")
+
+	for _, id := range []uuid.UUID{shown, hidden} {
+		if code := doJSON(t, server.Client(), http.MethodPut, server.URL+"/v1/session-pins/"+id.String(), tenant, nil, nil); code != http.StatusOK {
+			t.Fatalf("pin %s = %d", id, code)
+		}
+	}
+
+	// `hidden` loses visibility (its share was revoked).
+	fa.visibleAll = false
+	fa.visible = access.VisibleResult{
+		IDs:      []string{shown.String()},
+		Scope:    access.ScopeTenant,
+		Decision: access.Decision{Allow: true, Reason: access.ReasonAllow, Key: access.KeySessionPin, Scope: access.ScopeTenant},
+	}
+
+	var list struct {
+		Pins []struct {
+			SessionID string `json:"sessionId"`
+		} `json:"pins"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/session-pins", tenant, nil, &list); code != http.StatusOK {
+		t.Fatalf("pins = %d", code)
+	}
+	if len(list.Pins) != 1 || list.Pins[0].SessionID != shown.String() {
+		t.Fatalf("list leaked an invisible pin: %+v", list.Pins)
+	}
+
+	// The visible subset alone must reorder successfully: the server appends the
+	// stranded pin instead of demanding it from a client that cannot see it.
+	var reordered struct {
+		SortVersion int64 `json:"sortVersion"`
+		Pins        []struct {
+			SessionID string `json:"sessionId"`
+		} `json:"pins"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodPut, server.URL+"/v1/session-pins/order", tenant,
+		map[string]any{"sessionIds": []string{shown.String()}, "sortVersion": 2}, &reordered); code != http.StatusOK {
+		t.Fatalf("reorder of the visible subset = %d (the stranded pin deadlocks the order)", code)
+	}
+	for _, pin := range reordered.Pins {
+		if pin.SessionID == hidden.String() {
+			t.Fatalf("reorder answer leaked the invisible pin: %+v", reordered.Pins)
+		}
+	}
+	if reordered.Pins[0].SessionID != shown.String() {
+		t.Fatalf("visible pin did not take the top slot: %+v", reordered.Pins)
+	}
+
+	// A stale version still conflicts, but the conflict body must not name the
+	// invisible session.
+	var conflict struct {
+		Code        string `json:"code"`
+		SortVersion int64  `json:"sortVersion"`
+		Pins        []struct {
+			SessionID string `json:"sessionId"`
+		} `json:"pins"`
+	}
+	code := doJSON(t, server.Client(), http.MethodPut, server.URL+"/v1/session-pins/order", tenant,
+		map[string]any{"sessionIds": []string{shown.String()}, "sortVersion": 1}, &conflict)
+	if code != http.StatusConflict {
+		t.Fatalf("stale reorder = %d", code)
+	}
+	if conflict.Code != "pin_version_conflict" {
+		t.Fatalf("conflict code = %q", conflict.Code)
+	}
+	for _, pin := range conflict.Pins {
+		if pin.SessionID == hidden.String() {
+			t.Fatalf("conflict body leaked the invisible pin: %+v", conflict.Pins)
+		}
+	}
+}
+
+// TestWorkIAProjectReadDoesNotRevealUnreadableSessions closes the second leak:
+// project.read is a tenant-scope key, so its detail answer must not list sessions
+// the caller cannot read through `session.read`.
+func TestWorkIAProjectReadDoesNotRevealUnreadableSessions(t *testing.T) {
+	api, st, tenant, accountID, botID, fa := newWorkIATestAPIWithAccess(t)
+	server := httptest.NewServer(api)
+	defer server.Close()
+	shown := createWorkIASession(t, st, tenant, accountID, botID, "shown")
+	hidden := createWorkIASession(t, st, tenant, accountID, botID, "hidden")
+	var created struct {
+		Project struct {
+			ProjectID string `json:"projectId"`
+		} `json:"project"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/projects", tenant,
+		map[string]any{"name": "只读项目", "memberBotIds": []string{botID}}, &created); code != http.StatusCreated {
+		t.Fatalf("create project = %d", code)
+	}
+	projectID, err := uuid.Parse(created.Project.ProjectID)
+	if err != nil {
+		t.Fatalf("project id %q: %v", created.Project.ProjectID, err)
+	}
+
+	for _, id := range []uuid.UUID{shown, hidden} {
+		if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/projects/"+projectID.String()+"/sessions", tenant,
+			map[string]any{"sessionId": id.String()}, nil); code != http.StatusCreated {
+			t.Fatalf("link %s = %d", id, code)
+		}
+	}
+
+	// The caller keeps project.read but loses read on one of the sessions.
+	fa.visibleAll = false
+	fa.visible = access.VisibleResult{
+		IDs:      []string{shown.String()},
+		Scope:    access.ScopeTenant,
+		Decision: access.Decision{Allow: true, Reason: access.ReasonAllow, Key: access.KeySessionRead, Scope: access.ScopeTenant},
+	}
+
+	var detail struct {
+		Sessions []struct {
+			SessionID string `json:"sessionId"`
+		} `json:"sessions"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/projects/"+projectID.String(), tenant, nil, &detail); code != http.StatusOK {
+		t.Fatalf("project detail = %d", code)
+	}
+	if len(detail.Sessions) != 1 || detail.Sessions[0].SessionID != shown.String() {
+		t.Fatalf("project detail revealed an unreadable session: %+v", detail.Sessions)
 	}
 }

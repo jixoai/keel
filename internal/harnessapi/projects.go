@@ -240,7 +240,7 @@ func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) getProject(w http.ResponseWriter, r *http.Request) {
-	_, tenantID, ok := s.requireKey(w, r, access.KeyProjectRead)
+	principal, tenantID, ok := s.requireKey(w, r, access.KeyProjectRead)
 	if !ok {
 		return
 	}
@@ -263,6 +263,14 @@ func (s *Server) getProject(w http.ResponseWriter, r *http.Request) {
 		writeProjectStoreError(w, err)
 		return
 	}
+	// project.read is a tenant-scope key, so holding it must not reveal sessions
+	// the caller cannot read. Session visibility is a relation: filter the linked
+	// set through the same `session.read` check the session list uses, and fail
+	// closed when the access seam is absent or refuses.
+	links, visibleOK := s.visibleProjectLinks(w, r, principal, links)
+	if !visibleOK {
+		return
+	}
 	view := projectViewOf(project)
 	view.MemberCount = len(members)
 	view.SessionCount = len(links)
@@ -283,6 +291,43 @@ func (s *Server) getProject(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"project": view, "members": memberViews, "sessions": linkViews, "bots": bots,
 	})
+}
+
+// visibleProjectLinks drops linked sessions the caller cannot read. It mirrors
+// the session list's authority: `Access.Visible` over `session.read`, failing
+// closed when the seam is missing. Returns ok=false after writing the response.
+func (s *Server) visibleProjectLinks(w http.ResponseWriter, r *http.Request, principal access.Principal, links []store.ProjectSessionRecord) ([]store.ProjectSessionRecord, bool) {
+	if len(links) == 0 {
+		return links, true
+	}
+	if s.cfg.Access == nil {
+		writeErr(w, http.StatusServiceUnavailable, errors.New("project sessions require the identity access surface"))
+		return nil, false
+	}
+	candidates := make([]string, 0, len(links))
+	for _, link := range links {
+		candidates = append(candidates, link.SessionID.String())
+	}
+	visible, err := s.cfg.Access.Visible(r.Context(), principal, access.KeySessionRead, "session", candidates)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return nil, false
+	}
+	if !visible.Allowed() {
+		writeDenied(w, visible.Decision)
+		return nil, false
+	}
+	allowed := make(map[string]bool, len(visible.IDs))
+	for _, id := range visible.IDs {
+		allowed[id] = true
+	}
+	filtered := make([]store.ProjectSessionRecord, 0, len(links))
+	for _, link := range links {
+		if allowed[link.SessionID.String()] {
+			filtered = append(filtered, link)
+		}
+	}
+	return filtered, true
 }
 
 // projectBots builds the Projects L2 projection. The latest row is the member
@@ -854,15 +899,65 @@ func (s *Server) reorderSessionPins(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+
+		// A pin whose session became invisible (its share was revoked) must never
+		// reach the client, so the client cannot name it in `ordered`. The store
+		// nevertheless orders every pin of the owner, so the visible subset alone
+		// would be rejected as incomplete. Append the invisible pins, in their
+		// current order, below everything the caller arranged: the visible order
+		// is what the caller chose, and the stranded pins stay last and harmless
+		// until visibility returns.
+		all, listErr := s.cfg.Identity.ListSessionPins(r.Context(), tenantID, principal.AccountID)
+		if listErr != nil {
+			writeProjectStoreError(w, listErr)
+			return
+		}
+		chosen := make(map[uuid.UUID]bool, len(ordered))
+		for _, id := range ordered {
+			chosen[id] = true
+		}
+		for _, pin := range all {
+			if !allowed[pin.SessionID.String()] && !chosen[pin.SessionID] {
+				ordered = append(ordered, pin.SessionID)
+				chosen[pin.SessionID] = true
+			}
+		}
 	}
 	pins, version, err := s.cfg.Identity.ReorderSessionPins(r.Context(), tenantID, principal.AccountID, ordered, expectedVersion)
 	if err != nil {
 		var conflict *store.PinVersionConflictError
 		if errors.As(err, &conflict) {
+			// The conflict answer lists the owner's current pins so the client can
+			// re-order them; it must not become a second path that leaks a pin whose
+			// session this caller cannot see. Filter through `session.pin` exactly
+			// like the list route, and fall back to an empty list on a refused read
+			// rather than returning the store's unfiltered rows.
+			conflictPins := []store.SessionPinRecord(nil)
+			if len(conflict.Pins) > 0 && s.cfg.Access != nil {
+				ids := make([]string, 0, len(conflict.Pins))
+				for _, pin := range conflict.Pins {
+					ids = append(ids, pin.SessionID.String())
+				}
+				visible, visErr := s.cfg.Access.Visible(r.Context(), principal, access.KeySessionPin, "session", ids)
+				if visErr == nil && visible.Allowed() {
+					allowed := make(map[string]bool, len(visible.IDs))
+					for _, id := range visible.IDs {
+						allowed[id] = true
+					}
+					for _, pin := range conflict.Pins {
+						if allowed[pin.SessionID.String()] {
+							conflictPins = append(conflictPins, pin)
+						}
+					}
+				}
+			}
+			if conflictPins == nil {
+				conflictPins = []store.SessionPinRecord{}
+			}
 			writeJSON(w, http.StatusConflict, map[string]any{
 				"error":       "pin order was updated by another device",
 				"code":        "pin_version_conflict",
-				"pins":        pinViewsOf(conflict.Pins),
+				"pins":        pinViewsOf(conflictPins),
 				"sortVersion": conflict.CurrentVersion,
 			})
 			return
@@ -871,5 +966,38 @@ func (s *Server) reorderSessionPins(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.identityChanged(tenantID, IdentityEventSessions)
+	// The store returns every pin of the owner, including the stranded ones it
+	// just moved to the tail. Answer with the caller's visible subset so the
+	// order response cannot leak a session id the list route hides.
+	if len(pins) > 0 {
+		if s.cfg.Access == nil {
+			writeErr(w, http.StatusServiceUnavailable, errors.New("pins require the identity access surface"))
+			return
+		}
+		ids := make([]string, 0, len(pins))
+		for _, pin := range pins {
+			ids = append(ids, pin.SessionID.String())
+		}
+		visible, visErr := s.cfg.Access.Visible(r.Context(), principal, access.KeySessionPin, "session", ids)
+		if visErr != nil {
+			writeErr(w, http.StatusInternalServerError, visErr)
+			return
+		}
+		if !visible.Allowed() {
+			writeDenied(w, visible.Decision)
+			return
+		}
+		allowed := make(map[string]bool, len(visible.IDs))
+		for _, id := range visible.IDs {
+			allowed[id] = true
+		}
+		filtered := make([]store.SessionPinRecord, 0, len(pins))
+		for _, pin := range pins {
+			if allowed[pin.SessionID.String()] {
+				filtered = append(filtered, pin)
+			}
+		}
+		pins = filtered
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"pins": pinViewsOf(pins), "sortVersion": version})
 }
