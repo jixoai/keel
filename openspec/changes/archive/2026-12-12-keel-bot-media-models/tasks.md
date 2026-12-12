@@ -1,5 +1,12 @@
 # Tasks: keel-bot-media-models（PR1）
 
+> **归档残余（2026-12-12）**：PR1–4 已全部合入 `main`：PR1 #155（`10e1f692`）、
+> PR2 #211（`b571ea66`）、PR3 #225（`1604e4e3`）、PR4 #226（squash `f7d69ef3`，
+> 即本归档基线）。真实 provider 图片/视频 E2E 仍 **BLOCKED**，继续由
+> [jixoai/keel#133](https://github.com/jixoai/keel/issues/133) 跟踪（Magpie 无 video
+> 模型、A6API 反爬/TLS、S2API `/v1/videos` 404）。本归档只证明代码与本地/fixture
+> 证据已交付，**不得**据此声称真实生成已通过。
+>
 > 基线：`origin/main` @ `5fb3991a`（#136 v20 已合入；任务起始于 `cd26376d`；同步上游一律用 merge，不 rebase、不 force）。
 > PR #155 已于 2026-12-10T23:49:52Z 以 head `380b9ff9` squash 合入（`10e1f692`）；
 > 本文件所在的 follow-up PR 基于 `origin/main` @ `06a07486`，只承接第三轮补丁
