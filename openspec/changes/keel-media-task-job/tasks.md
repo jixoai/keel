@@ -21,8 +21,9 @@
 - [x] 2.4 所有 task-job 错误路径（failed/cancelled、submit/status 信封、
   `error.code`、嵌套 `data.error`）以本 provider API key 脱敏
 - [x] 2.5 并发等待预算覆盖 winner submit：journal 默认使用 job context
-  deadline（无 deadline 15 分钟）；winner submit 写 lease，短 `ReserveWait`
-  下仍 resume，lease 缺失/过期只报 unknown outcome、不二次 submit
+  deadline（无 deadline 15 分钟）；winner 在 reservation 成功即发布 lease
+  （早于 fsync），短 `ReserveWait` 下仍 resume，lease 缺失/过期只报 unknown
+  outcome、不二次 submit
 
 ## 3. 配置与接线
 - [x] 3.1 `modelcfg.API.Wire` 词汇 + `validMediaWire` 校验（未知值、非媒体 family）
@@ -47,7 +48,9 @@
   报因、缺省 wire 行为逐项不变
 - [x] 4.8 慢 submit 握手：50ms 预算 + 150ms submit 仍 resume；生产默认预算
   5.5s 慢 submit 回归（Windows 行为等价）；fake clock 断言默认跟随 context
-  deadline 而非旧 5s；无 lease 的短预算只 unknown、不提交
+  deadline 而非旧 5s；无 lease 的短预算只 unknown、不提交；winner 在
+  Reserve 与 BeginSubmit 之间被 gate（task-job 与 legacy video 双 wire）
+  仍 resume，证明 reservation 期即发布 lease
 - [x] 4.9 `PutStream` 直连与 adapter 空结果回归：零字节产物与 `Put` 一样拒绝
 
 ## 5. 真实 E2E

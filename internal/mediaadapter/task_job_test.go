@@ -841,6 +841,81 @@ func TestTaskJobJournalDefaultWaitFollowsContextDeadline(t *testing.T) {
 	}
 }
 
+// journalWithReserveGate wraps the production journal and pauses the winner
+// after Reserve returns, i.e. after the reservation is durable but before
+// BeginSubmit is called. This is the Windows CI window: slow file.Sync and
+// directory fsync can delay the lease beyond a waiter's budget.
+type journalWithReserveGate struct {
+	*LayerFSVideoJobJournal
+	afterReserve func()
+}
+
+func (j *journalWithReserveGate) Reserve(ctx context.Context, key, fingerprint string) (VideoJobRecord, bool, error) {
+	record, claimed, err := j.LayerFSVideoJobJournal.Reserve(ctx, key, fingerprint)
+	if claimed && err == nil && j.afterReserve != nil {
+		j.afterReserve()
+	}
+	return record, claimed, err
+}
+
+func TestTaskJobImageReplayWaitsWhenReservationPrecedesSubmit(t *testing.T) {
+	fixture := newTaskJobServer(t)
+	reserveReturned := make(chan struct{})
+	releaseSubmit := make(chan struct{})
+	var reserveOnce, releaseOnce sync.Once
+	release := func() { releaseOnce.Do(func() { close(releaseSubmit) }) }
+	t.Cleanup(release)
+	journal := &journalWithReserveGate{
+		LayerFSVideoJobJournal: &LayerFSVideoJobJournal{
+			Dir:         t.TempDir(),
+			ReserveWait: 50 * time.Millisecond,
+			ReservePoll: time.Millisecond,
+		},
+		afterReserve: func() {
+			reserveOnce.Do(func() { close(reserveReturned) })
+			<-releaseSubmit
+		},
+	}
+	provider, err := NewTaskJobImageProvider(TaskJobImageConfig{
+		BaseURL:      fixture.server.URL,
+		APIKey:       "task-key",
+		Model:        "muse-image-ext",
+		PollInterval: time.Millisecond,
+		JobTimeout:   5 * time.Second,
+		Journal:      journal,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := taskJobContext(t, "session-reserve-gate", "call-reserve-gate")
+	errs := make([]error, 2)
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		_, errs[0] = provider.GenerateImage(ctx, ImageRequest{Prompt: "x"})
+	}()
+	waitForTaskSignal(t, reserveReturned, "winner reservation")
+	// The winner is between Reserve and BeginSubmit. The reservation itself
+	// already published the lease, so this waiter must not fail closed.
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		_, errs[1] = provider.GenerateImage(ctx, ImageRequest{Prompt: "x"})
+	}()
+	time.Sleep(150 * time.Millisecond)
+	release()
+	wg.Wait()
+	for index, err := range errs {
+		if err != nil {
+			t.Fatalf("caller %d: %v", index, err)
+		}
+	}
+	if submits, _, _ := fixture.snapshot(); submits != 1 {
+		t.Fatalf("submits = %d, want exactly one", submits)
+	}
+}
+
 func TestTaskJobImageRequiresJournalAndCallIdentity(t *testing.T) {
 	fixture := newTaskJobServer(t)
 	provider, err := NewTaskJobImageProvider(TaskJobImageConfig{

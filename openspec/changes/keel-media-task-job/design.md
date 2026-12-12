@@ -37,9 +37,11 @@ poll (GET, 幂等, 总超时 15min, 间隔 5s)
   reserve → 唯一 winner submit → 写 task id → poll；顺序/并发重放只 resume。
   校验失败不占用 journal，修正后同一 tool call 仍可提交。
 - 并发等待预算：journal 默认使用调用方 job context 的 deadline（无 deadline 时
-  15 分钟），覆盖 winner 的 reserve/submit/Put；winner 在 submit 期间写
-  `VideoJobSubmitLease` 标记，等待方即使配置了更短的 `ReserveWait`，只要租约有效
-  就继续等 task id；租约缺失/过期才按预算报 unknown outcome，绝不二次 submit。
+  15 分钟），覆盖 winner 的 reserve/submit/Put；winner 在 **reservation 成功即**
+  写 `VideoJobSubmitLease`（早于 reservation 的 fsync，避免 Windows
+  FlushFileBuffers 数秒窗口），`BeginSubmit` 再刷新到 submit 预算。等待方即使
+  配置了更短的 `ReserveWait`，只要租约有效就继续等 task id；租约缺失/过期才按
+  预算报 unknown outcome，绝不二次 submit。
 
 ## 3. 内存与 SSRF 边界
 

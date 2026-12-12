@@ -117,6 +117,23 @@ func (j *LayerFSVideoJobJournal) sleepContext(ctx context.Context, d time.Durati
 	return sleepContext(ctx, d)
 }
 
+// mediaJobSubmitBudgetKey carries the submit window a winner's lease must
+// cover. Providers put it on the job context before reserving, so the
+// reservation itself can publish a lease before the (possibly slow) fsync.
+type mediaJobSubmitBudgetKey struct{}
+
+func withMediaJobSubmitBudget(ctx context.Context, budget time.Duration) context.Context {
+	if budget <= 0 {
+		return ctx
+	}
+	return context.WithValue(ctx, mediaJobSubmitBudgetKey{}, budget)
+}
+
+func mediaJobSubmitBudget(ctx context.Context) time.Duration {
+	budget, _ := ctx.Value(mediaJobSubmitBudgetKey{}).(time.Duration)
+	return budget
+}
+
 func (j *LayerFSVideoJobJournal) submitPath(key string) (string, error) {
 	path, err := j.recordPath(key)
 	if err != nil {
@@ -125,25 +142,47 @@ func (j *LayerFSVideoJobJournal) submitPath(key string) (string, error) {
 	return strings.TrimSuffix(path, ".json") + ".submit", nil
 }
 
-// BeginSubmit marks the winner's billable submit as in flight until end is
-// called or the lease expires. The expiry is the submit budget, not a
-// heartbeat: a crash leaves the marker until it expires, which keeps replays
-// from POSTing again during the provider's possible in-flight window.
-func (j *LayerFSVideoJobJournal) BeginSubmit(key string, budget time.Duration) func() {
+// publishLease writes the in-flight marker atomically (temp file + rename) so
+// a concurrent reader can never observe a torn value and mistake a live
+// winner for a crashed one.
+func (j *LayerFSVideoJobJournal) publishLease(key string, expires time.Time) error {
 	path, err := j.submitPath(key)
 	if err != nil {
-		return func() {}
+		return err
 	}
+	temp, err := os.CreateTemp(j.Dir, ".lease-*")
+	if err != nil {
+		return err
+	}
+	tempName := temp.Name()
+	defer func() { _ = os.Remove(tempName) }()
+	if _, err := temp.WriteString(strconv.FormatInt(expires.UnixNano(), 10)); err != nil {
+		_ = temp.Close()
+		return err
+	}
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tempName, path)
+}
+
+func (j *LayerFSVideoJobJournal) clearSubmitLease(key string) {
+	if path, err := j.submitPath(key); err == nil {
+		_ = os.Remove(path)
+	}
+}
+
+// BeginSubmit refreshes the winner's submit lease to the submit budget. The
+// reservation already published one; this call extends it for a submit that
+// starts after a slow reservation fsync.
+func (j *LayerFSVideoJobJournal) BeginSubmit(key string, budget time.Duration) func() {
 	if budget <= 0 {
 		budget = defaultJournalReserveWait
 	}
-	expires := j.nowTime().Add(budget).UnixNano()
-	if err := os.WriteFile(path, []byte(strconv.FormatInt(expires, 10)), 0o600); err != nil {
-		return func() {}
-	}
+	_ = j.publishLease(key, j.nowTime().Add(budget))
 	var once sync.Once
 	return func() {
-		once.Do(func() { _ = os.Remove(path) })
+		once.Do(func() { j.clearSubmitLease(key) })
 	}
 }
 
@@ -205,8 +244,17 @@ func (j *LayerFSVideoJobJournal) Reserve(ctx context.Context, key, fingerprint s
 				State:       videoJobStateCreating,
 				CreatedAt:   time.Now().UTC().Unix(),
 			}
+			// Publish the in-flight lease before writing/syncing the reservation
+			// body. On Windows the reservation's FlushFileBuffers can take
+			// seconds; a waiter with a short budget must still see that a live
+			// winner owns the create. The lease only claims "a submit is in
+			// flight", never a task id.
+			if budget := mediaJobSubmitBudget(ctx); budget > 0 {
+				_ = j.publishLease(key, j.nowTime().Add(budget))
+			}
 			if err := writeJournalReservation(file, record); err != nil {
 				_ = os.Remove(path)
+				j.clearSubmitLease(key)
 				return VideoJobRecord{}, false, &Error{
 					Family: FamilyVideo, Op: "journal", Kind: KindArtifact,
 					Message: "video job journal reservation could not be written; refusing to create", Err: err,

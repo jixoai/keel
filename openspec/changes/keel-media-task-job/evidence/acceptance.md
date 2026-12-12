@@ -36,6 +36,7 @@ The first review result was **需修，0 P0 / 3 P1 / 2 P2**. The branch now cove
 | remove the API key from task-job sanitizers | `TestTaskJobFailureSecretsAreSanitized`, `TestTaskJobSubmitEnvelopeSecretsAreSanitized` (raw key in message) |
 | replace streamed reference encoding with `io.ReadAll` + `EncodeToString` | `TestTaskJobReferenceEncodingDoesNotBufferWholeBlob` (26,787,440 bytes allocated for a 4 MiB blob) |
 | remove the submit lease | `TestTaskJobImageConcurrentReplaySlowSubmitResumes` (50 ms budget + 150 ms submit must resume) |
+| remove the reservation-time lease | `TestTaskJobImageReplayWaitsWhenReservationPrecedesSubmit`, `TestOpenAIVideoJobConcurrentReplayWaitsOutReservationWindow` (winner gated between Reserve and BeginSubmit) |
 | restore the old 5s default reserve wait | `TestTaskJobJournalDefaultWaitFollowsContextDeadline` (fake clock sees 5s instead of the 10s context deadline) |
 | let `PutStream` accept an empty body | `TestLayerFSPutStreamRejectsEmptyObject`, `TestTaskJobImageEmptyResultIsRejected` |
 
@@ -51,11 +52,15 @@ The second review result was **需修，0 P0 / 1 P1 / 1 P2**:
   task-job (and legacy video-job) winner writes a `VideoJobSubmitLease` marker
   for its submit budget; a concurrent waiter with a shorter `ReserveWait`
   keeps polling while that lease is live, then resumes the journaled task id.
-  A creating record with no lease still fails closed at the configured budget
-  and never submits. Regressions: 50ms budget + 150ms blocked submit, a 5.5s
+  The lease is published at reservation time (before the reservation fsync),
+  because a Windows `FlushFileBuffers` can take seconds; `BeginSubmit` then
+  refreshes it for the actual submit window. A creating record with no lease
+  still fails closed at the configured budget and never submits. Regressions:
+  50ms budget + 150ms blocked submit, a 5.5s
   submit under the production default, a fake-clock assertion that the default
-  follows a 10s context deadline instead of the old 5s, and a no-lease 20ms
-  budget that fails closed without a second submit.
+  follows a 10s context deadline instead of the old 5s, a no-lease 20ms
+  budget that fails closed without a second submit, and a winner gated between
+  Reserve and BeginSubmit on both the task-job and legacy video wires.
 - **P2 empty artifacts**: `PutStream` now rejects a zero-byte body before
   spooling (and keeps a post-spool `size == 0` guard), matching `Put`'s
   `artifact bytes are empty` semantics. Both the direct store path and the

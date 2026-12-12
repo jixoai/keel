@@ -230,6 +230,9 @@ func (p *OpenAIVideoProvider) GenerateVideo(ctx context.Context, req VideoReques
 	fingerprint := videoJobFingerprint(p.wire.baseURL, payload.Model)
 	jobCtx, cancel := context.WithTimeout(ctx, p.jobTimeout)
 	defer cancel()
+	// Publish this create's window before reserving, so the reservation itself
+	// can carry a lease a concurrent replay can observe.
+	jobCtx = withMediaJobSubmitBudget(jobCtx, mediaJobReserveBudget(p.wire.client, p.jobTimeout))
 
 	record, claimed, journalErr := p.journal.Reserve(jobCtx, key, fingerprint)
 	if journalErr != nil {

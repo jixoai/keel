@@ -823,6 +823,9 @@ func (p *TaskJobImageProvider) GenerateImage(ctx context.Context, req ImageReque
 	fingerprint := taskJobFingerprint(p.job.wire.baseURL, model, p.submitPath)
 	jobCtx, cancel := context.WithTimeout(ctx, p.job.jobTimeout)
 	defer cancel()
+	// Publish this submit's window before reserving, so the reservation itself
+	// can carry a lease a concurrent replay can observe.
+	jobCtx = withMediaJobSubmitBudget(jobCtx, p.job.reserveWaitBudget())
 
 	journal := p.journal
 	record, claimed, journalErr := journal.Reserve(jobCtx, key, fingerprint)
@@ -1094,6 +1097,9 @@ func (p *TaskJobVideoProvider) GenerateVideo(ctx context.Context, req VideoReque
 	fingerprint := taskJobFingerprint(p.job.wire.baseURL, model, p.submitPath)
 	jobCtx, cancel := context.WithTimeout(ctx, p.job.jobTimeout)
 	defer cancel()
+	// Publish this submit's window before reserving, so the reservation itself
+	// can carry a lease a concurrent replay can observe.
+	jobCtx = withMediaJobSubmitBudget(jobCtx, p.job.reserveWaitBudget())
 
 	journal := p.journal
 	record, claimed, journalErr := journal.Reserve(jobCtx, key, fingerprint)
