@@ -316,7 +316,7 @@
 ## PR3：openai-videos 异步 job + 引用解析（2026-12-12）
 
 > 范围：视频 wire 改为 OpenAI videos job（create → poll → content）；创建/超时/重试
-> 策略；媒体输入引用 `sha256:` → data URL（i2i/i2v）、`https:`/`data:` 透传、本地路径
+> 策略；媒体输入引用 `sha256:` → BlobReference + 流式 data URL（i2i/i2v）、`https:`/`data:` 透传、本地路径
 > 与 `http:` 拒绝、32 MiB 与图片类型校验。不在本 PR：artifact HTTP 读回（PR4）、
 > per-input 模型覆盖、TTS/STT/decision、UI/BFF。
 
@@ -451,3 +451,7 @@
       - 把 `writeMediaInputJSON` 的 blob 流改成写空 payload → 大图流式用例变红，
         还原后绿。
       - 把 `jobFailure` 的 code 脱敏去掉 → code 泄露用例变红，还原后绿。
+
+- 残余风险：create 成功后、journal rename 完成前的崩溃窗口依赖 `Idempotency-Key`
+  兜底（不支持该头的网关仍可能重复计费）；同步回退只有 `Idempotency-Key`、没有
+  job id 可恢复；journal 记录当前不清理（每次 tool call 一个小 JSON）。

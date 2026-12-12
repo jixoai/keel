@@ -286,10 +286,11 @@ video route 构造它，image route 不变。
 `mediaadapter.ReferenceResolver`（`mediawiring` 用同一个 layerfs store 与
 `MaxAssetBytes` 构造）：
 
-- `sha256:<hex>`：`layerfs.ParseHash` → `Store.Open` → 读至多 `MaxBytes`（默认
-  `DefaultAssetBytes` 32 MiB）→ `http.DetectContentType` 要求 png/jpeg/gif/webp →
-  `data:<mime>;base64,...`。对象缺失/非图片/超限都是 `invalid_request`，字段路径为
-  `image_url` 或 `reference_image_urls[i]`。
+- `sha256:<hex>`：`layerfs.ParseHash` → `Store.Open` → stat 校验 ≤ `MaxBytes`（默认
+  `DefaultAssetBytes` 32 MiB）→ 只读 512B 前缀做 `http.DetectContentType`（png/jpeg/
+  gif/webp）→ 返回 `BlobReference{Hash,Mime,Size}`；wire 再把对象通过
+  `base64.NewEncoder` 流式写成 `data:<mime>;base64,...`。对象缺失/非图片/超限都是
+  `invalid_request`，字段路径为 `image_url` 或 `reference_image_urls[i]`。
 - `https:`：校验绝对 URL、host、无内嵌凭据后原样透传（provider 自行获取）。
 - `data:`：校验声明 MIME 是受支持图片、payload 可解码且解码后不超限，然后原样透传。
 - 本地路径（绝对/相对/`~`/Windows）、`http:`、`file:`、`ftp:` 及其它 scheme：
@@ -300,7 +301,7 @@ video route 构造它，image route 不变。
 - fake provider（httptest）覆盖：创建/轮询 `queued→in_progress→completed`、`failed`、
   `cancelled`、内容下载（二进制、redirect、JSON URL）、总超时、创建不重试、404 同步
   回退、500 不回退、`resolution`/`seconds` 形状、无 `size`、i2v 单引用约束。
-- 引用解析覆盖：sha256→data URL（i2i 与 i2v）、https/data 透传、32 MiB/小上限、
+- 引用解析覆盖：sha256→BlobReference+流式 data URL（i2i 与 i2v）、https/data 透传、32 MiB/小上限、
   非图片、缺失对象、本地路径/`http:`/`file:`/`ftp:`/内嵌凭据、列表索引字段。
 - 真实 provider：Magpie `/v1/models` 仅有 `group/free`（text/image 输入、text 输出），
   没有 video 模型；A6API 在本机 TLS 被重置且返回反爬 HTML，无法完成 `/v1/models`
@@ -343,3 +344,7 @@ at-least-once 重放；只靠 provider 的 `Idempotency-Key` 不够（不是所�
 
 **P2。** create 500 用例断言 create 计数恰为 1；内容 JSON 下载补齐
 `b64_json` / `data` 字符串 / `data.b64_json` 三种形状与 MIME/字节断言。
+
+残余：create 响应成功后、journal rename 完成前的进程崩溃窗口由 `Idempotency-Key`
+兜底；不支持该头的网关仍可能重复计费。同步回退没有 job id 可恢复，只带独立
+namespace 的 `Idempotency-Key`；journal 记录当前不清理（每次 tool call 一个小 JSON）。
