@@ -380,7 +380,7 @@ func TestOpenAIVideoJobContentJSONURL(t *testing.T) {
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(w, `{"url":"`+serverURL(r)+`/asset.mp4"}`)
 		case r.Method == http.MethodGet && r.URL.Path == "/asset.mp4":
-			w.Header().Set("Content-Type", "video/mp4")
+			w.Header().Set("Content-Type", "application/octet-stream")
 			_, _ = w.Write([]byte("json-url-mp4"))
 		default:
 			http.NotFound(w, r)
@@ -399,7 +399,7 @@ func TestOpenAIVideoJobContentJSONURL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(batch.Assets[0].Data) != "json-url-mp4" {
+	if string(batch.Assets[0].Data) != "json-url-mp4" || batch.Assets[0].Mime != "video/mp4" {
 		t.Fatalf("asset = %+v", batch.Assets[0])
 	}
 }

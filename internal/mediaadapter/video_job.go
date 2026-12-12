@@ -451,8 +451,7 @@ func (p *OpenAIVideoProvider) fetchContentOnce(ctx context.Context, path string)
 		if err := checkAssetSize(FamilyVideo, len(fetched.Data), p.maxAsset); err != nil {
 			return ProviderAsset{}, resp.StatusCode, err
 		}
-		mime := firstNonEmpty(fetched.Mime, "video/mp4")
-		return ProviderAsset{Data: fetched.Data, Mime: mime}, resp.StatusCode, nil
+		return ProviderAsset{Data: fetched.Data, Mime: videoContentMime(fetched.Mime)}, resp.StatusCode, nil
 	}
 
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
@@ -484,7 +483,7 @@ func (p *OpenAIVideoProvider) fetchContentOnce(ctx context.Context, path string)
 			Message: "provider returned an empty video content body",
 		}
 	}
-	return ProviderAsset{Data: data, Mime: firstNonEmpty(contentType, "video/mp4")}, resp.StatusCode, nil
+	return ProviderAsset{Data: data, Mime: videoContentMime(contentType)}, resp.StatusCode, nil
 }
 
 type videoContentEnvelope struct {
@@ -526,7 +525,7 @@ func (p *OpenAIVideoProvider) contentFromJSON(resp *http.Response, path string) 
 		if err := checkAssetSize(FamilyVideo, len(fetched.Data), p.maxAsset); err != nil {
 			return ProviderAsset{}, resp.StatusCode, err
 		}
-		return ProviderAsset{Data: fetched.Data, Mime: firstNonEmpty(fetched.Mime, "video/mp4")}, resp.StatusCode, nil
+		return ProviderAsset{Data: fetched.Data, Mime: videoContentMime(fetched.Mime)}, resp.StatusCode, nil
 	}
 	encoded := strings.TrimSpace(envelope.B64JSON)
 	if encoded == "" {
@@ -642,6 +641,19 @@ func nonRetryableVideoError(op string, err error) error {
 
 func transientJobStatus(status int) bool {
 	return status == 0 || status == http.StatusTooManyRequests || status >= 500
+}
+
+// videoContentMime normalizes a content type. A gateway that serves the bytes
+// as application/octet-stream still produced a video; the artifact contract
+// (and the consumer) expects video/mp4.
+func videoContentMime(contentType string) string {
+	mime := strings.ToLower(strings.TrimSpace(strings.Split(contentType, ";")[0]))
+	switch mime {
+	case "", "application/octet-stream", "binary/octet-stream":
+		return "video/mp4"
+	default:
+		return mime
+	}
 }
 
 // transientJobFailure is the retry predicate for idempotent job GETs. A
