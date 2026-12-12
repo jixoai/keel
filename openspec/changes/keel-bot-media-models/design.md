@@ -333,7 +333,9 @@ at-least-once 重放；只靠 provider 的 `Idempotency-Key` 不够（不是所�
 - `ReferenceResolver` 对 `sha256:` 只 open + stat + 读 512B 前缀做
   `DetectContentType`，返回 `BlobReference{Hash,Mime,Size}`，不读图片正文。
 - `data:` URL 的大小校验用 `base64.NewDecoder` + bounded `io.Copy` 流式完成；非 base64
-  只按编码长度做上界拒绝，不整块解码。
+  只按编码长度做上界拒绝，不整块解码。scheme 判定只对固定前缀做 `EqualFold`，不
+  `ToLower` 整条引用；`sha256:` 在 `ParseHash` 前先按 7+64 字节上限拒绝超长引用。
+  64MiB data URL 回归断言拒绝路径的 `TotalAlloc` 增量小于 16MiB。
 - image/video/sync/job 四条 wire 都改为手写流式 JSON：`io.Pipe` +
   `base64.NewEncoder` 直接把 layerfs 对象写进请求体；没有 `json.Marshal` 整个
   data URL，也没有 `base64.EncodeToString`。`postJSON` 的注释明确 media wire 必须用

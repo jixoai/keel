@@ -3,6 +3,7 @@ package mediaadapter
 import (
 	"context"
 	"encoding/base64"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -52,6 +53,59 @@ func TestReferenceResolverPassesHTTPSAndDataThrough(t *testing.T) {
 		if resolved.URL != reference || resolved.Blob != nil {
 			t.Fatalf("%s: resolved = %+v, want URL pass-through", reference, resolved)
 		}
+	}
+}
+
+func TestReferenceResolverSchemePrefixesAreCaseInsensitive(t *testing.T) {
+	store := openLayerFS(t)
+	raw := pngBytes()
+	hash, _, err := store.PutBytes(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolver := &ReferenceResolver{Store: store}
+	for _, reference := range []string{
+		"DATA:image/png;base64,AAAA",
+		"HTTPS://example.com/reference.png",
+	} {
+		resolved, err := resolver.Resolve(context.Background(), FamilyImage, "image_url", reference)
+		if err != nil {
+			t.Fatalf("%s: %v", reference, err)
+		}
+		if resolved.URL != reference || resolved.Blob != nil {
+			t.Fatalf("%s: resolved = %+v, want the original reference unchanged", reference, resolved)
+		}
+	}
+	upper := strings.ToUpper(hash.Prefixed())
+	resolved, err := resolver.Resolve(context.Background(), FamilyImage, "image_url", upper)
+	if err != nil {
+		t.Fatalf("%s: %v", upper, err)
+	}
+	if resolved.Blob == nil || resolved.Blob.Hash != hash || resolved.Blob.Mime != "image/png" {
+		t.Fatalf("resolved = %+v, want the same blob as %s", resolved, hash.Prefixed())
+	}
+}
+
+func TestReferenceResolverRejectsHugeDataURLWithoutWholeStringCopy(t *testing.T) {
+	// The prefix is lowercase but the payload is uppercase, so a regression to
+	// strings.ToLower(reference) allocates a second ~64MiB string before the
+	// bounded size check can reject it.
+	reference := "data:image/png;base64," + strings.Repeat("A", 64<<20)
+	resolver := &ReferenceResolver{}
+	runtime.GC()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, err := resolver.Resolve(context.Background(), FamilyImage, "image_url", reference)
+	runtime.ReadMemStats(&after)
+	var typed *Error
+	if !asAdapterError(err, &typed) || typed.Kind != KindRequest {
+		t.Fatalf("error = %v, want invalid_request", err)
+	}
+	if !strings.Contains(typed.Message, "over the") {
+		t.Fatalf("message = %q, want an over-limit error", typed.Message)
+	}
+	if delta := after.TotalAlloc - before.TotalAlloc; delta > 16<<20 {
+		t.Fatalf("resolve allocated %d bytes for a %d-byte rejected data URL; want < 16MiB (no whole-string copy)", delta, len(reference))
 	}
 }
 

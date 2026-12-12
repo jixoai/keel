@@ -497,3 +497,20 @@
       - 把转义符号改回 raw 双反斜线 → `TestWriteJSONStringRoundTrip` 变红（invalid JSON）。
       - 去掉 `O_EXCL`（改 `O_CREATE|O_WRONLY`）→ barrier 并发用例 create=2，变红。
       - 回退改回原始 `ctx` → 回退 deadline 用例不再 timeout，变红。
+
+### PR3 最终复核修复（2026-12-12，0 P0 / 1 P1）
+
+- [x] P1 引用 scheme 判定不再 `strings.ToLower(reference)`：只对固定前缀做
+      `hasPrefixFold`（`strings.EqualFold` 有界切片）；`sha256:` 在 `ParseHash`
+      前先按 `len("sha256:")+64` 拒绝超长引用，避免其内部 ToLower 复制整串。
+      验证：`TestReferenceResolverSchemePrefixesAreCaseInsensitive`（`DATA:`/
+      `HTTPS:`/`SHA256:` 前缀大小写无关、URL 原样透传、hash 解析到同一 blob）、
+      `TestReferenceResolverRejectsHugeDataURLWithoutWholeStringCopy`（64MiB data URL
+      快速 over-limit；`TotalAlloc` 增量 < 16MiB）。
+- [x] mutation 证据：把 scheme 判定改回 `strings.ToLower(reference)` → 64MiB 用例
+      变红（`resolve allocated 67135688 bytes ... want < 16MiB`）；还原后绿。
+- [x] 门禁（最终轮）：`gofmt -l .` 空；`go vet ./...` 0；`go build ./...` 0；
+      `go test ./...` 0；受影响包
+      `go test -race -p 1 ./internal/mediaadapter ./internal/mediawiring ./internal/servicehost`
+      全绿；`openspec validate keel-bot-media-models --strict` valid；
+      `node site/scripts/check-citations.mjs` 1500 OK。

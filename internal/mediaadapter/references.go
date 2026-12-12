@@ -27,6 +27,7 @@ package mediaadapter
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
 	"io"
@@ -83,21 +84,29 @@ func (r *ReferenceResolver) Resolve(ctx context.Context, family, field, referenc
 	if reference == "" {
 		return MediaInput{}, referenceError(family, field, "reference is empty")
 	}
-	lower := strings.ToLower(reference)
+	// Compare only the fixed-width scheme prefix case-insensitively. Do not
+	// normalize the whole reference: a 64MiB data URL would allocate a second
+	// 64MiB string before the bounded size check can reject it.
 	switch {
-	case strings.HasPrefix(lower, layerfs.HashPrefix):
+	case hasPrefixFold(reference, layerfs.HashPrefix):
 		return r.resolveBlob(family, field, reference)
-	case strings.HasPrefix(lower, "data:"):
+	case hasPrefixFold(reference, "data:"):
 		return r.validateDataURL(family, field, reference)
-	case strings.HasPrefix(lower, "https://"):
+	case hasPrefixFold(reference, "https://"):
 		return validateHTTPSReference(family, field, reference)
-	case strings.HasPrefix(lower, "http://"):
+	case hasPrefixFold(reference, "http://"):
 		return MediaInput{}, referenceError(family, field, "http URLs are not accepted; use https, a data URL or a sha256: reference")
 	case hasURLScheme(reference):
 		return MediaInput{}, referenceError(family, field, "unsupported reference scheme (only https, data and sha256 are accepted)")
 	default:
 		return MediaInput{}, referenceError(family, field, "local paths are not accepted; use a sha256: reference, an https URL or a data URL")
 	}
+}
+
+// hasPrefixFold compares only the bounded prefix. It never allocates or copies
+// the remainder of value.
+func hasPrefixFold(value, prefix string) bool {
+	return len(value) >= len(prefix) && strings.EqualFold(value[:len(prefix)], prefix)
 }
 
 // ResolveImageInputs resolves image_url and reference_image_urls as one input
@@ -142,6 +151,19 @@ func LegacyMediaURLs(inputs []MediaInput) []string {
 }
 
 func (r *ReferenceResolver) resolveBlob(family, field, reference string) (MediaInput, error) {
+	const maxHashReference = len(layerfs.HashPrefix) + sha256.Size*2
+	if len(reference) > maxHashReference {
+		// Bound before ParseHash: ParseHash lowercases its input, and an
+		// oversized "sha256:" reference must not be copied just to be rejected.
+		return MediaInput{}, referenceError(family, field, "sha256 reference is malformed: hash is too long")
+	}
+	if !strings.HasPrefix(reference, layerfs.HashPrefix) {
+		// Scheme matching is case-insensitive; normalize only the seven-byte
+		// prefix, never the rest of the reference.
+		if hasPrefixFold(reference, layerfs.HashPrefix) {
+			reference = layerfs.HashPrefix + reference[len(layerfs.HashPrefix):]
+		}
+	}
 	hash, err := layerfs.ParseHash(reference)
 	if err != nil {
 		return MediaInput{}, referenceError(family, field, "sha256 reference is malformed: "+err.Error())
