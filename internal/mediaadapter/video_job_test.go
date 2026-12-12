@@ -464,3 +464,38 @@ func openLayerFS(t *testing.T) *layerfs.Store {
 	t.Cleanup(func() { _ = store.Close() })
 	return store
 }
+
+func TestOpenAIVideoJobUsesRequestedDurationWhenProviderOmitsIt(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/videos":
+			_, _ = io.WriteString(w, `{"id":"video_duration","status":"queued"}`)
+		case r.Method == http.MethodGet && r.URL.Path == "/videos/video_duration":
+			_, _ = io.WriteString(w, `{"id":"video_duration","status":"completed","model":"vid-1"}`)
+		case r.Method == http.MethodGet && r.URL.Path == "/videos/video_duration/content":
+			w.Header().Set("Content-Type", "video/mp4")
+			_, _ = w.Write([]byte("duration-mp4"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	provider, err := NewOpenAIVideoProvider(OpenAIVideoConfig{
+		BaseURL: server.URL, APIKey: "video-key", Model: "vid-model",
+		PollInterval: time.Millisecond,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	batch, err := provider.GenerateVideo(context.Background(), VideoRequest{Prompt: "duration", DurationSeconds: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if batch.Assets[0].DurationMillis != 4000 {
+		t.Fatalf("duration = %d, want the requested 4000ms", batch.Assets[0].DurationMillis)
+	}
+	if batch.Assets[0].Width != 0 || batch.Assets[0].Height != 0 {
+		t.Fatalf("dimensions = %dx%d, want unknown", batch.Assets[0].Width, batch.Assets[0].Height)
+	}
+}

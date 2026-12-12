@@ -236,6 +236,11 @@ func (p *OpenAIVideoProvider) GenerateVideo(ctx context.Context, req VideoReques
 		return VideoBatch{}, err
 	}
 	duration, width, height := job.facts()
+	if duration <= 0 && req.DurationSeconds > 0 {
+		// The provider did not report a length; the request's value is the only
+		// fact available and is what the caller asked for.
+		duration = time.Duration(req.DurationSeconds) * time.Second
+	}
 	asset.DurationMillis = duration.Milliseconds()
 	asset.Width = width
 	asset.Height = height
