@@ -99,7 +99,7 @@ function cacheWith(root: BoardMessageView): BoardCache {
 }
 
 test("board：七态词表与租约到期按 ready 呈现", () => {
-  expect(boardStateLabel("waiting")).toBe("等待依赖");
+  expect(boardStateLabel("waiting")).toBe("red-path-must-fail");
   expect(boardStateLabel("paused")).toBe("paused");
   const claimed = task({
     state: "claimed",
