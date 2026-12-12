@@ -134,6 +134,8 @@ export interface QueueItemView {
   attachments?: UnknownAttachmentView[];
   /** `input.edit` 置为 true：卡片处于「编辑中」，它与其后的卡片冻结。 */
   editing?: boolean;
+  /** 服务端推导：这张卡此刻被冻结（不发送）。客户端不得自行推算。 */
+  frozen?: boolean;
   /** 输入的提交时间（epoch ms，账本事件时间戳）；没有时间戳时省略。 */
   createdAt?: number;
 }

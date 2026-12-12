@@ -110,6 +110,12 @@ export function createCoreEngine(sessionId: string): CoreEngine {
     applyDecision(event) {
       core.applyDecision(event);
     },
+    hydratePending(inputs, frozen) {
+      core.hydratePending(inputs, frozen);
+    },
+    applyPendingCard(kind, payload) {
+      core.applyPendingCard(kind, payload);
+    },
     hydrate(events, attachmentIndex) {
       if (attachmentIndex) {
         for (const [key, value] of attachmentIndex) attachmentsByRequest.set(key, value);

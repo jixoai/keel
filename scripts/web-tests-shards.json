@@ -105,6 +105,7 @@
       "src/data/route.test.ts",
       "src/data/session-create.test.ts",
       "src/data/storage-admin.test.ts",
+      "src/data/store.cards.test.ts",
       "src/data/store.decisions-live.test.ts",
       "src/data/update.test.ts",
       "src/data/wire.test.ts",

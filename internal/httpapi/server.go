@@ -274,6 +274,9 @@ func (s *Server) routes() {
 	s.registerExternalRoutes()
 	s.mux.HandleFunc("POST /v1/sessions", s.createSession)
 	s.mux.HandleFunc("POST /v1/sessions/{id}/input", s.input)
+	// Pending-input cards (change keel-message-cards): the session read carries
+	// the unconsumed card stack, and the two mutations edit/withdraw one card.
+	s.registerPendingInputRoutes()
 	s.mux.HandleFunc("POST /v1/sessions/{id}/retry", s.retryTurn)
 	s.mux.HandleFunc("POST /v1/sessions/{id}/run", s.triggerRun)
 	s.mux.HandleFunc("GET /v1/sessions/{id}/run", s.runStatus)
