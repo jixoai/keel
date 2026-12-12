@@ -361,3 +361,97 @@ at-least-once 重放；只靠 provider 的 `Idempotency-Key` 不够（不是所�
 不清理（每次 tool call 一个小 JSON）。chunked / 无 Content-Length 的请求尚未用真实
 网关验证；若网关拒绝，后续方案是流式写入有界临时文件并设置已知 `Content-Length`，
 本轮不实现。
+
+## 9. PR4：session artifact 读回与 Range
+
+### 9.1 路由与访问边界
+
+```text
+GET|HEAD /v1/sessions/{id}/artifacts/{blobRef}
+blobRef = "sha256:" + 64 hex        (prefix/hex 大小写不敏感，规范化为小写)
+```
+
+- accessgate 在 matrix 里声明为 session 资源上的 `session.read`（GET 与 HEAD 各一条；
+  harnessapi mux 也显式注册两个方法，满足 matrix↔mux 的双向 drift 检查；gate 按方法
+  匹配，漏掉 HEAD 会默认拒绝）。租户级 `media.read` 不授权该路由。
+- handler 先做 `requireSession`（tenant + session 归属），再做 blob 引用/元数据校验；
+  错误 session、跨租户与未知 ref 都回答同一个 404，未授权回答 403，避免存在性泄露。
+- 归属有两条事实：layerfs 保留引用（`Store.Refs` 的 `Session` 字符串，负责存活/GC）
+  与 `Put` 写入的 tenant+session 产生标记
+  （`<layerfs root>/artifacts/owners/<hash(tenant,session)>/<sha256>`）。handler 先做
+  `requireSession`（tenant + session 行），`Reader` 再同时校验产生标记与保留引用。
+  session 表是 `(tenant_id, session_id)` 复合主键，且 `POST /v1/sessions` 允许客户端
+  提供 `sessionId`，所以只校验仅含 session 字符串的 layerfs 引用会允许另一租户用相同
+  UUID 的 session 行读取；产生标记用规范化后的 (tenant, session) 对做 key 关闭这个
+  碰撞（生产是 canonical UUID；测试/嵌入的非 UUID 稳定 id 原样参与哈希）。文件写入
+  路径只有层引用、没有产生标记，因此不是可读 artifact。
+
+### 9.2 artifact 元数据（为什么不能嗅探）
+
+layerfs 只存字节与 `(session, seq)` 引用，没有 MIME。读回要求
+`Content-Type: image/png|video/mp4|...` 来自 artifact 元数据且「无元数据时拒绝，不猜」，
+所以 `mediaadapter.LayerFSStore.Put` 在写 CAS 之后、写保留引用之前，按
+`(tenant, session)` owner 落一条
+`<layerfs root>/artifacts/owners/<hash(tenant,session)>/<sha256>.json`（与 owner
+marker 同目录）：
+
+```json
+{"blobId":"sha256:...","kind":"image","mime":"image/png","size":123,"name":"..."}
+```
+
+- 元数据按 (tenant, session) 归属，不是全局内容事实：同一字节被多个租户/session 写入时
+  各自保留自己的 MIME/kind/name，后写者不能覆盖先写者。reader 只读请求 tenant/session
+  的 owner 目录；Alpha 零兼容，全局 `<layerfs root>/artifacts/<sha256>.json` 旧记录不
+  读取、不迁移，按缺失 404。
+- 只有 `agentcore.ToolRunScopeFromContext(ctx)` 存在时才写 owner 元数据与 owner marker
+  （tenant 来自 scope，session 是保留 owner）；没有 scope 的调用不写任何元数据，读回
+  路由本来就拒绝这种对象。
+- 写入用临时文件 + rename（Windows 上 rename 覆盖失败时 remove + rename，与
+  `selfupdate/settings.go` 同一回退）；file sync 后提交。
+- 顺序是 CAS →（有 scope 时）metadata → owner marker → retain：崩溃在
+  metadata/marker 之前留下未引用对象（GC 可回收），不会留下「会话已保留但永远
+  404」的对象；任一写入失败使工具调用失败，不返回一个不可读的引用。
+- MIME 在写入时用 `mime.ParseMediaType` 规范化（去掉参数）；不可解析值、非
+  `image/`/`video/`/`audio/`/`application/octet-stream` 类型、通配 subtype
+  （`image/*` 等与 `*/*`）、以及与 kind 家族不匹配的类型（image kind + `video/mp4`
+  等）都直接使写入失败，不再回退 family 默认；`application/octet-stream` 可作为任意
+  媒体 kind 的声明值；declared 为空时才按 kind 用 family 默认。`MetadataStore.Put`
+  重复同一可服务性校验作为存储层不变量；读取端对既有记录重新执行同一
+  `ValidateServableMime`（含 kind/family 与通配 subtype 拒绝），不一致按不可读 404。
+- 元数据与归属是同一 owner 目录下的两类记录，但职责不同：元数据回答「这个 owner 声明
+  的类型/名字」，产生标记回答「这个 (tenant, session) 是否产生过该对象」；读回同时
+  校验产生标记、layerfs 引用与 owner 元数据。
+
+### 9.3 Range、HEAD 与流式
+
+- handler 设置 `Content-Type`（元数据）、`Content-Length`（ServeContent）、
+  `X-Content-Type-Options: nosniff`、`Content-Security-Policy: default-src 'none';
+  sandbox`、`Cache-Control: private, no-cache` 与表示级强 ETag，然后把打开的
+  `*layerfs.Object` 交给 `http.ServeContent`。
+- ETag 是 `"repr-"+hex(sha256(ownerKey + blobId + canonical MIME + size))`，不再用
+  裸 blobId：同一字节不同 MIME/owner 是不同表示，条件请求只有完全匹配当前 ETag 才
+  304；元数据变化后旧 ETag 必须 200 + 新 `Content-Type`。
+- 缓存选 `private, no-cache` 而不是 `no-store`：允许私有缓存保存响应，但每次复用必须
+  revalidate，保留 304 的带宽收益，同时避免 `max-age` 内元数据变化被旧缓存掩盖；
+  ETag 已含 owner/表示维度，不需要额外 `Vary`。
+- ServeContent 处理单段 `bytes=start-end`、`bytes=start-`、`bytes=-suffix`：
+  206 + `Content-Range: bytes start-end/size`；`end` 超过 EOF 截断；起点 ≥ size 的
+  越界范围 416 + `Content-Range: bytes */size`；语法非法/反向范围同样 416（不保证
+  携带 unsatisfied-range 形式）。HEAD 在 mux 显式注册，与 GET 共用同一个 handler，
+  只回头不回体。
+- ServeContent 用 `io.CopyN` 从文件流式写响应（固定大小缓冲），不 `ReadAll`、不
+  按文件大小分配；32 MiB fixture 的回归断言读回路径累计分配远小于 32 MiB（实测约
+  50 KB）。
+
+### 9.4 不做与前置
+
+- 不做 UI/BFF（omni-v2 `omni-v2-media-generation` 另行交付）、per-input 模型覆盖、
+  真实视频生成 E2E。
+- 本 PR 之前写入、没有元数据记录的 layerfs 对象不可读回（404）；Alpha 零兼容，不补
+  迁移、不嗅探、不回填。真实 provider E2E（图片 + 视频 + i2v）仍需部署侧 OpenAI
+  videos 通道与实际计费一次，PR3 的探测证据（Magpie 无 video 模型、A6API 反爬/TLS、
+  S2API `/videos` 404）记录为 PR4 的前置，而不是伪造证据。
+- `image/svg+xml` 仍按 `image/*` 服务，未显式拒绝、未加 `Content-Disposition`；
+  CSP `sandbox` + `nosniff` 已验证可阻断脚本，保留现状，后续如需下载语义再收紧。
+- 非 canonical session UUID 的 retention 规范化、并发 last-write-wins 与 symlink
+  专项测试列为后续（生产 session UUID 总是 canonical）。

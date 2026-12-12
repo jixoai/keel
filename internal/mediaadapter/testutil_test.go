@@ -31,10 +31,14 @@ func (s *recordingStore) Put(_ context.Context, in ArtifactInput) (Artifact, err
 	copied.Data = append([]byte(nil), in.Data...)
 	s.calls = append(s.calls, copied)
 	sum := sha256.Sum256(in.Data)
+	mimeType, err := artifactMime(in.Kind, in.Mime)
+	if err != nil {
+		return Artifact{}, err
+	}
 	return Artifact{
 		Kind:           in.Kind,
 		BlobID:         "sha256:" + hex.EncodeToString(sum[:]),
-		Mime:           artifactMime(in.Kind, in.Mime),
+		Mime:           mimeType,
 		Size:           int64(len(in.Data)),
 		Width:          in.Width,
 		Height:         in.Height,

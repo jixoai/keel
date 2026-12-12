@@ -27,6 +27,7 @@ import (
 	"github.com/jixoai/keel/internal/agent"
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/approval"
+	"github.com/jixoai/keel/internal/artifactstore"
 	"github.com/jixoai/keel/internal/auth"
 	"github.com/jixoai/keel/internal/bashbridge"
 	"github.com/jixoai/keel/internal/blob"
@@ -1666,7 +1667,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 			},
 		})
 	}
-	product, err := newProductLayer(ctx, st, kern, admissionEdge, placementGate, rt, hooks, runControl, partials, taskLog, opts, secretBox, secretReason,
+	product, err := newProductLayer(ctx, st, kern, admissionEdge, placementGate, rt, hooks, runControl, partials, taskLog, fileStore, opts, secretBox, secretReason,
 		accessBridge, sandboxService, sandboxHostDevices, mcpApps, mcpAppsSandboxOrigin, hostTheme, edge, uploadLimit, mcpMetrics, mrtr,
 		newManualCompactor(rt.Binding(), st, kern, log), sessionPolicies, boardSurface, log)
 	if err != nil {
@@ -2100,6 +2101,20 @@ func filePreviewFor(service *fileplugin.Service) harnessapi.SessionFileReader {
 	return filePreviewReader{service: service}
 }
 
+// sessionArtifactsFor keeps the same honesty for issue #133 PR4: a deployment
+// without the process-wide layerfs store leaves the route at 501 not_wired
+// instead of advertising session.artifacts with an implementation that can
+// only fail.
+func sessionArtifactsFor(store *layerfs.Store) harnessapi.SessionArtifactReader {
+	if store == nil {
+		return nil
+	}
+	return &artifactstore.Reader{
+		Store:    store,
+		Metadata: artifactstore.NewMetadataStore(store.Root()),
+	}
+}
+
 // forkAdmission compensates a failed fork's placement reservation. Release
 // drops the pending run slot; Leave removes the placement EnsurePlacement may
 // have created before admission failed.
@@ -2144,7 +2159,7 @@ func (r runRequeuer) RequeueRun(ctx context.Context, tenantID, sessionID uuid.UU
 // settings secret store; secretReason explains its absence to an operator;
 // theme is the host theme token document handed to plugin UIs through the
 // bridge (nil when the web build has none).
-func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, admission kernel.Committer, admissionGate *placement.Gate, rt *servicehost.Runtime, hooks *harnessext.HookBus, runControl *harnessext.RunControl, partials *harnessext.PartialHub, taskLog *tasklog.Service, opts serveOptions, secretBox *store.SecretBox, secretReason string, accessBridge *accesswire.Bridge, sandboxService *sandbox.Service, sandboxHostDevices bool, mcpApps *mcphost.Registry, mcpAppsSandboxOrigin string, theme json.RawMessage, edge *quota.Edge, maxUpload int64, mcpMetrics *mcphost.Metrics, mrtr *mcphost.MRTR, compactSession harnessapi.CompactSessionFunc, checkpointPolicies harnessapi.SessionCheckpointPolicyService, boardSurface *boardintegration.Surface, log *slog.Logger) (*productLayer, error) {
+func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, admission kernel.Committer, admissionGate *placement.Gate, rt *servicehost.Runtime, hooks *harnessext.HookBus, runControl *harnessext.RunControl, partials *harnessext.PartialHub, taskLog *tasklog.Service, artifacts *layerfs.Store, opts serveOptions, secretBox *store.SecretBox, secretReason string, accessBridge *accesswire.Bridge, sandboxService *sandbox.Service, sandboxHostDevices bool, mcpApps *mcphost.Registry, mcpAppsSandboxOrigin string, theme json.RawMessage, edge *quota.Edge, maxUpload int64, mcpMetrics *mcphost.Metrics, mrtr *mcphost.MRTR, compactSession harnessapi.CompactSessionFunc, checkpointPolicies harnessapi.SessionCheckpointPolicyService, boardSurface *boardintegration.Surface, log *slog.Logger) (*productLayer, error) {
 	sessions := storeSessions{Store: st}
 	decisions := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
 		Store:  harnessext.NewTasksDecisionStore(st),
@@ -2771,6 +2786,11 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		// `tasks` tool drives, so HTTP and run writes share one ledger.
 		TaskWrites:  taskLog,
 		FilePreview: filePreviewFor(opts.FileService),
+		// Session artifact readback (issue #133 PR4): the same process-wide
+		// layerfs store the media tools write into. The reader checks the
+		// session's retention reference and the adapter metadata record; it
+		// streams the object, never the whole file.
+		SessionArtifacts: sessionArtifactsFor(artifacts),
 		// The external-run projection (change keel-oar-renderer): the session's
 		// external marks come from the same store the rest of the request path
 		// reads, and the journal directory is the deployment's OAR journal
