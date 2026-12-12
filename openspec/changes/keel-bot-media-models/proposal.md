@@ -67,8 +67,9 @@ PR1 不改 `mediawiring`、不改视频 wire、不加 artifact 路由。
   互不覆盖；缺失/非法即拒绝，不嗅探；不可服务或与 kind 不匹配的 MIME 写入即失败），
   支持单段 `Range`
   （`start-end`/`start-`/`-suffix`）的 206/`Content-Range` 与非法/越界 416；响应流式
-  读 layerfs，禁止整文件入内存。错误 session/租户/未授权按既有语义 404/403，不泄露
-  存在性。
+  读 layerfs，禁止整文件入内存；响应使用表示级强 ETag（owner + blob + canonical MIME
+  + size）与 `Cache-Control: private, no-cache`，条件请求只在表示未变时 304。错误
+  session/租户/未授权按既有语义 404/403，不泄露存在性。
 - **不**做 UI/BFF（omni-v2 `omni-v2-media-generation` 另行交付）、per-input 模型覆盖与
   TTS/STT/decision 的模型选择/wire 改造；真实图片/视频 provider E2E 受部署通道阻塞，
   如实记录为前置条件（PR3 探测：Magpie 无 video 模型；A6API 反爬/TLS；S2API videos

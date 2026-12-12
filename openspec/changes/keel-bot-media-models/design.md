@@ -412,11 +412,12 @@ marker 同目录）：
   metadata/marker 之前留下未引用对象（GC 可回收），不会留下「会话已保留但永远
   404」的对象；任一写入失败使工具调用失败，不返回一个不可读的引用。
 - MIME 在写入时用 `mime.ParseMediaType` 规范化（去掉参数）；不可解析值、非
-  `image/`/`video/`/`audio/`/`application/octet-stream` 类型、以及与 kind 家族不匹配的
-  类型（image kind + `video/mp4` 等）都直接使写入失败，不再回退 family 默认；
-  `application/octet-stream` 可作为任意媒体 kind 的声明值；declared 为空时才按 kind 用
-  family 默认。`MetadataStore.Put` 重复同一可服务性校验作为存储层不变量，读取端仍保留
-  对既有记录「不可服务即 404」的防御。
+  `image/`/`video/`/`audio/`/`application/octet-stream` 类型、通配 subtype
+  （`image/*` 等与 `*/*`）、以及与 kind 家族不匹配的类型（image kind + `video/mp4`
+  等）都直接使写入失败，不再回退 family 默认；`application/octet-stream` 可作为任意
+  媒体 kind 的声明值；declared 为空时才按 kind 用 family 默认。`MetadataStore.Put`
+  重复同一可服务性校验作为存储层不变量；读取端对既有记录重新执行同一
+  `ValidateServableMime`（含 kind/family 与通配 subtype 拒绝），不一致按不可读 404。
 - 元数据与归属是同一 owner 目录下的两类记录，但职责不同：元数据回答「这个 owner 声明
   的类型/名字」，产生标记回答「这个 (tenant, session) 是否产生过该对象」；读回同时
   校验产生标记、layerfs 引用与 owner 元数据。
@@ -425,8 +426,14 @@ marker 同目录）：
 
 - handler 设置 `Content-Type`（元数据）、`Content-Length`（ServeContent）、
   `X-Content-Type-Options: nosniff`、`Content-Security-Policy: default-src 'none';
-  sandbox`、`Cache-Control: private, max-age=3600` 与内容寻址 `ETag`，然后把打开的
+  sandbox`、`Cache-Control: private, no-cache` 与表示级强 ETag，然后把打开的
   `*layerfs.Object` 交给 `http.ServeContent`。
+- ETag 是 `"repr-"+hex(sha256(ownerKey + blobId + canonical MIME + size))`，不再用
+  裸 blobId：同一字节不同 MIME/owner 是不同表示，条件请求只有完全匹配当前 ETag 才
+  304；元数据变化后旧 ETag 必须 200 + 新 `Content-Type`。
+- 缓存选 `private, no-cache` 而不是 `no-store`：允许私有缓存保存响应，但每次复用必须
+  revalidate，保留 304 的带宽收益，同时避免 `max-age` 内元数据变化被旧缓存掩盖；
+  ETag 已含 owner/表示维度，不需要额外 `Vary`。
 - ServeContent 处理单段 `bytes=start-end`、`bytes=start-`、`bytes=-suffix`：
   206 + `Content-Range: bytes start-end/size`；`end` 超过 EOF 截断；起点 ≥ size 的
   越界范围 416 + `Content-Range: bytes */size`；语法非法/反向范围同样 416（不保证
@@ -444,3 +451,7 @@ marker 同目录）：
   迁移、不嗅探、不回填。真实 provider E2E（图片 + 视频 + i2v）仍需部署侧 OpenAI
   videos 通道与实际计费一次，PR3 的探测证据（Magpie 无 video 模型、A6API 反爬/TLS、
   S2API `/videos` 404）记录为 PR4 的前置，而不是伪造证据。
+- `image/svg+xml` 仍按 `image/*` 服务，未显式拒绝、未加 `Content-Disposition`；
+  CSP `sandbox` + `nosniff` 已验证可阻断脚本，保留现状，后续如需下载语义再收紧。
+- 非 canonical session UUID 的 retention 规范化、并发 last-write-wins 与 symlink
+  专项测试列为后续（生产 session UUID 总是 canonical）。

@@ -329,6 +329,7 @@ func TestLayerFSStoreRejectsUnservableMime(t *testing.T) {
 	}{
 		{name: "active html", kind: ArtifactImage, mime: "text/html"},
 		{name: "kind family mismatch", kind: ArtifactImage, mime: "video/mp4"},
+		{name: "wildcard subtype", kind: ArtifactImage, mime: "image/*"},
 		{name: "unparseable", kind: ArtifactImage, mime: "not a mime"},
 		{name: "audio declared as video", kind: ArtifactVideo, mime: "audio/wav"},
 		{name: "image declared as audio", kind: ArtifactAudio, mime: "image/png"},

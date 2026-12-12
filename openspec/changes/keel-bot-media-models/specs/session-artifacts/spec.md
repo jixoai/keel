@@ -71,7 +71,8 @@ MUST 使用请求 tenant/session 自己的 owner 记录；旧全局记录 MUST N
 
 `Content-Length` MUST 是对象字节数；`X-Content-Type-Options: nosniff` MUST 被设置，
 防止浏览器把 provider 影响的字节重新解释为主动内容。响应 MUST 标记为私有缓存
-（`Cache-Control: private`），不得作为共享缓存对象。
+（`Cache-Control: private, no-cache`：允许私有缓存存储，但每次复用 MUST 重新验证），
+不得作为共享缓存对象。
 
 #### Scenario: 元数据驱动类型
 - **GIVEN** 产物元数据为 `image/png`，字节不以常见图片签名开头
@@ -87,14 +88,39 @@ MUST 使用请求 tenant/session 自己的 owner 记录；旧全局记录 MUST N
 
 写入时声明的 MIME MUST 可解析且属于 `image/`、`video/`、`audio/` 或
 `application/octet-stream`，且媒体家族 MUST 与 kind 匹配（`application/octet-stream`
-可用于任意媒体 kind）；不可服务或与 kind 不匹配的 MIME MUST 使写入失败，而不是落一条
-读回时 404 的记录。declared 为空时才按 kind 使用 family 默认值。
+可用于任意媒体 kind）；通配 subtype（`image/*` 等）与 `*/*` MUST NOT 视为可服务类型。
+不可服务或与 kind 不匹配的 MIME MUST 使写入失败，而不是落一条读回时 404 的记录。
+declared 为空时才按 kind 使用 family 默认值。读取端对既有记录 MUST 重新执行同一
+可服务性/kind 校验，不一致按不可读 404。
 
 #### Scenario: 不可服务 MIME 写入失败
 - **GIVEN** image kind 的产物声明 `text/html`、`video/mp4`（与 kind 不匹配）或非法
   MIME 字符串
 - **WHEN** 写入 artifact
 - **THEN** 写入 MUST 失败，且 MUST NOT 产生保留引用或可读回的 artifact 引用
+
+### Requirement: 表示级 ETag 与私有重验证
+
+响应 MUST 设置强 ETag，至少覆盖 blobId、canonical MIME 与 size（可含 owner）；
+同一字节在不同 owner 或不同 MIME 下 MUST NOT 共享 ETag。`Cache-Control` MUST 为
+`private, no-cache`。仅当 `If-None-Match` 命中当前 ETag 时才可返回 304；元数据变化后
+旧 ETag MUST 返回 200 与新表示，而不是 304。
+
+#### Scenario: 同一表示条件请求 304
+- **GIVEN** 一次读回返回的 ETag
+- **WHEN** 以同一 ETag 发起 `If-None-Match` 条件请求且表示未变化
+- **THEN** 响应 304，不返回响应体
+
+#### Scenario: 元数据变化后旧 ETag 不 304
+- **GIVEN** 同一 owner、同一字节的元数据从 `image/png` 改为 `image/jpeg`
+- **WHEN** 使用旧 ETag 发起条件请求
+- **THEN** 响应 200，`Content-Type` 为新的 `image/jpeg`，ETag 为新表示的值
+
+#### Scenario: 跨租户同 blob 不同 MIME 的 ETag 隔离
+- **GIVEN** 两个租户持有相同 session UUID 与相同字节，分别声明 `image/png` 与
+  `image/jpeg`
+- **WHEN** tenant B 使用 tenant A 的 ETag 发起条件请求
+- **THEN** 响应 200 与 B 自己的 `image/jpeg`，而不是 304
 
 ### Requirement: HTTP Range
 

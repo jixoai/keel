@@ -545,8 +545,9 @@
       不匹配的值直接拒绝（不再回退 family 默认），`application/octet-stream`
       可用于任意媒体 kind。
 - [x] 4.3 Range/HEAD：handler 设置元数据 `Content-Type`、`X-Content-Type-Options:
-      nosniff`、CSP `default-src 'none'; sandbox`、`Cache-Control: private` 与内容寻址
-      `ETag`，交给 `http.ServeContent`；单段 `start-end`/`start-`/`-suffix` 为 206 +
+      nosniff`、CSP `default-src 'none'; sandbox`、`Cache-Control: private, no-cache`
+      与表示级强 `ETag`（owner + blob + canonical MIME + size），交给
+      `http.ServeContent`；单段 `start-end`/`start-`/`-suffix` 为 206 +
       `Content-Range`，越界/非法 416（越界带 `bytes */size`），HEAD 只回头不回体。
 - [x] 4.4 流式红线：ServeContent 从 `*layerfs.Object` 以固定缓冲 `io.CopyN`；
       32 MiB 全量读回用例断言 handler 累计分配 `50496` 字节（远小于 32 MiB）。
@@ -572,6 +573,11 @@
       非法 MIME 均失败且无 CAS/retain；image/jpeg、octet-stream 成功）、
       `TestMetadataStoreIsolatedByOwner`、`TestMetadataStoreRejectsUnservableMime`、
       `TestReaderIgnoresLegacyGlobalMetadata`；GET/HEAD/206 断言精确 ETag 与 CSP；
+      第二轮复核新增 `TestReaderETagCoversOwnerAndRepresentation`、
+      `TestSessionArtifactRouteETagTracksRepresentation`、
+      `TestSessionArtifactRouteETagSeparatesTenants`（同表示 304、元数据变化旧 ETag
+      200 + 新 MIME、跨租户同 session UUID/同 blob 不同 MIME 旧 ETag 200）、
+      wildcard subtype 与脏 kind/family 记录读回 404；
       `internal/accessgate.TestSessionArtifactRouteUsesSessionRead` 覆盖 GET/HEAD
       决策与 `media.read` 不授权；`internal/httpapi` 的
       `TestEveryV1RouteHasPermissionDeclaration` 覆盖 matrix↔mux 双向 drift。
@@ -641,3 +647,34 @@
   artifact) 一个小 JSON 和一个小 marker 文件。TTS/STT 也走 `LayerFSStore.Put`，
   因此同样写 owner 元数据与 owner marker（读回路由只接受媒体家族）。
 - UI/BFF、per-input 模型覆盖与 omni-v2 的 tool.result 帧/artifact 代理不在本 PR。
+
+### PR4 第二轮复核修复（2026-12-12）
+
+- P2 表示级 ETag/缓存：复现「同 owner 同字节元数据 image/png → image/jpeg 后旧
+  `If-None-Match` 返回 304、`Content-Type=""`」以及「跨租户同 session UUID/同 blob
+  不同 MIME 带 A 的 ETag 返回 304」。修复后 ETag 为
+  `"repr-"+hex(sha256(ownerKey + blobId + canonical MIME + size))`，由
+  `artifactstore.SessionArtifact.ETag` 暴露、handler 直接使用；`Cache-Control` 改为
+  `private, no-cache`（允许私有存储、每次复用 revalidate，保留 304 收益且不用
+  `Vary`）。同一表示条件请求仍 304；元数据变化/跨租户不同表示旧 ETag 均 200 + 各自
+  MIME。
+- P3：`servableMime`/`ValidateServableMime` 显式拒绝 `image/*`、`video/*`、
+  `audio/*`、`*/*`；读回端对既有 owner 记录重新执行同一 `ValidateServableMime`，
+  脏记录 `kind=image` + `MIME=video/mp4` 与 wildcard 均 404；
+  `TestMetadataStoreIsolatedByOwner` 的 payload 长度与 `Size` 改为一致。
+- 测试：`TestReaderETagCoversOwnerAndRepresentation`（ETag 强校验器、同表示稳定、
+  name-only 不变、MIME 变化改变、owner 变化改变）、
+  `TestSessionArtifactRouteETagTracksRepresentation`（同表示 304、元数据变化后旧
+  ETag 200 + image/jpeg + 新 ETag、`private, no-cache`）、
+  `TestSessionArtifactRouteETagSeparatesTenants`（跨租户同 session UUID/同 blob 不同
+  MIME 的 ETag 不同、带 A 的 ETag 请求 B 返回 200 + image/jpeg）；
+  `TestMetadataStoreRejectsUnservableMime`、`TestLayerFSStoreRejectsUnservableMime`、
+  `TestReaderRefusesWithoutServableMetadata` 增加 wildcard/kind-mismatch 覆盖。
+- 门禁：`gofmt -l .` 空；`go vet ./...` 0；`go build ./...` 0；
+  `go test -count=1 -p 1 -timeout 30m ./...` 0；targeted race（PG DSN，
+  `./internal/artifactstore ./internal/mediaadapter ./internal/accessgate
+  ./internal/harnessapi ./internal/httpapi ./cmd/keel`）全绿；
+  `openspec validate keel-bot-media-models --strict` valid；citations 1500 OK。
+- 后续（不做）：`image/svg+xml` 显式拒绝/`Content-Disposition`（CSP sandbox 已验证
+  阻断脚本，保留现状）；非 canonical session UUID 的 retention 规范化（生产总是
+  canonical）；并发 last-write-wins 与 symlink 专项测试。

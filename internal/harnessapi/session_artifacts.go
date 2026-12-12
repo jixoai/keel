@@ -94,14 +94,19 @@ func (s *Server) readSessionArtifact(w http.ResponseWriter, r *http.Request) {
 	header.Set("Content-Type", artifact.Mime)
 	// The bytes are provider-influenced; do not let a browser re-interpret them
 	// as an active type, and keep a document-navigated SVG/HTML-shaped payload
-	// from running script. The cache is private: the response is session-scoped.
+	// from running script.
 	header.Set("X-Content-Type-Options", "nosniff")
 	header.Set("Content-Security-Policy", "default-src 'none'; sandbox")
-	header.Set("Cache-Control", "private, max-age=3600")
-	if artifact.BlobID != "" {
-		// Content-addressed objects are immutable; a strong validator lets a
-		// client resume/verify ranges.
-		header.Set("ETag", `"`+artifact.BlobID+`"`)
+	// The response is private and may be stored, but no-cache forces
+	// revalidation on every reuse. The representation ETag below then decides
+	// 304 vs 200, so a metadata change cannot be masked by a still-fresh cache
+	// entry.
+	header.Set("Cache-Control", "private, no-cache")
+	if artifact.ETag != "" {
+		// Representation-level strong validator (owner + blob + canonical MIME
+		// + size), not the bare blob id: identical bytes with different metadata
+		// are different representations.
+		header.Set("ETag", artifact.ETag)
 	}
 	// ServeContent streams (bounded buffer), handles Range/206/Content-Range,
 	// 416 for an unsatisfiable range, and HEAD with no body. A zero modtime

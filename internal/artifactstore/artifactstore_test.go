@@ -138,12 +138,12 @@ func TestMetadataStoreIsolatedByOwner(t *testing.T) {
 	tenantA, tenantB := uuid.New().String(), uuid.New().String()
 	sessionA, sessionB := uuid.New().String(), uuid.New().String()
 	if err := metadata.Put(tenantA, sessionA, hash, Metadata{
-		Kind: "image", Mime: "image/png", Size: 11, Name: "a.png",
+		Kind: "image", Mime: "image/png", Size: int64(len("shared-bytes")), Name: "a.png",
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := metadata.Put(tenantB, sessionB, hash, Metadata{
-		Kind: "image", Mime: "image/jpeg", Size: 11, Name: "b.jpg",
+		Kind: "image", Mime: "image/jpeg", Size: int64(len("shared-bytes")), Name: "b.jpg",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -180,6 +180,8 @@ func TestMetadataStoreRejectsUnservableMime(t *testing.T) {
 	}{
 		{name: "active html", kind: "image", mime: "text/html"},
 		{name: "kind family mismatch", kind: "image", mime: "video/mp4"},
+		{name: "wildcard subtype", kind: "image", mime: "image/*"},
+		{name: "wildcard any", kind: "image", mime: "*/*"},
 		{name: "unparseable", kind: "image", mime: "not a mime"},
 		{name: "empty", kind: "image", mime: ""},
 	} {
@@ -306,6 +308,71 @@ func TestReaderRequiresTheSessionReference(t *testing.T) {
 	}
 }
 
+func TestReaderETagCoversOwnerAndRepresentation(t *testing.T) {
+	store := openTestCAS(t)
+	metadata := NewMetadataStore(store.Root())
+	owners := NewOwnerStore(store.Root())
+	reader := &Reader{Store: store, Metadata: metadata, Owners: owners}
+	ctx := context.Background()
+	tenant, otherTenant, session := uuid.New(), uuid.New(), uuid.New()
+	raw := []byte("etag-bytes")
+	hash := putCAS(t, store, raw)
+	if _, err := store.Retain(hash, layerfs.Ref{Session: session.String(), Seq: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := owners.Put(tenant.String(), session.String(), hash); err != nil {
+		t.Fatal(err)
+	}
+	putMetadata := func(tenantID uuid.UUID, mime, name string) {
+		t.Helper()
+		if err := metadata.Put(tenantID.String(), session.String(), hash, Metadata{
+			Kind: "image", Mime: mime, Size: int64(len(raw)), Name: name,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	open := func(tenantID uuid.UUID) SessionArtifact {
+		t.Helper()
+		opened, err := reader.OpenSessionArtifact(ctx, tenantID, session, hash.Prefixed())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = opened.Content.Close() })
+		return opened
+	}
+	putMetadata(tenant, "image/png", "a.png")
+	first := open(tenant)
+	if first.ETag == "" || strings.HasPrefix(first.ETag, "W/") {
+		t.Fatalf("ETag = %q, want a strong non-empty validator", first.ETag)
+	}
+	if first.ETag == `"`+hash.Prefixed()+`"` {
+		t.Fatalf("ETag must not be the bare blob id %q", first.ETag)
+	}
+	if again := open(tenant); again.ETag != first.ETag {
+		t.Fatalf("same representation ETag changed: %q -> %q", first.ETag, again.ETag)
+	}
+	// A name-only metadata change is not a new HTTP representation.
+	putMetadata(tenant, "image/png", "renamed.png")
+	if renamed := open(tenant); renamed.ETag != first.ETag {
+		t.Fatalf("name-only change altered ETag: %q -> %q", first.ETag, renamed.ETag)
+	}
+	// The same bytes with a different MIME are a different representation.
+	putMetadata(tenant, "image/jpeg", "renamed.jpg")
+	second := open(tenant)
+	if second.ETag == first.ETag {
+		t.Fatalf("MIME change kept ETag %q", first.ETag)
+	}
+	// The same bytes and MIME under another owner also get a distinct
+	// validator, so a private cache cannot cross tenants.
+	if err := owners.Put(otherTenant.String(), session.String(), hash); err != nil {
+		t.Fatal(err)
+	}
+	putMetadata(otherTenant, "image/jpeg", "renamed.jpg")
+	if third := open(otherTenant); third.ETag == second.ETag {
+		t.Fatalf("cross-tenant ETag collision: %q", second.ETag)
+	}
+}
+
 func TestReaderRefusesWithoutServableMetadata(t *testing.T) {
 	store := openTestCAS(t)
 	metadata := NewMetadataStore(store.Root())
@@ -341,6 +408,26 @@ func TestReaderRefusesWithoutServableMetadata(t *testing.T) {
 	writeRawMetadata(t, metadata, tenant.String(), session.String(), hash, rawRecord)
 	if _, err := reader.OpenSessionArtifact(ctx, tenant, session, hash.Prefixed()); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("text/html error = %v, want ErrNotFound", err)
+	}
+	// Wildcard subtypes and a kind/family mismatch are also unreadable, even
+	// when a legacy/corrupt writer bypassed Put.
+	for _, tc := range []struct {
+		name string
+		kind string
+		mime string
+	}{
+		{name: "wildcard subtype", kind: "image", mime: "image/*"},
+		{name: "kind family mismatch", kind: "image", mime: "video/mp4"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rawRecord, _ := json.Marshal(Metadata{
+				BlobID: hash.Prefixed(), Kind: tc.kind, Mime: tc.mime, Size: int64(len(raw)),
+			})
+			writeRawMetadata(t, metadata, tenant.String(), session.String(), hash, rawRecord)
+			if _, err := reader.OpenSessionArtifact(ctx, tenant, session, hash.Prefixed()); !errors.Is(err, ErrNotFound) {
+				t.Fatalf("%s error = %v, want ErrNotFound", tc.name, err)
+			}
+		})
 	}
 }
 

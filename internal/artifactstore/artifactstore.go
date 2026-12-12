@@ -430,9 +430,14 @@ func ParseBlobRef(value string) (layerfs.Hash, error) {
 type SessionArtifact struct {
 	Content io.ReadSeekCloser
 	BlobID  string
-	Mime    string
-	Name    string
-	Size    int64
+	// ETag is the strong representation validator for this owner's response.
+	// It covers the blob identity, canonical MIME, size and owner key, so a
+	// metadata change (or the same bytes read through another owner) cannot
+	// reuse a stale 304. The HTTP edge sets it verbatim.
+	ETag string
+	Mime string
+	Name string
+	Size int64
 }
 
 // Reader opens artifacts for one (tenant, session). A session may read an
@@ -487,7 +492,13 @@ func (r *Reader) OpenSessionArtifact(ctx context.Context, tenantID, sessionID uu
 	if err != nil {
 		return SessionArtifact{}, err
 	}
-	if !ok || !servableMime(meta.Mime) {
+	if !ok {
+		return SessionArtifact{}, ErrNotFound
+	}
+	// Re-apply the write-side invariant to records that may predate it or were
+	// written around Put (legacy/corrupt files): an unservable MIME, a wildcard
+	// subtype or a kind/family mismatch is not a servable representation.
+	if err := ValidateServableMime(meta.Kind, meta.Mime); err != nil {
 		return SessionArtifact{}, ErrNotFound
 	}
 	object, err := r.Store.Open(hash)
@@ -502,13 +513,30 @@ func (r *Reader) OpenSessionArtifact(ctx context.Context, tenantID, sessionID uu
 		return SessionArtifact{}, fmt.Errorf("%w: metadata size %d, object size %d",
 			ErrCorrupt, meta.Size, object.Size)
 	}
+	owner, _, _, err := ownerKey(tenantID.String(), sessionID.String())
+	if err != nil {
+		_ = object.Close()
+		return SessionArtifact{}, err
+	}
 	return SessionArtifact{
 		Content: object,
 		BlobID:  hash.Prefixed(),
+		ETag:    representationETag(owner, hash, meta),
 		Mime:    meta.Mime,
 		Name:    meta.Name,
 		Size:    object.Size,
 	}, nil
+}
+
+// representationETag builds a strong validator for the response
+// representation. It covers the owner, blob identity, canonical MIME and
+// size: identical bytes stored with a different MIME (or by a different
+// owner) yield a different validator, so a conditional request can never
+// reuse a 304 for a stale Content-Type.
+func representationETag(owner string, hash layerfs.Hash, meta Metadata) string {
+	sum := sha256.Sum256([]byte(owner + "\x00" + hash.Prefixed() + "\x00" +
+		meta.Mime + "\x00" + fmt.Sprintf("%d", meta.Size)))
+	return `"repr-` + fmt.Sprintf("%x", sum) + `"`
 }
 
 // referencedBySession reports whether the session's retention references the
@@ -534,6 +562,10 @@ func referencedBySession(store *layerfs.Store, hash layerfs.Hash, session string
 // serve as a download. The check rejects rather than rewrites, so the route
 // never invents a Content-Type.
 func servableMime(mediaType string) bool {
+	// Wildcard subtypes parse successfully but name no concrete representation.
+	if strings.HasSuffix(mediaType, "/*") {
+		return false
+	}
 	switch {
 	case strings.HasPrefix(mediaType, "image/"),
 		strings.HasPrefix(mediaType, "video/"),

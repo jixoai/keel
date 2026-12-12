@@ -216,6 +216,33 @@ func (e *sessionArtifactRouteEnv) get(t *testing.T, tenant, session uuid.UUID, r
 	return rec
 }
 
+// getConditional sends If-None-Match so the route can answer 304 when the
+// caller's validator still names the current representation.
+func (e *sessionArtifactRouteEnv) getConditional(t *testing.T, tenant, session uuid.UUID, ref, etag string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, e.artifactPath(session, ref), nil)
+	req.Header.Set("X-Tenant-ID", tenant.String())
+	req.Header.Set("If-None-Match", etag)
+	rec := httptest.NewRecorder()
+	e.gate.ServeHTTP(rec, req)
+	return rec
+}
+
+// artifactETag reads the production Reader's representation validator so the
+// handler's exact ETag can be asserted without duplicating its formula.
+func (e *sessionArtifactRouteEnv) artifactETag(t *testing.T, tenant, session uuid.UUID, ref string) string {
+	t.Helper()
+	opened, err := e.reader.OpenSessionArtifact(context.Background(), tenant, session, ref)
+	if err != nil {
+		t.Fatalf("open artifact for ETag: %v", err)
+	}
+	defer func() { _ = opened.Content.Close() }()
+	if opened.ETag == "" {
+		t.Fatal("reader returned an empty ETag")
+	}
+	return opened.ETag
+}
+
 // direct exercises the handler's own shape validation without the gate; the
 // gate is covered separately and encoded path shapes can be normalized by
 // ServeMux before the handler sees them.
@@ -236,6 +263,127 @@ func fixturePayload() []byte {
 	return payload
 }
 
+func TestSessionArtifactRouteETagTracksRepresentation(t *testing.T) {
+	env := newSessionArtifactRouteEnv(t, fixturePayload())
+	first := env.get(t, env.tenant, env.owner, env.artifact.BlobID)
+	if first.Code != http.StatusOK {
+		t.Fatalf("first GET status = %d body=%s", first.Code, first.Body.String())
+	}
+	originalETag := first.Header().Get("ETag")
+	if originalETag == "" {
+		t.Fatal("first GET has no ETag")
+	}
+	if want := env.artifactETag(t, env.tenant, env.owner, env.artifact.BlobID); originalETag != want {
+		t.Fatalf("first ETag = %q, want reader ETag %q", originalETag, want)
+	}
+	// The same representation keeps the conditional-request benefit.
+	if rec := env.getConditional(t, env.tenant, env.owner, env.artifact.BlobID, originalETag); rec.Code != http.StatusNotModified {
+		t.Fatalf("same-representation conditional status = %d, want 304", rec.Code)
+	}
+
+	// Same owner, same bytes, new declared MIME: the metadata change is a new
+	// representation and must not reuse the old validator.
+	ctx := agentcore.WithToolRunScope(context.Background(), agentcore.ToolRunScope{
+		TenantID: env.tenant.String(), SessionID: env.owner.String(),
+	})
+	updated, err := env.media.Put(ctx, mediaadapter.ArtifactInput{
+		Session: env.owner.String(), Kind: mediaadapter.ArtifactImage,
+		Mime: "image/jpeg", Data: env.payload, Name: "fixture.jpg",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.BlobID != env.artifact.BlobID {
+		t.Fatalf("same bytes changed blob id: %s -> %s", env.artifact.BlobID, updated.BlobID)
+	}
+	fresh := env.get(t, env.tenant, env.owner, env.artifact.BlobID)
+	if fresh.Code != http.StatusOK || fresh.Header().Get("Content-Type") != "image/jpeg" {
+		t.Fatalf("fresh GET = %d Content-Type=%q, want 200 image/jpeg", fresh.Code, fresh.Header().Get("Content-Type"))
+	}
+	newETag := fresh.Header().Get("ETag")
+	stale := env.getConditional(t, env.tenant, env.owner, env.artifact.BlobID, originalETag)
+	if stale.Code != http.StatusOK {
+		t.Fatalf("stale-ETag conditional status = %d, want 200 (not 304)", stale.Code)
+	}
+	if got := stale.Header().Get("Content-Type"); got != "image/jpeg" {
+		t.Fatalf("stale-ETag Content-Type = %q, want image/jpeg", got)
+	}
+	if newETag == "" || newETag == originalETag {
+		t.Fatalf("ETag did not change with representation: %q -> %q", originalETag, newETag)
+	}
+	if got := stale.Header().Get("ETag"); got != newETag {
+		t.Fatalf("stale-ETag response ETag = %q, want %q", got, newETag)
+	}
+	if want := env.artifactETag(t, env.tenant, env.owner, env.artifact.BlobID); newETag != want {
+		t.Fatalf("new ETag = %q, want reader ETag %q", newETag, want)
+	}
+	if got := first.Header().Get("Cache-Control"); got != "private, no-cache" {
+		t.Fatalf("Cache-Control = %q, want private, no-cache", got)
+	}
+}
+
+func TestSessionArtifactRouteETagSeparatesTenants(t *testing.T) {
+	env := newSessionArtifactRouteEnv(t, fixturePayload())
+	ctx := context.Background()
+	// The other tenant owns the same session UUID. Its own write of the same
+	// bytes declares a different MIME, so its representation (and validator)
+	// must be distinct from tenant A's.
+	otherActor, err := env.st.CreateAccount(ctx, store.AccountRecord{
+		TenantID: env.otherTenant, ID: uuid.New(),
+		Username: "etag-other-" + env.otherTenant.String()[:8], DisplayName: "Other Tenant", Kind: "human",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := env.st.CreateAccountOwnedSession(ctx, env.otherTenant, env.owner, otherActor.ID); err != nil {
+		t.Fatal(err)
+	}
+	otherCtx := agentcore.WithToolRunScope(ctx, agentcore.ToolRunScope{
+		TenantID: env.otherTenant.String(), SessionID: env.owner.String(),
+	})
+	otherArtifact, err := env.media.Put(otherCtx, mediaadapter.ArtifactInput{
+		Session: env.owner.String(), Kind: mediaadapter.ArtifactImage,
+		Mime: "image/jpeg", Data: env.payload, Name: "other.jpg",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if otherArtifact.BlobID != env.artifact.BlobID {
+		t.Fatalf("same bytes produced different blob ids: %s vs %s", env.artifact.BlobID, otherArtifact.BlobID)
+	}
+
+	a := env.get(t, env.tenant, env.owner, env.artifact.BlobID)
+	b := env.get(t, env.otherTenant, env.owner, env.artifact.BlobID)
+	if a.Code != http.StatusOK || b.Code != http.StatusOK {
+		t.Fatalf("fresh GETs = %d/%d, want 200/200", a.Code, b.Code)
+	}
+	if a.Header().Get("Content-Type") != "image/png" || b.Header().Get("Content-Type") != "image/jpeg" {
+		t.Fatalf("Content-Types = %q/%q, want image/png and image/jpeg",
+			a.Header().Get("Content-Type"), b.Header().Get("Content-Type"))
+	}
+	aETag, bETag := a.Header().Get("ETag"), b.Header().Get("ETag")
+	if want := env.artifactETag(t, env.tenant, env.owner, env.artifact.BlobID); aETag != want {
+		t.Fatalf("tenant A ETag = %q, want reader ETag %q", aETag, want)
+	}
+	if want := env.artifactETag(t, env.otherTenant, env.owner, env.artifact.BlobID); bETag != want {
+		t.Fatalf("tenant B ETag = %q, want reader ETag %q", bETag, want)
+	}
+	// A validator from tenant A must not produce a 304 for tenant B.
+	stale := env.getConditional(t, env.otherTenant, env.owner, env.artifact.BlobID, aETag)
+	if stale.Code != http.StatusOK {
+		t.Fatalf("cross-tenant stale-ETag status = %d, want 200 (not 304)", stale.Code)
+	}
+	if got := stale.Header().Get("Content-Type"); got != "image/jpeg" {
+		t.Fatalf("cross-tenant stale-ETag Content-Type = %q, want image/jpeg", got)
+	}
+	if aETag == "" || bETag == "" || aETag == bETag {
+		t.Fatalf("ETags must differ by representation: A=%q B=%q", aETag, bETag)
+	}
+	if got := stale.Header().Get("ETag"); got != bETag {
+		t.Fatalf("cross-tenant stale-ETag response ETag = %q, want %q", got, bETag)
+	}
+}
+
 func TestSessionArtifactRouteReadsExactBytesAndContentType(t *testing.T) {
 	env := newSessionArtifactRouteEnv(t, fixturePayload())
 	rec := env.get(t, env.tenant, env.owner, env.artifact.BlobID)
@@ -245,8 +393,12 @@ func TestSessionArtifactRouteReadsExactBytesAndContentType(t *testing.T) {
 	if got := rec.Header().Get("Content-Type"); got != "image/png" {
 		t.Fatalf("Content-Type = %q, want image/png", got)
 	}
-	if got := rec.Header().Get("ETag"); got != `"`+env.artifact.BlobID+`"` {
-		t.Fatalf("ETag = %q, want %q", got, `"`+env.artifact.BlobID+`"`)
+	wantETag := env.artifactETag(t, env.tenant, env.owner, env.artifact.BlobID)
+	if got := rec.Header().Get("ETag"); got != wantETag {
+		t.Fatalf("ETag = %q, want %q", got, wantETag)
+	}
+	if wantETag == `"`+env.artifact.BlobID+`"` {
+		t.Fatalf("ETag must be representation-level, not the bare blob id %q", wantETag)
 	}
 	if got := rec.Header().Get("Content-Security-Policy"); got != "default-src 'none'; sandbox" {
 		t.Fatalf("Content-Security-Policy = %q, want %q", got, "default-src 'none'; sandbox")
@@ -257,8 +409,8 @@ func TestSessionArtifactRouteReadsExactBytesAndContentType(t *testing.T) {
 	if rec.Header().Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatalf("missing nosniff: %v", rec.Header())
 	}
-	if get := rec.Header().Get("Cache-Control"); !strings.HasPrefix(get, "private") {
-		t.Fatalf("Cache-Control = %q", get)
+	if got := rec.Header().Get("Cache-Control"); got != "private, no-cache" {
+		t.Fatalf("Cache-Control = %q, want private, no-cache", got)
 	}
 	if !bytes.Equal(rec.Body.Bytes(), env.payload) {
 		t.Fatalf("body differs: got %d bytes, want %d", rec.Body.Len(), len(env.payload))
@@ -285,6 +437,7 @@ func TestSessionArtifactRouteReadsExactBytesAndContentType(t *testing.T) {
 func TestSessionArtifactRouteRangeForms(t *testing.T) {
 	env := newSessionArtifactRouteEnv(t, fixturePayload())
 	size := len(env.payload)
+	wantETag := env.artifactETag(t, env.tenant, env.owner, env.artifact.BlobID)
 	cases := []struct {
 		name        string
 		rangeHeader string
@@ -311,8 +464,8 @@ func TestSessionArtifactRouteRangeForms(t *testing.T) {
 			if got := rec.Header().Get("Content-Range"); got != wantRange {
 				t.Fatalf("Content-Range = %q, want %q", got, wantRange)
 			}
-			if got := rec.Header().Get("ETag"); got != `"`+env.artifact.BlobID+`"` {
-				t.Fatalf("206 ETag = %q, want %q", got, `"`+env.artifact.BlobID+`"`)
+			if got := rec.Header().Get("ETag"); got != wantETag {
+				t.Fatalf("206 ETag = %q, want %q", got, wantETag)
 			}
 			if got := rec.Header().Get("Content-Length"); got != strconv.Itoa(tc.end-tc.start+1) {
 				t.Fatalf("Content-Length = %q, want %d", got, tc.end-tc.start+1)
@@ -367,6 +520,7 @@ func TestSessionArtifactRouteRejectsUnsatisfiableRanges(t *testing.T) {
 func TestSessionArtifactRouteHead(t *testing.T) {
 	env := newSessionArtifactRouteEnv(t, fixturePayload())
 	path := env.artifactPath(env.owner, env.artifact.BlobID)
+	wantETag := env.artifactETag(t, env.tenant, env.owner, env.artifact.BlobID)
 	for _, tc := range []struct {
 		name     string
 		rangeHdr string
@@ -401,8 +555,8 @@ func TestSessionArtifactRouteHead(t *testing.T) {
 			if got := rec.Header().Get("Content-Type"); got != "image/png" {
 				t.Fatalf("Content-Type = %q", got)
 			}
-			if got := rec.Header().Get("ETag"); got != `"`+env.artifact.BlobID+`"` {
-				t.Fatalf("HEAD ETag = %q, want %q", got, `"`+env.artifact.BlobID+`"`)
+			if got := rec.Header().Get("ETag"); got != wantETag {
+				t.Fatalf("HEAD ETag = %q, want %q", got, wantETag)
 			}
 			if got := rec.Header().Get("Content-Security-Policy"); got != "default-src 'none'; sandbox" {
 				t.Fatalf("HEAD Content-Security-Policy = %q, want %q", got, "default-src 'none'; sandbox")
