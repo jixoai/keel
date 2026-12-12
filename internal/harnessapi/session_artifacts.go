@@ -12,11 +12,11 @@ package harnessapi
 // exists.
 //
 // Range/HEAD behavior is net/http's ServeContent: single byte ranges
-// (start-end, start-, -suffix) answer 206 with Content-Range, an unsatisfiable
-// or malformed range answers 416 with Content-Range: bytes */size, and HEAD
-// returns the same headers with no body. ServeContent streams the layerfs
-// object (a bounded copy buffer); the handler never reads the file whole into
-// memory.
+// (start-end, start-, -suffix) answer 206 with Content-Range; an unsatisfiable
+// range answers 416 with Content-Range: bytes */size; a malformed range is also
+// 416 (without that header). HEAD returns the same headers with no body.
+// ServeContent streams the layerfs object (a bounded copy buffer); the handler
+// never reads the file whole into memory.
 
 import (
 	"context"
