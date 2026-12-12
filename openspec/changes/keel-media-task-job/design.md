@@ -33,18 +33,24 @@ poll (GET, 幂等, 总超时 15min, 间隔 5s)
 - 视频提交是长任务且可计费，复用 PR3 的 `VideoJobJournal`：
   reserve(session, toolCallId) → 唯一 winner submit → 写 task id → poll；
   重放只 resume，不 POST；缺 journal/call id 立即 fail closed。
-- 图片 submit 没有独立 journal：一次工具调用就是一次 submit；`TaskJobClient.Run`
-  内部只调用一次 `SubmitOnce`。
+- 图片 submit 同样可计费，也走同一 journal：先完成输入校验，再
+  reserve → 唯一 winner submit → 写 task id → poll；顺序/并发重放只 resume。
+  校验失败不占用 journal，修正后同一 tool call 仍可提交。
 
 ## 3. 内存与 SSRF 边界
 
 - 状态文档：`wireClient` 有界读取（默认 8 MiB，wiring 收紧为 1 MiB）。
 - 产物：adapter 只拿到 `ProviderAsset{URL}`，由 `HTTPFetcher`（非公开地址拒绝、
   无凭据、重定向上限、32 MiB 上限）下载后写 layerfs；provider 的 URL 不上行。
+  生产路径为 `HTTPFetcher.FetchTo` → `LayerFSStore.PutStream`：SSRF 校验、限流与
+  SHA/落盘都在有界缓冲下完成，32 MiB 级 `TotalAlloc` 回归证明结果不整文件入内存；
+  自定义非流式 fetcher/store 才回退到旧的 `Fetch`/`Put`。
 - 参考图：`sha256:` → `BlobReference` → `writeMediaInputJSON` 流式
   `base64.NewEncoder`；`data:` URL 只做有界长度校验后透传；`https:` 透传。
 - submit 前 `checkTaskJobInputs`：参考图超过工具上限（8 张）或 layerfs 引用无可流式 store
-  时在**提交前**拒绝，避免产生一个带截断请求的计费任务。
+  时在**预留 journal 与提交前**拒绝，避免污染 journal 或产生一个带截断请求的计费任务。
+- provider 控制的错误字段（含 `error.code` 与 `message`）与 submit 错误信封必须
+  使用本 provider 的 API key 做 `sanitize`，日志、事件、模型上下文均不得回显密钥。
 
 ## 4. 配置面
 

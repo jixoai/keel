@@ -244,7 +244,10 @@ func runImage(baseURL, apiKey, model string, store *layerfs.Store, fetcher media
 		Size:   "1024x1024",
 		N:      1,
 	}
-	result, err := adapter.Generate(context.Background(), "e2e-session-image", request)
+	// The task-job wire journals the billable submit by durable tool-call
+	// identity; use the same single identity the real runner would pass.
+	ctx := mediaadapter.WithToolCallID(mediaadapter.WithArtifactSession(context.Background(), "e2e-session-image"), "e2e-call-image-1")
+	result, err := adapter.Generate(ctx, "e2e-session-image", request)
 	if err != nil {
 		return facts, err
 	}

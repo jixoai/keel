@@ -58,6 +58,8 @@ poll MUST 为幂等 GET `{base}/tasks/{id}`，间隔 MUST 为 5 秒，submit+pol
 `failed` MUST 原样报 provider 的 `data.error.message`（经脱敏与长度限制）并立即
 终态。`cancelled` MUST 返回 `cancelled` 终态。401/404 等非瞬时 poll 失败 MUST 返回
 带 HTTP status 的 `upstream_error`；429/5xx 与传输错误 MAY 按轮询节奏重试。
+provider 控制的 `error.code`/`message`、submit 错误信封与嵌套 `data.error` MUST
+使用本 provider 的 API key 脱敏，密钥不得进入错误文本、日志、事件或模型上下文。
 
 #### Scenario: failed
 - **WHEN** poll 返回 `failed`（带 `error.message`）
@@ -74,7 +76,8 @@ poll MUST 为幂等 GET `{base}/tasks/{id}`，间隔 MUST 为 5 秒，submit+pol
 ### Requirement: 产物与参考图不整文件入内存
 
 完成结果 MUST 只以 URL 交给 adapter，由 SSRF-safe `AssetFetcher` 下载并受 32 MiB
-上限约束。参考图 MUST 支持 `sha256:` layerfs 引用（经 `base64.NewEncoder` 流式编码
+上限约束；生产路径 MUST 为 `HTTPFetcher.FetchTo` → `StreamArtifactStore.PutStream`
+的有界流式下载，MUST NOT 把整个产物读成 `[]byte` 再落库。参考图 MUST 支持 `sha256:` layerfs 引用（经 `base64.NewEncoder` 流式编码
 为 data URL 进入 provider 的 `image_urls`）、`https:` 与 `data:`（有界校验后透传）。
 
 #### Scenario: 参考图流式上行
@@ -84,21 +87,36 @@ poll MUST 为幂等 GET `{base}/tasks/{id}`，间隔 MUST 为 5 秒，submit+pol
 
 #### Scenario: 提交前拒绝不可流式输入
 - **WHEN** 参考图超过 provider 上限，或传 layerfs 引用但没有 artifact store
-- **THEN** 在 submit 前返回 typed 错误，submit 计数为 0
+- **THEN** 在 journal reserve 与 submit 前返回 typed 错误，submit 计数与 journal
+  记录数均为 0
 
-### Requirement: 视频任务的崩溃重放保护
+#### Scenario: 大结果不整文件入内存
+- **WHEN** 结果 URL 返回 32 MiB 级视频且 fetcher/store 为生产实现
+- **THEN** 下载经流式写盘完成，32 MiB 级 `TotalAlloc` 低于半个产物体积，且 artifact
+  大小与 MIME 正确
 
-task-job 视频 provider MUST 在 submit 前原子 reserve
+### Requirement: 媒体任务的崩溃重放保护
+
+task-job 图片与视频 provider MUST 在输入校验通过后、submit 前原子 reserve
 `(session, toolCallId, fingerprint)`，只有 winner 可 POST；task id 建立后 MUST 先写
 journal 再轮询。重放/并发同一 tool call MUST 只 resume 已 journal 的 task id，submit
 计数保持 1。记录缺 task id、fingerprint 不符、缺 journal 或 call id MUST fail
-closed（`config`）。
+closed（`config`）。校验失败 MUST NOT 留下 journal 记录。
 
 #### Scenario: 重放只 resume
 - **GIVEN** 首次调用已 submit 并 journal 了 task id
 - **WHEN** runner 以同一 session+toolCallId 重放
 - **THEN** submit 计数仍为 1，重放继续轮询同一 task
 
+#### Scenario: 图片并发重放只 submit 一次
+- **GIVEN** 图片 task-job provider 已配置 journal
+- **WHEN** 同一 session+toolCallId 的多个调用同时到达
+- **THEN** 只有一个 winner submit，其余等待并 resume 同一 task，submit 计数为 1
+
+#### Scenario: 校验失败不污染 journal
+- **WHEN** 参考图数量超过上限
+- **THEN** 返回输入错误，journal 无记录；同一 tool call 修正输入后 submit 计数为 1
+
 #### Scenario: 无 journal
-- **WHEN** 视频 task-job provider 没有 journal 与 store
+- **WHEN** task-job 图片或视频 provider 没有 journal 与 store
 - **THEN** 返回 `config`、`retryable:false`，submit 计数为 0

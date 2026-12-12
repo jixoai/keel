@@ -13,6 +13,7 @@ package mediaadapter
 // (inclusive the fail-closed case when no store can stream a sha256 reference).
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -20,6 +21,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -145,6 +149,7 @@ func newTaskImageProvider(t *testing.T, serverURL string, store *layerfs.Store) 
 		PollInterval: time.Millisecond,
 		JobTimeout:   3 * time.Second,
 		Store:        store,
+		Journal:      &LayerFSVideoJobJournal{Dir: t.TempDir()},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -187,7 +192,7 @@ func TestTaskJobImageSubmitsPollsAndDownloadsResultURL(t *testing.T) {
 	fixture := newTaskJobServer(t)
 	provider := newTaskImageProvider(t, fixture.server.URL, nil)
 
-	batch, err := provider.GenerateImage(context.Background(), ImageRequest{
+	batch, err := provider.GenerateImage(taskJobContext(t, "session-task-image", "call-task-image"), ImageRequest{
 		Prompt: "a red paper lantern on a windowsill",
 		Size:   "1024x1024",
 		N:      1,
@@ -234,7 +239,7 @@ func TestTaskJobImageDownloadsAndPersistsThroughTheAdapter(t *testing.T) {
 		// The fixture is on loopback; the production fetcher refuses it.
 		Fetcher: newTestFetcher(0),
 	}
-	result, err := adapter.Generate(context.Background(), "session-task-image", ImageRequest{
+	result, err := adapter.Generate(taskJobContext(t, "session-task-image", "call-task-image"), "session-task-image", ImageRequest{
 		Prompt: "a paper boat",
 	})
 	if err != nil {
@@ -262,7 +267,7 @@ func TestTaskJobImageReportsTerminalFailureWithProviderMessage(t *testing.T) {
 		_, _ = io.WriteString(w, `{"code":200,"data":{"id":"task_fake_1","status":"failed","error":{"code":"content_policy","message":"the prompt was blocked"}}}`)
 	}
 	provider := newTaskImageProvider(t, fixture.server.URL, nil)
-	_, err := provider.GenerateImage(context.Background(), ImageRequest{Prompt: "blocked"})
+	_, err := provider.GenerateImage(taskJobContext(t, "session-task-image", "call-task-image"), ImageRequest{Prompt: "blocked"})
 	typed := decodeTaskFailure(t, err)
 	if typed.Kind != KindUpstream || typed.Retryable {
 		t.Fatalf("error = %+v, want a non-retryable upstream failure", typed)
@@ -284,7 +289,7 @@ func TestTaskJobImageReportsCancelledAsTerminal(t *testing.T) {
 		_, _ = io.WriteString(w, `{"code":200,"data":{"id":"task_fake_1","status":"cancelled","error":{"message":"owner cancelled the task"}}}`)
 	}
 	provider := newTaskImageProvider(t, fixture.server.URL, nil)
-	_, err := provider.GenerateImage(context.Background(), ImageRequest{Prompt: "x"})
+	_, err := provider.GenerateImage(taskJobContext(t, "session-task-image", "call-task-image"), ImageRequest{Prompt: "x"})
 	typed := decodeTaskFailure(t, err)
 	if typed.Kind != KindCancelled || typed.Retryable {
 		t.Fatalf("error = %+v, want a non-retryable cancelled failure", typed)
@@ -308,11 +313,12 @@ func TestTaskJobTimeoutRetainsTheTaskIDAndDoesNotResubmit(t *testing.T) {
 		Model:        "muse-image-ext",
 		PollInterval: time.Millisecond,
 		JobTimeout:   60 * time.Millisecond,
+		Journal:      &LayerFSVideoJobJournal{Dir: t.TempDir()},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = provider.GenerateImage(context.Background(), ImageRequest{Prompt: "x"})
+	_, err = provider.GenerateImage(taskJobContext(t, "session-task-image", "call-task-image"), ImageRequest{Prompt: "x"})
 	typed := decodeTaskFailure(t, err)
 	if typed.Kind != KindTimeout || typed.Retryable {
 		t.Fatalf("error = %+v, want a non-retryable timeout", typed)
@@ -341,7 +347,7 @@ func TestTaskJobPollUpstreamErrorsAreReportedNotRetried(t *testing.T) {
 				_, _ = io.WriteString(w, `{"error":{"message":"task route is not available on this gateway"}}`)
 			}
 			provider := newTaskImageProvider(t, fixture.server.URL, nil)
-			_, err := provider.GenerateImage(context.Background(), ImageRequest{Prompt: "x"})
+			_, err := provider.GenerateImage(taskJobContext(t, "session-task-image", "call-task-image"), ImageRequest{Prompt: "x"})
 			typed := decodeTaskFailure(t, err)
 			if typed.Kind != KindUpstream || typed.Retryable {
 				t.Fatalf("error = %+v, want a non-retryable upstream failure", typed)
@@ -374,7 +380,7 @@ func TestTaskJobPollTransientFailuresAreRetriedWithoutResubmitting(t *testing.T)
 			`"result":{"images":[{"url":["`+fixture.server.URL+`/result.png"]}]}}}`)
 	}
 	provider := newTaskImageProvider(t, fixture.server.URL, nil)
-	batch, err := provider.GenerateImage(context.Background(), ImageRequest{Prompt: "x"})
+	batch, err := provider.GenerateImage(taskJobContext(t, "session-task-image", "call-task-image"), ImageRequest{Prompt: "x"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -393,7 +399,7 @@ func TestTaskJobSubmitIsNeverRetried(t *testing.T) {
 		_, _ = io.WriteString(w, `{"error":{"message":"submit exploded"}}`)
 	}
 	provider := newTaskImageProvider(t, fixture.server.URL, nil)
-	_, err := provider.GenerateImage(context.Background(), ImageRequest{Prompt: "x"})
+	_, err := provider.GenerateImage(taskJobContext(t, "session-task-image", "call-task-image"), ImageRequest{Prompt: "x"})
 	typed := decodeTaskFailure(t, err)
 	if typed.Retryable {
 		t.Fatalf("error = %+v, want non-retryable", typed)
@@ -415,7 +421,7 @@ func TestTaskJobRespectsResultExpiry(t *testing.T) {
 	provider := newTaskImageProvider(t, fixture.server.URL, nil)
 	// The fixture expiry is in 1970; the wall clock is long past it, so the
 	// adapter must refuse the URL instead of downloading a stale object.
-	_, err := provider.GenerateImage(context.Background(), ImageRequest{Prompt: "x"})
+	_, err := provider.GenerateImage(taskJobContext(t, "session-task-image", "call-task-image"), ImageRequest{Prompt: "x"})
 	typed := decodeTaskFailure(t, err)
 	if typed.TaskID != "task_fake_1" {
 		t.Fatalf("task id = %q", typed.TaskID)
@@ -437,7 +443,7 @@ func TestTaskJobImageStreamsReferenceInputsAsImageURLs(t *testing.T) {
 		t.Fatal(err)
 	}
 	provider := newTaskImageProvider(t, fixture.server.URL, store)
-	batch, err := provider.GenerateImage(context.Background(), ImageRequest{
+	batch, err := provider.GenerateImage(taskJobContext(t, "session-task-image", "call-task-image"), ImageRequest{
 		Prompt: "keep the cup and change the table",
 		ImageInput: MediaInput{Blob: &BlobReference{
 			Hash: hash, Mime: "image/png", Size: int64(len("reference-image-bytes")),
@@ -474,7 +480,7 @@ func TestTaskJobImageReferenceWithoutStoreFailsClosed(t *testing.T) {
 	fixture := newTaskJobServer(t)
 	provider := newTaskImageProvider(t, fixture.server.URL, nil)
 	var hash layerfs.Hash
-	_, err := provider.GenerateImage(context.Background(), ImageRequest{
+	_, err := provider.GenerateImage(taskJobContext(t, "session-task-image", "call-task-image"), ImageRequest{
 		Prompt:     "x",
 		ImageInput: MediaInput{Blob: &BlobReference{Hash: hash, Mime: "image/png", Size: 3}},
 	})
@@ -557,6 +563,365 @@ func TestTaskJobVideoReplayResumesWithoutResubmitting(t *testing.T) {
 	}
 }
 
+func TestTaskJobImageReplayResumesWithoutResubmitting(t *testing.T) {
+	fixture := newTaskJobServer(t)
+	provider, err := NewTaskJobImageProvider(TaskJobImageConfig{
+		BaseURL:      fixture.server.URL,
+		APIKey:       "task-key",
+		Model:        "muse-image-ext",
+		PollInterval: time.Millisecond,
+		JobTimeout:   3 * time.Second,
+		Journal:      &LayerFSVideoJobJournal{Dir: t.TempDir()},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := taskJobContext(t, "session-image-replay", "call-image-replay")
+	for attempt := 0; attempt < 2; attempt++ {
+		batch, err := provider.GenerateImage(ctx, ImageRequest{Prompt: "x"})
+		if err != nil {
+			t.Fatalf("attempt %d: %v", attempt, err)
+		}
+		if len(batch.Assets) != 1 || strings.TrimSpace(batch.Assets[0].URL) == "" {
+			t.Fatalf("attempt %d batch = %+v", attempt, batch)
+		}
+	}
+	// The runner replay must resume the journaled task, not buy another one.
+	if submits, _, _ := fixture.snapshot(); submits != 1 {
+		t.Fatalf("submits = %d, want exactly one across replay", submits)
+	}
+}
+
+func TestTaskJobImageConcurrentReplaySubmitsOnce(t *testing.T) {
+	fixture := newTaskJobServer(t)
+	provider, err := NewTaskJobImageProvider(TaskJobImageConfig{
+		BaseURL:      fixture.server.URL,
+		APIKey:       "task-key",
+		Model:        "muse-image-ext",
+		PollInterval: time.Millisecond,
+		JobTimeout:   5 * time.Second,
+		Journal: &LayerFSVideoJobJournal{
+			Dir:         t.TempDir(),
+			ReserveWait: 3 * time.Second,
+			ReservePoll: time.Millisecond,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := taskJobContext(t, "session-image-concurrent", "call-image-concurrent")
+	const callers = 6
+	start := make(chan struct{})
+	errs := make([]error, callers)
+	var wg sync.WaitGroup
+	for index := range errs {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			_, errs[index] = provider.GenerateImage(ctx, ImageRequest{Prompt: "x"})
+		}()
+	}
+	close(start)
+	wg.Wait()
+	for index, err := range errs {
+		if err != nil {
+			t.Fatalf("caller %d: %v", index, err)
+		}
+	}
+	if submits, _, _ := fixture.snapshot(); submits != 1 {
+		t.Fatalf("submits = %d, want exactly one across concurrent replays", submits)
+	}
+}
+
+func TestTaskJobImageRequiresJournalAndCallIdentity(t *testing.T) {
+	fixture := newTaskJobServer(t)
+	provider, err := NewTaskJobImageProvider(TaskJobImageConfig{
+		BaseURL:      fixture.server.URL,
+		APIKey:       "task-key",
+		Model:        "muse-image-ext",
+		PollInterval: time.Millisecond,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = provider.GenerateImage(taskJobContext(t, "session-image-no-journal", "call-image-no-journal"), ImageRequest{Prompt: "x"})
+	typed := decodeTaskFailure(t, err)
+	if typed.Kind != KindConfig || !strings.Contains(typed.Message, "journal") {
+		t.Fatalf("error = %+v, want a journal config failure", typed)
+	}
+
+	provider = newTaskImageProvider(t, fixture.server.URL, nil)
+	_, err = provider.GenerateImage(context.Background(), ImageRequest{Prompt: "x"})
+	typed = decodeTaskFailure(t, err)
+	if typed.Kind != KindConfig || !strings.Contains(typed.Message, "tool call id") {
+		t.Fatalf("error = %+v, want a call-id config failure", typed)
+	}
+	_, err = provider.GenerateImage(WithToolCallID(context.Background(), "call-only"), ImageRequest{Prompt: "x"})
+	typed = decodeTaskFailure(t, err)
+	if typed.Kind != KindConfig || !strings.Contains(typed.Message, "session") {
+		t.Fatalf("error = %+v, want a session config failure", typed)
+	}
+	if submits, _, _ := fixture.snapshot(); submits != 0 {
+		t.Fatalf("submits = %d, want 0", submits)
+	}
+}
+
+func TestTaskJobFailureSecretsAreSanitized(t *testing.T) {
+	const secret = "sk-task-super-secret"
+	for _, status := range []string{"failed", "cancelled"} {
+		t.Run(status, func(t *testing.T) {
+			fixture := newTaskJobServer(t)
+			fixture.poll = func(w http.ResponseWriter, _ *http.Request, _ int) {
+				_, _ = fmt.Fprintf(w, `{"code":200,"data":{"id":"task_fake_1","status":%q,"error":{"code":%q,"message":%q}}}`,
+					status, secret+"-code", "provider echoed "+secret)
+			}
+			provider, err := NewTaskJobImageProvider(TaskJobImageConfig{
+				BaseURL:      fixture.server.URL,
+				APIKey:       secret,
+				Model:        "muse-image-ext",
+				PollInterval: time.Millisecond,
+				JobTimeout:   3 * time.Second,
+				Journal:      &LayerFSVideoJobJournal{Dir: t.TempDir()},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = provider.GenerateImage(taskJobContext(t, "session-secret-"+status, "call-secret-"+status), ImageRequest{Prompt: "x"})
+			typed := decodeTaskFailure(t, err)
+			wantKind := KindUpstream
+			if status == "cancelled" {
+				wantKind = KindCancelled
+			}
+			if typed.Kind != wantKind || typed.Retryable {
+				t.Fatalf("error = %+v, want kind %s and non-retryable", typed, wantKind)
+			}
+			if strings.Contains(typed.Message, secret) || strings.Contains(typed.Error(), secret) {
+				t.Fatalf("provider credential leaked in %q", typed.Message)
+			}
+			if !strings.Contains(typed.Message, "[redacted]") || !strings.Contains(typed.Message, "provider echoed") {
+				t.Fatalf("message = %q, want a redacted code and the provider detail", typed.Message)
+			}
+		})
+	}
+}
+
+func TestTaskJobSubmitEnvelopeSecretsAreSanitized(t *testing.T) {
+	const secret = "sk-submit-super-secret"
+	cases := []struct {
+		name string
+		body string
+	}{
+		{
+			name: "top-level error",
+			body: fmt.Sprintf(`{"code":401,"error":{"code":%q,"message":%q}}`, secret+"-code", "submit rejected "+secret),
+		},
+		{
+			name: "nested data.error",
+			body: fmt.Sprintf(`{"code":401,"data":{"error":{"code":%q,"message":%q}}}`, secret+"-code", "submit rejected "+secret),
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			fixture := newTaskJobServer(t)
+			fixture.submit = func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(w, test.body)
+			}
+			provider, err := NewTaskJobImageProvider(TaskJobImageConfig{
+				BaseURL:      fixture.server.URL,
+				APIKey:       secret,
+				Model:        "muse-image-ext",
+				PollInterval: time.Millisecond,
+				JobTimeout:   3 * time.Second,
+				Journal:      &LayerFSVideoJobJournal{Dir: t.TempDir()},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = provider.GenerateImage(taskJobContext(t, "session-submit-secret", "call-submit-secret"), ImageRequest{Prompt: "x"})
+			typed := decodeTaskFailure(t, err)
+			if strings.Contains(typed.Message, secret) || strings.Contains(typed.Error(), secret) {
+				t.Fatalf("provider credential leaked in %q", typed.Message)
+			}
+			if !strings.Contains(typed.Message, "[redacted]") || !strings.Contains(typed.Message, "submit rejected") {
+				t.Fatalf("message = %q, want the redacted submit envelope", typed.Message)
+			}
+			if submits, _, _ := fixture.snapshot(); submits != 1 {
+				t.Fatalf("submits = %d, want exactly one", submits)
+			}
+		})
+	}
+}
+
+func TestTaskJobVideoValidationDoesNotReserveJournal(t *testing.T) {
+	fixture := newTaskJobServer(t)
+	fixture.poll = func(w http.ResponseWriter, _ *http.Request, _ int) {
+		_, _ = io.WriteString(w, `{"code":200,"data":{"id":"task_fake_1","status":"completed",`+
+			`"result":{"videos":[{"url":["`+fixture.server.URL+`/result.mp4"]}]}}}`)
+	}
+	journalDir := filepath.Join(t.TempDir(), "video-jobs")
+	provider, err := NewTaskJobVideoProvider(TaskJobVideoConfig{
+		BaseURL:      fixture.server.URL,
+		APIKey:       "task-key",
+		Model:        "kling-v2-6",
+		PollInterval: time.Millisecond,
+		JobTimeout:   3 * time.Second,
+		Journal:      &LayerFSVideoJobJournal{Dir: journalDir},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := taskJobContext(t, "session-validation-order", "call-validation-order")
+	tooMany := make([]string, 0, MaxReferenceImages+1)
+	for index := 0; index <= MaxReferenceImages; index++ {
+		tooMany = append(tooMany, fmt.Sprintf("https://assets.example/ref-%d.png", index))
+	}
+	_, err = provider.GenerateVideo(ctx, VideoRequest{Prompt: "x", ReferenceImageURLs: tooMany})
+	typed := decodeTaskFailure(t, err)
+	if typed.Kind != KindRequest {
+		t.Fatalf("error = %+v, want an input validation failure", typed)
+	}
+	entries, readErr := os.ReadDir(journalDir)
+	if readErr != nil && !os.IsNotExist(readErr) {
+		t.Fatal(readErr)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("invalid input left %d journal records; validation must precede reserve", len(entries))
+	}
+	if submits, _, _ := fixture.snapshot(); submits != 0 {
+		t.Fatalf("submits = %d, want 0", submits)
+	}
+
+	// The same durable identity must remain usable after the corrected call.
+	if _, err := provider.GenerateVideo(ctx, VideoRequest{Prompt: "x"}); err != nil {
+		t.Fatalf("corrected input was poisoned by the rejected one: %v", err)
+	}
+	if submits, _, _ := fixture.snapshot(); submits != 1 {
+		t.Fatalf("submits after corrected input = %d, want 1", submits)
+	}
+}
+
+func TestTaskJobImageValidationDoesNotReserveJournal(t *testing.T) {
+	fixture := newTaskJobServer(t)
+	journalDir := filepath.Join(t.TempDir(), "image-jobs")
+	provider, err := NewTaskJobImageProvider(TaskJobImageConfig{
+		BaseURL:      fixture.server.URL,
+		APIKey:       "task-key",
+		Model:        "muse-image-ext",
+		PollInterval: time.Millisecond,
+		JobTimeout:   3 * time.Second,
+		Journal:      &LayerFSVideoJobJournal{Dir: journalDir},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := taskJobContext(t, "session-image-validation", "call-image-validation")
+	tooMany := make([]string, 0, MaxReferenceImages+1)
+	for index := 0; index <= MaxReferenceImages; index++ {
+		tooMany = append(tooMany, fmt.Sprintf("https://assets.example/ref-%d.png", index))
+	}
+	_, err = provider.GenerateImage(ctx, ImageRequest{Prompt: "x", ReferenceImageURLs: tooMany})
+	typed := decodeTaskFailure(t, err)
+	if typed.Kind != KindRequest {
+		t.Fatalf("error = %+v, want an input validation failure", typed)
+	}
+	entries, readErr := os.ReadDir(journalDir)
+	if readErr != nil && !os.IsNotExist(readErr) {
+		t.Fatal(readErr)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("invalid input left %d journal records; validation must precede reserve", len(entries))
+	}
+	if submits, _, _ := fixture.snapshot(); submits != 0 {
+		t.Fatalf("submits = %d, want 0", submits)
+	}
+	if _, err := provider.GenerateImage(ctx, ImageRequest{Prompt: "x"}); err != nil {
+		t.Fatalf("corrected input was poisoned by the rejected one: %v", err)
+	}
+	if submits, _, _ := fixture.snapshot(); submits != 1 {
+		t.Fatalf("submits after corrected input = %d, want 1", submits)
+	}
+}
+
+func TestTaskJobResultStreamsToLayerFSWithoutWholeFileBuffer(t *testing.T) {
+	const size = 32 << 20
+	payload := bytes.Repeat([]byte("abcdefgh"), size/len("abcdefgh"))
+	fixture := newTaskJobServer(t)
+	fixture.assetBytes = payload
+	fixture.assetMime = "video/mp4"
+	fixture.poll = func(w http.ResponseWriter, _ *http.Request, _ int) {
+		_, _ = io.WriteString(w, `{"code":200,"data":{"id":"task_fake_1","status":"completed",`+
+			`"result":{"videos":[{"url":["`+fixture.server.URL+`/result.mp4"]}]}}}`)
+	}
+	provider := newTaskVideoProvider(t, fixture.server.URL, nil)
+	store := openTestLayerFS(t)
+	adapter := &VideoAdapter{
+		Provider:      provider,
+		Store:         &LayerFSStore{Store: store},
+		Fetcher:       NewHTTPFetcherWithOptions(HTTPFetcherOptions{MaxBytes: DefaultAssetBytes, AllowPrivateHosts: true}),
+		MaxAssetBytes: DefaultAssetBytes,
+	}
+	ctx := taskJobContext(t, "session-stream-video", "call-stream-video")
+	runtime.GC()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	result, err := adapter.Generate(ctx, "session-stream-video", VideoRequest{Prompt: "x"})
+	runtime.ReadMemStats(&after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Videos) != 1 || result.Videos[0].Size != int64(size) {
+		t.Fatalf("videos = %+v, want one %d-byte artifact", result.Videos, size)
+	}
+	if result.Videos[0].Mime != "video/mp4" {
+		t.Fatalf("mime = %q, want the response content type", result.Videos[0].Mime)
+	}
+	allocated := after.TotalAlloc - before.TotalAlloc
+	// A whole-file ReadAll (and the old []byte-to-PutBytes copy) allocates at
+	// least one full extra copy. The streaming path must stay far below that.
+	if allocated > uint64(size)/2 {
+		t.Fatalf("streaming download allocated %d bytes for a %d-byte asset (whole-file buffering regression)", allocated, size)
+	}
+}
+
+func TestTaskJobReferenceEncodingDoesNotBufferWholeBlob(t *testing.T) {
+	store := openTestLayerFS(t)
+	const size = 4 << 20
+	blob := bytes.Repeat([]byte{0x5a}, size)
+	hash, _, err := store.PutBytes(blob)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := MediaInput{Blob: &BlobReference{Hash: hash, Mime: "image/png", Size: size}}
+	reader, writer := io.Pipe()
+	done := make(chan error, 1)
+	go func() {
+		_, copyErr := io.Copy(io.Discard, reader)
+		done <- copyErr
+	}()
+	runtime.GC()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	writeErr := writeTaskJobImageRequest(writer,
+		taskJobImageRequest{Model: "muse-image-ext", Prompt: "reference"}, []MediaInput{input}, store)
+	_ = writer.Close()
+	copyErr := <-done
+	runtime.ReadMemStats(&after)
+	if writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if copyErr != nil {
+		t.Fatal(copyErr)
+	}
+	allocated := after.TotalAlloc - before.TotalAlloc
+	// The old shape (io.ReadAll + base64.StdEncoding.EncodeToString) keeps the
+	// blob and a ~5.6MiB base64 string alive at once. The streaming writer must
+	// stay below one blob copy.
+	if allocated > 6<<20 {
+		t.Fatalf("reference encoding allocated %d bytes for a %d-byte blob (whole-buffer regression)", allocated, size)
+	}
+}
+
 func TestTaskJobVideoRequiresJournalAndCallIdentity(t *testing.T) {
 	fixture := newTaskJobServer(t)
 	provider, err := NewTaskJobVideoProvider(TaskJobVideoConfig{
@@ -568,9 +933,26 @@ func TestTaskJobVideoRequiresJournalAndCallIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// No journal (no store, no explicit journal): fail closed before a submit.
-	if _, err := provider.GenerateVideo(context.Background(), VideoRequest{Prompt: "x"}); err == nil {
-		t.Fatal("a video task without a journal must fail closed")
+	// No journal (no store, no explicit journal): with a valid identity this
+	// must fail on the journal, before any submit.
+	_, err = provider.GenerateVideo(taskJobContext(t, "session-no-journal", "call-no-journal"), VideoRequest{Prompt: "x"})
+	typed := decodeTaskFailure(t, err)
+	if typed.Kind != KindConfig || !strings.Contains(typed.Message, "journal") {
+		t.Fatalf("error = %+v, want a journal config failure", typed)
+	}
+
+	provider = newTaskVideoProvider(t, fixture.server.URL, nil)
+	// The journal exists, so a missing tool call id is now the failing guard.
+	_, err = provider.GenerateVideo(context.Background(), VideoRequest{Prompt: "x"})
+	typed = decodeTaskFailure(t, err)
+	if typed.Kind != KindConfig || !strings.Contains(typed.Message, "tool call id") {
+		t.Fatalf("error = %+v, want a call-id config failure", typed)
+	}
+	// A call id without a run-scope session is also refused.
+	_, err = provider.GenerateVideo(WithToolCallID(context.Background(), "call-only"), VideoRequest{Prompt: "x"})
+	typed = decodeTaskFailure(t, err)
+	if typed.Kind != KindConfig || !strings.Contains(typed.Message, "session") {
+		t.Fatalf("error = %+v, want a session config failure", typed)
 	}
 	if submits, _, _ := fixture.snapshot(); submits != 0 {
 		t.Fatalf("submits = %d, want 0", submits)
@@ -604,7 +986,7 @@ func TestTaskJobCompletedWithoutResultIsAnUpstreamFailure(t *testing.T) {
 		_, _ = io.WriteString(w, `{"code":200,"data":{"id":"task_fake_1","status":"completed","result":{"images":[]}}}`)
 	}
 	provider := newTaskImageProvider(t, fixture.server.URL, nil)
-	_, err := provider.GenerateImage(context.Background(), ImageRequest{Prompt: "x"})
+	_, err := provider.GenerateImage(taskJobContext(t, "session-task-image", "call-task-image"), ImageRequest{Prompt: "x"})
 	typed := decodeTaskFailure(t, err)
 	if typed.Kind != KindUpstream || typed.Retryable {
 		t.Fatalf("error = %+v, want a non-retryable upstream failure", typed)
@@ -633,7 +1015,7 @@ func TestTaskJobSubmitEnvelopeVariants(t *testing.T) {
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
-			taskID, err := parseTaskJobSubmit([]byte(test.body), FamilyImage)
+			taskID, err := parseTaskJobSubmit([]byte(test.body), FamilyImage, "task-key")
 			if test.err != "" {
 				if err == nil || !strings.Contains(err.Error(), test.err) {
 					t.Fatalf("error = %v, want %q", err, test.err)
@@ -694,7 +1076,7 @@ func TestTaskJobStatusDocVariants(t *testing.T) {
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
-			doc, err := parseTaskJobStatus([]byte(test.body), test.family)
+			doc, err := parseTaskJobStatus([]byte(test.body), test.family, "task-key")
 			if test.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), test.wantErr) {
 					t.Fatalf("error = %v, want %q", err, test.wantErr)
@@ -740,11 +1122,12 @@ func TestTaskJobStatusBodyIsBounded(t *testing.T) {
 		PollInterval:     time.Millisecond,
 		JobTimeout:       time.Second,
 		MaxResponseBytes: 64 << 10,
+		Journal:          &LayerFSVideoJobJournal{Dir: t.TempDir()},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = provider.GenerateImage(context.Background(), ImageRequest{Prompt: "x"})
+	_, err = provider.GenerateImage(taskJobContext(t, "session-task-image", "call-task-image"), ImageRequest{Prompt: "x"})
 	if err == nil {
 		t.Fatal("an oversized status document must be refused")
 	}

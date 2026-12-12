@@ -23,19 +23,21 @@ Owner 新提供的基座（`apib.ai/v1`，APIMart 派生的网关）不是 OpenA
      `data.error.message`；尊重 `expires_at`。
    - 超时保留 task id、不自动重提；terminal failed/cancelled 立即终态；poll 的
      401/404 等非瞬时失败按 upstream error 报因；瞬时 429/5xx 按轮询节奏重试。
-   - 内存红线：状态文档由 wire client 有界读取；产物只回 URL，由 adapter 的
-     SSRF-safe `AssetFetcher` 下载并落 layerfs；参考图从 layerfs 流式 base64，
-     不整文件读入。
+- 内存红线：状态文档由 wire client 有界读取；产物只回 URL，由 adapter 的
+  SSRF-safe `AssetFetcher` 下载并落 layerfs；生产路径为 `FetchTo` →
+  `PutStream` 的有界流式写盘；参考图从 layerfs 流式 base64，不整文件读入。
    - 结果 URL 只交给 adapter，不交给上层：`ProviderAsset{URL}`。
 2. **图片 provider**：`TaskJobImageProvider` 实现 `ImageProvider`，submit
    `/images/generations`（`model`+`prompt`+`size`，`n`），参考图走 provider 文档的
    `image_urls`（provider 允许 9 张，工具上限 8 张），poll，`result.images[0].url[]`。
+   图片与视频共用 journal：输入校验 → reserve → 唯一 winner submit → 写 task id →
+   poll；顺序/并发重放只 resume，缺 journal/call id/session fail closed。
 3. **视频 provider**：`TaskJobVideoProvider` 实现 `VideoProvider`，submit
    `/videos/generations`（`model`/`prompt`/`duration`/`aspect_ratio`/`resolution`），
    poll，`result.videos[0].url[]`；i2v 参考图实现为 `image_urls`（provider 文档明确支持
    https URL、Data URI 与 raw base64；keel 的 `sha256:` 引用被流式编码成 data URL）。
    复用 PR3 的 durable job journal：重放同一 tool call 只 resume 已提交的 task id，
-   不再 submit；无 journal 则 fail closed。
+   不再 submit；无 journal 则 fail closed。校验失败发生在 reserve 前，不污染 journal。
 4. **配置选择面**（`modelcfg` + `mediawiring`）
    - provider `api` 增加可选 `wire` 字段，唯一接受值 `"task-job"`；缺省/空 = 现有行为。
    - `mediawiring.buildImageTool`/`buildVideoTool` 按 provider 的 `api.wire` 选择 wire：
@@ -55,8 +57,10 @@ Owner 新提供的基座（`apib.ai/v1`，APIMart 派生的网关）不是 OpenA
 
 - 新文件：`internal/mediaadapter/task_job.go`、`task_job_test.go`。
 - 修改：`internal/mediaadapter/errors.go`（`Error.TaskID`）、`tools.go`（失败信封
-  `task_id`）；`internal/modelcfg/types.go`（`API.Wire` 词汇）、`catalog.go`/`tenant.go`
-  （校验）；`internal/mediawiring/mediawiring.go`（wire 选择 + 测试用 poll 间隔 seam）。
+  `task_id` + 图片 call id 透传）、`artifact.go`（SSRF-safe 流式下载/落盘）、
+  `image.go`/`video.go`（流式优先的产物持久化）；`internal/modelcfg/types.go`
+  （`API.Wire` 词汇）、`catalog.go`/`tenant.go`（校验）；
+  `internal/mediawiring/mediawiring.go`（wire 选择 + 测试用 poll 间隔 seam）。
 - 新增 spec delta：`media-task-jobs`（新能力）、`model-catalog`（`api.wire` 词汇）。
 - 不改变：同步 OpenAI-images wire、openai-videos job wire、路由/fail-closed、工具 schema、
   配额与 artifact 读回。

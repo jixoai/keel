@@ -230,8 +230,14 @@ func (t *ImageTool) ExecutionMode() agentcore.ToolExecutionMode {
 }
 
 // Execute implements agentcore.AgentTool.
-func (t *ImageTool) Execute(ctx context.Context, _ string, args json.RawMessage, _ agentcore.ToolUpdateFunc) (toolResult agentcore.AgentToolResult, err error) {
+func (t *ImageTool) Execute(ctx context.Context, callID string, args json.RawMessage, _ agentcore.ToolUpdateFunc) (toolResult agentcore.AgentToolResult, err error) {
 	defer recoverToolPanic(FamilyImage, &toolResult, &err)
+	// The task-job wire uses the durable tool-call identity for its billable
+	// submit journal. The synchronous wire ignores it, so an empty id is not a
+	// new failure mode here; the provider that needs it fails closed.
+	if callID = strings.TrimSpace(callID); callID != "" {
+		ctx = WithToolCallID(ctx, callID)
+	}
 	var input ImageToolArgs
 	if err := json.Unmarshal(args, &input); err != nil {
 		return toolFailure("arguments are not valid JSON: "+err.Error(), ToolCodeInvalidArguments, false, nil, nil), nil

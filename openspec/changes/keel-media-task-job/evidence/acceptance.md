@@ -4,9 +4,40 @@
 
 | Suite | Tests |
 |---|---|
-| `internal/mediaadapter` `TestTaskJob*` | submit/poll/complete, processing, failed, cancelled, timeout-retains-task-id, submit-never-retried, transient-poll-retry, poll-401/404-reporting, result-expiry, adapter download+persist, reference streaming, reference-without-store fail-closed, bounded status body, submit/status envelope variants, video submit/poll, video replay resume, video journal required, video terminal failure |
+| `internal/mediaadapter` `TestTaskJob*` | submit/poll/complete, processing, failed, cancelled, timeout-retains-task-id, submit-never-retried, transient-poll-retry, poll-401/404-reporting, result-expiry, adapter download+persist, reference streaming, reference-without-store fail-closed, bounded status body, submit/status envelope variants, video/image submit/poll, journal replay+concurrent resume, journal/call-id/session required, validation-before-reserve, failed/cancelled/code/nested submit envelope key redaction, 32 MiB streamed result `TotalAlloc`, 4 MiB reference streaming `TotalAlloc` |
 | `internal/mediawiring` `TestTaskJobWire*`, `TestLegacyWires*` | wire selected from provider config, artifact MIME from the download, task-route-missing fail-closed with task id, reference streamed into `image_urls`, schema has no wire/model argument, legacy document unchanged (sync image + openai-videos job path) |
 | `internal/modelcfg` `TestAPIMediaWire*` | token vocabulary accepted/refused, non-media family refused at resolution, `ProviderView.API.Wire` carries the fact |
+
+## Independent review follow-up (PR #232)
+
+The first review result was **需修，0 P0 / 3 P1 / 2 P2**. The branch now covers:
+
+- **P1-1 image replay billing guard**: `ImageTool.Execute` forwards the durable
+  tool call id; `TaskJobImageProvider` validates inputs, reserves the journal,
+  submits once, writes the task id, then polls. Sequential and concurrent replay
+  tests assert exactly one submit.
+- **P1-2 key redaction**: failed/cancelled `error.code`+`message`, submit error
+  envelopes (including nested `data.error`) are sanitized with the provider key.
+- **P1-3 streamed result persistence**: `HTTPFetcher.FetchTo` feeds
+  `LayerFSStore.PutStream`; a 32 MiB result URL is persisted through the
+  production fetch/store types while `TotalAlloc` stays below half the asset.
+- **P2-1 validation before reserve**: a rejected reference set leaves no journal
+  record, and the same tool identity succeeds after correction.
+- **P2-2 allocation regressions**: a 4 MiB reference image must stream through
+  `writeMediaInputJSON`; the no-journal test now uses a valid identity and
+  asserts `KindConfig` plus the journal reason.
+
+### Mutation checks (each must turn the named regression red)
+
+| Mutation | Expected failing regression |
+|---|---|
+| bypass image journal reservation | `TestTaskJobImageReplayResumesWithoutResubmitting` (2 submits), `TestTaskJobImageConcurrentReplaySubmitsOnce` (6 submits) |
+| force the old whole-file download path | `TestTaskJobResultStreamsToLayerFSWithoutWholeFileBuffer` (67,355,816 bytes allocated for a 33,554,432-byte asset) |
+| remove the API key from task-job sanitizers | `TestTaskJobFailureSecretsAreSanitized`, `TestTaskJobSubmitEnvelopeSecretsAreSanitized` (raw key in message) |
+| replace streamed reference encoding with `io.ReadAll` + `EncodeToString` | `TestTaskJobReferenceEncodingDoesNotBufferWholeBlob` (26,787,440 bytes allocated for a 4 MiB blob) |
+
+All four mutations were applied locally, observed red, and reverted; the working
+tree was re-run green after restoration.
 
 ## Real provider E2E
 

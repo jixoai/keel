@@ -8,14 +8,18 @@
 - [x] 1.3 失败语义：超时/取消保留 task id 且不重提；terminal 立即终态；401/404 按
   upstream 报因；429/5xx 与传输错误重试
 - [x] 1.4 `Error.TaskID` + `ToolFailure.task_id`，超时也能续查同一任务
-- [x] 1.5 内存边界：状态文档有界读取；产物只回 URL；submit 前拒绝不可流式的参考图
+- [x] 1.5 内存边界：状态文档有界读取；产物只回 URL；生产下载走
+  `FetchTo`→`PutStream` 有界流式（不整文件入内存）；参考图流式编码
 
 ## 2. 图片/视频 provider
 - [x] 2.1 `TaskJobImageProvider`（`ImageProvider`）：`/images/generations` +
   `model/prompt/size/n` + `image_urls` 参考图
 - [x] 2.2 `TaskJobVideoProvider`（`VideoProvider`）：`/videos/generations` +
   `model/prompt/duration/aspect_ratio/resolution` + `image_urls`（i2v 与参考图）
-- [x] 2.3 视频复用 `VideoJobJournal`：reserve → submit → journal → poll；重放只 resume
+- [x] 2.3 图片与视频复用 `VideoJobJournal`：输入校验 → reserve → submit →
+  journal → poll；顺序/并发重放只 resume；缺 journal/call id/session fail closed
+- [x] 2.4 所有 task-job 错误路径（failed/cancelled、submit/status 信封、
+  `error.code`、嵌套 `data.error`）以本 provider API key 脱敏
 
 ## 3. 配置与接线
 - [x] 3.1 `modelcfg.API.Wire` 词汇 + `validMediaWire` 校验（未知值、非媒体 family）
@@ -28,9 +32,15 @@
 - [x] 4.1 fake provider：submit/poll/complete/processing/failed/cancelled、超时保
   task id、不重复 submit、瞬时重试、非瞬时报因、expiry、结果 URL 下载
 - [x] 4.2 fake provider：状态文档体积上限（内存不整读）
-- [x] 4.3 fake provider：image_urls 流式参考图 + 无 store fail closed
-- [x] 4.4 视频 journal 重放/并发只 resume；缺 journal fail closed
-- [x] 4.5 wiring：task-job 选 wire、产物 MIME、凭据不随下载外泄、缺 trait 路由
+- [x] 4.3 fake provider：image_urls 流式参考图 + 无 store fail closed；4 MiB
+  参考图 `TotalAlloc` 回归（整读 mutation 变红）
+- [x] 4.4 图片/视频 journal 顺序与并发重放只 resume；缺 journal/call id/session
+  fail closed；校验失败不污染 journal
+- [x] 4.5 32 MiB 结果 URL 经 `FetchTo`→`PutStream` 流式落 layerfs 的 `TotalAlloc`
+  回归（整读 mutation 变红）
+- [x] 4.6 密钥脱敏回归：failed/cancelled 的 code/message、submit 顶层/嵌套错误
+  信封均不回显 API key（去 key sanitize mutation 变红）
+- [x] 4.7 wiring：task-job 选 wire、产物 MIME、凭据不随下载外泄、缺 trait 路由
   报因、缺省 wire 行为逐项不变
 
 ## 5. 真实 E2E
@@ -47,3 +57,7 @@
   harnessapi / cmd/keel / servicehost）
 - [x] 6.3 `openspec validate keel-media-task-job --strict`（valid）；site citations
   1500 OK
+- [x] 6.4 `go test -race -p 1`（mediaadapter / mediawiring / modelcfg /
+  harnessapi / cmd/keel / servicehost）全绿
+- [x] 6.5 mutation 验证：绕过图片 journal、强制整读下载、去掉 key 脱敏、参考图
+  整读编码四处 mutation 均使对应回归变红，随后还原

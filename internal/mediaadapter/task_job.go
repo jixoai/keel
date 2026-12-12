@@ -160,8 +160,9 @@ type TaskJobResult struct {
 }
 
 // Run submits once and polls to a terminal status under the configured total
-// deadline. It is the image-provider entry point; the video provider drives
-// SubmitOnce/PollTask itself so its durable journal wraps the submit.
+// deadline. Providers that need the crash-replay journal drive SubmitOnce and
+// PollTask directly so the journal can wrap the submit; this helper remains
+// the journal-free convenience path.
 func (c *TaskJobClient) Run(ctx context.Context, submit TaskJobSubmit) (TaskJobResult, error) {
 	if c == nil || c.wire == nil {
 		return TaskJobResult{}, configError(submit.Family, "submit", "task-job wire is not configured")
@@ -190,9 +191,9 @@ func (c *TaskJobClient) SubmitOnce(ctx context.Context, submit TaskJobSubmit) (s
 		if ctx.Err() != nil {
 			return "", c.contextFailure(ctx, ctx.Err(), submit.Family, "submit", "")
 		}
-		return "", taskJobFailure(submit.Family, "submit", status, err, "")
+		return "", taskJobFailure(submit.Family, "submit", status, err, "", c.wire.apiKey)
 	}
-	taskID, err := parseTaskJobSubmit(raw, submit.Family)
+	taskID, err := parseTaskJobSubmit(raw, submit.Family, c.wire.apiKey)
 	if err != nil {
 		return "", err
 	}
@@ -225,11 +226,11 @@ func (c *TaskJobClient) PollTask(ctx context.Context, family, taskID string) (Ta
 			if ctx.Err() != nil {
 				return TaskJobResult{}, c.contextFailure(ctx, ctx.Err(), family, "poll", taskID)
 			}
-			return TaskJobResult{}, taskJobFailure(family, "poll", status, err, taskID)
+			return TaskJobResult{}, taskJobFailure(family, "poll", status, err, taskID, c.wire.apiKey)
 		}
-		doc, err := parseTaskJobStatus(raw, family)
+		doc, err := parseTaskJobStatus(raw, family, c.wire.apiKey)
 		if err != nil {
-			return TaskJobResult{}, taskJobFailure(family, "poll", status, err, taskID)
+			return TaskJobResult{}, taskJobFailure(family, "poll", status, err, taskID, c.wire.apiKey)
 		}
 		result, terminal, err := c.evaluate(doc, family, taskID)
 		if err != nil {
@@ -275,11 +276,11 @@ func (c *TaskJobClient) evaluate(doc taskJobStatusDoc, family, taskID string) (T
 	case "completed", "succeeded", "success":
 		assetURL, expiresAt, err := doc.resultURL(family)
 		if err != nil {
-			return TaskJobResult{}, true, taskJobStatusError(family, taskID, err.Error())
+			return TaskJobResult{}, true, taskJobStatusError(family, taskID, err.Error(), c.wire.apiKey)
 		}
 		if expiresAt > 0 && c.now().Unix() >= expiresAt {
 			return TaskJobResult{}, true, taskJobStatusError(family, taskID, fmt.Sprintf(
-				"the result URL expired at %d (unix seconds); refusing to download it", expiresAt))
+				"the result URL expired at %d (unix seconds); refusing to download it", expiresAt), c.wire.apiKey)
 		}
 		return TaskJobResult{
 			TaskID:   firstNonEmpty(doc.ID, taskID),
@@ -294,13 +295,13 @@ func (c *TaskJobClient) evaluate(doc taskJobStatusDoc, family, taskID string) (T
 	case "failed":
 		return TaskJobResult{}, true, &Error{
 			Family: family, Op: "poll", Kind: KindUpstream, TaskID: taskID,
-			Message:   firstNonEmpty(doc.errorMessage(), "the task failed without an error message"),
+			Message:   firstNonEmpty(doc.errorMessage(c.wire.apiKey), "the task failed without an error message"),
 			Retryable: false,
 		}
 	case "cancelled", "canceled":
 		return TaskJobResult{}, true, &Error{
 			Family: family, Op: "poll", Kind: KindCancelled, TaskID: taskID,
-			Message:   firstNonEmpty(doc.errorMessage(), "the provider cancelled the task"),
+			Message:   firstNonEmpty(doc.errorMessage(c.wire.apiKey), "the provider cancelled the task"),
 			Retryable: false,
 		}
 	default:
@@ -311,8 +312,10 @@ func (c *TaskJobClient) evaluate(doc taskJobStatusDoc, family, taskID string) (T
 }
 
 // taskJobFailure forces retryable=false (a task may exist and bill) and
-// attaches the task id when one is known.
-func taskJobFailure(family, op string, status int, err error, taskID string) error {
+// attaches the task id when one is known. The provider key is scrubbed from
+// both typed messages (which may have been built before the key was available)
+// and raw errors.
+func taskJobFailure(family, op string, status int, err error, taskID, key string) error {
 	if err == nil {
 		return nil
 	}
@@ -321,6 +324,7 @@ func taskJobFailure(family, op string, status int, err error, taskID string) err
 		copied := *typed
 		copied.Retryable = false
 		copied.TaskID = firstNonEmpty(copied.TaskID, taskID)
+		copied.Message = sanitize(copied.Message, key)
 		if copied.Op == "" {
 			copied.Op = op
 		}
@@ -328,15 +332,54 @@ func taskJobFailure(family, op string, status int, err error, taskID string) err
 	}
 	return &Error{
 		Family: family, Op: op, Kind: KindUpstream, Status: status, TaskID: taskID,
-		Message: sanitize(err.Error(), ""), Retryable: false, Err: err,
+		Message: sanitize(err.Error(), key), Retryable: false, Err: err,
 	}
 }
 
-func taskJobStatusError(family, taskID, message string) *Error {
+func taskJobStatusError(family, taskID, message, key string) *Error {
 	return &Error{
 		Family: family, Op: "poll", Kind: KindUpstream, TaskID: taskID,
-		Message: sanitize(message, ""), Retryable: false,
+		Message: sanitize(message, key), Retryable: false,
 	}
+}
+
+// nonRetryableTaskJobError is the task-job equivalent of
+// nonRetryableVideoError: both submit and poll failures must never invite an
+// automatic second billable submit, and both are rendered without the key.
+func nonRetryableTaskJobError(family, op, key string, err error) error {
+	if err == nil {
+		return nil
+	}
+	var typed *Error
+	if errors.As(err, &typed) {
+		copied := *typed
+		copied.Family = family
+		copied.Retryable = false
+		if copied.Op == "" {
+			copied.Op = op
+		}
+		copied.Message = taskJobMessage(family, sanitize(copied.Message, key))
+		return &copied
+	}
+	return &Error{
+		Family: family, Op: op, Kind: KindUpstream,
+		Message: taskJobMessage(family, sanitize(err.Error(), key)), Retryable: false, Err: err,
+	}
+}
+
+// taskJobMessage keeps the shared LayerFSVideoJobJournal's legacy wording from
+// leaking into an image failure. The journal implementation predates the image
+// task wire and its record format remains shared, but callers should see the
+// family they actually invoked.
+func taskJobMessage(family, message string) string {
+	if family != FamilyImage {
+		return message
+	}
+	message = strings.ReplaceAll(message, "video job journal", "image task journal")
+	message = strings.ReplaceAll(message, "video job create", "image task submit")
+	message = strings.ReplaceAll(message, "video job", "image task")
+	message = strings.ReplaceAll(message, "video task", "image task")
+	return message
 }
 
 // taskJobSubmitEnvelope tolerates the two submit shapes the provider base
@@ -352,14 +395,14 @@ type taskJobSubmitEnvelope struct {
 	Message string          `json:"message"`
 }
 
-func parseTaskJobSubmit(raw []byte, family string) (string, error) {
+func parseTaskJobSubmit(raw []byte, family, key string) (string, error) {
 	trimmed := strings.TrimSpace(string(raw))
 	if trimmed == "" {
-		return "", taskJobStatusError(family, "", "provider returned an empty submit response")
+		return "", taskJobStatusError(family, "", "provider returned an empty submit response", key)
 	}
 	var envelope taskJobSubmitEnvelope
 	if err := json.Unmarshal(raw, &envelope); err != nil {
-		return "", taskJobStatusError(family, "", "provider returned an invalid submit document")
+		return "", taskJobStatusError(family, "", "provider returned an invalid submit document", key)
 	}
 	if taskID := strings.TrimSpace(envelope.TaskID); taskID != "" {
 		return taskID, nil
@@ -384,11 +427,11 @@ func parseTaskJobSubmit(raw []byte, family string) (string, error) {
 			return strings.TrimSpace(object.TaskID), nil
 		}
 	}
-	if message := taskJobEnvelopeMessage(raw); message != "" {
-		return "", taskJobStatusError(family, "", message)
+	if message := taskJobEnvelopeMessage(raw, key); message != "" {
+		return "", taskJobStatusError(family, "", message, key)
 	}
 	return "", taskJobStatusError(family, "",
-		"the provider acknowledged the submit without a task id; refusing to guess or resubmit")
+		"the provider acknowledged the submit without a task id; refusing to guess or resubmit", key)
 }
 
 // taskJobStatusDoc is one task-status payload under data (or a flat document).
@@ -418,14 +461,68 @@ func (d taskJobStatusDoc) normalizedStatus() string {
 	return strings.ToLower(strings.TrimSpace(d.Status))
 }
 
-func (d taskJobStatusDoc) errorMessage() string {
-	if message := taskJobEnvelopeMessage(d.Error); message != "" {
-		return sanitize(message, "")
+func (d taskJobStatusDoc) errorMessage(key string) string {
+	code, message := taskJobErrorParts(d.Error)
+	if code == "" && message == "" {
+		message = strings.TrimSpace(d.Message)
 	}
-	if message := strings.TrimSpace(d.Message); message != "" {
-		return sanitize(message, "")
+	if code == "" && message == "" {
+		// A gateway may wrap the failure in a second envelope.
+		message = taskJobEnvelopeMessage(d.Data, key)
 	}
-	return ""
+	return sanitize(joinTaskJobError(code, message), key)
+}
+
+// taskJobErrorParts extracts code/message from the common error shapes without
+// losing either field. The provider controls both, so both are sanitized by the
+// caller before they can reach a log, event or model context.
+func taskJobErrorParts(raw json.RawMessage) (string, string) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return "", ""
+	}
+	var text string
+	if json.Unmarshal(raw, &text) == nil {
+		return "", strings.TrimSpace(text)
+	}
+	var object struct {
+		Code    json.RawMessage `json:"code"`
+		Message string          `json:"message"`
+		Detail  json.RawMessage `json:"detail"`
+		Error   json.RawMessage `json:"error"`
+		Data    json.RawMessage `json:"data"`
+	}
+	if json.Unmarshal(raw, &object) != nil {
+		return "", ""
+	}
+	code := strings.TrimSpace(jsonText(object.Code))
+	message := strings.TrimSpace(object.Message)
+	if message == "" {
+		message = strings.TrimSpace(jsonText(object.Detail))
+	}
+	if message == "" && len(object.Error) > 0 && string(object.Error) != "null" {
+		nestedCode, nestedMessage := taskJobErrorParts(object.Error)
+		code = firstNonEmpty(code, nestedCode)
+		message = nestedMessage
+	}
+	if message == "" && len(object.Data) > 0 && string(object.Data) != "null" {
+		nestedCode, nestedMessage := taskJobErrorParts(object.Data)
+		code = firstNonEmpty(code, nestedCode)
+		message = nestedMessage
+	}
+	return code, message
+}
+
+func joinTaskJobError(code, message string) string {
+	code = strings.TrimSpace(code)
+	message = strings.TrimSpace(message)
+	switch {
+	case code != "" && message != "":
+		return code + ": " + message
+	case code != "":
+		return code
+	default:
+		return message
+	}
 }
 
 // resultURL extracts the first result URL for the family and the expiry the
@@ -480,14 +577,14 @@ func taskJobURLString(raw json.RawMessage) string {
 }
 
 // parseTaskJobStatus unwraps the envelope and returns the status document.
-func parseTaskJobStatus(raw []byte, family string) (taskJobStatusDoc, error) {
+func parseTaskJobStatus(raw []byte, family, key string) (taskJobStatusDoc, error) {
 	trimmed := strings.TrimSpace(string(raw))
 	if trimmed == "" {
-		return taskJobStatusDoc{}, taskJobStatusError(family, "", "the provider returned an empty task status response")
+		return taskJobStatusDoc{}, taskJobStatusError(family, "", "the provider returned an empty task status response", key)
 	}
 	var envelope taskJobStatusDoc
 	if err := json.Unmarshal(raw, &envelope); err != nil {
-		return taskJobStatusDoc{}, taskJobStatusError(family, "", "the provider returned an invalid task status document")
+		return taskJobStatusDoc{}, taskJobStatusError(family, "", "the provider returned an invalid task status document", key)
 	}
 	doc := envelope
 	if len(envelope.Data) > 0 && string(envelope.Data) != "null" {
@@ -507,10 +604,10 @@ func parseTaskJobStatus(raw []byte, family string) (taskJobStatusDoc, error) {
 		}
 	}
 	if strings.TrimSpace(doc.Status) == "" && len(doc.Result.Images) == 0 && len(doc.Result.Videos) == 0 {
-		if message := taskJobEnvelopeMessage(raw); message != "" {
-			return taskJobStatusDoc{}, taskJobStatusError(family, "", message)
+		if message := taskJobEnvelopeMessage(raw, key); message != "" {
+			return taskJobStatusDoc{}, taskJobStatusError(family, "", message, key)
 		}
-		return taskJobStatusDoc{}, taskJobStatusError(family, "", "the task status document carried no status")
+		return taskJobStatusDoc{}, taskJobStatusError(family, "", "the task status document carried no status", key)
 	}
 	doc.Status = doc.normalizedStatus()
 	return doc, nil
@@ -518,7 +615,7 @@ func parseTaskJobStatus(raw []byte, family string) (taskJobStatusDoc, error) {
 
 // taskJobEnvelopeMessage extracts a human-readable upstream message from the
 // common envelopes, including the task-status data.error.message path.
-func taskJobEnvelopeMessage(raw json.RawMessage) string {
+func taskJobEnvelopeMessage(raw json.RawMessage, key string) string {
 	if len(raw) == 0 || string(raw) == "null" {
 		return ""
 	}
@@ -534,22 +631,28 @@ func taskJobEnvelopeMessage(raw json.RawMessage) string {
 	if err := json.Unmarshal(raw, &envelope); err != nil {
 		return ""
 	}
-	if message := strings.TrimSpace(envelope.Message); message != "" {
-		return message
+	message := ""
+	switch {
+	case strings.TrimSpace(envelope.Message) != "":
+		message = envelope.Message
+	case strings.TrimSpace(envelope.Data.Message) != "":
+		message = envelope.Data.Message
+	case len(envelope.Error) > 0 && string(envelope.Error) != "null":
+		code, detail := taskJobErrorParts(envelope.Error)
+		message = joinTaskJobError(code, detail)
+		if message == "" {
+			message = jsonText(envelope.Error)
+		}
+	case len(envelope.Data.Error) > 0 && string(envelope.Data.Error) != "null":
+		code, detail := taskJobErrorParts(envelope.Data.Error)
+		message = joinTaskJobError(code, detail)
+		if message == "" {
+			message = jsonText(envelope.Data.Error)
+		}
+	case jsonText(envelope.Detail) != "" && string(envelope.Detail) != "null":
+		message = jsonText(envelope.Detail)
 	}
-	if message := strings.TrimSpace(envelope.Data.Message); message != "" {
-		return message
-	}
-	if message := jsonText(envelope.Error); message != "" && string(envelope.Error) != "null" {
-		return message
-	}
-	if message := jsonText(envelope.Data.Error); message != "" && string(envelope.Data.Error) != "null" {
-		return message
-	}
-	if detail := jsonText(envelope.Detail); detail != "" && string(envelope.Detail) != "null" {
-		return detail
-	}
-	return ""
+	return sanitize(message, key)
 }
 
 // taskJobUnix parses an expires_at value that may be a number or a numeric
@@ -580,9 +683,11 @@ func taskJobUnix(raw json.RawMessage) int64 {
 // provider's documented reference field). The completed result is a URL; the
 // adapter — not the provider — downloads it through the SSRF-safe fetcher.
 type TaskJobImageProvider struct {
-	job   *TaskJobClient
-	model string
-	store *layerfs.Store
+	job        *TaskJobClient
+	model      string
+	submitPath string
+	journal    VideoJobJournal
+	store      *layerfs.Store
 }
 
 // TaskJobImageConfig configures one image task provider.
@@ -597,18 +702,26 @@ type TaskJobImageConfig struct {
 	MaxResponseBytes int64
 	JobTimeout       time.Duration
 	PollInterval     time.Duration
-	// Store streams sha256 reference inputs into image_urls. Nil makes a
-	// layerfs reference fail closed.
+	// Store streams sha256 reference inputs into image_urls and, when Journal
+	// is nil, supplies the journal root.
 	Store *layerfs.Store
+	// Journal is the durable tool-call -> task-id journal. Nil derives one from
+	// Store; nil with no Store makes GenerateImage fail closed, exactly like the
+	// video task wire.
+	Journal VideoJobJournal
 }
 
 // NewTaskJobImageProvider validates and builds one image task provider.
 func NewTaskJobImageProvider(cfg TaskJobImageConfig) (*TaskJobImageProvider, error) {
+	submitPath := strings.TrimSpace(cfg.SubmitPath)
+	if submitPath == "" {
+		submitPath = defaultTaskJobSubmitPath
+	}
 	client, err := NewTaskJobClient(TaskJobConfig{
 		BaseURL:          cfg.BaseURL,
 		APIKey:           cfg.APIKey,
 		Model:            cfg.Model,
-		SubmitPath:       cfg.SubmitPath,
+		SubmitPath:       submitPath,
 		TasksPath:        cfg.TasksPath,
 		Client:           cfg.Client,
 		MaxResponseBytes: cfg.MaxResponseBytes,
@@ -618,7 +731,17 @@ func NewTaskJobImageProvider(cfg TaskJobImageConfig) (*TaskJobImageProvider, err
 	if err != nil {
 		return nil, err
 	}
-	return &TaskJobImageProvider{job: client, model: strings.TrimSpace(cfg.Model), store: cfg.Store}, nil
+	journal := cfg.Journal
+	if journal == nil && cfg.Store != nil {
+		journal = NewLayerFSVideoJobJournal(cfg.Store.Root())
+	}
+	return &TaskJobImageProvider{
+		job:        client,
+		model:      strings.TrimSpace(cfg.Model),
+		submitPath: submitPath,
+		journal:    journal,
+		store:      cfg.Store,
+	}, nil
 }
 
 var _ ImageProvider = (*TaskJobImageProvider)(nil)
@@ -626,7 +749,10 @@ var _ ImageProvider = (*TaskJobImageProvider)(nil)
 // Name reports the wire family, for diagnostics.
 func (p *TaskJobImageProvider) Name() string { return "task-job" }
 
-// GenerateImage implements ImageProvider.
+// GenerateImage implements ImageProvider with the same durable replay
+// contract as the video task wire: validate -> reserve -> submit once ->
+// journal the task id -> poll to terminal. The runner can replay an
+// uncommitted image tool call; a blind second submit would bill twice.
 func (p *TaskJobImageProvider) GenerateImage(ctx context.Context, req ImageRequest) (ImageBatch, error) {
 	if p == nil || p.job == nil {
 		return ImageBatch{}, configError(FamilyImage, "generate", "task-job image wire is not configured")
@@ -640,23 +766,94 @@ func (p *TaskJobImageProvider) GenerateImage(ctx context.Context, req ImageReque
 	}
 	inputs := taskJobImageInputs(req)
 	if err := checkTaskJobInputs(FamilyImage, inputs, p.store); err != nil {
-		// Fail before the submit: a body that cannot be serialized must not
-		// turn into a billable task whose request is truncated.
+		// Fail before the reservation and before the submit: an input the body
+		// writer cannot serialize must not create a journal record or a billable
+		// task with a truncated request.
 		return ImageBatch{}, err
 	}
+	callID, ok := ToolCallIDFromContext(ctx)
+	if !ok {
+		return ImageBatch{}, configError(FamilyImage, "generate",
+			"image generation requires a stable tool call id for crash replay protection")
+	}
+	session, ok := artifactSession(ctx)
+	if !ok {
+		return ImageBatch{}, configError(FamilyImage, "generate",
+			"image generation requires a session for crash replay protection")
+	}
+	if p.journal == nil {
+		return ImageBatch{}, configError(FamilyImage, "generate",
+			"image task journal is not configured; refusing to create a billable task without crash replay protection")
+	}
+	key, err := videoJobJournalKey(session, callID)
+	if err != nil {
+		return ImageBatch{}, err
+	}
+	fingerprint := taskJobFingerprint(p.job.wire.baseURL, model, p.submitPath)
+	jobCtx, cancel := context.WithTimeout(ctx, p.job.jobTimeout)
+	defer cancel()
+
+	record, claimed, journalErr := p.journal.Reserve(jobCtx, key, fingerprint)
+	if journalErr != nil {
+		if jobCtx.Err() != nil {
+			return ImageBatch{}, p.job.contextFailure(jobCtx, jobCtx.Err(), FamilyImage, "journal", "")
+		}
+		return ImageBatch{}, nonRetryableTaskJobError(FamilyImage, "journal", p.job.wire.apiKey, journalErr)
+	}
+	if !claimed {
+		if strings.TrimSpace(record.JobID) == "" {
+			return ImageBatch{}, configError(FamilyImage, "journal",
+				"a previous image task submit has an unknown outcome (no task id); refusing to POST again; manual confirmation required")
+		}
+		if record.Fingerprint != fingerprint {
+			return ImageBatch{}, &Error{
+				Family: FamilyImage, Op: "journal", Kind: KindConfig, Retryable: false,
+				Message: "the journaled image task belongs to a different provider/model; refusing to poll or submit",
+			}
+		}
+		return p.finish(jobCtx, model, record.JobID)
+	}
+
 	body := func(w io.Writer) error {
 		return writeTaskJobImageRequest(w, payload, inputs, p.store)
 	}
-	result, err := p.job.Run(ctx, TaskJobSubmit{
+	taskID, err := p.job.SubmitOnce(jobCtx, TaskJobSubmit{
 		Family:    FamilyImage,
 		WriteBody: body,
 	})
 	if err != nil {
-		return ImageBatch{}, err
+		if jobCtx.Err() != nil {
+			return ImageBatch{}, p.job.contextFailure(jobCtx, jobCtx.Err(), FamilyImage, "submit", "")
+		}
+		return ImageBatch{}, nonRetryableTaskJobError(FamilyImage, "submit", p.job.wire.apiKey, err)
+	}
+	if err := p.journal.Put(context.WithoutCancel(jobCtx), key, VideoJobRecord{
+		JobID:       taskID,
+		Fingerprint: fingerprint,
+	}); err != nil {
+		// The task exists and may be billed; continuing would leave the runner
+		// replay without a task id and could submit again.
+		return ImageBatch{}, &Error{
+			Family: FamilyImage, Op: "journal", Kind: KindArtifact, TaskID: taskID,
+			Retryable: false,
+			Message: fmt.Sprintf(
+				"image task %s was created but its replay journal could not be written; refusing to continue", taskID),
+			Err: err,
+		}
+	}
+	return p.finish(jobCtx, model, taskID)
+}
+
+// finish polls one existing task and maps the completed result URL to the
+// image batch. It is shared by the submit and replay paths.
+func (p *TaskJobImageProvider) finish(ctx context.Context, model, taskID string) (ImageBatch, error) {
+	result, err := p.job.PollTask(ctx, FamilyImage, taskID)
+	if err != nil {
+		return ImageBatch{}, nonRetryableTaskJobError(FamilyImage, "poll", p.job.wire.apiKey, err)
 	}
 	if strings.TrimSpace(result.AssetURL) == "" {
 		return ImageBatch{}, &Error{
-			Family: FamilyImage, Op: "poll", Kind: KindUpstream, TaskID: result.TaskID,
+			Family: FamilyImage, Op: "poll", Kind: KindUpstream, TaskID: taskID,
 			Message: "the task completed without an image URL",
 		}
 	}
@@ -820,10 +1017,27 @@ var _ VideoProvider = (*TaskJobVideoProvider)(nil)
 func (p *TaskJobVideoProvider) Name() string { return "task-job" }
 
 // GenerateVideo implements VideoProvider with the durable replay contract:
-// reserve -> submit once -> journal the task id -> poll to terminal.
+// validate -> reserve -> submit once -> journal the task id -> poll to
+// terminal. Validation deliberately precedes Reserve: a malformed input must
+// not leave a journal record behind or burn a billable task.
 func (p *TaskJobVideoProvider) GenerateVideo(ctx context.Context, req VideoRequest) (VideoBatch, error) {
 	if p == nil || p.job == nil {
 		return VideoBatch{}, configError(FamilyVideo, "generate", "task-job video wire is not configured")
+	}
+	model := firstNonEmpty(req.Model, p.model)
+	payload := taskJobVideoRequest{
+		Model:       model,
+		Prompt:      strings.TrimSpace(req.Prompt),
+		Duration:    req.DurationSeconds,
+		AspectRatio: strings.TrimSpace(req.AspectRatio),
+		Resolution:  strings.TrimSpace(req.Resolution),
+	}
+	inputs := taskJobVideoInputs(req)
+	if err := checkTaskJobInputs(FamilyVideo, inputs, p.store); err != nil {
+		// Fail before the reservation and before the submit: a body that cannot
+		// be serialized must not create a journal record or a billable task with
+		// a truncated request.
+		return VideoBatch{}, err
 	}
 	callID, ok := ToolCallIDFromContext(ctx)
 	if !ok {
@@ -843,7 +1057,7 @@ func (p *TaskJobVideoProvider) GenerateVideo(ctx context.Context, req VideoReque
 	if err != nil {
 		return VideoBatch{}, err
 	}
-	fingerprint := taskJobFingerprint(p.job.wire.baseURL, p.model, p.submitPath)
+	fingerprint := taskJobFingerprint(p.job.wire.baseURL, model, p.submitPath)
 	jobCtx, cancel := context.WithTimeout(ctx, p.job.jobTimeout)
 	defer cancel()
 
@@ -852,7 +1066,7 @@ func (p *TaskJobVideoProvider) GenerateVideo(ctx context.Context, req VideoReque
 		if jobCtx.Err() != nil {
 			return VideoBatch{}, p.job.contextFailure(jobCtx, jobCtx.Err(), FamilyVideo, "journal", "")
 		}
-		return VideoBatch{}, nonRetryableVideoError("journal", journalErr)
+		return VideoBatch{}, nonRetryableTaskJobError(FamilyVideo, "journal", p.job.wire.apiKey, journalErr)
 	}
 	if !claimed {
 		if strings.TrimSpace(record.JobID) == "" {
@@ -868,20 +1082,6 @@ func (p *TaskJobVideoProvider) GenerateVideo(ctx context.Context, req VideoReque
 		return p.finish(jobCtx, req, record.JobID)
 	}
 
-	model := firstNonEmpty(req.Model, p.model)
-	payload := taskJobVideoRequest{
-		Model:       model,
-		Prompt:      strings.TrimSpace(req.Prompt),
-		Duration:    req.DurationSeconds,
-		AspectRatio: strings.TrimSpace(req.AspectRatio),
-		Resolution:  strings.TrimSpace(req.Resolution),
-	}
-	inputs := taskJobVideoInputs(req)
-	if err := checkTaskJobInputs(FamilyVideo, inputs, p.store); err != nil {
-		// Fail before the submit: a body that cannot be serialized must not
-		// turn into a billable task whose request is truncated.
-		return VideoBatch{}, err
-	}
 	body := func(w io.Writer) error {
 		return writeTaskJobVideoRequest(w, payload, inputs, p.store)
 	}
@@ -893,7 +1093,7 @@ func (p *TaskJobVideoProvider) GenerateVideo(ctx context.Context, req VideoReque
 		if jobCtx.Err() != nil {
 			return VideoBatch{}, p.job.contextFailure(jobCtx, jobCtx.Err(), FamilyVideo, "submit", "")
 		}
-		return VideoBatch{}, nonRetryableVideoError("submit", err)
+		return VideoBatch{}, nonRetryableTaskJobError(FamilyVideo, "submit", p.job.wire.apiKey, err)
 	}
 	if err := p.journal.Put(context.WithoutCancel(jobCtx), key, VideoJobRecord{
 		JobID:       taskID,
@@ -917,7 +1117,7 @@ func (p *TaskJobVideoProvider) GenerateVideo(ctx context.Context, req VideoReque
 func (p *TaskJobVideoProvider) finish(ctx context.Context, req VideoRequest, taskID string) (VideoBatch, error) {
 	result, err := p.job.PollTask(ctx, FamilyVideo, taskID)
 	if err != nil {
-		return VideoBatch{}, nonRetryableVideoError("poll", err)
+		return VideoBatch{}, nonRetryableTaskJobError(FamilyVideo, "poll", p.job.wire.apiKey, err)
 	}
 	if strings.TrimSpace(result.AssetURL) == "" {
 		return VideoBatch{}, &Error{
