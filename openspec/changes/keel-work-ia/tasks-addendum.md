@@ -11,3 +11,23 @@
       Sessions 按 updated_at、Projects L2 按会话 create_time（服务端权威）。
 - [ ] S.4 视觉（#228/DESIGN-LANGUAGE-V2）：顶栏、索引、命令面板 EntityRef、通知中心、会话卡片
       统一消费 S.2 字段，禁止客户端猜 Bot/Project。
+
+## 复核遗留（A 轴 2026-12-13，均已验证为真）
+
+- [x] A1 pin 泄露：列表过滤了不可见 pin，但 409 冲突体与 reorder 成功响应返回 store 全集。
+      已修（`fac56f50`）：三处统一走 `session.pin` 可见性，拒绝时返回空表。
+- [x] A2 pin 卡死：隐藏 pin 计入 reorder 全集，导致可见子集永远无法提交、也无法清理。
+      已修（`fac56f50`）：服务端把不可见 pin 按原序追加到尾部。
+- [x] A3 `project.read` 越权读 session：详情直接用 `ListSessionSummariesMode`，未过滤。
+      已修（`fac56f50`）：新增 `visibleProjectLinks`，与 session 列表同一权威、seam 缺失 fail closed。
+- [x] A4 `openspec validate --strict` exit 1（四条超长 requirement）。
+      已修（`fac56f50`）：拆成单一行为，原 scenario 全部保留，现 exit 0 零 warning。
+- [x] A5 跨租户写入无负向测试。已补（`3a428116`），写入侧边界成立。
+- [ ] **A6 乐观锁 ABA（P2，未修）**：`pinVersion` 取 `MAX(sort_version)`（`internal/store/projects.go:908-920`），
+      删光 pin 后版本归 `0`；重新 pin 同一集合会把版本推回同一个数字，于是持有旧 `sortVersion`
+      的客户端可以再次匹配并**覆盖别人的新顺序**。修复需要账号级单调版本持久化
+      （新表或 `accounts` 上的列 + 只在 pin 变更时递增），属于 schema 变更。
+      单独开 change 做，不塞进本 lane——理由：本 lane 已合并在即，schema 变更需要自己的
+      PG/SQLite 双实现、迁移与并发测试，混进来会推迟 S.4 与 v2 的依赖。
+- [ ] A7 真实 PG/RLS 未验证：本机无 `KEEL_TEST_DSN`，`projects_pg_test.go` 全部 skip。
+      必须由 CI 的 PostgreSQL job 补证，在此之前不计为通过。
