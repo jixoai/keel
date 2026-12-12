@@ -36,6 +36,10 @@ poll (GET, 幂等, 总超时 15min, 间隔 5s)
 - 图片 submit 同样可计费，也走同一 journal：先完成输入校验，再
   reserve → 唯一 winner submit → 写 task id → poll；顺序/并发重放只 resume。
   校验失败不占用 journal，修正后同一 tool call 仍可提交。
+- 并发等待预算：journal 默认使用调用方 job context 的 deadline（无 deadline 时
+  15 分钟），覆盖 winner 的 reserve/submit/Put；winner 在 submit 期间写
+  `VideoJobSubmitLease` 标记，等待方即使配置了更短的 `ReserveWait`，只要租约有效
+  就继续等 task id；租约缺失/过期才按预算报 unknown outcome，绝不二次 submit。
 
 ## 3. 内存与 SSRF 边界
 
@@ -44,7 +48,8 @@ poll (GET, 幂等, 总超时 15min, 间隔 5s)
   无凭据、重定向上限、32 MiB 上限）下载后写 layerfs；provider 的 URL 不上行。
   生产路径为 `HTTPFetcher.FetchTo` → `LayerFSStore.PutStream`：SSRF 校验、限流与
   SHA/落盘都在有界缓冲下完成，32 MiB 级 `TotalAlloc` 回归证明结果不整文件入内存；
-  自定义非流式 fetcher/store 才回退到旧的 `Fetch`/`Put`。
+  自定义非流式 fetcher/store 才回退到旧的 `Fetch`/`Put`。`PutStream` 与 `Put`
+  一样拒绝零字节产物，fake 200 + 空 body 不会变成成功 artifact。
 - 参考图：`sha256:` → `BlobReference` → `writeMediaInputJSON` 流式
   `base64.NewEncoder`；`data:` URL 只做有界长度校验后透传；`https:` 透传。
 - submit 前 `checkTaskJobInputs`：参考图超过工具上限（8 张）或 layerfs 引用无可流式 store

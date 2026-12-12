@@ -179,6 +179,15 @@ func taskJobContext(t *testing.T, session, callID string) context.Context {
 	return WithToolCallID(WithArtifactSession(context.Background(), session), callID)
 }
 
+func waitForTaskSignal(t *testing.T, ch <-chan struct{}, name string) {
+	t.Helper()
+	select {
+	case <-ch:
+	case <-time.After(3 * time.Second):
+		t.Fatalf("timed out waiting for %s", name)
+	}
+}
+
 func decodeTaskFailure(t *testing.T, err error) *Error {
 	t.Helper()
 	var typed *Error
@@ -602,7 +611,6 @@ func TestTaskJobImageConcurrentReplaySubmitsOnce(t *testing.T) {
 		JobTimeout:   5 * time.Second,
 		Journal: &LayerFSVideoJobJournal{
 			Dir:         t.TempDir(),
-			ReserveWait: 3 * time.Second,
 			ReservePoll: time.Millisecond,
 		},
 	})
@@ -631,6 +639,205 @@ func TestTaskJobImageConcurrentReplaySubmitsOnce(t *testing.T) {
 	}
 	if submits, _, _ := fixture.snapshot(); submits != 1 {
 		t.Fatalf("submits = %d, want exactly one across concurrent replays", submits)
+	}
+}
+
+func TestTaskJobImageConcurrentReplaySlowSubmitResumes(t *testing.T) {
+	fixture := newTaskJobServer(t)
+	submitStarted := make(chan struct{})
+	releaseSubmit := make(chan struct{})
+	var submitOnce, releaseOnce sync.Once
+	release := func() { releaseOnce.Do(func() { close(releaseSubmit) }) }
+	t.Cleanup(release)
+	fixture.submit = func(w http.ResponseWriter, _ *http.Request) {
+		submitOnce.Do(func() { close(submitStarted) })
+		<-releaseSubmit
+		_, _ = io.WriteString(w, `{"code":200,"data":[{"status":"submitted","task_id":"task_fake_1"}]}`)
+	}
+	journal := &LayerFSVideoJobJournal{
+		Dir:         t.TempDir(),
+		ReserveWait: 50 * time.Millisecond,
+		ReservePoll: time.Millisecond,
+	}
+	waiting := make(chan struct{})
+	var waitingOnce sync.Once
+	journal.sleep = func(ctx context.Context, d time.Duration) error {
+		waitingOnce.Do(func() { close(waiting) })
+		return sleepContext(ctx, d)
+	}
+	provider, err := NewTaskJobImageProvider(TaskJobImageConfig{
+		BaseURL:      fixture.server.URL,
+		APIKey:       "task-key",
+		Model:        "muse-image-ext",
+		PollInterval: time.Millisecond,
+		JobTimeout:   5 * time.Second,
+		Journal:      journal,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := taskJobContext(t, "session-image-slow-submit", "call-image-slow-submit")
+	errs := make([]error, 2)
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		_, errs[0] = provider.GenerateImage(ctx, ImageRequest{Prompt: "x"})
+	}()
+	waitForTaskSignal(t, submitStarted, "winner submit")
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		_, errs[1] = provider.GenerateImage(ctx, ImageRequest{Prompt: "x"})
+	}()
+	waitForTaskSignal(t, waiting, "replay waiter")
+	// The raw journal budget is 50ms; the submit stays blocked three times
+	// longer. The task-job provider must raise the budget to the submit window
+	// instead of reporting an unknown outcome.
+	time.Sleep(150 * time.Millisecond)
+	release()
+	wg.Wait()
+	for index, err := range errs {
+		if err != nil {
+			t.Fatalf("caller %d: %v", index, err)
+		}
+	}
+	if submits, _, _ := fixture.snapshot(); submits != 1 {
+		t.Fatalf("submits = %d, want exactly one", submits)
+	}
+}
+
+func TestTaskJobImageConcurrentReplayUsesProductionDefaultWait(t *testing.T) {
+	fixture := newTaskJobServer(t)
+	submitStarted := make(chan struct{})
+	releaseSubmit := make(chan struct{})
+	var submitOnce, releaseOnce sync.Once
+	release := func() { releaseOnce.Do(func() { close(releaseSubmit) }) }
+	t.Cleanup(release)
+	fixture.submit = func(w http.ResponseWriter, _ *http.Request) {
+		submitOnce.Do(func() { close(submitStarted) })
+		<-releaseSubmit
+		_, _ = io.WriteString(w, `{"code":200,"data":[{"status":"submitted","task_id":"task_fake_1"}]}`)
+	}
+	// ReserveWait stays zero: this is the production default. The old default
+	// was 5s; holding the submit longer than that must still resume.
+	journal := &LayerFSVideoJobJournal{Dir: t.TempDir(), ReservePoll: time.Millisecond}
+	waiting := make(chan struct{})
+	var waitingOnce sync.Once
+	journal.sleep = func(ctx context.Context, d time.Duration) error {
+		waitingOnce.Do(func() { close(waiting) })
+		return sleepContext(ctx, d)
+	}
+	provider, err := NewTaskJobImageProvider(TaskJobImageConfig{
+		BaseURL:      fixture.server.URL,
+		APIKey:       "task-key",
+		Model:        "muse-image-ext",
+		PollInterval: time.Millisecond,
+		JobTimeout:   10 * time.Second,
+		Journal:      journal,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := taskJobContext(t, "session-image-default-wait", "call-image-default-wait")
+	errs := make([]error, 2)
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		_, errs[0] = provider.GenerateImage(ctx, ImageRequest{Prompt: "x"})
+	}()
+	waitForTaskSignal(t, submitStarted, "winner submit")
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		_, errs[1] = provider.GenerateImage(ctx, ImageRequest{Prompt: "x"})
+	}()
+	waitForTaskSignal(t, waiting, "replay waiter")
+	time.Sleep(5500 * time.Millisecond)
+	release()
+	wg.Wait()
+	for index, err := range errs {
+		if err != nil {
+			t.Fatalf("caller %d: %v", index, err)
+		}
+	}
+	if submits, _, _ := fixture.snapshot(); submits != 1 {
+		t.Fatalf("submits = %d, want exactly one", submits)
+	}
+}
+
+func TestTaskJobImageReplayBudgetWithoutLeaseFailsClosed(t *testing.T) {
+	fixture := newTaskJobServer(t)
+	journal := &LayerFSVideoJobJournal{
+		Dir:         t.TempDir(),
+		ReserveWait: 20 * time.Millisecond,
+		ReservePoll: time.Millisecond,
+	}
+	key, err := videoJobJournalKey("session-no-lease", "call-no-lease")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fingerprint := taskJobFingerprint(fixture.server.URL, "muse-image-ext", defaultTaskJobSubmitPath)
+	if _, claimed, err := journal.Reserve(context.Background(), key, fingerprint); err != nil || !claimed {
+		t.Fatalf("seed reservation: claimed=%v err=%v", claimed, err)
+	}
+	provider, err := NewTaskJobImageProvider(TaskJobImageConfig{
+		BaseURL:      fixture.server.URL,
+		APIKey:       "task-key",
+		Model:        "muse-image-ext",
+		PollInterval: time.Millisecond,
+		JobTimeout:   5 * time.Second,
+		Journal:      journal,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	started := time.Now()
+	_, err = provider.GenerateImage(taskJobContext(t, "session-no-lease", "call-no-lease"), ImageRequest{Prompt: "x"})
+	elapsed := time.Since(started)
+	typed := decodeTaskFailure(t, err)
+	if typed.Kind != KindConfig || !strings.Contains(typed.Message, "unknown outcome") {
+		t.Fatalf("error = %+v, want the short-budget unknown-outcome refusal", typed)
+	}
+	if elapsed > 2*time.Second {
+		t.Fatalf("short budget was not honored: waited %s", elapsed)
+	}
+	if submits, _, _ := fixture.snapshot(); submits != 0 {
+		t.Fatalf("submits = %d, want 0 (a waiter must never create a second task)", submits)
+	}
+}
+
+func TestTaskJobJournalDefaultWaitFollowsContextDeadline(t *testing.T) {
+	base := time.Now()
+	var fakeNanos atomic.Int64
+	fakeNanos.Store(base.UnixNano())
+	journal := &LayerFSVideoJobJournal{Dir: t.TempDir(), ReservePoll: time.Millisecond}
+	journal.now = func() time.Time { return time.Unix(0, fakeNanos.Load()) }
+	journal.sleep = func(context.Context, time.Duration) error {
+		fakeNanos.Add(int64(time.Second))
+		return nil
+	}
+	key, err := videoJobJournalKey("session-default-budget", "call-default-budget")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fingerprint := taskJobFingerprint("https://provider.example/v1", "model", defaultTaskJobSubmitPath)
+	if _, claimed, err := journal.Reserve(context.Background(), key, fingerprint); err != nil || !claimed {
+		t.Fatalf("seed reservation: claimed=%v err=%v", claimed, err)
+	}
+	ctx, cancel := context.WithDeadline(context.Background(), base.Add(10*time.Second))
+	defer cancel()
+	_, claimed, err := journal.Reserve(ctx, key, fingerprint)
+	if err == nil || claimed {
+		t.Fatalf("claimed=%v err=%v, want a budget expiry", claimed, err)
+	}
+	elapsed := time.Unix(0, fakeNanos.Load()).Sub(base)
+	if elapsed < 10*time.Second {
+		t.Fatalf("default wait ended after %s, want the 10s context deadline rather than the old 5s default", elapsed)
+	}
+	if elapsed > 15*time.Second {
+		t.Fatalf("default wait ended after %s, want the context deadline", elapsed)
 	}
 }
 
@@ -881,6 +1088,28 @@ func TestTaskJobResultStreamsToLayerFSWithoutWholeFileBuffer(t *testing.T) {
 	// least one full extra copy. The streaming path must stay far below that.
 	if allocated > uint64(size)/2 {
 		t.Fatalf("streaming download allocated %d bytes for a %d-byte asset (whole-file buffering regression)", allocated, size)
+	}
+}
+
+func TestTaskJobImageEmptyResultIsRejected(t *testing.T) {
+	fixture := newTaskJobServer(t)
+	fixture.assetBytes = nil
+	fixture.assetMime = "image/png"
+	provider := newTaskImageProvider(t, fixture.server.URL, nil)
+	store := openTestLayerFS(t)
+	adapter := &ImageAdapter{
+		Provider:      provider,
+		Store:         &LayerFSStore{Store: store},
+		Fetcher:       NewHTTPFetcherWithOptions(HTTPFetcherOptions{MaxBytes: DefaultAssetBytes, AllowPrivateHosts: true}),
+		MaxAssetBytes: DefaultAssetBytes,
+	}
+	_, err := adapter.Generate(taskJobContext(t, "session-empty-image", "call-empty-image"), "session-empty-image", ImageRequest{Prompt: "x"})
+	typed := decodeTaskFailure(t, err)
+	if typed.Kind != KindRequest || !strings.Contains(typed.Message, "artifact bytes are empty") {
+		t.Fatalf("error = %+v, want the empty-bytes refusal", typed)
+	}
+	if _, _, downloads := fixture.snapshot(); downloads != 1 {
+		t.Fatalf("downloads = %d, want the result URL fetched once", downloads)
 	}
 }
 

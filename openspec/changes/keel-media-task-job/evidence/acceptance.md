@@ -4,7 +4,7 @@
 
 | Suite | Tests |
 |---|---|
-| `internal/mediaadapter` `TestTaskJob*` | submit/poll/complete, processing, failed, cancelled, timeout-retains-task-id, submit-never-retried, transient-poll-retry, poll-401/404-reporting, result-expiry, adapter download+persist, reference streaming, reference-without-store fail-closed, bounded status body, submit/status envelope variants, video/image submit/poll, journal replay+concurrent resume, journal/call-id/session required, validation-before-reserve, failed/cancelled/code/nested submit envelope key redaction, 32 MiB streamed result `TotalAlloc`, 4 MiB reference streaming `TotalAlloc` |
+| `internal/mediaadapter` `TestTaskJob*` | submit/poll/complete, processing, failed, cancelled, timeout-retains-task-id, submit-never-retried, transient-poll-retry, poll-401/404-reporting, result-expiry, adapter download+persist, reference streaming, reference-without-store fail-closed, bounded status body, submit/status envelope variants, video/image submit/poll, journal replay+concurrent resume, journal/call-id/session required, validation-before-reserve, failed/cancelled/code/nested submit envelope key redaction, 32 MiB streamed result `TotalAlloc`, 4 MiB reference streaming `TotalAlloc`, slow-submit lease handshake, production-default wait, no-lease short-budget refusal, empty-result refusal |
 | `internal/mediawiring` `TestTaskJobWire*`, `TestLegacyWires*` | wire selected from provider config, artifact MIME from the download, task-route-missing fail-closed with task id, reference streamed into `image_urls`, schema has no wire/model argument, legacy document unchanged (sync image + openai-videos job path) |
 | `internal/modelcfg` `TestAPIMediaWire*` | token vocabulary accepted/refused, non-media family refused at resolution, `ProviderView.API.Wire` carries the fact |
 
@@ -35,9 +35,31 @@ The first review result was **需修，0 P0 / 3 P1 / 2 P2**. The branch now cove
 | force the old whole-file download path | `TestTaskJobResultStreamsToLayerFSWithoutWholeFileBuffer` (67,355,816 bytes allocated for a 33,554,432-byte asset) |
 | remove the API key from task-job sanitizers | `TestTaskJobFailureSecretsAreSanitized`, `TestTaskJobSubmitEnvelopeSecretsAreSanitized` (raw key in message) |
 | replace streamed reference encoding with `io.ReadAll` + `EncodeToString` | `TestTaskJobReferenceEncodingDoesNotBufferWholeBlob` (26,787,440 bytes allocated for a 4 MiB blob) |
+| remove the submit lease | `TestTaskJobImageConcurrentReplaySlowSubmitResumes` (50 ms budget + 150 ms submit must resume) |
+| restore the old 5s default reserve wait | `TestTaskJobJournalDefaultWaitFollowsContextDeadline` (fake clock sees 5s instead of the 10s context deadline) |
+| let `PutStream` accept an empty body | `TestLayerFSPutStreamRejectsEmptyObject`, `TestTaskJobImageEmptyResultIsRejected` |
 
-All four mutations were applied locally, observed red, and reverted; the working
+All mutations were applied locally, observed red, and reverted; the working
 tree was re-run green after restoration.
+
+## Second independent review follow-up (PR #232)
+
+The second review result was **需修，0 P0 / 1 P1 / 1 P2**:
+
+- **P1 reserve-wait window**: `LayerFSVideoJobJournal` now uses the caller's
+  job-context deadline (15-minute fallback) instead of a 5s default. The
+  task-job (and legacy video-job) winner writes a `VideoJobSubmitLease` marker
+  for its submit budget; a concurrent waiter with a shorter `ReserveWait`
+  keeps polling while that lease is live, then resumes the journaled task id.
+  A creating record with no lease still fails closed at the configured budget
+  and never submits. Regressions: 50ms budget + 150ms blocked submit, a 5.5s
+  submit under the production default, a fake-clock assertion that the default
+  follows a 10s context deadline instead of the old 5s, and a no-lease 20ms
+  budget that fails closed without a second submit.
+- **P2 empty artifacts**: `PutStream` now rejects a zero-byte body before
+  spooling (and keeps a post-spool `size == 0` guard), matching `Put`'s
+  `artifact bytes are empty` semantics. Both the direct store path and the
+  task-job adapter path are covered.
 
 ## Real provider E2E
 

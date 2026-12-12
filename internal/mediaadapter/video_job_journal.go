@@ -31,7 +31,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -40,6 +42,13 @@ const (
 	videoJobStateCreating = "creating"
 	videoJobStateCreated  = "created"
 )
+
+// defaultJournalReserveWait is the fallback when the caller's context has no
+// deadline. Production media calls pass a job context (15 minutes for the
+// task-job wire); this fallback matches that envelope and is deliberately
+// longer than the default 2-minute submit HTTP client timeout, so a waiter
+// cannot give up while the winner is still inside reserve/submit/Put.
+const defaultJournalReserveWait = 15 * time.Minute
 
 // VideoJobRecord is the durable fact a replay needs: the reservation state,
 // the job to resume (once known), and the provider/model it belongs to.
@@ -60,16 +69,31 @@ type VideoJobJournal interface {
 	Put(ctx context.Context, key string, record VideoJobRecord) error
 }
 
+// VideoJobSubmitLease is the optional in-flight-submit marker. A concurrent
+// replay that finds a live lease keeps waiting even when its configured
+// ReserveWait is shorter than the submit; without a lease (or after it expires)
+// the configured budget is authoritative and the waiter fails closed without
+// submitting. This is what lets a short test budget coexist with a slow, live
+// submit while a crashed/abandoned reservation still fails fast.
+type VideoJobSubmitLease interface {
+	BeginSubmit(key string, budget time.Duration) (end func())
+}
+
 // LayerFSVideoJobJournal is the production journal. Dir lives beside the
 // layerfs CAS (the artifact store's root) so it shares the deployment's durable
 // state; it is not part of the CAS object layout.
 type LayerFSVideoJobJournal struct {
 	Dir string
 	// ReserveWait bounds how long a loser waits for the winner's job id.
-	// Non-positive uses 5 seconds. ReservePoll is the read cadence; non-positive
-	// uses 25ms.
+	// Non-positive uses the caller's context deadline, or 15 minutes when the
+	// context has none. ReservePoll is the read cadence; non-positive uses 25ms.
 	ReserveWait time.Duration
 	ReservePoll time.Duration
+
+	// now/sleep are same-package test seams for deterministic wait-budget
+	// tests; nil uses time.Now and sleepContext.
+	now   func() time.Time
+	sleep func(context.Context, time.Duration) error
 }
 
 var _ VideoJobJournal = (*LayerFSVideoJobJournal)(nil)
@@ -77,6 +101,81 @@ var _ VideoJobJournal = (*LayerFSVideoJobJournal)(nil)
 // NewLayerFSVideoJobJournal places the journal under one layerfs root.
 func NewLayerFSVideoJobJournal(layerfsRoot string) *LayerFSVideoJobJournal {
 	return &LayerFSVideoJobJournal{Dir: filepath.Join(strings.TrimSpace(layerfsRoot), "video-jobs")}
+}
+
+func (j *LayerFSVideoJobJournal) nowTime() time.Time {
+	if j.now != nil {
+		return j.now()
+	}
+	return time.Now()
+}
+
+func (j *LayerFSVideoJobJournal) sleepContext(ctx context.Context, d time.Duration) error {
+	if j.sleep != nil {
+		return j.sleep(ctx, d)
+	}
+	return sleepContext(ctx, d)
+}
+
+func (j *LayerFSVideoJobJournal) submitPath(key string) (string, error) {
+	path, err := j.recordPath(key)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSuffix(path, ".json") + ".submit", nil
+}
+
+// BeginSubmit marks the winner's billable submit as in flight until end is
+// called or the lease expires. The expiry is the submit budget, not a
+// heartbeat: a crash leaves the marker until it expires, which keeps replays
+// from POSTing again during the provider's possible in-flight window.
+func (j *LayerFSVideoJobJournal) BeginSubmit(key string, budget time.Duration) func() {
+	path, err := j.submitPath(key)
+	if err != nil {
+		return func() {}
+	}
+	if budget <= 0 {
+		budget = defaultJournalReserveWait
+	}
+	expires := j.nowTime().Add(budget).UnixNano()
+	if err := os.WriteFile(path, []byte(strconv.FormatInt(expires, 10)), 0o600); err != nil {
+		return func() {}
+	}
+	var once sync.Once
+	return func() {
+		once.Do(func() { _ = os.Remove(path) })
+	}
+}
+
+// submitLeaseActive reports whether a winner is inside its submit budget.
+func (j *LayerFSVideoJobJournal) submitLeaseActive(key string) bool {
+	path, err := j.submitPath(key)
+	if err != nil {
+		return false
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	expires, err := strconv.ParseInt(strings.TrimSpace(string(raw)), 10, 64)
+	if err != nil {
+		return false
+	}
+	return j.nowTime().UnixNano() < expires
+}
+
+// reserveDeadline gives a waiter the winner's whole submit window. The job
+// context is the authority: the winner's HTTP submit, journal Put and polling
+// all run under it, so a waiter bounded by the same deadline cannot expire
+// while the winner is still able to write the task id.
+func (j *LayerFSVideoJobJournal) reserveDeadline(ctx context.Context) time.Time {
+	if j.ReserveWait > 0 {
+		return j.nowTime().Add(j.ReserveWait)
+	}
+	if deadline, ok := ctx.Deadline(); ok {
+		return deadline
+	}
+	return j.nowTime().Add(defaultJournalReserveWait)
 }
 
 // Reserve implements VideoJobJournal with an atomic file claim.
@@ -91,16 +190,13 @@ func (j *LayerFSVideoJobJournal) Reserve(ctx context.Context, key, fingerprint s
 	if err := os.MkdirAll(j.Dir, 0o700); err != nil {
 		return VideoJobRecord{}, false, &Error{Family: FamilyVideo, Op: "journal", Kind: KindArtifact, Message: "video job journal directory could not be created", Err: err}
 	}
-	wait := j.ReserveWait
-	if wait <= 0 {
-		wait = 5 * time.Second
-	}
 	poll := j.ReservePoll
 	if poll <= 0 {
 		poll = 25 * time.Millisecond
 	}
-	deadline := time.Now().Add(wait)
+	deadline := j.reserveDeadline(ctx)
 	var lastErr error
+	leaseSeen := false
 	for {
 		file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err == nil {
@@ -150,7 +246,17 @@ func (j *LayerFSVideoJobJournal) Reserve(ctx context.Context, key, fingerprint s
 			// the deadline. If it never becomes readable, fail closed.
 			lastErr = readErr
 		}
-		if time.Now().After(deadline) {
+		leaseActive := j.submitLeaseActive(key)
+		if leaseActive {
+			leaseSeen = true
+		}
+		if leaseSeen && !leaseActive {
+			// The winner left its submit without journaling a task id (submit
+			// failure or lease expiry). Fail closed now instead of waiting out
+			// the full budget; a replay still must not POST again.
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return VideoJobRecord{}, false, ctxErr
+			}
 			if lastErr != nil {
 				return VideoJobRecord{}, false, &Error{
 					Family: FamilyVideo, Op: "journal", Kind: KindConfig, Retryable: false,
@@ -162,7 +268,39 @@ func (j *LayerFSVideoJobJournal) Reserve(ctx context.Context, key, fingerprint s
 				Message: "a previous video job create has an unknown outcome (no job id); refusing to POST again; manual confirmation required",
 			}
 		}
-		if err := sleepContext(ctx, poll); err != nil {
+		if !j.nowTime().Before(deadline) {
+			if j.submitLeaseActive(key) {
+				// A winner is demonstrably inside its submit budget. Keep
+				// waiting for the task id even if the configured poll budget is
+				// shorter; this never permits a second submit.
+				if err := j.sleepContext(ctx, poll); err != nil {
+					if record, readErr := readJournalRecord(path); readErr == nil && strings.TrimSpace(record.JobID) != "" {
+						return record, false, nil
+					}
+					return VideoJobRecord{}, false, err
+				}
+				continue
+			}
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return VideoJobRecord{}, false, ctxErr
+			}
+			if lastErr != nil {
+				return VideoJobRecord{}, false, &Error{
+					Family: FamilyVideo, Op: "journal", Kind: KindConfig, Retryable: false,
+					Message: "video job journal record is unreadable; refusing to create a duplicate job", Err: lastErr,
+				}
+			}
+			return VideoJobRecord{}, false, &Error{
+				Family: FamilyVideo, Op: "journal", Kind: KindConfig, Retryable: false,
+				Message: "a previous video job create has an unknown outcome (no job id); refusing to POST again; manual confirmation required",
+			}
+		}
+		if err := j.sleepContext(ctx, poll); err != nil {
+			// The winner may have committed the task id at the deadline
+			// boundary; prefer resuming it over reporting an unknown outcome.
+			if record, readErr := readJournalRecord(path); readErr == nil && strings.TrimSpace(record.JobID) != "" {
+				return record, false, nil
+			}
 			return VideoJobRecord{}, false, err
 		}
 	}

@@ -140,6 +140,37 @@ func NewTaskJobClient(cfg TaskJobConfig) (*TaskJobClient, error) {
 	}, nil
 }
 
+// reserveWaitBudget is the minimum time a concurrent replay must be allowed
+// to wait for the winner's reserve/submit/Put critical section. The submit
+// HTTP client timeout bounds the POST; when the client has none, the overall
+// job context does. A margin covers journal fsync and the task-id write.
+func mediaJobReserveBudget(client *http.Client, jobTimeout time.Duration) time.Duration {
+	budget := jobTimeout
+	if client != nil && client.Timeout > 0 && (budget <= 0 || client.Timeout < budget) {
+		budget = client.Timeout
+	}
+	if budget <= 0 {
+		budget = defaultTaskJobTimeout
+	}
+	return budget + time.Minute
+}
+
+func (c *TaskJobClient) reserveWaitBudget() time.Duration {
+	if c == nil || c.wire == nil {
+		return mediaJobReserveBudget(nil, 0)
+	}
+	return mediaJobReserveBudget(c.wire.client, c.jobTimeout)
+}
+
+// beginMediaJobSubmit marks the winner's billable submit as in flight when the
+// journal supports leases. The returned function is idempotent.
+func beginMediaJobSubmit(journal VideoJobJournal, key string, budget time.Duration) func() {
+	if lease, ok := journal.(VideoJobSubmitLease); ok {
+		return lease.BeginSubmit(key, budget)
+	}
+	return func() {}
+}
+
 // TaskJobSubmit is one submit descriptor. Family names the media family for
 // typed errors; WriteBody streams the JSON request (a body builder, so a
 // reference image can be encoded from layerfs without a second in-memory
@@ -793,7 +824,8 @@ func (p *TaskJobImageProvider) GenerateImage(ctx context.Context, req ImageReque
 	jobCtx, cancel := context.WithTimeout(ctx, p.job.jobTimeout)
 	defer cancel()
 
-	record, claimed, journalErr := p.journal.Reserve(jobCtx, key, fingerprint)
+	journal := p.journal
+	record, claimed, journalErr := journal.Reserve(jobCtx, key, fingerprint)
 	if journalErr != nil {
 		if jobCtx.Err() != nil {
 			return ImageBatch{}, p.job.contextFailure(jobCtx, jobCtx.Err(), FamilyImage, "journal", "")
@@ -817,6 +849,8 @@ func (p *TaskJobImageProvider) GenerateImage(ctx context.Context, req ImageReque
 	body := func(w io.Writer) error {
 		return writeTaskJobImageRequest(w, payload, inputs, p.store)
 	}
+	endSubmit := beginMediaJobSubmit(journal, key, p.job.reserveWaitBudget())
+	defer endSubmit()
 	taskID, err := p.job.SubmitOnce(jobCtx, TaskJobSubmit{
 		Family:    FamilyImage,
 		WriteBody: body,
@@ -827,7 +861,7 @@ func (p *TaskJobImageProvider) GenerateImage(ctx context.Context, req ImageReque
 		}
 		return ImageBatch{}, nonRetryableTaskJobError(FamilyImage, "submit", p.job.wire.apiKey, err)
 	}
-	if err := p.journal.Put(context.WithoutCancel(jobCtx), key, VideoJobRecord{
+	if err := journal.Put(context.WithoutCancel(jobCtx), key, VideoJobRecord{
 		JobID:       taskID,
 		Fingerprint: fingerprint,
 	}); err != nil {
@@ -1061,7 +1095,8 @@ func (p *TaskJobVideoProvider) GenerateVideo(ctx context.Context, req VideoReque
 	jobCtx, cancel := context.WithTimeout(ctx, p.job.jobTimeout)
 	defer cancel()
 
-	record, claimed, journalErr := p.journal.Reserve(jobCtx, key, fingerprint)
+	journal := p.journal
+	record, claimed, journalErr := journal.Reserve(jobCtx, key, fingerprint)
 	if journalErr != nil {
 		if jobCtx.Err() != nil {
 			return VideoBatch{}, p.job.contextFailure(jobCtx, jobCtx.Err(), FamilyVideo, "journal", "")
@@ -1085,6 +1120,8 @@ func (p *TaskJobVideoProvider) GenerateVideo(ctx context.Context, req VideoReque
 	body := func(w io.Writer) error {
 		return writeTaskJobVideoRequest(w, payload, inputs, p.store)
 	}
+	endSubmit := beginMediaJobSubmit(journal, key, p.job.reserveWaitBudget())
+	defer endSubmit()
 	taskID, err := p.job.SubmitOnce(jobCtx, TaskJobSubmit{
 		Family:    FamilyVideo,
 		WriteBody: body,
@@ -1095,7 +1132,7 @@ func (p *TaskJobVideoProvider) GenerateVideo(ctx context.Context, req VideoReque
 		}
 		return VideoBatch{}, nonRetryableTaskJobError(FamilyVideo, "submit", p.job.wire.apiKey, err)
 	}
-	if err := p.journal.Put(context.WithoutCancel(jobCtx), key, VideoJobRecord{
+	if err := journal.Put(context.WithoutCancel(jobCtx), key, VideoJobRecord{
 		JobID:       taskID,
 		Fingerprint: fingerprint,
 	}); err != nil {

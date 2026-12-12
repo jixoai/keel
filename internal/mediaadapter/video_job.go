@@ -256,6 +256,8 @@ func (p *OpenAIVideoProvider) GenerateVideo(ctx context.Context, req VideoReques
 		return writeOpenAIVideoCreate(w, payload, p.store)
 	})
 	defer func() { _ = body.Close() }()
+	endSubmit := beginMediaJobSubmit(p.journal, key, mediaJobReserveBudget(p.wire.client, p.jobTimeout))
+	defer endSubmit()
 	headers := map[string]string{"Idempotency-Key": videoJobIdempotencyKey(key)}
 	raw, status, createErr := p.wire.postStream(jobCtx, FamilyVideo, "create", p.path, body, headers)
 	if createErr != nil {

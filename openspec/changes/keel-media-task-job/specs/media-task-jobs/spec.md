@@ -77,7 +77,8 @@ provider 控制的 `error.code`/`message`、submit 错误信封与嵌套 `data.e
 
 完成结果 MUST 只以 URL 交给 adapter，由 SSRF-safe `AssetFetcher` 下载并受 32 MiB
 上限约束；生产路径 MUST 为 `HTTPFetcher.FetchTo` → `StreamArtifactStore.PutStream`
-的有界流式下载，MUST NOT 把整个产物读成 `[]byte` 再落库。参考图 MUST 支持 `sha256:` layerfs 引用（经 `base64.NewEncoder` 流式编码
+的有界流式下载，MUST NOT 把整个产物读成 `[]byte` 再落库；`PutStream` MUST 与
+`Put` 一致拒绝零字节产物，空响应不得生成成功 artifact。参考图 MUST 支持 `sha256:` layerfs 引用（经 `base64.NewEncoder` 流式编码
 为 data URL 进入 provider 的 `image_urls`）、`https:` 与 `data:`（有界校验后透传）。
 
 #### Scenario: 参考图流式上行
@@ -94,6 +95,10 @@ provider 控制的 `error.code`/`message`、submit 错误信封与嵌套 `data.e
 - **WHEN** 结果 URL 返回 32 MiB 级视频且 fetcher/store 为生产实现
 - **THEN** 下载经流式写盘完成，32 MiB 级 `TotalAlloc` 低于半个产物体积，且 artifact
   大小与 MIME 正确
+
+#### Scenario: 空结果不落 artifact
+- **WHEN** 结果 URL 返回 200 但 body 为零字节，或直接调用 `PutStream` 传空 reader
+- **THEN** 返回与 `Put` 一致的 `artifact bytes are empty` 错误，不生成 artifact
 
 ### Requirement: 媒体任务的崩溃重放保护
 
@@ -112,6 +117,18 @@ closed（`config`）。校验失败 MUST NOT 留下 journal 记录。
 - **GIVEN** 图片 task-job provider 已配置 journal
 - **WHEN** 同一 session+toolCallId 的多个调用同时到达
 - **THEN** 只有一个 winner submit，其余等待并 resume 同一 task，submit 计数为 1
+
+#### Scenario: 慢 submit 超过短等待预算
+- **WHEN** winner 的 submit 阻塞 150ms，而 journal `ReserveWait` 只有 50ms
+- **THEN** 等待方因有效 lease 继续等待，看到 task id 后 resume，submit 计数为 1
+
+#### Scenario: 默认等待预算
+- **WHEN** journal `ReserveWait` 非正且调用方有 job context deadline
+- **THEN** 等待预算使用该 deadline；无 deadline 时为 15 分钟
+
+#### Scenario: 无 lease 超过预算
+- **WHEN** journal 只有 creating 记录且没有任何 submit lease，`ReserveWait` 到期
+- **THEN** 返回 unknown outcome，submit 计数保持 0
 
 #### Scenario: 校验失败不污染 journal
 - **WHEN** 参考图数量超过上限

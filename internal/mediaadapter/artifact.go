@@ -1,6 +1,7 @@
 package mediaadapter
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -180,9 +181,19 @@ func (s *LayerFSStore) PutStream(ctx context.Context, in StreamArtifactInput) (A
 	// Spool one byte past the limit so the size check is authoritative without
 	// preallocating or reading the whole object. A rejected write is never
 	// retained or given metadata; the unreferenced CAS object is GC-eligible.
-	hash, size, err := s.Store.Put(io.LimitReader(in.Body, limit+1))
+	buffered := bufio.NewReader(in.Body)
+	if _, err := buffered.Peek(1); err != nil {
+		if errors.Is(err, io.EOF) {
+			return Artifact{}, requestError("artifact", "put", "artifact bytes are empty", nil)
+		}
+		return Artifact{}, artifactError("artifact", "put", err)
+	}
+	hash, size, err := s.Store.Put(io.LimitReader(buffered, limit+1))
 	if err != nil {
 		return Artifact{}, artifactError("artifact", "put", err)
+	}
+	if size == 0 {
+		return Artifact{}, requestError("artifact", "put", "artifact bytes are empty", nil)
 	}
 	if size > limit {
 		return Artifact{}, &Error{

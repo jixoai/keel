@@ -20,6 +20,9 @@
   journal → poll；顺序/并发重放只 resume；缺 journal/call id/session fail closed
 - [x] 2.4 所有 task-job 错误路径（failed/cancelled、submit/status 信封、
   `error.code`、嵌套 `data.error`）以本 provider API key 脱敏
+- [x] 2.5 并发等待预算覆盖 winner submit：journal 默认使用 job context
+  deadline（无 deadline 15 分钟）；winner submit 写 lease，短 `ReserveWait`
+  下仍 resume，lease 缺失/过期只报 unknown outcome、不二次 submit
 
 ## 3. 配置与接线
 - [x] 3.1 `modelcfg.API.Wire` 词汇 + `validMediaWire` 校验（未知值、非媒体 family）
@@ -42,6 +45,10 @@
   信封均不回显 API key（去 key sanitize mutation 变红）
 - [x] 4.7 wiring：task-job 选 wire、产物 MIME、凭据不随下载外泄、缺 trait 路由
   报因、缺省 wire 行为逐项不变
+- [x] 4.8 慢 submit 握手：50ms 预算 + 150ms submit 仍 resume；生产默认预算
+  5.5s 慢 submit 回归（Windows 行为等价）；fake clock 断言默认跟随 context
+  deadline 而非旧 5s；无 lease 的短预算只 unknown、不提交
+- [x] 4.9 `PutStream` 直连与 adapter 空结果回归：零字节产物与 `Put` 一样拒绝
 
 ## 5. 真实 E2E
 - [ ] 5.1 **BLOCKED（凭据未落盘）**：`keel/.env` 缺 `KEEL_AITEST_MEDIA_BASE_URL` /
@@ -61,3 +68,5 @@
   harnessapi / cmd/keel / servicehost）全绿
 - [x] 6.5 mutation 验证：绕过图片 journal、强制整读下载、去掉 key 脱敏、参考图
   整读编码四处 mutation 均使对应回归变红，随后还原
+- [x] 6.6 二轮 mutation：去掉 submit lease、恢复 5s 默认等待（context-deadline
+  fake-clock 回归变红）、放开零字节 `PutStream` 均使对应回归变红，随后还原
