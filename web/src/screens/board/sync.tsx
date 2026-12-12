@@ -5,6 +5,7 @@
 // except retry (idempotent); credentials and routes are deployment config, so
 // the page never offers an OAuth wizard or an arbitrary URL.
 import { Text, View } from "nsh";
+import { t } from "nsh/i18n";
 import {
   Badge,
   Button,
@@ -42,17 +43,18 @@ import type {
   BoardSyncTargetView,
 } from "../../data/board-wire";
 import { store } from "../../data/store";
-import { PageEmpty, PageError, PagePermission, StateNote, isMobile, touchStyle } from "../books/common";
+import { PageEmpty, PageError, StateNote, isMobile, touchStyle } from "../books/common";
+import { BoardPermission } from "./permission";
 import { syncInboxOpen } from "./state";
 
 function lagAgeText(seconds: number | undefined): string {
-  if (seconds === undefined) return "未知";
-  if (seconds < 60) return `${seconds} 秒`;
+  if (seconds === undefined) return t("board.sync.lag.unknown");
+  if (seconds < 60) return t("board.sync.lag.seconds", { seconds });
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} 分钟`;
+  if (minutes < 60) return t("board.sync.lag.minutes", { minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} 小时`;
-  return `${Math.floor(hours / 24)} 天`;
+  if (hours < 24) return t("board.sync.lag.hours", { hours });
+  return t("board.sync.lag.days", { days: Math.floor(hours / 24) });
 }
 
 /** A measured lag object is real data; null/undefined is unknown. An object
@@ -64,20 +66,20 @@ function lagLine(
   if (lag === undefined || lag === null) {
     if (typeof oldestPendingAgeSeconds === "number") {
       return {
-        text: `最老积压 ${lagAgeText(oldestPendingAgeSeconds)}`,
+        text: t("board.sync.oldestBacklog", { age: lagAgeText(oldestPendingAgeSeconds) }),
         tone: oldestPendingAgeSeconds > 300 ? color.warning : undefined,
       };
     }
-    return { text: "滞后未知" };
+    return { text: t("board.sync.lagUnknown") };
   }
   const parts: string[] = [];
   let worst = 0;
-  for (const [label, queue] of [["入站", lag.inbox], ["出站", lag.outbox]] as const) {
+  for (const [label, queue] of [[t("board.sync.inbound"), lag.inbox], [t("board.sync.outbound"), lag.outbox]] as const) {
     if (!queue) continue;
     worst = Math.max(worst, queue.ageSeconds ?? 0);
-    parts.push(`${label} ${queue.outstanding} 待处理 · 最老 ${lagAgeText(queue.ageSeconds)}`);
+    parts.push(t("board.sync.queueLine", { label, count: queue.outstanding, age: lagAgeText(queue.ageSeconds) }));
   }
-  if (parts.length === 0) return { text: "无积压" };
+  if (parts.length === 0) return { text: t("board.sync.noBacklog") };
   return { text: parts.join(" · "), tone: worst > 300 ? color.warning : undefined };
 }
 
@@ -87,13 +89,13 @@ function targetStatus(status: string): {
 } {
   switch (status) {
     case "synced":
-      return { label: "已同步", variant: "success" };
+      return { label: t("board.sync.status.synced"), variant: "success" };
     case "pending":
-      return { label: "待投递", variant: "warning" };
+      return { label: t("board.sync.status.pending"), variant: "warning" };
     case "failed":
-      return { label: "失败", variant: "destructive" };
+      return { label: t("board.sync.status.failed"), variant: "destructive" };
     default:
-      return { label: status || "未知", variant: "secondary" };
+      return { label: status || t("board.sync.status.unknown"), variant: "secondary" };
   }
 }
 
@@ -101,9 +103,9 @@ function TargetRow(props: { target: BoardSyncTargetView }) {
   const status = () => targetStatus(props.target.status);
   const details = () => {
     const parts: string[] = [];
-    if ((props.target.dead ?? 0) > 0) parts.push(`${props.target.dead} 死信`);
-    if ((props.target.undelivered ?? 0) > 0) parts.push(`${props.target.undelivered} 待投递`);
-    if (props.target.attempts) parts.push(`${props.target.attempts} 次尝试`);
+    if ((props.target.dead ?? 0) > 0) parts.push(t("board.sync.target.dead", { count: props.target.dead ?? 0 }));
+    if ((props.target.undelivered ?? 0) > 0) parts.push(t("board.sync.target.undelivered", { count: props.target.undelivered ?? 0 }));
+    if (props.target.attempts) parts.push(t("board.sync.target.attempts", { count: props.target.attempts }));
     if (props.target.lastError) parts.push(boardProviderErrorCopy(props.target.lastError));
     return parts.join(" · ");
   };
@@ -125,9 +127,9 @@ function TargetRow(props: { target: BoardSyncTargetView }) {
         <If when={props.target.root !== undefined}>
           <Button
             variant="link"
-            size="sm"
+            size="default"
             label={`#${props.target.root}`}
-            accessibilityLabel={`打开任务 #${props.target.root}`}
+            accessibilityLabel={t("board.sync.openTaskA11y", { id: props.target.root ?? "" })}
             onPress={() => store.openBoardTask(props.target.root!)}
             style={touchStyle()}
           />
@@ -143,10 +145,10 @@ function TargetRow(props: { target: BoardSyncTargetView }) {
 
 function credentialBadge(entry: BoardSyncEntryView, data: BoardSyncData) {
   const credential = data.credentials[entry.key]?.credential ?? entry.credential ?? "unknown";
-  if (credential === "invalid") return <Badge variant="destructive" icon="alert" label="凭据失效" />;
-  if (credential === "missing") return <Badge variant="destructive" icon="alert" label="凭据缺失" />;
-  if (credential === "valid") return <Badge variant="success" icon="check" label="凭据有效" />;
-  return <Badge variant="outline" icon="info" label={data.credentialsKnown ? "凭据未知" : "凭据状态未知"} />;
+  if (credential === "invalid") return <Badge variant="destructive" icon="alert" label={t("board.sync.credential.invalid")} />;
+  if (credential === "missing") return <Badge variant="destructive" icon="alert" label={t("board.sync.credential.missing")} />;
+  if (credential === "valid") return <Badge variant="success" icon="check" label={t("board.sync.credential.valid")} />;
+  return <Badge variant="outline" icon="info" label={data.credentialsKnown ? t("board.sync.credential.unknown") : t("board.sync.credential.statusUnknown")} />;
 }
 
 function Metric(props: { label: string; value: string; tone?: string; testID?: string }) {
@@ -190,28 +192,28 @@ function HealthSummary(props: { data: BoardSyncData }) {
   };
   const summary = () => {
     if (credentialIssues() > 0 && deadLetters() + outboxFailures() === 0) {
-      return "凭据问题会让对应入口停止收发；轮换后自动恢复。";
+      return t("board.sync.credential.summary");
     }
     if (credentialIssues() + deadLetters() + outboxFailures() === 0) {
-      return `暂无已知故障${last() ? ` · 最后投递 ${boardClock(last())}` : ""}`;
+      return t("board.sync.health.clean", { last: last() ? t("board.sync.health.lastDelivery", { time: boardClock(last()) }) : "" });
     }
-    return "故障只阻塞对应外部线程，任务主路径继续。";
+    return t("board.sync.health.failures");
   };
   return (
     <View testID="board-sync-health" style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm }}>
-      <Badge variant="secondary" label={`${entries().length} 个入口`} />
-      <Badge variant={active() === entries().length ? "success" : "outline"} label={`${active()} 个活跃`} />
+      <Badge variant="secondary" label={t("board.sync.health.entries", { count: entries().length })} />
+      <Badge variant={active() === entries().length ? "success" : "outline"} label={t("board.sync.health.active", { count: active() })} />
       <If when={invalid() > 0}>
-        <Badge variant="destructive" icon="alert" label={`${invalid()} 个凭据失效`} />
+        <Badge variant="destructive" icon="alert" label={t("board.sync.health.invalid", { count: invalid() })} />
       </If>
       <If when={missing() > 0}>
-        <Badge variant="destructive" icon="alert" label={`${missing()} 个凭据缺失`} />
+        <Badge variant="destructive" icon="alert" label={t("board.sync.health.missing", { count: missing() })} />
       </If>
       <If when={deadLetters() > 0}>
-        <Badge variant="destructive" icon="alert" label={`${deadLetters()} 条死信`} />
+        <Badge variant="destructive" icon="alert" label={t("board.sync.health.dead", { count: deadLetters() })} />
       </If>
       <If when={outboxFailures() > 0}>
-        <Badge variant="destructive" icon="alert" label={`${outboxFailures()} 个出站失败`} />
+        <Badge variant="destructive" icon="alert" label={t("board.sync.health.outbox", { count: outboxFailures() })} />
       </If>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, flexShrink: 1, minWidth: 0 }}>
         {summary()}
@@ -242,11 +244,11 @@ function EntryCard(props: { entry: BoardSyncEntryView; data: BoardSyncData }) {
   const lag = () => lagLine(props.entry.lag, props.entry.oldestPendingAgeSeconds);
   const backendGap = () => {
     const missing: string[] = [];
-    if (!targetsKnown()) missing.push("外部目标");
-    if (!lagKnown()) missing.push("滞后");
-    if (missingStats()) missing.push("24h 统计");
+    if (!targetsKnown()) missing.push(t("board.sync.entry.externalTarget"));
+    if (!lagKnown()) missing.push(t("board.sync.entry.lag"));
+    if (missingStats()) missing.push(t("board.sync.entry.stats24h"));
     if (missing.length === 0) return "";
-    return `${missing.join("、")}暂未上报，页面不伪造。`;
+    return t("board.sync.entry.backendGap", { fields: missing.join(t("board.sync.entry.backendGapSeparator")) });
   };
   const retrying = (id: string) => boardStore.syncRetrying()[id] === true;
   return (
@@ -261,15 +263,15 @@ function EntryCard(props: { entry: BoardSyncEntryView; data: BoardSyncData }) {
             {props.entry.key}
           </Text>
         </If>
-        <Badge variant={props.entry.enabled ? "success" : "secondary"} label={props.entry.enabled ? "启用" : "已停用"} />
+        <Badge variant={props.entry.enabled ? "success" : "secondary"} label={props.entry.enabled ? t("board.sync.entry.enabled") : t("board.sync.entry.disabled")} />
         {credentialBadge(props.entry, props.data)}
         <If when={props.entry.owned}>
-          <Badge variant="info" label="本实例连接" />
+          <Badge variant="info" label={t("board.sync.entry.owned")} />
         </If>
         <View style={{ flex: 1, minWidth: 0 }} />
         <If when={!!entryLastDelivery(props.entry)}>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, flexShrink: 1, minWidth: 0 }}>
-            最后投递 {boardClock(entryLastDelivery(props.entry))}
+            {t("board.sync.entry.lastDelivery", { time: boardClock(entryLastDelivery(props.entry)) })}
           </Text>
         </If>
       </View>
@@ -278,23 +280,23 @@ function EntryCard(props: { entry: BoardSyncEntryView; data: BoardSyncData }) {
           testID={`board-sync-credential-${props.entry.key}`}
           tone="danger"
           icon="alert"
-          text="凭据失效，已停止收发。轮换凭据后会自动恢复；在轮换完成前不会重试投递。"
+          text={t("board.sync.entry.credentialInvalid")}
         />
       </If>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.lg }}>
         <Metric
-          label="入站"
-          value={`${inbox().pending} 待处理`}
+          label={t("board.sync.inbound")}
+          value={t("board.sync.entry.inboundPending", { count: inbox().pending })}
           testID={`board-sync-inbox-${props.entry.key}`}
         />
         <Metric
-          label="出站"
-          value={`${outbox().pending} 待投递`}
+          label={t("board.sync.outbound")}
+          value={t("board.sync.entry.outboundPending", { count: outbox().pending })}
           testID={`board-sync-outbox-${props.entry.key}`}
         />
         <If when={lagKnown()}>
           <Metric
-            label="滞后"
+            label={t("board.sync.entry.lag")}
             value={lag().text}
             tone={lag().tone}
             testID={`board-sync-lag-${props.entry.key}`}
@@ -302,13 +304,13 @@ function EntryCard(props: { entry: BoardSyncEntryView; data: BoardSyncData }) {
         </If>
         <If when={props.entry.failures24h !== undefined}>
           <Metric
-            label="24h 失败"
-            value={`${props.entry.failures24h} 次`}
+            label={t("board.sync.entry.failures24h")}
+            value={t("board.sync.entry.failures24hValue", { count: props.entry.failures24h ?? 0 })}
             tone={(props.entry.failures24h ?? 0) > 0 ? color.destructive : undefined}
             testID={`board-sync-failures24h-${props.entry.key}`}
           />
         </If>
-        <Metric label="死信" value={`${dead().length} 条`} tone={dead().length > 0 ? color.destructive : undefined} />
+        <Metric label={t("board.sync.dead")} value={t("board.sync.entry.deadCount", { count: dead().length })} tone={dead().length > 0 ? color.destructive : undefined} />
       </View>
       <If when={backendGap() !== ""}>
         <Text
@@ -320,7 +322,7 @@ function EntryCard(props: { entry: BoardSyncEntryView; data: BoardSyncData }) {
       </If>
       <If when={(props.entry.routes ?? []).length > 0}>
         <View style={{ flexDirection: "column", gap: space.xxs }}>
-          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>路由</Text>
+          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>{t("board.sync.entry.routes")}</Text>
           <Each of={props.entry.routes ?? []} key={(route) => `${route.from}-${route.to}`}>
             {(route) => (
               <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground, flexShrink: 1, minWidth: 0 }}>
@@ -336,29 +338,29 @@ function EntryCard(props: { entry: BoardSyncEntryView; data: BoardSyncData }) {
           testID={`board-sync-targets-empty-${props.entry.key}`}
           style={{ fontSize: typeScale.sm, color: color.mutedForeground, flexShrink: 1, minWidth: 0 }}
         >
-          还没有外部目标；发起同步后，这里会列出对应的 board 线程。
+          {t("board.sync.entry.noTargets")}
         </Text>
       </If>
       <If when={targets().length > 0}>
         <View style={{ flexDirection: "column", gap: space.xs }}>
-          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>目标</Text>
+          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>{t("board.sync.entry.targets")}</Text>
           <Each of={targets().slice(0, 3)} key={(target) => `${target.target}-${target.root ?? ""}`}>
             {(target) => <TargetRow target={target()} />}
           </Each>
           <If when={targets().length > 3}>
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>还有 {targets().length - 3} 个目标</Text>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.sync.entry.moreTargets", { count: targets().length - 3 })}</Text>
           </If>
         </View>
       </If>
       <If when={(props.entry.bridgeHost ?? "") !== ""}>
         <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground, flexShrink: 1, minWidth: 0 }}>
-          命令桥 {props.entry.bridgeHost}
-          {props.entry.bridgeErrors ? ` · 校验失败 ${props.entry.bridgeErrors}` : ""}
+          {t("board.sync.entry.bridge", { host: props.entry.bridgeHost ?? "" })}
+          {props.entry.bridgeErrors ? t("board.sync.entry.bridgeErrors", { count: props.entry.bridgeErrors }) : ""}
         </Text>
       </If>
       <If when={props.entry.platform === "slack"}>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, flexShrink: 1, minWidth: 0 }}>
-          Slack 偶发重复消息：极端崩溃窗口可能重复一条，其他平台不受影响。
+          {t("board.sync.entry.slackDuplicates")}
         </Text>
       </If>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
@@ -366,10 +368,10 @@ function EntryCard(props: { entry: BoardSyncEntryView; data: BoardSyncData }) {
           <Button
             testID={`board-sync-retry-${props.entry.key}`}
             variant="outline"
-            size="sm"
+            size="default"
             icon="refresh"
-            label="重试死信"
-            accessibilityLabel={`重试 ${props.entry.key} 的死信`}
+            label={t("board.sync.retryDead")}
+            accessibilityLabel={t("board.sync.retryDeadA11y", { key: props.entry.key })}
             onPress={() => void boardStore.retryAllDead()}
             style={touchStyle()}
           />
@@ -378,10 +380,10 @@ function EntryCard(props: { entry: BoardSyncEntryView; data: BoardSyncData }) {
           <Button
             testID={`board-sync-retry-outbox-${props.entry.key}`}
             variant="outline"
-            size="sm"
+            size="default"
             icon="refresh"
-            label="重试出站"
-            accessibilityLabel={`重试 ${props.entry.key} 的出站失败`}
+            label={t("board.sync.retryOutbox")}
+            accessibilityLabel={t("board.sync.retryOutboxA11y", { key: props.entry.key })}
             loading={failures().some((failure) => retrying(failure.delivery))}
             onPress={() => {
               for (const failure of failures()) void boardStore.retryOutbox(failure.delivery);
@@ -392,10 +394,10 @@ function EntryCard(props: { entry: BoardSyncEntryView; data: BoardSyncData }) {
         <Button
           testID={`board-sync-inbox-open-${props.entry.key}`}
           variant="ghost"
-          size="sm"
+          size="default"
           icon="inbox"
-          label="查看收件箱"
-          accessibilityLabel={`查看 ${props.entry.key} 的收件箱`}
+          label={t("board.sync.viewInbox")}
+          accessibilityLabel={t("board.sync.viewInboxA11y", { key: props.entry.key })}
           onPress={() => {
             boardStore.syncInboxKey.set(props.entry.key);
             syncInboxOpen.set(props.entry.key);
@@ -414,17 +416,17 @@ function DeadLetters(props: { data: BoardSyncData }) {
     <View testID="board-sync-dead" style={{ flexDirection: "column", gap: space.sm }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minWidth: 0 }}>
         <Text style={{ fontSize: typeScale.section, fontWeight: weight.semibold, color: color.foreground, flexShrink: 1, minWidth: 0 }}>
-          死信 · {dead().length}
+          {t("board.sync.deadTitle", { count: dead().length })}
         </Text>
         <View style={{ flex: 1, minWidth: 0 }} />
         <If when={dead().length > 0}>
           <Button
             testID="board-sync-retry-all"
             variant="outline"
-            size="sm"
+            size="default"
             icon="refresh"
-            label="重试全部"
-            accessibilityLabel="重试全部死信"
+            label={t("board.sync.retryAll")}
+            accessibilityLabel={t("board.sync.retryAllA11y")}
             onPress={() => void boardStore.retryAllDead()}
             style={touchStyle()}
           />
@@ -432,12 +434,12 @@ function DeadLetters(props: { data: BoardSyncData }) {
       </View>
       <If when={dead().length === 0}>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          没有死信 · 所有入站事件都已处理或正在重试
+          {t("board.sync.deadNone")}
         </Text>
       </If>
       <If when={dead().length > 0}>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          死信只阻塞该外部线程；其他线程和任务主路径继续。
+          {t("board.sync.deadScope")}
         </Text>
         <Each of={dead()} key={(item) => item.id}>
           {(item) => (
@@ -459,15 +461,15 @@ function DeadLetters(props: { data: BoardSyncData }) {
                 {boardProviderErrorLine(item().lastError)}
               </Text>
               <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>
-                {item().attempts} 次
+                {t("board.sync.deadAttempts", { count: item().attempts })}
               </Text>
               <Button
                 testID={`board-dead-retry-${item().id}`}
                 variant="outline"
-                size="sm"
-                label={retrying(item().id) ? "重新排队中…" : "重试"}
+                size="default"
+                label={retrying(item().id) ? t("board.sync.requeueing") : t("board.sync.retry")}
                 loading={retrying(item().id)}
-                accessibilityLabel={`重试死信 ${boardEventRefLabel(item().dedupe ?? item().id)}`}
+                accessibilityLabel={t("board.sync.retryDeadLetterA11y", { ref: boardEventRefLabel(item().dedupe ?? item().id) })}
                 onPress={() => void boardStore.retryInbox(item().id, item().key)}
                 style={touchStyle()}
               />
@@ -485,7 +487,7 @@ function Failures(props: { failures: BoardSyncFailure[] }) {
     <If when={props.failures.length > 0}>
       <View testID="board-sync-failures" style={{ flexDirection: "column", gap: space.sm }}>
         <Text style={{ fontSize: typeScale.section, fontWeight: weight.semibold, color: color.foreground, flexShrink: 1, minWidth: 0 }}>
-          出站失败 · {props.failures.length}
+          {t("board.sync.failuresTitle", { count: props.failures.length })}
         </Text>
         <Each of={props.failures} key={(failure) => failure.delivery}>
           {(failure) => (
@@ -540,10 +542,10 @@ function Failures(props: { failures: BoardSyncFailure[] }) {
                 <Button
                   testID={`board-sync-failure-retry-${failure().delivery}`}
                   variant="outline"
-                  size="sm"
-                  label={retrying(failure().delivery) ? "重新排队中…" : "重试"}
+                  size="default"
+                  label={retrying(failure().delivery) ? t("board.sync.requeueing") : t("board.sync.retry")}
                   loading={retrying(failure().delivery)}
-                  accessibilityLabel={`重试出站失败 ${failure().message}`}
+                  accessibilityLabel={t("board.sync.retryOutboxFailureA11y", { id: failure().message })}
                   onPress={() => void boardStore.retryOutbox(failure().delivery)}
                   style={touchStyle()}
                 />
@@ -564,8 +566,8 @@ function InboxSheet(props: { data: BoardSyncData }) {
       testID="board-sync-inbox-sheet"
       open={key() !== null}
       side="right"
-      title={`收件箱 · ${boardPlatformLabel(key() ?? "")}`}
-      description="只显示事件、尝试次数和错误类型；不显示正文或凭据。"
+      title={t("board.sync.inboxTitle", { platform: boardPlatformLabel(key() ?? "") })}
+      description={t("board.sync.inboxDescription")}
       onOpenChange={(event) => {
         if (event.open) return;
         syncInboxOpen.set(null);
@@ -577,8 +579,9 @@ function InboxSheet(props: { data: BoardSyncData }) {
       }}
       footer={
         <Button
-          label="关闭"
-          accessibilityLabel="关闭收件箱"
+          size="field"
+          label={t("common.close")}
+          accessibilityLabel={t("board.sync.closeInboxA11y")}
           onPress={() => {
             syncInboxOpen.set(null);
             boardStore.syncInboxKey.set("");
@@ -590,14 +593,14 @@ function InboxSheet(props: { data: BoardSyncData }) {
       <ScrollArea style={{ flex: 1, minHeight: 0 }}>
         <View style={{ flexDirection: "column", gap: space.sm }}>
           <If when={items().length === 0}>
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>这个入口没有死信。</Text>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.sync.inboxEmpty")}</Text>
           </If>
           <Each of={items()} key={(item) => item.id}>
             {(item) => (
               <View style={{ flexDirection: "column", gap: space.xxs, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.border }}>
                 <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{boardEventRefLabel(item().dedupe ?? item().id)}</Text>
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                  死信 · {item().attempts} 次 · {boardProviderErrorLine(item().lastError)}
+                  {t("board.sync.inboxLine", { attempts: item().attempts, error: boardProviderErrorLine(item().lastError) })}
                 </Text>
               </View>
             )}
@@ -612,16 +615,16 @@ function SyncSkeleton() {
   return (
     <View testID="board-sync-skeleton" style={{ flexDirection: "column", gap: space.md }}>
       <View style={{ flexDirection: "row", gap: space.md }}>
-        <Skeleton width={120} height={20} accessibilityLabel="加载中" />
-        <Skeleton width={90} height={20} accessibilityLabel="加载中" />
-        <Skeleton width={110} height={20} accessibilityLabel="加载中" />
+        <Skeleton width={120} height={20} accessibilityLabel={t("board.common.loading")} />
+        <Skeleton width={90} height={20} accessibilityLabel={t("board.common.loading")} />
+        <Skeleton width={110} height={20} accessibilityLabel={t("board.common.loading")} />
       </View>
       <Each of={[0, 1]} key={(index) => index}>
         {(index) => (
           <Card style={{ padding: space.lg, flexDirection: "column", gap: space.md }}>
-            <Skeleton width="32%" height={16} accessibilityLabel="加载中" />
-            <Skeleton width="62%" height={10} accessibilityLabel="加载中" />
-            <Skeleton width="48%" height={10} accessibilityLabel="加载中" />
+            <Skeleton width="32%" height={16} accessibilityLabel={t("board.common.loading")} />
+            <Skeleton width="62%" height={10} accessibilityLabel={t("board.common.loading")} />
+            <Skeleton width="48%" height={10} accessibilityLabel={t("board.common.loading")} />
           </Card>
         )}
       </Each>
@@ -636,7 +639,7 @@ export function BoardSyncStatus() {
       else={<SyncContent />}
     >
       <View testID="board-sync-permission" style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingTop: space["2xl"] }}>
-        <PagePermission capability="管理任务面" capabilityKey="board.manage" />
+        <BoardPermission capability={t("board.permission.manageBoard")} capabilityKey="board.manage" />
       </View>
     </If>
   );
@@ -651,7 +654,7 @@ function SyncContent() {
     <View testID="board-sync" style={{ flex: 1, minHeight: 0, flexDirection: "column" }}>
       <If when={phase() === "permission" && !data()}>
         <View testID="board-sync-server-permission" style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingTop: space["2xl"] }}>
-          <PagePermission capability="管理任务面" capabilityKey="board.manage" />
+          <BoardPermission capability={t("board.permission.manageBoard")} capabilityKey="board.manage" />
         </View>
       </If>
       <If when={phase() === "loading" && !data()}>
@@ -660,9 +663,13 @@ function SyncContent() {
       <If when={phase() === "error" && !data()}>
         <PageError
           testID="board-sync-error"
-          title={boardFailureCopy(error() ?? { kind: "network", message: "读取失败。" }).title}
-          message={`${boardFailureCopy(error() ?? { kind: "network", message: "读取失败。" }).description} 已加载的入口会保留。`}
+          title={boardFailureCopy(error() ?? { kind: "network", message: t("board.failure.message.readFailed") }).title}
+          message={t("board.sync.errorKeep", { description: boardFailureCopy(error() ?? { kind: "network", message: t("board.failure.message.readFailed") }).description })}
           requestId={error()?.requestId}
+          requestLabel={t("board.common.requestIdLabel")}
+          retryLabel={t("board.common.retry")}
+          retryA11y={t("board.sync.retryA11y")}
+          buttonSize="field"
           onRetry={() => void boardStore.loadSync()}
         />
       </If>
@@ -670,27 +677,29 @@ function SyncContent() {
         <PageEmpty
           testID="board-sync-disabled"
           icon="layers"
-          title="同步未启用"
-          description="这个租户还没有开启外部同步（board.sync.enabled）；任务、频道与自动化不受影响。请租户管理员在租户配置里开启后再回来。"
-          primaryLabel="返回队列"
+          title={t("board.sync.disabledTitle")}
+          description={t("board.sync.disabledDescription")}
+          primaryLabel={t("board.sync.backQueue")}
+          buttonSize="field"
           onPrimary={() => store.openBoard("queue")}
         />
       </If>
       <If when={data() !== null}>
         <If when={stale()}>
-          <StateNote testID="board-sync-stale" tone="warning" icon="refresh" text="显示的是上次读取的内容；正在重试健康状态。" />
+          <StateNote testID="board-sync-stale" tone="warning" icon="refresh" text={t("board.sync.stale")} />
         </If>
         <If when={phase() === "empty" || (data()!.entries.length === 0 && data()!.status.keys.length === 0)}>
           <PageEmpty
             testID="board-sync-empty"
             icon="layers"
-            title={data()!.status.syncEnabled === false ? "同步没有启用" : "还没有同步入口"}
+            title={data()!.status.syncEnabled === false ? t("board.sync.emptyTitleOff") : t("board.sync.emptyTitle")}
             description={
               data()!.status.syncEnabled === false
-                ? "这个租户还没有开启外部同步；任务与线程不受影响。"
-                : "入口由部署配置声明，这里只观察健康与处置故障。"
+                ? t("board.sync.emptyDescriptionOff")
+                : t("board.sync.emptyDescription")
             }
-            primaryLabel="返回队列"
+            primaryLabel={t("board.sync.backQueue")}
+            buttonSize="field"
             onPrimary={() => store.openBoard("queue")}
           />
         </If>

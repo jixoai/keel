@@ -389,6 +389,9 @@ export const column = {
   id: 60,
   /** 64px — the same column on a pointer layout. */
   idWide: 64,
+  /** 96px — the board queue id/state column: the longest localized state
+   * badge ("Needs reply") must not overlap the title. */
+  boardId: 96,
   /** 92px — a phone's trailing time column. */
   time: 92,
   /** 96px — a metric's floor (a flag row, a sync counter). */

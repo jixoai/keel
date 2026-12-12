@@ -6,6 +6,7 @@
 // and write goes through `data/board.ts`; the route is the only navigation
 // state (the filters live in its search).
 import { effect, keymap, Text, View } from "nsh";
+import { t } from "nsh/i18n";
 import {
   Badge,
   Button,
@@ -45,7 +46,6 @@ import {
   BOOK_PAPER_MAX_WIDTH_PX,
   PageEmpty,
   PageError,
-  PagePermission,
   PageUnavailable,
   SheetHead,
   StateNote,
@@ -56,6 +56,7 @@ import {
   touchStyle,
 } from "../books/common";
 import { Icon } from "../../ui/icons";
+import { BoardPermission } from "./permission";
 import { BoardQueue, applyBoardQuery } from "./queue";
 import { BoardTaskPage, TaskDialogs, bindTaskKeys } from "./task";
 import { BoardSyncStatus } from "./sync";
@@ -134,15 +135,16 @@ function ChannelSwitcher() {
   return (
     <View testID="board-channel-switcher" style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm }}>
       <Icon name="layers" size={iconSize.md} tint={color.mutedForeground} />
-      <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>当前频道</Text>
+      <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.channel.current")}</Text>
       <View style={{ minWidth: isMobile() ? "100%" : column.node, flexGrow: 1, maxWidth: isMobile() ? "100%" : column.nodemax }}>
         <Select
           testID="board-channel-select"
           items={items()}
           value={active()}
-          placeholder="全部频道"
+          placeholder={t("board.channel.all")}
+          size="field"
           height={fieldHeightProp()}
-          accessibilityLabel="切换当前频道"
+          accessibilityLabel={t("board.channel.switchA11y")}
           onChange={(value) => applyBoardQuery({ channel: value ?? "" })}
         />
       </View>
@@ -150,10 +152,10 @@ function ChannelSwitcher() {
         <Button
           testID="board-channel-manage"
           variant="outline"
-          size="sm"
+          size="field"
           icon={boardStore.canManageChannels() ? "settings" : "plus"}
-          label={boardStore.canManageChannels() ? "管理频道" : "创建频道"}
-          accessibilityLabel={boardStore.canManageChannels() ? "管理频道" : "创建频道"}
+          label={boardStore.canManageChannels() ? t("board.channel.manage") : t("board.channel.create")}
+          accessibilityLabel={boardStore.canManageChannels() ? t("board.channel.manage") : t("board.channel.create")}
           onPress={() => {
             if (boardStore.canManageChannels()) {
               // The route-entry preload already has the list; opening the
@@ -178,14 +180,14 @@ function LiveBadge() {
   const status = () => boardStore.liveStatus();
   const label = () =>
     status() === "live"
-      ? "实时"
+      ? t("board.live.live")
       : status() === "connecting"
-        ? "连接中"
+        ? t("board.live.connecting")
         : status() === "reconnecting"
-          ? "重连中"
+          ? t("board.live.reconnecting")
           : status() === "offline"
-            ? "已断开"
-            : "未连接";
+            ? t("board.live.offline")
+            : t("board.live.disconnected");
   const variant = () =>
     status() === "live" ? "success" : status() === "offline" ? "destructive" : status() === "reconnecting" ? "warning" : "info";
   const icon = () => (status() === "offline" ? "wifi-off" : status() === "live" ? "wifi" : "refresh");
@@ -197,12 +199,12 @@ function LastEventText() {
   return (
     <Text testID="board-last-event" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
       {at()
-        ? `最后更新 ${boardClock(at())}`
+        ? t("board.live.lastUpdate", { time: boardClock(at()) })
         : boardStore.liveStatus() === "live"
-          ? "等待事件"
+          ? t("board.live.waitingEvent")
           : boardStore.liveStatus() === "connecting"
-            ? "正在连接实时更新"
-            : "显示的是断开前加载的数据"}
+            ? t("board.live.connectingUpdates")
+            : t("board.live.staleData")}
     </Text>
   );
 }
@@ -215,8 +217,8 @@ function BoardConnectionNotice() {
   const down = () => status() === "offline" || status() === "reconnecting";
   const copy = () =>
     status() === "offline"
-      ? "实时连接已断开。当前页面停在断开前的数据；请检查网络或登录状态后重连。"
-      : "实时连接已断开，正在重连；当前页面暂时停在断开前的数据。";
+      ? t("board.connection.offline")
+      : t("board.connection.reconnecting");
   return (
     <If when={down()}>
       <View style={{ paddingBottom: space.sm }}>
@@ -230,10 +232,10 @@ function BoardConnectionNotice() {
             <Button
               testID="board-reconnect"
               variant="outline"
-              size="sm"
+              size="field"
               icon="refresh"
-              label="重连"
-              accessibilityLabel="重连实时更新"
+              label={t("board.connection.reconnect")}
+              accessibilityLabel={t("board.connection.reconnectA11y")}
               onPress={() => boardStore.reconnect()}
               style={touchStyle()}
             />
@@ -247,7 +249,7 @@ function BoardConnectionNotice() {
 function IdentityBadge() {
   return (
     <If when={!boardStore.meLoaded() && boardStore.meFailure() !== null}>
-      <Badge testID="board-identity-unknown" variant="warning" icon="alert" label="身份未知" />
+      <Badge testID="board-identity-unknown" variant="warning" icon="alert" label={t("board.identity.unknown")} />
     </If>
   );
 }
@@ -261,7 +263,7 @@ function MovesContractBadge() {
   };
   return (
     <If when={missing()}>
-      <Badge testID="board-moves-missing" variant="warning" icon="alert" label="动作未开放（缺 moves）" />
+      <Badge testID="board-moves-missing" variant="warning" icon="alert" label={t("board.moves.missing")} />
     </If>
   );
 }
@@ -284,7 +286,7 @@ function HealthBadge() {
         testID="board-health"
         variant="destructive"
         icon="alert"
-        label={`故障 ${total()}`}
+        label={t("board.health.failures", { count: total() })}
         onPress={() => store.openBoard("sync")}
       />
     </If>
@@ -296,21 +298,21 @@ function ViewTabs(props: { view: string; manage: boolean }) {
     <Button
       testID={`board-view-${id}`}
       variant={props.view === id ? "default" : "ghost"}
-      size="sm"
+      size="field"
       icon={icon}
       label={label}
       selected={props.view === id}
-      accessibilityLabel={`${label}${props.view === id ? "，当前" : ""}`}
+      accessibilityLabel={`${label}${props.view === id ? t("board.view.currentSuffix") : ""}`}
       onPress={() => store.openBoard(id, null, id === "queue" ? boardSearchOf(boardStore.query()) : "")}
-      style={touchStyle()}
+      style={[{ height: rowHeight.line }, touchStyle()]}
     />
   );
   return (
     <View testID="board-view-tabs" style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs }}>
-      {tab("queue", "队列", "inbox")}
+      {tab("queue", t("board.view.queue"), "inbox")}
       <If when={props.manage}>
-        {tab("sync", "同步", "refresh")}
-        {tab("automation", "自动化", "clock")}
+        {tab("sync", t("board.view.sync"), "refresh")}
+        {tab("automation", t("board.view.automation"), "clock")}
       </If>
     </View>
   );
@@ -380,11 +382,11 @@ function BoardHeader(props: {
             <Button
               testID="board-refresh"
               variant="ghost"
-              size="sm"
+              size="field"
               icon="refresh"
-              label="刷新"
+              label={t("board.action.refresh")}
               loading={props.refreshing}
-              accessibilityLabel="刷新任务面"
+              accessibilityLabel={t("board.action.refreshA11y")}
               onPress={props.onRefresh}
               style={touchStyle()}
             />
@@ -392,10 +394,10 @@ function BoardHeader(props: {
           <If when={props.view === "queue" && !props.taskId && canWrite()}>
             <Button
               testID="board-new-task"
-              size="sm"
+              size="field"
               icon="plus"
-              label="新建任务"
-              accessibilityLabel="新建任务"
+              label={t("board.action.newTask")}
+              accessibilityLabel={t("board.action.newTask")}
               onPress={startNewTask}
               style={touchStyle()}
             />
@@ -403,10 +405,10 @@ function BoardHeader(props: {
           <Button
             testID="board-shortcuts"
             variant="ghost"
-            size="sm"
+            size="default"
             icon="keyboard"
-            label={isMobile() ? undefined : "快捷键"}
-            accessibilityLabel="查看快捷键"
+            label={isMobile() ? undefined : t("board.action.shortcuts")}
+            accessibilityLabel={t("board.action.shortcutsA11y")}
             onPress={() => openDialog("shortcuts")}
             style={touchStyle()}
           />
@@ -416,7 +418,7 @@ function BoardHeader(props: {
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm }}>
         <ViewTabs view={props.view} manage={canManage()} />
         <If when={props.view === "queue" && filtered() > 0}>
-          <Badge variant="outline" label={`${filtered()} 个筛选`} />
+          <Badge variant="outline" label={t("board.filter.count", { count: filtered() })} />
         </If>
       </View>
       <ChannelSwitcher />
@@ -448,21 +450,23 @@ export function GonePage() {
     <View testID="board-gone" style={{ flex: 1, minHeight: 0, alignItems: "center", justifyContent: "center", padding: space.xl }}>
       <PageUnavailable
         icon="x"
-        title="这个地址已经下线"
-        description="旧超级助理看板已删除，任务在「任务队列」。旧工单 id 与任务 id 不是同一套编号，因此这里不做重定向。"
+        title={t("board.gone.title")}
+        description={t("board.gone.description")}
       >
         <View style={{ flexDirection: "row", gap: space.sm, paddingTop: space.md }}>
           <Button
             testID="board-gone-queue"
-            label="打开任务队列"
-            accessibilityLabel="打开任务队列"
+            size="field"
+            label={t("board.gone.openQueue")}
+            accessibilityLabel={t("board.gone.openQueue")}
             onPress={() => store.openBoard("queue")}
             style={touchStyle()}
           />
           <Button
             variant="outline"
-            label="返回工作区"
-            accessibilityLabel="返回工作区"
+            size="field"
+            label={t("board.gone.back")}
+            accessibilityLabel={t("board.gone.back")}
             onPress={() => store.openChapter("workspace")}
             style={touchStyle()}
           />
@@ -486,7 +490,7 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
       .filter((entry) => entry.task && entry.message)
       .slice(0, 40);
   const labelError = () =>
-    newTaskLabelKey().trim().startsWith("board.") ? "系统标签由任务状态维护，不能手动设置。" : "";
+    newTaskLabelKey().trim().startsWith("board.") ? t("board.newTask.labelError") : "";
   const valid = () =>
     // The board requires a channel for a new thread. A stale hidden value
     // that no longer appears in the select must not pass (residual P2).
@@ -518,19 +522,20 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
       testID="board-new-task-sheet"
       open={newTaskOpen()}
       side={isMobile() ? "bottom" : "right"}
-      title="新建任务"
-      description="任务是一个线程根；频道决定谁能看到它。"
+      title={t("board.newTask.title")}
+      description={t("board.newTask.description")}
       onOpenChange={(event) => !event.open && newTaskOpen.set(false)}
       onClose={() => newTaskOpen.set(false)}
       footer={
         <>
-          <Button variant="ghost" label="取消" accessibilityLabel="取消新建任务" onPress={() => newTaskOpen.set(false)} style={touchStyle()} />
+          <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.newTask.cancelA11y")} onPress={() => newTaskOpen.set(false)} style={touchStyle()} />
           <Button
             testID="board-new-task-submit"
-            label={boardStore.actionInFlight() ? "创建中…" : "创建任务"}
+            size="field"
+            label={boardStore.actionInFlight() ? t("board.newTask.creating") : t("board.newTask.create")}
             loading={boardStore.actionInFlight()?.move === "create"}
             disabled={!valid()}
-            accessibilityLabel="创建任务"
+            accessibilityLabel={t("board.newTask.create")}
             onPress={submit}
             style={touchStyle()}
           />
@@ -540,44 +545,49 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
       <ScrollArea style={{ flex: 1, minHeight: 0 }}>
         <View style={{ flexDirection: "column", gap: space.md, paddingBottom: space.md }}>
           <View style={{ flexDirection: "column", gap: space.xs }}>
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>频道</Text>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.task.fact.channel")}</Text>
             <Select
               testID="board-new-task-channel"
               items={channels().map((channel) => ({ value: channel.path, title: boardStore.channelLabel(channel.path) }))}
               value={newTaskChannel()}
-              placeholder="选择频道"
+              placeholder={t("board.newTask.channelPlaceholder")}
+              size="field"
               height={fieldHeightProp()}
-              accessibilityLabel="任务频道"
+              accessibilityLabel={t("board.newTask.channelA11y")}
               onChange={(value) => newTaskChannel.set(value ?? "")}
             />
           </View>
           <View style={{ flexDirection: "column", gap: space.xs }}>
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>任务说明</Text>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.newTask.textA11y")}</Text>
             <Textarea
               testID="board-new-task-text"
               value={newTaskText()}
-              placeholder="一句话说清要做什么、做到什么程度算完成。"
+              placeholder={t("board.newTask.textPlaceholder")}
               rows={4}
               maxLength={10000}
-              accessibilityLabel="任务说明"
+              accessibilityLabel={t("board.newTask.textA11y")}
               onChange={(value) => newTaskText.set(value)}
             />
           </View>
           <View style={{ flexDirection: "row", gap: space.sm }}>
             <Input
               testID="board-new-task-label-key"
+              size="field"
+              height={fieldHeightProp()}
               value={newTaskLabelKey()}
-              placeholder="标签 key（可选）"
+              placeholder={t("board.newTask.labelKeyPlaceholder")}
               invalid={!!labelError()}
-              accessibilityLabel="标签 key"
+              accessibilityLabel={t("board.newTask.labelKeyA11y")}
               onChange={(value) => newTaskLabelKey.set(value)}
               style={{ flex: 1 }}
             />
             <Input
               testID="board-new-task-label-value"
+              size="field"
+              height={fieldHeightProp()}
               value={newTaskLabelValue()}
-              placeholder="值"
-              accessibilityLabel="标签值"
+              placeholder={t("board.newTask.labelValuePlaceholder")}
+              accessibilityLabel={t("board.newTask.labelValueA11y")}
               onChange={(value) => newTaskLabelValue.set(value)}
               style={{ flex: 1 }}
             />
@@ -588,25 +598,26 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
             </Text>
           </If>
           <View style={{ flexDirection: "column", gap: space.xs }}>
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>指派（可选）</Text>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.newTask.assignA11y")}</Text>
             <Select
               testID="board-new-task-for"
               items={[
-                { value: "", title: "池中（任何有编辑权限的人）" },
+                { value: "", title: t("board.newTask.forPool") },
                 ...boardStore.actors().map((actor) => ({ value: actor.id, title: actor.name || actor.handle || actor.id })),
               ]}
               value={newTaskFor() ?? ""}
-              placeholder="池中"
+              placeholder={t("board.newTask.pool")}
+              size="field"
               height={fieldHeightProp()}
-              accessibilityLabel="指派给"
+              accessibilityLabel={t("board.newTask.assignA11y")}
               onChange={(value) => newTaskFor.set(value ? value : null)}
             />
           </View>
           <Checkbox
             testID="board-new-task-claim"
             checked={newTaskClaim()}
-            label="创建后立即认领"
-            accessibilityLabel="创建后立即认领"
+            label={t("board.newTask.claimNow")}
+            accessibilityLabel={t("board.newTask.claimNow")}
             onChange={(checked) => newTaskClaim.set(checked)}
             style={{ minHeight: box.row }}
           />
@@ -624,7 +635,7 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
             </View>
           </If>
           <View style={{ flexDirection: "column", gap: space.xs }}>
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>前置依赖（可选，最多 20）</Text>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.task.section.needs")} (20)</Text>
             <ScrollArea maxHeight={column.wide} style={{ borderWidth: 1, borderColor: color.border, borderRadius: radius.md , ...corners()}}>
               <View style={{ flexDirection: "column", padding: space.sm, gap: space.xxs }}>
                 <Each of={candidates().slice(0, 50)} key={(entry) => entry.id}>
@@ -634,7 +645,7 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
                       checked={newTaskNeeds().includes(entry().id)}
                       disabled={!newTaskNeeds().includes(entry().id) && newTaskNeeds().length >= 20}
                       label={`#${entry().id} ${(entry().message?.text.split("\n")[0] ?? "").slice(0, 40)}`}
-                      accessibilityLabel={`前置任务 #${entry().id}`}
+                      accessibilityLabel={t("board.newTask.needA11y", { id: entry().id })}
                       onChange={(checked) =>
                         newTaskNeeds.update((list) =>
                           checked ? [...list.filter((value) => value !== entry().id), entry().id] : list.filter((value) => value !== entry().id),
@@ -649,17 +660,18 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
           </View>
           <If when={newTaskClaim()}>
             <View style={{ flexDirection: "column", gap: space.xs }}>
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>认领租约</Text>
+              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.newTask.lease")}</Text>
               <Select
                 testID="board-new-task-lease"
                 items={[
-                  { value: "30", title: "30 秒" },
-                  { value: "900", title: "15 分钟" },
-                  { value: "3600", title: "60 分钟" },
+                  { value: "30", title: t("board.newTask.lease30") },
+                  { value: "900", title: t("board.newTask.lease15m") },
+                  { value: "3600", title: t("board.newTask.lease60m") },
                 ]}
                 value={String(newTaskLease())}
+                size="field"
                 height={fieldHeightProp()}
-                accessibilityLabel="认领租约"
+                accessibilityLabel={t("board.newTask.lease")}
                 onChange={(value) => newTaskLease.set(Number(value ?? "900"))}
               />
             </View>
@@ -669,7 +681,7 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
               testID="board-new-task-error"
               tone="danger"
               icon="alert"
-              text={boardStore.actionError()?.failure.message ?? "创建失败"}
+              text={boardStore.actionError()?.failure.message ?? t("board.newTask.createFailed")}
             />
           </If>
         </View>
@@ -715,25 +727,27 @@ function ChannelSheet() {
       testID="board-new-channel-sheet"
       open={newChannelOpen()}
       side={isMobile() ? "bottom" : "right"}
-      title="创建频道"
-      description="任务按频道隔离；你是这个频道的所有者，可以再邀请其他人加入。"
+      title={t("board.channel.create")}
+      description={t("board.channel.createDescription")}
       onOpenChange={(event) => !event.open && newChannelOpen.set(false)}
       onClose={() => newChannelOpen.set(false)}
       footer={
         <>
           <Button
             variant="ghost"
-            label="取消"
-            accessibilityLabel="取消创建频道"
+            size="field"
+            label={t("common.cancel")}
+            accessibilityLabel={t("board.channel.cancelCreateA11y")}
             onPress={() => newChannelOpen.set(false)}
             style={touchStyle()}
           />
           <Button
             testID="board-new-channel-submit"
-            label={boardStore.actionInFlight()?.taskId === "channel" ? "创建中…" : "创建频道"}
+            size="field"
+            label={boardStore.actionInFlight()?.taskId === "channel" ? t("board.channel.creating") : t("board.channel.create")}
             loading={boardStore.actionInFlight()?.taskId === "channel"}
             disabled={!canSubmit()}
-            accessibilityLabel="创建频道"
+            accessibilityLabel={t("board.channel.create")}
             onPress={submit}
             style={touchStyle()}
           />
@@ -741,16 +755,18 @@ function ChannelSheet() {
       }
     >
       <View style={{ flexDirection: "column", gap: space.md }}>
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>频道路径</Text>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.channel.pathA11y")}</Text>
         <Input
           testID="board-new-channel-path"
+          size="field"
+          height={fieldHeightProp()}
           value={newChannelPath()}
-          placeholder="例如 team/tasks"
-          accessibilityLabel="频道路径"
+          placeholder={t("board.channel.pathPlaceholder")}
+          accessibilityLabel={t("board.channel.pathA11y")}
           onChange={(value) => newChannelPath.set(value)}
         />
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          用 / 分层；子频道先从父频道继承权限。创建后直接进入新建任务。
+          {t("board.channel.pathHint")}
         </Text>
         <If when={!!error()}>
           <Text testID="board-new-channel-error" style={{ fontSize: typeScale.sm, color: color.destructive }}>
@@ -770,8 +786,8 @@ function ChannelManageSkeleton() {
       <Each of={[0, 1, 2]} key={(index) => index}>
         {(index) => (
           <View style={{ flexDirection: "column", gap: space.xs, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.border }}>
-            <Skeleton width="38%" height={14} accessibilityLabel="加载中" />
-            <Skeleton width="62%" height={10} accessibilityLabel="加载中" />
+            <Skeleton width="38%" height={14} accessibilityLabel={t("board.common.loading")} />
+            <Skeleton width="62%" height={10} accessibilityLabel={t("board.common.loading")} />
           </View>
         )}
       </Each>
@@ -790,29 +806,29 @@ function ChannelManageRow(props: { channel: ReturnType<typeof boardStore.channel
     >
       <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm }}>
         <Text style={{ fontFamily: font.mono, fontSize: typeScale.base, color: color.foreground }}>{props.channel.path}</Text>
-        <Badge variant={active() ? "info" : "outline"} label={active() ? "当前" : "可切换"} />
+        <Badge variant={active() ? "info" : "outline"} label={active() ? t("board.channelManage.current") : t("board.channelManage.switchable")} />
         <If when={props.channel.archived}>
-          <Badge variant="warning" icon="layers" label="已归档" />
+          <Badge variant="warning" icon="layers" label={t("board.channelManage.archived")} />
         </If>
         <Badge
           testID={`board-channel-owner-count-${props.channel.path}`}
           variant="secondary"
-          label={`${props.channel.owners.length} 位有效所有者${inherited() > 0 ? ` · ${inherited()} 位继承` : ""}`}
+          label={`${t("board.channelManage.owners", { count: props.channel.owners.length })}${inherited() > 0 ? t("board.channelManage.ownersInherited", { count: inherited() }) : ""}`}
         />
       </View>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-        {props.channel.displayName?.trim() ? `显示名：${props.channel.displayName}` : "未设置显示名"}
-        {` · ${props.channel.messages} 条消息 · ${props.channel.threads} 个线程`}
+        {props.channel.displayName?.trim() ? t("board.channelManage.displayName", { name: props.channel.displayName }) : t("board.channelManage.displayNameUnset")}
+        {t("board.channelManage.stats", { messages: props.channel.messages, threads: props.channel.threads })}
       </Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
         <Button
           testID={`board-channel-switch-${props.channel.path}`}
           variant={active() ? "default" : "outline"}
-          size="sm"
+          size="default"
           icon="check"
-          label={active() ? "使用中" : "切换"}
+          label={active() ? t("board.channelManage.inUse") : t("board.channelManage.switch")}
           disabled={active()}
-          accessibilityLabel={`切换到频道 ${props.channel.path}`}
+          accessibilityLabel={t("board.channelManage.switchA11y", { path: props.channel.path })}
           onPress={() => {
             // Close the sheet first and let its close remove the sheet's
             // history entry; writing the address in the same turn made NSH's
@@ -826,10 +842,10 @@ function ChannelManageRow(props: { channel: ReturnType<typeof boardStore.channel
         <Button
           testID={`board-channel-rename-${props.channel.path}`}
           variant="ghost"
-          size="sm"
+          size="default"
           icon="message"
-          label="改名"
-          accessibilityLabel={`修改频道 ${props.channel.path} 的显示名`}
+          label={t("board.channelManage.rename")}
+          accessibilityLabel={t("board.channelManage.renameA11y", { path: props.channel.path })}
           onPress={() => {
             channelRenamePath.set(props.channel.path);
             channelRenameDraft.set(props.channel.displayName ?? "");
@@ -839,21 +855,21 @@ function ChannelManageRow(props: { channel: ReturnType<typeof boardStore.channel
         <Button
           testID={`board-channel-archive-${props.channel.path}`}
           variant="ghost"
-          size="sm"
+          size="default"
           icon="layers"
-          label={props.channel.archived ? "恢复" : "归档"}
+          label={props.channel.archived ? t("board.channelManage.restore") : t("board.channelManage.archive")}
           loading={busy()}
-          accessibilityLabel={props.channel.archived ? `恢复频道 ${props.channel.path}` : `归档频道 ${props.channel.path}`}
+          accessibilityLabel={props.channel.archived ? t("board.channelManage.restoreA11y", { path: props.channel.path }) : t("board.channelManage.archiveA11y", { path: props.channel.path })}
           onPress={() => void boardStore.updateChannel({ path: props.channel.path, archived: !props.channel.archived })}
           style={touchStyle()}
         />
         <Button
           testID={`board-channel-owners-${props.channel.path}`}
           variant="ghost"
-          size="sm"
+          size="default"
           icon="users"
-          label="所有者"
-          accessibilityLabel={`管理频道 ${props.channel.path} 的所有者`}
+          label={t("board.channelManage.ownersButton")}
+          accessibilityLabel={t("board.channelManage.ownersA11y", { path: props.channel.path })}
           onPress={() => {
             channelOwnersPath.set(props.channel.path);
             channelOwnerDraft.set("");
@@ -874,8 +890,8 @@ function ChannelManageSheet() {
       testID="board-channel-manage-sheet"
       open={channelManageOpen()}
       side={isMobile() ? "bottom" : "right"}
-      title="频道管理"
-      description="频道路径由任务流创建且不可改名；这里维护显示名、归档状态与所有者。"
+      title={t("board.channelManage.title")}
+      description={t("board.channelManage.description")}
       onOpenChange={(event) => !event.open && channelManageOpen.set(false)}
       onClose={() => {
         channelManageOpen.set(false);
@@ -893,9 +909,10 @@ function ChannelManageSheet() {
             <Button
               testID="board-channel-manage-create"
               variant="outline"
+              size="field"
               icon="plus"
-              label="创建频道"
-              accessibilityLabel="创建频道"
+              label={t("board.channel.create")}
+              accessibilityLabel={t("board.channel.create")}
               onPress={() => {
                 channelManageOpen.set(false);
                 newChannelPath.set("");
@@ -904,14 +921,14 @@ function ChannelManageSheet() {
               style={touchStyle()}
             />
           </If>
-          <Button label="关闭" accessibilityLabel="关闭频道管理" onPress={() => channelManageOpen.set(false)} style={touchStyle()} />
+          <Button size="field" label={t("common.close")} accessibilityLabel={t("board.channelManage.closeA11y")} onPress={() => channelManageOpen.set(false)} style={touchStyle()} />
         </>
       }
     >
       <ScrollArea style={{ flex: 1, minHeight: 0 }}>
         <If when={phase() === "permission"}>
           <View testID="board-channel-manage-permission" style={{ paddingVertical: space["2xl"] }}>
-            <PagePermission capability="管理任务面" capabilityKey="board.manage" />
+            <BoardPermission capability={t("board.permission.manageBoard")} capabilityKey="board.manage" />
           </View>
         </If>
         <If when={phase() === "loading" && rows().length === 0}>
@@ -920,9 +937,13 @@ function ChannelManageSheet() {
         <If when={phase() === "error" && rows().length === 0}>
           <PageError
             testID="board-channel-manage-error"
-            title={boardFailureCopy(error() ?? { kind: "network", message: "读取失败。" }).title}
-            message={boardFailureCopy(error() ?? { kind: "network", message: "读取失败。" }).description}
+            title={boardFailureCopy(error() ?? { kind: "network", message: t("board.failure.message.readFailed") }).title}
+            message={boardFailureCopy(error() ?? { kind: "network", message: t("board.failure.message.readFailed") }).description}
             requestId={error()?.requestId}
+            requestLabel={t("board.common.requestIdLabel")}
+            retryLabel={t("board.common.retry")}
+            retryA11y={t("board.channelManage.retryA11y")}
+            buttonSize="field"
             onRetry={() => void boardStore.loadChannelAdmin()}
           />
         </If>
@@ -930,9 +951,10 @@ function ChannelManageSheet() {
           <PageEmpty
             testID="board-channel-manage-empty"
             icon="inbox"
-            title="还没有频道"
-            description="创建第一个频道后，任务、任务队列和自动化都以它为边界。"
-            primaryLabel="创建频道"
+            title={t("board.channelManage.emptyTitle")}
+            description={t("board.channelManage.emptyDescription")}
+            primaryLabel={t("board.channel.create")}
+            buttonSize="field"
             onPrimary={() => {
               channelManageOpen.set(false);
               newChannelPath.set("");
@@ -942,7 +964,7 @@ function ChannelManageSheet() {
         </If>
         <If when={rows().length > 0}>
           <If when={error() !== null && phase() === "ready"}>
-            <StateNote testID="board-channel-manage-stale" tone="warning" icon="alert" text={error()?.message ?? "上次操作没有生效。"} />
+            <StateNote testID="board-channel-manage-stale" tone="warning" icon="alert" text={error()?.message ?? t("board.channelManage.stale")} />
           </If>
           <View style={{ flexDirection: "column" }}>
             <Each of={rows()} key={(channel) => channel.path}>
@@ -963,17 +985,18 @@ function ChannelRenameSheet() {
       testID="board-channel-rename-sheet"
       open={path() !== null}
       side={isMobile() ? "bottom" : "right"}
-      title="修改显示名"
-      description="只改显示名；频道路径保持不变，任务与权限不会移动。"
+      title={t("board.channelRename.title")}
+      description={t("board.channelRename.description")}
       onOpenChange={(event) => !event.open && channelRenamePath.set(null)}
       onClose={() => channelRenamePath.set(null)}
       footer={
         <>
-          <Button variant="ghost" label="取消" accessibilityLabel="取消改名" onPress={() => channelRenamePath.set(null)} style={touchStyle()} />
+          <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.channelRename.cancelA11y")} onPress={() => channelRenamePath.set(null)} style={touchStyle()} />
           <Button
             testID="board-channel-rename-submit"
-            label="保存"
-            accessibilityLabel="保存频道显示名"
+            size="field"
+            label={t("board.channelRename.save")}
+            accessibilityLabel={t("board.channelRename.saveA11y")}
             disabled={!valid()}
             loading={!!path() && boardStore.channelAdminBusy()[`${path()}:update`] === true}
             onPress={() => {
@@ -992,10 +1015,12 @@ function ChannelRenameSheet() {
         <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>{path()}</Text>
         <Input
           testID="board-channel-rename-input"
+          size="field"
+          height={fieldHeightProp()}
           value={channelRenameDraft()}
-          placeholder="例如 客房运营"
+          placeholder={t("board.channelRename.placeholder")}
           maxLength={200}
-          accessibilityLabel="频道显示名"
+          accessibilityLabel={t("board.channelRename.a11y")}
           onChange={(value) => channelRenameDraft.set(value)}
         />
         <If when={boardStore.channelAdminError() !== null}>
@@ -1003,7 +1028,7 @@ function ChannelRenameSheet() {
             testID="board-channel-rename-error"
             tone="danger"
             icon="alert"
-            text={boardStore.channelAdminError()?.message ?? "改名没有生效。"}
+            text={boardStore.channelAdminError()?.message ?? t("board.channelRename.error")}
           />
         </If>
       </View>
@@ -1029,8 +1054,8 @@ function ChannelOwnersSheet() {
     displayName?: string;
   }) => {
     const name = owner.displayName || owner.username || owner.accountId || owner.subjectId;
-    if (owner.subjectType === "group") return `群组 ${name}（系统授权）`;
-    if (owner.subjectType === "team_bot") return `Team Bot ${name}（共享授权）`;
+    if (owner.subjectType === "group") return t("board.channelOwners.groupLabel", { name });
+    if (owner.subjectType === "team_bot") return t("board.channelOwners.teamBotLabel", { name });
     return name;
   };
   const candidates = () => {
@@ -1051,11 +1076,11 @@ function ChannelOwnersSheet() {
       testID="board-channel-owners-sheet"
       open={path() !== null}
       side={isMobile() ? "bottom" : "right"}
-      title={`所有者 · ${path() ?? ""}`}
-      description="所有者可以管理频道与任意任务；父频道所有者自动继承；群组/Team Bot 是系统授权，只读；已停用账号不计入有效所有者；至少保留一位所有者。"
+      title={t("board.channelOwners.title", { path: path() ?? "" })}
+      description={t("board.channelOwners.description")}
       onOpenChange={(event) => !event.open && channelOwnersPath.set(null)}
       onClose={() => channelOwnersPath.set(null)}
-      footer={<Button label="关闭" accessibilityLabel="关闭所有者管理" onPress={() => channelOwnersPath.set(null)} style={touchStyle()} />}
+      footer={<Button size="field" label={t("common.close")} accessibilityLabel={t("board.channelOwners.closeA11y")} onPress={() => channelOwnersPath.set(null)} style={touchStyle()} />}
     >
       <View style={{ flexDirection: "column", gap: space.md }}>
         <Each of={channel()?.owners ?? []} key={(owner) => `${owner.subjectType}:${owner.subjectId}`}>
@@ -1068,7 +1093,7 @@ function ChannelOwnersSheet() {
                     testID={`board-channel-owner-inherited-${owner().subjectId}`}
                     variant="outline"
                     icon="users"
-                    label={`继承自 ${owner().inheritedFrom}`}
+                    label={t("board.channelOwners.inheritedFrom", { path: owner().inheritedFrom ?? "" })}
                   />
                 </If>
               </View>
@@ -1076,14 +1101,14 @@ function ChannelOwnersSheet() {
                 <Button
                   testID={`board-channel-owner-remove-${owner().subjectId}`}
                   variant="ghost"
-                  size="sm"
+                  size="default"
                   icon="trash"
-                  label="移除"
+                  label={t("board.channelOwners.remove")}
                   disabled={busy() || !owner().canRemove}
                   accessibilityLabel={
                     owner().inheritedFrom
-                      ? `继承自 ${owner().inheritedFrom}，请在该父频道移除`
-                      : `移除所有者 ${owner().accountId || owner().subjectId}`
+                      ? t("board.channelOwners.inheritedReadOnly", { path: owner().inheritedFrom ?? "" })
+                      : t("board.channelOwners.removeA11y", { id: owner().accountId || owner().subjectId })
                   }
                   onPress={() => void boardStore.updateChannelOwner(path()!, owner().accountId!, "remove")}
                   style={touchStyle()}
@@ -1093,38 +1118,41 @@ function ChannelOwnersSheet() {
           )}
         </Each>
         <View style={{ flexDirection: "column", gap: space.xs }}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>添加所有者</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.channelOwners.add")}</Text>
           <If
             when={candidates().length > 0}
             else={
               <Input
                 testID="board-channel-owner-input"
+                size="field"
+                height={fieldHeightProp()}
                 value={channelOwnerDraft()}
-                placeholder="账号 ID（UUID）"
-                accessibilityLabel="输入要添加的频道所有者账号 ID"
+                placeholder={t("board.channelOwners.accountIdPlaceholder")}
+                accessibilityLabel={t("board.channelOwners.accountIdA11y")}
                 onChange={(value) => channelOwnerDraft.set(value)}
               />
             }
           >
             <Select
               testID="board-channel-owner-select"
-              items={[{ value: "", title: "选择账号" }, ...candidates().map((entry) => ({ value: entry.id, title: entry.label }))]}
+              items={[{ value: "", title: t("board.channelOwners.selectAccount") }, ...candidates().map((entry) => ({ value: entry.id, title: entry.label }))]}
               value={channelOwnerDraft()}
-              placeholder="选择账号"
+              placeholder={t("board.channelOwners.selectAccount")}
+              size="field"
               height={fieldHeightProp()}
-              accessibilityLabel="选择要添加的频道所有者"
+              accessibilityLabel={t("board.channelOwners.selectAccountA11y")}
               onChange={(value) => channelOwnerDraft.set(value ?? "")}
             />
           </If>
           <Button
             testID="board-channel-owner-add"
             variant="outline"
-            size="sm"
+            size="default"
             icon="user-plus"
-            label={busy() ? "处理中…" : "添加"}
+            label={busy() ? t("board.channelOwners.processing") : t("board.channelOwners.addButton")}
             loading={busy()}
             disabled={!channelOwnerDraft() || busy()}
-            accessibilityLabel="添加频道所有者"
+            accessibilityLabel={t("board.channelOwners.addA11y")}
             onPress={() => {
               const target = path();
               if (!target || !channelOwnerDraft()) return;
@@ -1140,7 +1168,7 @@ function ChannelOwnersSheet() {
             testID="board-channel-owner-error"
             tone="danger"
             icon="alert"
-            text={boardStore.channelAdminError()?.message ?? "操作没有生效。"}
+            text={boardStore.channelAdminError()?.message ?? t("board.channelOwners.error")}
           />
         </If>
       </View>
@@ -1264,7 +1292,7 @@ function BoardPhaseGate() {
           }
         >
           <View style={{ flex: 1, minHeight: 0, alignItems: "center", justifyContent: "center", padding: space.xl }}>
-            <PagePermission capability="查看任务面" capabilityKey="board.read" testID="board-permission" />
+            <BoardPermission capability={t("board.permission.viewBoard")} capabilityKey="board.read" testID="board-permission" />
           </View>
         </If>
       }
@@ -1284,23 +1312,23 @@ function BoardContent() {
   const refreshing = () =>
     boardStore.syncPhase() === "loading" || boardStore.automationPhase() === "loading";
   const title = () =>
-    view() === "sync" ? "同步" : view() === "automation" ? "自动化" : taskId() ? `任务 #${taskId()}` : "任务队列";
+    view() === "sync" ? t("board.title.sync") : view() === "automation" ? t("board.title.automation") : taskId() ? t("board.title.task", { id: taskId() ?? "" }) : t("board.title.queue");
   const purpose = () =>
     view() === "sync"
-      ? "外部平台的线程与任务双向镜像。这里只看健康与故障处置；凭据与路由由部署配置管理。"
+      ? t("board.purpose.sync")
       : view() === "automation"
-        ? "监视器按事件触发已声明的动作；定时任务按计划发消息。失败不阻塞任务主路径。"
+        ? t("board.purpose.automation")
         : taskId()
-          ? "任务卡与线程：动作在卡里，工作日志在线程里。"
-          : "最早优先的队列：谁可以接、谁在干、卡在哪里。实时更新，不需要刷新页面。";
+          ? t("board.purpose.task")
+          : t("board.purpose.queue");
   const kicker = () =>
     view() === "sync"
-      ? "02 / 任务 · 同步"
+      ? t("board.kicker.sync")
       : view() === "automation"
-        ? "02 / 任务 · 自动化"
+        ? t("board.kicker.automation")
         : taskId()
-          ? "02 / 任务 · 任务"
-          : "02 / 任务 · 队列";
+          ? t("board.kicker.task")
+          : t("board.kicker.queue");
   return (
     <View testID="board-page" style={{ flex: 1, minHeight: 0, flexDirection: "column" }}>
       <View
@@ -1367,11 +1395,12 @@ function MigrationPage() {
     <View testID="board-migrate" style={{ flex: 1, minHeight: 0, alignItems: "center", justifyContent: "center", padding: space.xl }}>
       <PageEmpty
         icon="spark"
-        title="任务面已升级，还差一步"
-        description="旧 task.read 仍在、新 board.read 未生效。管理员启用 board 时会给默认角色加上 board.read；归档记录只读保留。"
-        primaryLabel="复制申请说明"
-        onPrimary={() => void copyText("我需要「查看任务面」（board.read）能力；请把我的账号加入有该能力的权限组。")}
-        secondaryLabel="返回工作区"
+        title={t("board.migration.title")}
+        description={t("board.migration.description")}
+        primaryLabel={t("board.migration.copy")}
+        buttonSize="field"
+        onPrimary={() => void copyText(t("board.migration.request"))}
+        secondaryLabel={t("board.migration.back")}
         onSecondary={() => store.openChapter("workspace")}
       />
     </View>
@@ -1383,16 +1412,17 @@ function NotFoundPage() {
     <View testID="board-not-found" style={{ flex: 1, minHeight: 0, alignItems: "center", justifyContent: "center", padding: space.xl }}>
       <PageUnavailable
         icon="lock"
-        title="任务面不存在，或你没有访问权限"
-        description="不区分不存在与无权限；它可能已被删除，或你的频道权限已变化。"
+        title={t("board.notFound.title")}
+        description={t("board.notFound.description")}
       >
         <View style={{ flexDirection: "row", gap: space.sm, paddingTop: space.md }}>
-          <Button label="返回工作区" accessibilityLabel="返回工作区" onPress={() => store.openChapter("workspace")} style={touchStyle()} />
+          <Button size="field" label={t("board.gone.back")} accessibilityLabel={t("board.gone.back")} onPress={() => store.openChapter("workspace")} style={touchStyle()} />
           <Button
             variant="outline"
-            label="复制说明"
-            accessibilityLabel="复制说明"
-            onPress={() => void copyText("我打不开任务面：需要确认这个租户是否已启用任务看板，以及我的账号是否有 board.read。")}
+            size="field"
+            label={t("board.notFound.copy")}
+            accessibilityLabel={t("board.notFound.copy")}
+            onPress={() => void copyText(t("board.notFound.request"))}
             style={touchStyle()}
           />
         </View>
@@ -1406,11 +1436,11 @@ function DisabledPage() {
     <View testID="board-disabled" style={{ flex: 1, minHeight: 0, alignItems: "center", justifyContent: "center", padding: space.xl }}>
       <PageUnavailable
         icon="layers"
-        title="任务看板未启用"
-        description="这个租户还没有开启任务看板。找租户管理员开启后再试；不是权限问题。"
+        title={t("board.disabled.title")}
+        description={t("board.disabled.description")}
       >
         <View style={{ flexDirection: "row", gap: space.sm, paddingTop: space.md }}>
-          <Button label="返回工作区" accessibilityLabel="返回工作区" onPress={() => store.openChapter("workspace")} style={touchStyle()} />
+          <Button size="field" label={t("board.gone.back")} accessibilityLabel={t("board.gone.back")} onPress={() => store.openChapter("workspace")} style={touchStyle()} />
         </View>
       </PageUnavailable>
     </View>

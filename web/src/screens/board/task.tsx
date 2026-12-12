@@ -7,6 +7,7 @@
 // claim token lives in the data layer's memory; a reload shows one truth —
 // 「认领凭据不在本标签页」— and waits for expiry or an owner action.
 import { effect, keymap, signal, Text, View, windowSize } from "nsh";
+import { t } from "nsh/i18n";
 import {
   AlertDialog,
   Badge,
@@ -42,7 +43,7 @@ import {
   box,
   overlay,} from "../../ui/kit";
 import {
-  BOARD_MOVE_LABEL,
+  boardMoveLabel,
   BOARD_KEY_MOVES,
   boardActorName,
   boardAgeText,
@@ -80,6 +81,7 @@ import {
   SectionLabel,
   StateNote,
   copyText,
+  fieldHeightProp,
   formatWhen,
   isMobile,
   touchStyle,
@@ -141,9 +143,9 @@ function LeaseBlock(props: { taskId: string; task: BoardTaskView }) {
   });
   const holderText = () => {
     const holder = facts().holder;
-    if (holder === "this-tab") return "本标签页持有";
-    if (holder === "another-tab") return "由你（另一个标签页）持有";
-    if (holder === "someone") return `${boardActorName(boardStore.cache(), props.task.claim?.actor)}持有`;
+    if (holder === "this-tab") return t("board.lease.heldByThisTab");
+    if (holder === "another-tab") return t("board.lease.heldByAnotherTab");
+    if (holder === "someone") return t("board.lease.heldBy", { name: boardActorName(boardStore.cache(), props.task.claim?.actor) });
     return "";
   };
   return (
@@ -158,7 +160,7 @@ function LeaseBlock(props: { taskId: string; task: BoardTaskView }) {
             color: facts().tone === "danger" ? color.destructive : facts().tone === "warning" ? color.warning : color.foreground,
           }}
         >
-          {facts().expired ? "租约已到期" : facts().text}
+          {facts().expired ? t("board.lease.expired") : facts().text}
         </Text>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{holderText()}</Text>
       </View>
@@ -166,7 +168,7 @@ function LeaseBlock(props: { taskId: string; task: BoardTaskView }) {
         testID="board-task-lease-progress"
         value={facts().fraction}
         tone={facts().tone === "danger" ? "danger" : "default"}
-        label={facts().expired ? "租约已到期" : `租约${facts().text}`}
+        label={facts().expired ? t("board.lease.expired") : t("board.lease.prefix", { text: facts().text })}
       />
     </View>
   );
@@ -177,8 +179,8 @@ function NeedsList(props: { taskId: string; task: BoardTaskView; onOpenTask: (id
   return (
     <View style={{ flexDirection: "column", gap: space.xs }}>
       <SectionLabel
-        text="前置依赖"
-        note={facts().length ? `${facts().filter((fact) => fact.done).length}/${facts().length} 完成` : "无前置"}
+        text={t("board.task.section.needs")}
+        note={facts().length ? t("board.needs.completedOf", { done: facts().filter((fact) => fact.done).length, total: facts().length }) : t("board.needs.none")}
       />
       <If when={facts().length > 0}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs }}>
@@ -206,43 +208,43 @@ function TaskFacts(props: { task: BoardTaskView; message: BoardMessageView }) {
   const source = () => {
     const origin = props.task.origin;
     const copy = props.task.copies?.[0];
-    if (origin?.platform === "superagent") return "超级助理工单";
-    if (origin?.platform) return `${boardPlatformLabel(origin.platform)} 线程`;
+    if (origin?.platform === "superagent") return t("board.task.source.superagentTicket");
+    if (origin?.platform) return t("board.task.source.platformThread", { platform: boardPlatformLabel(origin.platform) });
     if (copy?.platform) return boardPlatformLabel(copy.platform);
-    return "任务面";
+    return t("board.task.source.board");
   };
   if (isMobile()) {
     return (
       <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: space.md, rowGap: space.xxs }}>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          创建者 <Text style={{ color: color.foreground }}>{owner()}</Text>
+          {t("board.task.fact.creator")} <Text style={{ color: color.foreground }}>{owner()}</Text>
         </Text>
         <If when={by() !== owner()}>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-            发起 <Text style={{ color: color.foreground }}>{by()}</Text>
+            {t("board.task.fact.by")} <Text style={{ color: color.foreground }}>{by()}</Text>
           </Text>
         </If>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          指派 <Text style={{ color: color.foreground }}>{boardActorName(cache(), props.task.for)}</Text>
+          {t("board.task.fact.assignee")} <Text style={{ color: color.foreground }}>{boardActorName(cache(), props.task.for)}</Text>
         </Text>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          来源 <Text style={{ color: color.foreground }}>{source()}</Text>
+          {t("board.task.fact.source")} <Text style={{ color: color.foreground }}>{source()}</Text>
         </Text>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          频道 <Text style={{ fontFamily: font.mono, color: color.foreground }}>{props.message.channel}</Text>
+          {t("board.task.fact.channel")} <Text style={{ fontFamily: font.mono, color: color.foreground }}>{props.message.channel}</Text>
         </Text>
       </View>
     );
   }
   return (
     <View style={{ flexDirection: "column", gap: space.xs }}>
-      <FactLine label="创建者" value={owner()} />
+      <FactLine label={t("board.task.fact.creator")} value={owner()} />
       <If when={by() !== owner()}>
-        <FactLine label="发起" value={by()} />
+        <FactLine label={t("board.task.fact.by")} value={by()} />
       </If>
-      <FactLine label="指派给" value={boardActorName(cache(), props.task.for)} />
-      <FactLine label="来源" value={source()} />
-      <FactLine label="频道" value={props.message.channel} mono />
+      <FactLine label={t("board.task.fact.assignee")} value={boardActorName(cache(), props.task.for)} />
+      <FactLine label={t("board.task.fact.source")} value={source()} />
+      <FactLine label={t("board.task.fact.channel")} value={props.message.channel} mono />
     </View>
   );
 }
@@ -261,8 +263,8 @@ function CopyRow(props: { copy: BoardTaskCopy }) {
           {copyLabel()}
         </Text>
         <Badge
-          variant={props.copy.status === "synced" || props.copy.status === "已同步" ? "success" : props.copy.status === "failed" ? "destructive" : "warning"}
-          label={props.copy.status ?? "未知"}
+          variant={props.copy.status === "synced" ? "success" : props.copy.status === "failed" ? "destructive" : "warning"}
+          label={props.copy.status ?? t("board.task.copy.unknown")}
         />
       </View>
       <If when={!!props.copy.lastError}>
@@ -272,13 +274,13 @@ function CopyRow(props: { copy: BoardTaskCopy }) {
           testID={`board-task-copy-error-panel-${id}`}
           content={
             <Text testID={`board-task-copy-error-raw-${id}`} style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
-              原始错误：{props.copy.lastError}
+              {t("board.task.copy.rawError", { error: props.copy.lastError ?? "" })}
             </Text>
           }
         >
           <CollapsibleTrigger
             testID={`board-task-copy-error-toggle-${id}`}
-            label={open() ? "收起原始错误" : "查看原始错误"}
+            label={open() ? t("board.task.copy.hideRaw") : t("board.task.copy.showRaw")}
             expanded={open()}
             onPress={() => open.set(!open())}
           />
@@ -293,7 +295,7 @@ function CopiesList(props: { task: BoardTaskView }) {
   return (
     <If when={copies.length > 0}>
       <View style={{ flexDirection: "column", gap: space.xs }}>
-        <SectionLabel text="外部副本" />
+        <SectionLabel text={t("board.task.copies")} />
         <Each of={copies} key={(copy) => `${copy.target}-${copy.status}`}>
           {(copy) => <CopyRow copy={copy()} />}
         </Each>
@@ -362,9 +364,9 @@ function TaskActions(props: { taskId: string; task: BoardTaskView; onOpenTask: (
     <Button
       testID={`board-action-${move}`}
       variant={tier === "primary" ? "default" : tier === "danger" ? "destructive" : "outline"}
-      size="sm"
-      label={BOARD_MOVE_LABEL[move]}
-      accessibilityLabel={`${BOARD_MOVE_LABEL[move]} #${props.taskId}`}
+      size="field"
+      label={boardMoveLabel(move)}
+      accessibilityLabel={`${boardMoveLabel(move)} #${props.taskId}`}
       onPress={() => run(move)}
       style={touchStyle()}
     />
@@ -372,14 +374,14 @@ function TaskActions(props: { taskId: string; task: BoardTaskView; onOpenTask: (
   return (
     <View testID="board-task-actions" style={{ flexDirection: "column", gap: space.sm }}>
       <If when={props.task.archived === true}>
-        <StateNote tone="info" icon="lock" text="只读归档：保留旧工单的记录，不提供状态变更。" />
+        <StateNote tone="info" icon="lock" text={t("board.task.status.archived")} />
       </If>
       <If when={props.task.moves === undefined}>
         <StateNote
           testID="board-moves-missing"
           tone="warning"
           icon="alert"
-          text="服务端没有返回可执行动作；任务面按只读处理，动作开放后会自动出现。"
+          text={t("board.task.movesMissing")}
         />
       </If>
       <If
@@ -397,8 +399,8 @@ function TaskActions(props: { taskId: string; task: BoardTaskView; onOpenTask: (
           icon="lock"
           text={
             canWrite()
-              ? "当前没有可执行的动作；需要由创建者或管理员推进。"
-              : "只有查看权限：频道编辑者或任务创建者可以推进状态。"
+              ? t("board.task.noActionsWrite")
+              : t("board.task.noActionsRead")
           }
         />
       </If>
@@ -407,7 +409,7 @@ function TaskActions(props: { taskId: string; task: BoardTaskView; onOpenTask: (
           testID="board-stale-write-lock"
           tone="warning"
           icon="refresh"
-          text="任务读取失败：写操作暂不可用；先在任务页重试读取再继续。"
+          text={t("board.task.staleWriteLock")}
         />
       </If>
       <If
@@ -466,7 +468,7 @@ export function BoardTaskCard(props: { taskId: string; task: BoardTaskView; mess
         <Text style={{ fontFamily: font.mono, fontSize: typeScale.base, color: color.mutedForeground }}>#{props.taskId}</Text>
         <StateBadge state={state()} testID="board-task-state" />
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          {claimLost() ? "认领凭据不在本标签页" : boardDeadlineText(props.task, props.message, now())}
+          {claimLost() ? t("board.lease.claimLost") : boardDeadlineText(props.task, props.message, now())}
         </Text>
       </View>
       <If when={!boardStore.meLoaded() && boardStore.meFailure() !== null}>
@@ -476,8 +478,8 @@ export function BoardTaskCard(props: { taskId: string; task: BoardTaskView; mess
           icon="alert"
           text={
             canWrite()
-              ? "身份未知：无法确认这个认领是否属于你。续租或结算前需要重新认领，或由创建者/管理员指派/取消。"
-              : "身份未知：当前账号只有查看权限；如需推进，请联系创建者或管理员。"
+              ? t("board.task.identityUnknownWrite")
+              : t("board.task.identityUnknownRead")
           }
         />
       </If>
@@ -489,7 +491,7 @@ export function BoardTaskCard(props: { taskId: string; task: BoardTaskView; mess
           testID="board-lease-ran-out"
           tone="warning"
           icon="clock"
-          text="租约已到期：任务按「可认领」呈现；点认领会由服务端再次校验。"
+          text={t("board.task.leaseRanOut")}
         />
       </If>
       <If when={claimLost()}>
@@ -499,8 +501,8 @@ export function BoardTaskCard(props: { taskId: string; task: BoardTaskView; mess
           icon="alert"
           text={
             canWrite()
-              ? "认领凭据不在本标签页，无法续租或结算。等待租约到期后可重新认领，或由创建者/管理员指派/取消。"
-              : "认领凭据不在本标签页。当前账号只有查看权限；如需推进，请联系创建者或管理员。"
+              ? t("board.task.claimLostWrite")
+              : t("board.task.claimLostRead")
           }
         />
       </If>
@@ -511,30 +513,30 @@ export function BoardTaskCard(props: { taskId: string; task: BoardTaskView; mess
           testID="board-task-blocked"
           tone="warning"
           icon="alert"
-          text={`${props.task.blocked?.kind === "awaiting_approval" ? "等待审批" : "等待回复"}：${props.task.blocked?.reason ?? ""}`}
+          text={t("board.task.blockedNote", { kind: props.task.blocked?.kind === "awaiting_approval" ? t("board.deadline.awaitingApproval") : t("board.deadline.awaitingReply"), reason: props.task.blocked?.reason ?? "" })}
         />
       </If>
       <If when={(props.task.result ?? "") !== ""}>
         <View style={{ flexDirection: "column", gap: space.xs }}>
-          <SectionLabel text="结果" />
+          <SectionLabel text={t("board.task.result")} />
           <Text style={{ fontSize: typeScale.sm, lineHeight: Math.round(typeScale.sm * lineHeight.normal), color: color.foreground }}>
             {props.task.result}
           </Text>
         </View>
       </If>
       <If when={(props.task.reason ?? "") !== "" && props.task.state === "failed"}>
-        <StateNote testID="board-task-failure" tone="danger" icon="alert" text={`失败原因：${props.task.reason}`} />
+        <StateNote testID="board-task-failure" tone="danger" icon="alert" text={t("board.task.failureReason", { reason: props.task.reason ?? "" })} />
       </If>
       <CopiesList task={props.task} />
       <Hairline />
       <TaskActions taskId={props.taskId} task={props.task} onOpenTask={props.onOpenTask} />
       <PressRow
         testID="board-task-copy-link"
-        accessibilityLabel={`复制任务 #${props.taskId} 的链接`}
+        accessibilityLabel={t("board.task.copyLinkA11y", { id: props.taskId })}
         onPress={() => void copyText(`#${props.taskId} ${props.message.channel}`)}
         style={{ gap: space.sm }}
       >
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>复制链接</Text>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.task.copyLink")}</Text>
       </PressRow>
     </Card>
   );
@@ -543,7 +545,7 @@ export function BoardTaskCard(props: { taskId: string; task: BoardTaskView; mess
 // ---- thread ---------------------------------------------------------------
 
 function ReplyBlock(props: { message: BoardMessageView; pending?: boolean }) {
-  const author = () => props.message.by?.name ?? props.message.author?.name ?? props.message.by?.handle ?? "未知作者";
+  const author = () => props.message.by?.name ?? props.message.author?.name ?? props.message.by?.handle ?? t("board.task.unknownAuthor");
   return (
     <View
       testID={`board-reply-${props.message.id}`}
@@ -553,7 +555,7 @@ function ReplyBlock(props: { message: BoardMessageView; pending?: boolean }) {
         <BookAvatar name={author()} size="sm" />
         <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>{author()}</Text>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          {props.pending ? "发送中…" : formatWhen(props.message.createdAt)}
+          {props.pending ? t("board.task.sending") : formatWhen(props.message.createdAt)}
         </Text>
       </View>
       <Text
@@ -598,28 +600,29 @@ function Composer(props: { taskId: string; task: BoardTaskView }) {
       }}
     >
       <If when={boardStore.threadStale()}>
-        <StateNote tone="warning" icon="refresh" text="任务读取失败：回复暂不可用；先重试读取任务。" />
+        <StateNote tone="warning" icon="refresh" text={t("board.task.staleReply")} />
       </If>
       <If when={canReply()}>
         <Textarea
           testID="board-reply-input"
           value={replyDraft()}
-          placeholder="写下第一条工作日志，说明你看到了什么、准备怎么做。"
+          placeholder={t("board.task.replyPlaceholder")}
           rows={isMobile() ? 2 : 3}
           maxLength={10000}
           disabled={sending() || boardStore.threadStale()}
-          accessibilityLabel="回复任务"
+          accessibilityLabel={t("board.task.replyA11y")}
           onChange={(value) => replyDraft.set(value)}
         />
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>Cmd/Ctrl+Enter 发送</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.task.replyShortcutHint")}</Text>
           <View style={{ flex: 1 }} />
           <Button
             testID="board-reply-send"
-            label={sending() ? "发送中…" : "回复"}
+            size="field"
+            label={sending() ? t("board.task.sending") : t("board.task.reply")}
             loading={sending()}
             disabled={sending() || !replyDraft().trim() || boardStore.threadStale()}
-            accessibilityLabel="发送回复"
+            accessibilityLabel={t("board.task.sendReplyA11y")}
             onPress={send}
             style={touchStyle()}
           />
@@ -629,7 +632,7 @@ function Composer(props: { taskId: string; task: BoardTaskView }) {
             testID="board-reply-error"
             tone="danger"
             icon="alert"
-            text={`${error()?.message ?? "回复失败"} 草稿还在，可以重试。`}
+            text={t("board.task.replyError", { message: error()?.message ?? t("board.task.replyFailed") })}
           />
         </If>
       </If>
@@ -656,24 +659,27 @@ export function BoardTaskPage(props: { taskId: string; onBack: () => void; onOpe
         <Button
           testID="board-task-back"
           variant="ghost"
-          size="sm"
+          size="default"
           icon="chevron-left"
-          label="队列"
-          accessibilityLabel="返回任务队列"
+          label={t("board.task.backQueue")}
+          accessibilityLabel={t("board.task.backQueueA11y")}
           onPress={props.onBack}
           style={touchStyle()}
         />
-        <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>任务 #{props.taskId}</Text>
+        <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.task.taskNumber", { id: props.taskId })}</Text>
       </View>
       <If when={loading()}>
-        <PageLoading rows={4} label="加载任务" testID="board-task-loading" />
+        <PageLoading rows={4} label={t("board.task.loading")} testID="board-task-loading" />
       </If>
       <If when={!loading() && phase() === "error" && !root()}>
         <PageError
           testID="board-task-error"
-          title="没能读到这个任务"
-          message={`${(error()?.message ?? "读取失败").replace(/。$/, "")}。任务可能不存在，或频道权限已变化。`}
+          title={t("board.task.errorTitle")}
+          message={t("board.task.errorMessage", { message: (error()?.message ?? t("board.failure.message.readFailed")).replace(/[。.]$/, "") })}
           requestId={error()?.requestId}
+          requestLabel={t("board.common.requestIdLabel")}
+          retryLabel={t("board.common.retry")}
+          retryA11y={t("board.task.retryA11y")}
           onRetry={() => void boardStore.refreshThread()}
         />
       </If>
@@ -683,16 +689,16 @@ export function BoardTaskPage(props: { taskId: string; onBack: () => void; onOpe
             testID="board-task-stale"
             tone="warning"
             icon="refresh"
-            text="显示的是上次读取的内容；本次任务读取失败，可以重试读取任务。"
+            text={t("board.task.stale")}
           >
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm, paddingTop: space.xs }}>
               <Button
                 testID="board-task-retry"
                 variant="outline"
-                size="sm"
+                size="default"
                 icon="refresh"
-                label="重试"
-                accessibilityLabel="重试读取任务"
+                label={t("board.common.retry")}
+                accessibilityLabel={t("board.task.retryA11y")}
                 onPress={() => void boardStore.refreshThread()}
                 style={touchStyle()}
               />
@@ -783,7 +789,7 @@ function ThreadBody(props: {
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
           <BookAvatar name={props.root.by?.name ?? "?"} size="sm" />
           <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>
-            {props.root.by?.name ?? props.root.author?.name ?? "未知作者"}
+            {props.root.by?.name ?? props.root.author?.name ?? t("board.task.unknownAuthor")}
           </Text>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{formatWhen(props.root.createdAt)}</Text>
           <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>{props.root.channel}</Text>
@@ -820,10 +826,10 @@ function ThreadBody(props: {
         </If>
       </View>
       <If when={empty()}>
-        <Empty testID="board-thread-empty" accessibilityLabel="还没有回复">
+        <Empty testID="board-thread-empty" accessibilityLabel={t("board.task.emptyThreadTitle")}>
           <EmptyMedia icon="message" />
-          <EmptyTitle label="还没有回复" />
-          <EmptyDescription label="写下第一条工作日志，说明你看到了什么、准备怎么做。" />
+          <EmptyTitle label={t("board.task.emptyThreadTitle")} />
+          <EmptyDescription label={t("board.task.emptyThreadDescription")} />
         </Empty>
       </If>
       <Each of={props.replies} key={(reply) => reply.id}>
@@ -845,7 +851,7 @@ function ThreadBody(props: {
       </Each>
       <If when={older() !== null}>
         <Text testID="board-thread-older" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          更早的回复暂未加载；当前只显示最新 50 条。
+          {t("board.task.olderReplies")}
         </Text>
       </If>
     </View>
@@ -857,7 +863,7 @@ function ThreadBody(props: {
 const taskOf = (id: string | undefined): BoardTaskView | undefined => (id ? boardStore.cache().tasks[id] : undefined);
 
 function requiredNote(value: string, label: string) {
-  return value.trim() ? "" : `请填写${label}。`;
+  return value.trim() ? "" : t("board.task.requiredNote", { label });
 }
 
 export function TaskDialogs(props: { taskId: string }) {
@@ -889,7 +895,7 @@ export function TaskDialogs(props: { taskId: string }) {
   const close = () => closeDialog();
   const requireMove = (move: BoardMove, run: () => void) => {
     if (!task() || !hasMove(task(), move)) {
-      boardStore.flash("当前动作不可用。", "warning");
+      boardStore.flash(t("board.task.actionUnavailable"), "warning");
       close();
       return;
     }
@@ -901,16 +907,17 @@ export function TaskDialogs(props: { taskId: string }) {
       <Dialog
         testID="board-dialog-complete"
         open={dialog()?.kind === "complete"}
-        title={`完成 #${number()}？`}
-        description="完成后不可撤销；依赖它的任务会变为可认领。"
+        title={t("board.task.dialog.completeTitle", { id: number() })}
+        description={t("board.task.dialog.completeDescription")}
         onOpenChange={(event) => !event.open && close()}
         footer={
           <>
-            <Button variant="ghost" label="取消" accessibilityLabel="取消完成" onPress={close} style={touchStyle()} />
+            <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelCompleteA11y")} onPress={close} style={touchStyle()} />
             <Button
               testID="board-dialog-complete-submit"
-              label="完成"
-              accessibilityLabel="确认完成任务"
+              size="field"
+              label={t("board.move.complete")}
+              accessibilityLabel={t("board.task.dialog.confirmCompleteA11y")}
               disabled={boardStore.actionInFlight() !== null}
               onPress={() =>
                 requireMove("complete", () => {
@@ -923,14 +930,14 @@ export function TaskDialogs(props: { taskId: string }) {
         }
       >
         <View style={{ flexDirection: "column", gap: space.sm }}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>结果（可选）</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.task.dialog.resultOptional")}</Text>
           <Textarea
             testID="board-dialog-complete-input"
             value={completeResult()}
-            placeholder="交付了什么、验证了什么、链接或版本号。"
+            placeholder={t("board.task.dialog.resultPlaceholder")}
             maxLength={1000}
             rows={4}
-            accessibilityLabel="完成结果"
+            accessibilityLabel={t("board.task.dialog.resultA11y")}
             onChange={(value) => completeResult.set(value)}
           />
         </View>
@@ -939,18 +946,19 @@ export function TaskDialogs(props: { taskId: string }) {
       <Dialog
         testID="board-dialog-fail"
         open={dialog()?.kind === "fail"}
-        title={`标记 #${number()} 失败？`}
-        description="失败会结束认领；依赖它的任务不会自动就绪，需要重新打开并完成。"
+        title={t("board.task.dialog.failTitle", { id: number() })}
+        description={t("board.task.dialog.failDescription")}
         onOpenChange={(event) => !event.open && close()}
         footer={
           <>
-            <Button variant="ghost" label="取消" accessibilityLabel="取消标记失败" onPress={close} style={touchStyle()} />
+            <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelFailA11y")} onPress={close} style={touchStyle()} />
             <Button
               testID="board-dialog-fail-submit"
               variant="destructive"
-              label="标记失败"
-              accessibilityLabel="确认标记失败"
-              disabled={!!requiredNote(failReason(), "失败原因") || boardStore.actionInFlight() !== null}
+              size="field"
+              label={t("board.move.fail")}
+              accessibilityLabel={t("board.task.dialog.confirmFailA11y")}
+              disabled={!!requiredNote(failReason(), t("board.task.dialog.failReason")) || boardStore.actionInFlight() !== null}
               onPress={() =>
                 requireMove("fail", () => {
                   void boardStore.fail(number(), failReason().trim()).then((ok) => ok && close());
@@ -962,15 +970,15 @@ export function TaskDialogs(props: { taskId: string }) {
         }
       >
         <View style={{ flexDirection: "column", gap: space.sm }}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>失败原因</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.task.dialog.failReason")}</Text>
           <Textarea
             testID="board-dialog-fail-input"
             value={failReason()}
-            placeholder="为什么没有完成？保留可核对的证据。"
+            placeholder={t("board.task.dialog.failPlaceholder")}
             maxLength={1000}
             rows={3}
-            invalid={!!requiredNote(failReason(), "失败原因") && failReason() !== ""}
-            accessibilityLabel="失败原因"
+            invalid={!!requiredNote(failReason(), t("board.task.dialog.failReason")) && failReason() !== ""}
+            accessibilityLabel={t("board.task.dialog.failReason")}
             onChange={(value) => failReason.set(value)}
           />
         </View>
@@ -979,18 +987,19 @@ export function TaskDialogs(props: { taskId: string }) {
       <Dialog
         testID="board-dialog-block"
         open={dialog()?.kind === "block"}
-        title={`阻塞 #${number()}？`}
-        description="阻塞会结束当前认领；解除阻塞只有创建者、频道管理员或当前持有者可以操作。"
+        title={t("board.task.dialog.blockTitle", { id: number() })}
+        description={t("board.task.dialog.blockDescription")}
         onOpenChange={(event) => !event.open && close()}
         footer={
           <>
-            <Button variant="ghost" label="取消" accessibilityLabel="取消阻塞" onPress={close} style={touchStyle()} />
+            <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelBlockA11y")} onPress={close} style={touchStyle()} />
             <Button
               testID="board-dialog-block-submit"
               variant="destructive"
-              label="阻塞"
-              accessibilityLabel="确认阻塞任务"
-              disabled={!!requiredNote(blockReason(), "说明") || boardStore.actionInFlight() !== null}
+              size="field"
+              label={t("board.move.block")}
+              accessibilityLabel={t("board.task.dialog.confirmBlockA11y")}
+              disabled={!!requiredNote(blockReason(), t("board.task.dialog.blockNoteA11y")) || boardStore.actionInFlight() !== null}
               onPress={() =>
                 requireMove("block", () => {
                   void boardStore.block(number(), blockReason().trim(), blockKind()).then((ok) => ok && close());
@@ -1006,19 +1015,19 @@ export function TaskDialogs(props: { taskId: string }) {
             testID="board-dialog-block-kind"
             value={blockKind()}
             options={[
-              { value: "needs_input", label: "等待回复" },
-              { value: "awaiting_approval", label: "等待审批" },
+              { value: "needs_input", label: t("board.deadline.awaitingReply") },
+              { value: "awaiting_approval", label: t("board.deadline.awaitingApproval") },
             ]}
             onChange={(value) => blockKind.set(value)}
-            accessibilityLabel="阻塞类型"
+            accessibilityLabel={t("board.task.dialog.blockKind")}
           />
           <Textarea
             testID="board-dialog-block-input"
             value={blockReason()}
-            placeholder="卡在哪里？谁需要做什么？"
+            placeholder={t("board.task.dialog.blockPlaceholder")}
             maxLength={1000}
             rows={3}
-            accessibilityLabel="阻塞说明"
+            accessibilityLabel={t("board.task.dialog.blockNoteA11y")}
             onChange={(value) => blockReason.set(value)}
           />
         </View>
@@ -1027,16 +1036,17 @@ export function TaskDialogs(props: { taskId: string }) {
       <Dialog
         testID="board-dialog-unblock"
         open={dialog()?.kind === "unblock"}
-        title={`解除阻塞 #${number()}？`}
-        description="任务会按前置依赖回到「可认领」或「等待依赖」。"
+        title={t("board.task.dialog.unblockTitle", { id: number() })}
+        description={t("board.task.dialog.unblockDescription")}
         onOpenChange={(event) => !event.open && close()}
         footer={
           <>
-            <Button variant="ghost" label="取消" accessibilityLabel="取消解除阻塞" onPress={close} style={touchStyle()} />
+            <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelUnblockA11y")} onPress={close} style={touchStyle()} />
             <Button
               testID="board-dialog-unblock-submit"
-              label="解除阻塞"
-              accessibilityLabel="确认解除阻塞"
+              size="field"
+              label={t("board.move.unblock")}
+              accessibilityLabel={t("board.task.dialog.confirmUnblockA11y")}
               disabled={boardStore.actionInFlight() !== null}
               onPress={() =>
                 requireMove("unblock", () => {
@@ -1049,14 +1059,14 @@ export function TaskDialogs(props: { taskId: string }) {
         }
       >
         <View style={{ flexDirection: "column", gap: space.sm }}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>补充说明（可选，会作为回复发布）</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.task.dialog.unblockNote")}</Text>
           <Textarea
             testID="board-dialog-unblock-input"
             value={unblockNote()}
-            placeholder="例如：文案由产品定稿，已确认。"
+            placeholder={t("board.task.dialog.unblockPlaceholder")}
             maxLength={10000}
             rows={3}
-            accessibilityLabel="解除阻塞补充说明"
+            accessibilityLabel={t("board.task.dialog.unblockNoteA11y")}
             onChange={(value) => unblockNote.set(value)}
           />
         </View>
@@ -1065,16 +1075,17 @@ export function TaskDialogs(props: { taskId: string }) {
       <Dialog
         testID="board-dialog-assign"
         open={dialog()?.kind === "assign"}
-        title={`指派 #${number()}`}
-        description="只能指派给创建者自己的账号或 Bot；跨账号指派不在本版范围。"
+        title={t("board.task.dialog.assignTitle", { id: number() })}
+        description={t("board.task.dialog.assignDescription")}
         onOpenChange={(event) => !event.open && close()}
         footer={
           <>
-            <Button variant="ghost" label="取消" accessibilityLabel="取消指派" onPress={close} style={touchStyle()} />
+            <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelAssignA11y")} onPress={close} style={touchStyle()} />
             <Button
               testID="board-dialog-assign-submit"
-              label="保存指派"
-              accessibilityLabel="保存指派"
+              size="field"
+              label={t("board.task.dialog.saveAssign")}
+              accessibilityLabel={t("board.task.dialog.saveAssignA11y")}
               disabled={boardStore.actionInFlight() !== null}
               onPress={() =>
                 requireMove("assign", () => {
@@ -1088,13 +1099,15 @@ export function TaskDialogs(props: { taskId: string }) {
       >
         <Select
           testID="board-dialog-assign-select"
+          size="field"
+          height={fieldHeightProp()}
           items={[
-            { value: "", title: "池中（任何有编辑权限的人）" },
+            { value: "", title: t("board.newTask.forPool") },
             ...boardStore.actors().map((actor) => ({ value: actor.id, title: actor.name || actor.handle || actor.id })),
           ]}
           value={assignTarget() ?? ""}
-          placeholder="池中"
-          accessibilityLabel="指派给"
+          placeholder={t("board.newTask.pool")}
+          accessibilityLabel={t("board.newTask.assignA11y")}
           onChange={(value) => assignTarget.set(value ? value : null)}
         />
       </Dialog>
@@ -1104,18 +1117,19 @@ export function TaskDialogs(props: { taskId: string }) {
       <Dialog
         testID="board-dialog-cancel"
         open={dialog()?.kind === "cancel"}
-        title={`取消 #${number()}？`}
-        description="取消后不可恢复；依赖它的任务会一直等待，需要改依赖或取消。"
+        title={t("board.task.dialog.cancelTitle", { id: number() })}
+        description={t("board.task.dialog.cancelDescription")}
         onOpenChange={(event) => !event.open && close()}
         footer={
           <>
-            <Button variant="ghost" label="保留任务" accessibilityLabel="保留任务" onPress={close} style={touchStyle()} />
+            <Button variant="ghost" size="field" label={t("board.task.dialog.keepTask")} accessibilityLabel={t("board.task.dialog.keepTask")} onPress={close} style={touchStyle()} />
             <Button
               testID="board-dialog-cancel-submit"
               variant="destructive"
-              label="取消任务"
-              accessibilityLabel="确认取消任务"
-              disabled={!!requiredNote(cancelReason(), "取消原因") || boardStore.actionInFlight() !== null}
+              size="field"
+              label={t("board.task.dialog.cancelTask")}
+              accessibilityLabel={t("board.task.dialog.confirmCancelA11y")}
+              disabled={!!requiredNote(cancelReason(), t("board.task.dialog.cancelReason")) || boardStore.actionInFlight() !== null}
               onPress={() =>
                 requireMove("cancel", () => {
                   void boardStore.cancel(number(), cancelReason().trim()).then((ok) => ok && close());
@@ -1127,14 +1141,14 @@ export function TaskDialogs(props: { taskId: string }) {
         }
       >
         <View style={{ flexDirection: "column", gap: space.sm }}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>取消原因</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.task.dialog.cancelReason")}</Text>
           <Textarea
             testID="board-dialog-cancel-input"
             value={cancelReason()}
-            placeholder="为什么取消？"
+            placeholder={t("board.task.dialog.cancelPlaceholder")}
             maxLength={1000}
             rows={3}
-            accessibilityLabel="取消原因"
+            accessibilityLabel={t("board.task.dialog.cancelReasonA11y")}
             onChange={(value) => cancelReason.set(value)}
           />
         </View>
@@ -1142,11 +1156,12 @@ export function TaskDialogs(props: { taskId: string }) {
 
       <AlertDialog
         testID="board-dialog-release"
+        size="field"
         open={dialog()?.kind === "release"}
-        title={`释放 #${number()}？`}
-        description="任务会回到池中，其他人可以认领。已发布的回复不会撤回。"
-        confirmLabel="释放"
-        cancelLabel="继续持有"
+        title={t("board.task.dialog.releaseTitle", { id: number() })}
+        description={t("board.task.dialog.releaseDescription")}
+        confirmLabel={t("board.task.dialog.release")}
+        cancelLabel={t("board.task.dialog.keepHolding")}
         destructive
         onCancel={close}
         onConfirm={() =>
@@ -1158,11 +1173,12 @@ export function TaskDialogs(props: { taskId: string }) {
 
       <AlertDialog
         testID="board-dialog-reopen"
+        size="field"
         open={dialog()?.kind === "reopen"}
-        title={`重新打开 #${number()}？`}
-        description="任务回到可认领；失败原因保留在记录里；依赖者仍会等到它完成。"
-        confirmLabel="重新打开"
-        cancelLabel="保持失败"
+        title={t("board.task.dialog.reopenTitle", { id: number() })}
+        description={t("board.task.dialog.reopenDescription")}
+        confirmLabel={t("board.task.dialog.reopen")}
+        cancelLabel={t("board.task.dialog.keepFailed")}
         onCancel={close}
         onConfirm={() =>
           requireMove("reopen", () => {
@@ -1201,7 +1217,7 @@ function NeedsDialog(props: { taskId: string; task: BoardTaskView | undefined })
       return;
     }
     if (current.length >= 20) {
-      boardStore.flash("最多 20 个前置。", "warning");
+      boardStore.flash(t("board.task.dialog.maxNeeds"), "warning");
       return;
     }
     needsPicked.set([...current, id]);
@@ -1210,21 +1226,22 @@ function NeedsDialog(props: { taskId: string; task: BoardTaskView | undefined })
     <Dialog
       testID="board-dialog-needs"
       open={dialog()?.kind === "needs"}
-      title={`前置依赖 #${props.taskId}`}
-      description="最多 20 个前置；保存空数组表示无前置。"
+      title={t("board.task.dialog.needsTitle", { id: props.taskId })}
+      description={t("board.task.dialog.needsDescription")}
       maxHeight={isMobile() ? overlay.search : overlay.picker}
       onOpenChange={(event) => !event.open && closeDialog()}
       footer={
         <>
-          <Button variant="ghost" label="取消" accessibilityLabel="取消修改前置" onPress={closeDialog} style={touchStyle()} />
+          <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelNeedsA11y")} onPress={closeDialog} style={touchStyle()} />
           <Button
             testID="board-dialog-needs-submit"
-            label={`保存${needsPicked().length ? ` ${needsPicked().length}/20` : ""}`}
-            accessibilityLabel="保存前置依赖"
+            size="field"
+            label={needsPicked().length ? t("board.task.dialog.saveNeedsWithCount", { count: needsPicked().length }) : t("board.task.dialog.saveNeeds")}
+            accessibilityLabel={t("board.task.dialog.saveNeedsA11y")}
             disabled={boardStore.actionInFlight() !== null}
             onPress={() => {
               if (!props.task || !hasMove(props.task, "needs")) {
-                boardStore.flash("当前动作不可用。", "warning");
+                boardStore.flash(t("board.task.actionUnavailable"), "warning");
                 closeDialog();
                 return;
               }
@@ -1238,12 +1255,14 @@ function NeedsDialog(props: { taskId: string; task: BoardTaskView | undefined })
       <View style={{ flexDirection: "column", gap: space.sm }}>
         <Input
           testID="board-dialog-needs-search"
+          size="field"
+          height={fieldHeightProp()}
           value={needsQuery()}
-          placeholder="按 #id 或标题过滤"
-          accessibilityLabel="搜索前置任务"
+          placeholder={t("board.task.dialog.needsSearchPlaceholder")}
+          accessibilityLabel={t("board.task.dialog.needsSearchA11y")}
           onChange={(value) => needsQuery.set(value)}
         />
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>已选 {needsPicked().length}/20</Text>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.task.dialog.needsPicked", { count: needsPicked().length })}</Text>
         <View style={{ borderWidth: 1, borderColor: color.border, borderRadius: radius.md , ...corners()}}>
           <View style={{ flexDirection: "column", padding: space.sm, gap: space.xxs }}>
             <Each of={candidates()} key={(entry) => entry.id}>
@@ -1253,7 +1272,7 @@ function NeedsDialog(props: { taskId: string; task: BoardTaskView | undefined })
                   checked={needsPicked().includes(entry().id)}
                   disabled={!needsPicked().includes(entry().id) && needsPicked().length >= 20}
                   label={`#${entry().id} ${(entry().message?.text.split("\n")[0] ?? "").slice(0, 48)}`}
-                  accessibilityLabel={`前置任务 #${entry().id}`}
+                  accessibilityLabel={t("board.task.dialog.needA11y", { id: entry().id })}
                   onChange={() => toggle(entry().id)}
                   style={{ minHeight: box.row }}
                 />
@@ -1269,35 +1288,35 @@ function NeedsDialog(props: { taskId: string; task: BoardTaskView | undefined })
 function ShortcutHelp() {
   const open = () => boardDialog()?.kind === "shortcuts";
   const rows = [
-    ["j / ↓", "下一行（队列）"],
-    ["k / ↑", "上一行（队列）"],
-    ["Home / End", "首行 / 末行（队列）"],
-    ["Enter", "打开任务"],
-    ["c", "认领"],
-    ["r", "续租"],
-    ["l", "释放"],
-    ["e", "完成"],
-    ["f", "标记失败"],
-    ["b", "阻塞"],
-    ["u", "解除阻塞"],
-    ["o", "重新打开"],
-    ["a", "指派"],
-    ["n", "前置依赖"],
-    ["x", "取消任务"],
-    ["[ / ]", "上一 / 下一状态页"],
-    ["/", "筛选（队列）"],
-    ["Cmd/Ctrl+Enter", "发送回复"],
-    ["Esc", "关闭对话框 / 返回队列"],
-    ["?", "本帮助"],
+    ["j / ↓", t("board.shortcuts.nextRow")],
+    ["k / ↑", t("board.shortcuts.prevRow")],
+    ["Home / End", t("board.shortcuts.firstLastRow")],
+    ["Enter", t("board.shortcuts.openTask")],
+    ["c", t("board.move.claim")],
+    ["r", t("board.move.renew")],
+    ["l", t("board.move.release")],
+    ["e", t("board.move.complete")],
+    ["f", t("board.move.fail")],
+    ["b", t("board.move.block")],
+    ["u", t("board.move.unblock")],
+    ["o", t("board.move.reopen")],
+    ["a", t("board.move.assign")],
+    ["n", t("board.move.needs")],
+    ["x", t("board.move.cancel")],
+    ["[ / ]", t("board.shortcuts.prevNextState")],
+    ["/", t("board.shortcuts.filterQueue")],
+    ["Cmd/Ctrl+Enter", t("board.shortcuts.sendReply")],
+    ["Esc", t("board.shortcuts.closeOrBack")],
+    ["?", t("board.shortcuts.thisHelp")],
   ];
   return (
     <Dialog
       testID="board-dialog-shortcuts"
       open={open()}
-      title="快捷键"
-      description="单字母动作只在服务端允许该动作时生效；输入框聚焦时单字母失效。"
+      title={t("board.shortcuts.title")}
+      description={t("board.shortcuts.description")}
       onOpenChange={(event) => !event.open && closeDialog()}
-      footer={<Button label="关闭" accessibilityLabel="关闭快捷键帮助" onPress={closeDialog} style={touchStyle()} />}
+      footer={<Button size="field" label={t("common.close")} accessibilityLabel={t("board.shortcuts.closeA11y")} onPress={closeDialog} style={touchStyle()} />}
     >
       <View style={{ flexDirection: "column", gap: space.xs }}>
         <Each of={rows} key={([key]) => key}>

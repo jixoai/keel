@@ -14,6 +14,7 @@
 // The UI imports this module; the store owns the transport seam
 // (`store.boardApi()`), and a harness answers it in memory.
 import { signal } from "nsh";
+import { t } from "nsh/i18n";
 import type {
   BoardActorView,
   BoardApi,
@@ -83,32 +84,27 @@ export const BOARD_STATE_TABS: BoardStateTab[] = [
   "all",
 ];
 
-export const BOARD_STATE_TAB_LABEL: Record<BoardStateTab, string> = {
-  open: "打开",
-  waiting: "等待依赖",
-  ready: "可认领",
-  claimed: "已认领",
-  blocked: "待回复",
-  completed: "已完成",
-  failed: "已失败",
-  canceled: "已取消",
-  all: "全部",
-};
+/** The state tabs' labels are locale keys: the queue reads them through `t`
+ * so a locale switch re-renders every tab. */
+export const boardStateTabLabel = (state: BoardStateTab): string => t(`board.state.${state}`);
 
 /** The seven states plus the queue's two synthetic tabs. An unknown token is
  * printed verbatim instead of being folded into a safe-sounding label. */
 const BOARD_STATE_LABEL: Record<string, string> = {
-  waiting: "等待依赖",
-  ready: "可认领",
-  claimed: "已认领",
-  blocked: "待回复",
-  completed: "已完成",
-  failed: "已失败",
-  canceled: "已取消",
+  waiting: "board.state.waiting",
+  ready: "board.state.ready",
+  claimed: "board.state.claimed",
+  blocked: "board.state.blocked",
+  completed: "board.state.completed",
+  failed: "board.state.failed",
+  canceled: "board.state.canceled",
 };
 
-export const boardStateLabel = (state: string | undefined): string =>
-  state ? (BOARD_STATE_LABEL[state] ?? state) : "未知";
+export const boardStateLabel = (state: string | undefined): string => {
+  if (!state) return t("board.state.unknown");
+  const key = BOARD_STATE_LABEL[state];
+  return key ? t(key as Parameters<typeof t>[0]) : state;
+};
 
 export type BoardTone = "secondary" | "warning" | "info" | "success" | "destructive" | "outline";
 
@@ -305,11 +301,13 @@ export const emptyQuery = (query: BoardQuery): boolean =>
  * filter bar's badge). */
 export function boardQuerySummary(query: BoardQuery, actorName?: (id: string) => string): string {
   const parts: string[] = [];
-  if (query.channel) parts.push(`频道 ${query.channel}`);
-  if (query.labelKey) parts.push(`标签 ${boardLabelFilterTitle(query.labelKey, query.labelValue)}`);
-  if (query.owner) parts.push(`创建者 ${actorName ? actorName(query.owner) : query.owner}`);
-  if (query.for !== "all") parts.push(query.for === "pool" ? "池中" : `指派 ${actorName ? actorName(query.for) : query.for}`);
-  if (query.archived) parts.push("归档");
+  if (query.channel) parts.push(t("board.query.channel", { channel: query.channel }));
+  if (query.labelKey) parts.push(t("board.query.label", { label: boardLabelFilterTitle(query.labelKey, query.labelValue) }));
+  if (query.owner) parts.push(t("board.query.owner", { name: actorName ? actorName(query.owner) : query.owner }));
+  if (query.for !== "all") {
+    parts.push(query.for === "pool" ? t("board.query.pool") : t("board.query.assignee", { name: actorName ? actorName(query.for) : query.for }));
+  }
+  if (query.archived) parts.push(t("board.query.archived"));
   return parts.join(" · ");
 }
 
@@ -440,17 +438,17 @@ export function boardLeaseFacts(
   }
   const until = Date.parse(task.claim.until);
   if (!Number.isFinite(until)) {
-    return { expired: false, remainingSeconds: 0, text: "租约时间未知", tone: "warning", fraction: 0, holder: "someone" };
+    return { expired: false, remainingSeconds: 0, text: t("board.lease.unknown"), tone: "warning", fraction: 0, holder: "someone" };
   }
   const remaining = Math.max(0, Math.round((until - now) / 1000));
   const total = Math.max(1, opts.leaseSeconds ?? DEFAULT_LEASE_SECONDS);
   const expired = remaining <= 0;
   const holder = opts.hasToken ? "this-tab" : opts.mine ? "another-tab" : "someone";
   const text = expired
-    ? "租约已到期"
+    ? t("board.lease.expired")
     : remaining < 60
-      ? `剩余 ${remaining} 秒`
-      : `剩余 ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`;
+      ? t("board.lease.remainingSeconds", { seconds: remaining })
+      : t("board.lease.remainingClock", { clock: `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}` });
   return {
     expired,
     remainingSeconds: remaining,
@@ -470,25 +468,25 @@ export function boardDeadlineText(
   latest?: BoardMessageView,
 ): string {
   const state = effectiveTaskState(task, now);
-  if (task.state === "claimed" && state === "ready") return "租约已到期";
+  if (task.state === "claimed" && state === "ready") return t("board.lease.expired");
   if (state === "claimed") {
     const facts = boardLeaseFacts(task, now);
-    return facts.expired ? "租约已到期" : facts.text;
+    return facts.expired ? t("board.lease.expired") : facts.text;
   }
   if (state === "waiting") {
     const created = message?.createdAt;
     const age = boardAgeText(created, now);
-    return age ? (age === "刚刚" ? age : `${age}前`) : "等待依赖";
+    return age ? (boardAgeJustNow(created, now) ? age : t("board.age.ago", { age })) : t("board.state.waiting");
   }
   if (state === "blocked") {
-    return task.blocked?.kind === "awaiting_approval" ? "等待审批" : "等待回复";
+    return task.blocked?.kind === "awaiting_approval" ? t("board.deadline.awaitingApproval") : t("board.deadline.awaitingReply");
   }
-  if (state === "completed") return `完成于 ${boardTimeShort(latest?.createdAt ?? message?.createdAt)}`;
-  if (state === "failed") return `失败于 ${boardTimeShort(latest?.createdAt ?? message?.createdAt)}`;
-  if (state === "canceled") return "已取消";
+  if (state === "completed") return t("board.deadline.completedAt", { time: boardTimeShort(latest?.createdAt ?? message?.createdAt) });
+  if (state === "failed") return t("board.deadline.failedAt", { time: boardTimeShort(latest?.createdAt ?? message?.createdAt) });
+  if (state === "canceled") return t("board.state.canceled");
   const created = message?.createdAt;
   const age = boardAgeText(created, now);
-  return age ? (age === "刚刚" ? age : `${age}前`) : "可认领";
+  return age ? (boardAgeJustNow(created, now) ? age : t("board.age.ago", { age })) : t("board.state.ready");
 }
 
 const two = (value: number): string => (value < 10 ? `0${value}` : String(value));
@@ -523,13 +521,21 @@ export function boardAgeText(iso: string | undefined, now: number): string {
   const at = Date.parse(iso);
   if (!Number.isFinite(at)) return "";
   const seconds = Math.max(0, Math.round((now - at) / 1000));
-  if (seconds < 60) return "刚刚";
+  if (seconds < 60) return t("board.age.justNow");
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} 分钟`;
+  if (minutes < 60) return t("board.age.minutes", { count: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} 小时`;
+  if (hours < 24) return t("board.age.hours", { count: hours });
   const days = Math.floor(hours / 24);
-  return `${days} 天`;
+  return t("board.age.days", { count: days });
+}
+
+/** The age's "just now" bucket, independent of its translated text. */
+function boardAgeJustNow(iso: string | undefined, now: number): boolean {
+  if (!iso) return false;
+  const at = Date.parse(iso);
+  if (!Number.isFinite(at)) return false;
+  return Math.max(0, Math.round((now - at) / 1000)) < 60;
 }
 
 export interface BoardNeedFact {
@@ -555,17 +561,19 @@ export function boardNeedsFact(cache: BoardCache, task: BoardTaskView): BoardNee
 }
 
 export function boardNeedsText(cache: BoardCache, task: BoardTaskView): string {
-  if (!task.needs.length) return "无前置";
+  if (!task.needs.length) return t("board.needs.none");
   const facts = boardNeedsFact(cache, task);
   const done = facts.filter((fact) => fact.done).length;
   const failed = facts.some((fact) => fact.state === "failed" || fact.state === "canceled");
-  return failed ? `前置 ${done}/${facts.length} · 有失败` : `前置 ${done}/${facts.length}`;
+  return failed
+    ? t("board.needs.failed", { done, total: facts.length })
+    : t("board.needs.progress", { done, total: facts.length });
 }
 
 // ---- actors / labels ------------------------------------------------------
 
 export function boardActorName(cache: BoardCache, id: string | null | undefined): string {
-  if (!id) return "池中";
+  if (!id) return t("board.actor.pool");
   const actor = cache.actors[id];
   if (actor) return actor.name || actor.handle || actor.id;
   return id;
@@ -573,7 +581,7 @@ export function boardActorName(cache: BoardCache, id: string | null | undefined)
 
 /** `@handle` for an actor that has one; an id that names nobody stays raw. */
 export function boardActorHandle(cache: BoardCache, id: string | null | undefined): string {
-  if (!id) return "池中";
+  if (!id) return t("board.actor.pool");
   const actor = cache.actors[id];
   return actor?.handle ? `@${actor.handle}` : boardActorName(cache, id);
 }
@@ -613,40 +621,42 @@ export function boardTaskLabels(task: BoardTaskView, message: BoardMessageView |
 const boardHumanize = (value: string): string => value.replace(/[_-]+/g, " ").trim();
 
 const BOARD_LABEL_KEY_NAMES: Record<string, string> = {
-  priority: "优先级",
-  team: "团队",
-  source: "来源",
-  ticket: "工单",
-  channel: "频道",
-  owner: "创建者",
-  for: "指派给",
+  priority: "board.label.key.priority",
+  team: "board.label.key.team",
+  source: "board.label.key.source",
+  ticket: "board.label.key.ticket",
+  channel: "board.label.key.channel",
+  owner: "board.label.key.owner",
+  for: "board.label.key.assignee",
 };
 
 const BOARD_PRIORITY_LABELS: Record<string, string> = {
-  urgent: "紧急",
-  high: "高优先级",
-  medium: "中优先级",
-  normal: "普通",
-  low: "低优先级",
+  urgent: "board.label.priority.urgent",
+  high: "board.label.priority.high",
+  medium: "board.label.priority.medium",
+  normal: "board.label.priority.normal",
+  low: "board.label.priority.low",
 };
 
 const BOARD_TEAM_LABELS: Record<string, string> = {
-  payments: "支付团队",
-  growth: "增长团队",
-  release: "发布团队",
-  archive: "归档团队",
-  ops: "运维团队",
-  work: "工作团队",
+  payments: "board.label.team.payments",
+  growth: "board.label.team.growth",
+  release: "board.label.team.release",
+  archive: "board.label.team.archive",
+  ops: "board.label.team.ops",
+  work: "board.label.team.work",
 };
 
 const BOARD_SOURCE_LABELS: Record<string, string> = {
-  superagent: "超级助理",
+  superagent: "board.label.source.superagent",
   slack: "Slack",
   github: "GitHub",
   linear: "Linear",
   chatsdk: "Chat SDK",
-  board: "任务面",
+  board: "board.label.source.board",
 };
+
+const i18nKey = (key: string): Parameters<typeof t>[0] => key as Parameters<typeof t>[0];
 
 export interface BoardLabelView {
   key: string;
@@ -663,21 +673,24 @@ export function boardLabelView(key: string, rawValue: string | undefined): Board
   const value = (rawValue ?? "").trim();
   if (!value) return null;
   if (key === "priority") {
+    const label = BOARD_PRIORITY_LABELS[value.toLowerCase()];
     return {
       key,
       value,
-      text: BOARD_PRIORITY_LABELS[value.toLowerCase()] ?? `优先级 · ${boardHumanize(value)}`,
+      text: label ? t(i18nKey(label)) : t("board.label.fallback.priority", { value: boardHumanize(value) }),
       tone: value.toLowerCase() === "high" || value.toLowerCase() === "urgent" ? "secondary" : "outline",
     };
   }
   if (key === "team") {
-    return { key, value, text: BOARD_TEAM_LABELS[value.toLowerCase()] ?? `团队 · ${boardHumanize(value)}`, tone: "outline" };
+    const label = BOARD_TEAM_LABELS[value.toLowerCase()];
+    return { key, value, text: label ? t(i18nKey(label)) : t("board.label.fallback.team", { value: boardHumanize(value) }), tone: "outline" };
   }
   if (key === "source") {
-    return { key, value, text: BOARD_SOURCE_LABELS[value.toLowerCase()] ?? `来源 · ${boardHumanize(value)}`, tone: "outline" };
+    const label = BOARD_SOURCE_LABELS[value.toLowerCase()];
+    return { key, value, text: label ? (label.startsWith("board.") ? t(i18nKey(label)) : label) : t("board.label.fallback.source", { value: boardHumanize(value) }), tone: "outline" };
   }
   if (key === "ticket") {
-    return { key, value, text: `工单 #${value.replace(/^#/, "")}`, tone: "outline" };
+    return { key, value, text: t("board.label.ticketNumber", { id: value.replace(/^#/, "") }), tone: "outline" };
   }
   return { key, value, text: boardHumanize(value), tone: "outline" };
 }
@@ -694,13 +707,13 @@ export function boardVisibleLabels(labels: Record<string, string> | undefined): 
 /** The filter facet's human title; the raw key=value stays in the form value
  * only, never in what the reader sees. */
 export function boardLabelFilterTitle(key: string, value: string): string {
-  if (!key) return "全部标签";
-  if (key.startsWith("board.")) return "系统标签";
+  if (!key) return t("board.label.all");
+  if (key.startsWith("board.")) return t("board.label.system");
   const view = boardLabelView(key, value);
-  const keyName = BOARD_LABEL_KEY_NAMES[key] ?? "标签";
-  if (view) return keyName === "标签" ? view.text : `${keyName} · ${view.text}`;
-  if (!value) return keyName;
-  return boardHumanize(value);
+  const keyKey = BOARD_LABEL_KEY_NAMES[key];
+  const keyName = keyKey ? t(i18nKey(keyKey)) : t("board.label.key.label");
+  if (view) return keyKey ? `${keyName} · ${view.text}` : view.text;
+  return keyName;
 }
 
 export function boardPlatformLabel(platform: string | undefined): string {
@@ -714,11 +727,11 @@ export function boardPlatformLabel(platform: string | undefined): string {
     case "chatsdk":
       return "Chat SDK";
     case "superagent":
-      return "超级助理";
+      return t("board.platform.superagent");
     case "board":
-      return "任务面";
+      return t("board.platform.board");
     default:
-      return platform ? boardHumanize(platform) : "外部平台";
+      return platform ? boardHumanize(platform) : t("board.platform.external");
   }
 }
 
@@ -729,7 +742,7 @@ const BOARD_KNOWN_PLATFORMS = new Set(["slack", "github", "linear", "chatsdk", "
  * the provider's raw id never reaches the reader. */
 export function boardEventRefLabel(ref: string | undefined): string {
   const raw = (ref ?? "").trim();
-  if (!raw) return "入站事件";
+  if (!raw) return t("board.ref.event");
   const parts = raw.split(/[:|]/).map((part) => part.trim()).filter(Boolean);
   const platform = parts.find((part) => BOARD_KNOWN_PLATFORMS.has(part.toLowerCase()));
   const rest = platform ? parts.slice(parts.indexOf(platform) + 1) : parts;
@@ -740,7 +753,9 @@ export function boardEventRefLabel(ref: string | undefined): string {
     "";
   const short = candidate.replace(/^evt[_-]?/i, "").slice(0, 8);
   const name = platform ? boardPlatformLabel(platform) : "";
-  return name ? `${name} 事件 ${short || "…"}` : `事件 ${short || "…"}`;
+  return name
+    ? t("board.ref.eventNamed", { platform: name, short: short || "…" })
+    : t("board.ref.eventShort", { short: short || "…" });
 }
 
 /** A platform thread target (`slack:C08:…`, `slack:#work-production`) becomes
@@ -748,14 +763,14 @@ export function boardEventRefLabel(ref: string | undefined): string {
  * coordinates. */
 export function boardThreadRefLabel(ref: string | undefined): string {
   const raw = (ref ?? "").trim();
-  if (!raw) return "外部线程";
+  if (!raw) return t("board.ref.thread");
   const parts = raw.split(/[:|]/).map((part) => part.trim()).filter(Boolean);
   const platform = parts.find((part) => BOARD_KNOWN_PLATFORMS.has(part.toLowerCase()));
   const rest = platform ? parts.slice(parts.indexOf(platform) + 1) : parts;
   const human = rest.find((part) => part.startsWith("#")) ?? rest.find((part) => /^[a-z][a-z0-9_-]*/.test(part) && !/^[a-z]$/.test(part));
   const name = platform ? boardPlatformLabel(platform) : "";
-  if (name) return human ? `${name} 线程 · ${human}` : `${name} 线程`;
-  return human ? human : raw.startsWith("#") ? raw : "外部线程";
+  if (name) return human ? t("board.ref.threadNamed", { platform: name, human }) : t("board.ref.threadNamedBare", { platform: name });
+  return human ? human : raw.startsWith("#") ? raw : t("board.ref.thread");
 }
 
 /** Provider errors are operator facts, not raw UI copy. Return the product
@@ -770,13 +785,13 @@ export function boardProviderErrorDetail(error: string | undefined | null): Boar
   if (!raw) return { summary: "", action: "" };
   const lower = raw.toLowerCase().replaceAll("_", " ").replaceAll("-", " ");
   if (lower.includes("429") || lower.includes("rate limit") || lower.includes("rate limited")) {
-    return { summary: "平台限流，稍后重试", action: "系统会按退避自动重试；无需手动操作。" };
+    return { summary: t("board.provider.rateLimit.summary"), action: t("board.provider.rateLimit.action") };
   }
   if (lower.includes("timeout") || lower.includes("timed out") || lower.includes("deadline")) {
-    return { summary: "平台响应超时", action: "系统会重试；持续超时请检查网络与平台状态。" };
+    return { summary: t("board.provider.timeout.summary"), action: t("board.provider.timeout.action") };
   }
   if (lower.includes("signature") && lower.includes("expired")) {
-    return { summary: "平台签名已过期，需要重新投递", action: "重试会生成新的签名；无需轮换凭据。" };
+    return { summary: t("board.provider.signatureExpired.summary"), action: t("board.provider.signatureExpired.action") };
   }
   if (
     lower.includes("401") ||
@@ -787,7 +802,7 @@ export function boardProviderErrorDetail(error: string | undefined | null): Boar
     lower.includes("not in channel") ||
     lower.includes("missing scope")
   ) {
-    return { summary: "平台凭据或频道权限被拒绝", action: "确认 Bot 仍在频道内且凭据 scope 未变；轮换后自动恢复。" };
+    return { summary: t("board.provider.permission.summary"), action: t("board.provider.permission.action") };
   }
   if (
     lower.includes("5xx") ||
@@ -799,18 +814,18 @@ export function boardProviderErrorDetail(error: string | undefined | null): Boar
     lower.includes("unavailable") ||
     lower.includes("bad gateway")
   ) {
-    return { summary: "平台暂时不可用", action: "平台恢复后重试；任务主路径不受影响。" };
+    return { summary: t("board.provider.unavailable.summary"), action: t("board.provider.unavailable.action") };
   }
   if (lower.includes("hmac") || lower.includes("nonce")) {
-    return { summary: "桥接签名校验失败", action: "检查 bridge 密钥与双方时钟；重放窗口外的请求会被拒绝。" };
+    return { summary: t("board.provider.signature.summary"), action: t("board.provider.signature.action") };
   }
   if (lower.includes("connection") || lower.includes("network") || lower.includes("refused") || lower.includes("dns")) {
-    return { summary: "无法连接平台", action: "检查网络、代理与平台状态后重试。" };
+    return { summary: t("board.provider.network.summary"), action: t("board.provider.network.action") };
   }
   if (lower.includes("permanent")) {
-    return { summary: "平台拒绝且不会自动恢复", action: "先修复平台侧配置，再手动重试这条投递。" };
+    return { summary: t("board.provider.permanent.summary"), action: t("board.provider.permanent.action") };
   }
-  return { summary: "平台返回错误", action: "详情在服务端日志；先按失败类别排查后重试。" };
+  return { summary: t("board.provider.unknown.summary"), action: t("board.provider.unknown.action") };
 }
 
 /** The one-line category. Kept for callers that only need the summary. */
@@ -825,21 +840,18 @@ export function boardProviderErrorLine(error: string | undefined | null): string
   return `${detail.summary} · ${detail.action}`;
 }
 
+const BOARD_WATCHER_ACTION_KEYS: Record<string, string> = {
+  post: "board.watcherAction.post",
+  "assign-by-label": "board.watcherAction.assignByLabel",
+  "notify-owner": "board.watcherAction.notifyOwner",
+  "wake-session": "board.watcherAction.wakeSession",
+  "run-tool": "board.watcherAction.runTool",
+};
+
 export function boardWatcherActionLabel(action: string | undefined): string {
-  switch ((action ?? "").toLowerCase()) {
-    case "post":
-      return "发布消息";
-    case "assign-by-label":
-      return "按标签指派";
-    case "notify-owner":
-      return "通知负责人";
-    case "wake-session":
-      return "唤醒会话";
-    case "run-tool":
-      return "执行工具";
-    default:
-      return action ? "已声明的动作" : "未记录动作";
-  }
+  const key = BOARD_WATCHER_ACTION_KEYS[(action ?? "").toLowerCase()];
+  if (key) return t(i18nKey(key));
+  return action ? t("board.watcherAction.declared") : t("board.watcherAction.unknown");
 }
 
 // ---- moves ----------------------------------------------------------------
@@ -947,22 +959,24 @@ export function boardRenderableMoves(
   return boardAvailableMoves(task, opts).filter((move) => !UI_UNSUPPORTED_MOVES.includes(move));
 }
 
-export const BOARD_MOVE_LABEL: Record<BoardMove, string> = {
-  claim: "认领",
-  renew: "续租",
-  release: "释放",
-  "release.force": "收回认领",
-  takeover: "重新认领",
-  complete: "完成",
-  fail: "标记失败",
-  block: "阻塞",
-  unblock: "解除阻塞",
-  reopen: "重新打开",
-  assign: "指派",
-  needs: "前置依赖",
-  cancel: "取消任务",
-  reply: "回复",
+const BOARD_MOVE_KEYS: Record<BoardMove, string> = {
+  claim: "board.move.claim",
+  renew: "board.move.renew",
+  release: "board.move.release",
+  "release.force": "board.move.releaseForce",
+  takeover: "board.move.takeover",
+  complete: "board.move.complete",
+  fail: "board.move.fail",
+  block: "board.move.block",
+  unblock: "board.move.unblock",
+  reopen: "board.move.reopen",
+  assign: "board.move.assign",
+  needs: "board.move.needs",
+  cancel: "board.move.cancel",
+  reply: "board.move.reply",
 };
+
+export const boardMoveLabel = (move: BoardMove): string => t(i18nKey(BOARD_MOVE_KEYS[move]));
 
 /** The primary action: at most one, in product order. */
 export const BOARD_PRIMARY_ORDER: BoardMove[] = ["complete", "claim", "unblock", "reopen"];
@@ -1015,14 +1029,14 @@ export function boardFailureOf(error: unknown): BoardFailure {
   if (error instanceof KeelApiError) {
     const code = error.code ?? "";
     if (error.status === 401) {
-      return { kind: "auth", status: 401, code, message: "登录已失效。", ...(error.requestId ? { requestId: error.requestId } : {}) };
+      return { kind: "auth", status: 401, code, message: t("board.failure.message.auth"), ...(error.requestId ? { requestId: error.requestId } : {}) };
     }
     if (code === "board_disabled") {
       return {
         kind: "disabled",
         status: error.status,
         code,
-        message: "任务看板未启用。",
+        message: t("board.failure.message.disabled"),
         ...(error.requestId ? { requestId: error.requestId } : {}),
       };
     }
@@ -1033,7 +1047,7 @@ export function boardFailureOf(error: unknown): BoardFailure {
         kind: "sync_disabled",
         status: error.status,
         code,
-        message: "同步未启用。",
+        message: t("board.failure.message.syncDisabled"),
         ...(error.requestId ? { requestId: error.requestId } : {}),
       };
     }
@@ -1042,7 +1056,7 @@ export function boardFailureOf(error: unknown): BoardFailure {
         kind: "permission",
         status: 403,
         code,
-        message: error.message || "缺少权限。",
+        message: error.message || t("board.failure.message.permission"),
         ...(error.requiredKey ? { missing: error.requiredKey } : {}),
         ...(error.requestId ? { requestId: error.requestId } : {}),
       };
@@ -1052,20 +1066,20 @@ export function boardFailureOf(error: unknown): BoardFailure {
         kind: "not_found",
         status: 404,
         code,
-        message: "任务不存在，或你没有访问这个频道。",
+        message: t("board.failure.message.notFound"),
         ...(error.requestId ? { requestId: error.requestId } : {}),
       };
     }
     if (error.status === 409) {
-      return { kind: "conflict", status: 409, code, message: error.message || "任务状态已经变化。", ...(error.requestId ? { requestId: error.requestId } : {}) };
+      return { kind: "conflict", status: 409, code, message: error.message || t("board.failure.message.conflict"), ...(error.requestId ? { requestId: error.requestId } : {}) };
     }
     if (error.status === 400) {
-      return { kind: "invalid", status: 400, code, message: error.message || "提交的内容无效。", ...(error.requestId ? { requestId: error.requestId } : {}) };
+      return { kind: "invalid", status: 400, code, message: error.message || t("board.failure.message.invalid"), ...(error.requestId ? { requestId: error.requestId } : {}) };
     }
     if (error.status === 503) {
-      return { kind: "unavailable", status: 503, code, message: "服务暂时不可用。", ...(error.requestId ? { requestId: error.requestId } : {}) };
+      return { kind: "unavailable", status: 503, code, message: t("board.failure.message.unavailable"), ...(error.requestId ? { requestId: error.requestId } : {}) };
     }
-    return { kind: "network", status: error.status, code, message: error.message || "读取失败。", ...(error.requestId ? { requestId: error.requestId } : {}) };
+    return { kind: "network", status: error.status, code, message: error.message || t("board.failure.message.readFailed"), ...(error.requestId ? { requestId: error.requestId } : {}) };
   }
   const message = error instanceof Error && error.message ? error.message : String(error);
   return { kind: "network", message };
@@ -1080,36 +1094,38 @@ export function boardFailureCopy(failure: BoardFailure): {
 } {
   switch (failure.kind) {
     case "auth":
-      return { title: "登录已失效", description: "重新登录后回到这个页面。", action: "login" };
+      return { title: t("board.failure.title.auth"), description: t("board.failure.description.auth"), action: "login" };
     case "permission":
       return {
-        title: "缺少权限",
-        description: failure.missing ? `需要 ${failure.missing}；当前账号缺少这项权限。` : failure.message,
+        title: t("board.failure.title.permission"),
+        description: failure.missing
+          ? t("board.failure.description.permission", { missing: failure.missing })
+          : failure.message,
         action: "back",
       };
     case "not_found":
       return {
-        title: "任务不存在，或你没有访问这个频道",
-        description: "地址没有对应到你可读的任务；它可能已被删除，或频道权限已变化。",
+        title: t("board.failure.title.notFound"),
+        description: t("board.failure.description.notFound"),
         action: "back",
       };
     case "disabled":
-      return { title: "任务看板未启用", description: "这个租户还没有开启任务看板。找租户管理员开启后再试。", action: "back" };
+      return { title: t("board.failure.title.disabled"), description: t("board.failure.description.disabled"), action: "back" };
     case "sync_disabled":
       return {
-        title: "同步未启用",
-        description: "这个租户还没有开启外部同步；任务、频道与自动化不受影响。由租户管理员在租户配置里打开 board.sync.enabled 后生效。",
+        title: t("board.failure.title.syncDisabled"),
+        description: t("board.failure.description.syncDisabled"),
         action: "back",
       };
     case "unavailable":
-      return { title: "服务暂时不可用", description: "没有写入任何内容；稍后重试。", action: "retry" };
+      return { title: t("board.failure.title.unavailable"), description: t("board.failure.description.unavailable"), action: "retry" };
     case "conflict":
-      return { title: "任务状态已经变化", description: failure.message, action: "refresh" };
+      return { title: t("board.failure.title.conflict"), description: failure.message, action: "refresh" };
     case "invalid":
-      return { title: "没有提交成功", description: failure.message, action: null };
+      return { title: t("board.failure.title.invalid"), description: failure.message, action: null };
     case "network":
     default:
-      return { title: "连接中断，结果未确认", description: "可能已经写入。先刷新任务再决定是否重试。", action: "refresh" };
+      return { title: t("board.failure.title.network"), description: t("board.failure.description.network"), action: "refresh" };
   }
 }
 
@@ -1164,7 +1180,7 @@ export function boardChannelSwitcherItems(
     return !archived || channel.path === active;
   });
   return [
-    { value: "", title: "全部频道" },
+    { value: "", title: t("board.channel.all") },
     ...rows.map((channel) => ({ value: channel.path, title: label(channel.path) })),
   ];
 }
@@ -1434,7 +1450,7 @@ class BoardStoreImpl {
     const api = this.api();
     if (!api) {
       this.phase.set("error");
-      this.failure.set({ kind: "network", message: "这个客户端没有任务面传输。" });
+      this.failure.set({ kind: "network", message: t("board.notice.noTransport") });
       return;
     }
     const [meResult, channelsResult, actorsResult] = await Promise.allSettled([
@@ -1841,7 +1857,7 @@ class BoardStoreImpl {
         else this.tokens.set(taskId, { epoch: patch.epoch, token, until });
         return message;
       },
-      `已认领 #${taskId}`,
+      t("board.notice.claimed", { id: taskId }),
     );
   }
 
@@ -1864,7 +1880,7 @@ class BoardStoreImpl {
         this.tokens.set(taskId, { ...token, ...(typeof untilValue === "string" ? { until: untilValue } : { until }) });
         return message;
       },
-      `租约延至 ${boardTimeShort(this.tokens.get(taskId)?.until ?? until)}`,
+      t("board.notice.renewed", { time: boardTimeShort(this.tokens.get(taskId)?.until ?? until) }),
     );
   }
 
@@ -1883,7 +1899,7 @@ class BoardStoreImpl {
         this.tokens.delete(taskId);
         return this.mutationMessage(value);
       },
-      `已释放 #${taskId}`,
+      t("board.notice.released", { id: taskId }),
     );
   }
 
@@ -1901,7 +1917,7 @@ class BoardStoreImpl {
         this.tokens.delete(taskId);
         return this.mutationMessage(value);
       },
-      `已收回 #${taskId} 的认领`,
+      t("board.notice.forceReleased", { id: taskId }),
     );
   }
 
@@ -1920,7 +1936,7 @@ class BoardStoreImpl {
         if (claim) this.tokens.set(taskId, { ...claim, token: claim.token ?? newClaimToken() });
         return this.mutationMessage(value);
       },
-      `已重新认领 #${taskId}`,
+      t("board.notice.takeover", { id: taskId }),
     );
   }
 
@@ -1939,7 +1955,7 @@ class BoardStoreImpl {
         this.tokens.delete(taskId);
         return this.mutationMessage(value);
       },
-      `已完成 #${taskId}`,
+      t("board.notice.completed", { id: taskId }),
     );
   }
 
@@ -1958,7 +1974,7 @@ class BoardStoreImpl {
         this.tokens.delete(taskId);
         return this.mutationMessage(value);
       },
-      `已标记 #${taskId} 失败`,
+      t("board.notice.failed", { id: taskId }),
     );
   }
 
@@ -1988,7 +2004,7 @@ class BoardStoreImpl {
         if (token?.token) this.tokens.delete(taskId);
         return this.mutationMessage(value);
       },
-      `已阻塞 #${taskId}`,
+      t("board.notice.blocked", { id: taskId }),
     );
   }
 
@@ -2003,7 +2019,7 @@ class BoardStoreImpl {
       { ...task, state: task.needs.length ? "waiting" : "ready", blocked: null },
       () => api.boardUnblock(taskId, { ...(replyText ? { reply: replyText } : {}) }),
       (value) => this.mutationMessage(value),
-      "已解除阻塞",
+      t("board.notice.unblocked"),
     );
   }
 
@@ -2018,7 +2034,7 @@ class BoardStoreImpl {
       { ...task, state: "ready" },
       () => api.boardReopen(taskId),
       (value) => this.mutationMessage(value),
-      `已重新打开 #${taskId}`,
+      t("board.notice.reopened", { id: taskId }),
     );
   }
 
@@ -2033,7 +2049,7 @@ class BoardStoreImpl {
       { ...task, for: actor },
       () => api.boardAssign(taskId, { for: actor }),
       (value) => this.mutationMessage(value),
-      actor ? `已指派 #${taskId}` : `#${taskId} 已回到池中`,
+      actor ? t("board.notice.assigned", { id: taskId }) : t("board.notice.assignedPool", { id: taskId }),
     );
   }
 
@@ -2048,7 +2064,7 @@ class BoardStoreImpl {
       { ...task, needs: [...needs], state: task.state === "waiting" || task.state === "ready" ? (needs.length ? "waiting" : "ready") : task.state },
       () => api.boardNeeds(taskId, needs),
       (value) => this.mutationMessage(value),
-      "前置依赖已更新",
+      t("board.notice.needsUpdated"),
     );
   }
 
@@ -2066,7 +2082,7 @@ class BoardStoreImpl {
         this.tokens.delete(taskId);
         return this.mutationMessage(value);
       },
-      `已取消 #${taskId}`,
+      t("board.notice.canceled", { id: taskId }),
     );
   }
 
@@ -2075,7 +2091,7 @@ class BoardStoreImpl {
    * answered in the super-agent surface; the board sees the resulting reply. */
 
   /** Whether the transport implements channel administration. The header
-   * switcher works without it; the "管理频道" entry is only shown when the
+   * switcher works without it; the t("board.channel.manage") entry is only shown when the
    * route exists, so it never offers a dead action (issue #187). */
   canManageChannels(): boolean {
     const api = this.api();
@@ -2090,7 +2106,7 @@ class BoardStoreImpl {
   /** The display label for a channel: the operator alias when one is loaded,
    * otherwise the immutable board path. */
   channelLabel(path: string): string {
-    if (!path) return "全部频道";
+    if (!path) return t("board.channel.all");
     const row = this.channelAdmin().find((channel) => channel.path === path);
     if (row?.displayName?.trim()) return row.displayName.trim();
     const publicRow = this.channels().find((channel) => channel.path === path);
@@ -2151,7 +2167,7 @@ class BoardStoreImpl {
     const api = this.api();
     if (!api?.boardChannelAdmin) {
       this.channelAdminPhase.set("error");
-      this.channelAdminError.set({ kind: "network", message: "这个客户端没有频道管理接口。" });
+      this.channelAdminError.set({ kind: "network", message: t("board.notice.noChannelAdmin") });
       return;
     }
     this.channelAdminPhase.set("loading");
@@ -2189,7 +2205,7 @@ class BoardStoreImpl {
         // so the header does not keep offering it.
         await this.setActiveChannel("");
       }
-      this.flash(input.archived === true ? `已归档频道 ${updated.path}` : input.archived === false ? `已恢复频道 ${updated.path}` : `已更新频道 ${updated.path}`);
+      this.flash(input.archived === true ? t("board.notice.channelArchived", { path: updated.path }) : input.archived === false ? t("board.notice.channelRestored", { path: updated.path }) : t("board.notice.channelUpdated", { path: updated.path }));
       return true;
     } catch (error) {
       this.channelAdminError.set(boardFailureOf(error));
@@ -2212,7 +2228,7 @@ class BoardStoreImpl {
     try {
       const updated = await api.boardUpdateChannelOwner({ path, accountId, action });
       this.replaceChannelAdmin(updated);
-      this.flash(action === "add" ? `已添加频道所有者` : `已移除频道所有者`);
+      this.flash(action === "add" ? t("board.notice.ownerAdded") : t("board.notice.ownerRemoved"));
       return true;
     } catch (error) {
       this.channelAdminError.set(boardFailureOf(error));
@@ -2265,7 +2281,7 @@ class BoardStoreImpl {
       if (this.channelAdminPhase() === "ready" || this.channelAdminPhase() === "empty") {
         void this.loadChannelAdmin();
       }
-      this.flash(`已创建频道 ${created.path}`);
+      this.flash(t("board.notice.channelCreated", { path: created.path }));
       return created.path;
     } catch (error) {
       this.actionError.set({ taskId: "channel", move: "create", failure: boardFailureOf(error) });
@@ -2321,7 +2337,7 @@ class BoardStoreImpl {
         }
         if (value.claim && token) this.tokens.set(message.id, { ...value.claim, token: value.claim.token ?? token });
         this.newTaskKey = null;
-        this.flash(`已创建任务 #${message.id}`);
+        this.flash(t("board.notice.taskCreated", { id: message.id }));
         return message.id;
       }
       return null;
@@ -2395,7 +2411,7 @@ class BoardStoreImpl {
         this.liveStatus.set(next);
         this.liveAttempt.set(attempt);
         if (next === "live" && (manual || was === "reconnecting" || was === "offline")) {
-          this.flash("已恢复实时更新");
+          this.flash(t("board.notice.liveResumed"));
           void this.loadQueue(true);
           if (this.threadId()) void this.refreshThread();
         }
@@ -2504,7 +2520,7 @@ class BoardStoreImpl {
     const api = this.api();
     if (!api) {
       this.syncPhase.set("error");
-      this.syncError.set({ kind: "network", message: "这个客户端没有任务面传输。" });
+      this.syncError.set({ kind: "network", message: t("board.notice.noTransport") });
       return;
     }
     this.syncPhase.set("loading");
@@ -2556,7 +2572,7 @@ class BoardStoreImpl {
     try {
       await api.boardSyncRetryInbox(id, key);
       await this.loadSync();
-      this.flash("已重新排队");
+      this.flash(t("board.notice.requeued"));
       return true;
     } catch (error) {
       this.syncError.set(boardFailureOf(error));
@@ -2577,7 +2593,7 @@ class BoardStoreImpl {
     try {
       await api.boardSyncRetryOutbox(id);
       await this.loadSync();
-      this.flash("已重新排队");
+      this.flash(t("board.notice.requeued"));
       return true;
     } catch (error) {
       this.syncError.set(boardFailureOf(error));
@@ -2613,7 +2629,7 @@ class BoardStoreImpl {
     const api = this.api();
     if (!api) {
       this.automationPhase.set("error");
-      this.automationError.set({ kind: "network", message: "这个客户端没有任务面传输。" });
+      this.automationError.set({ kind: "network", message: t("board.notice.noTransport") });
       return;
     }
     this.automationPhase.set("loading");
@@ -2649,7 +2665,7 @@ class BoardStoreImpl {
     try {
       await api.boardWatcherCreate(input);
       await this.loadAutomation();
-      this.flash("已创建监视器");
+      this.flash(t("board.notice.watcherCreated"));
       return true;
     } catch (error) {
       this.automationError.set(boardFailureOf(error));
@@ -2677,7 +2693,7 @@ class BoardStoreImpl {
     try {
       await api.boardScheduleCreate(input);
       await this.loadAutomation();
-      this.flash("已创建定时任务");
+      this.flash(t("board.notice.scheduleCreated"));
       return true;
     } catch (error) {
       this.automationError.set(boardFailureOf(error));
@@ -2711,12 +2727,12 @@ class BoardStoreImpl {
           watchers: data.watchers.map((watcher) => (watcher.id === id ? { ...watcher, ...updated } : watcher)),
         });
       }
-      this.flash(enabled ? `已启用 ${id}` : `已停用 ${id}`);
+      this.flash(enabled ? t("board.notice.watcherEnabled", { id }) : t("board.notice.watcherDisabled", { id }));
       return true;
     } catch (error) {
       if (before) this.automation.set(before);
       this.automationError.set(boardFailureOf(error));
-      this.flash("开关没有生效", "warning");
+      this.flash(t("board.notice.toggleFailed"), "warning");
       return false;
     } finally {
       this.automationBusy.update((current) => {
@@ -2751,12 +2767,12 @@ class BoardStoreImpl {
           schedules: data.schedules.map((schedule) => (schedule.id === id ? { ...schedule, ...updated } : schedule)),
         });
       }
-      this.flash(enabled ? "定时任务已继续" : "定时任务已暂停");
+      this.flash(enabled ? t("board.notice.scheduleResumed") : t("board.notice.schedulePaused"));
       return true;
     } catch (error) {
       if (before) this.automation.set(before);
       this.automationError.set(boardFailureOf(error));
-      this.flash("开关没有生效", "warning");
+      this.flash(t("board.notice.toggleFailed"), "warning");
       return false;
     } finally {
       this.automationBusy.update((current) => {
@@ -2767,7 +2783,7 @@ class BoardStoreImpl {
     }
   }
 
-  async cancelSchedule(id: string, reason = "取消定时任务"): Promise<boolean> {
+  async cancelSchedule(id: string, reason = t("board.auto.cancelReasonDefault")): Promise<boolean> {
     const api = this.api();
     if (!api) return false;
     this.automationBusy.update((current) => ({ ...current, [id]: true }));
@@ -2783,7 +2799,7 @@ class BoardStoreImpl {
           : data.schedules.filter((schedule) => schedule.id !== id);
         this.automation.set({ ...data, schedules });
       }
-      this.flash("定时任务已取消");
+      this.flash(t("board.notice.scheduleCanceled"));
       return true;
     } catch (error) {
       this.automationError.set(boardFailureOf(error));
@@ -2804,7 +2820,7 @@ class BoardStoreImpl {
       await api.boardWatcherRetryDelivery(watcherId, seq);
       await this.loadAutomation();
       await this.loadWatcherDeliveries(watcherId);
-      this.flash("已重新排队");
+      this.flash(t("board.notice.requeued"));
       return true;
     } catch (error) {
       this.automationError.set(boardFailureOf(error));
@@ -2843,7 +2859,7 @@ class BoardStoreImpl {
         }
       }
       await this.loadAutomation();
-      this.flash("已重新排队");
+      this.flash(t("board.notice.requeued"));
     } catch (error) {
       this.automationError.set(boardFailureOf(error));
     } finally {

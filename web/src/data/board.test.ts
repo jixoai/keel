@@ -2,7 +2,8 @@
 // merges, cursor de-duplication, the strict `moves` rule, lease arithmetic with
 // an injected clock, query round-trips, the optimistic write/rollback path and
 // the sync/automation reads.
-import { expect, test } from "nsh/test";
+import { afterEach, beforeEach, expect, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
 import type { BoardApi, BoardCache, BoardChannelView, BoardMessageView, BoardTaskView } from "./board-wire";
 import {
   boardFailureCopy,
@@ -35,6 +36,7 @@ import {
   taskMoves,
   visibleQueue,
 } from "./board";
+
 import {
   emptyBoardCache,
   mergeChannels,
@@ -50,6 +52,11 @@ import { FixtureBoard } from "./fixture-board";
 import { KeelApiError, KeelHttp, type FetchLike } from "./http";
 import { setEffectivePermissions } from "./permissions";
 import { store } from "./store";
+
+// These assertions pin the Chinese copy the board shipped with; the locale is
+// explicit because the default device locale is English.
+beforeEach(() => setLocale("zh-CN"));
+afterEach(() => setLocale(null));
 
 const NOW = Date.parse("2026-11-27T10:00:00.000Z");
 

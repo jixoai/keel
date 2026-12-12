@@ -12,9 +12,20 @@
 // browser viewport to measure and `forward()` rejects with
 // ERR_NSH_TEST_UNSUPPORTED. Their 4/4 green is therefore VACUOUS (zero
 // assertions in each case); only the web run above proves the clipping.
-import { expect, open, test } from "nsh/test";
+import { afterEach, expect, open, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
 
-const app = (width = 1440) => open("../../../App.tsx", { width, host: { params: { fixture: true } } });
+const zh = () => setLocale("zh-CN");
+afterEach(() => setLocale(null));
+const app = (width = 1440) => {
+  zh();
+  return open("../../../App.tsx", {
+    width,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { fixture: true } },
+  });
+};
 
 /** Whether these tests run on the browser target: only `--target web` has a
  * forward history (`ERR_NSH_TEST_UNSUPPORTED` elsewhere), and only it has the
@@ -186,4 +197,47 @@ test("WEB: 1280——队列页签单行、同步失败行单行，无桌面回�
   expect(right(error!)).toBeLessThanOrEqual(retry!.x);
   expect(right(retry!)).toBeLessThanOrEqual(right(scroll!));
   expect(retry!.clipped).toBe(false);
+}, 120_000);
+
+// ---- issue #191: role → kit size tokens ------------------------------------
+
+const heightOf = (view: Awaited<ReturnType<typeof openBoard>>, selector: string): number => {
+  const box = view.layout(selector);
+  expect(box).toBeDefined();
+  return box!.height;
+};
+
+test("WEB: 1440 控件按角色落到 kit 尺寸令牌（按钮 34 / tabs 38 / dense 28）", async () => {
+  const view = await openBoard(1440);
+  if (!(await browserTarget(view))) return;
+  await view.waitFor("id:board-row-812", { timeout: 20_000 });
+  // Standard actions and form fields share the 34px field shell.
+  expect(heightOf(view, "id:board-new-task")).toBe(34);
+  expect(heightOf(view, "id:board-filter-channel")).toBe(34);
+  expect(heightOf(view, "id:board-filter-archive")).toBe(34);
+  // View tabs are the 38px tab line; dense chrome (shortcut icon) stays 28.
+  expect(heightOf(view, "id:board-view-queue")).toBe(38);
+  expect(heightOf(view, "id:board-state-tab-open")).toBe(38);
+  expect(heightOf(view, "id:board-shortcuts")).toBe(28);
+  // The sheet's fields and footer use the same field height, not 28.
+  await view.press("id:board-new-task");
+  await view.waitFor("id:board-new-task-text", { timeout: 20_000 });
+  expect(heightOf(view, "id:board-new-task-channel")).toBe(34);
+  expect(heightOf(view, "id:board-new-task-label-key")).toBe(34);
+  expect(heightOf(view, "id:board-new-task-submit")).toBe(34);
+}, 120_000);
+
+test("WEB: 390 触控——同一组控件都清过 44px 下限", async () => {
+  const view = await openBoard(390);
+  if (!(await browserTarget(view))) return;
+  await view.waitFor("id:board-row-812", { timeout: 20_000 });
+  expect(heightOf(view, "id:board-new-task")).toBeGreaterThanOrEqual(44);
+  expect(heightOf(view, "id:board-view-queue")).toBeGreaterThanOrEqual(44);
+  expect(heightOf(view, "id:board-state-tab-open")).toBeGreaterThanOrEqual(44);
+  expect(heightOf(view, "id:board-filter-open")).toBeGreaterThanOrEqual(44);
+  await view.press("id:board-new-task");
+  await view.waitFor("id:board-new-task-text", { timeout: 20_000 });
+  expect(heightOf(view, "id:board-new-task-channel")).toBeGreaterThanOrEqual(44);
+  expect(heightOf(view, "id:board-new-task-label-key")).toBeGreaterThanOrEqual(44);
+  expect(heightOf(view, "id:board-new-task-submit")).toBeGreaterThanOrEqual(44);
 }, 120_000);
