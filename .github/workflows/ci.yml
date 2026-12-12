@@ -350,23 +350,45 @@ jobs:
     # Unix-only fault-injection harnesses (chaos/e2e/r1diff/mcpappload) and
     # signal/sidecar tests carry !windows build tags. A green job here is not
     # published-asset Windows verification; that is the real-machine gate.
-    runs-on: windows-latest
+    #
+    # Issue #212: runner selection is a repository variable, never a fixed
+    # label. `WIN_POOL` is a JSON array (documented default
+    # ["self-hosted","Windows","X64"]); when it is unset the expression falls
+    # back to the GitHub-hosted `windows-latest`, so a pool that was never
+    # configured cannot leave this job queued forever (a self-hosted job's
+    # `timeout-minutes` does not start until a runner picks it up, and the
+    # platform only cancels it after 24 hours).
+    runs-on: ${{ fromJSON(vars.WIN_POOL || '["windows-latest"]') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          # A self-hosted runner keeps its working tree between jobs; a hosted
+          # runner starts clean anyway.
+          clean: ${{ runner.environment != 'self-hosted' }}
       - uses: actions/setup-go@v7.1.0
         with:
           go-version: "1.27.3"
-          cache: true
+          # Hosted runners have a fresh home per job, so the actions cache is
+          # their only state. A self-hosted runner keeps Go's own per-user
+          # GOCACHE/GOMODCACHE across jobs already; disabling the archive there
+          # reuses that state in place instead of downloading and uploading it
+          # every run. The pinned toolchain above is what keys the hosted cache,
+          # together with go.sum via setup-go.
+          cache: ${{ runner.environment != 'self-hosted' }}
       - name: gofmt
-        shell: bash
+        # `shell: bash` resolved to the WSL stub on some self-hosted Windows
+        # runners. `pwsh` is on every Windows runner image (and on a self-hosted
+        # pool it is the default shell for `run:`), and the check still fails on
+        # a single unformatted file.
+        shell: pwsh
         run: |
-          unformatted=$(gofmt -l .)
-          if [ -n "$unformatted" ]; then
-            echo "gofmt required for:"
-            echo "$unformatted"
+          $unformatted = & gofmt -l .
+          if ($LASTEXITCODE -ne 0) { Write-Error "gofmt failed"; exit 1 }
+          if ($unformatted) {
+            Write-Error "gofmt required for:`n$($unformatted -join "`n")"
             exit 1
-          fi
+          }
       - name: go vet
         run: go vet ./...
       - name: go test
