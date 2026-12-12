@@ -251,30 +251,33 @@ jobs:
     # release baseline (`nsh test --target tui`, 986 tests at the #217 head) on
     # every pull request and main push.
     #
-    # Two deterministic shards, not by choice: the first single-job run
-    # (e8d7afef, run 48948528550) took 33m27s of job wall time (33m09s suite step), 29m35s in
-    # the runner's totals, over the change's 25-minute budget. `nsh test` takes
-    # one PATH and a directory PATH must be an app root, so each shard runs the
-    # checked-in `scripts/web-tests-shards.json` manifest by moving the other
-    # shard's test files out of `web/` and then running the same no-path
-    # `nsh test --target tui` invocation as the single-job gate. `--check` runs
-    # in both jobs: a test file that no shard lists (or that two shards list)
-    # fails before a single test runs.
+    # Three deterministic shards (issue #212 widened it from two): the suite
+    # work is only half of a shard's wall time. Run 48976643418 measured 20m22.0s
+    # suite / 23m52.8s wall for shard a and 19m15.0s / 22m39.7s for shard b:
+    # ~13-14 minutes of that is the same NSH Rust/host build every job pays
+    # before the first test, so a third shard cuts the parallelizable test work
+    # from ~10m to ~6.3m at unchanged build cost. The split is still fixed and
+    # measured: `scripts/web-tests-shards.json` is balanced from the per-file
+    # runtimes of run 48976643418 (greedy longest-processing-time, 1s per-file
+    # margin), and `--check` proves the union equals every tracked test file.
+    # `nsh test` takes one PATH and a directory PATH must be an app root, so each
+    # shard moves the other shards' files out of `web/` and then runs the same
+    # no-path `nsh test --target tui` invocation as the single-job gate.
     #
-    # Fail-closed on purpose, in both shards: no allowed-failure/quarantine
+    # Fail-closed on purpose, in every shard: no allowed-failure/quarantine
     # list, no retry to hide a flake, no `continue-on-error`. Native-only cases
     # need a real AppKit host, so they report as `○ ... skipped` and stay
     # visible in the totals — they are not deleted and not counted as passes.
     #
-    # `fail-fast: false` keeps the other shard's result when one goes red, so
+    # `fail-fast: false` keeps the other shards' results when one goes red, so
     # the failing file is attributable.
     #
-    # No `needs`: the Go `test`/`test-windows` jobs and this one start in
-    # parallel, and the `image` job keeps depending only on `test`.
+    # No `needs`: the Go `gates`/`race`/`test-windows` jobs and this one start in
+    # parallel, and `image` depends only on the Go jobs.
     strategy:
       fail-fast: false
       matrix:
-        shard: [a, b]
+        shard: [a, b, c]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -294,8 +297,9 @@ jobs:
       # host (3m28s + 10m41s in the single-job run). NSH keeps the cargo output
       # in `~/.cargo/targets` and the built app/host in `~/.nsh/{nshms,builds}`,
       # so a cache hit removes that cost from every PR revision. The key follows
-      # the NSH version and the app's nsh.lock; the shard suffix keeps the two
-      # parallel jobs from saving the same key.
+      # the NSH version and the app's nsh.lock; the shard suffix keeps the
+      # parallel jobs from racing to save the same key. Each job still saves its
+      # own key on a miss, so a partial cache cannot strand the other shards.
       - uses: actions/cache@v4
         with:
           path: |
@@ -308,6 +312,17 @@ jobs:
           restore-keys: |
             nsh-web-tests-${{ runner.os }}-0.9.0-${{ hashFiles('web/nsh.lock') }}-
             nsh-web-tests-${{ runner.os }}-0.9.0-
+      # Issue #212: a self-hosted runner keeps its cache between jobs, so the
+      # archive restore/save above is pure overhead there and the job is told to
+      # reuse the persistent dirs in place. A hosted runner has a fresh home per
+      # job, so the actions/cache step above is its only source. The condition is
+      # `runner.environment`, not a variable, so the two never disagree.
+      - name: reuse the self-hosted cache in place
+        if: runner.environment == 'self-hosted'
+        run: |
+          set -euo pipefail
+          echo "self-hosted: ~/.cargo/targets and ~/.nsh/{nshms,builds} are reused in place"
+          du -sh ~/.cargo/targets ~/.nsh/nshms ~/.nsh/builds 2>/dev/null || true
       - name: verify the shard manifests
         # No NSH needed: the fixture proves the checker rejects an unassigned,
         # duplicated or stale path; --check compares the manifest with

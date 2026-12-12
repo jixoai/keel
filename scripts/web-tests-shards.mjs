@@ -38,7 +38,12 @@ const MANIFEST = path.join(HERE, "web-tests-shards.json");
 // The shards the CI matrix runs. Change this and `.github/workflows/ci.yml`
 // together: `--check` fails if the manifest has any other set, so a new shard
 // cannot exist outside the matrix (and a matrix shard cannot go missing).
-export const SHARD_NAMES = ["a", "b"];
+//
+// Issue #212: two shards left every job waiting ~13-14 minutes for the same
+// NSH Rust/host build before the first test (run 48976643418: shard a took
+// 23m52.8s wall for a 20m22.0s suite). A third shard cuts the parallel test
+// work from ~10m to ~6.3m each while keeping that one-time build unchanged.
+export const SHARD_NAMES = ["a", "b", "c"];
 const TEST_GLOBS = ["web/*.test.ts", "web/*.test.tsx", "web/**/*.test.ts", "web/**/*.test.tsx"];
 const TEST_SUFFIXES = [".test.ts", ".test.tsx"];
 const SKIP_DIRS = new Set(["node_modules", ".nsh", "target", "dist"]);
