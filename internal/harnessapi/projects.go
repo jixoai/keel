@@ -1,0 +1,862 @@
+// Project, project↔session and account-scoped Pin HTTP surface (change
+// keel-work-ia, T0 S.2/S.3).
+//
+// The routes are tenant-scoped and permission-checked at the edge:
+// project.read / project.manage for the container, session.pin (resource-scoped
+// to a visible session) for pins. Mutations publish the existing `sessions`
+// invalidation kind so SSE clients re-read their projections; no polling is
+// introduced and no rows travel in the event.
+package harnessapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/access"
+	"github.com/jixoai/keel/internal/store"
+)
+
+type projectView struct {
+	ProjectID    string          `json:"projectId"`
+	Name         string          `json:"name"`
+	Description  string          `json:"description"`
+	Logo         json.RawMessage `json:"logo"`
+	ArchivedAt   *time.Time      `json:"archivedAt"`
+	CreatedAt    time.Time       `json:"createdAt"`
+	UpdatedAt    time.Time       `json:"updatedAt"`
+	MemberCount  int             `json:"memberCount,omitempty"`
+	SessionCount int             `json:"sessionCount,omitempty"`
+}
+
+type projectMemberView struct {
+	BotID     string             `json:"botId"`
+	CreatedAt time.Time          `json:"createdAt"`
+	Bot       *SessionBotSummary `json:"bot,omitempty"`
+}
+
+type projectSessionView struct {
+	SessionID string    `json:"sessionId"`
+	LinkedAt  time.Time `json:"linkedAt"`
+}
+
+type projectBotView struct {
+	BotID                  string             `json:"botId"`
+	Bot                    *SessionBotSummary `json:"bot,omitempty"`
+	LatestSessionCreatedAt *time.Time         `json:"latestSessionCreatedAt"`
+	LatestSession          *SessionSummary    `json:"latestSession,omitempty"`
+	Sessions               []SessionSummary   `json:"sessions"`
+}
+
+type sessionPinView struct {
+	SessionID   string    `json:"sessionId"`
+	PinnedAt    time.Time `json:"pinnedAt"`
+	SortKey     int64     `json:"sortKey"`
+	SortVersion int64     `json:"sortVersion"`
+}
+
+type pinOrderRequest struct {
+	SessionIDs       []string `json:"sessionIds"`
+	OrderedSessionID []string `json:"orderedSessionIds"`
+	SortVersion      int64    `json:"sortVersion"`
+}
+
+func projectViewOf(record store.ProjectRecord) projectView {
+	return projectView{
+		ProjectID: record.ProjectID.String(), Name: record.Name, Description: record.Description,
+		Logo: record.Logo, ArchivedAt: record.ArchivedAt,
+		CreatedAt: record.CreatedAt.UTC(), UpdatedAt: record.UpdatedAt.UTC(),
+	}
+}
+
+func pinViewOf(record store.SessionPinRecord) sessionPinView {
+	return sessionPinView{
+		SessionID: record.SessionID.String(), PinnedAt: record.PinnedAt.UTC(),
+		SortKey: record.SortKey, SortVersion: record.SortVersion,
+	}
+}
+
+func pinViewsOf(records []store.SessionPinRecord) []sessionPinView {
+	out := make([]sessionPinView, 0, len(records))
+	for _, record := range records {
+		out = append(out, pinViewOf(record))
+	}
+	return out
+}
+
+func (s *Server) projectRoutes() {
+	s.mux.HandleFunc("GET /v1/projects", s.listProjects)
+	s.mux.HandleFunc("POST /v1/projects", s.createProject)
+	s.mux.HandleFunc("GET /v1/projects/{id}", s.getProject)
+	s.mux.HandleFunc("PATCH /v1/projects/{id}", s.updateProject)
+	s.mux.HandleFunc("DELETE /v1/projects/{id}", s.deleteProject)
+	s.mux.HandleFunc("POST /v1/projects/{id}/archive", s.archiveProject)
+	s.mux.HandleFunc("POST /v1/projects/{id}/restore", s.restoreProject)
+	s.mux.HandleFunc("GET /v1/projects/{id}/members", s.listProjectMembers)
+	s.mux.HandleFunc("POST /v1/projects/{id}/members", s.addProjectMember)
+	s.mux.HandleFunc("DELETE /v1/projects/{id}/members/{botId}", s.removeProjectMember)
+	s.mux.HandleFunc("GET /v1/projects/{id}/sessions", s.listProjectSessions)
+	s.mux.HandleFunc("POST /v1/projects/{id}/sessions", s.linkProjectSession)
+	s.mux.HandleFunc("DELETE /v1/projects/{id}/sessions/{sessionId}", s.unlinkProjectSession)
+
+	s.mux.HandleFunc("GET /v1/sessions/{id}/projects", s.listSessionProjects)
+	s.mux.HandleFunc("POST /v1/sessions/{id}/projects", s.linkSessionProject)
+	s.mux.HandleFunc("DELETE /v1/sessions/{id}/projects/{projectId}", s.unlinkSessionProject)
+
+	s.mux.HandleFunc("GET /v1/session-pins", s.listSessionPins)
+	s.mux.HandleFunc("PUT /v1/session-pins/{sessionId}", s.pinSession)
+	s.mux.HandleFunc("DELETE /v1/session-pins/{sessionId}", s.unpinSession)
+	s.mux.HandleFunc("PUT /v1/session-pins/order", s.reorderSessionPins)
+	// The design's route is /v1/pins/order; keep it as an alias of the
+	// session-pins collection so both spellings are one implementation.
+	s.mux.HandleFunc("PUT /v1/pins/order", s.reorderSessionPins)
+}
+
+func writeProjectStoreError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, store.ErrProjectNotFound):
+		writeIdentityError(w, http.StatusNotFound, "project_not_found", "project not found")
+	case errors.Is(err, store.ErrProjectMemberExists):
+		writeIdentityError(w, http.StatusConflict, "project_member_exists", "bot is already a project member")
+	case errors.Is(err, store.ErrProjectSessionExists):
+		writeIdentityError(w, http.StatusConflict, "project_session_exists", "session is already linked to the project")
+	case errors.Is(err, store.ErrProjectMemberRequired):
+		writeIdentityError(w, http.StatusConflict, "project_member_required",
+			"the session's bot is not a project member; confirm adding it first")
+	case errors.Is(err, store.ErrNotFound):
+		writeIdentityError(w, http.StatusNotFound, "not_found", "not found")
+	case errors.Is(err, store.ErrInvalid):
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+	default:
+		writeErr(w, http.StatusInternalServerError, err)
+	}
+}
+
+func (s *Server) projectIDFromPath(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
+	id, err := uuid.Parse(strings.TrimSpace(r.PathValue("id")))
+	if err != nil || id == uuid.Nil {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request", "project id must be a UUID")
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+func (s *Server) botSummary(ctx context.Context, tenantID uuid.UUID, botID string) *SessionBotSummary {
+	if s.cfg.Identity == nil || botID == "" {
+		return nil
+	}
+	bot, err := s.cfg.Identity.GetBot(ctx, tenantID, botID)
+	if err != nil {
+		return nil
+	}
+	summary := &SessionBotSummary{ID: bot.ID, Name: bot.Name}
+	if len(bot.Avatar) > 0 {
+		summary.Avatar = bot.Avatar
+	}
+	if profile, err := s.cfg.Identity.GetProfile(ctx, tenantID, bot.ProfileID); err == nil {
+		summary.AccountID = profile.AccountID.String()
+		if role, err := s.cfg.Identity.GetRole(ctx, tenantID, profile.RoleID); err == nil {
+			summary.Title = role.Name
+		}
+	}
+	return summary
+}
+
+func (s *Server) listProjects(w http.ResponseWriter, r *http.Request) {
+	_, tenantID, ok := s.requireKey(w, r, access.KeyProjectRead)
+	if !ok {
+		return
+	}
+	limit, err := identityLimit(r)
+	if err != nil {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	records, err := s.cfg.Identity.ListProjects(r.Context(), tenantID, identityFlag(r, "includeArchived"), limit)
+	if err != nil {
+		writeProjectStoreError(w, err)
+		return
+	}
+	views := make([]projectView, 0, len(records))
+	for _, record := range records {
+		views = append(views, projectViewOf(record))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"projects": views})
+}
+
+func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
+	_, tenantID, ok := s.requireKey(w, r, access.KeyProjectManage)
+	if !ok {
+		return
+	}
+	var body struct {
+		Name         string          `json:"name"`
+		Description  string          `json:"description"`
+		Logo         json.RawMessage `json:"logo"`
+		MemberBotIDs []string        `json:"memberBotIds"`
+		SessionID    string          `json:"sessionId"`
+	}
+	if err := decodeBody(w, r, s.cfg.MaxBody, &body); err != nil {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	if strings.TrimSpace(body.Name) == "" {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request", "name is required")
+		return
+	}
+	var source *uuid.UUID
+	if strings.TrimSpace(body.SessionID) != "" {
+		id, err := uuid.Parse(strings.TrimSpace(body.SessionID))
+		if err != nil {
+			writeIdentityError(w, http.StatusBadRequest, "invalid_request", "sessionId must be a UUID")
+			return
+		}
+		source = &id
+	}
+	record := store.ProjectRecord{
+		TenantID: tenantID, ProjectID: uuid.New(), Name: body.Name,
+		Description: body.Description, Logo: body.Logo,
+	}
+	created, err := s.cfg.Identity.CreateProjectBundle(r.Context(), record, body.MemberBotIDs, source)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			writeIdentityError(w, http.StatusNotFound, "session_not_found", "source session not found")
+			return
+		}
+		writeProjectStoreError(w, err)
+		return
+	}
+	s.identityChanged(tenantID, IdentityEventSessions)
+	writeJSON(w, http.StatusCreated, map[string]any{"project": projectViewOf(created)})
+}
+
+func (s *Server) getProject(w http.ResponseWriter, r *http.Request) {
+	_, tenantID, ok := s.requireKey(w, r, access.KeyProjectRead)
+	if !ok {
+		return
+	}
+	projectID, ok := s.projectIDFromPath(w, r)
+	if !ok {
+		return
+	}
+	project, err := s.cfg.Identity.GetProject(r.Context(), tenantID, projectID)
+	if err != nil {
+		writeProjectStoreError(w, err)
+		return
+	}
+	members, err := s.cfg.Identity.ListProjectMembers(r.Context(), tenantID, projectID, maxIdentityPageLimit)
+	if err != nil {
+		writeProjectStoreError(w, err)
+		return
+	}
+	links, err := s.cfg.Identity.ListProjectSessions(r.Context(), tenantID, projectID, maxIdentityPageLimit)
+	if err != nil {
+		writeProjectStoreError(w, err)
+		return
+	}
+	view := projectViewOf(project)
+	view.MemberCount = len(members)
+	view.SessionCount = len(links)
+	memberViews := make([]projectMemberView, 0, len(members))
+	for _, member := range members {
+		memberViews = append(memberViews, projectMemberView{
+			BotID: member.BotID, CreatedAt: member.CreatedAt.UTC(),
+			Bot: s.botSummary(r.Context(), tenantID, member.BotID),
+		})
+	}
+	linkViews := make([]projectSessionView, 0, len(links))
+	for _, link := range links {
+		linkViews = append(linkViews, projectSessionView{
+			SessionID: link.SessionID.String(), LinkedAt: link.CreatedAt.UTC(),
+		})
+	}
+	bots := s.projectBots(r, tenantID, members, links)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"project": view, "members": memberViews, "sessions": linkViews, "bots": bots,
+	})
+}
+
+// projectBots builds the Projects L2 projection. The latest row is the member
+// Bot's session with the greatest create_time, not the greatest updated_at.
+func (s *Server) projectBots(r *http.Request, tenantID uuid.UUID, members []store.ProjectMemberRecord, links []store.ProjectSessionRecord) []projectBotView {
+	linked := make(map[string]bool, len(links))
+	for _, link := range links {
+		linked[link.SessionID.String()] = true
+	}
+	var summaries []SessionSummary
+	if s.cfg.Sessions != nil {
+		if modeLister, ok := s.cfg.Sessions.(SessionModeLister); ok {
+			if page, err := modeLister.ListSessionSummariesMode(r.Context(), tenantID, "projects", maxSessionsLimit, ""); err == nil {
+				summaries = page.Sessions
+			}
+		} else if page, err := s.cfg.Sessions.ListSessionSummaries(r.Context(), tenantID, maxSessionsLimit, ""); err == nil {
+			summaries = page.Sessions
+		}
+	}
+	byBot := make(map[string][]SessionSummary)
+	for _, summary := range summaries {
+		if !linked[summary.SessionID] {
+			continue
+		}
+		if summary.Bot == nil {
+			continue
+		}
+		byBot[summary.Bot.ID] = append(byBot[summary.Bot.ID], summary)
+	}
+	out := make([]projectBotView, 0, len(members))
+	for _, member := range members {
+		entry := projectBotView{
+			BotID: member.BotID, Bot: s.botSummary(r.Context(), tenantID, member.BotID),
+			Sessions: []SessionSummary{},
+		}
+		sessions := byBot[member.BotID]
+		sort.SliceStable(sessions, func(i, j int) bool {
+			if sessions[i].CreatedAt.Equal(sessions[j].CreatedAt) {
+				return sessions[i].SessionID < sessions[j].SessionID
+			}
+			return sessions[i].CreatedAt.After(sessions[j].CreatedAt)
+		})
+		entry.Sessions = sessions
+		if len(sessions) > 0 {
+			latest := sessions[0]
+			entry.LatestSession = &latest
+			at := latest.CreatedAt.UTC()
+			entry.LatestSessionCreatedAt = &at
+		}
+		out = append(out, entry)
+	}
+	// Bots with no session still appear (explicit membership), after the ones
+	// that have a latest session, then by bot id.
+	sort.SliceStable(out, func(i, j int) bool {
+		if (out[i].LatestSessionCreatedAt == nil) != (out[j].LatestSessionCreatedAt == nil) {
+			return out[i].LatestSessionCreatedAt != nil
+		}
+		if out[i].LatestSessionCreatedAt != nil && !out[i].LatestSessionCreatedAt.Equal(*out[j].LatestSessionCreatedAt) {
+			return out[i].LatestSessionCreatedAt.After(*out[j].LatestSessionCreatedAt)
+		}
+		return out[i].BotID < out[j].BotID
+	})
+	return out
+}
+
+func (s *Server) updateProject(w http.ResponseWriter, r *http.Request) {
+	_, tenantID, ok := s.requireKey(w, r, access.KeyProjectManage)
+	if !ok {
+		return
+	}
+	projectID, ok := s.projectIDFromPath(w, r)
+	if !ok {
+		return
+	}
+	current, err := s.cfg.Identity.GetProject(r.Context(), tenantID, projectID)
+	if err != nil {
+		writeProjectStoreError(w, err)
+		return
+	}
+	var body struct {
+		Name        *string         `json:"name"`
+		Description *string         `json:"description"`
+		Logo        json.RawMessage `json:"logo"`
+	}
+	if err := decodeBody(w, r, s.cfg.MaxBody, &body); err != nil {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	if body.Name != nil {
+		current.Name = *body.Name
+	}
+	if body.Description != nil {
+		current.Description = *body.Description
+	}
+	if len(body.Logo) > 0 {
+		current.Logo = body.Logo
+	}
+	updated, err := s.cfg.Identity.UpdateProject(r.Context(), current)
+	if err != nil {
+		writeProjectStoreError(w, err)
+		return
+	}
+	s.identityChanged(tenantID, IdentityEventSessions)
+	writeJSON(w, http.StatusOK, map[string]any{"project": projectViewOf(updated)})
+}
+
+func (s *Server) setProjectArchived(w http.ResponseWriter, r *http.Request, archived bool) {
+	_, tenantID, ok := s.requireKey(w, r, access.KeyProjectManage)
+	if !ok {
+		return
+	}
+	projectID, ok := s.projectIDFromPath(w, r)
+	if !ok {
+		return
+	}
+	if err := s.cfg.Identity.SetProjectArchived(r.Context(), tenantID, projectID, archived); err != nil {
+		writeProjectStoreError(w, err)
+		return
+	}
+	s.identityChanged(tenantID, IdentityEventSessions)
+	writeJSON(w, http.StatusOK, map[string]any{"projectId": projectID.String(), "archived": archived})
+}
+
+func (s *Server) archiveProject(w http.ResponseWriter, r *http.Request) {
+	s.setProjectArchived(w, r, true)
+}
+
+func (s *Server) restoreProject(w http.ResponseWriter, r *http.Request) {
+	s.setProjectArchived(w, r, false)
+}
+
+func (s *Server) deleteProject(w http.ResponseWriter, r *http.Request) {
+	_, tenantID, ok := s.requireKey(w, r, access.KeyProjectManage)
+	if !ok {
+		return
+	}
+	projectID, ok := s.projectIDFromPath(w, r)
+	if !ok {
+		return
+	}
+	if err := s.cfg.Identity.DeleteProject(r.Context(), tenantID, projectID); err != nil {
+		writeProjectStoreError(w, err)
+		return
+	}
+	s.identityChanged(tenantID, IdentityEventSessions)
+	writeJSON(w, http.StatusOK, map[string]any{"projectId": projectID.String(), "deleted": true})
+}
+
+func (s *Server) listProjectMembers(w http.ResponseWriter, r *http.Request) {
+	_, tenantID, ok := s.requireKey(w, r, access.KeyProjectRead)
+	if !ok {
+		return
+	}
+	projectID, ok := s.projectIDFromPath(w, r)
+	if !ok {
+		return
+	}
+	members, err := s.cfg.Identity.ListProjectMembers(r.Context(), tenantID, projectID, maxIdentityPageLimit)
+	if err != nil {
+		writeProjectStoreError(w, err)
+		return
+	}
+	views := make([]projectMemberView, 0, len(members))
+	for _, member := range members {
+		views = append(views, projectMemberView{
+			BotID: member.BotID, CreatedAt: member.CreatedAt.UTC(),
+			Bot: s.botSummary(r.Context(), tenantID, member.BotID),
+		})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"members": views})
+}
+
+func (s *Server) addProjectMember(w http.ResponseWriter, r *http.Request) {
+	_, tenantID, ok := s.requireKey(w, r, access.KeyProjectManage)
+	if !ok {
+		return
+	}
+	projectID, ok := s.projectIDFromPath(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		BotID string `json:"botId"`
+	}
+	if err := decodeBody(w, r, s.cfg.MaxBody, &body); err != nil {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	created, err := s.cfg.Identity.AddProjectMember(r.Context(), tenantID, projectID, body.BotID)
+	if err != nil {
+		writeProjectStoreError(w, err)
+		return
+	}
+	if !created {
+		writeProjectStoreError(w, store.ErrProjectMemberExists)
+		return
+	}
+	s.identityChanged(tenantID, IdentityEventSessions)
+	writeJSON(w, http.StatusCreated, map[string]any{"projectId": projectID.String(), "botId": body.BotID})
+}
+
+func (s *Server) removeProjectMember(w http.ResponseWriter, r *http.Request) {
+	_, tenantID, ok := s.requireKey(w, r, access.KeyProjectManage)
+	if !ok {
+		return
+	}
+	projectID, ok := s.projectIDFromPath(w, r)
+	if !ok {
+		return
+	}
+	botID := strings.TrimSpace(r.PathValue("botId"))
+	if err := s.cfg.Identity.RemoveProjectMember(r.Context(), tenantID, projectID, botID); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			writeIdentityError(w, http.StatusNotFound, "project_member_not_found", "project member not found")
+			return
+		}
+		writeProjectStoreError(w, err)
+		return
+	}
+	s.identityChanged(tenantID, IdentityEventSessions)
+	writeJSON(w, http.StatusOK, map[string]any{"projectId": projectID.String(), "botId": botID, "removed": true})
+}
+
+func (s *Server) listProjectSessions(w http.ResponseWriter, r *http.Request) {
+	_, tenantID, ok := s.requireKey(w, r, access.KeyProjectRead)
+	if !ok {
+		return
+	}
+	projectID, ok := s.projectIDFromPath(w, r)
+	if !ok {
+		return
+	}
+	links, err := s.cfg.Identity.ListProjectSessions(r.Context(), tenantID, projectID, maxIdentityPageLimit)
+	if err != nil {
+		writeProjectStoreError(w, err)
+		return
+	}
+	views := make([]projectSessionView, 0, len(links))
+	for _, link := range links {
+		views = append(views, projectSessionView{SessionID: link.SessionID.String(), LinkedAt: link.CreatedAt.UTC()})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"sessions": views})
+}
+
+func (s *Server) linkProjectSession(w http.ResponseWriter, r *http.Request) {
+	_, tenantID, ok := s.requireKey(w, r, access.KeyProjectManage)
+	if !ok {
+		return
+	}
+	projectID, ok := s.projectIDFromPath(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		SessionID string `json:"sessionId"`
+		AddMember bool   `json:"addMember"`
+	}
+	if err := decodeBody(w, r, s.cfg.MaxBody, &body); err != nil {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	sessionID, err := uuid.Parse(strings.TrimSpace(body.SessionID))
+	if err != nil {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request", "sessionId must be a UUID")
+		return
+	}
+	created, err := s.cfg.Identity.LinkProjectSession(r.Context(), tenantID, projectID, sessionID, body.AddMember)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			writeIdentityError(w, http.StatusNotFound, "session_not_found", "session not found")
+			return
+		}
+		writeProjectStoreError(w, err)
+		return
+	}
+	if !created {
+		writeProjectStoreError(w, store.ErrProjectSessionExists)
+		return
+	}
+	s.identityChanged(tenantID, IdentityEventSessions)
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"projectId": projectID.String(), "sessionId": sessionID.String(),
+	})
+}
+
+func (s *Server) unlinkProjectSession(w http.ResponseWriter, r *http.Request) {
+	_, tenantID, ok := s.requireKey(w, r, access.KeyProjectManage)
+	if !ok {
+		return
+	}
+	projectID, ok := s.projectIDFromPath(w, r)
+	if !ok {
+		return
+	}
+	sessionID, err := uuid.Parse(strings.TrimSpace(r.PathValue("sessionId")))
+	if err != nil {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request", "sessionId must be a UUID")
+		return
+	}
+	if err := s.cfg.Identity.UnlinkProjectSession(r.Context(), tenantID, projectID, sessionID); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			writeIdentityError(w, http.StatusNotFound, "project_session_not_found", "session is not linked to the project")
+			return
+		}
+		writeProjectStoreError(w, err)
+		return
+	}
+	s.identityChanged(tenantID, IdentityEventSessions)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"projectId": projectID.String(), "sessionId": sessionID.String(), "removed": true,
+	})
+}
+
+func (s *Server) listSessionProjects(w http.ResponseWriter, r *http.Request) {
+	tenantID, ok := tenantFrom(w, r)
+	if !ok {
+		return
+	}
+	sessionID, ok := sessionFrom(w, r)
+	if !ok {
+		return
+	}
+	if !s.authorizeSessionResource(w, r, tenantID, sessionID, access.KeySessionRead) {
+		return
+	}
+	projects, err := s.cfg.Identity.ListSessionProjects(r.Context(), tenantID, sessionID)
+	if err != nil {
+		writeProjectStoreError(w, err)
+		return
+	}
+	views := make([]projectView, 0, len(projects))
+	for _, project := range projects {
+		views = append(views, projectViewOf(project))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"projects": views})
+}
+
+func (s *Server) linkSessionProject(w http.ResponseWriter, r *http.Request) {
+	_, tenantID, ok := s.requireKey(w, r, access.KeyProjectManage)
+	if !ok {
+		return
+	}
+	sessionID, ok := sessionFrom(w, r)
+	if !ok {
+		return
+	}
+	if !s.authorizeSessionResource(w, r, tenantID, sessionID, access.KeySessionRead) {
+		return
+	}
+	var body struct {
+		ProjectID string `json:"projectId"`
+		AddMember bool   `json:"addMember"`
+	}
+	if err := decodeBody(w, r, s.cfg.MaxBody, &body); err != nil {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	projectID, err := uuid.Parse(strings.TrimSpace(body.ProjectID))
+	if err != nil {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request", "projectId must be a UUID")
+		return
+	}
+	created, err := s.cfg.Identity.LinkProjectSession(r.Context(), tenantID, projectID, sessionID, body.AddMember)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			writeIdentityError(w, http.StatusNotFound, "project_not_found", "project not found")
+			return
+		}
+		writeProjectStoreError(w, err)
+		return
+	}
+	if !created {
+		writeProjectStoreError(w, store.ErrProjectSessionExists)
+		return
+	}
+	s.identityChanged(tenantID, IdentityEventSessions)
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"projectId": projectID.String(), "sessionId": sessionID.String(),
+	})
+}
+
+func (s *Server) unlinkSessionProject(w http.ResponseWriter, r *http.Request) {
+	_, tenantID, ok := s.requireKey(w, r, access.KeyProjectManage)
+	if !ok {
+		return
+	}
+	sessionID, ok := sessionFrom(w, r)
+	if !ok {
+		return
+	}
+	if !s.authorizeSessionResource(w, r, tenantID, sessionID, access.KeySessionRead) {
+		return
+	}
+	projectID, err := uuid.Parse(strings.TrimSpace(r.PathValue("projectId")))
+	if err != nil {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request", "projectId must be a UUID")
+		return
+	}
+	if err := s.cfg.Identity.UnlinkProjectSession(r.Context(), tenantID, projectID, sessionID); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			writeIdentityError(w, http.StatusNotFound, "project_session_not_found", "session is not linked to the project")
+			return
+		}
+		writeProjectStoreError(w, err)
+		return
+	}
+	s.identityChanged(tenantID, IdentityEventSessions)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"projectId": projectID.String(), "sessionId": sessionID.String(), "removed": true,
+	})
+}
+
+func (s *Server) listSessionPins(w http.ResponseWriter, r *http.Request) {
+	principal, tenantID, ok := s.requireHeldKey(w, r, access.KeySessionPin)
+	if !ok {
+		return
+	}
+	pins, err := s.cfg.Identity.ListSessionPins(r.Context(), tenantID, principal.AccountID)
+	if err != nil {
+		writeProjectStoreError(w, err)
+		return
+	}
+	// Pins are account-scoped, but a pin for a session the caller can no longer
+	// see must not leak its id. Filter through the same visibility relation.
+	if len(pins) > 0 {
+		ids := make([]string, 0, len(pins))
+		for _, pin := range pins {
+			ids = append(ids, pin.SessionID.String())
+		}
+		visible, err := s.cfg.Access.Visible(r.Context(), principal, access.KeySessionPin, "session", ids)
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, err)
+			return
+		}
+		if !visible.Allowed() {
+			writeDenied(w, visible.Decision)
+			return
+		}
+		allowed := make(map[string]bool, len(visible.IDs))
+		for _, id := range visible.IDs {
+			allowed[id] = true
+		}
+		filtered := pins[:0]
+		for _, pin := range pins {
+			if allowed[pin.SessionID.String()] {
+				filtered = append(filtered, pin)
+			}
+		}
+		pins = filtered
+	}
+	var version int64
+	for _, pin := range pins {
+		if pin.SortVersion > version {
+			version = pin.SortVersion
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"pins": pinViewsOf(pins), "sortVersion": version})
+}
+
+func (s *Server) pinSession(w http.ResponseWriter, r *http.Request) {
+	_, tenantID, ok := s.requireResource(w, r, access.KeySessionPin, "session", r.PathValue("sessionId"))
+	if !ok {
+		return
+	}
+	sessionID, err := uuid.Parse(strings.TrimSpace(r.PathValue("sessionId")))
+	if err != nil {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request", "sessionId must be a UUID")
+		return
+	}
+	principal, err := s.cfg.Access.Principal(r.Context(), tenantID)
+	if err != nil {
+		writeIdentityError(w, http.StatusUnauthorized, "invalid_session", "authentication required")
+		return
+	}
+	pin, version, err := s.cfg.Identity.PinSession(r.Context(), tenantID, principal.AccountID, sessionID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			writeIdentityError(w, http.StatusNotFound, "session_not_found", "session not found")
+			return
+		}
+		writeProjectStoreError(w, err)
+		return
+	}
+	s.identityChanged(tenantID, IdentityEventSessions)
+	writeJSON(w, http.StatusOK, map[string]any{"pin": pinViewOf(pin), "sortVersion": version})
+}
+
+func (s *Server) unpinSession(w http.ResponseWriter, r *http.Request) {
+	_, tenantID, ok := s.requireResource(w, r, access.KeySessionPin, "session", r.PathValue("sessionId"))
+	if !ok {
+		return
+	}
+	sessionID, err := uuid.Parse(strings.TrimSpace(r.PathValue("sessionId")))
+	if err != nil {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request", "sessionId must be a UUID")
+		return
+	}
+	principal, err := s.cfg.Access.Principal(r.Context(), tenantID)
+	if err != nil {
+		writeIdentityError(w, http.StatusUnauthorized, "invalid_session", "authentication required")
+		return
+	}
+	removed, err := s.cfg.Identity.UnpinSession(r.Context(), tenantID, principal.AccountID, sessionID)
+	if err != nil {
+		writeProjectStoreError(w, err)
+		return
+	}
+	if removed {
+		s.identityChanged(tenantID, IdentityEventSessions)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"sessionId": sessionID.String(), "removed": removed})
+}
+
+func (s *Server) reorderSessionPins(w http.ResponseWriter, r *http.Request) {
+	principal, tenantID, ok := s.requireHeldKey(w, r, access.KeySessionPin)
+	if !ok {
+		return
+	}
+	var body pinOrderRequest
+	if err := decodeBody(w, r, s.cfg.MaxBody, &body); err != nil {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	ids := body.SessionIDs
+	if len(ids) == 0 {
+		ids = body.OrderedSessionID
+	}
+	ordered := make([]uuid.UUID, 0, len(ids))
+	for _, raw := range ids {
+		id, err := uuid.Parse(strings.TrimSpace(raw))
+		if err != nil {
+			writeIdentityError(w, http.StatusBadRequest, "invalid_request", "sessionIds must be UUIDs")
+			return
+		}
+		ordered = append(ordered, id)
+	}
+	// Every id must be a session the caller can see/pin.
+	candidates := make([]string, 0, len(ordered))
+	for _, id := range ordered {
+		candidates = append(candidates, id.String())
+	}
+	if len(candidates) > 0 {
+		visible, err := s.cfg.Access.Visible(r.Context(), principal, access.KeySessionPin, "session", candidates)
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, err)
+			return
+		}
+		if !visible.Allowed() {
+			writeDenied(w, visible.Decision)
+			return
+		}
+		allowed := make(map[string]bool, len(visible.IDs))
+		for _, id := range visible.IDs {
+			allowed[id] = true
+		}
+		for _, id := range candidates {
+			if !allowed[id] {
+				writeIdentityError(w, http.StatusForbidden, "forbidden", "a pinned session is not visible to this account")
+				return
+			}
+		}
+	}
+	pins, version, err := s.cfg.Identity.ReorderSessionPins(r.Context(), tenantID, principal.AccountID, ordered, body.SortVersion)
+	if err != nil {
+		var conflict *store.PinVersionConflictError
+		if errors.As(err, &conflict) {
+			writeJSON(w, http.StatusConflict, map[string]any{
+				"error":       "pin order was updated by another device",
+				"code":        "pin_version_conflict",
+				"pins":        pinViewsOf(conflict.Pins),
+				"sortVersion": conflict.CurrentVersion,
+			})
+			return
+		}
+		writeProjectStoreError(w, err)
+		return
+	}
+	s.identityChanged(tenantID, IdentityEventSessions)
+	writeJSON(w, http.StatusOK, map[string]any{"pins": pinViewsOf(pins), "sortVersion": version})
+}

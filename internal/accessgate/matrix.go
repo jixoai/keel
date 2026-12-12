@@ -197,6 +197,33 @@ var rules = []Rule{
 	// super-admin check as the reads above.
 	route(http.MethodGet, "/v1/storage/events", ModeOperator, ""),
 
+	// --- Work IA: Projects, project↔session links and account-scoped pins -----
+	// Project membership is data, not a permission relation, so project.read /
+	// project.manage are tenant-level keys. The session-link handlers also
+	// enforce session visibility; the pin routes use the resource-scoped
+	// session.pin key.
+	route(http.MethodGet, "/v1/projects", ModeKey, access.KeyProjectRead),
+	route(http.MethodPost, "/v1/projects", ModeKey, access.KeyProjectManage),
+	route(http.MethodGet, "/v1/projects/{id}", ModeKey, access.KeyProjectRead),
+	route(http.MethodPatch, "/v1/projects/{id}", ModeKey, access.KeyProjectManage),
+	route(http.MethodDelete, "/v1/projects/{id}", ModeKey, access.KeyProjectManage),
+	route(http.MethodPost, "/v1/projects/{id}/archive", ModeKey, access.KeyProjectManage),
+	route(http.MethodPost, "/v1/projects/{id}/restore", ModeKey, access.KeyProjectManage),
+	route(http.MethodGet, "/v1/projects/{id}/members", ModeKey, access.KeyProjectRead),
+	route(http.MethodPost, "/v1/projects/{id}/members", ModeKey, access.KeyProjectManage),
+	route(http.MethodDelete, "/v1/projects/{id}/members/{botId}", ModeKey, access.KeyProjectManage),
+	route(http.MethodGet, "/v1/projects/{id}/sessions", ModeKey, access.KeyProjectRead),
+	route(http.MethodPost, "/v1/projects/{id}/sessions", ModeKey, access.KeyProjectManage),
+	route(http.MethodDelete, "/v1/projects/{id}/sessions/{sessionId}", ModeKey, access.KeyProjectManage),
+	route(http.MethodGet, "/v1/sessions/{id}/projects", ModeKey, access.KeyProjectRead),
+	route(http.MethodPost, "/v1/sessions/{id}/projects", ModeKey, access.KeyProjectManage),
+	route(http.MethodDelete, "/v1/sessions/{id}/projects/{projectId}", ModeKey, access.KeyProjectManage),
+	route(http.MethodGet, "/v1/session-pins", ModeHeldKey, access.KeySessionPin),
+	resource(http.MethodPut, "/v1/session-pins/{sessionId}", access.KeySessionPin, "session", "path:sessionId"),
+	resource(http.MethodDelete, "/v1/session-pins/{sessionId}", access.KeySessionPin, "session", "path:sessionId"),
+	route(http.MethodPut, "/v1/session-pins/order", ModeHeldKey, access.KeySessionPin),
+	route(http.MethodPut, "/v1/pins/order", ModeHeldKey, access.KeySessionPin),
+
 	// --- sessions ----------------------------------------------------------
 	route(http.MethodGet, "/v1/sessions", ModeHeldKey, access.KeySessionRead),
 	route(http.MethodPost, "/v1/sessions", ModeHeldKey, access.KeySessionWrite),
