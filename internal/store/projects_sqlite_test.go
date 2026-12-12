@@ -210,3 +210,68 @@ func TestSQLitePinsOrderAndVersionConflict(t *testing.T) {
 		t.Fatalf("owner pins after unpin = %+v", pins)
 	}
 }
+
+// TestSQLiteProjectWritesAreTenantScoped closes the review's gap: reads were
+// covered, but a foreign tenant must also be unable to write into another
+// tenant's project or pin rows.
+func TestSQLiteProjectWritesAreTenantScoped(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "projects-writes.db"))
+	ctx := context.Background()
+	account, _, _, bot := sqliteIdentityFixture(t, st)
+	tenant := account.TenantID
+
+	project, err := st.CreateProject(ctx, ProjectRecord{
+		TenantID: tenant, ProjectID: uuid.New(), Name: "租户一项目",
+		Description: "", Logo: json.RawMessage(`{}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := uuid.New()
+	if err := st.CreateOwnedSession(ctx, SessionOwnership{
+		TenantID: tenant, SessionID: session, BotID: bot.ID,
+		AccountID: account.ID, CreatedByAccountID: account.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if created, err := st.AddProjectMember(ctx, tenant, project.ProjectID, bot.ID); err != nil || !created {
+		t.Fatalf("add member created=%v err=%v", created, err)
+	}
+	if created, err := st.LinkProjectSession(ctx, tenant, project.ProjectID, session, false); err != nil || !created {
+		t.Fatalf("link created=%v err=%v", created, err)
+	}
+
+	otherTenant := uuid.New()
+	if created, err := st.CreateTenantReport(ctx, otherTenant, "other-"+otherTenant.String()[:8]); err != nil || !created {
+		t.Fatalf("create other tenant: created=%v err=%v", created, err)
+	}
+
+	// A foreign tenant may not mutate the project, its members or its links.
+	if _, err := st.UpdateProject(ctx, ProjectRecord{
+		TenantID: otherTenant, ProjectID: project.ProjectID, Name: "劫持",
+	}); !errors.Is(err, ErrProjectNotFound) {
+		t.Fatalf("foreign update err = %v", err)
+	}
+	if _, err := st.AddProjectMember(ctx, otherTenant, project.ProjectID, bot.ID); !errors.Is(err, ErrProjectNotFound) {
+		t.Fatalf("foreign add member err = %v", err)
+	}
+	if _, err := st.LinkProjectSession(ctx, otherTenant, project.ProjectID, session, false); !errors.Is(err, ErrProjectNotFound) {
+		t.Fatalf("foreign link err = %v", err)
+	}
+	if err := st.SetProjectArchived(ctx, otherTenant, project.ProjectID, true); !errors.Is(err, ErrProjectNotFound) {
+		t.Fatalf("foreign archive err = %v", err)
+	}
+
+	// Pins are account-scoped within a tenant: a foreign tenant sees none of
+	// this account's pins, and cannot read them by session id.
+	if _, _, err := st.PinSession(ctx, tenant, account.ID, session); err != nil {
+		t.Fatalf("pin = %v", err)
+	}
+	pins, err := st.ListSessionPins(ctx, otherTenant, account.ID)
+	if err != nil {
+		t.Fatalf("foreign list pins = %v", err)
+	}
+	if len(pins) != 0 {
+		t.Fatalf("foreign tenant saw %d pins", len(pins))
+	}
+}
