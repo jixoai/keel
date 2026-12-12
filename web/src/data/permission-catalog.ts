@@ -45,6 +45,11 @@ export const CAPABILITIES: CapabilitySpec[] = [
   spec("session.write", "继续会话", "normal"),
   spec("session.delete", "删除会话", "high"),
   spec("session.share", "共享会话", "high"),
+  spec("session.pin", "置顶会话", "normal"),
+  // Projects (a project groups the owner's sessions; membership is data, not a
+  // permission relation, so read/manage are tenant-level keys).
+  spec("project.read", "查看项目", "normal", TENANT_SCOPES),
+  spec("project.manage", "管理项目", "high", TENANT_SCOPES),
   // Bots.
   spec("bot.read", "查看 Bot", "normal"),
   spec("bot.create", "创建 Bot", "normal", TENANT_SCOPES),
@@ -189,6 +194,7 @@ export const domainLabel = (id: string): string =>
  * listed still renders (its own token as the label). */
 const DOMAIN_ORDER: Array<{ id: string; label: string; icon: string }> = [
   { id: "session", label: "会话", icon: "message" },
+  { id: "project", label: "项目", icon: "inbox" },
   { id: "bot", label: "Bot", icon: "bot" },
   { id: "team_bot", label: "团队", icon: "users" },
   { id: "account", label: "账号", icon: "users" },
