@@ -250,9 +250,10 @@ func NewOwnerStore(layerfsRoot string) *OwnerStore {
 	return &OwnerStore{Dir: filepath.Join(root, metadataDirName, "owners")}
 }
 
-// Put records that (tenant, session) produced hash. The tenant and session
-// must be UUIDs: the reader has the canonical strings from the request path
-// and headers, and an unparseable owner would be unreadable by construction.
+// Put records that (tenant, session) produced hash. Production passes canonical
+// UUIDs; a test/embedding scope may use another non-empty stable string, which
+// is normalized by ownerKey so the reader can match the same pair. Empty ids
+// are refused.
 func (s *OwnerStore) Put(tenantID, sessionID string, hash layerfs.Hash) error {
 	if s == nil || strings.TrimSpace(s.Dir) == "" {
 		return ErrNotConfigured

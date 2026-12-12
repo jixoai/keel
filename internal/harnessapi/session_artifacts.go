@@ -5,11 +5,11 @@ package harnessapi
 // A media tool returns a durable layerfs reference (blobId "sha256:<hex>") in
 // its tool result; the bytes stay in the content-addressed store. This route is
 // the matching read: GET /v1/sessions/{id}/artifacts/{blobRef} answers the
-// object only when the named session retains a reference to it, with the MIME
-// type the adapter declared when it stored the bytes. The route is a
-// session.read resource read (the same relation as the neighboring file reads),
-// so a foreign tenant/session answers 404/403 without leaking whether the blob
-// exists.
+// object only when the named tenant+session produced it and its layerfs
+// retention still references it, with the MIME type the adapter declared when
+// it stored the bytes. The route is a session.read resource read (the same
+// relation as the neighboring file reads), so a foreign tenant/session answers
+// 404/403 without leaking whether the blob exists.
 //
 // Range/HEAD behavior is net/http's ServeContent: single byte ranges
 // (start-end, start-, -suffix) answer 206 with Content-Range; an unsatisfiable
