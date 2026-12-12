@@ -1,0 +1,1004 @@
+[
+  {
+    "locale": "zh-CN",
+    "width": 1280,
+    "screen": "queue-success",
+    "boxes": {
+      "board-state-tab-open": {
+        "x": 249,
+        "y": 193,
+        "width": 44,
+        "height": 38
+      },
+      "board-state-tab-completed": {
+        "x": 579,
+        "y": 193,
+        "width": 58,
+        "height": 38
+      },
+      "board-state-tab-all": {
+        "x": 777,
+        "y": 193,
+        "width": 44,
+        "height": 38
+      },
+      "board-new-task": {
+        "x": 1067,
+        "y": 34,
+        "width": 92,
+        "height": 34
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1280,
+    "screen": "queue-all",
+    "boxes": {
+      "board-state-tab-open": {
+        "x": 249,
+        "y": 193,
+        "width": 44,
+        "height": 38
+      },
+      "board-state-tab-completed": {
+        "x": 579,
+        "y": 193,
+        "width": 58,
+        "height": 38
+      },
+      "board-state-tab-all": {
+        "x": 777,
+        "y": 193,
+        "width": 44,
+        "height": 38
+      },
+      "board-new-task": {
+        "x": 1067,
+        "y": 34,
+        "width": 92,
+        "height": 34
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1280,
+    "screen": "queue-ready",
+    "boxes": {
+      "board-state-tab-open": {
+        "x": 249,
+        "y": 193,
+        "width": 44,
+        "height": 38
+      },
+      "board-state-tab-completed": {
+        "x": 579,
+        "y": 193,
+        "width": 58,
+        "height": 38
+      },
+      "board-state-tab-all": {
+        "x": 777,
+        "y": 193,
+        "width": 44,
+        "height": 38
+      },
+      "board-new-task": {
+        "x": 1067,
+        "y": 34,
+        "width": 92,
+        "height": 34
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1280,
+    "screen": "queue-loading",
+    "boxes": {
+      "board-state-tab-open": {
+        "x": 249,
+        "y": 193,
+        "width": 44,
+        "height": 38
+      },
+      "board-state-tab-completed": {
+        "x": 579,
+        "y": 193,
+        "width": 58,
+        "height": 38
+      },
+      "board-state-tab-all": {
+        "x": 777,
+        "y": 193,
+        "width": 44,
+        "height": 38
+      },
+      "board-new-task": {
+        "x": 1067,
+        "y": 34,
+        "width": 92,
+        "height": 34
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1280,
+    "screen": "queue-empty",
+    "boxes": {
+      "board-state-tab-open": {
+        "x": 249,
+        "y": 193,
+        "width": 44,
+        "height": 38
+      },
+      "board-state-tab-completed": {
+        "x": 579,
+        "y": 193,
+        "width": 58,
+        "height": 38
+      },
+      "board-state-tab-all": {
+        "x": 777,
+        "y": 193,
+        "width": 44,
+        "height": 38
+      },
+      "board-new-task": {
+        "x": 1067,
+        "y": 34,
+        "width": 92,
+        "height": 34
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1280,
+    "screen": "queue-error",
+    "boxes": {
+      "board-state-tab-open": {
+        "x": 249,
+        "y": 193,
+        "width": 44,
+        "height": 38
+      },
+      "board-state-tab-completed": {
+        "x": 579,
+        "y": 193,
+        "width": 58,
+        "height": 38
+      },
+      "board-state-tab-all": {
+        "x": 777,
+        "y": 193,
+        "width": 44,
+        "height": 38
+      },
+      "board-new-task": {
+        "x": 1067,
+        "y": 34,
+        "width": 92,
+        "height": 34
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1280,
+    "screen": "queue-denied",
+    "boxes": {}
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1280,
+    "screen": "queue-legacy",
+    "boxes": {}
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "queue-success",
+    "boxes": {
+      "board-state-tab-open": {
+        "x": 12,
+        "y": 307,
+        "width": 44,
+        "height": 44
+      },
+      "board-state-tab-completed": {
+        "x": 12,
+        "y": 353,
+        "width": 58,
+        "height": 44
+      },
+      "board-state-tab-all": {
+        "x": 210,
+        "y": 353,
+        "width": 44,
+        "height": 44
+      },
+      "board-new-task": {
+        "x": 250,
+        "y": 33,
+        "width": 92,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "queue-all",
+    "boxes": {
+      "board-state-tab-open": {
+        "x": 12,
+        "y": 307,
+        "width": 44,
+        "height": 44
+      },
+      "board-state-tab-completed": {
+        "x": 12,
+        "y": 353,
+        "width": 58,
+        "height": 44
+      },
+      "board-state-tab-all": {
+        "x": 210,
+        "y": 353,
+        "width": 44,
+        "height": 44
+      },
+      "board-new-task": {
+        "x": 250,
+        "y": 33,
+        "width": 92,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "queue-ready",
+    "boxes": {
+      "board-state-tab-open": {
+        "x": 12,
+        "y": 307,
+        "width": 44,
+        "height": 44
+      },
+      "board-state-tab-completed": {
+        "x": 12,
+        "y": 353,
+        "width": 58,
+        "height": 44
+      },
+      "board-state-tab-all": {
+        "x": 210,
+        "y": 353,
+        "width": 44,
+        "height": 44
+      },
+      "board-new-task": {
+        "x": 250,
+        "y": 33,
+        "width": 92,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "queue-loading",
+    "boxes": {
+      "board-state-tab-open": {
+        "x": 12,
+        "y": 307,
+        "width": 44,
+        "height": 44
+      },
+      "board-state-tab-completed": {
+        "x": 12,
+        "y": 353,
+        "width": 58,
+        "height": 44
+      },
+      "board-state-tab-all": {
+        "x": 210,
+        "y": 353,
+        "width": 44,
+        "height": 44
+      },
+      "board-new-task": {
+        "x": 250,
+        "y": 33,
+        "width": 92,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "queue-empty",
+    "boxes": {
+      "board-state-tab-open": {
+        "x": 12,
+        "y": 307,
+        "width": 44,
+        "height": 44
+      },
+      "board-state-tab-completed": {
+        "x": 12,
+        "y": 353,
+        "width": 58,
+        "height": 44
+      },
+      "board-state-tab-all": {
+        "x": 210,
+        "y": 353,
+        "width": 44,
+        "height": 44
+      },
+      "board-new-task": {
+        "x": 250,
+        "y": 33,
+        "width": 92,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "queue-error",
+    "boxes": {
+      "board-state-tab-open": {
+        "x": 12,
+        "y": 307,
+        "width": 44,
+        "height": 44
+      },
+      "board-state-tab-completed": {
+        "x": 12,
+        "y": 353,
+        "width": 58,
+        "height": 44
+      },
+      "board-state-tab-all": {
+        "x": 210,
+        "y": 353,
+        "width": 44,
+        "height": 44
+      },
+      "board-new-task": {
+        "x": 250,
+        "y": 33,
+        "width": 92,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "queue-denied",
+    "boxes": {}
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "queue-legacy",
+    "boxes": {}
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1280,
+    "screen": "task",
+    "boxes": {
+      "board-task-card": {
+        "x": 901,
+        "y": 229,
+        "width": 340,
+        "height": 417
+      },
+      "board-task-back": {
+        "x": 249,
+        "y": 193,
+        "width": 62,
+        "height": 28
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1280,
+    "screen": "new-task",
+    "boxes": {
+      "board-new-task-sheet-panel": {
+        "x": 917,
+        "y": 17,
+        "width": 346,
+        "height": 866
+      },
+      "board-new-task-text": {
+        "x": 917,
+        "y": 146,
+        "width": 346,
+        "height": 104
+      },
+      "board-new-task-submit": {
+        "x": 1189,
+        "y": 849,
+        "width": 74,
+        "height": 34
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "task",
+    "boxes": {
+      "board-task-card": {
+        "x": 12,
+        "y": 317,
+        "width": 366,
+        "height": 305
+      },
+      "board-task-back": {
+        "x": 12,
+        "y": 265,
+        "width": 62,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "new-task",
+    "boxes": {
+      "board-new-task-sheet-panel": {
+        "x": 17,
+        "y": 717,
+        "width": 356,
+        "height": 166
+      },
+      "board-new-task-text": {
+        "x": 17,
+        "y": 856,
+        "width": 356,
+        "height": 104
+      },
+      "board-new-task-submit": {
+        "x": 299,
+        "y": 839,
+        "width": 74,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1280,
+    "screen": "sync-success",
+    "boxes": {
+      "board-sync-entry-slack": {
+        "x": 249,
+        "y": 225,
+        "width": 992,
+        "height": 292
+      },
+      "board-refresh": {
+        "x": 1097,
+        "y": 34,
+        "width": 62,
+        "height": 34
+      },
+      "board-view-queue": {
+        "x": 249,
+        "y": 99,
+        "width": 62,
+        "height": 38
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1280,
+    "screen": "sync-loading",
+    "boxes": {
+      "board-refresh": {
+        "x": 1097,
+        "y": 34,
+        "width": 62,
+        "height": 34
+      },
+      "board-view-queue": {
+        "x": 249,
+        "y": 99,
+        "width": 62,
+        "height": 38
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1280,
+    "screen": "sync-empty",
+    "boxes": {
+      "board-refresh": {
+        "x": 1097,
+        "y": 34,
+        "width": 62,
+        "height": 34
+      },
+      "board-view-queue": {
+        "x": 249,
+        "y": 99,
+        "width": 62,
+        "height": 38
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1280,
+    "screen": "sync-error",
+    "boxes": {
+      "board-refresh": {
+        "x": 1097,
+        "y": 34,
+        "width": 62,
+        "height": 34
+      },
+      "board-view-queue": {
+        "x": 249,
+        "y": 99,
+        "width": 62,
+        "height": 38
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1280,
+    "screen": "sync-permission",
+    "boxes": {
+      "board-refresh": {
+        "x": 1097,
+        "y": 34,
+        "width": 62,
+        "height": 34
+      },
+      "board-view-queue": {
+        "x": 249,
+        "y": 99,
+        "width": 62,
+        "height": 38
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1280,
+    "screen": "sync-disabled",
+    "boxes": {
+      "board-refresh": {
+        "x": 1097,
+        "y": 34,
+        "width": 62,
+        "height": 34
+      },
+      "board-view-queue": {
+        "x": 249,
+        "y": 99,
+        "width": 62,
+        "height": 38
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "sync-success",
+    "boxes": {
+      "board-sync-entry-slack": {
+        "x": 12,
+        "y": 386,
+        "width": 366,
+        "height": 480
+      },
+      "board-refresh": {
+        "x": 280,
+        "y": 33,
+        "width": 62,
+        "height": 44
+      },
+      "board-view-queue": {
+        "x": 12,
+        "y": 125,
+        "width": 62,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "sync-loading",
+    "boxes": {
+      "board-refresh": {
+        "x": 280,
+        "y": 33,
+        "width": 62,
+        "height": 44
+      },
+      "board-view-queue": {
+        "x": 12,
+        "y": 125,
+        "width": 62,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "sync-empty",
+    "boxes": {
+      "board-refresh": {
+        "x": 280,
+        "y": 33,
+        "width": 62,
+        "height": 44
+      },
+      "board-view-queue": {
+        "x": 12,
+        "y": 125,
+        "width": 62,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "sync-error",
+    "boxes": {
+      "board-refresh": {
+        "x": 280,
+        "y": 33,
+        "width": 62,
+        "height": 44
+      },
+      "board-view-queue": {
+        "x": 12,
+        "y": 125,
+        "width": 62,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "sync-permission",
+    "boxes": {
+      "board-refresh": {
+        "x": 280,
+        "y": 33,
+        "width": 62,
+        "height": 44
+      },
+      "board-view-queue": {
+        "x": 12,
+        "y": 125,
+        "width": 62,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "sync-disabled",
+    "boxes": {
+      "board-refresh": {
+        "x": 280,
+        "y": 33,
+        "width": 62,
+        "height": 44
+      },
+      "board-view-queue": {
+        "x": 12,
+        "y": 125,
+        "width": 62,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1280,
+    "screen": "automation-success",
+    "boxes": {
+      "board-watcher-triage-inbox": {
+        "x": 249,
+        "y": 283,
+        "width": 992,
+        "height": 91
+      },
+      "board-refresh": {
+        "x": 1097,
+        "y": 34,
+        "width": 62,
+        "height": 34
+      },
+      "board-view-queue": {
+        "x": 249,
+        "y": 99,
+        "width": 62,
+        "height": 38
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1280,
+    "screen": "automation-loading",
+    "boxes": {
+      "board-refresh": {
+        "x": 1097,
+        "y": 34,
+        "width": 62,
+        "height": 34
+      },
+      "board-view-queue": {
+        "x": 249,
+        "y": 99,
+        "width": 62,
+        "height": 38
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1280,
+    "screen": "automation-empty",
+    "boxes": {
+      "board-refresh": {
+        "x": 1097,
+        "y": 34,
+        "width": 62,
+        "height": 34
+      },
+      "board-view-queue": {
+        "x": 249,
+        "y": 99,
+        "width": 62,
+        "height": 38
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1280,
+    "screen": "automation-error",
+    "boxes": {
+      "board-refresh": {
+        "x": 1097,
+        "y": 34,
+        "width": 62,
+        "height": 34
+      },
+      "board-view-queue": {
+        "x": 249,
+        "y": 99,
+        "width": 62,
+        "height": 38
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1280,
+    "screen": "automation-permission",
+    "boxes": {
+      "board-refresh": {
+        "x": 1097,
+        "y": 34,
+        "width": 62,
+        "height": 34
+      },
+      "board-view-queue": {
+        "x": 249,
+        "y": 99,
+        "width": 62,
+        "height": 38
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "automation-success",
+    "boxes": {
+      "board-watcher-triage-inbox": {
+        "x": 12,
+        "y": 422,
+        "width": 366,
+        "height": 158
+      },
+      "board-refresh": {
+        "x": 280,
+        "y": 33,
+        "width": 62,
+        "height": 44
+      },
+      "board-view-queue": {
+        "x": 12,
+        "y": 125,
+        "width": 62,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "automation-loading",
+    "boxes": {
+      "board-refresh": {
+        "x": 280,
+        "y": 33,
+        "width": 62,
+        "height": 44
+      },
+      "board-view-queue": {
+        "x": 12,
+        "y": 125,
+        "width": 62,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "automation-empty",
+    "boxes": {
+      "board-refresh": {
+        "x": 280,
+        "y": 33,
+        "width": 62,
+        "height": 44
+      },
+      "board-view-queue": {
+        "x": 12,
+        "y": 125,
+        "width": 62,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "automation-error",
+    "boxes": {
+      "board-refresh": {
+        "x": 280,
+        "y": 33,
+        "width": 62,
+        "height": 44
+      },
+      "board-view-queue": {
+        "x": 12,
+        "y": 125,
+        "width": 62,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "automation-permission",
+    "boxes": {
+      "board-refresh": {
+        "x": 280,
+        "y": 33,
+        "width": 62,
+        "height": 44
+      },
+      "board-view-queue": {
+        "x": 12,
+        "y": 125,
+        "width": 62,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "en",
+    "width": 1280,
+    "screen": "sync-error",
+    "boxes": {
+      "board-refresh": {
+        "x": 1051,
+        "y": 34,
+        "width": 85,
+        "height": 34
+      },
+      "board-view-queue": {
+        "x": 249,
+        "y": 99,
+        "width": 78,
+        "height": 38
+      }
+    }
+  },
+  {
+    "locale": "en",
+    "width": 1280,
+    "screen": "automation-error",
+    "boxes": {
+      "board-refresh": {
+        "x": 1051,
+        "y": 34,
+        "width": 85,
+        "height": 34
+      },
+      "board-view-queue": {
+        "x": 249,
+        "y": 99,
+        "width": 78,
+        "height": 38
+      }
+    }
+  },
+  {
+    "locale": "en",
+    "width": 390,
+    "screen": "sync-error",
+    "boxes": {
+      "board-refresh": {
+        "x": 257,
+        "y": 33,
+        "width": 85,
+        "height": 44
+      },
+      "board-view-queue": {
+        "x": 12,
+        "y": 143,
+        "width": 78,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "en",
+    "width": 390,
+    "screen": "automation-error",
+    "boxes": {
+      "board-refresh": {
+        "x": 257,
+        "y": 33,
+        "width": 85,
+        "height": 44
+      },
+      "board-view-queue": {
+        "x": 12,
+        "y": 125,
+        "width": 78,
+        "height": 44
+      }
+    }
+  }
+]
