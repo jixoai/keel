@@ -105,8 +105,9 @@ PR1 不改 `mediawiring`、不改视频 wire、不加 artifact 路由。
   `references.go` 的引用解析、`wire.go` 的 GET/bounded response、image/video adapter
   的引用接入）与 `internal/mediawiring`（video route 构造 job wire、image/video
   adapter 注入 `ReferenceResolver`）。
-- 代码（PR4）：`internal/artifactstore`（artifact 元数据记录 + session 引用校验 +
-  严格 ref 解析 + 流式打开）、`internal/mediaadapter`（`LayerFSStore.Put` 写元数据）、
+- 代码（PR4）：`internal/artifactstore`（artifact 元数据记录 + tenant+session owner
+  marker + 严格 ref 解析 + 流式打开）、`internal/mediaadapter`（`LayerFSStore.Put`
+  写元数据与 owner marker）、
   `internal/harnessapi`（`session_artifacts.go` 的 GET/HEAD handler 与 capability）、
   `internal/accessgate`（route matrix 的 session.read/HEAD 声明）、`cmd/keel`（把
   process-wide layerfs store 接到 harnessapi）。

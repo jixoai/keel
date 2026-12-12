@@ -152,9 +152,10 @@ func TestMetadataStoreRejectsBadRecords(t *testing.T) {
 func TestReaderRequiresTheSessionReference(t *testing.T) {
 	store := openTestCAS(t)
 	metadata := NewMetadataStore(store.Root())
-	reader := &Reader{Store: store, Metadata: metadata}
+	owners := NewOwnerStore(store.Root())
+	reader := &Reader{Store: store, Metadata: metadata, Owners: owners}
 	ctx := context.Background()
-	owner, other := uuid.New(), uuid.New()
+	tenant, owner, other := uuid.New(), uuid.New(), uuid.New()
 	raw := []byte("video-bytes")
 	hash := putCAS(t, store, raw)
 	if _, err := store.Retain(hash, layerfs.Ref{Session: owner.String(), Seq: 1}); err != nil {
@@ -163,8 +164,11 @@ func TestReaderRequiresTheSessionReference(t *testing.T) {
 	if err := metadata.Put(hash, Metadata{Kind: "video", Mime: "video/mp4", Size: int64(len(raw))}); err != nil {
 		t.Fatal(err)
 	}
+	if err := owners.Put(tenant.String(), owner.String(), hash); err != nil {
+		t.Fatal(err)
+	}
 
-	opened, err := reader.OpenSessionArtifact(ctx, owner, hash.Prefixed())
+	opened, err := reader.OpenSessionArtifact(ctx, tenant, owner, hash.Prefixed())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,19 +181,24 @@ func TestReaderRequiresTheSessionReference(t *testing.T) {
 		t.Fatalf("body = %q err=%v", body, err)
 	}
 
-	// Another session (same tenant or another) has no reference: 404 semantics.
-	if _, err := reader.OpenSessionArtifact(ctx, other, hash.Prefixed()); !errors.Is(err, ErrNotFound) {
+	// Another session (same tenant or another) has no owner marker: 404.
+	if _, err := reader.OpenSessionArtifact(ctx, tenant, other, hash.Prefixed()); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("other session error = %v, want ErrNotFound", err)
 	}
-	// The uppercase display form resolves to the same object.
-	if upper := strings.ToUpper(hash.Prefixed()); upper != hash.Prefixed() {
-		openedUpper, err := reader.OpenSessionArtifact(ctx, owner, upper)
-		if err != nil {
-			t.Fatalf("uppercase ref: %v", err)
-		}
-		_ = openedUpper.Content.Close()
+	// Another tenant with the same session id is the collision the marker
+	// exists to close: no marker for (otherTenant, owner) even though the
+	// layerfs ref names owner.
+	otherTenant := uuid.New()
+	if _, err := reader.OpenSessionArtifact(ctx, otherTenant, owner, hash.Prefixed()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("other tenant error = %v, want ErrNotFound", err)
 	}
-	if _, err := reader.OpenSessionArtifact(ctx, owner, hash.String()); !errors.Is(err, ErrInvalidBlobRef) {
+	// The uppercase display form resolves to the same object.
+	openedUpper, err := reader.OpenSessionArtifact(ctx, tenant, owner, strings.ToUpper(hash.Prefixed()))
+	if err != nil {
+		t.Fatalf("uppercase ref: %v", err)
+	}
+	_ = openedUpper.Content.Close()
+	if _, err := reader.OpenSessionArtifact(ctx, tenant, owner, hash.String()); !errors.Is(err, ErrInvalidBlobRef) {
 		t.Fatalf("bare hex error = %v, want ErrInvalidBlobRef", err)
 	}
 }
@@ -197,16 +206,20 @@ func TestReaderRequiresTheSessionReference(t *testing.T) {
 func TestReaderRefusesWithoutServableMetadata(t *testing.T) {
 	store := openTestCAS(t)
 	metadata := NewMetadataStore(store.Root())
-	reader := &Reader{Store: store, Metadata: metadata}
+	owners := NewOwnerStore(store.Root())
+	reader := &Reader{Store: store, Metadata: metadata, Owners: owners}
 	ctx := context.Background()
-	session := uuid.New()
+	tenant, session := uuid.New(), uuid.New()
 	raw := []byte("bytes-without-metadata")
 	hash := putCAS(t, store, raw)
 	if _, err := store.Retain(hash, layerfs.Ref{Session: session.String(), Seq: 1}); err != nil {
 		t.Fatal(err)
 	}
+	if err := owners.Put(tenant.String(), session.String(), hash); err != nil {
+		t.Fatal(err)
+	}
 	// A retained object with no metadata record is not guessed from its bytes.
-	if _, err := reader.OpenSessionArtifact(ctx, session, hash.Prefixed()); !errors.Is(err, ErrNotFound) {
+	if _, err := reader.OpenSessionArtifact(ctx, tenant, session, hash.Prefixed()); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing metadata error = %v, want ErrNotFound", err)
 	}
 
@@ -214,7 +227,7 @@ func TestReaderRefusesWithoutServableMetadata(t *testing.T) {
 	if err := metadata.Put(hash, Metadata{Kind: "image", Mime: "text/html", Size: int64(len(raw))}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reader.OpenSessionArtifact(ctx, session, hash.Prefixed()); !errors.Is(err, ErrNotFound) {
+	if _, err := reader.OpenSessionArtifact(ctx, tenant, session, hash.Prefixed()); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("text/html error = %v, want ErrNotFound", err)
 	}
 }
@@ -222,18 +235,22 @@ func TestReaderRefusesWithoutServableMetadata(t *testing.T) {
 func TestReaderFailsClosedOnCorruption(t *testing.T) {
 	store := openTestCAS(t)
 	metadata := NewMetadataStore(store.Root())
-	reader := &Reader{Store: store, Metadata: metadata}
+	owners := NewOwnerStore(store.Root())
+	reader := &Reader{Store: store, Metadata: metadata, Owners: owners}
 	ctx := context.Background()
-	session := uuid.New()
+	tenant, session := uuid.New(), uuid.New()
 	raw := []byte("bytes")
 	hash := putCAS(t, store, raw)
 	if _, err := store.Retain(hash, layerfs.Ref{Session: session.String(), Seq: 1}); err != nil {
 		t.Fatal(err)
 	}
+	if err := owners.Put(tenant.String(), session.String(), hash); err != nil {
+		t.Fatal(err)
+	}
 	if err := metadata.Put(hash, Metadata{Kind: "image", Mime: "image/png", Size: int64(len(raw)) + 1}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reader.OpenSessionArtifact(ctx, session, hash.Prefixed()); !errors.Is(err, ErrCorrupt) {
+	if _, err := reader.OpenSessionArtifact(ctx, tenant, session, hash.Prefixed()); !errors.Is(err, ErrCorrupt) {
 		t.Fatalf("size mismatch error = %v, want ErrCorrupt", err)
 	}
 
@@ -242,19 +259,25 @@ func TestReaderFailsClosedOnCorruption(t *testing.T) {
 	if _, err := store.Retain(missing, layerfs.Ref{Session: session.String(), Seq: 2}); err != nil {
 		t.Fatal(err)
 	}
+	if err := owners.Put(tenant.String(), session.String(), missing); err != nil {
+		t.Fatal(err)
+	}
 	if err := metadata.Put(missing, Metadata{Kind: "image", Mime: "image/png", Size: 4}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reader.OpenSessionArtifact(ctx, session, missing.Prefixed()); !errors.Is(err, ErrNotFound) {
+	if _, err := reader.OpenSessionArtifact(ctx, tenant, session, missing.Prefixed()); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing object error = %v, want ErrNotFound", err)
 	}
 }
 
 func TestReaderWithoutConfiguration(t *testing.T) {
-	if _, err := (*Reader)(nil).OpenSessionArtifact(context.Background(), uuid.New(), "sha256:"+strings.Repeat("a", 64)); !errors.Is(err, ErrNotConfigured) {
+	if _, err := (*Reader)(nil).OpenSessionArtifact(context.Background(), uuid.New(), uuid.New(), "sha256:"+strings.Repeat("a", 64)); !errors.Is(err, ErrNotConfigured) {
 		t.Fatalf("nil reader error = %v, want ErrNotConfigured", err)
 	}
 	if err := NewMetadataStore("").Put(layerfs.Hash(strings.Repeat("a", 64)), Metadata{Mime: "image/png", Size: 1}); !errors.Is(err, ErrNotConfigured) {
 		t.Fatalf("empty root error = %v, want ErrNotConfigured", err)
+	}
+	if err := NewOwnerStore("").Put(uuid.New().String(), uuid.New().String(), layerfs.Hash(strings.Repeat("a", 64))); !errors.Is(err, ErrNotConfigured) {
+		t.Fatalf("empty owner root error = %v, want ErrNotConfigured", err)
 	}
 }

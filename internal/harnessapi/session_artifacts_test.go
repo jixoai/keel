@@ -26,6 +26,7 @@ import (
 
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/accessgate"
+	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/artifactstore"
 	"github.com/jixoai/keel/internal/layerfs"
 	"github.com/jixoai/keel/internal/mediaadapter"
@@ -134,7 +135,10 @@ func newSessionArtifactRouteEnv(t *testing.T, payload []byte) *sessionArtifactRo
 		Store:   cas,
 		NextSeq: func(context.Context) (int64, error) { seq++; return seq, nil },
 	}
-	artifact, err := media.Put(ctx, mediaadapter.ArtifactInput{
+	putCtx := agentcore.WithToolRunScope(ctx, agentcore.ToolRunScope{
+		TenantID: tenant.String(), SessionID: owner.String(),
+	})
+	artifact, err := media.Put(putCtx, mediaadapter.ArtifactInput{
 		Session: owner.String(), Kind: mediaadapter.ArtifactImage,
 		Mime: "image/png", Data: payload, Name: "fixture.png",
 		Width: 4, Height: 3,
@@ -389,6 +393,23 @@ func TestSessionArtifactRouteHidesOtherSessionsAndTenants(t *testing.T) {
 	if rec := env.get(t, env.otherTenant, env.owner, ref); rec.Code != http.StatusNotFound {
 		t.Fatalf("other tenant status = %d body=%s, want 404", rec.Code, rec.Body.String())
 	}
+	// Session ids are tenant-scoped rows and the session-create API accepts a
+	// client-supplied id. Make the other tenant own the SAME uuid: requireSession
+	// passes, and only the tenant+session owner marker keeps the bytes private.
+	ctx := context.Background()
+	otherActor, err := env.st.CreateAccount(ctx, store.AccountRecord{
+		TenantID: env.otherTenant, ID: uuid.New(),
+		Username: "collision-" + env.otherTenant.String()[:8], DisplayName: "Collision Actor", Kind: "human",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := env.st.CreateAccountOwnedSession(ctx, env.otherTenant, env.owner, otherActor.ID); err != nil {
+		t.Fatal(err)
+	}
+	if rec := env.get(t, env.otherTenant, env.owner, ref); rec.Code != http.StatusNotFound {
+		t.Fatalf("colliding session id status = %d body=%s, want 404 (owner marker)", rec.Code, rec.Body.String())
+	}
 	// A well-formed but unreferenced hash is also 404.
 	unknown := "sha256:" + strings.Repeat("f", 64)
 	if rec := env.get(t, env.tenant, env.owner, unknown); rec.Code != http.StatusNotFound {
@@ -406,6 +427,9 @@ func TestSessionArtifactRouteHidesOtherSessionsAndTenants(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := env.cas.Retain(activeHash, layerfs.Ref{Session: env.owner.String(), Seq: 500}); err != nil {
+		t.Fatal(err)
+	}
+	if err := artifactstore.NewOwnerStore(env.cas.Root()).Put(env.tenant.String(), env.owner.String(), activeHash); err != nil {
 		t.Fatal(err)
 	}
 	if err := env.metadata.Put(activeHash, artifactstore.Metadata{
@@ -547,7 +571,7 @@ func TestSessionArtifactRouteStreamsWithoutWholeFileAllocation(t *testing.T) {
 
 type failingArtifactReader struct{ err error }
 
-func (f failingArtifactReader) OpenSessionArtifact(context.Context, uuid.UUID, string) (SessionArtifact, error) {
+func (f failingArtifactReader) OpenSessionArtifact(context.Context, uuid.UUID, uuid.UUID, string) (SessionArtifact, error) {
 	return SessionArtifact{}, f.err
 }
 

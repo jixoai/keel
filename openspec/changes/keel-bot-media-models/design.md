@@ -376,10 +376,15 @@ blobRef = "sha256:" + 64 hex        (prefix/hex 大小写不敏感，规范化�
   匹配，漏掉 HEAD 会默认拒绝）。租户级 `media.read` 不授权该路由。
 - handler 先做 `requireSession`（tenant + session 归属），再做 blob 引用/元数据校验；
   错误 session、跨租户与未知 ref 都回答同一个 404，未授权回答 403，避免存在性泄露。
-- 归属记录是 layerfs 的保留引用（`Store.Refs` 含 `Session`）：媒体工具 `Put` 与文件
-  写入路径都写引用，所以「产生或引用」不需要第二张表。session id 是服务端生成的 UUID
-  （`(tenant_id, session_id)` 复合主键），handler 的租户归属校验先于引用校验；错误
-  session 的同一 ref 不会被服务。
+- 归属有两条事实：layerfs 保留引用（`Store.Refs` 的 `Session` 字符串，负责存活/GC）
+  与 `Put` 写入的 tenant+session 产生标记
+  （`<layerfs root>/artifacts/owners/<hash(tenant,session)>/<sha256>`）。handler 先做
+  `requireSession`（tenant + session 行），`Reader` 再同时校验产生标记与保留引用。
+  session 表是 `(tenant_id, session_id)` 复合主键，且 `POST /v1/sessions` 允许客户端
+  提供 `sessionId`，所以只校验仅含 session 字符串的 layerfs 引用会允许另一租户用相同
+  UUID 的 session 行读取；产生标记用规范化后的 (tenant, session) 对做 key 关闭这个
+  碰撞（生产是 canonical UUID；测试/嵌入的非 UUID 稳定 id 原样参与哈希）。文件写入
+  路径只有层引用、没有产生标记，因此不是可读 artifact。
 
 ### 9.2 artifact 元数据（为什么不能嗅探）
 
@@ -394,15 +399,15 @@ layerfs 只存字节与 `(session, seq)` 引用，没有 MIME。读回要求
 
 - 写入用临时文件 + rename（Windows 上 rename 覆盖失败时 remove + rename，与
   `selfupdate/settings.go` 同一回退）；file sync 后提交。
-- 顺序是 CAS → metadata → retain：崩溃在 metadata 之前留下未引用对象（GC 可回收），
-  不会留下「会话已保留但永远 404」的对象；metadata 写失败使工具调用失败，不返回一个
-  不可读的引用。
+- 顺序是 CAS → metadata → owner marker → retain：崩溃在 metadata/marker 之前留下未
+  引用对象（GC 可回收），不会留下「会话已保留但永远 404」的对象；任一写入失败使工具
+  调用失败，不返回一个不可读的引用。
 - MIME 在写入时用 `mime.ParseMediaType` 规范化（去掉参数、拒绝不可解析值，回退到
   family 默认）；读取端只接受可解析且属于 `image/`、`video/`、`audio/` 或
   `application/octet-stream` 的类型。provider 给出的 `text/html` 等主动内容不被内联，
   按不可读处理（404），而不是猜一个安全类型。
-- 元数据是内容事实（同一字节被多个 session 引用时共享一条记录），会话归属仍只看
-  layerfs 引用，二者不混写。
+- 元数据是内容事实（同一字节被多个 session 引用时共享一条记录）；归属是
+  tenant+session 产生标记 + layerfs 引用，二者不混写。
 
 ### 9.3 Range、HEAD 与流式
 

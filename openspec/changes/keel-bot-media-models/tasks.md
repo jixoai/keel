@@ -532,11 +532,14 @@
 - [x] 4.2 归属与元数据：`internal/artifactstore` 的严格 `ParseBlobRef`
       （`sha256:` 前缀 + 64 hex，大小写不敏感、规范化小写）、`MetadataStore`
       （`<layerfs root>/artifacts/<sha256>.json`，原子写、大小/JSON/MIME 校验）、
-      `Reader.OpenSessionArtifact`（layerfs 引用 → 元数据 → 打开 CAS 对象，绝不嗅探）。
-      `internal/mediaadapter.LayerFSStore.Put` 在 CAS 之后、保留引用之前写元数据；
-      元数据写失败使工具调用失败，不返回不可读引用。MIME 写入时
-      `mime.ParseMediaType` 规范化；读回只接受 `image/`、`video/`、`audio/` 或
-      `application/octet-stream`，`text/html` 等主动类型拒绝。
+      `OwnerStore`（`<root>/artifacts/owners/<hash(tenant,session)>/<sha256>`，canonical
+      UUID 对，关闭另一租户同 session UUID 的碰撞）、`Reader.OpenSessionArtifact`
+      （tenant+session 产生标记 + layerfs 引用 → 元数据 → 打开 CAS 对象，绝不嗅探）。
+      `internal/mediaadapter.LayerFSStore.Put` 在 CAS 之后、保留引用之前写元数据与
+      owner marker（tenant 来自 `agentcore.ToolRunScope`）；任一写失败使工具调用失败，
+      不返回不可读引用。MIME 写入时 `mime.ParseMediaType` 规范化；读回只接受
+      `image/`、`video/`、`audio/` 或 `application/octet-stream`，`text/html` 等主动
+      类型拒绝。
 - [x] 4.3 Range/HEAD：handler 设置元数据 `Content-Type`、`X-Content-Type-Options:
       nosniff`、CSP `default-src 'none'; sandbox`、`Cache-Control: private` 与内容寻址
       `ETag`，交给 `http.ServeContent`；单段 `start-end`/`start-`/`-suffix` 为 206 +
@@ -550,7 +553,7 @@
       `TestSessionArtifactRouteRejectsUnsatisfiableRanges`（start≥size、反向、非法单位/
       语法 → 416）、`TestSessionArtifactRouteHead`（200/206、空体、同头）、
       `TestSessionArtifactRouteHidesOtherSessionsAndTenants`（同租户错误 session、
-      跨租户、未知 ref、无元数据、`text/html` 都 404）、
+      跨租户、**另一租户持相同 session UUID**、未知 ref、无元数据、`text/html` 都 404）、
       `TestSessionArtifactRouteNeedsSessionRead`（403 + `requiredKey=session.read`）、
       `TestSessionArtifactRouteRejectsMalformedBlobRefs`（裸 hex、短/长、错误前缀、
       非 hex、空格、encoded traversal → 400）、`TestSessionArtifactRouteNotWired`
@@ -580,9 +583,10 @@
 - 路由：`GET|HEAD /v1/sessions/{id}/artifacts/{sha256:<64hex>}`；
   矩阵规则 `session.read` + `session`/`path:id`；错误 session、跨租户、未知 ref 与
   无元数据对象统一 404，`session.read` 缺失 403。
-- 归属：`Reader` 遍历 `layerfs.Store.Refs(hash)` 要求 `Session == sessionID`；handler 的
-  `requireSession` 先完成 tenant/session 归属校验，再检查引用；同一 ref 在另一个
-  session 的测试为 404。
+- 归属：`Put` 写 tenant+session owner marker；`Reader` 同时要求该 marker 与
+  `layerfs.Store.Refs` 的 `Session == sessionID`。handler 的 `requireSession` 先完成
+  tenant/session 行校验；同一 ref 在另一个 session、以及**另一租户持有相同 session
+  UUID** 的场景均为 404（后者是本轮复核关闭的碰撞）。
 - 元数据：`LayerFSStore.Put` 写 `<CAS root>/artifacts/<sha256>.json`；读回元数据
   `image/png` 即响应 `image/png`，字节不以 PNG 签名开头也不影响（无嗅探）；无记录/
   `text/html` 均 404。
@@ -591,10 +595,11 @@
 - 流式证据：32 MiB fixture 全量读回 `streamed 33554432 bytes with 50496 bytes
   allocated`。
 - mutation（均修复后还原并复跑绿）：
-  - 关闭 `Reader` 的 layerfs 引用检查（`if false && ...`）→
-    `TestSessionArtifactRouteHidesOtherSessionsAndTenants` 变红（错误 session 200）。
+  - 关闭 `Reader` 的 tenant+session owner marker 检查（`if false && !owned`）→
+    `TestSessionArtifactRouteHidesOtherSessionsAndTenants` 变红（另一租户同 session
+    UUID 返回 200；layerfs 引用字符串无法区分租户，正是该 marker 的职责）。
   - handler 改为 `io.ReadAll` 整文件写出 → 流式用例变红
-    （`allocated 77267976 bytes; the handler must stream`）。
+    （`allocated 77271192 bytes; the handler must stream`）。
   - `ParseBlobRef` 接受裸 64 hex → 非法 ref 用例变红（bare hex 200）。
 - citations：matrix/api/serve 的行号漂移使 lock 过期；先按旧行文本把 site 引用逐条
   重定位（仅 line number 变化，未改 claim），再 `--update` 重建 lock
@@ -609,6 +614,7 @@
   越界时设置），spec 只对越界要求该头。
 - 真实 provider E2E（图片 + 视频 + i2v，实际计费一次）仍阻塞于部署通道；本 PR 的
   证据是 fixture artifact + 真实 SQLite/layerfs/HTTP/accessgate。
-- 元数据记录与 P3 journal 一样不主动清理；每条 artifact 一个小 JSON。TTS/STT 也走
-  `LayerFSStore.Put`，因此同样写元数据（读回路由只接受媒体家族）。
+- 元数据记录、owner marker 与 P3 journal 一样不主动清理；每条 artifact 一个小 JSON
+  和一个小 marker 文件。TTS/STT 也走 `LayerFSStore.Put`，因此同样写元数据与 owner
+  marker（读回路由只接受媒体家族）。
 - UI/BFF、per-input 模型覆盖与 omni-v2 的 tool.result 帧/artifact 代理不在本 PR。

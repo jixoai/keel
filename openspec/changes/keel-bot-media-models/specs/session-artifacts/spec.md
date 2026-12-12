@@ -25,20 +25,24 @@ MUST NOT 被解释为文件路径或其它资源。路由 MUST 是 session 资�
 
 ### Requirement: 只服务本会话产生或引用的对象
 
-路由 MUST 只服务该 session 产生或引用的对象。实现 MUST 校验 session 的 layerfs 保留
-引用（媒体工具产生时写入，文件写入路径也写入）。同一 ref 由另一个 session 请求 MUST
-404；用错误租户请求同一 session/ref MUST 404。目标 session 不存在、跨租户或调用方
-无关系时 MUST 按既有语义回答 404/403，且 MUST NOT 泄露该 blob 是否在其它 session
-中存在。
+路由 MUST 只服务该 (tenant, session) 产生的 artifact。写入时 MUST 持久化
+tenant+session 产生标记（生产为 canonical UUID 对）与 layerfs 保留引用；读回 MUST 同时校验
+标记与引用。session id 是 tenant 作用域的行，且创建 API 允许客户端提供 id，所以只
+校验仅含 session 字符串的 layerfs 引用 MUST NOT 被视为足够的租户边界。文件写入路径
+只有层引用、没有产生标记，MUST NOT 因此成为可读 artifact。同一 ref 由另一个 session
+请求 MUST 404；用错误租户请求同一 session/ref MUST 404。目标 session 不存在、跨租户
+或调用方无关系时 MUST 按既有语义回答 404/403，且 MUST NOT 泄露该 blob 是否在其它
+session 中存在。
 
 #### Scenario: 错误 session 读同一 ref
 - **GIVEN** artifact 只被 session A 的 layerfs 引用保留
 - **WHEN** 调用方以同租户的 session B 请求同一个 `blobRef`
 - **THEN** 响应 404，响应体 MUST NOT 包含该对象的内容或存在性信息
 
-#### Scenario: 跨租户
-- **WHEN** 调用方用另一个租户请求 session A 的 artifact
-- **THEN** 响应 404（session 归属校验先于 blob 引用校验）
+#### Scenario: 跨租户同 session UUID
+- **GIVEN** 另一个租户也有一行相同 UUID 的 session
+- **WHEN** 该租户请求 session A 产生的 artifact
+- **THEN** 响应 404（tenant+session 产生标记不匹配），而不是靠「session 行存在」放行
 
 ### Requirement: Content-Type 来自 artifact 元数据，不嗅探
 

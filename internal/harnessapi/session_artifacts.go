@@ -39,11 +39,11 @@ var ErrArtifactNotFound = errors.New("harnessapi: artifact not found for this se
 type SessionArtifact = artifactstore.SessionArtifact
 
 // SessionArtifactReader opens one artifact for one session. The implementation
-// must enforce the session's layerfs ownership reference; the handler has
-// already checked that the session exists in the caller's tenant. Nil answers
-// 501 (the deployment has no layerfs artifact store).
+// must enforce the tenant+session ownership marker; the handler has already
+// checked that the session exists in the caller's tenant. Nil answers 501 (the
+// deployment has no layerfs artifact store).
 type SessionArtifactReader interface {
-	OpenSessionArtifact(ctx context.Context, sessionID uuid.UUID, blobRef string) (SessionArtifact, error)
+	OpenSessionArtifact(ctx context.Context, tenantID, sessionID uuid.UUID, blobRef string) (SessionArtifact, error)
 }
 
 func (s *Server) sessionArtifactRoutes() {
@@ -75,7 +75,7 @@ func (s *Server) readSessionArtifact(w http.ResponseWriter, r *http.Request) {
 	if !s.requireSession(w, r, tenantID, sessionID) {
 		return
 	}
-	artifact, err := s.cfg.SessionArtifacts.OpenSessionArtifact(r.Context(), sessionID, r.PathValue("blobRef"))
+	artifact, err := s.cfg.SessionArtifacts.OpenSessionArtifact(r.Context(), tenantID, sessionID, r.PathValue("blobRef"))
 	if err != nil {
 		s.writeArtifactError(w, err)
 		return

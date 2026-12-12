@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/artifactstore"
 	"github.com/jixoai/keel/internal/layerfs"
 )
@@ -154,8 +155,11 @@ func TestLayerFSStoreRequiresSession(t *testing.T) {
 // serves, and the reader opens the object for that session only.
 func TestLayerFSStoreWritesReadableArtifactMetadata(t *testing.T) {
 	store := openTestLayerFS(t)
-	ctx := context.Background()
+	tenant := uuid.New()
 	session := uuid.New()
+	ctx := agentcore.WithToolRunScope(context.Background(), agentcore.ToolRunScope{
+		TenantID: tenant.String(), SessionID: session.String(),
+	})
 	adapter := &LayerFSStore{
 		Store:   store,
 		NextSeq: func(context.Context) (int64, error) { return 1, nil },
@@ -172,7 +176,7 @@ func TestLayerFSStoreWritesReadableArtifactMetadata(t *testing.T) {
 		t.Fatalf("artifact MIME = %q, want canonical image/png", artifact.Mime)
 	}
 	reader := &artifactstore.Reader{Store: store, Metadata: artifactstore.NewMetadataStore(store.Root())}
-	opened, err := reader.OpenSessionArtifact(ctx, session, artifact.BlobID)
+	opened, err := reader.OpenSessionArtifact(ctx, tenant, session, artifact.BlobID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,8 +188,12 @@ func TestLayerFSStoreWritesReadableArtifactMetadata(t *testing.T) {
 	if err != nil || string(body) != string(payload) {
 		t.Fatalf("body = %q err=%v", body, err)
 	}
-	// A session without a retention reference cannot read the same object.
-	if _, err := reader.OpenSessionArtifact(ctx, uuid.New(), artifact.BlobID); !errors.Is(err, artifactstore.ErrNotFound) {
+	// Another session (and another tenant with the same session id) cannot read
+	// the same object: the owner marker is the tenant-safe authority.
+	if _, err := reader.OpenSessionArtifact(ctx, tenant, uuid.New(), artifact.BlobID); !errors.Is(err, artifactstore.ErrNotFound) {
 		t.Fatalf("other session error = %v, want ErrNotFound", err)
+	}
+	if _, err := reader.OpenSessionArtifact(ctx, uuid.New(), session, artifact.BlobID); !errors.Is(err, artifactstore.ErrNotFound) {
+		t.Fatalf("other tenant error = %v, want ErrNotFound", err)
 	}
 }

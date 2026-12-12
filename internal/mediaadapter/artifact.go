@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/artifactstore"
 	"github.com/jixoai/keel/internal/layerfs"
 )
@@ -55,7 +56,10 @@ type Artifact struct {
 }
 
 // ArtifactInput is one write. Session is the layerfs retention owner; the
-// adapter never guesses it (a tool call reads it from the run scope).
+// adapter never guesses it (a tool call reads it from the run scope). The
+// tenant half of the readback owner marker comes from that same run scope in
+// the Put context (agentcore.ToolRunScope); a caller outside a run writes no
+// owner marker and the HTTP artifact route refuses the object.
 type ArtifactInput struct {
 	Session        string
 	Kind           string
@@ -128,6 +132,19 @@ func (s *LayerFSStore) Put(ctx context.Context, in ArtifactInput) (Artifact, err
 			Family: "artifact", Op: "metadata", Kind: KindArtifact,
 			Message:   "artifact metadata could not be stored: " + err.Error(),
 			Retryable: true, Err: err,
+		}
+	}
+	// The tenant+session owner marker is what the HTTP readback route checks.
+	// The run scope is the tenant authority; an adapter called outside a run
+	// (unit tests, CLI helpers) writes metadata but no owner marker, and the
+	// route refuses it rather than guessing a tenant.
+	if scope, ok := agentcore.ToolRunScopeFromContext(ctx); ok {
+		if err := artifactstore.NewOwnerStore(s.Store.Root()).Put(scope.TenantID, in.Session, hash); err != nil {
+			return Artifact{}, &Error{
+				Family: "artifact", Op: "owner", Kind: KindArtifact,
+				Message:   "artifact owner marker could not be stored: " + err.Error(),
+				Retryable: true, Err: err,
+			}
 		}
 	}
 	seq, err := s.seq(ctx)

@@ -9,7 +9,10 @@
 //
 //   - <layerfs root>/artifacts/<sha256>.json: MIME/kind/size/name one record
 //     per object (content facts; the same bytes shared by sessions share it).
-//   - layerfs refs.log: (session, seq) references; the session ownership check.
+//   - <layerfs root>/artifacts/owners/<hash(tenant, session)>/<sha256>: the
+//     tenant+session that produced the object (the readback ownership fact).
+//   - layerfs refs.log: (session, seq) retention references; the object stays
+//     alive while a reference exists.
 //
 // A missing metadata record is not guessed from the bytes: the artifact is
 // simply not readable (ErrNotFound). This is the "无元数据时拒绝，不猜" rule of
@@ -228,6 +231,123 @@ func (s *MetadataStore) path(hash layerfs.Hash) string {
 	return filepath.Join(s.Dir, string(hash)+".json")
 }
 
+// OwnerStore records which (tenant, session) produced one artifact object.
+// The layerfs reference journal names the session only (it is the retention
+// journal), while tenancy lives in the store's session rows; a client-supplied
+// session UUID can exist in two tenants. This marker keyed by the canonical
+// (tenant, session) pair is the artifact route's ownership fact, so the same
+// blob ref cannot be read through a colliding session id in another tenant.
+type OwnerStore struct {
+	Dir string
+}
+
+// NewOwnerStore places the ownership markers under one layerfs root.
+func NewOwnerStore(layerfsRoot string) *OwnerStore {
+	root := strings.TrimSpace(layerfsRoot)
+	if root == "" {
+		return &OwnerStore{}
+	}
+	return &OwnerStore{Dir: filepath.Join(root, metadataDirName, "owners")}
+}
+
+// Put records that (tenant, session) produced hash. The tenant and session
+// must be UUIDs: the reader has the canonical strings from the request path
+// and headers, and an unparseable owner would be unreadable by construction.
+func (s *OwnerStore) Put(tenantID, sessionID string, hash layerfs.Hash) error {
+	if s == nil || strings.TrimSpace(s.Dir) == "" {
+		return ErrNotConfigured
+	}
+	if !hash.Valid() {
+		return fmt.Errorf("artifactstore: invalid object hash %q", string(hash))
+	}
+	owner, tenant, session, err := ownerKey(tenantID, sessionID)
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(s.Dir, owner)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("artifactstore: create owner directory: %w", err)
+	}
+	path := filepath.Join(dir, string(hash))
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return fmt.Errorf("artifactstore: write owner marker: %w", err)
+	}
+	if _, err := fmt.Fprintln(file, tenant); err != nil {
+		_ = file.Close()
+		return fmt.Errorf("artifactstore: write owner marker: %w", err)
+	}
+	if _, err := fmt.Fprintln(file, session); err != nil {
+		_ = file.Close()
+		return fmt.Errorf("artifactstore: write owner marker: %w", err)
+	}
+	if err := file.Sync(); err != nil {
+		_ = file.Close()
+		return fmt.Errorf("artifactstore: sync owner marker: %w", err)
+	}
+	if err := file.Close(); err != nil {
+		return fmt.Errorf("artifactstore: close owner marker: %w", err)
+	}
+	// Best-effort directory fsync so the marker and its owner directory survive
+	// a crash before the retention reference is written.
+	if directory, openErr := os.Open(dir); openErr == nil {
+		_ = directory.Sync()
+		_ = directory.Close()
+	}
+	if directory, openErr := os.Open(s.Dir); openErr == nil {
+		_ = directory.Sync()
+		_ = directory.Close()
+	}
+	return nil
+}
+
+// Has reports whether (tenant, session) produced hash.
+func (s *OwnerStore) Has(tenantID, sessionID string, hash layerfs.Hash) (bool, error) {
+	if s == nil || strings.TrimSpace(s.Dir) == "" {
+		return false, ErrNotConfigured
+	}
+	if !hash.Valid() {
+		return false, ErrInvalidBlobRef
+	}
+	owner, _, _, err := ownerKey(tenantID, sessionID)
+	if err != nil {
+		return false, err
+	}
+	_, err = os.Stat(filepath.Join(s.Dir, owner, string(hash)))
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		return false, fmt.Errorf("artifactstore: stat owner marker: %w", err)
+	}
+	return true, nil
+}
+
+// ownerKey normalizes the two ids and returns the directory name plus the
+// normalized strings (the marker content). Production passes canonical UUIDs;
+// a test/embedding scope may use another non-empty stable string, which is
+// hashed as-is so a media call does not fail merely because its ids are not
+// UUIDs. The hash is content-addressed, so a collision in the key would need a
+// SHA-256 collision; the raw ids never enter a path.
+func ownerKey(tenantID, sessionID string) (string, string, string, error) {
+	tenant := strings.TrimSpace(tenantID)
+	if tenant == "" {
+		return "", "", "", fmt.Errorf("artifactstore: tenant id is required")
+	}
+	if parsed, err := uuid.Parse(tenant); err == nil && parsed != uuid.Nil {
+		tenant = parsed.String()
+	}
+	session := strings.TrimSpace(sessionID)
+	if session == "" {
+		return "", "", "", fmt.Errorf("artifactstore: session id is required")
+	}
+	if parsed, err := uuid.Parse(session); err == nil && parsed != uuid.Nil {
+		session = parsed.String()
+	}
+	sum := sha256.Sum256([]byte(tenant + "\x00" + session))
+	return fmt.Sprintf("%x", sum), tenant, session, nil
+}
+
 // ParseBlobRef parses the route's strict blob reference. Unlike
 // layerfs.ParseHash it does not accept a bare hex digest and does not trim
 // spaces: a URL path segment is either exactly "sha256:<64 hex>" (prefix
@@ -259,25 +379,29 @@ type SessionArtifact struct {
 	Size    int64
 }
 
-// Reader opens artifacts for one session. A session may read an object only
-// when its layerfs retention references it, which is the same ownership rule
-// that keeps the object alive; the handler performs the tenant/session lookup
-// before calling it (session ids are UUIDs and the layerfs ref is a session
-// string, so the tenant boundary is the handler's session ownership read).
+// Reader opens artifacts for one (tenant, session). A session may read an
+// object only when it produced it (the tenant+session owner marker written at
+// Put) and its layerfs retention still references it. The handler performs the
+// tenant/session lookup and relation decision before calling it; this marker
+// additionally prevents a colliding client-supplied session UUID in another
+// tenant from reaching the bytes.
 type Reader struct {
 	Store    *layerfs.Store
 	Metadata *MetadataStore
+	// Owners defaults to NewOwnerStore(Store.Root()).
+	Owners *OwnerStore
 }
 
 var _ interface {
-	OpenSessionArtifact(context.Context, uuid.UUID, string) (SessionArtifact, error)
+	OpenSessionArtifact(context.Context, uuid.UUID, uuid.UUID, string) (SessionArtifact, error)
 } = (*Reader)(nil)
 
-// OpenSessionArtifact validates the reference, checks the session's retention
-// reference, loads the artifact metadata and opens the CAS object for a
-// streaming read. The object is never read into memory here; the HTTP edge
-// passes the returned file to http.ServeContent, which streams ranges.
-func (r *Reader) OpenSessionArtifact(ctx context.Context, sessionID uuid.UUID, blobRef string) (SessionArtifact, error) {
+// OpenSessionArtifact validates the reference, checks the tenant/session owner
+// marker and the retention reference, loads the artifact metadata and opens the
+// CAS object for a streaming read. The object is never read into memory here;
+// the HTTP edge passes the returned file to http.ServeContent, which streams
+// ranges.
+func (r *Reader) OpenSessionArtifact(ctx context.Context, tenantID, sessionID uuid.UUID, blobRef string) (SessionArtifact, error) {
 	if r == nil || r.Store == nil || r.Metadata == nil {
 		return SessionArtifact{}, ErrNotConfigured
 	}
@@ -290,7 +414,15 @@ func (r *Reader) OpenSessionArtifact(ctx context.Context, sessionID uuid.UUID, b
 	if err != nil {
 		return SessionArtifact{}, err
 	}
-	if !referencedBySession(r.Store, hash, sessionID.String()) {
+	owners := r.Owners
+	if owners == nil {
+		owners = NewOwnerStore(r.Store.Root())
+	}
+	owned, err := owners.Has(tenantID.String(), sessionID.String(), hash)
+	if err != nil {
+		return SessionArtifact{}, err
+	}
+	if !owned || !referencedBySession(r.Store, hash, sessionID.String()) {
 		return SessionArtifact{}, ErrNotFound
 	}
 	meta, ok, err := r.Metadata.Get(hash)
