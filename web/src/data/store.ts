@@ -3286,6 +3286,10 @@ class KeelStore {
       }
     } catch (error) {
       if (token !== this.pluginsToken) return;
+      // A failed read must not leave the previous account's inventory on
+      // screen: the pane would show stale counts while suppressing the error
+      // (403) or its retry (503). Drop the cache with the failure.
+      this.plugins.set(null);
       this.pluginsError.set(messageOf(error));
       this.pluginsErrorStatus.set(error instanceof KeelApiError ? error.status : null);
     } finally {

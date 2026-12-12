@@ -487,7 +487,11 @@ export function SessionStatusPane() {
           <If when={store.pluginsLoading() && !store.plugins()}>
             <Skeleton testID="session-status-plugins-loading" lines={2} accessibilityLabel="正在读取插件事实" />
           </If>
-          <If when={!store.plugins() && !!store.pluginsError()}>
+          {/* The error owns the row whenever the last read failed, even if an
+              earlier read left a cache: a stale count would suppress the 403
+              explanation or the 503 retry. The store clears plugins() with the
+              failure too, so this and the count never disagree. */}
+          <If when={!!store.pluginsError()}>
             <Alert
               testID="session-status-plugins-error"
               variant={store.pluginsErrorStatus() === 403 ? "destructive" : "default"}
@@ -511,7 +515,7 @@ export function SessionStatusPane() {
               }
             />
           </If>
-          <If when={!!store.plugins()}>
+          <If when={!store.pluginsError() && !!store.plugins()}>
             <StatusFact
               label="插件"
               value={`${(store.plugins()?.plugins ?? []).length} 个插件 · ${

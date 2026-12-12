@@ -273,20 +273,26 @@ test("TUI: 跨面板模型先要求确认，多员工租户按既有规则转到
   await app.waitFor("label:打开会话 并行工具检查", { timeout: 30_000 });
   await app.press("label:打开会话 并行工具检查");
   await app.waitFor("id:conversation-list");
-  const originalSession = store.activeId();
+  // The session identity is observed through the rendered UI, not the test
+  // module's store: the NSH harness gives the test its own store instance, so
+  // store.activeId() here is null and comparing it would be vacuous (B-axis
+  // P1-4).
+  const headerTitle = () =>
+    app.texts().find((text) => text === "并行工具检查") ?? "";
   await app.press("label:本会话模型：DeepSeek V4.1 Flash · 高");
   await app.waitFor("id:session-model-picker");
   await app.waitFor("label:选择模型 Fixture Realtime");
   await app.press("label:选择模型 Fixture Realtime");
   // The change is not applied to the open session: the confirm card owns it.
   await app.waitFor("id:surface-switch-confirm");
-  expect(store.activeId()).toBe(originalSession);
+  expect(headerTitle()).toBe("并行工具检查");
   expect(app.texts()).toContain("需要新建会话");
 
   // Cancel leaves the open session and its model untouched.
   await app.press("label:取消");
   await app.waitFor("id:surface-switch-confirm", { state: "gone" });
-  expect(store.activeId()).toBe(originalSession);
+  expect(headerTitle()).toBe("并行工具检查");
+  expect(app.shows("label:本会话模型：DeepSeek V4.1 Flash · 高")).toBe(true);
 
   // Confirming in a multi-Bot tenant routes to the employee chapter (the
   // workspace shortcut cannot choose a Bot; existing create-session rule).
@@ -294,7 +300,6 @@ test("TUI: 跨面板模型先要求确认，多员工租户按既有规则转到
   await app.waitFor("id:surface-switch-confirm");
   await app.press("label:新建会话并应用");
   await app.waitFor("text:Employees", { timeout: 30_000 });
-  expect(store.activeId()).toBe(originalSession);
 });
 
 test("TUI: 状态栏插件读取失败可重试并恢复成功清单", async () => {
