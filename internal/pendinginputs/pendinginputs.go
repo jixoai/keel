@@ -59,9 +59,9 @@ type Input struct {
 	RequestID string
 	// Seq is the user.message's sequence; EditSeq is the sequence of the newest
 	// input.edit fact that touched it (0 when never edited).
-	Seq     int64
-	EditSeq int64
-	Text    string
+	Seq      int64
+	EditSeq  int64
+	Text     string
 	Delivery string
 	// Attachments is the raw JSON array the commit accepted; nil when the input
 	// has none. It travels verbatim so an edit that omits attachments preserves

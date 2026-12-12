@@ -102,11 +102,18 @@ func (s *Server) sessionView(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, errors.New("store is not wired"))
 		return
 	}
-	if active, err := s.cfg.Store.SessionActive(r.Context(), tenantID, sessionID); err != nil {
+	// A read is allowed on an archived session (its ledger stays readable); only
+	// a missing session is a 404. The mutations below are the ones that require
+	// an active session.
+	if owner, exists, err := s.cfg.Store.SessionOwner(r.Context(), tenantID, sessionID); err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
-	} else if !active {
+	} else if !exists {
 		writeErr(w, http.StatusNotFound, store.ErrNoSession)
+		return
+	} else if owner == store.StateOwnerExternal {
+		// An external session has no native card stack; its input is the backend's.
+		writeErr(w, http.StatusConflict, ErrInputExternalSession)
 		return
 	}
 	view, err := s.cfg.Store.PendingInputs(r.Context(), tenantID, sessionID)
@@ -123,8 +130,8 @@ func (s *Server) sessionView(w http.ResponseWriter, r *http.Request) {
 		frozen = []string{}
 	}
 	body := map[string]any{
-		"sessionId":      sessionID.String(),
-		"pendingInputs":  cards,
+		"sessionId":        sessionID.String(),
+		"pendingInputs":    cards,
 		"frozenRequestIds": frozen,
 	}
 	// The run status is a read of the same session row: a client needs it to
@@ -207,10 +214,10 @@ func (s *Server) editPendingInput(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.auditInputMutation(r, tenantID, sessionID, requestID, "edit", map[string]any{
-		"editing":     result.Editing,
-		"delivery":    result.Delivery,
+		"editing":        result.Editing,
+		"delivery":       result.Delivery,
 		"hasAttachments": len(result.Attachments) > 0,
-		"textLen":     len([]rune(result.Text)),
+		"textLen":        len([]rune(result.Text)),
 	})
 	writeJSON(w, http.StatusOK, map[string]any{
 		"pendingInput": pendingInputJSONOf(result),

@@ -4215,6 +4215,14 @@ class KeelStore {
     const sessionId = this.activeId();
     const engine = this.engine;
     if (!sessionId || !engine) return false;
+    // A send creates a card; while any card is frozen (edited, or sitting after
+    // an edited one) the server would refuse its consumption, so the store
+    // refuses here too — one gate for the web composer, the TUI and any host.
+    const refusal = this.frozenSendRefusal();
+    if (refusal) {
+      this.turnError.set({ sessionId, text: `发送被拒：${refusal}`, retryable: false });
+      return false;
+    }
     const trimmed = text.trim();
     if (!trimmed && pending.length === 0) return false;
     const delivery: Delivery = this.busy() ? mode : "queue";
@@ -4348,15 +4356,20 @@ class KeelStore {
       const result = await client.editPendingInput(sessionId, requestId, patch);
       if (this.activeId() === sessionId) {
         // The projection applies the same fact as a committed event; a later
-        // live `input.edit` for the same card is idempotent by requestId.
+        // live `input.edit` for the same card is idempotent by requestId. The
+        // read projection is patched in place rather than re-read: a full re-read
+        // would drop a card another submit added optimistically a moment ago.
+        const card = result.pendingInput;
         this.applyPendingCardFact("input.edit", {
           requestId,
-          text: result.pendingInput.text,
-          delivery: result.pendingInput.delivery,
-          ...(result.pendingInput.attachments !== undefined ? { attachments: result.pendingInput.attachments } : {}),
-          editing: result.pendingInput.editing === true,
+          text: card.text,
+          delivery: card.delivery,
+          ...(card.attachments !== undefined ? { attachments: card.attachments } : {}),
+          editing: card.editing === true,
         });
-        await this.refreshPendingInputs();
+        this.pendingInputCards.set(
+          this.pendingInputCards().map((item) => (item.requestId === requestId ? card : item)),
+        );
       }
       return true;
     } catch (error) {

@@ -46,6 +46,8 @@ import { ChatSurfaceEngine, toAgUi } from "@keel/chat-surface";
 | `promotionReady()` | 停止确认后，等待宿主用同一 `requestId` 发送的 reservation |
 | `resumeAutoDrain()` | 用户显式恢复：解除 stop 后的自动消费暂停 |
 | `answerDecision(id, answer)` | 审批乐观作答（首个答案胜出）；POST 仍由宿主执行 |
+| `hydratePending(inputs, frozen?)` | 用服务端 `pendingInputs[]` 替换待发卡栈（唯一队列真源）；清掉本地猜测 |
+| `applyPendingCard(kind, payload)` | 应用宿主已提交的一张卡事实（自身 PATCH/DELETE 的回答），不推进事件水位 |
 | `applyMany(events)` | 批量/补洞应用（按 seq 排序） |
 | `attach(source, {partials, limit})` | 快照分页 → 订阅流；断线回到 `open` 时先补拉再信任流 |
 | `disconnect()` | 停流并把连接状态置 `closed` |
@@ -65,6 +67,8 @@ import { ChatSurfaceEngine, toAgUi } from "@keel/chat-surface";
 | `run.started` | `turnId?`, `runId?` | 只更新已存在 turn，不凭空造 turn |
 | `run.finished` | `stopReason?`(`done`), `status?`, `turns?`, `tokensIn/tokensOut?` 或 `tokens{in,out}/usage`, `durationMs?`, `turnId?`, `runId?`, `errorMessage?` | `cancelled/aborted → interrupted`；`error/failed → failed` |
 | `decision` (及 `decision.*`) | `decisionId`, `prompt`/`question`, `options[{id|optionId,label,description?}]`, `recommendation?`, `status?`(`open`), `answer?`（字符串或 `{optionId,text,at}`） | 同 id 更新同一行；`timed_out → timeout` |
+| `input.edit` | `requestId`, `editing`(bool), `text?`, `delivery?`, `attachments?`, `timestamp?` | 置/解「编辑中」；`editing` 为真的未消费输入按 seq 冻结它及其后的未消费输入（服务端权威；见 §5.4） |
+| `input.withdraw` | `requestId`, `timestamp?` | 撤回未消费输入；终态，同 requestId 不再入队也不可编辑 |
 | `goal.*` | `status?`/`phase?`, `target?`, ... | 验证/继续活动期间 `busy=true`，阻止 auto-drain |
 | `external.event` | 任意 | 兼容日志；落到最近 turn 的 `postTurnEvents` |
 | 其它 | 任意 | 前进兼容：落到 `postTurnEvents`（找不到 turn 时丢弃） |
@@ -124,6 +128,19 @@ import { ChatSurfaceEngine, toAgUi } from "@keel/chat-surface";
 - `canAutoDrain()`：`!stopping && !pausedAfterStop && !maintenance && 无在途 turn &&
   无 immediate reservation && 队头是 queue`。这是**提示值**：真正 drain 属运行时，核心不维护
   第二份权威队列。
+- `frozen`（`QueueItemView.frozen`）：服务端按 seq 推导的冻结事实（见 §5.4）。客户端只读它，
+  不得本地推算；`hydratePending(inputs, frozen)` 进来的服务端冻结集合作为视图覆盖，直到
+  一条实时 `input.edit`/`input.withdraw` 让本地推导成为最新。
+
+### 5.4 编辑中的卡片（change keel-message-cards）
+
+- 输入框是「消息卡堆」：每张未消费输入是一张卡，`GET /v1/sessions/{id}` 的 `pendingInputs[]`
+  是所有客户端唯一的卡真源。
+- 一张卡置为编辑中（`input.edit` 的 `editing=true`）时，它本身及其后**按 seq** 的所有未消费卡
+  冻结（`frozen=true`）。冻结期间服务端拒绝消费这些输入（`input_frozen`），客户端也不得发送。
+- 取消编辑（`editing=false`）解冻且不丢文本；提交编辑等同一次 `input.edit` 带上保存后的
+  `text`/`attachments`/`delivery`（省略的字段保留原值）。
+- 撤回（`input.withdraw`）是终态：该 requestId 从所有客户端的卡堆消失，之后不可再编辑、不可再被消费。
 
 ### 主流程
 

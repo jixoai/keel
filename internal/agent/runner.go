@@ -1681,9 +1681,23 @@ func owedTurn(events []store.Event, readWatermark int64) bool {
 // must never cause).
 func unreadInputs(events []store.Event, readWatermark int64) (map[int64]bool, bool) {
 	answered := make(map[int64]bool)
+	// withdrawn names requestIds an input.withdraw fact removed (change
+	// keel-message-cards): a withdrawn input is never consumed by a later run,
+	// so it must not re-open the queue in order to drain the card the client
+	// just deleted.
+	withdrawn := make(map[string]bool)
 	var boundary int64
 	known := false
 	for _, ev := range events {
+		if ev.Kind == store.EventInputWithdraw {
+			var payload struct {
+				RequestID string `json:"requestId"`
+			}
+			if err := json.Unmarshal(ev.Payload, &payload); err == nil && payload.RequestID != "" {
+				withdrawn[payload.RequestID] = true
+			}
+			continue
+		}
 		if ev.Kind != store.EventAssistantMessage {
 			continue
 		}
@@ -1715,6 +1729,14 @@ func unreadInputs(events []store.Event, readWatermark int64) (map[int64]bool, bo
 	for _, ev := range events {
 		if ev.Kind != store.EventUserMessage || answered[ev.Seq] {
 			continue
+		}
+		if len(withdrawn) > 0 {
+			var payload struct {
+				RequestID string `json:"requestId"`
+			}
+			if err := json.Unmarshal(ev.Payload, &payload); err == nil && payload.RequestID != "" && withdrawn[payload.RequestID] {
+				continue
+			}
 		}
 		// A pre-upgrade input that the watermark already covered keeps the old
 		// decision. This holds even when a boundary message *presented* it: the

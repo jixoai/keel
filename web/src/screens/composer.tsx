@@ -498,15 +498,6 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
 
   const send = async () => {
     if (!sendEnabled() || !canSend() || stopping() || sending() || commandSubmitting()) return;
-    // A frozen card (being edited, or sitting after one) refuses every send:
-    // the freeze is the server's fact, so the composer asks the store instead
-    // of guessing. A command is an idle action and is not a card, so it keeps
-    // its own path below.
-    const refusal = store.frozenSendRefusal();
-    if (refusal) {
-      store.flash({ tone: "warn", text: refusal });
-      return;
-    }
     const raw = draft();
     // `/learn` is a client prompt template, deliberately NOT a catalog command:
     // it keeps the ordinary-message path below.
@@ -582,6 +573,15 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
       const outcome = await submitCommand(command, args);
       sending.set(false);
       if (outcome?.status === "error") setDraftText(raw);
+      return;
+    }
+    // A frozen card (being edited, or sitting after one) refuses the next
+    // card: the freeze is the server's projection fact, so the composer asks
+    // the store instead of guessing. A command above is an idle action, not a
+    // card, and keeps its own path.
+    const refusal = store.frozenSendRefusal();
+    if (refusal) {
+      store.flash({ tone: "warn", text: refusal });
       return;
     }
     // `/learn` is one message that asks the agent for a skills.manage create;

@@ -49,18 +49,17 @@ func commitUserForTest(t *testing.T, h *harness, requestID, text string) int64 {
 
 // commitInputEditForTest commits one input.edit marker. The system lane is the
 // only lane this kind accepts (it is the server's bookkeeping write).
-func commitInputEditForTest(t *testing.T, h *harness, key, requestID string, editing bool) Receipt {
+func commitInputEditForTest(t *testing.T, h *harness, requestID string, editing bool) Receipt {
 	t.Helper()
 	payload, err := json.Marshal(map[string]any{"requestId": requestID, "editing": editing})
 	if err != nil {
 		t.Fatal(err)
 	}
 	receipt, err := h.k.Commit(context.Background(), CommitRequest{
-		Scope:     h.scope,
-		Kind:      KindInputEdit,
-		RequestID: key,
-		Payload:   payload,
-		System:    true,
+		Scope:   h.scope,
+		Kind:    KindInputEdit,
+		Payload: payload,
+		System:  true,
 	})
 	if err != nil {
 		t.Fatalf("commit input.edit %q: %v", requestID, err)
@@ -107,7 +106,7 @@ func TestFrozenInputBlocksConsumption(t *testing.T) {
 			bSeq := commitUserForTest(t, h, "card-b", "second")
 
 			// Card a enters in-place editing: a and everything after it freeze.
-			commitInputEditForTest(t, h, "edit-a", "card-a", true)
+			commitInputEditForTest(t, h, "card-a", true)
 
 			// Claim the session so an assistant.message can be committed.
 			token := claimForTest(t, h, "runtime-frozen")
@@ -131,7 +130,7 @@ func TestFrozenInputBlocksConsumption(t *testing.T) {
 
 			// Cancel the edit: nothing is frozen any more, so the same commit
 			// succeeds.
-			commitInputEditForTest(t, h, "edit-a-cancel", "card-a", false)
+			commitInputEditForTest(t, h, "card-a", false)
 			receipt, err := h.k.Commit(ctx, CommitRequest{
 				Scope:        h.scope,
 				Kind:         KindAssistantMessage,
@@ -176,11 +175,10 @@ func TestInputMutationRefusesConsumedInput(t *testing.T) {
 
 			payload, _ := json.Marshal(map[string]any{"requestId": "card-one", "editing": true})
 			_, err := h.k.Commit(ctx, CommitRequest{
-				Scope:     h.scope,
-				Kind:      KindInputEdit,
-				RequestID: "edit-late",
-				Payload:   payload,
-				System:    true,
+				Scope:   h.scope,
+				Kind:    KindInputEdit,
+				Payload: payload,
+				System:  true,
 			})
 			if !errors.Is(err, ErrInputConsumed) {
 				t.Fatalf("edit of a consumed input = %v, want ErrInputConsumed", err)
@@ -188,11 +186,10 @@ func TestInputMutationRefusesConsumedInput(t *testing.T) {
 
 			payload, _ = json.Marshal(map[string]any{"requestId": "card-one"})
 			_, err = h.k.Commit(ctx, CommitRequest{
-				Scope:     h.scope,
-				Kind:      KindInputWithdraw,
-				RequestID: "withdraw-late",
-				Payload:   payload,
-				System:    true,
+				Scope:   h.scope,
+				Kind:    KindInputWithdraw,
+				Payload: payload,
+				System:  true,
 			})
 			if !errors.Is(err, ErrInputConsumed) {
 				t.Fatalf("withdraw of a consumed input = %v, want ErrInputConsumed", err)
@@ -221,14 +218,13 @@ func TestInputEditValidation(t *testing.T) {
 				{"unknown requestId", map[string]any{"requestId": "nope", "editing": true}, ErrInputNotFound},
 				{"bad delivery", map[string]any{"requestId": "card-v", "editing": true, "delivery": "later"}, ErrInvalidRequest},
 			}
-			for i, tc := range cases {
+			for _, tc := range cases {
 				payload, _ := json.Marshal(tc.payload)
 				_, err := h.k.Commit(ctx, CommitRequest{
-					Scope:     h.scope,
-					Kind:      KindInputEdit,
-					RequestID: "edit-bad-" + string(rune('a'+i)),
-					Payload:   payload,
-					System:    true,
+					Scope:   h.scope,
+					Kind:    KindInputEdit,
+					Payload: payload,
+					System:  true,
 				})
 				if !errors.Is(err, tc.want) {
 					t.Fatalf("%s: err = %v, want %v", tc.name, err, tc.want)

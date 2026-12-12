@@ -29,14 +29,8 @@ import (
 	"github.com/jixoai/keel/internal/store/storage"
 )
 
-// Pending input event kinds. They live in the ledger like every other fact and
-// are read by the projection in internal/pendinginputs. The kernel registry
-// declares them on the system lane (a bookkeeping write only the server makes),
-// so a client cannot append one through the generic event edge.
-const (
-	EventInputEdit     = "input.edit"
-	EventInputWithdraw = "input.withdraw"
-)
+// (The two event kind constants live in events.go beside every other kind; the
+// projection that folds them lives in internal/pendinginputs.)
 
 // Input mutation refusals. They are sentinels so the HTTP layer maps them onto
 // stable wire codes (input_not_found / input_consumed / input_withdrawn)
@@ -196,8 +190,10 @@ func applyPendingInputMutation(facts []pendinginputs.Fact, requestID string, op 
 			"requestId": requestID,
 			"timestamp": time.Now().UnixMilli(),
 		}
+		// The answer names the card that left the stack. It is not frozen: the
+		// frozen derivation describes cards a client could still send, and this
+		// one is gone after the append.
 		view := projectedPendingInput(in, pendinginputs.FrozenSet(pendinginputs.Pending(inputs)))
-		view.Frozen = true
 		return view, &pendingInputAppend{kind: EventInputWithdraw, payload: payload}, nil
 	}
 	if in.Consumed {
@@ -238,8 +234,14 @@ func applyPendingInputMutation(facts []pendinginputs.Fact, requestID string, op 
 	}
 	// The resulting input is rendered from the projection the append will
 	// produce, so the response and the next read cannot disagree.
+	nextSeq := int64(1)
+	for _, fact := range facts {
+		if fact.Seq >= nextSeq {
+			nextSeq = fact.Seq + 1
+		}
+	}
 	synthetic := append(append([]pendinginputs.Fact{}, facts...), pendinginputs.Fact{
-		Seq:     in.Seq + 1, // > every existing fact: the newest edit marker
+		Seq:     nextSeq, // > every existing fact: the newest edit marker
 		Kind:    pendinginputs.KindInputEdit,
 		Payload: mustMarshalInputEdit(payload),
 	})

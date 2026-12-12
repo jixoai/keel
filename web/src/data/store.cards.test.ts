@@ -191,6 +191,24 @@ test("a frozen card refuses send with a sentence from the projection", async () 
   }
 });
 
+test("a frozen card refuses a send at the store boundary (the TUI path)", async () => {
+  const stub = installStub([card("a", 1, "first"), card("b", 2, "second")], ["b"]);
+  try {
+    await open();
+    // send() is the one path every host uses; a frozen projection refuses it
+    // and the banner names the reason. Nothing is committed (no event appended).
+    const ok = await store.send("another", "queue");
+    expect(ok).toBe(false);
+    expect(store.turnError()?.text).toContain("second");
+    expect(stub.events.filter((event) => event.kind === "user.message")).toHaveLength(1);
+    store.dismissTurnError();
+  } finally {
+    stub.close();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
 test("editing one card does not drop another card's text; withdraw propagates", async () => {
   const stub = installStub([card("a", 1, "first"), card("b", 2, "second")]);
   try {

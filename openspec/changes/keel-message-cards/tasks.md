@@ -2,26 +2,26 @@
 
 ## 1. Server truth (backend)
 
-- [ ] 1.1 `packages/chat-surface/src/types.ts`: `QueueItemView` += `attachments?`, `editing?`, `createdAt?`;
+- [x] 1.1 `packages/chat-surface/src/types.ts`: `QueueItemView` += `attachments?`, `editing?`, `createdAt?`;
       add `PendingInputsView` and the `input.edit` / `input.withdraw` wire events.
-- [ ] 1.2 `internal/store`: read unconsumed inputs by session (ledger query), and idempotent
+- [x] 1.2 `internal/store`: read unconsumed inputs by session (ledger query), and idempotent
       `EditPendingInput` / `WithdrawPendingInput` keyed by `requestId`; `409 input_consumed` once consumed.
       No new table.
-- [ ] 1.3 `internal/httpapi`: `GET /v1/sessions/{id}` returns `pendingInputs[]`;
+- [x] 1.3 `internal/httpapi`: `GET /v1/sessions/{id}` returns `pendingInputs[]`;
       `PATCH /v1/sessions/{id}/inputs/{requestId}` and `DELETE ...` with stable error codes
       (`input_consumed`, `input_not_found`); audit both.
-- [ ] 1.4 `internal/kernel`: validate `input.edit`/`input.withdraw` events; freezing derived in seq order;
+- [x] 1.4 `internal/kernel`: validate `input.edit`/`input.withdraw` events; freezing derived in seq order;
       refuse consuming a frozen input (`input_frozen`).
-- [ ] 1.5 Tests: idempotent PATCH, consumed → 409, withdraw removes from projection, frozen refuses consumption,
+- [x] 1.5 Tests: idempotent PATCH, consumed → 409, withdraw removes from projection, frozen refuses consumption,
       edit keeps attachments/delivery, restart/replay reproduces the same pending set.
 
 ## 2. Client contract (frontend data layer, no visuals)
 
-- [ ] 2.1 `web/src/data/contract.ts` + `store.ts`: read `pendingInputs[]` as the single queue source;
+- [x] 2.1 `web/src/data/contract.ts` + `store.ts`: read `pendingInputs[]` as the single queue source;
       remove client-side queue guessing; expose edit/withdraw actions and the frozen set.
-- [ ] 2.2 `composer.tsx` queue projection consumes the server list (no local queue state); send still
+- [x] 2.2 `composer.tsx` queue projection consumes the server list (no local queue state); send still
       creates a message; stop moves out of the card area (ownership, not styling).
-- [ ] 2.3 Tests: frozen cards refuse send; editing another card does not drop text; withdraw propagates to
+- [x] 2.3 Tests: frozen cards refuse send; editing another card does not drop text; withdraw propagates to
       TUI and web from one projection; no duplicate card on reopen.
 
 ## 3. UI expression (vision-owned, blocked on 1+2)
