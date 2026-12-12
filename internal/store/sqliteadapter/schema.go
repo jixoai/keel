@@ -83,7 +83,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       23,
+	version:       24,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -109,6 +109,7 @@ var tenantSpec = schemaSpec{
 		{version: 21, statements: tenantSchemaV21},
 		{version: 22, statements: tenantSchemaV22},
 		{version: 23, statements: tenantSchemaV23},
+		{version: 24, statements: tenantSchemaV24},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -1950,4 +1951,20 @@ var tenantSchemaV23 = []string{
 
 	`CREATE INDEX session_pins_order
 		ON session_pins (tenant_id, owner_account_id, sort_key DESC, pinned_at DESC)`,
+}
+
+// tenantSchemaV24 adds the monotonic pin-order counter (change keel-pin-version).
+// The optimistic-concurrency token must not be derived from MAX(sort_version):
+// removing every pin reset it to 0, so a stale client version could match again
+// and overwrite a newer order. The counter is seeded from the rows on disk when
+// it is first read, so an upgraded database keeps increasing.
+var tenantSchemaV24 = []string{
+	`CREATE TABLE pin_sort_state (
+		tenant_id        TEXT NOT NULL,
+		owner_account_id TEXT NOT NULL,
+		version          INTEGER NOT NULL DEFAULT 0,
+		updated_at       INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, owner_account_id),
+		FOREIGN KEY (tenant_id, owner_account_id) REFERENCES accounts (tenant_id, account_id) ON DELETE CASCADE
+	)`,
 }

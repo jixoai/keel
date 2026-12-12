@@ -1894,3 +1894,19 @@ CREATE TABLE IF NOT EXISTS session_pins (
 
 CREATE INDEX IF NOT EXISTS session_pins_order
     ON session_pins (tenant_id, owner_account_id, sort_key DESC, pinned_at DESC);
+
+-- The last pin-order version issued to one account (change keel-pin-version).
+-- The optimistic-concurrency token must be monotonic: deriving it from
+-- MAX(sort_version) let it wrap to 0 once every pin was removed, so a client
+-- holding a pre-reset version could match again and overwrite a newer order.
+-- The counter is seeded from the rows already on disk on first use, so an
+-- existing database keeps handing out increasing numbers.
+CREATE TABLE IF NOT EXISTS pin_sort_state (
+    tenant_id        uuid NOT NULL,
+    owner_account_id uuid NOT NULL,
+    version          bigint NOT NULL DEFAULT 0,
+    updated_at       timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, owner_account_id),
+    CONSTRAINT pin_sort_state_account_fk FOREIGN KEY (tenant_id, owner_account_id)
+        REFERENCES accounts (tenant_id, account_id) ON DELETE CASCADE
+);
