@@ -209,25 +209,39 @@ func TestLiteBoardActionsHTTP(t *testing.T) {
 		t.Fatalf("remove last owner = %d %s", status, payload)
 	}
 
-	// Issue #203: a child channel inherits the parent's owner. The management
-	// view labels the inherited row, and removing the last direct owner is
-	// allowed while the inherited owner remains.
+	// Issue #231: owner relations are direct-only. The parent owner is absent
+	// from the child owner list and cannot satisfy the child's last-owner guard;
+	// read/write authorization still inherits.
 	if status, payload := post("/v1/board/channels", `{"path":"room/tasks/night"}`); status != http.StatusCreated {
 		t.Fatalf("create child channel = %d %s", status, payload)
 	}
-	childOwner := func(accountID string) map[string]any {
+	childOwners := func() []map[string]any {
 		t.Helper()
-		for _, owner := range ownersOf("room/tasks/night") {
+		return ownersOf("room/tasks/night")
+	}
+	findChildOwner := func(accountID string) map[string]any {
+		t.Helper()
+		for _, owner := range childOwners() {
 			if owner["accountId"] == accountID {
 				return owner
 			}
 		}
-		t.Fatalf("owner %s missing from child: %+v", accountID, ownersOf("room/tasks/night"))
 		return nil
 	}
-	if got := childOwner(me.Account.ID)["inheritedFrom"]; got != nil {
-		t.Fatalf("creator's direct child grant marked inherited: %v", got)
+	if got := findChildOwner(me.Account.ID); got == nil {
+		t.Fatalf("creator's direct child grant missing: %+v", childOwners())
+	} else if got["inheritedFrom"] != nil {
+		t.Fatalf("creator's direct child grant marked inherited: %v", got["inheritedFrom"])
 	}
+	// The creator is the only direct owner. Removing it is refused even though
+	// the parent owner exists: ancestor owner rows do not count.
+	status, payload = post("/v1/board/channels/manage/owners",
+		`{"path":"room/tasks/night","accountId":"`+me.Account.ID+`","action":"remove"}`)
+	if status != http.StatusBadRequest || !strings.Contains(string(payload), "last_owner") {
+		t.Fatalf("remove only direct child owner with ancestor owner = %d %s, want 400 last_owner", status, payload)
+	}
+	// Add a second direct owner, then remove the creator: direct owners are
+	// removable while another direct owner remains.
 	status, payload = post("/v1/board/channels/manage/owners",
 		`{"path":"room/tasks/night","accountId":"`+second.Account.AccountID+`","action":"add"}`)
 	if status != http.StatusOK {
@@ -236,26 +250,33 @@ func TestLiteBoardActionsHTTP(t *testing.T) {
 	status, payload = post("/v1/board/channels/manage/owners",
 		`{"path":"room/tasks/night","accountId":"`+me.Account.ID+`","action":"remove"}`)
 	if status != http.StatusOK {
-		t.Fatalf("remove last direct child owner with inherited owner = %d %s", status, payload)
+		t.Fatalf("remove direct child owner beside another direct owner = %d %s", status, payload)
 	}
-	if got := childOwner(me.Account.ID)["inheritedFrom"]; got != "room/tasks" {
-		t.Fatalf("child owner inheritedFrom = %v, want room/tasks", got)
+	if got := findChildOwner(me.Account.ID); got != nil {
+		t.Fatalf("parent owner appears as a child owner: %+v", got)
 	}
-	if got := childOwner(second.Account.AccountID)["inheritedFrom"]; got != nil {
-		t.Fatalf("remaining direct child owner marked inherited: %v", got)
+	if got := findChildOwner(second.Account.AccountID); got == nil {
+		t.Fatalf("remaining direct child owner missing: %+v", childOwners())
+	} else if got["inheritedFrom"] != nil {
+		t.Fatalf("remaining direct child owner marked inherited: %v", got["inheritedFrom"])
 	}
+	if got := len(childOwners()); got != 1 {
+		t.Fatalf("child owners after remove = %d, want direct second only", got)
+	}
+	// The last direct owner is still protected; the parent owner does not
+	// rescue it.
 	status, payload = post("/v1/board/channels/manage/owners",
 		`{"path":"room/tasks/night","accountId":"`+second.Account.AccountID+`","action":"remove"}`)
-	if status != http.StatusOK {
-		t.Fatalf("remove direct child owner = %d %s", status, payload)
-	}
-	if got := len(ownersOf("room/tasks/night")); got != 1 {
-		t.Fatalf("child owners after remove = %d, want inherited only", got)
-	}
-	status, payload = post("/v1/board/channels/manage/owners",
-		`{"path":"room/tasks/night","accountId":"`+me.Account.ID+`","action":"remove"}`)
 	if status != http.StatusBadRequest || !strings.Contains(string(payload), "last_owner") {
-		t.Fatalf("remove sole effective child owner = %d %s", status, payload)
+		t.Fatalf("remove last direct child owner = %d %s, want 400 last_owner", status, payload)
+	}
+	if got := len(childOwners()); got != 1 {
+		t.Fatalf("child owners after refused remove = %d, want direct second only", got)
+	}
+	// The parent owner still writes the child through the authorizer.
+	status, payload = post("/v1/board/messages", `{"channel":"room/tasks/night","text":"ancestor owner writes"}`)
+	if status != http.StatusCreated {
+		t.Fatalf("ancestor owner write on child = %d %s", status, payload)
 	}
 
 	// #204: two removals race on the SQLite store. The guarded delete is one

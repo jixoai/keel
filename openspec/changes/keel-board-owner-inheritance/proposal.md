@@ -1,5 +1,10 @@
 # Proposal: keel-board-owner-inheritance
 
+> **Superseded by `keel-channel-owner-direct`（issue #231 第 5 条，Owner 裁决）。**
+> Owner 继承并非 Owner 要求，现已回退：owner 关系只来自精确路径；祖先 owner 仍按
+> authorizer 继承读写，但不再出现在子频道 owners 中，也不满足 last-owner guard。
+> 本 change 与 `evidence/` 仅作历史证据保留，不得再按此实施。
+
 ## Why
 
 Issue #203 (follow-up to #187): board channel owners inherit down the channel

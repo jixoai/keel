@@ -1,5 +1,8 @@
 # Tasks: keel-board-owner-inheritance
 
+> **Superseded by `keel-channel-owner-direct`**（issue #231 第 5 条）：owner 继承已回退；
+> 以下任务与证据仅作历史保留，不再代表当前 contract。
+
 ## 1. Reproduction (issue #203)
 
 - [x] 1.1 Resolve parent `frontdesk` + child `frontdesk/night` through the real
