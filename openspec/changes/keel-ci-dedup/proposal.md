@@ -3,6 +3,11 @@
 > Issue: jixoai/keel#212 (P1, `track:infra`). Base: `origin/main` @ `f7dfe20b`.
 > This is slice 1 of #212: remove the duplicate full run. The self-hosted
 > Windows runner, parallel cross-compile and stateful cache stay out.
+>
+> Slice 1b (concurrency, §5 of `tasks.md`) landed separately as `878a7087`
+> before this delta was written. It is recorded here because it belongs to the
+> same requirement family and this change is still open; the landing-order
+> deviation is recorded on #212 rather than hidden.
 
 ## Why
 
