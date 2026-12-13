@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -107,7 +108,7 @@ func (f *fakeExternal) Backends() []externalgw.BackendStatus {
 	return f.backends
 }
 
-func externalTestServer(t *testing.T, fake *fakeExternal) *httptest.Server {
+func externalTestServer(t *testing.T, fake *fakeExternal, guard ...*store.Store) *httptest.Server {
 	t.Helper()
 	cfg := Config{
 		Logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
@@ -116,9 +117,33 @@ func externalTestServer(t *testing.T, fake *fakeExternal) *httptest.Server {
 	if fake != nil {
 		cfg.External = fake
 	}
+	if len(guard) > 0 {
+		cfg.Store = guard[0]
+	}
 	hs := httptest.NewServer(New(cfg))
 	t.Cleanup(hs.Close)
 	return hs
+}
+
+func externalGuardStore(t *testing.T, tenant, session string) *store.Store {
+	t.Helper()
+	st, err := store.Open(context.Background(), store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "external-guard.db"),
+	})
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(st.Close)
+	tenantID := uuid.MustParse(tenant)
+	sessionID := uuid.MustParse(session)
+	if err := st.CreateTenant(context.Background(), tenantID, "external-guard"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.CreateSession(context.Background(), tenantID, sessionID); err != nil {
+		t.Fatal(err)
+	}
+	return st
 }
 
 func TestExternalOpenAndQuery(t *testing.T) {
@@ -174,11 +199,11 @@ func TestExternalSendCancelCloseAndBackends(t *testing.T) {
 		view:     externalgw.SessionView{StateOwner: kernel.StateOwnerExternal, Status: kernel.ExternalStatusActive},
 		backends: []externalgw.BackendStatus{{Name: "dsh", State: "ready", Health: "ok", Sessions: 1}},
 	}
-	hs := externalTestServer(t, fake)
 	tenant := uuid.NewString()
 	session := uuid.NewString()
+	st := externalGuardStore(t, tenant, session)
+	hs := externalTestServer(t, fake, st)
 	base := hs.URL + "/v1/external/sessions/" + session
-
 	var send map[string]any
 	if code := doJSON(t, hs.Client(), "POST", base+"/messages", tenant, map[string]any{"text": "hi", "requestId": "r1"}, &send); code != http.StatusAccepted {
 		t.Fatalf("send = %d %v", code, send)
@@ -220,9 +245,11 @@ func TestExternalSendCancelCloseAndBackends(t *testing.T) {
 // the session with an empty one.
 func TestExternalControlBodyIsValidated(t *testing.T) {
 	fake := &fakeExternal{}
-	hs := externalTestServer(t, fake)
 	tenant := uuid.NewString()
-	base := hs.URL + "/v1/external/sessions/" + uuid.NewString()
+	session := uuid.NewString()
+	st := externalGuardStore(t, tenant, session)
+	hs := externalTestServer(t, fake, st)
+	base := hs.URL + "/v1/external/sessions/" + session
 
 	post := func(path, body string) int {
 		t.Helper()

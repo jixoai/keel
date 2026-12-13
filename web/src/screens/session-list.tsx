@@ -95,6 +95,7 @@ import { sessionTitle } from "../ui/session-title";
 import { exportSummary, searchAvailable, sessionQueryAccess } from "../data/session-query";
 import { PluginSidebarSlot } from "../plugins/slots";
 import { requestDelete } from "./delete-dialog";
+import { canFreezeSession, openSessionFreeze } from "./session-freeze";
 import { isMobile } from "./books/common";
 
 /** The kit draws the field's 1px border inside the control, so the outer
@@ -282,6 +283,15 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
                 color: color.sidebarForeground,
               }}
             />
+            <If when={row().frozen === true}>
+              <Badge
+                testID={`session-frozen-${row().sessionId}`}
+                variant="secondary"
+                icon="lock"
+                label="只读"
+                accessibilityLabel="会话已冻结，只读"
+              />
+            </If>
             <If when={badge()}>
               {(current) => <Badge variant={current().variant} label={current().label} icon={current().icon} />}
             </If>
@@ -337,6 +347,14 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
             }
           >
             <DropdownMenuItem label="导出会话" icon="download" onSelect={() => void openExport()} />
+            <If when={canFreezeSession(row())}>
+              <DropdownMenuItem
+                testID={`session-freeze-action-${row().sessionId}`}
+                label={row().frozen ? "解除冻结" : "冻结会话"}
+                icon="lock"
+                onSelect={() => openSessionFreeze(row())}
+              />
+            </If>
             <DropdownMenuItem label="删除会话" icon="trash" danger onSelect={openDelete} />
           </DropdownMenu>
         </If>
@@ -351,6 +369,14 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
       menu={
         <View style={{ flexDirection: "column" }}>
           <ContextMenuItem label="导出会话" icon="download" onSelect={() => void openExport()} />
+          <If when={canFreezeSession(row())}>
+            <ContextMenuItem
+              testID={`session-freeze-context-${row().sessionId}`}
+              label={row().frozen ? "解除冻结" : "冻结会话"}
+              icon="lock"
+              onSelect={() => openSessionFreeze(row())}
+            />
+          </If>
           <ContextMenuItem label="删除会话" icon="trash" danger onSelect={openDelete} />
         </View>
       }

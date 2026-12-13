@@ -218,6 +218,11 @@ type Hooks struct {
 	// ShouldStopAfterTurn runs after each turn_end; true ends the run before
 	// the post-turn queue drain.
 	ShouldStopAfterTurn func(ctx context.Context, agentCtx *agentcore.AgentContext) bool
+	// ShouldStopAfterAssistant runs after a provider response has been
+	// committed as the turn's assistant message and BEFORE any requested tool
+	// call executes. It is the freeze seam: the in-flight result is retained
+	// once, then the run settles without another tool/provider step.
+	ShouldStopAfterAssistant func(ctx context.Context, message agentcore.AgentMessage) bool
 	// FinishTurn runs after the turn's messages were appended and before
 	// turn_end; it may end or force one more request.
 	FinishTurn func(ctx context.Context, turn loop.AgentTurnContext) *loop.AgentTurnDecision

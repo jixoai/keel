@@ -323,6 +323,10 @@ type Config struct {
 	// app context written by ui/update-model-context). The hosting process wires
 	// it to the store; nil keeps the pre-P5 prompt byte-identical.
 	SessionContexts func(ctx context.Context, scope kernel.Scope) []agentcore.Content
+	// SessionFrozen, when non-nil, is consulted after each provider response and
+	// before tool execution. It is the freeze seam: true retains the result and
+	// settles the run without another provider/tool step.
+	SessionFrozen func(ctx context.Context, scope kernel.Scope) bool
 	// ForkPrefixes resolves a forked session's parent prefix for the runner. The
 	// hosting process wires it to the store; nil makes every run read only its
 	// own log (the pre-W8 behaviour).

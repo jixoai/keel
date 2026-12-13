@@ -17,7 +17,7 @@ apart — predicate discipline in the schema, the RLS policy (PostgreSQL) or ten
 `tenants` holds the identity and the edge limits (`internal/store/schema.sql:5`), plus the
 configuration document and the revision that changes on every accepted write
 (`internal/store/schema.sql:16`). `quota_storage_bytes` is added with an `ALTER` so an existing
-database converges instead of being recreated (`internal/store/schema.sql:703`).
+database converges instead of being recreated (`internal/store/schema.sql:713`).
 
 ## 2. Row-level security is on by default
 
@@ -89,7 +89,7 @@ curl -s http://127.0.0.1:13750/v1/quota \
 
 `/v1/quota` requires a key with app-read authority; operator routes are marked `ModeOperator` in
 the access matrix, so an ordinary tenant credential cannot provision
-(`internal/accessgate/matrix.go:184`, `internal/accessgate/matrix.go:533`).
+(`internal/accessgate/matrix.go:197`, `internal/accessgate/matrix.go:550`).
 
 ## 5. Single-tenant `keel serve` vs multi-tenant `cmd/runtime`
 

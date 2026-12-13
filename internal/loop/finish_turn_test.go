@@ -560,3 +560,74 @@ func registryTools(t *testing.T, tools ...agentcore.AgentTool) []agentcore.Agent
 	reg := registryOf(t, tools...)
 	return reg.List()
 }
+
+// Freeze seam: the provider result is retained once, but no requested tool
+// executes and no second provider request starts.
+func TestShouldStopAfterAssistantRetainsResultWithoutToolOrNextTurn(t *testing.T) {
+	var (
+		mu            sync.Mutex
+		providerCalls int
+		toolCalls     int
+		finishCalls   int
+	)
+	tool := funcTool{name: "echo", schema: echoSchema, run: func(context.Context, string, json.RawMessage, agentcore.ToolUpdateFunc) (agentcore.AgentToolResult, error) {
+		mu.Lock()
+		toolCalls++
+		mu.Unlock()
+		return agentcore.AgentToolResult{Content: textContent("must not run")}, nil
+	}}
+	cfg := RunConfig{
+		LoopConfig: LoopConfig{Model: "mock", Provider: "mock"},
+		Batch: agenttool.BatchConfig{ToolExecutorConfig: agenttool.ToolExecutorConfig{
+			Registry: registryOf(t, tool),
+		}},
+		ShouldStopAfterAssistant: func(context.Context, agentcore.AgentMessage) bool { return true },
+		FinishTurn: func(context.Context, AgentTurnContext) *AgentTurnDecision {
+			mu.Lock()
+			finishCalls++
+			mu.Unlock()
+			return nil
+		},
+		EventBuffer: 8,
+	}
+	streamFn, _ := scriptedStream(t, toolUseAssistant(call("tool-1", "echo", `{"value":"hello"}`)))
+	cfg.LoopConfig.Stream = func(ctx context.Context, model string, llm provider.LlmContext, sc provider.StreamConfig) (*provider.AssistantMessageEventStream, error) {
+		mu.Lock()
+		providerCalls++
+		mu.Unlock()
+		return streamFn(ctx, model, llm, sc)
+	}
+	agentCtx := &agentcore.AgentContext{Messages: agentcore.MessageList{userMessage("run")}}
+
+	events, produced := runObserved(t, cfg, agentCtx, nil)
+
+	mu.Lock()
+	defer mu.Unlock()
+	if providerCalls != 1 {
+		t.Fatalf("provider calls = %d, want 1", providerCalls)
+	}
+	if toolCalls != 0 {
+		t.Fatalf("tool calls = %d, want 0", toolCalls)
+	}
+	if finishCalls != 1 {
+		t.Fatalf("FinishTurn calls = %d, want 1", finishCalls)
+	}
+	if len(produced) == 0 || produced[len(produced)-1].Role() != agentcore.RoleAssistant {
+		t.Fatalf("produced = %+v, want the retained assistant result", produced)
+	}
+	turnEnds := 0
+	toolResults := 0
+	for _, event := range events {
+		switch e := event.(type) {
+		case agentcore.TurnEndEvent:
+			turnEnds++
+		case agentcore.MessageEndEvent:
+			if e.Message.Role() == agentcore.RoleToolResult {
+				toolResults++
+			}
+		}
+	}
+	if turnEnds != 1 || toolResults != 0 {
+		t.Fatalf("turnEnds=%d toolResults=%d, want 1/0", turnEnds, toolResults)
+	}
+}

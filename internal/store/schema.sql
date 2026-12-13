@@ -56,6 +56,16 @@ CREATE INDEX IF NOT EXISTS sessions_external_backend
 -- once and never cleared by the delete route (idempotent).
 ALTER TABLE sessions ADD COLUMN IF NOT EXISTS archived_at timestamptz;
 
+-- Freeze (change keel-session-freeze): a frozen session stays visible and
+-- readable but accepts no content/execution writes. The four columns are one
+-- record: a non-null frozen_at is the lock, and the actor/scope/reason say who
+-- placed it and with which grant. They live on sessions, so the existing RLS
+-- policy covers them and no new tenant table is needed.
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS frozen_at timestamptz;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS frozen_by_account_id uuid;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS frozen_by_scope text;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS freeze_reason text;
+
 -- Session execution binding (change keel-bot-identity-access, A4.2b3a).
 -- The pre-A4 newest-selection projection (bound_agent_id / bound_team_id /
 -- bound_seq / bound_at) is retired: a Session belongs to exactly one Bot

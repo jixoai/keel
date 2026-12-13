@@ -343,10 +343,21 @@ func (s *Server) mcpAppSession(w http.ResponseWriter, r *http.Request, tenantID 
 // drive another account's session with mcp.use alone). A deployment without the
 // access seam (unit tests) skips it; cmd/keel refuses to serve without it.
 func (s *Server) authorizeMCPAppSession(w http.ResponseWriter, r *http.Request, tenantID, sessionID uuid.UUID, key string) bool {
-	if sessionID == uuid.Nil || s.cfg.Access == nil {
+	if sessionID == uuid.Nil {
 		return true
 	}
-	return s.authorizeSessionResource(w, r, tenantID, sessionID, key)
+	if s.cfg.Access != nil {
+		if !s.authorizeSessionResource(w, r, tenantID, sessionID, key) {
+			return false
+		}
+	}
+	// A session-scoped write is also a content write: it must pass the same
+	// freeze/archive guard as the REST routes. Reads and audit-only writes use
+	// other keys and stay available while frozen.
+	if key == access.KeySessionWrite {
+		return s.requireWritableSession(w, r, tenantID, sessionID)
+	}
+	return true
 }
 
 // mcpAppAuditEntry builds one audit row from identifiers only.

@@ -178,6 +178,10 @@ type RunConfig struct {
 	// agent_end event (FR-7). It is consulted before the post-turn steering poll,
 	// so a stop skips queue draining (pi's finishTurn action "end").
 	ShouldStopAfterTurn func(ctx context.Context, agentCtx *agentcore.AgentContext) bool
+	// ShouldStopAfterAssistant runs after the provider response is in the
+	// context (and therefore committed by the coordinator) but before any tool
+	// call it requested can execute. It is the freeze seam.
+	ShouldStopAfterAssistant func(ctx context.Context, message agentcore.AgentMessage) bool
 
 	// FinishTurn runs after the turn's assistant message and tool-result
 	// messages were appended and before turn_end (pi's finishTurn). Returning
@@ -523,6 +527,21 @@ func runLoop(ctx context.Context, agentCtx *agentcore.AgentContext, cfg RunConfi
 				return
 			}
 			produced = append(produced, assistant)
+			// Freeze point: the provider result is retained, but no tool call it
+			// requested may execute and no further provider request may start.
+			if cfg.ShouldStopAfterAssistant != nil && cfg.ShouldStopAfterAssistant(ctx, assistant) {
+				if cfg.FinishTurn != nil {
+					cfg.FinishTurn(ctx, AgentTurnContext{
+						Message:     assistant,
+						ToolResults: nil,
+						Context:     agentCtx,
+						NewMessages: snapshot(),
+					})
+				}
+				_ = emit(agentcore.TurnEndEvent{Message: assistant})
+				finish()
+				return
+			}
 			// A response that carries Usage measured it over the request just
 			// sent, which is the current request view: it is fresh again. A
 			// response without Usage cannot clear an earlier rewrite's staleness,

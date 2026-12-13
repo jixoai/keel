@@ -709,6 +709,9 @@ func newPiLoopFactory(tenant host.TenantConfig, cfg Config) servicegraph.Factory
 		// a snapshot is only resumed for a client whose cursor already covers
 		// the assistant.message that ended it.
 		runner.MessageCommitted = cfg.Product.OnMessageCommitted
+		// The freeze stop point: an in-flight provider result is retained once,
+		// then no tool call or further provider request may execute.
+		runner.SessionFrozen = cfg.SessionFrozen
 		// The preview's lifetime belongs to the run, not the stream decorator:
 		// the clear runs after the loop exits, i.e. after the assistant.message
 		// commit that the buffered MessageEnd triggers.

@@ -83,7 +83,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       25,
+	version:       26,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -111,6 +111,7 @@ var tenantSpec = schemaSpec{
 		{version: 23, statements: tenantSchemaV23},
 		{version: 24, statements: tenantSchemaV24},
 		{version: 25, statements: tenantSchemaV25},
+		{version: 26, statements: tenantSchemaV26},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -1996,4 +1997,20 @@ var tenantSchemaV25 = []string{
 
 	`CREATE UNIQUE INDEX devices_by_ssh_address
 		ON devices (tenant_id, ssh_address)`,
+}
+
+// tenantSchemaV26 adds the durable freeze record (change keel-session-freeze).
+// It is v26, not v25: `devices` (change keel-work-ia, issue #195 Q1) owns v25
+// and landed first. Two migration entries cannot share a version — the
+// ledger records a version once, so a shared number would silently skip
+// the second statement set. The sets are independent (sessions columns
+// vs. a table), so their order does not matter.
+// A non-null frozen_at is the lock; the remaining columns name the actor, the
+// grant scope used, and the reason. They are additive on sessions, so every
+// existing tenant-guard and tenant-isolation path already covers them.
+var tenantSchemaV26 = []string{
+	`ALTER TABLE sessions ADD COLUMN frozen_at INTEGER`,
+	`ALTER TABLE sessions ADD COLUMN frozen_by_account_id TEXT`,
+	`ALTER TABLE sessions ADD COLUMN frozen_by_scope TEXT`,
+	`ALTER TABLE sessions ADD COLUMN freeze_reason TEXT`,
 }

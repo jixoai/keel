@@ -58,8 +58,15 @@ const sqliteSessionSelect = `SELECT s.session_id, s.created_at, s.updated_at,
                     AND rr.relation = 'owner' AND rr.subject_type = 'account'
                   ORDER BY rr.subject_id LIMIT 1),
                 COALESCE(s.account_id, '')) AS owner_account_id,
-       COALESCE(s.created_by_account_id, '') AS created_by_account_id,
-       COALESCE((SELECT COALESCE(a.display_name, a.username, '')
+COALESCE(s.created_by_account_id, '') AS created_by_account_id,
+	       s.frozen_at AS frozen_at,
+	       COALESCE(s.frozen_by_account_id, '') AS frozen_by_account_id,
+	       COALESCE((SELECT COALESCE(a.display_name, a.username, '')
+	                   FROM accounts a
+	                  WHERE a.tenant_id = s.tenant_id
+	                    AND a.account_id = s.frozen_by_account_id), '') AS frozen_by_display_name,
+	       COALESCE(s.freeze_reason, '') AS freeze_reason,
+	       COALESCE((SELECT COALESCE(a.display_name, a.username, '')
                    FROM accounts a
                   WHERE a.tenant_id = s.tenant_id
                     AND a.account_id = (
@@ -220,6 +227,10 @@ func (l *PGSessionLister) listSessionSummariesSQLiteMode(ctx context.Context, te
 				firstInput    string
 				ownerAccount  string
 				createdBy     string
+				frozenAt      sql.NullInt64
+				frozenBy      string
+				frozenByName  string
+				freezeReason  string
 				ownerName     string
 				shared        int64
 				botID         string
@@ -231,7 +242,8 @@ func (l *PGSessionLister) listSessionSummariesSQLiteMode(ctx context.Context, te
 			)
 			if err := rows.Scan(&rawSession, &createdAt, &updatedAt, &lastSeq, &runStatus,
 				&lastMessageAt, &lastUserAt, &latestCreated, &firstInput,
-				&ownerAccount, &createdBy, &ownerName, &shared,
+				&ownerAccount, &createdBy, &frozenAt, &frozenBy, &frozenByName, &freezeReason,
+				&ownerName, &shared,
 				&botID, &botName, &botTitle, &botAccount, &botAvatar, &workSort); err != nil {
 				return fmt.Errorf("harnessapi: scan session: %w", err)
 			}
@@ -240,16 +252,24 @@ func (l *PGSessionLister) listSessionSummariesSQLiteMode(ctx context.Context, te
 				return fmt.Errorf("harnessapi: scan session: %w", err)
 			}
 			summary := SessionSummary{
-				SessionID:          sessionID.String(),
-				CreatedAt:          time.UnixMicro(createdAt).UTC(),
-				UpdatedAt:          time.UnixMicro(updatedAt).UTC(),
-				LastSeq:            lastSeq,
-				RunStatus:          runStatus,
-				Title:              deriveSessionTitle(firstInput),
-				OwnerAccountID:     ownerAccount,
-				CreatedByAccountID: createdBy,
-				OwnerDisplayName:   ownerName,
-				Shared:             shared != 0,
+				SessionID:           sessionID.String(),
+				CreatedAt:           time.UnixMicro(createdAt).UTC(),
+				UpdatedAt:           time.UnixMicro(updatedAt).UTC(),
+				LastSeq:             lastSeq,
+				RunStatus:           runStatus,
+				Title:               deriveSessionTitle(firstInput),
+				OwnerAccountID:      ownerAccount,
+				CreatedByAccountID:  createdBy,
+				FrozenByAccountID:   frozenBy,
+				FrozenByDisplayName: frozenByName,
+				FreezeReason:        freezeReason,
+				OwnerDisplayName:    ownerName,
+				Shared:              shared != 0,
+			}
+			if frozenAt.Valid {
+				at := time.UnixMicro(frozenAt.Int64).UTC()
+				summary.Frozen = true
+				summary.FrozenAt = &at
 			}
 			if lastMessageAt.Valid {
 				at := time.UnixMicro(lastMessageAt.Int64).UTC()

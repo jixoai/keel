@@ -80,6 +80,30 @@ export interface SessionSummary {
   /** This session is visible to the caller through a share (its owner is
    * another account). Computed by the server against the caller. */
   sharedWithMe?: boolean;
+  /** Durable read-only lock (change keel-session-freeze). A frozen session
+   * stays in the list and readable; it only refuses content writes. */
+  frozen?: boolean;
+  frozenAt?: string;
+  frozenByAccountId?: string;
+  frozenByDisplayName?: string;
+  freezeReason?: string;
+}
+
+/** The freeze projection shared by the session list, the open-session read and
+ * the freeze/unfreeze actions. A frozen session is read-only, never hidden. */
+export interface SessionFreezeState {
+  frozen: boolean;
+  frozenAt?: string;
+  frozenByAccountId?: string;
+  frozenByDisplayName?: string;
+  freezeReason?: string;
+}
+
+/** `POST /v1/sessions/{id}/freeze` / `unfreeze` answer. Repeating the state
+ * already in force returns `changed: false` and writes no event. */
+export interface SessionFreezeResult extends SessionFreezeState {
+  sessionId?: string;
+  changed?: boolean;
 }
 
 /** A failed turn the composer's error banner is showing (change
@@ -214,6 +238,13 @@ export interface PendingInputCard extends PendingInputView {
 export interface PendingInputsResponse extends PendingInputsView {
   sessionId?: string;
   runStatus?: string;
+  /** The session-level freeze projection (distinct from the per-card `frozen`
+   * markers, which are the queue's edit ordering). */
+  frozen?: boolean;
+  frozenAt?: string;
+  frozenByAccountId?: string;
+  frozenByDisplayName?: string;
+  freezeReason?: string;
 }
 
 /** One card mutation's refusal codes. They are stable wire values. */
@@ -1345,6 +1376,10 @@ export interface SettingsApi {
   editPendingInput?(sessionId: string, requestId: string, patch: PendingInputPatch): Promise<PendingInputEditResponse>;
   /** `DELETE /v1/sessions/{id}/inputs/{requestId}` — one idempotent withdraw. */
   withdrawPendingInput?(sessionId: string, requestId: string): Promise<PendingInputWithdrawResponse>;
+  /** `POST /v1/sessions/{id}/freeze` / `unfreeze`. Both are explicit metadata
+   * actions and stay reachable while the session is frozen. */
+  freezeSession?(sessionId: string, reason: string): Promise<SessionFreezeResult>;
+  unfreezeSession?(sessionId: string, reason: string): Promise<SessionFreezeResult>;
 }
 
 /** One member task card (`GET /v1/sessions/{id}/team-tasks`). The card is the

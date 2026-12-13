@@ -14,6 +14,7 @@ import (
 	"github.com/jixoai/keel/internal/logsafe"
 	"github.com/jixoai/keel/internal/quota"
 	"github.com/jixoai/keel/internal/sessionbinding"
+	"github.com/jixoai/keel/internal/sessionstate"
 	"github.com/jixoai/keel/internal/store"
 )
 
@@ -28,11 +29,13 @@ import (
 // path (CommitClientInput) and must map the refusal onto its own wire.
 var ErrInputExternalSession = errors.New("session is owned by an external backend; native input is not supported")
 
-// ErrInputArchivedSession refuses native input to a soft-deleted (archived)
-// session. The archive is a read-only state: the ledger stays, but continuing
-// the work needs a new session. The check runs before any write, so a refused
-// input leaves no event.
-var ErrInputArchivedSession = errors.New("session is archived; it is read-only")
+// ErrInputArchivedSession is the shared guard's archive refusal. The alias
+// keeps the existing input-path name while making sessionstate the one
+// authority (change keel-session-freeze).
+var ErrInputArchivedSession = sessionstate.ErrSessionArchived
+
+// ErrInputFrozenSession is the shared guard's freeze refusal.
+var ErrInputFrozenSession = sessionstate.ErrSessionFrozen
 
 // DefaultMaxUpload is the deployment default for one stored object. The input
 // commit path re-checks an attachment against it so a blob stored through a
@@ -114,27 +117,16 @@ func CommitClientInput(ctx context.Context, st *store.Store, edge kernel.Committ
 		return ClientInputCommit{}, errKernelUnwired
 	}
 	if st == nil {
-		return ClientInputCommit{}, errors.New("store is not wired for the input commit path")
+		return ClientInputCommit{}, sessionstate.ErrStoreUnavailable
 	}
-	// Class pre-check before the commit: an external session has no native
-	// run/lease flow, so the write is refused instead of appending a message
-	// and then failing to queue a run (M4's "commit then 500"). The kernel's
-	// edge seam still records messages for external sessions (the external
-	// gateway's SSE replay depends on that contract), so the refusal belongs to
-	// the native client API, before anything is written.
-	owner, exists, err := st.SessionOwner(ctx, in.TenantID, in.SessionID)
+	// Shared guard first: missing/archived/frozen is one decision for every
+	// write path. The owner read remains only to distinguish external sessions.
+	if err := sessionstate.RequireWritable(ctx, st, in.TenantID, in.SessionID); err != nil {
+		return ClientInputCommit{}, err
+	}
+	owner, _, err := st.SessionOwner(ctx, in.TenantID, in.SessionID)
 	if err != nil {
 		return ClientInputCommit{}, err
-	}
-	if !exists {
-		return ClientInputCommit{}, store.ErrNoSession
-	}
-	if active, err := st.SessionActive(ctx, in.TenantID, in.SessionID); err != nil {
-		return ClientInputCommit{}, err
-	} else if !active {
-		// The session row exists but is archived: a write is a state-machine
-		// violation (A1: archived -> running is illegal), not a missing row.
-		return ClientInputCommit{}, ErrInputArchivedSession
 	}
 	if owner == store.StateOwnerExternal {
 		return ClientInputCommit{}, ErrInputExternalSession
@@ -293,7 +285,13 @@ func writeInputError(w http.ResponseWriter, err error) {
 		return
 	}
 	switch {
-	case errors.Is(err, ErrInputExternalSession), errors.Is(err, ErrInputArchivedSession):
+	case errors.Is(err, sessionstate.ErrStoreUnavailable):
+		writeInputCode(w, http.StatusServiceUnavailable, "session_state_unavailable", err.Error())
+	case errors.Is(err, sessionstate.ErrSessionFrozen):
+		writeInputCode(w, http.StatusConflict, "session_frozen", err.Error())
+	case errors.Is(err, sessionstate.ErrSessionArchived):
+		writeInputCode(w, http.StatusConflict, "session_archived", err.Error())
+	case errors.Is(err, ErrInputExternalSession):
 		writeErr(w, http.StatusConflict, err)
 	case errors.Is(err, store.ErrNoSession), errors.Is(err, store.ErrExternalSession):
 		writeEnqueueError(w, err)
@@ -302,29 +300,28 @@ func writeInputError(w http.ResponseWriter, err error) {
 	}
 }
 
-// requireWritableSession refuses a native write to a missing (404) or archived
-// (409) session. The input commit path has its own pre-check; the run and
-// event edges use this one so an archived session cannot be resumed through a
-// side door.
+// requireWritableSession delegates the archive/freeze decision to the shared
+// sessionstate guard. Missing is 404; archived and frozen are distinct 409
+// codes with archived taking precedence. The input commit path has its own
+// equivalent call; run, event, pending-input, retry and external edges use this
+// one so no side door can resume a read-only session.
 func (s *Server) requireWritableSession(w http.ResponseWriter, r *http.Request, tenantID, sessionID uuid.UUID) bool {
 	if s.cfg.Store == nil {
+		writeInputCode(w, http.StatusServiceUnavailable, "session_state_unavailable", sessionstate.ErrStoreUnavailable.Error())
+		return false
+	}
+	err := sessionstate.RequireWritable(r.Context(), s.cfg.Store, tenantID, sessionID)
+	switch {
+	case err == nil:
 		return true
-	}
-	if _, exists, err := s.cfg.Store.SessionOwner(r.Context(), tenantID, sessionID); err != nil {
-		writeErr(w, http.StatusInternalServerError, err)
-		return false
-	} else if !exists {
+	case errors.Is(err, sessionstate.ErrSessionNotFound):
 		writeErr(w, http.StatusNotFound, store.ErrNoSession)
-		return false
-	}
-	active, err := s.cfg.Store.SessionActive(r.Context(), tenantID, sessionID)
-	if err != nil {
+	case errors.Is(err, sessionstate.ErrSessionArchived):
+		writeInputCode(w, http.StatusConflict, "session_archived", err.Error())
+	case errors.Is(err, sessionstate.ErrSessionFrozen):
+		writeInputCode(w, http.StatusConflict, "session_frozen", err.Error())
+	default:
 		writeErr(w, http.StatusInternalServerError, err)
-		return false
 	}
-	if !active {
-		writeErr(w, http.StatusConflict, ErrInputArchivedSession)
-		return false
-	}
-	return true
+	return false
 }

@@ -149,6 +149,29 @@ func (s *Server) sessionView(w http.ResponseWriter, r *http.Request) {
 	if run, err := s.cfg.Store.GetRun(r.Context(), tenantID, sessionID); err == nil {
 		body["runStatus"] = run.Status
 	}
+	// Freeze metadata is a read projection: a frozen session stays fully
+	// readable. The UI uses it to flip the open surface to read-only.
+	freeze, err := s.cfg.Store.ReadSessionFreezeProjection(r.Context(), tenantID, sessionID)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	body["frozen"] = freeze.Frozen()
+	if freeze.FrozenAt != nil {
+		body["frozenAt"] = freeze.FrozenAt.UTC()
+	}
+	if freeze.FrozenByAccountID != nil {
+		body["frozenByAccountId"] = freeze.FrozenByAccountID.String()
+	}
+	if freeze.FrozenByDisplayName != "" {
+		body["frozenByDisplayName"] = freeze.FrozenByDisplayName
+	}
+	if freeze.FrozenByScope != "" {
+		body["frozenByScope"] = freeze.FrozenByScope
+	}
+	if freeze.FreezeReason != "" {
+		body["freezeReason"] = freeze.FreezeReason
+	}
 	writeJSON(w, http.StatusOK, body)
 }
 

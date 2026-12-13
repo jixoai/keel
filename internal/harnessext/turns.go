@@ -14,6 +14,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/kernel"
 	"github.com/jixoai/keel/internal/mcp"
+	"github.com/jixoai/keel/internal/sessionstate"
+	"github.com/jixoai/keel/internal/store"
 )
 
 // SessionGate is the narrow session seam the product layer needs: create an
@@ -22,6 +24,17 @@ import (
 type SessionGate interface {
 	CreateSession(ctx context.Context, tenantID, sessionID uuid.UUID) error
 	SessionOwner(ctx context.Context, tenantID, sessionID uuid.UUID) (string, bool, error)
+}
+
+// SessionWriteGate is the durable archived/frozen seam StartTurn consults
+// before appending a user.message to an EXISTING session. It reads the same row
+// the HTTP write routes read, and its decision is the same one
+// sessionstate.Check makes (missing → archived → frozen). The serve layer wires
+// *store.Store, so every product-initiated input — bot invoke, team start,
+// trigger fire, super-agent delivery, sub-agent spawn and fork — shares one
+// refusal instead of each call site re-implementing it.
+type SessionWriteGate interface {
+	ReadSessionWriteState(ctx context.Context, tenantID, sessionID uuid.UUID) (store.SessionFreezeState, error)
 }
 
 // RunState is the run-row projection the product layer reads (status only; the
@@ -93,6 +106,12 @@ type TurnStarter struct {
 	// and manual fire — so a child session is never invisible to the registry's
 	// delete/archive guard. Nil is a no-op.
 	Bindings SessionBinder
+	// Writes is the durable archived/frozen guard for an EXISTING session. It
+	// is consulted on every StartTurn before the commit, so no product
+	// path (bot invoke, team start, trigger, super-agent, sub-agent) can append
+	// a turn to a read-only session. Nil keeps a new-session-only deployment
+	// working; cmd/keel always wires it.
+	Writes SessionWriteGate
 }
 
 // NewTurnStarter validates the inputs. Gate and Edge are required.
@@ -105,6 +124,13 @@ func NewTurnStarter(gate SessionGate, edge kernel.Committer, hooks *HookBus, log
 }
 
 // StartTurn commits the user.message (edge class, idempotent by requestId).
+//
+// It is the ONE append seam every product-initiated turn crosses (bot invoke,
+// team start, trigger fire, super-agent delivery, sub-agent spawn/fork, and
+// the manual routes that call it). The archived/frozen decision is therefore
+// taken here: an existing read-only session refuses the append before
+// anything is written. A new id is creation, not an append, so it is allowed
+// and classified by CreateSession below.
 func (s *TurnStarter) StartTurn(ctx context.Context, req StartTurnRequest) (StartTurnResult, error) {
 	if s.Gate == nil || s.Edge == nil {
 		return StartTurnResult{}, fmt.Errorf("%w: turn starter needs the session gate and the kernel commit seam", ErrCancelUnavailable)
@@ -122,6 +148,20 @@ func (s *TurnStarter) StartTurn(ctx context.Context, req StartTurnRequest) (Star
 	sessionID := req.SessionID
 	if sessionID == uuid.Nil {
 		sessionID = uuid.New()
+	}
+	// The append decision, taken before anything is written: an EXISTING
+	// archived or frozen session refuses every product-initiated turn here, so
+	// bot invoke, team start, trigger fire, super-agent delivery and sub-agent
+	// spawn/fork cannot bypass the lock by choosing a route whose permission key
+	// is not session.write. A new id has no state to freeze: creation proceeds.
+	if s.Writes != nil {
+		state, err := s.Writes.ReadSessionWriteState(ctx, req.TenantID, sessionID)
+		if err != nil {
+			return StartTurnResult{}, fmt.Errorf("harnessext: read session write state: %w", err)
+		}
+		if err := sessionstate.Check(state); err != nil && !errors.Is(err, sessionstate.ErrSessionNotFound) {
+			return StartTurnResult{}, fmt.Errorf("harnessext: %w", err)
+		}
 	}
 	if err := s.Gate.CreateSession(ctx, req.TenantID, sessionID); err != nil {
 		return StartTurnResult{}, fmt.Errorf("harnessext: create session: %w", err)

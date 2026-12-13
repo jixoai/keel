@@ -323,6 +323,13 @@ type Config struct {
 	// truth is never deleted). It reports false for a missing or foreign
 	// session, which the route answers 404. Nil answers 503.
 	ArchiveSession func(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error)
+	// SessionStore is the durable session state behind the shared write guard
+	// (change keel-session-freeze). Every content/execution write goes through
+	// sessionstate.RequireWritable with this store; freeze/unfreeze read and
+	// write their durable record here too. Nil keeps legacy test behavior on
+	// write routes (SessionExists still applies), and answers 503 on the freeze
+	// endpoints.
+	SessionStore *store.Store
 	// RunStatus optionally overrides the durable run status (a cancelled run
 	// settles as failed in the kernel policy table; the product snapshot
 	// remembers the cancellation).
@@ -408,6 +415,10 @@ type Config struct {
 	// while the user answers; a timeout answers 202 with the open decision id so
 	// the bridge can retry the same logical call.
 	MCPAppConfirmTimeout time.Duration
+	// AuditNow overrides the audit read's clock (the default upper bound is
+	// relative to it). Tests pin it to prove the bound is inclusive at the
+	// write's own instant; nil uses time.Now().UTC.
+	AuditNow func() time.Time
 	// MCPAppNow overrides the limiter clock (tests use a fake clock). Nil uses
 	// time.Now.
 	MCPAppNow func() time.Time
@@ -499,6 +510,9 @@ func New(cfg Config) *Server {
 	if cfg.MCPAppConfirmTimeout > mcpAppConfirmMaxTimeout {
 		cfg.MCPAppConfirmTimeout = mcpAppConfirmMaxTimeout
 	}
+	if cfg.AuditNow == nil {
+		cfg.AuditNow = func() time.Time { return time.Now().UTC() }
+	}
 	if cfg.MCPAppNow == nil {
 		cfg.MCPAppNow = func() time.Time { return time.Now().UTC() }
 	}
@@ -563,6 +577,8 @@ func (s *Server) routes() {
 	// registered so an unwired deployment can answer 501 instead of 404.
 	s.mux.HandleFunc("GET /v1/sessions/{id}/external/projection", s.externalProjection)
 	s.mux.HandleFunc("DELETE /v1/sessions/{id}", s.archiveSession)
+	s.mux.HandleFunc("POST /v1/sessions/{id}/freeze", s.freezeSession)
+	s.mux.HandleFunc("POST /v1/sessions/{id}/unfreeze", s.unfreezeSession)
 	s.mux.HandleFunc("POST /v1/sessions/{id}/cancel", s.cancelSession)
 	s.mux.HandleFunc("POST /v1/sessions/{id}/compact", s.compactSession)
 	s.commandRoutes()
@@ -871,6 +887,12 @@ func (s *Server) capabilities(w http.ResponseWriter, r *http.Request) {
 		// durable invocation store and the idle seam.
 		"commands":         s.cfg.Access != nil,
 		"commands.execute": s.commandWired(),
+		// Session freeze (change keel-session-freeze): true only when the durable
+		// row store is wired. A deployment without it has no lock to offer (the
+		// freeze/unfreeze routes answer 503), so the client must not show the
+		// affordance; the ordinary write guard simply has no frozen state to
+		// consult. cmd/keel always wires it.
+		"session.freeze": s.cfg.SessionStore != nil,
 	}
 	hooks := make([]string, 0, len(harnessext.HookEvents()))
 	for _, event := range harnessext.HookEvents() {

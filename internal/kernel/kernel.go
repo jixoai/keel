@@ -131,6 +131,12 @@ const (
 	// still the server's decision (it has already refused a consumed input).
 	KindInputEdit     EventKind = "input.edit"
 	KindInputWithdraw EventKind = "input.withdraw"
+
+	// Session freeze control facts (change keel-session-freeze). They are
+	// system-scoped bookkeeping: they never enter model context and never
+	// enqueue a run.
+	KindSessionFrozen   EventKind = "session.frozen"
+	KindSessionUnfrozen EventKind = "session.unfrozen"
 )
 
 // Run status values for the runs row (mirrored from internal/store). Queued is

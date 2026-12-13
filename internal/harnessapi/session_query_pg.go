@@ -171,8 +171,12 @@ func (q *PGSessionQuery) SearchMessages(ctx context.Context, tenantID uuid.UUID,
 const sessionSearchSelect = `SELECT s.session_id, s.created_at, s.updated_at,
        (SELECT max(e.created_at) FROM events e
          WHERE e.tenant_id = s.tenant_id AND e.session_id = s.session_id) AS last_message_at,
-       COALESCE(first_input.text, '') AS first_input_text,
-       COALESCE(last_input.text, '') AS last_input_text
+COALESCE(first_input.text, '') AS first_input_text,
+	       COALESCE(last_input.text, '') AS last_input_text,
+	       s.frozen_at AS frozen_at,
+	       COALESCE(s.frozen_by_account_id::text, '') AS frozen_by_account_id,
+	       COALESCE(frozen_account.display_name, frozen_account.username, '') AS frozen_by_display_name,
+	       COALESCE(s.freeze_reason, '') AS freeze_reason
   FROM sessions s
   LEFT JOIN LATERAL (
        SELECT e.payload ->> 'text' AS text
@@ -190,7 +194,10 @@ const sessionSearchSelect = `SELECT s.session_id, s.created_at, s.updated_at,
           AND e.payload ? 'text'
         ORDER BY e.seq DESC
         LIMIT 1
-  ) last_input ON true`
+  ) last_input ON true
+  LEFT JOIN accounts frozen_account
+    ON frozen_account.tenant_id = s.tenant_id
+   AND frozen_account.account_id = s.frozen_by_account_id`
 
 // SearchSessions answers one keyset page of sessions whose derived title or
 // last transcript message contains the query.
@@ -231,7 +238,10 @@ func (q *PGSessionQuery) SearchSessions(ctx context.Context, tenantID uuid.UUID,
 			var createdAt, updatedAt time.Time
 			var lastMessageAt sql.NullTime
 			var firstText, lastText string
-			if err := rows.Scan(&sessionID, &createdAt, &updatedAt, &lastMessageAt, &firstText, &lastText); err != nil {
+			var frozenAt sql.NullTime
+			var frozenBy, frozenByName, freezeReason string
+			if err := rows.Scan(&sessionID, &createdAt, &updatedAt, &lastMessageAt, &firstText, &lastText,
+				&frozenAt, &frozenBy, &frozenByName, &freezeReason); err != nil {
 				return fmt.Errorf("harnessapi: scan session hit: %w", err)
 			}
 			matched := firstText
@@ -239,11 +249,19 @@ func (q *PGSessionQuery) SearchSessions(ctx context.Context, tenantID uuid.UUID,
 				matched = lastText
 			}
 			hit := SessionHit{
-				SessionID: sessionID.String(),
-				Title:     sessiontitle.Derive(firstText),
-				CreatedAt: createdAt.UTC(),
-				UpdatedAt: updatedAt.UTC(),
-				Snippet:   messageSnippet(matched, filter.Text),
+				SessionID:           sessionID.String(),
+				Title:               sessiontitle.Derive(firstText),
+				CreatedAt:           createdAt.UTC(),
+				UpdatedAt:           updatedAt.UTC(),
+				Snippet:             messageSnippet(matched, filter.Text),
+				FrozenByAccountID:   frozenBy,
+				FrozenByDisplayName: frozenByName,
+				FreezeReason:        freezeReason,
+			}
+			if frozenAt.Valid {
+				at := frozenAt.Time.UTC()
+				hit.Frozen = true
+				hit.FrozenAt = &at
 			}
 			if lastMessageAt.Valid {
 				at := lastMessageAt.Time.UTC()

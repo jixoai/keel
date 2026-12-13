@@ -23,6 +23,15 @@ import (
 
 func depthPtr(value int) *int { return &value }
 
+func subagentGuardServer(t *testing.T, tenant, parent uuid.UUID, runner *harnessext.SubagentRunner) *httptest.Server {
+	t.Helper()
+	st := openGuardTestStore(t)
+	ensureGuardSession(t, st, tenant, parent)
+	return httptest.NewServer(New(Config{
+		Subagents: runner, Access: permitAllAccess(), SessionStore: st, Logger: testLogger(),
+	}))
+}
+
 func TestSubagentRouteDepthRefusalIsTyped(t *testing.T) {
 	tenant, parent := uuid.New(), uuid.New()
 	committer := &fakeCommitter{}
@@ -31,7 +40,7 @@ func TestSubagentRouteDepthRefusalIsTyped(t *testing.T) {
 		Runs: &fakeRuns{state: harnessext.RunState{Status: "done"}}, Logger: testLogger(),
 		MaxDepth: depthPtr(0),
 	})
-	server := httptest.NewServer(New(Config{Subagents: runner, Access: permitAllAccess(), Logger: testLogger()}))
+	server := subagentGuardServer(t, tenant, parent, runner)
 	defer server.Close()
 
 	body, code := postJSON(t, server, "/v1/sessions/"+parent.String()+"/subagents", tenant, map[string]any{"task": "nope"})
@@ -63,7 +72,7 @@ func TestSubagentRouteWidthRefusalIsTyped(t *testing.T) {
 		Runs: &fakeRuns{state: harnessext.RunState{Status: "done"}}, Logger: testLogger(),
 		MaxChildren: 1,
 	})
-	server := httptest.NewServer(New(Config{Subagents: runner, Access: permitAllAccess(), Logger: testLogger()}))
+	server := subagentGuardServer(t, tenant, parent, runner)
 	defer server.Close()
 
 	if body, code := postJSON(t, server, "/v1/sessions/"+parent.String()+"/subagents", tenant, map[string]any{"task": "first"}); code != http.StatusAccepted {
@@ -91,7 +100,7 @@ func TestSubagentRouteRejectsWideningMaxDepth(t *testing.T) {
 		Runs: &fakeRuns{state: harnessext.RunState{Status: "done"}}, Logger: testLogger(),
 		MaxDepth: depthPtr(3),
 	})
-	server := httptest.NewServer(New(Config{Subagents: runner, Access: permitAllAccess(), Logger: testLogger()}))
+	server := subagentGuardServer(t, tenant, parent, runner)
 	defer server.Close()
 
 	for _, maxDepth := range []int{4, -1} {
@@ -226,7 +235,7 @@ func TestSubagentSpawnHTTPIdempotencyKey(t *testing.T) {
 		Gate: newFakeGate(parent), Edge: committer, Events: &fakeEvents{},
 		Runs: &fakeRuns{state: harnessext.RunState{Status: "done"}}, Logger: testLogger(),
 	})
-	server := httptest.NewServer(New(Config{Subagents: runner, Access: permitAllAccess(), Logger: testLogger()}))
+	server := subagentGuardServer(t, tenant, parent, runner)
 	defer server.Close()
 
 	post := func() harnessext.SubagentRecord {
@@ -340,7 +349,7 @@ func TestSubagentCancelRouteVerifiesParentAndStops(t *testing.T) {
 		Runs: &fakeRuns{state: harnessext.RunState{Status: "pending"}}, Logger: testLogger(),
 		Control: harnessext.NewRunControlWithCanceller(&fakeRuns{state: harnessext.RunState{Status: "pending"}}, canceller, testLogger()),
 	})
-	server := httptest.NewServer(New(Config{Subagents: runner, Access: permitAllAccess(), Logger: testLogger()}))
+	server := subagentGuardServer(t, tenant, parent, runner)
 	defer server.Close()
 
 	body, code := postJSON(t, server, "/v1/sessions/"+parent.String()+"/subagents", tenant, map[string]any{"task": "child"})

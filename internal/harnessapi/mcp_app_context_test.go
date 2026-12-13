@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -93,13 +92,12 @@ func TestMCPAppContextRouteUsesTheBridgeGate(t *testing.T) {
 	started := make(chan struct{}, mcpAppConcurrency)
 	contexts := &fakeContextStore{started: started, block: block}
 	audit := &fakeAppAudit{}
-	api := New(Config{
+	server, api := newGuardAutoServer(t, Config{
 		MCPApps:        &fakeMCPApps{tenant: tenant, published: true, surface: testSurface(t)},
 		MCPAppContexts: contexts,
 		MCPAppAudit:    audit,
 	})
-	server := httptest.NewServer(api)
-	t.Cleanup(server.Close)
+	defer server.Close()
 	url := server.URL + "/v1/mcp/apps/" + testAppID + "/context"
 	body := map[string]any{
 		"sessionId": uuid.NewString(),

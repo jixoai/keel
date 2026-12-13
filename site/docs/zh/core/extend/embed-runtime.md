@@ -37,7 +37,7 @@ Go 的 `internal/` 规则意味着这些包只能被模块 `github.com/jixoai/ke
 2. `kernel.NewPG(ctx, st.ControlDB())` —— 应用基础 schema 与内核迁移（`cmd/runtime/main.go:111`、
    `internal/kernel/pg.go:68`）。
 3. `kernel.New(kernelLog, kernel.Options{Audit, Limits, OnCommit})` —— 账本对象；`OnCommit` 在不阻塞
-   写路径的前提下喂指标（`cmd/runtime/main.go:137`、`internal/kernel/kernel.go:592`）。
+   写路径的前提下喂指标（`cmd/runtime/main.go:137`、`internal/kernel/kernel.go:598`）。
 4. `servicehost.Boot(ctx, cfg)` —— 从租户文档解析默认 loadout，经服务图引擎应用，断言运行路径服务
    全部 `ACTIVE`，并启动回收过期代际的宿主 ticker（`cmd/runtime/main.go:398`、
    `internal/servicehost/host.go:254`）。
@@ -113,7 +113,7 @@ func main() {
 
 关键点由代码而非约定保证：
 
-- 运行路径上任一服务不是 `ACTIVE`，`servicehost.Boot` 就失败（`internal/servicehost/host.go:356`）；
+- 运行路径上任一服务不是 `ACTIVE`，`servicehost.Boot` 就失败（`internal/servicehost/host.go:360`）；
   半装配的图永不启动。
 - 你拿不到事件表。一切 durable 写入都走 `kern.Commit`。
 - 可以在**不带 worker** 的情况下运行装配（`Options.Worker = false`，或 `cmd/runtime -no-worker`），

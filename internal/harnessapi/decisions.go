@@ -58,16 +58,8 @@ func (s *Server) openDecision(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, errors.New("decisions are not wired"))
 		return
 	}
-	if s.cfg.SessionExists != nil {
-		exists, err := s.cfg.SessionExists(r.Context(), tenantID, sessionID)
-		if err != nil {
-			writeErr(w, http.StatusInternalServerError, err)
-			return
-		}
-		if !exists {
-			writeErr(w, http.StatusNotFound, ErrSessionNotFound)
-			return
-		}
+	if !s.requireWritableSession(w, r, tenantID, sessionID) {
+		return
 	}
 	var body openDecisionRequest
 	if err := decodeBody(w, r, s.cfg.MaxBody, &body); err != nil {
@@ -174,6 +166,9 @@ func (s *Server) answerDecision(w http.ResponseWriter, r *http.Request) {
 		if !allowed {
 			return
 		}
+	}
+	if !s.requireWritableSession(w, r, tenantID, sessionID) {
+		return
 	}
 	decision, duplicate, err := s.cfg.Decisions.Answer(r.Context(), harnessext.AnswerDecisionRequest{
 		TenantID:   tenantID,

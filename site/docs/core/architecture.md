@@ -49,7 +49,7 @@ Two consequences show up everywhere else in the design:
   the log and continues. The only mutable coordination left is the lease row (below).
 
 The ledger also drives live delivery: an `AFTER INSERT` trigger emits `pg_notify('keel_events', …)`
-so SSE subscribers wake up instead of polling (`internal/store/schema.sql:207`). A dropped
+so SSE subscribers wake up instead of polling (`internal/store/schema.sql:217`). A dropped
 notification costs one heartbeat interval, never data.
 
 ## 2. The kernel: four jobs, and nothing else
@@ -160,7 +160,7 @@ takes its path from the layered deployment config's `[assembly].file` (not from 
 an empty configuration, an invalid file fails startup, and a rotation is atomic and produces an
 immutable version that a run pins, anchored to a ledger sequence. The active version is advertised
 in `GET /v1/capabilities` under `configFile` — hash, revision, anchor and capture mode, never the
-local path (`internal/harnessapi/api.go:711`).
+local path (`internal/harnessapi/api.go:727`).
 
 The unwired parts are declared rather than implied: only the `serve` mode bundle is connected
 (headless/tui/sdk answer an error), and `config.toml` rows are parsed and pinned but non-service
@@ -205,7 +205,7 @@ generation/revision; `pi-loop` is resolved from that lease (not from a global lo
 runs keep the old instances; the old generation enters `RETIRING` (accepts no new runs) and is
 unloaded in reverse order once references drop or the retire deadline passes. Past the deadline,
 `CollectExpired` force-unloads and marks still-held leases as broken — the holder must fail its run
-with a `drain-expired` diagnostic (`internal/servicehost/host.go:1185`, `docs/LOADOUT.md:111`).
+with a `drain-expired` diagnostic (`internal/servicehost/host.go:1189`, `docs/LOADOUT.md:111`).
 A host ticker calls `CollectExpired` periodically so an idle process does not keep a dead
 generation's effects around (`docs/LOADOUT.md:115`).
 

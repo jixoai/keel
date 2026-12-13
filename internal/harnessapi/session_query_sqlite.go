@@ -168,11 +168,18 @@ const sqliteSessionSearchSelect = `SELECT s.session_id, s.created_at, s.updated_
                   WHERE e2.tenant_id = s.tenant_id AND e2.session_id = s.session_id
                     AND e2.kind = 'user.message'
                   ORDER BY e2.seq LIMIT 1), '') AS first_input_text,
-       COALESCE((SELECT json_extract(e4.payload, '$.text') FROM events e4
-                  WHERE e4.tenant_id = s.tenant_id AND e4.session_id = s.session_id
-                    AND e4.kind IN ('user.message', 'assistant.message')
-                    AND json_type(e4.payload, '$.text') IS NOT NULL
-                  ORDER BY e4.seq DESC LIMIT 1), '') AS last_input_text
+COALESCE((SELECT json_extract(e4.payload, '$.text') FROM events e4
+                 WHERE e4.tenant_id = s.tenant_id AND e4.session_id = s.session_id
+                   AND e4.kind IN ('user.message', 'assistant.message')
+                   AND json_type(e4.payload, '$.text') IS NOT NULL
+                 ORDER BY e4.seq DESC LIMIT 1), '') AS last_input_text,
+       s.frozen_at AS frozen_at,
+       COALESCE(s.frozen_by_account_id, '') AS frozen_by_account_id,
+       COALESCE((SELECT COALESCE(a.display_name, a.username, '')
+                   FROM accounts a
+                  WHERE a.tenant_id = s.tenant_id
+                    AND a.account_id = s.frozen_by_account_id), '') AS frozen_by_display_name,
+       COALESCE(s.freeze_reason, '') AS freeze_reason
   FROM sessions s`
 
 // sqliteFirstInputPredicate is the session-search filter over the two probe
@@ -238,8 +245,13 @@ func (q *PGSessionQuery) searchSessionsSQLite(ctx context.Context, tenantID uuid
 				lastMessageAt   sql.NullInt64
 				firstText       sql.NullString
 				lastText        sql.NullString
+				frozenAt        sql.NullInt64
+				frozenBy        string
+				frozenByName    string
+				freezeReason    string
 			)
-			if err := rows.Scan(&rawSession, &createdAtMicros, &updatedAtMicros, &lastMessageAt, &firstText, &lastText); err != nil {
+			if err := rows.Scan(&rawSession, &createdAtMicros, &updatedAtMicros, &lastMessageAt, &firstText, &lastText,
+				&frozenAt, &frozenBy, &frozenByName, &freezeReason); err != nil {
 				return fmt.Errorf("harnessapi: scan session hit: %w", err)
 			}
 			sessionID, err := uuid.Parse(rawSession)
@@ -253,11 +265,19 @@ func (q *PGSessionQuery) searchSessionsSQLite(ctx context.Context, tenantID uuid
 				matched = lastText.String
 			}
 			hit := SessionHit{
-				SessionID: sessionID.String(),
-				Title:     sessiontitle.Derive(firstText.String),
-				CreatedAt: createdAt,
-				UpdatedAt: updatedAt,
-				Snippet:   messageSnippet(matched, filter.Text),
+				SessionID:           sessionID.String(),
+				Title:               sessiontitle.Derive(firstText.String),
+				CreatedAt:           createdAt,
+				UpdatedAt:           updatedAt,
+				Snippet:             messageSnippet(matched, filter.Text),
+				FrozenByAccountID:   frozenBy,
+				FrozenByDisplayName: frozenByName,
+				FreezeReason:        freezeReason,
+			}
+			if frozenAt.Valid {
+				at := time.UnixMicro(frozenAt.Int64).UTC()
+				hit.Frozen = true
+				hit.FrozenAt = &at
 			}
 			if lastMessageAt.Valid {
 				at := time.UnixMicro(lastMessageAt.Int64).UTC()

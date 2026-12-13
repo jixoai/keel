@@ -207,3 +207,67 @@ func TestCheckCoverageFloorAcceptsLargeCatalog(t *testing.T) {
 		t.Fatal("catalog below the floor passed")
 	}
 }
+
+// TestSessionFreezeIsOwnerBoundAndNotImplied pins the freeze key's shape and
+// the preset behaviour the change requires: session.write never implies
+// session.freeze, and a tenant-scoped grant without the owner relation cannot
+// freeze. The route handler enforces the relation; this pins the catalog facts
+// (risk high, owner relation, resource scopes) that make it enforceable.
+func TestSessionFreezeIsOwnerBoundAndNotImplied(t *testing.T) {
+	spec, ok := Lookup(KeySessionFreeze)
+	if !ok {
+		t.Fatalf("%s missing from the catalog", KeySessionFreeze)
+	}
+	if spec.Risk != RiskHigh {
+		t.Fatalf("session.freeze risk = %q, want high", spec.Risk)
+	}
+	if spec.Relation != RelationOwner {
+		t.Fatalf("session.freeze relation = %q, want owner", spec.Relation)
+	}
+	if !spec.RequiresRelation() {
+		t.Fatal("session.freeze must require a resource relation")
+	}
+	for _, scope := range []Scope{ScopeOwn, ScopeTeam, ScopeTenant, ScopeAll} {
+		if !spec.AllowsScope(scope) {
+			t.Fatalf("session.freeze does not allow scope %q", scope)
+		}
+	}
+
+	// super-admin and tenant-admin hold every key (including session.freeze) at
+	// all/tenant scope by construction; that is why the handler checks the owner
+	// relation explicitly instead of inferring it from a successful decision.
+	// The presets that WRITE sessions without being tenant administrators must
+	// not thereby hold the freeze key: the lock stays a separate authority.
+	//
+	// The bot-operator preset writes and manages sessions; it must not thereby
+	// hold the freeze key (the lock is a separate, owner-bound authority).
+	preset, ok := LookupBuiltinGroup("bot-operator")
+	if !ok {
+		t.Fatal("bot-operator preset missing")
+	}
+	for _, grant := range preset.Grants {
+		if grant.Key == KeySessionFreeze {
+			t.Fatal("bot-operator implicitly carries session.freeze through its write grants")
+		}
+	}
+
+	// The viewer preset is read-only and holds no freeze key either.
+	viewer, ok := LookupBuiltinGroup("viewer")
+	if !ok {
+		t.Fatal("viewer preset missing")
+	}
+	for _, grant := range viewer.Grants {
+		if grant.Key == KeySessionFreeze {
+			t.Fatal("viewer preset carries session.freeze")
+		}
+	}
+
+	// A session.write decision can never be read as a freeze decision: the keys
+	// are distinct strings and distinct catalog entries.
+	if KeySessionWrite == KeySessionFreeze {
+		t.Fatal("session.write and session.freeze are the same key")
+	}
+	if writeSpec, _ := Lookup(KeySessionWrite); writeSpec.Relation != RelationEditor {
+		t.Fatalf("session.write relation = %q, want editor", writeSpec.Relation)
+	}
+}

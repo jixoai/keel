@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -66,6 +67,93 @@ func newPendingInputServer(t *testing.T) (*httptest.Server, *store.Store, *kerne
 	hs := httptest.NewServer(srv)
 	t.Cleanup(hs.Close)
 	return hs, st, kern, tenant, session
+}
+
+// TestPendingInputsAndApprovalsSurviveFreeze pins the retention contract: a
+// freeze does not delete, consume or expire the card stack, and unfreeze
+// restores the same cards without replay.
+func TestPendingInputsAndApprovalsSurviveFreeze(t *testing.T) {
+	hs, st, _, tenant, session := newPendingInputServer(t)
+	ctx := context.Background()
+	for _, payload := range []map[string]any{
+		{"requestId": "a", "text": "one", "delivery": "queue"},
+		{"requestId": "b", "text": "two", "delivery": "queue"},
+	} {
+		if _, err := st.AppendEvent(ctx, tenant, session, store.EventUserMessage, payload); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before, err := st.PendingInputs(ctx, tenant, session)
+	if err != nil || len(before.PendingInputs) != 2 {
+		t.Fatalf("pending before freeze = %+v err=%v", before, err)
+	}
+	actor := uuid.New()
+	if _, _, err := st.SetSessionFrozen(ctx, tenant, session, store.SessionFreezeOptions{
+		Freeze: true, ActorAccountID: actor, Scope: "own", Reason: "retention", Now: time.Now().UTC(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	during, err := st.PendingInputs(ctx, tenant, session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(during.PendingInputs) != 2 || len(during.FrozenRequestIDs) != 0 {
+		t.Fatalf("pending during freeze = %+v", during)
+	}
+
+	// The session read stays 200 and names the lock while carrying the cards.
+	status, body := doTenant(t, hs.Client(), http.MethodGet,
+		hs.URL+"/v1/sessions/"+session.String(), tenant.String(), nil)
+	if status != http.StatusOK {
+		t.Fatalf("session read while frozen = %d body=%v", status, body)
+	}
+	if body["frozen"] != true || body["freezeReason"] != "retention" {
+		t.Fatalf("session read freeze projection = %v", body)
+	}
+	cards, _ := body["pendingInputs"].([]any)
+	if len(cards) != 2 {
+		t.Fatalf("pending cards on the wire = %v", body["pendingInputs"])
+	}
+
+	// The event ledger gained exactly the freeze control fact; nothing was
+	// consumed or withdrawn.
+	events, err := st.LoadEvents(ctx, tenant, session, 0, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 3 || events[2].Kind != store.EventSessionFrozen {
+		t.Fatalf("events while frozen = %+v", events)
+	}
+
+	// An edit/withdraw while frozen is refused; the cards are unchanged.
+	patch := []byte(`{"text":"edited"}`)
+	status, _ = doTenant(t, hs.Client(), http.MethodPatch,
+		hs.URL+"/v1/sessions/"+session.String()+"/inputs/a", tenant.String(), patch)
+	if status != http.StatusConflict {
+		t.Fatalf("edit while frozen = %d, want 409", status)
+	}
+	status, _ = doTenant(t, hs.Client(), http.MethodDelete,
+		hs.URL+"/v1/sessions/"+session.String()+"/inputs/b", tenant.String(), nil)
+	if status != http.StatusConflict {
+		t.Fatalf("withdraw while frozen = %d, want 409", status)
+	}
+	unchanged, _ := st.PendingInputs(ctx, tenant, session)
+	if len(unchanged.PendingInputs) != 2 || unchanged.PendingInputs[0].Text != "one" {
+		t.Fatalf("cards changed after refused mutations: %+v", unchanged)
+	}
+
+	// Unfreeze restores actionability without replay: the edit now succeeds.
+	if _, _, err := st.SetSessionFrozen(ctx, tenant, session, store.SessionFreezeOptions{
+		Freeze: false, ActorAccountID: actor, Scope: "own", Reason: "resume", Now: time.Now().UTC(),
+		AuthorizeUnfreeze: func(string) error { return nil },
+	}); err != nil {
+		t.Fatal(err)
+	}
+	status, _ = doTenant(t, hs.Client(), http.MethodPatch,
+		hs.URL+"/v1/sessions/"+session.String()+"/inputs/a", tenant.String(), patch)
+	if status != http.StatusOK {
+		t.Fatalf("edit after unfreeze = %d, want 200", status)
+	}
 }
 
 func doTenant(t *testing.T, hc *http.Client, method, url, tenant string, body []byte) (int, map[string]any) {

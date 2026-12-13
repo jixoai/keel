@@ -120,8 +120,8 @@
 写入，`audit_id` 即 keyset 游标；审批被拒的行也会写入，即使管理器从未被调用
 （`internal/harnessapi/plugin_approval.go:412`）。
 
-表本身是 `plugin_audit`（`internal/store/schema.sql:603`）；清单表是 `plugins`
-（`internal/store/schema.sql:582`）。
+表本身是 `plugin_audit`（`internal/store/schema.sql:613`）；清单表是 `plugins`
+（`internal/store/schema.sql:592`）。
 
 ## 7. UI 中的生命周期——后端与客户端
 

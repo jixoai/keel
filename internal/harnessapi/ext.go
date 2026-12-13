@@ -742,6 +742,9 @@ func (s *Server) spawnSubagent(w http.ResponseWriter, r *http.Request) {
 	if !s.requireSubagentBotInvoke(w, r, tenantID, body.BotID, body.Selection) {
 		return
 	}
+	if !s.requireWritableSession(w, r, tenantID, parentID) {
+		return
+	}
 	record, err := s.cfg.Subagents.SpawnAsync(r.Context(), harnessext.SpawnRequest{
 		TenantID:        tenantID,
 		ParentSessionID: parentID,
@@ -890,6 +893,9 @@ func (s *Server) forkSubagent(w http.ResponseWriter, r *http.Request) {
 	if !s.requireSubagentBotInvoke(w, r, tenantID, body.BotID, body.Selection) {
 		return
 	}
+	if !s.requireWritableSession(w, r, tenantID, parentID) {
+		return
+	}
 	record, err := s.cfg.Subagents.ForkAsync(r.Context(), harnessext.ForkRequest{
 		TenantID:        tenantID,
 		ParentSessionID: parentID,
@@ -984,6 +990,9 @@ func (s *Server) resumeSubagent(w http.ResponseWriter, r *http.Request) {
 	if !s.requireSubagentBotInvoke(w, r, tenantID, body.BotID, body.Selection) {
 		return
 	}
+	if !s.requireWritableSession(w, r, tenantID, parentID) {
+		return
+	}
 	result, err := s.cfg.Subagents.Resume(r.Context(), harnessext.ResumeRequest{
 		TenantID:        tenantID,
 		ParentSessionID: parentID,
@@ -1027,6 +1036,9 @@ func (s *Server) cancelSubagent(w http.ResponseWriter, r *http.Request) {
 	// Stopping a child is a write on the parent session: the query parameter is
 	// the authorizing resource, never the child id alone.
 	if !s.authorizeSessionResource(w, r, tenantID, parentID, access.KeySessionWrite) {
+		return
+	}
+	if !s.requireWritableSession(w, r, tenantID, parentID) {
 		return
 	}
 	var body cancelSubagentRequest

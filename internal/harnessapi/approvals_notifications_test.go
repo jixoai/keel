@@ -15,6 +15,7 @@ import (
 	"github.com/jixoai/keel/internal/harnessext"
 	"github.com/jixoai/keel/internal/kernel"
 	"github.com/jixoai/keel/internal/notify"
+	"github.com/jixoai/keel/internal/store"
 )
 
 type apiClock struct{ now time.Time }
@@ -22,7 +23,7 @@ type apiClock struct{ now time.Time }
 func (c *apiClock) Now() time.Time          { return c.now }
 func (c *apiClock) Advance(d time.Duration) { c.now = c.now.Add(d) }
 
-func newApprovalAPI(t *testing.T) (*httptest.Server, *harnessext.DecisionBroker, *approval.Service) {
+func newApprovalAPI(t *testing.T) (*httptest.Server, *store.Store, *harnessext.DecisionBroker, *approval.Service) {
 	t.Helper()
 	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
 		Store:  harnessext.NewMemoryDecisionStore(),
@@ -30,17 +31,20 @@ func newApprovalAPI(t *testing.T) (*httptest.Server, *harnessext.DecisionBroker,
 	})
 	t.Cleanup(broker.Close)
 	service := approval.NewService(approval.Options{Logger: testLogger()})
+	st := openGuardTestStore(t)
 	server := httptest.NewServer(New(Config{
-		Decisions: broker,
-		Approvals: service,
-		Logger:    testLogger(),
+		Decisions:    broker,
+		Approvals:    service,
+		SessionStore: st,
+		Logger:       testLogger(),
 	}))
 	t.Cleanup(server.Close)
-	return server, broker, service
+	return server, st, broker, service
 }
 
-func openApproval(t *testing.T, server *httptest.Server, tenant, session uuid.UUID, body map[string]any) harnessext.Decision {
+func openApproval(t *testing.T, server *httptest.Server, st *store.Store, tenant, session uuid.UUID, body map[string]any) harnessext.Decision {
 	t.Helper()
+	ensureGuardSession(t, st, tenant, session)
 	var opened struct {
 		Decision harnessext.Decision `json:"decision"`
 	}
@@ -56,9 +60,9 @@ func openApproval(t *testing.T, server *httptest.Server, tenant, session uuid.UU
 // merge the open provenance row (MCP arguments/digest/attempt identity) with
 // the answer metadata, not replace the whole Context with requestId etc.
 func TestApprovalAnswerKeepsOpenContext(t *testing.T) {
-	server, _, service := newApprovalAPI(t)
+	server, st, _, service := newApprovalAPI(t)
 	tenant, session := uuid.New(), uuid.New()
-	decision := openApproval(t, server, tenant, session, map[string]any{
+	decision := openApproval(t, server, st, tenant, session, map[string]any{
 		"kind":    "approval.confirm",
 		"prompt":  "Delete?",
 		"options": []map[string]string{{"id": "allow", "label": "Allow"}, {"id": "deny", "label": "Deny"}},
@@ -112,9 +116,9 @@ func TestApprovalAnswerKeepsOpenContext(t *testing.T) {
 }
 
 func TestApprovalAnswerRecordsValidatedProvenance(t *testing.T) {
-	server, _, _ := newApprovalAPI(t)
+	server, st, _, _ := newApprovalAPI(t)
 	tenant, session := uuid.New(), uuid.New()
-	decision := openApproval(t, server, tenant, session, map[string]any{
+	decision := openApproval(t, server, st, tenant, session, map[string]any{
 		"kind":    "approval.confirm",
 		"prompt":  "Deploy?",
 		"options": []map[string]string{{"id": "yes", "label": "Yes"}, {"id": "no", "label": "No"}},
@@ -178,9 +182,9 @@ func TestApprovalAnswerRecordsValidatedProvenance(t *testing.T) {
 }
 
 func TestApprovalOtherEscapeIsNotValidated(t *testing.T) {
-	server, _, _ := newApprovalAPI(t)
+	server, st, _, _ := newApprovalAPI(t)
 	tenant, session := uuid.New(), uuid.New()
-	decision := openApproval(t, server, tenant, session, map[string]any{
+	decision := openApproval(t, server, st, tenant, session, map[string]any{
 		"kind":          "approval.choice",
 		"prompt":        "Which region?",
 		"options":       []map[string]string{{"id": "eu", "label": "Europe"}, {"id": "us", "label": "US"}},
@@ -204,8 +208,9 @@ func TestApprovalOtherEscapeIsNotValidated(t *testing.T) {
 }
 
 func TestNonApprovalDecisionHasNoProvenance(t *testing.T) {
-	server, broker, service := newApprovalAPI(t)
+	server, st, broker, service := newApprovalAPI(t)
 	tenant, session := uuid.New(), uuid.New()
+	ensureGuardSession(t, st, tenant, session)
 	decision, _, err := broker.Open(context.Background(), harnessext.OpenDecisionRequest{
 		TenantID: tenant, SessionID: session, Kind: "clarify", Prompt: "Which file?",
 		Options: []harnessext.DecisionOption{{ID: "a"}},
@@ -230,9 +235,9 @@ func TestNonApprovalDecisionHasNoProvenance(t *testing.T) {
 }
 
 func TestApprovalRoutesAreTenantScoped(t *testing.T) {
-	server, _, _ := newApprovalAPI(t)
+	server, st, _, _ := newApprovalAPI(t)
 	tenant, session := uuid.New(), uuid.New()
-	decision := openApproval(t, server, tenant, session, map[string]any{
+	decision := openApproval(t, server, st, tenant, session, map[string]any{
 		"kind": "approval.prompt", "prompt": "x", "allowFreeText": true,
 	})
 	other := uuid.New()

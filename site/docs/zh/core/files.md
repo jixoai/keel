@@ -19,8 +19,8 @@ Keel 有两层文件，回答的是两个不同的问题：
 | | 会话文件 | 上传 Blob |
 |---|---|---|
 | 身份 | `(tenant_id, session_id, path)` → 内容哈希 | `(tenant_id, blob_id)`，唯一键 `(tenant_id, sha256)` |
-| 路径投影 | `file_manifest`（`internal/store/schema.sql:855`） | 无——payload 里带 `blobId` / `fileId` |
-| 快照 | `session_snapshot` 记录某个 `seq` 的 tree 哈希（`internal/store/schema.sql:871`） | 每个 blob 的 `expires_at`，引用行按事件 seq 记录 |
+| 路径投影 | `file_manifest`（`internal/store/schema.sql:865`） | 无——payload 里带 `blobId` / `fileId` |
+| 快照 | `session_snapshot` 记录某个 `seq` 的 tree 哈希（`internal/store/schema.sql:881`） | 每个 blob 的 `expires_at`，引用行按事件 seq 记录 |
 | 字节 | layerfs CAS，两种对象：文件字节与规范化 tree 列表（`internal/layerfs/doc.go:5`） | PG 64KiB 分块或本地 CAS 大对象 |
 | 写入方 | 文件插件（`keel.file.read/write/edit/capture`） | `POST /v1/files`（`internal/httpapi/server.go:270`） |
 | 落账 | `fs.write`、`fs.capture` 事件 | 事件 append 时自动 retain 被引用的 blob（`docs/BLOB-LIFECYCLE.md:33`） |
@@ -32,7 +32,7 @@ Keel 有两层文件，回答的是两个不同的问题：
 ## 2. 会话文件：manifest、tree 对象、snapshot
 
 `file_manifest` 是挂载点，不是字节本身。每行一个 `(tenant, session, path)`，带哈希、mode、size、
-建立该行的 `updated_seq`，以及可选的 `last_task_id`（`internal/store/schema.sql:855`）。字节在
+建立该行的 `updated_seq`，以及可选的 `last_task_id`（`internal/store/schema.sql:865`）。字节在
 layerfs CAS 里作为**文件对象**存放；目录列表是**tree 对象**——规范化渲染后按自身哈希寻址
 （`internal/layerfs/tree.go:147`）。
 
@@ -115,7 +115,7 @@ unlink 失败或崩溃留下的文件由 orphan 扫描重试；扫描只碰 `<2-
 |---|---|---|
 | TTL sweep | `KEEL_BLOB_GC_INTERVAL=1m` | 领取已过期、无引用、已完成的 blob 行（`internal/blob/gc.go:86`） |
 | Orphan CAS 扫描 | `KEEL_BLOB_ORPHAN_INTERVAL=30m`，宽限 1h | 重试 unlink 与崩溃残留（`docs/BLOB-LIFECYCLE.md:109`） |
-| 缩略图扫描 | `KEEL_BLOB_THUMB_INTERVAL=30s` | 领取 `pending` 缩略图（`cmd/keel/serve.go:1725`） |
+| 缩略图扫描 | `KEEL_BLOB_THUMB_INTERVAL=30s` | 领取 `pending` 缩略图（`cmd/keel/serve.go:1735`） |
 
 ## 7. 缩略图
 
@@ -136,7 +136,7 @@ unlink 失败或崩溃留下的文件由 orphan 扫描重试；扫描只碰 `<2-
 ## 8. 配额
 
 存储配额按租户、按实测而非缓存：`tenants.quota_storage_bytes` 默认 `0`（= 不限）
-（`internal/store/schema.sql:703`）；`AdmitStorage` 在准入前汇总该租户已存字节
+（`internal/store/schema.sql:713`）；`AdmitStorage` 在准入前汇总该租户已存字节
 （`internal/quota/edge.go:295`）。上传路径由 edge 配额中间件包住，按 `POST /v1/files` 声明的
 大小计费（`cmd/keel/edge_quota.go:58`）；超额上传返回 **413**，而流/并发配额返回 **429**
 （`internal/quota/edge.go:334`）。
@@ -183,10 +183,10 @@ SELECT seq, tree_hash FROM session_snapshot
 
 | 配置 | 作用 | 出处 |
 |---|---|---|
-| `KEEL_CAS_DIR` | 大对象与 layerfs 的 CAS 根；未设置时退化为临时目录并告警 | `cmd/keel/serve.go:3658` |
-| `KEEL_BLOB_GC_INTERVAL` / `KEEL_BLOB_ORPHAN_INTERVAL` | TTL sweep 与 orphan 扫描周期 | `cmd/keel/serve.go:1729` |
-| `KEEL_BLOB_THUMB_INTERVAL` | 缩略图扫描周期 | `cmd/keel/serve.go:1725` |
-| `tenants.quota_storage_bytes` | 每租户存储上限，`0` = 不限 | `internal/store/schema.sql:703` |
+| `KEEL_CAS_DIR` | 大对象与 layerfs 的 CAS 根；未设置时退化为临时目录并告警 | `cmd/keel/serve.go:3677` |
+| `KEEL_BLOB_GC_INTERVAL` / `KEEL_BLOB_ORPHAN_INTERVAL` | TTL sweep 与 orphan 扫描周期 | `cmd/keel/serve.go:1739` |
+| `KEEL_BLOB_THUMB_INTERVAL` | 缩略图扫描周期 | `cmd/keel/serve.go:1735` |
+| `tenants.quota_storage_bytes` | 每租户存储上限，`0` = 不限 | `internal/store/schema.sql:713` |
 
 ## 10. 细节在哪里
 

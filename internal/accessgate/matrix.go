@@ -24,8 +24,10 @@
 package accessgate
 
 import (
+	"fmt"
 	"net/http"
 	"sort"
+	"strings"
 
 	"github.com/jixoai/keel/internal/access"
 )
@@ -82,6 +84,17 @@ type Rule struct {
 	ResourceParam string
 	// Note explains a non-obvious classification to the next reviewer.
 	Note string
+	// FreezeGuarded marks a session content/execution write whose handler must
+	// call the shared sessionstate guard. It is a coverage declaration, not an
+	// authorization mode: the key/relation above still decides who may call.
+	FreezeGuarded bool
+	// AppendsTurn marks a route that can append a user.message to a session it
+	// names in the path or body, regardless of the capability key it carries
+	// (bot.invoke, team_bot.manage, trigger.manage, session.write). This class
+	// is what the key-name check used to miss: the append is refused inside
+	// harnessext.TurnStarter.StartTurn, and the route is declared here so a new
+	// one cannot be added silently.
+	AppendsTurn bool
 }
 
 // String renders the rule for coverage logs.
@@ -236,6 +249,10 @@ var rules = []Rule{
 	resource(http.MethodGet, "/v1/sessions/{id}/run", access.KeySessionRead, "session", "path:id"),
 	resource(http.MethodGet, "/v1/sessions/{id}/run/loadout", access.KeySessionRead, "session", "path:id"),
 	resource(http.MethodDelete, "/v1/sessions/{id}", access.KeySessionDelete, "session", "path:id"),
+	// Freeze/unfreeze are metadata actions: they use the high-risk owner-bound
+	// session.freeze key and are deliberately NOT refused by the frozen state.
+	resource(http.MethodPost, "/v1/sessions/{id}/freeze", access.KeySessionFreeze, "session", "path:id"),
+	resource(http.MethodPost, "/v1/sessions/{id}/unfreeze", access.KeySessionFreeze, "session", "path:id"),
 	// Pending-input cards (change keel-message-cards). The session read is the
 	// only way a client learns the card stack; editing/withdrawing one card is a
 	// session write (it mutates the session's queued input), not a new resource.
@@ -554,6 +571,198 @@ var rules = []Rule{
 	// the same key as the registry it sits beside. Declared here (after the
 	// cited block) so no locked source line moves.
 	route(http.MethodGet, "/v1/models/reference", ModeKey, access.KeyModelRead),
+}
+
+// freezeGuardedRoutes is the explicit coverage declaration for session
+// content/execution writes (change keel-session-freeze). A route appears here
+// exactly when its handler calls sessionstate.RequireWritable. Archive, share,
+// freeze/unfreeze, project membership and pin routes are metadata actions and
+// deliberately do not appear (see metadataOnlyRoutes). The coverage check fails
+// when a session-bearing mutating route is in none of the three sets.
+var freezeGuardedRoutes = map[string]bool{
+	"POST /v1/sessions/{id}/events":                 true,
+	"POST /v1/sessions/{id}/input":                  true,
+	"POST /v1/sessions/{id}/retry":                  true,
+	"POST /v1/sessions/{id}/run":                    true,
+	"PATCH /v1/sessions/{id}/inputs/{requestId}":    true,
+	"DELETE /v1/sessions/{id}/inputs/{requestId}":   true,
+	"POST /v1/sessions/{id}/cancel":                 true,
+	"POST /v1/sessions/{id}/compact":                true,
+	"POST /v1/sessions/{id}/commands/{name}":        true,
+	"PUT /v1/sessions/{id}/checkpoint-policy":       true,
+	"POST /v1/sessions/{id}/decisions":              true,
+	"POST /v1/sessions/{id}/decisions/{decisionId}": true,
+	"POST /v1/sessions/{id}/tasks":                  true,
+	"PATCH /v1/sessions/{id}/tasks/{taskId}":        true,
+	"POST /v1/sessions/{id}/tasks/{taskId}/close":   true,
+	"POST /v1/sessions/{id}/tasks/{taskId}/notes":   true,
+	"POST /v1/sessions/{id}/subagents":              true,
+	"POST /v1/sessions/{id}/fork":                   true,
+	"POST /v1/sessions/{id}/resume":                 true,
+	"POST /v1/subagents/{id}/cancel":                true,
+	"POST /v1/external/sessions/{id}/messages":      true,
+	"POST /v1/external/sessions/{id}/cancel":        true,
+	"POST /v1/external/sessions/{id}/close":         true,
+}
+
+// turnAppendingRoutes is the second explicit coverage declaration for change
+// keel-session-freeze: routes that can append a user.message to a session named
+// in the path or body, whatever capability key authorizes them. The refusal
+// happens inside harnessext.TurnStarter.StartTurn (the one append seam every
+// product turn crosses), so there is no per-route freeze call to grep for;
+// this declaration is what makes the decision visible and reviewable.
+//
+// Bot invoke and team start name an OPTIONAL existing sessionId in the body;
+// trigger fire names a pinned session on the trigger. A new-session id on any
+// of them is creation, not an append, so the declaration covers the route, not
+// a particular request.
+var turnAppendingRoutes = map[string]bool{
+	"POST /v1/bots/{id}/invoke":     true,
+	"POST /v1/team-bots/{id}/start": true,
+	"POST /v1/triggers/{id}/fire":   true,
+}
+
+// sessionMetadataRoutes are session-naming mutating routes that legitimately
+// never append content: archive, shares, freeze/unfreeze, project membership,
+// pins and session creation. They are deliberately NOT refused by the frozen
+// state (the change's spec makes them metadata actions), so they carry neither
+// of the two write declarations and must be listed here instead.
+var sessionMetadataRoutes = map[string]bool{
+	"POST /v1/sessions":                             true,
+	"POST /v1/external/sessions":                    true,
+	"DELETE /v1/sessions/{id}":                      true,
+	"POST /v1/sessions/{id}/freeze":                 true,
+	"POST /v1/sessions/{id}/unfreeze":               true,
+	"POST /v1/sessions/{id}/shares":                 true,
+	"POST /v1/sessions/{id}/shares/revoke":          true,
+	"POST /v1/sessions/{id}/projects":               true,
+	"DELETE /v1/sessions/{id}/projects/{projectId}": true,
+	"POST /v1/projects/{id}/sessions":               true,
+	"DELETE /v1/projects/{id}/sessions/{sessionId}": true,
+	"PUT /v1/session-pins/order":                    true,
+	"PUT /v1/pins/order":                            true,
+	"PUT /v1/session-pins/{sessionId}":              true,
+	"DELETE /v1/session-pins/{sessionId}":           true,
+	"POST /v1/mcp/apps/audit":                       true,
+	"POST /v1/mcp/apps/{appId}/tools/call":          true,
+	"POST /v1/mcp/apps/{appId}/resources/read":      true,
+	"POST /v1/mcp/apps/{appId}/ui/message":          true,
+	"POST /v1/mcp/apps/{appId}/ui/open-link":        true,
+	// ui/update-model-context is a bridge action that writes model context for a
+	// body session; the handler runs the same guard as tools/call.
+	"POST /v1/mcp/apps/{appId}/context": true,
+}
+
+// sessionBodyRoutes carry the session id in the request BODY rather than the
+// path: the MCP app bridge, bot invoke, team start and trigger fire. A route
+// here can address an existing session even though its pattern never names one,
+// so it belongs to the classification gate. The list is deliberately explicit:
+// adding a body-session route means editing it, and the check fails on any
+// session-naming mutating route that is in none of the three declaration sets.
+var sessionBodyRoutes = map[string]bool{
+	"POST /v1/bots/{id}/invoke":                true,
+	"POST /v1/team-bots/{id}/start":            true,
+	"POST /v1/triggers/{id}/fire":              true,
+	"POST /v1/mcp/apps/audit":                  true,
+	"POST /v1/mcp/apps/{appId}/tools/call":     true,
+	"POST /v1/mcp/apps/{appId}/resources/read": true,
+	"POST /v1/mcp/apps/{appId}/ui/message":     true,
+	"POST /v1/mcp/apps/{appId}/ui/open-link":   true,
+	"POST /v1/mcp/apps/{appId}/context":        true,
+}
+
+// isMutatingMethod reports whether a method can change stored state.
+func isMutatingMethod(method string) bool {
+	switch method {
+	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+		return true
+	}
+	return false
+}
+
+// namesSession reports whether the route can address one session: it declares
+// the session resource, names a session id in the path/query, or carries one in
+// its body (sessionBodyRoutes).
+func namesSession(rule Rule) bool {
+	if rule.ResourceType == "session" {
+		return true
+	}
+	if strings.Contains(rule.Pattern, "{sessionId}") || strings.Contains(rule.Pattern, "{id}/sessions") {
+		return true
+	}
+	return sessionBodyRoutes[rule.Method+" "+rule.Pattern]
+}
+
+func init() {
+	for i := range rules {
+		route := rules[i].Method + " " + rules[i].Pattern
+		if freezeGuardedRoutes[route] {
+			rules[i].FreezeGuarded = true
+		}
+		if turnAppendingRoutes[route] {
+			rules[i].AppendsTurn = true
+		}
+	}
+}
+
+// checkFreezeGuardRules is the freeze/turn coverage gate. A session-naming
+// mutating route must be classified in exactly one of three sets: a content
+// write guarded by sessionstate.RequireWritable, a turn-append route refused
+// inside harnessext.TurnStarter.StartTurn, or a metadata action that is never
+// refused by the lock. The check runs from CheckRoutes, so a new route fails at
+// boot and in tests, and the error names the route.
+//
+// The previous version only inspected rules whose KEY was session.write or
+// task.write, so bot.invoke / team_bot.manage / trigger.manage routes that
+// append a turn were invisible. This version is key-blind on purpose.
+func checkFreezeGuardRules(ruleList []Rule) error {
+	pendingFreeze := make(map[string]bool, len(freezeGuardedRoutes))
+	for route := range freezeGuardedRoutes {
+		pendingFreeze[route] = true
+	}
+	pendingAppend := make(map[string]bool, len(turnAppendingRoutes))
+	for route := range turnAppendingRoutes {
+		pendingAppend[route] = true
+	}
+	pendingMetadata := make(map[string]bool, len(sessionMetadataRoutes))
+	for route := range sessionMetadataRoutes {
+		pendingMetadata[route] = true
+	}
+	for _, rule := range ruleList {
+		route := rule.Method + " " + rule.Pattern
+		if rule.FreezeGuarded {
+			delete(pendingFreeze, route)
+		}
+		if rule.AppendsTurn {
+			delete(pendingAppend, route)
+		}
+		if rule.FreezeGuarded && rule.AppendsTurn {
+			return fmt.Errorf("accessgate: %s is declared both freeze-guarded and turn-appending", route)
+		}
+		// A metadata declaration must name a real route, whatever its method or
+		// classification. Deleting it here (before the mutating-only branch)
+		// keeps the staleness check honest.
+		delete(pendingMetadata, route)
+		if !isMutatingMethod(rule.Method) && !rule.FreezeGuarded && !rule.AppendsTurn {
+			continue
+		}
+		if !rule.FreezeGuarded && !rule.AppendsTurn && !sessionMetadataRoutes[route] {
+			if !namesSession(rule) {
+				continue
+			}
+			return fmt.Errorf("accessgate: %s can address a session and is unclassified: declare it freeze-guarded, turn-appending, or session metadata", route)
+		}
+	}
+	for route := range pendingFreeze {
+		return fmt.Errorf("accessgate: freeze-guard declaration %s has no route", route)
+	}
+	for route := range pendingAppend {
+		return fmt.Errorf("accessgate: turn-append declaration %s has no route", route)
+	}
+	for route := range pendingMetadata {
+		return fmt.Errorf("accessgate: session-metadata declaration %s has no route", route)
+	}
+	return nil
 }
 
 // AuthRoutes returns the A2 auth patterns the host mounts outside the runtime

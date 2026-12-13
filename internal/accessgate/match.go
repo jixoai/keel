@@ -234,6 +234,9 @@ func validResourceParam(param string) bool {
 // boot/test gate: a new route without a rule fails startup, never falls through
 // to an unauthenticated handler.
 func CheckRoutes(patterns []string) error {
+	if err := checkFreezeGuardRules(rules); err != nil {
+		return err
+	}
 	byRoute := make(map[string]Rule, len(rules))
 	for _, rule := range rules {
 		byRoute[rule.Method+"\x00"+rule.Pattern] = rule

@@ -61,4 +61,9 @@ const (
 	// projection is a fold over these rows (internal/pendinginputs).
 	EventInputEdit     = "input.edit"
 	EventInputWithdraw = "input.withdraw"
+
+	// Session freeze facts (change keel-session-freeze). They are control facts:
+	// SSE replays them, the transcript decoder must never render them as chat.
+	EventSessionFrozen   = "session.frozen"
+	EventSessionUnfrozen = "session.unfrozen"
 )

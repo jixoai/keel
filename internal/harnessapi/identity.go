@@ -24,6 +24,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/access"
+	"github.com/jixoai/keel/internal/sessionstate"
 	"github.com/jixoai/keel/internal/store"
 )
 
@@ -285,6 +286,12 @@ func writeStoreError(w http.ResponseWriter, err error) {
 		writeIdentityError(w, http.StatusConflict, "conflict", "the write conflicts with stored state")
 	case errors.Is(err, store.ErrInvalid):
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+	case errors.Is(err, sessionstate.ErrSessionArchived):
+		writeIdentityError(w, http.StatusConflict, codeSessionArchived, err.Error())
+	case errors.Is(err, sessionstate.ErrSessionFrozen):
+		writeIdentityError(w, http.StatusConflict, codeSessionFrozen, err.Error())
+	case errors.Is(err, sessionstate.ErrSessionNotFound):
+		writeIdentityError(w, http.StatusNotFound, "not_found", "not found")
 	default:
 		writeErr(w, http.StatusInternalServerError, err)
 	}

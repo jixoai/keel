@@ -117,6 +117,13 @@ type SessionHit struct {
 	UpdatedAt     time.Time  `json:"updatedAt"`
 	LastMessageAt *time.Time `json:"lastMessageAt"`
 	Snippet       string     `json:"snippet"`
+	// Freeze metadata (change keel-session-freeze); frozen sessions stay
+	// searchable because freeze never blocks reads.
+	Frozen              bool       `json:"frozen"`
+	FrozenAt            *time.Time `json:"frozenAt,omitempty"`
+	FrozenByAccountID   string     `json:"frozenByAccountId,omitempty"`
+	FrozenByDisplayName string     `json:"frozenByDisplayName,omitempty"`
+	FreezeReason        string     `json:"freezeReason,omitempty"`
 }
 
 // SessionSearchPage is one keyset page of session hits.
@@ -386,6 +393,12 @@ type SessionExportView struct {
 	HasMore      bool            `json:"hasMore"`
 	Truncated    bool            `json:"truncated"`
 	Limits       map[string]int  `json:"limits"`
+	// Freeze metadata (change keel-session-freeze): export remains available.
+	Frozen            bool       `json:"frozen"`
+	FrozenAt          *time.Time `json:"frozenAt,omitempty"`
+	FrozenByAccountID string     `json:"frozenByAccountId,omitempty"`
+	FrozenByScope     string     `json:"frozenByScope,omitempty"`
+	FreezeReason      string     `json:"freezeReason,omitempty"`
 }
 
 func (s *Server) exportSession(w http.ResponseWriter, r *http.Request) {
@@ -431,6 +444,20 @@ func (s *Server) exportSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view := boundedExportPage(sessionID, page, limit, afterSeq)
+	if s.cfg.SessionStore != nil {
+		if state, stateErr := s.cfg.SessionStore.ReadSessionWriteState(r.Context(), tenantID, sessionID); stateErr == nil && state.Exists {
+			view.Frozen = state.Frozen()
+			view.FrozenByScope = state.FrozenByScope
+			view.FreezeReason = state.FreezeReason
+			if state.FrozenAt != nil {
+				at := state.FrozenAt.UTC()
+				view.FrozenAt = &at
+			}
+			if state.FrozenByAccountID != nil {
+				view.FrozenByAccountID = state.FrozenByAccountID.String()
+			}
+		}
+	}
 	if format == "ndjson" {
 		writeExportNDJSON(w, view)
 		return

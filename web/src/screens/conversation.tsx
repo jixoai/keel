@@ -38,6 +38,7 @@ import { alpha, Badge, color, ComposerDock, ConversationColumn, row, Skeleton, s
 import { ApprovalCard, EmptyConversation, GuideWaitingRow, OfflineBanner, TurnErrorBanner, TurnRow } from "./messages";
 import { CommandInvocationRow } from "./command-invocation";
 import { Composer, prefillComposer } from "./composer";
+import { canFreezeSession, FrozenBanner, FrozenQueue, openActiveSessionFreeze } from "./session-freeze";
 import { chatViewComposer, chatViewDecision, chatViewError, chatViewNavigate, chatViewReadOnly, chatViewRuntime } from "../embed/runtime";
 import type { ChatViewInitialScroll } from "../embed/contract";
 import { ImageSurface } from "../surfaces/image";
@@ -170,10 +171,10 @@ function RowCell(props: { row: () => Row }) {
             active={() => isActiveDecision(props.row().decision!.decisionId)}
             timeoutAt={() => store.decisionTimeout(props.row().decision!.decisionId)}
             submitting={() => !!submitting()[props.row().decision!.decisionId]}
-            readOnly={chatViewReadOnly()}
+            readOnly={chatViewReadOnly() || store.sessionFreeze().frozen}
             now={() => now()}
             onAnswer={(decisionId, optionId) => {
-              if (chatViewReadOnly() || submitting()[decisionId]) return;
+              if (chatViewReadOnly() || store.sessionFreeze().frozen || submitting()[decisionId]) return;
               const decision = props.row().decision!;
               const sessionId = store.conversation()?.sessionId ?? store.activeId() ?? "";
               submitting.update((map) => ({ ...map, [decisionId]: true }));
@@ -341,7 +342,14 @@ function LlmConversation(props: {
   // read-only host (or one that hides the composer) still needs the reason its
   // history stopped, so the banners get their own dock when the composer is
   // absent instead of disappearing with it.
-  const composerShown = () => !chatViewReadOnly() && chatViewComposer().enabled;
+  const frozen = () => store.sessionFreeze().frozen;
+  const composerShown = () => !frozen() && !chatViewReadOnly() && chatViewComposer().enabled;
+  const canUnfreeze = () => {
+    if (chatViewReadOnly() || !frozen()) return false;
+    const id = store.activeId();
+    const row = store.sessions().find((candidate) => candidate.sessionId === id);
+    return !!row && canFreezeSession(row);
+  };
   const bannersVisible = () => {
     if (props.banner) return true;
     if (store.mode() === "offline") return true;
@@ -555,7 +563,22 @@ function LlmConversation(props: {
           </If>
         </View>
       </ConversationColumn>
-      <If when={composerShown()}>
+      <If when={frozen()}>
+        <ComposerDock
+          draft={draft()}
+          rail={false}
+          windowWidthPx={paneWidth()}
+          testID="frozen-composer-dock"
+        >
+          <If when={!!props.banner}>{props.banner}</If>
+          <FrozenQueue items={store.conversation()?.queue ?? []} />
+          <FrozenBanner
+            state={store.sessionFreeze()}
+            onUnfreeze={canUnfreeze() ? openActiveSessionFreeze : undefined}
+          />
+        </ComposerDock>
+      </If>
+      <If when={!frozen() && composerShown()}>
         <ComposerDock
           draft={draft()}
           rail={false}
@@ -575,7 +598,7 @@ function LlmConversation(props: {
           <Composer view={store.conversation()} compact={!props.wide} />
         </ComposerDock>
       </If>
-      <If when={!composerShown() && bannersVisible()}>
+      <If when={!frozen() && !composerShown() && bannersVisible()}>
         <ComposerDock
           draft={draft()}
           rail={false}

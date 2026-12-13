@@ -58,10 +58,11 @@ func (f *compactFake) callCount() int {
 // checkpoint (200, replayed=true).
 func TestCompactRouteManualCompaction(t *testing.T) {
 	seam := &compactFake{results: map[string]CompactResult{}}
-	server := httptest.NewServer(New(Config{CompactSession: seam.compact, Access: permitAllAccess(), Logger: testLogger()}))
+	tenant, session := uuid.New(), uuid.New()
+	st := openGuardTestStore(t)
+	ensureGuardSession(t, st, tenant, session)
+	server := httptest.NewServer(New(Config{CompactSession: seam.compact, Access: permitAllAccess(), SessionStore: st, Logger: testLogger()}))
 	defer server.Close()
-	tenant := uuid.New()
-	session := uuid.New()
 	url := server.URL + "/v1/sessions/" + session.String() + "/compact"
 
 	var first CompactResult
@@ -94,6 +95,8 @@ func TestCompactRouteManualCompaction(t *testing.T) {
 func TestCompactRouteRefusals(t *testing.T) {
 	tenant := uuid.New()
 	session := uuid.New()
+	st := openGuardTestStore(t)
+	ensureGuardSession(t, st, tenant, session)
 	url := "/v1/sessions/" + session.String() + "/compact"
 
 	t.Run("no seam", func(t *testing.T) {
@@ -106,7 +109,7 @@ func TestCompactRouteRefusals(t *testing.T) {
 
 	t.Run("missing requestId", func(t *testing.T) {
 		seam := &compactFake{results: map[string]CompactResult{}}
-		server := httptest.NewServer(New(Config{CompactSession: seam.compact, Access: permitAllAccess(), Logger: testLogger()}))
+		server := httptest.NewServer(New(Config{CompactSession: seam.compact, Access: permitAllAccess(), SessionStore: st, Logger: testLogger()}))
 		defer server.Close()
 		if code := doJSON(t, server.Client(), http.MethodPost, server.URL+url, tenant, map[string]any{}, nil); code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want 400", code)
@@ -118,7 +121,7 @@ func TestCompactRouteRefusals(t *testing.T) {
 
 	t.Run("policy disabled", func(t *testing.T) {
 		seam := &compactFake{results: map[string]CompactResult{}, err: ErrCompactDisabled}
-		server := httptest.NewServer(New(Config{CompactSession: seam.compact, Access: permitAllAccess(), Logger: testLogger()}))
+		server := httptest.NewServer(New(Config{CompactSession: seam.compact, Access: permitAllAccess(), SessionStore: st, Logger: testLogger()}))
 		defer server.Close()
 		if code := doJSON(t, server.Client(), http.MethodPost, server.URL+url, tenant, map[string]any{"requestId": "r1"}, nil); code != http.StatusConflict {
 			t.Fatalf("status = %d, want 409", code)
@@ -127,7 +130,7 @@ func TestCompactRouteRefusals(t *testing.T) {
 
 	t.Run("session busy", func(t *testing.T) {
 		seam := &compactFake{results: map[string]CompactResult{}, err: ErrCompactBusy}
-		server := httptest.NewServer(New(Config{CompactSession: seam.compact, Access: permitAllAccess(), Logger: testLogger()}))
+		server := httptest.NewServer(New(Config{CompactSession: seam.compact, Access: permitAllAccess(), SessionStore: st, Logger: testLogger()}))
 		defer server.Close()
 		if code := doJSON(t, server.Client(), http.MethodPost, server.URL+url, tenant, map[string]any{"requestId": "r1"}, nil); code != http.StatusConflict {
 			t.Fatalf("status = %d, want 409", code)
@@ -136,7 +139,7 @@ func TestCompactRouteRefusals(t *testing.T) {
 
 	t.Run("unsafe context", func(t *testing.T) {
 		seam := &compactFake{results: map[string]CompactResult{}, err: ErrCompactConflict}
-		server := httptest.NewServer(New(Config{CompactSession: seam.compact, Access: permitAllAccess(), Logger: testLogger()}))
+		server := httptest.NewServer(New(Config{CompactSession: seam.compact, Access: permitAllAccess(), SessionStore: st, Logger: testLogger()}))
 		defer server.Close()
 		if code := doJSON(t, server.Client(), http.MethodPost, server.URL+url, tenant, map[string]any{"requestId": "r1"}, nil); code != http.StatusConflict {
 			t.Fatalf("status = %d, want 409", code)
@@ -145,7 +148,7 @@ func TestCompactRouteRefusals(t *testing.T) {
 
 	t.Run("quota refused", func(t *testing.T) {
 		seam := &compactFake{results: map[string]CompactResult{}, err: ErrCompactQuota}
-		server := httptest.NewServer(New(Config{CompactSession: seam.compact, Access: permitAllAccess(), Logger: testLogger()}))
+		server := httptest.NewServer(New(Config{CompactSession: seam.compact, Access: permitAllAccess(), SessionStore: st, Logger: testLogger()}))
 		defer server.Close()
 		if code := doJSON(t, server.Client(), http.MethodPost, server.URL+url, tenant, map[string]any{"requestId": "r1"}, nil); code != http.StatusTooManyRequests {
 			t.Fatalf("status = %d, want 429", code)
@@ -154,7 +157,7 @@ func TestCompactRouteRefusals(t *testing.T) {
 
 	t.Run("unknown session", func(t *testing.T) {
 		seam := &compactFake{results: map[string]CompactResult{}, err: ErrSessionNotFound}
-		server := httptest.NewServer(New(Config{CompactSession: seam.compact, Access: permitAllAccess(), Logger: testLogger()}))
+		server := httptest.NewServer(New(Config{CompactSession: seam.compact, Access: permitAllAccess(), SessionStore: st, Logger: testLogger()}))
 		defer server.Close()
 		if code := doJSON(t, server.Client(), http.MethodPost, server.URL+url, tenant, map[string]any{"requestId": "r1"}, nil); code != http.StatusNotFound {
 			t.Fatalf("status = %d, want 404", code)
@@ -174,7 +177,7 @@ func TestCompactRouteRefusals(t *testing.T) {
 			},
 		}
 		seam := &compactFake{results: map[string]CompactResult{}}
-		server := httptest.NewServer(New(Config{CompactSession: seam.compact, Access: denied, Logger: testLogger()}))
+		server := httptest.NewServer(New(Config{CompactSession: seam.compact, Access: denied, SessionStore: st, Logger: testLogger()}))
 		defer server.Close()
 		if code := doJSON(t, server.Client(), http.MethodPost, server.URL+url, tenant, map[string]any{"requestId": "r1"}, nil); code != http.StatusForbidden {
 			t.Fatalf("status = %d, want 403", code)
@@ -193,7 +196,7 @@ func TestCompactRouteRefusals(t *testing.T) {
 			},
 		}
 		seam := &compactFake{results: map[string]CompactResult{}}
-		server := httptest.NewServer(New(Config{CompactSession: seam.compact, Access: denied, Logger: testLogger()}))
+		server := httptest.NewServer(New(Config{CompactSession: seam.compact, Access: denied, SessionStore: st, Logger: testLogger()}))
 		defer server.Close()
 		if code := doJSON(t, server.Client(), http.MethodPost, server.URL+url, tenant, map[string]any{"requestId": "r1"}, nil); code != http.StatusForbidden {
 			t.Fatalf("status = %d, want 403", code)
