@@ -66,12 +66,24 @@ const mime = {
 // transition, exactly as the durable row is in production.
 const state = {
   frozen: true,
+  // Evidence self-check (--sabotage-permission-face): answer the session list
+  // with a 403 so SessionListError renders. The denied-view assertion must then
+  // FAIL, proving it can distinguish the permission face from the frozen lock.
+  sabotagePermissionFace: arg("sabotage-permission-face", "") === "1",
+  sabotageArmed: false,
   actor: "安全管理员",
   reason: "移交安全评审，暂停写入",
   deniedUnfreeze: false,
   requests: [],
 };
 const sseClients = new Set();
+// One wire frame, written to every open stream. Frame shape matches
+// `http.ts` `pump`: `id` is the seq, `event` is the kind, `data` is the JSON.
+const emitSse = (kind, payload, seq) => {
+  for (const client of sseClients) {
+    client.write(`id: ${seq}\nevent: ${kind}\ndata: ${JSON.stringify(payload)}\n\n`);
+  }
+};
 const transcript = [
   {
     seq: 1,
@@ -147,6 +159,18 @@ const api = (request, response, path, method) => {
     });
   }
   if (method === "GET" && path === "/v1/sessions") {
+    if (state.sabotagePermissionFace && state.sabotageArmed) {
+      // Evidence self-check: once armed (the session is already open), every
+      // list read is a 403. The sidebar (SessionListError, session-list.tsx:403)
+      // then renders the permission face while the conversation stays open with
+      // its lock — both faces on the page the `denied` check inspects. The
+      // check must FAIL there, which is what proves it distinguishes the two
+      // faces instead of passing on a string nothing renders.
+      return json(response, 403, {
+        error: "session.read is not held", code: "missing_grant",
+        reason: "missing_grant", requiredKey: "session.read",
+      });
+    }
     return json(response, 200, {
       sessions: [
         {
@@ -310,7 +334,34 @@ const capture = async (width, height, rawTag, scheme = "dark") => {
   const page = await context.newPage();
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(String(error)));
+  // Each capture starts from a readable list: sabotage is armed only after
+  // this capture's session is open, so the previous viewport's arm cannot
+  // leak into this one.
+  state.sabotageArmed = false;
   await openSession(page);
+  if (state.sabotagePermissionFace) {
+    // Self-check, run on the REAL page: the conversation is already open with
+    // its lock, and a live `session.frozen` frame makes the store re-read the
+    // list, which now answers 403. The sidebar therefore renders the
+    // permission face (SessionListError, session-list.tsx:403) while the lock
+    // is still on the conversation — both faces on one screen. The `denied`
+    // check below must FAIL here; that is what proves it is measuring the page
+    // and not passing on a string nothing renders.
+    state.sabotageArmed = true;
+    emitSse("session.frozen", { at: new Date().toISOString(), actorAccountId: ACCOUNT, reason: "sabotage" }, 99);
+    await page.getByTestId("session-list-error").first().waitFor({ timeout: 20000 }).catch(() => {});
+    checks.push({
+      label: LABEL,
+      view: "denied",
+      viewport: `${width}x${height}`,
+      hasPermissionFace: (await page.getByTestId("session-list-error").count()) > 0,
+      hasLock: (await page.getByTestId("session-frozen-banner").count()) > 0,
+      hasReadOnlyBadge: (await page.getByTestId("conversation-readonly").count()) > 0,
+      sabotage: true,
+    });
+    await context.close();
+    return;
+  }
   const shot = join(SHOTS, `${LABEL}-${tag}-${width}.png`);
   const bodyText = async () => page.evaluate(() => document.body.innerText.slice(0, 3000));
   const checksBefore = checks.length;
@@ -381,7 +432,12 @@ const capture = async (width, height, rawTag, scheme = "dark") => {
     label: LABEL,
     view: "denied",
     viewport: `${width}x${height}`,
-    hasPermissionFace: (await page.getByText("无权限读取会话", { exact: false }).count()) > 0,
+    // The permission face is `SessionListError` (session-list.tsx:403,
+    // testID `session-list-error`) — the surface that actually renders the
+    // store's 403 wording. It is asserted by testID, not by a string: an earlier
+    // version checked `无权限读取会话`, which only session-list.tsx prints
+    // (SessionListError), so the check could never fail in the conversation.
+    hasPermissionFace: (await page.getByTestId("session-list-error").count()) > 0,
     hasLock: (await page.getByTestId("session-frozen-banner").count()) > 0,
     hasReadOnlyBadge: (await page.getByTestId("conversation-readonly").count()) > 0,
     body: (await bodyText()).slice(0, 600),
@@ -442,10 +498,14 @@ try {
   await browser.close();
   for (const client of sseClients) client.end();
   server.close();
-  writeFileSync(
-    join(OUT, `evidence-${LABEL}.json`),
-    JSON.stringify({ label: LABEL, dist: DIST, base: BASE, transcriptKinds: transcript.map((event) => event.kind), requests: state.requests, checks }, null, 2),
-  );
+  // Sabotage mode is a self-check of the assertion, not evidence: it must
+  // never overwrite the real report or screenshots.
+  if (!state.sabotagePermissionFace) {
+    writeFileSync(
+      join(OUT, `evidence-${LABEL}.json`),
+      JSON.stringify({ label: LABEL, dist: DIST, base: BASE, transcriptKinds: transcript.map((event) => event.kind), requests: state.requests, checks }, null, 2),
+    );
+  }
 }
 const failed = checks.some((check) => {
   if (check.view === "frozen") return !(check.composerGone && check.banner && check.scrolled);
@@ -467,4 +527,11 @@ const failed = checks.some((check) => {
   return false;
 });
 console.log(JSON.stringify({ label: LABEL, checks }, null, 2));
+// Sabotage mode: the permission face is forced onto the list, so the denied
+// check is EXPECTED to fail. Exit 0 means "it failed exactly as it must".
+if (state.sabotagePermissionFace) {
+  const permissionFaceRendered = checks.some((check) => check.view === "denied" && check.hasPermissionFace);
+  console.log(JSON.stringify({ sabotage: true, permissionFaceRendered, checkFailed: failed }));
+  process.exit(permissionFaceRendered && failed ? 0 : 1);
+}
 process.exit(LABEL === "after" && failed ? 1 : 0);
