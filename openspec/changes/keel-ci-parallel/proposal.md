@@ -1,0 +1,78 @@
+# Proposal: keel-ci-parallel
+
+> Issue: jixoai/keel#212 (P1, `track:infra`). Slice 2 and 3 of #212: split the
+> one long Go job into a fast gate lane and a race lane, and cut the web/TUI
+> gate's wall time by widening the measured shards from two to three, without
+> weakening any check. Slices 1 (`keel-ci-dedup`) is already on `main`.
+
+## Why
+
+Issue #212 is "CI takes too long". The measured baseline for the two most
+recent full runs is:
+
+| job | run 48974028108 (PR) | run 48976643418 (push to main) |
+|---|---:|---:|
+| `test` | 25m45s, of which `go test -race` 21m24s | `go test -race` 21m29s |
+| `web-tests (a)` | 18m54s, suite 17m25s | 23m52.8s, suite 20m22.0s |
+| `web-tests (b)` | 20m14s, suite 18m34s | 22m39.7s, suite 19m15.0s |
+| `test-windows` | 11m57s | 10m24s (go test 10m24s) |
+| `citations`, `image` | <2m | <2m |
+
+The critical path is therefore two ~23-minute web shards and one ~21-minute
+race step, not the Windows machine. Two structural wastes:
+
+1. The single `test` job serializes 20 sub-minute static gates behind
+   `go test -race`. A lint failure waits ~21 minutes for the race verdict; a
+   race failure waits behind every lint step. Nothing about either half needs
+   the other's result.
+2. Every `web-tests` shard pays ~13-14 minutes of the *same* NSH `nsh-extra`
+   Rust build plus the TUI development host before its first test, even with a
+   warm `actions/cache` restore. With two shards, the parallelizable test work
+   is ~10 minutes each, so the shard count, not the machine, is the lever: a
+   third shard cuts that to ~6.3 minutes.
+
+## What Changes
+
+- `.github/workflows/ci.yml`: split `test` into `gates` (all Node/NSH lints,
+  gofmt, vet, hotrestart platform builds, `go test -tags pgtest`, `go build`,
+  size/RSS fixtures, plugin catalog) and `race` (`go test -race -p 1 -timeout
+  30m ./...`). `image` requires both. Same commands, one job each; no
+  `continue-on-error`, no filtering, no retry.
+- `.github/workflows/ci.yml`: `web-tests` matrix grows to `[a, b, c]`, and a
+  self-hosted runner reuses `~/.cargo/targets` and `~/.nsh/{nshms,builds}` in
+  place instead of restoring an archive (`if: runner.environment ==
+  'self-hosted'`); hosted runners keep `actions/cache@v4`.
+- `scripts/web-tests-shards.json` + `scripts/web-tests-shards.mjs` +
+  `scripts/web-tests-shards.test.mjs`: three disjoint, exhaustive shards
+  balanced from the per-file runtimes of run 48976643418 by greedy
+  longest-processing-time with a 1s-per-file margin; `SHARD_NAMES`, the manifest
+  and the `ci.yml` matrix must agree or `--check` fails.
+- `openspec/specs/ci/spec.md` (via this delta): the `test` job becomes the
+  `gates` + `race` pair, and the observed fixed per-shard cost becomes a
+  recorded constraint on the shard count.
+- `docs/WEBUI.md`: records the three-shard decision, the fixed-cost arithmetic
+  and the expected ~21 minute wall time, replacing the two-shard paragraph.
+- `docs/PLUGIN-CATALOG.md`: names the `gates` job (the catalog check moved with
+  the split).
+
+## Capabilities
+
+### New Capabilities
+
+(none)
+
+### Modified Capabilities
+
+- `ci`: requirement "Web/TUI gate runs beside the Go gates" now names `gates`
+  and `race`; requirement "Runtime budget and deterministic sharding" records
+  the fixed per-shard build cost and the three-shard decision.
+
+## Impact
+
+- CI wall clock: the best PR run was 27.2m end to end; expected next run is
+  ~21m (race) with the web gate ~21m, and the two start in parallel.
+- Runner minutes: +2 extra `web-tests` jobs (~13 min build each, ~6 min tests
+  each) against two jobs of ~23 and ~20 minutes. Costs rise on hosted runners
+  while the critical path falls; on a self-hosted pool the build cache is
+  reused in place and only the test work repeats.
+- No product code, no test file content, no release behavior changes.

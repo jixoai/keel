@@ -96,7 +96,7 @@ node scripts/plugin-catalog.mjs --check   # CI 模式：schema/enum/引用/映�
 node scripts/plugin-catalog.mjs --write   # 改完 catalog 后重新生成 COVERAGE §H
 ```
 
-CI 的 `test` job 在 `go build` 后执行 `--check`；本地改动 catalog 后忘记 `--write` 会直接失败。
+CI 的 `gates` job（#212 从 `test` 拆出）在 `go build` 后执行 `--check`；本地改动 catalog 后忘记 `--write` 会直接失败。
 `keel.plugin-market` 的 `search`/`info` 工具与 catalog 同源：加条目只改 catalog（+§H 生成），
 不改 sidecar 代码。
 

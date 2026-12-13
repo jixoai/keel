@@ -134,18 +134,19 @@ KEEL_AGENT_URL=http://127.0.0.1:13750 nsh test --target macos src/screens/native
   重试面，不回退密码登录、不无限重试，服务恢复后重试可进入。它们是 TUI 用例，用 test
   seam 显式播放 native 启动，不依赖 macOS 宿主。
 
-**CI 的 web/TUI 门禁（issue #199 已接线）**：`.github/workflows/ci.yml` 的 `web-tests`
-在**每个 PR 与 main push** 上跑全量 web/TUI 套件，两个并行分片 job（`web-tests (a)`、
-`web-tests (b)`）。它们跑在 `ubuntu-latest`、`timeout-minutes: 40`，NSH 由
-`native-shell/setup-nsh@v1` 固定在 `v0.9.0`，并断言 action 的 resolved `version` 恰为
-`0.9.0`。两个 job 与 Go 的 `test` / `test-windows` 并行，不是它们的 `needs`；没有
-quarantine/allowed-failure 清单、没有重试、没有 `continue-on-error`，任何用例失败即红。
+**CI 的 web/TUI 门禁（issue #199 已接线；#212 扩为三片）**：`.github/workflows/ci.yml` 的
+`web-tests` 在**每个 PR 与 main push** 上跑全量 web/TUI 套件，三个并行分片 job
+（`web-tests (a)`、`web-tests (b)`、`web-tests (c)`）。它们跑在 `ubuntu-latest`、
+`timeout-minutes: 40`，NSH 由 `native-shell/setup-nsh@v1` 固定在 `v0.9.0`，并断言 action
+的 resolved `version` 恰为 `0.9.0`。三个 job 与 Go 的 `gates` / `race` / `test-windows`
+并行，不是它们的 `needs`；没有 quarantine/allowed-failure 清单、没有重试、没有
+`continue-on-error`，任何用例失败即红。
 
 分片是实测后的决定，不是预设：单 job 首次 PR run（`e8d7afef`，run `48948528550`）耗时
 **33m27s**（suite step 33m09s；runner totals 29m35s），超过 25 分钟预算。`nsh test` 一次只接受一个 PATH，且
 目录 PATH 必须是 app 根（否则报 `no App.tsx in <dir>`），而 `web/kit` 本身是一个独立 app
 根（逐文件调用会为它单独安装 TUI 组件）。所以每个分片不逐文件调用：它按签入的
-`scripts/web-tests-shards.json` 清单把**另一片**的测试文件移到 `web/` 外，再跑与原门禁
+`scripts/web-tests-shards.json` 清单把**其他片**的测试文件移到 `web/` 外，再跑与原门禁
 完全相同的无 PATH `nsh test --target tui`，在 `finally` 里恢复（正常失败、SIGINT/SIGTERM；
 SIGKILL 会把文件留在 `.shard-hold-*`，按 evidence/README 恢复）。suite 的发现顺序与
 app 根都不变，每个文件只在本片出现一次。
@@ -155,12 +156,23 @@ node scripts/web-tests-shards.test.mjs      # 清单校验器的失败关闭 fix
 node scripts/web-tests-shards.mjs --check   # 清单并集 == git ls-files
 node scripts/web-tests-shards.mjs run a     # 分片 a（本机等价于 CI 的一个 job）
 node scripts/web-tests-shards.mjs run b
+node scripts/web-tests-shards.mjs run c
 ```
 
-`--check` 在两个 job 里都先跑：新测试文件没进清单、同一文件进了两个分片、或清单里是
-已删除/改名的路径，都会在跑任何用例前失败（不静默丢文件）。两个 job 都带 NSH 的 Cargo
+`--check` 在每个 job 里都先跑：新测试文件没进清单、同一文件进了两个分片、或清单里是
+已删除/改名的路径，都会在跑任何用例前失败（不静默丢文件）。三个 job 都带 NSH 的 Cargo
 构建缓存（`~/.cargo/{registry,git,targets}` + `~/.nsh/{nshms,builds}`，key 跟 NSH
-版本与 `web/nsh.lock`），冷构建的 ~14 分钟只付一次。
+版本与 `web/nsh.lock`）；自托管 runner 命中时改为原地复用这些持久目录（`if:
+runner.environment == 'self-hosted'`），不再解压/上传缓存归档。
+
+**每片有一笔固定成本，分片数不能无限加**：缓存命中后，每个 job 仍要先建 NSH 的 Rust
+`nsh-extra` 模块与 TUI 宿主，实测 run `48976643418` 的 `web-tests (a)` 为 20m22.0s suite /
+23m52.8s 墙钟，`web-tests (b)` 为 19m15.0s / 22m39.7s——两片相同的构建各约 **14 分钟**
+（23m52.8s 墙钟减去 9m28s 的逐文件测试执行；suite 行里的 20m22.0s 是 runner 的 totals，
+不是墙钟）。两片时并行测试工作约 10 分钟，三片把它降到约 6.3 分钟，墙钟因此只降到
+**约 21 分钟**（14m 固定 + 6.3m 测试 + 约 0.7m 交接），而不是线性减半。四片只再省
+~2.4 分钟，所以要再降必须先消除这笔固定构建（例如复用同一 job 的构建产物），而不是
+继续切分。
 
 全量基线与计数：`9b80c9ec`（#217 之后）是 **986 tests / 984 passed / 0 failed / 2
 native-only skips**；#218 归零时是 962/960/0/2，差的 24 条是 #217 的看板 locale 用例。
@@ -170,6 +182,14 @@ skipped 展示，属于可见的跳过，不是伪造的通过。TUI 绿色仍�
 
 运行时预算：**每个 shard job 目标 ≤25 分钟**。首次分片 PR run（`6db1d01c`，run
 `48954626640`）实测 `web-tests (a)` 18m50s、`web-tests (b)` 23m37s（冷构建缓存），
-两片合计 986/984/0/2；实测 run、分片并集证明（129 个文件，`a=64` / `b=65`，无重复）、
-本地 dry run totals 与 red/revert 记录都在 `openspec/changes/keel-ci-web-tests/evidence/`；
-超过预算时不得靠减少文件或加过滤来“变绿”。
+两片合计 986/984/0/2；实测 run、分片并集证明、本地 dry run totals 与 red/revert 记录都在
+`openspec/changes/keel-ci-web-tests/evidence/`；超过预算时不得靠减少文件或加过滤来“变绿”。
+
+`#212` 的切分依据是 run `48976643418`（两片、缓存命中）的**每文件**耗时：按
+longest-processing-time 贪心 + 每文件 1s 余量重排成三片，`a=42` / `b=44` / `c=43` 个文件，
+各片测试工作量约 6.3 分钟（`scripts/web-tests-shards.json` 的 `basis` 记录了数据来源）。
+预期墙钟约 **21 分钟**（14 分钟固定构建 + 6.3 分钟并行测试，串行相加，不重叠），相对两片
+实测的 22m40s/23m53s 只省 2-3 分钟。**固定构建是收益上限**：分片再多也压不到 14 分钟以下，
+所以真正的下一步是让各片共享一次构建（同一 job 里跑完所有分片的测试，或把构建产物做成
+artifact 交给测试 job），而不是继续加片。下一次 PR run 的 `web-tests (c)` 时长是该估算的
+实测复核。
