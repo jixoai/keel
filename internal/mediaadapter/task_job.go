@@ -99,8 +99,12 @@ type TaskJobClient struct {
 	tasksPath    string
 	jobTimeout   time.Duration
 	pollInterval time.Duration
-	// now is the clock the expires_at check uses; tests override it.
-	now func() time.Time
+	// now is the clock the expires_at check and the poll deadline gate use;
+	// sleep is the poll-cadence wait. Both are same-package test seams (nil
+	// uses time.Now and sleepContext) so "the deadline was reached" is an
+	// explicit clock fact rather than a bet on wall-clock scheduling.
+	now   func() time.Time
+	sleep func(context.Context, time.Duration) error
 }
 
 // NewTaskJobClient validates and builds one task-job wire client.
@@ -138,6 +142,22 @@ func NewTaskJobClient(cfg TaskJobConfig) (*TaskJobClient, error) {
 		pollInterval: pollInterval,
 		now:          time.Now,
 	}, nil
+}
+
+// nowTime reads the clock seam (same pattern as the video job journal).
+func (c *TaskJobClient) nowTime() time.Time {
+	if c.now != nil {
+		return c.now()
+	}
+	return time.Now()
+}
+
+// sleepPoll waits one poll interval through the sleep seam.
+func (c *TaskJobClient) sleepPoll(ctx context.Context, delay time.Duration) error {
+	if c.sleep != nil {
+		return c.sleep(ctx, delay)
+	}
+	return sleepContext(ctx, delay)
 }
 
 // reserveWaitBudget is the minimum time a concurrent replay must be allowed
@@ -244,7 +264,17 @@ func (c *TaskJobClient) PollTask(ctx context.Context, family, taskID string) (Ta
 		return TaskJobResult{}, configError(family, "poll", "the task id is required to poll a task")
 	}
 	for {
-		if err := sleepContext(ctx, c.pollInterval); err != nil {
+		if err := ctx.Err(); err != nil {
+			return TaskJobResult{}, c.contextFailure(ctx, err, family, "poll", taskID)
+		}
+		// The context deadline bounds in-flight requests; this explicit clock
+		// comparison makes "the deadline was reached" a fact the poll loop acts
+		// on, so tests can advance c.now instead of betting on a wall-clock
+		// budget (#280).
+		if deadline, ok := ctx.Deadline(); ok && !c.nowTime().Before(deadline) {
+			return TaskJobResult{}, c.contextFailure(ctx, context.DeadlineExceeded, family, "poll", taskID)
+		}
+		if err := c.sleepPoll(ctx, c.pollInterval); err != nil {
 			return TaskJobResult{}, c.contextFailure(ctx, err, family, "poll", taskID)
 		}
 		raw, status, err := c.wire.getJSON(ctx, family, "poll", c.taskPath(taskID))
@@ -309,7 +339,7 @@ func (c *TaskJobClient) evaluate(doc taskJobStatusDoc, family, taskID string) (T
 		if err != nil {
 			return TaskJobResult{}, true, taskJobStatusError(family, taskID, err.Error(), c.wire.apiKey)
 		}
-		if expiresAt > 0 && c.now().Unix() >= expiresAt {
+		if expiresAt > 0 && c.nowTime().Unix() >= expiresAt {
 			return TaskJobResult{}, true, taskJobStatusError(family, taskID, fmt.Sprintf(
 				"the result URL expired at %d (unix seconds); refusing to download it", expiresAt), c.wire.apiKey)
 		}
