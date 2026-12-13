@@ -19,6 +19,7 @@ import {
   injectHtml,
   injectWebVersion,
   readNshManifestBuild,
+  readProductVersion,
   resolveWebRoot,
 } from "./inject-web-version.mjs";
 
@@ -243,15 +244,21 @@ test("verify CLI: a reused payload from another tag is refused", () => {
   // report a version that disagrees with the release name.
   const dir = mkdtempSync(path.join(tmpdir(), "keel-inject-verify-"));
   const info = path.join(dir, "keel-build-info.js");
+  // The payload must carry the version this checkout declares; hardcoding it
+  // here would fail the moment the product version is bumped for a release.
+  const repoVersion = readProductVersion(path.resolve(path.dirname(SCRIPT), ".."));
   writeFileSync(info, 'globalThis.__KEEL_VERSION__="9.9.9";\n');
   const wrong = runCli(["--verify", dir]);
   assert.equal(wrong.status, 1);
   assert.match(wrong.stderr, /refusing to publish a reused artifact from another tag/);
 
-  writeFileSync(info, 'globalThis.__KEEL_VERSION__="0.17.0";\n');
+  writeFileSync(info, `globalThis.__KEEL_VERSION__="${repoVersion}";\n`);
   const right = runCli(["--verify", dir]);
   assert.equal(right.status, 0);
-  assert.match(right.stdout, /payload version 0\.17\.0 matches/);
+  assert.ok(
+    right.stdout.includes(`payload version ${repoVersion} matches`),
+    `verify stdout should name the payload version ${repoVersion}: ${right.stdout}`,
+  );
   rmSync(dir, { recursive: true, force: true });
 });
 
