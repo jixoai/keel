@@ -1,11 +1,16 @@
 // Device HTTP surface (change keel-work-ia slice C; issue #195 Q1).
 //
-// Three routes: list, add and probe. The add route is where the default-on probe
-// lives: it runs the reachability check before writing the row, and the request
-// body may opt out. The opt-out is `skipProbe` on the wire and `--no-probe` on
-// the CLI; a skipped probe is recorded as `probed:false` plus
-// `status:"unverified"`, so a scripted caller can tell an unverified device from
-// one that was checked and passed.
+// Four routes: list, add, probe and remove. The add route is where the
+// default-on probe lives: it runs the reachability check before writing the
+// row, and the request body may opt out. The opt-out is `skipProbe` on the wire
+// and `--no-probe` on the CLI; a skipped probe is recorded as `probed:false`
+// plus `status:"unverified"`, so a scripted caller can tell an unverified
+// device from one that was checked and passed.
+//
+// Removal is deliberately thin: the store refuses while a child sandbox or a
+// session reference remains (ErrDeviceHasSandboxes) and cascades the root
+// sandbox otherwise. There is no force flag: a dependency is a fact to show,
+// not an obstacle to override.
 //
 // The probe seam is `device.Prober`. Production passes device.SSHProber; a test
 // passes a recording fake, which is how the suite proves the default path
@@ -34,6 +39,10 @@ type DeviceStore interface {
 	CreateDevice(ctx context.Context, record store.DeviceRecord) (store.DeviceRecord, error)
 	GetDevice(ctx context.Context, tenantID uuid.UUID, deviceID string) (store.DeviceRecord, error)
 	SetDeviceProbe(ctx context.Context, tenantID uuid.UUID, deviceID, status string) error
+	// DeleteDevice cascades the root sandbox and its associations, and refuses
+	// while a child sandbox or a session reference remains. The store owns that
+	// guard; the handler only translates the answer.
+	DeleteDevice(ctx context.Context, tenantID uuid.UUID, deviceID string) error
 }
 
 // deviceView is one row of GET /v1/devices and the answer to POST /v1/devices.
@@ -76,6 +85,7 @@ func (s *Server) deviceRoutes() {
 	s.mux.HandleFunc("GET /v1/devices", s.listDevices)
 	s.mux.HandleFunc("POST /v1/devices", s.addDevice)
 	s.mux.HandleFunc("POST /v1/devices/{id}/probe", s.probeDevice)
+	s.mux.HandleFunc("DELETE /v1/devices/{id}", s.removeDevice)
 }
 
 func (s *Server) listDevices(w http.ResponseWriter, r *http.Request) {
@@ -231,6 +241,30 @@ func (s *Server) probeDevice(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"device": deviceViewOf(updated)})
 }
 
+// removeDevice deletes a device and its root sandbox. The store is the only
+// guard: a child sandbox or a session reference refuses the removal with
+// device_has_sandboxes, and that message names the dependency that blocked it.
+func (s *Server) removeDevice(w http.ResponseWriter, r *http.Request) {
+	_, tenantID, ok := s.requireKey(w, r, access.KeyDeviceManage)
+	if !ok {
+		return
+	}
+	if s.cfg.Devices == nil {
+		notWired(w, "device storage is not wired in this deployment")
+		return
+	}
+	deviceID := strings.TrimSpace(r.PathValue("id"))
+	if deviceID == "" {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request", "device id is required")
+		return
+	}
+	if err := s.cfg.Devices.DeleteDevice(r.Context(), tenantID, deviceID); err != nil {
+		writeDeviceError(w, http.StatusConflict, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"deviceId": deviceID, "removed": true})
+}
+
 // writeDeviceError maps the device package's typed codes and the store's
 // sentinels onto status + stable code.
 func writeDeviceError(w http.ResponseWriter, status int, err error) {
@@ -251,6 +285,11 @@ func writeDeviceError(w http.ResponseWriter, status int, err error) {
 		writeIdentityError(w, http.StatusConflict, "device_id_exists", "a device with this id already exists; choose a different name")
 	case errors.Is(err, store.ErrDeviceNotFound):
 		writeIdentityError(w, http.StatusNotFound, "device_not_found", "device not found")
+	case errors.Is(err, store.ErrDeviceHasSandboxes):
+		// The removal guard: the message the store builds names the child count
+		// and the device, or the session count using it. Surface it verbatim so
+		// an operator knows what to remove first.
+		writeIdentityError(w, http.StatusConflict, "device_has_sandboxes", err.Error())
 	case errors.Is(err, store.ErrInvalid):
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
 	default:
