@@ -34,6 +34,13 @@ func Schema() []byte {
 // modelkind.Schema(). It is the client-side half of the contract: an editor can
 // refuse a document before sending it, with the same rules the server applies.
 //
+// The number bounds run first for the same reason they run in LoadDocument:
+// the JSON Schema validator expands numbers with big.Rat when it evaluates
+// const/minimum/maximum, so an exponent literal like 1e999999 allocated ~7MB
+// here too and produced a megabyte-scale error text (issue #169). Refusing the
+// literal up front keeps both halves of the contract on one bound and the
+// error short.
+//
 // An invalid embedded schema is a build/programming error and panics; a
 // document that fails validation returns that error unchanged.
 func ValidateSchemaDocument(raw []byte) error {
@@ -41,6 +48,9 @@ func ValidateSchemaDocument(raw []byte) error {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	if err := dec.Decode(&document); err != nil {
+		return fmt.Errorf("model document: %w", err)
+	}
+	if err := refuseUnboundedNumbers(document, false); err != nil {
 		return fmt.Errorf("model document: %w", err)
 	}
 	return compiledSchema().Validate(document)
