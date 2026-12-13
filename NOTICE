@@ -27,7 +27,7 @@ Copyright 2026 Jason Lee, licensed under the MIT License. The license text is
 in third_party/noop-LICENSE; the adapted file
 (web/src/screens/chat-markdown.ts) carries the upstream attribution.
 
-This product includes github.com/liustack/sqlite v0.6.1
+This product includes github.com/liustack/sqlite v0.8.0
 (https://github.com/liustack/sqlite), a pure-Go SQLite driver, licensed under the MIT
 License — Copyright (c) 2026 The liustack/sqlite Authors. The license text is in
 third_party/liustack-sqlite-LICENSE. The embedded SQLite engine is public domain; the
