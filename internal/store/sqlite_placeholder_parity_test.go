@@ -4,7 +4,7 @@ package store
 //
 // Shipped SQLite SQL spells numbered placeholders `?N`. This test keeps the old
 // `$N` form as the control and runs both through database/sql with
-// github.com/liustack/sqlite v0.6.1, the driver every build now links.
+// github.com/liustack/sqlite v0.8.0, the driver every build now links.
 //
 // The two spellings are not the same parameter under core SQLite, and that is
 // the property this test pins:

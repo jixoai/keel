@@ -311,10 +311,14 @@ every later Query/QueryRow/Exec/Begin/Ping returns a typed error satisfying both
 
 ### Engine
 
-SQLite runs on `github.com/liustack/sqlite v0.6.1` (pure Go, no cgo). Rows, WAL
+SQLite runs on `github.com/liustack/sqlite v0.8.0` (pure Go, no cgo). Rows, WAL
 behavior and error taxonomy were verified against the previous driver by
 `internal/store/sqlite_placeholder_parity_test.go` and the adapter suites before
-the cutover.
+the cutover. The v0.6.1 → v0.8.0 upgrade kept the root package API
+byte-identical and the embedded engine at SQLite 3.54.1, so it required no
+schema or DB-format migration (tenant v24 / control v4); a v24 file written by
+v0.6.1 reopens on v0.8.0 with `CheckReady`, readable old rows, writable new
+rows and `PRAGMA integrity_check = ok`.
 
 Replacing the engine again requires an explicit evaluation of: exported authorizer
 support (the archived `sqlite-tenant-guard` MUSTs), DSN compatibility, error-code
