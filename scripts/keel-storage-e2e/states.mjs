@@ -55,7 +55,10 @@ try {
     cwd: WEB,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, PATH: `${process.env.HOME}/.cargo/bin:${process.env.HOME}/.nsh/bin:${process.env.PATH}` },
+    // `.nsh/bin` is deliberately absent (#222 P2): the release setup action
+    // installs nsh into that directory, so prepending it here could resolve a
+    // different `nsh` than the one run.sh pinned out of the caller's PATH.
+    env: { ...process.env, PATH: `${process.env.HOME}/.cargo/bin:${process.env.PATH}` },
     timeout: 8 * 60_000,
     maxBuffer: 64 * 1024 * 1024,
   });
