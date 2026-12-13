@@ -31,7 +31,7 @@
 - [x] 3.2 `native-windows` job on `WIN_POOL` with fixed
       `~/.cache/keel/nsh-target-windows`, hosted `actions/cache` keyed on the
       NSH version, Rust toolchain, arch and `web/nsh.lock`.
-- [x] 3.3 `scripts/native-client-zip` packs/verifies the archive in pure Go and
+- [x] 3.3 `scripts/native-client-package` packs/verifies the archive in pure Go and
       `scripts/package-native-windows.sh` calls it; tests cover the PE
       machine/format, the capability grants, the version gate, the flat
       archive shape and the refusal cases.
@@ -56,7 +56,7 @@
 - [x] 5.1 Ruby YAML parse: `ci.yml` jobs `test, web-tests, test-windows, image,
       citations, chaos-nightly`; `release.yml` jobs `native-macos,
       native-windows, web-client, version-gate, go-build, release`.
-- [x] 5.2 `go test ./scripts/native-client-zip/`, `go vet`, `go build ./...`
+- [x] 5.2 `go test ./scripts/native-client-package/`, `go vet`, `go build ./...`
       green.
 - [x] 5.3 Local end-to-end run of the leg script for linux/amd64,
       windows/amd64 and darwin/arm64 against a synthetic web payload and the
@@ -86,7 +86,7 @@
   ~2m setup/upload); the 15.7m Windows cross-build is measured to leave.
 - `native-windows` after: ~17m expected on a hosted Windows runner (18.4m
   measured for the same cross-build on macOS, minus the cross-compile overhead
-  a native host avoids, plus the native-client-zip step). On a self-hosted
+  a native host avoids, plus the native-client-package step). On a self-hosted
   Windows pool with a warm `~/.cache/keel/nsh-target-windows`, only the
   incremental relink remains (estimate; no pool exists to measure).
 - Go targets: 2.87m serial measured → one parallel step bounded by the slowest

@@ -50,4 +50,4 @@ Windows runner for every self-hosted pool: no `shell: bash` gate, and no
 - **WHEN** the Windows job runs on a pool whose `bash` resolves to the WSL stub
   or whose PowerShell policy refuses scripts
 - **THEN** `gofmt` still runs through `pwsh`, and the native client archive is
-  packed and verified by `scripts/native-client-zip` (pure Go)
+  packed and verified by `scripts/native-client-package` (pure Go)

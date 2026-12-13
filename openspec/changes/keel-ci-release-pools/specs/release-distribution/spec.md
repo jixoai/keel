@@ -67,4 +67,4 @@ capability and `KEEL_DESKTOP_EXIT_TOKEN`, plus the tagged version in
 
 - **WHEN** the packaged Windows client reports a version different from the
   release tag
-- **THEN** `native-windows` fails at `native-client-zip verify <zip> <version>`
+- **THEN** `native-windows` fails at `native-client-package verify <zip> <version>`
