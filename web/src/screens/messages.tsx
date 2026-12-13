@@ -66,7 +66,6 @@ import {
   workshop,
   touchTarget,
 } from "../ui/kit";
-import { KeelMark } from "../ui/keel-brand";
 import { McpAppSlot } from "../surfaces/mcp-app";
 import { currentPluginTarget } from "../plugins/forms";
 import { PluginMessagePartSlot, PluginToolRendererEntry, PluginToolRendererSlot, hasPluginToolRenderer } from "../plugins/slots";
@@ -584,14 +583,18 @@ function ToolFamilyGroup(props: {
  * each family (or lone call) as a row inside. The group starts collapsed: the
  * answer is the conversation's subject and the tool work is its evidence, so the
  * reader opens evidence when they want it (DESIGN-LANGUAGE-V2's reading column).
- * `conversation.tui.test.tsx` pins that default ("工具工作默认收束"). A tool that
- * carries a ready plugin renderer still opens by default inside the group —
- * `hasPluginToolRenderer` on the row — so #259's AI surface is never two clicks
- * away once the group is open. */
+ * `conversation.tui.test.tsx` pins that default ("工具工作默认收束"). A group
+ * holding a tool with a ready plugin renderer opens by default instead — the
+ * fallback consults `hasPluginToolRenderer` on the segment's calls — so #259's
+ * AI surface is visible without a press, and never two clicks away. The trigger
+ * takes the same fallback, so one press still collapses it. */
 function ToolGroup(props: { segment: WorkSegment; running: boolean; waiting?: boolean }) {
   const key = props.segment.segmentId;
   const calls = () => props.segment.toolCalls;
-  const open = () => isOpen(expandedTools(), key, false);
+  /** The group's initial-open fallback: a ready plugin renderer inside it claims
+   * the reader's attention; ordinary groups keep the collapsed default. */
+  const pluginRendered = () => calls().some((call) => hasPluginToolRenderer(call.name));
+  const open = () => isOpen(expandedTools(), key, pluginRendered());
   const failed = () => calls().filter((call) => toolTone(call) === "failed").length;
   return (
     <View testID={`activity-group-${key}`} style={{ gap: space.none }}>
@@ -630,7 +633,7 @@ function ToolGroup(props: { segment: WorkSegment; running: boolean; waiting?: bo
           icon="tool"
           label={summarizeCalls(calls(), props.running)}
           expanded={open()}
-          onPress={() => toggle(expandedTools, key, false)}
+          onPress={() => toggle(expandedTools, key, pluginRendered())}
           accessibilityLabel="工具调用组"
           focusStyle={focusRingInset()}
         >
@@ -1860,7 +1863,10 @@ export function EmptyConversation(props: { onSuggestion: (text: string) => void;
       testID="conversation-welcome"
       accessibilityLabel="Keel 工作台欢迎区"
       // v2 (DESIGN-LANGUAGE-V2 §3.4): a left-aligned editorial opening, no
-      // giant centered mark; the type scale carries the hierarchy.
+      // giant centered mark; the type scale carries the hierarchy. The mark
+      // stays in the shell's BrandMark (accessibilityLabel "Keel"), so the
+      // welcome intentionally no longer owns a second "Joined Keel 品牌标记"
+      // label; this is the clause's replacement, not an a11y loss.
       style={{ flex: 1, minHeight: 0, justifyContent: "center", alignItems: "flex-start",
         paddingHorizontal: space.xl, paddingVertical: space["2xl"], gap: space["3xl"] }}
     >

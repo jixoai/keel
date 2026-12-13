@@ -3327,6 +3327,72 @@ export class FixtureClient implements SettingsApi, BoardApi {
 
     this.add("demo-empty", "新会话", []);
 
+    // The plugin-renderer sample (change keel-open-intelligent-plugin / #241
+    // P3): one plugin-rendered tool inside an ordinary tool group, so the
+    // conversation can prove a ready tool renderer opens its enclosing group
+    // by default (#259) instead of hiding behind the group's collapse. Asked
+    // for with `?plugins=1` / `host.params.plugins`, so the default sample and
+    // every existing test's expectations stay unchanged.
+    if (this.pluginFixtures) {
+      this.add("demo-plugin-render", "插件渲染", [
+        { kind: "user.message", payload: { text: "把本周发布次数渲染成一张统计卡。", requestId: "seed-plugin-render-1", delivery: "queue", timestamp: base - 260_000 } },
+        {
+          kind: "assistant.message",
+          payload: {
+            role: "assistant",
+            content: [
+              { type: "thinking", thinking: "这个工具返回组件描述，交给插件渲染器画卡片。" },
+              {
+                type: "toolCall",
+                id: "call-oi-render",
+                name: "open_intelligent_render",
+                arguments: { component: "Stat" },
+              },
+            ],
+            inputSeqs: [1],
+            stopReason: "tool_use",
+            timestamp: base - 256_000,
+          },
+        },
+        {
+          kind: "tool.result",
+          payload: {
+            toolCallId: "call-oi-render",
+            toolName: "open_intelligent_render",
+            content: [{ type: "text", text: "发布次数 128，较上周 +12%" }],
+            details: {
+              component: "Stat",
+              props: {
+                label: "发布次数",
+                value: "128",
+                delta: "+12%",
+                detail: "较上周",
+                trend: "up",
+                icon: "activity",
+              },
+            },
+            isError: false,
+            durationMs: 260,
+            timestamp: base - 254_000,
+          },
+        },
+        {
+          kind: "assistant.message",
+          payload: {
+            role: "assistant",
+            content: [{ type: "text", text: "发布次数已渲染为统计卡。" }],
+            inputSeqs: [1],
+            stopReason: "end_turn",
+            timestamp: base - 252_000,
+          },
+        },
+        {
+          kind: "run.finished",
+          payload: { turns: 1, tokensIn: 980, tokensOut: 96, stopReason: "done", durationMs: 2200, provider: "s2api", model: "deepseek-v4.1-flash", timestamp: base - 251_000 },
+        },
+      ]);
+    }
+
     // The OAR sample (change keel-oar-renderer): one external session whose
     // turn carries three `oar.record` events and whose projection is a fake
     // runtime. Asked for with `?oar=1` / `host.params.oar`, so the default
