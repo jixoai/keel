@@ -8,6 +8,7 @@ import (
 	"io"
 	"math/big"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -489,7 +490,11 @@ func marshalCanonicalValue(value any, opaque bool) ([]byte, error) {
 			// document declared opaque, so the spelling is preserved.
 			return []byte(typed.String()), nil
 		}
-		if integer, ok := integralLiteral(typed); ok {
+		integer, integral, err := integralLiteral(typed)
+		if err != nil {
+			return nil, err
+		}
+		if integral {
 			return []byte(integer), nil
 		}
 		return []byte(typed.String()), nil
@@ -498,15 +503,151 @@ func marshalCanonicalValue(value any, opaque bool) ([]byte, error) {
 	}
 }
 
+// Numeric bounds for every number literal in a model document. They exist
+// because big.Rat.SetString expands an exponent literally: "1e999999" allocates
+// a ~3.3M-bit numerator (~34MB, issue #169), and the decimal expansion it
+// produces can then be embedded in an error message. Both the expansion and
+// the error text must be bounded before any big-number work starts.
+//
+// The limits are pinned to what this document can hold, not chosen "large
+// enough":
+//
+//   - maxNumberLiteralBytes 64: the widest spelling the contract needs is a
+//     full int64 with a fraction, e.g. "-9.223372036854775808e18" (23 bytes).
+//     64 bytes admits every integer and every float64 at full precision (a
+//     float64 carries at most 17 significant digits) with room for a sign,
+//     leading zeros and an uppercase exponent, and it caps the mantissa so the
+//     expansion below cannot be widened by a long literal.
+//   - maxNumberExponent 400: the numeric fields are Go ints (the schema caps
+//     them at 1e8) or float64s (durationsSeconds caps them at 600). A float64's
+//     finite range is about 5e-324..1.8e308, and a 64-byte mantissa can shift
+//     the effective decimal exponent by up to 63, so |exponent| <= 400 admits
+//     every value that can round to a finite float64 and every integer this
+//     document can hold. Anything beyond it cannot describe a document value,
+//     only an amplifier, so it is refused before big.Rat runs.
+//   - maxIntegralDigits 20: the expanded-side limit. 20 digits is already wider
+//     than int64, so a wider integer cannot be a legitimate document integer.
+//     The digit check runs on the expanded value (it must, to count digits),
+//     but the two caps above bound that expansion first: the widest admitted
+//     literal is 64 characters with exponent 400, which expands to at most 449
+//     digits (measured: a 64-byte mantissa at e400). So the integer is a few
+//     hundred bytes — never megabytes — even for an input that is refused a
+//     line later.
+//
+// A number outside these bounds is REFUSED with a short error, not passed
+// through with its raw spelling: passing "1e999999" through would hand a
+// multi-megabyte literal to the next consumer and merely move the amplifier
+// downstream. The opaque parameters subtree is exempt (see
+// refuseUnboundedNumbers) because its numbers are value content that never
+// reaches big.Rat.
+const (
+	maxNumberLiteralBytes = 64
+	maxNumberExponent     = 400
+	maxIntegralDigits     = 20
+)
+
 // integralLiteral reports whether a JSON number literal is mathematically an
 // integer and returns its canonical decimal spelling. big.Rat parses the
 // literal exactly, so 2.0 and 2e0 are integral while 2.5 and 1e-3 are not.
-func integralLiteral(number json.Number) (string, bool) {
-	rational, ok := new(big.Rat).SetString(number.String())
-	if !ok || !rational.IsInt() {
-		return "", false
+//
+// A literal outside the bounds above returns an error instead: the document is
+// refused. opaque (parameters) never reaches this function, so arbitrary
+// numbers in the opaque subtree still pass through unchanged.
+func integralLiteral(number json.Number) (literal string, integral bool, err error) {
+	raw := number.String()
+	if err := checkNumberLiteralBounds(raw); err != nil {
+		return "", false, err
 	}
-	return rational.Num().String(), true
+	rational, ok := new(big.Rat).SetString(raw)
+	if !ok || !rational.IsInt() {
+		return "", false, nil
+	}
+	integer := rational.Num().String()
+	if digits := len(strings.TrimPrefix(integer, "-")); digits > maxIntegralDigits {
+		return "", false, fmt.Errorf(
+			"number literal %s expands to %d digits, above the %d-digit limit for a model document integer",
+			truncateNumberLiteral(raw), digits, maxIntegralDigits)
+	}
+	return integer, true, nil
+}
+
+// checkNumberLiteralBounds refuses a literal before it reaches big.Rat: the
+// length bound caps the mantissa, the exponent bound caps the expansion. Both
+// are needed — the length bound alone still admits "1e999999" (7 bytes), and
+// the exponent bound alone still admits a 1MB mantissa.
+func checkNumberLiteralBounds(literal string) error {
+	if len(literal) > maxNumberLiteralBytes {
+		return fmt.Errorf(
+			"number literal %s exceeds the %d-byte limit for a model document number",
+			truncateNumberLiteral(literal), maxNumberLiteralBytes)
+	}
+	index := strings.LastIndexAny(literal, "eE")
+	if index < 0 {
+		return nil
+	}
+	// JSON numbers cannot contain e/E outside the exponent, so this is the
+	// exponent by construction.
+	exponent, parseErr := strconv.ParseInt(literal[index+1:], 10, 64)
+	if parseErr != nil {
+		// An exponent with more than 19 digits is certainly out of range; say
+		// so without echoing it.
+		return fmt.Errorf(
+			"number literal %s has an exponent outside the supported range (|exponent| <= %d)",
+			truncateNumberLiteral(literal), maxNumberExponent)
+	}
+	if exponent > maxNumberExponent || exponent < -maxNumberExponent {
+		return fmt.Errorf(
+			"number literal %s has exponent %d outside the supported range (|exponent| <= %d): a larger magnitude expands to an unbounded number",
+			truncateNumberLiteral(literal), exponent, maxNumberExponent)
+	}
+	return nil
+}
+
+// refuseUnboundedNumbers walks a decoded JSON value and applies
+// checkNumberLiteralBounds to every number outside the opaque parameters
+// subtree. ValidateSchemaDocument calls it because the JSON Schema validator
+// (santhosh-tekuri/jsonschema) also expands numbers with big.Rat when it
+// evaluates const/minimum/maximum: the same 213-byte input allocated ~7MB there
+// and produced a ~1MB error text, so bounding only the decoder would leave the
+// editor half of the contract amplified.
+//
+// parameters is skipped for the same reason marshalCanonicalValue skips it: its
+// numbers are opaque value content, the schema constrains only their property
+// names, and neither entry point converts them.
+func refuseUnboundedNumbers(value any, opaque bool) error {
+	switch typed := value.(type) {
+	case map[string]any:
+		for key, child := range typed {
+			if err := refuseUnboundedNumbers(child, opaque || key == "parameters"); err != nil {
+				return err
+			}
+		}
+	case []any:
+		for _, item := range typed {
+			if err := refuseUnboundedNumbers(item, opaque); err != nil {
+				return err
+			}
+		}
+	case json.Number:
+		if opaque {
+			return nil
+		}
+		return checkNumberLiteralBounds(typed.String())
+	}
+	return nil
+}
+
+// truncateNumberLiteral renders an offending literal for an error message
+// without reproducing it: the first 32 bytes plus an ellipsis and the original
+// byte count. The literal comes from the request, so the error text (which
+// reaches logs and HTTP responses) must be bounded independently of it — the
+// issue's 213-byte input otherwise produced a 1,000,118-byte message.
+func truncateNumberLiteral(literal string) string {
+	const head = 32
+	if len(literal) <= head {
+		return strconv.Quote(literal)
+	}
+	return strconv.Quote(literal[:head]) + "… (" + strconv.Itoa(len(literal)) + " bytes)"
 }
 
 // credentialParameterKeys are parameter names that would smuggle a credential
