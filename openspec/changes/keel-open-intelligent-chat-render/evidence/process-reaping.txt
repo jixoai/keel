@@ -1,0 +1,12 @@
+# Process reaping proof for the #241 P3 evidence run
+
+$ pgrep -fl '/tmp/keel-241-p3/keel serve'
+(no match — the serving process is gone)
+
+$ pgrep -fl 'playwright-core|Google Chrome for Testing'
+(no match — the evidence browser exited)
+
+$ pgrep -fl 'keel-synth-241'
+(no match — the one-off helper was deleted after its run)
+
+The run's only long-lived process was the keel serve above; it was stopped with SIGTERM and the log records 'keel serve stopped' (see serve.log).
