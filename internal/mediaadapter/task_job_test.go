@@ -1321,6 +1321,30 @@ func TestTaskJobVideoFailureIsTerminalAndKeepsTheTaskID(t *testing.T) {
 	}
 }
 
+// A completed task whose single result item carries an empty url array is the
+// other half of "completed without a result": the result list is non-empty, so
+// the len(items)==0 branch does not fire, and only the per-item URL check keeps
+// the call from handing back an empty URL. The keel-message-cards review of
+// #232 noted this guard had no direct test.
+func TestTaskJobCompletedWithEmptyURLArrayIsAnUpstreamFailure(t *testing.T) {
+	fixture := newTaskJobServer(t)
+	fixture.poll = func(w http.ResponseWriter, _ *http.Request, _ int) {
+		_, _ = io.WriteString(w, `{"code":200,"data":{"id":"task_fake_1","status":"completed","result":{"images":[{"url":[]}]}}}`)
+	}
+	provider := newTaskImageProvider(t, fixture.server.URL, nil)
+	_, err := provider.GenerateImage(taskJobContext(t, "session-empty-url", "call-empty-url"), ImageRequest{Prompt: "x"})
+	typed := decodeTaskFailure(t, err)
+	if typed.Kind != KindUpstream || typed.Retryable {
+		t.Fatalf("error = %+v, want a non-retryable upstream failure", typed)
+	}
+	if !strings.Contains(typed.Message, "carried no URL") {
+		t.Fatalf("message = %q, want the per-item URL guard", typed.Message)
+	}
+	if typed.TaskID != "task_fake_1" {
+		t.Fatalf("task id = %q", typed.TaskID)
+	}
+}
+
 func TestTaskJobCompletedWithoutResultIsAnUpstreamFailure(t *testing.T) {
 	fixture := newTaskJobServer(t)
 	fixture.poll = func(w http.ResponseWriter, _ *http.Request, _ int) {
