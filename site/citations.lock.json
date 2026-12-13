@@ -214,7 +214,7 @@
     },
     "internal/accessgate/matrix.go": {
       "197": "c7af8c806c861c6e9a690d13f17a15d5411537e6eb03a24f5c0dfa6a1e3ac995",
-      "550": "1618b511182b0f8be5220001e022746f4e14ab4dffc609f7fc94a5175e0f87b9"
+      "556": "1618b511182b0f8be5220001e022746f4e14ab4dffc609f7fc94a5175e0f87b9"
     },
     "internal/agent/messages.go": {
       "30": "0e0cc7b4e56605795ae3ca6e883ff2f4b3bf314ce77ed67beb4c722fd741827c"
@@ -780,8 +780,8 @@
       "54": "489b39211184ee73755407be214c6478ccdb7073d5ddac931120b508e9fa286f",
       "66": "403fe1260f1e660e4033a951eb2579edacbed060810ab64391be768584c4a0e5",
       "126": "84a8c2d9cd5139c8ba5b47b5bf3995d59b6919b6f8b4de8d01a81cc810c35c48",
-      "272": "d9afd47aa689dd54d84c00e24e1828b317481c2d5cd62ef92ef1dd8fbb126dbf",
-      "288": "fed75b3981c48b5d0c7734c1b079f5be4ecaa6c41f6ad071b604564c46c1655d"
+      "280": "d9afd47aa689dd54d84c00e24e1828b317481c2d5cd62ef92ef1dd8fbb126dbf",
+      "296": "fed75b3981c48b5d0c7734c1b079f5be4ecaa6c41f6ad071b604564c46c1655d"
     },
     "internal/store/schema.sql": {
       "5": "05f43bd36755f888b3e4e11cad4e48ec4c01b7672b9a5ff94b7abefa8114ce10",
@@ -1223,8 +1223,8 @@
       "internal/httpapi/ready.go:44",
       "internal/store/ready.go:222",
       "internal/store/rls.go:66",
-      "internal/store/rls.go:272",
-      "internal/store/rls.go:288",
+      "internal/store/rls.go:280",
+      "internal/store/rls.go:296",
       "internal/store/schema.sql:217",
       "internal/store/schema.sql:592",
       "internal/store/schema.sql:613",
@@ -1245,7 +1245,7 @@
       "docs/HOST.md:262",
       "docs/HOST.md:270",
       "internal/accessgate/matrix.go:197",
-      "internal/accessgate/matrix.go:550",
+      "internal/accessgate/matrix.go:556",
       "internal/harnessapi/tenancy.go:7",
       "internal/harnessapi/tenancy.go:56",
       "internal/harnessapi/tenancy.go:58",
@@ -1263,8 +1263,8 @@
       "internal/store/rls.go:54",
       "internal/store/rls.go:66",
       "internal/store/rls.go:126",
-      "internal/store/rls.go:272",
-      "internal/store/rls.go:288",
+      "internal/store/rls.go:280",
+      "internal/store/rls.go:296",
       "internal/store/schema.sql:5",
       "internal/store/schema.sql:16",
       "internal/store/schema.sql:713"
@@ -2046,8 +2046,8 @@
       "internal/httpapi/ready.go:44",
       "internal/store/ready.go:222",
       "internal/store/rls.go:66",
-      "internal/store/rls.go:272",
-      "internal/store/rls.go:288",
+      "internal/store/rls.go:280",
+      "internal/store/rls.go:296",
       "internal/store/schema.sql:217",
       "internal/store/schema.sql:592",
       "internal/store/schema.sql:613",
@@ -2068,7 +2068,7 @@
       "docs/HOST.md:262",
       "docs/HOST.md:270",
       "internal/accessgate/matrix.go:197",
-      "internal/accessgate/matrix.go:550",
+      "internal/accessgate/matrix.go:556",
       "internal/harnessapi/tenancy.go:7",
       "internal/harnessapi/tenancy.go:56",
       "internal/harnessapi/tenancy.go:58",
@@ -2086,8 +2086,8 @@
       "internal/store/rls.go:54",
       "internal/store/rls.go:66",
       "internal/store/rls.go:126",
-      "internal/store/rls.go:272",
-      "internal/store/rls.go:288",
+      "internal/store/rls.go:280",
+      "internal/store/rls.go:296",
       "internal/store/schema.sql:5",
       "internal/store/schema.sql:16",
       "internal/store/schema.sql:713"

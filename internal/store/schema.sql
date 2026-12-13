@@ -1948,3 +1948,95 @@ CREATE TABLE IF NOT EXISTS devices (
 
 CREATE UNIQUE INDEX IF NOT EXISTS devices_by_ssh_address
     ON devices (tenant_id, ssh_address);
+
+-- Sandboxes (change keel-work-ia, slice C). A sandbox is pure configuration
+-- bound to exactly one device; the device itself is its root sandbox
+-- (`device://<device-id>`, parent_address = ''), and every other sandbox is
+-- `sandbox://<device-id>/<name>` whose parent_address points at a sandbox on the
+-- same device. The parent chain is enforced acyclic and root-terminated by the
+-- store inside one transaction (SQL cannot express it as a CHECK). Access is the
+-- sandbox's default grant (`read,write`, delete is never implicit); the
+-- allow/deny path and command policies are JSON arrays in TEXT. There is no
+-- credential column: keys and known_hosts live in device management.
+CREATE TABLE IF NOT EXISTS sandboxes (
+    tenant_id      uuid NOT NULL,
+    sandbox_id     text NOT NULL,
+    device_id      text NOT NULL,
+    parent_address text NOT NULL DEFAULT '',
+    owner_bot_id   text NOT NULL,
+    access         text NOT NULL DEFAULT 'read,write',
+    allow_paths    text NOT NULL DEFAULT '[]',
+    deny_paths     text NOT NULL DEFAULT '[]',
+    allow_commands text NOT NULL DEFAULT '[]',
+    deny_commands  text NOT NULL DEFAULT '[]',
+    created_at     timestamptz NOT NULL DEFAULT now(),
+    updated_at     timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, sandbox_id),
+    CONSTRAINT sandboxes_device_fk FOREIGN KEY (tenant_id, device_id)
+        REFERENCES devices (tenant_id, device_id) ON DELETE RESTRICT,
+    CONSTRAINT sandboxes_no_self_parent CHECK (parent_address <> sandbox_id),
+    CONSTRAINT sandboxes_access_check CHECK (access <> '')
+);
+
+-- A device has exactly one root sandbox. The partial index is the second line:
+-- the store reports a duplicate root as a conflict instead of a raw violation.
+CREATE UNIQUE INDEX IF NOT EXISTS sandboxes_device_root
+    ON sandboxes (tenant_id, device_id) WHERE parent_address = '';
+
+CREATE INDEX IF NOT EXISTS sandboxes_by_device
+    ON sandboxes (tenant_id, device_id, parent_address, sandbox_id);
+
+-- Project ↔ sandbox is an authorization group, not ownership: deleting a grant
+-- removes only this row; the sandbox and the other two association tables stay.
+CREATE TABLE IF NOT EXISTS project_sandboxes (
+    tenant_id   uuid NOT NULL,
+    project_id  uuid NOT NULL,
+    sandbox_id  text NOT NULL,
+    access      text NOT NULL DEFAULT 'read,write',
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, project_id, sandbox_id),
+    CONSTRAINT project_sandboxes_project_fk FOREIGN KEY (tenant_id, project_id)
+        REFERENCES projects (tenant_id, project_id) ON DELETE CASCADE,
+    CONSTRAINT project_sandboxes_sandbox_fk FOREIGN KEY (tenant_id, sandbox_id)
+        REFERENCES sandboxes (tenant_id, sandbox_id) ON DELETE CASCADE,
+    CONSTRAINT project_sandboxes_access_check CHECK (access <> '')
+);
+
+CREATE INDEX IF NOT EXISTS project_sandboxes_by_sandbox
+    ON project_sandboxes (tenant_id, sandbox_id, project_id);
+
+-- Bot extra grants are a separate table; a direct `sandbox grant` writes here,
+-- never into the project group. The union is computed at read time.
+CREATE TABLE IF NOT EXISTS bot_sandboxes (
+    tenant_id   uuid NOT NULL,
+    bot_id      text NOT NULL,
+    sandbox_id  text NOT NULL,
+    access      text NOT NULL DEFAULT 'read,write',
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, bot_id, sandbox_id),
+    CONSTRAINT bot_sandboxes_bot_fk FOREIGN KEY (tenant_id, bot_id)
+        REFERENCES bots (tenant_id, bot_id) ON DELETE CASCADE,
+    CONSTRAINT bot_sandboxes_sandbox_fk FOREIGN KEY (tenant_id, sandbox_id)
+        REFERENCES sandboxes (tenant_id, sandbox_id) ON DELETE CASCADE,
+    CONSTRAINT bot_sandboxes_access_check CHECK (access <> '')
+);
+
+CREATE INDEX IF NOT EXISTS bot_sandboxes_by_sandbox
+    ON bot_sandboxes (tenant_id, sandbox_id, bot_id);
+
+-- The session's explicit Bash set. It is a subset of the Bot's effective access
+-- in the service layer; the row itself is the durable selection.
+CREATE TABLE IF NOT EXISTS session_sandboxes (
+    tenant_id   uuid NOT NULL,
+    session_id  uuid NOT NULL,
+    sandbox_id  text NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, session_id, sandbox_id),
+    CONSTRAINT session_sandboxes_session_fk FOREIGN KEY (tenant_id, session_id)
+        REFERENCES sessions (tenant_id, session_id) ON DELETE CASCADE,
+    CONSTRAINT session_sandboxes_sandbox_fk FOREIGN KEY (tenant_id, sandbox_id)
+        REFERENCES sandboxes (tenant_id, sandbox_id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS session_sandboxes_by_sandbox
+    ON session_sandboxes (tenant_id, sandbox_id, session_id);

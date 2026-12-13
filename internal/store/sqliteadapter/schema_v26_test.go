@@ -148,7 +148,9 @@ func TestTenantSchemaUpgradesFromV25ToV26(t *testing.T) {
 
 // TestFreezeColumnsCarryTheVersionTag pins the number itself: the freeze
 // statement set is registered as 26, and no other migration claims 26. A
-// shared version is what makes one change silently skip the other.
+// shared version is what makes one change silently skip the other. The head
+// moved on to 27 (sandboxes, change keel-work-ia slice C), so the test guards
+// the collision-free registry instead of a frozen head number.
 func TestFreezeColumnsCarryTheVersionTag(t *testing.T) {
 	seen := map[int64]string{}
 	for _, m := range tenantSpec.migrations {
@@ -157,8 +159,8 @@ func TestFreezeColumnsCarryTheVersionTag(t *testing.T) {
 		}
 		seen[m.version] = migrationChecksum(m)
 	}
-	if int64(tenantSpec.version) != 26 {
-		t.Fatalf("tenantSpec.version = %d, want 26", tenantSpec.version)
+	if int64(tenantSpec.version) < 26 {
+		t.Fatalf("tenantSpec.version = %d, want at least 26", tenantSpec.version)
 	}
 	var freeze int64
 	for _, statement := range tenantSchemaV26 {

@@ -112,6 +112,10 @@ func (s *Server) projectRoutes() {
 	s.mux.HandleFunc("POST /v1/sessions/{id}/projects", s.linkSessionProject)
 	s.mux.HandleFunc("DELETE /v1/sessions/{id}/projects/{projectId}", s.unlinkSessionProject)
 
+	// B.4 project sandbox grants. Authorization only; Bot/Session sandbox
+	// endpoints belong to their own slice and are deliberately absent.
+	s.projectSandboxRoutes()
+
 	s.mux.HandleFunc("GET /v1/session-pins", s.listSessionPins)
 	s.mux.HandleFunc("PUT /v1/session-pins/{sessionId}", s.pinSession)
 	s.mux.HandleFunc("DELETE /v1/session-pins/{sessionId}", s.unpinSession)
