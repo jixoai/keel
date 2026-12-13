@@ -143,6 +143,14 @@ var rlsTenantTables = []string{
 	// plus the admission-time reachability fact. A device row is tenant data,
 	// so a foreign-tenant read returns zero rows under the policy.
 	"devices",
+	// Device/Sandbox data layer (keel-work-ia slice C): the sandbox tree and the
+	// three independent association tables. Sandboxes carry tenant data; the
+	// project/bot/session grants are authorization groups, and each row belongs
+	// to exactly one tenant.
+	"sandboxes",
+	"project_sandboxes",
+	"bot_sandboxes",
+	"session_sandboxes",
 }
 
 // ApplyRLS applies the RLS migration. It is safe to run on every boot, on a

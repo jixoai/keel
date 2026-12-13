@@ -83,7 +83,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       26,
+	version:       27,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -112,6 +112,7 @@ var tenantSpec = schemaSpec{
 		{version: 24, statements: tenantSchemaV24},
 		{version: 25, statements: tenantSchemaV25},
 		{version: 26, statements: tenantSchemaV26},
+		{version: 27, statements: tenantSchemaV27},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -2013,4 +2014,81 @@ var tenantSchemaV26 = []string{
 	`ALTER TABLE sessions ADD COLUMN frozen_by_account_id TEXT`,
 	`ALTER TABLE sessions ADD COLUMN frozen_by_scope TEXT`,
 	`ALTER TABLE sessions ADD COLUMN freeze_reason TEXT`,
+}
+
+// tenantSchemaV27 adds the Device/Sandbox data layer (change keel-work-ia,
+// slice C). It mirrors PostgreSQL field for field: TEXT sandbox addresses
+// (`device://<device-id>` roots and `sandbox://<device-id>/<name>` children),
+// TEXT access and JSON-array policies, INTEGER timestamps. The partial unique
+// index is what makes "one root per device" a database fact on both dialects;
+// the parent chain's acyclicity and root termination are enforced by the store
+// inside one transaction, because SQLite CHECK cannot walk rows.
+var tenantSchemaV27 = []string{
+	`CREATE TABLE sandboxes (
+		tenant_id      TEXT NOT NULL,
+		sandbox_id     TEXT NOT NULL,
+		device_id      TEXT NOT NULL,
+		parent_address TEXT NOT NULL DEFAULT '',
+		owner_bot_id   TEXT NOT NULL,
+		access         TEXT NOT NULL DEFAULT 'read,write',
+		allow_paths    TEXT NOT NULL DEFAULT '[]',
+		deny_paths     TEXT NOT NULL DEFAULT '[]',
+		allow_commands TEXT NOT NULL DEFAULT '[]',
+		deny_commands  TEXT NOT NULL DEFAULT '[]',
+		created_at     INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		updated_at     INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, sandbox_id),
+		FOREIGN KEY (tenant_id, device_id) REFERENCES devices (tenant_id, device_id) ON DELETE RESTRICT,
+		CHECK (parent_address <> sandbox_id),
+		CHECK (access <> '')
+	)`,
+
+	`CREATE UNIQUE INDEX sandboxes_device_root
+		ON sandboxes (tenant_id, device_id) WHERE parent_address = ''`,
+
+	`CREATE INDEX sandboxes_by_device
+		ON sandboxes (tenant_id, device_id, parent_address, sandbox_id)`,
+
+	`CREATE TABLE project_sandboxes (
+		tenant_id   TEXT NOT NULL,
+		project_id  TEXT NOT NULL,
+		sandbox_id  TEXT NOT NULL,
+		access      TEXT NOT NULL DEFAULT 'read,write',
+		created_at  INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, project_id, sandbox_id),
+		FOREIGN KEY (tenant_id, project_id) REFERENCES projects (tenant_id, project_id) ON DELETE CASCADE,
+		FOREIGN KEY (tenant_id, sandbox_id) REFERENCES sandboxes (tenant_id, sandbox_id) ON DELETE CASCADE,
+		CHECK (access <> '')
+	)`,
+
+	`CREATE INDEX project_sandboxes_by_sandbox
+		ON project_sandboxes (tenant_id, sandbox_id, project_id)`,
+
+	`CREATE TABLE bot_sandboxes (
+		tenant_id   TEXT NOT NULL,
+		bot_id      TEXT NOT NULL,
+		sandbox_id  TEXT NOT NULL,
+		access      TEXT NOT NULL DEFAULT 'read,write',
+		created_at  INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, bot_id, sandbox_id),
+		FOREIGN KEY (tenant_id, bot_id) REFERENCES bots (tenant_id, bot_id) ON DELETE CASCADE,
+		FOREIGN KEY (tenant_id, sandbox_id) REFERENCES sandboxes (tenant_id, sandbox_id) ON DELETE CASCADE,
+		CHECK (access <> '')
+	)`,
+
+	`CREATE INDEX bot_sandboxes_by_sandbox
+		ON bot_sandboxes (tenant_id, sandbox_id, bot_id)`,
+
+	`CREATE TABLE session_sandboxes (
+		tenant_id   TEXT NOT NULL,
+		session_id  TEXT NOT NULL,
+		sandbox_id  TEXT NOT NULL,
+		created_at  INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, session_id, sandbox_id),
+		FOREIGN KEY (tenant_id, session_id) REFERENCES sessions (tenant_id, session_id) ON DELETE CASCADE,
+		FOREIGN KEY (tenant_id, sandbox_id) REFERENCES sandboxes (tenant_id, sandbox_id) ON DELETE CASCADE
+	)`,
+
+	`CREATE INDEX session_sandboxes_by_sandbox
+		ON session_sandboxes (tenant_id, sandbox_id, session_id)`,
 }
