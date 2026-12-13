@@ -1,50 +1,31 @@
-// L · ConversationColumn — the conversation's content column, plus the status
-// rail that shares its width budget.
+// L · ConversationColumn — one centered editorial reading surface, aligned with
+// the transcript and its floating composer. Utility facts remain an opt-in pane.
 //
-// Parameters from the zcode reference (`conversationLayout.ts`,
-// `ConversationTimeline.tsx`), item by item:
+// The visual contract is intentionally stable across viewport widths: up to
+// 720px for prose, 32px desktop breathing room at 864px+, and the 390px host's
+// 20px outer gutter. The 1280px shell no longer reserves the 384px inline rail
+// or shifts the reading surface left: those constraints made a chat layout read
+// like a dashboard rather than an editorial canvas.
 //
-//   | item                       | value                                             |
-//   |----------------------------|---------------------------------------------------|
-//   | draft / empty state        | `max-w-2xl` (672px)                                |
-//   | ≥864px                     | `max-w-4xl` (896px), inset 6rem (96px)             |
-//   | ≥1280px                    | `max-w-6xl` (1152px), inset 24rem (384px), shifted |
-//   |                            | left 168px (`-translate-x-42`) for the rail        |
-//   | status rail                | 320px (`w-80`) at the pane's top right from 1280px |
-//
-// The shift exists to make room for the inline rail: the reference applies it
-// only when the status panel's layout is not `"none"`
-// (conversationLayout.ts:43-50), so the block takes a `rail` switch (default
-// `true`) — a pane whose status surface is not an inline rail passes `false`
-// and the column stays centred.
-//
-// Breakpoints are read from `windowSize()`, not from container queries: the
-// reference keys off the conversation *container* (`@min-[864px]/conversation`),
-// and NSH has no container queries. The shells here are single panes, so the
-// window is the container in practice; a consumer that splits a pane further
-// should keep the column's `windowWidthPx`-style inputs in mind.
-//
-// Platform notes:
-//   · terminal: caps and insets are laid out on the cell grid; the 168px shift
-//     is a whole number of cells, so the rail never overlaps the column there.
-//   · web/desktop: as the reference (including the rail's max height, 512px =
-//     32rem, the `dvh` half of `min(64dvh, 32rem)` becoming a plain cap).
+// Breakpoints are read from `windowSize()` because NSH has no container query;
+// a split-pane consumer passes its measured pane width explicitly.
+
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Scroll, Text, View, windowSize } from "nsh";
 import { color, radius as kitRadius, typeScale, zIndex } from "../tokens";
 
-/** `max-w-2xl`: the draft/empty column. */
-export const CONVERSATION_DRAFT_MAX_WIDTH_PX = 672;
-/** `max-w-4xl`: from the medium breakpoint on. */
-export const CONVERSATION_MEDIUM_MAX_WIDTH_PX = 896;
-/** `max-w-6xl`: with the status rail. */
-export const CONVERSATION_WIDE_MAX_WIDTH_PX = 1152;
+/** One editorial measure for both welcome and transcript, across desktop widths. */
+export const CONVERSATION_DRAFT_MAX_WIDTH_PX = 720;
+/** The transcript does not expand with the shell; utility facts live in the pane. */
+export const CONVERSATION_MEDIUM_MAX_WIDTH_PX = 720;
+/** A reading column stays composed even when the viewport grows. */
+export const CONVERSATION_WIDE_MAX_WIDTH_PX = 720;
 /** The medium breakpoint (`@min-[864px]/conversation`). */
 export const CONVERSATION_MEDIUM_MIN_VIEWPORT_PX = 864;
 /** The wide breakpoint, where the rail becomes inline and the column shifts. */
 export const CONVERSATION_WIDE_MIN_VIEWPORT_PX = 1280;
 /** The leftward shift that makes room for the rail (`-translate-x-42`). */
-export const CONVERSATION_WIDE_OFFSET_PX = 168;
+export const CONVERSATION_WIDE_OFFSET_PX = 0;
 /** `w-80`: the inline rail. */
 export const CONVERSATION_STATUS_RAIL_WIDTH_PX = 320;
 /** `max-h-[min(64dvh,32rem)]`: the rail's own ceiling (32rem). */
@@ -59,10 +40,8 @@ export function conversationColumnInsetPx(event: {
   draft: boolean;
   windowWidthPx: number;
 }): number {
-  if (event.draft) return 0;
-  if (event.windowWidthPx >= CONVERSATION_WIDE_MIN_VIEWPORT_PX) return 192;
-  if (event.windowWidthPx >= CONVERSATION_MEDIUM_MIN_VIEWPORT_PX) return 48;
-  return 0;
+  if (event.windowWidthPx < CONVERSATION_MEDIUM_MIN_VIEWPORT_PX) return 0;
+  return event.draft ? 0 : 32;
 }
 
 /** The column's ceiling, or `null` for "full width" (the reference's `w-full`

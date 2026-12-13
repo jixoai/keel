@@ -1,0 +1,10 @@
+{
+  "w": 390,
+  "h": 844,
+  "text": "1\n并行工具检查\nDeepSeek V4.1 Flash · 高\n检查 api、worker、web 三个服务的健康状\n态。\n复制\n25 分钟前\nKeel\n#1\n思考 · 持续了几秒\n3 个工具，1 个失败\n需要留意\n探索\n3 个 · 1 个失败\napi 与 worker 正常；web 上游返回 503（已重试 2\n次），建议先切到只读降级页。\n复制回答\n重试\n24 分钟前\n完成 · 5.1s · ↑2.2k ↓268\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…\nWork\nBoard\nBots\nTeams\nSettings",
+  "bodyWidth": 390,
+  "list": {
+    "width": 390,
+    "height": 538
+  }
+}

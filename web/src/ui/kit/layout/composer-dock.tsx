@@ -218,11 +218,11 @@ export function ComposerSurface(props: ComposerSurfaceProps) {
           padding: COMPOSER_SHELL_PADDING_PX,
           borderRadius: COMPOSER_SHELL_RADIUS_PX,
           borderCurve: "continuous",
-          borderWidth: 1,
-          borderColor: props.error ? color.danger : color.border,
-          backgroundColor: color.field,
-          transitionProperty: "border-color, background-color",
-          transitionDuration: motion.fast,
+          borderWidth: 0,
+          backgroundColor: color.card,
+          boxShadow: `0 14px 40px ${alpha(color.foreground, 0.08)}, 0 3px 10px ${alpha(color.foreground, 0.045)}`,
+          transitionProperty: "background-color, box-shadow",
+          transitionDuration: motion.base,
           transitionTimingFunction: "ease-out",
           opacity: props.disabled ? 0.5 : 1,
         },
@@ -231,13 +231,9 @@ export function ComposerSurface(props: ComposerSurfaceProps) {
       // `focus-within:border-brand ring-1 ring-brand/30`: the shell lights up
       // while anything inside it has the focus, drawn as an outline so the
       // ring never shifts the layout.
-      hoverStyle={{ borderColor: props.error ? color.danger : color.ring }}
+      hoverStyle={{ backgroundColor: color.hover }}
       focusWithinStyle={{
-        borderColor: props.error ? color.danger : color.brand,
-        outlineWidth: 1,
-        outlineStyle: "solid",
-        outlineColor: alpha(color.brand, 0.3),
-        outlineOffset: 0,
+        boxShadow: `0 0 0 2px ${alpha(props.error ? color.danger : color.brand, 0.35)}, 0 14px 40px ${alpha(color.foreground, 0.08)}, 0 3px 10px ${alpha(color.foreground, 0.045)}`,
       }}
     >
       {props.children}

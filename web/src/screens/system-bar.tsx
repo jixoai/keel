@@ -36,7 +36,10 @@ import {
   type WindowRef,
 } from "nsh/desktop";
 import { TitleBar } from "nsh/base";
+import { t } from "nsh/i18n";
+import type { ConnectionState } from "../data/contract";
 import { store, type Notice } from "../data/store";
+import type { Route } from "../data/route";
 import { sessionTitle } from "../ui/session-title";
 import { applyAppearance } from "../ui/appearance";
 import {
@@ -48,10 +51,18 @@ import {
   type SoundVolume,
 } from "../data/sound";
 import {
+  Badge,
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
   Button,
   Dialog,
   DropdownMenu,
   DropdownMenuItem,
+  alpha,
   glassBlur,
   IconButton,
   Switch,
@@ -64,7 +75,10 @@ import {
   controlHeight,
   corners,
   overlay,
-  offset,} from "../ui/kit";
+  offset,
+  workshop,
+  type BadgeVariant,
+} from "../ui/kit";
 import { Icon, type IconName } from "../ui/icons";
 import { BOOK_TOUCH_PX, LiveBadge, PressRow, formatWhen, isMobile } from "./books/common";
 import { BrandMark, PluginTopPanels, topBandHasContent } from "./books/plugin-top-panels";
@@ -76,8 +90,8 @@ import {
   type SystemBarArea,
 } from "./system-bar-metrics";
 
-/** The bar's height: the kit's h-12 title band. */
-export const SYSTEM_BAR_HEIGHT_PX = 48;
+/** The bar's height: the Editorial Workshop chrome band. */
+export const SYSTEM_BAR_HEIGHT_PX = workshop.systemBarHeight;
 
 /** The notification panel and the sound dialog are module-level, like the
  * app's other overlays, so the bar and a future shortcut share one flag. */
@@ -125,11 +139,8 @@ export function SystemBar() {
         // reactive: a component body runs once.
         paddingLeft: barInsets().left,
         paddingRight: barInsets().right,
-        backgroundColor: color.panel,
+        backgroundColor: alpha(color.panel, 0.97),
         backdropFilter: glassBlur(),
-        borderBottomWidth: 1,
-        borderBottomColor: color.border,
-        boxShadow: `inset 0 1px 0 ${color.glassInner}`,
       }}
     >
       {/* The brand and the plugin slot: the `TitleBar` around them is the
@@ -151,6 +162,8 @@ export function SystemBar() {
         <View testID="system-bar-brand" style={{ flexShrink: 0 }}>
           <BrandMark />
         </View>
+        <SystemBreadcrumb />
+        <ConnectionNotice />
         <PluginTopPanels />
         <If when={!topBandHasContent()}>
           <View style={{ flex: 1, minWidth: 0 }} />
@@ -158,6 +171,115 @@ export function SystemBar() {
       </View>
       <SystemBarActions />
     </TitleBar>
+  );
+}
+
+export interface SystemBarConnectionNotice {
+  label: string;
+  variant: BadgeVariant;
+  icon: IconName;
+}
+
+/** Project only an actionable connection warning for an open workspace.
+ *
+ * The labels stay Chinese on purpose: `system-bar.test.tsx` pins this pure
+ * projection's exact strings, and it renders only for a live workspace session
+ * whose transport is not open — a state the English acceptance suites never
+ * enter (they read the board/identity routes, where this returns null). Its
+ * English copy is an open gap, tracked in the change's NEEDS rather than
+ * half-localized here. */
+export function systemBarConnectionNotice(
+  route: Route,
+  hasActiveSession: boolean,
+  status: ConnectionState["status"],
+): SystemBarConnectionNotice | null {
+  if (route !== "workspace" || !hasActiveSession || status === "open") return null;
+  if (status === "closed") return { label: "连接已断开", variant: "destructive", icon: "wifi-off" };
+  if (status === "reconnecting") return { label: "正在重连", variant: "warning", icon: "refresh" };
+  return { label: "连接中", variant: "warning", icon: "refresh" };
+}
+
+/** The current location stays compact enough to share the title band with the
+ * plugin slot. A workspace session is the leaf of its route, not a second logo.
+ *
+ * Every label comes from the `shell.*` namespace: the bar is global chrome, so
+ * English has no Chinese fallback (the board/identity acceptance suites scan the
+ * whole rendered screen, breadcrumb included). */
+function SystemBreadcrumb() {
+  const workspaceSession = () => store.route() === "workspace" && !!store.activeId();
+  const activeTitle = () => {
+    const id = store.activeId();
+    const row = id ? store.sessions().find((item) => item.sessionId === id) : undefined;
+    return row ? sessionTitle(row) : t("shell.breadcrumb.activeSession");
+  };
+  const routeTitle = (): string => {
+    switch (store.route() as Route) {
+      case "workspace": return t("shell.breadcrumb.workspace");
+      case "settings": return t("shell.breadcrumb.settings");
+      case "plugins": return t("shell.breadcrumb.plugins");
+      case "kit": return t("shell.breadcrumb.kit");
+      case "board":
+        return store.routeBoardView() === "sync"
+          ? t("shell.breadcrumb.boardSync")
+          : store.routeBoardView() === "automation" ? t("shell.breadcrumb.boardAutomation") : t("shell.breadcrumb.board");
+      case "bots": return t("shell.breadcrumb.bots");
+      case "teams": return t("shell.breadcrumb.teams");
+      case "identity":
+        return store.routeSection() === "groups"
+          ? t("shell.breadcrumb.identityGroups")
+          : t("shell.breadcrumb.identityAccounts");
+      case "records": return t("shell.breadcrumb.records");
+      case "gone": return t("shell.breadcrumb.gone");
+    }
+  };
+  const crumbsStyle = { minWidth: 0, flexWrap: "nowrap" as const, gap: space.xs };
+  return (
+    <Breadcrumb
+      testID="system-bar-breadcrumb"
+      accessibilityLabel={t("shell.breadcrumb.location")}
+      style={{ flex: 1, minWidth: 0, overflow: "hidden" }}
+    >
+      <If when={workspaceSession()} else={
+        <BreadcrumbList style={crumbsStyle}>
+          <BreadcrumbItem style={{ flex: 1, minWidth: 0 }}>
+            <BreadcrumbPage label={routeTitle()} size="sm" style={{ flex: 1, minWidth: 0 }} />
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      }>
+        <BreadcrumbList style={crumbsStyle}>
+          <BreadcrumbItem>
+            <BreadcrumbLink
+              label={t("shell.breadcrumb.workspace")}
+              size="sm"
+              accessibilityLabel={t("shell.breadcrumb.backToWorkspace")}
+              onPress={() => store.openChapter("workspace")}
+            />
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem style={{ flex: 1, minWidth: 0 }}>
+            <BreadcrumbPage label={activeTitle()} size="sm" style={{ flex: 1, minWidth: 0 }} />
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </If>
+    </Breadcrumb>
+  );
+}
+
+/** Only a live workspace session needs a connection prompt; no healthy-state
+ * badge is shown. The status comes from the active transport projection. */
+function ConnectionNotice() {
+  const notice = () => systemBarConnectionNotice(store.route(), !!store.activeId(), store.connection().status);
+  return (
+    <If when={notice()}>
+      {(current) => (
+        <Badge
+          testID="system-bar-connection"
+          variant={current().variant}
+          label={current().label}
+          icon={current().icon}
+        />
+      )}
+    </If>
   );
 }
 

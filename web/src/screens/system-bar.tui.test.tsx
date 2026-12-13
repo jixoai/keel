@@ -1,6 +1,6 @@
 // The system bar on a host without native window controls (the terminal
-// target). The bar stays the app's one 48pt row, keeps the plugin/drag area,
-// and never grows window buttons: `nsh/desktop.isAvailable` is false there.
+// target). The web band is 52px; TUI checks visibility and its plugin/drag area
+// only, never pixel height, and never draws fake window buttons.
 import { expect, open, test } from "nsh/test";
 
 const openBar = () =>

@@ -4,6 +4,7 @@
 // to report a title bar area.
 import { expect, open, test } from "nsh/test";
 import { space } from "../ui/kit";
+import { systemBarConnectionNotice } from "./system-bar";
 import {
   NO_TITLE_BAR,
   systemBarInsets,
@@ -11,9 +12,9 @@ import {
   type SystemBarArea,
 } from "./system-bar-metrics";
 
-const MAC_HIDDEN: SystemBarArea = { height: 48, left: 78, right: 0 };
-const WINDOWS_HIDDEN: SystemBarArea = { height: 48, left: 0, right: 138 };
-const FULL_SCREEN: SystemBarArea = { height: 48, left: 0, right: 0 };
+const MAC_HIDDEN: SystemBarArea = { height: 52, left: 78, right: 0 };
+const WINDOWS_HIDDEN: SystemBarArea = { height: 52, left: 0, right: 138 };
+const FULL_SCREEN: SystemBarArea = { height: 52, left: 0, right: 0 };
 
 const desktop = (area: SystemBarArea, mobile = false) =>
   systemBarInsets(area, {
@@ -21,6 +22,19 @@ const desktop = (area: SystemBarArea, mobile = false) =>
     base: mobile ? space.sm : space.lg,
     gap: space.sm,
   });
+
+test("system-bar connection notice only appears for a live workspace session that is not open", () => {
+  expect(systemBarConnectionNotice("workspace", true, "open")).toBeNull();
+  expect(systemBarConnectionNotice("workspace", false, "closed")).toBeNull();
+  expect(systemBarConnectionNotice("settings", true, "closed")).toBeNull();
+  expect(systemBarConnectionNotice("workspace", true, "closed")).toEqual({
+    label: "连接已断开",
+    variant: "destructive",
+    icon: "wifi-off",
+  });
+  expect(systemBarConnectionNotice("workspace", true, "reconnecting")?.label).toBe("正在重连");
+  expect(systemBarConnectionNotice("workspace", true, "connecting")?.label).toBe("连接中");
+});
 
 test("system-bar metrics: inset each reserved side and never fake controls", () => {
   // macOS keeps the traffic lights on the left: the brand clears 78 + gap.
@@ -106,9 +120,11 @@ test("system-bar: macOS hidden bar pads the traffic lights and draws no buttons"
   const root = app.layout("id:keel-system-bar");
   expect(root).not.toBeNull();
   expect(root!.y).toBe(0);
-  expect(root!.height).toBe(48);
+  expect(root!.height).toBe(52);
   expect(root!.x).toBe(0);
   expect(root!.width).toBe(1200);
+  expect(app.shows("id:system-bar-breadcrumb")).toBe(true);
+  expect(app.texts()).toContain("工作台");
   expect(app.shows("id:system-bar-window-controls")).toBe(false);
 
   const brand = app.layout("id:system-bar-brand");

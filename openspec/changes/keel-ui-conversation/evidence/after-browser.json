@@ -1,0 +1,984 @@
+{
+  "phase": "after",
+  "source": "working tree",
+  "base": "http://127.0.0.1:13680/?fixture=1&stress=1000",
+  "scale": 2,
+  "shots": [
+    {
+      "file": "shots/after/1280x900-dark-approval-open.png",
+      "state": "approval-open",
+      "viewport": "1280x900",
+      "textLength": 755
+    },
+    {
+      "file": "shots/after/1280x900-dark-approval-answered.png",
+      "state": "approval-answered",
+      "viewport": "1280x900",
+      "textLength": 697
+    },
+    {
+      "file": "shots/after/1280x900-dark-conversation-tools.png",
+      "state": "conversation-tools",
+      "viewport": "1280x900",
+      "textLength": 643
+    },
+    {
+      "file": "shots/after/1280x900-dark-tools-expanded.png",
+      "state": "tools-expanded",
+      "viewport": "1280x900",
+      "textLength": 803
+    },
+    {
+      "file": "shots/after/1280x900-dark-model-picker.png",
+      "state": "model-picker",
+      "viewport": "1280x900",
+      "textLength": 1325
+    },
+    {
+      "file": "shots/after/1280x900-dark-status-pane.png",
+      "state": "status-pane",
+      "viewport": "1280x900",
+      "textLength": 1037
+    },
+    {
+      "file": "shots/after/1280x900-dark-long-history-detached.png",
+      "state": "long-history-detached",
+      "viewport": "1280x900",
+      "textLength": 1751
+    },
+    {
+      "file": "shots/after/1280x900-dark-long-history-latest.png",
+      "state": "long-history-latest",
+      "viewport": "1280x900",
+      "textLength": 1757
+    },
+    {
+      "file": "shots/after/1280x900-dark-empty.png",
+      "state": "empty",
+      "viewport": "1280x900",
+      "textLength": 786
+    },
+    {
+      "file": "shots/after/1280x900-dark-error.png",
+      "state": "error",
+      "viewport": "1280x900",
+      "textLength": 831
+    },
+    {
+      "file": "shots/after/1280x900-dark-model-unavailable.png",
+      "state": "model-unavailable",
+      "viewport": "1280x900",
+      "textLength": 893
+    },
+    {
+      "file": "shots/after/1280x900-dark-approval-expired.png",
+      "state": "approval-expired",
+      "viewport": "1280x900",
+      "textLength": 748
+    },
+    {
+      "file": "shots/after/1280x900-light-approval-expired.png",
+      "state": "approval-expired",
+      "viewport": "1280x900",
+      "textLength": 748
+    },
+    {
+      "file": "shots/after/1280x900-light-approval-open.png",
+      "state": "approval-open",
+      "viewport": "1280x900",
+      "textLength": 755
+    },
+    {
+      "file": "shots/after/1280x900-light-approval-answered.png",
+      "state": "approval-answered",
+      "viewport": "1280x900",
+      "textLength": 697
+    },
+    {
+      "file": "shots/after/1280x900-light-conversation-tools.png",
+      "state": "conversation-tools",
+      "viewport": "1280x900",
+      "textLength": 643
+    },
+    {
+      "file": "shots/after/1280x900-light-tools-expanded.png",
+      "state": "tools-expanded",
+      "viewport": "1280x900",
+      "textLength": 803
+    },
+    {
+      "file": "shots/after/1280x900-light-model-picker.png",
+      "state": "model-picker",
+      "viewport": "1280x900",
+      "textLength": 1325
+    },
+    {
+      "file": "shots/after/1280x900-light-status-pane.png",
+      "state": "status-pane",
+      "viewport": "1280x900",
+      "textLength": 1037
+    },
+    {
+      "file": "shots/after/1280x900-light-long-history-detached.png",
+      "state": "long-history-detached",
+      "viewport": "1280x900",
+      "textLength": 1751
+    },
+    {
+      "file": "shots/after/1280x900-light-long-history-latest.png",
+      "state": "long-history-latest",
+      "viewport": "1280x900",
+      "textLength": 1757
+    },
+    {
+      "file": "shots/after/1280x900-light-empty.png",
+      "state": "empty",
+      "viewport": "1280x900",
+      "textLength": 786
+    },
+    {
+      "file": "shots/after/1280x900-light-error.png",
+      "state": "error",
+      "viewport": "1280x900",
+      "textLength": 831
+    },
+    {
+      "file": "shots/after/1280x900-light-model-unavailable.png",
+      "state": "model-unavailable",
+      "viewport": "1280x900",
+      "textLength": 893
+    },
+    {
+      "file": "shots/after/390x844-dark-approval-open.png",
+      "state": "approval-open",
+      "viewport": "390x844",
+      "textLength": 356
+    },
+    {
+      "file": "shots/after/390x844-dark-approval-answered.png",
+      "state": "approval-answered",
+      "viewport": "390x844",
+      "textLength": 304
+    },
+    {
+      "file": "shots/after/390x844-dark-conversation-tools.png",
+      "state": "conversation-tools",
+      "viewport": "390x844",
+      "textLength": 259
+    },
+    {
+      "file": "shots/after/390x844-dark-tools-expanded.png",
+      "state": "tools-expanded",
+      "viewport": "390x844",
+      "textLength": 411
+    },
+    {
+      "file": "shots/after/390x844-dark-model-picker.png",
+      "state": "model-picker",
+      "viewport": "390x844",
+      "textLength": 933
+    },
+    {
+      "file": "shots/after/390x844-dark-long-history-detached.png",
+      "state": "long-history-detached",
+      "viewport": "390x844",
+      "textLength": 864
+    },
+    {
+      "file": "shots/after/390x844-dark-long-history-latest.png",
+      "state": "long-history-latest",
+      "viewport": "390x844",
+      "textLength": 864
+    },
+    {
+      "file": "shots/after/390x844-dark-empty.png",
+      "state": "empty",
+      "viewport": "390x844",
+      "textLength": 169
+    },
+    {
+      "file": "shots/after/390x844-dark-error.png",
+      "state": "error",
+      "viewport": "390x844",
+      "textLength": 205
+    },
+    {
+      "file": "shots/after/390x844-dark-model-unavailable.png",
+      "state": "model-unavailable",
+      "viewport": "390x844",
+      "textLength": 507
+    },
+    {
+      "file": "shots/after/390x844-dark-approval-expired.png",
+      "state": "approval-expired",
+      "viewport": "390x844",
+      "textLength": 349
+    },
+    {
+      "file": "shots/after/390x844-light-approval-expired.png",
+      "state": "approval-expired",
+      "viewport": "390x844",
+      "textLength": 349
+    },
+    {
+      "file": "shots/after/390x844-light-approval-open.png",
+      "state": "approval-open",
+      "viewport": "390x844",
+      "textLength": 356
+    },
+    {
+      "file": "shots/after/390x844-light-approval-answered.png",
+      "state": "approval-answered",
+      "viewport": "390x844",
+      "textLength": 304
+    },
+    {
+      "file": "shots/after/390x844-light-conversation-tools.png",
+      "state": "conversation-tools",
+      "viewport": "390x844",
+      "textLength": 259
+    },
+    {
+      "file": "shots/after/390x844-light-tools-expanded.png",
+      "state": "tools-expanded",
+      "viewport": "390x844",
+      "textLength": 411
+    },
+    {
+      "file": "shots/after/390x844-light-model-picker.png",
+      "state": "model-picker",
+      "viewport": "390x844",
+      "textLength": 933
+    },
+    {
+      "file": "shots/after/390x844-light-long-history-detached.png",
+      "state": "long-history-detached",
+      "viewport": "390x844",
+      "textLength": 864
+    },
+    {
+      "file": "shots/after/390x844-light-long-history-latest.png",
+      "state": "long-history-latest",
+      "viewport": "390x844",
+      "textLength": 864
+    },
+    {
+      "file": "shots/after/390x844-light-empty.png",
+      "state": "empty",
+      "viewport": "390x844",
+      "textLength": 169
+    },
+    {
+      "file": "shots/after/390x844-light-error.png",
+      "state": "error",
+      "viewport": "390x844",
+      "textLength": 205
+    },
+    {
+      "file": "shots/after/390x844-light-model-unavailable.png",
+      "state": "model-unavailable",
+      "viewport": "390x844",
+      "textLength": 507
+    }
+  ],
+  "checks": [
+    {
+      "name": "1280x900-dark: approval is open and answerable",
+      "ok": true,
+      "actual": "fixture deadline has not elapsed"
+    },
+    {
+      "name": "1280x900-dark/approval-open: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 755,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-dark: approval touch targets",
+      "ok": true,
+      "actual": [
+        {
+          "label": "批准发布",
+          "w": 741,
+          "h": 54
+        },
+        {
+          "label": "暂缓",
+          "w": 741,
+          "h": 54
+        },
+        {
+          "label": "先通知团队",
+          "w": 741,
+          "h": 54
+        }
+      ]
+    },
+    {
+      "name": "1280x900-dark/approval-answered: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 697,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-dark/conversation-tools: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 643,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-dark/tools-expanded: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 803,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-dark/model-picker: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 1325,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-dark/status-pane: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 1037,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-dark: real wheel moves detached history",
+      "ok": true,
+      "actual": {
+        "latest": {
+          "top": 80265,
+          "height": 80944,
+          "client": 679,
+          "visible": [],
+          "back": false
+        },
+        "detached": {
+          "top": 79745,
+          "height": 80944,
+          "client": 639,
+          "visible": [],
+          "back": true
+        }
+      }
+    },
+    {
+      "name": "1280x900-dark/long-history-detached: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 1751,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-dark: session-scoped history restored",
+      "ok": true,
+      "actual": {
+        "before": 79745,
+        "after": 79745
+      }
+    },
+    {
+      "name": "1280x900-dark/long-history-latest: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 1757,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-dark/empty: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 786,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-dark/error: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 831,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-dark/model-unavailable: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 893,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-dark/approval-expired: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 748,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-light/approval-expired: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 748,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-light: approval is open and answerable",
+      "ok": true,
+      "actual": "fixture deadline has not elapsed"
+    },
+    {
+      "name": "1280x900-light/approval-open: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 755,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-light: approval touch targets",
+      "ok": true,
+      "actual": [
+        {
+          "label": "批准发布",
+          "w": 741,
+          "h": 54
+        },
+        {
+          "label": "暂缓",
+          "w": 741,
+          "h": 54
+        },
+        {
+          "label": "先通知团队",
+          "w": 741,
+          "h": 54
+        }
+      ]
+    },
+    {
+      "name": "1280x900-light/approval-answered: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 697,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-light/conversation-tools: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 643,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-light/tools-expanded: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 803,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-light/model-picker: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 1325,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-light/status-pane: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 1037,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-light: real wheel moves detached history",
+      "ok": true,
+      "actual": {
+        "latest": {
+          "top": 80265,
+          "height": 80944,
+          "client": 679,
+          "visible": [],
+          "back": false
+        },
+        "detached": {
+          "top": 79745,
+          "height": 80944,
+          "client": 639,
+          "visible": [],
+          "back": true
+        }
+      }
+    },
+    {
+      "name": "1280x900-light/long-history-detached: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 1751,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-light: session-scoped history restored",
+      "ok": true,
+      "actual": {
+        "before": 79745,
+        "after": 79745
+      }
+    },
+    {
+      "name": "1280x900-light/long-history-latest: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 1757,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-light/empty: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 786,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-light/error: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 831,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-light/model-unavailable: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 1280,
+        "h": 900,
+        "textLength": 893,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "390x844-dark: approval is open and answerable",
+      "ok": true,
+      "actual": "fixture deadline has not elapsed"
+    },
+    {
+      "name": "390x844-dark/approval-open: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 356,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-dark: approval touch targets",
+      "ok": true,
+      "actual": [
+        {
+          "label": "批准发布",
+          "w": 324,
+          "h": 54
+        },
+        {
+          "label": "暂缓",
+          "w": 324,
+          "h": 54
+        },
+        {
+          "label": "先通知团队",
+          "w": 324,
+          "h": 54
+        }
+      ]
+    },
+    {
+      "name": "390x844-dark/approval-answered: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 304,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-dark/conversation-tools: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 259,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-dark/tools-expanded: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 411,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-dark/model-picker: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 933,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-dark: status pane is desktop-only",
+      "ok": true,
+      "actual": "App.tsx sidePaneFits excludes single-column; no hidden mobile control"
+    },
+    {
+      "name": "390x844-dark: real wheel moves detached history",
+      "ok": true,
+      "actual": {
+        "latest": {
+          "top": 80178,
+          "height": 80716,
+          "client": 538,
+          "visible": [],
+          "back": false
+        },
+        "detached": {
+          "top": 79658,
+          "height": 80716,
+          "client": 498,
+          "visible": [],
+          "back": true
+        }
+      }
+    },
+    {
+      "name": "390x844-dark/long-history-detached: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 864,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-dark: session-scoped history restored",
+      "ok": true,
+      "actual": {
+        "before": 79658,
+        "after": 79658
+      }
+    },
+    {
+      "name": "390x844-dark/long-history-latest: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 864,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-dark/empty: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 169,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-dark/error: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 205,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-dark/model-unavailable: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 507,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-dark/approval-expired: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 349,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-light/approval-expired: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 349,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-light: approval is open and answerable",
+      "ok": true,
+      "actual": "fixture deadline has not elapsed"
+    },
+    {
+      "name": "390x844-light/approval-open: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 356,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-light: approval touch targets",
+      "ok": true,
+      "actual": [
+        {
+          "label": "批准发布",
+          "w": 324,
+          "h": 54
+        },
+        {
+          "label": "暂缓",
+          "w": 324,
+          "h": 54
+        },
+        {
+          "label": "先通知团队",
+          "w": 324,
+          "h": 54
+        }
+      ]
+    },
+    {
+      "name": "390x844-light/approval-answered: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 304,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-light/conversation-tools: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 259,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-light/tools-expanded: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 411,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-light/model-picker: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 933,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-light: status pane is desktop-only",
+      "ok": true,
+      "actual": "App.tsx sidePaneFits excludes single-column; no hidden mobile control"
+    },
+    {
+      "name": "390x844-light: real wheel moves detached history",
+      "ok": true,
+      "actual": {
+        "latest": {
+          "top": 80178,
+          "height": 80716,
+          "client": 538,
+          "visible": [],
+          "back": false
+        },
+        "detached": {
+          "top": 79658,
+          "height": 80716,
+          "client": 498,
+          "visible": [],
+          "back": true
+        }
+      }
+    },
+    {
+      "name": "390x844-light/long-history-detached: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 864,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-light: session-scoped history restored",
+      "ok": true,
+      "actual": {
+        "before": 79658,
+        "after": 79658
+      }
+    },
+    {
+      "name": "390x844-light/long-history-latest: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 864,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-light/empty: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 169,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-light/error: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 205,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-light/model-unavailable: viewport and readable pixels",
+      "ok": true,
+      "actual": {
+        "w": 390,
+        "h": 844,
+        "textLength": 507,
+        "bodyWidth": 390
+      }
+    }
+  ],
+  "needs": [
+    "390x844-dark: mobile status pane is not exposed by the workspace; desktop-only visual exemption",
+    "390x844-light: mobile status pane is not exposed by the workspace; desktop-only visual exemption"
+  ],
+  "process": {
+    "chromePid": 27274,
+    "profile": "/var/folders/nr/688p4ygj72z522g_wtr6mv780000gn/T/keel-conversation-cdp-xCpg7i",
+    "chromeExit": {
+      "code": 0,
+      "signal": null
+    }
+  }
+}

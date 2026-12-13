@@ -543,6 +543,12 @@ export interface FixtureOptions {
    * no resolved row for any provider — the state where the provider badge used
    * to call an unknown row 已配置. */
   registryUnavailable?: boolean;
+  /** Add one selectable realtime model to exercise the cross-surface session
+   * confirmation; development tests only. */
+  surfaceSwitchModel?: boolean;
+  /** Fail the plugin inventory read with this status (503 → retryable,
+   * 403 → permission); playback/evidence only. */
+  pluginsFailStatus?: number;
   /** Start the demo tenant on a document whose second provider has no base
    * URL: its models are complete, its provider is not. The card must show the
    * provider 不可用 and its model 不可执行 (server: independent facts). */
@@ -1348,7 +1354,17 @@ export class FixtureClient implements SettingsApi, BoardApi {
       throw new KeelApiError(503, "the registry is unavailable");
     }
     const resolution = this.resolveSelection(this.settingsState.document);
-    return { providers: resolution.providers, issues: resolution.issues };
+    const providers = [...resolution.providers];
+    if (this.options.surfaceSwitchModel) {
+      providers.push({
+        providerId: "fixture-realtime",
+        name: "Realtime Fixture",
+        providerType: "realtime",
+        executable: true,
+        selectable: true,
+      });
+    }
+    return { providers, issues: resolution.issues };
   }
 
   async models(): Promise<ModelsResponse> {
@@ -1367,16 +1383,23 @@ export class FixtureClient implements SettingsApi, BoardApi {
           !(provider.issues ?? []).some((issue) => /^access(\.(env|ref))?$/.test(issue.field)),
       ]),
     );
-    return {
-      models: resolution.models.filter(
-        (model) =>
-          model.enabled === true &&
-          model.executable === true &&
-          credentialed.get(model.providerId) === true,
-      ),
-      issues: [],
-      enforcement: { toolCall: true, media: true },
-    };
+    const models = resolution.models.filter(
+      (model) =>
+        model.enabled === true &&
+        model.executable === true &&
+        credentialed.get(model.providerId) === true,
+    );
+    if (this.options.surfaceSwitchModel) {
+      models.push({
+        providerId: "fixture-realtime",
+        modelId: "fixture-realtime",
+        providerType: "realtime",
+        enabled: true,
+        executable: true,
+        selectable: true,
+      });
+    }
+    return { models, issues: [], enforcement: { toolCall: true, media: true } };
   }
 
   async secrets(): Promise<SecretsView> {
@@ -1828,6 +1851,10 @@ export class FixtureClient implements SettingsApi, BoardApi {
   }
 
   async plugins(): Promise<PluginsView> {
+    if (this.options.pluginsFailStatus) {
+      const status = this.options.pluginsFailStatus;
+      throw new KeelApiError(status, status === 403 ? "forbidden" : "the plugin inventory is unavailable");
+    }
     const started = new Date(Date.now() - 3_600_000).toISOString();
     const plugins = [
         {
@@ -3299,6 +3326,72 @@ export class FixtureClient implements SettingsApi, BoardApi {
     ]);
 
     this.add("demo-empty", "新会话", []);
+
+    // The plugin-renderer sample (change keel-open-intelligent-plugin / #241
+    // P3): one plugin-rendered tool inside an ordinary tool group, so the
+    // conversation can prove a ready tool renderer opens its enclosing group
+    // by default (#259) instead of hiding behind the group's collapse. Asked
+    // for with `?plugins=1` / `host.params.plugins`, so the default sample and
+    // every existing test's expectations stay unchanged.
+    if (this.pluginFixtures) {
+      this.add("demo-plugin-render", "插件渲染", [
+        { kind: "user.message", payload: { text: "把本周发布次数渲染成一张统计卡。", requestId: "seed-plugin-render-1", delivery: "queue", timestamp: base - 260_000 } },
+        {
+          kind: "assistant.message",
+          payload: {
+            role: "assistant",
+            content: [
+              { type: "thinking", thinking: "这个工具返回组件描述，交给插件渲染器画卡片。" },
+              {
+                type: "toolCall",
+                id: "call-oi-render",
+                name: "open_intelligent_render",
+                arguments: { component: "Stat" },
+              },
+            ],
+            inputSeqs: [1],
+            stopReason: "tool_use",
+            timestamp: base - 256_000,
+          },
+        },
+        {
+          kind: "tool.result",
+          payload: {
+            toolCallId: "call-oi-render",
+            toolName: "open_intelligent_render",
+            content: [{ type: "text", text: "发布次数 128，较上周 +12%" }],
+            details: {
+              component: "Stat",
+              props: {
+                label: "发布次数",
+                value: "128",
+                delta: "+12%",
+                detail: "较上周",
+                trend: "up",
+                icon: "activity",
+              },
+            },
+            isError: false,
+            durationMs: 260,
+            timestamp: base - 254_000,
+          },
+        },
+        {
+          kind: "assistant.message",
+          payload: {
+            role: "assistant",
+            content: [{ type: "text", text: "发布次数已渲染为统计卡。" }],
+            inputSeqs: [1],
+            stopReason: "end_turn",
+            timestamp: base - 252_000,
+          },
+        },
+        {
+          kind: "run.finished",
+          payload: { turns: 1, tokensIn: 980, tokensOut: 96, stopReason: "done", durationMs: 2200, provider: "s2api", model: "deepseek-v4.1-flash", timestamp: base - 251_000 },
+        },
+      ]);
+    }
 
     // The OAR sample (change keel-oar-renderer): one external session whose
     // turn carries three `oar.record` events and whose projection is a fake

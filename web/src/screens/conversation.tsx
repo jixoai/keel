@@ -29,11 +29,11 @@
 // NSH components run once and update through fine-grained bindings: every
 // signal/prop is read inside JSX or an `<If>`, never copied into a local at the
 // top of a component (that would freeze the value).
-import { cleanup, effect, type JSX, List, type ListRef, platform, signal, Text, untracked, View, windowSize } from "nsh";
+import { cleanup, effect, keymap, type JSX, List, type ListRef, platform, signal, Text, untracked, View, windowSize } from "nsh";
 import type { CommandInvocationView, ConversationView, DecisionView, QueueItemView, ScrollState, TurnView } from "../data/contract";
 import { store } from "../data/store";
 import { localizeDecision } from "../data/commands";
-import { alpha, Badge, color, ComposerDock, ConversationColumn, row, Skeleton, space, typeScale, zIndex,
+import { alpha, Badge, color, ComposerDock, ConversationColumn, focusRingInset, row, Skeleton, space, typeScale, zIndex,
   box,} from "../ui/kit";
 import { ApprovalCard, EmptyConversation, GuideWaitingRow, OfflineBanner, TurnErrorBanner, TurnRow } from "./messages";
 import { CommandInvocationRow } from "./command-invocation";
@@ -69,6 +69,27 @@ const turnStartSeq = (turn: TurnView): number => {
     .filter((seq): seq is number => typeof seq === "number" && seq > 0);
   return seqs.length ? Math.min(...seqs) : 0;
 };
+
+function TranscriptKeyBindings(props: {
+  onHome: () => void;
+  onEnd: () => void;
+  onPageUp: () => void;
+  onPageDown: () => void;
+}) {
+  // This scope is mounted only while the transcript owns focus. Editors keep
+  // Home/End and page keys; removing the scope with the region prevents global
+  // shortcuts from moving a reader who is writing.
+  keymap.bind(
+    {
+      home: props.onHome,
+      end: props.onEnd,
+      pageup: props.onPageUp,
+      pagedown: props.onPageDown,
+    },
+    { when: "notEditing", repeat: true },
+  );
+  return null;
+}
 
 const submitting = signal<Record<string, boolean>>({});
 const now = signal(Date.now());
@@ -311,6 +332,7 @@ function LlmConversation(props: {
   // The conversation's own width: what the kit's blocks are keyed on. 0 until
   // the first layout lands — the window is the stand-in for that one frame.
   const paneWidthPx = signal(0);
+  const viewportHeightPx = signal(0);
   const paneWidth = () => (paneWidthPx() > 0 ? paneWidthPx() : windowSize().width);
   // The ledger rows, derived once per view: `draft`, `empty`, the list's
   // props and the empty state all ask for them in one render, and a 1000-row
@@ -358,9 +380,21 @@ function LlmConversation(props: {
   };
   const jumpToEnd = () => {
     const id = store.activeId();
+    pendingRestore = null;
     scroll.set({ intent: "following", offset: 0 });
     if (id) store.saveScrollState(id, { intent: "following", offset: 0 });
-    list?.scrollToEnd({ animated: true });
+    // Explicit return-to-latest is an intent to the list's one scroll owner;
+    // instant positioning avoids a second visible path during live updates.
+    list?.scrollToEnd({ animated: false });
+  };
+  const scrollToStart = () => {
+    pendingRestore = null;
+    list?.scrollToOffset({ offset: 0, animated: false });
+  };
+  const pageTranscript = (direction: -1 | 1) => {
+    pendingRestore = null;
+    const page = Math.max(space["3xl"], viewportHeightPx() - space["3xl"]);
+    list?.scrollToOffset({ offset: Math.max(0, scroll().offset + direction * page), animated: false });
   };
   // Take the session's remembered scroll intent as soon as its snapshot is on
   // screen; a detached reader keeps their offset, and the list holds it while
@@ -498,6 +532,7 @@ function LlmConversation(props: {
             its own scroll view inside this box; the box itself never scrolls. */}
         <View
           testID="conversation-viewport"
+          onLayout={(event) => viewportHeightPx.set(event.bounds.size.height)}
           onFocusIn={() => transcriptFocused.set(true)}
           onFocusOut={() => transcriptFocused.set(false)}
           style={{
@@ -513,6 +548,16 @@ function LlmConversation(props: {
               to show yet (the greeting), or there are rows. The list keeps its
               own `<List>` element (the rows are recycled through it), so it is a
               plain sibling `<If>` rather than a branch of an `else` prop. */}
+          <If when={platform.idiom === "terminal" && ready() && !empty()}>
+            <View
+              testID="transcript-keyboard-hint"
+              style={{ paddingHorizontal: space.xl, paddingVertical: space.xs }}
+            >
+              <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+                Page Up/Down 翻页 · Home 最早 · End 最新
+              </Text>
+            </View>
+          </If>
           <If when={loading()}>
             <LoadingRows />
           </If>
@@ -525,6 +570,11 @@ function LlmConversation(props: {
             <List
               ref={list}
               testID="conversation-list"
+              role="region"
+              focusable
+              accessibilityLabel="对话历史"
+              accessibilityHint="Page Up 或 Page Down 翻页，Home 查看最早消息，End 回到最新消息。"
+              focusStyle={focusRingInset()}
               each={rows()}
               keyExtractor={(row) => row.id}
               estimatedItemSize={160}
@@ -554,11 +604,23 @@ function LlmConversation(props: {
             >
               {(row) => <RowCell row={row} />}
             </List>
+            <If when={transcriptFocused()}>
+              <TranscriptKeyBindings
+                onHome={scrollToStart}
+                onEnd={jumpToEnd}
+                onPageUp={() => pageTranscript(-1)}
+                onPageDown={() => pageTranscript(1)}
+              />
+            </If>
           </If>
           {/* The hint that more content sits above: only a long session that
               has actually left the top shows it, and it never intercepts a
               press (the clip box does the real work). */}
-          <If when={overflowing() && scroll().offset > 0 && !transcriptFocused()}>
+          <If
+            when={
+              platform.idiom !== "terminal" && overflowing() && scroll().offset > 0 && !transcriptFocused()
+            }
+          >
             <ConversationTopCollar />
           </If>
         </View>

@@ -129,7 +129,7 @@ export function BrandMark() {
     <View accessibilityLabel="Keel" style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexShrink: 0 }}>
       <KeelMark size={iconSize.xl} />
       <If when={!compact()}>
-        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, letterSpacing: tracking.wide,
+        <Text style={{ fontSize: typeScale.brand, fontWeight: weight.semibold, letterSpacing: tracking.brand,
           color: color.foreground }}>KEEL</Text>
       </If>
     </View>

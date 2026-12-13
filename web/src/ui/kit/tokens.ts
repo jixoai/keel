@@ -8,8 +8,8 @@
 //   2. This file — the scale constants (space / typeScale / zIndex / motion /
 //      lineHeight / weight). They never vary by appearance, so they are code.
 //
-// Scale values follow the zcode reference shell (base font 14, radius 6/8/12/16,
-// 4px spacing ladder). Screens and kit components MUST read these names; a raw
+// Scale values follow Keel's Editorial Workshop language (body 15, prose 17,
+// radius 4/10/16/20, 4px spacing ladder). Screens and kit components MUST read these names; a raw
 // hex color, a raw px font size or a raw z-index in a component is a gate
 // failure (`scripts/kit-imports.mjs`).
 import type { StyleProp, ViewStyle } from "nsh";
@@ -316,11 +316,10 @@ export const touchTarget = 44;
 export const workshop = {
   railWidth: 80,
   railEntryHeight: 64,
-  headerHeight: 64,
+  headerHeight: 52,
   systemBarHeight: 52,
-  welcomeMark: 52,
-  welcomeMeasure: 480,
-  suggestionWidth: 200,
+  welcomeMeasure: 560,
+  suggestionWidth: 560,
 } as const;
 
 /** The dense-row heights the books paper uses for one-, two- and four-line
@@ -328,6 +327,12 @@ export const workshop = {
  * with a description reads `rowHeight.tall`. `rowHeight.base` is the 44px band
  * every list row already clears on a phone. */
 export const rowHeight = {
+  /** 48px — a single-line conversation index item. */
+  session: 48,
+  /** 56px — a two-line session index item. */
+  sessionTall: 56,
+  /** 56px — a decision action in the conversation. */
+  decision: 56,
   /** 30px — the event/detail band (one mono line). */
   dense: 30,
   /** 32px — a status band inside a panel. */
@@ -518,6 +523,8 @@ export const paneMaxRatio = {
 export const box = {
   /** 2px — a rail, an indicator bar, a divider's thickness. */
   bar: 2,
+  /** 3px — the selected conversation row's jade rail. */
+  selectionRail: 3,
   /** 6px — an inline status dot. */
   dot: 6,
   /** 10px — the themed scrollbar's thickness. */
@@ -623,15 +630,15 @@ export const radius = {
   /** 1px — a hairline bar's softened end (a 2px active-tab indicator). */
   hairline: 1,
   xs: 4,
-  /** 6px — chips, badges, menu rows. */
-  sm: 6,
-  /** 8px — buttons, inputs, small controls. */
-  md: 8,
-  /** 12px — cards, panes, popovers. */
+  /** 8px — chips and dense menu rows. */
+  sm: 8,
+  /** 10px — buttons, inputs and controls. */
+  md: 10,
+  /** 12px — secondary utility surfaces. */
   lg: 12,
-  /** 16px — dialogs, the composer shell. */
+  /** 16px — floating composer and panels. */
   xl: 16,
-  /** 20px — large surfaces. */
+  /** 20px — dialogs and large decision surfaces. */
   "2xl": 20,
   pill: 9999,
   /** Semantic roles from the theme file. */
@@ -651,21 +658,25 @@ export const radius = {
  * `typeScale.base` is the body default; `caption` is the muted second line.
  */
 export const typeScale = {
-  "2xs": 9,
-  xs: 10,
-  /** 11px — mono keys and stamp labels (the books shell's data line). It never
-   * carries Chinese prose: the 11px floor is for `domain.action` tokens and
-   * numbers only. */
+  "2xs": 10,
+  xs: 11,
+  /** 11px — mono keys and stamp labels, never Chinese prose. */
   key: 11,
   sm: 12,
+  /** 13px — muted row metadata. */
   caption: 13,
-  base: 14,
-  lg: 16,
-  xl: 18,
-  /** 20px — the books shell's band/section title (design 18–20). */
+  /** 16px — the system-bar wordmark. */
+  brand: 16,
+  /** 15px — Chinese body copy and session-index titles. */
+  base: 15,
+  /** 17px — assistant editorial prose. */
+  prose: 17,
+  lg: 18,
+  xl: 20,
+  /** 20px — a section title. */
   section: 20,
-  "2xl": 24,
-  "3xl": 30,
+  "2xl": 28,
+  "3xl": 40,
 } as const;
 
 /** Letter spacing (CSS `letter-spacing`) for the product's stamps: a mono
@@ -683,6 +694,8 @@ export const tracking = {
   header: 0.6,
   /** 1.4 — a wide-tracked stamp (a plugin's label). */
   wide: 1.4,
+  /** 1.28px — 0.08em tracking on the 16px system-bar wordmark. */
+  brand: 1.28,
   /** -0.2 — a large heading's optical tightening. */
   tight: -0.2,
   /** -0.3 — a section title's optical tightening. */
@@ -699,8 +712,9 @@ export const lineHeight = {
   snug: 1.35,
   /** 1.45 — a mono code preview's leading (denser than body, looser than snug). */
   code: 1.45,
-  normal: 1.5,
-  relaxed: 1.65,
+  normal: 1.6,
+  prose: 1.7,
+  relaxed: 1.7,
 } as const;
 
 export const weight = {

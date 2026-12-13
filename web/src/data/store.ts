@@ -922,6 +922,11 @@ class KeelStore {
   /** Fail the fixture's registry reads while the settings document answers
    * (`fixtureRegistryUnavailable`): cards render with no resolved row. */
   private fixtureRegistryUnavailable = false;
+  /** Add a selectable realtime model for the cross-surface confirmation test. */
+  private fixtureSurfaceSwitchModel = false;
+  /** Fail the plugin inventory read (`fixturePluginsFailStatus`): 503 is
+   * retryable, 403 is permission. Evidence/tests only. */
+  private fixturePluginsFailStatus: number | undefined;
   /** Start the fixture document with an incomplete provider
    * (`fixtureIncompleteProvider`): its models are complete, it is not. */
   private fixtureIncompleteProvider = false;
@@ -990,6 +995,8 @@ class KeelStore {
         Number.isFinite(saveFailAt) && saveFailAt >= 1 ? Math.floor(saveFailAt) : undefined;
       this.fixtureNoSelection = host.params?.fixtureNoSelection === true;
       this.fixtureRegistryUnavailable = host.params?.fixtureRegistryUnavailable === true;
+      this.fixtureSurfaceSwitchModel = host.params?.fixtureSurfaceSwitchModel === true;
+      this.fixturePluginsFailStatus = Number(host.params?.fixturePluginsFailStatus ?? Number.NaN);
       this.fixtureIncompleteProvider = host.params?.fixtureIncompleteProvider === true;
       this.fixtureMissingCredentialSource = host.params?.fixtureMissingCredentialSource === true;
       return true;
@@ -1012,6 +1019,10 @@ class KeelStore {
       Number.isFinite(saveFailAt) && saveFailAt >= 1 ? Math.floor(saveFailAt) : undefined;
     this.fixtureNoSelection = params.get("fixtureNoSelection") === "1";
     this.fixtureRegistryUnavailable = params.get("fixtureRegistryUnavailable") === "1";
+    this.fixtureSurfaceSwitchModel = params.get("fixtureSurfaceSwitchModel") === "1";
+    const pluginsFailStatus = Number(params.get("fixturePluginsFailStatus") ?? Number.NaN);
+    this.fixturePluginsFailStatus =
+      Number.isFinite(pluginsFailStatus) && pluginsFailStatus >= 400 ? Math.floor(pluginsFailStatus) : undefined;
     this.fixtureIncompleteProvider = params.get("fixtureIncompleteProvider") === "1";
     this.fixtureMissingCredentialSource = params.get("fixtureMissingCredentialSource") === "1";
     return this.dev;
@@ -1057,6 +1068,8 @@ class KeelStore {
             settingsFailAt: this.fixtureSettingsFailAt,
             noDefaultSelection: this.fixtureNoSelection,
             registryUnavailable: this.fixtureRegistryUnavailable,
+            surfaceSwitchModel: this.fixtureSurfaceSwitchModel,
+            ...(this.fixturePluginsFailStatus ? { pluginsFailStatus: this.fixturePluginsFailStatus } : {}),
             incompleteProvider: this.fixtureIncompleteProvider,
             missingCredentialSource: this.fixtureMissingCredentialSource,
           },
@@ -3273,6 +3286,10 @@ class KeelStore {
       }
     } catch (error) {
       if (token !== this.pluginsToken) return;
+      // A failed read must not leave the previous account's inventory on
+      // screen: the pane would show stale counts while suppressing the error
+      // (403) or its retry (503). Drop the cache with the failure.
+      this.plugins.set(null);
       this.pluginsError.set(messageOf(error));
       this.pluginsErrorStatus.set(error instanceof KeelApiError ? error.status : null);
     } finally {

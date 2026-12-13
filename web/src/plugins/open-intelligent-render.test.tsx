@@ -107,3 +107,37 @@ test("the real chunk shows a readable placeholder for invalid props", async () =
   expect(app.shows("id:open-intelligent-render-stat")).toBe(false);
   expect(app.texts()).toContain("Open Intelligent · Stat");
 });
+
+// #259's clause ("the tool row is expanded by default while a ready renderer
+// claims the tool") covers the enclosing tool group too: if the group kept the
+// ordinary collapsed default, the renderer would sit behind two folds and the
+// ready contribution would still need a second click. The terminal host
+// intentionally keeps the text row (the contribution targets web/native), so
+// this case runs headless and reports skipped on the terminal grid instead of
+// passing vacuously (#207's pattern).
+//
+// The shared probe harness path resolves relative to the calling test file, so
+// this file (in src/plugins) opens the screens/ probe explicitly.
+const probe = await open("../screens/native-target-probe.harness.tsx");
+await probe.waitFor("id:native-target-probe");
+const target = JSON.parse(probe.texts().join("\n")) as { os?: string; idiom?: string };
+if (typeof target.idiom !== "string") {
+  throw new Error("native target probe did not report platform facts");
+}
+const rendererVisibleTest = target.idiom === "terminal" ? test.skip : test;
+
+rendererVisibleTest("HEADLESS: a plugin-rendered tool is visible inside its group without a second press", async () => {
+  const app = await open("../../App.tsx", {
+    host: { params: { fixture: true, plugins: true } },
+  });
+  await app.waitFor("label:打开会话 插件渲染", { timeout: 30_000 });
+  await app.press("label:打开会话 插件渲染");
+
+  // Deliberately no press on 工具调用组: the group opens itself because one of
+  // its calls has a ready renderer, and the row's own detail opens too.
+  await app.waitFor("id:open-intelligent-render-stat", { timeout: 30_000 });
+  expect(app.shows("id:open-intelligent-render-stat")).toBe(true);
+  expect(app.texts()).toContain("发布次数");
+  expect(app.texts()).toContain("128");
+  expect(app.texts()).toContain("+12%");
+});

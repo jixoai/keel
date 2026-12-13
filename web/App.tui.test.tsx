@@ -417,8 +417,11 @@ test("TUI: MCP app 结果——不挂 iframe，文本兜底与能力提示", asy
   await app.press(TITLE("天气面板"));
   await app.waitFor("text:/24°C/");
 
-  // The call row is a lone tool (family「工具」): expand it to read the result
-  // and the app slot's degradation line.
+  // The call row is a lone tool (family「工具」): the activity group starts
+  // collapsed (DESIGN-LANGUAGE-V2's reading column; `conversation.tui.test.tsx`
+  // pins that default), so open the group, then expand the row to read the
+  // result and the app slot's degradation line.
+  await app.press("label:工具调用组");
   await app.press("label:工具 mcp");
   await app.waitFor("text:/此结果带交互界面；当前客户端以文本显示。|此部署未配置沙箱域/");
   if (app.texts().join("\n").includes("此部署未配置沙箱域")) {

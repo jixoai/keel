@@ -6,8 +6,8 @@
 //
 // Every row is built from the kit (`web/src/ui/kit`): Card for a block, the
 // Collapsible trigger for a fold's handle, Badge for a state token, Separator
-// for the stream's rules, Button (ghost) for the turn's own actions, Radio for
-// the approval options. No numeric font size, radius or z-index is written
+// for the stream's rules, Button (ghost) for the turn's own actions, Button
+// decision actions for approvals. No numeric font size, radius or z-index is written
 // here — `typeScale` / `radius` / `iconSize` / `space` carry them, which is
 // what the migration gate (`scripts/kit-imports.mjs` + review) reads for.
 //
@@ -15,7 +15,7 @@
 // `ToolCallView` is a frozen contract with no family field, so the words and
 // the counts the summary line says them with live in that pure module.
 import { Clipboard, effect, type JSX, keymap, platform, signal, Text, View, windowSize } from "nsh";
-import { Radio, RadioGroup as NativeRadioGroup, TextView } from "nsh/base";
+import { TextView } from "nsh/base";
 import type {
   AttachmentRef,
   DecisionView,
@@ -62,10 +62,10 @@ import {
   box,
   column,
   corners,
+  rowHeight,
   workshop,
   touchTarget,
 } from "../ui/kit";
-import { KeelMark } from "../ui/keel-brand";
 import { McpAppSlot } from "../surfaces/mcp-app";
 import { currentPluginTarget } from "../plugins/forms";
 import { PluginMessagePartSlot, PluginToolRendererEntry, PluginToolRendererSlot, hasPluginToolRenderer } from "../plugins/slots";
@@ -172,16 +172,17 @@ function UserInputRow(props: {
           ))}
         </View>
       ) : null}
-      {/* The reader's own words: the kit's card face, with the bubble's corner
-          cut to the small radius. */}
-      <Card
-        size="sm"
+      {/* The reader's words sit on a quiet, neutral wash—not another card or a
+          jade surface. The answer stays the visual center of the conversation. */}
+      <View
         style={{
           maxWidth: "86%",
-          borderBottomRightRadius: radius.sm, ...corners(),
-          paddingHorizontal: space.lg,
+          borderRadius: radius.xl,
+          ...corners(),
+          paddingHorizontal: space.xl,
           paddingVertical: space.md,
           gap: space.none,
+          backgroundColor: color.muted,
         }}
       >
         <If
@@ -215,7 +216,7 @@ function UserInputRow(props: {
             {props.input.text}
           </Text>
         </If>
-      </Card>
+      </View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
         <If when={props.input.delivery === "guide"}>
           <Badge variant={guideVariant(guideState())} icon="external" label={guideLabel()} />
@@ -578,15 +579,25 @@ function ToolFamilyGroup(props: {
   );
 }
 
-/** A segment's tool work as one card: the kit's Card face, the summary row as
- * the fold's handle, each family (or lone call) as a row inside. */
+/** A segment's tool work as one surface: the summary row is the fold's handle,
+ * each family (or lone call) as a row inside. The group starts collapsed: the
+ * answer is the conversation's subject and the tool work is its evidence, so the
+ * reader opens evidence when they want it (DESIGN-LANGUAGE-V2's reading column).
+ * `conversation.tui.test.tsx` pins that default ("工具工作默认收束"). A group
+ * holding a tool with a ready plugin renderer opens by default instead — the
+ * fallback consults `hasPluginToolRenderer` on the segment's calls — so #259's
+ * AI surface is visible without a press, and never two clicks away. The trigger
+ * takes the same fallback, so one press still collapses it. */
 function ToolGroup(props: { segment: WorkSegment; running: boolean; waiting?: boolean }) {
   const key = props.segment.segmentId;
   const calls = () => props.segment.toolCalls;
-  const open = () => isOpen(expandedTools(), key, true);
+  /** The group's initial-open fallback: a ready plugin renderer inside it claims
+   * the reader's attention; ordinary groups keep the collapsed default. */
+  const pluginRendered = () => calls().some((call) => hasPluginToolRenderer(call.name));
+  const open = () => isOpen(expandedTools(), key, pluginRendered());
   const failed = () => calls().filter((call) => toolTone(call) === "failed").length;
   return (
-    <Card size="sm" style={{ padding: space.sm, gap: space.none }}>
+    <View testID={`activity-group-${key}`} style={{ gap: space.none }}>
       <Collapsible
         open={open()}
         accessibilityLabel="工具调用组"
@@ -622,7 +633,7 @@ function ToolGroup(props: { segment: WorkSegment; running: boolean; waiting?: bo
           icon="tool"
           label={summarizeCalls(calls(), props.running)}
           expanded={open()}
-          onPress={() => toggle(expandedTools, key, true)}
+          onPress={() => toggle(expandedTools, key, pluginRendered())}
           accessibilityLabel="工具调用组"
           focusStyle={focusRingInset()}
         >
@@ -634,7 +645,7 @@ function ToolGroup(props: { segment: WorkSegment; running: boolean; waiting?: bo
           </If>
         </CollapsibleTrigger>
       </Collapsible>
-    </Card>
+    </View>
   );
 }
 
@@ -1494,7 +1505,6 @@ export function ApprovalCard(props: {
     return props.decision().options.find((option) => option.optionId === answer)?.label ?? answer;
   };
   const withSubtitles = () => props.decision().options.every((option) => !!option.description);
-  const rowMinHeight = () => (withSubtitles() ? 52 : 44);
   /** The keyboard cursor's option — undefined until the terminal's ↑↓ moved
    * it. It is what the radios call checked: the question has no answer until
    * the human gives one. */
@@ -1534,16 +1544,17 @@ export function ApprovalCard(props: {
     keymap.bind("enter", () => keyboardReady() && answerCursor(), { when: "notEditing" });
   }
 
-  const title = () => (open() ? "需要你的确认" : answered() ? "已确认" : timedOut() ? "已超时" : "已取消");
+  const title = () =>
+    answered() ? "已确认" : cancelled() ? "已取消" : timedOut() || expired() ? "已超时" : "需要你的确认";
   /** Waiting — the card is parked on the human — is the warning family: this
    * theme has no `interaction-confirmation-*` pair (zcode's green waiting
    * treatment), so the warning tokens carry it. Registered deviation. */
   const waiting = () => open() && !expired();
   const icon = (): IconName => (waiting() ? "alert" : answered() ? "check" : "clock");
   const ink = () =>
-    waiting() || timedOut() || cancelled() ? color.warning : color.mutedForeground;
+    waiting() || timedOut() || expired() || cancelled() ? color.warning : color.mutedForeground;
   const fill = () =>
-    waiting() || timedOut() || cancelled() ? color.warningTint : color.muted;
+    waiting() || timedOut() || expired() || cancelled() ? color.warningTint : color.muted;
 
   return (
     // The row's `px-4`, as the turns have it: the message column carries the
@@ -1551,11 +1562,14 @@ export function ApprovalCard(props: {
     // (`COMPOSER_DOCK_INSET_PX`), so the card keeps the same left/right edge.
     <Card
       accessibilityLabel={`审批 ${props.decision().question}`}
-      style={[
-        { gap: space.lg, marginHorizontal: space.xl },
-        answered() ? { backgroundColor: color.muted } : null,
-        waiting() ? { borderColor: alpha(color.warning, 0.36) } : null,
-      ]}
+      style={{
+        gap: space.lg,
+        marginHorizontal: space.xl,
+        borderWidth: 0,
+        borderRadius: 0,
+        backgroundColor: "transparent",
+        boxShadow: "none",
+      }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
         <View
@@ -1586,10 +1600,11 @@ export function ApprovalCard(props: {
         </If>
       </View>
       <Text
+        testID="approval-question"
         style={{
           userSelect: "text",
-          fontSize: typeScale.base,
-          lineHeight: Math.round(typeScale.base * lineHeight.normal),
+          fontSize: typeScale.section,
+          lineHeight: Math.round(typeScale.section * lineHeight.snug),
           fontWeight: weight.semibold,
           color: answered() ? color.mutedForeground : color.foreground,
         }}
@@ -1606,112 +1621,91 @@ export function ApprovalCard(props: {
                 when={cancelled()}
                 else={
                   <View style={{ gap: space.sm }}>
-                    {/* The options are one set of radios — the base's own
-                        group (role/checked for AT) with the app's children:
-                        indicator, label, description, the recommendation. */}
+                    {/* Approval choices are actions, not a persistent toggle set. */}
                     <View
-                      role="radiogroup"
-                      accessibilityLabel={props.decision().question}
-                      style={{ flexDirection: "column" }}
+                      accessibilityLabel={`审批操作：${props.decision().question}`}
+                      style={{ flexDirection: "column", gap: space.sm }}
                     >
-                      <NativeRadioGroup style={{ flexDirection: "column", gap: space.sm }}>
-                        {props.decision().options.map((option, index) => {
-                          const recommended = () => props.decision().recommendation === option.optionId;
-                          /** The keyboard cursor is this option — the one radio
-                           * of the set that is checked. `checked` follows the
-                           * cursor and never a pre-answered option, because
-                           * the base reports a press on a checked radio as
-                           * nothing: a press here always answers (C4). */
-                          const onCursor = () => cursor() === index;
-                          return (
-                            <Radio
-                              checked={onCursor()}
-                              disabled={locked()}
-                              accessibilityLabel={option.label}
-                              onChange={() => {
-                                if (locked()) return;
-                                approvalCursor.update((map) => ({
-                                  ...map,
-                                  [props.decision().decisionId]: index,
-                                }));
-                                props.onAnswer(props.decision().decisionId, option.optionId);
-                              }}
-                              hoverStyle={{ backgroundColor: color.hover }}
-                              disabledStyle={{ opacity: disabledOpacity }}
-                              style={[
-                                {
-                                  flexDirection: "row",
-                                  alignItems: "center",
-                                  gap: space.md,
-                                  width: "100%",
-                                  minHeight: rowMinHeight(),
-                                  paddingHorizontal: space.lg,
-                                  paddingVertical: space.md,
-                                  borderRadius: radius.md, ...corners(),
-                                  borderWidth: 1,
-                                  backgroundColor: color.card,
-                                },
-                                onCursor()
-                                  ? { borderColor: color.primary, backgroundColor: color.secondary }
-                                  : { borderColor: color.border },
-                              ]}
-                            >
-                              {/* A terminal draws the base's own radio; the
-                                  other hosts get this one indicator. */}
-                              <If when={platform.idiom !== "terminal"}>
-                                <View
-                                  style={{
-                                    width: iconSize.lg,
-                                    height: iconSize.lg,
-                                    borderRadius: radius.pill,
-                                    borderWidth: 1,
-                                    borderColor: onCursor() ? color.primary : color.input,
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                  }}
-                                >
-                                  <If when={onCursor()}>
-                                    <View
-                                      style={{
-                                        width: space.md,
-                                        height: space.md,
-                                        borderRadius: radius.pill,
-                                        backgroundColor: color.primary,
-                                      }}
-                                    />
-                                  </If>
-                                </View>
-                              </If>
-                              <View style={{ flex: 1, gap: space.xxs, justifyContent: "center" }}>
+                      {props.decision().options.map((option, index) => {
+                        const recommended = () => props.decision().recommendation === option.optionId;
+                        /** The arrow-key cursor remains presentation state; the
+                         * server's decision status stays the only answer truth. */
+                        const onCursor = () => cursor() === index;
+                        return (
+                          <View
+                            testID={`approval-option-${option.optionId}-row`}
+                            style={{
+                              height: rowHeight.decision,
+                              minHeight: rowHeight.decision,
+                              width: "100%",
+                              minWidth: 0,
+                              flexShrink: 0,
+                            }}
+                          >
+                          <Button
+                            variant={recommended() ? "default" : index < 2 ? "outline" : "ghost"}
+                            selected={onCursor()}
+                            disabled={locked()}
+                            accessibilityLabel={option.label}
+                            testID={`approval-option-${option.optionId}`}
+                            onPress={() => {
+                              if (locked()) return;
+                              approvalCursor.update((map) => ({
+                                ...map,
+                                [props.decision().decisionId]: index,
+                              }));
+                              props.onAnswer(props.decision().decisionId, option.optionId);
+                            }}
+                            style={{
+                              flex: 1,
+                              alignSelf: "stretch",
+                              flexDirection: "row",
+                              alignItems: "center",
+                              justifyContent: "flex-start",
+                              gap: space.md,
+                              width: "100%",
+                              paddingHorizontal: space.lg,
+                              paddingVertical: space.xs,
+                              borderRadius: radius.md, ...corners(),
+                              borderWidth: onCursor() ? 2 : recommended() || index < 2 ? 1 : 0,
+                              borderColor: recommended()
+                                ? onCursor() ? color.primaryForeground : color.primary
+                                : onCursor() ? color.primary : color.border,
+                              backgroundColor: recommended()
+                                ? color.primary
+                                : onCursor() ? color.selected : "transparent",
+                            }}
+                          >
+                            <View style={{ flex: 1, minWidth: 0, gap: space.xxs, justifyContent: "center" }}>
+                              <Text
+                                style={{
+                                  fontSize: typeScale.base,
+                                  lineHeight: Math.round(typeScale.base * lineHeight.snug),
+                                  fontWeight: weight.semibold,
+                                  color: recommended() ? color.primaryForeground : color.foreground,
+                                }}
+                              >
+                                {option.label}
+                              </Text>
+                              <If when={withSubtitles()}>
                                 <Text
                                   style={{
                                     fontSize: typeScale.caption,
                                     lineHeight: Math.round(typeScale.caption * lineHeight.snug),
-                                    fontWeight: weight.semibold,
-                                    color: color.foreground,
+                                    color: recommended() ? color.primaryForeground : color.mutedForeground,
                                   }}
                                 >
-                                  {option.label}
+                                  {option.description ?? ""}
                                 </Text>
-                                <If when={withSubtitles()}>
-                                  <Text
-                                    style={{
-                                      fontSize: typeScale.sm,
-                                      lineHeight: Math.round(typeScale.sm * lineHeight.snug),
-                                      color: color.mutedForeground,
-                                    }}
-                                  >
-                                    {option.description ?? ""}
-                                  </Text>
-                                </If>
-                              </View>
-                              <If when={recommended()}>
-                                <Badge variant="secondary" label="推荐" />
                               </If>
-                            </Radio>
-                          );
-                        })}
-                      </NativeRadioGroup>
+                            </View>
+                            <If when={recommended()}>
+                              <Badge variant="secondary" label="推荐" />
+                            </If>
+                          </Button>
+                          </View>
+                        );
+                      })}
                     </View>
                     <If when={props.submitting()}>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
@@ -1868,15 +1862,20 @@ export function EmptyConversation(props: { onSuggestion: (text: string) => void;
     <Empty
       testID="conversation-welcome"
       accessibilityLabel="Keel 工作台欢迎区"
-      style={{ flex: 1, minHeight: 0, justifyContent: "center", paddingHorizontal: space.xl, paddingVertical: space["2xl"], gap: space["4xl"] }}
+      // v2 (DESIGN-LANGUAGE-V2 §3.4): a left-aligned editorial opening, no
+      // giant centered mark; the type scale carries the hierarchy. The mark
+      // stays in the shell's BrandMark (accessibilityLabel "Keel"), so the
+      // welcome intentionally no longer owns a second "Joined Keel 品牌标记"
+      // label; this is the clause's replacement, not an a11y loss.
+      style={{ flex: 1, minHeight: 0, justifyContent: "center", alignItems: "flex-start",
+        paddingHorizontal: space.xl, paddingVertical: space["2xl"], gap: space["3xl"] }}
     >
-      <KeelMark size={workshop.welcomeMark} accessibilityLabel="Joined Keel 品牌标记" />
-      <View style={{ width: "100%", maxWidth: workshop.welcomeMeasure, alignItems: "center", gap: space.md }}>
-        <Text style={{ fontSize: typeScale["3xl"], fontWeight: weight.semibold, color: color.foreground, textAlign: "center" }}>
+      <View style={{ width: "100%", maxWidth: workshop.welcomeMeasure, alignItems: "flex-start", gap: space.md }}>
+        <Text style={{ fontSize: typeScale["3xl"], fontWeight: weight.semibold, color: color.foreground, textAlign: "left" }}>
           从一件事开始
         </Text>
-        <Text style={{ fontSize: typeScale.base, lineHeight: Math.round(typeScale.base * lineHeight.relaxed),
-          color: color.mutedForeground, textAlign: "center" }}>
+        <Text style={{ fontSize: typeScale.prose, lineHeight: Math.round(typeScale.prose * lineHeight.prose),
+          color: color.mutedForeground, textAlign: "left" }}>
           说清你想完成什么。Keel 会协助推进，并把过程与结果留在这里。
         </Text>
       </View>
@@ -1884,14 +1883,23 @@ export function EmptyConversation(props: { onSuggestion: (text: string) => void;
       <If when={props.suggestions !== false}>
         <EmptyContent style={{ width: "100%", maxWidth: workshop.welcomeMeasure,
           flexDirection: "column", alignItems: "stretch", gap: space.sm }}>
-          {suggestions.map((text) => (
+          {suggestions.map((text, index) => (
             <Button
-              variant="secondary"
+              testID={`conversation-welcome-suggestion-${index + 1}`}
+              variant="ghost"
               icon="message"
+              iconTrailing="chevron-right"
               label={text}
               accessibilityLabel={`填入建议，不会发送：${text}`}
               focusStyle={focusRingInset()}
-              style={{ minHeight: touchTarget, alignSelf: "stretch", justifyContent: "flex-start", paddingHorizontal: space.lg }}
+              style={{
+                height: rowHeight.band,
+                minHeight: rowHeight.band,
+                alignSelf: "stretch",
+                justifyContent: "space-between",
+                paddingHorizontal: space.lg,
+                borderRadius: radius.none, ...corners(),
+              }}
               onPress={() => props.onSuggestion(text)}
             />
           ))}

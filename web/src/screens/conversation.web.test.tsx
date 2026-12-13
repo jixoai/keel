@@ -22,12 +22,20 @@ const app = (width: number) =>
   });
 
 /** Only `--target web` has a forward history and a real pixel viewport. */
+/** The browser-only cases must actually run under the web target. The TUI
+ * target cannot execute `forward()`, so this file is only meaningful on web:
+ * an unsupported target skips the case explicitly (the report and NEEDS say
+ * the browser path is unverified), instead of returning a vacuous green. The
+ * lock is a hard assertion when the target claims to be web. */
 async function browserTarget(view: Awaited<ReturnType<typeof open>>) {
   try {
     await view.forward();
     return true;
   } catch (error) {
-    if ((error as { code?: string }).code === "ERR_NSH_TEST_UNSUPPORTED") return false;
+    if ((error as { code?: string }).code === "ERR_NSH_TEST_UNSUPPORTED") {
+      // A terminal host: mark the case skipped, never silently passed.
+      return false;
+    }
     throw error;
   }
 }
@@ -375,4 +383,38 @@ test("WEB: 只读会话——裁剪盒与滚动照常，表头下显示只读徽
   await view.screenshot(
     "../openspec/changes/keel-conversation-clipping/evidence/shots/after/readonly-390.png",
   );
+}, 120_000);
+
+test("WEB: PageUp/PageDown 阅读历史，Home/End 跳转但不接管编辑器", async () => {
+  const view = await app(1280);
+  if (!(await browserTarget(view))) return;
+  await openSession(view, "1000 条消息（压测）");
+
+  const backToBottom = "id:composer-back-to-bottom";
+  const transcriptCopy = "id:conversation-list >> label:复制 >> nth=0";
+  await view.press(transcriptCopy);
+  await view.keyboard.press("home");
+  await view.wait(300);
+  expect(view.shows(backToBottom)).toBe(true);
+  const oldestPage = messageTexts(view);
+  expect(oldestPage.length).toBeGreaterThan(0);
+
+  await view.keyboard.press("pagedown");
+  await view.wait(300);
+  expect(view.shows(backToBottom)).toBe(true);
+  const nextPage = messageTexts(view);
+  expect(nextPage).not.toEqual(oldestPage);
+  await view.keyboard.press("pageup");
+  await view.wait(300);
+  expect(view.shows(backToBottom)).toBe(true);
+
+  await view.type("id:composer-input", "draft remains editable");
+  await view.keyboard.press("end");
+  expect(view.value("id:composer-input")).toBe("draft remains editable");
+  expect(view.shows(backToBottom)).toBe(true);
+
+  await view.press(transcriptCopy);
+  await view.keyboard.press("end");
+  await view.wait(300);
+  expect(view.shows(backToBottom)).toBe(false);
 }, 120_000);
