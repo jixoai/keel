@@ -1,5 +1,5 @@
 {
-  "basis": "Deterministic three-way split by measured per-file test runtime from CI run 48976643418 (2026-12-12, the two-shard run), balanced with greedy longest-processing-time assignment and a 1s-per-file safety margin. The union must equal every tracked test file under web/ (scripts/web-tests-shards.mjs --check).",
+  "basis": "Deterministic three-way split by measured per-file test runtime from CI run 48976643418 (2026-12-12, the two-shard run), balanced with greedy longest-processing-time assignment and a 1s-per-file safety margin. The union must equal every tracked test file under web/ (scripts/web-tests-shards.mjs --check). 2026-12-13: the two session-freeze test files were added to a and b so the union check stays complete.",
   "shards": {
     "a": [
       "realtime.test.tsx",
@@ -17,6 +17,7 @@
       "src/data/session-capabilities.test.ts",
       "src/data/shares.test.ts",
       "src/data/store.auth.test.ts",
+      "src/data/store.freeze.test.ts",
       "src/data/store.local-admin.test.ts",
       "src/data/stream-retry.test.tsx",
       "src/data/tasks.test.ts",
@@ -79,6 +80,7 @@
       "src/screens/native-shell.test.tsx",
       "src/screens/oar-run.test.tsx",
       "src/screens/plugins-page.test.ts",
+      "src/screens/session-freeze.tui.test.tsx",
       "src/screens/settings-about.tui.test.tsx",
       "src/screens/settings-account.test.tsx",
       "src/screens/settings-models.test.tsx",
