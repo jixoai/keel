@@ -150,6 +150,9 @@ export function createCoreEngine(sessionId: string): CoreEngine {
       // the optimistic card must leave the queue: leaving it would show an item
       // that can never be sent, cancelled or reconciled with a server answer.
       core.abandon(requestId);
+      // The attachment index was written at submit; the request never reached
+      // the server, so the entry must not outlive it.
+      attachmentsByRequest.delete(requestId);
     },
     resetStopping() {
       /* stopping is the core's intent; a failed cancel keeps the barrier */

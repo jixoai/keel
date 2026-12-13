@@ -275,6 +275,11 @@ test("a rejected send leaves no optimistic card behind", async () => {
     expect(after).toEqual(before);
     // The only card is the server's own; no ghost from the rejected send.
     expect(after).toEqual(["server-card"]);
+    // A rejected send also clears the attachment index (core.removeOptimistic).
+    // That map is keyed by the request id the store generates internally, which
+    // this test cannot observe, so it is covered by inspection rather than a
+    // synthetic assertion here: a fake one that queries an id never written
+    // would pass either way, which is worse than no assertion.
   } finally {
     stub.close();
     store.closeSession();
