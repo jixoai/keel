@@ -118,6 +118,17 @@ func TestEntityRealtimeChildWriter(t *testing.T) {
 	fmt.Println("wrote")
 }
 
+// sseWakeBudget bounds how long a cross-process write may take to surface on
+// an open SSE stream. It is a liveness budget, not a latency SLA: the test
+// asserts that the expected frame arrives at all, and actual latency is only
+// logged. Windows CI runners add process-scheduling and connection jitter
+// (a 1s bound flaked at 1.054s, issue #286).
+const sseWakeBudget = 5 * time.Second
+
+// sseQuietWindow is the negative control's window: before the write, the feed
+// must stay quiet for this long. It sits well inside sseWakeBudget.
+const sseQuietWindow = 750 * time.Millisecond
+
 // sseFrames reads one SSE response into a channel of frames (blank-line
 // separated). It is deliberately transport-level: the test asserts what the
 // browser's EventSource would receive.
@@ -196,6 +207,55 @@ func (s *sseFrames) waitFor(needle string, timeout time.Duration) (time.Duration
 		case <-deadline:
 			return 0, "", false
 		}
+	}
+}
+
+// boardTaskFrame is the part of a task.created SSE view the test depends on:
+// the cursor and the payload fields the board UI renders.
+type boardTaskFrame struct {
+	Cursor  string `json:"cursor"`
+	Type    string `json:"type"`
+	Payload struct {
+		ID     string `json:"id"`
+		Thread string `json:"thread"`
+		By     struct {
+			Actor string `json:"actor"`
+		} `json:"by"`
+	} `json:"payload"`
+}
+
+// assertBoardTaskFrame checks that the frame carries the right content, not
+// just that some frame arrived: the SSE id and JSON cursor must agree, and the
+// event must be the child writer's task.
+func assertBoardTaskFrame(t *testing.T, frame string) {
+	t.Helper()
+	var id, data string
+	for _, line := range strings.Split(frame, "\n") {
+		switch {
+		case strings.HasPrefix(line, "id: "):
+			id = strings.TrimPrefix(line, "id: ")
+		case strings.HasPrefix(line, "data: "):
+			data = strings.TrimPrefix(line, "data: ")
+		}
+	}
+	if id == "" || data == "" {
+		t.Fatalf("task.created frame is missing its SSE id or data line: %q", frame)
+	}
+	var event boardTaskFrame
+	if err := json.Unmarshal([]byte(data), &event); err != nil {
+		t.Fatalf("decode task.created frame: %v (frame: %q)", err, frame)
+	}
+	if event.Cursor != id {
+		t.Fatalf("frame cursor = %q, SSE id = %q; they must agree", event.Cursor, id)
+	}
+	if event.Type != "task.created" {
+		t.Fatalf("frame type = %q, want task.created", event.Type)
+	}
+	if event.Payload.ID == "" || event.Payload.Thread == "" {
+		t.Fatalf("task.created payload = %+v, want a task id and thread", event.Payload)
+	}
+	if event.Payload.By.Actor != "account:child-writer" {
+		t.Fatalf("task.created payload by = %+v, want actor account:child-writer", event.Payload.By)
 	}
 }
 
@@ -331,13 +391,11 @@ func TestEntityRealtimeCrossProcessSSE(t *testing.T) {
 		// can only be the child's commit.
 		stream.drain(500 * time.Millisecond)
 		child.write(t)
-		latency, frame, ok := stream.waitFor(`"kind":"all"`, 2*time.Second)
+		latency, frame, ok := stream.waitFor(`"kind":"all"`, sseWakeBudget)
 		if !ok {
-			t.Fatalf("no `all` identity frame within 2s after the child's TeamBot write")
+			t.Fatalf("no `all` identity frame within %v after the child's TeamBot write", sseWakeBudget)
 		}
-		if latency > time.Second {
-			t.Fatalf("identity wake latency = %v, want <=1s (frame: %s)", latency, frame)
-		}
+		t.Logf("identity wake latency = %v (liveness budget %v, frame: %s)", latency, sseWakeBudget, frame)
 		// The fact is not the delivery: wait for the child's commit receipt,
 		// then the row is visible through the serving process's own authorized
 		// read.
@@ -368,15 +426,20 @@ func TestEntityRealtimeCrossProcessSSE(t *testing.T) {
 		defer stream.close()
 		child := startEntityChild(t, project, "board", "")
 		stream.drain(500 * time.Millisecond)
+		// Negative control: the feed is quiet before the write. If a
+		// task.created frame arrives here, the positive wait below could pass
+		// vacuously; a quiet window well inside the budget rules that out.
+		if _, quietFrame, ok := stream.waitFor(`"type":"task.created"`, sseQuietWindow); ok {
+			t.Fatalf("board feed emitted task.created before the child's write: %s", quietFrame)
+		}
 		child.write(t)
-		latency, frame, ok := stream.waitFor(`"type":"task.created"`, 2*time.Second)
+		latency, frame, ok := stream.waitFor(`"type":"task.created"`, sseWakeBudget)
 		if !ok {
 			child.waitWrote(t)
-			t.Fatalf("no task.created board frame within 2s after the child's board write")
+			t.Fatalf("no task.created board frame within %v after the child's board write", sseWakeBudget)
 		}
-		if latency > time.Second {
-			t.Fatalf("board wake latency = %v, want <=1s (frame: %s)", latency, frame)
-		}
+		t.Logf("board wake latency = %v (liveness budget %v)", latency, sseWakeBudget)
+		assertBoardTaskFrame(t, frame)
 		child.waitWrote(t)
 	})
 }
