@@ -1,0 +1,96 @@
+Before / after amplification for issue #258
+==========================================
+
+Method
+------
+Every row is one call on the real production path, measured with
+`runtime.MemStats.TotalAlloc` deltas after a `runtime.GC()`. Setup that is
+not part of the guarded call (registering a benign schema, warming the
+`schemaCache`, building the payload) runs outside the measured region.
+
+Two throwaway tests did the measurement (deleted before the commit, so they
+stay out of the tree):
+
+    TestZZBeforeAfter   # the whole production call, including its setup
+    TestZZIsolated      # only the guarded call
+
+`before` = the guard block deleted from the source (the "NEGATIVE CONTROL:
+bound removed." substitution), `after` = the committed tree.
+
+Payloads
+--------
+213 bytes is the reference payload size from issue #169/#258. Each test builds
+its payload with `padToPayload` (real-shaped document + JSON whitespace padded
+to exactly 213 bytes) and asserts the byte count, so the numbers below are
+pinned to a size the test checks, not a size a comment claims.
+
+    payload bytes=213   (agenttool, durable, modelprovider — all three print it)
+
+Results — 213-byte input
+------------------------
+
+| path (file:line of the guard)                    | before alloc | after alloc | before msg | after msg |
+|--------------------------------------------------|-------------:|------------:|-----------:|----------:|
+| agenttool/registry.go:242 plugin-schema compile   | 3,871,488    | 13,960      | 0          | 186       |
+| agenttool/registry.go:194 arguments validate      | 12,013,944   | 4,992       | 26         | 154       |
+| durable/tool.go:340 tool-schema compile           | 3,858,456    | 13,320      | 0          | 167       |
+| durable/tool.go:389 tool-arguments validate       | 10,813,464   | 6,600       | 109        | 165       |
+| durable/structured.go:48 structured-schema compile| 2,769,728    | 7,112       | 0          | 167       |
+| durable/structured.go:48 structured-value validate| 11,910,536   | 5,296       | 116        | 218       |
+| modelprovider/validate.go:861 inline compile       | 3,855,856    | 6,400       | 0          | 154       |
+| modelprovider/validate.go:861 SchemaSet compile    | 3,858,776    | 14,584      | 0          | 255       |
+
+Two 73-byte probes show the smallest schema a plugin can write:
+
+| path                                             | before alloc | after alloc |
+|--------------------------------------------------|-------------:|------------:|
+| modelprovider `minimum`:1e999999 (73 bytes)      | 2,760,488    | 11,904      |
+| modelprovider `multipleOf`:1e999999 (73 bytes)   | 6,999,480    | 5,920       |
+
+Amplification removed: 3.9MB -> 14KB (277x), 12.0MB -> 5KB (2,406x) on the
+two extremes. Nothing in the after column exceeds 15KB, and no after error
+text exceeds 255 bytes; every before row that produced a message either
+produced none at all (the library silently compared and returned no error --
+a `minimum` of 1e999999 accepts everything, which is also a correctness
+problem) or produced a nearly expansion-free message while having allocated
+megabytes.
+
+Raw transcripts
+---------------
+`before` (guards deleted, `go test ... -run TestZZIsolated`):
+
+    before-isolated.txt:
+    BEFORE_AFTER agenttool/plugin-schema-compile-only alloc=3871488 msgLen=0
+    BEFORE_AFTER agenttool/arguments-validate-only alloc=12013944 msgLen=26
+    BEFORE_AFTER durable/tool-schema-compile-only alloc=3858456 msgLen=0
+    BEFORE_AFTER durable/tool-arguments-validate-only alloc=10813464 msgLen=109
+    BEFORE_AFTER durable/structured-schema-compile-only alloc=2769728 msgLen=0
+    BEFORE_AFTER durable/structured-value-validate-only alloc=11910536 msgLen=116
+    BEFORE_AFTER modelprovider/inline-schema-compile-only alloc=3855856 msgLen=0
+    BEFORE_AFTER modelprovider/minimum-73-bytes alloc=2760488 msgLen=0
+    BEFORE_AFTER modelprovider/multipleOf-73-bytes alloc=6999480 msgLen=0
+    BEFORE_AFTER modelprovider/schema-set-compile-only alloc=3858776 msgLen=0
+
+`after` (committed tree, same harness):
+
+    after-isolated.txt:
+    BEFORE_AFTER agenttool/plugin-schema-compile-only alloc=13960 msgLen=186
+    BEFORE_AFTER agenttool/arguments-validate-only alloc=4992 msgLen=154
+    BEFORE_AFTER durable/tool-schema-compile-only alloc=13320 msgLen=167
+    BEFORE_AFTER durable/tool-arguments-validate-only alloc=6600 msgLen=165
+    BEFORE_AFTER durable/structured-schema-compile-only alloc=7112 msgLen=167
+    BEFORE_AFTER durable/structured-value-validate-only alloc=5296 msgLen=218
+    BEFORE_AFTER modelprovider/inline-schema-compile-only alloc=6400 msgLen=154
+    BEFORE_AFTER modelprovider/minimum-73-bytes alloc=11904 msgLen=154
+    BEFORE_AFTER modelprovider/multipleOf-73-bytes alloc=5920 msgLen=154
+    BEFORE_AFTER modelprovider/schema-set-compile-only alloc=14584 msgLen=255
+
+Note on the run-to-run spread: the allocation figures move by a few hundred
+bytes between runs (the map walk order differs), which does not change any
+row's order of magnitude. The committed assertions use budgets (64KB per
+refusal, 1KB per error text), not exact numbers, so they are not flaky.
+
+Reference: issue #169 / PR #255 measured 213 bytes -> 1,000,118-byte error
+text + 32.6MB on the modelkind decoder path, and 270 bytes -> 7.4MB on
+modelkind's jsonschema path. This change is the same class fixed at the
+remaining four call sites.

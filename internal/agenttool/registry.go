@@ -18,6 +18,7 @@ import (
 	"sync"
 
 	"github.com/jixoai/keel/internal/agentcore"
+	"github.com/jixoai/keel/internal/numbound"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"golang.org/x/text/language"
 	"golang.org/x/text/message"
@@ -185,6 +186,14 @@ func (r *ToolRegistry) Validate(name string, args json.RawMessage) []FieldError 
 	if err := dec.Decode(&inst); err != nil {
 		return []FieldError{{Field: "", Message: fmt.Sprintf("arguments are not valid JSON: %v", err)}}
 	}
+	// The arguments are model- or plugin-authored, so every number here is
+	// untrusted. jsonschema compares numbers with big.Rat in numValidate
+	// (minimum/maximum/multipleOf/...), and an exponent literal expands there:
+	// {"n":1e999999} allocated ~3MB against a `maximum` while reporting a
+	// harmless-looking "got ∞". Refuse before the library sees the value.
+	if err := numbound.CheckValue(inst); err != nil {
+		return []FieldError{{Field: "", Message: err.Error()}}
+	}
 
 	if err := sch.Validate(inst); err != nil {
 		var verr *jsonschema.ValidationError
@@ -219,9 +228,18 @@ func ValidationErrorResult(toolName string, errs []FieldError) agentcore.AgentTo
 }
 
 // compileSchema compiles a raw JSON Schema document held in memory.
+//
+// The document is plugin-declared, so its numbers are untrusted too: a schema
+// carrying "const": 1e999999 (or minimum/maximum/multipleOf) makes
+// objCompiler.numVal expand the exponent with big.Rat at compile time, and
+// every later Validate compares against it. The bound therefore runs on the
+// decoded document before the compiler sees it.
 func compileSchema(name string, raw json.RawMessage) (*jsonschema.Schema, error) {
 	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
 	if err != nil {
+		return nil, err
+	}
+	if err := numbound.CheckValue(doc); err != nil {
 		return nil, err
 	}
 	c := jsonschema.NewCompiler()

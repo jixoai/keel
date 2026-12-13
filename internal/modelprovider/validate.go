@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/jixoai/keel/internal/numbound"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
@@ -846,9 +847,26 @@ func (s SchemaSet) Validate() error {
 }
 
 // compileInlineSchema compiles a raw JSON Schema document held in memory.
+//
+// The document is declared by a plugin (an inline config/model/parameters
+// schema or a member of its SchemaSet), so its numbers are third-party bytes:
+// objCompiler.numVal expands a const/minimum/maximum/multipleOf exponent with
+// big.Rat at compile time — a 73-byte document with "minimum": 1e999999
+// allocated ~3.9MB here. Refuse the literal before the compiler sees it.
+//
+// This is the only jsonschema entry point in the package (verified: the package
+// calls UnmarshalJSON + NewCompiler + Compile here and nowhere else, and never
+// calls Schema.Validate). There is therefore no instance-side counterpart to
+// guard at this layer: this package validates declarations, not instances. An
+// instance value that ever does reach a compiled provider schema must get its
+// own numbound.CheckValue at that call site, exactly as agenttool's Validate and
+// durable's validateAgainst do.
 func compileInlineSchema(raw json.RawMessage) error {
 	document, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
 	if err != nil {
+		return err
+	}
+	if err := numbound.CheckValue(document); err != nil {
 		return err
 	}
 	compiler := jsonschema.NewCompiler()
