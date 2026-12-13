@@ -123,6 +123,11 @@ export const CAPABILITIES: CapabilitySpec[] = [
   spec("sandbox.read", "查看沙盒", "normal", TENANT_SCOPES),
   spec("sandbox.manage", "管理沙盒", "high", TENANT_SCOPES),
   spec("sandbox.run", "在沙盒内执行", "high", TENANT_SCOPES),
+  // Devices (change keel-work-ia slice C; issue #195 Q1). A device is the SSH
+  // transport target; adding one records a reachability fact, so manage is high
+  // and read is the list projection. Both are tenant-level.
+  spec("device.read", "查看设备", "normal", TENANT_SCOPES),
+  spec("device.manage", "添加与探测设备", "high", TENANT_SCOPES),
   // The board (keel-board-v1): the one task face. `board.manage` opens sync
   // and automation; it is a tenant-scoped management key.
   spec("board.read", "查看任务面", "normal"),
@@ -213,6 +218,7 @@ const DOMAIN_ORDER: Array<{ id: string; label: string; icon: string }> = [
   { id: "skill", label: "技能", icon: "spark" },
   { id: "notification", label: "通知", icon: "message" },
   { id: "shell", label: "终端", icon: "terminal" },
+  { id: "device", label: "设备", icon: "wifi" },
   { id: "task", label: "任务", icon: "check" },
   { id: "board", label: "任务面", icon: "inbox" },
   { id: "source", label: "数据源", icon: "database" },

@@ -1910,3 +1910,31 @@ CREATE TABLE IF NOT EXISTS pin_sort_state (
     CONSTRAINT pin_sort_state_account_fk FOREIGN KEY (tenant_id, owner_account_id)
         REFERENCES accounts (tenant_id, account_id) ON DELETE CASCADE
 );
+
+-- Devices (change keel-work-ia, slice C; issue #195 Q1). A device is the SSH
+-- transport target plus the reachability fact recorded at admission. Two
+-- addresses in one address space are the same device, so (tenant, ssh_address)
+-- is unique: the product can answer "that device is already here" instead of
+-- storing a second row that points at the same host. `probed = false` is a
+-- deliberate state (an explicit --no-probe add), never a default that pretends
+-- a check ran. There is no credential column: DESIGN §5.5 keeps keys and
+-- known_hosts in device management, not in the device row.
+CREATE TABLE IF NOT EXISTS devices (
+    tenant_id    uuid NOT NULL,
+    device_id    text NOT NULL,
+    name         text NOT NULL,
+    ssh_address  text NOT NULL,
+    root_address text NOT NULL,
+    probed       boolean NOT NULL DEFAULT false,
+    status       text NOT NULL DEFAULT 'unverified',
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    updated_at   timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, device_id),
+    CONSTRAINT devices_status_check
+        CHECK (status IN ('online', 'offline', 'unverified')),
+    CONSTRAINT devices_root_address_check
+        CHECK (root_address = 'device://' || device_id)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS devices_by_ssh_address
+    ON devices (tenant_id, ssh_address);

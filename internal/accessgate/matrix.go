@@ -332,6 +332,14 @@ var rules = []Rule{
 	// setting, so it needs the tenant-level sandbox.read key.
 	route(http.MethodGet, "/v1/sandboxes", ModeKey, access.KeySandboxRead),
 
+	// --- devices (change keel-work-ia slice C; issue #195 Q1) --------------
+	// A device is the SSH transport target. Reading the list, adding a device
+	// (which records a reachability fact) and re-probing are tenant-level
+	// actions; there is no per-device relation in this slice.
+	route(http.MethodGet, "/v1/devices", ModeKey, access.KeyDeviceRead),
+	route(http.MethodPost, "/v1/devices", ModeKey, access.KeyDeviceManage),
+	route(http.MethodPost, "/v1/devices/{id}/probe", ModeKey, access.KeyDeviceManage),
+
 	// --- external gateway sessions -----------------------------------------
 	route(http.MethodPost, "/v1/external/sessions", ModeHeldKey, access.KeySessionWrite),
 	route(http.MethodGet, "/v1/external/sessions", ModeHeldKey, access.KeySessionRead),

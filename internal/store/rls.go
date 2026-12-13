@@ -139,6 +139,10 @@ var rlsTenantTables = []string{
 	"project_sessions",
 	"session_pins",
 	"pin_sort_state",
+	// Devices (keel-work-ia slice C, issue #195 Q1): the SSH transport target
+	// plus the admission-time reachability fact. A device row is tenant data,
+	// so a foreign-tenant read returns zero rows under the policy.
+	"devices",
 }
 
 // ApplyRLS applies the RLS migration. It is safe to run on every boot, on a

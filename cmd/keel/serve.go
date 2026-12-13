@@ -2588,8 +2588,13 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		// the deployment fact a settings page must not guess.
 		Sandboxes:          sandboxService,
 		SandboxHostDevices: sandboxHostDevices,
-		IdentityWatch:      identityWatch,
-		StartBotSession:    newBotSessionStarter(st, starter),
+		// Devices (change keel-work-ia slice C; issue #195 Q1): the SSH
+		// transport target and the default-on reachability probe. Device rows
+		// live in the tenant database, so the same store serves both backends;
+		// the prober is left nil so the server uses device.DefaultProber.
+		Devices:         st,
+		IdentityWatch:   identityWatch,
+		StartBotSession: newBotSessionStarter(st, starter),
 		// A Bot's Harness tool list is a whitelist of tools the deployment
 		// actually serves. The lookup is resolved per request, so a plugin
 		// install/uninstall moves what a new save may name without a restart.

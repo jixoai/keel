@@ -83,7 +83,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       24,
+	version:       25,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -110,6 +110,7 @@ var tenantSpec = schemaSpec{
 		{version: 22, statements: tenantSchemaV22},
 		{version: 23, statements: tenantSchemaV23},
 		{version: 24, statements: tenantSchemaV24},
+		{version: 25, statements: tenantSchemaV25},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -171,6 +172,8 @@ var tenantSpec = schemaSpec{
 		"project_members",
 		"project_sessions",
 		"session_pins",
+		// Devices (keel-work-ia slice C, issue #195 Q1).
+		"devices",
 	},
 }
 
@@ -1967,4 +1970,30 @@ var tenantSchemaV24 = []string{
 		PRIMARY KEY (tenant_id, owner_account_id),
 		FOREIGN KEY (tenant_id, owner_account_id) REFERENCES accounts (tenant_id, account_id) ON DELETE CASCADE
 	)`,
+}
+
+// tenantSchemaV25 adds devices (change keel-work-ia, slice C; issue #195 Q1).
+// It mirrors PostgreSQL's devices table field for field, with SQLite's type
+// vocabulary: TEXT ids and addresses, INTEGER for the boolean `probed` and for
+// Unix-microsecond timestamps. The unique (tenant, ssh_address) index is what
+// makes a duplicate address a product answer (device_exists) rather than two
+// rows pointing at one host. There is no credential column by design.
+var tenantSchemaV25 = []string{
+	`CREATE TABLE devices (
+		tenant_id    TEXT NOT NULL,
+		device_id    TEXT NOT NULL,
+		name         TEXT NOT NULL,
+		ssh_address  TEXT NOT NULL,
+		root_address TEXT NOT NULL,
+		probed       INTEGER NOT NULL DEFAULT 0,
+		status       TEXT NOT NULL DEFAULT 'unverified',
+		created_at   INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		updated_at   INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, device_id),
+		CHECK (status IN ('online', 'offline', 'unverified')),
+		CHECK (root_address = 'device://' || device_id)
+	)`,
+
+	`CREATE UNIQUE INDEX devices_by_ssh_address
+		ON devices (tenant_id, ssh_address)`,
 }

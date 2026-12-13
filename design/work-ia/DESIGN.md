@@ -582,7 +582,7 @@ Channel 前缀   #acme-support                  [保存]
 - 顶部常驻说明：「设备本身就是一个 Sandbox。内置 SSH client 连接；密钥与 known_hosts 只在设备管理，Sandbox 不含密钥。OwnerBot 对当前设备全能力。」
 - 行：状态点（online/offline/probing）、设备名（当前设备 Badge）、SSH 连接地址（`ssh://user@host:port` 或「本机」）、来源（本机/SSH 配置/手动）、Sandbox 数、最近探测；动作「探测」「移除」。
 - 地址分两层：`ssh_address` 是设备的 SSH 连接目标，用于探测/连接；`root_address` 是设备根 Sandbox 的地址（`device://<id>`），只在建根 Sandbox 时生成。设备行展示 SSH 地址，Sandbox 树展示根/子 Sandbox 地址；两者不互相覆盖。
-- 添加设备：名称、SSH 地址、从本机 SSH 配置导入（只导入地址/用户，不导入密钥内容）；地址必须是 `ssh://user@host:port`，重复地址返回 `device_exists`，格式/连通失败返回 `device_probe_failed`；先探测通过才可添加；添加时保留 SSH 地址，并自动生成 `device://<id>` 根 Sandbox，OwnerBot 获得完整能力。
+- 添加设备：名称、SSH 地址、从本机 SSH 配置导入（只导入地址/用户，不导入密钥内容）；地址必须是 `ssh://user@host:port`，重复地址返回 `device_exists`，格式/连通失败返回 `device_probe_failed`；**默认先探测可达性，通过才可添加**；`--no-probe` / `skipProbe` 跳过探测，此时设备以 `probed=false`、`status=unverified` 保存，界面与 CLI 都明确标注「未验证」，不得伪装成可达；添加时保留 SSH 地址，并自动生成 `device://<id>` 根 Sandbox，OwnerBot 获得完整能力。
 - 移除设备：当前设备不可移除；根 Sandbox 不算「设备还有 Sandbox」；若存在子 Sandbox 或任一 Session 在使用该设备的 Sandbox，拒绝并提示先删除/迁移；通过后弹确认（「会级联删除设备、根 Sandbox 与关联；无法恢复」），确认后级联删除设备、根 Sandbox 与根 Sandbox 的 Project/Bot 关联。CLI 错误码 `device_current_immutable` / `device_has_sandboxes`。
 - CLI：`keel device list|add|remove|probe`。
 
@@ -619,7 +619,7 @@ Channel 前缀   #acme-support                  [保存]
 | 命令 | 语义 | 关键校验 / 错误 |
 |---|---|---|
 | `keel device list` | 列设备与 Sandbox 数 | 无 |
-| `keel device add --name <n> --address ssh://user@host:port [--from-ssh-config <alias>]` | 保存 SSH 连接地址，并生成独立的 `device://<id>` 根 Sandbox | 地址必须是 SSH；探测失败 `device_probe_failed`；重复地址 `device_exists` |
+| `keel device add --name <n> --address ssh://user@host:port [--no-probe]` | 默认先探测可达性，通过后保存 SSH 连接地址并生成独立的 `device://<id>` 根 Sandbox；`--no-probe` 跳过探测，以 `probed=false`、`status=unverified` 保存，并明确打印 `reachability NOT verified` | 地址必须是 SSH；探测失败 `device_probe_failed`；重复地址 `device_exists` |
 | `keel device remove <device>` | 校验无子 Sandbox、无 Session 使用后，级联删除设备、根 Sandbox 与其 Project/Bot 关联 | 当前设备 `device_current_immutable`；有子 Sandbox 或任一 Sandbox 被 Session 使用 `device_has_sandboxes`；根 Sandbox 本身不阻止删除 |
 | `keel device probe <device>` | 探测 SSH/认证/主机指纹 | 失败 `device_probe_failed` |
 | `keel sandbox list [--device <d>] [--parent <addr>]` | 列 Sandbox 树 | 无 |

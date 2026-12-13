@@ -11,6 +11,23 @@ Device management MUST use a built-in SSH client; credentials and known_hosts MU
 - **THEN** it MUST fail with `device_probe_failed`
 - **AND** when the SSH address already exists, it MUST fail with `device_exists`
 
+#### Scenario: device add probes reachability by default
+- **WHEN** `keel device add --name prod-1 --address ssh://deploy@10.0.4.21:22` runs without an opt-out
+- **THEN** it MUST probe the SSH target before accepting the device
+- **AND** a probe failure MUST fail with `device_probe_failed` and write no row
+- **AND** a passed probe MUST record `probed = true` and `status = online`
+
+#### Scenario: device add can skip the probe, visibly
+- **WHEN** `keel device add ... --no-probe` runs
+- **THEN** it MUST NOT contact the SSH target
+- **AND** the device MUST be stored with `probed = false` and `status = unverified`
+- **AND** the CLI output and the `--json` answer MUST both state that reachability was not verified
+- **AND** the store MUST NOT record `online` for a skipped probe
+
+#### Scenario: a skipped device can be verified later
+- **WHEN** `keel device probe <device>` runs against a device added with `--no-probe`
+- **THEN** a passed probe MUST record `probed = true` and `status = online`
+
 ### Requirement: A Device is its own root Sandbox
 
 A Device MUST store its SSH target (`ssh://user@host:port`) separately from its root Sandbox address (`device://<device-id>`). The Device MUST itself be represented as the root Sandbox, and OwnerBot MUST have full read/write/delete capability on the current device.
