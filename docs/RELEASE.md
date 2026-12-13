@@ -41,12 +41,13 @@ longer receives precompressed sidecars: the main wasm is 9,704,022 B raw vs
 exchange every binary and download drops ~10.2 MiB, and the server can add
 compression later. Local loopback serving is unchanged.
 
-Both `web-client` and `release` run `scripts/assert-web-payload.sh` on the
-archive that will be embedded (the `release` job also covers `reuse_run_id`,
-which skips `web-client`). Both jobs check the structural contract: no
-`.gz`/`.br` entry and `index.html` present. Only `web-client` has the packaged
-source tree, so only it also compares the raw file count with the archive;
-`release` validates the downloaded/reused archive structurally.
+`web-client`, every `go-build` leg and the aggregate `release` job run
+`scripts/assert-web-payload.sh` on the archive that will be embedded (the
+`release` job also covers `reuse_run_id`, which skips `web-client`). All of them
+check the structural contract: no `.gz`/`.br` entry and `index.html` present.
+Only `web-client` has the packaged source tree, so only it also compares the raw
+file count with the archive; the other sites validate the downloaded/reused
+archive structurally.
 
 Measured at `751176ef` with the `9e4796fb` preview-artifact web/client payload
 (not a tag) and the release flags below:
@@ -177,12 +178,34 @@ verified on a Windows machine for this change; see the change's task 8.
 
 ## Native macOS client
 
-The macOS artifacts embed the NSH-compiled AppKit client. The release builds
-the native clients in one `native-macos` job (macOS 15) and the wasm web bundle
-in a parallel `web-client` job (Ubuntu). GitHub's hosted arm64 capacity is
-intermittent; keeping both arches in one macOS job means one queue slot instead
-of two jobs that can both expire in the 15-minute queue. The `release` job only
-assembles the Go binaries.
+The macOS artifacts embed the NSH-compiled AppKit client. Issue #212 split the
+native work into two jobs that no longer serialize on one machine. `reuse_run_id`
+still works: the Windows artifact is optional on reuse (a reused run may predate
+the split, and the aggregate warns and falls back to the web client then).
+
+- `native-macos` builds arm64 + x86_64 only. It runs on the repository variable
+  `MACOS_POOL` (JSON array, documented default `["self-hosted","macOS"]`) and
+  falls back to the GitHub-hosted `macos-15` when the variable is unset, so an
+  unconfigured pool can never leave the job queued.
+- `native-windows` builds the Windows client with cargo-xwin on `WIN_POOL`
+  (`["self-hosted","Windows","X64"]` by default, `windows-latest` when unset).
+  It used to be two steps inside `native-macos` (16.2m + 18.4m in v0.17.0 run
+  48964530790) and is now a separate queue slot.
+
+The wasm web bundle builds in a parallel `web-client` job (Ubuntu). The `release`
+job only aggregates: five `go-build` matrix legs build one product target each
+(linux amd64/arm64, darwin amd64/arm64, windows amd64) and hand the archive plus
+its SHA-256 sidecar to the aggregate, which re-verifies every hash before
+publishing. Nothing is built twice and a failed leg fails the release.
+
+Runners are selected by repository variables, not fixed labels: every
+`runs-on` is `${{ fromJSON(vars.X || '["hosted-fallback"]') }}`. When a
+variable is unset, the expression resolves to the hosted runner, so a missing
+or wrong pool fails open instead of queuing forever (a self-hosted job's
+`timeout-minutes` does not start until a runner picks it up; the platform only
+cancels a self-hosted job after 24 hours in queue). Setting `WIN_POOL` /
+`MACOS_POOL` to a label set is the Owner's switch; pointer labels must match the
+registered runners exactly (`runs-on` requires every label).
 
 ```
 NSH_NATIVE_ARCH=arm64 CARGO_PROFILE_RELEASE_STRIP=none \

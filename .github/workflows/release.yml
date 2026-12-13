@@ -33,13 +33,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # GitHub's hosted macOS arm64 capacity is intermittent; separate native jobs
-  # can wait past the 15-minute queue window and be cancelled. Build both
-  # macOS arches and the cross-compiled Windows client sequentially in one
-  # macOS job (one queue slot) while the web client builds in parallel.
+  # Issue #212: runners are picked by repository variables, never by fixed
+  # labels. `MACOS_POOL` holds a JSON array (documented default
+  # ["self-hosted","macOS"]); when it is unset the expression falls back to the
+  # GitHub-hosted `macos-15`, so a missing pool can never leave the job queued.
+  # `runs-on` is the one place GitHub accepts `fromJSON(vars.X || '[...]')`.
+  #
+  # The macOS job builds arm64 + x86_64 only. The Windows client is its own
+  # `native-windows` job (`WIN_POOL`) so it no longer serializes behind the
+  # macOS machine; both ran back to back in the old single job (16.2m + 18.4m
+  # in v0.17.0 run 48964530790).
   native-macos:
     if: ${{ inputs.reuse_run_id == '' }}
-    runs-on: macos-15
+    runs-on: ${{ fromJSON(vars.MACOS_POOL || '["macos-15"]') }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -63,28 +69,43 @@ jobs:
         run: |
           set -euo pipefail
           rustup toolchain install 1.100.1 --profile minimal
-          rustup target add aarch64-apple-darwin x86_64-apple-darwin x86_64-pc-windows-msvc --toolchain 1.100.1
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin --toolchain 1.100.1
           rustup component add llvm-tools --toolchain 1.100.1
           rustc --version
 
+      # Issue #212: a self-hosted macOS runner keeps its build dirs between
+      # jobs, so the archive layer is only for hosted runners. The target dirs
+      # are fixed (not `runner.temp`, which a hosted runner recreates each job)
+      # and the key includes the NSH version, the Rust toolchain, the host
+      # architecture and `web/nsh.lock`, so a toolchain or dependency change
+      # never reuses stale objects. No secrets are cached.
       - uses: actions/cache@v4
+        if: runner.environment == 'github-hosted'
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            ~/.cargo/bin/cargo-xwin
-            ${{ runner.temp }}/nsh-target-arm64
-            ${{ runner.temp }}/nsh-target-x86_64
-            ${{ runner.temp }}/nsh-windows-target
-          key: nsh-native-${{ runner.arch }}-0.9.0-rust-1.100.1-v1
+            ~/.cache/keel/nsh-target-arm64
+            ~/.cache/keel/nsh-target-x86_64
+          key: nsh-native-${{ runner.os }}-${{ runner.arch }}-0.9.0-rust-1.100.1-${{ hashFiles('web/nsh.lock') }}
+
+      - name: fixed NSH build dirs
+        # Fixed paths, not `runner.temp` (a hosted runner recreates it per job,
+        # and a self-hosted runner must find the previous job's objects): the
+        # same dirs are what actions/cache stores above and what a self-hosted
+        # disk keeps in place.
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.cache/keel/nsh-target-arm64" "$HOME/.cache/keel/nsh-target-x86_64"
+          du -sh "$HOME/.cache/keel" "$HOME/.cargo/registry" 2>/dev/null || true
 
       - name: package the native client (arm64)
         env:
           NSH_NATIVE_ARCH: arm64
-          CARGO_TARGET_DIR: ${{ runner.temp }}/nsh-target-arm64
           CARGO_PROFILE_RELEASE_STRIP: none
         run: |
           set -euo pipefail
+          export CARGO_TARGET_DIR="$HOME/.cache/keel/nsh-target-arm64"
           ./scripts/package-native.sh "$RUNNER_TEMP/native-arm64"
           cp cmd/keel/assets/client.tar.gz "$RUNNER_TEMP/client-arm64.tar.gz"
           REF="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"; VERSION="${REF#v}"
@@ -117,10 +138,10 @@ jobs:
       - name: package the native client (x86_64)
         env:
           NSH_NATIVE_ARCH: x86_64
-          CARGO_TARGET_DIR: ${{ runner.temp }}/nsh-target-x86_64
           CARGO_PROFILE_RELEASE_STRIP: none
         run: |
           set -euo pipefail
+          export CARGO_TARGET_DIR="$HOME/.cache/keel/nsh-target-x86_64"
           ./scripts/package-native.sh "$RUNNER_TEMP/native-x86_64"
           cp cmd/keel/assets/client.tar.gz "$RUNNER_TEMP/client-x86_64.tar.gz"
           REF="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"; VERSION="${REF#v}"
@@ -150,46 +171,6 @@ jobs:
             exit 1
           }
 
-      - name: install cargo-xwin for the Windows cross-build
-        run: |
-          set -euo pipefail
-          if [ ! -x "$HOME/.cargo/bin/cargo-xwin" ]; then
-            rustup run 1.100.1 cargo install --locked cargo-xwin
-          fi
-          "$HOME/.cargo/bin/cargo-xwin" --version
-
-      - name: package the native client (Windows amd64)
-        env:
-          CARGO_TARGET_DIR: ${{ runner.temp }}/nsh-windows-target
-          CARGO_PROFILE_RELEASE_STRIP: none
-        run: |
-          set -euo pipefail
-          ./scripts/package-native-windows.sh "$RUNNER_TEMP/native-windows" "$RUNNER_TEMP/client-windows-amd64.zip"
-          unzip -p "$RUNNER_TEMP/client-windows-amd64.zip" Keel.exe > "$RUNNER_TEMP/Keel.exe"
-          file "$RUNNER_TEMP/Keel.exe"
-          file "$RUNNER_TEMP/Keel.exe" | grep -q 'PE32+' || {
-            echo "::error::native client Windows archive is not a PE32+ binary"
-            exit 1
-          }
-          file "$RUNNER_TEMP/Keel.exe" | grep -q 'x86-64' || {
-            echo "::error::native client Windows archive is not x86-64"
-            exit 1
-          }
-          ls -lh "$RUNNER_TEMP/client-windows-amd64.zip"
-          test -n "$(unzip -Z1 "$RUNNER_TEMP/client-windows-amd64.zip" | grep 'tray-star.*\.svg$')" || {
-            echo "::error::tray icon asset is not inside the Windows client archive"
-            exit 1
-          }
-          caps="$(unzip -p "$RUNNER_TEMP/client-windows-amd64.zip" nsh/capabilities.json)"
-          grep -Eq '"application"[[:space:]]*:[[:space:]]*true' <<<"$caps" || {
-            echo "::error::the Windows bundle does not grant the application capability; the tray would be a no-op"
-            exit 1
-          }
-          grep -Eq '"KEEL_DESKTOP_EXIT_TOKEN"' <<<"$caps" || {
-            echo "::error::the Windows bundle does not grant KEEL_DESKTOP_EXIT_TOKEN; the tray quit could not stop the host (issue #75)"
-            exit 1
-          }
-
       - uses: actions/upload-artifact@v4
         with:
           name: keel-native-client-arm64
@@ -201,6 +182,100 @@ jobs:
           name: keel-native-client-x86_64
           path: ${{ runner.temp }}/client-x86_64.tar.gz
           if-no-files-found: error
+
+
+  native-windows:
+    # Issue #212: the Windows client is its own job on the Windows pool
+    # (`WIN_POOL`, documented default ["self-hosted","Windows","X64"]; unset
+    # falls back to the GitHub-hosted `windows-latest`). It no longer
+    # serializes behind the macOS machine (16.2m of x86_64 + 18.4m of Windows
+    # in v0.17.0 run 48964530790).
+    #
+    # The pack and its checks are pure Go (`scripts/native-client-zip`): a
+    # Windows self-hosted pool may have no zip/unzip/grep and can have neither
+    # a usable bash (the WSL stub can win PATH) nor a PowerShell that may run
+    # scripts (the pool's execution policy). Every step below is therefore
+    # `shell: bash` on a POSIX-only command set, or a Go command.
+    if: ${{ inputs.reuse_run_id == '' }}
+    runs-on: ${{ fromJSON(vars.WIN_POOL || '["windows-latest"]') }}
+    timeout-minutes: 60
+    env:
+      # Shared with the macOS job and the hosted cache keys: the same pinned
+      # NSH version and Rust toolchain.
+      NSH_VERSION: v0.9.0
+      RUST_VERSION: "1.100.1"
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          # A self-hosted runner keeps its working tree between jobs; only a
+          # hosted runner can start from a fresh checkout (which is also what
+          # makes `clean: false` safe on a persistent disk).
+          clean: ${{ runner.environment != 'self-hosted' }}
+
+      - uses: native-shell/setup-nsh@v1
+        id: nsh
+        with:
+          version: v0.9.0
+
+      - name: verify the NSH pin
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "setup-nsh resolved ${{ steps.nsh.outputs.nsh-version }}"
+          test "${{ steps.nsh.outputs.version }}" = "0.9.0"
+
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: install Rust 1.100.1 and the Windows target
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup target add x86_64-pc-windows-msvc --toolchain 1.100.1
+          rustup component add llvm-tools --toolchain 1.100.1
+          rustc --version
+
+      - name: install cargo-xwin
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -x "$HOME/.cargo/bin/cargo-xwin" ]; then
+            rustup run 1.100.1 cargo install --locked cargo-xwin
+          fi
+          "$HOME/.cargo/bin/cargo-xwin" --version
+
+      - name: fixed NSH build dir
+        # Fixed path (see native-macos): the self-hosted disk keeps it in
+        # place; the hosted job receives it from actions/cache below.
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.cache/keel/nsh-target-windows"
+          du -sh "$HOME/.cache/keel" 2>/dev/null || true
+
+      - uses: actions/cache@v4
+        if: runner.environment == 'github-hosted'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/cargo-xwin
+            ~/.cache/keel/nsh-target-windows
+          key: nsh-native-windows-${{ runner.os }}-${{ runner.arch }}-${{ env.NSH_VERSION }}-rust-${{ env.RUST_VERSION }}-${{ hashFiles('web/nsh.lock') }}
+
+      - name: package the native client (Windows amd64)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CARGO_TARGET_DIR="$HOME/.cache/keel/nsh-target-windows"
+          ./scripts/package-native-windows.sh "$RUNNER_TEMP/native-windows" "$RUNNER_TEMP/client-windows-amd64.zip"
+          REF="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"; VERSION="${REF#v}"
+          go run ./scripts/native-client-zip verify "$RUNNER_TEMP/client-windows-amd64.zip" "$VERSION"
+          ls -lh "$RUNNER_TEMP/client-windows-amd64.zip"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -284,48 +359,22 @@ jobs:
           path: ${{ runner.temp }}/web-artifact/*
           if-no-files-found: error
 
-  release:
-    needs: [native-macos, web-client]
-    if: ${{ always() && (inputs.reuse_run_id != '' || (needs.native-macos.result == 'success' && needs.web-client.result == 'success')) }}
+  version-gate:
+    # The tag must point at the checked-out source and the binary's reported
+    # version must equal the tag. It runs before the Go matrix so a wrong tag
+    # fails in seconds instead of after five builds.
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
-
       - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           cache: true
-
-      - uses: actions/download-artifact@v4
-        if: inputs.reuse_run_id == ''
-        with:
-          pattern: keel-native-client-*
-          path: ${{ runner.temp }}/native-client
-          merge-multiple: true
-
-      - uses: actions/download-artifact@v4
-        if: inputs.reuse_run_id == ''
-        with:
-          name: keel-web
-          path: ${{ runner.temp }}/web-client
-
-      - name: download reusable build artifacts
-        if: inputs.reuse_run_id != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/native-client" "$RUNNER_TEMP/web-client"
-          for name in keel-native-client-arm64 keel-native-client-x86_64; do
-            gh run download "${{ inputs.reuse_run_id }}" --repo "$GITHUB_REPOSITORY" -n "$name" -D "$RUNNER_TEMP/native-client"
-          done
-          if ! gh run download "${{ inputs.reuse_run_id }}" --repo "$GITHUB_REPOSITORY" -n keel-native-client-windows -D "$RUNNER_TEMP/native-client"; then
-            echo "::warning::reused run has no Windows native artifact; Windows will use the web client"
-          fi
-          gh run download "${{ inputs.reuse_run_id }}" --repo "$GITHUB_REPOSITORY" -n keel-web -D "$RUNNER_TEMP/web-client"
-
       - name: version gate (tag ↔ keel version)
         id: ver
         run: |
@@ -344,10 +393,211 @@ jobs:
           fi
           echo "✓ tag v$VERSION matches the binary's reported version"
 
-      - name: stage web client
+  go-build:
+    # Issue #212: the five product targets build in parallel instead of in one
+    # serial loop. Each leg builds exactly one target, so nothing is built
+    # twice; the matrix has no `continue-on-error` and no allowed failure, and a
+    # failed leg fails the release (the aggregator only runs when every leg
+    # succeeded).
+    needs: [version-gate, native-macos, native-windows, web-client]
+    # The version gate must also pass: it reads the tag and the built
+    # version before the matrix starts, so a wrong tag has to fail here,
+    # not after five builds. `always()` keeps the aggregator informative
+    # when a leg fails, but a failed gate must not be skipped over.
+    if: ${{ always() && needs.version-gate.result == 'success' && (inputs.reuse_run_id != '' || (needs.native-macos.result == 'success' && needs.native-windows.result == 'success' && needs.web-client.result == 'success')) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - { goos: linux, goarch: amd64 }
+          - { goos: linux, goarch: arm64 }
+          - { goos: darwin, goarch: arm64 }
+          - { goos: darwin, goarch: amd64 }
+          - { goos: windows, goarch: amd64 }
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          # Hosted runners get the actions cache; a self-hosted runner keeps
+          # the fixed dirs below between jobs instead.
+          cache: ${{ runner.environment != 'self-hosted' }}
+      - name: fixed Go cache (self-hosted)
+        if: runner.environment == 'self-hosted'
+        run: |
+          mkdir -p "$HOME/.cache/keel/go-build" "$HOME/.cache/keel/go-mod"
+          {
+            echo "GOCACHE=$HOME/.cache/keel/go-build"
+            echo "GOMODCACHE=$HOME/.cache/keel/go-mod"
+          } >> "$GITHUB_ENV"
+      - name: download the shared web payload
+        # The embedding contract is the same for every target: one raw-only
+        # web.tar.gz. A reuse run supplies it from its own artifacts.
+        if: inputs.reuse_run_id == ''
+        uses: actions/download-artifact@v4
+        with:
+          name: keel-web
+          path: ${{ runner.temp }}/web-client
+      - name: download the native client for this target
+        if: inputs.reuse_run_id == '' && (matrix.target.goos == 'darwin' || matrix.target.goos == 'windows')
+        uses: actions/download-artifact@v4
+        with:
+          pattern: keel-native-client-*
+          path: ${{ runner.temp }}/native-client
+          merge-multiple: true
+      - name: download reusable build artifacts
+        if: inputs.reuse_run_id != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          VERSION="${{ steps.ver.outputs.version }}"
+          mkdir -p "$RUNNER_TEMP/native-client" "$RUNNER_TEMP/web-client"
+          gh run download "${{ inputs.reuse_run_id }}" --repo "$GITHUB_REPOSITORY" -n keel-web -D "$RUNNER_TEMP/web-client"
+          case "${{ matrix.target.goos }}" in
+            darwin)
+              for name in keel-native-client-arm64 keel-native-client-x86_64; do
+                gh run download "${{ inputs.reuse_run_id }}" --repo "$GITHUB_REPOSITORY" -n "$name" -D "$RUNNER_TEMP/native-client"
+              done
+              ;;
+            windows)
+              if ! gh run download "${{ inputs.reuse_run_id }}" --repo "$GITHUB_REPOSITORY" -n keel-native-client-windows -D "$RUNNER_TEMP/native-client"; then
+                echo "::warning::reused run has no Windows native artifact; Windows will use the web client"
+              fi
+              ;;
+          esac
+      - name: assert embedded web payload is raw-only
+        run: bash scripts/assert-web-payload.sh "$RUNNER_TEMP/web-client/web.tar.gz"
+      # A reused run's payload was stamped under whatever tag that run built.
+      # Publishing it under this tag without checking would ship a binary whose
+      # reported version disagrees with the release name.
+      - name: assert a reused payload carries this tag's version
+        if: inputs.reuse_run_id != ''
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/reused-web"
+          tar -xzf "$RUNNER_TEMP/web-client/web.tar.gz" -C "$RUNNER_TEMP/reused-web"
+          node scripts/inject-web-version.mjs --verify "$RUNNER_TEMP/reused-web"
+      - name: build the single keel binary (${{ matrix.target.goos }}/${{ matrix.target.goarch }})
+        env:
+          NATIVE_CLIENT_DIR: ${{ runner.temp }}/native-client
+          WEB_TAR: ${{ runner.temp }}/web-client/web.tar.gz
+          VERSION: ${{ needs.version-gate.outputs.version }}
+          GOOS_TARGET: ${{ matrix.target.goos }}
+          GOARCH_TARGET: ${{ matrix.target.goarch }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist build
+          OUT="keel"
+          if [ "$GOOS_TARGET" = "windows" ]; then
+            OUT="$OUT.exe"
+          fi
+          DIR="build/$GOOS_TARGET-$GOARCH_TARGET"
+          mkdir -p "$DIR"
+
+          # Common embedded assets: one compressed web archive, icon and
+          # release README. There is no PostgreSQL asset directory any more.
+          rm -rf cmd/keel/assets/web
+          rm -f cmd/keel/assets/web.tar.gz cmd/keel/assets/client.zip cmd/keel/assets/pg.txz
+          cp "$WEB_TAR" cmd/keel/assets/web.tar.gz
+          cp web/icon.png cmd/keel/assets/icon.png
+          cp README.md cmd/keel/assets/README.md
+          if [ "$GOOS_TARGET" = "darwin" ]; then
+            # The native job names its archives after the NSH arch
+            # (`arm64`, `x86_64`), while Go calls Intel `amd64`.
+            case "$GOARCH_TARGET" in
+              arm64) native_arch=arm64 ;;
+              amd64) native_arch=x86_64 ;;
+              *) echo "::error::no native client for darwin/$GOARCH_TARGET"; exit 1 ;;
+            esac
+            cp "$NATIVE_CLIENT_DIR/client-$native_arch.tar.gz" cmd/keel/assets/client.tar.gz
+          elif [ "$GOOS_TARGET" = "windows" ]; then
+            if [ -f "$NATIVE_CLIENT_DIR/client-windows-amd64.zip" ]; then
+              cp "$NATIVE_CLIENT_DIR/client-windows-amd64.zip" cmd/keel/assets/client.zip
+              printf 'native client for windows is client.zip\n' > cmd/keel/assets/client.tar.gz
+            else
+              printf 'native client for windows is unavailable in this build; web fallback\n' > cmd/keel/assets/client.tar.gz
+            fi
+          else
+            printf 'native client is macOS/Windows-only; this build uses the web/TUI host\n' > cmd/keel/assets/client.tar.gz
+          fi
+
+          # One product build, tag-free: SQLite, the board SQLite adapter and
+          # the kernel/placement SQLite graph are linked into every binary, so
+          # `keel start` never needs PostgreSQL or a DSN. There are no storage
+          # build variants and no variant tags (keel_thin/keel_pg_embedded/
+          # keel_lite are gone).
+          echo "→ $GOOS_TARGET/$GOARCH_TARGET keel"
+          CGO_ENABLED=0 GOOS="$GOOS_TARGET" GOARCH="$GOARCH_TARGET" go build \
+            -buildvcs=false -trimpath -ldflags "-s -w -X main.version=$VERSION" \
+            -o "$DIR/$OUT" ./cmd/keel
+
+          ARCHIVE="dist/keel-$VERSION-$GOOS_TARGET-$GOARCH_TARGET"
+          cp README.md "$DIR/README.md"
+          if [ "$GOOS_TARGET" = "windows" ]; then
+            (cd "$DIR" && zip -q -r "../../$ARCHIVE.zip" "$OUT" README.md)
+            ARCHIVE="$ARCHIVE.zip"
+            # Explorer and the Start Menu read the icon from the PE resource
+            # section of the outer Go executable; a PNG in the repo proves
+            # nothing. Verified in the leg that built it.
+            go run ./scripts/verify-pe-icon "$DIR/$OUT"
+          else
+            tar -C "$DIR" -czf "$ARCHIVE.tar.gz" "$OUT" README.md
+            ARCHIVE="$ARCHIVE.tar.gz"
+          fi
+          ls -lh "$ARCHIVE"
+          # The handoff proves the bytes survived the artifact transfer: the
+          # aggregator recomputes this hash and compares. The sidecar is written
+          # here, beside the archive, and travels with it.
+          ( cd dist && sha256sum "$(basename "$ARCHIVE")" | tee "$(basename "$ARCHIVE").sha256" )
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keel-binary-${{ matrix.target.goos }}-${{ matrix.target.goarch }}
+          path: dist/keel-${{ needs.version-gate.outputs.version }}-${{ matrix.target.goos }}-${{ matrix.target.goarch }}.*
+          if-no-files-found: error
+
+  release:
+    # Aggregation only: it builds no target (the matrix built each one once),
+    # verifies every handed-off archive against the hash its build leg
+    # reported, applies the size guardrails, writes SHA256SUMS.txt and
+    # publishes. Fail-closed: it requires every go-build leg and the
+    # version-gate to have succeeded.
+    needs: [version-gate, go-build, web-client]
+    if: ${{ always() && needs.version-gate.result == 'success' && needs.go-build.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - uses: actions/download-artifact@v4
+        if: inputs.reuse_run_id == ''
+        with:
+          name: keel-web
+          path: ${{ runner.temp }}/web-client
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: keel-binary-*
+          path: dist
+          merge-multiple: true
+
+      - name: download reusable web artifact
+        if: inputs.reuse_run_id != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/web-client"
+          gh run download "${{ inputs.reuse_run_id }}" --repo "$GITHUB_REPOSITORY" -n keel-web -D "$RUNNER_TEMP/web-client"
+
+      - name: stage the web client
+        run: |
+          set -euo pipefail
+          VERSION="${{ needs.version-gate.outputs.version }}"
           mkdir -p dist
           cp "$RUNNER_TEMP/web-client"/keel-web-*.zip "dist/keel-web-$VERSION.zip"
           test -f "$RUNNER_TEMP/web-client/web.tar.gz"
@@ -356,85 +606,36 @@ jobs:
       - name: assert embedded web payload is raw-only
         # This job also serves `reuse_run_id`, which skips the web-client job
         # (and its packaging assertion). Validate whatever artifact was
-        # downloaded or reused before it is embedded into any binary.
-        run: |
-          bash scripts/assert-web-payload.sh "$RUNNER_TEMP/web-client/web.tar.gz"
+        # downloaded or reused before it is published beside the binaries.
+        run: bash scripts/assert-web-payload.sh "$RUNNER_TEMP/web-client/web.tar.gz"
 
-      - name: build the single keel binary
-        env:
-          NATIVE_CLIENT_DIR: ${{ runner.temp }}/native-client
-          WEB_TAR: ${{ runner.temp }}/web-client/web.tar.gz
+      - name: verify handed-off SHAs
+        # Every archive arrived with the SHA its own build leg printed. Recompute
+        # it here: a truncated or swapped artifact fails before it is published,
+        # and the release notes never carry a hash nobody checked.
         run: |
           set -euo pipefail
-          VERSION="${{ steps.ver.outputs.version }}"
-          mkdir -p dist build
-          for target in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64 windows/amd64; do
-            GOOS="${target%/*}"; GOARCH="${target#*/}"
-            OUT="keel"
-            if [ "$GOOS" = "windows" ]; then
-              OUT="$OUT.exe"
-            fi
-            DIR="build/$GOOS-$GOARCH"
-            mkdir -p "$DIR"
-
-            # Common embedded assets: one compressed web archive, icon and
-            # release README. There is no PostgreSQL asset directory any more.
-            rm -rf cmd/keel/assets/web
-            rm -f cmd/keel/assets/web.tar.gz cmd/keel/assets/client.zip cmd/keel/assets/pg.txz
-            cp "$WEB_TAR" cmd/keel/assets/web.tar.gz
-            cp web/icon.png cmd/keel/assets/icon.png
-            cp README.md cmd/keel/assets/README.md
-            if [ "$GOOS" = "darwin" ]; then
-              # The native job names its archives after the NSH arch
-              # (`arm64`, `x86_64`), while Go calls Intel `amd64`.
-              case "$GOARCH" in
-                arm64) native_arch=arm64 ;;
-                amd64) native_arch=x86_64 ;;
-                *) echo "::error::no native client for darwin/$GOARCH"; exit 1 ;;
-              esac
-              cp "$NATIVE_CLIENT_DIR/client-$native_arch.tar.gz" cmd/keel/assets/client.tar.gz
-            elif [ "$GOOS" = "windows" ]; then
-              if [ -f "$NATIVE_CLIENT_DIR/client-windows-amd64.zip" ]; then
-                cp "$NATIVE_CLIENT_DIR/client-windows-amd64.zip" cmd/keel/assets/client.zip
-                printf 'native client for windows is client.zip\n' > cmd/keel/assets/client.tar.gz
-              else
-                printf 'native client for windows is unavailable in this build; web fallback\n' > cmd/keel/assets/client.tar.gz
-              fi
-            else
-              printf 'native client is macOS/Windows-only; this build uses the web/TUI host\n' > cmd/keel/assets/client.tar.gz
-            fi
-
-            # One product build, tag-free: SQLite, the board SQLite adapter and
-            # the kernel/placement SQLite graph are linked into every binary, so
-            # `keel start` never needs PostgreSQL or a DSN. There are no storage
-            # build variants and no variant tags (keel_thin/keel_pg_embedded/
-            # keel_lite are gone).
-            echo "→ $GOOS/$GOARCH keel"
-            CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build \
-              -buildvcs=false -trimpath -ldflags "-s -w -X main.version=$VERSION" \
-              -o "$DIR/$OUT" ./cmd/keel
-
-            cp README.md "$DIR/README.md"
-            if [ "$GOOS" = "windows" ]; then
-              (cd "$DIR" && zip -q -r "../../dist/keel-$VERSION-$GOOS-$GOARCH.zip" "$OUT" README.md)
-            else
-              tar -C "$DIR" -czf "dist/keel-$VERSION-$GOOS-$GOARCH.tar.gz" "$OUT" README.md
-            fi
-            ls -lh "$DIR/$OUT"
+          cd dist
+          shopt -s nullglob
+          sidecars=(*.sha256)
+          [ "${#sidecars[@]}" -gt 0 ] || {
+            echo "::error::no .sha256 sidecar arrived; the handoff cannot be verified"
+            exit 1
+          }
+          for sidecar in "${sidecars[@]}"; do
+            sha256sum -c "$sidecar"
           done
-          # The next checkout/build starts from the placeholder again.
-          rm -rf cmd/keel/assets/web cmd/keel/assets/web.tar.gz cmd/keel/assets/icon.png cmd/keel/assets/README.md
-          rm -f cmd/keel/assets/client.zip cmd/keel/assets/pg.txz
-          git checkout -- cmd/keel/assets/client.tar.gz 2>/dev/null || true
-          ls -la dist
-
-      - name: verify Windows icon resources
-        # Explorer and the Start Menu read the icon from the PE resource
-        # section of the outer Go executable; a PNG in the repo proves nothing.
-        # This fails the release if the single keel.exe lost its RT_ICON group.
-        run: |
-          set -euo pipefail
-          go run ./scripts/verify-pe-icon build/windows-amd64/keel.exe
+          for archive in *.tar.gz *.zip; do
+            case "$archive" in
+              keel-web-*) continue ;;
+            esac
+            sidecar="$archive.sha256"
+            [ -f "$sidecar" ] || {
+              echo "::error::$archive has no build-leg hash"
+              exit 1
+            }
+          done
+          echo "✓ ${#sidecars[@]} archives match the hashes their build legs reported"
 
       - name: size report and guardrails
         env:
@@ -450,6 +651,7 @@ jobs:
           fail=0
           for f in *; do
             [ "$f" = "SHA256SUMS.txt" ] && continue
+            case "$f" in *.sha256) continue ;; esac
             size="$(stat -c %s "$f")"
             printf '%-56s %14d\n' "$f" "$size"
             case "$f" in
@@ -466,7 +668,7 @@ jobs:
       - name: checksums
         run: |
           cd dist
-          rm -f SHA256SUMS.txt
+          rm -f SHA256SUMS.txt ./*.sha256
           for f in $(ls | grep -v '^SHA256SUMS.txt$' | sort); do
             sha256sum "$f" >> SHA256SUMS.txt
           done
@@ -476,7 +678,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="${{ steps.ver.outputs.tag }}"
+          TAG="${{ needs.version-gate.outputs.tag }}"
           NOTES_FILE="docs/releases/$TAG.md"
           # Every release must ship its own changelog, so the tagged tree is the
           # only source of the release body. There is deliberately no generic
@@ -487,5 +689,5 @@ jobs:
             exit 1
           fi
           echo "using release notes from $NOTES_FILE"
-          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "keel ${{ steps.ver.outputs.version }}" --notes-file "$NOTES_FILE" --verify-tag || \
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "keel ${{ needs.version-gate.outputs.version }}" --notes-file "$NOTES_FILE" --verify-tag || \
             gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber

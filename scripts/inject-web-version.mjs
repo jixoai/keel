@@ -220,6 +220,18 @@ function isMainModule() {
   }
 }
 
+/** The product version a packaged web tree carries, read back from the
+ *  build-info file the packaging step writes. */
+export function readPackagedVersion(webRoot) {
+  const file = path.join(webRoot, BUILD_INFO_FILE);
+  const text = readFileSync(file, "utf8");
+  const match = text.match(/__KEEL_VERSION__\s*=\s*("([^"]*)"|\d+)/);
+  if (!match) {
+    throw new Error(`${BUILD_INFO_FILE} carries no __KEEL_VERSION__; the payload was not stamped`);
+  }
+  return match[1].replace(/"/g, "");
+}
+
 const isMain = isMainModule();
 
 if (isMain) {
@@ -231,6 +243,32 @@ if (isMain) {
       console.log(
         `inject-web-version: versions agree (cmd/keel/main.go=${productVersion} web/nsh.json=${manifestVersion} build=${build})`,
       );
+    } catch (error) {
+      console.error(`inject-web-version: ${asError(error)}`);
+      process.exit(1);
+    }
+    process.exit(0);
+  }
+  // `--verify <packaged-web-root>` answers "was this payload stamped with the
+  // version we are about to publish?" It exists for the artifact-reuse path:
+  // a reused run's web archive was built under some other tag, and publishing
+  // it under this tag without checking would ship a binary whose reported
+  // version disagrees with the release name.
+  if (process.argv[2] === "--verify") {
+    const webRoot = process.argv[3];
+    if (!webRoot) {
+      console.error("inject-web-version: --verify needs a packaged web root");
+      process.exit(2);
+    }
+    try {
+      const expected = readProductVersion(ROOT);
+      const actual = readPackagedVersion(path.resolve(webRoot));
+      if (actual !== expected) {
+        throw new Error(
+          `the payload says ${actual} but this tree is ${expected}; refusing to publish a reused artifact from another tag`,
+        );
+      }
+      console.log(`inject-web-version: payload version ${actual} matches`);
     } catch (error) {
       console.error(`inject-web-version: ${asError(error)}`);
       process.exit(1);

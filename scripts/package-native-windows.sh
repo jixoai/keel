@@ -6,8 +6,13 @@
 # off PATH, exactly like scripts/package-native.sh does for macOS. The runner is
 # x86_64 because the Go Windows release target is windows/amd64.
 #
+# The archive itself is written and verified by `go run ./scripts/native-client-zip`
+# (pure Go): a Windows self-hosted pool that builds this has no guaranteed
+# zip/unzip/grep and may have no usable bash, and the same tool is what the
+# release's `native-windows` job calls directly.
+#
 # Usage: scripts/package-native-windows.sh [out-dir] [zip-path]
-# Env:   NSH_RUST_TOOLCHAIN=1.100.1-aarch64-apple-darwin
+# Env:   NSH_RUST_TOOLCHAIN=1.100.1-<host> (default: the host triple)
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -87,24 +92,12 @@ test -d "$app/nsh" || {
 }
 
 # Zip the app directory without a wrapping folder, so extraction yields
-# client/Keel.exe and its sibling nsh/ bundle directly.
-entries=()
-while IFS= read -r entry; do
-  entries+=("$entry")
-done < <(cd "$app" && find . -mindepth 1 -maxdepth 1 -print | sed 's|^\./||')
-if [ "${#entries[@]}" -eq 0 ]; then
-  echo "package-native-windows: no files to package at $app" >&2
-  exit 1
-fi
-mkdir -p "$(dirname "$archive")"
-rm -f "$archive"
-(cd "$app" && zip -q -r "$archive" "${entries[@]}")
-unzip -Z1 "$archive" | grep -qx 'Keel.exe' || {
-  echo "package-native-windows: $archive has no top-level Keel.exe" >&2
-  exit 1
-}
-unzip -Z1 "$archive" | grep -qx 'nsh/bundle.nshc' || {
-  echo "package-native-windows: $archive has no nsh/bundle.nshc" >&2
-  exit 1
-}
-echo "native client (windows-amd64): $archive ($(du -h "$archive" | cut -f1))"
+# client/Keel.exe and its sibling nsh/ bundle directly. `go run
+# ./scripts/native-client-zip` does the archive and its checks (top-level
+# Keel.exe, PE32+ x86-64, bundle.nshc, tray icon, capabilities, optional
+# version): the release's `native-windows` job may run on a Windows self-hosted
+# pool without zip/unzip/grep (issue #212), and a pure-Go packer produces the
+# same archive everywhere.
+go run ./scripts/native-client-zip pack "$app" "$archive"
+go run ./scripts/native-client-zip verify "$archive"
+echo "native client (windows-amd64): $archive ($(du -h "$archive" | cut -f1 2>/dev/null || wc -c <"$archive"))"
