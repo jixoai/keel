@@ -72,7 +72,7 @@ harnessext.StreamTee            包裹 provider StreamFn；提取 text/thinking 
    │                          internal/harnessext/streamtee.go:28
    ▼
 harnessext.PartialHub           进程本地，按 (tenant, session)；有界缓冲（16）
-   │  Publish / Subscribe     internal/harnessext/turns.go:360、:386、:407
+   │  Publish / Subscribe     internal/harnessext/turns.go:400、:386、:407
    ▼
 harnessapi.PartialSource        把 hub 适配为 HTTP 帧类型
    │                          internal/harnessapi/partials.go:16
@@ -86,15 +86,15 @@ SSE ?partials=1               event: partial, data: {...}，无 id 行
 - **非 durable**——partials 永不进入事件日志，也不出现在 `GET /events`；重连客户端无法重放
   它们（`internal/harnessext/doc.go`）。
 - **可丢弃**——hub 是有界环形缓冲；慢消费者丢帧而不是阻塞生产者
-  （`internal/harnessext/turns.go:373`、`internal/httpapi/partials.go:28`）。
+  （`internal/harnessext/turns.go:413`、`internal/httpapi/partials.go:28`）。
 - **无游标**——帧没有 `id:`，`Last-Event-ID` 不受影响；随后到达的已提交
   `assistant.message` 是权威副本，并清除客户端上的 partial
   （`packages/chat-surface/src/engine.ts`）。
 - **显式选择**——只有请求带 `?partials=1` 时才咨询生产者；`GET /v1/capabilities` 报告该部署
-  是否有 partial 源（`internal/harnessapi/api.go:767`）。
+  是否有 partial 源（`internal/harnessapi/api.go:774`）。
 
 进程若需要知道 partial 是否在流动，hub 通过其 `Stats` 暴露计数器（published、dropped、
-subscribers）（`internal/harnessext/turns.go:430`）。
+subscribers）（`internal/harnessext/turns.go:470`）。
 
 ## 5. 流的排水
 

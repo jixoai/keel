@@ -57,9 +57,9 @@ keel serve（单进程）
 ├─ HTTP 边缘            /v1/tenants, /v1/sessions/{id}/input, /v1/sessions/{id}/events[/stream],
 │                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:177
 ├─ 产品 API（Harness API）
-│   ├─ 能力发现         GET /v1/capabilities                        internal/harnessapi/api.go:751
-│   ├─ 会话             GET /v1/sessions, POST …/{id}/cancel        internal/harnessapi/api.go:550
-│   ├─ 审批             GET/POST /v1/sessions/{id}/decisions[/…]    internal/harnessapi/api.go:566
+│   ├─ 能力发现         GET /v1/capabilities                        internal/harnessapi/api.go:758
+│   ├─ 会话             GET /v1/sessions, POST …/{id}/cancel        internal/harnessapi/api.go:557
+│   ├─ 审批             GET/POST /v1/sessions/{id}/decisions[/…]    internal/harnessapi/api.go:573
 │   ├─ 任务             POST/PATCH /v1/sessions/{id}/tasks[/…]      internal/harnessapi/task_write.go:100
 │   ├─ 插件             GET /v1/plugins, POST …/install|{id}/enable|disable|uninstall|update,
 │   │                   GET …/audit, POST /v1/plugin-approvals/{id} internal/harnessapi/plugins.go:56
@@ -74,8 +74,8 @@ keel serve（单进程）
 │   ├─ 审批             开/答/等/超时/取消 + durable 行             internal/harnessext/decisions.go:233
 │   ├─ 触发器           interval/cron/webhook + 幂等 + 审计         internal/harnessext/triggers.go:356
 │   ├─ 子代理           带预算与结构化结果的子会话                  internal/harnessext/subagent.go:175
-│   ├─ run 控制         为正在执行的 attempt 注册取消               internal/harnessext/turns.go:223
-│   └─ partials         进程本地 token 增量（永不进日志）           internal/harnessext/turns.go:360
+│   ├─ run 控制         为正在执行的 attempt 注册取消               internal/harnessext/turns.go:263
+│   └─ partials         进程本地 token 增量（永不进日志）           internal/harnessext/turns.go:400
 ├─ 宿主装配             system prompt、技能、工具 registry、MCP     internal/host/host.go
 ├─ 服务图               store/llm/prompt/mcp/tools/pi-loop/…        internal/loadout/loadout.go:63
 ├─ Worker               claim → execute → settle                    internal/agent/worker.go:170

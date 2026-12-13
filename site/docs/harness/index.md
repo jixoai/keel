@@ -71,9 +71,9 @@ keel serve (one process)
 ├─ HTTP edge            /v1/tenants, /v1/sessions/{id}/input, /v1/sessions/{id}/events[/stream],
 │                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:177
 ├─ Product API (Harness API)
-│   ├─ discovery        GET /v1/capabilities                        internal/harnessapi/api.go:751
-│   ├─ sessions         GET /v1/sessions, POST …/{id}/cancel        internal/harnessapi/api.go:550
-│   ├─ decisions        GET/POST /v1/sessions/{id}/decisions[/…]    internal/harnessapi/api.go:566
+│   ├─ discovery        GET /v1/capabilities                        internal/harnessapi/api.go:758
+│   ├─ sessions         GET /v1/sessions, POST …/{id}/cancel        internal/harnessapi/api.go:557
+│   ├─ decisions        GET/POST /v1/sessions/{id}/decisions[/…]    internal/harnessapi/api.go:573
 │   ├─ tasks            POST/PATCH /v1/sessions/{id}/tasks[/…]      internal/harnessapi/task_write.go:100
 │   ├─ plugins          GET /v1/plugins, POST …/install|{id}/enable|disable|uninstall|update,
 │   │                   GET …/audit, POST /v1/plugin-approvals/{id} internal/harnessapi/plugins.go:56
@@ -88,8 +88,8 @@ keel serve (one process)
 │   ├─ decisions        approval/clarify primitive with durable rows      internal/harnessext/decisions.go:233
 │   ├─ triggers         interval/cron/webhook + idempotency + audit       internal/harnessext/triggers.go:356
 │   ├─ sub-agents       child sessions with budgets and structured result internal/harnessext/subagent.go:175
-│   ├─ run control      cancel registration for the executing attempt     internal/harnessext/turns.go:223
-│   └─ partials         process-local token deltas (never in the log)     internal/harnessext/turns.go:360
+│   ├─ run control      cancel registration for the executing attempt     internal/harnessext/turns.go:263
+│   └─ partials         process-local token deltas (never in the log)     internal/harnessext/turns.go:400
 ├─ Host assembly        system prompt, skills, tool registry, MCP         internal/host/host.go
 ├─ Service graph        store/llm/prompt/mcp/tools/pi-loop/…              internal/loadout/loadout.go:63
 ├─ Worker               claim → execute → settle                          internal/agent/worker.go:170
