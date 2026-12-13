@@ -137,3 +137,50 @@ closed（`config`）。校验失败 MUST NOT 留下 journal 记录。
 #### Scenario: 无 journal
 - **WHEN** task-job 图片或视频 provider 没有 journal 与 store
 - **THEN** 返回 `config`、`retryable:false`，submit 计数为 0
+
+### Requirement: 媒体失败信封的输入摘要
+
+媒体工具的失败信封 MUST 在 `request.image_inputs` 中为每个已解析输入给出一项：
+blob 为 `{source:"blob",mime,bytes}`，data 为 `{source:"data",mime,bytes}`，
+url 仅 `{source:"url"}`。`source:"url"` MUST NOT 回显 URL 本身（可能含
+token/query），未抓取前 MUST NOT 猜测 mime/bytes；`source:"data"` MUST NOT
+回显 payload。
+
+#### Scenario: URL 不回显
+- **WHEN** 输入是带 query/token 的 https URL 且请求失败
+- **THEN** 信封只含 `{"source":"url"}`，不含 URL、host、query 或 token 文本
+
+#### Scenario: data URL 不回显 payload
+- **WHEN** 输入是 `data:image/png;base64,…` 且请求失败
+- **THEN** 信封含 `source:"data"`、声明的 MIME 与解码后字节数，
+  payload 前缀不出现在信封任意位置
+
+### Requirement: 媒体请求体大小估算
+
+失败信封 MUST 携带 `request.body_bytes_estimate`，成功结果 MUST 在
+`tool.result.details.bodyBytes` 携带同一数值。估算 MUST 在发送前由与该 wire
+实际发送相同的序列化函数测量，包含 JSON framing 与 base64 膨胀；layerfs blob
+MUST 按 `BlobReference.Size` 计算编码后长度，测量 MUST NOT 打开或读取 blob。
+
+#### Scenario: 413 携带 body 大小
+- **WHEN** 参考图 `BlobReference{Size:1767653, Mime:"image/png"}` 的 submit 被上游以
+  413 拒绝
+- **THEN** 失败信封含 `image_inputs:[{"source":"blob","mime":"image/png","bytes":1767653}]`
+  与 `body_bytes_estimate ∈ [2.3MB, 2.6MB]`（漏掉 base64 膨胀而落在 ~1.77MB 即失败）
+
+#### Scenario: 成功回填同一数值
+- **WHEN** 同一输入成功完成
+- **THEN** `tool.result.details.bodyBytes` 等于该请求失败时本应报告的
+  `body_bytes_estimate`，且实际序列化 body 字节数与之相等
+
+### Requirement: 请求体诊断不改变流式契约
+
+`internal/mediaadapter/` 中把 sha256 引用写入 body 的路径 MUST NOT 使用
+`io.ReadAll` 或一次性 `base64.StdEncoding.EncodeToString`；BlobReference 仍经
+`base64.NewEncoder` 流入请求体。诊断字段 MUST NOT 改变 submit/poll/journal
+语义与计费行为。
+
+#### Scenario: 流式写入保持
+- **WHEN** 带 `sha256:` 参考图的 submit body 被序列化
+- **THEN** blob 经 `base64.NewEncoder` 直接写入请求体，期间不构建整文件副本
+  或整 base64 字符串

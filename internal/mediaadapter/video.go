@@ -39,6 +39,9 @@ type VideoBatch struct {
 	Model  string
 	Assets []ProviderAsset
 	Usage  Usage
+	// BodyBytes is the serialized request body size the wire measured before
+	// sending. Zero for providers that do not build an HTTP body.
+	BodyBytes int64
 }
 
 // VideoProvider is the capability interface a video backend implements.
@@ -51,6 +54,8 @@ type VideoResult struct {
 	Model  string     `json:"model"`
 	Videos []Artifact `json:"videos"`
 	Usage  Usage      `json:"usage"`
+	// BodyBytes is the wire's pre-send serialized body size (see VideoBatch).
+	BodyBytes int64 `json:"-"`
 }
 
 // VideoAdapter validates a call, invokes the provider behind the panic
@@ -126,7 +131,7 @@ func (a *VideoAdapter) Generate(ctx context.Context, session string, req VideoRe
 		batch.Assets = batch.Assets[:MaxVideosPerCall]
 	}
 
-	result := VideoResult{Model: firstNonEmpty(batch.Model, req.Model), Usage: batch.Usage}
+	result := VideoResult{Model: firstNonEmpty(batch.Model, req.Model), Usage: batch.Usage, BodyBytes: batch.BodyBytes}
 	// The persisted assets are the objective count; a provider-reported video
 	// count (or one from a batch that was truncated above) must not double-count.
 	result.Usage.Videos = 0
@@ -299,7 +304,7 @@ type videoWireResponse struct {
 }
 
 // GenerateVideo implements VideoProvider.
-func (p *HTTPVideoProvider) GenerateVideo(ctx context.Context, req VideoRequest) (VideoBatch, error) {
+func (p *HTTPVideoProvider) GenerateVideo(ctx context.Context, req VideoRequest) (batch VideoBatch, err error) {
 	if p == nil || p.wire == nil {
 		return VideoBatch{}, configError(FamilyVideo, "generate", "video wire is not configured")
 	}
@@ -315,9 +320,18 @@ func (p *HTTPVideoProvider) GenerateVideo(ctx context.Context, req VideoRequest)
 	}
 	imageInput := effectiveMediaInput(req.ImageInput, req.ImageURL)
 	referenceInputs := effectiveMediaInputs(req.ReferenceImageInputs, req.ReferenceImageURLs)
-	body := streamJSONBody(func(w io.Writer) error {
+	writeBody := func(w io.Writer) error {
 		return writeVideoWireRequest(w, payload, imageInput, referenceInputs, p.store)
-	})
+	}
+	facts := requestFactsFor(mediaInputList(imageInput, referenceInputs), writeBody)
+	defer func() {
+		if err != nil {
+			err = attachRequestFacts(err, facts)
+			return
+		}
+		batch.BodyBytes = facts.BodyBytesEstimate
+	}()
+	body := streamJSONBody(writeBody)
 	defer func() { _ = body.Close() }()
 	raw, _, err := p.wire.postStream(ctx, FamilyVideo, "generate", p.path, body, syncVideoIdempotencyHeaders(ctx))
 	if err != nil {
@@ -327,11 +341,12 @@ func (p *HTTPVideoProvider) GenerateVideo(ctx context.Context, req VideoRequest)
 	if err != nil {
 		return VideoBatch{}, err
 	}
-	return VideoBatch{
+	batch = VideoBatch{
 		Model:  firstNonEmpty(model, payload.Model),
 		Assets: assets,
 		Usage:  usage,
-	}, nil
+	}
+	return batch, nil
 }
 
 // writeVideoWireRequest serializes the legacy synchronous video request while

@@ -35,13 +35,14 @@ import (
 
 // taskJobServer is the recording task-job provider fixture.
 type taskJobServer struct {
-	mu       sync.Mutex
-	server   *httptest.Server
-	submits  int
-	polls    int
-	download int
-	bodies   []map[string]any
-	auth     []string
+	mu        sync.Mutex
+	server    *httptest.Server
+	submits   int
+	polls     int
+	download  int
+	bodies    []map[string]any
+	bodyBytes []int64
+	auth      []string
 	// submit, poll and asset let a test shape one response. poll receives the
 	// zero-based poll index.
 	submit func(w http.ResponseWriter, r *http.Request)
@@ -61,9 +62,11 @@ func newTaskJobServer(t *testing.T) *taskJobServer {
 		switch {
 		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/generations"):
 			fixture.submits++
+			raw, _ := io.ReadAll(r.Body)
 			var body map[string]any
-			_ = json.NewDecoder(r.Body).Decode(&body)
+			_ = json.Unmarshal(raw, &body)
 			fixture.bodies = append(fixture.bodies, body)
+			fixture.bodyBytes = append(fixture.bodyBytes, int64(len(raw)))
 			submit := fixture.submit
 			fixture.mu.Unlock()
 			w.Header().Set("Content-Type", "application/json")
@@ -130,6 +133,18 @@ func (s *taskJobServer) submitBodies() []map[string]any {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]map[string]any(nil), s.bodies...)
+}
+
+func (s *taskJobServer) submitBodyBytes() []int64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]int64(nil), s.bodyBytes...)
+}
+
+func (s *taskJobServer) setSubmit(fn func(w http.ResponseWriter, r *http.Request)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.submit = fn
 }
 
 func (s *taskJobServer) authHeaders() []string {

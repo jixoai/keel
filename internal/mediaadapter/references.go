@@ -49,9 +49,16 @@ type BlobReference struct {
 
 // MediaInput is one resolved image input: either a pass-through URL (https or
 // a data URL) or a layerfs blob. Exactly one is set.
+//
+// DataMime and DataBytes describe a validated data: URL so failure envelopes
+// can report source/mime/size without echoing the payload. They are zero for
+// https references (unknown without fetching) and for blobs (which carry their
+// own Mime and Size on BlobReference).
 type MediaInput struct {
-	URL  string
-	Blob *BlobReference
+	URL       string
+	Blob      *BlobReference
+	DataMime  string
+	DataBytes int64
 }
 
 // IsZero reports that the input is absent.
@@ -232,6 +239,7 @@ func (r *ReferenceResolver) validateDataURL(family, field, reference string) (Me
 	}
 	payload := reference[comma+1:]
 	limit := r.maxBytes()
+	var decodedSize int64
 	if encoded {
 		// Bounded streaming validation: no decoded image buffer is built. The
 		// limiter stops after limit+1 bytes, so an oversized payload fails
@@ -245,32 +253,39 @@ func (r *ReferenceResolver) validateDataURL(family, field, reference string) (Me
 			return MediaInput{}, referenceError(family, field,
 				fmt.Sprintf("reference is over the %d-byte limit", limit))
 		}
+		decodedSize = size
 	} else {
 		// Percent-encoded data can only shrink when decoded; the encoded length
 		// is a safe upper bound and no decode is needed to refuse an oversized
 		// payload. Still validate the percent escapes without allocating.
-		if !validPercentEncoded(payload) {
+		decoded, valid := percentDecodedLen(payload)
+		if !valid {
 			return MediaInput{}, referenceError(family, field, "data URL payload is not valid percent-encoding")
 		}
 		if int64(len(payload)) > limit {
 			return MediaInput{}, referenceError(family, field,
 				fmt.Sprintf("reference is over the %d-byte limit", limit))
 		}
+		decodedSize = decoded
 	}
-	return MediaInput{URL: reference}, nil
+	return MediaInput{URL: reference, DataMime: mime, DataBytes: decodedSize}, nil
 }
 
-func validPercentEncoded(value string) bool {
+// percentDecodedLen returns the decoded length of a percent-encoded payload and
+// whether every escape is valid. It never allocates: each %XX is one byte and
+// every other byte is one byte.
+func percentDecodedLen(value string) (int64, bool) {
+	decoded := int64(0)
 	for index := 0; index < len(value); index++ {
-		if value[index] != '%' {
-			continue
+		if value[index] == '%' {
+			if index+2 >= len(value) || !isHexDigit(value[index+1]) || !isHexDigit(value[index+2]) {
+				return 0, false
+			}
+			index += 2
 		}
-		if index+2 >= len(value) || !isHexDigit(value[index+1]) || !isHexDigit(value[index+2]) {
-			return false
-		}
-		index += 2
+		decoded++
 	}
-	return true
+	return decoded, true
 }
 
 func isHexDigit(value byte) bool {

@@ -206,6 +206,18 @@ func writeMediaInputJSON(w io.Writer, input MediaInput, store *layerfs.Store) er
 	if input.Blob == nil {
 		return writeJSONString(w, input.URL)
 	}
+	if sizer, ok := w.(blobJSONSizer); ok {
+		// Measuring pass (request body estimate): account the exact
+		// base64-expanded length instead of opening layerfs. The prefix and
+		// closing quote go through the same writer, so the count matches the
+		// streamed body byte for byte. Validation stays on the real send path.
+		if _, err := io.WriteString(w, `"data:`+input.Blob.Mime+`;base64,`); err != nil {
+			return err
+		}
+		sizer.addEncodedBlob(input.Blob.Size)
+		_, err := io.WriteString(w, `"`)
+		return err
+	}
 	if store == nil {
 		return configError("media", "stream", "a layerfs image reference needs an artifact store")
 	}
@@ -328,4 +340,40 @@ func writeMediaInputsArray(w io.Writer, inputs []MediaInput, store *layerfs.Stor
 	}
 	_, err := io.WriteString(w, "]")
 	return err
+}
+
+// blobJSONSizer is implemented by a measuring writer. writeMediaInputJSON
+// accounts an encoded blob through it by its exact base64-expanded length
+// instead of opening layerfs, so the estimate never reads image bytes.
+type blobJSONSizer interface {
+	addEncodedBlob(size int64)
+}
+
+// bodySizeWriter counts the exact bytes a request writer emits without keeping
+// them. The same writer functions that stream the real request produce the
+// estimate, so framing, JSON escaping and base64 expansion stay one source of
+// truth.
+type bodySizeWriter struct {
+	bytes int64
+}
+
+func (w *bodySizeWriter) Write(p []byte) (int, error) {
+	w.bytes += int64(len(p))
+	return len(p), nil
+}
+
+func (w *bodySizeWriter) addEncodedBlob(size int64) {
+	// base64.StdEncoding pads every three input bytes to four characters.
+	w.bytes += (size + 2) / 3 * 4
+}
+
+// measureJSONBody returns the serialized body size the same writer will send.
+// It is computed before the request starts; a blob contributes its encoded
+// length and is never opened here.
+func measureJSONBody(write func(io.Writer) error) (int64, error) {
+	sizer := &bodySizeWriter{}
+	if err := write(sizer); err != nil {
+		return 0, err
+	}
+	return sizer.bytes, nil
 }

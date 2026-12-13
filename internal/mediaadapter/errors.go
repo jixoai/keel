@@ -61,7 +61,12 @@ type Error struct {
 	Message   string       `json:"message"`
 	Retryable bool         `json:"retryable"`
 	Fields    []FieldError `json:"fields,omitempty"`
-	Err       error        `json:"-"`
+	// RequestFacts is the pre-send accounting of the request body the wire
+	// built: resolved image-input sizes and the serialized body size. It holds
+	// no URL and no payload bytes, so the tool failure envelope can expose it.
+	// Nil when no body was built (validation or configuration failure).
+	RequestFacts *RequestFacts `json:"-"`
+	Err          error         `json:"-"`
 }
 
 func (e *Error) Error() string {

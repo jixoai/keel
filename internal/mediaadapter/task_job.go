@@ -784,7 +784,7 @@ func (p *TaskJobImageProvider) Name() string { return "task-job" }
 // contract as the video task wire: validate -> reserve -> submit once ->
 // journal the task id -> poll to terminal. The runner can replay an
 // uncommitted image tool call; a blind second submit would bill twice.
-func (p *TaskJobImageProvider) GenerateImage(ctx context.Context, req ImageRequest) (ImageBatch, error) {
+func (p *TaskJobImageProvider) GenerateImage(ctx context.Context, req ImageRequest) (batch ImageBatch, err error) {
 	if p == nil || p.job == nil {
 		return ImageBatch{}, configError(FamilyImage, "generate", "task-job image wire is not configured")
 	}
@@ -796,6 +796,20 @@ func (p *TaskJobImageProvider) GenerateImage(ctx context.Context, req ImageReque
 		N:      req.N,
 	}
 	inputs := taskJobImageInputs(req)
+	writeBody := func(w io.Writer) error {
+		return writeTaskJobImageRequest(w, payload, inputs, p.store)
+	}
+	// The body estimate is computed before the reservation/submit so every
+	// failure after this point (including a 413) can report how large the
+	// request was. It reads no image bytes: blobs are accounted by size.
+	facts := requestFactsFor(inputs, writeBody)
+	defer func() {
+		if err != nil {
+			err = attachRequestFacts(err, facts)
+			return
+		}
+		batch.BodyBytes = facts.BodyBytesEstimate
+	}()
 	if err := checkTaskJobInputs(FamilyImage, inputs, p.store); err != nil {
 		// Fail before the reservation and before the submit: an input the body
 		// writer cannot serialize must not create a journal record or a billable
@@ -849,14 +863,11 @@ func (p *TaskJobImageProvider) GenerateImage(ctx context.Context, req ImageReque
 		return p.finish(jobCtx, model, record.JobID)
 	}
 
-	body := func(w io.Writer) error {
-		return writeTaskJobImageRequest(w, payload, inputs, p.store)
-	}
 	endSubmit := beginMediaJobSubmit(journal, key, p.job.reserveWaitBudget())
 	defer endSubmit()
 	taskID, err := p.job.SubmitOnce(jobCtx, TaskJobSubmit{
 		Family:    FamilyImage,
-		WriteBody: body,
+		WriteBody: writeBody,
 	})
 	if err != nil {
 		if jobCtx.Err() != nil {
@@ -1057,7 +1068,7 @@ func (p *TaskJobVideoProvider) Name() string { return "task-job" }
 // validate -> reserve -> submit once -> journal the task id -> poll to
 // terminal. Validation deliberately precedes Reserve: a malformed input must
 // not leave a journal record behind or burn a billable task.
-func (p *TaskJobVideoProvider) GenerateVideo(ctx context.Context, req VideoRequest) (VideoBatch, error) {
+func (p *TaskJobVideoProvider) GenerateVideo(ctx context.Context, req VideoRequest) (batch VideoBatch, err error) {
 	if p == nil || p.job == nil {
 		return VideoBatch{}, configError(FamilyVideo, "generate", "task-job video wire is not configured")
 	}
@@ -1070,6 +1081,19 @@ func (p *TaskJobVideoProvider) GenerateVideo(ctx context.Context, req VideoReque
 		Resolution:  strings.TrimSpace(req.Resolution),
 	}
 	inputs := taskJobVideoInputs(req)
+	writeBody := func(w io.Writer) error {
+		return writeTaskJobVideoRequest(w, payload, inputs, p.store)
+	}
+	// Same pre-send accounting as the image task wire: the estimate is
+	// available for a 413 and for the success details, and reads no image bytes.
+	facts := requestFactsFor(inputs, writeBody)
+	defer func() {
+		if err != nil {
+			err = attachRequestFacts(err, facts)
+			return
+		}
+		batch.BodyBytes = facts.BodyBytesEstimate
+	}()
 	if err := checkTaskJobInputs(FamilyVideo, inputs, p.store); err != nil {
 		// Fail before the reservation and before the submit: a body that cannot
 		// be serialized must not create a journal record or a billable task with
@@ -1123,14 +1147,11 @@ func (p *TaskJobVideoProvider) GenerateVideo(ctx context.Context, req VideoReque
 		return p.finish(jobCtx, req, record.JobID)
 	}
 
-	body := func(w io.Writer) error {
-		return writeTaskJobVideoRequest(w, payload, inputs, p.store)
-	}
 	endSubmit := beginMediaJobSubmit(journal, key, p.job.reserveWaitBudget())
 	defer endSubmit()
 	taskID, err := p.job.SubmitOnce(jobCtx, TaskJobSubmit{
 		Family:    FamilyVideo,
-		WriteBody: body,
+		WriteBody: writeBody,
 	})
 	if err != nil {
 		if jobCtx.Err() != nil {

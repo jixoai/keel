@@ -201,7 +201,7 @@ type openAIVideoJob struct {
 // journaled job and never POSTs again. After a create, the job id is written to
 // the journal before polling. The Idempotency-Key header is a second defense;
 // it is not the primary one because not every gateway honors it.
-func (p *OpenAIVideoProvider) GenerateVideo(ctx context.Context, req VideoRequest) (VideoBatch, error) {
+func (p *OpenAIVideoProvider) GenerateVideo(ctx context.Context, req VideoRequest) (batch VideoBatch, err error) {
 	if p == nil || p.wire == nil {
 		return VideoBatch{}, configError(FamilyVideo, "generate", "video job wire is not configured")
 	}
@@ -227,6 +227,20 @@ func (p *OpenAIVideoProvider) GenerateVideo(ctx context.Context, req VideoReques
 	if err != nil {
 		return VideoBatch{}, err
 	}
+	inputs := mediaInputList(payload.Input, nil)
+	writeBody := func(w io.Writer) error {
+		return writeOpenAIVideoCreate(w, payload, p.store)
+	}
+	facts := requestFactsFor(inputs, writeBody)
+	defer func() {
+		if err != nil {
+			err = attachRequestFacts(err, facts)
+			return
+		}
+		if batch.BodyBytes == 0 {
+			batch.BodyBytes = facts.BodyBytesEstimate
+		}
+	}()
 	fingerprint := videoJobFingerprint(p.wire.baseURL, payload.Model)
 	jobCtx, cancel := context.WithTimeout(ctx, p.jobTimeout)
 	defer cancel()
@@ -255,9 +269,7 @@ func (p *OpenAIVideoProvider) GenerateVideo(ctx context.Context, req VideoReques
 		return p.finishJob(jobCtx, openAIVideoJob{ID: record.JobID}, req, payload.Model)
 	}
 
-	body := streamJSONBody(func(w io.Writer) error {
-		return writeOpenAIVideoCreate(w, payload, p.store)
-	})
+	body := streamJSONBody(writeBody)
 	defer func() { _ = body.Close() }()
 	endSubmit := beginMediaJobSubmit(p.journal, key, mediaJobReserveBudget(p.wire.client, p.jobTimeout))
 	defer endSubmit()

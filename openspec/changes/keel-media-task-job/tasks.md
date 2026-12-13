@@ -56,6 +56,11 @@
   lease 读取改为 tri-state，仅 fs.ErrNotExist 才算缺失（Windows 原子
   rename 的瞬时 sharing violation 不得误判 winner 已死）
 - [x] 4.9 `PutStream` 直连与 adapter 空结果回归：零字节产物与 `Put` 一样拒绝
+- [x] 4.10 失败信封请求体诊断（jixoai/keel#271）：`request.image_inputs`
+  （blob/data/url 三种来源；url 不回显 URL、data 不回显 payload）与
+  `request.body_bytes_estimate`（发送前用同一 writer 测量，blob 按 base64
+  膨胀计算且不读取对象）；成功 `details.bodyBytes` 与失败估算相等；413 回归
+  中 1,767,653 B blob → 2.3MB..2.6MB（去掉膨胀 mutation 变红）
 
 ## 5. 真实 E2E
 - [ ] 5.1 **BLOCKED（凭据未落盘）**：`keel/.env` 缺 `KEEL_AITEST_MEDIA_BASE_URL` /
