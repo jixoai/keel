@@ -93,8 +93,18 @@ func (s *Server) sessionView(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 401, errors.New("X-Tenant-ID is required"))
 		return
 	}
-	sessionID, err := uuid.Parse(r.PathValue("id"))
+	rawID := r.PathValue("id")
+	sessionID, err := uuid.Parse(rawID)
 	if err != nil {
+		// `GET /v1/sessions/{id}` sits on the outer mux, which matches a
+		// placeholder against a literal segment too. The product layer owns
+		// `GET /v1/sessions/search` (and any other non-UUID session sub-path), so
+		// a non-UUID id here is that route, not a malformed session id: hand
+		// the request to the product handler instead of answering 400.
+		if s.cfg.Product != nil {
+			s.cfg.Product.ServeHTTP(w, r)
+			return
+		}
 		writeErr(w, 400, fmt.Errorf("bad session id: %w", err))
 		return
 	}
