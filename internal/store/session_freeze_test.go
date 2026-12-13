@@ -181,6 +181,8 @@ func TestSessionFreezeRowAndEventAreAtomic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The next.commit uses next_seq; writing 1 makes it collide with the seed
+	// event appended below (seq 1).
 	if _, err := tx.Exec(ctx, `UPDATE sessions SET next_seq = 1 WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), session.String()); err != nil {
 		t.Fatal(err)

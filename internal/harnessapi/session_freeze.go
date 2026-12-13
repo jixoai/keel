@@ -87,6 +87,10 @@ func (s *Server) applyFreezeAction(w http.ResponseWriter, r *http.Request, freez
 		Scope:          string(decision.Scope),
 		Reason:         reason,
 		Now:            time.Now().UTC(),
+		// The audit row commits in the SAME transaction as the row and its
+		// event: a reader that sees the freeze also sees its audit, with no
+		// second write window.
+		Audit: s.freezeAuditEvent(principal, freeze, decision.Scope, reason),
 	}
 	if !freeze {
 		opts.AuthorizeUnfreeze = func(recorded string) error {
@@ -116,12 +120,6 @@ func (s *Server) applyFreezeAction(w http.ResponseWriter, r *http.Request, freez
 		if projected, projectionErr := s.cfg.SessionStore.ReadSessionFreezeProjection(r.Context(), tenantID, sessionID); projectionErr == nil {
 			state.FrozenByDisplayName = projected.FrozenByDisplayName
 		}
-	}
-	if err := s.auditFreezeAction(r, tenantID, principal, freeze, decision.Scope, reason, changed); err != nil {
-		// The state change is already durable; an idempotent retry re-runs this
-		// audit append, so a transient failure is repairable.
-		writeErr(w, http.StatusInternalServerError, err)
-		return
 	}
 	s.identityChanged(tenantID, IdentityEventSessions)
 	writeJSON(w, http.StatusOK, freezeResponseOf(sessionID, state, changed))
@@ -167,7 +165,10 @@ func (s *Server) authorizeFreeze(w http.ResponseWriter, r *http.Request, tenantI
 	return principal, decision, true
 }
 
-func (s *Server) auditFreezeAction(r *http.Request, tenantID uuid.UUID, principal access.Principal, freeze bool, scope access.Scope, reason string, changed bool) error {
+// freezeAuditEvent builds the audit row the store writes inside the freeze
+// transaction. The detail carries identifiers only (session id is added by the
+// store, which also records whether the state changed); never message bodies.
+func (s *Server) freezeAuditEvent(principal access.Principal, freeze bool, scope access.Scope, reason string) *store.AuthEvent {
 	kind := store.AuthEventSessionUnfrozen
 	action := "unfreeze"
 	if freeze {
@@ -175,22 +176,17 @@ func (s *Server) auditFreezeAction(r *http.Request, tenantID uuid.UUID, principa
 		action = "freeze"
 	}
 	actor := principal.AccountID
-	event := store.AuthEvent{
-		TenantID:       tenantID,
+	return &store.AuthEvent{
 		AccountID:      &actor,
 		ActorAccountID: &actor,
 		Kind:           kind,
 		Result:         store.AuthResultOK,
 		Detail: map[string]any{
-			"sessionId": r.PathValue("id"),
-			"action":    action,
-			"scope":     string(scope),
-			"reason":    reason,
-			"changed":   changed,
+			"action": action,
+			"scope":  string(scope),
+			"reason": reason,
 		},
 	}
-	_, err := s.cfg.SessionStore.RecordAuthEvent(r.Context(), event)
-	return err
 }
 
 func freezeResponseOf(sessionID uuid.UUID, state store.SessionFreezeState, changed bool) freezeResponse {

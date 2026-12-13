@@ -134,6 +134,11 @@ func TestFreezeAuditQueryableThroughAPI(t *testing.T) {
 	if rec := sendFreezeRequest(t, api, tenant, session, "freeze", "audit-visible"); rec.Code != http.StatusOK {
 		t.Fatalf("freeze = %d %s", rec.Code, rec.Body.String())
 	}
+	// The DEFAULT read (no ?to=) must include the row just written. On Windows
+	// the clock is coarse enough that the row's timestamp can equal the read's
+	// upper bound, and the store's predicate is `created_at < to`; the handler
+	// therefore makes the default bound strictly-later than `now` by one tick.
+	// The deterministic boundary test lives in audit_boundary_default_test.go.
 	req := httptest.NewRequest(http.MethodGet, "/v1/audit/events?limit=10", nil)
 	req.Header.Set("X-Tenant-ID", tenant.String())
 	rec := httptest.NewRecorder()

@@ -280,7 +280,14 @@ func parseAuditQuery(r *http.Request) (auditQuery, error) {
 	}
 	now := time.Now().UTC()
 	if to.IsZero() {
-		to = now
+		// A read with no explicit upper bound means "everything committed", not
+		// "everything before this instant". The store's predicate is
+		// `created_at < to`, and a row written in the same microsecond (or
+		// within the backend's timestamp granularity) would otherwise be
+		// invisible — a read-after-write race, not a user error. The window is
+		// still bounded by `from` below; the extra tick only makes the boundary
+		// inclusive.
+		to = now.Add(time.Microsecond)
 	}
 	if from.IsZero() {
 		from = to.Add(-maxAuditRange)

@@ -880,6 +880,12 @@ func (s *Server) capabilities(w http.ResponseWriter, r *http.Request) {
 		// durable invocation store and the idle seam.
 		"commands":         s.cfg.Access != nil,
 		"commands.execute": s.commandWired(),
+		// Session freeze (change keel-session-freeze): true only when the durable
+		// row store is wired. A deployment without it has no lock to offer (the
+		// freeze/unfreeze routes answer 503), so the client must not show the
+		// affordance; the ordinary write guard simply has no frozen state to
+		// consult. cmd/keel always wires it.
+		"session.freeze": s.cfg.SessionStore != nil,
 	}
 	hooks := make([]string, 0, len(harnessext.HookEvents()))
 	for _, event := range harnessext.HookEvents() {

@@ -28,6 +28,23 @@ var (
 	ErrStoreUnavailable = errors.New("session state store is not wired")
 )
 
+// Check maps one already-read state to the guard decision. It is the single
+// precedence rule (missing → archived → frozen), so a caller that reads the
+// state itself (the turn starter's append seam) cannot drift from
+// RequireWritable.
+func Check(state store.SessionFreezeState) error {
+	if !state.Exists {
+		return ErrSessionNotFound
+	}
+	if state.Archived {
+		return ErrSessionArchived
+	}
+	if state.Frozen() {
+		return ErrSessionFrozen
+	}
+	return nil
+}
+
 // RequireWritable returns nil only when the session exists and is neither
 // archived nor frozen. Archive takes precedence over freeze by contract.
 func RequireWritable(ctx context.Context, st *store.Store, tenantID, sessionID uuid.UUID) error {
@@ -41,14 +58,5 @@ func RequireWritable(ctx context.Context, st *store.Store, tenantID, sessionID u
 		}
 		return err
 	}
-	if !state.Exists {
-		return ErrSessionNotFound
-	}
-	if state.Archived {
-		return ErrSessionArchived
-	}
-	if state.Frozen() {
-		return ErrSessionFrozen
-	}
-	return nil
+	return Check(state)
 }

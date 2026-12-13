@@ -1,9 +1,10 @@
 // Durable session freeze state (change keel-session-freeze).
 //
-// A non-null frozen_at is the lock. Freeze/unfreeze changes the session row and
-// appends its `session.frozen` / `session.unfrozen` event in ONE transaction, so
-// the row and the ledger can never diverge; the event bus publish and audit
-// append happen after that commit. Reads expose both archive and freeze state
+// A non-null frozen_at is the lock. Freeze/unfreeze changes the session row,
+// appends its `session.frozen` / `session.unfrozen` event and writes its audit
+// row in ONE transaction, so the row, the ledger and the audit stream can never
+// diverge and a read-after-write is linear. The event bus publish happens after
+// that commit. Reads expose both archive and freeze state
 // because the shared write guard needs to apply archive precedence.
 package store
 
@@ -13,9 +14,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // SessionFreezeState is the durable write-relevant state of one session.
@@ -169,6 +172,13 @@ type SessionFreezeOptions struct {
 	Reason            string
 	Now               time.Time
 	AuthorizeUnfreeze func(recordedScope string) error
+	// Audit, when non-nil, is written in THE SAME transaction as the session row
+	// and its event. The caller supplies Kind/Result/Detail(action, scope,
+	// reason); the store adds sessionId and changed. Committing it here is what
+	// makes a read-after-write linear: a separate audit transaction could
+	// commit after the freeze returned, so a reader could legitimately see the
+	// freeze without its audit row (observed as a Windows-only failure).
+	Audit *AuthEvent
 }
 
 // SetSessionFrozen atomically applies the requested freeze state and appends
@@ -225,6 +235,9 @@ func (s *Store) setSessionFrozenPG(ctx context.Context, tenantID, sessionID uuid
 		}
 	}
 	if state.Frozen() == freeze {
+		if err := insertFreezeAudit(ctx, tx, false, tenantID, sessionID, opts.Audit, false, now); err != nil {
+			return SessionFreezeState{}, false, err
+		}
 		if err := tx.Commit(ctx); err != nil {
 			return SessionFreezeState{}, false, fmt.Errorf("store: freeze no-op commit: %w", err)
 		}
@@ -260,6 +273,12 @@ func (s *Store) setSessionFrozenPG(ctx context.Context, tenantID, sessionID uuid
 			tenantID, sessionID, now); err != nil {
 			return SessionFreezeState{}, false, fmt.Errorf("store: unfreeze update: %w", err)
 		}
+	}
+	// The audit row goes in before the event insert on purpose: it makes the
+	// transactional coupling observable (a later event failure must roll the
+	// audit back too) instead of being the last thing written before Commit.
+	if err := insertFreezeAudit(ctx, tx, false, tenantID, sessionID, opts.Audit, true, now); err != nil {
+		return SessionFreezeState{}, false, err
 	}
 	if _, err := tx.Exec(ctx,
 		`INSERT INTO events (tenant_id, session_id, seq, kind, payload, dedupe_key, created_at)
@@ -319,6 +338,9 @@ func (s *Store) setSessionFrozenSQLite(ctx context.Context, tenantID, sessionID 
 		}
 	}
 	if state.Frozen() == freeze {
+		if err := insertFreezeAudit(ctx, tx, true, tenantID, sessionID, opts.Audit, false, now); err != nil {
+			return SessionFreezeState{}, false, err
+		}
 		if err := tx.Commit(ctx); err != nil {
 			return SessionFreezeState{}, false, fmt.Errorf("store: freeze no-op commit: %w", err)
 		}
@@ -356,6 +378,9 @@ func (s *Store) setSessionFrozenSQLite(ctx context.Context, tenantID, sessionID 
 			return SessionFreezeState{}, false, fmt.Errorf("store: unfreeze update: %w", err)
 		}
 	}
+	if err := insertFreezeAudit(ctx, tx, true, tenantID, sessionID, opts.Audit, true, now); err != nil {
+		return SessionFreezeState{}, false, err
+	}
 	if _, err := tx.Exec(ctx,
 		`INSERT INTO events (tenant_id, session_id, seq, kind, payload, dedupe_key, created_at)
 		 VALUES (?1, ?2, ?3, ?4, ?5, NULL, ?6)`,
@@ -368,6 +393,88 @@ func (s *Store) setSessionFrozenSQLite(ctx context.Context, tenantID, sessionID 
 	s.notifyEvent(kind)
 	s.PublishSessionEvent(tenantID, sessionID, nextSeq)
 	return state, true, nil
+}
+
+// freezeAuditExecutor is the narrow transaction surface the audit insert
+// needs. The PG transaction (storage.Tx) and the SQLite tenant transaction both
+// satisfy it, so one helper covers both backends (only the placeholders differ).
+type freezeAuditExecutor interface {
+	Exec(ctx context.Context, query string, args ...any) (storage.Result, error)
+}
+
+// insertFreezeAudit writes one audit row inside the freeze transaction. A nil
+// event is a no-op; changed records whether the state actually moved (an
+// idempotent repeat is still one audit row per request). sqlite selects the
+// placeholder dialect.
+func insertFreezeAudit(ctx context.Context, tx freezeAuditExecutor, sqlite bool, tenantID, sessionID uuid.UUID, event *AuthEvent, changed bool, at time.Time) error {
+	if event == nil {
+		return nil
+	}
+	accountID, actorID, kind, result, err := freezeAuditRow(event)
+	if err != nil {
+		return err
+	}
+	detail, err := freezeAuditDetail(event, sessionID, changed)
+	if err != nil {
+		return err
+	}
+	if sqlite {
+		var sqlAccount, sqlActor any
+		if accountID != nil {
+			sqlAccount = accountID.String()
+		}
+		if actorID != nil {
+			sqlActor = actorID.String()
+		}
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail, created_at)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
+			tenantID.String(), sqlAccount, sqlActor, kind, result, string(detail), at.UnixMicro()); err != nil {
+			return fmt.Errorf("store: freeze audit: %w", err)
+		}
+		return nil
+	}
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)`,
+		tenantID, accountID, actorID, kind, result, detail, at); err != nil {
+		return fmt.Errorf("store: freeze audit: %w", err)
+	}
+	return nil
+}
+
+// freezeAuditDetail completes the caller's audit detail with the facts only the
+// store knows after the decision: the session and whether the state changed.
+func freezeAuditDetail(event *AuthEvent, sessionID uuid.UUID, changed bool) ([]byte, error) {
+	detail := map[string]any{}
+	for key, value := range event.Detail {
+		detail[key] = value
+	}
+	detail["sessionId"] = sessionID.String()
+	detail["changed"] = changed
+	raw, err := json.Marshal(detail)
+	if err != nil {
+		return nil, fmt.Errorf("store: marshal freeze audit detail: %w", err)
+	}
+	return raw, nil
+}
+
+// freezeAuditRow validates the caller-supplied audit row and returns its
+// columns. An empty kind or a nil event is a caller bug, not a reason to skip
+// the audit silently.
+func freezeAuditRow(event *AuthEvent) (accountID, actorID *uuid.UUID, kind, result string, err error) {
+	if event == nil {
+		return nil, nil, "", "", nil
+	}
+	kind = strings.TrimSpace(event.Kind)
+	if kind == "" {
+		return nil, nil, "", "", invalidIdentity("freeze audit", "kind is required")
+	}
+	result = event.Result
+	if result == "" {
+		result = AuthResultOK
+	}
+	return event.AccountID, event.ActorAccountID, kind, result, nil
 }
 
 func freezeEventPayload(sessionID uuid.UUID, freeze bool, actor uuid.UUID, scope, reason string, at time.Time) (string, []byte, error) {

@@ -20,16 +20,18 @@ const (
 	codeSessionFrozen   = "session_frozen"
 )
 
-// requireWritableSession guards one session write. A missing SessionStore is
-// fail-closed: a deployment that forgot the store must not silently accept
-// writes to frozen sessions. Tests that need the guard wire a real store.
+// requireWritableSession guards one session write.
+//
+// A nil SessionStore means this deployment has no durable freeze feature at
+// all: freeze/unfreeze themselves answer 503 (see session_freeze.go), the
+// capability reports false, and there are therefore no frozen rows to protect.
+// Refusing every write instead would break a harness-only deployment rather
+// than make it stricter. `session_query.go` already treats the same seam as
+// "absent feature", so nil is an established shape here, not a misconfiguration.
+// A wired store still refuses archived and frozen sessions.
 func (s *Server) requireWritableSession(w http.ResponseWriter, r *http.Request, tenantID, sessionID uuid.UUID) bool {
 	if s.cfg.SessionStore == nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]any{
-			"error": "session state store is not wired",
-			"code":  "session_state_unavailable",
-		})
-		return false
+		return true
 	}
 	err := sessionstate.RequireWritable(r.Context(), s.cfg.SessionStore, tenantID, sessionID)
 	switch {

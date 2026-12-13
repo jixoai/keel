@@ -2200,6 +2200,12 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	bindingRecorder := sessionbinding.New(st)
 	starter := harnessext.NewTurnStarter(sessions, admission, hooks, log)
 	starter.Bindings = bindingRecorder
+	// The archived/frozen append guard. StartTurn is the one seam bot invoke,
+	// team start, trigger fire, super-agent delivery and sub-agent spawn/fork
+	// share, so wiring it here closes all of them at once instead of one route
+	// at a time. A route whose permission key is not session.write cannot
+	// bypass the lock this way.
+	starter.Writes = st
 	var forkSnapshotReader harnessext.ForkSnapshotReader
 	if opts.FileService != nil {
 		forkSnapshotReader = forkSnapshots{manifest: opts.FileService.Manifest()}
