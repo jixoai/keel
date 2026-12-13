@@ -23,6 +23,10 @@ type FileIdempotencyStore struct {
 	path string
 	ttl  time.Duration
 
+	// now is a same-package test seam; nil uses time.Now. Tests drive expiry
+	// by advancing the clock instead of racing real sleeps against the TTL.
+	now func() time.Time
+
 	mu    sync.Mutex
 	items map[string]fileStoreItem
 }
@@ -69,6 +73,13 @@ func NewFileIdempotencyStore(path string, ttl time.Duration) (*FileIdempotencySt
 	return store, nil
 }
 
+func (s *FileIdempotencyStore) nowTime() time.Time {
+	if s.now != nil {
+		return s.now()
+	}
+	return time.Now()
+}
+
 // Durable implements IdempotencyStore.
 func (s *FileIdempotencyStore) Durable() bool { return true }
 
@@ -108,7 +119,7 @@ func (s *FileIdempotencyStore) Save(_ context.Context, key string, result Stored
 			next[existingKey] = item
 		}
 	}
-	next[key] = fileStoreItem{Result: result.clone(), SavedAt: time.Now().UTC()}
+	next[key] = fileStoreItem{Result: result.clone(), SavedAt: s.nowTime().UTC()}
 	encoded, err := json.Marshal(fileStoreData{Version: fileStoreVersion, Items: next})
 	if err != nil {
 		return fmt.Errorf("pluginhost: encode idempotency store: %w", err)
@@ -129,5 +140,5 @@ func (s *FileIdempotencyStore) Len() int {
 }
 
 func (s *FileIdempotencyStore) expired(item fileStoreItem) bool {
-	return s.ttl > 0 && time.Since(item.SavedAt) > s.ttl
+	return s.ttl > 0 && s.nowTime().Sub(item.SavedAt) > s.ttl
 }
