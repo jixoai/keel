@@ -1219,6 +1219,10 @@ func TestOpenAIVideoJobFingerprintMismatchDoesNotCreateOrPoll(t *testing.T) {
 
 func TestOpenAIVideoJobFallbackHonorsJobDeadline(t *testing.T) {
 	var creates, fallbacks atomic.Int32
+	fallbackStarted := make(chan struct{})
+	releaseFallback := make(chan struct{})
+	var fallbackOnce, releaseOnce sync.Once
+	release := func() { releaseOnce.Do(func() { close(releaseFallback) }) }
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/videos":
@@ -1228,7 +1232,13 @@ func TestOpenAIVideoJobFallbackHonorsJobDeadline(t *testing.T) {
 			_, _ = io.WriteString(w, `{"error":{"message":"no videos endpoint"}}`)
 		case "/videos/generations":
 			fallbacks.Add(1)
-			time.Sleep(2 * time.Second)
+			fallbackOnce.Do(func() { close(fallbackStarted) })
+			// Hold the fallback open until the test has observed the job
+			// deadline. A fixed 2s sleep made this test platform-dependent:
+			// the old 500ms budget could expire before the first request left
+			// the client on Windows (create 0 fallback 0), while on macOS the
+			// 2s response arrived after the deadline.
+			<-releaseFallback
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(w, `{"model":"vid-legacy","data":[{"url":"`+serverURL(r)+`/asset.mp4","mime_type":"video/mp4"}]}`)
 		default:
@@ -1236,17 +1246,34 @@ func TestOpenAIVideoJobFallbackHonorsJobDeadline(t *testing.T) {
 		}
 	}))
 	defer server.Close()
+	defer release()
 
 	provider, err := NewOpenAIVideoProvider(OpenAIVideoConfig{
 		BaseURL: server.URL, APIKey: "video-key", Model: "vid-model",
-		JobTimeout:   500 * time.Millisecond,
+		JobTimeout:   5 * time.Second,
 		PollInterval: 5 * time.Millisecond,
 		Journal:      &LayerFSVideoJobJournal{Dir: t.TempDir(), ReserveWait: 20 * time.Millisecond, ReservePoll: 5 * time.Millisecond},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = provider.GenerateVideo(jobCallContext(t, "session-fallback-deadline", "call-fallback-deadline"), VideoRequest{Prompt: "fallback"})
+	ctx := jobCallContext(t, "session-fallback-deadline", "call-fallback-deadline")
+	errc := make(chan error, 1)
+	go func() {
+		_, err := provider.GenerateVideo(ctx, VideoRequest{Prompt: "fallback"})
+		errc <- err
+	}()
+	select {
+	case <-fallbackStarted:
+	case <-time.After(10 * time.Second):
+		t.Fatal("fallback request never reached the server")
+	}
+	select {
+	case err = <-errc:
+	case <-time.After(10 * time.Second):
+		t.Fatal("GenerateVideo did not return after the job deadline")
+	}
+	release()
 	var typed *Error
 	if !asAdapterError(err, &typed) || typed.Kind != KindTimeout || typed.Retryable {
 		t.Fatalf("error = %v, want a non-retryable timeout honoring the job deadline", err)
