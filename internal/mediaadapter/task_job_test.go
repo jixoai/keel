@@ -601,27 +601,61 @@ func TestTaskJobImageReplayResumesWithoutResubmitting(t *testing.T) {
 	}
 }
 
+// journalWithPutSignal wraps the production journal so a concurrent replay
+// test can wake waiters when the winner commits the task id. Reserve observes
+// that commit only through its sleep seam; a no-op sleep turns ReservePoll
+// into a busy loop that re-reads the journal thousands of times.
+type journalWithPutSignal struct {
+	*LayerFSVideoJobJournal
+	afterPut func()
+}
+
+func (j *journalWithPutSignal) Put(ctx context.Context, key string, record VideoJobRecord) error {
+	err := j.LayerFSVideoJobJournal.Put(ctx, key, record)
+	if err == nil && j.afterPut != nil {
+		j.afterPut()
+	}
+	return err
+}
+
 func TestTaskJobImageConcurrentReplaySubmitsOnce(t *testing.T) {
 	fixture := newTaskJobServer(t)
+	var putOnce sync.Once
+	putCommitted := make(chan struct{})
+	journal := &journalWithPutSignal{
+		LayerFSVideoJobJournal: &LayerFSVideoJobJournal{
+			Dir:         t.TempDir(),
+			ReservePoll: 5 * time.Millisecond,
+		},
+		afterPut: func() { putOnce.Do(func() { close(putCommitted) }) },
+	}
+	var blockingWaits atomic.Int64
+	// The test asserts that exactly one submit happens, not how long a waiter
+	// slept. Block on the winner's Put instead of returning from sleep
+	// immediately: the old no-op seam made every waiter spin through the
+	// journal's open/read/lease probes until the winner's fsync landed, which
+	// is cheap on macOS but burned the whole 30s budget on Windows CI.
+	journal.sleep = func(ctx context.Context, _ time.Duration) error {
+		select {
+		case <-putCommitted:
+			return nil
+		default:
+		}
+		blockingWaits.Add(1)
+		select {
+		case <-putCommitted:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 	provider, err := NewTaskJobImageProvider(TaskJobImageConfig{
 		BaseURL:      fixture.server.URL,
 		APIKey:       "task-key",
 		Model:        "muse-image-ext",
 		PollInterval: time.Millisecond,
-		// Six concurrent waiters re-read the journal, and on Windows CI each
-		// fsync and poll can take far longer than on Linux — this test used to
-		// burn its whole 30s budget there and report a timeout instead of the
-		// real result.
-		JobTimeout: 30 * time.Second,
-		Journal: &LayerFSVideoJobJournal{
-			Dir:         t.TempDir(),
-			ReservePoll: 5 * time.Millisecond,
-			// The test asserts that exactly one submit happens, not how long
-			// a waiter slept. Driving the journal sleep seam makes the wait
-			// instant on every platform, so a slow filesystem can no longer
-			// turn a correct outcome into a timeout.
-			sleep: func(context.Context, time.Duration) error { return nil },
-		},
+		JobTimeout:   30 * time.Second,
+		Journal:      journal,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -648,6 +682,14 @@ func TestTaskJobImageConcurrentReplaySubmitsOnce(t *testing.T) {
 	}
 	if submits, _, _ := fixture.snapshot(); submits != 1 {
 		t.Fatalf("submits = %d, want exactly one across concurrent replays", submits)
+	}
+	// A waiter should block for the winner's Put, not spin on the journal.
+	// The old no-op sleep performed hundreds to thousands of filesystem poll
+	// iterations here; keep a generous bound so a transient Windows sharing
+	// violation cannot flake, while a return to busy-polling still fails on
+	// any platform.
+	if waits := blockingWaits.Load(); waits > 100 {
+		t.Fatalf("journal waiters polled %d times, want a blocking wait for the winner's Put", waits)
 	}
 }
 
