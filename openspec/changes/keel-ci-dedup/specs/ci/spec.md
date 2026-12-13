@@ -52,3 +52,29 @@ nightly `schedule` MUST stay. Release packaging MUST remain tag-only in
 
 - **WHEN** a `v*` tag is pushed
 - **THEN** `release.yml` runs and `ci.yml` does not start from that tag
+
+### Requirement: One running plus one pending CI run per pull request
+
+The CI workflow MUST declare a concurrency group keyed on `github.workflow` and
+`github.ref`. `cancel-in-progress` MUST be true only for `pull_request`, so a
+newer push supersedes the run it replaces. Runs on `main`, the nightly
+`schedule`, `workflow_dispatch`, and every other workflow MUST remain
+uncancellable by a pull request run.
+
+#### Scenario: pull request supersession
+
+- **WHEN** a second commit is pushed to a pull request while the first run is
+  running or pending
+- **THEN** the first run is cancelled and only the newest revision continues
+
+#### Scenario: main and nightly are not cancelled
+
+- **WHEN** a pull request run starts while a `push` to `main` or the nightly
+  `schedule` run is active
+- **THEN** the `main` or nightly run keeps running; at most it is displaced
+  while still pending, per GitHub's default queue policy
+
+#### Scenario: unrelated workflows are isolated
+
+- **WHEN** `site.yml`, `release.yml` or `conformance.yml` starts
+- **THEN** its concurrency group differs from CI's and neither cancels the other
