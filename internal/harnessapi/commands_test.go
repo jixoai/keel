@@ -293,18 +293,19 @@ func (f *fakeCompact) callCount() int {
 // --- harness -------------------------------------------------------------
 
 type commandHarness struct {
-	server    *httptest.Server
-	store     *memoryCommandStore
-	tools     *fakeCommandTools
-	plugins   *fakeCommandPlugins
-	skills    *fakeCommandSkills
-	compact   *fakeCompact
-	broker    *harnessext.DecisionBroker
-	tenant    uuid.UUID
-	session   uuid.UUID
-	idle      func() bool
-	access    *fakeAccess
-	sessionOK func(uuid.UUID, uuid.UUID) bool
+	server     *httptest.Server
+	store      *memoryCommandStore
+	tools      *fakeCommandTools
+	plugins    *fakeCommandPlugins
+	skills     *fakeCommandSkills
+	compact    *fakeCompact
+	broker     *harnessext.DecisionBroker
+	tenant     uuid.UUID
+	session    uuid.UUID
+	idle       func() bool
+	access     *fakeAccess
+	sessionOK  func(uuid.UUID, uuid.UUID) bool
+	guardStore *store.Store
 }
 
 func newCommandHarness(t *testing.T, mutate func(*Config)) *commandHarness {
@@ -329,9 +330,13 @@ func newCommandHarness(t *testing.T, mutate func(*Config)) *commandHarness {
 		access: commandAccess(), idle: func() bool { return true },
 		sessionOK: func(uuid.UUID, uuid.UUID) bool { return true },
 	}
+	guardStore := openGuardTestStore(t)
+	ensureGuardSession(t, guardStore, harness.tenant, harness.session)
+	harness.guardStore = guardStore
 	cfg := Config{
-		Access: harness.access,
-		Logger: testLogger(),
+		Access:       harness.access,
+		SessionStore: guardStore,
+		Logger:       testLogger(),
 		SessionExists: func(_ context.Context, tenantID, sessionID uuid.UUID) (bool, error) {
 			return harness.sessionOK(tenantID, sessionID), nil
 		},
@@ -952,6 +957,7 @@ func TestCommandSkillIgnoresDisableModelInvocation(t *testing.T) {
 	}
 	harness := newCommandHarness(t, func(cfg *Config) { cfg.CommandSkills = library })
 	harness.tenant = tenant
+	ensureGuardSession(t, harness.guardStore, tenant, harness.session)
 	code, body := harness.do(t, http.MethodPost, harness.commandPath("skill:hidden"), map[string]any{"requestId": "rh"})
 	if code != http.StatusOK {
 		t.Fatalf("hidden skill command = %d %v", code, body)

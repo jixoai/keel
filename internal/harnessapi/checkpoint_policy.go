@@ -75,6 +75,9 @@ func (s *Server) putCheckpointPolicy(w http.ResponseWriter, r *http.Request) {
 	if !s.authorizeSessionResource(w, r, tenantID, sessionID, access.KeySessionWrite) {
 		return
 	}
+	if !s.requireWritableSession(w, r, tenantID, sessionID) {
+		return
+	}
 	var document compaction.CheckpointPolicyOverrideDocument
 	if err := decodeBody(w, r, s.cfg.MaxBody, &document); err != nil {
 		writeErr(w, http.StatusBadRequest, err)

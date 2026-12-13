@@ -515,6 +515,7 @@
   "identity.capability.session_write": "继续会话",
   "identity.capability.session_delete": "删除会话",
   "identity.capability.session_share": "共享会话",
+  "identity.capability.session_freeze": "冻结会话",
   "identity.capability.session_pin": "置顶会话",
   "identity.capability.project_read": "查看项目",
   "identity.capability.project_manage": "管理项目",

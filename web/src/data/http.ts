@@ -53,6 +53,8 @@ import type {
   SessionExportView,
   SessionFilesQuery,
   SessionFilesView,
+  SessionFreezeResult,
+  SessionFreezeState,
   SessionSearchOptions,
   SessionSearchView,
   SessionSummary,
@@ -1055,6 +1057,17 @@ function parseSchedule(value: unknown): BoardScheduleView {
   return schedule;
 }
 
+/** Parse the session-level freeze projection shared by the list, the open read
+ * and the freeze actions. Absent fields stay absent; `frozen` is a boolean. */
+function freezeFieldsOf(row: Record<string, unknown>): SessionFreezeState {
+  const state: SessionFreezeState = { frozen: row.frozen === true };
+  if (typeof row.frozenAt === "string") state.frozenAt = row.frozenAt;
+  if (typeof row.frozenByAccountId === "string") state.frozenByAccountId = row.frozenByAccountId;
+  if (typeof row.frozenByDisplayName === "string") state.frozenByDisplayName = row.frozenByDisplayName;
+  if (typeof row.freezeReason === "string") state.freezeReason = row.freezeReason;
+  return state;
+}
+
 export class KeelHttp implements SettingsApi, BoardApi {
   readonly base: string;
   private readonly fetchImpl: FetchLike;
@@ -1472,6 +1485,7 @@ export class KeelHttp implements SettingsApi, BoardApi {
       ownerDisplayName: row.ownerDisplayName as string | undefined,
       shared: row.shared === true,
       sharedWithMe: row.sharedWithMe === true,
+      ...freezeFieldsOf(row),
     };
   }
 
@@ -1524,6 +1538,34 @@ export class KeelHttp implements SettingsApi, BoardApi {
     await this.request(`/v1/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
   }
 
+  /** `POST /v1/sessions/{id}/freeze` and `/unfreeze`. Both answer the durable
+   * freeze projection; a repeated state is `changed: false` and no event. */
+  async freezeSession(sessionId: string, reason: string): Promise<SessionFreezeResult> {
+    return this.writeSessionFreeze(sessionId, "freeze", reason);
+  }
+
+  async unfreezeSession(sessionId: string, reason: string): Promise<SessionFreezeResult> {
+    return this.writeSessionFreeze(sessionId, "unfreeze", reason);
+  }
+
+  private async writeSessionFreeze(
+    sessionId: string,
+    action: "freeze" | "unfreeze",
+    reason: string,
+  ): Promise<SessionFreezeResult> {
+    const response = await this.request(`/v1/sessions/${encodeURIComponent(sessionId)}/${action}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
+    const body = asRecord(await response.json());
+    return {
+      ...freezeFieldsOf(body),
+      ...(typeof body.sessionId === "string" ? { sessionId: body.sessionId } : {}),
+      changed: body.changed === true,
+    };
+  }
+
   /** `GET /v1/sessions/{id}` — the pending card stack. The server projection is
    * the only queue truth: `frozen` comes from the server's seq-order derivation
    * and is never recomputed here. An unreadable card is dropped instead of
@@ -1556,6 +1598,7 @@ export class KeelHttp implements SettingsApi, BoardApi {
         : [],
       ...(typeof body.sessionId === "string" ? { sessionId: body.sessionId } : {}),
       ...(typeof body.runStatus === "string" ? { runStatus: body.runStatus } : {}),
+      ...freezeFieldsOf(body),
     };
   }
 

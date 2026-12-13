@@ -403,10 +403,13 @@ func newTaskWriteFixture(t *testing.T) *taskWriteFixture {
 		service: service, ledger: ledger, projection: projection,
 		tenant: uuid.New(), session: uuid.New(),
 	}
+	guardStore := openGuardTestStore(t)
+	ensureGuardSession(t, guardStore, fixture.tenant, fixture.session)
 	fixture.server = settingsServer(t, func(cfg *Config) {
 		cfg.TaskWrites = service
 		cfg.TaskPanel = service
 		cfg.SessionTasks = service
+		cfg.SessionStore = guardStore
 		// One session exists in the fixture's tenant; every other pair answers
 		// "not found" exactly like the store's tenant-scoped owner read.
 		cfg.SessionExists = func(_ context.Context, tenantID, sessionID uuid.UUID) (bool, error) {

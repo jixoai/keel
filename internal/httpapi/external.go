@@ -258,6 +258,9 @@ func (s *Server) externalSend(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !s.requireWritableSession(w, r, scope.TenantID, scope.SessionID) {
+		return
+	}
 	var body struct {
 		Message   json.RawMessage `json:"message"`
 		Text      string          `json:"text"`
@@ -322,6 +325,9 @@ func (s *Server) externalCancel(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !s.requireWritableSession(w, r, scope.TenantID, scope.SessionID) {
+		return
+	}
 	var body struct {
 		TurnID    string `json:"turnId"`
 		Reason    string `json:"reason"`
@@ -346,6 +352,9 @@ func (s *Server) externalClose(w http.ResponseWriter, r *http.Request) {
 	}
 	scope, ok := s.externalScope(w, r)
 	if !ok {
+		return
+	}
+	if !s.requireWritableSession(w, r, scope.TenantID, scope.SessionID) {
 		return
 	}
 	var body struct {

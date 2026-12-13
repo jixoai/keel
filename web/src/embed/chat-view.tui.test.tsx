@@ -166,3 +166,31 @@ test("TUI: slots.collaboration——窄视图也渲染，且不受 visibility.te
   expect(screenOf(app)).toContain("宿主协作面板");
 });
 
+
+// Change keel-session-freeze: the server's freeze projection is what removes
+// the composer and locks the surface. `readOnly` (a HOST prop) is untouched
+// here: a host that never asked for read-only must still see the lock, and the
+// two states must not diverge.
+test("TUI: 服务端冻结——宿主未设 readOnly 时 composer 仍消失，锁横幅带 actor 与原因", async () => {
+  const app = await harness("frozen");
+  await app.waitFor("text:/帮我总结一下这周的发布准备情况/");
+  await app.waitFor("id:session-frozen-banner");
+  expect(app.shows("id:composer-input")).toBe(false);
+  expect(app.shows("id:composer-dock")).toBe(false);
+  // The history stays readable and the transcript scrolls.
+  expect(app.shows("id:conversation-list")).toBe(true);
+  expect(screenOf(app)).toContain("安全管理员 · 移交安全评审");
+  // The lock replaced the composer dock, not the whole conversation.
+  expect(app.shows("id:frozen-composer-dock")).toBe(true);
+});
+
+test("TUI: 服务端冻结 + 待答审批——审批卡仍在但不可作答，事件不发出", async () => {
+  const app = await harness("frozen-approval");
+  await app.waitFor("text:需要你的确认");
+  await app.waitFor("id:session-frozen-banner");
+  expect(app.shows("id:composer-input")).toBe(false);
+  expect(screenOf(app)).not.toContain("decision:");
+  expect(screenOf(app)).not.toContain("approval:");
+  // The frozen transcript stays readable behind the lock.
+  expect(screenOf(app)).toContain("发布包已构建并签名");
+});

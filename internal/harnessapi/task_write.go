@@ -123,6 +123,9 @@ func (s *Server) taskWriteTarget(w http.ResponseWriter, r *http.Request) (uuid.U
 	if !s.requireSession(w, r, tenantID, sessionID) {
 		return uuid.Nil, uuid.Nil, false
 	}
+	if !s.requireWritableSession(w, r, tenantID, sessionID) {
+		return uuid.Nil, uuid.Nil, false
+	}
 	return tenantID, sessionID, true
 }
 

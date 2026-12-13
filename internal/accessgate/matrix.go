@@ -24,6 +24,7 @@
 package accessgate
 
 import (
+	"fmt"
 	"net/http"
 	"sort"
 
@@ -82,6 +83,10 @@ type Rule struct {
 	ResourceParam string
 	// Note explains a non-obvious classification to the next reviewer.
 	Note string
+	// FreezeGuarded marks a session content/execution write whose handler must
+	// call the shared sessionstate guard. It is a coverage declaration, not an
+	// authorization mode: the key/relation above still decides who may call.
+	FreezeGuarded bool
 }
 
 // String renders the rule for coverage logs.
@@ -236,6 +241,10 @@ var rules = []Rule{
 	resource(http.MethodGet, "/v1/sessions/{id}/run", access.KeySessionRead, "session", "path:id"),
 	resource(http.MethodGet, "/v1/sessions/{id}/run/loadout", access.KeySessionRead, "session", "path:id"),
 	resource(http.MethodDelete, "/v1/sessions/{id}", access.KeySessionDelete, "session", "path:id"),
+	// Freeze/unfreeze are metadata actions: they use the high-risk owner-bound
+	// session.freeze key and are deliberately NOT refused by the frozen state.
+	resource(http.MethodPost, "/v1/sessions/{id}/freeze", access.KeySessionFreeze, "session", "path:id"),
+	resource(http.MethodPost, "/v1/sessions/{id}/unfreeze", access.KeySessionFreeze, "session", "path:id"),
 	// Pending-input cards (change keel-message-cards). The session read is the
 	// only way a client learns the card stack; editing/withdrawing one card is a
 	// session write (it mutates the session's queued input), not a new resource.
@@ -554,6 +563,73 @@ var rules = []Rule{
 	// the same key as the registry it sits beside. Declared here (after the
 	// cited block) so no locked source line moves.
 	route(http.MethodGet, "/v1/models/reference", ModeKey, access.KeyModelRead),
+}
+
+// freezeGuardedRoutes is the explicit coverage declaration for session
+// content/execution writes (change keel-session-freeze). A route appears here
+// exactly when its handler calls sessionstate.RequireWritable. Archive, share,
+// freeze/unfreeze, project membership and pin routes are metadata actions and
+// deliberately do not appear. The coverage test fails when a session.write or
+// task.write resource route is added without a declaration here.
+var freezeGuardedRoutes = map[string]bool{
+	"POST /v1/sessions/{id}/events":                 true,
+	"POST /v1/sessions/{id}/input":                  true,
+	"POST /v1/sessions/{id}/retry":                  true,
+	"POST /v1/sessions/{id}/run":                    true,
+	"PATCH /v1/sessions/{id}/inputs/{requestId}":    true,
+	"DELETE /v1/sessions/{id}/inputs/{requestId}":   true,
+	"POST /v1/sessions/{id}/cancel":                 true,
+	"POST /v1/sessions/{id}/compact":                true,
+	"POST /v1/sessions/{id}/commands/{name}":        true,
+	"PUT /v1/sessions/{id}/checkpoint-policy":       true,
+	"POST /v1/sessions/{id}/decisions":              true,
+	"POST /v1/sessions/{id}/decisions/{decisionId}": true,
+	"POST /v1/sessions/{id}/tasks":                  true,
+	"PATCH /v1/sessions/{id}/tasks/{taskId}":        true,
+	"POST /v1/sessions/{id}/tasks/{taskId}/close":   true,
+	"POST /v1/sessions/{id}/tasks/{taskId}/notes":   true,
+	"POST /v1/sessions/{id}/subagents":              true,
+	"POST /v1/sessions/{id}/fork":                   true,
+	"POST /v1/sessions/{id}/resume":                 true,
+	"POST /v1/subagents/{id}/cancel":                true,
+	"POST /v1/external/sessions/{id}/messages":      true,
+	"POST /v1/external/sessions/{id}/cancel":        true,
+	"POST /v1/external/sessions/{id}/close":         true,
+}
+
+func init() {
+	for i := range rules {
+		if freezeGuardedRoutes[rules[i].Method+" "+rules[i].Pattern] {
+			rules[i].FreezeGuarded = true
+		}
+	}
+}
+
+// checkFreezeGuardRules fails the matrix when a session write route lacks its
+// guard declaration. It runs from CheckRoutes, so a new write route cannot be
+// registered without making the coverage decision explicit.
+func checkFreezeGuardRules(ruleList []Rule) error {
+	declared := make(map[string]bool, len(freezeGuardedRoutes))
+	for route := range freezeGuardedRoutes {
+		declared[route] = true
+	}
+	for _, rule := range ruleList {
+		route := rule.Method + " " + rule.Pattern
+		if rule.FreezeGuarded {
+			delete(declared, route)
+		}
+		isSessionWrite := rule.Key == access.KeySessionWrite &&
+			rule.Method+" "+rule.Pattern != "POST /v1/sessions" &&
+			rule.Method+" "+rule.Pattern != "POST /v1/external/sessions"
+		isSessionTaskWrite := rule.Key == access.KeyTaskWrite && rule.ResourceType == "session"
+		if (isSessionWrite || isSessionTaskWrite) && !rule.FreezeGuarded {
+			return fmt.Errorf("accessgate: %s writes session content but has no freeze-guard declaration", route)
+		}
+	}
+	for route := range declared {
+		return fmt.Errorf("accessgate: freeze-guard declaration %s has no route", route)
+	}
+	return nil
 }
 
 // AuthRoutes returns the A2 auth patterns the host mounts outside the runtime

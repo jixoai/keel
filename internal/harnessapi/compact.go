@@ -96,6 +96,9 @@ func (s *Server) compactSession(w http.ResponseWriter, r *http.Request) {
 	if !s.authorizeSessionResource(w, r, tenantID, sessionID, access.KeyModelInvoke) {
 		return
 	}
+	if !s.requireWritableSession(w, r, tenantID, sessionID) {
+		return
+	}
 	var body compactRequest
 	if err := decodeBody(w, r, s.cfg.MaxBody, &body); err != nil {
 		writeErr(w, http.StatusBadRequest, err)

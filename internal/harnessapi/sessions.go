@@ -73,6 +73,13 @@ type SessionSummary struct {
 	OwnerAccountID string `json:"ownerAccountId,omitempty"`
 	// CreatedByAccountID is the initiator, which may differ from the owner.
 	CreatedByAccountID string `json:"createdByAccountId,omitempty"`
+	// Freeze metadata (change keel-session-freeze). A frozen session stays in
+	// the list; the client renders it read-only with actor and reason.
+	Frozen              bool       `json:"frozen"`
+	FrozenAt            *time.Time `json:"frozenAt,omitempty"`
+	FrozenByAccountID   string     `json:"frozenByAccountId,omitempty"`
+	FrozenByDisplayName string     `json:"frozenByDisplayName,omitempty"`
+	FreezeReason        string     `json:"freezeReason,omitempty"`
 	// OwnerDisplayName is the owner account's display name (best effort), so a
 	// shared row can say 「由 X 共享」 without exposing credentials.
 	OwnerDisplayName string `json:"ownerDisplayName,omitempty"`
@@ -297,6 +304,9 @@ func (s *Server) cancelSession(w http.ResponseWriter, r *http.Request) {
 	}
 	sessionID, ok := sessionFrom(w, r)
 	if !ok {
+		return
+	}
+	if !s.requireWritableSession(w, r, tenantID, sessionID) {
 		return
 	}
 	if s.cfg.Cancel == nil {

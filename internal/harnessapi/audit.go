@@ -72,6 +72,9 @@ var auditKindRawKinds = map[string][]string{
 	"super-admin": {
 		store.AuthEventSuperAdmin,
 	},
+	"session": {
+		store.AuthEventSessionFrozen, store.AuthEventSessionUnfrozen,
+	},
 	"relation": {
 		store.AuthEventRelationChanged,
 	},
@@ -396,6 +399,8 @@ func auditKindView(raw string) string {
 		return "relation"
 	case raw == store.AuthEventBotInvoked:
 		return "invoke"
+	case raw == store.AuthEventSessionFrozen || raw == store.AuthEventSessionUnfrozen:
+		return "session"
 	case strings.HasPrefix(raw, "login.") ||
 		raw == store.AuthEventSessionReject || raw == store.AuthEventLogout:
 		return "login"
@@ -538,6 +543,8 @@ func auditObjectOf(record store.AuditEventRecord) (string, string, string) {
 		case auditDetailText(detail, "target_account_id") != "":
 			objectType, objectID = "账号", auditDetailText(detail, "target_account_id")
 		}
+	case store.AuthEventSessionFrozen, store.AuthEventSessionUnfrozen:
+		objectType, objectID = "会话", auditDetailText(detail, "sessionId")
 	case store.AuthEventAccountCreated, store.AuthEventAccountDisable,
 		store.AuthEventAccountEnable, store.AuthEventAccountBoot,
 		store.AuthEventPasswordChange, store.AuthEventPasswordReset,

@@ -59,6 +59,9 @@ const (
 	// switch survives a page reload and a process restart.
 	AuthEventLocalSessionClaimed = "local.session.claimed"
 	AuthEventLocalSessionOptOut  = "local.session.opted_out"
+	// Session freeze metadata (change keel-session-freeze).
+	AuthEventSessionFrozen   = "session.frozen"
+	AuthEventSessionUnfrozen = "session.unfrozen"
 )
 
 // Auth result values.

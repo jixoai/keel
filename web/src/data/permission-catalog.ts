@@ -45,6 +45,7 @@ export const CAPABILITIES: CapabilitySpec[] = [
   spec("session.write", "继续会话", "normal"),
   spec("session.delete", "删除会话", "high"),
   spec("session.share", "共享会话", "high"),
+  spec("session.freeze", "冻结会话", "high"),
   spec("session.pin", "置顶会话", "normal"),
   // Projects (a project groups the owner's sessions; membership is data, not a
   // permission relation, so read/manage are tenant-level keys).

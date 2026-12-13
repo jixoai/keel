@@ -96,6 +96,11 @@ var kindRegistry = map[EventKind]kindSpec{
 	// nothing), and the fold is order-insensitive, so a repeated fact is harmless.
 	KindInputEdit:     {class: ClassSystem},
 	KindInputWithdraw: {class: ClassSystem},
+
+	// Freeze/unfreeze are metadata facts written by the product edge, not by
+	// the model's run. They stay off the transcript and never wake a run.
+	KindSessionFrozen:   {class: ClassSystem},
+	KindSessionUnfrozen: {class: ClassSystem},
 }
 
 // RegisteredKind reports whether the kind may be committed.
@@ -156,6 +161,8 @@ func Kinds() []EventKind {
 		KindNotificationPushSent,
 		KindInputEdit,
 		KindInputWithdraw,
+		KindSessionFrozen,
+		KindSessionUnfrozen,
 	}
 }
 

@@ -515,6 +515,7 @@
   "identity.capability.session_write": "Continue sessions",
   "identity.capability.session_delete": "Delete sessions",
   "identity.capability.session_share": "Share sessions",
+  "identity.capability.session_freeze": "Freeze sessions",
   "identity.capability.session_pin": "Pin sessions",
   "identity.capability.project_read": "View projects",
   "identity.capability.project_manage": "Manage projects",

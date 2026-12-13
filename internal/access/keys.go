@@ -20,6 +20,10 @@ const (
 	// KeySessionShare is separate from session.write so an editor cannot
 	// re-share a session (widening access); sharing needs the owner relation.
 	KeySessionShare = "session.share"
+	// KeySessionFreeze is the high-risk read-only lock. It is deliberately
+	// separate from session.write: holding write (or tenant-wide scope) never
+	// implies freeze authority, and the owner relation is always required.
+	KeySessionFreeze = "session.freeze"
 	// KeySessionPin is the account-scoped pin/reorder action. It is a
 	// resource-scoped read action: a caller may only pin a session it can see.
 	KeySessionPin = "session.pin"
@@ -291,6 +295,8 @@ var keyCatalog = []KeySpec{
 	key(KeySessionWrite, "Write sessions", RiskNormal, RelationForAction(ActionWrite), resourceScopes...),
 	key(KeySessionDelete, "Delete sessions", RiskHigh, RelationForAction(ActionDelete), resourceScopes...),
 	key(KeySessionShare, "Share sessions", RiskHigh, RelationForAction(ActionManage), resourceScopes...),
+	// Freeze is owner-bound high-risk state: never implied by session.write.
+	key(KeySessionFreeze, "Freeze sessions", RiskHigh, RelationForAction(ActionManage), resourceScopes...),
 	// Pinning is account-scoped, but the session must still be visible to the
 	// caller: the resource relation is read.
 	key(KeySessionPin, "Pin sessions", RiskNormal, RelationForAction(ActionRead), resourceScopes...),

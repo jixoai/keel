@@ -213,6 +213,10 @@ type Runner struct {
 	// the loop was going to commit has been committed by that point, so the clear
 	// cannot race ahead of the snapshot's own boundary. Nil is a no-op.
 	StreamSettled func(scope kernel.Scope)
+	// SessionFrozen, when set, is consulted after each provider response and
+	// before any tool call it requested. True retains the assistant result and
+	// settles the run without another provider/tool step (freeze semantics).
+	SessionFrozen func(ctx context.Context, scope kernel.Scope) bool
 	// PromptCache opts into keel.prompt-cache for this runner's attempts. It is
 	// an explicit runtime/tenant setting (AgentConfig.PromptCache), default off:
 	// off keeps the pre-feature request bytes, on canonicalizes the system/tool
@@ -1184,6 +1188,9 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 				return true
 			}
 			return false
+		},
+		ShouldStopAfterAssistant: func(ctx context.Context, _ agentcore.AgentMessage) bool {
+			return r.SessionFrozen != nil && r.SessionFrozen(ctx, lease.Scope)
 		},
 	}
 	if r.PromptCache {

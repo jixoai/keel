@@ -646,6 +646,9 @@ func (s *Server) executeSessionCommand(w http.ResponseWriter, r *http.Request) {
 	if !s.authorizeSessionResource(w, r, tenantID, sessionID, access.KeySessionWrite) {
 		return
 	}
+	if !s.requireWritableSession(w, r, tenantID, sessionID) {
+		return
+	}
 	if s.cfg.CommandStore == nil || s.cfg.SessionIdle == nil {
 		writeCommandUnsupported(w, fmt.Errorf("%w: command execution is not wired in this deployment", store.ErrUnsupported))
 		return

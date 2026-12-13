@@ -52,6 +52,7 @@ import { SessionList } from "./src/screens/session-list";
 import { SessionStatusPane } from "./src/screens/session-status-pane";
 import { SettingsScreen } from "./src/screens/settings";
 import { ShareDialog } from "./src/screens/share-dialog";
+import { FreezeDialog } from "./src/screens/session-freeze";
 import { SystemBar, SystemBarOverlays } from "./src/screens/system-bar";
 import { restoreSoundPreferences } from "./src/data/sound";
 import { canShareResource, openSessionShare } from "./src/data/shares";
@@ -713,6 +714,7 @@ function App() {
       <NoticeToasts />
       <DeleteConfirm />
       <ShareDialog />
+      <FreezeDialog />
       <SessionModelPicker />
       {/* The system bar's two overlays: the notification panel (待审批 + recent
           in-app notices) and the sound settings dialog. Mounted at the root so

@@ -307,9 +307,11 @@ func TestCancelIdempotencyAndErrorMapping(t *testing.T) {
 	}
 	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{Store: harnessext.NewMemoryDecisionStore(), Logger: testLogger()})
 	defer broker.Close()
-	server := httptest.NewServer(New(Config{Cancel: cancel, Decisions: broker, Logger: testLogger()}))
-	defer server.Close()
 	tenant, session := uuid.New(), uuid.New()
+	st := openGuardTestStore(t)
+	ensureGuardSession(t, st, tenant, session)
+	server := httptest.NewServer(New(Config{Cancel: cancel, Decisions: broker, SessionStore: st, Logger: testLogger()}))
+	defer server.Close()
 	cancelURL := server.URL + "/v1/sessions/" + session.String() + "/cancel"
 
 	var first struct {
@@ -352,10 +354,13 @@ func TestCancelIdempotencyAndErrorMapping(t *testing.T) {
 }
 
 func TestCancelUnwiredAnswers501(t *testing.T) {
-	server := httptest.NewServer(New(Config{Logger: testLogger()}))
+	tenant, session := uuid.New(), uuid.New()
+	st := openGuardTestStore(t)
+	ensureGuardSession(t, st, tenant, session)
+	server := httptest.NewServer(New(Config{SessionStore: st, Logger: testLogger()}))
 	defer server.Close()
 	var body map[string]any
-	if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/sessions/"+uuid.NewString()+"/cancel", uuid.New(), nil, &body); code != 501 {
+	if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/sessions/"+session.String()+"/cancel", tenant, nil, &body); code != 501 {
 		t.Fatalf("unwired cancel: %d %v", code, body)
 	}
 	if body["status"] != "not_wired" {
@@ -366,9 +371,11 @@ func TestCancelUnwiredAnswers501(t *testing.T) {
 func TestDecisionHTTPIdempotency(t *testing.T) {
 	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{Store: harnessext.NewMemoryDecisionStore(), Logger: testLogger()})
 	defer broker.Close()
-	server := httptest.NewServer(New(Config{Decisions: broker, Logger: testLogger()}))
-	defer server.Close()
 	tenant, session := uuid.New(), uuid.New()
+	st := openGuardTestStore(t)
+	ensureGuardSession(t, st, tenant, session)
+	server := httptest.NewServer(New(Config{Decisions: broker, SessionStore: st, Logger: testLogger()}))
+	defer server.Close()
 	openURL := server.URL + "/v1/sessions/" + session.String() + "/decisions"
 
 	var opened struct {
@@ -657,7 +664,9 @@ func TestSubagentRoutes(t *testing.T) {
 			return nil
 		},
 	})
-	server := httptest.NewServer(New(Config{Subagents: runner, Access: permitAllAccess(), Logger: testLogger()}))
+	st := openGuardTestStore(t)
+	ensureGuardSession(t, st, tenant, parent)
+	server := httptest.NewServer(New(Config{Subagents: runner, Access: permitAllAccess(), SessionStore: st, Logger: testLogger()}))
 	defer server.Close()
 	spawnURL := server.URL + "/v1/sessions/" + parent.String() + "/subagents"
 
@@ -745,7 +754,9 @@ func TestSubagentCapacityIs429(t *testing.T) {
 		Gate: newFakeGate(parent), Edge: committer, Events: &fakeEvents{},
 		Runs: &fakeRuns{state: harnessext.RunState{Status: "done"}}, Logger: testLogger(),
 	})
-	server := httptest.NewServer(New(Config{Subagents: runner, Access: permitAllAccess(), Logger: testLogger()}))
+	st := openGuardTestStore(t)
+	ensureGuardSession(t, st, tenant, parent)
+	server := httptest.NewServer(New(Config{Subagents: runner, Access: permitAllAccess(), SessionStore: st, Logger: testLogger()}))
 	defer server.Close()
 	req, err := http.NewRequest(http.MethodPost,
 		server.URL+"/v1/sessions/"+parent.String()+"/subagents",
@@ -781,7 +792,9 @@ func TestResumeRouteAnswersTerminalExplicitly(t *testing.T) {
 		Gate: newFakeGate(parent), Edge: &fakeCommitter{}, Events: events,
 		Runs: &fakeRuns{state: harnessext.RunState{Status: "done"}}, Logger: testLogger(),
 	})
-	server := httptest.NewServer(New(Config{Subagents: runner, Access: permitAllAccess(), Logger: testLogger()}))
+	st := openGuardTestStore(t)
+	ensureGuardSession(t, st, tenant, parent)
+	server := httptest.NewServer(New(Config{Subagents: runner, Access: permitAllAccess(), SessionStore: st, Logger: testLogger()}))
 	defer server.Close()
 	var body struct {
 		Resume harnessext.ResumeResult `json:"resume"`
@@ -800,10 +813,13 @@ func TestResumeRouteAnswersTerminalExplicitly(t *testing.T) {
 func TestDecisionHTTPRejectsThePluginKindNamespace(t *testing.T) {
 	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{Store: harnessext.NewMemoryDecisionStore(), Logger: testLogger()})
 	defer broker.Close()
-	server := httptest.NewServer(New(Config{Decisions: broker, Logger: testLogger()}))
+	tenant, session := uuid.New(), uuid.New()
+	st := openGuardTestStore(t)
+	ensureGuardSession(t, st, tenant, session)
+	server := httptest.NewServer(New(Config{Decisions: broker, SessionStore: st, Logger: testLogger()}))
 	defer server.Close()
-	openURL := server.URL + "/v1/sessions/" + uuid.New().String() + "/decisions"
-	if code := doJSON(t, server.Client(), http.MethodPost, openURL, uuid.New(), map[string]any{
+	openURL := server.URL + "/v1/sessions/" + session.String() + "/decisions"
+	if code := doJSON(t, server.Client(), http.MethodPost, openURL, tenant, map[string]any{
 		"requestId": "forge", "kind": "plugin.install", "prompt": "Install?",
 	}, nil); code != http.StatusBadRequest {
 		t.Fatalf("client-opened plugin kind = %d, want 400", code)

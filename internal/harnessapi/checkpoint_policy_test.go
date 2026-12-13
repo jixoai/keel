@@ -42,9 +42,15 @@ func (f *policyStoreFake) DeleteSessionCheckpointPolicy(context.Context, uuid.UU
 	return nil
 }
 
-func policyServer(t *testing.T, seam SessionCheckpointPolicyService, accessSeam Access) *httptest.Server {
+func policyServer(t *testing.T, seam SessionCheckpointPolicyService, accessSeam Access) (*httptest.Server, *store.Store) {
 	t.Helper()
-	return httptest.NewServer(New(Config{CheckpointPolicies: seam, Access: accessSeam, Logger: testLogger()}))
+	st := openGuardTestStore(t)
+	return httptest.NewServer(New(Config{
+		CheckpointPolicies: seam,
+		Access:             accessSeam,
+		SessionStore:       st,
+		Logger:             testLogger(),
+	})), st
 }
 
 func tenantCheckpointPolicy() compaction.CheckpointPolicy {
@@ -67,7 +73,7 @@ func TestCheckpointPolicyRouteProjection(t *testing.T) {
 		revision: 2,
 	}
 	svc := sessionpolicy.New(st, tenantCheckpointPolicy)
-	server := policyServer(t, svc, permitAllAccess())
+	server, _ := policyServer(t, svc, permitAllAccess())
 	defer server.Close()
 	session := uuid.New()
 
@@ -93,12 +99,14 @@ func TestCheckpointPolicyRouteProjection(t *testing.T) {
 func TestCheckpointPolicyRouteWrite(t *testing.T) {
 	st := &policyStoreFake{}
 	svc := sessionpolicy.New(st, tenantCheckpointPolicy)
-	server := policyServer(t, svc, permitAllAccess())
+	server, guardStore := policyServer(t, svc, permitAllAccess())
 	defer server.Close()
-	url := server.URL + "/v1/sessions/" + uuid.New().String() + "/checkpoint-policy"
+	tenant, session := uuid.New(), uuid.New()
+	ensureGuardSession(t, guardStore, tenant, session)
+	url := server.URL + "/v1/sessions/" + session.String() + "/checkpoint-policy"
 
 	var view sessionpolicy.View
-	if code := doJSON(t, server.Client(), http.MethodPut, url, uuid.New(),
+	if code := doJSON(t, server.Client(), http.MethodPut, url, tenant,
 		map[string]any{"maxCheckpoints": 1, "manualCompact": false}, &view); code != http.StatusOK {
 		t.Fatalf("PUT status = %d, want 200", code)
 	}
@@ -110,19 +118,19 @@ func TestCheckpointPolicyRouteWrite(t *testing.T) {
 	}
 
 	// An invalid (negative) document is refused by the service before storage.
-	if code := doJSON(t, server.Client(), http.MethodPut, url, uuid.New(),
+	if code := doJSON(t, server.Client(), http.MethodPut, url, tenant,
 		map[string]any{"retainTokens": -1}, nil); code != http.StatusBadRequest {
 		t.Fatalf("invalid PUT status = %d, want 400", code)
 	}
 	// Unknown fields are rejected by the strict body decoder.
-	if code := doJSON(t, server.Client(), http.MethodPut, url, uuid.New(),
+	if code := doJSON(t, server.Client(), http.MethodPut, url, tenant,
 		map[string]any{"invented": true}, nil); code != http.StatusBadRequest {
 		t.Fatalf("unknown field PUT status = %d, want 400", code)
 	}
 
 	// An empty document clears the override: the row is deleted and the view
 	// falls back to the tenant policy.
-	if code := doJSON(t, server.Client(), http.MethodPut, url, uuid.New(),
+	if code := doJSON(t, server.Client(), http.MethodPut, url, tenant,
 		map[string]any{}, &view); code != http.StatusOK {
 		t.Fatalf("clear PUT status = %d, want 200", code)
 	}
@@ -147,7 +155,7 @@ func TestCheckpointPolicyRouteRefusals(t *testing.T) {
 
 	t.Run("missing session", func(t *testing.T) {
 		svc := sessionpolicy.New(missingPolicyStore{}, tenantCheckpointPolicy)
-		server := policyServer(t, svc, permitAllAccess())
+		server, _ := policyServer(t, svc, permitAllAccess())
 		defer server.Close()
 		if code := doJSON(t, server.Client(), http.MethodGet, server.URL+base, uuid.New(), nil, nil); code != http.StatusNotFound {
 			t.Fatalf("GET status = %d, want 404", code)
@@ -159,7 +167,7 @@ func TestCheckpointPolicyRouteRefusals(t *testing.T) {
 		denied.decisions = map[string]access.Decision{
 			access.KeySessionRead: {Allow: false, Key: access.KeySessionRead, Reason: access.ReasonMissingRelation},
 		}
-		server := policyServer(t, sessionpolicy.New(&policyStoreFake{}, tenantCheckpointPolicy), denied)
+		server, _ := policyServer(t, sessionpolicy.New(&policyStoreFake{}, tenantCheckpointPolicy), denied)
 		defer server.Close()
 		if code := doJSON(t, server.Client(), http.MethodGet, server.URL+base, uuid.New(), nil, nil); code != http.StatusForbidden {
 			t.Fatalf("GET status = %d, want 403", code)
@@ -171,7 +179,7 @@ func TestCheckpointPolicyRouteRefusals(t *testing.T) {
 		denied.decisions = map[string]access.Decision{
 			access.KeySessionWrite: {Allow: false, Key: access.KeySessionWrite, Reason: access.ReasonMissingRelation},
 		}
-		server := policyServer(t, sessionpolicy.New(&policyStoreFake{}, tenantCheckpointPolicy), denied)
+		server, _ := policyServer(t, sessionpolicy.New(&policyStoreFake{}, tenantCheckpointPolicy), denied)
 		defer server.Close()
 		if code := doJSON(t, server.Client(), http.MethodPut, server.URL+base, uuid.New(),
 			map[string]any{"maxCheckpoints": 1}, nil); code != http.StatusForbidden {

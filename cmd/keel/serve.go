@@ -1364,6 +1364,16 @@ func runServe(parent context.Context, opts serveOptions) error {
 			}
 			return mcphost.RenderAppContexts(contexts)
 		},
+		// Freeze stop point: after an in-flight provider result commits, the loop
+		// must not execute its tool calls or start another provider request.
+		SessionFrozen: func(ctx context.Context, scope kernel.Scope) bool {
+			state, err := st.ReadSessionWriteState(ctx, scope.TenantID, scope.SessionID)
+			if err != nil {
+				// Fail closed: a state read failure must not let a run keep writing.
+				return true
+			}
+			return state.Frozen()
+		},
 		// A forked session's transcript prefix is read from the parent log (a
 		// reference, never a copy). The store owns the durable fork fact.
 		ForkPrefixes: st,
@@ -2583,6 +2593,9 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		// creates an owned session and commits the turn through the one starter.
 		Identity: identitySurface,
 		Access:   accessBridge,
+		// The shared write guard and freeze/unfreeze durable state. All session
+		// content writes go through sessionstate with this store.
+		SessionStore: st,
 		// Sandbox definitions are read-only on HTTP in this slice (change
 		// keel-sandbox): the model tool writes them. The host-devices flag is
 		// the deployment fact a settings page must not guess.

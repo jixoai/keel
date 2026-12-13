@@ -121,8 +121,7 @@ func hashFor(value string) string {
 
 func testHarnessAPI(t *testing.T, cfg Config) *httptest.Server {
 	t.Helper()
-	server := httptest.NewServer(New(cfg))
-	t.Cleanup(server.Close)
+	server, _ := newGuardAutoServer(t, cfg)
 	return server
 }
 

@@ -80,8 +80,12 @@ const sessionSelect = `SELECT s.session_id, s.created_at, s.updated_at,
                 AND rr.relation IN ('viewer', 'editor'))) AS latest_session_created_at,
        COALESCE(first_input.text, '') AS first_input_text,
        COALESCE(owner_rel.subject_id, s.account_id::text, '') AS owner_account_id,
-       COALESCE(s.created_by_account_id::text, '') AS created_by_account_id,
-       COALESCE(owner_account.display_name, owner_account.username, '') AS owner_display_name,
+COALESCE(s.created_by_account_id::text, '') AS created_by_account_id,
+	       s.frozen_at AS frozen_at,
+	       COALESCE(s.frozen_by_account_id::text, '') AS frozen_by_account_id,
+	       COALESCE(frozen_account.display_name, frozen_account.username, '') AS frozen_by_display_name,
+	       COALESCE(s.freeze_reason, '') AS freeze_reason,
+	       COALESCE(owner_account.display_name, owner_account.username, '') AS owner_display_name,
        EXISTS (
          SELECT 1 FROM resource_relations rr
           WHERE rr.tenant_id = s.tenant_id AND rr.resource_type = 'session'
@@ -116,6 +120,9 @@ const sessionSelect = `SELECT s.session_id, s.created_at, s.updated_at,
   LEFT JOIN accounts owner_account
     ON owner_account.tenant_id = s.tenant_id
    AND owner_account.account_id::text = owner_rel.subject_id
+  LEFT JOIN accounts frozen_account
+    ON frozen_account.tenant_id = s.tenant_id
+   AND frozen_account.account_id = s.frozen_by_account_id
   LEFT JOIN bots b
     ON b.tenant_id = s.tenant_id AND b.bot_id = s.bot_id
   LEFT JOIN profiles bot_profile
@@ -286,6 +293,10 @@ func (l *PGSessionLister) collectSessionPage(ctx context.Context, tenantID uuid.
 				firstInput    sql.NullString
 				ownerAccount  string
 				createdBy     string
+				frozenAt      sql.NullTime
+				frozenBy      string
+				frozenByName  string
+				freezeReason  string
 				ownerName     string
 				shared        bool
 				botID         string
@@ -297,21 +308,30 @@ func (l *PGSessionLister) collectSessionPage(ctx context.Context, tenantID uuid.
 			)
 			if err := rows.Scan(&sessionID, &createdAt, &updatedAt, &lastSeq, &runStatus,
 				&lastMessageAt, &lastUserAt, &latestCreated, &firstInput,
-				&ownerAccount, &createdBy, &ownerName, &shared,
+				&ownerAccount, &createdBy, &frozenAt, &frozenBy, &frozenByName, &freezeReason,
+				&ownerName, &shared,
 				&botID, &botName, &botTitle, &botAccount, &botAvatar, &workSort); err != nil {
 				return fmt.Errorf("harnessapi: scan session: %w", err)
 			}
 			summary := SessionSummary{
-				SessionID:          sessionID.String(),
-				CreatedAt:          createdAt.UTC(),
-				UpdatedAt:          updatedAt.UTC(),
-				LastSeq:            lastSeq,
-				RunStatus:          runStatus,
-				Title:              deriveSessionTitle(firstInput.String),
-				OwnerAccountID:     ownerAccount,
-				CreatedByAccountID: createdBy,
-				OwnerDisplayName:   ownerName,
-				Shared:             shared,
+				SessionID:           sessionID.String(),
+				CreatedAt:           createdAt.UTC(),
+				UpdatedAt:           updatedAt.UTC(),
+				LastSeq:             lastSeq,
+				RunStatus:           runStatus,
+				Title:               deriveSessionTitle(firstInput.String),
+				OwnerAccountID:      ownerAccount,
+				CreatedByAccountID:  createdBy,
+				FrozenByAccountID:   frozenBy,
+				FrozenByDisplayName: frozenByName,
+				FreezeReason:        freezeReason,
+				OwnerDisplayName:    ownerName,
+				Shared:              shared,
+			}
+			if frozenAt.Valid {
+				at := frozenAt.Time.UTC()
+				summary.Frozen = true
+				summary.FrozenAt = &at
 			}
 			if lastMessageAt.Valid {
 				at := lastMessageAt.Time.UTC()

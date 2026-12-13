@@ -68,6 +68,8 @@ import type {
   ScrollState,
   SendOptions,
   SessionSummary,
+  SessionFreezeResult,
+  SessionFreezeState,
   SessionFilesQuery,
   SessionFilesView,
   SessionTasksView,
@@ -384,6 +386,28 @@ const sortNewestFirst = (rows: SessionSummary[]): SessionSummary[] => {
     .map((item) => item.row);
 };
 
+/** The freeze projection of one list row. Absent means writable, never a
+ * half-known lock. */
+const freezeOfSummary = (row: SessionSummary | undefined): SessionFreezeState => {
+  if (!row?.frozen) return { frozen: false };
+  return {
+    frozen: true,
+    ...(row.frozenAt !== undefined ? { frozenAt: row.frozenAt } : {}),
+    ...(row.frozenByAccountId !== undefined ? { frozenByAccountId: row.frozenByAccountId } : {}),
+    ...(row.frozenByDisplayName !== undefined ? { frozenByDisplayName: row.frozenByDisplayName } : {}),
+    ...(row.freezeReason !== undefined ? { freezeReason: row.freezeReason } : {}),
+  };
+};
+
+/** The freeze projection of a freeze/unfreeze action answer. */
+const freezeOfResult = (result: SessionFreezeResult): SessionFreezeState => ({
+  frozen: result.frozen === true,
+  ...(result.frozenAt !== undefined ? { frozenAt: result.frozenAt } : {}),
+  ...(result.frozenByAccountId !== undefined ? { frozenByAccountId: result.frozenByAccountId } : {}),
+  ...(result.frozenByDisplayName !== undefined ? { frozenByDisplayName: result.frozenByDisplayName } : {}),
+  ...(result.freezeReason !== undefined ? { freezeReason: result.freezeReason } : {}),
+});
+
 /** A short label for a card in a notice: one line, bounded, never the whole
  * message in a toast. */
 const noticeLabel = (text: string): string => {
@@ -517,6 +541,10 @@ class KeelStore {
   /** A card mutation is in flight (one at a time: the composer disables its
    * edit/withdraw affordance while it holds). */
   readonly pendingInputBusy = signal(false);
+  /** The open session's durable read-only lock (change keel-session-freeze).
+   * Kept separate from the per-card `frozenInputs`: this is the session-level
+   * freeze that removes the composer and every write affordance. */
+  readonly sessionFreeze = signal<SessionFreezeState>({ frozen: false });
   readonly partial = signal<string | undefined>(undefined);
   readonly notice = signal<Notice | null>(null);
   readonly showPartials = signal(true);
@@ -3707,6 +3735,7 @@ class KeelStore {
       queuedRunStatus(row.runStatus) ? row : { ...row, queue: undefined };
     if (current.length === 0) {
       this.sessions.set(sortNewestFirst(incoming.map(clean)));
+      this.syncActiveFreezeFromList();
       return;
     }
     const fresh = new Map(incoming.map((row) => [row.sessionId, row]));
@@ -3718,6 +3747,7 @@ class KeelStore {
     const known = new Set(current.map((row) => row.sessionId));
     const added = sortNewestFirst(incoming.filter((row) => !known.has(row.sessionId)).map(clean));
     this.sessions.set([...added, ...next]);
+    this.syncActiveFreezeFromList();
   }
 
   /** Fill title/summary from the tail of the log when the list endpoint does
@@ -3765,6 +3795,16 @@ class KeelStore {
     );
   }
 
+  /** Keep the open session's lock in step with the list projection (the
+   * identity `sessions` event refreshes the list; this transfers the row's
+   * freeze metadata to the open surface without a second read). */
+  private syncActiveFreezeFromList(): void {
+    const id = this.activeId();
+    if (!id) return;
+    const row = this.sessions().find((candidate) => candidate.sessionId === id);
+    if (row) this.sessionFreeze.set(freezeOfSummary(row));
+  }
+
   /** The open session's last queue fact (a 202 admission's position/ETA). The
    * header uses it to say 排队中 instead of projecting an idle conversation.
    * It is only reported while the row still says queued: a promoted run may
@@ -3777,12 +3817,78 @@ class KeelStore {
     return queuedRunStatus(row?.runStatus) ? row?.queue : undefined;
   }
 
+  /** The open session's durable freeze projection. */
+  activeFreeze(): SessionFreezeState {
+    return this.sessionFreeze();
+  }
+
+  /** Is a session frozen? The open session uses its own authoritative read;
+   * any other row uses the list projection. */
+  sessionFrozen(sessionId?: string): boolean {
+    const id = sessionId ?? this.activeId();
+    if (!id) return false;
+    if (id === this.activeId()) return this.sessionFreeze().frozen;
+    return this.sessions().find((row) => row.sessionId === id)?.frozen === true;
+  }
+
+  private applySessionFreeze(sessionId: string, state: SessionFreezeState): void {
+    if (this.activeId() === sessionId) this.sessionFreeze.set(state);
+    // Explicit keys (including undefined) so an unfreeze clears the old actor,
+    // reason and time instead of leaving them on the row.
+    this.patchSession(sessionId, {
+      frozen: state.frozen,
+      frozenAt: state.frozenAt,
+      frozenByAccountId: state.frozenByAccountId,
+      frozenByDisplayName: state.frozenByDisplayName,
+      freezeReason: state.freezeReason,
+    });
+  }
+
+  /** A 409 `session_frozen` is the read-only lock, not a permission denial.
+   * Flip the open surface to frozen and re-read the actor/reason; the caller
+   * must not replace the readable transcript with a permission face. */
+  private handleFrozenRefusal(sessionId: string, error: unknown): boolean {
+    if (!(error instanceof KeelApiError) || error.status !== 409 || error.code !== "session_frozen") {
+      return false;
+    }
+    const current = this.activeId() === sessionId
+      ? this.sessionFreeze()
+      : freezeOfSummary(this.sessions().find((row) => row.sessionId === sessionId));
+    this.applySessionFreeze(sessionId, { ...current, frozen: true });
+    void this.loadPendingInputs(sessionId);
+    return true;
+  }
+
+  /** Freeze one session. The server is authoritative; on success the open
+   * surface and the list row flip immediately, and the identity stream will
+   * reconcile every other client. */
+  async freezeSession(sessionId: string, reason: string): Promise<SessionFreezeResult> {
+    const write = this.client.freezeSession;
+    if (!write) throw new Error("当前传输不支持冻结会话");
+    const result = await write.call(this.client, sessionId, reason);
+    this.applySessionFreeze(sessionId, freezeOfResult(result));
+    void this.refreshSessions();
+    return result;
+  }
+
+  /** Unfreeze one session. A lower-authority refusal rejects with the
+   * server's KeelApiError; callers keep the frozen view and show it inline. */
+  async unfreezeSession(sessionId: string, reason: string): Promise<SessionFreezeResult> {
+    const write = this.client.unfreezeSession;
+    if (!write) throw new Error("当前传输不支持解除冻结");
+    const result = await write.call(this.client, sessionId, reason);
+    this.applySessionFreeze(sessionId, freezeOfResult(result));
+    void this.refreshSessions();
+    return result;
+  }
+
   async openSession(sessionId: string) {
     if (this.activeId() === sessionId) return;
     const token = ++this.openToken;
     this.closeStream();
     this.resetCommands();
     this.activeId.set(sessionId);
+    this.sessionFreeze.set(freezeOfSummary(this.sessions().find((row) => row.sessionId === sessionId)));
     // A reload / a switch back to this session restores the destructive
     // commands this tab still owes an answer to (their args never reach the
     // server's audit row, so this copy is the only one able to replay).
@@ -3871,6 +3977,27 @@ class KeelStore {
   private onLiveEvent(event: WireEvent) {
     const sessionId = this.activeId();
     if (!sessionId) return;
+    // Freeze events are control facts: they flip the read-only surface and
+    // never enter the chat projection. The engine's own projection ignores
+    // these kinds, and this handler must not treat them as turn activity.
+    if (event.kind === "session.frozen" || event.kind === "session.unfrozen") {
+      if (event.kind === "session.unfrozen") {
+        this.applySessionFreeze(sessionId, { frozen: false });
+      } else {
+        const payload = payloadOf(event);
+        const at = asString(payload.at);
+        const actor = asString(payload.actorAccountId);
+        const reason = asString(payload.reason);
+        this.applySessionFreeze(sessionId, {
+          frozen: true,
+          ...(at !== undefined ? { frozenAt: at } : {}),
+          ...(actor !== undefined ? { frozenByAccountId: actor } : {}),
+          ...(reason !== undefined ? { freezeReason: reason } : {}),
+        });
+      }
+      this.scheduleRefresh();
+      return;
+    }
     if (event.kind === "decision") {
       const payload = payloadOf(event);
       const status = asString(payload.status);
@@ -4078,6 +4205,7 @@ class KeelStore {
     this.appliedDecisions = new Map();
     this.activeId.set(null);
     this.conversation.set(null);
+    this.sessionFreeze.set({ frozen: false });
     this.partial.set(undefined);
     this.busy.set(false);
     this.stopping.set(false);
@@ -4215,6 +4343,9 @@ class KeelStore {
     const sessionId = this.activeId();
     const engine = this.engine;
     if (!sessionId || !engine) return false;
+    // A frozen session is read-only even if a stale surface still has a
+    // composer mounted; the server guard remains authoritative.
+    if (this.sessionFreeze().frozen) return false;
     // A send creates a card; while any card is frozen (edited, or sitting after
     // an edited one) the server would refuse its consumption, so the store
     // refuses here too — one gate for the web composer, the TUI and any host.
@@ -4272,6 +4403,10 @@ class KeelStore {
       return true;
     } catch (error) {
       engine.removeOptimistic(requestId);
+      if (this.handleFrozenRefusal(sessionId, error)) {
+        this.turnError.set(null);
+        return false;
+      }
       this.turnError.set({
         sessionId,
         text: `发送失败：${messageOf(error)}`,
@@ -4303,6 +4438,13 @@ class KeelStore {
       return;
     }
     if (token !== this.openToken || this.activeId() !== sessionId || !response) return;
+    this.applySessionFreeze(sessionId, {
+      frozen: response.frozen === true,
+      ...(response.frozenAt !== undefined ? { frozenAt: response.frozenAt } : {}),
+      ...(response.frozenByAccountId !== undefined ? { frozenByAccountId: response.frozenByAccountId } : {}),
+      ...(response.frozenByDisplayName !== undefined ? { frozenByDisplayName: response.frozenByDisplayName } : {}),
+      ...(response.freezeReason !== undefined ? { freezeReason: response.freezeReason } : {}),
+    });
     this.pendingInputCards.set(response.pendingInputs);
     this.frozenInputs.set(response.frozenRequestIds ?? []);
     engine?.hydratePending(response.pendingInputs, response.frozenRequestIds ?? []);
@@ -4373,7 +4515,9 @@ class KeelStore {
       }
       return true;
     } catch (error) {
-      this.notice.set({ tone: "danger", text: `编辑失败：${messageOf(error)}` });
+      if (!this.handleFrozenRefusal(sessionId, error)) {
+        this.notice.set({ tone: "danger", text: `编辑失败：${messageOf(error)}` });
+      }
       return false;
     } finally {
       this.pendingInputBusy.set(false);
@@ -4397,7 +4541,9 @@ class KeelStore {
       }
       return true;
     } catch (error) {
-      this.notice.set({ tone: "danger", text: `撤回失败：${messageOf(error)}` });
+      if (!this.handleFrozenRefusal(sessionId, error)) {
+        this.notice.set({ tone: "danger", text: `撤回失败：${messageOf(error)}` });
+      }
       return false;
     } finally {
       this.pendingInputBusy.set(false);
@@ -4428,7 +4574,9 @@ class KeelStore {
       return true;
     } catch (error) {
       engine.resetStopping();
-      this.notice.set({ tone: "danger", text: `停止失败：${messageOf(error)}` });
+      if (!this.handleFrozenRefusal(sessionId, error)) {
+        this.notice.set({ tone: "danger", text: `停止失败：${messageOf(error)}` });
+      }
       return false;
     }
   }
@@ -4449,7 +4597,9 @@ class KeelStore {
       return true;
     } catch (error) {
       this.answered.delete(decisionId);
-      this.notice.set({ tone: "danger", text: `提交答案失败：${messageOf(error)}` });
+      if (!this.handleFrozenRefusal(sessionId, error)) {
+        this.notice.set({ tone: "danger", text: `提交答案失败：${messageOf(error)}` });
+      }
       return false;
     }
   }

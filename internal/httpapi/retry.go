@@ -57,6 +57,9 @@ func (s *Server) retryTurn(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, fmt.Errorf("bad session id: %w", err))
 		return
 	}
+	if !s.requireWritableSession(w, r, tenantID, sessionID) {
+		return
+	}
 	var body struct {
 		TurnID string `json:"turnId"`
 	}

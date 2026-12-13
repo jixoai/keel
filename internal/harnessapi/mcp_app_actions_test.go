@@ -174,7 +174,7 @@ func newBridgeAPI(t *testing.T, tenant uuid.UUID, runtime MCPAppRuntime, audit M
 func newBridgeAPIServer(t *testing.T, tenant uuid.UUID, runtime MCPAppRuntime, audit MCPAppAuditStore, commit func(context.Context, uuid.UUID, uuid.UUID, string, string, json.RawMessage) (MCPAppInput, error), decisions *harnessext.DecisionBroker, now func() time.Time) (*httptest.Server, *Server) {
 	t.Helper()
 	apps := &fakeMCPApps{tenant: tenant, published: true, surface: testSurface(t)}
-	api := New(Config{
+	server, api := newGuardAutoServer(t, Config{
 		MCPApps:                        apps,
 		MCPAppRuntime:                  runtime,
 		MCPAppAudit:                    audit,
@@ -185,8 +185,6 @@ func newBridgeAPIServer(t *testing.T, tenant uuid.UUID, runtime MCPAppRuntime, a
 		MCPAppAuditDisableSampleTimers: true,
 		Logger:                         testLogger(),
 	})
-	server := httptest.NewServer(api)
-	t.Cleanup(server.Close)
 	return server, api
 }
 

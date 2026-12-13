@@ -30,7 +30,9 @@ func TestSpawnBotIDRequiresBotInvoke(t *testing.T) {
 			Detail: "no relation satisfies viewer",
 		},
 	}
-	server := httptest.NewServer(New(Config{Subagents: runner, Access: seam, Logger: testLogger()}))
+	st := openGuardTestStore(t)
+	ensureGuardSession(t, st, tenant, parent)
+	server := httptest.NewServer(New(Config{Subagents: runner, Access: seam, SessionStore: st, Logger: testLogger()}))
 	defer server.Close()
 
 	cases := []struct {

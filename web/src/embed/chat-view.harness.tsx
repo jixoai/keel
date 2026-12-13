@@ -145,13 +145,14 @@ const onNavigate =
     ? undefined
     : (intent: ChatViewNavigationIntent) => log(navToken(intent));
 
+const decisionScenarios = new Set(["approval", "frozen-approval"]);
 const onDecision =
-  scenario() === "approval"
+  decisionScenarios.has(scenario())
     ? (answer: ChatViewDecisionAnswer) =>
         log(`decision:${answer.decisionId}:${answer.optionId}`)
     : undefined;
 const onApproval =
-  scenario() === "approval"
+  decisionScenarios.has(scenario())
     ? (answer: ChatViewDecisionAnswer) =>
         log(`approval:${answer.decisionId}:${answer.optionId}`)
     : undefined;
@@ -199,12 +200,48 @@ const composerFor = (): ChatViewComposerOptions | undefined => {
 const sessionFor = (): string => {
   if (params.session) return String(params.session);
   if (scenario() === "approval" || scenario() === "approval-ro") return "demo-approval";
+  if (scenario() === "frozen-approval") return "demo-approval";
+
   if (scenario() === "composer-nostop") return "demo-guide";
   if (scenario() === "readonly-error") return "demo-failed";
   return "demo-chat";
 };
 
 const readOnly = scenario() === "readonly" || scenario() === "approval-ro" || scenario() === "readonly-error";
+
+// Server-frozen scenarios (change keel-session-freeze): the store's freeze
+// projection is what the product reads, not the host's readOnly prop. A host
+// that never set readOnly must still see the lock when the server froze the
+// session, and the two states must not diverge. The fixture serves the ordinary
+// demo sessions; these scenarios set the SERVER side of the projection on top
+// of them, so the product's read path (sessionFreeze + the list row) renders.
+const frozenScenarios = new Set(["frozen", "frozen-approval"]);
+if (frozenScenarios.has(scenario())) {
+  // The fixture boot is asynchronous (the constructor's detect() installs the
+  // fixture client and opens the session through the view's own effect). The
+  // freeze fact is therefore applied once the session is open, exactly where a
+  // server read would land — not before the transport exists.
+  const actor = "11111111-1111-1111-1111-111111111111";
+  const freeze = {
+    frozen: true,
+    frozenAt: "2026-12-13T10:00:00Z",
+    frozenByAccountId: actor,
+    frozenByDisplayName: "安全管理员",
+    freezeReason: "移交安全评审",
+  };
+  let attempts = 0;
+  const apply = () => {
+    const id = store.activeId();
+    if (!id) {
+      attempts += 1;
+      if (attempts < 200) setTimeout(apply, 25);
+      return;
+    }
+    store.sessionFreeze.set(freeze);
+    store.mergeSessionsForTest([{ sessionId: id, ...freeze }]);
+  };
+  apply();
+}
 const collaborationMode =
   scenario() === "collaboration" || scenario() === "team-only" || scenario() === "collab-slot";
 
