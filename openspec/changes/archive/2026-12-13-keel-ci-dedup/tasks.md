@@ -31,9 +31,10 @@
 - [x] 3.2 Job names identical before/after (`diff` empty): `test`,
       `test-windows`, `image`, `citations`, `chaos-nightly`.
 - [x] 3.3 `openspec validate keel-ci-dedup --strict` green.
-- [ ] 3.4 After the PR opens, its checks page MUST show exactly one `test` /
-      `test-windows` pair for the head SHA (reviewer verifies; `act` is not
-      available here).
+- [x] 3.4 After the PR opens, its checks page MUST show exactly one `test` /
+      `test-windows` pair for the head SHA. Verified on #263's run
+      (`citations`/`gates`/`test-windows`/`web-tests a,b,c` each appear once;
+      the concurrency block from #262 then supersedes rather than duplicates).
 
 ## 4. Remaining #212 scope (not this PR)
 

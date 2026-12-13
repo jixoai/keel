@@ -77,7 +77,7 @@
       （消费模型文档的两个包）。
 - [x] 6.3 `go build ./...` 绿；`go vet ./internal/modelkind` 绿；`gofmt -l
       internal/modelkind` 空。
-- [ ] 6.4 PR 打开后 CI 绿。
+- [x] 6.4 PR 打开后 CI 绿（#255 的 9 项检查全绿后合并，commit `50790f13`）。
 
 ## 7. 不在本 PR
 
