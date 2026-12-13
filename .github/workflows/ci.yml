@@ -16,6 +16,34 @@ on:
 permissions:
   contents: read
 
+# Issue #212: pushes stacked runs instead of replacing them. Measured
+# 2026-12-13: three commits pushed to one branch within 5 minutes made three
+# full runs (nine jobs; `race` took 15.7-27.5 min across the last 25 runs),
+# eight runs overlapped at the peak, and `gates`/`race` waited ~13-14 min for a
+# runner. One group per revision ref bounds that stack to one running run plus
+# at most one pending run, because a newer queued run replaces the pending one.
+#
+# `github.workflow` is in the group because group names are repository-wide
+# ("concurrency group names must be unique across workflows"): without it a
+# second workflow on the same ref would share this group and could cancel this
+# run.
+#
+# `cancel-in-progress` is false except for `pull_request`, per trigger:
+#   pull_request -> true   the newer commit's run supersedes the older entirely
+#   push (main)  -> false  the run gates main and must never be cancelled
+#   schedule     -> false  the nightly soak must never be cancelled
+#   dispatch     -> false  a manual run is a deliberate re-verification
+#
+# Shared-group effects (queueing, not cancellation): a `schedule` run executes
+# every job without an `if:`, so it holds `ci-CI-refs/heads/main` for 23.3 min
+# (run 49014898679, 2026-12-12), not just the 600s chaos step. A main push
+# therefore waits behind a running nightly; and GitHub's default single-pending
+# queue lets a not-yet-started nightly or push be displaced by a newer queued
+# run. A *running* run is never cancelled by either effect.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Issue #212: the single `test` job used to run the 20 static gates and then
   # `go test -race` in one job. In run 48974028108 the job took 25m41s and the
