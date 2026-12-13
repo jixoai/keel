@@ -13,7 +13,7 @@ machine-readable twin.
 | `03-unknown-component.png` | negative control: unknown component placeholder |
 | `04-invalid-props.png` | negative control: invalid-props placeholder |
 | `plugins-proof.txt` | `GET /v1/plugins` `tools` array naming `open_intelligent_render` |
-| `serve.log` | the serving process's own log for this run |
+| `serve.txt` | the serving process's own log for this run (`*.log` is gitignored) |
 
 Transport honesty: the server, session, kernel validation, event log, HTTP
 routes and renderer are real. The model call is synthesised — `agent=fake` only
