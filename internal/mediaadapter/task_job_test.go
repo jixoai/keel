@@ -919,6 +919,34 @@ func TestTaskJobImageReplayWaitsWhenReservationPrecedesSubmit(t *testing.T) {
 	}
 }
 
+func TestTaskJobJournalUnreadableLeaseKeepsWaiting(t *testing.T) {
+	journal := &LayerFSVideoJobJournal{Dir: t.TempDir(), ReservePoll: time.Millisecond}
+	key, err := videoJobJournalKey("session-unreadable-lease", "call-unreadable-lease")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A lease path that exists but cannot be read (a directory, or a Windows
+	// sharing violation during the atomic rename) is not proof that the winner
+	// is gone; the state must stay "active" so a waiter keeps waiting.
+	leasePath, err := journal.submitPath(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(leasePath, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if state := journal.readSubmitLease(key); state != leaseActive {
+		t.Fatalf("state = %v, want leaseActive for an unreadable lease", state)
+	}
+	// Only a definitively absent file is "missing".
+	if err := os.Remove(leasePath); err != nil {
+		t.Fatal(err)
+	}
+	if state := journal.readSubmitLease(key); state != leaseMissing {
+		t.Fatalf("state = %v, want leaseMissing after removal", state)
+	}
+}
+
 func TestTaskJobImageRequiresJournalAndCallIdentity(t *testing.T) {
 	fixture := newTaskJobServer(t)
 	provider, err := NewTaskJobImageProvider(TaskJobImageConfig{

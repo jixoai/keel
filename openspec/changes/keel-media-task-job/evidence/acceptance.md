@@ -37,6 +37,7 @@ The first review result was **需修，0 P0 / 3 P1 / 2 P2**. The branch now cove
 | replace streamed reference encoding with `io.ReadAll` + `EncodeToString` | `TestTaskJobReferenceEncodingDoesNotBufferWholeBlob` (26,787,440 bytes allocated for a 4 MiB blob) |
 | remove the submit lease | `TestTaskJobImageConcurrentReplaySlowSubmitResumes` (50 ms budget + 150 ms submit must resume) |
 | remove the reservation-time lease | `TestTaskJobImageReplayWaitsWhenReservationPrecedesSubmit`, `TestOpenAIVideoJobConcurrentReplayWaitsOutReservationWindow` (winner gated between Reserve and BeginSubmit) |
+| treat an unreadable lease as missing | `TestTaskJobJournalUnreadableLeaseKeepsWaiting` |
 | restore the old 5s default reserve wait | `TestTaskJobJournalDefaultWaitFollowsContextDeadline` (fake clock sees 5s instead of the 10s context deadline) |
 | let `PutStream` accept an empty body | `TestLayerFSPutStreamRejectsEmptyObject`, `TestTaskJobImageEmptyResultIsRejected` |
 
@@ -65,7 +66,9 @@ The second review result was **需修，0 P0 / 1 P1 / 1 P2**:
   polling the journal every 1ms starved the winner's fsyncs. The concurrency
   tests now use a 30s budget and a 5ms journal poll (still far below the
   production 15-minute/25ms), so they exercise the handshake rather than
-  Windows I/O throughput.
+  Windows I/O throughput. Windows also raised a transient-sharing violation
+  while the lease was atomically renamed; the lease read is now tri-state and
+  only a definitive `fs.ErrNotExist` counts as "no lease".
 - **P2 empty artifacts**: `PutStream` now rejects a zero-byte body before
   spooling (and keeps a post-spool `size == 0` guard), matching `Put`'s
   `artifact bytes are empty` semantics. Both the direct store path and the

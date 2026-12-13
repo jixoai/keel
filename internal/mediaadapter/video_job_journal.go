@@ -186,21 +186,44 @@ func (j *LayerFSVideoJobJournal) BeginSubmit(key string, budget time.Duration) f
 	}
 }
 
-// submitLeaseActive reports whether a winner is inside its submit budget.
-func (j *LayerFSVideoJobJournal) submitLeaseActive(key string) bool {
+// leaseState is the tri-state result of reading the submit lease.
+type leaseState int
+
+const (
+	leaseMissing leaseState = iota
+	leaseActive
+	leaseExpired
+)
+
+// readSubmitLease distinguishes "the file is not there" from "the read failed
+// for another reason". Windows raises transient sharing violations while a
+// lease is atomically replaced, so only fs.ErrNotExist may be treated as a
+// dead winner; an ambiguous read keeps the waiter waiting.
+func (j *LayerFSVideoJobJournal) readSubmitLease(key string) leaseState {
 	path, err := j.submitPath(key)
 	if err != nil {
-		return false
+		return leaseActive
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return false
+		if errors.Is(err, fs.ErrNotExist) {
+			return leaseMissing
+		}
+		return leaseActive
 	}
 	expires, err := strconv.ParseInt(strings.TrimSpace(string(raw)), 10, 64)
 	if err != nil {
-		return false
+		return leaseActive
 	}
-	return j.nowTime().UnixNano() < expires
+	if j.nowTime().UnixNano() < expires {
+		return leaseActive
+	}
+	return leaseExpired
+}
+
+// submitLeaseActive reports whether a winner may still own the create.
+func (j *LayerFSVideoJobJournal) submitLeaseActive(key string) bool {
+	return j.readSubmitLease(key) == leaseActive
 }
 
 // reserveDeadline gives a waiter the winner's whole submit window. The job
@@ -294,16 +317,17 @@ func (j *LayerFSVideoJobJournal) Reserve(ctx context.Context, key, fingerprint s
 			// the deadline. If it never becomes readable, fail closed.
 			lastErr = readErr
 		}
-		leaseActive := j.submitLeaseActive(key)
-		if leaseActive {
+		lease := j.readSubmitLease(key)
+		if lease == leaseActive {
 			leaseSeen = true
 		}
-		if leaseSeen && !leaseActive {
-			// The winner left its submit without journaling a task id (submit
-			// failure or lease expiry). Re-read once: the winner may have
-			// written the id between our read and the lease clearing (Put
-			// precedes the lease removal). Only then fail closed; a replay
-			// still must not POST again.
+		if leaseSeen && lease == leaseExpired {
+			// The winner's submit budget ran out without a journaled task id.
+			// Re-read once: the winner may have written the id between our read
+			// and the lease expiry (Put precedes the lease refresh/removal).
+			// Only then fail closed; a replay still must not POST again. A
+			// missing or ambiguous lease is NOT proof of failure: the record
+			// read above already returned the id when it exists.
 			if latest, readErr := readJournalRecord(path); readErr == nil && strings.TrimSpace(latest.JobID) != "" {
 				return latest, false, nil
 			}
