@@ -458,3 +458,231 @@ MUST 在调用该库之前对**待校验实例**与**schema 文档本身**同时
 - **WHEN** `modelkind` 的内部界限改为委托 `numbound`
 - **THEN** 全部既有 modelkind 测试（62 个，含错误文本断言、分配预算与负向对照）
   MUST 原样通过，错误文本 MUST 逐字节不变
+
+### Requirement: 模型执行状态以服务端凭据判定为准
+
+模型行的执行徽标 MUST 由服务端返回的 `enabled`、`executable`、`selectable`
+与 `issues` 共同判定，MUST NOT 只读 `executable`：`enabled === false` 或
+`executable === false` MUST 判为 `不可执行`；凭据问题（字段为 `access.env`、
+`access.ref` 或 `access` 的 issue）MUST 判为 `不可执行`，并向读屏与提示提供原因
+`缺少可用凭据：{中文说明}`，即使服务端仍返回 `executable: true`。Provider 自身
+`executable === false` 而其模型仍 `executable === true` 时，模型 MUST 判为 `不可执行`，
+原因是 `Provider 的配置不完整`；`enabled === true` 且 `executable === true` 且无凭据
+issue 时 MUST 判为 `可执行`。服务端未给出该模型或未给出执行事实时 MUST 判为 `未验证`。
+
+#### Scenario: 配置完整但凭据不可解析
+
+- **WHEN** 服务端返回 `executable: true`、`selectable: false` 的模型，
+  其 Provider 在 `access.env` 上带
+  `access.env (S2API_KEY) is not set in this process …` 的 issue
+- **THEN** 模型行渲染 `不可执行`，不渲染 `可执行`
+- **AND** 原因包含环境变量名 `S2API_KEY`
+- **AND** Provider 徽标渲染 `不可用`
+
+#### Scenario: Provider 不完整而模型完整
+
+- **WHEN** Provider 缺 `api.baseUrl`（`executable: false`），其模型声明完整
+  （`executable: true`）且没有 `access.*` issue
+- **THEN** Provider 徽标渲染 `不可用`
+- **AND** 模型行渲染 `不可执行`，原因提到 `Provider 的配置不完整`
+- **AND** 模型参数对话框给出可用的原因，而不是返回 null
+- **AND** Provider 徽标 `不可用` 时模型行不渲染 `可执行`
+
+#### Scenario: 识别按字段而不是英文单词
+
+- **WHEN** issue 字段为 `providers.anthropic.access` 或消息里恰好含
+  `credential` 但字段不属于 `access` 族
+- **THEN** 不按凭据问题处理
+
+### Requirement: Provider 徽标同源判定且 selectable 不是可执行性
+
+`decision` 端点可执行但按设计不可选，因此 `selectable === false` 本身 MUST NOT 判为
+`不可执行`。Provider 徽标 MUST 同源判定：带凭据 issue 或 `executable === false` MUST
+判为 `不可用`，否则 `已配置`；注册表没有返回该 Provider 行（`/v1/providers` 失败而
+设置文档已载入）MUST 判为 `不可用`，MUST NOT 在没有解析事实时声称 `已配置`。
+
+#### Scenario: 注册表缺少 Provider 行
+
+- **WHEN** 设置文档载入成功、Provider 卡片渲染，但 `/v1/providers` 失败且没有
+  该 Provider 的解析行
+- **THEN** Provider 徽标渲染 `不可用`
+- **AND** 不编造凭据原因（`reason` 为空）
+
+#### Scenario: 未知与决策端点
+
+- **WHEN** 页面拿不到模型或执行事实
+- **THEN** 徽标渲染 `未验证`
+- **WHEN** 模型 `providerType` 为 `decision`、`executable: true`、
+  `selectable: false` 且无凭据 issue
+- **THEN** 徽标渲染 `可执行`
+
+### Requirement: 服务端问题的主行是中文，原文留在详情
+
+设置页的 `不可用：` 主行 MUST 使用面向读者的中文；凭据 issue MUST 按字段与
+已知消息形态给出中文说明。非 `access` 字段的端点问题 MUST 同样给出中文主行：
+字段 `api.baseUrl` / 消息 `base URL is required` MUST 显示
+`Provider 的接口地址没有通过校验。`，该翻译 MUST NOT 依赖凭据分支（凭据分支只处理
+`access.*` 字段）。未识别的消息 MUST 原样呈现，MUST NOT 编造翻译；`access` 字段也只
+翻译其唯一已知的服务端句子，其它消息原样透传。服务端原始消息 MUST 保留在次级 mono 行
+（`{testID}-raw`），不得丢弃。
+
+#### Scenario: 真实服务端消息
+
+- **WHEN** issue 为 `{field:"access.env", message:"access.env (ANTHROPIC_API_KEY) is not set in this process, no secret named \"ANTHROPIC_API_KEY\" is stored for this tenant, and no API key is configured"}`
+- **THEN** 主行包含 `没有找到环境变量 ANTHROPIC_API_KEY`，不含
+  `is not set in this process`
+- **AND** 原始英文仍出现在次级 mono 行
+
+#### Scenario: 凭据问题的中文说明
+
+- **WHEN** issue 分别为 `access.env` + `is set but empty`、`access.env` + `is not set`、
+  `access.ref` + 格式错误、`access.ref` + 无法解析、`access`
+- **THEN** 主行分别为环境变量已设置为空值、没有找到环境变量（区分是否启用租户密钥存储）、
+  凭据引用格式不对、密钥引用无法解析（区分是否启用租户密钥存储，以及引用是否指向未设置
+  的环境变量 `env:NAME` / `${NAME}`）、Provider 没有写凭据引用也没有配置全局 API Key
+
+#### Scenario: 端点问题与未知消息
+
+- **WHEN** issue 为 `{field:"api.baseUrl", message:"base URL is required"}`
+- **THEN** `issueCopy` 返回 `Provider 的接口地址没有通过校验。`
+- **WHEN** issue 为 `{field:"access", message:"something the server invented"}`
+- **THEN** `issueCopy` 原样返回该消息
+
+### Requirement: 触摸宿主上的折叠触发器命中区不小于 44px
+
+触摸宿主（视口宽度 ≤767）上，模型参数对话框的 `高级` 与设置页的 `诊断`
+折叠触发器按钮本体 MUST 至少 44×44px；仅给外层包装加 `style` 不算满足。
+
+#### Scenario: 390 打开模型参数
+
+- **WHEN** 视口 390 打开模型参数对话框
+- **THEN** `id:model-advanced` 的布局高度 ≥44，且未被裁切
+- **AND** 按下后高级字段展开
+
+### Requirement: 设置页模型事实行使用统一词汇且不得被裁切
+
+Settings › 模型接入 MUST 用同一组词汇呈现每个模型的四段事实：`上下文 {X}`、
+`输出上限 {Y}`、`输入价 {CUR} {N}`、`输出价 {CUR} {N}` 与 `每 1M tokens`。
+默认模型卡、Provider 模型行与模型参数对话框摘要 MUST 共用同一个纯函数产出
+（`modelFactsOf` / `modelFactsLines`），MUST NOT 各自拼接字符串。
+
+事实行 MUST NOT 使用 `numberOfLines`、`whiteSpace:"pre"` 或 `flexWrap:"nowrap"`；
+390 宽下 MUST 按能力行、价格行、单位行纵向排布，1280/1024/1440 允许单行或换行，
+四段字段必须完整可见。事实文本的 computed font-size MUST ≥ 12px；
+`typeScale.key/xs/2xs` 只允许承载数字、机器标识与时间戳。未声明与免费 MUST 使用
+统一的缺省词，MUST NOT 伪造数字或计价单位。
+
+#### Scenario: 390 首屏四段事实完整
+
+- **WHEN** 视口 390×844、打开 Settings › 模型接入、`scrollTop=0`
+- **THEN** 默认模型卡与第一个 Provider 的首个模型都渲染 `上下文`、`输出上限`、
+  `输入价`、`输出价`、`每 1M tokens`
+- **AND** 每个事实文本叶子的 `getBoundingClientRect().right` ≤ 卡片内容右缘 356
+- **AND** `settings-content` 的 `scrollWidth` ≤ `clientWidth + 1`，页面没有横向滚动
+
+#### Scenario: 宽屏允许换行但不裁切
+
+- **WHEN** 视口 1024、1280 或 1440 打开同一页面
+- **THEN** 事实行可以换行，但没有任何事实叶子被裁切（`clipped=false`，
+  `right` 不超出其卡片内容区）
+
+#### Scenario: 免费与未声明不伪造事实
+
+- **WHEN** 模型声明 `pricing.free:true`
+- **THEN** 价格行渲染 `免费`，且不渲染 `USD 0` 或计价单位
+- **WHEN** 模型既无价格也无 `free`，但声明 `pricing.notes`
+- **THEN** 价格行渲染 `价格未声明（{notes}）`，不渲染 `—`、`null` 或 `0`
+- **WHEN** 只有一侧价格为 0（例如 `input:0, output:2`）
+- **THEN** 该侧渲染 `输入价免费` / `输出价免费`，不渲染 `USD 0`
+- **AND** 另一侧保留其数字，计价单位保留
+
+#### Scenario: 未声明与免费的事实词
+
+- **WHEN** 模型既未声明 `contextWindow` 也未声明 `maxOutputTokens`
+- **THEN** 事实行写 `上下文未声明 · 输出上限未声明`
+- **WHEN** 模型未声明价格且没有 `free`
+- **THEN** 价格行写 `价格未声明`
+- **WHEN** 模型声明 `pricing.free:true`
+- **THEN** 价格行写 `免费`，不写计价单位
+
+### Requirement: 每个模型行回答可执行性，Provider 徽标只回答配置事实
+
+Provider 卡的 `已配置/未配置/不可用` 徽标 MUST 只表达配置事实；每个模型行 MUST
+另有执行状态徽标，取值为 `可执行` / `未验证` / `不可执行`（§10.4 的推荐措辞，
+避免 `可用` 的过度承诺）。语义 MUST 为：`enabled === false` 或
+`executable === false` → `不可执行`；`executable === true` → `可执行`；
+服务端解析视图未返回该模型或未给出执行事实 → `未验证`。徽标 MUST 与名称、
+`参数` 同排，390 下名称过长时截断名称而不是挤走徽标/按钮。
+
+#### Scenario: 凭据不可解析的模型
+
+- **WHEN** Provider 的凭据没有解析、其模型 `executable` 为 false
+- **THEN** Provider 徽标仍回答配置事实
+- **AND** 该模型行显示 `不可执行`，而不是把 Provider 的 `已配置` 当成可执行
+
+#### Scenario: 正常工作模型
+
+- **WHEN** 模型 `executable` 为 true
+- **THEN** 模型行显示 `可执行`
+- **AND** 未解析的模型显示 `未验证`
+
+### Requirement: Provider 页脚在 390 保持操作簇右对齐且不孤行
+
+390 下 Provider 页脚 MUST 让凭据事实独占一行，`复制` 与 `配置` 组成一个
+不换行、右对齐的操作簇；`配置` MUST NOT 掉到第二行左对齐。低于 560px 时
+`复制` MUST 是 44×44 图标按钮（§2.5），`配置` 保持带文字按钮且高度 ≥44。
+宽屏 MAY 保持凭据左、操作右的单行布局。
+
+#### Scenario: 长 env 名
+
+- **WHEN** 390 下 Provider 的凭据是较长的 `env:ANTHROPIC_API_KEY`
+- **THEN** `复制` 与 `配置` 仍同一行、右对齐，命中区均 ≥44
+- **AND** 凭据行不与操作簇争抢宽度
+
+### Requirement: 模型参数对话框首屏可见摘要、能力与价格
+
+模型参数对话框 MUST 在打开时（390）让 `摘要` 标签与四段事实、上下文/最大输出、
+价格块出现在首屏；模态、思考档、能力标志与模型家族 MUST 收进默认折叠的
+`高级` disclosure（§2.6）。摘要的计价单位 MUST NOT 在 `每` 与 `1M tokens`
+之间折行。折叠/展开 MUST NOT 丢失已填内容或触发保存。
+
+#### Scenario: 390 打开对话框
+
+- **WHEN** 390 下打开 `模型参数` 对话框、不滚动
+- **THEN** 能看到 `摘要`、`上下文窗口`、`最大输出`、`价格` 输入
+- **AND** `可接受的输入`/`思考档` 不可见，展开 `高级` 后才出现
+
+### Requirement: 模型行与 Provider 操作在 390 满足 44px 触控且正文不落 danger
+
+390/触摸宿主下，模型行的 `参数` 与 Provider 页脚的 `配置` MUST 具备 ≥44×44 的
+命中区（视觉可小于 44，命中区不可）。`参数` 在窄屏 MUST 是图标按钮并以
+`编辑模型 {名称} 的参数` 作为无障碍名；宽屏 MAY 使用带文字的 ghost 按钮。
+事实行正文 MUST 使用 `color.mutedForeground` 或 `color.foreground`；
+`color.danger` MUST NOT 承载正文，只允许用于图标、边框与状态点。
+
+#### Scenario: 390 触控目标
+
+- **WHEN** 视口 390 下测量模型行 `参数` 与 Provider `配置`
+- **THEN** 两者的命中区宽高均 ≥ 44px
+- **AND** `参数` 的无障碍名包含模型显示名
+
+### Requirement: 无 model.read 权限时显示权限面
+
+当权限集**已读取**（`permissionsLoaded()` 为 true，即 whoami 已返回）且不持有
+`model.read` 时，Settings › 模型接入 MUST 渲染权限空态，MUST 点名 `model.read`
+并说明「联系租户管理员」的恢复路径，MUST NOT 把服务端的裸 403 原文当作页面错误。
+权限集尚未读取时（登录流程先发布账号、再等待 whoami；空权限 map 不等于空授权）
+MUST 保持正常内容或加载态，MUST NOT 误判为无权限，MUST NOT 闪出权限面。
+
+#### Scenario: 403 / 缺权限
+
+- **WHEN** `permissionsLoaded()` 为 true 且 `can("model.read")` 为 false，打开模型接入
+- **THEN** 页面显示 `没有查看模型配置的权限`
+- **AND** 说明文本包含 `model.read` 与 `租户管理员`
+- **AND** 不显示通用错误的服务端原文
+
+#### Scenario: whoami 未返回的登录窗口
+
+- **WHEN** `finishSignIn` 已发布账号（identity 非空）但 whoami 尚未返回，权限集未读取
+- **THEN** 模型接入照常渲染默认模型卡与 Provider 卡
+- **AND** 权限面在整个窗口内一次也不出现

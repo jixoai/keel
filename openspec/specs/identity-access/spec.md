@@ -38,7 +38,12 @@ runtime tool authorization, and the retired single-passphrase/Agent surfaces.
 
 系统 MUST 支持 `required`、`local-only`、`off` 三种认证模式。`local-only` 与 `off` MUST 只
 接受 loopback 访问；绑定非 loopback 地址且认证关闭时，进程 MUST 拒绝启动。`local-only`
-下未登录请求 MUST 映射为内置 `local-admin` 超管；`off` MUST 需要显式不安全开关。
+下**本地入口处于 enabled 状态**（默认）时，未登录的回环请求 MUST 映射为内置
+`local-admin` 超管；显式退出或切换到密码账号后本地入口 MUST 变为 disabled，此后匿名
+回环请求 MUST 返回 401（登录/退出/session/本地会话入口除外），直到显式
+`POST /v1/auth/local-session` 重新进入。`off` MUST 需要显式不安全开关，并保留
+"匿名回环始终是 local-admin"的开发语义。任何非 loopback 请求在主体解析前 MUST 被拒绝，
+MUST NOT 因伪造 `Host`、`X-Forwarded-*`、cookie 或 bearer 而获得本机管理员身份。
 旧的 `KEEL_SERVE_PASSWORD` 单口令登录 MUST 删除，旧 cookie MUST 失效。
 
 #### Scenario: 公网绑定拒绝无认证启动
@@ -48,6 +53,12 @@ runtime tool authorization, and the retired single-passphrase/Agent surfaces.
 #### Scenario: 旧口令不再可用
 - **WHEN** 客户端用 `Authorization: Bearer <旧 KEEL_SERVE_PASSWORD>` 请求 `/v1`
 - **THEN** 返回 401，不建立会话
+
+#### Scenario: 显式退出后匿名回环不再自动成为本机管理员
+- **GIVEN** `local-only` 部署已通过 `POST /v1/auth/local-session` 进入本机管理员
+- **WHEN** 客户端调用 `POST /v1/auth/logout`（reason=logout）后再次匿名请求 `/v1/sessions`
+- **THEN** 返回 401 `authentication_required`
+- **AND** 进程重启后该状态仍然成立（不静默恢复）
 
 ### Requirement: Bot 账号使用绑定到 Bot 的 API key
 
@@ -340,27 +351,71 @@ retry on a later boot after model configuration.
 ### Requirement: Owner Bot has a model-callable roster path
 
 The deployment MUST register a product-extra aggregate tool named `owner` whose
-closed actions are `create_bot`, `create_team`, `list_bots` and `list_teams`.
+closed actions are `create_bot`, `update_bot`, `archive_bot`, `create_team`,
+`update_team`, `archive_team`, `list_bots`, `list_teams` and `list_permissions`.
 The tool MUST resolve the caller from the session ownership tuple (never from
 model-supplied tenant/account fields) and MUST gate every action through the
-permission registry.
+permission registry: `create_bot` needs the account/Role/Profile/Bot creation
+keys plus `account.permission.grant`; `update_bot`/`archive_bot` need
+`bot.manage` (and `account.permission.grant` when permissions change);
+`create_team`/`update_team`/`archive_team` need `team_bot.manage`;
+`list_bots` needs `bot.read`; `list_teams` needs `team_bot.read`;
+`list_permissions` needs `permission.read`.
 
 `create_bot` MUST create an independent `kind=bot` Account, Role, Profile and
 Bot, plus the creator's owner relation. All validation and permission checks
 MUST happen before the first write. The new Bot's model defaults to the caller
 Bot's complete default model; its tool list defaults to the builtin surface the
-deployment actually serves; its permission grants default to none. Every
-explicitly requested permission key MUST already be held by the caller at its
-effective scope, and the new grant MUST use that scope capped at tenant; the
-tool MUST refuse an unknown key or a key the caller does not hold. A Bot MUST
-never receive cross-tenant (`all`) authority, even when a deployment super
-admin calls the tool. The tool MUST also require the account, Role, Profile and
-Bot creation keys, so a caller that can only attach an existing Profile cannot
-mint a new permission subject.
+deployment actually serves. Because an empty Harness permission narrowing is
+deny-all (not inheritance), `create_bot` MUST derive the keys its declared
+tools need when `permissions` is omitted and `tools` is non-empty, MUST refuse
+a derived key the caller does not hold, and MUST refuse explicit empty
+permissions while tools are declared. A tool outside the builtin catalog
+(media/plugin extras) has no derivable key: `create_bot` MUST refuse that
+derivation request and require the permissions to be listed explicitly.
+Every explicitly requested permission key
+MUST already be held by the caller at its effective scope, and the new grant
+MUST use that scope capped at tenant; the tool MUST refuse an unknown key or a
+key the caller does not hold. A Bot MUST never receive cross-tenant (`all`)
+authority, even when a deployment super admin calls the tool.
+
+`update_bot` MUST repair a Bot in place without minting a new `botId`: omitted
+fields keep stored values, a supplied tool list is validated against the served
+surface, and a supplied permission list goes through the same derivation,
+grant-subset-of-own and scope-clamp rules as create, with the same audit rows.
+Replacing grants edits the Profile Account's direct grants, so `update_bot`
+MUST refuse a permission change when that Profile/Account is not exclusive to
+the Bot (a shared profile, another Profile on the same Account, or a non-bot
+account), naming the shared profile and refusing without writing any grant.
+The exclusivity check MUST be authoritative and run inside the same transaction
+as the grant write: it MUST NOT treat a bounded list page as proof, MUST count
+Bots/Profiles without a LIMIT, and MUST lock the Profile row so a concurrent
+create cannot interleave. The complete new Harness MUST validate (including
+tool/permission coherence) before any grant change, and the grant replacement
+and Harness write MUST commit together: a refused or failed repair leaves the
+old grants and the old Harness in place. The caller's authority MUST be
+re-read immediately before that transaction; a revocation between resolution
+and write MUST refuse, not persist.
+`archive_bot` MUST retire a Bot one-way.
+
+`list_bots` MUST return each visible Bot's `tools` and its effective permission
+set (Account grants ∩ Harness). When that effective set cannot be read it MUST
+mark the permissions unavailable instead of echoing the Harness list.
+`list_permissions` MUST return the closed
+permission catalog with each key's display name, risk and allowed scopes joined
+with the caller's own held subset (optionally only held keys).
 
 `create_team` MUST accept only existing, non-archived Bots whose `bot.invoke`
 the caller holds, MUST require at least one captain, and MUST seal the TeamBot
-content before the write.
+content before the write. `create_team` and `update_team` MUST return per-member
+diagnostics `{botId, effectiveTools, unusableTools}` and MUST refuse a roster
+whose members are all unusable. A member with no declared tools MUST be treated
+as unusable (it cannot do team work), and an unreadable effective-authority
+source MUST fail the preflight closed rather than substituting the Harness list.
+`update_team` MUST preserve the revision/content
+hash compare-and-swap: the stored document is rebuilt and re-sealed so revision
+advances strictly, and a stale `expectedRevision` is a conflict.
+`archive_team` MUST retire a TeamBot one-way.
 
 #### Scenario: Owner Bot creates a worker Bot
 - **WHEN** the Owner Bot calls `owner` with `action=create_bot`, a name and a
@@ -377,11 +432,39 @@ content before the write.
 - **AND** the model receives a typed `permission_denied` or
   `invalid_arguments` result
 
+#### Scenario: omitted permissions are derived from tools
+- **WHEN** `create_bot {name, tools:["read","write","bash"]}` omits
+  `permissions` and the caller holds the derived keys
+- **THEN** the new Bot holds `file.read`, `file.write` and `shell.exec`
+- **AND** the same request from a caller missing one of them is
+  `permission_denied` naming that key
+
+#### Scenario: explicit empty permissions never creates a deny-all Bot
+- **WHEN** `create_bot` sends `tools:["write"]` with `permissions: []`
+- **THEN** the request is `invalid_arguments` saying the Bot would be unable to
+  use any declared tool
+- **AND** the message names `file.write`; no Bot row is written
+
+#### Scenario: a misconfigured Bot is repaired in place
+- **WHEN** `update_bot` adds `file.write` to a Bot that declared `write`
+- **THEN** the Bot's `write` call changes from denied to allowed
+- **AND** the grant/revoke audit rows use the same shape as `create_bot`
+- **AND** a grant outside the caller's own set is still refused
+
+#### Scenario: shared profile grants are never replaced
+- **WHEN** `update_bot` changes permissions on a Bot whose Profile/Account is
+  also used by another Bot
+- **THEN** the call is `invalid_arguments`, naming the shared profile and the
+  other Bot
+- **AND** neither Bot's grants change
+
 #### Scenario: Owner Bot creates a TeamBot
 - **WHEN** the Owner Bot calls `owner` with `action=create_team`, a mission and
   a roster of Bots it may invoke
 - **THEN** a sealed TeamBot with that roster is created and the caller owns it
 - **AND** an archived or non-invocable roster member is refused
+- **AND** the answer carries each member's `effectiveTools`/`unusableTools`
+- **AND** a roster whose members are all unusable is refused
 
 ### Requirement: 本机密码恢复适用于项目存储后端
 
@@ -704,3 +787,128 @@ MUST 将它们列为 unused-key 警告且 MUST NOT 因此失败，也 MUST NOT �
 #### Scenario: 内置预设自动收敛
 - **WHEN** 部署完成种子
 - **THEN** `super-admin` 与 `tenant-admin` 预设经 registry 枚举自动包含五键，无需手写清单
+
+### Requirement: Bot 工具声明与权限收窄在保存边界自洽
+
+任何创建或修复 Bot Harness 的入口（`POST /v1/bots`、`PATCH /v1/bots/{id}`、owner 工具的
+`create_bot`/`update_bot`）MUST 在写入前校验“声明的工具 ⊆ 权限收窄能覆盖的键”。判定 MUST
+由 `internal/botteam` 的共享实现完成，MUST NOT 在各入口重复实现或产生不同语义。该校验覆盖
+builtin 工具目录；目录外工具（plugin/media/owner）没有 builtin 键，其运行时键由 toolauth
+在调用时判定。owner 工具在 `permissions` 省略且声明目录外工具时 MUST 拒绝并要求显式
+permissions；HTTP POST/PATCH 不做这种推导，显式权限由调用者提供（MUST NOT 被描述为在所有
+保存面都拒绝目录外工具）。
+
+已存 Bot 的普通读取 MUST 仍走形状校验（`Validate`），历史配置 MUST NOT 因新规则变得不可读；
+新规则只作用于保存/修复边界。
+
+#### Scenario: 历史配置仍可读取
+
+- **WHEN** 已存 Bot 的 Harness 由旧规则写入，普通读取发生
+- **THEN** 读取仍走形状校验（`Validate`）并成功
+- **AND** 不因新的保存期一致性规则而不可读
+
+### Requirement: Builtin 工具展开全部 action 键
+
+每个 builtin 工具 MUST 展开它的全部 action 键；任一 action 键缺失时该工具 MUST 被判为
+不可用；不允许“声明了却只能用一个 action”的 Harness 通过保存。domain 侧的 tool→key 目录
+MUST 与 `internal/toolsurface` 的运行时目录逐行一致，并由测试双向守卫；副本漂移 MUST 使
+测试失败。
+
+#### Scenario: builtin 工具的动作键映射
+
+- **WHEN** 一个保存请求声明 `read`、`write`/`edit`、`bash`、`mcp`、`skills`、`tasks`、
+  `agent`、`approve`、`notify` 或 `creation`
+- **THEN** 它们分别展开为 `file.read`；`file.write`；`shell.exec` + `file.write`（checkpoint）；
+  `mcp.use`；`skill.read`/`skill.manage`；`task.read`/`task.write`；`bot.invoke`；
+  `approval.read`/`approval.write`；`notification.read`/`notification.write`；
+  `plugin.invoke` + `plugin.lifecycle.install`/`plugin.lifecycle.uninstall`
+- **AND** 缺失任一键时该工具不可用，保存被拒绝
+
+#### Scenario: 声明了工具但缺键
+- **WHEN** 一个保存请求声明 `tools:["read","write"]`、`permissions:["file.read"]`
+- **THEN** 写入被拒绝，错误字段为 `harness.context.permissions`、code 为
+  `incoherent_harness`
+- **AND** 响应点名缺失的 `file.write`，存储行不变
+
+#### Scenario: aggregate 工具必须全 action 覆盖
+- **WHEN** `tools:["tasks"]` 且 permissions 只有 `task.read`
+- **THEN** 保存被拒绝并点名 `task.write`
+- **AND** 只授 `task.read` 的 `tasks` 不被视为可用
+
+#### Scenario: 完整覆盖通过
+- **WHEN** `tools:["read","write"]`、`permissions:["file.read","file.write"]`
+- **THEN** 保存成功；同一文档经 `ValidateHarnessCoherence` 不报错
+
+### Requirement: 本机模式默认以本机管理员进入且无需凭证表单
+
+`local-only` 模式下，本机传输（loopback 监听、`Host` 与 TCP peer）
+MUST 能通过 `POST /v1/auth/local-session` 获得内置本机管理员的真实会话，身份 MUST 是
+super admin（whoami 的 `isSuperAdmin` 为 true、权限键为 `all`）。
+Web/TUI 客户端在本机模式下启动 MUST 直接进入主界面，无需先填写用户名/密码；显式退出后
+的登录门 MAY 同时提供密码表单用于切换到密码账号。本机管理员的每次进入/退出 MUST 写入
+审计事实（`local.session.claimed` / `local.session.opted_out`），且能被
+`GET /v1/audit/events` 与密码账号的 `login.succeeded`/`logout` 区分。
+
+本机模式的信任边界是回环传输所在的本机进程：同源插件页面可以设置
+`X-Keel-Local-Session: 1`，MUST 视为已在本机信任域内。插件来源隔离是非目标，由后续
+change 处理。
+
+#### Scenario: 本机启动直接进入
+- **WHEN** 全新安装以 `keel start` 启动，浏览器/native 访问 `http://127.0.0.1:<port>`
+- **THEN** 首屏是主界面，没有用户名/密码表单
+- **AND** `GET /v1/auth/session` 报告本机管理员；客户端取得会话 token 后
+  `can("app.read")` 等为管理员
+- **AND** 本地会话响应携带 `token`、`sessionId`、`expiresAt`、`localAdmin:true` 与 `mode`
+
+#### Scenario: 本机管理员会话只在本机传输上可得
+- **WHEN** 非回环 peer 或非回环 `Host` 请求 `POST /v1/auth/local-session`
+- **THEN** 返回 403 `loopback_only`，不铸造会话、不返回 token
+
+#### Scenario: 跨站请求不能重新开启本机入口
+- **WHEN** 回环传输上的 `POST /v1/auth/local-session` 缺少 `X-Keel-Local-Session: 1`，
+  或携带跨站 `Origin` / `Sec-Fetch-Site`
+- **THEN** 返回 403 `local_session_preflight_required`，不铸造会话、不改变入口状态
+
+#### Scenario: 审计区分本机管理员与远程账号
+- **WHEN** 本机管理员进入后再用密码账号登录
+- **THEN** 审计出现 `local.session.claimed`（account=local-admin）与
+  `login.succeeded`（account=密码账号）
+- **AND** 两个事实的 account/username 不同，记录页可区分
+
+### Requirement: 显式切换与退出（本地模式）
+
+本地模式 MUST 提供显式退出/切换：`POST /v1/auth/logout` MUST 撤销当前会话并记录
+`local.session.opted_out`（reason=logout）；`POST /v1/auth/login` 成功 MUST 记录
+`local.session.opted_out`（reason=password_login）并撤销本机管理员会话。此后刷新页面
+MUST 停留在登录门（`authenticated:false`、`localEntryAvailable:true`），MUST NOT
+静默恢复本机管理员。恢复 MUST 只能通过显式 `POST /v1/auth/local-session`。`auth=required`
+（Web/访客）部署 MUST NOT 暴露该入口（409 `local_session_unavailable`），其登录/访客身份
+区分 MUST 保持不变。opt-out 无法持久化时 MUST 返回 500 `local_opt_out_failed`，MUST NOT
+回答成功。
+
+#### Scenario: 切换到密码账号后刷新不回落
+- **GIVEN** 本机模式，已在本机管理员会话中
+- **WHEN** 用户以密码账号登录并刷新页面
+- **THEN** 仍以该密码账号进入；若 bearer 失效则停在登录门
+- **AND** 不会静默变成 local-admin
+
+#### Scenario: 显式恢复本机管理员
+- **GIVEN** 本地模式已退出（本地入口 disabled）
+- **WHEN** 用户在登录门选择"以本机管理员继续"
+- **THEN** `POST /v1/auth/local-session` 返回新会话与本机管理员身份
+- **AND** 主界面恢复，审计新增 `local.session.claimed`
+
+#### Scenario: 退出与显式进入并发
+- **GIVEN** 一个 `POST /v1/auth/local-session` 已铸造会话但尚未 claim
+- **WHEN** logout 或密码登录先完成
+- **THEN** 该 claim 不生效，响应 409 `local_session_superseded`
+- **AND** 刚铸造的会话被撤销，入口保持 opted-out（重启后仍为 opted-out）
+
+#### Scenario: opt-out 无法持久化
+- **WHEN** logout 或密码登录时 `auth_events` 写入失败
+- **THEN** 返回 500 `local_opt_out_failed`，客户端不得显示"已退出"
+
+#### Scenario: Web 模式不受影响
+- **WHEN** `auth=required` 部署收到 `POST /v1/auth/local-session`
+- **THEN** 返回 409 `local_session_unavailable`
+- **AND** 用户名/密码登录与访客身份区分保持不变
