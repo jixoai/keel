@@ -509,30 +509,36 @@ func marshalCanonicalValue(value any, opaque bool) ([]byte, error) {
 // produces can then be embedded in an error message. Both the expansion and
 // the error text must be bounded before any big-number work starts.
 //
+// The bounds are on the VALUE, not on the spelling. parseNumberValue decomposes
+// a literal into significant digits and an effective decimal exponent with
+// string work alone, so a long fixed-point spelling of a small value — "1."
+// followed by 10,000 zeros, or "0." followed by 299 zeros and a 1 — is measured
+// by what it denotes, not by how many bytes it occupies. There is deliberately
+// no literal-length cap: length only costs an O(len) scan, while the value
+// bounds below are what make big.Rat's expansion impossible.
+//
 // The limits are pinned to what this document can hold, not chosen "large
 // enough":
 //
-//   - maxNumberLiteralBytes 64: the widest spelling the contract needs is a
-//     full int64 with a fraction, e.g. "-9.223372036854775808e18" (23 bytes).
-//     64 bytes admits every integer and every float64 at full precision (a
-//     float64 carries at most 17 significant digits) with room for a sign,
-//     leading zeros and an uppercase exponent, and it caps the mantissa so the
-//     expansion below cannot be widened by a long literal.
 //   - maxNumberExponent 400: the numeric fields are Go ints (the schema caps
 //     them at 1e8) or float64s (durationsSeconds caps them at 600). A float64's
-//     finite range is about 5e-324..1.8e308, and a 64-byte mantissa can shift
-//     the effective decimal exponent by up to 63, so |exponent| <= 400 admits
-//     every value that can round to a finite float64 and every integer this
-//     document can hold. Anything beyond it cannot describe a document value,
-//     only an amplifier, so it is refused before big.Rat runs.
-//   - maxIntegralDigits 20: the expanded-side limit. 20 digits is already wider
-//     than int64, so a wider integer cannot be a legitimate document integer.
-//     The digit check runs on the expanded value (it must, to count digits),
-//     but the two caps above bound that expansion first: the widest admitted
-//     literal is 64 characters with exponent 400, which expands to at most 449
-//     digits (measured: a 64-byte mantissa at e400). So the integer is a few
-//     hundred bytes — never megabytes — even for an input that is refused a
-//     line later.
+//     finite range is about 5e-324..1.8e308, so an effective decimal exponent
+//     beyond |400| cannot describe a value this document can hold; it is
+//     refused before big.Rat runs. The bound applies to the effective exponent
+//     (explicit exponent minus fraction digits plus stripped trailing zeros),
+//     so it measures magnitude, not spelling.
+//   - maxIntegralDigits 20: an integer-valued literal whose expanded magnitude
+//     exceeds 20 digits is refused. 20 digits is already wider than int64, so a
+//     wider integer cannot be a legitimate document integer. The check runs on
+//     the significant digits plus the non-negative effective exponent, before
+//     big.Rat, and is repeated on big.Rat's expanded Num() afterwards as a
+//     defense in depth.
+//
+// big.Rat therefore only ever sees a literal whose value is already known to be
+// small: at most a 20-digit integer, or a non-integer whose effective exponent
+// is within 400. Its expansion is bounded by construction, so a 10KB spelling
+// of the value 1 costs an O(len) scan plus a small big.Rat parse rather than an
+// exponent-sized allocation.
 //
 // A number outside these bounds is REFUSED with a short error, not passed
 // through with its raw spelling: passing "1e999999" through would hand a
@@ -541,10 +547,98 @@ func marshalCanonicalValue(value any, opaque bool) ([]byte, error) {
 // refuseUnboundedNumbers) because its numbers are value content that never
 // reaches big.Rat.
 const (
-	maxNumberLiteralBytes = 64
-	maxNumberExponent     = 400
-	maxIntegralDigits     = 20
+	maxNumberExponent = 400
+	maxIntegralDigits = 20
 )
+
+// numberValue is the exact value of a JSON number literal as
+//
+//	sign * digits * 10^exponent
+//
+// where digits has no leading or trailing zeros. digits is empty for zero;
+// its exponent then holds the explicit e/E exponent so the existing
+// zero-exponent rule (0e999999 is refused) is preserved.
+type numberValue struct {
+	digits   string
+	exponent int64
+}
+
+func (v numberValue) zero() bool { return v.digits == "" }
+
+// parseNumberValue decomposes a JSON number literal with string work only:
+// strip the sign, split off the e/E exponent, remove the decimal point, then
+// strip leading and trailing zeros. Each stripped trailing zero raises the
+// effective exponent by one, so the value is preserved exactly:
+//
+//	1.50   -> digits "15", exponent -1
+//	1.50e2 -> digits "15", exponent 1
+//	0.001  -> digits "1", exponent -3
+//	10e-9  -> digits "1", exponent -8
+//
+// It is O(len(literal)) and never builds the expanded value. ok is false only
+// when the explicit exponent does not fit int64, which is out of range by
+// inspection.
+func parseNumberValue(literal string) (value numberValue, ok bool) {
+	rest := literal
+	if strings.HasPrefix(rest, "-") {
+		rest = rest[1:]
+	}
+	exponent := int64(0)
+	if index := strings.LastIndexAny(rest, "eE"); index >= 0 {
+		parsed, parsedOK := parseNumberExponent(rest[index+1:])
+		if !parsedOK {
+			return numberValue{}, false
+		}
+		exponent = parsed
+		rest = rest[:index]
+	}
+	fractionDigits := int64(0)
+	if index := strings.IndexByte(rest, '.'); index >= 0 {
+		fractionDigits = int64(len(rest) - index - 1)
+		rest = rest[:index] + rest[index+1:]
+	}
+	significant := strings.TrimLeft(rest, "0")
+	if significant == "" {
+		// Zero has no magnitude, but keep the explicit exponent: the bound
+		// preserves the existing rule that 0e999999 is refused while a long
+		// fixed-point zero (0.000…0, explicit exponent 0) stays legal.
+		value.exponent = exponent
+		return value, true
+	}
+	trimmed := strings.TrimRight(significant, "0")
+	value.digits = trimmed
+	value.exponent = shiftExponent(exponent, -fractionDigits)
+	value.exponent = shiftExponent(value.exponent, int64(len(significant)-len(trimmed)))
+	return value, true
+}
+
+// shiftExponent adds delta to an exponent, saturating at the int64 limits. The
+// bound only needs to know whether the result is within ±maxNumberExponent, so
+// saturation is exact for its purpose and keeps the arithmetic from wrapping
+// when a literal's explicit exponent is near an int64 limit.
+func shiftExponent(exponent, delta int64) int64 {
+	const (
+		maxInt64 = int64(1<<63 - 1)
+		minInt64 = -maxInt64 - 1
+	)
+	if delta > 0 && exponent > maxInt64-delta {
+		return maxInt64
+	}
+	if delta < 0 && exponent < minInt64-delta {
+		return minInt64
+	}
+	return exponent + delta
+}
+
+// parseNumberExponent parses the e/E suffix of a JSON number. An exponent that
+// does not fit int64 is out of range by inspection.
+func parseNumberExponent(raw string) (int64, bool) {
+	exponent, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		return 0, false
+	}
+	return exponent, true
+}
 
 // integralLiteral reports whether a JSON number literal is mathematically an
 // integer and returns its canonical decimal spelling. big.Rat parses the
@@ -571,34 +665,46 @@ func integralLiteral(number json.Number) (literal string, integral bool, err err
 	return integer, true, nil
 }
 
-// checkNumberLiteralBounds refuses a literal before it reaches big.Rat: the
-// length bound caps the mantissa, the exponent bound caps the expansion. Both
-// are needed — the length bound alone still admits "1e999999" (7 bytes), and
-// the exponent bound alone still admits a 1MB mantissa.
+// checkNumberLiteralBounds refuses a literal whose VALUE would make big.Rat
+// expand an unbounded number. It runs before big.Rat on both paths: the
+// decoder's normalizer (integralLiteral) and the schema validator
+// (refuseUnboundedNumbers). The literal's byte length is deliberately not a
+// bound; only its scale is.
 func checkNumberLiteralBounds(literal string) error {
-	if len(literal) > maxNumberLiteralBytes {
-		return fmt.Errorf(
-			"number literal %s exceeds the %d-byte limit for a model document number",
-			truncateNumberLiteral(literal), maxNumberLiteralBytes)
-	}
-	index := strings.LastIndexAny(literal, "eE")
-	if index < 0 {
-		return nil
-	}
-	// JSON numbers cannot contain e/E outside the exponent, so this is the
-	// exponent by construction.
-	exponent, parseErr := strconv.ParseInt(literal[index+1:], 10, 64)
-	if parseErr != nil {
+	value, ok := parseNumberValue(literal)
+	if !ok {
 		// An exponent with more than 19 digits is certainly out of range; say
 		// so without echoing it.
 		return fmt.Errorf(
 			"number literal %s has an exponent outside the supported range (|exponent| <= %d)",
 			truncateNumberLiteral(literal), maxNumberExponent)
 	}
-	if exponent > maxNumberExponent || exponent < -maxNumberExponent {
+	if value.zero() {
+		// Zero has no magnitude to expand, so only the explicit exponent is
+		// bounded. This keeps 0e999999 refused as before while a long
+		// fixed-point zero (0.000…0, explicit exponent 0) stays legal.
+		if value.exponent > maxNumberExponent || value.exponent < -maxNumberExponent {
+			return fmt.Errorf(
+				"number literal %s has exponent %d outside the supported range (|exponent| <= %d): a larger magnitude expands to an unbounded number",
+				truncateNumberLiteral(literal), value.exponent, maxNumberExponent)
+		}
+		return nil
+	}
+	if value.exponent > maxNumberExponent || value.exponent < -maxNumberExponent {
 		return fmt.Errorf(
-			"number literal %s has exponent %d outside the supported range (|exponent| <= %d): a larger magnitude expands to an unbounded number",
-			truncateNumberLiteral(literal), exponent, maxNumberExponent)
+			"number literal %s has effective exponent %d outside the supported range (|exponent| <= %d): a larger magnitude expands to an unbounded number",
+			truncateNumberLiteral(literal), value.exponent, maxNumberExponent)
+	}
+	if value.exponent >= 0 {
+		// The value is an integer: the significant digits followed by
+		// value.exponent zeros. More than maxIntegralDigits cannot be a
+		// document integer (int64 is narrower), and refusing it here keeps
+		// big.Rat from ever seeing the expansion.
+		if digits := int64(len(value.digits)) + value.exponent; digits > maxIntegralDigits {
+			return fmt.Errorf(
+				"number literal %s expands to %d digits, above the %d-digit limit for a model document integer",
+				truncateNumberLiteral(literal), digits, maxIntegralDigits)
+		}
 	}
 	return nil
 }

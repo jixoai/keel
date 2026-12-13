@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jixoai/keel/internal/modelkind"
 )
@@ -18,6 +19,18 @@ func numberDocument(literal string) []byte {
 		`"providers":[{"id":"p","access":{"type":"none"},"wire":{"text":{"type":"demo"}}}],` +
 		`"models":[{"id":"m","providerId":"p","kind":"text",` +
 		`"capabilities":{"input":["text"],"contextWindow":` + literal + `}}]}`)
+}
+
+// durationDocument renders a video document whose durationsSeconds.minSeconds
+// carries the given raw number literal. It is the float64 counterpart of
+// numberDocument: minSeconds is a schema "number", so a fractional value such
+// as 1e-300 is legal there while it is not an integer contextWindow.
+func durationDocument(literal string) []byte {
+	return []byte(`{"schemaVersion":2,` +
+		`"providers":[{"id":"p","access":{"type":"none"},` +
+		`"wire":{"video":{"type":"openai-videos","baseUrl":"https://p.test/v1","job":"async"}}}],` +
+		`"models":[{"id":"m","providerId":"p","kind":"video",` +
+		`"capabilities":{"input":["text"],"durationsSeconds":{"minSeconds":` + literal + `,"maxSeconds":600}}}]}`)
 }
 
 // boundedErrorLimit is the largest error text these tests accept for a refused
@@ -69,7 +82,7 @@ func longestDigitRun(s string) int {
 // bytes). The literal must be refused before that work starts, with a message
 // that names the problem and stays short.
 func TestExponentLiteralIsRefusedWithAShortError(t *testing.T) {
-	for _, literal := range []string{"1e999999", "1e400000", "1e800000", "-1e999999", "1.0e999999", "10e-999999"} {
+	for _, literal := range []string{"1e999999", "1e400000", "1e800000", "-1e999999", "1.0e999999", "10e-999999", "1e-999999"} {
 		t.Run(literal, func(t *testing.T) {
 			raw := numberDocument(literal)
 			if len(raw) > 300 {
@@ -77,30 +90,175 @@ func TestExponentLiteralIsRefusedWithAShortError(t *testing.T) {
 			}
 			_, err := modelkind.LoadDocument(raw)
 			assertShortError(t, err, "exponent")
+			t.Logf("%s refused with a %d-byte error: %s", literal, len(err.Error()), err)
 		})
 	}
 }
 
-// TestOversizedLiteralIsRefused: the byte bound is independent of the exponent
-// bound. A multi-kilobyte mantissa is multi-kilobyte big.Rat input, so it is
-// refused on length alone, before parsing, and the error truncates the literal.
-func TestOversizedLiteralIsRefused(t *testing.T) {
-	literal := strings.Repeat("9", 4096) + ".0"
-	_, err := modelkind.LoadDocument(numberDocument(literal))
-	assertShortError(t, err, "byte limit")
-	if !strings.Contains(err.Error(), "bytes)") {
-		t.Fatalf("the error must report the original length, got %q", err)
+// TestLongFixedPointSpellingsAreAccepted is the P1 regression from PR #255:
+// the old 64-byte literal cap refused schema-valid values whose fixed-point
+// spelling is long even though their value is small. The bound is on the
+// value's scale now, so both reviewer counterexamples must pass on both
+// halves of the contract.
+func TestLongFixedPointSpellingsAreAccepted(t *testing.T) {
+	t.Run("1."+strings.Repeat("0", 70), func(t *testing.T) {
+		literal := "1." + strings.Repeat("0", 70) // 72 bytes, value 1
+		if len(literal) != 72 {
+			t.Fatalf("literal is %d bytes, want 72", len(literal))
+		}
+		raw := numberDocument(literal)
+		doc, err := modelkind.LoadDocument(raw)
+		if err != nil {
+			t.Fatalf("a 72-byte spelling of 1 must load: %v", err)
+		}
+		text, ok := doc.Models[0].Capabilities.(modelkind.TextCapabilities)
+		if !ok {
+			t.Fatalf("capabilities decoded as %T", doc.Models[0].Capabilities)
+		}
+		if text.ContextWindow != 1 {
+			t.Fatalf("contextWindow = %d, want 1", text.ContextWindow)
+		}
+		if err := modelkind.ValidateSchemaDocument(raw); err != nil {
+			t.Fatalf("the schema rejected a spelling the decoder accepts: %v", err)
+		}
+	})
+	t.Run("0."+strings.Repeat("0", 299)+"1", func(t *testing.T) {
+		literal := "0." + strings.Repeat("0", 299) + "1" // 302 bytes, value 1e-300
+		if len(literal) != 302 {
+			t.Fatalf("literal is %d bytes, want 302", len(literal))
+		}
+		raw := durationDocument(literal)
+		if _, err := modelkind.LoadDocument(raw); err != nil {
+			t.Fatalf("a 302-byte spelling of 1e-300 must load: %v", err)
+		}
+		if err := modelkind.ValidateSchemaDocument(raw); err != nil {
+			t.Fatalf("the schema rejected a spelling the decoder accepts: %v", err)
+		}
+	})
+}
+
+// TestTenKilobyteUnitLiteralIsAccepted records the decision the task asks for:
+// a 10KB spelling of the value 1 is legal because the bound is on the value,
+// and it must cost microseconds, not an exponent-sized expansion.
+func TestTenKilobyteUnitLiteralIsAccepted(t *testing.T) {
+	literal := "1." + strings.Repeat("0", 10*1024-2)
+	if len(literal) != 10*1024 {
+		t.Fatalf("literal is %d bytes, want %d", len(literal), 10*1024)
+	}
+	raw := numberDocument(literal)
+	doc, err := modelkind.LoadDocument(raw)
+	if err != nil {
+		t.Fatalf("a 10KB spelling of 1 must load: %v", err)
+	}
+	text, ok := doc.Models[0].Capabilities.(modelkind.TextCapabilities)
+	if !ok {
+		t.Fatalf("capabilities decoded as %T", doc.Models[0].Capabilities)
+	}
+	if text.ContextWindow != 1 {
+		t.Fatalf("contextWindow = %d, want 1", text.ContextWindow)
+	}
+	if err := modelkind.ValidateSchemaDocument(raw); err != nil {
+		t.Fatalf("the schema rejected a 10KB spelling of 1: %v", err)
+	}
+
+	const runs = 50
+	start := time.Now()
+	for run := 0; run < runs; run++ {
+		if _, err := modelkind.LoadDocument(raw); err != nil {
+			t.Fatalf("a 10KB spelling of 1 must load: %v", err)
+		}
+	}
+	perOp := time.Since(start) / runs
+	t.Logf("10KB literal spelling 1: %v/op (%.1f µs/op)", perOp, float64(perOp)/float64(time.Microsecond))
+	if perOp > 10*time.Millisecond {
+		t.Fatalf("a 10KB spelling of 1 costs %v per load; the bound must keep it in the microsecond range", perOp)
 	}
 }
 
-// TestExpandedIntegerIsRefused: within the 64-byte literal bound a plain 40-digit
-// integer still fits (no exponent), so the expanded-digit guard is reachable on
-// its own. It refuses anything wider than int64, which cannot be a document
-// integer.
+// TestLongFixedPointZeroIsAccepted: zero has no scale, so a long fixed-point
+// spelling of zero is legal too. The explicit-exponent rule is unchanged:
+// 0e999999 is still refused.
+func TestLongFixedPointZeroIsAccepted(t *testing.T) {
+	raw := numberDocument("0." + strings.Repeat("0", 10000))
+	doc, err := modelkind.LoadDocument(raw)
+	if err != nil {
+		t.Fatalf("a long fixed-point zero must load: %v", err)
+	}
+	text, ok := doc.Models[0].Capabilities.(modelkind.TextCapabilities)
+	if !ok {
+		t.Fatalf("capabilities decoded as %T", doc.Models[0].Capabilities)
+	}
+	if text.ContextWindow != 0 {
+		t.Fatalf("contextWindow = %d, want 0", text.ContextWindow)
+	}
+	if _, err := modelkind.LoadDocument(numberDocument("0e999999")); err == nil {
+		t.Fatal("0e999999 must keep the existing explicit-exponent refusal")
+	}
+}
+
+// TestLongIntegerIsRefusedBeforeBigInt: an integer-valued literal wider than
+// maxIntegralDigits is refused on its value before big.Rat sees it. The
+// allocation assertion is the negative-control target: if the pre-big.Rat
+// integer bound is removed, big.Rat parses the 8192-digit integer and the
+// allocation jumps far past the budget even though the post-check still
+// refuses it.
+func TestLongIntegerIsRefusedBeforeBigInt(t *testing.T) {
+	literal := strings.Repeat("9", 8192) + ".0"
+	raw := numberDocument(literal)
+	_, err := modelkind.LoadDocument(raw)
+	assertShortError(t, err, "digit")
+	if !strings.Contains(err.Error(), "bytes)") {
+		t.Fatalf("the error must report the original length, got %q", err)
+	}
+	// The budget is above the fixed cost of decoding and re-marshalling the
+	// 8KB input, and far below what big.Rat needs for an 8192-digit integer.
+	const budget = 128 << 10
+	worst := uint64(0)
+	for run := 0; run < 10; run++ {
+		runtime.GC()
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		if _, err := modelkind.LoadDocument(raw); err == nil {
+			t.Fatal("the long integer must be refused")
+		}
+		runtime.ReadMemStats(&after)
+		if allocated := after.TotalAlloc - before.TotalAlloc; allocated > worst {
+			worst = allocated
+		}
+	}
+	if worst > budget {
+		t.Fatalf("refusing a %d-byte integer allocated %d bytes (budget %d); big.Rat must not run",
+			len(literal), worst, budget)
+	}
+	t.Logf("worst allocation for refusing a %d-byte integer: %d bytes", len(literal), worst)
+}
+
+// TestExpandedIntegerIsRefused: a plain 40-digit integer (no exponent) is
+// refused by the integer magnitude bound before big.Rat. It refuses anything
+// wider than int64, which cannot be a document integer.
 func TestExpandedIntegerIsRefused(t *testing.T) {
 	const literal = "1234567890123456789012345678901234567890"
 	_, err := modelkind.LoadDocument(numberDocument(literal))
 	assertShortError(t, err, "digit")
+}
+
+// TestValueBeyondInt64AndFloat64RangeIsRefused: the value bound rejects
+// magnitudes the document cannot hold, with a message that names the scale
+// problem rather than a spelling-length problem.
+func TestValueBeyondInt64AndFloat64RangeIsRefused(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		literal string
+	}{
+		{name: "int64", literal: "123456789012345678901"}, // 21 digits, above int64
+		{name: "int64 exponent form", literal: "1e21"},
+		{name: "float64", literal: "1e309"}, // above the largest finite float64
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := modelkind.LoadDocument(numberDocument(tc.literal))
+			assertShortError(t, err, "digit")
+		})
+	}
 }
 
 // TestUnboundedExponentIsRefusedOnTheSchemaPath: ValidateSchemaDocument is the
@@ -111,7 +269,7 @@ func TestExpandedIntegerIsRefused(t *testing.T) {
 // library's own message prints an infinite-looking value rather than the
 // expansion, so only the cost proves the amplifier is gone.
 func TestUnboundedExponentIsRefusedOnTheSchemaPath(t *testing.T) {
-	for _, literal := range []string{"1e999999", "1e400000", "1e800000", "-1e999999"} {
+	for _, literal := range []string{"1e999999", "1e400000", "1e800000", "-1e999999", "1e-999999"} {
 		t.Run(literal, func(t *testing.T) {
 			raw := numberDocument(literal)
 			// Warm the compiled schema so compile cost is not counted.
