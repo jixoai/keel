@@ -256,3 +256,28 @@ test("a live input.edit freezes later cards without a re-read", async () => {
     store.useHTTPForTest(null);
   }
 });
+
+test("a rejected send leaves no optimistic card behind", async () => {
+  // The stub answers POST /events with 404, so the transport rejects the send.
+  // The optimistic card must disappear: leaving it would show a queue item the
+  // server never accepted and that can never be sent or cancelled.
+  const stub = installStub([card("server-card", 1, "already queued")]);
+  try {
+    await open();
+    const before = store.conversation()?.queue.map((item) => item.requestId) ?? [];
+    expect(before).toContain("server-card");
+
+    const sent = await store.send("will be rejected", "queue");
+    expect(sent).toBe(false);
+    expect(store.turnError()?.text).toContain("发送失败");
+
+    const after = store.conversation()?.queue.map((item) => item.requestId) ?? [];
+    expect(after).toEqual(before);
+    // The only card is the server's own; no ghost from the rejected send.
+    expect(after).toEqual(["server-card"]);
+  } finally {
+    stub.close();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});

@@ -90,6 +90,12 @@ export class ChatSurfaceEngine implements SurfaceEngine {
     return input;
   }
 
+  /** Drop an optimistic submission the transport never accepted. */
+  abandon(requestId: string): void {
+    this.projection.abandon(requestId);
+    this.notify();
+  }
+
   /** Convenience for the explicit "send now" path. */
   submitNow(text: string, requestId: string): InputView {
     return this.submit(text, "queue", requestId, { immediate: true });

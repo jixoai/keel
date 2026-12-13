@@ -293,6 +293,14 @@ export class ConversationProjection {
   // Optimistic local input
   // ---------------------------------------------------------------------
 
+  // abandon drops an optimistic submission the transport never accepted. The
+  // server never saw the requestId, so the card must disappear; leaving it
+  // would show a queue item that can never be sent or cancelled.
+  abandon(requestId: string): void {
+    if (!requestId) return;
+    this.removePending(requestId);
+  }
+
   submit(text: string, delivery: Delivery, requestId: string, opts?: { immediate?: boolean }): InputView {
     if (!requestId) throw new Error("chat-surface: requestId is required");
     // A requestId that already reached the log is authoritative even after it

@@ -145,8 +145,11 @@ export function createCoreEngine(sessionId: string): CoreEngine {
       /* timeouts are indexed by the store from the raw decision events */
       return undefined;
     },
-    removeOptimistic(_requestId) {
-      /* the core keeps submitted inputs until the server answers */
+    removeOptimistic(requestId) {
+      // The transport rejected the submission before the server accepted it, so
+      // the optimistic card must leave the queue: leaving it would show an item
+      // that can never be sent, cancelled or reconciled with a server answer.
+      core.abandon(requestId);
     },
     resetStopping() {
       /* stopping is the core's intent; a failed cancel keeps the barrier */
