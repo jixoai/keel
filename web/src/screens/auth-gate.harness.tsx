@@ -82,6 +82,10 @@ const stub: FetchLike = async (input, init) => {
   }
 };
 
+// Each `open()` is a fresh launch: the failure scenario must fail its first
+// claim, not inherit a previous app instance's counter.
+claimAttempts = 0;
+
 // A native launch is played with the test seam; the web scenario keeps the
 // launch fact false (the test host is not native).
 store.setNativeShellForTest(scenario() !== "web");

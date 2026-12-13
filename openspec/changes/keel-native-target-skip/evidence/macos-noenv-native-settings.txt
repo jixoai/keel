@@ -1,0 +1,7 @@
+$ env -u KEEL_AGENT_URL nsh test --target macos src/screens/native-settings.test.tsx
+✗ src/screens/native-settings.test.tsx › native-only（KEEL_AGENT_URL + --target macos） › 原生设置页：本机管理员没有退出/切换账号 (17ms)
+    macOS native target without the native launch contract: export KEEL_AGENT_URL=http://127.0.0.1:13750 for the native run. A skipped native suite is not evidence.
+    at <anonymous> (src/screens/native-settings.test.tsx:32:17)
+    on screen: "{\"os\":\"macos\",\"idiom\":\"desktop\"}"
+error 1 test: 0 passed, 1 failed (493ms)
+exit=1

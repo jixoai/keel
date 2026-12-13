@@ -1,0 +1,4 @@
+$ env -u KEEL_AGENT_URL nsh test --target tui src/screens/native-settings.test.tsx
+○ src/screens/native-settings.test.tsx › native-only（KEEL_AGENT_URL + --target macos） › 原生设置页：本机管理员没有退出/切换账号 skipped
+✓ 1 test: 0 passed, 0 failed, 1 skipped (462ms)
+exit=0

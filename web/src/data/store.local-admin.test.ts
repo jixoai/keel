@@ -12,6 +12,38 @@ import { store } from "./store";
 const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
+type TimerCallback = (...args: unknown[]) => void;
+
+/**
+ * Run `body` with `setTimeout` captured instead of scheduled. Firing the
+ * returned callbacks is the deterministic form of "wait and see whether a
+ * retry loop appears": it does not depend on a 20ms wall-clock window, and a
+ * retry scheduled at any delay is observed.
+ */
+async function captureTimers(body: () => Promise<void>): Promise<TimerCallback[]> {
+  const realSetTimeout = globalThis.setTimeout;
+  const pending: TimerCallback[] = [];
+  (globalThis as { setTimeout: typeof setTimeout }).setTimeout = ((
+    callback: TimerCallback,
+    _ms?: number,
+    ...args: unknown[]
+  ) => {
+    pending.push(() => callback(...args));
+    return 0 as unknown as ReturnType<typeof setTimeout>;
+  }) as typeof setTimeout;
+  try {
+    await body();
+  } finally {
+    (globalThis as { setTimeout: typeof setTimeout }).setTimeout = realSetTimeout;
+  }
+  return pending;
+}
+
+/** Flush promise reactions so a same-tick retry would have run. */
+async function flushMicrotasks(): Promise<void> {
+  for (let i = 0; i < 8; i += 1) await Promise.resolve();
+}
+
 const localAdminAccount = {
   id: "00000000-0000-0000-0000-00000000a002",
   username: "local-admin",
@@ -336,7 +368,7 @@ test("原生壳：claim 500 落到 native 重试面，不回退密码登录", as
   prepare(switchedSession(), localAdminWhoami(), true);
   claimFail = "http-500";
 
-  await store.reconnect();
+  const retryTimers = await captureTimers(() => store.reconnect());
 
   // A failed claim is not a lost identity and not a reason to show a form:
   // the launch is still native, so the native gate owns the retry.
@@ -351,8 +383,10 @@ test("原生壳：claim 500 落到 native 重试面，不回退密码登录", as
   expect(loginCalls).toBe(0);
 
   // The failed probe does not start a retry loop: the retry face's button is
-  // the only retry, so another claim does not appear on its own.
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  // the only retry, so another claim does not appear on its own. Fire every
+  // timer the probe scheduled (deterministic, no 20ms wall-clock window).
+  for (const fire of retryTimers) fire();
+  await flushMicrotasks();
   expect(claimCalls).toBe(1);
 
   // The reader retries (`NativeAdminGate`'s 重试 calls reconnect) after the
@@ -382,6 +416,17 @@ test("原生壳：claim 网络错误同样落到重试面，身份不发明", as
   expect(store.localAdmin()).toBe(false);
   expect(claimCalls).toBe(1);
   expect(loginCalls).toBe(0);
+
+  // The retry face's reconnect is the only retry: after the service recovers
+  // it claims once more and enters without a credential exchange.
+  claimFail = null;
+  await store.reconnect();
+  expect(claimCalls).toBe(2);
+  expect(loginCalls).toBe(0);
+  expect(store.auth()).toBe("ok");
+  expect(store.localAdmin()).toBe(true);
+  expect(store.identity()?.username).toBe("local-admin");
+  expect(store.authError()).toBe(null);
 });
 
 test("Web（非原生）：无会话启动停在登录门，不自动 claim", async () => {
