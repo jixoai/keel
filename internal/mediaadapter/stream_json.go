@@ -202,7 +202,14 @@ func writeStringChunks(w io.Writer, value string) error {
 // writeMediaInputJSON writes one resolved input as a JSON value: a quoted URL,
 // or a quoted data URL whose payload is streamed from layerfs. It never builds
 // the data URL string in memory.
+//
+// A *bodySizeSink writer is the pre-emit measurement mode (body_size.go): the
+// blob's exact base64 length is added instead of the bytes being streamed, so
+// sizing a request never opens (or reads) the layerfs object a second time.
 func writeMediaInputJSON(w io.Writer, input MediaInput, store *layerfs.Store) error {
+	if sink, ok := w.(*bodySizeSink); ok {
+		return sink.mediaInput(input)
+	}
 	if input.Blob == nil {
 		return writeJSONString(w, input.URL)
 	}
@@ -221,7 +228,7 @@ func writeMediaInputJSON(w io.Writer, input MediaInput, store *layerfs.Store) er
 		}
 	}
 	defer func() { _ = object.Close() }()
-	if _, err := io.WriteString(w, `"data:`+input.Blob.Mime+`;base64,`); err != nil {
+	if _, err := io.WriteString(w, `"`+dataURLPrefix(input.Blob.Mime)); err != nil {
 		return err
 	}
 	encoder := base64.NewEncoder(base64.StdEncoding, w)

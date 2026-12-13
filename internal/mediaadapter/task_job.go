@@ -784,7 +784,7 @@ func (p *TaskJobImageProvider) Name() string { return "task-job" }
 // contract as the video task wire: validate -> reserve -> submit once ->
 // journal the task id -> poll to terminal. The runner can replay an
 // uncommitted image tool call; a blind second submit would bill twice.
-func (p *TaskJobImageProvider) GenerateImage(ctx context.Context, req ImageRequest) (ImageBatch, error) {
+func (p *TaskJobImageProvider) GenerateImage(ctx context.Context, req ImageRequest) (batch ImageBatch, err error) {
 	if p == nil || p.job == nil {
 		return ImageBatch{}, configError(FamilyImage, "generate", "task-job image wire is not configured")
 	}
@@ -802,6 +802,22 @@ func (p *TaskJobImageProvider) GenerateImage(ctx context.Context, req ImageReque
 		// task with a truncated request.
 		return ImageBatch{}, err
 	}
+	// Measure the submit body once, after validation and before anything is
+	// emitted (body_size.go). Every later failure carries the size, so an
+	// upstream 413 answers "how large" and not only "has_image_url: true".
+	facts, measureErr := measureMediaBody(func(w io.Writer) error {
+		return writeTaskJobImageRequest(w, payload, inputs, p.store)
+	})
+	if measureErr != nil {
+		return ImageBatch{}, measureErr
+	}
+	defer func() {
+		if err != nil {
+			err = withBodyFacts(err, facts)
+			return
+		}
+		batch.BodyBytes = facts.bodyBytes
+	}()
 	callID, ok := ToolCallIDFromContext(ctx)
 	if !ok {
 		return ImageBatch{}, configError(FamilyImage, "generate",
@@ -1057,7 +1073,7 @@ func (p *TaskJobVideoProvider) Name() string { return "task-job" }
 // validate -> reserve -> submit once -> journal the task id -> poll to
 // terminal. Validation deliberately precedes Reserve: a malformed input must
 // not leave a journal record behind or burn a billable task.
-func (p *TaskJobVideoProvider) GenerateVideo(ctx context.Context, req VideoRequest) (VideoBatch, error) {
+func (p *TaskJobVideoProvider) GenerateVideo(ctx context.Context, req VideoRequest) (batch VideoBatch, err error) {
 	if p == nil || p.job == nil {
 		return VideoBatch{}, configError(FamilyVideo, "generate", "task-job video wire is not configured")
 	}
@@ -1076,6 +1092,22 @@ func (p *TaskJobVideoProvider) GenerateVideo(ctx context.Context, req VideoReque
 		// a truncated request.
 		return VideoBatch{}, err
 	}
+	// Measure the submit body once, after validation and before anything is
+	// emitted (body_size.go): the 2026-12-13 i2v failure answered a 413 with
+	// has_image_url only, and this is the number that was missing.
+	facts, measureErr := measureMediaBody(func(w io.Writer) error {
+		return writeTaskJobVideoRequest(w, payload, inputs, p.store)
+	})
+	if measureErr != nil {
+		return VideoBatch{}, measureErr
+	}
+	defer func() {
+		if err != nil {
+			err = withBodyFacts(err, facts)
+			return
+		}
+		batch.BodyBytes = facts.bodyBytes
+	}()
 	callID, ok := ToolCallIDFromContext(ctx)
 	if !ok {
 		return VideoBatch{}, configError(FamilyVideo, "generate",

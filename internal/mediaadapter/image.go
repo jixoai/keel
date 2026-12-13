@@ -83,6 +83,10 @@ type ImageBatch struct {
 	Model  string
 	Assets []ProviderAsset
 	Usage  Usage
+	// BodyBytes is the measured serialized size of this call's submit body
+	// (body_size.go). A replayed task reports the same number because it is the
+	// same serialized request; zero means the wire never reached body building.
+	BodyBytes int64
 }
 
 // ImageProvider is the capability interface an image backend implements.
@@ -95,6 +99,9 @@ type ImageResult struct {
 	Model  string     `json:"model"`
 	Images []Artifact `json:"images"`
 	Usage  Usage      `json:"usage"`
+	// BodyBytes is the measured request body size the provider reported; the
+	// tool surfaces it as tool.result details.bodyBytes, not model content.
+	BodyBytes int64 `json:"-"`
 }
 
 // ImageAdapter validates a call, invokes the provider behind the panic
@@ -207,7 +214,7 @@ func (a *ImageAdapter) Generate(ctx context.Context, session string, req ImageRe
 		batch.Assets = batch.Assets[:MaxImagesPerCall]
 	}
 
-	result := ImageResult{Model: firstNonEmpty(batch.Model, req.Model), Usage: batch.Usage}
+	result := ImageResult{Model: firstNonEmpty(batch.Model, req.Model), Usage: batch.Usage, BodyBytes: batch.BodyBytes}
 	// The persisted assets are the objective count; a provider-reported image
 	// count (or one from a batch that was truncated above) must not double-count.
 	result.Usage.Images = 0
@@ -424,7 +431,7 @@ type imageWireResponse struct {
 }
 
 // GenerateImage implements ImageProvider.
-func (p *HTTPImageProvider) GenerateImage(ctx context.Context, req ImageRequest) (ImageBatch, error) {
+func (p *HTTPImageProvider) GenerateImage(ctx context.Context, req ImageRequest) (batch ImageBatch, err error) {
 	if p == nil || p.wire == nil {
 		return ImageBatch{}, configError(FamilyImage, "generate", "image wire is not configured")
 	}
@@ -437,9 +444,23 @@ func (p *HTTPImageProvider) GenerateImage(ctx context.Context, req ImageRequest)
 	}
 	imageInput := effectiveMediaInput(req.ImageInput, req.ImageURL)
 	referenceInputs := effectiveMediaInputs(req.ReferenceImageInputs, req.ReferenceImageURLs)
-	body := streamJSONBody(func(w io.Writer) error {
+	writeBody := func(w io.Writer) error {
 		return writeImageWireRequest(w, payload, imageInput, referenceInputs, p.store)
-	})
+	}
+	// Measure before emitting (body_size.go): the same writer produces the
+	// estimate and the request, so a gateway 413 can report the body size.
+	facts, measureErr := measureMediaBody(writeBody)
+	if measureErr != nil {
+		return ImageBatch{}, measureErr
+	}
+	defer func() {
+		if err != nil {
+			err = withBodyFacts(err, facts)
+			return
+		}
+		batch.BodyBytes = facts.bodyBytes
+	}()
+	body := streamJSONBody(writeBody)
 	defer func() { _ = body.Close() }()
 	raw, _, err := p.wire.postStream(ctx, FamilyImage, "generate", p.path, body, nil)
 	if err != nil {
@@ -451,7 +472,7 @@ func (p *HTTPImageProvider) GenerateImage(ctx context.Context, req ImageRequest)
 	}
 	var decoded imageWireResponse
 	_ = json.Unmarshal(raw, &decoded)
-	batch := ImageBatch{
+	batch = ImageBatch{
 		Model:  firstNonEmpty(decoded.Model, payload.Model),
 		Assets: assets,
 		Usage: Usage{

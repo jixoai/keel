@@ -61,7 +61,13 @@ type Error struct {
 	Message   string       `json:"message"`
 	Retryable bool         `json:"retryable"`
 	Fields    []FieldError `json:"fields,omitempty"`
-	Err       error        `json:"-"`
+	// BodyBytesEstimate and ImageInputs are the pre-emit request size facts
+	// (body_size.go). A gateway 413 says only "too large"; these fields answer
+	// how large the body was and what produced it — without a URL, an inline
+	// payload or any credential. They never change the failure classification.
+	BodyBytesEstimate int64            `json:"bodyBytesEstimate,omitempty"`
+	ImageInputs       []MediaInputFact `json:"imageInputs,omitempty"`
+	Err               error            `json:"-"`
 }
 
 func (e *Error) Error() string {

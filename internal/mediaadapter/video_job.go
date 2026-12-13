@@ -227,6 +227,16 @@ func (p *OpenAIVideoProvider) GenerateVideo(ctx context.Context, req VideoReques
 	if err != nil {
 		return VideoBatch{}, err
 	}
+	// Measure the create body before emitting it (body_size.go), so a gateway
+	// 413 on this wire reports the body size too. The facts are attached only on
+	// the create path: a fallback provider measures its own body, and its error
+	// or batch must keep its own numbers.
+	facts, measureErr := measureMediaBody(func(w io.Writer) error {
+		return writeOpenAIVideoCreate(w, payload, p.store)
+	})
+	if measureErr != nil {
+		return VideoBatch{}, measureErr
+	}
 	fingerprint := videoJobFingerprint(p.wire.baseURL, payload.Model)
 	jobCtx, cancel := context.WithTimeout(ctx, p.jobTimeout)
 	defer cancel()
@@ -252,7 +262,7 @@ func (p *OpenAIVideoProvider) GenerateVideo(ctx context.Context, req VideoReques
 				Message: "the journaled video job belongs to a different provider/model; refusing to poll or create",
 			}
 		}
-		return p.finishJob(jobCtx, openAIVideoJob{ID: record.JobID}, req, payload.Model)
+		return p.finishJobWithFacts(jobCtx, openAIVideoJob{ID: record.JobID}, req, payload.Model, facts)
 	}
 
 	body := streamJSONBody(func(w io.Writer) error {
@@ -276,30 +286,44 @@ func (p *OpenAIVideoProvider) GenerateVideo(ctx context.Context, req VideoReques
 					if jobCtx.Err() != nil {
 						return VideoBatch{}, p.contextFailure(jobCtx, jobCtx.Err(), "create")
 					}
+					// The fallback provider measured (and reports) its own body;
+					// the create body's facts do not describe that request.
 					return VideoBatch{}, nonRetryableVideoError("create", fallbackErr)
 				}
 				return batch, nil
 			}
 		}
 		if jobCtx.Err() != nil {
-			return VideoBatch{}, p.contextFailure(jobCtx, jobCtx.Err(), "create")
+			return VideoBatch{}, withBodyFacts(p.contextFailure(jobCtx, jobCtx.Err(), "create"), facts)
 		}
-		return VideoBatch{}, nonRetryableVideoError("create", createErr)
+		return VideoBatch{}, withBodyFacts(nonRetryableVideoError("create", createErr), facts)
 	}
 	job, err := parseVideoJob(raw, "create")
 	if err != nil {
-		return VideoBatch{}, err
+		return VideoBatch{}, withBodyFacts(err, facts)
 	}
 	if err := p.journal.Put(context.WithoutCancel(jobCtx), key, VideoJobRecord{JobID: job.ID, Fingerprint: fingerprint}); err != nil {
 		// The job exists and may be billed. Do not continue with a state that a
 		// replay cannot recognize: a retry would create a second job.
-		return VideoBatch{}, &Error{
+		return VideoBatch{}, withBodyFacts(&Error{
 			Family: FamilyVideo, Op: "journal", Kind: KindArtifact, Retryable: false,
 			Message: fmt.Sprintf("video job %s was created but its replay journal could not be written; refusing to continue", job.ID),
 			Err:     err,
-		}
+		}, facts)
 	}
-	return p.finishJob(jobCtx, job, req, payload.Model)
+	return p.finishJobWithFacts(jobCtx, job, req, payload.Model, facts)
+}
+
+// finishJobWithFacts finishes one create attempt and stamps the measured
+// create-body size on the batch and on any failure. The fallback path does not
+// use it: the fallback provider measures the body it actually sends.
+func (p *OpenAIVideoProvider) finishJobWithFacts(ctx context.Context, job openAIVideoJob, req VideoRequest, fallbackModel string, facts mediaBodyFacts) (VideoBatch, error) {
+	batch, err := p.finishJob(ctx, job, req, fallbackModel)
+	if err != nil {
+		return VideoBatch{}, withBodyFacts(err, facts)
+	}
+	batch.BodyBytes = facts.bodyBytes
+	return batch, nil
 }
 
 // finishJob polls and downloads one job. It is shared by the create and replay

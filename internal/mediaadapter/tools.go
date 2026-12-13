@@ -105,7 +105,7 @@ func toolFailureFromError(family string, err error, request any) agentcore.Agent
 		if kind == "" {
 			kind = string(KindProviderUnavailable)
 		}
-		result := toolFailure(typed.Error(), kind, typed.Retryable, typed.Fields, request)
+		result := toolFailure(typed.Error(), kind, typed.Retryable, typed.Fields, requestWithBodyFacts(request, typed))
 		if typed.TaskID != "" {
 			// The task may already be billable; keep the handle in the stable
 			// envelope (and in Details) so an operator can resume it without
@@ -128,6 +128,27 @@ func toolFailureFromError(family string, err error, request any) agentcore.Agent
 		return toolFailure(err.Error(), string(KindProviderUnavailable), true, nil, request)
 	}
 	return toolFailure("media adapter failed", string(KindProviderUnavailable), true, nil, request)
+}
+
+// requestWithBodyFacts folds the measured request size into the request echo.
+// A provider measures the body before it emits (body_size.go), so a 413 answers
+// "how large" instead of only "has_image_url: true". Only the safe fields are
+// copied: the facts carry no URL, no inline bytes and no credential.
+func requestWithBodyFacts(request any, typed *Error) any {
+	if typed.BodyBytesEstimate <= 0 && len(typed.ImageInputs) == 0 {
+		return request
+	}
+	switch echo := request.(type) {
+	case imageRequestEcho:
+		echo.ImageInputs = typed.ImageInputs
+		echo.BodyBytesEstimate = typed.BodyBytesEstimate
+		return echo
+	case videoRequestEcho:
+		echo.ImageInputs = typed.ImageInputs
+		echo.BodyBytesEstimate = typed.BodyBytesEstimate
+		return echo
+	}
+	return request
 }
 
 // recoverToolPanic is the tool-level crash boundary. Adapter calls already
@@ -160,6 +181,17 @@ func mediaDetails(family string, usage Usage, artifacts ...Artifact) map[string]
 			"usage":     usage,
 		},
 	}
+}
+
+// withBodyBytes records the measured request body size on a successful tool
+// result. It is useful beyond failure diagnosis: a run that succeeded just
+// under a gateway limit can be compared across model/prompt changes and
+// flagged before it starts failing with an opaque 413.
+func withBodyBytes(details map[string]any, bodyBytes int64) map[string]any {
+	if bodyBytes > 0 {
+		details["bodyBytes"] = bodyBytes
+	}
+	return details
 }
 
 // ImageToolArgs is the model-facing image_generate input.
@@ -268,7 +300,7 @@ func (t *ImageTool) Execute(ctx context.Context, callID string, args json.RawMes
 	return agentcore.AgentToolResult{
 		Content:           agentcore.ContentList{agentcore.NewTextContent(string(raw))},
 		StructuredContent: output,
-		Details:           mediaDetails(FamilyImage, output.Usage, output.Images...),
+		Details:           withBodyBytes(mediaDetails(FamilyImage, output.Usage, output.Images...), result.BodyBytes),
 	}, nil
 }
 
@@ -280,6 +312,11 @@ type imageRequestEcho struct {
 	N               int    `json:"n,omitempty"`
 	HasImageURL     bool   `json:"has_image_url,omitempty"`
 	ReferenceImages int    `json:"reference_images,omitempty"`
+	// ImageInputs and BodyBytesEstimate are filled from the adapter's measured
+	// request facts when the provider got as far as building the body. A 413
+	// says "too large"; these answer how large, without echoing a URL or bytes.
+	ImageInputs       []MediaInputFact `json:"image_inputs,omitempty"`
+	BodyBytesEstimate int64            `json:"body_bytes_estimate,omitempty"`
 }
 
 func newImageRequestEcho(input ImageToolArgs) imageRequestEcho {
@@ -399,7 +436,7 @@ func (t *VideoTool) Execute(ctx context.Context, callID string, args json.RawMes
 	return agentcore.AgentToolResult{
 		Content:           agentcore.ContentList{agentcore.NewTextContent(string(raw))},
 		StructuredContent: output,
-		Details:           mediaDetails(FamilyVideo, output.Usage, output.Videos...),
+		Details:           withBodyBytes(mediaDetails(FamilyVideo, output.Usage, output.Videos...), result.BodyBytes),
 	}, nil
 }
 
@@ -411,6 +448,11 @@ type videoRequestEcho struct {
 	Resolution      string `json:"resolution,omitempty"`
 	HasImageURL     bool   `json:"has_image_url,omitempty"`
 	ReferenceImages int    `json:"reference_images,omitempty"`
+	// ImageInputs and BodyBytesEstimate are filled from the adapter's measured
+	// request facts when the provider got as far as building the body. A 413
+	// says "too large"; these answer how large, without echoing a URL or bytes.
+	ImageInputs       []MediaInputFact `json:"image_inputs,omitempty"`
+	BodyBytesEstimate int64            `json:"body_bytes_estimate,omitempty"`
 }
 
 func newVideoRequestEcho(input VideoToolArgs) videoRequestEcho {
