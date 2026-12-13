@@ -1,7 +1,18 @@
-// Headless/web geometry for the approval decision board (DESIGN-LANGUAGE-V2 §4.3).
-// The TUI lays out terminal cells and intentionally does not certify pixel sizes;
-// this suite checks the actual 56px rows at desktop and phone viewports.
+// Headless pixel geometry for the approval decision board (DESIGN-LANGUAGE-V2 §4.3).
+//
+// The TUI lays out terminal cells and the branch's own coverage note says it
+// does not certify pixel sizes: a 32px cell row cannot prove a 56px decision
+// action. Registration is target-driven (#207's pattern), so these cases run
+// headless, where `layout()` reports real pixels, and report as skipped on the
+// terminal grid rather than failing there or passing vacuously.
+//
+//   cd web && nsh test src/screens/approval-layout.test.tsx
 import { expect, open, test } from "nsh/test";
+import { probeNativeTarget } from "./native-target";
+
+const target = await probeNativeTarget();
+/** `test` on a pixel-reporting target, `test.skip` on the terminal grid. */
+const pixelTest = target.idiom === "terminal" ? test.skip : test;
 
 const right = (box: { x: number; width: number }) => box.x + box.width;
 const bottom = (box: { y: number; height: number }) => box.y + box.height;
@@ -41,10 +52,10 @@ async function checkApprovalLayout(width: number, height: number) {
   }
 }
 
-test("HEADLESS: desktop approval actions have 56px rows inside the conversation viewport", async () => {
+pixelTest("HEADLESS: desktop approval actions have 56px rows inside the conversation viewport", async () => {
   await checkApprovalLayout(1280, 900);
 });
 
-test("HEADLESS: phone approval actions have 56px rows without clipping", async () => {
+pixelTest("HEADLESS: phone approval actions have 56px rows without clipping", async () => {
   await checkApprovalLayout(390, 844);
 });

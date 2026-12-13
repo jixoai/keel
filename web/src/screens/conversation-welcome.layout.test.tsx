@@ -1,5 +1,19 @@
-// Headless/web geometry and prefill semantics for the Editorial Workshop welcome rows.
+// Headless pixel geometry and prefill semantics for the Editorial Workshop welcome rows.
+//
+// The TUI lays out terminal cells (a suggestion row measures one cell line,
+// 16px here) and cannot certify the 56px row, so registration is target-driven
+// (#207's pattern): these cases run headless, where `layout()` reports real
+// pixels, and report as skipped on the terminal grid rather than failing there
+// or passing vacuously. The prefill semantics are exercised by the same case on
+// the target that runs it.
+//
+//   cd web && nsh test src/screens/conversation-welcome.layout.test.tsx
 import { expect, open, test } from "nsh/test";
+import { probeNativeTarget } from "./native-target";
+
+const target = await probeNativeTarget();
+/** `test` on a pixel-reporting target, `test.skip` on the terminal grid. */
+const pixelTest = target.idiom === "terminal" ? test.skip : test;
 
 const suggestions = [
   "先问我几句，再帮我梳理今天的优先事项",
@@ -7,7 +21,7 @@ const suggestions = [
   "帮我检查一项工作，并说明结果依据",
 ];
 
-test("HEADLESS: welcome suggestions are 56px rows and only prefill the composer", async () => {
+pixelTest("HEADLESS: welcome suggestions are 56px rows and only prefill the composer", async () => {
   const app = await open("./conversation-welcome.harness.tsx", { width: 390, height: 844 });
   await app.waitFor("id:conversation-welcome");
 
