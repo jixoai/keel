@@ -599,3 +599,237 @@ MUST NOT 只靠字重或亮度区分选中。
 - **WHEN** 1280×900 的 web 视口打开队列与同步页
 - **THEN** 队列九个页签在同一行，不渲染窄屏的下划线/托盘，共享指示条位置与修复前一致；
   同步失败行的说明与「重试」仍在同一行，说明 `right ≤ 重试 x`
+
+### Requirement: 新建任务的 lease 只随 claim 提交
+
+客户端 MUST 只在 `claim=true` 时发送 `lease`；未认领的普通新任务 MUST NOT 携带
+`lease`。服务端契约不变：`lease` without `claim` MUST 继续返回 400
+`invalid_request`（`lease: `lease` goes with `claim``），客户端 MUST NOT 通过去掉服务端
+校验来掩盖请求构造错误。
+
+#### Scenario: 普通新建任务成功
+
+- **WHEN** 用户不勾选「创建后立即认领」并提交新任务
+- **THEN** 请求体只有 `channel`、`text`、可选标签/指派/幂等键，没有 `lease`
+- **AND** 服务端返回 201，任务出现在队列
+
+#### Scenario: 勾选认领才带租约
+
+- **WHEN** 用户勾选「创建后立即认领」并选择 30/900/3600 秒租约
+- **THEN** 请求体同时包含 `claim:true` 与 `lease:<seconds>`，服务端返回 201 与 claim
+
+#### Scenario: 旧请求体仍被明确拒绝
+
+- **WHEN** 调用者发送 `lease` 但没有 `claim`
+- **THEN** 服务端返回 400 `invalid_request`，不创建任务
+
+### Requirement: 同步未启用是配置态
+
+当租户未开启 `board.sync.enabled` 时，全部 `/v1/board/sync/*` 路由 MUST 返回 404
+`sync_disabled`。客户端 MUST 把该 code 呈现为「同步未启用」配置态并说明开关名与影响范围，
+MUST NOT 呈现「任务不存在」或进入无意义的重试循环；其他 4xx/5xx MUST 继续走原有错误/重试面。
+
+#### Scenario: 未开启同步
+
+- **WHEN** 租户文档没有开启 `board.sync.enabled`，用户打开「同步」
+- **THEN** 页面显示「同步未启用」、`board.sync.enabled` 与「任务/频道/自动化不受影响」
+- **AND** 页面没有「重试」按钮，也没有把请求失败描述成任务不存在
+
+#### Scenario: 开启后同一路由可用
+
+- **WHEN** 管理员把 `board.sync.enabled` 设为 true 后重新打开
+- **THEN** `/v1/board/sync/status` 返回 200，页面进入正常的入口/空态
+
+### Requirement: 自动化具备基本管理动作
+
+持有 `board.manage` 的调用者 MUST 能从自动化面板创建监视器与定时任务，并继续使用既有
+启停/取消动作。监视器 MUST 只使用部署内置的 `post` 动作与固定文本，MUST NOT 接受运行时
+URL；定时任务 MUST 支持至少每小时/每天/每周的固定频率。空态 MUST 提供创建入口；无频道时
+MUST 说明先创建频道。
+
+#### Scenario: 空自动化可创建定时任务
+
+- **WHEN** 租户没有任何 watcher/schedule，管理员打开自动化
+- **THEN** 空态提供「新建定时任务」「新建监视器」
+- **AND** 创建成功后列表出现对应行，启停与取消仍可用
+
+#### Scenario: 无频道时不假装可创建
+
+- **WHEN** 租户还没有任何频道
+- **THEN** 创建表单说明需要先创建频道，提交按钮不可用
+
+### Requirement: Channel 的列表、切换与管理
+
+客户端 MUST 在任务面头部显示当前频道，并允许从频道列表切换；`全部频道` MUST 表示不按
+频道过滤。持有 `board.manage` 的调用者 MUST 能列出频道、修改显示名、归档/恢复、增删
+所有者。频道路径 MUST 保持不可变；「改名」只改显示别名。归档 MUST 只影响管理面的活跃
+列表，MUST NOT 删除消息或改变 board 内容路由。所有者 MUST 复用
+`resource_type=board_channel` 的既有关系，且 MUST NOT 允许移除最后一位所有者。频道管理
+列表 MUST 覆盖加载、空、错误、权限不足、成功五态。
+
+#### Scenario: 切换频道
+
+- **WHEN** 用户在头部选择 `work/production`，或从「管理频道」列表点「切换」
+- **THEN** 队列按该频道过滤，头部显示该频道，新建任务默认选中它
+- **AND** 浮层关闭后地址栏 search 仍为 `channel=work%2Fproduction`（关闭产生
+  popstate 也不得把它弹回旧值），刷新后仍停在该频道
+
+#### Scenario: 首屏使用别名并隐藏归档频道
+
+- **WHEN** 租户已有显示名/归档元数据，用户首次打开 `/board`
+- **THEN** 头部与筛选器直接显示别名，无需先打开「管理频道」
+- **AND** 已归档频道不出现在头部切换器、队列筛选、新建任务、监视器与定时任务的
+  频道选择器中；管理员在管理面仍可看到它们
+- **AND** 从空队列打开新建任务时，默认使用活跃频道；活跃频道不可选（如已归档）或为
+  「全部频道」时回落到第一个可选频道。上次打开遗留的频道值不得优先于活跃频道，提交
+  必须落到该可选频道，不得落到已归档的残留路径
+- **AND** 按路径直接访问已归档频道时，筛选器仍显示它且消息与任务可读
+
+#### Scenario: 管理显示名
+
+- **WHEN** 管理员把 `work` 的显示名改为「工作台」
+- **THEN** 列表与头部显示「工作台」，频道路径仍是 `work`
+
+#### Scenario: 归档与恢复
+
+- **WHEN** 管理员归档 `ops`
+- **THEN** 管理列表标记已归档，所有新建选择器（头部、筛选、任务、自动化）不再提供它；
+  消息与任务仍可读
+- **AND** 恢复后它重新出现在活跃列表
+
+#### Scenario: 所有者管理
+
+- **WHEN** 管理员为频道添加一个同租户且当前不是所有者的账号
+- **THEN** 该账号获得 `board_channel` 的 owner 关系，所有者数量增加
+- **AND** 移除该账号后数量回落；移除最后一位所有者返回 400 `last_owner`，不改变关系
+
+#### Scenario: 改名失败在表单内可见
+
+- **WHEN** 管理员提交显示名但服务端拒绝
+- **THEN** 改名 sheet 保持打开并显示错误文案，不留下无反馈的卡住状态
+
+#### Scenario: 无 board.manage
+
+- **WHEN** 只有 `board.read` 的调用者打开任务面
+- **THEN** 可以切换频道但不能打开管理动作；直接访问管理面显示权限不足，不发请求
+
+### Requirement: 任务看板默认开启（新装与升级）
+
+任务看板 MUST 默认开启：全新安装与升级后的部署 MUST 在无需任何配置步骤的情况下挂载并
+提供 `/v1/board/*`。部署级只有显式 `[modules.board] enabled = false` 才关闭；未声明
+`[modules]`/`[modules.board]` 的既有文档 MUST 直接获得新默认，MUST NOT 要求迁移或补配置
+（alpha 零兼容）。`keel start` 的内置产品图 MUST 同样包含 board；superagent 仍为显式开启
+（它需要 source、bot 等运营事实）。
+
+租户级 MUST 以同一原则解析：tenant 文档未声明 `board.enabled`（含空文档与空 `[board]`）
+时看板开启，只有显式 `"board":{"enabled":false}` 才关闭；`board.sync.enabled` 仍为显式
+开启且要求看板开启。显式关闭 MUST 保留既有 404 `board_disabled` / `sync_disabled` 语义。
+
+#### Scenario: 全新启动无需配置
+
+- **WHEN** 全新安装以 `keel start` 启动，且没有声明 `[modules.board]`
+- **THEN** `/v1/board/channels` 与看板写路由可用，`GET /v1/capabilities` 的 `board` 为 true
+- **AND** 客户端显示「任务」入口，不需要任何启停操作
+
+#### Scenario: 升级文档沿用默认
+
+- **WHEN** 既有项目的 `keel.toml` 只有 `[modules.superagent]`（或没有 `[modules]` 表）
+- **THEN** 部署加载成功，board 与 superagent 都被装配，且不写入任何迁移或兼容垫片
+
+#### Scenario: 显式关闭仍生效
+
+- **WHEN** 部署声明 `[modules.board] enabled = false`，或 tenant 文档声明
+  `"board":{"enabled":false}`
+- **THEN** `/v1/board/*` 返回 404 `board_disabled`，`GET /v1/capabilities` 的 `board` 为 false
+- **AND** 客户端隐藏「任务」入口；直接访问该路由时显示未启用/权限面，而不是空白页
+
+#### Scenario: 管理面写入不吞掉显式 false
+
+- **WHEN** 管理员通过 `PUT /v1/tenants/{id}/config` 写入
+  `{"board":{"enabled":false}}`（或同时带 `"sync":{"enabled":true}`）
+- **THEN** 存储的规范文档 MUST 保留 `"enabled":false`
+- **AND** board 读取端 MUST 解析为关闭，sync MUST 保持关闭；absent 的 board 段仍按默认开启
+
+### Requirement: 空看板必须有可用的创建入口
+
+看板没有任何数据时 MUST 显示正常空态，MUST NOT 隐藏入口或显示空白页。零频道时，拥有
+`board.write` 或 `board.manage` 的调用者 MUST 能创建第一个频道并随即创建任务（创建者成为
+频道 owner，沿用既有 `POST /v1/board/channels` 与权限规则）；只有查看权限的调用者 MUST
+看到只读说明与申请路径，MUST NOT 看到创建按钮。权限门仍以 `board.read`/`board.write`/
+`board.manage` 与频道关系为准；默认开启 MUST NOT 放宽任何读写授权。
+
+#### Scenario: 新租户的写者从零创建任务
+
+- **WHEN** 看板开启、租户还没有任何频道，调用者持有 `board.write`
+- **THEN** 队列空态提供「创建频道」
+- **AND** 创建频道后直接打开新建任务面，在该频道创建任务成功并进入任务页
+
+#### Scenario: 只读者不出现创建入口
+
+- **WHEN** 同一空看板由只有 `board.read` 的调用者打开
+- **THEN** 空态显示「你还没有可访问的频道」与申请说明，没有「创建频道」
+- **AND** 页面不是空白，也没有编辑动作
+
+#### Scenario: 无权限仍是权限面
+
+- **WHEN** 调用者没有 `board.read`（或只有旧 `task.read`）
+- **THEN** 页面显示权限不足或迁移面，入口按权限键隐藏，MUST NOT 显示空队列或空白
+
+### Requirement: 任务面文案必须由 locale 驱动
+
+任务面的所有可见文案 MUST 来自 `web/locales/{en,zh-CN}.json` 的 `board.*`
+命名空间：状态、筛选、租约/期限、空态、错误、确认、频道、新建任务、监视器、
+定时任务、权限提示与动作反馈。`web/src/data/board.ts` 与 board 屏幕 MUST NOT
+把中文字面量直接作为渲染文案；注释、用户/服务器数据（任务标题、人名、频道名、
+服务端错误原文）不属于界面文案。
+
+两种 locale 的 `board.*` 键集合 MUST 一致。缺失键 MUST 由运行时显示为
+`<locale>.<key>`（nsh 的缺键行为），MUST NOT 回退到写死中文；测试 MUST 断言
+缺键可见。切换 locale 后已挂载的 board MUST 原地更新，MUST NOT 需要重载。
+
+#### Scenario: 英文 locale 的主路径没有中文
+
+- **WHEN** 设备 locale 为 `en`，用户打开任务面队列、任务页、新建任务、同步或自动化
+- **THEN** 渲染文本中的界面文案为英文
+- **AND** 除 fixture/用户数据外没有中文字符
+- **AND** 队列、状态、空态、错误、确认、频道与筛选文案都来自 `board.*`
+
+#### Scenario: 中文 locale 保持既有文案
+
+- **WHEN** 设备 locale 为 `zh-CN`，用户打开同一组页面
+- **THEN** 界面显示既有的中文文案（任务队列、新建任务、全部频道、打开、已认领、
+  前置依赖等）
+- **AND** 不显示英文占位文案
+
+#### Scenario: 缺键可见而不是中文兜底
+
+- **WHEN** 代码读取一个两种 locale 都不存在的 `board.*` 键
+- **THEN** 运行时返回 `<locale>.<key>`（例如 `en.board.missing.key`）
+- **AND** 返回值不是空串，也不是任何写死的中文
+
+### Requirement: 任务面控件按角色使用 kit 尺寸令牌
+
+任务面控件 MUST 按角色映射到组件库尺寸令牌，MUST NOT 为单个页面新增一次性高度
+数字：标准动作、表单字段、对话框与空态动作使用 `field`（34px）；视图与状态 tab
+使用 38px 的 `rowHeight.line` tab 线；dense 行内/图标动作使用 `default`（28px）；
+手机 MUST 经 `touchStyle()`/`touchHeightProp()` 清过 44px 触控下限。本要求只收敛
+尺寸与令牌，不改变 #197 负责的视觉结构（状态 tab IA、403 页头、Sheet 尺寸、状态色、
+同步开关、错误文案、行高/纸面宽度）。
+
+#### Scenario: 1440 的角色高度
+
+- **WHEN** 1440 视口打开任务面
+- **THEN** 标准按钮与字段高度为 34px
+- **AND** 视图/状态 tab 高度为 38px
+- **AND** dense 图标动作为 28px
+
+#### Scenario: 390 的触控下限
+
+- **WHEN** 390 视口打开任务面、新建任务或筛选
+- **THEN** 同一组按钮、tab、字段与 sheet 动作的实测高度 ≥44px
+
+#### Scenario: 尺寸不改变行为
+
+- **WHEN** 仅应用尺寸/令牌收敛
+- **THEN** 频道切换、断线重连、新建任务、筛选、监视器/定时任务与五态行为不变
+- **AND** 既有 test ID 与路由深链不变
