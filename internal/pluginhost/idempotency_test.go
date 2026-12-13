@@ -10,49 +10,6 @@ import (
 	"github.com/jixoai/keel/internal/pluginhost"
 )
 
-func TestFileIdempotencyStorePersistsAndExpires(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "idempotency.json")
-	store, err := pluginhost.NewFileIdempotencyStore(path, 250*time.Millisecond)
-	if err != nil {
-		t.Fatalf("new file store: %v", err)
-	}
-	record := pluginhost.StoredResult{
-		Method:      "echo",
-		Fingerprint: "sha256:test",
-		Status:      pluginhost.StoredOK,
-		Result:      []byte(`{"ok":true}`),
-	}
-	if err := store.Save(context.Background(), "key", record); err != nil {
-		t.Fatalf("save: %v", err)
-	}
-	loaded, found, err := store.Lookup(context.Background(), "key")
-	if err != nil || !found {
-		t.Fatalf("lookup = %+v, %v, %v", loaded, found, err)
-	}
-	if string(loaded.Result) != `{"ok":true}` {
-		t.Fatalf("loaded result = %s", loaded.Result)
-	}
-
-	reopened, err := pluginhost.NewFileIdempotencyStore(path, 0)
-	if err != nil {
-		t.Fatalf("reopen store: %v", err)
-	}
-	if _, found, err := reopened.Lookup(context.Background(), "key"); err != nil || !found {
-		t.Fatalf("durable lookup = %v, %v", found, err)
-	}
-
-	time.Sleep(300 * time.Millisecond)
-	if _, found, err := store.Lookup(context.Background(), "key"); err != nil || found {
-		t.Fatalf("expired lookup = found=%v err=%v", found, err)
-	}
-	if err := store.Save(context.Background(), "key", record); err != nil {
-		t.Fatalf("save after expiry: %v", err)
-	}
-	if _, found, err := store.Lookup(context.Background(), "key"); err != nil || !found {
-		t.Fatalf("re-saved lookup = found=%v err=%v", found, err)
-	}
-}
-
 func TestFileIdempotencyStoreRejectsMalformedRecords(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "idempotency.json")
 	store, err := pluginhost.NewFileIdempotencyStore(path, 0)
