@@ -1,0 +1,133 @@
+{
+  "issue": "jixoai/keel#241 P3",
+  "base": "http://127.0.0.1:13692",
+  "session": "20a8382e-cbdf-4682-838a-1605fd08cff2",
+  "startedAt": "2026-12-13T09:18:04.242Z",
+  "transport": "real keel serve (SQLite, local-only, agent=fake)",
+  "steps": [
+    {
+      "label": "the session list shows the real session title",
+      "kind": "assert",
+      "ok": true,
+      "detail": "打开会话 用一张卡片给我看看本周部署情况"
+    },
+    {
+      "label": "session list (real API)",
+      "kind": "screenshot",
+      "file": "01-session-list.png"
+    },
+    {
+      "label": "the bound renderer draws the Stat with the tool's props",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "statText": "Open Intelligent\nStat\n本周部署\n128\n+12%\n对比上周",
+        "statCount": 1
+      }
+    },
+    {
+      "label": "the tool row names the model-facing tool",
+      "kind": "assert",
+      "ok": true,
+      "detail": "open_intelligent_render"
+    },
+    {
+      "label": "Stat rendered inside the tool row",
+      "kind": "screenshot",
+      "file": "02-stat-rendered.png"
+    },
+    {
+      "label": "unknown component shows a readable placeholder naming the component",
+      "kind": "assert",
+      "ok": true,
+      "detail": "Open Intelligent · Nope\nunknown_component：Open Intelligent component \"Nope\" is not supported; this slice supports Stat"
+    },
+    {
+      "label": "unknown component placeholder",
+      "kind": "screenshot",
+      "file": "03-unknown-component.png"
+    },
+    {
+      "label": "invalid props show a readable placeholder",
+      "kind": "assert",
+      "ok": true,
+      "detail": "Open Intelligent · Stat\n组件参数无效：Stat props.value 必须是非空字符串。"
+    },
+    {
+      "label": "invalid props placeholder",
+      "kind": "screenshot",
+      "file": "04-invalid-props.png"
+    },
+    {
+      "label": "exactly one Stat card rendered for three tool calls",
+      "kind": "assert",
+      "ok": true,
+      "detail": 1
+    },
+    {
+      "label": "two placeholders for the two failing tool results",
+      "kind": "assert",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "label": "renderer rows open by default (parameters and result visible)",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "expanded": true
+      }
+    }
+  ],
+  "console": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "checks": [
+    {
+      "label": "the session list shows the real session title",
+      "ok": true,
+      "detail": "打开会话 用一张卡片给我看看本周部署情况"
+    },
+    {
+      "label": "the bound renderer draws the Stat with the tool's props",
+      "ok": true,
+      "detail": {
+        "statText": "Open Intelligent\nStat\n本周部署\n128\n+12%\n对比上周",
+        "statCount": 1
+      }
+    },
+    {
+      "label": "the tool row names the model-facing tool",
+      "ok": true,
+      "detail": "open_intelligent_render"
+    },
+    {
+      "label": "unknown component shows a readable placeholder naming the component",
+      "ok": true,
+      "detail": "Open Intelligent · Nope\nunknown_component：Open Intelligent component \"Nope\" is not supported; this slice supports Stat"
+    },
+    {
+      "label": "invalid props show a readable placeholder",
+      "ok": true,
+      "detail": "Open Intelligent · Stat\n组件参数无效：Stat props.value 必须是非空字符串。"
+    },
+    {
+      "label": "exactly one Stat card rendered for three tool calls",
+      "ok": true,
+      "detail": 1
+    },
+    {
+      "label": "two placeholders for the two failing tool results",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "label": "renderer rows open by default (parameters and result visible)",
+      "ok": true,
+      "detail": {
+        "expanded": true
+      }
+    }
+  ],
+  "pass": true
+}

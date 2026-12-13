@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>keel#241 P3 — Open Intelligent in Chat</title>
+<style>
+body{margin:0;background:#101210;color:#e6e6e6;font:14px/1.55 -apple-system,"PingFang SC",sans-serif}
+main{max-width:1180px;margin:0 auto;padding:32px 24px 64px}
+h1{font-size:22px;margin:0 0 6px}p.lead{color:#9aa39a;margin:0 0 20px}
+h2{font-size:15px;margin:28px 0 10px;color:#9fe0b2}
+ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+li{background:#182018;border:1px solid #243024;border-radius:10px;padding:10px 12px}
+li.ok{border-color:#2b4a34}li.bad{border-color:#5a2a2a;background:#241818}
+li code{display:block;color:#9aa39a;font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;margin-top:4px}
+figure{margin:18px 0;background:#161b16;border:1px solid #243024;border-radius:12px;overflow:hidden}
+figure img{display:block;width:100%}figcaption{padding:10px 12px;color:#9aa39a;font-size:12px}
+</style><main>
+<h1>keel#241 P3 — Open Intelligent UI 在 Chat 里真实渲染</h1>
+<p class="lead">真实 <code>keel serve</code>（SQLite / local-only / agent=fake）+ 真实浏览器；工具调用经真实 kernel 写入真实会话日志（transport 真实，工具调用为合成，见下）。</p>
+<h2>检查项（8/8）</h2><ul><li class="ok"><b>PASS</b> the session list shows the real session title<code>打开会话 用一张卡片给我看看本周部署情况</code></li>
+<li class="ok"><b>PASS</b> the bound renderer draws the Stat with the tool's props<code>{"statText":"Open Intelligent\nStat\n本周部署\n128\n+12%\n对比上周","statCount":1}</code></li>
+<li class="ok"><b>PASS</b> the tool row names the model-facing tool<code>open_intelligent_render</code></li>
+<li class="ok"><b>PASS</b> unknown component shows a readable placeholder naming the component<code>Open Intelligent · Nope
+unknown_component：Open Intelligent component "Nope" is not supported; this slice supports Stat</code></li>
+<li class="ok"><b>PASS</b> invalid props show a readable placeholder<code>Open Intelligent · Stat
+组件参数无效：Stat props.value 必须是非空字符串。</code></li>
+<li class="ok"><b>PASS</b> exactly one Stat card rendered for three tool calls<code>1</code></li>
+<li class="ok"><b>PASS</b> two placeholders for the two failing tool results<code>2</code></li>
+<li class="ok"><b>PASS</b> renderer rows open by default (parameters and result visible)<code>{"expanded":true}</code></li></ul>
+<h2>证据截图</h2><figure><img src="01-session-list.png" alt=""><figcaption>session list (real API)</figcaption></figure>
+<figure><img src="02-stat-rendered.png" alt=""><figcaption>Stat rendered inside the tool row</figcaption></figure>
+<figure><img src="03-unknown-component.png" alt=""><figcaption>unknown component placeholder</figcaption></figure>
+<figure><img src="04-invalid-props.png" alt=""><figcaption>invalid props placeholder</figcaption></figure>
+<h2>事实</h2><ul>
+<li>transport：real keel serve (SQLite, local-only, agent=fake)</li>
+<li>session：<code>20a8382e-cbdf-4682-838a-1605fd08cff2</code></li>
+<li>console / page errors / failed requests：<code>{"console":[],"pageErrors":[],"failedRequests":[]}</code></li>
+<li>agent=fake 不能调用任意工具；工具调用由测试助手经真实 kernel 提交，HTTP/SSE/渲染器全真实。</li>
+</ul></main></html>

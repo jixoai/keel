@@ -492,6 +492,15 @@ export function PluginToolRendererSlot(props: { call: { toolCallId: string; name
   );
 }
 
+/** Whether a ready tool-renderer claims this tool on the current target. The
+ * conversation uses it to open renderer rows by default: a UI contribution
+ * that stays behind a second click is the same as no contribution for the
+ * person reading the answer. */
+export function hasPluginToolRenderer(toolName: string): boolean {
+  if (!chatViewPluginsVisible()) return false;
+  return globalRegistry.toolRenderer(toolName, currentPluginTarget()) !== undefined;
+}
+
 /** A tool renderer resolved by name, for a host that supplies its own props
  * and its own degradation (the conversation's external-run card). Unlike
  * `PluginToolRendererSlot` this never draws a plugin failure into the

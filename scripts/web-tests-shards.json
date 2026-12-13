@@ -66,6 +66,7 @@
       "src/embed/collaboration.test.ts",
       "src/open-intelligent/components.test.ts",
       "src/plugins/bridge.test.ts",
+      "src/plugins/open-intelligent-render.test.tsx",
       "src/plugins/slots.tui.test.tsx",
       "src/screens/board/board.i18n.test.tsx",
       "src/screens/books/books.tui.test.tsx",

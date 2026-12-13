@@ -1,0 +1,14 @@
+id: keel.open-intelligent
+version: 1.0.0
+kind: in-process
+description: "Open Intelligent UI: one model-facing tool that returns a component name plus JSON props, rendered inside the chat tool row by the built-in client renderer. The catalog route stays client-builtin."
+engines:
+  keel: ">=0.1.0 <1.0.0"
+provides:
+  tools:
+    - open_intelligent_render
+permissions:
+  tools:
+    - open_intelligent_render
+source:
+  type: builtin

@@ -7,12 +7,16 @@ two trees.
 | Field | Value |
 |---|---|
 | Repository | https://github.com/jixoai/open-intelligent-nsh (public) |
-| Pinned commit | `0ab5d27` (`docs: refresh the flip screenshot and test count`) |
+| Pinned commit | `4b3d5d5` (`feat(stat): add JSON-safe Stat face for Keel chat rendering`) |
 | Vendored source | upstream `src/ui/` (17 files), `LICENSE`, `NOTICE` |
-| Vendored on | 2026-12-04 |
+| Vendored on | 2026-12-13 |
 | Upstream license | MIT (see `LICENSE`; component inventory from Open Intelligent UI, MIT; Lucide path data, ISC) |
 | Library version | `0.1.0` (`nsh.json` at the pinned commit) |
 | Inventory | 55 UI SDK entries addressed; 55 ported; 0 blocked |
+
+`ui/data.tsx` carries upstream's `parseStatJson` / `StatFromJson` (issue #241
+P3). Keel's chat tool renderer uses that JSON-safe face; it is upstream source,
+not a local component fork.
 
 ## What is not vendored
 

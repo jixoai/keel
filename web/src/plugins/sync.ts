@@ -72,6 +72,15 @@ function enabledPlugins(view: PluginsView | null | undefined): ExtensionPluginVi
   });
 }
 
+/** A plugin whose server row declares no UI surface at all is a runtime plugin:
+ * it has no slots and no contributions, so syncing it would only unregister a
+ * same-id client-builtin plugin's contributions (issue #241 P3: the Open
+ * Intelligent route and its tool renderer). Such a row is skipped for UI
+ * registration but still records its tools for the bridge allowlist. */
+function hasUISurface(plugin: ExtensionPluginView): boolean {
+  return pluginSlots(plugin).length > 0 || pluginContributions(plugin).length > 0;
+}
+
 /** Apply one inventory document. Returns what changed. */
 export function syncPluginInventory(registry: SlotRegistry, view: PluginsView | null | undefined): SyncResult {
   const result: SyncResult = { registered: [], unregistered: [], failed: [] };
@@ -102,13 +111,17 @@ export function syncPluginInventory(registry: SlotRegistry, view: PluginsView | 
   }
 
   // 3. Contributions, one plugin at a time. An unchanged declaration is not
-  // re-registered (so its chunks are not reloaded on every refresh).
+  // re-registered (so its chunks are not reloaded on every refresh). A plugin
+  // whose server row declares no UI surface is recorded for its tools only:
+  // syncing it would withdraw a same-id client-builtin plugin's own
+  // contributions (issue #241 P3).
   for (const plugin of plugins) {
     const id = plugin.id ?? "";
     const slots = pluginSlots(plugin);
     const contributes = pluginContributions(plugin);
     tools.set(id, plugin.tools ?? plugin.provides?.tools ?? []);
     registry.setPluginTools(id, tools.get(id) ?? []);
+    if (!hasUISurface(plugin)) continue;
     const signature = stableSignature(slots, contributes);
     if (applied.get(id) === signature) continue;
     const outcome = registry.registerPlugin({ pluginId: id, contributes });
