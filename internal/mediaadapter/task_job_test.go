@@ -608,10 +608,13 @@ func TestTaskJobImageConcurrentReplaySubmitsOnce(t *testing.T) {
 		APIKey:       "task-key",
 		Model:        "muse-image-ext",
 		PollInterval: time.Millisecond,
-		JobTimeout:   5 * time.Second,
+		// Six concurrent waiters re-read the journal; on Windows CI each
+		// fsync and poll can take much longer than on Linux. The budget only
+		// has to outlive the journal wait + poll, not model production.
+		JobTimeout: 30 * time.Second,
 		Journal: &LayerFSVideoJobJournal{
 			Dir:         t.TempDir(),
-			ReservePoll: time.Millisecond,
+			ReservePoll: 5 * time.Millisecond,
 		},
 	})
 	if err != nil {
@@ -670,7 +673,7 @@ func TestTaskJobImageConcurrentReplaySlowSubmitResumes(t *testing.T) {
 		APIKey:       "task-key",
 		Model:        "muse-image-ext",
 		PollInterval: time.Millisecond,
-		JobTimeout:   5 * time.Second,
+		JobTimeout:   30 * time.Second,
 		Journal:      journal,
 	})
 	if err != nil {
@@ -733,7 +736,7 @@ func TestTaskJobImageConcurrentReplayUsesProductionDefaultWait(t *testing.T) {
 		APIKey:       "task-key",
 		Model:        "muse-image-ext",
 		PollInterval: time.Millisecond,
-		JobTimeout:   10 * time.Second,
+		JobTimeout:   30 * time.Second,
 		Journal:      journal,
 	})
 	if err != nil {
@@ -881,7 +884,7 @@ func TestTaskJobImageReplayWaitsWhenReservationPrecedesSubmit(t *testing.T) {
 		APIKey:       "task-key",
 		Model:        "muse-image-ext",
 		PollInterval: time.Millisecond,
-		JobTimeout:   5 * time.Second,
+		JobTimeout:   30 * time.Second,
 		Journal:      journal,
 	})
 	if err != nil {

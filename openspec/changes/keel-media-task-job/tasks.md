@@ -50,7 +50,9 @@
   5.5s 慢 submit 回归（Windows 行为等价）；fake clock 断言默认跟随 context
   deadline 而非旧 5s；无 lease 的短预算只 unknown、不提交；winner 在
   Reserve 与 BeginSubmit 之间被 gate（task-job 与 legacy video 双 wire）
-  仍 resume，证明 reservation 期即发布 lease
+  仍 resume，证明 reservation 期即发布 lease；Windows CI 下 6 并发 waiter
+  以 1ms 轮询会拖慢 winner fsync，并发测试改用 30s 预算与 5ms journal
+  轮询（仍远低于生产 15min/25ms），验证的是握手而非 Windows I/O 吞吐
 - [x] 4.9 `PutStream` 直连与 adapter 空结果回归：零字节产物与 `Put` 一样拒绝
 
 ## 5. 真实 E2E

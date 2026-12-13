@@ -300,8 +300,13 @@ func (j *LayerFSVideoJobJournal) Reserve(ctx context.Context, key, fingerprint s
 		}
 		if leaseSeen && !leaseActive {
 			// The winner left its submit without journaling a task id (submit
-			// failure or lease expiry). Fail closed now instead of waiting out
-			// the full budget; a replay still must not POST again.
+			// failure or lease expiry). Re-read once: the winner may have
+			// written the id between our read and the lease clearing (Put
+			// precedes the lease removal). Only then fail closed; a replay
+			// still must not POST again.
+			if latest, readErr := readJournalRecord(path); readErr == nil && strings.TrimSpace(latest.JobID) != "" {
+				return latest, false, nil
+			}
 			if ctxErr := ctx.Err(); ctxErr != nil {
 				return VideoJobRecord{}, false, ctxErr
 			}

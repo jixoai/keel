@@ -60,7 +60,12 @@ The second review result was **需修，0 P0 / 1 P1 / 1 P2**:
   submit under the production default, a fake-clock assertion that the default
   follows a 10s context deadline instead of the old 5s, a no-lease 20ms
   budget that fails closed without a second submit, and a winner gated between
-  Reserve and BeginSubmit on both the task-job and legacy video wires.
+  Reserve and BeginSubmit on both the task-job and legacy video wires. Windows
+  CI also showed a second failure mode at a 5s test `JobTimeout`: six callers
+  polling the journal every 1ms starved the winner's fsyncs. The concurrency
+  tests now use a 30s budget and a 5ms journal poll (still far below the
+  production 15-minute/25ms), so they exercise the handshake rather than
+  Windows I/O throughput.
 - **P2 empty artifacts**: `PutStream` now rejects a zero-byte body before
   spooling (and keeps a post-spool `size == 0` guard), matching `Put`'s
   `artifact bytes are empty` semantics. Both the direct store path and the

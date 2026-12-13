@@ -966,7 +966,7 @@ func TestOpenAIVideoJobConcurrentReplayWaitsOutReservationWindow(t *testing.T) {
 	provider, err := NewOpenAIVideoProvider(OpenAIVideoConfig{
 		BaseURL: server.URL, APIKey: "video-key", Model: "vid-model",
 		PollInterval: time.Millisecond,
-		JobTimeout:   5 * time.Second,
+		JobTimeout:   30 * time.Second,
 		Journal:      journal,
 	})
 	if err != nil {
