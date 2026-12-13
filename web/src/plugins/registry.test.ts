@@ -339,6 +339,37 @@ test("inventory sync: enabled plugins load, disabled/uninstalled ones unload", a
   expect(slots.contributions().length).toBe(0);
 });
 
+// Issue #241 P3: the server inventory carries a runtime row for
+// keel.open-intelligent (tools only, no slots, no contributes). Before this
+// rule, syncing that row re-registered the plugin with zero contributions and
+// withdrew the client-builtin catalog route and tool renderer. The row must be
+// read for its tools and leave the builtin's contributions alone.
+test("inventory sync: a runtime-only row does not withdraw a client-builtin plugin", async () => {
+  resetPluginSync();
+  const slots = registry();
+  const { registerOpenIntelligentPlugin } = await import("./open-intelligent");
+  registerOpenIntelligentPlugin(slots);
+  await wait(30);
+  const before = slots.contributions().map((entry) => entry.declaration.id);
+  expect(before).toContain("keel.open-intelligent.catalog-route");
+  expect(before).toContain("keel.open-intelligent.chat-renderer");
+
+  const view: PluginsView = {
+    generation: 1,
+    plugins: [
+      {
+        id: "keel.open-intelligent",
+        state: "enabled",
+        tools: ["open_intelligent_render"],
+        provides: { tools: ["open_intelligent_render"] },
+      },
+    ],
+  };
+  const applied = syncPluginInventory(slots, view);
+  expect(applied.registered).not.toContain("keel.open-intelligent");
+  expect(slots.contributions().map((entry) => entry.declaration.id)).toEqual(before);
+});
+
 test("inventory sync: provides.slots is read, so a third-party slot provider works", () => {
   resetPluginSync();
   const slots = registry();

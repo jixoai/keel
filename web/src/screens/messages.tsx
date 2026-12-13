@@ -68,7 +68,7 @@ import {
 import { KeelMark } from "../ui/keel-brand";
 import { McpAppSlot } from "../surfaces/mcp-app";
 import { currentPluginTarget } from "../plugins/forms";
-import { PluginMessagePartSlot, PluginToolRendererEntry, PluginToolRendererSlot } from "../plugins/slots";
+import { PluginMessagePartSlot, PluginToolRendererEntry, PluginToolRendererSlot, hasPluginToolRenderer } from "../plugins/slots";
 import { AttachmentRow, uniqueAttachments } from "./attachment-row";
 import { MessageResponse } from "./message-markdown";
 import { oarAccess } from "../data/oar";
@@ -397,7 +397,10 @@ function argumentBody(value: unknown): string {
 /** One call inside a group: the kit's Collapsible row, its detail below. */
 function ToolRow(props: { call: ToolCallView; waiting?: boolean }) {
   const key = `tool-${props.call.toolCallId}`;
-  const open = () => isOpen(expandedToolsDetails(), key, false);
+  // A tool with a ready plugin renderer opens by default, so the AI's UI is
+  // visible without a second click. A manual collapse is recorded in the map
+  // and wins over the fallback.
+  const open = () => isOpen(expandedToolsDetails(), key, hasPluginToolRenderer(props.call.name));
   const tone = toolTone(props.call);
   /** A call with no result while the conversation is parked on an open
    * question: the question is the activity, so no motion (C2). */
@@ -541,7 +544,10 @@ function ToolFamilyGroup(props: {
   waiting?: boolean;
 }) {
   const key = `${props.groupId}-${props.family}`;
-  const open = () => isOpen(expandedFamilies(), key, false);
+  // A family holding a tool a plugin renderer draws opens too: the UI is the
+  // answer, and a collapsed family would hide it behind two clicks.
+  const open = () =>
+    isOpen(expandedFamilies(), key, props.calls.some((call) => hasPluginToolRenderer(call.name)));
   const failed = () => props.calls.filter((call) => toolTone(call) === "failed").length;
   return (
     <Collapsible

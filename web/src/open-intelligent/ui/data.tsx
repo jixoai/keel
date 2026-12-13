@@ -6,7 +6,7 @@ import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Canvas, Clipboard, Scroll, Text, View } from "nsh";
 import type { CanvasRenderingContext2D, Path2D } from "nsh";
 import { DataTable as NativeDataTable } from "nsh/base";
-import { Icon, type IconName } from "./icons";
+import { Icon, iconNames, type IconName } from "./icons";
 import { Badge, IconButton } from "./primitives";
 import { alpha, color, font, radius, space, typeScale, weight } from "./tokens";
 import { glassCard, glassField, glassStateFill } from "./styles";
@@ -243,6 +243,101 @@ export function Stat(props: {
         ) : null}
       </View>
     </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Stat JSON projection
+//
+// The chat tool surface hands components plain JSON, not TSX. `Stat` already
+// has a JSON-shaped prop face; this parser is the trust boundary: it accepts
+// only the documented fields, validates the icon name and enum values, and
+// returns a typed reason instead of letting a bad payload reach the renderer.
+// `StatFromJson` is the thin wrapper a host can mount with the raw tool props.
+
+export type StatJsonProps = {
+  label: string;
+  value: string;
+  detail?: string;
+  delta?: string;
+  trend?: "up" | "down" | "flat";
+  icon?: IconName;
+};
+
+export type StatJsonParse =
+  | { ok: true; props: StatJsonProps }
+  | { ok: false; reason: string };
+
+const isJsonObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const optionalJsonText = (value: unknown): string | undefined | null => {
+  if (value === undefined) return undefined;
+  return typeof value === "string" ? value : null;
+};
+
+/** Validate the JSON face of `Stat`. Unknown extra keys are ignored; every
+ * recognized field must have the documented JSON type. */
+export function parseStatJson(input: unknown): StatJsonParse {
+  if (!isJsonObject(input)) {
+    return { ok: false, reason: "Stat props 必须是 JSON 对象。" };
+  }
+  if (typeof input.label !== "string" || input.label.trim() === "") {
+    return { ok: false, reason: "Stat props.label 必须是非空字符串。" };
+  }
+  if (typeof input.value !== "string" || input.value === "") {
+    return { ok: false, reason: "Stat props.value 必须是非空字符串。" };
+  }
+  const detail = optionalJsonText(input.detail);
+  if (detail === null) {
+    return { ok: false, reason: "Stat props.detail 必须是字符串。" };
+  }
+  const delta = optionalJsonText(input.delta);
+  if (delta === null) {
+    return { ok: false, reason: "Stat props.delta 必须是字符串。" };
+  }
+  let trend: StatJsonProps["trend"];
+  if (input.trend !== undefined) {
+    if (input.trend !== "up" && input.trend !== "down" && input.trend !== "flat") {
+      return { ok: false, reason: "Stat props.trend 必须是 up、down 或 flat。" };
+    }
+    trend = input.trend;
+  }
+  let icon: IconName | undefined;
+  if (input.icon !== undefined) {
+    if (typeof input.icon !== "string" || !(iconNames as string[]).includes(input.icon)) {
+      return { ok: false, reason: `Stat props.icon 不是已知图标：${String(input.icon)}。` };
+    }
+    icon = input.icon as IconName;
+  }
+  const props: StatJsonProps = { label: input.label, value: input.value };
+  if (detail !== undefined) props.detail = detail;
+  if (delta !== undefined) props.delta = delta;
+  if (trend !== undefined) props.trend = trend;
+  if (icon !== undefined) props.icon = icon;
+  return { ok: true, props };
+}
+
+/** Render `Stat` from an untrusted JSON value. A host can pass its own
+ * fallback; the default is a readable inline reason, never a blank or throw. */
+export function StatFromJson(props: {
+  json: unknown;
+  fallback?: (reason: string) => JSX.Element;
+}) {
+  const parsed = () => parseStatJson(props.json);
+  return (
+    <If when={parsed()}>
+      {(result) => {
+        const current = result();
+        if (current.ok) return <Stat {...current.props} />;
+        if (props.fallback) return props.fallback(current.reason);
+        return (
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+            {current.reason}
+          </Text>
+        );
+      }}
+    </If>
   );
 }
 

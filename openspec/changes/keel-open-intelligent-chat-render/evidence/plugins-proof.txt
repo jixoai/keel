@@ -1,0 +1,19 @@
+tools: ['example_audit_tail', 'example_status', 'open_intelligent_render']
+{
+  "id": "keel.open-intelligent",
+  "state": "enabled",
+  "bundled": true,
+  "provides": {
+    "tools": [
+      "open_intelligent_render"
+    ]
+  },
+  "permissions": {
+    "tools": [
+      "open_intelligent_render"
+    ]
+  },
+  "tools": [
+    "open_intelligent_render"
+  ]
+}

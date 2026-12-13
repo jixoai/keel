@@ -3215,6 +3215,9 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 				BotID:            opts.ExampleBotID,
 			})
 		},
+		harnessext.OpenIntelligentPluginID: func() *harnessext.Plugin {
+			return harnessext.NewOpenIntelligentPlugin()
+		},
 		testkit.PluginID: func() *harnessext.Plugin { return harnessext.NewTestkitPlugin() },
 		harnessext.FilePluginID: func() *harnessext.Plugin {
 			return harnessext.NewFilePlugin(harnessext.FilePluginOptions{Service: opts.FileService})

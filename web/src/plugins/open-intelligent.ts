@@ -1,11 +1,13 @@
-// The Open Intelligent catalog — a default-enabled built-in UI plugin.
+// The Open Intelligent catalog and chat renderer — a default-enabled built-in
+// UI plugin.
 //
-// It is wired like the OAR renderer (change keel-oar-renderer): a client
-// builtin contribution installed before the first render, with a bundled chunk
-// in `BUNDLED_CHUNKS`. No server manifest and no sidecar: the plugin is pure
-// UI, so an inventory row would force a webview/sidecar kind or an artificial
-// tool for no product gain. The plugin contributes one route on every target;
-// the terminal renders the catalog's explicit TUI view.
+// It is wired like the OAR renderer (change keel-oar-renderer): client builtin
+// contributions installed before the first render, with bundled chunks in
+// `BUNDLED_CHUNKS`. The catalog route is pure UI and needs no inventory row.
+// Issue #241 P3 adds the missing model-facing half: a builtin in-process tool
+// (`open_intelligent_render`) declared by the server manifest, and a
+// `keel.ui.tool-renderer` contribution bound to that tool name. The terminal
+// keeps the catalog's explicit TUI view and the host's text tool row.
 import type { RegisterResult, SlotRegistry } from "./registry";
 import type { SlotIssue } from "./types";
 
@@ -14,6 +16,13 @@ export const OPEN_INTELLIGENT_PLUGIN_ID = "keel.open-intelligent";
 
 /** The bundled chunk key (`BUNDLED_CHUNKS`), resolved without a fetch. */
 export const OPEN_INTELLIGENT_ROUTE_ENTRY = "keel.open-intelligent:route";
+
+/** The model-facing tool the server manifest publishes. The renderer is bound
+ * to this exact name; an in-process manifest declares it verbatim. */
+export const OPEN_INTELLIGENT_TOOL_NAME = "open_intelligent_render";
+
+/** The bundled chunk key for the chat tool renderer. */
+export const OPEN_INTELLIGENT_RENDERER_ENTRY = "keel.open-intelligent:tool-renderer";
 
 export interface OpenIntelligentRegistration {
   ok: boolean;
@@ -43,9 +52,23 @@ export function registerOpenIntelligentPlugin(registry: SlotRegistry): RegisterR
         form: "chunk",
         entry: OPEN_INTELLIGENT_ROUTE_ENTRY,
         title: "Open Intelligent 组件库",
-        description: "open-intelligent-nsh 的原生 NSH 组件目录：52 个条目已移植，3 个 blocked。",
+        description: "open-intelligent-nsh 的原生 NSH 组件目录：55 个条目已移植，0 个 blocked。",
         targets: ["web", "native", "tui"],
         // The catalog reads no plugin tools or events; `state` is the minimum.
+        capabilities: ["state"],
+      },
+      {
+        // #241 P3: the model calls this tool; the row draws the returned
+        // `{component, props}` with the vendored Open Intelligent Stat.
+        id: "keel.open-intelligent.chat-renderer",
+        slot: "keel.ui.tool-renderer",
+        form: "chunk",
+        entry: OPEN_INTELLIGENT_RENDERER_ENTRY,
+        title: "Open Intelligent 组件",
+        description: "在工具行内渲染 Open Intelligent Stat；未知组件或参数显示可读降级。",
+        toolName: OPEN_INTELLIGENT_TOOL_NAME,
+        targets: ["web", "native"],
+        // The renderer draws host-provided props; it never calls the bridge.
         capabilities: ["state"],
       },
     ],

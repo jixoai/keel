@@ -26,6 +26,10 @@ export const BUNDLED_CHUNKS: Record<string, ChunkFactory> = {
   // contribution's `entry`.
   "keel.open-intelligent:route": () =>
     import("../open-intelligent/catalog/chunk").then((module) => module as unknown as PluginChunkModule),
+  // The Open Intelligent chat renderer (issue #241 P3): a builtin tool-renderer
+  // contribution bound to the model-facing `open_intelligent_render` tool.
+  "keel.open-intelligent:tool-renderer": () =>
+    import("./chunks/open-intelligent-render").then((module) => module as unknown as PluginChunkModule),
   // The OAR external-run card (change keel-oar-renderer): a first-party builtin
   // contribution, not inventory. Its key is the contribution's `entry`.
   "keel.oar:tool-renderer": () =>

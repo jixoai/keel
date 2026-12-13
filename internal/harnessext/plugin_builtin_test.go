@@ -27,6 +27,7 @@ func TestBuiltinManifestsDescribeTheirPlugins(t *testing.T) {
 		// (every trigger must fire as a Bot); the embedded manifest describes
 		// that configured shape.
 		{ExamplePluginID, NewExamplePlugin(ExamplePluginOptions{BotID: "keel.example"})},
+		{OpenIntelligentPluginID, NewOpenIntelligentPlugin()},
 		{"keel.testkit", NewTestkitPlugin()},
 		{CreationPluginID, NewCreationPlugin(CreationOptions{})},
 		{TasksPluginID, NewTasksPlugin(TasksOptions{})},
