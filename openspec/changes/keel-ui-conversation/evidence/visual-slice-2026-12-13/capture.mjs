@@ -1,18 +1,31 @@
+// Historical generator for the 2026-12-13 (#228) before/after slice. It pairs
+// 12aa23c9 with 98ec1aa6; current HEAD uses kit approval Buttons and the
+// post-#238 queue copy, so read README.md before re-running it.
+// Paths are repo-relative; override the repo, bases or Chrome with --root=,
+// --before=, --after=, --chrome= (or KEEL_ROOT / VISUAL_BASE_* / CHROME_PATH).
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync, openSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, openSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = '/Users/admin/Development/GitHub/jixoai/fde2e/.worktrees/keel-ui-conversation';
-const OUT = dirname(fileURLToPath(import.meta.url));
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const CDP_PORT = 9382;
+const HERE = dirname(fileURLToPath(import.meta.url));
+const arg = (name) => {
+  const prefix = `--${name}=`;
+  const hit = process.argv.slice(2).find((value) => value.startsWith(prefix));
+  return hit?.slice(prefix.length);
+};
+const ROOT = resolve(arg('root') ?? process.env.KEEL_ROOT ?? join(HERE, '../../../../..'));
+const OUT = HERE;
+const CHROME = arg('chrome') ?? process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CDP_PORT = Number(arg('cdp-port') ?? process.env.VISUAL_CDP_PORT ?? 9382);
 const CDP_URL = `http://127.0.0.1:${CDP_PORT}`;
-const PROFILE = '/tmp/keel-ui-visual-slice-chrome-profile';
-const CHROME_LOG = '/tmp/keel-ui-visual-slice-chrome.log';
+const PROFILE_ROOT = mkdtempSync(join(tmpdir(), 'keel-visual-slice-chrome-'));
+const PROFILE = join(PROFILE_ROOT, 'profile');
+const CHROME_LOG = join(PROFILE_ROOT, 'chrome.log');
 const BASES = {
-  before: 'http://127.0.0.1:13681',
-  after: 'http://127.0.0.1:13682',
+  before: arg('before') ?? process.env.VISUAL_BASE_BEFORE ?? 'http://127.0.0.1:13681',
+  after: arg('after') ?? process.env.VISUAL_BASE_AFTER ?? 'http://127.0.0.1:13682',
 };
 const COMMITS = {
   before: '12aa23c9bef3caee604183146969443a31b08688',
@@ -761,15 +774,16 @@ async function startChrome() {
 
 async function stopChrome() {
   cdp?.close();
-  if (!chromeProcess?.pid) return;
-  const pid = chromeProcess.pid;
-  try { process.kill(-pid, 'SIGTERM'); } catch {}
-  await Promise.race([
-    new Promise((resolveExit) => chromeProcess.once('exit', resolveExit)),
-    wait(3000),
-  ]);
-  try { process.kill(-pid, 0); process.kill(-pid, 'SIGKILL'); } catch {}
-  rmSync(PROFILE, { recursive: true, force: true });
+  const pid = chromeProcess?.pid;
+  if (pid) {
+    try { process.kill(-pid, 'SIGTERM'); } catch {}
+    await Promise.race([
+      new Promise((resolveExit) => chromeProcess.once('exit', resolveExit)),
+      wait(3000),
+    ]);
+    try { process.kill(-pid, 0); process.kill(-pid, 'SIGKILL'); } catch {}
+  }
+  rmSync(PROFILE_ROOT, { recursive: true, force: true });
 }
 
 async function captureOne(phase, scene, viewport, theme, number) {
