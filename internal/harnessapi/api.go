@@ -415,6 +415,10 @@ type Config struct {
 	// while the user answers; a timeout answers 202 with the open decision id so
 	// the bridge can retry the same logical call.
 	MCPAppConfirmTimeout time.Duration
+	// AuditNow overrides the audit read's clock (the default upper bound is
+	// relative to it). Tests pin it to prove the bound is inclusive at the
+	// write's own instant; nil uses time.Now().UTC.
+	AuditNow func() time.Time
 	// MCPAppNow overrides the limiter clock (tests use a fake clock). Nil uses
 	// time.Now.
 	MCPAppNow func() time.Time
@@ -505,6 +509,9 @@ func New(cfg Config) *Server {
 	}
 	if cfg.MCPAppConfirmTimeout > mcpAppConfirmMaxTimeout {
 		cfg.MCPAppConfirmTimeout = mcpAppConfirmMaxTimeout
+	}
+	if cfg.AuditNow == nil {
+		cfg.AuditNow = func() time.Time { return time.Now().UTC() }
 	}
 	if cfg.MCPAppNow == nil {
 		cfg.MCPAppNow = func() time.Time { return time.Now().UTC() }

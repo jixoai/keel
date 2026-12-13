@@ -159,7 +159,7 @@ func (s *Server) listAuditEvents(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	query, err := parseAuditQuery(r)
+	query, err := parseAuditQuery(r, s.cfg.AuditNow)
 	if err != nil {
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
@@ -258,7 +258,7 @@ type auditQuery struct {
 	limit     int
 }
 
-func parseAuditQuery(r *http.Request) (auditQuery, error) {
+func parseAuditQuery(r *http.Request, nowFn func() time.Time) (auditQuery, error) {
 	query := r.URL.Query()
 	limit, err := queryInt(r, "limit", defaultAuditPageLimit, 1, maxAuditPageLimit)
 	if err != nil {
@@ -278,7 +278,7 @@ func parseAuditQuery(r *http.Request) (auditQuery, error) {
 	if err != nil {
 		return auditQuery{}, fmt.Errorf("to must be RFC3339 or unix seconds: %w", err)
 	}
-	now := time.Now().UTC()
+	now := nowFn().UTC()
 	if to.IsZero() {
 		// A read with no explicit upper bound means "everything committed", not
 		// "everything before this instant". The store's predicate is
