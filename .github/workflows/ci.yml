@@ -17,10 +17,11 @@ permissions:
   contents: read
 
 # Issue #212: pushes stacked runs instead of replacing them. Measured
-# 2026-12-13: three pushes to one branch within 5 minutes made three full runs
-# (nine jobs; `race` took 15.7-27.5 min across the last 25 runs), eight runs
-# overlapped at the peak, and `gates`/`race` waited ~13-14 min for a runner.
-# One group per revision ref bounds that stack: at most one run per ref.
+# 2026-12-13: three commits pushed to one branch within 5 minutes made three
+# full runs (nine jobs; `race` took 15.7-27.5 min across the last 25 runs),
+# eight runs overlapped at the peak, and `gates`/`race` waited ~13-14 min for a
+# runner. One group per revision ref bounds that stack to one running run plus
+# at most one pending run, because a newer queued run replaces the pending one.
 #
 # `github.workflow` is in the group because group names are repository-wide
 # ("concurrency group names must be unique across workflows"): without it a
