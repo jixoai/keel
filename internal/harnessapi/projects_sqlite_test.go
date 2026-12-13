@@ -268,6 +268,90 @@ func TestWorkIAProjectRoutesAndProjection(t *testing.T) {
 	_ = ctx
 }
 
+func TestWorkIAProjectLinkWithoutMembership(t *testing.T) {
+	api, st, tenant, accountID, botID := newWorkIATestAPI(t)
+	server := httptest.NewServer(api)
+	defer server.Close()
+
+	// A project with zero members: creating one is allowed.
+	if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/projects", tenant,
+		map[string]any{"name": "无成员项目"}, nil); code != http.StatusCreated {
+		t.Fatalf("create zero-member project = %d", code)
+	}
+	var list struct {
+		Projects []struct {
+			ProjectID string `json:"projectId"`
+		} `json:"projects"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/projects", tenant, nil, &list); code != http.StatusOK || len(list.Projects) != 1 {
+		t.Fatalf("list = %d %+v", code, list)
+	}
+	projectID := list.Projects[0].ProjectID
+
+	// Linking a non-member Bot's session succeeds and does not add membership.
+	sessionID := createWorkIASession(t, st, tenant, accountID, botID, "非成员会话")
+	if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/projects/"+projectID+"/sessions", tenant,
+		map[string]any{"sessionId": sessionID.String()}, nil); code != http.StatusCreated {
+		t.Fatalf("non-member link = %d", code)
+	}
+	var members struct {
+		Members []any `json:"members"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/projects/"+projectID+"/members", tenant, nil, &members); code != http.StatusOK || len(members.Members) != 0 {
+		t.Fatalf("members after non-member link = %d %+v", code, members)
+	}
+	var links struct {
+		Sessions []struct {
+			SessionID string `json:"sessionId"`
+		} `json:"sessions"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/projects/"+projectID+"/sessions", tenant, nil, &links); code != http.StatusOK || len(links.Sessions) != 1 || links.Sessions[0].SessionID != sessionID.String() {
+		t.Fatalf("links after non-member link = %d %+v", code, links)
+	}
+
+	// addMember=true remains the explicit opt-in that also adds membership.
+	optInSession := createWorkIASession(t, st, tenant, accountID, botID, "显式加入")
+	if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/projects/"+projectID+"/sessions", tenant,
+		map[string]any{"sessionId": optInSession.String(), "addMember": true}, nil); code != http.StatusCreated {
+		t.Fatalf("opt-in link = %d", code)
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/projects/"+projectID+"/members", tenant, nil, &members); code != http.StatusOK || len(members.Members) != 1 {
+		t.Fatalf("members after opt-in link = %d %+v", code, members)
+	}
+
+	// Create from a session without memberBotIds: session linked, no member.
+	fromSessionID := createWorkIASession(t, st, tenant, accountID, botID, "新建自会话")
+	created := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/projects", tenant,
+		map[string]any{"name": "来自会话", "sessionId": fromSessionID.String()}, nil)
+	if created != http.StatusCreated {
+		t.Fatalf("create from session = %d", created)
+	}
+	var createdList struct {
+		Projects []struct {
+			ProjectID string `json:"projectId"`
+			Name      string `json:"name"`
+		} `json:"projects"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/projects", tenant, nil, &createdList); code != http.StatusOK {
+		t.Fatalf("list = %d", code)
+	}
+	fromSessionProject := ""
+	for _, project := range createdList.Projects {
+		if project.Name == "来自会话" {
+			fromSessionProject = project.ProjectID
+		}
+	}
+	if fromSessionProject == "" {
+		t.Fatalf("create-from-session project missing: %+v", createdList.Projects)
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/projects/"+fromSessionProject+"/members", tenant, nil, &members); code != http.StatusOK || len(members.Members) != 0 {
+		t.Fatalf("create-from-session members = %d %+v", code, members)
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/projects/"+fromSessionProject+"/sessions", tenant, nil, &links); code != http.StatusOK || len(links.Sessions) != 1 || links.Sessions[0].SessionID != fromSessionID.String() {
+		t.Fatalf("create-from-session links = %d %+v", code, links)
+	}
+}
+
 func TestWorkIAProjectionOrdering(t *testing.T) {
 	api, st, tenant, accountID, botID := newWorkIATestAPI(t)
 	server := httptest.NewServer(api)

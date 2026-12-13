@@ -3,8 +3,9 @@
 //
 // Project is a session container, never a Board parent. Membership is an
 // explicit row: adding/removing a member does not touch project_sessions, and
-// linking a session whose Bot is not a member requires the caller to opt into
-// adding that Bot (ErrProjectMemberRequired). Pin ordering is account-scoped;
+// linking a session whose Bot is not a member succeeds without adding that Bot
+// (create-from-session pre-selects, never hardens). addMember=true is the
+// explicit opt-in that also adds membership. Pin ordering is account-scoped;
 // reorder carries the owner's sort_version and a stale token is a typed
 // conflict that leaves the stored order untouched.
 //
@@ -35,9 +36,6 @@ var (
 	ErrProjectMemberExists = errors.New("store: project member already exists")
 	// ErrProjectSessionExists reports a duplicate session link.
 	ErrProjectSessionExists = errors.New("store: session already linked to project")
-	// ErrProjectMemberRequired means the session's Bot is not a member. The
-	// caller may retry with addMember=true after confirming the membership.
-	ErrProjectMemberRequired = errors.New("store: session bot is not a project member")
 	// ErrPinVersionConflict is the optimistic-reorder refusal.
 	ErrPinVersionConflict = errors.New("store: pin sort version conflict")
 )
@@ -345,8 +343,8 @@ func (s *Store) CreateProject(ctx context.Context, record ProjectRecord) (Projec
 }
 
 // CreateProjectBundle creates a project with its explicit members and an
-// optional source session in one transaction. The source session's Bot is
-// always a member of the new project (the create-from-session rule).
+// optional source session in one transaction. The source session is linked, but
+// its Bot is not added to project_members: membership is exactly memberBotIDs.
 func (s *Store) CreateProjectBundle(ctx context.Context, record ProjectRecord, memberBotIDs []string, sourceSessionID *uuid.UUID) (ProjectRecord, error) {
 	record = normalizeProjectRecord(record)
 	if record.TenantID == uuid.Nil || record.ProjectID == uuid.Nil || record.Name == "" {
@@ -355,7 +353,7 @@ func (s *Store) CreateProjectBundle(ctx context.Context, record ProjectRecord, m
 	if !json.Valid(record.Logo) {
 		return ProjectRecord{}, invalidIdentity("create project", "logo must be valid JSON")
 	}
-	unique := make(map[string]bool, len(memberBotIDs)+1)
+	unique := make(map[string]bool, len(memberBotIDs))
 	for _, raw := range memberBotIDs {
 		botID := strings.TrimSpace(raw)
 		if botID != "" {
@@ -390,23 +388,15 @@ func (s *Store) CreateProjectBundle(ctx context.Context, record ProjectRecord, m
 		if sourceSessionID == nil {
 			return nil
 		}
-		var botID sql.NullString
+		var one int
 		err := db.QueryRow(ctx, s.projectQuery(
-			`SELECT bot_id FROM sessions WHERE tenant_id = ? AND session_id = ?`),
-			s.projectIDArg(record.TenantID), s.projectIDArg(*sourceSessionID)).Scan(&botID)
+			`SELECT 1 FROM sessions WHERE tenant_id = ? AND session_id = ?`),
+			s.projectIDArg(record.TenantID), s.projectIDArg(*sourceSessionID)).Scan(&one)
 		if errors.Is(err, sql.ErrNoRows) || errors.Is(err, ErrNotFound) {
 			return ErrNotFound
 		}
 		if err != nil {
 			return err
-		}
-		if botID.Valid && strings.TrimSpace(botID.String) != "" && !unique[botID.String] {
-			if _, err := db.Exec(ctx, s.projectQuery(`
-				INSERT INTO project_members (tenant_id, project_id, bot_id) VALUES (?, ?, ?)
-				ON CONFLICT (tenant_id, project_id, bot_id) DO NOTHING`),
-				s.projectIDArg(record.TenantID), s.projectIDArg(record.ProjectID), botID.String); err != nil {
-				return identityWriteError("create project source member", err)
-			}
 		}
 		if _, err := db.Exec(ctx, s.projectQuery(`
 			INSERT INTO project_sessions (tenant_id, session_id, project_id) VALUES (?, ?, ?)`),
@@ -680,8 +670,9 @@ func (s *Store) ListProjectMembers(ctx context.Context, tenantID, projectID uuid
 	return records, err
 }
 
-// LinkProjectSession links a session. When the session's Bot is not a member
-// it returns ErrProjectMemberRequired unless addMember is true.
+// LinkProjectSession links a session. A Bot that is not a member does not block
+// the link; it is shown as a non-member (badge) by the projection. addMember is
+// the explicit opt-in that also adds the session's Bot to project_members.
 func (s *Store) LinkProjectSession(ctx context.Context, tenantID, projectID, sessionID uuid.UUID, addMember bool) (bool, error) {
 	var created bool
 	err := s.projectWrite(ctx, tenantID, func(db projectDB) error {
@@ -698,22 +689,13 @@ func (s *Store) LinkProjectSession(ctx context.Context, tenantID, projectID, ses
 		if err != nil {
 			return fmt.Errorf("store: link project session: %w", err)
 		}
-		if botID.Valid && strings.TrimSpace(botID.String) != "" {
-			member, err := s.isProjectMember(ctx, db, tenantID, projectID, botID.String)
-			if err != nil {
-				return err
-			}
-			if !member {
-				if !addMember {
-					return ErrProjectMemberRequired
-				}
-				if _, err := db.Exec(ctx, s.projectQuery(`
-					INSERT INTO project_members (tenant_id, project_id, bot_id)
-					VALUES (?, ?, ?)
-					ON CONFLICT (tenant_id, project_id, bot_id) DO NOTHING`),
-					s.projectIDArg(tenantID), s.projectIDArg(projectID), botID.String); err != nil {
-					return identityWriteError("link project session member", err)
-				}
+		if addMember && botID.Valid && strings.TrimSpace(botID.String) != "" {
+			if _, err := db.Exec(ctx, s.projectQuery(`
+				INSERT INTO project_members (tenant_id, project_id, bot_id)
+				VALUES (?, ?, ?)
+				ON CONFLICT (tenant_id, project_id, bot_id) DO NOTHING`),
+				s.projectIDArg(tenantID), s.projectIDArg(projectID), botID.String); err != nil {
+				return identityWriteError("link project session member", err)
 			}
 		}
 		tag, err := db.Exec(ctx, s.projectQuery(`
@@ -728,20 +710,6 @@ func (s *Store) LinkProjectSession(ctx context.Context, tenantID, projectID, ses
 		return nil
 	})
 	return created, err
-}
-
-func (s *Store) isProjectMember(ctx context.Context, db projectDB, tenantID, projectID uuid.UUID, botID string) (bool, error) {
-	var one int
-	err := db.QueryRow(ctx, s.projectQuery(
-		`SELECT 1 FROM project_members WHERE tenant_id = ? AND project_id = ? AND bot_id = ?`),
-		s.projectIDArg(tenantID), s.projectIDArg(projectID), botID).Scan(&one)
-	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, ErrNotFound) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return true, nil
 }
 
 // UnlinkProjectSession removes one session from a project.

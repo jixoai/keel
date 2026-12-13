@@ -105,7 +105,8 @@ func TestSQLiteProjectMembershipAndSessionLinks(t *testing.T) {
 		t.Fatalf("second unlink err = %v", err)
 	}
 
-	// A new session whose Bot is not a member requires explicit confirmation.
+	// A non-member Bot's session links without adding a member row: link and
+	// membership are independent (the Bot left the project above).
 	secondSession := uuid.New()
 	if err := st.CreateOwnedSession(ctx, SessionOwnership{
 		TenantID: tenant, SessionID: secondSession, BotID: bot.ID,
@@ -113,14 +114,26 @@ func TestSQLiteProjectMembershipAndSessionLinks(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.LinkProjectSession(ctx, tenant, project.ProjectID, secondSession, false); !errors.Is(err, ErrProjectMemberRequired) {
-		t.Fatalf("link without member err = %v", err)
+	if created, err := st.LinkProjectSession(ctx, tenant, project.ProjectID, secondSession, false); err != nil || !created {
+		t.Fatalf("non-member link created=%v err=%v", created, err)
 	}
-	if _, err := st.LinkProjectSession(ctx, tenant, project.ProjectID, secondSession, true); err != nil {
-		t.Fatalf("link with addMember: %v", err)
+	if members, err := st.ListProjectMembers(ctx, tenant, project.ProjectID, 0); err != nil || len(members) != 0 {
+		t.Fatalf("non-member link added a member: %+v err=%v", members, err)
 	}
-	if members, _ := st.ListProjectMembers(ctx, tenant, project.ProjectID, 0); len(members) != 1 {
-		t.Fatalf("member was not added by confirmed link: %+v", members)
+
+	// addMember=true is the explicit opt-in that also adds membership.
+	thirdSession := uuid.New()
+	if err := st.CreateOwnedSession(ctx, SessionOwnership{
+		TenantID: tenant, SessionID: thirdSession, BotID: bot.ID,
+		AccountID: account.ID, CreatedByAccountID: account.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if created, err := st.LinkProjectSession(ctx, tenant, project.ProjectID, thirdSession, true); err != nil || !created {
+		t.Fatalf("link with addMember created=%v err=%v", created, err)
+	}
+	if members, err := st.ListProjectMembers(ctx, tenant, project.ProjectID, 0); err != nil || len(members) != 1 || members[0].BotID != bot.ID {
+		t.Fatalf("member was not added by explicit opt-in: %+v err=%v", members, err)
 	}
 
 	if err := st.SetProjectArchived(ctx, tenant, project.ProjectID, true); err != nil {
@@ -131,6 +144,58 @@ func TestSQLiteProjectMembershipAndSessionLinks(t *testing.T) {
 	}
 	if all, _ := st.ListProjects(ctx, tenant, true, 0); len(all) != 1 {
 		t.Fatalf("archived project missing from includeArchived: %+v", all)
+	}
+}
+
+func TestSQLiteCreateProjectBundleMembership(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "project-bundle.db"))
+	ctx := context.Background()
+	account, _, _, bot := sqliteIdentityFixture(t, st)
+	tenant := account.TenantID
+
+	// Zero-member create is allowed: membership is exactly memberBotIDs.
+	empty, err := st.CreateProjectBundle(ctx, ProjectRecord{
+		TenantID: tenant, ProjectID: uuid.New(), Name: "空项目",
+	}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if members, err := st.ListProjectMembers(ctx, tenant, empty.ProjectID, 0); err != nil || len(members) != 0 {
+		t.Fatalf("zero-member project members = %+v err=%v", members, err)
+	}
+
+	sessionID := uuid.New()
+	if err := st.CreateOwnedSession(ctx, SessionOwnership{
+		TenantID: tenant, SessionID: sessionID, BotID: bot.ID,
+		AccountID: account.ID, CreatedByAccountID: account.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create from a session: the session is linked, its Bot is not a member.
+	fromSession, err := st.CreateProjectBundle(ctx, ProjectRecord{
+		TenantID: tenant, ProjectID: uuid.New(), Name: "来自会话",
+	}, nil, &sessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if members, err := st.ListProjectMembers(ctx, tenant, fromSession.ProjectID, 0); err != nil || len(members) != 0 {
+		t.Fatalf("create-from-session members = %+v err=%v", members, err)
+	}
+	links, err := st.ListProjectSessions(ctx, tenant, fromSession.ProjectID, 0)
+	if err != nil || len(links) != 1 || links[0].SessionID != sessionID {
+		t.Fatalf("create-from-session links = %+v err=%v", links, err)
+	}
+
+	// A bundle with a source session still writes exactly the explicit members.
+	withMember, err := st.CreateProjectBundle(ctx, ProjectRecord{
+		TenantID: tenant, ProjectID: uuid.New(), Name: "显式成员",
+	}, []string{bot.ID}, &sessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if members, err := st.ListProjectMembers(ctx, tenant, withMember.ProjectID, 0); err != nil || len(members) != 1 || members[0].BotID != bot.ID {
+		t.Fatalf("explicit member = %+v err=%v", members, err)
 	}
 }
 

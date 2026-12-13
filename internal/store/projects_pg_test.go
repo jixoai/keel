@@ -48,6 +48,45 @@ func TestPGProjectStoreAndPins(t *testing.T) {
 		t.Fatalf("chips = %+v err=%v", chips, err)
 	}
 
+	// A non-member Bot's session still links and adds no member row.
+	if err := st.RemoveProjectMember(ctx, tenant, project.ProjectID, bot.ID); err != nil {
+		t.Fatal(err)
+	}
+	nonMemberSession := uuid.New()
+	if err := st.CreateOwnedSession(ctx, SessionOwnership{
+		TenantID: tenant, SessionID: nonMemberSession, BotID: bot.ID,
+		AccountID: account.ID, CreatedByAccountID: account.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if created, err := st.LinkProjectSession(ctx, tenant, project.ProjectID, nonMemberSession, false); err != nil || !created {
+		t.Fatalf("non-member link created=%v err=%v", created, err)
+	}
+	if members, err := st.ListProjectMembers(ctx, tenant, project.ProjectID, 0); err != nil || len(members) != 0 {
+		t.Fatalf("non-member link members = %+v err=%v", members, err)
+	}
+
+	// Create from a session with no explicit members keeps membership empty.
+	bundleSession := uuid.New()
+	if err := st.CreateOwnedSession(ctx, SessionOwnership{
+		TenantID: tenant, SessionID: bundleSession, BotID: bot.ID,
+		AccountID: account.ID, CreatedByAccountID: account.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := st.CreateProjectBundle(ctx, ProjectRecord{
+		TenantID: tenant, ProjectID: uuid.New(), Name: "PG 来自会话",
+	}, nil, &bundleSession)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if members, err := st.ListProjectMembers(ctx, tenant, bundle.ProjectID, 0); err != nil || len(members) != 0 {
+		t.Fatalf("create-from-session members = %+v err=%v", members, err)
+	}
+	if links, err := st.ListProjectSessions(ctx, tenant, bundle.ProjectID, 0); err != nil || len(links) != 1 {
+		t.Fatalf("create-from-session links = %+v err=%v", links, err)
+	}
+
 	first, version, err := st.PinSession(ctx, tenant, account.ID, sessionID)
 	if err != nil || version != 1 || first.SortVersion != 1 {
 		t.Fatalf("pin = %+v version=%d err=%v", first, version, err)
