@@ -323,5 +323,6 @@ node scripts/ui-alignment.mjs --web web
 ## 本地打包提示
 
 `scripts/package-native.sh` 与 `scripts/package-native-windows.sh` 只从 `PATH` 找 `nsh`
-（不再 prepend `$HOME/.nsh/bin`）。本机新装 nsh 后，按安装器提示把 nsh 的 `bin` 目录加入
-`PATH`，或重开 shell 让 profile 生效；否则脚本会在 `command -v nsh` 处失败。
+（不再 prepend `$HOME/.nsh/bin`）。本机新装 nsh 后，`https://nsh.dev/install.sh` 只**打印**
+一行 `export PATH="<bin>:$PATH"`，它不写任何 shell profile——所以要自己把那一行加进
+`~/.zshrc` / `~/.bashrc`，或只对本次会话执行它；否则脚本会在 `command -v nsh` 处失败。
