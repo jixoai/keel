@@ -7,7 +7,7 @@ two trees.
 | Field | Value |
 |---|---|
 | Repository | https://github.com/jixoai/open-intelligent-nsh (public) |
-| Pinned commit | `4b3d5d5` (`feat(stat): add JSON-safe Stat face for Keel chat rendering`) |
+| Pinned commit | `c728eba` (`feat(stat): add JSON-safe Stat face for Keel chat rendering (#5)`) |
 | Vendored source | upstream `src/ui/` (17 files), `LICENSE`, `NOTICE` |
 | Vendored on | 2026-12-13 |
 | Upstream license | MIT (see `LICENSE`; component inventory from Open Intelligent UI, MIT; Lucide path data, ISC) |
