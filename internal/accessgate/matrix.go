@@ -228,6 +228,12 @@ var rules = []Rule{
 	route(http.MethodGet, "/v1/projects/{id}/sessions", ModeKey, access.KeyProjectRead),
 	route(http.MethodPost, "/v1/projects/{id}/sessions", ModeKey, access.KeyProjectManage),
 	route(http.MethodDelete, "/v1/projects/{id}/sessions/{sessionId}", ModeKey, access.KeyProjectManage),
+	// Project ↔ Sandbox grants are project management: granting a Sandbox never
+	// manages the Sandbox itself (keel-work-ia B.4). Sensitivity follows the
+	// project, so the association keeps project keys.
+	route(http.MethodGet, "/v1/projects/{id}/sandboxes", ModeKey, access.KeyProjectRead),
+	route(http.MethodPost, "/v1/projects/{id}/sandboxes", ModeKey, access.KeyProjectManage),
+	route(http.MethodDelete, "/v1/projects/{id}/sandboxes/{sandboxId}", ModeKey, access.KeyProjectManage),
 	route(http.MethodGet, "/v1/sessions/{id}/projects", ModeKey, access.KeyProjectRead),
 	route(http.MethodPost, "/v1/sessions/{id}/projects", ModeKey, access.KeyProjectManage),
 	route(http.MethodDelete, "/v1/sessions/{id}/projects/{projectId}", ModeKey, access.KeyProjectManage),
