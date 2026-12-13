@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/jixoai/keel/internal/numbound"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
@@ -39,6 +40,13 @@ func structuredOutputError(tool *Tool, result ToolResult) string {
 	dec.UseNumber()
 	if err := dec.Decode(&inst); err != nil {
 		return fmt.Sprintf("Tool %s returned structuredOutput that is not valid JSON: %v", tool.Name, err)
+	}
+	// structuredOutput is produced by a tool, and a plugin-supplied tool is
+	// third-party code. Its numbers would reach jsonschema's big.Rat comparison
+	// (the same ~10MB amplification the schema-carrying case shows), so refuse
+	// an amplifying literal before the library sees the value.
+	if err := numbound.CheckValue(inst); err != nil {
+		return fmt.Sprintf("Tool %s returned structuredOutput with an unbounded number: %v", tool.Name, err)
 	}
 	if err := sch.Validate(inst); err != nil {
 		var ve *jsonschema.ValidationError

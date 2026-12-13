@@ -1,0 +1,211 @@
+cwd=/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-numbound
+go version go1.27.5 darwin/arm64
+
+==============================================================
+ 1/4 agenttool: registry.go (plugin schema + model arguments)
+==============================================================
+--- guards present on the committed tree
+194:	if err := numbound.CheckValue(inst); err != nil {
+242:	if err := numbound.CheckValue(doc); err != nil {
+
+--- NEGATIVE CONTROL: remove both guards
+removed 2 guard(s) from internal/agenttool/registry.go
+194:	// NEGATIVE CONTROL: bound removed.
+241:	// NEGATIVE CONTROL: bound removed.
+--- agenttool refusal tests with the bound removed (EXPECTED: FAIL on its own budget/length assertion)
+=== RUN   TestPluginSchemaWithAmplifyingLiteralIsRefused
+    numbound_test.go:89: a plugin schema carrying 1e999999 must be refused
+--- FAIL: TestPluginSchemaWithAmplifyingLiteralIsRefused (0.02s)
+=== RUN   TestArgumentsWithAmplifyingLiteralAreRefused
+    numbound_test.go:130: refusing the 213-byte arguments allocated 11903480 bytes (budget 65536); jsonschema's big.Rat must not run
+--- FAIL: TestArgumentsWithAmplifyingLiteralAreRefused (0.02s)
+FAIL
+FAIL	github.com/jixoai/keel/internal/agenttool	0.365s
+FAIL
+
+--- restore the bound
+0
+--- agenttool refusal tests restored (EXPECTED: PASS)
+=== RUN   TestPluginSchemaWithAmplifyingLiteralIsRefused
+    numbound_test.go:103: refused the 213-byte schema in 13400 allocated bytes with a 186-byte error: registry: tool "plugin" schema: number literal "1e999999" has effective exponent 999999 outside the supported range (|exponent| <= 400): a larger magnitude expands to an unbounded number
+--- PASS: TestPluginSchemaWithAmplifyingLiteralIsRefused (0.00s)
+=== RUN   TestArgumentsWithAmplifyingLiteralAreRefused
+    numbound_test.go:140: refused the 213-byte arguments in 4992 allocated bytes with a 154-byte error: number literal "1e999999" has effective exponent 999999 outside the supported range (|exponent| <= 400): a larger magnitude expands to an unbounded number
+--- PASS: TestArgumentsWithAmplifyingLiteralAreRefused (0.00s)
+PASS
+ok  	github.com/jixoai/keel/internal/agenttool	0.410s
+
+==============================================================
+ 2/4 durable: tool.go (schema + arguments) and structured.go
+==============================================================
+--- guards present
+internal/durable/tool.go:340:	if err := numbound.CheckValue(doc); err != nil {
+internal/durable/tool.go:389:	if err := numbound.CheckValue(inst); err != nil {
+internal/durable/structured.go:48:	if err := numbound.CheckValue(inst); err != nil {
+
+--- NEGATIVE CONTROL: remove all three durable guards
+removed 2 guard(s) from internal/durable/tool.go
+removed 1 guard(s) from internal/durable/structured.go
+internal/durable/tool.go:340:	// NEGATIVE CONTROL: bound removed.
+internal/durable/tool.go:388:	// NEGATIVE CONTROL: bound removed.
+internal/durable/structured.go:48:	// NEGATIVE CONTROL: bound removed.
+--- durable refusal tests with the bound removed (EXPECTED: FAIL on its own budget/length assertion)
+=== RUN   TestToolParametersSchemaWithAmplifyingLiteralIsRefused
+    numbound_test.go:91: refusing the 213-byte payload allocated 11953624 bytes (budget 65536); jsonschema's big.Rat must not run
+--- FAIL: TestToolParametersSchemaWithAmplifyingLiteralIsRefused (0.03s)
+=== RUN   TestToolArgumentsWithAmplifyingLiteralAreRefused
+    numbound_test.go:115: refusing the 213-byte payload allocated 11907344 bytes (budget 65536); jsonschema's big.Rat must not run
+--- FAIL: TestToolArgumentsWithAmplifyingLiteralAreRefused (0.02s)
+=== RUN   TestStructuredOutputSchemaWithAmplifyingLiteralIsRefused
+    numbound_test.go:131: the amplifying literal must be refused
+--- FAIL: TestStructuredOutputSchemaWithAmplifyingLiteralIsRefused (0.01s)
+=== RUN   TestStructuredOutputValueWithAmplifyingLiteralIsRefused
+    numbound_test.go:147: refusing the 213-byte payload allocated 13110832 bytes (budget 65536); jsonschema's big.Rat must not run
+--- FAIL: TestStructuredOutputValueWithAmplifyingLiteralIsRefused (0.01s)
+FAIL
+FAIL	github.com/jixoai/keel/internal/durable	0.399s
+FAIL
+
+--- restore the bound
+internal/durable/tool.go:0
+internal/durable/structured.go:0
+--- durable refusal tests restored (EXPECTED: PASS)
+=== RUN   TestToolParametersSchemaWithAmplifyingLiteralIsRefused
+    numbound_test.go:91: refused in 14408 allocated bytes with a 167-byte error: tool schema: number literal "1e999999" has effective exponent 999999 outside the supported range (|exponent| <= 400): a larger magnitude expands to an unbounded number
+--- PASS: TestToolParametersSchemaWithAmplifyingLiteralIsRefused (0.00s)
+=== RUN   TestToolArgumentsWithAmplifyingLiteralAreRefused
+    numbound_test.go:115: refused in 12376 allocated bytes with a 165-byte error: arguments: number literal "1e999999" has effective exponent 999999 outside the supported range (|exponent| <= 400): a larger magnitude expands to an unbounded number
+--- PASS: TestToolArgumentsWithAmplifyingLiteralAreRefused (0.00s)
+=== RUN   TestStructuredOutputSchemaWithAmplifyingLiteralIsRefused
+    numbound_test.go:131: refused in 7544 allocated bytes with a 223-byte error: Tool plugin has an uncompilable structuredOutputSchema: tool schema: number literal "1e999999" has effective exponent 999999 outside the supported range (|exponent| <= 400): a larger magnitude expands to an unbounded number
+--- PASS: TestStructuredOutputSchemaWithAmplifyingLiteralIsRefused (0.00s)
+=== RUN   TestStructuredOutputValueWithAmplifyingLiteralIsRefused
+    numbound_test.go:147: refused in 11248 allocated bytes with a 218-byte error: Tool plugin returned structuredOutput with an unbounded number: number literal "1e999999" has effective exponent 999999 outside the supported range (|exponent| <= 400): a larger magnitude expands to an unbounded number
+--- PASS: TestStructuredOutputValueWithAmplifyingLiteralIsRefused (0.00s)
+PASS
+ok  	github.com/jixoai/keel/internal/durable	0.327s
+
+==============================================================
+ 3/4 modelprovider: validate.go compileInlineSchema
+==============================================================
+--- guard present
+862:// own numbound.CheckValue at that call site, exactly as agenttool's Validate and
+869:	if err := numbound.CheckValue(document); err != nil {
+
+--- NEGATIVE CONTROL: remove the guard
+removed 1 guard(s) from internal/modelprovider/validate.go
+869:	// NEGATIVE CONTROL: bound removed.
+--- modelprovider refusal tests with the bound removed (EXPECTED: FAIL on its own budget/length assertion)
+=== RUN   TestInlineConfigSchemaWithAmplifyingLiteralIsRefused
+    numbound_test.go:70: the amplifying literal must be refused
+--- FAIL: TestInlineConfigSchemaWithAmplifyingLiteralIsRefused (0.03s)
+=== RUN   TestSchemaSetDocumentWithAmplifyingLiteralIsRefused
+    numbound_test.go:103: the amplifying literal must be refused
+--- FAIL: TestSchemaSetDocumentWithAmplifyingLiteralIsRefused (0.02s)
+FAIL
+FAIL	github.com/jixoai/keel/internal/modelprovider	0.373s
+FAIL
+
+--- restore the bound
+0
+--- modelprovider refusal tests restored (EXPECTED: PASS)
+=== RUN   TestInlineConfigSchemaWithAmplifyingLiteralIsRefused
+    numbound_test.go:70: refused in 12208 allocated bytes with a 154-byte error: number literal "1e999999" has effective exponent 999999 outside the supported range (|exponent| <= 400): a larger magnitude expands to an unbounded number
+    numbound_test.go:90: provider type validation refused it with a 241-byte error: configSchema.inline (invalid_schema): inline schema does not compile as a JSON Schema: number literal "1e999999" has effective exponent 999999 outside the supported range (|exponent| <= 400): a larger magnitude expands to an unbounded number
+--- PASS: TestInlineConfigSchemaWithAmplifyingLiteralIsRefused (0.00s)
+=== RUN   TestSchemaSetDocumentWithAmplifyingLiteralIsRefused
+    numbound_test.go:103: refused in 8472 allocated bytes with a 255-byte error: schemas["family.config"] (invalid_schema): schema "family.config" does not compile as a JSON Schema: number literal "1e999999" has effective exponent 999999 outside the supported range (|exponent| <= 400): a larger magnitude expands to an unbounded number
+--- PASS: TestSchemaSetDocumentWithAmplifyingLiteralIsRefused (0.00s)
+PASS
+ok  	github.com/jixoai/keel/internal/modelprovider	0.090s
+
+==============================================================
+ 4/4 numbound: the bound itself (value scale, not a byte cap)
+==============================================================
+--- NEGATIVE CONTROL: restore the retracted 64-byte literal cap
+100:	// NEGATIVE CONTROL: the retracted 64-byte literal cap (PR #255 P1), so the
+--- numbound value-scale test with the bound removed (EXPECTED: FAIL on its own budget/length assertion)
+=== RUN   TestCheckLiteralMeasurementIsValueScale
+=== RUN   TestCheckLiteralMeasurementIsValueScale/1.0000000000…
+    numbound_test.go:122: 72-byte spelling "1.0000000000…" must be accepted: number literal too long
+=== RUN   TestCheckLiteralMeasurementIsValueScale/0.0000000000…
+    numbound_test.go:122: 302-byte spelling "0.0000000000…" must be accepted: number literal too long
+=== RUN   TestCheckLiteralMeasurementIsValueScale/1.0000000000…#01
+    numbound_test.go:122: 10240-byte spelling "1.0000000000…" must be accepted: number literal too long
+=== RUN   TestCheckLiteralMeasurementIsValueScale/0.0000000000…#01
+    numbound_test.go:122: 10242-byte spelling "0.0000000000…" must be accepted: number literal too long
+=== RUN   TestCheckLiteralMeasurementIsValueScale/1e6
+=== RUN   TestCheckLiteralMeasurementIsValueScale/2e0
+=== RUN   TestCheckLiteralMeasurementIsValueScale/2.0
+=== RUN   TestCheckLiteralMeasurementIsValueScale/1e8
+=== RUN   TestCheckLiteralMeasurementIsValueScale/1e-21
+=== RUN   TestCheckLiteralMeasurementIsValueScale/1e-300
+=== RUN   TestCheckLiteralMeasurementIsValueScale/0
+=== RUN   TestCheckLiteralMeasurementIsValueScale/1.5e2
+=== RUN   TestCheckLiteralMeasurementIsValueScale/9223372036854775807
+--- FAIL: TestCheckLiteralMeasurementIsValueScale (0.00s)
+    --- FAIL: TestCheckLiteralMeasurementIsValueScale/1.0000000000… (0.00s)
+    --- FAIL: TestCheckLiteralMeasurementIsValueScale/0.0000000000… (0.00s)
+    --- FAIL: TestCheckLiteralMeasurementIsValueScale/1.0000000000…#01 (0.00s)
+    --- FAIL: TestCheckLiteralMeasurementIsValueScale/0.0000000000…#01 (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/1e6 (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/2e0 (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/2.0 (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/1e8 (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/1e-21 (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/1e-300 (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/0 (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/1.5e2 (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/9223372036854775807 (0.00s)
+FAIL
+FAIL	github.com/jixoai/keel/internal/numbound	0.317s
+FAIL
+
+--- restore the value-scale check
+0
+--- numbound value-scale test restored (EXPECTED: PASS)
+=== RUN   TestCheckLiteralMeasurementIsValueScale
+=== RUN   TestCheckLiteralMeasurementIsValueScale/1.0000000000…
+=== RUN   TestCheckLiteralMeasurementIsValueScale/0.0000000000…
+=== RUN   TestCheckLiteralMeasurementIsValueScale/1.0000000000…#01
+=== RUN   TestCheckLiteralMeasurementIsValueScale/0.0000000000…#01
+=== RUN   TestCheckLiteralMeasurementIsValueScale/1e6
+=== RUN   TestCheckLiteralMeasurementIsValueScale/2e0
+=== RUN   TestCheckLiteralMeasurementIsValueScale/2.0
+=== RUN   TestCheckLiteralMeasurementIsValueScale/1e8
+=== RUN   TestCheckLiteralMeasurementIsValueScale/1e-21
+=== RUN   TestCheckLiteralMeasurementIsValueScale/1e-300
+=== RUN   TestCheckLiteralMeasurementIsValueScale/0
+=== RUN   TestCheckLiteralMeasurementIsValueScale/1.5e2
+=== RUN   TestCheckLiteralMeasurementIsValueScale/9223372036854775807
+--- PASS: TestCheckLiteralMeasurementIsValueScale (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/1.0000000000… (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/0.0000000000… (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/1.0000000000…#01 (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/0.0000000000…#01 (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/1e6 (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/2e0 (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/2.0 (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/1e8 (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/1e-21 (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/1e-300 (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/0 (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/1.5e2 (0.00s)
+    --- PASS: TestCheckLiteralMeasurementIsValueScale/9223372036854775807 (0.00s)
+PASS
+ok  	github.com/jixoai/keel/internal/numbound	0.307s
+
+==============================================================
+ final: every guard back, full gate
+==============================================================
+internal/agenttool/registry.go:0
+internal/durable/tool.go:0
+internal/durable/structured.go:0
+internal/modelprovider/validate.go:0
+internal/numbound/numbound.go:0
+ok  	github.com/jixoai/keel/internal/numbound	0.088s
+ok  	github.com/jixoai/keel/internal/modelkind	0.206s
+ok  	github.com/jixoai/keel/internal/agenttool	0.100s
+ok  	github.com/jixoai/keel/internal/durable	0.357s
+ok  	github.com/jixoai/keel/internal/modelprovider	0.103s
+exit=0

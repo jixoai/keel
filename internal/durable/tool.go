@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jixoai/keel/internal/agentcore"
+	"github.com/jixoai/keel/internal/numbound"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
@@ -316,6 +317,12 @@ func WithoutProgress() NestedOption {
 
 var schemaCache sync.Map // string -> *jsonschema.Schema
 
+// compileJSONSchema compiles one tool's Parameters/StructuredOutputSchema
+// document. Both are declared by the tool's author, which for a plugin-supplied
+// or MCP-supplied tool is third-party code, so the document's numbers are
+// untrusted: objCompiler.numVal expands a const/minimum/maximum exponent with
+// big.Rat at compile time. A document that passes this bound is the only kind
+// the cache ever stores, so a cache hit cannot bypass it.
 func compileJSONSchema(raw json.RawMessage) (*jsonschema.Schema, error) {
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return nil, nil
@@ -329,6 +336,9 @@ func compileJSONSchema(raw json.RawMessage) (*jsonschema.Schema, error) {
 	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
 	if err != nil {
 		return nil, err
+	}
+	if err := numbound.CheckValue(doc); err != nil {
+		return nil, fmt.Errorf("tool schema: %w", err)
 	}
 	c := jsonschema.NewCompiler()
 	loc := fmt.Sprintf("mem:///durable-%d.json", len(string(raw)))
@@ -372,6 +382,12 @@ func validateAgainst(schema *jsonschema.Schema, args json.RawMessage) error {
 	var inst any
 	if err := dec.Decode(&inst); err != nil {
 		return fmt.Errorf("arguments are not valid JSON: %v", err)
+	}
+	// The arguments are model-authored, so every number here is untrusted.
+	// jsonschema compares them with big.Rat in numValidate; a 1e999999 literal
+	// allocated ~11MB against a `maximum`. Refuse before the library sees it.
+	if err := numbound.CheckValue(inst); err != nil {
+		return fmt.Errorf("arguments: %w", err)
 	}
 	return schema.Validate(inst)
 }
