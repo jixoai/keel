@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/google/uuid"
@@ -355,5 +356,22 @@ func pendingInputEqual(a, b PendingInput) bool {
 		a.Frozen != b.Frozen || a.CreatedAt != b.CreatedAt {
 		return false
 	}
-	return string(a.Attachments) == string(b.Attachments)
+	// Attachments compare as JSON values, not bytes: Postgres stores them in
+	// jsonb, which is normalized (whitespace dropped, keys reordered) on the
+	// way back, while SQLite returns the text that was written. A byte
+	// comparison therefore fails on PG for an identical value.
+	return jsonEqual(a.Attachments, b.Attachments)
+}
+
+// jsonEqual reports whether two JSON documents mean the same value, tolerating
+// the formatting differences a jsonb round-trip introduces.
+func jsonEqual(a, b json.RawMessage) bool {
+	var av, bv any
+	if err := json.Unmarshal(a, &av); err != nil {
+		return string(a) == string(b)
+	}
+	if err := json.Unmarshal(b, &bv); err != nil {
+		return string(a) == string(b)
+	}
+	return reflect.DeepEqual(av, bv)
 }
