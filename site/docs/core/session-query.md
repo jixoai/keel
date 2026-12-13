@@ -14,7 +14,7 @@ Five read routes make a session's history, files and tasks legible without re-re
 | `GET /v1/sessions/{id}/task-panel` | task tree, members, ancestors, attachments, events | 200/500 members, 500/2000 events |
 | `GET /v1/sessions/{id}/file-preview` | a bounded page of one session file | 200 lines (max 2000), 256KiB |
 
-The routes are registered by `sessionQueryRoutes` (`internal/harnessapi/session_query.go:176`) and
+The routes are registered by `sessionQueryRoutes` (`internal/harnessapi/session_query.go:183`) and
 `taskPanelRoutes` (`internal/harnessapi/task_panel.go:142`). None of them writes state: search reads
 events, export reads events, deliverables and file-preview read `file_manifest`, and the task panel
 reads the task projection. A route whose seam is not wired answers **501** with `status: "not_wired"`
@@ -47,10 +47,10 @@ curl -sS -G "$API/v1/sessions/search" -H "Authorization: Bearer $KEY" \
 
 **Visibility is a relation, not a tenant scope.** Candidates are filtered through the same
 `Access.Visible(..., KeySessionRead, "session", ids)` seam the session list uses
-(`internal/harnessapi/session_query.go:341`); a denied decision is **403** and a partially visible page
+(`internal/harnessapi/session_query.go:348`); a denied decision is **403** and a partially visible page
 is filtered while its cursor stays valid. A deployment without the access surface fails closed with
 **503** instead of returning every session in the tenant
-(`internal/harnessapi/session_query.go:194`).
+(`internal/harnessapi/session_query.go:201`).
 
 Hit titles are derived, never stored: the session's title is the first `user.message` text, collapsed
 and truncated (`internal/sessiontitle/sessiontitle.go:1`). A hit and its list row therefore cannot
@@ -76,18 +76,18 @@ curl -sS -G "$API/v1/sessions/<id>/export" -H "Authorization: Bearer $KEY" \
 Export is a **bounded read of transcript text**, not a dump of the session. Only `user.message` and
 `assistant.message` are exported, and an event with no text is dropped; tool payloads, selections,
 attachments and the rest of the ledger never appear
-(`internal/harnessapi/session_query_pg.go:311`, `:306`, `:310`).
+(`internal/harnessapi/session_query_pg.go:329`, `:306`, `:310`).
 
 Assistant text is derived from content blocks: every `type:"text"` block is joined with newlines, and
-the legacy top-level `text` is the fallback (`internal/harnessapi/session_query_pg.go:311`). A
+the legacy top-level `text` is the fallback (`internal/harnessapi/session_query_pg.go:329`). A
 tool-only assistant message has no text and is excluded. This is the fix behind the export returning
 only user messages in earlier builds.
 
 | Bound | Value | Enforced at |
 |---|---|---|
 | Messages per page | 200 default, 500 max | `internal/harnessapi/session_query.go:54` |
-| Characters per message | 32,768 (`textTruncated` when cut) | `internal/harnessapi/session_query_pg.go:363` |
-| Bytes per page | 512KiB; the page stops at the last message that fits | `internal/harnessapi/session_query.go:446` |
+| Characters per message | 32,768 (`textTruncated` when cut) | `internal/harnessapi/session_query_pg.go:381` |
+| Bytes per page | 512KiB; the page stops at the last message that fits | `internal/harnessapi/session_query.go:473` |
 
 Each page reports `nextAfterSeq`, `hasMore` and `truncated`; `hasMore` is true when either the row
 bound or the byte bound stopped the page. NDJSON adds `X-Keel-Next-After-Seq` and `X-Keel-Has-More`
@@ -99,7 +99,7 @@ There is no "export everything" form: a caller that wants the whole transcript p
 ## 3. Deliverables
 
 `GET /v1/sessions/{id}/deliverables` lists the session's file manifest — the same projection the
-model's file tools write, never a second file truth (`internal/harnessapi/session_query.go:535`).
+model's file tools write, never a second file truth (`internal/harnessapi/session_query.go:562`).
 
 ```bash
 curl -sS -G "$API/v1/sessions/<id>/deliverables" -H "Authorization: Bearer $KEY" \
@@ -107,7 +107,7 @@ curl -sS -G "$API/v1/sessions/<id>/deliverables" -H "Authorization: Bearer $KEY"
 ```
 
 - Rows are sorted by `path`; the cursor is an opaque base64 of the last path, so the page is
-  keyset-stable while files are added (`internal/harnessapi/session_query.go:630`).
+  keyset-stable while files are added (`internal/harnessapi/session_query.go:657`).
 - Each row carries `hash`, `size`, `mode`, `updatedSeq`, `lastTaskId` and a `previewUrl` that points at
   the `file-preview` route for that exact `(path, hash)`.
 - `limit` is 1–500, default 100 (`internal/harnessapi/session_query.go:63`).

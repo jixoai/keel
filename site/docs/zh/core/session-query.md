@@ -14,7 +14,7 @@ title: 会话查询
 | `GET /v1/sessions/{id}/task-panel` | 任务树、成员、祖先、附件、事件 | 成员 200/500，事件 500/2000 |
 | `GET /v1/sessions/{id}/file-preview` | 单个会话文件的有界分页 | 200 行（最大 2000），256KiB |
 
-路由由 `sessionQueryRoutes`（`internal/harnessapi/session_query.go:176`）与
+路由由 `sessionQueryRoutes`（`internal/harnessapi/session_query.go:183`）与
 `taskPanelRoutes`（`internal/harnessapi/task_panel.go:142`）注册。没有一条会写状态：search 读事件、
 export 读事件、deliverables 与 file-preview 读 `file_manifest`、任务面板读任务投影。接入面未配置时
 返回 **501** 与 `status: "not_wired"`（`internal/harnessapi/models.go:111`）；会话不存在或跨租户
@@ -46,9 +46,9 @@ curl -sS -G "$API/v1/sessions/search" -H "Authorization: Bearer $KEY" \
 
 **可见性是关系，不是租户范围。** 候选行经过与会话列表同一个
 `Access.Visible(..., KeySessionRead, "session", ids)` 接缝过滤
-（`internal/harnessapi/session_query.go:341`）；拒绝即 **403**，部分可见则过滤该页而游标仍有效。
+（`internal/harnessapi/session_query.go:348`）；拒绝即 **403**，部分可见则过滤该页而游标仍有效。
 没有 access 接入面的部署 fail-closed 返回 **503**，而不是返回租户全部会话
-（`internal/harnessapi/session_query.go:194`）。
+（`internal/harnessapi/session_query.go:201`）。
 
 命中里的标题是派生的，不是存储的：会话标题取第一条 `user.message` 的文本，折叠空白并截断
 （`internal/sessiontitle/sessiontitle.go:1`）。因此命中与其列表行不可能互相矛盾。
@@ -71,17 +71,17 @@ curl -sS -G "$API/v1/sessions/<id>/export" -H "Authorization: Bearer $KEY" \
 
 导出是**有界的文本记录读取**，不是会话全量转储。只导出 `user.message` 与 `assistant.message`，
 没有文本的事件被丢弃；工具 payload、selection、附件以及账本其余内容都不会出现
-（`internal/harnessapi/session_query_pg.go:311`、`:306`、`:310`）。
+（`internal/harnessapi/session_query_pg.go:329`、`:306`、`:310`）。
 
 助手文本由 content 块派生：所有 `type:"text"` 块以换行连接，旧的顶层 `text` 作为兜底
-（`internal/harnessapi/session_query_pg.go:311`）。只有工具调用块、没有文本的助手消息被排除。
+（`internal/harnessapi/session_query_pg.go:329`）。只有工具调用块、没有文本的助手消息被排除。
 这正是早期版本「导出只有用户消息」的修复点。
 
 | 边界 | 值 | 执行位置 |
 |---|---|---|
 | 每页消息数 | 默认 200，最大 500 | `internal/harnessapi/session_query.go:54` |
-| 每条字符数 | 32,768（被截断时带 `textTruncated`） | `internal/harnessapi/session_query_pg.go:363` |
-| 每页字节数 | 512KiB；页在最后一条放得下的消息处停止 | `internal/harnessapi/session_query.go:446` |
+| 每条字符数 | 32,768（被截断时带 `textTruncated`） | `internal/harnessapi/session_query_pg.go:381` |
+| 每页字节数 | 512KiB；页在最后一条放得下的消息处停止 | `internal/harnessapi/session_query.go:473` |
 
 每页返回 `nextAfterSeq`、`hasMore`、`truncated`；行数上限或字节上限任一触发，`hasMore` 都为 true。
 NDJSON 额外给 `X-Keel-Next-After-Seq`、`X-Keel-Has-More` 与 `Content-Disposition` 文件名，
@@ -92,7 +92,7 @@ NDJSON 额外给 `X-Keel-Next-After-Seq`、`X-Keel-Has-More` 与 `Content-Dispos
 ## 3. Deliverables
 
 `GET /v1/sessions/{id}/deliverables` 列出该会话的文件 manifest——与模型文件工具写入的是同一个投影，
-不是第二份文件真值（`internal/harnessapi/session_query.go:535`）。
+不是第二份文件真值（`internal/harnessapi/session_query.go:562`）。
 
 ```bash
 curl -sS -G "$API/v1/sessions/<id>/deliverables" -H "Authorization: Bearer $KEY" \
@@ -100,7 +100,7 @@ curl -sS -G "$API/v1/sessions/<id>/deliverables" -H "Authorization: Bearer $KEY"
 ```
 
 - 按 `path` 排序；游标是最后一条 path 的 base64 不透明串，因此在文件持续新增时仍是稳定的
-  keyset 分页（`internal/harnessapi/session_query.go:630`）。
+  keyset 分页（`internal/harnessapi/session_query.go:657`）。
 - 每行带 `hash`、`size`、`mode`、`updatedSeq`、`lastTaskId`，以及指向该 `(path, hash)` 的
   `previewUrl`。
 - `limit` 1–500，默认 100（`internal/harnessapi/session_query.go:63`）。

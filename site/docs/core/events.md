@@ -50,7 +50,7 @@ Three clarifications that the source insists on (`internal/kernel/validate.go:34
 
 ## 2. Commit classes: who carries the fence
 
-`internal/kernel/kernel.go:292` defines four classes; a commit's class is a property of its kind,
+`internal/kernel/kernel.go:298` defines four classes; a commit's class is a property of its kind,
 not of the caller.
 
 | Class | Kinds | Fence (lease token) | Checked against |
@@ -63,11 +63,11 @@ not of the caller.
 The last class is the one that keeps "harness fact" from becoming "forged lease": a system-scoped
 commit is accepted only through the explicit system lane, so a harness-driven fact (a failed
 capture, a placement change, a notification ack) never has to fabricate an owner token
-(`internal/kernel/kernel.go:306`). A client cannot reach that lane at all: the edge endpoint is
+(`internal/kernel/kernel.go:312`). A client cannot reach that lane at all: the edge endpoint is
 exactly the `ClassEdge` entries.
 
 The edge whitelist is exactly the `ClassEdge` entries (`EdgeKinds()` in
-`internal/kernel/validate.go:116`), so `POST /v1/sessions/{id}/events` accepts `user.message` and
+`internal/kernel/validate.go:121`), so `POST /v1/sessions/{id}/events` accepts `user.message` and
 answers 400 for anything else; a cross-tenant or missing session answers 404. During a handoff
 drain, edge-scoped input still commits (that is how users keep typing while the process is being
 replaced) — the loop consumes it in whichever process owns the lease next
@@ -81,7 +81,7 @@ run row is never claimed.
 ## 3. Idempotency: one key, one scope
 
 A commit carries exactly one idempotency key, and the kind decides which space it lives in
-(`keyFor` in `internal/kernel/validate.go:204`):
+(`keyFor` in `internal/kernel/validate.go:211`):
 
 - `requestId` — `user.message`, `external.event`
 - `generationId` — `assistant.message`
@@ -91,12 +91,12 @@ A commit carries exactly one idempotency key, and the kind decides which space i
 - `task` — the six `task.*` kinds; `fs` — `fs.write`; `capture` / `capture-failed` — `fs.capture` /
   `fs.capture_failed`; `config` / `placement` / `supervision` / `guardrail` / `resume` /
   `notif-ack` / `notif-push` — the matching system-scoped kind
-  (`internal/kernel/kernel.go:234`)
+  (`internal/kernel/kernel.go:240`)
 - `compaction`, `run.started` and `run.failed` declare no key and must carry **none**; passing one
   is an error, not a silent ignore
 
 The uniqueness scope is `(tenant_id, session_id, dedupe_key)` — a partial unique index
-(`internal/store/schema.sql:117`). Consequences:
+(`internal/store/schema.sql:127`). Consequences:
 
 - **Retrying the same input is safe.** `POST /v1/sessions/{id}/input` with the same `requestId`
   returns the same submission (verified response: `{"created":true,"requestId":"…","seq":1,…}`);
@@ -107,12 +107,12 @@ The uniqueness scope is `(tenant_id, session_id, dedupe_key)` — a partial uniq
   the final log holds exactly one result per `toolCallId`. Replay-safe ≠ exactly-once, and the
   framework does not pretend otherwise (`docs/ARCHITECTURE.md:55`).
 - Comparing payloads ignores formatting: the same request with re-ordered keys or different
-  whitespace is still the same request (`samePayload`/`canonicalJSON`, `internal/kernel/validate.go:654`).
+  whitespace is still the same request (`samePayload`/`canonicalJSON`, `internal/kernel/validate.go:661`).
 
 ## 4. Delivery: `queue` and `guide`
 
 `user.message.payload.delivery` is the durable contract between the edge (which writes the intent)
-and the loop (which consumes it) (`internal/kernel/validate.go:394`):
+and the loop (which consumes it) (`internal/kernel/validate.go:401`):
 
 - **`queue`** (the default; an absent field means `queue`, so old clients and old dumps keep
   working): the input enters the model context after the current run ends, at the next claim.
@@ -152,7 +152,7 @@ it to answer a harder question: **is any input still unanswered?**
 
 The worker commits `run.finished` under the same lease before settling; a failed summary write does
 not change the run's terminal state. The status policy is `finishStatus`
-(`internal/kernel/validate.go:330`):
+(`internal/kernel/validate.go:337`):
 
 | Situation | Resulting run status |
 |---|---|
@@ -172,7 +172,7 @@ applies as usual (`docs/KERNEL.md:74`).
 events with a cursor. `GET /v1/sessions/{id}/events/stream?after=<seq>` is the SSE stream: the
 `id:` field of a frame is the event `seq`, so an SSE client resumes with `Last-Event-ID` (or
 `after`) and never misses committed events. Subscribers are woken by `LISTEN/NOTIFY` rather than
-polling (`internal/store/schema.sql:313`), with heartbeats as the backstop.
+polling (`internal/store/schema.sql:323`), with heartbeats as the backstop.
 
 **Partials are a bypass, not part of the ledger.** With `partials=1`, token-level frames are pushed
 as `event: partial` **without** an `id:`; they never enter the events table, never move
@@ -207,28 +207,28 @@ Those are run-row and process concerns; the log records facts a successor must b
 ## 8. Validation: what the kernel refuses
 
 The kernel validates payload shapes that a replay depends on, at commit time, because a bad payload
-in the log is permanent (`internal/kernel/validate.go:276`):
+in the log is permanent (`internal/kernel/validate.go:283`):
 
 - `user.message`: `text`/`requestId` must be strings if present; `delivery` must be exactly
   `queue`/`guide`; `selection` must be a JSON object; `retryOf` must be a non-negative integer.
   Unknown fields are allowed so the edge can carry metadata without a kernel change.
 - `assistant.message`: every `toolCall` block must have an `id` and a `name`, and no `id` may repeat
   inside the message — otherwise a result could no longer be attached to a unique call
-  (`internal/kernel/validate.go:276`).
+  (`internal/kernel/validate.go:283`).
 - `tool.result`: `payload.toolCallId` must equal the request's `toolCallId`, and the result must
-  point at a committed assistant call for that id (`internal/kernel/validate.go:300`).
+  point at a committed assistant call for that id (`internal/kernel/validate.go:307`).
 - `run.finished`: `status` must be one of `done`/`failed`/`cancelled`; counters must be
   non-negative integers when present; `toolTimings` must be an array of objects (never null)
-  (`internal/kernel/validate.go:433`).
+  (`internal/kernel/validate.go:440`).
 - `external.event`: the payload must name `backend` and `externalRef`, and `stateOwner` must be
-  `external` when present (`internal/kernel/validate.go:586`).
+  `external` when present (`internal/kernel/validate.go:593`).
 
 ## 9. Ask the server, do not guess
 
 The wire contract for clients is versioned: Harness API is prefixed `/v1` and only grows
 (`internal/harnessapi/api.go:59`). A client must not infer features from a binary version; it asks
 `GET /v1/capabilities` and downgrades on `false` flags. The document is the feature map built in
-`internal/harnessapi/api.go:754`; abridged — deployment-wired blocks (`plugins`, `pluginRevision`,
+`internal/harnessapi/api.go:763`; abridged — deployment-wired blocks (`plugins`, `pluginRevision`,
 `mcpApps`, `configFile`) appear only when that seam is wired, and every feature flag follows the
 seam it actually needs:
 

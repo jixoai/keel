@@ -44,7 +44,7 @@ edge-scoped 条目。
 
 ## 2. 提交分类：谁携带 fence
 
-`internal/kernel/kernel.go:292` 定义四个类别；提交的类别由 kind 决定，不由调用方决定。
+`internal/kernel/kernel.go:298` 定义四个类别；提交的类别由 kind 决定，不由调用方决定。
 
 | 类别 | kind | fence（lease token） | 校验对象 |
 |---|---|---|---|
@@ -55,9 +55,9 @@ edge-scoped 条目。
 
 最后这一类的作用，是让「harness 事实」不会变成「伪造租约」：system-scoped 提交只接受显式的 system
 车道，因此 harness 驱动的事实（失败的捕获、placement 变更、通知 ack）从不需要伪造 owner token
-（`internal/kernel/kernel.go:306`）。客户端根本触达不到该车道：edge 端点恰好只收 `ClassEdge` 条目。
+（`internal/kernel/kernel.go:312`）。客户端根本触达不到该车道：edge 端点恰好只收 `ClassEdge` 条目。
 
-edge 白名单恰好是 `ClassEdge` 条目（`internal/kernel/validate.go:116` 的 `EdgeKinds()`），因此
+edge 白名单恰好是 `ClassEdge` 条目（`internal/kernel/validate.go:121` 的 `EdgeKinds()`），因此
 `POST /v1/sessions/{id}/events` 只收 `user.message`，其他一律 400；跨租户或不存在的会话 404。
 handoff drain 期间 edge 输入照常落账（这就是「换进程时用户还能打字」的机制）——由下一个持有租约的
 进程消费（`docs/SERVICE-GRAPH.md:204`）。
@@ -68,7 +68,7 @@ handoff drain 期间 edge 输入照常落账（这就是「换进程时用户还
 
 ## 3. 幂等：一个键，一个作用域
 
-一次提交恰好携带一个幂等键，由 kind 决定它属于哪个空间（`internal/kernel/validate.go:204` 的 `keyFor`）：
+一次提交恰好携带一个幂等键，由 kind 决定它属于哪个空间（`internal/kernel/validate.go:211` 的 `keyFor`）：
 
 - `requestId` — `user.message`、`external.event`
 - `generationId` — `assistant.message`
@@ -77,11 +77,11 @@ handoff drain 期间 edge 输入照常落账（这就是「换进程时用户还
   仍去重（`internal/kernel/validate.go:53`）
 - `task` — 六个 `task.*`；`fs` — `fs.write`；`capture` / `capture-failed` — `fs.capture` /
   `fs.capture_failed`；`config` / `placement` / `supervision` / `guardrail` / `resume` / `notif-ack` /
-  `notif-push` — 对应的 system-scoped kind（`internal/kernel/kernel.go:234`）
+  `notif-push` — 对应的 system-scoped kind（`internal/kernel/kernel.go:240`）
 - `compaction`、`run.started`、`run.failed` 不声明键，**必须不带**；传了就是错误，而不是被静默忽略。
 
 唯一性作用域是 `(tenant_id, session_id, dedupe_key)`——一个部分唯一索引
-（`internal/store/schema.sql:117`）。推论：
+（`internal/store/schema.sql:127`）。推论：
 
 - **重试同一输入是安全的**。带同一 `requestId` 重投 `POST /v1/sessions/{id}/input` 返回同一
   submission（实测响应：`{"created":true,"requestId":"…","seq":1,…}`）；作用域是会话，因此两个会话里
@@ -90,12 +90,12 @@ handoff drain 期间 edge 输入照常落账（这就是「换进程时用户还
   但同一 dedupe key 每个会话只能插入一次，所以最终日志里每个 `toolCallId` 恰好一条结果。
   replay-safe ≠ exactly-once，框架不假装保证前者等于后者（`docs/ARCHITECTURE.md:55`）。
 - 载荷比较忽略格式：键顺序不同、空白不同仍是同一个请求（`samePayload`/`canonicalJSON`，
-  `internal/kernel/validate.go:654`）。
+  `internal/kernel/validate.go:661`）。
 
 ## 4. 投递模式：`queue` 与 `guide`
 
 `user.message.payload.delivery` 是 edge（写意图）与 loop（消费意图）之间的 durable 契约
-（`internal/kernel/validate.go:394`）：
+（`internal/kernel/validate.go:401`）：
 
 - **`queue`**（缺省；字段缺失即 `queue`，因此旧客户端与旧 dump 继续可用）：run 结束后、下一次
   claim 时才进入模型上下文。
@@ -126,7 +126,7 @@ handoff drain 期间 edge 输入照常落账（这就是「换进程时用户还
 ## 6. 结算：状态策略
 
 worker 在 settle 之前用同一 lease 提交 `run.finished`；摘要写入失败不改变 run 终态。状态策略是
-`finishStatus`（`internal/kernel/validate.go:330`）：
+`finishStatus`（`internal/kernel/validate.go:337`）：
 
 | 情形 | 结果 run 状态 |
 |---|---|
@@ -144,7 +144,7 @@ provider 失败按 PI 语义是 `stopReason: error` 的终止消息；runner 把
 **快照与续传**。`GET /v1/sessions/{id}/events?after=<seq>&limit=<n>` 返回已提交事件与游标。
 `GET /v1/sessions/{id}/events/stream?after=<seq>` 是 SSE 流：帧的 `id:` 字段就是事件 `seq`，因此
 SSE 客户端用 `Last-Event-ID`（或 `after`）续传，绝不丢已提交事件。订阅者由 `LISTEN/NOTIFY` 唤醒而非
-轮询（`internal/store/schema.sql:313`），心跳是兜底。
+轮询（`internal/store/schema.sql:323`），心跳是兜底。
 
 **partial 是旁路，不属于账本**。开启 `partials=1` 时，token 级帧以 `event: partial` 推送且**不带**
 `id:`；它们从不写入事件表、从不移动 `Last-Event-ID`、断线后不重放。partial 期间断线的客户端重连后
@@ -175,25 +175,25 @@ data: {"retry_after_ms":3000}
 ## 8. 校验：内核拒绝什么
 
 内核在提交时校验「重放所依赖」的载荷形状，因为坏载荷一旦进日志就是永久的
-（`internal/kernel/validate.go:276`）：
+（`internal/kernel/validate.go:283`）：
 
 - `user.message`：`text`/`requestId` 若存在必须是字符串；`delivery` 必须是 `queue`/`guide`；
   `selection` 必须是 JSON 对象；`retryOf` 必须是非负整数。未知字段允许存在，以便 edge 携带元数据而
   无需改内核。
 - `assistant.message`：每个 `toolCall` 块必须有 `id` 与 `name`，且同一消息内 `id` 不得重复——否则
-  结果无法附着到唯一的调用（`internal/kernel/validate.go:276`）。
+  结果无法附着到唯一的调用（`internal/kernel/validate.go:283`）。
 - `tool.result`：`payload.toolCallId` 必须与请求的 `toolCallId` 相等，且必须指向已提交的对应
-  assistant 调用（`internal/kernel/validate.go:300`）。
+  assistant 调用（`internal/kernel/validate.go:307`）。
 - `run.finished`：`status` 必须是 `done`/`failed`/`cancelled` 之一；计数器若存在必须是非负整数；
-  `toolTimings` 必须是对象数组（不得为 null）（`internal/kernel/validate.go:433`）。
+  `toolTimings` 必须是对象数组（不得为 null）（`internal/kernel/validate.go:440`）。
 - `external.event`：载荷必须带 `backend` 与 `externalRef`；`stateOwner` 若存在必须为 `external`
-  （`internal/kernel/validate.go:586`）。
+  （`internal/kernel/validate.go:593`）。
 
 ## 9. 问服务端，不要猜
 
 客户端的线契约是版本化的：Harness API 以 `/v1` 前缀且只增不改（`internal/harnessapi/api.go:59`）。
 客户端不得从二进制版本推断特性；它问 `GET /v1/capabilities` 并对 `false` 降级。该文档由
-`internal/harnessapi/api.go:754` 的 feature 映射构建；下面是有省略的形态——依赖部署接线的块
+`internal/harnessapi/api.go:763` 的 feature 映射构建；下面是有省略的形态——依赖部署接线的块
 （`plugins`、`pluginRevision`、`mcpApps`、`configFile`）只在其 seam 接线时出现，且每个 feature flag
 都跟随它真正需要的 seam：
 

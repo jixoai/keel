@@ -61,16 +61,16 @@ SQLite 在 `internal/store/sqliteadapter` / `internal/kernel/sqlite.go` 的迁�
 | `usage_ledger` | 每次 provider 请求一行，以 runner 生成的 `request_id` 为键 | 刻意**没有价格列**；usage 恢复后把 `unaccounted` 行原地升级 |
 | `mcp_oauth_pending` / `mcp_oauth_credentials` | MCP OAuth 状态机与加密凭据 | AES-256-GCM，AAD = tenant+server |
 | `model_settings` / `model_settings_history` / `tenant_secrets` | 租户模型文档 + 密钥存储 | 密钥加密存储；配置里只出现引用 |
-| `groups` / `session_placement` | 放置容器与每个会话的租约（`epoch` + `lease_until`） | run 槽位按组从 `runs` 计数、租户配额跨组计数，两个 worker 无法超卖同一组（`internal/store/schema.sql:894`、`internal/store/schema.sql:935`） |
-| `file_manifest` / `session_snapshot` | 文件插件的 path → hash 投影，以及按事件 seq 记录 tree hash | 两者都是投影：`fs.write` 先落账再改 manifest，fork/快照按 tree 物化前缀（`internal/store/schema.sql:855`、`internal/store/schema.sql:871`） |
-| `task_cards` / `task_events` | 任务面板的卡片行与其事件流 | 卡片是 UI 记忆；durable 的 `tasks` 行才是调度记账（`internal/store/schema.sql:749`、`internal/store/schema.sql:773`） |
-| `plugins` / `plugin_audit` | 已安装插件清单与 append-only 审计 | 刻意是进程级：插件启用不是租户事实，租户角色在它上面没有任何授权（`internal/store/schema.sql:582`、`internal/store/schema.sql:603`） |
-| `notifications` | 按租户的通知行 | `push_attempted_at` 是让「只推一次」跨重启成立的 compare-and-set（`internal/store/schema.sql:825`） |
+| `groups` / `session_placement` | 放置容器与每个会话的租约（`epoch` + `lease_until`） | run 槽位按组从 `runs` 计数、租户配额跨组计数，两个 worker 无法超卖同一组（`internal/store/schema.sql:904`、`internal/store/schema.sql:945`） |
+| `file_manifest` / `session_snapshot` | 文件插件的 path → hash 投影，以及按事件 seq 记录 tree hash | 两者都是投影：`fs.write` 先落账再改 manifest，fork/快照按 tree 物化前缀（`internal/store/schema.sql:865`、`internal/store/schema.sql:881`） |
+| `task_cards` / `task_events` | 任务面板的卡片行与其事件流 | 卡片是 UI 记忆；durable 的 `tasks` 行才是调度记账（`internal/store/schema.sql:759`、`internal/store/schema.sql:783`） |
+| `plugins` / `plugin_audit` | 已安装插件清单与 append-only 审计 | 刻意是进程级：插件启用不是租户事实，租户角色在它上面没有任何授权（`internal/store/schema.sql:592`、`internal/store/schema.sql:613`） |
+| `notifications` | 按租户的通知行 | `push_attempted_at` 是让「只推一次」跨重启成立的 compare-and-set（`internal/store/schema.sql:835`） |
 
 两处存储侧行为对运行时很重要：
 
 - **追加即通知**。PostgreSQL mount 的 `AFTER INSERT` 触发器发
-  `pg_notify('keel_events', tenant:session:seq)`（`internal/store/schema.sql:207`）；SQLite
+  `pg_notify('keel_events', tenant:session:seq)`（`internal/store/schema.sql:217`）；SQLite
   使用进程内 commit bus。订阅者按自己的游标重读日志，因此丢一次通知只损失一个心跳周期。
 - **就绪检查深入到 schema，并与存活分离**。`GET /v1/ready` 不只 Ping core mount（SQLite
   控制库或 PostgreSQL），还检查运行 schema（内核迁移 0001/0003/0004/0005 的列、外部会话标记、

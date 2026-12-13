@@ -14,7 +14,7 @@ Keel 在两种存储引擎下都是多租户。**PostgreSQL mount** 使用一个
 
 `tenants` 保存身份与边缘限额（`internal/store/schema.sql:5`），以及配置文档和每次写入都会变动的
 revision（`internal/store/schema.sql:16`）。`quota_storage_bytes` 通过 `ALTER` 追加，让既有库收敛而不是
-重建（`internal/store/schema.sql:703`）。
+重建（`internal/store/schema.sql:713`）。
 
 ## 2. 行级安全默认开启
 
@@ -77,7 +77,7 @@ curl -s http://127.0.0.1:13750/v1/quota \
 ```
 
 `/v1/quota` 需要带 app-read 权限的 key；运维路由在访问矩阵里标记为 `ModeOperator`，普通租户凭据无法做
-provisioning（`internal/accessgate/matrix.go:184`、`internal/accessgate/matrix.go:533`）。
+provisioning（`internal/accessgate/matrix.go:189`、`internal/accessgate/matrix.go:542`）。
 
 ## 5. 单租户 `keel serve` 与多租户 `cmd/runtime`
 

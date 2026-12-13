@@ -19,7 +19,7 @@ Core 各包（`internal/kernel`、`internal/loop`、`internal/agentcore`、`inte
 | --- | --- | --- |
 | 这条事件可以落账吗？ | Core（契约内核） | `internal/kernel/validate.go:46` |
 | 此刻谁拥有这个会话？ | Core（租约 + fencing epoch） | `internal/kernel/lease.go:16` |
-| 模型看到什么？ | Harness 宿主装配 + loop | `internal/agent/runner.go:302` |
+| 模型看到什么？ | Harness 宿主装配 + loop | `internal/agent/runner.go:306` |
 | 这次 run 有哪些工具？ | Harness（宿主 registry + 插件工具） | `internal/agenttool/registry.go` |
 | 这个工具可以执行吗？它看到了什么？ | Harness（hooks、审批、策略） | `internal/harnessext/hooks.go:18` |
 | 哪些插件处于激活状态？ | Harness（插件运行时） | `internal/harnessext/plugin.go:163` |
@@ -57,9 +57,9 @@ keel serve（单进程）
 ├─ HTTP 边缘            /v1/tenants, /v1/sessions/{id}/input, /v1/sessions/{id}/events[/stream],
 │                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:177
 ├─ 产品 API（Harness API）
-│   ├─ 能力发现         GET /v1/capabilities                        internal/harnessapi/api.go:742
-│   ├─ 会话             GET /v1/sessions, POST …/{id}/cancel        internal/harnessapi/api.go:543
-│   ├─ 审批             GET/POST /v1/sessions/{id}/decisions[/…]    internal/harnessapi/api.go:557
+│   ├─ 能力发现         GET /v1/capabilities                        internal/harnessapi/api.go:751
+│   ├─ 会话             GET /v1/sessions, POST …/{id}/cancel        internal/harnessapi/api.go:550
+│   ├─ 审批             GET/POST /v1/sessions/{id}/decisions[/…]    internal/harnessapi/api.go:566
 │   ├─ 任务             POST/PATCH /v1/sessions/{id}/tasks[/…]      internal/harnessapi/task_write.go:100
 │   ├─ 插件             GET /v1/plugins, POST …/install|{id}/enable|disable|uninstall|update,
 │   │                   GET …/audit, POST /v1/plugin-approvals/{id} internal/harnessapi/plugins.go:56

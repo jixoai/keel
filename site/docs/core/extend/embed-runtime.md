@@ -43,7 +43,7 @@ Both entry points build the same pieces in the same order; `cmd/runtime` is the 
    (`cmd/runtime/main.go:111`, `internal/kernel/pg.go:68`).
 3. `kernel.New(kernelLog, kernel.Options{Audit, Limits, OnCommit})` — the ledger object; `OnCommit`
    feeds metrics without blocking the write path (`cmd/runtime/main.go:137`,
-   `internal/kernel/kernel.go:592`).
+   `internal/kernel/kernel.go:598`).
 4. `servicehost.Boot(ctx, cfg)` — resolves the default loadout from the tenant document, applies it
    through the service-graph engine, asserts every run-path service is `ACTIVE`, and starts the
    host ticker that collects expired generations (`cmd/runtime/main.go:398`,
@@ -121,7 +121,7 @@ func main() {
 Key points, all enforced by the code rather than by convention:
 
 - `servicehost.Boot` fails if any service on the run path is not `ACTIVE`
-  (`internal/servicehost/host.go:356`); a half-assembled graph never starts.
+  (`internal/servicehost/host.go:360`); a half-assembled graph never starts.
 - You never receive the events table. Everything durable goes through `kern.Commit`.
 - You can run the assembly **without a worker** (`Options.Worker = false`, or `-no-worker` on
   `cmd/runtime`) to serve API and projection only, and run workers as a separate fleet.

@@ -45,7 +45,7 @@
 - **恢复即重放**。新进程不需要任何内存态延续；它读日志后继续。唯一仍在的协调状态是租约行（见下）。
 
 账本同时驱动在线投递：`AFTER INSERT` 触发器发 `pg_notify('keel_events', …)`，SSE 订阅者因此是**被唤醒**
-而不是轮询（`internal/store/schema.sql:207`）。丢一次通知的代价是一个心跳周期，永远不会丢数据。
+而不是轮询（`internal/store/schema.sql:217`）。丢一次通知的代价是一个心跳周期，永远不会丢数据。
 
 ## 2. 内核：四件事，别无其他
 
@@ -139,7 +139,7 @@ id 命中、last write wins，命中即**整行**替换（`impl` + `params`，pa
 `[assembly].file` 取得路径（不再是 `--config-file` / `KEEL_CONFIG_FILE`）（`docs/ASSEMBLY.md:203`）。文件缺失 = 空配置；非法
 文件 = 启动失败；轮转是原子的，产出不可变版本并由 run pin 住，锚点落在账本序列上。当前生效版本在
 `GET /v1/capabilities` 的 `configFile` 块暴露——hash、revision、anchor 与 capture mode，从不含本机路径
-（`internal/harnessapi/api.go:711`）。
+（`internal/harnessapi/api.go:720`）。
 
 两处边界是刻意保留、并在源文档里写明的：只有 `serve` mode bundle 接线（headless/tui/sdk 直接报错），
 `config.toml` 的 row 已被严格解析并随版本 pin，但非 service row 尚未进入生产服务图
@@ -180,7 +180,7 @@ id 命中、last write wins，命中即**整行**替换（`impl` + `params`，pa
 **Reload**。`Runtime.Reload` 应用新文档：新 run 用新 generation；在途 run 继续用旧实例；旧代进入
 `RETIRING`（不接新 run），引用归零或 drain 截止后按反序卸载。截止后 `CollectExpired` 强制卸载，并把
 仍持有旧代的 lease 标为 broken——持有者必须让 run 以 `drain-expired` 诊断失败
-（`internal/servicehost/host.go:1185`、`docs/LOADOUT.md:111`）。宿主 ticker 周期调用
+（`internal/servicehost/host.go:1189`、`docs/LOADOUT.md:111`）。宿主 ticker 周期调用
 `CollectExpired`，空闲进程也不会永远留着一代旧 effects（`docs/LOADOUT.md:115`）。
 
 **Conformance 门（fail-closed）**。任何提供 `ctx.loop` 的服务都必须给出 PI conformance manifest，

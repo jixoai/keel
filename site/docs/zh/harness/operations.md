@@ -121,8 +121,8 @@ TUI 是同一个客户端（同一份 TSX、同一个 Harness API）在终端宿
 | 插件从哪来 | 二进制内嵌的内置清单（`internal/pluginpkg/builtin/`，共十二个）**加上**启动时在插件根下发现的包 |
 | 安装 / 升级 | `POST /v1/plugins/install` `{path}`；`POST /v1/plugins/{id}/update` `{path?}`——两阶段：`202` 打开 durable 审批（由 `POST /v1/plugin-approvals/{decisionId}` 作答），带 `decisionId` 重试回答 `201`；拒绝为 `409` |
 | 启用 / 停用 / 卸载 | `POST /v1/plugins/{id}/enable`（同理 `disable`、`uninstall`）；卸载要求先 `disabled` 且无启用依赖方；内置插件只能停用，不能卸载 |
-| 状态 | 持久化在 `plugins` 表（`internal/store/schema.sql:582`）：`installed`/`enabled`/`disabled`/`failed`/`invalid`；包消失时行保留状态，让原因可见 |
-| 审计 | `GET /v1/plugins/audit`（`internal/store/schema.sql:603`）：每次生命周期动作、每次被拒审批或权限拒绝，按 `after` 做 keyset 分页 |
+| 状态 | 持久化在 `plugins` 表（`internal/store/schema.sql:592`）：`installed`/`enabled`/`disabled`/`failed`/`invalid`；包消失时行保留状态，让原因可见 |
+| 审计 | `GET /v1/plugins/audit`（`internal/store/schema.sql:613`）：每次生命周期动作、每次被拒审批或权限拒绝，按 `after` 做 keyset 分页 |
 | 在哪可见 | `GET /v1/plugins`（`internal/harnessapi/plugins.go:56`）+ web 插件页；已启用插件的 UI 在 `/plugins/<id>/` |
 | 持久化规则 | 持久化的停用状态跨重启保留；只有首次启动才应用内置插件的默认启用值 |
 
