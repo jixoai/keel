@@ -1249,7 +1249,12 @@ export function TurnRow(props: {
    * committed input to re-ask. A maintenance turn (compaction) has none: the
    * server would refuse the retry, so the button must not be offered. */
   const hasCommittedInput = () => props.turn().visibleInputs.some((input) => input.seq !== undefined);
+  // A frozen session accepts no action at all: the honest UI is "no entry
+  // point", not "entry point that errors". The server would refuse this retry
+  // with 409 session_frozen, so the control is absent while the lock is in
+  // force and returns when it is cleared.
   const retryable = () =>
+    !store.sessionFreeze().frozen &&
     props.turn().status !== "running" &&
     props.turn().status !== "settling" &&
     hasCommittedInput() &&

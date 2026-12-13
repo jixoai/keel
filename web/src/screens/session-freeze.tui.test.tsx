@@ -3,6 +3,19 @@
 // freeze/unfreeze action is gated by can("session.freeze") plus ownership.
 import { expect, open, test } from "nsh/test";
 
+/** Wait for a state that arrives asynchronously (the harness clears the lock
+ * after a tick). Fails with a clear message instead of hanging the suite. */
+async function waitUntil(predicate: () => boolean, timeoutMs = 4000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (predicate()) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error("state did not settle in time");
+}
+
+const screenOf = (view: { texts: () => string[] }) => view.texts().join("\n");
+
 const openHarness = (scenario: string) =>
   open("./session-freeze.harness.tsx", { width: 1200, host: { params: { scenario } } });
 
@@ -44,4 +57,23 @@ test("会话列表：冻结会话留在列表并带只读锁标记", async () =>
 
   expect(app.texts().join("\n")).toContain("冻结会话");
   expect(app.texts().join("\n")).toContain("只读");
+});
+// P1-A (change keel-session-freeze): a frozen session accepts no action, so the
+// settled turn must not offer 重试 at all — the server would answer 409
+// session_frozen, and "entry point that errors" is the dishonest shape. The
+// control returns when the lock clears.
+test("冻结时重试控件不出现，解冻后恢复", async () => {
+  const app = await openHarness("history-unfrozen");
+  await app.waitFor("id:conversation-list");
+  await app.waitFor("id:session-frozen-banner");
+
+  // Frozen: the lock is in force, the retry control is absent.
+  expect(app.shows("label:重试本回合")).toBe(false);
+  expect(screenOf(app)).not.toContain("重试");
+
+  // Unfreeze (the harness clears the projection after 400ms): the control
+  // returns without a reload, and the lock banner is gone.
+  await waitUntil(() => app.shows("label:重试本回合"));
+  expect(app.shows("id:session-frozen-banner")).toBe(false);
+  expect(screenOf(app)).toContain("重试");
 });

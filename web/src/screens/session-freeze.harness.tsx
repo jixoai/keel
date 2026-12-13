@@ -27,7 +27,7 @@ const pending: QueueItemView[] = [
 const view = (): ConversationView => ({
   sessionId: SESSION,
   turns:
-    scenario() === "history"
+    scenario() === "history" || scenario() === "history-unfrozen"
       ? [
           {
             turnId: "t_1",
@@ -86,6 +86,12 @@ store.sessionFreeze.set({
   freezeReason: "等待安全复核",
 });
 store.conversation.set(view());
+
+// `history-unfrozen` starts frozen, then clears the lock, so one test can
+// assert both halves (control absent while frozen, present after unfreeze).
+if (scenario() === "history-unfrozen") {
+  setTimeout(() => store.sessionFreeze.set({ frozen: false }), 400);
+}
 
 function Harness() {
   if (scenario() === "list") {
