@@ -214,7 +214,7 @@
     },
     "internal/accessgate/matrix.go": {
       "197": "c7af8c806c861c6e9a690d13f17a15d5411537e6eb03a24f5c0dfa6a1e3ac995",
-      "550": "1618b511182b0f8be5220001e022746f4e14ab4dffc609f7fc94a5175e0f87b9"
+      "556": "1618b511182b0f8be5220001e022746f4e14ab4dffc609f7fc94a5175e0f87b9"
     },
     "internal/agent/messages.go": {
       "30": "0e0cc7b4e56605795ae3ca6e883ff2f4b3bf314ce77ed67beb4c722fd741827c"
@@ -1245,7 +1245,7 @@
       "docs/HOST.md:262",
       "docs/HOST.md:270",
       "internal/accessgate/matrix.go:197",
-      "internal/accessgate/matrix.go:550",
+      "internal/accessgate/matrix.go:556",
       "internal/harnessapi/tenancy.go:7",
       "internal/harnessapi/tenancy.go:56",
       "internal/harnessapi/tenancy.go:58",
@@ -2068,7 +2068,7 @@
       "docs/HOST.md:262",
       "docs/HOST.md:270",
       "internal/accessgate/matrix.go:197",
-      "internal/accessgate/matrix.go:550",
+      "internal/accessgate/matrix.go:556",
       "internal/harnessapi/tenancy.go:7",
       "internal/harnessapi/tenancy.go:56",
       "internal/harnessapi/tenancy.go:58",
