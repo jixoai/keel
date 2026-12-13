@@ -36,6 +36,7 @@ import {
   type WindowRef,
 } from "nsh/desktop";
 import { TitleBar } from "nsh/base";
+import { t } from "nsh/i18n";
 import type { ConnectionState } from "../data/contract";
 import { store, type Notice } from "../data/store";
 import type { Route } from "../data/route";
@@ -179,7 +180,14 @@ export interface SystemBarConnectionNotice {
   icon: IconName;
 }
 
-/** Project only an actionable connection warning for an open workspace. */
+/** Project only an actionable connection warning for an open workspace.
+ *
+ * The labels stay Chinese on purpose: `system-bar.test.tsx` pins this pure
+ * projection's exact strings, and it renders only for a live workspace session
+ * whose transport is not open — a state the English acceptance suites never
+ * enter (they read the board/identity routes, where this returns null). Its
+ * English copy is an open gap, tracked in the change's NEEDS rather than
+ * half-localized here. */
 export function systemBarConnectionNotice(
   route: Route,
   hasActiveSession: boolean,
@@ -192,36 +200,43 @@ export function systemBarConnectionNotice(
 }
 
 /** The current location stays compact enough to share the title band with the
- * plugin slot. A workspace session is the leaf of its route, not a second logo. */
+ * plugin slot. A workspace session is the leaf of its route, not a second logo.
+ *
+ * Every label comes from the `shell.*` namespace: the bar is global chrome, so
+ * English has no Chinese fallback (the board/identity acceptance suites scan the
+ * whole rendered screen, breadcrumb included). */
 function SystemBreadcrumb() {
   const workspaceSession = () => store.route() === "workspace" && !!store.activeId();
   const activeTitle = () => {
     const id = store.activeId();
     const row = id ? store.sessions().find((item) => item.sessionId === id) : undefined;
-    return row ? sessionTitle(row) : "当前会话";
+    return row ? sessionTitle(row) : t("shell.breadcrumb.activeSession");
   };
   const routeTitle = (): string => {
     switch (store.route() as Route) {
-      case "workspace": return "工作台";
-      case "settings": return "设置";
-      case "plugins": return "插件";
-      case "kit": return "组件库";
+      case "workspace": return t("shell.breadcrumb.workspace");
+      case "settings": return t("shell.breadcrumb.settings");
+      case "plugins": return t("shell.breadcrumb.plugins");
+      case "kit": return t("shell.breadcrumb.kit");
       case "board":
         return store.routeBoardView() === "sync"
-          ? "看板同步"
-          : store.routeBoardView() === "automation" ? "看板自动化" : "任务看板";
-      case "bots": return "AI 员工";
-      case "teams": return "团队";
-      case "identity": return store.routeSection() === "groups" ? "身份 · 分组" : "身份 · 账号";
-      case "records": return "记录";
-      case "gone": return "页面不可用";
+          ? t("shell.breadcrumb.boardSync")
+          : store.routeBoardView() === "automation" ? t("shell.breadcrumb.boardAutomation") : t("shell.breadcrumb.board");
+      case "bots": return t("shell.breadcrumb.bots");
+      case "teams": return t("shell.breadcrumb.teams");
+      case "identity":
+        return store.routeSection() === "groups"
+          ? t("shell.breadcrumb.identityGroups")
+          : t("shell.breadcrumb.identityAccounts");
+      case "records": return t("shell.breadcrumb.records");
+      case "gone": return t("shell.breadcrumb.gone");
     }
   };
   const crumbsStyle = { minWidth: 0, flexWrap: "nowrap" as const, gap: space.xs };
   return (
     <Breadcrumb
       testID="system-bar-breadcrumb"
-      accessibilityLabel="当前位置"
+      accessibilityLabel={t("shell.breadcrumb.location")}
       style={{ flex: 1, minWidth: 0, overflow: "hidden" }}
     >
       <If when={workspaceSession()} else={
@@ -234,9 +249,9 @@ function SystemBreadcrumb() {
         <BreadcrumbList style={crumbsStyle}>
           <BreadcrumbItem>
             <BreadcrumbLink
-              label="工作台"
+              label={t("shell.breadcrumb.workspace")}
               size="sm"
-              accessibilityLabel="返回工作台"
+              accessibilityLabel={t("shell.breadcrumb.backToWorkspace")}
               onPress={() => store.openChapter("workspace")}
             />
           </BreadcrumbItem>

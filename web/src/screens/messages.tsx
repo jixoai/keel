@@ -580,8 +580,14 @@ function ToolFamilyGroup(props: {
   );
 }
 
-/** A segment's tool work as one card: the kit's Card face, the summary row as
- * the fold's handle, each family (or lone call) as a row inside. */
+/** A segment's tool work as one surface: the summary row is the fold's handle,
+ * each family (or lone call) as a row inside. The group starts collapsed: the
+ * answer is the conversation's subject and the tool work is its evidence, so the
+ * reader opens evidence when they want it (DESIGN-LANGUAGE-V2's reading column).
+ * `conversation.tui.test.tsx` pins that default ("工具工作默认收束"). A tool that
+ * carries a ready plugin renderer still opens by default inside the group —
+ * `hasPluginToolRenderer` on the row — so #259's AI surface is never two clicks
+ * away once the group is open. */
 function ToolGroup(props: { segment: WorkSegment; running: boolean; waiting?: boolean }) {
   const key = props.segment.segmentId;
   const calls = () => props.segment.toolCalls;

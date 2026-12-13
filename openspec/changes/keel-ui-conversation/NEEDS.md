@@ -21,6 +21,13 @@ Boundaries recorded: the fixture has no cancellation transition; expired approva
 - `nsh test --target web` is blocked by upstream `nsh-testing v0.9.0` (`screen.rs:2789`). The TUI-target run of `conversation.web.test.tsx` is **vacuous for its browser-only cases** (`forward()` rejects with `ERR_NSH_TEST_UNSUPPORTED`, the case returns early); it must not be cited as browser coverage. The browser *keyboard* behavior is not covered at all: the CDP capture script sends no Home/End/PageUp/PageDown. The packaged pairs cover layout/state, not key handling.
 - Real service/tenant, real SSE latency, native devices and windows/real-hardware touch are not exercised. Fixture evidence only.
 - Cancellation transitions and real-service five-state failures remain unverified end to end.
+- The rebase (2026-12-13) moved the new breadcrumb's labels into the `shell.*`
+  locale namespace because global chrome is scanned by the English acceptance
+  suites. `systemBarConnectionNotice`'s three labels (`连接已断开` / `正在重连` /
+  `连接中`) are still Chinese literals: it renders only for a live workspace
+  session whose transport is not open, which the English suites never enter, and
+  `system-bar.test.tsx` pins its exact strings. English copy for that notice is an
+  open gap.
 
 ## Review
 
