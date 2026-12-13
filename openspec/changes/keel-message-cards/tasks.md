@@ -32,6 +32,6 @@
 
 ## 4. Gates
 
-- [ ] 4.1 `go build ./...`, focused `go test` for store/httpapi/kernel; `nsh check`;
+- [x] 4.1 `go build ./...`, focused `go test` for store/httpapi/kernel; `nsh check`;
       conversation/composer TUI suites; strict OpenSpec; shards `--check`.
 - [ ] 4.2 Independent A/B/C; no archive, no #228 close, no push before review.
