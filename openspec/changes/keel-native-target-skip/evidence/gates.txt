@@ -1,0 +1,5 @@
+$ nsh check
+exit=0
+$ node scripts/web-tests-shards.mjs --check
+web-tests shards: 130 files (a=42, b=44, c=44); union matches git ls-files and the tree; no duplicates
+exit=0

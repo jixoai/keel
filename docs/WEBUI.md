@@ -10,7 +10,7 @@ TUI target 里运行（`keel tui`）。它只消费两样东西：`@keel/chat-su
 ```bash
 cd web
 nsh check                                   # 类型检查
-nsh test --target tui                       # 同一份代码在 TUI 宿主上跑全量行为测试
+env -u KEEL_AGENT_URL nsh test --target tui  # 同一份代码在 TUI 宿主上跑全量行为测试
 cd ..
 scripts/package-web.sh                      # 静态站点 → web/dist/web/keel/Keel/（含 theme.json）
 ```
@@ -109,20 +109,26 @@ bridge fetch、实时语音 WebSocket 握手）无法加 header：客户端先�
 
 `native-shell.test.tsx` 与 `native-settings.test.tsx` 断言的是**打包原生壳**的行为：
 启动契约命中、store 自动 claim 本机管理员会话、没有登录门/退出控件、设置页显示本机
-管理员卡。它们只在真实 AppKit 宿主 + launcher 环境变量下执行；TUI/headless 没有 native
-信号，runner 把 native 套件显示为 `skipped`（不是 `✓ ... (0ms)`）。
+管理员卡。它们只在真实 AppKit 宿主 + launcher 环境变量下执行；TUI/headless 未导出
+`KEEL_AGENT_URL` 时没有 native 信号，runner 把 native 套件显示为 `skipped`（不是
+`✓ ... (0ms)`）。即使 TUI 下误导出 `KEEL_AGENT_URL`，target 探针也会让 native 套件
+保持 skipped；`--target macos` 漏掉 `KEEL_AGENT_URL` 则会明确失败，不允许 `0 passed`
+的 native 证据命令以 exit 0 收场。
 
 ```bash
 cd web
 
-# TUI：native 套件 skipped，仅 Web 回退用例执行
-nsh test --target tui src/screens/native-shell.test.tsx
-nsh test --target tui src/screens/native-settings.test.tsx
+# TUI：显式撤掉 launcher 变量；native 套件 skipped，仅 Web 回退用例执行
+env -u KEEL_AGENT_URL nsh test --target tui src/screens/native-shell.test.tsx
+env -u KEEL_AGENT_URL nsh test --target tui src/screens/native-settings.test.tsx
 
-# Native：两个文件分别执行（nsh test 一次只接受一个 PATH）
+# Native：两个文件分别执行（nsh test 一次只接受一个 PATH），launcher 变量内联
 KEEL_AGENT_URL=http://127.0.0.1:13750 nsh test --target macos src/screens/native-shell.test.tsx
 KEEL_AGENT_URL=http://127.0.0.1:13750 nsh test --target macos src/screens/native-settings.test.tsx
 ```
+
+native 证据必须看到 `1 passed`；`0 passed` 不算 native 证据。`nsh test --target macos`
+若漏掉 `KEEL_AGENT_URL`，native 用例会失败并给出 export 提示（exit 非 0）。
 
 - `native-shell.test.tsx`：启动契约判定为 native → store 自动 claim 本地管理员会话，
   不渲染登录门/退出控件。TUI 下只验证 Web 回退（登录门在、设置卡不在），用例名写明
@@ -130,6 +136,8 @@ KEEL_AGENT_URL=http://127.0.0.1:13750 nsh test --target macos src/screens/native
 - `native-settings.test.tsx`：完整 `SettingsScreen` 在 native 壳里的「通用 › 当前账号」
   卡，无 `退出 / 切换账号`；该用例同时把截图写到
   `openspec/changes/archive/2026-12-11-keel-native-admin/evidence/native-settings-after.png`。
+  注意：native 运行会重写这条已归档的截图路径（弄脏 archive）；TUI 运行由
+  `writeNativeEvidence` 守卫，不会写它。
 - `store.local-admin.test.ts` / `auth-gate.test.tsx`：claim 500 / 网络错误落到 native
   重试面，不回退密码登录、不无限重试，服务恢复后重试可进入。它们是 TUI 用例，用 test
   seam 显式播放 native 启动，不依赖 macOS 宿主。
@@ -138,9 +146,10 @@ KEEL_AGENT_URL=http://127.0.0.1:13750 nsh test --target macos src/screens/native
 `web-tests` 在**每个 PR 与 main push** 上跑全量 web/TUI 套件，三个并行分片 job
 （`web-tests (a)`、`web-tests (b)`、`web-tests (c)`）。它们跑在 `ubuntu-latest`、
 `timeout-minutes: 40`，NSH 由 `native-shell/setup-nsh@v1` 固定在 `v0.9.0`，并断言 action
-的 resolved `version` 恰为 `0.9.0`。三个 job 与 Go 的 `gates` / `race` / `test-windows`
-并行，不是它们的 `needs`；没有 quarantine/allowed-failure 清单、没有重试、没有
-`continue-on-error`，任何用例失败即红。
+的 resolved `version` 恰为 `0.9.0`。三个 job 与 Go 的 `gates` / `race` / `test-windows`、
+独立的 `citations`（site path:line 锁）并行，不是它们的 `needs`；`image` 仍只
+`needs: [gates, race]`，`chaos-nightly` 仅在 schedule / workflow_dispatch 运行。没有
+quarantine/allowed-failure 清单、没有重试、没有 `continue-on-error`，任何用例失败即红。
 
 分片是实测后的决定，不是预设：单 job 首次 PR run（`e8d7afef`，run `48948528550`）耗时
 **33m27s**（suite step 33m09s；runner totals 29m35s），超过 25 分钟预算。`nsh test` 一次只接受一个 PATH，且
