@@ -132,6 +132,19 @@ func (a *VideoAdapter) Generate(ctx context.Context, session string, req VideoRe
 	result.Usage.Videos = 0
 	result.Usage.Bytes = 0
 	for _, asset := range batch.Assets {
+		if artifact, streamed, err := persistStreamedAsset(ctx, a.Fetcher, a.Store, FamilyVideo, session, asset, a.MaxAssetBytes); streamed {
+			if err != nil {
+				var adapterErr *Error
+				if ok := asAdapterError(err, &adapterErr); ok {
+					return VideoResult{}, adapterErr
+				}
+				return VideoResult{}, artifactError(FamilyVideo, "store", err)
+			}
+			result.Videos = append(result.Videos, artifact)
+			result.Usage.Videos++
+			result.Usage.Bytes += artifact.Size
+			continue
+		}
 		data, mime, err := a.assetBytes(ctx, asset)
 		if err != nil {
 			return VideoResult{}, err

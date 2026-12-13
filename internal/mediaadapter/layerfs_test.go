@@ -1,6 +1,7 @@
 package mediaadapter
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -48,6 +49,24 @@ func readLayerFSObject(t *testing.T, store *layerfs.Store, hash layerfs.Hash) []
 		t.Fatal(err)
 	}
 	return data
+}
+
+func TestLayerFSPutStreamRejectsEmptyObject(t *testing.T) {
+	store := openTestLayerFS(t)
+	_, err := (&LayerFSStore{Store: store}).PutStream(context.Background(), StreamArtifactInput{
+		Session:  "session-empty",
+		Kind:     ArtifactImage,
+		Mime:     "image/png",
+		Body:     bytes.NewReader(nil),
+		MaxBytes: 1 << 20,
+	})
+	if err == nil {
+		t.Fatal("an empty stream must not become a persisted artifact")
+	}
+	var typed *Error
+	if !errors.As(err, &typed) || typed.Kind != KindRequest || !strings.Contains(typed.Message, "artifact bytes are empty") {
+		t.Fatalf("error = %v, want the same empty-bytes refusal as Put", err)
+	}
 }
 
 func TestLayerFSStorePersistsEveryMediaFamily(t *testing.T) {

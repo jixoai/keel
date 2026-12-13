@@ -921,6 +921,86 @@ func TestOpenAIVideoJobConcurrentReplayClaimsOnce(t *testing.T) {
 	}
 }
 
+func TestOpenAIVideoJobConcurrentReplayWaitsOutReservationWindow(t *testing.T) {
+	var mu sync.Mutex
+	creates := 0
+	reserveReturned := make(chan struct{})
+	releaseWinner := make(chan struct{})
+	var reserveOnce, releaseOnce sync.Once
+	release := func() { releaseOnce.Do(func() { close(releaseWinner) }) }
+	defer release()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/videos":
+			mu.Lock()
+			creates++
+			mu.Unlock()
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"id":"video_concurrent","status":"queued","model":"vid-1"}`)
+		case r.Method == http.MethodGet && r.URL.Path == "/videos/video_concurrent":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"id":"video_concurrent","status":"completed","model":"vid-1"}`)
+		case r.Method == http.MethodGet && r.URL.Path == "/videos/video_concurrent/content":
+			w.Header().Set("Content-Type", "video/mp4")
+			_, _ = w.Write([]byte("concurrent-mp4"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	// The winner is gated between Reserve and BeginSubmit, i.e. the interval
+	// the reservation-time lease must cover on a slow (Windows) fsync. A 40ms
+	// poll budget is far shorter than that gate.
+	journal := &journalWithReserveGate{
+		LayerFSVideoJobJournal: &LayerFSVideoJobJournal{
+			Dir:         t.TempDir(),
+			ReserveWait: 40 * time.Millisecond,
+			ReservePoll: time.Millisecond,
+		},
+		afterReserve: func() {
+			reserveOnce.Do(func() { close(reserveReturned) })
+			<-releaseWinner
+		},
+	}
+	provider, err := NewOpenAIVideoProvider(OpenAIVideoConfig{
+		BaseURL: server.URL, APIKey: "video-key", Model: "vid-model",
+		PollInterval: time.Millisecond,
+		JobTimeout:   30 * time.Second,
+		Journal:      journal,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := jobCallContext(t, "session-slow-create", "call-slow-create")
+	errs := make([]error, 2)
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		_, errs[0] = provider.GenerateVideo(ctx, VideoRequest{Prompt: "slow"})
+	}()
+	waitForTaskSignal(t, reserveReturned, "winner reservation")
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		_, errs[1] = provider.GenerateVideo(ctx, VideoRequest{Prompt: "slow"})
+	}()
+	time.Sleep(200 * time.Millisecond)
+	release()
+	wg.Wait()
+	for index, err := range errs {
+		if err != nil {
+			t.Fatalf("caller %d: %v", index, err)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if creates != 1 {
+		t.Fatalf("create calls = %d, want exactly 1", creates)
+	}
+}
+
 func TestOpenAIVideoJobCreatingReservationFailsClosed(t *testing.T) {
 	creates := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

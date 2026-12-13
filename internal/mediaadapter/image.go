@@ -213,6 +213,19 @@ func (a *ImageAdapter) Generate(ctx context.Context, session string, req ImageRe
 	result.Usage.Images = 0
 	result.Usage.Bytes = 0
 	for _, asset := range batch.Assets {
+		if artifact, streamed, err := persistStreamedAsset(ctx, a.Fetcher, a.Store, FamilyImage, session, asset, a.MaxAssetBytes); streamed {
+			if err != nil {
+				var adapterErr *Error
+				if ok := asAdapterError(err, &adapterErr); ok {
+					return ImageResult{}, adapterErr
+				}
+				return ImageResult{}, artifactError(FamilyImage, "store", err)
+			}
+			result.Images = append(result.Images, artifact)
+			result.Usage.Images++
+			result.Usage.Bytes += artifact.Size
+			continue
+		}
 		data, mime, err := a.assetBytes(ctx, asset, FamilyImage)
 		if err != nil {
 			return ImageResult{}, err

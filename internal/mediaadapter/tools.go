@@ -60,11 +60,14 @@ const (
 
 // ToolFailure is the failure envelope shared by the media tools. Request is the
 // input echo that makes a retry possible without reconstructing the call; it
-// never contains image bytes or credentials.
+// never contains image bytes or credentials. TaskID is the asynchronous task
+// handle when a provider already acknowledged a submit (a timed-out poll keeps
+// it so an operator can inspect or resume the task without resubmitting).
 type ToolFailure struct {
 	Success   bool         `json:"success"`
 	Error     string       `json:"error"`
 	ErrorType string       `json:"error_type"`
+	TaskID    string       `json:"task_id,omitempty"`
 	Retryable bool         `json:"retryable"`
 	Fields    []FieldError `json:"fields,omitempty"`
 	Request   any          `json:"request,omitempty"`
@@ -102,7 +105,24 @@ func toolFailureFromError(family string, err error, request any) agentcore.Agent
 		if kind == "" {
 			kind = string(KindProviderUnavailable)
 		}
-		return toolFailure(typed.Error(), kind, typed.Retryable, typed.Fields, request)
+		result := toolFailure(typed.Error(), kind, typed.Retryable, typed.Fields, request)
+		if typed.TaskID != "" {
+			// The task may already be billable; keep the handle in the stable
+			// envelope (and in Details) so an operator can resume it without
+			// resubmitting.
+			if payload, ok := result.StructuredContent.(ToolFailure); ok {
+				payload.TaskID = typed.TaskID
+				raw, _ := json.Marshal(payload)
+				result.Content = agentcore.ContentList{agentcore.NewTextContent(string(raw))}
+				result.StructuredContent = payload
+				result.Details = map[string]any{
+					"errorType": kind,
+					"retryable": typed.Retryable,
+					"taskId":    typed.TaskID,
+				}
+			}
+		}
+		return result
 	}
 	if err != nil {
 		return toolFailure(err.Error(), string(KindProviderUnavailable), true, nil, request)
@@ -210,8 +230,14 @@ func (t *ImageTool) ExecutionMode() agentcore.ToolExecutionMode {
 }
 
 // Execute implements agentcore.AgentTool.
-func (t *ImageTool) Execute(ctx context.Context, _ string, args json.RawMessage, _ agentcore.ToolUpdateFunc) (toolResult agentcore.AgentToolResult, err error) {
+func (t *ImageTool) Execute(ctx context.Context, callID string, args json.RawMessage, _ agentcore.ToolUpdateFunc) (toolResult agentcore.AgentToolResult, err error) {
 	defer recoverToolPanic(FamilyImage, &toolResult, &err)
+	// The task-job wire uses the durable tool-call identity for its billable
+	// submit journal. The synchronous wire ignores it, so an empty id is not a
+	// new failure mode here; the provider that needs it fails closed.
+	if callID = strings.TrimSpace(callID); callID != "" {
+		ctx = WithToolCallID(ctx, callID)
+	}
 	var input ImageToolArgs
 	if err := json.Unmarshal(args, &input); err != nil {
 		return toolFailure("arguments are not valid JSON: "+err.Error(), ToolCodeInvalidArguments, false, nil, nil), nil

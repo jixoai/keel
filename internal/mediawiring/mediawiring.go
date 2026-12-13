@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/layerfs"
@@ -22,6 +23,19 @@ const (
 	FamilyTTS      = "tts"
 	FamilySTT      = "stt"
 	FamilyDecision = "decision"
+)
+
+// task-job wire paths. The provider base includes the /v1 root
+// (https://host/v1); the submit endpoints are the OpenAI-shaped generation
+// paths and the status endpoint is the shared task one. They are the wire the
+// Owner verified against the real base (jixoai/keel#133).
+const (
+	taskJobImageSubmitPath = "/images/generations"
+	taskJobVideoSubmitPath = "/videos/generations"
+	taskJobTasksPath       = "/tasks/{id}"
+	// taskJobMaxResponseBytes bounds one task status document. A status body is
+	// small (ids, progress, result URLs); the media bytes never travel here.
+	taskJobMaxResponseBytes = 1 << 20
 )
 
 // familyOrder is the stable order tools are appended to the host registry.
@@ -58,6 +72,10 @@ type Options struct {
 	Fetcher mediaadapter.AssetFetcher
 	// MaxAssetBytes bounds one generated asset. Zero uses mediaadapter's default.
 	MaxAssetBytes int64
+	// TaskJobPollInterval overrides the task-job wire's poll cadence. Zero
+	// keeps the documented 5s interval; it exists so a wiring test can drive
+	// the real provider without sleeping for the production cadence.
+	TaskJobPollInterval time.Duration
 	// validateOnly is set by ValidateModels: the settings save path checks the
 	// provider/decision shape, not whether this process happens to hold the
 	// artifact seam (which it always does when serving).
@@ -350,24 +368,13 @@ func buildImageTool(resolved resolved, opts Options, catalog map[mediaModelKey]s
 	// this keeps the pre-PR2 tool-presence rule for an invalid base URL while
 	// Build still performs no secret-store IO (the route resolves the real key
 	// when it is used).
-	if _, err := mediaadapter.NewHTTPImageProvider(mediaadapter.HTTPImageConfig{
-		BaseURL: candidate.provider.API.BaseURL,
-		Model:   candidate.model.ModelID,
-		Client:  httpClient(opts),
-		Store:   opts.Artifacts,
-	}); err != nil {
+	if _, err := newImageWire(candidate.provider, candidate.model.ModelID, "", opts); err != nil {
 		state.Reason = err.Error()
 		return nil, state, []modelcfg.Issue{issue(candidate.provider.ProviderID, "media.image", err.Error())}
 	}
 	routes := buildMediaRouteMap(resolved, opts, FamilyImage, catalog,
 		func(provider modelcfg.ProviderView, model modelcfg.ModelView, apiKey string) (mediaadapter.ImageProvider, error) {
-			return mediaadapter.NewHTTPImageProvider(mediaadapter.HTTPImageConfig{
-				BaseURL: provider.API.BaseURL,
-				APIKey:  apiKey,
-				Model:   model.ModelID,
-				Client:  httpClient(opts),
-				Store:   opts.Artifacts,
-			})
+			return newImageWire(provider, model.ModelID, apiKey, opts)
 		},
 		func(reason string) mediaadapter.ImageProvider { return &failingImageProvider{reason: reason} },
 	)
@@ -400,28 +407,13 @@ func buildVideoTool(resolved resolved, opts Options, catalog map[mediaModelKey]s
 		state.Reason = "provider has no base URL"
 		return nil, state, []modelcfg.Issue{issue(candidate.provider.ProviderID, "api.baseUrl", "base URL is required")}
 	}
-	if _, err := mediaadapter.NewOpenAIVideoProvider(mediaadapter.OpenAIVideoConfig{
-		BaseURL:       candidate.provider.API.BaseURL,
-		Model:         candidate.model.ModelID,
-		Client:        httpClient(opts),
-		MaxAssetBytes: opts.MaxAssetBytes,
-		Fetcher:       fetcher(opts),
-		Store:         opts.Artifacts,
-	}); err != nil {
+	if _, err := newVideoWire(candidate.provider, candidate.model.ModelID, "", opts); err != nil {
 		state.Reason = err.Error()
 		return nil, state, []modelcfg.Issue{issue(candidate.provider.ProviderID, "media.video", err.Error())}
 	}
 	routes := buildMediaRouteMap(resolved, opts, FamilyVideo, catalog,
 		func(provider modelcfg.ProviderView, model modelcfg.ModelView, apiKey string) (mediaadapter.VideoProvider, error) {
-			return mediaadapter.NewOpenAIVideoProvider(mediaadapter.OpenAIVideoConfig{
-				BaseURL:       provider.API.BaseURL,
-				APIKey:        apiKey,
-				Model:         model.ModelID,
-				Client:        httpClient(opts),
-				MaxAssetBytes: opts.MaxAssetBytes,
-				Fetcher:       fetcher(opts),
-				Store:         opts.Artifacts,
-			})
+			return newVideoWire(provider, model.ModelID, apiKey, opts)
 		},
 		func(reason string) mediaadapter.VideoProvider { return &failingVideoProvider{reason: reason} },
 	)
@@ -454,4 +446,63 @@ func summary(result Result) string {
 		}
 	}
 	return strings.Join(parts, " ")
+}
+
+// newImageWire builds the image provider a route resolves to. The provider's
+// api.wire selects the transport: an absent wire keeps the synchronous
+// OpenAI-images wire (the pre-existing behaviour), MediaWireTaskJob selects the
+// asynchronous task-job wire (submit -> GET /tasks/{id} -> result URL).
+//
+// Validation-only construction passes an empty key; no request is sent here,
+// so Build still performs no secret-store IO and no network call.
+func newImageWire(provider modelcfg.ProviderView, modelID, apiKey string, opts Options) (mediaadapter.ImageProvider, error) {
+	if strings.TrimSpace(provider.API.Wire) == modelcfg.MediaWireTaskJob {
+		return mediaadapter.NewTaskJobImageProvider(mediaadapter.TaskJobImageConfig{
+			BaseURL:          provider.API.BaseURL,
+			APIKey:           apiKey,
+			Model:            modelID,
+			SubmitPath:       taskJobImageSubmitPath,
+			TasksPath:        taskJobTasksPath,
+			Client:           httpClient(opts),
+			MaxResponseBytes: taskJobMaxResponseBytes,
+			PollInterval:     opts.TaskJobPollInterval,
+			Store:            opts.Artifacts,
+		})
+	}
+	return mediaadapter.NewHTTPImageProvider(mediaadapter.HTTPImageConfig{
+		BaseURL: provider.API.BaseURL,
+		APIKey:  apiKey,
+		Model:   modelID,
+		Client:  httpClient(opts),
+		Store:   opts.Artifacts,
+	})
+}
+
+// newVideoWire is the video counterpart. An absent wire keeps the OpenAI
+// videos asynchronous job wire (create -> poll -> content) added in PR3; the
+// task-job token selects the shared submit -> GET /tasks/{id} -> result URL
+// transport the APIMart-derived base uses.
+func newVideoWire(provider modelcfg.ProviderView, modelID, apiKey string, opts Options) (mediaadapter.VideoProvider, error) {
+	if strings.TrimSpace(provider.API.Wire) == modelcfg.MediaWireTaskJob {
+		return mediaadapter.NewTaskJobVideoProvider(mediaadapter.TaskJobVideoConfig{
+			BaseURL:          provider.API.BaseURL,
+			APIKey:           apiKey,
+			Model:            modelID,
+			SubmitPath:       taskJobVideoSubmitPath,
+			TasksPath:        taskJobTasksPath,
+			Client:           httpClient(opts),
+			MaxResponseBytes: taskJobMaxResponseBytes,
+			PollInterval:     opts.TaskJobPollInterval,
+			Store:            opts.Artifacts,
+		})
+	}
+	return mediaadapter.NewOpenAIVideoProvider(mediaadapter.OpenAIVideoConfig{
+		BaseURL:       provider.API.BaseURL,
+		APIKey:        apiKey,
+		Model:         modelID,
+		Client:        httpClient(opts),
+		MaxAssetBytes: opts.MaxAssetBytes,
+		Fetcher:       fetcher(opts),
+		Store:         opts.Artifacts,
+	})
 }

@@ -1,6 +1,8 @@
 package mediaadapter
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -77,6 +79,31 @@ type ArtifactStore interface {
 	Put(ctx context.Context, in ArtifactInput) (Artifact, error)
 }
 
+// StreamArtifactInput is one streaming write. Body is read once with a bounded
+// buffer; Mime may be a fallback known before the body. ResolveMime, when set,
+// is called after the body is fully consumed so a fetcher can report the
+// response Content-Type it observed (the value then wins over Mime).
+type StreamArtifactInput struct {
+	Session        string
+	Kind           string
+	Mime           string
+	Body           io.Reader
+	MaxBytes       int64
+	Width          int
+	Height         int
+	DurationMillis int64
+	Name           string
+	ResolveMime    func() string
+}
+
+// StreamArtifactStore is the optional streaming form of ArtifactStore. The
+// production LayerFSStore implements it; the adapters use it whenever both the
+// fetcher and the store support it, so a provider-hosted asset never has to be
+// materialized as one []byte.
+type StreamArtifactStore interface {
+	PutStream(ctx context.Context, in StreamArtifactInput) (Artifact, error)
+}
+
 // LayerFSStore is the production ArtifactStore: it writes the bytes into the
 // layerfs content-addressed store, records the read-side metadata the session
 // artifact route serves (one record per tenant+session+object in the owner
@@ -93,8 +120,10 @@ type LayerFSStore struct {
 }
 
 var (
-	_ ArtifactStore = (*LayerFSStore)(nil)
-	_ AssetFetcher  = (*HTTPFetcher)(nil)
+	_ ArtifactStore         = (*LayerFSStore)(nil)
+	_ StreamArtifactStore   = (*LayerFSStore)(nil)
+	_ AssetFetcher          = (*HTTPFetcher)(nil)
+	_ StreamingAssetFetcher = (*HTTPFetcher)(nil)
 )
 
 // Put implements ArtifactStore.
@@ -121,6 +150,82 @@ func (s *LayerFSStore) Put(ctx context.Context, in ArtifactInput) (Artifact, err
 	if err != nil {
 		return Artifact{}, artifactError("artifact", "put", err)
 	}
+	return s.commit(ctx, in, mimeType, hash, size)
+}
+
+// PutStream implements StreamArtifactStore. The body is spooled exactly once
+// into layerfs's bounded writer; neither the download nor a full copy of the
+// asset is held in memory.
+func (s *LayerFSStore) PutStream(ctx context.Context, in StreamArtifactInput) (Artifact, error) {
+	if s == nil || s.Store == nil {
+		return Artifact{}, configError("artifact", "put", "layerfs store is not configured")
+	}
+	if strings.TrimSpace(in.Session) == "" {
+		return Artifact{}, requestError("artifact", "put", "artifact session is required for retention", []FieldError{{
+			Field: "session", Message: "the layerfs reference owner is missing",
+		}})
+	}
+	if in.Body == nil {
+		return Artifact{}, requestError("artifact", "put", "artifact body is required", nil)
+	}
+	// Validate the initial declaration before touching the body; the response
+	// MIME may still arrive with the stream (ResolveMime) and is validated
+	// before any metadata is written.
+	if _, err := artifactMime(in.Kind, in.Mime); err != nil {
+		return Artifact{}, err
+	}
+	limit := in.MaxBytes
+	if limit <= 0 {
+		limit = DefaultAssetBytes
+	}
+	// Spool one byte past the limit so the size check is authoritative without
+	// preallocating or reading the whole object. A rejected write is never
+	// retained or given metadata; the unreferenced CAS object is GC-eligible.
+	buffered := bufio.NewReader(in.Body)
+	if _, err := buffered.Peek(1); err != nil {
+		if errors.Is(err, io.EOF) {
+			return Artifact{}, requestError("artifact", "put", "artifact bytes are empty", nil)
+		}
+		return Artifact{}, artifactError("artifact", "put", err)
+	}
+	hash, size, err := s.Store.Put(io.LimitReader(buffered, limit+1))
+	if err != nil {
+		return Artifact{}, artifactError("artifact", "put", err)
+	}
+	if size == 0 {
+		return Artifact{}, requestError("artifact", "put", "artifact bytes are empty", nil)
+	}
+	if size > limit {
+		return Artifact{}, &Error{
+			Family: "artifact", Op: "fetch", Kind: KindUpstream,
+			Message: fmt.Sprintf("asset exceeds the %d-byte limit", limit),
+		}
+	}
+	mimeType := in.Mime
+	if in.ResolveMime != nil {
+		if resolved := strings.TrimSpace(in.ResolveMime()); resolved != "" {
+			mimeType = resolved
+		}
+	}
+	mimeType, err = artifactMime(in.Kind, mimeType)
+	if err != nil {
+		return Artifact{}, err
+	}
+	return s.commit(ctx, ArtifactInput{
+		Session:        in.Session,
+		Kind:           in.Kind,
+		Mime:           mimeType,
+		Width:          in.Width,
+		Height:         in.Height,
+		DurationMillis: in.DurationMillis,
+		Name:           in.Name,
+	}, mimeType, hash, size)
+}
+
+// commit writes the read-side metadata/owner records and the retention
+// reference, then renders the public artifact. The ordering keeps a crash from
+// returning a reference whose metadata was never written.
+func (s *LayerFSStore) commit(ctx context.Context, in ArtifactInput, mimeType string, hash layerfs.Hash, size int64) (Artifact, error) {
 	// The read-side metadata and owner marker are written before the retention
 	// reference: a crash between the two leaves an unreferenced object (GC may
 	// collect it) rather than a retained artifact the session artifact route
@@ -242,6 +347,20 @@ type FetchedAsset struct {
 // with a URL, and the adapter — not the model — decides whether to fetch it.
 type AssetFetcher interface {
 	Fetch(ctx context.Context, rawURL string) (FetchedAsset, error)
+}
+
+// StreamFetchResult is the metadata of a streamed download.
+type StreamFetchResult struct {
+	Mime string
+	Size int64
+}
+
+// StreamingAssetFetcher is the optional streaming form of AssetFetcher. It
+// copies at most maxBytes into dst through a bounded buffer and never holds the
+// whole asset. The production HTTPFetcher implements it; the adapter uses it
+// when the artifact store also implements StreamArtifactStore.
+type StreamingAssetFetcher interface {
+	FetchTo(ctx context.Context, rawURL string, dst io.Writer, maxBytes int64) (StreamFetchResult, error)
 }
 
 // HTTPFetcher is the default AssetFetcher. It never sends a credential: the
@@ -509,51 +628,205 @@ func publicAssetIP(ip net.IP) bool {
 	return true
 }
 
-// Fetch implements AssetFetcher.
+// Fetch implements AssetFetcher. It is the bounded compatibility path for
+// callers that still need a []byte; the adapter prefers FetchTo whenever the
+// store can stream.
 func (f *HTTPFetcher) Fetch(ctx context.Context, rawURL string) (FetchedAsset, error) {
+	var buffer bytes.Buffer
+	result, err := f.FetchTo(ctx, rawURL, &buffer, 0)
+	if err != nil {
+		return FetchedAsset{}, err
+	}
+	return FetchedAsset{Data: buffer.Bytes(), Mime: result.Mime}, nil
+}
+
+// FetchTo implements StreamingAssetFetcher. The response body flows through a
+// bounded copy buffer into dst; only a 512-byte content-sniffing prefix is kept.
+// The same SSRF-safe client, redirect policy, status check and size ceiling as
+// Fetch apply on every hop.
+func (f *HTTPFetcher) FetchTo(ctx context.Context, rawURL string, dst io.Writer, maxBytes int64) (StreamFetchResult, error) {
+	if dst == nil {
+		return StreamFetchResult{}, configError("artifact", "fetch", "asset stream destination is required")
+	}
+	resp, err := f.get(ctx, rawURL)
+	if err != nil {
+		return StreamFetchResult{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	limit := f.MaxBytes
+	if limit <= 0 {
+		limit = DefaultAssetBytes
+	}
+	if maxBytes > 0 && maxBytes < limit {
+		limit = maxBytes
+	}
+	mimeType := strings.TrimSpace(strings.Split(resp.Header.Get("Content-Type"), ";")[0])
+	sniffer := &prefixWriter{dst: dst, prefix: make([]byte, 0, 512)}
+	bounded := &boundedAssetWriter{dst: sniffer, remaining: limit}
+	_, copyErr := io.CopyBuffer(bounded, resp.Body, make([]byte, 32<<10))
+	if copyErr != nil {
+		if errors.Is(copyErr, errAssetStreamLimit) {
+			return StreamFetchResult{}, &Error{
+				Family: "artifact", Op: "fetch", Kind: KindUpstream,
+				Message: fmt.Sprintf("asset exceeds the %d-byte limit", limit),
+			}
+		}
+		return StreamFetchResult{}, providerError("artifact", "fetch", copyErr)
+	}
+	if mimeType == "" {
+		mimeType = http.DetectContentType(sniffer.prefix)
+	}
+	return StreamFetchResult{Mime: mimeType, Size: bounded.written}, nil
+}
+
+// get performs the SSRF-safe request/response-header half of a fetch. The
+// caller owns resp.Body.
+func (f *HTTPFetcher) get(ctx context.Context, rawURL string) (*http.Response, error) {
 	if f == nil || f.client == nil {
-		return FetchedAsset{}, configError("artifact", "fetch", "asset fetcher is not configured")
+		return nil, configError("artifact", "fetch", "asset fetcher is not configured")
 	}
 	parsed, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
-		return FetchedAsset{}, requestError("artifact", "fetch", "asset URL must be an absolute http(s) URL", []FieldError{{
+		return nil, requestError("artifact", "fetch", "asset URL must be an absolute http(s) URL", []FieldError{{
 			Field: "url", Message: "unsupported asset URL",
 		}})
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil)
 	if err != nil {
-		return FetchedAsset{}, artifactError("artifact", "fetch", err)
+		return nil, artifactError("artifact", "fetch", err)
 	}
 	resp, err := f.client.Do(req)
 	if err != nil {
-		return FetchedAsset{}, providerError("artifact", "fetch", err)
+		return nil, providerError("artifact", "fetch", err)
 	}
-	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return FetchedAsset{}, upstreamError("artifact", "fetch", resp.StatusCode,
+		_ = resp.Body.Close()
+		return nil, upstreamError("artifact", "fetch", resp.StatusCode,
 			fmt.Sprintf("asset host answered HTTP %d", resp.StatusCode), "")
 	}
-	limit := f.MaxBytes
-	if limit <= 0 {
-		limit = DefaultAssetBytes
+	return resp, nil
+}
+
+var errAssetStreamLimit = errors.New("mediaadapter: asset stream limit exceeded")
+
+// boundedAssetWriter turns an over-limit copy into an error before dst grows
+// past the configured ceiling. It writes only the allowed prefix.
+type boundedAssetWriter struct {
+	dst       io.Writer
+	remaining int64
+	written   int64
+}
+
+func (w *boundedAssetWriter) Write(p []byte) (int, error) {
+	if w.remaining <= 0 {
+		return 0, errAssetStreamLimit
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
-	if err != nil {
-		return FetchedAsset{}, providerError("artifact", "fetch", err)
-	}
-	if int64(len(data)) > limit {
-		return FetchedAsset{}, &Error{
-			Family:  "artifact",
-			Op:      "fetch",
-			Kind:    KindUpstream,
-			Message: fmt.Sprintf("asset exceeds the %d-byte limit", limit),
+	if int64(len(p)) > w.remaining {
+		n, err := w.dst.Write(p[:w.remaining])
+		w.written += int64(n)
+		w.remaining -= int64(n)
+		if err != nil {
+			return n, err
 		}
+		return n, errAssetStreamLimit
 	}
-	mime := strings.TrimSpace(strings.Split(resp.Header.Get("Content-Type"), ";")[0])
-	if mime == "" {
-		mime = http.DetectContentType(data)
+	n, err := w.dst.Write(p)
+	w.written += int64(n)
+	w.remaining -= int64(n)
+	return n, err
+}
+
+// prefixWriter records the first 512 bytes for Content-Type sniffing without
+// wrapping dst in a buffering writer.
+type prefixWriter struct {
+	dst    io.Writer
+	prefix []byte
+}
+
+func (w *prefixWriter) Write(p []byte) (int, error) {
+	if remaining := cap(w.prefix) - len(w.prefix); remaining > 0 {
+		if remaining > len(p) {
+			remaining = len(p)
+		}
+		w.prefix = append(w.prefix, p[:remaining]...)
 	}
-	return FetchedAsset{Data: data, Mime: mime}, nil
+	return w.dst.Write(p)
+}
+
+// persistStreamedAsset downloads a provider URL and persists it without
+// materializing the asset. It reports ok=false when either side lacks the
+// optional streaming contract, letting the caller keep its legacy path for
+// tests and custom stores.
+func persistStreamedAsset(ctx context.Context, fetcher AssetFetcher, store ArtifactStore, family, session string, asset ProviderAsset, maxBytes int64) (Artifact, bool, error) {
+	if len(asset.Data) > 0 || strings.TrimSpace(asset.URL) == "" {
+		return Artifact{}, false, nil
+	}
+	streamingFetcher, ok := fetcher.(StreamingAssetFetcher)
+	if !ok {
+		return Artifact{}, false, nil
+	}
+	streamingStore, ok := store.(StreamArtifactStore)
+	if !ok {
+		return Artifact{}, false, nil
+	}
+	kind := ""
+	switch family {
+	case FamilyImage:
+		kind = ArtifactImage
+	case FamilyVideo:
+		kind = ArtifactVideo
+	default:
+		return Artifact{}, false, nil
+	}
+	if maxBytes <= 0 {
+		maxBytes = DefaultAssetBytes
+	}
+	// Validate the declared fallback before starting the fetch; the response
+	// Content-Type arrives later and is checked by PutStream's ResolveMime.
+	if _, err := artifactMime(kind, asset.Mime); err != nil {
+		return Artifact{}, true, err
+	}
+
+	streamCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	reader, writer := io.Pipe()
+	ready := make(chan struct{})
+	var fetched StreamFetchResult
+	var fetchErr error
+	go func() {
+		defer close(ready)
+		fetched, fetchErr = streamingFetcher.FetchTo(streamCtx, asset.URL, writer, maxBytes)
+		_ = writer.CloseWithError(fetchErr)
+	}()
+
+	artifact, storeErr := streamingStore.PutStream(streamCtx, StreamArtifactInput{
+		Session:        session,
+		Kind:           kind,
+		Mime:           asset.Mime,
+		Body:           reader,
+		MaxBytes:       maxBytes,
+		Width:          asset.Width,
+		Height:         asset.Height,
+		DurationMillis: asset.DurationMillis,
+		Name:           "",
+		ResolveMime: func() string {
+			<-ready
+			return fetched.Mime
+		},
+	})
+	// Unblock a fetcher still writing if the store stopped early.
+	_ = reader.Close()
+	<-ready
+	if fetchErr != nil && !errors.Is(fetchErr, io.ErrClosedPipe) {
+		return Artifact{}, true, providerError(family, "fetch", fetchErr)
+	}
+	if storeErr != nil {
+		return Artifact{}, true, storeErr
+	}
+	if fetchErr != nil {
+		return Artifact{}, true, providerError(family, "fetch", fetchErr)
+	}
+	return artifact, true, nil
 }
 
 // BoundedHTTPClient is the shared provider client shape: no redirects (an

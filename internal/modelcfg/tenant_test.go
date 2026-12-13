@@ -68,3 +68,72 @@ func TestTenantProviderPatchRequiresID(t *testing.T) {
 		t.Fatal("an unknown api.type must be rejected")
 	}
 }
+
+// TestAPIMediaWireVocabulary pins the task-job wire selector: the token is
+// accepted on an image/video provider, omitted keeps the legacy OpenAI-shaped
+// behaviour, and an unknown token or a non-media family is refused rather than
+// guessed.
+func TestAPIMediaWireVocabulary(t *testing.T) {
+	valid := []string{
+		`{"providers":[{"id":"img","type":"image","api":{"type":"openai-chat-completions","baseUrl":"https://apib.example/v1","wire":"task-job"},"access":{"type":"api-key","env":"K"},"modelIds":["m"]}]}`,
+		`{"providers":[{"id":"vid","type":"video","api":{"type":"openai-chat-completions","baseUrl":"https://apib.example/v1","wire":"task-job"},"access":{"type":"api-key","env":"K"},"modelIds":["m"]}]}`,
+		// An absent wire is the existing behaviour and stays valid.
+		`{"providers":[{"id":"img","type":"image","api":{"type":"openai-chat-completions","baseUrl":"https://apib.example/v1"},"access":{"type":"api-key","env":"K"},"modelIds":["m"]}]}`,
+	}
+	for _, document := range valid {
+		if _, err := OverlayFromDocument([]byte(document), LegacyAgent{}); err != nil {
+			t.Fatalf("document must be accepted: %s (%v)", document, err)
+		}
+	}
+	invalid := []string{
+		// Unknown wire token: refused, never aliased.
+		`{"providers":[{"id":"img","type":"image","api":{"type":"openai-chat-completions","baseUrl":"https://apib.example/v1","wire":"magic"},"access":{"type":"api-key","env":"K"},"modelIds":["m"]}]}`,
+	}
+	for _, document := range invalid {
+		if _, err := OverlayFromDocument([]byte(document), LegacyAgent{}); err == nil {
+			t.Fatalf("document must be refused: %s", document)
+		}
+	}
+	// A media wire on a chat family is a configuration error. The family is
+	// known only after the tenant patch merges into a provider view, so the
+	// check runs during resolution (validateProviderConfig).
+	overlay := mustOverlay(t, map[string]any{
+		"providers": []any{
+			map[string]any{
+				"id":       "chat",
+				"type":     "llm",
+				"api":      map[string]any{"type": "openai-chat-completions", "baseUrl": "https://apib.example/v1", "wire": "task-job"},
+				"access":   map[string]any{"type": "none"},
+				"modelIds": []any{"m"},
+			},
+		},
+	}, LegacyAgent{})
+	if _, err := NewResolver(newTestCatalog(t, nil), overlay); err == nil {
+		t.Fatal("a media wire on a chat provider must be refused during resolution")
+	}
+}
+
+// TestAPIMediaWireResolvesToTheProviderView pins that the selected wire travels
+// with the resolved provider, so the media wiring reads one fact.
+func TestAPIMediaWireResolvesToTheProviderView(t *testing.T) {
+	cat := newTestCatalog(t, nil)
+	overlay := mustOverlay(t, map[string]any{
+		"providers": []any{
+			map[string]any{
+				"id":       "task-img",
+				"type":     "image",
+				"api":      map[string]any{"type": "openai-chat-completions", "baseUrl": "https://apib.example/v1", "wire": "task-job"},
+				"access":   map[string]any{"type": "none"},
+				"modelIds": []any{"task-image-model"},
+			},
+		},
+	}, LegacyAgent{})
+	resolution := resolveFrom(t, cat, overlay)
+	provider := mustFindProvider(t, resolution, "task-img")
+	if provider.API.Wire != MediaWireTaskJob {
+		t.Fatalf("provider api.wire = %q, want %q", provider.API.Wire, MediaWireTaskJob)
+	}
+	if !provider.Executable {
+		t.Fatalf("a task-job provider without a credential must stay executable, issues: %v", issueMessages(provider.Issues))
+	}
+}
