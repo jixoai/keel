@@ -5,7 +5,7 @@
 ## D. 设计（先行）
 
 - [x] D.1 读 #195 与现有 `SessionList`/`App.tsx`/store 投影，产出三模式 IA、菜单矩阵、Pin 行为、五态、响应式与 TUI。
-- [x] D.2 OpenDesign 设计板：Bots / Projects / Sessions + Device/Sandbox 管理 + 项目/Bot/Session 关联面板 + Pin 拖拽 + 复合 Logo + 五态。
+- [x] D.2 OpenDesign 设计板：Bots / Projects / Sessions + Device/Sandbox 管理 + 项目/Bot/Session 关联面板 + Pin 区 + 复合 Logo + 五态。（原设计含 Pin 拖拽，Owner 2026-12-13 Q4 搁置；设计板保留，实装改为右键置顶/置底。）
 - [x] D.3 按 Owner 2026-12-11T12:21:05Z 决策重做：Sandbox 正交模型、CLI-first 验收、共享只进 Sessions、复合 Logo、Pin 拖拽。
 - [ ] D.4 独立视觉/模型评审（P0/P1 清零）后交 Owner 确认。
 
@@ -37,7 +37,7 @@
 ## D. Pin 与复合 Logo
 
 - [ ] D.1 数据：`session_pins(tenant_id, owner_account_id, session_id, pinned_at, sort_key, sort_version)`；pin/unpin/order API。
-- [ ] D.2 UI：三 tab 的 Pin 区；Sessions 普通列表排除；拖拽 grip + 键盘 Space/↑↓/Enter/Esc；409 刷新；先落 LayoutAnimation + fade 回退。
+- [ ] D.2 UI：三 tab 的 Pin 区；Sessions 普通列表排除；重排只用**行右键「置顶 / 置底」**（Owner Q4 2026-12-13 搁置拖拽与键盘重排，nsh 官方未支持拖拽）；409 刷新；先落 LayoutAnimation + fade 回退。
 - [ ] D.3 实时：pin/unpin/order 推送与重排动画。
 - [ ] D.4 复合 Logo：文字/emoji、字号、图案、渐变起止色/角度、形状；项目行/chip/预览同步；NSH 实现。
 
@@ -48,6 +48,6 @@
 
 ## F. 验证与收尾
 
-- [ ] F.1 E2E：三模式切换、Project 创建/成员/Sandbox 关联、Device/Sandbox 管理与 CLI 验收故事、Pin 拖拽与 409、复合 Logo、断线重连、重启后状态保持；每步截图 + HTML 报告。
+- [ ] F.1 E2E：三模式切换、Project 创建/成员/Sandbox 关联、Device/Sandbox 管理与 CLI 验收故事、Pin 右键置顶/置底与 409、复合 Logo、断线重连、重启后状态保持；每步截图 + HTML 报告。
 - [ ] F.2 兼容性：alpha 零兼容；旧数据默认无 Project/Pin/Sandbox，列表仍可用。
 - [ ] F.3 文档/OpenSpec 归档；按批发版 + release 产品变更清单。
