@@ -1,6 +1,12 @@
 #!/usr/bin/env node
-// Working conversation #228 · 2026-12-13. Release-package fixture evidence;
-// never drives the live service. Usage: node scripts/keel-ui-conversation-evidence.mjs before|after|inspect
+// Working conversation #228 · 2026-12-13, selectors refreshed 2026-12-14 for
+// the kit approval Buttons (#283). Release-package fixture evidence; never
+// drives the live service.
+// Usage: node scripts/keel-ui-conversation-evidence.mjs before|after|inspect
+//   EVIDENCE_OUT_DIR=<dir>       write evidence somewhere other than the change dir
+//   EVIDENCE_BASE=<url>          fixture server (default http://127.0.0.1:13680/?fixture=1&stress=1000)
+//   EVIDENCE_VIEWPORT=1280x900   capture only one viewport (default: both)
+//   EVIDENCE_THEME=dark          capture only one theme (default: both)
 import { spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,8 +16,12 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const phase = process.argv[2] ?? "inspect";
 if (!["before", "after", "inspect"].includes(phase)) throw new Error("Expected before, after or inspect");
-const OUT = path.join(ROOT, "openspec/changes/keel-ui-conversation/evidence");
-const BASE = "http://127.0.0.1:13680/?fixture=1&stress=1000";
+const OUT = process.env.EVIDENCE_OUT_DIR
+  ? path.resolve(process.env.EVIDENCE_OUT_DIR)
+  : path.join(ROOT, "openspec/changes/keel-ui-conversation/evidence");
+const BASE = process.env.EVIDENCE_BASE ?? "http://127.0.0.1:13680/?fixture=1&stress=1000";
+const viewportFilter = process.env.EVIDENCE_VIEWPORT ?? "";
+const themeFilter = process.env.EVIDENCE_THEME ?? "";
 const port = 9358;
 const profile = mkdtempSync(path.join(tmpdir(), "keel-conversation-cdp-"));
 const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", [
@@ -129,23 +139,58 @@ try {
     await session("demo-approval");
     console.log(JSON.stringify(await evaluate("({text:document.body.innerText, controls:[...document.querySelectorAll('[data-testid],[aria-label]')].map(e=>({tag:e.tagName,id:e.dataset.testid,role:e.getAttribute('role'),label:e.getAttribute('aria-label')}))})"), null, 2));
   } else {
-    for (const [width, height] of [[1280,900],[390,844]]) for (const theme of ["dark","light"]) {
+    const viewports = [[1280, 900], [390, 844]].filter(([width, height]) => !viewportFilter || `${width}x${height}` === viewportFilter);
+    const themes = ["dark", "light"].filter((theme) => !themeFilter || theme === themeFilter);
+    if (!viewports.length) throw new Error(`No viewport matches EVIDENCE_VIEWPORT=${viewportFilter}; expected 1280x900 or 390x844`);
+    if (!themes.length) throw new Error(`No theme matches EVIDENCE_THEME=${themeFilter}; expected dark or light`);
+    for (const [width, height] of viewports) for (const theme of themes) {
       const prefix = `${width}x${height}-${theme}`;
       await ready(width,height,theme);
       await session("demo-approval");
-      check(`${prefix}: approval is open and answerable`, await evaluate("[...document.querySelectorAll('[role=radio]')].some(e => e.getAttribute('aria-label') === '批准发布' && e.getAttribute('aria-disabled') !== 'true')"), "fixture deadline has not elapsed");
+      const approval = await evaluate(`(() => {
+        const optionIds = ["approve", "hold", "notify"];
+        const nodes = optionIds.map((id) => document.querySelector('[data-testid="approval-option-' + id + '"]'));
+        const facts = (node) => {
+          if (!node) return null;
+          const r = node.getBoundingClientRect();
+          return {
+            label: node.getAttribute("aria-label"),
+            role: node.getAttribute("role"),
+            width: r.width,
+            height: r.height,
+            disabled: node.getAttribute("aria-disabled") === "true",
+          };
+        };
+        return {
+          question: document.querySelector('[data-testid="approval-question"]')?.innerText ?? "",
+          options: nodes.map(facts),
+        };
+      })()`);
+      const options = approval.options;
+      const expectedLabels = ["批准发布", "暂缓", "先通知团队"];
+      const openAndAnswerable = options.filter(Boolean).length === 3
+        && options.every((option, index) => option && option.role === "button" && !option.disabled && option.width > 0 && option.height > 0 && option.label === expectedLabels[index])
+        && approval.question.replace(/\s+/g, "").includes("是否在22:00–23:00窗口发布Keel0.1.0？");
+      check(`${prefix}: approval is open and answerable`, openAndAnswerable, approval);
       await capture(prefix,"approval-open");
-      const targets=await evaluate("[...document.querySelectorAll('[role=radio]')].map(e=>({label:e.getAttribute('aria-label'),w:e.getBoundingClientRect().width,h:e.getBoundingClientRect().height}))");
-      check(`${prefix}: approval touch targets`, targets.length === 3 && targets.every(r=>r.w>=44&&r.h>=44), targets);
-      await click("[aria-label=批准发布]");
+      check(`${prefix}: approval touch targets`, options.filter(Boolean).length === 3 && options.every((option) => option && option.width >= 44 && option.height >= 44), options);
+      await click(selector("approval-option-approve"));
       await wait("document.body.innerText.includes('已记录你的选择')");
+      check(`${prefix}: approval answer is recorded`, await evaluate("document.body.innerText.includes('批准发布 · 已记录你的选择')"), "批准发布 · 已记录你的选择");
       await capture(prefix,"approval-answered");
 
       await session("demo-tools");
       await wait("document.body.innerText.includes('api 与 worker 正常')");
       await capture(prefix,"conversation-tools");
-      if (phase === "after") await click('[aria-label=工具调用组][role=button]');
-      if (await evaluate("!!document.querySelector('[aria-label=\"工具家族 探索\"][role=button]')")) await click('[aria-label="工具家族 探索"][role=button]');
+      const groupLabel = await evaluate(`document.querySelector('[aria-label="工具调用组"][role=button]')?.getAttribute("aria-label") ?? null`);
+      check(`${prefix}: tool group trigger uses current label`, groupLabel === "工具调用组", groupLabel);
+      if (phase === "after") {
+        await click('[aria-label="工具调用组"][role="button"]');
+        await wait(`!!document.querySelector('[aria-label="工具家族 探索"][role="button"]')`);
+      }
+      const familyLabel = await evaluate(`document.querySelector('[aria-label="工具家族 探索"][role=button]')?.getAttribute("aria-label") ?? null`);
+      if (phase === "after") check(`${prefix}: tool family row uses current label`, familyLabel === "工具家族 探索", familyLabel);
+      if (familyLabel === "工具家族 探索") await click('[aria-label="工具家族 探索"][role=button]');
       await capture(prefix,"tools-expanded");
 
       await click(selector("session-model-chip"));
