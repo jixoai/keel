@@ -85,7 +85,7 @@ touching the ledger.
 Decisions are exposed to clients in two equivalent ways:
 
 1. **HTTP** — the `/v1/sessions/{id}/decisions` routes, mounted by the product
-   API next to every other `/v1` route (`internal/harnessapi/api.go:573`). The
+   API next to every other `/v1` route (`internal/harnessapi/api.go:571`). The
    wire type is the `Decision` document (id, kind, prompt, options,
    recommendation, status, answer, timestamps).
 2. **Projection** — the UI consumes `decision` events. A host either feeds them

@@ -22,16 +22,16 @@ process dies mid-turn.
 ## 2. ① Submit: commit before anything else
 
 The client sends `{text, requestId?, delivery?, selection?, attachments?}`
-(`internal/httpapi/input_commit.go:64`). Both the input endpoint and the retry
+(`internal/httpapi/input_commit.go:34`). Both the input endpoint and the retry
 endpoint funnel into the same commit path, `commitUserInput`
-(`internal/httpapi/input_commit.go:115`), so the payload shape, the
+(`internal/httpapi/input_commit.go:61`), so the payload shape, the
 external-session pre-check and the kernel commit cannot drift apart between
 them.
 
 - The commit is **edge class**: it carries no lease fence. The kernel validates
   tenant/session/kind/idempotency-key, assigns the `seq`, and **queues the run
   in the same transaction** — an input can never be visible without a run
-  queued for it (`internal/httpapi/input_commit.go:115`, `docs/KERNEL.md` §2).
+  queued for it (`internal/httpapi/input_commit.go:61`, `docs/KERNEL.md` §2).
 - `requestId` is the durable idempotency key (`KeyRequest`): a retry of the
   same request returns the same submission and sequence, never a second
   message (`internal/kernel/validate.go:37`).

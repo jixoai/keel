@@ -74,7 +74,7 @@ broker 也是答案日志的唯一居所：行自带有序事件（`DecisionEven
 Decision 以两种等价方式暴露给客户端：
 
 1. **HTTP**——`/v1/sessions/{id}/decisions` 路由，由产品 API 与其他 `/v1` 路由挂在一起
-   （`internal/harnessapi/api.go:573`）。wire 类型是 `Decision` 文档（id、kind、prompt、
+   （`internal/harnessapi/api.go:571`）。wire 类型是 `Decision` 文档（id、kind、prompt、
    options、recommendation、status、answer、时间戳）。
 2. **投影**——UI 消费 `decision` 事件。宿主可以把决策 API 的事件喂进去，或从 SSE 邻近通道
    合成同形状事件；投影只认识事件形状，从不访问该 API（`docs/CHAT-SURFACE.md` §3）。
