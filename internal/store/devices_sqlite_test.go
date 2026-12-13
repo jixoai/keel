@@ -16,11 +16,11 @@ import (
 func TestSQLiteDeviceCreateGetListAndProbe(t *testing.T) {
 	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "devices.db"))
 	ctx := context.Background()
-	account, _, _, _ := sqliteIdentityFixture(t, st)
+	account, _, _, bot := sqliteIdentityFixture(t, st)
 	tenant := account.TenantID
 
 	created, err := st.CreateDevice(ctx, DeviceRecord{
-		TenantID: tenant, DeviceID: "prod-1", Name: "  生产机  ",
+		TenantID: tenant, DeviceID: "prod-1", Name: "  生产机  ", OwnerBotID: bot.ID,
 		SSHAddress: "ssh://deploy@10.0.4.21:22", RootAddress: "device://prod-1",
 		Probed: true, Status: "online",
 	})
@@ -40,6 +40,23 @@ func TestSQLiteDeviceCreateGetListAndProbe(t *testing.T) {
 		t.Fatalf("rootAddress = %q", created.RootAddress)
 	}
 
+	// Device admission wrote its root Sandbox in the same transaction.
+	root, err := st.GetSandbox(ctx, tenant, "device://prod-1")
+	if err != nil {
+		t.Fatalf("device add did not create the root sandbox: %v", err)
+	}
+	if root.ParentAddress != "" || root.DeviceID != "prod-1" || root.OwnerBotID != bot.ID {
+		t.Fatalf("root sandbox = %+v", root)
+	}
+	if root.Access != "read,write" {
+		t.Fatalf("root access = %q, want the delete-free default", root.Access)
+	}
+	if _, err := st.CreateSandbox(ctx, SandboxRecord{
+		TenantID: tenant, SandboxID: "device://prod-1", DeviceID: "prod-1", OwnerBotID: bot.ID,
+	}); !errors.Is(err, ErrSandboxExists) {
+		t.Fatalf("second root err = %v, want ErrSandboxExists", err)
+	}
+
 	got, err := st.GetDevice(ctx, tenant, "prod-1")
 	if err != nil || got.SSHAddress != "ssh://deploy@10.0.4.21:22" {
 		t.Fatalf("get = %+v err=%v", got, err)
@@ -47,7 +64,7 @@ func TestSQLiteDeviceCreateGetListAndProbe(t *testing.T) {
 
 	// A skipped probe is stored as the deliberate unverified state.
 	skipped, err := st.CreateDevice(ctx, DeviceRecord{
-		TenantID: tenant, DeviceID: "staging", Name: "Staging",
+		TenantID: tenant, DeviceID: "staging", Name: "Staging", OwnerBotID: bot.ID,
 		SSHAddress: "ssh://deploy@10.0.4.31:22", RootAddress: "device://staging",
 		Probed: false, Status: "unverified",
 	})
@@ -63,7 +80,7 @@ func TestSQLiteDeviceCreateGetListAndProbe(t *testing.T) {
 	// distinct conflict from a duplicate address, and it must not arrive as a
 	// raw primary-key error.
 	if _, err := st.CreateDevice(ctx, DeviceRecord{
-		TenantID: tenant, DeviceID: "prod-1", Name: "Prod One",
+		TenantID: tenant, DeviceID: "prod-1", Name: "Prod One", OwnerBotID: bot.ID,
 		SSHAddress: "ssh://deploy@10.0.4.25:22", RootAddress: "device://prod-1",
 	}); !errors.Is(err, ErrDeviceIDExists) {
 		t.Fatalf("duplicate device id err = %v, want ErrDeviceIDExists", err)
@@ -71,7 +88,7 @@ func TestSQLiteDeviceCreateGetListAndProbe(t *testing.T) {
 
 	// The duplicate address is a product answer, not a raw constraint error.
 	if _, err := st.CreateDevice(ctx, DeviceRecord{
-		TenantID: tenant, DeviceID: "prod-2", Name: "Prod two",
+		TenantID: tenant, DeviceID: "prod-2", Name: "Prod two", OwnerBotID: bot.ID,
 		SSHAddress: "ssh://deploy@10.0.4.21:22", RootAddress: "device://prod-2",
 	}); !errors.Is(err, ErrDeviceExists) {
 		t.Fatalf("duplicate address err = %v, want ErrDeviceExists", err)
@@ -107,17 +124,48 @@ func TestSQLiteDeviceCreateGetListAndProbe(t *testing.T) {
 	}
 }
 
+// TestSQLiteDeviceAddRequiresAnExistingOwnerBot pins the atomicity of device
+// admission: the root Sandbox names an owner, and an unknown owner rolls the
+// device row back with the Sandbox insert instead of admitting a device whose
+// tree has no valid root.
+func TestSQLiteDeviceAddRequiresAnExistingOwnerBot(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "devices-owner.db"))
+	ctx := context.Background()
+	account, _, _, _ := sqliteIdentityFixture(t, st)
+	tenant := account.TenantID
+
+	if _, err := st.CreateDevice(ctx, DeviceRecord{
+		TenantID: tenant, DeviceID: "prod-1", Name: "Prod", OwnerBotID: "missing-bot",
+		SSHAddress: "ssh://deploy@10.0.4.21:22", RootAddress: "device://prod-1",
+		Probed: true, Status: "online",
+	}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("unknown owner err = %v, want ErrInvalid", err)
+	}
+	if _, err := st.GetDevice(ctx, tenant, "prod-1"); !errors.Is(err, ErrDeviceNotFound) {
+		t.Fatalf("device survived a failed root insert: %v", err)
+	}
+	if _, err := st.GetSandbox(ctx, tenant, "device://prod-1"); !errors.Is(err, ErrSandboxNotFound) {
+		t.Fatalf("root survived a failed device insert: %v", err)
+	}
+	if _, err := st.CreateDevice(ctx, DeviceRecord{
+		TenantID: tenant, DeviceID: "prod-2", Name: "Prod", SSHAddress: "ssh://deploy@10.0.4.22:22",
+		RootAddress: "device://prod-2", Probed: true, Status: "online",
+	}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("missing owner err = %v, want ErrInvalid", err)
+	}
+}
+
 // TestSQLiteDeviceRefusesAnInconsistentRootAddress pins the CHECK that keeps
 // `device://<id>` tied to the id: a device whose root address names another
 // device is not a row with a typo, it is two identities in one.
 func TestSQLiteDeviceRefusesAnInconsistentRootAddress(t *testing.T) {
 	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "devices-root.db"))
 	ctx := context.Background()
-	account, _, _, _ := sqliteIdentityFixture(t, st)
+	account, _, _, bot := sqliteIdentityFixture(t, st)
 	tenant := account.TenantID
 
 	_, err := st.CreateDevice(ctx, DeviceRecord{
-		TenantID: tenant, DeviceID: "prod-1", Name: "Prod",
+		TenantID: tenant, DeviceID: "prod-1", Name: "Prod", OwnerBotID: bot.ID,
 		SSHAddress: "ssh://deploy@10.0.4.21:22", RootAddress: "device://other",
 		Status: "online",
 	})
@@ -131,11 +179,11 @@ func TestSQLiteDeviceRefusesAnInconsistentRootAddress(t *testing.T) {
 func TestSQLiteDeviceRefusesAnUnknownStatus(t *testing.T) {
 	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "devices-status.db"))
 	ctx := context.Background()
-	account, _, _, _ := sqliteIdentityFixture(t, st)
+	account, _, _, bot := sqliteIdentityFixture(t, st)
 	tenant := account.TenantID
 
 	_, err := st.CreateDevice(ctx, DeviceRecord{
-		TenantID: tenant, DeviceID: "prod-1", Name: "Prod",
+		TenantID: tenant, DeviceID: "prod-1", Name: "Prod", OwnerBotID: bot.ID,
 		SSHAddress: "ssh://deploy@10.0.4.21:22", RootAddress: "device://prod-1",
 		Status: "probing",
 	})

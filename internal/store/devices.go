@@ -6,7 +6,8 @@ package store
 // it was admitted. It deliberately carries no credential: DESIGN §5.5 keeps
 // keys and known_hosts in device management, and this slice stores neither. The
 // row's `root_address` is the device root Sandbox address (`device://<id>`);
-// the Sandbox tree itself arrives in the sandbox slice.
+// admission writes that root Sandbox in the same transaction, so a device never
+// exists without its tree root.
 //
 // The SQL reuses the projects.go dialect seam (rebindProjectSQL + the
 // per-dialect id/time casts), so PostgreSQL and SQLite run one statement set.
@@ -47,6 +48,10 @@ type DeviceRecord struct {
 	SSHAddress string
 	// RootAddress is `device://<DeviceID>`.
 	RootAddress string
+	// OwnerBotID names the Bot that owns the device root Sandbox created with
+	// the device. The root row lives in `sandboxes`; the device row itself does
+	// not duplicate it.
+	OwnerBotID string
 	// Probed reports whether the automatic probe ran for this row.
 	Probed bool
 	// Status is online/offline/unverified; see the device package's constants.
@@ -90,7 +95,13 @@ func scanDevice(scanner storage.Row, tenantID uuid.UUID) (DeviceRecord, error) {
 	return record, nil
 }
 
-// CreateDevice inserts one device row.
+// CreateDevice inserts one device row and its root Sandbox in one transaction.
+//
+// The root Sandbox (`device://<id>`, empty parent_address) is part of the device
+// admission, not a follow-up call: a device without its root would be a tree
+// that has no root and every later parent walk would refuse it. The owner Bot is
+// required because the root row names one; an unknown owner rolls the device
+// row back with it.
 //
 // A duplicate SSH address is ErrDeviceExists rather than a raw constraint error:
 // the address is the product identity, so the caller must be able to say "that
@@ -102,8 +113,12 @@ func (s *Store) CreateDevice(ctx context.Context, record DeviceRecord) (DeviceRe
 	record.DeviceID = strings.TrimSpace(record.DeviceID)
 	record.SSHAddress = strings.TrimSpace(record.SSHAddress)
 	record.RootAddress = strings.TrimSpace(record.RootAddress)
+	record.OwnerBotID = strings.TrimSpace(record.OwnerBotID)
 	if record.TenantID == uuid.Nil || record.DeviceID == "" || record.Name == "" || record.SSHAddress == "" {
 		return DeviceRecord{}, invalidIdentity("create device", "tenant, device id, name and ssh address are required")
+	}
+	if record.OwnerBotID == "" {
+		return DeviceRecord{}, invalidIdentity("create device", "owner bot is required for the device root sandbox")
 	}
 	err := s.projectWrite(ctx, record.TenantID, func(db projectDB) error {
 		var existing int
@@ -136,7 +151,7 @@ func (s *Store) CreateDevice(ctx context.Context, record DeviceRecord) (DeviceRe
 			record.SSHAddress, record.RootAddress, record.Probed, record.Status); err != nil {
 			return identityWriteError("create device", err)
 		}
-		return nil
+		return s.insertDeviceRootSandbox(ctx, db, record.TenantID, record.DeviceID, record.OwnerBotID)
 	})
 	if err != nil {
 		return DeviceRecord{}, err

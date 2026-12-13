@@ -15,12 +15,12 @@ import (
 	"github.com/google/uuid"
 )
 
-func pgSandboxDevice(t *testing.T, st *Store, tenant uuid.UUID, deviceID, sshAddress string) {
+func pgSandboxDevice(t *testing.T, st *Store, tenant uuid.UUID, deviceID, sshAddress, ownerBotID string) {
 	t.Helper()
 	if _, err := st.CreateDevice(context.Background(), DeviceRecord{
 		TenantID: tenant, DeviceID: deviceID, Name: "设备 " + deviceID,
 		SSHAddress: sshAddress, RootAddress: sandboxRootAddress(deviceID),
-		Probed: true, Status: "online",
+		OwnerBotID: ownerBotID, Probed: true, Status: "online",
 	}); err != nil {
 		t.Fatalf("create device %s: %v", deviceID, err)
 	}
@@ -31,10 +31,13 @@ func TestPGSandboxTreeConstraints(t *testing.T) {
 	ctx := context.Background()
 	account, _, _, bot := identityFixture(t, st)
 	tenant := account.TenantID
-	pgSandboxDevice(t, st, tenant, "local", "ssh://deploy@10.0.4.21:22")
-	pgSandboxDevice(t, st, tenant, "prod", "ssh://deploy@10.0.4.31:22")
+	pgSandboxDevice(t, st, tenant, "local", "ssh://deploy@10.0.4.21:22", bot.ID)
+	pgSandboxDevice(t, st, tenant, "prod", "ssh://deploy@10.0.4.31:22", bot.ID)
 
-	root := createSandboxRow(t, st, tenant, bot.ID, "local", "device://local", "")
+	root, err := st.GetSandbox(ctx, tenant, "device://local")
+	if err != nil {
+		t.Fatalf("device add did not create its root sandbox: %v", err)
+	}
 	if root.Access != "read,write" || root.ParentAddress != "" {
 		t.Fatalf("root = %+v", root)
 	}
@@ -70,7 +73,6 @@ func TestPGSandboxTreeConstraints(t *testing.T) {
 	}); !errors.Is(err, ErrSandboxParentNotFound) {
 		t.Fatalf("orphan parent err = %v, want ErrSandboxParentNotFound", err)
 	}
-	createSandboxRow(t, st, tenant, bot.ID, "prod", "device://prod", "")
 	if _, err := st.CreateSandbox(ctx, SandboxRecord{
 		TenantID: tenant, SandboxID: "sandbox://local/cross", DeviceID: "local",
 		ParentAddress: "device://prod", OwnerBotID: bot.ID,
@@ -97,8 +99,7 @@ func TestPGSandboxDeleteRefusalsAndProjectGrants(t *testing.T) {
 	ctx := context.Background()
 	account, _, _, bot := identityFixture(t, st)
 	tenant := account.TenantID
-	pgSandboxDevice(t, st, tenant, "local", "ssh://deploy@10.0.4.21:22")
-	createSandboxRow(t, st, tenant, bot.ID, "local", "device://local", "")
+	pgSandboxDevice(t, st, tenant, "local", "ssh://deploy@10.0.4.21:22", bot.ID)
 	createSandboxRow(t, st, tenant, bot.ID, "local", "sandbox://local/a", "device://local")
 	createSandboxRow(t, st, tenant, bot.ID, "local", "sandbox://local/a/b", "sandbox://local/a")
 
@@ -157,8 +158,7 @@ func TestPGSandboxDeviceRemovalAndTenancy(t *testing.T) {
 	ctx := context.Background()
 	account, _, _, bot := identityFixture(t, st)
 	tenant := account.TenantID
-	pgSandboxDevice(t, st, tenant, "local", "ssh://deploy@10.0.4.21:22")
-	createSandboxRow(t, st, tenant, bot.ID, "local", "device://local", "")
+	pgSandboxDevice(t, st, tenant, "local", "ssh://deploy@10.0.4.21:22", bot.ID)
 	createSandboxRow(t, st, tenant, bot.ID, "local", "sandbox://local/child", "device://local")
 
 	if err := st.DeleteDevice(ctx, tenant, "local"); !errors.Is(err, ErrDeviceHasSandboxes) {
@@ -205,8 +205,7 @@ func TestPGSandboxDeviceRemovalAndTenancy(t *testing.T) {
 	// Another tenant cannot see or mutate the row even by exact address.
 	otherAccount, _, _, otherBot := identityFixture(t, st)
 	otherTenant := otherAccount.TenantID
-	pgSandboxDevice(t, st, otherTenant, "local", "ssh://deploy@10.0.4.99:22")
-	createSandboxRow(t, st, otherTenant, otherBot.ID, "local", "device://local", "")
+	pgSandboxDevice(t, st, otherTenant, "local", "ssh://deploy@10.0.4.99:22", otherBot.ID)
 	if list, err := st.ListSandboxes(ctx, tenant, "", 0); err != nil || len(list) != 0 {
 		t.Fatalf("owner list after own device removal = %+v err=%v", list, err)
 	}

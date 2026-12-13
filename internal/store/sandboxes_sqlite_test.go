@@ -22,7 +22,7 @@ func sqliteSandboxFixture(t *testing.T, st *Store, deviceID string) (AccountReco
 	if _, err := st.CreateDevice(context.Background(), DeviceRecord{
 		TenantID: account.TenantID, DeviceID: deviceID, Name: "设备 " + deviceID,
 		SSHAddress: "ssh://deploy@10.0.4.21:22", RootAddress: sandboxRootAddress(deviceID),
-		Probed: true, Status: "online",
+		OwnerBotID: bot.ID, Probed: true, Status: "online",
 	}); err != nil {
 		t.Fatalf("create device %s: %v", deviceID, err)
 	}
@@ -102,7 +102,10 @@ func TestSQLiteSandboxTreeCreateReadAndConstraints(t *testing.T) {
 	account, bot, deviceID := sqliteSandboxFixture(t, st, "local")
 	tenant := account.TenantID
 
-	root := createSandboxRow(t, st, tenant, bot.ID, deviceID, "device://local", "")
+	root, err := st.GetSandbox(ctx, tenant, "device://local")
+	if err != nil {
+		t.Fatalf("device add did not create its root sandbox: %v", err)
+	}
 	if root.ParentAddress != "" || root.DeviceID != deviceID {
 		t.Fatalf("root = %+v", root)
 	}
@@ -153,6 +156,13 @@ func TestSQLiteSandboxTreeCreateReadAndConstraints(t *testing.T) {
 	}); !errors.Is(err, ErrSandboxExists) {
 		t.Fatalf("duplicate address err = %v, want ErrSandboxExists", err)
 	}
+	// The device add already wrote the one root; a second root for the same
+	// device is a duplicate, not a second tree.
+	if _, err := st.CreateSandbox(ctx, SandboxRecord{
+		TenantID: tenant, SandboxID: "device://local", DeviceID: deviceID, OwnerBotID: bot.ID,
+	}); !errors.Is(err, ErrSandboxExists) {
+		t.Fatalf("duplicate root err = %v, want ErrSandboxExists", err)
+	}
 	// A root whose address names another device is not a root for this one.
 	if _, err := st.CreateSandbox(ctx, SandboxRecord{
 		TenantID: tenant, SandboxID: "device://other", DeviceID: deviceID, OwnerBotID: bot.ID,
@@ -187,11 +197,10 @@ func TestSQLiteSandboxTreeCreateReadAndConstraints(t *testing.T) {
 	if _, err := st.CreateDevice(ctx, DeviceRecord{
 		TenantID: tenant, DeviceID: "prod", Name: "Prod",
 		SSHAddress: "ssh://deploy@10.0.4.31:22", RootAddress: "device://prod",
-		Probed: true, Status: "online",
+		OwnerBotID: bot.ID, Probed: true, Status: "online",
 	}); err != nil {
 		t.Fatalf("create second device: %v", err)
 	}
-	createSandboxRow(t, st, tenant, bot.ID, "prod", "device://prod", "")
 	if _, err := st.CreateSandbox(ctx, SandboxRecord{
 		TenantID: tenant, SandboxID: "sandbox://local/cross", DeviceID: deviceID,
 		ParentAddress: "device://prod", OwnerBotID: bot.ID,
@@ -205,7 +214,6 @@ func TestSQLiteSandboxParentCycleAndBrokenChainRefused(t *testing.T) {
 	ctx := context.Background()
 	account, bot, deviceID := sqliteSandboxFixture(t, st, "local")
 	tenant := account.TenantID
-	createSandboxRow(t, st, tenant, bot.ID, deviceID, "device://local", "")
 	createSandboxRow(t, st, tenant, bot.ID, deviceID, "sandbox://local/a", "device://local")
 	createSandboxRow(t, st, tenant, bot.ID, deviceID, "sandbox://local/b", "sandbox://local/a")
 
@@ -253,7 +261,6 @@ func TestSQLiteSandboxDeleteRefusalsAndCascade(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	createSandboxRow(t, st, tenant, bot.ID, deviceID, "device://local", "")
 	createSandboxRow(t, st, tenant, bot.ID, deviceID, "sandbox://local/a", "device://local")
 	createSandboxRow(t, st, tenant, bot.ID, deviceID, "sandbox://local/a/b", "sandbox://local/a")
 
@@ -306,7 +313,6 @@ func TestSQLiteProjectSandboxGrantIndependence(t *testing.T) {
 	ctx := context.Background()
 	account, bot, deviceID := sqliteSandboxFixture(t, st, "local")
 	tenant := account.TenantID
-	createSandboxRow(t, st, tenant, bot.ID, deviceID, "device://local", "")
 	createSandboxRow(t, st, tenant, bot.ID, deviceID, "sandbox://local/support", "device://local")
 
 	project, err := st.CreateProject(ctx, ProjectRecord{TenantID: tenant, ProjectID: uuid.New(), Name: "售后"})
@@ -374,7 +380,6 @@ func TestSQLiteDeviceRemovalCascadesRootSandbox(t *testing.T) {
 	ctx := context.Background()
 	account, bot, deviceID := sqliteSandboxFixture(t, st, "local")
 	tenant := account.TenantID
-	createSandboxRow(t, st, tenant, bot.ID, deviceID, "device://local", "")
 	createSandboxRow(t, st, tenant, bot.ID, deviceID, "sandbox://local/child", "device://local")
 
 	if err := st.DeleteDevice(ctx, tenant, deviceID); !errors.Is(err, ErrDeviceHasSandboxes) {
@@ -429,17 +434,15 @@ func TestSQLiteDeviceRemovalCascadesRootSandbox(t *testing.T) {
 func TestSQLiteSandboxCrossTenantIsolation(t *testing.T) {
 	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "sandbox-tenancy.db"))
 	ctx := context.Background()
-	account, bot, deviceID := sqliteSandboxFixture(t, st, "local")
+	account, _, deviceID := sqliteSandboxFixture(t, st, "local")
 	tenant := account.TenantID
-	createSandboxRow(t, st, tenant, bot.ID, deviceID, "device://local", "")
 	project, err := st.CreateProject(ctx, ProjectRecord{TenantID: tenant, ProjectID: uuid.New(), Name: "p"})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	otherAccount, otherBot, _ := sqliteSandboxFixture(t, st, "other")
+	otherAccount, _, _ := sqliteSandboxFixture(t, st, "other")
 	otherTenant := otherAccount.TenantID
-	createSandboxRow(t, st, otherTenant, otherBot.ID, "other", "device://other", "")
 	if _, err := st.GetSandbox(ctx, otherTenant, "device://local"); !errors.Is(err, ErrSandboxNotFound) {
 		t.Fatalf("foreign sandbox get err = %v, want ErrSandboxNotFound", err)
 	}

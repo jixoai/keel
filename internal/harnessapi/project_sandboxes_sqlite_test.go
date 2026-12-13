@@ -22,16 +22,11 @@ func createProjectSandboxFixture(t *testing.T, st *store.Store, tenant uuid.UUID
 	t.Helper()
 	ctx := context.Background()
 	if _, err := st.CreateDevice(ctx, store.DeviceRecord{
-		TenantID: tenant, DeviceID: "local", Name: "Local",
+		TenantID: tenant, DeviceID: "local", Name: "Local", OwnerBotID: botID,
 		SSHAddress: "ssh://owner@127.0.0.1:22", RootAddress: "device://local",
 		Probed: true, Status: "online",
 	}); err != nil {
 		t.Fatalf("create device: %v", err)
-	}
-	if _, err := st.CreateSandbox(ctx, store.SandboxRecord{
-		TenantID: tenant, SandboxID: "device://local", DeviceID: "local", OwnerBotID: botID,
-	}); err != nil {
-		t.Fatalf("create root sandbox: %v", err)
 	}
 	const sandboxID = "sandbox://local/support"
 	if _, err := st.CreateSandbox(ctx, store.SandboxRecord{

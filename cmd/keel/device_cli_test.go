@@ -390,5 +390,28 @@ func seedDeviceCLITenant(t *testing.T, st *store.Store) (uuid.UUID, uuid.UUID) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Device admission writes its root Sandbox, which names the tenant Owner
+	// Bot (the same handle cmd/keel seeds at boot and harnessapi falls back to
+	// for a human caller).
+	role, err := st.CreateRole(ctx, store.RoleRecord{
+		TenantID: tenant, ID: uuid.New(), Name: "Owner",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := st.CreateProfile(ctx, store.ProfileRecord{
+		TenantID: tenant, ID: uuid.New(), AccountID: account.ID, RoleID: role.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateBot(ctx, store.BotRecord{
+		TenantID: tenant, ID: "owner", Name: "Owner Bot",
+		ProfileID: profile.ID, ModelKind: "text",
+		DefaultModel: json.RawMessage(`{"providerId":"fake","modelId":"fake"}`),
+		Harness:      json.RawMessage(`{}`),
+	}); err != nil {
+		t.Fatal(err)
+	}
 	return tenant, account.ID
 }
