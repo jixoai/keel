@@ -608,13 +608,19 @@ func TestTaskJobImageConcurrentReplaySubmitsOnce(t *testing.T) {
 		APIKey:       "task-key",
 		Model:        "muse-image-ext",
 		PollInterval: time.Millisecond,
-		// Six concurrent waiters re-read the journal; on Windows CI each
-		// fsync and poll can take much longer than on Linux. The budget only
-		// has to outlive the journal wait + poll, not model production.
+		// Six concurrent waiters re-read the journal, and on Windows CI each
+		// fsync and poll can take far longer than on Linux — this test used to
+		// burn its whole 30s budget there and report a timeout instead of the
+		// real result.
 		JobTimeout: 30 * time.Second,
 		Journal: &LayerFSVideoJobJournal{
 			Dir:         t.TempDir(),
 			ReservePoll: 5 * time.Millisecond,
+			// The test asserts that exactly one submit happens, not how long
+			// a waiter slept. Driving the journal sleep seam makes the wait
+			// instant on every platform, so a slow filesystem can no longer
+			// turn a correct outcome into a timeout.
+			sleep: func(context.Context, time.Duration) error { return nil },
 		},
 	})
 	if err != nil {
