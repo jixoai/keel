@@ -384,3 +384,60 @@ func TestSQLitePinVersionSeedsFromExistingRows(t *testing.T) {
 		t.Fatalf("version = %d, want above the seeded 42", version)
 	}
 }
+
+// TestSQLiteUnpinLeavesTheListVersionUsable is the regression the PR-237 review
+// found: UnpinSession advanced the counter but left the remaining rows carrying
+// the old version, and the list route derived its answer from those rows, so a
+// reorder built from the list answer got a false 409.
+func TestSQLiteUnpinLeavesTheListVersionUsable(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "pins-unpin.db"))
+	ctx := context.Background()
+	account, _, _, bot := sqliteIdentityFixture(t, st)
+	tenant := account.TenantID
+
+	sessions := []uuid.UUID{uuid.New(), uuid.New(), uuid.New()}
+	for _, sessionID := range sessions {
+		if err := st.CreateOwnedSession(ctx, SessionOwnership{
+			TenantID: tenant, SessionID: sessionID, BotID: bot.ID,
+			AccountID: account.ID, CreatedByAccountID: account.ID,
+		}); err != nil {
+		t.Fatal(err)
+	}
+	}
+	for _, sessionID := range sessions {
+		if _, _, err := st.PinSession(ctx, tenant, account.ID, sessionID); err != nil {
+			t.Fatalf("pin = %v", err)
+		}
+	}
+
+	// Unpin one of three: two rows survive, so the list still has something to
+	// report a version from.
+	if _, err := st.UnpinSession(ctx, tenant, account.ID, sessions[2]); err != nil {
+		t.Fatalf("unpin = %v", err)
+	}
+	pins, err := st.ListSessionPins(ctx, tenant, account.ID)
+	if err != nil || len(pins) != 2 {
+		t.Fatalf("pins = %+v err=%v", pins, err)
+	}
+	// The list version must match what a reorder will demand. The constant used
+	// to be MAX(row sort_version), which the unpin left behind.
+	listVersion, err := st.PinSortVersion(ctx, tenant, account.ID)
+	if err != nil {
+		t.Fatalf("PinSortVersion = %v", err)
+	}
+	// Every surviving row must carry the version the counter now reports. This
+	// is what the unpin used to skip: the rows kept the pre-unpin version, so a
+	// reader that trusted the rows (the list route did) saw a stale token.
+	for _, pin := range pins {
+		if pin.SortVersion != listVersion {
+			t.Fatalf("row %s version = %d, want the counter's %d (the unpin did not stamp it)",
+				pin.SessionID, pin.SortVersion, listVersion)
+		}
+	}
+	// A reorder that sends the version the list just returned must be accepted,
+	// not answered with a false conflict.
+	ordered := []uuid.UUID{pins[1].SessionID, pins[0].SessionID}
+	if _, _, err := st.ReorderSessionPins(ctx, tenant, account.ID, ordered, listVersion); err != nil {
+		t.Fatalf("reorder at the list version %d = %v (false conflict)", listVersion, err)
+	}
+}

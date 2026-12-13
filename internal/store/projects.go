@@ -956,6 +956,22 @@ func (s *Store) issuePinVersion(ctx context.Context, db projectDB, tenantID, own
 
 // pinVersion reports the highest version recorded on the pin rows. It is the
 // seed for `issuePinVersion`, never the authority.
+// PinSortVersion reports the account's authoritative pin-order version for
+// read-only callers (the list route). It seeds the counter on first use exactly
+// like a mutation would, so the first list answer and the first mutation agree.
+func (s *Store) PinSortVersion(ctx context.Context, tenantID, ownerAccountID uuid.UUID) (int64, error) {
+	var version int64
+	err := s.projectWrite(ctx, tenantID, func(db projectDB) error {
+		if err := s.lockPinOwner(ctx, db, tenantID, ownerAccountID); err != nil {
+			return err
+		}
+		var inner error
+		version, inner = s.currentPinVersion(ctx, db, tenantID, ownerAccountID)
+		return inner
+	})
+	return version, err
+}
+
 func (s *Store) pinVersion(ctx context.Context, db projectDB, tenantID, owner uuid.UUID) (int64, error) {
 	var version sql.NullInt64
 	err := db.QueryRow(ctx, s.projectQuery(
@@ -1100,9 +1116,16 @@ func (s *Store) UnpinSession(ctx context.Context, tenantID, ownerAccountID, sess
 			return nil
 		}
 		removed = true
-		// No rows remain to carry the token; the counter keeps it monotonic.
-		_, err = s.issuePinVersion(ctx, db, tenantID, ownerAccountID)
-		return err
+		// Advance the counter, then stamp the remaining rows with it so the list
+		// route (which reads the rows) reports the same version the next
+		// mutation will demand. Without the stamp, unpinning one of several
+		// pins left the list answering a stale token, and every reorder built
+		// from that token got a false 409.
+		issued, err := s.issuePinVersion(ctx, db, tenantID, ownerAccountID)
+		if err != nil {
+			return err
+		}
+		return s.bumpPinVersion(ctx, db, tenantID, ownerAccountID, issued)
 	})
 	return removed, err
 }
