@@ -46,6 +46,6 @@
 
 ## F. 验证与收尾
 
-- [ ] F.1 E2E：三模式切换、Project 创建/成员/Sandbox 关联、Device/Sandbox 管理与 CLI 验收故事、Pin 拖拽与 409、复合 Logo、断线重连、重启后状态保持；每步截图 + HTML 报告。
+- [ ] F.1 E2E：三模式切换、Project 创建/成员/Sandbox 关联、Device/Sandbox 管理与 CLI 验收故事、Pin 右键置顶/置底与 409、复合 Logo、断线重连、重启后状态保持；每步截图 + HTML 报告。
 - [ ] F.2 兼容性：alpha 零兼容；旧数据默认无 Project/Pin/Sandbox，列表仍可用。
 - [ ] F.3 文档/OpenSpec 归档；按批发版 + release 产品变更清单。

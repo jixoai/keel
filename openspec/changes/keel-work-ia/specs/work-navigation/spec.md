@@ -42,17 +42,26 @@ Projects 模式 MUST 以 Project 为一级列表、Bot 为二级列表、Session
 
 Project 成员 MUST 是显式成员关系，不得由项目内 Session 自动派生。成员 Bot MUST 可以在没有任何 Session 时加入，并显示「还没有会话」；添加或移除成员 MUST NOT 自动关联、自动解除或删除任何 Session；新 Session MUST 只在会话菜单里显式关联。
 
+成员关系 MUST NOT 被硬化：Bot 与 Project 的关系与 Project 与 Sandbox 的关系同类，MUST 可以随时加入、随时移除，差别只在权限。MUST NOT 引入「历史成员」概念，MUST NOT 因某成员仍有 Session 关联而阻止移除它。
+
 #### Scenario: zero-session member is allowed
 - **WHEN** 阅读者把 Bot 加入一个还没有 Session 的 Project
 - **THEN** 该 Bot 作为成员显示，项目仍为空项目，不创建 Session
 
-#### Scenario: session association requires its Bot to be a member
+#### Scenario: a non-member bot's session can still link
 - **WHEN** a reader links a Session to a Project whose member list does not include the Session's Bot
-- **THEN** the link MUST NOT update `project_sessions` until the reader confirms adding that Bot as a member
-- **AND** the confirmation MUST explain that the Bot becomes a current member, not a historical one
+- **THEN** the link MUST succeed without adding that Bot as a member and without a confirmation gate
+- **AND** the Session row MUST show a badge saying the Bot is not an internal Bot of this Project
+
+#### Scenario: removing a member never blocks on its sessions
+- **WHEN** 阅读者把一个仍在项目内有 Session 关联的 Bot 移出 Project
+- **THEN** 移除 MUST 成功，该 Bot 的 Session MUST 保留在项目里
+- **AND** 那些 Session 的 Bot 从此按「非项目内部 Bot」显示（badge），而不是阻止移除
+
+#### Scenario: create from a session pre-selects but does not harden
 - **WHEN** a reader creates a Project from Session → 关联到项目 → 新建项目
-- **THEN** the Session's Bot MUST be pre-added to the draft members and visible in the create sheet
-- **AND** removing that Bot while the source Session is pending MUST be blocked with an explanation
+- **THEN** the Session's Bot MUST be pre-selected in the draft members and visible in the create sheet
+- **AND** removing that Bot before creating MUST be allowed; the created Project then shows the Session with the non-member badge
 
 #### Scenario: remove member keeps sessions
 - **WHEN** 阅读者把一个成员 Bot 移出 Project
