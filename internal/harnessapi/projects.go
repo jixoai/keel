@@ -129,9 +129,6 @@ func writeProjectStoreError(w http.ResponseWriter, err error) {
 		writeIdentityError(w, http.StatusConflict, "project_member_exists", "bot is already a project member")
 	case errors.Is(err, store.ErrProjectSessionExists):
 		writeIdentityError(w, http.StatusConflict, "project_session_exists", "session is already linked to the project")
-	case errors.Is(err, store.ErrProjectMemberRequired):
-		writeIdentityError(w, http.StatusConflict, "project_member_required",
-			"the session's bot is not a project member; confirm adding it first")
 	case errors.Is(err, store.ErrNotFound):
 		writeIdentityError(w, http.StatusNotFound, "not_found", "not found")
 	case errors.Is(err, store.ErrInvalid):

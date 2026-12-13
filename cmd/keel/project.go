@@ -337,7 +337,7 @@ func runProjectSessionCmd(args []string, stdout, stderr io.Writer) int {
 func runProjectSessionAdd(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("keel project session add", stderr)
 	server, asJSON := commonFlags(fs)
-	addMember := fs.Bool("add-member", false, "add the session's bot as a member first")
+	addMember := fs.Bool("add-member", false, "also add the session's bot as a project member")
 	positional, err := parseInterleaved(fs, args)
 	if err != nil {
 		return 2
