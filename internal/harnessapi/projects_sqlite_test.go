@@ -106,6 +106,28 @@ func createWorkIASession(t *testing.T, st *store.Store, tenant, accountID uuid.U
 	return sessionID
 }
 
+// waitClockAdvance blocks until the wall clock's microsecond value moves past
+// observed, which must have been read after the previous store write returned.
+// The store stamps events and sessions with time.Now().UnixMicro() (microsNow
+// in internal/store), and Windows' system clock only ticks every ~15.6ms: two
+// writes issued microseconds apart can carry the same timestamp, and a
+// projection ordering by that column then falls back to the session id. A
+// fixed sleep cannot prove a tick elapsed (Windows sleeps only guarantee
+// "at least", and 2ms is shorter than one tick), so wait for the clock edge
+// itself. Everything scheduled after this returns is strictly later than every
+// write that returned before it was called.
+func waitClockAdvance(t *testing.T, observed time.Time) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().UnixMicro() <= observed.UnixMicro() {
+		if time.Now().After(deadline) {
+			t.Fatalf("wall clock did not advance past %s; a frozen or stepped-back clock cannot order the writes under test",
+				observed.UTC().Format(time.RFC3339Nano))
+		}
+		time.Sleep(time.Millisecond) // poll the clock edge, not a bet on the duration
+	}
+}
+
 func decodeWorkBody(t *testing.T, recorder *httptest.ResponseRecorder) map[string]any {
 	t.Helper()
 	var body map[string]any
@@ -279,6 +301,16 @@ func TestWorkIAProjectionOrdering(t *testing.T) {
 		t.Fatal(err)
 	}
 	session1 := createWorkIASession(t, st, tenant, accountID, botID, "first")
+	// Separation 1 of 2. The Bots projection orders each Bot by its latest
+	// Owner message, and the session list's Projects projection orders by the
+	// session's created_at, so both compare the "first" write against the
+	// session-2 writes below. A fixed time.Sleep(2ms) cannot separate them on
+	// Windows: the system clock ticks every ~15.6ms and time.Sleep guarantees
+	// only "at least" the requested duration, so the two writes can share one
+	// tick and the order then falls back to the session id (the failure in
+	// #270). Wait for the clock edge instead; every write after it is strictly
+	// later than every write before it.
+	waitClockAdvance(t, time.Now())
 	session2 := uuid.New()
 	if err := st.CreateOwnedSession(ctx, store.SessionOwnership{
 		TenantID: tenant, SessionID: session2, BotID: bot2.ID,
@@ -289,10 +321,11 @@ func TestWorkIAProjectionOrdering(t *testing.T) {
 	if _, err := st.AppendEvent(ctx, tenant, session2, "user.message", map[string]any{"text": "second"}); err != nil {
 		t.Fatal(err)
 	}
-	// Sessions mode orders by updated_at, and both writes would land inside the
-	// same clock tick on Windows, so the order below would be decided by row id
-	// rather than by the reply under test. Separate the two writes in time.
-	time.Sleep(2 * time.Millisecond)
+	// Separation 2 of 2. The Sessions projection orders by updated_at, and the
+	// assistant reply below must land strictly after session2's "second"
+	// write; without it the two would share a Windows clock tick and the order
+	// would be decided by the session id rather than by the reply under test.
+	waitClockAdvance(t, time.Now())
 	if _, err := st.AppendEvent(ctx, tenant, session1, "assistant.message", map[string]any{"text": "bot reply"}); err != nil {
 		t.Fatal(err)
 	}
@@ -305,6 +338,7 @@ func TestWorkIAProjectionOrdering(t *testing.T) {
 			Bot       *struct {
 				ID string `json:"id"`
 			} `json:"bot"`
+			LastUserMessageAt *time.Time `json:"lastUserMessageAt"`
 		} `json:"sessions"`
 	}
 	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/sessions?view=bots", tenant, nil, &bots); code != http.StatusOK {
@@ -315,6 +349,14 @@ func TestWorkIAProjectionOrdering(t *testing.T) {
 	}
 	if bots.Sessions[0].Bot == nil || bots.Sessions[0].Bot.ID != bot2.ID {
 		t.Fatalf("bots first bot = %+v", bots.Sessions[0].Bot)
+	}
+	// The order above is only meaningful if the timestamps it sorts by differ;
+	// a tie would be resolved by the session id instead. Say so explicitly when
+	// the separation failed, rather than reporting an inexplicable order.
+	if bots.Sessions[0].LastUserMessageAt == nil || bots.Sessions[1].LastUserMessageAt == nil ||
+		!bots.Sessions[0].LastUserMessageAt.After(*bots.Sessions[1].LastUserMessageAt) {
+		t.Fatalf("bots lastUserMessageAt = %v, %v, want bot2's Owner message strictly later",
+			bots.Sessions[0].LastUserMessageAt, bots.Sessions[1].LastUserMessageAt)
 	}
 
 	// Sessions mode: the assistant reply advanced session1's updated_at.
@@ -346,10 +388,14 @@ func TestWorkIAProjectionOrdering(t *testing.T) {
 	if _, err := st.LinkProjectSession(ctx, tenant, project.ProjectID, session1, false); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(2 * time.Millisecond)
 	if _, err := st.LinkProjectSession(ctx, tenant, project.ProjectID, session2, false); err != nil {
 		t.Fatal(err)
 	}
+	// No separation is needed between the two links: the Projects projection
+	// orders by the SESSION created_at, not by the link row, so separation 1
+	// above already makes session2 strictly newer than session1. The order
+	// asserted below is therefore a fact about the two session creations, not
+	// about the order these links landed in.
 	var projectView struct {
 		Sessions []struct {
 			SessionID string `json:"sessionId"`
