@@ -12,7 +12,11 @@ export type {
   DecisionView,
   Delivery,
   EventSource,
+  InputEditPayload,
   InputView,
+  InputWithdrawPayload,
+  PendingInputView,
+  PendingInputsView,
   QueueItemView,
   RunSummary,
   SurfaceCommands,
@@ -21,11 +25,19 @@ export type {
   TurnOrigin,
   TurnStatus,
   TurnView,
+  UnknownAttachmentView,
   WireEvent,
   WorkSegment,
 } from "../../../packages/chat-surface/src/types";
 
-import type { DecisionView, Delivery, SurfaceCommands, WireEvent } from "../../../packages/chat-surface/src/types";
+import type {
+  DecisionView,
+  Delivery,
+  PendingInputView,
+  PendingInputsView,
+  SurfaceCommands,
+  WireEvent,
+} from "../../../packages/chat-surface/src/types";
 import type { UpdateStatus } from "./update";
 
 /** The queue block a 202 admission carries (POST input/retry/run). position is
@@ -183,6 +195,54 @@ export interface SendOptions {
 
 export interface UiCommands extends SurfaceCommands {
   sendWithAttachments?(text: string, opts: SendOptions): Promise<void>;
+}
+
+// ---- pending input cards (change keel-message-cards) ---------------------
+
+/** One row of `GET /v1/sessions/{id}` → `pendingInputs[]`. The server projection
+ * is the single source of the card stack: `seq` is the input's ledger position
+ * (the freeze derivation orders by it) and `frozen` is the server's own answer.
+ * These names match the chat surface's `PendingInputView`; they are declared
+ * here only because the wire carries them with `frozen` always present. */
+export interface PendingInputCard extends PendingInputView {
+  requestId: string;
+}
+
+/** `GET /v1/sessions/{id}` — the pending card read. Everything else about a
+ * session already comes from the event stream; this read exists because the
+ * card stack (and its frozen derivation) has no other committed projection. */
+export interface PendingInputsResponse extends PendingInputsView {
+  sessionId?: string;
+  runStatus?: string;
+}
+
+/** One card mutation's refusal codes. They are stable wire values. */
+export type PendingInputErrorCode =
+  | "input_consumed"
+  | "input_not_found"
+  | "input_withdrawn"
+  | "input_frozen"
+  | "input_invalid";
+
+/** `PATCH /v1/sessions/{id}/inputs/{requestId}` body. An omitted field keeps
+ * the stored value: a text-only edit never clears attachments or delivery. */
+export interface PendingInputPatch {
+  text?: string;
+  delivery?: Delivery;
+  attachments?: AttachmentRef[];
+  /** The in-place editing marker (the freeze fact). */
+  editing?: boolean;
+}
+
+/** `PATCH` answer: the authoritative card after the edit. */
+export interface PendingInputEditResponse {
+  pendingInput: PendingInputCard;
+}
+
+/** `DELETE` answer: the withdrawn card plus the remaining stack, so the caller
+ * can repaint without a second read. */
+export interface PendingInputWithdrawResponse extends PendingInputsView {
+  withdrawn?: PendingInputCard;
 }
 
 // ---- chat commands (change keel-plugin-commands) -------------------------
@@ -1279,6 +1339,12 @@ export interface SettingsApi {
   /** Re-ask the input an earlier turn answered: a new user.message carrying
    * retryOf, plus a run. The ledger only grows. */
   retryTurn(sessionId: string, turnId: string): Promise<RetryResult>;
+  /** `GET /v1/sessions/{id}` — the pending card stack (the one queue source). */
+  pendingInputs?(sessionId: string): Promise<PendingInputsResponse>;
+  /** `PATCH /v1/sessions/{id}/inputs/{requestId}` — one idempotent card edit. */
+  editPendingInput?(sessionId: string, requestId: string, patch: PendingInputPatch): Promise<PendingInputEditResponse>;
+  /** `DELETE /v1/sessions/{id}/inputs/{requestId}` — one idempotent withdraw. */
+  withdrawPendingInput?(sessionId: string, requestId: string): Promise<PendingInputWithdrawResponse>;
 }
 
 /** One member task card (`GET /v1/sessions/{id}/team-tasks`). The card is the
@@ -1326,6 +1392,14 @@ export interface UiEngine {
   /** A decision's deadline (ms since epoch), when the event carried one. */
   decisionTimeout(decisionId: string): number | undefined;
   removeOptimistic(requestId: string): void;
+  /** Replace the pending card stack with the server's `pendingInputs[]` (the
+   * single queue source). Clears local guesses; the projection keeps deriving
+   * the frozen set from the markers it was handed. */
+  hydratePending(inputs: readonly PendingInputView[], frozen?: readonly string[]): void;
+  /** Apply one card fact the host already committed (its own PATCH/DELETE
+   * answer, before the SSE copy lands). It carries no seq, so it must not move
+   * the event watermark; the projection's handler is idempotent by requestId. */
+  applyPendingCard(kind: "input.edit" | "input.withdraw", payload: Record<string, unknown>): void;
   /** Undo a stop request the server refused (keeps the composer usable). */
   resetStopping(): void;
   /** Partial text for the turn currently streaming (UI-only). */

@@ -138,7 +138,14 @@ const chipName = (name: string) =>
   name.length > CHIP_NAME_MAX ? `${name.slice(0, CHIP_NAME_MAX - 1)}…` : name;
 
 /** The pending sends, above the shell. Guide deliveries are not here: they show
- * at the stream's tail (C12), where they will be injected. */
+ * at the stream's tail (C12), where they will be injected.
+ *
+ * The list is the server projection (`GET /v1/sessions/{id}` → `pendingInputs[]`)
+ * when the transport serves it: that read is the single queue source
+ * (change keel-message-cards). A transport that predates the route falls back to
+ * the conversation view's queue, which the projection converges from live
+ * events. The frozen marker is the server's derivation; the composer refuses a
+ * send while any card is frozen and never invents the state itself. */
 function QueueCard(props: { queue: QueueItemView[] }) {
   const items = () => props.queue.filter((item) => item.delivery !== "guide");
   return (
@@ -566,6 +573,15 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
       const outcome = await submitCommand(command, args);
       sending.set(false);
       if (outcome?.status === "error") setDraftText(raw);
+      return;
+    }
+    // A frozen card (being edited, or sitting after one) refuses the next
+    // card: the freeze is the server's projection fact, so the composer asks
+    // the store instead of guessing. A command above is an idle action, not a
+    // card, and keeps its own path.
+    const refusal = store.frozenSendRefusal();
+    if (refusal) {
+      store.flash({ tone: "warn", text: refusal });
       return;
     }
     // `/learn` is one message that asks the agent for a skills.manage create;

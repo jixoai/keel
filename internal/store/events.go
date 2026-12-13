@@ -53,4 +53,12 @@ const (
 	// messages). Both are bookkeeping: the transcript decoder ignores them.
 	EventCommandInvoked = "command.invoked"
 	EventSkillLoaded    = "skill.loaded"
+
+	// Pending-input facts (change keel-message-cards). They live in the same
+	// event ledger as everything else: input.edit marks a submitted input as
+	// being edited (and carries the saved text/attachments/delivery),
+	// input.withdraw removes it from every client's stack. No new table; the
+	// projection is a fold over these rows (internal/pendinginputs).
+	EventInputEdit     = "input.edit"
+	EventInputWithdraw = "input.withdraw"
 )

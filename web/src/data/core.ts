@@ -110,6 +110,12 @@ export function createCoreEngine(sessionId: string): CoreEngine {
     applyDecision(event) {
       core.applyDecision(event);
     },
+    hydratePending(inputs, frozen) {
+      core.hydratePending(inputs, frozen);
+    },
+    applyPendingCard(kind, payload) {
+      core.applyPendingCard(kind, payload);
+    },
     hydrate(events, attachmentIndex) {
       if (attachmentIndex) {
         for (const [key, value] of attachmentIndex) attachmentsByRequest.set(key, value);
@@ -139,8 +145,14 @@ export function createCoreEngine(sessionId: string): CoreEngine {
       /* timeouts are indexed by the store from the raw decision events */
       return undefined;
     },
-    removeOptimistic(_requestId) {
-      /* the core keeps submitted inputs until the server answers */
+    removeOptimistic(requestId) {
+      // The transport rejected the submission before the server accepted it, so
+      // the optimistic card must leave the queue: leaving it would show an item
+      // that can never be sent, cancelled or reconciled with a server answer.
+      core.abandon(requestId);
+      // The attachment index was written at submit; the request never reached
+      // the server, so the entry must not outlive it.
+      attachmentsByRequest.delete(requestId);
     },
     resetStopping() {
       /* stopping is the core's intent; a failed cancel keeps the barrier */

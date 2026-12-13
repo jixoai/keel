@@ -16,6 +16,7 @@ import type {
   Delivery,
   EventSource,
   InputView,
+  PendingInputView,
   QueueItemView,
   SurfaceEngine,
   WireEvent,
@@ -87,6 +88,12 @@ export class ChatSurfaceEngine implements SurfaceEngine {
     const input = this.projection.submit(text, delivery, requestId, opts);
     this.notify();
     return input;
+  }
+
+  /** Drop an optimistic submission the transport never accepted. */
+  abandon(requestId: string): void {
+    this.projection.abandon(requestId);
+    this.notify();
   }
 
   /** Convenience for the explicit "send now" path. */
@@ -179,6 +186,18 @@ export class ChatSurfaceEngine implements SurfaceEngine {
     const changed = this.projection.answerDecision(decisionId, answer);
     if (changed) this.notify();
     return changed;
+  }
+
+  /** Replace the pending card stack with the server projection. */
+  hydratePending(inputs: readonly PendingInputView[], frozen: readonly string[] = []): void {
+    this.projection.hydratePending(inputs, frozen);
+    this.notify();
+  }
+
+  /** Apply one already-committed card fact (the host's own answer). */
+  applyPendingCard(kind: "input.edit" | "input.withdraw", payload: Record<string, unknown>): void {
+    this.projection.applyPendingCard(kind, payload);
+    this.notify();
   }
 
   setConnection(status: ConnectionState["status"]): void {

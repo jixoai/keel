@@ -32,6 +32,11 @@ import type {
   ModelsSettingsSaved,
   ModelsSettingsView,
   PluginsView,
+  PendingInputCard,
+  PendingInputEditResponse,
+  PendingInputPatch,
+  PendingInputsResponse,
+  PendingInputWithdrawResponse,
   ProviderCredentialSaved,
   ProbeModelSource,
   ProbeModelView,
@@ -272,6 +277,27 @@ export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
 const asRecord = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+
+/** One pending card of the `GET /v1/sessions/{id}` / PATCH / DELETE wire. A row
+ * without a requestId is unusable and is dropped by the caller; every other
+ * field is read verbatim, with `frozen`/`editing` as booleans (the server is
+ * the only writer of the freeze fact). */
+const pendingCardOf = (value: unknown): PendingInputCard | undefined => {
+  const record = asRecord(value);
+  if (typeof record.requestId !== "string" || !record.requestId) return undefined;
+  const delivery: Delivery = record.delivery === "guide" ? "guide" : "queue";
+  return {
+    requestId: record.requestId,
+    seq: numberOr(record.seq, 0),
+    text: asText(record.text),
+    delivery,
+    ...(Array.isArray(record.attachments) ? { attachments: record.attachments } : {}),
+    ...(record.immediate === true ? { immediate: true } : {}),
+    editing: record.editing === true,
+    frozen: record.frozen === true,
+    ...(typeof record.createdAt === "number" ? { createdAt: record.createdAt } : {}),
+  };
+};
 
 const issueList = (value: unknown): SettingsIssue[] => {
   if (!Array.isArray(value)) return [];
@@ -1496,6 +1522,88 @@ export class KeelHttp implements SettingsApi, BoardApi {
 
   async deleteSession(sessionId: string): Promise<void> {
     await this.request(`/v1/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
+  }
+
+  /** `GET /v1/sessions/{id}` — the pending card stack. The server projection is
+   * the only queue truth: `frozen` comes from the server's seq-order derivation
+   * and is never recomputed here. An unreadable card is dropped instead of
+   * being half-rendered; a missing field stays missing. */
+  async pendingInputs(sessionId: string): Promise<PendingInputsResponse> {
+    const response = await this.request(`/v1/sessions/${encodeURIComponent(sessionId)}`);
+    const body = asRecord(await response.json());
+    const cards = Array.isArray(body.pendingInputs) ? body.pendingInputs : [];
+    return {
+      pendingInputs: cards.flatMap((raw): PendingInputCard[] => {
+        const record = asRecord(raw);
+        if (typeof record.requestId !== "string" || !record.requestId) return [];
+        const delivery: Delivery = record.delivery === "guide" ? "guide" : "queue";
+        return [
+          {
+            requestId: record.requestId,
+            seq: typeof record.seq === "number" ? record.seq : 0,
+            text: typeof record.text === "string" ? record.text : "",
+            delivery,
+            ...(Array.isArray(record.attachments) ? { attachments: record.attachments } : {}),
+            ...(record.immediate === true ? { immediate: true } : {}),
+            editing: record.editing === true,
+            frozen: record.frozen === true,
+            ...(typeof record.createdAt === "number" ? { createdAt: record.createdAt } : {}),
+          },
+        ];
+      }),
+      frozenRequestIds: Array.isArray(body.frozenRequestIds)
+        ? body.frozenRequestIds.filter((id): id is string => typeof id === "string")
+        : [],
+      ...(typeof body.sessionId === "string" ? { sessionId: body.sessionId } : {}),
+      ...(typeof body.runStatus === "string" ? { runStatus: body.runStatus } : {}),
+    };
+  }
+
+  /** `PATCH /v1/sessions/{id}/inputs/{requestId}`. The body omits every field
+   * the caller did not set, so the server keeps the stored value (a text-only
+   * edit must not clear attachments or delivery). */
+  async editPendingInput(
+    sessionId: string,
+    requestId: string,
+    patch: PendingInputPatch,
+  ): Promise<PendingInputEditResponse> {
+    const body: Record<string, unknown> = {};
+    if (patch.text !== undefined) body.text = patch.text;
+    if (patch.delivery !== undefined) body.delivery = patch.delivery;
+    if (patch.attachments !== undefined) body.attachments = patch.attachments;
+    if (patch.editing !== undefined) body.editing = patch.editing;
+    const response = await this.request(
+      `/v1/sessions/${encodeURIComponent(sessionId)}/inputs/${encodeURIComponent(requestId)}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+    );
+    const raw = asRecord(await response.json());
+    const card = pendingCardOf(raw.pendingInput);
+    if (!card) throw new KeelApiError(500, "服务端没有返回编辑后的卡片");
+    return { pendingInput: card };
+  }
+
+  /** `DELETE /v1/sessions/{id}/inputs/{requestId}` — the withdraw. */
+  async withdrawPendingInput(sessionId: string, requestId: string): Promise<PendingInputWithdrawResponse> {
+    const response = await this.request(
+      `/v1/sessions/${encodeURIComponent(sessionId)}/inputs/${encodeURIComponent(requestId)}`,
+      { method: "DELETE" },
+    );
+    const raw = asRecord(await response.json());
+    const cards = Array.isArray(raw.pendingInputs) ? raw.pendingInputs : [];
+    return {
+      pendingInputs: cards.flatMap((item): PendingInputCard[] => {
+        const card = pendingCardOf(item);
+        return card ? [card] : [];
+      }),
+      frozenRequestIds: Array.isArray(raw.frozenRequestIds)
+        ? raw.frozenRequestIds.filter((id): id is string => typeof id === "string")
+        : [],
+      ...(pendingCardOf(raw.withdrawn) ? { withdrawn: pendingCardOf(raw.withdrawn)! } : {}),
+    };
   }
 
   /** The member task cards linked to a captain session. A card is read as the

@@ -162,6 +162,13 @@ type SessionTxn interface {
 	// in-memory log. See README.md for the recorded cost trade-off.
 	FindToolCall(ctx context.Context, callID string) (ToolCallRef, bool, error)
 
+	// InputFacts returns the ledger rows that decide pending-input state, in
+	// seq order: user.message (the submission), assistant.message (the
+	// consumption fact carried in inputSeqs), input.edit and input.withdraw.
+	// It is read under the session lock, so the freeze decision it backs cannot
+	// race the append it authorizes.
+	InputFacts(ctx context.Context) ([]PendingInputFact, error)
+
 	// Append stages one event. The sequence is allocated by the store and only
 	// materializes on Commit; a rolled-back transaction leaves no gap.
 	//

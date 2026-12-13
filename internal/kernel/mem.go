@@ -912,6 +912,23 @@ func (t *memTxn) FindToolCall(ctx context.Context, callID string) (ToolCallRef, 
 	return ToolCallRef{}, false, nil
 }
 
+// InputFacts returns the in-memory rows the pending-input projection folds, in
+// log order. The fake carries the whole log in memory, so the scan needs no
+// index.
+func (t *memTxn) InputFacts(ctx context.Context) ([]PendingInputFact, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	out := make([]PendingInputFact, 0, len(t.s.events))
+	for _, ev := range t.s.events {
+		if !inputFactKind(ev.Kind) {
+			continue
+		}
+		out = append(out, PendingInputFact{Seq: ev.Seq, Kind: string(ev.Kind), Payload: ev.Payload})
+	}
+	return out, nil
+}
+
 func (t *memTxn) Append(ctx context.Context, kind EventKind, payload json.RawMessage, dedupeKey string) (int64, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err

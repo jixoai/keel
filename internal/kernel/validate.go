@@ -82,6 +82,20 @@ var kindRegistry = map[EventKind]kindSpec{
 
 	KindNotificationAck:      {class: ClassSystem, key: KeyNotificationAck},
 	KindNotificationPushSent: {class: ClassSystem, key: KeyNotificationPush},
+
+	// Pending-input facts (change keel-message-cards). They are server-side
+	// bookkeeping the product edge commits after it has decided the mutation
+	// against the ledger (a consumed input is refused there): no client writes
+	// them through the generic event edge, and they carry no run fence because
+	// editing a queued card is legal while a run executes.
+	//
+	// They carry NO idempotency key on purpose: the natural key would be the
+	// card's requestId, which is exactly the user.message's "req:" namespace —
+	// a kernel-lane commit would collide with the submission's dedupe row. The
+	// mutation's idempotency is the store's (a patch that changes nothing appends
+	// nothing), and the fold is order-insensitive, so a repeated fact is harmless.
+	KindInputEdit:     {class: ClassSystem},
+	KindInputWithdraw: {class: ClassSystem},
 }
 
 // RegisteredKind reports whether the kind may be committed.
@@ -140,6 +154,8 @@ func Kinds() []EventKind {
 		KindResumeAttempt,
 		KindNotificationAck,
 		KindNotificationPushSent,
+		KindInputEdit,
+		KindInputWithdraw,
 	}
 }
 

@@ -12,7 +12,9 @@ import type {
   DecisionView,
   Delivery,
   InputView,
+  PendingInputView,
   QueueItemView,
+  UnknownAttachmentView,
   ToolCallView,
   TurnOrigin,
   TurnStatus,
@@ -21,6 +23,7 @@ import type {
   WorkSegment,
 } from "./types";
 import {
+  asArray,
   asRecord,
   outcomeForStopReason,
   parseAssistantMessage,
@@ -69,6 +72,15 @@ interface PendingInput {
   immediate: boolean;
   /** Submitted while a run was active (origin hint: queue_drain). */
   wasBusyAtSubmit: boolean;
+  /** The input's attachment references (raw objects; the UI indexes them). */
+  attachments?: unknown[];
+  /** `input.edit` marker: the card is being edited and freezes itself and
+   * every later pending card. Server truth; never inferred locally. */
+  editing?: boolean;
+  /** The server projection's own createdAt (`pendingInputs[]`). Published
+   * verbatim; a card known only from live events keeps it absent, so the view
+   * never presents the local clock (or a seq) as a submission time. */
+  serverCreatedAt?: number;
 }
 
 interface ToolCallEntry {
@@ -122,6 +134,9 @@ export class ConversationProjection {
   private decisions: DecisionView[] = [];
   private readonly decisionById = new Map<string, DecisionView>();
   private commands: CommandInvocationView[] = [];
+  /** The server's frozen set (from `pendingInputs[]`), used as a view override
+   * until a live edit/withdraw fact makes the local derivation current. */
+  private serverFrozen = new Set<string>();
   private readonly commandByRequest = new Map<string, CommandInvocationView>();
 
   private lastSeqValue = 0;
@@ -213,6 +228,62 @@ export class ConversationProjection {
     this.onDecision(event);
   }
 
+  /**
+   * Replaces the pending card stack with the server projection
+   * (`GET /v1/sessions/{id}` → `pendingInputs[]`). This is the one entry point
+   * for authoritative card state: it clears local guesses and rebuilds the
+   * stack from the server's list, so a reconnect/reload cannot leave a phantom
+   * card or lose an edited one.
+   *
+   * The input's seq is the server's ledger position; the projection's own
+   * event watermark is untouched (a projection row is not an event).
+   */
+  hydratePending(inputs: readonly PendingInputView[], frozen: readonly string[] = []): void {
+    this.pending.clear();
+    this.pendingOrder = [];
+    // The server's frozen set is kept as an override for the view: it is the
+    // authority, and the marker derivation below reproduces it. A live card
+    // fact clears the override (the derivation is then current).
+    this.serverFrozen = new Set(frozen);
+    for (const item of inputs) {
+      const requestId = item.requestId;
+      if (!requestId) continue;
+      const view: InputView = {
+        seq: item.seq > 0 ? item.seq : undefined,
+        requestId,
+        text: item.text,
+        delivery: item.delivery === "guide" ? "guide" : "queue",
+        consumed: false,
+        createdAt: item.createdAt ?? 0,
+      };
+      this.pending.set(requestId, {
+        view,
+        requestedDelivery: view.delivery,
+        immediate: item.immediate === true,
+        wasBusyAtSubmit: false,
+        ...(item.attachments !== undefined ? { attachments: item.attachments } : {}),
+        ...(item.createdAt !== undefined ? { serverCreatedAt: item.createdAt } : {}),
+        // Only the editing MARKER feeds the derivation. `frozen` is the
+        // server's derived set: it says which cards must not be sent, never
+        // which card is editing, so it cannot substitute for the marker (doing
+        // that would freeze a card that merely sits after the editing one and
+        // then wrongly mark it editing too).
+        editing: item.editing === true,
+      });
+      this.pendingOrder.push(requestId);
+      this.rememberRequest(requestId);
+    }
+  }
+
+  /** Applies one card fact the host already committed, without moving the event
+   * watermark (the route's answer is not a ledger seq for this projection; the
+   * stream lands the committed event separately and idempotently). */
+  applyPendingCard(kind: "input.edit" | "input.withdraw", payload: Record<string, unknown>): void {
+    const event = { seq: this.lastSeqValue, kind, payload };
+    if (kind === "input.edit") this.onInputEdit(event);
+    else this.onInputWithdraw(event);
+  }
+
   /** True when a gap was observed and the host should list events after lastSeq. */
   needsResync(): boolean {
     return this.gapDetected;
@@ -221,6 +292,14 @@ export class ConversationProjection {
   // ---------------------------------------------------------------------
   // Optimistic local input
   // ---------------------------------------------------------------------
+
+  // abandon drops an optimistic submission the transport never accepted. The
+  // server never saw the requestId, so the card must disappear; leaving it
+  // would show a queue item that can never be sent or cancelled.
+  abandon(requestId: string): void {
+    if (!requestId) return;
+    this.removePending(requestId);
+  }
 
   submit(text: string, delivery: Delivery, requestId: string, opts?: { immediate?: boolean }): InputView {
     if (!requestId) throw new Error("chat-surface: requestId is required");
@@ -365,6 +444,7 @@ export class ConversationProjection {
     this.decisionById.clear();
     this.commands = [];
     this.commandByRequest.clear();
+    this.serverFrozen.clear();
     this.lastSeqValue = 0;
     this.ordinal = 0;
     this.compactionActive = false;
@@ -380,15 +460,30 @@ export class ConversationProjection {
 
   view(): ConversationView {
     const queue: QueueItemView[] = [];
+    // Frozen derives in seq order from the editing markers: the first editing
+    // card freezes itself and every later pending card. The server publishes
+    // the same set; the projection reproduces it so a client that has not yet
+    // read `pendingInputs[]` still refuses the right sends, and the two can
+    // never disagree because both come from the same ledger facts.
+    let locked = false;
     for (const requestId of this.pendingOrder) {
       const pending = this.pending.get(requestId);
       if (!pending) continue;
+      if (pending.editing) locked = true;
+      const frozenHere = locked || this.serverFrozen.has(requestId);
       const item: QueueItemView = {
         requestId,
         text: pending.view.text,
         delivery: pending.view.delivery,
       };
       if (pending.immediate) item.immediate = true;
+      if (pending.attachments !== undefined) item.attachments = pending.attachments as UnknownAttachmentView[];
+      if (pending.editing) item.editing = true;
+      if (frozenHere) item.frozen = true;
+      // Only the server projection's createdAt is published: an optimistic
+      // card's createdAt is the local clock (and a live event's fallback is its
+      // seq), neither of which is a submission time the view may present.
+      if (pending.serverCreatedAt !== undefined) item.createdAt = pending.serverCreatedAt;
       queue.push(item);
     }
     return {
@@ -479,6 +574,12 @@ export class ConversationProjection {
           return;
         case "command.invoked":
           this.onCommandInvoked(event);
+          return;
+        case "input.edit":
+          this.onInputEdit(event);
+          return;
+        case "input.withdraw":
+          this.onInputWithdraw(event);
           return;
         default:
           if (event.kind.startsWith("goal")) this.onGoal(event);
@@ -890,6 +991,48 @@ export class ConversationProjection {
       if (parsed.options.length > 0) existing.options = parsed.options;
       if (parsed.recommendation !== undefined) existing.recommendation = parsed.recommendation;
     }
+  }
+
+  // ---------------------------------------------------------------------
+  // input.edit / input.withdraw
+  // ---------------------------------------------------------------------
+
+  /**
+   * One edit fact: the card's text/attachments/delivery and its editing marker
+   * are the server's facts. An edit that names a requestId this projection does
+   * not hold (a truncated window) is ignored: the next `pendingInputs[]` read
+   * restores it.
+   */
+  private onInputEdit(event: WireEvent): void {
+    const p = asRecord(event.payload);
+    const requestId = str(p.requestId);
+    if (!requestId) return;
+    const pending = this.pending.get(requestId);
+    if (!pending) return;
+    const text = str(p.text);
+    if (text !== undefined) pending.view.text = text;
+    const delivery = p.delivery === "guide" || p.delivery === "queue" ? p.delivery : undefined;
+    if (delivery) pending.view.delivery = delivery;
+    if (p.attachments !== undefined) pending.attachments = asArray(p.attachments);
+    if (typeof p.editing === "boolean") pending.editing = p.editing;
+    if (p.editing === false) {
+      // The server-derived freeze was anchored on this card's edit; cancelling
+      // it supersedes the whole overlay (a later card's derived state must
+      // follow the markers from here on, not a stale read).
+      this.serverFrozen.clear();
+    }
+  }
+
+  /**
+   * One withdraw fact: the card leaves the stack for every reader. It is
+   * terminal — a late user.message for the same requestId is already below the
+   * watermark, and the projection never re-adds a requestId it has seen.
+   */
+  private onInputWithdraw(event: WireEvent): void {
+    const requestId = str(asRecord(event.payload).requestId);
+    if (!requestId) return;
+    this.removePending(requestId);
+    this.serverFrozen.delete(requestId);
   }
 
   // ---------------------------------------------------------------------

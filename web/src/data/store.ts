@@ -56,10 +56,14 @@ import type {
   ModelSelection,
   ModelView,
   PluginsView,
+  PendingInputCard,
+  PendingInputPatch,
+  PendingInputsResponse,
   ProviderCredentialSaved,
   ProviderProbeView,
   ProviderView,
   QueueFacts,
+  QueueItemView,
   SecretMeta,
   ScrollState,
   SendOptions,
@@ -380,6 +384,14 @@ const sortNewestFirst = (rows: SessionSummary[]): SessionSummary[] => {
     .map((item) => item.row);
 };
 
+/** A short label for a card in a notice: one line, bounded, never the whole
+ * message in a toast. */
+const noticeLabel = (text: string): string => {
+  const trimmed = text.trim();
+  if (!trimmed) return "（空消息）";
+  return trimmed.length > 24 ? `${trimmed.slice(0, 23)}…` : trimmed;
+};
+
 /** A run status that may still be waiting on an answer: only those rows are
  * re-read for the pending-decision badge. */
 const runningLike = (runStatus: string | undefined): boolean => {
@@ -495,6 +507,16 @@ class KeelStore {
   readonly sessionsError = signal<string | null>(null);
   readonly activeId = signal<string | null>(null);
   readonly conversation = signal<ConversationView | null>(null);
+  /** The open session's pending card stack, read from `GET /v1/sessions/{id}`.
+   * It is the single queue source (change keel-message-cards): the composer
+   * paints `conversation().queue`, which the engine fills from this list, and
+   * `frozenInputs` below is the server's own derivation. */
+  readonly pendingInputCards = signal<PendingInputCard[]>([]);
+  /** The server-derived frozen set: those requestIds must not be sent. */
+  readonly frozenInputs = signal<string[]>([]);
+  /** A card mutation is in flight (one at a time: the composer disables its
+   * edit/withdraw affordance while it holds). */
+  readonly pendingInputBusy = signal(false);
   readonly partial = signal<string | undefined>(undefined);
   readonly notice = signal<Notice | null>(null);
   readonly showPartials = signal(true);
@@ -3790,6 +3812,10 @@ class KeelStore {
       this.stopping.set(view.stopping);
       this.connection.set(view.connection);
       this.partial.set(engine.partialText());
+      // The frozen set follows the projection: it is derived there from the
+      // server's markers (and primed by the `pendingInputs[]` read), so a live
+      // edit/withdraw cannot leave the store's set stale.
+      this.frozenInputs.set(view.queue.filter((item) => item.frozen === true).map((item) => item.requestId));
       this.syncTurnError(sessionId, view);
       this.patchSession(sessionId, { pendingDecision: waitingIn(view) });
       this.syncDecisionPoll(sessionId, view);
@@ -3813,6 +3839,11 @@ class KeelStore {
       // engine notification.
       this.syncDecisionPoll(sessionId, engine.view());
       void this.syncDecisions(sessionId);
+      // The pending card stack is a server projection with no other committed
+      // representation: read it once on open (and only for this opening). The
+      // read is awaited so an open session already owns its queue (the card
+      // stack is part of the opening, not a later enrichment).
+      await this.loadPendingInputs(sessionId, token);
     } catch (error) {
       if (token !== this.openToken) return;
       this.notice.set({ tone: "danger", text: `打开会话失败：${messageOf(error)}` });
@@ -4184,6 +4215,14 @@ class KeelStore {
     const sessionId = this.activeId();
     const engine = this.engine;
     if (!sessionId || !engine) return false;
+    // A send creates a card; while any card is frozen (edited, or sitting after
+    // an edited one) the server would refuse its consumption, so the store
+    // refuses here too — one gate for the web composer, the TUI and any host.
+    const refusal = this.frozenSendRefusal();
+    if (refusal) {
+      this.turnError.set({ sessionId, text: `发送被拒：${refusal}`, retryable: false });
+      return false;
+    }
     const trimmed = text.trim();
     if (!trimmed && pending.length === 0) return false;
     const delivery: Delivery = this.busy() ? mode : "queue";
@@ -4240,6 +4279,141 @@ class KeelStore {
       });
       return false;
     }
+  }
+
+  /** `GET /v1/sessions/{id}` — read the pending card stack and hand it to the
+   * engine as the authoritative queue. This is the single queue source: the
+   * projection no longer guesses from optimistic submits, it paints what the
+   * server answered. A transport that predates the route keeps the optimistic
+   * stack (the read is optional), so an older deployment still renders.
+   *
+   * `token` fences a late answer for a session that is no longer open. */
+  private async loadPendingInputs(sessionId: string, token = this.openToken): Promise<void> {
+    const client = this.client;
+    const engine = this.engine;
+    if (!sessionId || !client.pendingInputs) return;
+    if (token !== this.openToken || this.activeId() !== sessionId) return;
+    let response: PendingInputsResponse | null;
+    try {
+      response = await client.pendingInputs(sessionId);
+    } catch {
+      // The read is an enrichment of a working chat, not a gate: a failed
+      // read leaves the optimistic stack in place and the live events keep
+      // converging it.
+      return;
+    }
+    if (token !== this.openToken || this.activeId() !== sessionId || !response) return;
+    this.pendingInputCards.set(response.pendingInputs);
+    this.frozenInputs.set(response.frozenRequestIds ?? []);
+    engine?.hydratePending(response.pendingInputs, response.frozenRequestIds ?? []);
+  }
+
+  /** Re-read the card stack after a mutation (the server already answered with
+   * the new list; this covers a concurrent editor's change). */
+  async refreshPendingInputs(): Promise<void> {
+    const sessionId = this.activeId();
+    if (!sessionId) return;
+    await this.loadPendingInputs(sessionId);
+  }
+
+  /** Is this card frozen (must not be sent)? The server's derivation is the
+   * only answer; a card whose requestId the frozen set names is frozen, and the
+   * projection also carries the marker for cards that arrived live. */
+  isInputFrozen(requestId: string): boolean {
+    if (this.frozenInputs().includes(requestId)) return true;
+    const card = this.conversation()?.queue.find((item) => item.requestId === requestId);
+    return card?.frozen === true;
+  }
+
+  /** The first frozen card, when any: the composer's refusal sentence names it
+   * instead of "something is frozen". */
+  frozenHead(): QueueItemView | undefined {
+    return this.conversation()?.queue.find((item) => item.frozen === true);
+  }
+
+  /** A send refused by the server's freeze fact, with the sentence to show.
+   * `null` means "send is allowed". This is the refusal the composer (and the
+   * TUI's send path) branch on — never local state. */
+  frozenSendRefusal(): string | null {
+    const head = this.frozenHead();
+    if (!head) return null;
+    const label = noticeLabel(head.text);
+    if (head.editing) {
+      return `卡片「${label}」正在编辑，编辑完成或取消后才能发送。`;
+    }
+    return `卡片「${label}」被前一张正在编辑的卡片冻结，编辑完成或取消后才能发送。`;
+  }
+
+  /** `PATCH /v1/sessions/{id}/inputs/{requestId}` — edit one unconsumed card.
+   * `patch` omits what the caller did not change, so attachments and delivery
+   * survive a text-only edit. The server's answer is the authoritative card. */
+  async editPendingInput(requestId: string, patch: PendingInputPatch): Promise<boolean> {
+    const sessionId = this.activeId();
+    const client = this.client;
+    if (!sessionId || !client.editPendingInput || this.pendingInputBusy()) return false;
+    this.pendingInputBusy.set(true);
+    try {
+      const result = await client.editPendingInput(sessionId, requestId, patch);
+      if (this.activeId() === sessionId) {
+        // The projection applies the same fact as a committed event; a later
+        // live `input.edit` for the same card is idempotent by requestId. The
+        // read projection is patched in place rather than re-read: a full re-read
+        // would drop a card another submit added optimistically a moment ago.
+        const card = result.pendingInput;
+        this.applyPendingCardFact("input.edit", {
+          requestId,
+          text: card.text,
+          delivery: card.delivery,
+          ...(card.attachments !== undefined ? { attachments: card.attachments } : {}),
+          editing: card.editing === true,
+        });
+        this.pendingInputCards.set(
+          this.pendingInputCards().map((item) => (item.requestId === requestId ? card : item)),
+        );
+      }
+      return true;
+    } catch (error) {
+      this.notice.set({ tone: "danger", text: `编辑失败：${messageOf(error)}` });
+      return false;
+    } finally {
+      this.pendingInputBusy.set(false);
+    }
+  }
+
+  /** `DELETE /v1/sessions/{id}/inputs/{requestId}` — withdraw one unconsumed
+   * card. It disappears from every client's stack. */
+  async withdrawPendingInput(requestId: string): Promise<boolean> {
+    const sessionId = this.activeId();
+    const client = this.client;
+    if (!sessionId || !client.withdrawPendingInput || this.pendingInputBusy()) return false;
+    this.pendingInputBusy.set(true);
+    try {
+      const result = await client.withdrawPendingInput(sessionId, requestId);
+      if (this.activeId() === sessionId) {
+        this.applyPendingCardFact("input.withdraw", { requestId });
+        this.pendingInputCards.set(result.pendingInputs);
+        this.frozenInputs.set(result.frozenRequestIds ?? []);
+        this.engine?.hydratePending(result.pendingInputs, result.frozenRequestIds ?? []);
+      }
+      return true;
+    } catch (error) {
+      this.notice.set({ tone: "danger", text: `撤回失败：${messageOf(error)}` });
+      return false;
+    } finally {
+      this.pendingInputBusy.set(false);
+    }
+  }
+
+  /** One card fact applied locally (the mutation's own answer, before the SSE
+   * copy lands). It goes through the engine's event path so the projection's
+   * seq watermark is untouched and the same event later from the stream is a
+   * no-op duplicate only when it carries a seq; without one the projection's
+   * input.edit handler is idempotent by requestId. */
+  private applyPendingCardFact(kind: "input.edit" | "input.withdraw", payload: Record<string, unknown>) {
+    const engine = this.engine;
+    if (!engine) return;
+    engine.applyPendingCard(kind, payload);
+    this.conversation.set(engine.view());
   }
 
   /** Stop the open run. Returns false when the stop could not be written (the
