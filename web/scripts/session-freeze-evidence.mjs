@@ -17,7 +17,7 @@
 //   PLAYWRIGHT_CORE=/path/to/playwright-core node web/scripts/session-freeze-evidence.mjs \
 //     --dist web/dist/web/keel/Keel --label after \
 //     --out openspec/changes/keel-session-freeze/evidence --port 13698
-import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -489,6 +489,66 @@ const capture = async (width, height, rawTag, scheme = "dark") => {
   await context.close();
 };
 
+/** The HTML report is generated from evidence-{before,after}.json only: every
+ * cell below is a measured value, so the page cannot claim a face the run did
+ * not observe. It also prints the screenshot inventory, because a hand-tallied
+ * count disagreed with the files. */
+const renderReport = () => {
+  const read = (label) => JSON.parse(readFileSync(join(OUT, `evidence-${label}.json`), "utf8"));
+  const reports = ["before", "after"].filter((label) => existsSync(join(OUT, `evidence-${label}.json`))).map(read);
+  const yes = (value) => (value ? "True" : "False");
+  const cell = (check) => {
+    if (check.view === "frozen") return `composerGone=${yes(check.composerGone)}; lock=${yes(check.banner)}; scrollable=${yes(check.scrolled)}`;
+    if (check.view === "denied") return `permissionFace(testID)=${yes(check.hasPermissionFace)}; lockTestID=${yes(check.hasLock)}`;
+    if (check.view === "wire") {
+      return `send=${check.sendDuringFreezeStatus}/${check.sendDuringFreezeCode}; unfreezeDenied=${check.unfreezeDeniedStatus}/${check.unfreezeDeniedCode}; unfreeze=${check.unfreezeStatus}; freeze=${check.freezeStatus}`;
+    }
+    if (check.view === "unfreeze-denied") {
+      return `inline403=${yes(!!check.inlineText)}; wire=${check.uiUnfreezeStatus ?? "—"}/${check.uiUnfreezeCode ?? "—"}; frozenVisible=${yes(check.frozenStillVisible)}`;
+    }
+    if (check.view === "unfrozen") {
+      return `composerBack=${yes(check.composerBack)}; wire=${check.uiUnfreezeStatus ?? "—"}; lockGone=${yes(check.frozenBannerGone)}`;
+    }
+    return check.note ?? "";
+  };
+  const name = (file) => file.slice(file.lastIndexOf("/") + 1);
+  const shotOf = (check) => (check.screenshot ? `<a href="screens/${name(check.screenshot)}"><img src="screens/${name(check.screenshot)}" alt="${check.label} ${check.view} ${check.viewport}"></a>` : "—");
+  const section = (label) => {
+    const report = reports.find((row) => row.label === label);
+    if (!report) return "";
+    const rows = report.checks.map((check) => `<tr><td>${check.viewport}</td><td>${check.view}</td><td>${cell(check)}</td><td>${shotOf(check)}</td></tr>`).join("");
+    return `<h2 id="${label}">${label}</h2><table><thead><tr><th>viewport</th><th>state</th><th>checks</th><th>screenshot</th></tr></thead><tbody>${rows}</tbody></table>`;
+  };
+  const inventory = reports.map((report) => {
+    const shots = report.checks.filter((check) => check.screenshot);
+    return `<li><code>${report.label}</code>: ${shots.length} screenshots over ${report.checks.length} checks — ${shots.map((check) => `${check.view}@${check.viewport}`).join(", ")}</li>`;
+  }).join("");
+  return `<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>keel-session-freeze · UI evidence</title>
+<style>
+body{background:#111;color:#eee;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:24px}
+h1{font-size:20px;margin:0 0 8px} h2{font-size:16px;margin:28px 0 8px}
+table{border-collapse:collapse;width:100%} th,td{border:1px solid #333;padding:6px;vertical-align:top;text-align:left}
+img{max-width:min(680px, 100%);display:block} a{color:#8cf}
+p,li{color:#aaa}
+</style></head><body>
+<h1>keel-session-freeze — 冻结只读界面证据</h1>
+<p>命令：<code>node web/scripts/session-freeze-evidence.mjs --dist &lt;packaged web build&gt; --label &lt;before|after&gt;</code>。
+before = <code>4362a68c</code> 的打包 web；after = 本 change 的打包 web。截图来自真实客户端（playwright-core 驱动打包后的 Keel 页面）+ 桩 Harness API，不是手写；本页由脚本从两份 JSON 生成，不做手工计数。</p>
+<ul>
+<li><code>wire</code>：页面同源的真实状态码 —— 冻结期间发送 <code>409/session_frozen</code>、低权限解冻 <code>403/freeze_authority_insufficient</code>、同级解冻 <code>200</code>、重新冻结 <code>200</code> 且回包 <code>frozen=true</code>。</li>
+<li><code>frozen</code>：composer 消失（<code>composerGone</code>）、锁横幅存在且文本含 actor+reason（<code>lock</code>）、历史可滚动（<code>scrollable</code>）。</li>
+<li><code>denied</code>：权限面 testID <code>session-list-error</code>（<code>session-list.tsx:403</code>）必须不存在，且只读锁 testID <code>session-frozen-banner</code> 必须存在。只靠截图无法发现两个面被对调；before 的 <code>lockTestID=False</code> 正是旧版没有锁事实的证据。</li>
+<li><code>unfreeze-denied</code>：低权限解冻的 403 以 action-level 文案内联显示（<code>inline403</code>），wire 状态由真实请求记录；冻结 transcript 仍可读（<code>frozenVisible</code>）。</li>
+<li><code>unfrozen</code>：同级解冻（UI 的请求记录为 <code>200</code>）后 composer 回归（<code>composerBack</code>）、锁横幅消失（<code>lockGone</code>）。</li>
+</ul>
+<p>截图清单（由 JSON 统计）：</p><ul>${inventory}</ul>
+${section("before")}
+${section("after")}
+</body></html>`;
+};
+
 try {
   await capture(1280, 900, "desktop");
   await capture(390, 844, "mobile");
@@ -533,5 +593,10 @@ if (state.sabotagePermissionFace) {
   const permissionFaceRendered = checks.some((check) => check.view === "denied" && check.hasPermissionFace);
   console.log(JSON.stringify({ sabotage: true, permissionFaceRendered, checkFailed: failed }));
   process.exit(permissionFaceRendered && failed ? 0 : 1);
+}
+if (!failed) {
+  // The report is DERIVED from both JSON files: a hand-edited index.html drifts
+  // from the measured facts, so it is rebuilt on every successful run.
+  writeFileSync(join(OUT, "index.html"), renderReport());
 }
 process.exit(LABEL === "after" && failed ? 1 : 0);
