@@ -46,6 +46,7 @@ import {
   CardHeader,
   color,
   ComposerSurface,
+  corners,
   font,
   IconButton,
   Kbd,
@@ -161,7 +162,7 @@ function QueueCard(props: { queue: QueueItemView[] }) {
           gap: space.md,
           padding: space.none,
           borderWidth: 0,
-          borderRadius: radius.none,
+          borderRadius: radius.none, ...corners(),
           backgroundColor: "transparent",
           boxShadow: "none",
         }}

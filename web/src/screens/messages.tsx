@@ -1892,7 +1892,7 @@ export function EmptyConversation(props: { onSuggestion: (text: string) => void;
                 alignSelf: "stretch",
                 justifyContent: "space-between",
                 paddingHorizontal: space.lg,
-                borderRadius: radius.none,
+                borderRadius: radius.none, ...corners(),
               }}
               onPress={() => props.onSuggestion(text)}
             />

@@ -580,7 +580,7 @@ export function SessionList(props: { onSelect: (id: string) => void; activeId: s
           style={{
             borderWidth: 0,
             backgroundColor: color.input,
-            borderRadius: radius.md,
+            borderRadius: radius.md, ...corners(),
           }}
           focusStyle={{
             borderWidth: 0,
