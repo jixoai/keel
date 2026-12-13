@@ -400,7 +400,11 @@ jobs:
     # failed leg fails the release (the aggregator only runs when every leg
     # succeeded).
     needs: [version-gate, native-macos, native-windows, web-client]
-    if: ${{ always() && (inputs.reuse_run_id != '' || (needs.native-macos.result == 'success' && needs.native-windows.result == 'success' && needs.web-client.result == 'success')) }}
+    # The version gate must also pass: it reads the tag and the built
+    # version before the matrix starts, so a wrong tag has to fail here,
+    # not after five builds. `always()` keeps the aggregator informative
+    # when a leg fails, but a failed gate must not be skipped over.
+    if: ${{ always() && needs.version-gate.result == 'success' && (inputs.reuse_run_id != '' || (needs.native-macos.result == 'success' && needs.native-windows.result == 'success' && needs.web-client.result == 'success')) }}
     strategy:
       fail-fast: false
       matrix:
@@ -467,6 +471,16 @@ jobs:
           esac
       - name: assert embedded web payload is raw-only
         run: bash scripts/assert-web-payload.sh "$RUNNER_TEMP/web-client/web.tar.gz"
+      # A reused run's payload was stamped under whatever tag that run built.
+      # Publishing it under this tag without checking would ship a binary whose
+      # reported version disagrees with the release name.
+      - name: assert a reused payload carries this tag's version
+        if: inputs.reuse_run_id != ''
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/reused-web"
+          tar -xzf "$RUNNER_TEMP/web-client/web.tar.gz" -C "$RUNNER_TEMP/reused-web"
+          node scripts/inject-web-version.mjs --verify "$RUNNER_TEMP/reused-web"
       - name: build the single keel binary (${{ matrix.target.goos }}/${{ matrix.target.goarch }})
         env:
           NATIVE_CLIENT_DIR: ${{ runner.temp }}/native-client
@@ -552,7 +566,7 @@ jobs:
     # publishes. Fail-closed: it requires every go-build leg and the
     # version-gate to have succeeded.
     needs: [version-gate, go-build, web-client]
-    if: ${{ always() && needs.go-build.result == 'success' }}
+    if: ${{ always() && needs.version-gate.result == 'success' && needs.go-build.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1

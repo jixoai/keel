@@ -237,6 +237,24 @@ test("check CLI: the repository's own tree is in sync", () => {
   assert.match(run.stdout, /versions agree/);
 });
 
+test("verify CLI: a reused payload from another tag is refused", () => {
+  // The artifact-reuse path (workflow_dispatch reuse_run_id) publishes a web
+  // archive built under some other tag. Without this check the binary would
+  // report a version that disagrees with the release name.
+  const dir = mkdtempSync(path.join(tmpdir(), "keel-inject-verify-"));
+  const info = path.join(dir, "keel-build-info.js");
+  writeFileSync(info, 'globalThis.__KEEL_VERSION__="9.9.9";\n');
+  const wrong = runCli(["--verify", dir]);
+  assert.equal(wrong.status, 1);
+  assert.match(wrong.stderr, /refusing to publish a reused artifact from another tag/);
+
+  writeFileSync(info, 'globalThis.__KEEL_VERSION__="0.17.0";\n');
+  const right = runCli(["--verify", dir]);
+  assert.equal(right.status, 0);
+  assert.match(right.stdout, /payload version 0\.17\.0 matches/);
+  rmSync(dir, { recursive: true, force: true });
+});
+
 test("check CLI: a symlinked script path still runs the gate", () => {
   // A checkout reached through a symlinked path must not turn the gate into a
   // silent no-op: importing the module by a symlinked name and comparing
