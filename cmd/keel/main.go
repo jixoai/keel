@@ -47,7 +47,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	// subcommand flag parsing; the values live for this invocation only (a
 	// second run in the same process, as tests do, starts clean).
 	switch args[0] {
-	case "bot", "team-bot", "model", "skills", "project", "session":
+	case "bot", "team-bot", "model", "skills", "project", "session", "device":
 		cliAuthUsername, cliAuthPasswordFile = "", ""
 		rest, err := extractAuthFlags(args[1:])
 		if err != nil {
@@ -75,6 +75,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runBotCmd(args[1:], stdout, stderr)
 	case "project":
 		return runProjectCmd(args[1:], stdout, stderr)
+	case "device":
+		return runDeviceCmd(args[1:], stdout, stderr)
 	case "session":
 		return runSessionCmd(args[1:], stdout, stderr)
 	case "team-bot":
@@ -117,6 +119,7 @@ Usage:
   keel tui [flags]       Run the NSH TUI client against a running keel serve
   keel bot <cmd>         Manage Bots (list|show|create|update|archive|start|keys|key-create|key-revoke)
   keel project <cmd>     Manage Projects (list|create|update|archive|member|session)
+  keel device <cmd>      Manage SSH devices (list|add|probe; add probes reachability by default)
   keel session <cmd>     Pin sessions (pin|unpin|pins|reorder)
   keel team-bot <cmd>    Manage TeamBots (list|show|create|update|archive|roster|start)
   keel model <cmd>       Read/manage the model registry (providers|list|show|catalog|provider ...)

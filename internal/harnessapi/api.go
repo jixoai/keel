@@ -41,6 +41,7 @@ import (
 	"github.com/jixoai/keel/internal/approval"
 	"github.com/jixoai/keel/internal/auth"
 	"github.com/jixoai/keel/internal/collab"
+	"github.com/jixoai/keel/internal/device"
 	"github.com/jixoai/keel/internal/harnessext"
 	"github.com/jixoai/keel/internal/logsafe"
 	"github.com/jixoai/keel/internal/notify"
@@ -133,6 +134,15 @@ type Config struct {
 	// Sandboxes is the tenant read surface for sandbox definitions (change
 	// keel-sandbox). Nil answers 501 and reports the capability false.
 	Sandboxes SandboxLister
+	// Devices is the device row surface behind /v1/devices (change keel-work-ia
+	// slice C, issue #195 Q1). Nil answers 501 there: a deployment without
+	// device storage must not pretend it can hold a device.
+	Devices DeviceStore
+	// DeviceProber is the reachability seam `keel device add` runs by default.
+	// Nil uses device.DefaultProber (a real SSH handshake); a test substitutes a
+	// recording fake to prove the default path probes. It is never nil in
+	// production, so a skipped probe is always an explicit choice.
+	DeviceProber device.Prober
 	// SandboxHostDevices reports whether this deployment can map host
 	// directories (configured roots AND platform support). It is a deployment
 	// fact, never a guess: the settings page uses it to explain why a host
@@ -544,6 +554,10 @@ func (s *Server) routes() {
 	// Work IA (keel-work-ia T0): Projects, project↔session links and
 	// account-scoped pins. The handlers are in projects.go.
 	s.projectRoutes()
+	// Devices (change keel-work-ia slice C; issue #195 Q1): the SSH transport
+	// target plus the default-on reachability probe. Always registered so an
+	// unwired deployment answers 501 instead of 404.
+	s.deviceRoutes()
 	s.mux.HandleFunc("GET /v1/sessions/{id}/team-tasks", s.listTeamTasks)
 	// The external run projection (change keel-oar-renderer): read-only, always
 	// registered so an unwired deployment can answer 501 instead of 404.

@@ -145,6 +145,13 @@ const (
 	KeySandboxManage = "sandbox.manage"
 	KeySandboxRun    = "sandbox.run"
 
+	// Devices (change keel-work-ia slice C; issue #195 Q1). A device is the SSH
+	// transport target the sandbox plane is eventually built on. read lists
+	// devices; manage adds one (which records a reachability fact) and re-probes.
+	// They are tenant-level: a device is not a session or project resource.
+	KeyDeviceRead   = "device.read"
+	KeyDeviceManage = "device.manage"
+
 	// Board (change keel-board-v1, Phase 1). read/write are resource-scoped
 	// against a board channel's viewer/editor relation; manage is the
 	// tenant-level administration key (channel metadata, sync entries, audit,
@@ -388,6 +395,11 @@ var keyCatalog = []KeySpec{
 	key(KeySandboxRead, "Read sandboxes", RiskNormal, RelationNone, tenantScopes...),
 	key(KeySandboxManage, "Manage sandboxes", RiskHigh, RelationNone, tenantScopes...),
 	key(KeySandboxRun, "Run sandbox commands", RiskHigh, RelationNone, tenantScopes...),
+
+	// Devices. Adding a device records an outbound SSH target, so manage is
+	// high risk; read is the list projection and carries no relation.
+	key(KeyDeviceRead, "Read devices", RiskNormal, RelationNone, tenantScopes...),
+	key(KeyDeviceManage, "Add and probe devices", RiskHigh, RelationNone, tenantScopes...),
 
 	// Board. A channel is the resource for read/write; the relation vocabulary
 	// is the existing viewer/editor/owner set on resource_type=board_channel.
