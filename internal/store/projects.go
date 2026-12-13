@@ -905,6 +905,73 @@ func (s *Store) lockPinOwner(ctx context.Context, db projectDB, tenantID, owner 
 	return err
 }
 
+// currentPinVersion reports the account's authoritative pin-order version: the
+// number the last mutation issued. It is monotonic and never derived from the
+// live rows, so removing every pin cannot reset it (change keel-pin-version).
+// On first use it is seeded from the highest version already on disk, and the
+// seed is written down so the next mutation continues above it.
+func (s *Store) currentPinVersion(ctx context.Context, db projectDB, tenantID, owner uuid.UUID) (int64, error) {
+	var version sql.NullInt64
+	err := db.QueryRow(ctx, s.projectQuery(
+		`SELECT version FROM pin_sort_state WHERE tenant_id = ? AND owner_account_id = ?`),
+		s.projectIDArg(tenantID), s.projectIDArg(owner)).Scan(&version)
+	if err == nil {
+		return version.Int64, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return 0, err
+	}
+	// No counter yet: seed from whatever the rows carry, so an upgraded
+	// database keeps handing out increasing numbers instead of restarting.
+	seeded, seedErr := s.pinVersion(ctx, db, tenantID, owner)
+	if seedErr != nil {
+		return 0, seedErr
+	}
+	if _, err := db.Exec(ctx, s.projectQuery(`
+		INSERT INTO pin_sort_state (tenant_id, owner_account_id, version, updated_at)
+		VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+		ON CONFLICT (tenant_id, owner_account_id) DO NOTHING`),
+		s.projectIDArg(tenantID), s.projectIDArg(owner), seeded); err != nil {
+		return 0, identityWriteError("seed pin version", err)
+	}
+	return seeded, nil
+}
+
+// issuePinVersion advances the counter and returns the new token. The caller
+// holds the owner advisory lock, so the read-modify-write is serialised.
+func (s *Store) issuePinVersion(ctx context.Context, db projectDB, tenantID, owner uuid.UUID) (int64, error) {
+	current, err := s.currentPinVersion(ctx, db, tenantID, owner)
+	if err != nil {
+		return 0, err
+	}
+	next := current + 1
+	if _, err := db.Exec(ctx, s.projectQuery(
+		`UPDATE pin_sort_state SET version = ?, updated_at = CURRENT_TIMESTAMP
+		  WHERE tenant_id = ? AND owner_account_id = ?`),
+		next, s.projectIDArg(tenantID), s.projectIDArg(owner)); err != nil {
+		return 0, identityWriteError("issue pin version", err)
+	}
+	return next, nil
+}
+
+// pinVersion reports the highest version recorded on the pin rows. It is the
+// seed for `issuePinVersion`, never the authority.
+// PinSortVersion reports the account's authoritative pin-order version for
+// read-only callers (the list route). It seeds the counter on first use exactly
+// like a mutation would, so the first list answer and the first mutation agree.
+func (s *Store) PinSortVersion(ctx context.Context, tenantID, ownerAccountID uuid.UUID) (int64, error) {
+	var version int64
+	err := s.projectWrite(ctx, tenantID, func(db projectDB) error {
+		if err := s.lockPinOwner(ctx, db, tenantID, ownerAccountID); err != nil {
+			return err
+		}
+		var inner error
+		version, inner = s.currentPinVersion(ctx, db, tenantID, ownerAccountID)
+		return inner
+	})
+	return version, err
+}
+
 func (s *Store) pinVersion(ctx context.Context, db projectDB, tenantID, owner uuid.UUID) (int64, error) {
 	var version sql.NullInt64
 	err := db.QueryRow(ctx, s.projectQuery(
@@ -997,11 +1064,10 @@ func (s *Store) PinSession(ctx context.Context, tenantID, ownerAccountID, sessio
 				return nil
 			}
 		}
-		version, err = s.pinVersion(ctx, db, tenantID, ownerAccountID)
+		version, err = s.issuePinVersion(ctx, db, tenantID, ownerAccountID)
 		if err != nil {
 			return err
 		}
-		version++
 		var top int64
 		if len(existing) > 0 {
 			top = existing[0].SortKey + 1
@@ -1050,11 +1116,16 @@ func (s *Store) UnpinSession(ctx context.Context, tenantID, ownerAccountID, sess
 			return nil
 		}
 		removed = true
-		version, err := s.pinVersion(ctx, db, tenantID, ownerAccountID)
+		// Advance the counter, then stamp the remaining rows with it so the list
+		// route (which reads the rows) reports the same version the next
+		// mutation will demand. Without the stamp, unpinning one of several
+		// pins left the list answering a stale token, and every reorder built
+		// from that token got a false 409.
+		issued, err := s.issuePinVersion(ctx, db, tenantID, ownerAccountID)
 		if err != nil {
 			return err
 		}
-		return s.bumpPinVersion(ctx, db, tenantID, ownerAccountID, version+1)
+		return s.bumpPinVersion(ctx, db, tenantID, ownerAccountID, issued)
 	})
 	return removed, err
 }
@@ -1073,12 +1144,12 @@ func (s *Store) ReorderSessionPins(ctx context.Context, tenantID, ownerAccountID
 		if err != nil {
 			return err
 		}
-		version, err = s.pinVersion(ctx, db, tenantID, ownerAccountID)
+		current_version, err := s.currentPinVersion(ctx, db, tenantID, ownerAccountID)
 		if err != nil {
 			return err
 		}
-		if version != expectedVersion {
-			return &PinVersionConflictError{CurrentVersion: version, Pins: current}
+		if current_version != expectedVersion {
+			return &PinVersionConflictError{CurrentVersion: current_version, Pins: current}
 		}
 		if len(current) == 0 && len(ordered) == 0 {
 			pins = []SessionPinRecord{}
@@ -1100,7 +1171,10 @@ func (s *Store) ReorderSessionPins(ctx context.Context, tenantID, ownerAccountID
 		if len(known) != 0 {
 			return invalidIdentity("reorder pins", "ordered session ids must contain every pin exactly once")
 		}
-		version++
+		version, err = s.issuePinVersion(ctx, db, tenantID, ownerAccountID)
+		if err != nil {
+			return err
+		}
 		for index, sessionID := range ordered {
 			sortKey := int64(len(ordered) - index)
 			if _, err := db.Exec(ctx, s.projectQuery(`

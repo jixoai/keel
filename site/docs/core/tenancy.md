@@ -23,12 +23,12 @@ database converges instead of being recreated (`internal/store/schema.sql:703`).
 
 - The application does not connect as the table owner: it `SET ROLE`s into a dedicated
   non-owner role (`keel_app`, created `NOLOGIN NOSUPERUSER NOBYPASSRLS`), because owners and
-  superusers bypass RLS (`internal/store/rls.go:46`, `internal/store/rls.go:271`).
+  superusers bypass RLS (`internal/store/rls.go:46`, `internal/store/rls.go:272`).
 - Every tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` and one `tenant_isolation` policy
   whose `USING`/`WITH CHECK` compare `tenant_id` with `current_setting('app.tenant_id', true)`.
   The missing-ok form makes an unset setting NULL, so a forgotten predicate returns **zero rows**
   rather than another tenant's data, and the operator path opts out explicitly with
-  `app.bypass_rls = 'on'` (`internal/store/rls.go:287`).
+  `app.bypass_rls = 'on'` (`internal/store/rls.go:288`).
 - The protected table list is explicit in one place (`internal/store/rls.go:66`). `plugins` is
   excluded on purpose: plugin enablement is a process fact, not a tenant fact, and the tenant role
   gets no grant on it at all (`internal/store/rls.go:54`).

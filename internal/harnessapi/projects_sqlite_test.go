@@ -289,6 +289,10 @@ func TestWorkIAProjectionOrdering(t *testing.T) {
 	if _, err := st.AppendEvent(ctx, tenant, session2, "user.message", map[string]any{"text": "second"}); err != nil {
 		t.Fatal(err)
 	}
+	// Sessions mode orders by updated_at, and both writes would land inside the
+	// same clock tick on Windows, so the order below would be decided by row id
+	// rather than by the reply under test. Separate the two writes in time.
+	time.Sleep(2 * time.Millisecond)
 	if _, err := st.AppendEvent(ctx, tenant, session1, "assistant.message", map[string]any{"text": "bot reply"}); err != nil {
 		t.Fatal(err)
 	}

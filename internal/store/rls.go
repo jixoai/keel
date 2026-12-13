@@ -138,6 +138,7 @@ var rlsTenantTables = []string{
 	"project_members",
 	"project_sessions",
 	"session_pins",
+	"pin_sort_state",
 }
 
 // ApplyRLS applies the RLS migration. It is safe to run on every boot, on a

@@ -785,11 +785,13 @@ func (s *Server) listSessionPins(w http.ResponseWriter, r *http.Request) {
 		}
 		pins = filtered
 	}
-	var version int64
-	for _, pin := range pins {
-		if pin.SortVersion > version {
-			version = pin.SortVersion
-		}
+	// The version is the account's counter, not MAX(row version): the rows can
+	// be empty (every pin removed) while the token must keep increasing, and
+	// the rows go stale after an unpin until the next mutation stamps them.
+	version, err := s.cfg.Identity.PinSortVersion(r.Context(), tenantID, principal.AccountID)
+	if err != nil {
+		writeProjectStoreError(w, err)
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"pins": pinViewsOf(pins), "sortVersion": version})
 }
