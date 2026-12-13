@@ -331,16 +331,38 @@ func TestTaskJobTimeoutRetainsTheTaskIDAndDoesNotResubmit(t *testing.T) {
 	fixture.poll = func(w http.ResponseWriter, _ *http.Request, _ int) {
 		_, _ = io.WriteString(w, `{"code":200,"data":{"id":"task_fake_1","status":"processing","progress":99}}`)
 	}
+	// The old shape bet a 60ms job budget and 1ms cadence on Windows
+	// scheduling: submit plus the first poll could consume the whole budget
+	// before the loop started, so "polls >= 2" failed with polls=0 (#280).
+	// The job budget is now generous and "the deadline was reached" is an
+	// explicit clock fact: the sleep seam advances the clock past the context
+	// deadline from inside the poll loop, so the gate fires deterministically
+	// on every platform.
+	base := time.Now()
+	var fakeNanos atomic.Int64
+	fakeNanos.Store(base.UnixNano())
+	clockAdvanced := make(chan struct{})
+	var advanceOnce sync.Once
 	provider, err := NewTaskJobImageProvider(TaskJobImageConfig{
 		BaseURL:      fixture.server.URL,
 		APIKey:       "task-key",
 		Model:        "muse-image-ext",
 		PollInterval: time.Millisecond,
-		JobTimeout:   60 * time.Millisecond,
+		JobTimeout:   time.Minute,
 		Journal:      &LayerFSVideoJobJournal{Dir: t.TempDir()},
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	provider.job.now = func() time.Time { return time.Unix(0, fakeNanos.Load()) }
+	provider.job.sleep = func(context.Context, time.Duration) error {
+		advanceOnce.Do(func() {
+			// Two hours is past any real deadline this test can install (one
+			// minute), so the next loop pass sees the deadline as reached.
+			fakeNanos.Store(base.Add(2 * time.Hour).UnixNano())
+			close(clockAdvanced)
+		})
+		return nil
 	}
 	_, err = provider.GenerateImage(taskJobContext(t, "session-task-image", "call-task-image"), ImageRequest{Prompt: "x"})
 	typed := decodeTaskFailure(t, err)
@@ -357,8 +379,68 @@ func TestTaskJobTimeoutRetainsTheTaskIDAndDoesNotResubmit(t *testing.T) {
 	if submits != 1 || downloads != 0 {
 		t.Fatalf("requests = submit %d download %d, want 1/0", submits, downloads)
 	}
-	if polls < 2 {
-		t.Fatalf("polls = %d, want the loop reached the deadline", polls)
+	select {
+	case <-clockAdvanced:
+	default:
+		t.Fatal("the poll loop never reached the clock seam")
+	}
+	// Exactly one GET happens: the clock crosses the deadline during the first
+	// wait, the poll answers non-terminal, and the next pass stops at the
+	// deadline gate. This replaces the old "polls >= 2" scheduling bet.
+	if polls != 1 {
+		t.Fatalf("polls = %d, want exactly one poll before the clock deadline gate fired", polls)
+	}
+}
+
+// TestTaskJobTimeoutRequiresTheClockToReachTheDeadline is the negative control
+// for TestTaskJobTimeoutRetainsTheTaskIDAndDoesNotResubmit: a frozen clock
+// never crosses the deadline, so with a generous real budget the poll loop must
+// keep polling (no early timeout) until the caller cancels. The pair proves the
+// timeout is decided by the clock seam, not by elapsed wall time.
+func TestTaskJobTimeoutRequiresTheClockToReachTheDeadline(t *testing.T) {
+	fixture := newTaskJobServer(t)
+	polled := make(chan struct{}, 8)
+	fixture.poll = func(w http.ResponseWriter, _ *http.Request, _ int) {
+		select {
+		case polled <- struct{}{}:
+		default:
+		}
+		_, _ = io.WriteString(w, `{"code":200,"data":{"id":"task_fake_1","status":"processing","progress":99}}`)
+	}
+	base := time.Now()
+	provider, err := NewTaskJobImageProvider(TaskJobImageConfig{
+		BaseURL:      fixture.server.URL,
+		APIKey:       "task-key",
+		Model:        "muse-image-ext",
+		PollInterval: time.Millisecond,
+		JobTimeout:   time.Minute,
+		Journal:      &LayerFSVideoJobJournal{Dir: t.TempDir()},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Frozen below the context deadline: the poll loop must never conclude
+	// the deadline was reached on its own.
+	provider.job.now = func() time.Time { return base }
+	ctx, cancel := context.WithCancel(taskJobContext(t, "session-task-timeout-negative", "call-task-timeout-negative"))
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, err := provider.GenerateImage(ctx, ImageRequest{Prompt: "x"})
+		done <- err
+	}()
+	waitForTaskSignal(t, polled, "first poll")
+	waitForTaskSignal(t, polled, "second poll")
+	cancel()
+	typed := decodeTaskFailure(t, <-done)
+	if typed.Kind != KindCancelled || typed.Retryable {
+		t.Fatalf("error = %+v, want a non-retryable cancellation, not an early timeout", typed)
+	}
+	if typed.TaskID != "task_fake_1" {
+		t.Fatalf("task id = %q", typed.TaskID)
+	}
+	if submits, _, downloads := fixture.snapshot(); submits != 1 || downloads != 0 {
+		t.Fatalf("requests = submit %d download %d, want 1/0", submits, downloads)
 	}
 }
 
