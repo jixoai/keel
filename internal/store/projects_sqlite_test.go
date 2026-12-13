@@ -401,8 +401,8 @@ func TestSQLiteUnpinLeavesTheListVersionUsable(t *testing.T) {
 			TenantID: tenant, SessionID: sessionID, BotID: bot.ID,
 			AccountID: account.ID, CreatedByAccountID: account.ID,
 		}); err != nil {
-		t.Fatal(err)
-	}
+			t.Fatal(err)
+		}
 	}
 	for _, sessionID := range sessions {
 		if _, _, err := st.PinSession(ctx, tenant, account.ID, sessionID); err != nil {
