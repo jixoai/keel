@@ -105,6 +105,7 @@ func toolFailureFromError(family string, err error, request any) agentcore.Agent
 		if kind == "" {
 			kind = string(KindProviderUnavailable)
 		}
+		request = requestEchoWithFacts(request, typed.RequestFacts)
 		result := toolFailure(typed.Error(), kind, typed.Retryable, typed.Fields, request)
 		if typed.TaskID != "" {
 			// The task may already be billable; keep the handle in the stable
@@ -128,6 +129,26 @@ func toolFailureFromError(family string, err error, request any) agentcore.Agent
 		return toolFailure(err.Error(), string(KindProviderUnavailable), true, nil, request)
 	}
 	return toolFailure("media adapter failed", string(KindProviderUnavailable), true, nil, request)
+}
+
+// requestEchoWithFacts enriches an image/video request echo with the pre-send
+// facts a provider attached to its typed failure. Other families' echoes are
+// returned unchanged.
+func requestEchoWithFacts(request any, facts *RequestFacts) any {
+	if facts == nil {
+		return request
+	}
+	switch echo := request.(type) {
+	case imageRequestEcho:
+		echo.ImageInputs = facts.ImageInputs
+		echo.BodyBytesEstimate = facts.BodyBytesEstimate
+		return echo
+	case videoRequestEcho:
+		echo.ImageInputs = facts.ImageInputs
+		echo.BodyBytesEstimate = facts.BodyBytesEstimate
+		return echo
+	}
+	return request
 }
 
 // recoverToolPanic is the tool-level crash boundary. Adapter calls already
@@ -265,10 +286,16 @@ func (t *ImageTool) Execute(ctx context.Context, callID string, args json.RawMes
 	}
 	output := ImageToolOutput{Success: true, Model: result.Model, Images: result.Images, Usage: result.Usage}
 	raw, _ := json.Marshal(output)
+	details := mediaDetails(FamilyImage, output.Usage, output.Images...)
+	if result.BodyBytes > 0 {
+		// Same number the failure envelope reports as body_bytes_estimate: a
+		// regression can compare body size against an upstream limit.
+		details["bodyBytes"] = result.BodyBytes
+	}
 	return agentcore.AgentToolResult{
 		Content:           agentcore.ContentList{agentcore.NewTextContent(string(raw))},
 		StructuredContent: output,
-		Details:           mediaDetails(FamilyImage, output.Usage, output.Images...),
+		Details:           details,
 	}, nil
 }
 
@@ -280,6 +307,10 @@ type imageRequestEcho struct {
 	N               int    `json:"n,omitempty"`
 	HasImageURL     bool   `json:"has_image_url,omitempty"`
 	ReferenceImages int    `json:"reference_images,omitempty"`
+	// ImageInputs and BodyBytesEstimate are filled from the provider's typed
+	// failure (they need resolved input sizes, which the tool does not have).
+	ImageInputs       []MediaInputFact `json:"image_inputs,omitempty"`
+	BodyBytesEstimate int64            `json:"body_bytes_estimate,omitempty"`
 }
 
 func newImageRequestEcho(input ImageToolArgs) imageRequestEcho {
@@ -396,10 +427,15 @@ func (t *VideoTool) Execute(ctx context.Context, callID string, args json.RawMes
 	}
 	output := VideoToolOutput{Success: true, Model: result.Model, Videos: result.Videos, Usage: result.Usage}
 	raw, _ := json.Marshal(output)
+	details := mediaDetails(FamilyVideo, output.Usage, output.Videos...)
+	if result.BodyBytes > 0 {
+		// Same number the failure envelope reports as body_bytes_estimate.
+		details["bodyBytes"] = result.BodyBytes
+	}
 	return agentcore.AgentToolResult{
 		Content:           agentcore.ContentList{agentcore.NewTextContent(string(raw))},
 		StructuredContent: output,
-		Details:           mediaDetails(FamilyVideo, output.Usage, output.Videos...),
+		Details:           details,
 	}, nil
 }
 
@@ -411,6 +447,10 @@ type videoRequestEcho struct {
 	Resolution      string `json:"resolution,omitempty"`
 	HasImageURL     bool   `json:"has_image_url,omitempty"`
 	ReferenceImages int    `json:"reference_images,omitempty"`
+	// ImageInputs and BodyBytesEstimate are filled from the provider's typed
+	// failure (they need resolved input sizes, which the tool does not have).
+	ImageInputs       []MediaInputFact `json:"image_inputs,omitempty"`
+	BodyBytesEstimate int64            `json:"body_bytes_estimate,omitempty"`
 }
 
 func newVideoRequestEcho(input VideoToolArgs) videoRequestEcho {
