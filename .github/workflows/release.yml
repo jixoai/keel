@@ -34,10 +34,18 @@ concurrency:
 
 jobs:
   # Issue #212: runners are picked by repository variables, never by fixed
-  # labels. `MACOS_POOL` holds a JSON array (documented default
-  # ["self-hosted","macOS"]); when it is unset the expression falls back to the
-  # GitHub-hosted `macos-15`, so a missing pool can never leave the job queued.
-  # `runs-on` is the one place GitHub accepts `fromJSON(vars.X || '[...]')`.
+  # labels. `MACOS_POOL` holds a JSON array; when it is unset the expression
+  # falls back to the GitHub-hosted `macos-15`, so a missing pool can never
+  # leave the job queued. `runs-on` is the one place GitHub accepts
+  # `fromJSON(vars.X || '[...]')`.
+  #
+  # The label sets below mirror the ones fde2e's own workflows already run on
+  # (`runs-on: [self-hosted, macOS, ARM64]`, `[self-hosted, Windows]`,
+  # `[self-hosted, Linux, X64]`). They must match a runner's labels
+  # **verbatim**: `self-hosted` is implicit, and a label the runner does not
+  # carry leaves the job queued forever with no error. Copy the exact array
+  # from a runner that already serves a sibling repo rather than reconstructing
+  # it — fde2e's Windows pool carries `Windows` but **not** `X64`.
   #
   # The macOS job builds arm64 + x86_64 only. The Windows client is its own
   # `native-windows` job (`WIN_POOL`) so it no longer serializes behind the
@@ -186,8 +194,9 @@ jobs:
 
   native-windows:
     # Issue #212: the Windows client is its own job on the Windows pool
-    # (`WIN_POOL`, documented default ["self-hosted","Windows","X64"]; unset
-    # falls back to the GitHub-hosted `windows-latest`). It no longer
+    # (`WIN_POOL`, expected `["self-hosted","Windows"]`; unset falls back to the
+    # GitHub-hosted `windows-latest`). The pool does not carry `X64` — see the
+    # label note at the top of `jobs:`. It no longer
     # serializes behind the macOS machine (16.2m of x86_64 + 18.4m of Windows
     # in v0.17.0 run 48964530790).
     #
