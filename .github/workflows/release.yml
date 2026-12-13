@@ -191,14 +191,20 @@ jobs:
     # serializes behind the macOS machine (16.2m of x86_64 + 18.4m of Windows
     # in v0.17.0 run 48964530790).
     #
-    # The pack and its checks are pure Go (`scripts/native-client-zip`): a
-    # Windows self-hosted pool may have no zip/unzip/grep and can have neither
-    # a usable bash (the WSL stub can win PATH) nor a PowerShell that may run
-    # scripts (the pool's execution policy). Every step below is therefore
-    # `shell: bash` on a POSIX-only command set, or a Go command.
+    # Probe, archive and verification are pure Go
+    # (`scripts/native-client-package`): a Windows self-hosted pool may have no
+    # POSIX archive/search tools, no usable bash (the WSL stub can win PATH)
+    # and a PowerShell policy that refuses scripts. Every run step therefore
+    # uses pwsh. The packaging script is invoked through Git for Windows' own
+    # bash (never a PATH-resolved WSL stub) only for its environment setup,
+    # rustup shim and NSH call; all toolchain probing and archive checks are
+    # the Go helper.
     if: ${{ inputs.reuse_run_id == '' }}
     runs-on: ${{ fromJSON(vars.WIN_POOL || '["windows-latest"]') }}
     timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
     env:
       # Shared with the macOS job and the hosted cache keys: the same pinned
       # NSH version and Rust toolchain.
@@ -219,11 +225,12 @@ jobs:
           version: v0.9.0
 
       - name: verify the NSH pin
-        shell: bash
         run: |
-          set -euo pipefail
-          echo "setup-nsh resolved ${{ steps.nsh.outputs.nsh-version }}"
-          test "${{ steps.nsh.outputs.version }}" = "0.9.0"
+          Write-Host "setup-nsh resolved ${{ steps.nsh.outputs.nsh-version }}"
+          if ("${{ steps.nsh.outputs.version }}" -ne "0.9.0") {
+            Write-Host "::error::setup-nsh version ${{ steps.nsh.outputs.version }} != 0.9.0"
+            exit 1
+          }
 
       - uses: actions/setup-go@v7.1.0
         with:
@@ -231,31 +238,31 @@ jobs:
           cache: true
 
       - name: install Rust 1.100.1 and the Windows target
-        shell: bash
         run: |
-          set -euo pipefail
           rustup toolchain install 1.100.1 --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           rustup target add x86_64-pc-windows-msvc --toolchain 1.100.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           rustup component add llvm-tools --toolchain 1.100.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           rustc --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: install cargo-xwin
-        shell: bash
         run: |
-          set -euo pipefail
-          if [ ! -x "$HOME/.cargo/bin/cargo-xwin" ]; then
+          $cargoXwin = Join-Path $HOME ".cargo/bin/cargo-xwin.exe"
+          if (-not (Test-Path $cargoXwin)) {
             rustup run 1.100.1 cargo install --locked cargo-xwin
-          fi
-          "$HOME/.cargo/bin/cargo-xwin" --version
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          & $cargoXwin --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: fixed NSH build dir
         # Fixed path (see native-macos): the self-hosted disk keeps it in
         # place; the hosted job receives it from actions/cache below.
-        shell: bash
         run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.cache/keel/nsh-target-windows"
-          du -sh "$HOME/.cache/keel" 2>/dev/null || true
+          New-Item -ItemType Directory -Force -Path (Join-Path $HOME ".cache/keel/nsh-target-windows") | Out-Null
 
       - uses: actions/cache@v4
         if: runner.environment == 'github-hosted'
@@ -268,14 +275,25 @@ jobs:
           key: nsh-native-windows-${{ runner.os }}-${{ runner.arch }}-${{ env.NSH_VERSION }}-rust-${{ env.RUST_VERSION }}-${{ hashFiles('web/nsh.lock') }}
 
       - name: package the native client (Windows amd64)
-        shell: bash
         run: |
-          set -euo pipefail
-          export CARGO_TARGET_DIR="$HOME/.cache/keel/nsh-target-windows"
-          ./scripts/package-native-windows.sh "$RUNNER_TEMP/native-windows" "$RUNNER_TEMP/client-windows-amd64.zip"
-          REF="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"; VERSION="${REF#v}"
-          go run ./scripts/native-client-zip verify "$RUNNER_TEMP/client-windows-amd64.zip" "$VERSION"
-          ls -lh "$RUNNER_TEMP/client-windows-amd64.zip"
+          $env:CARGO_TARGET_DIR = Join-Path $HOME ".cache/keel/nsh-target-windows"
+          # The packaging script keeps the rustup shim and the NSH call; it is
+          # the one step that still needs bash. Resolve Git for Windows' own
+          # bash explicitly so a WSL stub on PATH can never win. Probe, archive
+          # and verify are the pure-Go helper.
+          $gitDir = Split-Path (Split-Path (Get-Command git).Source)
+          $bash = Join-Path $gitDir "bin/bash.exe"
+          if (-not (Test-Path $bash)) {
+            Write-Host "::error::Git for Windows bash not found at $bash"
+            exit 1
+          }
+          & $bash ./scripts/package-native-windows.sh "$env:RUNNER_TEMP/native-windows" "$env:RUNNER_TEMP/client-windows-amd64.zip"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $ref = "${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"
+          $version = $ref -replace '^v', ''
+          go run ./scripts/native-client-package verify "$env:RUNNER_TEMP/client-windows-amd64.zip" "$version"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Item "$env:RUNNER_TEMP/client-windows-amd64.zip" | Select-Object Name, Length
 
       - uses: actions/upload-artifact@v4
         with:

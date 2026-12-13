@@ -45,7 +45,7 @@ exploit stateful self-hosted runners when they exist.
   no secrets are cached.
 - `native-windows` is its own job (`WIN_POOL`); `native-macos` builds arm64 and
   x86_64 only.
-- `scripts/native-client-zip` (new, pure Go): packs and verifies the Windows
+- `scripts/native-client-package` (new, pure Go): packs and verifies the Windows
   client archive (PE32+ x86-64, bundle, tray icon, capability grants, tagged
   version) so the job needs neither zip/unzip/grep nor a working bash/PowerShell
   on the pool. `scripts/package-native-windows.sh` calls the same tool.
