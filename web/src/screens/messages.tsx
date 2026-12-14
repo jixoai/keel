@@ -14,7 +14,7 @@
 // Tool families are *derived* from the tool's own name (`./tool-families`):
 // `ToolCallView` is a frozen contract with no family field, so the words and
 // the counts the summary line says them with live in that pure module.
-import { Clipboard, effect, type JSX, keymap, platform, signal, Text, View, windowSize } from "nsh";
+import { Clipboard, cleanup, effect, type JSX, keymap, lifecycle, platform, signal, Text, View, windowSize } from "nsh";
 import { TextView } from "nsh/base";
 import type {
   AttachmentRef,
@@ -1483,9 +1483,18 @@ export function ApprovalCard(props: {
   submitting: () => boolean;
   /** A read-only embed: the options stay readable and are not answerable. */
   readOnly?: boolean;
+  /** The session this card belongs to, captured when the row mounted. A
+   * leave/unmount resume must target it even after the reader switched
+   * sessions (when the store's active id is already another session or null). */
+  sessionId: string;
   onAnswer: (decisionId: string, optionId: string, text?: string) => void | Promise<void>;
-  /** Pause/resume the server-owned countdown (never cancel the decision). */
-  onAdjustDeadline: (decisionId: string, mode: "pause" | "resume") => void;
+  /** Pause/resume the server-owned countdown (never cancel the decision).
+   * Resolves true only when the write was accepted. */
+  onAdjustDeadline: (
+    decisionId: string,
+    mode: "pause" | "resume",
+    sessionId: string,
+  ) => Promise<boolean>;
   /** A countdown write is in flight for this decision. */
   adjusting?: () => boolean;
   /** The inline refusal a 404/409/timeout produced for this decision. */
@@ -1518,9 +1527,13 @@ export function ApprovalCard(props: {
   };
   const promptDraft = signal("");
   /** True when THIS card paused the server countdown because the reader
-   * started typing. Only such a local pause is auto-resumed on a refused
-   * submit; an explicit user pause is left as the user chose it. */
+   * started typing. It stays true until a resume write is ACCEPTED, so a
+   * refused/blurred/unmounted attempt can be retried instead of silently
+   * leaving a safety approval frozen. An explicit pause never sets it. */
   const pausedByTyping = signal(false);
+  /** A resume is owed but a countdown write was in flight; retry when it
+   * settles (never clear `pausedByTyping` before the server accepts). */
+  const resumeWhenIdle = signal(false);
   const freeText = () => props.decision().allowFreeText === true;
   const answerLabel = () => {
     const answer = props.decision().answer;
@@ -1559,10 +1572,62 @@ export function ApprovalCard(props: {
   };
   /** The rows are locked while the question is not answerable any more. */
   const locked = () => !open() || expired() || props.submitting() || props.readOnly === true;
+  const adjust = (mode: "pause" | "resume") =>
+    props.onAdjustDeadline(props.decision().decisionId, mode, props.sessionId);
+  /** Resume only a TYPING pause, and only claim success when the server took
+   * the write. If another countdown write is in flight, remember the debt and
+   * let the effect below retry once it settles. */
+  const resumeTypingPause = async (): Promise<boolean> => {
+    if (!pausedByTyping()) return false;
+    if (!open()) {
+      // The decision settled (answered/timed out/cancelled): nothing to re-arm.
+      pausedByTyping.set(false);
+      resumeWhenIdle.set(false);
+      return false;
+    }
+    if (props.adjusting?.() === true) {
+      resumeWhenIdle.set(true);
+      return false;
+    }
+    const accepted = await adjust("resume");
+    if (accepted) {
+      pausedByTyping.set(false);
+      resumeWhenIdle.set(false);
+      return true;
+    }
+    if (props.adjusting?.() === true) resumeWhenIdle.set(true);
+    return false;
+  };
+  const resumeOnLeave = () => {
+    if (pausedByTyping()) void resumeTypingPause();
+  };
+  effect(() => {
+    if (!resumeWhenIdle()) return;
+    if (props.adjusting?.() === true) return;
+    if (!pausedByTyping() || !open()) {
+      resumeWhenIdle.set(false);
+      return;
+    }
+    resumeWhenIdle.set(false);
+    void resumeTypingPause();
+  });
+  // NSH's lifecycle is the cross-platform visibility fact: a web tab hidden,
+  // a native app backgrounded. A typing pause must never outlive the reader's
+  // attention.
+  effect(() => {
+    if (lifecycle() === "background") resumeOnLeave();
+  });
+  // A card can unmount while its decision is still open (session switch, a
+  // host swapping views). Resume the card's OWN session even after the store's
+  // active session moved on; if the decision is terminal there is nothing to do.
+  cleanup(() => {
+    if (!pausedByTyping() || !open()) return;
+    void props.onAdjustDeadline(props.decision().decisionId, "resume", props.sessionId);
+  });
   const pauseForTyping = () => {
     if (!open() || paused() || locked() || props.adjusting?.()) return;
     pausedByTyping.set(true);
-    props.onAdjustDeadline(props.decision().decisionId, "pause");
+    void adjust("pause");
   };
   const changeDraft = (value: string) => {
     promptDraft.set(value);
@@ -1573,21 +1638,26 @@ export function ApprovalCard(props: {
     if (!text || locked()) return;
     const decisionId = props.decision().decisionId;
     await props.onAnswer(decisionId, "", text);
-    // A refused answer leaves the row open. If this card's typing pause is
-    // still in force, resume it so the decision can time out instead of
-    // staying frozen forever because of a local UX pause.
-    if (open() && pausedByTyping()) {
-      pausedByTyping.set(false);
-      props.onAdjustDeadline(decisionId, "resume");
-    }
+    // A refused answer leaves the row open. Re-arm a typing pause so the
+    // decision can time out; the flag clears only when the server accepts.
+    if (open() && pausedByTyping()) await resumeTypingPause();
   };
   const toggleCountdown = () => {
     if (!open() || locked() || props.adjusting?.()) return;
     if (paused()) {
-      pausedByTyping.set(false);
-      props.onAdjustDeadline(props.decision().decisionId, "resume");
+      void (async () => {
+        const accepted = await adjust("resume");
+        if (accepted) {
+          pausedByTyping.set(false);
+          resumeWhenIdle.set(false);
+        } else if (pausedByTyping() && props.adjusting?.() === true) {
+          resumeWhenIdle.set(true);
+        }
+      })();
     } else {
-      props.onAdjustDeadline(props.decision().decisionId, "pause");
+      // Explicit pause is the reader's choice: it never sets pausedByTyping,
+      // so blur/unmount/background must not silently resume it.
+      void adjust("pause");
     }
   };
   const keyboardReady = () =>
@@ -1688,14 +1758,13 @@ export function ApprovalCard(props: {
           <Button
             testID={paused() ? "approval-deadline-resume" : "approval-deadline-pause"}
             accessibilityLabel={paused() ? "继续倒计时" : "暂停倒计时"}
+            label={paused() ? "继续倒计时" : "暂停倒计时"}
             variant="outline"
             size="sm"
             icon={paused() ? "play" : "pause"}
             disabled={locked() || props.adjusting?.() === true}
             onPress={toggleCountdown}
-          >
-            {paused() ? "继续倒计时" : "暂停倒计时"}
-          </Button>
+          />
           <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
             {paused()
               ? "审批仍可作答；服务端计时已暂停。"
@@ -1729,6 +1798,7 @@ export function ApprovalCard(props: {
                           value={promptDraft()}
                           onChange={changeDraft}
                           onSubmit={submitPrompt}
+                          onBlur={resumeOnLeave}
                           placeholder="输入回答…"
                           disabled={locked()}
                           maxLength={2000}

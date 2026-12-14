@@ -562,6 +562,9 @@ export interface FixtureOptions {
    * env nor ref: the server marks that incomplete with
    * `access environment variable name or secret reference is required`. */
   missingCredentialSource?: boolean;
+  /** Delay one countdown write, so a test can observe the in-flight state and
+   * the typing-pause resume retry. */
+  decisionDelayMs?: number;
 }
 
 export class FixtureClient implements SettingsApi, BoardApi {
@@ -856,6 +859,9 @@ export class FixtureClient implements SettingsApi, BoardApi {
     decisionId: string,
     adjustment: DecisionDeadlineAdjustment,
   ): Promise<DecisionView> {
+    if (this.options.decisionDelayMs && this.options.decisionDelayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, this.options.decisionDelayMs));
+    }
     const peer = this.need(sessionId);
     let index = -1;
     for (let at = peer.events.length - 1; at >= 0; at -= 1) {

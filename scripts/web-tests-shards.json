@@ -26,6 +26,7 @@
       "src/embed/runtime.test.ts",
       "src/plugins/mime.test.ts",
       "src/screens/approval-layout.test.tsx",
+      "src/screens/approval-visibility.test.tsx",
       "src/screens/attachment-row.tui.test.tsx",
       "src/screens/auth-gate.test.tsx",
       "src/screens/board/board.web.test.tsx",

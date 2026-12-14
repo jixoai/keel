@@ -889,6 +889,11 @@ class KeelStore {
    * value is `status:seq`, so a terminal transition still applies while a
    * repeated open row does not re-render every poll tick. */
   private appliedDecisions = new Map<string, string>();
+  /** The newest journal seq applied per decision. A slow journal read can
+   * answer an older row after a newer stream frame; applying it would roll a
+   * paused/answered card back to an armed one. Snapshots are replacement state
+   * and reset this map. */
+  private decisionSeqs = new Map<string, number>();
   /** The active session's decision stream (change keel-decision-live-client).
    * `decisionStreamToken` fences callbacks from a previous opening; the live
    * flag says whether the push path currently replaces the parked-window poll. */
@@ -962,6 +967,9 @@ class KeelStore {
   /** Start the fixture with an api-key provider that declares no env/ref
    * (`fixtureMissingCredentialSource`): the server's incomplete shape. */
   private fixtureMissingCredentialSource = false;
+  /** Delay the fixture's countdown write (`fixtureDecisionDelayMs`): lets a
+   * test observe the in-flight adjustment and the self-healing retry. */
+  private fixtureDecisionDelayMs = 0;
   private fixtureNavigationDelayMs = 0;
   private fixtureNavigationFailOnce = false;
   private fixtureNavigationPermissions: Array<"session.read" | "project.read" | "project.manage" | "session.pin"> | undefined;
@@ -1030,6 +1038,7 @@ class KeelStore {
       this.fixturePluginsFailStatus = Number(host.params?.fixturePluginsFailStatus ?? Number.NaN);
       this.fixtureIncompleteProvider = host.params?.fixtureIncompleteProvider === true;
       this.fixtureMissingCredentialSource = host.params?.fixtureMissingCredentialSource === true;
+      this.fixtureDecisionDelayMs = Math.max(0, Number(host.params?.fixtureDecisionDelayMs ?? 0) || 0);
       this.fixtureNavigationDelayMs = Math.max(0, Number(host.params?.fixtureNavigationDelayMs ?? 0) || 0);
       this.fixtureNavigationFailOnce = host.params?.fixtureNavigationFailOnce === true;
       const denied = host.params?.fixtureNavigationDeniedPermissions;
@@ -1063,6 +1072,7 @@ class KeelStore {
       Number.isFinite(pluginsFailStatus) && pluginsFailStatus >= 400 ? Math.floor(pluginsFailStatus) : undefined;
     this.fixtureIncompleteProvider = params.get("fixtureIncompleteProvider") === "1";
     this.fixtureMissingCredentialSource = params.get("fixtureMissingCredentialSource") === "1";
+    this.fixtureDecisionDelayMs = Math.max(0, Number(params.get("fixtureDecisionDelayMs") ?? 0) || 0);
     this.fixtureNavigationDelayMs = Math.max(0, Number(params.get("delay") ?? 0) || 0);
     this.fixtureNavigationFailOnce = params.get("fail") === "navigation";
     const permissionMode = params.get("permission");
@@ -1118,6 +1128,7 @@ class KeelStore {
             ...(this.fixturePluginsFailStatus ? { pluginsFailStatus: this.fixturePluginsFailStatus } : {}),
             incompleteProvider: this.fixtureIncompleteProvider,
             missingCredentialSource: this.fixtureMissingCredentialSource,
+            decisionDelayMs: this.fixtureDecisionDelayMs,
           },
           this.headingFixtures,
           this.longTitleFixtures,
@@ -3426,6 +3437,12 @@ class KeelStore {
     this.client = http;
     this.mode.set("http");
     this.installUnauthorized(http);
+    // The decision push speaks for the transport it was opened on too (its
+    // fetch and bearer). Stop it and resubscribe on the replacement; the new
+    // stream's snapshot replaces the projection without ending the session.
+    this.stopDecisionStream();
+    const decisionSession = this.activeId();
+    if (decisionSession) this.startDecisionStream(decisionSession);
     // The running stream speaks for the transport it was opened on (its fetch
     // and its bearer). Restart it on the replacement without ending its
     // session: queued facts are kept, the old connection is fenced by its own
@@ -3994,6 +4011,7 @@ class KeelStore {
     // The journal projection belongs to this opening: the first read applies
     // every row, later polls only the rows that moved.
     this.appliedDecisions = new Map();
+    this.decisionSeqs = new Map();
     const engine = createCoreEngine(sessionId);
     this.engine = engine;
     this.unsubscribeEngine = engine.subscribe(() => {
@@ -4193,6 +4211,12 @@ class KeelStore {
     anchor: number,
     deadline: number | undefined = row.deadline,
   ): boolean {
+    // A slow journal read must not roll a decision back. The stream's seq and
+    // the journal's seq are the same per-decision journal sequence; a lower
+    // value is an older state. seq 0 means a legacy writer omitted it, which
+    // this guard cannot order — it is applied as before.
+    const lastSeq = this.decisionSeqs.get(row.decisionId);
+    if (row.seq > 0 && lastSeq !== undefined && row.seq < lastSeq) return false;
     // The deadline map always follows the server, including while paused: a
     // paused row keeps its durable deadline and freezes at `pausedAt`.
     if (deadline !== undefined) {
@@ -4234,6 +4258,7 @@ class KeelStore {
       },
     });
     this.appliedDecisions.set(row.decisionId, applied);
+    if (row.seq > 0) this.decisionSeqs.set(row.decisionId, row.seq);
     // The row moved: any inline refusal for it is stale.
     this.clearDecisionConflict(row.decisionId);
     // A question discovered on any live path is announced exactly like a live
@@ -4304,6 +4329,7 @@ class KeelStore {
     }
     this.decisionDeadlines.set(deadlines);
     this.appliedDecisions = new Map();
+    this.decisionSeqs = new Map();
     const anchor = Math.max(1, this.connection().lastSeq);
     for (const row of snapshot.decisions) this.applyDecisionRow(sessionId, row, anchor);
   }
@@ -4403,6 +4429,7 @@ class KeelStore {
     this.closeStream();
     this.resetCommands();
     this.appliedDecisions = new Map();
+    this.decisionSeqs = new Map();
     this.activeId.set(null);
     this.conversation.set(null);
     this.sessionFreeze.set({ frozen: false });
@@ -4866,9 +4893,12 @@ class KeelStore {
   async adjustDecisionDeadline(
     decisionId: string,
     mode: "pause" | "resume" | "extend",
-    options: { seconds?: number; requestId?: string } = {},
+    options: { seconds?: number; requestId?: string; sessionId?: string } = {},
   ): Promise<boolean> {
-    const sessionId = this.activeId();
+    // A card can be unmounted by a session switch and still owe a resume; the
+    // caller names the session the card belonged to. The write is valid on
+    // that session, but its answer must not be projected into the current one.
+    const sessionId = options.sessionId ?? this.activeId();
     if (!sessionId) return false;
     if (capabilityIsKnown("decisions.deadline") && !deploymentCan("decisions.deadline")) {
       this.setDecisionConflict(decisionId, "当前部署不支持倒计时控制。");
@@ -4889,7 +4919,12 @@ class KeelStore {
         ...(mode === "extend" ? { seconds: options.seconds } : {}),
         requestId,
       });
-      if (this.activeId() !== sessionId) return true;
+      if (this.activeId() !== sessionId) {
+        // The reader left this session. The write settled the server row (its
+        // own stream/poll observes it); never apply it to the new projection.
+        if (row.status !== "open") this.replayPendingForDecision(decisionId);
+        return true;
+      }
       this.applyDecisionRow(sessionId, row, Math.max(1, this.connection().lastSeq));
       this.clearDecisionConflict(decisionId);
       if (row.status !== "open") {

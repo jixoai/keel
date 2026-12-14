@@ -166,6 +166,9 @@ function RowCell(props: { row: () => Row }) {
     }
     return false;
   };
+  // Captured when the row mounts: a card's cleanup must resume its OWN session
+  // even after a switch/close has already cleared the store's active id.
+  const cardSessionId = untracked(() => store.conversation()?.sessionId ?? store.activeId() ?? "");
   return (
     <View style={{ width: "100%" }}>
       <If when={props.row().kind === "turn"}>
@@ -200,12 +203,15 @@ function RowCell(props: { row: () => Row }) {
             submitting={() => !!submitting()[props.row().decision!.decisionId]}
             readOnly={chatViewReadOnly() || store.sessionFreeze().frozen}
             now={() => now()}
+            sessionId={cardSessionId}
             adjusting={() => !!store.decisionAdjustingFor(props.row().decision!.decisionId)}
             conflict={() => store.decisionConflict(props.row().decision!.decisionId)}
             canAdjust={() => store.canAdjustDecisionDeadline()}
-            onAdjustDeadline={(decisionId, mode) => {
-              if (chatViewReadOnly() || store.sessionFreeze().frozen) return;
-              void store.adjustDecisionDeadline(decisionId, mode);
+            onAdjustDeadline={(decisionId, mode, sessionId) => {
+              if (chatViewReadOnly() || store.sessionFreeze().frozen) return Promise.resolve(false);
+              return store.adjustDecisionDeadline(decisionId, mode, {
+                ...(sessionId ? { sessionId } : {}),
+              });
             }}
             onAnswer={(decisionId, optionId, text) => {
               if (chatViewReadOnly() || store.sessionFreeze().frozen || submitting()[decisionId]) {

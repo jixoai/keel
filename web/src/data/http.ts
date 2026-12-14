@@ -279,6 +279,13 @@ export class KeelApiError extends Error {
 
 const retryable = (status: number) => status === 408 || status === 429 || status >= 500;
 
+/** Three times the decision stream's 15s heartbeat: no frame (not even a
+ * comment heartbeat) inside this window means a half-open socket, so the
+ * client reports non-live, re-arms the journal poll and reconnects. */
+const DECISION_STREAM_IDLE_MS = 45_000;
+/** A server's `retry:`/`Retry-After` hint is honored within this bound. */
+const DECISION_STREAM_RECONNECT_CAP_MS = 15_000;
+
 /** The slice of `fetch` this transport needs. Injectable so a test (or an
  * embedding host) can answer requests without a network; production always
  * uses the platform's `globalThis.fetch`. */
@@ -1842,32 +1849,75 @@ export class KeelHttp implements SettingsApi, BoardApi {
    *
    * Failure policy: 401/403 stops (permission); 404/405/501 stops
    * (unsupported route on an older deployment); 503 (the 8-subscriber budget or
-   * a closed broker) reports `unavailable` and retries with `Retry-After`; any
-   * other failure or a normal close retries with the same bounded backoff. The
+   * a closed broker) drains the body, reports `unavailable` and retries with
+   * `Retry-After` (or the stream's own `retry:` hint); any other failure or a
+   * normal close retries with the same bounded backoff. A half-open socket is
+   * detected by an idle watchdog: no frame — not even the server's heartbeat —
+   * inside `idleMs` reports non-live, aborts the connection and reconnects. The
    * store keeps its journal poll while this stream is not `live`, so none of
    * these paths can drop an approval. */
-  decisionStream(sessionId: string, handlers: DecisionStreamHandlers): () => void {
+  decisionStream(
+    sessionId: string,
+    handlers: DecisionStreamHandlers,
+    options: { idleMs?: number } = {},
+  ): () => void {
+    const idleMs = options.idleMs ?? DECISION_STREAM_IDLE_MS;
     let stopped = false;
+    let scheduled = false;
     let attempt = 0;
     /** The last SSE `id:` verbatim. A snapshot clears it: state is never a
      * cursor step, so the next reconnect asks for fresh replacement state. */
     let cursor: string | null = null;
+    /** The server's `retry:` hint (ms), honored on every reconnect (capped). */
+    let retryHintMs: number | undefined;
     let controller: AbortController | null = null;
     let retryTimer: number | undefined;
+    let idleTimer: number | undefined;
+
+    const clearIdle = () => {
+      if (idleTimer !== undefined) clearTimeout(idleTimer);
+      idleTimer = undefined;
+    };
+
+    const armIdle = () => {
+      if (stopped) return;
+      clearIdle();
+      idleTimer = setTimeout(() => {
+        idleTimer = undefined;
+        if (stopped) return;
+        // No frame inside the window: the socket is half-open (a bounded
+        // proxy, a suspended machine). Report non-live FIRST so the store
+        // re-arms Poll B, then abort and reconnect for a replacement snapshot.
+        handlers.onState("reconnecting", { reason: "failed" });
+        controller?.abort();
+        schedule();
+      }, idleMs) as unknown as number;
+    };
 
     const halt = (reason: "permission" | "unsupported", status: number) => {
       stopped = true;
       controller?.abort();
+      clearIdle();
       if (retryTimer !== undefined) clearTimeout(retryTimer);
+      retryTimer = undefined;
       handlers.onState("unavailable", { reason, status });
     };
 
     const schedule = (delayMs?: number) => {
-      if (stopped) return;
-      const delay = delayMs ?? Math.min(8000, 400 * Math.pow(1.7, attempt));
+      if (stopped || scheduled) return;
+      const hinted = retryHintMs !== undefined ? Math.max(1000, retryHintMs) : undefined;
+      const delay = Math.min(
+        DECISION_STREAM_RECONNECT_CAP_MS,
+        delayMs ?? hinted ?? Math.min(8000, 400 * Math.pow(1.7, attempt)),
+      );
       attempt += 1;
+      scheduled = true;
       handlers.onState("reconnecting");
-      retryTimer = setTimeout(connect, delay) as unknown as number;
+      retryTimer = setTimeout(() => {
+        retryTimer = undefined;
+        scheduled = false;
+        void connect();
+      }, delay) as unknown as number;
     };
 
     const connect = async () => {
@@ -1891,9 +1941,17 @@ export class KeelHttp implements SettingsApi, BoardApi {
             return;
           }
           if (response.status === 503) {
+            // Drain the refusal: an unread body keeps the connection (and the
+            // server's failed-subscriber slot) alive in the browser.
+            try {
+              await response.body?.cancel();
+            } catch {
+              /* already gone */
+            }
             const seconds = parseRetryAfter(response.headers.get("Retry-After"));
+            const hinted = seconds !== undefined ? seconds * 1000 : retryHintMs ?? 5000;
             handlers.onState("unavailable", { reason: "saturated", status: 503 });
-            schedule(Math.max(1000, (seconds ?? 5) * 1000));
+            schedule(Math.min(DECISION_STREAM_RECONNECT_CAP_MS, Math.max(1000, hinted)));
             return;
           }
           schedule();
@@ -1903,6 +1961,9 @@ export class KeelHttp implements SettingsApi, BoardApi {
           schedule();
           return;
         }
+        // A healthy connection still owes a frame (the snapshot) promptly; a
+        // proxy that accepts and never answers must not keep `live` forever.
+        armIdle();
         let live = false;
         const markLive = () => {
           if (live) return;
@@ -1910,28 +1971,39 @@ export class KeelHttp implements SettingsApi, BoardApi {
           attempt = 0;
           handlers.onState("live");
         };
-        await this.pumpDecisionStream(response.body, (id, name, data) => {
-          if (stopped) return;
-          if (name === "decisions.snapshot") {
-            const snapshot = this.decisionSnapshotFrame(data);
-            if (!snapshot) return;
-            cursor = null;
+        await this.pumpDecisionStream(
+          response.body,
+          (id, name, data) => {
+            if (stopped) return;
+            if (name === "decisions.snapshot") {
+              const snapshot = this.decisionSnapshotFrame(data);
+              if (!snapshot) return;
+              cursor = null;
+              markLive();
+              handlers.onSnapshot(snapshot);
+              return;
+            }
+            if (!name.startsWith("decision.")) return;
+            const frame = this.decisionEventFrame(id, name.slice("decision.".length), data);
+            if (!frame) return;
+            if (id) cursor = id;
             markLive();
-            handlers.onSnapshot(snapshot);
-            return;
-          }
-          if (!name.startsWith("decision.")) return;
-          const frame = this.decisionEventFrame(id, name.slice("decision.".length), data);
-          if (!frame) return;
-          if (id) cursor = id;
-          markLive();
-          handlers.onEvent(frame);
-        });
+            handlers.onEvent(frame);
+          },
+          // Any frame counts as life: a heartbeat comment is exactly what
+          // keeps a long-idle stream from being mistaken for a dead socket.
+          armIdle,
+          (ms) => {
+            retryHintMs = ms;
+          },
+        );
+        clearIdle();
         if (stopped) return;
         // A normal end (a drain, a proxy closing): resume from the last cursor;
         // an unknown/evicted cursor is answered with a fresh snapshot.
         schedule();
       } catch {
+        clearIdle();
         if (stopped) return;
         schedule();
       }
@@ -1942,16 +2014,21 @@ export class KeelHttp implements SettingsApi, BoardApi {
       if (stopped) return;
       stopped = true;
       controller?.abort();
+      clearIdle();
       if (retryTimer !== undefined) clearTimeout(retryTimer);
+      retryTimer = undefined;
       handlers.onState("closed", { reason: "stopped" });
     };
   }
 
-  /** Reads the decision stream's frames. Only named events are delivered; a
-   * comment (`: heartbeat`) and the `retry:` hint are skipped. */
+  /** Reads the decision stream's frames. `onActivity` runs for every frame —
+   * including a comment heartbeat and the `retry:` hint — so the idle watchdog
+   * follows the server's own liveness signal. Only named events are delivered. */
   private async pumpDecisionStream(
     body: ReadableStream<Uint8Array>,
     onFrame: (id: string, name: string, data: string) => void,
+    onActivity: () => void,
+    onRetry: (retryMs: number) => void,
   ): Promise<void> {
     const reader = body.getReader();
     const decoder = new TextDecoder();
@@ -1966,11 +2043,15 @@ export class KeelHttp implements SettingsApi, BoardApi {
         while (boundary >= 0) {
           const frame = buffer.slice(0, boundary);
           buffer = buffer.slice(boundary + 2);
-          this.decisionSseFrame(frame, onFrame);
+          onActivity();
+          this.decisionSseFrame(frame, onFrame, onRetry);
           boundary = buffer.indexOf("\n\n");
         }
       }
-      if (buffer.trim()) this.decisionSseFrame(buffer, onFrame);
+      if (buffer.trim()) {
+        onActivity();
+        this.decisionSseFrame(buffer, onFrame, onRetry);
+      }
     } finally {
       try {
         reader.releaseLock();
@@ -1983,9 +2064,11 @@ export class KeelHttp implements SettingsApi, BoardApi {
   private decisionSseFrame(
     text: string,
     onFrame: (id: string, name: string, data: string) => void,
+    onRetry: (retryMs: number) => void,
   ) {
     let id = "";
     let name = "";
+    let retry: number | undefined;
     const data: string[] = [];
     for (const line of text.split("\n")) {
       if (!line || line.startsWith(":")) continue;
@@ -1995,7 +2078,12 @@ export class KeelHttp implements SettingsApi, BoardApi {
       if (field === "id") id = value;
       else if (field === "event") name = value;
       else if (field === "data") data.push(value);
+      else if (field === "retry") {
+        const ms = Number(value);
+        if (Number.isFinite(ms) && ms > 0) retry = ms;
+      }
     }
+    if (retry !== undefined) onRetry(retry);
     if (!name || data.length === 0) return;
     onFrame(id, name, data.join("\n"));
   }

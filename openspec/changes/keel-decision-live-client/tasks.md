@@ -9,12 +9,15 @@
   `web/src/data/contract.ts`.
 - [x] 1.3 `KeelHttp.decisionStream(sessionId, handlers)`: fetch SSE through the
   injected transport, snapshot/event frames, `epoch:seq` and numeric ids,
-  bounded reconnect, 503 `Retry-After`, unsupported/permission stop.
+  bounded reconnect, `retry:` hint, 503 body drain + `Retry-After`, unsupported/
+  permission stop, and a frame-idle watchdog that reports non-live and reconnects.
 - [x] 1.4 `KeelHttp.adjustDecisionDeadline(sessionId, decisionId, request)`:
   POST the deadline route, parse the returned decision row, share the row parser
   with `decisions()`.
 - [x] 1.5 Register `decisions.stream` / `decisions.deadline` client capabilities
   in `web/App.tsx`.
+- [x] 1.6 `installChatTransport` stops the old decision stream and resubscribes
+  the open session through the replacement transport.
 
 ## 2. Store
 
@@ -32,7 +35,10 @@
   the PR.
 - [x] 2.6 `store.adjustDecisionDeadline(decisionId, mode, options)` with
   requestId, one in-flight adjustment per decision, local answer apply, terminal
-  replay, and 404/409 conflict state.
+  replay, 404/409 conflict state, and an explicit target session for a card that
+  unmounted after a session switch.
+- [x] 2.7 Per-decision journal seq watermark: an older row from a slow journal
+  read is ignored; a snapshot resets it.
 
 ## 3. UI
 
@@ -45,6 +51,11 @@
 - [x] 3.4 Inline submitting / conflict / timeout states.
 - [x] 3.5 `conversation.tsx` clock ticks only for a busy run or an open,
   unpaused decision.
+- [x] 3.6 Typing-pause self-healing: blur, unmount and app-background resume the
+  card's own session; `pausedByTyping` clears only on an accepted resume; an
+  in-flight retry is remembered; explicit pause is never auto-resumed.
+- [x] 3.7 The countdown button uses the kit `label`/ink token (readable in dark
+  and light), not a hand-styled child text.
 
 ## 4. Fixture parity
 
@@ -60,14 +71,17 @@
   cases stay green; add stream snapshot, terminal-without-poll, paused/resumed,
   epoch-change reconnect snapshot, numeric id, and 503 fallback cases.
 - [x] 5.2 `web/src/data/commands.pending.test.ts`: Poll A still replays a
-  background command after the decision terminal state; assert no decision
-  stream is required for it.
+  background command after the decision terminal state (the replay is the
+  distinguishing assertion; the vacuous transport-state check was removed).
 - [x] 5.3 `web/src/screens/conversation.tui.test.tsx`: explicit pause freezes the
   visible countdown; resume ticks again.
 - [x] 5.4 `web/src/screens/approval-prompt.tui.test.tsx`: typing pauses the
-  free-text countdown; submit still answers.
-- [x] 5.5 `nsh check`; run the affected TUI test files; `node
-  scripts/web-tests-shards.mjs --check`.
+  free-text countdown; submit still answers; blur/unmount/in-flight retry/
+  explicit-pause cases.
+- [x] 5.5 `web/src/screens/approval-visibility.test.tsx`: app-background resume
+  (headless; the TUI shard runs it and skips the headless-only lifecycle API).
+- [x] 5.6 `nsh check`; affected TUI files; headless visibility case; `node
+  scripts/web-tests-shards.mjs --check` (141 files, a=48/b=47/c=46).
 
 ## 6. Evidence and PR
 

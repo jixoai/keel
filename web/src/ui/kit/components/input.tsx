@@ -15,6 +15,7 @@
 // | disabled | boolean? | false | no focus, no typing; dimmed |
 // | onSubmit | (text: string) => void? | – | Return (with `submitBehavior`) |
 // | onChange | (value: string) => void? | – | every edit |
+// | onBlur | () => void? | – | the field lost the focus (native) |
 // | maxLength / readonly / autoFocus | number/boolean? | – | native pass-through |
 // | accessibilityLabel | string? | placeholder | what screen readers say |
 // | testID | string? | – | `id:` selector for tests (also how `type` finds it) |
@@ -46,6 +47,7 @@ export function Input(props: {
   submitBehavior?: "submit" | "blurAndSubmit" | "newline";
   onChange?: (value: string) => void;
   onSubmit?: (text: string) => void;
+  onBlur?: () => void;
   accessibilityLabel?: string;
   testID?: string;
   focusStyle?: StyleProp<ViewStyle>;
@@ -67,6 +69,7 @@ export function Input(props: {
       submitBehavior={props.submitBehavior}
       onChange={(event) => props.onChange?.(event.value)}
       onSubmit={(event) => props.onSubmit?.(event.text)}
+      onBlur={() => props.onBlur?.()}
       accessibilityLabel={props.accessibilityLabel ?? props.placeholder}
       hoverStyle={{ borderColor: color.ring }}
       focusStyle={props.invalid ? invalidRing() : props.focusStyle ?? focusRing()}
