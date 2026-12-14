@@ -1,0 +1,202 @@
+name: macOS pool smoke (#235)
+
+# Issue #235: one-off, non-publishing verification that the existing
+# self-hosted macOS X64 runner (`BFS-iMac-local-01`, labels
+# [self-hosted, macOS, X64]) can build BOTH native client architectures in one
+# job, exactly as release.yml's `native-macos` job does. It exists so the
+# `MACOS_POOL` repository variable can be proven before a tag release depends
+# on it.
+#
+# Deliberately absent: tag triggers, `contents: write`, release creation and
+# any upload to a GitHub Release. This workflow only uploads throwaway Actions
+# artifacts (kept 14 days) and never touches a published SHA.
+#
+# Delete this file once #235 is settled; it is not part of the release path.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-pool-smoke-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  native-macos-smoke:
+    # Same pool expression as release.yml: the variable selects the runner,
+    # an unset variable falls back to GitHub-hosted macOS. A wrong label set
+    # queues forever instead of failing, so this job's queue state is itself
+    # part of the evidence.
+    runs-on: ${{ fromJSON(vars.MACOS_POOL || '["macos-15"]') }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: runner identity
+        run: |
+          set -euo pipefail
+          echo "runner.name=$RUNNER_NAME"
+          echo "runner.os=$RUNNER_OS"
+          echo "runner.arch=$RUNNER_ARCH"
+          echo "runner.environment=$RUNNER_ENVIRONMENT"
+          uname -a
+          sw_vers || true
+          rustup toolchain list || true
+
+      - uses: native-shell/setup-nsh@v1
+        id: nsh
+        with:
+          version: v0.9.0
+
+      - name: verify the NSH pin
+        run: |
+          echo "setup-nsh resolved ${{ steps.nsh.outputs.nsh-version }}"
+          test "${{ steps.nsh.outputs.version }}" = "0.9.0"
+          nsh --version
+
+      - name: install Rust 1.100.1 and targets
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin --toolchain 1.100.1
+          rustup component add llvm-tools --toolchain 1.100.1
+          rustc --version
+
+      # Same hosted-only cache and fixed build dirs as release.yml. On the
+      # self-hosted runner the directories simply persist between jobs.
+      - uses: actions/cache@v4
+        if: runner.environment == 'github-hosted'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/keel/nsh-target-arm64
+            ~/.cache/keel/nsh-target-x86_64
+          key: nsh-native-${{ runner.os }}-${{ runner.arch }}-0.9.0-rust-1.100.1-${{ hashFiles('web/nsh.lock') }}
+
+      - name: fixed NSH build dirs
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.cache/keel/nsh-target-arm64" "$HOME/.cache/keel/nsh-target-x86_64"
+          mkdir -p "${{ runner.temp }}/keel-235"
+          du -sh "$HOME/.cache/keel" "$HOME/.cargo/registry" 2>/dev/null || true
+
+      - name: package the native client (arm64)
+        env:
+          NSH_NATIVE_ARCH: arm64
+          CARGO_PROFILE_RELEASE_STRIP: none
+        run: |
+          set -euo pipefail
+          export CARGO_TARGET_DIR="$HOME/.cache/keel/nsh-target-arm64"
+          OUT="${{ runner.temp }}/keel-235/native-arm64"
+          ./scripts/package-native.sh "$OUT"
+          cp cmd/keel/assets/client.tar.gz "${{ runner.temp }}/keel-235/client-arm64.tar.gz"
+          # Tag-independent version gate: the bundle must carry web/nsh.json's
+          # version (release.yml compares the same field to the tag).
+          VERSION="$(plutil -extract version raw web/nsh.json)"
+          GOT="$(plutil -extract CFBundleShortVersionString raw "$OUT/Keel.app/Contents/Info.plist")"
+          test -n "$VERSION"
+          test "$GOT" = "$VERSION" || {
+            echo "::error::native client arm64 version $GOT != web/nsh.json version $VERSION"
+            exit 1
+          }
+          BIN="$OUT/Keel.app/Contents/MacOS/Keel"
+          file "$BIN"
+          lipo -info "$BIN"
+          lipo -archs "$BIN" | tr ' ' '\n' | grep -qx arm64 || {
+            echo "::error::native client arm64 binary is not arm64"
+            exit 1
+          }
+          ls -lh "${{ runner.temp }}/keel-235/client-arm64.tar.gz"
+          test -n "$(find "$OUT/Keel.app" -name 'tray-star*.svg' -print -quit)" || {
+            echo "::error::tray icon asset is not inside the arm64 app bundle"
+            exit 1
+          }
+          grep -Eq '"application"[[:space:]]*:[[:space:]]*true' \
+            "$OUT/Keel.app/Contents/Resources/nsh/capabilities.json" || {
+            echo "::error::the arm64 bundle does not grant the application capability"
+            exit 1
+          }
+          grep -Eq '"KEEL_DESKTOP_EXIT_TOKEN"' \
+            "$OUT/Keel.app/Contents/Resources/nsh/capabilities.json" || {
+            echo "::error::the arm64 bundle does not grant KEEL_DESKTOP_EXIT_TOKEN"
+            exit 1
+          }
+
+      - name: package the native client (x86_64)
+        env:
+          NSH_NATIVE_ARCH: x86_64
+          CARGO_PROFILE_RELEASE_STRIP: none
+        run: |
+          set -euo pipefail
+          export CARGO_TARGET_DIR="$HOME/.cache/keel/nsh-target-x86_64"
+          OUT="${{ runner.temp }}/keel-235/native-x86_64"
+          ./scripts/package-native.sh "$OUT"
+          cp cmd/keel/assets/client.tar.gz "${{ runner.temp }}/keel-235/client-x86_64.tar.gz"
+          VERSION="$(plutil -extract version raw web/nsh.json)"
+          GOT="$(plutil -extract CFBundleShortVersionString raw "$OUT/Keel.app/Contents/Info.plist")"
+          test -n "$VERSION"
+          test "$GOT" = "$VERSION" || {
+            echo "::error::native client x86_64 version $GOT != web/nsh.json version $VERSION"
+            exit 1
+          }
+          BIN="$OUT/Keel.app/Contents/MacOS/Keel"
+          file "$BIN"
+          lipo -info "$BIN"
+          lipo -archs "$BIN" | tr ' ' '\n' | grep -qx x86_64 || {
+            echo "::error::native client x86_64 binary is not x86_64"
+            exit 1
+          }
+          ls -lh "${{ runner.temp }}/keel-235/client-x86_64.tar.gz"
+          test -n "$(find "$OUT/Keel.app" -name 'tray-star*.svg' -print -quit)" || {
+            echo "::error::tray icon asset is not inside the x86_64 app bundle"
+            exit 1
+          }
+          grep -Eq '"application"[[:space:]]*:[[:space:]]*true' \
+            "$OUT/Keel.app/Contents/Resources/nsh/capabilities.json" || {
+            echo "::error::the x86_64 bundle does not grant the application capability"
+            exit 1
+          }
+          grep -Eq '"KEEL_DESKTOP_EXIT_TOKEN"' \
+            "$OUT/Keel.app/Contents/Resources/nsh/capabilities.json" || {
+            echo "::error::the x86_64 bundle does not grant KEEL_DESKTOP_EXIT_TOKEN"
+            exit 1
+          }
+
+      - name: evidence summary
+        if: always()
+        env:
+          POOL: ${{ vars.MACOS_POOL }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## macOS pool smoke (#235)"
+            echo ""
+            echo "- runner: $RUNNER_NAME (os=$RUNNER_OS arch=$RUNNER_ARCH environment=$RUNNER_ENVIRONMENT)"
+            echo "- pool variable: ${POOL:-<unset>}"
+            echo "- rustc: $(rustc --version 2>&1 || true)"
+            for arch in arm64 x86_64; do
+              f="${{ runner.temp }}/keel-235/client-${arch}.tar.gz"
+              if [ -f "$f" ]; then
+                echo "- client-${arch}: $(shasum -a 256 "$f" | cut -d' ' -f1) ($(stat -f%z "$f") bytes)"
+              else
+                echo "- client-${arch}: MISSING"
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-pool-smoke-arm64
+          path: ${{ runner.temp }}/keel-235/client-arm64.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-pool-smoke-x86_64
+          path: ${{ runner.temp }}/keel-235/client-x86_64.tar.gz
+          if-no-files-found: error
+          retention-days: 14
