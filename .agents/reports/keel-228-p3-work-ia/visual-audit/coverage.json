@@ -238,6 +238,78 @@
     {
       "image": "axis-c/current-head-afbe1248/conversation-390-light.png",
       "label": "Conversation transcript (web) · 390×844 light · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/loading-1280-dark.png",
+      "label": "WorkNavigation loading skeleton · 1280×900 dark · afbe1248 (?fixture=1&delay=12000)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/loading-1280-light.png",
+      "label": "WorkNavigation loading skeleton · 1280×900 light · afbe1248 (?fixture=1&delay=12000)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/loading-390-dark.png",
+      "label": "WorkNavigation loading skeleton · 390×844 dark · afbe1248 (?fixture=1&delay=12000)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/loading-390-light.png",
+      "label": "WorkNavigation loading skeleton · 390×844 light · afbe1248 (?fixture=1&delay=12000)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/error-1280-dark.png",
+      "label": "Project load error + Retry · 1280×900 dark · afbe1248 (?fail=navigation)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/error-1280-light.png",
+      "label": "Project load error + Retry · 1280×900 light · afbe1248 (?fail=navigation)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/error-390-dark.png",
+      "label": "Project load error + Retry · 390×844 dark · afbe1248 (?fail=navigation) · 390 layout via resize from established 1280 error (native 390 boot clears one-shot error)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/error-390-light.png",
+      "label": "Project load error + Retry · 390×844 light · afbe1248 (?fail=navigation) · 390 layout via resize from established 1280 error (native 390 boot clears one-shot error)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/permission-denied-1280-dark.png",
+      "label": "project.read denied · 1280×900 dark · afbe1248 (?permission=project-denied)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/permission-denied-1280-light.png",
+      "label": "project.read denied · 1280×900 light · afbe1248 (?permission=project-denied)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/permission-denied-390-dark.png",
+      "label": "project.read denied · 390×844 dark · afbe1248 (?permission=project-denied)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/permission-denied-390-light.png",
+      "label": "project.read denied · 390×844 light · afbe1248 (?permission=project-denied)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/empty-sessions-1280-light.png",
+      "label": "Sessions filtered empty (没有匹配的会话) · 1280×900 light · afbe1248 (nonsense search)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/empty-sessions-390-light.png",
+      "label": "Sessions filtered empty (没有匹配的会话) · 390×844 light · afbe1248 (nonsense search)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/chip-located/chip-located-1280-dark.png",
+      "label": "Project chip located: 已定位 badge + expanded project · 1280×900 dark · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/chip-located/chip-located-1280-light.png",
+      "label": "Project chip located: 已定位 badge + expanded project · 1280×900 light · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/chip-located/chip-located-390-dark.png",
+      "label": "Project chip located: 已定位 badge + expanded project · 390×844 dark · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/chip-located/chip-located-390-light.png",
+      "label": "Project chip located: 已定位 badge + expanded project · 390×844 light · afbe1248"
     }
   ],
   "historicalAxisCCaptures": [

@@ -4,7 +4,7 @@
   "baseHead": "cb56f577c2991f1f00c451e653cf29dededbfbce",
   "frozenHead": "56e538e88503aa27ff482db4d3f840f8cc79a4b9",
   "rebasedHead": "5770dcadd535127b87babd1507e5f7c0f36e1263",
-  "status": "afbe1248: current-head web package rebuilt from afbe1248d11ad24ab1fc32894184692d983c5bdb, 20-shot visual matrix captured and validated, coverage/report/evidence updated; PR #293 still open, not merged.",
+  "status": "afbe1248: current-head web package rebuilt from afbe1248, 38-shot visual evidence captured/validated (20 route + 18 state), coverage/report/evidence updated; PR #293 still open, not merged.",
   "visualAuditRevision": "56e538e88503aa27ff482db4d3f840f8cc79a4b9 against origin/main 8df3cc6948696f67ef83a8d5385bf677d8323b0c",
   "scope": [
     "Bots/Projects/Sessions projections",
@@ -303,28 +303,236 @@
       "sessionMenuShots": 2,
       "projectCreateShots": 2,
       "conversationShots": 4,
-      "total": 20
+      "stateShots": 18,
+      "total": 38
     },
-    "uncovered": [],
-    "uncoveredNotes": [
-      "export-off row-menu state is not reachable in the static fixture (fixture capabilities report session.export=true); it is covered by web/src/screens/work-navigation.test.tsx export-off scenario (CI web-tests a, run 49245900874).",
-      "Terminal-only transcript keyboard hint (platform.idiom === \"terminal\", web/src/screens/conversation.tsx:551-564) never renders on web; recorded as a type-1 exemption, not a screenshot.",
-      "Loading/error/permission-denied state shots are outside this 20-shot matrix; the old axis-c/states images remain historical."
+    "uncovered": [
+      "export-off row menu: fixture capabilities report session.export=true; covered by web/src/screens/work-navigation.test.tsx export-off scenario (CI web-tests a, run 49245900874).",
+      "zero-sessions empty variant: the scripted fixture always seeds sessions; captured the reachable filtered-empty variant (没有匹配的会话) at 1280/390 light.",
+      "native 390 error boot: a 390x844 boot consumes the one-shot fixture failure and a post-load refresh clears projectsError before a stable frame; error-390-*.png is the same error DOM established at 1280 then resized to 390x844 (recorded in trigger/native390Boot), and the TUI error+Retry assertion covers behavior."
     ],
-    "validation": "20/20 captures pass exact viewport, >=10KB, PNG integrity, decoded-pixel non-blank checks, unique SHA-256, zero page errors, no horizontal overflow, scheme class matches theme, and dark mean luminance < light mean luminance for every pair. generate.mjs validated 21 unique images (12 pair images + 20 axis-C captures, 5 overlaps).",
+    "uncoveredNotes": [
+      "All requested matrix cells are captured: loading/error/permission-denied at 1280/390 × dark/light; project-chip located at 1280/390 × dark/light; filtered empty at 1280/390 light.",
+      "The three items listed in uncovered are variant/provenance caveats, not missing requested screenshots.",
+      "Terminal-only transcript keyboard hint (platform.idiom === \"terminal\", web/src/screens/conversation.tsx:551-564) never renders on web; recorded as a type-1 exemption, not a screenshot.",
+      "Loading/error/permission state shots are now bound to afbe1248; the old axis-c/states images remain historical."
+    ],
+    "validation": "38/38 current-head captures (20 route + 18 state) pass exact viewport, >=10KB, PNG integrity, decoded-pixel non-blank checks, unique SHA-256, zero page errors, no horizontal overflow, scheme class matches theme; route dark/light pairs also pass luminance ordering. generate.mjs validated 39 unique images (12 pair images + 38 axis-C captures, 11 overlaps).",
     "server": {
-      "command": "python3 -m http.server 13697 -d .artifacts/keel-228-axis-c-afbe1248-web/Keel",
-      "pid": 37973,
+      "command": "python3 -m http.server 13697 -d .artifacts/keel-228-axis-c-afbe1248-web/Keel (state-capture session; same package, no rebuild)",
+      "pid": 41879,
       "port": 13697,
-      "lsofBefore": "Python 37973 admin 5u IPv6 0x90e5857f5059435b 0t0 TCP *:13697 (LISTEN)",
-      "recycle": "kill 37973",
+      "lsofBefore": "Python 41879 admin 5u IPv6 0xd2911a9df8d7d4f7 0t0 TCP *:13697 (LISTEN)",
+      "recycle": "kill 41879",
       "lsofAfter": "no listener (lsof -nP -iTCP:13697 -sTCP:LISTEN exit 1)",
       "curlAfter": "000, curl exit 7",
-      "pgrepAfter": "no-http-server"
+      "pgrepAfter": "no-http-server",
+      "previousSession": "route-matrix session pid 37973 was killed earlier: lsof exit 1, curl 000/exit 7, pgrep no-http-server"
     },
     "report": "visual-audit/report.html",
     "coverage": "visual-audit/coverage.json",
     "tooling": "Playwright-core 1.66.0 + system Chrome (channel chrome), headless, DPR 1",
-    "generatorNotes": "generate.mjs now compares three-dot against origin/main (PR diff) and prints the Axis-C capture count dynamically."
+    "generatorNotes": "generate.mjs compares three-dot against origin/main (PR diff) and prints the Axis-C capture count dynamically; current report validates 39 unique images and lists 38 Axis-C captures.",
+    "stateCaptures": [
+      {
+        "file": "axis-c/current-head-afbe1248/states/loading-1280-dark.png",
+        "route": "work-navigation:loading",
+        "viewport": "1280x900",
+        "theme": "dark",
+        "sha256": "c420c6ed3170d0c0b64318ded98bbc6873de537395649916d65baf0511f2aac1",
+        "bytes": 67030,
+        "trigger": "?fixture=1&delay=12000 (fixtureNavigationDelayMs=12000)"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/loading-1280-light.png",
+        "route": "work-navigation:loading",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "866beb22ea7bc911d2c9b12d386c8cbd7c3b1bde71f08c35fc8fb0a532fc888b",
+        "bytes": 67749,
+        "trigger": "?fixture=1&delay=12000 (fixtureNavigationDelayMs=12000)"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/loading-390-dark.png",
+        "route": "work-navigation:loading",
+        "viewport": "390x844",
+        "theme": "dark",
+        "sha256": "85a5c77ded9feb6f27fcfb1736b0445c1ca61840a6f0e1a3fb7a36af84e44953",
+        "bytes": 19982,
+        "trigger": "?fixture=1&delay=12000 (fixtureNavigationDelayMs=12000)"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/loading-390-light.png",
+        "route": "work-navigation:loading",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "190cfdb156ddc4d07e496246b7d228beb8c609e1a191cc12dac557f3fcb193c4",
+        "bytes": 20302,
+        "trigger": "?fixture=1&delay=12000 (fixtureNavigationDelayMs=12000)"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/error-1280-dark.png",
+        "route": "work-navigation:projects · data error + Retry",
+        "viewport": "1280x900",
+        "theme": "dark",
+        "sha256": "dd6450f206d88f947b478b52901071007cf0897179f6e064001a04711353311a",
+        "bytes": 76042,
+        "trigger": "?fixture=1&fail=navigation (fixtureNavigationFailOnce=true, listProjects 503), then Projects tab",
+        "errorText": "项目加载失败\n服务暂不可用：工作导航 fixture 暂时不\n可用，请重试。\n重试"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/error-1280-light.png",
+        "route": "work-navigation:projects · data error + Retry",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "d4e779f075b52ad6391b3a06dc5ce15d528a2df0145fc24b08d1ea699efc5608",
+        "bytes": 76407,
+        "trigger": "?fixture=1&fail=navigation (fixtureNavigationFailOnce=true, listProjects 503), then Projects tab",
+        "errorText": "项目加载失败\n服务暂不可用：工作导航 fixture 暂时不\n可用，请重试。\n重试"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/permission-denied-1280-dark.png",
+        "route": "work-navigation:projects · project.read denied",
+        "viewport": "1280x900",
+        "theme": "dark",
+        "sha256": "b2d6895d9f6b10f91b53952a1cfd7482dca5b64c5d4c0317c27515623590b9d8",
+        "bytes": 71839,
+        "trigger": "?fixture=1&permission=project-denied (fixtureNavigationDeniedPermissions=[project.read,project.manage]), then Projects tab",
+        "permissionText": "暂无项目读取权限\n需要 project.read 权限才能浏览项目。"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/permission-denied-1280-light.png",
+        "route": "work-navigation:projects · project.read denied",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "007268f526cb556bb38dff67be26ee3be920710efde4c9b63ce0a6bad2123fd9",
+        "bytes": 72091,
+        "trigger": "?fixture=1&permission=project-denied (fixtureNavigationDeniedPermissions=[project.read,project.manage]), then Projects tab",
+        "permissionText": "暂无项目读取权限\n需要 project.read 权限才能浏览项目。"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/permission-denied-390-dark.png",
+        "route": "work-navigation:projects · project.read denied",
+        "viewport": "390x844",
+        "theme": "dark",
+        "sha256": "e897eeab32eab5e31262b8b1b13d5a3744fe39dc6e7e489b89dd422d18ff58e0",
+        "bytes": 25682,
+        "trigger": "?fixture=1&permission=project-denied (fixtureNavigationDeniedPermissions=[project.read,project.manage]), then Projects tab",
+        "permissionText": "暂无项目读取权限\n需要 project.read 权限才能浏览项目。"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/permission-denied-390-light.png",
+        "route": "work-navigation:projects · project.read denied",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "448fa2d797ccc0232cc3a736ba695e7a5c933050f14e2640b50fc6022ab867a7",
+        "bytes": 25921,
+        "trigger": "?fixture=1&permission=project-denied (fixtureNavigationDeniedPermissions=[project.read,project.manage]), then Projects tab",
+        "permissionText": "暂无项目读取权限\n需要 project.read 权限才能浏览项目。"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/chip-located/chip-located-1280-dark.png",
+        "route": "work-navigation:sessions -> projects · project chip located",
+        "viewport": "1280x900",
+        "theme": "dark",
+        "sha256": "b858eb24a365af11d52496697e6e641bb49b0e62b5948ee2432c168d3421bc29",
+        "bytes": 103236,
+        "trigger": "?fixture=1, Sessions tab, click project chip inside row 打开会话 发布审批",
+        "locatedBadge": "已定位",
+        "expandedProjects": 1
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/chip-located/chip-located-1280-light.png",
+        "route": "work-navigation:sessions -> projects · project chip located",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "c2690b336a5a82a9eefedbd5a1016ece25c544972950c880ff625462ec994950",
+        "bytes": 103683,
+        "trigger": "?fixture=1, Sessions tab, click project chip inside row 打开会话 发布审批",
+        "locatedBadge": "已定位",
+        "expandedProjects": 1
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/chip-located/chip-located-390-dark.png",
+        "route": "work-navigation:sessions -> projects · project chip located",
+        "viewport": "390x844",
+        "theme": "dark",
+        "sha256": "8b87882d3ac840eb757c1263ba71017f8565b3679d29b918b442dc2774108bb3",
+        "bytes": 59115,
+        "trigger": "?fixture=1, Sessions tab, click project chip inside row 打开会话 发布审批",
+        "locatedBadge": "已定位",
+        "expandedProjects": 1
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/chip-located/chip-located-390-light.png",
+        "route": "work-navigation:sessions -> projects · project chip located",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "3a0d6f1e3097f05986c1d2dfb1252398e4e38670ec7a50998af61b88b39f0bce",
+        "bytes": 59629,
+        "trigger": "?fixture=1, Sessions tab, click project chip inside row 打开会话 发布审批",
+        "locatedBadge": "已定位",
+        "expandedProjects": 1
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/empty-sessions-1280-light.png",
+        "route": "work-navigation:sessions · filtered empty",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "29d717bb8dc9f8502d1f4384315338f58c380c502019737adf76e5eb5a72b2b8",
+        "bytes": 78637,
+        "trigger": "?fixture=1, Sessions tab, type \"zzzz-no-match\" into session-search",
+        "emptyText": "没有匹配的会话\n换个关键词再试试。\n清除搜索",
+        "note": "filtered-empty variant (no matching sessions); the zero-sessions variant is not reachable in the scripted fixture"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/empty-sessions-390-light.png",
+        "route": "work-navigation:sessions · filtered empty",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "f0e600757a236fcf305c6ff03c35896502f7e90e414763bb28f7bc7624f667d2",
+        "bytes": 31345,
+        "trigger": "?fixture=1, Sessions tab, type \"zzzz-no-match\" into session-search",
+        "emptyText": "没有匹配的会话\n换个关键词再试试。\n清除搜索",
+        "note": "filtered-empty variant (no matching sessions); the zero-sessions variant is not reachable in the scripted fixture"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/error-390-dark.png",
+        "route": "work-navigation:projects · data error + Retry",
+        "viewport": "390x844",
+        "theme": "dark",
+        "sha256": "36380aad0a565d67822aad4ca8aa57d35b8f3da38cbca0d268199b2decb11b18",
+        "bytes": 29376,
+        "trigger": "?fixture=1&fail=navigation, Projects tab at 1280x900; after projects-error is visible the viewport is resized to 390x844 (same error DOM, no reload or navigation)",
+        "errorText": "项目加载失败\n服务暂不可用：工作导航 fixture 暂时不\n可用，请重试。\n重试",
+        "native390Boot": "not directly observable: a 390x844 boot consumes the one-shot fixture failure and a post-load refresh clears projectsError before a stable frame; 1280 native capture proves the state, this resize proves its 390 layout"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/error-390-light.png",
+        "route": "work-navigation:projects · data error + Retry",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "52789d41b418993f4b662a22386729e3ba40a8af52dcbcf7a28e2fff1c9aaecd",
+        "bytes": 29476,
+        "trigger": "?fixture=1&fail=navigation, Projects tab at 1280x900; after projects-error is visible the viewport is resized to 390x844 (same error DOM, no reload or navigation)",
+        "errorText": "项目加载失败\n服务暂不可用：工作导航 fixture 暂时不\n可用，请重试。\n重试",
+        "native390Boot": "not directly observable: a 390x844 boot consumes the one-shot fixture failure and a post-load refresh clears projectsError before a stable frame; 1280 native capture proves the state, this resize proves its 390 layout"
+      }
+    ],
+    "stateMatrix": {
+      "loading": 4,
+      "error": 4,
+      "permissionDenied": 4,
+      "projectChipLocated": 4,
+      "emptySessions": 2,
+      "viewports": [
+        "1280x900",
+        "390x844"
+      ],
+      "themes": [
+        "dark",
+        "light"
+      ]
+    }
   }
 }
