@@ -13,7 +13,7 @@
 // index.html under this change's evidence directory. UNCOVERED must be 0.
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
@@ -36,9 +36,13 @@ const PASSWORD = process.env.E2E_PASSWORD || "IconE2E-pass-2026";
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const PLAYWRIGHT = process.env.PLAYWRIGHT_CORE || "playwright-core";
 const CODE_HEAD = process.env.E2E_CODE_HEAD || "";
+const WEB_DIR = process.env.E2E_WEB_DIR || "";
 
 if (!TOKEN || !TENANT || !DB || !BOT_ID || !SESSION_ID) {
   throw new Error("E2E_TOKEN / E2E_TENANT / E2E_DB / E2E_BOT_ID / E2E_SESSION_ID are required");
+}
+if (!WEB_DIR || !existsSync(join(WEB_DIR, "index.html"))) {
+  throw new Error("E2E_WEB_DIR is required: the packaged web build served by the evidence process");
 }
 if (!/^[0-9a-f]{40}$/.test(CODE_HEAD)) {
   throw new Error("E2E_CODE_HEAD is required: the commit under test, written into report.json");
@@ -47,6 +51,36 @@ const WORKTREE_HEAD = execFileSync("git", ["rev-parse", "HEAD"], { cwd: REPO, en
 if (WORKTREE_HEAD !== CODE_HEAD) {
   throw new Error(`evidence must run at the code head: E2E_CODE_HEAD=${CODE_HEAD}, worktree HEAD=${WORKTREE_HEAD}`);
 }
+
+/** The committed source tree, independent of checkout timestamps. `ls-tree`
+ * carries every path and blob id, so its SHA-256 pins the exact source. */
+const SOURCE_HASH = crypto
+  .createHash("sha256")
+  .update(execFileSync("git", ["ls-tree", "-r", "HEAD"], { cwd: REPO, encoding: "utf8" }))
+  .digest("hex");
+
+/** SHA-256 over every packaged file's relative path and bytes, in sorted order:
+ * the report records which build the screenshots/API run actually served. */
+const packageHashOf = (root) => {
+  const hash = crypto.createHash("sha256");
+  const walk = (dir, prefix) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
+      const absolute = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(absolute, relative);
+      } else {
+        hash.update(relative);
+        hash.update("\0");
+        hash.update(readFileSync(absolute));
+        hash.update("\0");
+      }
+    }
+  };
+  walk(root, "");
+  return hash.digest("hex");
+};
+const PACKAGE_HASH = packageHashOf(WEB_DIR);
 
 const requireFromHere = createRequire(import.meta.url);
 const loadPlaywright = async () => {
@@ -503,6 +537,9 @@ const report = redactTicketParams({
   issue: 320,
   head: CODE_HEAD,
   worktreeHead: WORKTREE_HEAD,
+  sourceHash: SOURCE_HASH,
+  packageHash: PACKAGE_HASH,
+  packageDir: WEB_DIR,
   generatedAt: new Date().toISOString(),
   base: BASE,
   tenant: TENANT,
@@ -568,7 +605,7 @@ code { font-family:ui-monospace, SFMono-Regular, monospace; }
 </head>
 <body>
 <h1>keel-icon-image-storage · 图标渲染成图片存储</h1>
-<div class="meta">issue #320 · code head ${esc(CODE_HEAD)} · ${esc(report.generatedAt)} · ${esc(BASE)}</div>
+<div class="meta">issue #320 · code head ${esc(CODE_HEAD)} · source ${esc(SOURCE_HASH.slice(0, 16))} · package ${esc(PACKAGE_HASH.slice(0, 16))} · ${esc(report.generatedAt)} · ${esc(BASE)}</div>
 <p class="verdict ${pass ? "pass" : "fail"}">${pass ? "PASS" : "FAIL"} · UNCOVERED=${uncovered.length}</p>
 
 <h2>Checks</h2>
