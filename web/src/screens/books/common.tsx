@@ -250,7 +250,10 @@ export function SheetHead(props: {
   actions?: JSX.Element;
   children?: JSX.Element;
   testID?: string;
+  titleScale?: "display" | "title";
 }) {
+  const titleSize = props.titleScale === "title" ? typeScale["2xl"] : isMobile() ? typeScale.section : typeScale["3xl"];
+  const titleLineHeight = props.titleScale === "title" ? Math.round(typeScale["2xl"] * lineHeight.tight) : Math.round((isMobile() ? typeScale.section : typeScale["3xl"]) * lineHeight.tight);
   return (
     <View testID={props.testID} style={{ flexDirection: "column", gap: space.sm, paddingBottom: space.md }}>
       {props.kicker ? <Kicker icon={props.kicker.icon} text={props.kicker.text} /> : null}
@@ -259,8 +262,8 @@ export function SheetHead(props: {
         <Text
           testID={props.testID ? `${props.testID}-title` : undefined}
           style={{
-            fontSize: isMobile() ? typeScale.section : typeScale["3xl"],
-            lineHeight: Math.round((isMobile() ? typeScale.section : typeScale["3xl"]) * lineHeight.tight),
+            fontSize: titleSize,
+            lineHeight: titleLineHeight,
             fontWeight: weight.semibold,
             color: color.foreground,
             letterSpacing: tracking.display,

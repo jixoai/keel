@@ -61,6 +61,7 @@ import { BoardQueue, applyBoardQuery } from "./queue";
 import { BoardTaskPage, TaskDialogs, bindTaskKeys } from "./task";
 import { BoardSyncStatus } from "./sync";
 import { BoardAutomation } from "./automation";
+import { BoardContextDisclosure } from "./layout";
 import {
   boardDialog,
   closeDialog,
@@ -358,11 +359,13 @@ function BoardHeader(props: {
     newTaskOpen.set(true);
   };
   return (
-    <SheetHead
+      <SheetHead
       testID="board-header"
+      titleScale="title"
       kicker={{ icon: "inbox", text: props.kicker }}
       title={props.title}
-      description={props.purpose}
+      description={isMobile() ? "" : props.purpose}
+
       badges={
         <>
           <LiveBadge />
@@ -421,8 +424,13 @@ function BoardHeader(props: {
           <Badge variant="outline" label={t("board.filter.count", { count: filtered() })} />
         </If>
       </View>
-      <ChannelSwitcher />
+      <BoardContextDisclosure>
+        <View style={{ flexDirection: "column", gap: space.sm }}>
+          <ChannelSwitcher />
+        </View>
+      </BoardContextDisclosure>
     </SheetHead>
+
   );
 }
 

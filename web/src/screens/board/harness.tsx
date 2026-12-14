@@ -9,6 +9,7 @@
 //   no-channels      no readable channel, but the writer can create the first
 //   no-channels-reader  same empty board, read-only caller (no create entry)
 //   error            the queue read answers 500 (request id carried)
+//   permission       the queue read answers 403 (the board.read permission face)
 //   disabled         board_disabled 404
 //   denied           no board.read and no task.read -> 404 page
 //   legacy           task.read only -> migration page
@@ -34,11 +35,25 @@ import { boardStore } from "../../data/board";
 import { setDeploymentCapabilities, setClientCapabilities } from "../../data/capabilities";
 import { setEffectivePermissions } from "../../data/permissions";
 import { store } from "../../data/store";
+import { restoreAppearance } from "../../ui/appearance";
+import { restoreLocale } from "../../ui/locale";
 import { BooksChrome } from "../books/shell";
 import { BoardPage, GonePage } from "./page";
 import { channelManageOpen, newScheduleOpen, newWatcherOpen } from "./state";
 
-const scenario = (): string => String((host.params as Record<string, unknown> | undefined)?.scenario ?? "success");
+const scenario = (): string => {
+  const params = host.params as Record<string, unknown> | undefined;
+  if (typeof params?.scenario === "string") return params.scenario;
+  // Static evidence launches (`nsh package --target web` on this harness) have
+  // no host launch parameters: the page query names the state, as it does for
+  // the product app's `?fixture=1`.
+  try {
+    const search = (globalThis as { location?: { search?: string } }).location?.search ?? "";
+    return new URLSearchParams(search).get("scenario") ?? "success";
+  } catch {
+    return "success";
+  }
+};
 
 const MANAGER = {
   "board.read": "tenant",
@@ -292,6 +307,14 @@ function transport(): BoardApi {
     };
     return base;
   }
+  if (name === "permission") {
+    // board.read is granted in the key map, but the deployment refuses the
+    // read: the page shows its permission face, not a generic error.
+    base.boardTasks = async () => {
+      throw failure(403, "forbidden", "permission", "req-board-403");
+    };
+    return base;
+  }
   if (name === "disabled") {
     base.boardTasks = async () => {
       throw failure(404, "board disabled", "board_disabled");
@@ -481,6 +504,11 @@ function Harness() {
     const params = (host.params ?? {}) as Record<string, unknown>;
     store.skipBootForTest();
     store.resetAuthForTest();
+    // The product's App root restores the appearance at boot; the harness
+    // stands in for that root, so evidence captures keep the real light/dark
+    // mechanism instead of forcing a palette.
+    void restoreAppearance();
+    void restoreLocale();
     // The board harness stands in for an enabled deployment: both halves of
     // the capability gate say yes (the real app registers the client half and
     // reads /v1/capabilities). Permission faces still come from the key map

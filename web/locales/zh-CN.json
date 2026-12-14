@@ -1497,5 +1497,8 @@
   "board.channelOwners.inheritedFrom": "继承自 %{path}",
   "board.channelOwners.inheritedReadOnly": "继承自 %{path}，请在该父频道移除",
   "board.channelOwners.groupLabel": "群组 %{name}（系统授权）",
-  "board.channelOwners.teamBotLabel": "Team Bot %{name}（共享授权）"
+  "board.channelOwners.teamBotLabel": "Team Bot %{name}（共享授权）",
+  "board.layout.context": "频道与视图",
+  "board.layout.collapseContext": "收起频道与视图",
+  "board.layout.expandContext": "展开频道与视图"
 }
