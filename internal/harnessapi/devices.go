@@ -128,11 +128,6 @@ type addDeviceRequest struct {
 	SkipProbe  bool   `json:"skipProbe"`
 }
 
-// ownerBotHandle is the seeded Owner Bot's product id (cmd/keel/owner_bot.go).
-// A human operator adding a device is not a Bot, so the device root is owned by
-// the tenant's Owner Bot; a Bot principal owns the root itself.
-const ownerBotHandle = "owner"
-
 func (s *Server) addDevice(w http.ResponseWriter, r *http.Request) {
 	principal, tenantID, ok := s.requireKey(w, r, access.KeyDeviceManage)
 	if !ok {
@@ -184,11 +179,11 @@ func (s *Server) addDevice(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// The device root Sandbox is written in the same transaction as the device.
-	// A Bot principal owns it; a human's device belongs to the tenant Owner Bot,
-	// mirroring the CLI's `--owner` default.
+	// A Bot principal owns it; a human's device belongs to the tenant Owner Bot
+	// (store.OwnerBotID), mirroring the CLI's `--owner` default.
 	ownerBotID := principal.BotID
 	if ownerBotID == "" {
-		ownerBotID = ownerBotHandle
+		ownerBotID = store.OwnerBotID
 	}
 	record, err := s.cfg.Devices.CreateDevice(r.Context(), store.DeviceRecord{
 		TenantID:    tenantID,
