@@ -16,7 +16,9 @@ package mediaadapter
 // The wire facts below are the ones the Owner verified against the real base
 // (jixoai/keel#133 comments, 2026-12-12): a completed image result is a real
 // PNG at data.result.images[0].url[0], a completed video result is a real MP4
-// at data.result.videos[0].url[0], and submit accepts model+prompt+size.
+// at data.result.videos[0].url[0], and submit accepts model+prompt plus the
+// family parameters (the image task wire sends aspect_ratio ratio tokens; its
+// providers reject pixel sizes, jixoai/keel#294).
 //
 // # Lifecycle rules (the money rules)
 //
@@ -739,10 +741,11 @@ func taskJobUnix(raw json.RawMessage) int64 {
 }
 
 // TaskJobImageProvider implements ImageProvider over the asynchronous task
-// wire. The request body is model/prompt/size (the shape the Owner verified on
-// the real base) and, when reference inputs are present, image_urls (the
-// provider's documented reference field). The completed result is a URL; the
-// adapter — not the provider — downloads it through the SSRF-safe fetcher.
+// wire. The request body is model/prompt/aspect_ratio (a ratio token: pixel
+// sizes are rejected by the provider, jixoai/keel#294) and, when reference
+// inputs are present, image_urls (the provider's documented reference field).
+// The completed result is a URL; the adapter — not the provider — downloads it
+// through the SSRF-safe fetcher.
 type TaskJobImageProvider struct {
 	job        *TaskJobClient
 	model      string
@@ -818,12 +821,27 @@ func (p *TaskJobImageProvider) GenerateImage(ctx context.Context, req ImageReque
 	if p == nil || p.job == nil {
 		return ImageBatch{}, configError(FamilyImage, "generate", "task-job image wire is not configured")
 	}
+	aspectRatio, err := normalizeImageAspectRatio(FamilyImage, req.AspectRatio)
+	if err != nil {
+		return ImageBatch{}, err
+	}
+	if size := strings.TrimSpace(req.Size); size != "" {
+		// Issue jixoai/keel#294: this wire's providers accept ratio tokens and
+		// reject pixel sizes. Refuse before the reservation and the billable
+		// submit instead of sending a size upstream to be rejected.
+		return ImageBatch{}, requestError(FamilyImage, "generate",
+			"the task-job image wire sends aspect_ratio ratio tokens (for example 16:9) and does not accept a WIDTHxHEIGHT size; use aspect_ratio instead",
+			[]FieldError{{
+				Field:   "size",
+				Message: "not supported by the task-job wire; use aspect_ratio",
+			}})
+	}
 	model := firstNonEmpty(req.Model, p.model)
 	payload := taskJobImageRequest{
-		Model:  model,
-		Prompt: strings.TrimSpace(req.Prompt),
-		Size:   strings.TrimSpace(req.Size),
-		N:      req.N,
+		Model:       model,
+		Prompt:      strings.TrimSpace(req.Prompt),
+		AspectRatio: aspectRatio,
+		N:           req.N,
 	}
 	inputs := taskJobImageInputs(req)
 	writeBody := func(w io.Writer) error {
@@ -943,15 +961,16 @@ func (p *TaskJobImageProvider) finish(ctx context.Context, model, taskID string)
 }
 
 type taskJobImageRequest struct {
-	Model  string
-	Prompt string
-	Size   string
-	N      int
+	Model       string
+	Prompt      string
+	AspectRatio string
+	N           int
 }
 
-// writeTaskJobImageRequest serializes the image task body. Reference images
-// are streamed from layerfs through the shared JSON writers; scalar fields are
-// the only materialized values.
+// writeTaskJobImageRequest serializes the image task body. This wire carries a
+// ratio token, never a pixel size (issue jixoai/keel#294). Reference images are
+// streamed from layerfs through the shared JSON writers; scalar fields are the
+// only materialized values.
 func writeTaskJobImageRequest(w io.Writer, payload taskJobImageRequest, inputs []MediaInput, store *layerfs.Store) error {
 	object := newJSONObject(w)
 	if payload.Model != "" {
@@ -965,7 +984,7 @@ func writeTaskJobImageRequest(w io.Writer, payload taskJobImageRequest, inputs [
 	if err := object.optionalInt("n", payload.N); err != nil {
 		return err
 	}
-	if err := object.optionalString("size", payload.Size); err != nil {
+	if err := object.optionalString("aspect_ratio", payload.AspectRatio); err != nil {
 		return err
 	}
 	if len(inputs) > 0 {

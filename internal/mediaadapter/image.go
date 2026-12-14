@@ -16,10 +16,13 @@ import (
 // is provider configuration, not a model-chosen value: the tool shape keeps
 // model selection with the user's configured backend.
 //
-// AspectRatio is the Hermes static parameter (landscape|portrait|square); the
-// adapter maps it to the WIDTHxHEIGHT Size the OpenAI-images-compatible wire
-// accepts. Size, NegativePrompt, N, ImageURL and ReferenceImageURLs are keel
-// extensions beyond the Hermes static surface.
+// AspectRatio accepts both the Hermes static aliases (landscape|portrait|square)
+// and provider ratio tokens (1:1|16:9|9:16|4:3|3:4|3:2|2:3); the adapter
+// normalizes either form to one ratio token and each wire decides how to send
+// it. Size is an explicit WIDTHxHEIGHT override: it wins on wires that accept
+// pixels and is refused by wires that only accept ratios (the task-job image
+// wire). NegativePrompt, N, ImageURL and ReferenceImageURLs are keel extensions
+// beyond the Hermes static surface.
 type ImageRequest struct {
 	Model              string
 	Prompt             string
@@ -37,31 +40,79 @@ type ImageRequest struct {
 	ReferenceImageInputs []MediaInput
 }
 
-// hermesImageAspectRatios maps the Hermes static aspect_ratio values onto the
-// pixel sizes the image wire accepts.
-var hermesImageAspectRatios = map[string]string{
-	"landscape": "1536x1024",
-	"portrait":  "1024x1536",
-	"square":    "1024x1024",
+// imageAspectRatioTokens maps every accepted aspect_ratio spelling onto one
+// canonical ratio token. The Hermes static surface (landscape|portrait|square)
+// is an alias vocabulary; wires that accept ratios send the token itself.
+var imageAspectRatioTokens = map[string]string{
+	"landscape": "16:9",
+	"portrait":  "9:16",
+	"square":    "1:1",
+	"1:1":       "1:1",
+	"16:9":      "16:9",
+	"9:16":      "9:16",
+	"4:3":       "4:3",
+	"3:4":       "3:4",
+	"3:2":       "3:2",
+	"2:3":       "2:3",
 }
 
-// resolveImageAspectRatio maps Hermes's aspect_ratio to Size. An explicit Size
-// (a keel extension, finer than a ratio) wins; an unknown ratio is refused, not
-// silently ignored.
-func resolveImageAspectRatio(family, aspectRatio, size string) (string, error) {
+// imageAspectRatioChoices is the full accepted spelling set used in refusals.
+const imageAspectRatioChoices = "landscape, portrait, square, 1:1, 16:9, 9:16, 4:3, 3:4, 3:2 or 2:3"
+
+// imageAspectRatioSizes maps a canonical ratio token onto the WIDTHxHEIGHT the
+// synchronous OpenAI-images wire sends. That wire has no ratio field and its
+// historic output sizes are landscape 1536x1024, portrait 1024x1536 and square
+// 1024x1024, so every token resolves to its orientation bucket. An explicit
+// Size (a keel extension) is the way to request an exact frame and wins.
+var imageAspectRatioSizes = map[string]string{
+	"1:1":  "1024x1024",
+	"16:9": "1536x1024",
+	"9:16": "1024x1536",
+	"4:3":  "1536x1024",
+	"3:4":  "1024x1536",
+	"3:2":  "1536x1024",
+	"2:3":  "1024x1536",
+}
+
+// normalizeImageAspectRatio accepts both aspect_ratio vocabularies and returns
+// the canonical ratio token. An empty value stays empty; an unknown value is
+// refused (fail-closed) with the full legal set, not silently ignored.
+func normalizeImageAspectRatio(family, aspectRatio string) (string, error) {
 	aspectRatio = strings.ToLower(strings.TrimSpace(aspectRatio))
 	if aspectRatio == "" {
+		return "", nil
+	}
+	if token, ok := imageAspectRatioTokens[aspectRatio]; ok {
+		return token, nil
+	}
+	message := "aspect_ratio must be " + imageAspectRatioChoices
+	return "", requestError(family, "generate", message, []FieldError{{
+		Field: "aspect_ratio", Message: "must be " + imageAspectRatioChoices,
+	}})
+}
+
+// resolveImageSize is the synchronous images wire form: an explicit Size wins;
+// otherwise a ratio token maps to its historic pixel size; with neither the
+// wire keeps its own default (no size field).
+func resolveImageSize(family, aspectRatio, size string) (string, error) {
+	token, err := normalizeImageAspectRatio(family, aspectRatio)
+	if err != nil {
+		return "", err
+	}
+	if size = strings.TrimSpace(size); size != "" {
 		return size, nil
 	}
-	mapped, ok := hermesImageAspectRatios[aspectRatio]
+	if token == "" {
+		return "", nil
+	}
+	mapped, ok := imageAspectRatioSizes[token]
 	if !ok {
+		// Unreachable while the token and size vocabularies agree; fail closed
+		// instead of sending an unknown form.
 		return "", requestError(family, "generate",
-			"aspect_ratio must be landscape, portrait or square", []FieldError{{
-				Field: "aspect_ratio", Message: "must be landscape, portrait or square",
+			fmt.Sprintf("aspect_ratio %q has no pixel size on this wire", token), []FieldError{{
+				Field: "aspect_ratio", Message: "no pixel size on this wire",
 			}})
-	}
-	if strings.TrimSpace(size) != "" {
-		return size, nil
 	}
 	return mapped, nil
 }
@@ -156,11 +207,12 @@ func (a *ImageAdapter) Generate(ctx context.Context, session string, req ImageRe
 	if err := validatePrompt(FamilyImage, req.Prompt); err != nil {
 		return ImageResult{}, err
 	}
-	size, err := resolveImageAspectRatio(FamilyImage, req.AspectRatio, req.Size)
+	aspectRatio, err := normalizeImageAspectRatio(FamilyImage, req.AspectRatio)
 	if err != nil {
 		return ImageResult{}, err
 	}
-	req.Size = size
+	req.AspectRatio = aspectRatio
+	req.Size = strings.TrimSpace(req.Size)
 	if req.N == 0 {
 		req.N = 1
 	}
@@ -177,7 +229,7 @@ func (a *ImageAdapter) Generate(ctx context.Context, session string, req ImageRe
 				Message: fmt.Sprintf("at most %d reference images are accepted", MaxReferenceImages),
 			}})
 	}
-	if strings.TrimSpace(req.Size) != "" && !validSize(req.Size) {
+	if req.Size != "" && !validSize(req.Size) {
 		return ImageResult{}, requestError(FamilyImage, "generate",
 			"size must look like WIDTHxHEIGHT (for example 1024x1024)", []FieldError{{
 				Field: "size", Message: "expected WIDTHxHEIGHT",
@@ -428,16 +480,22 @@ type imageWireResponse struct {
 	} `json:"usage"`
 }
 
-// GenerateImage implements ImageProvider.
+// GenerateImage implements ImageProvider. The synchronous wire has no
+// aspect_ratio field: a normalized ratio token is mapped to the wire's pixel
+// size, and an explicit Size wins.
 func (p *HTTPImageProvider) GenerateImage(ctx context.Context, req ImageRequest) (batch ImageBatch, err error) {
 	if p == nil || p.wire == nil {
 		return ImageBatch{}, configError(FamilyImage, "generate", "image wire is not configured")
+	}
+	size, err := resolveImageSize(FamilyImage, req.AspectRatio, req.Size)
+	if err != nil {
+		return ImageBatch{}, err
 	}
 	payload := imageWireRequest{
 		Model:          firstNonEmpty(req.Model, p.model),
 		Prompt:         strings.TrimSpace(req.Prompt),
 		N:              req.N,
-		Size:           strings.TrimSpace(req.Size),
+		Size:           size,
 		NegativePrompt: strings.TrimSpace(req.NegativePrompt),
 	}
 	imageInput := effectiveMediaInput(req.ImageInput, req.ImageURL)

@@ -149,7 +149,7 @@ func TestTaskJobWireIsSelectedByProviderConfig(t *testing.T) {
 	}
 
 	imageOutcome := runTaskJobTool(t, result.Tools, "image_generate",
-		`{"prompt":"a red paper lantern on a windowsill","size":"1024x1024"}`, "session-tj-image")
+		`{"prompt":"a red paper lantern on a windowsill","aspect_ratio":"landscape"}`, "session-tj-image")
 	if imageOutcome.IsError {
 		t.Fatalf("task-job image failed: %s", contentText(t, imageOutcome.Result))
 	}
@@ -175,8 +175,11 @@ func TestTaskJobWireIsSelectedByProviderConfig(t *testing.T) {
 	if imageWire["model"] != "task-image-model" || imageWire["prompt"] != "a red paper lantern on a windowsill" {
 		t.Fatalf("submit body = %s", imageRequest.Body)
 	}
-	if imageWire["size"] != "1024x1024" {
-		t.Fatalf("size = %#v, want the tool's pixel size passed through", imageWire["size"])
+	if imageWire["aspect_ratio"] != "16:9" {
+		t.Fatalf("aspect_ratio = %#v, want the normalized 16:9 ratio token", imageWire["aspect_ratio"])
+	}
+	if _, ok := imageWire["size"]; ok {
+		t.Fatalf("the task-job image body must not carry size: %s", imageRequest.Body)
 	}
 
 	videoOutcome := runTaskJobTool(t, result.Tools, "video_generate",

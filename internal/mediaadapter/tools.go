@@ -185,9 +185,10 @@ func mediaDetails(family string, usage Usage, artifacts ...Artifact) map[string]
 
 // ImageToolArgs is the model-facing image_generate input.
 //
-// Prompt and aspect_ratio are the Hermes static surface. NegativePrompt, Size,
-// N, ImageURL and ReferenceImageURLs are keel extensions: Size is a pixel size
-// and wins over aspect_ratio when both are present.
+// Prompt and aspect_ratio are the Hermes static surface; aspect_ratio also
+// accepts provider ratio tokens. NegativePrompt, Size, N, ImageURL and
+// ReferenceImageURLs are keel extensions: Size is an explicit pixel size and
+// wins over aspect_ratio on wires that accept pixels.
 type ImageToolArgs struct {
 	Prompt             string   `json:"prompt"`
 	AspectRatio        string   `json:"aspect_ratio,omitempty"`
@@ -223,8 +224,9 @@ func (t *ImageTool) Name() string { return "image_generate" }
 // Description implements agentcore.AgentTool.
 func (t *ImageTool) Description() string {
 	return "Generate images from a text prompt. The backend and model are configured by the deployment. " +
-		"aspect_ratio is landscape, portrait or square; size (WIDTHxHEIGHT), negative prompt, an image-to-image " +
-		"source and reference images are keel extensions. Returns durable image references (blobId), never inline bytes."
+		"aspect_ratio is landscape, portrait or square (aliases for 16:9, 9:16 and 1:1) or a ratio token " +
+		"such as 16:9; size (WIDTHxHEIGHT), negative prompt, an image-to-image source and reference images " +
+		"are keel extensions. Returns durable image references (blobId), never inline bytes."
 }
 
 // Schema implements agentcore.AgentTool.
@@ -233,9 +235,9 @@ func (t *ImageTool) Schema() json.RawMessage {
 	  "type": "object",
 	  "properties": {
 		    "prompt": {"type": "string", "maxLength": 32768, "description": "The text prompt describing the desired image (or the edit to apply)."},
-		    "aspect_ratio": {"type": "string", "enum": ["landscape", "portrait", "square"], "description": "Hermes static aspect ratio; mapped to a WIDTHxHEIGHT size. An explicit size wins."},
+		    "aspect_ratio": {"type": "string", "enum": ["landscape", "portrait", "square", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"], "description": "Output aspect ratio. landscape/portrait/square are aliases for 16:9/9:16/1:1. An explicit size wins on wires that accept pixel sizes."},
 		    "negative_prompt": {"type": "string", "description": "Keel extension: content to avoid in the output, when the backend supports it."},
-		    "size": {"type": "string", "description": "Keel extension: explicit output size as WIDTHxHEIGHT; wins over aspect_ratio."},
+		    "size": {"type": "string", "description": "Keel extension: explicit output size as WIDTHxHEIGHT; wins over aspect_ratio on wires that accept pixel sizes."},
 		    "n": {"type": "integer", "minimum": 1, "maximum": 8, "description": "Keel extension: number of images to generate."},
 	    "image_url": {"type": "string", "description": "Optional source image for an image-to-image edit. Accepts a layerfs sha256: reference returned by an earlier media tool, an https URL, or a data:image/... URL."},
 	    "reference_image_urls": {"type": "array", "items": {"type": "string"}, "maxItems": 8, "description": "Optional reference images (sha256: layerfs references, https URLs or data:image URLs)."}
