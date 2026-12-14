@@ -4,7 +4,7 @@
 
 - [ ] 0.0 在 issue #316 中维护验收口径，并在 PR 中引用该 issue；验证 issue 链接、OpenSpec 名称与工作分支一致。
 - [ ] 0.1 由独立非实现子代理复核 proposal、design、specs 与任务边界；使用 `/Users/admin/Development/GitHub/jixoai/fde2e/node_modules/.bin/openspec validate feat-components-preview-shell --strict` 验证 exit 0，并记录复核报告路径。
-- [ ] 0.2 记录基线 `origin/main=cfc525777cf88eabb057692756c35e86d1a250d7`、现有 manifest/registry/gallery/gate 文件所有权和 Keel 会话任务冲突矩阵；验证 task worktree clean（除 change 草稿）且不修改保留 worktree。
+- [ ] 0.2 记录基线 `origin/main=42d4c5b9`、现有 manifest/registry/gallery/gate 文件所有权和 Keel 会话任务冲突矩阵；验证 task worktree clean（除 change 草稿）且不修改保留 worktree。
 - [ ] 0.3 固定 `/Users/admin/Development/GitHub/jixoai/openspecui` 参考 commit `7f841158`，记录参考仓 before/after `git status --porcelain` 与 `git rev-parse HEAD`；验证没有复制代码、测试、资产、品牌或业务实体。
 - [ ] 0.4 将本 change 文档以显式路径提交，作为实现冻结基线；验证 main/task 两处 change 文档一致、strict validate 仍 exit 0。
 
@@ -12,12 +12,12 @@
 
 - [ ] 1.1a 建立 standalone ComponentsPreview 入口与 preview-local theme 控制；验证不改 `web/App.tsx`、生产导航或 `keel:appearance`。
 - [ ] 1.1b 扩展 manifest 类型（保留 `name/aliases/group/base/compose/wide/states/note` 与 `press` 覆盖），增加 `source: kit | preview`、category、variants（允许 `no-variants`）、scenarios、containerSensitivity；验证类型/manifest 单测覆盖支持与 unsupported 元数据。
-- [ ] 1.1c 扩展 `gen-registry.mjs` 生成 kit-only registry 与 preview registry；验证生成文件可重建、无手工第二 inventory、缺 entry 时非零失败。
+- [ ] 1.1c 扩展 `gen-registry.mjs` 生成 kit-only registry 与 preview registry；验证每个 public renderable export 均作为 entry/alias/composite child 覆盖，非 renderable export 有显式理由，unclassified export 使 gate 非零。
 - [ ] 1.1d 实现独立 `KitGallery`（产品 `/kit` 只传 kit registry）与 standalone `ComponentsPreview` host（传 kit+preview registry）的 entry/variant/state selector；验证 unsupported 场景渲染 `ui-preview-support-unsupported` semantic class 与 explanation，且不渲染假组件。
 - [ ] 1.1e 建立 preview-only `web/kit/preview/` import boundary；验证 `web/src/**`、`web/App.tsx` 与 `KitGallery.tsx` 的 import graph 及产品 bundle 均不含 preview 模块，且 production storage keys 不被预览改写。
 - [ ] 1.2 实现固定 viewport 内 320px/720px 的 preview-only container-sensitive composite；验证 window.innerWidth 不变时一列→两列、child rect 和 container rect 均发生可测变化；container-insensitive 条目显式排除。
-- [ ] 1.3 保留 standalone `web/kit` gallery 既有 390/768/1280 default/disabled/error contract；验证 `scripts/kit-gate.sh`（含 gallery screenshot）仍绿，新 ComponentsPreview 矩阵单独报告。
-- [ ] 1.3a 对产品应用 `/kit` 做独立 packaged-build 回归：仅从 `/?fixture=1` 用可见导航进入；验证 390/768/1280 dark/light 的 route/auth/ gallery 行为保持原样，且产品 bundle 不含 preview modules。
+- [ ] 1.3 保留 standalone `web/kit` gallery 既有 390/768/1280 default/disabled/error contract；验证 `scripts/kit-gate.sh` 使用 `/?mode=kit`（含 gallery screenshot）仍绿，新 ComponentsPreview 矩阵单独报告。
+- [ ] 1.3a 对产品应用 `/kit` 做独立 packaged-build 回归：分别启动 `/?fixture=1` 与无 fixture 的生产模式后直接打开 `/kit`；验证 dev fixture 在 390/768/1280 dark/light 解析到 kit，生产模式回退 workspace，产品 bundle 不含 preview modules。
 - [ ] 1.4 运行 ComponentsPreview 单测/TUI 结构测试并生成 browser evidence；验证 standalone app 在 375×667、390×844、768×1024、1440×900 dark/light 的 required scenarios 产出报告。
 - [ ] 1.5 运行 `scripts/kit-gate.sh`、preview-specific import-graph/size/icon/alignment/marker/z-index lint（扫描 `web/kit/preview/**`，排除 tests/generated evidence）、类型检查和相关 kit 测试；切片绿后 owner 通过显式路径立即提交并记录 commit。
 - [ ] 1.6 **ComponentsPreview checkpoint**：冻结提交，独立复核 A/B/C 受影响项并由 Owner 接受预览 surface；验证未通过前 2.x 不得开始，回滚 Shell 提交后 1.x 仍绿。

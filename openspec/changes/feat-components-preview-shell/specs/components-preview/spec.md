@@ -20,6 +20,15 @@ The standalone preview app MUST resolve entries through the shared manifest and 
 - **THEN** the preview gate exits non-zero with the missing or stale entry identified
 - **AND** the generated registry is regenerated rather than hand-edited
 
+### Requirement: Every public kit component MUST be accounted for
+
+Every public renderable component MUST appear as a preview entry or declared composite child; every non-renderable public export MUST have a named exclusion rationale. The gallery gate MUST fail on unclassified exports.
+
+#### Scenario: A public export is added
+- **WHEN** a new public renderable export appears in the kit registry
+- **THEN** it is covered by an entry or composite declaration before the preview gate passes
+- **AND** an exclusion requires a non-empty rationale
+
 ### Requirement: Preview registry sources MUST remain isolated
 
 The product `/kit` host MUST resolve kit entries only. Preview-only entries MUST be reachable only through the standalone ComponentsPreview host, and preview renderers MUST NOT be imported by manifest composition functions.
@@ -74,13 +83,14 @@ The preview app MUST support dark and light review scenarios without mutating pr
 The change MUST keep the existing developer `/kit` route and its 390/768/1280 default/disabled/error gallery contract, while the standalone ComponentsPreview may add its own 375/390/768/1024/1440 evidence matrix. ComponentsPreview MUST NOT be added to product navigation.
 
 #### Scenario: Existing standalone gallery gate runs
-- **WHEN** `scripts/kit-gate.sh` runs against the standalone `web/kit` build
+- **WHEN** `scripts/kit-gate.sh` runs the standalone `web/kit` build at `/?mode=kit`
 - **THEN** the existing gallery contract remains covered at 390, 768, and 1280
 - **AND** the additional ComponentsPreview scenarios are reported separately
 
-#### Scenario: Product `/kit` route remains isolated
-- **WHEN** a packaged product build is opened at `/?fixture=1` and the reviewer enters `/kit` through visible navigation
-- **THEN** the route preserves its existing auth and kit-only registry behavior at 390, 768, and 1280
+#### Scenario: Product `/kit` dev route remains isolated
+- **WHEN** a packaged product build launched with `?fixture=1` directly opens `/kit`
+- **THEN** the existing dev-only route guard and kit-only registry behavior remain intact at 390, 768, and 1280
+- **AND** a production launch without fixture resolves `/kit` to workspace
 - **AND** the product bundle contains no module from `web/kit/preview/**`
 
 ### Requirement: Preview evidence MUST be bound to the current build

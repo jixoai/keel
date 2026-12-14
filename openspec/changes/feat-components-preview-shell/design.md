@@ -7,20 +7,20 @@ This change has a hard checkpoint:
 1. **ComponentsPreview** — extend the standalone `web/kit` app and its generated registry. This slice must pass its own tests/evidence and independent review before Shell work starts.
 2. **Shell/MultiLayers preview** — add a preview-only composition under `web/kit/preview/`, register it through the same manifest/registry, and expose it in ComponentsPreview. It does not replace production Shells.
 
-The implementation owner works in the isolated task worktree from baseline `cfc525777cf88eabb057692756c35e86d1a250d7`. The main change directory is the specification source; changes made in the task worktree must be synchronized back explicitly. Existing reserved worktrees are read-only to this task.
+The implementation owner works in the isolated task worktree from baseline `42d4c5b9`. The main change directory is the specification source; changes made in the task worktree must be synchronized back explicitly. Existing reserved worktrees are read-only to this task.
 
 The external `/Users/admin/Development/GitHub/jixoai/openspecui` checkout is pinned at `7f841158`. It is read-only research input. The evidence records its `git rev-parse HEAD` and before/after `git status --porcelain`; no source, test, asset, brand, or business code is copied.
 
 ## Existing seams and host choice
 
-The Owner-facing surface is the standalone `web/kit` ComponentsPreview app, not the authenticated `/kit` product route. The existing `/kit` route, product navigation, auth behavior, and 390/768/1280 contract remain intact. `scripts/kit-gate.sh` covers the standalone gallery; a separate packaged product-app `/?fixture=1` capture enters `/kit` through visible navigation and covers its route/auth behavior at 390/768/1280.
+The Owner-facing surface is the standalone `web/kit` ComponentsPreview app, not the developer-only `/kit` product route. The existing `/kit` route is intentionally absent from product navigation and remains guarded by the dev fixture route resolver. `scripts/kit-gate.sh` serves the standalone app in compatibility mode `/?mode=kit` to preserve the gallery's 390/768/1280 contract; a separate packaged product-app capture starts at `/?fixture=1`, then directly opens `/kit?fixture=1` (the route has no visible product link by design) and verifies the dev-only route guard at 390/768/1280. A production launch without fixture must continue to resolve `/kit` to workspace.
 
 Reuse:
 
 - `web/kit/kit-manifest.tsx` as the single inventory;
 - `web/kit/gen-registry.mjs` and generated registry outputs as the source-to-registry path;
 - `web/kit/KitGallery.tsx` as the **kit-only** rendering host used by the existing product `/kit` route;
-- a separate standalone `web/kit/ComponentsPreview.tsx` host used only by `web/kit/App.tsx`, which may resolve both kit and preview registries;
+- a separate standalone `web/kit/ComponentsPreview.tsx` host used only by `web/kit/App.tsx`, which may resolve both kit and preview registries and supports a `?mode=kit` compatibility view for the existing gallery gate;
 - `web/src/ui/kit/index.ts` and `web/src/ui/kit/layout/index.ts` for production kit primitives;
 - `web/theme.json`, `web/src/ui/kit/tokens.ts`, and shared style helpers as token sources;
 - existing `scripts/kit-gate.sh` for the standalone `web/kit` app's legacy 390/768/1280 contract;
@@ -46,7 +46,7 @@ Each entry declares:
 - scenario metadata for content pressure, theme, and container width;
 - source/preview notes and evidence coverage.
 
-The preview has an explicit entry selector and per-entry variant/state controls. The state control exposes the known state union (`default`, `loading`, `empty`, `error`, `permission-denied`, `disabled`, `expired`, `success`, `press`); unsupported states render a visible `ui-preview-support-unsupported` semantic class and explanation and never render the component as if the state were supported. Existing `KitEntry` fields (`name`, `aliases`, `group`, `base`, `compose`, `wide`, `states`, `note`) and name/alias coverage keys remain backward compatible. Entries with no meaningful visual variant declare `no-variants`; the registry does not invent variants.
+The preview inventory must account for every public renderable kit export as an entry, alias, or declared composite child; each non-renderable export must have a named exclusion reason. Unclassified exports fail the registry gate. The preview has an explicit entry selector and per-entry variant/state controls. The state control exposes the known state union (`default`, `loading`, `empty`, `error`, `permission-denied`, `disabled`, `expired`, `success`, `press`); unsupported states render a visible `ui-preview-support-unsupported` semantic class and explanation and never render the component as if the state were supported. Existing `KitEntry` fields (`name`, `aliases`, `group`, `base`, `compose`, `wide`, `states`, `note`) and name/alias coverage keys remain backward compatible. Entries with no meaningful visual variant declare `no-variants`; the registry does not invent variants.
 
 The preview uses the exact preview-local API `setColorScheme(scheme)` held in standalone ComponentsPreview state. It never calls production `applyAppearance` or writes `keel:appearance` storage. Evidence records the selected and resolved scheme, checks computed surface/card/foreground values against `theme.json`, and asserts `keel:appearance` is unchanged.
 

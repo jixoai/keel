@@ -35,4 +35,4 @@ This change is deliberately ordered: **ComponentsPreview is implemented and inde
 - Existing kit gates (`scripts/kit-gate.sh`, `kit-imports.mjs`, `kit-size-lint.mjs`, `kit-icon-lint.mjs`, `ui-alignment.mjs`), new preview-specific import-graph/size/icon/alignment/marker/z-index gates, and change-scoped evidence.
 - No backend, API, database, production route, `web/src/screens/**`, or production Shell migration is part of this change.
 - `/Users/admin/Development/GitHub/jixoai/openspecui` is read-only reference material pinned to `7f841158`; no code, tests, assets, branding, or business entities are copied.
-- Implementation starts from `origin/main` SHA `cfc525777cf88eabb057692756c35e86d1a250d7` in the isolated task worktree; the change docs must be committed before implementation review.
+- Implementation starts from `origin/main` SHA `42d4c5b9` in the isolated task worktree; the change docs must be committed before implementation review.
