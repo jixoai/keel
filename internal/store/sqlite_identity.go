@@ -765,7 +765,10 @@ func (b *sqliteBackend) createBot(ctx context.Context, record BotRecord) (BotRec
 			record.ModelKind, string(record.DefaultModel), record.DefaultReasoning,
 			string(record.MediaModels), string(record.Harness), sqliteAvatarArg(record.Avatar),
 			sqliteBoolArg(record.Archived), now))
-		return err
+		if err != nil {
+			return err
+		}
+		return retainIdentityBlob(ctx, true, tx, record.TenantID, botAvatarBlobID(record.Avatar))
 	})
 	if err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
@@ -808,6 +811,9 @@ func (b *sqliteBackend) createBotWithOwner(ctx context.Context, record BotRecord
 			string(record.MediaModels), string(record.Harness), sqliteAvatarArg(record.Avatar),
 			sqliteBoolArg(record.Archived), now))
 		if err != nil {
+			return err
+		}
+		if err := retainIdentityBlob(ctx, true, tx, record.TenantID, botAvatarBlobID(record.Avatar)); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx,
@@ -921,6 +927,9 @@ func (b *sqliteBackend) createBotWithAccountProfile(
 			return fmt.Errorf("create bot: %w", err)
 		}
 		out = created
+		if err := retainIdentityBlob(ctx, true, tx, bot.TenantID, botAvatarBlobID(bot.Avatar)); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO resource_relations
 			    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
@@ -1023,7 +1032,10 @@ func (b *sqliteBackend) updateBot(ctx context.Context, record BotRecord, expecte
 	}
 	var updated BotRecord
 	err := b.withTenantWriteTx(ctx, record.TenantID, func(tx storage.Tx) error {
-		var err error
+		oldAvatar, err := botAvatarBlobInTx(ctx, true, tx, record.TenantID, record.ID)
+		if err != nil {
+			return err
+		}
 		updated, err = scanBotSQLiteProfile(tx.QueryRow(ctx,
 			`UPDATE bots
 			    SET name = ?3, profile_id = ?4, model_kind = ?5,
@@ -1036,7 +1048,10 @@ func (b *sqliteBackend) updateBot(ctx context.Context, record BotRecord, expecte
 			record.ModelKind, string(record.DefaultModel), record.DefaultReasoning,
 			string(record.MediaModels), string(record.Harness), sqliteAvatarArg(record.Avatar),
 			sqliteBoolArg(record.Archived), microsNow(), sqliteBoolArg(expectedArchived)))
-		return err
+		if err != nil {
+			return err
+		}
+		return syncIdentityBlob(ctx, true, tx, record.TenantID, oldAvatar, botAvatarBlobID(record.Avatar))
 	})
 	if err == nil {
 		return updated, nil
@@ -1076,7 +1091,10 @@ func (b *sqliteBackend) updateBotWithOwner(ctx context.Context, record BotRecord
 				return conflictIdentity("update bot", "profile owner changed concurrently")
 			}
 		}
-		var err error
+		oldAvatar, err := botAvatarBlobInTx(ctx, true, tx, record.TenantID, record.ID)
+		if err != nil {
+			return err
+		}
 		updated, err = scanBotSQLiteProfile(tx.QueryRow(ctx,
 			`UPDATE bots
 			    SET name = ?3, profile_id = ?4, model_kind = ?5,
@@ -1090,6 +1108,9 @@ func (b *sqliteBackend) updateBotWithOwner(ctx context.Context, record BotRecord
 			string(record.MediaModels), string(record.Harness), sqliteAvatarArg(record.Avatar),
 			sqliteBoolArg(record.Archived), microsNow(), sqliteBoolArg(expectedArchived)))
 		if err != nil {
+			return err
+		}
+		if err := syncIdentityBlob(ctx, true, tx, record.TenantID, oldAvatar, botAvatarBlobID(record.Avatar)); err != nil {
 			return err
 		}
 		if newOwner != uuid.Nil && newOwner != oldOwner {

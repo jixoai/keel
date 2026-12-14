@@ -203,8 +203,9 @@ func (s *Server) listProjects(w http.ResponseWriter, r *http.Request) {
 // validatedProjectLogo normalizes the logo document and, when it names a file,
 // proves that file is this tenant's complete image upload. It mirrors the Bot
 // image-avatar check (bots.go validateBotAvatar): the shape is the store's
-// check, the blob fact is the store-of-record's. A foreign id is ErrNoBlob, so
-// its answer does not reveal that another tenant holds the blob.
+// check, the blob fact is the store-of-record's. Every blob-state refusal
+// (foreign/missing, incomplete, non-raster/SVG) uses one field error message so
+// the response does not reveal another tenant's blob state.
 func (s *Server) validatedProjectLogo(ctx context.Context, tenantID uuid.UUID, raw json.RawMessage) (json.RawMessage, error) {
 	logoField := func(field, message string) error {
 		return &botteam.ValidationError{Errors: []botteam.FieldError{{
@@ -228,16 +229,13 @@ func (s *Server) validatedProjectLogo(ctx context.Context, tenantID uuid.UUID, r
 	}
 	meta, err := s.cfg.Identity.BlobMetaOf(ctx, tenantID, fileID)
 	if errors.Is(err, store.ErrNoBlob) {
-		return nil, logoField("logo.fileId", "fileId does not name a file in this tenant")
+		return nil, logoField("logo.fileId", identityImageRefRefusal)
 	}
 	if err != nil {
 		return nil, err
 	}
-	if !meta.Complete {
-		return nil, logoField("logo.fileId", "fileId names an upload that has not completed")
-	}
-	if !identityRasterMime(meta.Mime) {
-		return nil, logoField("logo.fileId", "fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image")
+	if !meta.Complete || !identityRasterMime(meta.Mime) {
+		return nil, logoField("logo.fileId", identityImageRefRefusal)
 	}
 	return normalized, nil
 }

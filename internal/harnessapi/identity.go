@@ -293,6 +293,12 @@ func identityRasterMime(mime string) bool {
 	return identityRasterMimes[base]
 }
 
+// identityImageRefRefusal is the one message for a logo/avatar image reference
+// that cannot be accepted. Missing/foreign blobs, incomplete uploads and
+// non-raster/SVG blobs all answer with this same field error so the endpoint
+// cannot be used to probe another tenant's blob state.
+const identityImageRefRefusal = "fileId must name a complete raster image upload (png/jpeg/webp/gif); SVG is not accepted as an identity image"
+
 // writeStoreError maps the identity store's sentinels to HTTP statuses.
 func writeStoreError(w http.ResponseWriter, err error) {
 	switch {

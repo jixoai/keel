@@ -261,16 +261,13 @@ func (s *Server) validateBotAvatar(ctx context.Context, tenantID uuid.UUID, avat
 		}}}
 	}
 	if errors.Is(err, store.ErrNoBlob) {
-		return fieldError("fileId does not name a file in this tenant")
+		return fieldError(identityImageRefRefusal)
 	}
 	if err != nil {
 		return err
 	}
-	if !meta.Complete {
-		return fieldError("fileId names an upload that has not completed")
-	}
-	if !identityRasterMime(meta.Mime) {
-		return fieldError("fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image")
+	if !meta.Complete || !identityRasterMime(meta.Mime) {
+		return fieldError(identityImageRefRefusal)
 	}
 	return nil
 }

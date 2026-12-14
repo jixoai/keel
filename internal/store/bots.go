@@ -89,7 +89,12 @@ func (s *Store) CreateBot(ctx context.Context, record BotRecord) (BotRecord, err
 	if err := validateBotRecord(record); err != nil {
 		return BotRecord{}, err
 	}
-	created, err := scanBotRow(s.pool.QueryRow(ctx,
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return BotRecord{}, identityWriteError("create bot", err)
+	}
+	defer tx.Rollback(ctx)
+	created, err := scanBotRow(tx.QueryRow(ctx,
 		`INSERT INTO bots
 		    (tenant_id, bot_id, name, profile_id, model_kind, default_model,
 		     default_reasoning, media_models, harness, avatar, archived)
@@ -99,6 +104,12 @@ func (s *Store) CreateBot(ctx context.Context, record BotRecord) (BotRecord, err
 		string(record.DefaultModel), record.DefaultReasoning, string(record.MediaModels),
 		string(record.Harness), botAvatarArg(record.Avatar), record.Archived))
 	if err != nil {
+		return BotRecord{}, identityWriteError("create bot", err)
+	}
+	if err := retainIdentityBlob(ctx, s.sqlite != nil, tx, record.TenantID, botAvatarBlobID(record.Avatar)); err != nil {
+		return BotRecord{}, identityWriteError("create bot", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}
 	return created, nil
@@ -145,6 +156,9 @@ func (s *Store) CreateBotWithOwner(ctx context.Context, record BotRecord, ownerA
 		string(record.DefaultModel), record.DefaultReasoning, string(record.MediaModels),
 		string(record.Harness), botAvatarArg(record.Avatar), record.Archived))
 	if err != nil {
+		return BotRecord{}, identityWriteError("create bot", err)
+	}
+	if err := retainIdentityBlob(ctx, s.sqlite != nil, tx, record.TenantID, botAvatarBlobID(record.Avatar)); err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}
 	if _, err := tx.Exec(ctx,
@@ -264,6 +278,9 @@ func (s *Store) CreateBotWithAccountProfile(
 	if err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}
+	if err := retainIdentityBlob(ctx, s.sqlite != nil, tx, bot.TenantID, botAvatarBlobID(bot.Avatar)); err != nil {
+		return BotRecord{}, identityWriteError("create bot", err)
+	}
 	if _, err := tx.Exec(ctx,
 		`INSERT INTO resource_relations
 		    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
@@ -326,6 +343,10 @@ func (s *Store) UpdateBotWithOwner(ctx context.Context, record BotRecord, expect
 			return BotRecord{}, conflictIdentity("update bot", "profile owner changed concurrently")
 		}
 	}
+	oldAvatar, err := botAvatarBlobInTx(ctx, s.sqlite != nil, tx, record.TenantID, record.ID)
+	if err != nil {
+		return BotRecord{}, identityWriteError("update bot", err)
+	}
 	updated, err := scanBotRow(tx.QueryRow(ctx,
 		`UPDATE bots
 		    SET name = $3, profile_id = $4, model_kind = $5,
@@ -346,6 +367,9 @@ func (s *Store) UpdateBotWithOwner(ctx context.Context, record BotRecord, expect
 			}
 			return BotRecord{}, conflictIdentity("update bot", "lifecycle changed concurrently (archived=%v)", expectedArchived)
 		}
+		return BotRecord{}, identityWriteError("update bot", err)
+	}
+	if err := syncIdentityBlob(ctx, s.sqlite != nil, tx, record.TenantID, oldAvatar, botAvatarBlobID(record.Avatar)); err != nil {
 		return BotRecord{}, identityWriteError("update bot", err)
 	}
 	if newOwner != uuid.Nil && newOwner != oldOwner {
@@ -438,7 +462,16 @@ func (s *Store) UpdateBot(ctx context.Context, record BotRecord, expectedArchive
 	if err := validateBotRecord(record); err != nil {
 		return BotRecord{}, err
 	}
-	updated, err := scanBotRow(s.pool.QueryRow(ctx,
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return BotRecord{}, identityWriteError("update bot", err)
+	}
+	defer tx.Rollback(ctx)
+	oldAvatar, err := botAvatarBlobInTx(ctx, s.sqlite != nil, tx, record.TenantID, record.ID)
+	if err != nil {
+		return BotRecord{}, identityWriteError("update bot", err)
+	}
+	updated, err := scanBotRow(tx.QueryRow(ctx,
 		`UPDATE bots
 		    SET name = $3, profile_id = $4, model_kind = $5,
 		        default_model = $6::jsonb, default_reasoning = $7,
@@ -450,17 +483,23 @@ func (s *Store) UpdateBot(ctx context.Context, record BotRecord, expectedArchive
 		record.TenantID, record.ID, record.Name, record.ProfileID, record.ModelKind,
 		string(record.DefaultModel), record.DefaultReasoning, string(record.MediaModels),
 		string(record.Harness), botAvatarArg(record.Avatar), record.Archived, expectedArchived))
-	if err == nil {
-		return updated, nil
+	if err != nil {
+		if !errors.Is(err, ErrNotFound) {
+			return BotRecord{}, identityWriteError("update bot", err)
+		}
+		// Distinguish "no such bot" from "the lifecycle bit moved first".
+		if _, existsErr := s.GetBot(ctx, record.TenantID, record.ID); existsErr != nil {
+			return BotRecord{}, existsErr
+		}
+		return BotRecord{}, conflictIdentity("update bot", "lifecycle changed concurrently (archived=%v)", expectedArchived)
 	}
-	if !errors.Is(err, ErrNotFound) {
+	if err := syncIdentityBlob(ctx, s.sqlite != nil, tx, record.TenantID, oldAvatar, botAvatarBlobID(record.Avatar)); err != nil {
 		return BotRecord{}, identityWriteError("update bot", err)
 	}
-	// Distinguish "no such bot" from "the lifecycle bit moved first".
-	if _, existsErr := s.GetBot(ctx, record.TenantID, record.ID); existsErr != nil {
-		return BotRecord{}, existsErr
+	if err := tx.Commit(ctx); err != nil {
+		return BotRecord{}, identityWriteError("update bot", err)
 	}
-	return BotRecord{}, conflictIdentity("update bot", "lifecycle changed concurrently (archived=%v)", expectedArchived)
+	return updated, nil
 }
 
 // ArchiveBot marks a bot archived. It is idempotent: archiving an already
