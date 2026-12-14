@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keel-icon-image-storage · issue #320 evidence</title>
+<style>
+:root { color-scheme: light dark; --bg:#f6f7f9; --card:#fff; --ink:#14171c; --muted:#5b6472; --line:#dfe3e9; --ok:#0a7a3d; --bad:#b42318; }
+@media (prefers-color-scheme: dark) { :root { --bg:#101317; --card:#171b21; --ink:#e8ecf2; --muted:#98a2b3; --line:#2a3038; --ok:#4ade80; --bad:#f87171; } }
+body { margin:0; padding:32px; background:var(--bg); color:var(--ink); font:14px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+h1,h2 { line-height:1.25; } h1 { margin:0 0 4px; font-size:26px; } h2 { margin:32px 0 12px; font-size:18px; }
+.meta { color:var(--muted); font-family:ui-monospace, SFMono-Regular, monospace; font-size:12px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin:12px 0; overflow:auto; }
+table { border-collapse:collapse; width:100%; font-size:13px; } th,td { border-bottom:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; } th { color:var(--muted); font-weight:600; }
+pre { margin:4px 0; white-space:pre-wrap; word-break:break-word; max-height:180px; overflow:auto; font-size:12px; }
+.ok { color:var(--ok); font-weight:600; } .bad { color:var(--bad); font-weight:600; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:16px; }
+figure { margin:0; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px; }
+figure img { width:100%; height:auto; border-radius:6px; border:1px solid var(--line); }
+figcaption { color:var(--muted); font-size:12px; margin-bottom:8px; }
+.verdict { font-size:15px; font-weight:700; } .verdict.pass { color:var(--ok); } .verdict.fail { color:var(--bad); }
+code { font-family:ui-monospace, SFMono-Regular, monospace; }
+</style>
+</head>
+<body>
+<h1>keel-icon-image-storage · 图标渲染成图片存储</h1>
+<div class="meta">issue #320 · head 419413a7d99214332fad77c25782469b094a66c7 · 2026-12-14T13:24:48.860Z · http://127.0.0.1:13757</div>
+<p class="verdict pass">PASS · UNCOVERED=0</p>
+
+<h2>Checks</h2>
+<div class="card"><table><thead><tr><th>check</th><th>value</th></tr></thead><tbody><tr><td><code>projectLogoIsImageRef</code></td><td class="ok">true</td></tr>
+<tr><td><code>projectLogoMimePng</code></td><td class="ok">true</td></tr>
+<tr><td><code>projectReadNoRecipe</code></td><td class="ok">true</td></tr>
+<tr><td><code>dbProjectNoRecipe</code></td><td class="ok">true</td></tr>
+<tr><td><code>dbProjectOnlyFileId</code></td><td class="ok">true</td></tr>
+<tr><td><code>botAvatarIsImage</code></td><td class="ok">true</td></tr>
+<tr><td><code>dbBotNoText</code></td><td class="ok">true</td></tr>
+<tr><td><code>dbBotImage</code></td><td class="ok">true</td></tr>
+<tr><td><code>negativesAll400</code></td><td class="ok">true</td></tr>
+<tr><td><code>noPageFailures</code></td><td class="ok">true</td></tr>
+<tr><td><code>uncovered</code></td><td class="ok">0</td></tr></tbody></table></div>
+
+<h2>API</h2>
+<div class="card"><h3>GET /v1/projects (project row)</h3><pre>{
+  &quot;projectId&quot;: &quot;a8ead51b-1116-498d-a868-f5be2dbe65d6&quot;,
+  &quot;name&quot;: &quot;发版验收&quot;,
+  &quot;description&quot;: &quot;图标渲染成图片存储的验收项目。&quot;,
+  &quot;logo&quot;: {
+    &quot;fileId&quot;: &quot;baa6c6c2-a9aa-4fe4-8a42-0f87726e256a&quot;
+  },
+  &quot;archivedAt&quot;: null,
+  &quot;createdAt&quot;: &quot;2026-12-14T13:09:27.857Z&quot;,
+  &quot;updatedAt&quot;: &quot;2026-12-14T13:09:27.857Z&quot;
+}</pre>
+<h3>GET /v1/files/{fileId}/meta (the stored logo)</h3><pre>{
+  &quot;chunks&quot;: 1,
+  &quot;complete&quot;: true,
+  &quot;fileId&quot;: &quot;baa6c6c2-a9aa-4fe4-8a42-0f87726e256a&quot;,
+  &quot;mime&quot;: &quot;image/png&quot;,
+  &quot;sha256&quot;: &quot;796039cdf3b7ee76b57952e01a43810e81bb8ef256873fb4f3729108c3fd87ab&quot;,
+  &quot;size&quot;: 19920,
+  &quot;storage&quot;: 1,
+  &quot;thumbStatus&quot;: &quot;ready&quot;,
+  &quot;thumbnailUrl&quot;: &quot;/v1/files/baa6c6c2-a9aa-4fe4-8a42-0f87726e256a/thumbnail&quot;,
+  &quot;wireLength&quot;: 26560
+}</pre>
+<h3>GET /v1/bots/{id} (avatar)</h3><pre>{
+  &quot;botId&quot;: &quot;bot_cc48f55c2661431e82676d996b2985c8&quot;,
+  &quot;name&quot;: &quot;图标助手&quot;,
+  &quot;profileId&quot;: &quot;82bea6f8-f0e5-4f0b-a784-222bd32e0f84&quot;,
+  &quot;accountId&quot;: &quot;fb57818e-4fed-40eb-94cb-f3eb7b208881&quot;,
+  &quot;modelKind&quot;: &quot;text&quot;,
+  &quot;defaultModel&quot;: {
+    &quot;providerId&quot;: &quot;fake&quot;,
+    &quot;modelId&quot;: &quot;fake&quot;
+  },
+  &quot;avatar&quot;: {
+    &quot;kind&quot;: &quot;image&quot;,
+    &quot;fileId&quot;: &quot;393a3f1f-adde-4ad8-8536-9d68c7c5f8fc&quot;
+  },
+  &quot;harness&quot;: {
+    &quot;context&quot;: {}
+  },
+  &quot;archived&quot;: false,
+  &quot;createdAt&quot;: &quot;2026-12-14T13:01:00.714376Z&quot;,
+  &quot;updatedAt&quot;: &quot;2026-12-14T13:24:47.78177Z&quot;,
+  &quot;sharedCount&quot;: 0
+}</pre></div>
+
+<h2>SQLite rows (no recipe fields)</h2>
+<div class="card"><h3>projects</h3><pre>{
+  &quot;projectId&quot;: &quot;a8ead51b-1116-498d-a868-f5be2dbe65d6&quot;,
+  &quot;name&quot;: &quot;发版验收&quot;,
+  &quot;logo&quot;: {
+    &quot;fileId&quot;: &quot;baa6c6c2-a9aa-4fe4-8a42-0f87726e256a&quot;
+  }
+}</pre><h3>bots</h3><pre>{
+  &quot;botId&quot;: &quot;bot_cc48f55c2661431e82676d996b2985c8&quot;,
+  &quot;name&quot;: &quot;图标助手&quot;,
+  &quot;avatar&quot;: {
+    &quot;kind&quot;: &quot;image&quot;,
+    &quot;fileId&quot;: &quot;393a3f1f-adde-4ad8-8536-9d68c7c5f8fc&quot;
+  }
+}</pre></div>
+
+<h2>Refusal cases</h2>
+<div class="card"><table><thead><tr><th>case</th><th>why</th><th>status</th><th>body</th></tr></thead><tbody><tr><td>recipe</td><td>the retired composition recipe</td><td class="ok">400</td><td><pre>{
+  &quot;code&quot;: &quot;invalid_request&quot;,
+  &quot;error&quot;: &quot;logo (invalid_project_logo): project logo: store: invalid input: logo must be {\&quot;fileId\&quot;:\&quot;&lt;uuid&gt;\&quot;}; the retired text/pattern/gradient recipe is not accepted&quot;,
+  &quot;fields&quot;: [
+    {
+      &quot;field&quot;: &quot;logo&quot;,
+      &quot;code&quot;: &quot;invalid_project_logo&quot;,
+      &quot;message&quot;: &quot;project logo: store: invalid input: logo must be {\&quot;fileId\&quot;:\&quot;&lt;uuid&gt;\&quot;}; the retired text/pattern/gradient recipe is not accepted&quot;
+    }
+  ]
+}</pre></td></tr>
+<tr><td>unknown</td><td>a fileId with no upload row</td><td class="ok">400</td><td><pre>{
+  &quot;code&quot;: &quot;invalid_request&quot;,
+  &quot;error&quot;: &quot;logo.fileId (invalid_project_logo): fileId does not name a file in this tenant&quot;,
+  &quot;fields&quot;: [
+    {
+      &quot;field&quot;: &quot;logo.fileId&quot;,
+      &quot;code&quot;: &quot;invalid_project_logo&quot;,
+      &quot;message&quot;: &quot;fileId does not name a file in this tenant&quot;
+    }
+  ]
+}</pre></td></tr>
+<tr><td>incomplete</td><td>a metadata-only (incomplete) upload</td><td class="ok">400</td><td><pre>{
+  &quot;code&quot;: &quot;invalid_request&quot;,
+  &quot;error&quot;: &quot;logo.fileId (invalid_project_logo): fileId names an upload that has not completed&quot;,
+  &quot;fields&quot;: [
+    {
+      &quot;field&quot;: &quot;logo.fileId&quot;,
+      &quot;code&quot;: &quot;invalid_project_logo&quot;,
+      &quot;message&quot;: &quot;fileId names an upload that has not completed&quot;
+    }
+  ]
+}</pre></td></tr>
+<tr><td>foreign</td><td>a complete image row owned by another tenant_id</td><td class="ok">400</td><td><pre>{
+  &quot;code&quot;: &quot;invalid_request&quot;,
+  &quot;error&quot;: &quot;logo.fileId (invalid_project_logo): fileId does not name a file in this tenant&quot;,
+  &quot;fields&quot;: [
+    {
+      &quot;field&quot;: &quot;logo.fileId&quot;,
+      &quot;code&quot;: &quot;invalid_project_logo&quot;,
+      &quot;message&quot;: &quot;fileId does not name a file in this tenant&quot;
+    }
+  ]
+}</pre></td></tr>
+<tr><td>non-image</td><td>a completed text/plain upload</td><td class="ok">400</td><td><pre>{
+  &quot;code&quot;: &quot;invalid_request&quot;,
+  &quot;error&quot;: &quot;logo.fileId (invalid_project_logo): fileId must name an image file&quot;,
+  &quot;fields&quot;: [
+    {
+      &quot;field&quot;: &quot;logo.fileId&quot;,
+      &quot;code&quot;: &quot;invalid_project_logo&quot;,
+      &quot;message&quot;: &quot;fileId must name an image file&quot;
+    }
+  ]
+}</pre></td></tr></tbody></table></div>
+
+<h2>Screenshots (20/20)</h2>
+<div class="grid"><figure><figcaption>dark · 1280 · project-create</figcaption><img src="screens/dark-1280-project-create.png" alt="dark 1280 project-create"></figure>
+<figure><figcaption>dark · 1280 · projects-list</figcaption><img src="screens/dark-1280-projects-list.png" alt="dark 1280 projects-list"></figure>
+<figure><figcaption>dark · 1280 · sessions-chip</figcaption><img src="screens/dark-1280-sessions-chip.png" alt="dark 1280 sessions-chip"></figure>
+<figure><figcaption>dark · 1280 · bot-avatar-input</figcaption><img src="screens/dark-1280-bot-avatar-input.png" alt="dark 1280 bot-avatar-input"></figure>
+<figure><figcaption>dark · 1280 · bot-avatar-saved</figcaption><img src="screens/dark-1280-bot-avatar-saved.png" alt="dark 1280 bot-avatar-saved"></figure>
+<figure><figcaption>dark · 390 · project-create</figcaption><img src="screens/dark-390-project-create.png" alt="dark 390 project-create"></figure>
+<figure><figcaption>dark · 390 · projects-list</figcaption><img src="screens/dark-390-projects-list.png" alt="dark 390 projects-list"></figure>
+<figure><figcaption>dark · 390 · sessions-chip</figcaption><img src="screens/dark-390-sessions-chip.png" alt="dark 390 sessions-chip"></figure>
+<figure><figcaption>dark · 390 · bot-avatar-input</figcaption><img src="screens/dark-390-bot-avatar-input.png" alt="dark 390 bot-avatar-input"></figure>
+<figure><figcaption>dark · 390 · bot-avatar-saved</figcaption><img src="screens/dark-390-bot-avatar-saved.png" alt="dark 390 bot-avatar-saved"></figure>
+<figure><figcaption>light · 1280 · project-create</figcaption><img src="screens/light-1280-project-create.png" alt="light 1280 project-create"></figure>
+<figure><figcaption>light · 1280 · projects-list</figcaption><img src="screens/light-1280-projects-list.png" alt="light 1280 projects-list"></figure>
+<figure><figcaption>light · 1280 · sessions-chip</figcaption><img src="screens/light-1280-sessions-chip.png" alt="light 1280 sessions-chip"></figure>
+<figure><figcaption>light · 1280 · bot-avatar-input</figcaption><img src="screens/light-1280-bot-avatar-input.png" alt="light 1280 bot-avatar-input"></figure>
+<figure><figcaption>light · 1280 · bot-avatar-saved</figcaption><img src="screens/light-1280-bot-avatar-saved.png" alt="light 1280 bot-avatar-saved"></figure>
+<figure><figcaption>light · 390 · project-create</figcaption><img src="screens/light-390-project-create.png" alt="light 390 project-create"></figure>
+<figure><figcaption>light · 390 · projects-list</figcaption><img src="screens/light-390-projects-list.png" alt="light 390 projects-list"></figure>
+<figure><figcaption>light · 390 · sessions-chip</figcaption><img src="screens/light-390-sessions-chip.png" alt="light 390 sessions-chip"></figure>
+<figure><figcaption>light · 390 · bot-avatar-input</figcaption><img src="screens/light-390-bot-avatar-input.png" alt="light 390 bot-avatar-input"></figure>
+<figure><figcaption>light · 390 · bot-avatar-saved</figcaption><img src="screens/light-390-bot-avatar-saved.png" alt="light 390 bot-avatar-saved"></figure></div>
+
+<h2>Failures</h2>
+<div class="card"><pre>(none)</pre></div>
+</body>
+</html>

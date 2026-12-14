@@ -1,0 +1,310 @@
+{
+  "change": "keel-icon-image-storage",
+  "issue": 320,
+  "head": "419413a7d99214332fad77c25782469b094a66c7",
+  "generatedAt": "2026-12-14T13:24:48.860Z",
+  "base": "http://127.0.0.1:13757",
+  "tenant": "a16b5020-cbf8-40f7-ab93-989561bfab09",
+  "projectId": "a8ead51b-1116-498d-a868-f5be2dbe65d6",
+  "botId": "bot_cc48f55c2661431e82676d996b2985c8",
+  "sessionId": "fb30a4ab-2679-4f8f-b17c-d78b70e0be44",
+  "checks": {
+    "projectLogoIsImageRef": true,
+    "projectLogoMimePng": true,
+    "projectReadNoRecipe": true,
+    "dbProjectNoRecipe": true,
+    "dbProjectOnlyFileId": true,
+    "botAvatarIsImage": true,
+    "dbBotNoText": true,
+    "dbBotImage": true,
+    "negativesAll400": true,
+    "noPageFailures": true,
+    "uncovered": 0,
+    "uncoveredIds": []
+  },
+  "pass": true,
+  "failures": [],
+  "api": {
+    "projects": {
+      "projects": [
+        {
+          "projectId": "a8ead51b-1116-498d-a868-f5be2dbe65d6",
+          "name": "发版验收",
+          "description": "图标渲染成图片存储的验收项目。",
+          "logo": {
+            "fileId": "baa6c6c2-a9aa-4fe4-8a42-0f87726e256a"
+          },
+          "archivedAt": null,
+          "createdAt": "2026-12-14T13:09:27.857Z",
+          "updatedAt": "2026-12-14T13:09:27.857Z"
+        }
+      ]
+    },
+    "project": {
+      "projectId": "a8ead51b-1116-498d-a868-f5be2dbe65d6",
+      "name": "发版验收",
+      "description": "图标渲染成图片存储的验收项目。",
+      "logo": {
+        "fileId": "baa6c6c2-a9aa-4fe4-8a42-0f87726e256a"
+      },
+      "archivedAt": null,
+      "createdAt": "2026-12-14T13:09:27.857Z",
+      "updatedAt": "2026-12-14T13:09:27.857Z"
+    },
+    "projectLogoMeta": {
+      "chunks": 1,
+      "complete": true,
+      "fileId": "baa6c6c2-a9aa-4fe4-8a42-0f87726e256a",
+      "mime": "image/png",
+      "sha256": "796039cdf3b7ee76b57952e01a43810e81bb8ef256873fb4f3729108c3fd87ab",
+      "size": 19920,
+      "storage": 1,
+      "thumbStatus": "ready",
+      "thumbnailUrl": "/v1/files/baa6c6c2-a9aa-4fe4-8a42-0f87726e256a/thumbnail",
+      "wireLength": 26560
+    },
+    "bot": {
+      "botId": "bot_cc48f55c2661431e82676d996b2985c8",
+      "name": "图标助手",
+      "profileId": "82bea6f8-f0e5-4f0b-a784-222bd32e0f84",
+      "accountId": "fb57818e-4fed-40eb-94cb-f3eb7b208881",
+      "modelKind": "text",
+      "defaultModel": {
+        "providerId": "fake",
+        "modelId": "fake"
+      },
+      "avatar": {
+        "kind": "image",
+        "fileId": "393a3f1f-adde-4ad8-8536-9d68c7c5f8fc"
+      },
+      "harness": {
+        "context": {}
+      },
+      "archived": false,
+      "createdAt": "2026-12-14T13:01:00.714376Z",
+      "updatedAt": "2026-12-14T13:24:47.78177Z",
+      "sharedCount": 0
+    }
+  },
+  "negatives": [
+    {
+      "case": "recipe",
+      "why": "the retired composition recipe",
+      "status": 400,
+      "body": {
+        "code": "invalid_request",
+        "error": "logo (invalid_project_logo): project logo: store: invalid input: logo must be {\"fileId\":\"<uuid>\"}; the retired text/pattern/gradient recipe is not accepted",
+        "fields": [
+          {
+            "field": "logo",
+            "code": "invalid_project_logo",
+            "message": "project logo: store: invalid input: logo must be {\"fileId\":\"<uuid>\"}; the retired text/pattern/gradient recipe is not accepted"
+          }
+        ]
+      }
+    },
+    {
+      "case": "unknown",
+      "why": "a fileId with no upload row",
+      "status": 400,
+      "body": {
+        "code": "invalid_request",
+        "error": "logo.fileId (invalid_project_logo): fileId does not name a file in this tenant",
+        "fields": [
+          {
+            "field": "logo.fileId",
+            "code": "invalid_project_logo",
+            "message": "fileId does not name a file in this tenant"
+          }
+        ]
+      }
+    },
+    {
+      "case": "incomplete",
+      "why": "a metadata-only (incomplete) upload",
+      "status": 400,
+      "body": {
+        "code": "invalid_request",
+        "error": "logo.fileId (invalid_project_logo): fileId names an upload that has not completed",
+        "fields": [
+          {
+            "field": "logo.fileId",
+            "code": "invalid_project_logo",
+            "message": "fileId names an upload that has not completed"
+          }
+        ]
+      }
+    },
+    {
+      "case": "foreign",
+      "why": "a complete image row owned by another tenant_id",
+      "status": 400,
+      "body": {
+        "code": "invalid_request",
+        "error": "logo.fileId (invalid_project_logo): fileId does not name a file in this tenant",
+        "fields": [
+          {
+            "field": "logo.fileId",
+            "code": "invalid_project_logo",
+            "message": "fileId does not name a file in this tenant"
+          }
+        ]
+      }
+    },
+    {
+      "case": "non-image",
+      "why": "a completed text/plain upload",
+      "status": 400,
+      "body": {
+        "code": "invalid_request",
+        "error": "logo.fileId (invalid_project_logo): fileId must name an image file",
+        "fields": [
+          {
+            "field": "logo.fileId",
+            "code": "invalid_project_logo",
+            "message": "fileId must name an image file"
+          }
+        ]
+      }
+    }
+  ],
+  "db": {
+    "project": {
+      "projectId": "a8ead51b-1116-498d-a868-f5be2dbe65d6",
+      "name": "发版验收",
+      "logo": {
+        "fileId": "baa6c6c2-a9aa-4fe4-8a42-0f87726e256a"
+      }
+    },
+    "bot": {
+      "botId": "bot_cc48f55c2661431e82676d996b2985c8",
+      "name": "图标助手",
+      "avatar": {
+        "kind": "image",
+        "fileId": "393a3f1f-adde-4ad8-8536-9d68c7c5f8fc"
+      }
+    }
+  },
+  "screenshots": [
+    {
+      "theme": "dark",
+      "width": "1280",
+      "surface": "project-create",
+      "file": "screens/dark-1280-project-create.png"
+    },
+    {
+      "theme": "dark",
+      "width": "1280",
+      "surface": "projects-list",
+      "file": "screens/dark-1280-projects-list.png"
+    },
+    {
+      "theme": "dark",
+      "width": "1280",
+      "surface": "sessions-chip",
+      "file": "screens/dark-1280-sessions-chip.png"
+    },
+    {
+      "theme": "dark",
+      "width": "1280",
+      "surface": "bot-avatar-input",
+      "file": "screens/dark-1280-bot-avatar-input.png"
+    },
+    {
+      "theme": "dark",
+      "width": "1280",
+      "surface": "bot-avatar-saved",
+      "file": "screens/dark-1280-bot-avatar-saved.png"
+    },
+    {
+      "theme": "dark",
+      "width": "390",
+      "surface": "project-create",
+      "file": "screens/dark-390-project-create.png"
+    },
+    {
+      "theme": "dark",
+      "width": "390",
+      "surface": "projects-list",
+      "file": "screens/dark-390-projects-list.png"
+    },
+    {
+      "theme": "dark",
+      "width": "390",
+      "surface": "sessions-chip",
+      "file": "screens/dark-390-sessions-chip.png"
+    },
+    {
+      "theme": "dark",
+      "width": "390",
+      "surface": "bot-avatar-input",
+      "file": "screens/dark-390-bot-avatar-input.png"
+    },
+    {
+      "theme": "dark",
+      "width": "390",
+      "surface": "bot-avatar-saved",
+      "file": "screens/dark-390-bot-avatar-saved.png"
+    },
+    {
+      "theme": "light",
+      "width": "1280",
+      "surface": "project-create",
+      "file": "screens/light-1280-project-create.png"
+    },
+    {
+      "theme": "light",
+      "width": "1280",
+      "surface": "projects-list",
+      "file": "screens/light-1280-projects-list.png"
+    },
+    {
+      "theme": "light",
+      "width": "1280",
+      "surface": "sessions-chip",
+      "file": "screens/light-1280-sessions-chip.png"
+    },
+    {
+      "theme": "light",
+      "width": "1280",
+      "surface": "bot-avatar-input",
+      "file": "screens/light-1280-bot-avatar-input.png"
+    },
+    {
+      "theme": "light",
+      "width": "1280",
+      "surface": "bot-avatar-saved",
+      "file": "screens/light-1280-bot-avatar-saved.png"
+    },
+    {
+      "theme": "light",
+      "width": "390",
+      "surface": "project-create",
+      "file": "screens/light-390-project-create.png"
+    },
+    {
+      "theme": "light",
+      "width": "390",
+      "surface": "projects-list",
+      "file": "screens/light-390-projects-list.png"
+    },
+    {
+      "theme": "light",
+      "width": "390",
+      "surface": "sessions-chip",
+      "file": "screens/light-390-sessions-chip.png"
+    },
+    {
+      "theme": "light",
+      "width": "390",
+      "surface": "bot-avatar-input",
+      "file": "screens/light-390-bot-avatar-input.png"
+    },
+    {
+      "theme": "light",
+      "width": "390",
+      "surface": "bot-avatar-saved",
+      "file": "screens/light-390-bot-avatar-saved.png"
+    }
+  ]
+}
