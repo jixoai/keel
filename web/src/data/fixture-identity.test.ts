@@ -4,7 +4,8 @@
 // ancestors are the parents that live elsewhere, the stream is the asked
 // session's own ledger only, and the event page is the newest N.
 import { expect, test } from "nsh/test";
-import { FixtureIdentity, fixtureForkSessionId, fixtureRunSessionId } from "./fixture-identity";
+import { FixtureIdentity, fixtureBotId, fixtureForkSessionId, fixtureRunSessionId } from "./fixture-identity";
+import { KeelApiError } from "./http";
 
 test("fixture taskPanel: 成员只认本会话卡的子卡，事件流不抄别的会话", async () => {
   const identity = new FixtureIdentity();
@@ -59,4 +60,54 @@ test("fixture Bot key: keel_bot_ shape and a live account/profile chain", async 
   expect(issued.plaintext.startsWith("keel_bot_")).toBe(true);
   expect(issued.key.prefix.startsWith("keel_bot_")).toBe(true);
   expect(issued.key.accountId).toBe(target!.accountId);
+});
+
+test("fixture work navigation: project creation persists only the selected members and source session", async () => {
+  const identity = new FixtureIdentity();
+  const selectedBotId = fixtureBotId("order");
+  const created = await identity.createProject({
+    name: "发布验收",
+    description: "只关联来源会话，成员来自最终选择。",
+    logo: { text: "验", fontSize: 16, pattern: "dots", shape: "circle" },
+    memberBotIds: [selectedBotId],
+    sessionId: "demo-approval",
+  });
+  const detail = await identity.getProjectDetail(created.projectId);
+  expect(detail.members.map((member) => member.botId)).toEqual([selectedBotId]);
+  expect(detail.sessionIds).toEqual(["demo-approval"]);
+  await identity.removeProjectMember(created.projectId, selectedBotId);
+  const afterRemoval = await identity.getProjectDetail(created.projectId);
+  expect(afterRemoval.members).toEqual([]);
+  expect(afterRemoval.sessionIds).toEqual(["demo-approval"]);
+
+  const row = identity.enrichWorkSession({ sessionId: "demo-approval", updatedAt: "2026-12-14T00:00:00Z" });
+  expect(row.bot?.id).toBe(fixtureBotId("support"));
+  expect(row.projectChips?.some((chip) => chip.projectId === created.projectId)).toBe(true);
+
+  const empty = await identity.createProject({ name: "空成员项目", description: "", logo: {}, memberBotIds: [] });
+  const emptyDetail = await identity.getProjectDetail(empty.projectId);
+  expect(emptyDetail.members).toEqual([]);
+  expect(emptyDetail.sessionIds).toEqual([]);
+});
+
+test("fixture work navigation: account pins reorder, unpin and reject stale versions", async () => {
+  const identity = new FixtureIdentity();
+  const first = await identity.listSessionPins();
+  expect(first.pins.map((pin) => pin.sessionId)).toEqual(["demo-chat"]);
+  await identity.pinSession("demo-approval");
+  const added = await identity.listSessionPins();
+  expect(added.pins.map((pin) => pin.sessionId).sort()).toEqual(["demo-approval", "demo-chat"]);
+
+  let conflict = false;
+  try {
+    await identity.reorderSessionPins(["demo-approval", "demo-chat"], first.sortVersion);
+  } catch (error) {
+    conflict = error instanceof KeelApiError && error.status === 409;
+  }
+  expect(conflict).toBe(true);
+
+  const reordered = await identity.reorderSessionPins(["demo-approval", "demo-chat"], added.sortVersion);
+  expect(reordered.pins.map((pin) => pin.sessionId)).toEqual(["demo-approval", "demo-chat"]);
+  await identity.unpinSession("demo-approval");
+  expect((await identity.listSessionPins()).pins.map((pin) => pin.sessionId)).toEqual(["demo-chat"]);
 });

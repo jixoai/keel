@@ -282,6 +282,67 @@ test("whoami: parsed identity is the can() source", async () => {
   expect(me.permissions["session.read"]).toBe("own");
 });
 
+test("work API: project membership/session association and account pin routes preserve the contract", async () => {
+  const { fetchImpl, calls } = stub({
+    "GET /v1/sessions": () => json(200, { sessions: [{
+      sessionId: "s-1", lastUserMessageAt: "2026-12-12T12:00:00Z", latestSessionCreatedAt: "2026-12-12T11:00:00Z",
+      bot: { id: "bot-1", name: "客服", title: "客服专员" },
+      projectChips: [{ projectId: "p-1", name: "发布", logo: { text: "发" } }],
+    }] }),
+    "GET /v1/projects": () => json(200, { projects: [{ projectId: "p-1", name: "发布", description: "d", logo: { text: "发" }, createdAt: "2026-12-01", updatedAt: "2026-12-02" }] }),
+    "GET /v1/projects/p%2Fnew": () => json(200, {
+      project: { projectId: "p/new", name: "来源项目", description: "d", logo: {}, createdAt: "2026-12-01", updatedAt: "2026-12-02" },
+      members: [{ botId: "bot-selected", bot: { id: "bot-selected", name: "订单", title: "订单专家" } }],
+      sessions: [{ sessionId: "session-source" }],
+    }),
+    "POST /v1/projects": (call) => {
+      expect(JSON.parse(call.body)).toEqual({ name: "来源项目", description: "d", logo: {}, memberBotIds: ["bot-selected"], sessionId: "session-source" });
+      return json(201, { project: { projectId: "p/new", name: "来源项目", description: "d", logo: {}, createdAt: "2026-12-01", updatedAt: "2026-12-02" } });
+    },
+    "POST /v1/projects/p-1/members": (call) => {
+      expect(JSON.parse(call.body)).toEqual({ botId: "bot-selected" });
+      return json(201, { added: true });
+    },
+    "DELETE /v1/projects/p-1/members/bot%2Fselected": () => json(200, { removed: true }),
+    "GET /v1/session-pins": () => json(200, { sortVersion: 7, pins: [{ sessionId: "s-1", pinnedAt: "2026-12-01", sortKey: 1, sortVersion: 7 }] }),
+    "PUT /v1/session-pins/s-1": () => json(200, { pinned: true }),
+    "DELETE /v1/session-pins/s-1": () => json(200, { unpinned: true }),
+    "PUT /v1/session-pins/order": (call) => {
+      expect(JSON.parse(call.body)).toEqual({ sessionIds: ["s-2", "s-1"], sortVersion: 7 });
+      return json(200, { sortVersion: 8, pins: [{ sessionId: "s-2", pinnedAt: "2026-12-02", sortKey: 2, sortVersion: 8 }] });
+    },
+  });
+  const http = new KeelHttp("", fetchImpl);
+  const [session] = await http.listSessions();
+  expect(session?.bot?.id).toBe("bot-1");
+  expect(session?.lastUserMessageAt).toBe("2026-12-12T12:00:00Z");
+  expect(session?.projectChips?.[0]?.projectId).toBe("p-1");
+  expect((await http.listProjects())[0]?.projectId).toBe("p-1");
+  const created = await http.createProject({ name: "来源项目", description: "d", logo: {}, memberBotIds: ["bot-selected"], sessionId: "session-source" });
+  expect(created.projectId).toBe("p/new");
+  const detail = await http.getProjectDetail(created.projectId);
+  expect(detail.members.map((member) => member.botId)).toEqual(["bot-selected"]);
+  expect(detail.sessionIds).toEqual(["session-source"]);
+  await http.addProjectMember("p-1", "bot-selected");
+  await http.removeProjectMember("p-1", "bot/selected");
+  expect((await http.listSessionPins()).sortVersion).toBe(7);
+  await http.pinSession("s-1");
+  await http.unpinSession("s-1");
+  expect((await http.reorderSessionPins(["s-2", "s-1"], 7)).sortVersion).toBe(8);
+  expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
+    "GET /v1/sessions?limit=50",
+    "GET /v1/projects?limit=200",
+    "POST /v1/projects",
+    "GET /v1/projects/p%2Fnew",
+    "POST /v1/projects/p-1/members",
+    "DELETE /v1/projects/p-1/members/bot%2Fselected",
+    "GET /v1/session-pins",
+    "PUT /v1/session-pins/s-1",
+    "DELETE /v1/session-pins/s-1",
+    "PUT /v1/session-pins/order",
+  ]);
+});
+
 test("decisions: the answer POST carries only optionId (unknown fields are a 400)", async () => {
   const { fetchImpl, calls } = stub({
     "POST /v1/sessions/s-1/decisions/d-1": () => json(200, { status: "answered" }),

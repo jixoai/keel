@@ -16,6 +16,7 @@
       "src/data/queue.test.ts",
       "src/data/session-capabilities.test.ts",
       "src/data/shares.test.ts",
+      "src/data/work-navigation.test.ts",
       "src/data/store.auth.test.ts",
       "src/data/store.freeze.test.ts",
       "src/data/store.local-admin.test.ts",

@@ -50,10 +50,29 @@ export interface QueueFacts {
 }
 
 /** A row of `GET /v1/sessions`. */
+export interface SessionBotSummary {
+  id: string;
+  name: string;
+  title: string;
+  accountId?: string;
+  avatar?: import("./identity").BotAvatar;
+}
+
+export interface SessionProjectChip {
+  projectId: string;
+  name: string;
+  logo?: unknown;
+  archived?: boolean;
+}
+
 export interface SessionSummary {
   sessionId: string;
   createdAt?: string;
   updatedAt?: string;
+  lastUserMessageAt?: string;
+  latestSessionCreatedAt?: string;
+  bot?: SessionBotSummary;
+  projectChips?: SessionProjectChip[];
   lastSeq?: number;
   runStatus?: string;
   lastMessageAt?: string;

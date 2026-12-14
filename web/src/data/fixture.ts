@@ -110,6 +110,7 @@ import type {
   WhoAmI,
 } from "./identity";
 import type { CreateAccountResult, IssuedAccountKeyView } from "./identity-api";
+import type { CreateProjectInput, PinSnapshot, ProjectDetail, WorkProject } from "./work-contract";
 import type {
   ProfileView,
   RoleView,
@@ -785,7 +786,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
 
   async listSessions(): Promise<SessionSummary[]> {
     return [...this.sessions.values()]
-      .map((peer) => ({ ...peer.meta }))
+      .map((peer) => this.identity.enrichWorkSession({ ...peer.meta }))
       .sort((a, b) => (b.lastMessageAt ?? "").localeCompare(a.lastMessageAt ?? ""));
   }
 
@@ -2342,6 +2343,42 @@ export class FixtureClient implements SettingsApi, BoardApi {
 
   whoami(): Promise<WhoAmI> {
     return this.identity.whoami();
+  }
+
+  listProjects(): Promise<WorkProject[]> {
+    return this.identity.listProjects();
+  }
+
+  getProjectDetail(projectId: string): Promise<ProjectDetail> {
+    return this.identity.getProjectDetail(projectId);
+  }
+
+  createProject(input: CreateProjectInput): Promise<WorkProject> {
+    return this.identity.createProject(input);
+  }
+
+  addProjectMember(projectId: string, botId: string): Promise<void> {
+    return this.identity.addProjectMember(projectId, botId);
+  }
+
+  removeProjectMember(projectId: string, botId: string): Promise<void> {
+    return this.identity.removeProjectMember(projectId, botId);
+  }
+
+  listSessionPins(): Promise<PinSnapshot> {
+    return this.identity.listSessionPins();
+  }
+
+  pinSession(sessionId: string): Promise<void> {
+    return this.identity.pinSession(sessionId);
+  }
+
+  unpinSession(sessionId: string): Promise<void> {
+    return this.identity.unpinSession(sessionId);
+  }
+
+  reorderSessionPins(sessionIds: string[], sortVersion: number): Promise<PinSnapshot> {
+    return this.identity.reorderSessionPins(sessionIds, sortVersion);
   }
 
   listAccounts(limit = 100): Promise<IdentityPage<AccountView>> {

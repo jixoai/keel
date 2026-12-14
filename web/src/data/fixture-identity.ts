@@ -13,7 +13,17 @@ import { CAPABILITIES } from "./permission-catalog";
 import { FIXTURE_OAR_SESSION_ID, FIXTURE_OAR_TASK_ID } from "./fixture-oar";
 import type { IdentityApi } from "./identity-api";
 import type {
+  CreateProjectInput,
+  PinSnapshot,
+  ProjectDetail,
+  ProjectLogoConfig,
+  SessionPin,
+  WorkBot,
+  WorkProject,
+} from "./work-contract";
+import type {
   FilePreviewView,
+  SessionSummary,
   TaskPanelAttachmentView,
   TaskPanelCardView,
   TaskPanelEventView,
@@ -67,6 +77,20 @@ const id = (seed: string): string => {
   return `${hex}-1111-4111-8111-${hex}${hex.slice(0, 4)}`;
 };
 
+const FIXTURE_WORK_PROJECT_ID = id("project-release");
+const FIXTURE_SESSION_BOT_IDS: Readonly<Record<string, string>> = {
+  "demo-chat": id("bot-support"),
+  "demo-tools": id("bot-order"),
+  "demo-mcp-app": id("bot-support"),
+  "demo-approval": id("bot-support"),
+  "demo-guide": id("bot-support"),
+  "demo-compact": id("bot-support"),
+  "demo-failure": id("bot-order"),
+  "demo-parked": id("bot-support"),
+  "demo-empty": id("bot-support"),
+  "demo-shared": id("bot-support"),
+};
+
 const nowIso = (): string => new Date().toISOString();
 
 const daysAgoIso = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString();
@@ -104,6 +128,12 @@ interface FixtureGroup {
   summary: PermissionGroupSummary;
   members: Array<{ accountId: string; addedBy?: string; createdAt?: string }>;
   grants: Array<{ key: string; scope: PermissionScope }>;
+}
+
+interface FixtureWorkProjectState {
+  project: WorkProject;
+  memberBotIds: string[];
+  sessionIds: string[];
 }
 
 const grant = (key: string, scope: PermissionScope) => ({ key, scope });
@@ -414,6 +444,9 @@ export const fixtureForkSessionId: string = REFUND_SESSION;
 
 const CURRENT_PERMISSIONS: Record<string, PermissionScope> = {
   "session.read": "team",
+  "session.pin": "own",
+  "project.read": "tenant",
+  "project.manage": "tenant",
   "session.write": "team",
   "session.delete": "team",
   "session.share": "team",
@@ -638,6 +671,25 @@ export class FixtureIdentity implements IdentityApi {
       archived: true,
       days: 30,
     }),
+  ];
+
+  private readonly projectRows = new Map<string, FixtureWorkProjectState>([
+    [FIXTURE_WORK_PROJECT_ID, {
+      project: {
+        projectId: FIXTURE_WORK_PROJECT_ID,
+        name: "发布准备",
+        description: "发布版本的验收、审批与资料整理。",
+        logo: { text: "发", pattern: "dots", shape: "rounded", gradientStart: "#d8e9ff", gradientEnd: "#d9f4e7", gradientAngle: 135 },
+        createdAt: daysAgoIso(6),
+        updatedAt: daysAgoIso(1),
+      },
+      memberBotIds: [id("bot-support"), id("bot-order")],
+      sessionIds: ["demo-chat", "demo-tools", "demo-approval", "demo-parked"],
+    }],
+  ]);
+  private pinSortVersion = 3;
+  private pinRows: SessionPin[] = [
+    { sessionId: "demo-chat", pinnedAt: daysAgoIso(1), sortKey: 1, sortVersion: 3 },
   ];
 
   private readonly botKeys: BotKeyView[] = [
@@ -934,6 +986,141 @@ export class FixtureIdentity implements IdentityApi {
       isSuperAdmin: false,
       permissions: { ...CURRENT_PERMISSIONS },
     };
+  }
+
+  // ---- work navigation (#228 Phase 3a) -------------------------------------
+
+  private workBot(botId: string): WorkBot | undefined {
+    const bot = this.bots.find((row) => row.botId === botId);
+    if (!bot) return undefined;
+    const profile = this.profiles.find((row) => row.profileId === bot.profileId);
+    const role = profile ? this.roles.find((row) => row.roleId === profile.roleId) : undefined;
+    return {
+      id: bot.botId,
+      name: bot.name,
+      title: role?.name ?? "",
+      accountId: bot.accountId,
+      avatar: bot.avatar ? { ...bot.avatar } : undefined,
+    };
+  }
+
+  private pinSnapshot(): PinSnapshot {
+    return {
+      sortVersion: this.pinSortVersion,
+      pins: [...this.pinRows]
+        .sort((a, b) => b.sortKey - a.sortKey || b.pinnedAt.localeCompare(a.pinnedAt))
+        .map((pin) => ({ ...pin, sortVersion: this.pinSortVersion })),
+    };
+  }
+
+  /** The fixture session transport calls this to project the same Bot and
+   * project-chip fields that the live sessions endpoint returns. */
+  enrichWorkSession(row: SessionSummary): SessionSummary {
+    const botId = FIXTURE_SESSION_BOT_IDS[row.sessionId];
+    const bot = botId ? this.workBot(botId) : undefined;
+    const projectChips = [...this.projectRows.values()]
+      .filter(({ sessionIds }) => sessionIds.includes(row.sessionId))
+      .map(({ project }) => ({
+        projectId: project.projectId,
+        name: project.name,
+        logo: { ...project.logo },
+        archived: project.archived,
+      }));
+    return { ...row, ...(bot ? { bot } : {}), projectChips };
+  }
+
+  async listProjects(): Promise<WorkProject[]> {
+    return [...this.projectRows.values()]
+      .map(({ project }) => ({ ...project, logo: { ...project.logo } }))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async getProjectDetail(projectId: string): Promise<ProjectDetail> {
+    const row = this.projectRows.get(projectId);
+    if (!row) throw new KeelApiError(404, "没有找到这个项目。", [], undefined, "not_found");
+    return {
+      project: { ...row.project, logo: { ...row.project.logo } },
+      members: row.memberBotIds.flatMap((botId) => {
+        const bot = this.workBot(botId);
+        return bot ? [{ botId, bot }] : [];
+      }),
+      sessionIds: [...row.sessionIds],
+    };
+  }
+
+  async createProject(input: CreateProjectInput): Promise<WorkProject> {
+    const name = input.name.trim();
+    if (!name) throw new KeelApiError(400, "请填写项目名称。", [], undefined, "invalid_project_name");
+    const memberBotIds = [...new Set(input.memberBotIds)];
+    if (memberBotIds.some((botId) => !this.bots.some((bot) => bot.botId === botId))) {
+      throw new KeelApiError(404, "所选 Bot 不存在或不可见。", [], undefined, "bot_not_found");
+    }
+    const now = nowIso();
+    const project: WorkProject = {
+      projectId: id(`project-created-${this.projectRows.size}-${name}`),
+      name,
+      description: input.description.trim(),
+      logo: { ...input.logo },
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.projectRows.set(project.projectId, {
+      project,
+      memberBotIds,
+      sessionIds: input.sessionId ? [input.sessionId] : [],
+    });
+    return { ...project, logo: { ...project.logo } };
+  }
+
+  async addProjectMember(projectId: string, botId: string): Promise<void> {
+    const project = this.projectRows.get(projectId);
+    if (!project) throw new KeelApiError(404, "没有找到这个项目。", [], undefined, "not_found");
+    if (!this.bots.some((bot) => bot.botId === botId)) throw new KeelApiError(404, "没有找到这个 Bot。", [], undefined, "bot_not_found");
+    if (!project.memberBotIds.includes(botId)) project.memberBotIds.push(botId);
+  }
+
+  async removeProjectMember(projectId: string, botId: string): Promise<void> {
+    const project = this.projectRows.get(projectId);
+    if (!project) throw new KeelApiError(404, "没有找到这个项目。", [], undefined, "not_found");
+    project.memberBotIds = project.memberBotIds.filter((memberId) => memberId !== botId);
+  }
+
+  async listSessionPins(): Promise<PinSnapshot> {
+    return this.pinSnapshot();
+  }
+
+  async pinSession(sessionId: string): Promise<void> {
+    if (this.pinRows.some((pin) => pin.sessionId === sessionId)) return;
+    this.pinSortVersion += 1;
+    const sortKey = Math.max(0, ...this.pinRows.map((pin) => pin.sortKey)) + 1;
+    this.pinRows = [...this.pinRows, { sessionId, pinnedAt: nowIso(), sortKey, sortVersion: this.pinSortVersion }];
+  }
+
+  async unpinSession(sessionId: string): Promise<void> {
+    const remaining = this.pinRows.filter((pin) => pin.sessionId !== sessionId);
+    if (remaining.length === this.pinRows.length) return;
+    this.pinSortVersion += 1;
+    this.pinRows = remaining
+      .sort((a, b) => b.sortKey - a.sortKey || b.pinnedAt.localeCompare(a.pinnedAt))
+      .map((pin, index) => ({ ...pin, sortKey: remaining.length - index, sortVersion: this.pinSortVersion }));
+  }
+
+  async reorderSessionPins(sessionIds: string[], sortVersion: number): Promise<PinSnapshot> {
+    if (sortVersion !== this.pinSortVersion) {
+      throw new KeelApiError(409, "置顶顺序已更新，请刷新后重试。", [], undefined, "sort_version_conflict");
+    }
+    const currentIds = new Set(this.pinRows.map((pin) => pin.sessionId));
+    const orderedIds = new Set(sessionIds);
+    if (orderedIds.size !== sessionIds.length || orderedIds.size !== currentIds.size || [...orderedIds].some((id) => !currentIds.has(id))) {
+      throw new KeelApiError(400, "排序列表必须与当前置顶会话一致。", [], undefined, "invalid_pin_order");
+    }
+    this.pinSortVersion += 1;
+    this.pinRows = sessionIds.map((sessionId, index) => ({
+      ...this.pinRows.find((pin) => pin.sessionId === sessionId)!,
+      sortKey: sessionIds.length - index,
+      sortVersion: this.pinSortVersion,
+    }));
+    return this.pinSnapshot();
   }
 
   // ---- accounts ------------------------------------------------------------

@@ -31,3 +31,14 @@
       PG/SQLite 双实现、迁移与并发测试，混进来会推迟 S.4 与 v2 的依赖。
 - [ ] A7 真实 PG/RLS 未验证：本机无 `KEEL_TEST_DSN`，`projects_pg_test.go` 全部 skip。
       必须由 CI 的 PostgreSQL job 补证，在此之前不计为通过。
+
+## Phase 3a — WorkNavigation Web slice（2026-12-14；partial delivery）
+
+- [x] 三视图共用 Session 投影；Bots/Projects 排除共享会话、Sessions 纳入共享会话；视图偏好本机持久化。
+- [x] Project 层级、Session Project chips 跳转、显式 Bot 成员创建；来源 Session 只预选其 Bot，提交集合由最终勾选确定。
+- [x] 成员变化后重读 Project detail；不从成员变更推演 Session 关联。Pin 使用账号级 API，409 时刷新服务端顺序。
+- [x] WorkApi HTTP 路由/投影、Fixture API、既有 sessions SSE 刷新与相关状态测试；近期记录：WorkNavigation 5/5、FixtureIdentity 6/6、HTTP Identity 12/12、IdentityStream 23/23。
+- [x] 重基后的 Web package 构建成功；fixture E2E HTML 10 步 PASS（不替代真实后端证明）；视觉覆盖报告 16 个改动文件、UNCOVERED=0，5 张 PNG 已解码并通过像素健全门。
+- [x] TUI test-seam 验收：历史 wall-clock 5 轮顺序复测中 3 绿、2 红（同一压缩会话行 “has no native view”）；等待 test id 与改动画触发条件均不能消除复现。测试改用 NSH 官方手动时钟后，隔离旅程 8/8 通过；5 轮全套逐一核对日志与 JUnit，均为 21/21，failure/error/skipped 均为 0，作为 test-seam 修正验收证据，不宣称生产 native-view 根因已修复。无固定 sleep、重试或放宽断言。逐轮 transcript/JUnit 在忽略报告目录 `tui-flake-matrix/`、`tui-manual-clock/`、`tui-manual-clock-full/`。
+- [ ] 独立 A/B/C 复核与 P0/P1 销账；实现方不自评替代复核。
+- [ ] Device/Sandbox、Board 关联与其它后续切片未在本 Phase 3a UI slice 中实现；不得据此勾选或归档整体 change。
