@@ -11,12 +11,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/jixoai/keel/internal/access"
+	"github.com/jixoai/keel/internal/accesswire"
+	"github.com/jixoai/keel/internal/auth"
 	"github.com/jixoai/keel/internal/store"
 )
 
@@ -898,8 +901,12 @@ func TestWorkIAProjectLinkRequiresReadableSession(t *testing.T) {
 	}
 
 	// Unlink is the same write: the existing association must survive.
-	if code := doJSON(t, server.Client(), http.MethodDelete, server.URL+"/v1/projects/"+unlinkTarget.ProjectID.String()+"/sessions/"+hidden.String(), tenant, nil, nil); code != http.StatusForbidden {
+	var unlinkDenied map[string]any
+	if code := doJSON(t, server.Client(), http.MethodDelete, server.URL+"/v1/projects/"+unlinkTarget.ProjectID.String()+"/sessions/"+hidden.String(), tenant, nil, &unlinkDenied); code != http.StatusForbidden {
 		t.Fatalf("unlink unreadable session = %d, want 403", code)
+	}
+	if unlinkDenied["code"] != "forbidden" || unlinkDenied["requiredKey"] != access.KeySessionRead {
+		t.Fatalf("unlink refusal = %+v", unlinkDenied)
 	}
 	kept, err := st.ListProjectSessions(ctx, tenant, unlinkTarget.ProjectID, 500)
 	if err != nil {
@@ -914,9 +921,13 @@ func TestWorkIAProjectLinkRequiresReadableSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var createDenied map[string]any
 	if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/projects", tenant,
-		map[string]any{"name": "from-hidden", "sessionId": hidden.String()}, nil); code != http.StatusForbidden {
+		map[string]any{"name": "from-hidden", "sessionId": hidden.String()}, &createDenied); code != http.StatusForbidden {
 		t.Fatalf("create from unreadable session = %d, want 403", code)
+	}
+	if createDenied["code"] != "forbidden" || createDenied["requiredKey"] != access.KeySessionRead {
+		t.Fatalf("create refusal = %+v", createDenied)
 	}
 	after, err := st.ListProjects(ctx, tenant, true, 500)
 	if err != nil {
@@ -926,8 +937,23 @@ func TestWorkIAProjectLinkRequiresReadableSession(t *testing.T) {
 		t.Fatalf("refused create wrote a project: before=%d after=%d", len(before), len(after))
 	}
 
-	// Restoring visibility keeps the old success paths and shapes intact.
+	// Restoring visibility lets the previously refused association succeed, and
+	// the old success paths and response shapes stay intact.
 	delete(fa.deniedSessionIDs, hidden.String())
+	var restoredUnlink struct {
+		ProjectID string `json:"projectId"`
+		SessionID string `json:"sessionId"`
+		Removed   bool   `json:"removed"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodDelete, server.URL+"/v1/projects/"+unlinkTarget.ProjectID.String()+"/sessions/"+hidden.String(), tenant, nil, &restoredUnlink); code != http.StatusOK {
+		t.Fatalf("unlink restored session = %d, want 200", code)
+	}
+	if restoredUnlink.ProjectID != unlinkTarget.ProjectID.String() || restoredUnlink.SessionID != hidden.String() || !restoredUnlink.Removed {
+		t.Fatalf("restored unlink response shape = %+v", restoredUnlink)
+	}
+	if restored, err := st.ListProjectSessions(ctx, tenant, unlinkTarget.ProjectID, 500); err != nil || len(restored) != 0 {
+		t.Fatalf("restored unlink left associations: %+v err=%v", restored, err)
+	}
 	var linked struct {
 		ProjectID string `json:"projectId"`
 		SessionID string `json:"sessionId"`
@@ -969,5 +995,185 @@ func TestWorkIAProjectLinkRequiresReadableSession(t *testing.T) {
 	}
 	if len(createdLinks) != 1 || createdLinks[0].SessionID != readable {
 		t.Fatalf("readable create did not link its source: %+v", createdLinks)
+	}
+}
+
+// TestWorkIAProjectLinkRealAuthorizerMissingMatchesUnreadable runs the same
+// three project-side write paths through accesswire.Bridge and the real access
+// Authorizer over SQLite instead of the fakeAccess seam. A session that exists
+// but has no relation for the caller and a session that does not exist must be
+// indistinguishable (same status and full body) and leave no write behind.
+func TestWorkIAProjectLinkRealAuthorizerMissingMatchesUnreadable(t *testing.T) {
+	api, st, tenant, accountID, botID, _ := newWorkIATestAPIWithAccess(t)
+	ctx := context.Background()
+
+	readable := createWorkIASession(t, st, tenant, accountID, botID, "readable")
+
+	otherAccount, err := st.CreateAccount(ctx, store.AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "other-" + tenant.String()[:8],
+		DisplayName: "Other", Kind: "human",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	role, err := st.CreateRole(ctx, store.RoleRecord{TenantID: tenant, ID: uuid.New(), Name: "hidden-owner"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := st.CreateProfile(ctx, store.ProfileRecord{
+		TenantID: tenant, ID: uuid.New(), AccountID: otherAccount.ID, RoleID: role.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherBot, err := st.CreateBot(ctx, store.BotRecord{
+		TenantID: tenant, ID: "hidden-" + tenant.String()[:8], Name: "Hidden Bot",
+		ProfileID: profile.ID, ModelKind: "text",
+		DefaultModel: json.RawMessage(`{"providerId":"fake","modelId":"fake"}`), Harness: json.RawMessage(`{}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hidden := uuid.New()
+	if err := st.CreateOwnedSession(ctx, store.SessionOwnership{
+		TenantID: tenant, SessionID: hidden, BotID: otherBot.ID,
+		AccountID: otherAccount.ID, CreatedByAccountID: otherAccount.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// The caller manages projects and can read its own session, but holds no
+	// relation to the other account's existing session.
+	for _, key := range []string{access.KeyProjectManage, access.KeySessionRead} {
+		if _, err := st.CreatePermissionGrant(ctx, store.PermissionGrantRecord{
+			TenantID: tenant, ID: uuid.New(), SubjectType: store.PermissionSubjectAccount,
+			SubjectID: accountID, PermissionKey: key, Scope: string(access.ScopeTenant),
+			GrantedBy: accountID,
+		}); err != nil {
+			t.Fatalf("grant %s: %v", key, err)
+		}
+	}
+	bridge, err := accesswire.NewBridge(st, testLogger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	api.cfg.Access = bridge
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Set("X-Tenant-ID", tenant.String())
+		principal := auth.Principal{Kind: auth.PrincipalHuman, TenantID: tenant, AccountID: accountID}
+		api.ServeHTTP(w, r.WithContext(auth.WithPrincipal(r.Context(), principal)))
+	}))
+	defer server.Close()
+
+	linkTarget, err := st.CreateProject(ctx, store.ProjectRecord{
+		TenantID: tenant, ProjectID: uuid.New(), Name: "real-link-target",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	unlinkTarget, err := st.CreateProject(ctx, store.ProjectRecord{
+		TenantID: tenant, ProjectID: uuid.New(), Name: "real-unlink-target",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.LinkProjectSession(ctx, tenant, unlinkTarget.ProjectID, hidden, false); err != nil {
+		t.Fatal(err)
+	}
+
+	do := func(method, path string, payload any) (int, map[string]any) {
+		t.Helper()
+		var body map[string]any
+		status := doJSON(t, server.Client(), method, server.URL+path, tenant, payload, &body)
+		return status, body
+	}
+	missing := uuid.New()
+	linkPath := "/v1/projects/" + linkTarget.ProjectID.String() + "/sessions"
+
+	hiddenStatus, hiddenBody := do(http.MethodPost, linkPath, map[string]any{"sessionId": hidden.String(), "addMember": true})
+	missingStatus, missingBody := do(http.MethodPost, linkPath, map[string]any{"sessionId": missing.String(), "addMember": true})
+	if hiddenStatus != http.StatusForbidden {
+		t.Fatalf("real authorizer link unreadable = %d body=%+v, want 403", hiddenStatus, hiddenBody)
+	}
+	if missingStatus != hiddenStatus || !reflect.DeepEqual(missingBody, hiddenBody) {
+		t.Fatalf("link missing (%d %+v) differs from unreadable (%d %+v)", missingStatus, missingBody, hiddenStatus, hiddenBody)
+	}
+	if hiddenBody["code"] != "forbidden" || hiddenBody["requiredKey"] != access.KeySessionRead {
+		t.Fatalf("real link refusal = %+v", hiddenBody)
+	}
+	links, err := st.ListProjectSessions(ctx, tenant, linkTarget.ProjectID, 500)
+	if err != nil || len(links) != 0 {
+		t.Fatalf("refused link wrote project_sessions: %+v err=%v", links, err)
+	}
+	members, err := st.ListProjectMembers(ctx, tenant, linkTarget.ProjectID, 500)
+	if err != nil || len(members) != 0 {
+		t.Fatalf("refused link wrote project_members: %+v err=%v", members, err)
+	}
+
+	unlinkPath := func(sessionID uuid.UUID) string {
+		return "/v1/projects/" + unlinkTarget.ProjectID.String() + "/sessions/" + sessionID.String()
+	}
+	hiddenUnlinkStatus, hiddenUnlinkBody := do(http.MethodDelete, unlinkPath(hidden), nil)
+	missingUnlinkStatus, missingUnlinkBody := do(http.MethodDelete, unlinkPath(missing), nil)
+	if hiddenUnlinkStatus != http.StatusForbidden {
+		t.Fatalf("real authorizer unlink unreadable = %d body=%+v, want 403", hiddenUnlinkStatus, hiddenUnlinkBody)
+	}
+	if missingUnlinkStatus != hiddenUnlinkStatus || !reflect.DeepEqual(missingUnlinkBody, hiddenUnlinkBody) {
+		t.Fatalf("unlink missing (%d %+v) differs from unreadable (%d %+v)",
+			missingUnlinkStatus, missingUnlinkBody, hiddenUnlinkStatus, hiddenUnlinkBody)
+	}
+	if hiddenUnlinkBody["requiredKey"] != access.KeySessionRead {
+		t.Fatalf("real unlink refusal = %+v", hiddenUnlinkBody)
+	}
+	if kept, err := st.ListProjectSessions(ctx, tenant, unlinkTarget.ProjectID, 500); err != nil || len(kept) != 1 || kept[0].SessionID != hidden {
+		t.Fatalf("refused unlink changed the association: %+v err=%v", kept, err)
+	}
+
+	before, err := st.ListProjects(ctx, tenant, true, 500)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hiddenCreateStatus, hiddenCreateBody := do(http.MethodPost, "/v1/projects", map[string]any{"name": "real-from-hidden", "sessionId": hidden.String()})
+	missingCreateStatus, missingCreateBody := do(http.MethodPost, "/v1/projects", map[string]any{"name": "real-from-missing", "sessionId": missing.String()})
+	if hiddenCreateStatus != http.StatusForbidden {
+		t.Fatalf("real authorizer create from unreadable = %d body=%+v, want 403", hiddenCreateStatus, hiddenCreateBody)
+	}
+	if missingCreateStatus != hiddenCreateStatus || !reflect.DeepEqual(missingCreateBody, hiddenCreateBody) {
+		t.Fatalf("create missing (%d %+v) differs from unreadable (%d %+v)",
+			missingCreateStatus, missingCreateBody, hiddenCreateStatus, hiddenCreateBody)
+	}
+	if hiddenCreateBody["requiredKey"] != access.KeySessionRead {
+		t.Fatalf("real create refusal = %+v", hiddenCreateBody)
+	}
+	after, err := st.ListProjects(ctx, tenant, true, 500)
+	if err != nil || len(after) != len(before) {
+		t.Fatalf("refused create wrote a project: before=%d after=%d err=%v", len(before), len(after), err)
+	}
+
+	// Positive control: the readable session still links, unlinks and creates.
+	linkStatus, linkBody := do(http.MethodPost, linkPath, map[string]any{"sessionId": readable.String()})
+	if linkStatus != http.StatusCreated || linkBody["projectId"] != linkTarget.ProjectID.String() || linkBody["sessionId"] != readable.String() {
+		t.Fatalf("real readable link = %d body=%+v, want 201", linkStatus, linkBody)
+	}
+	if linked, err := st.ListProjectSessions(ctx, tenant, linkTarget.ProjectID, 500); err != nil || len(linked) != 1 || linked[0].SessionID != readable {
+		t.Fatalf("readable link row = %+v err=%v", linked, err)
+	}
+	unlinkStatus, unlinkBody := do(http.MethodDelete, "/v1/projects/"+linkTarget.ProjectID.String()+"/sessions/"+readable.String(), nil)
+	if unlinkStatus != http.StatusOK || unlinkBody["projectId"] != linkTarget.ProjectID.String() ||
+		unlinkBody["sessionId"] != readable.String() || unlinkBody["removed"] != true {
+		t.Fatalf("real readable unlink = %d body=%+v, want 200", unlinkStatus, unlinkBody)
+	}
+	createStatus, createBody := do(http.MethodPost, "/v1/projects", map[string]any{"name": "real-from-readable", "sessionId": readable.String()})
+	if createStatus != http.StatusCreated {
+		t.Fatalf("real readable create = %d body=%+v, want 201", createStatus, createBody)
+	}
+	projectView, _ := createBody["project"].(map[string]any)
+	projectIDRaw, _ := projectView["projectId"].(string)
+	createdProjectID, err := uuid.Parse(projectIDRaw)
+	if err != nil {
+		t.Fatalf("real readable create projectId = %q err=%v", projectIDRaw, err)
+	}
+	if createdLink, err := st.ListProjectSessions(ctx, tenant, createdProjectID, 500); err != nil || len(createdLink) != 1 || createdLink[0].SessionID != readable {
+		t.Fatalf("real readable create link = %+v err=%v", createdLink, err)
 	}
 }
