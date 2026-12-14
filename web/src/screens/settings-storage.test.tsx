@@ -240,6 +240,7 @@ test("TUI: 存储——390 窄屏徽标换行且无横向溢出", async () => {
   expect(joined(app)).toContain("不支持实时");
   expect(app.layout("id:settings-storage")!.width).toBeLessThanOrEqual(390);
   expect(app.layout("id:settings-storage-intro")!.height).toBeLessThan(300);
+  expect(app.layout("id:settings-storage-intro-heading")!.width).toBeGreaterThanOrEqual(120);
 });
 
 test("TUI: 存储——storage.events 不支持时标注不支持实时与兜底读取", async () => {

@@ -939,10 +939,11 @@ export function StorageSection() {
       <Card testID="settings-storage-intro">
         <CardHeader
           title="存储"
+          headingTestID="settings-storage-intro-heading"
           description="引擎 → 挂载 → 绑定：core 固定，board 与 superagent 可以改绑到其他已声明的 mount。这里的改绑只改变下次启动打开哪个命名空间，不搬运任何数据。"
           style={{ flexWrap: narrow() ? "wrap" : "nowrap" }}
           action={
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: narrow() ? "wrap" : "nowrap", minWidth: narrow() ? 0 : undefined }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap", flexBasis: narrow() ? "100%" : undefined, width: narrow() ? "100%" : undefined, alignSelf: narrow() ? "stretch" : undefined, minWidth: 0 }}>
               {/* Describe the stream state and fallback honestly; never imply
                   that periodic reads are live updates. */}
               <Badge
