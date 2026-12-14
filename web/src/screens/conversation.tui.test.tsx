@@ -83,6 +83,10 @@ test("TUI: 只读会话——徽标在视口之上，历史仍可滚动", async 
 test("TUI: 工具工作默认收束，展开后仍能读到结果与失败细节", async () => {
   const app = await openApp();
   await app.waitFor("label:打开会话 并行工具检查");
+  // The project chip's height keeps the row at 64px; a 48px row put the label
+  // activation point inside the row dots button and opened its ContextMenu.
+  expect(app.layout("id:session-row-demo-tools")?.height).toBe(64);
+  expect(app.layout("id:session-row-demo-tools >> id:project-chip-685a2d53-1111-4111-8111-685a2d53685a")?.height).toBe(32);
   await app.press("label:打开会话 并行工具检查");
   await app.waitFor("text:/api 与 worker 正常/");
 

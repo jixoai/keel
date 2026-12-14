@@ -3,7 +3,8 @@
 //
 // Requirements:
 //   · a packaged web build served by a live `keel serve` (SQLite project)
-//   · env: E2E_BASE, E2E_TOKEN, E2E_TENANT, E2E_DB, E2E_BOT_ID, E2E_SESSION_ID
+//   · env: E2E_BASE, E2E_TOKEN, E2E_TENANT, E2E_DB, E2E_BOT_ID, E2E_SESSION_ID,
+//          E2E_PASSWORD, E2E_WEB_DIR, E2E_PACKAGE_COMMAND
 //   · Chrome + playwright-core (PLAYWRIGHT_CORE or a resolvable module)
 //
 // It drives the real product UI at 1280 and 390 in dark and light, saves a
@@ -14,12 +15,16 @@
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO = join(HERE, "../../..");
+const REPO = join(HERE, "../../../..");
+console.log(`evidence repo root: ${REPO}`);
+if (!existsSync(join(REPO, "go.mod")) || !existsSync(join(REPO, "web"))) {
+  throw new Error(`evidence repo root is not the Keel checkout: ${REPO}`);
+}
 const OUT = HERE;
 const SCREENS = join(OUT, "screens");
 mkdirSync(SCREENS, { recursive: true });
@@ -32,17 +37,21 @@ const BOT_ID = process.env.E2E_BOT_ID || "";
 const SESSION_ID = process.env.E2E_SESSION_ID || "";
 const PROJECT_NAME = process.env.E2E_PROJECT_NAME || "发版验收";
 const USERNAME = process.env.E2E_USERNAME || "root";
-const PASSWORD = process.env.E2E_PASSWORD || "IconE2E-pass-2026";
+const PASSWORD = process.env.E2E_PASSWORD || "";
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const PLAYWRIGHT = process.env.PLAYWRIGHT_CORE || "playwright-core";
 const CODE_HEAD = process.env.E2E_CODE_HEAD || "";
 const WEB_DIR = process.env.E2E_WEB_DIR || "";
+const PACKAGE_COMMAND = process.env.E2E_PACKAGE_COMMAND || "";
 
-if (!TOKEN || !TENANT || !DB || !BOT_ID || !SESSION_ID) {
-  throw new Error("E2E_TOKEN / E2E_TENANT / E2E_DB / E2E_BOT_ID / E2E_SESSION_ID are required");
+if (!TOKEN || !TENANT || !DB || !BOT_ID || !SESSION_ID || !PASSWORD) {
+  throw new Error("E2E_TOKEN / E2E_TENANT / E2E_DB / E2E_BOT_ID / E2E_SESSION_ID / E2E_PASSWORD are required");
 }
 if (!WEB_DIR || !existsSync(join(WEB_DIR, "index.html"))) {
   throw new Error("E2E_WEB_DIR is required: the packaged web build served by the evidence process");
+}
+if (!PACKAGE_COMMAND) {
+  throw new Error("E2E_PACKAGE_COMMAND is required: the command that produced E2E_WEB_DIR");
 }
 if (!/^[0-9a-f]{40}$/.test(CODE_HEAD)) {
   throw new Error("E2E_CODE_HEAD is required: the commit under test, written into report.json");
@@ -52,17 +61,21 @@ if (WORKTREE_HEAD !== CODE_HEAD) {
   throw new Error(`evidence must run at the code head: E2E_CODE_HEAD=${CODE_HEAD}, worktree HEAD=${WORKTREE_HEAD}`);
 }
 
-/** The committed source tree, independent of checkout timestamps. `ls-tree`
- * carries every path and blob id, so its SHA-256 pins the exact source. */
-const SOURCE_HASH = crypto
-  .createHash("sha256")
-  .update(execFileSync("git", ["ls-tree", "-r", "HEAD"], { cwd: REPO, encoding: "utf8" }))
-  .digest("hex");
+const sha256 = (value) => crypto.createHash("sha256").update(value).digest("hex");
 
-/** SHA-256 over every packaged file's relative path and bytes, in sorted order:
- * the report records which build the screenshots/API run actually served. */
-const packageHashOf = (root) => {
-  const hash = crypto.createHash("sha256");
+/** The committed source tree, independent of checkout timestamps. Hash the
+ * exact `git ls-tree -r <codeHead>` output from the corrected repo root so an
+ * external `git ls-tree -r <codeHead> | shasum -a 256` reproduces it. */
+const SOURCE_HASH_COMMAND = `git ls-tree -r <codeHead> | shasum -a 256`;
+const SOURCE_HASH = sha256(execFileSync("git", ["ls-tree", "-r", CODE_HEAD], { cwd: REPO, encoding: "utf8" }));
+const SOURCE_TREE = execFileSync("git", ["rev-parse", `${CODE_HEAD}^{tree}`], { cwd: REPO, encoding: "utf8" }).trim();
+
+/** The package is a temporary build (it may be removed after the run). Commit
+ * a manifest of every relative path, size and sha256 plus the index.html hash
+ * and the build command, so a reviewer can recompute each file without the
+ * temporary directory. */
+const packageManifestOf = (root) => {
+  const files = [];
   const walk = (dir, prefix) => {
     for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
@@ -70,17 +83,30 @@ const packageHashOf = (root) => {
       if (entry.isDirectory()) {
         walk(absolute, relative);
       } else {
-        hash.update(relative);
-        hash.update("\0");
-        hash.update(readFileSync(absolute));
-        hash.update("\0");
+        const bytes = readFileSync(absolute);
+        files.push({ path: relative, size: bytes.length, sha256: sha256(bytes) });
       }
     }
   };
   walk(root, "");
-  return hash.digest("hex");
+  files.sort((a, b) => a.path.localeCompare(b.path));
+  return {
+    root: basename(root),
+    fileCount: files.length,
+    indexSha256: sha256(readFileSync(join(root, "index.html"))),
+    files,
+  };
 };
-const PACKAGE_HASH = packageHashOf(WEB_DIR);
+
+const PACKAGE_MANIFEST = {
+  codeHead: CODE_HEAD,
+  generatedAt: new Date().toISOString(),
+  buildCommand: PACKAGE_COMMAND,
+  ...packageManifestOf(WEB_DIR),
+};
+const PACKAGE_MANIFEST_TEXT = `${JSON.stringify(PACKAGE_MANIFEST, null, 2)}\n`;
+writeFileSync(join(OUT, "package-manifest.json"), PACKAGE_MANIFEST_TEXT);
+const PACKAGE_MANIFEST_HASH = sha256(PACKAGE_MANIFEST_TEXT);
 
 const requireFromHere = createRequire(import.meta.url);
 const loadPlaywright = async () => {
@@ -538,8 +564,14 @@ const report = redactTicketParams({
   head: CODE_HEAD,
   worktreeHead: WORKTREE_HEAD,
   sourceHash: SOURCE_HASH,
-  packageHash: PACKAGE_HASH,
-  packageDir: WEB_DIR,
+  sourceHashCommand: SOURCE_HASH_COMMAND,
+  sourceTree: SOURCE_TREE,
+  packageManifest: "package-manifest.json",
+  packageManifestSha256: PACKAGE_MANIFEST_HASH,
+  packageIndexSha256: PACKAGE_MANIFEST.indexSha256,
+  packageFileCount: PACKAGE_MANIFEST.fileCount,
+  packageBuildCommand: PACKAGE_COMMAND,
+  packageRetention: "temporary build; the committed package-manifest.json lists every file path+sha256",
   generatedAt: new Date().toISOString(),
   base: BASE,
   tenant: TENANT,
@@ -605,7 +637,7 @@ code { font-family:ui-monospace, SFMono-Regular, monospace; }
 </head>
 <body>
 <h1>keel-icon-image-storage · 图标渲染成图片存储</h1>
-<div class="meta">issue #320 · code head ${esc(CODE_HEAD)} · source ${esc(SOURCE_HASH.slice(0, 16))} · package ${esc(PACKAGE_HASH.slice(0, 16))} · ${esc(report.generatedAt)} · ${esc(BASE)}</div>
+<div class="meta">issue #320 · code head ${esc(CODE_HEAD)} · source ${esc(SOURCE_HASH.slice(0, 16))} · manifest ${esc(PACKAGE_MANIFEST_HASH.slice(0, 16))} · index ${esc(PACKAGE_MANIFEST.indexSha256.slice(0, 16))} · ${esc(report.generatedAt)} · ${esc(BASE)}</div>
 <p class="verdict ${pass ? "pass" : "fail"}">${pass ? "PASS" : "FAIL"} · UNCOVERED=${uncovered.length}</p>
 
 <h2>Checks</h2>
