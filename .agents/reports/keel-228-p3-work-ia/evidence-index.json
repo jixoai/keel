@@ -4,10 +4,23 @@
   "baseHead": "cb56f577c2991f1f00c451e653cf29dededbfbce",
   "frozenHead": "56e538e88503aa27ff482db4d3f840f8cc79a4b9",
   "rebasedHead": "5770dcadd535127b87babd1507e5f7c0f36e1263",
-  "status": "rebased onto origin/main including #291; all three fixture/TUI/IAB states and requested post-rebase gates complete; independent A/B/C review pending; no new freeze",
+  "status": "afbe1248: current-head web package rebuilt from afbe1248d11ad24ab1fc32894184692d983c5bdb, 20-shot visual matrix captured and validated, coverage/report/evidence updated; PR #293 still open, not merged.",
   "visualAuditRevision": "56e538e88503aa27ff482db4d3f840f8cc79a4b9 against origin/main 8df3cc6948696f67ef83a8d5385bf677d8323b0c",
-  "scope": ["Bots/Projects/Sessions projections", "shared Sessions boundary", "explicit Project membership", "source Session link", "account Session pins and stale-order recovery"],
-  "excluded": ["OpenDesign", "fabricated Sandbox UI/contract", "fabricated Board paths or behavior", "push", "PR", "whole-change archive"],
+  "scope": [
+    "Bots/Projects/Sessions projections",
+    "shared Sessions boundary",
+    "explicit Project membership",
+    "source Session link",
+    "account Session pins and stale-order recovery"
+  ],
+  "excluded": [
+    "OpenDesign",
+    "fabricated Sandbox UI/contract",
+    "fabricated Board paths or behavior",
+    "push",
+    "PR",
+    "whole-change archive"
+  ],
   "artifacts": {
     "browserSteps": "e2e/steps.json",
     "browserReport": "e2e/report.html",
@@ -17,7 +30,11 @@
     "pixelSanityTests": "visual-audit/pixel-sanity-test.mjs",
     "axisCCurrentManualClockMatrix": "tui-manual-clock-axis-c/results.txt",
     "post291ManualClockMatrix": "tui-manual-clock-post-291/results.txt",
-    "post291LegacySuites": ["legacy-commands-post-291.log", "legacy-open-intelligent-post-291.log", "legacy-share-post-291.log"],
+    "post291LegacySuites": [
+      "legacy-commands-post-291.log",
+      "legacy-open-intelligent-post-291.log",
+      "legacy-share-post-291.log"
+    ],
     "post291GatesLog": "post-291-validation.log",
     "affectedScreenSuites": "../tui-screen-gates-axis-c.log",
     "wallClockFullMatrix": "tui-flake-matrix/results.txt",
@@ -39,14 +56,15 @@
       "visual-audit/axis-c/projects-390-dark.png"
     ],
     "rowActions": "Session right-side menu button visible and opened; Projects right-side menu button visible; Bot right-side menu buttons are visible in the Bots screenshot. Project row and Session chip both render the composite logo.",
-      "stateCoverage": {
+    "stateCoverage": {
       "success": "captured for Bots, Projects, Sessions",
       "empty": "existing screenshots and prior visual audit",
       "loading": "captured on the real WorkNavigation fixture loading skeleton: visual-audit/axis-c/states/loading-1280-dark.png (1280x900) and loading-390-light.png (390x844); fixture projection delay, not global reconnect",
       "error": "TUI assertion covers one-shot projection failure and successful Retry recovery; real IAB fixture screenshot shows designed project-load error and Retry at 390x844 light: visual-audit/axis-c/states/error-390-light.png; global reconnect is not used as evidence",
       "permissionDenied": "Fixture principal lacks project.read; TUI explanation assertion and real IAB screenshot at 390x844 light: visual-audit/axis-c/states/permission-denied-390-light.png"
     },
-    "status": "all three WorkNavigation states have fixture/TUI/IAB evidence; loading is 1280x900 dark + 390x844 light; requested post-rebase gates pass; independent A/B/C review pending"
+    "status": "HISTORICAL (56e538e/58358713 era) — all three WorkNavigation states have fixture/TUI/IAB evidence; loading is 1280x900 dark + 390x844 light; requested post-rebase gates pass; independent A/B/C review pending",
+    "historical": true
   },
   "observations": {
     "browser": "10/10 fixture steps PASS; no production data writes; not a live backend proof",
@@ -66,5 +84,247 @@
     "post291DiffCheck": "git diff --check PASS",
     "processCleanup": "Python PID 74079 terminated; ps and lsof TCP13680 show no process/listener; port registry row released"
   },
-  "review": { "A": "pending", "B": "pending", "C": "pending" }
+  "review": {
+    "A": "pending",
+    "B": "pending",
+    "C": "pending"
+  },
+  "frozenHeadStatus": "historical (superseded by currentHead afbe1248d11ad24ab1fc32894184692d983c5bdb)",
+  "visualAuditRevisionStatus": "historical (56e538e vs origin/main 8df3cc69)",
+  "postRebaseWebPackageStatus": "historical package (rebased/frozen revision, not current head)",
+  "evidenceLifecycle": {
+    "currentHead": "afbe1248d11ad24ab1fc32894184692d983c5bdb",
+    "base": "origin/main 49632345922efc0bf05ae063cccdf49b5c33871b",
+    "historicalHeads": [
+      "56e538e88503aa27ff482db4d3f840f8cc79a4b9",
+      "58358713849bc5434ccdb3b26acd8b25f5f5c23e"
+    ],
+    "note": "Old visual-audit and axis-C blocks are kept for history; only currentHeadVisualEvidence is bound to the current head."
+  },
+  "currentHead": "afbe1248d11ad24ab1fc32894184692d983c5bdb",
+  "currentHeadVisualEvidence": {
+    "head": "afbe1248d11ad24ab1fc32894184692d983c5bdb",
+    "branch": "task/keel-228-p3-work-ia",
+    "base": "origin/main 49632345922efc0bf05ae063cccdf49b5c33871b",
+    "diffMode": "three-dot (git diff origin/main...HEAD); the branch merge-base is 8df3cc69, so a two-dot diff would list unrelated #295 media changes",
+    "build": {
+      "command": "scripts/package-web.sh /Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-228-p3/.artifacts/keel-228-axis-c-afbe1248-web",
+      "startedAt": "2026-12-14 16:40:41",
+      "firstAttempt": "exit 1 after 3s: transient missing ~/.nsh/target/describe/nsh-app-nsh-extra-describe",
+      "retry": "NSH_VERBOSE=1 scripts/package-web.sh ... succeeded; nsh package reported 8.1s; package written 16:42",
+      "nsh": "0.9.0 (24aaed6)",
+      "keel": "0.19.0",
+      "path": ".artifacts/keel-228-axis-c-afbe1248-web/Keel",
+      "appBundle": "app.43ff354e57.js",
+      "appBundleSha256": "43ff354e57f619b60e8a0bec39c6d821f92499d010c27037b80530a31e1fd3ad",
+      "indexHtmlSha256": "8964015e46f755f4a87aceef26e2acb864c7f4f32f3092ebf61d5871a1cd32d2",
+      "buildInfoSha256": "3c52d54abb766dd958f8dd862b5bc1b7ee2380f1a66f34870eae61065a7514a2",
+      "aggregateFilesSha256": "f50c190a2a0c72222c5f622173901687e1351d083315c6473248e76c71560bbe",
+      "note": "fresh build; the 11:13 package under .artifacts/keel-228-axis-c-rerun-web was not reused"
+    },
+    "captureDir": "visual-audit/axis-c/current-head-afbe1248",
+    "captures": [
+      {
+        "file": "bots-1280-dark.png",
+        "route": "work-navigation:bots",
+        "viewport": "1280x900",
+        "theme": "dark",
+        "sha256": "18f57a3716a2af24798b37cb8a3457f404c4471b8df13a5ca7a4c5661b18768d",
+        "bytes": 145874
+      },
+      {
+        "file": "bots-1280-light.png",
+        "route": "work-navigation:bots",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "9afbc87cb1b97d5663470d10a0e1023e552dc37e7d02b9ef799a996fa36c3189",
+        "bytes": 146308
+      },
+      {
+        "file": "bots-390-dark.png",
+        "route": "work-navigation:bots",
+        "viewport": "390x844",
+        "theme": "dark",
+        "sha256": "f5b55d18cdeeaaf83bbe02597f46959c246bf9db67cb777635b9cff9afd09215",
+        "bytes": 82152
+      },
+      {
+        "file": "bots-390-light.png",
+        "route": "work-navigation:bots",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "008467237a4659a5e986127bd5a3b498378a25e49a2ba6d5ccaf974dc8fbd51d",
+        "bytes": 82843
+      },
+      {
+        "file": "projects-1280-dark.png",
+        "route": "work-navigation:projects",
+        "viewport": "1280x900",
+        "theme": "dark",
+        "sha256": "9680d88e6647e103d61f76b6ff5003a39bd0b71cf39313084fd5a8e9fbb6a2a5",
+        "bytes": 101272
+      },
+      {
+        "file": "projects-1280-light.png",
+        "route": "work-navigation:projects",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "92111163d59e64e555c94fefcd718067201bf7f4a8b842d5de2d32dc232f6e97",
+        "bytes": 101521
+      },
+      {
+        "file": "projects-390-dark.png",
+        "route": "work-navigation:projects",
+        "viewport": "390x844",
+        "theme": "dark",
+        "sha256": "52155056abce314b23ca9e6096bfb3eaf490a090ddbac0f93e8ed70b810ec76a",
+        "bytes": 57195
+      },
+      {
+        "file": "projects-390-light.png",
+        "route": "work-navigation:projects",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "b5ed6cc7838b3083d64397bc8075bca51620121de0055e4b0aa43ebfe3b93022",
+        "bytes": 58052
+      },
+      {
+        "file": "sessions-1280-dark.png",
+        "route": "work-navigation:sessions",
+        "viewport": "1280x900",
+        "theme": "dark",
+        "sha256": "6769a49e183b9e90307b1ca0a3d0dfcac901964db44c3b50dc96e8d361eb2338",
+        "bytes": 149522
+      },
+      {
+        "file": "sessions-1280-light.png",
+        "route": "work-navigation:sessions",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "020009bfe0a8cf4bf70a6826bd49eccedd0b90722fb58998e2256497026379b1",
+        "bytes": 149992
+      },
+      {
+        "file": "sessions-390-dark.png",
+        "route": "work-navigation:sessions",
+        "viewport": "390x844",
+        "theme": "dark",
+        "sha256": "0255c4e91313449d12ed36edf35cd0fae77a9e576b9ee8c60466a2aa21b2f96d",
+        "bytes": 90347
+      },
+      {
+        "file": "sessions-390-light.png",
+        "route": "work-navigation:sessions",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "9600c533468429fce49e631b717ee154916c1396fe3b49d3e72793aa0df5e566",
+        "bytes": 90617
+      },
+      {
+        "file": "session-menu-1280-dark.png",
+        "route": "work-navigation:sessions · row context menu open",
+        "viewport": "1280x900",
+        "theme": "dark",
+        "sha256": "b4cc656d9976cde93c36f2e8c44efc6e86584101cbfe2053bd0dbbe431e31350",
+        "bytes": 143039
+      },
+      {
+        "file": "session-menu-1280-light.png",
+        "route": "work-navigation:sessions · row context menu open",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "77b415d5b66535155bcff38173881a904a4af8001d6c4657cc245c88db312bc7",
+        "bytes": 143205
+      },
+      {
+        "file": "project-create-1280-dark.png",
+        "route": "work-navigation:project-create sheet",
+        "viewport": "1280x900",
+        "theme": "dark",
+        "sha256": "9a5786b85f99d6f0a539934061e1d1fbeb756638ef01e54b45700d8526094e73",
+        "bytes": 191492
+      },
+      {
+        "file": "project-create-1280-light.png",
+        "route": "work-navigation:project-create sheet",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "4e84f6528facd9aaa9ed1599b66236911c5d829271d058330d0d0b4f13819d3e",
+        "bytes": 193637
+      },
+      {
+        "file": "conversation-1280-dark.png",
+        "route": "conversation",
+        "viewport": "1280x900",
+        "theme": "dark",
+        "sha256": "317a7b8c9cfc1e205da73d65798540f6d7675f7fbef4e8e6e8c5c5d647ed4eb9",
+        "bytes": 147004
+      },
+      {
+        "file": "conversation-1280-light.png",
+        "route": "conversation",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "f93a0764854892a7c37f40235a2bfdd091606383c4194db76425ee70b0266e55",
+        "bytes": 145673
+      },
+      {
+        "file": "conversation-390-dark.png",
+        "route": "conversation",
+        "viewport": "390x844",
+        "theme": "dark",
+        "sha256": "b787115ad444cdb14eacafb0091fa654b3e6ed20d3cf3129d0dc45167cf97931",
+        "bytes": 50223
+      },
+      {
+        "file": "conversation-390-light.png",
+        "route": "conversation",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "509a5d289671f6cb9485877aa0098a7eb87ef4253d531abdc1167824e5e37621",
+        "bytes": 49466
+      }
+    ],
+    "matrix": {
+      "routes": [
+        "bots",
+        "projects",
+        "sessions"
+      ],
+      "viewports": [
+        "1280x900",
+        "390x844"
+      ],
+      "themes": [
+        "dark",
+        "light"
+      ],
+      "routeShots": 12,
+      "sessionMenuShots": 2,
+      "projectCreateShots": 2,
+      "conversationShots": 4,
+      "total": 20
+    },
+    "uncovered": [],
+    "uncoveredNotes": [
+      "export-off row-menu state is not reachable in the static fixture (fixture capabilities report session.export=true); it is covered by web/src/screens/work-navigation.test.tsx export-off scenario (CI web-tests a, run 49245900874).",
+      "Terminal-only transcript keyboard hint (platform.idiom === \"terminal\", web/src/screens/conversation.tsx:551-564) never renders on web; recorded as a type-1 exemption, not a screenshot.",
+      "Loading/error/permission-denied state shots are outside this 20-shot matrix; the old axis-c/states images remain historical."
+    ],
+    "validation": "20/20 captures pass exact viewport, >=10KB, PNG integrity, decoded-pixel non-blank checks, unique SHA-256, zero page errors, no horizontal overflow, scheme class matches theme, and dark mean luminance < light mean luminance for every pair. generate.mjs validated 21 unique images (12 pair images + 20 axis-C captures, 5 overlaps).",
+    "server": {
+      "command": "python3 -m http.server 13697 -d .artifacts/keel-228-axis-c-afbe1248-web/Keel",
+      "pid": 37973,
+      "port": 13697,
+      "lsofBefore": "Python 37973 admin 5u IPv6 0x90e5857f5059435b 0t0 TCP *:13697 (LISTEN)",
+      "recycle": "kill 37973",
+      "lsofAfter": "no listener (lsof -nP -iTCP:13697 -sTCP:LISTEN exit 1)",
+      "curlAfter": "000, curl exit 7",
+      "pgrepAfter": "no-http-server"
+    },
+    "report": "visual-audit/report.html",
+    "coverage": "visual-audit/coverage.json",
+    "tooling": "Playwright-core 1.66.0 + system Chrome (channel chrome), headless, DPR 1",
+    "generatorNotes": "generate.mjs now compares three-dot against origin/main (PR diff) and prints the Axis-C capture count dynamically."
+  }
 }
