@@ -823,6 +823,42 @@ test("TUI: 精灵从账号对话框创建真实 Bot，并显示一次性 Bot 密
   expect(view.shows("id:account-keys")).toBe(false);
 });
 
+test("TUI: 页头标题采用紧凑 title 层级——桌面 28/34，手机 20/24", async () => {
+  // The page H1 is the design language's `title` role (28/34), never the
+  // 40/48 display scale. A phone keeps the 20/24 responsive exception.
+  const view = await app(1280);
+  await view.press("id:books-chapter-bots");
+  await view.waitFor("id:bots-head");
+  expect(view.spanStyle("id:bots-head-title >> text:员工").fontSize).toBe(28);
+  expect(view.spanStyle("id:bots-head-title >> text:员工").lineHeight).toBe(34);
+
+  await view.press("id:books-chapter-teams");
+  await view.waitFor("id:teams-head");
+  expect(view.spanStyle("id:teams-head-title >> text:团队").fontSize).toBe(28);
+  expect(view.spanStyle("id:teams-head-title >> text:团队").lineHeight).toBe(34);
+
+  await openManagement(view, "identity");
+  await view.waitFor("id:accounts-head");
+  expect(view.spanStyle("id:accounts-head-title >> text:账号").fontSize).toBe(28);
+  expect(view.spanStyle("id:accounts-head-title >> text:账号").lineHeight).toBe(34);
+  await view.press("id:identity-segment-groups");
+  await view.waitFor("id:groups-head");
+  expect(view.spanStyle("id:groups-head-title >> text:权限组").fontSize).toBe(28);
+  expect(view.spanStyle("id:groups-head-title >> text:权限组").lineHeight).toBe(34);
+
+  await openManagement(view, "records");
+  await view.waitFor("id:records-head");
+  expect(view.spanStyle("id:records-head-title >> text:记录").fontSize).toBe(28);
+  expect(view.spanStyle("id:records-head-title >> text:记录").lineHeight).toBe(34);
+
+  const phone = await app(390);
+  await phone.waitFor("id:books-tabbar");
+  await phone.press("id:books-tab-bots");
+  await phone.waitFor("id:bots-head");
+  expect(phone.spanStyle("id:bots-head-title >> text:员工").fontSize).toBe(20);
+  expect(phone.spanStyle("id:bots-head-title >> text:员工").lineHeight).toBe(24);
+}, 120_000);
+
 test("TUI: 精灵创建真实 Bot 后主动刷新，Bot 索引无需事件流即可见", async () => {
   const view = await app(1440);
   await view.press("id:books-chapter-bots");
