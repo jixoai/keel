@@ -46,21 +46,21 @@ const PACKAGES = {
     port: 13696,
   },
   after: {
-    root: "/tmp/keel-299-refresh/Keel",
-    rebuiltRoot: "/tmp/keel-299-after-rebuild/Keel",
+    root: "/tmp/keel-299-after-stack/Keel",
+    rebuiltRoot: "/tmp/keel-299-after-stack-rebuild/Keel",
     port: 13697,
   },
 };
 const LIVE = {
   before: {
     base: "http://127.0.0.1:13695",
-    home: "/tmp/keel-299-live-before/home",
+    home: "/tmp/keel-299-live-before-stack/home",
     web: "/tmp/keel-296-before/Keel/Keel",
   },
   after: {
     base: "http://127.0.0.1:13694",
-    home: "/tmp/keel-299-live/home",
-    web: "/tmp/keel-299-refresh/Keel",
+    home: "/tmp/keel-299-live-stack/home",
+    web: "/tmp/keel-299-after-stack/Keel",
   },
 };
 const VIEWPORTS = [
@@ -72,6 +72,15 @@ const THEME_BACKGROUND = {
   dark: "rgb(25, 29, 27)",
   light: "rgb(247, 248, 245)",
 };
+// Targeted recapture: `--only=storage,storage-live --merge` re-captures those
+// scenes at the new head and keeps every other receipt/image from the previous
+// evidence commit. A full run omits both flags and captures all scenes.
+const cliArgs = process.argv.slice(2);
+const onlyArg = cliArgs.find((arg) => arg.startsWith("--only="));
+const requestedNames = onlyArg
+  ? onlyArg.slice("--only=".length).split(",").filter(Boolean)
+  : [];
+const merge = cliArgs.includes("--merge");
 
 const has = (file) => existsSync(file);
 for (const path of [
@@ -244,6 +253,42 @@ async function themeBackground(page) {
   });
 }
 
+/** The 390 wrap fix's real geometry: card height, heading column width, first
+ * description line width and horizontal overflow. The description is a Text
+ * component whose first line span carries "引擎 →"; measuring that span is the
+ * browser equivalent of the TUI test's heading width assertion. */
+async function storageLayout(page) {
+  return page.evaluate(() => {
+    const rect = (element) => {
+      if (!element) return null;
+      const box = element.getBoundingClientRect();
+      return {
+        x: Math.round(box.x * 10) / 10,
+        y: Math.round(box.y * 10) / 10,
+        width: Math.round(box.width * 10) / 10,
+        height: Math.round(box.height * 10) / 10,
+      };
+    };
+    const section = document.querySelector('[data-testid="settings-storage"]');
+    const intro = document.querySelector('[data-testid="settings-storage-intro"]');
+    const heading = document.querySelector('[data-testid="settings-storage-intro-heading"]');
+    const descriptionLine = [...(heading?.querySelectorAll("span") ?? [])].find((element) =>
+      (element.textContent ?? "").includes("引擎 →"),
+    );
+    return {
+      section: rect(section),
+      intro: rect(intro),
+      heading: rect(heading),
+      descriptionLine: rect(descriptionLine),
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      documentScrollWidth: document.documentElement.scrollWidth,
+      bodyScrollWidth: document.body.scrollWidth,
+      horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth,
+      badge: (document.querySelector('[data-testid="settings-storage-stream"]')?.innerText ?? "").trim(),
+    };
+  });
+}
+
 async function setTheme(page, theme) {
   const wanted = THEME_BACKGROUND[theme];
   const read = () => themeBackground(page);
@@ -368,14 +413,15 @@ const SCENES = [
     name: "storage",
     label: "Storage · fixture build (badge / designed not-wired face)",
     description:
-      "Packaged ?fixture=1 build → Settings → Storage. The fixture has no storage API, so the designed not-wired face renders and the stream badge carries the new fallback wording (base: 轮询; head: 不支持实时 · 兜底读取).",
+      "Packaged ?fixture=1 build → Settings → Storage. The fixture has no storage API, so the designed not-wired face renders and the stream badge carries the new fallback wording (base: 轮询; head: 不支持实时 · 兜底读取). At 390 the head stacks the long badge row below the heading: intro <300px, heading/description column >=120px, no horizontal overflow.",
     target: '[data-testid="settings-storage"]',
     trigger: "static ?fixture=1 → Settings → Storage; fixture transport exposes no StorageApi",
     expectDifferent: true,
     prepare: (page, variant) => openStaticSettings(page, PACKAGES[variant].port),
-    assert: async (page, variant) => {
+    assert: async (page, variant, width) => {
       const badge = (await page.getByTestId("settings-storage-stream").innerText()).trim();
       const text = normalizeText(await page.getByTestId("settings-storage").innerText());
+      const layout = await storageLayout(page);
       const expectedBadge = variant === "before" ? "轮询" : "不支持实时 · 兜底读取";
       const checks = [
         check("badge is the base/head wording", badge === expectedBadge, expectedBadge, badge),
@@ -386,23 +432,50 @@ const SCENES = [
           text.includes("这个部署没有接入存储管理接口。"),
         ),
       ];
+      if (variant === "after") {
+        checks.push(
+          check("intro card height < 300", layout.intro.height < 300, "<300", layout.intro.height),
+          check("heading column width >= 120", layout.heading.width >= 120, ">=120", layout.heading.width),
+          check(
+            "description line width >= 120",
+            layout.descriptionLine.width >= 120,
+            ">=120",
+            layout.descriptionLine.width,
+          ),
+          check(`section width <= viewport ${width}`, layout.section.width <= width + 0.5, `<=${width}`, layout.section.width),
+          check("no horizontal overflow", layout.horizontalOverflow === false, false, layout.horizontalOverflow),
+        );
+      }
       assertChecks(checks, `${variant}/${"storage"}`);
-      return { checks, facts: { badge } };
+      return {
+        checks,
+        facts: {
+          badge,
+          introHeight: layout.intro?.height ?? null,
+          headingWidth: layout.heading?.width ?? null,
+          descriptionWidth: layout.descriptionLine?.width ?? null,
+          sectionWidth: layout.section?.width ?? null,
+          documentScrollWidth: layout.documentScrollWidth,
+          horizontalOverflow: layout.horizontalOverflow,
+        },
+        layout,
+      };
     },
   },
   {
     name: "storage-live",
     label: "Storage · real local mount (live product)",
     description:
-      "Real `keel start` local product with a real SQLite core mount → Settings → Storage. The base build shows its page-level 刷新 control; the head build has no header refresh and renders the same live mount from the deployment API.",
+      "Real `keel start` local product with a real SQLite core mount → Settings → Storage. The base build shows its page-level 刷新 control; the head build has no header refresh and renders the same live mount from the deployment API. At 390 the short badge row also stacks below the heading (intro <300px, heading/description column >=120px, no horizontal overflow).",
     target: '[data-testid="settings-storage-mounts"]',
     trigger: "live keel 0.19.0, local-only auth, temporary KEEL_HOME; GET /v1/storage/{engines,mounts,bindings} + SSE",
     expectDifferent: true,
     prepare: (page, variant) => openLiveSettings(page, LIVE[variant].base),
-    assert: async (page, variant) => {
+    assert: async (page, variant, width) => {
       const text = await page.getByTestId("settings-storage-mounts").innerText();
       const refreshCount = await page.getByTestId("settings-storage-refresh").count();
       const badge = (await page.getByTestId("settings-storage-stream").innerText()).trim();
+      const layout = await storageLayout(page);
       const checks = [
         check("real local mount is rendered", text.includes("local") && text.includes("sqlite"), true, text.includes("local") && text.includes("sqlite")),
         check("core mount row is marked core", text.includes("core"), true, text.includes("core")),
@@ -414,8 +487,35 @@ const SCENES = [
         ),
         check("stream badge is a real state, not 连接中", ["实时", "重连中", "兜底读取", "不支持实时 · 兜底读取"].includes(badge), true, badge),
       ];
+      if (variant === "after") {
+        checks.push(
+          check("intro card height < 300", layout.intro.height < 300, "<300", layout.intro.height),
+          check("heading column width >= 120", layout.heading.width >= 120, ">=120", layout.heading.width),
+          check(
+            "description line width >= 120",
+            layout.descriptionLine.width >= 120,
+            ">=120",
+            layout.descriptionLine.width,
+          ),
+          check(`section width <= viewport ${width}`, layout.section.width <= width + 0.5, `<=${width}`, layout.section.width),
+          check("no horizontal overflow", layout.horizontalOverflow === false, false, layout.horizontalOverflow),
+        );
+      }
       assertChecks(checks, `${variant}/storage-live`);
-      return { checks, facts: { badge, refreshCount } };
+      return {
+        checks,
+        facts: {
+          badge,
+          refreshCount,
+          introHeight: layout.intro?.height ?? null,
+          headingWidth: layout.heading?.width ?? null,
+          descriptionWidth: layout.descriptionLine?.width ?? null,
+          sectionWidth: layout.section?.width ?? null,
+          documentScrollWidth: layout.documentScrollWidth,
+          horizontalOverflow: layout.horizontalOverflow,
+        },
+        layout,
+      };
     },
   },
   {
@@ -635,13 +735,35 @@ for (const scene of SCENES) {
   }
 }
 
+if (merge && requestedNames.length === 0) {
+  throw new Error("--merge needs --only=<scene,...>; a full run does not merge");
+}
+const scenesToCapture = requestedNames.length
+  ? SCENES.filter((scene) => requestedNames.includes(scene.name))
+  : SCENES;
+if (requestedNames.length && scenesToCapture.length !== requestedNames.length) {
+  const missing = requestedNames.filter((name) => !SCENES.some((scene) => scene.name === name));
+  throw new Error(`unknown --only scene(s): ${missing.join(", ")}`);
+}
+const previousCapture = merge
+  ? JSON.parse(readFileSync(join(evidenceRoot, "capture-results.json"), "utf8"))
+  : null;
+if (previousCapture) {
+  const targeted = new Set(scenesToCapture.map((scene) => scene.name));
+  results.push(...previousCapture.results.filter((row) => !targeted.has(row.scene)));
+  diffReceipts.push(...(previousCapture.metadata?.diffs ?? []).filter((row) => !targeted.has(row.scene)));
+}
+const expectedSceneCount = merge ? SCENES.length : scenesToCapture.length;
+
 await startStaticServer(PACKAGES.before.root, PACKAGES.before.port);
 await startStaticServer(PACKAGES.after.root, PACKAGES.after.port);
 const seeded = {};
-for (const variant of ["before", "after"]) {
-  seeded[variant] = await seedBoard(LIVE[variant].base);
+if (scenesToCapture.some((scene) => scene.name === "queue-stale")) {
+  for (const variant of ["before", "after"]) {
+    seeded[variant] = await seedBoard(LIVE[variant].base);
+  }
 }
-metadata.seededTasks = seeded;
+metadata.seededTasks = Object.keys(seeded).length ? seeded : {};
 
 const browser = await chromium.launch({
   executablePath: chromiumPath,
@@ -653,7 +775,7 @@ const requestedTheme = (theme) => theme;
 
 try {
   for (const variant of ["before", "after"]) {
-    for (const scene of SCENES) {
+    for (const scene of scenesToCapture) {
       for (const [width, height] of VIEWPORTS) {
         const context = await browser.newContext({
           viewport: { width, height },
@@ -683,7 +805,7 @@ try {
         });
 
         await scene.prepare(page, variant);
-        const assertion = await scene.assert(page, variant);
+        const assertion = await scene.assert(page, variant, width);
         const targetText = (await page.locator(scene.target).first().innerText()).slice(0, 5000);
         const bodyText = (await page.locator("body").innerText()).slice(-3000);
         for (const theme of THEMES) {
@@ -724,9 +846,10 @@ try {
   }
 
   // Every required image must exist; the report references only real files.
+  const expectedScenes = merge ? SCENES : scenesToCapture;
   const expectedShots = [];
   for (const variant of ["before", "after"]) {
-    for (const scene of SCENES) {
+    for (const scene of expectedScenes) {
       for (const [width] of VIEWPORTS) {
         for (const theme of THEMES) {
           expectedShots.push(`${variant}/shots/${width}-${theme}-${scene.name}.png`);
@@ -739,7 +862,7 @@ try {
 
   // Record visual deltas; assert the scenes that carry a product change are
   // actually different, while keeping the unchanged queue error honest.
-  for (const scene of SCENES) {
+  for (const scene of merge ? scenesToCapture : SCENES) {
     for (const [width] of VIEWPORTS) {
       for (const theme of THEMES) {
         const before = results.find(
@@ -782,7 +905,8 @@ try {
 }
 
 metadata.capturedAt = new Date().toISOString();
-metadata.scenes = SCENES.map((scene) => ({
+const previousSceneMeta = previousCapture?.metadata?.scenes ?? [];
+const currentSceneMeta = scenesToCapture.map((scene) => ({
   name: scene.name,
   label: scene.label,
   description: scene.description,
@@ -791,12 +915,15 @@ metadata.scenes = SCENES.map((scene) => ({
   expectDifferent: scene.expectDifferent,
   note: scene.note ?? "",
 }));
+metadata.scenes = [...previousSceneMeta.filter((scene) => !scenesToCapture.some((next) => next.name === scene.name)), ...currentSceneMeta].sort(
+  (left, right) => EXPECTED_SCENE_NAMES.indexOf(left.name) - EXPECTED_SCENE_NAMES.indexOf(right.name),
+);
 metadata.diffs = diffReceipts;
 metadata.failures = failures;
 metadata.uncovered = failures.length ? null : 0;
 metadata.counts = {
   screenshots: results.length,
-  expectedScreenshots: EXPECTED_SCENE_NAMES.length * VIEWPORTS.length * THEMES.length * 2,
+  expectedScreenshots: expectedSceneCount * VIEWPORTS.length * THEMES.length * 2,
 };
 writeFileSync(join(evidenceRoot, "capture-results.json"), JSON.stringify({ metadata, results }, null, 2));
 
@@ -882,14 +1009,15 @@ const report = `<!doctype html>
   @media (max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <h1>Keel #299 / #302 — refresh surfaces, recaptured on real product states</h1>
-<p>Before: base <code>49632345</code> package <code>${escape(PACKAGES.before.root)}</code>. After: head <code>d864de48</code> package <code>${escape(PACKAGES.after.root)}</code>. Both package app bundles were compared with a fresh rebuild from the same commit (identical sha256 below).</p>
+<p><strong>Code head:</strong> <code>${escape(metadata.gitHead)}</code>. Before: base <code>49632345</code> package <code>${escape(PACKAGES.before.root)}</code>. After: head <code>${escape(metadata.gitHead.slice(0, 8))}</code> package <code>${escape(PACKAGES.after.root)}</code>. Both package app bundles were compared with a fresh rebuild from the same commit (identical sha256 below).</p>
+${merge ? `<p class="note">Targeted recapture: <code>storage</code> and <code>storage-live</code> were re-captured at <code>${escape(metadata.gitHead)}</code>; every other scene keeps the receipt and image from the previous evidence capture.</p>` : ""}
 <p>Every scene is captured at 1280×900 and 390×844 in dark and light. Locale is zh-CN. Static scenes use the packaged <code>?fixture=1</code> route; live scenes use a real <code>keel start</code> local product with a real SQLite mount, and trigger failures by answering the real HTTP endpoint (route interception), never by writing text into the DOM. The old <code>queue-read-error-evidence</code> injection node is asserted absent.</p>
 <p><strong>Coverage:</strong> ${results.length} captured images, UNCOVERED = ${metadata.uncovered === null ? "capture failed" : metadata.uncovered}. Raw receipts: <a href="capture-results.json">capture-results.json</a>.</p>
 <h2>Build provenance</h2>
 <table><tr><th>Variant</th><th>Captured package</th><th>App bundle</th><th>App sha256</th><th>Rebuilt from commit</th><th>Rebuilt sha256</th><th>Proof</th></tr>${packageRows}</table>
 <h2>Live product instances</h2>
 <table><tr><th>Variant</th><th>Base URL</th><th>PID</th><th>Version</th><th>KEEL_HOME</th><th>Web dir</th></tr>${liveRows}</table>
-<p>Live board seeding: <code>${escape(JSON.stringify(metadata.seededTasks))}</code> (the queue-stale scene needs more than one page).</p>
+${metadata.seededTasks && Object.keys(metadata.seededTasks).length ? `<p>Live board seeding: <code>${escape(JSON.stringify(metadata.seededTasks))}</code> (the queue-stale scene needs more than one page).</p>` : ""}
 ${failureBlock}
 ${sceneSections}
 <h2>Notes</h2>
