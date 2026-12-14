@@ -294,8 +294,14 @@ var rules = []Rule{
 	resource(http.MethodPut, "/v1/sessions/{id}/checkpoint-policy", access.KeySessionWrite, "session", "path:id"),
 	resource(http.MethodGet, "/v1/sessions/{id}/decisions", access.KeySessionRead, "session", "path:id"),
 	resource(http.MethodPost, "/v1/sessions/{id}/decisions", access.KeySessionWrite, "session", "path:id"),
+	// The decision event stream is observation: session.read, so a read-only
+	// embed can render approvals but cannot answer or adjust them.
+	resource(http.MethodGet, "/v1/sessions/{id}/decisions/stream", access.KeySessionRead, "session", "path:id"),
 	resource(http.MethodGet, "/v1/sessions/{id}/decisions/{decisionId}", access.KeySessionRead, "session", "path:id"),
 	resource(http.MethodPost, "/v1/sessions/{id}/decisions/{decisionId}", access.KeySessionWrite, "session", "path:id"),
+	// Countdown pause/resume/extend is a session write: the same gate as
+	// answering, plus the freeze guard the handler applies.
+	resource(http.MethodPost, "/v1/sessions/{id}/decisions/{decisionId}/deadline", access.KeySessionWrite, "session", "path:id"),
 	resource(http.MethodGet, "/v1/sessions/{id}/approvals", access.KeySessionRead, "session", "path:id"),
 	resource(http.MethodGet, "/v1/sessions/{id}/approvals/{decisionId}", access.KeySessionRead, "session", "path:id"),
 	resource(http.MethodGet, "/v1/sessions/{id}/team-tasks", access.KeySessionRead, "session", "path:id"),
@@ -618,17 +624,20 @@ var freezeGuardedRoutes = map[string]bool{
 	"PUT /v1/sessions/{id}/checkpoint-policy":       true,
 	"POST /v1/sessions/{id}/decisions":              true,
 	"POST /v1/sessions/{id}/decisions/{decisionId}": true,
-	"POST /v1/sessions/{id}/tasks":                  true,
-	"PATCH /v1/sessions/{id}/tasks/{taskId}":        true,
-	"POST /v1/sessions/{id}/tasks/{taskId}/close":   true,
-	"POST /v1/sessions/{id}/tasks/{taskId}/notes":   true,
-	"POST /v1/sessions/{id}/subagents":              true,
-	"POST /v1/sessions/{id}/fork":                   true,
-	"POST /v1/sessions/{id}/resume":                 true,
-	"POST /v1/subagents/{id}/cancel":                true,
-	"POST /v1/external/sessions/{id}/messages":      true,
-	"POST /v1/external/sessions/{id}/cancel":        true,
-	"POST /v1/external/sessions/{id}/close":         true,
+	// Countdown control mutates a session's durable approval state; a frozen
+	// session must refuse it like an answer.
+	"POST /v1/sessions/{id}/decisions/{decisionId}/deadline": true,
+	"POST /v1/sessions/{id}/tasks":                           true,
+	"PATCH /v1/sessions/{id}/tasks/{taskId}":                 true,
+	"POST /v1/sessions/{id}/tasks/{taskId}/close":            true,
+	"POST /v1/sessions/{id}/tasks/{taskId}/notes":            true,
+	"POST /v1/sessions/{id}/subagents":                       true,
+	"POST /v1/sessions/{id}/fork":                            true,
+	"POST /v1/sessions/{id}/resume":                          true,
+	"POST /v1/subagents/{id}/cancel":                         true,
+	"POST /v1/external/sessions/{id}/messages":               true,
+	"POST /v1/external/sessions/{id}/cancel":                 true,
+	"POST /v1/external/sessions/{id}/close":                  true,
 }
 
 // turnAppendingRoutes is the second explicit coverage declaration for change

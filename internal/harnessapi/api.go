@@ -593,8 +593,16 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("PUT /v1/sessions/{id}/checkpoint-policy", s.putCheckpointPolicy)
 	s.mux.HandleFunc("GET /v1/sessions/{id}/decisions", s.listDecisions)
 	s.mux.HandleFunc("POST /v1/sessions/{id}/decisions", s.openDecision)
+	// The decision stream is a literal segment: net/http's ServeMux prefers it
+	// over the {decisionId} pattern, so a decision literally named "stream"
+	// cannot shadow the endpoint. Snapshot, then decision.* frames (change
+	// keel-decision-events).
+	s.mux.HandleFunc("GET /v1/sessions/{id}/decisions/stream", s.streamDecisions)
 	s.mux.HandleFunc("GET /v1/sessions/{id}/decisions/{decisionId}", s.getDecision)
 	s.mux.HandleFunc("POST /v1/sessions/{id}/decisions/{decisionId}", s.answerDecision)
+	// Server-authoritative countdown control for the approval card (pause while
+	// typing, resume, extend); a session write, same gate as answering.
+	s.mux.HandleFunc("POST /v1/sessions/{id}/decisions/{decisionId}/deadline", s.adjustDecisionDeadline)
 	s.approvalRoutes()
 	s.notificationRoutes()
 	s.pluginRoutes()
@@ -792,8 +800,13 @@ func (s *Server) capabilities(w http.ResponseWriter, r *http.Request) {
 		"sessions.list":   s.cfg.Sessions != nil && s.cfg.Access != nil,
 		"sessions.cancel": s.cfg.Cancel != nil,
 		"decisions":       s.cfg.Decisions != nil,
-		"partials":        s.cfg.Partials != nil,
-		"plugins":         s.cfg.Plugins != nil,
+		// The decision stream and countdown control are additive capabilities:
+		// a client can detect the push surface before subscribing and keep the
+		// journal read as its fallback.
+		"decisions.stream":   s.cfg.Decisions != nil,
+		"decisions.deadline": s.cfg.Decisions != nil,
+		"partials":           s.cfg.Partials != nil,
+		"plugins":            s.cfg.Plugins != nil,
 		// Storage topology. mounts/engines/bindings say what the client may read
 		// and follow the seam alone; storage.manage and storage.events gate the
 		// super-admin controls (write and SSE tail respectively) and are false

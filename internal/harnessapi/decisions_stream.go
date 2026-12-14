@@ -1,0 +1,234 @@
+package harnessapi
+
+// Decision event stream (change keel-decision-events).
+//
+// Decisions are product-layer state, not kernel event kinds, so the kernel SSE
+// stream never carries them. This endpoint gives a session one server push for
+// the decision journal:
+//
+//   - a fresh connection receives one decisions.snapshot frame (the durable
+//     list, same shape as GET /v1/sessions/{id}/decisions), with no id: line;
+//   - every later transition is a decision.* frame whose id is
+//     "<epoch>:<seq>". Last-Event-ID resumes the same epoch from the broker's
+//     ring; an unknown epoch or an evicted cursor gets a fresh snapshot
+//     (replacement state, never a duplicate event);
+//   - timeout and cancel are emitted where they persist, so no client has to
+//     poll the journal to observe them.
+//
+// The frame format is the kernel's: id/event/data lines and a heartbeat comment.
+// The kernel stream itself is untouched, so its cursor semantics do not change.
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jixoai/keel/internal/access"
+	"github.com/jixoai/keel/internal/harnessext"
+)
+
+const (
+	decisionStreamHeartbeat   = 15 * time.Second
+	decisionStreamWriteWindow = 10 * time.Second
+	// decisionStreamRetryMS is the reconnect hint. A reconnect with the last
+	// event id resumes exactly; a fresh one re-snapshots.
+	decisionStreamRetryMS = 2000
+)
+
+// parseDecisionStreamCursor reads "id: <epoch>:<seq>" from Last-Event-ID. A
+// malformed value is not fatal: it falls back to a fresh snapshot, the same
+// honest answer as an unknown epoch (state, not a fabricated replay point).
+func parseDecisionStreamCursor(raw string) *harnessext.DecisionStreamCursor {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+	cut := strings.LastIndexByte(raw, ':')
+	if cut <= 0 || cut == len(raw)-1 {
+		return nil
+	}
+	seq, err := strconv.ParseInt(raw[cut+1:], 10, 64)
+	if err != nil || seq < 0 {
+		return nil
+	}
+	epoch := strings.TrimSpace(raw[:cut])
+	if epoch == "" {
+		return nil
+	}
+	return &harnessext.DecisionStreamCursor{Epoch: epoch, Seq: seq}
+}
+
+// streamDecisions implements GET /v1/sessions/{id}/decisions/stream.
+func (s *Server) streamDecisions(w http.ResponseWriter, r *http.Request) {
+	tenantID, ok := tenantFrom(w, r)
+	if !ok {
+		return
+	}
+	sessionID, ok := sessionFrom(w, r)
+	if !ok {
+		return
+	}
+	if s.cfg.Decisions == nil {
+		writeErr(w, http.StatusServiceUnavailable, errors.New("decisions are not wired"))
+		return
+	}
+	// The same tenant/session boundary as the kernel stream: a foreign or
+	// missing session is 404 before any SSE headers are written.
+	if !s.requireSession(w, r, tenantID, sessionID) {
+		return
+	}
+	// Observation is a session read. A read-only embed can follow approvals; the
+	// write routes stay closed to it.
+	if !s.authorizeSessionResource(w, r, tenantID, sessionID, access.KeySessionRead) {
+		return
+	}
+	if _, ok := w.(http.Flusher); !ok {
+		writeErr(w, http.StatusInternalServerError, errors.New("streaming unsupported"))
+		return
+	}
+
+	cursor := parseDecisionStreamCursor(r.Header.Get("Last-Event-ID"))
+	sub, err := s.cfg.Decisions.SubscribeDecisionStream(r.Context(), tenantID, sessionID, cursor)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	defer func() { sub.Close() }()
+
+	rc := http.NewResponseController(w)
+	h := w.Header()
+	h.Set("Content-Type", "text/event-stream; charset=utf-8")
+	h.Set("Cache-Control", "no-store")
+	h.Set("Connection", "keep-alive")
+	h.Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+	if err := rc.Flush(); err != nil {
+		return
+	}
+	if _, err := fmt.Fprintf(w, "retry: %d\n\n", decisionStreamRetryMS); err != nil {
+		return
+	}
+	if err := rc.Flush(); err != nil {
+		return
+	}
+
+	heartbeat := time.NewTicker(decisionStreamHeartbeat)
+	defer heartbeat.Stop()
+
+	for {
+		// The subscription is registered before its snapshot is read, so every
+		// transition is either in the snapshot or queued on the live channel.
+		// A transition reflected in both is skipped: the snapshot row and the
+		// event carry the same per-decision journal seq.
+		snapshotSeqs := make(map[string]int64)
+		if sub.HasSnapshot() {
+			snapshot := sub.Snapshot()
+			for _, decision := range snapshot {
+				snapshotSeqs[decision.DecisionID] = decision.Seq
+			}
+			if err := s.writeDecisionSnapshot(w, rc, sub, snapshot); err != nil {
+				return
+			}
+		} else {
+			for _, event := range sub.Replay() {
+				if err := s.writeDecisionEvent(w, rc, sub.Epoch(), event); err != nil {
+					return
+				}
+			}
+		}
+
+		overflowed := false
+		for !overflowed {
+			select {
+			case <-r.Context().Done():
+				return
+			case <-heartbeat.C:
+				if err := writeDecisionStreamFrame(w, rc, ": heartbeat\n\n"); err != nil {
+					return
+				}
+			case event, ok := <-sub.Events():
+				if !ok {
+					// The broker dropped a subscriber that could not keep up.
+					// Resynchronize from replacement state on the same
+					// connection; no transition is lost, only coalesced.
+					overflowed = true
+					break
+				}
+				if seq, seen := snapshotSeqs[event.Decision.DecisionID]; seen && event.Decision.Seq <= seq {
+					continue
+				}
+				if err := s.writeDecisionEvent(w, rc, sub.Epoch(), event); err != nil {
+					return
+				}
+			}
+		}
+		if !overflowed {
+			return
+		}
+		sub.Close()
+		sub, err = s.cfg.Decisions.SubscribeDecisionStream(r.Context(), tenantID, sessionID, nil)
+		if err != nil {
+			// Headers are already sent; returning closes the connection and the
+			// client reconnects with its last id.
+			return
+		}
+	}
+}
+
+// writeDecisionSnapshot writes the replacement state. It has no id: line on
+// purpose: a snapshot is not an event and must never advance Last-Event-ID.
+func (s *Server) writeDecisionSnapshot(w http.ResponseWriter, rc *http.ResponseController, sub *harnessext.DecisionStreamSubscription, decisions []harnessext.Decision) error {
+	raw, err := json.Marshal(map[string]any{
+		"decisions": decisions,
+		"epoch":     sub.Epoch(),
+		"seq":       sub.HeadSeq(),
+	})
+	if err != nil {
+		return err
+	}
+	return writeDecisionStreamFrame(w, rc, fmt.Sprintf("event: decisions.snapshot\ndata: %s\n\n", raw))
+}
+
+// writeDecisionEvent writes one named transition. The data repeats the fields a
+// renderer needs (decisionId/status/deadline/answer/paused) and carries the
+// complete decision for callers that want the same shape as the list endpoint.
+func (s *Server) writeDecisionEvent(w http.ResponseWriter, rc *http.ResponseController, epoch string, event harnessext.DecisionStreamEvent) error {
+	data := map[string]any{
+		"type":       event.Type,
+		"seq":        event.Seq,
+		"at":         event.At,
+		"decisionId": event.Decision.DecisionID,
+		"status":     event.Decision.Status,
+		"paused":     event.Decision.Paused,
+		"deadline":   event.Decision.Deadline,
+		"decision":   event.Decision,
+	}
+	if event.Decision.PausedAt != nil {
+		data["pausedAt"] = event.Decision.PausedAt
+	}
+	if event.Decision.Answer != nil {
+		data["answer"] = event.Decision.Answer
+	}
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return err
+	}
+	frame := fmt.Sprintf("id: %s:%d\nevent: decision.%s\ndata: %s\n\n", epoch, event.Seq, event.Type, raw)
+	return writeDecisionStreamFrame(w, rc, frame)
+}
+
+// writeDecisionStreamFrame bounds one write and flushes it so a proxy cannot
+// buffer the stream into uselessness.
+func writeDecisionStreamFrame(w http.ResponseWriter, rc *http.ResponseController, frame string) error {
+	if err := rc.SetWriteDeadline(time.Now().Add(decisionStreamWriteWindow)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return err
+	}
+	if _, err := fmt.Fprint(w, frame); err != nil {
+		return err
+	}
+	return rc.Flush()
+}

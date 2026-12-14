@@ -66,7 +66,7 @@ import { ChatSurfaceEngine, toAgUi } from "@keel/chat-surface";
 | `compaction` | `summary`, `status?`(`completed`), `phase?`, `operationId?`, `manual?`, `tokensBefore?`, `timestamp?` | `started/retrying` 视为维护中 |
 | `run.started` | `turnId?`, `runId?` | 只更新已存在 turn，不凭空造 turn |
 | `run.finished` | `stopReason?`(`done`), `status?`, `turns?`, `tokensIn/tokensOut?` 或 `tokens{in,out}/usage`, `durationMs?`, `turnId?`, `runId?`, `errorMessage?` | `cancelled/aborted → interrupted`；`error/failed → failed` |
-| `decision` (及 `decision.*`) | `decisionId`, `prompt`/`question`, `options[{id|optionId,label,description?}]`, `recommendation?`, `status?`(`open`), `answer?`（字符串或 `{optionId,text,at}`） | 同 id 更新同一行；`timed_out → timeout` |
+| `decision` (及 `decision.*`) | `decisionId`, `prompt`/`question`, `options[{id|optionId,label,description?}]`, `recommendation?`, `status?`(`open`), `answer?`（字符串或 `{optionId,text,at}`）, `deadline?`, `paused?`, `pausedAt?` | 同 id 更新同一行；`timed_out → timeout`；`paused` 仍是 `open` |
 | `input.edit` | `requestId`, `editing`(bool), `text?`, `delivery?`, `attachments?`, `timestamp?` | 置/解「编辑中」；`editing` 为真的未消费输入按 seq 冻结它及其后的未消费输入（服务端权威；见 §5.4） |
 | `input.withdraw` | `requestId`, `timestamp?` | 撤回未消费输入；终态，同 requestId 不再入队也不可编辑 |
 | `goal.*` | `status?`/`phase?`, `target?`, ... | 验证/继续活动期间 `busy=true`，阻止 auto-drain |
@@ -76,9 +76,40 @@ import { ChatSurfaceEngine, toAgUi } from "@keel/chat-surface";
 > 服务端 SHOULD 在 `user.message`/`assistant.message` 带 `turnId` 与 `origin`；缺失时见 §4。
 > 时间字段缺失时 `InputView.createdAt` 回退到事件 `seq`（确定性优先；服务端应带
 > `timestamp`，工具耗时则用 `timestamp + durationMs` 反推）。
-> 审批在 `harnessext` 是产品层原语（独立 decision journal，不是内核事件 kind）：宿主可把它
-> 作为 `decision` 事件喂给核心，或从 `GET /v1/sessions/{id}/decisions` 合成同形状事件；
-> 核心只消费 `decision` 事件，不直接访问 decisions API。
+> 审批在 `harnessext` 是产品层原语（独立 decision journal，不是内核事件 kind）。服务端通过
+> `GET /v1/sessions/{id}/decisions/stream` 推送同形状的 `decision` 事件（§3.1）；客户端不再
+> 需要轮询 `GET /v1/sessions/{id}/decisions`。核心只消费 `decision` 事件，不直接访问 decisions API。
+
+### 3.1 Decision 事件流与倒计时控制（change `keel-decision-events`）
+
+决策是产品层状态，不是内核事件 kind；服务端为每个会话提供独立 SSE。能力门：
+`GET /v1/capabilities` 的 `decisions.stream` / `decisions.deadline` 表示该部署已接好这两个面。
+
+- `GET /v1/sessions/{id}/decisions/stream`（权限 `session.read`）
+  - 首次连接先收到一帧 `event: decisions.snapshot`，`data = {decisions:[...], epoch, seq}`；
+    `decisions[]` 与 `GET /v1/sessions/{id}/decisions` 同形。**snapshot 不带 `id:` 行**，
+    不得移动客户端游标。
+  - 之后的事件名：`decision.opened`、`decision.answered`、`decision.timed_out`、
+    `decision.cancelled`、`decision.paused`、`decision.resumed`、`decision.extended`。
+  - 帧格式与内核 SSE 相同：`id: <epoch>:<seq>`、`event:`、`data:`，heartbeat 为
+    `: heartbeat`。`data` 同时给出 `decisionId`、`status`、`paused`、`deadline`、
+    `answer?`、`pausedAt?`，以及完整 `decision` 对象（与列表接口同形）。
+  - `Last-Event-ID: <epoch>:<seq>`：同一 epoch 从进程内 ring 精确续传（不重发已收到的）；
+    epoch 不同或游标已被 ring 淘汰时回落到新的 `decisions.snapshot`（替换状态，不丢事件）。
+  - 服务端在真实持久化路径上 emit：open/answer、`expireIfDue` 定时器与惰性读、`CancelSession`；
+    客户端无需轮询即可看到其它客户端/后端触发的终态。
+- `POST /v1/sessions/{id}/decisions/{decisionId}/deadline`（权限 `session.write`，与作答同级；
+  frozen/archived 会话拒绝）
+  - `{"mode":"pause"}`：冻结倒计时。`deadline` 保留，`pausedAt` 记录冻结时刻，
+    剩余时间 = `deadline - pausedAt`；暂停期间不会 timeout。决策仍是 `status:"open"`。
+  - `{"mode":"resume"}`：以 `now + (deadline - pausedAt)` 重新排定 deadline 并重启计时器。
+  - `{"mode":"extend","seconds":N,"requestId?":"..."}`：把剩余倒计时增加 N 秒（上限 24h）。
+    带 `requestId` 时重试幂等；pause/resume 天然幂等。终态决策返回 409。
+  - 每次状态变化追加 journal 条目（`paused`/`resumed`/`extended`）并推送到上面的流，
+    `duplicate:true` 表示幂等重试、未产生新事实。
+- 客户端切换步骤（后续独立 lane，不在本 change）：订阅该流 → 把帧映射为
+  `applyDecision` 的 `decision` 事件 → 删除 `web/src/data/store.ts` 的两处 1s poll
+  （`COMMAND_DECISION_POLL_MS` / `DECISION_JOURNAL_POLL_MS`）。本 change 不改 `web/`。
 
 ## 4. Turn 投影
 
