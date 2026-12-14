@@ -16,6 +16,7 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -53,6 +54,46 @@ func (e *PinVersionConflictError) Error() string {
 
 // Unwrap makes errors.Is(err, ErrPinVersionConflict) true.
 func (e *PinVersionConflictError) Unwrap() error { return ErrPinVersionConflict }
+
+// ProjectLogo is the persisted project mark (change keel-icon-image-storage):
+// an image reference, never a composition recipe. Whether FileID names a real
+// upload is the HTTP layer's store check; this type owns the document shape.
+type ProjectLogo struct {
+	FileID string `json:"fileId"`
+}
+
+// NormalizeProjectLogo validates the logo document shape: empty (or {}) is the
+// empty logo, otherwise exactly {"fileId":"<uuid>"}. Retired recipe keys
+// (text/fontSize/pattern/gradient*/shape) are refused rather than ignored, so a
+// project cannot persist a drawing recipe again.
+func NormalizeProjectLogo(raw json.RawMessage) (json.RawMessage, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || string(trimmed) == "null" {
+		return json.RawMessage(`{}`), nil
+	}
+	dec := json.NewDecoder(bytes.NewReader(trimmed))
+	dec.DisallowUnknownFields()
+	var logo ProjectLogo
+	if err := dec.Decode(&logo); err != nil {
+		return nil, invalidIdentity("project logo",
+			`logo must be {"fileId":"<uuid>"}; the retired text/pattern/gradient recipe is not accepted`)
+	}
+	logo.FileID = strings.TrimSpace(logo.FileID)
+	if logo.FileID == "" {
+		// An explicit {} is the same fact as an omitted logo. A recipe document
+		// never reaches this branch: unknown keys already failed above.
+		return json.RawMessage(`{}`), nil
+	}
+	id, err := uuid.Parse(logo.FileID)
+	if err != nil || id == uuid.Nil {
+		return nil, invalidIdentity("project logo", "logo fileId must be a UUID")
+	}
+	out, err := json.Marshal(ProjectLogo{FileID: id.String()})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
 
 // ProjectRecord is one projects row.
 type ProjectRecord struct {
@@ -307,25 +348,27 @@ func scanProject(scanner storage.Row, sqlite bool) (ProjectRecord, error) {
 	return record, nil
 }
 
-func normalizeProjectRecord(record ProjectRecord) ProjectRecord {
+func normalizeProjectRecord(record ProjectRecord) (ProjectRecord, error) {
 	record.Name = strings.TrimSpace(record.Name)
 	record.Description = strings.TrimSpace(record.Description)
-	if len(record.Logo) == 0 {
-		record.Logo = json.RawMessage(`{}`)
+	logo, err := NormalizeProjectLogo(record.Logo)
+	if err != nil {
+		return ProjectRecord{}, err
 	}
-	return record
+	record.Logo = logo
+	return record, nil
 }
 
 // CreateProject inserts one project. The caller supplies TenantID/ProjectID.
 func (s *Store) CreateProject(ctx context.Context, record ProjectRecord) (ProjectRecord, error) {
-	record = normalizeProjectRecord(record)
+	record, err := normalizeProjectRecord(record)
+	if err != nil {
+		return ProjectRecord{}, err
+	}
 	if record.TenantID == uuid.Nil || record.ProjectID == uuid.Nil || record.Name == "" {
 		return ProjectRecord{}, invalidIdentity("create project", "tenant, project id and name are required")
 	}
-	if !json.Valid(record.Logo) {
-		return ProjectRecord{}, invalidIdentity("create project", "logo must be valid JSON")
-	}
-	err := s.projectWrite(ctx, record.TenantID, func(db projectDB) error {
+	err = s.projectWrite(ctx, record.TenantID, func(db projectDB) error {
 		_, err := db.Exec(ctx, s.projectQuery(`
 			INSERT INTO projects (tenant_id, project_id, name, description, logo)
 			VALUES (?, ?, ?, ?, ?)`),
@@ -346,12 +389,12 @@ func (s *Store) CreateProject(ctx context.Context, record ProjectRecord) (Projec
 // optional source session in one transaction. The source session is linked, but
 // its Bot is not added to project_members: membership is exactly memberBotIDs.
 func (s *Store) CreateProjectBundle(ctx context.Context, record ProjectRecord, memberBotIDs []string, sourceSessionID *uuid.UUID) (ProjectRecord, error) {
-	record = normalizeProjectRecord(record)
+	record, err := normalizeProjectRecord(record)
+	if err != nil {
+		return ProjectRecord{}, err
+	}
 	if record.TenantID == uuid.Nil || record.ProjectID == uuid.Nil || record.Name == "" {
 		return ProjectRecord{}, invalidIdentity("create project", "tenant, project id and name are required")
-	}
-	if !json.Valid(record.Logo) {
-		return ProjectRecord{}, invalidIdentity("create project", "logo must be valid JSON")
 	}
 	unique := make(map[string]bool, len(memberBotIDs))
 	for _, raw := range memberBotIDs {
@@ -360,7 +403,7 @@ func (s *Store) CreateProjectBundle(ctx context.Context, record ProjectRecord, m
 			unique[botID] = true
 		}
 	}
-	err := s.projectWrite(ctx, record.TenantID, func(db projectDB) error {
+	err = s.projectWrite(ctx, record.TenantID, func(db projectDB) error {
 		if _, err := db.Exec(ctx, s.projectQuery(`
 			INSERT INTO projects (tenant_id, project_id, name, description, logo)
 			VALUES (?, ?, ?, ?, ?)`),
@@ -492,14 +535,14 @@ func (s *Store) ListProjects(ctx context.Context, tenantID uuid.UUID, includeArc
 
 // UpdateProject replaces name/description/logo.
 func (s *Store) UpdateProject(ctx context.Context, record ProjectRecord) (ProjectRecord, error) {
-	record = normalizeProjectRecord(record)
+	record, err := normalizeProjectRecord(record)
+	if err != nil {
+		return ProjectRecord{}, err
+	}
 	if record.TenantID == uuid.Nil || record.ProjectID == uuid.Nil || record.Name == "" {
 		return ProjectRecord{}, invalidIdentity("update project", "tenant, project id and name are required")
 	}
-	if !json.Valid(record.Logo) {
-		return ProjectRecord{}, invalidIdentity("update project", "logo must be valid JSON")
-	}
-	err := s.projectWrite(ctx, record.TenantID, func(db projectDB) error {
+	err = s.projectWrite(ctx, record.TenantID, func(db projectDB) error {
 		tag, err := db.Exec(ctx, s.projectQuery(`
 			UPDATE projects
 			   SET name = ?, description = ?, logo = ?, updated_at = ?

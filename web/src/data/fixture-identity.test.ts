@@ -4,7 +4,15 @@
 // ancestors are the parents that live elsewhere, the stream is the asked
 // session's own ledger only, and the event page is the newest N.
 import { expect, test } from "nsh/test";
-import { FixtureIdentity, fixtureBotId, fixtureForkSessionId, fixtureRunSessionId } from "./fixture-identity";
+import {
+  FixtureIdentity,
+  FIXTURE_BOT_AVATAR_SUPPORT_FILE_ID,
+  FIXTURE_PROJECT_LOGO_FILE_ID,
+  fixtureBotId,
+  fixtureForkSessionId,
+  fixtureRunSessionId,
+} from "./fixture-identity";
+import { fixtureBlobUrl } from "./blob-image";
 import { KeelApiError } from "./http";
 
 test("fixture taskPanel: 成员只认本会话卡的子卡，事件流不抄别的会话", async () => {
@@ -68,10 +76,12 @@ test("fixture work navigation: project creation persists only the selected membe
   const created = await identity.createProject({
     name: "发布验收",
     description: "只关联来源会话，成员来自最终选择。",
-    logo: { text: "验", fontSize: 16, pattern: "dots", shape: "circle" },
+    logo: { fileId: FIXTURE_PROJECT_LOGO_FILE_ID },
     memberBotIds: [selectedBotId],
     sessionId: "demo-approval",
   });
+  expect(created.logo).toEqual({ fileId: FIXTURE_PROJECT_LOGO_FILE_ID });
+  expect(fixtureBlobUrl(FIXTURE_PROJECT_LOGO_FILE_ID)?.startsWith("data:image/svg+xml")).toBe(true);
   const detail = await identity.getProjectDetail(created.projectId);
   expect(detail.members.map((member) => member.botId)).toEqual([selectedBotId]);
   expect(detail.sessionIds).toEqual(["demo-approval"]);
@@ -88,6 +98,25 @@ test("fixture work navigation: project creation persists only the selected membe
   const emptyDetail = await identity.getProjectDetail(empty.projectId);
   expect(emptyDetail.members).toEqual([]);
   expect(emptyDetail.sessionIds).toEqual([]);
+});
+
+test("fixture icons: project and Bot avatars resolve to real image bytes", async () => {
+  const identity = new FixtureIdentity();
+  const projects = await identity.listProjects();
+  expect(projects[0]?.logo).toEqual({ fileId: FIXTURE_PROJECT_LOGO_FILE_ID });
+  expect(fixtureBlobUrl(FIXTURE_PROJECT_LOGO_FILE_ID)?.startsWith("data:image/svg+xml")).toBe(true);
+  const bots = await identity.listBots(100, true);
+  const support = bots.items.find((bot) => bot.name === "客服一号");
+  expect(support?.avatar).toEqual({ kind: "image", fileId: FIXTURE_BOT_AVATAR_SUPPORT_FILE_ID });
+  expect(fixtureBlobUrl(FIXTURE_BOT_AVATAR_SUPPORT_FILE_ID)?.startsWith("data:image/svg+xml")).toBe(true);
+  // The fixture write edge mirrors the live one: a text avatar is refused.
+  let refused = false;
+  try {
+    await identity.updateBot(support!.botId, { avatar: { kind: "text", text: "客" } });
+  } catch (error) {
+    refused = error instanceof KeelApiError && error.status === 400;
+  }
+  expect(refused).toBe(true);
 });
 
 test("fixture work navigation: account pins reorder, unpin and reject stale versions", async () => {

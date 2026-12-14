@@ -5,7 +5,7 @@ import { KeelApiError, errorMessageOf } from "./http";
 import { store } from "./store";
 import type { IdentityApi } from "./identity-api";
 import { can } from "./permissions";
-import type { CreateProjectInput, PinSnapshot, ProjectDetail, ProjectLogoConfig, WorkApi, WorkProject } from "./work-contract";
+import type { CreateProjectInput, PinSnapshot, ProjectDetail, ProjectLogoDraft, WorkApi, WorkProject } from "./work-contract";
 
 
 export type WorkMode = "bots" | "projects" | "sessions";
@@ -85,11 +85,11 @@ class WorkNavigationStore {
   readonly projectDescription = signal("");
   readonly projectLogoText = signal("");
   readonly projectLogoFontSize = signal("15");
-  readonly projectLogoPattern = signal<ProjectLogoConfig["pattern"]>("none");
+  readonly projectLogoPattern = signal<ProjectLogoDraft["pattern"]>("none");
   readonly projectLogoStart = signal("");
   readonly projectLogoEnd = signal("");
   readonly projectLogoAngle = signal("135");
-  readonly projectLogoShape = signal<ProjectLogoConfig["shape"]>("rounded");
+  readonly projectLogoShape = signal<ProjectLogoDraft["shape"]>("rounded");
   readonly memberIds = signal<string[]>([]);
   readonly createError = signal<string | null>(null);
   private apiOverride: WorkApi | null = null;

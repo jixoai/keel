@@ -143,10 +143,11 @@ func TestWorkIAProjectRoutesAndProjection(t *testing.T) {
 	defer server.Close()
 	ctx := context.Background()
 
-	// Create a project with an explicit member.
+	// Create a project with an explicit member and an image logo reference.
+	logoID := completeTestBlob(t, st, tenant, "image/png")
 	created := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/projects", tenant, map[string]any{
 		"name": "售后支持", "description": "退款与换货", "memberBotIds": []string{botID},
-		"logo": map[string]any{"text": "售", "shape": "square"},
+		"logo": map[string]any{"fileId": logoID.String()},
 	}, nil)
 	if created != http.StatusCreated {
 		t.Fatalf("create project = %d", created)

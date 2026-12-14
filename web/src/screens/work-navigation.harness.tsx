@@ -20,6 +20,7 @@ import {
   setDeploymentCapabilities,
 } from "../data/capabilities";
 import { KeelHttp, type FetchLike } from "../data/http";
+import { setIconUploaderForTest } from "../data/blob-image";
 import type { IdentityApi } from "../data/identity-api";
 import { setEffectivePermissions } from "../data/permissions";
 import { sessionQueryAccess } from "../data/session-query";
@@ -33,6 +34,13 @@ const exportOn = scenario() === "export-on";
 const apiScenario = scenario() === "source-gone" || scenario() === "account-switch";
 
 const capturedCreate = signal("");
+/** The icon save path renders a blob; this harness has no file endpoint, so it
+ * records the blob's MIME as the upload answer and returns a stable fileId. */
+const capturedLogoMime = signal("");
+setIconUploaderForTest(async (blob) => {
+  capturedLogoMime.set(blob.type);
+  return { fileId: "harness-logo-image" };
+});
 
 const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -155,6 +163,7 @@ mount(() => (
   <View style={{ flex: 1 }}>
     <Text testID="harness-work-state">{stateLine()}</Text>
     {apiScenario ? <Text testID="harness-created">{`captured=${capturedCreate()}`}</Text> : null}
+    <Text testID="harness-logo-mime">{`logo-mime=${capturedLogoMime()}`}</Text>
     <WorkNavigation onSelect={() => {}} activeId={null} wide={true} />
   </View>
 ));

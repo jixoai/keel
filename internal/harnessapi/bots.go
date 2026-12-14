@@ -495,6 +495,12 @@ type botPersonaRequest struct {
 	Instruction string `json:"instruction"`
 }
 
+// CodeTextAvatarRetired is the field code for a write that still sends a text
+// avatar document. Change keel-icon-image-storage replaced the stored kind with
+// a rendered image; the error names the replacement instead of accepting a row
+// no new consumer may draw from a recipe.
+const CodeTextAvatarRetired = "text_avatar_retired"
+
 type botWriteRequest struct {
 	BotID        string            `json:"botId"`
 	Name         string            `json:"name"`
@@ -585,6 +591,17 @@ func botRecordFrom(tenantID uuid.UUID, request botWriteRequest, existing *store.
 				return store.BotRecord{}, err
 			}
 			avatar = avatar.Normalized()
+			// Change keel-icon-image-storage: a text avatar is an input, not a
+			// stored kind. The client renders the glyph to an image and sends
+			// kind:"image"; a text document here is a retired write shape. Legacy
+			// rows stay readable (botViewOf projects them unchanged) and an
+			// unrelated PATCH never rewrites them.
+			if avatar.Kind == botteam.AvatarKindText {
+				return store.BotRecord{}, &botteam.ValidationError{Errors: []botteam.FieldError{{
+					Field: "avatar.kind", Code: CodeTextAvatarRetired,
+					Message: "text avatars are no longer stored; render the glyph to an image and send avatar.kind=image",
+				}}}
+			}
 			// Canonicalize an image file id that parses; a malformed id is left
 			// for the domain validation to refuse with its field error.
 			if avatar.Kind == botteam.AvatarKindImage && avatar.FileID != "" {

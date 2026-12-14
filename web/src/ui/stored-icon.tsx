@@ -1,0 +1,92 @@
+// A stored icon image (change keel-icon-image-storage).
+//
+// The persisted fact is a `fileId`; this component is the one consumer path.
+// It resolves the id to a fixture image URL or the platform blob route, and
+// mints the `file:<id>` web ticket an <Image> source needs on a live server.
+// It never draws a text/pattern recipe.
+import { cleanup, effect, Image, platform, signal, View } from "nsh";
+import type { JSX, StyleProp, ViewStyle } from "nsh";
+import { appendWebTicket, fileWebTicket } from "../data/attachments";
+import { iconBlobUrl, requiresFileTicket } from "../data/blob-image";
+import { store } from "../data/store";
+import { color, radius, corners } from "./kit";
+
+export function StoredIcon(props: {
+  fileId?: string | null;
+  size?: number;
+  shape?: "rounded" | "circle" | "square";
+  fallback?: JSX.Element;
+  accessibilityLabel?: string;
+  testID?: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const size = () => props.size ?? 32;
+  const src = signal<string | null>(null);
+  /** The terminal host draws no image bytes: its honest projection is the
+   * letter/glyph fallback (the stored image is still the persisted fact). */
+  const shown = () => (platform.idiom === "terminal" ? null : src());
+  const borderRadius = () =>
+    props.shape === "circle" ? radius.pill : props.shape === "square" ? 0 : radius.md;
+  effect(() => {
+    const fileId = props.fileId ?? "";
+    if (!fileId || platform.idiom === "terminal") {
+      src.set(null);
+      return;
+    }
+    const base = iconBlobUrl(fileId);
+    if (!requiresFileTicket(base)) {
+      src.set(base);
+      return;
+    }
+    let live = true;
+    cleanup(() => {
+      live = false;
+    });
+    void fileWebTicket(fileId, (audience) => store.webTicket(audience))
+      .then((ticket) => {
+        if (live) src.set(appendWebTicket(base, ticket));
+      })
+      .catch(() => {
+        // A local-only deployment mints no ticket; the anonymous URL is that
+        // mode's policy (same rule as attachment thumbnails).
+        if (live) src.set(base);
+      });
+  });
+  return (
+    <View
+      style={{
+        width: size(),
+        height: size(),
+        flexShrink: 0,
+        borderRadius: borderRadius(),
+        ...corners(),
+        overflow: "hidden",
+        alignItems: "center",
+        justifyContent: "center",
+        ...(props.style ?? {}),
+      }}
+    >
+      {shown() ? (
+        <Image
+          testID={props.testID}
+          src={shown() ?? undefined}
+          accessibilityLabel={props.accessibilityLabel}
+          style={{ width: "100%", height: "100%" }}
+        />
+      ) : (
+        props.fallback ?? (
+          <View
+            testID={props.testID ? `${props.testID}-fallback` : undefined}
+            style={{
+              width: "100%",
+              height: "100%",
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: color.brandMuted,
+            }}
+          />
+        )
+      )}
+    </View>
+  );
+}

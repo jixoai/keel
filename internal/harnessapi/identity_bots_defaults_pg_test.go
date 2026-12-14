@@ -7,6 +7,7 @@ package harnessapi
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"testing"
@@ -30,6 +31,19 @@ func completeTestBlob(t *testing.T, st *store.Store, tenant uuid.UUID, mime stri
 	}
 	if err := st.CompleteBlob(ctx, tenant, id, 1); err != nil {
 		t.Fatalf("complete blob: %v", err)
+	}
+	return id
+}
+
+// incompleteTestBlob reserves metadata for an upload but never marks it
+// complete: the reference check must refuse it.
+func incompleteTestBlob(t *testing.T, st *store.Store, tenant uuid.UUID, mime string) uuid.UUID {
+	t.Helper()
+	raw := []byte("incomplete-bytes-for-" + mime)
+	sum := sha256.Sum256(raw)
+	id, _, err := st.CreateBlob(context.Background(), tenant, uuid.New(), sum[:], int64(len(raw)), mime, store.StoragePGChunked)
+	if err != nil {
+		t.Fatalf("create incomplete blob: %v", err)
 	}
 	return id
 }
@@ -107,37 +121,77 @@ func TestBotsHTTPDefaultReasoningAndAvatar(t *testing.T) {
 		t.Fatalf("listed avatar = %v", listedAvatar)
 	}
 
-	// Text and mascot avatars round-trip, including an explicit preset 0.
+	// Text avatars are retired as a write shape (change
+	// keel-icon-image-storage): the client renders the glyph and sends an image.
+	// The refusal names the field and leaves the stored image untouched.
 	status, body = env.asAlice(http.MethodPatch, botPath, map[string]any{
 		"avatar": map[string]any{"kind": "text", "text": "K", "preset": 0},
 	})
-	wantStatus(t, status, body, http.StatusOK, "write text avatar")
+	wantStatus(t, status, body, http.StatusBadRequest, "write text avatar")
+	if fields, _ := body["fields"].([]any); len(fields) == 0 {
+		t.Fatalf("text avatar refusal carries no fields: %v", body)
+	}
+	status, body = env.asAlice(http.MethodGet, botPath, nil)
+	wantStatus(t, status, body, http.StatusOK, "read after refused text avatar")
 	view, _ = body["bot"].(map[string]any)
 	avatar, _ = view["avatar"].(map[string]any)
-	if avatar["kind"] != "text" || avatar["text"] != "K" || avatar["preset"] != float64(0) {
-		t.Fatalf("text avatar = %v", avatar)
+	if avatar["kind"] != "image" || avatar["fileId"] != imageID.String() {
+		t.Fatalf("refused text write changed the avatar: %v", avatar)
 	}
+
+	// A legacy text row (written before the change) is still projected
+	// honestly; the read path does not rewrite it into another kind.
+	legacy := env.aliceBot
+	legacy.Avatar = json.RawMessage(`{"kind":"text","text":"K","preset":0}`)
+	if _, err := env.st.UpdateBot(context.Background(), legacy, false); err != nil {
+		t.Fatalf("seed legacy text avatar: %v", err)
+	}
+	status, body = env.asAlice(http.MethodGet, botPath, nil)
+	wantStatus(t, status, body, http.StatusOK, "read legacy text avatar")
+	view, _ = body["bot"].(map[string]any)
+	avatar, _ = view["avatar"].(map[string]any)
+	if avatar["kind"] != "text" || avatar["text"] != "K" {
+		t.Fatalf("legacy text avatar = %v", avatar)
+	}
+
+	// mascot avatars remain writable and keep an explicit 0 nonce.
 	status, body = env.asAlice(http.MethodPatch, botPath, map[string]any{
-		"avatar": map[string]any{"kind": "mascot", "nonce": 3},
+		"avatar": map[string]any{"kind": "mascot", "nonce": 0},
 	})
 	wantStatus(t, status, body, http.StatusOK, "write mascot avatar")
+	view, _ = body["bot"].(map[string]any)
+	avatar, _ = view["avatar"].(map[string]any)
+	if avatar["kind"] != "mascot" || avatar["nonce"] != float64(0) {
+		t.Fatalf("mascot avatar = %v", avatar)
+	}
 
 	// An unknown key inside the avatar is refused, not silently dropped.
 	status, body = env.asAlice(http.MethodPatch, botPath, map[string]any{
-		"avatar": map[string]any{"kind": "text", "text": "K", "bogus": 1},
+		"avatar": map[string]any{"kind": "image", "fileId": imageID.String(), "bogus": 1},
 	})
 	wantStatus(t, status, body, http.StatusBadRequest, "unknown avatar key")
 
-	// A missing file and a non-image file are refused.
+	// A missing file, an incomplete upload, a non-image file and a foreign
+	// tenant's blob are all refused.
 	status, body = env.asAlice(http.MethodPatch, botPath, map[string]any{
 		"avatar": map[string]any{"kind": "image", "fileId": uuid.NewString()},
 	})
 	wantStatus(t, status, body, http.StatusBadRequest, "unknown avatar file")
+	incompleteID := incompleteTestBlob(t, env.st, env.tenant, "image/png")
+	status, body = env.asAlice(http.MethodPatch, botPath, map[string]any{
+		"avatar": map[string]any{"kind": "image", "fileId": incompleteID.String()},
+	})
+	wantStatus(t, status, body, http.StatusBadRequest, "incomplete avatar file")
 	textID := completeTestBlob(t, env.st, env.tenant, "text/plain")
 	status, body = env.asAlice(http.MethodPatch, botPath, map[string]any{
 		"avatar": map[string]any{"kind": "image", "fileId": textID.String()},
 	})
 	wantStatus(t, status, body, http.StatusBadRequest, "non-image avatar file")
+	foreignID := completeTestBlob(t, env.st, env.otherTenant, "image/png")
+	status, body = env.asAlice(http.MethodPatch, botPath, map[string]any{
+		"avatar": map[string]any{"kind": "image", "fileId": foreignID.String()},
+	})
+	wantStatus(t, status, body, http.StatusBadRequest, "foreign tenant avatar file")
 
 	// null clears the avatar.
 	status, body = env.asAlice(http.MethodPatch, botPath, map[string]any{"avatar": nil})

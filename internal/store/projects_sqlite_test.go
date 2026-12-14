@@ -22,10 +22,18 @@ func TestSQLiteProjectMembershipAndSessionLinks(t *testing.T) {
 
 	project, err := st.CreateProject(ctx, ProjectRecord{
 		TenantID: tenant, ProjectID: uuid.New(), Name: "  售后支持  ",
-		Description: "退款与换货", Logo: json.RawMessage(`{"text":"售","shape":"square"}`),
+		Description: "退款与换货", Logo: json.RawMessage(`{"fileId":"` + uuid.NewString() + `"}`),
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The persisted logo is the canonical image reference; a recipe shape is
+	// refused by the store contract (change keel-icon-image-storage).
+	if _, err := st.CreateProject(ctx, ProjectRecord{
+		TenantID: tenant, ProjectID: uuid.New(), Name: "配方项目",
+		Logo: json.RawMessage(`{"text":"售","pattern":"dots","shape":"circle"}`),
+	}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("recipe logo err = %v, want ErrInvalid", err)
 	}
 	if project.Name != "售后支持" || project.Description != "退款与换货" {
 		t.Fatalf("project = %+v", project)
