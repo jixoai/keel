@@ -117,11 +117,17 @@ export interface TurnView {
 export interface DecisionView {
   decisionId: string;
   seq: number;
+  /** Server decision kind (confirm, choice, prompt, or plugin-defined). */
+  kind?: string;
   question: string;
   options: Array<{ optionId: string; label: string; description?: string }>;
+  /** True when the server accepts a free-text answer. */
+  allowFreeText?: boolean;
   recommendation?: string;
+  deadline?: number;
   status: "open" | "answered" | "timeout" | "cancelled";
-  answer?: string;
+  /** Durable answer as recorded by the decision journal. */
+  answer?: { optionId?: string; text?: string } | string;
 }
 
 export interface QueueItemView {
@@ -222,7 +228,7 @@ export interface ConversationView {
 export interface SurfaceCommands {
   send(text: string, opts: { requestId: string; delivery: Delivery }): Promise<void>;
   stop(): Promise<void>;
-  answerDecision(decisionId: string, answer: string): Promise<void>;
+  answerDecision(decisionId: string, answer: string, text?: string): Promise<void>;
   upload?(file: Blob): Promise<{ fileId: string }>;
   /** 编辑一条未消费输入。`text`/`attachments`/`delivery` 省略即保留原值；
    * 返回服务端的权威投影（已消费 → 409 `input_consumed`）。 */

@@ -90,7 +90,7 @@ import type {
 } from "./contract";
 import type { ExternalProjectionView } from "./oar-projection";
 import type { UpdateApi } from "./update";
-import { asString, payloadOf, textOf, contentOf } from "./wire";
+import { asString, instantOf, payloadOf, textOf, contentOf } from "./wire";
 import { providerCredentialSecretName } from "./model-catalog";
 import { refreshDeploymentCapabilities, setDeploymentCapabilities } from "./capabilities";
 import type {
@@ -4042,16 +4042,12 @@ class KeelStore {
       const status = asString(payload.status);
       const question = asString(payload.question) ?? asString(payload.prompt) ?? "需要你的确认";
       const decisionId = asString(payload.decisionId) ?? asString(payload.id);
-      const rawDeadline = payload.timeoutAt ?? payload.expiresAt;
-      let deadline: number | undefined;
-      if (typeof rawDeadline === "number" && Number.isFinite(rawDeadline)) {
-        deadline = rawDeadline < 1e12 ? rawDeadline * 1000 : rawDeadline;
-      } else if (typeof rawDeadline === "string") {
-        const parsed = Date.parse(rawDeadline);
-        if (Number.isFinite(parsed)) deadline = parsed;
-      }
-      if (decisionId && deadline !== undefined) {
-        this.decisionDeadlines.update((map) => ({ ...map, [decisionId]: deadline! }));
+      // `deadline` (RFC3339 on the product wire) wins; older/fixture payloads
+      // name the same fact `timeoutAt`/`expiresAt`. Accept all three and both
+      // epoch scales so the card's countdown never depends on one spelling.
+      const projectedDeadline = instantOf(payload.deadline ?? payload.timeoutAt ?? payload.expiresAt);
+      if (decisionId && projectedDeadline !== undefined) {
+        this.decisionDeadlines.update((map) => ({ ...map, [decisionId]: projectedDeadline }));
       }
       if (status === "open" || status === undefined) {
         // One notification per decision (C13): a reconnect replay of the same
@@ -4125,6 +4121,15 @@ class KeelStore {
         // One row per decision: the poll runs once a second while a turn is
         // parked, so only a row that moved (status, journal seq) is applied.
         const applied = `${row.status}:${row.seq}`;
+        // The http projection normalizes the deadline spellings into
+        // `deadline`; another transport implementing this seam may pass the
+        // raw `timeoutAt`/`expiresAt` (and seconds) through. Accept them all.
+        const aliases = row as DecisionView & { timeoutAt?: unknown; expiresAt?: unknown };
+        const rowDeadline =
+          instantOf(aliases.deadline) ?? instantOf(aliases.timeoutAt) ?? instantOf(aliases.expiresAt);
+        if (rowDeadline !== undefined) {
+          this.decisionDeadlines.update((map) => ({ ...map, [row.decisionId]: rowDeadline }));
+        }
         if (this.appliedDecisions.get(row.decisionId) === applied) continue;
         const kind =
           row.status === "answered"
@@ -4139,8 +4144,11 @@ class KeelStore {
           kind,
           payload: {
             decisionId: row.decisionId,
+            ...(row.kind ? { kind: row.kind } : {}),
             question: row.question,
             prompt: row.question,
+            ...(row.allowFreeText !== undefined ? { allowFreeText: row.allowFreeText } : {}),
+            ...(rowDeadline !== undefined ? { deadline: rowDeadline } : {}),
             options: row.options.map((option) => ({
               optionId: option.optionId,
               id: option.optionId,
@@ -4623,13 +4631,16 @@ class KeelStore {
   /** Answer an open decision. Returns false when nothing was written (no open
    * session, an already-answered id, or a refused write); the ChatView host
    * uses the fact, existing callers ignore it. */
-  async answerDecision(decisionId: string, answer: string): Promise<boolean> {
+  async answerDecision(decisionId: string, answer: string, text?: string): Promise<boolean> {
     const sessionId = this.activeId();
     if (!sessionId || this.answered.has(decisionId)) return false;
     this.answered.add(decisionId);
     try {
-      await this.client.commands(sessionId).answerDecision(decisionId, answer);
-      this.engine?.answerDecisionLocal(decisionId, answer);
+      await this.client.commands(sessionId).answerDecision(decisionId, answer, text);
+      this.engine?.answerDecisionLocal(decisionId, {
+        ...(answer ? { optionId: answer } : {}),
+        ...(text !== undefined ? { text } : {}),
+      });
       // A destructive command's question is answered: replay the SAME
       // requestId so the host executes it once (or records the refusal).
       this.replayPendingForDecision(decisionId);

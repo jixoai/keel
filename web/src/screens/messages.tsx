@@ -43,6 +43,7 @@ import {
   Empty,
   EmptyContent,
   IconButton,
+  Input,
   Separator,
   Spinner,
   alpha,
@@ -1482,7 +1483,7 @@ export function ApprovalCard(props: {
   submitting: () => boolean;
   /** A read-only embed: the options stay readable and are not answerable. */
   readOnly?: boolean;
-  onAnswer: (decisionId: string, optionId: string) => void;
+  onAnswer: (decisionId: string, optionId: string, text?: string) => void;
   now: () => number;
 }) {
   const open = () => props.decision().status === "open";
@@ -1499,10 +1500,19 @@ export function ApprovalCard(props: {
     const left = Math.max(0, Math.round((deadline - props.now()) / 1000));
     return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   };
+  const promptDraft = signal("");
+  const freeText = () => props.decision().allowFreeText === true;
+  const submitPrompt = () => {
+    const text = promptDraft().trim();
+    if (!text || locked()) return;
+    props.onAnswer(props.decision().decisionId, "", text);
+  };
   const answerLabel = () => {
     const answer = props.decision().answer;
     if (!answer) return "";
-    return props.decision().options.find((option) => option.optionId === answer)?.label ?? answer;
+    const optionId = typeof answer === "string" ? answer : answer.optionId;
+    const text = typeof answer === "string" ? undefined : answer.text || undefined;
+    return text || props.decision().options.find((option) => option.optionId === optionId)?.label || optionId || "";
   };
   const withSubtitles = () => props.decision().options.every((option) => !!option.description);
   /** The keyboard cursor's option — undefined until the terminal's ↑↓ moved
@@ -1621,6 +1631,27 @@ export function ApprovalCard(props: {
                 when={cancelled()}
                 else={
                   <View style={{ gap: space.sm }}>
+                    <If when={freeText()}>
+                      <View style={{ gap: space.sm }}>
+                        <Input
+                          testID="approval-prompt-input"
+                          accessibilityLabel="审批自由文本回答"
+                          value={promptDraft()}
+                          onChange={promptDraft.set}
+                          onSubmit={submitPrompt}
+                          placeholder="输入回答…"
+                          disabled={locked()}
+                          maxLength={2000}
+                        />
+                        <Button
+                          testID="approval-prompt-submit"
+                          accessibilityLabel="提交审批回答"
+                          disabled={locked() || promptDraft().trim() === ""}
+                          onPress={submitPrompt}
+                        >提交</Button>
+                      </View>
+                    </If>
+                    <If when={props.decision().options.length > 0}>
                     {/* Approval choices are actions, not a persistent toggle set. */}
                     <View
                       accessibilityLabel={`审批操作：${props.decision().question}`}
@@ -1707,13 +1738,14 @@ export function ApprovalCard(props: {
                         );
                       })}
                     </View>
+                    </If>
                     <If when={props.submitting()}>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
                         <Spinner size={iconSize.sm} tint={color.brand} />
                         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>提交中…</Text>
                       </View>
                     </If>
-                    <If when={platform.idiom === "terminal"}>
+                    <If when={platform.idiom === "terminal" && props.decision().options.length > 0}>
                       <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
                         ↑↓ 选择 · Enter 确认
                       </Text>

@@ -118,6 +118,8 @@ export interface ChatViewDecisionAnswer {
   sessionId: string;
   decisionId: string;
   optionId: string;
+  /** Free-text answer for prompt decisions. */
+  text?: string;
   question: string;
 }
 

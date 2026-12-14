@@ -321,8 +321,8 @@ function SystemBarActions() {
       <BarAction
         testID="system-bar-notifications"
         icon="bell"
-        label={pending() > 0 ? `通知，${pending()} 个待审批` : "通知"}
-        terminalLabel={pending() > 0 ? `通知${pending()}` : "通知"}
+        label={pending() > 0 ? t("shell.notifications.pending", { count: pending() }) : t("shell.notifications")}
+        terminalLabel={pending() > 0 ? t("shell.notifications.terminal", { count: pending() }) : t("shell.notifications")}
         count={pending()}
         onPress={() => notificationPanelOpen.set(true)}
       />

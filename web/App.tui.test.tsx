@@ -72,6 +72,10 @@ test("TUI: Project chip locates its older session and one press collapses the gr
   await app.waitFor("id:session-row-located-demo-parked");
   expect(app.shows("id:session-row-demo-parked")).toBe(true);
   expect(app.shows("id:conversation-list")).toBe(false);
+  // The project card can render before the whole session page has arrived;
+  // the collapse affordance exists only once every session of the Bot group
+  // (including the newest one) is loaded. Wait for it instead of racing it.
+  await app.waitFor("text:收起");
   await app.press("text:收起");
   await app.waitFor("text:查看其余 1 条会话");
   await app.waitFor("id:session-row-demo-parked", { state: "gone" });
@@ -448,7 +452,9 @@ test("TUI: 打磨——不落裸 id/等待确认不是思考/错误横幅与重�
 
   // C8：空态建议只预填——草稿就是建议原文，且空态仍在（没有自动发送）。
   await app.press("label:返回会话列表");
-  await app.press("text:还没有消息");
+  // The approval-prompt sessions also have no messages yet; open the fixture's
+  // empty session by id instead of the now-ambiguous preview text.
+  await app.press("id:session-row-demo-empty");
   await app.waitFor("text:从一件事开始");
   await app.press("label:填入建议，不会发送：把这段材料整理成清晰的行动项");
   await app.waitFor("text:/把这段材料整理成清晰的行动项/");

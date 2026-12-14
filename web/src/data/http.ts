@@ -83,6 +83,7 @@ import type {
 import { parseProjectChip, parseProjectDetail, parsePinSnapshot, parseWorkBot, parseWorkProject } from "./work-contract";
 import type { CreateProjectInput, PinSnapshot, ProjectDetail, WorkProject } from "./work-contract";
 import { PartialAccumulator, type PartialFramePayload } from "./partial-stream";
+import { instantOf } from "./wire";
 import { parseQueueFacts } from "./queue";
 import { parseUpdateStatus, type UpdateStatus } from "./update";
 import { parseCommandCatalog } from "./commands";
@@ -1505,10 +1506,17 @@ export class KeelHttp implements SettingsApi, BoardApi {
     return rows.map((raw): DecisionView => {
       const row = asRecord(raw);
       const status = asStatus(row.status);
+      // The product API writes `deadline` (RFC3339); a fixture or a compatible
+      // backend may write `timeoutAt`/`expiresAt` as epoch seconds or
+      // milliseconds. `deadline` stays authoritative when both are present.
+      const deadline = instantOf(row.deadline) ?? instantOf(row.timeoutAt) ?? instantOf(row.expiresAt);
       return {
         decisionId: String(row.decisionId ?? row.id ?? ""),
         seq: numberOr(row.seq, 0),
+        ...(typeof row.kind === "string" ? { kind: row.kind } : {}),
         question: String(row.question ?? row.prompt ?? "需要你的确认"),
+        ...(typeof row.allowFreeText === "boolean" ? { allowFreeText: row.allowFreeText } : {}),
+        ...(deadline !== undefined ? { deadline } : {}),
         options: listOf(row.options).map((option): DecisionView["options"][number] => {
           const entry = asRecord(option);
           return {
@@ -1520,8 +1528,17 @@ export class KeelHttp implements SettingsApi, BoardApi {
         status,
         ...(typeof row.answer === "string"
           ? { answer: row.answer }
-          : row.answer && typeof row.answer === "object" && typeof asRecord(row.answer).optionId === "string"
-            ? { answer: String(asRecord(row.answer).optionId) }
+          : row.answer && typeof row.answer === "object"
+            ? {
+                answer: {
+                  ...(typeof asRecord(row.answer).optionId === "string"
+                    ? { optionId: String(asRecord(row.answer).optionId) }
+                    : {}),
+                  ...(typeof asRecord(row.answer).text === "string"
+                    ? { text: String(asRecord(row.answer).text) }
+                    : {}),
+                },
+              }
             : {}),
         ...(typeof row.recommendation === "string" ? { recommendation: row.recommendation } : {}),
       };
@@ -4325,7 +4342,7 @@ export class HttpCommands implements UiCommands {
     });
   }
 
-  async answerDecision(decisionId: string, answer: string): Promise<void> {
+  async answerDecision(decisionId: string, answer: string, text?: string): Promise<void> {
     await this.http.request(
       `/v1/sessions/${encodeURIComponent(this.sessionId)}/decisions/${encodeURIComponent(decisionId)}`,
       {
@@ -4334,7 +4351,7 @@ export class HttpCommands implements UiCommands {
         // The answer route decodes with DisallowUnknownFields: an extra
         // `answer` field made every approval card answer a 400, so the option
         // id is the whole body (free text goes in `text`, which no card uses).
-        body: JSON.stringify({ optionId: answer }),
+        body: JSON.stringify(text ? { optionId: answer || undefined, text } : { optionId: answer }),
       },
     );
   }

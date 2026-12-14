@@ -133,6 +133,7 @@ export class ConversationProjection {
   private pendingOrder: string[] = [];
   private decisions: DecisionView[] = [];
   private readonly decisionById = new Map<string, DecisionView>();
+  private readonly optimisticAnswerIds = new Set<string>();
   private commands: CommandInvocationView[] = [];
   /** The server's frozen set (from `pendingInputs[]`), used as a view override
    * until a live edit/withdraw fact makes the local derivation current. */
@@ -369,11 +370,12 @@ export class ConversationProjection {
   // ---------------------------------------------------------------------
 
   /** Optimistically marks a decision answered; first answer wins. Host POSTs separately. */
-  answerDecision(decisionId: string, answer: string): boolean {
+  answerDecision(decisionId: string, answer: DecisionView["answer"]): boolean {
     const row = this.decisionById.get(decisionId);
     if (!row || row.status !== "open") return false;
     row.status = "answered";
     row.answer = answer;
+    this.optimisticAnswerIds.add(decisionId);
     return true;
   }
 
@@ -442,6 +444,7 @@ export class ConversationProjection {
     this.pendingOrder = [];
     this.decisions = [];
     this.decisionById.clear();
+    this.optimisticAnswerIds.clear();
     this.commands = [];
     this.commandByRequest.clear();
     this.serverFrozen.clear();
@@ -965,6 +968,9 @@ export class ConversationProjection {
       const row: DecisionView = {
         decisionId: parsed.decisionId,
         seq: event.seq,
+        ...(parsed.kind ? { kind: parsed.kind } : {}),
+        ...(parsed.allowFreeText !== undefined ? { allowFreeText: parsed.allowFreeText } : {}),
+        ...(parsed.deadline !== undefined ? { deadline: parsed.deadline } : {}),
         question: parsed.question,
         options: parsed.options,
         status: parsed.status,
@@ -979,14 +985,18 @@ export class ConversationProjection {
     // Same decisionId => same row. Terminal statuses always win; the first
     // answer wins over a second answer.
     if (parsed.status === "answered") {
-      if (existing.status === "open") {
+      if (existing.status === "open" || this.optimisticAnswerIds.has(parsed.decisionId)) {
         existing.status = "answered";
-        existing.answer = parsed.answer;
+        if (parsed.answer !== undefined) existing.answer = parsed.answer;
+        this.optimisticAnswerIds.delete(parsed.decisionId);
       }
     } else if (parsed.status !== "open") {
       existing.status = parsed.status;
       if (parsed.answer !== undefined) existing.answer = parsed.answer;
     } else if (existing.status === "open") {
+      if (parsed.kind !== undefined) existing.kind = parsed.kind;
+      if (parsed.allowFreeText !== undefined) existing.allowFreeText = parsed.allowFreeText;
+      if (parsed.deadline !== undefined) existing.deadline = parsed.deadline;
       if (parsed.question !== "") existing.question = parsed.question;
       if (parsed.options.length > 0) existing.options = parsed.options;
       if (parsed.recommendation !== undefined) existing.recommendation = parsed.recommendation;
