@@ -166,6 +166,54 @@ func decodeFrameData[T any](t *testing.T, frame decisionSSEFrame) T {
 	return out
 }
 
+func TestDecisionStreamHTTPSensitiveMarker(t *testing.T) {
+	tenant, session := uuid.New(), uuid.New()
+	server, broker := newDecisionStreamAPI(t, tenant, session, &fakeAccess{})
+	stream := startDecisionStream(t, server, tenant, session, "")
+	defer stream.close()
+	if snapshot := readDecisionSSEFrame(t, stream.reader); snapshot.event != "decisions.snapshot" {
+		t.Fatalf("first frame = %+v", snapshot)
+	}
+
+	if _, _, err := broker.Open(context.Background(), harnessext.OpenDecisionRequest{
+		TenantID: tenant, SessionID: session, RequestID: "sensitive-sse",
+		Kind: "approval.prompt", Prompt: "Paste the API key", AllowFreeText: true, Sensitive: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	opened := readDecisionSSEFrame(t, stream.reader)
+	if opened.event != "decision.opened" {
+		t.Fatalf("opened frame = %+v", opened)
+	}
+	type frameBody struct {
+		Sensitive bool                `json:"sensitive"`
+		Decision  harnessext.Decision `json:"decision"`
+	}
+	body := decodeFrameData[frameBody](t, opened)
+	if !body.Sensitive || !body.Decision.Sensitive {
+		t.Fatalf("SSE frame lost the marker: %+v", body)
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(opened.data), &raw); err != nil {
+		t.Fatal(err)
+	}
+	if string(raw["sensitive"]) != "true" {
+		t.Fatalf("top-level sensitive = %s", raw["sensitive"])
+	}
+
+	// A reconnect snapshot carries the same durable fact.
+	later := startDecisionStream(t, server, tenant, session, "")
+	defer later.close()
+	frame := readDecisionSSEFrame(t, later.reader)
+	type snapshotBody struct {
+		Decisions []harnessext.Decision `json:"decisions"`
+	}
+	snapshot := decodeFrameData[snapshotBody](t, frame)
+	if len(snapshot.Decisions) != 1 || !snapshot.Decisions[0].Sensitive {
+		t.Fatalf("snapshot lost the marker: %+v", snapshot.Decisions)
+	}
+}
+
 func TestDecisionStreamHTTPSnapshotAndAllFrames(t *testing.T) {
 	tenant, session := uuid.New(), uuid.New()
 	server, broker := newDecisionStreamAPI(t, tenant, session, &fakeAccess{})

@@ -115,9 +115,13 @@ type Decision struct {
 	Prompt        string           `json:"prompt"`
 	Options       []DecisionOption `json:"options,omitempty"`
 	AllowFreeText bool             `json:"allowFreeText"`
-	Status        DecisionStatus   `json:"status"`
-	CreatedAt     time.Time        `json:"createdAt"`
-	Deadline      time.Time        `json:"deadline"`
+	// Sensitive marks a free-text answer the opener declared secret (a
+	// password, an API key). It is the only masking signal: clients must not
+	// infer it from Kind, prompt text or option ids. Default false.
+	Sensitive bool           `json:"sensitive"`
+	Status    DecisionStatus `json:"status"`
+	CreatedAt time.Time      `json:"createdAt"`
+	Deadline  time.Time      `json:"deadline"`
 	// Paused freezes the countdown: the remaining time is
 	// deadline - pausedAt, and a paused row never expires until resumed.
 	Paused     bool            `json:"paused"`
@@ -182,6 +186,11 @@ type OpenDecisionRequest struct {
 	Prompt        string
 	Options       []DecisionOption
 	AllowFreeText bool
+	// Sensitive marks a free-text answer whose value is secret. It is declared
+	// by the opener (approve's `sensitive`, an elicitation schema's
+	// `format: password` / `writeOnly: true`); nothing infers it. Default
+	// false means a plain input.
+	Sensitive bool
 	// Timeout bounds the wait (default 5 minutes, capped at 24 hours).
 	Timeout time.Duration
 }
@@ -230,14 +239,17 @@ type DecisionRow struct {
 	Prompt        string
 	Options       []DecisionOption
 	AllowFreeText bool
-	Status        DecisionStatus
-	CreatedAt     time.Time
-	Deadline      time.Time
-	Paused        bool
-	PausedAt      *time.Time
-	AnsweredAt    *time.Time
-	Answer        *DecisionAnswer
-	Events        []DecisionEvent
+	// Sensitive is the opener-declared masking marker; it is durable with the
+	// question and never derived from Kind.
+	Sensitive  bool
+	Status     DecisionStatus
+	CreatedAt  time.Time
+	Deadline   time.Time
+	Paused     bool
+	PausedAt   *time.Time
+	AnsweredAt *time.Time
+	Answer     *DecisionAnswer
+	Events     []DecisionEvent
 }
 
 // DecisionStore persists decision rows and their journals. Two
@@ -479,13 +491,15 @@ func (b *DecisionBroker) Open(ctx context.Context, req OpenDecisionRequest) (Dec
 	if row, err := b.store.Get(ctx, req.TenantID, req.SessionID, decisionID); err == nil {
 		// Already opened: the retry gets the stored decision (with whatever
 		// terminal state it reached meanwhile). The identity of the question is
-		// (requestId, kind, prompt, options): a different question cannot reuse
-		// an existing row, or a caller could squat an approval's derived id with
-		// a harmless-looking prompt and then answer it. An omitted options list
-		// is the API's "re-address the same question" shape, so it reuses the
-		// stored menu instead of conflicting.
+		// (requestId, kind, prompt, options, sensitive): a different question
+		// cannot reuse an existing row, or a caller could squat an approval's
+		// derived id with a harmless-looking prompt and then answer it. An
+		// omitted options list is the API's "re-address the same question" shape,
+		// so it reuses the stored menu instead of conflicting. The sensitivity
+		// marker belongs to the question shape: silently turning a masked
+		// question into a plain one under the same id would change the contract.
 		optionsMatch := len(req.Options) == 0 || sameDecisionOptions(row.Options, req.Options)
-		if row.Kind != req.Kind || row.Prompt != req.Prompt || !optionsMatch {
+		if row.Kind != req.Kind || row.Prompt != req.Prompt || row.Sensitive != req.Sensitive || !optionsMatch {
 			return Decision{}, false, fmt.Errorf(
 				"%w: requestId %q was already opened with a different kind/prompt", ErrDecisionConflict, requestID)
 		}
@@ -505,6 +519,7 @@ func (b *DecisionBroker) Open(ctx context.Context, req OpenDecisionRequest) (Dec
 		Prompt:        req.Prompt,
 		Options:       append([]DecisionOption(nil), req.Options...),
 		AllowFreeText: req.AllowFreeText,
+		Sensitive:     req.Sensitive,
 		Status:        DecisionOpen,
 		CreatedAt:     now,
 		Deadline:      now.Add(timeout),
@@ -1241,6 +1256,7 @@ func rowToDecision(row DecisionRow) Decision {
 		Prompt:        row.Prompt,
 		Options:       append([]DecisionOption(nil), row.Options...),
 		AllowFreeText: row.AllowFreeText,
+		Sensitive:     row.Sensitive,
 		Status:        row.Status,
 		CreatedAt:     row.CreatedAt,
 		Deadline:      row.Deadline,

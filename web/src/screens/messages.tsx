@@ -1541,6 +1541,12 @@ export function ApprovalCard(props: {
     return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   };
   const promptDraft = signal("");
+  /** The server declared the free-text answer secret; only this marker masks
+   * the input. Kind, option ids and the prompt are never a masking basis. */
+  const sensitive = () => props.decision().sensitive === true;
+  /** Whether a sensitive field is currently shown in plain text. The reveal is
+   * the reader's explicit choice and resets when the card settles. */
+  const revealed = signal(false);
   /** True when THIS card paused the server countdown because the reader
    * started typing. It stays true until a resume write is ACCEPTED, so a
    * refused/blurred/unmounted attempt can be retried instead of silently
@@ -1555,7 +1561,13 @@ export function ApprovalCard(props: {
     if (!answer) return "";
     const optionId = typeof answer === "string" ? answer : answer.optionId;
     const text = typeof answer === "string" ? undefined : answer.text || undefined;
-    return text || props.decision().options.find((option) => option.optionId === optionId)?.label || optionId || "";
+    const optionLabel = props.decision().options.find((option) => option.optionId === optionId)?.label;
+    if (sensitive()) {
+      // A sensitive answer body must never become rendered text. Only the
+      // menu's own label (a declared option, not typed content) may show.
+      return optionLabel ?? "";
+    }
+    return text || optionLabel || optionId || "";
   };
   const withSubtitles = () => props.decision().options.every((option) => !!option.description);
   /** The keyboard cursor's option — undefined until the terminal's ↑↓ moved
@@ -1671,11 +1683,22 @@ export function ApprovalCard(props: {
     promptDraft.set(value);
     if (value.length > 0) pauseForTyping();
   };
+  // A settled card must not keep a sensitive draft in its input state: the
+  // field unmounts, and a later reopen starts masked and empty.
+  effect(() => {
+    if (open()) return;
+    if (promptDraft() !== "") promptDraft.set("");
+    if (revealed()) revealed.set(false);
+  });
   const submitPrompt = async () => {
     const text = promptDraft().trim();
     if (!text || locked()) return;
     const decisionId = props.decision().decisionId;
     await props.onAnswer(decisionId, "", text);
+    if (!open()) {
+      promptDraft.set("");
+      revealed.set(false);
+    }
     // A refused answer leaves the row open. Re-arm a typing pause so the
     // decision can time out; the flag clears only when the server accepts.
     if (open() && pausedByTyping()) await resumeTypingPause();
@@ -1832,15 +1855,35 @@ export function ApprovalCard(props: {
                       <View style={{ gap: space.sm }}>
                         <Input
                           testID="approval-prompt-input"
-                          accessibilityLabel="审批自由文本回答"
+                          accessibilityLabel={sensitive() ? "审批敏感回答" : "审批自由文本回答"}
                           value={promptDraft()}
                           onChange={changeDraft}
                           onSubmit={submitPrompt}
                           onBlur={resumeOnLeave}
-                          placeholder="输入回答…"
+                          placeholder={sensitive() ? "输入敏感回答…" : "输入回答…"}
+                          masked={sensitive() && !revealed()}
                           disabled={locked()}
                           maxLength={2000}
                         />
+                        <If when={sensitive()}>
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+                            <Button
+                              testID="approval-sensitive-toggle"
+                              accessibilityLabel={revealed() ? "隐藏输入" : "显示输入"}
+                              label={revealed() ? "隐藏输入" : "显示输入"}
+                              variant="outline"
+                              size="sm"
+                              icon={revealed() ? "lock" : "key"}
+                              disabled={locked()}
+                              onPress={() => revealed.set(!revealed())}
+                            />
+                            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+                              {revealed()
+                                ? "输入内容当前可见，提交后不再回显。"
+                                : "输入内容已掩码；仅提交后由服务端记录。"}
+                            </Text>
+                          </View>
+                        </If>
                         <Button
                           testID="approval-prompt-submit"
                           accessibilityLabel="提交审批回答"

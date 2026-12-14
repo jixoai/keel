@@ -25,8 +25,11 @@ type decisionDoc struct {
 	Prompt        string           `json:"prompt"`
 	Options       []DecisionOption `json:"options,omitempty"`
 	AllowFreeText bool             `json:"allowFreeText,omitempty"`
-	CreatedAt     time.Time        `json:"createdAt"`
-	Deadline      time.Time        `json:"deadline"`
+	// Sensitive is the opener-declared masking marker. Omitted/false is the
+	// plain-input default.
+	Sensitive bool      `json:"sensitive,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+	Deadline  time.Time `json:"deadline"`
 	// Paused/PausedAt persist the server-owned countdown freeze. The remaining
 	// time is Deadline - PausedAt; a paused row never expires.
 	Paused   bool       `json:"paused,omitempty"`
@@ -236,6 +239,7 @@ func encodeDecisionDoc(row DecisionRow) (json.RawMessage, error) {
 		Prompt:        row.Prompt,
 		Options:       row.Options,
 		AllowFreeText: row.AllowFreeText,
+		Sensitive:     row.Sensitive,
 		CreatedAt:     row.CreatedAt,
 		Deadline:      row.Deadline,
 		Paused:        row.Paused,
@@ -280,6 +284,7 @@ func decodeDecisionTask(task store.TaskRow) (DecisionRow, error) {
 		Prompt:        doc.Prompt,
 		Options:       doc.Options,
 		AllowFreeText: doc.AllowFreeText,
+		Sensitive:     doc.Sensitive,
 		Status:        DecisionStatus(task.Status),
 		CreatedAt:     doc.CreatedAt,
 		Deadline:      doc.Deadline,

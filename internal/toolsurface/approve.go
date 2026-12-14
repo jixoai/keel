@@ -20,9 +20,11 @@ type ApproveBackend interface {
 var approveActions = []string{ActionConfirm, ActionPrompt, ActionChoice}
 
 const approveToolDescription = "Ask a human and wait for the durable answer (human-in-the-loop). " +
-	"Actions: confirm {prompt, yesLabel?, noLabel?} — approve or refuse; prompt {prompt} — a free-text answer; " +
-	"choice {prompt, options:[{id,label,description?}], allowOther?} — pick one option, where the 'other' escape is " +
-	"free text returned with validated:false. All actions accept timeoutMs (default 5m, max 24h) and requestId; " +
+	"Actions: confirm {prompt, yesLabel?, noLabel?} — approve or refuse; prompt {prompt, sensitive?} — a free-text answer; " +
+	"choice {prompt, options:[{id,label,description?}], allowOther?, sensitive?} — pick one option, where the 'other' escape is " +
+	"free text returned with validated:false. Set sensitive:true when the free-text answer is a secret (a password, an API key): " +
+	"the client masks the input and never echoes the value; sensitivity is never inferred from the prompt. " +
+	"All actions accept timeoutMs (default 5m, max 24h) and requestId; " +
 	"a retry with the same requestId addresses the same question, so after a timeout pass a new requestId to ask again. " +
 	"The call blocks until answered, times out (the persisted timed_out state; confirm's safe side is 'no') or the " +
 	"run is cancelled; the result carries the provenance (who answered, over which channel, validated/escape). " +
@@ -31,7 +33,7 @@ const approveToolDescription = "Ask a human and wait for the durable answer (hum
 func approveSchema() json.RawMessage {
 	return schema(`, "prompt":{"type":"string"}, ` +
 		`"options":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"label":{"type":"string"},"description":{"type":"string"}},"required":["id"]}}, ` +
-		`"yesLabel":{"type":"string"}, "noLabel":{"type":"string"}, "allowOther":{"type":"boolean"}, ` +
+		`"yesLabel":{"type":"string"}, "noLabel":{"type":"string"}, "allowOther":{"type":"boolean"}, "sensitive":{"type":"boolean"}, ` +
 		`"timeoutMs":{"type":"integer","minimum":0}, "requestId":{"type":"string"}`)
 }
 

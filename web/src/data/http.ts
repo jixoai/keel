@@ -371,6 +371,8 @@ const decisionRowOf = (raw: unknown): DecisionView | null => {
     ...(typeof row.kind === "string" ? { kind: row.kind } : {}),
     question: String(row.question ?? row.prompt ?? "需要你的确认"),
     ...(typeof row.allowFreeText === "boolean" ? { allowFreeText: row.allowFreeText } : {}),
+    // Server-declared masking only: absent or false stays a plain input.
+    ...(row.sensitive === true ? { sensitive: true } : {}),
     ...(deadline !== undefined ? { deadline } : {}),
     ...(typeof row.paused === "boolean" ? { paused: row.paused } : {}),
     ...(pausedAt !== undefined ? { pausedAt } : {}),

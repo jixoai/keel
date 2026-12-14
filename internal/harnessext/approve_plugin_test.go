@@ -314,3 +314,39 @@ func TestApprovePluginDeclaresOnlyInternalTools(t *testing.T) {
 		}
 	}
 }
+
+// TestApprovePromptSensitiveMarker pins issue #307's approve source: the tool's
+// optional `sensitive: true` is written onto the decision it opens, and the
+// mode's free-text semantics are untouched.
+func TestApprovePromptSensitiveMarker(t *testing.T) {
+	h := newApprovalHarness(t)
+	type outcome struct {
+		result agentcore.AgentToolResult
+		err    error
+	}
+	done := make(chan outcome, 1)
+	go func() {
+		result, err := h.tool(t, ApprovalToolPrompt).Execute(h.ctx, "call-1",
+			json.RawMessage(`{"prompt":"Paste the tenant API key","sensitive":true}`), nil)
+		done <- outcome{result: result, err: err}
+	}()
+	decision := h.waitForDecision(t)
+	if !decision.Sensitive {
+		t.Fatalf("approve did not record the sensitivity marker: %+v", decision)
+	}
+	if !decision.AllowFreeText || decision.Kind != approval.KindPrefix+approval.ModePrompt {
+		t.Fatalf("sensitivity changed the prompt semantics: %+v", decision)
+	}
+	h.answer(t, decision.DecisionID, "", "sk-live-0123456789")
+	select {
+	case out := <-done:
+		if out.err != nil {
+			t.Fatalf("execute: %v", out.err)
+		}
+		if doc := document(t, out.result); doc["status"] != "answered" {
+			t.Fatalf("document = %+v", doc)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("the approve tool did not return after the answer")
+	}
+}

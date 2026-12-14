@@ -352,6 +352,9 @@ export interface ParsedDecision {
   decisionId: string;
   kind?: string;
   allowFreeText?: boolean;
+  /** The server says the free-text answer is secret. Only an explicit true
+   * sets it; absent/false is a plain input. */
+  sensitive?: boolean;
   deadline?: number;
   question: string;
   options: Array<{ optionId: string; label: string; description?: string }>;
@@ -417,6 +420,7 @@ export function parseDecision(payload: unknown, fallbackStatus: DecisionStatus =
     decisionId: str(p.decisionId) ?? str(p.id) ?? str(p.decision_id) ?? "",
     kind: str(p.kind),
     allowFreeText: typeof p.allowFreeText === "boolean" ? p.allowFreeText : undefined,
+    sensitive: p.sensitive === true ? true : undefined,
     deadline: deadlineMs(p.deadline ?? p.timeoutAt ?? p.expiresAt),
     question: str(p.question) ?? str(p.prompt) ?? str(p.title) ?? "",
     options,

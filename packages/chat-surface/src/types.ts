@@ -123,6 +123,10 @@ export interface DecisionView {
   options: Array<{ optionId: string; label: string; description?: string }>;
   /** True when the server accepts a free-text answer. */
   allowFreeText?: boolean;
+  /** Server-provided marker: the free-text answer is secret and must be
+   * entered through a masked control. Absent/false means a plain input; the
+   * client must never infer this from `kind` or the question text. */
+  sensitive?: boolean;
   recommendation?: string;
   deadline?: number;
   /** The server froze the countdown (the decision is still open). The visible
