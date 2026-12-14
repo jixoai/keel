@@ -70,3 +70,8 @@
       搜索词、hits、Sheet、sourceSessionId、memberIds 全空，且之后提交不带旧 sessionId。
 - [ ] A 轴 P1-1 后端 project-side session link 越权属主分支既有问题，按复核结论单独开 issue/后续 PR，
       不在本次修复内（与上面 B 轴 P1-1 的 logout 状态问题不是同一项）。
+
+## 测试稳定性（#318，2026-12-15）
+
+- [x] fixture seed 的 `add()` 改为从最早事件时间戳派生 `createdAt`，不再使用构造时 `nowISO()`；同毫秒并列不再决定 Bot 组最新会话，`demo-approval` 稳定晚于 `demo-parked`。未加 retry、未放宽 5s 等待，`App.tui.test.tsx` 原断言不变。
+- [x] 证据：`nsh test --target tui App.tui.test.tsx --filter "Project chip"` 顺序 20/20 通过；完整 `App.tui.test.tsx` 25/25 通过；`nsh check` 与 `node scripts/web-tests-shards.mjs --check` 通过。scratch copy 旧代码叠加 5ms seed tick（复现 CI 慢分片跨毫秒）在 TUI target 复现原失败：`text:收起` 5000ms 未出现、`查看其余 1 条会话` 且 `demo-parked` 首行；同 tick 下修复版 5/5 通过。
