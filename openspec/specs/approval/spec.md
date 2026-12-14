@@ -1,6 +1,9 @@
-# Approval decision interaction
+# approval Specification
 
-## MODIFIED Requirements
+## Purpose
+Approval decision interaction: protocol-faithful cards (kind, options, free text, deadline, answer text) and a countdown driven by the durable server deadline.
+
+## Requirements
 
 ### Requirement: Protocol-faithful decision cards
 The conversation projection MUST preserve decision `kind`, `allowFreeText`, `options`, `deadline`, and answer text. A decision with `allowFreeText=true` MUST render an accessible free-text control; `allowFreeText=false` MUST NOT render one. Sensitive masking is deferred until the server decision contract provides an explicit sensitivity marker; the client MUST NOT infer sensitivity from `kind`.
@@ -16,13 +19,13 @@ The conversation projection MUST preserve decision `kind`, `allowFreeText`, `opt
 - **THEN** the client sends `{optionId}` exactly as before and preserves keyboard accessibility.
 
 ### Requirement: Server-authoritative deadline display
-The countdown MUST use the durable server deadline and MUST NOT pretend to pause locally. Deadline pause/resume/stop controls are deferred to server API change #300.
+The countdown MUST use the durable server deadline and MUST NOT pretend to pause locally. Server-backed pause / resume / stop controls are outside this change.
 
 #### Scenario: deadline display
 - **GIVEN** an open decision with a server deadline
 - **WHEN** its card is visible
 - **THEN** the displayed remaining time is derived from that deadline.
 
-#### Scenario: pause and stop are deferred
+#### Scenario: no fake pause control
 - **GIVEN** this change's UI
-- **THEN** it MUST NOT show non-functional pause or stop controls before the server API is available.
+- **THEN** it MUST NOT show a pause or stop control that only freezes the display without the server recording the pause.
