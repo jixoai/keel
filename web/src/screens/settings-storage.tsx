@@ -28,7 +28,7 @@
 // The health/binding reads are re-read while the section is open
 // (`useStorageAutoRefresh`); the orchestrator swaps that schedule for SSE later
 // without touching this page's data layer.
-import { Clipboard, cleanup, effect, signal, Text, View } from "nsh";
+import { Clipboard, cleanup, effect, signal, Text, View, windowSize } from "nsh";
 import {
   Alert,
   AlertDialog,
@@ -933,14 +933,16 @@ export function StorageSection() {
   const writable = () => storageIsWritable(access());
   const mounts = () => store.storageMounts()?.mounts ?? [];
 
+  const narrow = () => windowSize().width <= 767;
   return (
     <View testID="settings-storage" style={{ flexDirection: "column", gap: space.xl }}>
       <Card testID="settings-storage-intro">
         <CardHeader
           title="存储"
           description="引擎 → 挂载 → 绑定：core 固定，board 与 superagent 可以改绑到其他已声明的 mount。这里的改绑只改变下次启动打开哪个命名空间，不搬运任何数据。"
+          style={{ flexWrap: narrow() ? "wrap" : "nowrap" }}
           action={
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: narrow() ? "wrap" : "nowrap", minWidth: narrow() ? 0 : undefined }}>
               {/* Describe the stream state and fallback honestly; never imply
                   that periodic reads are live updates. */}
               <Badge

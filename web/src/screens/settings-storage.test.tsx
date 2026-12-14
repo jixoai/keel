@@ -234,6 +234,14 @@ test("TUI: 存储——新增 mount 只给 TOML 片段与复制按钮，不写�
   expect(joined(app)).toContain('engine = "sqlite"');
 });
 
+test("TUI: 存储——390 窄屏徽标换行且无横向溢出", async () => {
+  const app = await openAt("no-events", 390, 844);
+  await app.waitFor("id:settings-storage-stream");
+  expect(joined(app)).toContain("不支持实时");
+  expect(app.layout("id:settings-storage")!.width).toBeLessThanOrEqual(390);
+  expect(app.layout("id:settings-storage-intro")!.height).toBeLessThan(300);
+});
+
 test("TUI: 存储——storage.events 不支持时标注不支持实时与兜底读取", async () => {
   const app = await openSection("no-events");
   await app.waitFor("id:settings-storage-stream");
