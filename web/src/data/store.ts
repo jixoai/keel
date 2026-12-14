@@ -4614,7 +4614,10 @@ class KeelStore {
     this.answered.add(decisionId);
     try {
       await this.client.commands(sessionId).answerDecision(decisionId, answer, text);
-      this.engine?.answerDecisionLocal(decisionId, text ?? answer);
+      this.engine?.answerDecisionLocal(decisionId, {
+        ...(answer ? { optionId: answer } : {}),
+        ...(text !== undefined ? { text } : {}),
+      });
       // A destructive command's question is answered: replay the SAME
       // requestId so the host executes it once (or records the refusal).
       this.replayPendingForDecision(decisionId);

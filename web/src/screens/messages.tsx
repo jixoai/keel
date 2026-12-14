@@ -1502,7 +1502,6 @@ export function ApprovalCard(props: {
   };
   const promptDraft = signal("");
   const freeText = () => props.decision().allowFreeText === true;
-  const sensitive = () => false;
   const submitPrompt = () => {
     const text = promptDraft().trim();
     if (!text || locked()) return;
@@ -1512,8 +1511,8 @@ export function ApprovalCard(props: {
     const answer = props.decision().answer;
     if (!answer) return "";
     const optionId = typeof answer === "string" ? answer : answer.optionId;
-    const text = typeof answer === "string" ? undefined : answer.text;
-    return text ?? props.decision().options.find((option) => option.optionId === optionId)?.label ?? optionId ?? "";
+    const text = typeof answer === "string" ? undefined : answer.text || undefined;
+    return text || props.decision().options.find((option) => option.optionId === optionId)?.label || optionId || "";
   };
   const withSubtitles = () => props.decision().options.every((option) => !!option.description);
   /** The keyboard cursor's option — undefined until the terminal's ↑↓ moved
@@ -1636,12 +1635,11 @@ export function ApprovalCard(props: {
                       <View style={{ gap: space.sm }}>
                         <Input
                           testID="approval-prompt-input"
-                          accessibilityLabel={sensitive() ? "敏感审批回答（已掩码）" : "审批自由文本回答"}
+                          accessibilityLabel="审批自由文本回答"
                           value={promptDraft()}
                           onChange={promptDraft.set}
                           onSubmit={submitPrompt}
                           placeholder="输入回答…"
-                          masked={sensitive()}
                           disabled={locked()}
                           maxLength={2000}
                         />

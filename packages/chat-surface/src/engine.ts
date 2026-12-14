@@ -13,6 +13,7 @@
 import type {
   ConnectionState,
   ConversationView,
+  DecisionView,
   Delivery,
   EventSource,
   InputView,
@@ -182,7 +183,7 @@ export class ChatSurfaceEngine implements SurfaceEngine {
     this.notify();
   }
 
-  answerDecision(decisionId: string, answer: string): boolean {
+  answerDecision(decisionId: string, answer: DecisionView["answer"]): boolean {
     const changed = this.projection.answerDecision(decisionId, answer);
     if (changed) this.notify();
     return changed;

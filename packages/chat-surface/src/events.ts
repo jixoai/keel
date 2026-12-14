@@ -352,6 +352,7 @@ export interface ParsedDecision {
   decisionId: string;
   kind?: string;
   allowFreeText?: boolean;
+  deadline?: number;
   question: string;
   options: Array<{ optionId: string; label: string; description?: string }>;
   recommendation?: string;
@@ -412,6 +413,7 @@ export function parseDecision(payload: unknown, fallbackStatus: DecisionStatus =
     decisionId: str(p.decisionId) ?? str(p.id) ?? str(p.decision_id) ?? "",
     kind: str(p.kind),
     allowFreeText: typeof p.allowFreeText === "boolean" ? p.allowFreeText : undefined,
+    deadline: deadlineMs(p.deadline ?? p.timeoutAt ?? p.expiresAt),
     question: str(p.question) ?? str(p.prompt) ?? str(p.title) ?? "",
     options,
     recommendation: str(p.recommendation) ?? str(p.recommended) ?? str(p.recommendedOptionId),
@@ -421,6 +423,15 @@ export function parseDecision(payload: unknown, fallbackStatus: DecisionStatus =
   };
 }
 
+function deadlineMs(value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isFinite(value)) return value < 1e12 ? value * 1000 : value;
+  if (typeof value === "string") {
+    const parsed = Date.parse(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return undefined;
+}
+
 function answerOf(value: unknown): ParsedDecision["answer"] {
   if (typeof value === "string") return value;
   if (typeof value === "number") return String(value);
@@ -428,7 +439,8 @@ function answerOf(value: unknown): ParsedDecision["answer"] {
     const rec = asRecord(value);
     const optionId = str(rec.optionId);
     const text = str(rec.text);
-    if (optionId !== undefined || text !== undefined) {
+    if (optionId !== undefined || (text !== undefined && text !== "")) {
+      if (optionId !== undefined && (!text || text === "")) return optionId;
       return {
         ...(optionId !== undefined ? { optionId } : {}),
         ...(text !== undefined ? { text } : {}),

@@ -66,6 +66,15 @@ describe("decision rows", () => {
     expect(e.view().decisions[0]).toMatchObject({ status: "answered", answer: "yes" });
   });
 
+  test("authoritative answer replaces optimistic answer exactly once", () => {
+    const e = engine();
+    e.apply(decision(1, { decisionId: "d-authoritative" }));
+    e.answerDecision("d-authoritative", { text: "draft" });
+    e.apply(decision(2, { decisionId: "d-authoritative", status: "answered", answer: { text: "durable" } }));
+    e.apply(decision(3, { decisionId: "d-authoritative", status: "answered", answer: { text: "duplicate" } }));
+    expect(e.view().decisions[0]?.answer).toEqual({ text: "durable" });
+  });
+
   test("the agentext Decision document shape is projected", () => {
     const e = engine();
     // Mirrors internal/harnessext.Decision: prompt/id options/DecisionAnswer.
@@ -94,6 +103,9 @@ describe("decision rows", () => {
         { optionId: "deny", label: "Deny" },
       ],
       status: "open",
+      kind: "approval",
+      allowFreeText: false,
+      deadline: Date.parse("2026-11-06T00:05:00Z"),
     });
 
     e.apply({

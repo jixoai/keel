@@ -27,7 +27,7 @@ export interface CoreEngine extends UiEngine {
   detach(): void;
   /** Apply a host-synthesized decision journal row; never moves the event seq. */
   applyDecision(event: WireEvent): void;
-  answerDecisionLocal(decisionId: string, answer: string): boolean;
+  answerDecisionLocal(decisionId: string, answer: string | { optionId?: string; text?: string }): boolean;
   resumeAutoDrain(): void;
 }
 

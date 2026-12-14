@@ -8,22 +8,21 @@ The conversation projection MUST preserve decision `kind`, `allowFreeText`, `opt
 #### Scenario: prompt answer
 - **GIVEN** an open decision with `kind=prompt`, no options, and `allowFreeText=true`
 - **WHEN** the user enters text and submits
-- **THEN** the client sends `POST /v1/sessions/{session}/decisions/{id}/answer` with `{text}` and renders submitting, success, conflict, and timeout states.
+- **THEN** the client sends `POST /v1/sessions/{session}/decisions/{id}/answer` at `POST /v1/sessions/{session}/decisions/{id}` with `{text}` and renders submitting, success, conflict, and timeout states.
 
 #### Scenario: option answer remains compatible
 - **GIVEN** an open confirm or choice decision with options
 - **WHEN** the user selects an option
 - **THEN** the client sends `{optionId}` exactly as before and preserves keyboard accessibility.
 
-### Requirement: Server-authoritative deadline controls
-The countdown MUST use the server deadline. Pausing or stopping the countdown MUST invoke an idempotent server operation that changes the durable deadline/lease state; a client-only frozen clock is not acceptable. Expired, answered, cancelled, and stopped decisions MUST disable input and report their terminal state.
+### Requirement: Server-authoritative deadline display
+The countdown MUST use the durable server deadline and MUST NOT pretend to pause locally. Deadline pause/resume/stop controls are deferred to server API change #300.
 
-#### Scenario: focus pauses deadline
+#### Scenario: deadline display
 - **GIVEN** an open decision with a server deadline
-- **WHEN** the user focuses or edits the answer
-- **THEN** the server lease is paused or renewed through an idempotent request and the displayed remaining time reflects the server response.
+- **WHEN** its card is visible
+- **THEN** the displayed remaining time is derived from that deadline.
 
-#### Scenario: stop countdown
-- **GIVEN** an open decision
-- **WHEN** the user activates Stop countdown
-- **THEN** a durable stop/cancel result is returned, the decision cannot be answered, and the card communicates the result.
+#### Scenario: pause and stop are deferred
+- **GIVEN** this change's UI
+- **THEN** it MUST NOT show non-functional pause or stop controls before the server API is available.
