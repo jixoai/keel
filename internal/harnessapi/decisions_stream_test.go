@@ -15,6 +15,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -715,17 +717,16 @@ func TestDecisionStreamHTTPResyncFailureDoesNotPanic(t *testing.T) {
 
 	api := New(Config{Decisions: broker, Access: &fakeAccess{}, Logger: testLogger()})
 	realSubscribe := api.decisionStreamSubscribe
-	calls := 0
+	var calls atomic.Int32
 	api.decisionStreamSubscribe = func(ctx context.Context, tenantID, sessionID uuid.UUID, after *harnessext.DecisionStreamCursor) (*harnessext.DecisionStreamSubscription, error) {
-		calls++
-		if calls >= 2 {
+		if calls.Add(1) >= 2 {
 			return nil, fmt.Errorf("synthetic resubscribe failure")
 		}
 		return realSubscribe(ctx, tenantID, sessionID, after)
 	}
-	var logBuf strings.Builder
+	logBuf := &lockedLogBuffer{}
 	srv := httptest.NewUnstartedServer(api)
-	srv.Config.ErrorLog = log.New(&logBuf, "", 0)
+	srv.Config.ErrorLog = log.New(logBuf, "", 0)
 	srv.Start()
 	defer srv.Close()
 
@@ -746,10 +747,29 @@ func TestDecisionStreamHTTPResyncFailureDoesNotPanic(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the stream did not close after the resubscribe failure")
 	}
-	if calls < 2 {
-		t.Fatalf("subscribe calls = %d, want a failed resubscribe", calls)
+	if calls.Load() < 2 {
+		t.Fatalf("subscribe calls = %d, want a failed resubscribe", calls.Load())
 	}
 	if strings.Contains(logBuf.String(), "panic") {
 		t.Fatalf("resync failure panicked: %s", logBuf.String())
 	}
+}
+
+// lockedLogBuffer serializes the httptest server's error log writes with the
+// test's read.
+type lockedLogBuffer struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (l *lockedLogBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *lockedLogBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
 }
