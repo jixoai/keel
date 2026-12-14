@@ -1,0 +1,322 @@
+[
+  {
+    "variant": "before",
+    "width": 1280,
+    "height": 900,
+    "theme": "dark",
+    "scene": "plugins",
+    "visible": [
+      {
+        "id": "plugins-inventory",
+        "visible": true
+      }
+    ],
+    "headerRefresh": false,
+    "text": "KEEL\nPlugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换 Keel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完整清单与关键组件示例，完整视觉目录\n在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明来自服务端清单。\n刷新\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:31\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联系管理员授予，或换一个有权限的账号。",
+    "background": "rgb(0, 0, 0)",
+    "overflow": false,
+    "pageErrors": []
+  },
+  {
+    "variant": "before",
+    "width": 1280,
+    "height": 900,
+    "theme": "light",
+    "scene": "plugins",
+    "visible": [
+      {
+        "id": "plugins-inventory",
+        "visible": true
+      }
+    ],
+    "headerRefresh": false,
+    "text": "KEEL\nPlugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换 Keel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完整清单与关键组件示例，完整视觉目录\n在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明来自服务端清单。\n刷新\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:31\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联系管理员授予，或换一个有权限的账号。",
+    "background": "rgb(0, 0, 0)",
+    "overflow": false,
+    "pageErrors": []
+  },
+  {
+    "variant": "before",
+    "width": 390,
+    "height": 844,
+    "theme": "dark",
+    "scene": "plugins",
+    "visible": [
+      {
+        "id": "plugins-inventory",
+        "visible": true
+      }
+    ],
+    "headerRefresh": false,
+    "text": "Plugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换\nKeel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说\n明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完\n整清单与关键组件示例，完整视觉目录在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明\n来自服务端清单。\n刷新\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:31\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权\n限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再\n由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联\n系管理员授予，或换一个有权限的账号。",
+    "background": "rgb(0, 0, 0)",
+    "overflow": false,
+    "pageErrors": []
+  },
+  {
+    "variant": "before",
+    "width": 390,
+    "height": 844,
+    "theme": "light",
+    "scene": "plugins",
+    "visible": [
+      {
+        "id": "plugins-inventory",
+        "visible": true
+      }
+    ],
+    "headerRefresh": false,
+    "text": "Plugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换\nKeel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说\n明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完\n整清单与关键组件示例，完整视觉目录在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明\n来自服务端清单。\n刷新\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:31\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权\n限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再\n由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联\n系管理员授予，或换一个有权限的账号。",
+    "background": "rgb(0, 0, 0)",
+    "overflow": false,
+    "pageErrors": []
+  },
+  {
+    "variant": "before",
+    "width": 1280,
+    "height": 900,
+    "theme": "dark",
+    "scene": "queue-read-error",
+    "visible": [
+      {
+        "id": "board-queue",
+        "visible": true
+      },
+      {
+        "id": "queue-read-error-evidence",
+        "visible": true
+      }
+    ],
+    "headerRefresh": false,
+    "text": "KEEL\nTask board\n2\nWork\nBoard\nBots\nTeams\nSettings\n02 / Tasks · Queue\nTask queue\nLive\nWaiting for events\nNew task\nShortcuts\nOldest first: who can take it, who is on it, where it is stuck. Live updates; no page refresh needed.\nQueue\nSync\nAutomation\nCurrent channel\nAll channels\n显示的是上次读取的内容；读取失败\nOpen\nWaiting\nReady\nClaimed\nNeeds reply\nCompleted\nFailed\nCanceled\nAll\nAll channels\nAll labels\nAll creators\nAll assignees\nArchive\n#798\nWaiting\n上线新的渠道对账任务\nwork/release\nCreator 李娜\nDependencies 0/2\nHigh · Payments team\n5 hr ago\n1 reply\n#809\nReady\n补齐退款审计日志\nwork\nCreator 林岚\nNo dependencies\nNormal · Payments team\n3 hr ago\n1 reply\n#812\nClaimed\n修复结算页偶发重复扣款\nwork/production\nCreator 李娜\nNo dependencies\nHigh · Payments team\n13:58 left\n2 replies\n#814\nNeeds reply\n为移动端接入任务通知\nwork/production\nCreator 李娜\nNo dependencies\nNormal · Growth team\nAwaiting reply\n1 reply\n#816\nReady\n归档 Q3 事故复盘\nwork/release\nCreator 周谨\nNo dependencies\nLow · Release team\n1 hr ago\n#824\nReady\n核对渠道 B 的重复退款流水\nwork/production\nCreator 李娜\nAssignee 发布员·小铖\nNo dependencies\nNormal · Payments team\n40 min ago\nOldest first · 6 this page",
+    "background": "rgb(25, 29, 27)",
+    "overflow": false,
+    "pageErrors": []
+  },
+  {
+    "variant": "before",
+    "width": 1280,
+    "height": 900,
+    "theme": "light",
+    "scene": "queue-read-error",
+    "visible": [
+      {
+        "id": "board-queue",
+        "visible": true
+      },
+      {
+        "id": "queue-read-error-evidence",
+        "visible": true
+      }
+    ],
+    "headerRefresh": false,
+    "text": "KEEL\nTask board\n2\nWork\nBoard\nBots\nTeams\nSettings\n02 / Tasks · Queue\nTask queue\nLive\nWaiting for events\nNew task\nShortcuts\nOldest first: who can take it, who is on it, where it is stuck. Live updates; no page refresh needed.\nQueue\nSync\nAutomation\nCurrent channel\nAll channels\n显示的是上次读取的内容；读取失败\nOpen\nWaiting\nReady\nClaimed\nNeeds reply\nCompleted\nFailed\nCanceled\nAll\nAll channels\nAll labels\nAll creators\nAll assignees\nArchive\n#798\nWaiting\n上线新的渠道对账任务\nwork/release\nCreator 李娜\nDependencies 0/2\nHigh · Payments team\n5 hr ago\n1 reply\n#809\nReady\n补齐退款审计日志\nwork\nCreator 林岚\nNo dependencies\nNormal · Payments team\n3 hr ago\n1 reply\n#812\nClaimed\n修复结算页偶发重复扣款\nwork/production\nCreator 李娜\nNo dependencies\nHigh · Payments team\n13:58 left\n2 replies\n#814\nNeeds reply\n为移动端接入任务通知\nwork/production\nCreator 李娜\nNo dependencies\nNormal · Growth team\nAwaiting reply\n1 reply\n#816\nReady\n归档 Q3 事故复盘\nwork/release\nCreator 周谨\nNo dependencies\nLow · Release team\n1 hr ago\n#824\nReady\n核对渠道 B 的重复退款流水\nwork/production\nCreator 李娜\nAssignee 发布员·小铖\nNo dependencies\nNormal · Payments team\n40 min ago\nOldest first · 6 this page",
+    "background": "rgb(247, 248, 245)",
+    "overflow": false,
+    "pageErrors": []
+  },
+  {
+    "variant": "before",
+    "width": 390,
+    "height": 844,
+    "theme": "dark",
+    "scene": "queue-read-error",
+    "visible": [
+      {
+        "id": "board-queue",
+        "visible": true
+      },
+      {
+        "id": "queue-read-error-evidence",
+        "visible": true
+      }
+    ],
+    "headerRefresh": false,
+    "text": "Task board\n2\n02 / Tasks · Queue\nTask queue\nLive\nNew task\nOldest first: who can take it, who is on it, where it is stuck. Live\nupdates; no page refresh needed.\nQueue\nSync\nAutomation\nCurrent channel\nAll channels\n显示的是上次读取的内容；读取失败\nOpen\nWaiting\nReady\nClaimed\nNeeds reply\nCompleted\nFailed\nCanceled\nAll\nFilters\n#798\nWaiting\n上线新的渠道对账任务\nwork/release\nCreator 李娜\nDependencies 0/2\nHigh · Payments team\n5 hr ago\n1 reply\n#809\nReady\n补齐退款审计日志\nwork\nCreator 林岚\nNo dependencies\nNormal · Payments team\n3 hr ago\n1 reply\n#812\nClaimed\n修复结算页偶发重复扣\n款\nwork/production\nCreator 李娜\nNo dependencies\nHigh · Payments team\n13:58 left\n2 replies\n#814\nNeeds reply\n为移动端接入任务通知\nwork/production\nCreator 李娜\nNo dependencies\nNormal · Growth team\nAwaiting reply\n1 reply\n#816\nReady\n归档 Q3 事故复盘\nwork/release\nCreator 周谨\nNo dependencies\nLow · Release team\n1 hr ago\n#824\nReady\n核对渠道 B 的重复退\n款流水\nwork/production\nCreator 李娜\nAssignee 发布员·小铖\nNo dependencies\nNormal · Payments team\n40 min ago\nOldest first · 6 this page\nWork\nBoard\nBots\nTeams\nSettings",
+    "background": "rgb(25, 29, 27)",
+    "overflow": false,
+    "pageErrors": []
+  },
+  {
+    "variant": "before",
+    "width": 390,
+    "height": 844,
+    "theme": "light",
+    "scene": "queue-read-error",
+    "visible": [
+      {
+        "id": "board-queue",
+        "visible": true
+      },
+      {
+        "id": "queue-read-error-evidence",
+        "visible": true
+      }
+    ],
+    "headerRefresh": false,
+    "text": "Task board\n2\n02 / Tasks · Queue\nTask queue\nLive\nNew task\nOldest first: who can take it, who is on it, where it is stuck. Live\nupdates; no page refresh needed.\nQueue\nSync\nAutomation\nCurrent channel\nAll channels\n显示的是上次读取的内容；读取失败\nOpen\nWaiting\nReady\nClaimed\nNeeds reply\nCompleted\nFailed\nCanceled\nAll\nFilters\n#798\nWaiting\n上线新的渠道对账任务\nwork/release\nCreator 李娜\nDependencies 0/2\nHigh · Payments team\n5 hr ago\n1 reply\n#809\nReady\n补齐退款审计日志\nwork\nCreator 林岚\nNo dependencies\nNormal · Payments team\n3 hr ago\n1 reply\n#812\nClaimed\n修复结算页偶发重复扣\n款\nwork/production\nCreator 李娜\nNo dependencies\nHigh · Payments team\n13:58 left\n2 replies\n#814\nNeeds reply\n为移动端接入任务通知\nwork/production\nCreator 李娜\nNo dependencies\nNormal · Growth team\nAwaiting reply\n1 reply\n#816\nReady\n归档 Q3 事故复盘\nwork/release\nCreator 周谨\nNo dependencies\nLow · Release team\n1 hr ago\n#824\nReady\n核对渠道 B 的重复退\n款流水\nwork/production\nCreator 李娜\nAssignee 发布员·小铖\nNo dependencies\nNormal · Payments team\n40 min ago\nOldest first · 6 this page\nWork\nBoard\nBots\nTeams\nSettings",
+    "background": "rgb(247, 248, 245)",
+    "overflow": false,
+    "pageErrors": []
+  },
+  {
+    "variant": "after",
+    "width": 1280,
+    "height": 900,
+    "theme": "dark",
+    "scene": "plugins",
+    "visible": [
+      {
+        "id": "plugins-inventory",
+        "visible": true
+      }
+    ],
+    "headerRefresh": false,
+    "text": "KEEL\nPlugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换 Keel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完整清单与关键组件示例，完整视觉目录\n在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明来自服务端清单。\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:31\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联系管理员授予，或换一个有权限的账号。",
+    "background": "rgb(0, 0, 0)",
+    "overflow": false,
+    "pageErrors": []
+  },
+  {
+    "variant": "after",
+    "width": 1280,
+    "height": 900,
+    "theme": "light",
+    "scene": "plugins",
+    "visible": [
+      {
+        "id": "plugins-inventory",
+        "visible": true
+      }
+    ],
+    "headerRefresh": false,
+    "text": "KEEL\nPlugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换 Keel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完整清单与关键组件示例，完整视觉目录\n在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明来自服务端清单。\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:31\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联系管理员授予，或换一个有权限的账号。",
+    "background": "rgb(0, 0, 0)",
+    "overflow": false,
+    "pageErrors": []
+  },
+  {
+    "variant": "after",
+    "width": 390,
+    "height": 844,
+    "theme": "dark",
+    "scene": "plugins",
+    "visible": [
+      {
+        "id": "plugins-inventory",
+        "visible": true
+      }
+    ],
+    "headerRefresh": false,
+    "text": "Plugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换\nKeel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说\n明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完\n整清单与关键组件示例，完整视觉目录在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明来自服务端清\n单。\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:31\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权\n限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再\n由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联\n系管理员授予，或换一个有权限的账号。",
+    "background": "rgb(0, 0, 0)",
+    "overflow": false,
+    "pageErrors": []
+  },
+  {
+    "variant": "after",
+    "width": 390,
+    "height": 844,
+    "theme": "light",
+    "scene": "plugins",
+    "visible": [
+      {
+        "id": "plugins-inventory",
+        "visible": true
+      }
+    ],
+    "headerRefresh": false,
+    "text": "Plugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换\nKeel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说\n明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完\n整清单与关键组件示例，完整视觉目录在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明来自服务端清\n单。\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:31\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权\n限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再\n由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联\n系管理员授予，或换一个有权限的账号。",
+    "background": "rgb(0, 0, 0)",
+    "overflow": false,
+    "pageErrors": []
+  },
+  {
+    "variant": "after",
+    "width": 1280,
+    "height": 900,
+    "theme": "dark",
+    "scene": "queue-read-error",
+    "visible": [
+      {
+        "id": "board-queue",
+        "visible": true
+      },
+      {
+        "id": "queue-read-error-evidence",
+        "visible": true
+      }
+    ],
+    "headerRefresh": false,
+    "text": "KEEL\nTask board\n2\nWork\nBoard\nBots\nTeams\nSettings\n02 / Tasks · Queue\nTask queue\nLive\nWaiting for events\nNew task\nShortcuts\nOldest first: who can take it, who is on it, where it is stuck. Live updates; no page refresh needed.\nQueue\nSync\nAutomation\nCurrent channel\nAll channels\n显示的是上次读取的内容；读取失败\nOpen\nWaiting\nReady\nClaimed\nNeeds reply\nCompleted\nFailed\nCanceled\nAll\nAll channels\nAll labels\nAll creators\nAll assignees\nArchive\n#798\nWaiting\n上线新的渠道对账任务\nwork/release\nCreator 李娜\nDependencies 0/2\nHigh · Payments team\n5 hr ago\n1 reply\n#809\nReady\n补齐退款审计日志\nwork\nCreator 林岚\nNo dependencies\nNormal · Payments team\n3 hr ago\n1 reply\n#812\nClaimed\n修复结算页偶发重复扣款\nwork/production\nCreator 李娜\nNo dependencies\nHigh · Payments team\n13:58 left\n2 replies\n#814\nNeeds reply\n为移动端接入任务通知\nwork/production\nCreator 李娜\nNo dependencies\nNormal · Growth team\nAwaiting reply\n1 reply\n#816\nReady\n归档 Q3 事故复盘\nwork/release\nCreator 周谨\nNo dependencies\nLow · Release team\n1 hr ago\n#824\nReady\n核对渠道 B 的重复退款流水\nwork/production\nCreator 李娜\nAssignee 发布员·小铖\nNo dependencies\nNormal · Payments team\n40 min ago\nOldest first · 6 this page",
+    "background": "rgb(25, 29, 27)",
+    "overflow": false,
+    "pageErrors": []
+  },
+  {
+    "variant": "after",
+    "width": 1280,
+    "height": 900,
+    "theme": "light",
+    "scene": "queue-read-error",
+    "visible": [
+      {
+        "id": "board-queue",
+        "visible": true
+      },
+      {
+        "id": "queue-read-error-evidence",
+        "visible": true
+      }
+    ],
+    "headerRefresh": false,
+    "text": "KEEL\nTask board\n2\nWork\nBoard\nBots\nTeams\nSettings\n02 / Tasks · Queue\nTask queue\nLive\nWaiting for events\nNew task\nShortcuts\nOldest first: who can take it, who is on it, where it is stuck. Live updates; no page refresh needed.\nQueue\nSync\nAutomation\nCurrent channel\nAll channels\n显示的是上次读取的内容；读取失败\nOpen\nWaiting\nReady\nClaimed\nNeeds reply\nCompleted\nFailed\nCanceled\nAll\nAll channels\nAll labels\nAll creators\nAll assignees\nArchive\n#798\nWaiting\n上线新的渠道对账任务\nwork/release\nCreator 李娜\nDependencies 0/2\nHigh · Payments team\n5 hr ago\n1 reply\n#809\nReady\n补齐退款审计日志\nwork\nCreator 林岚\nNo dependencies\nNormal · Payments team\n3 hr ago\n1 reply\n#812\nClaimed\n修复结算页偶发重复扣款\nwork/production\nCreator 李娜\nNo dependencies\nHigh · Payments team\n13:58 left\n2 replies\n#814\nNeeds reply\n为移动端接入任务通知\nwork/production\nCreator 李娜\nNo dependencies\nNormal · Growth team\nAwaiting reply\n1 reply\n#816\nReady\n归档 Q3 事故复盘\nwork/release\nCreator 周谨\nNo dependencies\nLow · Release team\n1 hr ago\n#824\nReady\n核对渠道 B 的重复退款流水\nwork/production\nCreator 李娜\nAssignee 发布员·小铖\nNo dependencies\nNormal · Payments team\n40 min ago\nOldest first · 6 this page",
+    "background": "rgb(247, 248, 245)",
+    "overflow": false,
+    "pageErrors": []
+  },
+  {
+    "variant": "after",
+    "width": 390,
+    "height": 844,
+    "theme": "dark",
+    "scene": "queue-read-error",
+    "visible": [
+      {
+        "id": "board-queue",
+        "visible": true
+      },
+      {
+        "id": "queue-read-error-evidence",
+        "visible": true
+      }
+    ],
+    "headerRefresh": false,
+    "text": "Task board\n2\n02 / Tasks · Queue\nTask queue\nLive\nNew task\nOldest first: who can take it, who is on it, where it is stuck. Live\nupdates; no page refresh needed.\nQueue\nSync\nAutomation\nCurrent channel\nAll channels\n显示的是上次读取的内容；读取失败\nOpen\nWaiting\nReady\nClaimed\nNeeds reply\nCompleted\nFailed\nCanceled\nAll\nFilters\n#798\nWaiting\n上线新的渠道对账任务\nwork/release\nCreator 李娜\nDependencies 0/2\nHigh · Payments team\n5 hr ago\n1 reply\n#809\nReady\n补齐退款审计日志\nwork\nCreator 林岚\nNo dependencies\nNormal · Payments team\n3 hr ago\n1 reply\n#812\nClaimed\n修复结算页偶发重复扣\n款\nwork/production\nCreator 李娜\nNo dependencies\nHigh · Payments team\n13:58 left\n2 replies\n#814\nNeeds reply\n为移动端接入任务通知\nwork/production\nCreator 李娜\nNo dependencies\nNormal · Growth team\nAwaiting reply\n1 reply\n#816\nReady\n归档 Q3 事故复盘\nwork/release\nCreator 周谨\nNo dependencies\nLow · Release team\n1 hr ago\n#824\nReady\n核对渠道 B 的重复退\n款流水\nwork/production\nCreator 李娜\nAssignee 发布员·小铖\nNo dependencies\nNormal · Payments team\n40 min ago\nOldest first · 6 this page\nWork\nBoard\nBots\nTeams\nSettings",
+    "background": "rgb(25, 29, 27)",
+    "overflow": false,
+    "pageErrors": []
+  },
+  {
+    "variant": "after",
+    "width": 390,
+    "height": 844,
+    "theme": "light",
+    "scene": "queue-read-error",
+    "visible": [
+      {
+        "id": "board-queue",
+        "visible": true
+      },
+      {
+        "id": "queue-read-error-evidence",
+        "visible": true
+      }
+    ],
+    "headerRefresh": false,
+    "text": "Task board\n2\n02 / Tasks · Queue\nTask queue\nLive\nNew task\nOldest first: who can take it, who is on it, where it is stuck. Live\nupdates; no page refresh needed.\nQueue\nSync\nAutomation\nCurrent channel\nAll channels\n显示的是上次读取的内容；读取失败\nOpen\nWaiting\nReady\nClaimed\nNeeds reply\nCompleted\nFailed\nCanceled\nAll\nFilters\n#798\nWaiting\n上线新的渠道对账任务\nwork/release\nCreator 李娜\nDependencies 0/2\nHigh · Payments team\n5 hr ago\n1 reply\n#809\nReady\n补齐退款审计日志\nwork\nCreator 林岚\nNo dependencies\nNormal · Payments team\n3 hr ago\n1 reply\n#812\nClaimed\n修复结算页偶发重复扣\n款\nwork/production\nCreator 李娜\nNo dependencies\nHigh · Payments team\n13:58 left\n2 replies\n#814\nNeeds reply\n为移动端接入任务通知\nwork/production\nCreator 李娜\nNo dependencies\nNormal · Growth team\nAwaiting reply\n1 reply\n#816\nReady\n归档 Q3 事故复盘\nwork/release\nCreator 周谨\nNo dependencies\nLow · Release team\n1 hr ago\n#824\nReady\n核对渠道 B 的重复退\n款流水\nwork/production\nCreator 李娜\nAssignee 发布员·小铖\nNo dependencies\nNormal · Payments team\n40 min ago\nOldest first · 6 this page\nWork\nBoard\nBots\nTeams\nSettings",
+    "background": "rgb(247, 248, 245)",
+    "overflow": false,
+    "pageErrors": []
+  }
+]
