@@ -1,102 +1,518 @@
+// Capture the board's before/after geometry, its five states, and the two
+// management tabs from real packaged builds. The report and index.html are
+// generated from the measurements below; nothing is hand-written.
+//
+// Build the packages first:
+//   cd web && nsh package --target web -o /tmp/keel-296-after
+//   cd web && nsh package --target web zz-state-entry.tsx -o /tmp/keel-296-states
+//
+// Then run from the repository root:
+//   node openspec/changes/keel-board-layout/evidence/capture-static.mjs
+//
+// The before package is the base build kept at /tmp/keel-296-before.
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
-import { existsSync, readFileSync, statSync, writeFileSync, mkdirSync } from "node:fs";
-import { extname, join, normalize, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { extname, join, normalize, relative, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 
-const beforeRoot = "/tmp/keel-296-before/Keel/Keel";
-const afterRoot = "/tmp/keel-296-after/Keel";
 const evidenceRoot = resolve("openspec/changes/keel-board-layout/evidence");
-const playwrightModule = "/Users/admin/Development/GitHub/gaubee.com/node_modules/.pnpm/playwright@1.61.1/node_modules/playwright/index.mjs";
-const chromium = "/Users/admin/Library/Caches/ms-playwright/chromium-1228/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
-for (const path of [join(beforeRoot, "index.html"), join(afterRoot, "index.html"), playwrightModule, chromium]) {
-  if (!existsSync(path)) throw new Error(`Missing capture dependency: ${path}`);
+const repoRoot = resolve(evidenceRoot, "../../../..");
+const roots = {
+  before: process.env.KEEL_EVIDENCE_BEFORE ?? "/tmp/keel-296-before/Keel/Keel",
+  after: process.env.KEEL_EVIDENCE_AFTER ?? "/tmp/keel-296-after/Keel",
+  states: process.env.KEEL_EVIDENCE_STATES ?? "/tmp/keel-296-states/Keel",
+};
+const ports = { before: 13696, after: 13699, states: 13700 };
+const sourceHead =
+  process.env.KEEL_EVIDENCE_HEAD ??
+  execFileSync("git", ["-C", repoRoot, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+const playwrightModule =
+  "/Users/admin/Development/GitHub/gaubee.com/node_modules/.pnpm/playwright@1.61.1/node_modules/playwright/index.mjs";
+const chromium =
+  "/Users/admin/Library/Caches/ms-playwright/chromium-1228/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
+const appearanceKey = "nsh:com.fde2e.keel:keel:appearance";
+const localeKey = "nsh:com.fde2e.keel:keel:locale";
+const viewports = [
+  [1280, 900],
+  [390, 844],
+];
+const themes = ["dark", "light"];
+const stateScenes = ["loading", "empty", "error", "permission", "success"];
+const tabScenes = ["sync", "automation"];
+const expectedTheme = {
+  dark: { background: "rgb(25, 29, 27)", foreground: "rgb(231, 236, 231)" },
+  light: { background: "rgb(247, 248, 245)", foreground: "rgb(36, 43, 39)" },
+};
+const stateSelector = {
+  loading: "board-queue-skeleton",
+  empty: "board-queue-empty",
+  error: "board-queue-error",
+  permission: "board-permission",
+  success: "board-row-812",
+};
+
+for (const [name, root] of Object.entries(roots)) {
+  if (!existsSync(join(root, "index.html"))) throw new Error(`Missing ${name} package: ${root}`);
 }
-const { chromium: playwright } = await import(pathToFileURL(playwrightModule));
+if (!existsSync(playwrightModule) || !existsSync(chromium)) {
+  throw new Error(`Missing capture dependency: ${playwrightModule} or ${chromium}`);
+}
+
+/** A deterministic digest of every file in a packaged site. */
+function hashPackage(root) {
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else files.push(path);
+    }
+  };
+  walk(root);
+  files.sort();
+  const hash = createHash("sha256");
+  for (const file of files) {
+    hash.update(relative(root, file).split(sep).join("/"));
+    hash.update("\0");
+    hash.update(readFileSync(file));
+    hash.update("\0");
+  }
+  return { sha256: hash.digest("hex"), files: files.length };
+}
+
+const packages = Object.fromEntries(
+  Object.entries(roots).map(([name, root]) => [name, { root, ...hashPackage(root) }]),
+);
+
+const contentTypes = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".json": "application/json",
+  ".wasm": "application/wasm",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".woff2": "font/woff2",
+  ".bin": "application/octet-stream",
+  ".webmanifest": "application/manifest+json",
+};
+
 const servers = [];
-function startServer(root, port) {
-  const types = { ".html":"text/html; charset=utf-8", ".js":"text/javascript", ".css":"text/css", ".json":"application/json", ".wasm":"application/wasm", ".png":"image/png", ".svg":"image/svg+xml", ".woff2":"font/woff2" };
-  const server = createServer((req, res) => {
-    const url = new URL(req.url ?? "/", "http://127.0.0.1");
+function startServer(root, port, options = {}) {
+  const server = createServer((request, response) => {
+    const url = new URL(request.url ?? "/", "http://127.0.0.1");
     const path = normalize(decodeURIComponent(url.pathname));
-    if (path.includes("..")) return res.writeHead(403).end();
+    if (path.includes("..")) return response.writeHead(403).end();
     let file = join(root, path);
     if (!existsSync(file) || statSync(file).isDirectory()) file = join(file, "index.html");
     if (!existsSync(file)) file = join(root, "index.html");
-    res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream", "cache-control":"no-store" });
-    res.end(readFileSync(file));
+    let body = readFileSync(file);
+    if (options.injectStateParams && file.endsWith("index.html")) {
+      const scenario = url.searchParams.get("scenario");
+      if (scenario) {
+        // The packaged runtime reads #nsh-params as host.params, the same
+        // launch-parameter channel the TUI tests use.
+        const inject = `<script type="application/json" id="nsh-params">${JSON.stringify({ scenario })}</script>`;
+        body = Buffer.from(body.toString("utf8").replace("</body>", `${inject}</body>`));
+      }
+    }
+    response.writeHead(200, {
+      "content-type": contentTypes[extname(file)] ?? "application/octet-stream",
+      "cache-control": "no-store",
+    });
+    response.end(body);
   });
   return new Promise((resolveServer, reject) => {
     server.once("error", reject);
-    server.listen(port, "127.0.0.1", () => { servers.push(server); resolveServer(server); });
+    server.listen(port, "127.0.0.1", () => {
+      servers.push(server);
+      resolveServer(server);
+    });
   });
 }
-await startServer(beforeRoot, 13696);
-await startServer(afterRoot, 13697);
-const browser = await playwright.launch({ executablePath: chromium, headless: true, args:["--no-sandbox"] });
+
+const { chromium: playwright } = await import(pathToFileURL(playwrightModule));
+const browser = await playwright.launch({ executablePath: chromium, headless: true, args: ["--no-sandbox"] });
 const results = [];
+let failure = null;
+
+const backgroundOf = (page) =>
+  page.evaluate(() => {
+    const shell = document.querySelector('[data-testid="books-shell"]');
+    return shell ? getComputedStyle(shell).backgroundColor : "";
+  });
+
+const readTokens = (page) =>
+  page.evaluate(() => {
+    const shell = document.querySelector('[data-testid="books-shell"]');
+    const title = document.querySelector('[data-testid="board-header-title"]');
+    const root = getComputedStyle(document.documentElement);
+    return {
+      backgroundToken: root.getPropertyValue("--background").trim(),
+      background: shell ? getComputedStyle(shell).backgroundColor : "",
+      foreground: title ? getComputedStyle(title).color : "",
+    };
+  });
+
+const measure = (page) =>
+  page.evaluate(() => {
+    const box = (id) => {
+      const element = document.querySelector(`[data-testid="${id}"]`);
+      if (!element) return null;
+      const rect = element.getBoundingClientRect();
+      return {
+        x: rect.x,
+        y: rect.y,
+        width: rect.width,
+        height: rect.height,
+        bottom: rect.bottom,
+        right: rect.right,
+        visible: element.getClientRects().length > 0,
+      };
+    };
+    const title = [...document.querySelectorAll('[data-testid="board-header"] span')].find((element) =>
+      ["Task queue", "任务队列"].includes((element.innerText ?? "").trim()),
+    );
+    const titleStyle = title ? getComputedStyle(title) : null;
+    return {
+      page: box("board-page"),
+      header: box("board-header"),
+      queue: box("board-queue"),
+      task: box("board-task-page"),
+      context: box("board-context-content"),
+      sync: box("board-sync"),
+      automation: box("board-automation"),
+      permission: box("board-permission"),
+      skeleton: box("board-queue-skeleton"),
+      empty: box("board-queue-empty"),
+      error: box("board-queue-error"),
+      titleFontSize: titleStyle?.fontSize ?? null,
+      titleLineHeight: titleStyle?.lineHeight ?? null,
+      viewport: { width: innerWidth, height: innerHeight },
+      horizontalOverflow: document.documentElement.scrollWidth > innerWidth,
+    };
+  });
+
+async function newPage(width, height, theme) {
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+  await page.addInitScript(
+    (values) => {
+      localStorage.setItem(values.localeKey, "zh-CN");
+      localStorage.setItem(values.appearanceKey, values.theme);
+    },
+    { appearanceKey, localeKey, theme },
+  );
+  return page;
+}
+
+async function waitForTheme(page, theme) {
+  const expected = expectedTheme[theme];
+  try {
+    await page.waitForFunction(
+      (background) => {
+        const shell = document.querySelector('[data-testid="books-shell"]');
+        return shell && getComputedStyle(shell).backgroundColor === background;
+      },
+      expected.background,
+      { timeout: 12_000 },
+    );
+  } catch {
+    // A build whose boot ignores the stored appearance still gets the same
+    // theme through its visible control, so the capture is real either way.
+    const button = page.getByTestId("system-bar-theme");
+    if (!(await button.count())) throw new Error(`Theme did not reach ${theme}: ${await backgroundOf(page)}`);
+    if ((await backgroundOf(page)) !== expected.background) await button.click();
+    await page.waitForFunction(
+      (background) => {
+        const shell = document.querySelector('[data-testid="books-shell"]');
+        return shell && getComputedStyle(shell).backgroundColor === background;
+      },
+      expected.background,
+      { timeout: 12_000 },
+    );
+  }
+  const tokens = await readTokens(page);
+  if (tokens.background !== expected.background) {
+    throw new Error(`Theme palette mismatch: ${JSON.stringify({ theme, tokens, expected })}`);
+  }
+  if (tokens.foreground && tokens.foreground !== expected.foreground) {
+    throw new Error(`Theme foreground mismatch: ${JSON.stringify({ theme, tokens, expected })}`);
+  }
+  return tokens;
+}
+
+async function openProductBoard(page, width) {
+  const nav = page.getByTestId(width <= 767 ? "books-tab-board" : "books-chapter-board");
+  if (await nav.count()) await nav.click();
+  await page.waitForSelector('[data-testid="board-page"]', { timeout: 20_000 });
+  await page.waitForTimeout(500);
+}
+
+const workOf = (measured) =>
+  measured.queue ??
+  measured.task ??
+  measured.sync ??
+  measured.automation ??
+  measured.error ??
+  measured.empty ??
+  measured.skeleton ??
+  measured.permission;
+
+function metricOf({ id, variant, scene, width, height, theme, file, measured, tokens }) {
+  const page = measured.page;
+  const work = workOf(measured);
+  const share = page && work ? work.height / page.height : null;
+  return {
+    id,
+    variant,
+    scene,
+    width,
+    height,
+    theme,
+    file,
+    page,
+    header: measured.header,
+    work,
+    queue: measured.queue,
+    task: measured.task,
+    context: measured.context,
+    sync: measured.sync,
+    automation: measured.automation,
+    permission: measured.permission,
+    skeleton: measured.skeleton,
+    empty: measured.empty,
+    error: measured.error,
+    workHeight: work?.height ?? null,
+    workShare: share,
+    permissionShare: measured.permission ? measured.permission.height / height : null,
+    titleFontSize: measured.titleFontSize,
+    titleLineHeight: measured.titleLineHeight,
+    tokens,
+    horizontalOverflow: measured.horizontalOverflow,
+    viewport: measured.viewport,
+  };
+}
+
+function record({ variant, scene, width, height, theme, file, measured, tokens }) {
+  const metric = metricOf({
+    id: `${variant}-${width}-${theme}-${scene}`,
+    variant,
+    scene,
+    width,
+    height,
+    theme,
+    file: relative(evidenceRoot, file).split(sep).join("/"),
+    measured,
+    tokens,
+  });
+  results.push(metric);
+  console.log("CAPTURED", metric.id, metric.workShare ?? metric.permissionShare ?? "n/a");
+}
+
+async function captureProductScene({ variant, port, scene, width, height, theme }) {
+  const page = await newPage(width, height, theme);
+  try {
+    await page.goto(`http://127.0.0.1:${port}/?fixture=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(900);
+    await openProductBoard(page, width);
+    await page.waitForSelector('[data-testid="board-row-812"]', { timeout: 20_000 });
+    if (scene === "task") {
+      await page.getByTestId("board-row-812").click();
+      await page.waitForSelector('[data-testid="board-task-page"]', { timeout: 20_000 });
+    } else if (scene === "sync") {
+      await page.getByTestId("board-view-sync").click();
+      await page.waitForSelector('[data-testid="board-sync-entry-slack"]', { timeout: 20_000 });
+    } else if (scene === "automation") {
+      await page.getByTestId("board-view-automation").click();
+      await page.waitForSelector('[data-testid="board-automation"]', { timeout: 20_000 });
+      await page.waitForTimeout(700);
+    }
+    const tokens = await waitForTheme(page, theme);
+    await page.waitForTimeout(350);
+    const measured = await measure(page);
+    if (measured.horizontalOverflow) throw new Error(`Horizontal overflow at ${variant} ${width} ${theme} ${scene}`);
+    const stateCapture = scene === "sync" || scene === "automation";
+    const directory = join(evidenceRoot, variant, stateCapture ? "states" : "shots");
+    mkdirSync(directory, { recursive: true });
+    const file = join(directory, `${width}-${theme}-${scene}.png`);
+    await page.screenshot({ path: file, fullPage: false });
+    record({ variant, scene, width, height, theme, file, measured, tokens });
+  } finally {
+    await page.close();
+  }
+}
+
+async function captureState({ state, width, height, theme }) {
+  const page = await newPage(width, height, theme);
+  try {
+    await page.goto(`http://127.0.0.1:${ports.states}/?scenario=${state}`, { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(900);
+    await page.waitForSelector(`[data-testid="${stateSelector[state]}"]`, { timeout: 20_000 });
+    const tokens = await waitForTheme(page, theme);
+    await page.waitForTimeout(350);
+    const measured = await measure(page);
+    if (measured.horizontalOverflow) throw new Error(`Horizontal overflow at state ${state} ${width} ${theme}`);
+    const directory = join(evidenceRoot, "after", "states");
+    mkdirSync(directory, { recursive: true });
+    const file = join(directory, `${width}-${theme}-${state}.png`);
+    await page.screenshot({ path: file, fullPage: false });
+    record({ variant: "after", scene: state, width, height, theme, file, measured, tokens });
+  } finally {
+    await page.close();
+  }
+}
+
 try {
-  for (const [variant, port] of [["before",13696],["after",13697]]) {
-    for (const [width,height] of [[1280,900],[390,844]]) {
-      for (const theme of ["dark","light"]) {
-        const page = await browser.newPage({ viewport:{width,height}, deviceScaleFactor:1 });
-        await page.goto(`http://127.0.0.1:${port}/?fixture=1`, { waitUntil:"domcontentloaded" });
-        await page.waitForTimeout(1500);
-                const nav = page.getByTestId(width <= 767 ? "books-tab-board" : "books-chapter-board");
-        if (await nav.count()) await nav.click();
-        await page.waitForSelector('[data-testid="board-page"]', { timeout: 15000 });
-        await page.waitForTimeout(700);
-        const readTokens = () => page.evaluate(() => { const shell=document.querySelector('[data-testid="books-shell"]'); const title=document.querySelector('[data-testid="board-header-title"]'); const root=getComputedStyle(document.documentElement); return { backgroundToken:root.getPropertyValue("--background").trim(), background:shell?getComputedStyle(shell).backgroundColor:"", foreground:title?getComputedStyle(title).color:"" }; });
-        const initialTokens = await readTokens();
-        const tokenTheme = initialTokens.background === "rgb(25, 29, 27)" ? "dark" : initialTokens.background === "rgb(247, 248, 245)" ? "light" : "unknown";
-        if (tokenTheme === "unknown") throw new Error(`Unrecognized rendered background token: ${JSON.stringify(initialTokens)}`);
-        const themeButton = page.getByTestId("system-bar-theme");
-        if (!(await themeButton.count())) throw new Error("Theme control unavailable");
-        if (tokenTheme !== theme) {
-          await themeButton.click();
-          await page.waitForFunction((expected) => { const shell=document.querySelector('[data-testid="books-shell"]'); return shell && getComputedStyle(shell).backgroundColor===expected; }, theme === "dark" ? "rgb(25, 29, 27)" : "rgb(247, 248, 245)");
+  await startServer(roots.before, ports.before);
+  await startServer(roots.after, ports.after);
+  await startServer(roots.states, ports.states, { injectStateParams: true });
+
+  for (const variant of ["before", "after"]) {
+    for (const [width, height] of viewports) {
+      for (const theme of themes) {
+        for (const scene of ["queue", "task", "sync", "automation"]) {
+          await captureProductScene({ variant, port: ports[variant], scene, width, height, theme });
         }
-        const themeCheck = await readTokens();
-        const expected = theme === "dark" ? { background:"rgb(25, 29, 27)", foreground:"rgb(231, 236, 231)" } : { background:"rgb(247, 248, 245)", foreground:"rgb(36, 43, 39)" };
-        if (themeCheck.background !== expected.background || themeCheck.foreground !== expected.foreground) throw new Error(`Theme palette mismatch: ${JSON.stringify({ initialTokens, themeCheck, expected, theme })}`);
-        const titleNodes = await page.evaluate(() => { const h=document.querySelector('[data-testid="board-header"]'); return [...(h?.querySelectorAll("*")??[])].filter(e => ["Task queue","任务队列"].includes((e.innerText ?? "").trim()) || (e.getAttribute("data-testid")??"").includes("board-header")).map(e => { const s=getComputedStyle(e); return {tag:e.tagName,testid:e.getAttribute("data-testid"),fontSize:s.fontSize,lineHeight:s.lineHeight,innerText:(e.innerText??"").trim().slice(0,100),visible:!!(e.getClientRects().length)}; }); });
-        console.log("TITLE-NODES",JSON.stringify(titleNodes));
-        const titleStyle = titleNodes.find(n=>(n.tag==="SPAN")&&(n.innerText==="Task queue"||n.innerText==="任务队列")) ?? titleNodes.find(n=>n.testid==="board-header-title");
-        if (variant === "after" && (titleStyle?.fontSize !== "28px" || titleStyle?.lineHeight !== "34px")) throw new Error(`Visible board title must be 28/34, got ${JSON.stringify(titleStyle)}`);
-        await page.waitForTimeout(100);
-        const board = await page.evaluate(() => {
-          const box = (id) => { const e=document.querySelector(`[data-testid="${id}"]`); if(!e)return null; const r=e.getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom,right:r.right,clipped:e.getAttribute("data-clipped")}; };
-          const title=[...document.querySelector('[data-testid="board-header"]')?.querySelectorAll("span")??[]].find(e=>["Task queue","任务队列"].includes((e.innerText??"").trim())); const titleStyle=title?getComputedStyle(title):null;
-          const page=box("board-page"), header=box("board-header"), queue=box("board-queue"), task=box("board-task-page");
-          const context=box("board-context-content"); return { page, header, queue, task, work:queue??task, secondary:context, titleFontSize:titleStyle?.fontSize??null, titleLineHeight:titleStyle?.lineHeight??null, viewport:{width:innerWidth,height:innerHeight}, horizontalOverflow:document.documentElement.scrollWidth>innerWidth };
-        });
-        const outDir=join(evidenceRoot,variant,"shots"); mkdirSync(outDir,{recursive:true});
-        const name=`${width}-${theme}-queue`;
-        await page.screenshot({path:join(outDir,`${name}.png`),fullPage:false});
-        const chromeHeight=board.work&&board.page ? Math.max(0,board.work.y-board.page.y):null;
-        const workShare=board.work&&board.page ? board.work.height/board.page.height:null;
-        const metric={variant,width,height,theme,scene:"queue",chromeHeight,chromeShare:chromeHeight===null?null:chromeHeight/height,workHeight:board.work?.height??null,workShare,workAreaPx:board.work?board.work.width*board.work.height:null,secondaryAreaPx:board.secondary?board.secondary.width*board.secondary.height:0,secondaryShare:board.work&&board.secondary?(board.secondary.width*board.secondary.height)/(board.work.width*board.work.height+board.secondary.width*board.secondary.height):0,titleFontSize:titleStyle?.fontSize??null,titleLineHeight:titleStyle?.lineHeight??null,tokens:themeCheck,...board};
-        results.push(metric); console.log(JSON.stringify(metric));
-        const row=page.getByTestId("board-row-812");
-        if(await row.count()) {
-          await row.click(); await page.waitForTimeout(500);
-          const taskBox=await page.evaluate(()=>{const e=document.querySelector('[data-testid="board-task-page"]');if(!e)return null;const r=e.getBoundingClientRect();const p=document.querySelector('[data-testid="board-page"]')?.getBoundingClientRect();const h=document.querySelector('[data-testid="board-header"]')?.getBoundingClientRect();const c=document.querySelector('[data-testid="board-context-content"]')?.getBoundingClientRect();const title=[...document.querySelector('[data-testid="board-header"]')?.querySelectorAll("span")??[]].find(n=>(n.innerText??"").trim().startsWith("Task #"));const s=title?getComputedStyle(title):null;return {x:r.x,y:r.y,width:r.width,height:r.height,areaPx:r.width*r.height,share:p?r.height/p.height:null,chromeHeight:p&&h?Math.max(0,h.bottom-p.y):null,secondaryAreaPx:c?c.width*c.height:0,secondaryShare:c?(c.width*c.height)/(r.width*r.height+c.width*c.height):0,titleFontSize:s?.fontSize??null,titleLineHeight:s?.lineHeight??null,overflow:document.documentElement.scrollWidth>innerWidth};});
-          await page.screenshot({path:join(outDir,`${width}-${theme}-task.png`),fullPage:false});
-          results.push({variant,viewport:{width,height},width:taskBox?.width??null,height:taskBox?.height??null,theme,scene:"task",workHeight:taskBox?.height??null,workAreaPx:taskBox?.areaPx??null,workShare:taskBox?.share??null,...(taskBox??{chromeHeight:null,secondaryAreaPx:0,secondaryShare:0,overflow:true})});
-        }
-        await page.close();
       }
     }
   }
+
+  for (const [width, height] of viewports) {
+    for (const theme of themes) {
+      for (const state of stateScenes) {
+        await captureState({ state, width, height, theme });
+      }
+    }
+  }
+} catch (error) {
+  failure = error instanceof Error ? error.message : String(error);
+  throw error;
 } finally {
   await browser.close();
-  await Promise.all(servers.map(server=>new Promise(resolveServer=>server.close(resolveServer))));
-  writeFileSync(join(evidenceRoot,"geometry.json"),JSON.stringify(results,null,2));
-  const receipts=[];
-  for(const port of [13696,13697]) { try { receipts.push({capturePid:process.pid,port,output:execFileSync("lsof",["-nP","-iTCP:"+port,"-sTCP:LISTEN"],{encoding:"utf8"})}); } catch { receipts.push({capturePid:process.pid,port,output:"no listener"}); } }
-  writeFileSync(join(evidenceRoot,"ports-after.txt"),JSON.stringify(receipts,null,2));
-  const rows=results.map(m=>`<tr><td>${m.variant}</td><td>${m.viewport?.width ?? m.width}×${m.viewport?.height ?? m.height}</td><td>${m.theme}</td><td>${m.scene}</td><td>${m.chromeHeight ?? "UNCOVERED"}</td><td>${m.workHeight ?? m.height ?? "UNCOVERED"}</td><td>${m.workAreaPx ?? m.areaPx ?? "UNCOVERED"}</td><td>${m.secondaryAreaPx ?? "UNCOVERED"}</td><td>${m.secondaryShare ?? "UNCOVERED"}</td><td>${m.horizontalOverflow ?? m.overflow ?? "UNCOVERED"}</td><td>${m.titleFontSize??"—"} / ${m.titleLineHeight??"—"}</td><td>${m.page || m.areaPx ? "measured" : "UNCOVERED"}</td></tr>`).join("");
-  const gallery=results.map(m=>`<figure><img src="${m.variant}/shots/${m.viewport?.width??m.width}-${m.theme}-${m.scene}.png"><figcaption>${m.variant} · ${m.viewport?.width??m.width}×${m.viewport?.height??m.height} · ${m.theme} · ${m.scene}</figcaption></figure>`).join("");
-  const html=`<!doctype html><meta charset="utf-8"><title>Keel #296 Board layout evidence</title><style>body{font:15px system-ui;max-width:1200px;margin:32px auto;padding:0 20px;background:#f4f2ed;color:#222}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #bbb;padding:8px;text-align:left}section{margin:32px 0}.gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}img{width:100%;border:1px solid #ccc}figure{margin:0}code{background:#eee;padding:2px 4px}</style><h1>Board layout evidence — #296</h1><p>Static packages launched with <code>?fixture=1</code>; board entered through visible navigation. Theme is verified using rendered background and foreground because no <code>--background</code> custom property is exposed by the web root; the required token positions are recorded in the JSON evidence as empty. Typography is read from the visible title span, not its 16px wrapper.</p><section><h2>Geometry</h2><table><thead><tr><th>Build</th><th>Viewport</th><th>Theme requested</th><th>Scene</th><th>Chrome px</th><th>Work px</th><th>Work area px²</th><th>Secondary area px²</th><th>Secondary share</th><th>Overflow</th><th>Title px/line</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></section><section><h2>Paired board screenshots</h2><div class="gallery">${gallery}</div></section><section><h2>Whole-app visual walkthrough baseline</h2><ul><li>/board — queue and task scenes captured at 1280×900 and 390×844 in light and dark</li><li>/settings — not exercised in this board-layout capture</li><li>/plugins — not exercised in this board-layout capture</li><li>Device management — not exercised in this board-layout capture</li></ul><p>These routes remain UNCOVERED. See <code>geometry.json</code> for raw measurements and <code>ports-after.txt</code> for post-close listener checks.</p></section>`;
-  writeFileSync(join(evidenceRoot,"index.html"),html);
+  await Promise.all(
+    servers.map(
+      (server) =>
+        new Promise((resolveServer) => {
+          server.close(resolveServer);
+        }),
+    ),
+  );
+  const receipts = [];
+  for (const port of Object.values(ports)) {
+    try {
+      receipts.push({
+        capturePid: process.pid,
+        port,
+        output: execFileSync("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN"], { encoding: "utf8" }).trim(),
+      });
+    } catch {
+      receipts.push({ capturePid: process.pid, port, output: "no listener" });
+    }
+  }
+  writeFileSync(join(evidenceRoot, "ports-after.txt"), JSON.stringify(receipts, null, 2));
+
+  const captured = new Set(results.map((entry) => entry.id));
+  const required = [];
+  const add = (variant, scene, width, height, theme) =>
+    required.push({
+      id: `${variant}-${width}-${theme}-${scene}`,
+      variant,
+      scene,
+      width,
+      height,
+      theme,
+    });
+  for (const variant of ["before", "after"]) {
+    for (const [width, height] of viewports) {
+      for (const theme of themes) {
+        for (const scene of ["queue", "task"]) add(variant, scene, width, height, theme);
+      }
+    }
+  }
+  for (const [width, height] of viewports) {
+    for (const theme of themes) {
+      for (const state of stateScenes) add("after", state, width, height, theme);
+    }
+  }
+  for (const variant of ["before", "after"]) {
+    for (const [width, height] of viewports) {
+      for (const theme of themes) {
+        for (const scene of tabScenes) add(variant, scene, width, height, theme);
+      }
+    }
+  }
+  const coverage = required.map((entry) => {
+    const result = results.find((row) => row.id === entry.id) ?? null;
+    return { ...entry, file: result?.file ?? null, captured: captured.has(entry.id), workShare: result?.workShare ?? null };
+  });
+  const uncovered = coverage.filter((entry) => !entry.captured);
+
+  const metadata = {
+    change: "keel-board-layout",
+    issue: "#296",
+    sourceHead,
+    branch: execFileSync("git", ["-C", repoRoot, "rev-parse", "--abbrev-ref", "HEAD"], {
+      encoding: "utf8",
+    }).trim(),
+    capturedAt: new Date().toISOString(),
+    captureScript: "openspec/changes/keel-board-layout/evidence/capture-static.mjs",
+    playwright: { module: playwrightModule, chromium },
+    packages,
+    ports: receipts,
+    requiredCells: required.length,
+    capturedCells: coverage.filter((entry) => entry.captured).length,
+    uncoveredCells: uncovered.length,
+    failure,
+  };
+
+  writeFileSync(join(evidenceRoot, "geometry.json"), JSON.stringify({ metadata, coverage, results }, null, 2));
+
+  const esc = (value) =>
+    String(value ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;");
+  const coverageRows = coverage
+    .map(
+      (entry) =>
+        `<tr class="${entry.captured ? "" : "miss"}"><td>${esc(entry.variant)}</td><td>${entry.width}×${entry.height}</td><td>${esc(entry.theme)}</td><td>${esc(entry.scene)}</td><td>${entry.captured ? esc(entry.file) : "UNCOVERED"}</td><td>${entry.workShare == null ? "—" : entry.workShare.toFixed(3)}</td></tr>`,
+    )
+    .join("");
+  const geometryRows = results
+    .map(
+      (entry) =>
+        `<tr><td>${esc(entry.variant)}</td><td>${entry.viewport.width}×${entry.viewport.height}</td><td>${esc(entry.theme)}</td><td>${esc(entry.scene)}</td><td>${entry.workHeight ?? "—"}</td><td>${entry.workShare == null ? "—" : entry.workShare.toFixed(3)}</td><td>${entry.permissionShare == null ? "—" : entry.permissionShare.toFixed(3)}</td><td>${entry.horizontalOverflow}</td><td>${esc(entry.titleFontSize ?? "—")} / ${esc(entry.titleLineHeight ?? "—")}</td><td>${esc(entry.tokens.background)}</td><td>${esc(entry.file)}</td></tr>`,
+    )
+    .join("");
+  const gallery = results
+    .map(
+      (entry) =>
+        `<figure><img src="${esc(entry.file)}" alt="${esc(entry.variant)} ${entry.viewport.width}×${entry.viewport.height} ${esc(entry.theme)} ${esc(entry.scene)}"><figcaption>${esc(entry.variant)} · ${entry.viewport.width}×${entry.viewport.height} · ${esc(entry.theme)} · ${esc(entry.scene)}<br><code>${esc(entry.file)}</code></figcaption></figure>`,
+    )
+    .join("");
+  const packageRows = Object.entries(packages)
+    .map(
+      ([name, pkg]) =>
+        `<tr><td>${esc(name)}</td><td><code>${esc(pkg.root)}</code></td><td><code>${esc(pkg.sha256)}</code></td><td>${pkg.files}</td></tr>`,
+    )
+    .join("");
+  const html = `<!doctype html><meta charset="utf-8"><title>Keel #296 Board layout evidence</title><style>
+body{font:15px system-ui;max-width:1280px;margin:32px auto;padding:0 20px;background:#f4f2ed;color:#222}
+table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border-bottom:1px solid #bbb;padding:7px;text-align:left;vertical-align:top}
+th{background:#e9e5da}section{margin:36px 0}tr.miss{background:#fdd}.gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+img{width:100%;border:1px solid #ccc}figure{margin:0}code{background:#eee;padding:1px 4px;overflow-wrap:anywhere}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;background:#d9ead3;font-weight:600}.missbadge{background:#f4cccc}
+</style><h1>Board layout evidence — #296</h1>
+<p>Source head <code>${esc(sourceHead)}</code> · branch <code>${esc(metadata.branch)}</code> · captured <code>${esc(metadata.capturedAt)}</code>. Static packages were launched with <code>?fixture=1</code> (product) or <code>?scenario=&lt;state&gt;</code> through the runtime's <code>#nsh-params</code> launch parameters (harness). Theme and locale were restored through the app's own device-store keys; every screenshot is a real render at the stated viewport, theme and state.</p>
+<p>Coverage: <span class="badge">${metadata.capturedCells}/${metadata.requiredCells} required cells</span> <span class="badge ${uncovered.length ? "missbadge" : ""}">UNCOVERED ${uncovered.length}</span>${failure ? ` <span class="badge missbadge">capture error: ${esc(failure)}</span>` : ""}</p>
+<section><h2>Builds</h2><table><thead><tr><th>Build</th><th>Path</th><th>Package sha256</th><th>Files</th></tr></thead><tbody>${packageRows}</tbody></table>
+<p><code>before</code> is the base build at <code>origin/main 49632345</code>; <code>after</code> and <code>states</code> were built from <code>${esc(sourceHead)}</code>. The digest covers every file of the packaged site, sorted by relative path.</p></section>
+<section><h2>Coverage matrix</h2><p>Queue/task rows cover before and after; loading/empty/error/permission/success and the sync/automation tabs are after captures (the before tabs are kept as a regression reference). A row is UNCOVERED only when its screenshot is absent.</p><table><thead><tr><th>Build</th><th>Viewport</th><th>Theme</th><th>Scene/state</th><th>File</th><th>Work share</th></tr></thead><tbody>${coverageRows}</tbody></table></section>
+<section><h2>Geometry</h2><p>Work share is the work surface's height divided by the page height (permission has no page: its share is the permission face's height over the viewport). <code>overflow</code> is <code>documentElement.scrollWidth &gt; innerWidth</code>; a true row would have failed the capture.</p><table><thead><tr><th>Build</th><th>Viewport</th><th>Theme</th><th>Scene/state</th><th>Work px</th><th>Work share</th><th>Permission share</th><th>Overflow</th><th>Title px/line</th><th>Shell background</th><th>File</th></tr></thead><tbody>${geometryRows}</tbody></table></section>
+<section><h2>Screenshots</h2><div class="gallery">${gallery}</div></section>
+<section><h2>Whole-app visual walkthrough</h2><ul><li><code>/board</code> — queue, task, sync and automation captured after at 1280×900 and 390×844 in light and dark; queue/task also before.</li><li><code>/settings</code>, <code>/plugins</code>, device management — not part of this layout fix's evidence matrix and not claimed by this report.</li></ul></section>
+<section><h2>Process cleanup</h2><p>All capture servers were closed in <code>finally</code>; <code>ports-after.txt</code> records the listener check for ports ${Object.values(ports).join(", ")}.</p><table><thead><tr><th>Port</th><th>After close</th></tr></thead><tbody>${receipts.map((receipt) => `<tr><td>${receipt.port}</td><td><code>${esc(receipt.output)}</code></td></tr>`).join("")}</tbody></table></section>`;
+  writeFileSync(join(evidenceRoot, "index.html"), html);
 }

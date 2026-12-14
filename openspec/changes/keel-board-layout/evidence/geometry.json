@@ -1,706 +1,4196 @@
-[
-  {
-    "variant": "before",
-    "width": 1280,
-    "height": 900,
-    "theme": "dark",
-    "scene": "queue",
-    "chromeHeight": 206,
-    "chromeShare": 0.2288888888888889,
-    "workHeight": 562,
-    "workShare": 0.6627358490566038,
-    "workAreaPx": 557504,
-    "secondaryAreaPx": 0,
-    "secondaryShare": 0,
-    "titleFontSize": "40px",
-    "titleLineHeight": "48px",
-    "tokens": {
-      "backgroundToken": "",
-      "background": "rgb(25, 29, 27)",
-      "foreground": "rgb(231, 236, 231)"
+{
+  "metadata": {
+    "change": "keel-board-layout",
+    "issue": "#296",
+    "sourceHead": "178f67b6f67280aecacbdb609b852ff25a57d28b",
+    "branch": "task/keel-296-board-layout",
+    "capturedAt": "2026-12-14T08:53:04.883Z",
+    "captureScript": "openspec/changes/keel-board-layout/evidence/capture-static.mjs",
+    "playwright": {
+      "module": "/Users/admin/Development/GitHub/gaubee.com/node_modules/.pnpm/playwright@1.61.1/node_modules/playwright/index.mjs",
+      "chromium": "/Users/admin/Library/Caches/ms-playwright/chromium-1228/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
     },
-    "page": {
-      "x": 80,
-      "y": 52,
-      "width": 1200,
-      "height": 848,
-      "bottom": 900,
-      "right": 1280,
-      "clipped": null
+    "packages": {
+      "before": {
+        "root": "/tmp/keel-296-before/Keel/Keel",
+        "sha256": "0501917aec75455893b047ba55e09a8941c4f970709afb1e48e499f1adb35830",
+        "files": 199
+      },
+      "after": {
+        "root": "/tmp/keel-296-after/Keel",
+        "sha256": "39566ad971d47f7df654e38b617f3db706951ed44b54dc4f7ddff6b4ac494cc4",
+        "files": 199
+      },
+      "states": {
+        "root": "/tmp/keel-296-states/Keel",
+        "sha256": "ee8e39769b168761edc24123558dcd134b51937acad014f3f0d72af66c5c8c18",
+        "files": 127
+      }
     },
-    "header": {
-      "x": 184,
-      "y": 64,
-      "width": 992,
-      "height": 186,
-      "bottom": 250,
-      "right": 1176,
-      "clipped": null
-    },
-    "queue": {
-      "x": 184,
-      "y": 258,
-      "width": 992,
-      "height": 562,
-      "bottom": 820,
-      "right": 1176,
-      "clipped": null
-    },
-    "task": null,
-    "work": {
-      "x": 184,
-      "y": 258,
-      "width": 992,
-      "height": 562,
-      "bottom": 820,
-      "right": 1176,
-      "clipped": null
-    },
-    "secondary": null,
-    "viewport": {
+    "ports": [
+      {
+        "capturePid": 42590,
+        "port": 13696,
+        "output": "no listener"
+      },
+      {
+        "capturePid": 42590,
+        "port": 13699,
+        "output": "no listener"
+      },
+      {
+        "capturePid": 42590,
+        "port": 13700,
+        "output": "no listener"
+      }
+    ],
+    "requiredCells": 52,
+    "capturedCells": 52,
+    "uncoveredCells": 0,
+    "failure": null
+  },
+  "coverage": [
+    {
+      "id": "before-1280-dark-queue",
+      "variant": "before",
+      "scene": "queue",
       "width": 1280,
-      "height": 900
+      "height": 900,
+      "theme": "dark",
+      "file": "before/shots/1280-dark-queue.png",
+      "captured": true,
+      "workShare": 0.6627358490566038
     },
-    "horizontalOverflow": false
-  },
-  {
-    "variant": "before",
-    "viewport": {
+    {
+      "id": "before-1280-dark-task",
+      "variant": "before",
+      "scene": "task",
       "width": 1280,
-      "height": 900
+      "height": 900,
+      "theme": "dark",
+      "file": "before/shots/1280-dark-task.png",
+      "captured": true,
+      "workShare": 0.6627358490566038
     },
-    "width": 992,
-    "height": 562,
-    "theme": "dark",
-    "scene": "task",
-    "workHeight": 562,
-    "workAreaPx": 557504,
-    "workShare": 0.6627358490566038,
-    "x": 184,
-    "y": 258,
-    "areaPx": 557504,
-    "share": 0.6627358490566038,
-    "chromeHeight": 198,
-    "secondaryAreaPx": 0,
-    "secondaryShare": 0,
-    "titleFontSize": "40px",
-    "titleLineHeight": "48px",
-    "overflow": false
-  },
-  {
-    "variant": "before",
-    "width": 1280,
-    "height": 900,
-    "theme": "light",
-    "scene": "queue",
-    "chromeHeight": 206,
-    "chromeShare": 0.2288888888888889,
-    "workHeight": 562,
-    "workShare": 0.6627358490566038,
-    "workAreaPx": 557504,
-    "secondaryAreaPx": 0,
-    "secondaryShare": 0,
-    "titleFontSize": "40px",
-    "titleLineHeight": "48px",
-    "tokens": {
-      "backgroundToken": "",
-      "background": "rgb(247, 248, 245)",
-      "foreground": "rgb(36, 43, 39)"
-    },
-    "page": {
-      "x": 80,
-      "y": 52,
-      "width": 1200,
-      "height": 848,
-      "bottom": 900,
-      "right": 1280,
-      "clipped": null
-    },
-    "header": {
-      "x": 184,
-      "y": 64,
-      "width": 992,
-      "height": 186,
-      "bottom": 250,
-      "right": 1176,
-      "clipped": null
-    },
-    "queue": {
-      "x": 184,
-      "y": 258,
-      "width": 992,
-      "height": 562,
-      "bottom": 820,
-      "right": 1176,
-      "clipped": null
-    },
-    "task": null,
-    "work": {
-      "x": 184,
-      "y": 258,
-      "width": 992,
-      "height": 562,
-      "bottom": 820,
-      "right": 1176,
-      "clipped": null
-    },
-    "secondary": null,
-    "viewport": {
+    {
+      "id": "before-1280-light-queue",
+      "variant": "before",
+      "scene": "queue",
       "width": 1280,
-      "height": 900
+      "height": 900,
+      "theme": "light",
+      "file": "before/shots/1280-light-queue.png",
+      "captured": true,
+      "workShare": 0.6627358490566038
     },
-    "horizontalOverflow": false
-  },
-  {
-    "variant": "before",
-    "viewport": {
+    {
+      "id": "before-1280-light-task",
+      "variant": "before",
+      "scene": "task",
       "width": 1280,
-      "height": 900
+      "height": 900,
+      "theme": "light",
+      "file": "before/shots/1280-light-task.png",
+      "captured": true,
+      "workShare": 0.6627358490566038
     },
-    "width": 992,
-    "height": 562,
-    "theme": "light",
-    "scene": "task",
-    "workHeight": 562,
-    "workAreaPx": 557504,
-    "workShare": 0.6627358490566038,
-    "x": 184,
-    "y": 258,
-    "areaPx": 557504,
-    "share": 0.6627358490566038,
-    "chromeHeight": 198,
-    "secondaryAreaPx": 0,
-    "secondaryShare": 0,
-    "titleFontSize": "40px",
-    "titleLineHeight": "48px",
-    "overflow": false
-  },
-  {
-    "variant": "before",
-    "width": 390,
-    "height": 844,
-    "theme": "dark",
-    "scene": "queue",
-    "chromeHeight": 259,
-    "chromeShare": 0.3068720379146919,
-    "workHeight": 392,
-    "workShare": 0.5421853388658368,
-    "workAreaPx": 143472,
-    "secondaryAreaPx": 0,
-    "secondaryShare": 0,
-    "titleFontSize": "20px",
-    "titleLineHeight": "24px",
-    "tokens": {
-      "backgroundToken": "",
-      "background": "rgb(25, 29, 27)",
-      "foreground": "rgb(231, 236, 231)"
-    },
-    "page": {
-      "x": 0,
-      "y": 52,
+    {
+      "id": "before-390-dark-queue",
+      "variant": "before",
+      "scene": "queue",
       "width": 390,
-      "height": 723,
-      "bottom": 775,
-      "right": 390,
-      "clipped": null
+      "height": 844,
+      "theme": "dark",
+      "file": "before/shots/390-dark-queue.png",
+      "captured": true,
+      "workShare": 0.5421853388658368
     },
-    "header": {
-      "x": 12,
-      "y": 64,
-      "width": 366,
-      "height": 239,
-      "bottom": 303,
-      "right": 378,
-      "clipped": null
-    },
-    "queue": {
-      "x": 12,
-      "y": 311,
-      "width": 366,
-      "height": 392,
-      "bottom": 703,
-      "right": 378,
-      "clipped": null
-    },
-    "task": null,
-    "work": {
-      "x": 12,
-      "y": 311,
-      "width": 366,
-      "height": 392,
-      "bottom": 703,
-      "right": 378,
-      "clipped": null
-    },
-    "secondary": null,
-    "viewport": {
+    {
+      "id": "before-390-dark-task",
+      "variant": "before",
+      "scene": "task",
       "width": 390,
-      "height": 844
+      "height": 844,
+      "theme": "dark",
+      "file": "before/shots/390-dark-task.png",
+      "captured": true,
+      "workShare": 0.603042876901798
     },
-    "horizontalOverflow": false
-  },
-  {
-    "variant": "before",
-    "viewport": {
+    {
+      "id": "before-390-light-queue",
+      "variant": "before",
+      "scene": "queue",
       "width": 390,
-      "height": 844
+      "height": 844,
+      "theme": "light",
+      "file": "before/shots/390-light-queue.png",
+      "captured": true,
+      "workShare": 0.5421853388658368
     },
-    "width": 366,
-    "height": 436,
-    "theme": "dark",
-    "scene": "task",
-    "workHeight": 436,
-    "workAreaPx": 159576,
-    "workShare": 0.603042876901798,
-    "x": 12,
-    "y": 267,
-    "areaPx": 159576,
-    "share": 0.603042876901798,
-    "chromeHeight": 207,
-    "secondaryAreaPx": 0,
-    "secondaryShare": 0,
-    "titleFontSize": "20px",
-    "titleLineHeight": "24px",
-    "overflow": false
-  },
-  {
-    "variant": "before",
-    "width": 390,
-    "height": 844,
-    "theme": "light",
-    "scene": "queue",
-    "chromeHeight": 259,
-    "chromeShare": 0.3068720379146919,
-    "workHeight": 392,
-    "workShare": 0.5421853388658368,
-    "workAreaPx": 143472,
-    "secondaryAreaPx": 0,
-    "secondaryShare": 0,
-    "titleFontSize": "20px",
-    "titleLineHeight": "24px",
-    "tokens": {
-      "backgroundToken": "",
-      "background": "rgb(247, 248, 245)",
-      "foreground": "rgb(36, 43, 39)"
-    },
-    "page": {
-      "x": 0,
-      "y": 52,
+    {
+      "id": "before-390-light-task",
+      "variant": "before",
+      "scene": "task",
       "width": 390,
-      "height": 723,
-      "bottom": 775,
-      "right": 390,
-      "clipped": null
+      "height": 844,
+      "theme": "light",
+      "file": "before/shots/390-light-task.png",
+      "captured": true,
+      "workShare": 0.603042876901798
     },
-    "header": {
-      "x": 12,
-      "y": 64,
-      "width": 366,
-      "height": 239,
-      "bottom": 303,
-      "right": 378,
-      "clipped": null
-    },
-    "queue": {
-      "x": 12,
-      "y": 311,
-      "width": 366,
-      "height": 392,
-      "bottom": 703,
-      "right": 378,
-      "clipped": null
-    },
-    "task": null,
-    "work": {
-      "x": 12,
-      "y": 311,
-      "width": 366,
-      "height": 392,
-      "bottom": 703,
-      "right": 378,
-      "clipped": null
-    },
-    "secondary": null,
-    "viewport": {
-      "width": 390,
-      "height": 844
-    },
-    "horizontalOverflow": false
-  },
-  {
-    "variant": "before",
-    "viewport": {
-      "width": 390,
-      "height": 844
-    },
-    "width": 366,
-    "height": 436,
-    "theme": "light",
-    "scene": "task",
-    "workHeight": 436,
-    "workAreaPx": 159576,
-    "workShare": 0.603042876901798,
-    "x": 12,
-    "y": 267,
-    "areaPx": 159576,
-    "share": 0.603042876901798,
-    "chromeHeight": 207,
-    "secondaryAreaPx": 0,
-    "secondaryShare": 0,
-    "titleFontSize": "20px",
-    "titleLineHeight": "24px",
-    "overflow": false
-  },
-  {
-    "variant": "after",
-    "width": 1280,
-    "height": 900,
-    "theme": "dark",
-    "scene": "queue",
-    "chromeHeight": 196,
-    "chromeShare": 0.21777777777777776,
-    "workHeight": 572,
-    "workShare": 0.6745283018867925,
-    "workAreaPx": 567424,
-    "secondaryAreaPx": 0,
-    "secondaryShare": 0,
-    "titleFontSize": "28px",
-    "titleLineHeight": "34px",
-    "tokens": {
-      "backgroundToken": "",
-      "background": "rgb(25, 29, 27)",
-      "foreground": "rgb(231, 236, 231)"
-    },
-    "page": {
-      "x": 80,
-      "y": 52,
-      "width": 1200,
-      "height": 848,
-      "bottom": 900,
-      "right": 1280,
-      "clipped": null
-    },
-    "header": {
-      "x": 184,
-      "y": 64,
-      "width": 992,
-      "height": 176,
-      "bottom": 240,
-      "right": 1176,
-      "clipped": null
-    },
-    "queue": {
-      "x": 184,
-      "y": 248,
-      "width": 992,
-      "height": 572,
-      "bottom": 820,
-      "right": 1176,
-      "clipped": null
-    },
-    "task": null,
-    "work": {
-      "x": 184,
-      "y": 248,
-      "width": 992,
-      "height": 572,
-      "bottom": 820,
-      "right": 1176,
-      "clipped": null
-    },
-    "secondary": null,
-    "viewport": {
+    {
+      "id": "after-1280-dark-queue",
+      "variant": "after",
+      "scene": "queue",
       "width": 1280,
-      "height": 900
+      "height": 900,
+      "theme": "dark",
+      "file": "after/shots/1280-dark-queue.png",
+      "captured": true,
+      "workShare": 0.6745283018867925
     },
-    "horizontalOverflow": false
-  },
-  {
-    "variant": "after",
-    "viewport": {
+    {
+      "id": "after-1280-dark-task",
+      "variant": "after",
+      "scene": "task",
       "width": 1280,
-      "height": 900
+      "height": 900,
+      "theme": "dark",
+      "file": "after/shots/1280-dark-task.png",
+      "captured": true,
+      "workShare": 0.6745283018867925
     },
-    "width": 992,
-    "height": 572,
-    "theme": "dark",
-    "scene": "task",
-    "workHeight": 572,
-    "workAreaPx": 567424,
-    "workShare": 0.6745283018867925,
-    "x": 184,
-    "y": 248,
-    "areaPx": 567424,
-    "share": 0.6745283018867925,
-    "chromeHeight": 188,
-    "secondaryAreaPx": 0,
-    "secondaryShare": 0,
-    "titleFontSize": "28px",
-    "titleLineHeight": "34px",
-    "overflow": false
-  },
-  {
-    "variant": "after",
-    "width": 1280,
-    "height": 900,
-    "theme": "light",
-    "scene": "queue",
-    "chromeHeight": 196,
-    "chromeShare": 0.21777777777777776,
-    "workHeight": 572,
-    "workShare": 0.6745283018867925,
-    "workAreaPx": 567424,
-    "secondaryAreaPx": 0,
-    "secondaryShare": 0,
-    "titleFontSize": "28px",
-    "titleLineHeight": "34px",
-    "tokens": {
-      "backgroundToken": "",
-      "background": "rgb(247, 248, 245)",
-      "foreground": "rgb(36, 43, 39)"
-    },
-    "page": {
-      "x": 80,
-      "y": 52,
-      "width": 1200,
-      "height": 848,
-      "bottom": 900,
-      "right": 1280,
-      "clipped": null
-    },
-    "header": {
-      "x": 184,
-      "y": 64,
-      "width": 992,
-      "height": 176,
-      "bottom": 240,
-      "right": 1176,
-      "clipped": null
-    },
-    "queue": {
-      "x": 184,
-      "y": 248,
-      "width": 992,
-      "height": 572,
-      "bottom": 820,
-      "right": 1176,
-      "clipped": null
-    },
-    "task": null,
-    "work": {
-      "x": 184,
-      "y": 248,
-      "width": 992,
-      "height": 572,
-      "bottom": 820,
-      "right": 1176,
-      "clipped": null
-    },
-    "secondary": null,
-    "viewport": {
+    {
+      "id": "after-1280-light-queue",
+      "variant": "after",
+      "scene": "queue",
       "width": 1280,
-      "height": 900
+      "height": 900,
+      "theme": "light",
+      "file": "after/shots/1280-light-queue.png",
+      "captured": true,
+      "workShare": 0.6745283018867925
     },
-    "horizontalOverflow": false
-  },
-  {
-    "variant": "after",
-    "viewport": {
+    {
+      "id": "after-1280-light-task",
+      "variant": "after",
+      "scene": "task",
       "width": 1280,
-      "height": 900
+      "height": 900,
+      "theme": "light",
+      "file": "after/shots/1280-light-task.png",
+      "captured": true,
+      "workShare": 0.6745283018867925
     },
-    "width": 992,
-    "height": 572,
-    "theme": "light",
-    "scene": "task",
-    "workHeight": 572,
-    "workAreaPx": 567424,
-    "workShare": 0.6745283018867925,
-    "x": 184,
-    "y": 248,
-    "areaPx": 567424,
-    "share": 0.6745283018867925,
-    "chromeHeight": 188,
-    "secondaryAreaPx": 0,
-    "secondaryShare": 0,
-    "titleFontSize": "28px",
-    "titleLineHeight": "34px",
-    "overflow": false
-  },
-  {
-    "variant": "after",
-    "width": 390,
-    "height": 844,
-    "theme": "dark",
-    "scene": "queue",
-    "chromeHeight": 193,
-    "chromeShare": 0.22867298578199052,
-    "workHeight": 458,
-    "workShare": 0.6334716459197787,
-    "workAreaPx": 167628,
-    "secondaryAreaPx": 0,
-    "secondaryShare": 0,
-    "titleFontSize": "28px",
-    "titleLineHeight": "34px",
-    "tokens": {
-      "backgroundToken": "",
-      "background": "rgb(25, 29, 27)",
-      "foreground": "rgb(231, 236, 231)"
-    },
-    "page": {
-      "x": 0,
-      "y": 52,
+    {
+      "id": "after-390-dark-queue",
+      "variant": "after",
+      "scene": "queue",
       "width": 390,
-      "height": 723,
-      "bottom": 775,
-      "right": 390,
-      "clipped": null
+      "height": 844,
+      "theme": "dark",
+      "file": "after/shots/390-dark-queue.png",
+      "captured": true,
+      "workShare": 0.6334716459197787
     },
-    "header": {
-      "x": 12,
-      "y": 64,
-      "width": 366,
-      "height": 173,
-      "bottom": 237,
-      "right": 378,
-      "clipped": null
-    },
-    "queue": {
-      "x": 12,
-      "y": 245,
-      "width": 366,
-      "height": 458,
-      "bottom": 703,
-      "right": 378,
-      "clipped": null
-    },
-    "task": null,
-    "work": {
-      "x": 12,
-      "y": 245,
-      "width": 366,
-      "height": 458,
-      "bottom": 703,
-      "right": 378,
-      "clipped": null
-    },
-    "secondary": null,
-    "viewport": {
+    {
+      "id": "after-390-dark-task",
+      "variant": "after",
+      "scene": "task",
       "width": 390,
-      "height": 844
+      "height": 844,
+      "theme": "dark",
+      "file": "after/shots/390-dark-task.png",
+      "captured": true,
+      "workShare": 0.6334716459197787
     },
-    "horizontalOverflow": false
-  },
-  {
-    "variant": "after",
-    "viewport": {
+    {
+      "id": "after-390-light-queue",
+      "variant": "after",
+      "scene": "queue",
       "width": 390,
-      "height": 844
+      "height": 844,
+      "theme": "light",
+      "file": "after/shots/390-light-queue.png",
+      "captured": true,
+      "workShare": 0.6334716459197787
     },
-    "width": 366,
-    "height": 458,
-    "theme": "dark",
-    "scene": "task",
-    "workHeight": 458,
-    "workAreaPx": 167628,
-    "workShare": 0.6334716459197787,
-    "x": 12,
-    "y": 245,
-    "areaPx": 167628,
-    "share": 0.6334716459197787,
-    "chromeHeight": 185,
-    "secondaryAreaPx": 0,
-    "secondaryShare": 0,
-    "titleFontSize": "28px",
-    "titleLineHeight": "34px",
-    "overflow": false
-  },
-  {
-    "variant": "after",
-    "width": 390,
-    "height": 844,
-    "theme": "light",
-    "scene": "queue",
-    "chromeHeight": 193,
-    "chromeShare": 0.22867298578199052,
-    "workHeight": 458,
-    "workShare": 0.6334716459197787,
-    "workAreaPx": 167628,
-    "secondaryAreaPx": 0,
-    "secondaryShare": 0,
-    "titleFontSize": "28px",
-    "titleLineHeight": "34px",
-    "tokens": {
-      "backgroundToken": "",
-      "background": "rgb(247, 248, 245)",
-      "foreground": "rgb(36, 43, 39)"
-    },
-    "page": {
-      "x": 0,
-      "y": 52,
+    {
+      "id": "after-390-light-task",
+      "variant": "after",
+      "scene": "task",
       "width": 390,
-      "height": 723,
-      "bottom": 775,
-      "right": 390,
-      "clipped": null
+      "height": 844,
+      "theme": "light",
+      "file": "after/shots/390-light-task.png",
+      "captured": true,
+      "workShare": 0.6334716459197787
     },
-    "header": {
-      "x": 12,
-      "y": 64,
-      "width": 366,
-      "height": 173,
-      "bottom": 237,
-      "right": 378,
-      "clipped": null
+    {
+      "id": "after-1280-dark-loading",
+      "variant": "after",
+      "scene": "loading",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "after/states/1280-dark-loading.png",
+      "captured": true,
+      "workShare": 0.6933333333333334
     },
-    "queue": {
-      "x": 12,
-      "y": 245,
-      "width": 366,
-      "height": 458,
-      "bottom": 703,
-      "right": 378,
-      "clipped": null
+    {
+      "id": "after-1280-dark-empty",
+      "variant": "after",
+      "scene": "empty",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "after/states/1280-dark-empty.png",
+      "captured": true,
+      "workShare": 0.6933333333333334
     },
-    "task": null,
-    "work": {
-      "x": 12,
-      "y": 245,
-      "width": 366,
-      "height": 458,
-      "bottom": 703,
-      "right": 378,
-      "clipped": null
+    {
+      "id": "after-1280-dark-error",
+      "variant": "after",
+      "scene": "error",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "after/states/1280-dark-error.png",
+      "captured": true,
+      "workShare": 0.6933333333333334
     },
-    "secondary": null,
-    "viewport": {
+    {
+      "id": "after-1280-dark-permission",
+      "variant": "after",
+      "scene": "permission",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "after/states/1280-dark-permission.png",
+      "captured": true,
+      "workShare": null
+    },
+    {
+      "id": "after-1280-dark-success",
+      "variant": "after",
+      "scene": "success",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "after/states/1280-dark-success.png",
+      "captured": true,
+      "workShare": 0.6933333333333334
+    },
+    {
+      "id": "after-1280-light-loading",
+      "variant": "after",
+      "scene": "loading",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "after/states/1280-light-loading.png",
+      "captured": true,
+      "workShare": 0.6933333333333334
+    },
+    {
+      "id": "after-1280-light-empty",
+      "variant": "after",
+      "scene": "empty",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "after/states/1280-light-empty.png",
+      "captured": true,
+      "workShare": 0.6933333333333334
+    },
+    {
+      "id": "after-1280-light-error",
+      "variant": "after",
+      "scene": "error",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "after/states/1280-light-error.png",
+      "captured": true,
+      "workShare": 0.6933333333333334
+    },
+    {
+      "id": "after-1280-light-permission",
+      "variant": "after",
+      "scene": "permission",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "after/states/1280-light-permission.png",
+      "captured": true,
+      "workShare": null
+    },
+    {
+      "id": "after-1280-light-success",
+      "variant": "after",
+      "scene": "success",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "after/states/1280-light-success.png",
+      "captured": true,
+      "workShare": 0.6933333333333334
+    },
+    {
+      "id": "after-390-dark-loading",
+      "variant": "after",
+      "scene": "loading",
       "width": 390,
-      "height": 844
+      "height": 844,
+      "theme": "dark",
+      "file": "after/states/390-dark-loading.png",
+      "captured": true,
+      "workShare": 0.6580645161290323
     },
-    "horizontalOverflow": false
-  },
-  {
-    "variant": "after",
-    "viewport": {
+    {
+      "id": "after-390-dark-empty",
+      "variant": "after",
+      "scene": "empty",
       "width": 390,
-      "height": 844
+      "height": 844,
+      "theme": "dark",
+      "file": "after/states/390-dark-empty.png",
+      "captured": true,
+      "workShare": 0.6580645161290323
     },
-    "width": 366,
-    "height": 458,
-    "theme": "light",
-    "scene": "task",
-    "workHeight": 458,
-    "workAreaPx": 167628,
-    "workShare": 0.6334716459197787,
-    "x": 12,
-    "y": 245,
-    "areaPx": 167628,
-    "share": 0.6334716459197787,
-    "chromeHeight": 185,
-    "secondaryAreaPx": 0,
-    "secondaryShare": 0,
-    "titleFontSize": "28px",
-    "titleLineHeight": "34px",
-    "overflow": false
-  }
-]
+    {
+      "id": "after-390-dark-error",
+      "variant": "after",
+      "scene": "error",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "file": "after/states/390-dark-error.png",
+      "captured": true,
+      "workShare": 0.6580645161290323
+    },
+    {
+      "id": "after-390-dark-permission",
+      "variant": "after",
+      "scene": "permission",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "file": "after/states/390-dark-permission.png",
+      "captured": true,
+      "workShare": null
+    },
+    {
+      "id": "after-390-dark-success",
+      "variant": "after",
+      "scene": "success",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "file": "after/states/390-dark-success.png",
+      "captured": true,
+      "workShare": 0.6580645161290323
+    },
+    {
+      "id": "after-390-light-loading",
+      "variant": "after",
+      "scene": "loading",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "after/states/390-light-loading.png",
+      "captured": true,
+      "workShare": 0.6580645161290323
+    },
+    {
+      "id": "after-390-light-empty",
+      "variant": "after",
+      "scene": "empty",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "after/states/390-light-empty.png",
+      "captured": true,
+      "workShare": 0.6580645161290323
+    },
+    {
+      "id": "after-390-light-error",
+      "variant": "after",
+      "scene": "error",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "after/states/390-light-error.png",
+      "captured": true,
+      "workShare": 0.6580645161290323
+    },
+    {
+      "id": "after-390-light-permission",
+      "variant": "after",
+      "scene": "permission",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "after/states/390-light-permission.png",
+      "captured": true,
+      "workShare": null
+    },
+    {
+      "id": "after-390-light-success",
+      "variant": "after",
+      "scene": "success",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "after/states/390-light-success.png",
+      "captured": true,
+      "workShare": 0.6580645161290323
+    },
+    {
+      "id": "before-1280-dark-sync",
+      "variant": "before",
+      "scene": "sync",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "before/states/1280-dark-sync.png",
+      "captured": true,
+      "workShare": 0.6627358490566038
+    },
+    {
+      "id": "before-1280-dark-automation",
+      "variant": "before",
+      "scene": "automation",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "before/states/1280-dark-automation.png",
+      "captured": true,
+      "workShare": 0.6627358490566038
+    },
+    {
+      "id": "before-1280-light-sync",
+      "variant": "before",
+      "scene": "sync",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "before/states/1280-light-sync.png",
+      "captured": true,
+      "workShare": 0.6627358490566038
+    },
+    {
+      "id": "before-1280-light-automation",
+      "variant": "before",
+      "scene": "automation",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "before/states/1280-light-automation.png",
+      "captured": true,
+      "workShare": 0.6627358490566038
+    },
+    {
+      "id": "before-390-dark-sync",
+      "variant": "before",
+      "scene": "sync",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "file": "before/states/390-dark-sync.png",
+      "captured": true,
+      "workShare": 0.5421853388658368
+    },
+    {
+      "id": "before-390-dark-automation",
+      "variant": "before",
+      "scene": "automation",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "file": "before/states/390-dark-automation.png",
+      "captured": true,
+      "workShare": 0.5421853388658368
+    },
+    {
+      "id": "before-390-light-sync",
+      "variant": "before",
+      "scene": "sync",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "before/states/390-light-sync.png",
+      "captured": true,
+      "workShare": 0.5421853388658368
+    },
+    {
+      "id": "before-390-light-automation",
+      "variant": "before",
+      "scene": "automation",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "before/states/390-light-automation.png",
+      "captured": true,
+      "workShare": 0.5421853388658368
+    },
+    {
+      "id": "after-1280-dark-sync",
+      "variant": "after",
+      "scene": "sync",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "after/states/1280-dark-sync.png",
+      "captured": true,
+      "workShare": 0.6745283018867925
+    },
+    {
+      "id": "after-1280-dark-automation",
+      "variant": "after",
+      "scene": "automation",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "after/states/1280-dark-automation.png",
+      "captured": true,
+      "workShare": 0.6745283018867925
+    },
+    {
+      "id": "after-1280-light-sync",
+      "variant": "after",
+      "scene": "sync",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "after/states/1280-light-sync.png",
+      "captured": true,
+      "workShare": 0.6745283018867925
+    },
+    {
+      "id": "after-1280-light-automation",
+      "variant": "after",
+      "scene": "automation",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "after/states/1280-light-automation.png",
+      "captured": true,
+      "workShare": 0.6745283018867925
+    },
+    {
+      "id": "after-390-dark-sync",
+      "variant": "after",
+      "scene": "sync",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "file": "after/states/390-dark-sync.png",
+      "captured": true,
+      "workShare": 0.6334716459197787
+    },
+    {
+      "id": "after-390-dark-automation",
+      "variant": "after",
+      "scene": "automation",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "file": "after/states/390-dark-automation.png",
+      "captured": true,
+      "workShare": 0.6334716459197787
+    },
+    {
+      "id": "after-390-light-sync",
+      "variant": "after",
+      "scene": "sync",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "after/states/390-light-sync.png",
+      "captured": true,
+      "workShare": 0.6334716459197787
+    },
+    {
+      "id": "after-390-light-automation",
+      "variant": "after",
+      "scene": "automation",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "after/states/390-light-automation.png",
+      "captured": true,
+      "workShare": 0.6334716459197787
+    }
+  ],
+  "results": [
+    {
+      "id": "before-1280-dark-queue",
+      "variant": "before",
+      "scene": "queue",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "before/shots/1280-dark-queue.png",
+      "page": {
+        "x": 80,
+        "y": 52,
+        "width": 1200,
+        "height": 848,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 64,
+        "width": 992,
+        "height": 186,
+        "bottom": 250,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 258,
+        "width": 992,
+        "height": 562,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": {
+        "x": 184,
+        "y": 258,
+        "width": 992,
+        "height": 562,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 562,
+      "workShare": 0.6627358490566038,
+      "permissionShare": null,
+      "titleFontSize": "40px",
+      "titleLineHeight": "48px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "before-1280-dark-task",
+      "variant": "before",
+      "scene": "task",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "before/shots/1280-dark-task.png",
+      "page": {
+        "x": 80,
+        "y": 52,
+        "width": 1200,
+        "height": 848,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 64,
+        "width": 992,
+        "height": 186,
+        "bottom": 250,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 258,
+        "width": 992,
+        "height": 562,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": null,
+      "task": {
+        "x": 184,
+        "y": 258,
+        "width": 992,
+        "height": 562,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 562,
+      "workShare": 0.6627358490566038,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "before-1280-dark-sync",
+      "variant": "before",
+      "scene": "sync",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "before/states/1280-dark-sync.png",
+      "page": {
+        "x": 80,
+        "y": 52,
+        "width": 1200,
+        "height": 848,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 64,
+        "width": 992,
+        "height": 186,
+        "bottom": 250,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 258,
+        "width": 992,
+        "height": 562,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": null,
+      "task": null,
+      "context": null,
+      "sync": {
+        "x": 184,
+        "y": 258,
+        "width": 992,
+        "height": 562,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 562,
+      "workShare": 0.6627358490566038,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "before-1280-dark-automation",
+      "variant": "before",
+      "scene": "automation",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "before/states/1280-dark-automation.png",
+      "page": {
+        "x": 80,
+        "y": 52,
+        "width": 1200,
+        "height": 848,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 64,
+        "width": 992,
+        "height": 186,
+        "bottom": 250,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 258,
+        "width": 992,
+        "height": 562,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": null,
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": {
+        "x": 184,
+        "y": 258,
+        "width": 992,
+        "height": 562,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 562,
+      "workShare": 0.6627358490566038,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "before-1280-light-queue",
+      "variant": "before",
+      "scene": "queue",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "before/shots/1280-light-queue.png",
+      "page": {
+        "x": 80,
+        "y": 52,
+        "width": 1200,
+        "height": 848,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 64,
+        "width": 992,
+        "height": 186,
+        "bottom": 250,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 258,
+        "width": 992,
+        "height": 562,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": {
+        "x": 184,
+        "y": 258,
+        "width": 992,
+        "height": 562,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 562,
+      "workShare": 0.6627358490566038,
+      "permissionShare": null,
+      "titleFontSize": "40px",
+      "titleLineHeight": "48px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "before-1280-light-task",
+      "variant": "before",
+      "scene": "task",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "before/shots/1280-light-task.png",
+      "page": {
+        "x": 80,
+        "y": 52,
+        "width": 1200,
+        "height": 848,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 64,
+        "width": 992,
+        "height": 186,
+        "bottom": 250,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 258,
+        "width": 992,
+        "height": 562,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": null,
+      "task": {
+        "x": 184,
+        "y": 258,
+        "width": 992,
+        "height": 562,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 562,
+      "workShare": 0.6627358490566038,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "before-1280-light-sync",
+      "variant": "before",
+      "scene": "sync",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "before/states/1280-light-sync.png",
+      "page": {
+        "x": 80,
+        "y": 52,
+        "width": 1200,
+        "height": 848,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 64,
+        "width": 992,
+        "height": 186,
+        "bottom": 250,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 258,
+        "width": 992,
+        "height": 562,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": null,
+      "task": null,
+      "context": null,
+      "sync": {
+        "x": 184,
+        "y": 258,
+        "width": 992,
+        "height": 562,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 562,
+      "workShare": 0.6627358490566038,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "before-1280-light-automation",
+      "variant": "before",
+      "scene": "automation",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "before/states/1280-light-automation.png",
+      "page": {
+        "x": 80,
+        "y": 52,
+        "width": 1200,
+        "height": 848,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 64,
+        "width": 992,
+        "height": 186,
+        "bottom": 250,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 258,
+        "width": 992,
+        "height": 562,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": null,
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": {
+        "x": 184,
+        "y": 258,
+        "width": 992,
+        "height": 562,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 562,
+      "workShare": 0.6627358490566038,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "before-390-dark-queue",
+      "variant": "before",
+      "scene": "queue",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "file": "before/shots/390-dark-queue.png",
+      "page": {
+        "x": 0,
+        "y": 52,
+        "width": 390,
+        "height": 723,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 64,
+        "width": 366,
+        "height": 239,
+        "bottom": 303,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 311,
+        "width": 366,
+        "height": 392,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": {
+        "x": 12,
+        "y": 311,
+        "width": 366,
+        "height": 392,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 392,
+      "workShare": 0.5421853388658368,
+      "permissionShare": null,
+      "titleFontSize": "20px",
+      "titleLineHeight": "24px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "before-390-dark-task",
+      "variant": "before",
+      "scene": "task",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "file": "before/shots/390-dark-task.png",
+      "page": {
+        "x": 0,
+        "y": 52,
+        "width": 390,
+        "height": 723,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 64,
+        "width": 366,
+        "height": 195,
+        "bottom": 259,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 267,
+        "width": 366,
+        "height": 436,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": null,
+      "task": {
+        "x": 12,
+        "y": 267,
+        "width": 366,
+        "height": 436,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 436,
+      "workShare": 0.603042876901798,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "before-390-dark-sync",
+      "variant": "before",
+      "scene": "sync",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "file": "before/states/390-dark-sync.png",
+      "page": {
+        "x": 0,
+        "y": 52,
+        "width": 390,
+        "height": 723,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 64,
+        "width": 366,
+        "height": 239,
+        "bottom": 303,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 311,
+        "width": 366,
+        "height": 392,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": null,
+      "task": null,
+      "context": null,
+      "sync": {
+        "x": 12,
+        "y": 311,
+        "width": 366,
+        "height": 392,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 392,
+      "workShare": 0.5421853388658368,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "before-390-dark-automation",
+      "variant": "before",
+      "scene": "automation",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "file": "before/states/390-dark-automation.png",
+      "page": {
+        "x": 0,
+        "y": 52,
+        "width": 390,
+        "height": 723,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 64,
+        "width": 366,
+        "height": 239,
+        "bottom": 303,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 311,
+        "width": 366,
+        "height": 392,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": null,
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": {
+        "x": 12,
+        "y": 311,
+        "width": 366,
+        "height": 392,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 392,
+      "workShare": 0.5421853388658368,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "before-390-light-queue",
+      "variant": "before",
+      "scene": "queue",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "before/shots/390-light-queue.png",
+      "page": {
+        "x": 0,
+        "y": 52,
+        "width": 390,
+        "height": 723,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 64,
+        "width": 366,
+        "height": 239,
+        "bottom": 303,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 311,
+        "width": 366,
+        "height": 392,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": {
+        "x": 12,
+        "y": 311,
+        "width": 366,
+        "height": 392,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 392,
+      "workShare": 0.5421853388658368,
+      "permissionShare": null,
+      "titleFontSize": "20px",
+      "titleLineHeight": "24px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "before-390-light-task",
+      "variant": "before",
+      "scene": "task",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "before/shots/390-light-task.png",
+      "page": {
+        "x": 0,
+        "y": 52,
+        "width": 390,
+        "height": 723,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 64,
+        "width": 366,
+        "height": 195,
+        "bottom": 259,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 267,
+        "width": 366,
+        "height": 436,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": null,
+      "task": {
+        "x": 12,
+        "y": 267,
+        "width": 366,
+        "height": 436,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 436,
+      "workShare": 0.603042876901798,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "before-390-light-sync",
+      "variant": "before",
+      "scene": "sync",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "before/states/390-light-sync.png",
+      "page": {
+        "x": 0,
+        "y": 52,
+        "width": 390,
+        "height": 723,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 64,
+        "width": 366,
+        "height": 239,
+        "bottom": 303,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 311,
+        "width": 366,
+        "height": 392,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": null,
+      "task": null,
+      "context": null,
+      "sync": {
+        "x": 12,
+        "y": 311,
+        "width": 366,
+        "height": 392,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 392,
+      "workShare": 0.5421853388658368,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "before-390-light-automation",
+      "variant": "before",
+      "scene": "automation",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "before/states/390-light-automation.png",
+      "page": {
+        "x": 0,
+        "y": 52,
+        "width": 390,
+        "height": 723,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 64,
+        "width": 366,
+        "height": 239,
+        "bottom": 303,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 311,
+        "width": 366,
+        "height": 392,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": null,
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": {
+        "x": 12,
+        "y": 311,
+        "width": 366,
+        "height": 392,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 392,
+      "workShare": 0.5421853388658368,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "after-1280-dark-queue",
+      "variant": "after",
+      "scene": "queue",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "after/shots/1280-dark-queue.png",
+      "page": {
+        "x": 80,
+        "y": 52,
+        "width": 1200,
+        "height": 848,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 64,
+        "width": 992,
+        "height": 176,
+        "bottom": 240,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 248,
+        "width": 992,
+        "height": 572,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": {
+        "x": 184,
+        "y": 248,
+        "width": 992,
+        "height": 572,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 572,
+      "workShare": 0.6745283018867925,
+      "permissionShare": null,
+      "titleFontSize": "28px",
+      "titleLineHeight": "34px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "after-1280-dark-task",
+      "variant": "after",
+      "scene": "task",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "after/shots/1280-dark-task.png",
+      "page": {
+        "x": 80,
+        "y": 52,
+        "width": 1200,
+        "height": 848,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 64,
+        "width": 992,
+        "height": 176,
+        "bottom": 240,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 248,
+        "width": 992,
+        "height": 572,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": null,
+      "task": {
+        "x": 184,
+        "y": 248,
+        "width": 992,
+        "height": 572,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 572,
+      "workShare": 0.6745283018867925,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "after-1280-dark-sync",
+      "variant": "after",
+      "scene": "sync",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "after/states/1280-dark-sync.png",
+      "page": {
+        "x": 80,
+        "y": 52,
+        "width": 1200,
+        "height": 848,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 64,
+        "width": 992,
+        "height": 176,
+        "bottom": 240,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 248,
+        "width": 992,
+        "height": 572,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": null,
+      "task": null,
+      "context": null,
+      "sync": {
+        "x": 184,
+        "y": 248,
+        "width": 992,
+        "height": 572,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 572,
+      "workShare": 0.6745283018867925,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "after-1280-dark-automation",
+      "variant": "after",
+      "scene": "automation",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "after/states/1280-dark-automation.png",
+      "page": {
+        "x": 80,
+        "y": 52,
+        "width": 1200,
+        "height": 848,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 64,
+        "width": 992,
+        "height": 176,
+        "bottom": 240,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 248,
+        "width": 992,
+        "height": 572,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": null,
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": {
+        "x": 184,
+        "y": 248,
+        "width": 992,
+        "height": 572,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 572,
+      "workShare": 0.6745283018867925,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "after-1280-light-queue",
+      "variant": "after",
+      "scene": "queue",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "after/shots/1280-light-queue.png",
+      "page": {
+        "x": 80,
+        "y": 52,
+        "width": 1200,
+        "height": 848,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 64,
+        "width": 992,
+        "height": 176,
+        "bottom": 240,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 248,
+        "width": 992,
+        "height": 572,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": {
+        "x": 184,
+        "y": 248,
+        "width": 992,
+        "height": 572,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 572,
+      "workShare": 0.6745283018867925,
+      "permissionShare": null,
+      "titleFontSize": "28px",
+      "titleLineHeight": "34px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "after-1280-light-task",
+      "variant": "after",
+      "scene": "task",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "after/shots/1280-light-task.png",
+      "page": {
+        "x": 80,
+        "y": 52,
+        "width": 1200,
+        "height": 848,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 64,
+        "width": 992,
+        "height": 176,
+        "bottom": 240,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 248,
+        "width": 992,
+        "height": 572,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": null,
+      "task": {
+        "x": 184,
+        "y": 248,
+        "width": 992,
+        "height": 572,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 572,
+      "workShare": 0.6745283018867925,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "after-1280-light-sync",
+      "variant": "after",
+      "scene": "sync",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "after/states/1280-light-sync.png",
+      "page": {
+        "x": 80,
+        "y": 52,
+        "width": 1200,
+        "height": 848,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 64,
+        "width": 992,
+        "height": 176,
+        "bottom": 240,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 248,
+        "width": 992,
+        "height": 572,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": null,
+      "task": null,
+      "context": null,
+      "sync": {
+        "x": 184,
+        "y": 248,
+        "width": 992,
+        "height": 572,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 572,
+      "workShare": 0.6745283018867925,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "after-1280-light-automation",
+      "variant": "after",
+      "scene": "automation",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "after/states/1280-light-automation.png",
+      "page": {
+        "x": 80,
+        "y": 52,
+        "width": 1200,
+        "height": 848,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 64,
+        "width": 992,
+        "height": 176,
+        "bottom": 240,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 248,
+        "width": 992,
+        "height": 572,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": null,
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": {
+        "x": 184,
+        "y": 248,
+        "width": 992,
+        "height": 572,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 572,
+      "workShare": 0.6745283018867925,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "after-390-dark-queue",
+      "variant": "after",
+      "scene": "queue",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "file": "after/shots/390-dark-queue.png",
+      "page": {
+        "x": 0,
+        "y": 52,
+        "width": 390,
+        "height": 723,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 64,
+        "width": 366,
+        "height": 173,
+        "bottom": 237,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 245,
+        "width": 366,
+        "height": 458,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": {
+        "x": 12,
+        "y": 245,
+        "width": 366,
+        "height": 458,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 458,
+      "workShare": 0.6334716459197787,
+      "permissionShare": null,
+      "titleFontSize": "28px",
+      "titleLineHeight": "34px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "after-390-dark-task",
+      "variant": "after",
+      "scene": "task",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "file": "after/shots/390-dark-task.png",
+      "page": {
+        "x": 0,
+        "y": 52,
+        "width": 390,
+        "height": 723,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 64,
+        "width": 366,
+        "height": 173,
+        "bottom": 237,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 245,
+        "width": 366,
+        "height": 458,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": null,
+      "task": {
+        "x": 12,
+        "y": 245,
+        "width": 366,
+        "height": 458,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 458,
+      "workShare": 0.6334716459197787,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "after-390-dark-sync",
+      "variant": "after",
+      "scene": "sync",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "file": "after/states/390-dark-sync.png",
+      "page": {
+        "x": 0,
+        "y": 52,
+        "width": 390,
+        "height": 723,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 64,
+        "width": 366,
+        "height": 173,
+        "bottom": 237,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 245,
+        "width": 366,
+        "height": 458,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": null,
+      "task": null,
+      "context": null,
+      "sync": {
+        "x": 12,
+        "y": 245,
+        "width": 366,
+        "height": 458,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 458,
+      "workShare": 0.6334716459197787,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "after-390-dark-automation",
+      "variant": "after",
+      "scene": "automation",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "file": "after/states/390-dark-automation.png",
+      "page": {
+        "x": 0,
+        "y": 52,
+        "width": 390,
+        "height": 723,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 64,
+        "width": 366,
+        "height": 173,
+        "bottom": 237,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 245,
+        "width": 366,
+        "height": 458,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": null,
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": {
+        "x": 12,
+        "y": 245,
+        "width": 366,
+        "height": 458,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 458,
+      "workShare": 0.6334716459197787,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "after-390-light-queue",
+      "variant": "after",
+      "scene": "queue",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "after/shots/390-light-queue.png",
+      "page": {
+        "x": 0,
+        "y": 52,
+        "width": 390,
+        "height": 723,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 64,
+        "width": 366,
+        "height": 173,
+        "bottom": 237,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 245,
+        "width": 366,
+        "height": 458,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": {
+        "x": 12,
+        "y": 245,
+        "width": 366,
+        "height": 458,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 458,
+      "workShare": 0.6334716459197787,
+      "permissionShare": null,
+      "titleFontSize": "28px",
+      "titleLineHeight": "34px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "after-390-light-task",
+      "variant": "after",
+      "scene": "task",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "after/shots/390-light-task.png",
+      "page": {
+        "x": 0,
+        "y": 52,
+        "width": 390,
+        "height": 723,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 64,
+        "width": 366,
+        "height": 173,
+        "bottom": 237,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 245,
+        "width": 366,
+        "height": 458,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": null,
+      "task": {
+        "x": 12,
+        "y": 245,
+        "width": 366,
+        "height": 458,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 458,
+      "workShare": 0.6334716459197787,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "after-390-light-sync",
+      "variant": "after",
+      "scene": "sync",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "after/states/390-light-sync.png",
+      "page": {
+        "x": 0,
+        "y": 52,
+        "width": 390,
+        "height": 723,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 64,
+        "width": 366,
+        "height": 173,
+        "bottom": 237,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 245,
+        "width": 366,
+        "height": 458,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": null,
+      "task": null,
+      "context": null,
+      "sync": {
+        "x": 12,
+        "y": 245,
+        "width": 366,
+        "height": 458,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 458,
+      "workShare": 0.6334716459197787,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "after-390-light-automation",
+      "variant": "after",
+      "scene": "automation",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "after/states/390-light-automation.png",
+      "page": {
+        "x": 0,
+        "y": 52,
+        "width": 390,
+        "height": 723,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 64,
+        "width": 366,
+        "height": 173,
+        "bottom": 237,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 245,
+        "width": 366,
+        "height": 458,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": null,
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": {
+        "x": 12,
+        "y": 245,
+        "width": 366,
+        "height": 458,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 458,
+      "workShare": 0.6334716459197787,
+      "permissionShare": null,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "after-1280-dark-loading",
+      "variant": "after",
+      "scene": "loading",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "after/states/1280-dark-loading.png",
+      "page": {
+        "x": 80,
+        "y": 0,
+        "width": 1200,
+        "height": 900,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 12,
+        "width": 992,
+        "height": 176,
+        "bottom": 188,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 196,
+        "width": 992,
+        "height": 624,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": {
+        "x": 184,
+        "y": 196,
+        "width": 992,
+        "height": 624,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": {
+        "x": 184,
+        "y": 287,
+        "width": 992,
+        "height": 360,
+        "bottom": 647,
+        "right": 1176,
+        "visible": true
+      },
+      "empty": null,
+      "error": null,
+      "workHeight": 624,
+      "workShare": 0.6933333333333334,
+      "permissionShare": null,
+      "titleFontSize": "28px",
+      "titleLineHeight": "34px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "after-1280-dark-empty",
+      "variant": "after",
+      "scene": "empty",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "after/states/1280-dark-empty.png",
+      "page": {
+        "x": 80,
+        "y": 0,
+        "width": 1200,
+        "height": 900,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 12,
+        "width": 992,
+        "height": 176,
+        "bottom": 188,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 196,
+        "width": 992,
+        "height": 624,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": {
+        "x": 184,
+        "y": 196,
+        "width": 992,
+        "height": 624,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": {
+        "x": 184,
+        "y": 287,
+        "width": 992,
+        "height": 215,
+        "bottom": 502,
+        "right": 1176,
+        "visible": true
+      },
+      "error": null,
+      "workHeight": 624,
+      "workShare": 0.6933333333333334,
+      "permissionShare": null,
+      "titleFontSize": "28px",
+      "titleLineHeight": "34px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "after-1280-dark-error",
+      "variant": "after",
+      "scene": "error",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "after/states/1280-dark-error.png",
+      "page": {
+        "x": 80,
+        "y": 0,
+        "width": 1200,
+        "height": 900,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 12,
+        "width": 992,
+        "height": 176,
+        "bottom": 188,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 196,
+        "width": 992,
+        "height": 624,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": {
+        "x": 184,
+        "y": 196,
+        "width": 992,
+        "height": 624,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": {
+        "x": 184,
+        "y": 287,
+        "width": 992,
+        "height": 242,
+        "bottom": 529,
+        "right": 1176,
+        "visible": true
+      },
+      "workHeight": 624,
+      "workShare": 0.6933333333333334,
+      "permissionShare": null,
+      "titleFontSize": "28px",
+      "titleLineHeight": "34px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "after-1280-dark-permission",
+      "variant": "after",
+      "scene": "permission",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "after/states/1280-dark-permission.png",
+      "page": null,
+      "header": null,
+      "work": {
+        "x": 384,
+        "y": 329,
+        "width": 592,
+        "height": 242,
+        "bottom": 571,
+        "right": 976,
+        "visible": true
+      },
+      "queue": null,
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": {
+        "x": 384,
+        "y": 329,
+        "width": 592,
+        "height": 242,
+        "bottom": 571,
+        "right": 976,
+        "visible": true
+      },
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 242,
+      "workShare": null,
+      "permissionShare": 0.2688888888888889,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": ""
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "after-1280-dark-success",
+      "variant": "after",
+      "scene": "success",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "file": "after/states/1280-dark-success.png",
+      "page": {
+        "x": 80,
+        "y": 0,
+        "width": 1200,
+        "height": 900,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 12,
+        "width": 992,
+        "height": 176,
+        "bottom": 188,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 196,
+        "width": 992,
+        "height": 624,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": {
+        "x": 184,
+        "y": 196,
+        "width": 992,
+        "height": 624,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 624,
+      "workShare": 0.6933333333333334,
+      "permissionShare": null,
+      "titleFontSize": "28px",
+      "titleLineHeight": "34px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "after-1280-light-loading",
+      "variant": "after",
+      "scene": "loading",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "after/states/1280-light-loading.png",
+      "page": {
+        "x": 80,
+        "y": 0,
+        "width": 1200,
+        "height": 900,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 12,
+        "width": 992,
+        "height": 176,
+        "bottom": 188,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 196,
+        "width": 992,
+        "height": 624,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": {
+        "x": 184,
+        "y": 196,
+        "width": 992,
+        "height": 624,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": {
+        "x": 184,
+        "y": 287,
+        "width": 992,
+        "height": 360,
+        "bottom": 647,
+        "right": 1176,
+        "visible": true
+      },
+      "empty": null,
+      "error": null,
+      "workHeight": 624,
+      "workShare": 0.6933333333333334,
+      "permissionShare": null,
+      "titleFontSize": "28px",
+      "titleLineHeight": "34px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "after-1280-light-empty",
+      "variant": "after",
+      "scene": "empty",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "after/states/1280-light-empty.png",
+      "page": {
+        "x": 80,
+        "y": 0,
+        "width": 1200,
+        "height": 900,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 12,
+        "width": 992,
+        "height": 176,
+        "bottom": 188,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 196,
+        "width": 992,
+        "height": 624,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": {
+        "x": 184,
+        "y": 196,
+        "width": 992,
+        "height": 624,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": {
+        "x": 184,
+        "y": 287,
+        "width": 992,
+        "height": 215,
+        "bottom": 502,
+        "right": 1176,
+        "visible": true
+      },
+      "error": null,
+      "workHeight": 624,
+      "workShare": 0.6933333333333334,
+      "permissionShare": null,
+      "titleFontSize": "28px",
+      "titleLineHeight": "34px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "after-1280-light-error",
+      "variant": "after",
+      "scene": "error",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "after/states/1280-light-error.png",
+      "page": {
+        "x": 80,
+        "y": 0,
+        "width": 1200,
+        "height": 900,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 12,
+        "width": 992,
+        "height": 176,
+        "bottom": 188,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 196,
+        "width": 992,
+        "height": 624,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": {
+        "x": 184,
+        "y": 196,
+        "width": 992,
+        "height": 624,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": {
+        "x": 184,
+        "y": 287,
+        "width": 992,
+        "height": 242,
+        "bottom": 529,
+        "right": 1176,
+        "visible": true
+      },
+      "workHeight": 624,
+      "workShare": 0.6933333333333334,
+      "permissionShare": null,
+      "titleFontSize": "28px",
+      "titleLineHeight": "34px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "after-1280-light-permission",
+      "variant": "after",
+      "scene": "permission",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "after/states/1280-light-permission.png",
+      "page": null,
+      "header": null,
+      "work": {
+        "x": 384,
+        "y": 329,
+        "width": 592,
+        "height": 242,
+        "bottom": 571,
+        "right": 976,
+        "visible": true
+      },
+      "queue": null,
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": {
+        "x": 384,
+        "y": 329,
+        "width": 592,
+        "height": 242,
+        "bottom": 571,
+        "right": 976,
+        "visible": true
+      },
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 242,
+      "workShare": null,
+      "permissionShare": 0.2688888888888889,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": ""
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "after-1280-light-success",
+      "variant": "after",
+      "scene": "success",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "file": "after/states/1280-light-success.png",
+      "page": {
+        "x": 80,
+        "y": 0,
+        "width": 1200,
+        "height": 900,
+        "bottom": 900,
+        "right": 1280,
+        "visible": true
+      },
+      "header": {
+        "x": 184,
+        "y": 12,
+        "width": 992,
+        "height": 176,
+        "bottom": 188,
+        "right": 1176,
+        "visible": true
+      },
+      "work": {
+        "x": 184,
+        "y": 196,
+        "width": 992,
+        "height": 624,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "queue": {
+        "x": 184,
+        "y": 196,
+        "width": 992,
+        "height": 624,
+        "bottom": 820,
+        "right": 1176,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 624,
+      "workShare": 0.6933333333333334,
+      "permissionShare": null,
+      "titleFontSize": "28px",
+      "titleLineHeight": "34px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "after-390-dark-loading",
+      "variant": "after",
+      "scene": "loading",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "file": "after/states/390-dark-loading.png",
+      "page": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 775,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 12,
+        "width": 366,
+        "height": 173,
+        "bottom": 185,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 193,
+        "width": 366,
+        "height": 510,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": {
+        "x": 12,
+        "y": 193,
+        "width": 366,
+        "height": 510,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": {
+        "x": 12,
+        "y": 340,
+        "width": 366,
+        "height": 276,
+        "bottom": 616,
+        "right": 378,
+        "visible": true
+      },
+      "empty": null,
+      "error": null,
+      "workHeight": 510,
+      "workShare": 0.6580645161290323,
+      "permissionShare": null,
+      "titleFontSize": "28px",
+      "titleLineHeight": "34px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "after-390-dark-empty",
+      "variant": "after",
+      "scene": "empty",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "file": "after/states/390-dark-empty.png",
+      "page": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 775,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 12,
+        "width": 366,
+        "height": 173,
+        "bottom": 185,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 193,
+        "width": 366,
+        "height": 510,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": {
+        "x": 12,
+        "y": 193,
+        "width": 366,
+        "height": 510,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": {
+        "x": 12,
+        "y": 340,
+        "width": 366,
+        "height": 225,
+        "bottom": 565,
+        "right": 378,
+        "visible": true
+      },
+      "error": null,
+      "workHeight": 510,
+      "workShare": 0.6580645161290323,
+      "permissionShare": null,
+      "titleFontSize": "28px",
+      "titleLineHeight": "34px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "after-390-dark-error",
+      "variant": "after",
+      "scene": "error",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "file": "after/states/390-dark-error.png",
+      "page": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 775,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 12,
+        "width": 366,
+        "height": 173,
+        "bottom": 185,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 193,
+        "width": 366,
+        "height": 510,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": {
+        "x": 12,
+        "y": 193,
+        "width": 366,
+        "height": 510,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": {
+        "x": 12,
+        "y": 340,
+        "width": 366,
+        "height": 271,
+        "bottom": 611,
+        "right": 378,
+        "visible": true
+      },
+      "workHeight": 510,
+      "workShare": 0.6580645161290323,
+      "permissionShare": null,
+      "titleFontSize": "28px",
+      "titleLineHeight": "34px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "after-390-dark-permission",
+      "variant": "after",
+      "scene": "permission",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "file": "after/states/390-dark-permission.png",
+      "page": null,
+      "header": null,
+      "work": {
+        "x": 19,
+        "y": 252,
+        "width": 352,
+        "height": 271,
+        "bottom": 523,
+        "right": 371,
+        "visible": true
+      },
+      "queue": null,
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": {
+        "x": 19,
+        "y": 252,
+        "width": 352,
+        "height": 271,
+        "bottom": 523,
+        "right": 371,
+        "visible": true
+      },
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 271,
+      "workShare": null,
+      "permissionShare": 0.32109004739336494,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": ""
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "after-390-dark-success",
+      "variant": "after",
+      "scene": "success",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "file": "after/states/390-dark-success.png",
+      "page": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 775,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 12,
+        "width": 366,
+        "height": 173,
+        "bottom": 185,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 193,
+        "width": 366,
+        "height": 510,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": {
+        "x": 12,
+        "y": 193,
+        "width": 366,
+        "height": 510,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 510,
+      "workShare": 0.6580645161290323,
+      "permissionShare": null,
+      "titleFontSize": "28px",
+      "titleLineHeight": "34px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(25, 29, 27)",
+        "foreground": "rgb(231, 236, 231)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "after-390-light-loading",
+      "variant": "after",
+      "scene": "loading",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "after/states/390-light-loading.png",
+      "page": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 775,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 12,
+        "width": 366,
+        "height": 173,
+        "bottom": 185,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 193,
+        "width": 366,
+        "height": 510,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": {
+        "x": 12,
+        "y": 193,
+        "width": 366,
+        "height": 510,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": {
+        "x": 12,
+        "y": 340,
+        "width": 366,
+        "height": 276,
+        "bottom": 616,
+        "right": 378,
+        "visible": true
+      },
+      "empty": null,
+      "error": null,
+      "workHeight": 510,
+      "workShare": 0.6580645161290323,
+      "permissionShare": null,
+      "titleFontSize": "28px",
+      "titleLineHeight": "34px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "after-390-light-empty",
+      "variant": "after",
+      "scene": "empty",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "after/states/390-light-empty.png",
+      "page": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 775,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 12,
+        "width": 366,
+        "height": 173,
+        "bottom": 185,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 193,
+        "width": 366,
+        "height": 510,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": {
+        "x": 12,
+        "y": 193,
+        "width": 366,
+        "height": 510,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": {
+        "x": 12,
+        "y": 340,
+        "width": 366,
+        "height": 225,
+        "bottom": 565,
+        "right": 378,
+        "visible": true
+      },
+      "error": null,
+      "workHeight": 510,
+      "workShare": 0.6580645161290323,
+      "permissionShare": null,
+      "titleFontSize": "28px",
+      "titleLineHeight": "34px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "after-390-light-error",
+      "variant": "after",
+      "scene": "error",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "after/states/390-light-error.png",
+      "page": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 775,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 12,
+        "width": 366,
+        "height": 173,
+        "bottom": 185,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 193,
+        "width": 366,
+        "height": 510,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": {
+        "x": 12,
+        "y": 193,
+        "width": 366,
+        "height": 510,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": {
+        "x": 12,
+        "y": 340,
+        "width": 366,
+        "height": 271,
+        "bottom": 611,
+        "right": 378,
+        "visible": true
+      },
+      "workHeight": 510,
+      "workShare": 0.6580645161290323,
+      "permissionShare": null,
+      "titleFontSize": "28px",
+      "titleLineHeight": "34px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "after-390-light-permission",
+      "variant": "after",
+      "scene": "permission",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "after/states/390-light-permission.png",
+      "page": null,
+      "header": null,
+      "work": {
+        "x": 19,
+        "y": 252,
+        "width": 352,
+        "height": 271,
+        "bottom": 523,
+        "right": 371,
+        "visible": true
+      },
+      "queue": null,
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": {
+        "x": 19,
+        "y": 252,
+        "width": 352,
+        "height": 271,
+        "bottom": 523,
+        "right": 371,
+        "visible": true
+      },
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 271,
+      "workShare": null,
+      "permissionShare": 0.32109004739336494,
+      "titleFontSize": null,
+      "titleLineHeight": null,
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": ""
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "after-390-light-success",
+      "variant": "after",
+      "scene": "success",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "file": "after/states/390-light-success.png",
+      "page": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 775,
+        "bottom": 775,
+        "right": 390,
+        "visible": true
+      },
+      "header": {
+        "x": 12,
+        "y": 12,
+        "width": 366,
+        "height": 173,
+        "bottom": 185,
+        "right": 378,
+        "visible": true
+      },
+      "work": {
+        "x": 12,
+        "y": 193,
+        "width": 366,
+        "height": 510,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "queue": {
+        "x": 12,
+        "y": 193,
+        "width": 366,
+        "height": 510,
+        "bottom": 703,
+        "right": 378,
+        "visible": true
+      },
+      "task": null,
+      "context": null,
+      "sync": null,
+      "automation": null,
+      "permission": null,
+      "skeleton": null,
+      "empty": null,
+      "error": null,
+      "workHeight": 510,
+      "workShare": 0.6580645161290323,
+      "permissionShare": null,
+      "titleFontSize": "28px",
+      "titleLineHeight": "34px",
+      "tokens": {
+        "backgroundToken": "",
+        "background": "rgb(247, 248, 245)",
+        "foreground": "rgb(36, 43, 39)"
+      },
+      "horizontalOverflow": false,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    }
+  ]
+}
