@@ -214,7 +214,7 @@
     },
     "internal/accessgate/matrix.go": {
       "197": "c7af8c806c861c6e9a690d13f17a15d5411537e6eb03a24f5c0dfa6a1e3ac995",
-      "565": "1618b511182b0f8be5220001e022746f4e14ab4dffc609f7fc94a5175e0f87b9"
+      "576": "1618b511182b0f8be5220001e022746f4e14ab4dffc609f7fc94a5175e0f87b9"
     },
     "internal/agent/messages.go": {
       "30": "0e0cc7b4e56605795ae3ca6e883ff2f4b3bf314ce77ed67beb4c722fd741827c"
@@ -362,11 +362,10 @@
       "531": "3aeb510ae7ebe3339139c5a157dee8f38a00cb3a6d57c9eab4e4646fc8ebe3a4",
       "557": "6c3d4c01087ff5c5b5672960b3b63f7f89854a8425bf11da6a409537dbfb97c3",
       "571": "84ef5f437dda60a7d58f0fb1cc020ff7f481089e960c92600d70772d686c0cfe",
-      "730": "ea4552dcd239ee43eef7e860d2bf2e6e5dd4f1a1a695ed786f752503f07594cb",
-      "761": "20a92318a78002febec20b9921921e5d11318860c1a4e59f3c9c57c008ef40ad",
-      "773": "d10b36aa74a59bcf4a88185837f658afaf3646eff2bb16c3928d0e9335e945d2",
-      "776": "854e19c464fcf34472800795dbf924187e581a09454ba836e38d6ac246379346",
-      "777": "e673e529e385b15159f443baa2da0221474fae436b5944d901c4c3596b25490e"
+      "732": "e0cb17c5d7b2fc4077c322845aa5286a5ee339e9d66ac79a65b25a253dc45dc4",
+      "791": "dece3e99971b239c23b36b4dcd96e7f202720b6d4b23081ac8c8317d694798cb",
+      "794": "cf1801cfaff149519c37e1b97b25b315b64de31c866f0e825ab62c6cf291fd79",
+      "795": "f5e73e909fb2d76804b0315101acc5fdc0249fdf0bf5d8690c9ba6d642b8221a"
     },
     "internal/harnessapi/completion.go": {
       "296": "019eedb46389f82fe3bcc595840a006c0f44d33df475d90d9f808d41cbec5c8f"
@@ -868,7 +867,7 @@
   "documents": {
     "docs/core/agentapi.md": [
       "internal/harnessapi/api.go:531",
-      "internal/harnessapi/api.go:761",
+      "internal/harnessapi/api.go:791",
       "internal/harnessapi/plugins.go:13",
       "internal/harnessext/plugin_manager.go:45",
       "internal/httpapi/ready.go:44",
@@ -907,7 +906,7 @@
       "docs/SERVICE-GRAPH.md:170",
       "docs/SERVICE-GRAPH.md:199",
       "internal/architecture/boundary_test.go:14",
-      "internal/harnessapi/api.go:730",
+      "internal/harnessapi/api.go:732",
       "internal/loadout/assembly.go:38",
       "internal/loadout/conformance.go:55",
       "internal/loadout/loadout.go:83",
@@ -947,7 +946,7 @@
       "docs/ASSEMBLY.md:306",
       "docs/ASSEMBLY.md:316",
       "docs/ASSEMBLY.md:320",
-      "internal/harnessapi/api.go:730",
+      "internal/harnessapi/api.go:732",
       "internal/loadout/assembly.go:38"
     ],
     "docs/core/events.md": [
@@ -959,7 +958,7 @@
       "docs/KERNEL.md:74",
       "docs/SERVICE-GRAPH.md:204",
       "internal/harnessapi/api.go:59",
-      "internal/harnessapi/api.go:773",
+      "internal/harnessapi/api.go:791",
       "internal/kernel/kernel.go:87",
       "internal/kernel/kernel.go:240",
       "internal/kernel/kernel.go:298",
@@ -1245,7 +1244,7 @@
       "docs/HOST.md:262",
       "docs/HOST.md:270",
       "internal/accessgate/matrix.go:197",
-      "internal/accessgate/matrix.go:565",
+      "internal/accessgate/matrix.go:576",
       "internal/harnessapi/tenancy.go:7",
       "internal/harnessapi/tenancy.go:56",
       "internal/harnessapi/tenancy.go:58",
@@ -1337,7 +1336,7 @@
     ],
     "docs/harness/approvals-and-questions.md": [
       "internal/harnessapi/api.go:571",
-      "internal/harnessapi/api.go:776",
+      "internal/harnessapi/api.go:794",
       "internal/harnessapi/plugin_approval.go:412",
       "internal/harnessapi/plugin_bridge.go:75",
       "internal/harnessext/decisions.go:28",
@@ -1420,7 +1419,7 @@
       "internal/agent/worker.go:170",
       "internal/harnessapi/api.go:557",
       "internal/harnessapi/api.go:571",
-      "internal/harnessapi/api.go:761",
+      "internal/harnessapi/api.go:791",
       "internal/harnessapi/ext.go:63",
       "internal/harnessapi/ext.go:485",
       "internal/harnessapi/plugins.go:56",
@@ -1658,7 +1657,7 @@
       "web/README.md:293"
     ],
     "docs/harness/streaming-and-partial.md": [
-      "internal/harnessapi/api.go:777",
+      "internal/harnessapi/api.go:795",
       "internal/harnessapi/partials.go:16",
       "internal/harnessext/streamtee.go:28",
       "internal/harnessext/turns.go:400",
@@ -1689,7 +1688,7 @@
     ],
     "docs/zh/core/agentapi.md": [
       "internal/harnessapi/api.go:531",
-      "internal/harnessapi/api.go:761",
+      "internal/harnessapi/api.go:791",
       "internal/harnessapi/plugins.go:13",
       "internal/harnessext/plugin_manager.go:45",
       "internal/httpapi/ready.go:44",
@@ -1728,7 +1727,7 @@
       "docs/SERVICE-GRAPH.md:170",
       "docs/SERVICE-GRAPH.md:199",
       "internal/architecture/boundary_test.go:14",
-      "internal/harnessapi/api.go:730",
+      "internal/harnessapi/api.go:732",
       "internal/loadout/assembly.go:38",
       "internal/loadout/conformance.go:55",
       "internal/loadout/loadout.go:83",
@@ -1768,7 +1767,7 @@
       "docs/ASSEMBLY.md:306",
       "docs/ASSEMBLY.md:316",
       "docs/ASSEMBLY.md:320",
-      "internal/harnessapi/api.go:730",
+      "internal/harnessapi/api.go:732",
       "internal/loadout/assembly.go:38"
     ],
     "docs/zh/core/events.md": [
@@ -1780,7 +1779,7 @@
       "docs/KERNEL.md:74",
       "docs/SERVICE-GRAPH.md:204",
       "internal/harnessapi/api.go:59",
-      "internal/harnessapi/api.go:773",
+      "internal/harnessapi/api.go:791",
       "internal/kernel/kernel.go:87",
       "internal/kernel/kernel.go:240",
       "internal/kernel/kernel.go:298",
@@ -2068,7 +2067,7 @@
       "docs/HOST.md:262",
       "docs/HOST.md:270",
       "internal/accessgate/matrix.go:197",
-      "internal/accessgate/matrix.go:565",
+      "internal/accessgate/matrix.go:576",
       "internal/harnessapi/tenancy.go:7",
       "internal/harnessapi/tenancy.go:56",
       "internal/harnessapi/tenancy.go:58",
@@ -2160,7 +2159,7 @@
     ],
     "docs/zh/harness/approvals-and-questions.md": [
       "internal/harnessapi/api.go:571",
-      "internal/harnessapi/api.go:776",
+      "internal/harnessapi/api.go:794",
       "internal/harnessapi/plugin_approval.go:412",
       "internal/harnessapi/plugin_bridge.go:75",
       "internal/harnessext/decisions.go:28",
@@ -2242,7 +2241,7 @@
       "internal/agent/worker.go:170",
       "internal/harnessapi/api.go:557",
       "internal/harnessapi/api.go:571",
-      "internal/harnessapi/api.go:761",
+      "internal/harnessapi/api.go:791",
       "internal/harnessapi/ext.go:63",
       "internal/harnessapi/ext.go:485",
       "internal/harnessapi/plugins.go:56",
@@ -2483,7 +2482,7 @@
       "web/README.md:293"
     ],
     "docs/zh/harness/streaming-and-partial.md": [
-      "internal/harnessapi/api.go:777",
+      "internal/harnessapi/api.go:795",
       "internal/harnessapi/partials.go:16",
       "internal/harnessext/streamtee.go:28",
       "internal/harnessext/turns.go:400",

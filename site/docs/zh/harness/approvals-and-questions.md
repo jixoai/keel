@@ -85,7 +85,7 @@ Decision 以两种等价方式暴露给客户端：
 永不阻塞 worker 线程。
 
 若部署没有装配 decision broker，路由返回 503，且 `GET /v1/capabilities` 报告
-`"decisions": false`，客户端据此隐藏该区域而不是瞎猜（`internal/harnessapi/api.go:776`）。
+`"decisions": false`，客户端据此隐藏该区域而不是瞎猜（`internal/harnessapi/api.go:794`）。
 
 ## 5. Decision 不是什么
 
