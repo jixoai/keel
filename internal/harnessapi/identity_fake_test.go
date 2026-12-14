@@ -27,6 +27,10 @@ type fakeAccess struct {
 	// deniedBotIDs refuses KeyBotInvoke on named Bot resources only; a test
 	// that must prove the edge authorized every named target uses it.
 	deniedBotIDs map[string]bool
+	// deniedSessionIDs refuses every session-scoped key on named sessions; it
+	// models the engine's missing-relation denial for a handler that must prove
+	// it checks session readability before writing.
+	deniedSessionIDs map[string]bool
 }
 
 func (f *fakeAccess) Principal(context.Context, uuid.UUID) (access.Principal, error) {
@@ -38,6 +42,12 @@ func (f *fakeAccess) Authorize(_ context.Context, _ access.Principal, key string
 		return access.Decision{
 			Allow: false, Key: key, Reason: access.ReasonMissingRelation,
 			Detail: "no relation satisfies viewer",
+		}, nil
+	}
+	if resource.Type == "session" && f.deniedSessionIDs[resource.ID] {
+		return access.Decision{
+			Allow: false, Key: key, Reason: access.ReasonMissingRelation,
+			Detail: "no relation satisfies read",
 		}, nil
 	}
 	if decision, ok := f.decisions[key]; ok {
