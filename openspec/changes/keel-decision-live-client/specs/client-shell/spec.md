@@ -49,7 +49,11 @@ active session id (a late frame for a previous session MUST NOT draw a card),
 and it MUST be stopped on session close, switch, logout and transport
 replacement. A transport replacement MUST stop the old stream and resubscribe
 the still-open session through the replacement transport; the new snapshot
-replaces the projection.
+replaces the projection. The replacement's connecting window MUST arm the
+parked-window journal poll from the open conversation's view and stop it once
+the replacement stream reports `live`, so a replacement fetch that stalls
+before headers (or a deployment that cannot serve the stream) still surfaces a
+new approval through the fallback.
 
 A decision row's journal `seq` MUST be monotonic per decision on the apply path:
 an older row from a slow journal read MUST be ignored rather than rolling a
@@ -103,6 +107,14 @@ one exception — it is replacement state and resets the per-decision watermark.
   through the replacement
 - **AND** a terminal frame from the replacement still settles the card
 
+#### Scenario: replacement connecting window keeps the fallback armed
+
+- **WHEN** the replacement transport's decision stream stalls before headers
+  (or the deployment says `decisions.stream=false`) and a new approval opens
+- **THEN** the parked-window journal poll already runs for the replacement so
+  the approval card appears
+- **AND** the poll stops when the replacement stream reports `live`
+
 #### Scenario: a slow journal read cannot roll back a decision
 
 - **WHEN** a journal read started before a pause/answer lands afterwards with the
@@ -124,7 +136,14 @@ the app moving to the background MUST resume the countdown. The
 `pausedByTyping` fact MUST remain set until a resume write is accepted; if a
 resume is attempted while another countdown write is in flight, it MUST be
 retried after that write settles instead of being silently dropped. An explicit
-user pause MUST NOT be auto-resumed by those events.
+user pause MUST NOT be auto-resumed by those events. The unmount cleanup retry
+MUST recheck on every tick that the typing pause is still owed and the decision
+is still open before writing — an accepted blur/background resume clears the
+flag and a settled decision is terminal, so the retry must neither send a
+duplicate resume nor a 409. A transient failure of a resume write (a network
+failure or a 408/5xx) MUST be retried once with the same idempotency
+`requestId`; a deterministic refusal (403/404/409/...) is never retried, and a
+decision that settles during the retry window is not sent a stray resume.
 
 A paused decision MUST keep `status: "open"` and the server's durable `deadline`;
 the visible remaining time MUST be `deadline - pausedAt` and MUST stop changing.
@@ -163,6 +182,21 @@ the deployment reports one.
 - **AND** the `pausedByTyping` fact is cleared only when the resume is accepted
 - **AND** a resume that collides with an in-flight countdown write is retried
   when that write settles
+- **AND** an unmount retry that waits out an in-flight write rechecks the flag
+  and the decision's open state so it never duplicates an accepted resume or
+  writes after the decision settled
+
+#### Scenario: transient resume failure is retried once
+
+- **WHEN** a resume write fails with a transient network/5xx error while the
+  decision is still open and paused
+- **THEN** the client retries the resume once after a bounded delay with the
+  same `requestId`
+- **AND** the card leaves the paused state without waiting for the next
+  blur/unmount/background event
+- **WHEN** the decision settles during the retry window (or the failure is a
+  4xx refusal)
+- **THEN** no second resume is sent
 
 #### Scenario: explicit pause is not auto-resumed
 

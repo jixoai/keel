@@ -204,6 +204,17 @@ const COMMAND_DECISION_POLL_MS = 1_000;
 /** The parked turn's journal poll: the approval card must arrive while the run
  * waits on the human, not after a reload (issue #116). */
 const DECISION_JOURNAL_POLL_MS = 1_000;
+/** One bounded retry for a transient resume-write failure (issue #324): a
+ * lost packet must not leave a typing-paused countdown frozen until the next
+ * blur/unmount/background recovery. */
+const DECISION_RESUME_RETRY_MS = 500;
+
+/** A countdown write failure worth one retry: a dropped connection (no HTTP
+ * status) or a 408/5xx. A 4xx refusal (403/404/409/...) is final. */
+const transientAdjustError = (error: unknown): boolean => {
+  if (!(error instanceof KeelApiError)) return true;
+  return error.status === 408 || error.status >= 500;
+};
 /** A lost/5xx command answer is replayed with the same requestId. */
 const COMMAND_RESEND_MS = 1_500;
 const COMMAND_MAX_RESEND_ATTEMPTS = 3;
@@ -3442,7 +3453,16 @@ class KeelStore {
     // stream's snapshot replaces the projection without ending the session.
     this.stopDecisionStream();
     const decisionSession = this.activeId();
-    if (decisionSession) this.startDecisionStream(decisionSession);
+    if (decisionSession) {
+      this.startDecisionStream(decisionSession);
+      // The replacement's connecting window is a fallback window like any
+      // other (same as openSession): if its fetch hangs before headers the
+      // stream cannot report non-live again, so arm the journal poll from the
+      // current view right away. The stream's first live frame stops it; a
+      // deployment that cannot serve the stream keeps the poll armed.
+      const view = this.conversation();
+      if (view) this.syncDecisionPoll(decisionSession, view);
+    }
     // The running stream speaks for the transport it was opened on (its fetch
     // and its bearer). Restart it on the replacement without ending its
     // session: queued facts are kept, the old connection is fenced by its own
@@ -4583,6 +4603,17 @@ class KeelStore {
     return this.decisionConflicts()[decisionId];
   }
 
+  /** For the one bounded resume retry: did the decision already settle in this
+   * store's projection? A settled row must not get a retry (a 409 for a
+   * decision that ended in the window). Unknown (the card's own session is not
+   * the active one, or the row has not projected yet) stays optimistic: a
+   * resume write on an open decision is idempotent. */
+  private decisionSettledInProjection(sessionId: string, decisionId: string): boolean {
+    if (this.activeId() !== sessionId) return false;
+    const row = this.conversation()?.decisions.find((item) => item.decisionId === decisionId);
+    return row !== undefined && row.status !== "open";
+  }
+
   private setDecisionConflict(decisionId: string, text: string) {
     this.decisionConflicts.update((map) => ({ ...map, [decisionId]: text }));
   }
@@ -4887,8 +4918,10 @@ class KeelStore {
    * applied immediately; the stream echo is deduped by `status:seq`.
    *
    * Returns false when nothing was written (no session/transport, an
-   * adjustment already in flight, or a refused write). A 404/409 closes the
-   * card's controls and reconciles the journal; it never cancels the decision.
+   * adjustment already in flight, or a refused write). A transient resume
+   * failure is retried once after `DECISION_RESUME_RETRY_MS` with the same
+   * requestId; a 404/409 closes the card's controls and reconciles the journal;
+   * it never cancels the decision.
    */
   async adjustDecisionDeadline(
     decisionId: string,
@@ -4914,11 +4947,27 @@ class KeelStore {
     const requestId = options.requestId ?? `adj_${newRequestId()}`;
     this.decisionAdjusting.update((map) => ({ ...map, [decisionId]: mode }));
     try {
-      const row = await write(sessionId, decisionId, {
-        mode,
-        ...(mode === "extend" ? { seconds: options.seconds } : {}),
-        requestId,
-      });
+      let row: DecisionView;
+      try {
+        row = await write(sessionId, decisionId, {
+          mode,
+          ...(mode === "extend" ? { seconds: options.seconds } : {}),
+          requestId,
+        });
+      } catch (error) {
+        // A transient failure of a resume write gets ONE bounded retry with
+        // the same idempotency key (issue #324). A deterministic refusal is
+        // never retried, and a decision that settled in the window is not
+        // sent a stray resume.
+        if (mode !== "resume" || !transientAdjustError(error)) throw error;
+        if (this.decisionSettledInProjection(sessionId, decisionId)) return false;
+        await new Promise((resolve) => setTimeout(resolve, DECISION_RESUME_RETRY_MS));
+        if (this.decisionSettledInProjection(sessionId, decisionId)) return false;
+        row = await write(sessionId, decisionId, {
+          mode,
+          requestId,
+        });
+      }
       if (this.activeId() !== sessionId) {
         // The reader left this session. The write settled the server row (its
         // own stream/poll observes it); never apply it to the new projection.

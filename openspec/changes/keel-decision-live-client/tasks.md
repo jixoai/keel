@@ -90,3 +90,20 @@
   reconnect snapshot; UNCOVERED=0; bound to the final head.
 - [ ] 6.2 PR with behavior, seams, remaining polls and why, test results,
   evidence paths; note independent A/B/C review is required.
+
+## 7. Residual P2s (issue #324)
+
+- [x] 7.1 `installChatTransport` resubscribe arms `syncDecisionPoll` for the
+  replacement's connecting window from the open conversation's view and stops
+  it when the stream is live; tests cover a hanging replacement fetch and a
+  capability-off replacement (distinguishing: fails without the explicit arm).
+- [x] 7.2 Unmount cleanup retry rechecks `pausedByTyping`/`open` on every tick
+  (`typingResumeRetry`, test in `approval-prompt.tui.test.tsx`) so it cannot
+  send a duplicate resume or a 409 for a settled decision.
+- [x] 7.3 Transient resume-write failure is retried once with the same
+  `requestId` (`DECISION_RESUME_RETRY_MS`); 4xx refusals and a decision settled
+  in the window are not retried; tests in `store.decisions-live.test.ts`.
+- [x] 7.4 Numeric `Retry-After` reconnect-delay timing test in
+  `store.decisions-live.test.ts`.
+- [x] 7.5 `nsh check`; decision/approval TUI files; `node
+  scripts/web-tests-shards.mjs --check`.

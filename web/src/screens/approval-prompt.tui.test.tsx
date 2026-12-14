@@ -1,4 +1,5 @@
 import { expect, open, test } from "nsh/test";
+import { typingResumeRetry } from "./messages";
 
 test("TUI: prompt approval accepts free text and reaches answered state", async () => {
   const app = await open("../../App.tsx", {
@@ -119,4 +120,16 @@ test("TUI: unmount 时 pause 仍在进行——结算后恢复该会话的倒计
   await app.waitFor("id:approval-prompt-input", { timeout: 10_000 });
   await app.waitFor("id:approval-deadline-pause", { timeout: 10_000 });
   expect(app.texts().some((text) => /^已暂停/.test(text))).toBe(false);
+});
+
+test("TUI: unmount resume retry 每次重查 pausedByTyping/open（不重复 resume、不对已结算发 409）", () => {
+  // Still paused, open and idle: send the resume.
+  expect(typingResumeRetry({ pausedByTyping: true, open: true, adjusting: false })).toBe("resume");
+  // Another countdown write is in flight: wait for it to settle.
+  expect(typingResumeRetry({ pausedByTyping: true, open: true, adjusting: true })).toBe("wait");
+  // A blur/background resume was accepted in the window: stop, no duplicate.
+  expect(typingResumeRetry({ pausedByTyping: false, open: true, adjusting: false })).toBe("stop");
+  // The decision settled in the window (answer/timeout/cancel): stop, no 409.
+  expect(typingResumeRetry({ pausedByTyping: true, open: false, adjusting: false })).toBe("stop");
+  expect(typingResumeRetry({ pausedByTyping: true, open: false, adjusting: true })).toBe("stop");
 });
