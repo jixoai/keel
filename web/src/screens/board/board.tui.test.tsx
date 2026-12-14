@@ -83,6 +83,17 @@ test("TUI: 手动快照入口称为重新读取；队列与任务页不显示该
   expect(view.texts()).toContain("重新读取");
 });
 
+test("TUI: board 页头保持 28/34 紧凑标题（1280 与 390）", async () => {
+  // #304 compacted the board title from 40/48 to 28/34; SheetHead now uses the
+  // same title role by default, so both widths must stay on that scale.
+  for (const width of [1280, 390] as const) {
+    const view = await openBoard(width);
+    await view.waitFor("id:board-header-title");
+    expect(view.spanStyle("id:board-header-title >> text:任务队列").fontSize).toBe(28);
+    expect(view.spanStyle("id:board-header-title >> text:任务队列").lineHeight).toBe(34);
+  }
+}, 120_000);
+
 test("TUI: 任务队列——状态 tabs、最早优先、行内状态/依赖/租约，筛选与分页保留", async () => {
   const view = await openBoard(1440);
   await view.waitFor("id:board-queue");

@@ -237,8 +237,11 @@ export function Kicker(props: { icon?: IconName; text: string; testID?: string }
 }
 
 /** The paper's head: kicker, the page's one H1, a purpose sentence, facts and
- * the primary actions. On a phone the H1 drops to 20 (the design's one
- * responsive type exception). */
+ * the primary actions. The H1 is the `title` role — 28/34, the same scale the
+ * board header uses — not the 40/48 `display` scale reserved for a welcome or
+ * empty-state sentence. On a phone the H1 drops to the 20/24 section scale
+ * (the design's one responsive type exception); a caller that needs the title
+ * scale on a phone too (the board header) asks for it explicitly. */
 export function SheetHead(props: {
   kicker?: { icon?: IconName; text: string };
   title: string;
@@ -250,10 +253,11 @@ export function SheetHead(props: {
   actions?: JSX.Element;
   children?: JSX.Element;
   testID?: string;
+  /** Keep the 28/34 title scale on a phone instead of dropping to 20/24. */
   titleScale?: "display" | "title";
 }) {
-  const titleSize = props.titleScale === "title" ? typeScale["2xl"] : isMobile() ? typeScale.section : typeScale["3xl"];
-  const titleLineHeight = props.titleScale === "title" ? Math.round(typeScale["2xl"] * lineHeight.tight) : Math.round((isMobile() ? typeScale.section : typeScale["3xl"]) * lineHeight.tight);
+  const titleSize = !isMobile() || props.titleScale === "title" ? typeScale["2xl"] : typeScale.section;
+  const titleLineHeight = Math.round(titleSize * lineHeight.tight);
   return (
     <View testID={props.testID} style={{ flexDirection: "column", gap: space.sm, paddingBottom: space.md }}>
       {props.kicker ? <Kicker icon={props.kicker.icon} text={props.kicker.text} /> : null}
