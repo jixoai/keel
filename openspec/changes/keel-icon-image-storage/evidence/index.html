@@ -24,7 +24,7 @@ code { font-family:ui-monospace, SFMono-Regular, monospace; }
 </head>
 <body>
 <h1>keel-icon-image-storage · 图标渲染成图片存储</h1>
-<div class="meta">issue #320 · code head 29e0c2ea4ec019e72b46b5a93058762af59dd9f8 · 2026-12-14T14:09:18.183Z · http://127.0.0.1:13757</div>
+<div class="meta">issue #320 · code head 3e6a3c05988da0c3dc7b6f3f6268f51abcdeee4c · 2026-12-14T14:31:08.292Z · http://127.0.0.1:13757</div>
 <p class="verdict pass">PASS · UNCOVERED=0</p>
 
 <h2>Checks</h2>
@@ -45,33 +45,33 @@ code { font-family:ui-monospace, SFMono-Regular, monospace; }
 
 <h2>API</h2>
 <div class="card"><h3>GET /v1/projects (project row)</h3><pre>{
-  &quot;projectId&quot;: &quot;90ce0076-338a-4eb3-9c3a-79137bb3a926&quot;,
+  &quot;projectId&quot;: &quot;031d733e-e190-49f5-adec-4449e0056e98&quot;,
   &quot;name&quot;: &quot;发版验收&quot;,
   &quot;description&quot;: &quot;图标渲染成图片存储的验收项目。&quot;,
   &quot;logo&quot;: {
-    &quot;fileId&quot;: &quot;4d21e34e-7140-4bd2-98b3-aebcfcd508a9&quot;
+    &quot;fileId&quot;: &quot;b7688920-26d1-4299-8207-f6984d590dee&quot;
   },
   &quot;archivedAt&quot;: null,
-  &quot;createdAt&quot;: &quot;2026-12-14T13:59:46.804Z&quot;,
-  &quot;updatedAt&quot;: &quot;2026-12-14T13:59:46.804Z&quot;
+  &quot;createdAt&quot;: &quot;2026-12-14T14:30:46.073Z&quot;,
+  &quot;updatedAt&quot;: &quot;2026-12-14T14:30:46.073Z&quot;
 }</pre>
 <h3>GET /v1/files/{fileId}/meta (the stored logo)</h3><pre>{
   &quot;chunks&quot;: 1,
   &quot;complete&quot;: true,
-  &quot;fileId&quot;: &quot;4d21e34e-7140-4bd2-98b3-aebcfcd508a9&quot;,
+  &quot;fileId&quot;: &quot;b7688920-26d1-4299-8207-f6984d590dee&quot;,
   &quot;mime&quot;: &quot;image/png&quot;,
   &quot;sha256&quot;: &quot;796039cdf3b7ee76b57952e01a43810e81bb8ef256873fb4f3729108c3fd87ab&quot;,
   &quot;size&quot;: 19920,
   &quot;storage&quot;: 1,
   &quot;thumbStatus&quot;: &quot;ready&quot;,
-  &quot;thumbnailUrl&quot;: &quot;/v1/files/4d21e34e-7140-4bd2-98b3-aebcfcd508a9/thumbnail&quot;,
+  &quot;thumbnailUrl&quot;: &quot;/v1/files/b7688920-26d1-4299-8207-f6984d590dee/thumbnail&quot;,
   &quot;wireLength&quot;: 26560
 }</pre>
 <h3>GET /v1/bots/{id} (avatar)</h3><pre>{
-  &quot;botId&quot;: &quot;bot_5c6445e4eee2406c946992fef9516442&quot;,
-  &quot;name&quot;: &quot;图标助手&quot;,
-  &quot;profileId&quot;: &quot;d65c4381-231e-4c38-942f-e8d71efa964d&quot;,
-  &quot;accountId&quot;: &quot;e1336481-7f3b-4ec4-a55e-6de930116952&quot;,
+  &quot;botId&quot;: &quot;owner&quot;,
+  &quot;name&quot;: &quot;Owner Bot&quot;,
+  &quot;profileId&quot;: &quot;32bdf482-1872-5c51-827c-a473acad142a&quot;,
+  &quot;accountId&quot;: &quot;ab50dcfc-c46a-5c9f-b337-8e6ba687f983&quot;,
   &quot;modelKind&quot;: &quot;text&quot;,
   &quot;defaultModel&quot;: {
     &quot;providerId&quot;: &quot;fake&quot;,
@@ -79,30 +79,127 @@ code { font-family:ui-monospace, SFMono-Regular, monospace; }
   },
   &quot;avatar&quot;: {
     &quot;kind&quot;: &quot;image&quot;,
-    &quot;fileId&quot;: &quot;85071837-4c22-427b-bbcf-8e3c5c75e29c&quot;
+    &quot;fileId&quot;: &quot;7f063b32-7b53-447a-84c6-bd4a04afc7c5&quot;
   },
   &quot;harness&quot;: {
-    &quot;context&quot;: {}
+    &quot;tools&quot;: [
+      &quot;agent&quot;,
+      &quot;approve&quot;,
+      &quot;bash&quot;,
+      &quot;creation&quot;,
+      &quot;edit&quot;,
+      &quot;example_audit_tail&quot;,
+      &quot;example_status&quot;,
+      &quot;mcp&quot;,
+      &quot;notify&quot;,
+      &quot;open_intelligent_render&quot;,
+      &quot;owner&quot;,
+      &quot;read&quot;,
+      &quot;sandbox&quot;,
+      &quot;skills&quot;,
+      &quot;tasks&quot;,
+      &quot;write&quot;
+    ],
+    &quot;context&quot;: {
+      &quot;instruction&quot;: &quot;You are the tenant owner's standing agent. Create and manage Bots, TeamBots and permission groups through the same APIs a human admin uses; the `owner` tool is your model-facing path to create_bot/create_team and list the roster. Stop and ask when a permission is missing; never bypass the permission model.&quot;,
+      &quot;permissions&quot;: [
+        &quot;account.credential.reset&quot;,
+        &quot;account.manage&quot;,
+        &quot;account.permission.grant&quot;,
+        &quot;account.read&quot;,
+        &quot;app.read&quot;,
+        &quot;approval.read&quot;,
+        &quot;approval.write&quot;,
+        &quot;audit.read&quot;,
+        &quot;bid.manage&quot;,
+        &quot;bid.read&quot;,
+        &quot;board.manage&quot;,
+        &quot;board.read&quot;,
+        &quot;board.write&quot;,
+        &quot;bot.bind&quot;,
+        &quot;bot.create&quot;,
+        &quot;bot.invoke&quot;,
+        &quot;bot.manage&quot;,
+        &quot;bot.read&quot;,
+        &quot;decision.ask&quot;,
+        &quot;device.manage&quot;,
+        &quot;device.read&quot;,
+        &quot;file.read&quot;,
+        &quot;file.write&quot;,
+        &quot;mcp.read&quot;,
+        &quot;mcp.use&quot;,
+        &quot;media.invoke&quot;,
+        &quot;media.read&quot;,
+        &quot;model.configure&quot;,
+        &quot;model.invoke&quot;,
+        &quot;model.read&quot;,
+        &quot;notification.read&quot;,
+        &quot;notification.write&quot;,
+        &quot;permission.manage&quot;,
+        &quot;permission.read&quot;,
+        &quot;plugin.invoke&quot;,
+        &quot;plugin.lifecycle.disable&quot;,
+        &quot;plugin.lifecycle.enable&quot;,
+        &quot;plugin.lifecycle.install&quot;,
+        &quot;plugin.lifecycle.uninstall&quot;,
+        &quot;plugin.read&quot;,
+        &quot;profile.manage&quot;,
+        &quot;profile.read&quot;,
+        &quot;project.manage&quot;,
+        &quot;project.read&quot;,
+        &quot;report.handoff&quot;,
+        &quot;report.publish&quot;,
+        &quot;report.read&quot;,
+        &quot;report.signoff&quot;,
+        &quot;role.manage&quot;,
+        &quot;role.read&quot;,
+        &quot;sandbox.manage&quot;,
+        &quot;sandbox.read&quot;,
+        &quot;sandbox.run&quot;,
+        &quot;secret.read.metadata&quot;,
+        &quot;secret.read.value&quot;,
+        &quot;secret.write&quot;,
+        &quot;session.delete&quot;,
+        &quot;session.freeze&quot;,
+        &quot;session.pin&quot;,
+        &quot;session.read&quot;,
+        &quot;session.share&quot;,
+        &quot;session.write&quot;,
+        &quot;shell.exec&quot;,
+        &quot;skill.manage&quot;,
+        &quot;skill.read&quot;,
+        &quot;source.manage&quot;,
+        &quot;source.read&quot;,
+        &quot;task.read&quot;,
+        &quot;task.write&quot;,
+        &quot;team_bot.manage&quot;,
+        &quot;team_bot.read&quot;,
+        &quot;trigger.manage&quot;,
+        &quot;trigger.read&quot;,
+        &quot;update.manage&quot;,
+        &quot;update.read&quot;
+      ]
+    }
   },
   &quot;archived&quot;: false,
-  &quot;createdAt&quot;: &quot;2026-12-14T13:59:30.48147Z&quot;,
-  &quot;updatedAt&quot;: &quot;2026-12-14T14:09:16.633529Z&quot;,
+  &quot;createdAt&quot;: &quot;2026-12-14T14:28:59.421797Z&quot;,
+  &quot;updatedAt&quot;: &quot;2026-12-14T14:31:06.806034Z&quot;,
   &quot;sharedCount&quot;: 0
 }</pre></div>
 
 <h2>SQLite rows (no recipe fields)</h2>
 <div class="card"><h3>projects</h3><pre>{
-  &quot;projectId&quot;: &quot;90ce0076-338a-4eb3-9c3a-79137bb3a926&quot;,
+  &quot;projectId&quot;: &quot;031d733e-e190-49f5-adec-4449e0056e98&quot;,
   &quot;name&quot;: &quot;发版验收&quot;,
   &quot;logo&quot;: {
-    &quot;fileId&quot;: &quot;4d21e34e-7140-4bd2-98b3-aebcfcd508a9&quot;
+    &quot;fileId&quot;: &quot;b7688920-26d1-4299-8207-f6984d590dee&quot;
   }
 }</pre><h3>bots</h3><pre>{
-  &quot;botId&quot;: &quot;bot_5c6445e4eee2406c946992fef9516442&quot;,
-  &quot;name&quot;: &quot;图标助手&quot;,
+  &quot;botId&quot;: &quot;owner&quot;,
+  &quot;name&quot;: &quot;Owner Bot&quot;,
   &quot;avatar&quot;: {
     &quot;kind&quot;: &quot;image&quot;,
-    &quot;fileId&quot;: &quot;85071837-4c22-427b-bbcf-8e3c5c75e29c&quot;
+    &quot;fileId&quot;: &quot;7f063b32-7b53-447a-84c6-bd4a04afc7c5&quot;
   }
 }</pre></div>
 

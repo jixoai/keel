@@ -1,15 +1,15 @@
 {
   "change": "keel-icon-image-storage",
   "issue": 320,
-  "head": "29e0c2ea4ec019e72b46b5a93058762af59dd9f8",
-  "worktreeHead": "29e0c2ea4ec019e72b46b5a93058762af59dd9f8",
-  "generatedAt": "2026-12-14T14:09:18.183Z",
+  "head": "3e6a3c05988da0c3dc7b6f3f6268f51abcdeee4c",
+  "worktreeHead": "3e6a3c05988da0c3dc7b6f3f6268f51abcdeee4c",
+  "generatedAt": "2026-12-14T14:31:08.292Z",
   "base": "http://127.0.0.1:13757",
-  "tenant": "f3f0ca48-8e23-481e-8467-92d378d3b85e",
-  "projectId": "90ce0076-338a-4eb3-9c3a-79137bb3a926",
-  "botId": "bot_5c6445e4eee2406c946992fef9516442",
-  "sessionId": "289ffae2-1588-4fa0-981a-67eb424b57c7",
-  "projectImageSrc": "http://127.0.0.1:13757/v1/files/4d21e34e-7140-4bd2-98b3-aebcfcd508a9?ticket=keel_wvt_v1.8WUSISPmQrK-hGpy_7XsBAAAAABrH_v9ZmlsZTo0ZDIxZTM0ZS03MTQwLTRiZDItOThiMy1hZWJjZmNkNTA4YTk.YSnVH0yyr5XxqepaNDrNVzL-EDeUD5VbeVNvFW0QXAQ",
+  "tenant": "00000000-0000-0000-0000-00000000a001",
+  "projectId": "031d733e-e190-49f5-adec-4449e0056e98",
+  "botId": "owner",
+  "sessionId": "a3c6206a-cf1b-4091-b9e4-822b3ca4db76",
+  "projectImageSrc": "http://127.0.0.1:13757/v1/files/b7688920-26d1-4299-8207-f6984d590dee?ticket=<redacted>",
   "checks": {
     "projectLogoIsImageRef": true,
     "projectLogoMimePng": true,
@@ -33,46 +33,46 @@
     "projects": {
       "projects": [
         {
-          "projectId": "90ce0076-338a-4eb3-9c3a-79137bb3a926",
+          "projectId": "031d733e-e190-49f5-adec-4449e0056e98",
           "name": "发版验收",
           "description": "图标渲染成图片存储的验收项目。",
           "logo": {
-            "fileId": "4d21e34e-7140-4bd2-98b3-aebcfcd508a9"
+            "fileId": "b7688920-26d1-4299-8207-f6984d590dee"
           },
           "archivedAt": null,
-          "createdAt": "2026-12-14T13:59:46.804Z",
-          "updatedAt": "2026-12-14T13:59:46.804Z"
+          "createdAt": "2026-12-14T14:30:46.073Z",
+          "updatedAt": "2026-12-14T14:30:46.073Z"
         }
       ]
     },
     "project": {
-      "projectId": "90ce0076-338a-4eb3-9c3a-79137bb3a926",
+      "projectId": "031d733e-e190-49f5-adec-4449e0056e98",
       "name": "发版验收",
       "description": "图标渲染成图片存储的验收项目。",
       "logo": {
-        "fileId": "4d21e34e-7140-4bd2-98b3-aebcfcd508a9"
+        "fileId": "b7688920-26d1-4299-8207-f6984d590dee"
       },
       "archivedAt": null,
-      "createdAt": "2026-12-14T13:59:46.804Z",
-      "updatedAt": "2026-12-14T13:59:46.804Z"
+      "createdAt": "2026-12-14T14:30:46.073Z",
+      "updatedAt": "2026-12-14T14:30:46.073Z"
     },
     "projectLogoMeta": {
       "chunks": 1,
       "complete": true,
-      "fileId": "4d21e34e-7140-4bd2-98b3-aebcfcd508a9",
+      "fileId": "b7688920-26d1-4299-8207-f6984d590dee",
       "mime": "image/png",
       "sha256": "796039cdf3b7ee76b57952e01a43810e81bb8ef256873fb4f3729108c3fd87ab",
       "size": 19920,
       "storage": 1,
       "thumbStatus": "ready",
-      "thumbnailUrl": "/v1/files/4d21e34e-7140-4bd2-98b3-aebcfcd508a9/thumbnail",
+      "thumbnailUrl": "/v1/files/b7688920-26d1-4299-8207-f6984d590dee/thumbnail",
       "wireLength": 26560
     },
     "bot": {
-      "botId": "bot_5c6445e4eee2406c946992fef9516442",
-      "name": "图标助手",
-      "profileId": "d65c4381-231e-4c38-942f-e8d71efa964d",
-      "accountId": "e1336481-7f3b-4ec4-a55e-6de930116952",
+      "botId": "owner",
+      "name": "Owner Bot",
+      "profileId": "32bdf482-1872-5c51-827c-a473acad142a",
+      "accountId": "ab50dcfc-c46a-5c9f-b337-8e6ba687f983",
       "modelKind": "text",
       "defaultModel": {
         "providerId": "fake",
@@ -80,14 +80,111 @@
       },
       "avatar": {
         "kind": "image",
-        "fileId": "85071837-4c22-427b-bbcf-8e3c5c75e29c"
+        "fileId": "7f063b32-7b53-447a-84c6-bd4a04afc7c5"
       },
       "harness": {
-        "context": {}
+        "tools": [
+          "agent",
+          "approve",
+          "bash",
+          "creation",
+          "edit",
+          "example_audit_tail",
+          "example_status",
+          "mcp",
+          "notify",
+          "open_intelligent_render",
+          "owner",
+          "read",
+          "sandbox",
+          "skills",
+          "tasks",
+          "write"
+        ],
+        "context": {
+          "instruction": "You are the tenant owner's standing agent. Create and manage Bots, TeamBots and permission groups through the same APIs a human admin uses; the `owner` tool is your model-facing path to create_bot/create_team and list the roster. Stop and ask when a permission is missing; never bypass the permission model.",
+          "permissions": [
+            "account.credential.reset",
+            "account.manage",
+            "account.permission.grant",
+            "account.read",
+            "app.read",
+            "approval.read",
+            "approval.write",
+            "audit.read",
+            "bid.manage",
+            "bid.read",
+            "board.manage",
+            "board.read",
+            "board.write",
+            "bot.bind",
+            "bot.create",
+            "bot.invoke",
+            "bot.manage",
+            "bot.read",
+            "decision.ask",
+            "device.manage",
+            "device.read",
+            "file.read",
+            "file.write",
+            "mcp.read",
+            "mcp.use",
+            "media.invoke",
+            "media.read",
+            "model.configure",
+            "model.invoke",
+            "model.read",
+            "notification.read",
+            "notification.write",
+            "permission.manage",
+            "permission.read",
+            "plugin.invoke",
+            "plugin.lifecycle.disable",
+            "plugin.lifecycle.enable",
+            "plugin.lifecycle.install",
+            "plugin.lifecycle.uninstall",
+            "plugin.read",
+            "profile.manage",
+            "profile.read",
+            "project.manage",
+            "project.read",
+            "report.handoff",
+            "report.publish",
+            "report.read",
+            "report.signoff",
+            "role.manage",
+            "role.read",
+            "sandbox.manage",
+            "sandbox.read",
+            "sandbox.run",
+            "secret.read.metadata",
+            "secret.read.value",
+            "secret.write",
+            "session.delete",
+            "session.freeze",
+            "session.pin",
+            "session.read",
+            "session.share",
+            "session.write",
+            "shell.exec",
+            "skill.manage",
+            "skill.read",
+            "source.manage",
+            "source.read",
+            "task.read",
+            "task.write",
+            "team_bot.manage",
+            "team_bot.read",
+            "trigger.manage",
+            "trigger.read",
+            "update.manage",
+            "update.read"
+          ]
+        }
       },
       "archived": false,
-      "createdAt": "2026-12-14T13:59:30.48147Z",
-      "updatedAt": "2026-12-14T14:09:16.633529Z",
+      "createdAt": "2026-12-14T14:28:59.421797Z",
+      "updatedAt": "2026-12-14T14:31:06.806034Z",
       "sharedCount": 0
     }
   },
@@ -191,18 +288,18 @@
   ],
   "db": {
     "project": {
-      "projectId": "90ce0076-338a-4eb3-9c3a-79137bb3a926",
+      "projectId": "031d733e-e190-49f5-adec-4449e0056e98",
       "name": "发版验收",
       "logo": {
-        "fileId": "4d21e34e-7140-4bd2-98b3-aebcfcd508a9"
+        "fileId": "b7688920-26d1-4299-8207-f6984d590dee"
       }
     },
     "bot": {
-      "botId": "bot_5c6445e4eee2406c946992fef9516442",
-      "name": "图标助手",
+      "botId": "owner",
+      "name": "Owner Bot",
       "avatar": {
         "kind": "image",
-        "fileId": "85071837-4c22-427b-bbcf-8e3c5c75e29c"
+        "fileId": "7f063b32-7b53-447a-84c6-bd4a04afc7c5"
       }
     }
   },
