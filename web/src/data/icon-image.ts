@@ -12,7 +12,7 @@
 // The caller uploads the returned blob; only `{fileId}` is persisted. The
 // drawing helpers are pure string/number work, so a fixture can register the
 // same SVG without an upload.
-import { OffscreenCanvas } from "nsh";
+import { OffscreenCanvas, platform } from "nsh";
 import type { CanvasRenderingContext2D } from "nsh";
 
 /** The editor's shape vocabulary. It is a draft, never a stored document. */
@@ -45,6 +45,30 @@ export interface IconPalette {
 }
 
 export const DEFAULT_ICON_SIZE = 128;
+
+/** A host cannot render an identity image. The UI disables the save action and
+ * shows this reason instead of writing a recipe or a non-image artifact. */
+export class IconRenderUnavailableError extends Error {
+  readonly code = "ERR_ICON_RENDER_UNAVAILABLE";
+  constructor(message = "当前宿主不支持生成图片图标；请在网页或桌面端操作。") {
+    super(message);
+    this.name = "IconRenderUnavailableError";
+  }
+}
+
+/** Whether this host can render the PNG an identity icon uploads. TUI and a
+ * runtime without OffscreenCanvas cannot; the editor keeps the text input but
+ * disables saving there. */
+let saveAvailableOverride: boolean | null = null;
+/** Harness seam: a screen test that injects a renderer also declares the host
+ * capable. Product code never sets this. */
+export function setIconSaveAvailableForTest(value: boolean | null): void {
+  saveAvailableOverride = value;
+}
+export function iconImageSaveAvailable(): boolean {
+  if (saveAvailableOverride !== null) return saveAvailableOverride;
+  return platform.idiom !== "terminal" && typeof OffscreenCanvas !== "undefined";
+}
 
 const EMOJI_FONT = `"system-ui", "-apple-system", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
 
@@ -194,8 +218,10 @@ function svgShape(recipe: IconRecipe, size: number): { element: string; defs: st
   };
 }
 
-/** A complete, self-contained SVG document. Deterministic for a recipe/palette
- * pair, which is what makes fixtures and snapshot tests cheap. */
+/** A complete, self-contained SVG document. It is fixture/offline art only: it
+ * never enters the identity-image write path, whose server-side allowlist
+ * accepts raster types only (an SVG served on the app origin can carry script).
+ * Deterministic for a recipe/palette pair, which is what makes fixtures cheap. */
 export function iconSvg(recipe: IconRecipe, palette: IconPalette, size = DEFAULT_ICON_SIZE): string {
   const text = glyphOf(recipe);
   const stops = gradientStops(recipe);
@@ -244,29 +270,29 @@ export function iconSvg(recipe: IconRecipe, palette: IconPalette, size = DEFAULT
   );
 }
 
-/** Render the composed mark to an image blob. */
+/** Render the composed mark to the PNG the identity-image write path uploads.
+ * A host without an offscreen canvas gets `IconRenderUnavailableError`; there
+ * is no SVG fallback here (SVG is fixture/offline art only). */
 export async function renderIconImage(
   recipe: IconRecipe,
   palette: IconPalette,
   size = DEFAULT_ICON_SIZE,
 ): Promise<Blob> {
-  if (typeof OffscreenCanvas !== "undefined") {
-    try {
-      return await renderPng(recipe, palette, size);
-    } catch (error) {
-      const code = (error as { code?: string } | null)?.code;
-      const message = error instanceof Error ? error.message : String(error);
-      // The documented no-canvas answer (TUI, headless test runs). Any other
-      // failure is a real one and must not be hidden behind the fallback.
-      if (code !== "ERR_FEATURE_UNAVAILABLE_ON_PLATFORM" && !/ERR_FEATURE_UNAVAILABLE_ON_PLATFORM/i.test(message)) {
-        throw error;
-      }
+  if (!iconImageSaveAvailable()) throw new IconRenderUnavailableError();
+  try {
+    return await renderPng(recipe, palette, size);
+  } catch (error) {
+    const code = (error as { code?: string } | null)?.code;
+    const message = error instanceof Error ? error.message : String(error);
+    if (code === "ERR_FEATURE_UNAVAILABLE_ON_PLATFORM" || /ERR_FEATURE_UNAVAILABLE_ON_PLATFORM/i.test(message)) {
+      throw new IconRenderUnavailableError();
     }
+    throw error;
   }
-  return new Blob([iconSvg(recipe, palette, size)], { type: "image/svg+xml" });
 }
 
-/** A data URL for the same SVG, for the development fixture's blob registry. */
+/** A data URL for the fixture SVG. Test fixtures only; never uploaded as an
+ * identity image. */
 export function iconSvgDataUrl(recipe: IconRecipe, palette: IconPalette, size = DEFAULT_ICON_SIZE): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(iconSvg(recipe, palette, size))}`;
 }

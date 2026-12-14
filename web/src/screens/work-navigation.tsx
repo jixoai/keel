@@ -18,8 +18,10 @@ import {
 } from "../data/work-navigation";
 import type { ProjectLogoDraft, ProjectLogoRef, WorkBot, WorkProject } from "../data/work-contract";
 import type { IconRecipe } from "../data/icon-image";
+import { iconImageSaveAvailable } from "../data/icon-image";
 import { uploadIconRecipe } from "../data/icon-save";
 import { StoredIcon } from "../ui/stored-icon";
+import { IconPreview } from "../ui/icon-preview";
 import { sessionTitle } from "../ui/session-title";
 import {
   Avatar,
@@ -135,30 +137,35 @@ function ProjectLogo(props: { name: string; logo?: ProjectLogoRef; size?: number
   );
 }
 
-/** The New Project sheet's local preview of the draft. It is not a stored
- * consumer: on submit the same recipe is rendered to an image and uploaded. */
+/** The New Project sheet's local preview of the draft. It goes through the
+ * same renderer as the saved image, so text/fontSize/pattern/gradient/shape
+ * all preview exactly as they will be stored. */
 function ProjectLogoDraftPreview(props: { name: string; draft: ProjectLogoDraft; size?: number }) {
   const size = props.size ?? 48;
-  const shape = props.draft.shape === "circle" ? radius.pill : props.draft.shape === "square" ? 0 : radius.md;
-  const gradient = props.draft.gradientStart && props.draft.gradientEnd
-    ? `linear-gradient(${props.draft.gradientAngle ?? 135}deg, ${props.draft.gradientStart}, ${props.draft.gradientEnd})`
-    : undefined;
-  const pattern = props.draft.pattern === "dots"
-    ? `radial-gradient(${color.mutedForeground} 1px, transparent 1px)`
-    : props.draft.pattern === "lines"
-      ? `repeating-linear-gradient(135deg, transparent 0 5px, ${color.mutedForeground} 5px 6px)`
-      : undefined;
-  const background = [pattern, gradient].filter(Boolean).join(", ") || undefined;
+  const recipe: IconRecipe = { ...props.draft, displaySize: 48 };
   return (
-    <View
+    <IconPreview
       testID="project-logo-preview"
+      imageTestID="project-logo-preview-image"
       accessibilityLabel={`${props.name} 项目标志预览`}
-      style={{ width: size, height: size, flexShrink: 0, alignItems: "center", justifyContent: "center", borderRadius: shape, ...corners(), backgroundColor: color.brandMuted, backgroundImage: background }}
-    >
-      <Text style={{ fontSize: props.draft.fontSize ?? typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
-        {props.draft.text || props.name.slice(0, 1) || "项"}
-      </Text>
-    </View>
+      recipe={recipe}
+      palette={{
+        background: color.brandMuted,
+        foreground: color.foreground,
+        pattern: color.mutedForeground,
+      }}
+      size={size}
+      shape={props.draft.shape ?? "rounded"}
+      fallback={(
+        <View
+          style={{ width: "100%", height: "100%", alignItems: "center", justifyContent: "center", backgroundColor: color.brandMuted }}
+        >
+          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
+            {props.draft.text || props.name.slice(0, 1) || "项"}
+          </Text>
+        </View>
+      )}
+    />
   );
 }
 
@@ -326,6 +333,7 @@ function MessageHits(props: { onSelect: (id: string) => void }) {
 }
 
 function ProjectCreateSheet() {
+  const canRenderIcon = iconImageSaveAvailable();
   const source = () => {
     const id = sourceSessionId();
     return id ? store.sessions().find((row) => row.sessionId === id) ?? null : null;
@@ -349,6 +357,10 @@ function ProjectCreateSheet() {
     reset();
   };
   const submit = async () => {
+    if (!canRenderIcon) {
+      createError.set("当前宿主不支持生成图片图标；请在网页或桌面端创建项目。");
+      return;
+    }
     const name = projectName().trim();
     if (!name) {
       createError.set("请填写项目名称。");
@@ -430,7 +442,7 @@ function ProjectCreateSheet() {
       footer={(
         <>
           <Button variant="ghost" label="取消" onPress={close} />
-          <Button testID="project-create-submit" variant="default" label="创建项目" loading={creating()} disabled={creating()} onPress={() => void submit()} />
+          <Button testID="project-create-submit" variant="default" label="创建项目" loading={creating()} disabled={creating() || !canRenderIcon} onPress={() => void submit()} />
         </>
       )}
     >
@@ -465,6 +477,11 @@ function ProjectCreateSheet() {
                 <Input testID="project-logo-font-size" value={projectLogoFontSize()} onChange={projectLogoFontSize.set} placeholder="字号 8–48" accessibilityLabel="标志字号" />
               </View>
             </View>
+            {!canRenderIcon ? (
+              <Text testID="project-logo-unavailable" style={{ fontSize: typeScale.xs, color: color.danger }}>
+                当前宿主不支持生成图片图标；请在网页或桌面端创建项目。
+              </Text>
+            ) : null}
             <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>图案</Text>
             <Tabs accessibilityLabel="标志背景图案">
               <Tab label="无" selected={projectLogoPattern() === "none"} onPress={() => projectLogoPattern.set("none")} />

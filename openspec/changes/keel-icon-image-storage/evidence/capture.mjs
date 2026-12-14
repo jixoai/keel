@@ -35,9 +35,17 @@ const USERNAME = process.env.E2E_USERNAME || "root";
 const PASSWORD = process.env.E2E_PASSWORD || "IconE2E-pass-2026";
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const PLAYWRIGHT = process.env.PLAYWRIGHT_CORE || "playwright-core";
+const CODE_HEAD = process.env.E2E_CODE_HEAD || "";
 
 if (!TOKEN || !TENANT || !DB || !BOT_ID || !SESSION_ID) {
   throw new Error("E2E_TOKEN / E2E_TENANT / E2E_DB / E2E_BOT_ID / E2E_SESSION_ID are required");
+}
+if (!/^[0-9a-f]{40}$/.test(CODE_HEAD)) {
+  throw new Error("E2E_CODE_HEAD is required: the commit under test, written into report.json");
+}
+const WORKTREE_HEAD = execFileSync("git", ["rev-parse", "HEAD"], { cwd: REPO, encoding: "utf8" }).trim();
+if (WORKTREE_HEAD !== CODE_HEAD) {
+  throw new Error(`evidence must run at the code head: E2E_CODE_HEAD=${CODE_HEAD}, worktree HEAD=${WORKTREE_HEAD}`);
 }
 
 const requireFromHere = createRequire(import.meta.url);
@@ -175,6 +183,12 @@ const upload = async (path, mime, bytes) => {
 
 const nonImage = await upload("/v1/files", "text/plain", new TextEncoder().encode("not an image"));
 if (nonImage.status !== 201) throw new Error(`non-image upload = ${nonImage.status}`);
+const svgUpload = await upload(
+  "/v1/files",
+  "image/svg+xml",
+  new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'),
+);
+if (svgUpload.status !== 201) throw new Error(`svg upload = ${svgUpload.status}`);
 
 const createProject = (name, logo) =>
   api("/v1/projects", { method: "POST", body: JSON.stringify({ name, description: "拒绝路径", logo }) });
@@ -190,6 +204,7 @@ await negativeCase("unknown", { fileId: crypto.randomUUID() }, "a fileId with no
 await negativeCase("incomplete", { fileId: incompleteID }, "a metadata-only (incomplete) upload");
 await negativeCase("foreign", { fileId: foreignID }, "a complete image row owned by another tenant_id");
 await negativeCase("non-image", { fileId: nonImage.body.fileId }, "a completed text/plain upload");
+await negativeCase("svg", { fileId: svgUpload.body.fileId }, "an SVG upload; identity marks accept raster MIME only");
 
 const projectsAfterNegatives = await api("/v1/projects");
 if ((projectsAfterNegatives.body.projects ?? []).some((project) => project.name.startsWith("拒绝-"))) {
@@ -203,11 +218,14 @@ const VIEWPORTS = [
   { id: "390", width: 390, height: 844 },
 ];
 const THEMES = ["dark", "light"];
-const SURFACES = ["project-create", "projects-list", "sessions-chip", "bot-avatar-input", "bot-avatar-saved"];
+const SURFACES = ["project-create", "projects-list", "sessions-chip", "bot-avatar-input", "bot-avatar-saved", "bot-list"];
+const TOTAL_SHOTS = SURFACES.length * VIEWPORTS.length * THEMES.length;
 const shotName = (theme, width, surface) => `${theme}-${width}-${surface}.png`;
 const screenshots = [];
 const failures = [];
 const checks = {};
+const previewSeen = { project: 0, bot: 0 };
+let projectImageSrc = "";
 
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 const context = await browser.newContext({
@@ -254,6 +272,9 @@ const openCreateSheet = async () => {
   await page.locator('[data-testid="project-logo-gradient-end"] input').fill("#14b8a6");
   await page.getByText("圆形", { exact: true }).click();
   await page.waitForSelector('[data-testid="project-logo-preview"]', { timeout: 10_000 });
+  // The preview is rendered through the same path as the saved image; wait for
+  // its bytes before the screenshot so it cannot show the fallback.
+  await waitForStoredImage('[data-testid="project-logo-preview"]');
   await page.waitForTimeout(300);
 };
 
@@ -321,17 +342,28 @@ for (const theme of THEMES) {
 
     // Project create sheet with the text/emoji input and style controls.
     await openCreateSheet();
+    previewSeen.project += 1;
     await screenshot(theme, viewport.id, "project-create");
     await cancelCreateSheet();
 
     // Projects list: the stored image is the mark.
     await page.locator('[data-testid="work-mode-projects"]').click();
+    await page.waitForTimeout(600);
     await page.waitForSelector('[data-testid="project-stored-logo"]', { timeout: 20_000 });
     await waitForStoredImage('[data-testid="project-stored-logo"]');
+    projectImageSrc = await page.evaluate(() => {
+      const node = document.querySelector('[data-testid="project-stored-logo"]');
+      const image = node && (node.tagName === "IMG" ? node : node.querySelector("img"));
+      return image?.src ?? "";
+    });
+    if (!/^https?:\/\//.test(projectImageSrc)) {
+      failures.push(`project stored image src is not absolute: ${projectImageSrc}`);
+    }
     await screenshot(theme, viewport.id, "projects-list");
 
     // Sessions: the project chip carries the same stored image.
     await page.locator('[data-testid="work-mode-sessions"]').click();
+    await page.waitForTimeout(700);
     await page.waitForSelector('[data-testid="project-chip-' + project.projectId + '"]', { timeout: 20_000 });
     await waitForStoredImage('[data-testid="project-stored-logo"]', { all: true });
     await screenshot(theme, viewport.id, "sessions-chip");
@@ -356,9 +388,10 @@ for (const theme of THEMES) {
     await page.waitForSelector('[data-testid="bot-avatar-editor"]', { timeout: 20_000 });
     const avatarInput = page.locator('[data-testid="bot-avatar-text"] input');
     await avatarInput.fill("售");
-    // If the Bot already has an image, let it paint before the "input" shot;
-    // a fresh Bot legitimately shows its letter fallback here.
-    await waitForStoredImage('[data-testid="bot-stored-avatar"]', { timeout: 8000 }).catch(() => {});
+    // The live draft preview uses the same renderer/palette as the save; wait
+    // for its bytes so the input shot is not the fallback.
+    await waitForStoredImage('[data-testid="bot-avatar-draft-preview"]', { timeout: 20_000 });
+    previewSeen.bot += 1;
     await page.waitForTimeout(300);
     await screenshot(theme, viewport.id, "bot-avatar-input");
     await page.locator('[data-testid="bot-avatar-save"]').click();
@@ -381,6 +414,19 @@ for (const theme of THEMES) {
     }
     await page.waitForTimeout(300);
     await screenshot(theme, viewport.id, "bot-avatar-saved");
+
+    // The Bots index renders the stored image in its table (1280) / cards
+    // (390); that consumer face gets its own shot.
+    if (viewport.width < 600) {
+      await page.locator('[data-testid="books-tab-bots"]').click();
+    } else {
+      await page.locator('[data-testid="books-chapter-bots"]').click();
+    }
+    await page.waitForSelector('[data-testid="bots-head"]', { timeout: 20_000 });
+    await page.waitForSelector('[data-testid="bot-stored-avatar"]', { timeout: 20_000 });
+    await waitForStoredImage('[data-testid="bot-stored-avatar"]');
+    await page.waitForTimeout(300);
+    await screenshot(theme, viewport.id, "bot-list");
 
     if (viewport.width < 600) {
       await page.locator('[data-testid="books-tab-workspace"]').click();
@@ -421,6 +467,9 @@ checks.dbBotNoText = retiredIn(dbBot).length === 0;
 checks.dbBotImage = dbBot?.avatar?.kind === "image" && dbBot.avatar.fileId === botAvatar?.fileId;
 checks.negativesAll400 = negatives.every((entry) => entry.status === 400);
 checks.noPageFailures = failures.length === 0;
+checks.projectPreviewRendered = previewSeen.project === THEMES.length * VIEWPORTS.length;
+checks.botDraftPreviewRendered = previewSeen.bot === THEMES.length * VIEWPORTS.length;
+checks.projectImageSrcAbsolute = /^https?:\/\//.test(projectImageSrc);
 const covered = new Set(screenshots.map((entry) => `${entry.theme}-${entry.width}-${entry.surface}`));
 const uncovered = [];
 for (const theme of THEMES) {
@@ -434,17 +483,18 @@ checks.uncovered = uncovered.length;
 checks.uncoveredIds = uncovered;
 const pass = Object.entries(checks).every(([key, value]) => key === "uncoveredIds" || value === true || (key === "uncovered" && value === 0));
 
-const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: REPO, encoding: "utf8" }).trim();
 const report = {
   change: "keel-icon-image-storage",
   issue: 320,
-  head,
+  head: CODE_HEAD,
+  worktreeHead: WORKTREE_HEAD,
   generatedAt: new Date().toISOString(),
   base: BASE,
   tenant: TENANT,
   projectId: project.projectId,
   botId: BOT_ID,
   sessionId: SESSION_ID,
+  projectImageSrc,
   checks,
   pass,
   failures,
@@ -503,7 +553,7 @@ code { font-family:ui-monospace, SFMono-Regular, monospace; }
 </head>
 <body>
 <h1>keel-icon-image-storage · 图标渲染成图片存储</h1>
-<div class="meta">issue #320 · head ${esc(head)} · ${esc(report.generatedAt)} · ${esc(BASE)}</div>
+<div class="meta">issue #320 · code head ${esc(CODE_HEAD)} · ${esc(report.generatedAt)} · ${esc(BASE)}</div>
 <p class="verdict ${pass ? "pass" : "fail"}">${pass ? "PASS" : "FAIL"} · UNCOVERED=${uncovered.length}</p>
 
 <h2>Checks</h2>
@@ -520,7 +570,7 @@ code { font-family:ui-monospace, SFMono-Regular, monospace; }
 <h2>Refusal cases</h2>
 <div class="card"><table><thead><tr><th>case</th><th>why</th><th>status</th><th>body</th></tr></thead><tbody>${negativeRows}</tbody></table></div>
 
-<h2>Screenshots (${screenshots.length}/20)</h2>
+<h2>Screenshots (${screenshots.length}/${TOTAL_SHOTS})</h2>
 <div class="grid">${shotCards}</div>
 
 <h2>Failures</h2>
@@ -533,4 +583,4 @@ if (!pass) {
   console.error(`evidence FAIL: ${JSON.stringify(checks, null, 2)}`);
   process.exit(1);
 }
-console.log(`evidence PASS: ${screenshots.length} screenshots, head ${head}`);
+console.log(`evidence PASS: ${screenshots.length} screenshots, code head ${CODE_HEAD}`);

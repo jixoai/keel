@@ -236,8 +236,8 @@ func (s *Server) validatedProjectLogo(ctx context.Context, tenantID uuid.UUID, r
 	if !meta.Complete {
 		return nil, logoField("logo.fileId", "fileId names an upload that has not completed")
 	}
-	if !strings.HasPrefix(strings.ToLower(meta.Mime), "image/") {
-		return nil, logoField("logo.fileId", "fileId must name an image file")
+	if !identityRasterMime(meta.Mime) {
+		return nil, logoField("logo.fileId", "fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image")
 	}
 	return normalized, nil
 }

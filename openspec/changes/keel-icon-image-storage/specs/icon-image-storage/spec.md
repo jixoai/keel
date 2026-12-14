@@ -15,11 +15,16 @@ composed icon to an image and upload it through `POST /v1/files`. Only the
 returned `fileId` MUST be persisted. The persisted document MUST NOT contain the
 composition recipe (`text`, `fontSize`, `pattern`, `gradient*`, `preset`).
 
-The renderer MUST attempt a PNG through NSH's `OffscreenCanvas` where the host
-renders one. Where `convertToBlob` rejects with
-`ERR_FEATURE_UNAVAILABLE_ON_PLATFORM` (TUI, headless test runs), it MUST
-produce a self-contained SVG document (gradient, pattern, shape clip and text;
-no external font, image or script) and upload it as `image/svg+xml`.
+The renderer MUST produce a PNG through NSH's `OffscreenCanvas`. Where the host
+has no offscreen canvas (`ERR_FEATURE_UNAVAILABLE_ON_PLATFORM`: TUI, headless
+test runs), the editor MUST keep the text/emoji input but disable saving and
+explain that the host cannot render an image; it MUST NOT persist an SVG or a
+recipe. Self-contained SVG helpers MAY exist for fixture/offline art only, and
+MUST NOT enter the identity-image write path.
+
+Only raster MIME types MUST be accepted as identity images: `image/png`,
+`image/jpeg`, `image/webp`, `image/gif`. An `image/svg+xml` reference MUST be a
+400, because a blob served on the app origin can carry script.
 
 #### Scenario: web/native save
 - **WHEN** the user saves an icon with text `🚀发`, dots, a gradient and a circle
@@ -29,8 +34,12 @@ no external font, image or script) and upload it as `image/svg+xml`.
 #### Scenario: host without an offscreen canvas
 - **WHEN** `OffscreenCanvas.convertToBlob` rejects with
   `ERR_FEATURE_UNAVAILABLE_ON_PLATFORM`
-- **THEN** the save path produces a self-contained `image/svg+xml` blob and
-  uploads it instead of failing
+- **THEN** the save action is unavailable with an honest reason
+- **AND** no SVG blob and no recipe document is written
+
+#### Scenario: an SVG reference is refused
+- **WHEN** a project logo or Bot avatar names a complete `image/svg+xml` upload
+- **THEN** the API answers 400 and does not write the mark
 
 ### Requirement: Project logo references a complete image upload
 
@@ -39,7 +48,7 @@ refuse any other member (including the retired `text`, `pattern`, `gradient*`
 and `shape` keys) with a 400.
 
 When `fileId` is present, the API MUST prove it names an existing, complete,
-`image/*` blob of the same tenant. A missing, incomplete, non-image or
+raster image blob of the same tenant. A missing, incomplete, non-image, SVG or
 cross-tenant blob MUST be a 400 and MUST NOT write the project.
 
 #### Scenario: image logo round-trip
@@ -90,17 +99,36 @@ write path in this repository may produce a new one.
 
 A consumer MUST display the icon through the platform blob path:
 `/v1/files/<fileId>` with a `file:<id>` web ticket, or a fixture-provided image
-URL under the development transport. It MUST NOT re-run the composition recipe
-from a persisted document.
+URL under the development transport. On the web page the path MAY stay relative
+to the page origin; on a native shell whose Image/fetch accepts absolute URLs
+only, it MUST carry the launch's API origin. A consumer MUST NOT re-run the
+composition recipe from a persisted document.
 
 #### Scenario: live blob image
 - **WHEN** a project chip or Bot avatar references a stored image
 - **THEN** it renders the blob bytes
 
+#### Scenario: native absolute URL
+- **WHEN** the app runs in the native shell (an API origin is configured)
+- **THEN** the image source is `http(s)://<api-origin>/v1/files/<fileId>` with
+  the file ticket, not a bare path
+
 #### Scenario: fixture transport
 - **WHEN** the app runs with `?fixture=1`
 - **THEN** seeded projects and Bots resolve their `fileId` to real image bytes
   and the rendered markup contains an `<Image>`, not a recipe-drawn mark
+
+### Requirement: Blob responses cannot execute on the app origin
+
+`GET /v1/files/{id}` MUST answer with `X-Content-Type-Options: nosniff` and
+`Content-Disposition: attachment`, so a top-level navigation downloads user
+content instead of rendering it inline. Image subresources MUST still paint
+(they ignore the attachment disposition).
+
+#### Scenario: SVG attachment navigation
+- **WHEN** a caller navigates directly to `/v1/files/{id}` for an SVG upload
+- **THEN** the response is an attachment with nosniff
+- **AND** the bytes are not executed as a document on the app origin
 
 ### Requirement: Fixture blobs are real image sources
 

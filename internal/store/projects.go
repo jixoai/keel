@@ -22,6 +22,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"time"
 
@@ -77,6 +78,11 @@ func NormalizeProjectLogo(raw json.RawMessage) (json.RawMessage, error) {
 	if err := dec.Decode(&logo); err != nil {
 		return nil, invalidIdentity("project logo",
 			`logo must be {"fileId":"<uuid>"}; the retired text/pattern/gradient recipe is not accepted`)
+	}
+	// json.Decoder stops at the first value; a second token is a malformed
+	// document, not a logo.
+	if err := dec.Decode(new(struct{})); err != io.EOF {
+		return nil, invalidIdentity("project logo", "logo must be one JSON object")
 	}
 	logo.FileID = strings.TrimSpace(logo.FileID)
 	if logo.FileID == "" {
@@ -537,7 +543,11 @@ func (s *Store) ListProjects(ctx context.Context, tenantID uuid.UUID, includeArc
 func (s *Store) UpdateProject(ctx context.Context, record ProjectRecord) (ProjectRecord, error) {
 	record, err := normalizeProjectRecord(record)
 	if err != nil {
-		return ProjectRecord{}, err
+		// A row written before keel-icon-image-storage can still hold the retired
+		// recipe. Refuse the update explicitly instead of answering a generic
+		// "invalid logo": the caller must clear the logo or set a rendered image.
+		return ProjectRecord{}, invalidIdentity("update project",
+			"the stored project logo predates image storage; clear the logo ({\"logo\":{}}) or set a rendered image before updating the project")
 	}
 	if record.TenantID == uuid.Nil || record.ProjectID == uuid.Nil || record.Name == "" {
 		return ProjectRecord{}, invalidIdentity("update project", "tenant, project id and name are required")

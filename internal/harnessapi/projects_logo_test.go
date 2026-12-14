@@ -98,6 +98,7 @@ func TestProjectLogoBlobValidation(t *testing.T) {
 
 	incomplete := incompleteTestBlob(t, st, tenant, "image/png")
 	textBlob := completeTestBlob(t, st, tenant, "text/plain")
+	svgBlob := completeTestBlob(t, st, tenant, "image/svg+xml")
 	foreignTenant := uuid.New()
 	if created, err := st.CreateTenantReport(context.Background(), foreignTenant, "foreign-"+foreignTenant.String()[:8]); err != nil || !created {
 		t.Fatalf("create foreign tenant: created=%v err=%v", created, err)
@@ -110,6 +111,7 @@ func TestProjectLogoBlobValidation(t *testing.T) {
 	}{
 		{"incomplete upload", map[string]any{"fileId": incomplete.String()}},
 		{"non-image upload", map[string]any{"fileId": textBlob.String()}},
+		{"svg is not an identity image", map[string]any{"fileId": svgBlob.String()}},
 		{"foreign tenant upload", map[string]any{"fileId": foreign.String()}},
 		{"unknown upload", map[string]any{"fileId": uuid.NewString()}},
 		{"recipe document", map[string]any{"text": "售", "pattern": "dots", "gradientStart": "#111111"}},

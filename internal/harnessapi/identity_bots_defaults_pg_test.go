@@ -187,6 +187,11 @@ func TestBotsHTTPDefaultReasoningAndAvatar(t *testing.T) {
 		"avatar": map[string]any{"kind": "image", "fileId": textID.String()},
 	})
 	wantStatus(t, status, body, http.StatusBadRequest, "non-image avatar file")
+	svgID := completeTestBlob(t, env.st, env.tenant, "image/svg+xml")
+	status, body = env.asAlice(http.MethodPatch, botPath, map[string]any{
+		"avatar": map[string]any{"kind": "image", "fileId": svgID.String()},
+	})
+	wantStatus(t, status, body, http.StatusBadRequest, "svg avatar file")
 	foreignID := completeTestBlob(t, env.st, env.otherTenant, "image/png")
 	status, body = env.asAlice(http.MethodPatch, botPath, map[string]any{
 		"avatar": map[string]any{"kind": "image", "fileId": foreignID.String()},

@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -177,6 +178,11 @@ func decodeAvatarStrict(raw json.RawMessage) (botteam.Avatar, error) {
 	if err := dec.Decode(&avatar); err != nil {
 		return botteam.Avatar{}, err
 	}
+	// A second JSON value after the avatar document is malformed, not a
+	// second spelling of the same avatar.
+	if err := dec.Decode(new(struct{})); err != io.EOF {
+		return botteam.Avatar{}, errors.New("avatar must be one JSON object")
+	}
 	return avatar, nil
 }
 
@@ -263,8 +269,8 @@ func (s *Server) validateBotAvatar(ctx context.Context, tenantID uuid.UUID, avat
 	if !meta.Complete {
 		return fieldError("fileId names an upload that has not completed")
 	}
-	if !strings.HasPrefix(strings.ToLower(meta.Mime), "image/") {
-		return fieldError("fileId must name an image file")
+	if !identityRasterMime(meta.Mime) {
+		return fieldError("fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image")
 	}
 	return nil
 }

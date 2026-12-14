@@ -5,6 +5,7 @@
       "realtime.test.tsx",
       "speech.test.tsx",
       "src/data/attachment-link.test.ts",
+      "src/data/blob-image.test.ts",
       "src/data/board-sse.test.ts",
       "src/data/build-info.test.ts",
       "src/data/fixture-identity.test.ts",

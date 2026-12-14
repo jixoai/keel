@@ -14,6 +14,8 @@
 // (`?fixture=1` / `host.params.fixture`), not here.
 import { host, mount, Text, View } from "nsh";
 import { setIconUploaderForTest } from "../../data/blob-image";
+import { setIconRendererForTest } from "../../data/icon-save";
+import { setIconSaveAvailableForTest } from "../../data/icon-image";
 import { setEffectivePermissions } from "../../data/permissions";
 import { KeelApiError } from "../../data/http";
 import type { IdentityApi } from "../../data/identity-api";
@@ -226,7 +228,10 @@ else if (chapter() === "run") store.openTeamRun(TEAM_ID, RUN_ID);
 else store.openChapter("bots");
 
 // The avatar save path renders a blob; this harness has no file endpoint, so it
-// records the upload answer and returns a stable image reference.
+// records the upload answer and returns a stable image reference. The TUI
+// product disables the save; the harness injects the renderer it lacks.
+setIconSaveAvailableForTest(true);
+setIconRendererForTest(async () => new Blob(["harness-avatar-png"], { type: "image/png" }));
 setIconUploaderForTest(async (blob) => ({ fileId: blob.type === "image/svg+xml" ? "harness-avatar-svg" : "harness-avatar-png" }));
 
 function Harness() {

@@ -258,6 +258,64 @@ func TestFileUploadAndStreams(t *testing.T) {
 	if res.StatusCode != 206 || !bytes.Equal(got, data[65534:65541]) {
 		t.Fatalf("range status=%d len=%d", res.StatusCode, len(got))
 	}
+	// A user blob is never sniffed and never rendered inline on a top-level
+	// navigation; image subresources ignore Content-Disposition.
+	if got := res.Header.Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Fatalf("X-Content-Type-Options = %q, want nosniff", got)
+	}
+	if got := res.Header.Get("Content-Disposition"); got != "attachment" {
+		t.Fatalf("Content-Disposition = %q, want attachment", got)
+	}
+}
+
+// An uploaded SVG is user content: a top-level GET must download it with
+// nosniff rather than render script on the app origin. (Identity images refuse
+// SVG at the write edge; this is the generic attachment surface's defense.)
+func TestFileRouteServesSvgAsAttachment(t *testing.T) {
+	hs, _ := newTestServer(t)
+	hc := hs.Client()
+	tenant := uuid.NewString()
+	_ = createTestTenant(t, hc, hs.URL, tenant, "f")
+
+	data := []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(document.cookie)</script></svg>`)
+	req, _ := http.NewRequest("POST", hs.URL+"/v1/files", bytes.NewReader(data))
+	req.Header.Set("X-Tenant-ID", tenant)
+	req.Header.Set("Content-Type", "image/svg+xml")
+	res, err := hc.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.StatusCode != 201 {
+		raw, _ := io.ReadAll(res.Body)
+		t.Fatalf("upload: %d %s", res.StatusCode, raw)
+	}
+	var meta struct {
+		FileID string `json:"fileId"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&meta); err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+
+	req, _ = http.NewRequest("GET", hs.URL+"/v1/files/"+meta.FileID, nil)
+	req.Header.Set("X-Tenant-ID", tenant)
+	res, err = hc.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 200 {
+		t.Fatalf("GET svg = %d", res.StatusCode)
+	}
+	if got := res.Header.Get("Content-Type"); got != "image/svg+xml" {
+		t.Fatalf("Content-Type = %q", got)
+	}
+	if got := res.Header.Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Fatalf("X-Content-Type-Options = %q, want nosniff", got)
+	}
+	if got := res.Header.Get("Content-Disposition"); got != "attachment" {
+		t.Fatalf("Content-Disposition = %q, want attachment", got)
+	}
 }
 
 func TestSSEResumeWithLastEventID(t *testing.T) {

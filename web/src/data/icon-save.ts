@@ -14,9 +14,16 @@ export interface IconSaveDeps {
   upload?: typeof uploadIconBlob;
 }
 
+let testRenderer: typeof renderIconImage | null = null;
+/** Harness seam for a host that cannot render (TUI screen tests): a screen test
+ * injects a renderer and declares the host capable. Product code never sets it. */
+export function setIconRendererForTest(render: typeof renderIconImage | null): void {
+  testRenderer = render;
+}
+
 /** Render one recipe and upload it; resolves to the platform `fileId`. */
 export async function uploadIconRecipe(recipe: IconRecipe, palette: IconPalette, deps: IconSaveDeps = {}): Promise<string> {
-  const blob = await (deps.render ?? renderIconImage)(recipe, palette);
+  const blob = await (deps.render ?? testRenderer ?? renderIconImage)(recipe, palette);
   const uploaded = await (deps.upload ?? uploadIconBlob)(blob);
   if (!uploaded?.fileId) throw new Error("上传没有返回 fileId");
   return uploaded.fileId;

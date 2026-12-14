@@ -16,14 +16,20 @@ Issue #320 (Owner): 文字图标必须渲染成图片存储，不能只存元数
 
 ### 1. A rendered image is the stored artifact
 
-- Saving a text/emoji icon renders it to an image blob first: a PNG through
-  NSH's `OffscreenCanvas` where the host renders one (web, native shells), and a
-  self-contained SVG document (`image/svg+xml`) where the host has no offscreen
-  canvas (TUI, headless test runs).
+- Saving a text/emoji icon renders it to a PNG through NSH's
+  `OffscreenCanvas` (web, native shells). A host without an offscreen canvas
+  (TUI, headless test runs) keeps the text input but disables saving and says
+  why; it never persists an SVG. Self-contained SVG remains fixture/offline art
+  only.
 - The image is uploaded through the platform blob endpoint (`POST /v1/files`);
   only its `fileId` is persisted. No recipe JSON is written for a new icon.
+- Identity images accept raster MIME only (`image/png`, `image/jpeg`,
+  `image/webp`, `image/gif`); SVG is a 400 because a blob served on the app
+  origin must not carry script.
 - Consumers render the stored blob (`/v1/files/<id>` with a file ticket, or a
-  fixture data URL); they do not re-run the recipe.
+  fixture data URL); they do not re-run the recipe. The blob route is
+  `nosniff` and attachment-dispositioned so top-level navigation never renders
+  user content inline.
 
 ### 2. Project logo is an image reference
 

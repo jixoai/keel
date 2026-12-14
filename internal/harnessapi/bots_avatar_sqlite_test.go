@@ -19,6 +19,7 @@ func TestBotAvatarTextIsInputOnly(t *testing.T) {
 	api, st, tenant, _, botID, fa := newWorkIATestAPIWithAccess(t)
 	fa.grants[access.KeyBotManage] = access.ScopeTenant
 	fa.grants[access.KeyBotRead] = access.ScopeTenant
+	fa.grants[access.KeyBotCreate] = access.ScopeTenant
 	server := httptest.NewServer(api)
 	defer server.Close()
 	ctx := context.Background()
@@ -49,6 +50,16 @@ func TestBotAvatarTextIsInputOnly(t *testing.T) {
 	field, _ := fields[0].(map[string]any)
 	if field["field"] != "avatar.kind" || field["code"] != CodeTextAvatarRetired {
 		t.Fatalf("text avatar refusal field = %v", field)
+	}
+
+	// SVG is not an identity image: the blob route serves user bytes on the app
+	// origin, so identity marks accept raster types only.
+	svgID := completeTestBlob(t, st, tenant, "image/svg+xml")
+	status = doJSON(t, server.Client(), http.MethodPatch, server.URL+botPath, tenant, map[string]any{
+		"avatar": map[string]any{"kind": "image", "fileId": svgID.String()},
+	}, nil)
+	if status != http.StatusBadRequest {
+		t.Fatalf("svg avatar = %d, want 400", status)
 	}
 
 	var view map[string]any
@@ -104,5 +115,25 @@ func TestBotAvatarTextIsInputOnly(t *testing.T) {
 	avatar, _ = bot["avatar"].(map[string]any)
 	if avatar["kind"] != "image" {
 		t.Fatalf("legacy row was not replaced by the image write: %v", avatar)
+	}
+}
+
+func TestCreateBotRefusesTextAvatar(t *testing.T) {
+	api, st, tenant, _, botID, fa := newWorkIATestAPIWithAccess(t)
+	fa.grants[access.KeyBotCreate] = access.ScopeTenant
+	fa.grants[access.KeyBotRead] = access.ScopeTenant
+	server := httptest.NewServer(api)
+	defer server.Close()
+	ctx := context.Background()
+	record, err := st.GetBot(ctx, tenant, botID)
+	if err != nil {
+		t.Fatalf("read fixture bot: %v", err)
+	}
+	status := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/bots", tenant, map[string]any{
+		"name": "文本头像创建", "profileId": record.ProfileID.String(), "modelKind": "text",
+		"avatar": map[string]any{"kind": "text", "text": "售"},
+	}, nil)
+	if status != http.StatusBadRequest {
+		t.Fatalf("create with text avatar = %d, want 400", status)
 	}
 }

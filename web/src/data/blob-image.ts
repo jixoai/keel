@@ -56,15 +56,18 @@ export async function uploadIconBlob(blob: Blob): Promise<{ fileId: string }> {
 }
 
 /** The display URL for a stored icon. Fixture ids resolve to their registered
- * image bytes; a live id resolves to the platform blob route. */
-export function iconBlobUrl(fileId: string): string {
+ * image bytes; a live id resolves to the platform blob route. `base` is the
+ * launch's API origin: `""` on the web page (same-origin relative), an absolute
+ * origin on the native shell whose Image/fetch accepts absolute URLs only. */
+export function iconBlobUrl(fileId: string, base = apiBase()): string {
   const fixture = fixtureBlobUrl(fileId);
   if (fixture) return fixture;
   if (/^(?:https?:|data:|blob:|asset:)/.test(fileId)) return fileId;
-  return `/v1/files/${encodeURIComponent(fileId)}`;
+  return `${base}/v1/files/${encodeURIComponent(fileId)}`;
 }
 
-/** Whether a resolved URL needs the platform `file:<id>` ticket. */
+/** Whether a resolved URL needs the platform `file:<id>` ticket. Both the
+ * same-origin path and the native shell's absolute origin qualify. */
 export function requiresFileTicket(url: string): boolean {
-  return url.startsWith("/v1/files/");
+  return url.startsWith("/v1/files/") || /^https?:\/\/[^/]+\/v1\/files\//.test(url);
 }
