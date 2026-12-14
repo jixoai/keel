@@ -160,6 +160,19 @@ func (f *fakeDeviceStore) SetDeviceProbe(_ context.Context, tenantID uuid.UUID, 
 	return nil
 }
 
+// DeleteDevice is the seam the remove route drives. The dependency guard lives
+// in the real store; this fake only models the row's existence.
+func (f *fakeDeviceStore) DeleteDevice(_ context.Context, tenantID uuid.UUID, deviceID string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	record, ok := f.devices[deviceID]
+	if !ok || record.TenantID != tenantID {
+		return store.ErrDeviceNotFound
+	}
+	delete(f.devices, deviceID)
+	return nil
+}
+
 func deviceTestServer(t *testing.T, storeImpl DeviceStore, prober device.Prober) *httptest.Server {
 	t.Helper()
 	server := httptest.NewServer(New(Config{

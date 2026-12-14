@@ -58,6 +58,11 @@ type deviceCLIListAnswer struct {
 	Devices []deviceCLIView `json:"devices"`
 }
 
+type deviceRemoveCLIAnswer struct {
+	DeviceID string `json:"deviceId"`
+	Removed  bool   `json:"removed"`
+}
+
 func runDeviceCmd(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		deviceUsage(stderr)
@@ -68,6 +73,8 @@ func runDeviceCmd(args []string, stdout, stderr io.Writer) int {
 		return runDeviceList(args[1:], stdout, stderr)
 	case "add":
 		return runDeviceAdd(args[1:], stdout, stderr)
+	case "remove":
+		return runDeviceRemove(args[1:], stdout, stderr)
 	case "probe":
 		return runDeviceProbe(args[1:], stdout, stderr)
 	case "help", "--help", "-h":
@@ -86,7 +93,11 @@ func deviceUsage(w io.Writer) {
 Usage:
   keel device list [--json]
   keel device add --name <text> --address ssh://user@host:port [--no-probe] [--json]
+  keel device remove <deviceId> [--json]
   keel device probe <deviceId> [--json]
+
+Removal is refused while the device has a child sandbox or a Session uses one
+of its sandboxes; the refusal names the dependency. There is no --force.
 
 `+deviceNoProbeHelp+`
 Common flags:
@@ -217,6 +228,38 @@ func runDeviceProbe(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	fmt.Fprintf(stdout, "probed %s\t%s\n", answer.Device.DeviceID, answer.Device.Status)
+	return 0
+}
+
+// runDeviceRemove deletes a device and its root sandbox. The store guards the
+// operation (child sandbox or session reference refuses it), and the CLI does
+// not offer an override: the refusal is the answer, and it names the dependency.
+func runDeviceRemove(args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet("keel device remove", stderr)
+	server, asJSON := commonFlags(fs)
+	positional, err := parseInterleaved(fs, args)
+	if err != nil {
+		return 2
+	}
+	if len(positional) != 1 {
+		fmt.Fprintln(stderr, "usage: keel device remove <deviceId>")
+		return 2
+	}
+	client, err := newCLIClient(*server)
+	if err != nil {
+		return reportError(stderr, err)
+	}
+	var answer deviceRemoveCLIAnswer
+	if err := client.do(http.MethodDelete, "/v1/devices/"+positional[0], nil, &answer); err != nil {
+		return reportError(stderr, err)
+	}
+	if *asJSON {
+		if err := printJSON(stdout, answer); err != nil {
+			return reportError(stderr, err)
+		}
+		return 0
+	}
+	fmt.Fprintf(stdout, "removed %s\n", answer.DeviceID)
 	return 0
 }
 

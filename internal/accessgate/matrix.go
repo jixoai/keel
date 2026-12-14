@@ -362,6 +362,15 @@ var rules = []Rule{
 	route(http.MethodGet, "/v1/devices", ModeKey, access.KeyDeviceRead),
 	route(http.MethodPost, "/v1/devices", ModeKey, access.KeyDeviceManage),
 	route(http.MethodPost, "/v1/devices/{id}/probe", ModeKey, access.KeyDeviceManage),
+	route(http.MethodDelete, "/v1/devices/{id}", ModeKey, access.KeyDeviceManage),
+
+	// --- device-bound sandboxes (change keel-work-ia C.3b) ------------------
+	// The tree is device configuration: reading needs sandbox.read, create and
+	// delete need sandbox.manage. Project grants are declared with the project
+	// routes (B.4), so an association write never implies sandbox management.
+	route(http.MethodGet, "/v1/device-sandboxes", ModeKey, access.KeySandboxRead),
+	route(http.MethodPost, "/v1/device-sandboxes", ModeKey, access.KeySandboxManage),
+	route(http.MethodDelete, "/v1/device-sandboxes/{sandboxId}", ModeKey, access.KeySandboxManage),
 
 	// --- external gateway sessions -----------------------------------------
 	route(http.MethodPost, "/v1/external/sessions", ModeHeldKey, access.KeySessionWrite),
