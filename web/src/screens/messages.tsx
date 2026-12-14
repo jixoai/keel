@@ -1475,6 +1475,21 @@ export function TurnRow(props: {
   );
 }
 
+/** What one unmount-cleanup resume tick should do: stop when the typing pause
+ * is already cleared (a blur/background resume was accepted) or the decision
+ * settled in the window (a stray resume would be a duplicate or a 409); wait
+ * while another countdown write is in flight; else send the resume. */
+export type TypingResumeRetry = "stop" | "wait" | "resume";
+export function typingResumeRetry(state: {
+  pausedByTyping: boolean;
+  open: boolean;
+  adjusting: boolean;
+}): TypingResumeRetry {
+  if (!state.pausedByTyping || !state.open) return "stop";
+  if (state.adjusting) return "wait";
+  return "resume";
+}
+
 export function ApprovalCard(props: {
   decision: () => DecisionView;
   /** The last open decision takes the terminal key bindings. */
@@ -1623,9 +1638,20 @@ export function ApprovalCard(props: {
   // do. An unmount during an in-flight adjustment cannot be reported by the
   // card's signals, so retry briefly until that write settles.
   cleanup(() => {
-    if (!pausedByTyping() || !open()) return;
+    // Recheck the card's own state on EVERY tick, not only at unmount: during
+    // the in-flight window an accepted blur/background resume clears
+    // `pausedByTyping`, and the decision may settle (answer/timeout/cancel).
+    // Sending the resume then would be a duplicate or a 409.
+    const step = () =>
+      typingResumeRetry({
+        pausedByTyping: pausedByTyping(),
+        open: open(),
+        adjusting: props.adjusting?.() === true,
+      });
     const resume = () => {
-      if (props.adjusting?.() === true) return false;
+      const action = step();
+      if (action === "stop") return true;
+      if (action === "wait") return false;
       void props.onAdjustDeadline(props.decision().decisionId, "resume", props.sessionId);
       return true;
     };

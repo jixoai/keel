@@ -16,6 +16,7 @@
 // an unfinished `approve` tool call) and the decision journal.
 import { expect, test } from "nsh/test";
 import { conversationState } from "../ui/run-state";
+import { resetCapabilitiesForTest, setDeploymentCapabilities } from "./capabilities";
 import type { WireEvent } from "./contract";
 import { KeelHttp, type FetchLike } from "./http";
 import { store } from "./store";
@@ -999,5 +1000,229 @@ test("stream: 服务端 retry 提示决定重连延迟", async () => {
     expect(gap).toBeLessThan(4000);
   } finally {
     stop?.();
+  }
+});
+
+test("stream: transport 替换后 connecting 窗口仍轮询日志（replacement fetch 挂起也不漏审批）", async () => {
+  store.skipBootForTest();
+  const first = installStreamStub();
+  first.setSnapshot("epoch-old", []);
+  const journalReads: number[] = [];
+  let journal: WireRow[] = [];
+  let streamRequests = 0;
+  const secondFetch: FetchLike = async (input, init) => {
+    const path = new URL(String(input), "http://stub").pathname;
+    if (path === `/v1/sessions/${SESSION}/decisions/stream`) {
+      streamRequests += 1;
+      return await new Promise<Response>((_, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+      });
+    }
+    if (path === `/v1/sessions/${SESSION}/decisions`) {
+      journalReads.push(Date.now());
+      return json(200, { decisions: journal });
+    }
+    if (path === "/v1/sessions") return json(200, { sessions: [] });
+    return json(404, { error: "not found" });
+  };
+  try {
+    await store.openSession(SESSION);
+    await waitFor(() => store.decisionStreamStateForTest() === "live", 4000);
+    // The replacement answers nothing before headers. A new approval opened on
+    // the server can only be reached through the journal fallback, so Poll B
+    // must already be armed for the connecting window.
+    journal = [{ ...decision("open"), deadline: Date.now() + 90_000 }];
+    store.installChatTransport({ fetch: secondFetch });
+    await waitFor(() => store.conversation()?.decisions.length === 1, 4000);
+    expect(streamRequests).toBeGreaterThanOrEqual(1);
+    expect(journalReads.length).toBeGreaterThanOrEqual(1);
+    expect(store.decisionStreamStateForTest()).not.toBe("live");
+  } finally {
+    first.disconnect();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
+test("stream: transport 替换后部署不支持流时也武装日志轮询（不再只靠 onState）", async () => {
+  store.skipBootForTest();
+  const first = installStreamStub();
+  first.setSnapshot("epoch-old", []);
+  const { state: second, fetchImpl: secondFetch } = makeStreamStub();
+  second.setSnapshot("epoch-new", []);
+  try {
+    await store.openSession(SESSION);
+    await waitFor(() => store.decisionStreamStateForTest() === "live", 4000);
+    // The replacement deployment answers that it cannot serve the stream: the
+    // resubscribe's startDecisionStream returns before emitting any state, so
+    // the explicit connecting-window syncDecisionPoll is the only arming path.
+    setDeploymentCapabilities({ features: { "decisions.stream": false } });
+    second.journal = [{ ...decision("open"), deadline: Date.now() + 90_000 }];
+    store.installChatTransport({ fetch: secondFetch });
+    await waitFor(() => store.conversation()?.decisions.length === 1, 4000);
+    expect(second.journalReads).toBeGreaterThanOrEqual(1);
+    expect(store.decisionStreamStateForTest()).not.toBe("live");
+  } finally {
+    resetCapabilitiesForTest();
+    first.disconnect();
+    second.disconnect();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
+test("stream: 503 的 Retry-After 数值决定重连延迟", async () => {
+  const encoder = new TextEncoder();
+  const connectionTimes: number[] = [];
+  const states: string[] = [];
+  const fetchImpl: FetchLike = async (input, init) => {
+    const path = new URL(String(input), "http://stub").pathname;
+    if (!path.endsWith("/decisions/stream")) return json(200, {});
+    connectionTimes.push(Date.now());
+    if (connectionTimes.length === 1) {
+      return new Response(JSON.stringify({ error: "decision stream saturated" }), {
+        status: 503,
+        headers: { "content-type": "application/json", "Retry-After": "2" },
+      });
+    }
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(
+          encoder.encode(
+            `event: decisions.snapshot\ndata: ${JSON.stringify({ decisions: [], epoch: "epoch-1" })}\n\n`,
+          ),
+        );
+        init?.signal?.addEventListener("abort", () => {
+          try {
+            controller.close();
+          } catch {
+            /* already closed */
+          }
+        });
+      },
+    });
+    return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+  };
+  const http = new KeelHttp("", fetchImpl);
+  let stop: (() => void) | null = null;
+  try {
+    stop = http.decisionStream(
+      SESSION,
+      { onSnapshot: () => {}, onEvent: () => {}, onState: (state) => states.push(state) },
+      { idleMs: 5000 },
+    );
+    await waitFor(() => connectionTimes.length >= 2, 5000);
+    const gap = connectionTimes[1]! - connectionTimes[0]!;
+    // The numeric Retry-After (2s) overrides the 400ms default backoff and the
+    // 1s floor; the 503 still reports unavailable/drains before reconnecting.
+    expect(gap).toBeGreaterThanOrEqual(1800);
+    expect(gap).toBeLessThan(4500);
+    expect(states).toContain("unavailable");
+  } finally {
+    stop?.();
+  }
+});
+
+test("resume 写 transient 失败：有界重试一次并沿用同一 requestId", async () => {
+  store.skipBootForTest();
+  const deadline = Date.now() + 90_000;
+  const { state, fetchImpl } = makeStreamStub();
+  state.setSnapshot("epoch-1", [{ ...decision("open"), deadline, paused: true }]);
+  const posts: Array<{ mode?: string; requestId?: string }> = [];
+  let failures = 1;
+  const fetchWithRetry: FetchLike = async (input, init) => {
+    const url = new URL(String(input), "http://stub");
+    if (url.pathname.endsWith("/deadline")) {
+      const body = JSON.parse(String(init?.body ?? "{}")) as { mode?: string; requestId?: string };
+      posts.push(body);
+      if (failures > 0) {
+        failures -= 1;
+        throw new Error("network down");
+      }
+      return json(200, {
+        decision: streamDecision({ ...decision("open", 2), deadline: deadline + 10_000, paused: false }),
+      });
+    }
+    return fetchImpl(input, init);
+  };
+  store.useHTTPForTest(new KeelHttp("", fetchWithRetry));
+  try {
+    await store.openSession(SESSION);
+    await waitFor(() => store.conversation()?.decisions[0]?.paused === true, 4000);
+    const accepted = await store.adjustDecisionDeadline("dec-approve", "resume", { sessionId: SESSION });
+    expect(accepted).toBe(true);
+    expect(posts.length).toBe(2);
+    expect(posts[0]?.mode).toBe("resume");
+    expect(posts[1]?.requestId).toBe(posts[0]?.requestId);
+    expect(store.conversation()?.decisions[0]?.paused).not.toBe(true);
+    expect(store.decisionTimeout("dec-approve")).toBe(deadline + 10_000);
+  } finally {
+    state.disconnect();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
+test("resume 写 409 拒绝：不重试且给出冲突提示", async () => {
+  store.skipBootForTest();
+  const deadline = Date.now() + 90_000;
+  const { state, fetchImpl } = makeStreamStub();
+  state.setSnapshot("epoch-1", [{ ...decision("open"), deadline, paused: true }]);
+  let posts = 0;
+  const fetchRefuse: FetchLike = async (input, init) => {
+    const url = new URL(String(input), "http://stub");
+    if (url.pathname.endsWith("/deadline")) {
+      posts += 1;
+      return json(409, { error: "decision is terminal" });
+    }
+    return fetchImpl(input, init);
+  };
+  store.useHTTPForTest(new KeelHttp("", fetchRefuse));
+  try {
+    await store.openSession(SESSION);
+    await waitFor(() => store.conversation()?.decisions[0]?.paused === true, 4000);
+    const accepted = await store.adjustDecisionDeadline("dec-approve", "resume", { sessionId: SESSION });
+    expect(accepted).toBe(false);
+    expect(posts).toBe(1);
+    expect(store.decisionConflict("dec-approve")).toBeDefined();
+  } finally {
+    state.disconnect();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
+test("resume transient 重试窗口内决策已结算：不再补发 resume（无 409）", async () => {
+  store.skipBootForTest();
+  const deadline = Date.now() + 90_000;
+  const { state, fetchImpl } = makeStreamStub();
+  state.setSnapshot("epoch-1", [{ ...decision("open"), deadline, paused: true }]);
+  let posts = 0;
+  const fetchDrop: FetchLike = async (input, init) => {
+    const url = new URL(String(input), "http://stub");
+    if (url.pathname.endsWith("/deadline")) {
+      posts += 1;
+      throw new Error("network down");
+    }
+    return fetchImpl(input, init);
+  };
+  store.useHTTPForTest(new KeelHttp("", fetchDrop));
+  try {
+    await store.openSession(SESSION);
+    await waitFor(() => store.conversation()?.decisions[0]?.paused === true, 4000);
+    const pending = store.adjustDecisionDeadline("dec-approve", "resume", { sessionId: SESSION });
+    await waitFor(() => posts === 1, 1000);
+    // The decision settles through the live stream inside the retry delay.
+    state.pushEvent("epoch-1:2", "timed_out", { ...decision("timed_out", 2), deadline });
+    await waitFor(() => store.conversation()?.decisions[0]?.status === "timeout", 4000);
+    const accepted = await pending;
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    expect(accepted).toBe(false);
+    expect(posts).toBe(1);
+    expect(store.decisionConflict("dec-approve")).toBeUndefined();
+  } finally {
+    state.disconnect();
+    store.closeSession();
+    store.useHTTPForTest(null);
   }
 });
