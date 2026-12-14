@@ -20,6 +20,12 @@ import (
 	"github.com/jixoai/keel/internal/store/storage"
 )
 
+// OwnerBotID is the seeded Owner Bot's product handle: the tenant's standing
+// agent provisioned by cmd/keel's owner-bot bootstrap. The bootstrap and the
+// device-root owner fallback must name the same Bot, so both read this constant
+// rather than carrying a literal that can drift.
+const OwnerBotID = "owner"
+
 // BotRecord is one stored bot row.
 type BotRecord struct {
 	TenantID uuid.UUID

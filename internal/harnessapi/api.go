@@ -575,6 +575,10 @@ func (s *Server) routes() {
 	// Device-bound Sandbox tree (C.3b): list, create and delete over the
 	// sandboxes store added by the C.1/C.2 data layer.
 	s.deviceSandboxRoutes()
+	// Bot/Session Sandbox associations (change keel-work-ia C.2/C.4
+	// prerequisites): independent grant tables over the same device-bound
+	// Sandbox tree.
+	s.botSessionSandboxRoutes()
 	s.mux.HandleFunc("GET /v1/sessions/{id}/team-tasks", s.listTeamTasks)
 	// The external run projection (change keel-oar-renderer): read-only, always
 	// registered so an unwired deployment can answer 501 instead of 404.

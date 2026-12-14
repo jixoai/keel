@@ -94,12 +94,15 @@ func newSandboxCLIFixture(t *testing.T) *sandboxCLIFixture {
 
 func (f *sandboxCLIFixture) addDevice(t *testing.T, deviceID string) {
 	t.Helper()
-	if _, err := f.st.CreateDevice(context.Background(), store.DeviceRecord{
-		TenantID: f.tenant, DeviceID: deviceID, Name: "Device " + deviceID,
-		SSHAddress:  "ssh://deploy@" + deviceID + ":22",
-		RootAddress: "device://" + deviceID, Probed: true, Status: "online",
-	}); err != nil {
-		t.Fatalf("create device %s: %v", deviceID, err)
+	// Admit the device through the production handler, as `serve` does: a human
+	// caller's root Sandbox is owned by the tenant Owner Bot the fixture
+	// provisions. --no-probe keeps the test off the network; admission writes
+	// the root in the same transaction.
+	code, _, stderr := f.run(t, "device", "add",
+		"--name", deviceID, "--address", "ssh://deploy@"+deviceID+":22",
+		"--no-probe", "--json")
+	if code != 0 {
+		t.Fatalf("device add %s exit=%d stderr=%s", deviceID, code, stderr)
 	}
 }
 
@@ -109,9 +112,18 @@ func (f *sandboxCLIFixture) run(t *testing.T, args ...string) (int, string, stri
 	return runCLI(t, full...)
 }
 
-func (f *sandboxCLIFixture) createRoot(t *testing.T, deviceID string) sandboxCLIView {
+// rootSandbox reads the root admission created. The root is no longer a
+// separate `sandbox create` call; the CLI must show the one the device wrote.
+func (f *sandboxCLIFixture) rootSandbox(t *testing.T, deviceID string) sandboxCLIView {
 	t.Helper()
-	return f.createSandbox(t, deviceID, "device://"+deviceID, "", "")
+	sandboxID := "device://" + deviceID
+	for _, sandbox := range f.listSandboxes(t) {
+		if sandbox.SandboxID == sandboxID {
+			return sandbox
+		}
+	}
+	t.Fatalf("device %s did not expose its root sandbox %s", deviceID, sandboxID)
+	return sandboxCLIView{}
 }
 
 func (f *sandboxCLIFixture) createSandbox(t *testing.T, deviceID, address, parent, access string) sandboxCLIView {
@@ -183,7 +195,7 @@ func sandboxByID(sandboxes []sandboxCLIView, sandboxID string) (sandboxCLIView, 
 func TestSandboxCLICreateListDelete(t *testing.T) {
 	f := newSandboxCLIFixture(t)
 
-	root := f.createRoot(t, "local")
+	root := f.rootSandbox(t, "local")
 	if root.SandboxID != "device://local" || root.DeviceID != "local" {
 		t.Fatalf("root = %+v", root)
 	}
@@ -255,7 +267,7 @@ func TestSandboxCLICreateListDelete(t *testing.T) {
 // the project grant group. Grant is an upsert; revoke removes only the grant.
 func TestSandboxCLIGrantRevoke(t *testing.T) {
 	f := newSandboxCLIFixture(t)
-	f.createRoot(t, "local")
+	f.rootSandbox(t, "local")
 	f.createSandbox(t, "local", "sandbox://local/support", "device://local", "")
 
 	code, stdout, stderr := f.run(t, "sandbox", "grant",
@@ -323,7 +335,7 @@ func TestSandboxCLIGrantRevoke(t *testing.T) {
 // disappear, and the root alone does not block it.
 func TestDeviceCLIRemove(t *testing.T) {
 	f := newSandboxCLIFixture(t)
-	f.createRoot(t, "local")
+	f.rootSandbox(t, "local")
 
 	code, stdout, stderr := f.run(t, "device", "remove", "local", "--json")
 	if code != 0 {
@@ -354,7 +366,7 @@ func TestDeviceCLIRemove(t *testing.T) {
 // store's dependency message is what the operator sees, and nothing is deleted.
 func TestDeviceCLIRemoveRefusesChildSandboxes(t *testing.T) {
 	f := newSandboxCLIFixture(t)
-	f.createRoot(t, "local")
+	f.rootSandbox(t, "local")
 	f.createSandbox(t, "local", "sandbox://local/support", "device://local", "")
 
 	code, _, stderr := f.run(t, "device", "remove", "local")
@@ -382,7 +394,7 @@ func TestDeviceCLIRemoveRefusesChildSandboxes(t *testing.T) {
 func TestSandboxCLIDeleteRefusals(t *testing.T) {
 	t.Run("has children", func(t *testing.T) {
 		f := newSandboxCLIFixture(t)
-		f.createRoot(t, "local")
+		f.rootSandbox(t, "local")
 		f.createSandbox(t, "local", "sandbox://local/a", "device://local", "")
 		f.createSandbox(t, "local", "sandbox://local/a/b", "sandbox://local/a", "")
 
@@ -401,7 +413,7 @@ func TestSandboxCLIDeleteRefusals(t *testing.T) {
 
 	t.Run("in use by session", func(t *testing.T) {
 		f := newSandboxCLIFixture(t)
-		f.createRoot(t, "local")
+		f.rootSandbox(t, "local")
 		f.createSandbox(t, "local", "sandbox://local/c", "device://local", "")
 		sessionID := uuid.New()
 		if err := f.st.CreateSession(context.Background(), f.tenant, sessionID); err != nil {
@@ -421,7 +433,7 @@ func TestSandboxCLIDeleteRefusals(t *testing.T) {
 
 	t.Run("device root", func(t *testing.T) {
 		f := newSandboxCLIFixture(t)
-		f.createRoot(t, "local")
+		f.rootSandbox(t, "local")
 
 		code, _, stderr := f.run(t, "sandbox", "delete", "device://local")
 		if code == 0 {
@@ -448,7 +460,7 @@ func TestSandboxCLIDeleteRefusals(t *testing.T) {
 func TestSandboxCLICreateRefusals(t *testing.T) {
 	t.Run("parent cycle", func(t *testing.T) {
 		f := newSandboxCLIFixture(t)
-		f.createRoot(t, "local")
+		f.rootSandbox(t, "local")
 
 		code, _, stderr := f.run(t, "sandbox", "create", "--device", "local",
 			"--address", "sandbox://local/self", "--parent", "sandbox://local/self")
@@ -462,9 +474,9 @@ func TestSandboxCLICreateRefusals(t *testing.T) {
 
 	t.Run("foreign device parent", func(t *testing.T) {
 		f := newSandboxCLIFixture(t)
-		f.createRoot(t, "local")
+		f.rootSandbox(t, "local")
 		f.addDevice(t, "prod")
-		f.createRoot(t, "prod")
+		f.rootSandbox(t, "prod")
 
 		code, _, stderr := f.run(t, "sandbox", "create", "--device", "local",
 			"--address", "sandbox://local/x", "--parent", "device://prod")
@@ -478,7 +490,7 @@ func TestSandboxCLICreateRefusals(t *testing.T) {
 
 	t.Run("missing parent", func(t *testing.T) {
 		f := newSandboxCLIFixture(t)
-		f.createRoot(t, "local")
+		f.rootSandbox(t, "local")
 
 		code, _, stderr := f.run(t, "sandbox", "create", "--device", "local",
 			"--address", "sandbox://local/x", "--parent", "sandbox://local/ghost")
@@ -492,7 +504,7 @@ func TestSandboxCLICreateRefusals(t *testing.T) {
 
 	t.Run("duplicate address", func(t *testing.T) {
 		f := newSandboxCLIFixture(t)
-		f.createRoot(t, "local")
+		f.rootSandbox(t, "local")
 
 		code, _, stderr := f.run(t, "sandbox", "create", "--device", "local",
 			"--address", "device://local")
@@ -506,7 +518,7 @@ func TestSandboxCLICreateRefusals(t *testing.T) {
 
 	t.Run("unknown owner bot", func(t *testing.T) {
 		f := newSandboxCLIFixture(t)
-		f.createRoot(t, "local")
+		f.rootSandbox(t, "local")
 
 		code, _, stderr := f.run(t, "sandbox", "create", "--device", "local",
 			"--address", "sandbox://local/x", "--parent", "device://local", "--owner", "ghost")

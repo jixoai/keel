@@ -2,8 +2,8 @@
 //
 // Three routes only: list, add and remove a grant. A grant is an authorization
 // group for the project's member Bots; it never owns the Sandbox and never
-// derives Bot or Session rows. The Bot/Session association endpoints arrive in
-// their own slice, so this file intentionally exposes none.
+// derives Bot or Session rows. The Bot/Session association endpoints live in
+// bot_session_sandboxes.go and write only their own tables.
 package harnessapi
 
 import (
@@ -53,6 +53,16 @@ func writeSandboxStoreError(w http.ResponseWriter, err error) {
 		writeIdentityError(w, http.StatusNotFound, "sandbox_not_found", "sandbox not found")
 	case errors.Is(err, store.ErrProjectSandboxNotFound):
 		writeIdentityError(w, http.StatusNotFound, "project_sandbox_not_found", "sandbox is not granted to the project")
+	case errors.Is(err, store.ErrBotNotFound):
+		writeIdentityError(w, http.StatusNotFound, "bot_not_found", "bot not found")
+	case errors.Is(err, store.ErrSessionNotFound):
+		writeIdentityError(w, http.StatusNotFound, "session_not_found", "session not found")
+	case errors.Is(err, store.ErrBotSandboxNotFound):
+		writeIdentityError(w, http.StatusNotFound, "bot_sandbox_not_found", "sandbox is not granted to the bot")
+	case errors.Is(err, store.ErrSessionSandboxNotFound):
+		writeIdentityError(w, http.StatusNotFound, "session_sandbox_not_found", "sandbox is not selected for the session")
+	case errors.Is(err, store.ErrSandboxNotAuthorized):
+		writeIdentityError(w, http.StatusForbidden, "sandbox_not_authorized", err.Error())
 	case errors.Is(err, store.ErrDeviceNotFound):
 		writeIdentityError(w, http.StatusNotFound, "device_not_found", "device not found")
 	case errors.Is(err, store.ErrSandboxExists):

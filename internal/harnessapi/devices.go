@@ -129,7 +129,7 @@ type addDeviceRequest struct {
 }
 
 func (s *Server) addDevice(w http.ResponseWriter, r *http.Request) {
-	_, tenantID, ok := s.requireKey(w, r, access.KeyDeviceManage)
+	principal, tenantID, ok := s.requireKey(w, r, access.KeyDeviceManage)
 	if !ok {
 		return
 	}
@@ -178,12 +178,20 @@ func (s *Server) addDevice(w http.ResponseWriter, r *http.Request) {
 		status = device.StatusOnline
 	}
 
+	// The device root Sandbox is written in the same transaction as the device.
+	// A Bot principal owns it; a human's device belongs to the tenant Owner Bot
+	// (store.OwnerBotID), mirroring the CLI's `--owner` default.
+	ownerBotID := principal.BotID
+	if ownerBotID == "" {
+		ownerBotID = store.OwnerBotID
+	}
 	record, err := s.cfg.Devices.CreateDevice(r.Context(), store.DeviceRecord{
 		TenantID:    tenantID,
 		DeviceID:    deviceID,
 		Name:        name,
 		SSHAddress:  address.Raw,
 		RootAddress: device.RootAddress(deviceID),
+		OwnerBotID:  ownerBotID,
 		Probed:      probed,
 		Status:      status,
 	})

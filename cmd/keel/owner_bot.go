@@ -28,7 +28,9 @@ import (
 )
 
 const (
-	ownerBotID              = "owner"
+	// ownerBotID names the seeded Owner Bot. It is the same handle the device
+	// root owner fallback uses; store.OwnerBotID is the one source.
+	ownerBotID              = store.OwnerBotID
 	ownerBotName            = "Owner Bot"
 	ownerBotAccountUsername = "owner-bot"
 	ownerBotRoleName        = "Owner"

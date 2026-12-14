@@ -44,11 +44,11 @@ func assertDeviceTimeNearNow(t *testing.T, label string, at time.Time) {
 func TestPGDeviceStoreCreateGetListAndProbe(t *testing.T) {
 	st := readyTestStore(t)
 	ctx := context.Background()
-	account, _, _, _ := identityFixture(t, st)
+	account, _, _, bot := identityFixture(t, st)
 	tenant := account.TenantID
 
 	created, err := st.CreateDevice(ctx, DeviceRecord{
-		TenantID: tenant, DeviceID: "prod-1", Name: "  生产机  ",
+		TenantID: tenant, DeviceID: "prod-1", Name: "  生产机  ", OwnerBotID: bot.ID,
 		SSHAddress: "ssh://deploy@10.0.4.21:22", RootAddress: "device://prod-1",
 		Probed: true, Status: "online",
 	})
@@ -79,7 +79,7 @@ func TestPGDeviceStoreCreateGetListAndProbe(t *testing.T) {
 	// A skipped probe is the deliberate unverified state, not a missing value:
 	// the PG boolean must read as false, never as NULL or a zero integer.
 	skipped, err := st.CreateDevice(ctx, DeviceRecord{
-		TenantID: tenant, DeviceID: "staging", Name: "Staging",
+		TenantID: tenant, DeviceID: "staging", Name: "Staging", OwnerBotID: bot.ID,
 		SSHAddress: "ssh://deploy@10.0.4.31:22", RootAddress: "device://staging",
 		Probed: false, Status: "unverified",
 	})
@@ -99,7 +99,7 @@ func TestPGDeviceStoreCreateGetListAndProbe(t *testing.T) {
 	// distinct conflict from a duplicate address, and it must not arrive as a
 	// raw primary-key error.
 	if _, err := st.CreateDevice(ctx, DeviceRecord{
-		TenantID: tenant, DeviceID: "prod-1", Name: "Prod One",
+		TenantID: tenant, DeviceID: "prod-1", Name: "Prod One", OwnerBotID: bot.ID,
 		SSHAddress: "ssh://deploy@10.0.4.25:22", RootAddress: "device://prod-1",
 	}); !errors.Is(err, ErrDeviceIDExists) {
 		t.Fatalf("duplicate device id err = %v, want ErrDeviceIDExists", err)
@@ -107,7 +107,7 @@ func TestPGDeviceStoreCreateGetListAndProbe(t *testing.T) {
 
 	// The duplicate address is a product answer, not a raw constraint error.
 	if _, err := st.CreateDevice(ctx, DeviceRecord{
-		TenantID: tenant, DeviceID: "prod-2", Name: "Prod two",
+		TenantID: tenant, DeviceID: "prod-2", Name: "Prod two", OwnerBotID: bot.ID,
 		SSHAddress: "ssh://deploy@10.0.4.21:22", RootAddress: "device://prod-2",
 	}); !errors.Is(err, ErrDeviceExists) {
 		t.Fatalf("duplicate address err = %v, want ErrDeviceExists", err)
@@ -153,14 +153,14 @@ func TestPGDeviceStoreCreateGetListAndProbe(t *testing.T) {
 func TestPGDeviceStoreCrossTenantIsolation(t *testing.T) {
 	st := readyTestStore(t)
 	ctx := context.Background()
-	owner, other := uuid.New(), uuid.New()
-	for _, tenant := range []uuid.UUID{owner, other} {
-		if err := st.CreateTenant(ctx, tenant, "devices-"+tenant.String()[:8]); err != nil {
-			t.Fatalf("create tenant %s: %v", tenant, err)
-		}
+	account, _, _, bot := identityFixture(t, st)
+	owner := account.TenantID
+	other := uuid.New()
+	if err := st.CreateTenant(ctx, other, "devices-"+other.String()[:8]); err != nil {
+		t.Fatalf("create tenant %s: %v", other, err)
 	}
 	if _, err := st.CreateDevice(ctx, DeviceRecord{
-		TenantID: owner, DeviceID: "prod-1", Name: "Prod",
+		TenantID: owner, DeviceID: "prod-1", Name: "Prod", OwnerBotID: bot.ID,
 		SSHAddress: "ssh://deploy@10.0.4.21:22", RootAddress: "device://prod-1",
 		Probed: true, Status: "online",
 	}); err != nil {

@@ -387,6 +387,30 @@ func (s *Store) sandboxOwnerExists(ctx context.Context, db projectDB, tenantID u
 	return nil
 }
 
+// insertDeviceRootSandbox writes the root Sandbox for a device inside the
+// device's admission transaction. A root has no parent to walk, so the checks a
+// general CreateSandbox performs reduce to the owner check: the device must not
+// be admitted with a root naming a Bot that does not exist in this tenant. The
+// partial unique index remains the backstop against a second root.
+func (s *Store) insertDeviceRootSandbox(ctx context.Context, db projectDB, tenantID uuid.UUID, deviceID, ownerBotID string) error {
+	if err := s.sandboxOwnerExists(ctx, db, tenantID, ownerBotID); err != nil {
+		return err
+	}
+	_, err := db.Exec(ctx, s.projectQuery(`
+		INSERT INTO sandboxes (tenant_id, sandbox_id, device_id, parent_address, owner_bot_id,
+		                       access, allow_paths, deny_paths, allow_commands, deny_commands)
+		VALUES (?, ?, ?, '', ?, ?, '[]', '[]', '[]', '[]')`),
+		s.projectIDArg(tenantID), sandboxRootAddress(deviceID), deviceID,
+		ownerBotID, sandboxAccessDefault)
+	if err != nil {
+		if errors.Is(err, ErrConflict) {
+			return fmt.Errorf("create device root sandbox: %w", ErrSandboxExists)
+		}
+		return identityWriteError("create device root sandbox", err)
+	}
+	return nil
+}
+
 // CreateSandbox inserts one sandbox after validating its Device binding and its
 // parent chain in the same transaction. Creating a second root for a Device is
 // ErrSandboxExists, not a raw unique-index violation.

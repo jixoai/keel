@@ -101,7 +101,7 @@ opens a new run — the question never blocks a worker thread.
 
 If the deployment has no decision broker wired, the routes answer 503 and
 `GET /v1/capabilities` reports `"decisions": false`, so a client hides the
-section instead of guessing (`internal/harnessapi/api.go:776`).
+section instead of guessing (`internal/harnessapi/api.go:794`).
 
 ## 5. What a decision is not
 
