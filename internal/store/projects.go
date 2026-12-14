@@ -383,6 +383,9 @@ func (s *Store) CreateProject(ctx context.Context, record ProjectRecord) (Projec
 		if err != nil {
 			return identityWriteError("create project", err)
 		}
+		if err := syncIdentityBlob(ctx, s.sqlite != nil, db, record.TenantID, uuid.Nil, projectLogoBlobID(record.Logo)); err != nil {
+			return err
+		}
 		return nil
 	})
 	if err != nil {
@@ -416,6 +419,9 @@ func (s *Store) CreateProjectBundle(ctx context.Context, record ProjectRecord, m
 			s.projectIDArg(record.TenantID), s.projectIDArg(record.ProjectID),
 			record.Name, record.Description, string(record.Logo)); err != nil {
 			return identityWriteError("create project", err)
+		}
+		if err := syncIdentityBlob(ctx, s.sqlite != nil, db, record.TenantID, uuid.Nil, projectLogoBlobID(record.Logo)); err != nil {
+			return err
 		}
 		for botID := range unique {
 			var one int
@@ -553,6 +559,10 @@ func (s *Store) UpdateProject(ctx context.Context, record ProjectRecord) (Projec
 		return ProjectRecord{}, invalidIdentity("update project", "tenant, project id and name are required")
 	}
 	err = s.projectWrite(ctx, record.TenantID, func(db projectDB) error {
+		oldLogo, err := s.lockedProjectLogo(ctx, db, record.TenantID, record.ProjectID)
+		if err != nil {
+			return err
+		}
 		tag, err := db.Exec(ctx, s.projectQuery(`
 			UPDATE projects
 			   SET name = ?, description = ?, logo = ?, updated_at = ?
@@ -565,7 +575,8 @@ func (s *Store) UpdateProject(ctx context.Context, record ProjectRecord) (Projec
 		if tag.RowsAffected() == 0 {
 			return ErrProjectNotFound
 		}
-		return nil
+		return syncIdentityBlob(ctx, s.sqlite != nil, db, record.TenantID,
+			projectLogoBlobID(oldLogo), projectLogoBlobID(record.Logo))
 	})
 	if err != nil {
 		return ProjectRecord{}, err
@@ -598,6 +609,10 @@ func (s *Store) SetProjectArchived(ctx context.Context, tenantID, projectID uuid
 // Sandboxes are untouched.
 func (s *Store) DeleteProject(ctx context.Context, tenantID, projectID uuid.UUID) error {
 	return s.projectWrite(ctx, tenantID, func(db projectDB) error {
+		oldLogo, err := s.lockedProjectLogo(ctx, db, tenantID, projectID)
+		if err != nil {
+			return err
+		}
 		tag, err := db.Exec(ctx, s.projectQuery(
 			`DELETE FROM projects WHERE tenant_id = ? AND project_id = ?`),
 			s.projectIDArg(tenantID), s.projectIDArg(projectID))
@@ -607,8 +622,30 @@ func (s *Store) DeleteProject(ctx context.Context, tenantID, projectID uuid.UUID
 		if tag.RowsAffected() == 0 {
 			return ErrProjectNotFound
 		}
-		return nil
+		return syncIdentityBlob(ctx, s.sqlite != nil, db, tenantID, projectLogoBlobID(oldLogo), uuid.Nil)
 	})
+}
+
+// lockedProjectLogo reads the current logo inside a project write transaction.
+// PG takes a row lock so two concurrent updates serialize their old/new blob
+// pair; SQLite's tenant write transaction is already exclusive.
+func (s *Store) lockedProjectLogo(ctx context.Context, db projectDB, tenantID, projectID uuid.UUID) (json.RawMessage, error) {
+	lock := ""
+	if s.sqlite == nil {
+		lock = " FOR UPDATE"
+	}
+	var raw []byte
+	err := db.QueryRow(ctx, s.projectQuery(
+		`SELECT logo FROM projects
+		  WHERE tenant_id = ? AND project_id = ?`+lock),
+		s.projectIDArg(tenantID), s.projectIDArg(projectID)).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, ErrNotFound) {
+		return nil, ErrProjectNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("store: read project logo: %w", err)
+	}
+	return json.RawMessage(raw), nil
 }
 
 func (s *Store) projectExists(ctx context.Context, db projectDB, tenantID, projectID uuid.UUID) error {

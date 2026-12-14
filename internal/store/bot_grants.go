@@ -247,7 +247,7 @@ func (s *Store) updateBotWithGrantReplacementPG(
 	if err != nil {
 		return BotRecord{}, GrantReplacement{}, err
 	}
-	updated, err := updateBotRecordPG(ctx, tx, record, expectedArchived)
+	updated, err := s.updateBotRecordPG(ctx, tx, record, expectedArchived)
 	if err != nil {
 		return BotRecord{}, GrantReplacement{}, err
 	}
@@ -334,7 +334,11 @@ func replaceAccountGrantsPG(ctx context.Context, tx storage.Tx, tenantID, accoun
 // updateBotRecordPG applies the Bot document write inside the replacement
 // transaction, with the same lifecycle CAS as UpdateBot plus a Profile CAS: a
 // concurrent bot.bind rebind must not be reverted by the repair write.
-func updateBotRecordPG(ctx context.Context, tx storage.Tx, record BotRecord, expectedArchived bool) (BotRecord, error) {
+func (s *Store) updateBotRecordPG(ctx context.Context, tx storage.Tx, record BotRecord, expectedArchived bool) (BotRecord, error) {
+	oldAvatar, err := botAvatarBlobInTx(ctx, s.sqlite != nil, tx, record.TenantID, record.ID)
+	if err != nil {
+		return BotRecord{}, identityWriteError("update bot", err)
+	}
 	updated, err := scanBotRow(tx.QueryRow(ctx,
 		`UPDATE bots
 		    SET name = $3, profile_id = $4, model_kind = $5,
@@ -350,6 +354,9 @@ func updateBotRecordPG(ctx context.Context, tx storage.Tx, record BotRecord, exp
 		string(record.Harness), botAvatarArg(record.Avatar), record.Archived, expectedArchived,
 		record.ProfileID))
 	if err == nil {
+		if err := syncIdentityBlob(ctx, s.sqlite != nil, tx, record.TenantID, oldAvatar, botAvatarBlobID(record.Avatar)); err != nil {
+			return BotRecord{}, identityWriteError("update bot", err)
+		}
 		return updated, nil
 	}
 	if !errors.Is(err, ErrNotFound) {
