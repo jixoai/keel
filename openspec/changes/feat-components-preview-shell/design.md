@@ -13,16 +13,19 @@ The external `/Users/admin/Development/GitHub/jixoai/openspecui` checkout is pin
 
 ## Existing seams and host choice
 
-The Owner-facing surface is the standalone `web/kit` preview app, not the authenticated `/kit` product route. The existing `/kit` route, product navigation, auth behavior, and 390/768/1280 contract remain intact and are regression-tested.
+The Owner-facing surface is the standalone `web/kit` ComponentsPreview app, not the authenticated `/kit` product route. The existing `/kit` route, product navigation, auth behavior, and 390/768/1280 contract remain intact. `scripts/kit-gate.sh` covers the standalone gallery; a separate packaged product-app `/?fixture=1` capture enters `/kit` through visible navigation and covers its route/auth behavior at 390/768/1280.
 
 Reuse:
 
 - `web/kit/kit-manifest.tsx` as the single inventory;
-- `web/kit/gen-registry.mjs` and generated `kit-registry.generated.tsx` as the source-to-registry path;
-- `web/kit/KitGallery.tsx` as the rendering host;
+- `web/kit/gen-registry.mjs` and generated registry outputs as the source-to-registry path;
+- `web/kit/KitGallery.tsx` as the **kit-only** rendering host used by the existing product `/kit` route;
+- a separate standalone `web/kit/ComponentsPreview.tsx` host used only by `web/kit/App.tsx`, which may resolve both kit and preview registries;
 - `web/src/ui/kit/index.ts` and `web/src/ui/kit/layout/index.ts` for production kit primitives;
 - `web/theme.json`, `web/src/ui/kit/tokens.ts`, and shared style helpers as token sources;
-- existing `scripts/kit-gate.sh`, import/size/icon/alignment checks, and packaged-build evidence/report patterns.
+- existing `scripts/kit-gate.sh` for the standalone `web/kit` app's legacy 390/768/1280 contract;
+- preview-specific import-graph, size, icon, alignment, marker, and z-index checks that scan `web/kit/preview/**` (excluding tests and generated evidence), with negative controls;
+- packaged-build evidence/report patterns.
 
 The registry manifest gains an explicit source kind:
 
@@ -30,7 +33,7 @@ The registry manifest gains an explicit source kind:
 type PreviewSource = 'kit' | 'preview'
 ```
 
-`kit` entries resolve from the generated `web/src/ui/kit` registry. `preview` entries resolve from a generated preview registry rooted at `web/kit/preview/`. Both use one manifest and one gallery path; no second hand-written inventory is allowed. A negative-control test proves that `web/src/**` and `web/App.tsx` cannot import `web/kit/preview/**`.
+`kit` entries resolve from the generated `web/src/ui/kit` registry. `preview` entries resolve from a generated preview registry rooted at `web/kit/preview/`. Both sources are declared in one manifest, but they do **not** share an implicit host import: `KitGallery` receives kit entries/registry only, while standalone `ComponentsPreview` receives kit plus preview entries/registries. The manifest may identify preview entry ids but MUST NOT import preview renderer modules; any kit-specific composition functions remain unchanged and MUST NOT reference `web/kit/preview/**`. The product `/kit` bundle therefore cannot transitively import `web/kit/preview/**`. A negative-control import-graph test and bundle scan prove this boundary.
 
 ## ComponentsPreview contract
 
@@ -43,9 +46,9 @@ Each entry declares:
 - scenario metadata for content pressure, theme, and container width;
 - source/preview notes and evidence coverage.
 
-The preview has an explicit entry selector and per-entry variant/state controls. The state control exposes the known state union (`default`, `loading`, `empty`, `error`, `permission-denied`, `disabled`, `expired`, `success`); unsupported states render a visible `data-ui-preview-support="unsupported"` explanation and never render the component as if the state were supported.
+The preview has an explicit entry selector and per-entry variant/state controls. The state control exposes the known state union (`default`, `loading`, `empty`, `error`, `permission-denied`, `disabled`, `expired`, `success`, `press`); unsupported states render a visible `ui-preview-support-unsupported` semantic class and explanation and never render the component as if the state were supported. Existing `KitEntry` fields (`name`, `aliases`, `group`, `base`, `compose`, `wide`, `states`, `note`) and name/alias coverage keys remain backward compatible. Entries with no meaningful visual variant declare `no-variants`; the registry does not invent variants.
 
-The preview uses a local theme mechanism (`prefers-color-scheme` emulation or a preview-local scheme setter), never production `applyAppearance` or `keel:appearance` storage. Evidence records the resolved scheme and computed surface/foreground tokens and asserts `keel:appearance` is unchanged.
+The preview uses the exact preview-local API `setColorScheme(scheme)` held in standalone ComponentsPreview state. It never calls production `applyAppearance` or writes `keel:appearance` storage. Evidence records the selected and resolved scheme, checks computed surface/card/foreground values against `theme.json`, and asserts `keel:appearance` is unchanged.
 
 The deterministic container demonstration is a preview-only responsive composite with two named container widths, 320px and 720px, inside one fixed viewport. Its concrete assertion is a one-column to two-column layout change identified by a stable marker and measured child rectangles while `window.innerWidth` remains unchanged. Components that are not container-sensitive are declared `container-insensitive` and are not used to claim container-query support.
 
@@ -58,7 +61,7 @@ openspec/changes/feat-components-preview-shell/evidence/preview/
   screenshots/
 ```
 
-`report.json` has `schemaVersion`, `build {gitSha, packageSha256, version, build, nshVersion}`, `route`, `viewport {innerWidth, innerHeight, dpr}`, `theme`, `container {width, height}`, `entry {id, category, source, variant, state, scenario}`, `markers`, `geometry`, `screenshots`, and computed `uncovered`. Required scenarios are enumerated in the capture script; missing files or failed assertions make `uncovered` non-empty and exit non-zero.
+`report.json` has `schemaVersion`, `build {keelGitSha, keelPackageSha256, kitVersion, kitBuild, kitPackageSha256, nshVersion}`, `route`, `viewport {innerWidth, innerHeight, dpr}`, `theme`, `container {width, height}`, `entry {id, category, source, variant, state, scenario}`, `markers`, `geometry`, `screenshots`, and computed `uncovered`. Package hashes are lowercase SHA-256 of deterministic sorted relative-path + file-bytes manifests for the packaged Keel app and standalone kit app separately. Required scenarios are enumerated in the capture script; missing files or failed assertions make `uncovered` non-empty and exit non-zero.
 
 ## Shell/MultiLayers contract
 
@@ -72,28 +75,29 @@ action   persistent action surface
 overlay  blocking overlay
 ```
 
-Each relevant element exposes typed values from a shared TypeScript union/constant map and renders these attributes:
+Each relevant element exposes typed values from a shared TypeScript union/constant map through NSH's supported `class`/`classList` transport. NSH does not expose arbitrary DOM `data-*` props to views, so the contract uses stable semantic class tokens rather than unsupported `data-*` props:
 
 ```text
-data-ui-shell
- data-ui-layer="system|primary|context|action|overlay"
- data-ui-layer-state="mounted|visible|hidden|collapsed|transformed"
- data-ui-state
- data-ui-subject
- data-ui-focus
- data-ui-scroll-owner="self|none"
- data-ui-action="primary|open-context|back|close"
- data-ui-blocking="true|false"
+ui-contract-shell
+ui-contract-layer-system | ui-contract-layer-primary | ui-contract-layer-context | ui-contract-layer-action | ui-contract-layer-overlay
+ui-contract-layer-state-mounted | -visible | -hidden | -collapsed | -transformed
+ui-contract-state-<state>
+ui-contract-subject
+ui-contract-focus
+ui-contract-scroll-owner-self | ui-contract-scroll-owner-none
+ui-contract-action-primary | -open-context | -back | -close
+ui-contract-blocking-true | ui-contract-blocking-false
+ui-preview-support-unsupported
 ```
 
-These are design-contract metadata, not test selectors and not arbitrary z-indexes. Layer order uses existing kit z-index tokens; preview code has a negative-control lint against raw numeric z-index values.
+The TypeScript marker map is the only source of these classes; values are applied through `classList` and are not handwritten string fragments at call sites. They are design-contract metadata, not test selectors and not arbitrary z-indexes. Browser evidence queries these semantic classes; TUI records equivalent semantic state from the preview model, while DOM-only geometry assertions are explicitly `N/A`. Layer order uses existing kit z-index tokens; preview code has a negative-control lint against raw numeric z-index values.
 
 The Shell must demonstrate:
 
 - desktop parallel surfaces and mobile focused-layer transformation;
 - a contextual layer opened by `open-context`, closed by `close`, and returned by an in-app `back` action (browser history is not part of this v0 contract);
 - focus entering the opened layer and returning to the exact invoking action after close/back;
-- exactly one `data-ui-scroll-owner="self"` for the active scrollable layer; document scroll remains zero while inner content scrolls;
+- exactly one active `ui-contract-scroll-owner-self` class for the active scrollable layer; document scroll remains zero while inner content scrolls;
 - a blocking overlay that traps intended keyboard interaction, blocks background activation, and exposes an accessible close/completion path;
 - primary work remaining mounted with preserved `scrollTop` (within 1px) after a contextual/overlay transition;
 - primary subject and primary action reachable at mobile widths, with safe-area padding represented by a token/marker rather than an unmeasured visual claim;

@@ -8,7 +8,7 @@ Define the standalone ComponentsPreview review app that extends the existing kit
 
 ### Requirement: The preview app MUST use one manifest and generated registries
 
-The standalone preview app MUST resolve entries from the existing manifest and generated registries. The manifest MUST identify whether an entry comes from the production kit registry or the preview-only registry, and the app MUST NOT maintain a second hand-written inventory for the same entries.
+The standalone preview app MUST resolve entries through the shared manifest and generated registries. It MUST NOT maintain a second hand-written inventory.
 
 #### Scenario: A registered kit entry is rendered
 - **WHEN** a reviewer opens ComponentsPreview
@@ -20,9 +20,25 @@ The standalone preview app MUST resolve entries from the existing manifest and g
 - **THEN** the preview gate exits non-zero with the missing or stale entry identified
 - **AND** the generated registry is regenerated rather than hand-edited
 
+### Requirement: Preview registry sources MUST remain isolated
+
+The product `/kit` host MUST resolve kit entries only. Preview-only entries MUST be reachable only through the standalone ComponentsPreview host, and preview renderers MUST NOT be imported by manifest composition functions.
+
+#### Scenario: Product `/kit` resolves its registry
+- **WHEN** the product `/kit` route is rendered or its bundle is inspected
+- **THEN** it resolves only the kit registry and contains no preview-only renderer module
+
+### Requirement: Preview entry schemas MUST preserve existing fields
+
+Each entry MUST preserve `name`, `aliases`, `group`, `base`, `compose`, `wide`, `states`, `note`, and the existing `press` state. Entries without meaningful variants MUST declare `no-variants`.
+
+#### Scenario: Existing press entry remains available
+- **WHEN** the gallery renders the Card press example
+- **THEN** the `press` state and its existing coverage key remain discoverable by the manifest and gate
+
 ### Requirement: The preview app MUST expose variant and state controls
 
-Each registered entry MUST declare variants and a known state union. The preview MUST expose selectors for the current entry, variant, and state; unsupported combinations MUST be explicit and MUST NOT be presented as successful component renders.
+The preview MUST expose selectors for the current entry, variant, and state. Unsupported combinations MUST be explicit and MUST NOT be presented as successful component renders.
 
 #### Scenario: A reviewer selects a supported state
 - **WHEN** the reviewer selects a declared supported variant and state
@@ -31,7 +47,7 @@ Each registered entry MUST declare variants and a known state union. The preview
 
 #### Scenario: A reviewer selects an unsupported state
 - **WHEN** the reviewer selects a known state that the entry declares unsupported
-- **THEN** the preview renders a visible `data-ui-preview-support="unsupported"` explanation
+- **THEN** the preview renders a visible `ui-preview-support-unsupported` semantic marker and explanation
 - **AND** it MUST NOT render a default or empty component while claiming the requested state is rendered
 
 ### Requirement: The preview app MUST demonstrate measured container-sensitive behavior
@@ -57,10 +73,15 @@ The preview app MUST support dark and light review scenarios without mutating pr
 
 The change MUST keep the existing developer `/kit` route and its 390/768/1280 default/disabled/error gallery contract, while the standalone ComponentsPreview may add its own 375/390/768/1024/1440 evidence matrix. ComponentsPreview MUST NOT be added to product navigation.
 
-#### Scenario: Existing kit gate runs
-- **WHEN** `scripts/kit-gate.sh` runs against the current build
-- **THEN** the existing `/kit` contract remains covered at 390, 768, and 1280
+#### Scenario: Existing standalone gallery gate runs
+- **WHEN** `scripts/kit-gate.sh` runs against the standalone `web/kit` build
+- **THEN** the existing gallery contract remains covered at 390, 768, and 1280
 - **AND** the additional ComponentsPreview scenarios are reported separately
+
+#### Scenario: Product `/kit` route remains isolated
+- **WHEN** a packaged product build is opened at `/?fixture=1` and the reviewer enters `/kit` through visible navigation
+- **THEN** the route preserves its existing auth and kit-only registry behavior at 390, 768, and 1280
+- **AND** the product bundle contains no module from `web/kit/preview/**`
 
 ### Requirement: Preview evidence MUST be bound to the current build
 
