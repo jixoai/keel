@@ -1483,30 +1483,45 @@ export function ApprovalCard(props: {
   submitting: () => boolean;
   /** A read-only embed: the options stay readable and are not answerable. */
   readOnly?: boolean;
-  onAnswer: (decisionId: string, optionId: string, text?: string) => void;
+  onAnswer: (decisionId: string, optionId: string, text?: string) => void | Promise<void>;
+  /** Pause/resume the server-owned countdown (never cancel the decision). */
+  onAdjustDeadline: (decisionId: string, mode: "pause" | "resume") => void;
+  /** A countdown write is in flight for this decision. */
+  adjusting?: () => boolean;
+  /** The inline refusal a 404/409/timeout produced for this decision. */
+  conflict?: () => string | undefined;
+  /** The deployment advertises the deadline route (`decisions.deadline`). */
+  canAdjust?: () => boolean;
   now: () => number;
 }) {
   const open = () => props.decision().status === "open";
   const answered = () => props.decision().status === "answered";
   const timedOut = () => props.decision().status === "timeout";
   const cancelled = () => props.decision().status === "cancelled";
+  const paused = () => open() && props.decision().paused === true;
   const expired = () => {
     const deadline = props.timeoutAt();
-    return open() && deadline !== undefined && props.now() >= deadline;
+    // A paused server countdown cannot expire: the durable deadline keeps
+    // running in wall-clock terms, but the server will not fire it until
+    // resume. The card must not lock itself on that stale comparison.
+    return open() && !paused() && deadline !== undefined && props.now() >= deadline;
   };
   const remaining = () => {
     const deadline = props.timeoutAt();
     if (deadline === undefined) return "";
-    const left = Math.max(0, Math.round((deadline - props.now()) / 1000));
+    // While paused the visible clock stops at `pausedAt`; it never advances
+    // against the wall clock. Without a pausedAt the server clock is unknown,
+    // so the deadline comparison is the honest fallback.
+    const now = paused() ? props.decision().pausedAt ?? props.now() : props.now();
+    const left = Math.max(0, Math.round((deadline - now) / 1000));
     return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   };
   const promptDraft = signal("");
+  /** True when THIS card paused the server countdown because the reader
+   * started typing. Only such a local pause is auto-resumed on a refused
+   * submit; an explicit user pause is left as the user chose it. */
+  const pausedByTyping = signal(false);
   const freeText = () => props.decision().allowFreeText === true;
-  const submitPrompt = () => {
-    const text = promptDraft().trim();
-    if (!text || locked()) return;
-    props.onAnswer(props.decision().decisionId, "", text);
-  };
   const answerLabel = () => {
     const answer = props.decision().answer;
     if (!answer) return "";
@@ -1544,6 +1559,37 @@ export function ApprovalCard(props: {
   };
   /** The rows are locked while the question is not answerable any more. */
   const locked = () => !open() || expired() || props.submitting() || props.readOnly === true;
+  const pauseForTyping = () => {
+    if (!open() || paused() || locked() || props.adjusting?.()) return;
+    pausedByTyping.set(true);
+    props.onAdjustDeadline(props.decision().decisionId, "pause");
+  };
+  const changeDraft = (value: string) => {
+    promptDraft.set(value);
+    if (value.length > 0) pauseForTyping();
+  };
+  const submitPrompt = async () => {
+    const text = promptDraft().trim();
+    if (!text || locked()) return;
+    const decisionId = props.decision().decisionId;
+    await props.onAnswer(decisionId, "", text);
+    // A refused answer leaves the row open. If this card's typing pause is
+    // still in force, resume it so the decision can time out instead of
+    // staying frozen forever because of a local UX pause.
+    if (open() && pausedByTyping()) {
+      pausedByTyping.set(false);
+      props.onAdjustDeadline(decisionId, "resume");
+    }
+  };
+  const toggleCountdown = () => {
+    if (!open() || locked() || props.adjusting?.()) return;
+    if (paused()) {
+      pausedByTyping.set(false);
+      props.onAdjustDeadline(props.decision().decisionId, "resume");
+    } else {
+      props.onAdjustDeadline(props.decision().decisionId, "pause");
+    }
+  };
   const keyboardReady = () =>
     open() && !expired() && !props.submitting() && props.readOnly !== true && props.active();
   if (platform.idiom === "terminal") {
@@ -1600,12 +1646,25 @@ export function ApprovalCard(props: {
         <View style={{ flex: 1 }} />
         <If when={open() && props.timeoutAt() !== undefined}>
           {/* The deadline is the ledger's own (`store.decisionTimeout`); the
-              waiting time is a token, not a progress bar. */}
+              waiting time is a token, not a progress bar. While paused the
+              remaining time is frozen at `pausedAt` and the badge says so. */}
           <Badge
             variant="warning"
-            icon="clock"
-            label={expired() ? "已超时" : `剩余 ${remaining()}`}
-            accessibilityLabel={expired() ? "剩余时间已超时" : `剩余 ${remaining()}`}
+            icon={paused() ? "pause" : "clock"}
+            label={
+              expired()
+                ? "已超时"
+                : paused()
+                  ? `已暂停 · 剩余 ${remaining()}`
+                  : `剩余 ${remaining()}`
+            }
+            accessibilityLabel={
+              expired()
+                ? "剩余时间已超时"
+                : paused()
+                  ? `倒计时已暂停，剩余 ${remaining()}`
+                  : `剩余 ${remaining()}`
+            }
           />
         </If>
       </View>
@@ -1621,6 +1680,37 @@ export function ApprovalCard(props: {
       >
         {props.decision().question}
       </Text>
+      <If when={open() && props.timeoutAt() !== undefined && props.canAdjust?.() !== false}>
+        {/* Owner request (#299): a stop-countdown control. It maps to the
+            server pause mode, which freezes the durable countdown without
+            cancelling the decision; the label says exactly that. */}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+          <Button
+            testID={paused() ? "approval-deadline-resume" : "approval-deadline-pause"}
+            accessibilityLabel={paused() ? "继续倒计时" : "暂停倒计时"}
+            variant="outline"
+            size="sm"
+            icon={paused() ? "play" : "pause"}
+            disabled={locked() || props.adjusting?.() === true}
+            onPress={toggleCountdown}
+          >
+            {paused() ? "继续倒计时" : "暂停倒计时"}
+          </Button>
+          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+            {paused()
+              ? "审批仍可作答；服务端计时已暂停。"
+              : "暂停只停止计时，不会取消审批。"}
+          </Text>
+        </View>
+      </If>
+      <If when={!!props.conflict?.()}>
+        <Text
+          testID="approval-conflict"
+          style={{ fontSize: typeScale.sm, color: color.warning }}
+        >
+          {props.conflict?.() ?? ""}
+        </Text>
+      </If>
       <If
         when={answered()}
         else={
@@ -1637,7 +1727,7 @@ export function ApprovalCard(props: {
                           testID="approval-prompt-input"
                           accessibilityLabel="审批自由文本回答"
                           value={promptDraft()}
-                          onChange={promptDraft.set}
+                          onChange={changeDraft}
                           onSubmit={submitPrompt}
                           placeholder="输入回答…"
                           disabled={locked()}
@@ -1647,7 +1737,7 @@ export function ApprovalCard(props: {
                           testID="approval-prompt-submit"
                           accessibilityLabel="提交审批回答"
                           disabled={locked() || promptDraft().trim() === ""}
-                          onPress={submitPrompt}
+                          onPress={() => void submitPrompt()}
                         >提交</Button>
                       </View>
                     </If>

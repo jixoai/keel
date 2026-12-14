@@ -106,6 +106,10 @@ test("pending: 切走后另一客户端允许审批 → 同 requestId 只执行�
 
     // The reader switches sessions; the pending set is not dropped.
     store.activeId.set("session-b");
+    // Change keel-decision-live-client: the decision stream is per ACTIVE
+    // session. Poll A is the documented exception — it watches a background
+    // session's decision because that is where this tab's command waits.
+    expect(store.decisionStreamStateForTest()).toBe("closed");
     status = "answered";
     await waitFor(() => calls.length >= 2, 5000);
     expect(calls[1]!.sessionId).toBe("session-a");

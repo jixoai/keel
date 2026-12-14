@@ -49,6 +49,62 @@ export interface QueueFacts {
   groupId?: string;
 }
 
+/** The body of `POST /v1/sessions/{id}/decisions/{decisionId}/deadline`.
+ * `seconds` is required for `extend`; `requestId` makes that write idempotent
+ * (pause/resume are naturally idempotent but carry one too, for audit). */
+export interface DecisionDeadlineAdjustment {
+  mode: "pause" | "resume" | "extend";
+  seconds?: number;
+  requestId?: string;
+}
+
+/** The decision stream's connection state. `unavailable` is the fallback
+ * trigger: the parked-window journal poll runs until the stream is `live`. */
+export type DecisionStreamState =
+  | "connecting"
+  | "live"
+  | "reconnecting"
+  | "unavailable"
+  | "closed";
+
+/** Why a stream stopped being usable (`closed` is the caller's own stop). */
+export type DecisionStreamOfflineReason =
+  | "permission"
+  | "unsupported"
+  | "saturated"
+  | "failed"
+  | "stopped";
+
+export interface DecisionStreamStateDetail {
+  /** The HTTP status behind `unavailable` (401/403/404/501/503), when known. */
+  status?: number;
+  reason?: DecisionStreamOfflineReason;
+}
+
+/** One `decisions.snapshot` frame: replacement state, never a cursor step.
+ * `epoch` names the server stream instance; an epoch change resets the client's
+ * applied rows and deadline map. */
+export interface DecisionStreamSnapshot {
+  epoch: string;
+  decisions: DecisionView[];
+}
+
+/** One named `decision.*` frame. `cursor` is the SSE `id` verbatim
+ * (`<epoch>:<seq>` on the product wire; a legacy numeric id is still passed
+ * through), `type` the suffix (`opened`, `answered`, ...). */
+export interface DecisionStreamFrame {
+  cursor: string | null;
+  epoch: string | null;
+  type: string;
+  decision: DecisionView;
+}
+
+export interface DecisionStreamHandlers {
+  onSnapshot(snapshot: DecisionStreamSnapshot): void;
+  onEvent(frame: DecisionStreamFrame): void;
+  onState(state: DecisionStreamState, detail?: DecisionStreamStateDetail): void;
+}
+
 /** A row of `GET /v1/sessions`. */
 export interface SessionBotSummary {
   id: string;

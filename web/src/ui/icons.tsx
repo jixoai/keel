@@ -48,6 +48,7 @@ export type IconName =
   | "keyboard"
   | "info"
   | "play"
+  | "pause"
   | "copy"
   | "shield"
   | "bot"
@@ -134,6 +135,8 @@ const paths: Record<Exclude<IconName, "stop" | "dots">, string[]> = {
   ],
   info: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M12 11v5", "M12 8h.01"],
   play: ["M6 3l14 9-14 9V3z"],
+  // lucide's `pause`: two bars, drawn as strokes like every other glyph.
+  pause: ["M9 5v14", "M15 5v14"],
   // lucide's `copy`: the sheet copied from (behind) and the copy (in front).
   copy: ["M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", "M8 8h14v14H8z"],
   // lucide's `shield` (the books shell's 身份 chapter).

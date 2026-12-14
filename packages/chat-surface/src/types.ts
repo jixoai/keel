@@ -125,6 +125,11 @@ export interface DecisionView {
   allowFreeText?: boolean;
   recommendation?: string;
   deadline?: number;
+  /** The server froze the countdown (the decision is still open). The visible
+   * remaining time is `deadline - pausedAt` and must not keep ticking. */
+  paused?: boolean;
+  /** When `paused`, the instant the countdown froze (epoch ms). */
+  pausedAt?: number;
   status: "open" | "answered" | "timeout" | "cancelled";
   /** Durable answer as recorded by the decision journal. */
   answer?: { optionId?: string; text?: string } | string;

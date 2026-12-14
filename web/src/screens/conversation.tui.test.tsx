@@ -141,6 +141,41 @@ test("TUI: 开放审批显示真实剩余时间并按秒走表", async () => {
   expect(second).not.toBe(first);
 });
 
+test("TUI: 暂停倒计时冻结可见剩余时间，继续后重新按秒走表", async () => {
+  const app = await open("../../App.tsx", {
+    clock: {},
+    host: { params: { fixture: true } },
+  });
+  await app.waitFor("label:打开会话 发布审批", { timeout: 30_000 });
+  await app.press("label:打开会话 发布审批");
+  await app.waitFor("text:需要你的确认");
+  await app.waitFor("id:approval-deadline-pause", { timeout: 10_000 });
+  await app.waitFor("text:/剩余 \\d+:\\d{2}/");
+  const before = app.texts().find((line) => /^剩余 \d+:\d{2}$/.test(line));
+  expect(before).toBeDefined();
+
+  // The explicit control maps to the server pause: the decision stays open and
+  // the durable deadline does not move; the visible countdown freezes.
+  await app.press("id:approval-deadline-pause");
+  await app.waitFor("id:approval-deadline-resume", { timeout: 10_000 });
+  await app.waitFor("text:/已暂停 · 剩余 \\d+:\\d{2}/");
+  const frozen = app.texts().find((line) => /^已暂停 · 剩余 \d+:\d{2}$/.test(line));
+  expect(frozen).toBeDefined();
+  await app.clock!.runFor(5_000);
+  expect(app.texts().find((line) => /^已暂停 · 剩余 \d+:\d{2}$/.test(line))).toBe(frozen);
+
+  // Continue: the server re-arms from the remaining time, and the clock ticks
+  // again (the badge returns to the running form).
+  await app.press("id:approval-deadline-resume");
+  await app.waitFor("id:approval-deadline-pause", { timeout: 10_000 });
+  await app.waitFor("text:/^剩余 \\d+:\\d{2}$/");
+  const resumed = app.texts().find((line) => /^剩余 \d+:\d{2}$/.test(line));
+  expect(resumed).toBeDefined();
+  await app.clock!.runFor(1_000);
+  await app.waitFor("text:/^剩余 \\d+:\\d{2}$/");
+  expect(app.texts().find((line) => /^剩余 \d+:\d{2}$/.test(line))).not.toBe(resumed);
+});
+
 test("TUI: 开放审批使用 20px 问题与 kit Button 动作行，作答回显权威状态", async () => {
   const app = await openApp();
   await app.waitFor("label:打开会话 发布审批", { timeout: 30_000 });

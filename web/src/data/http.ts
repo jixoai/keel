@@ -14,6 +14,10 @@ import type {
   CommandExecutionView,
   CommandTarget,
   ConnectionState,
+  DecisionDeadlineAdjustment,
+  DecisionStreamFrame,
+  DecisionStreamHandlers,
+  DecisionStreamSnapshot,
   DecisionView,
   Delivery,
   EventSource,
@@ -339,6 +343,55 @@ const asStatus = (value: unknown): DecisionView["status"] => {
     default:
       return "open";
   }
+};
+
+/** One decision row from the journal read, a stream frame or a countdown
+ * answer. All three carry the same wire document (`harnessext.Decision`); this
+ * is the one normalizer, so `timed_out → timeout` and the deadline/paused
+ * spellings cannot drift between them. */
+const decisionRowOf = (raw: unknown): DecisionView | null => {
+  const row = asRecord(raw);
+  const decisionId = String(row.decisionId ?? row.id ?? "");
+  if (!decisionId) return null;
+  // The product API writes `deadline` (RFC3339); a fixture or a compatible
+  // backend may write `timeoutAt`/`expiresAt` as epoch seconds or
+  // milliseconds. `deadline` stays authoritative when both are present.
+  const deadline = instantOf(row.deadline) ?? instantOf(row.timeoutAt) ?? instantOf(row.expiresAt);
+  const pausedAt = instantOf(row.pausedAt);
+  return {
+    decisionId,
+    seq: numberOr(row.seq, 0),
+    ...(typeof row.kind === "string" ? { kind: row.kind } : {}),
+    question: String(row.question ?? row.prompt ?? "需要你的确认"),
+    ...(typeof row.allowFreeText === "boolean" ? { allowFreeText: row.allowFreeText } : {}),
+    ...(deadline !== undefined ? { deadline } : {}),
+    ...(typeof row.paused === "boolean" ? { paused: row.paused } : {}),
+    ...(pausedAt !== undefined ? { pausedAt } : {}),
+    options: listOf(row.options).map((option): DecisionView["options"][number] => {
+      const entry = asRecord(option);
+      return {
+        optionId: String(entry.optionId ?? entry.id ?? ""),
+        label: String(entry.label ?? entry.optionId ?? entry.id ?? ""),
+        ...(typeof entry.description === "string" ? { description: entry.description } : {}),
+      };
+    }),
+    status: asStatus(row.status),
+    ...(typeof row.answer === "string"
+      ? { answer: row.answer }
+      : row.answer && typeof row.answer === "object"
+        ? {
+            answer: {
+              ...(typeof asRecord(row.answer).optionId === "string"
+                ? { optionId: String(asRecord(row.answer).optionId) }
+                : {}),
+              ...(typeof asRecord(row.answer).text === "string"
+                ? { text: String(asRecord(row.answer).text) }
+                : {}),
+            },
+          }
+        : {}),
+    ...(typeof row.recommendation === "string" ? { recommendation: row.recommendation } : {}),
+  };
 };
 
 /** One checkpoint policy document. The server always sends `tenant` and
@@ -1503,46 +1556,39 @@ export class KeelHttp implements SettingsApi, BoardApi {
     const response = await this.request(`/v1/sessions/${encodeURIComponent(sessionId)}/decisions`);
     const body = asRecord(await response.json());
     const rows = listOf(body.decisions);
-    return rows.map((raw): DecisionView => {
-      const row = asRecord(raw);
-      const status = asStatus(row.status);
-      // The product API writes `deadline` (RFC3339); a fixture or a compatible
-      // backend may write `timeoutAt`/`expiresAt` as epoch seconds or
-      // milliseconds. `deadline` stays authoritative when both are present.
-      const deadline = instantOf(row.deadline) ?? instantOf(row.timeoutAt) ?? instantOf(row.expiresAt);
-      return {
-        decisionId: String(row.decisionId ?? row.id ?? ""),
-        seq: numberOr(row.seq, 0),
-        ...(typeof row.kind === "string" ? { kind: row.kind } : {}),
-        question: String(row.question ?? row.prompt ?? "需要你的确认"),
-        ...(typeof row.allowFreeText === "boolean" ? { allowFreeText: row.allowFreeText } : {}),
-        ...(deadline !== undefined ? { deadline } : {}),
-        options: listOf(row.options).map((option): DecisionView["options"][number] => {
-          const entry = asRecord(option);
-          return {
-            optionId: String(entry.optionId ?? entry.id ?? ""),
-            label: String(entry.label ?? entry.optionId ?? entry.id ?? ""),
-            ...(typeof entry.description === "string" ? { description: entry.description } : {}),
-          };
-        }),
-        status,
-        ...(typeof row.answer === "string"
-          ? { answer: row.answer }
-          : row.answer && typeof row.answer === "object"
-            ? {
-                answer: {
-                  ...(typeof asRecord(row.answer).optionId === "string"
-                    ? { optionId: String(asRecord(row.answer).optionId) }
-                    : {}),
-                  ...(typeof asRecord(row.answer).text === "string"
-                    ? { text: String(asRecord(row.answer).text) }
-                    : {}),
-                },
-              }
-            : {}),
-        ...(typeof row.recommendation === "string" ? { recommendation: row.recommendation } : {}),
-      };
-    }).filter((row) => row.decisionId !== "");
+    return rows.flatMap((raw) => {
+      const row = decisionRowOf(raw);
+      return row ? [row] : [];
+    });
+  }
+
+  /** `POST /v1/sessions/{id}/decisions/{decisionId}/deadline` — the
+   * server-owned countdown control (change keel-decision-live-client). Pause
+   * keeps the durable deadline and freezes `pausedAt`; resume re-arms from the
+   * remaining time; extend adds seconds and is idempotent under `requestId`.
+   * The answer is the decision's render view (no journal). */
+  async adjustDecisionDeadline(
+    sessionId: string,
+    decisionId: string,
+    adjustment: DecisionDeadlineAdjustment,
+  ): Promise<DecisionView> {
+    const body: Record<string, unknown> = { mode: adjustment.mode };
+    if (adjustment.mode === "extend" && adjustment.seconds !== undefined) {
+      body.seconds = adjustment.seconds;
+    }
+    if (adjustment.requestId) body.requestId = adjustment.requestId;
+    const response = await this.request(
+      `/v1/sessions/${encodeURIComponent(sessionId)}/decisions/${encodeURIComponent(decisionId)}/deadline`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+    );
+    const answer = asRecord(await response.json());
+    const row = decisionRowOf(answer.decision);
+    if (!row) throw new KeelApiError(500, "倒计时调整没有返回 decision");
+    return row;
   }
 
   async createSession(botId?: string): Promise<string> {
@@ -1785,6 +1831,210 @@ export class KeelHttp implements SettingsApi, BoardApi {
 
   commands(sessionId: string): HttpCommands {
     return new HttpCommands(this, sessionId);
+  }
+
+  /** `GET /v1/sessions/{id}/decisions/stream` — the product-layer decision
+   * push (change keel-decision-live-client). A fresh connection starts with a
+   * `decisions.snapshot` replacement frame; later named `decision.*` frames
+   * carry an `epoch:seq` id cursor. This is a fetch stream (not `EventSource`)
+   * because the session bearer must ride the injected transport, exactly like
+   * the kernel and storage streams.
+   *
+   * Failure policy: 401/403 stops (permission); 404/405/501 stops
+   * (unsupported route on an older deployment); 503 (the 8-subscriber budget or
+   * a closed broker) reports `unavailable` and retries with `Retry-After`; any
+   * other failure or a normal close retries with the same bounded backoff. The
+   * store keeps its journal poll while this stream is not `live`, so none of
+   * these paths can drop an approval. */
+  decisionStream(sessionId: string, handlers: DecisionStreamHandlers): () => void {
+    let stopped = false;
+    let attempt = 0;
+    /** The last SSE `id:` verbatim. A snapshot clears it: state is never a
+     * cursor step, so the next reconnect asks for fresh replacement state. */
+    let cursor: string | null = null;
+    let controller: AbortController | null = null;
+    let retryTimer: number | undefined;
+
+    const halt = (reason: "permission" | "unsupported", status: number) => {
+      stopped = true;
+      controller?.abort();
+      if (retryTimer !== undefined) clearTimeout(retryTimer);
+      handlers.onState("unavailable", { reason, status });
+    };
+
+    const schedule = (delayMs?: number) => {
+      if (stopped) return;
+      const delay = delayMs ?? Math.min(8000, 400 * Math.pow(1.7, attempt));
+      attempt += 1;
+      handlers.onState("reconnecting");
+      retryTimer = setTimeout(connect, delay) as unknown as number;
+    };
+
+    const connect = async () => {
+      if (stopped) return;
+      controller = new AbortController();
+      const headers: Record<string, string> = { Accept: "text/event-stream" };
+      if (cursor) headers["Last-Event-ID"] = cursor;
+      handlers.onState(attempt === 0 ? "connecting" : "reconnecting");
+      try {
+        const response = await this.transport()(
+          this.url(`/v1/sessions/${encodeURIComponent(sessionId)}/decisions/stream`),
+          { headers, signal: controller.signal },
+        );
+        if (!response.ok) {
+          if (response.status === 401 || response.status === 403) {
+            halt("permission", response.status);
+            return;
+          }
+          if (response.status === 404 || response.status === 405 || response.status === 501) {
+            halt("unsupported", response.status);
+            return;
+          }
+          if (response.status === 503) {
+            const seconds = parseRetryAfter(response.headers.get("Retry-After"));
+            handlers.onState("unavailable", { reason: "saturated", status: 503 });
+            schedule(Math.max(1000, (seconds ?? 5) * 1000));
+            return;
+          }
+          schedule();
+          return;
+        }
+        if (!response.body) {
+          schedule();
+          return;
+        }
+        let live = false;
+        const markLive = () => {
+          if (live) return;
+          live = true;
+          attempt = 0;
+          handlers.onState("live");
+        };
+        await this.pumpDecisionStream(response.body, (id, name, data) => {
+          if (stopped) return;
+          if (name === "decisions.snapshot") {
+            const snapshot = this.decisionSnapshotFrame(data);
+            if (!snapshot) return;
+            cursor = null;
+            markLive();
+            handlers.onSnapshot(snapshot);
+            return;
+          }
+          if (!name.startsWith("decision.")) return;
+          const frame = this.decisionEventFrame(id, name.slice("decision.".length), data);
+          if (!frame) return;
+          if (id) cursor = id;
+          markLive();
+          handlers.onEvent(frame);
+        });
+        if (stopped) return;
+        // A normal end (a drain, a proxy closing): resume from the last cursor;
+        // an unknown/evicted cursor is answered with a fresh snapshot.
+        schedule();
+      } catch {
+        if (stopped) return;
+        schedule();
+      }
+    };
+
+    void connect();
+    return () => {
+      if (stopped) return;
+      stopped = true;
+      controller?.abort();
+      if (retryTimer !== undefined) clearTimeout(retryTimer);
+      handlers.onState("closed", { reason: "stopped" });
+    };
+  }
+
+  /** Reads the decision stream's frames. Only named events are delivered; a
+   * comment (`: heartbeat`) and the `retry:` hint are skipped. */
+  private async pumpDecisionStream(
+    body: ReadableStream<Uint8Array>,
+    onFrame: (id: string, name: string, data: string) => void,
+  ): Promise<void> {
+    const reader = body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        buffer = buffer.replace(/\r\n/g, "\n");
+        let boundary = buffer.indexOf("\n\n");
+        while (boundary >= 0) {
+          const frame = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          this.decisionSseFrame(frame, onFrame);
+          boundary = buffer.indexOf("\n\n");
+        }
+      }
+      if (buffer.trim()) this.decisionSseFrame(buffer, onFrame);
+    } finally {
+      try {
+        reader.releaseLock();
+      } catch {
+        /* already released */
+      }
+    }
+  }
+
+  private decisionSseFrame(
+    text: string,
+    onFrame: (id: string, name: string, data: string) => void,
+  ) {
+    let id = "";
+    let name = "";
+    const data: string[] = [];
+    for (const line of text.split("\n")) {
+      if (!line || line.startsWith(":")) continue;
+      const colon = line.indexOf(":");
+      const field = colon >= 0 ? line.slice(0, colon) : line;
+      const value = colon >= 0 ? line.slice(colon + 1).replace(/^ /, "") : "";
+      if (field === "id") id = value;
+      else if (field === "event") name = value;
+      else if (field === "data") data.push(value);
+    }
+    if (!name || data.length === 0) return;
+    onFrame(id, name, data.join("\n"));
+  }
+
+  private decisionSnapshotFrame(raw: string): DecisionStreamSnapshot | null {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+    const body = asRecord(parsed);
+    return {
+      epoch: typeof body.epoch === "string" ? body.epoch : "",
+      decisions: listOf(body.decisions).flatMap((item) => {
+        const row = decisionRowOf(item);
+        return row ? [row] : [];
+      }),
+    };
+  }
+
+  private decisionEventFrame(id: string, type: string, raw: string): DecisionStreamFrame | null {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+    const body = asRecord(parsed);
+    // The embedded decision is the complete render view (and carries the
+    // per-decision journal seq). The top-level fields are the same facts for a
+    // compatible writer that omits it.
+    const embedded = body.decision && typeof body.decision === "object" ? body.decision : body;
+    const decision = decisionRowOf(embedded);
+    if (!decision) return null;
+    // A named-epoch cursor is `<epoch>:<seq>`; a legacy numeric id has no
+    // epoch. Both are passed through, but only the named form resumes a ring.
+    const epoch = id.includes(":") ? id.slice(0, id.lastIndexOf(":")) : null;
+    return { cursor: id || null, epoch, type, decision };
   }
 
   // ---- chat commands (change keel-plugin-commands) -----------------------

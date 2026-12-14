@@ -20,6 +20,8 @@ import type {
   CommandTarget,
   CommandView,
   ConnectionState,
+  DecisionDeadlineAdjustment,
+  DecisionView,
   Delivery,
   EventSource,
   FireResultView,
@@ -723,6 +725,10 @@ export class FixtureClient implements SettingsApi, BoardApi {
       features: {
         "sessions.list": true,
         decisions: true,
+        // The fixture delivers decisions as scripted kernel events, not through
+        // the server's separate decision SSE; the countdown control is served.
+        "decisions.stream": false,
+        "decisions.deadline": true,
         partials: true,
         // The development transport serves the board surface (its fixture has
         // channels, tasks and the create route), so it advertises the same
@@ -838,6 +844,124 @@ export class FixtureClient implements SettingsApi, BoardApi {
       stop: async () => this.stop(peer),
       answerDecision: async (decisionId, answer, text) => this.answer(peer, decisionId, answer, text),
       upload: async () => ({ fileId: `fixture-file-${++this.sequence}` }),
+    };
+  }
+
+  /** The demo's server-owned countdown control (issue #299). It mutates the
+   * seeded decision in place and appends the same `decision` event a live
+   * server pushes, so pause/resume exercise the product card rather than a
+   * fixture-only branch. */
+  async adjustDecisionDeadline(
+    sessionId: string,
+    decisionId: string,
+    adjustment: DecisionDeadlineAdjustment,
+  ): Promise<DecisionView> {
+    const peer = this.need(sessionId);
+    let index = -1;
+    for (let at = peer.events.length - 1; at >= 0; at -= 1) {
+      const event = peer.events[at]!;
+      if (event.kind !== "decision") continue;
+      const payload = asRecord(event.payload);
+      if (String(payload.decisionId ?? payload.id ?? "") === decisionId) {
+        index = at;
+        break;
+      }
+    }
+    if (index < 0) throw new KeelApiError(404, "decision not found");
+    const payload = asRecord(peer.events[index]!.payload);
+    if (String(payload.status ?? "open") !== "open") {
+      throw new KeelApiError(409, "decision is already terminal");
+    }
+    const now = Date.now();
+    const deadline = this.decisionDeadlineMs(payload);
+    const paused = payload.paused === true;
+    const pausedAt = this.decisionDeadlineMs({ deadline: payload.pausedAt });
+    let next: Record<string, unknown>;
+    if (adjustment.mode === "pause") {
+      if (paused) return this.decisionViewOf(payload, decisionId, peer);
+      next = { ...payload, paused: true, pausedAt: new Date(now).toISOString(), timestamp: now };
+    } else if (adjustment.mode === "resume") {
+      if (!paused) return this.decisionViewOf(payload, decisionId, peer);
+      const remaining = Math.max(0, deadline - (pausedAt || now));
+      const deadlineAt = now + remaining;
+      next = {
+        ...payload,
+        paused: false,
+        pausedAt: undefined,
+        deadline: deadlineAt,
+        timeoutAt: deadlineAt,
+        timestamp: now,
+      };
+    } else {
+      const seconds = adjustment.seconds ?? 0;
+      if (seconds <= 0) throw new KeelApiError(400, "seconds must be positive");
+      const from = paused ? pausedAt || now : now;
+      const remaining = Math.max(0, deadline - from) + seconds * 1000;
+      const deadlineAt = from + remaining;
+      next = { ...payload, deadline: deadlineAt, timeoutAt: deadlineAt, timestamp: now };
+    }
+    this.append(peer, "decision", next);
+    return this.decisionViewOf(next, decisionId, peer);
+  }
+
+  /** A decision payload's deadline in epoch ms (the fixture uses `timeoutAt`,
+   * while a stream-shaped payload uses `deadline`). */
+  private decisionDeadlineMs(payload: Record<string, unknown>): number {
+    const raw = payload.deadline ?? payload.timeoutAt ?? payload.expiresAt;
+    if (typeof raw === "number" && Number.isFinite(raw)) return raw < 1e12 ? raw * 1000 : raw;
+    if (typeof raw === "string") {
+      const at = Date.parse(raw);
+      if (Number.isFinite(at)) return at;
+    }
+    return 0;
+  }
+
+  /** The fixture's answer to a countdown write: the same render view the real
+   * route returns (no journal). `seq` counts this decision's events so the
+   * store's `status:seq` dedupe behaves as it does on the wire. */
+  private decisionViewOf(
+    payload: Record<string, unknown>,
+    decisionId: string,
+    peer: Peer,
+  ): DecisionView {
+    const deadline = this.decisionDeadlineMs(payload);
+    const pausedAt = this.decisionDeadlineMs({ deadline: payload.pausedAt });
+    const statusRaw = String(payload.status ?? "open");
+    const options = (Array.isArray(payload.options) ? payload.options : []).map((raw) => {
+      const option = asRecord(raw);
+      return {
+        optionId: String(option.optionId ?? option.id ?? ""),
+        label: String(option.label ?? option.optionId ?? option.id ?? ""),
+        ...(typeof option.description === "string" ? { description: option.description } : {}),
+      };
+    });
+    const seq = peer.events.filter((event) => {
+      if (event.kind !== "decision") return false;
+      const row = asRecord(event.payload);
+      return String(row.decisionId ?? row.id ?? "") === decisionId;
+    }).length;
+    return {
+      decisionId,
+      seq,
+      ...(typeof payload.kind === "string" ? { kind: payload.kind } : {}),
+      question: String(payload.question ?? payload.prompt ?? "需要你的确认"),
+      options,
+      ...(typeof payload.allowFreeText === "boolean" ? { allowFreeText: payload.allowFreeText } : {}),
+      ...(deadline > 0 ? { deadline } : {}),
+      ...(payload.paused === true ? { paused: true } : {}),
+      ...(pausedAt > 0 ? { pausedAt } : {}),
+      status:
+        statusRaw === "answered"
+          ? "answered"
+          : statusRaw === "timeout" || statusRaw === "timed_out"
+            ? "timeout"
+            : statusRaw === "cancelled"
+              ? "cancelled"
+              : "open",
+      ...(typeof payload.answer === "string" ||
+      (payload.answer !== null && typeof payload.answer === "object")
+        ? { answer: payload.answer as { optionId?: string; text?: string } | string }
+        : {}),
     };
   }
 
