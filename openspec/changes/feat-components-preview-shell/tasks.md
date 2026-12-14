@@ -11,13 +11,13 @@
 ## 1. ComponentsPreview 基础审查面（先于 Shell；单独 checkpoint）
 
 - [ ] 1.1a 建立 standalone ComponentsPreview 入口与 preview-local theme 控制；验证不改 `web/App.tsx`、生产导航或 `keel:appearance`。
-- [ ] 1.1b 扩展 manifest 类型（保留 `name/aliases/group/base/compose/wide/states/note` 与 `press` 覆盖），增加 `source: kit | preview`、category、variants（允许 `no-variants`）、scenarios、containerSensitivity；验证类型/manifest 单测覆盖支持与 unsupported 元数据。
+- [ ] 1.1b 扩展 manifest 类型（保留 `name/aliases/group/base/compose/wide/states/note` 与 `press` 覆盖），增加 `source: kit | preview`、category、variants（允许 `no-variants`）、scenarios、containerSensitivity，以及 `excludedExports: Record<string, string>`；验证类型/manifest 单测覆盖支持、unsupported 元数据和具名排除理由。
 - [ ] 1.1c 扩展 `gen-registry.mjs` 生成 kit-only registry 与 preview registry；验证每个 public renderable export 均作为 entry/alias/composite child 覆盖，非 renderable export 有显式理由，unclassified export 使 gate 非零。
 - [ ] 1.1d 实现独立 `KitGallery`（产品 `/kit` 只传 kit registry）与 standalone `ComponentsPreview` host（传 kit+preview registry）的 entry/variant/state selector；验证 unsupported 场景渲染 `ui-preview-support-unsupported` semantic class 与 explanation，且不渲染假组件。
 - [ ] 1.1e 建立 preview-only `web/kit/preview/` import boundary；验证 `web/src/**`、`web/App.tsx` 与 `KitGallery.tsx` 的 import graph 及产品 bundle 均不含 preview 模块，且 production storage keys 不被预览改写。
 - [ ] 1.2 实现固定 viewport 内 320px/720px 的 preview-only container-sensitive composite；验证 window.innerWidth 不变时一列→两列、child rect 和 container rect 均发生可测变化；container-insensitive 条目显式排除。
 - [ ] 1.3 保留 standalone `web/kit` gallery 既有 390/768/1280 default/disabled/error contract；验证 `scripts/kit-gate.sh` 使用 `/?mode=kit`（含 gallery screenshot）仍绿，新 ComponentsPreview 矩阵单独报告。
-- [ ] 1.3a 对产品应用 `/kit` 做独立 packaged-build 回归：分别启动 `/?fixture=1` 与无 fixture 的生产模式后直接打开 `/kit`；验证 dev fixture 在 390/768/1280 dark/light 解析到 kit，生产模式回退 workspace，产品 bundle 不含 preview modules。
+- [ ] 1.3a 对产品应用 `/kit` 做独立 packaged-build 回归：从 `/?fixture=1` 启动后直接打开 `/kit?fixture=1`，另以无 fixture 的生产模式打开 `/kit`；验证 dev fixture 在 390/768/1280 dark/light 解析到 kit，生产模式回退 workspace，产品 bundle 不含 preview modules。
 - [ ] 1.4 运行 ComponentsPreview 单测/TUI 结构测试并生成 browser evidence；验证 standalone app 在 375×667、390×844、768×1024、1440×900 dark/light 的 required scenarios 产出报告。
 - [ ] 1.5 运行 `scripts/kit-gate.sh`、preview-specific import-graph/size/icon/alignment/marker/z-index lint（扫描 `web/kit/preview/**`，排除 tests/generated evidence）、类型检查和相关 kit 测试；切片绿后 owner 通过显式路径立即提交并记录 commit。
 - [ ] 1.6 **ComponentsPreview checkpoint**：冻结提交，独立复核 A/B/C 受影响项并由 Owner 接受预览 surface；验证未通过前 2.x 不得开始，回滚 Shell 提交后 1.x 仍绿。

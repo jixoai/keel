@@ -22,7 +22,7 @@ The standalone preview app MUST resolve entries through the shared manifest and 
 
 ### Requirement: Every public kit component MUST be accounted for
 
-Every public renderable component MUST appear as a preview entry or declared composite child; every non-renderable public export MUST have a named exclusion rationale. The gallery gate MUST fail on unclassified exports.
+Every public renderable component MUST appear as a preview entry or declared composite child. Non-renderable exports MUST have a non-empty reason in the manifest's `excludedExports` map, and the gallery gate MUST fail on unclassified exports.
 
 #### Scenario: A public export is added
 - **WHEN** a new public renderable export appears in the kit registry
