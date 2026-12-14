@@ -626,11 +626,11 @@ class KeelStore {
 
   /** The last stream state the transport reported (connecting/live/
    * reconnecting/offline). `live` is what the page's badge reads; `offline`
-   * means the scheduler falls back to the poll. */
+   * means the scheduler falls back to periodic reads. */
   readonly storageStreamState = signal<StorageStreamState>("connecting");
   /** Why the stream stopped retrying (`stopped` leaves this null). A
    * `permission`/`unsupported`/`failed` verdict keeps the stream closed for
-   * the rest of the section's visit; the poll is the refresher. */
+   * the rest of the section's visit; periodic reads keep the view current. */
   readonly storageStreamOffline = signal<StorageStreamOfflineReason | null>(null);
   /** The open stream's stop function and the stream generation (a stop from a
    * previous mount must not clear the current one's signals). */
@@ -1866,7 +1866,7 @@ class KeelStore {
 
   /** Read the whole topology: mounts, engines and bindings in one pass. This is
    * the one function the section's entry load, its refresh (poll/focus) and a
-   * 409's re-read call, so swapping the poll for an SSE push later touches the
+   * 409's re-read call, so swapping the fallback schedule for an SSE push later touches the
    * caller, not the data layer.
    *
    * A 403 is the permission face and any other failure is the read's designed

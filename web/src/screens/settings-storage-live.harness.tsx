@@ -10,7 +10,7 @@
 //               reads 实时 and the fact re-reads the projections
 //   snapshot    only a snapshot frame: the page renders from it without a GET
 //   unsupported the route answers 503 storage_events_unavailable: the page
-//               falls back to polling and says 轮询
+//               falls back to reads and says 不支持实时
 //   denied      the route answers 403: same fallback, permission verdict
 import { cleanup, effect, host, mount, Scroll, View } from "nsh";
 import {

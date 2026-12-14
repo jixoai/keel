@@ -384,9 +384,9 @@ function BoardHeader(props: {
               variant="ghost"
               size="field"
               icon="refresh"
-              label={t("board.action.refresh")}
+              label={t("board.action.reread")}
               loading={props.refreshing}
-              accessibilityLabel={t("board.action.refreshA11y")}
+              accessibilityLabel={t("board.action.rereadA11y")}
               onPress={props.onRefresh}
               style={touchStyle()}
             />

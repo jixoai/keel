@@ -50,6 +50,13 @@ async function openTask(view: Awaited<ReturnType<typeof open>>, id: string) {
   await view.waitFor("id:board-task-page", { timeout: 20_000 });
 }
 
+test("TUI: 手动快照入口称为重新读取，队列不显示刷新按钮", async () => {
+  const view = await openBoard(1440);
+  await view.waitFor("id:board-header");
+  expect(view.texts()).not.toContain("重新读取");
+  expect(view.shows("id:board-refresh")).toBe(false);
+});
+
 test("TUI: 任务队列——状态 tabs、最早优先、行内状态/依赖/租约，筛选与分页保留", async () => {
   const view = await openBoard(1440);
   await view.waitFor("id:board-queue");

@@ -223,7 +223,7 @@ export function AttachmentRow(props: {
     if (thumbFailure()) return thumbFailure()?.code === "ERR_ACCESS_DENIED" ? "无权限查看缩略图" : "缩略图加载失败";
     switch (part().thumbStatus) {
       case "pending":
-        return thumbExhausted() ? "缩略图仍未生成（已停止刷新）" : "缩略图生成中";
+        return thumbExhausted() ? "缩略图暂不可用" : "缩略图生成中";
       case "failed":
         return "缩略图不可用";
       case "none":

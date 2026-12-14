@@ -77,10 +77,11 @@ test("TUI: 存储——1440 与 900 宽度下核心/引擎/挂载卡标题栏保
   await app.waitFor("id:settings-storage-mount-team-pg");
 
   // The desktop capture's width: every card's left rail is a real column, the
-  // mounts rail ends before its 刷新 control.
+  // mounts rail has no obsolete manual refresh control.
   expectHeaderRail(app, "settings-storage-core", "settings-storage-core-health");
   expectHeaderRail(app, "settings-storage-engines");
-  expectHeaderRail(app, "settings-storage-mounts", "settings-storage-refresh");
+  expectHeaderRail(app, "settings-storage-mounts");
+  expect(app.shows("id:settings-storage-refresh")).toBe(false);
 
   // A narrower window keeps the same rail: the design is not a desktop-only
   // width. The TUI target fixes its viewport at open, so this is a second app.
@@ -89,7 +90,8 @@ test("TUI: 存储——1440 与 900 宽度下核心/引擎/挂载卡标题栏保
   await narrow.waitFor("id:settings-storage-mount-team-pg");
   expectHeaderRail(narrow, "settings-storage-core", "settings-storage-core-health");
   expectHeaderRail(narrow, "settings-storage-engines");
-  expectHeaderRail(narrow, "settings-storage-mounts", "settings-storage-refresh");
+  expectHeaderRail(narrow, "settings-storage-mounts");
+  expect(narrow.shows("id:settings-storage-refresh")).toBe(false);
 });
 
 test("TUI: 存储——mount 行给出脱敏位置、使用方与健康；未检查的 mount 自动测试一次", async () => {

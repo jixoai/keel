@@ -241,8 +241,8 @@ export function TeamRunPage(props: { teamId: string; runId: string }) {
                 variant="ghost"
                 size="sm"
                 icon="refresh"
-                label="刷新"
-                accessibilityLabel="刷新运行"
+                label="重新读取"
+                accessibilityLabel="重新读取运行"
                 onPress={() => void botAccess.loadRun(props.teamId, props.runId)}
                 style={{ width: "100%" }}
               />
@@ -263,7 +263,7 @@ export function TeamRunPage(props: { teamId: string; runId: string }) {
                 <StopButton testID="run-stop" onPress={() => stopOpen.set(true)} />
               </If>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, lineHeight: Math.round(typeScale.sm * lineHeight.normal) }}>
-                {run()?.startedAt ? `读取于 ${formatWhen(run()!.startedAt)}` : "读取时快照；刷新可获取最新事件。"}
+                {run()?.startedAt ? `读取于 ${formatWhen(run()!.startedAt)}` : "读取时快照；重新读取可获取最新事件。"}
               </Text>
             </>
           }
@@ -363,8 +363,8 @@ function RunSummary(props: { runId: string; teamId: string }) {
           variant="ghost"
           size="sm"
           icon="refresh"
-          label="刷新"
-          accessibilityLabel="刷新运行"
+          label="重新读取"
+          accessibilityLabel="重新读取运行"
           onPress={() => void botAccess.loadRun(props.teamId, props.runId)}
           style={{ marginLeft: "auto", ...touchStyle() }}
         />
@@ -496,8 +496,8 @@ export function RunBody(props: { run: RunProjection; isRunning: boolean }) {
           testID="run-empty"
           icon="activity"
           title="这次运行还没有可读的事件"
-          description="会话账本、成员任务和子会话都还没有返回内容。刷新一次；如果一直为空，让管理员检查这次会话是否已经启动。"
-          primaryLabel="刷新"
+          description="会话账本、成员任务和子会话都还没有返回内容。重新读取一次；如果一直为空，让管理员检查这次会话是否已经启动。"
+          primaryLabel="重新读取"
           onPrimary={() => void botAccess.loadRun(run().teamId, run().runId)}
         />
       </If>

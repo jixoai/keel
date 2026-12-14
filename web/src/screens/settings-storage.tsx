@@ -418,19 +418,6 @@ function MountsCard() {
         description="mount 是部署配置里的一个命名实例；名字唯一、引擎唯一，位置只显示脱敏投影（永远不返回 DSN 或密码）。"
         headingTestID="settings-storage-mounts-heading"
         titleTestID="settings-storage-mounts-title"
-        action={
-          <Button
-            testID="settings-storage-refresh"
-            size="sm"
-            variant="outline"
-            icon="refresh"
-            label="刷新"
-            loading={store.storageLoading()}
-            disabled={store.storageLoading()}
-            onPress={() => void store.refreshStorage()}
-            style={touchStyle()}
-          />
-        }
       />
       <CardContent testID="settings-storage-mounts-content">
         <View style={{ gap: space.md }}>
@@ -446,7 +433,7 @@ function MountsCard() {
                 <EmptyMedia icon="database" tone="neutral" />
                 <EmptyTitle label="没有可显示的 mount" />
                 <EmptyDescription
-                  label="core mount 由 storage.core_mount 固定，正常部署至少有一个。若这里为空，说明服务端没有报告挂载投影；先刷新，仍为空时检查服务端配置。"
+                  label="core mount 由 storage.core_mount 固定，正常部署至少有一个。若这里为空，说明服务端没有报告挂载投影；先重新读取，仍为空时检查服务端配置。"
                 />
                 <EmptyContent>
                   <Button
@@ -908,7 +895,7 @@ function ReadOnlyNotice(props: { reason: "permission" | "capability" }) {
 // ---- the section ----------------------------------------------------------
 
 export function StorageSection() {
-  // The section re-reads while open (poll + foreground return). The entry load
+  // The section re-reads while open (fallback schedule + foreground return). The entry load
   // below is this page's own too, so mounting the section standalone (a
   // harness) loads once without the settings page; the page's load and this
   // one coalesce in `refreshStorage`.
@@ -954,13 +941,22 @@ export function StorageSection() {
           description="引擎 → 挂载 → 绑定：core 固定，board 与 superagent 可以改绑到其他已声明的 mount。这里的改绑只改变下次启动打开哪个命名空间，不搬运任何数据。"
           action={
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-              {/* The tail's own word: live means the page is being pushed to;
-                  the poll is the fallback and says so (a reader must not think
-                  a silently stale page is live). */}
+              {/* Describe the stream state and fallback honestly; never imply
+                  that periodic reads are live updates. */}
               <Badge
                 testID="settings-storage-stream"
                 variant={store.storageLive() ? "success" : "secondary"}
-                label={store.storageLive() ? "实时" : "轮询"}
+                label={
+                  store.storageLive()
+                    ? "实时"
+                    : store.storageStreamState() === "reconnecting"
+                      ? "重连中"
+                      : store.storageStreamOffline() === "unsupported"
+                        ? "不支持实时"
+                        : store.storageStreamOffline() === "failed" || store.storageStreamOffline() === "permission"
+                          ? "兜底读取"
+                          : "连接中"
+                }
                 icon={store.storageLive() ? "wifi" : "refresh"}
               />
               <Badge

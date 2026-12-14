@@ -165,7 +165,7 @@ export interface StorageEventSnapshotView {
  *   reconnecting  a transient failure; a bounded backoff retry is scheduled;
  *   offline       the stream will not be retried in this session (403/401, an
  *                 unwired deployment, or the retry budget spent) — the page
- *                 falls back to polling. */
+ *                 falls back to periodic reads. */
 export type StorageStreamState = "connecting" | "live" | "reconnecting" | "offline";
 
 export interface StorageStreamHandlers {

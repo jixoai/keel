@@ -6370,16 +6370,6 @@ function PluginsSection() {
         <CardHeader
           title="插件清单"
           description="插件在进程启动时装载并与依赖一起装配；这里看状态与控制触发，不做代码级配置。"
-          action={
-            <Button
-              variant="ghost"
-              size="sm"
-              icon="refresh"
-              label="刷新"
-              accessibilityLabel="刷新插件清单"
-              onPress={() => void store.loadPlugins()}
-            />
-          }
         />
         <CardContent>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
@@ -6427,7 +6417,7 @@ function PluginsSection() {
             <If when={plugins().length === 0}>
               <Empty accessibilityLabel="没有已装载的插件">
                 <EmptyTitle label="没有已装载的插件" />
-                <EmptyDescription label="插件随进程启动装载；装入后刷新本页。" />
+                <EmptyDescription label="插件随进程启动装载；装入后会自动出现。" />
               </Empty>
             </If>
           </If>
@@ -6826,8 +6816,8 @@ export function CapabilitiesSection() {
           <Button
             variant="outline"
             size="sm"
-            label="刷新"
-            accessibilityLabel="刷新能力状态"
+            label="重新读取"
+            accessibilityLabel="重新读取能力状态"
             onPress={() => void loadDeploymentCapabilities()}
           />
         }
