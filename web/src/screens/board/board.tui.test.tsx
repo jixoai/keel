@@ -45,6 +45,27 @@ async function openBoard(width = 1440) {
   return view;
 }
 
+/** The same route at an exact viewport height, with a seeded device store:
+ * the board's layout preference must be restored from `nsh/storage`. */
+async function openBoardAt(width: number, height: number, storage?: Record<string, string>) {
+  zh();
+  const view = await open("../../../App.tsx", {
+    width,
+    height,
+    // Explicit even when empty: every launch starts from a known device store,
+    // so one test's disclosure preference cannot leak into the next.
+    storage: storage ?? {},
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { fixture: true } },
+  });
+  await view.press(width <= 767 ? "id:books-tab-board" : "id:books-chapter-board");
+  await view.waitFor("id:board-page", { timeout: 20_000 });
+  return view;
+}
+
+const right = (box: { x: number; width: number }) => box.x + box.width;
+
 async function openTask(view: Awaited<ReturnType<typeof open>>, id: string) {
   await view.press(`id:board-row-${id}`);
   await view.waitFor("id:board-task-page", { timeout: 20_000 });
@@ -84,16 +105,115 @@ test("TUI: 任务队列——状态 tabs、最早优先、行内状态/依赖/�
 }, 120_000);
 
 test("TUI: board 次要频道栏默认收起并可通过键盘按钮展开", async () => {
-  const view = await openBoard(390);
+  const view = await openBoardAt(390, 844);
   await view.waitFor("id:board-queue");
   expect(view.shows("id:board-context-content")).toBe(false);
+  expect(view.shows("id:board-channel-select")).toBe(false);
   expect(view.shows("id:board-view-queue")).toBe(true);
+  expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
   expect(view.accessibility("id:board-context-toggle")?.label).toBe("展开频道与视图");
   await view.press("id:board-context-toggle");
   await view.waitFor("id:board-context-content");
   expect(view.shows("id:board-channel-select")).toBe(true);
+  expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(true);
   expect(view.accessibility("id:board-context-toggle")?.label).toBe("收起频道与视图");
+  await view.press("id:board-context-toggle");
+  await view.waitFor("id:board-context-content", { state: "gone" });
+  expect(view.shows("id:board-channel-select")).toBe(false);
+  expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
 }, 120_000);
+
+test("TUI: 1280/390 首屏——工作区占比达标，频道栏开合改变队列高度且无溢出", async () => {
+  // The work surface must own the first screen at both accepted sizes. Each
+  // width has its own floor (the phone header wraps more), and expanding the
+  // secondary channel panel must measurably take height away from the queue;
+  // a threshold that also passes with the panel moved out of the disclosure
+  // would not prove the layout.
+  for (const [width, height, queueShareFloor, expandedShareFloor, minDrop] of [
+    [1280, 900, 0.65, 0.58, 0.03],
+    [390, 844, 0.58, 0.5, 0.07],
+  ] as const) {
+    const view = await openBoardAt(width, height);
+    await view.waitFor("id:board-queue", { timeout: 20_000 });
+    const page = view.layout("id:board-page");
+    const queue = view.layout("id:board-queue");
+    expect(page).toBeDefined();
+    expect(queue).toBeDefined();
+    expect(page!.clipped).toBe(false);
+    expect(queue!.clipped).toBe(false);
+    // No horizontal overflow: the page and its work surface end inside the
+    // viewport (the terminal host wraps instead of clipping, so the right
+    // edge is the measurable fact).
+    expect(page!.x).toBeGreaterThanOrEqual(0);
+    expect(right(page!)).toBeLessThanOrEqual(width);
+    expect(queue!.x).toBeGreaterThanOrEqual(0);
+    expect(right(queue!)).toBeLessThanOrEqual(width);
+    const collapsedShare = queue!.height / page!.height;
+    expect(collapsedShare).toBeGreaterThanOrEqual(queueShareFloor);
+    // The secondary channel select is not in the tree until the disclosure is
+    // opened, and the disclosure reports its state to assistive technologies.
+    expect(view.shows("id:board-context-content")).toBe(false);
+    expect(view.shows("id:board-channel-select")).toBe(false);
+    expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
+
+    await view.press("id:board-context-toggle");
+    await view.waitFor("id:board-context-content", { timeout: 20_000 });
+    expect(view.shows("id:board-channel-select")).toBe(true);
+    expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(true);
+    const expandedPage = view.layout("id:board-page");
+    const expandedQueue = view.layout("id:board-queue");
+    expect(expandedPage).toBeDefined();
+    expect(expandedQueue).toBeDefined();
+    expect(expandedQueue!.clipped).toBe(false);
+    expect(right(expandedQueue!)).toBeLessThanOrEqual(width);
+    const expandedShare = expandedQueue!.height / expandedPage!.height;
+    expect(expandedShare).toBeLessThanOrEqual(collapsedShare - minDrop);
+    expect(expandedShare).toBeGreaterThanOrEqual(expandedShareFloor);
+
+    await view.press("id:board-context-toggle");
+    await view.waitFor("id:board-context-content", { state: "gone", timeout: 20_000 });
+    expect(view.shows("id:board-channel-select")).toBe(false);
+    expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
+    const restored = view.layout("id:board-queue");
+    expect(restored).toBeDefined();
+    expect(restored!.height / page!.height).toBeGreaterThanOrEqual(queueShareFloor);
+  }
+}, 180_000);
+
+test("TUI: 频道栏偏好——展开后写入设备存储，重新打开保持；坏值回退为收起", async () => {
+  const view = await openBoardAt(1280, 900);
+  await view.waitFor("id:board-queue", { timeout: 20_000 });
+  await view.press("id:board-context-toggle");
+  await view.waitFor("id:board-context-content", { timeout: 20_000 });
+  await view.waitUntil(() => view.storage()["keel.board.layout.v1"] === '{"context":true}', { timeout: 20_000 });
+  const stored = view.storage();
+
+  // A launch with the stored value opens expanded.
+  const reopened = await openBoardAt(1280, 900, stored);
+  await reopened.waitFor("id:board-queue", { timeout: 20_000 });
+  await reopened.waitFor("id:board-context-content", { timeout: 20_000 });
+  expect(reopened.accessibility("id:board-context-disclosure")?.expanded).toBe(true);
+  expect(reopened.shows("id:board-channel-select")).toBe(true);
+
+  // Collapsing persists the other way and the next launch starts collapsed.
+  await reopened.press("id:board-context-toggle");
+  await reopened.waitFor("id:board-context-content", { state: "gone", timeout: 20_000 });
+  await reopened.waitUntil(() => reopened.storage()["keel.board.layout.v1"] === '{"context":false}', { timeout: 20_000 });
+  const collapsed = await openBoardAt(1280, 900, reopened.storage());
+  await collapsed.waitFor("id:board-queue", { timeout: 20_000 });
+  expect(collapsed.shows("id:board-context-content")).toBe(false);
+  expect(collapsed.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
+
+  // Bad preferences never enter state: wrong type, non-boolean, JSON garbage
+  // and an array all fall back to the work-first default.
+  for (const bad of ['{"context":"yes"}', '{"context":1}', "not-json", "[]"]) {
+    const badView = await openBoardAt(1280, 900, { "keel.board.layout.v1": bad });
+    await badView.waitFor("id:board-queue", { timeout: 20_000 });
+    await badView.wait(100);
+    expect(badView.shows("id:board-context-content")).toBe(false);
+    expect(badView.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
+  }
+}, 180_000);
 
 test("TUI: 任务队列断线——无刷新按钮，显示断线与重连，重连恢复实时", async () => {
   const view = await harness(1440, "stream-disconnect");
@@ -407,6 +527,11 @@ test("TUI: 五态——loading/empty/error/disabled/404/迁移/只读权限", as
   // error is inside it rather than replacing the page.
   expect(error.shows("id:board-state-tablist")).toBe(true);
   expect(error.shows("id:board-filter-bar")).toBe(true);
+
+  const permission = await harness(1440, "permission");
+  await permission.waitFor("id:board-permission", { timeout: 20_000 });
+  expect(permission.texts().join("\n")).toContain("board.read");
+  expect(permission.shows("id:board-queue")).toBe(false);
 
   const disabled = await harness(1440, "disabled");
   await disabled.waitFor("id:board-disabled", { timeout: 20_000 });
