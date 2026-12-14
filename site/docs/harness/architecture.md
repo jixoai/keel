@@ -195,9 +195,9 @@ tool.result commit      kernel pairs it with the call; duplicates deduped by too
   bounded (`internal/agenttool/utf8trim.go`).
 
 **Approvals** are not a property of the tool executor; they are the decision
-primitive of the product layer (`internal/harnessext/decisions.go:328`). A run
+primitive of the product layer (`internal/harnessext/decisions.go:356`). A run
 that needs a human answer opens a decision, waits with a bounded timeout
-(default 5 minutes, `internal/harnessext/decisions.go:244`), and continues or
+(default 5 minutes, `internal/harnessext/decisions.go:268`), and continues or
 fails on the answer. Decisions are durable rows in the tasks bookkeeping table,
 **never a new event kind** — the kernel's vocabulary is unchanged
 (`internal/kernel/validate.go:46`, `internal/harnessext/doc.go`). See

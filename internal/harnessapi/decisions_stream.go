@@ -92,12 +92,31 @@ func (s *Server) streamDecisions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	cursor := parseDecisionStreamCursor(r.Header.Get("Last-Event-ID"))
-	sub, err := s.cfg.Decisions.SubscribeDecisionStream(r.Context(), tenantID, sessionID, cursor)
-	if err != nil {
-		writeErr(w, http.StatusInternalServerError, err)
+	subscribe := s.decisionStreamSubscribe
+	if subscribe == nil {
+		writeErr(w, http.StatusServiceUnavailable, errors.New("decisions are not wired"))
 		return
 	}
-	defer func() { sub.Close() }()
+	sub, err := subscribe(r.Context(), tenantID, sessionID, cursor)
+	if err != nil {
+		switch {
+		case errors.Is(err, harnessext.ErrDecisionStreamSaturated):
+			w.Header().Set("Retry-After", "5")
+			writeErr(w, http.StatusServiceUnavailable, err)
+		case errors.Is(err, harnessext.ErrDecisionBrokerClosed):
+			writeErr(w, http.StatusServiceUnavailable, err)
+		default:
+			writeErr(w, http.StatusInternalServerError, err)
+		}
+		return
+	}
+	defer func() {
+		// The resubscribe path must not assign nil to sub; this guard is
+		// belt-and-braces for a future early return.
+		if sub != nil {
+			sub.Close()
+		}
+	}()
 
 	rc := http.NewResponseController(w)
 	h := w.Header()
@@ -170,22 +189,25 @@ func (s *Server) streamDecisions(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		sub.Close()
-		sub, err = s.cfg.Decisions.SubscribeDecisionStream(r.Context(), tenantID, sessionID, nil)
+		next, err := subscribe(r.Context(), tenantID, sessionID, nil)
 		if err != nil {
 			// Headers are already sent; returning closes the connection and the
-			// client reconnects with its last id.
+			// client reconnects with its last id. Keep sub non-nil for the
+			// deferred Close.
 			return
 		}
+		sub = next
 	}
 }
 
 // writeDecisionSnapshot writes the replacement state. It has no id: line on
-// purpose: a snapshot is not an event and must never advance Last-Event-ID.
+// purpose: a snapshot is not an event and must never advance Last-Event-ID. It
+// also carries no seq: the snapshot is state, and only event frames have a
+// cursor.
 func (s *Server) writeDecisionSnapshot(w http.ResponseWriter, rc *http.ResponseController, sub *harnessext.DecisionStreamSubscription, decisions []harnessext.Decision) error {
 	raw, err := json.Marshal(map[string]any{
 		"decisions": decisions,
 		"epoch":     sub.Epoch(),
-		"seq":       sub.HeadSeq(),
 	})
 	if err != nil {
 		return err
@@ -194,18 +216,26 @@ func (s *Server) writeDecisionSnapshot(w http.ResponseWriter, rc *http.ResponseC
 }
 
 // writeDecisionEvent writes one named transition. The data repeats the fields a
-// renderer needs (decisionId/status/deadline/answer/paused) and carries the
-// complete decision for callers that want the same shape as the list endpoint.
+// renderer needs (decisionId/status/deadline/answer/paused plus the question's
+// prompt/options) and carries the complete decision (without its journal) for
+// callers that want the same shape as the list endpoint.
 func (s *Server) writeDecisionEvent(w http.ResponseWriter, rc *http.ResponseController, epoch string, event harnessext.DecisionStreamEvent) error {
 	data := map[string]any{
-		"type":       event.Type,
-		"seq":        event.Seq,
-		"at":         event.At,
-		"decisionId": event.Decision.DecisionID,
-		"status":     event.Decision.Status,
-		"paused":     event.Decision.Paused,
-		"deadline":   event.Decision.Deadline,
-		"decision":   event.Decision,
+		"type":          event.Type,
+		"seq":           event.Seq,
+		"at":            event.At,
+		"decisionId":    event.Decision.DecisionID,
+		"status":        event.Decision.Status,
+		"paused":        event.Decision.Paused,
+		"deadline":      event.Decision.Deadline,
+		"kind":          event.Decision.Kind,
+		"prompt":        event.Decision.Prompt,
+		"options":       event.Decision.Options,
+		"allowFreeText": event.Decision.AllowFreeText,
+		"decision":      event.Decision,
+	}
+	if event.Decision.RequestID != "" {
+		data["requestId"] = event.Decision.RequestID
 	}
 	if event.Decision.PausedAt != nil {
 		data["pausedAt"] = event.Decision.PausedAt

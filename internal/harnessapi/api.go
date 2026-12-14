@@ -488,6 +488,10 @@ type Server struct {
 	// identityEvents is the invalidation hub the identity handlers publish to and
 	// GET /v1/identity/events tails. It is always set by New.
 	identityEvents *IdentityEvents
+	// decisionStreamSubscribe is the decision SSE seam. It is set from
+	// Config.Decisions at construction; tests replace it to exercise the
+	// post-overflow resubscribe path without a real broker failure.
+	decisionStreamSubscribe func(ctx context.Context, tenantID, sessionID uuid.UUID, after *harnessext.DecisionStreamCursor) (*harnessext.DecisionStreamSubscription, error)
 }
 
 // New builds the API and its routes.
@@ -526,6 +530,11 @@ func New(cfg Config) *Server {
 		mcpAppLimits:    newMCPAppLimiter(cfg.MCPAppNow),
 		mcpAuditSamples: make(map[string]*mcpAuditSample),
 		identityEvents:  events,
+	}
+	if cfg.Decisions != nil {
+		s.decisionStreamSubscribe = func(ctx context.Context, tenantID, sessionID uuid.UUID, after *harnessext.DecisionStreamCursor) (*harnessext.DecisionStreamSubscription, error) {
+			return cfg.Decisions.SubscribeDecisionStream(ctx, tenantID, sessionID, after)
+		}
 	}
 	s.routes()
 	return s

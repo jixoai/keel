@@ -835,3 +835,91 @@ func TestCommandApprovalPromptsFromViewIgnoresInvalidView(t *testing.T) {
 		t.Fatalf("view commands = %+v", got)
 	}
 }
+
+// TestSessionDecisionPluginApprovalDeadlineUsesTheSameGate: pausing or
+// extending a plugin lifecycle approval's fail-closed timeout is as sensitive
+// as answering it. A machine key must be refused, and a human needs the
+// lifecycle key; otherwise a bot could keep its own approval alive forever.
+func TestSessionDecisionPluginApprovalDeadlineUsesTheSameGate(t *testing.T) {
+	manager := &fakePluginManager{}
+	for _, tc := range []struct {
+		name      string
+		principal auth.Principal
+	}{
+		{"bot", auth.Principal{Kind: auth.PrincipalBot, AccountID: pluginTestAccount, BotID: "bot-1", TenantID: pluginTestTenant}},
+		{"service", auth.Principal{Kind: auth.PrincipalService, AccountID: pluginTestAccount, TenantID: pluginTestTenant, KeyID: uuid.New()}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			harness := newPluginAPITestAs(t, manager, tc.principal)
+			sessionID := uuid.New()
+			decision, _, err := harness.broker.Open(context.Background(), harnessext.OpenDecisionRequest{
+				TenantID: pluginTestTenant, SessionID: sessionID, RequestID: "deadline." + tc.name,
+				Kind: "plugin.install",
+				Options: []harnessext.DecisionOption{
+					{ID: pluginApprovalAllow}, {ID: pluginApprovalDeny},
+				},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			code := harness.write(t, http.MethodPost,
+				"/v1/sessions/"+sessionID.String()+"/decisions/"+decision.DecisionID+"/deadline",
+				pluginTestTenant, map[string]any{"mode": "pause"}, nil)
+			if code != http.StatusForbidden {
+				t.Fatalf("%s deadline = %d, want 403", tc.name, code)
+			}
+			pending, found := harness.broker.Get(context.Background(), pluginTestTenant, sessionID,
+				uuid.MustParse(decision.DecisionID))
+			if !found || pending.Status != harnessext.DecisionOpen || pending.Paused {
+				t.Fatalf("%s deadline changed the decision: %+v", tc.name, pending)
+			}
+		})
+	}
+
+	// A human with the lifecycle key may control the countdown.
+	human := newPluginAPITest(t, manager)
+	sessionID := uuid.New()
+	decision, _, err := human.broker.Open(context.Background(), harnessext.OpenDecisionRequest{
+		TenantID: pluginTestTenant, SessionID: sessionID, RequestID: "deadline.human",
+		Kind: "plugin.install", Options: []harnessext.DecisionOption{{ID: pluginApprovalAllow}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := human.write(t, http.MethodPost,
+		"/v1/sessions/"+sessionID.String()+"/decisions/"+decision.DecisionID+"/deadline",
+		pluginTestTenant, map[string]any{"mode": "pause"}, nil); code != http.StatusOK {
+		t.Fatalf("human deadline = %d", code)
+	}
+	paused, found := human.broker.Get(context.Background(), pluginTestTenant, sessionID, uuid.MustParse(decision.DecisionID))
+	if !found || !paused.Paused {
+		t.Fatalf("human pause did not persist: %+v", paused)
+	}
+
+	// A human without the lifecycle key is refused.
+	denied := permitAllAccess()
+	denied.decisions = map[string]access.Decision{
+		access.KeyPluginLifecycleInstall: {
+			Allow: false, Key: access.KeyPluginLifecycleInstall,
+			Reason: access.ReasonMissingKey, Detail: "no lifecycle key",
+		},
+	}
+	noKey := newPluginAPITest(t, manager, func(cfg *Config) { cfg.Access = denied })
+	sessionID = uuid.New()
+	decision, _, err = noKey.broker.Open(context.Background(), harnessext.OpenDecisionRequest{
+		TenantID: pluginTestTenant, SessionID: sessionID, RequestID: "deadline.no-key",
+		Kind: "plugin.install", Options: []harnessext.DecisionOption{{ID: pluginApprovalAllow}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := noKey.write(t, http.MethodPost,
+		"/v1/sessions/"+sessionID.String()+"/decisions/"+decision.DecisionID+"/deadline",
+		pluginTestTenant, map[string]any{"mode": "pause"}, nil); code != http.StatusForbidden {
+		t.Fatalf("no-key deadline = %d, want 403", code)
+	}
+	pending, found := noKey.broker.Get(context.Background(), pluginTestTenant, sessionID, uuid.MustParse(decision.DecisionID))
+	if !found || pending.Status != harnessext.DecisionOpen || pending.Paused {
+		t.Fatalf("no-key deadline changed the decision: %+v", pending)
+	}
+}

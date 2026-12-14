@@ -75,3 +75,26 @@
 - [ ] 5.3 `pnpm exec openspec validate keel-decision-events --strict`; commit
       (`🤖jixoai/keel@quarry49⌨️`), push, open a PR (no merge), then post the
       final event names/payload/endpoint to issue #299 for the approval UI lane.
+
+## 6. Review hardening (A/B round on head 0a52bf4e)
+
+- [x] 6.1 Bound one decision's pause/resume/extend journal at 64 entries; a
+      4000-extend stress test asserts the journal, decision JSON and stream
+      frames stay small and further adjustments are refused (409) while the
+      decision remains answerable.
+- [x] 6.2 Stream frames and snapshots never carry the journal (`events[]`);
+      snapshots also drop the misleading `seq`. The deadline response is a
+      render view.
+- [x] 6.3 Reclaim a session's stream/ring with its last subscriber; a session
+      with no reader gets no ring. Cap one session at 8 subscribers (503 +
+      `Retry-After` beyond it).
+- [x] 6.4 `plugin.*` deadline control reuses the plugin-answer gate: machine
+      keys are refused and a human needs `plugin.lifecycle.*` (tests for bot,
+      service, allowed human, denied human).
+- [x] 6.5 `List` reads a fresh clock per row and expires when `ensureTimeout`
+      reports the deadline passed; a boundary test covers the two-read gap.
+- [x] 6.6 Fix the resync nil-Close panic with a temporary subscription and add
+      an HTTP-level overflow-resync failure test (no panic, connection closes).
+- [x] 6.7 Clear `paused`/`pausedAt` on answer/cancel; attribute adjustments to
+      `actor`/`actorKind`; bind the stream epoch to the session; update docs for
+      the snapshot/event shapes and the `timed_out → timeout` mapping.

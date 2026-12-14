@@ -33,17 +33,22 @@ Consequences:
 New `GET /v1/sessions/{id}/decisions/stream`:
 
 - fresh connect: one `decisions.snapshot` frame whose `data.decisions` is the
-  exact `GET /v1/sessions/{id}/decisions` list (full `Decision` rows), plus the
-  stream `epoch` and head `seq`. The snapshot has **no `id:` line**, so it never
-  moves the client's resume cursor;
+  `GET /v1/sessions/{id}/decisions` list without the journal (`events[]` is
+  omitted), plus the session-bound stream `epoch`. The snapshot has **no `id:`
+  line and no `seq`**: it is state, never a cursor;
 - then `decision.opened`, `decision.answered`, `decision.timed_out`,
   `decision.cancelled`, `decision.paused`, `decision.resumed`,
   `decision.extended` frames in the kernel SSE frame format
-  (`id: <epoch>:<seq>`, `event:`, `data:`);
-- reconnect with `Last-Event-ID: <epoch>:<seq>`: the same epoch replays the
-  process-local ring after the cursor and then continues live (no snapshot, no
-  duplicate); an unknown/foreign epoch or an evicted cursor falls back to a
+  (`id: <epoch>:<seq>`, `event:`, `data:`); a frame carries render fields plus
+  the decision without its journal;
+- reconnect with `Last-Event-ID: <epoch>:<seq>`: the epoch is bound to the
+  session, so a foreign session's cursor cannot replay; the same epoch replays
+  the process-local ring after the cursor and then continues live (no snapshot,
+  no duplicate); an unknown/foreign epoch or an evicted cursor falls back to a
   fresh snapshot (replacement state), so a process restart loses nothing;
+- a session with no live reader keeps no ring/stream: the last subscriber
+  releases them, and each session has a small subscriber budget (8) so a bug
+  cannot hold unbounded streams;
 - timeout and cancel are emitted by the broker where they actually happen:
   `expireIfDue` (timer and lazy read) and `CancelSession`; they no longer depend
   on a client read.
@@ -65,9 +70,17 @@ New `POST /v1/sessions/{id}/decisions/{decisionId}/deadline`:
 - pause/resume are naturally idempotent; `extend` accepts a `requestId`
   idempotency key so a retried request cannot add time twice;
 - the row stays `status=open` with `paused:true` (not a new terminal status),
-  and every transition appends a journal entry (`paused`/`resumed`/`extended`),
-  so a restart reconstructs the frozen/armed state from the same `tasks` row;
-- the transition is pushed on the decision stream.
+  and every transition appends a journal entry (`paused`/`resumed`/`extended`,
+  with actor attribution), so a restart reconstructs the frozen/armed state from
+  the same `tasks` row;
+- one decision's adjustment journal is capped (64 entries); further adjustments
+  answer 409 and the decision stays answerable, so the row/read payload stays
+  bounded. Terminal transitions clear `paused`/`pausedAt`;
+- the transition is pushed on the decision stream;
+- permissions mirror answering: session write for the normal path, and a
+  `plugin.*` lifecycle decision reuses the plugin-answer gate (a machine key is
+  refused; a human needs the action's `plugin.lifecycle.*` key), so a bot
+  cannot keep its own fail-closed timeout open.
 
 Permissions: stream = session read; deadline change = session write, the same
 gate as answering (`internal/accessgate/matrix.go`), plus the freeze/archive

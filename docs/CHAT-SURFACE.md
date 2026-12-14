@@ -77,8 +77,9 @@ import { ChatSurfaceEngine, toAgUi } from "@keel/chat-surface";
 > 时间字段缺失时 `InputView.createdAt` 回退到事件 `seq`（确定性优先；服务端应带
 > `timestamp`，工具耗时则用 `timestamp + durationMs` 反推）。
 > 审批在 `harnessext` 是产品层原语（独立 decision journal，不是内核事件 kind）。服务端通过
-> `GET /v1/sessions/{id}/decisions/stream` 推送同形状的 `decision` 事件（§3.1）；客户端不再
-> 需要轮询 `GET /v1/sessions/{id}/decisions`。核心只消费 `decision` 事件，不直接访问 decisions API。
+> `GET /v1/sessions/{id}/decisions/stream` 推送同形状的 `decision` 事件（§3.1）；本 change 暂不改
+> `web/`，两处 1s poll 仍在，客户端切换 lane 删除后即不再需要轮询 `GET /v1/sessions/{id}/decisions`。
+> 核心只消费 `decision` 事件，不直接访问 decisions API。
 
 ### 3.1 Decision 事件流与倒计时控制（change `keel-decision-events`）
 
@@ -86,30 +87,42 @@ import { ChatSurfaceEngine, toAgUi } from "@keel/chat-surface";
 `GET /v1/capabilities` 的 `decisions.stream` / `decisions.deadline` 表示该部署已接好这两个面。
 
 - `GET /v1/sessions/{id}/decisions/stream`（权限 `session.read`）
-  - 首次连接先收到一帧 `event: decisions.snapshot`，`data = {decisions:[...], epoch, seq}`；
-    `decisions[]` 与 `GET /v1/sessions/{id}/decisions` 同形。**snapshot 不带 `id:` 行**，
-    不得移动客户端游标。
+  - 首次连接先收到一帧 `event: decisions.snapshot`，`data = {decisions:[...], epoch}`；
+    `decisions[]` 与 `GET /v1/sessions/{id}/decisions` 同形（但不含 journal `events[]`）。
+    **snapshot 不带 `id:` 行，也不带 `seq`**：它是状态，不是游标，客户端不得用它推进
+    `Last-Event-ID`。
   - 之后的事件名：`decision.opened`、`decision.answered`、`decision.timed_out`、
     `decision.cancelled`、`decision.paused`、`decision.resumed`、`decision.extended`。
+    `decision.timed_out` 是 SSE 词表；chat 核心的状态词是 `timeout`，客户端映射时必须
+    `timed_out → timeout`（与既有 journal 投影一致）。
   - 帧格式与内核 SSE 相同：`id: <epoch>:<seq>`、`event:`、`data:`，heartbeat 为
-    `: heartbeat`。`data` 同时给出 `decisionId`、`status`、`paused`、`deadline`、
-    `answer?`、`pausedAt?`，以及完整 `decision` 对象（与列表接口同形）。
-  - `Last-Event-ID: <epoch>:<seq>`：同一 epoch 从进程内 ring 精确续传（不重发已收到的）；
-    epoch 不同或游标已被 ring 淘汰时回落到新的 `decisions.snapshot`（替换状态，不丢事件）。
+    `: heartbeat`。`data` 顶层给出 `decisionId`、`status`、`paused`、`deadline`、
+    `kind`、`prompt`、`options`、`allowFreeText`、`requestId?`、`answer?`、`pausedAt?`，
+    以及不含 journal 的完整 `decision` 对象。事件/快照都不携带 `events[]`；需要 journal 的
+    读者走 decisions 读接口。
+  - `Last-Event-ID: <epoch>:<seq>`：epoch 绑定会话（跨会话游标不会被 replay）；同 epoch
+    从进程内 ring 精确续传（不重发已收到的）；epoch 不同或游标已被 ring 淘汰时回落到新的
+    `decisions.snapshot`（替换状态，不丢事件）。ring/stream 随最后一个订阅者回收；每会话
+    最多 8 个订阅者，超出返回 503 + `Retry-After`。
   - 服务端在真实持久化路径上 emit：open/answer、`expireIfDue` 定时器与惰性读、`CancelSession`；
     客户端无需轮询即可看到其它客户端/后端触发的终态。
 - `POST /v1/sessions/{id}/decisions/{decisionId}/deadline`（权限 `session.write`，与作答同级；
-  frozen/archived 会话拒绝）
+  frozen/archived 会话拒绝；`plugin.*` 决策复用作答的 plugin lifecycle 门，机器 key 拒绝）
   - `{"mode":"pause"}`：冻结倒计时。`deadline` 保留，`pausedAt` 记录冻结时刻，
     剩余时间 = `deadline - pausedAt`；暂停期间不会 timeout。决策仍是 `status:"open"`。
   - `{"mode":"resume"}`：以 `now + (deadline - pausedAt)` 重新排定 deadline 并重启计时器。
   - `{"mode":"extend","seconds":N,"requestId?":"..."}`：把剩余倒计时增加 N 秒（上限 24h）。
     带 `requestId` 时重试幂等；pause/resume 天然幂等。终态决策返回 409。
-  - 每次状态变化追加 journal 条目（`paused`/`resumed`/`extended`）并推送到上面的流，
-    `duplicate:true` 表示幂等重试、未产生新事实。
+  - 每次状态变化追加 journal 条目（`paused`/`resumed`/`extended`，带 `actor`/`actorKind`）
+    并推送到上面的流；`duplicate:true` 表示幂等重试、未产生新事实。单个 decision 的
+    pause/resume/extend 条目硬上限 64，超出返回 409（决策仍可作答）；若已处于 paused，
+    最后一次 resume 允许写下超限 1 条以重新计时，避免决策被上限永久冻结。读接口的 journal
+    因此有界。作答/取消/超时后 `paused`/`pausedAt` 清空。
+  - 响应 `decision` 为 render view（不含 `events[]`）。
 - 客户端切换步骤（后续独立 lane，不在本 change）：订阅该流 → 把帧映射为
-  `applyDecision` 的 `decision` 事件 → 删除 `web/src/data/store.ts` 的两处 1s poll
-  （`COMMAND_DECISION_POLL_MS` / `DECISION_JOURNAL_POLL_MS`）。本 change 不改 `web/`。
+  `applyDecision` 的 `decision` 事件（`timed_out → timeout`）→ 删除 `web/src/data/store.ts`
+  的两处 1s poll（`COMMAND_DECISION_POLL_MS` / `DECISION_JOURNAL_POLL_MS`）。本 change 不改
+  `web/`，两处 poll 仍在。
 
 ## 4. Turn 投影
 

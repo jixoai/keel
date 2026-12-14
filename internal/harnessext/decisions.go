@@ -143,6 +143,10 @@ type DecisionEvent struct {
 	// RemainingMS records the remaining countdown when the entry was written
 	// (the audit trail of a pause/resume/extend).
 	RemainingMS int64 `json:"remainingMs,omitempty"`
+	// Actor/ActorKind attribute a countdown adjustment to the caller that made
+	// it. They are audit facts, never used to authorize.
+	Actor     string `json:"actor,omitempty"`
+	ActorKind string `json:"actorKind,omitempty"`
 }
 
 // Errors of the decision primitive. The HTTP layer maps them onto 404/409/400.
@@ -151,7 +155,23 @@ var (
 	ErrDecisionClosed   = errors.New("harnessext: decision is already terminal")
 	ErrDecisionConflict = errors.New("harnessext: decision was already answered differently")
 	ErrInvalidDecision  = errors.New("harnessext: invalid decision request")
+	// ErrDecisionAdjustmentLimit reports that a decision has used its bounded
+	// countdown-adjustment journal. The decision stays answerable; only further
+	// pause/resume/extend entries are refused.
+	ErrDecisionAdjustmentLimit = errors.New("harnessext: decision countdown adjustment limit reached")
+	// ErrDecisionStreamSaturated reports the per-session subscriber budget.
+	ErrDecisionStreamSaturated = errors.New("harnessext: decision stream subscriber limit reached")
+	// ErrDecisionBrokerClosed reports a stream request after the broker stopped.
+	ErrDecisionBrokerClosed = errors.New("harnessext: decision broker is closed")
 )
+
+// WireView returns the decision without its journal. Stream frames and
+// countdown responses carry render fields only; the journal stays on the
+// decisions read endpoints (which are bounded by the adjustment cap).
+func (d Decision) WireView() Decision {
+	d.Events = nil
+	return d
+}
 
 // OpenDecisionRequest asks for a new decision.
 type OpenDecisionRequest struct {
@@ -192,6 +212,10 @@ type AdjustDecisionDeadlineRequest struct {
 	// RequestID is the idempotency key of an extend (optional; pause/resume are
 	// naturally idempotent).
 	RequestID string
+	// Actor/ActorKind are the audit attribution of the caller changing the
+	// countdown; they are recorded, never used to authorize.
+	Actor     string
+	ActorKind string
 }
 
 // DecisionRow is the durable projection of one decision. Events is the answer
@@ -248,6 +272,10 @@ const (
 	// the waiter bookkeeping; the durable rows are unbounded but a session that
 	// opens thousands of decisions is a bug.
 	maxDecisionsPerSession = 512
+	// maxDecisionAdjustments bounds one decision's pause/resume/extend journal.
+	// The journal is part of every decision read and must stay small; a client
+	// can always re-open a question if it needs more control than this.
+	maxDecisionAdjustments = 64
 	// decisionStreamRing bounds the replay a reconnecting client can request.
 	// Beyond it the stream answers a fresh snapshot (replacement state), so a
 	// long disconnect cannot grow memory without bound.
@@ -256,6 +284,10 @@ const (
 	// transition is sparse; a client that falls this far behind is resumed from
 	// a snapshot instead of growing the queue forever.
 	decisionStreamSubscriberBuffer = 256
+	// maxDecisionStreamSubscribers bounds one session's live readers. The web
+	// client needs one; the budget leaves room for a native/embedded viewer
+	// without letting a bug hold unbounded streams.
+	maxDecisionStreamSubscribers = 8
 )
 
 // DecisionStreamEvent is one transition on a session's decision stream. Seq is
@@ -290,7 +322,6 @@ type decisionSessionStream struct {
 // a snapshot.
 type DecisionStreamSubscription struct {
 	epoch       string
-	headSeq     int64
 	ch          chan DecisionStreamEvent
 	replay      []DecisionStreamEvent
 	snapshot    []Decision
@@ -299,11 +330,8 @@ type DecisionStreamSubscription struct {
 	unsubscribe func()
 }
 
-// Epoch is the process epoch that issued the stream's sequence.
+// Epoch is the session-bound stream epoch that issued the sequence.
 func (s *DecisionStreamSubscription) Epoch() string { return s.epoch }
-
-// HeadSeq is the stream sequence at subscription time.
-func (s *DecisionStreamSubscription) HeadSeq() int64 { return s.headSeq }
 
 // HasSnapshot reports whether the subscription carries replacement state.
 func (s *DecisionStreamSubscription) HasSnapshot() bool { return s.hasSnapshot }
@@ -336,8 +364,8 @@ type DecisionBroker struct {
 
 	locks keyedMutex
 
-	// epoch identifies this broker's stream sequence. A reconnect carrying a
-	// different epoch is answered with a snapshot instead of a replay.
+	// epoch is the broker-wide prefix. Each session's stream epoch binds the
+	// session id, so a cursor from another session cannot replay this one.
 	epoch string
 
 	mu      sync.Mutex
@@ -345,8 +373,9 @@ type DecisionBroker struct {
 	timers  map[string]*time.Timer
 	closed  bool
 
-	streamMu sync.Mutex
-	streams  map[string]*decisionSessionStream
+	streamMu     sync.Mutex
+	streams      map[string]*decisionSessionStream
+	streamClosed bool
 }
 
 // NewDecisionBroker builds a broker. A nil store keeps the primitive available
@@ -386,6 +415,12 @@ func NewDecisionBroker(opts DecisionBrokerOptions) *DecisionBroker {
 // the key so a session id can never leak across tenants).
 func sessionStreamKey(tenantID, sessionID uuid.UUID) string {
 	return tenantID.String() + ":" + sessionID.String()
+}
+
+// streamEpoch binds the broker epoch to one session. A cursor from session A
+// therefore cannot be replayed against session B (it falls back to a snapshot).
+func (b *DecisionBroker) streamEpoch(sessionID uuid.UUID) string {
+	return b.epoch + "-" + sessionID.String()
 }
 
 // DecisionIDFor derives the idempotent decision id of an opener request. The
@@ -535,6 +570,8 @@ func (b *DecisionBroker) Answer(ctx context.Context, req AnswerDecisionRequest) 
 
 	row.Status = DecisionAnswered
 	row.Answer = &answer
+	row.Paused = false
+	row.PausedAt = nil
 	answeredAt := answer.At
 	row.AnsweredAt = &answeredAt
 	row.Events = append(row.Events, DecisionEvent{
@@ -595,8 +632,10 @@ func (b *DecisionBroker) List(ctx context.Context, tenantID, sessionID uuid.UUID
 	if err != nil {
 		return nil, err
 	}
-	now := b.now()
 	for i := range rows {
+		// A fresh clock per row: the deadline may pass between two reads, and
+		// ensureTimeout re-reads the clock.
+		now := b.now()
 		if rows[i].Status == DecisionOpen && !rows[i].Paused && !now.Before(rows[i].Deadline) {
 			rows[i] = b.expireRow(ctx, rows[i])
 			continue
@@ -605,7 +644,12 @@ func (b *DecisionBroker) List(ctx context.Context, tenantID, sessionID uuid.UUID
 			// A read (including a stream snapshot) re-arms the durable deadline:
 			// a broker restarted while the row was open has no timer yet, and a
 			// connected client must still observe the timeout without polling.
-			b.ensureTimeout(rows[i])
+			// ensureTimeout reports false when the deadline has passed since the
+			// loop's now; expireRow then applies the durable rule with a fresh
+			// clock instead of leaving the row open without a timer.
+			if !b.ensureTimeout(rows[i]) {
+				rows[i] = b.expireRow(ctx, rows[i])
+			}
 		}
 	}
 	out := make([]Decision, 0, len(rows))
@@ -645,6 +689,8 @@ func (b *DecisionBroker) CancelSession(ctx context.Context, tenantID, sessionID 
 			continue
 		}
 		row.Status = DecisionCancelled
+		row.Paused = false
+		row.PausedAt = nil
 		now := b.now()
 		row.Events = append(row.Events, DecisionEvent{
 			Seq:        nextDecisionSeq(row.Events),
@@ -721,6 +767,9 @@ func (b *DecisionBroker) AdjustDecisionDeadline(ctx context.Context, req AdjustD
 		if row.Paused {
 			return rowToDecision(row), true, nil
 		}
+		if decisionAdjustmentCount(row.Events) >= maxDecisionAdjustments {
+			return rowToDecision(row), false, ErrDecisionAdjustmentLimit
+		}
 		remaining := row.Deadline.Sub(now)
 		if remaining <= 0 {
 			row = b.expireIfDue(ctx, row, false)
@@ -737,6 +786,8 @@ func (b *DecisionBroker) AdjustDecisionDeadline(ctx context.Context, req AdjustD
 			Detail:      "countdown paused",
 			RequestID:   req.RequestID,
 			RemainingMS: remaining.Milliseconds(),
+			Actor:       strings.TrimSpace(req.Actor),
+			ActorKind:   strings.TrimSpace(req.ActorKind),
 		})
 		if err := b.store.Save(ctx, row); err != nil {
 			return Decision{}, false, err
@@ -750,6 +801,9 @@ func (b *DecisionBroker) AdjustDecisionDeadline(ctx context.Context, req AdjustD
 		if !row.Paused || row.PausedAt == nil {
 			return rowToDecision(row), true, nil
 		}
+		// Resume is deliberately exempt from the adjustment cap: refusing it at
+		// the cap would leave a paused decision frozen forever. It may write the
+		// one over-cap entry that re-arms the timeout; the row stays bounded.
 		remaining := row.Deadline.Sub(*row.PausedAt)
 		if remaining <= 0 {
 			// Defensive: a paused countdown can only have a non-positive
@@ -768,6 +822,8 @@ func (b *DecisionBroker) AdjustDecisionDeadline(ctx context.Context, req AdjustD
 			Detail:      "countdown resumed",
 			RequestID:   req.RequestID,
 			RemainingMS: remaining.Milliseconds(),
+			Actor:       strings.TrimSpace(req.Actor),
+			ActorKind:   strings.TrimSpace(req.ActorKind),
 		})
 		if err := b.store.Save(ctx, row); err != nil {
 			return Decision{}, false, err
@@ -778,6 +834,9 @@ func (b *DecisionBroker) AdjustDecisionDeadline(ctx context.Context, req AdjustD
 		return decision, false, nil
 
 	case DecisionDeadlineExtend:
+		if decisionAdjustmentCount(row.Events) >= maxDecisionAdjustments {
+			return rowToDecision(row), false, ErrDecisionAdjustmentLimit
+		}
 		var remaining time.Duration
 		if row.Paused && row.PausedAt != nil {
 			remaining = row.Deadline.Sub(*row.PausedAt)
@@ -804,6 +863,8 @@ func (b *DecisionBroker) AdjustDecisionDeadline(ctx context.Context, req AdjustD
 			Detail:      "countdown extended",
 			RequestID:   req.RequestID,
 			RemainingMS: remaining.Milliseconds(),
+			Actor:       strings.TrimSpace(req.Actor),
+			ActorKind:   strings.TrimSpace(req.ActorKind),
 		})
 		if err := b.store.Save(ctx, row); err != nil {
 			return Decision{}, false, err
@@ -818,7 +879,8 @@ func (b *DecisionBroker) AdjustDecisionDeadline(ctx context.Context, req AdjustD
 	return Decision{}, false, fmt.Errorf("%w: mode must be pause, resume or extend", ErrInvalidDecision)
 }
 
-// Close stops the timers. It is idempotent; rows are left as they are.
+// Close stops the timers and releases every stream reader. It is idempotent;
+// rows are left as they are.
 func (b *DecisionBroker) Close() {
 	b.mu.Lock()
 	if b.closed {
@@ -835,6 +897,18 @@ func (b *DecisionBroker) Close() {
 	for _, timer := range timers {
 		timer.Stop()
 	}
+	b.streamMu.Lock()
+	if !b.streamClosed {
+		b.streamClosed = true
+		for _, stream := range b.streams {
+			for ch := range stream.subs {
+				delete(stream.subs, ch)
+				close(ch)
+			}
+		}
+		b.streams = make(map[string]*decisionSessionStream)
+	}
+	b.streamMu.Unlock()
 }
 
 // normalize applies the durable timeout rule to a row read from the store: an
@@ -871,6 +945,8 @@ func (b *DecisionBroker) expireIfDue(ctx context.Context, row DecisionRow, takeL
 	}
 	now := b.now()
 	current.Status = DecisionTimedOut
+	current.Paused = false
+	current.PausedAt = nil
 	current.Events = append(current.Events, DecisionEvent{
 		Seq:        nextDecisionSeq(current.Events),
 		DecisionID: current.DecisionID.String(),
@@ -904,22 +980,25 @@ func (b *DecisionBroker) scheduleTimeout(key string, tenantID, sessionID, decisi
 // ensureTimeout arms a timer for an open, non-paused row only when none is
 // armed. Periodic reads (the one-second client polls, stream snapshots) must
 // not reset a live deadline; a broker restarted while the row was open has no
-// timer yet, and this is what re-arms it.
-func (b *DecisionBroker) ensureTimeout(row DecisionRow) {
+// timer yet, and this is what re-arms it. It reports false when the deadline
+// has already passed (the caller then applies the durable expiry rule with a
+// fresh clock).
+func (b *DecisionBroker) ensureTimeout(row DecisionRow) bool {
 	key := decisionKey(row.TenantID, row.SessionID, row.DecisionID)
 	after := row.Deadline.Sub(b.now())
 	if after <= 0 {
-		return
+		return false
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.closed {
-		return
+		return true
 	}
 	if _, ok := b.timers[key]; ok {
-		return
+		return true
 	}
 	b.timers[key] = b.newTimeoutTimer(key, row.TenantID, row.SessionID, row.DecisionID, after)
+	return true
 }
 
 // newTimeoutTimer builds the expiry callback. The caller holds b.mu, so a
@@ -1018,14 +1097,22 @@ func (b *DecisionBroker) SubscribeDecisionStream(ctx context.Context, tenantID, 
 	}
 	key := sessionStreamKey(tenantID, sessionID)
 	b.streamMu.Lock()
+	if b.streamClosed {
+		b.streamMu.Unlock()
+		return nil, ErrDecisionBrokerClosed
+	}
 	stream := b.streams[key]
 	if stream == nil {
-		stream = &decisionSessionStream{epoch: b.epoch, subs: make(map[chan DecisionStreamEvent]struct{})}
+		stream = &decisionSessionStream{epoch: b.streamEpoch(sessionID), subs: make(map[chan DecisionStreamEvent]struct{})}
 		b.streams[key] = stream
+	}
+	if len(stream.subs) >= maxDecisionStreamSubscribers {
+		b.streamMu.Unlock()
+		return nil, ErrDecisionStreamSaturated
 	}
 	snapshot := true
 	var replay []DecisionStreamEvent
-	if after != nil && after.Epoch == stream.epoch && after.Seq >= 0 && after.Seq <= stream.seq {
+	if after != nil && after.Seq > 0 && after.Epoch == stream.epoch && after.Seq <= stream.seq {
 		switch {
 		case after.Seq == stream.seq:
 			snapshot = false
@@ -1045,18 +1132,21 @@ func (b *DecisionBroker) SubscribeDecisionStream(ctx context.Context, tenantID, 
 	ch := make(chan DecisionStreamEvent, decisionStreamSubscriberBuffer)
 	stream.subs[ch] = struct{}{}
 	epoch := stream.epoch
-	headSeq := stream.seq
 	b.streamMu.Unlock()
 
 	sub := &DecisionStreamSubscription{
-		epoch:   epoch,
-		headSeq: headSeq,
-		ch:      ch,
-		replay:  replay,
+		epoch:  epoch,
+		ch:     ch,
+		replay: replay,
 		unsubscribe: func() {
 			b.streamMu.Lock()
 			if current := b.streams[key]; current != nil {
 				delete(current.subs, ch)
+				// The ring only exists for live readers: releasing the last
+				// subscriber releases the session's stream memory too.
+				if len(current.subs) == 0 {
+					delete(b.streams, key)
+				}
 			}
 			b.streamMu.Unlock()
 		},
@@ -1064,11 +1154,14 @@ func (b *DecisionBroker) SubscribeDecisionStream(ctx context.Context, tenantID, 
 	if snapshot {
 		// List also expires a due row and re-arms a surviving open deadline;
 		// its timeout transition is queued on ch and deduplicated against the
-		// snapshot by the HTTP writer.
+		// snapshot by the HTTP writer. The snapshot carries render fields only.
 		decisions, err := b.List(ctx, tenantID, sessionID)
 		if err != nil {
 			sub.Close()
 			return nil, err
+		}
+		for i := range decisions {
+			decisions[i] = decisions[i].WireView()
 		}
 		sub.snapshot = decisions
 		sub.hasSnapshot = true
@@ -1078,18 +1171,21 @@ func (b *DecisionBroker) SubscribeDecisionStream(ctx context.Context, tenantID, 
 
 // publishDecision appends one transition to the session stream and fans it out.
 // It runs after the transition is durable, so a reader never sees a state the
-// store does not hold.
+// store does not hold. A session with no live reader has no ring: a later
+// reader gets a snapshot instead, so an idle session costs no stream memory.
 func (b *DecisionBroker) publishDecision(tenantID, sessionID uuid.UUID, decision Decision, eventType string, at time.Time) {
 	key := sessionStreamKey(tenantID, sessionID)
 	b.streamMu.Lock()
 	defer b.streamMu.Unlock()
+	if b.streamClosed {
+		return
+	}
 	stream := b.streams[key]
 	if stream == nil {
-		stream = &decisionSessionStream{epoch: b.epoch, subs: make(map[chan DecisionStreamEvent]struct{})}
-		b.streams[key] = stream
+		return
 	}
 	stream.seq++
-	event := DecisionStreamEvent{Seq: stream.seq, Type: eventType, At: at, Decision: decision}
+	event := DecisionStreamEvent{Seq: stream.seq, Type: eventType, At: at, Decision: decision.WireView()}
 	stream.ring = append(stream.ring, event)
 	if len(stream.ring) > decisionStreamRing {
 		stream.ring = append(stream.ring[:0], stream.ring[len(stream.ring)-decisionStreamRing:]...)
@@ -1102,6 +1198,9 @@ func (b *DecisionBroker) publishDecision(tenantID, sessionID uuid.UUID, decision
 			// handler: close its channel under the lock, never grow the queue.
 			delete(stream.subs, ch)
 			close(ch)
+			if len(stream.subs) == 0 {
+				delete(b.streams, key)
+			}
 		}
 	}
 }
@@ -1111,6 +1210,18 @@ func nextDecisionSeq(events []DecisionEvent) int64 {
 		return 1
 	}
 	return events[len(events)-1].Seq + 1
+}
+
+// decisionAdjustmentCount counts the bounded pause/resume/extend entries.
+func decisionAdjustmentCount(events []DecisionEvent) int {
+	count := 0
+	for _, event := range events {
+		switch event.Type {
+		case DecisionEventPaused, DecisionEventResumed, DecisionEventExtended:
+			count++
+		}
+	}
+	return count
 }
 
 func sameAnswer(answer DecisionAnswer, req AnswerDecisionRequest) bool {

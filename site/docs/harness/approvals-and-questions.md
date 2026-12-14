@@ -22,12 +22,12 @@ open ──▶ (waiting) ──┬─▶ answered      (option and/or free text;
   (`internal/harnessext/decisions.go:28`).
 - An answer is an option id, a free-text string, or both — free text is only
   accepted when the decision declared `allowFreeText`
-  (`internal/harnessext/decisions.go:532`, `:515`).
+  (`internal/harnessext/decisions.go:567`, `:550`).
 - Timeouts are bounded per decision: `timeoutMs` on open, default 5 minutes,
-  capped at 24 hours (`internal/harnessext/decisions.go:244`, `:245`).
+  capped at 24 hours (`internal/harnessext/decisions.go:268`, `:269`).
 - Per session there is a bound on in-process bookkeeping (512 decisions); the
   durable rows themselves are unbounded but a session opening thousands of
-  decisions is a bug (`internal/harnessext/decisions.go:250`).
+  decisions is a bug (`internal/harnessext/decisions.go:274`).
 
 ## 2. Identity and idempotency
 
@@ -35,11 +35,11 @@ Two keys, both durable, both at different levels:
 
 | Key | Scope | Meaning |
 | --- | --- | --- |
-| `requestId` (opener's key) | the question | opening twice with the same key returns the same decision (`DecisionIDFor`, `internal/harnessext/decisions.go:394`) |
+| `requestId` (opener's key) | the question | opening twice with the same key returns the same decision (`DecisionIDFor`, `internal/harnessext/decisions.go:429`) |
 | `decisionId` (deterministic UUID) | the answer | an answer is idempotent: the same answer replays as a no-op; a *different* answer is a conflict, never an overwrite |
 
 Answer semantics, exactly as implemented
-(`internal/harnessext/decisions.go:505`):
+(`internal/harnessext/decisions.go:540`):
 
 - already `answered` with the **same** answer → returns the row, `deduped=true`;
 - already `answered` **differently** → `ErrDecisionConflict` (HTTP 409);
@@ -72,7 +72,7 @@ the run continues (or settles) — the answer is a fact again
 ```
 
 Cancelling a session cancels its open decisions in one pass — `CancelSession`
-(`internal/harnessext/decisions.go:629`) — so a stopped run never leaves
+(`internal/harnessext/decisions.go:673`) — so a stopped run never leaves
 questions that nobody can answer.
 
 The broker is also the only place where the answer journal lives: rows carry
@@ -85,7 +85,7 @@ touching the ledger.
 Decisions are exposed to clients in two equivalent ways:
 
 1. **HTTP** — the `/v1/sessions/{id}/decisions` routes, mounted by the product
-   API next to every other `/v1` route (`internal/harnessapi/api.go:571`). The
+   API next to every other `/v1` route (`internal/harnessapi/api.go:603`). The
    wire type is the `Decision` document (id, kind, prompt, options,
    recommendation, status, answer, timestamps).
 2. **Projection** — the UI consumes `decision` events. A host either feeds them
@@ -101,7 +101,7 @@ opens a new run — the question never blocks a worker thread.
 
 If the deployment has no decision broker wired, the routes answer 503 and
 `GET /v1/capabilities` reports `"decisions": false`, so a client hides the
-section instead of guessing (`internal/harnessapi/api.go:802`).
+section instead of guessing (`internal/harnessapi/api.go:811`).
 
 ## 5. What a decision is not
 

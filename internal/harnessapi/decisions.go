@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/access"
+	"github.com/jixoai/keel/internal/auth"
 	"github.com/jixoai/keel/internal/harnessext"
 )
 
@@ -253,6 +254,20 @@ func (s *Server) adjustDecisionDeadline(w http.ResponseWriter, r *http.Request) 
 	if !s.authorizeSessionResource(w, r, tenantID, sessionID, access.KeySessionWrite) {
 		return
 	}
+	// A plugin decision is a lifecycle approval: pausing/extending its
+	// fail-closed timeout is as sensitive as answering it. A machine key must
+	// not hold the countdown open, and the caller needs the lifecycle key.
+	actor, actorKind := "", ""
+	if pending, found := s.cfg.Decisions.Get(r.Context(), tenantID, sessionID, decisionID); found {
+		var allowed bool
+		actor, actorKind, allowed = s.authorizePluginDecisionAnswer(w, r, tenantID, pending)
+		if !allowed {
+			return
+		}
+	}
+	if actor == "" {
+		actor, actorKind = decisionControlActor(r)
+	}
 	if !s.requireWritableSession(w, r, tenantID, sessionID) {
 		return
 	}
@@ -263,13 +278,16 @@ func (s *Server) adjustDecisionDeadline(w http.ResponseWriter, r *http.Request) 
 		Mode:       body.Mode,
 		Seconds:    body.Seconds,
 		RequestID:  body.RequestID,
+		Actor:      actor,
+		ActorKind:  actorKind,
 	})
 	if err != nil {
 		switch {
 		case errors.Is(err, harnessext.ErrDecisionNotFound):
 			writeErr(w, http.StatusNotFound, err)
 		case errors.Is(err, harnessext.ErrDecisionClosed),
-			errors.Is(err, harnessext.ErrDecisionConflict):
+			errors.Is(err, harnessext.ErrDecisionConflict),
+			errors.Is(err, harnessext.ErrDecisionAdjustmentLimit):
 			writeErr(w, http.StatusConflict, err)
 		case errors.Is(err, harnessext.ErrInvalidDecision):
 			writeErr(w, http.StatusBadRequest, err)
@@ -279,10 +297,23 @@ func (s *Server) adjustDecisionDeadline(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"decision":  decision,
+		"decision":  decision.WireView(),
 		"duplicate": duplicate,
 		"status":    decision.Status,
 	})
+}
+
+// decisionControlActor attributes a countdown change to the authenticated
+// caller. An explicit X-Keel-Actor wins (operator UI); otherwise the edge
+// principal's account id is the actor. It is audit attribution only.
+func decisionControlActor(r *http.Request) (string, string) {
+	if actor := strings.TrimSpace(r.Header.Get("X-Keel-Actor")); actor != "" {
+		return trimActor(actor), ""
+	}
+	if principal, ok := auth.PrincipalFromContext(r.Context()); ok && principal.AccountID != uuid.Nil {
+		return principal.AccountID.String(), principal.Kind
+	}
+	return "", ""
 }
 
 func decisionFrom(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {

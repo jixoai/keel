@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -179,10 +180,16 @@ func TestDecisionStreamHTTPSnapshotAndAllFrames(t *testing.T) {
 	snapshotBody := decodeFrameData[struct {
 		Decisions []harnessext.Decision `json:"decisions"`
 		Epoch     string                `json:"epoch"`
-		Seq       int64                 `json:"seq"`
 	}](t, snapshot)
 	if len(snapshotBody.Decisions) != 0 || snapshotBody.Epoch == "" {
 		t.Fatalf("empty snapshot = %+v", snapshotBody)
+	}
+	var snapshotRaw map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(snapshot.data), &snapshotRaw); err != nil {
+		t.Fatal(err)
+	}
+	if _, hasSeq := snapshotRaw["seq"]; hasSeq {
+		t.Fatal("a snapshot must not expose a seq cursor")
 	}
 	epoch := snapshotBody.Epoch
 
@@ -199,11 +206,14 @@ func TestDecisionStreamHTTPSnapshotAndAllFrames(t *testing.T) {
 		t.Fatalf("opened frame = %+v", opened)
 	}
 	openedBody := decodeFrameData[struct {
-		DecisionID string              `json:"decisionId"`
-		Status     string              `json:"status"`
-		Paused     bool                `json:"paused"`
-		Deadline   time.Time           `json:"deadline"`
-		Decision   harnessext.Decision `json:"decision"`
+		DecisionID string                      `json:"decisionId"`
+		Status     string                      `json:"status"`
+		Paused     bool                        `json:"paused"`
+		Deadline   time.Time                   `json:"deadline"`
+		Kind       string                      `json:"kind"`
+		Prompt     string                      `json:"prompt"`
+		Options    []harnessext.DecisionOption `json:"options"`
+		Decision   harnessext.Decision         `json:"decision"`
 	}](t, opened)
 	if openedBody.DecisionID != decision.DecisionID || openedBody.Status != "open" || openedBody.Paused {
 		t.Fatalf("opened body = %+v", openedBody)
@@ -211,18 +221,64 @@ func TestDecisionStreamHTTPSnapshotAndAllFrames(t *testing.T) {
 	if openedBody.Deadline.IsZero() || openedBody.Decision.Prompt != "Ship it?" || len(openedBody.Decision.Options) != 2 {
 		t.Fatalf("opened body lost render fields: %+v", openedBody)
 	}
+	// Render fields are top-level too, and the stream never carries the journal.
+	if openedBody.Prompt != "Ship it?" || len(openedBody.Options) != 2 || openedBody.Kind != "approval" {
+		t.Fatalf("opened body top-level fields = %+v", openedBody)
+	}
+	var openedRaw map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(opened.data), &openedRaw); err != nil {
+		t.Fatal(err)
+	}
+	var openedDecisionRaw map[string]json.RawMessage
+	if err := json.Unmarshal(openedRaw["decision"], &openedDecisionRaw); err != nil {
+		t.Fatal(err)
+	}
+	if _, hasEvents := openedDecisionRaw["events"]; hasEvents {
+		t.Fatal("stream decision must not carry the journal")
+	}
+
+	// A snapshot taken after the decision exists carries render fields only.
+	snapshotLater := startDecisionStream(t, server, tenant, session, "")
+	defer snapshotLater.close()
+	laterFrame := readDecisionSSEFrame(t, snapshotLater.reader)
+	if laterFrame.event != "decisions.snapshot" {
+		t.Fatalf("later snapshot = %+v", laterFrame)
+	}
+	var laterRaw struct {
+		Decisions []map[string]json.RawMessage `json:"decisions"`
+	}
+	if err := json.Unmarshal([]byte(laterFrame.data), &laterRaw); err != nil {
+		t.Fatal(err)
+	}
+	if len(laterRaw.Decisions) != 1 {
+		t.Fatalf("later snapshot decisions = %+v", laterRaw.Decisions)
+	}
+	if _, hasEvents := laterRaw.Decisions[0]["events"]; hasEvents {
+		t.Fatal("snapshot decision must not carry the journal")
+	}
 
 	deadlineURL := server.URL + "/v1/sessions/" + session.String() + "/decisions/" + decision.DecisionID + "/deadline"
 	// pause
 	var paused struct {
-		Decision  harnessext.Decision `json:"decision"`
-		Duplicate bool                `json:"duplicate"`
+		Decision  json.RawMessage `json:"decision"`
+		Duplicate bool            `json:"duplicate"`
 	}
 	if code := doJSON(t, server.Client(), http.MethodPost, deadlineURL, tenant, map[string]any{"mode": "pause"}, &paused); code != 200 {
 		t.Fatalf("pause: %d %+v", code, paused)
 	}
-	if !paused.Decision.Paused || paused.Decision.PausedAt == nil || paused.Duplicate {
-		t.Fatalf("pause body = %+v", paused)
+	var pausedDecision harnessext.Decision
+	if err := json.Unmarshal(paused.Decision, &pausedDecision); err != nil {
+		t.Fatal(err)
+	}
+	var pausedRaw map[string]json.RawMessage
+	if err := json.Unmarshal(paused.Decision, &pausedRaw); err != nil {
+		t.Fatal(err)
+	}
+	if _, hasEvents := pausedRaw["events"]; hasEvents {
+		t.Fatal("deadline response must not carry the journal")
+	}
+	if !pausedDecision.Paused || pausedDecision.PausedAt == nil || paused.Duplicate {
+		t.Fatalf("pause body = %+v", pausedDecision)
 	}
 	pausedFrame := readDecisionSSEFrame(t, stream.reader)
 	if pausedFrame.event != "decision.paused" || pausedFrame.id != fmt.Sprintf("%s:2", epoch) {
@@ -355,6 +411,13 @@ func TestDecisionStreamHTTPReconnectByCursor(t *testing.T) {
 	first := startDecisionStream(t, server, tenant, session, "")
 	if frame := readDecisionSSEFrame(t, first.reader); frame.event != "decisions.snapshot" {
 		t.Fatalf("snapshot = %+v", frame)
+	}
+	// A second reader keeps the session stream (and its replay ring) alive while
+	// the first one disconnects; the ring is reclaimed with the last subscriber.
+	keeper := startDecisionStream(t, server, tenant, session, "")
+	defer keeper.close()
+	if frame := readDecisionSSEFrame(t, keeper.reader); frame.event != "decisions.snapshot" {
+		t.Fatalf("keeper snapshot = %+v", frame)
 	}
 	decisionA, _, err := broker.Open(context.Background(), harnessext.OpenDecisionRequest{
 		TenantID: tenant, SessionID: session, RequestID: "a", Prompt: "A?",
@@ -513,5 +576,180 @@ func TestDecisionDeadlineHTTPValidationAndTerminal(t *testing.T) {
 	}
 	if code := doJSON(t, server.Client(), http.MethodPost, deadlineURL, tenant, map[string]any{"mode": "pause"}, nil); code != http.StatusConflict {
 		t.Fatalf("pause after answer: %d", code)
+	}
+}
+
+func TestDecisionStreamHTTPMalformedCursorSnapshots(t *testing.T) {
+	tenant, session := uuid.New(), uuid.New()
+	server, _ := newDecisionStreamAPI(t, tenant, session, &fakeAccess{})
+	for _, cursor := range []string{"garbage", "epoch", ":5", "epoch:"} {
+		stream := startDecisionStream(t, server, tenant, session, cursor)
+		frame := readDecisionSSEFrame(t, stream.reader)
+		if frame.event != "decisions.snapshot" {
+			t.Fatalf("cursor %q first frame = %+v", cursor, frame)
+		}
+		stream.close()
+	}
+}
+
+func TestDecisionStreamHTTPPausedAnswerClears(t *testing.T) {
+	tenant, session := uuid.New(), uuid.New()
+	server, broker := newDecisionStreamAPI(t, tenant, session, &fakeAccess{})
+	stream := startDecisionStream(t, server, tenant, session, "")
+	defer stream.close()
+	if frame := readDecisionSSEFrame(t, stream.reader); frame.event != "decisions.snapshot" {
+		t.Fatalf("snapshot = %+v", frame)
+	}
+	decision, _, err := broker.Open(context.Background(), harnessext.OpenDecisionRequest{
+		TenantID: tenant, SessionID: session, RequestID: "paused-answer", Prompt: "?",
+		Options: []harnessext.DecisionOption{{ID: "yes"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if frame := readDecisionSSEFrame(t, stream.reader); frame.event != "decision.opened" {
+		t.Fatalf("opened = %+v", frame)
+	}
+	deadlineURL := server.URL + "/v1/sessions/" + session.String() + "/decisions/" + decision.DecisionID + "/deadline"
+	if code := doJSON(t, server.Client(), http.MethodPost, deadlineURL, tenant, map[string]any{"mode": "pause"}, nil); code != 200 {
+		t.Fatalf("pause: %d", code)
+	}
+	if frame := readDecisionSSEFrame(t, stream.reader); frame.event != "decision.paused" {
+		t.Fatalf("paused = %+v", frame)
+	}
+	var answered struct {
+		Decision harnessext.Decision `json:"decision"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodPost,
+		server.URL+"/v1/sessions/"+session.String()+"/decisions/"+decision.DecisionID,
+		tenant, map[string]string{"optionId": "yes"}, &answered); code != 200 {
+		t.Fatalf("answer: %d", code)
+	}
+	if answered.Decision.Status != harnessext.DecisionAnswered || answered.Decision.Paused || answered.Decision.PausedAt != nil {
+		t.Fatalf("paused answer response = %+v", answered.Decision)
+	}
+	answerFrame := readDecisionSSEFrame(t, stream.reader)
+	if answerFrame.event != "decision.answered" {
+		t.Fatalf("answered frame = %+v", answerFrame)
+	}
+	var answerRaw map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(answerFrame.data), &answerRaw); err != nil {
+		t.Fatal(err)
+	}
+	if string(answerRaw["paused"]) != "false" {
+		t.Fatalf("answered frame paused = %s", answerRaw["paused"])
+	}
+	if _, hasPausedAt := answerRaw["pausedAt"]; hasPausedAt {
+		t.Fatal("answered frame still carries pausedAt")
+	}
+}
+
+// expiredDecisionSession creates n decisions at t0 and advances the clock past
+// their deadline, so a fresh snapshot's List expires all of them and publishes
+// more events than one subscriber queue can hold.
+func expiredDecisionSession(t *testing.T, broker *harnessext.DecisionBroker, tenant, session uuid.UUID, now *time.Time, count int) {
+	t.Helper()
+	for i := 0; i < count; i++ {
+		if _, _, err := broker.Open(context.Background(), harnessext.OpenDecisionRequest{
+			TenantID: tenant, SessionID: session, RequestID: fmt.Sprintf("expired-%d", i),
+			Prompt: "?", Timeout: time.Minute,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	*now = (*now).Add(2 * time.Minute)
+}
+
+func newClockDecisionStreamAPI(t *testing.T, now *time.Time, a *fakeAccess) (*httptest.Server, *harnessext.DecisionBroker) {
+	t.Helper()
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
+		Store: harnessext.NewMemoryDecisionStore(), Logger: testLogger(),
+		Now: func() time.Time { return *now },
+	})
+	t.Cleanup(broker.Close)
+	server := httptest.NewServer(New(Config{Decisions: broker, Access: a, Logger: testLogger()}))
+	t.Cleanup(server.Close)
+	return server, broker
+}
+
+func TestDecisionStreamHTTPResyncAfterOverflow(t *testing.T) {
+	tenant, session := uuid.New(), uuid.New()
+	now := time.Date(2026, 5, 6, 7, 8, 9, 0, time.UTC)
+	server, broker := newClockDecisionStreamAPI(t, &now, &fakeAccess{})
+	// 300 > the 256-event subscriber buffer: the snapshot List expires all of
+	// them, overflows the channel, and the handler resynchronizes.
+	expiredDecisionSession(t, broker, tenant, session, &now, 300)
+
+	stream := startDecisionStream(t, server, tenant, session, "")
+	defer stream.close()
+	first := readDecisionSSEFrame(t, stream.reader)
+	if first.event != "decisions.snapshot" {
+		t.Fatalf("first frame = %+v", first)
+	}
+	second := readDecisionSSEFrame(t, stream.reader)
+	if second.event != "decisions.snapshot" {
+		t.Fatalf("overflow resync frame = %+v (buffered events should be deduplicated)", second)
+	}
+	for i, frame := range []decisionSSEFrame{first, second} {
+		var body struct {
+			Decisions []harnessext.Decision `json:"decisions"`
+		}
+		if err := json.Unmarshal([]byte(frame.data), &body); err != nil {
+			t.Fatalf("snapshot %d: %v", i, err)
+		}
+		if len(body.Decisions) != 300 {
+			t.Fatalf("snapshot %d decisions = %d", i, len(body.Decisions))
+		}
+	}
+}
+
+func TestDecisionStreamHTTPResyncFailureDoesNotPanic(t *testing.T) {
+	tenant, session := uuid.New(), uuid.New()
+	now := time.Date(2026, 6, 7, 8, 9, 10, 0, time.UTC)
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
+		Store: harnessext.NewMemoryDecisionStore(), Logger: testLogger(),
+		Now: func() time.Time { return now },
+	})
+	t.Cleanup(broker.Close)
+	expiredDecisionSession(t, broker, tenant, session, &now, 300)
+
+	api := New(Config{Decisions: broker, Access: &fakeAccess{}, Logger: testLogger()})
+	realSubscribe := api.decisionStreamSubscribe
+	calls := 0
+	api.decisionStreamSubscribe = func(ctx context.Context, tenantID, sessionID uuid.UUID, after *harnessext.DecisionStreamCursor) (*harnessext.DecisionStreamSubscription, error) {
+		calls++
+		if calls >= 2 {
+			return nil, fmt.Errorf("synthetic resubscribe failure")
+		}
+		return realSubscribe(ctx, tenantID, sessionID, after)
+	}
+	var logBuf strings.Builder
+	srv := httptest.NewUnstartedServer(api)
+	srv.Config.ErrorLog = log.New(&logBuf, "", 0)
+	srv.Start()
+	defer srv.Close()
+
+	stream := startDecisionStream(t, srv, tenant, session, "")
+	defer stream.close()
+	if frame := readDecisionSSEFrame(t, stream.reader); frame.event != "decisions.snapshot" {
+		t.Fatalf("first frame = %+v", frame)
+	}
+	// The handler skips the deduplicated buffered events, the resubscribe fails,
+	// and it closes the connection. A nil Close would panic and be logged.
+	done := make(chan error, 1)
+	go func() {
+		_, err := io.Copy(io.Discard, stream.reader)
+		done <- err
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the stream did not close after the resubscribe failure")
+	}
+	if calls < 2 {
+		t.Fatalf("subscribe calls = %d, want a failed resubscribe", calls)
+	}
+	if strings.Contains(logBuf.String(), "panic") {
+		t.Fatalf("resync failure panicked: %s", logBuf.String())
 	}
 }

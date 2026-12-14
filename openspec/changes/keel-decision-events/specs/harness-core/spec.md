@@ -6,9 +6,10 @@
 
 The product API MUST expose `GET /v1/sessions/{id}/decisions/stream` as an SSE
 stream. A fresh connection MUST first receive one `decisions.snapshot` frame
-with the same rows as `GET /v1/sessions/{id}/decisions`; the snapshot MUST NOT
-carry an `id:` line. A missed frame MUST be recoverable from a snapshot or
-replay, never from a client poll alone.
+with the same rows as `GET /v1/sessions/{id}/decisions`, without the journal.
+The snapshot MUST NOT carry an `id:` line or a `seq` cursor. Stream frames MUST
+carry render fields only, never the journal. A missed frame MUST be recoverable
+from a snapshot or replay, never from a client poll alone.
 
 #### Scenario: approval opened while a run is parked
 
@@ -17,6 +18,7 @@ replay, never from a client poll alone.
 - **THEN** the client receives `decision.opened` with the decision id, status,
   prompt, options and deadline without reading the journal
 - **AND** answering it delivers `decision.answered` with the answer
+- **AND** neither frame carries `events[]`
 
 #### Scenario: timeout and cancel are server-emitted
 
@@ -52,18 +54,23 @@ kernel stream's cursor semantics.
 
 ### Requirement: Decision stream reconnects by cursor
 
-A client MUST be able to reconnect with `Last-Event-ID: <epoch>:<seq>`. For the
-same process epoch the server MUST replay transitions after the cursor and then
-continue live, without re-sending a transition at or before the cursor. An
-unknown epoch or an evicted cursor MUST receive a fresh snapshot, which is
-replacement state rather than a duplicate event. A subscriber whose buffer
-overflows MUST be resumed with a fresh snapshot.
+A client MUST be able to reconnect with `Last-Event-ID: <epoch>:<seq>`. The
+epoch MUST be bound to the session, so a cursor from another session cannot
+replay. For the same session epoch the server MUST replay transitions after the
+cursor and then continue live, without re-sending a transition at or before the
+cursor. An unknown epoch, a foreign session or an evicted cursor MUST receive a
+fresh snapshot, which is replacement state rather than a duplicate event.
 
 #### Scenario: reconnect resumes without loss or duplicate
 
-- **WHEN** a client reconnects with a cursor from the current epoch
+- **WHEN** a client reconnects with a cursor from the current session epoch
 - **THEN** it receives exactly the transitions after that cursor
 - **AND** no transition already delivered is sent again
+
+#### Scenario: foreign session cursor
+
+- **WHEN** a cursor issued for session A is sent to session B's stream
+- **THEN** session B answers a fresh snapshot instead of replaying
 
 #### Scenario: process restart falls back to a snapshot
 
@@ -71,21 +78,32 @@ overflows MUST be resumed with a fresh snapshot.
 - **THEN** the server sends a fresh snapshot reflecting the current durable
   state
 
+### Requirement: Decision stream resources are bounded
+
+A session with no live reader MUST NOT retain a ring or stream, and one
+session's subscriber count MUST be bounded. A subscriber whose buffer overflows
+MUST be resumed from a fresh snapshot.
+
 #### Scenario: slow subscriber
 
 - **WHEN** a subscriber cannot keep up and its buffer overflows
 - **THEN** the connection is resumed with a fresh snapshot
 - **AND** the snapshot reflects the current durable state
 
+#### Scenario: idle session releases its ring
+
+- **WHEN** the last subscriber of a session disconnects
+- **THEN** the session's ring and stream are released
+- **AND** a later connection starts from a snapshot
+
 ### Requirement: The decision countdown is server-authoritative
 
 An open decision's countdown MUST be pausable, resumable and extendable through
 `POST /v1/sessions/{id}/decisions/{decisionId}/deadline`. The state MUST be
-persisted in the decision row and its journal, MUST survive a process restart,
-and a paused decision MUST NOT time out. Terminal decisions MUST refuse the
-change. Pause and resume MUST be idempotent; extend MUST honor an optional
-`requestId` idempotency key. The stream MUST emit `decision.paused`,
-`decision.resumed` or `decision.extended`.
+persisted, survive a restart, and a paused decision MUST NOT time out. Terminal
+decisions MUST refuse the change and clear the paused marker. Pause and resume
+MUST be idempotent; extend MUST honor an optional `requestId`. The stream MUST
+emit the matching `decision.*` frame.
 
 #### Scenario: pause holds an expired countdown
 
@@ -114,14 +132,35 @@ change. Pause and resume MUST be idempotent; extend MUST honor an optional
   cancelled decision
 - **THEN** the request is refused and the terminal state is unchanged
 
+### Requirement: The countdown journal is bounded
+
+One decision MUST cap its pause/resume/extend journal at 64 entries. Beyond the
+cap a new adjustment MUST be refused while the decision stays answerable, so a
+decision read and its stream frames stay bounded. A resume that re-arms a paused
+decision MAY write the one over-cap entry so the cap can never trap it frozen.
+
+#### Scenario: 4000 extends cannot grow the row
+
+- **WHEN** a client extends the same decision 4000 times
+- **THEN** only 64 adjustment entries are persisted
+- **AND** further extends are refused, and the decision is still answerable
+
 ### Requirement: Countdown control is permission-gated
 
 The decision stream MUST require session read permission. The deadline change
 MUST require session write permission and the same freeze/archive write guard
-as answering.
+as answering. For a `plugin.*` lifecycle decision the deadline change MUST
+reuse the plugin-answer gate: a machine key is refused and a human needs the
+action's `plugin.lifecycle.*` key.
 
 #### Scenario: read-only clients can watch but not control
 
 - **WHEN** a caller holds only session read permission
 - **THEN** it can subscribe to the stream
 - **AND** its pause/resume/extend request is denied
+
+#### Scenario: machine key cannot hold a plugin approval open
+
+- **WHEN** a bot or service key calls pause/extend on a `plugin.*` decision
+- **THEN** the request is refused (403)
+- **AND** the fail-closed timeout continues to run
