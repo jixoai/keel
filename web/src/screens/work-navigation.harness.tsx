@@ -1,0 +1,160 @@
+// Work navigation harness (#293 review fixes): mounts the real screen and the
+// real store signals without a live service.
+//
+//   export-off / export-on  — the same row with/without the `session.export`
+//                             capability (P2-1: the menu hides, never disables).
+//   account-switch          — a deterministic A→logout→B switch plus a fake
+//                             WorkApi, so the test can prove the search text,
+//                             hits, sheet, source session and members do not
+//                             cross accounts (P2-2).
+//   source-gone             — the source session disappears while the New
+//                             Project sheet is open (submit must not carry its
+//                             id).
+// The diagnostic Text lines are the harness's only test surface beyond the
+// product UI: tests read the state the app owns, not a second copy in the test
+// process.
+import { host, mount, signal, Text, View } from "nsh";
+import {
+  resetCapabilitiesForTest,
+  setClientCapabilities,
+  setDeploymentCapabilities,
+} from "../data/capabilities";
+import { KeelHttp, type FetchLike } from "../data/http";
+import type { IdentityApi } from "../data/identity-api";
+import { setEffectivePermissions } from "../data/permissions";
+import { sessionQueryAccess } from "../data/session-query";
+import { store } from "../data/store";
+import { workNavigation } from "../data/work-navigation";
+import type { CreateProjectInput, PinSnapshot, ProjectDetail, WorkApi, WorkProject } from "../data/work-contract";
+import { WorkNavigation } from "./work-navigation";
+
+const scenario = () => String(host.params.scenario ?? "export-off");
+const exportOn = scenario() === "export-on";
+const apiScenario = scenario() === "source-gone" || scenario() === "account-switch";
+
+const capturedCreate = signal("");
+
+const json = (status: number, body: unknown): Response =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+const project: WorkProject = {
+  projectId: "project-new",
+  name: "新项目",
+  description: "",
+  logo: {},
+  createdAt: "2026-12-14T09:00:00Z",
+  updatedAt: "2026-12-14T09:00:00Z",
+};
+const detail: ProjectDetail = { project, members: [], sessionIds: [] };
+
+const workApi: WorkApi = {
+  async listProjects() { return []; },
+  async getProjectDetail() { return detail; },
+  async createProject(input: CreateProjectInput) {
+    capturedCreate.set(JSON.stringify(input));
+    return { ...project, name: input.name };
+  },
+  async addProjectMember() {},
+  async removeProjectMember() {},
+  async listSessionPins(): Promise<PinSnapshot> { return { pins: [], sortVersion: 0 }; },
+  async pinSession() {},
+  async unpinSession() {},
+  async reorderSessionPins(): Promise<PinSnapshot> { return { pins: [], sortVersion: 0 }; },
+};
+
+const identityApi = {
+  async listAccounts() { return { items: [], limit: 100, hasMore: false }; },
+  ...workApi,
+  async sessionSearch() {
+    return {
+      scope: "messages",
+      messages: [
+        { sessionId: "s-other", seq: 1, kind: "user.message", role: "user", sessionTitle: "另一条会话", snippet: "发布准备的历史消息" },
+      ],
+      hasMore: false,
+    };
+  },
+} as unknown as IdentityApi;
+
+const fetchStub: FetchLike = async (input) => {
+  const path = String(input).split("?")[0];
+  if (path === "/v1/sessions") return json(200, { sessions: [] });
+  return json(404, { error: "not found" });
+};
+
+store.skipBootForTest();
+store.identity.set({
+  tenantId: "t-work",
+  accountId: "owner",
+  username: "owner",
+  displayName: "Owner",
+  disabled: false,
+  isSuperAdmin: false,
+  permissions: {},
+});
+setEffectivePermissions(
+  { "session.read": "own", "project.read": "own", "project.manage": "own", "session.pin": "own" },
+  false,
+);
+store.mergeSessionsForTest([
+  {
+    sessionId: "s-work",
+    title: "发布准备",
+    updatedAt: "2026-12-14T08:00:00Z",
+    lastMessageAt: "2026-12-14T08:00:00Z",
+    bot: { id: "bot-a", name: "运营助手", title: "运营" },
+  },
+]);
+
+resetCapabilitiesForTest();
+setClientCapabilities({ "session.search": true, "session.export": exportOn });
+setDeploymentCapabilities({ features: { "session.search": true, "session.export": exportOn } });
+
+if (apiScenario) {
+  store.setIdentityTransport(identityApi);
+  store.useHTTPForTest(new KeelHttp("", fetchStub));
+}
+
+// The Work surface's default mode is Bots; this harness reads the Sessions row
+// whose menu carries the export action.
+workNavigation.selectMode("sessions");
+
+const switchAccount = (): void => {
+  store.resetAuthForTest();
+  store.identity.set({
+    tenantId: "t-work",
+    accountId: "owner-b",
+    username: "owner-b",
+    displayName: "Owner B",
+    disabled: false,
+    isSuperAdmin: false,
+    permissions: {},
+  });
+  setEffectivePermissions(
+    { "session.read": "own", "project.read": "own", "project.manage": "own", "session.pin": "own" },
+    false,
+  );
+  store.auth.set("ok");
+};
+
+const stateLine = (): string => `state=${JSON.stringify({
+  account: store.identity()?.accountId ?? null,
+  search: workNavigation.searchText(),
+  hits: sessionQueryAccess.hits().length,
+  open: workNavigation.createOpen(),
+  source: workNavigation.sourceSessionId(),
+  members: workNavigation.memberIds(),
+})}`;
+
+// The test drives the account switch and the disappearing source through host
+// events: a control button would sit behind the open sheet and be covered.
+host.on("work-harness:switch-account", () => switchAccount());
+host.on("work-harness:drop-source", () => store.sessions.set([]));
+
+mount(() => (
+  <View style={{ flex: 1 }}>
+    <Text testID="harness-work-state">{stateLine()}</Text>
+    {apiScenario ? <Text testID="harness-created">{`captured=${capturedCreate()}`}</Text> : null}
+    <WorkNavigation onSelect={() => {}} activeId={null} wide={true} />
+  </View>
+));

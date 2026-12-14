@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "nsh/test";
 import type { SessionSummary } from "./contract";
 import { KeelApiError } from "./http";
 import { resetPermissions, setEffectivePermissions } from "./permissions";
+import { store } from "./store";
 import { workNavigation, botActivityAt, projectLatestSession, sessionsNewestFirst, visibleSharedSessions, visibleWorkSessions } from "./work-navigation";
 import type { PinSnapshot, ProjectDetail, WorkApi, WorkProject } from "./work-contract";
 
@@ -105,4 +106,54 @@ test("work navigation: stale pin order refreshes server state after 409", async 
   await workNavigation.pinTo("session-new", "top");
   expect(reads).toBe(2);
   expect(workNavigation.pins()).toEqual({ sortVersion: 5, pins: [{ sessionId: "session-server-order", pinnedAt: "2026-12-03T00:00:00Z", sortKey: 1, sortVersion: 5 }] });
+});
+
+test("work navigation: a session teardown clears the search text and project draft", () => {
+  workNavigation.searchText.set("发布");
+  workNavigation.createOpen.set(true);
+  workNavigation.sourceSessionId.set("session-source");
+  workNavigation.projectName.set("春季上新");
+  workNavigation.projectDescription.set("说明");
+  workNavigation.projectLogoText.set("春");
+  workNavigation.projectLogoFontSize.set("20");
+  workNavigation.projectLogoPattern.set("dots");
+  workNavigation.projectLogoStart.set("#111111");
+  workNavigation.projectLogoEnd.set("#222222");
+  workNavigation.projectLogoAngle.set("90");
+  workNavigation.projectLogoShape.set("circle");
+  workNavigation.memberIds.set(["bot-a"]);
+  workNavigation.createError.set("失败");
+
+  store.resetAuthForTest();
+
+  expect(workNavigation.searchText()).toBe("");
+  expect(workNavigation.createOpen()).toBe(false);
+  expect(workNavigation.sourceSessionId()).toBe(null);
+  expect(workNavigation.projectName()).toBe("");
+  expect(workNavigation.projectDescription()).toBe("");
+  expect(workNavigation.projectLogoText()).toBe("");
+  expect(workNavigation.projectLogoFontSize()).toBe("15");
+  expect(workNavigation.projectLogoPattern()).toBe("none");
+  expect(workNavigation.projectLogoStart()).toBe("");
+  expect(workNavigation.projectLogoEnd()).toBe("");
+  expect(workNavigation.projectLogoAngle()).toBe("135");
+  expect(workNavigation.projectLogoShape()).toBe("rounded");
+  expect(workNavigation.memberIds()).toEqual([]);
+  expect(workNavigation.createError()).toBe(null);
+});
+
+test("work navigation: a same-account scope refresh keeps the draft; only a session teardown clears it", () => {
+  workNavigation.searchText.set("发布");
+  workNavigation.projectName.set("春季上新");
+
+  // `clearSession()` also runs when the same account's permission scope or
+  // transport changes; the draft being edited must survive that.
+  workNavigation.clearSession();
+  expect(workNavigation.searchText()).toBe("发布");
+  expect(workNavigation.projectName()).toBe("春季上新");
+
+  // A logout/account switch runs the session clearers and drops it.
+  store.resetAuthForTest();
+  expect(workNavigation.searchText()).toBe("");
+  expect(workNavigation.projectName()).toBe("");
 });

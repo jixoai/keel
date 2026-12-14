@@ -54,3 +54,19 @@
 - [x] 复验：App TUI 25/25；plugins/slots TUI 3/3；kit-size、kit-icon、shard integrity 与 diff-check PASS。conversation TUI 单文件 13/14；剩余长历史测试独立运行时在长列表操作后以「host did not take the step in 30 s」失败（含无 trace 的过滤复测），非产品断言失败；记录为待解决的 TUI runner/长历史执行问题，未放宽断言。390×844 创建表单最新截图及含 11 张 Axis-C 图像的本地审计报告位于忽略报告目录。
 - [ ] 代码复核与 A/B/C 独立复核、P0/P1 销账仍待完成；长历史 TUI runner 超时也待独立诊断。评审未完成前不归档整体 change。历史 wall-clock 3/5 及手动时钟 5×21/21、22/22 仅为历史记录，不代表最新实现的复验。
 - [ ] Device/Sandbox、Board 关联与其它后续切片未在本 Phase 3a UI slice 中实现；不得据此勾选或归档整体 change。
+
+## A 轴复核修复（#293 P2，2026-12-14）
+
+- [x] P2-1 导出能力门修正：`web/src/screens/work-navigation.tsx` 的会话行菜单改用 `exportAvailable()`
+      （capability 双半门），不再用权限键 `can("session.export")` 导致普通账号恒 disabled；按 DESIGN 6.3
+      无能力时隐藏该行。新增 `web/src/screens/work-navigation.test.tsx`：无 export capability 时菜单已打开
+      仍不出现「导出会话」，有 capability 时出现。
+- [x] P2-2 账号级 UI/搜索缓存清理（同时覆盖 B 轴 P1-1：logout/换账号后旧账号搜索词、创建 Sheet
+      与来源 session 存活）：搜索词与新建项目草稿移入 `WorkNavigationStore`；UI 清理单独注册为
+      `store.registerSessionClearer`，不挂在 `clearSession()` 上——后者也会在**同账号**权限 scope/transport
+      变化时运行，不能误清正在编辑的草稿。`SessionQueryAccess.search()` 开始新查询即清旧 hits，
+      `sessionQueryAccess.clear` 也注册到同一清理链；`ProjectCreateSheet` 提交以实时 `source()` 为准，
+      来源会话已消失则不发送 `sourceSessionId`。单测覆盖 A 输入搜索词/打开 Sheet/选来源 → 切到 B 后
+      搜索词、hits、Sheet、sourceSessionId、memberIds 全空，且之后提交不带旧 sessionId。
+- [ ] A 轴 P1-1 后端 project-side session link 越权属主分支既有问题，按复核结论单独开 issue/后续 PR，
+      不在本次修复内（与上面 B 轴 P1-1 的 logout 状态问题不是同一项）。

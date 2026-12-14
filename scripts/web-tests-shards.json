@@ -41,6 +41,7 @@
       "src/screens/settings-secrets.test.tsx",
       "src/screens/share.tui.test.tsx",
       "src/screens/system-bar.test.tsx",
+      "src/screens/work-navigation.test.tsx",
       "src/surfaces/image/image.test.tsx",
       "src/surfaces/mcp-app/bridge.test.ts",
       "src/surfaces/mcp-app/layout.test.ts",

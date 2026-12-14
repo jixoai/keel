@@ -5,7 +5,7 @@ import { KeelApiError, errorMessageOf } from "./http";
 import { store } from "./store";
 import type { IdentityApi } from "./identity-api";
 import { can } from "./permissions";
-import type { CreateProjectInput, PinSnapshot, ProjectDetail, WorkApi, WorkProject } from "./work-contract";
+import type { CreateProjectInput, PinSnapshot, ProjectDetail, ProjectLogoConfig, WorkApi, WorkProject } from "./work-contract";
 
 
 export type WorkMode = "bots" | "projects" | "sessions";
@@ -73,6 +73,25 @@ class WorkNavigationStore {
   readonly expandedProjects = signal<string[]>([]);
   readonly selectedProjectId = signal<string | null>(null);
   readonly selectedSessionId = signal<string | null>(null);
+  /** The screen's account-scoped draft: the search box and the New Project
+   * sheet. They live here so the registered session teardown clears them with
+   * the rest of the account's rows, tokens and drafts; a logout must not leave
+   * the previous account's query text, member choices or source session for the
+   * next one. */
+  readonly searchText = signal("");
+  readonly createOpen = signal(false);
+  readonly sourceSessionId = signal<string | null>(null);
+  readonly projectName = signal("");
+  readonly projectDescription = signal("");
+  readonly projectLogoText = signal("");
+  readonly projectLogoFontSize = signal("15");
+  readonly projectLogoPattern = signal<ProjectLogoConfig["pattern"]>("none");
+  readonly projectLogoStart = signal("");
+  readonly projectLogoEnd = signal("");
+  readonly projectLogoAngle = signal("135");
+  readonly projectLogoShape = signal<ProjectLogoConfig["shape"]>("rounded");
+  readonly memberIds = signal<string[]>([]);
+  readonly createError = signal<string | null>(null);
   private apiOverride: WorkApi | null = null;
   private loaded = false;
   private loadingTask: Promise<void> | null = null;
@@ -107,6 +126,29 @@ class WorkNavigationStore {
     this.apiAvailable.set(false);
     this.loading.set(false);
     this.refreshing.set(false);
+  }
+
+  /** Drop the Work screen's account-scoped UI state (search text and the New
+   * Project draft). Registered as its own session clearer, NOT called from
+   * `clearSession()`: that method also runs when the same account's permission
+   * scope changes (a whoami refresh or a transport replacement), and a draft
+   * the reader is editing must survive those. A logout/account switch runs the
+   * session clearers, so this state still cannot cross accounts. */
+  clearAccountUi(): void {
+    this.searchText.set("");
+    this.createOpen.set(false);
+    this.sourceSessionId.set(null);
+    this.projectName.set("");
+    this.projectDescription.set("");
+    this.projectLogoText.set("");
+    this.projectLogoFontSize.set("15");
+    this.projectLogoPattern.set("none");
+    this.projectLogoStart.set("");
+    this.projectLogoEnd.set("");
+    this.projectLogoAngle.set("135");
+    this.projectLogoShape.set("rounded");
+    this.memberIds.set([]);
+    this.createError.set(null);
   }
 
   private api(): WorkApi | null {
@@ -366,8 +408,10 @@ class WorkNavigationStore {
     this.projectsError.set(null);
     this.pinsError.set(null);
     this.apiAvailable.set(false);
+    this.clearAccountUi();
   }
 }
 
 export const workNavigation = new WorkNavigationStore();
 store.registerSessionClearer(() => workNavigation.clearSession());
+store.registerSessionClearer(() => workNavigation.clearAccountUi());

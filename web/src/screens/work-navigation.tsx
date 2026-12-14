@@ -4,7 +4,7 @@ import type { SessionSummary } from "../data/contract";
 import { botAccess } from "../data/bots";
 import { can } from "../data/permissions";
 import { createSessionFromWorkspace } from "../data/session-create";
-import { exportSummary, searchAvailable, sessionQueryAccess } from "../data/session-query";
+import { exportAvailable, exportSummary, searchAvailable, sessionQueryAccess } from "../data/session-query";
 import { store } from "../data/store";
 import { formatTime, plainPreview } from "../data/wire";
 import {
@@ -56,21 +56,25 @@ import { canFreezeSession, openSessionFreeze } from "./session-freeze";
 import { queueDetail, runStateLabel, sessionState } from "../ui/run-state";
 import { PluginSidebarSlot } from "../plugins/slots";
 
-const searchText = signal("");
-const createOpen = signal(false);
-const sourceSessionId = signal<string | null>(null);
-const projectName = signal("");
-const projectDescription = signal("");
-const projectLogoText = signal("");
-const projectLogoFontSize = signal("15");
-const projectLogoPattern = signal<ProjectLogoConfig["pattern"]>("none");
-const projectLogoStart = signal("");
-const projectLogoEnd = signal("");
-const projectLogoAngle = signal("135");
-const projectLogoShape = signal<ProjectLogoConfig["shape"]>("rounded");
-const memberIds = signal<string[]>([]);
+// Account-scoped search text and New Project draft live on the store so its
+// registered session teardown clears them on logout/account switch.
+const {
+  searchText,
+  createOpen,
+  sourceSessionId,
+  projectName,
+  projectDescription,
+  projectLogoText,
+  projectLogoFontSize,
+  projectLogoPattern,
+  projectLogoStart,
+  projectLogoEnd,
+  projectLogoAngle,
+  projectLogoShape,
+  memberIds,
+  createError,
+} = workNavigation;
 const creating = signal(false);
-const createError = signal<string | null>(null);
 
 const botTitle = (row: SessionSummary): string => row.bot?.name || "未分配 Bot";
 const preview = (row: SessionSummary): string => plainPreview(row.lastMessage) || "还没有消息";
@@ -249,7 +253,7 @@ function SessionWorkRow(props: {
           <ContextMenuItem label="置底" icon="arrow-down" disabled={!can("session.pin") || !workNavigation.apiAvailable()} onSelect={() => void pin("bottom")} />
           {pinned ? <ContextMenuItem label="取消置顶" icon="minus" disabled={!can("session.pin") || !workNavigation.apiAvailable()} onSelect={() => void unpin()} /> : null}
           <ContextMenuItem label="关联到项目 · 新建" icon="plus" disabled={!can("project.manage") || !workNavigation.apiAvailable()} onSelect={props.onCreateFromSession} />
-          <ContextMenuItem testID={`session-export-${props.row.sessionId}`} label="导出会话" icon="download" disabled={!can("session.export")} onSelect={() => void openExport()} />
+          {exportAvailable() ? <ContextMenuItem testID={`session-export-${props.row.sessionId}`} label="导出会话" icon="download" onSelect={() => void openExport()} /> : null}
           {canFreezeSession(props.row) ? <ContextMenuItem testID={`session-freeze-context-${props.row.sessionId}`} label={props.row.frozen ? "解除冻结" : "冻结会话"} icon="lock" onSelect={() => openSessionFreeze(props.row)} /> : null}
           <ContextMenuItem testID={`session-delete-${props.row.sessionId}`} label="删除会话" icon="trash" danger onSelect={() => requestDelete(props.row.sessionId, sessionTitle(props.row))} />
         </View>
@@ -334,6 +338,10 @@ function ProjectCreateSheet() {
     creating.set(true);
     createError.set(null);
     try {
+      // The source is read from the live session list, not from the draft's
+      // id: a session that disappeared (deleted, removed from the listing, or
+      // an account switch) must not be sent as the new project's link.
+      const linkedSession = source();
       const project = await workNavigation.createProject({
         name,
         description: projectDescription().trim(),
@@ -343,7 +351,7 @@ function ProjectCreateSheet() {
           gradientAngle: angle, shape: projectLogoShape(),
         },
         memberBotIds: memberIds(),
-        ...(sourceSessionId() ? { sessionId: sourceSessionId()! } : {}),
+        ...(linkedSession ? { sessionId: linkedSession.sessionId } : {}),
       });
       await store.refreshSessions();
       store.flash({ tone: "success", text: `已创建项目「${project.name}」` });
