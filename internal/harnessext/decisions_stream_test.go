@@ -750,6 +750,57 @@ func TestDecisionStreamForeignSessionCursorSnapshots(t *testing.T) {
 	}
 }
 
+// TestDecisionStreamRecreatedInstanceRejectsOldCursor: reclaiming a stream
+// starts a new instance with a new epoch, so a cursor from the old instance
+// cannot replay into the new sequence and skip its snapshot.
+func TestDecisionStreamRecreatedInstanceRejectsOldCursor(t *testing.T) {
+	broker := newStreamBroker(t)
+	tenant, session := uuid.New(), uuid.New()
+	oldSub, err := broker.SubscribeDecisionStream(context.Background(), tenant, session, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldEpoch := oldSub.Epoch()
+	if _, _, err := broker.Open(context.Background(), OpenDecisionRequest{
+		TenantID: tenant, SessionID: session, RequestID: "old", Prompt: "?",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if event := nextDecisionEvent(t, oldSub, 2*time.Second); event.Seq != 1 {
+		t.Fatalf("old instance event = %+v", event)
+	}
+	oldSub.Close() // last subscriber: the stream instance is reclaimed
+
+	newSub, err := broker.SubscribeDecisionStream(context.Background(), tenant, session, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer newSub.Close()
+	if !newSub.HasSnapshot() {
+		t.Fatal("a recreated stream must start from a snapshot")
+	}
+	if newSub.Epoch() == oldEpoch {
+		t.Fatal("a recreated stream reused the old epoch")
+	}
+	if _, _, err := broker.Open(context.Background(), OpenDecisionRequest{
+		TenantID: tenant, SessionID: session, RequestID: "new", Prompt: "?",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if event := nextDecisionEvent(t, newSub, 2*time.Second); event.Seq != 1 {
+		t.Fatalf("new instance event = %+v", event)
+	}
+	oldCursor, err := broker.SubscribeDecisionStream(context.Background(), tenant, session,
+		&DecisionStreamCursor{Epoch: oldEpoch, Seq: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer oldCursor.Close()
+	if !oldCursor.HasSnapshot() {
+		t.Fatal("a cursor from a reclaimed stream instance must snapshot")
+	}
+}
+
 func TestDecisionStreamRingEvictionSnapshots(t *testing.T) {
 	broker := newStreamBroker(t)
 	tenant, session := uuid.New(), uuid.New()

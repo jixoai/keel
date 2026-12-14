@@ -97,7 +97,7 @@ keel version
 | GET | `/v1/sessions/{id}/team-tasks?limit=&after=` | captain 会话的成员任务卡只读投影（`parentTaskId`，租户/会话边界，keyset 分页） |
 | POST | `/v1/sessions/{id}/cancel` | 停止当前 attempt（幂等；202=cancelling，501=跨进程无 seam） |
 | GET/POST | `/v1/sessions/{id}/decisions` | 审批开/列；`POST .../{decisionId}` 作答（幂等，409 冲突） |
-| GET | `/v1/sessions/{id}/decisions/stream` | decision SSE（`session.read`）：先 `decisions.snapshot`（无 `id:`、无 `seq`、无 `events[]`），后 `decision.opened\|answered\|timed_out\|cancelled\|paused\|resumed\|extended`；`Last-Event-ID: <session-bound epoch>:<seq>` 续传，epoch 不符/ring 淘汰回落 snapshot；每会话 ≤8 订阅者，最后一个离开即回收 stream/ring |
+| GET | `/v1/sessions/{id}/decisions/stream` | decision SSE（`session.read`）：先 `decisions.snapshot`（无 `id:`、无 `seq`、无 `events[]`），后 `decision.opened\|answered\|timed_out\|cancelled\|paused\|resumed\|extended`；`Last-Event-ID: <session+instance-bound epoch>:<seq>` 续传，epoch 不符/ring 淘汰回落 snapshot；每会话 ≤8 订阅者，最后一个离开即回收 stream/ring |
 | POST | `/v1/sessions/{id}/decisions/{decisionId}/deadline` | 倒计时 pause/resume/extend（`session.write`；frozen/archived 拒绝；`plugin.*` 复用作答的 lifecycle 门，机器 key 拒绝）：`{"mode":"pause\|resume\|extend","seconds":N,"requestId?":"..."}`；pause 期间不 timeout，重启后仍冻结；adjustment journal 上限 64 |
 | GET | `/v1/plugins` | 插件/generation/hooks/工具 |
 | GET | `/v1/triggers`、POST `/v1/triggers/{id}/fire` | 触发器审计与手动/签名触发（幂等键；签名头见 §3.3）；fire 以 trigger 的 `botId` 创建 Bot-owned Session，`created_by` = 调用者 |

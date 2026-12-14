@@ -54,12 +54,11 @@ kernel stream's cursor semantics.
 
 ### Requirement: Decision stream reconnects by cursor
 
-A client MUST be able to reconnect with `Last-Event-ID: <epoch>:<seq>`. The
-epoch MUST be bound to the session, so a cursor from another session cannot
-replay. For the same session epoch the server MUST replay transitions after the
-cursor and then continue live, without re-sending a transition at or before the
-cursor. An unknown epoch, a foreign session or an evicted cursor MUST receive a
-fresh snapshot, which is replacement state rather than a duplicate event.
+A client MUST reconnect with `Last-Event-ID: <epoch>:<seq>`. The epoch MUST be
+bound to the session and the stream instance. For the same epoch the server
+MUST replay transitions after the cursor and continue live, never re-sending one
+at or before it. An unknown, foreign or evicted cursor MUST receive a fresh
+snapshot instead.
 
 #### Scenario: reconnect resumes without loss or duplicate
 
@@ -71,6 +70,12 @@ fresh snapshot, which is replacement state rather than a duplicate event.
 
 - **WHEN** a cursor issued for session A is sent to session B's stream
 - **THEN** session B answers a fresh snapshot instead of replaying
+
+#### Scenario: reclaimed stream instance
+
+- **WHEN** the last subscriber leaves, the stream is reclaimed, and a later
+  client presents a cursor from that old instance
+- **THEN** the new instance has a different epoch and answers a fresh snapshot
 
 #### Scenario: process restart falls back to a snapshot
 

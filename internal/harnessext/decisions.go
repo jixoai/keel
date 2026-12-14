@@ -300,8 +300,9 @@ type DecisionStreamEvent struct {
 	Decision Decision  `json:"decision"`
 }
 
-// DecisionStreamCursor is a client's resume position: the process epoch that
-// issued the sequence and the last stream seq it received.
+// DecisionStreamCursor is a client's resume position: the stream instance
+// epoch (session-bound and recreated with the stream) and the last sequence it
+// received.
 type DecisionStreamCursor struct {
 	Epoch string
 	Seq   int64
@@ -417,10 +418,12 @@ func sessionStreamKey(tenantID, sessionID uuid.UUID) string {
 	return tenantID.String() + ":" + sessionID.String()
 }
 
-// streamEpoch binds the broker epoch to one session. A cursor from session A
-// therefore cannot be replayed against session B (it falls back to a snapshot).
-func (b *DecisionBroker) streamEpoch(sessionID uuid.UUID) string {
-	return b.epoch + "-" + sessionID.String()
+// newStreamEpoch binds the broker epoch to one session and one stream
+// instance. A cursor from session A cannot replay against session B, and a
+// cursor from a stream that was reclaimed and recreated cannot skip the new
+// instance's snapshot.
+func (b *DecisionBroker) newStreamEpoch(sessionID uuid.UUID) string {
+	return b.epoch + "-" + sessionID.String() + "-" + uuid.NewString()
 }
 
 // DecisionIDFor derives the idempotent decision id of an opener request. The
@@ -1103,7 +1106,7 @@ func (b *DecisionBroker) SubscribeDecisionStream(ctx context.Context, tenantID, 
 	}
 	stream := b.streams[key]
 	if stream == nil {
-		stream = &decisionSessionStream{epoch: b.streamEpoch(sessionID), subs: make(map[chan DecisionStreamEvent]struct{})}
+		stream = &decisionSessionStream{epoch: b.newStreamEpoch(sessionID), subs: make(map[chan DecisionStreamEvent]struct{})}
 		b.streams[key] = stream
 	}
 	if len(stream.subs) >= maxDecisionStreamSubscribers {

@@ -100,8 +100,9 @@ import { ChatSurfaceEngine, toAgUi } from "@keel/chat-surface";
     `kind`、`prompt`、`options`、`allowFreeText`、`requestId?`、`answer?`、`pausedAt?`，
     以及不含 journal 的完整 `decision` 对象。事件/快照都不携带 `events[]`；需要 journal 的
     读者走 decisions 读接口。
-  - `Last-Event-ID: <epoch>:<seq>`：epoch 绑定会话（跨会话游标不会被 replay）；同 epoch
-    从进程内 ring 精确续传（不重发已收到的）；epoch 不同或游标已被 ring 淘汰时回落到新的
+  - `Last-Event-ID: <epoch>:<seq>`：epoch 绑定会话与当前 stream 实例（最后一个订阅者离开后
+    stream 回收，重建时 epoch 改变）；跨会话/旧实例游标不会被 replay。同 epoch 从进程内 ring
+    精确续传（不重发已收到的）；epoch 不同或游标已被 ring 淘汰时回落到新的
     `decisions.snapshot`（替换状态，不丢事件）。ring/stream 随最后一个订阅者回收；每会话
     最多 8 个订阅者，超出返回 503 + `Retry-After`。
   - 服务端在真实持久化路径上 emit：open/answer、`expireIfDue` 定时器与惰性读、`CancelSession`；

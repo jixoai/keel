@@ -22,7 +22,7 @@ open ──▶ (waiting) ──┬─▶ answered      (option and/or free text;
   (`internal/harnessext/decisions.go:28`).
 - An answer is an option id, a free-text string, or both — free text is only
   accepted when the decision declared `allowFreeText`
-  (`internal/harnessext/decisions.go:567`, `:550`).
+  (`internal/harnessext/decisions.go:570`, `:553`).
 - Timeouts are bounded per decision: `timeoutMs` on open, default 5 minutes,
   capped at 24 hours (`internal/harnessext/decisions.go:268`, `:269`).
 - Per session there is a bound on in-process bookkeeping (512 decisions); the
@@ -35,11 +35,11 @@ Two keys, both durable, both at different levels:
 
 | Key | Scope | Meaning |
 | --- | --- | --- |
-| `requestId` (opener's key) | the question | opening twice with the same key returns the same decision (`DecisionIDFor`, `internal/harnessext/decisions.go:429`) |
+| `requestId` (opener's key) | the question | opening twice with the same key returns the same decision (`DecisionIDFor`, `internal/harnessext/decisions.go:432`) |
 | `decisionId` (deterministic UUID) | the answer | an answer is idempotent: the same answer replays as a no-op; a *different* answer is a conflict, never an overwrite |
 
 Answer semantics, exactly as implemented
-(`internal/harnessext/decisions.go:540`):
+(`internal/harnessext/decisions.go:543`):
 
 - already `answered` with the **same** answer → returns the row, `deduped=true`;
 - already `answered` **differently** → `ErrDecisionConflict` (HTTP 409);
@@ -72,7 +72,7 @@ the run continues (or settles) — the answer is a fact again
 ```
 
 Cancelling a session cancels its open decisions in one pass — `CancelSession`
-(`internal/harnessext/decisions.go:673`) — so a stopped run never leaves
+(`internal/harnessext/decisions.go:676`) — so a stopped run never leaves
 questions that nobody can answer.
 
 The broker is also the only place where the answer journal lives: rows carry
