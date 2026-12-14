@@ -3204,6 +3204,9 @@ export class FixtureClient implements SettingsApi, BoardApi {
           timestamp: base - 229_000,
         },
       },
+    ]);
+
+    this.add("demo-approval-prompt", "审批输入", [
       {
         kind: "decision",
         payload: {
