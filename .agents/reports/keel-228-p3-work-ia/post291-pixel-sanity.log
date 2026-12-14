@@ -1,0 +1,10 @@
+pixel-sanity: 4 uniform/transparent negatives, 10 RGB/RGBA filter decodes and 1 truncated PNG rejected; all assertions passed
+✔ .agents/reports/keel-228-p3-work-ia/visual-audit/pixel-sanity-test.mjs (55.031334ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 58.862333

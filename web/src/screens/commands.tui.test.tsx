@@ -14,6 +14,8 @@ const joined = (view: { texts(): string[] }): string => view.texts().join("\n");
 
 const openSession = async (width = 1440) => {
   const view = await app(width);
+  await view.waitFor("id:work-mode-sessions");
+  await view.press("id:work-mode-sessions");
   await view.waitFor("id:session-list");
   await view.press("label:打开会话 发布准备周报");
   await view.waitFor("id:composer-input");

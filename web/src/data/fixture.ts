@@ -77,6 +77,7 @@ import { FixtureBoard } from "./fixture-board";
 import type { BoardApi, BoardStreamOptions } from "./board-wire";
 import {
   FixtureIdentity,
+  type FixtureIdentityOptions,
   fixtureAccountId,
   fixtureBotId,
   fixtureCurrentAccountId,
@@ -104,6 +105,7 @@ import type {
   ShareResourceKind,
   ShareView,
   ShareWriteResult,
+  PermissionScope,
   TeamBotView,
   UpdateBotInput,
   UpdateTeamBotInput,
@@ -635,6 +637,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
 
   /** Command invocations by `<session>/<requestId>`; see the type above. */
   private commandInvocations = new Map<string, FixtureCommandInvocation>();
+  private readonly identity: FixtureIdentity;
 
   /** The development transport's super-agent board: one ticket per headline
    * state (待人工 / 执行中 / 完成 / 失败), plus a second blocked ticket whose
@@ -668,7 +671,9 @@ export class FixtureClient implements SettingsApi, BoardApi {
      * exercised against the real title shape. Evidence only; the default
      * fixture is unchanged. */
     private readonly longTitleFixtures = false,
+    identityOptions: FixtureIdentityOptions = {},
   ) {
+    this.identity = new FixtureIdentity(identityOptions);
     if (this.options.noDefaultSelection) delete this.settingsState.document.selection;
     if (this.options.incompleteProvider) {
       // A second provider with no base URL: complete models, incomplete
@@ -2284,8 +2289,6 @@ export class FixtureClient implements SettingsApi, BoardApi {
   // `FixtureIdentity`, whose in-memory transitions are the same writes a live
   // deployment performs, so the books shell renders real state (and its five
   // states) without a server. A product launch never reaches this class.
-
-  private readonly identity = new FixtureIdentity();
 
   // ---- board (keel-board-v1, Phase 2) ------------------------------------
   //

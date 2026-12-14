@@ -58,6 +58,17 @@ test("TUI: shared session stays in Sessions; mode bar replaces the source filter
   await app.waitFor("text:发布准备周报");
   expect(app.texts()).toContain("由 陈墨 共享");
   expect(app.shows("id:session-source-filter")).toBe(false);
+  await app.waitFor("id:session-row-menu-demo-parked");
+  await app.press("id:session-row-menu-demo-parked");
+  await app.waitFor("text:置顶");
+});
+
+test("TUI: Project chip navigates to Projects without opening chat", async () => {
+  const app = await openApp();
+  await app.waitFor("id:session-row-demo-parked");
+  await app.press("id:session-row-demo-parked >> label:打开项目 发布准备");
+  await app.waitFor("id:work-projects-list");
+  expect(app.shows("id:conversation-list")).toBe(false);
 });
 
 test("TUI: Project creation saves the selected Bot and returns to Projects", async () => {
@@ -460,6 +471,35 @@ test("TUI: 命令面板——Mod+K 打开、焦点在搜索框、选中设置", 
   // action with the same text, and the palette's row is the one being tested.
   await app.press("id:command-palette >> text:打开设置");
   await app.waitFor("text:当前默认模型");
+});
+
+test("TUI: delayed navigation projection renders its real loading state", async () => {
+  const app = await open("./App.tsx", { host: { params: { fixture: true, fixtureNavigationDelayMs: 800 } } });
+  await app.waitFor("id:work-mode-tabs");
+  await app.press("id:work-mode-projects");
+  await app.waitFor("id:work-navigation-loading");
+  await app.waitFor("text:发布准备", { timeout: 10_000 });
+});
+
+test("TUI: Projects fixture navigation failure retries successfully", async () => {
+  const app = await open("./App.tsx", { host: { params: { fixture: true, fixtureNavigationFailOnce: true } } });
+  await app.waitFor("id:work-mode-tabs");
+  await app.press("id:work-mode-projects");
+  await app.waitFor("id:projects-error");
+  expect(app.shows("id:projects-retry")).toBe(true);
+  await app.press("id:projects-retry");
+  await app.waitFor("text:发布准备");
+  expect(app.shows("id:projects-error")).toBe(false);
+});
+
+test("TUI: Projects capability denial explains missing project.read", async () => {
+  const app = await open("./App.tsx", {
+    host: { params: { fixture: true, fixtureNavigationDeniedPermissions: ["project.read", "project.manage"] } },
+  });
+  await app.waitFor("id:work-mode-tabs");
+  await app.press("id:work-mode-projects");
+  await app.waitFor("id:projects-permission");
+  expect(app.texts()).toContain("需要 project.read 权限才能浏览项目。");
 });
 
 test("TUI: 命令面板——Esc 关闭", async () => {

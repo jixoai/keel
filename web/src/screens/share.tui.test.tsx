@@ -23,26 +23,26 @@ const app = (width = 1440) => {
 
 test("TUI: 会话共享——共享给我筛选、所有者门、添加与撤销", async () => {
   const view = await app();
+  await view.waitFor("id:work-mode-sessions");
+  await view.press("id:work-mode-sessions");
   await view.waitFor("id:session-list");
   await view.waitFor("text:发布准备周报");
 
-  // 共享给我: only the session 陈墨 shared with 李娜, with the attribution line.
-  await view.press("id:session-filter-shared");
+  // Shared sessions remain visible with attribution in the unified Sessions view.
   await view.waitFor("text:/由 陈墨 共享/");
   const shared = view.texts().join("\n");
   expect(shared).toContain("由 陈墨 共享");
-  expect(shared).not.toContain("发布审批");
+  expect(shared).toContain("发布审批");
 
   // A shared-with-me session has no share action: 李娜 is not its owner.
   await view.press("label:打开会话 发布准备周报");
   await view.waitFor("id:workspace-header-title");
   expect(view.shows("id:workspace-header-share")).toBe(false);
 
-  // 我的: back to the reader's own sessions (the list stays in the sidebar at
-  // this width).
-  await view.press("id:session-filter-mine");
+  // The unified list keeps owned and shared sessions together, each with its
+  // own attribution and row actions.
   await view.waitFor("text:发布审批");
-  expect(view.texts().join("\n")).not.toContain("由 陈墨 共享");
+  expect(view.texts().join("\n")).toContain("由 陈墨 共享");
 
   // The owner's header offers 共享.
   await view.press("label:打开会话 发布审批");

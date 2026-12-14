@@ -1,0 +1,70 @@
+{
+  "task": "Keel #228 Phase 3a WorkNavigation Web slice",
+  "worktree": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-228-p3",
+  "baseHead": "cb56f577c2991f1f00c451e653cf29dededbfbce",
+  "frozenHead": "56e538e88503aa27ff482db4d3f840f8cc79a4b9",
+  "rebasedHead": "5770dcadd535127b87babd1507e5f7c0f36e1263",
+  "status": "rebased onto origin/main including #291; all three fixture/TUI/IAB states and requested post-rebase gates complete; independent A/B/C review pending; no new freeze",
+  "visualAuditRevision": "56e538e88503aa27ff482db4d3f840f8cc79a4b9 against origin/main 8df3cc6948696f67ef83a8d5385bf677d8323b0c",
+  "scope": ["Bots/Projects/Sessions projections", "shared Sessions boundary", "explicit Project membership", "source Session link", "account Session pins and stale-order recovery"],
+  "excluded": ["OpenDesign", "fabricated Sandbox UI/contract", "fabricated Board paths or behavior", "push", "PR", "whole-change archive"],
+  "artifacts": {
+    "browserSteps": "e2e/steps.json",
+    "browserReport": "e2e/report.html",
+    "visualCoverage": "visual-audit/coverage.json",
+    "visualReport": "visual-audit/report.html",
+    "visualGenerator": "visual-audit/generate.mjs",
+    "pixelSanityTests": "visual-audit/pixel-sanity-test.mjs",
+    "axisCCurrentManualClockMatrix": "tui-manual-clock-axis-c/results.txt",
+    "post291ManualClockMatrix": "tui-manual-clock-post-291/results.txt",
+    "post291LegacySuites": ["legacy-commands-post-291.log", "legacy-open-intelligent-post-291.log", "legacy-share-post-291.log"],
+    "post291GatesLog": "post-291-validation.log",
+    "affectedScreenSuites": "../tui-screen-gates-axis-c.log",
+    "wallClockFullMatrix": "tui-flake-matrix/results.txt",
+    "failureTimeDiagnostic": "tui-flake-diagnostic/filtered-1.log",
+    "manualClockIsolatedMatrix": "tui-manual-clock/results.txt",
+    "manualClockFullMatrix": "tui-manual-clock-full/results.txt",
+    "postRebaseWebPackage": "../../../.artifacts/work-ia-frozen-web/Keel",
+    "postRebaseFocusedGates": "tui-manual-clock-full/post-rebase.xml"
+  },
+  "axisCVisualEvidence": {
+    "viewport": "390x844, real IAB screenshots, local ?fixture=1; latest fixture logo is emoji+text with dots, blue/teal gradient, circle",
+    "captures": [
+      "visual-audit/axis-c/bots-390-light-latest.png",
+      "visual-audit/axis-c/projects-390-light-composite.png",
+      "visual-audit/axis-c/sessions-390-light-composite-chip-pin.png",
+      "visual-audit/axis-c/sessions-390-light-pin-menu.png",
+      "visual-audit/axis-c/project-create-390-light-latest.png",
+      "visual-audit/axis-c/sessions-390-dark.png",
+      "visual-audit/axis-c/projects-390-dark.png"
+    ],
+    "rowActions": "Session right-side menu button visible and opened; Projects right-side menu button visible; Bot right-side menu buttons are visible in the Bots screenshot. Project row and Session chip both render the composite logo.",
+      "stateCoverage": {
+      "success": "captured for Bots, Projects, Sessions",
+      "empty": "existing screenshots and prior visual audit",
+      "loading": "captured on the real WorkNavigation fixture loading skeleton: visual-audit/axis-c/states/loading-1280-dark.png (1280x900) and loading-390-light.png (390x844); fixture projection delay, not global reconnect",
+      "error": "TUI assertion covers one-shot projection failure and successful Retry recovery; real IAB fixture screenshot shows designed project-load error and Retry at 390x844 light: visual-audit/axis-c/states/error-390-light.png; global reconnect is not used as evidence",
+      "permissionDenied": "Fixture principal lacks project.read; TUI explanation assertion and real IAB screenshot at 390x844 light: visual-audit/axis-c/states/permission-denied-390-light.png"
+    },
+    "status": "all three WorkNavigation states have fixture/TUI/IAB evidence; loading is 1280x900 dark + 390x844 light; requested post-rebase gates pass; independent A/B/C review pending"
+  },
+  "observations": {
+    "browser": "10/10 fixture steps PASS; no production data writes; not a live backend proof",
+    "visual": "16 changed files, 3 pairs, 13 explicit type-1 exemptions, UNCOVERED=0, 5 decoded screenshots pass content sanity",
+    "pixelSanity": "4 blank/transparent negative cases rejected; 10 RGB/RGBA filter cases agree; truncated PNG rejected",
+    "tuiWallClock": "N=5 complete suites: 3 green, 2 red; both red at native bounds for session-row-demo-compact-only",
+    "tuiDiagnostic": "Failure-time scene layout and accessibility button exist/unclipped; native lookup can still fail; clipping and absent testID not supported",
+    "tuiManualClockIsolated": "8/8 targeted runs pass using official NSH clock; no fixed sleep/retry/assertion relaxation",
+    "tuiManualClockFull": "Previous frozen implementation: N=5 full suites, each 21/21, 0 failures/errors/skips; wall-clock history remains 3/5 pass, 2/5 native-bounds failures.",
+    "axisCCurrentManualClock": "Historical pre-fixture-state snapshot: N=5 full App.tui.test.tsx runs, each 22/22, 0 failures; logs full-1.log through full-5.log and results.txt in tui-manual-clock-axis-c/.",
+    "post291ManualClock": "N=5 complete App.tui.test.tsx suites, each 25/25 passed, 0 failed; exit 0; logs and corrected results.txt in tui-manual-clock-post-291/.",
+    "affectedScreenSuites": "Post-#291: commands 7/7, open-intelligent 6/6, share 3/3; per-suite logs in post291LegacySuites.",
+    "pre291Gates": "Prior pre-#291 gate snapshot: nsh check passes; WorkNavigation 5/5, FixtureIdentity 6/6, HTTP identity 12/12, IdentityStream 23/23, and App.tui.test.tsx 21/21 pass; strict OpenSpec, shard integrity, PNG sanity, visual coverage, web package, diff checks pass. These results are historical and not post-rebase verification.",
+    "post291KitsAndShards": "kit-size self-test + web lint PASS; kit-icon self-test + web lint PASS; web-tests-shards integrity PASS (138 files; a=46, b=47, c=45)",
+    "post291Citations": "CITATIONS OK (1500)",
+    "post291OpenSpec": "strict validation: keel-work-ia is valid",
+    "post291DiffCheck": "git diff --check PASS",
+    "processCleanup": "Python PID 74079 terminated; ps and lsof TCP13680 show no process/listener; port registry row released"
+  },
+  "review": { "A": "pending", "B": "pending", "C": "pending" }
+}

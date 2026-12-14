@@ -45,6 +45,9 @@ import {
   touchTargetStyle,
   typeScale,
   weight,
+  rowHeight,
+  IconButton,
+  touchHeightProp,
   WORKSPACE_SHELL_HEADER_HEIGHT_PX,
 } from "../ui/kit";
 import { requestDelete } from "./delete-dialog";
@@ -129,7 +132,7 @@ function ProjectChip(props: { projectId: string; name: string; logo?: ProjectLog
       variant="ghost"
       size="sm"
       accessibilityLabel={`打开项目 ${props.name}`}
-      style={{ minHeight: 28, paddingHorizontal: space.xs, flexDirection: "row", alignItems: "center", gap: space.xs }}
+      style={{ minHeight: rowHeight.compact, paddingHorizontal: space.xs, flexDirection: "row", alignItems: "center", gap: space.xs }}
       onPress={props.onPress}
     >
       <ProjectLogo name={props.name} logo={props.logo ?? {}} size={20} />
@@ -147,6 +150,7 @@ function SessionWorkRow(props: {
   showBot?: boolean;
 }) {
   const pinned = workNavigation.isPinned(props.row.sessionId);
+  const menuOpen = signal(false);
   const openExport = async () => {
     try {
       const { view, jsonl } = await sessionQueryAccess.exportSession(props.row.sessionId);
@@ -180,7 +184,7 @@ function SessionWorkRow(props: {
       accessibilityState={{ selected: props.activeId === props.row.sessionId }}
       selectedStyle={{ backgroundColor: color.selected }}
       hoverStyle={{ backgroundColor: color.hover }}
-      style={{ minHeight: props.compact ? 48 : 56, flexDirection: "row", alignItems: "center", gap: space.md, paddingRight: space.sm, paddingVertical: space.xs, borderRadius: radius.md, ...corners() }}
+      style={{ minHeight: props.compact ? rowHeight.session : rowHeight.sessionTall, flexDirection: "row", alignItems: "center", gap: space.md, paddingRight: space.sm, paddingVertical: space.xs, borderRadius: radius.md, ...corners() }}
     >
       <View
         testID={`session-row-rail-${props.row.sessionId}`}
@@ -214,7 +218,6 @@ function SessionWorkRow(props: {
                 logo={(chip().logo ?? {}) as ProjectLogoConfig}
                 onPress={() => {
                   workNavigation.navigateToProject(chip().projectId, props.row.sessionId);
-                  props.onSelect();
                 }}
               />
             )}
@@ -222,10 +225,19 @@ function SessionWorkRow(props: {
           {props.row.sharedWithMe && props.row.ownerDisplayName ? <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>由 {props.row.ownerDisplayName} 共享</Text> : null}
         </View>
       </View>
+      <IconButton
+        testID={`session-row-menu-${props.row.sessionId}`}
+        icon="dots"
+        label={`会话操作 ${sessionTitle(props.row)}`}
+        onPress={() => menuOpen.set(true)}
+        style={touchTargetStyle(isMobile())}
+      />
     </View>
   );
   return (
     <ContextMenu
+      open={menuOpen()}
+      onOpenChange={(event) => menuOpen.set(event.open)}
       accessibilityLabel={`会话操作 ${sessionTitle(props.row)}`}
       trigger={row}
       menu={(
@@ -371,7 +383,7 @@ function ProjectCreateSheet() {
           <View style={{ flexDirection: "column", gap: space.md }}>
             <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>项目标志</Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-              <ProjectLogo name={projectName() || "项目"} logo={{ text: projectLogoText() || projectName().slice(0, 1) || "项", fontSize: Number(projectLogoFontSize()) || 15, pattern: projectLogoPattern(), gradientStart: projectLogoStart(), gradientEnd: projectLogoEnd(), gradientAngle: Number(projectLogoAngle()) || 135, shape: projectLogoShape() }} size={48} />
+              <ProjectLogo name={projectName() || "项目"} logo={{ text: projectLogoText() || projectName().slice(0, 1) || "项", fontSize: Number(projectLogoFontSize()) || typeScale.base, pattern: projectLogoPattern(), gradientStart: projectLogoStart(), gradientEnd: projectLogoEnd(), gradientAngle: Number(projectLogoAngle()) || 135, shape: projectLogoShape() }} size={48} />
               <View style={{ flex: 1, flexDirection: "column", gap: space.xs }}>
                 <Input testID="project-logo-text" value={projectLogoText()} onChange={projectLogoText.set} placeholder="自动取项目首字" accessibilityLabel="标志文字" maxLength={12} />
                 <Input testID="project-logo-font-size" value={projectLogoFontSize()} onChange={projectLogoFontSize.set} placeholder="字号 8–48" accessibilityLabel="标志字号" />
@@ -409,7 +421,7 @@ function ProjectCreateSheet() {
                 label={source()!.bot!.name}
                 accessibilityLabel={`项目成员 ${source()!.bot!.name}`}
                 onChange={(checked) => setBotMember(source()!.bot!.id, checked)}
-                style={{ minHeight: 44, paddingHorizontal: space.xs }}
+                style={{ ...touchTargetStyle(isMobile()), paddingHorizontal: space.xs }}
               />
             ) : null}
             <Each of={availableBots()} key={(bot) => bot.botId}>
@@ -420,7 +432,7 @@ function ProjectCreateSheet() {
                   label={bot().name}
                   accessibilityLabel={`项目成员 ${bot().name}`}
                   onChange={(checked) => setBotMember(bot().botId, checked)}
-                  style={{ minHeight: 44, paddingHorizontal: space.xs }}
+                  style={{ ...touchTargetStyle(isMobile()), paddingHorizontal: space.xs }}
                 />
               )}
             </Each>
@@ -447,6 +459,7 @@ function ProjectBotGroup(props: {
   const ordered = () => [...props.sessions].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
   const bot = () => ordered()[0]?.bot ?? props.botSummary;
   const expanded = signal(false);
+  const menuOpen = signal(false);
   const latest = () => ordered()[0];
   const others = () => ordered().slice(1);
   const showOthers = () => expanded() || others().some((row) => row.sessionId === workNavigation.selectedSessionId());
@@ -455,18 +468,21 @@ function ProjectBotGroup(props: {
     expanded.set(!showOthers());
   };
   const header = (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 48 }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: rowHeight.session }}>
       {bot() ? <BookAvatar name={bot()!.name} size="sm" /> : <BookAvatar name={props.botId.slice(0, 2)} size="sm" />}
       <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
         <Text style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground }}>{bot()?.name ?? "Bot"}</Text>
         <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{bot()?.title || "Bot"}</Text>
       </View>
       {!props.member ? <Badge variant="outline" label="非项目成员 Bot" /> : null}
+      <IconButton testID={`project-bot-menu-${props.project.projectId}-${props.botId}`} icon="dots" label={`Bot 操作 ${bot()?.name ?? "Bot"}`} onPress={() => menuOpen.set(true)} style={touchTargetStyle(isMobile())} />
     </View>
   );
   return (
     <View testID={`project-bot-${props.project.projectId}-${props.botId}`} style={{ flexDirection: "column", gap: space.xs, paddingLeft: space.lg }}>
       <ContextMenu
+        open={menuOpen()}
+        onOpenChange={(event) => menuOpen.set(event.open)}
         accessibilityLabel={`项目 Bot 操作 ${bot()?.name ?? "Bot"}`}
         trigger={header}
         menu={(
@@ -622,7 +638,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
         <Input testID="session-search" value={searchText()} onChange={searchText.set} placeholder="搜索工作" accessibilityLabel="搜索工作" style={{ borderWidth: 0, backgroundColor: color.input, borderRadius: radius.md, ...corners() }} />
       </View>
       <ScrollArea testID="work-navigation-scroll" accessibilityLabel="工作导航列表" style={{ flex: 1, minHeight: 0 }}>
-        {isLoading() ? <View style={{ padding: space.md, flexDirection: "column", gap: space.md }}><Skeleton lines={2} /><Skeleton lines={2} /><Skeleton lines={2} /></View> : null}
+        {isLoading() ? <View testID="work-navigation-loading" style={{ padding: space.md, flexDirection: "column", gap: space.md }}><Skeleton lines={2} /><Skeleton lines={2} /><Skeleton lines={2} /></View> : null}
         {!isLoading() && store.sessionsError() ? (
           <Empty testID="work-load-error" accessibilityLabel="工作数据加载失败"><EmptyMedia icon="alert" tone="danger" /><EmptyTitle label="工作数据加载失败" /><EmptyDescription label={store.sessionsError() ?? ""} /><EmptyContent><Button variant="outline" icon="refresh" label="重试" onPress={retry} /></EmptyContent></Empty>
         ) : null}
@@ -660,17 +676,27 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                 <Each of={botGroups()} key={(group) => group[0]}>
                   {(group) => {
                     const botId = () => group()[0];
-                    const rows = () => group()[1];
-                    return (
+  const rows = () => group()[1];
+  const menuOpen = signal(false);
+  return (
                       <View testID={`work-bot-${botId()}`} style={{ flexDirection: "column", gap: space.xs }}>
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.xs, minHeight: 44 }}>
-                          <BookAvatar name={rows()[0]?.bot?.name ?? "未分配"} size="default" />
-                          <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
-                            <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>{rows()[0]?.bot?.name ?? "未分配 Bot"}</Text>
-                            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{rows()[0]?.bot?.title ?? "会话归属未记录"}</Text>
-                          </View>
-                          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{rows().length} 条</Text>
-                        </View>
+                        <ContextMenu
+                          open={menuOpen()}
+                          onOpenChange={(event) => menuOpen.set(event.open)}
+                          accessibilityLabel={`Bot 操作 ${rows()[0]?.bot?.name ?? "未分配 Bot"}`}
+                          trigger={(
+                            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.xs, ...touchTargetStyle(isMobile()) }}>
+                              <BookAvatar name={rows()[0]?.bot?.name ?? "未分配"} size="default" />
+                              <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
+                                <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>{rows()[0]?.bot?.name ?? "未分配 Bot"}</Text>
+                                <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{rows()[0]?.bot?.title ?? "会话归属未记录"}</Text>
+                              </View>
+                              <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{rows().length} 条</Text>
+                              <IconButton testID={`work-bot-menu-${botId()}`} icon="dots" label={`Bot 操作 ${rows()[0]?.bot?.name ?? "未分配 Bot"}`} onPress={() => menuOpen.set(true)} style={touchTargetStyle(isMobile())} />
+                            </View>
+                          )}
+                          menu={<ContextMenuItem label="打开最近会话" icon="message" disabled={!rows().length} onSelect={() => { const latest = rows()[0]; if (latest) props.onSelect(latest.sessionId); }} />}
+                        />
                         <View style={{ flexDirection: "column", gap: space.xxs, paddingLeft: space.md }}>
                           <Each of={rows()} key={(row) => row.sessionId}>
                             {(row) => <SessionWorkRow row={row()} activeId={props.activeId} onSelect={() => props.onSelect(row().sessionId)} onCreateFromSession={() => startCreate(row())} />}
@@ -686,7 +712,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
               <View testID="work-projects-list" style={{ flexDirection: "column", gap: space.sm }}>
                 {!can("project.read") ? <Empty testID="projects-permission" accessibilityLabel="没有项目读取权限"><EmptyMedia icon="lock" /><EmptyTitle label="暂无项目读取权限" /><EmptyDescription label="需要 project.read 权限才能浏览项目。" /></Empty> : null}
                 {can("project.read") && !workNavigation.apiAvailable() ? <Empty testID="projects-unavailable" accessibilityLabel="项目能力暂不可用"><EmptyMedia icon="layers" /><EmptyTitle label="项目能力暂不可用" /><EmptyDescription label="当前服务尚未提供项目与账号级置顶接口；会话列表仍可正常使用。" /></Empty> : null}
-                {can("project.read") && workNavigation.apiAvailable() && workNavigation.projectsError() ? <Empty testID="projects-error" accessibilityLabel="项目加载失败"><EmptyMedia icon="alert" tone="danger" /><EmptyTitle label="项目加载失败" /><EmptyDescription label={workNavigation.projectsError() ?? ""} /><EmptyContent><Button variant="outline" icon="refresh" label="重试" onPress={() => void workNavigation.refresh()} /></EmptyContent></Empty> : null}
+                {can("project.read") && workNavigation.apiAvailable() && workNavigation.projectsError() ? <Empty testID="projects-error" accessibilityLabel="项目加载失败"><EmptyMedia icon="alert" tone="danger" /><EmptyTitle label="项目加载失败" /><EmptyDescription label={workNavigation.projectsError() ?? ""} /><EmptyContent><Button testID="projects-retry" variant="outline" icon="refresh" label="重试" onPress={() => void workNavigation.refresh()} /></EmptyContent></Empty> : null}
                 {can("project.read") && workNavigation.apiAvailable() && !workNavigation.projectsError() && projects().length === 0 ? <Empty testID="projects-empty" accessibilityLabel="还没有项目"><EmptyMedia icon="layers" /><EmptyTitle label="还没有项目" /><EmptyDescription label="先建一个项目，再把 Bot 与会话按工作目标组织起来。" /><EmptyContent>{can("project.manage") ? <Button icon="plus" label="新建项目" onPress={() => startCreate()} /> : null}</EmptyContent></Empty> : null}
                 {can("project.read") && workNavigation.apiAvailable() ? (
                   <Each of={projects()} key={(project) => project.projectId}>
@@ -696,22 +722,34 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                       const newest = () => projectLast().get(project().projectId);
                       const highlighted = () => workNavigation.selectedProjectId() === project().projectId;
                       const members = () => details()[project().projectId]?.members ?? [];
+                      const projectMenuOpen = signal(false);
                       return (
                         <View testID={`work-project-${project().projectId}`} style={{ flexDirection: "column", gap: space.sm, paddingBottom: space.sm }}>
-                          <Button
-                            testID={`work-project-toggle-${project().projectId}`}
-                            variant="ghost"
-                            accessibilityLabel={`展开项目 ${project().name}`}
-                            style={{ minHeight: 56, flexDirection: "row", alignItems: "center", justifyContent: "flex-start", gap: space.md, paddingHorizontal: space.sm, backgroundColor: highlighted() ? color.selected : undefined }}
-                            onPress={() => workNavigation.toggleProject(project().projectId)}
-                          >
-                            <ProjectLogo name={project().name} logo={project().logo} />
-                            <View style={{ flex: 1, minWidth: 0, flexDirection: "column", alignItems: "flex-start", gap: space.xxs }}>
-                              <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>{project().name}</Text>
-                              <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>{newest() ? `${botTitle(newest()!)} · ${preview(newest()!)}` : project().description || "还没有会话"}</Text>
-                            </View>
-                            <Badge variant="secondary" label={`${botIds().length} Bot`} />
-                          </Button>
+                          <ContextMenu
+                            open={projectMenuOpen()}
+                            onOpenChange={(event) => projectMenuOpen.set(event.open)}
+                            accessibilityLabel={`项目操作 ${project().name}`}
+                            trigger={(
+                              <View style={{ flexDirection: "row", alignItems: "center", gap: space.xxs }}>
+                                <Button
+                                  testID={`work-project-toggle-${project().projectId}`}
+                                  variant="ghost"
+                                  accessibilityLabel={`展开项目 ${project().name}`}
+                                  style={{ flex: 1, minHeight: rowHeight.sessionTall, flexDirection: "row", alignItems: "center", justifyContent: "flex-start", gap: space.md, paddingHorizontal: space.sm, backgroundColor: highlighted() ? color.selected : undefined }}
+                                  onPress={() => workNavigation.toggleProject(project().projectId)}
+                                >
+                                  <ProjectLogo name={project().name} logo={project().logo} />
+                                  <View style={{ flex: 1, minWidth: 0, flexDirection: "column", alignItems: "flex-start", gap: space.xxs }}>
+                                    <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>{project().name}</Text>
+                                    <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>{newest() ? `${botTitle(newest()!)} · ${preview(newest()!)}` : project().description || "还没有会话"}</Text>
+                                  </View>
+                                  <Badge variant="secondary" label={`${botIds().length} Bot`} />
+                                </Button>
+                                <IconButton testID={`work-project-menu-${project().projectId}`} icon="dots" label={`项目操作 ${project().name}`} onPress={() => projectMenuOpen.set(true)} style={touchTargetStyle(isMobile())} />
+                              </View>
+                            )}
+                            menu={<ContextMenuItem label={workNavigation.expandedProjects().includes(project().projectId) ? "收起项目" : "展开项目"} icon="layers" onSelect={() => workNavigation.toggleProject(project().projectId)} />}
+                          />
                           {workNavigation.expandedProjects().includes(project().projectId) ? (
                             <View testID={`work-project-expanded-${project().projectId}`} style={{ flexDirection: "column", gap: space.md }}>
                               {can("project.manage") && botAccess.bots().some((bot) => !bot.archived && !botIds().includes(bot.botId)) ? (

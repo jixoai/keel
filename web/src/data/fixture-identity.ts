@@ -493,7 +493,28 @@ const fixtureCanGrant = (grants: Array<{ key: string; scope: PermissionScope }>)
     return held !== undefined && fixtureScopeRank(held) >= fixtureScopeRank(grant.scope);
   });
 
+export interface FixtureIdentityOptions {
+  navigationDelayMs?: number;
+  navigationFailOnce?: boolean;
+  deniedPermissions?: Array<"session.read" | "project.read" | "project.manage" | "session.pin">;
+}
+
 export class FixtureIdentity implements IdentityApi {
+  private navigationFailurePending: boolean;
+
+  constructor(private readonly options: FixtureIdentityOptions = {}) {
+    this.navigationFailurePending = options.navigationFailOnce === true;
+  }
+
+  private async beforeNavigationRead(): Promise<void> {
+    const delay = Math.max(0, Math.floor(this.options.navigationDelayMs ?? 0));
+    if (delay > 0) await new Promise<void>((resolve) => setTimeout(resolve, delay));
+    if (this.navigationFailurePending) {
+      this.navigationFailurePending = false;
+      throw new KeelApiError(503, "工作导航 fixture 暂时不可用，请重试。", [], undefined, "fixture_navigation_unavailable");
+    }
+  }
+
   private readonly roles: RoleView[] = [
     { roleId: id("role-butler"), name: "管家", instruction: "听懂一句话需求，组建团队、配权限、跑起来，并让人看懂你做了什么。" },
     { roleId: id("role-support"), name: "客服专员", instruction: "客服一线：查订单、拟回复、升级人工。" },
@@ -679,7 +700,7 @@ export class FixtureIdentity implements IdentityApi {
         projectId: FIXTURE_WORK_PROJECT_ID,
         name: "发布准备",
         description: "发布版本的验收、审批与资料整理。",
-        logo: { text: "发", pattern: "dots", shape: "rounded", gradientStart: "#d8e9ff", gradientEnd: "#d9f4e7", gradientAngle: 135 },
+        logo: { text: "🚀发", pattern: "dots", shape: "circle", gradientStart: "#2563eb", gradientEnd: "#14b8a6", gradientAngle: 135 },
         createdAt: daysAgoIso(6),
         updatedAt: daysAgoIso(1),
       },
@@ -976,6 +997,8 @@ export class FixtureIdentity implements IdentityApi {
   ];
 
   async whoami(): Promise<WhoAmI> {
+    const permissions = { ...CURRENT_PERMISSIONS };
+    for (const key of this.options.deniedPermissions ?? []) delete permissions[key];
     return {
       tenantId: TENANT_ID,
       accountId: CURRENT_ACCOUNT.accountId,
@@ -984,7 +1007,7 @@ export class FixtureIdentity implements IdentityApi {
       kind: CURRENT_ACCOUNT.kind,
       disabled: false,
       isSuperAdmin: false,
-      permissions: { ...CURRENT_PERMISSIONS },
+      permissions,
     };
   }
 
@@ -1030,12 +1053,14 @@ export class FixtureIdentity implements IdentityApi {
   }
 
   async listProjects(): Promise<WorkProject[]> {
+    await this.beforeNavigationRead();
     return [...this.projectRows.values()]
       .map(({ project }) => ({ ...project, logo: { ...project.logo } }))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
   async getProjectDetail(projectId: string): Promise<ProjectDetail> {
+    await this.beforeNavigationRead();
     const row = this.projectRows.get(projectId);
     if (!row) throw new KeelApiError(404, "没有找到这个项目。", [], undefined, "not_found");
     return {
@@ -1086,6 +1111,7 @@ export class FixtureIdentity implements IdentityApi {
   }
 
   async listSessionPins(): Promise<PinSnapshot> {
+    await this.beforeNavigationRead();
     return this.pinSnapshot();
   }
 

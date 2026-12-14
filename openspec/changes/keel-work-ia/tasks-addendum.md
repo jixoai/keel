@@ -32,7 +32,7 @@
 - [ ] A7 真实 PG/RLS 未验证：本机无 `KEEL_TEST_DSN`，`projects_pg_test.go` 全部 skip。
       必须由 CI 的 PostgreSQL job 补证，在此之前不计为通过。
 
-## Phase 3a — WorkNavigation Web slice（2026-12-14；partial delivery）
+## Phase 3a — WorkNavigation Web slice（2026-12-14；三态证据齐全，独立复核待完成）
 
 - [x] 三视图共用 Session 投影；Bots/Projects 排除共享会话、Sessions 纳入共享会话；视图偏好本机持久化。
 - [x] Project 层级、Session Project chips 跳转、显式 Bot 成员创建；来源 Session 只预选其 Bot，提交集合由最终勾选确定。
@@ -41,4 +41,14 @@
 - [x] 重基后的 Web package 构建成功；fixture E2E HTML 10 步 PASS（不替代真实后端证明）；视觉覆盖报告 16 个改动文件、UNCOVERED=0，5 张 PNG 已解码并通过像素健全门。
 - [x] TUI test-seam 验收：历史 wall-clock 5 轮顺序复测中 3 绿、2 红（同一压缩会话行 “has no native view”）；等待 test id 与改动画触发条件均不能消除复现。测试改用 NSH 官方手动时钟后，隔离旅程 8/8 通过；5 轮全套逐一核对日志与 JUnit，均为 21/21，failure/error/skipped 均为 0，作为 test-seam 修正验收证据，不宣称生产 native-view 根因已修复。无固定 sleep、重试或放宽断言。逐轮 transcript/JUnit 在忽略报告目录 `tui-flake-matrix/`、`tui-manual-clock/`、`tui-manual-clock-full/`。
 - [ ] 独立 A/B/C 复核与 P0/P1 销账；实现方不自评替代复核。
+
+## 轴 C 证据补充（2026-12-14；三态视觉证据齐全，独立复核待完成）
+
+- [x] 390×844 light 实际截图：Bots、Projects、Sessions；Session pin 区和置顶操作菜单；Project 创建表单。截图位于忽略报告目录 `visual-audit/axis-c/`。
+- [x] 真实复合项目标志（🚀+文字、蓝/青渐变、点阵、圆形）已在 Project 行与 Session Project chip 的截图中呈现；三层可见行右侧菜单按钮有实际屏幕证据，Session 右侧按钮已打开菜单验证。
+- [x] Loading 真实导航骨架截图：IAB fixture projection delay 下，1280×900 dark 与 390×844 light；证据 `visual-audit/axis-c/states/loading-1280-dark.png`、`loading-390-light.png`。这是 WorkNavigation 列表 skeleton，不是全局 reconnect overlay。
+- [x] TUI/head 状态断言：一次性 navigation projection 错误可见 Retry，点击后 FixtureIdentity 恢复并显示项目；缺 `project.read` 时 capability gate 展示 `需要 project.read 权限才能浏览项目。`。重基后五轮完整手动时钟 App TUI 均 25/25、0 failure；日志 `tui-manual-clock-post-291/`。
+- [x] navigation-data error 实际 IAB fixture 截图：`visual-audit/axis-c/states/error-390-light.png`（390×844 light，项目加载错误 + Retry，无 global reconnect 遮挡）。
+- [x] permission-denied 实际 IAB fixture 截图：`visual-audit/axis-c/states/permission-denied-390-light.png`（390×844 light，`project.read` capability denial 及解释文案）。
+- [ ] 代码复核与 A/B/C 独立复核、P0/P1 销账仍待完成；此前所有指定门禁已在 #291 rebase 后通过，但评审未完成前不冻结新 SHA、不归档整体 change。历史 wall-clock 3/5 及手动时钟 5×21/21、22/22 仅为历史记录，不代表最新实现的复验。
 - [ ] Device/Sandbox、Board 关联与其它后续切片未在本 Phase 3a UI slice 中实现；不得据此勾选或归档整体 change。
