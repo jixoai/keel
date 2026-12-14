@@ -259,11 +259,18 @@ function parseExcludedExports(manifest) {
   const block = /export const EXCLUDED_KIT_EXPORTS[^=]*=\s*\{([\s\S]*?)\n\};/.exec(text);
   if (!block) throw new Error("EXCLUDED_KIT_EXPORTS is missing or not statically parseable");
   const exclusions = new Map();
-  for (const match of block[1].matchAll(/^\s*([A-Za-z_$][\w$]*):\s*["']([^"']*)["']/gm)) {
+  for (const match of block[1].matchAll(/([A-Za-z_$][\w$]*):\s*["']([^"']*)["']/g)) {
     if (!match[2].trim()) throw new Error(`empty exclusion rationale: ${match[1]}`);
     exclusions.set(match[1], match[2].trim());
   }
-  const children = [...exclusions].filter(([, rationale]) => /^Covered as .*composite child/i.test(rationale)).map(([name]) => name);
+  const childBlock = /export const KIT_COMPOSITE_CHILDREN[^=]*=\s*\[([\s\S]*?)\]/.exec(text);
+  const explicitChildren = childBlock
+    ? [...childBlock[1].matchAll(/["']([A-Za-z_$][\w$]*)["']/g)].map((match) => match[1])
+    : [];
+  const children = [...new Set([
+    ...explicitChildren,
+    ...[...exclusions].filter(([, rationale]) => /^Covered as .*composite child/i.test(rationale)).map(([name]) => name),
+  ])];
   return { exclusions, children };
 }
 
@@ -310,8 +317,7 @@ function generate({ kit, manifest, out }) {
   }
   const { exclusions, children } = parseExcludedExports(path.join(path.dirname(manifest), "preview", "preview-manifest.tsx"));
   const classified = new Set([...manifestNames, ...subNames, ...children, ...exclusions.keys()]);
-  const barrel = findBarrel(kit);
-  const publicNames = names.filter((name) => barrel && barrelReaches(barrel, scanKit(kit), name));
+  const publicNames = names.filter((name) => barrel && barrelReaches(barrel, modules, name));
   const unclassified = publicNames.filter((name) => !classified.has(name));
   if (unclassified.length) throw new Error(`unclassified public kit exports (${unclassified.length}): ${unclassified.join(", ")}`);
 
