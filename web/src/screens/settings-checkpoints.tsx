@@ -269,7 +269,7 @@ function SessionsEmpty() {
           size="sm"
           variant="outline"
           icon="refresh"
-          label="刷新会话列表"
+          label="重新读取会话列表"
           onPress={() => {
             // Read the list first: the policy needs a session to project.
             void (async () => {
@@ -373,7 +373,7 @@ export function CheckpointsSection() {
                   size="sm"
                   variant="outline"
                   icon="refresh"
-                  label="刷新策略"
+                  label="重新读取策略"
                   loading={store.checkpointPolicyLoading()}
                   disabled={store.checkpointPolicyLoading()}
                   onPress={() => void store.loadCheckpointPolicy()}

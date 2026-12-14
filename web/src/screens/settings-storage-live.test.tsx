@@ -28,21 +28,21 @@ test("TUI: 存储实时——stream 打开后徽标显示「实时」，快照�
   expect(joined(app)).toContain("实时");
 });
 
-test("TUI: 存储实时——stream 不可用时页面回落到轮询并如实标注", async () => {
+test("TUI: 存储实时——stream 不可用时页面标注不支持实时", async () => {
   const app = await openSection("unsupported");
   await app.waitFor("id:settings-storage");
   await app.waitFor("id:settings-storage-stream");
   // The deployments' refusal is a fallback, not an error face: the reads still
-  // landed and the badge says 轮询.
-  expect(joined(app)).toContain("轮询");
+  // landed and the badge explains the fallback rather than calling it polling.
+  expect(joined(app)).toContain("不支持实时");
   expect(app.shows("id:settings-storage-error")).toBe(false);
   expect(app.shows("id:settings-storage-mount-team-pg")).toBe(true);
 });
 
-test("TUI: 存储实时——403 同样回落到轮询，不伪装成实时", async () => {
+test("TUI: 存储实时——403 同样使用兜底读取，不伪装成实时", async () => {
   const app = await openSection("denied");
   await app.waitFor("id:settings-storage-stream");
-  expect(joined(app)).toContain("轮询");
+  expect(joined(app)).toContain("兜底读取");
   // A 403 on the *tail* is not the page's permission face: the reads answered.
   expect(app.shows("id:settings-storage-read-only")).toBe(false);
 });
