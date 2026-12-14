@@ -38,9 +38,11 @@ func TestImageAdapterRefusesLoopbackAssetURL(t *testing.T) {
 	}
 }
 
-// TestImageAspectRatioMapsToWireSize pins the Hermes static parameter: the
-// adapter turns aspect_ratio into the OpenAI-images size, while an explicit
-// keel-extension size wins.
+// TestImageAspectRatioMapsToWireSize pins the synchronous OpenAI-images wire
+// form: aspect_ratio is normalized to a ratio token first, then this wire sends
+// WIDTHxHEIGHT size and never aspect_ratio. The three Hermes values keep their
+// historic pixel sizes, ratio tokens share the same orientation buckets, and an
+// explicit keel-extension size wins.
 func TestImageAspectRatioMapsToWireSize(t *testing.T) {
 	cases := []struct {
 		aspectRatio string
@@ -51,21 +53,36 @@ func TestImageAspectRatioMapsToWireSize(t *testing.T) {
 		{aspectRatio: "portrait", want: "1024x1536"},
 		{aspectRatio: "square", want: "1024x1024"},
 		{aspectRatio: "Portrait", want: "1024x1536"},
+		{aspectRatio: "16:9", want: "1536x1024"},
+		{aspectRatio: "4:3", want: "1536x1024"},
 		{aspectRatio: "portrait", size: "512x512", want: "512x512"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.aspectRatio+"/"+tc.size, func(t *testing.T) {
-			provider := &fakeImageProvider{batch: ImageBatch{
-				Assets: []ProviderAsset{{Data: []byte("png"), Mime: "image/png"}},
-			}}
+			var posted map[string]any
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if err := json.NewDecoder(r.Body).Decode(&posted); err != nil {
+					t.Errorf("decode body: %v", err)
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"data":[{"b64_json":"cG5n","mime_type":"image/png"}]}`))
+			}))
+			defer server.Close()
+			provider, err := NewHTTPImageProvider(HTTPImageConfig{BaseURL: server.URL, Model: "img-1"})
+			if err != nil {
+				t.Fatal(err)
+			}
 			adapter := &ImageAdapter{Provider: provider, Store: &recordingStore{}}
 			if _, err := adapter.Generate(context.Background(), "session", ImageRequest{
 				Prompt: "a kite", AspectRatio: tc.aspectRatio, Size: tc.size,
 			}); err != nil {
 				t.Fatal(err)
 			}
-			if got := provider.requests[0].Size; got != tc.want {
-				t.Fatalf("wire size = %q, want %q", got, tc.want)
+			if got := posted["size"]; got != tc.want {
+				t.Fatalf("wire size = %#v, want %q", got, tc.want)
+			}
+			if _, ok := posted["aspect_ratio"]; ok {
+				t.Fatalf("the synchronous wire must not send aspect_ratio: %#v", posted)
 			}
 		})
 	}
@@ -79,6 +96,23 @@ func TestImageAspectRatioMapsToWireSize(t *testing.T) {
 	}
 	if len(provider.requests) != 0 {
 		t.Fatal("provider was called with an invalid aspect ratio")
+	}
+}
+
+// TestImageAspectRatioInvalidListsEveryChoice: a caller that can pass both the
+// Hermes aliases and ratio tokens gets the full legal set back, not a subset.
+func TestImageAspectRatioInvalidListsEveryChoice(t *testing.T) {
+	provider := &fakeImageProvider{panicValue: "provider must not be called"}
+	_, err := (&ImageAdapter{Provider: provider, Store: &recordingStore{}}).
+		Generate(context.Background(), "session", ImageRequest{Prompt: "x", AspectRatio: "wide"})
+	var typed *Error
+	if !asAdapterError(err, &typed) || typed.Kind != KindRequest {
+		t.Fatalf("error = %v", err)
+	}
+	for _, choice := range []string{"landscape", "portrait", "square", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"} {
+		if !strings.Contains(typed.Message, choice) {
+			t.Fatalf("error %q does not list %q", typed.Message, choice)
+		}
 	}
 }
 

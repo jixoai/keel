@@ -240,9 +240,9 @@ func runImage(baseURL, apiKey, model string, store *layerfs.Store, fetcher media
 		Fetcher:  fetcher,
 	}
 	request := mediaadapter.ImageRequest{
-		Prompt: strings.TrimSpace(os.Getenv("KEEL_E2E_IMAGE_PROMPT")),
-		Size:   "1024x1024",
-		N:      1,
+		Prompt:      strings.TrimSpace(os.Getenv("KEEL_E2E_IMAGE_PROMPT")),
+		AspectRatio: "square",
+		N:           1,
 	}
 	// The task-job wire journals the billable submit by durable tool-call
 	// identity; use the same single identity the real runner would pass.

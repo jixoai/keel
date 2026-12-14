@@ -281,8 +281,9 @@ func TestImageProviderHTTPErrorCarriesStatusAndRetryability(t *testing.T) {
 	}
 }
 
-// TestImageToolAcceptsTheHermesAspectRatio: the model-facing schema carries the
-// Hermes static aspect_ratio and the tool maps it to the wire size.
+// TestImageToolAcceptsTheHermesAspectRatio: the model-facing schema carries both
+// the Hermes aliases and the provider ratio tokens; the adapter normalizes both
+// to one canonical token and leaves the wire form to the provider.
 func TestImageToolAcceptsTheHermesAspectRatio(t *testing.T) {
 	provider := &fakeImageProvider{
 		batch: ImageBatch{Model: "img-1", Assets: []ProviderAsset{{Data: []byte("png"), Mime: "image/png"}}},
@@ -296,8 +297,8 @@ func TestImageToolAcceptsTheHermesAspectRatio(t *testing.T) {
 	if result.IsError != nil && *result.IsError {
 		t.Fatalf("tool result = %+v", result)
 	}
-	if got := provider.requests[0].Size; got != "1024x1536" {
-		t.Fatalf("wire size = %q, want the portrait mapping", got)
+	if got := provider.requests[0]; got.AspectRatio != "9:16" || got.Size != "" {
+		t.Fatalf("request = %+v, want the normalized 9:16 token and no resolved pixel size", got)
 	}
 	var output ImageToolOutput
 	if err := json.Unmarshal([]byte(contentText(t, result.Content)), &output); err != nil {
@@ -305,5 +306,17 @@ func TestImageToolAcceptsTheHermesAspectRatio(t *testing.T) {
 	}
 	if !output.Success || len(output.Images) != 1 {
 		t.Fatalf("output = %+v", output)
+	}
+
+	// A ratio token is accepted directly, too.
+	result, err = tool.Execute(ctx, "call-token", json.RawMessage(`{"prompt":"a kite","aspect_ratio":"16:9"}`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError != nil && *result.IsError {
+		t.Fatalf("ratio token result = %+v", result)
+	}
+	if got := provider.requests[1]; got.AspectRatio != "16:9" || got.Size != "" {
+		t.Fatalf("ratio token request = %+v", got)
 	}
 }

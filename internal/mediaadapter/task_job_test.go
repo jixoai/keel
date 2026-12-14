@@ -23,7 +23,9 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -217,9 +219,9 @@ func TestTaskJobImageSubmitsPollsAndDownloadsResultURL(t *testing.T) {
 	provider := newTaskImageProvider(t, fixture.server.URL, nil)
 
 	batch, err := provider.GenerateImage(taskJobContext(t, "session-task-image", "call-task-image"), ImageRequest{
-		Prompt: "a red paper lantern on a windowsill",
-		Size:   "1024x1024",
-		N:      1,
+		Prompt:      "a red paper lantern on a windowsill",
+		AspectRatio: "landscape",
+		N:           1,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -243,13 +245,82 @@ func TestTaskJobImageSubmitsPollsAndDownloadsResultURL(t *testing.T) {
 	if bodies[0]["model"] != "muse-image-ext" || bodies[0]["prompt"] != "a red paper lantern on a windowsill" {
 		t.Fatalf("submit body = %+v", bodies[0])
 	}
-	if bodies[0]["size"] != "1024x1024" || bodies[0]["n"] != float64(1) {
-		t.Fatalf("size/n = %#v/%#v", bodies[0]["size"], bodies[0]["n"])
+	if bodies[0]["aspect_ratio"] != "16:9" || bodies[0]["n"] != float64(1) {
+		t.Fatalf("aspect_ratio/n = %#v/%#v", bodies[0]["aspect_ratio"], bodies[0]["n"])
+	}
+	// Issue #294: Muse rejects pixel sizes; the task-job image wire must never
+	// send one.
+	if _, ok := bodies[0]["size"]; ok {
+		t.Fatalf("submit body must not carry size: %+v", bodies[0])
 	}
 	for _, value := range fixture.authHeaders() {
 		if value != "Bearer task-key" {
 			t.Fatalf("auth header = %q", value)
 		}
+	}
+}
+
+// TestTaskJobImageAspectRatioTokensShareOneBody: "landscape" is an alias for the
+// "16:9" ratio token, so both inputs must produce the same submit body.
+func TestTaskJobImageAspectRatioTokensShareOneBody(t *testing.T) {
+	fixture := newTaskJobServer(t)
+	for index, input := range []string{"landscape", "16:9"} {
+		provider := newTaskImageProvider(t, fixture.server.URL, nil)
+		ctx := taskJobContext(t, "session-alias-"+strconv.Itoa(index), "call-alias-"+strconv.Itoa(index))
+		if _, err := provider.GenerateImage(ctx, ImageRequest{
+			Prompt:      "a red paper lantern on a windowsill",
+			AspectRatio: input,
+		}); err != nil {
+			t.Fatalf("%s: %v", input, err)
+		}
+	}
+	bodies := fixture.submitBodies()
+	if len(bodies) != 2 {
+		t.Fatalf("submit bodies = %+v", bodies)
+	}
+	if !reflect.DeepEqual(bodies[0], bodies[1]) {
+		t.Fatalf("landscape body = %+v, 16:9 body = %+v", bodies[0], bodies[1])
+	}
+	if bodies[0]["aspect_ratio"] != "16:9" {
+		t.Fatalf("aspect_ratio = %#v", bodies[0]["aspect_ratio"])
+	}
+	if _, ok := bodies[0]["size"]; ok {
+		t.Fatalf("submit body must not carry size: %+v", bodies[0])
+	}
+}
+
+// TestTaskJobImageRejectsExplicitPixelSize: the task-job image wire sends ratio
+// tokens only. An explicit pixel size is refused before the billable submit (and
+// before a journal record) with a wire-specific explanation.
+func TestTaskJobImageRejectsExplicitPixelSize(t *testing.T) {
+	fixture := newTaskJobServer(t)
+	provider := newTaskImageProvider(t, fixture.server.URL, nil)
+	adapter := &ImageAdapter{Provider: provider, Store: &recordingStore{}}
+	_, err := adapter.Generate(taskJobContext(t, "session-explicit-size", "call-explicit-size"), "session-explicit-size", ImageRequest{
+		Prompt:      "a red paper lantern",
+		AspectRatio: "landscape",
+		Size:        "1536x1024",
+	})
+	typed := decodeTaskFailure(t, err)
+	if typed.Kind != KindRequest {
+		t.Fatalf("kind = %q, want %q", typed.Kind, KindRequest)
+	}
+	if len(typed.Fields) == 0 || typed.Fields[0].Field != "size" {
+		t.Fatalf("fields = %+v, want size", typed.Fields)
+	}
+	if !strings.Contains(typed.Message, "task-job") || !strings.Contains(typed.Message, "aspect_ratio") {
+		t.Fatalf("message %q must name the task-job wire and aspect_ratio", typed.Message)
+	}
+	if submits, polls, downloads := fixture.snapshot(); submits != 0 || polls != 0 || downloads != 0 {
+		t.Fatalf("requests = submit %d poll %d download %d, want none", submits, polls, downloads)
+	}
+	journal := provider.journal.(*LayerFSVideoJobJournal)
+	entries, readErr := os.ReadDir(journal.Dir)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("journal entries = %d, want 0 (validation must precede reserve)", len(entries))
 	}
 }
 
