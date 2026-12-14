@@ -118,6 +118,7 @@
       "src/open-intelligent/catalog/inventory.test.ts",
       "src/plugins/registry.test.ts",
       "src/screens/board/board.tui.test.tsx",
+      "src/screens/approval-prompt.tui.test.tsx",
       "src/screens/books/bots-teams.tui.test.tsx",
       "src/screens/books/i18n-english.tui.test.tsx",
       "src/screens/books/management.test.ts",
