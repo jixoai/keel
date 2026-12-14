@@ -20,7 +20,7 @@ func TestPGProjectStoreAndPins(t *testing.T) {
 
 	project, err := st.CreateProject(ctx, ProjectRecord{
 		TenantID: tenant, ProjectID: uuid.New(), Name: "PG 项目",
-		Logo: json.RawMessage(`{"text":"P"}`),
+		Logo: json.RawMessage(`{"fileId":"` + uuid.NewString() + `"}`),
 	})
 	if err != nil {
 		t.Fatal(err)

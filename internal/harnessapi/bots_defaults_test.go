@@ -55,6 +55,9 @@ func TestDecodeAvatarStrictRefusesUnknownKeys(t *testing.T) {
 	if _, err := decodeAvatarStrict([]byte(`{"kind":"text","text":"K","bogus":1}`)); err == nil {
 		t.Fatal("unknown avatar key was accepted")
 	}
+	if _, err := decodeAvatarStrict([]byte(`{"kind":"mascot"}{"kind":"text","text":"K"}`)); err == nil {
+		t.Fatal("a trailing JSON value was accepted as the avatar")
+	}
 	avatar, err := decodeAvatarStrict([]byte(`{"kind":"mascot","nonce":0}`))
 	if err != nil {
 		t.Fatalf("valid avatar: %v", err)

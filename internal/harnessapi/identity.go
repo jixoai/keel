@@ -275,6 +275,24 @@ func writeIdentityError(w http.ResponseWriter, status int, code, message string)
 	writeJSON(w, status, map[string]any{"error": message, "code": code})
 }
 
+// identityRasterMimes are the only image types an identity mark (project logo,
+// Bot avatar) may reference. SVG is deliberately absent: /v1/files serves blob
+// bytes on the app origin, and an SVG can carry script. The renderer uploads
+// PNG for these marks; other raster formats stay readable for imported images.
+var identityRasterMimes = map[string]bool{
+	"image/png":  true,
+	"image/jpeg": true,
+	"image/webp": true,
+	"image/gif":  true,
+}
+
+// identityRasterMime reports whether mime (including parameters) is a raster
+// image type allowed as an identity mark.
+func identityRasterMime(mime string) bool {
+	base := strings.ToLower(strings.TrimSpace(strings.SplitN(mime, ";", 2)[0]))
+	return identityRasterMimes[base]
+}
+
 // writeStoreError maps the identity store's sentinels to HTTP statuses.
 func writeStoreError(w http.ResponseWriter, err error) {
 	switch {

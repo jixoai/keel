@@ -1700,6 +1700,12 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	h.Set("Accept-Ranges", "bytes")
 	h.Set("Cache-Control", "private, max-age=3600")
+	// A blob is user content. Never let a browser sniff it into a document, and
+	// never let a top-level navigation render it inline on the app origin: an
+	// SVG (or a mislabelled upload) must download instead of executing. Image
+	// subresources (<Image>) ignore Content-Disposition, so avatars still paint.
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Content-Disposition", "attachment")
 	if meta.Mime != "" {
 		h.Set("Content-Type", meta.Mime)
 	}

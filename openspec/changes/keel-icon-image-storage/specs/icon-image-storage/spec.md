@@ -1,0 +1,142 @@
+# icon-image-storage Specification
+
+## Purpose
+
+Defines how a user-authored text/emoji icon becomes a real image artifact:
+rendered on the client, uploaded to the platform blob store, and referenced by
+id. Recipes may describe an editor draft; they are never the persisted icon.
+
+## ADDED Requirements
+
+### Requirement: A saved icon is a rendered image blob
+
+Saving a text/emoji icon (a project logo or a Bot avatar) MUST render the
+composed icon to an image and upload it through `POST /v1/files`. Only the
+returned `fileId` MUST be persisted. The persisted document MUST NOT contain the
+composition recipe (`text`, `fontSize`, `pattern`, `gradient*`, `preset`).
+
+The renderer MUST produce a PNG through NSH's `OffscreenCanvas`. Where the host
+has no offscreen canvas (`ERR_FEATURE_UNAVAILABLE_ON_PLATFORM`: TUI, headless
+test runs), the editor MUST keep the text/emoji input but disable saving and
+explain that the host cannot render an image; it MUST NOT persist an SVG or a
+recipe. Self-contained SVG helpers MAY exist for fixture/offline art only, and
+MUST NOT enter the identity-image write path.
+
+Only raster MIME types MUST be accepted as identity images: `image/png`,
+`image/jpeg`, `image/webp`, `image/gif`. An `image/svg+xml` reference MUST be a
+400, because a blob served on the app origin can carry script.
+
+#### Scenario: web/native save
+- **WHEN** the user saves an icon with text `🚀发`, dots, a gradient and a circle
+- **THEN** a PNG blob is rendered and uploaded
+- **AND** the write carries only the returned `fileId`
+
+#### Scenario: host without an offscreen canvas
+- **WHEN** `OffscreenCanvas.convertToBlob` rejects with
+  `ERR_FEATURE_UNAVAILABLE_ON_PLATFORM`
+- **THEN** the save action is unavailable with an honest reason
+- **AND** no SVG blob and no recipe document is written
+
+#### Scenario: an SVG reference is refused
+- **WHEN** a project logo or Bot avatar names a complete `image/svg+xml` upload
+- **THEN** the API answers 400 and does not write the mark
+
+### Requirement: Project logo references a complete image upload
+
+`projects.logo` MUST be `{}` or `{"fileId":"<uuid>"}`. Create and update MUST
+refuse any other member (including the retired `text`, `pattern`, `gradient*`
+and `shape` keys) with a 400.
+
+When `fileId` is present, the API MUST prove it names an existing, complete,
+raster image blob of the same tenant. A missing, incomplete, non-image, SVG or
+cross-tenant blob MUST be a 400 and MUST NOT write the project.
+
+#### Scenario: image logo round-trip
+- **GIVEN** this tenant completed an image upload
+- **WHEN** `POST /v1/projects` or `PATCH /v1/projects/{id}` sends
+  `{"logo":{"fileId":"<id>"}}`
+- **THEN** the response and every later read carry the same reference
+- **AND** the stored JSON holds no recipe keys
+
+#### Scenario: incomplete / foreign / non-image upload
+- **WHEN** the logo names a metadata-only upload, another tenant's blob, or a
+  `text/plain` blob
+- **THEN** the API answers 400 and no project row is created or changed
+
+#### Scenario: recipe document refused
+- **WHEN** a create/update sends `{"logo":{"text":"售","shape":"square"}}`
+- **THEN** the API answers 400 and the store does not accept the document
+
+### Requirement: Bot text avatar is an input, not a stored kind
+
+The Bot editor MAY accept a text/emoji avatar input. Saving it MUST render that
+input to an image, upload it, and write `{"kind":"image","fileId":"<id>"}`.
+`POST /v1/bots` and `PATCH /v1/bots/{id}` MUST refuse a `kind:"text"` avatar
+with a field-level 400.
+
+A stored legacy `kind:"text"` row MUST still be projected and displayed as its
+glyph (honest read); no reader may invent a different avatar for it, and no
+write path in this repository may produce a new one.
+
+#### Scenario: text input save
+- **WHEN** the user types `售` in the Bot avatar field and saves
+- **THEN** the client uploads a rendered image and PATCHes
+  `{"avatar":{"kind":"image","fileId":"…"}}`
+- **AND** the Bot read returns the image avatar
+
+#### Scenario: text write refused
+- **WHEN** a client PATCHes `{"avatar":{"kind":"text","text":"K"}}`
+- **THEN** the API answers 400 with a field error, and the stored avatar is
+  unchanged
+
+#### Scenario: legacy text row read
+- **GIVEN** a Bot row already stores `{"kind":"text","text":"K"}`
+- **WHEN** the Bot is read or listed
+- **THEN** the projection returns that text avatar unchanged
+- **AND** the UI renders `K`
+
+### Requirement: Consumers render the stored image
+
+A consumer MUST display the icon through the platform blob path:
+`/v1/files/<fileId>` with a `file:<id>` web ticket, or a fixture-provided image
+URL under the development transport. On the web page the path MAY stay relative
+to the page origin; on a native shell whose Image/fetch accepts absolute URLs
+only, it MUST carry the launch's API origin. A consumer MUST NOT re-run the
+composition recipe from a persisted document.
+
+#### Scenario: live blob image
+- **WHEN** a project chip or Bot avatar references a stored image
+- **THEN** it renders the blob bytes
+
+#### Scenario: native absolute URL
+- **WHEN** the app runs in the native shell (an API origin is configured)
+- **THEN** the image source is `http(s)://<api-origin>/v1/files/<fileId>` with
+  the file ticket, not a bare path
+
+#### Scenario: fixture transport
+- **WHEN** the app runs with `?fixture=1`
+- **THEN** seeded projects and Bots resolve their `fileId` to real image bytes
+  and the rendered markup contains an `<Image>`, not a recipe-drawn mark
+
+### Requirement: Blob responses cannot execute on the app origin
+
+`GET /v1/files/{id}` MUST answer with `X-Content-Type-Options: nosniff` and
+`Content-Disposition: attachment`, so a top-level navigation downloads user
+content instead of rendering it inline. Image subresources MUST still paint
+(they ignore the attachment disposition).
+
+#### Scenario: SVG attachment navigation
+- **WHEN** a caller navigates directly to `/v1/files/{id}` for an SVG upload
+- **THEN** the response is an attachment with nosniff
+- **AND** the bytes are not executed as a document on the app origin
+
+### Requirement: Fixture blobs are real image sources
+
+The development fixture MUST register image URLs for each seeded icon `fileId`
+and MUST record a rendered blob's URL when the fixture save path uploads one, so
+a newly created project keeps showing its image without a live server.
+
+#### Scenario: fixture create then read
+- **WHEN** a project is created under `?fixture=1` with a rendered logo
+- **THEN** the fixture returns a `fileId` whose URL resolves to the rendered
+  image bytes on the next read

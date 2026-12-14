@@ -16,7 +16,12 @@ import {
   workNavigation,
   type WorkMode,
 } from "../data/work-navigation";
-import type { ProjectLogoConfig, WorkBot, WorkProject } from "../data/work-contract";
+import type { ProjectLogoDraft, ProjectLogoRef, WorkBot, WorkProject } from "../data/work-contract";
+import type { IconRecipe } from "../data/icon-image";
+import { iconImageSaveAvailable } from "../data/icon-image";
+import { uploadIconRecipe } from "../data/icon-save";
+import { StoredIcon } from "../ui/stored-icon";
+import { IconPreview } from "../ui/icon-preview";
 import { sessionTitle } from "../ui/session-title";
 import {
   Avatar,
@@ -51,7 +56,8 @@ import {
   WORKSPACE_SHELL_HEADER_HEIGHT_PX,
 } from "../ui/kit";
 import { requestDelete } from "./delete-dialog";
-import { BookAvatar, isMobile } from "./books/common";
+import { isMobile } from "./books/common";
+import { BotMark } from "./books/bot-mark";
 import { canFreezeSession, openSessionFreeze } from "./session-freeze";
 import { queueDetail, runStateLabel, sessionState } from "../ui/run-state";
 import { PluginSidebarSlot } from "../plugins/slots";
@@ -105,32 +111,65 @@ const setBotMember = (id: string, checked: boolean): void => {
   memberIds.set([...next]);
 };
 
-function ProjectLogo(props: { name: string; logo: ProjectLogoConfig; size?: number }) {
+/** A persisted project mark: the stored image, or the letter fallback when the
+ * project has no image yet (including a legacy recipe row, which is not read as
+ * a recipe any more). */
+function ProjectLogo(props: { name: string; logo?: ProjectLogoRef; size?: number }) {
   const size = props.size ?? 36;
-  const shape = props.logo.shape === "circle" ? radius.pill : props.logo.shape === "square" ? 0 : radius.md;
-  const gradient = props.logo.gradientStart && props.logo.gradientEnd
-    ? `linear-gradient(${props.logo.gradientAngle ?? 135}deg, ${props.logo.gradientStart}, ${props.logo.gradientEnd})`
-    : undefined;
-  const pattern = props.logo.pattern === "dots"
-    ? `radial-gradient(${color.mutedForeground} 1px, transparent 1px)`
-    : props.logo.pattern === "lines"
-      ? `repeating-linear-gradient(135deg, transparent 0 5px, ${color.mutedForeground} 5px 6px)`
-      : undefined;
-  const background = [pattern, gradient].filter(Boolean).join(", ") || undefined;
+  const letter = () => props.name.slice(0, 1) || "项";
   return (
-    <View
-      testID="project-composite-logo"
+    <StoredIcon
+      testID="project-stored-logo"
+      fileId={props.logo?.fileId}
+      size={size}
+      shape="rounded"
       accessibilityLabel={`${props.name} 项目标志`}
-      style={{ width: size, height: size, flexShrink: 0, alignItems: "center", justifyContent: "center", borderRadius: shape, ...corners(), backgroundColor: color.brandMuted, backgroundImage: background }}
-    >
-      <Text style={{ fontSize: props.logo.fontSize ?? typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
-        {props.logo.text || props.name.slice(0, 1) || "项"}
-      </Text>
-    </View>
+      fallback={(
+        <View
+          testID="project-logo-fallback"
+          accessibilityLabel={`${props.name} 项目标志`}
+          style={{ width: size, height: size, flexShrink: 0, alignItems: "center", justifyContent: "center", borderRadius: radius.md, ...corners(), backgroundColor: color.brandMuted }}
+        >
+          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>{letter()}</Text>
+        </View>
+      )}
+    />
   );
 }
 
-function ProjectChip(props: { projectId: string; name: string; logo?: ProjectLogoConfig; onPress: () => void }) {
+/** The New Project sheet's local preview of the draft. It goes through the
+ * same renderer as the saved image, so text/fontSize/pattern/gradient/shape
+ * all preview exactly as they will be stored. */
+function ProjectLogoDraftPreview(props: { name: string; draft: () => ProjectLogoDraft; size?: number }) {
+  const size = props.size ?? 48;
+  const currentDraft = () => props.draft();
+  return (
+    <IconPreview
+      testID="project-logo-preview"
+      imageTestID="project-logo-preview-image"
+      accessibilityLabel={`${props.name} 项目标志预览`}
+      recipe={() => ({ ...currentDraft(), displaySize: 48 })}
+      palette={{
+        background: color.brandMuted,
+        foreground: color.foreground,
+        pattern: color.mutedForeground,
+      }}
+      size={size}
+      shape={currentDraft().shape ?? "rounded"}
+      fallback={(
+        <View
+          style={{ width: "100%", height: "100%", alignItems: "center", justifyContent: "center", backgroundColor: color.brandMuted }}
+        >
+          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
+            {currentDraft().text || props.name.slice(0, 1) || "项"}
+          </Text>
+        </View>
+      )}
+    />
+  );
+}
+
+function ProjectChip(props: { projectId: string; name: string; logo?: ProjectLogoRef; onPress: () => void }) {
   return (
     <Button
       testID={`project-chip-${props.projectId}`}
@@ -140,7 +179,8 @@ function ProjectChip(props: { projectId: string; name: string; logo?: ProjectLog
       style={{ minHeight: rowHeight.compact, paddingHorizontal: space.xs, flexDirection: "row", alignItems: "center", gap: space.xs }}
       onPress={props.onPress}
     >
-      <ProjectLogo name={props.name} logo={props.logo ?? {}} size={20} />
+      <ProjectLogo name={props.name} logo={props.logo} size={20} />
+      <View style={{ width: 0, height: box.avatar, flexShrink: 0 }} />
       <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{props.name}</Text>
     </Button>
   );
@@ -197,7 +237,7 @@ function SessionWorkRow(props: {
         accessibilityElementsHidden
         style={{ width: box.selectionRail, flexShrink: 0, alignSelf: "stretch", marginVertical: space.xxs, borderRadius: radius.pill, backgroundColor: props.activeId === props.row.sessionId ? color.primary : "transparent" }}
       />
-      {props.showBot ? <BookAvatar name={botTitle(props.row)} size="sm" /> : null}
+      {props.showBot ? <BotMark avatar={props.row.bot?.avatar} name={botTitle(props.row)} size={box.avatar} /> : null}
       <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
           <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
@@ -222,7 +262,7 @@ function SessionWorkRow(props: {
               <ProjectChip
                 projectId={chip().projectId}
                 name={chip().name}
-                logo={(chip().logo ?? {}) as ProjectLogoConfig}
+                logo={(chip().logo ?? {}) as ProjectLogoRef}
                 onPress={() => {
                   workNavigation.navigateToProject(chip().projectId, props.row.sessionId);
                 }}
@@ -294,6 +334,7 @@ function MessageHits(props: { onSelect: (id: string) => void }) {
 }
 
 function ProjectCreateSheet() {
+  const canRenderIcon = iconImageSaveAvailable();
   const source = () => {
     const id = sourceSessionId();
     return id ? store.sessions().find((row) => row.sessionId === id) ?? null : null;
@@ -317,6 +358,10 @@ function ProjectCreateSheet() {
     reset();
   };
   const submit = async () => {
+    if (!canRenderIcon) {
+      createError.set("当前宿主不支持生成图片图标；请在网页或桌面端创建项目。");
+      return;
+    }
     const name = projectName().trim();
     if (!name) {
       createError.set("请填写项目名称。");
@@ -338,6 +383,31 @@ function ProjectCreateSheet() {
     creating.set(true);
     createError.set(null);
     try {
+      // The editor keeps the text/emoji + style controls, but the persisted
+      // fact is an image (change keel-icon-image-storage). Render and upload
+      // first; only the returned fileId is sent with the project.
+      const recipe: IconRecipe = {
+        text: projectLogoText().trim() || name.slice(0, 1),
+        fontSize,
+        displaySize: 48,
+        pattern: projectLogoPattern(),
+        gradientStart: gradientStart || undefined,
+        gradientEnd: gradientEnd || undefined,
+        gradientAngle: angle,
+        shape: projectLogoShape(),
+      };
+      let logoFileId = "";
+      try {
+        logoFileId = await uploadIconRecipe(recipe, {
+          background: color.brandMuted,
+          foreground: color.foreground,
+          pattern: color.mutedForeground,
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        createError.set(`项目标志图片生成失败：${message}`);
+        return;
+      }
       // The source is read from the live session list, not from the draft's
       // id: a session that disappeared (deleted, removed from the listing, or
       // an account switch) must not be sent as the new project's link.
@@ -345,11 +415,7 @@ function ProjectCreateSheet() {
       const project = await workNavigation.createProject({
         name,
         description: projectDescription().trim(),
-        logo: {
-          text: projectLogoText().trim() || name.slice(0, 1), fontSize, pattern: projectLogoPattern(),
-          gradientStart: gradientStart || undefined, gradientEnd: gradientEnd || undefined,
-          gradientAngle: angle, shape: projectLogoShape(),
-        },
+        logo: { fileId: logoFileId },
         memberBotIds: memberIds(),
         ...(linkedSession ? { sessionId: linkedSession.sessionId } : {}),
       });
@@ -377,7 +443,7 @@ function ProjectCreateSheet() {
       footer={(
         <>
           <Button variant="ghost" label="取消" onPress={close} />
-          <Button testID="project-create-submit" variant="default" label="创建项目" loading={creating()} disabled={creating()} onPress={() => void submit()} />
+          <Button testID="project-create-submit" variant="default" label="创建项目" loading={creating()} disabled={creating() || !canRenderIcon} onPress={() => void submit()} />
         </>
       )}
     >
@@ -394,12 +460,29 @@ function ProjectCreateSheet() {
           <View style={{ flexDirection: "column", gap: space.md }}>
             <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>项目标志</Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-              <ProjectLogo name={projectName() || "项目"} logo={{ text: projectLogoText() || projectName().slice(0, 1) || "项", fontSize: Number(projectLogoFontSize()) || typeScale.base, pattern: projectLogoPattern(), gradientStart: projectLogoStart(), gradientEnd: projectLogoEnd(), gradientAngle: Number(projectLogoAngle()) || 135, shape: projectLogoShape() }} size={48} />
+              <ProjectLogoDraftPreview
+                name={projectName() || "项目"}
+                draft={() => ({
+                  text: projectLogoText() || projectName().slice(0, 1) || "项",
+                  fontSize: Number(projectLogoFontSize()) || typeScale.base,
+                  pattern: projectLogoPattern(),
+                  gradientStart: projectLogoStart(),
+                  gradientEnd: projectLogoEnd(),
+                  gradientAngle: Number(projectLogoAngle()) || 135,
+                  shape: projectLogoShape(),
+                })}
+                size={48}
+              />
               <View style={{ flex: 1, flexDirection: "column", gap: space.xs }}>
                 <Input testID="project-logo-text" value={projectLogoText()} onChange={projectLogoText.set} placeholder="自动取项目首字" accessibilityLabel="标志文字" maxLength={12} />
                 <Input testID="project-logo-font-size" value={projectLogoFontSize()} onChange={projectLogoFontSize.set} placeholder="字号 8–48" accessibilityLabel="标志字号" />
               </View>
             </View>
+            {!canRenderIcon ? (
+              <Text testID="project-logo-unavailable" style={{ fontSize: typeScale.xs, color: color.danger }}>
+                当前宿主不支持生成图片图标；请在网页或桌面端创建项目。
+              </Text>
+            ) : null}
             <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>图案</Text>
             <Tabs accessibilityLabel="标志背景图案">
               <Tab label="无" selected={projectLogoPattern() === "none"} onPress={() => projectLogoPattern.set("none")} />
@@ -495,7 +578,7 @@ function ProjectBotGroup(props: {
   };
   const header = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: rowHeight.session }}>
-      {bot() ? <BookAvatar name={bot()!.name} size="sm" /> : <BookAvatar name={props.botId.slice(0, 2)} size="sm" />}
+      {bot() ? <BotMark avatar={bot()!.avatar} name={bot()!.name} size={box.avatar} /> : <BotMark name={props.botId.slice(0, 2)} size={box.avatar} />}
       <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
         <Text style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground }}>{bot()?.name ?? "Bot"}</Text>
         <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{bot()?.title || "Bot"}</Text>
@@ -715,7 +798,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                           accessibilityLabel={`Bot 操作 ${rows()[0]?.bot?.name ?? "未分配 Bot"}`}
                           trigger={(
                             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.xs, ...touchTargetStyle(isMobile()) }}>
-                              <BookAvatar name={rows()[0]?.bot?.name ?? "未分配"} size="default" />
+                              <BotMark avatar={rows()[0]?.bot?.avatar} name={rows()[0]?.bot?.name ?? "未分配"} size={box.avatar} />
                               <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
                                 <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>{rows()[0]?.bot?.name ?? "未分配 Bot"}</Text>
                                 <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{rows()[0]?.bot?.title ?? "会话归属未记录"}</Text>

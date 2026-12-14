@@ -398,6 +398,25 @@ test("TUI: 团队页——更换队长必须高危确认", async () => {
   await view.waitFor("text:/已登记 1 项变更/");
 });
 
+test("TUI: Bot 头像——文字输入保存后存储的是图片引用", async () => {
+  const view = await harness(1440, { scenario: "bot-ok", chapter: "bots" });
+  await view.waitFor("id:bots-head");
+  await view.press("label:打开 Bot 客服一号");
+  await view.waitFor("id:bot-capabilities");
+  await view.press("id:bot-section-identity");
+  await view.waitFor("id:bot-avatar-editor");
+  await view.type("id:bot-avatar-text", "售");
+  await view.press("id:bot-avatar-save");
+  await view.waitFor("text:/头像已保存为图片/");
+  const avatarLine = view.texts().find((text) => text.startsWith("avatar="));
+  const avatar = JSON.parse((avatarLine ?? "avatar=null").slice("avatar=".length));
+  expect(avatar.kind).toBe("image");
+  expect(avatar.fileId).toBe("harness-avatar-png");
+  // The input remains an input; the stored document has no text/preset recipe.
+  expect("text" in avatar).toBe(false);
+  expect("preset" in avatar).toBe(false);
+});
+
 test("TUI: Bot 页——改绑身份档案", async () => {
   const view = await app(1440);
   await view.press("id:books-chapter-bots");

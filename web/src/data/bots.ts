@@ -36,6 +36,7 @@ import {
   type TeamTaskView,
 } from "./bots-wire";
 import type {
+  BotAvatar,
   BotKeyView,
   BotView,
   ModelRef,
@@ -895,6 +896,28 @@ class BotAccessStore {
   discardBotDraft(): void {
     this.botDraft.set(this.botSaved());
     this.botSaveError.set(null);
+  }
+
+  /** Persist a Bot identity mark. The caller renders a text/emoji input to an
+   * image first (change keel-icon-image-storage), so the write is the ordinary
+   * image-avatar document; the server refuses a new text kind. */
+  async saveBotAvatar(botId: string, avatar: BotAvatar): Promise<boolean> {
+    const api = this.api();
+    if (!api?.updateBot) {
+      this.botActionError.set("这个传输不支持保存 Bot。");
+      return false;
+    }
+    this.botActionError.set(null);
+    try {
+      const updated = await api.updateBot(botId, { avatar });
+      this.botDetail.set(updated);
+      this.bots.update((rows) => rows.map((row) => (row.botId === updated.botId ? { ...row, ...updated } : row)));
+      this.botNotice.set("头像已保存为图片。");
+      return true;
+    } catch (error) {
+      this.botActionError.set(humanWriteError(error, "保存头像"));
+      return false;
+    }
   }
 
   async saveBotDraft(): Promise<{ ok: boolean; applied: number; total: number }> {

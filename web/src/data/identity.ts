@@ -191,15 +191,18 @@ export interface HarnessView {
   };
 }
 
-/** A Bot avatar document (issue #66). The kind is the rendering contract:
- *  - text: a short glyph plus an optional palette preset;
- *  - image: a platform blob id (`fileId`) of a complete image upload;
- *  - mascot: the built-in mascot with an optional reroll nonce.
+/** A Bot avatar document (issue #66, change keel-icon-image-storage). The kind
+ * is the rendering contract:
+ *  - image: a platform blob id (`fileId`) of a complete image upload. This is
+ *    the only writable text/emoji form: the editor renders the glyph first;
+ *  - mascot: the built-in mascot with an optional reroll nonce;
+ *  - text: LEGACY READ ONLY. No writer in this repository emits it; stored
+ *    rows from before the change are still projected and their glyph is shown.
  *  A server Bot without an avatar omits the field entirely. */
 export type BotAvatar =
-  | { kind: "text"; text: string; preset?: number }
   | { kind: "image"; fileId: string }
-  | { kind: "mascot"; nonce?: number };
+  | { kind: "mascot"; nonce?: number }
+  | { kind: "text"; text: string; preset?: number };
 
 export interface BotView {
   botId: string;
@@ -621,6 +624,8 @@ export function parseBotAvatar(value: unknown): BotAvatar | undefined {
   const row = asRecord(value);
   const kind = text(row.kind);
   if (kind === "text") {
+    // Legacy read: a row written before keel-icon-image-storage. The read is
+    // honest (the glyph is shown), but no write path produces a new one.
     const body = text(row.text);
     if (!body) return undefined;
     const preset = countOrUndefined(row.preset);

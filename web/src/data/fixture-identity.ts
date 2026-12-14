@@ -11,12 +11,15 @@
 import { KeelApiError } from "./http";
 import { CAPABILITIES } from "./permission-catalog";
 import { FIXTURE_OAR_SESSION_ID, FIXTURE_OAR_TASK_ID } from "./fixture-oar";
+import { iconSvgDataUrl } from "./icon-image";
+import { registerFixtureBlob, fixtureBlobUrl } from "./blob-image";
 import type { IdentityApi } from "./identity-api";
+import type { BotAvatar } from "./identity";
 import type {
   CreateProjectInput,
   PinSnapshot,
   ProjectDetail,
-  ProjectLogoConfig,
+  ProjectLogoRef,
   SessionPin,
   WorkBot,
   WorkProject,
@@ -143,7 +146,7 @@ const bot = (
   name: string,
   profileKey: string,
   accountKey: string,
-  opts: { instruction: string; permissions: string[]; tools?: string[]; archived?: boolean; days?: number; sharedCount?: number },
+  opts: { instruction: string; permissions: string[]; tools?: string[]; archived?: boolean; days?: number; sharedCount?: number; avatar?: BotAvatar },
 ): BotView => ({
   botId: id(`bot-${key}`),
   name,
@@ -151,6 +154,7 @@ const bot = (
   accountId: id(accountKey),
   modelKind: "text",
   defaultModel: { providerId: "s2api", modelId: "deepseek-v4.1-flash" },
+  ...(opts.avatar ? { avatar: opts.avatar } : {}),
   harness: {
     tools: opts.tools ?? [],
     context: { instruction: opts.instruction, permissions: opts.permissions },
@@ -340,6 +344,40 @@ const FIXTURE_FILES: Record<string, { hash: string; seq: number; content: string
  * row, so a card's reference and the manifest agree exactly like a live
  * deployment's. */
 export const fixtureFileHash = (path: string): string | undefined => FIXTURE_FILES[path]?.hash;
+
+// ---- icon image fixtures (change keel-icon-image-storage) -----------------
+//
+// A demo project/Bot references a fileId exactly like a live row. The fixture
+// registers real image bytes for that id (a self-contained SVG data URL), so
+// `?fixture=1` exercises the stored-image consumer instead of a recipe.
+
+const FIXTURE_ICON_PALETTE = { background: "#0f172a", foreground: "#f8fafc", pattern: "#94a3b8" };
+
+export const FIXTURE_PROJECT_LOGO_FILE_ID = "fixture-project-logo-release";
+export const FIXTURE_BOT_AVATAR_SUPPORT_FILE_ID = "fixture-bot-avatar-support";
+export const FIXTURE_BOT_AVATAR_ORDER_FILE_ID = "fixture-bot-avatar-order";
+
+registerFixtureBlob(
+  FIXTURE_PROJECT_LOGO_FILE_ID,
+  iconSvgDataUrl({
+    text: "🚀发", fontSize: 20, displaySize: 48, pattern: "dots",
+    gradientStart: "#2563eb", gradientEnd: "#14b8a6", gradientAngle: 135, shape: "circle",
+  }, FIXTURE_ICON_PALETTE),
+);
+registerFixtureBlob(
+  FIXTURE_BOT_AVATAR_SUPPORT_FILE_ID,
+  iconSvgDataUrl({
+    text: "客", fontSize: 18, displaySize: 32, shape: "circle",
+    gradientStart: "#0ea5e9", gradientEnd: "#6366f1",
+  }, FIXTURE_ICON_PALETTE),
+);
+registerFixtureBlob(
+  FIXTURE_BOT_AVATAR_ORDER_FILE_ID,
+  iconSvgDataUrl({
+    text: "订", fontSize: 18, displaySize: 32, shape: "circle",
+    gradientStart: "#f59e0b", gradientEnd: "#ef4444",
+  }, FIXTURE_ICON_PALETTE),
+);
 
 /** One member card in the panel's wire shape. The title/status/origin come from
  * the task row; the seq values are the card's own ledger positions. */
@@ -661,12 +699,14 @@ export class FixtureIdentity implements IdentityApi {
       tools: ["search_orders", "get_order", "send_reply"],
       days: 14,
       sharedCount: 1,
+      avatar: { kind: "image", fileId: FIXTURE_BOT_AVATAR_SUPPORT_FILE_ID },
     }),
     bot("order", "订单查询", "order", "lina", {
       instruction: "查询订单与物流，给出可核对的事实。",
       permissions: ["session.read", "session.write", "bot.read", "team_bot.read"],
       tools: ["search_orders", "get_order"],
       days: 11,
+      avatar: { kind: "image", fileId: FIXTURE_BOT_AVATAR_ORDER_FILE_ID },
     }),
     bot("refund", "退款专员", "refund", "lina", {
       instruction: "核对退款条件，准备退款材料；金额超过阈值升级人工。",
@@ -700,7 +740,7 @@ export class FixtureIdentity implements IdentityApi {
         projectId: FIXTURE_WORK_PROJECT_ID,
         name: "发布准备",
         description: "发布版本的验收、审批与资料整理。",
-        logo: { text: "🚀发", pattern: "dots", shape: "circle", gradientStart: "#2563eb", gradientEnd: "#14b8a6", gradientAngle: 135 },
+        logo: { fileId: FIXTURE_PROJECT_LOGO_FILE_ID },
         createdAt: daysAgoIso(6),
         updatedAt: daysAgoIso(1),
       },
@@ -1076,6 +1116,13 @@ export class FixtureIdentity implements IdentityApi {
   async createProject(input: CreateProjectInput): Promise<WorkProject> {
     const name = input.name.trim();
     if (!name) throw new KeelApiError(400, "请填写项目名称。", [], undefined, "invalid_project_name");
+    // The fixture mirrors the live write contract: the logo is an image
+    // reference, and the file must be one this tenant uploaded/seeded.
+    const fileId = input.logo?.fileId ?? "";
+    if (fileId && !fixtureBlobUrl(fileId)) {
+      throw new KeelApiError(400, "项目标志不是本租户已完成的图片上传。", [{ field: "logo.fileId", message: "unknown image" }], undefined, "invalid_project_logo");
+    }
+    const logo: ProjectLogoRef = fileId ? { fileId } : {};
     const memberBotIds = [...new Set(input.memberBotIds)];
     if (memberBotIds.some((botId) => !this.bots.some((bot) => bot.botId === botId))) {
       throw new KeelApiError(404, "所选 Bot 不存在或不可见。", [], undefined, "bot_not_found");
@@ -1085,7 +1132,7 @@ export class FixtureIdentity implements IdentityApi {
       projectId: id(`project-created-${this.projectRows.size}-${name}`),
       name,
       description: input.description.trim(),
-      logo: { ...input.logo },
+      logo,
       createdAt: now,
       updatedAt: now,
     };
@@ -1508,6 +1555,12 @@ export class FixtureIdentity implements IdentityApi {
     if (this.bots.some((entry) => entry.name === input.name && !entry.archived)) {
       throw new KeelApiError(409, "已经有一个同名 Bot 了，换一个名字。", [], undefined, "bot_name_taken");
     }
+    if (input.avatar?.kind === "text") {
+      throw new KeelApiError(400, "文字头像不再存储；请先把文字渲染为图片。", [{ field: "avatar.kind", message: "text avatars are retired" }], undefined, "text_avatar_retired");
+    }
+    if (input.avatar?.kind === "image" && !fixtureBlobUrl(input.avatar.fileId)) {
+      throw new KeelApiError(400, "头像不是本租户已完成的图片上传。", [{ field: "avatar.fileId", message: "unknown image" }], undefined, "invalid_avatar_value");
+    }
     let profile = this.profiles.find((entry) => entry.profileId === input.profileId);
     if (input.account && input.persona) {
       const username = input.account.username.trim();
@@ -1586,6 +1639,14 @@ export class FixtureIdentity implements IdentityApi {
       found.defaultReasoning = input.defaultReasoning === "" ? undefined : input.defaultReasoning;
     }
     if (input.avatar !== undefined) {
+      if (input.avatar !== null) {
+        if (input.avatar.kind === "text") {
+          throw new KeelApiError(400, "文字头像不再存储；请先把文字渲染为图片。", [{ field: "avatar.kind", message: "text avatars are retired" }], undefined, "text_avatar_retired");
+        }
+        if (input.avatar.kind === "image" && !fixtureBlobUrl(input.avatar.fileId)) {
+          throw new KeelApiError(400, "头像不是本租户已完成的图片上传。", [{ field: "avatar.fileId", message: "unknown image" }], undefined, "invalid_avatar_value");
+        }
+      }
       found.avatar = input.avatar === null ? undefined : { ...input.avatar };
     }
     if (input.harness !== undefined) {

@@ -9,8 +9,16 @@ export interface WorkBot {
   avatar?: BotAvatar;
 }
 
-/** Logo 是后端保存的原始复合配置；缺项使用主题令牌，不臆造图片。 */
-export interface ProjectLogoConfig {
+/** The persisted project mark is an image reference only (change
+ * keel-icon-image-storage). `{}` means the project has no stored image. */
+export interface ProjectLogoRef {
+  fileId?: string;
+}
+
+/** The New Project editor's transient composition. It is rendered and uploaded
+ * on save; no field of it is persisted. Kept here so the draft signals and the
+ * renderer share one vocabulary. */
+export interface ProjectLogoDraft {
   text?: string;
   fontSize?: number;
   pattern?: "none" | "lines" | "dots";
@@ -23,7 +31,7 @@ export interface ProjectLogoConfig {
 export interface ProjectChip {
   projectId: string;
   name: string;
-  logo: ProjectLogoConfig;
+  logo: ProjectLogoRef;
   archived?: boolean;
 }
 
@@ -60,7 +68,7 @@ export interface PinSnapshot {
 export interface CreateProjectInput {
   name: string;
   description: string;
-  logo: ProjectLogoConfig;
+  logo: ProjectLogoRef;
   memberBotIds: string[];
   sessionId?: string;
 }
@@ -94,26 +102,17 @@ export function parseWorkBot(value: unknown): WorkBot | undefined {
   return { id: text(row.id), name: text(row.name), title: text(row.title), accountId: text(row.accountId) || undefined, avatar: mark };
 }
 
-export function parseProjectLogoConfig(value: unknown): ProjectLogoConfig {
+export function parseProjectLogo(value: unknown): ProjectLogoRef {
   const logo = workRecord(value);
-  const pattern = logo.pattern === "lines" || logo.pattern === "dots" ? logo.pattern : "none";
-  const shape = logo.shape === "circle" || logo.shape === "square" ? logo.shape : "rounded";
-  const color = (value: unknown): string | undefined => typeof value === "string" && /^#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?$/.test(value) ? value : undefined;
-  const fontSize = typeof logo.fontSize === "number" && Number.isFinite(logo.fontSize) ? Math.max(8, Math.min(48, logo.fontSize)) : undefined;
-  const gradientAngle = typeof logo.gradientAngle === "number" && Number.isFinite(logo.gradientAngle) ? Math.max(0, Math.min(360, logo.gradientAngle)) : undefined;
-  return {
-    text: text(logo.text).slice(0, 32),
-    fontSize,
-    pattern,
-    gradientStart: color(logo.gradientStart),
-    gradientEnd: color(logo.gradientEnd),
-    gradientAngle,
-    shape,
-  };
+  const fileId = text(logo.fileId).trim();
+  // Deliberately ignores the retired text/pattern/gradient keys: a legacy row
+  // renders its letter fallback rather than a client-side recipe (alpha
+  // zero-compat; no dual-read shim).
+  return fileId ? { fileId } : {};
 }
 export function parseProjectChip(value: unknown): ProjectChip {
   const row = workRecord(value);
-  return { projectId: text(row.projectId), name: text(row.name), logo: parseProjectLogoConfig(row.logo), archived: row.archived === true };
+  return { projectId: text(row.projectId), name: text(row.name), logo: parseProjectLogo(row.logo), archived: row.archived === true };
 }
 
 export function parseWorkProject(value: unknown): WorkProject {

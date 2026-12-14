@@ -89,6 +89,7 @@ import {
   fixtureTenantId,
 } from "./fixture-identity";
 import { demoOarEvents, demoOarProjection, FIXTURE_OAR_SESSION_ID } from "./fixture-oar";
+import { registerFixtureBlob, registerFixtureIconUploader } from "./blob-image";
 import type {
   AccountKeyView,
   AccountView,
@@ -679,6 +680,15 @@ export class FixtureClient implements SettingsApi, BoardApi {
     identityOptions: FixtureIdentityOptions = {},
   ) {
     this.identity = new FixtureIdentity(identityOptions);
+    // The icon save path renders a Blob and asks the transport to upload it
+    // (change keel-icon-image-storage). A fixture launch has no HTTP server, so
+    // it records the object URL under a stable id; the consumer resolves that
+    // id back to real image bytes.
+    registerFixtureIconUploader(async (blob) => {
+      const fileId = `fixture-icon-${++this.sequence}`;
+      registerFixtureBlob(fileId, URL.createObjectURL(blob));
+      return { fileId };
+    });
     if (this.options.noDefaultSelection) delete this.settingsState.document.selection;
     if (this.options.incompleteProvider) {
       // A second provider with no base URL: complete models, incomplete

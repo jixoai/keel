@@ -83,7 +83,7 @@ test("TUI: Project chip locates its older session and one press collapses the gr
   expect(app.texts()).toContain("查看其余 1 条会话");
 });
 
-test("TUI: Project creation saves the selected Bot and returns to Projects", async () => {
+test("TUI: project creation explains that this host cannot render the icon", async () => {
   const app = await open("./App.tsx", { host: { params: { fixture: true } } });
   const botId = fixtureBotId("support");
   await app.waitFor("id:work-new-project");
@@ -93,10 +93,11 @@ test("TUI: Project creation saves the selected Bot and returns to Projects", asy
   await app.press(`id:project-member-${botId}`);
   await app.waitFor("text:1 位");
   await app.type("id:project-name", "项目成员旅程");
-  await app.press("id:project-create-submit");
-  await app.waitFor("text:项目成员旅程");
-  expect(app.texts()).toContain("1 Bot");
-  expect(app.texts()).not.toContain("项目说明");
+  // The TUI host has no offscreen canvas: the product keeps the text input but
+  // disables the save and says why (identity icons must be rendered images).
+  expect(app.enabled("id:project-create-submit")).toBe(false);
+  await app.waitFor("id:project-logo-unavailable");
+  expect(app.texts().join("\n")).toContain("当前宿主不支持生成图片图标");
 });
 
 test("TUI: waiting session row opens with its pending tool visible", async () => {

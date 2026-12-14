@@ -287,9 +287,9 @@ test("work API: project membership/session association and account pin routes pr
     "GET /v1/sessions": () => json(200, { sessions: [{
       sessionId: "s-1", lastUserMessageAt: "2026-12-12T12:00:00Z", latestSessionCreatedAt: "2026-12-12T11:00:00Z",
       bot: { id: "bot-1", name: "客服", title: "客服专员" },
-      projectChips: [{ projectId: "p-1", name: "发布", logo: { text: "发" } }],
+      projectChips: [{ projectId: "p-1", name: "发布", logo: { fileId: "f-1" } }],
     }] }),
-    "GET /v1/projects": () => json(200, { projects: [{ projectId: "p-1", name: "发布", description: "d", logo: { text: "发" }, createdAt: "2026-12-01", updatedAt: "2026-12-02" }] }),
+    "GET /v1/projects": () => json(200, { projects: [{ projectId: "p-1", name: "发布", description: "d", logo: { fileId: "f-1" }, createdAt: "2026-12-01", updatedAt: "2026-12-02" }] }),
     "GET /v1/projects/p%2Fnew": () => json(200, {
       project: { projectId: "p/new", name: "来源项目", description: "d", logo: {}, createdAt: "2026-12-01", updatedAt: "2026-12-02" },
       members: [{ botId: "bot-selected", bot: { id: "bot-selected", name: "订单", title: "订单专家" } }],
@@ -317,7 +317,10 @@ test("work API: project membership/session association and account pin routes pr
   expect(session?.bot?.id).toBe("bot-1");
   expect(session?.lastUserMessageAt).toBe("2026-12-12T12:00:00Z");
   expect(session?.projectChips?.[0]?.projectId).toBe("p-1");
-  expect((await http.listProjects())[0]?.projectId).toBe("p-1");
+  expect(session?.projectChips?.[0]?.logo).toEqual({ fileId: "f-1" });
+  const [projects] = [await http.listProjects()];
+  expect(projects[0]?.projectId).toBe("p-1");
+  expect(projects[0]?.logo).toEqual({ fileId: "f-1" });
   const created = await http.createProject({ name: "来源项目", description: "d", logo: {}, memberBotIds: ["bot-selected"], sessionId: "session-source" });
   expect(created.projectId).toBe("p/new");
   const detail = await http.getProjectDetail(created.projectId);

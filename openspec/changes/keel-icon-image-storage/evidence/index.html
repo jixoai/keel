@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keel-icon-image-storage · issue #320 evidence</title>
+<style>
+:root { color-scheme: light dark; --bg:#f6f7f9; --card:#fff; --ink:#14171c; --muted:#5b6472; --line:#dfe3e9; --ok:#0a7a3d; --bad:#b42318; }
+@media (prefers-color-scheme: dark) { :root { --bg:#101317; --card:#171b21; --ink:#e8ecf2; --muted:#98a2b3; --line:#2a3038; --ok:#4ade80; --bad:#f87171; } }
+body { margin:0; padding:32px; background:var(--bg); color:var(--ink); font:14px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+h1,h2 { line-height:1.25; } h1 { margin:0 0 4px; font-size:26px; } h2 { margin:32px 0 12px; font-size:18px; }
+.meta { color:var(--muted); font-family:ui-monospace, SFMono-Regular, monospace; font-size:12px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin:12px 0; overflow:auto; }
+table { border-collapse:collapse; width:100%; font-size:13px; } th,td { border-bottom:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; } th { color:var(--muted); font-weight:600; }
+pre { margin:4px 0; white-space:pre-wrap; word-break:break-word; max-height:180px; overflow:auto; font-size:12px; }
+.ok { color:var(--ok); font-weight:600; } .bad { color:var(--bad); font-weight:600; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:16px; }
+figure { margin:0; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px; }
+figure img { width:100%; height:auto; border-radius:6px; border:1px solid var(--line); }
+figcaption { color:var(--muted); font-size:12px; margin-bottom:8px; }
+.verdict { font-size:15px; font-weight:700; } .verdict.pass { color:var(--ok); } .verdict.fail { color:var(--bad); }
+code { font-family:ui-monospace, SFMono-Regular, monospace; }
+</style>
+</head>
+<body>
+<h1>keel-icon-image-storage · 图标渲染成图片存储</h1>
+<div class="meta">issue #320 · code head 68fbc0427e4f351e7efd90baa6eae6a262f4ccc5 · source 06982884a85f30a0 · manifest f74c0ab572a6548f · index a1a729b35df39631 · 2026-12-14T16:14:44.552Z · http://127.0.0.1:13757</div>
+<p class="verdict pass">PASS · UNCOVERED=0</p>
+
+<h2>Checks</h2>
+<div class="card"><table><thead><tr><th>check</th><th>value</th></tr></thead><tbody><tr><td><code>projectLogoIsImageRef</code></td><td class="ok">true</td></tr>
+<tr><td><code>projectLogoMimePng</code></td><td class="ok">true</td></tr>
+<tr><td><code>projectReadNoRecipe</code></td><td class="ok">true</td></tr>
+<tr><td><code>dbProjectNoRecipe</code></td><td class="ok">true</td></tr>
+<tr><td><code>dbProjectOnlyFileId</code></td><td class="ok">true</td></tr>
+<tr><td><code>botAvatarIsImage</code></td><td class="ok">true</td></tr>
+<tr><td><code>dbBotNoText</code></td><td class="ok">true</td></tr>
+<tr><td><code>dbBotImage</code></td><td class="ok">true</td></tr>
+<tr><td><code>negativesAll400</code></td><td class="ok">true</td></tr>
+<tr><td><code>noPageFailures</code></td><td class="ok">true</td></tr>
+<tr><td><code>projectPreviewRendered</code></td><td class="ok">true</td></tr>
+<tr><td><code>botDraftPreviewRendered</code></td><td class="ok">true</td></tr>
+<tr><td><code>projectImageSrcAbsolute</code></td><td class="ok">true</td></tr>
+<tr><td><code>uncovered</code></td><td class="ok">0</td></tr></tbody></table></div>
+
+<h2>API</h2>
+<div class="card"><h3>GET /v1/projects (project row)</h3><pre>{
+  &quot;projectId&quot;: &quot;f4c1bb85-66f2-4129-af86-c3bb713b8a96&quot;,
+  &quot;name&quot;: &quot;发版验收&quot;,
+  &quot;description&quot;: &quot;图标渲染成图片存储的验收项目。&quot;,
+  &quot;logo&quot;: {
+    &quot;fileId&quot;: &quot;725c1aa4-c0e6-449f-a4d3-38613380b704&quot;
+  },
+  &quot;archivedAt&quot;: null,
+  &quot;createdAt&quot;: &quot;2026-12-14T16:14:23.301Z&quot;,
+  &quot;updatedAt&quot;: &quot;2026-12-14T16:14:23.301Z&quot;
+}</pre>
+<h3>GET /v1/files/{fileId}/meta (the stored logo)</h3><pre>{
+  &quot;chunks&quot;: 1,
+  &quot;complete&quot;: true,
+  &quot;fileId&quot;: &quot;725c1aa4-c0e6-449f-a4d3-38613380b704&quot;,
+  &quot;mime&quot;: &quot;image/png&quot;,
+  &quot;sha256&quot;: &quot;796039cdf3b7ee76b57952e01a43810e81bb8ef256873fb4f3729108c3fd87ab&quot;,
+  &quot;size&quot;: 19920,
+  &quot;storage&quot;: 1,
+  &quot;thumbStatus&quot;: &quot;ready&quot;,
+  &quot;thumbnailUrl&quot;: &quot;/v1/files/725c1aa4-c0e6-449f-a4d3-38613380b704/thumbnail&quot;,
+  &quot;wireLength&quot;: 26560
+}</pre>
+<h3>GET /v1/bots/{id} (avatar)</h3><pre>{
+  &quot;botId&quot;: &quot;owner&quot;,
+  &quot;name&quot;: &quot;Owner Bot&quot;,
+  &quot;profileId&quot;: &quot;32bdf482-1872-5c51-827c-a473acad142a&quot;,
+  &quot;accountId&quot;: &quot;ab50dcfc-c46a-5c9f-b337-8e6ba687f983&quot;,
+  &quot;modelKind&quot;: &quot;text&quot;,
+  &quot;defaultModel&quot;: {
+    &quot;providerId&quot;: &quot;fake&quot;,
+    &quot;modelId&quot;: &quot;fake&quot;
+  },
+  &quot;avatar&quot;: {
+    &quot;kind&quot;: &quot;image&quot;,
+    &quot;fileId&quot;: &quot;8f5246c9-b363-4c2f-b602-706fe701e9e3&quot;
+  },
+  &quot;harness&quot;: {
+    &quot;tools&quot;: [
+      &quot;agent&quot;,
+      &quot;approve&quot;,
+      &quot;bash&quot;,
+      &quot;creation&quot;,
+      &quot;edit&quot;,
+      &quot;example_audit_tail&quot;,
+      &quot;example_status&quot;,
+      &quot;mcp&quot;,
+      &quot;notify&quot;,
+      &quot;open_intelligent_render&quot;,
+      &quot;owner&quot;,
+      &quot;read&quot;,
+      &quot;sandbox&quot;,
+      &quot;skills&quot;,
+      &quot;tasks&quot;,
+      &quot;write&quot;
+    ],
+    &quot;context&quot;: {
+      &quot;instruction&quot;: &quot;You are the tenant owner's standing agent. Create and manage Bots, TeamBots and permission groups through the same APIs a human admin uses; the `owner` tool is your model-facing path to create_bot/create_team and list the roster. Stop and ask when a permission is missing; never bypass the permission model.&quot;,
+      &quot;permissions&quot;: [
+        &quot;account.credential.reset&quot;,
+        &quot;account.manage&quot;,
+        &quot;account.permission.grant&quot;,
+        &quot;account.read&quot;,
+        &quot;app.read&quot;,
+        &quot;approval.read&quot;,
+        &quot;approval.write&quot;,
+        &quot;audit.read&quot;,
+        &quot;bid.manage&quot;,
+        &quot;bid.read&quot;,
+        &quot;board.manage&quot;,
+        &quot;board.read&quot;,
+        &quot;board.write&quot;,
+        &quot;bot.bind&quot;,
+        &quot;bot.create&quot;,
+        &quot;bot.invoke&quot;,
+        &quot;bot.manage&quot;,
+        &quot;bot.read&quot;,
+        &quot;decision.ask&quot;,
+        &quot;device.manage&quot;,
+        &quot;device.read&quot;,
+        &quot;file.read&quot;,
+        &quot;file.write&quot;,
+        &quot;mcp.read&quot;,
+        &quot;mcp.use&quot;,
+        &quot;media.invoke&quot;,
+        &quot;media.read&quot;,
+        &quot;model.configure&quot;,
+        &quot;model.invoke&quot;,
+        &quot;model.read&quot;,
+        &quot;notification.read&quot;,
+        &quot;notification.write&quot;,
+        &quot;permission.manage&quot;,
+        &quot;permission.read&quot;,
+        &quot;plugin.invoke&quot;,
+        &quot;plugin.lifecycle.disable&quot;,
+        &quot;plugin.lifecycle.enable&quot;,
+        &quot;plugin.lifecycle.install&quot;,
+        &quot;plugin.lifecycle.uninstall&quot;,
+        &quot;plugin.read&quot;,
+        &quot;profile.manage&quot;,
+        &quot;profile.read&quot;,
+        &quot;project.manage&quot;,
+        &quot;project.read&quot;,
+        &quot;report.handoff&quot;,
+        &quot;report.publish&quot;,
+        &quot;report.read&quot;,
+        &quot;report.signoff&quot;,
+        &quot;role.manage&quot;,
+        &quot;role.read&quot;,
+        &quot;sandbox.manage&quot;,
+        &quot;sandbox.read&quot;,
+        &quot;sandbox.run&quot;,
+        &quot;secret.read.metadata&quot;,
+        &quot;secret.read.value&quot;,
+        &quot;secret.write&quot;,
+        &quot;session.delete&quot;,
+        &quot;session.freeze&quot;,
+        &quot;session.pin&quot;,
+        &quot;session.read&quot;,
+        &quot;session.share&quot;,
+        &quot;session.write&quot;,
+        &quot;shell.exec&quot;,
+        &quot;skill.manage&quot;,
+        &quot;skill.read&quot;,
+        &quot;source.manage&quot;,
+        &quot;source.read&quot;,
+        &quot;task.read&quot;,
+        &quot;task.write&quot;,
+        &quot;team_bot.manage&quot;,
+        &quot;team_bot.read&quot;,
+        &quot;trigger.manage&quot;,
+        &quot;trigger.read&quot;,
+        &quot;update.manage&quot;,
+        &quot;update.read&quot;
+      ]
+    }
+  },
+  &quot;archived&quot;: false,
+  &quot;createdAt&quot;: &quot;2026-12-14T16:14:12.530294Z&quot;,
+  &quot;updatedAt&quot;: &quot;2026-12-14T16:14:43.100309Z&quot;,
+  &quot;sharedCount&quot;: 0
+}</pre></div>
+
+<h2>SQLite rows (no recipe fields)</h2>
+<div class="card"><h3>projects</h3><pre>{
+  &quot;projectId&quot;: &quot;f4c1bb85-66f2-4129-af86-c3bb713b8a96&quot;,
+  &quot;name&quot;: &quot;发版验收&quot;,
+  &quot;logo&quot;: {
+    &quot;fileId&quot;: &quot;725c1aa4-c0e6-449f-a4d3-38613380b704&quot;
+  }
+}</pre><h3>bots</h3><pre>{
+  &quot;botId&quot;: &quot;owner&quot;,
+  &quot;name&quot;: &quot;Owner Bot&quot;,
+  &quot;avatar&quot;: {
+    &quot;kind&quot;: &quot;image&quot;,
+    &quot;fileId&quot;: &quot;8f5246c9-b363-4c2f-b602-706fe701e9e3&quot;
+  }
+}</pre></div>
+
+<h2>Refusal cases</h2>
+<div class="card"><table><thead><tr><th>case</th><th>why</th><th>status</th><th>body</th></tr></thead><tbody><tr><td>recipe</td><td>the retired composition recipe</td><td class="ok">400</td><td><pre>{
+  &quot;code&quot;: &quot;invalid_request&quot;,
+  &quot;error&quot;: &quot;logo (invalid_project_logo): project logo: store: invalid input: logo must be {\&quot;fileId\&quot;:\&quot;&lt;uuid&gt;\&quot;}; the retired text/pattern/gradient recipe is not accepted&quot;,
+  &quot;fields&quot;: [
+    {
+      &quot;field&quot;: &quot;logo&quot;,
+      &quot;code&quot;: &quot;invalid_project_logo&quot;,
+      &quot;message&quot;: &quot;project logo: store: invalid input: logo must be {\&quot;fileId\&quot;:\&quot;&lt;uuid&gt;\&quot;}; the retired text/pattern/gradient recipe is not accepted&quot;
+    }
+  ]
+}</pre></td></tr>
+<tr><td>unknown</td><td>a fileId with no upload row</td><td class="ok">400</td><td><pre>{
+  &quot;code&quot;: &quot;invalid_request&quot;,
+  &quot;error&quot;: &quot;logo.fileId (invalid_project_logo): fileId does not name a file in this tenant&quot;,
+  &quot;fields&quot;: [
+    {
+      &quot;field&quot;: &quot;logo.fileId&quot;,
+      &quot;code&quot;: &quot;invalid_project_logo&quot;,
+      &quot;message&quot;: &quot;fileId does not name a file in this tenant&quot;
+    }
+  ]
+}</pre></td></tr>
+<tr><td>incomplete</td><td>a metadata-only (incomplete) upload</td><td class="ok">400</td><td><pre>{
+  &quot;code&quot;: &quot;invalid_request&quot;,
+  &quot;error&quot;: &quot;logo.fileId (invalid_project_logo): fileId names an upload that has not completed&quot;,
+  &quot;fields&quot;: [
+    {
+      &quot;field&quot;: &quot;logo.fileId&quot;,
+      &quot;code&quot;: &quot;invalid_project_logo&quot;,
+      &quot;message&quot;: &quot;fileId names an upload that has not completed&quot;
+    }
+  ]
+}</pre></td></tr>
+<tr><td>foreign</td><td>a complete image row owned by another tenant_id</td><td class="ok">400</td><td><pre>{
+  &quot;code&quot;: &quot;invalid_request&quot;,
+  &quot;error&quot;: &quot;logo.fileId (invalid_project_logo): fileId does not name a file in this tenant&quot;,
+  &quot;fields&quot;: [
+    {
+      &quot;field&quot;: &quot;logo.fileId&quot;,
+      &quot;code&quot;: &quot;invalid_project_logo&quot;,
+      &quot;message&quot;: &quot;fileId does not name a file in this tenant&quot;
+    }
+  ]
+}</pre></td></tr>
+<tr><td>non-image</td><td>a completed text/plain upload</td><td class="ok">400</td><td><pre>{
+  &quot;code&quot;: &quot;invalid_request&quot;,
+  &quot;error&quot;: &quot;logo.fileId (invalid_project_logo): fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image&quot;,
+  &quot;fields&quot;: [
+    {
+      &quot;field&quot;: &quot;logo.fileId&quot;,
+      &quot;code&quot;: &quot;invalid_project_logo&quot;,
+      &quot;message&quot;: &quot;fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image&quot;
+    }
+  ]
+}</pre></td></tr>
+<tr><td>svg</td><td>an SVG upload; identity marks accept raster MIME only</td><td class="ok">400</td><td><pre>{
+  &quot;code&quot;: &quot;invalid_request&quot;,
+  &quot;error&quot;: &quot;logo.fileId (invalid_project_logo): fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image&quot;,
+  &quot;fields&quot;: [
+    {
+      &quot;field&quot;: &quot;logo.fileId&quot;,
+      &quot;code&quot;: &quot;invalid_project_logo&quot;,
+      &quot;message&quot;: &quot;fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image&quot;
+    }
+  ]
+}</pre></td></tr></tbody></table></div>
+
+<h2>Screenshots (24/24)</h2>
+<div class="grid"><figure><figcaption>dark · 1280 · project-create</figcaption><img src="screens/dark-1280-project-create.png" alt="dark 1280 project-create"></figure>
+<figure><figcaption>dark · 1280 · projects-list</figcaption><img src="screens/dark-1280-projects-list.png" alt="dark 1280 projects-list"></figure>
+<figure><figcaption>dark · 1280 · sessions-chip</figcaption><img src="screens/dark-1280-sessions-chip.png" alt="dark 1280 sessions-chip"></figure>
+<figure><figcaption>dark · 1280 · bot-avatar-input</figcaption><img src="screens/dark-1280-bot-avatar-input.png" alt="dark 1280 bot-avatar-input"></figure>
+<figure><figcaption>dark · 1280 · bot-avatar-saved</figcaption><img src="screens/dark-1280-bot-avatar-saved.png" alt="dark 1280 bot-avatar-saved"></figure>
+<figure><figcaption>dark · 1280 · bot-list</figcaption><img src="screens/dark-1280-bot-list.png" alt="dark 1280 bot-list"></figure>
+<figure><figcaption>dark · 390 · project-create</figcaption><img src="screens/dark-390-project-create.png" alt="dark 390 project-create"></figure>
+<figure><figcaption>dark · 390 · projects-list</figcaption><img src="screens/dark-390-projects-list.png" alt="dark 390 projects-list"></figure>
+<figure><figcaption>dark · 390 · sessions-chip</figcaption><img src="screens/dark-390-sessions-chip.png" alt="dark 390 sessions-chip"></figure>
+<figure><figcaption>dark · 390 · bot-avatar-input</figcaption><img src="screens/dark-390-bot-avatar-input.png" alt="dark 390 bot-avatar-input"></figure>
+<figure><figcaption>dark · 390 · bot-avatar-saved</figcaption><img src="screens/dark-390-bot-avatar-saved.png" alt="dark 390 bot-avatar-saved"></figure>
+<figure><figcaption>dark · 390 · bot-list</figcaption><img src="screens/dark-390-bot-list.png" alt="dark 390 bot-list"></figure>
+<figure><figcaption>light · 1280 · project-create</figcaption><img src="screens/light-1280-project-create.png" alt="light 1280 project-create"></figure>
+<figure><figcaption>light · 1280 · projects-list</figcaption><img src="screens/light-1280-projects-list.png" alt="light 1280 projects-list"></figure>
+<figure><figcaption>light · 1280 · sessions-chip</figcaption><img src="screens/light-1280-sessions-chip.png" alt="light 1280 sessions-chip"></figure>
+<figure><figcaption>light · 1280 · bot-avatar-input</figcaption><img src="screens/light-1280-bot-avatar-input.png" alt="light 1280 bot-avatar-input"></figure>
+<figure><figcaption>light · 1280 · bot-avatar-saved</figcaption><img src="screens/light-1280-bot-avatar-saved.png" alt="light 1280 bot-avatar-saved"></figure>
+<figure><figcaption>light · 1280 · bot-list</figcaption><img src="screens/light-1280-bot-list.png" alt="light 1280 bot-list"></figure>
+<figure><figcaption>light · 390 · project-create</figcaption><img src="screens/light-390-project-create.png" alt="light 390 project-create"></figure>
+<figure><figcaption>light · 390 · projects-list</figcaption><img src="screens/light-390-projects-list.png" alt="light 390 projects-list"></figure>
+<figure><figcaption>light · 390 · sessions-chip</figcaption><img src="screens/light-390-sessions-chip.png" alt="light 390 sessions-chip"></figure>
+<figure><figcaption>light · 390 · bot-avatar-input</figcaption><img src="screens/light-390-bot-avatar-input.png" alt="light 390 bot-avatar-input"></figure>
+<figure><figcaption>light · 390 · bot-avatar-saved</figcaption><img src="screens/light-390-bot-avatar-saved.png" alt="light 390 bot-avatar-saved"></figure>
+<figure><figcaption>light · 390 · bot-list</figcaption><img src="screens/light-390-bot-list.png" alt="light 390 bot-list"></figure></div>
+
+<h2>Failures</h2>
+<div class="card"><pre>(none)</pre></div>
+</body>
+</html>

@@ -69,10 +69,11 @@ import { canShareResource, openBotShare, sharedBadgeOf } from "../../data/shares
 import { capabilityLabel, scopeLabel, type CapabilityRisk } from "../../data/permission-catalog";
 import type { BotKeyView, BotView, ModelRef, PermissionScope } from "../../data/identity";
 import { displayNameOf, selectionDisplay } from "../../data/wire";
+import { saveBotAvatarText } from "../../data/icon-save";
+import { iconImageSaveAvailable } from "../../data/icon-image";
 import {
   BOOK_FIELD_HEIGHT_PX,
   BandHead,
-  BookAvatar,
   FactLine,
   Hairline,
   Kicker,
@@ -91,6 +92,7 @@ import {
   copyText,
   fieldHeight,
   fieldHeightProp,
+  firstLetter,
   formatWhen,
   isMobile,
   isNarrow,
@@ -100,6 +102,8 @@ import {
 import { BackToIndex } from "./shell";
 import { PersonaEditor } from "./persona-editor";
 import { openCreateAccount } from "./accounts";
+import { BotMark } from "./bot-mark";
+import { IconPreview } from "../../ui/icon-preview";
 
 // ---- labels ---------------------------------------------------------------
 
@@ -180,6 +184,15 @@ const botCreateModel = signal("");
 const botCreateFormError = signal<string | null>(null);
 const botCreateBusy = signal(false);
 const botKeyCopied = signal(false);
+const botAvatarText = signal("");
+const botAvatarBusy = signal(false);
+const botAvatarError = signal<string | null>(null);
+/** The Bot avatar's composition is designed on a 32pt mark; the editor preview
+ * renders at 48pt with the same relative type size (change
+ * keel-icon-image-storage). */
+const BOT_AVATAR_FONT_SIZE = 18;
+const BOT_AVATAR_DISPLAY_SIZE = 32;
+const BOT_AVATAR_PREVIEW_SIZE = 48;
 const lastBotId = signal<string | null>(null);
 
 /** Open the try sheet with a localized example when the field is still empty. */
@@ -222,6 +235,9 @@ export function resetBotsUi(): void {
   botCreateFormError.set(null);
   botCreateBusy.set(false);
   botKeyCopied.set(false);
+  botAvatarText.set("");
+  botAvatarBusy.set(false);
+  botAvatarError.set(null);
   lastBotId.set(null);
 }
 
@@ -463,7 +479,7 @@ function BotsTable(props: { rows: BotView[] }) {
                 onPress={() => store.openBot(bot().botId)}
                 style={{ borderBottomWidth: 0, marginHorizontal: -space.lg, paddingHorizontal: space.lg, ...touchStyle() }}
               >
-                <BookAvatar name={bot().name} />
+                <BotMark avatar={bot().avatar} name={bot().name} />
                 <View style={{ flexDirection: "column", minWidth: 0 }}>
                   <Text style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
                     {bot().name}
@@ -535,7 +551,7 @@ function BotsCards(props: { rows: BotView[] }) {
             }}
           >
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-              <BookAvatar name={bot().name} />
+              <BotMark avatar={bot().avatar} name={bot().name} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
                   {bot().name}
@@ -920,6 +936,37 @@ function BotIdentitySection() {
   const account = () => identityAccess.accounts().find((entry) => entry.accountId === bot()?.accountId);
   const canManage = () => can("bot.manage", { archived: bot()?.archived === true });
   const canBind = () => can("bot.bind", { archived: bot()?.archived === true });
+  const canRenderIcon = iconImageSaveAvailable();
+  const saveAvatar = async () => {
+    if (!canRenderIcon) {
+      botAvatarError.set("当前宿主不支持生成图片图标；请在网页或桌面端保存。");
+      return;
+    }
+    const row = bot();
+    if (!row) return;
+    const text = botAvatarText().trim() || firstLetter(row.name);
+    if (!text) {
+      botAvatarError.set("请输入文字或 emoji。");
+      return;
+    }
+    botAvatarBusy.set(true);
+    botAvatarError.set(null);
+    try {
+      // The input stays text/emoji; the stored fact is a rendered image
+      // (change keel-icon-image-storage).
+      await saveBotAvatarText(
+        row.botId,
+        text,
+        { background: color.brandMuted, foreground: color.foreground, pattern: color.mutedForeground },
+        (botId, avatar) => botAccess.saveBotAvatar(botId, avatar),
+      );
+      botAvatarText.set("");
+    } catch (error) {
+      botAvatarError.set(botAccess.botActionError() ?? (error instanceof Error ? error.message : String(error)));
+    } finally {
+      botAvatarBusy.set(false);
+    }
+  };
   return (
     <View testID="bot-identity" style={{ flexDirection: "column", gap: space.lg }}>
       <View style={{ flexDirection: "column", gap: space.sm, maxWidth: column.prosePanel }}>
@@ -929,6 +976,65 @@ function BotIdentitySection() {
         <FactLine label={t("identity.bots.identity.profile")} value={bot()?.profileId ?? "—"} mono />
         <FactLine label={t("identity.bots.identity.created")} value={formatWhen(bot()?.createdAt)} />
         <FactLine label={t("identity.bots.identity.updated")} value={formatWhen(bot()?.updatedAt)} />
+      </View>
+      <View testID="bot-avatar-editor" style={{ flexDirection: "column", gap: space.sm, maxWidth: column.prosePanel }}>
+        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>身份标记（头像）</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+          {botAvatarText().trim() ? (
+            <IconPreview
+              testID="bot-avatar-draft-preview"
+              imageTestID="bot-avatar-draft-image"
+              accessibilityLabel="头像预览"
+              recipe={() => ({
+                text: botAvatarText().trim(),
+                fontSize: BOT_AVATAR_FONT_SIZE,
+                displaySize: BOT_AVATAR_DISPLAY_SIZE,
+                shape: "circle",
+              })}
+              palette={() => ({ background: color.brandMuted, foreground: color.foreground, pattern: color.mutedForeground })}
+              size={BOT_AVATAR_PREVIEW_SIZE}
+              shape="circle"
+              fallback={<BotMark avatar={bot()?.avatar} name={bot()?.name} size={BOT_AVATAR_PREVIEW_SIZE} />}
+            />
+          ) : (
+            <BotMark avatar={bot()?.avatar} name={bot()?.name} size={BOT_AVATAR_PREVIEW_SIZE} />
+          )}
+          <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xs }}>
+            <Input
+              testID="bot-avatar-text"
+              value={botAvatarText()}
+              onChange={botAvatarText.set}
+              placeholder="输入文字或 emoji，例如 客服 / 🛎️"
+              accessibilityLabel="头像文字"
+              maxLength={8}
+              disabled={!canManage() || botAvatarBusy()}
+            />
+            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+              文字只是输入；保存时渲染成图片，存储的是图片本身。
+            </Text>
+          </View>
+        </View>
+        <If when={bot()?.avatar?.kind === "text"}>
+          <StateNote tone="info" icon="info" text="当前是历史文字头像；再次保存会替换为图片。" />
+        </If>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+          <Button
+            testID="bot-avatar-save"
+            variant="outline"
+            label="保存头像"
+            accessibilityLabel="保存头像"
+            loading={botAvatarBusy()}
+            disabled={!canManage() || botAvatarBusy() || !canRenderIcon}
+            onPress={() => void saveAvatar()}
+            style={touchStyle()}
+          />
+          <Text style={{ fontSize: typeScale.xs, color: canRenderIcon ? color.mutedForeground : color.danger }}>
+            {canRenderIcon ? "PNG" : "当前宿主不支持生成图片图标；请在网页或桌面端保存。"}
+          </Text>
+        </View>
+        <If when={botAvatarError() !== null}>
+          <Text testID="bot-avatar-error" style={{ fontSize: typeScale.sm, color: color.danger }}>{botAvatarError()}</Text>
+        </If>
       </View>
       <If when={botAccess.profilesError() !== null}>
         <StateNote

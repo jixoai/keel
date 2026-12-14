@@ -20,8 +20,14 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/jixoai/keel/internal/access"
+	"github.com/jixoai/keel/internal/botteam"
 	"github.com/jixoai/keel/internal/store"
 )
+
+// projectLogoCode is the field code a refused project logo carries. It is the
+// project counterpart of botteam.CodeInvalidAvatarValue: the document shape or
+// the blob fact is wrong, and "logo" / "logo.fileId" names which.
+const projectLogoCode = "invalid_project_logo"
 
 type projectView struct {
 	ProjectID    string          `json:"projectId"`
@@ -194,6 +200,48 @@ func (s *Server) listProjects(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"projects": views})
 }
 
+// validatedProjectLogo normalizes the logo document and, when it names a file,
+// proves that file is this tenant's complete image upload. It mirrors the Bot
+// image-avatar check (bots.go validateBotAvatar): the shape is the store's
+// check, the blob fact is the store-of-record's. A foreign id is ErrNoBlob, so
+// its answer does not reveal that another tenant holds the blob.
+func (s *Server) validatedProjectLogo(ctx context.Context, tenantID uuid.UUID, raw json.RawMessage) (json.RawMessage, error) {
+	logoField := func(field, message string) error {
+		return &botteam.ValidationError{Errors: []botteam.FieldError{{
+			Field: field, Code: projectLogoCode, Message: message,
+		}}}
+	}
+	normalized, err := store.NormalizeProjectLogo(raw)
+	if err != nil {
+		return nil, logoField("logo", err.Error())
+	}
+	var logo store.ProjectLogo
+	if err := json.Unmarshal(normalized, &logo); err != nil {
+		return nil, logoField("logo", "logo must be an image reference")
+	}
+	if logo.FileID == "" {
+		return normalized, nil
+	}
+	fileID, err := uuid.Parse(logo.FileID)
+	if err != nil || fileID == uuid.Nil {
+		return nil, logoField("logo.fileId", "fileId must be a UUID")
+	}
+	meta, err := s.cfg.Identity.BlobMetaOf(ctx, tenantID, fileID)
+	if errors.Is(err, store.ErrNoBlob) {
+		return nil, logoField("logo.fileId", "fileId does not name a file in this tenant")
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !meta.Complete {
+		return nil, logoField("logo.fileId", "fileId names an upload that has not completed")
+	}
+	if !identityRasterMime(meta.Mime) {
+		return nil, logoField("logo.fileId", "fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image")
+	}
+	return normalized, nil
+}
+
 func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
 	_, tenantID, ok := s.requireKey(w, r, access.KeyProjectManage)
 	if !ok {
@@ -230,9 +278,17 @@ func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
 	if source != nil && !s.authorizeSessionResource(w, r, tenantID, *source, access.KeySessionRead) {
 		return
 	}
+	// The logo is an image reference, never a drawing recipe. Validate the
+	// document and the blob before the transaction: a refused logo must leave
+	// neither a project nor a link behind.
+	logo, err := s.validatedProjectLogo(r.Context(), tenantID, body.Logo)
+	if err != nil {
+		writeValidationError(w, err)
+		return
+	}
 	record := store.ProjectRecord{
 		TenantID: tenantID, ProjectID: uuid.New(), Name: body.Name,
-		Description: body.Description, Logo: body.Logo,
+		Description: body.Description, Logo: logo,
 	}
 	created, err := s.cfg.Identity.CreateProjectBundle(r.Context(), record, body.MemberBotIDs, source)
 	if err != nil {
@@ -431,7 +487,12 @@ func (s *Server) updateProject(w http.ResponseWriter, r *http.Request) {
 		current.Description = *body.Description
 	}
 	if len(body.Logo) > 0 {
-		current.Logo = body.Logo
+		logo, err := s.validatedProjectLogo(r.Context(), tenantID, body.Logo)
+		if err != nil {
+			writeValidationError(w, err)
+			return
+		}
+		current.Logo = logo
 	}
 	updated, err := s.cfg.Identity.UpdateProject(r.Context(), current)
 	if err != nil {

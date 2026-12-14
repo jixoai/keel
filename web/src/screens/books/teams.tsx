@@ -76,6 +76,7 @@ import {
   touchStyle, BOOK_PAPER_MAX_WIDTH_PX,
 } from "./common";
 import { BackToIndex } from "./shell";
+import { BotMark } from "./bot-mark";
 
 // ---- labels ---------------------------------------------------------------
 
@@ -938,7 +939,7 @@ function RosterRow(props: { seat: RosterEntry; captain: boolean; canManage: bool
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flex: 1, minWidth: 0 }}>
-        <BookAvatar name={bot()?.name ?? props.seat.botId} />
+        <BotMark avatar={bot()?.avatar} name={bot()?.name ?? props.seat.botId} />
         <View style={{ flexDirection: "column", minWidth: 0 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, flexWrap: "wrap" }}>
             <Text style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
@@ -1431,7 +1432,7 @@ function TeamAddMemberDialog() {
                       testID={`team-candidate-${bot().botId}`}
                       style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: bandHeight.chapter, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: color.border }}
                     >
-                      <BookAvatar name={bot().name} />
+                      <BotMark avatar={bot().avatar} name={bot().name} />
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Text style={{ fontSize: typeScale.base, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>{bot().name}</Text>
                         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -22,10 +23,18 @@ func TestSQLiteProjectMembershipAndSessionLinks(t *testing.T) {
 
 	project, err := st.CreateProject(ctx, ProjectRecord{
 		TenantID: tenant, ProjectID: uuid.New(), Name: "  售后支持  ",
-		Description: "退款与换货", Logo: json.RawMessage(`{"text":"售","shape":"square"}`),
+		Description: "退款与换货", Logo: json.RawMessage(`{"fileId":"` + uuid.NewString() + `"}`),
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The persisted logo is the canonical image reference; a recipe shape is
+	// refused by the store contract (change keel-icon-image-storage).
+	if _, err := st.CreateProject(ctx, ProjectRecord{
+		TenantID: tenant, ProjectID: uuid.New(), Name: "配方项目",
+		Logo: json.RawMessage(`{"text":"售","pattern":"dots","shape":"circle"}`),
+	}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("recipe logo err = %v, want ErrInvalid", err)
 	}
 	if project.Name != "售后支持" || project.Description != "退款与换货" {
 		t.Fatalf("project = %+v", project)
@@ -504,5 +513,48 @@ func TestSQLiteUnpinLeavesTheListVersionUsable(t *testing.T) {
 	ordered := []uuid.UUID{pins[1].SessionID, pins[0].SessionID}
 	if _, _, err := st.ReorderSessionPins(ctx, tenant, account.ID, ordered, listVersion); err != nil {
 		t.Fatalf("reorder at the list version %d = %v (false conflict)", listVersion, err)
+	}
+}
+
+func TestSQLiteLegacyProjectRecipeUpdateIsExplicit(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "legacy-project.db"))
+	ctx := context.Background()
+	account, _, _, _ := sqliteIdentityFixture(t, st)
+	tenant := account.TenantID
+	project, err := st.CreateProject(ctx, ProjectRecord{TenantID: tenant, ProjectID: uuid.New(), Name: "旧配方"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A row written before keel-icon-image-storage: the store never creates one
+	// now, so seed it directly.
+	if err := st.TenantScoped(ctx, tenant, func(tx TenantTx) error {
+		_, err := tx.Exec(ctx, `UPDATE projects SET logo = ? WHERE tenant_id = ? AND project_id = ?`,
+			`{"text":"售","pattern":"dots","shape":"circle"}`, tenant.String(), project.ProjectID.String())
+		return err
+	}); err != nil {
+		t.Fatalf("seed legacy logo: %v", err)
+	}
+	legacy, err := st.GetProject(ctx, tenant, project.ProjectID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.UpdateProject(ctx, ProjectRecord{
+		TenantID: tenant, ProjectID: project.ProjectID, Name: "改名", Logo: legacy.Logo,
+	}); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "predates image storage") {
+		t.Fatalf("legacy rename err = %v, want an explicit ErrInvalid explaining the reset", err)
+	}
+	// Clearing the retired logo is the documented escape hatch; the rename then
+	// succeeds and the row holds the empty image reference.
+	cleared, err := st.UpdateProject(ctx, ProjectRecord{
+		TenantID: tenant, ProjectID: project.ProjectID, Name: "改名", Logo: json.RawMessage(`{}`),
+	})
+	if err != nil || cleared.Name != "改名" || string(cleared.Logo) != `{}` {
+		t.Fatalf("cleared rename = %+v err=%v", cleared, err)
+	}
+}
+
+func TestNormalizeProjectLogoRejectsTrailingJSON(t *testing.T) {
+	if _, err := NormalizeProjectLogo(json.RawMessage(`{"fileId":"` + uuid.NewString() + `"}{"text":"售"}`)); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("trailing token err = %v, want ErrInvalid", err)
 	}
 }

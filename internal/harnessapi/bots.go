@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -177,6 +178,11 @@ func decodeAvatarStrict(raw json.RawMessage) (botteam.Avatar, error) {
 	if err := dec.Decode(&avatar); err != nil {
 		return botteam.Avatar{}, err
 	}
+	// A second JSON value after the avatar document is malformed, not a
+	// second spelling of the same avatar.
+	if err := dec.Decode(new(struct{})); err != io.EOF {
+		return botteam.Avatar{}, errors.New("avatar must be one JSON object")
+	}
 	return avatar, nil
 }
 
@@ -263,8 +269,8 @@ func (s *Server) validateBotAvatar(ctx context.Context, tenantID uuid.UUID, avat
 	if !meta.Complete {
 		return fieldError("fileId names an upload that has not completed")
 	}
-	if !strings.HasPrefix(strings.ToLower(meta.Mime), "image/") {
-		return fieldError("fileId must name an image file")
+	if !identityRasterMime(meta.Mime) {
+		return fieldError("fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image")
 	}
 	return nil
 }
@@ -495,6 +501,12 @@ type botPersonaRequest struct {
 	Instruction string `json:"instruction"`
 }
 
+// CodeTextAvatarRetired is the field code for a write that still sends a text
+// avatar document. Change keel-icon-image-storage replaced the stored kind with
+// a rendered image; the error names the replacement instead of accepting a row
+// no new consumer may draw from a recipe.
+const CodeTextAvatarRetired = "text_avatar_retired"
+
 type botWriteRequest struct {
 	BotID        string            `json:"botId"`
 	Name         string            `json:"name"`
@@ -585,6 +597,17 @@ func botRecordFrom(tenantID uuid.UUID, request botWriteRequest, existing *store.
 				return store.BotRecord{}, err
 			}
 			avatar = avatar.Normalized()
+			// Change keel-icon-image-storage: a text avatar is an input, not a
+			// stored kind. The client renders the glyph to an image and sends
+			// kind:"image"; a text document here is a retired write shape. Legacy
+			// rows stay readable (botViewOf projects them unchanged) and an
+			// unrelated PATCH never rewrites them.
+			if avatar.Kind == botteam.AvatarKindText {
+				return store.BotRecord{}, &botteam.ValidationError{Errors: []botteam.FieldError{{
+					Field: "avatar.kind", Code: CodeTextAvatarRetired,
+					Message: "text avatars are no longer stored; render the glyph to an image and send avatar.kind=image",
+				}}}
+			}
 			// Canonicalize an image file id that parses; a malformed id is left
 			// for the domain validation to refuse with its field error.
 			if avatar.Kind == botteam.AvatarKindImage && avatar.FileID != "" {
