@@ -1,5 +1,5 @@
 {
-  "basis": "Deterministic three-way split by measured per-file test runtime from CI run 48976643418 (2026-12-12, the two-shard run), balanced with greedy longest-processing-time assignment and a 1s-per-file safety margin. The union must equal every tracked test file under web/ (scripts/web-tests-shards.mjs --check). 2026-12-13: the two session-freeze test files were added to a and b so the union check stays complete.",
+  "basis": "Deterministic three-way split by measured per-file test runtime from CI run 48976643418 (2026-12-12, the two-shard run), balanced with greedy longest-processing-time assignment and a 1s-per-file safety margin. The union must equal every tracked test file under web/ (scripts/web-tests-shards.mjs --check). 2026-12-13: the two session-freeze test files were added to a and b so the union check stays complete. 2026-12-14: src/screens/approval-answered-layout.test.tsx added to a (headless 390/1280 guard; TUI run self-skips the pixel assertions).",
   "shards": {
     "a": [
       "realtime.test.tsx",
@@ -25,6 +25,7 @@
       "src/embed/chat-view.tui.test.tsx",
       "src/embed/runtime.test.ts",
       "src/plugins/mime.test.ts",
+      "src/screens/approval-answered-layout.test.tsx",
       "src/screens/approval-layout.test.tsx",
       "src/screens/approval-visibility.test.tsx",
       "src/screens/attachment-row.tui.test.tsx",
