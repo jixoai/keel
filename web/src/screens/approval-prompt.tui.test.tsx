@@ -40,6 +40,82 @@ test("TUI: allowFreeText=false prompt does not render a text input", async () =>
   expect(app.texts().join(" ")).not.toContain("Enter 确认");
 });
 
+// Issue #307: masking is driven only by the server's `sensitive` marker. The
+// TUI screenshot is the cell dump: a masked field draws bullets, a revealed
+// field draws the value, and the answered chip never draws the answer body.
+const SENSITIVE_VALUE = "sk-live-307-never-rendered";
+
+/** The TUI screenshot (a `nsh-tui-cells` JSON document) as one string per row.
+ * `app.texts()` deliberately excludes input values, so a masking assertion
+ * MUST look at the cells the platform actually drew. */
+async function screenshotText(app: Awaited<ReturnType<typeof open>>): Promise<string> {
+  const bytes = await app.screenshot();
+  const dump = JSON.parse(new TextDecoder().decode(bytes)) as {
+    rows: Array<Array<{ symbol: string }>>;
+  };
+  return dump.rows.map((row) => row.map((cell) => cell.symbol).join("")).join("\n");
+}
+
+test("TUI: sensitive decision masks the free-text input", async () => {
+  const app = await open("./approval-sensitive.harness.tsx", {
+    host: { params: { scenario: "sensitive" } },
+  });
+  await app.waitFor("id:approval-prompt-input");
+  await app.waitFor("id:approval-sensitive-toggle");
+  await app.type("id:approval-prompt-input", SENSITIVE_VALUE);
+  // The native field holds the value; the drawn cells show bullets instead.
+  expect(app.value("id:approval-prompt-input")).toBe(SENSITIVE_VALUE);
+  const masked = await screenshotText(app);
+  expect(masked).toContain("•");
+  expect(masked).not.toContain(SENSITIVE_VALUE);
+});
+
+test("TUI: sensitive decision has an accessible show/hide toggle", async () => {
+  const app = await open("./approval-sensitive.harness.tsx", {
+    host: { params: { scenario: "sensitive" } },
+  });
+  await app.waitFor("id:approval-prompt-input");
+  await app.type("id:approval-prompt-input", SENSITIVE_VALUE);
+  await app.press("label:显示输入");
+  await app.waitFor("label:隐藏输入");
+  expect(app.value("id:approval-prompt-input")).toBe(SENSITIVE_VALUE);
+  // Revealed: the cells draw the value (the reader asked for it).
+  expect(await screenshotText(app)).toContain(SENSITIVE_VALUE);
+  await app.press("label:隐藏输入");
+  await app.waitFor("label:显示输入");
+  const hiddenAgain = await screenshotText(app);
+  expect(hiddenAgain).toContain("•");
+  expect(hiddenAgain).not.toContain(SENSITIVE_VALUE);
+});
+
+test("TUI: answered sensitive decision never echoes the value", async () => {
+  const app = await open("./approval-sensitive.harness.tsx", {
+    host: { params: { scenario: "sensitive" } },
+  });
+  await app.waitFor("id:approval-prompt-input");
+  await app.type("id:approval-prompt-input", SENSITIVE_VALUE);
+  await app.press("id:approval-prompt-submit");
+  await app.waitFor("text:已确认");
+  await app.waitFor("id:approval-answered");
+  expect(app.shows("id:approval-prompt-input")).toBe(false);
+  expect(app.texts().join("\n")).not.toContain(SENSITIVE_VALUE);
+  expect(await screenshotText(app)).not.toContain(SENSITIVE_VALUE);
+});
+
+test("TUI: a password-looking kind without the marker stays plain", async () => {
+  const app = await open("./approval-sensitive.harness.tsx", {
+    host: { params: { scenario: "kind-password" } },
+  });
+  await app.waitFor("id:approval-prompt-input");
+  // `kind=approval.password` is a name, not a masking signal.
+  expect(app.shows("id:approval-sensitive-toggle")).toBe(false);
+  expect(app.shows("label:显示输入")).toBe(false);
+  await app.type("id:approval-prompt-input", "plain-note");
+  expect(app.value("id:approval-prompt-input")).toBe("plain-note");
+  // The plain field draws the typed value; nothing pretends to mask it.
+  expect(await screenshotText(app)).toContain("plain-note");
+});
+
 async function pausedByTypingApp(app: Awaited<ReturnType<typeof open>>) {
   await app.waitFor("label:打开会话 审批输入", { timeout: 30_000 });
   await app.press("label:打开会话 审批输入");

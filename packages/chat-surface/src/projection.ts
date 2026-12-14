@@ -970,6 +970,7 @@ export class ConversationProjection {
         seq: event.seq,
         ...(parsed.kind ? { kind: parsed.kind } : {}),
         ...(parsed.allowFreeText !== undefined ? { allowFreeText: parsed.allowFreeText } : {}),
+        ...(parsed.sensitive === true ? { sensitive: true } : {}),
         ...(parsed.deadline !== undefined ? { deadline: parsed.deadline } : {}),
         question: parsed.question,
         options: parsed.options,
@@ -1002,6 +1003,9 @@ export class ConversationProjection {
     } else if (existing.status === "open") {
       if (parsed.kind !== undefined) existing.kind = parsed.kind;
       if (parsed.allowFreeText !== undefined) existing.allowFreeText = parsed.allowFreeText;
+      // Sensitivity is immutable for one question's lifetime: an explicit
+      // true always wins, and a later frame cannot turn masking off.
+      if (parsed.sensitive === true) existing.sensitive = true;
       if (parsed.deadline !== undefined) existing.deadline = parsed.deadline;
       // A paused row keeps the durable deadline; `pausedAt` is what freezes the
       // visible countdown. A resumed row clears both the flag and the instant.

@@ -4263,6 +4263,7 @@ class KeelStore {
         question: row.question,
         prompt: row.question,
         ...(row.allowFreeText !== undefined ? { allowFreeText: row.allowFreeText } : {}),
+        ...(row.sensitive === true ? { sensitive: true } : {}),
         ...(deadline !== undefined ? { deadline } : {}),
         ...(row.paused !== undefined ? { paused: row.paused } : {}),
         ...(row.pausedAt !== undefined ? { pausedAt: row.pausedAt } : {}),

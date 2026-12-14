@@ -311,6 +311,11 @@ type elicitProperty struct {
 	Title       string            `json:"title"`
 	Description string            `json:"description"`
 	Enum        []json.RawMessage `json:"enum"`
+	// Format and WriteOnly are the only sensitivity signals the protocol
+	// offers for a string field. The host never guesses from names or the
+	// server's message.
+	Format    string `json:"format"`
+	WriteOnly bool   `json:"writeOnly"`
 }
 
 // elicitParams is the subset of ElicitRequest the host acts on.
@@ -410,6 +415,9 @@ func (m *MRTR) elicit(ctx context.Context, server, key string, input mcp.InputRe
 		Prompt:        plan.prompt,
 		Options:       plan.options,
 		AllowFreeText: plan.freeTextField != "",
+		// Only the projected free-text property's own schema can mark the
+		// answer secret; an enum-only or URL elicitation stays plain.
+		Sensitive: plan.sensitive,
 	})
 	if err != nil {
 		m.audit(ctx, server, "mrtr.elicitation", "error", "open decision failed")
@@ -451,7 +459,11 @@ type elicitationPlan struct {
 	prompt        string
 	options       []harnessext.DecisionOption
 	freeTextField string
-	values        map[string]elicitationValue
+	// sensitive is true only when the projected free-text property declares
+	// format "password" or writeOnly: true. Nothing else (the server's
+	// message, a property name, the decision kind) can set it.
+	sensitive bool
+	values    map[string]elicitationValue
 }
 
 // elicitationPlanFor builds the prompt and options from the requested schema.
@@ -493,6 +505,10 @@ func elicitationPlanFor(params elicitParams, mode string) elicitationPlan {
 		}
 		if mode == "form" && plan.freeTextField == "" && property.Type != "boolean" {
 			plan.freeTextField = name
+			// The protocol's only sensitivity declarations for a free-text
+			// field. A field named "password" without one of these stays a
+			// plain input: guessing is fake security.
+			plan.sensitive = property.Format == "password" || property.WriteOnly
 			if description := strings.TrimSpace(property.Description); description != "" {
 				plan.prompt += "\n" + bounded(title, 128) + ": " + bounded(description, 256)
 			}

@@ -22,12 +22,12 @@ open ──▶ (waiting) ──┬─▶ answered      (option and/or free text;
   (`internal/harnessext/decisions.go:28`).
 - An answer is an option id, a free-text string, or both — free text is only
   accepted when the decision declared `allowFreeText`
-  (`internal/harnessext/decisions.go:570`, `:553`).
+  (`internal/harnessext/decisions.go:585`, `:568`).
 - Timeouts are bounded per decision: `timeoutMs` on open, default 5 minutes,
-  capped at 24 hours (`internal/harnessext/decisions.go:268`, `:269`).
+  capped at 24 hours (`internal/harnessext/decisions.go:280`, `:281`).
 - Per session there is a bound on in-process bookkeeping (512 decisions); the
   durable rows themselves are unbounded but a session opening thousands of
-  decisions is a bug (`internal/harnessext/decisions.go:274`).
+  decisions is a bug (`internal/harnessext/decisions.go:286`).
 
 ## 2. Identity and idempotency
 
@@ -35,11 +35,11 @@ Two keys, both durable, both at different levels:
 
 | Key | Scope | Meaning |
 | --- | --- | --- |
-| `requestId` (opener's key) | the question | opening twice with the same key returns the same decision (`DecisionIDFor`, `internal/harnessext/decisions.go:432`) |
+| `requestId` (opener's key) | the question | opening twice with the same key returns the same decision (`DecisionIDFor`, `internal/harnessext/decisions.go:444`) |
 | `decisionId` (deterministic UUID) | the answer | an answer is idempotent: the same answer replays as a no-op; a *different* answer is a conflict, never an overwrite |
 
 Answer semantics, exactly as implemented
-(`internal/harnessext/decisions.go:543`):
+(`internal/harnessext/decisions.go:558`):
 
 - already `answered` with the **same** answer → returns the row, `deduped=true`;
 - already `answered` **differently** → `ErrDecisionConflict` (HTTP 409);
@@ -55,28 +55,28 @@ a network failure converges instead of forking the conversation.
 ```
 run (model or tool policy wants a human decision)
   │  DecisionBroker.Open {requestId, kind, prompt, options, allowFreeText, timeoutMs}
-  │    ├─ durable row saved (tasks bookkeeping)               decisions.go:233
+  │    ├─ durable row saved (tasks bookkeeping)               decisions.go:513
   │    ├─ hook emitted: decision.opened                       hooks.go:25
-  │    └─ timeout scheduled (bounded, cancellable)            decisions.go:542
+  │    └─ timeout scheduled (bounded, cancellable)            decisions.go:536
   ▼
 client sees the question
   │  GET  /v1/sessions/{id}/decisions            (list)
   │  GET  /v1/sessions/{id}/decisions/{decisionId}
   │  POST /v1/sessions/{id}/decisions/{decisionId}  {optionId?|text?}
-  │    └─ first answer wins; hook: decision.answered          decisions.go:606
+  │    └─ first answer wins; hook: decision.answered          decisions.go:608
   ▼
 the waiter resumes
-  │  DecisionBroker.Wait returns the terminal decision        decisions.go:374
+  │  DecisionBroker.Wait returns the terminal decision        decisions.go:614
   ▼
 the run continues (or settles) — the answer is a fact again
 ```
 
 Cancelling a session cancels its open decisions in one pass — `CancelSession`
-(`internal/harnessext/decisions.go:676`) — so a stopped run never leaves
+(`internal/harnessext/decisions.go:691`) — so a stopped run never leaves
 questions that nobody can answer.
 
 The broker is also the only place where the answer journal lives: rows carry
-their own ordered events (`DecisionEvent`, `internal/harnessext/decisions.go:133`),
+their own ordered events (`DecisionEvent`, `internal/harnessext/decisions.go:137`),
 which is how an operator can reconstruct "asked at T1, answered at T2" without
 touching the ledger.
 

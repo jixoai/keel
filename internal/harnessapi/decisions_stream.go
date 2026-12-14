@@ -232,7 +232,10 @@ func (s *Server) writeDecisionEvent(w http.ResponseWriter, rc *http.ResponseCont
 		"prompt":        event.Decision.Prompt,
 		"options":       event.Decision.Options,
 		"allowFreeText": event.Decision.AllowFreeText,
-		"decision":      event.Decision,
+		// The masking marker is a render fact: repeat it top-level beside
+		// allowFreeText, and the embedded decision carries it too.
+		"sensitive": event.Decision.Sensitive,
+		"decision":  event.Decision,
 	}
 	if event.Decision.RequestID != "" {
 		data["requestId"] = event.Decision.RequestID

@@ -138,8 +138,11 @@ type approvalArgs struct {
 	YesLabel   string              `json:"yesLabel"`
 	NoLabel    string              `json:"noLabel"`
 	AllowOther *bool               `json:"allowOther"`
-	TimeoutMs  int64               `json:"timeoutMs"`
-	RequestID  string              `json:"requestId"`
+	// Sensitive marks a free-text answer as secret so the client masks the
+	// input. It is recorded on the decision; the tool never infers it.
+	Sensitive bool   `json:"sensitive"`
+	TimeoutMs int64  `json:"timeoutMs"`
+	RequestID string `json:"requestId"`
 }
 
 func (p *approvalPlugin) execute(mode string) func(context.Context, string, json.RawMessage, agentcore.ToolUpdateFunc) (agentcore.AgentToolResult, error) {
@@ -183,6 +186,7 @@ func (p *approvalPlugin) run(ctx context.Context, mode string, raw json.RawMessa
 		Prompt:        prompt,
 		Options:       options,
 		AllowFreeText: allowFreeText,
+		Sensitive:     args.Sensitive,
 		Timeout:       timeout,
 	})
 	if err != nil {

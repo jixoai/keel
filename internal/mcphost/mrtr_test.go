@@ -50,6 +50,7 @@ func (f *fakeDecisions) Open(_ context.Context, request harnessext.OpenDecisionR
 		Prompt:        request.Prompt,
 		Options:       request.Options,
 		AllowFreeText: request.AllowFreeText,
+		Sensitive:     request.Sensitive,
 		Status:        harnessext.DecisionOpen,
 	}, true, nil
 }
@@ -189,6 +190,88 @@ func TestMRTRElicitationProjectsSchemaOntoDecision(t *testing.T) {
 	// The request id is deterministic: a retried round finds the same decision.
 	if !strings.HasPrefix(opened.RequestID, "mcp-mrtr:") {
 		t.Fatalf("request id = %q", opened.RequestID)
+	}
+}
+
+// TestMRTRElicitationSensitiveOnlyFromSchema pins issue #307's elicitation
+// source: format:"password" and writeOnly:true are the only signals. A
+// password-looking property name, the server's message, and an enum-only
+// schema must not mask anything.
+func TestMRTRElicitationSensitiveOnlyFromSchema(t *testing.T) {
+	cases := []struct {
+		name       string
+		properties map[string]any
+		freeText   bool
+		sensitive  bool
+	}{
+		{
+			name:       "format password",
+			properties: map[string]any{"token": map[string]any{"type": "string", "format": "password"}},
+			freeText:   true,
+			sensitive:  true,
+		},
+		{
+			name:       "writeOnly",
+			properties: map[string]any{"token": map[string]any{"type": "string", "writeOnly": true}},
+			freeText:   true,
+			sensitive:  true,
+		},
+		{
+			name:       "password name without a declaration",
+			properties: map[string]any{"password": map[string]any{"type": "string", "title": "Password"}},
+			freeText:   true,
+			sensitive:  false,
+		},
+		{
+			name: "enum-only password field",
+			properties: map[string]any{"password": map[string]any{
+				"type": "string", "enum": []string{"alice", "bob"},
+			}},
+			freeText:  false,
+			sensitive: false,
+		},
+		{
+			name: "only the projected free-text field can be sensitive",
+			properties: map[string]any{
+				"note":  map[string]any{"type": "string"},
+				"token": map[string]any{"type": "string", "format": "password"},
+			},
+			freeText:  true,
+			sensitive: false,
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			decisions := newFakeDecisions()
+			executor := NewMRTR(MRTROptions{SamplingMode: SamplingOff})
+			executor.SetDecisions(decisions)
+			ctx, _, _ := mcpTestScopeContext(t)
+			round := mcp.InputRequiredResult{InputRequests: map[string]mcp.InputRequest{
+				"login": {
+					Method: "elicitation/create",
+					Params: elicitationSchemaParams(t, test.properties),
+				},
+			}}
+			done := make(chan error, 1)
+			go func() {
+				_, err := executor.HandleInputRequests(ctx, "fixture", round, &mcp.InputRequestState{})
+				done <- err
+			}()
+			if !waitForCondition(t, 2*time.Second, func() bool { return len(decisions.openedRequests()) == 1 }) {
+				t.Fatal("the executor never opened an elicitation decision")
+			}
+			opened := decisions.openedRequests()[0]
+			if opened.AllowFreeText != test.freeText {
+				t.Fatalf("allowFreeText = %v, want %v (%+v)", opened.AllowFreeText, test.freeText, opened)
+			}
+			if opened.Sensitive != test.sensitive {
+				t.Fatalf("sensitive = %v, want %v (%+v)", opened.Sensitive, test.sensitive, opened)
+			}
+			decisions.answerWith("cancel", "")
+			if err := <-done; err != nil {
+				t.Fatalf("handle: %v", err)
+			}
+		})
 	}
 }
 

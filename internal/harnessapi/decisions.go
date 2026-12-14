@@ -44,7 +44,10 @@ type openDecisionRequest struct {
 	Prompt        string                      `json:"prompt"`
 	Options       []harnessext.DecisionOption `json:"options"`
 	AllowFreeText bool                        `json:"allowFreeText"`
-	TimeoutMs     int64                       `json:"timeoutMs"`
+	// Sensitive declares a free-text answer as secret (masked input). It is a
+	// client-declared presentation fact, default false.
+	Sensitive bool  `json:"sensitive"`
+	TimeoutMs int64 `json:"timeoutMs"`
 }
 
 func (s *Server) openDecision(w http.ResponseWriter, r *http.Request) {
@@ -83,6 +86,7 @@ func (s *Server) openDecision(w http.ResponseWriter, r *http.Request) {
 		Prompt:        body.Prompt,
 		Options:       body.Options,
 		AllowFreeText: body.AllowFreeText,
+		Sensitive:     body.Sensitive,
 		Timeout:       time.Duration(body.TimeoutMs) * time.Millisecond,
 	})
 	if err != nil {

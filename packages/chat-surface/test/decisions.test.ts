@@ -176,4 +176,84 @@ describe("decision rows", () => {
     expect(e.view().decisions[0]).toMatchObject({ status: "answered", paused: false });
     expect(e.view().decisions[0]?.pausedAt).toBeUndefined();
   });
+
+  test("sensitive is projected only from the server's explicit true", () => {
+    const e = engine();
+    const apply = (seq: number, payload: Record<string, unknown>) =>
+      e.apply({ seq, kind: "decision", payload: { decisionId: "secret", status: "open", ...payload } });
+    apply(1, {
+      kind: "approval.prompt",
+      prompt: "API key?",
+      allowFreeText: true,
+      sensitive: true,
+    });
+    expect(e.view().decisions[0]).toMatchObject({
+      decisionId: "secret",
+      allowFreeText: true,
+      sensitive: true,
+    });
+
+    // Absent, false, or a password-looking kind never implies masking.
+    apply(2, {
+      decisionId: "plain",
+      kind: "approval.password",
+      prompt: "password",
+      allowFreeText: true,
+    });
+    apply(3, {
+      decisionId: "false",
+      kind: "approval.prompt",
+      prompt: "Password?",
+      allowFreeText: true,
+      sensitive: false,
+    });
+    const rows = e.view().decisions;
+    expect(rows[1]?.sensitive).toBeUndefined();
+    expect(rows[2]?.sensitive).toBeUndefined();
+
+    // A later open-row update can add the marker but never silently remove it.
+    apply(4, {
+      kind: "approval.prompt",
+      prompt: "API key?",
+      allowFreeText: true,
+      sensitive: true,
+    });
+    apply(5, {
+      kind: "approval.prompt",
+      prompt: "API key?",
+      allowFreeText: true,
+      sensitive: false,
+    });
+    expect(e.view().decisions.find((row) => row.decisionId === "secret")?.sensitive).toBe(true);
+  });
+
+  test("only the boolean true marks a decision sensitive", () => {
+    const e = engine();
+    const values: Array<[string, unknown]> = [
+      ["false", false],
+      ["string", "true"],
+      ["one", 1],
+      ["zero", 0],
+      ["object", {}],
+      ["null", null],
+      ["missing", undefined],
+    ];
+    values.forEach(([decisionId, sensitive], index) => {
+      e.apply({
+        seq: index + 1,
+        kind: "decision",
+        payload: {
+          decisionId,
+          kind: "approval.password",
+          prompt: "Password?",
+          allowFreeText: true,
+          status: "open",
+          ...(sensitive !== undefined ? { sensitive } : {}),
+        },
+      });
+    });
+    for (const row of e.view().decisions) {
+      expect(row.sensitive).toBeUndefined();
+    }
+  });
 });
