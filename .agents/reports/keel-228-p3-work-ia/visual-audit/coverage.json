@@ -1,7 +1,7 @@
 {
   "title": "Keel #228 Phase 3a · 改动文件视觉覆盖审计",
   "date": "2026-12-14",
-  "revision": "afbe1248d11ad24ab1fc32894184692d983c5bdb (frozen; diff against origin/main 49632345922efc0bf05ae063cccdf49b5c33871b, three-dot PR diff)",
+  "revision": "afbe1248d11ad24ab1fc32894184692d983c5bdb (frozen; diff against origin/main 49632345922efc0bf05ae063cccdf49b5c33871b, three-dot PR diff; evidence base e54a11b36eaa454be41c6ef9b7b9f5b525a7bd28)",
   "visualPairs": [
     {
       "file": "web/App.tsx",
@@ -310,6 +310,110 @@
     {
       "image": "axis-c/current-head-afbe1248/chip-located/chip-located-390-light.png",
       "label": "Project chip located: 已定位 badge + expanded project · 390×844 light · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-375-light-bots.png",
+      "label": "Bots · 375×812 light · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-375-light-projects.png",
+      "label": "Projects · 375×812 light · afbe1248 · scroll assertions PASS · first project expanded"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-375-light-sessions.png",
+      "label": "Sessions · 375×812 light · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-375-dark-bots.png",
+      "label": "Bots · 375×812 dark · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-375-dark-projects.png",
+      "label": "Projects · 375×812 dark · afbe1248 · scroll assertions PASS · first project expanded"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-375-dark-sessions.png",
+      "label": "Sessions · 375×812 dark · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-390-light-bots.png",
+      "label": "Bots · 390×844 light · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-390-light-projects.png",
+      "label": "Projects · 390×844 light · afbe1248 · scroll assertions PASS · first project expanded"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-390-light-sessions.png",
+      "label": "Sessions · 390×844 light · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-390-dark-bots.png",
+      "label": "Bots · 390×844 dark · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-390-dark-projects.png",
+      "label": "Projects · 390×844 dark · afbe1248 · scroll assertions PASS · first project expanded"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-390-dark-sessions.png",
+      "label": "Sessions · 390×844 dark · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-768-light-bots.png",
+      "label": "Bots · 768×1024 light · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-768-light-projects.png",
+      "label": "Projects · 768×1024 light · afbe1248 · scroll assertions PASS · first project expanded"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-768-light-sessions.png",
+      "label": "Sessions · 768×1024 light · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-768-dark-bots.png",
+      "label": "Bots · 768×1024 dark · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-768-dark-projects.png",
+      "label": "Projects · 768×1024 dark · afbe1248 · scroll assertions PASS · first project expanded"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-768-dark-sessions.png",
+      "label": "Sessions · 768×1024 dark · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-1440-light-bots.png",
+      "label": "Bots · 1440×900 light · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-1440-light-projects.png",
+      "label": "Projects · 1440×900 light · afbe1248 · scroll assertions PASS · first project expanded"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-1440-light-sessions.png",
+      "label": "Sessions · 1440×900 light · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-1440-dark-bots.png",
+      "label": "Bots · 1440×900 dark · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-1440-dark-projects.png",
+      "label": "Projects · 1440×900 dark · afbe1248 · scroll assertions PASS · first project expanded"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-1440-dark-sessions.png",
+      "label": "Sessions · 1440×900 dark · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-390-light-project-create.png",
+      "label": "Project creation sheet · 390×844 light · current head afbe1248 · sheet panel within viewport, scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-390-dark-project-create.png",
+      "label": "Project creation sheet · 390×844 dark · current head afbe1248 · sheet panel within viewport, scroll assertions PASS"
     }
   ],
   "historicalAxisCCaptures": [
@@ -357,5 +461,13 @@
       "image": "axis-c/states/permission-denied-390-light.png",
       "label": "WorkNavigation project.read denial · 390×844 light"
     }
-  ]
+  ],
+  "codeHead": "afbe1248d11ad24ab1fc32894184692d983c5bdb",
+  "evidenceBase": "e54a11b36eaa454be41c6ef9b7b9f5b525a7bd28",
+  "scrollAssertions": "axis-c/current-head-afbe1248/scroll-assertions.json",
+  "scrollAssertionsSummary": {
+    "total": 26,
+    "passed": 26,
+    "failed": 0
+  }
 }

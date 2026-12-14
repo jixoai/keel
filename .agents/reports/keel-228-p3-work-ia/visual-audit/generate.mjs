@@ -113,6 +113,9 @@ for (const pair of coverage.visualPairs) {
   }
   if (hashes.size !== paths.length) throw new Error(`Duplicate screenshots in visual pair: ${pair.file}`);
 }
+// Axis-C evidence covers the four required viewport widths (plus the earlier
+// 1280 desktop captures): 375/390/768/1280/1440 at their captured heights.
+const AXIS_C_SIZES = new Set(["375x812", "390x844", "768x1024", "1280x900", "1440x900"]);
 for (const { image } of coverage.axisCCaptures ?? []) {
   const absolute = join(reportDir, image);
   const bytes = readFileSync(absolute);
@@ -120,7 +123,7 @@ for (const { image } of coverage.axisCCaptures ?? []) {
   if (bytes[0] !== 0x89 || bytes.toString("ascii", 1, 4) !== "PNG" || bytes[4] !== 0x0d || bytes[5] !== 0x0a || bytes[6] !== 0x1a || bytes[7] !== 0x0a) throw new Error(`Not a PNG: ${image}`);
   const width = bytes.readUInt32BE(16);
   const height = bytes.readUInt32BE(20);
-  if (!((width === 1280 && height === 900) || (width === 390 && height === 844)) || stat.size < 10_000) throw new Error(`Unexpected Axis-C screenshot dimensions/size: ${image} ${width}x${height}, ${stat.size} bytes`);
+  if (!AXIS_C_SIZES.has(`${width}x${height}`) || stat.size < 10_000) throw new Error(`Unexpected Axis-C screenshot dimensions/size: ${image} ${width}x${height}, ${stat.size} bytes`);
   const hash = createHash("sha256").update(bytes).digest("hex");
   imageFacts.set(image, { width, height, size: stat.size, hash, ...pixelFacts(bytes, image) });
 }
@@ -135,7 +138,7 @@ const frozenSha = execFileSync("git", ["-C", worktree, "rev-parse", "HEAD"], { e
 const baseSha = execFileSync("git", ["-C", worktree, "rev-parse", process.env.VISUAL_BASE ?? "origin/main"], { encoding: "utf8" }).trim();
 const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(coverage.title)}</title><style>
 :root{font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#172033;background:#f5f7fa}*{box-sizing:border-box}body{margin:0;padding:36px max(20px,calc((100vw - 1180px)/2)) 64px}h1{font-size:27px;margin:0 0 8px}h2{font-size:20px;margin:36px 0 12px}h3{font-size:17px;margin:0}.meta,.sub{color:#586579;font-size:13px}.status{display:inline-block;padding:4px 10px;background:#d1fae5;color:#065f46;border-radius:999px;font:700 12px ui-monospace,monospace}.card,article{background:#fff;border:1px solid #dce3ed;border-radius:14px;padding:18px;margin-top:16px}.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:16px}figure{margin:0;border:1px solid #dce3ed;border-radius:10px;padding:8px;background:#fafbfd}img{display:block;width:100%;height:auto;border-radius:6px}figcaption{font-size:12px;color:#586579;margin:7px 2px 1px}table{width:100%;border-collapse:collapse;background:white;font-size:13px}th,td{padding:9px 10px;border:1px solid #dce3ed;vertical-align:top;text-align:left}th{background:#eef2f7}code{font:12px ui-monospace,monospace;overflow-wrap:anywhere}.exempt{margin-top:20px}.ok{font-weight:700;color:#047857}@media(max-width:650px){body{padding:22px 12px 40px}.pair{grid-template-columns:1fr}h1{font-size:22px}}
-</style><body><h1>${escape(coverage.title)}</h1><p class="meta">冻结代码 SHA：${escape(frozenSha)} · 比较基线：${escape(baseSha)} · ${escape(coverage.date)} · 截图 1280×900 / 390×844 RGB/DPR 1</p><p><span class="status">UNCOVERED=0</span> · ${listed.size} 个改动文件：${coverage.visualPairs.length} 个视觉文件配对，${coverage.exemptions.length} 个显式豁免。</p>
+</style><body><h1>${escape(coverage.title)}</h1><p class="meta">冻结代码 SHA：${escape(frozenSha)} · 比较基线：${escape(baseSha)} · ${escape(coverage.date)} · 截图 375×812 / 390×844 / 768×1024 / 1280×900 / 1440×900 RGB/DPR 1</p><p><span class="status">UNCOVERED=0</span> · ${listed.size} 个改动文件：${coverage.visualPairs.length} 个视觉文件配对，${coverage.exemptions.length} 个显式豁免。${coverage.scrollAssertionsSummary ? ` · 滚动断言 <span class="ok">${coverage.scrollAssertionsSummary.passed}/${coverage.scrollAssertionsSummary.total} PASS</span>（scroll-assertions.json）` : ""}</p>
 <h2>Before / After 视觉对照</h2>${imageCards}<section class="card"><h2>Axis-C 复核截图（${(coverage.axisCCaptures ?? []).length}）</h2><div class="pair">${axisCCards}</div></section><section class="card"><h2>文件 → 页面 / 状态覆盖表</h2><table><thead><tr><th>改动文件</th><th>覆盖点</th><th>图像证据</th></tr></thead><tbody>${visualRows}</tbody></table><div class="exempt"><h3>无视觉面豁免登记（类型 1：测试 / 工具 / 配置 / 数据契约）</h3><table><thead><tr><th>改动文件</th><th>类型</th><th>证明</th><th>登记人 + 日期</th></tr></thead><tbody>${exemptionRows}</tbody></table></div></section>
 <section class="card"><h2>图像完整性摘要</h2><p class="sub">脚本检查：PNG 签名、完整 IDAT 解压与行滤波还原、viewport 尺寸、每组 SHA-256 唯一，以及实际像素的非黑/非白比例、主色占比、色桶数量和亮度标准差；拒收黑图、空白图与近似纯色帧。实际浏览器状态判读仍需独立视觉复核。</p><table><thead><tr><th>图像</th><th>尺寸</th><th>字节</th><th>解码像素健全性</th><th>SHA-256 前缀</th></tr></thead><tbody>${evidenceRows}</tbody></table></section><p class="sub">本报告由 visual-audit/generate.mjs 根据 coverage.json 与当前 git 工作树改动自动生成；报告与截图位于忽略目录，不进入代码提交。</p></body></html>`;
 const out = join(reportDir, "report.html");
