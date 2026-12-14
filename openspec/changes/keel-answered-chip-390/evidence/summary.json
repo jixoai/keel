@@ -1,40 +1,61 @@
 {
   "issue": 314,
   "change": "keel-answered-chip-390",
-  "generatedAt": "2026-12-14T14:23:54.651Z",
-  "codeHead": "609b83b333b17974268dfc90b633e40c19c896e0",
+  "generatedAt": "2026-12-14T14:37:49.512Z",
+  "codeHead": "202a635d716a6fecd99ec39639b4d24fdaa07327",
+  "beforeCodeHead": "609b83b333b17974268dfc90b633e40c19c896e0",
+  "afterCodeHead": "202a635d716a6fecd99ec39639b4d24fdaa07327",
   "longAnswer": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。",
   "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
   "packages": {
     "before": {
-      "path": "/tmp/keel-314-before/Keel",
+      "path": "/tmp/keel-314-before-clean/Keel",
       "files": 199,
       "indexSha256": "87d9d6557a0496f02513ffc91c655cfeb5c18f6da235a182063cedd0c0810e1b",
       "packageSha256": "8958824c649289403f9537172079b91bff8d7e67398c419783ffd9167b027b94",
-      "manifestLine": "8958824c649289403f9537172079b91bff8d7e67398c419783ffd9167b027b94  /tmp/keel-314-before/Keel"
+      "manifestLine": "8958824c649289403f9537172079b91bff8d7e67398c419783ffd9167b027b94  /tmp/keel-314-before-clean/Keel",
+      "codeHead": "609b83b333b17974268dfc90b633e40c19c896e0"
     },
     "after": {
-      "path": "/tmp/keel-314-after/Keel",
+      "path": "/tmp/keel-314-after-clean/Keel",
       "files": 199,
       "indexSha256": "f4d7f1eb3c87650a6aeb5cf7d611004e62207898c3d52c30013f6c2f7ef34766",
       "packageSha256": "e0d06fd2fc1806fc4bcc01d49c561a323be4c1655a7ebbf1d8e71607abe7915e",
-      "manifestLine": "e0d06fd2fc1806fc4bcc01d49c561a323be4c1655a7ebbf1d8e71607abe7915e  /tmp/keel-314-after/Keel"
+      "manifestLine": "e0d06fd2fc1806fc4bcc01d49c561a323be4c1655a7ebbf1d8e71607abe7915e  /tmp/keel-314-after-clean/Keel",
+      "codeHead": "202a635d716a6fecd99ec39639b4d24fdaa07327"
     }
+  },
+  "provenance": {
+    "headCommand": "git -C ROOT rev-parse HEAD at capture time",
+    "headAtCapture": "6a6791651cc97ef989ba61654eba67fb8fadff17",
+    "codeHead": "202a635d716a6fecd99ec39639b4d24fdaa07327",
+    "codeHeadIsAncestorOfHead": true,
+    "beforeCodeHead": "609b83b333b17974268dfc90b633e40c19c896e0",
+    "afterCodeHead": "202a635d716a6fecd99ec39639b4d24fdaa07327",
+    "webTreeCleanAtCapture": true,
+    "afterPackageBuiltFrom": "202a635d716a6fecd99ec39639b4d24fdaa07327 (clean worktree, nsh package --target web -o /tmp/keel-314-after-clean)",
+    "beforePackageBuiltFrom": "609b83b333b17974268dfc90b633e40c19c896e0 (detached worktree, nsh package --target web -o /tmp/keel-314-before-clean)"
   },
   "served": {
     "before": {
       "base": "http://127.0.0.1:13695",
       "fixtureUrl": "http://127.0.0.1:13695/?fixture=1",
+      "url": "http://127.0.0.1:13695/?fixture=1",
+      "httpStatus": 200,
+      "codeHead": "609b83b333b17974268dfc90b633e40c19c896e0",
       "indexSha256": "87d9d6557a0496f02513ffc91c655cfeb5c18f6da235a182063cedd0c0810e1b",
-      "pid": 27965,
+      "pid": 34201,
       "stopped": true,
       "portFreeAfter": true
     },
     "after": {
       "base": "http://127.0.0.1:13696",
       "fixtureUrl": "http://127.0.0.1:13696/?fixture=1",
+      "url": "http://127.0.0.1:13696/?fixture=1",
+      "httpStatus": 200,
+      "codeHead": "202a635d716a6fecd99ec39639b4d24fdaa07327",
       "indexSha256": "f4d7f1eb3c87650a6aeb5cf7d611004e62207898c3d52c30013f6c2f7ef34766",
-      "pid": 27965,
+      "pid": 34201,
       "stopped": true,
       "portFreeAfter": true
     }
@@ -699,6 +720,20 @@
   ],
   "checks": [
     {
+      "package": "before",
+      "viewport": "served",
+      "theme": "-",
+      "name": "served before index.html matches the package (HTTP 200)",
+      "ok": true,
+      "detail": {
+        "url": "http://127.0.0.1:13695/?fixture=1",
+        "httpStatus": 200,
+        "servedIndexSha256": "87d9d6557a0496f02513ffc91c655cfeb5c18f6da235a182063cedd0c0810e1b",
+        "packageIndexSha256": "87d9d6557a0496f02513ffc91c655cfeb5c18f6da235a182063cedd0c0810e1b",
+        "codeHead": "609b83b333b17974268dfc90b633e40c19c896e0"
+      }
+    },
+    {
       "name": "theme dark applied by the app (panel bg rgb(25, 29, 27))",
       "ok": true,
       "detail": {
@@ -1057,6 +1092,20 @@
       "name": "no failed requests",
       "ok": true,
       "detail": []
+    },
+    {
+      "package": "after",
+      "viewport": "served",
+      "theme": "-",
+      "name": "served after index.html matches the package (HTTP 200)",
+      "ok": true,
+      "detail": {
+        "url": "http://127.0.0.1:13696/?fixture=1",
+        "httpStatus": 200,
+        "servedIndexSha256": "f4d7f1eb3c87650a6aeb5cf7d611004e62207898c3d52c30013f6c2f7ef34766",
+        "packageIndexSha256": "f4d7f1eb3c87650a6aeb5cf7d611004e62207898c3d52c30013f6c2f7ef34766",
+        "codeHead": "202a635d716a6fecd99ec39639b4d24fdaa07327"
+      }
     },
     {
       "name": "theme dark applied by the app (panel bg rgb(25, 29, 27))",
@@ -2199,6 +2248,6 @@
   "uncovered": [],
   "limitations": [
     "The development fixture transport is in-memory; a full browser reload rebuilds its journal. Persistence is evidenced by reopening the session inside the SPA, which is the journal read path; durable server persistence remains covered by the Go/store tests.",
-    "Before is origin/main 609b83b3, after is this branch; the 1280 invariant is a before/after DOM geometry comparison, not a pixel diff of unrelated regions."
+    "Before is origin/main 609b83b3 (detached worktree build); after is the reviewed code head 202a635d (clean worktree build). The 1280 invariant is a before/after DOM geometry comparison, not a pixel diff of unrelated regions."
   ]
 }

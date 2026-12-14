@@ -31,10 +31,12 @@
 </head>
 <body>
 <h1>#314 answered chip at 390 — before / after</h1>
-<p class="meta">change <code>keel-answered-chip-390</code> · code head <code>609b83b333b17974268dfc90b633e40c19c896e0</code> · generated 2026-12-14T14:23:54.651Z</p>
-<p class="meta">before package <code>/tmp/keel-314-before/Keel</code> · index sha256 <code>87d9d6557a0496f02513ffc91c655cfeb5c18f6da235a182063cedd0c0810e1b</code> · digest <code>8958824c649289403f9537172079b91bff8d7e67398c419783ffd9167b027b94</code></p>
-<p class="meta">after package <code>/tmp/keel-314-after/Keel</code> · index sha256 <code>f4d7f1eb3c87650a6aeb5cf7d611004e62207898c3d52c30013f6c2f7ef34766</code> · digest <code>e0d06fd2fc1806fc4bcc01d49c561a323be4c1655a7ebbf1d8e71607abe7915e</code></p>
-<p class="meta">served <code>http://127.0.0.1:13695/?fixture=1</code> (pid 27965, stopped=true, portFreeAfter=true) and <code>http://127.0.0.1:13696/?fixture=1</code> (pid 27965, stopped=true, portFreeAfter=true)</p>
+<p class="meta">change <code>keel-answered-chip-390</code> · <b>code head <code>202a635d716a6fecd99ec39639b4d24fdaa07327</code></b> · generated 2026-12-14T14:37:49.512Z</p>
+<p class="meta">before package <code>/tmp/keel-314-before-clean/Keel</code> · <b>before code head <code>609b83b333b17974268dfc90b633e40c19c896e0</code></b> · index sha256 <code>87d9d6557a0496f02513ffc91c655cfeb5c18f6da235a182063cedd0c0810e1b</code> · digest <code>8958824c649289403f9537172079b91bff8d7e67398c419783ffd9167b027b94</code></p>
+<p class="meta">after package <code>/tmp/keel-314-after-clean/Keel</code> · <b>after code head <code>202a635d716a6fecd99ec39639b4d24fdaa07327</code></b> · index sha256 <code>f4d7f1eb3c87650a6aeb5cf7d611004e62207898c3d52c30013f6c2f7ef34766</code> · digest <code>e0d06fd2fc1806fc4bcc01d49c561a323be4c1655a7ebbf1d8e71607abe7915e</code></p>
+<p class="meta">served before <code>http://127.0.0.1:13695/?fixture=1</code> · HTTP 200 · pid 34201 · stopped=true · portFreeAfter=true</p>
+<p class="meta">served after <code>http://127.0.0.1:13696/?fixture=1</code> · HTTP 200 · pid 34201 · stopped=true · portFreeAfter=true</p>
+<p class="meta">provenance: web tree clean at capture=true · after built from <code>202a635d716a6fecd99ec39639b4d24fdaa07327</code> clean worktree · before built from <code>609b83b333b17974268dfc90b633e40c19c896e0</code> detached worktree</p>
 <p><span class="pill">long answer: 我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。</span></p>
 <p class="ok">PASS · UNCOVERED=0</p>
 <p class="sub">Every shot is a live DOM render of a real <code>nsh package --target web</code> build in <code>?fixture=1</code>. Clipping is measured with <code>getBoundingClientRect</code> against <code>id:conversation-viewport</code>; the before build records the defect, the after build must pass. 1280 is guarded by a before/after geometry comparison (≤1px) in both themes.</p>
@@ -136,7 +138,7 @@
       <td><a href="shots/after-390x844-light-reopened.png">after-390x844-light-reopened.png</a></td>
     </tr></tbody></table>
 <h2>UNCOVERED</h2><p class="ok">UNCOVERED=0</p>
-<h2>Limitations</h2><ul><li>The development fixture transport is in-memory; a full browser reload rebuilds its journal. Persistence is evidenced by reopening the session inside the SPA, which is the journal read path; durable server persistence remains covered by the Go/store tests.</li><li>Before is origin/main 609b83b3, after is this branch; the 1280 invariant is a before/after DOM geometry comparison, not a pixel diff of unrelated regions.</li></ul>
+<h2>Limitations</h2><ul><li>The development fixture transport is in-memory; a full browser reload rebuilds its journal. Persistence is evidenced by reopening the session inside the SPA, which is the journal read path; durable server persistence remains covered by the Go/store tests.</li><li>Before is origin/main 609b83b3 (detached worktree build); after is the reviewed code head 202a635d (clean worktree build). The 1280 invariant is a before/after DOM geometry comparison, not a pixel diff of unrelated regions.</li></ul>
 <section class="combo"><h2>1280x900 · before / after</h2><div class="pair"><h3>1280x900 · dark · answered</h3><div class="grid"><figure>
   <a href="shots/before-1280x900-dark-answered.png"><img src="shots/before-1280x900-dark-answered.png" alt="before 1280x900 dark answered"></a>
   <figcaption><b>before</b> · 1280x900 · dark · answered<br>

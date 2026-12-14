@@ -51,9 +51,30 @@ const arg = (name, fallback) => {
 const flag = (name) => args.includes(`--${name}`);
 
 const PACKAGES = {
-  before: resolve(arg("before", "/tmp/keel-314-before/Keel")),
-  after: resolve(arg("after", "/tmp/keel-314-after/Keel")),
+  before: resolve(arg("before", "/tmp/keel-314-before-clean/Keel")),
+  after: resolve(arg("after", "/tmp/keel-314-after-clean/Keel")),
 };
+/** The reviewed code commit this evidence must bind to. The after package was
+ * built from a clean worktree at this head; the before package was built from a
+ * detached worktree at origin/main 609b83b3. */
+const EXPECTED_AFTER_HEAD = "202a635d716a6fecd99ec39639b4d24fdaa07327";
+const BEFORE_HEAD = "609b83b333b17974268dfc90b633e40c19c896e0";
+const currentHead = execFileSync("git", ["-C", ROOT, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+const AFTER_HEAD = arg("after-head", EXPECTED_AFTER_HEAD);
+try {
+  // The app code this evidence binds to must be the reviewed commit itself or
+  // an ancestor of the checked-out head (the shard/evidence commits follow it
+  // and do not change the packaged web tree).
+  execFileSync("git", ["-C", ROOT, "merge-base", "--is-ancestor", AFTER_HEAD, currentHead]);
+} catch {
+  console.error(`after head ${AFTER_HEAD} is not an ancestor of the checked-out head ${currentHead}`);
+  process.exit(2);
+}
+const webStatus = execFileSync("git", ["-C", ROOT, "status", "--porcelain", "--", "web"], { encoding: "utf8" }).trim();
+if (webStatus) {
+  console.error(`refusing to bind evidence: the app tree is dirty:\n${webStatus}`);
+  process.exit(2);
+}
 const PORTS = { before: Number(arg("before-port", "13695")), after: Number(arg("after-port", "13696")) };
 const OUT = HERE;
 const SHOTS = join(OUT, "shots");
@@ -126,7 +147,10 @@ function hashPackage(root) {
 }
 
 const packages = Object.fromEntries(Object.entries(PACKAGES).map(([name, root]) => [name, hashPackage(root)]));
-const codeHead = execFileSync("git", ["-C", ROOT, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+const codeHead = AFTER_HEAD;
+for (const [name, pkg] of Object.entries(packages)) {
+  pkg.codeHead = name === "before" ? BEFORE_HEAD : AFTER_HEAD;
+}
 
 const mime = {
   ".html": "text/html; charset=utf-8",
@@ -317,6 +341,21 @@ try {
       throw new Error(`served index.html does not match ${variant} package: ${servedSha}`);
     }
     serverState.servedIndexSha = servedSha;
+    serverState.servedHttpStatus = served.status;
+    serverState.servedUrl = `${base}/?fixture=1`;
+    serverState.codeHead = packages[variant].codeHead;
+    addCheck(
+      { package: variant, viewport: "served", theme: "-" },
+      `served ${variant} index.html matches the package (HTTP ${served.status})`,
+      served.status === 200 && servedSha === packages[variant].indexSha256,
+      {
+        url: `${base}/?fixture=1`,
+        httpStatus: served.status,
+        servedIndexSha256: servedSha,
+        packageIndexSha256: packages[variant].indexSha256,
+        codeHead: packages[variant].codeHead,
+      },
+    );
 
     for (const viewport of VIEWPORTS) {
       for (const theme of THEMES) {
@@ -556,16 +595,34 @@ const summary = {
   issue: 314,
   change: "keel-answered-chip-390",
   generatedAt: new Date().toISOString(),
+  /** The real code head this evidence binds to (the app tree the after
+   * package was built from). Never the base commit. */
   codeHead,
+  beforeCodeHead: BEFORE_HEAD,
+  afterCodeHead: AFTER_HEAD,
   longAnswer: LONG_ANSWER,
   statusText: STATUS_TEXT,
   packages,
+  provenance: {
+    headCommand: "git -C ROOT rev-parse HEAD at capture time",
+    headAtCapture: currentHead,
+    codeHead,
+    codeHeadIsAncestorOfHead: true,
+    beforeCodeHead: BEFORE_HEAD,
+    afterCodeHead: AFTER_HEAD,
+    webTreeCleanAtCapture: webStatus === "",
+    afterPackageBuiltFrom: `${AFTER_HEAD} (clean worktree, nsh package --target web -o /tmp/keel-314-after-clean)`,
+    beforePackageBuiltFrom: `${BEFORE_HEAD} (detached worktree, nsh package --target web -o /tmp/keel-314-before-clean)`,
+  },
   served: Object.fromEntries(
     [...servers.entries()].map(([variant, entry]) => [
       variant,
       {
         base: `http://127.0.0.1:${PORTS[variant]}`,
         fixtureUrl: `http://127.0.0.1:${PORTS[variant]}/?fixture=1`,
+        url: entry.state.servedUrl,
+        httpStatus: entry.state.servedHttpStatus,
+        codeHead: entry.state.codeHead,
         indexSha256: entry.state.servedIndexSha,
         pid: entry.state.pid,
         stopped: entry.state.stopped,
@@ -579,7 +636,7 @@ const summary = {
   uncovered,
   limitations: [
     "The development fixture transport is in-memory; a full browser reload rebuilds its journal. Persistence is evidenced by reopening the session inside the SPA, which is the journal read path; durable server persistence remains covered by the Go/store tests.",
-    "Before is origin/main 609b83b3, after is this branch; the 1280 invariant is a before/after DOM geometry comparison, not a pixel diff of unrelated regions.",
+    "Before is origin/main 609b83b3 (detached worktree build); after is the reviewed code head 202a635d (clean worktree build). The 1280 invariant is a before/after DOM geometry comparison, not a pixel diff of unrelated regions.",
   ],
 };
 writeFileSync(join(OUT, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
@@ -663,10 +720,12 @@ const report = `<!doctype html>
 </head>
 <body>
 <h1>#314 answered chip at 390 — before / after</h1>
-<p class="meta">change <code>keel-answered-chip-390</code> · code head <code>${esc(codeHead)}</code> · generated ${esc(summary.generatedAt)}</p>
-<p class="meta">before package <code>${esc(packages.before.path)}</code> · index sha256 <code>${esc(packages.before.indexSha256)}</code> · digest <code>${esc(packages.before.packageSha256)}</code></p>
-<p class="meta">after package <code>${esc(packages.after.path)}</code> · index sha256 <code>${esc(packages.after.indexSha256)}</code> · digest <code>${esc(packages.after.packageSha256)}</code></p>
-<p class="meta">served <code>${esc(`${summary.served.before.fixtureUrl}`)}</code> (pid ${esc(summary.served.before.pid)}, stopped=${esc(summary.served.before.stopped)}, portFreeAfter=${esc(summary.served.before.portFreeAfter)}) and <code>${esc(`${summary.served.after.fixtureUrl}`)}</code> (pid ${esc(summary.served.after.pid)}, stopped=${esc(summary.served.after.stopped)}, portFreeAfter=${esc(summary.served.after.portFreeAfter)})</p>
+<p class="meta">change <code>keel-answered-chip-390</code> · <b>code head <code>${esc(codeHead)}</code></b> · generated ${esc(summary.generatedAt)}</p>
+<p class="meta">before package <code>${esc(packages.before.path)}</code> · <b>before code head <code>${esc(BEFORE_HEAD)}</code></b> · index sha256 <code>${esc(packages.before.indexSha256)}</code> · digest <code>${esc(packages.before.packageSha256)}</code></p>
+<p class="meta">after package <code>${esc(packages.after.path)}</code> · <b>after code head <code>${esc(AFTER_HEAD)}</code></b> · index sha256 <code>${esc(packages.after.indexSha256)}</code> · digest <code>${esc(packages.after.packageSha256)}</code></p>
+<p class="meta">served before <code>${esc(summary.served.before.fixtureUrl)}</code> · HTTP ${esc(summary.served.before.httpStatus)} · pid ${esc(summary.served.before.pid)} · stopped=${esc(summary.served.before.stopped)} · portFreeAfter=${esc(summary.served.before.portFreeAfter)}</p>
+<p class="meta">served after <code>${esc(summary.served.after.fixtureUrl)}</code> · HTTP ${esc(summary.served.after.httpStatus)} · pid ${esc(summary.served.after.pid)} · stopped=${esc(summary.served.after.stopped)} · portFreeAfter=${esc(summary.served.after.portFreeAfter)}</p>
+<p class="meta">provenance: web tree clean at capture=${esc(summary.provenance.webTreeCleanAtCapture)} · after built from <code>${esc(AFTER_HEAD)}</code> clean worktree · before built from <code>${esc(BEFORE_HEAD)}</code> detached worktree</p>
 <p><span class="pill">long answer: ${esc(LONG_ANSWER)}</span></p>
 <p class="${failures.length ? "bad" : "ok"}">${failures.length ? `FAIL · ${failures.length} check(s)` : "PASS · UNCOVERED=0"}</p>
 <p class="sub">Every shot is a live DOM render of a real <code>nsh package --target web</code> build in <code>?fixture=1</code>. Clipping is measured with <code>getBoundingClientRect</code> against <code>id:conversation-viewport</code>; the before build records the defect, the after build must pass. 1280 is guarded by a before/after geometry comparison (≤1px) in both themes.</p>
@@ -685,9 +744,11 @@ console.log(
   JSON.stringify(
     {
       codeHead,
+      beforeCodeHead: BEFORE_HEAD,
+      afterCodeHead: AFTER_HEAD,
       packages,
       servers: Object.fromEntries(
-        [...servers.entries()].map(([variant, entry]) => [variant, { port: PORTS[variant], pid: entry.state.pid, stopped: entry.state.stopped, portFreeAfter: entry.state.portFreeAfter }]),
+        [...servers.entries()].map(([variant, entry]) => [variant, { port: PORTS[variant], pid: entry.state.pid, httpStatus: entry.state.servedHttpStatus, stopped: entry.state.stopped, portFreeAfter: entry.state.portFreeAfter }]),
       ),
       shots: summaryRuns.map((run) => run.screenshot),
       measurements: measured,
