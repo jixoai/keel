@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#301 审批提示态视觉证据</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0 auto; max-width: 1440px; padding: 32px; font: 15px/1.6 ui-sans-serif, system-ui, -apple-system, "PingFang SC", sans-serif; background: #0e1110; color: #e8ece9; }
+  h1 { font-size: 28px; margin: 0 0 8px; }
+  h2 { border-top: 1px solid #38413c; padding-top: 24px; margin-top: 40px; }
+  h3 { margin-top: 24px; }
+  code { background: #1d2421; padding: 1px 5px; border-radius: 4px; font-size: 12px; overflow-wrap: anywhere; }
+  .meta, .sub { color: #a7b3ad; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #1d2421; margin-right: 8px; }
+  .ok { color: #8ee0b2; font-weight: 700; }
+  .bad { color: #ff9b9b; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0 24px; }
+  th, td { border: 1px solid #38413c; padding: 8px; text-align: left; vertical-align: top; }
+  th { background: #1d2421; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+  figure { margin: 0; background: #161c19; border: 1px solid #38413c; border-radius: 10px; padding: 10px; }
+  figure img { width: 100%; height: auto; border-radius: 6px; border: 1px solid #38413c; background: #000; }
+  figcaption { margin-top: 8px; color: #c9d3cd; }
+  ul.checks { list-style: none; padding: 0; }
+  ul.checks li { border-left: 4px solid #38413c; padding: 6px 10px; margin: 6px 0; background: #161c19; }
+  ul.checks li.pass { border-color: #2f9e6b; }
+  ul.checks li.fail { border-color: #e05656; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #161c19; padding: 12px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<h1>#301 审批提示态视觉证据</h1>
+<p class="meta">change <code>keel-approval-prompt</code> · code head <code>10e98e9e2b0a30857fe11884cce987b64363ca6f</code> · 生成 2026-12-14T10:35:27.358Z</p>
+<p class="meta">package <code>/private/tmp/keel-301-evidence/Keel</code> · index.html sha256 <code>5cf873c8753718a36c55640a0c1d62205cf07dbecddca9d4c584dbb2905bfb9d</code> · package digest <code>24bd43ba2acbf16408417c69cd0c6c6144593529c4c08d65a3c110cc7fc36285</code></p>
+<p class="meta">server <code>python3 -m http.server 13698 -d /private/tmp/keel-301-evidence/Keel</code> · owned=true stopped=true portFreeAfter=true</p>
+<p><span class="pill">fixture http://127.0.0.1:13698/?fixture=1</span><span class="pill">clock 2026-12-14T10:00:00.000Z</span><span class="pill">submitted: 值班团队已知晓发布窗口，完成后立即执行冒烟验证。</span></p>
+<p class="ok">PASS · UNCOVERED=0</p>
+<p class="sub">倒计时由真实 <code>page.clock.install({ time })</code> + <code>page.clock.pauseAt</code> 冻结；每张截图后脚本读取 DOM 的 <code>剩余 m:ss</code>，正数校验通过后才写入 summary。主题走 app 自身偏好（localStorage <code>nsh:com.fde2e.keel:keel:appearance</code>），并用会话面板的实际计算背景色判定，未使用滤镜或叠层。</p>
+<h2>证据矩阵</h2>
+<table><thead><tr><th>viewport</th><th>theme</th><th>route</th><th>trigger</th><th>actualText</th><th>answeredText</th><th>shot</th></tr></thead><tbody><tr>
+      <td>1280x900</td><td>dark</td><td>发布审批</td><td>open/decision-card</td>
+      <td>剩余 2:00</td><td>—</td>
+      <td><a href="shots/1280x900-dark-release-card.png">1280x900-dark-release-card.png</a></td>
+    </tr>
+<tr>
+      <td>1280x900</td><td>dark</td><td>审批输入</td><td>open/empty-input</td>
+      <td>剩余 2:59</td><td>—</td>
+      <td><a href="shots/1280x900-dark-prompt-empty.png">1280x900-dark-prompt-empty.png</a></td>
+    </tr>
+<tr>
+      <td>1280x900</td><td>dark</td><td>审批输入</td><td>filled-input</td>
+      <td>剩余 2:59</td><td>—</td>
+      <td><a href="shots/1280x900-dark-prompt-filled.png">1280x900-dark-prompt-filled.png</a></td>
+    </tr>
+<tr>
+      <td>1280x900</td><td>dark</td><td>审批输入</td><td>submit/answered</td>
+      <td>—</td><td>值班团队已知晓发布窗口，完成后立即执行冒烟验证。</td>
+      <td><a href="shots/1280x900-dark-prompt-answered.png">1280x900-dark-prompt-answered.png</a></td>
+    </tr>
+<tr>
+      <td>1280x900</td><td>dark</td><td>审批输入</td><td>reopen-session/answered</td>
+      <td>—</td><td>值班团队已知晓发布窗口，完成后立即执行冒烟验证。</td>
+      <td><a href="shots/1280x900-dark-prompt-reopened.png">1280x900-dark-prompt-reopened.png</a></td>
+    </tr>
+<tr>
+      <td>1280x900</td><td>light</td><td>发布审批</td><td>open/decision-card</td>
+      <td>剩余 2:00</td><td>—</td>
+      <td><a href="shots/1280x900-light-release-card.png">1280x900-light-release-card.png</a></td>
+    </tr>
+<tr>
+      <td>1280x900</td><td>light</td><td>审批输入</td><td>open/empty-input</td>
+      <td>剩余 2:59</td><td>—</td>
+      <td><a href="shots/1280x900-light-prompt-empty.png">1280x900-light-prompt-empty.png</a></td>
+    </tr>
+<tr>
+      <td>1280x900</td><td>light</td><td>审批输入</td><td>filled-input</td>
+      <td>剩余 2:59</td><td>—</td>
+      <td><a href="shots/1280x900-light-prompt-filled.png">1280x900-light-prompt-filled.png</a></td>
+    </tr>
+<tr>
+      <td>1280x900</td><td>light</td><td>审批输入</td><td>submit/answered</td>
+      <td>—</td><td>值班团队已知晓发布窗口，完成后立即执行冒烟验证。</td>
+      <td><a href="shots/1280x900-light-prompt-answered.png">1280x900-light-prompt-answered.png</a></td>
+    </tr>
+<tr>
+      <td>1280x900</td><td>light</td><td>审批输入</td><td>reopen-session/answered</td>
+      <td>—</td><td>值班团队已知晓发布窗口，完成后立即执行冒烟验证。</td>
+      <td><a href="shots/1280x900-light-prompt-reopened.png">1280x900-light-prompt-reopened.png</a></td>
+    </tr>
+<tr>
+      <td>390x844</td><td>dark</td><td>发布审批</td><td>open/decision-card</td>
+      <td>剩余 2:00</td><td>—</td>
+      <td><a href="shots/390x844-dark-release-card.png">390x844-dark-release-card.png</a></td>
+    </tr>
+<tr>
+      <td>390x844</td><td>dark</td><td>审批输入</td><td>open/empty-input</td>
+      <td>剩余 3:00</td><td>—</td>
+      <td><a href="shots/390x844-dark-prompt-empty.png">390x844-dark-prompt-empty.png</a></td>
+    </tr>
+<tr>
+      <td>390x844</td><td>dark</td><td>审批输入</td><td>filled-input</td>
+      <td>剩余 3:00</td><td>—</td>
+      <td><a href="shots/390x844-dark-prompt-filled.png">390x844-dark-prompt-filled.png</a></td>
+    </tr>
+<tr>
+      <td>390x844</td><td>dark</td><td>审批输入</td><td>submit/answered</td>
+      <td>—</td><td>值班团队已知晓发布窗口，完成后立即执行冒烟验证。</td>
+      <td><a href="shots/390x844-dark-prompt-answered.png">390x844-dark-prompt-answered.png</a></td>
+    </tr>
+<tr>
+      <td>390x844</td><td>dark</td><td>审批输入</td><td>reopen-session/answered</td>
+      <td>—</td><td>值班团队已知晓发布窗口，完成后立即执行冒烟验证。</td>
+      <td><a href="shots/390x844-dark-prompt-reopened.png">390x844-dark-prompt-reopened.png</a></td>
+    </tr>
+<tr>
+      <td>390x844</td><td>light</td><td>发布审批</td><td>open/decision-card</td>
+      <td>剩余 2:00</td><td>—</td>
+      <td><a href="shots/390x844-light-release-card.png">390x844-light-release-card.png</a></td>
+    </tr>
+<tr>
+      <td>390x844</td><td>light</td><td>审批输入</td><td>open/empty-input</td>
+      <td>剩余 3:00</td><td>—</td>
+      <td><a href="shots/390x844-light-prompt-empty.png">390x844-light-prompt-empty.png</a></td>
+    </tr>
+<tr>
+      <td>390x844</td><td>light</td><td>审批输入</td><td>filled-input</td>
+      <td>剩余 3:00</td><td>—</td>
+      <td><a href="shots/390x844-light-prompt-filled.png">390x844-light-prompt-filled.png</a></td>
+    </tr>
+<tr>
+      <td>390x844</td><td>light</td><td>审批输入</td><td>submit/answered</td>
+      <td>—</td><td>值班团队已知晓发布窗口，完成后立即执行冒烟验证。</td>
+      <td><a href="shots/390x844-light-prompt-answered.png">390x844-light-prompt-answered.png</a></td>
+    </tr>
+<tr>
+      <td>390x844</td><td>light</td><td>审批输入</td><td>reopen-session/answered</td>
+      <td>—</td><td>值班团队已知晓发布窗口，完成后立即执行冒烟验证。</td>
+      <td><a href="shots/390x844-light-prompt-reopened.png">390x844-light-prompt-reopened.png</a></td>
+    </tr></tbody></table>
+<h2>UNCOVERED</h2><p class="ok">UNCOVERED=0</p>
+<h2>Limitations</h2><ul><li>The development fixture transport is in-memory; a full browser reload rebuilds its journal. Persistence is evidenced through reopening the session from the journal inside the app, which is the SPA read path; durable server persistence is covered by the Go/store tests.</li></ul>
+<section class="combo">
+      <h2>1280x900 · dark</h2>
+      <p>theme probe: <code>{&quot;panelBackground&quot;:&quot;rgb(25, 29, 27)&quot;,&quot;storedPreference&quot;:&quot;dark&quot;,&quot;htmlClass&quot;:&quot;nsh-page&quot;,&quot;rootColorScheme&quot;:&quot;normal&quot;,&quot;panelLuminance&quot;:0.11}</code></p>
+      <p>clock: <code>{&quot;apiAvailable&quot;:true,&quot;installed&quot;:true,&quot;paused&quot;:true,&quot;frozenAt&quot;:1797242400769,&quot;start&quot;:&quot;2026-12-14T10:00:00.000Z&quot;,&quot;method&quot;:&quot;page.clock.install + page.clock.pauseAt&quot;,&quot;error&quot;:null,&quot;stableReadings&quot;:{&quot;first&quot;:1797242400769,&quot;second&quot;:1797242400769,&quot;stable&quot;:true}}</code></p>
+      <div class="grid"><figure>
+          <a href="shots/1280x900-dark-release-card.png"><img src="shots/1280x900-dark-release-card.png" alt="1280x900 dark 发布审批 open/decision-card"></a>
+          <figcaption><b>发布审批</b> · open/decision-card<br>
+          实际倒计时：<code>剩余 2:00</code><br>
+          answered：—</figcaption>
+        </figure>
+<figure>
+          <a href="shots/1280x900-dark-prompt-empty.png"><img src="shots/1280x900-dark-prompt-empty.png" alt="1280x900 dark 审批输入 open/empty-input"></a>
+          <figcaption><b>审批输入</b> · open/empty-input<br>
+          实际倒计时：<code>剩余 2:59</code><br>
+          answered：—</figcaption>
+        </figure>
+<figure>
+          <a href="shots/1280x900-dark-prompt-filled.png"><img src="shots/1280x900-dark-prompt-filled.png" alt="1280x900 dark 审批输入 filled-input"></a>
+          <figcaption><b>审批输入</b> · filled-input<br>
+          实际倒计时：<code>剩余 2:59</code><br>
+          answered：—</figcaption>
+        </figure>
+<figure>
+          <a href="shots/1280x900-dark-prompt-answered.png"><img src="shots/1280x900-dark-prompt-answered.png" alt="1280x900 dark 审批输入 submit/answered"></a>
+          <figcaption><b>审批输入</b> · submit/answered<br>
+          倒计时：—<br>
+          answered：<code>值班团队已知晓发布窗口，完成后立即执行冒烟验证。</code></figcaption>
+        </figure>
+<figure>
+          <a href="shots/1280x900-dark-prompt-reopened.png"><img src="shots/1280x900-dark-prompt-reopened.png" alt="1280x900 dark 审批输入 reopen-session/answered"></a>
+          <figcaption><b>审批输入</b> · reopen-session/answered<br>
+          倒计时：—<br>
+          answered：<code>值班团队已知晓发布窗口，完成后立即执行冒烟验证。</code></figcaption>
+        </figure></div>
+      <h3>Checks</h3><ul class="checks"><li class="pass">PASS countdown parses and is positive (剩余 2:00)<br><code>{&quot;text&quot;:&quot;剩余 2:00&quot;,&quot;seconds&quot;:120}</code></li>
+<li class="pass">PASS page clock frozen before capture<br><code>{&quot;apiAvailable&quot;:true,&quot;paused&quot;:true,&quot;frozenAt&quot;:1797242400769,&quot;stableReadings&quot;:{&quot;first&quot;:1797242400769,&quot;second&quot;:1797242400769,&quot;stable&quot;:true}}</code></li>
+<li class="pass">PASS release countdown positive after freeze (剩余 2:00)<br><code>{&quot;text&quot;:&quot;剩余 2:00&quot;,&quot;seconds&quot;:120}</code></li>
+<li class="pass">PASS theme dark applied by the app (panel bg rgb(25, 29, 27))<br><code>{&quot;panelBackground&quot;:&quot;rgb(25, 29, 27)&quot;,&quot;storedPreference&quot;:&quot;dark&quot;,&quot;htmlClass&quot;:&quot;nsh-page&quot;,&quot;rootColorScheme&quot;:&quot;normal&quot;,&quot;panelLuminance&quot;:0.11}</code></li>
+<li class="pass">PASS prompt countdown parses and is positive (剩余 2:59)<br><code>{&quot;text&quot;:&quot;剩余 2:59&quot;,&quot;seconds&quot;:179}</code></li>
+<li class="pass">PASS prompt submit disabled while empty<br><code>{&quot;disabled&quot;:true}</code></li>
+<li class="pass">PASS prompt input holds the submitted text<br><code>{&quot;typedValue&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。&quot;,&quot;expected&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。&quot;}</code></li>
+<li class="pass">PASS prompt submit enabled after filling<br><code>{&quot;disabled&quot;:false}</code></li>
+<li class="pass">PASS answered card shows the submitted text<br><code>{&quot;rendered&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择&quot;,&quot;expected&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。&quot;}</code></li>
+<li class="pass">PASS answered text survives reopening the session<br><code>{&quot;rendered&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择&quot;,&quot;expected&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。&quot;}</code></li>
+<li class="pass">PASS answered state renders no free-text input<br><code>{&quot;inputCount&quot;:0}</code></li>
+<li class="pass">PASS no page errors<br><code>[]</code></li>
+<li class="pass">PASS no console errors<br><code>[]</code></li>
+<li class="pass">PASS no failed requests<br><code>[]</code></li></ul>
+      <details><summary>Body tail at the end of this combo</summary><pre>KEEL
+Work
+审批输入
+3
+Work
+Board
+Bots
+Teams
+Settings
+会话
+新建
+全部
+我的
+共享给我
+新会话 · 刚刚
+还没有消息
+审批不可输入
+等待确认
+还没有消息
+3 分钟前
+审批输入
+还没有消息
+刚刚
+发布审批
+等待确认
+是否在 22:00–23:00 窗口发布 Ke…
+3 分钟前
+发布准备周报
+由 陈墨 共享 · 帮我总结一下这周…
+8 分钟前
+部署卡在确认
+等待确认
+预发包已就绪：继续推生产，还…
+10 分钟前
+天气面板
+用天气面板看看上海今天的天气。
+11 分钟前
+会议纪要整理
+运行中
+另外，把行动项按负责人分组。
+14 分钟前
+仅压缩记录
+运行中
+上一轮 68 条消息已压缩：只剩…
+20 分钟前
+并行工具检查
+检查 api、worker、web 三个服…
+24 分钟前
+重构方案续传
+继续上一轮的重构方案，先做第…
+33 分钟前
+生成发布说明
+失败
+调用模型生成发布说明。
+59 分钟前
+审批输入
+就绪
+DeepSeek V4.1 Flash · 高
+已确认
+发布前需要给值班团队的备注？
+值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择
+Keel
+#1
+已记录你的选择，我会继续执行并汇报结果。
+复制回答
+刚刚
+完成 · 2.4s · ↑640 ↓180
+DeepSeek V4.1 Flash
+​
+说说你想完成什么…</pre></details>
+    </section>
+<section class="combo">
+      <h2>1280x900 · light</h2>
+      <p>theme probe: <code>{&quot;panelBackground&quot;:&quot;rgb(247, 248, 245)&quot;,&quot;storedPreference&quot;:&quot;light&quot;,&quot;htmlClass&quot;:&quot;nsh-page&quot;,&quot;rootColorScheme&quot;:&quot;normal&quot;,&quot;panelLuminance&quot;:0.971}</code></p>
+      <p>clock: <code>{&quot;apiAvailable&quot;:true,&quot;installed&quot;:true,&quot;paused&quot;:true,&quot;frozenAt&quot;:1797242400627,&quot;start&quot;:&quot;2026-12-14T10:00:00.000Z&quot;,&quot;method&quot;:&quot;page.clock.install + page.clock.pauseAt&quot;,&quot;error&quot;:null,&quot;stableReadings&quot;:{&quot;first&quot;:1797242400627,&quot;second&quot;:1797242400627,&quot;stable&quot;:true}}</code></p>
+      <div class="grid"><figure>
+          <a href="shots/1280x900-light-release-card.png"><img src="shots/1280x900-light-release-card.png" alt="1280x900 light 发布审批 open/decision-card"></a>
+          <figcaption><b>发布审批</b> · open/decision-card<br>
+          实际倒计时：<code>剩余 2:00</code><br>
+          answered：—</figcaption>
+        </figure>
+<figure>
+          <a href="shots/1280x900-light-prompt-empty.png"><img src="shots/1280x900-light-prompt-empty.png" alt="1280x900 light 审批输入 open/empty-input"></a>
+          <figcaption><b>审批输入</b> · open/empty-input<br>
+          实际倒计时：<code>剩余 2:59</code><br>
+          answered：—</figcaption>
+        </figure>
+<figure>
+          <a href="shots/1280x900-light-prompt-filled.png"><img src="shots/1280x900-light-prompt-filled.png" alt="1280x900 light 审批输入 filled-input"></a>
+          <figcaption><b>审批输入</b> · filled-input<br>
+          实际倒计时：<code>剩余 2:59</code><br>
+          answered：—</figcaption>
+        </figure>
+<figure>
+          <a href="shots/1280x900-light-prompt-answered.png"><img src="shots/1280x900-light-prompt-answered.png" alt="1280x900 light 审批输入 submit/answered"></a>
+          <figcaption><b>审批输入</b> · submit/answered<br>
+          倒计时：—<br>
+          answered：<code>值班团队已知晓发布窗口，完成后立即执行冒烟验证。</code></figcaption>
+        </figure>
+<figure>
+          <a href="shots/1280x900-light-prompt-reopened.png"><img src="shots/1280x900-light-prompt-reopened.png" alt="1280x900 light 审批输入 reopen-session/answered"></a>
+          <figcaption><b>审批输入</b> · reopen-session/answered<br>
+          倒计时：—<br>
+          answered：<code>值班团队已知晓发布窗口，完成后立即执行冒烟验证。</code></figcaption>
+        </figure></div>
+      <h3>Checks</h3><ul class="checks"><li class="pass">PASS countdown parses and is positive (剩余 2:00)<br><code>{&quot;text&quot;:&quot;剩余 2:00&quot;,&quot;seconds&quot;:120}</code></li>
+<li class="pass">PASS page clock frozen before capture<br><code>{&quot;apiAvailable&quot;:true,&quot;paused&quot;:true,&quot;frozenAt&quot;:1797242400627,&quot;stableReadings&quot;:{&quot;first&quot;:1797242400627,&quot;second&quot;:1797242400627,&quot;stable&quot;:true}}</code></li>
+<li class="pass">PASS release countdown positive after freeze (剩余 2:00)<br><code>{&quot;text&quot;:&quot;剩余 2:00&quot;,&quot;seconds&quot;:120}</code></li>
+<li class="pass">PASS theme light applied by the app (panel bg rgb(247, 248, 245))<br><code>{&quot;panelBackground&quot;:&quot;rgb(247, 248, 245)&quot;,&quot;storedPreference&quot;:&quot;light&quot;,&quot;htmlClass&quot;:&quot;nsh-page&quot;,&quot;rootColorScheme&quot;:&quot;normal&quot;,&quot;panelLuminance&quot;:0.971}</code></li>
+<li class="pass">PASS prompt countdown parses and is positive (剩余 2:59)<br><code>{&quot;text&quot;:&quot;剩余 2:59&quot;,&quot;seconds&quot;:179}</code></li>
+<li class="pass">PASS prompt submit disabled while empty<br><code>{&quot;disabled&quot;:true}</code></li>
+<li class="pass">PASS prompt input holds the submitted text<br><code>{&quot;typedValue&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。&quot;,&quot;expected&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。&quot;}</code></li>
+<li class="pass">PASS prompt submit enabled after filling<br><code>{&quot;disabled&quot;:false}</code></li>
+<li class="pass">PASS answered card shows the submitted text<br><code>{&quot;rendered&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择&quot;,&quot;expected&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。&quot;}</code></li>
+<li class="pass">PASS answered text survives reopening the session<br><code>{&quot;rendered&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择&quot;,&quot;expected&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。&quot;}</code></li>
+<li class="pass">PASS answered state renders no free-text input<br><code>{&quot;inputCount&quot;:0}</code></li>
+<li class="pass">PASS no page errors<br><code>[]</code></li>
+<li class="pass">PASS no console errors<br><code>[]</code></li>
+<li class="pass">PASS no failed requests<br><code>[]</code></li></ul>
+      <details><summary>Body tail at the end of this combo</summary><pre>KEEL
+Work
+审批输入
+3
+Work
+Board
+Bots
+Teams
+Settings
+会话
+新建
+全部
+我的
+共享给我
+新会话 · 刚刚
+还没有消息
+审批不可输入
+等待确认
+还没有消息
+3 分钟前
+审批输入
+还没有消息
+刚刚
+发布审批
+等待确认
+是否在 22:00–23:00 窗口发布 Ke…
+3 分钟前
+发布准备周报
+由 陈墨 共享 · 帮我总结一下这周…
+8 分钟前
+部署卡在确认
+等待确认
+预发包已就绪：继续推生产，还…
+10 分钟前
+天气面板
+用天气面板看看上海今天的天气。
+11 分钟前
+会议纪要整理
+运行中
+另外，把行动项按负责人分组。
+14 分钟前
+仅压缩记录
+运行中
+上一轮 68 条消息已压缩：只剩…
+20 分钟前
+并行工具检查
+检查 api、worker、web 三个服…
+24 分钟前
+重构方案续传
+继续上一轮的重构方案，先做第…
+33 分钟前
+生成发布说明
+失败
+调用模型生成发布说明。
+59 分钟前
+审批输入
+就绪
+DeepSeek V4.1 Flash · 高
+已确认
+发布前需要给值班团队的备注？
+值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择
+Keel
+#1
+已记录你的选择，我会继续执行并汇报结果。
+复制回答
+刚刚
+完成 · 2.4s · ↑640 ↓180
+DeepSeek V4.1 Flash
+​
+说说你想完成什么…</pre></details>
+    </section>
+<section class="combo">
+      <h2>390x844 · dark</h2>
+      <p>theme probe: <code>{&quot;panelBackground&quot;:&quot;rgb(25, 29, 27)&quot;,&quot;storedPreference&quot;:&quot;dark&quot;,&quot;htmlClass&quot;:&quot;nsh-page&quot;,&quot;rootColorScheme&quot;:&quot;normal&quot;,&quot;panelLuminance&quot;:0.11}</code></p>
+      <p>clock: <code>{&quot;apiAvailable&quot;:true,&quot;installed&quot;:true,&quot;paused&quot;:true,&quot;frozenAt&quot;:1797242400636,&quot;start&quot;:&quot;2026-12-14T10:00:00.000Z&quot;,&quot;method&quot;:&quot;page.clock.install + page.clock.pauseAt&quot;,&quot;error&quot;:null,&quot;stableReadings&quot;:{&quot;first&quot;:1797242400636,&quot;second&quot;:1797242400636,&quot;stable&quot;:true}}</code></p>
+      <div class="grid"><figure>
+          <a href="shots/390x844-dark-release-card.png"><img src="shots/390x844-dark-release-card.png" alt="390x844 dark 发布审批 open/decision-card"></a>
+          <figcaption><b>发布审批</b> · open/decision-card<br>
+          实际倒计时：<code>剩余 2:00</code><br>
+          answered：—</figcaption>
+        </figure>
+<figure>
+          <a href="shots/390x844-dark-prompt-empty.png"><img src="shots/390x844-dark-prompt-empty.png" alt="390x844 dark 审批输入 open/empty-input"></a>
+          <figcaption><b>审批输入</b> · open/empty-input<br>
+          实际倒计时：<code>剩余 3:00</code><br>
+          answered：—</figcaption>
+        </figure>
+<figure>
+          <a href="shots/390x844-dark-prompt-filled.png"><img src="shots/390x844-dark-prompt-filled.png" alt="390x844 dark 审批输入 filled-input"></a>
+          <figcaption><b>审批输入</b> · filled-input<br>
+          实际倒计时：<code>剩余 3:00</code><br>
+          answered：—</figcaption>
+        </figure>
+<figure>
+          <a href="shots/390x844-dark-prompt-answered.png"><img src="shots/390x844-dark-prompt-answered.png" alt="390x844 dark 审批输入 submit/answered"></a>
+          <figcaption><b>审批输入</b> · submit/answered<br>
+          倒计时：—<br>
+          answered：<code>值班团队已知晓发布窗口，完成后立即执行冒烟验证。</code></figcaption>
+        </figure>
+<figure>
+          <a href="shots/390x844-dark-prompt-reopened.png"><img src="shots/390x844-dark-prompt-reopened.png" alt="390x844 dark 审批输入 reopen-session/answered"></a>
+          <figcaption><b>审批输入</b> · reopen-session/answered<br>
+          倒计时：—<br>
+          answered：<code>值班团队已知晓发布窗口，完成后立即执行冒烟验证。</code></figcaption>
+        </figure></div>
+      <h3>Checks</h3><ul class="checks"><li class="pass">PASS countdown parses and is positive (剩余 2:00)<br><code>{&quot;text&quot;:&quot;剩余 2:00&quot;,&quot;seconds&quot;:120}</code></li>
+<li class="pass">PASS page clock frozen before capture<br><code>{&quot;apiAvailable&quot;:true,&quot;paused&quot;:true,&quot;frozenAt&quot;:1797242400636,&quot;stableReadings&quot;:{&quot;first&quot;:1797242400636,&quot;second&quot;:1797242400636,&quot;stable&quot;:true}}</code></li>
+<li class="pass">PASS release countdown positive after freeze (剩余 2:00)<br><code>{&quot;text&quot;:&quot;剩余 2:00&quot;,&quot;seconds&quot;:120}</code></li>
+<li class="pass">PASS theme dark applied by the app (panel bg rgb(25, 29, 27))<br><code>{&quot;panelBackground&quot;:&quot;rgb(25, 29, 27)&quot;,&quot;storedPreference&quot;:&quot;dark&quot;,&quot;htmlClass&quot;:&quot;nsh-page&quot;,&quot;rootColorScheme&quot;:&quot;normal&quot;,&quot;panelLuminance&quot;:0.11}</code></li>
+<li class="pass">PASS prompt countdown parses and is positive (剩余 3:00)<br><code>{&quot;text&quot;:&quot;剩余 3:00&quot;,&quot;seconds&quot;:180}</code></li>
+<li class="pass">PASS prompt submit disabled while empty<br><code>{&quot;disabled&quot;:true}</code></li>
+<li class="pass">PASS prompt input holds the submitted text<br><code>{&quot;typedValue&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。&quot;,&quot;expected&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。&quot;}</code></li>
+<li class="pass">PASS prompt submit enabled after filling<br><code>{&quot;disabled&quot;:false}</code></li>
+<li class="pass">PASS answered card shows the submitted text<br><code>{&quot;rendered&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择&quot;,&quot;expected&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。&quot;}</code></li>
+<li class="pass">PASS answered text survives reopening the session<br><code>{&quot;rendered&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择&quot;,&quot;expected&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。&quot;}</code></li>
+<li class="pass">PASS answered state renders no free-text input<br><code>{&quot;inputCount&quot;:0}</code></li>
+<li class="pass">PASS no page errors<br><code>[]</code></li>
+<li class="pass">PASS no console errors<br><code>[]</code></li>
+<li class="pass">PASS no failed requests<br><code>[]</code></li></ul>
+      <details><summary>Body tail at the end of this combo</summary><pre>Work
+审批输入
+3
+审批输入
+DeepSeek V4.1 Flash · 高
+已确认
+发布前需要给值班团队的备注？
+值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择
+Keel
+#1
+已记录你的选择，我会继续执行并汇报结果。
+复制回答
+刚刚
+完成 · 2.4s · ↑640 ↓180
+DeepSeek V4.1 Flash
+​
+说说你想完成什么…
+Work
+Board
+Bots
+Teams
+Settings</pre></details>
+    </section>
+<section class="combo">
+      <h2>390x844 · light</h2>
+      <p>theme probe: <code>{&quot;panelBackground&quot;:&quot;rgb(247, 248, 245)&quot;,&quot;storedPreference&quot;:&quot;light&quot;,&quot;htmlClass&quot;:&quot;nsh-page&quot;,&quot;rootColorScheme&quot;:&quot;normal&quot;,&quot;panelLuminance&quot;:0.971}</code></p>
+      <p>clock: <code>{&quot;apiAvailable&quot;:true,&quot;installed&quot;:true,&quot;paused&quot;:true,&quot;frozenAt&quot;:1797242400634,&quot;start&quot;:&quot;2026-12-14T10:00:00.000Z&quot;,&quot;method&quot;:&quot;page.clock.install + page.clock.pauseAt&quot;,&quot;error&quot;:null,&quot;stableReadings&quot;:{&quot;first&quot;:1797242400634,&quot;second&quot;:1797242400634,&quot;stable&quot;:true}}</code></p>
+      <div class="grid"><figure>
+          <a href="shots/390x844-light-release-card.png"><img src="shots/390x844-light-release-card.png" alt="390x844 light 发布审批 open/decision-card"></a>
+          <figcaption><b>发布审批</b> · open/decision-card<br>
+          实际倒计时：<code>剩余 2:00</code><br>
+          answered：—</figcaption>
+        </figure>
+<figure>
+          <a href="shots/390x844-light-prompt-empty.png"><img src="shots/390x844-light-prompt-empty.png" alt="390x844 light 审批输入 open/empty-input"></a>
+          <figcaption><b>审批输入</b> · open/empty-input<br>
+          实际倒计时：<code>剩余 3:00</code><br>
+          answered：—</figcaption>
+        </figure>
+<figure>
+          <a href="shots/390x844-light-prompt-filled.png"><img src="shots/390x844-light-prompt-filled.png" alt="390x844 light 审批输入 filled-input"></a>
+          <figcaption><b>审批输入</b> · filled-input<br>
+          实际倒计时：<code>剩余 3:00</code><br>
+          answered：—</figcaption>
+        </figure>
+<figure>
+          <a href="shots/390x844-light-prompt-answered.png"><img src="shots/390x844-light-prompt-answered.png" alt="390x844 light 审批输入 submit/answered"></a>
+          <figcaption><b>审批输入</b> · submit/answered<br>
+          倒计时：—<br>
+          answered：<code>值班团队已知晓发布窗口，完成后立即执行冒烟验证。</code></figcaption>
+        </figure>
+<figure>
+          <a href="shots/390x844-light-prompt-reopened.png"><img src="shots/390x844-light-prompt-reopened.png" alt="390x844 light 审批输入 reopen-session/answered"></a>
+          <figcaption><b>审批输入</b> · reopen-session/answered<br>
+          倒计时：—<br>
+          answered：<code>值班团队已知晓发布窗口，完成后立即执行冒烟验证。</code></figcaption>
+        </figure></div>
+      <h3>Checks</h3><ul class="checks"><li class="pass">PASS countdown parses and is positive (剩余 2:00)<br><code>{&quot;text&quot;:&quot;剩余 2:00&quot;,&quot;seconds&quot;:120}</code></li>
+<li class="pass">PASS page clock frozen before capture<br><code>{&quot;apiAvailable&quot;:true,&quot;paused&quot;:true,&quot;frozenAt&quot;:1797242400634,&quot;stableReadings&quot;:{&quot;first&quot;:1797242400634,&quot;second&quot;:1797242400634,&quot;stable&quot;:true}}</code></li>
+<li class="pass">PASS release countdown positive after freeze (剩余 2:00)<br><code>{&quot;text&quot;:&quot;剩余 2:00&quot;,&quot;seconds&quot;:120}</code></li>
+<li class="pass">PASS theme light applied by the app (panel bg rgb(247, 248, 245))<br><code>{&quot;panelBackground&quot;:&quot;rgb(247, 248, 245)&quot;,&quot;storedPreference&quot;:&quot;light&quot;,&quot;htmlClass&quot;:&quot;nsh-page&quot;,&quot;rootColorScheme&quot;:&quot;normal&quot;,&quot;panelLuminance&quot;:0.971}</code></li>
+<li class="pass">PASS prompt countdown parses and is positive (剩余 3:00)<br><code>{&quot;text&quot;:&quot;剩余 3:00&quot;,&quot;seconds&quot;:180}</code></li>
+<li class="pass">PASS prompt submit disabled while empty<br><code>{&quot;disabled&quot;:true}</code></li>
+<li class="pass">PASS prompt input holds the submitted text<br><code>{&quot;typedValue&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。&quot;,&quot;expected&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。&quot;}</code></li>
+<li class="pass">PASS prompt submit enabled after filling<br><code>{&quot;disabled&quot;:false}</code></li>
+<li class="pass">PASS answered card shows the submitted text<br><code>{&quot;rendered&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择&quot;,&quot;expected&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。&quot;}</code></li>
+<li class="pass">PASS answered text survives reopening the session<br><code>{&quot;rendered&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择&quot;,&quot;expected&quot;:&quot;值班团队已知晓发布窗口，完成后立即执行冒烟验证。&quot;}</code></li>
+<li class="pass">PASS answered state renders no free-text input<br><code>{&quot;inputCount&quot;:0}</code></li>
+<li class="pass">PASS no page errors<br><code>[]</code></li>
+<li class="pass">PASS no console errors<br><code>[]</code></li>
+<li class="pass">PASS no failed requests<br><code>[]</code></li></ul>
+      <details><summary>Body tail at the end of this combo</summary><pre>Work
+审批输入
+3
+审批输入
+DeepSeek V4.1 Flash · 高
+已确认
+发布前需要给值班团队的备注？
+值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择
+Keel
+#1
+已记录你的选择，我会继续执行并汇报结果。
+复制回答
+刚刚
+完成 · 2.4s · ↑640 ↓180
+DeepSeek V4.1 Flash
+​
+说说你想完成什么…
+Work
+Board
+Bots
+Teams
+Settings</pre></details>
+    </section>
+</body>
+</html>

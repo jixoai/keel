@@ -1,0 +1,1274 @@
+{
+  "issue": 301,
+  "change": "keel-approval-prompt",
+  "generatedAt": "2026-12-14T10:35:27.358Z",
+  "codeHead": "10e98e9e2b0a30857fe11884cce987b64363ca6f",
+  "expectedCodeHead": "10e98e9e",
+  "package": {
+    "path": "/private/tmp/keel-301-evidence/Keel",
+    "indexSha256": "5cf873c8753718a36c55640a0c1d62205cf07dbecddca9d4c584dbb2905bfb9d",
+    "packageSha256": "24bd43ba2acbf16408417c69cd0c6c6144593529c4c08d65a3c110cc7fc36285",
+    "fileCount": 199,
+    "manifestLine": "24bd43ba2acbf16408417c69cd0c6c6144593529c4c08d65a3c110cc7fc36285  /private/tmp/keel-301-evidence/Keel"
+  },
+  "served": {
+    "base": "http://127.0.0.1:13698",
+    "fixtureUrl": "http://127.0.0.1:13698/?fixture=1",
+    "indexSha256": "5cf873c8753718a36c55640a0c1d62205cf07dbecddca9d4c584dbb2905bfb9d",
+    "httpStatus": 200
+  },
+  "server": {
+    "command": "python3 -m http.server 13698 -d /private/tmp/keel-301-evidence/Keel",
+    "port": 13698,
+    "pid": 96213,
+    "owned": true,
+    "reused": false,
+    "stopped": true,
+    "portFreeAfter": true,
+    "log": [
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:14] \"GET /index.html HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /?fixture=1 HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /nsh-page.2a71dc2b3e.css HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /nsh.ed4d4f2426.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /nsh-bindgen.bf19296b8d.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /nsh-prefetch.ff4f135702.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /nsh-start.df96592e3d.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /app.52e485b5bd.js HTTP/1.1\" 200 -\n::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /nsh.294b3bba64.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /host.902071e615.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /icons/32.445455147f.png HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /browser.51da39d2f0/runtime.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /browser.51da39d2f0/page.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /browser.51da39d2f0/bootstrap.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /browser.51da39d2f0/realm.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /browser.51da39d2f0/loader.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /nsh-pickers.c883cc5155.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /nsh-color-picker.99d4081993.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /nsh-carousel.ed1cae6822.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /nsh-data-table.dd7ca0f82e.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /nsh-fields.67122d572f.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /nsh-tree.172728b297.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /oar-run.4c0c6daf85.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /assets/assets/brand/keel-dark.0705dd69ad.svg HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /chunk.9368236165.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /open-intelligent-render.f4c262e563.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /ui.f57509fed6.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:15] \"GET /assets/assets/demo-shot.56aff09d29.png HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /?fixture=1 HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /nsh.ed4d4f2426.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /nsh-bindgen.bf19296b8d.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /nsh-start.df96592e3d.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /nsh-page.2a71dc2b3e.css HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /nsh-prefetch.ff4f135702.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /nsh.294b3bba64.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /app.52e485b5bd.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /host.902071e615.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /icons/32.445455147f.png HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /browser.51da39d2f0/runtime.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /browser.51da39d2f0/page.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /browser.51da39d2f0/bootstrap.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /browser.51da39d2f0/realm.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /browser.51da39d2f0/loader.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /nsh-carousel.ed1cae6822.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /nsh-pickers.c883cc5155.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /nsh-color-picker.99d4081993.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /nsh-data-table.dd7ca0f82e.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /nsh-fields.67122d572f.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /nsh-tree.172728b297.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /oar-run.4c0c6daf85.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /assets/assets/brand/keel-dark.0705dd69ad.svg HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /assets/assets/brand/keel-light.cf27846132.svg HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /open-intelligent-render.f4c262e563.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /chunk.9368236165.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /ui.f57509fed6.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:18] \"GET /assets/assets/demo-shot.56aff09d29.png HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /?fixture=1 HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /nsh-page.2a71dc2b3e.css HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /nsh.ed4d4f2426.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /nsh-prefetch.ff4f135702.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /nsh-bindgen.bf19296b8d.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /nsh-start.df96592e3d.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /nsh.294b3bba64.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /app.52e485b5bd.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /host.902071e615.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /icons/32.445455147f.png HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /browser.51da39d2f0/runtime.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /browser.51da39d2f0/page.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /browser.51da39d2f0/bootstrap.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /browser.51da39d2f0/realm.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /browser.51da39d2f0/loader.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /nsh-carousel.ed1cae6822.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /nsh-pickers.c883cc5155.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /nsh-color-picker.99d4081993.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /nsh-data-table.dd7ca0f82e.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /nsh-tree.172728b297.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /nsh-fields.67122d572f.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /oar-run.4c0c6daf85.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /assets/assets/brand/keel-dark.0705dd69ad.svg HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /chunk.9368236165.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /open-intelligent-render.f4c262e563.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /ui.f57509fed6.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:21] \"GET /assets/assets/demo-shot.56aff09d29.png HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /?fixture=1 HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /nsh-page.2a71dc2b3e.css HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /nsh-bindgen.bf19296b8d.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /nsh.ed4d4f2426.js HTTP/1.1\" 200 -\n::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /nsh-prefetch.ff4f135702.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /nsh-start.df96592e3d.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /nsh.294b3bba64.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /app.52e485b5bd.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /host.902071e615.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /icons/32.445455147f.png HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /browser.51da39d2f0/runtime.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /browser.51da39d2f0/page.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /browser.51da39d2f0/bootstrap.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /browser.51da39d2f0/realm.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /browser.51da39d2f0/loader.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /nsh-carousel.ed1cae6822.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /nsh-pickers.c883cc5155.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /nsh-data-table.dd7ca0f82e.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /nsh-color-picker.99d4081993.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /nsh-fields.67122d572f.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /nsh-tree.172728b297.wasm HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /oar-run.4c0c6daf85.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /assets/assets/brand/keel-dark.0705dd69ad.svg HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /assets/assets/brand/keel-light.cf27846132.svg HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /chunk.9368236165.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /open-intelligent-render.f4c262e563.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /ui.f57509fed6.js HTTP/1.1\" 200 -",
+      "::ffff:127.0.0.1 - - [14/Dec/2026 18:35:24] \"GET /assets/assets/demo-shot.56aff09d29.png HTTP/1.1\" 200 -",
+      "http.server exit code=null signal=SIGTERM"
+    ]
+  },
+  "clock": {
+    "start": "2026-12-14T10:00:00.000Z",
+    "method": "page.clock.install + page.clock.pauseAt",
+    "note": "Installed before navigation; paused as soon as the 发布审批 card is visible, so the fixture deadline stays at 2:00."
+  },
+  "submittedText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+  "runs": [
+    {
+      "route": "发布审批",
+      "viewport": "1280x900",
+      "theme": "dark",
+      "trigger": "open/decision-card",
+      "actualText": "剩余 2:00",
+      "answeredText": null,
+      "screenshot": "shots/1280x900-dark-release-card.png",
+      "remainingSeconds": 120,
+      "question": "是否在 22:00–23:00 窗口发布 Keel 0.1.0？",
+      "frozenSlide": "剩余 2:00"
+    },
+    {
+      "route": "审批输入",
+      "viewport": "1280x900",
+      "theme": "dark",
+      "trigger": "open/empty-input",
+      "actualText": "剩余 2:59",
+      "answeredText": null,
+      "screenshot": "shots/1280x900-dark-prompt-empty.png",
+      "remainingSeconds": 179,
+      "question": "发布前需要给值班团队的备注？",
+      "submitDisabled": true
+    },
+    {
+      "route": "审批输入",
+      "viewport": "1280x900",
+      "theme": "dark",
+      "trigger": "filled-input",
+      "actualText": "剩余 2:59",
+      "answeredText": null,
+      "screenshot": "shots/1280x900-dark-prompt-filled.png",
+      "remainingSeconds": 179,
+      "question": "发布前需要给值班团队的备注？",
+      "submitDisabled": false
+    },
+    {
+      "route": "审批输入",
+      "viewport": "1280x900",
+      "theme": "dark",
+      "trigger": "submit/answered",
+      "actualText": null,
+      "answeredText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+      "screenshot": "shots/1280x900-dark-prompt-answered.png",
+      "answeredRenderedText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+      "question": "发布前需要给值班团队的备注？"
+    },
+    {
+      "route": "审批输入",
+      "viewport": "1280x900",
+      "theme": "dark",
+      "trigger": "reopen-session/answered",
+      "actualText": null,
+      "answeredText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+      "screenshot": "shots/1280x900-dark-prompt-reopened.png",
+      "answeredRenderedText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+      "question": "发布前需要给值班团队的备注？"
+    },
+    {
+      "route": "发布审批",
+      "viewport": "1280x900",
+      "theme": "light",
+      "trigger": "open/decision-card",
+      "actualText": "剩余 2:00",
+      "answeredText": null,
+      "screenshot": "shots/1280x900-light-release-card.png",
+      "remainingSeconds": 120,
+      "question": "是否在 22:00–23:00 窗口发布 Keel 0.1.0？",
+      "frozenSlide": "剩余 2:00"
+    },
+    {
+      "route": "审批输入",
+      "viewport": "1280x900",
+      "theme": "light",
+      "trigger": "open/empty-input",
+      "actualText": "剩余 2:59",
+      "answeredText": null,
+      "screenshot": "shots/1280x900-light-prompt-empty.png",
+      "remainingSeconds": 179,
+      "question": "发布前需要给值班团队的备注？",
+      "submitDisabled": true
+    },
+    {
+      "route": "审批输入",
+      "viewport": "1280x900",
+      "theme": "light",
+      "trigger": "filled-input",
+      "actualText": "剩余 2:59",
+      "answeredText": null,
+      "screenshot": "shots/1280x900-light-prompt-filled.png",
+      "remainingSeconds": 179,
+      "question": "发布前需要给值班团队的备注？",
+      "submitDisabled": false
+    },
+    {
+      "route": "审批输入",
+      "viewport": "1280x900",
+      "theme": "light",
+      "trigger": "submit/answered",
+      "actualText": null,
+      "answeredText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+      "screenshot": "shots/1280x900-light-prompt-answered.png",
+      "answeredRenderedText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+      "question": "发布前需要给值班团队的备注？"
+    },
+    {
+      "route": "审批输入",
+      "viewport": "1280x900",
+      "theme": "light",
+      "trigger": "reopen-session/answered",
+      "actualText": null,
+      "answeredText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+      "screenshot": "shots/1280x900-light-prompt-reopened.png",
+      "answeredRenderedText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+      "question": "发布前需要给值班团队的备注？"
+    },
+    {
+      "route": "发布审批",
+      "viewport": "390x844",
+      "theme": "dark",
+      "trigger": "open/decision-card",
+      "actualText": "剩余 2:00",
+      "answeredText": null,
+      "screenshot": "shots/390x844-dark-release-card.png",
+      "remainingSeconds": 120,
+      "question": "是否在 22:00–23:00 窗口发布 Keel 0.1.0？",
+      "frozenSlide": "剩余 2:00"
+    },
+    {
+      "route": "审批输入",
+      "viewport": "390x844",
+      "theme": "dark",
+      "trigger": "open/empty-input",
+      "actualText": "剩余 3:00",
+      "answeredText": null,
+      "screenshot": "shots/390x844-dark-prompt-empty.png",
+      "remainingSeconds": 180,
+      "question": "发布前需要给值班团队的备注？",
+      "submitDisabled": true
+    },
+    {
+      "route": "审批输入",
+      "viewport": "390x844",
+      "theme": "dark",
+      "trigger": "filled-input",
+      "actualText": "剩余 3:00",
+      "answeredText": null,
+      "screenshot": "shots/390x844-dark-prompt-filled.png",
+      "remainingSeconds": 180,
+      "question": "发布前需要给值班团队的备注？",
+      "submitDisabled": false
+    },
+    {
+      "route": "审批输入",
+      "viewport": "390x844",
+      "theme": "dark",
+      "trigger": "submit/answered",
+      "actualText": null,
+      "answeredText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+      "screenshot": "shots/390x844-dark-prompt-answered.png",
+      "answeredRenderedText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+      "question": "发布前需要给值班团队的备注？"
+    },
+    {
+      "route": "审批输入",
+      "viewport": "390x844",
+      "theme": "dark",
+      "trigger": "reopen-session/answered",
+      "actualText": null,
+      "answeredText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+      "screenshot": "shots/390x844-dark-prompt-reopened.png",
+      "answeredRenderedText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+      "question": "发布前需要给值班团队的备注？"
+    },
+    {
+      "route": "发布审批",
+      "viewport": "390x844",
+      "theme": "light",
+      "trigger": "open/decision-card",
+      "actualText": "剩余 2:00",
+      "answeredText": null,
+      "screenshot": "shots/390x844-light-release-card.png",
+      "remainingSeconds": 120,
+      "question": "是否在 22:00–23:00 窗口发布 Keel 0.1.0？",
+      "frozenSlide": "剩余 2:00"
+    },
+    {
+      "route": "审批输入",
+      "viewport": "390x844",
+      "theme": "light",
+      "trigger": "open/empty-input",
+      "actualText": "剩余 3:00",
+      "answeredText": null,
+      "screenshot": "shots/390x844-light-prompt-empty.png",
+      "remainingSeconds": 180,
+      "question": "发布前需要给值班团队的备注？",
+      "submitDisabled": true
+    },
+    {
+      "route": "审批输入",
+      "viewport": "390x844",
+      "theme": "light",
+      "trigger": "filled-input",
+      "actualText": "剩余 3:00",
+      "answeredText": null,
+      "screenshot": "shots/390x844-light-prompt-filled.png",
+      "remainingSeconds": 180,
+      "question": "发布前需要给值班团队的备注？",
+      "submitDisabled": false
+    },
+    {
+      "route": "审批输入",
+      "viewport": "390x844",
+      "theme": "light",
+      "trigger": "submit/answered",
+      "actualText": null,
+      "answeredText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+      "screenshot": "shots/390x844-light-prompt-answered.png",
+      "answeredRenderedText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+      "question": "发布前需要给值班团队的备注？"
+    },
+    {
+      "route": "审批输入",
+      "viewport": "390x844",
+      "theme": "light",
+      "trigger": "reopen-session/answered",
+      "actualText": null,
+      "answeredText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+      "screenshot": "shots/390x844-light-prompt-reopened.png",
+      "answeredRenderedText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+      "question": "发布前需要给值班团队的备注？"
+    }
+  ],
+  "checks": [
+    {
+      "combo": "1280x900/dark",
+      "name": "countdown parses and is positive (剩余 2:00)",
+      "ok": true,
+      "detail": {
+        "text": "剩余 2:00",
+        "seconds": 120
+      }
+    },
+    {
+      "combo": "1280x900/dark",
+      "name": "page clock frozen before capture",
+      "ok": true,
+      "detail": {
+        "apiAvailable": true,
+        "paused": true,
+        "frozenAt": 1797242400769,
+        "stableReadings": {
+          "first": 1797242400769,
+          "second": 1797242400769,
+          "stable": true
+        }
+      }
+    },
+    {
+      "combo": "1280x900/dark",
+      "name": "release countdown positive after freeze (剩余 2:00)",
+      "ok": true,
+      "detail": {
+        "text": "剩余 2:00",
+        "seconds": 120
+      }
+    },
+    {
+      "combo": "1280x900/dark",
+      "name": "theme dark applied by the app (panel bg rgb(25, 29, 27))",
+      "ok": true,
+      "detail": {
+        "panelBackground": "rgb(25, 29, 27)",
+        "storedPreference": "dark",
+        "htmlClass": "nsh-page",
+        "rootColorScheme": "normal",
+        "panelLuminance": 0.11
+      }
+    },
+    {
+      "combo": "1280x900/dark",
+      "name": "prompt countdown parses and is positive (剩余 2:59)",
+      "ok": true,
+      "detail": {
+        "text": "剩余 2:59",
+        "seconds": 179
+      }
+    },
+    {
+      "combo": "1280x900/dark",
+      "name": "prompt submit disabled while empty",
+      "ok": true,
+      "detail": {
+        "disabled": true
+      }
+    },
+    {
+      "combo": "1280x900/dark",
+      "name": "prompt input holds the submitted text",
+      "ok": true,
+      "detail": {
+        "typedValue": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+        "expected": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。"
+      }
+    },
+    {
+      "combo": "1280x900/dark",
+      "name": "prompt submit enabled after filling",
+      "ok": true,
+      "detail": {
+        "disabled": false
+      }
+    },
+    {
+      "combo": "1280x900/dark",
+      "name": "answered card shows the submitted text",
+      "ok": true,
+      "detail": {
+        "rendered": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+        "expected": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。"
+      }
+    },
+    {
+      "combo": "1280x900/dark",
+      "name": "answered text survives reopening the session",
+      "ok": true,
+      "detail": {
+        "rendered": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+        "expected": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。"
+      }
+    },
+    {
+      "combo": "1280x900/dark",
+      "name": "answered state renders no free-text input",
+      "ok": true,
+      "detail": {
+        "inputCount": 0
+      }
+    },
+    {
+      "combo": "1280x900/dark",
+      "name": "no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "combo": "1280x900/dark",
+      "name": "no console errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "combo": "1280x900/dark",
+      "name": "no failed requests",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "combo": "1280x900/light",
+      "name": "countdown parses and is positive (剩余 2:00)",
+      "ok": true,
+      "detail": {
+        "text": "剩余 2:00",
+        "seconds": 120
+      }
+    },
+    {
+      "combo": "1280x900/light",
+      "name": "page clock frozen before capture",
+      "ok": true,
+      "detail": {
+        "apiAvailable": true,
+        "paused": true,
+        "frozenAt": 1797242400627,
+        "stableReadings": {
+          "first": 1797242400627,
+          "second": 1797242400627,
+          "stable": true
+        }
+      }
+    },
+    {
+      "combo": "1280x900/light",
+      "name": "release countdown positive after freeze (剩余 2:00)",
+      "ok": true,
+      "detail": {
+        "text": "剩余 2:00",
+        "seconds": 120
+      }
+    },
+    {
+      "combo": "1280x900/light",
+      "name": "theme light applied by the app (panel bg rgb(247, 248, 245))",
+      "ok": true,
+      "detail": {
+        "panelBackground": "rgb(247, 248, 245)",
+        "storedPreference": "light",
+        "htmlClass": "nsh-page",
+        "rootColorScheme": "normal",
+        "panelLuminance": 0.971
+      }
+    },
+    {
+      "combo": "1280x900/light",
+      "name": "prompt countdown parses and is positive (剩余 2:59)",
+      "ok": true,
+      "detail": {
+        "text": "剩余 2:59",
+        "seconds": 179
+      }
+    },
+    {
+      "combo": "1280x900/light",
+      "name": "prompt submit disabled while empty",
+      "ok": true,
+      "detail": {
+        "disabled": true
+      }
+    },
+    {
+      "combo": "1280x900/light",
+      "name": "prompt input holds the submitted text",
+      "ok": true,
+      "detail": {
+        "typedValue": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+        "expected": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。"
+      }
+    },
+    {
+      "combo": "1280x900/light",
+      "name": "prompt submit enabled after filling",
+      "ok": true,
+      "detail": {
+        "disabled": false
+      }
+    },
+    {
+      "combo": "1280x900/light",
+      "name": "answered card shows the submitted text",
+      "ok": true,
+      "detail": {
+        "rendered": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+        "expected": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。"
+      }
+    },
+    {
+      "combo": "1280x900/light",
+      "name": "answered text survives reopening the session",
+      "ok": true,
+      "detail": {
+        "rendered": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+        "expected": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。"
+      }
+    },
+    {
+      "combo": "1280x900/light",
+      "name": "answered state renders no free-text input",
+      "ok": true,
+      "detail": {
+        "inputCount": 0
+      }
+    },
+    {
+      "combo": "1280x900/light",
+      "name": "no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "combo": "1280x900/light",
+      "name": "no console errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "combo": "1280x900/light",
+      "name": "no failed requests",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "combo": "390x844/dark",
+      "name": "countdown parses and is positive (剩余 2:00)",
+      "ok": true,
+      "detail": {
+        "text": "剩余 2:00",
+        "seconds": 120
+      }
+    },
+    {
+      "combo": "390x844/dark",
+      "name": "page clock frozen before capture",
+      "ok": true,
+      "detail": {
+        "apiAvailable": true,
+        "paused": true,
+        "frozenAt": 1797242400636,
+        "stableReadings": {
+          "first": 1797242400636,
+          "second": 1797242400636,
+          "stable": true
+        }
+      }
+    },
+    {
+      "combo": "390x844/dark",
+      "name": "release countdown positive after freeze (剩余 2:00)",
+      "ok": true,
+      "detail": {
+        "text": "剩余 2:00",
+        "seconds": 120
+      }
+    },
+    {
+      "combo": "390x844/dark",
+      "name": "theme dark applied by the app (panel bg rgb(25, 29, 27))",
+      "ok": true,
+      "detail": {
+        "panelBackground": "rgb(25, 29, 27)",
+        "storedPreference": "dark",
+        "htmlClass": "nsh-page",
+        "rootColorScheme": "normal",
+        "panelLuminance": 0.11
+      }
+    },
+    {
+      "combo": "390x844/dark",
+      "name": "prompt countdown parses and is positive (剩余 3:00)",
+      "ok": true,
+      "detail": {
+        "text": "剩余 3:00",
+        "seconds": 180
+      }
+    },
+    {
+      "combo": "390x844/dark",
+      "name": "prompt submit disabled while empty",
+      "ok": true,
+      "detail": {
+        "disabled": true
+      }
+    },
+    {
+      "combo": "390x844/dark",
+      "name": "prompt input holds the submitted text",
+      "ok": true,
+      "detail": {
+        "typedValue": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+        "expected": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。"
+      }
+    },
+    {
+      "combo": "390x844/dark",
+      "name": "prompt submit enabled after filling",
+      "ok": true,
+      "detail": {
+        "disabled": false
+      }
+    },
+    {
+      "combo": "390x844/dark",
+      "name": "answered card shows the submitted text",
+      "ok": true,
+      "detail": {
+        "rendered": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+        "expected": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。"
+      }
+    },
+    {
+      "combo": "390x844/dark",
+      "name": "answered text survives reopening the session",
+      "ok": true,
+      "detail": {
+        "rendered": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+        "expected": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。"
+      }
+    },
+    {
+      "combo": "390x844/dark",
+      "name": "answered state renders no free-text input",
+      "ok": true,
+      "detail": {
+        "inputCount": 0
+      }
+    },
+    {
+      "combo": "390x844/dark",
+      "name": "no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "combo": "390x844/dark",
+      "name": "no console errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "combo": "390x844/dark",
+      "name": "no failed requests",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "combo": "390x844/light",
+      "name": "countdown parses and is positive (剩余 2:00)",
+      "ok": true,
+      "detail": {
+        "text": "剩余 2:00",
+        "seconds": 120
+      }
+    },
+    {
+      "combo": "390x844/light",
+      "name": "page clock frozen before capture",
+      "ok": true,
+      "detail": {
+        "apiAvailable": true,
+        "paused": true,
+        "frozenAt": 1797242400634,
+        "stableReadings": {
+          "first": 1797242400634,
+          "second": 1797242400634,
+          "stable": true
+        }
+      }
+    },
+    {
+      "combo": "390x844/light",
+      "name": "release countdown positive after freeze (剩余 2:00)",
+      "ok": true,
+      "detail": {
+        "text": "剩余 2:00",
+        "seconds": 120
+      }
+    },
+    {
+      "combo": "390x844/light",
+      "name": "theme light applied by the app (panel bg rgb(247, 248, 245))",
+      "ok": true,
+      "detail": {
+        "panelBackground": "rgb(247, 248, 245)",
+        "storedPreference": "light",
+        "htmlClass": "nsh-page",
+        "rootColorScheme": "normal",
+        "panelLuminance": 0.971
+      }
+    },
+    {
+      "combo": "390x844/light",
+      "name": "prompt countdown parses and is positive (剩余 3:00)",
+      "ok": true,
+      "detail": {
+        "text": "剩余 3:00",
+        "seconds": 180
+      }
+    },
+    {
+      "combo": "390x844/light",
+      "name": "prompt submit disabled while empty",
+      "ok": true,
+      "detail": {
+        "disabled": true
+      }
+    },
+    {
+      "combo": "390x844/light",
+      "name": "prompt input holds the submitted text",
+      "ok": true,
+      "detail": {
+        "typedValue": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+        "expected": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。"
+      }
+    },
+    {
+      "combo": "390x844/light",
+      "name": "prompt submit enabled after filling",
+      "ok": true,
+      "detail": {
+        "disabled": false
+      }
+    },
+    {
+      "combo": "390x844/light",
+      "name": "answered card shows the submitted text",
+      "ok": true,
+      "detail": {
+        "rendered": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+        "expected": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。"
+      }
+    },
+    {
+      "combo": "390x844/light",
+      "name": "answered text survives reopening the session",
+      "ok": true,
+      "detail": {
+        "rendered": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+        "expected": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。"
+      }
+    },
+    {
+      "combo": "390x844/light",
+      "name": "answered state renders no free-text input",
+      "ok": true,
+      "detail": {
+        "inputCount": 0
+      }
+    },
+    {
+      "combo": "390x844/light",
+      "name": "no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "combo": "390x844/light",
+      "name": "no console errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "combo": "390x844/light",
+      "name": "no failed requests",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "failures": [],
+  "uncovered": [],
+  "limitations": [
+    "The development fixture transport is in-memory; a full browser reload rebuilds its journal. Persistence is evidenced through reopening the session from the journal inside the app, which is the SPA read path; durable server persistence is covered by the Go/store tests."
+  ],
+  "combos": [
+    {
+      "viewport": "1280x900",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "clock": {
+        "apiAvailable": true,
+        "installed": true,
+        "paused": true,
+        "frozenAt": 1797242400769,
+        "start": "2026-12-14T10:00:00.000Z",
+        "method": "page.clock.install + page.clock.pauseAt",
+        "error": null,
+        "stableReadings": {
+          "first": 1797242400769,
+          "second": 1797242400769,
+          "stable": true
+        }
+      },
+      "themeProbe": {
+        "panelBackground": "rgb(25, 29, 27)",
+        "storedPreference": "dark",
+        "htmlClass": "nsh-page",
+        "rootColorScheme": "normal",
+        "panelLuminance": 0.11
+      },
+      "runs": [
+        {
+          "route": "发布审批",
+          "viewport": "1280x900",
+          "theme": "dark",
+          "trigger": "open/decision-card",
+          "actualText": "剩余 2:00",
+          "answeredText": null,
+          "screenshot": "shots/1280x900-dark-release-card.png",
+          "remainingSeconds": 120,
+          "question": "是否在 22:00–23:00 窗口发布 Keel 0.1.0？",
+          "frozenSlide": "剩余 2:00"
+        },
+        {
+          "route": "审批输入",
+          "viewport": "1280x900",
+          "theme": "dark",
+          "trigger": "open/empty-input",
+          "actualText": "剩余 2:59",
+          "answeredText": null,
+          "screenshot": "shots/1280x900-dark-prompt-empty.png",
+          "remainingSeconds": 179,
+          "question": "发布前需要给值班团队的备注？",
+          "submitDisabled": true
+        },
+        {
+          "route": "审批输入",
+          "viewport": "1280x900",
+          "theme": "dark",
+          "trigger": "filled-input",
+          "actualText": "剩余 2:59",
+          "answeredText": null,
+          "screenshot": "shots/1280x900-dark-prompt-filled.png",
+          "remainingSeconds": 179,
+          "question": "发布前需要给值班团队的备注？",
+          "submitDisabled": false
+        },
+        {
+          "route": "审批输入",
+          "viewport": "1280x900",
+          "theme": "dark",
+          "trigger": "submit/answered",
+          "actualText": null,
+          "answeredText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+          "screenshot": "shots/1280x900-dark-prompt-answered.png",
+          "answeredRenderedText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+          "question": "发布前需要给值班团队的备注？"
+        },
+        {
+          "route": "审批输入",
+          "viewport": "1280x900",
+          "theme": "dark",
+          "trigger": "reopen-session/answered",
+          "actualText": null,
+          "answeredText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+          "screenshot": "shots/1280x900-dark-prompt-reopened.png",
+          "answeredRenderedText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+          "question": "发布前需要给值班团队的备注？"
+        }
+      ],
+      "bodyTail": "KEEL\nWork\n审批输入\n3\nWork\nBoard\nBots\nTeams\nSettings\n会话\n新建\n全部\n我的\n共享给我\n新会话 · 刚刚\n还没有消息\n审批不可输入\n等待确认\n还没有消息\n3 分钟前\n审批输入\n还没有消息\n刚刚\n发布审批\n等待确认\n是否在 22:00–23:00 窗口发布 Ke…\n3 分钟前\n发布准备周报\n由 陈墨 共享 · 帮我总结一下这周…\n8 分钟前\n部署卡在确认\n等待确认\n预发包已就绪：继续推生产，还…\n10 分钟前\n天气面板\n用天气面板看看上海今天的天气。\n11 分钟前\n会议纪要整理\n运行中\n另外，把行动项按负责人分组。\n14 分钟前\n仅压缩记录\n运行中\n上一轮 68 条消息已压缩：只剩…\n20 分钟前\n并行工具检查\n检查 api、worker、web 三个服…\n24 分钟前\n重构方案续传\n继续上一轮的重构方案，先做第…\n33 分钟前\n生成发布说明\n失败\n调用模型生成发布说明。\n59 分钟前\n审批输入\n就绪\nDeepSeek V4.1 Flash · 高\n已确认\n发布前需要给值班团队的备注？\n值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择\nKeel\n#1\n已记录你的选择，我会继续执行并汇报结果。\n复制回答\n刚刚\n完成 · 2.4s · ↑640 ↓180\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…",
+      "errors": {
+        "pageErrors": [],
+        "consoleErrors": [],
+        "failedRequests": []
+      },
+      "error": null,
+      "answers": [
+        "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+        "值班团队已知晓发布窗口，完成后立即执行冒烟验证。"
+      ]
+    },
+    {
+      "viewport": "1280x900",
+      "width": 1280,
+      "height": 900,
+      "theme": "light",
+      "clock": {
+        "apiAvailable": true,
+        "installed": true,
+        "paused": true,
+        "frozenAt": 1797242400627,
+        "start": "2026-12-14T10:00:00.000Z",
+        "method": "page.clock.install + page.clock.pauseAt",
+        "error": null,
+        "stableReadings": {
+          "first": 1797242400627,
+          "second": 1797242400627,
+          "stable": true
+        }
+      },
+      "themeProbe": {
+        "panelBackground": "rgb(247, 248, 245)",
+        "storedPreference": "light",
+        "htmlClass": "nsh-page",
+        "rootColorScheme": "normal",
+        "panelLuminance": 0.971
+      },
+      "runs": [
+        {
+          "route": "发布审批",
+          "viewport": "1280x900",
+          "theme": "light",
+          "trigger": "open/decision-card",
+          "actualText": "剩余 2:00",
+          "answeredText": null,
+          "screenshot": "shots/1280x900-light-release-card.png",
+          "remainingSeconds": 120,
+          "question": "是否在 22:00–23:00 窗口发布 Keel 0.1.0？",
+          "frozenSlide": "剩余 2:00"
+        },
+        {
+          "route": "审批输入",
+          "viewport": "1280x900",
+          "theme": "light",
+          "trigger": "open/empty-input",
+          "actualText": "剩余 2:59",
+          "answeredText": null,
+          "screenshot": "shots/1280x900-light-prompt-empty.png",
+          "remainingSeconds": 179,
+          "question": "发布前需要给值班团队的备注？",
+          "submitDisabled": true
+        },
+        {
+          "route": "审批输入",
+          "viewport": "1280x900",
+          "theme": "light",
+          "trigger": "filled-input",
+          "actualText": "剩余 2:59",
+          "answeredText": null,
+          "screenshot": "shots/1280x900-light-prompt-filled.png",
+          "remainingSeconds": 179,
+          "question": "发布前需要给值班团队的备注？",
+          "submitDisabled": false
+        },
+        {
+          "route": "审批输入",
+          "viewport": "1280x900",
+          "theme": "light",
+          "trigger": "submit/answered",
+          "actualText": null,
+          "answeredText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+          "screenshot": "shots/1280x900-light-prompt-answered.png",
+          "answeredRenderedText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+          "question": "发布前需要给值班团队的备注？"
+        },
+        {
+          "route": "审批输入",
+          "viewport": "1280x900",
+          "theme": "light",
+          "trigger": "reopen-session/answered",
+          "actualText": null,
+          "answeredText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+          "screenshot": "shots/1280x900-light-prompt-reopened.png",
+          "answeredRenderedText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+          "question": "发布前需要给值班团队的备注？"
+        }
+      ],
+      "bodyTail": "KEEL\nWork\n审批输入\n3\nWork\nBoard\nBots\nTeams\nSettings\n会话\n新建\n全部\n我的\n共享给我\n新会话 · 刚刚\n还没有消息\n审批不可输入\n等待确认\n还没有消息\n3 分钟前\n审批输入\n还没有消息\n刚刚\n发布审批\n等待确认\n是否在 22:00–23:00 窗口发布 Ke…\n3 分钟前\n发布准备周报\n由 陈墨 共享 · 帮我总结一下这周…\n8 分钟前\n部署卡在确认\n等待确认\n预发包已就绪：继续推生产，还…\n10 分钟前\n天气面板\n用天气面板看看上海今天的天气。\n11 分钟前\n会议纪要整理\n运行中\n另外，把行动项按负责人分组。\n14 分钟前\n仅压缩记录\n运行中\n上一轮 68 条消息已压缩：只剩…\n20 分钟前\n并行工具检查\n检查 api、worker、web 三个服…\n24 分钟前\n重构方案续传\n继续上一轮的重构方案，先做第…\n33 分钟前\n生成发布说明\n失败\n调用模型生成发布说明。\n59 分钟前\n审批输入\n就绪\nDeepSeek V4.1 Flash · 高\n已确认\n发布前需要给值班团队的备注？\n值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择\nKeel\n#1\n已记录你的选择，我会继续执行并汇报结果。\n复制回答\n刚刚\n完成 · 2.4s · ↑640 ↓180\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…",
+      "errors": {
+        "pageErrors": [],
+        "consoleErrors": [],
+        "failedRequests": []
+      },
+      "error": null,
+      "answers": [
+        "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+        "值班团队已知晓发布窗口，完成后立即执行冒烟验证。"
+      ]
+    },
+    {
+      "viewport": "390x844",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "clock": {
+        "apiAvailable": true,
+        "installed": true,
+        "paused": true,
+        "frozenAt": 1797242400636,
+        "start": "2026-12-14T10:00:00.000Z",
+        "method": "page.clock.install + page.clock.pauseAt",
+        "error": null,
+        "stableReadings": {
+          "first": 1797242400636,
+          "second": 1797242400636,
+          "stable": true
+        }
+      },
+      "themeProbe": {
+        "panelBackground": "rgb(25, 29, 27)",
+        "storedPreference": "dark",
+        "htmlClass": "nsh-page",
+        "rootColorScheme": "normal",
+        "panelLuminance": 0.11
+      },
+      "runs": [
+        {
+          "route": "发布审批",
+          "viewport": "390x844",
+          "theme": "dark",
+          "trigger": "open/decision-card",
+          "actualText": "剩余 2:00",
+          "answeredText": null,
+          "screenshot": "shots/390x844-dark-release-card.png",
+          "remainingSeconds": 120,
+          "question": "是否在 22:00–23:00 窗口发布 Keel 0.1.0？",
+          "frozenSlide": "剩余 2:00"
+        },
+        {
+          "route": "审批输入",
+          "viewport": "390x844",
+          "theme": "dark",
+          "trigger": "open/empty-input",
+          "actualText": "剩余 3:00",
+          "answeredText": null,
+          "screenshot": "shots/390x844-dark-prompt-empty.png",
+          "remainingSeconds": 180,
+          "question": "发布前需要给值班团队的备注？",
+          "submitDisabled": true
+        },
+        {
+          "route": "审批输入",
+          "viewport": "390x844",
+          "theme": "dark",
+          "trigger": "filled-input",
+          "actualText": "剩余 3:00",
+          "answeredText": null,
+          "screenshot": "shots/390x844-dark-prompt-filled.png",
+          "remainingSeconds": 180,
+          "question": "发布前需要给值班团队的备注？",
+          "submitDisabled": false
+        },
+        {
+          "route": "审批输入",
+          "viewport": "390x844",
+          "theme": "dark",
+          "trigger": "submit/answered",
+          "actualText": null,
+          "answeredText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+          "screenshot": "shots/390x844-dark-prompt-answered.png",
+          "answeredRenderedText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+          "question": "发布前需要给值班团队的备注？"
+        },
+        {
+          "route": "审批输入",
+          "viewport": "390x844",
+          "theme": "dark",
+          "trigger": "reopen-session/answered",
+          "actualText": null,
+          "answeredText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+          "screenshot": "shots/390x844-dark-prompt-reopened.png",
+          "answeredRenderedText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+          "question": "发布前需要给值班团队的备注？"
+        }
+      ],
+      "bodyTail": "Work\n审批输入\n3\n审批输入\nDeepSeek V4.1 Flash · 高\n已确认\n发布前需要给值班团队的备注？\n值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择\nKeel\n#1\n已记录你的选择，我会继续执行并汇报结果。\n复制回答\n刚刚\n完成 · 2.4s · ↑640 ↓180\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…\nWork\nBoard\nBots\nTeams\nSettings",
+      "errors": {
+        "pageErrors": [],
+        "consoleErrors": [],
+        "failedRequests": []
+      },
+      "error": null,
+      "answers": [
+        "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+        "值班团队已知晓发布窗口，完成后立即执行冒烟验证。"
+      ]
+    },
+    {
+      "viewport": "390x844",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "clock": {
+        "apiAvailable": true,
+        "installed": true,
+        "paused": true,
+        "frozenAt": 1797242400634,
+        "start": "2026-12-14T10:00:00.000Z",
+        "method": "page.clock.install + page.clock.pauseAt",
+        "error": null,
+        "stableReadings": {
+          "first": 1797242400634,
+          "second": 1797242400634,
+          "stable": true
+        }
+      },
+      "themeProbe": {
+        "panelBackground": "rgb(247, 248, 245)",
+        "storedPreference": "light",
+        "htmlClass": "nsh-page",
+        "rootColorScheme": "normal",
+        "panelLuminance": 0.971
+      },
+      "runs": [
+        {
+          "route": "发布审批",
+          "viewport": "390x844",
+          "theme": "light",
+          "trigger": "open/decision-card",
+          "actualText": "剩余 2:00",
+          "answeredText": null,
+          "screenshot": "shots/390x844-light-release-card.png",
+          "remainingSeconds": 120,
+          "question": "是否在 22:00–23:00 窗口发布 Keel 0.1.0？",
+          "frozenSlide": "剩余 2:00"
+        },
+        {
+          "route": "审批输入",
+          "viewport": "390x844",
+          "theme": "light",
+          "trigger": "open/empty-input",
+          "actualText": "剩余 3:00",
+          "answeredText": null,
+          "screenshot": "shots/390x844-light-prompt-empty.png",
+          "remainingSeconds": 180,
+          "question": "发布前需要给值班团队的备注？",
+          "submitDisabled": true
+        },
+        {
+          "route": "审批输入",
+          "viewport": "390x844",
+          "theme": "light",
+          "trigger": "filled-input",
+          "actualText": "剩余 3:00",
+          "answeredText": null,
+          "screenshot": "shots/390x844-light-prompt-filled.png",
+          "remainingSeconds": 180,
+          "question": "发布前需要给值班团队的备注？",
+          "submitDisabled": false
+        },
+        {
+          "route": "审批输入",
+          "viewport": "390x844",
+          "theme": "light",
+          "trigger": "submit/answered",
+          "actualText": null,
+          "answeredText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+          "screenshot": "shots/390x844-light-prompt-answered.png",
+          "answeredRenderedText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+          "question": "发布前需要给值班团队的备注？"
+        },
+        {
+          "route": "审批输入",
+          "viewport": "390x844",
+          "theme": "light",
+          "trigger": "reopen-session/answered",
+          "actualText": null,
+          "answeredText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+          "screenshot": "shots/390x844-light-prompt-reopened.png",
+          "answeredRenderedText": "值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择",
+          "question": "发布前需要给值班团队的备注？"
+        }
+      ],
+      "bodyTail": "Work\n审批输入\n3\n审批输入\nDeepSeek V4.1 Flash · 高\n已确认\n发布前需要给值班团队的备注？\n值班团队已知晓发布窗口，完成后立即执行冒烟验证。 · 已记录你的选择\nKeel\n#1\n已记录你的选择，我会继续执行并汇报结果。\n复制回答\n刚刚\n完成 · 2.4s · ↑640 ↓180\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…\nWork\nBoard\nBots\nTeams\nSettings",
+      "errors": {
+        "pageErrors": [],
+        "consoleErrors": [],
+        "failedRequests": []
+      },
+      "error": null,
+      "answers": [
+        "值班团队已知晓发布窗口，完成后立即执行冒烟验证。",
+        "值班团队已知晓发布窗口，完成后立即执行冒烟验证。"
+      ]
+    }
+  ]
+}
