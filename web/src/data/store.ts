@@ -4028,8 +4028,9 @@ class KeelStore {
         const parsed = Date.parse(rawDeadline);
         if (Number.isFinite(parsed)) deadline = parsed;
       }
-      if (decisionId && deadline !== undefined) {
-        this.decisionDeadlines.update((map) => ({ ...map, [decisionId]: deadline! }));
+      const projectedDeadline = deadline ?? (typeof payload.deadline === "number" ? payload.deadline : undefined);
+      if (decisionId && projectedDeadline !== undefined) {
+        this.decisionDeadlines.update((map) => ({ ...map, [decisionId]: projectedDeadline }));
       }
       if (status === "open" || status === undefined) {
         // One notification per decision (C13): a reconnect replay of the same
@@ -4103,6 +4104,9 @@ class KeelStore {
         // One row per decision: the poll runs once a second while a turn is
         // parked, so only a row that moved (status, journal seq) is applied.
         const applied = `${row.status}:${row.seq}`;
+        if (row.deadline !== undefined) {
+          this.decisionDeadlines.update((map) => ({ ...map, [row.decisionId]: row.deadline! }));
+        }
         if (this.appliedDecisions.get(row.decisionId) === applied) continue;
         const kind =
           row.status === "answered"
@@ -4120,7 +4124,8 @@ class KeelStore {
             ...(row.kind ? { kind: row.kind } : {}),
             question: row.question,
             prompt: row.question,
-            ...(row.allowFreeText ? { allowFreeText: true } : {}),
+            ...(row.allowFreeText !== undefined ? { allowFreeText: row.allowFreeText } : {}),
+            ...(row.deadline !== undefined ? { deadline: row.deadline } : {}),
             options: row.options.map((option) => ({
               optionId: option.optionId,
               id: option.optionId,
@@ -4609,7 +4614,7 @@ class KeelStore {
     this.answered.add(decisionId);
     try {
       await this.client.commands(sessionId).answerDecision(decisionId, answer, text);
-      this.engine?.answerDecisionLocal(decisionId, answer);
+      this.engine?.answerDecisionLocal(decisionId, text ?? answer);
       // A destructive command's question is answered: replay the SAME
       // requestId so the host executes it once (or records the refusal).
       this.replayPendingForDecision(decisionId);

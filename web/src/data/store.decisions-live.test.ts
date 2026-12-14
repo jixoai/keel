@@ -68,6 +68,10 @@ interface WireRow {
   options: Array<{ id: string; label: string }>;
   /** The backend vocabulary: open | answered | timed_out | cancelled. */
   status: string;
+  kind?: string;
+  allowFreeText?: boolean;
+  deadline?: string;
+  answer?: { optionId?: string; text?: string };
 }
 
 const decision = (status: WireRow["status"], seq = 1): WireRow => ({
@@ -163,10 +167,12 @@ test("审批在回合进行中打开：无需刷新，确认卡出现在当前�
 
     // The tool opens the durable question a moment after the call is
     // committed. No kernel event is committed for it.
-    stub.journal = [decision("open")];
+    const deadline = new Date(Date.now() + 90_000).toISOString();
+    stub.journal = [{ ...decision("open"), kind: "approval.prompt", allowFreeText: true, deadline }];
     await waitFor(() => (store.conversation()?.decisions.length ?? 0) === 1, 4000);
     expect(store.conversation()?.decisions[0]?.decisionId).toBe("dec-approve");
     expect(store.conversation()?.decisions[0]?.status).toBe("open");
+    expect(store.decisionTimeout("dec-approve")).toBe(Date.parse(deadline));
     // The whole surface now says 等待确认 instead of 工作中.
     expect(conversationState(store.conversation())).toBe("waiting");
   } finally {
@@ -186,9 +192,10 @@ test("审批在另一客户端作答：当前会话的卡随日志更新为已�
 
     // Another client answers: the journal row moves to answered with a new
     // journal seq. The open card must follow without a reload.
-    stub.journal = [decision("answered", 2)];
+    stub.journal = [{ ...decision("answered", 2), kind: "approval.prompt", allowFreeText: true, answer: { text: "值班团队已通知" } }];
     await waitFor(() => store.conversation()?.decisions[0]?.status === "answered", 4000);
     expect(store.conversation()?.decisions[0]?.status).toBe("answered");
+    expect(store.conversation()?.decisions[0]?.answer).toEqual({ text: "值班团队已通知" });
   } finally {
     stub.close();
     store.closeSession();

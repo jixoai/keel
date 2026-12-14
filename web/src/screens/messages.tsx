@@ -1501,8 +1501,8 @@ export function ApprovalCard(props: {
     return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   };
   const promptDraft = signal("");
-  const freeText = () => props.decision().allowFreeText === true || props.decision().kind === "prompt";
-  const sensitive = () => /(?:password|secret|sudo|vault)/i.test(props.decision().kind ?? "");
+  const freeText = () => props.decision().allowFreeText === true;
+  const sensitive = () => false;
   const submitPrompt = () => {
     const text = promptDraft().trim();
     if (!text || locked()) return;
@@ -1511,7 +1511,9 @@ export function ApprovalCard(props: {
   const answerLabel = () => {
     const answer = props.decision().answer;
     if (!answer) return "";
-    return props.decision().options.find((option) => option.optionId === answer)?.label ?? answer;
+    const optionId = typeof answer === "string" ? answer : answer.optionId;
+    const text = typeof answer === "string" ? undefined : answer.text;
+    return text ?? props.decision().options.find((option) => option.optionId === optionId)?.label ?? optionId ?? "";
   };
   const withSubtitles = () => props.decision().options.every((option) => !!option.description);
   /** The keyboard cursor's option — undefined until the terminal's ↑↓ moved
@@ -1745,7 +1747,7 @@ export function ApprovalCard(props: {
                         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>提交中…</Text>
                       </View>
                     </If>
-                    <If when={platform.idiom === "terminal"}>
+                    <If when={platform.idiom === "terminal" && props.decision().options.length > 0}>
                       <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
                         ↑↓ 选择 · Enter 确认
                       </Text>

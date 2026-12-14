@@ -830,7 +830,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
       sendWithAttachments: (text, opts: SendOptions) =>
         this.send(peer, text, opts.delivery, opts.requestId, opts.attachments, opts.selection),
       stop: async () => this.stop(peer),
-      answerDecision: async (decisionId, answer) => this.answer(peer, decisionId, answer),
+      answerDecision: async (decisionId, answer, text) => this.answer(peer, decisionId, answer, text),
       upload: async () => ({ fileId: `fixture-file-${++this.sequence}` }),
     };
   }
@@ -3220,17 +3220,20 @@ export class FixtureClient implements SettingsApi, BoardApi {
           timestamp: base - 228_000,
         },
       },
+    ]);
+
+    this.add("demo-approval-no-text", "审批不可输入", [
       {
         kind: "decision",
         payload: {
-          decisionId: "dec-release-secret",
-          kind: "password",
-          prompt: "发布签名口令？",
-          allowFreeText: true,
+          decisionId: "dec-no-free-text",
+          kind: "approval.prompt",
+          prompt: "此请求不允许自由文本回答。",
+          allowFreeText: false,
           options: [],
           status: "open",
           timeoutAt: base + 180_000,
-          timestamp: base - 227_000,
+          timestamp: base - 226_000,
         },
       },
     ]);
@@ -3654,11 +3657,11 @@ export class FixtureClient implements SettingsApi, BoardApi {
     peer.timers.push(timer);
   }
 
-  private async answer(peer: Peer, decisionId: string, answer: string) {
+  private async answer(peer: Peer, decisionId: string, answer: string, text?: string) {
     this.append(peer, "decision", {
       decisionId,
       status: "answered",
-      answer,
+      answer: text ? { text } : answer,
       timestamp: Date.now(),
     });
     // A command's approval question is answered by finishing the invocation —

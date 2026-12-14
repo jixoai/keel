@@ -124,9 +124,10 @@ export interface DecisionView {
   /** True when the server accepts a free-text answer. */
   allowFreeText?: boolean;
   recommendation?: string;
+  deadline?: number;
   status: "open" | "answered" | "timeout" | "cancelled";
-  /** Option id or recorded free-text answer. Sensitive cards never render this. */
-  answer?: string;
+  /** Durable answer as recorded by the decision journal. */
+  answer?: { optionId?: string; text?: string } | string;
 }
 
 export interface QueueItemView {

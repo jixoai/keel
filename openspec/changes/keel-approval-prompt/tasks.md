@@ -1,7 +1,7 @@
 # Tasks
 
 - [ ] Trace and preserve decision kind, options, allowFreeText, deadline, answer text through Go → HTTP → store → chat contract.
-- [ ] Add fixture coverage for confirm, choice, and free-text prompt (including sensitive prompt).
+- [ ] Add fixture coverage for confirm, choice, free-text prompt, and prompt with `allowFreeText=false`. Sensitive masking is deferred until the server contract exposes an explicit sensitivity marker.
 - [ ] Add failing tests for prompt answer, masking, submission states, deadline pause/stop, timeout and answered states.
 - [ ] Implement prompt input and answer payloads without regressing option keyboard behavior.
 - [ ] Implement idempotent server-authoritative pause/stop deadline semantics; add handler/store tests.

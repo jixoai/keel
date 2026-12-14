@@ -1505,6 +1505,11 @@ export class KeelHttp implements SettingsApi, BoardApi {
         ...(typeof row.kind === "string" ? { kind: row.kind } : {}),
         question: String(row.question ?? row.prompt ?? "需要你的确认"),
         ...(typeof row.allowFreeText === "boolean" ? { allowFreeText: row.allowFreeText } : {}),
+        ...(typeof row.deadline === "string" && Number.isFinite(Date.parse(row.deadline))
+          ? { deadline: Date.parse(row.deadline) }
+          : typeof row.deadline === "number" && Number.isFinite(row.deadline)
+            ? { deadline: row.deadline < 1e12 ? row.deadline * 1000 : row.deadline }
+            : {}),
         options: listOf(row.options).map((option): DecisionView["options"][number] => {
           const entry = asRecord(option);
           return {
@@ -1516,8 +1521,17 @@ export class KeelHttp implements SettingsApi, BoardApi {
         status,
         ...(typeof row.answer === "string"
           ? { answer: row.answer }
-          : row.answer && typeof row.answer === "object" && typeof asRecord(row.answer).optionId === "string"
-            ? { answer: String(asRecord(row.answer).optionId) }
+          : row.answer && typeof row.answer === "object"
+            ? {
+                answer: {
+                  ...(typeof asRecord(row.answer).optionId === "string"
+                    ? { optionId: String(asRecord(row.answer).optionId) }
+                    : {}),
+                  ...(typeof asRecord(row.answer).text === "string"
+                    ? { text: String(asRecord(row.answer).text) }
+                    : {}),
+                },
+              }
             : {}),
         ...(typeof row.recommendation === "string" ? { recommendation: row.recommendation } : {}),
       };
@@ -4281,7 +4295,7 @@ export class HttpCommands implements UiCommands {
         // The answer route decodes with DisallowUnknownFields: an extra
         // `answer` field made every approval card answer a 400, so the option
         // id is the whole body (free text goes in `text`, which no card uses).
-        body: JSON.stringify(text ? { text } : { optionId: answer }),
+        body: JSON.stringify(text ? { optionId: answer || undefined, text } : { optionId: answer }),
       },
     );
   }

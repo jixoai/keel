@@ -356,7 +356,7 @@ export interface ParsedDecision {
   options: Array<{ optionId: string; label: string; description?: string }>;
   recommendation?: string;
   status: DecisionStatus;
-  answer?: string;
+  answer?: { optionId?: string; text?: string } | string;
   timestamp?: number;
 }
 
@@ -407,26 +407,34 @@ export function parseDecision(payload: unknown, fallbackStatus: DecisionStatus =
   }
   // The product layer records answers as `DecisionAnswer {optionId,text,at}`
   // (agentext); older/fixture shapes use a plain string or a top-level field.
-  const answer = answerTextOf(p.answer) ?? str(p.optionId) ?? str(p.selected) ?? str(p.text);
+  const answer = answerOf(p.answer) ?? str(p.optionId) ?? str(p.selected) ?? str(p.text);
   return {
     decisionId: str(p.decisionId) ?? str(p.id) ?? str(p.decision_id) ?? "",
     kind: str(p.kind),
-    allowFreeText: p.allowFreeText === true,
+    allowFreeText: typeof p.allowFreeText === "boolean" ? p.allowFreeText : undefined,
     question: str(p.question) ?? str(p.prompt) ?? str(p.title) ?? "",
     options,
     recommendation: str(p.recommendation) ?? str(p.recommended) ?? str(p.recommendedOptionId),
     status: parseDecisionStatus(p.status) ?? fallbackStatus,
-    answer: answer === undefined ? undefined : String(answer),
+    answer,
     timestamp: num(p.timestamp),
   };
 }
 
-function answerTextOf(value: unknown): string | undefined {
+function answerOf(value: unknown): ParsedDecision["answer"] {
   if (typeof value === "string") return value;
   if (typeof value === "number") return String(value);
   if (value && typeof value === "object") {
     const rec = asRecord(value);
-    return str(rec.optionId) ?? str(rec.text) ?? str(rec.value) ?? str(rec.answer);
+    const optionId = str(rec.optionId);
+    const text = str(rec.text);
+    if (optionId !== undefined || text !== undefined) {
+      return {
+        ...(optionId !== undefined ? { optionId } : {}),
+        ...(text !== undefined ? { text } : {}),
+      };
+    }
+    return str(rec.value) ?? str(rec.answer);
   }
   return undefined;
 }

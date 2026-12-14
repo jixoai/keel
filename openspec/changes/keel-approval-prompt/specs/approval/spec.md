@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Protocol-faithful decision cards
-The conversation projection MUST preserve decision `kind`, `allowFreeText`, `options`, `deadline`, and answer text. A `prompt` or any decision with `allowFreeText=true` MUST render an accessible free-text control; sensitive prompt kinds MUST mask entered text.
+The conversation projection MUST preserve decision `kind`, `allowFreeText`, `options`, `deadline`, and answer text. A decision with `allowFreeText=true` MUST render an accessible free-text control; `allowFreeText=false` MUST NOT render one. Sensitive masking is deferred until the server decision contract provides an explicit sensitivity marker; the client MUST NOT infer sensitivity from `kind`.
 
 #### Scenario: prompt answer
 - **GIVEN** an open decision with `kind=prompt`, no options, and `allowFreeText=true`
