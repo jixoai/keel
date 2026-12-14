@@ -1,0 +1,3643 @@
+{
+  "head": "169ff1a7627e4ec3aada6de0a8fe7e8a7ea4d502",
+  "dist": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/web/dist/web/keel/Keel",
+  "base": "http://127.0.0.1:13697",
+  "scenarioCount": 5,
+  "matrix": {
+    "widths": [
+      1280,
+      390
+    ],
+    "themes": [
+      "dark",
+      "light"
+    ],
+    "total": 20,
+    "passed": 20,
+    "uncovered": 0
+  },
+  "browser": {
+    "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "headless": true
+  },
+  "checks": [
+    {
+      "theme": "dark",
+      "width": 1280,
+      "height": 900,
+      "scenario": "typing",
+      "title": "输入中：首个编辑暂停倒计时",
+      "screenshot": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/openspec/changes/keel-decision-live-client/evidence/screens/dark-1280-typing.png",
+      "scheme": {
+        "colorScheme": "normal",
+        "panelBackground": "rgb(25, 29, 27)",
+        "stored": null,
+        "prefixedStored": null,
+        "appearanceKeys": []
+      },
+      "badge": "已暂停 · 剩余 1:59",
+      "assertion": true,
+      "facts": {
+        "pauseCalls": 1,
+        "deadline": "2026-12-14T13:01:23.316Z",
+        "pausedAt": "2026-12-14T12:59:24.562Z"
+      },
+      "pageErrors": []
+    },
+    {
+      "theme": "dark",
+      "width": 1280,
+      "height": 900,
+      "scenario": "paused",
+      "title": "显式暂停：按钮映射服务端 pause，审批仍可作答",
+      "screenshot": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/openspec/changes/keel-decision-live-client/evidence/screens/dark-1280-paused.png",
+      "scheme": {
+        "colorScheme": "normal",
+        "panelBackground": "rgb(25, 29, 27)",
+        "stored": null,
+        "prefixedStored": null,
+        "appearanceKeys": []
+      },
+      "badge": "已暂停 · 剩余 1:59",
+      "assertion": true,
+      "facts": {
+        "pauseCalls": 1,
+        "deadline": "2026-12-14T13:01:25.406Z",
+        "paused": true
+      },
+      "pageErrors": []
+    },
+    {
+      "theme": "dark",
+      "width": 1280,
+      "height": 900,
+      "scenario": "resumed",
+      "title": "继续：按剩余时间重新排定 deadline 并按秒走表",
+      "screenshot": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/openspec/changes/keel-decision-live-client/evidence/screens/dark-1280-resumed.png",
+      "scheme": {
+        "colorScheme": "normal",
+        "panelBackground": "rgb(25, 29, 27)",
+        "stored": null,
+        "prefixedStored": null,
+        "appearanceKeys": []
+      },
+      "badge": "剩余 2:00",
+      "assertion": true,
+      "facts": {
+        "pauseCalls": 1,
+        "resumeCalls": 1,
+        "pausedDeadline": "2026-12-14T13:01:26.440Z",
+        "deadline": "2026-12-14T13:01:26.488Z"
+      },
+      "pageErrors": []
+    },
+    {
+      "theme": "dark",
+      "width": 1280,
+      "height": 900,
+      "scenario": "timed_out",
+      "title": "超时：服务端帧到达，选项不再可用",
+      "screenshot": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/openspec/changes/keel-decision-live-client/evidence/screens/dark-1280-timed_out.png",
+      "scheme": {
+        "colorScheme": "normal",
+        "panelBackground": "rgb(25, 29, 27)",
+        "stored": null,
+        "prefixedStored": null,
+        "appearanceKeys": []
+      },
+      "badge": "已超时",
+      "assertion": true,
+      "facts": {
+        "status": "timed_out"
+      },
+      "pageErrors": []
+    },
+    {
+      "theme": "dark",
+      "width": 1280,
+      "height": 900,
+      "scenario": "reconnect",
+      "title": "重连快照：新 epoch 的替换状态生效",
+      "screenshot": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/openspec/changes/keel-decision-live-client/evidence/screens/dark-1280-reconnect.png",
+      "scheme": {
+        "colorScheme": "normal",
+        "panelBackground": "rgb(25, 29, 27)",
+        "stored": null,
+        "prefixedStored": null,
+        "appearanceKeys": []
+      },
+      "badge": "剩余 10:00",
+      "assertion": true,
+      "facts": {
+        "before": "剩余 2:00",
+        "after": "剩余 10:00",
+        "streamConnections": 2,
+        "epoch": "epoch-6",
+        "deadline": "2026-12-14T13:09:28.913Z"
+      },
+      "pageErrors": []
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 844,
+      "scenario": "typing",
+      "title": "输入中：首个编辑暂停倒计时",
+      "screenshot": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/openspec/changes/keel-decision-live-client/evidence/screens/dark-390-typing.png",
+      "scheme": {
+        "colorScheme": "normal",
+        "panelBackground": "rgb(25, 29, 27)",
+        "stored": null,
+        "prefixedStored": null,
+        "appearanceKeys": []
+      },
+      "badge": "已暂停 · 剩余 1:59",
+      "assertion": true,
+      "facts": {
+        "pauseCalls": 1,
+        "deadline": "2026-12-14T13:01:29.702Z",
+        "pausedAt": "2026-12-14T12:59:30.278Z"
+      },
+      "pageErrors": []
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 844,
+      "scenario": "paused",
+      "title": "显式暂停：按钮映射服务端 pause，审批仍可作答",
+      "screenshot": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/openspec/changes/keel-decision-live-client/evidence/screens/dark-390-paused.png",
+      "scheme": {
+        "colorScheme": "normal",
+        "panelBackground": "rgb(25, 29, 27)",
+        "stored": null,
+        "prefixedStored": null,
+        "appearanceKeys": []
+      },
+      "badge": "已暂停 · 剩余 1:59",
+      "assertion": true,
+      "facts": {
+        "pauseCalls": 1,
+        "deadline": "2026-12-14T13:01:31.039Z",
+        "paused": true
+      },
+      "pageErrors": []
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 844,
+      "scenario": "resumed",
+      "title": "继续：按剩余时间重新排定 deadline 并按秒走表",
+      "screenshot": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/openspec/changes/keel-decision-live-client/evidence/screens/dark-390-resumed.png",
+      "scheme": {
+        "colorScheme": "normal",
+        "panelBackground": "rgb(25, 29, 27)",
+        "stored": null,
+        "prefixedStored": null,
+        "appearanceKeys": []
+      },
+      "badge": "剩余 2:00",
+      "assertion": true,
+      "facts": {
+        "pauseCalls": 1,
+        "resumeCalls": 1,
+        "pausedDeadline": "2026-12-14T13:01:31.915Z",
+        "deadline": "2026-12-14T13:01:31.964Z"
+      },
+      "pageErrors": []
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 844,
+      "scenario": "timed_out",
+      "title": "超时：服务端帧到达，选项不再可用",
+      "screenshot": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/openspec/changes/keel-decision-live-client/evidence/screens/dark-390-timed_out.png",
+      "scheme": {
+        "colorScheme": "normal",
+        "panelBackground": "rgb(25, 29, 27)",
+        "stored": null,
+        "prefixedStored": null,
+        "appearanceKeys": []
+      },
+      "badge": "已超时",
+      "assertion": true,
+      "facts": {
+        "status": "timed_out"
+      },
+      "pageErrors": []
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 844,
+      "scenario": "reconnect",
+      "title": "重连快照：新 epoch 的替换状态生效",
+      "screenshot": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/openspec/changes/keel-decision-live-client/evidence/screens/dark-390-reconnect.png",
+      "scheme": {
+        "colorScheme": "normal",
+        "panelBackground": "rgb(25, 29, 27)",
+        "stored": null,
+        "prefixedStored": null,
+        "appearanceKeys": []
+      },
+      "badge": "剩余 10:00",
+      "assertion": true,
+      "facts": {
+        "before": "剩余 2:00",
+        "after": "剩余 10:00",
+        "streamConnections": 2,
+        "epoch": "epoch-12",
+        "deadline": "2026-12-14T13:09:34.185Z"
+      },
+      "pageErrors": []
+    },
+    {
+      "theme": "light",
+      "width": 1280,
+      "height": 900,
+      "scenario": "typing",
+      "title": "输入中：首个编辑暂停倒计时",
+      "screenshot": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/openspec/changes/keel-decision-live-client/evidence/screens/light-1280-typing.png",
+      "scheme": {
+        "colorScheme": "normal",
+        "panelBackground": "rgb(247, 248, 245)",
+        "stored": "light",
+        "prefixedStored": "light",
+        "appearanceKeys": [
+          "nsh:com.fde2e.keel:keel:appearance",
+          "keel:appearance"
+        ]
+      },
+      "badge": "已暂停 · 剩余 1:59",
+      "assertion": true,
+      "facts": {
+        "pauseCalls": 1,
+        "deadline": "2026-12-14T13:01:34.919Z",
+        "pausedAt": "2026-12-14T12:59:35.483Z"
+      },
+      "pageErrors": []
+    },
+    {
+      "theme": "light",
+      "width": 1280,
+      "height": 900,
+      "scenario": "paused",
+      "title": "显式暂停：按钮映射服务端 pause，审批仍可作答",
+      "screenshot": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/openspec/changes/keel-decision-live-client/evidence/screens/light-1280-paused.png",
+      "scheme": {
+        "colorScheme": "normal",
+        "panelBackground": "rgb(247, 248, 245)",
+        "stored": "light",
+        "prefixedStored": "light",
+        "appearanceKeys": [
+          "nsh:com.fde2e.keel:keel:appearance",
+          "keel:appearance"
+        ]
+      },
+      "badge": "已暂停 · 剩余 1:59",
+      "assertion": true,
+      "facts": {
+        "pauseCalls": 1,
+        "deadline": "2026-12-14T13:01:36.288Z",
+        "paused": true
+      },
+      "pageErrors": []
+    },
+    {
+      "theme": "light",
+      "width": 1280,
+      "height": 900,
+      "scenario": "resumed",
+      "title": "继续：按剩余时间重新排定 deadline 并按秒走表",
+      "screenshot": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/openspec/changes/keel-decision-live-client/evidence/screens/light-1280-resumed.png",
+      "scheme": {
+        "colorScheme": "normal",
+        "panelBackground": "rgb(247, 248, 245)",
+        "stored": "light",
+        "prefixedStored": "light",
+        "appearanceKeys": [
+          "nsh:com.fde2e.keel:keel:appearance",
+          "keel:appearance"
+        ]
+      },
+      "badge": "剩余 2:00",
+      "assertion": true,
+      "facts": {
+        "pauseCalls": 1,
+        "resumeCalls": 1,
+        "pausedDeadline": "2026-12-14T13:01:37.191Z",
+        "deadline": "2026-12-14T13:01:37.241Z"
+      },
+      "pageErrors": []
+    },
+    {
+      "theme": "light",
+      "width": 1280,
+      "height": 900,
+      "scenario": "timed_out",
+      "title": "超时：服务端帧到达，选项不再可用",
+      "screenshot": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/openspec/changes/keel-decision-live-client/evidence/screens/light-1280-timed_out.png",
+      "scheme": {
+        "colorScheme": "normal",
+        "panelBackground": "rgb(247, 248, 245)",
+        "stored": "light",
+        "prefixedStored": "light",
+        "appearanceKeys": [
+          "nsh:com.fde2e.keel:keel:appearance",
+          "keel:appearance"
+        ]
+      },
+      "badge": "已超时",
+      "assertion": true,
+      "facts": {
+        "status": "timed_out"
+      },
+      "pageErrors": []
+    },
+    {
+      "theme": "light",
+      "width": 1280,
+      "height": 900,
+      "scenario": "reconnect",
+      "title": "重连快照：新 epoch 的替换状态生效",
+      "screenshot": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/openspec/changes/keel-decision-live-client/evidence/screens/light-1280-reconnect.png",
+      "scheme": {
+        "colorScheme": "normal",
+        "panelBackground": "rgb(247, 248, 245)",
+        "stored": "light",
+        "prefixedStored": "light",
+        "appearanceKeys": [
+          "nsh:com.fde2e.keel:keel:appearance",
+          "keel:appearance"
+        ]
+      },
+      "badge": "剩余 10:00",
+      "assertion": true,
+      "facts": {
+        "before": "剩余 2:00",
+        "after": "剩余 10:00",
+        "streamConnections": 2,
+        "epoch": "epoch-18",
+        "deadline": "2026-12-14T13:09:39.874Z"
+      },
+      "pageErrors": []
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "scenario": "typing",
+      "title": "输入中：首个编辑暂停倒计时",
+      "screenshot": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/openspec/changes/keel-decision-live-client/evidence/screens/light-390-typing.png",
+      "scheme": {
+        "colorScheme": "normal",
+        "panelBackground": "rgb(247, 248, 245)",
+        "stored": "light",
+        "prefixedStored": "light",
+        "appearanceKeys": [
+          "nsh:com.fde2e.keel:keel:appearance",
+          "keel:appearance"
+        ]
+      },
+      "badge": "已暂停 · 剩余 1:59",
+      "assertion": true,
+      "facts": {
+        "pauseCalls": 1,
+        "deadline": "2026-12-14T13:01:40.632Z",
+        "pausedAt": "2026-12-14T12:59:41.257Z"
+      },
+      "pageErrors": []
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "scenario": "paused",
+      "title": "显式暂停：按钮映射服务端 pause，审批仍可作答",
+      "screenshot": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/openspec/changes/keel-decision-live-client/evidence/screens/light-390-paused.png",
+      "scheme": {
+        "colorScheme": "normal",
+        "panelBackground": "rgb(247, 248, 245)",
+        "stored": "light",
+        "prefixedStored": "light",
+        "appearanceKeys": [
+          "nsh:com.fde2e.keel:keel:appearance",
+          "keel:appearance"
+        ]
+      },
+      "badge": "已暂停 · 剩余 1:59",
+      "assertion": true,
+      "facts": {
+        "pauseCalls": 1,
+        "deadline": "2026-12-14T13:01:42.016Z",
+        "paused": true
+      },
+      "pageErrors": []
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "scenario": "resumed",
+      "title": "继续：按剩余时间重新排定 deadline 并按秒走表",
+      "screenshot": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/openspec/changes/keel-decision-live-client/evidence/screens/light-390-resumed.png",
+      "scheme": {
+        "colorScheme": "normal",
+        "panelBackground": "rgb(247, 248, 245)",
+        "stored": "light",
+        "prefixedStored": "light",
+        "appearanceKeys": [
+          "nsh:com.fde2e.keel:keel:appearance",
+          "keel:appearance"
+        ]
+      },
+      "badge": "剩余 2:00",
+      "assertion": true,
+      "facts": {
+        "pauseCalls": 1,
+        "resumeCalls": 1,
+        "pausedDeadline": "2026-12-14T13:01:42.934Z",
+        "deadline": "2026-12-14T13:01:42.983Z"
+      },
+      "pageErrors": []
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "scenario": "timed_out",
+      "title": "超时：服务端帧到达，选项不再可用",
+      "screenshot": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/openspec/changes/keel-decision-live-client/evidence/screens/light-390-timed_out.png",
+      "scheme": {
+        "colorScheme": "normal",
+        "panelBackground": "rgb(247, 248, 245)",
+        "stored": "light",
+        "prefixedStored": "light",
+        "appearanceKeys": [
+          "nsh:com.fde2e.keel:keel:appearance",
+          "keel:appearance"
+        ]
+      },
+      "badge": "已超时",
+      "assertion": true,
+      "facts": {
+        "status": "timed_out"
+      },
+      "pageErrors": []
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "scenario": "reconnect",
+      "title": "重连快照：新 epoch 的替换状态生效",
+      "screenshot": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/openspec/changes/keel-decision-live-client/evidence/screens/light-390-reconnect.png",
+      "scheme": {
+        "colorScheme": "normal",
+        "panelBackground": "rgb(247, 248, 245)",
+        "stored": "light",
+        "prefixedStored": "light",
+        "appearanceKeys": [
+          "nsh:com.fde2e.keel:keel:appearance",
+          "keel:appearance"
+        ]
+      },
+      "badge": "剩余 10:00",
+      "assertion": true,
+      "facts": {
+        "before": "剩余 2:00",
+        "after": "剩余 10:00",
+        "streamConnections": 2,
+        "epoch": "epoch-24",
+        "deadline": "2026-12-14T13:09:45.230Z"
+      },
+      "pageErrors": []
+    }
+  ],
+  "requests": [
+    {
+      "at": "2026-12-14T12:59:23.725Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:23.751Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:23.751Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:23.808Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:23.808Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:23.809Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:23.810Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:23.810Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:23.812Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:23.812Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:23.818Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:23.818Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:23.818Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:23.823Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T12:59:23.824Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:23.824Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:23.825Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:24.139Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:24.141Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T12:59:24.280Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T12:59:24.282Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:24.282Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:24.282Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:24.311Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:24.561Z",
+      "method": "POST",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:24.860Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:24.863Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:25.673Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:25.689Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:25.689Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:25.748Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:25.748Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:25.750Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:25.750Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:25.751Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:25.752Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:25.752Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:25.755Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:25.755Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:25.755Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:25.758Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T12:59:25.760Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:25.760Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:25.760Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:25.905Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:25.907Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T12:59:25.945Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T12:59:25.947Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:25.947Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:25.947Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:25.970Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:26.056Z",
+      "method": "POST",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:26.715Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:26.732Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:26.732Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:26.791Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:26.791Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:26.793Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:26.793Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:26.793Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:26.795Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:26.796Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:26.799Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:26.799Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:26.799Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:26.804Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T12:59:26.805Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:26.805Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:26.806Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:26.932Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:26.932Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T12:59:26.967Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T12:59:26.968Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:26.968Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:26.968Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:26.990Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:27.079Z",
+      "method": "POST",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:27.127Z",
+      "method": "POST",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:27.776Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:27.791Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:27.791Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:27.852Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:27.852Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:27.853Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:27.853Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:27.854Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:27.855Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:27.855Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:27.858Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:27.858Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:27.858Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:27.862Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T12:59:27.863Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:27.863Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:27.864Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:27.917Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:27.918Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T12:59:27.949Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T12:59:27.950Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:27.950Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:27.951Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:27.971Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:28.668Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:28.683Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:28.683Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:28.738Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:28.739Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:28.740Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:28.740Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:28.740Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:28.742Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:28.743Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:28.745Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:28.745Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:28.745Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:28.749Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T12:59:28.750Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:28.750Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:28.750Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:28.792Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:28.792Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T12:59:28.829Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T12:59:28.830Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:28.830Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:28.831Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:28.853Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:28.915Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:29.317Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:29.423Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:29.425Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:29.964Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:29.978Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:29.979Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:29.992Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:29.992Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:29.993Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:29.994Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:29.994Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:29.995Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:29.995Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:29.996Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:29.996Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:29.996Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:30.002Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T12:59:30.002Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:30.003Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:30.003Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:30.100Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:30.101Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T12:59:30.158Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T12:59:30.158Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:30.158Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:30.158Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:30.178Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:30.278Z",
+      "method": "POST",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:30.756Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:30.757Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:31.291Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:31.307Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:31.307Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:31.321Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:31.321Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:31.323Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:31.323Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:31.323Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:31.323Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:31.324Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:31.325Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:31.325Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:31.325Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:31.328Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T12:59:31.329Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:31.330Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:31.330Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:31.423Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:31.423Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T12:59:31.475Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T12:59:31.476Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:31.476Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:31.476Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:31.495Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:31.572Z",
+      "method": "POST",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:32.174Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:32.188Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:32.188Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:32.202Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:32.202Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:32.204Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:32.204Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:32.204Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:32.205Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:32.205Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:32.205Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:32.205Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:32.205Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:32.209Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T12:59:32.209Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:32.209Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:32.210Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:32.301Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:32.302Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T12:59:32.355Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T12:59:32.355Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:32.355Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:32.355Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:32.374Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:32.448Z",
+      "method": "POST",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:32.498Z",
+      "method": "POST",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.083Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.097Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.097Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.109Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.109Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.111Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:33.112Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.112Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:33.112Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:33.112Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.114Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:33.114Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.114Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:33.117Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T12:59:33.118Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:33.118Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.118Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:33.215Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.215Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T12:59:33.274Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T12:59:33.274Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.274Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.275Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.293Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.929Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.944Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.944Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.957Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.957Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.959Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:33.959Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.959Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:33.960Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:33.960Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.961Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:33.961Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.961Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:33.965Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T12:59:33.966Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:33.966Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:33.966Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:34.059Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:34.059Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T12:59:34.114Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T12:59:34.115Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:34.115Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:34.115Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:34.134Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:34.186Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:34.588Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:34.714Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:34.716Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:35.178Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:35.193Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:35.193Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:35.247Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:35.248Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:35.249Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:35.249Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:35.250Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:35.251Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:35.251Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:35.253Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:35.254Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:35.254Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:35.258Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T12:59:35.259Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:35.259Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:35.260Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:35.321Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:35.321Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T12:59:35.354Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T12:59:35.355Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:35.355Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:35.355Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:35.375Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:35.483Z",
+      "method": "POST",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:35.946Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:35.950Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:36.532Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:36.547Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:36.547Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:36.605Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:36.605Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:36.606Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:36.606Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:36.606Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:36.608Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:36.608Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:36.611Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:36.611Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:36.611Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:36.616Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T12:59:36.617Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:36.618Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:36.618Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:36.668Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:36.668Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T12:59:36.699Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T12:59:36.699Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:36.700Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:36.700Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:36.720Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:36.799Z",
+      "method": "POST",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:37.442Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:37.457Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:37.457Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:37.513Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:37.513Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:37.515Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:37.515Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:37.515Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:37.517Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:37.517Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:37.519Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:37.519Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:37.519Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:37.522Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T12:59:37.523Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:37.524Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:37.524Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:37.584Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:37.584Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T12:59:37.616Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T12:59:37.617Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:37.617Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:37.617Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:37.637Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:37.716Z",
+      "method": "POST",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:37.767Z",
+      "method": "POST",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:38.619Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:38.637Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:38.637Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:38.696Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:38.696Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:38.698Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:38.699Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:38.699Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:38.700Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:38.701Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:38.702Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:38.703Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:38.703Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:38.708Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T12:59:38.709Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:38.709Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:38.709Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:38.769Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:38.769Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T12:59:38.807Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T12:59:38.808Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:38.808Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:38.808Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:38.830Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:39.615Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:39.633Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:39.633Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:39.695Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:39.695Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:39.697Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:39.697Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:39.697Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:39.700Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:39.700Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:39.703Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:39.703Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:39.703Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:39.707Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T12:59:39.709Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:39.709Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:39.709Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:39.754Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:39.755Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T12:59:39.790Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T12:59:39.791Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:39.791Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:39.791Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:39.812Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:39.875Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:40.277Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:40.381Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:40.384Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:40.887Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:40.903Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:40.903Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:40.916Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:40.917Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:40.919Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:40.919Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:40.919Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:40.920Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:40.920Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:40.920Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:40.921Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:40.921Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:40.925Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T12:59:40.926Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:40.926Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:40.926Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:41.058Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:41.058Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T12:59:41.119Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T12:59:41.121Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:41.121Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:41.121Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:41.141Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:41.256Z",
+      "method": "POST",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:41.717Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:41.718Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:42.275Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:42.290Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:42.290Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:42.302Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:42.303Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:42.304Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:42.304Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:42.304Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:42.305Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:42.305Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:42.306Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:42.306Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:42.306Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:42.309Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T12:59:42.311Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:42.311Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:42.315Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:42.416Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:42.417Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T12:59:42.473Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T12:59:42.474Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:42.474Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:42.474Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:42.492Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:42.564Z",
+      "method": "POST",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:43.207Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:43.221Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:43.221Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:43.234Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:43.234Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:43.236Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:43.236Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:43.236Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:43.237Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:43.237Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:43.238Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:43.238Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:43.238Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:43.242Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T12:59:43.243Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:43.243Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:43.243Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:43.341Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:43.342Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T12:59:43.391Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T12:59:43.392Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:43.392Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:43.392Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:43.412Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:43.489Z",
+      "method": "POST",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:43.539Z",
+      "method": "POST",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:44.134Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:44.153Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:44.156Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:44.167Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:44.167Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:44.169Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:44.169Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:44.170Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:44.171Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:44.171Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:44.172Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:44.172Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:44.172Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:44.177Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T12:59:44.178Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:44.178Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:44.179Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:44.275Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:44.276Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T12:59:44.326Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T12:59:44.326Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:44.326Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:44.327Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:44.345Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:44.971Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:44.986Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:44.986Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:44.998Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:44.998Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:45.000Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:45.001Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:45.001Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T12:59:45.001Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:45.001Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:45.002Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:45.002Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:45.002Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:45.005Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T12:59:45.006Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T12:59:45.006Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:45.006Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T12:59:45.101Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:45.101Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T12:59:45.159Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T12:59:45.159Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:45.160Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:45.160Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:45.179Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:45.231Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:45.634Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T12:59:45.758Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T12:59:45.759Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    }
+  ],
+  "pageFailures": [],
+  "generatedAt": "2026-12-14T12:59:46.187Z"
+}
