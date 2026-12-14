@@ -24,7 +24,7 @@ code { font-family:ui-monospace, SFMono-Regular, monospace; }
 </head>
 <body>
 <h1>keel-icon-image-storage · 图标渲染成图片存储</h1>
-<div class="meta">issue #320 · code head b5e8c9f5dccec2406371c933f625f83466c6b0d1 · source f61f0adf8b10902a · package a7c075eff40f1d72 · 2026-12-14T16:02:52.353Z · http://127.0.0.1:13757</div>
+<div class="meta">issue #320 · code head 68fbc0427e4f351e7efd90baa6eae6a262f4ccc5 · source 06982884a85f30a0 · manifest f74c0ab572a6548f · index a1a729b35df39631 · 2026-12-14T16:14:44.552Z · http://127.0.0.1:13757</div>
 <p class="verdict pass">PASS · UNCOVERED=0</p>
 
 <h2>Checks</h2>
@@ -45,26 +45,26 @@ code { font-family:ui-monospace, SFMono-Regular, monospace; }
 
 <h2>API</h2>
 <div class="card"><h3>GET /v1/projects (project row)</h3><pre>{
-  &quot;projectId&quot;: &quot;6e83bd79-deaf-4aae-9cfa-30659ba27e44&quot;,
+  &quot;projectId&quot;: &quot;f4c1bb85-66f2-4129-af86-c3bb713b8a96&quot;,
   &quot;name&quot;: &quot;发版验收&quot;,
   &quot;description&quot;: &quot;图标渲染成图片存储的验收项目。&quot;,
   &quot;logo&quot;: {
-    &quot;fileId&quot;: &quot;ef430c17-882f-42f3-8258-676c194494d0&quot;
+    &quot;fileId&quot;: &quot;725c1aa4-c0e6-449f-a4d3-38613380b704&quot;
   },
   &quot;archivedAt&quot;: null,
-  &quot;createdAt&quot;: &quot;2026-12-14T16:02:30.832Z&quot;,
-  &quot;updatedAt&quot;: &quot;2026-12-14T16:02:30.832Z&quot;
+  &quot;createdAt&quot;: &quot;2026-12-14T16:14:23.301Z&quot;,
+  &quot;updatedAt&quot;: &quot;2026-12-14T16:14:23.301Z&quot;
 }</pre>
 <h3>GET /v1/files/{fileId}/meta (the stored logo)</h3><pre>{
   &quot;chunks&quot;: 1,
   &quot;complete&quot;: true,
-  &quot;fileId&quot;: &quot;ef430c17-882f-42f3-8258-676c194494d0&quot;,
+  &quot;fileId&quot;: &quot;725c1aa4-c0e6-449f-a4d3-38613380b704&quot;,
   &quot;mime&quot;: &quot;image/png&quot;,
   &quot;sha256&quot;: &quot;796039cdf3b7ee76b57952e01a43810e81bb8ef256873fb4f3729108c3fd87ab&quot;,
   &quot;size&quot;: 19920,
   &quot;storage&quot;: 1,
   &quot;thumbStatus&quot;: &quot;ready&quot;,
-  &quot;thumbnailUrl&quot;: &quot;/v1/files/ef430c17-882f-42f3-8258-676c194494d0/thumbnail&quot;,
+  &quot;thumbnailUrl&quot;: &quot;/v1/files/725c1aa4-c0e6-449f-a4d3-38613380b704/thumbnail&quot;,
   &quot;wireLength&quot;: 26560
 }</pre>
 <h3>GET /v1/bots/{id} (avatar)</h3><pre>{
@@ -79,7 +79,7 @@ code { font-family:ui-monospace, SFMono-Regular, monospace; }
   },
   &quot;avatar&quot;: {
     &quot;kind&quot;: &quot;image&quot;,
-    &quot;fileId&quot;: &quot;2153334d-4edf-4a16-b30d-4c62860bda0f&quot;
+    &quot;fileId&quot;: &quot;8f5246c9-b363-4c2f-b602-706fe701e9e3&quot;
   },
   &quot;harness&quot;: {
     &quot;tools&quot;: [
@@ -182,24 +182,24 @@ code { font-family:ui-monospace, SFMono-Regular, monospace; }
     }
   },
   &quot;archived&quot;: false,
-  &quot;createdAt&quot;: &quot;2026-12-14T16:02:22.200765Z&quot;,
-  &quot;updatedAt&quot;: &quot;2026-12-14T16:02:50.863317Z&quot;,
+  &quot;createdAt&quot;: &quot;2026-12-14T16:14:12.530294Z&quot;,
+  &quot;updatedAt&quot;: &quot;2026-12-14T16:14:43.100309Z&quot;,
   &quot;sharedCount&quot;: 0
 }</pre></div>
 
 <h2>SQLite rows (no recipe fields)</h2>
 <div class="card"><h3>projects</h3><pre>{
-  &quot;projectId&quot;: &quot;6e83bd79-deaf-4aae-9cfa-30659ba27e44&quot;,
+  &quot;projectId&quot;: &quot;f4c1bb85-66f2-4129-af86-c3bb713b8a96&quot;,
   &quot;name&quot;: &quot;发版验收&quot;,
   &quot;logo&quot;: {
-    &quot;fileId&quot;: &quot;ef430c17-882f-42f3-8258-676c194494d0&quot;
+    &quot;fileId&quot;: &quot;725c1aa4-c0e6-449f-a4d3-38613380b704&quot;
   }
 }</pre><h3>bots</h3><pre>{
   &quot;botId&quot;: &quot;owner&quot;,
   &quot;name&quot;: &quot;Owner Bot&quot;,
   &quot;avatar&quot;: {
     &quot;kind&quot;: &quot;image&quot;,
-    &quot;fileId&quot;: &quot;2153334d-4edf-4a16-b30d-4c62860bda0f&quot;
+    &quot;fileId&quot;: &quot;8f5246c9-b363-4c2f-b602-706fe701e9e3&quot;
   }
 }</pre></div>
 

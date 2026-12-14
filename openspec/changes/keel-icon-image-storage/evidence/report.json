@@ -1,18 +1,24 @@
 {
   "change": "keel-icon-image-storage",
   "issue": 320,
-  "head": "b5e8c9f5dccec2406371c933f625f83466c6b0d1",
-  "worktreeHead": "b5e8c9f5dccec2406371c933f625f83466c6b0d1",
-  "sourceHash": "f61f0adf8b10902a6662a6fe0dc9882479c898c2eb8d3b6181c175736fd0b40d",
-  "packageHash": "a7c075eff40f1d724ae2fd9672da0bb6a20c570f64294da3e2fbab6150a64dcb",
-  "packageDir": "/tmp/keel-320-web/Keel",
-  "generatedAt": "2026-12-14T16:02:52.353Z",
+  "head": "68fbc0427e4f351e7efd90baa6eae6a262f4ccc5",
+  "worktreeHead": "68fbc0427e4f351e7efd90baa6eae6a262f4ccc5",
+  "sourceHash": "06982884a85f30a0c68e4bbbd70543b3d9db36572ab98aa8d824ebadd56bd4cb",
+  "sourceHashCommand": "git ls-tree -r <codeHead> | shasum -a 256",
+  "sourceTree": "80797980896c55f579fd40cbdd8c50587ad3fef2",
+  "packageManifest": "package-manifest.json",
+  "packageManifestSha256": "f74c0ab572a6548f5b12432d96a9520d6b0481f9c738f53d55506c3ae6040304",
+  "packageIndexSha256": "a1a729b35df39631b459957b723d6e38c49d1ae11b00ce347cebbd1c2c81878f",
+  "packageFileCount": 199,
+  "packageBuildCommand": "cd web && nsh package --target web -o /tmp/keel-320-web",
+  "packageRetention": "temporary build; the committed package-manifest.json lists every file path+sha256",
+  "generatedAt": "2026-12-14T16:14:44.552Z",
   "base": "http://127.0.0.1:13757",
   "tenant": "00000000-0000-0000-0000-00000000a001",
-  "projectId": "6e83bd79-deaf-4aae-9cfa-30659ba27e44",
+  "projectId": "f4c1bb85-66f2-4129-af86-c3bb713b8a96",
   "botId": "owner",
-  "sessionId": "d03c606a-fe95-4e21-a813-883cb70b76be",
-  "projectImageSrc": "http://127.0.0.1:13757/v1/files/ef430c17-882f-42f3-8258-676c194494d0?ticket=<redacted>",
+  "sessionId": "177cdd90-64cf-45b8-ba7c-0eb928b4a4f7",
+  "projectImageSrc": "http://127.0.0.1:13757/v1/files/725c1aa4-c0e6-449f-a4d3-38613380b704?ticket=<redacted>",
   "checks": {
     "projectLogoIsImageRef": true,
     "projectLogoMimePng": true,
@@ -36,39 +42,39 @@
     "projects": {
       "projects": [
         {
-          "projectId": "6e83bd79-deaf-4aae-9cfa-30659ba27e44",
+          "projectId": "f4c1bb85-66f2-4129-af86-c3bb713b8a96",
           "name": "发版验收",
           "description": "图标渲染成图片存储的验收项目。",
           "logo": {
-            "fileId": "ef430c17-882f-42f3-8258-676c194494d0"
+            "fileId": "725c1aa4-c0e6-449f-a4d3-38613380b704"
           },
           "archivedAt": null,
-          "createdAt": "2026-12-14T16:02:30.832Z",
-          "updatedAt": "2026-12-14T16:02:30.832Z"
+          "createdAt": "2026-12-14T16:14:23.301Z",
+          "updatedAt": "2026-12-14T16:14:23.301Z"
         }
       ]
     },
     "project": {
-      "projectId": "6e83bd79-deaf-4aae-9cfa-30659ba27e44",
+      "projectId": "f4c1bb85-66f2-4129-af86-c3bb713b8a96",
       "name": "发版验收",
       "description": "图标渲染成图片存储的验收项目。",
       "logo": {
-        "fileId": "ef430c17-882f-42f3-8258-676c194494d0"
+        "fileId": "725c1aa4-c0e6-449f-a4d3-38613380b704"
       },
       "archivedAt": null,
-      "createdAt": "2026-12-14T16:02:30.832Z",
-      "updatedAt": "2026-12-14T16:02:30.832Z"
+      "createdAt": "2026-12-14T16:14:23.301Z",
+      "updatedAt": "2026-12-14T16:14:23.301Z"
     },
     "projectLogoMeta": {
       "chunks": 1,
       "complete": true,
-      "fileId": "ef430c17-882f-42f3-8258-676c194494d0",
+      "fileId": "725c1aa4-c0e6-449f-a4d3-38613380b704",
       "mime": "image/png",
       "sha256": "796039cdf3b7ee76b57952e01a43810e81bb8ef256873fb4f3729108c3fd87ab",
       "size": 19920,
       "storage": 1,
       "thumbStatus": "ready",
-      "thumbnailUrl": "/v1/files/ef430c17-882f-42f3-8258-676c194494d0/thumbnail",
+      "thumbnailUrl": "/v1/files/725c1aa4-c0e6-449f-a4d3-38613380b704/thumbnail",
       "wireLength": 26560
     },
     "bot": {
@@ -83,7 +89,7 @@
       },
       "avatar": {
         "kind": "image",
-        "fileId": "2153334d-4edf-4a16-b30d-4c62860bda0f"
+        "fileId": "8f5246c9-b363-4c2f-b602-706fe701e9e3"
       },
       "harness": {
         "tools": [
@@ -186,8 +192,8 @@
         }
       },
       "archived": false,
-      "createdAt": "2026-12-14T16:02:22.200765Z",
-      "updatedAt": "2026-12-14T16:02:50.863317Z",
+      "createdAt": "2026-12-14T16:14:12.530294Z",
+      "updatedAt": "2026-12-14T16:14:43.100309Z",
       "sharedCount": 0
     }
   },
@@ -291,10 +297,10 @@
   ],
   "db": {
     "project": {
-      "projectId": "6e83bd79-deaf-4aae-9cfa-30659ba27e44",
+      "projectId": "f4c1bb85-66f2-4129-af86-c3bb713b8a96",
       "name": "发版验收",
       "logo": {
-        "fileId": "ef430c17-882f-42f3-8258-676c194494d0"
+        "fileId": "725c1aa4-c0e6-449f-a4d3-38613380b704"
       }
     },
     "bot": {
@@ -302,7 +308,7 @@
       "name": "Owner Bot",
       "avatar": {
         "kind": "image",
-        "fileId": "2153334d-4edf-4a16-b30d-4c62860bda0f"
+        "fileId": "8f5246c9-b363-4c2f-b602-706fe701e9e3"
       }
     }
   },
