@@ -156,7 +156,7 @@ function PanelHead(props: { sessionId: string }) {
         <IconButton
           testID="task-panel-refresh"
           icon="refresh"
-          label="刷新任务面板"
+          label="重新读取任务面板"
           disabled={loading()}
           onPress={() => void taskPanelAccess.refresh(props.sessionId)}
         />
@@ -204,7 +204,7 @@ export function TaskPanelBody(props: { sessionId: string }) {
           icon="layers"
           title="这次会话还没有任务卡"
           description="会话起步会有一张初始卡；工具调用、子代理和分叉都会在它下面追加卡与事件。现在还什么都没读到。"
-          primaryLabel="刷新"
+          primaryLabel="重新读取"
           onPrimary={() => void taskPanelAccess.refresh(props.sessionId)}
           primaryTestID="task-panel-empty-refresh"
         />

@@ -48,7 +48,7 @@ import type { ChatViewNavigationIntent } from "./src/embed/contract";
 import { AuthGate } from "./src/screens/auth-gate";
 import { SessionModelChip, SessionModelFacts, SessionModelPicker } from "./src/screens/model-picker";
 import { PluginsScreen } from "./src/screens/plugins";
-import { SessionList } from "./src/screens/session-list";
+import { WorkNavigation } from "./src/screens/work-navigation";
 import { SessionStatusPane } from "./src/screens/session-status-pane";
 import { SettingsScreen } from "./src/screens/settings";
 import { ShareDialog } from "./src/screens/share-dialog";
@@ -446,11 +446,11 @@ function Workspace() {
       testID="workspace-shell"
       header={singleColumn() && screen() === "list" ? undefined : <WorkspaceHeader />}
       sidebar={
-        singleColumn() ? undefined : <SessionList onSelect={selectSession} activeId={store.activeId()} wide />
+        singleColumn() ? undefined : <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide />
       }
       main={
         singleColumn() && screen() === "list" ? (
-          <SessionList onSelect={selectSession} activeId={store.activeId()} wide={false} />
+          <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide={false} />
         ) : (
           // The same component a downstream host compiles: the app's shell
           // supplies the layout word and its own navigation sink; all opt-in

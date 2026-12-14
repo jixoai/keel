@@ -1,0 +1,122 @@
+// #293 review fixes:
+//   P2-1 — `session.export` is a capability, not a permission key. The session
+//           row must ask the capability gate (client + deployment), and DESIGN
+//           6.3 hides an unavailable action instead of leaving a dead row.
+//   P2-2 — the search text, message hits, New Project sheet, source session and
+//           member picks are account-scoped: an account switch must drop them,
+//           and a submit must use the live source session (never a stale id).
+// The harness owns the app's store; this file only drives the real UI and reads
+// the harness's diagnostic lines, so a second module instance cannot make the
+// assertions pass on the wrong copy of the state.
+import { expect, open, test } from "nsh/test";
+
+type Scenario = "export-off" | "export-on" | "account-switch" | "source-gone";
+
+const openHarness = (scenario: Scenario) =>
+  open("./work-navigation.harness.tsx", { width: 1100, host: { params: { scenario } } });
+
+const stateOf = (app: { texts(): string[] }): Record<string, unknown> => {
+  const line = app.texts().find((text) => text.startsWith("state="));
+  if (!line) throw new Error("harness work state is not on screen");
+  return JSON.parse(line.slice("state=".length)) as Record<string, unknown>;
+};
+
+const capturedOf = (app: { texts(): string[] }): Record<string, unknown> => {
+  const line = app.texts().find((text) => text.startsWith("captured="));
+  if (!line) throw new Error("harness create payload is not on screen");
+  return JSON.parse(line.slice("captured=".length)) as Record<string, unknown>;
+};
+
+async function waitUntil(predicate: () => boolean, what: string, timeoutMs = 5000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (predicate()) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error(`timed out waiting for ${what}`);
+}
+
+test("work navigation: without the export capability the row menu has no export item", async () => {
+  const app = await openHarness("export-off");
+  await app.waitFor("id:session-row-s-work");
+  await app.press("id:session-row-menu-s-work");
+  // The menu is open: a control that is always there proves the assertion
+  // below is not a closed-menu false negative.
+  await app.waitFor("id:session-delete-s-work");
+  expect(app.shows("id:session-export-s-work")).toBe(false);
+  expect(app.texts().join("\n")).not.toContain("导出会话");
+});
+
+test("work navigation: with the export capability the row menu offers export", async () => {
+  const app = await openHarness("export-on");
+  await app.waitFor("id:session-row-s-work");
+  await app.press("id:session-row-menu-s-work");
+  await app.waitFor("id:session-export-s-work");
+  expect(app.shows("id:session-export-s-work")).toBe(true);
+  expect(app.texts().join("\n")).toContain("导出会话");
+});
+
+test("work navigation: an account switch drops the search, hits, sheet, source and members", async () => {
+  const app = await openHarness("account-switch");
+  await app.waitFor("id:session-row-s-work");
+  await app.type("id:session-search", "发布");
+  await app.waitFor("id:session-message-hit-s-other-1", { timeout: 10_000 });
+
+  await app.press("id:session-row-menu-s-work");
+  await app.waitFor("label:关联到项目 · 新建");
+  await app.press("label:关联到项目 · 新建");
+  await app.waitFor("id:project-name");
+  await app.waitFor("text:/来源会话：发布准备/");
+
+  const before = stateOf(app);
+  expect(before.account).toBe("owner");
+  expect(before.search).toBe("发布");
+  expect(before.hits).toBe(1);
+  expect(before.open).toBe(true);
+  expect(before.source).toBe("s-work");
+  expect(before.members).toEqual(["bot-a"]);
+
+  // A signs out; B signs in. This is the store's real session teardown.
+  await app.host.send("work-harness:switch-account");
+  await waitUntil(() => {
+    const state = stateOf(app);
+    return state.account === "owner-b" && state.search === "" && state.hits === 0 && state.open === false
+      && state.source === null && Array.isArray(state.members) && state.members.length === 0;
+  }, "the account-scoped work state to reset");
+  expect(app.value("id:session-search")).toBe("");
+  expect(app.shows("id:session-message-hit-s-other-1")).toBe(false);
+  expect(app.shows("id:project-name")).toBe(false);
+
+  // Even a sheet opened after the switch submits no old source session.
+  await app.waitFor("id:work-new-project", { timeout: 10_000 });
+  await app.press("id:work-new-project");
+  await app.waitFor("id:project-name");
+  await app.type("id:project-name", "B 项目");
+  await app.press("id:project-create-submit");
+  await app.waitFor("text:/captured=.*B 项目/", { timeout: 10_000 });
+  const captured = capturedOf(app);
+  expect(captured.name).toBe("B 项目");
+  expect("sessionId" in captured).toBe(false);
+});
+
+test("work navigation: a source session that left the listing is not sent on create", async () => {
+  const app = await openHarness("source-gone");
+  await app.waitFor("id:session-row-s-work");
+  await app.press("id:session-row-menu-s-work");
+  await app.waitFor("label:关联到项目 · 新建");
+  await app.press("label:关联到项目 · 新建");
+  await app.waitFor("id:project-name");
+  await app.waitFor("text:/来源会话：发布准备/");
+  await app.type("id:project-name", "新项目");
+
+  // The source leaves the live listing while the sheet stays open (deleted or
+  // filtered out). The draft still names it, so the submit must not trust it.
+  await app.host.send("work-harness:drop-source");
+  await app.waitFor("text:/来源会话：发布准备/", { state: "gone" });
+  await waitUntil(() => stateOf(app).source === "s-work", "the draft's source id to stay");
+  await app.press("id:project-create-submit");
+  await app.waitFor("text:/captured=.*新项目/", { timeout: 10_000 });
+  const captured = capturedOf(app);
+  expect(captured.name).toBe("新项目");
+  expect("sessionId" in captured).toBe(false);
+});

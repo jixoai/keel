@@ -271,8 +271,8 @@ function DeliverablesSection() {
           variant="ghost"
           size="sm"
           icon="refresh"
-          label="刷新交付物"
-          accessibilityLabel="刷新交付物"
+          label="重新读取交付物"
+          accessibilityLabel="重新读取交付物"
           onPress={() => {
             const sessionId = store.activeId();
             if (sessionId) void deliverablesAccess.refresh(sessionId);

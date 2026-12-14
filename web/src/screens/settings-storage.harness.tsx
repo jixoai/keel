@@ -264,6 +264,7 @@ const storageCapabilities = () => ({
     "storage.mounts": true,
     "storage.engines": true,
     "storage.bindings": true,
+    "storage.events": scenario() !== "no-events",
   },
 });
 

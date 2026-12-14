@@ -560,6 +560,13 @@ function LlmConversation(props: {
           <If when={platform.idiom === "terminal" && ready() && !empty()}>
             <View
               testID="transcript-keyboard-hint"
+              role="button"
+              accessibilityLabel="聚焦对话历史"
+              accessibilityHint="按 Page Up 或 Page Down 翻页，Home 查看最早消息，End 回到最新消息。"
+              // The hint is the terminal's focus entry: pressing it puts the
+              // keyboard focus on the transcript so the keys it names work
+              // without first reaching for a message's copy button.
+              onPress={() => list?.focus()}
               style={{ paddingHorizontal: space.xl, paddingVertical: space.xs }}
             >
               <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>

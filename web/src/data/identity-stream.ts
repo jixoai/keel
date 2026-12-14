@@ -27,6 +27,7 @@ import { store } from "./store";
 import { identityAccess } from "./identity-access";
 import { botAccess } from "./bots";
 import { shares } from "./shares";
+import { workNavigation } from "./work-navigation";
 
 export type IdentityProjectionKind = "accounts" | "permissions" | "bots" | "teams" | "sessions" | "plugins";
 
@@ -382,6 +383,8 @@ class IdentityStream {
       // in-flight case is not dropped: store.refreshSessions queues one
       // trailing read so a change made during the first read is observed.
       await safe(() => store.refreshSessions());
+      if (!live()) return;
+      await safe(() => workNavigation.refreshForEvent());
       if (!live()) return;
     }
     if (kinds.has("plugins") && store.plugins() !== null) {

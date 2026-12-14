@@ -57,7 +57,6 @@ const FIXTURE_DATA = [
  * fail the guard if it is not translated. */
 const SYSTEM_BAR_CHROME: ReadonlyArray<{ id: string; label: string }> = [
   { id: "system-bar-sound", label: "声音" },
-  { id: "system-bar-notifications", label: "通知2" },
   { id: "system-bar-theme", label: "浅色" },
   { id: "system-bar-command", label: "命令" },
 ];
@@ -105,6 +104,15 @@ test("English: the guard covers only the system-bar action, not a duplicate 设�
   const chrome = new Map([["设置", 1]]);
   expect(() => expectNoChineseUi(view(["设置", "设置"]), chrome)).toThrow();
   expect(() => expectNoChineseUi(view(["设置"]), new Map([["设置", 1]]))).not.toThrow();
+});
+
+test("English: the system-bar notification action is translated", async () => {
+  const view = await app();
+  const labels = view.texts();
+  // The terminal carries the pending count in the short label; the count moves
+  // with the fixture, the English word must not.
+  expect(labels.some((text) => /^Alerts \d+$/.test(text))).toBe(true);
+  expect(labels.join("\n")).not.toContain("通知");
 });
 
 test("English: accounts page labels are translated", async () => {

@@ -1,0 +1,7 @@
+✓ src/screens/open-intelligent.tui.test.tsx › TUI: 插件页默认显示内置组件库，打开后渲染终端目录 (3.6s)
+✓ src/screens/open-intelligent.tui.test.tsx › TUI: 关键组件 Button/Input/Tabs/DataTable 原生渲染 (3.8s)
+✓ src/screens/open-intelligent.tui.test.tsx › TUI: 会话/插件页原路径不被内置入口挤掉 (2.8s)
+✓ src/screens/open-intelligent.tui.test.tsx › TUI: 服务端 data / unavailable / failed 路由仍走原兜底 (4.3s)
+✓ src/screens/open-intelligent.tui.test.tsx › TUI: loading 路由显示装载面，不显示失败面 (3.3s)
+✓ src/screens/open-intelligent.tui.test.tsx › TUI: [data, chunk] 多路由选择 chunk，而不是 data 失败面 (3.0s)
+✓ 6 tests: 6 passed, 0 failed (20.9s)

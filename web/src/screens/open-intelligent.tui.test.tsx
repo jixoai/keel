@@ -32,6 +32,8 @@ const openAppWithPluginFixtures = () => {
 
 const openPlugins = async () => {
   const app = await openApp();
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
   await app.waitFor("id:session-list");
   await app.press("label:打开设置");
   await app.press("id:settings-section-plugins");
@@ -98,6 +100,8 @@ test("TUI: 会话/插件页原路径不被内置入口挤掉", async () => {
 
 test("TUI: 服务端 data / unavailable / failed 路由仍走原兜底", async () => {
   const app = await openAppWithPluginFixtures();
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
   await app.waitFor("id:session-list");
   await app.press("label:打开设置");
   await app.press("id:settings-section-plugins");
@@ -119,6 +123,8 @@ test("TUI: 服务端 data / unavailable / failed 路由仍走原兜底", async (
 
 test("TUI: loading 路由显示装载面，不显示失败面", async () => {
   const app = await openAppWithPluginFixtures();
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
   await app.waitFor("id:session-list");
   await app.press("label:打开设置");
   await app.press("id:settings-section-plugins");
@@ -135,6 +141,8 @@ test("TUI: loading 路由显示装载面，不显示失败面", async () => {
 
 test("TUI: [data, chunk] 多路由选择 chunk，而不是 data 失败面", async () => {
   const app = await openAppWithPluginFixtures();
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
   await app.waitFor("id:session-list");
   await app.press("label:打开设置");
   await app.press("id:settings-section-plugins");

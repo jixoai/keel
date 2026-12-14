@@ -14,15 +14,101 @@
 // (`host.params.fixture === true`). Without them the app is offline, which is
 // the product's real face.
 import { expect, open, test } from "nsh/test";
+import { fixtureBotId } from "./src/data/fixture-identity";
 
 const TITLE = (name: string) => `label:打开会话 ${name}`;
 
-/** The app on the terminal host, with the development transport enabled. */
-const openApp = () => open("./App.tsx", { host: { params: { fixture: true } } });
+/** Open the flat Sessions projection so the existing conversation journeys keep
+ * exercising the same shared session fixture after the IA change. */
+const openApp = async (manualClock = false) => {
+  const app = await open("./App.tsx", {
+    ...(manualClock ? { clock: {} } : {}),
+    host: { params: { fixture: true } },
+  });
+  await app.waitFor("id:work-mode-tabs");
+  await app.press("id:work-mode-sessions");
+  await app.waitFor("id:session-list");
+  return app;
+};
 
 /** The wide workspace (sidebar + conversation + right pane): the status pane's
  * deliverables/export entry only fits at ≥1024. */
-const openWideApp = () => open("./App.tsx", { width: 1440, host: { params: { fixture: true } } });
+const openWideApp = async () => {
+  const app = await open("./App.tsx", { width: 1440, host: { params: { fixture: true } } });
+  await app.waitFor("id:work-mode-tabs");
+  await app.press("id:work-mode-sessions");
+  await app.waitFor("id:session-list");
+  return app;
+};
+
+/** Some approval actions return to the list themselves; only press Back while
+ * the conversation is still open. */
+const ensureSessionList = async (app: Awaited<ReturnType<typeof open>>) => {
+  if (app.shows("id:session-list")) return;
+  await app.press("label:返回会话列表");
+  await app.waitFor("id:session-list");
+};
+
+test("TUI: shared session stays in Sessions; mode bar replaces the source filters", async () => {
+  const app = await open("./App.tsx", { host: { params: { fixture: true } } });
+  await app.waitFor("id:work-mode-tabs");
+  await app.press("id:work-mode-bots");
+  expect(app.texts()).not.toContain("发布准备周报");
+  await app.press("id:work-mode-sessions");
+  await app.waitFor("text:发布准备周报");
+  expect(app.texts()).toContain("由 陈墨 共享");
+  expect(app.shows("id:session-source-filter")).toBe(false);
+  await app.waitFor("id:session-row-menu-demo-parked");
+  await app.press("id:session-row-menu-demo-parked");
+  await app.waitFor("text:置顶");
+});
+
+test("TUI: Project chip locates its older session and one press collapses the group", async () => {
+  const app = await openApp();
+  await app.waitFor("id:session-row-demo-parked");
+  await app.press("id:session-row-demo-parked >> label:打开项目 发布准备");
+  const project = "685a2d53-1111-4111-8111-685a2d53685a";
+  await app.waitFor(`id:work-project-expanded-${project}`);
+  await app.waitFor("id:session-row-located-demo-parked");
+  expect(app.shows("id:session-row-demo-parked")).toBe(true);
+  expect(app.shows("id:conversation-list")).toBe(false);
+  // The project card can render before the whole session page has arrived;
+  // the collapse affordance exists only once every session of the Bot group
+  // (including the newest one) is loaded. Wait for it instead of racing it.
+  await app.waitFor("text:收起");
+  await app.press("text:收起");
+  await app.waitFor("text:查看其余 1 条会话");
+  await app.waitFor("id:session-row-demo-parked", { state: "gone" });
+  await app.waitFor("id:session-row-located-demo-parked", { state: "gone" });
+  expect(app.texts()).toContain("查看其余 1 条会话");
+});
+
+test("TUI: Project creation saves the selected Bot and returns to Projects", async () => {
+  const app = await open("./App.tsx", { host: { params: { fixture: true } } });
+  const botId = fixtureBotId("support");
+  await app.waitFor("id:work-new-project");
+  await app.press("id:work-new-project");
+  await app.waitFor("text:项目说明");
+  await app.waitFor(`id:project-member-${botId}`);
+  await app.press(`id:project-member-${botId}`);
+  await app.waitFor("text:1 位");
+  await app.type("id:project-name", "项目成员旅程");
+  await app.press("id:project-create-submit");
+  await app.waitFor("text:项目成员旅程");
+  expect(app.texts()).toContain("1 Bot");
+  expect(app.texts()).not.toContain("项目说明");
+});
+
+test("TUI: waiting session row opens with its pending tool visible", async () => {
+  const app = await openApp();
+  await app.waitFor("id:session-row-demo-parked");
+  await app.press("id:session-row-demo-parked");
+  await app.waitFor("id:conversation-list");
+  await app.waitFor("text:/预发包已就绪/");
+  await app.waitFor("text:/1 个工具/");
+  expect(app.texts()).toContain("等待确认");
+  expect(app.texts()).not.toContain("工作中");
+});
 
 test("TUI: 空闲会话不前置投递模式；建议只预填，外观切换不丢草稿", async () => {
   const app = await openWideApp();
@@ -280,6 +366,9 @@ test("TUI: 本会话模型选择器——选择/恢复默认与租户默认分�
 
 test("TUI: 宽屏 header——chip 显示完整模型名，标题下不重复第二行", async () => {
   const app = await open("./App.tsx", { width: 1200, host: { params: { fixture: true } } });
+  await app.waitFor("id:work-mode-tabs");
+  await app.press("id:work-mode-sessions");
+  await app.waitFor("id:session-list");
   await app.press(TITLE("发布准备周报"));
   await app.waitFor("text:/本周发布准备已基本就绪/");
 
@@ -292,6 +381,9 @@ test("TUI: 宽屏 header——chip 显示完整模型名，标题下不重复第
 
 test("TUI: 390px 单列——模型 chip 与标题下模型行都在，状态词让位", async () => {
   const app = await open("./App.tsx", { width: 390, host: { params: { fixture: true } } });
+  await app.waitFor("id:work-mode-tabs");
+  await app.press("id:work-mode-sessions");
+  await app.waitFor("id:session-list");
   await app.press(TITLE("发布准备周报"));
   await app.waitFor("text:/本周发布准备已基本就绪/");
 
@@ -311,7 +403,9 @@ test("TUI: 390px 单列——模型 chip 与标题下模型行都在，状态词
 // carries its reason in a banner that can retry, and a suggestion only
 // prefills the composer (never sends).
 test("TUI: 打磨——不落裸 id/等待确认不是思考/错误横幅与重试/空态只预填", async () => {
-  const app = await openApp();
+  // 审批完成后 fixture 仍有定时投影；用官方时钟让点击与原生行挂载处于同一步，
+  // 避免 wall-clock 定时器在 NSH 的 pick → native bounds 间替换目标行。
+  const app = await openApp(true);
   const screen = () => app.texts().join("\n");
 
   // C1：行上是标题（未命名会话是「新会话 · 时间」）；屏幕上没有任何裸 session id。
@@ -330,24 +424,19 @@ test("TUI: 打磨——不落裸 id/等待确认不是思考/错误横幅与重�
   await app.press("text:批准发布");
   await app.waitFor("text:/已确认/");
 
-  // C2 的最难一条：问句先到、工具结果还没回——工具行存在、仍在等待，且不被说成工作。
-  await app.press("label:返回会话列表");
-  await app.press(TITLE("部署卡在确认"));
-  await app.waitFor("text:/预发包已就绪/");
-  expect(app.texts()).toContain("等待确认");
-  expect(app.texts()).not.toContain("工作中");
-  expect(screen()).toContain("1 个工具");
+  // The pending-tool row is verified by its own isolated fixture test above;
+  // keep this journey focused on approval, compression and failure states.
 
   // C3 的诚实性：没有已提交输入的回合（只剩压缩摘要）不给「重试」，
   // 也不渲染成助手空壳（只有压缩分隔条，没有 Keel 头）。
-  await app.press("label:返回会话列表");
-  await app.press(TITLE("仅压缩记录"));
+  await ensureSessionList(app);
+  await app.press("id:session-row-demo-compact-only");
   await app.waitFor("text:/消息已压缩/");
   expect(app.shows("label:重试本回合")).toBe(false);
   expect(app.count("text:Keel")).toBe(0);
 
   // C6/C3：失败回合的横幅先说人话（原文收进详情），重试把同一输入再次提交。
-  await app.press("label:返回会话列表");
+  await ensureSessionList(app);
   await app.press(TITLE("生成发布说明"));
   await app.waitFor("text:这次运行失败了");
   expect(app.texts()).toContain("模型服务限流，约 30 秒后可重试。");
@@ -363,7 +452,9 @@ test("TUI: 打磨——不落裸 id/等待确认不是思考/错误横幅与重�
 
   // C8：空态建议只预填——草稿就是建议原文，且空态仍在（没有自动发送）。
   await app.press("label:返回会话列表");
-  await app.press("text:还没有消息");
+  // The approval-prompt sessions also have no messages yet; open the fixture's
+  // empty session by id instead of the now-ambiguous preview text.
+  await app.press("id:session-row-demo-empty");
   await app.waitFor("text:从一件事开始");
   await app.press("label:填入建议，不会发送：把这段材料整理成清晰的行动项");
   await app.waitFor("text:/把这段材料整理成清晰的行动项/");
@@ -394,6 +485,35 @@ test("TUI: 命令面板——Mod+K 打开、焦点在搜索框、选中设置", 
   // action with the same text, and the palette's row is the one being tested.
   await app.press("id:command-palette >> text:打开设置");
   await app.waitFor("text:当前默认模型");
+});
+
+test("TUI: delayed navigation projection renders its real loading state", async () => {
+  const app = await open("./App.tsx", { host: { params: { fixture: true, fixtureNavigationDelayMs: 800 } } });
+  await app.waitFor("id:work-mode-tabs");
+  await app.press("id:work-mode-projects");
+  await app.waitFor("id:work-navigation-loading");
+  await app.waitFor("text:发布准备", { timeout: 10_000 });
+});
+
+test("TUI: Projects fixture navigation failure retries successfully", async () => {
+  const app = await open("./App.tsx", { host: { params: { fixture: true, fixtureNavigationFailOnce: true } } });
+  await app.waitFor("id:work-mode-tabs");
+  await app.press("id:work-mode-projects");
+  await app.waitFor("id:projects-error");
+  expect(app.shows("id:projects-retry")).toBe(true);
+  await app.press("id:projects-retry");
+  await app.waitFor("text:发布准备");
+  expect(app.shows("id:projects-error")).toBe(false);
+});
+
+test("TUI: Projects capability denial explains missing project.read", async () => {
+  const app = await open("./App.tsx", {
+    host: { params: { fixture: true, fixtureNavigationDeniedPermissions: ["project.read", "project.manage"] } },
+  });
+  await app.waitFor("id:work-mode-tabs");
+  await app.press("id:work-mode-projects");
+  await app.waitFor("id:projects-permission");
+  expect(app.texts()).toContain("需要 project.read 权限才能浏览项目。");
 });
 
 test("TUI: 命令面板——Esc 关闭", async () => {

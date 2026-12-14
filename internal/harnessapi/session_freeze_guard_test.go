@@ -107,6 +107,7 @@ func frozenHarnessWriteCases(id, decisionID, childID string) []frozenRouteCase {
 		{"checkpoint-policy", http.MethodPut, "/v1/sessions/{id}/checkpoint-policy", "/v1/sessions/" + id + "/checkpoint-policy", `{}`},
 		{"open-decision", http.MethodPost, "/v1/sessions/{id}/decisions", "/v1/sessions/" + id + "/decisions", `{}`},
 		{"answer-decision", http.MethodPost, "/v1/sessions/{id}/decisions/{decisionId}", "/v1/sessions/" + id + "/decisions/" + decisionID, `{}`},
+		{"decision-deadline", http.MethodPost, "/v1/sessions/{id}/decisions/{decisionId}/deadline", "/v1/sessions/" + id + "/decisions/" + decisionID + "/deadline", `{"mode":"pause"}`},
 		{"command", http.MethodPost, "/v1/sessions/{id}/commands/{name}", "/v1/sessions/" + id + "/commands/compact", `{}`},
 		{"task-create", http.MethodPost, "/v1/sessions/{id}/tasks", "/v1/sessions/" + id + "/tasks", `{}`},
 		{"task-update", http.MethodPatch, "/v1/sessions/{id}/tasks/{taskId}", "/v1/sessions/" + id + "/tasks/" + uuid.NewString(), `{}`},

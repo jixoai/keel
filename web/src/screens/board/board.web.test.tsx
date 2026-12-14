@@ -12,15 +12,18 @@
 // browser viewport to measure and `forward()` rejects with
 // ERR_NSH_TEST_UNSUPPORTED. Their 4/4 green is therefore VACUOUS (zero
 // assertions in each case); only the web run above proves the clipping.
+// NON-CI COVERAGE: CI runs `nsh test --target tui` only, so this file is not
+// the merge gate's geometry proof — board.tui.test.tsx carries that gate.
 import { afterEach, expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
 
 const zh = () => setLocale("zh-CN");
 afterEach(() => setLocale(null));
-const app = (width = 1440) => {
+const app = (width = 1440, height = 844) => {
   zh();
   return open("../../../App.tsx", {
     width,
+    height,
     locale: "zh-CN",
     localeSettings: { languages: ["zh-CN"] },
     host: { params: { fixture: true } },
@@ -41,8 +44,8 @@ async function browserTarget(view: Awaited<ReturnType<typeof open>>) {
   }
 }
 
-async function openBoard(width: number) {
-  const view = await app(width);
+async function openBoard(width: number, height = 844) {
+  const view = await app(width, height);
   await view.press(width <= 767 ? "id:books-tab-board" : "id:books-chapter-board");
   await view.waitFor("id:board-page", { timeout: 20_000 });
   return view;
@@ -88,6 +91,54 @@ test("WEB: 390 同步——出站失败说明换行，重试在视口与裁切�
   await view.waitFor("id:board-notice", { timeout: 20_000 });
   await view.waitUntil(() => !view.shows("label:重试出站失败 814"), { timeout: 20_000 });
   expect(view.texts()).toContain("已重新排队");
+}, 120_000);
+
+test("WEB（非 CI 覆盖）: board 主区占据首屏，频道说明默认收纳，展开后让位", async () => {
+  // CI runs `nsh test --target tui`, where `browserTarget()` returns early:
+  // these assertions are browser-rendering coverage only, never the merge
+  // gate's geometry proof. The TUI case in board.tui.test.tsx is the gate.
+  // The ratio is measured against the page, with a per-width floor and an
+  // explicit drop when the channel panel is expanded, so moving the panel out
+  // of the disclosure (or leaving it always visible) cannot pass silently.
+  // The drop is in points on both widths (host metrics vary).
+  for (const [width, height, queueShareFloor, expandedShareFloor, minHeightDrop] of [
+    [1280, 900, 0.65, 0.58, 4],
+    [390, 844, 0.58, 0.5, 8],
+  ] as const) {
+    const view = await openBoard(width, height);
+    if (!(await browserTarget(view))) return;
+    const page = view.layout("id:board-page");
+    const queue = view.layout("id:board-queue");
+    expect(page).toBeDefined();
+    expect(queue).toBeDefined();
+    expect(view.shows("id:board-context-content")).toBe(false);
+    expect(view.shows("id:board-channel-select")).toBe(false);
+    expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
+    expect(page!.clipped).toBe(false);
+    expect(queue!.clipped).toBe(false);
+    expect(page!.x).toBeGreaterThanOrEqual(0);
+    expect(right(page!)).toBeLessThanOrEqual(width + 1);
+    expect(right(queue!)).toBeLessThanOrEqual(width + 1);
+    const collapsedShare = queue!.height / page!.height;
+    expect(collapsedShare).toBeGreaterThanOrEqual(queueShareFloor);
+    await view.press("id:board-context-toggle");
+    await view.waitFor("id:board-context-content", { timeout: 20_000 });
+    expect(view.shows("id:board-channel-select")).toBe(true);
+    expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(true);
+    const expandedPage = view.layout("id:board-page");
+    const expandedQueue = view.layout("id:board-queue");
+    expect(expandedPage).toBeDefined();
+    expect(expandedQueue).toBeDefined();
+    const expandedShare = expandedQueue!.height / expandedPage!.height;
+    // The panel is mounted and visible above; it must also consume space.
+    expect(expandedShare).toBeLessThan(collapsedShare);
+    expect(expandedQueue!.height).toBeLessThanOrEqual(queue!.height - minHeightDrop);
+    expect(expandedShare).toBeGreaterThanOrEqual(expandedShareFloor);
+    await view.press("id:board-context-toggle");
+    await view.waitFor("id:board-context-content", { state: "gone", timeout: 20_000 });
+    expect(view.shows("id:board-channel-select")).toBe(false);
+    expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
+  }
 }, 120_000);
 
 test("WEB: 390 队列——九态页签换成两行、未被压扁，选中页签有自己的下划线", async () => {

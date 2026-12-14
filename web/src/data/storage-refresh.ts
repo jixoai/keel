@@ -8,16 +8,16 @@
 //      `storage` fact re-reads them through the one coalesced
 //      `store.refreshStorage()`. The facts only say *what moved*, so the page
 //      never draws a row from an event.
-//   2. the poll (10s while the app is `active`): the fallback for a deployment
-//      that reports no `storage.events`, refuses the tail (403), or whose
-//      stream keeps failing. The two are mutually exclusive: while the stream
-//      is live the poll does not run.
+//   2. the fallback read schedule (10s while the app is `active`): the fallback
+//      for a deployment that reports no `storage.events`, refuses the tail
+//      (403), or whose stream keeps failing. While the stream is live the
+//      scheduled read does not run.
 //
 // Scheduling only: the read is `store.refreshStorage()` and the stream is
 // `store.storageStream()`, both isolated in the store. The rules:
 //   - while the app is not `lifecycle() === "active"` the stream is closed and
-//     the poll skipped (a hidden page does not hold a server subscription or
-//     hammer the deployment);
+//     the fallback read skipped (a hidden page does not hold a server
+//     subscription or hammer the deployment);
 //   - the page re-reads when the app comes back to the foreground and after a
 //     system wake (`wakeCount()`), because timers and connections may not have
 //     survived either;
@@ -28,7 +28,7 @@ import { can } from "./capabilities";
 import { store } from "./store";
 import type { StorageStreamOfflineReason } from "./storage-admin";
 
-/** How often the open section re-reads the topology when it polls. */
+/** How often the open section schedules a fallback topology read. */
 export const STORAGE_POLL_MS = 10_000;
 
 /** The last lifecycle word the scheduler saw. Module-level so a remount does
@@ -93,7 +93,7 @@ export function useStorageAutoRefresh(): void {
   // The tail, opened once the deployment has told us it serves it
   // (`storage.events`) and the section is visible. The effect re-runs on the
   // capability, the visibility and the stream's offline verdict, so a hidden
-  // page never holds a subscription and a stream that gave up stays down.
+  // page never holds a subscription and a stream that gave up stays down; reads continue on fallback.
   effect(() => {
     const eventsOn = can("storage.events");
     const offline = store.storageStreamOffline();
@@ -104,7 +104,7 @@ export function useStorageAutoRefresh(): void {
     syncStream();
   });
 
-  // The fallback poll. One interval for the section's life; a tick outside the
+  // The fallback read schedule. One interval for the section's life; a tick outside the
   // foreground is a no-op, and a tick while the tail is live is skipped (the
   // stream already pushes every change).
   effect(() => {
@@ -130,8 +130,8 @@ export function useStorageAutoRefresh(): void {
  *
  * A transient give-up is cleared here so re-opening the page tries the tail
  * again. A `permission`/`unsupported` verdict is a deployment/caller fact that
- * will not change within the session: those stay off and the poll keeps the
- * page current. */
+ * will not change within the session: those stay off and scheduled reads keep
+ * the page current. */
 export function loadStorageSection(): void {
   if (entryLoadClears(store.storageStreamOffline())) store.storageStreamOffline.set(null);
   void store.refreshStorage();

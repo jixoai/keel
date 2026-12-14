@@ -1,0 +1,17 @@
+[
+  {
+    "capturePid": 42590,
+    "port": 13696,
+    "output": "no listener"
+  },
+  {
+    "capturePid": 42590,
+    "port": 13699,
+    "output": "no listener"
+  },
+  {
+    "capturePid": 42590,
+    "port": 13700,
+    "output": "no listener"
+  }
+]
