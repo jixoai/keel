@@ -1933,7 +1933,13 @@ export function ApprovalCard(props: {
           </If>
         }
       >
+        {/* The answered chip stays shrink-to-fit on the desktop. On a phone a
+            long answer is wider than the conversation column, so the chip caps
+            at the column (`maxWidth`) and the status text shrinks/wraps inside
+            it (#314): the trailing `· 已记录你的选择` and the right corner stay
+            visible instead of being cut by the viewport. */}
         <View
+          testID="approval-answered"
           style={{
             flexDirection: "row",
             alignItems: "center",
@@ -1943,10 +1949,20 @@ export function ApprovalCard(props: {
             borderRadius: radius.md, ...corners(),
             backgroundColor: color.muted,
             alignSelf: "flex-start",
+            maxWidth: "100%",
           }}
         >
           <Icon name="check" size={iconSize.sm} tint={color.mutedForeground} />
-          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
+          <Text
+            testID="approval-answered-status"
+            style={{
+              flexShrink: 1,
+              minWidth: 0,
+              fontSize: typeScale.sm,
+              fontWeight: weight.semibold,
+              color: color.foreground,
+            }}
+          >
             {answerLabel() || "已选择"} · 已记录你的选择
           </Text>
         </View>
