@@ -3204,6 +3204,19 @@ export class FixtureClient implements SettingsApi, BoardApi {
           timestamp: base - 229_000,
         },
       },
+      {
+        kind: "decision",
+        payload: {
+          decisionId: "dec-release-note",
+          kind: "prompt",
+          prompt: "发布前需要给值班团队的备注？",
+          allowFreeText: true,
+          options: [],
+          status: "open",
+          timeoutAt: base + 180_000,
+          timestamp: base - 228_000,
+        },
+      },
     ]);
 
     this.add("demo-guide", "会议纪要整理", [

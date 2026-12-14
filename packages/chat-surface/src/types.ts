@@ -117,10 +117,15 @@ export interface TurnView {
 export interface DecisionView {
   decisionId: string;
   seq: number;
+  /** Server decision kind (confirm, choice, prompt, or plugin-defined). */
+  kind?: string;
   question: string;
   options: Array<{ optionId: string; label: string; description?: string }>;
+  /** True when the server accepts a free-text answer. */
+  allowFreeText?: boolean;
   recommendation?: string;
   status: "open" | "answered" | "timeout" | "cancelled";
+  /** Option id or recorded free-text answer. Sensitive cards never render this. */
   answer?: string;
 }
 

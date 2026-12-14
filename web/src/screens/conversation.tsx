@@ -194,7 +194,7 @@ function RowCell(props: { row: () => Row }) {
             submitting={() => !!submitting()[props.row().decision!.decisionId]}
             readOnly={chatViewReadOnly() || store.sessionFreeze().frozen}
             now={() => now()}
-            onAnswer={(decisionId, optionId) => {
+            onAnswer={(decisionId, optionId, text) => {
               if (chatViewReadOnly() || store.sessionFreeze().frozen || submitting()[decisionId]) return;
               const decision = props.row().decision!;
               const sessionId = store.conversation()?.sessionId ?? store.activeId() ?? "";
@@ -207,11 +207,12 @@ function RowCell(props: { row: () => Row }) {
                       sessionId,
                       decisionId,
                       optionId,
+                      ...(text ? { text } : {}),
                       question: decision.question,
                     })
                   : false;
                 if (!handled) {
-                  const ok = await store.answerDecision(decisionId, optionId);
+                  const ok = await store.answerDecision(decisionId, optionId, text);
                   if (!ok) {
                     chatViewError({
                       sessionId,
@@ -466,7 +467,9 @@ function LlmConversation(props: {
   const timer = setInterval(() => {
     // The panel's clock only ticks while something on screen is moving: a run
     // (work-segment timers) or an open question (the answer countdown).
-    if (store.busy() || store.waiting()) now.set(Date.now());
+    if (store.busy() || store.waiting() || store.conversation()?.decisions.some((decision) => decision.status === "open")) {
+      now.set(Date.now());
+    }
   }, 1000);
   cleanup(() => clearInterval(timer));
 

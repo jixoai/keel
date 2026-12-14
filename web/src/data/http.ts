@@ -1502,7 +1502,9 @@ export class KeelHttp implements SettingsApi, BoardApi {
       return {
         decisionId: String(row.decisionId ?? row.id ?? ""),
         seq: numberOr(row.seq, 0),
+        ...(typeof row.kind === "string" ? { kind: row.kind } : {}),
         question: String(row.question ?? row.prompt ?? "需要你的确认"),
+        ...(typeof row.allowFreeText === "boolean" ? { allowFreeText: row.allowFreeText } : {}),
         options: listOf(row.options).map((option): DecisionView["options"][number] => {
           const entry = asRecord(option);
           return {
@@ -4270,7 +4272,7 @@ export class HttpCommands implements UiCommands {
     });
   }
 
-  async answerDecision(decisionId: string, answer: string): Promise<void> {
+  async answerDecision(decisionId: string, answer: string, text?: string): Promise<void> {
     await this.http.request(
       `/v1/sessions/${encodeURIComponent(this.sessionId)}/decisions/${encodeURIComponent(decisionId)}`,
       {
@@ -4279,7 +4281,7 @@ export class HttpCommands implements UiCommands {
         // The answer route decodes with DisallowUnknownFields: an extra
         // `answer` field made every approval card answer a 400, so the option
         // id is the whole body (free text goes in `text`, which no card uses).
-        body: JSON.stringify({ optionId: answer }),
+        body: JSON.stringify(text ? { text } : { optionId: answer }),
       },
     );
   }

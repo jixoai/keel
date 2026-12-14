@@ -4117,8 +4117,10 @@ class KeelStore {
           kind,
           payload: {
             decisionId: row.decisionId,
+            ...(row.kind ? { kind: row.kind } : {}),
             question: row.question,
             prompt: row.question,
+            ...(row.allowFreeText ? { allowFreeText: true } : {}),
             options: row.options.map((option) => ({
               optionId: option.optionId,
               id: option.optionId,
@@ -4601,12 +4603,12 @@ class KeelStore {
   /** Answer an open decision. Returns false when nothing was written (no open
    * session, an already-answered id, or a refused write); the ChatView host
    * uses the fact, existing callers ignore it. */
-  async answerDecision(decisionId: string, answer: string): Promise<boolean> {
+  async answerDecision(decisionId: string, answer: string, text?: string): Promise<boolean> {
     const sessionId = this.activeId();
     if (!sessionId || this.answered.has(decisionId)) return false;
     this.answered.add(decisionId);
     try {
-      await this.client.commands(sessionId).answerDecision(decisionId, answer);
+      await this.client.commands(sessionId).answerDecision(decisionId, answer, text);
       this.engine?.answerDecisionLocal(decisionId, answer);
       // A destructive command's question is answered: replay the SAME
       // requestId so the host executes it once (or records the refusal).
