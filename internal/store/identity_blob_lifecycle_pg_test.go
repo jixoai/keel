@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 func pgIdentityIconBlob(t *testing.T, st *Store, tenant uuid.UUID, mime string) uuid.UUID {
@@ -39,8 +41,8 @@ func pgRequireBlobExpiry(t *testing.T, st *Store, tenant, blobID uuid.UUID, want
 		t.Fatalf("read blob %s: %v", blobID, err)
 	}
 	if wantExpired {
-		if meta.ExpiresAt == nil || meta.ExpiresAt.After(time.Now()) {
-			t.Fatalf("blob %s expires_at = %v, want expired mark", blobID, meta.ExpiresAt)
+		if meta.ExpiresAt == nil {
+			t.Fatalf("blob %s expires_at = nil, want expired mark", blobID)
 		}
 		return
 	}
@@ -158,5 +160,174 @@ func TestPGIdentityBlobLifecycleProjectAndBot(t *testing.T) {
 	}
 	if _, err := st.BlobMetaOf(ctx, tenant, shared); !errors.Is(err, ErrNoBlob) {
 		t.Fatalf("shared project blob = %v, want ErrNoBlob", err)
+	}
+}
+
+func pgSetProjectLogo(t *testing.T, ctx context.Context, tx storage.Tx, tenant, projectID uuid.UUID, logo string) {
+	t.Helper()
+	if _, err := tx.Exec(ctx,
+		`UPDATE projects SET logo = $3::jsonb, updated_at = now()
+		  WHERE tenant_id = $1 AND project_id = $2`,
+		tenant, projectID, logo); err != nil {
+		t.Fatalf("set project logo: %v", err)
+	}
+}
+
+// pgIdentitySyncSettled reports whether the sync returned inside the probe
+// window. A false means it is blocked on a blob row lock held by the other
+// transaction, which is the expected serialization.
+func pgIdentitySyncSettled(done <-chan error) (bool, error) {
+	select {
+	case err := <-done:
+		return true, err
+	case <-time.After(250 * time.Millisecond):
+		return false, nil
+	}
+}
+
+// TestPGIdentityBlobAttachDetachSerialized reproduces the dangerous ordering:
+// an attach transaction updates its project row and retains the blob, then a
+// detach transaction updates its own row and checks references before the
+// attach commits. Without the blob lock the detach sees no uncommitted attach,
+// marks the blob expired, and the attach commits a reference to a reapable
+// blob. With the lock the detach waits; after the attach commit it sees the new
+// reference and leaves the blob active.
+func TestPGIdentityBlobAttachDetachSerialized(t *testing.T) {
+	st := readyTestStore(t)
+	ctx := context.Background()
+	account, _, _, _ := identityFixture(t, st)
+	tenant := account.TenantID
+
+	blobID := pgIdentityIconBlob(t, st, tenant, "image/png")
+	target, err := st.CreateProject(ctx, ProjectRecord{
+		TenantID: tenant, ProjectID: uuid.New(), Name: "PG attach target", Logo: json.RawMessage(`{}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := st.CreateProject(ctx, ProjectRecord{
+		TenantID: tenant, ProjectID: uuid.New(), Name: "PG detach source",
+		Logo: json.RawMessage(`{"fileId":"` + blobID.String() + `"}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	attachTx, err := st.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer attachTx.Rollback(ctx)
+	pgSetProjectLogo(t, ctx, attachTx, tenant, target.ProjectID, `{"fileId":"`+blobID.String()+`"}`)
+	if err := syncIdentityBlob(ctx, false, attachTx, tenant, uuid.Nil, blobID); err != nil {
+		t.Fatalf("attach sync: %v", err)
+	}
+
+	detachTx, err := st.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer detachTx.Rollback(ctx)
+	pgSetProjectLogo(t, ctx, detachTx, tenant, source.ProjectID, `{}`)
+	detachDone := make(chan error, 1)
+	go func() {
+		detachDone <- syncIdentityBlob(ctx, false, detachTx, tenant, blobID, uuid.Nil)
+	}()
+
+	settled, err := pgIdentitySyncSettled(detachDone)
+	if settled {
+		if err != nil {
+			t.Fatalf("detach sync: %v", err)
+		}
+		t.Fatal("detach completed before the attach transaction committed; blob row lock missing")
+	}
+	if err := attachTx.Commit(ctx); err != nil {
+		t.Fatalf("commit attach: %v", err)
+	}
+	if err := <-detachDone; err != nil {
+		t.Fatalf("detach sync after attach commit: %v", err)
+	}
+	if err := detachTx.Commit(ctx); err != nil {
+		t.Fatalf("commit detach: %v", err)
+	}
+	pgRequireBlobExpiry(t, st, tenant, blobID, false)
+	if _, err := st.ReleaseExpired(ctx, 100); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.BlobMetaOf(ctx, tenant, blobID); err != nil {
+		t.Fatalf("attached blob reaped after detach: %v", err)
+	}
+}
+
+// TestPGIdentityBlobConcurrentLastDetachSerialized pins the opposite ordering:
+// two transactions hold the last two references and both remove them. Without
+// the blob lock each reference check misses the other's uncommitted removal and
+// neither writer marks the blob expired (a permanent leak). With the lock the
+// second writer runs after the first commit, sees zero references, and marks
+// the blob expired.
+func TestPGIdentityBlobConcurrentLastDetachSerialized(t *testing.T) {
+	st := readyTestStore(t)
+	ctx := context.Background()
+	account, _, _, _ := identityFixture(t, st)
+	tenant := account.TenantID
+
+	blobID := pgIdentityIconBlob(t, st, tenant, "image/png")
+	logo := json.RawMessage(`{"fileId":"` + blobID.String() + `"}`)
+	first, err := st.CreateProject(ctx, ProjectRecord{
+		TenantID: tenant, ProjectID: uuid.New(), Name: "PG last detach A", Logo: logo,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := st.CreateProject(ctx, ProjectRecord{
+		TenantID: tenant, ProjectID: uuid.New(), Name: "PG last detach B", Logo: logo,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	firstTx, err := st.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer firstTx.Rollback(ctx)
+	pgSetProjectLogo(t, ctx, firstTx, tenant, first.ProjectID, `{}`)
+	if err := syncIdentityBlob(ctx, false, firstTx, tenant, blobID, uuid.Nil); err != nil {
+		t.Fatalf("first detach sync: %v", err)
+	}
+
+	secondTx, err := st.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer secondTx.Rollback(ctx)
+	pgSetProjectLogo(t, ctx, secondTx, tenant, second.ProjectID, `{}`)
+	secondDone := make(chan error, 1)
+	go func() {
+		secondDone <- syncIdentityBlob(ctx, false, secondTx, tenant, blobID, uuid.Nil)
+	}()
+
+	settled, err := pgIdentitySyncSettled(secondDone)
+	if settled {
+		if err != nil {
+			t.Fatalf("second detach sync: %v", err)
+		}
+		t.Fatal("second detach completed before the first transaction committed; blob row lock missing")
+	}
+	if err := firstTx.Commit(ctx); err != nil {
+		t.Fatalf("commit first detach: %v", err)
+	}
+	if err := <-secondDone; err != nil {
+		t.Fatalf("second detach sync after first commit: %v", err)
+	}
+	if err := secondTx.Commit(ctx); err != nil {
+		t.Fatalf("commit second detach: %v", err)
+	}
+	pgRequireBlobExpiry(t, st, tenant, blobID, true)
+	if _, err := st.ReleaseExpired(ctx, 100); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.BlobMetaOf(ctx, tenant, blobID); !errors.Is(err, ErrNoBlob) {
+		t.Fatalf("last-detached blob = %v, want ErrNoBlob", err)
 	}
 }

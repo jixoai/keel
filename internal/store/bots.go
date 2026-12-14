@@ -106,7 +106,7 @@ func (s *Store) CreateBot(ctx context.Context, record BotRecord) (BotRecord, err
 	if err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}
-	if err := retainIdentityBlob(ctx, s.sqlite != nil, tx, record.TenantID, botAvatarBlobID(record.Avatar)); err != nil {
+	if err := syncIdentityBlob(ctx, s.sqlite != nil, tx, record.TenantID, uuid.Nil, botAvatarBlobID(record.Avatar)); err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -158,7 +158,7 @@ func (s *Store) CreateBotWithOwner(ctx context.Context, record BotRecord, ownerA
 	if err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}
-	if err := retainIdentityBlob(ctx, s.sqlite != nil, tx, record.TenantID, botAvatarBlobID(record.Avatar)); err != nil {
+	if err := syncIdentityBlob(ctx, s.sqlite != nil, tx, record.TenantID, uuid.Nil, botAvatarBlobID(record.Avatar)); err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}
 	if _, err := tx.Exec(ctx,
@@ -278,7 +278,7 @@ func (s *Store) CreateBotWithAccountProfile(
 	if err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}
-	if err := retainIdentityBlob(ctx, s.sqlite != nil, tx, bot.TenantID, botAvatarBlobID(bot.Avatar)); err != nil {
+	if err := syncIdentityBlob(ctx, s.sqlite != nil, tx, bot.TenantID, uuid.Nil, botAvatarBlobID(bot.Avatar)); err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}
 	if _, err := tx.Exec(ctx,

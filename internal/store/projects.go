@@ -383,7 +383,7 @@ func (s *Store) CreateProject(ctx context.Context, record ProjectRecord) (Projec
 		if err != nil {
 			return identityWriteError("create project", err)
 		}
-		if err := retainIdentityBlob(ctx, s.sqlite != nil, db, record.TenantID, projectLogoBlobID(record.Logo)); err != nil {
+		if err := syncIdentityBlob(ctx, s.sqlite != nil, db, record.TenantID, uuid.Nil, projectLogoBlobID(record.Logo)); err != nil {
 			return err
 		}
 		return nil
@@ -420,7 +420,7 @@ func (s *Store) CreateProjectBundle(ctx context.Context, record ProjectRecord, m
 			record.Name, record.Description, string(record.Logo)); err != nil {
 			return identityWriteError("create project", err)
 		}
-		if err := retainIdentityBlob(ctx, s.sqlite != nil, db, record.TenantID, projectLogoBlobID(record.Logo)); err != nil {
+		if err := syncIdentityBlob(ctx, s.sqlite != nil, db, record.TenantID, uuid.Nil, projectLogoBlobID(record.Logo)); err != nil {
 			return err
 		}
 		for botID := range unique {

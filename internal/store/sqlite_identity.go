@@ -768,7 +768,7 @@ func (b *sqliteBackend) createBot(ctx context.Context, record BotRecord) (BotRec
 		if err != nil {
 			return err
 		}
-		return retainIdentityBlob(ctx, true, tx, record.TenantID, botAvatarBlobID(record.Avatar))
+		return syncIdentityBlob(ctx, true, tx, record.TenantID, uuid.Nil, botAvatarBlobID(record.Avatar))
 	})
 	if err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
@@ -813,7 +813,7 @@ func (b *sqliteBackend) createBotWithOwner(ctx context.Context, record BotRecord
 		if err != nil {
 			return err
 		}
-		if err := retainIdentityBlob(ctx, true, tx, record.TenantID, botAvatarBlobID(record.Avatar)); err != nil {
+		if err := syncIdentityBlob(ctx, true, tx, record.TenantID, uuid.Nil, botAvatarBlobID(record.Avatar)); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx,
@@ -927,7 +927,7 @@ func (b *sqliteBackend) createBotWithAccountProfile(
 			return fmt.Errorf("create bot: %w", err)
 		}
 		out = created
-		if err := retainIdentityBlob(ctx, true, tx, bot.TenantID, botAvatarBlobID(bot.Avatar)); err != nil {
+		if err := syncIdentityBlob(ctx, true, tx, bot.TenantID, uuid.Nil, botAvatarBlobID(bot.Avatar)); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx,

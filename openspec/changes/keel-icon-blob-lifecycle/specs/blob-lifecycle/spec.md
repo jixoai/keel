@@ -12,8 +12,9 @@ Project logo 与 Bot image avatar 引用的 blob SHALL 纳入现有 TTL 生命�
   MUST 把旧 blob 的 `expires_at` 标记为当前时间，使既有 `ReleaseExpired` reaper 回收；
   如果仍有其他用户文档引用它，MUST NOT 标记过期（内容 dedupe 得到的共享 blob 不得
   因任一引用者替换而提前回收）。
-- 该切换 MUST 与身份文档写入在同一事务完成；事件引用仍由既有 `ref_count` 保护，
-  MUST NOT 新增并行 GC 或新表。
+- 该切换 MUST 与身份文档写入在同一事务完成；PostgreSQL MUST 在引用检查/过期标记前
+  按稳定顺序锁定涉及的 blob 行，使并发 attach/detach 与并发 last-detach 串行化。
+  事件引用仍由既有 `ref_count` 保护，MUST NOT 新增并行 GC 或新表。
 
 #### Scenario: 替换 Project logo
 - **WHEN** Project 的 logo 从 blob A 替换为 blob B
