@@ -180,6 +180,7 @@ function ProjectChip(props: { projectId: string; name: string; logo?: ProjectLog
       onPress={props.onPress}
     >
       <ProjectLogo name={props.name} logo={props.logo} size={20} />
+      <View style={{ width: 0, height: box.avatar, flexShrink: 0 }} />
       <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{props.name}</Text>
     </Button>
   );
