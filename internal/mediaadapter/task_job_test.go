@@ -1128,6 +1128,10 @@ func TestTaskJobJournalDefaultWaitFollowsContextDeadline(t *testing.T) {
 type journalWithReserveGate struct {
 	*LayerFSVideoJobJournal
 	afterReserve func()
+	// afterPut, when set, runs after the winner commits the task id, so a
+	// concurrent replay test can hold its waiter off the record file until the
+	// rename is durable (the Windows sharing-violation window).
+	afterPut func()
 }
 
 func (j *journalWithReserveGate) Reserve(ctx context.Context, key, fingerprint string) (VideoJobRecord, bool, error) {
@@ -1138,6 +1142,14 @@ func (j *journalWithReserveGate) Reserve(ctx context.Context, key, fingerprint s
 	return record, claimed, err
 }
 
+func (j *journalWithReserveGate) Put(ctx context.Context, key string, record VideoJobRecord) error {
+	err := j.LayerFSVideoJobJournal.Put(ctx, key, record)
+	if err == nil && j.afterPut != nil {
+		j.afterPut()
+	}
+	return err
+}
+
 func TestTaskJobImageReplayWaitsWhenReservationPrecedesSubmit(t *testing.T) {
 	fixture := newTaskJobServer(t)
 	reserveReturned := make(chan struct{})
@@ -1145,16 +1157,69 @@ func TestTaskJobImageReplayWaitsWhenReservationPrecedesSubmit(t *testing.T) {
 	var reserveOnce, releaseOnce sync.Once
 	release := func() { releaseOnce.Do(func() { close(releaseSubmit) }) }
 	t.Cleanup(release)
+
+	// The winner is paused between Reserve and BeginSubmit; the reservation
+	// itself already published a lease. The old time.Sleep(150ms) tried to keep
+	// the waiter inside Reserve until then, but on a slow Windows runner the
+	// waiter could still be polling the record file when the winner's Put
+	// renamed over it, making MoveFileEx fail with a sharing violation
+	// ("journal could not be written", #339). Two deterministic seams replace
+	// the sleep:
+	//
+	//   - the journal clock is advanced past the waiter's 50ms budget
+	//     explicitly, so the post-deadline lease branch is reached without
+	//     betting on wall-clock scheduling;
+	//   - the waiter parks until the winner's journal.Put has committed, so it
+	//     holds no handle on the record file while Put renames over it.
+	const reserveWait = 50 * time.Millisecond
+	base := time.Now()
+	var fakeNanos atomic.Int64
+	fakeNanos.Store(base.UnixNano())
 	journal := &journalWithReserveGate{
 		LayerFSVideoJobJournal: &LayerFSVideoJobJournal{
 			Dir:         t.TempDir(),
-			ReserveWait: 50 * time.Millisecond,
+			ReserveWait: reserveWait,
 			ReservePoll: time.Millisecond,
 		},
 		afterReserve: func() {
 			reserveOnce.Do(func() { close(reserveReturned) })
 			<-releaseSubmit
 		},
+	}
+	journal.now = func() time.Time { return time.Unix(0, fakeNanos.Load()) }
+	putCommitted := make(chan struct{})
+	var putOnce sync.Once
+	journal.afterPut = func() { putOnce.Do(func() { close(putCommitted) }) }
+	clockAdvanced := make(chan struct{})
+	parked := make(chan struct{})
+	var advanceOnce, parkedOnce sync.Once
+	var postDeadlineSleeps atomic.Int64
+	journal.sleep = func(ctx context.Context, poll time.Duration) error {
+		advanced := false
+		advanceOnce.Do(func() {
+			advanced = true
+			// Cross the waiter's deadline; the winner's lease (published at
+			// reserve time for the whole submit budget) stays live.
+			fakeNanos.Add(int64(reserveWait + time.Millisecond))
+			close(clockAdvanced)
+		})
+		if advanced {
+			// The pre-deadline poll of the first iteration. Return so the loop
+			// re-evaluates now >= deadline on its next pass, where only a live
+			// lease can keep it waiting.
+			return nil
+		}
+		// Post-deadline poll with a live winner lease: this wait must block on
+		// the winner's Put rather than re-read (and race the rename of) the
+		// record file.
+		postDeadlineSleeps.Add(1)
+		parkedOnce.Do(func() { close(parked) })
+		select {
+		case <-putCommitted:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	}
 	provider, err := NewTaskJobImageProvider(TaskJobImageConfig{
 		BaseURL:      fixture.server.URL,
@@ -1183,7 +1248,10 @@ func TestTaskJobImageReplayWaitsWhenReservationPrecedesSubmit(t *testing.T) {
 		defer wg.Done()
 		_, errs[1] = provider.GenerateImage(ctx, ImageRequest{Prompt: "x"})
 	}()
-	time.Sleep(150 * time.Millisecond)
+	// The waiter has read the reservation, crossed its own 50ms budget and
+	// parked in the lease-covered wait; it is off the journal files.
+	waitForTaskSignal(t, clockAdvanced, "replay waiter past its reserve budget")
+	waitForTaskSignal(t, parked, "replay waiter parked on the winner Put")
 	release()
 	wg.Wait()
 	for index, err := range errs {
@@ -1193,6 +1261,13 @@ func TestTaskJobImageReplayWaitsWhenReservationPrecedesSubmit(t *testing.T) {
 	}
 	if submits, _, _ := fixture.snapshot(); submits != 1 {
 		t.Fatalf("submits = %d, want exactly one", submits)
+	}
+	// A waiter past its budget must block for the winner's Put exactly once.
+	// More than one entry means the seam returned without the commit and the
+	// waiter re-read the record while Put renamed over it: the Windows sharing
+	// violation in #339 (and a busy-poll on macOS).
+	if waits := postDeadlineSleeps.Load(); waits != 1 {
+		t.Fatalf("journal waiter entered the lease-covered wait %d times, want exactly one blocking wait for the winner's Put", waits)
 	}
 }
 
