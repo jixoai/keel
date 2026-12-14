@@ -12,7 +12,7 @@
       }
     ],
     "headerRefresh": false,
-    "text": "KEEL\nPlugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换 Keel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完整清单与关键组件示例，完整视觉目录\n在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明来自服务端清单。\n刷新\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:31\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联系管理员授予，或换一个有权限的账号。",
+    "text": "KEEL\nPlugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换 Keel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完整清单与关键组件示例，完整视觉目录\n在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明来自服务端清单。\n刷新\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:56\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联系管理员授予，或换一个有权限的账号。",
     "background": "rgb(0, 0, 0)",
     "overflow": false,
     "pageErrors": []
@@ -30,7 +30,7 @@
       }
     ],
     "headerRefresh": false,
-    "text": "KEEL\nPlugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换 Keel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完整清单与关键组件示例，完整视觉目录\n在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明来自服务端清单。\n刷新\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:31\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联系管理员授予，或换一个有权限的账号。",
+    "text": "KEEL\nPlugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换 Keel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完整清单与关键组件示例，完整视觉目录\n在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明来自服务端清单。\n刷新\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:56\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联系管理员授予，或换一个有权限的账号。",
     "background": "rgb(0, 0, 0)",
     "overflow": false,
     "pageErrors": []
@@ -48,7 +48,7 @@
       }
     ],
     "headerRefresh": false,
-    "text": "Plugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换\nKeel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说\n明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完\n整清单与关键组件示例，完整视觉目录在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明\n来自服务端清单。\n刷新\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:31\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权\n限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再\n由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联\n系管理员授予，或换一个有权限的账号。",
+    "text": "Plugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换\nKeel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说\n明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完\n整清单与关键组件示例，完整视觉目录在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明\n来自服务端清单。\n刷新\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:56\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权\n限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再\n由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联\n系管理员授予，或换一个有权限的账号。",
     "background": "rgb(0, 0, 0)",
     "overflow": false,
     "pageErrors": []
@@ -66,7 +66,7 @@
       }
     ],
     "headerRefresh": false,
-    "text": "Plugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换\nKeel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说\n明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完\n整清单与关键组件示例，完整视觉目录在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明\n来自服务端清单。\n刷新\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:31\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权\n限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再\n由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联\n系管理员授予，或换一个有权限的账号。",
+    "text": "Plugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换\nKeel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说\n明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完\n整清单与关键组件示例，完整视觉目录在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明\n来自服务端清单。\n刷新\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:57\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权\n限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再\n由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联\n系管理员授予，或换一个有权限的账号。",
     "background": "rgb(0, 0, 0)",
     "overflow": false,
     "pageErrors": []
@@ -172,7 +172,7 @@
       }
     ],
     "headerRefresh": false,
-    "text": "KEEL\nPlugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换 Keel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完整清单与关键组件示例，完整视觉目录\n在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明来自服务端清单。\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:31\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联系管理员授予，或换一个有权限的账号。",
+    "text": "KEEL\nPlugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换 Keel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完整清单与关键组件示例，完整视觉目录\n在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明来自服务端清单。\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:57\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联系管理员授予，或换一个有权限的账号。",
     "background": "rgb(0, 0, 0)",
     "overflow": false,
     "pageErrors": []
@@ -190,7 +190,7 @@
       }
     ],
     "headerRefresh": false,
-    "text": "KEEL\nPlugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换 Keel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完整清单与关键组件示例，完整视觉目录\n在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明来自服务端清单。\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:31\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联系管理员授予，或换一个有权限的账号。",
+    "text": "KEEL\nPlugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换 Keel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完整清单与关键组件示例，完整视觉目录\n在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明来自服务端清单。\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:57\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联系管理员授予，或换一个有权限的账号。",
     "background": "rgb(0, 0, 0)",
     "overflow": false,
     "pageErrors": []
@@ -208,7 +208,7 @@
       }
     ],
     "headerRefresh": false,
-    "text": "Plugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换\nKeel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说\n明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完\n整清单与关键组件示例，完整视觉目录在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明来自服务端清\n单。\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:31\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权\n限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再\n由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联\n系管理员授予，或换一个有权限的账号。",
+    "text": "Plugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换\nKeel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说\n明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完\n整清单与关键组件示例，完整视觉目录在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明来自服务端清\n单。\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:57\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权\n限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再\n由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联\n系管理员授予，或换一个有权限的账号。",
     "background": "rgb(0, 0, 0)",
     "overflow": false,
     "pageErrors": []
@@ -226,7 +226,7 @@
       }
     ],
     "headerRefresh": false,
-    "text": "Plugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换\nKeel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说\n明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完\n整清单与关键组件示例，完整视觉目录在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明来自服务端清\n单。\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:31\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权\n限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再\n由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联\n系管理员授予，或换一个有权限的账号。",
+    "text": "Plugins\n2\n返回工作区\n插件\n/plugins/\nOpen Intelligent 组件库\n内置 UI 组件库 · 原生 NSH TSX · 不替换\nKeel kit。\n浏览组件\n内置 · 默认启用\n55 / 55 ported\n0 blocked\nMIT · 0ab5d27\n逐组件浏览全部已移植条目、关键组件状态与 blocked 说\n明；同一份源码读取 Keel 的 solid-glass 令牌。终端可读完\n整清单与关键组件示例，完整视觉目录在浏览器中查看。\n已装插件\n插件在进程启动时装配；状态、能力与触发声明来自服务端清\n单。\n3 个插件 · 3 个工具\nKeel Team\n已启用\n打开\nv1.0.0\n0 个工具\n没有触发器\n详情\nDemo Workflow\n已启用\n打开\nv0.4.1\n2 个工具\n触发器 1 个 · 全部启用 · 上次 12月13日 22:57\n详情\nDemo Webhook\n失败\n打开\nv0.2.0\n0 个工具\n触发器 1 个 · 1 个已停用 · 尚未触发\n详情\n可装与更新\n这里列出可以安装或更新的插件。\n没有权限安装插件。需要 plugin.lifecycle.install 权\n限；请联系管理员授予，或换一个有权限的账号。\n创造模式\n用对话描述需要的插件：能力、依赖与触发方式先说清楚，再\n由对话产出清单与安装步骤。\n没有权限创建插件。需要 plugin.invoke 权限；请联\n系管理员授予，或换一个有权限的账号。",
     "background": "rgb(0, 0, 0)",
     "overflow": false,
     "pageErrors": []
