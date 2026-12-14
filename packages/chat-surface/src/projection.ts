@@ -965,6 +965,8 @@ export class ConversationProjection {
       const row: DecisionView = {
         decisionId: parsed.decisionId,
         seq: event.seq,
+        ...(parsed.kind ? { kind: parsed.kind } : {}),
+        ...(parsed.allowFreeText ? { allowFreeText: true } : {}),
         question: parsed.question,
         options: parsed.options,
         status: parsed.status,

@@ -227,7 +227,7 @@ export interface ConversationView {
 export interface SurfaceCommands {
   send(text: string, opts: { requestId: string; delivery: Delivery }): Promise<void>;
   stop(): Promise<void>;
-  answerDecision(decisionId: string, answer: string): Promise<void>;
+  answerDecision(decisionId: string, answer: string, text?: string): Promise<void>;
   upload?(file: Blob): Promise<{ fileId: string }>;
   /** 编辑一条未消费输入。`text`/`attachments`/`delivery` 省略即保留原值；
    * 返回服务端的权威投影（已消费 → 409 `input_consumed`）。 */

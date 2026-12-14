@@ -3217,6 +3217,19 @@ export class FixtureClient implements SettingsApi, BoardApi {
           timestamp: base - 228_000,
         },
       },
+      {
+        kind: "decision",
+        payload: {
+          decisionId: "dec-release-secret",
+          kind: "password",
+          prompt: "发布签名口令？",
+          allowFreeText: true,
+          options: [],
+          status: "open",
+          timeoutAt: base + 180_000,
+          timestamp: base - 227_000,
+        },
+      },
     ]);
 
     this.add("demo-guide", "会议纪要整理", [

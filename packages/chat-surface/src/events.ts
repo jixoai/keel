@@ -350,6 +350,8 @@ export type DecisionStatus = "open" | "answered" | "timeout" | "cancelled";
 
 export interface ParsedDecision {
   decisionId: string;
+  kind?: string;
+  allowFreeText?: boolean;
   question: string;
   options: Array<{ optionId: string; label: string; description?: string }>;
   recommendation?: string;
@@ -408,6 +410,8 @@ export function parseDecision(payload: unknown, fallbackStatus: DecisionStatus =
   const answer = answerTextOf(p.answer) ?? str(p.optionId) ?? str(p.selected) ?? str(p.text);
   return {
     decisionId: str(p.decisionId) ?? str(p.id) ?? str(p.decision_id) ?? "",
+    kind: str(p.kind),
+    allowFreeText: p.allowFreeText === true,
     question: str(p.question) ?? str(p.prompt) ?? str(p.title) ?? "",
     options,
     recommendation: str(p.recommendation) ?? str(p.recommended) ?? str(p.recommendedOptionId),
