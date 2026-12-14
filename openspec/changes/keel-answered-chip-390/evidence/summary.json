@@ -1,0 +1,2204 @@
+{
+  "issue": 314,
+  "change": "keel-answered-chip-390",
+  "generatedAt": "2026-12-14T14:23:54.651Z",
+  "codeHead": "609b83b333b17974268dfc90b633e40c19c896e0",
+  "longAnswer": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。",
+  "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+  "packages": {
+    "before": {
+      "path": "/tmp/keel-314-before/Keel",
+      "files": 199,
+      "indexSha256": "87d9d6557a0496f02513ffc91c655cfeb5c18f6da235a182063cedd0c0810e1b",
+      "packageSha256": "8958824c649289403f9537172079b91bff8d7e67398c419783ffd9167b027b94",
+      "manifestLine": "8958824c649289403f9537172079b91bff8d7e67398c419783ffd9167b027b94  /tmp/keel-314-before/Keel"
+    },
+    "after": {
+      "path": "/tmp/keel-314-after/Keel",
+      "files": 199,
+      "indexSha256": "f4d7f1eb3c87650a6aeb5cf7d611004e62207898c3d52c30013f6c2f7ef34766",
+      "packageSha256": "e0d06fd2fc1806fc4bcc01d49c561a323be4c1655a7ebbf1d8e71607abe7915e",
+      "manifestLine": "e0d06fd2fc1806fc4bcc01d49c561a323be4c1655a7ebbf1d8e71607abe7915e  /tmp/keel-314-after/Keel"
+    }
+  },
+  "served": {
+    "before": {
+      "base": "http://127.0.0.1:13695",
+      "fixtureUrl": "http://127.0.0.1:13695/?fixture=1",
+      "indexSha256": "87d9d6557a0496f02513ffc91c655cfeb5c18f6da235a182063cedd0c0810e1b",
+      "pid": 27965,
+      "stopped": true,
+      "portFreeAfter": true
+    },
+    "after": {
+      "base": "http://127.0.0.1:13696",
+      "fixtureUrl": "http://127.0.0.1:13696/?fixture=1",
+      "indexSha256": "f4d7f1eb3c87650a6aeb5cf7d611004e62207898c3d52c30013f6c2f7ef34766",
+      "pid": 27965,
+      "stopped": true,
+      "portFreeAfter": true
+    }
+  },
+  "runs": [
+    {
+      "package": "before",
+      "viewport": "1280x900",
+      "theme": "dark",
+      "state": "answered",
+      "screenshot": "shots/before-1280x900-dark-answered.png",
+      "metrics": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "status": {
+          "x": 530.5,
+          "y": 734.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 1148.0625,
+          "bottom": 749.5
+        },
+        "chip": {
+          "x": 500.5,
+          "y": 726,
+          "width": 656,
+          "height": 32,
+          "right": 1156.5,
+          "bottom": 758
+        },
+        "viewport": {
+          "x": 468.5,
+          "y": 104,
+          "width": 720,
+          "height": 686,
+          "right": 1188.5,
+          "bottom": 790
+        },
+        "chipBackground": "rgb(40, 48, 42)",
+        "chipRadius": "15.28px",
+        "statusLineHeight": "15px",
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "pageWidth": 1280,
+        "bodyScrollWidth": 1280
+      }
+    },
+    {
+      "package": "before",
+      "viewport": "1280x900",
+      "theme": "dark",
+      "state": "reopened",
+      "screenshot": "shots/before-1280x900-dark-reopened.png",
+      "metrics": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "status": {
+          "x": 530.5,
+          "y": 587.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 1148.0625,
+          "bottom": 602.5
+        },
+        "chip": {
+          "x": 500.5,
+          "y": 579,
+          "width": 656,
+          "height": 32,
+          "right": 1156.5,
+          "bottom": 611
+        },
+        "viewport": {
+          "x": 468.5,
+          "y": 104,
+          "width": 720,
+          "height": 686,
+          "right": 1188.5,
+          "bottom": 790
+        },
+        "chipBackground": "rgb(40, 48, 42)",
+        "chipRadius": "15.28px",
+        "statusLineHeight": "15px",
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "pageWidth": 1280,
+        "bodyScrollWidth": 1280
+      }
+    },
+    {
+      "package": "before",
+      "viewport": "1280x900",
+      "theme": "light",
+      "state": "answered",
+      "screenshot": "shots/before-1280x900-light-answered.png",
+      "metrics": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "status": {
+          "x": 530.5,
+          "y": 734.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 1148.0625,
+          "bottom": 749.5
+        },
+        "chip": {
+          "x": 500.5,
+          "y": 726,
+          "width": 656,
+          "height": 32,
+          "right": 1156.5,
+          "bottom": 758
+        },
+        "viewport": {
+          "x": 468.5,
+          "y": 104,
+          "width": 720,
+          "height": 686,
+          "right": 1188.5,
+          "bottom": 790
+        },
+        "chipBackground": "rgb(233, 237, 231)",
+        "chipRadius": "15.28px",
+        "statusLineHeight": "15px",
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "pageWidth": 1280,
+        "bodyScrollWidth": 1280
+      }
+    },
+    {
+      "package": "before",
+      "viewport": "1280x900",
+      "theme": "light",
+      "state": "reopened",
+      "screenshot": "shots/before-1280x900-light-reopened.png",
+      "metrics": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "status": {
+          "x": 530.5,
+          "y": 587.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 1148.0625,
+          "bottom": 602.5
+        },
+        "chip": {
+          "x": 500.5,
+          "y": 579,
+          "width": 656,
+          "height": 32,
+          "right": 1156.5,
+          "bottom": 611
+        },
+        "viewport": {
+          "x": 468.5,
+          "y": 104,
+          "width": 720,
+          "height": 686,
+          "right": 1188.5,
+          "bottom": 790
+        },
+        "chipBackground": "rgb(233, 237, 231)",
+        "chipRadius": "15.28px",
+        "statusLineHeight": "15px",
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "pageWidth": 1280,
+        "bodyScrollWidth": 1280
+      }
+    },
+    {
+      "package": "before",
+      "viewport": "390x844",
+      "theme": "dark",
+      "state": "answered",
+      "screenshot": "shots/before-390x844-dark-answered.png",
+      "metrics": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "status": {
+          "x": 62,
+          "y": 593.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 679.5625,
+          "bottom": 608.5
+        },
+        "chip": {
+          "x": 32,
+          "y": 585,
+          "width": 656,
+          "height": 32,
+          "right": 688,
+          "bottom": 617
+        },
+        "viewport": {
+          "x": 0,
+          "y": 104,
+          "width": 390,
+          "height": 545,
+          "right": 390,
+          "bottom": 649
+        },
+        "chipBackground": "rgb(40, 48, 42)",
+        "chipRadius": "15.28px",
+        "statusLineHeight": "15px",
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "pageWidth": 390,
+        "bodyScrollWidth": 390
+      }
+    },
+    {
+      "package": "before",
+      "viewport": "390x844",
+      "theme": "dark",
+      "state": "reopened",
+      "screenshot": "shots/before-390x844-dark-reopened.png",
+      "metrics": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "status": {
+          "x": 62,
+          "y": 446.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 679.5625,
+          "bottom": 461.5
+        },
+        "chip": {
+          "x": 32,
+          "y": 438,
+          "width": 656,
+          "height": 32,
+          "right": 688,
+          "bottom": 470
+        },
+        "viewport": {
+          "x": 0,
+          "y": 104,
+          "width": 390,
+          "height": 545,
+          "right": 390,
+          "bottom": 649
+        },
+        "chipBackground": "rgb(40, 48, 42)",
+        "chipRadius": "15.28px",
+        "statusLineHeight": "15px",
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "pageWidth": 390,
+        "bodyScrollWidth": 390
+      }
+    },
+    {
+      "package": "before",
+      "viewport": "390x844",
+      "theme": "light",
+      "state": "answered",
+      "screenshot": "shots/before-390x844-light-answered.png",
+      "metrics": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "status": {
+          "x": 62,
+          "y": 593.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 679.5625,
+          "bottom": 608.5
+        },
+        "chip": {
+          "x": 32,
+          "y": 585,
+          "width": 656,
+          "height": 32,
+          "right": 688,
+          "bottom": 617
+        },
+        "viewport": {
+          "x": 0,
+          "y": 104,
+          "width": 390,
+          "height": 545,
+          "right": 390,
+          "bottom": 649
+        },
+        "chipBackground": "rgb(233, 237, 231)",
+        "chipRadius": "15.28px",
+        "statusLineHeight": "15px",
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "pageWidth": 390,
+        "bodyScrollWidth": 390
+      }
+    },
+    {
+      "package": "before",
+      "viewport": "390x844",
+      "theme": "light",
+      "state": "reopened",
+      "screenshot": "shots/before-390x844-light-reopened.png",
+      "metrics": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "status": {
+          "x": 62,
+          "y": 446.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 679.5625,
+          "bottom": 461.5
+        },
+        "chip": {
+          "x": 32,
+          "y": 438,
+          "width": 656,
+          "height": 32,
+          "right": 688,
+          "bottom": 470
+        },
+        "viewport": {
+          "x": 0,
+          "y": 104,
+          "width": 390,
+          "height": 545,
+          "right": 390,
+          "bottom": 649
+        },
+        "chipBackground": "rgb(233, 237, 231)",
+        "chipRadius": "15.28px",
+        "statusLineHeight": "15px",
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "pageWidth": 390,
+        "bodyScrollWidth": 390
+      }
+    },
+    {
+      "package": "after",
+      "viewport": "1280x900",
+      "theme": "dark",
+      "state": "answered",
+      "screenshot": "shots/after-1280x900-dark-answered.png",
+      "metrics": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "status": {
+          "x": 530.5,
+          "y": 734.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 1148.0625,
+          "bottom": 749.5
+        },
+        "chip": {
+          "x": 500.5,
+          "y": 726,
+          "width": 656,
+          "height": 32,
+          "right": 1156.5,
+          "bottom": 758
+        },
+        "viewport": {
+          "x": 468.5,
+          "y": 104,
+          "width": 720,
+          "height": 686,
+          "right": 1188.5,
+          "bottom": 790
+        },
+        "chipBackground": "rgb(40, 48, 42)",
+        "chipRadius": "15.28px",
+        "statusLineHeight": "15px",
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "pageWidth": 1280,
+        "bodyScrollWidth": 1280
+      }
+    },
+    {
+      "package": "after",
+      "viewport": "1280x900",
+      "theme": "dark",
+      "state": "reopened",
+      "screenshot": "shots/after-1280x900-dark-reopened.png",
+      "metrics": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "status": {
+          "x": 530.5,
+          "y": 587.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 1148.0625,
+          "bottom": 602.5
+        },
+        "chip": {
+          "x": 500.5,
+          "y": 579,
+          "width": 656,
+          "height": 32,
+          "right": 1156.5,
+          "bottom": 611
+        },
+        "viewport": {
+          "x": 468.5,
+          "y": 104,
+          "width": 720,
+          "height": 686,
+          "right": 1188.5,
+          "bottom": 790
+        },
+        "chipBackground": "rgb(40, 48, 42)",
+        "chipRadius": "15.28px",
+        "statusLineHeight": "15px",
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "pageWidth": 1280,
+        "bodyScrollWidth": 1280
+      }
+    },
+    {
+      "package": "after",
+      "viewport": "1280x900",
+      "theme": "light",
+      "state": "answered",
+      "screenshot": "shots/after-1280x900-light-answered.png",
+      "metrics": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "status": {
+          "x": 530.5,
+          "y": 734.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 1148.0625,
+          "bottom": 749.5
+        },
+        "chip": {
+          "x": 500.5,
+          "y": 726,
+          "width": 656,
+          "height": 32,
+          "right": 1156.5,
+          "bottom": 758
+        },
+        "viewport": {
+          "x": 468.5,
+          "y": 104,
+          "width": 720,
+          "height": 686,
+          "right": 1188.5,
+          "bottom": 790
+        },
+        "chipBackground": "rgb(233, 237, 231)",
+        "chipRadius": "15.28px",
+        "statusLineHeight": "15px",
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "pageWidth": 1280,
+        "bodyScrollWidth": 1280
+      }
+    },
+    {
+      "package": "after",
+      "viewport": "1280x900",
+      "theme": "light",
+      "state": "reopened",
+      "screenshot": "shots/after-1280x900-light-reopened.png",
+      "metrics": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "status": {
+          "x": 530.5,
+          "y": 587.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 1148.0625,
+          "bottom": 602.5
+        },
+        "chip": {
+          "x": 500.5,
+          "y": 579,
+          "width": 656,
+          "height": 32,
+          "right": 1156.5,
+          "bottom": 611
+        },
+        "viewport": {
+          "x": 468.5,
+          "y": 104,
+          "width": 720,
+          "height": 686,
+          "right": 1188.5,
+          "bottom": 790
+        },
+        "chipBackground": "rgb(233, 237, 231)",
+        "chipRadius": "15.28px",
+        "statusLineHeight": "15px",
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "pageWidth": 1280,
+        "bodyScrollWidth": 1280
+      }
+    },
+    {
+      "package": "after",
+      "viewport": "390x844",
+      "theme": "dark",
+      "state": "answered",
+      "screenshot": "shots/after-390x844-dark-answered.png",
+      "metrics": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "status": {
+          "x": 62,
+          "y": 572,
+          "width": 288,
+          "height": 45,
+          "right": 350,
+          "bottom": 617
+        },
+        "chip": {
+          "x": 32,
+          "y": 572,
+          "width": 326,
+          "height": 45,
+          "right": 358,
+          "bottom": 617
+        },
+        "viewport": {
+          "x": 0,
+          "y": 104,
+          "width": 390,
+          "height": 545,
+          "right": 390,
+          "bottom": 649
+        },
+        "chipBackground": "rgb(40, 48, 42)",
+        "chipRadius": "15.28px",
+        "statusLineHeight": "normal",
+        "statusScrollWidth": 288,
+        "statusClientWidth": 288,
+        "pageWidth": 390,
+        "bodyScrollWidth": 390
+      }
+    },
+    {
+      "package": "after",
+      "viewport": "390x844",
+      "theme": "dark",
+      "state": "reopened",
+      "screenshot": "shots/after-390x844-dark-reopened.png",
+      "metrics": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "status": {
+          "x": 62,
+          "y": 425,
+          "width": 288,
+          "height": 45,
+          "right": 350,
+          "bottom": 470
+        },
+        "chip": {
+          "x": 32,
+          "y": 425,
+          "width": 326,
+          "height": 45,
+          "right": 358,
+          "bottom": 470
+        },
+        "viewport": {
+          "x": 0,
+          "y": 104,
+          "width": 390,
+          "height": 545,
+          "right": 390,
+          "bottom": 649
+        },
+        "chipBackground": "rgb(40, 48, 42)",
+        "chipRadius": "15.28px",
+        "statusLineHeight": "normal",
+        "statusScrollWidth": 288,
+        "statusClientWidth": 288,
+        "pageWidth": 390,
+        "bodyScrollWidth": 390
+      }
+    },
+    {
+      "package": "after",
+      "viewport": "390x844",
+      "theme": "light",
+      "state": "answered",
+      "screenshot": "shots/after-390x844-light-answered.png",
+      "metrics": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "status": {
+          "x": 62,
+          "y": 572,
+          "width": 288,
+          "height": 45,
+          "right": 350,
+          "bottom": 617
+        },
+        "chip": {
+          "x": 32,
+          "y": 572,
+          "width": 326,
+          "height": 45,
+          "right": 358,
+          "bottom": 617
+        },
+        "viewport": {
+          "x": 0,
+          "y": 104,
+          "width": 390,
+          "height": 545,
+          "right": 390,
+          "bottom": 649
+        },
+        "chipBackground": "rgb(233, 237, 231)",
+        "chipRadius": "15.28px",
+        "statusLineHeight": "normal",
+        "statusScrollWidth": 288,
+        "statusClientWidth": 288,
+        "pageWidth": 390,
+        "bodyScrollWidth": 390
+      }
+    },
+    {
+      "package": "after",
+      "viewport": "390x844",
+      "theme": "light",
+      "state": "reopened",
+      "screenshot": "shots/after-390x844-light-reopened.png",
+      "metrics": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "status": {
+          "x": 62,
+          "y": 425,
+          "width": 288,
+          "height": 45,
+          "right": 350,
+          "bottom": 470
+        },
+        "chip": {
+          "x": 32,
+          "y": 425,
+          "width": 326,
+          "height": 45,
+          "right": 358,
+          "bottom": 470
+        },
+        "viewport": {
+          "x": 0,
+          "y": 104,
+          "width": 390,
+          "height": 545,
+          "right": 390,
+          "bottom": 649
+        },
+        "chipBackground": "rgb(233, 237, 231)",
+        "chipRadius": "15.28px",
+        "statusLineHeight": "normal",
+        "statusScrollWidth": 288,
+        "statusClientWidth": 288,
+        "pageWidth": 390,
+        "bodyScrollWidth": 390
+      }
+    }
+  ],
+  "checks": [
+    {
+      "name": "theme dark applied by the app (panel bg rgb(25, 29, 27))",
+      "ok": true,
+      "detail": {
+        "panelBackground": "rgb(25, 29, 27)",
+        "storedPreference": "dark",
+        "rootColorScheme": "normal",
+        "panelLuminance": 0.11
+      }
+    },
+    {
+      "name": "prompt input holds the long answer",
+      "ok": true,
+      "detail": {
+        "typedValue": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。",
+        "expected": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。"
+      }
+    },
+    {
+      "name": "prompt submit enabled after filling",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "before: 1280 answered chip is a compact single line",
+      "ok": true,
+      "detail": {
+        "status": {
+          "x": 530.5,
+          "y": 734.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 1148.0625,
+          "bottom": 749.5
+        },
+        "chip": {
+          "x": 500.5,
+          "y": 726,
+          "width": 656,
+          "height": 32,
+          "right": 1156.5,
+          "bottom": 758
+        },
+        "viewport": {
+          "x": 468.5,
+          "y": 104,
+          "width": 720,
+          "height": 686,
+          "right": 1188.5,
+          "bottom": 790
+        },
+        "statusInside": true,
+        "chipInside": true,
+        "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "statusHeight": 15,
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "chipBackground": "rgb(40, 48, 42)",
+        "chipRadius": "15.28px"
+      }
+    },
+    {
+      "name": "answered text survives reopening the session",
+      "ok": true,
+      "detail": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择"
+      }
+    },
+    {
+      "name": "answered state renders no free-text input",
+      "ok": true,
+      "detail": {
+        "inputCount": 0
+      }
+    },
+    {
+      "name": "no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "no console errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "no failed requests",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "theme light applied by the app (panel bg rgb(247, 248, 245))",
+      "ok": true,
+      "detail": {
+        "panelBackground": "rgb(247, 248, 245)",
+        "storedPreference": "light",
+        "rootColorScheme": "normal",
+        "panelLuminance": 0.971
+      }
+    },
+    {
+      "name": "prompt input holds the long answer",
+      "ok": true,
+      "detail": {
+        "typedValue": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。",
+        "expected": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。"
+      }
+    },
+    {
+      "name": "prompt submit enabled after filling",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "before: 1280 answered chip is a compact single line",
+      "ok": true,
+      "detail": {
+        "status": {
+          "x": 530.5,
+          "y": 734.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 1148.0625,
+          "bottom": 749.5
+        },
+        "chip": {
+          "x": 500.5,
+          "y": 726,
+          "width": 656,
+          "height": 32,
+          "right": 1156.5,
+          "bottom": 758
+        },
+        "viewport": {
+          "x": 468.5,
+          "y": 104,
+          "width": 720,
+          "height": 686,
+          "right": 1188.5,
+          "bottom": 790
+        },
+        "statusInside": true,
+        "chipInside": true,
+        "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "statusHeight": 15,
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "chipBackground": "rgb(233, 237, 231)",
+        "chipRadius": "15.28px"
+      }
+    },
+    {
+      "name": "answered text survives reopening the session",
+      "ok": true,
+      "detail": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择"
+      }
+    },
+    {
+      "name": "answered state renders no free-text input",
+      "ok": true,
+      "detail": {
+        "inputCount": 0
+      }
+    },
+    {
+      "name": "no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "no console errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "no failed requests",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "theme dark applied by the app (panel bg rgb(25, 29, 27))",
+      "ok": true,
+      "detail": {
+        "panelBackground": "rgb(25, 29, 27)",
+        "storedPreference": "dark",
+        "rootColorScheme": "normal",
+        "panelLuminance": 0.11
+      }
+    },
+    {
+      "name": "prompt input holds the long answer",
+      "ok": true,
+      "detail": {
+        "typedValue": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。",
+        "expected": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。"
+      }
+    },
+    {
+      "name": "prompt submit enabled after filling",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "before: 390 answered chip clips the status/corner (defect reproduced)",
+      "ok": true,
+      "detail": {
+        "status": {
+          "x": 62,
+          "y": 593.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 679.5625,
+          "bottom": 608.5
+        },
+        "chip": {
+          "x": 32,
+          "y": 585,
+          "width": 656,
+          "height": 32,
+          "right": 688,
+          "bottom": 617
+        },
+        "viewport": {
+          "x": 0,
+          "y": 104,
+          "width": 390,
+          "height": 545,
+          "right": 390,
+          "bottom": 649
+        },
+        "statusInside": false,
+        "chipInside": false,
+        "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "statusHeight": 15,
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "chipBackground": "rgb(40, 48, 42)",
+        "chipRadius": "15.28px"
+      }
+    },
+    {
+      "name": "answered text survives reopening the session",
+      "ok": true,
+      "detail": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择"
+      }
+    },
+    {
+      "name": "answered state renders no free-text input",
+      "ok": true,
+      "detail": {
+        "inputCount": 0
+      }
+    },
+    {
+      "name": "no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "no console errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "no failed requests",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "theme light applied by the app (panel bg rgb(247, 248, 245))",
+      "ok": true,
+      "detail": {
+        "panelBackground": "rgb(247, 248, 245)",
+        "storedPreference": "light",
+        "rootColorScheme": "normal",
+        "panelLuminance": 0.971
+      }
+    },
+    {
+      "name": "prompt input holds the long answer",
+      "ok": true,
+      "detail": {
+        "typedValue": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。",
+        "expected": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。"
+      }
+    },
+    {
+      "name": "prompt submit enabled after filling",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "before: 390 answered chip clips the status/corner (defect reproduced)",
+      "ok": true,
+      "detail": {
+        "status": {
+          "x": 62,
+          "y": 593.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 679.5625,
+          "bottom": 608.5
+        },
+        "chip": {
+          "x": 32,
+          "y": 585,
+          "width": 656,
+          "height": 32,
+          "right": 688,
+          "bottom": 617
+        },
+        "viewport": {
+          "x": 0,
+          "y": 104,
+          "width": 390,
+          "height": 545,
+          "right": 390,
+          "bottom": 649
+        },
+        "statusInside": false,
+        "chipInside": false,
+        "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "statusHeight": 15,
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "chipBackground": "rgb(233, 237, 231)",
+        "chipRadius": "15.28px"
+      }
+    },
+    {
+      "name": "answered text survives reopening the session",
+      "ok": true,
+      "detail": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择"
+      }
+    },
+    {
+      "name": "answered state renders no free-text input",
+      "ok": true,
+      "detail": {
+        "inputCount": 0
+      }
+    },
+    {
+      "name": "no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "no console errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "no failed requests",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "theme dark applied by the app (panel bg rgb(25, 29, 27))",
+      "ok": true,
+      "detail": {
+        "panelBackground": "rgb(25, 29, 27)",
+        "storedPreference": "dark",
+        "rootColorScheme": "normal",
+        "panelLuminance": 0.11
+      }
+    },
+    {
+      "name": "prompt input holds the long answer",
+      "ok": true,
+      "detail": {
+        "typedValue": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。",
+        "expected": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。"
+      }
+    },
+    {
+      "name": "prompt submit enabled after filling",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "answered status text is the full answer + 已记录你的选择",
+      "ok": true,
+      "detail": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择"
+      }
+    },
+    {
+      "name": "answered status leaf is inside the conversation viewport",
+      "ok": true,
+      "detail": {
+        "status": {
+          "x": 530.5,
+          "y": 734.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 1148.0625,
+          "bottom": 749.5
+        },
+        "chip": {
+          "x": 500.5,
+          "y": 726,
+          "width": 656,
+          "height": 32,
+          "right": 1156.5,
+          "bottom": 758
+        },
+        "viewport": {
+          "x": 468.5,
+          "y": 104,
+          "width": 720,
+          "height": 686,
+          "right": 1188.5,
+          "bottom": 790
+        },
+        "statusInside": true,
+        "chipInside": true,
+        "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "statusHeight": 15,
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "chipBackground": "rgb(40, 48, 42)",
+        "chipRadius": "15.28px"
+      }
+    },
+    {
+      "name": "answered chip (with its right corner) is inside the conversation viewport",
+      "ok": true,
+      "detail": {
+        "status": {
+          "x": 530.5,
+          "y": 734.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 1148.0625,
+          "bottom": 749.5
+        },
+        "chip": {
+          "x": 500.5,
+          "y": 726,
+          "width": 656,
+          "height": 32,
+          "right": 1156.5,
+          "bottom": 758
+        },
+        "viewport": {
+          "x": 468.5,
+          "y": 104,
+          "width": 720,
+          "height": 686,
+          "right": 1188.5,
+          "bottom": 790
+        },
+        "statusInside": true,
+        "chipInside": true,
+        "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "statusHeight": 15,
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "chipBackground": "rgb(40, 48, 42)",
+        "chipRadius": "15.28px"
+      }
+    },
+    {
+      "name": "answered status stays one line at 1280",
+      "ok": true,
+      "detail": {
+        "statusHeight": 15,
+        "statusLineHeight": "15px"
+      }
+    },
+    {
+      "name": "answered chip stays compact (shrink-to-fit) at 1280",
+      "ok": true,
+      "detail": {
+        "chip": {
+          "x": 500.5,
+          "y": 726,
+          "width": 656,
+          "height": 32,
+          "right": 1156.5,
+          "bottom": 758
+        },
+        "viewport": {
+          "x": 468.5,
+          "y": 104,
+          "width": 720,
+          "height": 686,
+          "right": 1188.5,
+          "bottom": 790
+        }
+      }
+    },
+    {
+      "name": "no page horizontal overflow",
+      "ok": true,
+      "detail": {
+        "bodyScrollWidth": 1280,
+        "pageWidth": 1280
+      }
+    },
+    {
+      "name": "answered text survives reopening the session",
+      "ok": true,
+      "detail": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择"
+      }
+    },
+    {
+      "name": "reopened status leaf is inside the conversation viewport",
+      "ok": true,
+      "detail": {
+        "status": {
+          "x": 530.5,
+          "y": 587.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 1148.0625,
+          "bottom": 602.5
+        },
+        "chip": {
+          "x": 500.5,
+          "y": 579,
+          "width": 656,
+          "height": 32,
+          "right": 1156.5,
+          "bottom": 611
+        },
+        "viewport": {
+          "x": 468.5,
+          "y": 104,
+          "width": 720,
+          "height": 686,
+          "right": 1188.5,
+          "bottom": 790
+        },
+        "statusInside": true,
+        "chipInside": true,
+        "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "statusHeight": 15,
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "chipBackground": "rgb(40, 48, 42)",
+        "chipRadius": "15.28px"
+      }
+    },
+    {
+      "name": "reopened chip is inside the conversation viewport",
+      "ok": true,
+      "detail": {
+        "status": {
+          "x": 530.5,
+          "y": 587.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 1148.0625,
+          "bottom": 602.5
+        },
+        "chip": {
+          "x": 500.5,
+          "y": 579,
+          "width": 656,
+          "height": 32,
+          "right": 1156.5,
+          "bottom": 611
+        },
+        "viewport": {
+          "x": 468.5,
+          "y": 104,
+          "width": 720,
+          "height": 686,
+          "right": 1188.5,
+          "bottom": 790
+        },
+        "statusInside": true,
+        "chipInside": true,
+        "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "statusHeight": 15,
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "chipBackground": "rgb(40, 48, 42)",
+        "chipRadius": "15.28px"
+      }
+    },
+    {
+      "name": "answered state renders no free-text input",
+      "ok": true,
+      "detail": {
+        "inputCount": 0
+      }
+    },
+    {
+      "name": "no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "no console errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "no failed requests",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "theme light applied by the app (panel bg rgb(247, 248, 245))",
+      "ok": true,
+      "detail": {
+        "panelBackground": "rgb(247, 248, 245)",
+        "storedPreference": "light",
+        "rootColorScheme": "normal",
+        "panelLuminance": 0.971
+      }
+    },
+    {
+      "name": "prompt input holds the long answer",
+      "ok": true,
+      "detail": {
+        "typedValue": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。",
+        "expected": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。"
+      }
+    },
+    {
+      "name": "prompt submit enabled after filling",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "answered status text is the full answer + 已记录你的选择",
+      "ok": true,
+      "detail": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择"
+      }
+    },
+    {
+      "name": "answered status leaf is inside the conversation viewport",
+      "ok": true,
+      "detail": {
+        "status": {
+          "x": 530.5,
+          "y": 734.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 1148.0625,
+          "bottom": 749.5
+        },
+        "chip": {
+          "x": 500.5,
+          "y": 726,
+          "width": 656,
+          "height": 32,
+          "right": 1156.5,
+          "bottom": 758
+        },
+        "viewport": {
+          "x": 468.5,
+          "y": 104,
+          "width": 720,
+          "height": 686,
+          "right": 1188.5,
+          "bottom": 790
+        },
+        "statusInside": true,
+        "chipInside": true,
+        "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "statusHeight": 15,
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "chipBackground": "rgb(233, 237, 231)",
+        "chipRadius": "15.28px"
+      }
+    },
+    {
+      "name": "answered chip (with its right corner) is inside the conversation viewport",
+      "ok": true,
+      "detail": {
+        "status": {
+          "x": 530.5,
+          "y": 734.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 1148.0625,
+          "bottom": 749.5
+        },
+        "chip": {
+          "x": 500.5,
+          "y": 726,
+          "width": 656,
+          "height": 32,
+          "right": 1156.5,
+          "bottom": 758
+        },
+        "viewport": {
+          "x": 468.5,
+          "y": 104,
+          "width": 720,
+          "height": 686,
+          "right": 1188.5,
+          "bottom": 790
+        },
+        "statusInside": true,
+        "chipInside": true,
+        "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "statusHeight": 15,
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "chipBackground": "rgb(233, 237, 231)",
+        "chipRadius": "15.28px"
+      }
+    },
+    {
+      "name": "answered status stays one line at 1280",
+      "ok": true,
+      "detail": {
+        "statusHeight": 15,
+        "statusLineHeight": "15px"
+      }
+    },
+    {
+      "name": "answered chip stays compact (shrink-to-fit) at 1280",
+      "ok": true,
+      "detail": {
+        "chip": {
+          "x": 500.5,
+          "y": 726,
+          "width": 656,
+          "height": 32,
+          "right": 1156.5,
+          "bottom": 758
+        },
+        "viewport": {
+          "x": 468.5,
+          "y": 104,
+          "width": 720,
+          "height": 686,
+          "right": 1188.5,
+          "bottom": 790
+        }
+      }
+    },
+    {
+      "name": "no page horizontal overflow",
+      "ok": true,
+      "detail": {
+        "bodyScrollWidth": 1280,
+        "pageWidth": 1280
+      }
+    },
+    {
+      "name": "answered text survives reopening the session",
+      "ok": true,
+      "detail": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择"
+      }
+    },
+    {
+      "name": "reopened status leaf is inside the conversation viewport",
+      "ok": true,
+      "detail": {
+        "status": {
+          "x": 530.5,
+          "y": 587.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 1148.0625,
+          "bottom": 602.5
+        },
+        "chip": {
+          "x": 500.5,
+          "y": 579,
+          "width": 656,
+          "height": 32,
+          "right": 1156.5,
+          "bottom": 611
+        },
+        "viewport": {
+          "x": 468.5,
+          "y": 104,
+          "width": 720,
+          "height": 686,
+          "right": 1188.5,
+          "bottom": 790
+        },
+        "statusInside": true,
+        "chipInside": true,
+        "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "statusHeight": 15,
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "chipBackground": "rgb(233, 237, 231)",
+        "chipRadius": "15.28px"
+      }
+    },
+    {
+      "name": "reopened chip is inside the conversation viewport",
+      "ok": true,
+      "detail": {
+        "status": {
+          "x": 530.5,
+          "y": 587.5,
+          "width": 617.5625,
+          "height": 15,
+          "right": 1148.0625,
+          "bottom": 602.5
+        },
+        "chip": {
+          "x": 500.5,
+          "y": 579,
+          "width": 656,
+          "height": 32,
+          "right": 1156.5,
+          "bottom": 611
+        },
+        "viewport": {
+          "x": 468.5,
+          "y": 104,
+          "width": 720,
+          "height": 686,
+          "right": 1188.5,
+          "bottom": 790
+        },
+        "statusInside": true,
+        "chipInside": true,
+        "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "statusHeight": 15,
+        "statusScrollWidth": 618,
+        "statusClientWidth": 618,
+        "chipBackground": "rgb(233, 237, 231)",
+        "chipRadius": "15.28px"
+      }
+    },
+    {
+      "name": "answered state renders no free-text input",
+      "ok": true,
+      "detail": {
+        "inputCount": 0
+      }
+    },
+    {
+      "name": "no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "no console errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "no failed requests",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "theme dark applied by the app (panel bg rgb(25, 29, 27))",
+      "ok": true,
+      "detail": {
+        "panelBackground": "rgb(25, 29, 27)",
+        "storedPreference": "dark",
+        "rootColorScheme": "normal",
+        "panelLuminance": 0.11
+      }
+    },
+    {
+      "name": "prompt input holds the long answer",
+      "ok": true,
+      "detail": {
+        "typedValue": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。",
+        "expected": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。"
+      }
+    },
+    {
+      "name": "prompt submit enabled after filling",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "answered status text is the full answer + 已记录你的选择",
+      "ok": true,
+      "detail": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择"
+      }
+    },
+    {
+      "name": "answered status leaf is inside the conversation viewport",
+      "ok": true,
+      "detail": {
+        "status": {
+          "x": 62,
+          "y": 572,
+          "width": 288,
+          "height": 45,
+          "right": 350,
+          "bottom": 617
+        },
+        "chip": {
+          "x": 32,
+          "y": 572,
+          "width": 326,
+          "height": 45,
+          "right": 358,
+          "bottom": 617
+        },
+        "viewport": {
+          "x": 0,
+          "y": 104,
+          "width": 390,
+          "height": 545,
+          "right": 390,
+          "bottom": 649
+        },
+        "statusInside": true,
+        "chipInside": true,
+        "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "statusHeight": 45,
+        "statusScrollWidth": 288,
+        "statusClientWidth": 288,
+        "chipBackground": "rgb(40, 48, 42)",
+        "chipRadius": "15.28px"
+      }
+    },
+    {
+      "name": "answered chip (with its right corner) is inside the conversation viewport",
+      "ok": true,
+      "detail": {
+        "status": {
+          "x": 62,
+          "y": 572,
+          "width": 288,
+          "height": 45,
+          "right": 350,
+          "bottom": 617
+        },
+        "chip": {
+          "x": 32,
+          "y": 572,
+          "width": 326,
+          "height": 45,
+          "right": 358,
+          "bottom": 617
+        },
+        "viewport": {
+          "x": 0,
+          "y": 104,
+          "width": 390,
+          "height": 545,
+          "right": 390,
+          "bottom": 649
+        },
+        "statusInside": true,
+        "chipInside": true,
+        "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "statusHeight": 45,
+        "statusScrollWidth": 288,
+        "statusClientWidth": 288,
+        "chipBackground": "rgb(40, 48, 42)",
+        "chipRadius": "15.28px"
+      }
+    },
+    {
+      "name": "answered status wrapped to more than one line at 390",
+      "ok": true,
+      "detail": {
+        "statusHeight": 45,
+        "statusLineHeight": "normal"
+      }
+    },
+    {
+      "name": "answered status does not overflow its own line box",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 288,
+        "clientWidth": 288
+      }
+    },
+    {
+      "name": "no page horizontal overflow",
+      "ok": true,
+      "detail": {
+        "bodyScrollWidth": 390,
+        "pageWidth": 390
+      }
+    },
+    {
+      "name": "answered text survives reopening the session",
+      "ok": true,
+      "detail": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择"
+      }
+    },
+    {
+      "name": "reopened status leaf is inside the conversation viewport",
+      "ok": true,
+      "detail": {
+        "status": {
+          "x": 62,
+          "y": 425,
+          "width": 288,
+          "height": 45,
+          "right": 350,
+          "bottom": 470
+        },
+        "chip": {
+          "x": 32,
+          "y": 425,
+          "width": 326,
+          "height": 45,
+          "right": 358,
+          "bottom": 470
+        },
+        "viewport": {
+          "x": 0,
+          "y": 104,
+          "width": 390,
+          "height": 545,
+          "right": 390,
+          "bottom": 649
+        },
+        "statusInside": true,
+        "chipInside": true,
+        "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "statusHeight": 45,
+        "statusScrollWidth": 288,
+        "statusClientWidth": 288,
+        "chipBackground": "rgb(40, 48, 42)",
+        "chipRadius": "15.28px"
+      }
+    },
+    {
+      "name": "reopened chip is inside the conversation viewport",
+      "ok": true,
+      "detail": {
+        "status": {
+          "x": 62,
+          "y": 425,
+          "width": 288,
+          "height": 45,
+          "right": 350,
+          "bottom": 470
+        },
+        "chip": {
+          "x": 32,
+          "y": 425,
+          "width": 326,
+          "height": 45,
+          "right": 358,
+          "bottom": 470
+        },
+        "viewport": {
+          "x": 0,
+          "y": 104,
+          "width": 390,
+          "height": 545,
+          "right": 390,
+          "bottom": 649
+        },
+        "statusInside": true,
+        "chipInside": true,
+        "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "statusHeight": 45,
+        "statusScrollWidth": 288,
+        "statusClientWidth": 288,
+        "chipBackground": "rgb(40, 48, 42)",
+        "chipRadius": "15.28px"
+      }
+    },
+    {
+      "name": "answered state renders no free-text input",
+      "ok": true,
+      "detail": {
+        "inputCount": 0
+      }
+    },
+    {
+      "name": "no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "no console errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "no failed requests",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "theme light applied by the app (panel bg rgb(247, 248, 245))",
+      "ok": true,
+      "detail": {
+        "panelBackground": "rgb(247, 248, 245)",
+        "storedPreference": "light",
+        "rootColorScheme": "normal",
+        "panelLuminance": 0.971
+      }
+    },
+    {
+      "name": "prompt input holds the long answer",
+      "ok": true,
+      "detail": {
+        "typedValue": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。",
+        "expected": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。"
+      }
+    },
+    {
+      "name": "prompt submit enabled after filling",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "answered status text is the full answer + 已记录你的选择",
+      "ok": true,
+      "detail": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择"
+      }
+    },
+    {
+      "name": "answered status leaf is inside the conversation viewport",
+      "ok": true,
+      "detail": {
+        "status": {
+          "x": 62,
+          "y": 572,
+          "width": 288,
+          "height": 45,
+          "right": 350,
+          "bottom": 617
+        },
+        "chip": {
+          "x": 32,
+          "y": 572,
+          "width": 326,
+          "height": 45,
+          "right": 358,
+          "bottom": 617
+        },
+        "viewport": {
+          "x": 0,
+          "y": 104,
+          "width": 390,
+          "height": 545,
+          "right": 390,
+          "bottom": 649
+        },
+        "statusInside": true,
+        "chipInside": true,
+        "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "statusHeight": 45,
+        "statusScrollWidth": 288,
+        "statusClientWidth": 288,
+        "chipBackground": "rgb(233, 237, 231)",
+        "chipRadius": "15.28px"
+      }
+    },
+    {
+      "name": "answered chip (with its right corner) is inside the conversation viewport",
+      "ok": true,
+      "detail": {
+        "status": {
+          "x": 62,
+          "y": 572,
+          "width": 288,
+          "height": 45,
+          "right": 350,
+          "bottom": 617
+        },
+        "chip": {
+          "x": 32,
+          "y": 572,
+          "width": 326,
+          "height": 45,
+          "right": 358,
+          "bottom": 617
+        },
+        "viewport": {
+          "x": 0,
+          "y": 104,
+          "width": 390,
+          "height": 545,
+          "right": 390,
+          "bottom": 649
+        },
+        "statusInside": true,
+        "chipInside": true,
+        "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "statusHeight": 45,
+        "statusScrollWidth": 288,
+        "statusClientWidth": 288,
+        "chipBackground": "rgb(233, 237, 231)",
+        "chipRadius": "15.28px"
+      }
+    },
+    {
+      "name": "answered status wrapped to more than one line at 390",
+      "ok": true,
+      "detail": {
+        "statusHeight": 45,
+        "statusLineHeight": "normal"
+      }
+    },
+    {
+      "name": "answered status does not overflow its own line box",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 288,
+        "clientWidth": 288
+      }
+    },
+    {
+      "name": "no page horizontal overflow",
+      "ok": true,
+      "detail": {
+        "bodyScrollWidth": 390,
+        "pageWidth": 390
+      }
+    },
+    {
+      "name": "answered text survives reopening the session",
+      "ok": true,
+      "detail": {
+        "text": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择"
+      }
+    },
+    {
+      "name": "reopened status leaf is inside the conversation viewport",
+      "ok": true,
+      "detail": {
+        "status": {
+          "x": 62,
+          "y": 425,
+          "width": 288,
+          "height": 45,
+          "right": 350,
+          "bottom": 470
+        },
+        "chip": {
+          "x": 32,
+          "y": 425,
+          "width": 326,
+          "height": 45,
+          "right": 358,
+          "bottom": 470
+        },
+        "viewport": {
+          "x": 0,
+          "y": 104,
+          "width": 390,
+          "height": 545,
+          "right": 390,
+          "bottom": 649
+        },
+        "statusInside": true,
+        "chipInside": true,
+        "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "statusHeight": 45,
+        "statusScrollWidth": 288,
+        "statusClientWidth": 288,
+        "chipBackground": "rgb(233, 237, 231)",
+        "chipRadius": "15.28px"
+      }
+    },
+    {
+      "name": "reopened chip is inside the conversation viewport",
+      "ok": true,
+      "detail": {
+        "status": {
+          "x": 62,
+          "y": 425,
+          "width": 288,
+          "height": 45,
+          "right": 350,
+          "bottom": 470
+        },
+        "chip": {
+          "x": 32,
+          "y": 425,
+          "width": 326,
+          "height": 45,
+          "right": 358,
+          "bottom": 470
+        },
+        "viewport": {
+          "x": 0,
+          "y": 104,
+          "width": 390,
+          "height": 545,
+          "right": 390,
+          "bottom": 649
+        },
+        "statusInside": true,
+        "chipInside": true,
+        "statusText": "我批准在 22:00–23:00 窗口发布 0.1.0，请值班团队在发布完成后立即执行冒烟验证并回报结果。 · 已记录你的选择",
+        "statusHeight": 45,
+        "statusScrollWidth": 288,
+        "statusClientWidth": 288,
+        "chipBackground": "rgb(233, 237, 231)",
+        "chipRadius": "15.28px"
+      }
+    },
+    {
+      "name": "answered state renders no free-text input",
+      "ok": true,
+      "detail": {
+        "inputCount": 0
+      }
+    },
+    {
+      "name": "no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "no console errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "no failed requests",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "1280 chip and status geometry unchanged between before and after",
+      "ok": true,
+      "detail": {
+        "before": {
+          "chip": {
+            "x": 500.5,
+            "y": 726,
+            "width": 656,
+            "height": 32,
+            "right": 1156.5,
+            "bottom": 758
+          },
+          "status": {
+            "x": 530.5,
+            "y": 734.5,
+            "width": 617.5625,
+            "height": 15,
+            "right": 1148.0625,
+            "bottom": 749.5
+          }
+        },
+        "after": {
+          "chip": {
+            "x": 500.5,
+            "y": 726,
+            "width": 656,
+            "height": 32,
+            "right": 1156.5,
+            "bottom": 758
+          },
+          "status": {
+            "x": 530.5,
+            "y": 734.5,
+            "width": 617.5625,
+            "height": 15,
+            "right": 1148.0625,
+            "bottom": 749.5
+          }
+        }
+      }
+    },
+    {
+      "name": "1280 chip and status geometry unchanged between before and after",
+      "ok": true,
+      "detail": {
+        "before": {
+          "chip": {
+            "x": 500.5,
+            "y": 579,
+            "width": 656,
+            "height": 32,
+            "right": 1156.5,
+            "bottom": 611
+          },
+          "status": {
+            "x": 530.5,
+            "y": 587.5,
+            "width": 617.5625,
+            "height": 15,
+            "right": 1148.0625,
+            "bottom": 602.5
+          }
+        },
+        "after": {
+          "chip": {
+            "x": 500.5,
+            "y": 579,
+            "width": 656,
+            "height": 32,
+            "right": 1156.5,
+            "bottom": 611
+          },
+          "status": {
+            "x": 530.5,
+            "y": 587.5,
+            "width": 617.5625,
+            "height": 15,
+            "right": 1148.0625,
+            "bottom": 602.5
+          }
+        }
+      }
+    },
+    {
+      "name": "1280 chip and status geometry unchanged between before and after",
+      "ok": true,
+      "detail": {
+        "before": {
+          "chip": {
+            "x": 500.5,
+            "y": 726,
+            "width": 656,
+            "height": 32,
+            "right": 1156.5,
+            "bottom": 758
+          },
+          "status": {
+            "x": 530.5,
+            "y": 734.5,
+            "width": 617.5625,
+            "height": 15,
+            "right": 1148.0625,
+            "bottom": 749.5
+          }
+        },
+        "after": {
+          "chip": {
+            "x": 500.5,
+            "y": 726,
+            "width": 656,
+            "height": 32,
+            "right": 1156.5,
+            "bottom": 758
+          },
+          "status": {
+            "x": 530.5,
+            "y": 734.5,
+            "width": 617.5625,
+            "height": 15,
+            "right": 1148.0625,
+            "bottom": 749.5
+          }
+        }
+      }
+    },
+    {
+      "name": "1280 chip and status geometry unchanged between before and after",
+      "ok": true,
+      "detail": {
+        "before": {
+          "chip": {
+            "x": 500.5,
+            "y": 579,
+            "width": 656,
+            "height": 32,
+            "right": 1156.5,
+            "bottom": 611
+          },
+          "status": {
+            "x": 530.5,
+            "y": 587.5,
+            "width": 617.5625,
+            "height": 15,
+            "right": 1148.0625,
+            "bottom": 602.5
+          }
+        },
+        "after": {
+          "chip": {
+            "x": 500.5,
+            "y": 579,
+            "width": 656,
+            "height": 32,
+            "right": 1156.5,
+            "bottom": 611
+          },
+          "status": {
+            "x": 530.5,
+            "y": 587.5,
+            "width": 617.5625,
+            "height": 15,
+            "right": 1148.0625,
+            "bottom": 602.5
+          }
+        }
+      }
+    }
+  ],
+  "failures": [],
+  "uncovered": [],
+  "limitations": [
+    "The development fixture transport is in-memory; a full browser reload rebuilds its journal. Persistence is evidenced by reopening the session inside the SPA, which is the journal read path; durable server persistence remains covered by the Go/store tests.",
+    "Before is origin/main 609b83b3, after is this branch; the 1280 invariant is a before/after DOM geometry comparison, not a pixel diff of unrelated regions."
+  ]
+}
