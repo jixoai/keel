@@ -21,7 +21,18 @@ export function StoredIcon(props: {
   style?: StyleProp<ViewStyle>;
 }) {
   const size = () => props.size ?? 32;
-  const src = signal<string | null>(null);
+  /** A fixture/data URL is known synchronously. Starting with it renders the
+   * image on the first frame; starting null and mounting <Image> from an effect
+   * re-rendered a session row just after `waitFor` and swallowed a row click.
+   * A live blob URL still needs a `file:` ticket, so it stays async. */
+  const immediateSrc = (): string | null => {
+    if (platform.idiom === "terminal") return null;
+    const fileId = props.fileId ?? "";
+    if (!fileId) return null;
+    const url = iconBlobUrl(fileId);
+    return requiresFileTicket(url) ? null : url;
+  };
+  const src = signal<string | null>(immediateSrc());
   /** The terminal host draws no image bytes: its honest projection is the
    * letter/glyph fallback (the stored image is still the persisted fact). */
   const shown = () => (platform.idiom === "terminal" ? null : src());
