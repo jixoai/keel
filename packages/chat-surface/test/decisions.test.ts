@@ -133,4 +133,47 @@ describe("decision rows", () => {
     e.apply({ seq: 2, kind: "decision.answered", payload: { decisionId: "d9", answer: "yes" } });
     expect(e.view().decisions[0]).toMatchObject({ decisionId: "d9", status: "answered", answer: "yes" });
   });
+
+  test("paused freezes the row; resumed replaces its deadline; terminal clears it", () => {
+    const e = engine();
+    const deadline = Date.parse("2026-11-06T00:05:00Z");
+    const pausedAt = Date.parse("2026-11-06T00:04:30Z");
+    const resumed = Date.parse("2026-11-06T00:06:00Z");
+    e.apply({
+      seq: 1,
+      kind: "decision",
+      payload: { decisionId: "d1", prompt: "Deploy?", status: "open", deadline },
+    });
+    // The server keeps the durable deadline while paused; pausedAt is the
+    // visible freeze point (issue #299).
+    e.apply({
+      seq: 2,
+      kind: "decision.paused",
+      payload: {
+        decisionId: "d1",
+        prompt: "Deploy?",
+        status: "open",
+        deadline,
+        paused: true,
+        pausedAt,
+      },
+    });
+    expect(e.view().decisions[0]).toMatchObject({ status: "open", paused: true, pausedAt, deadline });
+
+    e.apply({
+      seq: 3,
+      kind: "decision.resumed",
+      payload: { decisionId: "d1", prompt: "Deploy?", status: "open", deadline: resumed, paused: false },
+    });
+    expect(e.view().decisions[0]).toMatchObject({ status: "open", paused: false, deadline: resumed });
+    expect(e.view().decisions[0]?.pausedAt).toBeUndefined();
+
+    e.apply({
+      seq: 4,
+      kind: "decision.answered",
+      payload: { decisionId: "d1", status: "answered", answer: "yes", paused: false },
+    });
+    expect(e.view().decisions[0]).toMatchObject({ status: "answered", paused: false });
+    expect(e.view().decisions[0]?.pausedAt).toBeUndefined();
+  });
 });

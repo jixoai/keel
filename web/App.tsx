@@ -125,6 +125,14 @@ setClientCapabilities({
   // the fetch stream, so the deployment half (`storage.events`) is what
   // decides; a deployment that reports it off keeps the page's poll.
   "storage.events": true,
+  // The decision push and the server-owned countdown (issue #299). This client
+  // can follow `GET /v1/sessions/{id}/decisions/stream` and write the deadline
+  // route on every host; the deployment half
+  // (`decisions.stream`/`decisions.deadline` in `/v1/capabilities`) decides.
+  // A deployment that reports them off keeps the journal poll and hides the
+  // countdown control.
+  "decisions.stream": true,
+  "decisions.deadline": true,
 });
 
 // The plugin UI runtime's base slots (keel.ui's declarations). Installed once,

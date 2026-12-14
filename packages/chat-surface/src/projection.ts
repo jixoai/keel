@@ -975,6 +975,8 @@ export class ConversationProjection {
         options: parsed.options,
         status: parsed.status,
         answer: parsed.answer,
+        ...(parsed.paused !== undefined ? { paused: parsed.paused } : {}),
+        ...(parsed.pausedAt !== undefined ? { pausedAt: parsed.pausedAt } : {}),
       };
       if (parsed.recommendation !== undefined) row.recommendation = parsed.recommendation;
       this.decisions.push(row);
@@ -988,15 +990,29 @@ export class ConversationProjection {
       if (existing.status === "open" || this.optimisticAnswerIds.has(parsed.decisionId)) {
         existing.status = "answered";
         if (parsed.answer !== undefined) existing.answer = parsed.answer;
+        existing.paused = false;
+        delete existing.pausedAt;
         this.optimisticAnswerIds.delete(parsed.decisionId);
       }
     } else if (parsed.status !== "open") {
       existing.status = parsed.status;
       if (parsed.answer !== undefined) existing.answer = parsed.answer;
+      existing.paused = false;
+      delete existing.pausedAt;
     } else if (existing.status === "open") {
       if (parsed.kind !== undefined) existing.kind = parsed.kind;
       if (parsed.allowFreeText !== undefined) existing.allowFreeText = parsed.allowFreeText;
       if (parsed.deadline !== undefined) existing.deadline = parsed.deadline;
+      // A paused row keeps the durable deadline; `pausedAt` is what freezes the
+      // visible countdown. A resumed row clears both the flag and the instant.
+      if (parsed.paused !== undefined) {
+        existing.paused = parsed.paused;
+        if (parsed.paused) {
+          if (parsed.pausedAt !== undefined) existing.pausedAt = parsed.pausedAt;
+        } else {
+          delete existing.pausedAt;
+        }
+      }
       if (parsed.question !== "") existing.question = parsed.question;
       if (parsed.options.length > 0) existing.options = parsed.options;
       if (parsed.recommendation !== undefined) existing.recommendation = parsed.recommendation;

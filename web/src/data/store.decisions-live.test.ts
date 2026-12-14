@@ -76,6 +76,9 @@ interface WireRow {
   timeoutAt?: string | number;
   expiresAt?: string | number;
   answer?: { optionId?: string; text?: string };
+  /** The server-owned countdown (change keel-decision-live-client). */
+  paused?: boolean;
+  pausedAt?: string | number;
 }
 
 const decision = (status: WireRow["status"], seq = 1): WireRow => ({
@@ -148,8 +151,192 @@ function installStub(events: WireEvent[] = transcript()): Stub {
       state.readTimes.push(Date.now());
       return json(200, { decisions: state.journal });
     }
+    // This stub deliberately does NOT serve the decision stream: the cases
+    // above pin the journal fallback (older deployment / unavailable push).
+    // The stream cases below install `installStreamStub` instead.
+    if (path === `/v1/sessions/${SESSION}/decisions/stream`) {
+      return json(404, { error: "not found" });
+    }
     return json(404, { error: "not found" });
   };
+  store.useHTTPForTest(new KeelHttp("", fetchImpl));
+  return state;
+}
+
+interface StreamStub {
+  /** The snapshot the next connection serves (mutable between reconnects). */
+  setSnapshot: (epoch: string, rows: WireRow[]) => void;
+  /** The durable journal, read by `GET /decisions` (the fallback path). */
+  journal: WireRow[];
+  /** How many times the store read the journal. */
+  journalReads: number;
+  /** Every `/decisions/stream` connection: its Last-Event-ID (if any). */
+  streamRequests: Array<{ after: string | null }>;
+  /** Push one named frame on the live connection. */
+  pushEvent: (id: string, type: string, row: WireRow) => void;
+  /** Close the live connection (the client reconnects). */
+  disconnect: () => void;
+  /** How many stream responses were aborted/closed (transport replacement). */
+  closedStreams: number;
+  /** Answer the stream route with 503 + Retry-After (subscriber budget). */
+  status503: boolean;
+  /** 503 bodies the client drained (`body.cancel()`). */
+  cancelled503: number;
+}
+
+/** The product wire's decision document for a stream frame. The fixture-style
+ * `WireRow` carries `timeoutAt`; the stream carries `deadline`, `paused` and
+ * `pausedAt`, so this is the shape the server writes. */
+const streamDecision = (row: WireRow): Record<string, unknown> => {
+  const instant = (value: string | number | undefined): string | undefined => {
+    if (value === undefined) return undefined;
+    if (typeof value === "string") return value;
+    return new Date(value < 1e12 ? value * 1000 : value).toISOString();
+  };
+  return {
+    decisionId: row.decisionId,
+    seq: row.seq,
+    ...(row.kind ? { kind: row.kind } : {}),
+    prompt: row.prompt,
+    options: row.options.map((option) => ({ id: option.id, label: option.label })),
+    allowFreeText: row.allowFreeText === true,
+    status: row.status,
+    deadline: instant(row.deadline ?? row.timeoutAt ?? row.expiresAt) ?? new Date(Date.now() + 90_000).toISOString(),
+    paused: row.paused === true,
+    ...(row.pausedAt !== undefined ? { pausedAt: instant(row.pausedAt) } : {}),
+    ...(row.answer !== undefined ? { answer: row.answer } : {}),
+  };
+};
+
+function makeStreamStub(events: WireEvent[] = transcript()): { state: StreamStub; fetchImpl: FetchLike } {
+  let snapshotEpoch = "epoch-1";
+  let snapshotRows: WireRow[] = [];
+  let live: ReadableStreamDefaultController<Uint8Array> | null = null;
+  const encoder = new TextEncoder();
+  const state: StreamStub = {
+    journal: [],
+    journalReads: 0,
+    streamRequests: [],
+    status503: false,
+    closedStreams: 0,
+    cancelled503: 0,
+    setSnapshot: (epoch, rows) => {
+      snapshotEpoch = epoch;
+      snapshotRows = rows;
+    },
+    pushEvent: (id, type, row) => {
+      try {
+        live?.enqueue(
+          encoder.encode(
+            `id: ${id}\nevent: decision.${type}\ndata: ${JSON.stringify({
+              type,
+              seq: row.seq,
+              decision: streamDecision(row),
+            })}\n\n`,
+          ),
+        );
+      } catch {
+        /* the connection is gone; the reconnect snapshot will carry state */
+      }
+    },
+    disconnect: () => {
+      try {
+        live?.close();
+      } catch {
+        /* already closed */
+      }
+      live = null;
+    },
+  };
+  const sse = (init: RequestInit | undefined): Response => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        live = controller;
+        controller.enqueue(
+          encoder.encode(
+            `event: decisions.snapshot\ndata: ${JSON.stringify({
+              decisions: snapshotRows.map(streamDecision),
+              epoch: snapshotEpoch,
+            })}\n\n`,
+          ),
+        );
+        init?.signal?.addEventListener("abort", () => {
+          state.closedStreams += 1;
+          try {
+            controller.close();
+          } catch {
+            /* already closed */
+          }
+        });
+      },
+    });
+    return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+  };
+  const fetchImpl: FetchLike = async (input, init) => {
+    const url = new URL(String(input), "http://stub");
+    const path = url.pathname;
+    if (path === `/v1/sessions/${SESSION}/events`) {
+      const after = Number(url.searchParams.get("after") ?? 0);
+      return json(200, { events: events.filter((event) => event.seq > after) });
+    }
+    if (path === `/v1/sessions/${SESSION}/events/stream`) {
+      // A kernel event stream that stays open (the store's attach needs it).
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          init?.signal?.addEventListener("abort", () => {
+            try {
+              controller.close();
+            } catch {
+              /* already closed */
+            }
+          });
+        },
+      });
+      return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+    }
+    if (path === "/v1/sessions") {
+      return json(200, {
+        sessions: [
+          {
+            sessionId: SESSION,
+            title: "审批直播",
+            runStatus: "running",
+            lastSeq: 2,
+            updatedAt: new Date().toISOString(),
+          },
+        ],
+      });
+    }
+    if (path === `/v1/sessions/${SESSION}/decisions/stream`) {
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      state.streamRequests.push({ after: headers["Last-Event-ID"] ?? null });
+      if (state.status503) {
+        const forbidden = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(JSON.stringify({ error: "decision stream saturated" })));
+          },
+          cancel() {
+            state.cancelled503 += 1;
+          },
+        });
+        return new Response(forbidden, {
+          status: 503,
+          headers: { "content-type": "application/json", "Retry-After": "1" },
+        });
+      }
+      return sse(init);
+    }
+    if (path === `/v1/sessions/${SESSION}/decisions`) {
+      state.journalReads += 1;
+      return json(200, { decisions: state.journal });
+    }
+    return json(404, { error: "not found" });
+  };
+  return { state, fetchImpl };
+}
+
+function installStreamStub(events: WireEvent[] = transcript()): StreamStub {
+  const { state, fetchImpl } = makeStreamStub(events);
   store.useHTTPForTest(new KeelHttp("", fetchImpl));
   return state;
 }
@@ -442,3 +629,375 @@ test("关闭后重开同一会话：旧 opening 的 tick 不会把轮询带进�
   }
 });
 
+
+// ---- live decision stream (change keel-decision-live-client) --------------
+//
+// The stream is the live path; the journal poll is the fallback. These cases
+// serve the real SSE frame shapes (`decisions.snapshot`, `decision.*`,
+// `id: <epoch>:<seq>`) through the real `KeelHttp` parser.
+
+test("stream: 快照直接画出审批；流 live 后不再轮询日志", async () => {
+  store.skipBootForTest();
+  const stub = installStreamStub();
+  const deadline = Date.now() + 90_000;
+  stub.setSnapshot("epoch-1", [
+    { ...decision("open"), kind: "approval.prompt", allowFreeText: true, deadline },
+  ]);
+  try {
+    await store.openSession(SESSION);
+    await waitFor(() => store.conversation()?.decisions.length === 1, 4000);
+    expect(store.conversation()?.decisions[0]?.status).toBe("open");
+    expect(store.decisionTimeout("dec-approve")).toBe(deadline);
+    await waitFor(() => store.decisionStreamStateForTest() === "live", 4000);
+    // Give the stream's first frame time to stop the open-time poll chain.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const reads = stub.journalReads;
+    await new Promise((resolve) => setTimeout(resolve, 2200));
+    expect(stub.journalReads).toBe(reads);
+    expect(store.announcedDecisionsForTest().filter((key) => key === `${SESSION}:dec-approve`).length).toBe(1);
+  } finally {
+    stub.disconnect();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
+test("stream: paused 冻结可见倒计时但保留服务端 deadline；resumed/extended 使用新 deadline", async () => {
+  store.skipBootForTest();
+  const stub = installStreamStub();
+  const deadline = Date.now() + 90_000;
+  stub.setSnapshot("epoch-1", [{ ...decision("open"), deadline }]);
+  try {
+    await store.openSession(SESSION);
+    await waitFor(() => store.conversation()?.decisions.length === 1, 4000);
+
+    const pausedAt = Date.now() - 5_000;
+    stub.pushEvent("epoch-1:2", "paused", {
+      ...decision("open", 2),
+      deadline,
+      paused: true,
+      pausedAt: new Date(pausedAt).toISOString(),
+    });
+    await waitFor(() => store.conversation()?.decisions[0]?.paused === true, 4000);
+    // The durable deadline is unchanged; only pausedAt freezes the display.
+    expect(store.decisionTimeout("dec-approve")).toBe(deadline);
+    expect(store.conversation()?.decisions[0]?.pausedAt).toBe(pausedAt);
+
+    const resumedAt = Date.now() + 30_000;
+    stub.pushEvent("epoch-1:3", "resumed", {
+      ...decision("open", 3),
+      deadline: resumedAt,
+      paused: false,
+    });
+    await waitFor(() => store.decisionTimeout("dec-approve") === resumedAt, 4000);
+    expect(store.conversation()?.decisions[0]?.paused).not.toBe(true);
+    expect(store.conversation()?.decisions[0]?.pausedAt).toBeUndefined();
+
+    const extendedAt = resumedAt + 60_000;
+    stub.pushEvent("epoch-1:4", "extended", {
+      ...decision("open", 4),
+      deadline: extendedAt,
+      paused: false,
+    });
+    await waitFor(() => store.decisionTimeout("dec-approve") === extendedAt, 4000);
+  } finally {
+    stub.disconnect();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
+test("stream: timed_out 帧直接结算，不需要日志读取", async () => {
+  store.skipBootForTest();
+  const stub = installStreamStub();
+  stub.setSnapshot("epoch-1", [{ ...decision("open"), deadline: Date.now() + 90_000 }]);
+  try {
+    await store.openSession(SESSION);
+    await waitFor(() => store.conversation()?.decisions.length === 1, 4000);
+    await waitFor(() => store.decisionStreamStateForTest() === "live", 4000);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const reads = stub.journalReads;
+
+    stub.pushEvent("epoch-1:2", "timed_out", { ...decision("timed_out", 2) });
+    await waitFor(() => store.conversation()?.decisions[0]?.status === "timeout", 4000);
+    expect(store.conversation()?.decisions[0]?.status).toBe("timeout");
+    expect(conversationState(store.conversation())).not.toBe("waiting");
+    // The terminal state arrived on the push channel: no journal read.
+    expect(stub.journalReads).toBe(reads);
+  } finally {
+    stub.disconnect();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
+test("stream: epoch 变化/重连快照替换状态，Last-Event-ID 带 epoch:seq", async () => {
+  store.skipBootForTest();
+  const stub = installStreamStub();
+  stub.setSnapshot("epoch-1", [{ ...decision("open"), deadline: Date.now() + 90_000 }]);
+  try {
+    await store.openSession(SESSION);
+    await waitFor(() => store.conversation()?.decisions.length === 1, 4000);
+    await waitFor(() => store.decisionStreamStateForTest() === "live", 4000);
+
+    // An event advances the cursor to `epoch-1:9`, then the stream breaks.
+    const extendedDeadline = Date.now() + 120_000;
+    stub.pushEvent("epoch-1:9", "extended", {
+      ...decision("open", 9),
+      deadline: extendedDeadline,
+    });
+    await waitFor(() => store.decisionTimeout("dec-approve") === extendedDeadline, 4000);
+    // The journal stays at the open row: the terminal state below can ONLY
+    // arrive through the reconnect snapshot, not the fallback read (which the
+    // reconnect window does run and which still answers this open row).
+    stub.journal = [{ ...decision("open", 1), deadline: Date.now() + 90_000 }];
+    stub.setSnapshot("epoch-2", [
+      { ...decision("answered", 2), answer: { text: "值班团队已确认" } },
+    ]);
+    stub.disconnect();
+
+    // The reconnect belongs to a new stream instance: the server answers a
+    // fresh snapshot, and the client replaces its state from it.
+    await waitFor(() => store.conversation()?.decisions[0]?.status === "answered", 6000);
+    expect(store.conversation()?.decisions[0]?.status).toBe("answered");
+    expect(stub.journal[0]?.status).toBe("open");
+    expect(stub.streamRequests.length).toBeGreaterThanOrEqual(2);
+    expect(stub.streamRequests[1]?.after).toBe("epoch-1:9");
+  } finally {
+    stub.disconnect();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
+test("stream: 慢日志读的旧 seq 不能把 paused 行回退成 armed", async () => {
+  store.skipBootForTest();
+  const stub = installStreamStub();
+  const deadline = Date.now() + 90_000;
+  stub.setSnapshot("epoch-1", [{ ...decision("open"), deadline }]);
+  try {
+    await store.openSession(SESSION);
+    await waitFor(() => store.conversation()?.decisions.length === 1, 4000);
+    await waitFor(() => store.decisionStreamStateForTest() === "live", 4000);
+
+    const pausedAt = Date.now();
+    stub.pushEvent("epoch-1:2", "paused", {
+      ...decision("open", 2),
+      deadline,
+      paused: true,
+      pausedAt: new Date(pausedAt).toISOString(),
+    });
+    await waitFor(() => store.conversation()?.decisions[0]?.paused === true, 4000);
+
+    // A journal read that started before the pause lands late with the older
+    // open/armed row (seq 1). Applying it would silently re-arm a paused safety
+    // approval; the per-decision seq guard must ignore it.
+    stub.journal = [{ ...decision("open", 1), deadline, paused: false }];
+    const readsBefore = stub.journalReads;
+    store.applyLiveEventForTest({
+      seq: 3,
+      kind: "run.finished",
+      payload: { stopReason: "done", timestamp: Date.now() },
+    });
+    await waitFor(() => stub.journalReads > readsBefore, 4000);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(store.conversation()?.decisions[0]?.paused).toBe(true);
+    expect(store.decisionTimeout("dec-approve")).toBe(deadline);
+  } finally {
+    stub.disconnect();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
+test("stream: transport 替换会停掉旧决策流并在新 transport 上重订阅", async () => {
+  store.skipBootForTest();
+  const first = installStreamStub();
+  first.setSnapshot("epoch-old", [{ ...decision("open"), deadline: Date.now() + 90_000 }]);
+  const second = makeStreamStub();
+  second.state.setSnapshot("epoch-new", [{ ...decision("open"), deadline: Date.now() + 120_000 }]);
+  try {
+    await store.openSession(SESSION);
+    await waitFor(() => store.conversation()?.decisions.length === 1, 4000);
+    await waitFor(() => store.decisionStreamStateForTest() === "live", 4000);
+
+    // A ChatView installs its own transport: the old stream must be aborted
+    // and the same session resubscribed through the replacement, or a new
+    // terminal frame would never reach this card.
+    store.installChatTransport({ fetch: second.fetchImpl });
+    await waitFor(() => second.state.streamRequests.length >= 1, 5000);
+    await waitFor(() => store.decisionStreamStateForTest() === "live", 5000);
+    expect(first.closedStreams).toBeGreaterThanOrEqual(1);
+
+    second.state.pushEvent("epoch-new:2", "timed_out", { ...decision("timed_out", 2) });
+    await waitFor(() => store.conversation()?.decisions[0]?.status === "timeout", 4000);
+    expect(store.conversation()?.decisions[0]?.status).toBe("timeout");
+  } finally {
+    first.disconnect();
+    second.state.disconnect();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
+test("stream: 数字 id 仍然投递（旧流兼容）", async () => {
+  store.skipBootForTest();
+  const stub = installStreamStub();
+  const deadline = Date.now() + 90_000;
+  stub.setSnapshot("epoch-1", [{ ...decision("open"), deadline }]);
+  try {
+    await store.openSession(SESSION);
+    await waitFor(() => store.conversation()?.decisions.length === 1, 4000);
+    stub.pushEvent("7", "paused", {
+      ...decision("open", 2),
+      deadline,
+      paused: true,
+      pausedAt: Date.now(),
+    });
+    await waitFor(() => store.conversation()?.decisions[0]?.paused === true, 4000);
+    expect(store.conversation()?.decisions[0]?.paused).toBe(true);
+  } finally {
+    stub.disconnect();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
+test("stream: 8 订阅者饱和 503 回落到日志轮询，卡片仍出现", async () => {
+  store.skipBootForTest();
+  const stub = installStreamStub();
+  stub.status503 = true;
+  try {
+    await store.openSession(SESSION);
+    // The stream is saturated; the parked-window journal read is the fallback.
+    stub.journal = [{ ...decision("open"), deadline: Date.now() + 90_000 }];
+    await waitFor(() => store.conversation()?.decisions.length === 1, 5000);
+    expect(store.conversation()?.decisions[0]?.status).toBe("open");
+    expect(stub.streamRequests.length).toBeGreaterThanOrEqual(1);
+    expect(store.decisionStreamStateForTest()).not.toBe("live");
+    // The refusal body is drained, not left holding the connection.
+    await waitFor(() => stub.cancelled503 >= 1, 2000);
+  } finally {
+    stub.disconnect();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
+test("stream: 半开 socket 的 idle watchdog 报非 live 并重连", async () => {
+  const encoder = new TextEncoder();
+  let connections = 0;
+  const fetchImpl: FetchLike = async (input, init) => {
+    const path = new URL(String(input), "http://stub").pathname;
+    if (!path.endsWith("/decisions/stream")) return json(200, {});
+    connections += 1;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(
+          encoder.encode(
+            `event: decisions.snapshot\ndata: ${JSON.stringify({
+              decisions: [],
+              epoch: `epoch-${connections}`,
+            })}\n\n`,
+          ),
+        );
+        init?.signal?.addEventListener("abort", () => {
+          try {
+            controller.close();
+          } catch {
+            /* already closed */
+          }
+        });
+        if (connections === 1) {
+          // Half-open: the snapshot arrives, then the socket goes silent.
+          return;
+        }
+        const heartbeat = setInterval(() => {
+          try {
+            controller.enqueue(encoder.encode(": heartbeat\n\n"));
+          } catch {
+            clearInterval(heartbeat);
+          }
+        }, 40);
+        init?.signal?.addEventListener("abort", () => clearInterval(heartbeat));
+      },
+    });
+    return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+  };
+  const http = new KeelHttp("", fetchImpl);
+  const states: string[] = [];
+  let stop: (() => void) | null = null;
+  try {
+    stop = http.decisionStream(
+      SESSION,
+      {
+        onSnapshot: () => {},
+        onEvent: () => {},
+        onState: (state) => states.push(state),
+      },
+      { idleMs: 150 },
+    );
+    await waitFor(() => connections >= 2, 4000);
+    expect(states).toContain("live");
+    expect(states).toContain("reconnecting");
+  } finally {
+    stop?.();
+  }
+});
+
+test("stream: 服务端 retry 提示决定重连延迟", async () => {
+  const encoder = new TextEncoder();
+  const connectionTimes: number[] = [];
+  const fetchImpl: FetchLike = async (input, init) => {
+    const path = new URL(String(input), "http://stub").pathname;
+    if (!path.endsWith("/decisions/stream")) return json(200, {});
+    connectionTimes.push(Date.now());
+    const index = connectionTimes.length;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode("retry: 1200\n\n"));
+        controller.enqueue(
+          encoder.encode(
+            `event: decisions.snapshot\ndata: ${JSON.stringify({
+              decisions: [],
+              epoch: `epoch-${index}`,
+            })}\n\n`,
+          ),
+        );
+        init?.signal?.addEventListener("abort", () => {
+          try {
+            controller.close();
+          } catch {
+            /* already closed */
+          }
+        });
+        if (index === 1) {
+          // A normal close: the client must honor the server's 1200ms hint.
+          setTimeout(() => {
+            try {
+              controller.close();
+            } catch {
+              /* already closed */
+            }
+          }, 20);
+        }
+      },
+    });
+    return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+  };
+  const http = new KeelHttp("", fetchImpl);
+  let stop: (() => void) | null = null;
+  try {
+    stop = http.decisionStream(
+      SESSION,
+      { onSnapshot: () => {}, onEvent: () => {}, onState: () => {} },
+      { idleMs: 5000 },
+    );
+    await waitFor(() => connectionTimes.length >= 2, 5000);
+    const gap = connectionTimes[1]! - connectionTimes[0]!;
+    expect(gap).toBeGreaterThanOrEqual(1000);
+    expect(gap).toBeLessThan(4000);
+  } finally {
+    stop?.();
+  }
+});

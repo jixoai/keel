@@ -41,6 +41,11 @@ import type {
   CommandTarget,
   ConnectionState,
   ConversationView,
+  DecisionDeadlineAdjustment,
+  DecisionStreamFrame,
+  DecisionStreamHandlers,
+  DecisionStreamSnapshot,
+  DecisionStreamState,
   DecisionView,
   Delivery,
   EventSource,
@@ -92,7 +97,7 @@ import type { ExternalProjectionView } from "./oar-projection";
 import type { UpdateApi } from "./update";
 import { asString, instantOf, payloadOf, textOf, contentOf } from "./wire";
 import { providerCredentialSecretName } from "./model-catalog";
-import { refreshDeploymentCapabilities, setDeploymentCapabilities } from "./capabilities";
+import { capabilityIsKnown, deploymentCan, refreshDeploymentCapabilities, setDeploymentCapabilities } from "./capabilities";
 import type {
   StorageApi,
   StorageBindingsView,
@@ -249,6 +254,17 @@ type Client = SettingsApi &
    * events the chat core consumes (the decision journal is not a kernel event
    * kind). Optional: a transport without it keeps only streamed decisions. */
   decisions?(sessionId: string): Promise<DecisionView[]>;
+  /** `GET /v1/sessions/{id}/decisions/stream` — the decision push. Optional: a
+   * transport without it keeps the journal poll as the live path. */
+  decisionStream?(sessionId: string, handlers: DecisionStreamHandlers): () => void;
+  /** `POST /v1/sessions/{id}/decisions/{decisionId}/deadline` — pause/resume/
+   * extend the server-owned countdown. Optional: an older deployment hides the
+   * control and the card keeps the plain countdown. */
+  adjustDecisionDeadline?(
+    sessionId: string,
+    decisionId: string,
+    adjustment: DecisionDeadlineAdjustment,
+  ): Promise<DecisionView>;
   /** The chat command surface (change keel-plugin-commands). Optional: a
    * transport without it shows the catalog-error state instead of a fake row. */
   commandCatalog?(sessionId: string, target: CommandTarget): Promise<CommandCatalogView>;
@@ -552,6 +568,12 @@ class KeelStore {
   readonly stopping = signal(false);
   readonly connection = signal<ConnectionState>({ status: "closed", lastSeq: 0 });
   readonly decisionDeadlines = signal<Record<string, number>>({});
+  /** Decisions whose countdown write is in flight, keyed by decision id; the
+   * value is the mode (`pause`/`resume`/`extend`) the control shows. */
+  readonly decisionAdjusting = signal<Record<string, string>>({});
+  /** An inline refusal for one decision (404/409 on answer/adjust, or a
+   * timeout discovered while controlling). Cleared when the row moves. */
+  readonly decisionConflicts = signal<Record<string, string>>({});
   /** The composer's turn-level error banner (C6): the newest failure of the
    * open session, dismissible per turn, cleared by a retry. */
   readonly turnError = signal<TurnErrorState | null>(null);
@@ -867,6 +889,18 @@ class KeelStore {
    * value is `status:seq`, so a terminal transition still applies while a
    * repeated open row does not re-render every poll tick. */
   private appliedDecisions = new Map<string, string>();
+  /** The newest journal seq applied per decision. A slow journal read can
+   * answer an older row after a newer stream frame; applying it would roll a
+   * paused/answered card back to an armed one. Snapshots are replacement state
+   * and reset this map. */
+  private decisionSeqs = new Map<string, number>();
+  /** The active session's decision stream (change keel-decision-live-client).
+   * `decisionStreamToken` fences callbacks from a previous opening; the live
+   * flag says whether the push path currently replaces the parked-window poll. */
+  private decisionStreamStop: (() => void) | null = null;
+  private decisionStreamToken = 0;
+  private decisionStreamSession: string | null = null;
+  private decisionStreamState: DecisionStreamState = "closed";
   private noticeTimer: number | undefined;
   private refreshTimer: number | undefined;
   private answered = new Set<string>();
@@ -933,6 +967,9 @@ class KeelStore {
   /** Start the fixture with an api-key provider that declares no env/ref
    * (`fixtureMissingCredentialSource`): the server's incomplete shape. */
   private fixtureMissingCredentialSource = false;
+  /** Delay the fixture's countdown write (`fixtureDecisionDelayMs`): lets a
+   * test observe the in-flight adjustment and the self-healing retry. */
+  private fixtureDecisionDelayMs = 0;
   private fixtureNavigationDelayMs = 0;
   private fixtureNavigationFailOnce = false;
   private fixtureNavigationPermissions: Array<"session.read" | "project.read" | "project.manage" | "session.pin"> | undefined;
@@ -1001,6 +1038,7 @@ class KeelStore {
       this.fixturePluginsFailStatus = Number(host.params?.fixturePluginsFailStatus ?? Number.NaN);
       this.fixtureIncompleteProvider = host.params?.fixtureIncompleteProvider === true;
       this.fixtureMissingCredentialSource = host.params?.fixtureMissingCredentialSource === true;
+      this.fixtureDecisionDelayMs = Math.max(0, Number(host.params?.fixtureDecisionDelayMs ?? 0) || 0);
       this.fixtureNavigationDelayMs = Math.max(0, Number(host.params?.fixtureNavigationDelayMs ?? 0) || 0);
       this.fixtureNavigationFailOnce = host.params?.fixtureNavigationFailOnce === true;
       const denied = host.params?.fixtureNavigationDeniedPermissions;
@@ -1034,6 +1072,7 @@ class KeelStore {
       Number.isFinite(pluginsFailStatus) && pluginsFailStatus >= 400 ? Math.floor(pluginsFailStatus) : undefined;
     this.fixtureIncompleteProvider = params.get("fixtureIncompleteProvider") === "1";
     this.fixtureMissingCredentialSource = params.get("fixtureMissingCredentialSource") === "1";
+    this.fixtureDecisionDelayMs = Math.max(0, Number(params.get("fixtureDecisionDelayMs") ?? 0) || 0);
     this.fixtureNavigationDelayMs = Math.max(0, Number(params.get("delay") ?? 0) || 0);
     this.fixtureNavigationFailOnce = params.get("fail") === "navigation";
     const permissionMode = params.get("permission");
@@ -1089,6 +1128,7 @@ class KeelStore {
             ...(this.fixturePluginsFailStatus ? { pluginsFailStatus: this.fixturePluginsFailStatus } : {}),
             incompleteProvider: this.fixtureIncompleteProvider,
             missingCredentialSource: this.fixtureMissingCredentialSource,
+            decisionDelayMs: this.fixtureDecisionDelayMs,
           },
           this.headingFixtures,
           this.longTitleFixtures,
@@ -1566,6 +1606,9 @@ class KeelStore {
     this.localAdmin.set(false);
     resetPermissions();
     this.sessionsError.set(null);
+    this.decisionDeadlines.set({});
+    this.decisionAdjusting.set({});
+    this.decisionConflicts.set({});
     this.sessionsLoading.set(false);
     this.sessionsLoad = null;
     this.sessionsTrailing = false;
@@ -2949,6 +2992,14 @@ class KeelStore {
    *     timed-out decision and records the terminal state).
    * A record without a decision id (a lost 202) is resent with the same
    * requestId instead.
+   *
+   * This is Poll A and it deliberately stays after keel-decision-live-client:
+   * the decision stream is per active session, while a pending command can
+   * belong to a session the reader switched away from (and may never open in
+   * this tab). Opening one stream per background command would consume the
+   * per-session 8-subscriber budget and would still not be equivalent to a
+   * journal read for a command issued before this tab's stream existed. The
+   * poll is bounded to the decision window and stops at terminal state.
    */
   private watchPending(record: PendingCommandRecord): void {
     const key = this.pendingKey(record.sessionId, record.requestId);
@@ -3386,6 +3437,12 @@ class KeelStore {
     this.client = http;
     this.mode.set("http");
     this.installUnauthorized(http);
+    // The decision push speaks for the transport it was opened on too (its
+    // fetch and bearer). Stop it and resubscribe on the replacement; the new
+    // stream's snapshot replaces the projection without ending the session.
+    this.stopDecisionStream();
+    const decisionSession = this.activeId();
+    if (decisionSession) this.startDecisionStream(decisionSession);
     // The running stream speaks for the transport it was opened on (its fetch
     // and its bearer). Restart it on the replacement without ending its
     // session: queued facts are kept, the old connection is fenced by its own
@@ -3465,6 +3522,12 @@ class KeelStore {
    * test can prove a journal-discovered question is announced exactly once. */
   announcedDecisionsForTest(): string[] {
     return [...this.notifiedDecisions];
+  }
+
+  /** Test only: the active decision stream's state ("live" means the journal
+   * poll is not the live path). */
+  decisionStreamStateForTest(): DecisionStreamState {
+    return this.decisionStreamState;
   }
 
   /** Test only: cancel a scheduled list refresh so a case owns the merge. */
@@ -3948,6 +4011,7 @@ class KeelStore {
     // The journal projection belongs to this opening: the first read applies
     // every row, later polls only the rows that moved.
     this.appliedDecisions = new Map();
+    this.decisionSeqs = new Map();
     const engine = createCoreEngine(sessionId);
     this.engine = engine;
     this.unsubscribeEngine = engine.subscribe(() => {
@@ -3979,6 +4043,11 @@ class KeelStore {
       }
       this.unsubscribeStream = detach;
       this.conversation.set(engine.view());
+      // The live decision push starts only after history is hydrated (a
+      // decision applied before hydrate() would be reset by it). The stream is
+      // the primary source; the journal read below is both the older-deployment
+      // path and the first fallback while the stream is still connecting.
+      this.startDecisionStream(sessionId);
       // A session opened while a turn is already parked (a reload, a switch
       // back) starts the journal poll from the first view, not from the next
       // engine notification.
@@ -4042,6 +4111,7 @@ class KeelStore {
       const status = asString(payload.status);
       const question = asString(payload.question) ?? asString(payload.prompt) ?? "需要你的确认";
       const decisionId = asString(payload.decisionId) ?? asString(payload.id);
+      if (decisionId) this.clearDecisionConflict(decisionId);
       // `deadline` (RFC3339 on the product wire) wins; older/fixture payloads
       // name the same fact `timeoutAt`/`expiresAt`. Accept all three and both
       // epoch scales so the card's countdown never depends on one spelling.
@@ -4118,67 +4188,175 @@ class KeelStore {
       // parked activity is the conversation's tail, so anchor there.
       const anchor = Math.max(1, this.connection().lastSeq);
       for (const row of rows) {
-        // One row per decision: the poll runs once a second while a turn is
-        // parked, so only a row that moved (status, journal seq) is applied.
-        const applied = `${row.status}:${row.seq}`;
         // The http projection normalizes the deadline spellings into
         // `deadline`; another transport implementing this seam may pass the
         // raw `timeoutAt`/`expiresAt` (and seconds) through. Accept them all.
         const aliases = row as DecisionView & { timeoutAt?: unknown; expiresAt?: unknown };
         const rowDeadline =
           instantOf(aliases.deadline) ?? instantOf(aliases.timeoutAt) ?? instantOf(aliases.expiresAt);
-        if (rowDeadline !== undefined) {
-          this.decisionDeadlines.update((map) => ({ ...map, [row.decisionId]: rowDeadline }));
-        }
-        if (this.appliedDecisions.get(row.decisionId) === applied) continue;
-        const kind =
-          row.status === "answered"
-            ? "decision.answered"
-            : row.status === "timeout"
-              ? "decision.timeout"
-              : row.status === "cancelled"
-                ? "decision.cancelled"
-                : "decision";
-        engine.applyDecision({
-          seq: anchor,
-          kind,
-          payload: {
-            decisionId: row.decisionId,
-            ...(row.kind ? { kind: row.kind } : {}),
-            question: row.question,
-            prompt: row.question,
-            ...(row.allowFreeText !== undefined ? { allowFreeText: row.allowFreeText } : {}),
-            ...(rowDeadline !== undefined ? { deadline: rowDeadline } : {}),
-            options: row.options.map((option) => ({
-              optionId: option.optionId,
-              id: option.optionId,
-              label: option.label,
-              ...(option.description ? { description: option.description } : {}),
-            })),
-            status: row.status,
-            ...(row.answer !== undefined ? { answer: row.answer } : {}),
-            ...(row.recommendation ? { recommendation: row.recommendation } : {}),
-          },
-        });
-        this.appliedDecisions.set(row.decisionId, applied);
-        // A question the host discovered in the journal is announced exactly
-        // like a live one (badge, notification, cue; once per decision id).
-        // The engine's own notify already patches the row's pending badge.
-        if (row.status === "open") this.announceDecision(sessionId, row.decisionId, row.question);
+        this.applyDecisionRow(sessionId, row, anchor, rowDeadline);
       }
     } catch {
       /* A decision read is an enhancement: the streamed conversation remains. */
     }
   }
 
+  /** One decision row → the projection's `decision` event. Shared by the
+   * journal read, the stream frames and a countdown write's answer, so all
+   * three paths dedupe on `status:seq` and carry the same paused/deadline
+   * facts. Returns whether the row moved (was applied). */
+  private applyDecisionRow(
+    sessionId: string,
+    row: DecisionView,
+    anchor: number,
+    deadline: number | undefined = row.deadline,
+  ): boolean {
+    // A slow journal read must not roll a decision back. The stream's seq and
+    // the journal's seq are the same per-decision journal sequence; a lower
+    // value is an older state. seq 0 means a legacy writer omitted it, which
+    // this guard cannot order — it is applied as before.
+    const lastSeq = this.decisionSeqs.get(row.decisionId);
+    if (row.seq > 0 && lastSeq !== undefined && row.seq < lastSeq) return false;
+    // The deadline map always follows the server, including while paused: a
+    // paused row keeps its durable deadline and freezes at `pausedAt`.
+    if (deadline !== undefined) {
+      this.decisionDeadlines.update((map) => ({ ...map, [row.decisionId]: deadline }));
+    }
+    const applied = `${row.status}:${row.seq}`;
+    if (this.appliedDecisions.get(row.decisionId) === applied) return false;
+    const engine = this.engine;
+    if (!engine) return false;
+    const kind =
+      row.status === "answered"
+        ? "decision.answered"
+        : row.status === "timeout"
+          ? "decision.timeout"
+          : row.status === "cancelled"
+            ? "decision.cancelled"
+            : "decision";
+    engine.applyDecision({
+      seq: anchor,
+      kind,
+      payload: {
+        decisionId: row.decisionId,
+        ...(row.kind ? { kind: row.kind } : {}),
+        question: row.question,
+        prompt: row.question,
+        ...(row.allowFreeText !== undefined ? { allowFreeText: row.allowFreeText } : {}),
+        ...(deadline !== undefined ? { deadline } : {}),
+        ...(row.paused !== undefined ? { paused: row.paused } : {}),
+        ...(row.pausedAt !== undefined ? { pausedAt: row.pausedAt } : {}),
+        options: row.options.map((option) => ({
+          optionId: option.optionId,
+          id: option.optionId,
+          label: option.label,
+          ...(option.description ? { description: option.description } : {}),
+        })),
+        status: row.status,
+        ...(row.answer !== undefined ? { answer: row.answer } : {}),
+        ...(row.recommendation ? { recommendation: row.recommendation } : {}),
+      },
+    });
+    this.appliedDecisions.set(row.decisionId, applied);
+    if (row.seq > 0) this.decisionSeqs.set(row.decisionId, row.seq);
+    // The row moved: any inline refusal for it is stale.
+    this.clearDecisionConflict(row.decisionId);
+    // A question discovered on any live path is announced exactly like a live
+    // one (badge, notification, cue; once per decision id). The engine's own
+    // notify already patches the row's pending badge.
+    if (row.status === "open") {
+      this.announceDecision(sessionId, row.decisionId, row.question);
+    } else {
+      // A terminal row no longer parks the session. Derive from the projection
+      // instead of clearing blindly: another decision may still be open.
+      this.patchSession(sessionId, { pendingDecision: waitingIn(engine.view()) });
+    }
+    return true;
+  }
+
+  /** Start the active session's decision push. The stream is the live path;
+   * the journal poll stays as the fallback while it is not `live` (issue #299
+   * item 4). A transport without it, or a deployment that explicitly reports
+   * `decisions.stream=false`, keeps the poll. */
+  private startDecisionStream(sessionId: string) {
+    this.stopDecisionStream();
+    const open = this.client.decisionStream?.bind(this.client);
+    if (!open) return;
+    if (capabilityIsKnown("decisions.stream") && !deploymentCan("decisions.stream")) return;
+    const token = ++this.decisionStreamToken;
+    this.decisionStreamSession = sessionId;
+    this.decisionStreamState = "connecting";
+    const current = () => token === this.decisionStreamToken && this.activeId() === sessionId;
+    this.decisionStreamStop = open(sessionId, {
+      onSnapshot: (snapshot) => {
+        if (current()) this.applyDecisionSnapshot(sessionId, snapshot);
+      },
+      onEvent: (frame) => {
+        if (current()) this.applyDecisionStreamFrame(sessionId, frame);
+      },
+      onState: (state) => {
+        if (!current()) return;
+        this.decisionStreamState = state;
+        if (state === "live") {
+          // The push path covers the parked window: the 1s journal poll stops.
+          this.stopDecisionPoll();
+          return;
+        }
+        const view = this.conversation();
+        if (view) this.syncDecisionPoll(sessionId, view);
+      },
+    });
+  }
+
+  private stopDecisionStream() {
+    this.decisionStreamToken += 1;
+    const stop = this.decisionStreamStop;
+    this.decisionStreamStop = null;
+    this.decisionStreamSession = null;
+    this.decisionStreamState = "closed";
+    stop?.();
+  }
+
+  /** A snapshot is replacement state, not a cursor step. Rebuild the deadline
+   * map from it and let every row apply once: an epoch change (a restarted
+   * process, a recreated stream) or an evicted reconnect cursor can hide a
+   * terminal transition from the client otherwise. */
+  private applyDecisionSnapshot(sessionId: string, snapshot: DecisionStreamSnapshot) {
+    if (this.activeId() !== sessionId) return;
+    const deadlines: Record<string, number> = {};
+    for (const row of snapshot.decisions) {
+      if (row.deadline !== undefined) deadlines[row.decisionId] = row.deadline;
+    }
+    this.decisionDeadlines.set(deadlines);
+    this.appliedDecisions = new Map();
+    this.decisionSeqs = new Map();
+    const anchor = Math.max(1, this.connection().lastSeq);
+    for (const row of snapshot.decisions) this.applyDecisionRow(sessionId, row, anchor);
+  }
+
+  private applyDecisionStreamFrame(sessionId: string, frame: DecisionStreamFrame) {
+    if (this.activeId() !== sessionId) return;
+    const row = frame.decision;
+    const moved = this.applyDecisionRow(sessionId, row, Math.max(1, this.connection().lastSeq));
+    // A terminal frame settles a destructive command's replay earlier than its
+    // own journal poll would. The replay itself is idempotent by requestId.
+    if (moved && row.status !== "open") this.replayPendingForDecision(row.decisionId);
+  }
+
   /** Start or stop the parked-window journal poll from the current view. The
    * run is parked when a tool call is still in flight (the approval question
    * opens there and blocks the run) or when a question is already open (the
    * answer may arrive from another client). A settled conversation stops the
-   * poll; nothing is left behind. */
+   * poll; nothing is left behind.
+   *
+   * Since keel-decision-live-client this is the FALLBACK path: while the active
+   * session's decision stream is live, no journal timer runs. It is still
+   * required for the stream's connecting/reconnecting/503 windows and for
+   * deployments that do not serve the stream. */
   private syncDecisionPoll(sessionId: string, view: ConversationView) {
     const parked = view.busy && (toolCallInFlight(view) || waitingIn(view));
-    if (!parked || typeof this.client.decisions !== "function") {
+    const streamCovers = this.decisionStreamSession === sessionId && this.decisionStreamState === "live";
+    if (!parked || streamCovers || typeof this.client.decisions !== "function") {
       this.stopDecisionPoll();
       return;
     }
@@ -4237,6 +4415,7 @@ class KeelStore {
 
   closeStream() {
     this.stopDecisionPoll();
+    this.stopDecisionStream();
     this.unsubscribeStream?.();
     this.unsubscribeStream = null;
     this.unsubscribeEngine?.();
@@ -4250,6 +4429,7 @@ class KeelStore {
     this.closeStream();
     this.resetCommands();
     this.appliedDecisions = new Map();
+    this.decisionSeqs = new Map();
     this.activeId.set(null);
     this.conversation.set(null);
     this.sessionFreeze.set({ frozen: false });
@@ -4259,6 +4439,8 @@ class KeelStore {
     this.sessionSelection.set(null);
     this.connection.set({ status: "closed", lastSeq: 0 });
     this.decisionDeadlines.set({});
+    this.decisionAdjusting.set({});
+    this.decisionConflicts.set({});
   }
 
   attachmentsFor(requestId: string): AttachmentRef[] | undefined {
@@ -4382,6 +4564,36 @@ class KeelStore {
 
   decisionTimeout(decisionId: string): number | undefined {
     return this.decisionDeadlines()[decisionId];
+  }
+
+  /** The countdown write in flight for one decision, if any. */
+  decisionAdjustingFor(decisionId: string): string | undefined {
+    return this.decisionAdjusting()[decisionId];
+  }
+
+  /** Whether this deployment serves the deadline route. Unknown capabilities
+   * are optimistic (an older deployment may still serve it); a known false
+   * hides the control and keeps the plain countdown. */
+  canAdjustDecisionDeadline(): boolean {
+    return !(capabilityIsKnown("decisions.deadline") && !deploymentCan("decisions.deadline"));
+  }
+
+  /** The inline refusal for one decision (answer/adjust conflict). */
+  decisionConflict(decisionId: string): string | undefined {
+    return this.decisionConflicts()[decisionId];
+  }
+
+  private setDecisionConflict(decisionId: string, text: string) {
+    this.decisionConflicts.update((map) => ({ ...map, [decisionId]: text }));
+  }
+
+  private clearDecisionConflict(decisionId: string) {
+    if (this.decisionConflicts()[decisionId] === undefined) return;
+    this.decisionConflicts.update((map) => {
+      const next = { ...map };
+      delete next[decisionId];
+      return next;
+    });
   }
 
   /** Commit one input. Returns false when nothing was committed (no session,
@@ -4637,6 +4849,7 @@ class KeelStore {
     this.answered.add(decisionId);
     try {
       await this.client.commands(sessionId).answerDecision(decisionId, answer, text);
+      this.clearDecisionConflict(decisionId);
       this.engine?.answerDecisionLocal(decisionId, {
         ...(answer ? { optionId: answer } : {}),
         ...(text !== undefined ? { text } : {}),
@@ -4647,10 +4860,103 @@ class KeelStore {
       return true;
     } catch (error) {
       this.answered.delete(decisionId);
-      if (!this.handleFrozenRefusal(sessionId, error)) {
+      const status = error instanceof KeelApiError ? error.status : undefined;
+      if (status === 409) {
+        // Another window answered (or the row closed during submission). Say so
+        // inline and reconcile from the journal; the card must not stay
+        // actionable on a stale open row.
+        this.setDecisionConflict(decisionId, "该审批已在其他窗口处理，正在同步最新状态。");
+        void this.syncDecisions(sessionId);
+      } else if (status === 404) {
+        this.setDecisionConflict(decisionId, "该审批已不存在，正在同步最新状态。");
+        void this.syncDecisions(sessionId);
+      } else if (this.handleFrozenRefusal(sessionId, error)) {
+        this.setDecisionConflict(decisionId, "会话已冻结，暂时无法作答。");
+      } else {
+        this.setDecisionConflict(decisionId, `提交失败：${messageOf(error)}`);
         this.notice.set({ tone: "danger", text: `提交答案失败：${messageOf(error)}` });
       }
       return false;
+    }
+  }
+
+  /**
+   * Pause, resume or extend one decision's server-owned countdown. `requestId`
+   * is the idempotency key (required semantics for extend; pause/resume are
+   * naturally idempotent but still carry one). The server's answer row is
+   * applied immediately; the stream echo is deduped by `status:seq`.
+   *
+   * Returns false when nothing was written (no session/transport, an
+   * adjustment already in flight, or a refused write). A 404/409 closes the
+   * card's controls and reconciles the journal; it never cancels the decision.
+   */
+  async adjustDecisionDeadline(
+    decisionId: string,
+    mode: "pause" | "resume" | "extend",
+    options: { seconds?: number; requestId?: string; sessionId?: string } = {},
+  ): Promise<boolean> {
+    // A card can be unmounted by a session switch and still owe a resume; the
+    // caller names the session the card belonged to. The write is valid on
+    // that session, but its answer must not be projected into the current one.
+    const sessionId = options.sessionId ?? this.activeId();
+    if (!sessionId) return false;
+    if (capabilityIsKnown("decisions.deadline") && !deploymentCan("decisions.deadline")) {
+      this.setDecisionConflict(decisionId, "当前部署不支持倒计时控制。");
+      return false;
+    }
+    const write = this.client.adjustDecisionDeadline?.bind(this.client);
+    if (!write) {
+      this.setDecisionConflict(decisionId, "当前传输不支持倒计时控制。");
+      return false;
+    }
+    if (mode === "extend" && (!options.seconds || options.seconds <= 0)) return false;
+    if (this.decisionAdjusting()[decisionId]) return false;
+    const requestId = options.requestId ?? `adj_${newRequestId()}`;
+    this.decisionAdjusting.update((map) => ({ ...map, [decisionId]: mode }));
+    try {
+      const row = await write(sessionId, decisionId, {
+        mode,
+        ...(mode === "extend" ? { seconds: options.seconds } : {}),
+        requestId,
+      });
+      if (this.activeId() !== sessionId) {
+        // The reader left this session. The write settled the server row (its
+        // own stream/poll observes it); never apply it to the new projection.
+        if (row.status !== "open") this.replayPendingForDecision(decisionId);
+        return true;
+      }
+      this.applyDecisionRow(sessionId, row, Math.max(1, this.connection().lastSeq));
+      this.clearDecisionConflict(decisionId);
+      if (row.status !== "open") {
+        // A control write can only win against an open row, but a duplicate
+        // answer may have settled it first: settle the same way an answer does.
+        this.patchSession(sessionId, { pendingDecision: waitingIn(this.engine?.view() ?? null) });
+        this.replayPendingForDecision(decisionId);
+      }
+      return true;
+    } catch (error) {
+      const status = error instanceof KeelApiError ? error.status : undefined;
+      if (status === 404) {
+        this.setDecisionConflict(decisionId, "该审批已结束，无需再调整倒计时。");
+        void this.syncDecisions(sessionId);
+      } else if (status === 409) {
+        this.setDecisionConflict(decisionId, "该审批已结束或倒计时调整次数已达上限。");
+        void this.syncDecisions(sessionId);
+      } else if (status === 403) {
+        this.setDecisionConflict(decisionId, "没有调整倒计时的权限。");
+      } else {
+        const text = `倒计时操作失败：${messageOf(error)}`;
+        this.setDecisionConflict(decisionId, text);
+        this.notice.set({ tone: "danger", text });
+      }
+      return false;
+    } finally {
+      this.decisionAdjusting.update((map) => {
+        if (map[decisionId] === undefined) return map;
+        const next = { ...map };
+        delete next[decisionId];
+        return next;
+      });
     }
   }
 

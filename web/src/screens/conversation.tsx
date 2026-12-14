@@ -166,6 +166,9 @@ function RowCell(props: { row: () => Row }) {
     }
     return false;
   };
+  // Captured when the row mounts: a card's cleanup must resume its OWN session
+  // even after a switch/close has already cleared the store's active id.
+  const cardSessionId = untracked(() => store.conversation()?.sessionId ?? store.activeId() ?? "");
   return (
     <View style={{ width: "100%" }}>
       <If when={props.row().kind === "turn"}>
@@ -200,12 +203,33 @@ function RowCell(props: { row: () => Row }) {
             submitting={() => !!submitting()[props.row().decision!.decisionId]}
             readOnly={chatViewReadOnly() || store.sessionFreeze().frozen}
             now={() => now()}
+            sessionId={cardSessionId}
+            adjusting={() => !!store.decisionAdjustingFor(props.row().decision!.decisionId)}
+            conflict={() => store.decisionConflict(props.row().decision!.decisionId)}
+            canAdjust={() => store.canAdjustDecisionDeadline()}
+            onAdjustDeadline={(decisionId, mode, sessionId) => {
+              // A card left behind by a session switch must still be able to
+              // resume its own session; the current session's freeze/read-only
+              // state is only relevant while it is the target.
+              const target = sessionId || store.activeId() || "";
+              if (
+                target === store.activeId() &&
+                (chatViewReadOnly() || store.sessionFreeze().frozen)
+              ) {
+                return Promise.resolve(false);
+              }
+              return store.adjustDecisionDeadline(decisionId, mode, {
+                ...(target ? { sessionId: target } : {}),
+              });
+            }}
             onAnswer={(decisionId, optionId, text) => {
-              if (chatViewReadOnly() || store.sessionFreeze().frozen || submitting()[decisionId]) return;
+              if (chatViewReadOnly() || store.sessionFreeze().frozen || submitting()[decisionId]) {
+                return Promise.resolve();
+              }
               const decision = props.row().decision!;
               const sessionId = store.conversation()?.sessionId ?? store.activeId() ?? "";
               submitting.update((map) => ({ ...map, [decisionId]: true }));
-              void (async () => {
+              return (async () => {
                 // Change keel-embeddable-chat-view: the host may answer through
                 // its own store; only a non-handled answer falls through.
                 const handled = sessionId
@@ -472,8 +496,13 @@ function LlmConversation(props: {
   });
   const timer = setInterval(() => {
     // The panel's clock only ticks while something on screen is moving: a run
-    // (work-segment timers) or an open question (the answer countdown).
-    if (store.busy() || store.waiting() || store.conversation()?.decisions.some((decision) => decision.status === "open")) {
+    // (work-segment timers) or an open, UNPAUSED question (the answer
+    // countdown). A server-paused decision shows a frozen remaining time, so
+    // ticking it would only re-render the same number.
+    if (
+      store.busy() ||
+      store.conversation()?.decisions.some((decision) => decision.status === "open" && decision.paused !== true)
+    ) {
       now.set(Date.now());
     }
   }, 1000);

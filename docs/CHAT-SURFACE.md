@@ -77,8 +77,9 @@ import { ChatSurfaceEngine, toAgUi } from "@keel/chat-surface";
 > 时间字段缺失时 `InputView.createdAt` 回退到事件 `seq`（确定性优先；服务端应带
 > `timestamp`，工具耗时则用 `timestamp + durationMs` 反推）。
 > 审批在 `harnessext` 是产品层原语（独立 decision journal，不是内核事件 kind）。服务端通过
-> `GET /v1/sessions/{id}/decisions/stream` 推送同形状的 `decision` 事件（§3.1）；本 change 暂不改
-> `web/`，两处 1s poll 仍在，客户端切换 lane 删除后即不再需要轮询 `GET /v1/sessions/{id}/decisions`。
+> `GET /v1/sessions/{id}/decisions/stream` 推送同形状的 `decision` 事件（§3.1）；`web/` 已由
+> `keel-decision-live-client` 订阅该流：活动会话以快照为替换状态、帧映射为 `decision` 事件，
+> 停驻窗口的 1s 日志轮询降级为流不可用时的回退；后台 pending command 的日志读（Poll A）保留。
 > 核心只消费 `decision` 事件，不直接访问 decisions API。
 
 ### 3.1 Decision 事件流与倒计时控制（change `keel-decision-events`）
@@ -120,10 +121,20 @@ import { ChatSurfaceEngine, toAgUi } from "@keel/chat-surface";
     最后一次 resume 允许写下超限 1 条以重新计时，避免决策被上限永久冻结。读接口的 journal
     因此有界。作答/取消/超时后 `paused`/`pausedAt` 清空。
   - 响应 `decision` 为 render view（不含 `events[]`）。
-- 客户端切换步骤（后续独立 lane，不在本 change）：订阅该流 → 把帧映射为
-  `applyDecision` 的 `decision` 事件（`timed_out → timeout`）→ 删除 `web/src/data/store.ts`
-  的两处 1s poll（`COMMAND_DECISION_POLL_MS` / `DECISION_JOURNAL_POLL_MS`）。本 change 不改
-  `web/`，两处 poll 仍在。
+- 客户端（change `keel-decision-live-client`，已落地）：
+  - 活动会话订阅该流；`decisions.snapshot` 是替换状态（重建 deadline 映射、逐行应用一次），
+    `decision.*` 帧映射为 `applyDecision` 的 `decision` 事件（`timed_out → timeout`，
+    `paused`/`pausedAt` 原样进入投影）。epoch 变化/游标淘汰/重连快照都从快照重建，不留下
+    过期的 open 卡。
+  - `DECISION_JOURNAL_POLL_MS`（停驻窗口轮询）只在流尚未 `live`（connecting/reconnecting/
+    unavailable/unsupported）时运行，是 503（每会话 8 订阅者）与旧部署的回退；流 `live` 时
+    终态帧到达即可结算，无需读日志。
+  - `COMMAND_DECISION_POLL_MS`（Poll A）保留：pending destructive command 可能属于读者已切走的
+    后台会话，而决策流只订阅活动会话；为每个后台命令各开一条流会占用每会话订阅者预算，且
+    不能等价替代“命令发出时尚未建立流”的日志读。Poll A 受决策窗口约束并在终态停止。
+  - 倒计时控制走 deadline 路由：自由文本第一次编辑发送 `pause`（仍在 open 时提交失败则
+    `resume`）；卡片提供显式的 `暂停倒计时`/`继续倒计时`（映射服务端 pause/resume，不取消
+    决策）；暂停时可见剩余 = `deadline - pausedAt`，服务端 deadline 不变。
 
 ## 4. Turn 投影
 

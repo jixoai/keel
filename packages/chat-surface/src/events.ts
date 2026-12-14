@@ -358,6 +358,10 @@ export interface ParsedDecision {
   recommendation?: string;
   status: DecisionStatus;
   answer?: { optionId?: string; text?: string } | string;
+  /** The server froze the countdown; the decision stays open. */
+  paused?: boolean;
+  /** The instant the countdown froze (epoch ms). */
+  pausedAt?: number;
   timestamp?: number;
 }
 
@@ -419,6 +423,8 @@ export function parseDecision(payload: unknown, fallbackStatus: DecisionStatus =
     recommendation: str(p.recommendation) ?? str(p.recommended) ?? str(p.recommendedOptionId),
     status: parseDecisionStatus(p.status) ?? fallbackStatus,
     answer,
+    paused: typeof p.paused === "boolean" ? p.paused : undefined,
+    pausedAt: deadlineMs(p.pausedAt),
     timestamp: num(p.timestamp),
   };
 }
