@@ -110,6 +110,30 @@ test("TUI: 审批到期后显示不可作答状态", async () => {
   expect(app.enabled("label:批准发布")).toBe(false);
 });
 
+test("TUI: 开放审批显示真实剩余时间并按秒走表", async () => {
+  const app = await open("../../App.tsx", {
+    clock: {},
+    host: { params: { fixture: true } },
+  });
+  await app.waitFor("label:打开会话 发布审批", { timeout: 30_000 });
+  await app.press("label:打开会话 发布审批");
+  await app.waitFor("text:需要你的确认");
+  // The fixture decision carries `timeoutAt` (not `deadline`): the card must
+  // still render the server's remaining window as m:ss — a missing deadline
+  // must not fake one. The store's deadline map itself is pinned by
+  // `store.decisions-live.test.ts`; this app runs as its own bundle, so it
+  // cannot read that module instance here.
+  await app.waitFor("text:/剩余 \\d+:\\d{2}/");
+  const first = app.texts().find((line) => /^剩余 \d+:\d{2}$/.test(line));
+  expect(first).toBeDefined();
+  // The waiting interval advances the card's clock once a second.
+  await app.clock!.runFor(1_000);
+  await app.waitFor("text:/剩余 1:\\d{2}/");
+  const second = app.texts().find((line) => /^剩余 \d+:\d{2}$/.test(line));
+  expect(second).toBeDefined();
+  expect(second).not.toBe(first);
+});
+
 test("TUI: 开放审批使用 20px 问题与 kit Button 动作行，作答回显权威状态", async () => {
   const app = await openApp();
   await app.waitFor("label:打开会话 发布审批", { timeout: 30_000 });

@@ -100,6 +100,21 @@ export function timestampOf(payload: Record<string, unknown>, fallback: number):
   return raw < 1e12 ? raw * 1000 : raw;
 }
 
+/** An epoch-ms instant from a deadline-shaped wire value. The durable server
+ * API writes RFC3339 (`harnessext.Decision.Deadline`); a fixture or an older
+ * transport may write epoch seconds or milliseconds. A numeric string is
+ * treated as an epoch, not as a date Date.parse could misread. */
+export function instantOf(value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isFinite(value)) return value < 1e12 ? value * 1000 : value;
+  if (typeof value !== "string") return undefined;
+  const text = value.trim();
+  if (!text) return undefined;
+  const numeric = Number(text);
+  if (Number.isFinite(numeric)) return numeric < 1e12 ? numeric * 1000 : numeric;
+  const parsed = Date.parse(text);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
 export function contentOf(payload: Record<string, unknown>): ContentBlock[] {
   const content = payload.content;
   return Array.isArray(content) ? (content as ContentBlock[]) : [];

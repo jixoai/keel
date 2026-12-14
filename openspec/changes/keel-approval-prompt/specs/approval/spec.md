@@ -8,7 +8,7 @@ The conversation projection MUST preserve decision `kind`, `allowFreeText`, `opt
 #### Scenario: prompt answer
 - **GIVEN** an open decision with `kind=prompt`, no options, and `allowFreeText=true`
 - **WHEN** the user enters text and submits
-- **THEN** the client sends `POST /v1/sessions/{session}/decisions/{id}/answer` at `POST /v1/sessions/{session}/decisions/{id}` with `{text}` and renders submitting, success, conflict, and timeout states.
+- **THEN** the client sends `POST /v1/sessions/{session}/decisions/{id}` with `{text}` and renders submitting, success, conflict, and timeout states.
 
 #### Scenario: option answer remains compatible
 - **GIVEN** an open confirm or choice decision with options

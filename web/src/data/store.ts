@@ -90,7 +90,7 @@ import type {
 } from "./contract";
 import type { ExternalProjectionView } from "./oar-projection";
 import type { UpdateApi } from "./update";
-import { asString, payloadOf, textOf, contentOf } from "./wire";
+import { asString, instantOf, payloadOf, textOf, contentOf } from "./wire";
 import { providerCredentialSecretName } from "./model-catalog";
 import { refreshDeploymentCapabilities, setDeploymentCapabilities } from "./capabilities";
 import type {
@@ -4020,15 +4020,10 @@ class KeelStore {
       const status = asString(payload.status);
       const question = asString(payload.question) ?? asString(payload.prompt) ?? "需要你的确认";
       const decisionId = asString(payload.decisionId) ?? asString(payload.id);
-      const rawDeadline = payload.timeoutAt ?? payload.expiresAt;
-      let deadline: number | undefined;
-      if (typeof rawDeadline === "number" && Number.isFinite(rawDeadline)) {
-        deadline = rawDeadline < 1e12 ? rawDeadline * 1000 : rawDeadline;
-      } else if (typeof rawDeadline === "string") {
-        const parsed = Date.parse(rawDeadline);
-        if (Number.isFinite(parsed)) deadline = parsed;
-      }
-      const projectedDeadline = deadline ?? (typeof payload.deadline === "number" ? payload.deadline : undefined);
+      // `deadline` (RFC3339 on the product wire) wins; older/fixture payloads
+      // name the same fact `timeoutAt`/`expiresAt`. Accept all three and both
+      // epoch scales so the card's countdown never depends on one spelling.
+      const projectedDeadline = instantOf(payload.deadline ?? payload.timeoutAt ?? payload.expiresAt);
       if (decisionId && projectedDeadline !== undefined) {
         this.decisionDeadlines.update((map) => ({ ...map, [decisionId]: projectedDeadline }));
       }
@@ -4104,8 +4099,14 @@ class KeelStore {
         // One row per decision: the poll runs once a second while a turn is
         // parked, so only a row that moved (status, journal seq) is applied.
         const applied = `${row.status}:${row.seq}`;
-        if (row.deadline !== undefined) {
-          this.decisionDeadlines.update((map) => ({ ...map, [row.decisionId]: row.deadline! }));
+        // The http projection normalizes the deadline spellings into
+        // `deadline`; another transport implementing this seam may pass the
+        // raw `timeoutAt`/`expiresAt` (and seconds) through. Accept them all.
+        const aliases = row as DecisionView & { timeoutAt?: unknown; expiresAt?: unknown };
+        const rowDeadline =
+          instantOf(aliases.deadline) ?? instantOf(aliases.timeoutAt) ?? instantOf(aliases.expiresAt);
+        if (rowDeadline !== undefined) {
+          this.decisionDeadlines.update((map) => ({ ...map, [row.decisionId]: rowDeadline }));
         }
         if (this.appliedDecisions.get(row.decisionId) === applied) continue;
         const kind =
@@ -4125,7 +4126,7 @@ class KeelStore {
             question: row.question,
             prompt: row.question,
             ...(row.allowFreeText !== undefined ? { allowFreeText: row.allowFreeText } : {}),
-            ...(row.deadline !== undefined ? { deadline: row.deadline } : {}),
+            ...(rowDeadline !== undefined ? { deadline: rowDeadline } : {}),
             options: row.options.map((option) => ({
               optionId: option.optionId,
               id: option.optionId,

@@ -190,7 +190,13 @@ function RowCell(props: { row: () => Row }) {
           <ApprovalCard
             decision={() => localizeDecision(props.row().decision!)}
             active={() => isActiveDecision(props.row().decision!.decisionId)}
-            timeoutAt={() => store.decisionTimeout(props.row().decision!.decisionId)}
+            timeoutAt={() =>
+              // The store maps the ledger's deadline for this decision; the
+              // projection's own `deadline` is the second copy of the same
+              // server fact, so a transport that lands only in the projection
+              // still shows the true countdown (never an invented one).
+              store.decisionTimeout(props.row().decision!.decisionId) ?? props.row().decision!.deadline
+            }
             submitting={() => !!submitting()[props.row().decision!.decisionId]}
             readOnly={chatViewReadOnly() || store.sessionFreeze().frozen}
             now={() => now()}

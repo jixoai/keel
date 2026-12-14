@@ -70,7 +70,11 @@ interface WireRow {
   status: string;
   kind?: string;
   allowFreeText?: boolean;
-  deadline?: string;
+  /** The product wire's deadline: RFC3339 or epoch seconds/milliseconds. */
+  deadline?: string | number;
+  /** Compatible journal spellings of the same fact. */
+  timeoutAt?: string | number;
+  expiresAt?: string | number;
   answer?: { optionId?: string; text?: string };
 }
 
@@ -175,6 +179,96 @@ test("审批在回合进行中打开：无需刷新，确认卡出现在当前�
     expect(store.decisionTimeout("dec-approve")).toBe(Date.parse(deadline));
     // The whole surface now says 等待确认 instead of 工作中.
     expect(conversationState(store.conversation())).toBe("waiting");
+  } finally {
+    stub.close();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
+test("审批日志只写 timeoutAt：decisionTimeout 仍是真实截止时间", async () => {
+  store.skipBootForTest();
+  const stub = installStub();
+  try {
+    await store.openSession(SESSION);
+    const timeoutAt = Date.now() + 91_000;
+    // A compatible backend (the fixture's shape) names the fact `timeoutAt`;
+    // the projection must normalize it into the same deadline map.
+    stub.journal = [{ ...decision("open"), timeoutAt }];
+    await waitFor(() => store.decisionTimeout("dec-approve") === timeoutAt, 5000);
+    expect(store.decisionTimeout("dec-approve")).toBe(timeoutAt);
+  } finally {
+    stub.close();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
+test("审批日志没有截止时间：不造倒计时，卡片仍可作答", async () => {
+  store.skipBootForTest();
+  const stub = installStub();
+  try {
+    await store.openSession(SESSION);
+    // No `deadline`, `timeoutAt` or `expiresAt`: the card must not invent a
+    // countdown (the approval card only draws the badge when the ledger has
+    // one), while the question itself stays answerable.
+    stub.journal = [decision("open")];
+    await waitFor(() => (store.conversation()?.decisions.length ?? 0) === 1, 4000);
+    expect(store.conversation()?.decisions[0]?.status).toBe("open");
+    expect(store.decisionTimeout("dec-approve")).toBeUndefined();
+  } finally {
+    stub.close();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
+test("审批日志的 deadline 优先，expiresAt 秒值也归一成毫秒", async () => {
+  store.skipBootForTest();
+  const stub = installStub();
+  try {
+    await store.openSession(SESSION);
+    const deadline = Date.now() + 90_000;
+    // `deadline` is the product wire's authority; the epoch-seconds
+    // `expiresAt` alias must not override it.
+    stub.journal = [
+      {
+        ...decision("open"),
+        deadline: new Date(deadline).toISOString(),
+        expiresAt: Math.floor((deadline + 60_000) / 1000),
+        timeoutAt: deadline + 120_000,
+      },
+    ];
+    await waitFor(() => store.decisionTimeout("dec-approve") === deadline, 5000);
+    expect(store.decisionTimeout("dec-approve")).toBe(deadline);
+
+    // Without `deadline`, an `expiresAt` in epoch seconds is normalized.
+    const expiresAt = Math.floor((Date.now() + 95_000) / 1000);
+    stub.journal = [{ ...decision("open"), expiresAt }];
+    await waitFor(() => store.decisionTimeout("dec-approve") === expiresAt * 1000, 5000);
+    expect(store.decisionTimeout("dec-approve")).toBe(expiresAt * 1000);
+  } finally {
+    stub.close();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
+test("决策事件用 RFC3339 deadline 也进入倒计时映射", async () => {
+  store.skipBootForTest();
+  const stub = installStub();
+  try {
+    await store.openSession(SESSION);
+    const deadline = new Date(Date.now() + 80_000).toISOString();
+    // The live decision event carries the same RFC3339 string as the journal;
+    // a countdown must not depend on which of the two arrived first.
+    stub.push({
+      seq: 3,
+      kind: "decision",
+      payload: { decisionId: "dec-live", question: "发布到生产环境？", status: "open", deadline },
+    });
+    await waitFor(() => store.decisionTimeout("dec-live") === Date.parse(deadline), 4000);
+    expect(store.decisionTimeout("dec-live")).toBe(Date.parse(deadline));
   } finally {
     stub.close();
     store.closeSession();

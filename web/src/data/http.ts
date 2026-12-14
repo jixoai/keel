@@ -81,6 +81,7 @@ import type {
   WireEvent,
 } from "./contract";
 import { PartialAccumulator, type PartialFramePayload } from "./partial-stream";
+import { instantOf } from "./wire";
 import { parseQueueFacts } from "./queue";
 import { parseUpdateStatus, type UpdateStatus } from "./update";
 import { parseCommandCatalog } from "./commands";
@@ -1499,17 +1500,17 @@ export class KeelHttp implements SettingsApi, BoardApi {
     return rows.map((raw): DecisionView => {
       const row = asRecord(raw);
       const status = asStatus(row.status);
+      // The product API writes `deadline` (RFC3339); a fixture or a compatible
+      // backend may write `timeoutAt`/`expiresAt` as epoch seconds or
+      // milliseconds. `deadline` stays authoritative when both are present.
+      const deadline = instantOf(row.deadline) ?? instantOf(row.timeoutAt) ?? instantOf(row.expiresAt);
       return {
         decisionId: String(row.decisionId ?? row.id ?? ""),
         seq: numberOr(row.seq, 0),
         ...(typeof row.kind === "string" ? { kind: row.kind } : {}),
         question: String(row.question ?? row.prompt ?? "需要你的确认"),
         ...(typeof row.allowFreeText === "boolean" ? { allowFreeText: row.allowFreeText } : {}),
-        ...(typeof row.deadline === "string" && Number.isFinite(Date.parse(row.deadline))
-          ? { deadline: Date.parse(row.deadline) }
-          : typeof row.deadline === "number" && Number.isFinite(row.deadline)
-            ? { deadline: row.deadline < 1e12 ? row.deadline * 1000 : row.deadline }
-            : {}),
+        ...(deadline !== undefined ? { deadline } : {}),
         options: listOf(row.options).map((option): DecisionView["options"][number] => {
           const entry = asRecord(option);
           return {
