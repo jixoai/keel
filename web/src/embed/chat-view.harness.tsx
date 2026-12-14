@@ -34,13 +34,17 @@ import { store } from "../data/store";
 import type { IdentityApi } from "../data/identity-api";
 import type { TeamTaskView } from "../data/contract";
 import type { SubagentView } from "../data/bots-wire";
-import { color, Button, space, typeScale } from "../ui/kit";
+import { color, Button, space, typeScale, WorkspaceShell } from "../ui/kit";
 
 interface HarnessParams {
   scenario?: string;
   session?: string;
   /** The test-only session switches above the view (long-history TUI case). */
   switch?: boolean;
+  /** Mount the real workspace shell column around the chat view (geometry
+   * cases): a header slot, the main column and its height hand-off, without
+   * the workspace's navigation column. */
+  shell?: boolean;
 }
 
 const params = (host.params ?? {}) as HarnessParams;
@@ -254,7 +258,40 @@ if (frozenScenarios.has(scenario())) {
 const collaborationMode =
   scenario() === "collaboration" || scenario() === "team-only" || scenario() === "collab-slot";
 
+const chatView = () => (
+  <KeelHarnessChatView
+    sessionId={harnessSession()}
+    mode={collaborationMode ? "collaboration" : "captain-only"}
+    visibility={visibilityFor()}
+    composer={composerFor()}
+    readOnly={readOnly}
+    layout="wide"
+    slots={
+      scenario() === "collab-slot"
+        ? { collaboration: <Text testID="host-collab-slot">宿主协作面板</Text> }
+        : undefined
+    }
+    onNavigate={onNavigate}
+    onDecision={onDecision}
+    onApproval={onApproval}
+    onSend={onSend}
+    onStop={onStop}
+    onError={onError}
+    onMention={onMention}
+    onSessionChange={(id) => log(`session:${id ?? "null"}`)}
+  />
+);
+
 function Harness() {
+  if (params.shell) {
+    return (
+      <WorkspaceShell
+        testID="harness-shell"
+        header={<Text testID="harness-shell-title" style={{ fontSize: typeScale.sm, color: color.foreground }}>长会话几何</Text>}
+        main={chatView()}
+      />
+    );
+  }
   return (
     <View style={{ flex: 1, minHeight: 0, flexDirection: "column", backgroundColor: color.background }}>
       {params.switch ? (
@@ -303,27 +340,7 @@ function Harness() {
         </Each>
       </View>
       <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
-        <KeelHarnessChatView
-          sessionId={harnessSession()}
-          mode={collaborationMode ? "collaboration" : "captain-only"}
-          visibility={visibilityFor()}
-          composer={composerFor()}
-          readOnly={readOnly}
-          layout="wide"
-          slots={
-            scenario() === "collab-slot"
-              ? { collaboration: <Text testID="host-collab-slot">宿主协作面板</Text> }
-              : undefined
-          }
-          onNavigate={onNavigate}
-          onDecision={onDecision}
-          onApproval={onApproval}
-          onSend={onSend}
-          onStop={onStop}
-          onError={onError}
-          onMention={onMention}
-          onSessionChange={(id) => log(`session:${id ?? "null"}`)}
-        />
+        {chatView()}
       </View>
     </View>
   );

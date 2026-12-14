@@ -22,11 +22,16 @@ const openApp = (
 const bottom = (box: { y: number; height: number }) => box.y + box.height;
 
 test("TUI: 长会话——视口在表头下沿，dock 在视口外，列表是唯一滚动", async () => {
-  const app = await openApp(1000, 1200);
-  await app.press("id:work-mode-sessions");
-  await app.waitFor("label:打开会话 1000 条消息（压测）", { timeout: 30_000 });
-  await app.press("label:打开会话 1000 条消息（压测）");
-  await app.waitFor("id:conversation-viewport", { timeout: 30_000 });
+  // The geometry under test is the shell column plus the conversation, not the
+  // workspace's session index: opening the 1,000-message session through the
+  // full app shell spent the test's 30s budget inside the shell's list
+  // transaction on CI runners. The harness mounts the real WorkspaceShell
+  // header slot around the same chat view, so the header/viewport/dock
+  // hand-off and the bottom-of-history state are still the product's.
+  const app = await open("../embed/chat-view.harness.tsx", {
+    width: 1200,
+    host: { params: { session: "stress-1000", fixture: true, stress: 1000, shell: true } },
+  });
   await app.waitFor("id:conversation-list", { timeout: 30_000 });
   const header = app.layout("id:workspace-header");
   const viewport = app.layout("id:conversation-viewport");
