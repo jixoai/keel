@@ -821,3 +821,152 @@ func TestWorkIAProjectReadDoesNotRevealUnreadableSessions(t *testing.T) {
 		t.Fatalf("project sessions route revealed an unreadable session: %+v", linked.Sessions)
 	}
 }
+
+// TestWorkIAProjectLinkRequiresReadableSession closes #305: the project-side
+// write paths authorized project.manage only, so a caller could link, unlink or
+// create from a session it cannot read. Every entry point must pass the same
+// session.read relation gate as the session-side routes, before any write.
+func TestWorkIAProjectLinkRequiresReadableSession(t *testing.T) {
+	api, st, tenant, accountID, botID, fa := newWorkIATestAPIWithAccess(t)
+	server := httptest.NewServer(api)
+	defer server.Close()
+	ctx := context.Background()
+
+	readable := createWorkIASession(t, st, tenant, accountID, botID, "readable")
+	hidden := createWorkIASession(t, st, tenant, accountID, botID, "hidden")
+
+	// One project must stay empty after the refused link; another seeds the
+	// existing link that the refused unlink must preserve.
+	linkTarget, err := st.CreateProject(ctx, store.ProjectRecord{
+		TenantID: tenant, ProjectID: uuid.New(), Name: "link-target",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	unlinkTarget, err := st.CreateProject(ctx, store.ProjectRecord{
+		TenantID: tenant, ProjectID: uuid.New(), Name: "unlink-target",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.LinkProjectSession(ctx, tenant, unlinkTarget.ProjectID, hidden, false); err != nil {
+		t.Fatal(err)
+	}
+
+	// The access seam now refuses every session-scoped key on `hidden`, exactly
+	// as the engine denies a session with no satisfying relation.
+	fa.deniedSessionIDs = map[string]bool{hidden.String(): true}
+
+	var forbidden map[string]any
+	if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/projects/"+linkTarget.ProjectID.String()+"/sessions", tenant,
+		map[string]any{"sessionId": hidden.String(), "addMember": true}, &forbidden); code != http.StatusForbidden {
+		t.Fatalf("link unreadable session = %d, want 403", code)
+	}
+	if forbidden["code"] != "forbidden" || forbidden["requiredKey"] != access.KeySessionRead {
+		t.Fatalf("link refusal = %+v", forbidden)
+	}
+	links, err := st.ListProjectSessions(ctx, tenant, linkTarget.ProjectID, 500)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(links) != 0 {
+		t.Fatalf("refused link wrote project_sessions: %+v", links)
+	}
+	members, err := st.ListProjectMembers(ctx, tenant, linkTarget.ProjectID, 500)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(members) != 0 {
+		t.Fatalf("refused addMember wrote project_members: %+v", members)
+	}
+
+	// A nonexistent session takes the same refusal shape: the caller must not
+	// learn whether the id exists by comparing status or reason.
+	missing := uuid.New()
+	fa.deniedSessionIDs[missing.String()] = true
+	var missingBody map[string]any
+	if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/projects/"+linkTarget.ProjectID.String()+"/sessions", tenant,
+		map[string]any{"sessionId": missing.String()}, &missingBody); code != http.StatusForbidden {
+		t.Fatalf("link nonexistent session = %d, want the unreadable refusal", code)
+	}
+	if missingBody["code"] != forbidden["code"] || missingBody["requiredKey"] != forbidden["requiredKey"] {
+		t.Fatalf("nonexistent refusal differs from unreadable: %+v vs %+v", missingBody, forbidden)
+	}
+	if links, err = st.ListProjectSessions(ctx, tenant, linkTarget.ProjectID, 500); err != nil || len(links) != 0 {
+		t.Fatalf("refused nonexistent link wrote rows: %+v err=%v", links, err)
+	}
+
+	// Unlink is the same write: the existing association must survive.
+	if code := doJSON(t, server.Client(), http.MethodDelete, server.URL+"/v1/projects/"+unlinkTarget.ProjectID.String()+"/sessions/"+hidden.String(), tenant, nil, nil); code != http.StatusForbidden {
+		t.Fatalf("unlink unreadable session = %d, want 403", code)
+	}
+	kept, err := st.ListProjectSessions(ctx, tenant, unlinkTarget.ProjectID, 500)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(kept) != 1 || kept[0].SessionID != hidden {
+		t.Fatalf("refused unlink removed the association: %+v", kept)
+	}
+
+	// Create-from-source must refuse before the transaction, leaving no project.
+	before, err := st.ListProjects(ctx, tenant, true, 500)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/projects", tenant,
+		map[string]any{"name": "from-hidden", "sessionId": hidden.String()}, nil); code != http.StatusForbidden {
+		t.Fatalf("create from unreadable session = %d, want 403", code)
+	}
+	after, err := st.ListProjects(ctx, tenant, true, 500)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after) != len(before) {
+		t.Fatalf("refused create wrote a project: before=%d after=%d", len(before), len(after))
+	}
+
+	// Restoring visibility keeps the old success paths and shapes intact.
+	delete(fa.deniedSessionIDs, hidden.String())
+	var linked struct {
+		ProjectID string `json:"projectId"`
+		SessionID string `json:"sessionId"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/projects/"+linkTarget.ProjectID.String()+"/sessions", tenant,
+		map[string]any{"sessionId": readable.String()}, &linked); code != http.StatusCreated {
+		t.Fatalf("link readable session = %d, want 201", code)
+	}
+	if linked.ProjectID != linkTarget.ProjectID.String() || linked.SessionID != readable.String() {
+		t.Fatalf("link response shape = %+v", linked)
+	}
+	var unlinked struct {
+		ProjectID string `json:"projectId"`
+		SessionID string `json:"sessionId"`
+		Removed   bool   `json:"removed"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodDelete, server.URL+"/v1/projects/"+linkTarget.ProjectID.String()+"/sessions/"+readable.String(), tenant, nil, &unlinked); code != http.StatusOK {
+		t.Fatalf("unlink readable session = %d, want 200", code)
+	}
+	if unlinked.ProjectID != linkTarget.ProjectID.String() || unlinked.SessionID != readable.String() || !unlinked.Removed {
+		t.Fatalf("unlink response shape = %+v", unlinked)
+	}
+	var created struct {
+		Project struct {
+			ProjectID string `json:"projectId"`
+		} `json:"project"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/projects", tenant,
+		map[string]any{"name": "from-readable", "sessionId": readable.String()}, &created); code != http.StatusCreated {
+		t.Fatalf("create from readable session = %d, want 201", code)
+	}
+	createdProject, err := uuid.Parse(created.Project.ProjectID)
+	if err != nil {
+		t.Fatalf("created project id %q: %v", created.Project.ProjectID, err)
+	}
+	createdLinks, err := st.ListProjectSessions(ctx, tenant, createdProject, 500)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(createdLinks) != 1 || createdLinks[0].SessionID != readable {
+		t.Fatalf("readable create did not link its source: %+v", createdLinks)
+	}
+}

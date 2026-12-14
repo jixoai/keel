@@ -212,9 +212,11 @@ var rules = []Rule{
 
 	// --- Work IA: Projects, project↔session links and account-scoped pins -----
 	// Project membership is data, not a permission relation, so project.read /
-	// project.manage are tenant-level keys. The session-link handlers also
-	// enforce session visibility; the pin routes use the resource-scoped
-	// session.pin key.
+	// project.manage are tenant-level keys. Every project↔session write (both
+	// link directions and the optional source session on create) additionally
+	// requires session.read visibility on the named session, so project.manage
+	// cannot attach or detach a session the caller cannot read. The pin routes
+	// use the resource-scoped session.pin key.
 	route(http.MethodGet, "/v1/projects", ModeKey, access.KeyProjectRead),
 	route(http.MethodPost, "/v1/projects", ModeKey, access.KeyProjectManage),
 	route(http.MethodGet, "/v1/projects/{id}", ModeKey, access.KeyProjectRead),

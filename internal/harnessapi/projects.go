@@ -223,6 +223,13 @@ func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
 		}
 		source = &id
 	}
+	// The source session is linked by the create, so it is a write on that
+	// session's relation: project.manage alone must not create a project from a
+	// session the caller cannot read. Refuse before the transaction so a denied
+	// call leaves neither a project nor a link behind.
+	if source != nil && !s.authorizeSessionResource(w, r, tenantID, *source, access.KeySessionRead) {
+		return
+	}
 	record := store.ProjectRecord{
 		TenantID: tenantID, ProjectID: uuid.New(), Name: body.Name,
 		Description: body.Description, Logo: body.Logo,
@@ -602,6 +609,13 @@ func (s *Server) linkProjectSession(w http.ResponseWriter, r *http.Request) {
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", "sessionId must be a UUID")
 		return
 	}
+	// The project-side direction is the same write as the session-side route and
+	// must pass the same relation gate: project.manage does not imply readability.
+	// The check runs before the store call, so a refusal writes neither the link
+	// nor (when addMember is set) the project membership.
+	if !s.authorizeSessionResource(w, r, tenantID, sessionID, access.KeySessionRead) {
+		return
+	}
 	created, err := s.cfg.Identity.LinkProjectSession(r.Context(), tenantID, projectID, sessionID, body.AddMember)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
@@ -633,6 +647,12 @@ func (s *Server) unlinkProjectSession(w http.ResponseWriter, r *http.Request) {
 	sessionID, err := uuid.Parse(strings.TrimSpace(r.PathValue("sessionId")))
 	if err != nil {
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", "sessionId must be a UUID")
+		return
+	}
+	// Unlinking mutates the session's associations too; require the same read
+	// relation so project.manage cannot detach a session the caller cannot read.
+	// A refusal keeps the existing project_sessions row.
+	if !s.authorizeSessionResource(w, r, tenantID, sessionID, access.KeySessionRead) {
 		return
 	}
 	if err := s.cfg.Identity.UnlinkProjectSession(r.Context(), tenantID, projectID, sessionID); err != nil {
