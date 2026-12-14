@@ -115,7 +115,7 @@ say "kit-gate: root=$ROOT shots=$SHOTS"
 # 1. The registry: the gallery's optional imports, resolved against what the
 #    kit exports right now (see web/kit/gen-registry.mjs).
 say "-- registry: node web/kit/gen-registry.mjs"
-if node "$KIT/gen-registry.mjs" >"$SHOTS/registry.log" 2>&1; then
+if node "$KIT/gen-registry.mjs" --check >"$SHOTS/registry.log" 2>&1; then
   # Field-boundary match: `missing=0` must not be satisfied by `sub-missing=0`.
   # Negative control (must exit 1):
   #   printf 'manifest=45 missing=1 sub-missing=0\n' | grep -Eq '(^|[[:space:]])missing=0([[:space:]]|$)'
@@ -216,7 +216,7 @@ node "$KIT/gen-registry.mjs" --emit-eval "$SHOTS/probe.js" >"$SHOTS/probe.log" 2
 
 ab() { agent-browser --session "$SESSION" "$@"; }
 
-if ! ab open "http://127.0.0.1:$PORT/" >"$SHOTS/browser-open.log" 2>&1; then
+if ! ab open "http://127.0.0.1:$PORT/?mode=kit" >"$SHOTS/browser-open.log" 2>&1; then
   say "kit-gate: agent-browser could not open the gallery"
   tail -n 10 "$SHOTS/browser-open.log" | sed 's/^/   /'
   exit 1

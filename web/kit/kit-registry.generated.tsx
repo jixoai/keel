@@ -6,9 +6,9 @@
 // is the kit's door, not a gallery bug: land the component, re-run the gate.
 // Every other export the kit has is only listed (kitUnlisted), not imported:
 // a module no manifest entry needs cannot break the gallery's build.
-// kit:      src/ui/kit
+// kit:      ../src/ui/kit
 // barrel:   ../src/ui/kit/index (public exit)
-// exported: 252 (imported 80, unlisted 172)
+// exported: 253 (imported 81, unlisted 172)
 // composite sub-components: 36
 // defined in more than one module (the shortest path wins, others listed):
 //   Accordion: also in ../src/ui/kit/components/accordion
@@ -23,7 +23,7 @@
 //   BreadcrumbItem: also in ../src/ui/kit/components/breadcrumb
 //   BreadcrumbLink: also in ../src/ui/kit/components/breadcrumb
 //   BreadcrumbList: also in ../src/ui/kit/components/breadcrumb
-//   … and 55 more
+//   … and 56 more
 
 import { Accordion as kit0 } from "../src/ui/kit/index";
 import { AccordionItem as kit1 } from "../src/ui/kit/index";
@@ -65,46 +65,47 @@ import { EmptyDescription as kit36 } from "../src/ui/kit/index";
 import { EmptyMedia as kit37 } from "../src/ui/kit/index";
 import { EmptyTitle as kit38 } from "../src/ui/kit/index";
 import { Field as kit39 } from "../src/ui/kit/index";
-import { Input as kit40 } from "../src/ui/kit/index";
-import { Kbd as kit41 } from "../src/ui/kit/index";
-import { Label as kit42 } from "../src/ui/kit/index";
-import { Pagination as kit43 } from "../src/ui/kit/index";
-import { PaginationContent as kit44 } from "../src/ui/kit/index";
-import { PaginationEllipsis as kit45 } from "../src/ui/kit/index";
-import { PaginationItem as kit46 } from "../src/ui/kit/index";
-import { PaginationLink as kit47 } from "../src/ui/kit/index";
-import { PaginationNext as kit48 } from "../src/ui/kit/index";
-import { PaginationPrevious as kit49 } from "../src/ui/kit/index";
-import { Popover as kit50 } from "../src/ui/kit/index";
-import { Progress as kit51 } from "../src/ui/kit/index";
-import { RadioGroup as kit52 } from "../src/ui/kit/index";
-import { ResizablePane as kit53 } from "../src/ui/kit/layout/resizable-pane"; // direct (not re-exported by the barrel)
-import { ResizablePanel as kit54 } from "../src/ui/kit/layout/resizable"; // direct (not re-exported by the barrel)
-import { ResizablePanelGroup as kit55 } from "../src/ui/kit/layout/resizable"; // direct (not re-exported by the barrel)
-import { ScrollArea as kit56 } from "../src/ui/kit/index";
-import { Segmented as kit57 } from "../src/ui/kit/index";
-import { Select as kit58 } from "../src/ui/kit/index";
-import { Separator as kit59 } from "../src/ui/kit/index";
-import { SettingsShell as kit60 } from "../src/ui/kit/layout/settings-shell"; // direct (not re-exported by the barrel)
-import { Sheet as kit61 } from "../src/ui/kit/index";
-import { Sidebar as kit62 } from "../src/ui/kit/layout/sidebar"; // direct (not re-exported by the barrel)
-import { SidePane as kit63 } from "../src/ui/kit/layout/workspace-shell"; // direct (not re-exported by the barrel)
-import { Skeleton as kit64 } from "../src/ui/kit/index";
-import { Spinner as kit65 } from "../src/ui/kit/index";
-import { Switch as kit66 } from "../src/ui/kit/index";
-import { Tab as kit67 } from "../src/ui/kit/index";
-import { Table as kit68 } from "../src/ui/kit/index";
-import { TableBody as kit69 } from "../src/ui/kit/components/table"; // direct (not re-exported by the barrel)
-import { TableBodyRow as kit70 } from "../src/ui/kit/index";
-import { TableHeaderRow as kit71 } from "../src/ui/kit/index";
-import { Tabs as kit72 } from "../src/ui/kit/index";
-import { TabsContent as kit73 } from "../src/ui/kit/index";
-import { Td as kit74 } from "../src/ui/kit/index";
-import { Textarea as kit75 } from "../src/ui/kit/index";
-import { Th as kit76 } from "../src/ui/kit/index";
-import { Toast as kit77 } from "../src/ui/kit/index";
-import { Tooltip as kit78 } from "../src/ui/kit/index";
-import { WorkspaceShell as kit79 } from "../src/ui/kit/layout/workspace-shell"; // direct (not re-exported by the barrel)
+import { IconButton as kit40 } from "../src/ui/kit/index";
+import { Input as kit41 } from "../src/ui/kit/index";
+import { Kbd as kit42 } from "../src/ui/kit/index";
+import { Label as kit43 } from "../src/ui/kit/index";
+import { Pagination as kit44 } from "../src/ui/kit/index";
+import { PaginationContent as kit45 } from "../src/ui/kit/index";
+import { PaginationEllipsis as kit46 } from "../src/ui/kit/index";
+import { PaginationItem as kit47 } from "../src/ui/kit/index";
+import { PaginationLink as kit48 } from "../src/ui/kit/index";
+import { PaginationNext as kit49 } from "../src/ui/kit/index";
+import { PaginationPrevious as kit50 } from "../src/ui/kit/index";
+import { Popover as kit51 } from "../src/ui/kit/index";
+import { Progress as kit52 } from "../src/ui/kit/index";
+import { RadioGroup as kit53 } from "../src/ui/kit/index";
+import { ResizablePane as kit54 } from "../src/ui/kit/layout/resizable-pane"; // direct (not re-exported by the barrel)
+import { ResizablePanel as kit55 } from "../src/ui/kit/layout/resizable"; // direct (not re-exported by the barrel)
+import { ResizablePanelGroup as kit56 } from "../src/ui/kit/layout/resizable"; // direct (not re-exported by the barrel)
+import { ScrollArea as kit57 } from "../src/ui/kit/index";
+import { Segmented as kit58 } from "../src/ui/kit/index";
+import { Select as kit59 } from "../src/ui/kit/index";
+import { Separator as kit60 } from "../src/ui/kit/index";
+import { SettingsShell as kit61 } from "../src/ui/kit/layout/settings-shell"; // direct (not re-exported by the barrel)
+import { Sheet as kit62 } from "../src/ui/kit/index";
+import { Sidebar as kit63 } from "../src/ui/kit/layout/sidebar"; // direct (not re-exported by the barrel)
+import { SidePane as kit64 } from "../src/ui/kit/layout/workspace-shell"; // direct (not re-exported by the barrel)
+import { Skeleton as kit65 } from "../src/ui/kit/index";
+import { Spinner as kit66 } from "../src/ui/kit/index";
+import { Switch as kit67 } from "../src/ui/kit/index";
+import { Tab as kit68 } from "../src/ui/kit/index";
+import { Table as kit69 } from "../src/ui/kit/index";
+import { TableBody as kit70 } from "../src/ui/kit/components/table"; // direct (not re-exported by the barrel)
+import { TableBodyRow as kit71 } from "../src/ui/kit/index";
+import { TableHeaderRow as kit72 } from "../src/ui/kit/index";
+import { Tabs as kit73 } from "../src/ui/kit/index";
+import { TabsContent as kit74 } from "../src/ui/kit/index";
+import { Td as kit75 } from "../src/ui/kit/index";
+import { Textarea as kit76 } from "../src/ui/kit/index";
+import { Th as kit77 } from "../src/ui/kit/index";
+import { Toast as kit78 } from "../src/ui/kit/index";
+import { Tooltip as kit79 } from "../src/ui/kit/index";
+import { WorkspaceShell as kit80 } from "../src/ui/kit/layout/workspace-shell"; // direct (not re-exported by the barrel)
 
 /** name -> the export, for the gallery's dynamic render. */
 export const kitComponents: Record<string, unknown> = {
@@ -148,46 +149,47 @@ export const kitComponents: Record<string, unknown> = {
   "EmptyMedia": kit37,
   "EmptyTitle": kit38,
   "Field": kit39,
-  "Input": kit40,
-  "Kbd": kit41,
-  "Label": kit42,
-  "Pagination": kit43,
-  "PaginationContent": kit44,
-  "PaginationEllipsis": kit45,
-  "PaginationItem": kit46,
-  "PaginationLink": kit47,
-  "PaginationNext": kit48,
-  "PaginationPrevious": kit49,
-  "Popover": kit50,
-  "Progress": kit51,
-  "RadioGroup": kit52,
-  "ResizablePane": kit53,
-  "ResizablePanel": kit54,
-  "ResizablePanelGroup": kit55,
-  "ScrollArea": kit56,
-  "Segmented": kit57,
-  "Select": kit58,
-  "Separator": kit59,
-  "SettingsShell": kit60,
-  "Sheet": kit61,
-  "Sidebar": kit62,
-  "SidePane": kit63,
-  "Skeleton": kit64,
-  "Spinner": kit65,
-  "Switch": kit66,
-  "Tab": kit67,
-  "Table": kit68,
-  "TableBody": kit69,
-  "TableBodyRow": kit70,
-  "TableHeaderRow": kit71,
-  "Tabs": kit72,
-  "TabsContent": kit73,
-  "Td": kit74,
-  "Textarea": kit75,
-  "Th": kit76,
-  "Toast": kit77,
-  "Tooltip": kit78,
-  "WorkspaceShell": kit79,
+  "IconButton": kit40,
+  "Input": kit41,
+  "Kbd": kit42,
+  "Label": kit43,
+  "Pagination": kit44,
+  "PaginationContent": kit45,
+  "PaginationEllipsis": kit46,
+  "PaginationItem": kit47,
+  "PaginationLink": kit48,
+  "PaginationNext": kit49,
+  "PaginationPrevious": kit50,
+  "Popover": kit51,
+  "Progress": kit52,
+  "RadioGroup": kit53,
+  "ResizablePane": kit54,
+  "ResizablePanel": kit55,
+  "ResizablePanelGroup": kit56,
+  "ScrollArea": kit57,
+  "Segmented": kit58,
+  "Select": kit59,
+  "Separator": kit60,
+  "SettingsShell": kit61,
+  "Sheet": kit62,
+  "Sidebar": kit63,
+  "SidePane": kit64,
+  "Skeleton": kit65,
+  "Spinner": kit66,
+  "Switch": kit67,
+  "Tab": kit68,
+  "Table": kit69,
+  "TableBody": kit70,
+  "TableBodyRow": kit71,
+  "TableHeaderRow": kit72,
+  "Tabs": kit73,
+  "TabsContent": kit74,
+  "Td": kit75,
+  "Textarea": kit76,
+  "Th": kit77,
+  "Toast": kit78,
+  "Tooltip": kit79,
+  "WorkspaceShell": kit80,
 };
 
 /** name -> the module it came from (shown in the gallery's source line). */
@@ -232,6 +234,7 @@ export const kitComponentSources: Record<string, string> = {
   "EmptyMedia": "../src/ui/kit/index",
   "EmptyTitle": "../src/ui/kit/index",
   "Field": "../src/ui/kit/index",
+  "IconButton": "../src/ui/kit/index",
   "Input": "../src/ui/kit/index",
   "Kbd": "../src/ui/kit/index",
   "Label": "../src/ui/kit/index",
@@ -316,6 +319,7 @@ export const kitComponentVia: Record<string, string> = {
   "EmptyMedia": "barrel",
   "EmptyTitle": "barrel",
   "Field": "barrel",
+  "IconButton": "barrel",
   "Input": "barrel",
   "Kbd": "barrel",
   "Label": "barrel",
@@ -599,6 +603,7 @@ export const kitDetected: string[] = [
   "useMotion",
   "weight",
   "withoutUndefined",
+  "workshop",
   "WORKSPACE_SHELL_DRAWER_MAX_WIDTH_PX",
   "WORKSPACE_SHELL_HEADER_HEIGHT_PX",
   "WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX",
@@ -689,7 +694,6 @@ export const kitUnlisted: string[] = [
   "glassTabsTray",
   "hairline",
   "handleDragJustEnded",
-  "IconButton",
   "iconSize",
   "initialsOf",
   "InputGroup",
@@ -776,6 +780,7 @@ export const kitUnlisted: string[] = [
   "useMotion",
   "weight",
   "withoutUndefined",
+  "workshop",
   "WORKSPACE_SHELL_DRAWER_MAX_WIDTH_PX",
   "WORKSPACE_SHELL_HEADER_HEIGHT_PX",
   "WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX",

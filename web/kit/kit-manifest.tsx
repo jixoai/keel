@@ -19,9 +19,13 @@ import { color } from "../src/ui/kit/tokens";
 
 export type KitGroupId = "base" | "form" | "container" | "overlay" | "layout" | "block";
 
-export type KitStateId = "default" | "disabled" | "error" | "empty" | "press";
-
+export const PREVIEW_STATES = ["default", "loading", "empty", "error", "permission-denied", "disabled", "expired", "success", "press"] as const;
+export type KitStateId = typeof PREVIEW_STATES[number];
+export type PreviewSource = "kit" | "preview";
 export type KitState = { id: KitStateId; props?: Record<string, unknown> };
+export type PreviewVariant = { id: string; props?: Record<string, unknown> };
+export type PreviewSupport = { supported: true; props?: Record<string, unknown> } | { supported: false; explanation: string };
+export type PreviewEntry = KitEntry & { id: string; source: PreviewSource; category: "primitive" | "composite"; variants: readonly PreviewVariant[]; scenarios: readonly { id: string; containerWidth?: 320 | 720; note: string }[]; containerSensitivity: "container-sensitive" | "container-insensitive"; support: Record<KitStateId, PreviewSupport> };
 
 /** A component the gallery renders dynamically (see the generated registry). */
 export type KitNode = (props: any) => any;
@@ -623,6 +627,12 @@ export const KIT_MANIFEST: KitEntry[] = [
     note: "shadcn 形态：PanelGroup + Panel（handle 4px band / 16px 键盘步长在组件内）",
   },
   {
+    name: "IconButton",
+    group: "base",
+    base: { label: "关闭" },
+    states: TRIO,
+  },
+  {
     name: "ResizablePane",
     wide: true,
     group: "layout",
@@ -733,6 +743,31 @@ export const KIT_MANIFEST: KitEntry[] = [
       { id: "error", props: { children: null } },
     ],
   },
+];
+
+/** Preview renderer names only; renderer modules are resolved by gen-registry.mjs. */
+export const PREVIEW_MANIFEST: PreviewEntry[] = [{
+  id: "ContainerProof", name: "ContainerProof", source: "preview", category: "composite", group: "block",
+  variants: [{ id: "no-variants" }], scenarios: [
+    { id: "narrow", containerWidth: 320, note: "one column" },
+    { id: "wide", containerWidth: 720, note: "two columns" },
+  ], containerSensitivity: "container-sensitive",
+  states: [{ id: "default" }], support: Object.fromEntries(PREVIEW_STATES.map((id) => [id, id === "default" ? { supported: true } : { supported: false, explanation: `ContainerProof does not demonstrate ${id}.` }])) as Record<KitStateId, PreviewSupport>,
+  note: "Two container widths measured inside one unchanged viewport.",
+}];
+
+export const COMPONENTS_MANIFEST: PreviewEntry[] = [
+  ...KIT_MANIFEST.map((entry) => ({
+    ...entry, id: entry.name, source: "kit" as const,
+    category: (entry.compose || entry.group === "block" ? "composite" : "primitive") as "composite" | "primitive",
+    variants: [{ id: "no-variants" }], scenarios: [{ id: "default", note: "manifest example" }],
+    containerSensitivity: "container-insensitive" as const,
+    support: Object.fromEntries(PREVIEW_STATES.map((id) => {
+      const state = (entry.states ?? TRIO).find((candidate) => candidate.id === id);
+      return [id, state ? { supported: true, props: state.props } : { supported: false, explanation: `${entry.name} does not declare ${id}.` }];
+    })) as Record<KitStateId, PreviewSupport>,
+  })),
+  ...PREVIEW_MANIFEST,
 ];
 
 /** Every public name the gate expects (the entry's own name plus its aliases). */

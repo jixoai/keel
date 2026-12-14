@@ -29,6 +29,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_KIT = path.resolve(HERE, "../src/ui/kit");
 const DEFAULT_MANIFEST = path.resolve(HERE, "kit-manifest.tsx");
 const DEFAULT_OUT = path.resolve(HERE, "kit-registry.generated.tsx");
+const DEFAULT_PREVIEW = path.resolve(HERE, "preview");
+const DEFAULT_PREVIEW_OUT = path.resolve(DEFAULT_PREVIEW, "preview-registry.generated.tsx");
 
 const SKIP_DIRS = new Set([".nsh", "node_modules", "dist", ".git", "__tests__", "test", "tests"]);
 const SKIP_FILE = /\.(test|spec)\.[jt]sx?$|\.d\.ts$/;
@@ -38,10 +40,13 @@ function parseArgs(argv) {
     kit: DEFAULT_KIT,
     manifest: DEFAULT_MANIFEST,
     out: DEFAULT_OUT,
+    preview: DEFAULT_PREVIEW,
+    previewOut: DEFAULT_PREVIEW_OUT,
     pages: [],
     emitEval: null,
     emitSections: null,
     emitSection: null,
+    check: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -69,6 +74,9 @@ function parseArgs(argv) {
     } else if (arg === "--kit") args.kit = path.resolve(argv[++i]);
     else if (arg === "--manifest") args.manifest = path.resolve(argv[++i]);
     else if (arg === "--out") args.out = path.resolve(argv[++i]);
+    else if (arg === "--preview") args.preview = path.resolve(argv[++i]);
+    else if (arg === "--preview-out") args.previewOut = path.resolve(argv[++i]);
+    else if (arg === "--check") args.check = true;
     else throw new Error(`unknown argument: ${arg}`);
   }
   return args;
@@ -186,7 +194,9 @@ function resolveSpecifier(fromFile, spec, modules) {
 /** Manifest names, parsed from kit-manifest.tsx (the gate's coverage list). */
 function parseManifest(file) {
   const text = fs.readFileSync(file, "utf8");
-  const lines = text.split("\n");
+  // 产品 registry 只解析 kit 清单；preview renderer 由独立产物承载。
+  const kitText = text.split("export const PREVIEW_MANIFEST")[0];
+  const lines = kitText.split("\n");
   const subNames = new Set();
   const entries = [];
   for (let i = 0; i < lines.length; i++) {
@@ -244,6 +254,19 @@ function importSpecifier(modulePath) {
   return relative.replace(/\.tsx?$/, "");
 }
 
+function parseExcludedExports(manifest) {
+  const text = fs.readFileSync(manifest, "utf8");
+  const block = /export const EXCLUDED_KIT_EXPORTS[^=]*=\s*\{([\s\S]*?)\n\};/.exec(text);
+  if (!block) throw new Error("EXCLUDED_KIT_EXPORTS is missing or not statically parseable");
+  const exclusions = new Map();
+  for (const match of block[1].matchAll(/^\s*([A-Za-z_$][\w$]*):\s*["']([^"']*)["']/gm)) {
+    if (!match[2].trim()) throw new Error(`empty exclusion rationale: ${match[1]}`);
+    exclusions.set(match[1], match[2].trim());
+  }
+  const children = [...exclusions].filter(([, rationale]) => /^Covered as .*composite child/i.test(rationale)).map(([name]) => name);
+  return { exclusions, children };
+}
+
 function generate({ kit, manifest, out }) {
   const modules = scanKit(kit);
   const barrel = findBarrel(kit);
@@ -285,7 +308,14 @@ function generate({ kit, manifest, out }) {
     manifestNames.add(entry.name);
     for (const alias of entry.aliases) manifestNames.add(alias);
   }
-  // Only what the manifest (an alias, or a composite's `need("...")`) can
+  const { exclusions, children } = parseExcludedExports(path.join(path.dirname(manifest), "preview", "preview-manifest.tsx"));
+  const classified = new Set([...manifestNames, ...subNames, ...children, ...exclusions.keys()]);
+  const barrel = findBarrel(kit);
+  const publicNames = names.filter((name) => barrel && barrelReaches(barrel, scanKit(kit), name));
+  const unclassified = publicNames.filter((name) => !classified.has(name));
+  if (unclassified.length) throw new Error(`unclassified public kit exports (${unclassified.length}): ${unclassified.join(", ")}`);
+
+  // Only what the manifest (an alias, or a composite's `need("..."))
   // render is imported: a kit module nothing here needs must not be able to
   // break the gallery's build.
   const needed = new Set([...manifestNames, ...subNames]);
@@ -302,7 +332,7 @@ function generate({ kit, manifest, out }) {
   body.push("// is the kit's door, not a gallery bug: land the component, re-run the gate.");
   body.push("// Every other export the kit has is only listed (kitUnlisted), not imported:");
   body.push("// a module no manifest entry needs cannot break the gallery's build.");
-  body.push(`// kit:      ${path.relative(process.cwd(), kit) || kit}`);
+  body.push(`// kit:      ${path.relative(HERE, kit).split(path.sep).join("/")}`);
   body.push(`// barrel:   ${barrel ? `${importSpecifier(barrel)} (public exit)` : "none (no index.ts)"}`);
   body.push(`// exported: ${names.length} (imported ${imported.length}, unlisted ${unlisted.length})`);
   if (subNames.length > 0) body.push(`// composite sub-components: ${subNames.length}${missingSubs.length ? ` (missing ${missingSubs.join(", ")})` : ""}`);
@@ -516,6 +546,34 @@ function assertPages(files, manifest, subNames = []) {
 
 // ---------------------------------------------------------------------------
 
+function generatePreview({ preview, manifest, previewOut }) {
+  const previewManifest = path.join(preview, "preview-manifest.tsx");
+  const source = fs.existsSync(previewManifest) ? fs.readFileSync(previewManifest, "utf8") : fs.readFileSync(manifest, "utf8");
+  const block = /export const PREVIEW_MANIFEST[^=]*=\s*\[([\s\S]*?)\n\];/.exec(source);
+  if (!block) throw new Error("PREVIEW_MANIFEST is missing or not statically parseable");
+  const names = [...block[1].matchAll(/name:\s*["']([^"']+)["']/g)].map((match) => match[1]);
+  const modules = new Map(walk(preview).map((file) => [file, exportsOf(fs.readFileSync(file, "utf8"))]));
+  const lines = ["// GENERATED by web/kit/gen-registry.mjs — do not edit by hand."];
+  const resolved = [];
+  for (const name of names) {
+    const candidates = [...modules].filter(([, value]) => value.found.has(name));
+    if (candidates.length !== 1) throw new Error(`preview renderer ${name}: expected one export, found ${candidates.length}`);
+    const [file] = candidates[0];
+    const specifier = `./${path.relative(preview, file).replace(/\.tsx?$/, "").split(path.sep).join("/")}`;
+    const symbol = `preview${resolved.length}`;
+    lines.push(`import { ${name} as ${symbol} } from ${JSON.stringify(specifier)};`);
+    resolved.push({ name, symbol, specifier });
+  }
+  lines.push("export const previewComponents: Record<string, unknown> = {");
+  for (const item of resolved) lines.push(`  ${JSON.stringify(item.name)}: ${item.symbol},`);
+  lines.push("};", "export const previewComponentSources: Record<string, string> = {");
+  for (const item of resolved) lines.push(`  ${JSON.stringify(item.name)}: ${JSON.stringify(item.specifier)},`);
+  lines.push("};", "");
+  fs.mkdirSync(path.dirname(previewOut), { recursive: true });
+  fs.writeFileSync(previewOut, `${lines.join("\n")}\n`);
+  return { names, out: previewOut };
+}
+
 function main() {
   const args = parseArgs(process.argv.slice(2));
 
@@ -525,7 +583,16 @@ function main() {
     return 0;
   }
 
+  const before = args.check ? new Map([args.out, args.previewOut].map((file) => [file, fs.existsSync(file) ? fs.readFileSync(file) : null])) : null;
   const generated = generate(args);
+  const previewGenerated = generatePreview({ preview: args.preview, manifest: args.manifest, previewOut: args.previewOut });
+  if (args.check) {
+    const stale = [...before.entries()].filter(([file, bytes]) => !bytes || !fs.readFileSync(file).equals(bytes));
+    for (const [file, bytes] of before) { if (bytes) fs.writeFileSync(file, bytes); else fs.rmSync(file, { force: true }); }
+    if (stale.length) { console.error(`registry stale: ${stale.map(([file]) => path.relative(HERE, file)).join(", ")}`); return 1; }
+    console.log("registry freshness: PASS (kit + preview byte-identical)");
+    return 0;
+  }
 
   if (args.emitSections) {
     fs.writeFileSync(args.emitSections, `${JSON.stringify(generated.groups, null, 2)}\n`);

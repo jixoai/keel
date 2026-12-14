@@ -1,7 +1,5 @@
-// The gallery app's entry. nsh resolves an app directory's entry as App.tsx by
-// convention, so this thin file exists to mount KitGallery.tsx — the gallery
-// itself stays the file a reviewer reads.
+// Standalone review host. The product /kit route keeps its kit-only gallery.
 import { mount } from "nsh";
-import { KitGallery } from "./KitGallery";
+import { ComponentsPreview } from "./ComponentsPreview";
 
-mount(KitGallery);
+mount(ComponentsPreview);
