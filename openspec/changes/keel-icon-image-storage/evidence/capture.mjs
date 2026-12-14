@@ -82,6 +82,21 @@ const jsonSql = (db, statement) => {
   return raw ? JSON.parse(raw) : null;
 };
 
+/** Evidence is committed: a live `file:` web ticket in a URL is a credential.
+ * Replace every ticket query value (and any bare ticket token) before anything
+ * is written to disk. */
+const redactTicketParams = (value) => {
+  const redact = (text) => text
+    .replace(/([?&]ticket=)[^&\s"'<>]*/gi, "$1<redacted>")
+    .replace(/keel_wvt_v1\.[A-Za-z0-9._-]+/g, "<redacted>");
+  if (typeof value === "string") return redact(value);
+  if (Array.isArray(value)) return value.map(redactTicketParams);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, redactTicketParams(child)]));
+  }
+  return value;
+};
+
 const retiredKeys = ["text", "fontSize", "pattern", "gradientStart", "gradientEnd", "gradientAngle", "shape", "preset"];
 const retiredIn = (value) => {
   const found = new Set();
@@ -483,7 +498,7 @@ checks.uncovered = uncovered.length;
 checks.uncoveredIds = uncovered;
 const pass = Object.entries(checks).every(([key, value]) => key === "uncoveredIds" || value === true || (key === "uncovered" && value === 0));
 
-const report = {
+const report = redactTicketParams({
   change: "keel-icon-image-storage",
   issue: 320,
   head: CODE_HEAD,
@@ -507,7 +522,7 @@ const report = {
   negatives,
   db: { project: dbProject, bot: dbBot },
   screenshots,
-};
+});
 writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
 
 const esc = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -527,7 +542,7 @@ const shotCards = THEMES.flatMap((theme) =>
   ),
 ).join("\n");
 
-const html = `<!doctype html>
+const html = redactTicketParams(`<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -577,7 +592,7 @@ code { font-family:ui-monospace, SFMono-Regular, monospace; }
 <div class="card"><pre>${esc(failures.length ? failures.join("\n") : "(none)")}</pre></div>
 </body>
 </html>
-`;
+`);
 writeFileSync(join(OUT, "index.html"), html);
 if (!pass) {
   console.error(`evidence FAIL: ${JSON.stringify(checks, null, 2)}`);

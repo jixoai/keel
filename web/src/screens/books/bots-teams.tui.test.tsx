@@ -411,7 +411,7 @@ test("TUI: Bot 头像——文字输入保存后存储的是图片引用", async
   const avatarLine = view.texts().find((text) => text.startsWith("avatar="));
   const avatar = JSON.parse((avatarLine ?? "avatar=null").slice("avatar=".length));
   expect(avatar.kind).toBe("image");
-  expect(avatar.fileId === "harness-avatar-png" || avatar.fileId === "harness-avatar-svg").toBe(true);
+  expect(avatar.fileId).toBe("harness-avatar-png");
   // The input remains an input; the stored document has no text/preset recipe.
   expect("text" in avatar).toBe(false);
   expect("preset" in avatar).toBe(false);

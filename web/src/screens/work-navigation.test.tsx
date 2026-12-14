@@ -100,7 +100,7 @@ test("work navigation: an account switch drops the search, hits, sheet, source a
   // The stored logo is the rendered image reference, not a text recipe.
   expect(captured.logo).toEqual({ fileId: "harness-logo-image" });
   const mimeLine = app.texts().find((text) => text.startsWith("logo-mime="));
-  expect(mimeLine === "logo-mime=image/png" || mimeLine === "logo-mime=image/svg+xml").toBe(true);
+  expect(mimeLine).toBe("logo-mime=image/png");
 });
 
 test("work navigation: a source session that left the listing is not sent on create", async () => {
