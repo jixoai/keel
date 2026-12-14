@@ -50,5 +50,7 @@
 - [x] TUI/head 状态断言：一次性 navigation projection 错误可见 Retry，点击后 FixtureIdentity 恢复并显示项目；缺 `project.read` 时 capability gate 展示 `需要 project.read 权限才能浏览项目。`。重基后五轮完整手动时钟 App TUI 均 25/25、0 failure；日志 `tui-manual-clock-post-291/`。
 - [x] navigation-data error 实际 IAB fixture 截图：`visual-audit/axis-c/states/error-390-light.png`（390×844 light，项目加载错误 + Retry，无 global reconnect 遮挡）。
 - [x] permission-denied 实际 IAB fixture 截图：`visual-audit/axis-c/states/permission-denied-390-light.png`（390×844 light，`project.read` capability denial 及解释文案）。
-- [ ] 代码复核与 A/B/C 独立复核、P0/P1 销账仍待完成；此前所有指定门禁已在 #291 rebase 后通过，但评审未完成前不冻结新 SHA、不归档整体 change。历史 wall-clock 3/5 及手动时钟 5×21/21、22/22 仅为历史记录，不代表最新实现的复验。
+- [x] Axis A/B/C 复核修正：创建表单渐变输入在 flex wrapper 中受约束；Project chip 定位的旧 Session 行显式高亮并有「已定位」标记，手动一次收起立即隐藏；TUI 覆盖项目展开、标记和折叠标签/行消失。当前 WorkNavigation 重新承载插件侧栏槽；受影响的会话测试显式选 Sessions，避免默认 Bots 视图造成导航前置条件错位。
+- [x] 复验：App TUI 25/25；plugins/slots TUI 3/3；kit-size、kit-icon、shard integrity 与 diff-check PASS。conversation TUI 单文件 13/14；剩余长历史测试独立运行时在长列表操作后以「host did not take the step in 30 s」失败（含无 trace 的过滤复测），非产品断言失败；记录为待解决的 TUI runner/长历史执行问题，未放宽断言。390×844 创建表单最新截图及含 11 张 Axis-C 图像的本地审计报告位于忽略报告目录。
+- [ ] 代码复核与 A/B/C 独立复核、P0/P1 销账仍待完成；长历史 TUI runner 超时也待独立诊断。评审未完成前不归档整体 change。历史 wall-clock 3/5 及手动时钟 5×21/21、22/22 仅为历史记录，不代表最新实现的复验。
 - [ ] Device/Sandbox、Board 关联与其它后续切片未在本 Phase 3a UI slice 中实现；不得据此勾选或归档整体 change。
