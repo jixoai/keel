@@ -154,8 +154,15 @@ test("TUI: 审批箭头游标与 Enter 保持终端快捷作答", async () => {
 
 test("TUI: 运行中的队列、引导与停止保留明确状态", async () => {
   const app = await openApp();
-  await app.waitFor("label:打开会话 会议纪要整理", { timeout: 30_000 });
-  await app.press("label:打开会话 会议纪要整理");
+  // The work surface has one session index; open the fixture session by its
+  // row, after selecting Sessions so the row is not chased through the Bots
+  // grouping while that grouping settles from identity enrichment.
+  await app.press("id:work-mode-sessions");
+  // The row's trailing menu button owns the middle of the terminal row (an
+  // icon-only press target there is wider than its glyph), so press the title
+  // area the reader uses to open the session.
+  await app.waitFor("id:session-row-demo-guide", { timeout: 30_000 });
+  await app.press("id:session-row-demo-guide", { position: { x: 20, y: 16 } });
   await app.waitFor("id:composer-input");
   await app.waitFor("text:/等待引导当前任务/");
   await app.waitFor("id:composer-stop");
@@ -206,74 +213,107 @@ test("TUI: 模型选择区分会话与租户默认，状态栏随当前会话更
 });
 
 test("TUI: 长历史可聚焦翻页，Home/End 跳转且编辑器保留自身按键", async () => {
-  const app = await openApp(1000, 1200);
-  await app.press("id:work-mode-sessions");
-  await app.press("label:打开会话 1000 条消息（压测）");
+  // The embed harness mounts the same chat view on the fixture transport, so
+  // the 1,000-message transcript and its composer are the product's; only the
+  // workspace shell (whose session list is covered elsewhere) is skipped.
+  const app = await open("../embed/chat-view.harness.tsx", {
+    width: 1200,
+    host: { params: { session: "stress-1000", fixture: true, stress: 1000, switch: true } },
+  });
   await app.waitFor("id:conversation-list", { timeout: 30_000 });
   expect(app.texts()).toContain("Page Up/Down 翻页 · Home 最早 · End 最新");
 
-  // `app.texts()` is the visible terminal transcript. Avoid a layout query per
-  // row here: each query walks the full 1,000-message native tree and turns this
-  // viewport assertion into quadratic work under the TUI host.
+  // `app.texts()` is the mounted terminal transcript. A recycled list keeps
+  // rows above and below the clip box, so it is cheap for reading the visible
+  // page but not proof of it; page movement is measured by layout below.
   const stressRows = () =>
     [...new Set(app.texts())].filter(
       (text) => /^压测消息 \d+：/.test(text) && !text.startsWith("压测消息 500"),
     );
   const newestRows = stressRows();
-  await app.scroll("id:conversation-list", -300);
-  await app.waitFor("label:回到底部");
-  const scrolledRows = stressRows();
-  expect(scrolledRows).not.toEqual(newestRows);
+  /** The mounted rows the viewport actually shows: a recycled list keeps rows
+   * above and below the clip box, and those are not the reader's place. */
+  const visibleStressRows = () => {
+    const box = app.layout("id:conversation-list");
+    if (!box) return [];
+    return stressRows().filter((text) => {
+      const laid = app.layout(`id:conversation-list >> text:${text}`);
+      return !!laid && !laid.clipped && laid.y >= box.y - 1 && laid.y + laid.height <= box.y + box.height + 1;
+    });
+  };
 
-  const transcriptCopy = "id:conversation-list >> label:复制 >> nth=0";
-  await app.press(transcriptCopy);
+  // The terminal's keyboard hint is the focus entry: pressing it puts the
+  // focus on the list, which mounts the transcript key scope. Home is the
+  // proof that the focus landed (the oldest turn replaces the tail).
+  const transcriptFocus = "id:transcript-keyboard-hint";
+  await app.press(transcriptFocus);
   await app.keyboard.press("home");
-  await app.waitFor("label:回到底部");
-
   const oldestPage = stressRows();
-  expect(oldestPage.length > 0).toBe(true);
+  expect(oldestPage.some((text) => text.startsWith("压测消息 1："))).toBe(true);
+  expect(oldestPage).not.toEqual(newestRows);
+  expect(app.shows("label:回到底部")).toBe(true);
+
+  // The list recycles a window of rows larger than the viewport, so the text
+  // set can stay the same across one page; the anchor's laid-out y is what
+  // proves the page key moved the transcript.
+  const pageAnchor = oldestPage[0];
+  const pageAnchorTop = app.layout(`id:conversation-list >> text:${pageAnchor}`);
+  expect(pageAnchorTop).toBeDefined();
   await app.keyboard.press("pagedown");
-  await app.waitFor("label:回到底部");
-  const nextPage = stressRows();
-  expect(nextPage).not.toEqual(oldestPage);
+  const pageAnchorDown = app.layout(`id:conversation-list >> text:${pageAnchor}`);
+  expect(pageAnchorDown).toBeDefined();
+  expect(pageAnchorDown!.y).toBeLessThan(pageAnchorTop!.y - 100);
 
   await app.keyboard.press("pageup");
-  await app.waitFor("label:回到底部");
-  await app.wait(100);
-  const anchorText = stressRows()[0];
-  expect(anchorText).toBeDefined();
-  const anchorBefore = app.layout(`id:conversation-list >> text:${anchorText}`);
-  expect(anchorBefore).toBeDefined();
+  const pageAnchorUp = app.layout(`id:conversation-list >> text:${pageAnchor}`);
+  expect(pageAnchorUp).toBeDefined();
+  expect(pageAnchorUp!.y).toBeGreaterThan(pageAnchorDown!.y + 100);
+  const anchorText = pageAnchor;
+  const anchorBefore = pageAnchorUp;
+  const listBefore = app.layout("id:conversation-list");
+  expect(listBefore).toBeDefined();
+  const relativeBefore = anchorBefore!.y - listBefore!.y;
 
-  await app.press("label:打开会话 发布准备周报");
-  await app.waitFor("id:conversation-list");
-  await app.press("label:打开会话 1000 条消息（压测）");
+  // A host session change (the harness switches its `sessionId` prop) opens
+  // another session and comes back; the transcript must restore the reader's
+  // detached place, not silently jump to the bottom.
+  await app.press("id:harness-switch-short");
+  await app.waitFor("text:/本周发布准备已基本就绪/");
+  await app.press("id:harness-switch-stress");
   await app.waitFor("label:回到底部");
-  await app.wait(100);
   const anchorRestored = app.layout(`id:conversation-list >> text:${anchorText}`);
   expect(anchorRestored).toBeDefined();
-  expect(Math.abs(anchorRestored!.y - anchorBefore!.y)).toBeLessThanOrEqual(1);
+  const listRestored = app.layout("id:conversation-list");
+  expect(listRestored).toBeDefined();
+  // The harness's event log above the view can grow between the two readings;
+  // the place that must survive the session change is the anchor's position
+  // inside the transcript, not its page coordinate.
+  const relativeRestored = anchorRestored!.y - listRestored!.y;
+  expect(Math.abs(relativeRestored - relativeBefore)).toBeLessThanOrEqual(1);
 
   await app.type("id:composer-input", "draft stays in the editor");
   await app.keyboard.press("end");
   expect(app.value("id:composer-input")).toBe("draft stays in the editor");
   expect(app.shows("label:回到底部")).toBe(true);
 
-  await app.press(transcriptCopy);
+  await app.press(transcriptFocus);
   await app.keyboard.press("end");
   await app.waitFor("label:回到底部", { state: "gone" });
 
   await app.type("id:composer-input", "detached live update");
   await app.submit("id:composer-input");
   await app.waitFor("text:/正在思考/");
-  await app.scroll("id:conversation-list", -300);
+  await app.press(transcriptFocus);
+  await app.keyboard.press("pageup");
   await app.waitFor("label:回到底部");
-  const liveAnchor = stressRows()[0];
+  const liveVisible = visibleStressRows();
+  const liveAnchor = liveVisible[liveVisible.length - 1];
   expect(liveAnchor).toBeDefined();
   const liveAnchorBefore = app.layout(`id:conversation-list >> text:${liveAnchor}`);
   expect(liveAnchorBefore).toBeDefined();
+  expect(liveAnchorBefore!.clipped).toBe(false);
 
-  await app.wait(4_000);
+  await app.waitFor("text:/同一份界面直接消费 Harness API/", { timeout: 10_000 });
   expect(app.shows("label:回到底部")).toBe(true);
   const liveAnchorAfter = app.layout(`id:conversation-list >> text:${liveAnchor}`);
   expect(liveAnchorAfter).toBeDefined();
@@ -288,7 +328,12 @@ test("TUI: 长历史可聚焦翻页，Home/End 跳转且编辑器保留自身按
   expect(listBox).toBeDefined();
   expect(liveAnchorAfter!.y).toBeGreaterThanOrEqual(listBox!.y - 1);
   expect(liveAnchorAfter!.y + liveAnchorAfter!.height).toBeLessThanOrEqual(listBox!.y + listBox!.height + 1);
-  expect(app.texts()).not.toContain("压测消息 1000：检查长会话的滚动位置与离屏创建。");
+  // The 1,000 messages are 500 user turns: the newest tail is user turn 500.
+  // The mounted window may still hold it while scrolled up, so the property is
+  // that it is outside the viewport, not absent from the native tree.
+  const tailText = "压测消息 500：检查长会话的滚动位置与离屏创建。";
+  const tailBox = app.layout(`id:conversation-list >> text:${tailText}`);
+  expect(tailBox === null || tailBox.clipped || tailBox.y >= listBox!.y + listBox!.height - 1).toBe(true);
   await app.press("label:回到底部");
   await app.waitFor("label:回到底部", { state: "gone" });
   await app.waitFor("text:/同一份界面直接消费 Harness API/");

@@ -34,11 +34,13 @@ import { store } from "../data/store";
 import type { IdentityApi } from "../data/identity-api";
 import type { TeamTaskView } from "../data/contract";
 import type { SubagentView } from "../data/bots-wire";
-import { color, space, typeScale } from "../ui/kit";
+import { color, Button, space, typeScale } from "../ui/kit";
 
 interface HarnessParams {
   scenario?: string;
   session?: string;
+  /** The test-only session switches above the view (long-history TUI case). */
+  switch?: boolean;
 }
 
 const params = (host.params ?? {}) as HarnessParams;
@@ -209,6 +211,13 @@ const sessionFor = (): string => {
 
 const readOnly = scenario() === "readonly" || scenario() === "approval-ro" || scenario() === "readonly-error";
 
+/** The session the host mounts. A host may switch its `sessionId` prop while
+ * the view stays mounted (the product's own session list does the same through
+ * the store); these test switches drive that path so the TUI suite can prove
+ * the transcript restores the reader's place across a session change without
+ * paying the whole workspace shell's cost. */
+const harnessSession = signal(sessionFor());
+
 // Server-frozen scenarios (change keel-session-freeze): the store's freeze
 // projection is what the product reads, not the host's readOnly prop. A host
 // that never set readOnly must still see the lock when the server froze the
@@ -248,6 +257,29 @@ const collaborationMode =
 function Harness() {
   return (
     <View style={{ flex: 1, minHeight: 0, flexDirection: "column", backgroundColor: color.background }}>
+      {params.switch ? (
+        <View
+          testID="harness-session-switch"
+          style={{ flexShrink: 0, flexDirection: "row", gap: space.sm, padding: space.sm, borderBottomWidth: 1, borderBottomColor: color.border }}
+        >
+          <Button
+            testID="harness-switch-stress"
+            variant="ghost"
+            size="sm"
+            label="压测会话"
+            accessibilityLabel="切到压测会话"
+            onPress={() => harnessSession.set("stress-1000")}
+          />
+          <Button
+            testID="harness-switch-short"
+            variant="ghost"
+            size="sm"
+            label="短会话"
+            accessibilityLabel="切到短会话"
+            onPress={() => harnessSession.set("demo-chat")}
+          />
+        </View>
+      ) : null}
       <View
         testID="harness-events"
         style={{
@@ -272,7 +304,7 @@ function Harness() {
       </View>
       <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
         <KeelHarnessChatView
-          sessionId={sessionFor()}
+          sessionId={harnessSession()}
           mode={collaborationMode ? "collaboration" : "captain-only"}
           visibility={visibilityFor()}
           composer={composerFor()}
