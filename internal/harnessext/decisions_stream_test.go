@@ -448,6 +448,36 @@ func TestDecisionExtendIsIdempotentAndTerminalRefusesControl(t *testing.T) {
 	}
 }
 
+func TestDecisionDeadlineBoundaryIsTerminal(t *testing.T) {
+	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	broker := NewDecisionBroker(DecisionBrokerOptions{
+		Store:  NewMemoryDecisionStore(),
+		Logger: testLogger(),
+		Now:    func() time.Time { return now },
+	})
+	defer broker.Close()
+	tenant, session := uuid.New(), uuid.New()
+	decision, _, err := broker.Open(context.Background(), OpenDecisionRequest{
+		TenantID: tenant, SessionID: session, RequestID: "boundary", Prompt: "?", Timeout: time.Minute,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Exactly at the deadline is terminal: "reached", not "strictly past". A
+	// pause must not be able to freeze a countdown whose deadline already won.
+	now = decision.Deadline
+	got, found := broker.Get(context.Background(), tenant, session, uuid.MustParse(decision.DecisionID))
+	if !found || got.Status != DecisionTimedOut {
+		t.Fatalf("deadline boundary = %+v found=%v", got, found)
+	}
+	if _, _, err := broker.AdjustDecisionDeadline(context.Background(), AdjustDecisionDeadlineRequest{
+		TenantID: tenant, SessionID: session, DecisionID: uuid.MustParse(decision.DecisionID),
+		Mode: DecisionDeadlinePause,
+	}); !errors.Is(err, ErrDecisionClosed) {
+		t.Fatalf("pause at the deadline boundary: %v", err)
+	}
+}
+
 func TestDecisionPauseOnOverdueDecisionExpiresIt(t *testing.T) {
 	broker := newStreamBroker(t)
 	tenant, session := uuid.New(), uuid.New()

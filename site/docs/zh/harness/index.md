@@ -57,7 +57,7 @@ keel serve（单进程）
 ├─ HTTP 边缘            /v1/tenants, /v1/sessions/{id}/input, /v1/sessions/{id}/events[/stream],
 │                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:177
 ├─ 产品 API（Harness API）
-│   ├─ 能力发现         GET /v1/capabilities                        internal/harnessapi/api.go:791
+│   ├─ 能力发现         GET /v1/capabilities                        internal/harnessapi/api.go:799
 │   ├─ 会话             GET /v1/sessions, POST …/{id}/cancel        internal/harnessapi/api.go:557
 │   ├─ 审批             GET/POST /v1/sessions/{id}/decisions[/…]    internal/harnessapi/api.go:571
 │   ├─ 任务             POST/PATCH /v1/sessions/{id}/tasks[/…]      internal/harnessapi/task_write.go:100
@@ -71,7 +71,7 @@ keel serve（单进程）
 │   ├─ 插件运行时       声明式插件、generation、反序卸载            internal/harnessext/plugin.go:163
 │   ├─ 插件管理器       清单包、生命周期、权限、审计                internal/harnessext/plugin_manager_ops.go:504
 │   ├─ hook 总线        闭集事件、异步、有界队列                    internal/harnessext/hooks.go:298
-│   ├─ 审批             开/答/等/超时/取消 + durable 行             internal/harnessext/decisions.go:233
+│   ├─ 审批             开/答/等/超时/取消 + durable 行             internal/harnessext/decisions.go:328
 │   ├─ 触发器           interval/cron/webhook + 幂等 + 审计         internal/harnessext/triggers.go:356
 │   ├─ 子代理           带预算与结构化结果的子会话                  internal/harnessext/subagent.go:175
 │   ├─ run 控制         为正在执行的 attempt 注册取消               internal/harnessext/turns.go:263

@@ -597,7 +597,7 @@ func (b *DecisionBroker) List(ctx context.Context, tenantID, sessionID uuid.UUID
 	}
 	now := b.now()
 	for i := range rows {
-		if rows[i].Status == DecisionOpen && !rows[i].Paused && now.After(rows[i].Deadline) {
+		if rows[i].Status == DecisionOpen && !rows[i].Paused && !now.Before(rows[i].Deadline) {
 			rows[i] = b.expireRow(ctx, rows[i])
 			continue
 		}
@@ -843,7 +843,7 @@ func (b *DecisionBroker) Close() {
 // lazily on read makes the timeout survive a restart even when the in-process
 // timer died.
 func (b *DecisionBroker) normalize(ctx context.Context, row DecisionRow) DecisionRow {
-	if row.Status != DecisionOpen || row.Paused || !b.now().After(row.Deadline) {
+	if row.Status != DecisionOpen || row.Paused || b.now().Before(row.Deadline) {
 		return row
 	}
 	return b.expireIfDue(ctx, row, false)
@@ -866,7 +866,7 @@ func (b *DecisionBroker) expireIfDue(ctx context.Context, row DecisionRow, takeL
 	if err != nil {
 		return row
 	}
-	if current.Status != DecisionOpen || current.Paused || !b.now().After(current.Deadline) {
+	if current.Status != DecisionOpen || current.Paused || b.now().Before(current.Deadline) {
 		return current
 	}
 	now := b.now()

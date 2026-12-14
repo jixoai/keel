@@ -71,7 +71,7 @@ keel serve (one process)
 ├─ HTTP edge            /v1/tenants, /v1/sessions/{id}/input, /v1/sessions/{id}/events[/stream],
 │                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:177
 ├─ Product API (Harness API)
-│   ├─ discovery        GET /v1/capabilities                        internal/harnessapi/api.go:791
+│   ├─ discovery        GET /v1/capabilities                        internal/harnessapi/api.go:799
 │   ├─ sessions         GET /v1/sessions, POST …/{id}/cancel        internal/harnessapi/api.go:557
 │   ├─ decisions        GET/POST /v1/sessions/{id}/decisions[/…]    internal/harnessapi/api.go:571
 │   ├─ tasks            POST/PATCH /v1/sessions/{id}/tasks[/…]      internal/harnessapi/task_write.go:100
@@ -85,7 +85,7 @@ keel serve (one process)
 │   ├─ plugin runtime   declarative plugins, generation, reverse unload   internal/harnessext/plugin.go:163
 │   ├─ plugin manager   manifest packages, lifecycle, permissions, audit  internal/harnessext/plugin_manager_ops.go:504
 │   ├─ hook bus         closed event set, async, bounded queue            internal/harnessext/hooks.go:298
-│   ├─ decisions        approval/clarify primitive with durable rows      internal/harnessext/decisions.go:233
+│   ├─ decisions        approval/clarify primitive with durable rows      internal/harnessext/decisions.go:328
 │   ├─ triggers         interval/cron/webhook + idempotency + audit       internal/harnessext/triggers.go:356
 │   ├─ sub-agents       child sessions with budgets and structured result internal/harnessext/subagent.go:175
 │   ├─ run control      cancel registration for the executing attempt     internal/harnessext/turns.go:263
