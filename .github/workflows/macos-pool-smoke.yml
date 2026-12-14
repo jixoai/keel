@@ -15,6 +15,14 @@ name: macOS pool smoke (#235)
 
 on:
   workflow_dispatch:
+  # Bootstrap only: GitHub 404s a workflow_dispatch for a workflow that does
+  # not exist on the default branch (verified: `gh workflow run --ref` and the
+  # raw dispatches API both return 404 "not found on the default branch"), and
+  # this probe must not be merged before it has run. A push to this exact,
+  # temporary branch is therefore the first trigger. It never matches main or
+  # a tag, and the branch is deleted once #235 is settled.
+  push:
+    branches: [task/keel-235-macos-pool-smoke]
 
 permissions:
   contents: read
