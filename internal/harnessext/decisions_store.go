@@ -27,6 +27,10 @@ type decisionDoc struct {
 	AllowFreeText bool             `json:"allowFreeText,omitempty"`
 	CreatedAt     time.Time        `json:"createdAt"`
 	Deadline      time.Time        `json:"deadline"`
+	// Paused/PausedAt persist the server-owned countdown freeze. The remaining
+	// time is Deadline - PausedAt; a paused row never expires.
+	Paused   bool       `json:"paused,omitempty"`
+	PausedAt *time.Time `json:"pausedAt,omitempty"`
 }
 
 // decisionJournal is the Checkpoint document of a decision task row.
@@ -104,6 +108,10 @@ func copyDecisionRow(row DecisionRow) DecisionRow {
 	if row.AnsweredAt != nil {
 		at := *row.AnsweredAt
 		row.AnsweredAt = &at
+	}
+	if row.PausedAt != nil {
+		at := *row.PausedAt
+		row.PausedAt = &at
 	}
 	return row
 }
@@ -230,6 +238,8 @@ func encodeDecisionDoc(row DecisionRow) (json.RawMessage, error) {
 		AllowFreeText: row.AllowFreeText,
 		CreatedAt:     row.CreatedAt,
 		Deadline:      row.Deadline,
+		Paused:        row.Paused,
+		PausedAt:      row.PausedAt,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("harnessext: encode decision: %w", err)
@@ -273,6 +283,8 @@ func decodeDecisionTask(task store.TaskRow) (DecisionRow, error) {
 		Status:        DecisionStatus(task.Status),
 		CreatedAt:     doc.CreatedAt,
 		Deadline:      doc.Deadline,
+		Paused:        doc.Paused,
+		PausedAt:      doc.PausedAt,
 		AnsweredAt:    task.EndedAt,
 		Events:        journal.Events,
 	}
