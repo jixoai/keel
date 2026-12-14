@@ -3669,6 +3669,15 @@ export class FixtureClient implements SettingsApi, BoardApi {
     }
     const last = peer.events[peer.events.length - 1];
     peer.meta.lastSeq = last?.seq ?? 0;
+    // Seed createdAt from the earliest event timestamp instead of construction
+    // wall-clock time (nowISO): same-millisecond seeds used to tie, so
+    // newest-first group order depended on insertion/load order and could
+    // promote an older session to latest (#318). Keep lastMessageAt as-is.
+    const firstAt = peer.events
+      .map((event) => (event.payload as { timestamp?: number } | undefined)?.timestamp)
+      .filter((value): value is number => typeof value === "number" && Number.isFinite(value))
+      .reduce((earliest, value) => Math.min(earliest, value), Infinity);
+    if (Number.isFinite(firstAt)) peer.meta.createdAt = new Date(firstAt).toISOString();
     const lastMessage = [...peer.events]
       .reverse()
       .find((event) => event.kind !== "run.finished" && textPreview(event.payload));
