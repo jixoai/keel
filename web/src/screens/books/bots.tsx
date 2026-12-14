@@ -985,13 +985,13 @@ function BotIdentitySection() {
               testID="bot-avatar-draft-preview"
               imageTestID="bot-avatar-draft-image"
               accessibilityLabel="头像预览"
-              recipe={{
+              recipe={() => ({
                 text: botAvatarText().trim(),
                 fontSize: BOT_AVATAR_FONT_SIZE,
                 displaySize: BOT_AVATAR_DISPLAY_SIZE,
                 shape: "circle",
-              }}
-              palette={{ background: color.brandMuted, foreground: color.foreground, pattern: color.mutedForeground }}
+              })}
+              palette={() => ({ background: color.brandMuted, foreground: color.foreground, pattern: color.mutedForeground })}
               size={BOT_AVATAR_PREVIEW_SIZE}
               shape="circle"
               fallback={<BotMark avatar={bot()?.avatar} name={bot()?.name} size={BOT_AVATAR_PREVIEW_SIZE} />}

@@ -140,28 +140,28 @@ function ProjectLogo(props: { name: string; logo?: ProjectLogoRef; size?: number
 /** The New Project sheet's local preview of the draft. It goes through the
  * same renderer as the saved image, so text/fontSize/pattern/gradient/shape
  * all preview exactly as they will be stored. */
-function ProjectLogoDraftPreview(props: { name: string; draft: ProjectLogoDraft; size?: number }) {
+function ProjectLogoDraftPreview(props: { name: string; draft: () => ProjectLogoDraft; size?: number }) {
   const size = props.size ?? 48;
-  const recipe: IconRecipe = { ...props.draft, displaySize: 48 };
+  const currentDraft = () => props.draft();
   return (
     <IconPreview
       testID="project-logo-preview"
       imageTestID="project-logo-preview-image"
       accessibilityLabel={`${props.name} 项目标志预览`}
-      recipe={recipe}
+      recipe={() => ({ ...currentDraft(), displaySize: 48 })}
       palette={{
         background: color.brandMuted,
         foreground: color.foreground,
         pattern: color.mutedForeground,
       }}
       size={size}
-      shape={props.draft.shape ?? "rounded"}
+      shape={currentDraft().shape ?? "rounded"}
       fallback={(
         <View
           style={{ width: "100%", height: "100%", alignItems: "center", justifyContent: "center", backgroundColor: color.brandMuted }}
         >
           <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
-            {props.draft.text || props.name.slice(0, 1) || "项"}
+            {currentDraft().text || props.name.slice(0, 1) || "项"}
           </Text>
         </View>
       )}
@@ -461,7 +461,7 @@ function ProjectCreateSheet() {
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
               <ProjectLogoDraftPreview
                 name={projectName() || "项目"}
-                draft={{
+                draft={() => ({
                   text: projectLogoText() || projectName().slice(0, 1) || "项",
                   fontSize: Number(projectLogoFontSize()) || typeScale.base,
                   pattern: projectLogoPattern(),
@@ -469,7 +469,7 @@ function ProjectCreateSheet() {
                   gradientEnd: projectLogoEnd(),
                   gradientAngle: Number(projectLogoAngle()) || 135,
                   shape: projectLogoShape(),
-                }}
+                })}
                 size={48}
               />
               <View style={{ flex: 1, flexDirection: "column", gap: space.xs }}>

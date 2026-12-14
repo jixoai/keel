@@ -20,8 +20,10 @@ async function dataUrlOf(blob: Blob): Promise<string> {
 }
 
 export function IconPreview(props: {
-  recipe: IconRecipe;
-  palette: IconPalette;
+  /** A thunk keeps the preview reactive: the editor's draft is signal-backed,
+   * and the effect subscribes by calling this, not by snapshotting props. */
+  recipe: IconRecipe | (() => IconRecipe);
+  palette: IconPalette | (() => IconPalette);
   size?: number;
   shape?: "rounded" | "circle" | "square";
   fallback?: JSX.Element;
@@ -31,20 +33,23 @@ export function IconPreview(props: {
 }) {
   const size = props.size ?? 48;
   const src = signal<string | null>(null);
+  const currentRecipe = (): IconRecipe => (typeof props.recipe === "function" ? props.recipe() : props.recipe);
+  const currentPalette = (): IconPalette => (typeof props.palette === "function" ? props.palette() : props.palette);
   let generation = 0;
   effect(() => {
-    // Read every composition field so a draft edit re-runs this effect.
+    // Calling the thunk reads the editor signals, so a draft edit re-runs this.
+    const source = currentRecipe();
     const recipe: IconRecipe = {
-      text: props.recipe.text,
-      fontSize: props.recipe.fontSize,
-      displaySize: props.recipe.displaySize,
-      pattern: props.recipe.pattern,
-      gradientStart: props.recipe.gradientStart,
-      gradientEnd: props.recipe.gradientEnd,
-      gradientAngle: props.recipe.gradientAngle,
-      shape: props.recipe.shape,
+      text: source.text,
+      fontSize: source.fontSize,
+      displaySize: source.displaySize,
+      pattern: source.pattern,
+      gradientStart: source.gradientStart,
+      gradientEnd: source.gradientEnd,
+      gradientAngle: source.gradientAngle,
+      shape: source.shape,
     };
-    const palette = props.palette;
+    const palette = currentPalette();
     const mine = ++generation;
     if (platform.idiom === "terminal") return; // the terminal draws no images
     void renderIconImage(recipe, palette)
@@ -88,7 +93,7 @@ export function IconPreview(props: {
             }}
           >
             <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
-              {(props.recipe.text ?? "").trim().slice(0, 1) || "?"}
+              {(currentRecipe().text ?? "").trim().slice(0, 1) || "?"}
             </Text>
           </View>
         )
