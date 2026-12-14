@@ -83,6 +83,18 @@ test("TUI: 任务队列——状态 tabs、最早优先、行内状态/依赖/�
   expect(view.shows("id:board-row-812")).toBe(false);
 }, 120_000);
 
+test("TUI: board 次要频道栏默认收起并可通过键盘按钮展开", async () => {
+  const view = await openBoard(390);
+  await view.waitFor("id:board-queue");
+  expect(view.shows("id:board-context-content")).toBe(false);
+  expect(view.shows("id:board-view-queue")).toBe(true);
+  expect(view.accessibility("id:board-context-toggle")?.label).toBe("展开频道与视图");
+  await view.press("id:board-context-toggle");
+  await view.waitFor("id:board-context-content");
+  expect(view.shows("id:board-channel-select")).toBe(true);
+  expect(view.accessibility("id:board-context-toggle")?.label).toBe("收起频道与视图");
+}, 120_000);
+
 test("TUI: 任务队列断线——无刷新按钮，显示断线与重连，重连恢复实时", async () => {
   const view = await harness(1440, "stream-disconnect");
   await view.waitFor("id:board-queue");
@@ -642,6 +654,8 @@ test("TUI: 同步未启用与自动化创建入口 (issue #187)", async () => {
 
 test("TUI: 首屏频道元数据——别名与已归档不出现在切换器 (issue #187 review P1-A)", async () => {
   const view = await harness(1440, "channel-meta");
+  await view.waitFor("id:board-context-toggle");
+  await view.press("id:board-context-toggle");
   await view.waitFor("id:board-channel-select", { timeout: 20_000 });
   // The active channel is work and its alias comes from the admin read that the
   // route effect now preloads; opening 管理频道 is not required.
@@ -670,6 +684,8 @@ test("TUI: 改名失败在表单里可见，不留下卡住的 sheet (issue #187
 
 test("TUI: 只读者首屏也使用别名并隐藏归档频道 (issue #187 review P1-A)", async () => {
   const view = await harness(1440, "channel-meta-reader");
+  await view.waitFor("id:board-context-toggle");
+  await view.press("id:board-context-toggle");
   await view.waitFor("id:board-channel-select", { timeout: 20_000 });
   await view.waitFor("text:/前台/", { timeout: 20_000 });
   await view.press("id:board-channel-select");

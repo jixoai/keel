@@ -90,6 +90,22 @@ test("WEB: 390 同步——出站失败说明换行，重试在视口与裁切�
   expect(view.texts()).toContain("已重新排队");
 }, 120_000);
 
+test("WEB: board 主区占据首屏，频道说明默认收纳且移动端无溢出", async () => {
+  for (const width of [1280, 390]) {
+    const view = await openBoard(width);
+    if (!(await browserTarget(view))) return;
+    const page = view.layout("id:board-page");
+    const queue = view.layout("id:board-queue");
+    expect(page).toBeDefined();
+    expect(queue).toBeDefined();
+    expect(view.shows("id:board-context-content")).toBe(false);
+    expect(queue!.height / page!.height).toBeGreaterThan(0.45);
+    expect(queue!.clipped).toBe(false);
+    expect(page!.clipped).toBe(false);
+    if (width === 390) expect(right(page!)).toBeLessThanOrEqual(width + 1);
+  }
+}, 120_000);
+
 test("WEB: 390 队列——九态页签换成两行、未被压扁，选中页签有自己的下划线", async () => {
   const view = await openBoard(390);
   if (!(await browserTarget(view))) return;

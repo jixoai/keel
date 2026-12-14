@@ -1497,5 +1497,8 @@
   "board.channelOwners.inheritedFrom": "Inherited from %{path}",
   "board.channelOwners.inheritedReadOnly": "Inherited from %{path}; remove it on that parent channel",
   "board.channelOwners.groupLabel": "Group %{name} (system grant)",
-  "board.channelOwners.teamBotLabel": "Team Bot %{name} (shared grant)"
+  "board.channelOwners.teamBotLabel": "Team Bot %{name} (shared grant)",
+  "board.layout.context": "Board context",
+  "board.layout.collapseContext": "Collapse board context",
+  "board.layout.expandContext": "Expand board context"
 }
