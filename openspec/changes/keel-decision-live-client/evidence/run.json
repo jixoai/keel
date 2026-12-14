@@ -1,5 +1,5 @@
 {
-  "head": "169ff1a7627e4ec3aada6de0a8fe7e8a7ea4d502",
+  "head": "23781b4f3eb988d0728cc8b25f2f5a5e072766f6",
   "dist": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/web/dist/web/keel/Keel",
   "base": "http://127.0.0.1:13697",
   "scenarioCount": 5,
@@ -35,12 +35,12 @@
         "prefixedStored": null,
         "appearanceKeys": []
       },
-      "badge": "已暂停 · 剩余 1:59",
+      "badge": "已暂停 · 剩余 1:58",
       "assertion": true,
       "facts": {
         "pauseCalls": 1,
-        "deadline": "2026-12-14T13:01:23.316Z",
-        "pausedAt": "2026-12-14T12:59:24.562Z"
+        "deadline": "2026-12-14T13:35:22.792Z",
+        "pausedAt": "2026-12-14T13:33:24.395Z"
       },
       "pageErrors": []
     },
@@ -62,7 +62,7 @@
       "assertion": true,
       "facts": {
         "pauseCalls": 1,
-        "deadline": "2026-12-14T13:01:25.406Z",
+        "deadline": "2026-12-14T13:35:25.246Z",
         "paused": true
       },
       "pageErrors": []
@@ -86,8 +86,8 @@
       "facts": {
         "pauseCalls": 1,
         "resumeCalls": 1,
-        "pausedDeadline": "2026-12-14T13:01:26.440Z",
-        "deadline": "2026-12-14T13:01:26.488Z"
+        "pausedDeadline": "2026-12-14T13:35:26.231Z",
+        "deadline": "2026-12-14T13:35:26.278Z"
       },
       "pageErrors": []
     },
@@ -126,14 +126,14 @@
         "prefixedStored": null,
         "appearanceKeys": []
       },
-      "badge": "剩余 10:00",
+      "badge": "剩余 9:58",
       "assertion": true,
       "facts": {
         "before": "剩余 2:00",
-        "after": "剩余 10:00",
+        "after": "剩余 9:58",
         "streamConnections": 2,
         "epoch": "epoch-6",
-        "deadline": "2026-12-14T13:09:28.913Z"
+        "deadline": "2026-12-14T13:43:28.691Z"
       },
       "pageErrors": []
     },
@@ -155,8 +155,8 @@
       "assertion": true,
       "facts": {
         "pauseCalls": 1,
-        "deadline": "2026-12-14T13:01:29.702Z",
-        "pausedAt": "2026-12-14T12:59:30.278Z"
+        "deadline": "2026-12-14T13:35:31.074Z",
+        "pausedAt": "2026-12-14T13:33:31.664Z"
       },
       "pageErrors": []
     },
@@ -178,7 +178,7 @@
       "assertion": true,
       "facts": {
         "pauseCalls": 1,
-        "deadline": "2026-12-14T13:01:31.039Z",
+        "deadline": "2026-12-14T13:35:32.459Z",
         "paused": true
       },
       "pageErrors": []
@@ -202,8 +202,8 @@
       "facts": {
         "pauseCalls": 1,
         "resumeCalls": 1,
-        "pausedDeadline": "2026-12-14T13:01:31.915Z",
-        "deadline": "2026-12-14T13:01:31.964Z"
+        "pausedDeadline": "2026-12-14T13:35:33.355Z",
+        "deadline": "2026-12-14T13:35:33.420Z"
       },
       "pageErrors": []
     },
@@ -242,14 +242,14 @@
         "prefixedStored": null,
         "appearanceKeys": []
       },
-      "badge": "剩余 10:00",
+      "badge": "剩余 9:58",
       "assertion": true,
       "facts": {
         "before": "剩余 2:00",
-        "after": "剩余 10:00",
+        "after": "剩余 9:58",
         "streamConnections": 2,
         "epoch": "epoch-12",
-        "deadline": "2026-12-14T13:09:34.185Z"
+        "deadline": "2026-12-14T13:43:35.618Z"
       },
       "pageErrors": []
     },
@@ -274,8 +274,8 @@
       "assertion": true,
       "facts": {
         "pauseCalls": 1,
-        "deadline": "2026-12-14T13:01:34.919Z",
-        "pausedAt": "2026-12-14T12:59:35.483Z"
+        "deadline": "2026-12-14T13:35:37.948Z",
+        "pausedAt": "2026-12-14T13:33:38.620Z"
       },
       "pageErrors": []
     },
@@ -300,7 +300,7 @@
       "assertion": true,
       "facts": {
         "pauseCalls": 1,
-        "deadline": "2026-12-14T13:01:36.288Z",
+        "deadline": "2026-12-14T13:35:39.457Z",
         "paused": true
       },
       "pageErrors": []
@@ -327,8 +327,8 @@
       "facts": {
         "pauseCalls": 1,
         "resumeCalls": 1,
-        "pausedDeadline": "2026-12-14T13:01:37.191Z",
-        "deadline": "2026-12-14T13:01:37.241Z"
+        "pausedDeadline": "2026-12-14T13:35:40.488Z",
+        "deadline": "2026-12-14T13:35:40.552Z"
       },
       "pageErrors": []
     },
@@ -373,14 +373,14 @@
           "keel:appearance"
         ]
       },
-      "badge": "剩余 10:00",
+      "badge": "剩余 9:58",
       "assertion": true,
       "facts": {
         "before": "剩余 2:00",
-        "after": "剩余 10:00",
+        "after": "剩余 9:58",
         "streamConnections": 2,
         "epoch": "epoch-18",
-        "deadline": "2026-12-14T13:09:39.874Z"
+        "deadline": "2026-12-14T13:43:43.499Z"
       },
       "pageErrors": []
     },
@@ -405,8 +405,8 @@
       "assertion": true,
       "facts": {
         "pauseCalls": 1,
-        "deadline": "2026-12-14T13:01:40.632Z",
-        "pausedAt": "2026-12-14T12:59:41.257Z"
+        "deadline": "2026-12-14T13:35:45.913Z",
+        "pausedAt": "2026-12-14T13:33:46.427Z"
       },
       "pageErrors": []
     },
@@ -431,7 +431,7 @@
       "assertion": true,
       "facts": {
         "pauseCalls": 1,
-        "deadline": "2026-12-14T13:01:42.016Z",
+        "deadline": "2026-12-14T13:35:47.194Z",
         "paused": true
       },
       "pageErrors": []
@@ -458,8 +458,8 @@
       "facts": {
         "pauseCalls": 1,
         "resumeCalls": 1,
-        "pausedDeadline": "2026-12-14T13:01:42.934Z",
-        "deadline": "2026-12-14T13:01:42.983Z"
+        "pausedDeadline": "2026-12-14T13:35:48.091Z",
+        "deadline": "2026-12-14T13:35:48.141Z"
       },
       "pageErrors": []
     },
@@ -504,3140 +504,3200 @@
           "keel:appearance"
         ]
       },
-      "badge": "剩余 10:00",
+      "badge": "剩余 9:58",
       "assertion": true,
       "facts": {
         "before": "剩余 2:00",
-        "after": "剩余 10:00",
+        "after": "剩余 9:58",
         "streamConnections": 2,
         "epoch": "epoch-24",
-        "deadline": "2026-12-14T13:09:45.230Z"
+        "deadline": "2026-12-14T13:43:50.384Z"
       },
       "pageErrors": []
     }
   ],
   "requests": [
     {
-      "at": "2026-12-14T12:59:23.725Z",
+      "at": "2026-12-14T13:33:23.468Z",
       "method": "GET",
       "path": "/v1/auth/session",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:23.751Z",
+      "at": "2026-12-14T13:33:23.489Z",
       "method": "GET",
       "path": "/v1/plugins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:23.751Z",
+      "at": "2026-12-14T13:33:23.490Z",
       "method": "GET",
       "path": "/v1/capabilities",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:23.808Z",
+      "at": "2026-12-14T13:33:23.576Z",
       "method": "GET",
       "path": "/v1/triggers",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:23.808Z",
+      "at": "2026-12-14T13:33:23.576Z",
       "method": "GET",
       "path": "/v1/auth/whoami",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:23.809Z",
+      "at": "2026-12-14T13:33:23.581Z",
       "method": "GET",
       "path": "/v1/bots",
       "query": "?limit=100&includeArchived=1"
     },
     {
-      "at": "2026-12-14T12:59:23.810Z",
+      "at": "2026-12-14T13:33:23.581Z",
       "method": "GET",
       "path": "/v1/identity/events",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:23.810Z",
+      "at": "2026-12-14T13:33:23.581Z",
       "method": "GET",
       "path": "/v1/team-bots",
       "query": "?limit=100&includeArchived=1"
     },
     {
-      "at": "2026-12-14T12:59:23.812Z",
+      "at": "2026-12-14T13:33:23.582Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:23.812Z",
+      "at": "2026-12-14T13:33:23.583Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:23.818Z",
+      "at": "2026-12-14T13:33:23.590Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:23.818Z",
+      "at": "2026-12-14T13:33:23.590Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:23.818Z",
+      "at": "2026-12-14T13:33:23.590Z",
       "method": "GET",
       "path": "/v1/sessions",
       "query": "?limit=60"
     },
     {
-      "at": "2026-12-14T12:59:23.823Z",
+      "at": "2026-12-14T13:33:23.593Z",
       "method": "GET",
       "path": "/v1/accounts",
       "query": "?limit=100"
     },
     {
-      "at": "2026-12-14T12:59:23.824Z",
+      "at": "2026-12-14T13:33:23.595Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:23.824Z",
+      "at": "2026-12-14T13:33:23.595Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:23.825Z",
+      "at": "2026-12-14T13:33:23.596Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
       "query": "?after=0&limit=8"
     },
     {
-      "at": "2026-12-14T12:59:24.139Z",
+      "at": "2026-12-14T13:33:24.108Z",
       "method": "GET",
       "path": "/v1/settings/models",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:24.141Z",
+      "at": "2026-12-14T13:33:24.108Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
       "query": "?after=0&limit=2000"
     },
     {
-      "at": "2026-12-14T12:59:24.280Z",
+      "at": "2026-12-14T13:33:24.145Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
       "query": "?after=2&partials=1"
     },
     {
-      "at": "2026-12-14T12:59:24.282Z",
+      "at": "2026-12-14T13:33:24.146Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:24.282Z",
+      "at": "2026-12-14T13:33:24.146Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:24.282Z",
+      "at": "2026-12-14T13:33:24.146Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:24.311Z",
+      "at": "2026-12-14T13:33:24.169Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:24.561Z",
+      "at": "2026-12-14T13:33:24.394Z",
       "method": "POST",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:24.860Z",
+      "at": "2026-12-14T13:33:24.738Z",
       "method": "GET",
       "path": "/v1/sessions",
       "query": "?limit=60"
     },
     {
-      "at": "2026-12-14T12:59:24.863Z",
+      "at": "2026-12-14T13:33:24.741Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
       "query": "?after=0&limit=8"
     },
     {
-      "at": "2026-12-14T12:59:25.673Z",
-      "method": "GET",
-      "path": "/v1/auth/session",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:25.689Z",
-      "method": "GET",
-      "path": "/v1/plugins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:25.689Z",
-      "method": "GET",
-      "path": "/v1/capabilities",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:25.748Z",
-      "method": "GET",
-      "path": "/v1/triggers",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:25.748Z",
-      "method": "GET",
-      "path": "/v1/auth/whoami",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:25.750Z",
-      "method": "GET",
-      "path": "/v1/bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:25.750Z",
-      "method": "GET",
-      "path": "/v1/identity/events",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:25.751Z",
-      "method": "GET",
-      "path": "/v1/team-bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:25.752Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:25.752Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:25.755Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:25.755Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:25.755Z",
-      "method": "GET",
-      "path": "/v1/sessions",
-      "query": "?limit=60"
-    },
-    {
-      "at": "2026-12-14T12:59:25.758Z",
-      "method": "GET",
-      "path": "/v1/accounts",
-      "query": "?limit=100"
-    },
-    {
-      "at": "2026-12-14T12:59:25.760Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:25.760Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:25.760Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=8"
-    },
-    {
-      "at": "2026-12-14T12:59:25.905Z",
-      "method": "GET",
-      "path": "/v1/settings/models",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:25.907Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=2000"
-    },
-    {
-      "at": "2026-12-14T12:59:25.945Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
-      "query": "?after=2&partials=1"
-    },
-    {
-      "at": "2026-12-14T12:59:25.947Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:25.947Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:25.947Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:25.970Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:26.056Z",
+      "at": "2026-12-14T13:33:25.238Z",
       "method": "POST",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:26.715Z",
+      "at": "2026-12-14T13:33:25.504Z",
       "method": "GET",
       "path": "/v1/auth/session",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:26.732Z",
+      "at": "2026-12-14T13:33:25.520Z",
       "method": "GET",
       "path": "/v1/plugins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:26.732Z",
+      "at": "2026-12-14T13:33:25.520Z",
       "method": "GET",
       "path": "/v1/capabilities",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:26.791Z",
+      "at": "2026-12-14T13:33:25.581Z",
       "method": "GET",
       "path": "/v1/triggers",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:26.791Z",
+      "at": "2026-12-14T13:33:25.581Z",
       "method": "GET",
       "path": "/v1/auth/whoami",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:26.793Z",
+      "at": "2026-12-14T13:33:25.583Z",
       "method": "GET",
       "path": "/v1/bots",
       "query": "?limit=100&includeArchived=1"
     },
     {
-      "at": "2026-12-14T12:59:26.793Z",
+      "at": "2026-12-14T13:33:25.583Z",
       "method": "GET",
       "path": "/v1/identity/events",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:26.793Z",
+      "at": "2026-12-14T13:33:25.583Z",
       "method": "GET",
       "path": "/v1/team-bots",
       "query": "?limit=100&includeArchived=1"
     },
     {
-      "at": "2026-12-14T12:59:26.795Z",
+      "at": "2026-12-14T13:33:25.586Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:26.796Z",
+      "at": "2026-12-14T13:33:25.586Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:26.799Z",
+      "at": "2026-12-14T13:33:25.588Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:26.799Z",
+      "at": "2026-12-14T13:33:25.589Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:26.799Z",
+      "at": "2026-12-14T13:33:25.589Z",
       "method": "GET",
       "path": "/v1/sessions",
       "query": "?limit=60"
     },
     {
-      "at": "2026-12-14T12:59:26.804Z",
+      "at": "2026-12-14T13:33:25.592Z",
       "method": "GET",
       "path": "/v1/accounts",
       "query": "?limit=100"
     },
     {
-      "at": "2026-12-14T12:59:26.805Z",
+      "at": "2026-12-14T13:33:25.593Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:26.805Z",
+      "at": "2026-12-14T13:33:25.593Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:26.806Z",
+      "at": "2026-12-14T13:33:25.593Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
       "query": "?after=0&limit=8"
     },
     {
-      "at": "2026-12-14T12:59:26.932Z",
+      "at": "2026-12-14T13:33:25.715Z",
       "method": "GET",
       "path": "/v1/settings/models",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:26.932Z",
+      "at": "2026-12-14T13:33:25.715Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
       "query": "?after=0&limit=2000"
     },
     {
-      "at": "2026-12-14T12:59:26.967Z",
+      "at": "2026-12-14T13:33:25.752Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
       "query": "?after=2&partials=1"
     },
     {
-      "at": "2026-12-14T12:59:26.968Z",
+      "at": "2026-12-14T13:33:25.753Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:26.968Z",
+      "at": "2026-12-14T13:33:25.753Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:26.968Z",
+      "at": "2026-12-14T13:33:25.753Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:26.990Z",
+      "at": "2026-12-14T13:33:25.775Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:27.079Z",
+      "at": "2026-12-14T13:33:25.863Z",
       "method": "POST",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:27.127Z",
+      "at": "2026-12-14T13:33:26.504Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:26.520Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:26.520Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:26.579Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:26.579Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:26.580Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:26.581Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:26.581Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:26.583Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:26.583Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:26.585Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:26.585Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:26.586Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T13:33:26.590Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T13:33:26.592Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:26.592Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:26.592Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T13:33:26.704Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:26.704Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T13:33:26.739Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T13:33:26.740Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:26.740Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:26.740Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:26.760Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:26.854Z",
       "method": "POST",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:27.776Z",
-      "method": "GET",
-      "path": "/v1/auth/session",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:27.791Z",
-      "method": "GET",
-      "path": "/v1/plugins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:27.791Z",
-      "method": "GET",
-      "path": "/v1/capabilities",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:27.852Z",
-      "method": "GET",
-      "path": "/v1/triggers",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:27.852Z",
-      "method": "GET",
-      "path": "/v1/auth/whoami",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:27.853Z",
-      "method": "GET",
-      "path": "/v1/bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:27.853Z",
-      "method": "GET",
-      "path": "/v1/identity/events",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:27.854Z",
-      "method": "GET",
-      "path": "/v1/team-bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:27.855Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:27.855Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:27.858Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:27.858Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:27.858Z",
-      "method": "GET",
-      "path": "/v1/sessions",
-      "query": "?limit=60"
-    },
-    {
-      "at": "2026-12-14T12:59:27.862Z",
-      "method": "GET",
-      "path": "/v1/accounts",
-      "query": "?limit=100"
-    },
-    {
-      "at": "2026-12-14T12:59:27.863Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:27.863Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:27.864Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=8"
-    },
-    {
-      "at": "2026-12-14T12:59:27.917Z",
-      "method": "GET",
-      "path": "/v1/settings/models",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:27.918Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=2000"
-    },
-    {
-      "at": "2026-12-14T12:59:27.949Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
-      "query": "?after=2&partials=1"
-    },
-    {
-      "at": "2026-12-14T12:59:27.950Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:27.950Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:27.951Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:27.971Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:28.668Z",
-      "method": "GET",
-      "path": "/v1/auth/session",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:28.683Z",
-      "method": "GET",
-      "path": "/v1/plugins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:28.683Z",
-      "method": "GET",
-      "path": "/v1/capabilities",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:28.738Z",
-      "method": "GET",
-      "path": "/v1/triggers",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:28.739Z",
-      "method": "GET",
-      "path": "/v1/auth/whoami",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:28.740Z",
-      "method": "GET",
-      "path": "/v1/bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:28.740Z",
-      "method": "GET",
-      "path": "/v1/identity/events",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:28.740Z",
-      "method": "GET",
-      "path": "/v1/team-bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:28.742Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:28.743Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:28.745Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:28.745Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:28.745Z",
-      "method": "GET",
-      "path": "/v1/sessions",
-      "query": "?limit=60"
-    },
-    {
-      "at": "2026-12-14T12:59:28.749Z",
-      "method": "GET",
-      "path": "/v1/accounts",
-      "query": "?limit=100"
-    },
-    {
-      "at": "2026-12-14T12:59:28.750Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:28.750Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:28.750Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=8"
-    },
-    {
-      "at": "2026-12-14T12:59:28.792Z",
-      "method": "GET",
-      "path": "/v1/settings/models",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:28.792Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=2000"
-    },
-    {
-      "at": "2026-12-14T12:59:28.829Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
-      "query": "?after=2&partials=1"
-    },
-    {
-      "at": "2026-12-14T12:59:28.830Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:28.830Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:28.831Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:28.853Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:28.915Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:29.317Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:29.423Z",
-      "method": "GET",
-      "path": "/v1/sessions",
-      "query": "?limit=60"
-    },
-    {
-      "at": "2026-12-14T12:59:29.425Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=8"
-    },
-    {
-      "at": "2026-12-14T12:59:29.964Z",
-      "method": "GET",
-      "path": "/v1/auth/session",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:29.978Z",
-      "method": "GET",
-      "path": "/v1/plugins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:29.979Z",
-      "method": "GET",
-      "path": "/v1/capabilities",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:29.992Z",
-      "method": "GET",
-      "path": "/v1/triggers",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:29.992Z",
-      "method": "GET",
-      "path": "/v1/auth/whoami",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:29.993Z",
-      "method": "GET",
-      "path": "/v1/bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:29.994Z",
-      "method": "GET",
-      "path": "/v1/identity/events",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:29.994Z",
-      "method": "GET",
-      "path": "/v1/team-bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:29.995Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:29.995Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:29.996Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:29.996Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:29.996Z",
-      "method": "GET",
-      "path": "/v1/sessions",
-      "query": "?limit=60"
-    },
-    {
-      "at": "2026-12-14T12:59:30.002Z",
-      "method": "GET",
-      "path": "/v1/accounts",
-      "query": "?limit=100"
-    },
-    {
-      "at": "2026-12-14T12:59:30.002Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:30.003Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:30.003Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=8"
-    },
-    {
-      "at": "2026-12-14T12:59:30.100Z",
-      "method": "GET",
-      "path": "/v1/settings/models",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:30.101Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=2000"
-    },
-    {
-      "at": "2026-12-14T12:59:30.158Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
-      "query": "?after=2&partials=1"
-    },
-    {
-      "at": "2026-12-14T12:59:30.158Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:30.158Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:30.158Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:30.178Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:30.278Z",
+      "at": "2026-12-14T13:33:26.901Z",
       "method": "POST",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:30.756Z",
-      "method": "GET",
-      "path": "/v1/sessions",
-      "query": "?limit=60"
-    },
-    {
-      "at": "2026-12-14T12:59:30.757Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=8"
-    },
-    {
-      "at": "2026-12-14T12:59:31.291Z",
+      "at": "2026-12-14T13:33:27.547Z",
       "method": "GET",
       "path": "/v1/auth/session",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:31.307Z",
+      "at": "2026-12-14T13:33:27.562Z",
       "method": "GET",
       "path": "/v1/plugins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:31.307Z",
+      "at": "2026-12-14T13:33:27.563Z",
       "method": "GET",
       "path": "/v1/capabilities",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:31.321Z",
+      "at": "2026-12-14T13:33:27.622Z",
       "method": "GET",
       "path": "/v1/triggers",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:31.321Z",
+      "at": "2026-12-14T13:33:27.622Z",
       "method": "GET",
       "path": "/v1/auth/whoami",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:31.323Z",
+      "at": "2026-12-14T13:33:27.624Z",
       "method": "GET",
       "path": "/v1/bots",
       "query": "?limit=100&includeArchived=1"
     },
     {
-      "at": "2026-12-14T12:59:31.323Z",
+      "at": "2026-12-14T13:33:27.624Z",
       "method": "GET",
       "path": "/v1/identity/events",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:31.323Z",
+      "at": "2026-12-14T13:33:27.624Z",
       "method": "GET",
       "path": "/v1/team-bots",
       "query": "?limit=100&includeArchived=1"
     },
     {
-      "at": "2026-12-14T12:59:31.323Z",
+      "at": "2026-12-14T13:33:27.626Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:31.324Z",
+      "at": "2026-12-14T13:33:27.626Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:31.325Z",
+      "at": "2026-12-14T13:33:27.628Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:31.325Z",
+      "at": "2026-12-14T13:33:27.628Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:31.325Z",
+      "at": "2026-12-14T13:33:27.628Z",
       "method": "GET",
       "path": "/v1/sessions",
       "query": "?limit=60"
     },
     {
-      "at": "2026-12-14T12:59:31.328Z",
+      "at": "2026-12-14T13:33:27.632Z",
       "method": "GET",
       "path": "/v1/accounts",
       "query": "?limit=100"
     },
     {
-      "at": "2026-12-14T12:59:31.329Z",
+      "at": "2026-12-14T13:33:27.633Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:31.330Z",
+      "at": "2026-12-14T13:33:27.633Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:31.330Z",
+      "at": "2026-12-14T13:33:27.634Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
       "query": "?after=0&limit=8"
     },
     {
-      "at": "2026-12-14T12:59:31.423Z",
+      "at": "2026-12-14T13:33:27.677Z",
       "method": "GET",
       "path": "/v1/settings/models",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:31.423Z",
+      "at": "2026-12-14T13:33:27.678Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
       "query": "?after=0&limit=2000"
     },
     {
-      "at": "2026-12-14T12:59:31.475Z",
+      "at": "2026-12-14T13:33:27.716Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
       "query": "?after=2&partials=1"
     },
     {
-      "at": "2026-12-14T12:59:31.476Z",
+      "at": "2026-12-14T13:33:27.717Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:31.476Z",
+      "at": "2026-12-14T13:33:27.717Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:31.476Z",
+      "at": "2026-12-14T13:33:27.717Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:31.495Z",
+      "at": "2026-12-14T13:33:27.742Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:31.572Z",
+      "at": "2026-12-14T13:33:28.447Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:28.461Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:28.461Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:28.518Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:28.518Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:28.520Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:28.520Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:28.520Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:28.522Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:28.522Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:28.525Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:28.525Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:28.525Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T13:33:28.529Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T13:33:28.530Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:28.530Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:28.530Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T13:33:28.573Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:28.573Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T13:33:28.605Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T13:33:28.606Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:28.607Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:28.607Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:28.628Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:28.692Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:29.199Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T13:33:29.206Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T13:33:29.697Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:30.695Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:31.323Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:31.338Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:31.339Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:31.350Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:31.352Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:31.355Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:31.355Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:31.355Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:31.356Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:31.356Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:31.356Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:31.357Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:31.357Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T13:33:31.359Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T13:33:31.360Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:31.360Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:31.361Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T13:33:31.456Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:31.456Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T13:33:31.517Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T13:33:31.518Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:31.518Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:31.519Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:31.540Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:31.664Z",
       "method": "POST",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:32.174Z",
-      "method": "GET",
-      "path": "/v1/auth/session",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:32.188Z",
-      "method": "GET",
-      "path": "/v1/plugins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:32.188Z",
-      "method": "GET",
-      "path": "/v1/capabilities",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:32.202Z",
-      "method": "GET",
-      "path": "/v1/triggers",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:32.202Z",
-      "method": "GET",
-      "path": "/v1/auth/whoami",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:32.204Z",
-      "method": "GET",
-      "path": "/v1/bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:32.204Z",
-      "method": "GET",
-      "path": "/v1/identity/events",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:32.204Z",
-      "method": "GET",
-      "path": "/v1/team-bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:32.205Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:32.205Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:32.205Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:32.205Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:32.205Z",
+      "at": "2026-12-14T13:33:32.114Z",
       "method": "GET",
       "path": "/v1/sessions",
       "query": "?limit=60"
     },
     {
-      "at": "2026-12-14T12:59:32.209Z",
-      "method": "GET",
-      "path": "/v1/accounts",
-      "query": "?limit=100"
-    },
-    {
-      "at": "2026-12-14T12:59:32.209Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:32.209Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:32.210Z",
+      "at": "2026-12-14T13:33:32.116Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
       "query": "?after=0&limit=8"
     },
     {
-      "at": "2026-12-14T12:59:32.301Z",
-      "method": "GET",
-      "path": "/v1/settings/models",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:32.302Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=2000"
-    },
-    {
-      "at": "2026-12-14T12:59:32.355Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
-      "query": "?after=2&partials=1"
-    },
-    {
-      "at": "2026-12-14T12:59:32.355Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:32.355Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:32.355Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:32.374Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:32.448Z",
+      "at": "2026-12-14T13:33:32.454Z",
       "method": "POST",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:32.498Z",
+      "at": "2026-12-14T13:33:32.724Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:32.741Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:32.742Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:32.755Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:32.756Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:32.757Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:32.757Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:32.758Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:32.758Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:32.758Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:32.759Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:32.759Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:32.759Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T13:33:32.764Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T13:33:32.765Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:32.765Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:32.768Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T13:33:32.862Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:32.862Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T13:33:32.914Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T13:33:32.914Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:32.914Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:32.915Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:32.933Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:33.010Z",
       "method": "POST",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:33.083Z",
+      "at": "2026-12-14T13:33:33.611Z",
       "method": "GET",
       "path": "/v1/auth/session",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:33.097Z",
+      "at": "2026-12-14T13:33:33.625Z",
       "method": "GET",
       "path": "/v1/plugins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:33.097Z",
+      "at": "2026-12-14T13:33:33.625Z",
       "method": "GET",
       "path": "/v1/capabilities",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:33.109Z",
+      "at": "2026-12-14T13:33:33.638Z",
       "method": "GET",
       "path": "/v1/triggers",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:33.109Z",
+      "at": "2026-12-14T13:33:33.639Z",
       "method": "GET",
       "path": "/v1/auth/whoami",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:33.111Z",
+      "at": "2026-12-14T13:33:33.641Z",
       "method": "GET",
       "path": "/v1/bots",
       "query": "?limit=100&includeArchived=1"
     },
     {
-      "at": "2026-12-14T12:59:33.112Z",
+      "at": "2026-12-14T13:33:33.641Z",
       "method": "GET",
       "path": "/v1/identity/events",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:33.112Z",
+      "at": "2026-12-14T13:33:33.642Z",
       "method": "GET",
       "path": "/v1/team-bots",
       "query": "?limit=100&includeArchived=1"
     },
     {
-      "at": "2026-12-14T12:59:33.112Z",
+      "at": "2026-12-14T13:33:33.642Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:33.112Z",
+      "at": "2026-12-14T13:33:33.642Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:33.114Z",
+      "at": "2026-12-14T13:33:33.643Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:33.114Z",
+      "at": "2026-12-14T13:33:33.643Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:33.114Z",
+      "at": "2026-12-14T13:33:33.643Z",
       "method": "GET",
       "path": "/v1/sessions",
       "query": "?limit=60"
     },
     {
-      "at": "2026-12-14T12:59:33.117Z",
+      "at": "2026-12-14T13:33:33.647Z",
       "method": "GET",
       "path": "/v1/accounts",
       "query": "?limit=100"
     },
     {
-      "at": "2026-12-14T12:59:33.118Z",
+      "at": "2026-12-14T13:33:33.647Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:33.118Z",
+      "at": "2026-12-14T13:33:33.647Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:33.118Z",
+      "at": "2026-12-14T13:33:33.648Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
       "query": "?after=0&limit=8"
     },
     {
-      "at": "2026-12-14T12:59:33.215Z",
+      "at": "2026-12-14T13:33:33.745Z",
       "method": "GET",
       "path": "/v1/settings/models",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:33.215Z",
+      "at": "2026-12-14T13:33:33.745Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
       "query": "?after=0&limit=2000"
     },
     {
-      "at": "2026-12-14T12:59:33.274Z",
+      "at": "2026-12-14T13:33:33.796Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
       "query": "?after=2&partials=1"
     },
     {
-      "at": "2026-12-14T12:59:33.274Z",
+      "at": "2026-12-14T13:33:33.797Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:33.274Z",
+      "at": "2026-12-14T13:33:33.797Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:33.275Z",
+      "at": "2026-12-14T13:33:33.797Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:33.293Z",
+      "at": "2026-12-14T13:33:33.817Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:33.929Z",
-      "method": "GET",
-      "path": "/v1/auth/session",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:33.944Z",
-      "method": "GET",
-      "path": "/v1/plugins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:33.944Z",
-      "method": "GET",
-      "path": "/v1/capabilities",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:33.957Z",
-      "method": "GET",
-      "path": "/v1/triggers",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:33.957Z",
-      "method": "GET",
-      "path": "/v1/auth/whoami",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:33.959Z",
-      "method": "GET",
-      "path": "/v1/bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:33.959Z",
-      "method": "GET",
-      "path": "/v1/identity/events",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:33.959Z",
-      "method": "GET",
-      "path": "/v1/team-bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:33.960Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:33.960Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:33.961Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:33.961Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:33.961Z",
-      "method": "GET",
-      "path": "/v1/sessions",
-      "query": "?limit=60"
-    },
-    {
-      "at": "2026-12-14T12:59:33.965Z",
-      "method": "GET",
-      "path": "/v1/accounts",
-      "query": "?limit=100"
-    },
-    {
-      "at": "2026-12-14T12:59:33.966Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:33.966Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:33.966Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=8"
-    },
-    {
-      "at": "2026-12-14T12:59:34.059Z",
-      "method": "GET",
-      "path": "/v1/settings/models",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:34.059Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=2000"
-    },
-    {
-      "at": "2026-12-14T12:59:34.114Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
-      "query": "?after=2&partials=1"
-    },
-    {
-      "at": "2026-12-14T12:59:34.115Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:34.115Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:34.115Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:34.134Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:34.186Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:34.588Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:34.714Z",
-      "method": "GET",
-      "path": "/v1/sessions",
-      "query": "?limit=60"
-    },
-    {
-      "at": "2026-12-14T12:59:34.716Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=8"
-    },
-    {
-      "at": "2026-12-14T12:59:35.178Z",
-      "method": "GET",
-      "path": "/v1/auth/session",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:35.193Z",
-      "method": "GET",
-      "path": "/v1/plugins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:35.193Z",
-      "method": "GET",
-      "path": "/v1/capabilities",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:35.247Z",
-      "method": "GET",
-      "path": "/v1/triggers",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:35.248Z",
-      "method": "GET",
-      "path": "/v1/auth/whoami",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:35.249Z",
-      "method": "GET",
-      "path": "/v1/bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:35.249Z",
-      "method": "GET",
-      "path": "/v1/identity/events",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:35.250Z",
-      "method": "GET",
-      "path": "/v1/team-bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:35.251Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:35.251Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:35.253Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:35.254Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:35.254Z",
-      "method": "GET",
-      "path": "/v1/sessions",
-      "query": "?limit=60"
-    },
-    {
-      "at": "2026-12-14T12:59:35.258Z",
-      "method": "GET",
-      "path": "/v1/accounts",
-      "query": "?limit=100"
-    },
-    {
-      "at": "2026-12-14T12:59:35.259Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:35.259Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:35.260Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=8"
-    },
-    {
-      "at": "2026-12-14T12:59:35.321Z",
-      "method": "GET",
-      "path": "/v1/settings/models",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:35.321Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=2000"
-    },
-    {
-      "at": "2026-12-14T12:59:35.354Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
-      "query": "?after=2&partials=1"
-    },
-    {
-      "at": "2026-12-14T12:59:35.355Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:35.355Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:35.355Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:35.375Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:35.483Z",
+      "at": "2026-12-14T13:33:33.895Z",
       "method": "POST",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:35.946Z",
-      "method": "GET",
-      "path": "/v1/sessions",
-      "query": "?limit=60"
-    },
-    {
-      "at": "2026-12-14T12:59:35.950Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=8"
-    },
-    {
-      "at": "2026-12-14T12:59:36.532Z",
-      "method": "GET",
-      "path": "/v1/auth/session",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:36.547Z",
-      "method": "GET",
-      "path": "/v1/plugins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:36.547Z",
-      "method": "GET",
-      "path": "/v1/capabilities",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:36.605Z",
-      "method": "GET",
-      "path": "/v1/triggers",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:36.605Z",
-      "method": "GET",
-      "path": "/v1/auth/whoami",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:36.606Z",
-      "method": "GET",
-      "path": "/v1/bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:36.606Z",
-      "method": "GET",
-      "path": "/v1/identity/events",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:36.606Z",
-      "method": "GET",
-      "path": "/v1/team-bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:36.608Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:36.608Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:36.611Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:36.611Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:36.611Z",
-      "method": "GET",
-      "path": "/v1/sessions",
-      "query": "?limit=60"
-    },
-    {
-      "at": "2026-12-14T12:59:36.616Z",
-      "method": "GET",
-      "path": "/v1/accounts",
-      "query": "?limit=100"
-    },
-    {
-      "at": "2026-12-14T12:59:36.617Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:36.618Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:36.618Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=8"
-    },
-    {
-      "at": "2026-12-14T12:59:36.668Z",
-      "method": "GET",
-      "path": "/v1/settings/models",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:36.668Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=2000"
-    },
-    {
-      "at": "2026-12-14T12:59:36.699Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
-      "query": "?after=2&partials=1"
-    },
-    {
-      "at": "2026-12-14T12:59:36.699Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:36.700Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:36.700Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:36.720Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:36.799Z",
+      "at": "2026-12-14T13:33:33.960Z",
       "method": "POST",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:37.442Z",
+      "at": "2026-12-14T13:33:34.548Z",
       "method": "GET",
       "path": "/v1/auth/session",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:37.457Z",
+      "at": "2026-12-14T13:33:34.562Z",
       "method": "GET",
       "path": "/v1/plugins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:37.457Z",
+      "at": "2026-12-14T13:33:34.563Z",
       "method": "GET",
       "path": "/v1/capabilities",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:37.513Z",
+      "at": "2026-12-14T13:33:34.579Z",
       "method": "GET",
       "path": "/v1/triggers",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:37.513Z",
+      "at": "2026-12-14T13:33:34.579Z",
       "method": "GET",
       "path": "/v1/auth/whoami",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:37.515Z",
+      "at": "2026-12-14T13:33:34.581Z",
       "method": "GET",
       "path": "/v1/bots",
       "query": "?limit=100&includeArchived=1"
     },
     {
-      "at": "2026-12-14T12:59:37.515Z",
+      "at": "2026-12-14T13:33:34.581Z",
       "method": "GET",
       "path": "/v1/identity/events",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:37.515Z",
+      "at": "2026-12-14T13:33:34.581Z",
       "method": "GET",
       "path": "/v1/team-bots",
       "query": "?limit=100&includeArchived=1"
     },
     {
-      "at": "2026-12-14T12:59:37.517Z",
+      "at": "2026-12-14T13:33:34.582Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:37.517Z",
+      "at": "2026-12-14T13:33:34.582Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:37.519Z",
+      "at": "2026-12-14T13:33:34.583Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:37.519Z",
+      "at": "2026-12-14T13:33:34.583Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:37.519Z",
+      "at": "2026-12-14T13:33:34.583Z",
       "method": "GET",
       "path": "/v1/sessions",
       "query": "?limit=60"
     },
     {
-      "at": "2026-12-14T12:59:37.522Z",
+      "at": "2026-12-14T13:33:34.586Z",
       "method": "GET",
       "path": "/v1/accounts",
       "query": "?limit=100"
     },
     {
-      "at": "2026-12-14T12:59:37.523Z",
+      "at": "2026-12-14T13:33:34.587Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:37.524Z",
+      "at": "2026-12-14T13:33:34.587Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:37.524Z",
+      "at": "2026-12-14T13:33:34.588Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
       "query": "?after=0&limit=8"
     },
     {
-      "at": "2026-12-14T12:59:37.584Z",
+      "at": "2026-12-14T13:33:34.681Z",
       "method": "GET",
       "path": "/v1/settings/models",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:37.584Z",
+      "at": "2026-12-14T13:33:34.681Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
       "query": "?after=0&limit=2000"
     },
     {
-      "at": "2026-12-14T12:59:37.616Z",
+      "at": "2026-12-14T13:33:34.731Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
       "query": "?after=2&partials=1"
     },
     {
-      "at": "2026-12-14T12:59:37.617Z",
+      "at": "2026-12-14T13:33:34.731Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:37.617Z",
+      "at": "2026-12-14T13:33:34.731Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:37.617Z",
+      "at": "2026-12-14T13:33:34.731Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:37.637Z",
+      "at": "2026-12-14T13:33:34.750Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:37.716Z",
+      "at": "2026-12-14T13:33:35.360Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:35.376Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:35.376Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:35.389Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:35.389Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:35.390Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:35.390Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:35.391Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:35.391Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:35.391Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:35.392Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:35.392Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:35.392Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T13:33:35.395Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T13:33:35.396Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:35.396Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:35.396Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T13:33:35.490Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:35.490Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T13:33:35.547Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T13:33:35.548Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:35.548Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:35.548Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:35.566Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:35.619Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:36.146Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T13:33:36.148Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T13:33:36.623Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:37.622Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:38.238Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:38.254Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:38.254Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:38.312Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:38.312Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:38.314Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:38.314Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:38.314Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:38.316Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:38.316Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:38.319Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:38.320Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:38.320Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T13:33:38.325Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T13:33:38.326Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:38.326Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:38.327Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T13:33:38.441Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:38.442Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T13:33:38.482Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T13:33:38.482Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:38.483Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:38.483Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:38.505Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:38.620Z",
       "method": "POST",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:37.767Z",
+      "at": "2026-12-14T13:33:39.079Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T13:33:39.082Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T13:33:39.453Z",
       "method": "POST",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:38.619Z",
+      "at": "2026-12-14T13:33:39.744Z",
       "method": "GET",
       "path": "/v1/auth/session",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:38.637Z",
+      "at": "2026-12-14T13:33:39.761Z",
       "method": "GET",
       "path": "/v1/plugins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:38.637Z",
+      "at": "2026-12-14T13:33:39.761Z",
       "method": "GET",
       "path": "/v1/capabilities",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:38.696Z",
+      "at": "2026-12-14T13:33:39.823Z",
       "method": "GET",
       "path": "/v1/triggers",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:38.696Z",
+      "at": "2026-12-14T13:33:39.823Z",
       "method": "GET",
       "path": "/v1/auth/whoami",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:38.698Z",
+      "at": "2026-12-14T13:33:39.825Z",
       "method": "GET",
       "path": "/v1/bots",
       "query": "?limit=100&includeArchived=1"
     },
     {
-      "at": "2026-12-14T12:59:38.699Z",
+      "at": "2026-12-14T13:33:39.825Z",
       "method": "GET",
       "path": "/v1/identity/events",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:38.699Z",
+      "at": "2026-12-14T13:33:39.825Z",
       "method": "GET",
       "path": "/v1/team-bots",
       "query": "?limit=100&includeArchived=1"
     },
     {
-      "at": "2026-12-14T12:59:38.700Z",
+      "at": "2026-12-14T13:33:39.827Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:38.701Z",
+      "at": "2026-12-14T13:33:39.827Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:38.702Z",
+      "at": "2026-12-14T13:33:39.829Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:38.703Z",
+      "at": "2026-12-14T13:33:39.829Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:38.703Z",
+      "at": "2026-12-14T13:33:39.829Z",
       "method": "GET",
       "path": "/v1/sessions",
       "query": "?limit=60"
     },
     {
-      "at": "2026-12-14T12:59:38.708Z",
+      "at": "2026-12-14T13:33:39.833Z",
       "method": "GET",
       "path": "/v1/accounts",
       "query": "?limit=100"
     },
     {
-      "at": "2026-12-14T12:59:38.709Z",
+      "at": "2026-12-14T13:33:39.834Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:38.709Z",
+      "at": "2026-12-14T13:33:39.835Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:38.709Z",
+      "at": "2026-12-14T13:33:39.835Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
       "query": "?after=0&limit=8"
     },
     {
-      "at": "2026-12-14T12:59:38.769Z",
+      "at": "2026-12-14T13:33:39.961Z",
       "method": "GET",
       "path": "/v1/settings/models",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:38.769Z",
+      "at": "2026-12-14T13:33:39.961Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
       "query": "?after=0&limit=2000"
     },
     {
-      "at": "2026-12-14T12:59:38.807Z",
+      "at": "2026-12-14T13:33:40.002Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
       "query": "?after=2&partials=1"
     },
     {
-      "at": "2026-12-14T12:59:38.808Z",
+      "at": "2026-12-14T13:33:40.002Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:38.808Z",
+      "at": "2026-12-14T13:33:40.003Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:38.808Z",
+      "at": "2026-12-14T13:33:40.003Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:38.830Z",
+      "at": "2026-12-14T13:33:40.026Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:39.615Z",
-      "method": "GET",
-      "path": "/v1/auth/session",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:39.633Z",
-      "method": "GET",
-      "path": "/v1/plugins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:39.633Z",
-      "method": "GET",
-      "path": "/v1/capabilities",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:39.695Z",
-      "method": "GET",
-      "path": "/v1/triggers",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:39.695Z",
-      "method": "GET",
-      "path": "/v1/auth/whoami",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:39.697Z",
-      "method": "GET",
-      "path": "/v1/bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:39.697Z",
-      "method": "GET",
-      "path": "/v1/identity/events",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:39.697Z",
-      "method": "GET",
-      "path": "/v1/team-bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:39.700Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:39.700Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:39.703Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:39.703Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:39.703Z",
-      "method": "GET",
-      "path": "/v1/sessions",
-      "query": "?limit=60"
-    },
-    {
-      "at": "2026-12-14T12:59:39.707Z",
-      "method": "GET",
-      "path": "/v1/accounts",
-      "query": "?limit=100"
-    },
-    {
-      "at": "2026-12-14T12:59:39.709Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:39.709Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:39.709Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=8"
-    },
-    {
-      "at": "2026-12-14T12:59:39.754Z",
-      "method": "GET",
-      "path": "/v1/settings/models",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:39.755Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=2000"
-    },
-    {
-      "at": "2026-12-14T12:59:39.790Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
-      "query": "?after=2&partials=1"
-    },
-    {
-      "at": "2026-12-14T12:59:39.791Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:39.791Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:39.791Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:39.812Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:39.875Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:40.277Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:40.381Z",
-      "method": "GET",
-      "path": "/v1/sessions",
-      "query": "?limit=60"
-    },
-    {
-      "at": "2026-12-14T12:59:40.384Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=8"
-    },
-    {
-      "at": "2026-12-14T12:59:40.887Z",
-      "method": "GET",
-      "path": "/v1/auth/session",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:40.903Z",
-      "method": "GET",
-      "path": "/v1/plugins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:40.903Z",
-      "method": "GET",
-      "path": "/v1/capabilities",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:40.916Z",
-      "method": "GET",
-      "path": "/v1/triggers",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:40.917Z",
-      "method": "GET",
-      "path": "/v1/auth/whoami",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:40.919Z",
-      "method": "GET",
-      "path": "/v1/bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:40.919Z",
-      "method": "GET",
-      "path": "/v1/identity/events",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:40.919Z",
-      "method": "GET",
-      "path": "/v1/team-bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:40.920Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:40.920Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:40.920Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:40.921Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:40.921Z",
-      "method": "GET",
-      "path": "/v1/sessions",
-      "query": "?limit=60"
-    },
-    {
-      "at": "2026-12-14T12:59:40.925Z",
-      "method": "GET",
-      "path": "/v1/accounts",
-      "query": "?limit=100"
-    },
-    {
-      "at": "2026-12-14T12:59:40.926Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:40.926Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:40.926Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=8"
-    },
-    {
-      "at": "2026-12-14T12:59:41.058Z",
-      "method": "GET",
-      "path": "/v1/settings/models",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:41.058Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=2000"
-    },
-    {
-      "at": "2026-12-14T12:59:41.119Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
-      "query": "?after=2&partials=1"
-    },
-    {
-      "at": "2026-12-14T12:59:41.121Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:41.121Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:41.121Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:41.141Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:41.256Z",
+      "at": "2026-12-14T13:33:40.106Z",
       "method": "POST",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:41.717Z",
-      "method": "GET",
-      "path": "/v1/sessions",
-      "query": "?limit=60"
-    },
-    {
-      "at": "2026-12-14T12:59:41.718Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=8"
-    },
-    {
-      "at": "2026-12-14T12:59:42.275Z",
+      "at": "2026-12-14T13:33:40.799Z",
       "method": "GET",
       "path": "/v1/auth/session",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:42.290Z",
+      "at": "2026-12-14T13:33:40.817Z",
       "method": "GET",
       "path": "/v1/plugins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:42.290Z",
+      "at": "2026-12-14T13:33:40.817Z",
       "method": "GET",
       "path": "/v1/capabilities",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:42.302Z",
+      "at": "2026-12-14T13:33:40.879Z",
       "method": "GET",
       "path": "/v1/triggers",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:42.303Z",
+      "at": "2026-12-14T13:33:40.879Z",
       "method": "GET",
       "path": "/v1/auth/whoami",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:42.304Z",
+      "at": "2026-12-14T13:33:40.881Z",
       "method": "GET",
       "path": "/v1/bots",
       "query": "?limit=100&includeArchived=1"
     },
     {
-      "at": "2026-12-14T12:59:42.304Z",
+      "at": "2026-12-14T13:33:40.881Z",
       "method": "GET",
       "path": "/v1/identity/events",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:42.304Z",
+      "at": "2026-12-14T13:33:40.882Z",
       "method": "GET",
       "path": "/v1/team-bots",
       "query": "?limit=100&includeArchived=1"
     },
     {
-      "at": "2026-12-14T12:59:42.305Z",
+      "at": "2026-12-14T13:33:40.884Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:42.305Z",
+      "at": "2026-12-14T13:33:40.884Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:42.306Z",
+      "at": "2026-12-14T13:33:40.886Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:42.306Z",
+      "at": "2026-12-14T13:33:40.887Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:42.306Z",
+      "at": "2026-12-14T13:33:40.888Z",
       "method": "GET",
       "path": "/v1/sessions",
       "query": "?limit=60"
     },
     {
-      "at": "2026-12-14T12:59:42.309Z",
+      "at": "2026-12-14T13:33:40.893Z",
       "method": "GET",
       "path": "/v1/accounts",
       "query": "?limit=100"
     },
     {
-      "at": "2026-12-14T12:59:42.311Z",
+      "at": "2026-12-14T13:33:40.895Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:42.311Z",
+      "at": "2026-12-14T13:33:40.895Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:42.315Z",
+      "at": "2026-12-14T13:33:40.895Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
       "query": "?after=0&limit=8"
     },
     {
-      "at": "2026-12-14T12:59:42.416Z",
+      "at": "2026-12-14T13:33:40.946Z",
       "method": "GET",
       "path": "/v1/settings/models",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:42.417Z",
+      "at": "2026-12-14T13:33:40.946Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
       "query": "?after=0&limit=2000"
     },
     {
-      "at": "2026-12-14T12:59:42.473Z",
+      "at": "2026-12-14T13:33:40.990Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
       "query": "?after=2&partials=1"
     },
     {
-      "at": "2026-12-14T12:59:42.474Z",
+      "at": "2026-12-14T13:33:40.990Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:42.474Z",
+      "at": "2026-12-14T13:33:40.991Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:42.474Z",
+      "at": "2026-12-14T13:33:40.991Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:42.492Z",
+      "at": "2026-12-14T13:33:41.014Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:42.564Z",
+      "at": "2026-12-14T13:33:41.112Z",
       "method": "POST",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:43.207Z",
-      "method": "GET",
-      "path": "/v1/auth/session",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:43.221Z",
-      "method": "GET",
-      "path": "/v1/plugins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:43.221Z",
-      "method": "GET",
-      "path": "/v1/capabilities",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:43.234Z",
-      "method": "GET",
-      "path": "/v1/triggers",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:43.234Z",
-      "method": "GET",
-      "path": "/v1/auth/whoami",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:43.236Z",
-      "method": "GET",
-      "path": "/v1/bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:43.236Z",
-      "method": "GET",
-      "path": "/v1/identity/events",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:43.236Z",
-      "method": "GET",
-      "path": "/v1/team-bots",
-      "query": "?limit=100&includeArchived=1"
-    },
-    {
-      "at": "2026-12-14T12:59:43.237Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:43.237Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:43.238Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:43.238Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:43.238Z",
-      "method": "GET",
-      "path": "/v1/sessions",
-      "query": "?limit=60"
-    },
-    {
-      "at": "2026-12-14T12:59:43.242Z",
-      "method": "GET",
-      "path": "/v1/accounts",
-      "query": "?limit=100"
-    },
-    {
-      "at": "2026-12-14T12:59:43.243Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:43.243Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:43.243Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=8"
-    },
-    {
-      "at": "2026-12-14T12:59:43.341Z",
-      "method": "GET",
-      "path": "/v1/settings/models",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:43.342Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
-      "query": "?after=0&limit=2000"
-    },
-    {
-      "at": "2026-12-14T12:59:43.391Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
-      "query": "?after=2&partials=1"
-    },
-    {
-      "at": "2026-12-14T12:59:43.392Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:43.392Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:43.392Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:43.412Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:43.489Z",
+      "at": "2026-12-14T13:33:41.177Z",
       "method": "POST",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:43.539Z",
+      "at": "2026-12-14T13:33:41.583Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T13:33:41.607Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T13:33:42.150Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:42.167Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:42.167Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:42.233Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:42.233Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:42.235Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:42.235Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:42.235Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:42.238Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:42.238Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:42.241Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:42.241Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:42.241Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T13:33:42.247Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T13:33:42.249Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:42.249Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:42.249Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T13:33:42.308Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:42.309Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T13:33:42.360Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T13:33:42.361Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:42.361Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:42.362Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:42.389Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:43.149Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:43.168Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:43.168Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:43.231Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:43.231Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:43.233Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:43.233Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:43.233Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:43.235Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:43.235Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:43.238Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:43.238Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:43.239Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T13:33:43.242Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T13:33:43.244Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:43.244Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:43.244Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T13:33:43.366Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:43.367Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T13:33:43.402Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T13:33:43.404Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:43.404Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:43.404Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:43.426Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:43.499Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:43.995Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T13:33:43.997Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T13:33:44.502Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:45.502Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:46.164Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:46.179Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:46.179Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:46.191Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:46.192Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:46.193Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:46.193Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:46.193Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:46.194Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:46.194Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:46.195Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:46.195Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:46.195Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T13:33:46.199Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T13:33:46.199Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:46.199Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:46.200Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T13:33:46.247Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:46.248Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T13:33:46.298Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T13:33:46.299Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:46.299Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:46.299Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:46.318Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:46.426Z",
       "method": "POST",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:44.134Z",
+      "at": "2026-12-14T13:33:46.896Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T13:33:46.898Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T13:33:47.191Z",
+      "method": "POST",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:47.466Z",
       "method": "GET",
       "path": "/v1/auth/session",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:44.153Z",
+      "at": "2026-12-14T13:33:47.482Z",
       "method": "GET",
       "path": "/v1/plugins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:44.156Z",
+      "at": "2026-12-14T13:33:47.482Z",
       "method": "GET",
       "path": "/v1/capabilities",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:44.167Z",
+      "at": "2026-12-14T13:33:47.495Z",
       "method": "GET",
       "path": "/v1/triggers",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:44.167Z",
+      "at": "2026-12-14T13:33:47.495Z",
       "method": "GET",
       "path": "/v1/auth/whoami",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:44.169Z",
+      "at": "2026-12-14T13:33:47.497Z",
       "method": "GET",
       "path": "/v1/bots",
       "query": "?limit=100&includeArchived=1"
     },
     {
-      "at": "2026-12-14T12:59:44.169Z",
+      "at": "2026-12-14T13:33:47.498Z",
       "method": "GET",
       "path": "/v1/identity/events",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:44.170Z",
+      "at": "2026-12-14T13:33:47.498Z",
       "method": "GET",
       "path": "/v1/team-bots",
       "query": "?limit=100&includeArchived=1"
     },
     {
-      "at": "2026-12-14T12:59:44.171Z",
+      "at": "2026-12-14T13:33:47.500Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:44.171Z",
+      "at": "2026-12-14T13:33:47.500Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:44.172Z",
-      "method": "GET",
-      "path": "/v1/projects",
-      "query": "?limit=200"
-    },
-    {
-      "at": "2026-12-14T12:59:44.172Z",
-      "method": "GET",
-      "path": "/v1/session-pins",
-      "query": ""
-    },
-    {
-      "at": "2026-12-14T12:59:44.172Z",
+      "at": "2026-12-14T13:33:47.500Z",
       "method": "GET",
       "path": "/v1/sessions",
       "query": "?limit=60"
     },
     {
-      "at": "2026-12-14T12:59:44.177Z",
-      "method": "GET",
-      "path": "/v1/accounts",
-      "query": "?limit=100"
-    },
-    {
-      "at": "2026-12-14T12:59:44.178Z",
+      "at": "2026-12-14T13:33:47.501Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:44.178Z",
+      "at": "2026-12-14T13:33:47.501Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:44.179Z",
+      "at": "2026-12-14T13:33:47.504Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T13:33:47.504Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
       "query": "?after=0&limit=8"
     },
     {
-      "at": "2026-12-14T12:59:44.275Z",
+      "at": "2026-12-14T13:33:47.507Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:47.507Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:47.593Z",
       "method": "GET",
       "path": "/v1/settings/models",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:44.276Z",
+      "at": "2026-12-14T13:33:47.593Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
       "query": "?after=0&limit=2000"
     },
     {
-      "at": "2026-12-14T12:59:44.326Z",
+      "at": "2026-12-14T13:33:47.645Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
       "query": "?after=2&partials=1"
     },
     {
-      "at": "2026-12-14T12:59:44.326Z",
+      "at": "2026-12-14T13:33:47.646Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:44.326Z",
+      "at": "2026-12-14T13:33:47.646Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:44.327Z",
+      "at": "2026-12-14T13:33:47.646Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:44.345Z",
+      "at": "2026-12-14T13:33:47.664Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:44.971Z",
+      "at": "2026-12-14T13:33:47.742Z",
+      "method": "POST",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:48.357Z",
       "method": "GET",
       "path": "/v1/auth/session",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:44.986Z",
+      "at": "2026-12-14T13:33:48.371Z",
       "method": "GET",
       "path": "/v1/plugins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:44.986Z",
+      "at": "2026-12-14T13:33:48.372Z",
       "method": "GET",
       "path": "/v1/capabilities",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:44.998Z",
+      "at": "2026-12-14T13:33:48.384Z",
       "method": "GET",
       "path": "/v1/triggers",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:44.998Z",
+      "at": "2026-12-14T13:33:48.384Z",
       "method": "GET",
       "path": "/v1/auth/whoami",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:45.000Z",
+      "at": "2026-12-14T13:33:48.386Z",
       "method": "GET",
       "path": "/v1/bots",
       "query": "?limit=100&includeArchived=1"
     },
     {
-      "at": "2026-12-14T12:59:45.001Z",
+      "at": "2026-12-14T13:33:48.386Z",
       "method": "GET",
       "path": "/v1/identity/events",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:45.001Z",
+      "at": "2026-12-14T13:33:48.386Z",
       "method": "GET",
       "path": "/v1/team-bots",
       "query": "?limit=100&includeArchived=1"
     },
     {
-      "at": "2026-12-14T12:59:45.001Z",
+      "at": "2026-12-14T13:33:48.387Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:45.001Z",
+      "at": "2026-12-14T13:33:48.387Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:45.002Z",
+      "at": "2026-12-14T13:33:48.388Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:45.002Z",
+      "at": "2026-12-14T13:33:48.388Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:45.002Z",
+      "at": "2026-12-14T13:33:48.389Z",
       "method": "GET",
       "path": "/v1/sessions",
       "query": "?limit=60"
     },
     {
-      "at": "2026-12-14T12:59:45.005Z",
+      "at": "2026-12-14T13:33:48.393Z",
       "method": "GET",
       "path": "/v1/accounts",
       "query": "?limit=100"
     },
     {
-      "at": "2026-12-14T12:59:45.006Z",
+      "at": "2026-12-14T13:33:48.394Z",
       "method": "GET",
       "path": "/v1/projects",
       "query": "?limit=200"
     },
     {
-      "at": "2026-12-14T12:59:45.006Z",
+      "at": "2026-12-14T13:33:48.394Z",
       "method": "GET",
       "path": "/v1/session-pins",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:45.006Z",
+      "at": "2026-12-14T13:33:48.394Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
       "query": "?after=0&limit=8"
     },
     {
-      "at": "2026-12-14T12:59:45.101Z",
+      "at": "2026-12-14T13:33:48.497Z",
       "method": "GET",
       "path": "/v1/settings/models",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:45.101Z",
+      "at": "2026-12-14T13:33:48.497Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
       "query": "?after=0&limit=2000"
     },
     {
-      "at": "2026-12-14T12:59:45.159Z",
+      "at": "2026-12-14T13:33:48.548Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
       "query": "?after=2&partials=1"
     },
     {
-      "at": "2026-12-14T12:59:45.159Z",
+      "at": "2026-12-14T13:33:48.548Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:45.160Z",
+      "at": "2026-12-14T13:33:48.548Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:45.160Z",
+      "at": "2026-12-14T13:33:48.548Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:45.179Z",
+      "at": "2026-12-14T13:33:48.567Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:45.231Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "at": "2026-12-14T13:33:48.645Z",
+      "method": "POST",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:45.634Z",
-      "method": "GET",
-      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "at": "2026-12-14T13:33:48.695Z",
+      "method": "POST",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/dec-live-1/deadline",
       "query": ""
     },
     {
-      "at": "2026-12-14T12:59:45.758Z",
+      "at": "2026-12-14T13:33:49.293Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:49.309Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:49.309Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:49.321Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:49.321Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:49.323Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:49.323Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:49.324Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:49.324Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:49.325Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:49.325Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:49.325Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:49.325Z",
       "method": "GET",
       "path": "/v1/sessions",
       "query": "?limit=60"
     },
     {
-      "at": "2026-12-14T12:59:45.759Z",
+      "at": "2026-12-14T13:33:49.328Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T13:33:49.329Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:49.329Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:49.329Z",
       "method": "GET",
       "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
       "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T13:33:49.422Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:49.422Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T13:33:49.479Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T13:33:49.480Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:49.480Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:49.480Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:49.498Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:50.133Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:50.147Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:50.147Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:50.158Z",
+      "method": "GET",
+      "path": "/v1/triggers",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:50.158Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:50.159Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:50.159Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:50.160Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-14T13:33:50.160Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:50.160Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:50.161Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:50.161Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:50.161Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T13:33:50.167Z",
+      "method": "GET",
+      "path": "/v1/accounts",
+      "query": "?limit=100"
+    },
+    {
+      "at": "2026-12-14T13:33:50.168Z",
+      "method": "GET",
+      "path": "/v1/projects",
+      "query": "?limit=200"
+    },
+    {
+      "at": "2026-12-14T13:33:50.168Z",
+      "method": "GET",
+      "path": "/v1/session-pins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:50.168Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T13:33:50.265Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:50.265Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-14T13:33:50.315Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-14T13:33:50.315Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:50.315Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:50.316Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:50.334Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:50.385Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:50.916Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-14T13:33:50.918Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-14T13:33:51.389Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-14T13:33:52.387Z",
+      "method": "GET",
+      "path": "/v1/sessions/44444444-4444-4444-8444-444444444444/decisions/stream",
+      "query": ""
     }
   ],
   "pageFailures": [],
-  "generatedAt": "2026-12-14T12:59:46.187Z"
+  "generatedAt": "2026-12-14T13:33:53.040Z"
 }
