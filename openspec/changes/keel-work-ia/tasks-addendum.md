@@ -31,3 +31,42 @@
       PG/SQLite 双实现、迁移与并发测试，混进来会推迟 S.4 与 v2 的依赖。
 - [ ] A7 真实 PG/RLS 未验证：本机无 `KEEL_TEST_DSN`，`projects_pg_test.go` 全部 skip。
       必须由 CI 的 PostgreSQL job 补证，在此之前不计为通过。
+
+## Phase 3a — WorkNavigation Web slice（2026-12-14；三态证据齐全，独立复核待完成）
+
+- [x] 三视图共用 Session 投影；Bots/Projects 排除共享会话、Sessions 纳入共享会话；视图偏好本机持久化。
+- [x] Project 层级、Session Project chips 跳转、显式 Bot 成员创建；来源 Session 只预选其 Bot，提交集合由最终勾选确定。
+- [x] 成员变化后重读 Project detail；不从成员变更推演 Session 关联。Pin 使用账号级 API，409 时刷新服务端顺序。
+- [x] WorkApi HTTP 路由/投影、Fixture API、既有 sessions SSE 刷新与相关状态测试；近期记录：WorkNavigation 5/5、FixtureIdentity 6/6、HTTP Identity 12/12、IdentityStream 23/23。
+- [x] 重基后的 Web package 构建成功；fixture E2E HTML 10 步 PASS（不替代真实后端证明）；视觉覆盖报告 16 个改动文件、UNCOVERED=0，5 张 PNG 已解码并通过像素健全门。
+- [x] TUI test-seam 验收：历史 wall-clock 5 轮顺序复测中 3 绿、2 红（同一压缩会话行 “has no native view”）；等待 test id 与改动画触发条件均不能消除复现。测试改用 NSH 官方手动时钟后，隔离旅程 8/8 通过；5 轮全套逐一核对日志与 JUnit，均为 21/21，failure/error/skipped 均为 0，作为 test-seam 修正验收证据，不宣称生产 native-view 根因已修复。无固定 sleep、重试或放宽断言。逐轮 transcript/JUnit 在忽略报告目录 `tui-flake-matrix/`、`tui-manual-clock/`、`tui-manual-clock-full/`。
+- [ ] 独立 A/B/C 复核与 P0/P1 销账；实现方不自评替代复核。
+
+## 轴 C 证据补充（2026-12-14；三态视觉证据齐全，独立复核待完成）
+
+- [x] 390×844 light 实际截图：Bots、Projects、Sessions；Session pin 区和置顶操作菜单；Project 创建表单。截图位于忽略报告目录 `visual-audit/axis-c/`。
+- [x] 真实复合项目标志（🚀+文字、蓝/青渐变、点阵、圆形）已在 Project 行与 Session Project chip 的截图中呈现；三层可见行右侧菜单按钮有实际屏幕证据，Session 右侧按钮已打开菜单验证。
+- [x] Loading 真实导航骨架截图：IAB fixture projection delay 下，1280×900 dark 与 390×844 light；证据 `visual-audit/axis-c/states/loading-1280-dark.png`、`loading-390-light.png`。这是 WorkNavigation 列表 skeleton，不是全局 reconnect overlay。
+- [x] TUI/head 状态断言：一次性 navigation projection 错误可见 Retry，点击后 FixtureIdentity 恢复并显示项目；缺 `project.read` 时 capability gate 展示 `需要 project.read 权限才能浏览项目。`。重基后五轮完整手动时钟 App TUI 均 25/25、0 failure；日志 `tui-manual-clock-post-291/`。
+- [x] navigation-data error 实际 IAB fixture 截图：`visual-audit/axis-c/states/error-390-light.png`（390×844 light，项目加载错误 + Retry，无 global reconnect 遮挡）。
+- [x] permission-denied 实际 IAB fixture 截图：`visual-audit/axis-c/states/permission-denied-390-light.png`（390×844 light，`project.read` capability denial 及解释文案）。
+- [x] Axis A/B/C 复核修正：创建表单渐变输入在 flex wrapper 中受约束；Project chip 定位的旧 Session 行显式高亮并有「已定位」标记，手动一次收起立即隐藏；TUI 覆盖项目展开、标记和折叠标签/行消失。当前 WorkNavigation 重新承载插件侧栏槽；受影响的会话测试显式选 Sessions，避免默认 Bots 视图造成导航前置条件错位。
+- [x] 复验：App TUI 25/25；plugins/slots TUI 3/3；kit-size、kit-icon、shard integrity 与 diff-check PASS。conversation TUI 单文件 13/14；剩余长历史测试独立运行时在长列表操作后以「host did not take the step in 30 s」失败（含无 trace 的过滤复测），非产品断言失败；记录为待解决的 TUI runner/长历史执行问题，未放宽断言。390×844 创建表单最新截图及含 11 张 Axis-C 图像的本地审计报告位于忽略报告目录。
+- [ ] 代码复核与 A/B/C 独立复核、P0/P1 销账仍待完成；长历史 TUI runner 超时也待独立诊断。评审未完成前不归档整体 change。历史 wall-clock 3/5 及手动时钟 5×21/21、22/22 仅为历史记录，不代表最新实现的复验。
+- [ ] Device/Sandbox、Board 关联与其它后续切片未在本 Phase 3a UI slice 中实现；不得据此勾选或归档整体 change。
+
+## A 轴复核修复（#293 P2，2026-12-14）
+
+- [x] P2-1 导出能力门修正：`web/src/screens/work-navigation.tsx` 的会话行菜单改用 `exportAvailable()`
+      （capability 双半门），不再用权限键 `can("session.export")` 导致普通账号恒 disabled；按 DESIGN 6.3
+      无能力时隐藏该行。新增 `web/src/screens/work-navigation.test.tsx`：无 export capability 时菜单已打开
+      仍不出现「导出会话」，有 capability 时出现。
+- [x] P2-2 账号级 UI/搜索缓存清理（同时覆盖 B 轴 P1-1：logout/换账号后旧账号搜索词、创建 Sheet
+      与来源 session 存活）：搜索词与新建项目草稿移入 `WorkNavigationStore`；UI 清理单独注册为
+      `store.registerSessionClearer`，不挂在 `clearSession()` 上——后者也会在**同账号**权限 scope/transport
+      变化时运行，不能误清正在编辑的草稿。`SessionQueryAccess.search()` 开始新查询即清旧 hits，
+      `sessionQueryAccess.clear` 也注册到同一清理链；`ProjectCreateSheet` 提交以实时 `source()` 为准，
+      来源会话已消失则不发送 `sourceSessionId`。单测覆盖 A 输入搜索词/打开 Sheet/选来源 → 切到 B 后
+      搜索词、hits、Sheet、sourceSessionId、memberIds 全空，且之后提交不带旧 sessionId。
+- [ ] A 轴 P1-1 后端 project-side session link 越权属主分支既有问题，按复核结论单独开 issue/后续 PR，
+      不在本次修复内（与上面 B 轴 P1-1 的 logout 状态问题不是同一项）。

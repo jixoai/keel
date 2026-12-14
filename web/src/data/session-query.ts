@@ -74,6 +74,12 @@ class SessionQueryAccess {
     }
     const token = ++this.token;
     this.query.set(trimmed);
+    // A new query owns the result: the previous query's hits (possibly the
+    // previous account's) must not stay on screen while this answer is in
+    // flight.
+    this.hits.set([]);
+    this.hasMore.set(false);
+    this.nextCursor.set(undefined);
     this.loading.set(true);
     this.error.set(null);
     this.searched.set(false);
@@ -167,3 +173,7 @@ export function exportSummary(view: SessionExportView): string {
 }
 
 export const sessionQueryAccess = new SessionQueryAccess();
+// The search page is account-scoped: a logout/account switch drops the hits,
+// cursor and in-flight token instead of leaving the previous account's message
+// snippets on screen.
+store.registerSessionClearer(() => sessionQueryAccess.clear());

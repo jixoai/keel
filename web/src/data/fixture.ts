@@ -77,6 +77,7 @@ import { FixtureBoard } from "./fixture-board";
 import type { BoardApi, BoardStreamOptions } from "./board-wire";
 import {
   FixtureIdentity,
+  type FixtureIdentityOptions,
   fixtureAccountId,
   fixtureBotId,
   fixtureCurrentAccountId,
@@ -104,12 +105,14 @@ import type {
   ShareResourceKind,
   ShareView,
   ShareWriteResult,
+  PermissionScope,
   TeamBotView,
   UpdateBotInput,
   UpdateTeamBotInput,
   WhoAmI,
 } from "./identity";
 import type { CreateAccountResult, IssuedAccountKeyView } from "./identity-api";
+import type { CreateProjectInput, PinSnapshot, ProjectDetail, WorkProject } from "./work-contract";
 import type {
   ProfileView,
   RoleView,
@@ -634,6 +637,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
 
   /** Command invocations by `<session>/<requestId>`; see the type above. */
   private commandInvocations = new Map<string, FixtureCommandInvocation>();
+  private readonly identity: FixtureIdentity;
 
   /** The development transport's super-agent board: one ticket per headline
    * state (待人工 / 执行中 / 完成 / 失败), plus a second blocked ticket whose
@@ -667,7 +671,9 @@ export class FixtureClient implements SettingsApi, BoardApi {
      * exercised against the real title shape. Evidence only; the default
      * fixture is unchanged. */
     private readonly longTitleFixtures = false,
+    identityOptions: FixtureIdentityOptions = {},
   ) {
+    this.identity = new FixtureIdentity(identityOptions);
     if (this.options.noDefaultSelection) delete this.settingsState.document.selection;
     if (this.options.incompleteProvider) {
       // A second provider with no base URL: complete models, incomplete
@@ -785,7 +791,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
 
   async listSessions(): Promise<SessionSummary[]> {
     return [...this.sessions.values()]
-      .map((peer) => ({ ...peer.meta }))
+      .map((peer) => this.identity.enrichWorkSession({ ...peer.meta }))
       .sort((a, b) => (b.lastMessageAt ?? "").localeCompare(a.lastMessageAt ?? ""));
   }
 
@@ -2284,8 +2290,6 @@ export class FixtureClient implements SettingsApi, BoardApi {
   // deployment performs, so the books shell renders real state (and its five
   // states) without a server. A product launch never reaches this class.
 
-  private readonly identity = new FixtureIdentity();
-
   // ---- board (keel-board-v1, Phase 2) ------------------------------------
   //
   // The scripted tenant lives in `fixture-board.ts`; these delegations keep one
@@ -2342,6 +2346,42 @@ export class FixtureClient implements SettingsApi, BoardApi {
 
   whoami(): Promise<WhoAmI> {
     return this.identity.whoami();
+  }
+
+  listProjects(): Promise<WorkProject[]> {
+    return this.identity.listProjects();
+  }
+
+  getProjectDetail(projectId: string): Promise<ProjectDetail> {
+    return this.identity.getProjectDetail(projectId);
+  }
+
+  createProject(input: CreateProjectInput): Promise<WorkProject> {
+    return this.identity.createProject(input);
+  }
+
+  addProjectMember(projectId: string, botId: string): Promise<void> {
+    return this.identity.addProjectMember(projectId, botId);
+  }
+
+  removeProjectMember(projectId: string, botId: string): Promise<void> {
+    return this.identity.removeProjectMember(projectId, botId);
+  }
+
+  listSessionPins(): Promise<PinSnapshot> {
+    return this.identity.listSessionPins();
+  }
+
+  pinSession(sessionId: string): Promise<void> {
+    return this.identity.pinSession(sessionId);
+  }
+
+  unpinSession(sessionId: string): Promise<void> {
+    return this.identity.unpinSession(sessionId);
+  }
+
+  reorderSessionPins(sessionIds: string[], sortVersion: number): Promise<PinSnapshot> {
+    return this.identity.reorderSessionPins(sessionIds, sortVersion);
   }
 
   listAccounts(limit = 100): Promise<IdentityPage<AccountView>> {

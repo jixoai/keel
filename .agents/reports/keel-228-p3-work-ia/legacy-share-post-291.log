@@ -1,0 +1,4 @@
+✓ src/screens/share.tui.test.tsx › TUI: 会话共享——共享给我筛选、所有者门、添加与撤销 (5.1s)
+✓ src/screens/share.tui.test.tsx › TUI: Bot 共享——已有共享、添加权限组、撤销与已共享徽标 (6.6s)
+✓ src/screens/share.tui.test.tsx › TUI: 团队共享——只影响可见性的文案与已有权限组共享 (2.4s)
+✓ 3 tests: 3 passed, 0 failed (14.1s)

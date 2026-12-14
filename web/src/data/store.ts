@@ -933,6 +933,9 @@ class KeelStore {
   /** Start the fixture with an api-key provider that declares no env/ref
    * (`fixtureMissingCredentialSource`): the server's incomplete shape. */
   private fixtureMissingCredentialSource = false;
+  private fixtureNavigationDelayMs = 0;
+  private fixtureNavigationFailOnce = false;
+  private fixtureNavigationPermissions: Array<"session.read" | "project.read" | "project.manage" | "session.pin"> | undefined;
   /** The web page's query as read for the dev launch (`?fixture=1`). */
   private devSearch = "";
   private devRequest: Promise<boolean> | null = null;
@@ -951,7 +954,6 @@ class KeelStore {
   }
 
   private async readPageRoute(): Promise<{ path: string; search: string } | null> {
-    if (!host.available()) return null;
     try {
       const info = await host.call<{ origin?: string }>("keel.info", {}, { timeout: 1200 });
       if (typeof info?.origin !== "string" || !info.origin) return null;
@@ -999,10 +1001,17 @@ class KeelStore {
       this.fixturePluginsFailStatus = Number(host.params?.fixturePluginsFailStatus ?? Number.NaN);
       this.fixtureIncompleteProvider = host.params?.fixtureIncompleteProvider === true;
       this.fixtureMissingCredentialSource = host.params?.fixtureMissingCredentialSource === true;
+      this.fixtureNavigationDelayMs = Math.max(0, Number(host.params?.fixtureNavigationDelayMs ?? 0) || 0);
+      this.fixtureNavigationFailOnce = host.params?.fixtureNavigationFailOnce === true;
+      const denied = host.params?.fixtureNavigationDeniedPermissions;
+      this.fixtureNavigationPermissions = Array.isArray(denied) && denied.every((key) => typeof key === "string")
+        ? denied as Array<"session.read" | "project.read" | "project.manage" | "session.pin">
+        : undefined;
       return true;
     }
     const page = await this.pageRoute();
-    this.devSearch = page?.search ?? "";
+    const locationSearch = (globalThis as typeof globalThis & { location?: { search?: string } }).location?.search;
+    this.devSearch = locationSearch || page?.search || "";
     const params = new URLSearchParams(this.devSearch);
     this.dev = params.get("fixture") === "1";
     this.pluginFixtures = params.get("plugins") === "1";
@@ -1025,6 +1034,14 @@ class KeelStore {
       Number.isFinite(pluginsFailStatus) && pluginsFailStatus >= 400 ? Math.floor(pluginsFailStatus) : undefined;
     this.fixtureIncompleteProvider = params.get("fixtureIncompleteProvider") === "1";
     this.fixtureMissingCredentialSource = params.get("fixtureMissingCredentialSource") === "1";
+    this.fixtureNavigationDelayMs = Math.max(0, Number(params.get("delay") ?? 0) || 0);
+    this.fixtureNavigationFailOnce = params.get("fail") === "navigation";
+    const permissionMode = params.get("permission");
+    this.fixtureNavigationPermissions = permissionMode === "project-denied"
+      ? ["project.read", "project.manage"]
+      : permissionMode === "session-denied"
+        ? ["session.read", "project.read", "project.manage", "session.pin"]
+        : undefined;
     return this.dev;
   }
 
@@ -1075,6 +1092,11 @@ class KeelStore {
           },
           this.headingFixtures,
           this.longTitleFixtures,
+          {
+            navigationDelayMs: this.fixtureNavigationDelayMs,
+            navigationFailOnce: this.fixtureNavigationFailOnce,
+            ...(this.fixtureNavigationPermissions ? { deniedPermissions: this.fixtureNavigationPermissions } : {}),
+          },
         );
       }
       this.http = null;

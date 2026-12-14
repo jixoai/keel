@@ -34,11 +34,17 @@ import { store } from "../data/store";
 import type { IdentityApi } from "../data/identity-api";
 import type { TeamTaskView } from "../data/contract";
 import type { SubagentView } from "../data/bots-wire";
-import { color, space, typeScale } from "../ui/kit";
+import { color, Button, space, typeScale, WorkspaceShell } from "../ui/kit";
 
 interface HarnessParams {
   scenario?: string;
   session?: string;
+  /** The test-only session switches above the view (long-history TUI case). */
+  switch?: boolean;
+  /** Mount the real workspace shell column around the chat view (geometry
+   * cases): a header slot, the main column and its height hand-off, without
+   * the workspace's navigation column. */
+  shell?: boolean;
 }
 
 const params = (host.params ?? {}) as HarnessParams;
@@ -209,6 +215,13 @@ const sessionFor = (): string => {
 
 const readOnly = scenario() === "readonly" || scenario() === "approval-ro" || scenario() === "readonly-error";
 
+/** The session the host mounts. A host may switch its `sessionId` prop while
+ * the view stays mounted (the product's own session list does the same through
+ * the store); these test switches drive that path so the TUI suite can prove
+ * the transcript restores the reader's place across a session change without
+ * paying the whole workspace shell's cost. */
+const harnessSession = signal(sessionFor());
+
 // Server-frozen scenarios (change keel-session-freeze): the store's freeze
 // projection is what the product reads, not the host's readOnly prop. A host
 // that never set readOnly must still see the lock when the server froze the
@@ -245,9 +258,65 @@ if (frozenScenarios.has(scenario())) {
 const collaborationMode =
   scenario() === "collaboration" || scenario() === "team-only" || scenario() === "collab-slot";
 
+const chatView = () => (
+  <KeelHarnessChatView
+    sessionId={harnessSession()}
+    mode={collaborationMode ? "collaboration" : "captain-only"}
+    visibility={visibilityFor()}
+    composer={composerFor()}
+    readOnly={readOnly}
+    layout="wide"
+    slots={
+      scenario() === "collab-slot"
+        ? { collaboration: <Text testID="host-collab-slot">宿主协作面板</Text> }
+        : undefined
+    }
+    onNavigate={onNavigate}
+    onDecision={onDecision}
+    onApproval={onApproval}
+    onSend={onSend}
+    onStop={onStop}
+    onError={onError}
+    onMention={onMention}
+    onSessionChange={(id) => log(`session:${id ?? "null"}`)}
+  />
+);
+
 function Harness() {
+  if (params.shell) {
+    return (
+      <WorkspaceShell
+        testID="harness-shell"
+        header={<Text testID="harness-shell-title" style={{ fontSize: typeScale.sm, color: color.foreground }}>长会话几何</Text>}
+        main={chatView()}
+      />
+    );
+  }
   return (
     <View style={{ flex: 1, minHeight: 0, flexDirection: "column", backgroundColor: color.background }}>
+      {params.switch ? (
+        <View
+          testID="harness-session-switch"
+          style={{ flexShrink: 0, flexDirection: "row", gap: space.sm, padding: space.sm, borderBottomWidth: 1, borderBottomColor: color.border }}
+        >
+          <Button
+            testID="harness-switch-stress"
+            variant="ghost"
+            size="sm"
+            label="压测会话"
+            accessibilityLabel="切到压测会话"
+            onPress={() => harnessSession.set("stress-1000")}
+          />
+          <Button
+            testID="harness-switch-short"
+            variant="ghost"
+            size="sm"
+            label="短会话"
+            accessibilityLabel="切到短会话"
+            onPress={() => harnessSession.set("demo-chat")}
+          />
+        </View>
+      ) : null}
       <View
         testID="harness-events"
         style={{
@@ -271,27 +340,7 @@ function Harness() {
         </Each>
       </View>
       <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
-        <KeelHarnessChatView
-          sessionId={sessionFor()}
-          mode={collaborationMode ? "collaboration" : "captain-only"}
-          visibility={visibilityFor()}
-          composer={composerFor()}
-          readOnly={readOnly}
-          layout="wide"
-          slots={
-            scenario() === "collab-slot"
-              ? { collaboration: <Text testID="host-collab-slot">宿主协作面板</Text> }
-              : undefined
-          }
-          onNavigate={onNavigate}
-          onDecision={onDecision}
-          onApproval={onApproval}
-          onSend={onSend}
-          onStop={onStop}
-          onError={onError}
-          onMention={onMention}
-          onSessionChange={(id) => log(`session:${id ?? "null"}`)}
-        />
+        {chatView()}
       </View>
     </View>
   );

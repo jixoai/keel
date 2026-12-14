@@ -80,6 +80,8 @@ import type {
   UiCommands,
   WireEvent,
 } from "./contract";
+import { parseProjectChip, parseProjectDetail, parsePinSnapshot, parseWorkBot, parseWorkProject } from "./work-contract";
+import type { CreateProjectInput, PinSnapshot, ProjectDetail, WorkProject } from "./work-contract";
 import { PartialAccumulator, type PartialFramePayload } from "./partial-stream";
 import { parseQueueFacts } from "./queue";
 import { parseUpdateStatus, type UpdateStatus } from "./update";
@@ -1475,6 +1477,10 @@ export class KeelHttp implements SettingsApi, BoardApi {
       sessionId: String(row.sessionId ?? row.id ?? ""),
       createdAt: row.createdAt as string | undefined,
       updatedAt: row.updatedAt as string | undefined,
+      lastUserMessageAt: row.lastUserMessageAt as string | undefined,
+      latestSessionCreatedAt: row.latestSessionCreatedAt as string | undefined,
+      bot: parseWorkBot(row.bot),
+      projectChips: Array.isArray(row.projectChips) ? row.projectChips.map(parseProjectChip) : [],
       lastSeq: typeof row.lastSeq === "number" ? row.lastSeq : undefined,
       runStatus: row.runStatus as string | undefined,
       lastMessageAt: row.lastMessageAt as string | undefined,
@@ -1536,6 +1542,55 @@ export class KeelHttp implements SettingsApi, BoardApi {
 
   async deleteSession(sessionId: string): Promise<void> {
     await this.request(`/v1/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
+  }
+
+  /** Work-navigation APIs already present in keel-work-ia (#234 data layer). */
+  async listProjects(): Promise<WorkProject[]> {
+    const response = await this.request("/v1/projects?limit=200");
+    const body = asRecord(await response.json());
+    return listOf(body.projects).map(parseWorkProject);
+  }
+
+  async getProjectDetail(projectId: string): Promise<ProjectDetail> {
+    const response = await this.request(`/v1/projects/${encodeURIComponent(projectId)}`);
+    return parseProjectDetail(await response.json());
+  }
+
+  async createProject(input: CreateProjectInput): Promise<WorkProject> {
+    const response = await this.request("/v1/projects", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+    });
+    return parseWorkProject(asRecord(await response.json()).project);
+  }
+
+  async addProjectMember(projectId: string, botId: string): Promise<void> {
+    await this.request(`/v1/projects/${encodeURIComponent(projectId)}/members`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ botId }),
+    });
+  }
+
+  async removeProjectMember(projectId: string, botId: string): Promise<void> {
+    await this.request(`/v1/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(botId)}`, { method: "DELETE" });
+  }
+
+  async listSessionPins(): Promise<PinSnapshot> {
+    const response = await this.request("/v1/session-pins");
+    return parsePinSnapshot(await response.json());
+  }
+
+  async pinSession(sessionId: string): Promise<void> {
+    await this.request(`/v1/session-pins/${encodeURIComponent(sessionId)}`, { method: "PUT" });
+  }
+
+  async unpinSession(sessionId: string): Promise<void> {
+    await this.request(`/v1/session-pins/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
+  }
+
+  async reorderSessionPins(sessionIds: string[], sortVersion: number): Promise<PinSnapshot> {
+    const response = await this.request("/v1/session-pins/order", {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionIds, sortVersion }),
+    });
+    return parsePinSnapshot(await response.json());
   }
 
   /** `POST /v1/sessions/{id}/freeze` and `/unfreeze`. Both answer the durable

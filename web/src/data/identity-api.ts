@@ -56,6 +56,7 @@ import type {
   TeamTasksView,
 } from "./bots-wire";
 import type { ExternalProjectionView } from "./oar-projection";
+import type { CreateProjectInput, PinSnapshot, ProjectDetail, WorkProject } from "./work-contract";
 
 export interface IssuedBotKeyView {
   key: BotKeyView;
@@ -80,6 +81,17 @@ export interface CreateAccountResult {
 
 export interface IdentityApi {
   whoami?(): Promise<WhoAmI>;
+
+  /** Work-navigation projections and account-level pins (#228 Phase 3). */
+  listProjects?(): Promise<WorkProject[]>;
+  getProjectDetail?(projectId: string): Promise<ProjectDetail>;
+  createProject?(input: CreateProjectInput): Promise<WorkProject>;
+  addProjectMember?(projectId: string, botId: string): Promise<void>;
+  removeProjectMember?(projectId: string, botId: string): Promise<void>;
+  listSessionPins?(): Promise<PinSnapshot>;
+  pinSession?(sessionId: string): Promise<void>;
+  unpinSession?(sessionId: string): Promise<void>;
+  reorderSessionPins?(sessionIds: string[], sortVersion: number): Promise<PinSnapshot>;
 
   listAccounts?(limit?: number): Promise<IdentityPage<AccountView>>;
   createAccount?(input: CreateAccountInput): Promise<CreateAccountResult>;

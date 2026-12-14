@@ -1,0 +1,473 @@
+{
+  "title": "Keel #228 Phase 3a · 改动文件视觉覆盖审计",
+  "date": "2026-12-14",
+  "revision": "afbe1248d11ad24ab1fc32894184692d983c5bdb (frozen; diff against origin/main 49632345922efc0bf05ae063cccdf49b5c33871b, three-dot PR diff; evidence base e54a11b36eaa454be41c6ef9b7b9f5b525a7bd28)",
+  "visualPairs": [
+    {
+      "file": "web/App.tsx",
+      "reason": "工作区侧栏 / 单列工作页改用统一 WorkNavigation；验证原会话列表到 Sessions 的导航面替换。",
+      "before": "before/work-list.png",
+      "after": [
+        "axis-c/current-head-afbe1248/sessions-1280-dark.png",
+        "axis-c/current-head-afbe1248/bots-1280-dark.png",
+        "axis-c/current-head-afbe1248/projects-1280-dark.png"
+      ]
+    },
+    {
+      "file": "web/src/data/work-navigation.ts",
+      "reason": "三种投影、共享过滤、账号 Pin 与权限状态驱动可见工作导航；以同一 fixture 的旧列表和新三视图证明呈现结果。",
+      "before": "before/work-list.png",
+      "after": [
+        "axis-c/current-head-afbe1248/sessions-1280-dark.png",
+        "axis-c/current-head-afbe1248/bots-1280-dark.png",
+        "axis-c/current-head-afbe1248/projects-1280-dark.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/work-navigation.tsx",
+      "reason": "新增工作导航视觉组件；对比旧会话列表，并覆盖 Sessions、Bots、Projects 与 Session 操作菜单。",
+      "before": "before/work-list.png",
+      "after": [
+        "axis-c/current-head-afbe1248/sessions-1280-dark.png",
+        "axis-c/current-head-afbe1248/bots-1280-dark.png",
+        "axis-c/current-head-afbe1248/projects-1280-dark.png",
+        "axis-c/current-head-afbe1248/session-menu-1280-dark.png",
+        "axis-c/current-head-afbe1248/project-create-1280-dark.png"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "file": "scripts/web-tests-shards.json",
+      "type": 1,
+      "proof": "仅测试分片覆盖配置；`node scripts/web-tests-shards.mjs --check`，138 个测试文件并集无遗漏/重复。"
+    },
+    {
+      "file": "web/App.tui.test.tsx",
+      "type": 1,
+      "proof": "纯 TUI 自动化测试；wall-clock/full 与官方手动时钟隔离/全量复测 transcript/JUnit：`tui-flake-matrix/`、`tui-manual-clock/`、`tui-manual-clock-full/`。"
+    },
+    {
+      "file": "web/src/data/contract.ts",
+      "type": 1,
+      "proof": "Session API 类型扩展；被 WorkApi 解析与 Sessions/Bots/Projects 截图覆盖，不含渲染逻辑。"
+    },
+    {
+      "file": "web/src/data/fixture-identity.test.ts",
+      "type": 1,
+      "proof": "纯 FixtureIdentity 自动化测试；`nsh test src/data/fixture-identity.test.ts`。"
+    },
+    {
+      "file": "web/src/data/fixture-identity.ts",
+      "type": 1,
+      "proof": "仅本地测试 fixture 的内存 WorkApi，不进入生产 transport；由 FixtureIdentity 测试验证。"
+    },
+    {
+      "file": "web/src/data/fixture.ts",
+      "type": 1,
+      "proof": "Fixture 路由与 Session 测试投影 glue；不含视觉组件；由 fixture/TUI 测试与浏览器 fixture 链路覆盖。"
+    },
+    {
+      "file": "web/src/data/http.identity.test.ts",
+      "type": 1,
+      "proof": "纯 HTTP transport 自动化测试；Work API 路由、请求体及 Session enrichments 12/12 通过。"
+    },
+    {
+      "file": "web/src/data/http.ts",
+      "type": 1,
+      "proof": "HTTP 请求与响应解析层，不含界面渲染；transport 测试覆盖项目、成员、Pin 与 Session projection。"
+    },
+    {
+      "file": "web/src/data/identity-api.ts",
+      "type": 1,
+      "proof": "API 接口类型声明；由 nsh check 和 HTTP transport 测试覆盖，不含渲染逻辑。"
+    },
+    {
+      "file": "web/src/data/identity-stream.ts",
+      "type": 1,
+      "proof": "仅接入已有 sessions SSE 事件刷新 WorkNavigation；由 identity-stream 测试覆盖。"
+    },
+    {
+      "file": "web/src/data/work-contract.ts",
+      "type": 1,
+      "proof": "仅类型与边界解析；由 nsh check、HTTP transport 测试覆盖；不含伪造 Sandbox/Board 字段。"
+    },
+    {
+      "file": "web/src/data/work-navigation.test.ts",
+      "type": 1,
+      "proof": "纯 WorkNavigation 状态自动化测试；5/5 通过。"
+    },
+    {
+      "file": "openspec/changes/keel-work-ia/tasks-addendum.md",
+      "type": 1,
+      "proof": "仅更新 Phase 3a slice 与复核修正状态；不含界面渲染。"
+    },
+    {
+      "file": "web/src/data/store.ts",
+      "type": 1,
+      "proof": "导航路由、能力和 fixture state glue；由 WorkNavigation TUI 与 browser fixture journey 覆盖，不含视觉组件。"
+    },
+    {
+      "file": "web/src/screens/commands.tui.test.tsx",
+      "type": 1,
+      "proof": "仅命令页 TUI regression assertions；commands suite PASS。"
+    },
+    {
+      "file": "web/src/screens/open-intelligent.tui.test.tsx",
+      "type": 1,
+      "proof": "仅 Open Intelligent TUI regression assertions；suite PASS。"
+    },
+    {
+      "file": "web/src/screens/share.tui.test.tsx",
+      "type": 1,
+      "proof": "仅分享页 TUI regression assertions；suite PASS。"
+    },
+    {
+      "file": "web/src/screens/conversation.tui.test.tsx",
+      "type": 1,
+      "proof": "Conversation TUI regression assertions use the explicit Sessions mode for session-row navigation; isolated suite PASS."
+    },
+    {
+      "file": "web/src/screens/conversation.tsx",
+      "type": 1,
+      "proof": "纯终端 UI：transcript 键盘提示在 `platform.idiom === \"terminal\"` 分支内（web/src/screens/conversation.tsx:551-564，含 `Page Up/Down 翻页`），web 不渲染；TUI 覆盖为 CI web-tests b 在 89e221c2 上 conversation.tui.test.tsx 全过（含 `Page Up/Down 翻页` 断言），afbe1248 未改该文件（git diff 89e221c2..afbe1248 为空）。"
+    },
+    {
+      "file": "web/src/embed/chat-view.harness.tsx",
+      "type": 1,
+      "proof": "仅 TUI/embed 测试 harness；不进入 web app bundle（新包中无 harness-session-switch / harness-switch-stress 标记）；由 conversation.tui.test.tsx 与 chat-view.tui.test.tsx 覆盖。"
+    },
+    {
+      "file": "web/src/screens/work-navigation.harness.tsx",
+      "type": 1,
+      "proof": "仅 work-navigation TUI 测试 harness（export-off / export-on / account-switch / source-gone 场景）；不进入 web 产物；由 work-navigation.test.tsx 覆盖。"
+    },
+    {
+      "file": "web/src/screens/work-navigation.test.tsx",
+      "type": 1,
+      "proof": "纯 TUI harness 自动化测试：export-off 断言菜单无 session-export 且文本无「导出会话」；export-on 断言存在；账号切换清空搜索/hits/sheet/来源/成员；同一账号 scope 刷新保留草稿。CI web-tests a 在 afbe1248 上运行（run 49245900874）。"
+    },
+    {
+      "file": "web/src/data/session-query.ts",
+      "type": 1,
+      "proof": "非渲染搜索/导出数据层：新查询先清空上一查询 hits/cursor/token；注册 account session clearer。由 session-query.test.ts（CI web-tests b）与 work-navigation.test.tsx 的 account-switch 场景覆盖。"
+    },
+    {
+      "file": "web/src/data/session-query.test.ts",
+      "type": 1,
+      "proof": "纯 session-query 自动化测试；CI web-tests b 在 afbe1248 上运行（run 49245900874）。"
+    }
+  ],
+  "axisCCaptures": [
+    {
+      "image": "axis-c/current-head-afbe1248/bots-1280-dark.png",
+      "label": "Bots · 1280×900 dark · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/bots-1280-light.png",
+      "label": "Bots · 1280×900 light · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/bots-390-dark.png",
+      "label": "Bots · 390×844 dark · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/bots-390-light.png",
+      "label": "Bots · 390×844 light · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/projects-1280-dark.png",
+      "label": "Projects (expanded first project) · 1280×900 dark · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/projects-1280-light.png",
+      "label": "Projects (expanded first project) · 1280×900 light · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/projects-390-dark.png",
+      "label": "Projects (expanded first project) · 390×844 dark · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/projects-390-light.png",
+      "label": "Projects (expanded first project) · 390×844 light · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/sessions-1280-dark.png",
+      "label": "Sessions · 1280×900 dark · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/sessions-1280-light.png",
+      "label": "Sessions · 1280×900 light · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/sessions-390-dark.png",
+      "label": "Sessions · 390×844 dark · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/sessions-390-light.png",
+      "label": "Sessions · 390×844 light · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/session-menu-1280-dark.png",
+      "label": "Sessions row menu (export item capability-gated, fixture export=true) · 1280×900 dark · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/session-menu-1280-light.png",
+      "label": "Sessions row menu (export item capability-gated, fixture export=true) · 1280×900 light · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/project-create-1280-dark.png",
+      "label": "Project creation sheet · 1280×900 dark · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/project-create-1280-light.png",
+      "label": "Project creation sheet · 1280×900 light · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/conversation-1280-dark.png",
+      "label": "Conversation transcript (web) · 1280×900 dark · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/conversation-1280-light.png",
+      "label": "Conversation transcript (web) · 1280×900 light · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/conversation-390-dark.png",
+      "label": "Conversation transcript (web) · 390×844 dark · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/conversation-390-light.png",
+      "label": "Conversation transcript (web) · 390×844 light · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/loading-1280-dark.png",
+      "label": "WorkNavigation loading skeleton · 1280×900 dark · afbe1248 (?fixture=1&delay=12000)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/loading-1280-light.png",
+      "label": "WorkNavigation loading skeleton · 1280×900 light · afbe1248 (?fixture=1&delay=12000)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/loading-390-dark.png",
+      "label": "WorkNavigation loading skeleton · 390×844 dark · afbe1248 (?fixture=1&delay=12000)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/loading-390-light.png",
+      "label": "WorkNavigation loading skeleton · 390×844 light · afbe1248 (?fixture=1&delay=12000)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/error-1280-dark.png",
+      "label": "Project load error + Retry · 1280×900 dark · afbe1248 (?fail=navigation)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/error-1280-light.png",
+      "label": "Project load error + Retry · 1280×900 light · afbe1248 (?fail=navigation)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/error-390-dark.png",
+      "label": "Project load error + Retry · 390×844 dark · afbe1248 (?fail=navigation) · 390 layout via resize from established 1280 error (native 390 boot clears one-shot error)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/error-390-light.png",
+      "label": "Project load error + Retry · 390×844 light · afbe1248 (?fail=navigation) · 390 layout via resize from established 1280 error (native 390 boot clears one-shot error)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/permission-denied-1280-dark.png",
+      "label": "project.read denied · 1280×900 dark · afbe1248 (?permission=project-denied)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/permission-denied-1280-light.png",
+      "label": "project.read denied · 1280×900 light · afbe1248 (?permission=project-denied)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/permission-denied-390-dark.png",
+      "label": "project.read denied · 390×844 dark · afbe1248 (?permission=project-denied)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/permission-denied-390-light.png",
+      "label": "project.read denied · 390×844 light · afbe1248 (?permission=project-denied)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/empty-sessions-1280-light.png",
+      "label": "Sessions filtered empty (没有匹配的会话) · 1280×900 light · afbe1248 (nonsense search)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/states/empty-sessions-390-light.png",
+      "label": "Sessions filtered empty (没有匹配的会话) · 390×844 light · afbe1248 (nonsense search)"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/chip-located/chip-located-1280-dark.png",
+      "label": "Project chip located: 已定位 badge + expanded project · 1280×900 dark · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/chip-located/chip-located-1280-light.png",
+      "label": "Project chip located: 已定位 badge + expanded project · 1280×900 light · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/chip-located/chip-located-390-dark.png",
+      "label": "Project chip located: 已定位 badge + expanded project · 390×844 dark · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/chip-located/chip-located-390-light.png",
+      "label": "Project chip located: 已定位 badge + expanded project · 390×844 light · afbe1248"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-375-light-bots.png",
+      "label": "Bots · 375×812 light · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-375-light-projects.png",
+      "label": "Projects · 375×812 light · afbe1248 · scroll assertions PASS · first project expanded"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-375-light-sessions.png",
+      "label": "Sessions · 375×812 light · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-375-dark-bots.png",
+      "label": "Bots · 375×812 dark · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-375-dark-projects.png",
+      "label": "Projects · 375×812 dark · afbe1248 · scroll assertions PASS · first project expanded"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-375-dark-sessions.png",
+      "label": "Sessions · 375×812 dark · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-390-light-bots.png",
+      "label": "Bots · 390×844 light · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-390-light-projects.png",
+      "label": "Projects · 390×844 light · afbe1248 · scroll assertions PASS · first project expanded"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-390-light-sessions.png",
+      "label": "Sessions · 390×844 light · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-390-dark-bots.png",
+      "label": "Bots · 390×844 dark · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-390-dark-projects.png",
+      "label": "Projects · 390×844 dark · afbe1248 · scroll assertions PASS · first project expanded"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-390-dark-sessions.png",
+      "label": "Sessions · 390×844 dark · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-768-light-bots.png",
+      "label": "Bots · 768×1024 light · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-768-light-projects.png",
+      "label": "Projects · 768×1024 light · afbe1248 · scroll assertions PASS · first project expanded"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-768-light-sessions.png",
+      "label": "Sessions · 768×1024 light · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-768-dark-bots.png",
+      "label": "Bots · 768×1024 dark · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-768-dark-projects.png",
+      "label": "Projects · 768×1024 dark · afbe1248 · scroll assertions PASS · first project expanded"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-768-dark-sessions.png",
+      "label": "Sessions · 768×1024 dark · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-1440-light-bots.png",
+      "label": "Bots · 1440×900 light · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-1440-light-projects.png",
+      "label": "Projects · 1440×900 light · afbe1248 · scroll assertions PASS · first project expanded"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-1440-light-sessions.png",
+      "label": "Sessions · 1440×900 light · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-1440-dark-bots.png",
+      "label": "Bots · 1440×900 dark · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-1440-dark-projects.png",
+      "label": "Projects · 1440×900 dark · afbe1248 · scroll assertions PASS · first project expanded"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-1440-dark-sessions.png",
+      "label": "Sessions · 1440×900 dark · afbe1248 · scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-390-light-project-create.png",
+      "label": "Project creation sheet · 390×844 light · current head afbe1248 · sheet panel within viewport, scroll assertions PASS"
+    },
+    {
+      "image": "axis-c/current-head-afbe1248/viewport/viewport-390-dark-project-create.png",
+      "label": "Project creation sheet · 390×844 dark · current head afbe1248 · sheet panel within viewport, scroll assertions PASS"
+    }
+  ],
+  "historicalAxisCCaptures": [
+    {
+      "image": "axis-c/bots-390-light-latest.png",
+      "label": "Bots · 390×844 light · row actions"
+    },
+    {
+      "image": "axis-c/projects-390-light-composite.png",
+      "label": "Projects · 390×844 light · composite logo and row ellipsis"
+    },
+    {
+      "image": "axis-c/projects-390-dark.png",
+      "label": "Projects · 390×844 dark"
+    },
+    {
+      "image": "axis-c/sessions-390-light-composite-chip-pin.png",
+      "label": "Sessions · project chip composite logo and pins"
+    },
+    {
+      "image": "axis-c/sessions-390-light-pin-menu.png",
+      "label": "Sessions · pin menu and row ellipsis"
+    },
+    {
+      "image": "axis-c/sessions-390-dark.png",
+      "label": "Sessions · 390×844 dark"
+    },
+    {
+      "image": "axis-c/project-create-390-light-latest.png",
+      "label": "Project creation · 390×844 light · gradient fields fit within sheet"
+    },
+    {
+      "image": "axis-c/states/loading-1280-dark.png",
+      "label": "WorkNavigation loading · 1280×900 dark"
+    },
+    {
+      "image": "axis-c/states/loading-390-light.png",
+      "label": "WorkNavigation loading · 390×844 light"
+    },
+    {
+      "image": "axis-c/states/error-390-light.png",
+      "label": "WorkNavigation data error and Retry · 390×844 light"
+    },
+    {
+      "image": "axis-c/states/permission-denied-390-light.png",
+      "label": "WorkNavigation project.read denial · 390×844 light"
+    }
+  ],
+  "codeHead": "afbe1248d11ad24ab1fc32894184692d983c5bdb",
+  "evidenceBase": "e54a11b36eaa454be41c6ef9b7b9f5b525a7bd28",
+  "scrollAssertions": "axis-c/current-head-afbe1248/scroll-assertions.json",
+  "scrollAssertionsSummary": {
+    "total": 26,
+    "passed": 26,
+    "failed": 0
+  }
+}
