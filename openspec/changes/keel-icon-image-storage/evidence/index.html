@@ -24,7 +24,7 @@ code { font-family:ui-monospace, SFMono-Regular, monospace; }
 </head>
 <body>
 <h1>keel-icon-image-storage · 图标渲染成图片存储</h1>
-<div class="meta">issue #320 · head 419413a7d99214332fad77c25782469b094a66c7 · 2026-12-14T13:24:48.860Z · http://127.0.0.1:13757</div>
+<div class="meta">issue #320 · code head 29e0c2ea4ec019e72b46b5a93058762af59dd9f8 · 2026-12-14T14:09:18.183Z · http://127.0.0.1:13757</div>
 <p class="verdict pass">PASS · UNCOVERED=0</p>
 
 <h2>Checks</h2>
@@ -38,37 +38,40 @@ code { font-family:ui-monospace, SFMono-Regular, monospace; }
 <tr><td><code>dbBotImage</code></td><td class="ok">true</td></tr>
 <tr><td><code>negativesAll400</code></td><td class="ok">true</td></tr>
 <tr><td><code>noPageFailures</code></td><td class="ok">true</td></tr>
+<tr><td><code>projectPreviewRendered</code></td><td class="ok">true</td></tr>
+<tr><td><code>botDraftPreviewRendered</code></td><td class="ok">true</td></tr>
+<tr><td><code>projectImageSrcAbsolute</code></td><td class="ok">true</td></tr>
 <tr><td><code>uncovered</code></td><td class="ok">0</td></tr></tbody></table></div>
 
 <h2>API</h2>
 <div class="card"><h3>GET /v1/projects (project row)</h3><pre>{
-  &quot;projectId&quot;: &quot;a8ead51b-1116-498d-a868-f5be2dbe65d6&quot;,
+  &quot;projectId&quot;: &quot;90ce0076-338a-4eb3-9c3a-79137bb3a926&quot;,
   &quot;name&quot;: &quot;发版验收&quot;,
   &quot;description&quot;: &quot;图标渲染成图片存储的验收项目。&quot;,
   &quot;logo&quot;: {
-    &quot;fileId&quot;: &quot;baa6c6c2-a9aa-4fe4-8a42-0f87726e256a&quot;
+    &quot;fileId&quot;: &quot;4d21e34e-7140-4bd2-98b3-aebcfcd508a9&quot;
   },
   &quot;archivedAt&quot;: null,
-  &quot;createdAt&quot;: &quot;2026-12-14T13:09:27.857Z&quot;,
-  &quot;updatedAt&quot;: &quot;2026-12-14T13:09:27.857Z&quot;
+  &quot;createdAt&quot;: &quot;2026-12-14T13:59:46.804Z&quot;,
+  &quot;updatedAt&quot;: &quot;2026-12-14T13:59:46.804Z&quot;
 }</pre>
 <h3>GET /v1/files/{fileId}/meta (the stored logo)</h3><pre>{
   &quot;chunks&quot;: 1,
   &quot;complete&quot;: true,
-  &quot;fileId&quot;: &quot;baa6c6c2-a9aa-4fe4-8a42-0f87726e256a&quot;,
+  &quot;fileId&quot;: &quot;4d21e34e-7140-4bd2-98b3-aebcfcd508a9&quot;,
   &quot;mime&quot;: &quot;image/png&quot;,
   &quot;sha256&quot;: &quot;796039cdf3b7ee76b57952e01a43810e81bb8ef256873fb4f3729108c3fd87ab&quot;,
   &quot;size&quot;: 19920,
   &quot;storage&quot;: 1,
   &quot;thumbStatus&quot;: &quot;ready&quot;,
-  &quot;thumbnailUrl&quot;: &quot;/v1/files/baa6c6c2-a9aa-4fe4-8a42-0f87726e256a/thumbnail&quot;,
+  &quot;thumbnailUrl&quot;: &quot;/v1/files/4d21e34e-7140-4bd2-98b3-aebcfcd508a9/thumbnail&quot;,
   &quot;wireLength&quot;: 26560
 }</pre>
 <h3>GET /v1/bots/{id} (avatar)</h3><pre>{
-  &quot;botId&quot;: &quot;bot_cc48f55c2661431e82676d996b2985c8&quot;,
+  &quot;botId&quot;: &quot;bot_5c6445e4eee2406c946992fef9516442&quot;,
   &quot;name&quot;: &quot;图标助手&quot;,
-  &quot;profileId&quot;: &quot;82bea6f8-f0e5-4f0b-a784-222bd32e0f84&quot;,
-  &quot;accountId&quot;: &quot;fb57818e-4fed-40eb-94cb-f3eb7b208881&quot;,
+  &quot;profileId&quot;: &quot;d65c4381-231e-4c38-942f-e8d71efa964d&quot;,
+  &quot;accountId&quot;: &quot;e1336481-7f3b-4ec4-a55e-6de930116952&quot;,
   &quot;modelKind&quot;: &quot;text&quot;,
   &quot;defaultModel&quot;: {
     &quot;providerId&quot;: &quot;fake&quot;,
@@ -76,30 +79,30 @@ code { font-family:ui-monospace, SFMono-Regular, monospace; }
   },
   &quot;avatar&quot;: {
     &quot;kind&quot;: &quot;image&quot;,
-    &quot;fileId&quot;: &quot;393a3f1f-adde-4ad8-8536-9d68c7c5f8fc&quot;
+    &quot;fileId&quot;: &quot;85071837-4c22-427b-bbcf-8e3c5c75e29c&quot;
   },
   &quot;harness&quot;: {
     &quot;context&quot;: {}
   },
   &quot;archived&quot;: false,
-  &quot;createdAt&quot;: &quot;2026-12-14T13:01:00.714376Z&quot;,
-  &quot;updatedAt&quot;: &quot;2026-12-14T13:24:47.78177Z&quot;,
+  &quot;createdAt&quot;: &quot;2026-12-14T13:59:30.48147Z&quot;,
+  &quot;updatedAt&quot;: &quot;2026-12-14T14:09:16.633529Z&quot;,
   &quot;sharedCount&quot;: 0
 }</pre></div>
 
 <h2>SQLite rows (no recipe fields)</h2>
 <div class="card"><h3>projects</h3><pre>{
-  &quot;projectId&quot;: &quot;a8ead51b-1116-498d-a868-f5be2dbe65d6&quot;,
+  &quot;projectId&quot;: &quot;90ce0076-338a-4eb3-9c3a-79137bb3a926&quot;,
   &quot;name&quot;: &quot;发版验收&quot;,
   &quot;logo&quot;: {
-    &quot;fileId&quot;: &quot;baa6c6c2-a9aa-4fe4-8a42-0f87726e256a&quot;
+    &quot;fileId&quot;: &quot;4d21e34e-7140-4bd2-98b3-aebcfcd508a9&quot;
   }
 }</pre><h3>bots</h3><pre>{
-  &quot;botId&quot;: &quot;bot_cc48f55c2661431e82676d996b2985c8&quot;,
+  &quot;botId&quot;: &quot;bot_5c6445e4eee2406c946992fef9516442&quot;,
   &quot;name&quot;: &quot;图标助手&quot;,
   &quot;avatar&quot;: {
     &quot;kind&quot;: &quot;image&quot;,
-    &quot;fileId&quot;: &quot;393a3f1f-adde-4ad8-8536-9d68c7c5f8fc&quot;
+    &quot;fileId&quot;: &quot;85071837-4c22-427b-bbcf-8e3c5c75e29c&quot;
   }
 }</pre></div>
 
@@ -150,37 +153,52 @@ code { font-family:ui-monospace, SFMono-Regular, monospace; }
 }</pre></td></tr>
 <tr><td>non-image</td><td>a completed text/plain upload</td><td class="ok">400</td><td><pre>{
   &quot;code&quot;: &quot;invalid_request&quot;,
-  &quot;error&quot;: &quot;logo.fileId (invalid_project_logo): fileId must name an image file&quot;,
+  &quot;error&quot;: &quot;logo.fileId (invalid_project_logo): fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image&quot;,
   &quot;fields&quot;: [
     {
       &quot;field&quot;: &quot;logo.fileId&quot;,
       &quot;code&quot;: &quot;invalid_project_logo&quot;,
-      &quot;message&quot;: &quot;fileId must name an image file&quot;
+      &quot;message&quot;: &quot;fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image&quot;
+    }
+  ]
+}</pre></td></tr>
+<tr><td>svg</td><td>an SVG upload; identity marks accept raster MIME only</td><td class="ok">400</td><td><pre>{
+  &quot;code&quot;: &quot;invalid_request&quot;,
+  &quot;error&quot;: &quot;logo.fileId (invalid_project_logo): fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image&quot;,
+  &quot;fields&quot;: [
+    {
+      &quot;field&quot;: &quot;logo.fileId&quot;,
+      &quot;code&quot;: &quot;invalid_project_logo&quot;,
+      &quot;message&quot;: &quot;fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image&quot;
     }
   ]
 }</pre></td></tr></tbody></table></div>
 
-<h2>Screenshots (20/20)</h2>
+<h2>Screenshots (24/24)</h2>
 <div class="grid"><figure><figcaption>dark · 1280 · project-create</figcaption><img src="screens/dark-1280-project-create.png" alt="dark 1280 project-create"></figure>
 <figure><figcaption>dark · 1280 · projects-list</figcaption><img src="screens/dark-1280-projects-list.png" alt="dark 1280 projects-list"></figure>
 <figure><figcaption>dark · 1280 · sessions-chip</figcaption><img src="screens/dark-1280-sessions-chip.png" alt="dark 1280 sessions-chip"></figure>
 <figure><figcaption>dark · 1280 · bot-avatar-input</figcaption><img src="screens/dark-1280-bot-avatar-input.png" alt="dark 1280 bot-avatar-input"></figure>
 <figure><figcaption>dark · 1280 · bot-avatar-saved</figcaption><img src="screens/dark-1280-bot-avatar-saved.png" alt="dark 1280 bot-avatar-saved"></figure>
+<figure><figcaption>dark · 1280 · bot-list</figcaption><img src="screens/dark-1280-bot-list.png" alt="dark 1280 bot-list"></figure>
 <figure><figcaption>dark · 390 · project-create</figcaption><img src="screens/dark-390-project-create.png" alt="dark 390 project-create"></figure>
 <figure><figcaption>dark · 390 · projects-list</figcaption><img src="screens/dark-390-projects-list.png" alt="dark 390 projects-list"></figure>
 <figure><figcaption>dark · 390 · sessions-chip</figcaption><img src="screens/dark-390-sessions-chip.png" alt="dark 390 sessions-chip"></figure>
 <figure><figcaption>dark · 390 · bot-avatar-input</figcaption><img src="screens/dark-390-bot-avatar-input.png" alt="dark 390 bot-avatar-input"></figure>
 <figure><figcaption>dark · 390 · bot-avatar-saved</figcaption><img src="screens/dark-390-bot-avatar-saved.png" alt="dark 390 bot-avatar-saved"></figure>
+<figure><figcaption>dark · 390 · bot-list</figcaption><img src="screens/dark-390-bot-list.png" alt="dark 390 bot-list"></figure>
 <figure><figcaption>light · 1280 · project-create</figcaption><img src="screens/light-1280-project-create.png" alt="light 1280 project-create"></figure>
 <figure><figcaption>light · 1280 · projects-list</figcaption><img src="screens/light-1280-projects-list.png" alt="light 1280 projects-list"></figure>
 <figure><figcaption>light · 1280 · sessions-chip</figcaption><img src="screens/light-1280-sessions-chip.png" alt="light 1280 sessions-chip"></figure>
 <figure><figcaption>light · 1280 · bot-avatar-input</figcaption><img src="screens/light-1280-bot-avatar-input.png" alt="light 1280 bot-avatar-input"></figure>
 <figure><figcaption>light · 1280 · bot-avatar-saved</figcaption><img src="screens/light-1280-bot-avatar-saved.png" alt="light 1280 bot-avatar-saved"></figure>
+<figure><figcaption>light · 1280 · bot-list</figcaption><img src="screens/light-1280-bot-list.png" alt="light 1280 bot-list"></figure>
 <figure><figcaption>light · 390 · project-create</figcaption><img src="screens/light-390-project-create.png" alt="light 390 project-create"></figure>
 <figure><figcaption>light · 390 · projects-list</figcaption><img src="screens/light-390-projects-list.png" alt="light 390 projects-list"></figure>
 <figure><figcaption>light · 390 · sessions-chip</figcaption><img src="screens/light-390-sessions-chip.png" alt="light 390 sessions-chip"></figure>
 <figure><figcaption>light · 390 · bot-avatar-input</figcaption><img src="screens/light-390-bot-avatar-input.png" alt="light 390 bot-avatar-input"></figure>
-<figure><figcaption>light · 390 · bot-avatar-saved</figcaption><img src="screens/light-390-bot-avatar-saved.png" alt="light 390 bot-avatar-saved"></figure></div>
+<figure><figcaption>light · 390 · bot-avatar-saved</figcaption><img src="screens/light-390-bot-avatar-saved.png" alt="light 390 bot-avatar-saved"></figure>
+<figure><figcaption>light · 390 · bot-list</figcaption><img src="screens/light-390-bot-list.png" alt="light 390 bot-list"></figure></div>
 
 <h2>Failures</h2>
 <div class="card"><pre>(none)</pre></div>

@@ -1,13 +1,15 @@
 {
   "change": "keel-icon-image-storage",
   "issue": 320,
-  "head": "419413a7d99214332fad77c25782469b094a66c7",
-  "generatedAt": "2026-12-14T13:24:48.860Z",
+  "head": "29e0c2ea4ec019e72b46b5a93058762af59dd9f8",
+  "worktreeHead": "29e0c2ea4ec019e72b46b5a93058762af59dd9f8",
+  "generatedAt": "2026-12-14T14:09:18.183Z",
   "base": "http://127.0.0.1:13757",
-  "tenant": "a16b5020-cbf8-40f7-ab93-989561bfab09",
-  "projectId": "a8ead51b-1116-498d-a868-f5be2dbe65d6",
-  "botId": "bot_cc48f55c2661431e82676d996b2985c8",
-  "sessionId": "fb30a4ab-2679-4f8f-b17c-d78b70e0be44",
+  "tenant": "f3f0ca48-8e23-481e-8467-92d378d3b85e",
+  "projectId": "90ce0076-338a-4eb3-9c3a-79137bb3a926",
+  "botId": "bot_5c6445e4eee2406c946992fef9516442",
+  "sessionId": "289ffae2-1588-4fa0-981a-67eb424b57c7",
+  "projectImageSrc": "http://127.0.0.1:13757/v1/files/4d21e34e-7140-4bd2-98b3-aebcfcd508a9?ticket=keel_wvt_v1.8WUSISPmQrK-hGpy_7XsBAAAAABrH_v9ZmlsZTo0ZDIxZTM0ZS03MTQwLTRiZDItOThiMy1hZWJjZmNkNTA4YTk.YSnVH0yyr5XxqepaNDrNVzL-EDeUD5VbeVNvFW0QXAQ",
   "checks": {
     "projectLogoIsImageRef": true,
     "projectLogoMimePng": true,
@@ -19,6 +21,9 @@
     "dbBotImage": true,
     "negativesAll400": true,
     "noPageFailures": true,
+    "projectPreviewRendered": true,
+    "botDraftPreviewRendered": true,
+    "projectImageSrcAbsolute": true,
     "uncovered": 0,
     "uncoveredIds": []
   },
@@ -28,46 +33,46 @@
     "projects": {
       "projects": [
         {
-          "projectId": "a8ead51b-1116-498d-a868-f5be2dbe65d6",
+          "projectId": "90ce0076-338a-4eb3-9c3a-79137bb3a926",
           "name": "发版验收",
           "description": "图标渲染成图片存储的验收项目。",
           "logo": {
-            "fileId": "baa6c6c2-a9aa-4fe4-8a42-0f87726e256a"
+            "fileId": "4d21e34e-7140-4bd2-98b3-aebcfcd508a9"
           },
           "archivedAt": null,
-          "createdAt": "2026-12-14T13:09:27.857Z",
-          "updatedAt": "2026-12-14T13:09:27.857Z"
+          "createdAt": "2026-12-14T13:59:46.804Z",
+          "updatedAt": "2026-12-14T13:59:46.804Z"
         }
       ]
     },
     "project": {
-      "projectId": "a8ead51b-1116-498d-a868-f5be2dbe65d6",
+      "projectId": "90ce0076-338a-4eb3-9c3a-79137bb3a926",
       "name": "发版验收",
       "description": "图标渲染成图片存储的验收项目。",
       "logo": {
-        "fileId": "baa6c6c2-a9aa-4fe4-8a42-0f87726e256a"
+        "fileId": "4d21e34e-7140-4bd2-98b3-aebcfcd508a9"
       },
       "archivedAt": null,
-      "createdAt": "2026-12-14T13:09:27.857Z",
-      "updatedAt": "2026-12-14T13:09:27.857Z"
+      "createdAt": "2026-12-14T13:59:46.804Z",
+      "updatedAt": "2026-12-14T13:59:46.804Z"
     },
     "projectLogoMeta": {
       "chunks": 1,
       "complete": true,
-      "fileId": "baa6c6c2-a9aa-4fe4-8a42-0f87726e256a",
+      "fileId": "4d21e34e-7140-4bd2-98b3-aebcfcd508a9",
       "mime": "image/png",
       "sha256": "796039cdf3b7ee76b57952e01a43810e81bb8ef256873fb4f3729108c3fd87ab",
       "size": 19920,
       "storage": 1,
       "thumbStatus": "ready",
-      "thumbnailUrl": "/v1/files/baa6c6c2-a9aa-4fe4-8a42-0f87726e256a/thumbnail",
+      "thumbnailUrl": "/v1/files/4d21e34e-7140-4bd2-98b3-aebcfcd508a9/thumbnail",
       "wireLength": 26560
     },
     "bot": {
-      "botId": "bot_cc48f55c2661431e82676d996b2985c8",
+      "botId": "bot_5c6445e4eee2406c946992fef9516442",
       "name": "图标助手",
-      "profileId": "82bea6f8-f0e5-4f0b-a784-222bd32e0f84",
-      "accountId": "fb57818e-4fed-40eb-94cb-f3eb7b208881",
+      "profileId": "d65c4381-231e-4c38-942f-e8d71efa964d",
+      "accountId": "e1336481-7f3b-4ec4-a55e-6de930116952",
       "modelKind": "text",
       "defaultModel": {
         "providerId": "fake",
@@ -75,14 +80,14 @@
       },
       "avatar": {
         "kind": "image",
-        "fileId": "393a3f1f-adde-4ad8-8536-9d68c7c5f8fc"
+        "fileId": "85071837-4c22-427b-bbcf-8e3c5c75e29c"
       },
       "harness": {
         "context": {}
       },
       "archived": false,
-      "createdAt": "2026-12-14T13:01:00.714376Z",
-      "updatedAt": "2026-12-14T13:24:47.78177Z",
+      "createdAt": "2026-12-14T13:59:30.48147Z",
+      "updatedAt": "2026-12-14T14:09:16.633529Z",
       "sharedCount": 0
     }
   },
@@ -157,12 +162,28 @@
       "status": 400,
       "body": {
         "code": "invalid_request",
-        "error": "logo.fileId (invalid_project_logo): fileId must name an image file",
+        "error": "logo.fileId (invalid_project_logo): fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image",
         "fields": [
           {
             "field": "logo.fileId",
             "code": "invalid_project_logo",
-            "message": "fileId must name an image file"
+            "message": "fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image"
+          }
+        ]
+      }
+    },
+    {
+      "case": "svg",
+      "why": "an SVG upload; identity marks accept raster MIME only",
+      "status": 400,
+      "body": {
+        "code": "invalid_request",
+        "error": "logo.fileId (invalid_project_logo): fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image",
+        "fields": [
+          {
+            "field": "logo.fileId",
+            "code": "invalid_project_logo",
+            "message": "fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image"
           }
         ]
       }
@@ -170,18 +191,18 @@
   ],
   "db": {
     "project": {
-      "projectId": "a8ead51b-1116-498d-a868-f5be2dbe65d6",
+      "projectId": "90ce0076-338a-4eb3-9c3a-79137bb3a926",
       "name": "发版验收",
       "logo": {
-        "fileId": "baa6c6c2-a9aa-4fe4-8a42-0f87726e256a"
+        "fileId": "4d21e34e-7140-4bd2-98b3-aebcfcd508a9"
       }
     },
     "bot": {
-      "botId": "bot_cc48f55c2661431e82676d996b2985c8",
+      "botId": "bot_5c6445e4eee2406c946992fef9516442",
       "name": "图标助手",
       "avatar": {
         "kind": "image",
-        "fileId": "393a3f1f-adde-4ad8-8536-9d68c7c5f8fc"
+        "fileId": "85071837-4c22-427b-bbcf-8e3c5c75e29c"
       }
     }
   },
@@ -218,6 +239,12 @@
     },
     {
       "theme": "dark",
+      "width": "1280",
+      "surface": "bot-list",
+      "file": "screens/dark-1280-bot-list.png"
+    },
+    {
+      "theme": "dark",
       "width": "390",
       "surface": "project-create",
       "file": "screens/dark-390-project-create.png"
@@ -245,6 +272,12 @@
       "width": "390",
       "surface": "bot-avatar-saved",
       "file": "screens/dark-390-bot-avatar-saved.png"
+    },
+    {
+      "theme": "dark",
+      "width": "390",
+      "surface": "bot-list",
+      "file": "screens/dark-390-bot-list.png"
     },
     {
       "theme": "light",
@@ -278,6 +311,12 @@
     },
     {
       "theme": "light",
+      "width": "1280",
+      "surface": "bot-list",
+      "file": "screens/light-1280-bot-list.png"
+    },
+    {
+      "theme": "light",
       "width": "390",
       "surface": "project-create",
       "file": "screens/light-390-project-create.png"
@@ -305,6 +344,12 @@
       "width": "390",
       "surface": "bot-avatar-saved",
       "file": "screens/light-390-bot-avatar-saved.png"
+    },
+    {
+      "theme": "light",
+      "width": "390",
+      "surface": "bot-list",
+      "file": "screens/light-390-bot-list.png"
     }
   ]
 }
