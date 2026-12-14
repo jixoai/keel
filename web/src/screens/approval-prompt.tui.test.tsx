@@ -100,3 +100,23 @@ test("TUI: typing pause 的 resume 在另一 adjustment 进行中时等它结束
   await typing;
   await app.waitFor("id:approval-deadline-pause", { timeout: 10_000 });
 });
+
+test("TUI: unmount 时 pause 仍在进行——结算后恢复该会话的倒计时", async () => {
+  const app = await open("../../App.tsx", {
+    host: { params: { fixture: true, fixtureDecisionDelayMs: 600 } },
+  });
+  await app.waitFor("label:打开会话 审批输入", { timeout: 30_000 });
+  await app.press("label:打开会话 审批输入");
+  await app.waitFor("id:approval-prompt-input", { timeout: 10_000 });
+  const typing = app.type("id:approval-prompt-input >> nth=0", "值班团队");
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  // Leave while the pause write is still in flight. The card's cleanup must
+  // wait for that write, then resume its own session.
+  await app.press("label:返回会话列表");
+  await typing;
+  await app.waitFor("label:打开会话 审批输入", { timeout: 10_000 });
+  await app.press("label:打开会话 审批输入");
+  await app.waitFor("id:approval-prompt-input", { timeout: 10_000 });
+  await app.waitFor("id:approval-deadline-pause", { timeout: 10_000 });
+  expect(app.texts().some((text) => /^已暂停/.test(text))).toBe(false);
+});

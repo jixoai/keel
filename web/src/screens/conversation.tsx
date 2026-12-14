@@ -208,9 +208,18 @@ function RowCell(props: { row: () => Row }) {
             conflict={() => store.decisionConflict(props.row().decision!.decisionId)}
             canAdjust={() => store.canAdjustDecisionDeadline()}
             onAdjustDeadline={(decisionId, mode, sessionId) => {
-              if (chatViewReadOnly() || store.sessionFreeze().frozen) return Promise.resolve(false);
+              // A card left behind by a session switch must still be able to
+              // resume its own session; the current session's freeze/read-only
+              // state is only relevant while it is the target.
+              const target = sessionId || store.activeId() || "";
+              if (
+                target === store.activeId() &&
+                (chatViewReadOnly() || store.sessionFreeze().frozen)
+              ) {
+                return Promise.resolve(false);
+              }
               return store.adjustDecisionDeadline(decisionId, mode, {
-                ...(sessionId ? { sessionId } : {}),
+                ...(target ? { sessionId: target } : {}),
               });
             }}
             onAnswer={(decisionId, optionId, text) => {

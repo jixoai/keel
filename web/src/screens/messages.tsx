@@ -1619,10 +1619,22 @@ export function ApprovalCard(props: {
   });
   // A card can unmount while its decision is still open (session switch, a
   // host swapping views). Resume the card's OWN session even after the store's
-  // active session moved on; if the decision is terminal there is nothing to do.
+  // active session moved on; if the decision is terminal there is nothing to
+  // do. An unmount during an in-flight adjustment cannot be reported by the
+  // card's signals, so retry briefly until that write settles.
   cleanup(() => {
     if (!pausedByTyping() || !open()) return;
-    void props.onAdjustDeadline(props.decision().decisionId, "resume", props.sessionId);
+    const resume = () => {
+      if (props.adjusting?.() === true) return false;
+      void props.onAdjustDeadline(props.decision().decisionId, "resume", props.sessionId);
+      return true;
+    };
+    if (resume()) return;
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries += 1;
+      if (resume() || tries >= 50) clearInterval(timer);
+    }, 100);
   });
   const pauseForTyping = () => {
     if (!open() || paused() || locked() || props.adjusting?.()) return;
