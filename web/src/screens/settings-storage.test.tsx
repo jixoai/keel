@@ -234,6 +234,13 @@ test("TUI: 存储——新增 mount 只给 TOML 片段与复制按钮，不写�
   expect(joined(app)).toContain('engine = "sqlite"');
 });
 
+test("TUI: 存储——storage.events 不支持时标注不支持实时与兜底读取", async () => {
+  const app = await openSection("no-events");
+  await app.waitFor("id:settings-storage-stream");
+  expect(joined(app)).toContain("不支持实时");
+  expect(joined(app)).toContain("兜底读取");
+});
+
 test("TUI: 存储——空态、加载态与失败态都有人话与重试", async () => {
   const loading = await openSection("loading");
   await loading.waitFor("id:settings-storage-loading");

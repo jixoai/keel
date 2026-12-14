@@ -889,6 +889,13 @@ function Inventory() {
             </If>
             <If when={canRead() && readForbidden()}>
               <NoPermission action="读取插件" key="plugin.read" />
+              <Button
+                variant="outline"
+                size="sm"
+                label="重新读取"
+                accessibilityLabel="重新读取插件清单"
+                onPress={() => void store.loadPlugins()}
+              />
             </If>
             <If when={canRead() && !readForbidden() && !store.plugins() && !store.pluginsError()}>
               <InventorySkeleton />
@@ -924,7 +931,7 @@ function Inventory() {
                 <Empty testID="plugins-empty" accessibilityLabel="没有已装配的插件">
                   <EmptyMedia icon="layers" />
                   <EmptyTitle label="没有已装配的插件" />
-                  <EmptyDescription label="插件随进程启动装配；装配完成后会自动出现。" />
+                  <EmptyDescription label="插件装配后会出现在这里。" />
                 </Empty>
               </If>
               <View style={{ gap: space.lg }}>

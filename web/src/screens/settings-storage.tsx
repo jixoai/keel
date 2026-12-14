@@ -951,11 +951,11 @@ export function StorageSection() {
                     ? "实时"
                     : store.storageStreamState() === "reconnecting"
                       ? "重连中"
-                      : store.storageStreamOffline() === "unsupported"
-                        ? "不支持实时"
-                        : store.storageStreamOffline() === "failed" || store.storageStreamOffline() === "permission"
-                          ? "兜底读取"
-                          : "连接中"
+                      : !can("storage.events") || store.storageStreamOffline() === "unsupported"
+                      ? "不支持实时 · 兜底读取"
+                      : store.storageStreamOffline() === "failed" || store.storageStreamOffline() === "permission"
+                        ? "兜底读取"
+                        : "连接中"
                 }
                 icon={store.storageLive() ? "wifi" : "refresh"}
               />

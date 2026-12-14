@@ -6417,7 +6417,7 @@ function PluginsSection() {
             <If when={plugins().length === 0}>
               <Empty accessibilityLabel="没有已装载的插件">
                 <EmptyTitle label="没有已装载的插件" />
-                <EmptyDescription label="插件随进程启动装载；装入后会自动出现。" />
+                <EmptyDescription label="插件装载后会出现在这里。" />
               </Empty>
             </If>
           </If>
