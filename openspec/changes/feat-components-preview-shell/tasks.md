@@ -4,7 +4,7 @@
 
 - [ ] 0.0 在 issue #316 中维护验收口径，并在 PR 中引用该 issue；验证 issue 链接、OpenSpec 名称与工作分支一致。
 - [ ] 0.1 由独立非实现子代理复核 proposal、design、specs 与任务边界；使用 `/Users/admin/Development/GitHub/jixoai/fde2e/node_modules/.bin/openspec validate feat-components-preview-shell --strict` 验证 exit 0，并记录复核报告路径。
-- [ ] 0.2 记录基线 `origin/main=42d4c5b9`、现有 manifest/registry/gallery/gate 文件所有权和 Keel 会话任务冲突矩阵；验证 task worktree clean（除 change 草稿）且不修改保留 worktree。
+- [ ] 0.2 记录基线 `origin/main=27448863`、现有 manifest/registry/gallery/gate 文件所有权和 Keel 会话任务冲突矩阵；验证 task worktree clean（除 change 草稿）且不修改保留 worktree。
 - [ ] 0.3 固定 `/Users/admin/Development/GitHub/jixoai/openspecui` 参考 commit `7f841158`，记录参考仓 before/after `git status --porcelain` 与 `git rev-parse HEAD`；验证没有复制代码、测试、资产、品牌或业务实体。
 - [ ] 0.4 将本 change 文档以显式路径提交，作为实现冻结基线；验证 main/task 两处 change 文档一致、strict validate 仍 exit 0。
 

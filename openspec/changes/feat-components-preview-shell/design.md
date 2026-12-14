@@ -7,7 +7,7 @@ This change has a hard checkpoint:
 1. **ComponentsPreview** — extend the standalone `web/kit` app and its generated registry. This slice must pass its own tests/evidence and independent review before Shell work starts.
 2. **Shell/MultiLayers preview** — add a preview-only composition under `web/kit/preview/`, register it through the same manifest/registry, and expose it in ComponentsPreview. It does not replace production Shells.
 
-The implementation owner works in the isolated task worktree from baseline `42d4c5b9`. The main change directory is the specification source; changes made in the task worktree must be synchronized back explicitly. Existing reserved worktrees are read-only to this task.
+The implementation owner works in the isolated task worktree from baseline `27448863`. The main change directory is the specification source; changes made in the task worktree must be synchronized back explicitly. Existing reserved worktrees are read-only to this task.
 
 The external `/Users/admin/Development/GitHub/jixoai/openspecui` checkout is pinned at `7f841158`. It is read-only research input. The evidence records its `git rev-parse HEAD` and before/after `git status --porcelain`; no source, test, asset, brand, or business code is copied.
 
