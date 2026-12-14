@@ -23,6 +23,7 @@ const bottom = (box: { y: number; height: number }) => box.y + box.height;
 
 test("TUI: 长会话——视口在表头下沿，dock 在视口外，列表是唯一滚动", async () => {
   const app = await openApp(1000, 1200);
+  await app.press("id:work-mode-sessions");
   await app.waitFor("label:打开会话 1000 条消息（压测）", { timeout: 30_000 });
   await app.press("label:打开会话 1000 条消息（压测）");
   await app.waitFor("id:conversation-viewport", { timeout: 30_000 });
@@ -44,6 +45,7 @@ test("TUI: 长会话——视口在表头下沿，dock 在视口外，列表是�
 
 test("TUI: 短会话——贴底、无回到底部，视口仍在表头下沿", async () => {
   const app = await openApp();
+  await app.press("id:work-mode-sessions");
   await app.waitFor("label:打开会话 发布准备周报", { timeout: 30_000 });
   await app.press("label:打开会话 发布准备周报");
   await app.waitFor("id:conversation-viewport", { timeout: 30_000 });
@@ -176,6 +178,7 @@ test("TUI: 运行中的队列、引导与停止保留明确状态", async () => 
 
 test("TUI: 模型选择区分会话与租户默认，状态栏随当前会话更新", async () => {
   const app = await openApp();
+  await app.press("id:work-mode-sessions");
   await app.waitFor("label:打开会话 并行工具检查", { timeout: 30_000 });
   await app.press("label:打开会话 并行工具检查");
   await app.waitFor("id:conversation-list", { timeout: 30_000 });
@@ -204,16 +207,18 @@ test("TUI: 模型选择区分会话与租户默认，状态栏随当前会话更
 
 test("TUI: 长历史可聚焦翻页，Home/End 跳转且编辑器保留自身按键", async () => {
   const app = await openApp(1000, 1200);
+  await app.press("id:work-mode-sessions");
   await app.press("label:打开会话 1000 条消息（压测）");
   await app.waitFor("id:conversation-list", { timeout: 30_000 });
   expect(app.texts()).toContain("Page Up/Down 翻页 · Home 最早 · End 最新");
 
+  // `app.texts()` is the visible terminal transcript. Avoid a layout query per
+  // row here: each query walks the full 1,000-message native tree and turns this
+  // viewport assertion into quadratic work under the TUI host.
   const stressRows = () =>
-    [...new Set(app.texts())].filter((text) => {
-      if (!/^压测消息 \d+：/.test(text) || text.startsWith("压测消息 500")) return false;
-      const box = app.layout(`id:conversation-list >> text:${text}`);
-      return !!box && !box.clipped;
-    });
+    [...new Set(app.texts())].filter(
+      (text) => /^压测消息 \d+：/.test(text) && !text.startsWith("压测消息 500"),
+    );
   const newestRows = stressRows();
   await app.scroll("id:conversation-list", -300);
   await app.waitFor("label:回到底部");

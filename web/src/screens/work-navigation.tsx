@@ -54,6 +54,7 @@ import { requestDelete } from "./delete-dialog";
 import { BookAvatar, isMobile } from "./books/common";
 import { canFreezeSession, openSessionFreeze } from "./session-freeze";
 import { queueDetail, runStateLabel, sessionState } from "../ui/run-state";
+import { PluginSidebarSlot } from "../plugins/slots";
 
 const searchText = signal("");
 const createOpen = signal(false);
@@ -148,6 +149,7 @@ function SessionWorkRow(props: {
   onCreateFromSession: () => void;
   compact?: boolean;
   showBot?: boolean;
+  located?: boolean;
 }) {
   const pinned = workNavigation.isPinned(props.row.sessionId);
   const menuOpen = signal(false);
@@ -181,10 +183,10 @@ function SessionWorkRow(props: {
       focusable
       onPress={props.onSelect}
       accessibilityLabel={`打开会话 ${sessionTitle(props.row)}`}
-      accessibilityState={{ selected: props.activeId === props.row.sessionId }}
+      accessibilityState={{ selected: props.activeId === props.row.sessionId || props.located === true }}
       selectedStyle={{ backgroundColor: color.selected }}
       hoverStyle={{ backgroundColor: color.hover }}
-      style={{ minHeight: props.compact ? rowHeight.session : rowHeight.sessionTall, flexDirection: "row", alignItems: "center", gap: space.md, paddingRight: space.sm, paddingVertical: space.xs, borderRadius: radius.md, ...corners() }}
+      style={{ minHeight: props.compact ? rowHeight.session : rowHeight.sessionTall, flexDirection: "row", alignItems: "center", gap: space.md, paddingRight: space.sm, paddingVertical: space.xs, borderRadius: radius.md, backgroundColor: props.located ? color.selected : undefined, borderWidth: props.located ? 1 : 0, borderColor: props.located ? color.primary : undefined, ...corners() }}
     >
       <View
         testID={`session-row-rail-${props.row.sessionId}`}
@@ -200,6 +202,7 @@ function SessionWorkRow(props: {
           {props.row.frozen ? <Badge variant="secondary" icon="lock" label="只读" /> : null}
           {sessionStateBadge(props.row) ? <Badge variant={sessionStateBadge(props.row)!.variant} label={sessionStateBadge(props.row)!.label} /> : null}
           {props.row.sharedWithMe ? <Badge variant="secondary" label="共享" /> : null}
+          {props.located ? <Badge testID={`session-row-located-${props.row.sessionId}`} variant="info" label="已定位" /> : null}
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
           <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.caption, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
@@ -396,9 +399,13 @@ function ProjectCreateSheet() {
               <Tab label="点阵" selected={projectLogoPattern() === "dots"} onPress={() => projectLogoPattern.set("dots")} />
             </Tabs>
             <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>渐变颜色与方向</Text>
-            <View style={{ flexDirection: "row", gap: space.sm }}>
-              <Input testID="project-logo-gradient-start" value={projectLogoStart()} onChange={projectLogoStart.set} placeholder="# 起始色（可选）" accessibilityLabel="渐变起始色" />
-              <Input testID="project-logo-gradient-end" value={projectLogoEnd()} onChange={projectLogoEnd.set} placeholder="# 结束色（可选）" accessibilityLabel="渐变结束色" />
+            <View style={{ flexDirection: "row", gap: space.sm, width: "100%", minWidth: 0 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Input testID="project-logo-gradient-start" value={projectLogoStart()} onChange={projectLogoStart.set} placeholder="# 起始色（可选）" accessibilityLabel="渐变起始色" style={{ width: "100%" }} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Input testID="project-logo-gradient-end" value={projectLogoEnd()} onChange={projectLogoEnd.set} placeholder="# 结束色（可选）" accessibilityLabel="渐变结束色" style={{ width: "100%" }} />
+              </View>
             </View>
             <Input testID="project-logo-gradient-angle" value={projectLogoAngle()} onChange={projectLogoAngle.set} placeholder="角度 0–360°" accessibilityLabel="渐变角度" />
             <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>标志形状</Text>
@@ -459,13 +466,24 @@ function ProjectBotGroup(props: {
   const ordered = () => [...props.sessions].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
   const bot = () => ordered()[0]?.bot ?? props.botSummary;
   const expanded = signal(false);
+  const manuallyCollapsed = signal(false);
   const menuOpen = signal(false);
   const latest = () => ordered()[0];
   const others = () => ordered().slice(1);
-  const showOthers = () => expanded() || others().some((row) => row.sessionId === workNavigation.selectedSessionId());
+  const locatedSessionId = () => workNavigation.selectedSessionId();
+  const hasLocatedOther = () => others().some((row) => row.sessionId === locatedSessionId());
+  effect(() => {
+    if (locatedSessionId()) manuallyCollapsed.set(false);
+  });
+  const showOthers = () => expanded() || (!manuallyCollapsed() && hasLocatedOther());
   const toggleOthers = () => {
-    if (showOthers() && !expanded()) workNavigation.selectedSessionId.set(null);
-    expanded.set(!showOthers());
+    if (showOthers()) {
+      expanded.set(false);
+      manuallyCollapsed.set(true);
+      return;
+    }
+    manuallyCollapsed.set(false);
+    expanded.set(true);
   };
   const header = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: rowHeight.session }}>
@@ -497,7 +515,7 @@ function ProjectBotGroup(props: {
         )}
       />
       {latest() ? (
-        <SessionWorkRow row={latest()!} activeId={props.activeId} onSelect={() => props.onSelect(latest()!.sessionId)} onCreateFromSession={() => props.onCreateFromSession(latest()!)} compact />
+        <SessionWorkRow row={latest()!} activeId={props.activeId} located={locatedSessionId() === latest()!.sessionId} onSelect={() => { workNavigation.selectedSessionId.set(null); props.onSelect(latest()!.sessionId); }} onCreateFromSession={() => props.onCreateFromSession(latest()!)} compact />
       ) : (
         <Text style={{ paddingLeft: space.xl, fontSize: typeScale.sm, color: color.mutedForeground }}>还没有会话</Text>
       )}
@@ -513,7 +531,7 @@ function ProjectBotGroup(props: {
           />
           {showOthers() ? (
             <Each of={others()} key={(row) => row.sessionId}>
-              {(row) => <SessionWorkRow row={row()} activeId={props.activeId} onSelect={() => props.onSelect(row().sessionId)} onCreateFromSession={() => props.onCreateFromSession(row())} compact />}
+              {(row) => <SessionWorkRow row={row()} activeId={props.activeId} located={locatedSessionId() === row().sessionId} onSelect={() => { workNavigation.selectedSessionId.set(null); props.onSelect(row().sessionId); }} onCreateFromSession={() => props.onCreateFromSession(row())} compact />}
             </Each>
           ) : null}
         </>
@@ -580,7 +598,10 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
     if (id) props.onSelect(id);
   };
   const retry = () => void Promise.all([workNavigation.refresh(), store.refreshSessions()]);
-  const selectTab = (mode: WorkMode) => workNavigation.selectMode(mode);
+  const selectTab = (mode: WorkMode) => {
+    if (mode !== workNavigation.mode()) workNavigation.selectedSessionId.set(null);
+    workNavigation.selectMode(mode);
+  };
   const projects = () => workNavigation.projects();
   const details = () => workNavigation.projectDetails();
   const botGroups = () => {
@@ -786,6 +807,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
           </View>
         ) : null}
       </ScrollArea>
+      <PluginSidebarSlot />
       <ProjectCreateSheet />
     </View>
   );

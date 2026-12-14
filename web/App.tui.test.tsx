@@ -63,12 +63,20 @@ test("TUI: shared session stays in Sessions; mode bar replaces the source filter
   await app.waitFor("text:置顶");
 });
 
-test("TUI: Project chip navigates to Projects without opening chat", async () => {
+test("TUI: Project chip locates its older session and one press collapses the group", async () => {
   const app = await openApp();
   await app.waitFor("id:session-row-demo-parked");
   await app.press("id:session-row-demo-parked >> label:打开项目 发布准备");
-  await app.waitFor("id:work-projects-list");
+  const project = "685a2d53-1111-4111-8111-685a2d53685a";
+  await app.waitFor(`id:work-project-expanded-${project}`);
+  await app.waitFor("id:session-row-located-demo-parked");
+  expect(app.shows("id:session-row-demo-parked")).toBe(true);
   expect(app.shows("id:conversation-list")).toBe(false);
+  await app.press("text:收起");
+  await app.waitFor("text:查看其余 1 条会话");
+  await app.waitFor("id:session-row-demo-parked", { state: "gone" });
+  await app.waitFor("id:session-row-located-demo-parked", { state: "gone" });
+  expect(app.texts()).toContain("查看其余 1 条会话");
 });
 
 test("TUI: Project creation saves the selected Bot and returns to Projects", async () => {
