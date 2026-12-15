@@ -963,6 +963,16 @@ function writeReport() {
     });
   }
   const identicalPairs = pairs.filter((pair) => !pair.ok);
+  // The measured extremes of every pair, so a reader (or a reviewer quoting the
+  // PR body) cites the data rather than a remembered number.
+  const measured = {
+    pairs: pairs.length,
+    differing: pairs.length - identicalPairs.length,
+    minChangedRatio: Math.min(...pairs.filter((pair) => pair.ok).map((pair) => pair.pixelDiff.changedRatio)),
+    minChangedPixels: Math.min(...pairs.filter((pair) => pair.ok).map((pair) => pair.pixelDiff.changedPixels)),
+    minMaxDelta: Math.min(...pairs.filter((pair) => pair.ok).map((pair) => pair.pixelDiff.maxDelta)),
+    maxMaxDelta: Math.max(...pairs.filter((pair) => pair.ok).map((pair) => pair.pixelDiff.maxDelta)),
+  };
   // The before build must be the base the branch was cut from: a descendant of
   // the after head cannot be a before.
   const ancestry = (() => {
@@ -1023,6 +1033,7 @@ function writeReport() {
     themes: THEMES,
     appearanceApplied,
     routes,
+    themeMeasurement: measured,
     checks,
     shots,
     themePairs: pairs,
@@ -1108,6 +1119,7 @@ ${groups.join("\n")}
     checks: { passed: checks.filter((c) => c.ok).length, total: checks.length, failed: failed.map((check) => check.name) },
     shots: { total: shots.length, widths: report.widths, themes: report.themes },
     themePairs: { total: pairs.length, differing: pairs.length - identicalPairs.length, identical: identicalPairs.map((pair) => `${pair.phase} ${pair.width} ${pair.name}`) },
+    themeMeasurement: measured,
     appearanceApplied: appearanceApplied.filter((entry) => entry.appliedOk !== true).map((entry) => `${entry.viewport}/${entry.theme}`),
     routes: routes.filter((entry) => entry.ok !== true).map((entry) => `${entry.viewport}/${entry.theme} ${entry.path} → ${entry.route}`),
     uncovered: report.uncovered,
