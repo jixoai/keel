@@ -423,13 +423,24 @@ export async function loadDeviceSandboxes(
   return parseSandboxList(await response.json());
 }
 
+/** A 200 whose body is not a sandbox document. The caller draws the same
+ * "not found" face a 404 draws (rule 1 above): a detail that cannot be proven
+ * must not be reported as a transient read failure either, or a reader would
+ * retry an answer that will never arrive. */
+export class UnreadableSandboxDocument extends Error {
+  constructor(address: string) {
+    super(`the server returned an unreadable sandbox document for ${address}`);
+    this.name = "UnreadableSandboxDocument";
+  }
+}
+
 /** `GET /v1/device-sandboxes/{address}`. The address contains `://` and `/`,
  * so it is one escaped path segment. A 404 and an address the caller cannot
  * see are the same answer. */
 export async function loadSandboxDetail(http: KeelHttp, address: string): Promise<SandboxDetail> {
   const response = await http.request(`/v1/device-sandboxes/${encodeURIComponent(address)}`);
   const detail = parseSandboxDetail(await response.json());
-  if (!detail) throw new Error("the server returned an unreadable sandbox document");
+  if (!detail) throw new UnreadableSandboxDocument(address);
   return detail;
 }
 

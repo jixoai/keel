@@ -31,6 +31,7 @@ import {
   sandboxAccessTokens,
   sandboxTransport,
   sandboxTree,
+  UnreadableSandboxDocument,
   type TreeNode,
   type SandboxDetail,
   type SandboxView,
@@ -87,9 +88,13 @@ let detailToken = 0;
 const compact = (): boolean => windowSize().width < 640;
 
 /** The one sentence an unreadable sandbox answers. A 404 (missing OR
- * invisible), an unreadable document and an address whose read failed all say
- * "this address cannot be shown"; a 403 names the key. */
+ * invisible) and a 200 whose body is not a sandbox document both say "this
+ * address cannot be shown" — `loadSandboxDetail` reports the unreadable body as
+ * `UnreadableSandboxDocument`, exactly so it draws the shared face instead of a
+ * retryable error. A transport/5xx failure stays an error, and a 403 names the
+ * key. */
 const detailFailure = (error: unknown): DetailNotice => {
+  if (error instanceof UnreadableSandboxDocument) return "notfound";
   if (error instanceof KeelApiError) {
     if (error.status === 403 || error.status === 401) return "permission";
     if (error.status === 404 || error.code === "sandbox_not_found") return "notfound";

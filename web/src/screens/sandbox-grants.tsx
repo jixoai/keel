@@ -276,6 +276,10 @@ interface ProjectGrantState {
   rows: ProjectSandboxGrantView[];
   candidates: SandboxView[];
   notice: PanelNotice;
+  /** Whether the account may read the sandbox tree. The candidate list IS that
+   * tree, so without `sandbox.read` the Add row must say so: an empty picker
+   * would claim "no sandboxes exist" instead of "this key is missing". */
+  candidatesReadable: boolean;
   pick: string;
   access: string;
   busy: boolean;
@@ -286,12 +290,17 @@ const projectGrantState = signal<ProjectGrantState | null>(null);
 
 const loadProjectGrants = async (projectId: string): Promise<void> => {
   const current = projectGrantState();
+  // An unread whoami answer is not a denial: the candidate list may still be
+  // readable, so only a KNOWN effective set turns missing `sandbox.read` into a
+  // stated permission face.
+  const canReadSandboxes = !permissionsLoaded() || can("sandbox.read");
   projectGrantState.set({
     projectId,
     loading: true,
     rows: current?.projectId === projectId ? current.rows : [],
     candidates: current?.projectId === projectId ? current.candidates : [],
     notice: null,
+    candidatesReadable: canReadSandboxes,
     pick: current?.projectId === projectId ? current.pick : "",
     access: current?.projectId === projectId ? current.access : "read",
     busy: false,
@@ -304,7 +313,7 @@ const loadProjectGrants = async (projectId: string): Promise<void> => {
   try {
     const [rows, all] = await Promise.all([
       loadProjectSandboxes(sandboxTransport(), projectId),
-      can("sandbox.read") ? loadDeviceSandboxes(sandboxTransport()) : Promise.resolve<SandboxView[]>([]),
+      canReadSandboxes ? loadDeviceSandboxes(sandboxTransport()) : Promise.resolve<SandboxView[]>([]),
     ]);
     if (projectGrantState()?.projectId !== projectId) return;
     projectGrantState.set({
@@ -312,6 +321,7 @@ const loadProjectGrants = async (projectId: string): Promise<void> => {
       loading: false,
       rows,
       candidates: candidatesOf(all, rows.map((row) => row.sandboxId)),
+      candidatesReadable: canReadSandboxes,
       notice: null,
     });
   } catch (error) {
@@ -425,7 +435,14 @@ export function ProjectSandboxesSection(props: { projectId: string }) {
           ))}
         </View>
       </If>
-      <If when={manageable() && state()?.loading === false && state()?.notice === null}>
+      <If when={manageable() && state()?.loading === false && state()?.notice === null && state()?.candidatesReadable === false}>
+        <PanelNoticeCard
+          tone="warning"
+          testID="project-sandboxes-add-permission"
+          text={permissionHint("sandbox.read")}
+        />
+      </If>
+      <If when={manageable() && state()?.loading === false && state()?.notice === null && state()?.candidatesReadable === true}>
         <AddRow
           testID="project-sandboxes-add"
           candidates={state()?.candidates ?? []}

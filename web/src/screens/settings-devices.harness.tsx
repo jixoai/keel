@@ -15,6 +15,7 @@
 //   detail              the sandbox tree with the detail panel opened
 //   detail-notfound     the detail read answers 404 (missing or invisible)
 //   detail-error        the detail read answers 500
+//   detail-unreadable   the detail read answers 200 with a non-document body
 //   probe-failure       the probe answers 422 with device_probe_failed
 //   add                 the add dialog, and an admitted device after submit
 //   dialog-error        the dependency read answers 500
@@ -267,6 +268,9 @@ const stub: FetchLike = async (input, init) => {
       return respond(404, { error: "sandbox not found", code: "sandbox_not_found" });
     }
     if (scenario() === "detail-error") return respond(500, { error: "sandbox store unavailable" });
+    // A 200 whose body is not a sandbox document: the shared not-found face,
+    // not the retryable error face (the one-face rule in `sandboxes.ts`).
+    if (scenario() === "detail-unreadable") return respond(200, { sandbox: { deviceId: "local" } });
     return respond(200, { sandbox: detail });
   }
   return respond(404, { error: `unexpected ${method} ${path}` });
@@ -278,7 +282,12 @@ setSandboxFetch(stub);
 function Harness() {
   // The detail scenarios open the panel after the tree lands; the panel reads
   // the same stub, so this is the real open path.
-  if (scenario() === "detail" || scenario() === "detail-notfound" || scenario() === "detail-error") {
+  if (
+    scenario() === "detail" ||
+    scenario() === "detail-notfound" ||
+    scenario() === "detail-error" ||
+    scenario() === "detail-unreadable"
+  ) {
     setTimeout(() => void openSandboxDetail("sandbox://local/support"), 0);
   } else {
     closeSandboxDetail();

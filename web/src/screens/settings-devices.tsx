@@ -839,7 +839,7 @@ export function DevicesSection() {
                           size="sm"
                           label={t("settings.devices.add.open")}
                           onPress={openAddDevice}
-                          testID="settings-devices-add-open"
+                          testID="settings-devices-empty-add-open"
                         />
                       </If>
                       <Text

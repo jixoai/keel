@@ -9,6 +9,9 @@
 //   project-error        the list answers 500
 //   project-permission   the account lacks project.read
 //   project-readonly     project.read only (add/remove disabled)
+//   project-grant-only   project.read + project.manage, but no sandbox.read: the
+//                        group lists, while Add states the missing key instead
+//                        of offering an empty picker
 //   bot                  the effective set: project + bot + owner rows
 //   bot-empty            no grants
 //   bot-error            500
@@ -42,6 +45,7 @@ resetSandboxPanelsForTest();
 const permissionSets: Record<string, Record<string, "all">> = {
   "project-permission": {},
   "project-readonly": { "project.read": "all" },
+  "project-grant-only": { "project.read": "all", "project.manage": "all" },
   "bot-permission": {},
   "bot-readonly": { "sandbox.read": "all" },
   "session-permission": {},
