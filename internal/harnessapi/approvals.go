@@ -27,10 +27,11 @@ func (s *Server) approvalRoutes() {
 	s.mux.HandleFunc("GET /v1/sessions/{id}/approvals/{decisionId}", s.getApproval)
 }
 
-// isApprovalDecision reports whether the decision is one the approve plugin
-// asked. Other question kinds (clarify, plan) keep their existing behaviour.
+// isApprovalDecision reports whether the decision carries approval provenance:
+// the approve plugin's own questions and the sandbox guardian question. Other
+// question kinds (clarify, plan) keep their existing behaviour.
 func isApprovalDecision(decision harnessext.Decision) bool {
-	return strings.HasPrefix(decision.Kind, approval.KindPrefix)
+	return approval.IsApprovalKind(decision.Kind)
 }
 
 // recordApprovalAnswer writes the provenance of an answered decision. It is

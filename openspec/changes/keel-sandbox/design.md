@@ -128,11 +128,13 @@ Modes: `allow`, `deny`, `guardian`. Evaluation is deterministic:
 - **Aliases**:
   - a file rule alias exposes the rule's subtree at a second sandbox path (an
     additional read-only mount of the same host subtree); alias points may not
-    collide with an existing mount, and the aliased subtree may not overlap a deny
+    collide with an existing mount or another alias (equal, ancestor or
+    descendant), and the aliased subtree may not overlap a deny
     or guardian rule. The evaluator also translates an alias path back to its
     source subtree before matching, so an alias can never route around a protected
     path even if a rule form reaches the evaluator without passing create-time
-    validation;
+    validation; a declared mount is authoritative and is never translated through
+    an alias;
   - a command rule alias registers an additional name that resolves to the same
     registry command (`list -> ls`); the alias is part of the command view. It is
     refused on deny and guardian rules: a guardian rule covers the command
@@ -202,26 +204,53 @@ and the host roots are deployment configuration the model never sees. Slice 3 ad
 `sandbox` relation resource (viewer/editor/owner tuples) so `sandbox.read`/`run`
 become resource-scoped; slice 1 keys stay tenant-level (§10).
 
-## 9. Guardian protocol (interception in slice 1; notify/decide in slice 2)
+## 9. Guardian protocol (interception in slice 1; decision loop in slice 2)
 
-Interception points: the session policy hook (file actions and command names). A
-guardian match produces one request:
+Interception points: the session policy hook (file actions, command names and closed
+builtins). A guardian match produces one request:
 
 ```text
-GuardianRequest { id, tenantID, sandboxID, sandboxName, kind: command|file,
-                  subject, action?, callerBot, deadline }
+GuardianRequest { id, tenantID, sandboxID, sandboxName, owner, kind: command|builtin|file,
+                  subject, resolved, rule, action?, callerBot, callerAccount,
+                  callerSessionId, deadline }
 ```
 
 - Slice 1: the sandbox service consults an injected `Guardian`; nil (no transport
   wired) or a timeout denies (`guardian_unavailable` / `guardian_timeout`), the
   denial is recorded and the run result carries it. Denial by default is the safe
   half of the protocol and is what the accept tests exercise.
-- Slice 2: the request is delivered to the owning (parent) Bot through the existing
-  notify surface; the Bot decides with bash and the `sandbox decide {requestId,
-  decision, reason}` primitive (a tool action on the same `sandbox` tool). Decisions
-  are recorded with who decided and why; the deadline is `guardianTimeoutMs`.
-- Auditable: request, decision, decider, reason and deadline are stored as audit
-  events; a denied request never executes the command or the file action.
+- Slice 2 (implemented): `internal/sandboxguardian.Transport` opens a real
+  `sandbox.guardian` decision through `harnessext.DecisionBroker` (prompt,
+  Allow/Deny options, free text for a reason, `guardianTimeoutMs` deadline) on the
+  owning (parent) Bot's session. The session is the highest session in the run's
+  sub-agent parent chain whose ownership matches the sandbox `Owner` (bot handle
+  first, then owning account); a session-less run cannot ask and is
+  `guardian_unavailable`. The parent decides with the `sandbox decide {requestId,
+  decision, reason}` action on the same `sandbox` tool, or through the existing
+  `POST /v1/sessions/{id}/decisions/{decisionId}` route. Only the exact parent
+  session and the sandbox owner principal may answer; a child, sibling, other
+  session of the owner or another tenant is refused. The HTTP route's
+  `session.write` gate is not an owner gate: the API asks the sandbox service's
+  `GuardianAnswerAuthorizer` before recording the answer and attributes the
+  decision answer to the authenticated owner principal, so the `sandbox.guardian`
+  row carries `decided_by` on both the tool and HTTP paths. A free-text answer
+  without an explicit Allow option is a denial.
+- Authority: the authoritative object for this slice is the `sandbox.Definition`
+  profile the service executes; the request carries its `Owner`. The guardian chain
+  never reads the device-sandbox address row or a grant table, so it adds no second
+  identity surface. When keel-bash-modules binds the address row to the profile, the
+  binding decides which owner is authoritative; `GuardianRequest.Owner` is the only
+  input to change. For a project/Bot-granted sandbox the parent is the sandbox
+  owner, never the caller or the grantee: a grant authorizes a run, not the decision.
+- Auditable: the decision row (prompt/deadline/answer/answeredBy), the approval
+  provenance row (who answered, over which channel) and the structured
+  `sandbox.guardian` log row (request, rule, resolved subject, decision, decider)
+  carry request, decision, decider, reason and deadline; a denied request never
+  executes the command or the file action.
+- Slice 2 is backend/TUI-only: the decision is visible through the existing
+  decisions list and SSE stream. A dedicated settings/notification UI (rendering a
+  guardian prompt in the parent conversation) is a follow-up; no web Settings or
+  board screen is touched.
 
 ## 10. Permissions
 
@@ -333,10 +362,11 @@ numbers are enforced.
 
 ## 14. Slice plan
 
-1. **Slice 1 (this change)**: primitives + rule language + host read-only device +
-   command view + guardian interception/timeout + quota + read surface.
+1. **Slice 1**: primitives + rule language + host read-only device + command view +
+   guardian interception/timeout + quota + read surface.
 1b. **Transfer**: `sandbox cp` with limits, hashes and audit; durable definitions.
-2. **Guardian loop**: notify the owning Bot, `sandbox decide`, durable decisions.
+2. **Guardian loop (implemented)**: the owning parent Bot's durable decision,
+   `sandbox decide`, approval provenance and the fail-closed timeout.
 3. **Multi-device and reference passing**: several devices per Bot, granted subsets,
    `sandbox` relation tuples and resource-scoped keys.
 4. **Settings**: sandbox management page with all five states.

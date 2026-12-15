@@ -236,6 +236,94 @@ func TestHostPathSymlinkSwapRefusedAtRunTime(t *testing.T) {
 	}
 }
 
+// TestAliasCannotNestWithADeclaredMount is the P3 regression: an alias point
+// that is an ANCESTOR of a declared mount used to be accepted. The evaluator
+// then translated the declared path through the alias (skipping a guardian rule
+// on it) and the bridge refused the nested mount only at run time. Create must
+// refuse both nesting directions.
+func TestAliasCannotNestWithADeclaredMount(t *testing.T) {
+	for _, testCase := range []struct {
+		name       string
+		mountPoint string
+		rulePath   string
+		alias      string
+	}{
+		{"alias-ancestor", "/data/work", "/data/work/docs", "/data"},
+		{"alias-descendant", "/data/work", "/data/work/docs", "/data/work/read"},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			root := t.TempDir()
+			service, _ := newRecordingService(t, []string{root}, nil, nil)
+			caller := testCaller(uuid.New())
+			def := hostSandbox(caller.TenantID, root, "cat")
+			def.Name = "nested-" + testCase.name
+			def.Mounts = []Mount{{Point: testCase.mountPoint, HostPath: root, ReadOnly: true}}
+			def.Files = FilePolicy{Default: ModeAllow, Rules: []FileRule{
+				{Mode: ModeAllow, Path: testCase.rulePath, Alias: testCase.alias},
+				// The rule the ancestor alias used to skip.
+				{Mode: ModeGuardian, Path: testCase.mountPoint + "/secret.txt"},
+			}}
+			if _, err := service.Create(context.Background(), caller, def); err == nil {
+				t.Fatalf("a nested alias/mount (%s) was accepted", testCase.name)
+			}
+		})
+	}
+}
+
+// TestAliasCannotNestWithAnotherAlias is the P2 regression: two allow rules
+// used to be able to expose nested alias points (/docs and /docs/sub). The
+// bridge then refused the overlapping mounts on every run, so the definition
+// was accepted but could never execute. Create must refuse both nesting
+// directions and an exact duplicate.
+func TestAliasCannotNestWithAnotherAlias(t *testing.T) {
+	for _, testCase := range []struct {
+		name        string
+		firstAlias  string
+		secondAlias string
+	}{
+		{"equal", "/docs", "/docs"},
+		{"second-descendant", "/docs", "/docs/sub"},
+		{"second-ancestor", "/docs/sub", "/docs"},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			root := t.TempDir()
+			service, _ := newRecordingService(t, []string{root}, nil, nil)
+			caller := testCaller(uuid.New())
+			def := hostSandbox(caller.TenantID, root, "cat")
+			def.Name = "alias-nest-" + testCase.name
+			def.Files = FilePolicy{Default: ModeDeny, Rules: []FileRule{
+				{Mode: ModeAllow, Path: "/host/docs", Alias: testCase.firstAlias},
+				{Mode: ModeAllow, Path: "/host/docs/sub", Alias: testCase.secondAlias},
+			}}
+			if _, err := service.Create(context.Background(), caller, def); err == nil {
+				t.Fatalf("nested aliases %q and %q were accepted", testCase.firstAlias, testCase.secondAlias)
+			}
+		})
+	}
+}
+
+// TestAliasAncestorDoesNotSkipGuardianOnDeclaredMount is the evaluator half of
+// the P3 fix: even a hand-built definition with an alias point that is an
+// ancestor of a declared mount (create now refuses it) must not translate a
+// declared-mount path through the alias. The guardian rule on the declared path
+// must still match.
+func TestAliasAncestorDoesNotSkipGuardianOnDeclaredMount(t *testing.T) {
+	root := t.TempDir()
+	caller := testCaller(uuid.New())
+	def := hostSandbox(caller.TenantID, root, "cat")
+	def.Mounts = []Mount{{Point: "/data/work", HostPath: root, ReadOnly: true}}
+	def.Files = FilePolicy{Default: ModeAllow, Rules: []FileRule{
+		{Mode: ModeAllow, Path: "/data/work/docs", Alias: "/data"},
+		{Mode: ModeGuardian, Path: "/data/work/secret.txt"},
+	}}
+	if decision := def.decideFile(bashbridge.PathRead, "/data/work/secret.txt"); !decision.guardian {
+		t.Fatalf("declared-mount path decision = %+v, want guardian", decision)
+	}
+	if decision := def.decideFile(bashbridge.PathRead, "/data/work/secret.txt"); decision.rule != "/data/work/secret.txt" {
+		t.Fatalf("declared-mount path rule = %q, want the guardian path", decision.rule)
+	}
+}
+
 // TestGuardianAliasCannotBypass is the reviewer's second bypass: a guardian
 // command rule plus an alias name that executes without interception. The
 // rule language now refuses an alias on a guardian rule outright, and the

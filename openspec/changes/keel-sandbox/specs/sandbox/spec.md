@@ -43,7 +43,8 @@ File rules MUST be evaluated only inside a declared device mount, with `deny` wi
 over `guardian` and `guardian` winning over `allow`. A write-class action on a
 read-only device MUST be denied. A path outside every device mount MUST be denied. An
 alias MUST expose the rule's subtree at a second sandbox path and MUST NOT collide
-with an existing mount or reserved path.
+with an existing mount, another alias (equal, ancestor or descendant) or a reserved
+path.
 
 #### Scenario: read allowed, write denied
 - **GIVEN** a read-only host device at `/host` with `files.default = allow`
@@ -60,6 +61,10 @@ with an existing mount or reserved path.
 - **GIVEN** a file rule `{mode:"allow", path:"/host/docs", alias:"/docs"}`
 - **WHEN** `run "cat /docs/readme.md"` executes
 - **THEN** the content under the host device's `docs` subtree is returned
+
+#### Scenario: alias collision
+- **WHEN** a definition declares an alias that equals, contains or is contained by a mount point or another alias
+- **THEN** the create is refused; a definition whose nested mounts can never run is not stored
 
 ### Requirement: Command rules define the session's command view
 
@@ -94,12 +99,23 @@ rule MUST NOT create host binaries: gbash remains the only command source.
 ### Requirement: Guardian interception denies by default and is auditable
 
 A guardian rule MUST intercept the request before the command or file action executes.
-The intercepted request MUST be decided by the owning Bot; when no decision arrives
-before the deadline, or no decision transport is wired, the request MUST be denied.
-Every request and decision, including an allow, MUST produce an audit event naming
-the sandbox, the subject, the caller, the decision and the reason. The decision
-primitive MUST accept only the owning Bot/account, and a decision that arrives after
-the deadline MUST be refused as stale. An update that removes or weakens a guardian
+The intercepted request MUST be opened as a durable decision on the owning (parent)
+Bot's session, chosen as the highest session in the run's sub-agent parent chain owned
+by the sandbox owner (bot handle first, then owning account). The decision MUST carry a
+prompt naming the sandbox, the guardian rule and the resolved command/path, Allow/Deny
+options, an optional free-text reason and the sandbox's `guardianTimeoutMs` deadline.
+When no decision arrives before the deadline, no decision transport is wired, or the run
+has no session that can ask, the request MUST be denied (`guardian_timeout` /
+`guardian_unavailable`); absence of an answer MUST NOT be an allow. Every request and
+decision, including an allow, MUST produce an audit fact naming the sandbox, the rule,
+the resolved subject, the requester, the decision and the decider. The decision
+primitive MUST accept only the sandbox owner principal running in the exact parent
+session the decision was opened on; a child, a sibling, the owner's other session or
+another tenant MUST NOT decide. The HTTP decision answer route MUST apply the same
+owner/session gate; `session.write` on the parent session alone MUST NOT be sufficient
+to answer a guardian decision. A decision that arrives after the deadline MUST be
+refused as stale, and a free-text answer without an explicit Allow option MUST be a
+denial. An update that removes or weakens a guardian
 or deny rule (or widens the device set) MUST be refused unless an operator-controlled approver verifies a
 consent handle; with none wired every loosening MUST be refused, and a token the
 model-facing tool supplies itself MUST NOT count as consent, so an owner cannot raise its own permissions; the refusal and the
@@ -109,8 +125,17 @@ approved loosening MUST be audited with actor, token and reason.
 - **WHEN** a guardian rule matches and the guardian does not answer within the deadline
 - **THEN** the request is denied with `guardian_timeout`, the action does not execute, and a denial audit event is recorded
 
+#### Scenario: guardian decision is a real pending question
+- **GIVEN** a child session running a sandbox owned by its parent Bot
+- **WHEN** a guardian rule matches
+- **THEN** an open `sandbox.guardian` decision appears on the parent session (decisions list and SSE), the child's run waits, and the parent can answer with `sandbox decide {requestId, decision, reason}` or the session decision answer route
+
+#### Scenario: session-less guardian
+- **WHEN** a guardian rule matches in a run with no session identity
+- **THEN** the request is denied with `guardian_unavailable` and the command or file action does not execute
+
 #### Scenario: unauthorized decider
-- **WHEN** a principal other than the sandbox owner calls the decision primitive for a pending request
+- **WHEN** a principal other than the sandbox owner, or the owner in a session other than the bound parent session, calls the decision primitive for a pending request
 - **THEN** the call is refused and the pending request keeps waiting or expires
 
 ### Requirement: Sandbox actions are permission-gated

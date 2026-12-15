@@ -57,6 +57,7 @@ const (
 	ActionSources    = "sources"
 	ActionCreate     = "create"
 	ActionUpdate     = "update"
+	ActionDecide     = "decide"
 	ActionAttach     = "attach"
 	ActionDetach     = "detach"
 	ActionClose      = "close"

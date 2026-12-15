@@ -57,6 +57,19 @@ const (
 	maxContextFields = 32
 )
 
+// KindGuardian is the sandbox guardian question (change keel-sandbox, slice 2).
+// It uses the confirm answer shape (Allow/Deny options and an optional reason)
+// but it is not the approve tool's own question. The dedicated kind keeps the
+// guardian identity explicit while the HTTP answer path still records approval
+// provenance for it, exactly like a confirm (see IsApprovalKind/Mode).
+const KindGuardian = "sandbox.guardian"
+
+// IsApprovalKind reports whether a decision kind carries approval provenance:
+// the approve plugin's own questions and the sandbox guardian question.
+func IsApprovalKind(kind string) bool {
+	return kind == KindGuardian || strings.HasPrefix(kind, KindPrefix)
+}
+
 // Lifecycle statuses of one provenance row.
 const (
 	StatusOpen      = "open"
@@ -157,8 +170,12 @@ func NewService(opts Options) *Service {
 	return &Service{store: opts.Store, log: opts.Logger, now: opts.Now, locks: keyedMutex{locks: make(map[string]*lockEntry)}}
 }
 
-// Mode derives the approve mode from a decision kind.
+// Mode derives the approve mode from a decision kind. The guardian kind uses
+// the confirm answer shape, so its provenance mode is confirm.
 func Mode(kind string) string {
+	if kind == KindGuardian {
+		return ModeConfirm
+	}
 	return strings.TrimPrefix(kind, KindPrefix)
 }
 

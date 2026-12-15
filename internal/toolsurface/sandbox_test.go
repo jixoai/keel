@@ -50,6 +50,18 @@ func TestSandboxToolSurface(t *testing.T) {
 	if result.IsError != nil {
 		t.Fatalf("list result is an error: %+v", result)
 	}
+
+	result, err = tool.Execute(context.Background(), "call-3",
+		json.RawMessage(`{"action":"decide","requestId":"req-1","decision":"deny","reason":"no"}`), nil)
+	if err != nil {
+		t.Fatalf("decide err = %v", err)
+	}
+	if backend.action != ActionDecide {
+		t.Fatalf("backend action = %q, want decide", backend.action)
+	}
+	if result.IsError != nil {
+		t.Fatalf("decide result is an error: %+v", result)
+	}
 }
 
 func TestSandboxToolWithoutBackend(t *testing.T) {

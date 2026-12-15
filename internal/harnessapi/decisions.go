@@ -1,6 +1,7 @@
 package harnessapi
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -8,9 +9,20 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/access"
+	"github.com/jixoai/keel/internal/approval"
 	"github.com/jixoai/keel/internal/auth"
 	"github.com/jixoai/keel/internal/harnessext"
+	"github.com/jixoai/keel/internal/sandbox"
 )
+
+// GuardianAnswerGate is the owner gate for HTTP answers to server-owned sandbox
+// guardian decisions. The decision route is already gated by session.write;
+// this gate adds the sandbox-owner and exact-parent-session rule the tool path
+// applies, and returns the strict caller deadline the broker enforces under
+// its keyed lock. The product layer wires it to the sandbox service.
+type GuardianAnswerGate interface {
+	AuthorizeGuardianAnswer(ctx context.Context, tenantID, sessionID, decisionID uuid.UUID, caller sandbox.Caller) (time.Time, error)
+}
 
 // Approval decisions: open (agent side or, for integration tests, over HTTP),
 // list, read, answer. The decision id is the idempotency key of an answer; the
@@ -76,6 +88,14 @@ func (s *Server) openDecision(w http.ResponseWriter, r *http.Request) {
 	// Allowing a client to mint one lets it craft its own "approval" row.
 	if strings.HasPrefix(body.Kind, "plugin.") {
 		writeErr(w, http.StatusBadRequest, errors.New("decision kind namespace \"plugin.\" is reserved for server-owned approvals"))
+		return
+	}
+	// The guardian kind is server-owned too: the sandbox guardian transport opens
+	// it when a run hits a guardian rule. A client-minted guardian question would
+	// have no pending request behind it (so decision_ask could never answer it)
+	// and would be a forged approval row in the session's audit.
+	if body.Kind == approval.KindGuardian {
+		writeErr(w, http.StatusBadRequest, errors.New("decision kind \"sandbox.guardian\" is reserved for the sandbox guardian transport"))
 		return
 	}
 	decision, created, err := s.cfg.Decisions.Open(r.Context(), harnessext.OpenDecisionRequest{
@@ -165,12 +185,26 @@ func (s *Server) answerDecision(w http.ResponseWriter, r *http.Request) {
 	recordedText := body.Text
 	// A plugin decision answered inside a run is still a plugin lifecycle
 	// approval: the same key and bot rules apply as at /v1/plugin-approvals.
+	// A guardian decision is server-owned and owner-scoped: session.write alone
+	// is not enough, because the parent session can be shared with a team or
+	// machine principal that is not the sandbox owner. The returned deadline is
+	// passed to the broker so the answer and the guardian's timeout settle are
+	// linearizable.
 	actor, actorKind := "", ""
+	var guardianDeadline time.Time
 	if pending, found := s.cfg.Decisions.Get(r.Context(), tenantID, sessionID, decisionID); found {
-		var allowed bool
-		actor, actorKind, allowed = s.authorizePluginDecisionAnswer(w, r, tenantID, pending)
-		if !allowed {
-			return
+		if pending.Kind == approval.KindGuardian {
+			var allowed bool
+			actor, actorKind, guardianDeadline, allowed = s.authorizeGuardianDecisionAnswer(w, r, tenantID, sessionID, decisionID)
+			if !allowed {
+				return
+			}
+		} else {
+			var allowed bool
+			actor, actorKind, allowed = s.authorizePluginDecisionAnswer(w, r, tenantID, pending)
+			if !allowed {
+				return
+			}
 		}
 	}
 	if !s.requireWritableSession(w, r, tenantID, sessionID) {
@@ -182,6 +216,7 @@ func (s *Server) answerDecision(w http.ResponseWriter, r *http.Request) {
 		DecisionID: decisionID,
 		OptionID:   body.OptionID,
 		Text:       body.Text,
+		Deadline:   guardianDeadline,
 		Actor:      actor,
 		ActorKind:  actorKind,
 	})
@@ -205,11 +240,17 @@ func (s *Server) answerDecision(w http.ResponseWriter, r *http.Request) {
 		"status":    decision.Status,
 	}
 	if s.cfg.Approvals != nil && isApprovalDecision(decision) {
-		actor := strings.TrimSpace(r.Header.Get("X-Keel-Actor"))
-		if actor == "" {
-			actor = bodyActor
+		provenanceActor := strings.TrimSpace(r.Header.Get("X-Keel-Actor"))
+		if provenanceActor == "" {
+			provenanceActor = bodyActor
 		}
-		record, err := s.recordApprovalAnswer(r, decision, actor, recordedText)
+		// A guardian answer has an authenticated owner principal; use it when the
+		// client supplied no advisory actor, so the provenance row never says
+		// "unknown" for an answer the server could attribute.
+		if provenanceActor == "" && decision.Kind == approval.KindGuardian {
+			provenanceActor = actor
+		}
+		record, err := s.recordApprovalAnswer(r, decision, provenanceActor, recordedText)
 		if err != nil {
 			// The decision is answered durably; the audit is not. Retrying the
 			// same answer is idempotent and writes the missing record.
@@ -219,6 +260,52 @@ func (s *Server) answerDecision(w http.ResponseWriter, r *http.Request) {
 		response["provenance"] = record
 	}
 	writeJSON(w, http.StatusOK, response)
+}
+
+// authorizeGuardianDecisionAnswer enforces the sandbox owner and exact
+// parent-session rule on the HTTP answer path. The returned actor/kind are
+// recorded on the decision answer so the sandbox.guardian audit row names the
+// decider even when the answer arrived over HTTP; the returned deadline is
+// passed to the broker so a post-deadline answer is refused atomically.
+func (s *Server) authorizeGuardianDecisionAnswer(w http.ResponseWriter, r *http.Request, tenantID, sessionID, decisionID uuid.UUID) (string, string, time.Time, bool) {
+	if s.cfg.GuardianAnswers == nil {
+		writeErr(w, http.StatusServiceUnavailable, errors.New("guardian answers are not wired"))
+		return "", "", time.Time{}, false
+	}
+	if s.cfg.Access == nil {
+		writeErr(w, http.StatusServiceUnavailable, errors.New("the identity surface is not wired in this deployment"))
+		return "", "", time.Time{}, false
+	}
+	principal, err := s.cfg.Access.Principal(r.Context(), tenantID)
+	if err != nil {
+		writeIdentityError(w, http.StatusUnauthorized, "invalid_session", "authentication required")
+		return "", "", time.Time{}, false
+	}
+	caller := sandbox.Caller{
+		TenantID:  principal.TenantID,
+		AccountID: principal.AccountID,
+		BotID:     principal.BotID,
+		SessionID: sessionID,
+	}
+	deadline, err := s.cfg.GuardianAnswers.AuthorizeGuardianAnswer(r.Context(), tenantID, sessionID, decisionID, caller)
+	if err != nil {
+		writeErr(w, http.StatusForbidden, err)
+		return "", "", time.Time{}, false
+	}
+	actor, actorKind := guardianPrincipalActor(principal)
+	return actor, actorKind, deadline, true
+}
+
+// guardianPrincipalActor is the audit attribution of an HTTP guardian answer:
+// the Bot handle for a bot key, the account id for a human/service principal.
+func guardianPrincipalActor(principal access.Principal) (string, string) {
+	if principal.BotID != "" {
+		return principal.BotID, "bot"
+	}
+	if principal.AccountID != uuid.Nil {
+		return principal.AccountID.String(), "account"
+	}
+	return "", ""
 }
 
 // adjustDecisionDeadlineRequest is the countdown control body. Mode is pause,

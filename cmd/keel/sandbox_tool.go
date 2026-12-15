@@ -20,26 +20,29 @@ import (
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/bashbridge"
 	"github.com/jixoai/keel/internal/sandbox"
+	"github.com/jixoai/keel/internal/sandboxguardian"
 	"github.com/jixoai/keel/internal/toolsurface"
 )
 
 type sandboxToolBackend struct {
-	service *sandbox.Service
-	access  *accesswire.Bridge
-	log     *slog.Logger
+	service  *sandbox.Service
+	access   *accesswire.Bridge
+	guardian *sandboxguardian.Transport
+	log      *slog.Logger
 }
 
 var _ toolsurface.SandboxBackend = (*sandboxToolBackend)(nil)
 
-func newSandboxToolBackend(service *sandbox.Service, access *accesswire.Bridge, log *slog.Logger) *sandboxToolBackend {
+func newSandboxToolBackend(service *sandbox.Service, access *accesswire.Bridge, guardian *sandboxguardian.Transport, log *slog.Logger) *sandboxToolBackend {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &sandboxToolBackend{service: service, access: access, log: log}
+	return &sandboxToolBackend{service: service, access: access, guardian: guardian, log: log}
 }
 
 // sandboxToolInput is the tool's argument document. A create/update call carries
-// the definition fields; a run/delete call carries the sandbox reference.
+// the definition fields; a run/delete call carries the sandbox reference; a
+// decide call carries the guardian request id and the answer.
 type sandboxToolInput struct {
 	Sandbox           string                `json:"sandbox"`
 	Name              string                `json:"name"`
@@ -52,6 +55,9 @@ type sandboxToolInput struct {
 	GuardianTimeoutMS int64                 `json:"guardianTimeoutMs"`
 	Command           string                `json:"command"`
 	TimeoutMS         int64                 `json:"timeoutMs"`
+	RequestID         string                `json:"requestId"`
+	Decision          string                `json:"decision"`
+	Reason            string                `json:"reason"`
 }
 
 // There is deliberately no approvalToken field: the model-facing tool must not
@@ -88,7 +94,7 @@ func (b *sandboxToolBackend) Invoke(ctx context.Context, action string, raw json
 	if err != nil {
 		return sandboxRefusal(toolsurface.CodeRunScopeMissing, "the run scope has an invalid session id", nil)
 	}
-	caller := sandbox.Caller{TenantID: tenantID}
+	caller := sandbox.Caller{TenantID: tenantID, SessionID: sessionID}
 	if b.access != nil {
 		principal, principalErr := b.access.SessionPrincipal(ctx, tenantID, sessionID)
 		if principalErr != nil {
@@ -168,15 +174,59 @@ func (b *sandboxToolBackend) Invoke(ctx context.Context, action string, raw json
 			return sandboxErrorResult(err, extras)
 		}
 		return sandboxJSONResult(result)
+	case toolsurface.ActionDecide:
+		requestID := strings.TrimSpace(input.RequestID)
+		if requestID == "" {
+			return sandboxRefusal(toolsurface.CodeInvalidArguments, "decide needs the guardian requestId", nil)
+		}
+		decision := strings.TrimSpace(input.Decision)
+		if decision != sandboxguardian.AllowOption && decision != sandboxguardian.DenyOption {
+			return sandboxRefusal(toolsurface.CodeInvalidArguments, `decide needs decision "allow" or "deny"`, nil)
+		}
+		if b.guardian == nil {
+			return sandboxRefusal(toolsurface.CodeNotWired, "the guardian decision transport is not configured", nil)
+		}
+		answer, err := b.guardian.Answer(ctx, caller, requestID, decision, input.Reason)
+		if err != nil {
+			return sandboxGuardianErrorResult(err, map[string]any{"requestId": requestID})
+		}
+		return sandboxJSONResult(map[string]any{
+			"requestId": requestID,
+			"decision":  decision,
+			"decidedBy": answer.DecidedBy,
+		})
 	}
 	return toolsurface.ErrorResult(toolsurface.CodeUnknownAction, toolsurface.Sandbox,
 		"unknown action "+action, map[string]any{
-			"availableActions": []string{toolsurface.ActionList, toolsurface.ActionCreate, toolsurface.ActionUpdate, toolsurface.ActionDelete, toolsurface.ActionRun},
+			"availableActions": []string{toolsurface.ActionList, toolsurface.ActionCreate, toolsurface.ActionUpdate, toolsurface.ActionDelete, toolsurface.ActionRun, toolsurface.ActionDecide},
 		})
 }
 
 func sandboxRefusal(code, message string, extra map[string]any) (agentcore.AgentToolResult, error) {
 	return toolsurface.ErrorResult(code, toolsurface.Sandbox, message, extra)
+}
+
+// sandboxGuardianErrorResult maps the guardian transport's refusals onto the
+// tool vocabulary. The distinctions are the model's: an unknown request is not
+// a permission failure, and a settled request is a conflict, while a caller
+// outside the owning parent session is a permission refusal.
+func sandboxGuardianErrorResult(err error, extra map[string]any) (agentcore.AgentToolResult, error) {
+	switch {
+	case errors.Is(err, sandboxguardian.ErrRequestNotFound):
+		return toolsurface.ErrorResult(toolsurface.CodeNotFound, toolsurface.Sandbox, err.Error(), extra)
+	case errors.Is(err, sandboxguardian.ErrNotOwner), errors.Is(err, sandboxguardian.ErrNotParent):
+		return toolsurface.ErrorResult(toolsurface.CodePermissionDenied, toolsurface.Sandbox, err.Error(), extra)
+	case errors.Is(err, sandboxguardian.ErrStale):
+		return toolsurface.ErrorResult(toolsurface.CodeConflict, toolsurface.Sandbox, err.Error(), extra)
+	case errors.Is(err, sandboxguardian.ErrInvalidDecision):
+		return toolsurface.ErrorResult(toolsurface.CodeInvalidArguments, toolsurface.Sandbox, err.Error(), extra)
+	case errors.Is(err, sandboxguardian.ErrNotBound):
+		return toolsurface.ErrorResult(toolsurface.CodeNotWired, toolsurface.Sandbox, err.Error(), extra)
+	case errors.Is(err, sandbox.ErrGuardianTimeout), errors.Is(err, sandbox.ErrGuardianUnavailable):
+		return toolsurface.ErrorResult(string(sandbox.CodeDenied), toolsurface.Sandbox, err.Error(), extra)
+	default:
+		return toolsurface.ErrorResult(toolsurface.CodeBackendFailed, toolsurface.Sandbox, err.Error(), extra)
+	}
 }
 
 // sandboxErrorResult maps the sandbox package's typed errors onto the tool's

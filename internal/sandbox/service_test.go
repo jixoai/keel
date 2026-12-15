@@ -241,6 +241,43 @@ func TestGuardianTimeoutDenies(t *testing.T) {
 	}
 }
 
+// TestGuardianJustInTimeAllowIsNotDiscardedAsTimeout: the runner must honor a
+// guardian answer that returns with a nil error even when its own deadline
+// context has just fired. The transport may have consumed an answer that won
+// the broker key before Expire; mapping that answer to guardian_timeout solely
+// from ctx.Err() would contradict the durable row.
+func TestGuardianJustInTimeAllowIsNotDiscardedAsTimeout(t *testing.T) {
+	requireHostDevices(t)
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "x.txt"), []byte("guarded"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	guardian := GuardianFunc(func(ctx context.Context, _ GuardianRequest) (GuardianDecision, error) {
+		<-ctx.Done()
+		return GuardianDecision{Allowed: true, DecidedBy: "owner"}, nil
+	})
+	service := newTestService(t, dir, guardian)
+	caller := testCaller(uuid.New())
+	def := hostSandbox(caller.TenantID, dir)
+	def.GuardianTimeoutMS = 50
+	def.Commands.Rules = []CommandRule{{Mode: ModeGuardian, Name: "cat"}}
+	created, err := service.Create(context.Background(), caller, def)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	result, err := service.Run(context.Background(), caller, created.Name, RunRequest{Command: "cat /host/x.txt"})
+	if err != nil {
+		t.Fatalf("just-in-time answer was denied: %v (result=%+v)", err, result)
+	}
+	if !strings.Contains(result.Stdout, "guarded") {
+		t.Fatalf("stdout = %q, want the guarded content", result.Stdout)
+	}
+	if len(result.Denials) != 0 {
+		t.Fatalf("denials = %+v, want none", result.Denials)
+	}
+}
+
 // TestGuardianUnavailableDenies: no transport wired is a denial, not a bypass.
 func TestGuardianUnavailableDenies(t *testing.T) {
 	requireHostDevices(t)
@@ -467,6 +504,42 @@ func TestFileAlias(t *testing.T) {
 	}
 	if !strings.Contains(result.Stdout, "alias-content") {
 		t.Fatalf("alias stdout = %q", result.Stdout)
+	}
+}
+
+// TestFileAliasWithDenyDefault is the run-path regression: the policy used to
+// receive the alias-expanded mount set, so aliasSourceFor treated the alias
+// mount as declared and skipped alias→source translation. A valid
+// files.default=deny + allow-alias rule then denied the read. The evaluator
+// must translate through the alias and apply the source allow rule.
+func TestFileAliasWithDenyDefault(t *testing.T) {
+	requireHostDevices(t)
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "docs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "docs", "readme.md"), []byte("alias-content"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	service := newTestService(t, dir, nil)
+	caller := testCaller(uuid.New())
+	def := hostSandbox(caller.TenantID, dir, "cat")
+	def.Files = FilePolicy{Default: ModeDeny, Rules: []FileRule{
+		{Mode: ModeAllow, Path: "/host/docs", Alias: "/docs"},
+	}}
+	created, err := service.Create(context.Background(), caller, def)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	result, err := service.Run(context.Background(), caller, created.Name, RunRequest{Command: "cat /docs/readme.md"})
+	if err != nil {
+		t.Fatalf("alias run with files.default=deny: %v (result=%+v)", err, result)
+	}
+	if !strings.Contains(result.Stdout, "alias-content") {
+		t.Fatalf("alias stdout = %q", result.Stdout)
+	}
+	if len(result.Denials) != 0 {
+		t.Fatalf("denials = %+v, want none", result.Denials)
 	}
 }
 

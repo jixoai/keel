@@ -130,7 +130,12 @@ func (s *Service) runOnce(ctx context.Context, def Definition, caller Caller, co
 		workDir = def.Mounts[0].Point
 	}
 	denials := newDenialLog()
-	policy := &execPolicy{service: s, def: effective, caller: caller, denials: denials}
+	// The policy runs against the ORIGINAL definition, whose Mounts are the
+	// declared devices only. effective.Mounts also contains alias mounts, and
+	// aliasSourceFor must not mistake an alias mount for a declared one: doing so
+	// disables alias→source translation and makes a valid allow-alias rule fail
+	// under files.default=deny.
+	policy := &execPolicy{service: s, def: def, caller: caller, denials: denials}
 
 	// The output budget is a hard byte cap across BOTH streams, not a retention
 	// window: once the run has produced maxOutputBytes, the streams stop copying
@@ -222,7 +227,7 @@ func (p *execPolicy) AllowCommand(ctx context.Context, name string, _ []string) 
 		identity = target
 	}
 	if p.def.guardianCommands()[identity] {
-		allowed, reason := p.askGuardian(ctx, "command", identity, "")
+		allowed, reason := p.askGuardian(ctx, "command", name, identity, identity, "")
 		if !allowed {
 			return errors.New(ruleDenialMarker + reason)
 		}
@@ -265,7 +270,7 @@ func (p *execPolicy) AllowBuiltin(ctx context.Context, name string, _ []string) 
 		})
 		return errors.New(ruleDenialMarker + denial.Reason)
 	case ModeGuardian:
-		allowed, reason := p.askGuardian(ctx, "builtin", name, "")
+		allowed, reason := p.askGuardian(ctx, "builtin", name, name, name, "")
 		if !allowed {
 			return errors.New(ruleDenialMarker + reason)
 		}
@@ -278,7 +283,11 @@ func (p *execPolicy) AllowBuiltin(ctx context.Context, name string, _ []string) 
 func (p *execPolicy) AllowPath(ctx context.Context, action bashbridge.PathAction, target string) error {
 	decision := p.def.decideFile(action, target)
 	if decision.guardian {
-		allowed, reason := p.askGuardian(ctx, "file", target, string(action))
+		resolved := target
+		if source, aliased := p.def.aliasSourceFor(target); aliased {
+			resolved = source
+		}
+		allowed, reason := p.askGuardian(ctx, "file", target, resolved, decision.rule, string(action))
 		if !allowed {
 			return errors.New(ruleDenialMarker + reason)
 		}
@@ -302,13 +311,15 @@ func (p *execPolicy) AllowPath(ctx context.Context, action bashbridge.PathAction
 	return nil
 }
 
-// askGuardian consults the decision transport once per (kind, subject, action)
-// and caches the outcome for the rest of the run. An unwired transport, an
-// error or a missed deadline is a denial; the request never proceeds on
-// uncertainty. It returns (allowed, reason): a scout that cached "allowed"
-// returns an empty reason.
-func (p *execPolicy) askGuardian(ctx context.Context, kind, subject, action string) (bool, string) {
-	key := kind + "\x00" + subject + "\x00" + action
+// askGuardian consults the decision transport once per (kind, resolved, action)
+// and caches the outcome for the rest of the run. The cache key is the RESOLVED
+// identity, so invoking one guarded command through two aliases (or one guarded
+// path through two aliases) asks one question, not one per name. An unwired
+// transport, an error or a missed deadline is a denial; the request never
+// proceeds on uncertainty. It returns (allowed, reason): a cached allow returns
+// an empty reason.
+func (p *execPolicy) askGuardian(ctx context.Context, kind, subject, resolved, rule, action string) (bool, string) {
+	key := kind + "\x00" + resolved + "\x00" + action
 	p.mu.Lock()
 	if cached, ok := p.decisions[key]; ok {
 		p.mu.Unlock()
@@ -316,7 +327,7 @@ func (p *execPolicy) askGuardian(ctx context.Context, kind, subject, action stri
 	}
 	p.mu.Unlock()
 
-	err := p.requestGuardian(ctx, kind, subject, action)
+	err := p.requestGuardian(ctx, kind, subject, resolved, rule, action)
 	p.mu.Lock()
 	if p.decisions == nil {
 		p.decisions = make(map[string]error)
@@ -333,61 +344,95 @@ func cacheReason(err error) string {
 	return strings.TrimPrefix(err.Error(), ruleDenialMarker)
 }
 
-func (p *execPolicy) requestGuardian(ctx context.Context, kind, subject, action string) error {
+func (p *execPolicy) requestGuardian(ctx context.Context, kind, subject, resolved, rule, action string) error {
 	timeout := p.def.guardianTimeout()
-	if p.service.guardian == nil {
-		return p.denyGuardian(kind, subject, action, DenialGuardianUnavailable,
-			"no guardian decision transport is wired in this deployment", "")
-	}
 	request := GuardianRequest{
-		ID:          uuid.NewString(),
-		TenantID:    p.def.Owner.TenantID,
-		SandboxID:   p.def.ID,
-		SandboxName: p.def.Name,
-		Kind:        kind,
-		Subject:     subject,
-		Action:      action,
-		CallerBot:   p.caller.BotID,
-		Deadline:    time.Now().Add(timeout),
+		ID:              uuid.NewString(),
+		TenantID:        p.def.Owner.TenantID,
+		SandboxID:       p.def.ID,
+		SandboxName:     p.def.Name,
+		Owner:           p.def.Owner,
+		Kind:            kind,
+		Subject:         subject,
+		Resolved:        resolved,
+		Rule:            rule,
+		Action:          action,
+		CallerBot:       p.caller.BotID,
+		CallerAccount:   p.caller.AccountID,
+		CallerSessionID: p.caller.SessionID,
+		Deadline:        time.Now().Add(timeout),
+	}
+	if p.service.guardian == nil {
+		return p.denyGuardian(request, DenialGuardianUnavailable,
+			"no guardian decision transport is wired in this deployment", "")
 	}
 	guardianCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	decision, err := p.service.guardian.Decide(guardianCtx, request)
 	switch {
-	case errors.Is(guardianCtx.Err(), context.DeadlineExceeded):
-		return p.denyGuardian(kind, subject, action, DenialGuardianTimeout,
-			fmt.Sprintf("the owning Bot did not decide within %s", timeout), request.ID)
+	case errors.Is(err, ErrGuardianTimeout):
+		return p.denyGuardian(request, DenialGuardianTimeout,
+			fmt.Sprintf("the owning Bot did not decide within %s", timeout), "")
+	case err != nil && errors.Is(guardianCtx.Err(), context.DeadlineExceeded):
+		// Only an error may be mapped from the expired context: a nil error means
+		// the transport settled on an answer that won the deadline race, and that
+		// answer must stand.
+		return p.denyGuardian(request, DenialGuardianTimeout,
+			fmt.Sprintf("the owning Bot did not decide within %s", timeout), "")
+	case errors.Is(err, ErrGuardianUnavailable):
+		return p.denyGuardian(request, DenialGuardianUnavailable,
+			"no owning Bot session can decide this request: "+err.Error(), "")
 	case err != nil:
-		return p.denyGuardian(kind, subject, action, DenialGuardianDenied,
-			"the guardian decision failed: "+err.Error(), request.ID)
+		return p.denyGuardian(request, DenialGuardianDenied,
+			"the guardian decision failed: "+err.Error(), "")
 	case !decision.Allowed:
 		reason := strings.TrimSpace(decision.Reason)
 		if reason == "" {
 			reason = "the owning Bot denied the request"
 		}
-		return p.denyGuardian(kind, subject, action, DenialGuardianDenied, reason, request.ID)
+		return p.denyGuardian(request, DenialGuardianDenied, reason, decision.DecidedBy)
 	}
 	// A guardian allow is a security-relevant grant: it is audited exactly like
 	// a denial, so the trail shows who let the request through.
-	p.service.audit("sandbox.guardian", p.def, p.caller, "", map[string]any{
-		"kind": kind, "subject": subject, "action": action,
-		"decision": "allow", "request_id": request.ID,
-	})
+	p.service.audit("sandbox.guardian", p.def, p.caller, "",
+		guardianAuditExtra(request, "allow", "", decision.DecidedBy))
 	return nil
 }
 
-func (p *execPolicy) denyGuardian(kind, subject, action, code, reason, requestID string) error {
-	denial := Denial{Code: code, Kind: "guardian", Subject: subject, Action: action, Reason: reason}
+func (p *execPolicy) denyGuardian(request GuardianRequest, code, reason, decidedBy string) error {
+	denial := Denial{Code: code, Kind: "guardian", Subject: request.Subject, Action: request.Action, Reason: reason}
 	p.denials.add(denial)
-	extra := map[string]any{
-		"kind": kind, "subject": subject, "action": action,
-		"decision": "deny", "reason": reason, "code": code,
-	}
-	if requestID != "" {
-		extra["request_id"] = requestID
-	}
+	extra := guardianAuditExtra(request, "deny", reason, decidedBy)
+	extra["code"] = code
 	p.service.audit("sandbox.guardian", p.def, p.caller, "", extra)
 	return errors.New(ruleDenialMarker + reason)
+}
+
+// guardianAuditExtra is the durable-log shape of one guardian decision: who
+// asked (the base row carries caller_bot/caller_account; caller_session is
+// here), which sandbox and rule matched, the resolved subject, the deadline,
+// the answer and who gave it. The decision row and its approval provenance are
+// the durable forms of the same facts.
+func guardianAuditExtra(request GuardianRequest, decision, reason, decidedBy string) map[string]any {
+	extra := map[string]any{
+		"kind":           request.Kind,
+		"subject":        request.Subject,
+		"resolved":       request.Resolved,
+		"rule":           request.Rule,
+		"action":         request.Action,
+		"decision":       decision,
+		"request_id":     request.ID,
+		"caller_session": request.CallerSessionID.String(),
+		"deadline":       request.Deadline,
+		"sandbox_id":     request.SandboxID.String(),
+	}
+	if reason != "" {
+		extra["reason"] = reason
+	}
+	if decidedBy != "" {
+		extra["decided_by"] = decidedBy
+	}
+	return extra
 }
 
 // denialLog deduplicates the per-request facts of one run. The shell may check

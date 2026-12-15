@@ -354,6 +354,20 @@ func (s *Service) Get(ctx context.Context, tenantID uuid.UUID, ref string) (Defi
 	return s.defs.Get(ctx, tenantID, ref)
 }
 
+// AuthorizeGuardianAnswer asks the guardian transport to check an answer that
+// arrives outside the tool path (the HTTP decision route). The HTTP route is
+// gated by session.write alone, so without this check another principal holding
+// session.write on the parent session could answer a guardian question. A
+// transport that does not implement GuardianAnswerAuthorizer refuses, so the
+// HTTP path fails closed.
+func (s *Service) AuthorizeGuardianAnswer(ctx context.Context, tenantID, sessionID, decisionID uuid.UUID, caller Caller) (time.Time, error) {
+	authorizer, ok := s.guardian.(GuardianAnswerAuthorizer)
+	if !ok || authorizer == nil {
+		return time.Time{}, errorf(CodeDenied, "the guardian transport cannot authorize an HTTP answer")
+	}
+	return authorizer.AuthorizeGuardianAnswer(ctx, tenantID, sessionID, decisionID, caller)
+}
+
 // sandboxGate is the per-sandbox concurrency gate. The limit is read from the
 // definition on every admission, so an update applies to the next run.
 type sandboxGate struct {

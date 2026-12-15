@@ -18,11 +18,11 @@ open ──▶ （等待中）──┬─▶ answered     （选项和/或自�
 - 状态：`open`、`answered`、`timed_out`、`cancelled`
   （`internal/harnessext/decisions.go:28`）。
 - 答案是选项 id、自由文本，或两者——只有声明了 `allowFreeText` 的 decision 才接受自由文本
-  （`internal/harnessext/decisions.go:591`、`:559`）。
+  （`internal/harnessext/decisions.go:607`、`:559`）。
 - 超时按 decision 设界：open 时的 `timeoutMs`，默认 5 分钟，上限 24 小时
-  （`internal/harnessext/decisions.go:280`、`:281`）。
+  （`internal/harnessext/decisions.go:285`、`:281`）。
 - 每会话对进程内记账设界（512 条 decision）；durable 行本身无上限，但一个打开数千条
-  decision 的会话是 bug（`internal/harnessext/decisions.go:286`）。
+  decision 的会话是 bug（`internal/harnessext/decisions.go:291`）。
 
 ## 2. 身份与幂等
 
@@ -30,10 +30,10 @@ open ──▶ （等待中）──┬─▶ answered     （选项和/或自�
 
 | 键 | 作用域 | 含义 |
 | --- | --- | --- |
-| `requestId`（开题者的键） | 问题 | 同一键开两次返回同一条 decision（`DecisionIDFor`，`internal/harnessext/decisions.go:450`） |
+| `requestId`（开题者的键） | 问题 | 同一键开两次返回同一条 decision（`DecisionIDFor`，`internal/harnessext/decisions.go:455`） |
 | `decisionId`（确定性 UUID） | 答案 | 作答幂等：同一答案重放为 no-op；*不同*答案是冲突，绝不覆盖 |
 
-答案语义，与实现逐字一致（`internal/harnessext/decisions.go:564`）：
+答案语义，与实现逐字一致（`internal/harnessext/decisions.go:580`）：
 
 - 已是 `answered` 且答案**相同** → 返回该行，`deduped=true`；
 - 已是 `answered` 但答案**不同** → `ErrDecisionConflict`（HTTP 409）；
@@ -64,7 +64,7 @@ run 继续（或结算）——答案重新成为事实
 ```
 
 取消会话会一次取消其全部未决 decision——`CancelSession`
-（`internal/harnessext/decisions.go:697`）——被停止的 run 绝不会留下无人可答的问题。
+（`internal/harnessext/decisions.go:713`）——被停止的 run 绝不会留下无人可答的问题。
 
 broker 也是答案日志的唯一居所：行自带有序事件（`DecisionEvent`
 `internal/harnessext/decisions.go:137`），运维因此无需触碰账本就能重建「何时问、何时答」。
@@ -74,7 +74,7 @@ broker 也是答案日志的唯一居所：行自带有序事件（`DecisionEven
 Decision 以两种等价方式暴露给客户端：
 
 1. **HTTP**——`/v1/sessions/{id}/decisions` 路由，由产品 API 与其他 `/v1` 路由挂在一起
-   （`internal/harnessapi/api.go:603`）。wire 类型是 `Decision` 文档（id、kind、prompt、
+   （`internal/harnessapi/api.go:608`）。wire 类型是 `Decision` 文档（id、kind、prompt、
    options、recommendation、status、answer、时间戳）。
 2. **投影**——UI 消费 `decision` 事件。宿主可以把决策 API 的事件喂进去，或从 SSE 邻近通道
    合成同形状事件；投影只认识事件形状，从不访问该 API（`docs/CHAT-SURFACE.md` §3）。
@@ -85,7 +85,7 @@ Decision 以两种等价方式暴露给客户端：
 永不阻塞 worker 线程。
 
 若部署没有装配 decision broker，路由返回 503，且 `GET /v1/capabilities` 报告
-`"decisions": false`，客户端据此隐藏该区域而不是瞎猜（`internal/harnessapi/api.go:811`）。
+`"decisions": false`，客户端据此隐藏该区域而不是瞎猜（`internal/harnessapi/api.go:816`）。
 
 ## 5. Decision 不是什么
 

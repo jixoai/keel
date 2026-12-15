@@ -134,6 +134,11 @@ type Config struct {
 	// Sandboxes is the tenant read surface for sandbox definitions (change
 	// keel-sandbox). Nil answers 501 and reports the capability false.
 	Sandboxes SandboxLister
+	// GuardianAnswers is the owner gate for HTTP answers to server-owned
+	// sandbox guardian decisions. The route's session.write gate is not enough:
+	// a team/machine principal holding session.write must not approve. Nil
+	// refuses guardian answers (fail closed); ordinary decisions are unaffected.
+	GuardianAnswers GuardianAnswerGate
 	// Devices is the device row surface behind /v1/devices (change keel-work-ia
 	// slice C, issue #195 Q1). Nil answers 501 there: a deployment without
 	// device storage must not pretend it can hold a device.

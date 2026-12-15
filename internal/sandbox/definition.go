@@ -103,6 +103,11 @@ type Caller struct {
 	TenantID  uuid.UUID
 	AccountID uuid.UUID
 	BotID     string
+	// SessionID is the session the action runs in. The model-facing tool always
+	// fills it from the run scope; it is what lets a guardian request find the
+	// owning (parent) Bot's session and what binds the decision answer to that
+	// exact session. Zero is an unknown caller and fails the guardian closed.
+	SessionID uuid.UUID
 }
 
 // Owner is who the sandbox was created by. The tenant scopes every lookup; the
@@ -579,6 +584,30 @@ func (c Catalog) validateFiles(def *Definition) error {
 		}
 		if def.hasMountFor(rule.Alias) {
 			return invalidf("file rule %d: alias %q collides with a mount", index, rule.Alias)
+		}
+		// An alias that is an ANCESTOR of a declared mount is just as invalid as
+		// one inside it. The bridge refuses nested mount points, and the rule
+		// evaluator translates every alias-prefixed path (including the declared
+		// mount itself) back to the alias source, so a guardian/deny rule on the
+		// declared path would be silently skipped at run time. Refuse at create
+		// instead of failing at the first run.
+		for _, mount := range def.Mounts {
+			if pathWithin(mount.Point, rule.Alias) {
+				return invalidf("file rule %d: alias %q is an ancestor of the mount point %q; an alias may not nest with a declared mount", index, rule.Alias, mount.Point)
+			}
+		}
+		// Two aliases must not nest either: the bridge materializes each alias as
+		// its own mount, and overlapping mount points are refused there at run time
+		// (sandbox_invalid). Refuse the definition instead of accepting one that
+		// can never run.
+		for otherIndex, other := range def.Files.Rules {
+			if otherIndex == index || other.Alias == "" || other.Mode != ModeAllow {
+				continue
+			}
+			otherAlias := path.Clean(other.Alias)
+			if rule.Alias == otherAlias || pathWithin(rule.Alias, otherAlias) || pathWithin(otherAlias, rule.Alias) {
+				return invalidf("file rule %d: alias %q overlaps alias %q from file rule %d", index, rule.Alias, other.Alias, otherIndex)
+			}
 		}
 		// A deny or guardian rule under the aliased subtree would be bypassed by
 		// the alias: the alias becomes its own mount, so the original path rule
