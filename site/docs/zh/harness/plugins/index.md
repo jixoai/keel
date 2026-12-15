@@ -86,7 +86,7 @@ type Plugin struct {
   `disable`、`uninstall`、`update`。API 为 `GET /v1/plugins`、
   `POST /v1/plugins/install`、`POST /v1/plugins/{id}/enable|disable|uninstall|update`、
   `GET /v1/plugins/audit`（`internal/harnessapi/plugins.go:56`）。安装、启用、升级由 durable
-  审批把门（`internal/harnessapi/plugin_approval.go:412`）。
+  审批把门（`internal/harnessapi/plugin_approval.go:430`）。
 - **权限**——`permissions.tools` 在工具派发处校验，sidecar 环境按声明的名字构造；每次拒绝写一条
   `plugin_audit` 行（`internal/harnessext/plugin_permissions.go:19`）。`permissions.net` 与
   `permissions.secrets` 有策略、gate 与审计路径，但尚无宿主动词路由到它们；`permissions.fs`

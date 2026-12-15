@@ -118,7 +118,7 @@
 `GET /v1/plugins/audit` 查询（`internal/harnessapi/plugins.go:256`）。权限拒绝以 `deny`
 动作落在同一张表（`internal/harnessext/plugin_permissions.go:19`）。审计行在 HTTP 响应之前
 写入，`audit_id` 即 keyset 游标；审批被拒的行也会写入，即使管理器从未被调用
-（`internal/harnessapi/plugin_approval.go:412`）。
+（`internal/harnessapi/plugin_approval.go:430`）。
 
 表本身是 `plugin_audit`（`internal/store/schema.sql:613`）；清单表是 `plugins`
 （`internal/store/schema.sql:592`）。

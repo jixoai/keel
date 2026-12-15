@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -379,6 +380,50 @@ func TestDecisionPauseFreezesTimeoutAndSurvivesRestart(t *testing.T) {
 	timedOut := nextDecisionEvent(t, sub, 3*time.Second)
 	if timedOut.Type != DecisionEventTimedOut || timedOut.Decision.Status != DecisionTimedOut {
 		t.Fatalf("resumed timeout = %+v", timedOut)
+	}
+}
+
+func TestDecisionAdjustmentRequestIDIsBounded(t *testing.T) {
+	broker := newStreamBroker(t)
+	tenant, session := uuid.New(), uuid.New()
+	decision, _, err := broker.Open(context.Background(), OpenDecisionRequest{
+		TenantID: tenant, SessionID: session, RequestID: "bounded-id", Prompt: "Approve?",
+		Options: []DecisionOption{{ID: "yes"}}, Timeout: time.Hour,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decisionID := uuid.MustParse(decision.DecisionID)
+	overLimit := strings.Repeat("x", maxDecisionRequestIDLen+1)
+	for _, mode := range []string{DecisionDeadlinePause, DecisionDeadlineResume, DecisionDeadlineExtend} {
+		_, _, err := broker.AdjustDecisionDeadline(context.Background(), AdjustDecisionDeadlineRequest{
+			TenantID: tenant, SessionID: session, DecisionID: decisionID,
+			Mode: mode, Seconds: 1, RequestID: overLimit,
+		})
+		if !errors.Is(err, ErrInvalidDecision) {
+			t.Fatalf("%s with an over-long requestId: %v, want ErrInvalidDecision", mode, err)
+		}
+	}
+	// A rejected request is not a fact: nothing was journaled.
+	got, found := broker.Get(context.Background(), tenant, session, decisionID)
+	if !found || got.Seq != decision.Seq || len(got.Events) != len(decision.Events) {
+		t.Fatalf("an over-long requestId changed the decision: seq=%d events=%d", got.Seq, len(got.Events))
+	}
+	// The boundary itself is accepted, and its retry is one fact.
+	atLimit := strings.Repeat("y", maxDecisionRequestIDLen)
+	extended, duplicate, err := broker.AdjustDecisionDeadline(context.Background(), AdjustDecisionDeadlineRequest{
+		TenantID: tenant, SessionID: session, DecisionID: decisionID,
+		Mode: DecisionDeadlineExtend, Seconds: 1, RequestID: atLimit,
+	})
+	if err != nil || duplicate {
+		t.Fatalf("extend at the requestId limit: %v duplicate=%v", err, duplicate)
+	}
+	retry, duplicate, err := broker.AdjustDecisionDeadline(context.Background(), AdjustDecisionDeadlineRequest{
+		TenantID: tenant, SessionID: session, DecisionID: decisionID,
+		Mode: DecisionDeadlineExtend, Seconds: 1, RequestID: atLimit,
+	})
+	if err != nil || !duplicate || !retry.Deadline.Equal(extended.Deadline) {
+		t.Fatalf("retry at the requestId limit: %v duplicate=%v deadline=%s", err, duplicate, retry.Deadline)
 	}
 }
 
@@ -804,10 +849,16 @@ func TestDecisionStreamRecreatedInstanceRejectsOldCursor(t *testing.T) {
 func TestDecisionStreamRingEvictionSnapshots(t *testing.T) {
 	broker := newStreamBroker(t)
 	tenant, session := uuid.New(), uuid.New()
+	// Keep one live reader for the whole fill. Closing the last subscriber
+	// releases the session's stream (and its ring), so a later resubscribe
+	// would form a new stream epoch and snapshot for the wrong reason. This
+	// reader is drained continuously to keep it from overflowing; it is the
+	// anti-vacuity control for the eviction branch.
 	sub, err := broker.SubscribeDecisionStream(context.Background(), tenant, session, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer sub.Close()
 	stop := make(chan struct{})
 	drained := make(chan struct{})
 	go func() {
@@ -839,8 +890,10 @@ func TestDecisionStreamRingEvictionSnapshots(t *testing.T) {
 	if oldest <= 2 {
 		t.Fatalf("ring oldest seq = %d, want the cursor evicted", oldest)
 	}
+	// The cursor is older than the retained ring but still belongs to the
+	// live stream instance: only the eviction fallback can answer it. An
+	// epoch mismatch or a recreated stream would make this pass vacuously.
 	cursor := &DecisionStreamCursor{Epoch: sub.Epoch(), Seq: 1}
-	sub.Close()
 	resumed, err := broker.SubscribeDecisionStream(context.Background(), tenant, session, cursor)
 	if err != nil {
 		t.Fatal(err)
@@ -848,6 +901,30 @@ func TestDecisionStreamRingEvictionSnapshots(t *testing.T) {
 	defer resumed.Close()
 	if !resumed.HasSnapshot() {
 		t.Fatal("an evicted cursor must fall back to a snapshot")
+	}
+	if resumed.Epoch() != sub.Epoch() {
+		t.Fatalf("eviction fallback changed the stream epoch: %q -> %q", sub.Epoch(), resumed.Epoch())
+	}
+	if len(resumed.Replay()) != 0 {
+		t.Fatalf("an evicted cursor must not replay: %+v", resumed.Replay())
+	}
+
+	// Negative control: a cursor just inside the retained window replays the
+	// tail instead of snapshotting, so the branch above is the eviction rule
+	// and not the only behavior the ring has.
+	inside, err := broker.SubscribeDecisionStream(context.Background(), tenant, session,
+		&DecisionStreamCursor{Epoch: sub.Epoch(), Seq: oldest - 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer inside.Close()
+	if inside.HasSnapshot() {
+		t.Fatal("a cursor inside the retained ring must replay, not snapshot")
+	}
+	replay := inside.Replay()
+	if len(replay) != decisionStreamRing || replay[0].Seq != oldest {
+		t.Fatalf("replay = %d events starting at %d, want %d starting at %d",
+			len(replay), replay[0].Seq, decisionStreamRing, oldest)
 	}
 }
 

@@ -144,7 +144,7 @@ table with action `deny`
 (`internal/harnessext/plugin_permissions.go:19`). The audit row is written
 before the HTTP response, `audit_id` is the keyset cursor, and approval
 refusals are written even though the manager was never called
-(`internal/harnessapi/plugin_approval.go:412`).
+(`internal/harnessapi/plugin_approval.go:430`).
 
 The table itself is `plugin_audit` (`internal/store/schema.sql:613`); the
 inventory tables are `plugins` (`internal/store/schema.sql:592`).

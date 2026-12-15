@@ -113,7 +113,7 @@ source: { type: builtin | local | git | npm, path?, url?, ref?, package? }
 | 审计 | `GET /v1/plugins/audit` | 生命周期轨迹，按 `after` 做 keyset 分页 |
 
 安装 API 是**两阶段**的，因为采用第三方代码是一个决定而不是默认值
-（`internal/harnessapi/plugin_approval.go:412`）：
+（`internal/harnessapi/plugin_approval.go:430`）：
 
 ```
 POST /v1/plugins/install {"path": "..."}                      → 202 {"approvalRequired": true, "decision": …, "answerUrl"}

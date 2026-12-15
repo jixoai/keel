@@ -107,7 +107,7 @@ The package contract is implemented end to end:
   `POST /v1/plugins/{id}/enable|disable|uninstall|update`,
   `GET /v1/plugins/audit` (`internal/harnessapi/plugins.go:56`). Install,
   enable and update are gated by a durable approval
-  (`internal/harnessapi/plugin_approval.go:412`).
+  (`internal/harnessapi/plugin_approval.go:430`).
 - **Permissions** — `permissions.tools` is checked at tool dispatch and the
   sidecar environment is built from the declared names; every refusal writes one
   `plugin_audit` row (`internal/harnessext/plugin_permissions.go:19`).

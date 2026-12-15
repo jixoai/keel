@@ -402,6 +402,24 @@ func pluginApprovalTimeout(req pluginApprovalRequest) (time.Duration, error) {
 // a decision list can tell a plugin approval from an agent approval.
 func pluginApprovalKind(action string) string { return "plugin." + action }
 
+// pluginLifecycleDecisionKind reports whether kind is a lifecycle approval
+// minted for the tenant-scoped plugin session. Only these kinds may bypass the
+// session write/archive gates on countdown control: the bridge's plugin.bridge
+// (a plugin.* kind that is not a lifecycle approval) and any future plugin.*
+// kind keep the ordinary session gates.
+func pluginLifecycleDecisionKind(kind string) bool {
+	switch kind {
+	case pluginApprovalKind(store.PluginActionInstall),
+		pluginApprovalKind(store.PluginActionUpdate),
+		pluginApprovalKind(store.PluginActionEnable),
+		pluginApprovalKind(store.PluginActionDisable),
+		pluginApprovalKind(store.PluginActionUninstall),
+		pluginApprovalKind(store.PluginActionPurge):
+		return true
+	}
+	return false
+}
+
 // pluginApprovalPrompt is the human-facing question.
 func pluginApprovalPrompt(ask pluginApprovalAsk) string {
 	label := ask.Label

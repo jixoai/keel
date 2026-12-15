@@ -255,25 +255,39 @@ func (s *Server) adjustDecisionDeadline(w http.ResponseWriter, r *http.Request) 
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	if !s.authorizeSessionResource(w, r, tenantID, sessionID, access.KeySessionWrite) {
-		return
+	pending, found := s.cfg.Decisions.Get(r.Context(), tenantID, sessionID, decisionID)
+	// A plugin lifecycle approval lives in the tenant's derived plugin session
+	// (pluginApprovalSession): a decision namespace, not a durable session row.
+	// The session-level gates cannot apply there. session.write needs a
+	// relation the derived session does not have, and requireWritableSession
+	// answers 404 for the missing row — the bug this branch closes. The plugin
+	// answer gate is that resource's write authority instead: a machine key is
+	// refused and a human needs the action's plugin.lifecycle.* key, the same
+	// rule as answering it. Only the lifecycle kinds actually minted there get
+	// the exemption; any other plugin.* kind keeps both session gates.
+	pluginOwned := found && sessionID == pluginApprovalSession(tenantID) &&
+		pluginLifecycleDecisionKind(pending.Kind)
+	if !pluginOwned {
+		if !s.authorizeSessionResource(w, r, tenantID, sessionID, access.KeySessionWrite) {
+			return
+		}
 	}
 	// A plugin decision is a lifecycle approval: pausing/extending its
 	// fail-closed timeout is as sensitive as answering it. A machine key must
 	// not hold the countdown open, and the caller needs the lifecycle key.
 	actor, actorKind := "", ""
-	if pending, found := s.cfg.Decisions.Get(r.Context(), tenantID, sessionID, decisionID); found {
+	if found {
 		var allowed bool
 		actor, actorKind, allowed = s.authorizePluginDecisionAnswer(w, r, tenantID, pending)
 		if !allowed {
 			return
 		}
 	}
+	if !pluginOwned && !s.requireWritableSession(w, r, tenantID, sessionID) {
+		return
+	}
 	if actor == "" {
 		actor, actorKind = decisionControlActor(r)
-	}
-	if !s.requireWritableSession(w, r, tenantID, sessionID) {
-		return
 	}
 	decision, duplicate, err := s.cfg.Decisions.AdjustDecisionDeadline(r.Context(), harnessext.AdjustDecisionDeadlineRequest{
 		TenantID:   tenantID,
