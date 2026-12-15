@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Work IA reduction · design evidence (#371)</title>
+<style>
+body{font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:24px;background:#0d1117;color:#e6edf3;max-width:1400px}
+h1{font-size:22px;margin:0 0 6px}h2{font-size:15px;margin:28px 0 10px}
+p{color:#9aa4ae}
+table{border-collapse:collapse;width:100%;margin:10px 0}th,td{border:1px solid #30363d;padding:6px 9px;text-align:left;vertical-align:top}
+th{background:#161b22;font-weight:600}
+tr.ok td:first-child{color:#3fb950}tr.bad td:first-child{color:#f85149}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;font-size:12px}
+.gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+figure{margin:0;background:#161b22;border:1px solid #30363d;border-radius:8px;overflow:hidden}
+figure img{display:block;width:100%;height:auto}figcaption{padding:6px 10px;color:#8b949e;font-size:12px}
+.summary{display:flex;gap:22px;flex-wrap:wrap;margin:12px 0 20px;padding:14px 16px;background:#161b22;border:1px solid #30363d;border-radius:8px}
+.summary div{font-size:13px;color:#8b949e}.summary b{display:block;font-size:19px;color:#e6edf3}
+</style></head><body>
+<h1>Work IA reduction · design evidence · issue #371</h1>
+<p>Generated 2026-12-15T16:40:08.358Z by <span class="mono">design/capture.mjs</span> from the static design board.
+Design head <span class="mono">48ee5a5bd2553065272cf08f2d3d109cb57b86e6</span>; board sha256
+<span class="mono">1bea13ba3620a4adff950e08559e54ec88dc69575dc490d5e6297dde0dc82001</span>; worktree dirty:
+<span class="mono">false</span> (paths outside the change:
+<span class="mono">0</span>).
+This change touches no product code; these screenshots prove the design board's claims, not a running app.</p>
+<div class="summary">
+  <div><b>131/131</b>checks passed</div>
+  <div><b>40</b>screenshots at 2x</div>
+  <div><b>1280 / 390</b>viewport widths</div>
+  <div><b>0</b>uncovered</div>
+</div>
+<h2>Checks</h2>
+<table><thead><tr><th style="width:64px"></th><th>check</th><th>detail</th></tr></thead><tbody>
+<tr class="ok"><td>PASS</td><td>roster lists every employee</td><td class="mono">rows=5</td></tr>
+<tr class="ok"><td>PASS</td><td>roster includes employees with zero sessions</td><td class="mono">zero=2</td></tr>
+<tr class="ok"><td>PASS</td><td>roster row with zero sessions says so</td><td class="mono">[&quot;2 条会话&quot;,&quot;还没有会话&quot;,&quot;1 条会话&quot;,&quot;1 条会话&quot;,&quot;还没有会话&quot;]</td></tr>
+<tr class="ok"><td>PASS</td><td>selected employee expands its own session group</td><td class="mono">groups=1, second=&quot;上周的退款申请&quot;</td></tr>
+<tr class="ok"><td>PASS</td><td>second level is a session row, not an employee row</td><td class="mono">上周的退款申请</td></tr>
+<tr class="ok"><td>PASS</td><td>390 list has one row per employee</td><td class="mono">expected 5, got 5</td></tr>
+<tr class="ok"><td>PASS</td><td>390 row carries exactly two controls</td><td class="mono">expected 2, got 2</td></tr>
+<tr class="ok"><td>PASS</td><td>390 row body opens the draft</td><td class="mono">body=334</td></tr>
+<tr class="ok"><td>PASS</td><td>390 chevron clears the 44px touch floor</td><td class="mono">{&quot;w&quot;:44,&quot;h&quot;:44}</td></tr>
+<tr class="ok"><td>PASS</td><td>390 list does not expand into a second list</td><td class="mono">expected 0, got 0</td></tr>
+<tr class="ok"><td>PASS</td><td>draft page states the creation rule</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>draft page owns a real composer</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>draft page exposes the employee-detail link</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>draft page keeps the editorial welcome</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>draft page has no transcript (nothing exists yet)</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>draft page names no session id</td><td class="mono">mentions=0</td></tr>
+<tr class="ok"><td>PASS</td><td>draft page marks itself a draft</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>390 sessions screen lists the employee&#39;s sessions</td><td class="mono">rows=2</td></tr>
+<tr class="ok"><td>PASS</td><td>390 sessions screen keeps the draft entry</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>390 sessions screen names the detail entry</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>390 sessions screen has an explicit back</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>390 sessions screen is a list, not the draft welcome</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>detail has exactly five tabs</td><td class="mono">expected 5, got 5</td></tr>
+<tr class="ok"><td>PASS</td><td>detail tabs are identity/behavior/capabilities/keys/sessions</td><td class="mono">[&quot;身份&quot;,&quot;行为&quot;,&quot;能力&quot;,&quot;密钥&quot;,&quot;会话&quot;]</td></tr>
+<tr class="ok"><td>PASS</td><td>detail opens on identity</td><td class="mono">expected 0, got 0</td></tr>
+<tr class="ok"><td>PASS</td><td>detail keeps five facts in the strip</td><td class="mono">expected 5, got 5</td></tr>
+<tr class="ok"><td>PASS</td><td>detail has no left/bottom narrow spine</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>the retired page carried a 226px spine</td><td class="mono">expected 226, got 226</td></tr>
+<tr class="ok"><td>PASS</td><td>the new detail page has no spine at all</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>detail keeps the save band</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>rail is 80px</td><td class="mono">expected 80, got 80</td></tr>
+<tr class="ok"><td>PASS</td><td>work panel is 320px</td><td class="mono">expected 320, got 320</td></tr>
+<tr class="ok"><td>PASS</td><td>sessions tab renders real rows</td><td class="mono">rows=2</td></tr>
+<tr class="ok"><td>PASS</td><td>sessions tab drops the &#39;next version&#39; placeholder</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>sessions tab offers the draft entry</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>sessions tab is read-only</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>rail before held four chapters</td><td class="mono">[&quot;work&quot;,&quot;board&quot;,&quot;bots&quot;,&quot;teams&quot;]</td></tr>
+<tr class="ok"><td>PASS</td><td>rail after holds work/board/teams</td><td class="mono">[&quot;work&quot;,&quot;board&quot;,&quot;teams&quot;]</td></tr>
+<tr class="ok"><td>PASS</td><td>the employee chapter is gone from the rail</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>390 before held four tabs</td><td class="mono">[&quot;work&quot;,&quot;board&quot;,&quot;bots&quot;,&quot;teams&quot;]</td></tr>
+<tr class="ok"><td>PASS</td><td>390 after holds the same three tabs</td><td class="mono">[&quot;work&quot;,&quot;board&quot;,&quot;teams&quot;]</td></tr>
+<tr class="ok"><td>PASS</td><td>the retired page is labelled as deleted</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>the retired page renders the sprite action it deletes</td><td class="mono">el=true, label=true</td></tr>
+<tr class="ok"><td>PASS</td><td>the retired page keeps the employee chapter active</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>the retired page shows the index table it deletes</td><td class="mono">rows=5</td></tr>
+<tr class="ok"><td>PASS</td><td>state gallery has at least ten cards</td><td class="mono">count=12</td></tr>
+<tr class="ok"><td>PASS</td><td>every state card mounts a frame</td><td class="mono">empty=0</td></tr>
+<tr class="ok"><td>PASS</td><td>every state card carries an explanation</td><td class="mono">thin=0</td></tr>
+<tr class="ok"><td>PASS</td><td>state gallery covers 名单</td><td class="mono">名单 · 加载 | 名单 · 空 | 名单 · 权限不足 | 名单 · 错误 | 二级 · 空 | 二级 · 缺 session.read | 草稿 · 缺 session.write | 草稿 · 首次发送失败 | 员工 · 已归档 | 员工 · 不在名单 | 员工 · 数据已更新 | 成功</td></tr>
+<tr class="ok"><td>PASS</td><td>state gallery covers 二级</td><td class="mono">名单 · 加载 | 名单 · 空 | 名单 · 权限不足 | 名单 · 错误 | 二级 · 空 | 二级 · 缺 session.read | 草稿 · 缺 session.write | 草稿 · 首次发送失败 | 员工 · 已归档 | 员工 · 不在名单 | 员工 · 数据已更新 | 成功</td></tr>
+<tr class="ok"><td>PASS</td><td>state gallery covers 草稿</td><td class="mono">名单 · 加载 | 名单 · 空 | 名单 · 权限不足 | 名单 · 错误 | 二级 · 空 | 二级 · 缺 session.read | 草稿 · 缺 session.write | 草稿 · 首次发送失败 | 员工 · 已归档 | 员工 · 不在名单 | 员工 · 数据已更新 | 成功</td></tr>
+<tr class="ok"><td>PASS</td><td>state gallery covers 员工</td><td class="mono">名单 · 加载 | 名单 · 空 | 名单 · 权限不足 | 名单 · 错误 | 二级 · 空 | 二级 · 缺 session.read | 草稿 · 缺 session.write | 草稿 · 首次发送失败 | 员工 · 已归档 | 员工 · 不在名单 | 员工 · 数据已更新 | 成功</td></tr>
+<tr class="ok"><td>PASS</td><td>no frame overflows horizontally</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>no state card clips its own content</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>the board uses no emoji</td><td class="mono">count=0</td></tr>
+<tr class="ok"><td>PASS</td><td>every svg icon has a path</td><td class="mono">empty=0</td></tr>
+<tr class="ok"><td>PASS</td><td>the title names the change</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>the board names issue 371</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>the board marks itself a design sample</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>the board has eight sections</td><td class="mono">sections=8</td></tr>
+<tr class="ok"><td>PASS</td><td>shot roster-1280-dark exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot roster-1280-dark is a real png</td><td class="mono">bytes=272638</td></tr>
+<tr class="ok"><td>PASS</td><td>shot roster-1280-light exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot roster-1280-light is a real png</td><td class="mono">bytes=271402</td></tr>
+<tr class="ok"><td>PASS</td><td>shot roster-390-dark exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot roster-390-dark is a real png</td><td class="mono">bytes=96209</td></tr>
+<tr class="ok"><td>PASS</td><td>shot roster-390-light exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot roster-390-light is a real png</td><td class="mono">bytes=96284</td></tr>
+<tr class="ok"><td>PASS</td><td>shot draft-1280-dark exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot draft-1280-dark is a real png</td><td class="mono">bytes=274015</td></tr>
+<tr class="ok"><td>PASS</td><td>shot draft-1280-light exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot draft-1280-light is a real png</td><td class="mono">bytes=273080</td></tr>
+<tr class="ok"><td>PASS</td><td>shot draft-390-dark exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot draft-390-dark is a real png</td><td class="mono">bytes=95585</td></tr>
+<tr class="ok"><td>PASS</td><td>shot draft-390-light exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot draft-390-light is a real png</td><td class="mono">bytes=97287</td></tr>
+<tr class="ok"><td>PASS</td><td>shot sessions-390-dark exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot sessions-390-dark is a real png</td><td class="mono">bytes=79947</td></tr>
+<tr class="ok"><td>PASS</td><td>shot sessions-390-light exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot sessions-390-light is a real png</td><td class="mono">bytes=81588</td></tr>
+<tr class="ok"><td>PASS</td><td>shot detail-1280-dark-identity exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot detail-1280-dark-identity is a real png</td><td class="mono">bytes=349279</td></tr>
+<tr class="ok"><td>PASS</td><td>shot detail-1280-light-identity exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot detail-1280-light-identity is a real png</td><td class="mono">bytes=347993</td></tr>
+<tr class="ok"><td>PASS</td><td>shot detail-1280-dark-behavior exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot detail-1280-dark-behavior is a real png</td><td class="mono">bytes=336467</td></tr>
+<tr class="ok"><td>PASS</td><td>shot detail-1280-light-behavior exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot detail-1280-light-behavior is a real png</td><td class="mono">bytes=336399</td></tr>
+<tr class="ok"><td>PASS</td><td>shot detail-1280-dark-capabilities exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot detail-1280-dark-capabilities is a real png</td><td class="mono">bytes=334699</td></tr>
+<tr class="ok"><td>PASS</td><td>shot detail-1280-dark-keys exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot detail-1280-dark-keys is a real png</td><td class="mono">bytes=280688</td></tr>
+<tr class="ok"><td>PASS</td><td>shot detail-1280-dark-sessions exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot detail-1280-dark-sessions is a real png</td><td class="mono">bytes=300988</td></tr>
+<tr class="ok"><td>PASS</td><td>shot detail-1280-light-sessions exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot detail-1280-light-sessions is a real png</td><td class="mono">bytes=298973</td></tr>
+<tr class="ok"><td>PASS</td><td>shot detail-390-dark exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot detail-390-dark is a real png</td><td class="mono">bytes=102084</td></tr>
+<tr class="ok"><td>PASS</td><td>shot detail-390-light exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot detail-390-light is a real png</td><td class="mono">bytes=102756</td></tr>
+<tr class="ok"><td>PASS</td><td>shot before-1280-dark exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot before-1280-dark is a real png</td><td class="mono">bytes=197511</td></tr>
+<tr class="ok"><td>PASS</td><td>shot after-1280-dark exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot after-1280-dark is a real png</td><td class="mono">bytes=348535</td></tr>
+<tr class="ok"><td>PASS</td><td>shot before-1280-light exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot before-1280-light is a real png</td><td class="mono">bytes=198808</td></tr>
+<tr class="ok"><td>PASS</td><td>shot after-1280-light exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot after-1280-light is a real png</td><td class="mono">bytes=348163</td></tr>
+<tr class="ok"><td>PASS</td><td>shot rail-before exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot rail-before is a real png</td><td class="mono">bytes=18006</td></tr>
+<tr class="ok"><td>PASS</td><td>shot rail-after exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot rail-after is a real png</td><td class="mono">bytes=16351</td></tr>
+<tr class="ok"><td>PASS</td><td>shot mtab-before exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot mtab-before is a real png</td><td class="mono">bytes=15244</td></tr>
+<tr class="ok"><td>PASS</td><td>shot mtab-after exists</td><td class="mono"></td></tr>
+<tr class="ok"><td>PASS</td><td>shot mtab-after is a real png</td><td class="mono">bytes=14130</td></tr>
+<tr class="ok"><td>PASS</td><td>every shot in the manifest was written</td><td class="mono">28/28</td></tr>
+<tr class="ok"><td>PASS</td><td>state card 1 is a real png</td><td class="mono">bytes=26749</td></tr>
+<tr class="ok"><td>PASS</td><td>state card 2 is a real png</td><td class="mono">bytes=34091</td></tr>
+<tr class="ok"><td>PASS</td><td>state card 3 is a real png</td><td class="mono">bytes=44308</td></tr>
+<tr class="ok"><td>PASS</td><td>state card 4 is a real png</td><td class="mono">bytes=42005</td></tr>
+<tr class="ok"><td>PASS</td><td>state card 5 is a real png</td><td class="mono">bytes=54648</td></tr>
+<tr class="ok"><td>PASS</td><td>state card 6 is a real png</td><td class="mono">bytes=42656</td></tr>
+<tr class="ok"><td>PASS</td><td>state card 7 is a real png</td><td class="mono">bytes=52945</td></tr>
+<tr class="ok"><td>PASS</td><td>state card 8 is a real png</td><td class="mono">bytes=54664</td></tr>
+<tr class="ok"><td>PASS</td><td>state card 9 is a real png</td><td class="mono">bytes=42446</td></tr>
+<tr class="ok"><td>PASS</td><td>state card 10 is a real png</td><td class="mono">bytes=41993</td></tr>
+<tr class="ok"><td>PASS</td><td>state card 11 is a real png</td><td class="mono">bytes=42145</td></tr>
+<tr class="ok"><td>PASS</td><td>state card 12 is a real png</td><td class="mono">bytes=64049</td></tr>
+<tr class="ok"><td>PASS</td><td>all twelve state cards were captured</td><td class="mono">expected 12, got 12</td></tr>
+<tr class="ok"><td>PASS</td><td>no console errors</td><td class="mono"></td></tr>
+</tbody></table>
+<h2>Screenshots</h2>
+<div class="gallery">
+<figure><img src="../design/shots/roster-1280-dark.png" alt="roster-1280-dark"><figcaption>roster-1280-dark · 272638 bytes</figcaption></figure>
+<figure><img src="../design/shots/roster-1280-light.png" alt="roster-1280-light"><figcaption>roster-1280-light · 271402 bytes</figcaption></figure>
+<figure><img src="../design/shots/roster-390-dark.png" alt="roster-390-dark"><figcaption>roster-390-dark · 96209 bytes</figcaption></figure>
+<figure><img src="../design/shots/roster-390-light.png" alt="roster-390-light"><figcaption>roster-390-light · 96284 bytes</figcaption></figure>
+<figure><img src="../design/shots/draft-1280-dark.png" alt="draft-1280-dark"><figcaption>draft-1280-dark · 274015 bytes</figcaption></figure>
+<figure><img src="../design/shots/draft-1280-light.png" alt="draft-1280-light"><figcaption>draft-1280-light · 273080 bytes</figcaption></figure>
+<figure><img src="../design/shots/draft-390-dark.png" alt="draft-390-dark"><figcaption>draft-390-dark · 95585 bytes</figcaption></figure>
+<figure><img src="../design/shots/draft-390-light.png" alt="draft-390-light"><figcaption>draft-390-light · 97287 bytes</figcaption></figure>
+<figure><img src="../design/shots/sessions-390-dark.png" alt="sessions-390-dark"><figcaption>sessions-390-dark · 79947 bytes</figcaption></figure>
+<figure><img src="../design/shots/sessions-390-light.png" alt="sessions-390-light"><figcaption>sessions-390-light · 81588 bytes</figcaption></figure>
+<figure><img src="../design/shots/detail-1280-dark-identity.png" alt="detail-1280-dark-identity"><figcaption>detail-1280-dark-identity · 349279 bytes</figcaption></figure>
+<figure><img src="../design/shots/detail-1280-light-identity.png" alt="detail-1280-light-identity"><figcaption>detail-1280-light-identity · 347993 bytes</figcaption></figure>
+<figure><img src="../design/shots/detail-1280-dark-behavior.png" alt="detail-1280-dark-behavior"><figcaption>detail-1280-dark-behavior · 336467 bytes</figcaption></figure>
+<figure><img src="../design/shots/detail-1280-light-behavior.png" alt="detail-1280-light-behavior"><figcaption>detail-1280-light-behavior · 336399 bytes</figcaption></figure>
+<figure><img src="../design/shots/detail-1280-dark-capabilities.png" alt="detail-1280-dark-capabilities"><figcaption>detail-1280-dark-capabilities · 334699 bytes</figcaption></figure>
+<figure><img src="../design/shots/detail-1280-dark-keys.png" alt="detail-1280-dark-keys"><figcaption>detail-1280-dark-keys · 280688 bytes</figcaption></figure>
+<figure><img src="../design/shots/detail-1280-dark-sessions.png" alt="detail-1280-dark-sessions"><figcaption>detail-1280-dark-sessions · 300988 bytes</figcaption></figure>
+<figure><img src="../design/shots/detail-1280-light-sessions.png" alt="detail-1280-light-sessions"><figcaption>detail-1280-light-sessions · 298973 bytes</figcaption></figure>
+<figure><img src="../design/shots/detail-390-dark.png" alt="detail-390-dark"><figcaption>detail-390-dark · 102084 bytes</figcaption></figure>
+<figure><img src="../design/shots/detail-390-light.png" alt="detail-390-light"><figcaption>detail-390-light · 102756 bytes</figcaption></figure>
+<figure><img src="../design/shots/before-1280-dark.png" alt="before-1280-dark"><figcaption>before-1280-dark · 197511 bytes</figcaption></figure>
+<figure><img src="../design/shots/after-1280-dark.png" alt="after-1280-dark"><figcaption>after-1280-dark · 348535 bytes</figcaption></figure>
+<figure><img src="../design/shots/before-1280-light.png" alt="before-1280-light"><figcaption>before-1280-light · 198808 bytes</figcaption></figure>
+<figure><img src="../design/shots/after-1280-light.png" alt="after-1280-light"><figcaption>after-1280-light · 348163 bytes</figcaption></figure>
+<figure><img src="../design/shots/rail-before.png" alt="rail-before"><figcaption>rail-before · 18006 bytes</figcaption></figure>
+<figure><img src="../design/shots/rail-after.png" alt="rail-after"><figcaption>rail-after · 16351 bytes</figcaption></figure>
+<figure><img src="../design/shots/mtab-before.png" alt="mtab-before"><figcaption>mtab-before · 15244 bytes</figcaption></figure>
+<figure><img src="../design/shots/mtab-after.png" alt="mtab-after"><figcaption>mtab-after · 14130 bytes</figcaption></figure>
+<figure><img src="../design/shots/state-01.png" alt="state-1"><figcaption>state-1 · 26749 bytes</figcaption></figure>
+<figure><img src="../design/shots/state-02.png" alt="state-2"><figcaption>state-2 · 34091 bytes</figcaption></figure>
+<figure><img src="../design/shots/state-03.png" alt="state-3"><figcaption>state-3 · 44308 bytes</figcaption></figure>
+<figure><img src="../design/shots/state-04.png" alt="state-4"><figcaption>state-4 · 42005 bytes</figcaption></figure>
+<figure><img src="../design/shots/state-05.png" alt="state-5"><figcaption>state-5 · 54648 bytes</figcaption></figure>
+<figure><img src="../design/shots/state-06.png" alt="state-6"><figcaption>state-6 · 42656 bytes</figcaption></figure>
+<figure><img src="../design/shots/state-07.png" alt="state-7"><figcaption>state-7 · 52945 bytes</figcaption></figure>
+<figure><img src="../design/shots/state-08.png" alt="state-8"><figcaption>state-8 · 54664 bytes</figcaption></figure>
+<figure><img src="../design/shots/state-09.png" alt="state-9"><figcaption>state-9 · 42446 bytes</figcaption></figure>
+<figure><img src="../design/shots/state-10.png" alt="state-10"><figcaption>state-10 · 41993 bytes</figcaption></figure>
+<figure><img src="../design/shots/state-11.png" alt="state-11"><figcaption>state-11 · 42145 bytes</figcaption></figure>
+<figure><img src="../design/shots/state-12.png" alt="state-12"><figcaption>state-12 · 64049 bytes</figcaption></figure>
+</div>
+</body></html>

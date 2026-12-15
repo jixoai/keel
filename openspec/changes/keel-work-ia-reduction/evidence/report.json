@@ -1,0 +1,925 @@
+{
+  "change": "keel-work-ia-reduction",
+  "issue": 371,
+  "title": "Work IA reduction design board",
+  "kind": "design",
+  "productCode": "none — this change is design only",
+  "board": "design/index.html",
+  "boardSha256": "1bea13ba3620a4adff950e08559e54ec88dc69575dc490d5e6297dde0dc82001",
+  "designHead": "48ee5a5bd2553065272cf08f2d3d109cb57b86e6",
+  "worktreeDirty": false,
+  "worktreeDirtyPaths": [],
+  "worktreeStatus": 52,
+  "worktreeDirtyRule": "the change's own directory is this run's output (a report precedes its commit); any path outside it counts as dirt",
+  "generatedAt": "2026-12-15T16:40:08.358Z",
+  "viewports": [
+    "1280×840",
+    "390×844"
+  ],
+  "themes": [
+    "dark",
+    "light"
+  ],
+  "checks": [
+    {
+      "name": "roster lists every employee",
+      "ok": true,
+      "detail": "rows=5"
+    },
+    {
+      "name": "roster includes employees with zero sessions",
+      "ok": true,
+      "detail": "zero=2"
+    },
+    {
+      "name": "roster row with zero sessions says so",
+      "ok": true,
+      "detail": "[\"2 条会话\",\"还没有会话\",\"1 条会话\",\"1 条会话\",\"还没有会话\"]"
+    },
+    {
+      "name": "selected employee expands its own session group",
+      "ok": true,
+      "detail": "groups=1, second=\"上周的退款申请\""
+    },
+    {
+      "name": "second level is a session row, not an employee row",
+      "ok": true,
+      "detail": "上周的退款申请"
+    },
+    {
+      "name": "390 list has one row per employee",
+      "ok": true,
+      "detail": "expected 5, got 5"
+    },
+    {
+      "name": "390 row carries exactly two controls",
+      "ok": true,
+      "detail": "expected 2, got 2"
+    },
+    {
+      "name": "390 row body opens the draft",
+      "ok": true,
+      "detail": "body=334"
+    },
+    {
+      "name": "390 chevron clears the 44px touch floor",
+      "ok": true,
+      "detail": "{\"w\":44,\"h\":44}"
+    },
+    {
+      "name": "390 list does not expand into a second list",
+      "ok": true,
+      "detail": "expected 0, got 0"
+    },
+    {
+      "name": "draft page states the creation rule",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "draft page owns a real composer",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "draft page exposes the employee-detail link",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "draft page keeps the editorial welcome",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "draft page has no transcript (nothing exists yet)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "draft page names no session id",
+      "ok": true,
+      "detail": "mentions=0"
+    },
+    {
+      "name": "draft page marks itself a draft",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390 sessions screen lists the employee's sessions",
+      "ok": true,
+      "detail": "rows=2"
+    },
+    {
+      "name": "390 sessions screen keeps the draft entry",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390 sessions screen names the detail entry",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390 sessions screen has an explicit back",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390 sessions screen is a list, not the draft welcome",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "detail has exactly five tabs",
+      "ok": true,
+      "detail": "expected 5, got 5"
+    },
+    {
+      "name": "detail tabs are identity/behavior/capabilities/keys/sessions",
+      "ok": true,
+      "detail": "[\"身份\",\"行为\",\"能力\",\"密钥\",\"会话\"]"
+    },
+    {
+      "name": "detail opens on identity",
+      "ok": true,
+      "detail": "expected 0, got 0"
+    },
+    {
+      "name": "detail keeps five facts in the strip",
+      "ok": true,
+      "detail": "expected 5, got 5"
+    },
+    {
+      "name": "detail has no left/bottom narrow spine",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the retired page carried a 226px spine",
+      "ok": true,
+      "detail": "expected 226, got 226"
+    },
+    {
+      "name": "the new detail page has no spine at all",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "detail keeps the save band",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rail is 80px",
+      "ok": true,
+      "detail": "expected 80, got 80"
+    },
+    {
+      "name": "work panel is 320px",
+      "ok": true,
+      "detail": "expected 320, got 320"
+    },
+    {
+      "name": "sessions tab renders real rows",
+      "ok": true,
+      "detail": "rows=2"
+    },
+    {
+      "name": "sessions tab drops the 'next version' placeholder",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sessions tab offers the draft entry",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sessions tab is read-only",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rail before held four chapters",
+      "ok": true,
+      "detail": "[\"work\",\"board\",\"bots\",\"teams\"]"
+    },
+    {
+      "name": "rail after holds work/board/teams",
+      "ok": true,
+      "detail": "[\"work\",\"board\",\"teams\"]"
+    },
+    {
+      "name": "the employee chapter is gone from the rail",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390 before held four tabs",
+      "ok": true,
+      "detail": "[\"work\",\"board\",\"bots\",\"teams\"]"
+    },
+    {
+      "name": "390 after holds the same three tabs",
+      "ok": true,
+      "detail": "[\"work\",\"board\",\"teams\"]"
+    },
+    {
+      "name": "the retired page is labelled as deleted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the retired page renders the sprite action it deletes",
+      "ok": true,
+      "detail": "el=true, label=true"
+    },
+    {
+      "name": "the retired page keeps the employee chapter active",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the retired page shows the index table it deletes",
+      "ok": true,
+      "detail": "rows=5"
+    },
+    {
+      "name": "state gallery has at least ten cards",
+      "ok": true,
+      "detail": "count=12"
+    },
+    {
+      "name": "every state card mounts a frame",
+      "ok": true,
+      "detail": "empty=0"
+    },
+    {
+      "name": "every state card carries an explanation",
+      "ok": true,
+      "detail": "thin=0"
+    },
+    {
+      "name": "state gallery covers 名单",
+      "ok": true,
+      "detail": "名单 · 加载 | 名单 · 空 | 名单 · 权限不足 | 名单 · 错误 | 二级 · 空 | 二级 · 缺 session.read | 草稿 · 缺 session.write | 草稿 · 首次发送失败 | 员工 · 已归档 | 员工 · 不在名单 | 员工 · 数据已更新 | 成功"
+    },
+    {
+      "name": "state gallery covers 二级",
+      "ok": true,
+      "detail": "名单 · 加载 | 名单 · 空 | 名单 · 权限不足 | 名单 · 错误 | 二级 · 空 | 二级 · 缺 session.read | 草稿 · 缺 session.write | 草稿 · 首次发送失败 | 员工 · 已归档 | 员工 · 不在名单 | 员工 · 数据已更新 | 成功"
+    },
+    {
+      "name": "state gallery covers 草稿",
+      "ok": true,
+      "detail": "名单 · 加载 | 名单 · 空 | 名单 · 权限不足 | 名单 · 错误 | 二级 · 空 | 二级 · 缺 session.read | 草稿 · 缺 session.write | 草稿 · 首次发送失败 | 员工 · 已归档 | 员工 · 不在名单 | 员工 · 数据已更新 | 成功"
+    },
+    {
+      "name": "state gallery covers 员工",
+      "ok": true,
+      "detail": "名单 · 加载 | 名单 · 空 | 名单 · 权限不足 | 名单 · 错误 | 二级 · 空 | 二级 · 缺 session.read | 草稿 · 缺 session.write | 草稿 · 首次发送失败 | 员工 · 已归档 | 员工 · 不在名单 | 员工 · 数据已更新 | 成功"
+    },
+    {
+      "name": "no frame overflows horizontally",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no state card clips its own content",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the board uses no emoji",
+      "ok": true,
+      "detail": "count=0"
+    },
+    {
+      "name": "every svg icon has a path",
+      "ok": true,
+      "detail": "empty=0"
+    },
+    {
+      "name": "the title names the change",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the board names issue 371",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the board marks itself a design sample",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the board has eight sections",
+      "ok": true,
+      "detail": "sections=8"
+    },
+    {
+      "name": "shot roster-1280-dark exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot roster-1280-dark is a real png",
+      "ok": true,
+      "detail": "bytes=272638"
+    },
+    {
+      "name": "shot roster-1280-light exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot roster-1280-light is a real png",
+      "ok": true,
+      "detail": "bytes=271402"
+    },
+    {
+      "name": "shot roster-390-dark exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot roster-390-dark is a real png",
+      "ok": true,
+      "detail": "bytes=96209"
+    },
+    {
+      "name": "shot roster-390-light exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot roster-390-light is a real png",
+      "ok": true,
+      "detail": "bytes=96284"
+    },
+    {
+      "name": "shot draft-1280-dark exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot draft-1280-dark is a real png",
+      "ok": true,
+      "detail": "bytes=274015"
+    },
+    {
+      "name": "shot draft-1280-light exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot draft-1280-light is a real png",
+      "ok": true,
+      "detail": "bytes=273080"
+    },
+    {
+      "name": "shot draft-390-dark exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot draft-390-dark is a real png",
+      "ok": true,
+      "detail": "bytes=95585"
+    },
+    {
+      "name": "shot draft-390-light exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot draft-390-light is a real png",
+      "ok": true,
+      "detail": "bytes=97287"
+    },
+    {
+      "name": "shot sessions-390-dark exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot sessions-390-dark is a real png",
+      "ok": true,
+      "detail": "bytes=79947"
+    },
+    {
+      "name": "shot sessions-390-light exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot sessions-390-light is a real png",
+      "ok": true,
+      "detail": "bytes=81588"
+    },
+    {
+      "name": "shot detail-1280-dark-identity exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot detail-1280-dark-identity is a real png",
+      "ok": true,
+      "detail": "bytes=349279"
+    },
+    {
+      "name": "shot detail-1280-light-identity exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot detail-1280-light-identity is a real png",
+      "ok": true,
+      "detail": "bytes=347993"
+    },
+    {
+      "name": "shot detail-1280-dark-behavior exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot detail-1280-dark-behavior is a real png",
+      "ok": true,
+      "detail": "bytes=336467"
+    },
+    {
+      "name": "shot detail-1280-light-behavior exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot detail-1280-light-behavior is a real png",
+      "ok": true,
+      "detail": "bytes=336399"
+    },
+    {
+      "name": "shot detail-1280-dark-capabilities exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot detail-1280-dark-capabilities is a real png",
+      "ok": true,
+      "detail": "bytes=334699"
+    },
+    {
+      "name": "shot detail-1280-dark-keys exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot detail-1280-dark-keys is a real png",
+      "ok": true,
+      "detail": "bytes=280688"
+    },
+    {
+      "name": "shot detail-1280-dark-sessions exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot detail-1280-dark-sessions is a real png",
+      "ok": true,
+      "detail": "bytes=300988"
+    },
+    {
+      "name": "shot detail-1280-light-sessions exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot detail-1280-light-sessions is a real png",
+      "ok": true,
+      "detail": "bytes=298973"
+    },
+    {
+      "name": "shot detail-390-dark exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot detail-390-dark is a real png",
+      "ok": true,
+      "detail": "bytes=102084"
+    },
+    {
+      "name": "shot detail-390-light exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot detail-390-light is a real png",
+      "ok": true,
+      "detail": "bytes=102756"
+    },
+    {
+      "name": "shot before-1280-dark exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot before-1280-dark is a real png",
+      "ok": true,
+      "detail": "bytes=197511"
+    },
+    {
+      "name": "shot after-1280-dark exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot after-1280-dark is a real png",
+      "ok": true,
+      "detail": "bytes=348535"
+    },
+    {
+      "name": "shot before-1280-light exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot before-1280-light is a real png",
+      "ok": true,
+      "detail": "bytes=198808"
+    },
+    {
+      "name": "shot after-1280-light exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot after-1280-light is a real png",
+      "ok": true,
+      "detail": "bytes=348163"
+    },
+    {
+      "name": "shot rail-before exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot rail-before is a real png",
+      "ok": true,
+      "detail": "bytes=18006"
+    },
+    {
+      "name": "shot rail-after exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot rail-after is a real png",
+      "ok": true,
+      "detail": "bytes=16351"
+    },
+    {
+      "name": "shot mtab-before exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot mtab-before is a real png",
+      "ok": true,
+      "detail": "bytes=15244"
+    },
+    {
+      "name": "shot mtab-after exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shot mtab-after is a real png",
+      "ok": true,
+      "detail": "bytes=14130"
+    },
+    {
+      "name": "every shot in the manifest was written",
+      "ok": true,
+      "detail": "28/28"
+    },
+    {
+      "name": "state card 1 is a real png",
+      "ok": true,
+      "detail": "bytes=26749"
+    },
+    {
+      "name": "state card 2 is a real png",
+      "ok": true,
+      "detail": "bytes=34091"
+    },
+    {
+      "name": "state card 3 is a real png",
+      "ok": true,
+      "detail": "bytes=44308"
+    },
+    {
+      "name": "state card 4 is a real png",
+      "ok": true,
+      "detail": "bytes=42005"
+    },
+    {
+      "name": "state card 5 is a real png",
+      "ok": true,
+      "detail": "bytes=54648"
+    },
+    {
+      "name": "state card 6 is a real png",
+      "ok": true,
+      "detail": "bytes=42656"
+    },
+    {
+      "name": "state card 7 is a real png",
+      "ok": true,
+      "detail": "bytes=52945"
+    },
+    {
+      "name": "state card 8 is a real png",
+      "ok": true,
+      "detail": "bytes=54664"
+    },
+    {
+      "name": "state card 9 is a real png",
+      "ok": true,
+      "detail": "bytes=42446"
+    },
+    {
+      "name": "state card 10 is a real png",
+      "ok": true,
+      "detail": "bytes=41993"
+    },
+    {
+      "name": "state card 11 is a real png",
+      "ok": true,
+      "detail": "bytes=42145"
+    },
+    {
+      "name": "state card 12 is a real png",
+      "ok": true,
+      "detail": "bytes=64049"
+    },
+    {
+      "name": "all twelve state cards were captured",
+      "ok": true,
+      "detail": "expected 12, got 12"
+    },
+    {
+      "name": "no console errors",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "pass": true,
+  "failures": [],
+  "shots": [
+    {
+      "name": "roster-1280-dark",
+      "path": "shots/roster-1280-dark.png",
+      "bytes": 272638,
+      "sha256": "2e29c1880bc8ebbf4f6d9af7ede02ea64a4cd7de59ef7cd5f29ecf93c1be688f"
+    },
+    {
+      "name": "roster-1280-light",
+      "path": "shots/roster-1280-light.png",
+      "bytes": 271402,
+      "sha256": "98b25739af0ab7ccc8257aa43fb63596099750a919d12f42e967dd598b5b8019"
+    },
+    {
+      "name": "roster-390-dark",
+      "path": "shots/roster-390-dark.png",
+      "bytes": 96209,
+      "sha256": "ee7e2b98d88ba414c37b7e8b6ea0b6c76753e418fde5b9d6b08c1e286ef2cd5b"
+    },
+    {
+      "name": "roster-390-light",
+      "path": "shots/roster-390-light.png",
+      "bytes": 96284,
+      "sha256": "46c37ce605f4e987263793629db94b5d3c81edf99b791ebe109177a25511dfeb"
+    },
+    {
+      "name": "draft-1280-dark",
+      "path": "shots/draft-1280-dark.png",
+      "bytes": 274015,
+      "sha256": "4fc815e26965010701870e0cf3899647ad387395c93c917d3c5891da5e8402ca"
+    },
+    {
+      "name": "draft-1280-light",
+      "path": "shots/draft-1280-light.png",
+      "bytes": 273080,
+      "sha256": "700a810b46f4b17a848ec17b785526cb5ddded773bb179b530a24ec0beb211eb"
+    },
+    {
+      "name": "draft-390-dark",
+      "path": "shots/draft-390-dark.png",
+      "bytes": 95585,
+      "sha256": "6484a24b6ad9b7456e64f605cde32e75f4fe3db3a183b9c808c7d270a22ce2a3"
+    },
+    {
+      "name": "draft-390-light",
+      "path": "shots/draft-390-light.png",
+      "bytes": 97287,
+      "sha256": "1fb5301641cabb5d59601ca533cde115c5433e3ba66d8e689363f0c6456d15f6"
+    },
+    {
+      "name": "sessions-390-dark",
+      "path": "shots/sessions-390-dark.png",
+      "bytes": 79947,
+      "sha256": "5b78e233b5bef10f148b56dcfba6898757e02282e75d2e11165545988b2ade4b"
+    },
+    {
+      "name": "sessions-390-light",
+      "path": "shots/sessions-390-light.png",
+      "bytes": 81588,
+      "sha256": "ac3369052ddec0912adf07771ceb3e7b6c5a5c7c58ea3d10f568b15f785ba3b7"
+    },
+    {
+      "name": "detail-1280-dark-identity",
+      "path": "shots/detail-1280-dark-identity.png",
+      "bytes": 349279,
+      "sha256": "72ed8e9d35008a11f509e79d38ffcff58eb8c52b4ebf18e84974c07a1f31d569"
+    },
+    {
+      "name": "detail-1280-light-identity",
+      "path": "shots/detail-1280-light-identity.png",
+      "bytes": 347993,
+      "sha256": "28c86e51131bea4f34b98efa007ab76fb8116395c79c3b0dad0b9778bd610e24"
+    },
+    {
+      "name": "detail-1280-dark-behavior",
+      "path": "shots/detail-1280-dark-behavior.png",
+      "bytes": 336467,
+      "sha256": "9c5ba26842ec07ba873c5e50bc8e9180f5e8a5d7f88b69ae811dc1d2e6a38c56"
+    },
+    {
+      "name": "detail-1280-light-behavior",
+      "path": "shots/detail-1280-light-behavior.png",
+      "bytes": 336399,
+      "sha256": "eb0935759e22924b3254c808b1b5159d1075337674ba6b7e38382942b35b7b52"
+    },
+    {
+      "name": "detail-1280-dark-capabilities",
+      "path": "shots/detail-1280-dark-capabilities.png",
+      "bytes": 334699,
+      "sha256": "2c3be0737eb29a01530bd56de610272da75b109942ab944e8aa0f5943cd9cab1"
+    },
+    {
+      "name": "detail-1280-dark-keys",
+      "path": "shots/detail-1280-dark-keys.png",
+      "bytes": 280688,
+      "sha256": "15a313af72d1d2243b3a260fd70f522af5a709cb7ddcfecc40a8a51eeba4f058"
+    },
+    {
+      "name": "detail-1280-dark-sessions",
+      "path": "shots/detail-1280-dark-sessions.png",
+      "bytes": 300988,
+      "sha256": "87fd45c0fd59a572d63752a86916962a14bffa5ca3bd567ce6592c6b4590894a"
+    },
+    {
+      "name": "detail-1280-light-sessions",
+      "path": "shots/detail-1280-light-sessions.png",
+      "bytes": 298973,
+      "sha256": "ee0f877201ae81f711932491928d4e09d3c74fbbd08b7d95326f1c78d4211734"
+    },
+    {
+      "name": "detail-390-dark",
+      "path": "shots/detail-390-dark.png",
+      "bytes": 102084,
+      "sha256": "882c270baf5b0098a093e890b0f1f70c02c2fdc0d0368778423642a970b4432a"
+    },
+    {
+      "name": "detail-390-light",
+      "path": "shots/detail-390-light.png",
+      "bytes": 102756,
+      "sha256": "62ccfc83d2a5186ff0e8692d91de5da836bc28354dad25e70c3872fc7f905d9a"
+    },
+    {
+      "name": "before-1280-dark",
+      "path": "shots/before-1280-dark.png",
+      "bytes": 197511,
+      "sha256": "5df81e8725e1eb5cb304c04ed99a72fdf6d6eb70c6bb1fc51e418013a128c705"
+    },
+    {
+      "name": "after-1280-dark",
+      "path": "shots/after-1280-dark.png",
+      "bytes": 348535,
+      "sha256": "e5f29f0967f43fc050d7e2e110971ef6aad87de6ccc147a3b0d1677732893f8f"
+    },
+    {
+      "name": "before-1280-light",
+      "path": "shots/before-1280-light.png",
+      "bytes": 198808,
+      "sha256": "9a3b4a89e41207a2bd85b051b7c66d0d258b2cbedaa37a93bcfb24ac32fc81c5"
+    },
+    {
+      "name": "after-1280-light",
+      "path": "shots/after-1280-light.png",
+      "bytes": 348163,
+      "sha256": "c93a749026b2676459efc02d86d54f31eb66500af0c04333b69fe428b8af2f54"
+    },
+    {
+      "name": "rail-before",
+      "path": "shots/rail-before.png",
+      "bytes": 18006,
+      "sha256": "88f6491feb88fba88934a2adb6da4e826a0818863c027f6c984513e689c16c42"
+    },
+    {
+      "name": "rail-after",
+      "path": "shots/rail-after.png",
+      "bytes": 16351,
+      "sha256": "d2db2abc97eddb0360be79e61121599f819e310b39e8320432a78000004b9d86"
+    },
+    {
+      "name": "mtab-before",
+      "path": "shots/mtab-before.png",
+      "bytes": 15244,
+      "sha256": "e50b0a26988aa473d05d55b84866b99290f5a125eff92144a637a1ab2e6aef1e"
+    },
+    {
+      "name": "mtab-after",
+      "path": "shots/mtab-after.png",
+      "bytes": 14130,
+      "sha256": "4f11e0d55861834709650b6f5a07a067e41c9eed1d50d3f9aaaa00cb69ca9caa"
+    },
+    {
+      "name": "state-1",
+      "path": "shots/state-01.png",
+      "bytes": 26749,
+      "sha256": "809eafae7a2c07ed3063a30499c42f2871d68e23e6aa6c56fcbf6c848b22d08c"
+    },
+    {
+      "name": "state-2",
+      "path": "shots/state-02.png",
+      "bytes": 34091,
+      "sha256": "da305458e0ecc2eb93d4c863c75cf13e480cbfd7fba2c2b09ed936446c87b6d9"
+    },
+    {
+      "name": "state-3",
+      "path": "shots/state-03.png",
+      "bytes": 44308,
+      "sha256": "076cc98c27aa51065bf1454c3e62cf97097fd574523f443edcba0026dbe1a2de"
+    },
+    {
+      "name": "state-4",
+      "path": "shots/state-04.png",
+      "bytes": 42005,
+      "sha256": "7f968464f4b1bdfced44505741ee5799b8a2a39fb04808525dc6cbf020be9527"
+    },
+    {
+      "name": "state-5",
+      "path": "shots/state-05.png",
+      "bytes": 54648,
+      "sha256": "f4ca4399c54445ea947b287b14e80d42948e0d5c30ce5a248e3d3e88e764121b"
+    },
+    {
+      "name": "state-6",
+      "path": "shots/state-06.png",
+      "bytes": 42656,
+      "sha256": "b3bde119df747145ba7eae444d0478368058cc7ce4513458598dacc4264d9704"
+    },
+    {
+      "name": "state-7",
+      "path": "shots/state-07.png",
+      "bytes": 52945,
+      "sha256": "450457c13160682ffea0173c847290dc410ba1830952d5b1b3eaed02e14fe218"
+    },
+    {
+      "name": "state-8",
+      "path": "shots/state-08.png",
+      "bytes": 54664,
+      "sha256": "5599fad08ca8bd46f7a6d043e7ffa522e5abfa6b4c2b7b89db7294fead0beb11"
+    },
+    {
+      "name": "state-9",
+      "path": "shots/state-09.png",
+      "bytes": 42446,
+      "sha256": "0fc2de0c5d67552592bc76a4ade4693a0985421c75403a0fd23a410a625fb1d7"
+    },
+    {
+      "name": "state-10",
+      "path": "shots/state-10.png",
+      "bytes": 41993,
+      "sha256": "d0b3ff884c78b4bb40f01b689ff6cd2d377fa5a4ace4ba0ec9b0d9944fb17b0a"
+    },
+    {
+      "name": "state-11",
+      "path": "shots/state-11.png",
+      "bytes": 42145,
+      "sha256": "c103827c08e9a77b1e72fbc65537b330a1ff42f6cfe9a52f389e6e1ecd506398"
+    },
+    {
+      "name": "state-12",
+      "path": "shots/state-12.png",
+      "bytes": 64049,
+      "sha256": "7f0dffd337dae4acf0071c484176a2da3009ab24465f6c1c011dfc7cd8463a08"
+    }
+  ],
+  "uncovered": []
+}

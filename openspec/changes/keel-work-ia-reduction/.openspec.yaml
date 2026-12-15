@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-15
+goal: "Design-first IA reduction for the Work surface (#371): all-employee roster, draft conversation, employee detail in the main pane, employee chapter retired."
+affected_areas:
+  - web/src/screens/work-navigation.tsx
+  - web/src/data/work-navigation.ts
+  - web/src/screens/books/bots.tsx
+  - web/src/screens/books/shell.tsx
+  - web/src/data/route.ts
+  - web/src/data/session-create.ts
+  - design/

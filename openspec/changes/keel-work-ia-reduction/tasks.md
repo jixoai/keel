@@ -1,0 +1,121 @@
+# Tasks: keel-work-ia-reduction
+
+> Design only. Issue #371. Nothing in this change edits product code; the slices
+> below are the **implementation backlog** this design hands over, each with its
+> own PR, gate and evidence. Order is the PR order. `[ ]` means "not in this
+> change"; `[x]` means "done inside this change" (design artifacts only).
+
+## 0. Freeze (this change)
+
+- [x] 0.1 Read #371, `keel-work-ia` (proposal/tasks/spec), #293, #366 and the
+      shipped code: Work's Bots tab (`work-navigation.tsx:1065-1105`), the
+      employee chapter (`books/bots.tsx:246-805`), the rail
+      (`books/shell.tsx:CHARPTERS`), the route family (`data/route.ts:103`),
+      eager create (`data/session-create.ts`).
+- [x] 0.2 Write the target IA: roster first level = every employee, second
+      level = that employee's Sessions, five top tabs for detail, panel modes,
+      deleted surfaces. `design/IA.md`.
+- [x] 0.3 Design board: desktop 1280 and mobile 390, dark and light, six scenes
+      (roster + sessions, draft, detail × 5 tabs, archived, five states, deleted
+      surfaces, before/after). `design/index.html`.
+- [x] 0.4 Screenshots bound to the design commit; machine-readable report.
+      `design/evidence/report.json` + `report.html`.
+- [ ] 0.5 Independent A/B/C design review (P0/P1 to zero) before slice 1 lands.
+      Not claimed here.
+
+## 1. Roster data and Work's Bots tab (slice 1a)
+
+- [ ] 1.1 `work-navigation.ts`: add `rosterGroups(bots, sessions)` returning
+      every visible employee with its session rows; drop `botActivityAt` from the
+      ordering path (keep the helper only if another surface reads it — it does
+      not today). Zero-session employees MUST be included.
+- [ ] 1.2 Ordering: selected employee first, then by `max(latest session
+      updated_at, bot.createdAt)` desc; archived employees excluded from the
+      active list and counted in 已归档 N.
+- [ ] 1.3 `work-navigation.tsx` Bots tab: render roster rows (BotMark, name,
+      title, `N 条会话` or 「还没有会话」), an expandable second level reading the
+      same filtered `SessionSummary[]`; delete `bots-kind-filter` and
+      `bots-status-filter`; keep one `在任 | 已归档` switch.
+- [ ] 1.4 Load `botAccess.ensureBots()` from the tab itself (not only from the
+      shell effect) so a deep link to `/` with a cold bot index does not render
+      an empty roster while the read is in flight.
+- [ ] 1.5 Five states + the permission face for `bot.read`; `session.read`
+      gates only the second level.
+
+## 2. Draft conversation (slice 1b)
+
+- [ ] 2.1 `work-navigation.ts` (or a new `work-draft.ts`): account-scoped draft
+      `{ botId, text, attachments }`, one per Bot, cleared by the registered
+      session clearers.
+- [ ] 2.2 Draft page in the main pane: Bot mark + name, 「会话会在你发出第一条
+      消息时创建；草稿不会入库」, `EmptyConversation` welcome + prefill-only
+      suggestions, real `ComposerDock`, 员工详情 link.
+- [ ] 2.3 First send: `POST /v1/sessions {botId}` → `POST /v1/sessions/{id}/events`
+      with the `user.message`; on create failure, keep the draft and show the
+      reason above the composer; on send failure, the created Session stays and
+      the retry reuses it. One in-flight guard.
+- [ ] 2.4 Delete `resolveWorkspaceBot` + `createSessionFromWorkspace`'s eager
+      path and their tests (`session-create.test.ts:38-43`), and delete the
+      header `新建` button (`work-navigation.tsx:1019`). Retarget the
+      "no/many bots" notice: zero employees → roster empty state; no "go to the
+      employee page" hop.
+- [ ] 2.5 Gates: `session.write` + `bot.invoke`; archived employee → no draft;
+      write-denied face names the key.
+
+## 3. Employee detail in the main pane (slice 1c)
+
+- [ ] 3.1 Panel mode: `conversation | employee`; `/bots/:id` → employee;
+      everything else → conversation. 收起 returns to the conversation the
+      reader came from.
+- [ ] 3.2 Top tabs `身份 | 行为 | 能力 | 密钥 | 会话`, default 身份; the five
+      existing section bodies re-hosted unchanged; `bot-segment` (390) keeps the
+      same five ids so existing TUI assertions survive.
+- [ ] 3.3 Facts strip (owner, persona, last activity, shared, status) + header
+      actions (试跑 / 共享 / ⋯) + bottom save band; delete `ObjectSpine` from
+      this page (`bots.tsx:612-676`).
+- [ ] 3.4 Sessions tab: real list (open / pin, `updated_at` desc, 新建会话
+      creating a draft for that Bot), replacing `BotSessionsSection`'s
+      placeholder (`bots.tsx:1682-1706`).
+- [ ] 3.5 Entries: roster row menu 查看员工详情, draft page 员工详情 link,
+      records `打开 Bot`, `/bots/:id`, chat surface `navigate({kind:"bot"})`
+      with a botId.
+- [ ] 3.6 Five states incl. not-found (deleted or foreign) and stale band.
+
+## 4. Rail and chapter deletion (slice 1d)
+
+- [ ] 4.1 `books/shell.tsx`: remove ` bots` from `CHAPTERS`; rail and bottom
+      bar read the same shortened table; 工作 / 任务 / 团队 (+ 设置).
+- [ ] 4.2 `route.ts`: `/bots` → `workspace` (roster), `/bots/:id` →
+      `workspace` + employee id; `routePath` for both; delete `bots` from
+      `Route` and `store.openChapter`'s union; `openBot`/`closeBot` retarget.
+- [ ] 4.3 Delete `BotsChapter`, `BotsIndex`, `BotsTable`, `BotsCards`,
+      `BotSummary`'s index path and the `bots` case in `chapters.tsx`.
+- [ ] 4.4 「新建精灵账号」 (`bots.tsx:299-311`, `bots-create-sprite`) deleted
+      (it duplicates 身份 · 账号 → 新建账号 → 类型 精灵); retire
+      `identity.account.create.fixedSprite`; keep 新建 Bot.
+- [ ] 4.5 Retarget every `store.openChapter("bots")`: `settings.tsx:994`
+      (`settings-open-bots`), `books/accounts.tsx:895,914,1178`,
+      `books/teams.tsx:280`, `data/session-create.ts:48`.
+- [ ] 4.6 Retagged tests + locale: `books.tui.test.tsx` (chapter assertions,
+      sprite cases), `bots-teams.tui.test.tsx` (sprite gating cases at 658-681),
+      `i18n-english.tui.test.tsx`, `share.tui.test.tsx`,
+      `table-geometry.tui.test.tsx`, `route.test.ts`, and the evidence scripts
+      that open `/bots` (`web/scripts/identity-evidence.mjs:431,576,1016`,
+      `web/scripts/table-column-geometry.mjs:127,267`).
+
+## 5. Evidence and cutover (slice 1e)
+
+- [ ] 5.1 E2E: every changed file before/after, each step screenshotted, HTML
+      report generated by a script; `UNCOVERED=0` per `fde2e-delivery-gates`.
+- [ ] 5.2 Retire the `/bots` chapter evidence shots and name the replacements
+      (see `migration.md` §3).
+- [ ] 5.3 Archive `keel-work-ia` first, then this change (`migration.md` §5).
+
+## 6. Out of scope (recorded so nobody re-adds it)
+
+- No `?bot=` / `?panel=` URL parameters (§5 of the proposal).
+- No second search box in the employee Sessions tab.
+- No model-kind / status filters on the roster.
+- No compat layer for `/bots`, no alias testIDs, no dual rendering.
+- No draft persistence (no localStorage draft, no server draft row).
+- No change to Projects, Pin, Project × Board, `SessionSummary`, `/v1/sessions`.
