@@ -615,15 +615,80 @@ test("TUI: 五态——loading/empty/error/disabled/404/迁移/只读权限", as
   const syncReader = await harness(1440, "sync-reader");
   await syncReader.waitFor("id:board-sync-permission", { timeout: 20_000 });
   expect(syncReader.texts().join("\n")).toContain("board.manage");
+  // The 403 is quiet: no queue header, live badge or view tabs above it.
+  expect(syncReader.shows("id:board-header")).toBe(false);
+  expect(syncReader.shows("id:board-live")).toBe(false);
+  expect(syncReader.shows("id:board-view-tabs")).toBe(false);
+
+  const automationReader = await harness(1440, "automation-reader");
+  await automationReader.waitFor("id:board-automation-permission", { timeout: 20_000 });
+  expect(automationReader.shows("id:board-header")).toBe(false);
+  expect(automationReader.shows("id:board-view-tabs")).toBe(false);
 
   const syncError = await harness(1440, "sync-error");
   await syncError.waitFor("id:board-sync-error", { timeout: 20_000 });
   expect(syncError.texts().join("\n")).toContain("req-sync-1");
+  // A read failure never says the write may have landed (issue #197 P1-6).
+  expect(syncError.texts().join("\n")).toContain("没能读到这一页");
+  expect(syncError.texts().join("\n")).not.toContain("可能已经写入");
 
   const autoError = await harness(1440, "automation-error");
   await autoError.waitFor("id:board-automation-error", { timeout: 20_000 });
   expect(autoError.texts().join("\n")).toContain("req-auto-1");
+  expect(autoError.texts().join("\n")).toContain("没能读到这一页");
+  expect(autoError.texts().join("\n")).not.toContain("可能已经写入");
 }, 180_000);
+
+test("TUI: 同步启停开关——确认后停用、失败回滚、停用态可重新启用 (issue #197 P1-5)", async () => {
+  const view = await harness(1440, "success");
+  await view.press("id:board-view-sync");
+  await view.waitFor("id:board-sync", { timeout: 20_000 });
+  expect(view.accessibility("id:board-sync-enabled-switch")?.checked).toBe("true");
+
+  // Disabling asks first; cancelling leaves the switch on.
+  await view.press("id:board-sync-enabled-switch");
+  await view.waitFor("text:/停用同步？/", { timeout: 20_000 });
+  await view.press("label:保持启用");
+  await view.waitUntil(() => !view.shows("id:board-sync-disable-dialog"), { timeout: 20_000 });
+  expect(view.accessibility("id:board-sync-enabled-switch")?.checked).toBe("true");
+
+  // Confirming calls the mutation and re-reads; the page shows the off state.
+  await view.press("id:board-sync-enabled-switch");
+  await view.waitFor("text:/停用同步？/", { timeout: 20_000 });
+  await view.press("label:停用同步");
+  await view.waitUntil(() => view.accessibility("id:board-sync-enabled-switch")?.checked === "false", { timeout: 20_000 });
+  await view.waitFor("text:/已停用同步/", { timeout: 20_000 });
+
+  // A refused write restores the previous checked state and says so.
+  const refused = await harness(1440, "sync-switch-error");
+  await refused.press("id:board-view-sync");
+  await refused.waitFor("id:board-sync", { timeout: 20_000 });
+  expect(refused.accessibility("id:board-sync-enabled-switch")?.checked).toBe("true");
+  await refused.press("id:board-sync-enabled-switch");
+  await refused.waitFor("text:/停用同步？/", { timeout: 20_000 });
+  await refused.press("label:停用同步");
+  await refused.waitFor("id:board-sync-switch-error", { timeout: 20_000 });
+  expect(refused.texts().join("\n")).toContain("已恢复原状态");
+  expect(refused.accessibility("id:board-sync-enabled-switch")?.checked).toBe("true");
+
+  // The sync_disabled face still carries the switch, so it can be turned on.
+  const off = await harness(1440, "sync-disabled");
+  await off.waitFor("id:board-sync-disabled", { timeout: 20_000 });
+  expect(off.accessibility("id:board-sync-enabled-switch")?.checked).toBe("false");
+  await off.press("id:board-sync-enabled-switch");
+  await off.waitFor("id:board-sync-entry-slack", { timeout: 20_000 });
+  expect(off.accessibility("id:board-sync-enabled-switch")?.checked).toBe("true");
+}, 180_000);
+
+test("TUI: 深链 state=claimed 仍选中「打开」主 tab + 已认领子 chip (issue #197 P1-1)", async () => {
+  const view = await harnessWith(1440, { scenario: "success", search: "state=claimed" });
+  await view.waitFor("id:board-row-812", { timeout: 20_000 });
+  // Only the claimed row remains; the URL keeps its concrete state.
+  expect(view.shows("id:board-row-798")).toBe(false);
+  expect(view.accessibility("id:board-state-tab-open")?.selected).toBe(true);
+  expect(view.accessibility("id:board-state-chip-claimed")?.selected).toBe(true);
+  expect(view.shows("id:board-state-chips")).toBe(true);
+}, 120_000);
 
 test("TUI: 旧 /superagent 下线页，不是重定向", async () => {
   const view = await harness(1440, "gone");
@@ -710,23 +775,37 @@ test("TUI: 390 手机——两行 wrap tabs（全部可见可点）、筛选收�
   // TUI smoke only: a terminal wraps/narrows instead of clipping, so this
   // passes with `wrap` removed. board.web.test.tsx under `--target web` is the
   // clipping/geometry gate (missing 全部 and right=400 before the fix).
-  // All nine states wrap inside the strip (more than one row); none is clipped
-  // sideways and "全部" (the way out of a single state) is on screen.
-  const states = ["open", "waiting", "ready", "claimed", "blocked", "completed", "failed", "canceled", "all"];
-  const rows = new Set<number>();
-  for (const state of states) {
+  // DESIGN §4.1.3: five primary tabs; the four working states are sub-chips
+  // under 打开, not peers. All of them are on screen and none is clipped.
+  const primary = ["open", "completed", "failed", "canceled", "all"];
+  const subs = ["open", "waiting", "ready", "claimed", "blocked"];
+  for (const state of primary) {
     const tab = view.layout(`id:board-state-tab-${state}`);
     expect(tab).toBeDefined();
     expect(tab?.clipped).toBe(false);
     expect(tab?.x ?? -1).toBeGreaterThanOrEqual(0);
     expect((tab?.x ?? 0) + (tab?.width ?? 0)).toBeLessThanOrEqual(390);
-    rows.add(tab!.y);
   }
-  expect(rows.size).toBeGreaterThanOrEqual(2);
+  expect(view.texts()).toContain("全部打开");
+  for (const state of subs) {
+    const chip = view.layout(`id:board-state-chip-${state}`);
+    expect(chip).toBeDefined();
+    expect(chip?.clipped).toBe(false);
+    expect(chip?.x ?? -1).toBeGreaterThanOrEqual(0);
+    expect((chip?.x ?? 0) + (chip?.width ?? 0)).toBeLessThanOrEqual(390);
+  }
+  // A deep link to a working state selects the open tab + its chip.
+  await view.press("id:board-state-chip-blocked");
+  await view.waitFor("id:board-row-814", { timeout: 20_000 });
+  expect(view.shows("id:board-row-812")).toBe(false);
+  expect(view.accessibility("id:board-state-tab-open")?.selected).toBe(true);
+  expect(view.accessibility("id:board-state-chip-blocked")?.selected).toBe(true);
   await view.press("id:board-state-tab-all");
   await view.waitFor("id:board-row-822", { timeout: 20_000 });
+  expect(view.shows("id:board-state-chips")).toBe(false);
   await view.press("id:board-state-tab-open");
   await view.waitFor("id:board-row-812", { timeout: 20_000 });
+  expect(view.shows("id:board-state-chips")).toBe(true);
   const row = view.layout("id:board-row-812");
   expect(row?.width ?? 0).toBeLessThanOrEqual(390);
   expect(row?.x ?? 0).toBeGreaterThanOrEqual(0);

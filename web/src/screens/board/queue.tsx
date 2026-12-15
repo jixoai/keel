@@ -32,7 +32,11 @@ import {
   column,
   touchTarget,} from "../../ui/kit";
 import {
-  BOARD_STATE_TABS,
+  BOARD_OPEN_SUB_TABS,
+  BOARD_PRIMARY_STATE_TABS,
+  boardOpenSubStateOf,
+  boardPrimaryStateOf,
+  boardStateSubLabel,
   boardStateTabLabel,
   activeFilterCount,
   boardActorName,
@@ -71,7 +75,9 @@ const toneVariant = (tone: BoardTone): BadgeVariant =>
           ? "info"
           : tone === "outline"
             ? "outline"
-            : "secondary";
+            : tone === "default"
+              ? "default"
+              : "secondary";
 
 /** Apply a query patch to both the data layer and the address bar. Opening the
  * archive switches the state tab to all: archived rows are terminal history,
@@ -99,11 +105,16 @@ function StateBadge(props: { state: string; testID?: string }) {
 }
 
 function StateTabs(props: { query: BoardQuery }) {
+  // A primary tab is selected when the state belongs to it: waiting / ready /
+  // claimed / blocked all sit under 打开. The URL keeps the concrete state, so
+  // an old deep link still lands on the same list and shows which chip is on.
+  const primary = () => boardPrimaryStateOf(props.query.state);
+  const sub = () => boardOpenSubStateOf(props.query.state);
   const tabList = () => (
-    <Each of={BOARD_STATE_TABS} key={(state) => state}>
+    <Each of={BOARD_PRIMARY_STATE_TABS} key={(state) => state}>
       {(state) => {
         let node: ViewRef | null = null;
-        const selected = () => props.query.state === state();
+        const selected = () => primary() === state();
         const reveal = () => {
           if (isMobile()) return;
           node?.reveal({ horizontal: "nearest", animated: false });
@@ -139,6 +150,32 @@ function StateTabs(props: { query: BoardQuery }) {
       }}
     </Each>
   );
+  const chips = () => (
+    <View
+      testID="board-state-chips"
+      role="group"
+      accessibilityLabel={t("board.queue.stateChipsA11y")}
+      style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.xs, paddingTop: space.xs }}
+    >
+      <Each of={BOARD_OPEN_SUB_TABS} key={(state) => state}>
+        {(state) => {
+          const selected = () => sub() === state();
+          return (
+            <Button
+              testID={`board-state-chip-${state()}`}
+              variant={selected() ? "secondary" : "ghost"}
+              size="sm"
+              label={boardStateSubLabel(state())}
+              selected={selected()}
+              accessibilityLabel={`${boardStateSubLabel(state())}${selected() ? t("board.view.currentSuffix") : ""}`}
+              onPress={() => applyBoardQuery({ state: state() })}
+              style={[{ height: isMobile() ? touchTarget : rowHeight.compact, paddingHorizontal: space.sm }, touchStyle()]}
+            />
+          );
+        }}
+      </Each>
+    </View>
+  );
   return (
     <View testID="board-state-tabs" style={{ width: "100%" }}>
       <If
@@ -153,12 +190,13 @@ function StateTabs(props: { query: BoardQuery }) {
           </ScrollArea>
         }
       >
-        {/* ≤767: wrap every state onto a second row; "全部" is the escape hatch
-            and must not sit off the right edge with no scroll affordance. */}
+        {/* ≤767: wrap the five primary tabs; 打开 stays reachable without a
+            sideways drag. */}
         <Tabs wrap variant="line" accessibilityLabel={t("board.queue.stateTabsA11y")} testID="board-state-tablist">
           {tabList()}
         </Tabs>
       </If>
+      <If when={primary() === "open"}>{chips()}</If>
     </View>
   );
 }
@@ -631,8 +669,8 @@ export function BoardQueue(props: {
     "[",
     () => {
       if (!guard()) return;
-      const index = BOARD_STATE_TABS.indexOf(query().state);
-      applyBoardQuery({ state: BOARD_STATE_TABS[(index - 1 + BOARD_STATE_TABS.length) % BOARD_STATE_TABS.length] });
+      const index = BOARD_PRIMARY_STATE_TABS.indexOf(boardPrimaryStateOf(query().state));
+      applyBoardQuery({ state: BOARD_PRIMARY_STATE_TABS[(index - 1 + BOARD_PRIMARY_STATE_TABS.length) % BOARD_PRIMARY_STATE_TABS.length] });
     },
     { when: "notEditing" },
   );
@@ -640,11 +678,22 @@ export function BoardQueue(props: {
     "]",
     () => {
       if (!guard()) return;
-      const index = BOARD_STATE_TABS.indexOf(query().state);
-      applyBoardQuery({ state: BOARD_STATE_TABS[(index + 1) % BOARD_STATE_TABS.length] });
+      const index = BOARD_PRIMARY_STATE_TABS.indexOf(boardPrimaryStateOf(query().state));
+      applyBoardQuery({ state: BOARD_PRIMARY_STATE_TABS[(index + 1) % BOARD_PRIMARY_STATE_TABS.length] });
     },
     { when: "notEditing" },
   );
+  // DESIGN §10.1: 1–5 pick a sub-chip while 打开 is selected.
+  BOARD_OPEN_SUB_TABS.forEach((state, index) => {
+    keymap.bind(
+      String(index + 1),
+      () => {
+        if (!guard() || boardPrimaryStateOf(query().state) !== "open") return;
+        applyBoardQuery({ state });
+      },
+      { when: "notEditing" },
+    );
+  });
   keymap.bind("/", () => guard() && filterSheetOpen.set(true), { when: "notEditing" });
   return (
     <View testID="board-queue" style={{ flexDirection: "column", flex: 1, minHeight: 0 }}>

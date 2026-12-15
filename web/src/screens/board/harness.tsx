@@ -334,14 +334,35 @@ function transport(): BoardApi {
     return base;
   }
   if (name === "sync-disabled") {
+    // The switch route exists while sync is off (issue #197); the reads answer
+    // sync_disabled until the switch is turned back on, so the enable path is
+    // exercised against the same face a real disabled tenant sees.
+    let enabled = false;
     const off = async (): Promise<never> => {
       throw failure(404, "the board sync is disabled for this tenant", "sync_disabled");
     };
-    base.boardSyncEntries = off;
-    base.boardSyncStatus = off;
-    base.boardSyncInbox = off;
-    base.boardSyncFailures = off;
-    base.boardSyncCredentials = off;
+    const entries = base.boardSyncEntries.bind(base);
+    const status = base.boardSyncStatus.bind(base);
+    const inbox = base.boardSyncInbox.bind(base);
+    const failures = base.boardSyncFailures.bind(base);
+    const credentials = base.boardSyncCredentials!.bind(base);
+    base.boardSyncEntries = async () => (enabled ? entries() : off());
+    base.boardSyncStatus = async () => (enabled ? status() : off());
+    base.boardSyncInbox = async (key?: string) => (enabled ? inbox(key) : off());
+    base.boardSyncFailures = async (key?: string) => (enabled ? failures(key) : off());
+    base.boardSyncCredentials = async () => (enabled ? credentials() : off());
+    base.boardSyncSetEnabled = async (next) => {
+      enabled = next;
+      return { syncEnabled: enabled };
+    };
+    return base;
+  }
+  if (name === "sync-switch-error") {
+    // The read face is healthy; only the mutation is refused. The switch must
+    // roll back to its previous checked state.
+    base.boardSyncSetEnabled = async () => {
+      throw failure(500, "同步开关保存失败", "internal", "req-sync-switch-1");
+    };
     return base;
   }
   if (name === "automation-error") {

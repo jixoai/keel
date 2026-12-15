@@ -180,6 +180,12 @@ func requestTenant(r *http.Request) (uuid.UUID, bool) {
 // boardSyncPath reports whether path belongs to the sync/source half of the
 // board surface, which board.sync.enabled gates.
 func boardSyncPath(path string) bool {
+	// The switch itself must answer while sync is off, or a tenant could never
+	// turn it back on through the UI. It is still behind board.enabled and the
+	// board.manage authorizer in its handler.
+	if strings.TrimSuffix(path, "/") == "/v1/board/sync/enabled" {
+		return false
+	}
 	for _, prefix := range []string{"/v1/board/sync", "/v1/board/sources"} {
 		if path == prefix || strings.HasPrefix(path, prefix+"/") {
 			return true

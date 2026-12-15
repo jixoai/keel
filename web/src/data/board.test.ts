@@ -19,7 +19,9 @@ import {
   boardQueryFromSearch,
   boardRenderableMoves,
   boardSearchOf,
+  boardStateIcon,
   boardStateLabel,
+  boardStateTone,
   boardStore,
   boardThreadRefLabel,
   boardWatcherActionLabel,
@@ -322,6 +324,39 @@ test("board：错误分类与文案区分 404/403/board_disabled", () => {
   expect(boardFailureOf(new KeelApiError(404, "off", [], undefined, "board_disabled")).kind).toBe("disabled");
   expect(boardFailureCopy({ kind: "disabled", message: "" }).title).toBe("任务看板未启用");
   expect(boardFailureCopy({ kind: "not_found", message: "" }).description).toContain("地址没有对应到");
+});
+
+test("board：读失败与写不确定是两档文案（issue #197 P1-6）", () => {
+  const failure = { kind: "network" as const, message: "fetch failed" };
+  const write = boardFailureCopy(failure);
+  const read = boardFailureCopy(failure, "read");
+  // A write may have landed; a read never did.
+  expect(write.title).toBe("连接中断，结果未确认");
+  expect(write.description).toContain("可能已经写入");
+  expect(write.action).toBe("refresh");
+  expect(read.title).toBe("没能读到这一页");
+  expect(read.description).toContain("没有写入任何内容");
+  expect(read.description).not.toContain("可能已经写入");
+  expect(read.action).toBe("retry");
+});
+
+test("board：状态 tone/icon 对齐 DESIGN §3.3（claimed=info+play，blocked=warning+message）", () => {
+  const expected = {
+    waiting: ["outline", "clock"],
+    ready: ["default", "inbox"],
+    claimed: ["info", "play"],
+    blocked: ["warning", "message"],
+    completed: ["success", "check"],
+    failed: ["destructive", "alert"],
+    canceled: ["secondary", "x"],
+  } as const;
+  for (const [state, [tone, icon]] of Object.entries(expected)) {
+    expect(boardStateTone(state)).toBe(tone);
+    expect(boardStateIcon(state)).toBe(icon);
+  }
+  // Unknown tokens never borrow a confident state's colour or glyph.
+  expect(boardStateTone("new-state")).toBe("secondary");
+  expect(boardStateIcon("new-state")).toBe("clock");
 });
 
 test("board：fixture 的读、写、claim token 与同步重试走同一套契约", async () => {

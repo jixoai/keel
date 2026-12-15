@@ -15,6 +15,8 @@
 // | closeOnEscape / closeOnBackdropPress / closeOnSwipe | boolean? | true | native policy |
 // | accessibilityLabel | string? | title | what screen readers call the panel |
 // | testID | string? | – | `id:` selector for tests |
+// | width | number? | – | a vertical panel's width in points (default 380 max / 92%) |
+// | fullscreen | boolean? | false | fill the window: 100% width/height, radius 0 |
 //
 // States: open · closing (native exit) · closed (`open={false}` renders
 // nothing) · each of the four sides. TUI: the panel renders as a block with the
@@ -53,15 +55,25 @@ export function Sheet(props: {
   accessibilityLabel?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
+  /** A side sheet's panel width in points. Omitted keeps the kit's 92% / 380px
+   * default, so existing callers are unchanged. */
+  width?: number;
+  /** A phone's full-screen panel (DESIGN §4.1.8): window-sized, radius 0. */
+  fullscreen?: boolean;
 }) {
   const side = () => props.side ?? "bottom";
   const vertical = () => side() === "left" || side() === "right";
+  const fullscreen = () => props.fullscreen === true;
   const insets = safeAreaInsets();
   const part = (name: string) => (props.testID !== undefined ? `${props.testID}-${name}` : undefined);
   // Percentage caps do not survive the style pipeline; points from the window
   // keep a bottom sheet inside a short viewport (and a side sheet full-height).
   const panelMaxHeight = () =>
-    vertical() ? windowSize().height : Math.max(240, Math.round(windowSize().height * 0.92) - space.lg);
+    fullscreen()
+      ? windowSize().height
+      : vertical()
+        ? windowSize().height
+        : Math.max(240, Math.round(windowSize().height * 0.92) - space.lg);
   return (
     <NativeSheet
       open={props.open ?? true}
@@ -81,13 +93,13 @@ export function Sheet(props: {
           // A phone's bottom sheet keeps its last action above the home
           // indicator; the runtime gives the panel the window's safe area.
           paddingBottom: space.xl + insets().bottom,
-          width: vertical() ? "92%" : "100%",
-          maxWidth: vertical() ? 380 : undefined,
+          width: fullscreen() ? "100%" : vertical() ? (props.width ?? "92%") : "100%",
+          maxWidth: fullscreen() ? windowSize().width : vertical() ? (props.width ?? 380) : undefined,
           maxHeight: panelMaxHeight(),
-          height: vertical() ? "100%" : undefined,
-          minHeight: vertical() ? undefined : 200,
-          borderRadius: radius.xl,
-          borderCurve: "continuous",
+          height: fullscreen() ? windowSize().height : vertical() ? "100%" : undefined,
+          minHeight: fullscreen() || vertical() ? undefined : 200,
+          borderRadius: fullscreen() ? 0 : radius.xl,
+          borderCurve: fullscreen() ? undefined : "continuous",
           ...glassPopover(),
           overflow: "hidden",
           alignSelf: vertical() ? (side() === "left" ? "flex-start" : "flex-end") : "center",
@@ -95,7 +107,7 @@ export function Sheet(props: {
         props.style ?? null,
         // The window's own cap wins over a caller's percentage string (which
         // NSH drops), so a sheet can never grow past the screen.
-        { maxHeight: panelMaxHeight() },
+        { maxHeight: fullscreen() ? windowSize().height : panelMaxHeight() },
       ]}
     >
       <View

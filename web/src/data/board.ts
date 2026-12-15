@@ -71,7 +71,10 @@ export type BoardStateTab =
   | "canceled"
   | "all";
 
-/** The state tabs, in the order the queue shows them. */
+/** Every state token the queue accepts (DESIGN §4.1.3). The five primary tabs
+ * are below; the four working states are the sub-chips that only appear while
+ * `open` is selected. Kept as the complete list because the URL, the keyboard
+ * bindings and `matchesBoardQuery` all speak this vocabulary. */
 export const BOARD_STATE_TABS: BoardStateTab[] = [
   "open",
   "waiting",
@@ -84,9 +87,33 @@ export const BOARD_STATE_TABS: BoardStateTab[] = [
   "all",
 ];
 
-/** The state tabs' labels are locale keys: the queue reads them through `t`
+/** The five primary state tabs (DESIGN §4.1.3): 打开 / 完成 / 失败 / 已取消 / 全部.
+ * The open states share the `open` tab and are narrowed by a sub-chip. */
+export const BOARD_PRIMARY_STATE_TABS: BoardStateTab[] = ["open", "completed", "failed", "canceled", "all"];
+
+/** The sub-chips shown while the `open` tab is selected: 全部打开 / 等待依赖 /
+ * 可认领 / 已认领 / 待回复. `open` means "all open states"; the other four are
+ * the concrete working states. The URL stays the single `state` value, so old
+ * deep links (`?state=claimed`) keep selecting the open tab + claimed chip. */
+export const BOARD_OPEN_SUB_TABS: BoardStateTab[] = ["open", "waiting", "ready", "claimed", "blocked"];
+
+/** The primary tab a state belongs to: any working state sits under `open`. */
+export const boardPrimaryStateOf = (state: BoardStateTab): BoardStateTab =>
+  state === "waiting" || state === "ready" || state === "claimed" || state === "blocked" ? "open" : state;
+
+/** The selected sub-chip while the open tab is shown. `open` maps to the
+ * "all open" chip, a concrete state maps to itself. */
+export const boardOpenSubStateOf = (state: BoardStateTab): BoardStateTab =>
+  boardPrimaryStateOf(state) === "open" ? state : "open";
+
+/** The primary tabs' labels are locale keys: the queue reads them through `t`
  * so a locale switch re-renders every tab. */
 export const boardStateTabLabel = (state: BoardStateTab): string => t(`board.state.${state}`);
+
+/** Sub-chip labels differ only for the "all open" chip (`open`); the other
+ * four reuse the state words. */
+export const boardStateSubLabel = (state: BoardStateTab): string =>
+  state === "open" ? t("board.state.openAll") : boardStateTabLabel(state);
 
 /** The seven states plus the queue's two synthetic tabs. An unknown token is
  * printed verbatim instead of being folded into a safe-sounding label. */
@@ -106,14 +133,16 @@ export const boardStateLabel = (state: string | undefined): string => {
   return key ? t(key as Parameters<typeof t>[0]) : state;
 };
 
-export type BoardTone = "secondary" | "warning" | "info" | "success" | "destructive" | "outline";
+export type BoardTone = "default" | "secondary" | "warning" | "info" | "success" | "destructive" | "outline";
 
+/** DESIGN §3.3's state table: ready is the solid primary badge, claimed is
+ * info (never success — green belongs to completed), blocked is warning. */
 export const boardStateTone = (state: string | undefined): BoardTone => {
   switch (state) {
     case "ready":
-      return "info";
+      return "default";
     case "claimed":
-      return "success";
+      return "info";
     case "blocked":
       return "warning";
     case "waiting":
@@ -129,15 +158,18 @@ export const boardStateTone = (state: string | undefined): BoardTone => {
   }
 };
 
-/** Every state also has a glyph: colour is never the only channel. */
-export const boardStateIcon = (state: string | undefined): "clock" | "check" | "alert" | "inbox" | "lock" | "x" => {
+/** Every state also has a glyph: colour is never the only channel. The pair
+ * is part of the design contract (DESIGN §3.3), so `board.test.ts` pins it. */
+export const boardStateIcon = (
+  state: string | undefined,
+): "clock" | "check" | "alert" | "inbox" | "play" | "message" | "x" => {
   switch (state) {
     case "ready":
       return "inbox";
     case "claimed":
-      return "lock";
+      return "play";
     case "blocked":
-      return "alert";
+      return "message";
     case "waiting":
       return "clock";
     case "completed":
@@ -1086,8 +1118,12 @@ export function boardFailureOf(error: unknown): BoardFailure {
 }
 
 /** The error page's copy: a human sentence, then the one next step (design
- * §8.4). The action is returned as a key the screen maps to a button. */
-export function boardFailureCopy(failure: BoardFailure): {
+ * §8.4). `mode` separates a read (sync/automation health) from a write: a read
+ * that never arrived must not claim "the write may have landed". */
+export function boardFailureCopy(
+  failure: BoardFailure,
+  mode: "read" | "write" = "write",
+): {
   title: string;
   description: string;
   action: "retry" | "login" | "back" | "refresh" | null;
@@ -1125,6 +1161,13 @@ export function boardFailureCopy(failure: BoardFailure): {
       return { title: t("board.failure.title.invalid"), description: failure.message, action: null };
     case "network":
     default:
+      if (mode === "read") {
+        return {
+          title: t("board.failure.title.readFailed"),
+          description: t("board.failure.description.readFailed"),
+          action: "retry",
+        };
+      }
       return { title: t("board.failure.title.network"), description: t("board.failure.description.network"), action: "refresh" };
   }
 }
@@ -1282,6 +1325,10 @@ class BoardStoreImpl {
   readonly syncStale = signal(false);
   readonly syncInboxKey = signal("");
   readonly syncRetrying = signal<Record<string, boolean>>({});
+  /** The tenant-wide board.sync.enabled switch's own request state (issue
+   * #197): busy while the write runs, error after a rollback. */
+  readonly syncSwitchBusy = signal(false);
+  readonly syncSwitchError = signal<BoardFailure | null>(null);
   readonly automation = signal<BoardAutomationData | null>(null);
   readonly automationPhase = signal<BoardSectionPhase>("idle");
   readonly automationError = signal<BoardFailure | null>(null);
@@ -1379,6 +1426,8 @@ class BoardStoreImpl {
     this.syncStale.set(false);
     this.syncInboxKey.set("");
     this.syncRetrying.set({});
+    this.syncSwitchBusy.set(false);
+    this.syncSwitchError.set(null);
     this.automation.set(null);
     this.automationPhase.set("idle");
     this.automationError.set(null);
@@ -2511,6 +2560,13 @@ class BoardStoreImpl {
     return can("board.manage");
   }
 
+  /** Whether this transport can write the tenant sync switch. An older board
+   * transport keeps the read-only badge; no dead switch is offered. */
+  canSwitchSync(): boolean {
+    const api = this.api();
+    return this.canManage() && typeof api?.boardSyncSetEnabled === "function";
+  }
+
   async loadSync(): Promise<void> {
     if (!this.canManage()) {
       this.syncPhase.set("permission");
@@ -2562,6 +2618,44 @@ class BoardStoreImpl {
       } else {
         this.syncPhase.set(failure.kind === "permission" ? "permission" : "error");
       }
+    }
+  }
+
+  /** Flip the tenant's board.sync.enabled switch (issue #197). The UI face is
+   * optimistic; a failed write restores the previous data/phase and surfaces
+   * the failure, so the switch never claims a state the server refused. */
+  async setSyncEnabled(enabled: boolean): Promise<boolean> {
+    const api = this.api();
+    if (!api?.boardSyncSetEnabled || !this.canManage()) return false;
+    const previous = this.sync();
+    const previousPhase = this.syncPhase();
+    const previousError = this.syncError();
+    this.syncSwitchBusy.set(true);
+    this.syncSwitchError.set(null);
+    if (previous) {
+      this.sync.set({ ...previous, status: { ...previous.status, syncEnabled: enabled } });
+    }
+    try {
+      const result = await api.boardSyncSetEnabled(enabled);
+      const effective = result.syncEnabled;
+      if (previous) {
+        this.sync.set({ ...previous, status: { ...previous.status, syncEnabled: effective } });
+      }
+      this.flash(effective ? t("board.notice.syncEnabled") : t("board.notice.syncDisabled"));
+      // Re-read so the page reflects the real routes (entries vanish when the
+      // switch is off; the disabled face appears instead of an empty success).
+      await this.loadSync();
+      return true;
+    } catch (error) {
+      // Roll back to the exact face the reader saw before the attempt.
+      this.sync.set(previous);
+      this.syncPhase.set(previousPhase);
+      this.syncError.set(previousError);
+      this.syncSwitchError.set(boardFailureOf(error));
+      this.flash(t("board.notice.syncToggleFailed"), "warning");
+      return false;
+    } finally {
+      this.syncSwitchBusy.set(false);
     }
   }
 

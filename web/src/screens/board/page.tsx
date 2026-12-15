@@ -88,6 +88,11 @@ import {
   openDialog,
 } from "./state";
 
+// DESIGN §4.1.8: the new-task sheet is a 480px right panel on a pointer
+// layout; a phone renders it full-screen. The number is a named shell
+// constant, not a value chosen at the call site (kit-size-lint rule).
+const NEW_TASK_SHEET_WIDTH = 480;
+
 // ---- route helpers --------------------------------------------------------
 
 /** Normalize the new-task sheet's channel on every opening. The active
@@ -530,6 +535,8 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
       testID="board-new-task-sheet"
       open={newTaskOpen()}
       side={isMobile() ? "bottom" : "right"}
+      width={NEW_TASK_SHEET_WIDTH}
+      fullscreen={isMobile()}
       title={t("board.newTask.title")}
       description={t("board.newTask.description")}
       onOpenChange={(event) => !event.open && newTaskOpen.set(false)}
@@ -945,8 +952,8 @@ function ChannelManageSheet() {
         <If when={phase() === "error" && rows().length === 0}>
           <PageError
             testID="board-channel-manage-error"
-            title={boardFailureCopy(error() ?? { kind: "network", message: t("board.failure.message.readFailed") }).title}
-            message={boardFailureCopy(error() ?? { kind: "network", message: t("board.failure.message.readFailed") }).description}
+            title={boardFailureCopy(error() ?? { kind: "network", message: t("board.failure.message.readFailed") }, "read").title}
+            message={boardFailureCopy(error() ?? { kind: "network", message: t("board.failure.message.readFailed") }, "read").description}
             requestId={error()?.requestId}
             requestLabel={t("board.common.requestIdLabel")}
             retryLabel={t("board.common.retry")}
@@ -1310,9 +1317,29 @@ function BoardPhaseGate() {
   );
 }
 
+/** The quiet 403 face (DESIGN §8.1): a permission page is not a page with a
+ * disabled control. It renders only the card — no live badge, no refresh, no
+ * view tabs — exactly like the top-level board.read face. */
+function QuietBoardPermission(props: { testID: string }) {
+  return (
+    <View testID={props.testID} style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingTop: space["2xl"] }}>
+      <BoardPermission capability={t("board.permission.manageBoard")} capabilityKey="board.manage" />
+    </View>
+  );
+}
+
 function BoardContent() {
   const view = () => store.routeBoardView();
   const taskId = () => store.routeObjectId();
+  // Sync/automation deep links answer 403 when board.manage is missing (the
+  // key map or the server read). That 403 owns the whole frame: the queue's
+  // header/tabs/filters are not rendered above it.
+  const denied = () =>
+    view() === "sync"
+      ? !can("board.manage") || boardStore.syncPhase() === "permission"
+      : view() === "automation"
+        ? !can("board.manage") || boardStore.automationPhase() === "permission"
+        : false;
   const refresh = () => {
     if (view() === "sync") void boardStore.loadSync();
     else if (view() === "automation") void boardStore.loadAutomation();
@@ -1353,17 +1380,19 @@ function BoardContent() {
           gap: space.md,
         }}
       >
-        <BoardHeader
-          view={view()}
-          taskId={taskId()}
-          title={title()}
-          purpose={isMobile() && taskId() ? "" : purpose()}
-          kicker={kicker()}
-          onRefresh={refresh}
-          refreshing={refreshing()}
-        />
-        <BoardNotice />
-        <BoardConnectionNotice />
+        <If when={!denied()}>
+          <BoardHeader
+            view={view()}
+            taskId={taskId()}
+            title={title()}
+            purpose={isMobile() && taskId() ? "" : purpose()}
+            kicker={kicker()}
+            onRefresh={refresh}
+            refreshing={refreshing()}
+          />
+          <BoardNotice />
+          <BoardConnectionNotice />
+        </If>
         <If when={view() === "queue" && taskId() !== null}>
           <BoardTaskPage
             taskId={taskId()!}
@@ -1382,10 +1411,14 @@ function BoardContent() {
           />
         </If>
         <If when={view() === "sync"}>
-          <BoardSyncStatus />
+          <If when={denied()} else={<BoardSyncStatus />}>
+            <QuietBoardPermission testID="board-sync-permission" />
+          </If>
         </If>
         <If when={view() === "automation"}>
-          <BoardAutomation />
+          <If when={denied()} else={<BoardAutomation />}>
+            <QuietBoardPermission testID="board-automation-permission" />
+          </If>
         </If>
         <NewTaskSheet onCreated={(id) => store.openBoardTask(id)} />
         <ChannelSheet />
