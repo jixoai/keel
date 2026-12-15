@@ -26,6 +26,10 @@
       never rendered inline on a top-level navigation. Evidence: HTTP tests.
 - [x] 2.5 Add `web/src/ui/icon-preview.tsx`: the project/Bot editor previews run
       the same renderer as the save and keep the last image while re-rendering.
+- [x] 2.6 Make the identity palette theme-neutral and contrast-aware (#327):
+      preview and save share one recipe-derived palette (no appearance tokens);
+      the light/dark glyph is chosen by midpoint WCAG contrast. Evidence:
+      `web/src/data/icon-image.ts`, `evidence/theme-neutral/`.
 
 ## 3. Project logo: image reference end-to-end
 
@@ -74,6 +78,9 @@
       URL resolution.
 - [x] 6.3 Add new test files to `scripts/web-tests-shards.json` and run
       `node scripts/web-tests-shards.mjs --check`.
+- [x] 6.4 Client: light/dark render bytes are identical, preview and save bytes
+      match, and contrast checks cover adversarial gradients (#327). Evidence:
+      `web/src/data/icon-image.test.ts`, `web/src/data/icon-save.test.ts`.
 
 ## 7. Evidence and delivery
 

@@ -74,18 +74,23 @@ test("identity palette: switching light/dark produces byte-identical image bytes
   expect(darkBytes).toBe(lightBytes);
 });
 
-test("identity palette: the glyph keeps contrast on solid and gradient backgrounds", () => {
+test("identity palette: midpoint contrast meets 3:1 with the better glyph", () => {
   const solid = identityIconPalette({ text: "售" });
   expect(contrastRatio(solid.foreground, solid.background)).toBeGreaterThanOrEqual(7);
   expect(solid.pattern).toBe(solid.foreground);
 
   const lightGlyph = "#f8fafc";
   const darkGlyph = "#111827";
+  // The glyph is centered, so its background is the gradient midpoint, not
+  // either stop. The extremes below keep the assertion honest for pairs that
+  // cannot be readable at every point (e.g. black→white is ~1.18:1 at a stop).
   const gradients: Array<[string, string]> = [
     ["#2563eb", "#14b8a6"],
     ["#f59e0b", "#ef4444"],
     ["#0ea5e9", "#6366f1"],
     ["#ffffff", "#f8fafc"],
+    ["#000000", "#ffffff"],
+    ["#ff0000", "#00ff00"],
   ];
   for (const [start, end] of gradients) {
     const gradient = identityIconPalette({ text: "售", gradientStart: start, gradientEnd: end });
@@ -99,10 +104,22 @@ test("identity palette: the glyph keeps contrast on solid and gradient backgroun
     expect(chosen).toBeGreaterThanOrEqual(3);
     expect(gradient.background).toBe(midpoint);
     expect(gradient.pattern).toBe(gradient.foreground);
+  }
+});
 
-    // "Not lower than the pre-#327 rendering": the old light/dark foregrounds
-    // are compared at both gradient ends, so a light stop cannot hide a
-    // regression at the other end.
+test("identity palette: shipped recipes do not regress below the pre-#327 palettes", () => {
+  // Scoped to the representative recipes the editors ship. This is not a
+  // universal end-stop invariant: the glyph sits at the midpoint, so an
+  // extreme pair like #000000→#ffffff is ~1.18:1 at the black stop while its
+  // midpoint glyph is ~4.4:1. The regression check below is for these recipes.
+  const shipped: Array<[string, string]> = [
+    ["#2563eb", "#14b8a6"],
+    ["#f59e0b", "#ef4444"],
+    ["#0ea5e9", "#6366f1"],
+    ["#ffffff", "#f8fafc"],
+  ];
+  for (const [start, end] of shipped) {
+    const gradient = identityIconPalette({ text: "售", gradientStart: start, gradientEnd: end });
     const worst = (foreground: string) => Math.min(
       contrastRatio(foreground, start),
       contrastRatio(foreground, end),

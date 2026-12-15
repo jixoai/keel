@@ -41,6 +41,37 @@ Only raster MIME types MUST be accepted as identity images: `image/png`,
 - **WHEN** a project logo or Bot avatar names a complete `image/svg+xml` upload
 - **THEN** the API answers 400 and does not write the mark
 
+### Requirement: Identity images use a theme-neutral palette
+
+A saved identity image (project logo or Bot text avatar) MUST be rendered with a
+theme-neutral palette shared by the editor preview and the save path. The
+palette MUST NOT read the current appearance tokens (`brandMuted`,
+`foreground`, `mutedForeground` or equivalent), so the same recipe produces the
+same stored pixels in light and dark. Preview and save MUST call the same
+palette/renderer; there MUST NOT be a second colour constant set.
+
+The palette MUST be contrast-aware: the glyph MUST use the light or dark ink
+with the higher WCAG contrast against the background it sits on (the gradient
+midpoint for a gradient; the fixed solid palette otherwise). Shapes, gradients
+and patterns are unchanged.
+
+Alpha zero compatibility: already saved images MUST NOT be migrated; they keep
+their existing pixels until the owner re-saves, which creates the new artifact.
+
+#### Scenario: same bytes under both appearances
+- **WHEN** the editor renders the same recipe in light and in dark appearance
+- **THEN** the preview bytes are identical
+- **AND** saving it produces the same bytes in both appearances
+
+#### Scenario: preview equals save
+- **WHEN** the editor previews a recipe and then saves it
+- **THEN** the preview image bytes and the stored blob bytes are identical
+
+#### Scenario: old image is not migrated
+- **WHEN** an icon was saved before this requirement
+- **THEN** readers keep displaying its existing bytes
+- **AND** only a re-save writes the theme-neutral artifact
+
 ### Requirement: Project logo references a complete image upload
 
 `projects.logo` MUST be `{}` or `{"fileId":"<uuid>"}`. Create and update MUST
