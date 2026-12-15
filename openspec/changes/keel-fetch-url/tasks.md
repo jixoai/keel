@@ -72,3 +72,18 @@
       `--update` 重锚并人工核对）。
 - [x] 5.6 提交、push、开 PR base main，标题含 #391；PR 正文写调查结论、安全
       设计、file:line、测试输出、citations 输出。
+
+## 6. 复核修正（PR #393 REJECT → fix）
+
+- [x] 6.1 `internal/blob/upload.go`：`CreateBlob` 之后任一步失败（AppendChunk /
+      CompleteBlob / CAS move / 上下文取消）经 `Store.AbortIncompleteBlob`
+      （PG + SQLite）在单租户事务删除同 `(tenant_id, blob_id)` 的 metadata+chunks；
+      CAS 文件仅在 `CASBlobExists` 无任何租户引用时 unlink；保留已完整对象与
+      并发成功者的 blob。
+- [x] 6.2 去重遇到 incomplete 行不再返回半成品句柄：等待/重试直至完成或该行
+      被 abort 后由本次上传重建，避免误删其他上传者的行。
+- [x] 6.3 `internal/fetchurl`：`rateWindow` 按阈值/每分钟清理过期租户键，避免
+      无界增长。
+- [x] 6.4 回归测试：注入 AppendChunk / CompleteBlob / CAS move / cancel 失败
+      后 `BlobMetaOf` 返回 `ErrNoBlob` 且无 chunks、无 CAS 孤儿；并发同 sha
+      一成一败成功者保留；跨租户共享 CAS 文件保留；rateWindow 清理。

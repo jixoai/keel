@@ -578,3 +578,41 @@ func TestFetchConcurrencyLimitPerTenant(t *testing.T) {
 		t.Fatalf("dial count = %d, want 1", got)
 	}
 }
+
+func TestRateWindowPrunesExpiredTenants(t *testing.T) {
+	now := time.Unix(1000, 0)
+	svc, err := New(Options{
+		Uploader:               &blob.Uploader{},
+		Now:                    func() time.Time { return now },
+		RatePerMinute:          100,
+		MaxConcurrentPerTenant: -1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < rateWindowSweepThreshold+10; i++ {
+		release, err := svc.acquire(uuid.New())
+		if err != nil {
+			t.Fatalf("acquire %d: %v", i, err)
+		}
+		release()
+	}
+	svc.mu.Lock()
+	before := len(svc.rateWindow)
+	svc.mu.Unlock()
+	if before <= rateWindowSweepThreshold {
+		t.Fatalf("rateWindow entries = %d, want > %d", before, rateWindowSweepThreshold)
+	}
+	now = now.Add(2 * time.Minute)
+	release, err := svc.acquire(uuid.New())
+	if err != nil {
+		t.Fatalf("post-sweep acquire: %v", err)
+	}
+	release()
+	svc.mu.Lock()
+	after := len(svc.rateWindow)
+	svc.mu.Unlock()
+	if after > 1 {
+		t.Fatalf("rateWindow entries after sweep = %d, want 1", after)
+	}
+}

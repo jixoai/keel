@@ -118,3 +118,20 @@ tenant schema 版本、PG migration 或 `blob_refs` 新列。附件面调查结�
   记录，dial 指向本地 TLS httptest；响应 PNG 字节 → 落 SQLite store 的 blob →
   `BlobMetaOf` 可读、`AddRef` 写 `blob_refs` 后 `ref_count=1` 且再 sweep 不回收，
   证明「抓到→落 blob→引用可用」。
+
+## 6. 失败路径清理（PR #393 复核修正）
+
+- `Uploader.PutDetailed` 在 `CreateBlob` 拿到新行后任一步失败（写入 chunks、
+  CAS move、`CompleteBlob`、请求上下文取消）都调用 `Store.AbortIncompleteBlob`
+  （PG 与 SQLite 同语义、同租户单事务）：仅当该 `(tenant_id, blob_id)` 仍
+  `complete=false AND ref_count=0` 时删除 `blob_refs`/`blob_chunks`/`blobs`
+  并返回其 sha256/storage；清理使用 `context.WithoutCancel` + 5s 超时，取消的
+  请求不会留下不完整行。删除 metadata 后，仅当 `CASBlobExists` 对所有租户都为
+  false 才 unlink 本地 CAS 文件（共享 CAS 摘要由其他租户/上传者持有时保留）。
+- 去重边界：`CreateBlob` 返回 existing 时只信任 `complete=true` 的行；若已存在
+  行仍 incomplete（并发上传中），本次上传短暂等待后重试，待其完成后复用，或在
+  对方 abort 删行后重新 `CreateBlob` 成为新行创建者。abort 只针对本次创建的
+  `(tenant_id, blob_id)`，删除条件 `complete=false AND ref_count=0` 保证永不
+  删除已完整/被引用的对象；CAS 删除前再次检查跨租户引用。
+- `fetchurl.Service` 的每租户速率窗在 `len(rateWindow) > 1024` 或距上次清理
+  ≥1 分钟时清理超过 1 分钟的旧窗口，避免租户键无限增长。

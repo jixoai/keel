@@ -27,6 +27,10 @@ const (
 	MaxURLLength                  = 2048
 	dialLookupTimeout             = 5 * time.Second
 	sniffHeadBytes                = 512
+	// rateWindowSweepThreshold bounds the rateWindow map when many tenants send
+	// traffic inside one window: stale entries are swept once the map crosses it
+	// or a minute has passed since the previous sweep.
+	rateWindowSweepThreshold = 1024
 )
 
 var (
@@ -85,18 +89,19 @@ type rateWindow struct {
 
 // Service is the fetch capability. It is safe for concurrent use.
 type Service struct {
-	uploader   *blob.Uploader
-	resolver   notify.EndpointResolver
-	timeout    time.Duration
-	maxBytes   int64
-	quota      StorageQuota
-	now        func() time.Time
-	client     *http.Client
-	maxConcur  int
-	rate       int
-	mu         sync.Mutex
-	inflight   map[uuid.UUID]int
-	rateWindow map[uuid.UUID]*rateWindow
+	uploader      *blob.Uploader
+	resolver      notify.EndpointResolver
+	timeout       time.Duration
+	maxBytes      int64
+	quota         StorageQuota
+	now           func() time.Time
+	client        *http.Client
+	maxConcur     int
+	rate          int
+	mu            sync.Mutex
+	inflight      map[uuid.UUID]int
+	rateWindow    map[uuid.UUID]*rateWindow
+	lastRateSweep time.Time
 }
 
 // New builds the fetch service. It fails closed when the uploader is missing.
@@ -289,6 +294,16 @@ func (s *Service) acquire(tenantID uuid.UUID) (func(), error) {
 	}
 	if s.rate > 0 {
 		now := s.now()
+		if s.lastRateSweep.IsZero() {
+			s.lastRateSweep = now
+		} else if len(s.rateWindow) > rateWindowSweepThreshold || now.Sub(s.lastRateSweep) >= time.Minute {
+			for id, window := range s.rateWindow {
+				if now.Sub(window.start) >= time.Minute {
+					delete(s.rateWindow, id)
+				}
+			}
+			s.lastRateSweep = now
+		}
 		window := s.rateWindow[tenantID]
 		if window == nil || now.Sub(window.start) >= time.Minute {
 			window = &rateWindow{start: now}
