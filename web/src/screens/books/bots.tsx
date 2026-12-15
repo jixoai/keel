@@ -957,7 +957,6 @@ function BotIdentitySection() {
       await saveBotAvatarText(
         row.botId,
         text,
-        { background: color.brandMuted, foreground: color.foreground, pattern: color.mutedForeground },
         (botId, avatar) => botAccess.saveBotAvatar(botId, avatar),
       );
       botAvatarText.set("");
@@ -991,7 +990,6 @@ function BotIdentitySection() {
                 displaySize: BOT_AVATAR_DISPLAY_SIZE,
                 shape: "circle",
               })}
-              palette={() => ({ background: color.brandMuted, foreground: color.foreground, pattern: color.mutedForeground })}
               size={BOT_AVATAR_PREVIEW_SIZE}
               shape="circle"
               fallback={<BotMark avatar={bot()?.avatar} name={bot()?.name} size={BOT_AVATAR_PREVIEW_SIZE} />}

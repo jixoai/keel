@@ -149,11 +149,6 @@ function ProjectLogoDraftPreview(props: { name: string; draft: () => ProjectLogo
       imageTestID="project-logo-preview-image"
       accessibilityLabel={`${props.name} 项目标志预览`}
       recipe={() => ({ ...currentDraft(), displaySize: 48 })}
-      palette={{
-        background: color.brandMuted,
-        foreground: color.foreground,
-        pattern: color.mutedForeground,
-      }}
       size={size}
       shape={currentDraft().shape ?? "rounded"}
       fallback={(
@@ -398,11 +393,7 @@ function ProjectCreateSheet() {
       };
       let logoFileId = "";
       try {
-        logoFileId = await uploadIconRecipe(recipe, {
-          background: color.brandMuted,
-          foreground: color.foreground,
-          pattern: color.mutedForeground,
-        });
+        logoFileId = await uploadIconRecipe(recipe);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         createError.set(`项目标志图片生成失败：${message}`);
