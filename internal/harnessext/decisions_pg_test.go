@@ -139,3 +139,74 @@ func TestPGDecisionAdjustmentRequestIDCap(t *testing.T) {
 		t.Fatalf("restart lost the at-limit adjustment: %+v", last)
 	}
 }
+
+// TestPGDecisionBatchSurvivesRestart: PostgreSQL parity for the multi-question
+// decision state (change keel-decision-batch-skip). A partial lock (including a
+// skipped answer) must survive a broker restart and the remaining question must
+// settle the batch; the final answer set must survive a second restart.
+func TestPGDecisionBatchSurvivesRestart(t *testing.T) {
+	st := openTestStore(t)
+	ctx := context.Background()
+	tenant, session := uuid.New(), uuid.New()
+	questions := []harnessext.DecisionQuestion{
+		{
+			QuestionID: "q1", Prompt: "First?",
+			Options: []harnessext.DecisionOption{{ID: "a"}, {ID: "b"}}, SkipAllowed: true,
+		},
+		{
+			QuestionID: "q2", Prompt: "Second?",
+			Options: []harnessext.DecisionOption{{ID: "a"}, {ID: "b"}}, SkipAllowed: true,
+		},
+	}
+	first := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
+		Store: harnessext.NewTasksDecisionStore(st), Logger: testLogger(),
+	})
+	decision, created, err := first.Open(ctx, harnessext.OpenDecisionRequest{
+		TenantID: tenant, SessionID: session, RequestID: "pg-batch",
+		Kind: "clarify", Questions: questions, Timeout: time.Hour,
+	})
+	if err != nil || !created {
+		t.Fatalf("open batch on PostgreSQL: err=%v created=%v", err, created)
+	}
+	decisionID := uuid.MustParse(decision.DecisionID)
+	partial, duplicate, err := first.Answer(ctx, harnessext.AnswerDecisionRequest{
+		TenantID: tenant, SessionID: session, DecisionID: decisionID, QuestionID: "q1", Skip: true,
+	})
+	if err != nil || duplicate || partial.Status != harnessext.DecisionOpen || partial.Remaining != 1 ||
+		!partial.Answers["q1"].Skipped {
+		t.Fatalf("partial skip on PostgreSQL: err=%v duplicate=%v decision=%+v", err, duplicate, partial)
+	}
+	first.Close()
+
+	restarted := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
+		Store: harnessext.NewTasksDecisionStore(st), Logger: testLogger(),
+	})
+	reloaded, found := restarted.Get(ctx, tenant, session, decisionID)
+	if !found || reloaded.Status != harnessext.DecisionOpen || reloaded.Remaining != 1 ||
+		len(reloaded.Answers) != 1 || !reloaded.Answers["q1"].Skipped {
+		t.Fatalf("PostgreSQL restart lost the partial batch: %+v found=%v", reloaded, found)
+	}
+	if _, duplicate, err := restarted.Answer(ctx, harnessext.AnswerDecisionRequest{
+		TenantID: tenant, SessionID: session, DecisionID: decisionID, QuestionID: "q1", Skip: true,
+	}); err != nil || !duplicate {
+		t.Fatalf("duplicate skip after PostgreSQL restart: err=%v duplicate=%v", err, duplicate)
+	}
+	settled, duplicate, err := restarted.Answer(ctx, harnessext.AnswerDecisionRequest{
+		TenantID: tenant, SessionID: session, DecisionID: decisionID, QuestionID: "q2", OptionID: "a",
+	})
+	if err != nil || duplicate || settled.Status != harnessext.DecisionAnswered || settled.Remaining != 0 ||
+		!settled.Answers["q1"].Skipped || settled.Answers["q2"].OptionID != "a" {
+		t.Fatalf("settling batch after PostgreSQL restart: err=%v duplicate=%v decision=%+v", err, duplicate, settled)
+	}
+	restarted.Close()
+
+	final := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
+		Store: harnessext.NewTasksDecisionStore(st), Logger: testLogger(),
+	})
+	defer final.Close()
+	confirmed, found := final.Get(ctx, tenant, session, decisionID)
+	if !found || confirmed.Status != harnessext.DecisionAnswered || len(confirmed.Answers) != 2 ||
+		!confirmed.Answers["q1"].Skipped || confirmed.Answers["q2"].OptionID != "a" {
+		t.Fatalf("PostgreSQL restart lost the final answer set: %+v found=%v", confirmed, found)
+	}
+}

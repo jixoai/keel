@@ -538,6 +538,8 @@ func (s *Server) bridgePluginAnswerApproval(w http.ResponseWriter, r *http.Reque
 		DecisionID: decisionID,
 		OptionID:   body.OptionID,
 		Text:       body.Text,
+		Skip:       body.Skip,
+		QuestionID: body.QuestionID,
 	})
 	if err != nil {
 		switch {
@@ -556,6 +558,7 @@ func (s *Server) bridgePluginAnswerApproval(w http.ResponseWriter, r *http.Reque
 		"decision":  decision,
 		"duplicate": duplicate,
 		"status":    decision.Status,
+		"remaining": decision.Remaining,
 	})
 }
 

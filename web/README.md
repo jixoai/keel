@@ -197,7 +197,9 @@ node scripts/ui-alignment.mjs --web web
   queue/guide 切换（缺省 queue；空闲时一律按 queue 发送）、运行中发送 + 独立停止按钮
   （stop barrier 状态）、附件（Picker + `/v1/files`）、「等待引导当前任务…」、服务端降级回队列并保序。
 - **审批**：decision 卡（问题/选项/推荐/剩余时间/超时/取消），一键作答后卡片变为 `answered`，
-  同一卡片提交中禁用、重复提交幂等。
+  同一卡片提交中禁用、重复提交幂等。多题决策（`questions[]`）逐题锁定、显示 `remaining`，
+  可按题作答/跳过（`skip` 按钮受 `decision.skip` 能力门控制，审批类/禁止跳过的题不出现）；
+  `decision.batchClarify` 控制批量卡面。
 - **连接**：header 与侧栏显示连接状态；断线重连中显示 `after` 游标；fixture 提供「断线演示」
   验证缺口补发与去重。
 - **通知**：web 构建通过 `host.js` 的 `keel.notify` 在审批到达时发系统通知（需权限）；
@@ -312,8 +314,9 @@ node scripts/ui-alignment.mjs --web web
 - `DELETE /v1/sessions/{id}` 不在 agent-api spec / 现有 runtime 路由中；客户端已接，服务端未提供时
   会在 UI 显示删除失败，不吞错。
 - `decision` 事件 payload 未在 spec 定形；客户端接受 `decisionId|id`、`question|prompt|title`、
-  `options[{optionId|id,label|title,description}]`、`recommendation`、`status`、`answer`、
-  `timeoutAt|expiresAt`。
+  `options[{optionId|id,label|title,description}]`、`questions[]`、`answers`、`remaining`、
+  `skipAllowed`、`recommendation`、`status`、`answer`（含 `skipped`）、`timeoutAt|expiresAt`；
+  多题中间态用 `decision.question_answered` 帧，末题仍为 `decision.answered`。
 - partial 帧未定形；客户端假设 SSE `event: partial`，`data` 为 `{text, turnId?}` 的**累计**文本
   （若服务端发 delta，需要一行适配）。
 - 附件不在冻结的 `SurfaceCommands.send` / `InputView` 中；客户端以 `attachments` 扩展字段发送，

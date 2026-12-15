@@ -825,8 +825,13 @@ func (s *Server) capabilities(w http.ResponseWriter, r *http.Request) {
 		// journal read as its fallback.
 		"decisions.stream":   s.cfg.Decisions != nil,
 		"decisions.deadline": s.cfg.Decisions != nil,
-		"partials":           s.cfg.Partials != nil,
-		"plugins":            s.cfg.Plugins != nil,
+		// The batch clarify and skip primitives are advertised separately so a
+		// client can detect the extended decision contract before using it; the
+		// handlers enforce the same feature gates (fail closed).
+		FeatureDecisionBatchClarify: s.decisionFeatureEnabled(FeatureDecisionBatchClarify),
+		FeatureDecisionSkip:         s.decisionFeatureEnabled(FeatureDecisionSkip),
+		"partials":                  s.cfg.Partials != nil,
+		"plugins":                   s.cfg.Plugins != nil,
 		// Storage topology. mounts/engines/bindings say what the client may read
 		// and follow the seam alone; storage.manage and storage.events gate the
 		// super-admin controls (write and SSE tail respectively) and are false

@@ -66,7 +66,7 @@ import { ChatSurfaceEngine, toAgUi } from "@keel/chat-surface";
 | `compaction` | `summary`, `status?`(`completed`), `phase?`, `operationId?`, `manual?`, `tokensBefore?`, `timestamp?` | `started/retrying` 视为维护中 |
 | `run.started` | `turnId?`, `runId?` | 只更新已存在 turn，不凭空造 turn |
 | `run.finished` | `stopReason?`(`done`), `status?`, `turns?`, `tokensIn/tokensOut?` 或 `tokens{in,out}/usage`, `durationMs?`, `turnId?`, `runId?`, `errorMessage?` | `cancelled/aborted → interrupted`；`error/failed → failed` |
-| `decision` (及 `decision.*`) | `decisionId`, `prompt`/`question`, `options[{id|optionId,label,description?}]`, `recommendation?`, `status?`(`open`), `answer?`（字符串或 `{optionId,text,at}`）, `deadline?`, `paused?`, `pausedAt?` | 同 id 更新同一行；`timed_out → timeout`；`paused` 仍是 `open` |
+| `decision` (及 `decision.*`) | `decisionId`, `prompt`/`question`, `options[{id|optionId,label,description?}]`, `questions[{questionId,prompt,options,allowFreeText,skipAllowed}]`, `answers{questionId:{optionId?,text?,skipped?,at}}`, `remaining`, `skipAllowed`, `recommendation?`, `status?`(`open`), `answer?`（字符串或 `{optionId,text,skipped?,at}`）, `deadline?`, `paused?`, `pausedAt?` | 同 id 更新同一行；`timed_out → timeout`；`paused` 仍是 `open`；`decision.question_answered` 表示单题已锁但决策仍 `open` |
 | `input.edit` | `requestId`, `editing`(bool), `text?`, `delivery?`, `attachments?`, `timestamp?` | 置/解「编辑中」；`editing` 为真的未消费输入按 seq 冻结它及其后的未消费输入（服务端权威；见 §5.4） |
 | `input.withdraw` | `requestId`, `timestamp?` | 撤回未消费输入；终态，同 requestId 不再入队也不可编辑 |
 | `goal.*` | `status?`/`phase?`, `target?`, ... | 验证/继续活动期间 `busy=true`，阻止 auto-drain |
@@ -85,22 +85,30 @@ import { ChatSurfaceEngine, toAgUi } from "@keel/chat-surface";
 ### 3.1 Decision 事件流与倒计时控制（change `keel-decision-events`）
 
 决策是产品层状态，不是内核事件 kind；服务端为每个会话提供独立 SSE。能力门：
-`GET /v1/capabilities` 的 `decisions.stream` / `decisions.deadline` 表示该部署已接好这两个面。
+`GET /v1/capabilities` 的 `decisions.stream` / `decisions.deadline` 表示该部署已接好这两个面；
+`decision.batchClarify` / `decision.skip` 表示该部署支持多题 `questions[]` 与跳过原语（未声明时
+服务端拒绝 batch/skip 请求，客户端隐藏对应控件）。
 
 - `GET /v1/sessions/{id}/decisions/stream`（权限 `session.read`）
   - 首次连接先收到一帧 `event: decisions.snapshot`，`data = {decisions:[...], epoch}`；
     `decisions[]` 与 `GET /v1/sessions/{id}/decisions` 同形（但不含 journal `events[]`）。
     **snapshot 不带 `id:` 行，也不带 `seq`**：它是状态，不是游标，客户端不得用它推进
     `Last-Event-ID`。
-  - 之后的事件名：`decision.opened`、`decision.answered`、`decision.timed_out`、
-    `decision.cancelled`、`decision.paused`、`decision.resumed`、`decision.extended`。
-    `decision.timed_out` 是 SSE 词表；chat 核心的状态词是 `timeout`，客户端映射时必须
-    `timed_out → timeout`（与既有 journal 投影一致）。
+  - 之后的事件名：`decision.opened`、`decision.question_answered`、`decision.answered`、
+    `decision.timed_out`、`decision.cancelled`、`decision.paused`、`decision.resumed`、
+    `decision.extended`。`decision.timed_out` 是 SSE 词表；chat 核心的状态词是 `timeout`，
+    客户端映射时必须 `timed_out → timeout`（与既有 journal 投影一致）。
   - 帧格式与内核 SSE 相同：`id: <epoch>:<seq>`、`event:`、`data:`，heartbeat 为
     `: heartbeat`。`data` 顶层给出 `decisionId`、`status`、`paused`、`deadline`、
-    `kind`、`prompt`、`options`、`allowFreeText`、`requestId?`、`answer?`、`pausedAt?`，
-    以及不含 journal 的完整 `decision` 对象。事件/快照都不携带 `events[]`；需要 journal 的
-    读者走 decisions 读接口。
+    `kind`、`prompt`、`options`、`questions?`、`answers?`、`remaining`、`skipAllowed`、
+    `allowFreeText`、`requestId?`、`answer?`、`pausedAt?`，以及不含 journal 的完整
+    `decision` 对象。事件/快照都不携带 `events[]`；需要 journal 的读者走 decisions 读接口。
+  - 多题决策（`questions[]`）：`POST /v1/sessions/{id}/decisions/{decisionId}` 体带
+    `questionId` 逐题作答；中间题锁定后 `decision.question_answered` 帧到达、决策保持
+    `open` 且 `remaining` 递减；末题（含 skip）结算全量并转发 `decision.answered`。同答案
+    重放 `duplicate:true` 零副作用，异答案 409；`skip:true` 记录 `skipped:true` 空答案，
+    审批/动作门与 `skipAllowed:false` 的题返回 400（`ErrDecisionSkipNotAllowed`）。
+    单题决策（无 `questions[]` 或单题）保持既有顶层 `prompt`/`options`/`answer` 线协议。
   - `Last-Event-ID: <epoch>:<seq>`：epoch 绑定会话与当前 stream 实例（最后一个订阅者离开后
     stream 回收，重建时 epoch 改变）；跨会话/旧实例游标不会被 replay。同 epoch 从进程内 ring
     精确续传（不重发已收到的）；epoch 不同或游标已被 ring 淘汰时回落到新的

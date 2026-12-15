@@ -974,6 +974,10 @@ export class ConversationProjection {
         ...(parsed.deadline !== undefined ? { deadline: parsed.deadline } : {}),
         question: parsed.question,
         options: parsed.options,
+        ...(parsed.questions !== undefined ? { questions: parsed.questions } : {}),
+        ...(parsed.answers !== undefined ? { answers: parsed.answers } : {}),
+        ...(parsed.remaining !== undefined ? { remaining: parsed.remaining } : {}),
+        ...(parsed.skipAllowed !== undefined ? { skipAllowed: parsed.skipAllowed } : {}),
         status: parsed.status,
         answer: parsed.answer,
         ...(parsed.paused !== undefined ? { paused: parsed.paused } : {}),
@@ -991,6 +995,8 @@ export class ConversationProjection {
       if (existing.status === "open" || this.optimisticAnswerIds.has(parsed.decisionId)) {
         existing.status = "answered";
         if (parsed.answer !== undefined) existing.answer = parsed.answer;
+        if (parsed.answers !== undefined) existing.answers = parsed.answers;
+        if (parsed.remaining !== undefined) existing.remaining = parsed.remaining;
         existing.paused = false;
         delete existing.pausedAt;
         this.optimisticAnswerIds.delete(parsed.decisionId);
@@ -998,6 +1004,8 @@ export class ConversationProjection {
     } else if (parsed.status !== "open") {
       existing.status = parsed.status;
       if (parsed.answer !== undefined) existing.answer = parsed.answer;
+      if (parsed.answers !== undefined) existing.answers = parsed.answers;
+      if (parsed.remaining !== undefined) existing.remaining = parsed.remaining;
       existing.paused = false;
       delete existing.pausedAt;
     } else if (existing.status === "open") {
@@ -1007,6 +1015,10 @@ export class ConversationProjection {
       // true always wins, and a later frame cannot turn masking off.
       if (parsed.sensitive === true) existing.sensitive = true;
       if (parsed.deadline !== undefined) existing.deadline = parsed.deadline;
+      if (parsed.questions !== undefined) existing.questions = parsed.questions;
+      if (parsed.answers !== undefined) existing.answers = parsed.answers;
+      if (parsed.remaining !== undefined) existing.remaining = parsed.remaining;
+      if (parsed.skipAllowed !== undefined) existing.skipAllowed = parsed.skipAllowed;
       // A paused row keeps the durable deadline; `pausedAt` is what freezes the
       // visible countdown. A resumed row clears both the flag and the instant.
       if (parsed.paused !== undefined) {

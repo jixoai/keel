@@ -232,10 +232,18 @@ func (s *Server) writeDecisionEvent(w http.ResponseWriter, rc *http.ResponseCont
 		"prompt":        event.Decision.Prompt,
 		"options":       event.Decision.Options,
 		"allowFreeText": event.Decision.AllowFreeText,
+		"skipAllowed":   event.Decision.SkipAllowed,
+		"remaining":     event.Decision.Remaining,
 		// The masking marker is a render fact: repeat it top-level beside
 		// allowFreeText, and the embedded decision carries it too.
 		"sensitive": event.Decision.Sensitive,
 		"decision":  event.Decision,
+	}
+	if len(event.Decision.Questions) > 0 {
+		data["questions"] = event.Decision.Questions
+	}
+	if len(event.Decision.Answers) > 0 {
+		data["answers"] = event.Decision.Answers
 	}
 	if event.Decision.RequestID != "" {
 		data["requestId"] = event.Decision.RequestID
@@ -243,7 +251,9 @@ func (s *Server) writeDecisionEvent(w http.ResponseWriter, rc *http.ResponseCont
 	if event.Decision.PausedAt != nil {
 		data["pausedAt"] = event.Decision.PausedAt
 	}
-	if event.Decision.Answer != nil {
+	if event.Answer != nil {
+		data["answer"] = event.Answer
+	} else if event.Decision.Answer != nil {
 		data["answer"] = event.Decision.Answer
 	}
 	raw, err := json.Marshal(data)

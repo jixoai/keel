@@ -842,6 +842,8 @@ func (s *Server) answerPluginApproval(w http.ResponseWriter, r *http.Request) {
 		DecisionID: decisionID,
 		OptionID:   body.OptionID,
 		Text:       body.Text,
+		Skip:       body.Skip,
+		QuestionID: body.QuestionID,
 		Actor:      actor,
 		ActorKind:  actorKind,
 	})
@@ -863,6 +865,7 @@ func (s *Server) answerPluginApproval(w http.ResponseWriter, r *http.Request) {
 		"decision":  decision,
 		"duplicate": duplicate,
 		"status":    decision.Status,
+		"remaining": decision.Remaining,
 	})
 }
 

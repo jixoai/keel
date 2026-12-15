@@ -138,6 +138,11 @@ setClientCapabilities({
   // countdown control.
   "decisions.stream": true,
   "decisions.deadline": true,
+  // Batch clarify (one decision, many questions) and the skip primitive
+  // (change keel-decision-batch-skip). The deployment half is
+  // `decision.batchClarify` / `decision.skip` in `/v1/capabilities`.
+  "decision.batchClarify": true,
+  "decision.skip": true,
 });
 
 // The plugin UI runtime's base slots (keel.ui's declarations). Installed once,

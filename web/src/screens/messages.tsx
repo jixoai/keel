@@ -1490,6 +1490,142 @@ export function typingResumeRetry(state: {
   return "resume";
 }
 
+/** One question of a multi-question decision card. Each row locks
+ * independently: an answered/skipped question shows its durable answer and is
+ * no longer editable while the other questions remain answerable. */
+function BatchQuestionRow(props: {
+  decision: () => DecisionView;
+  questionId: string;
+  readOnly?: boolean;
+  submitting: () => boolean;
+  canSkip?: () => boolean;
+  onAnswer: (
+    decisionId: string,
+    optionId: string,
+    text?: string,
+    extra?: { questionId?: string; skip?: boolean },
+  ) => void | Promise<void>;
+}) {
+  const question = () =>
+    props.decision().questions?.find((item) => item.questionId === props.questionId);
+  const answer = () => props.decision().answers?.[props.questionId];
+  const open = () => props.decision().status === "open";
+  const lockedQuestion = () => answer() !== undefined;
+  const disabled = () =>
+    !open() || lockedQuestion() || props.submitting() || props.readOnly === true;
+  const draft = signal("");
+  const submit = () => {
+    const text = draft().trim();
+    if (!text || disabled()) return;
+    draft.set("");
+    void props.onAnswer(props.decision().decisionId, "", text, { questionId: props.questionId });
+  };
+  const answerText = () => {
+    const stored = answer();
+    if (!stored) return "";
+    if (stored.skipped === true) return "已跳过";
+    const label = question()?.options.find((option) => option.optionId === stored.optionId)?.label;
+    return stored.text || label || stored.optionId || "";
+  };
+  return (
+    <View
+      testID={`approval-question-${props.questionId}`}
+      style={{ gap: space.sm, paddingVertical: space.sm }}
+    >
+      <Text
+        style={{
+          fontSize: typeScale.base,
+          fontWeight: weight.semibold,
+          color: lockedQuestion() ? color.mutedForeground : color.foreground,
+        }}
+      >
+        {question()?.prompt ?? ""}
+      </Text>
+      <If when={lockedQuestion()}>
+        <View
+          testID={`approval-answer-${props.questionId}`}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: space.sm,
+            alignSelf: "flex-start",
+            paddingHorizontal: space.md,
+            minHeight: space["2xl"],
+            borderRadius: radius.md, ...corners(),
+            backgroundColor: color.muted,
+          }}
+        >
+          <Icon name="check" size={iconSize.sm} tint={color.mutedForeground} />
+          <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{answerText()}</Text>
+        </View>
+      </If>
+      <If when={!lockedQuestion()}>
+        <View style={{ gap: space.sm }}>
+          <If when={(question()?.options.length ?? 0) > 0}>
+            <View style={{ flexDirection: "column", gap: space.sm }}>
+              {(question()?.options ?? []).map((option) => (
+                <Button
+                  testID={`approval-question-${props.questionId}-option-${option.optionId}`}
+                  accessibilityLabel={option.label}
+                  variant="outline"
+                  disabled={disabled()}
+                  onPress={() => {
+                    if (disabled()) return;
+                    void props.onAnswer(props.decision().decisionId, option.optionId, undefined, {
+                      questionId: props.questionId,
+                    });
+                  }}
+                >
+                  {option.label}
+                </Button>
+              ))}
+            </View>
+          </If>
+          <If when={question()?.allowFreeText === true}>
+            <View style={{ gap: space.sm }}>
+              <Input
+                testID={`approval-question-${props.questionId}-input`}
+                accessibilityLabel={`问题 ${props.questionId} 回答`}
+                value={draft()}
+                onChange={(value) => draft.set(value)}
+                onSubmit={submit}
+                placeholder="输入回答…"
+                disabled={disabled()}
+                maxLength={2000}
+              />
+              <Button
+                testID={`approval-question-${props.questionId}-submit`}
+                accessibilityLabel="提交该题回答"
+                disabled={disabled() || draft().trim() === ""}
+                onPress={submit}
+              >
+                提交
+              </Button>
+            </View>
+          </If>
+          <If when={question()?.skipAllowed === true && props.canSkip?.() !== false}>
+            <Button
+              testID={`approval-question-${props.questionId}-skip`}
+              accessibilityLabel="跳过该题"
+              label="跳过"
+              variant="ghost"
+              size="sm"
+              disabled={disabled()}
+              onPress={() => {
+                if (disabled()) return;
+                void props.onAnswer(props.decision().decisionId, "", undefined, {
+                  questionId: props.questionId,
+                  skip: true,
+                });
+              }}
+            />
+          </If>
+        </View>
+      </If>
+    </View>
+  );
+}
+
 export function ApprovalCard(props: {
   decision: () => DecisionView;
   /** The last open decision takes the terminal key bindings. */
@@ -1502,7 +1638,12 @@ export function ApprovalCard(props: {
    * leave/unmount resume must target it even after the reader switched
    * sessions (when the store's active id is already another session or null). */
   sessionId: string;
-  onAnswer: (decisionId: string, optionId: string, text?: string) => void | Promise<void>;
+  onAnswer: (
+    decisionId: string,
+    optionId: string,
+    text?: string,
+    extra?: { questionId?: string; skip?: boolean },
+  ) => void | Promise<void>;
   /** Pause/resume the server-owned countdown (never cancel the decision).
    * Resolves true only when the write was accepted. */
   onAdjustDeadline: (
@@ -1516,6 +1657,10 @@ export function ApprovalCard(props: {
   conflict?: () => string | undefined;
   /** The deployment advertises the deadline route (`decisions.deadline`). */
   canAdjust?: () => boolean;
+  /** The deployment advertises the batch clarify / skip primitives
+   * (`decision.batchClarify` / `decision.skip`); explicit false hides them. */
+  canSkip?: () => boolean;
+  canBatch?: () => boolean;
   now: () => number;
 }) {
   const open = () => props.decision().status === "open";
@@ -1540,6 +1685,23 @@ export function ApprovalCard(props: {
     const left = Math.max(0, Math.round((deadline - now) / 1000));
     return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   };
+  const batch = () => (props.decision().questions?.length ?? 0) > 1;
+  const batchRemaining = () => props.decision().remaining ?? 0;
+  const answerSummary = () => {
+    const row = props.decision();
+    if ((row.questions?.length ?? 0) > 1) {
+      return row.questions!
+        .map((question) => {
+          const stored = row.answers?.[question.questionId];
+          if (!stored) return `${question.prompt}：未答`;
+          if (stored.skipped === true) return `${question.prompt}：跳过`;
+          const label = question.options.find((option) => option.optionId === stored.optionId)?.label;
+          return `${question.prompt}：${stored.text || label || stored.optionId || "已答"}`;
+        })
+        .join("；");
+    }
+    return answerLabel() || "已选择";
+  };
   const promptDraft = signal("");
   /** The server declared the free-text answer secret; only this marker masks
    * the input. Kind, option ids and the prompt are never a masking basis. */
@@ -1559,6 +1721,7 @@ export function ApprovalCard(props: {
   const answerLabel = () => {
     const answer = props.decision().answer;
     if (!answer) return "";
+    if (typeof answer === "object" && answer.skipped === true) return "已跳过";
     const optionId = typeof answer === "string" ? answer : answer.optionId;
     const text = typeof answer === "string" ? undefined : answer.text || undefined;
     const optionLabel = props.decision().options.find((option) => option.optionId === optionId)?.label;
@@ -1774,6 +1937,12 @@ export function ApprovalCard(props: {
         <Text style={{ fontSize: typeScale.caption, fontWeight: weight.bold, color: color.foreground }}>
           {title()}
         </Text>
+        <If when={batch()}>
+          <Badge
+            variant="secondary"
+            label={`共 ${props.decision().questions?.length ?? 0} 题 · 剩余 ${batchRemaining()} 题`}
+          />
+        </If>
         <View style={{ flex: 1 }} />
         <If when={open() && props.timeoutAt() !== undefined}>
           {/* The deadline is the ledger's own (`store.decisionTimeout`); the
@@ -1809,7 +1978,7 @@ export function ApprovalCard(props: {
           color: answered() ? color.mutedForeground : color.foreground,
         }}
       >
-        {props.decision().question}
+        {batch() && !props.decision().question ? "请回答以下问题" : props.decision().question}
       </Text>
       <If when={open() && props.timeoutAt() !== undefined && props.canAdjust?.() !== false}>
         {/* Owner request (#299): a stop-countdown control. It maps to the
@@ -1851,6 +2020,21 @@ export function ApprovalCard(props: {
                 when={cancelled()}
                 else={
                   <View style={{ gap: space.sm }}>
+                    <If when={batch() && props.canBatch?.() !== false}>
+                      <View testID="approval-batch" style={{ gap: space.sm }}>
+                        {(props.decision().questions ?? []).map((question) => (
+                          <BatchQuestionRow
+                            decision={() => props.decision()}
+                            questionId={question.questionId}
+                            readOnly={props.readOnly}
+                            submitting={() => props.submitting()}
+                            canSkip={props.canSkip}
+                            onAnswer={props.onAnswer}
+                          />
+                        ))}
+                      </View>
+                    </If>
+                    <If when={!batch()}>
                     <If when={freeText()}>
                       <View style={{ gap: space.sm }}>
                         <Input
@@ -1980,16 +2164,31 @@ export function ApprovalCard(props: {
                       })}
                     </View>
                     </If>
-                    <If when={props.submitting()}>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-                        <Spinner size={iconSize.sm} tint={color.brand} />
-                        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>提交中…</Text>
-                      </View>
+                    <If when={props.decision().skipAllowed === true && props.canSkip?.() !== false}>
+                      <Button
+                        testID="approval-skip"
+                        accessibilityLabel="跳过此题"
+                        label="跳过"
+                        variant="outline"
+                        size="sm"
+                        disabled={locked()}
+                        onPress={() => {
+                          if (locked()) return;
+                          props.onAnswer(props.decision().decisionId, "", undefined, { skip: true });
+                        }}
+                      />
                     </If>
                     <If when={platform.idiom === "terminal" && props.decision().options.length > 0}>
                       <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
                         ↑↓ 选择 · Enter 确认
                       </Text>
+                    </If>
+                    </If>
+                    <If when={props.submitting()}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                        <Spinner size={iconSize.sm} tint={color.brand} />
+                        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>提交中…</Text>
+                      </View>
                     </If>
                   </View>
                 }
@@ -2032,7 +2231,7 @@ export function ApprovalCard(props: {
               color: color.foreground,
             }}
           >
-            {answerLabel() || "已选择"} · 已记录你的选择
+            {answerSummary()} · 已记录你的选择
           </Text>
         </View>
       </If>

@@ -9,6 +9,9 @@ export type {
   CommandInvocationView,
   ConversationView,
   ConnectionState,
+  DecisionAnswerView,
+  DecisionOptionView,
+  DecisionQuestionView,
   DecisionView,
   Delivery,
   EventSource,
@@ -31,6 +34,8 @@ export type {
 } from "../../../packages/chat-surface/src/types";
 
 import type {
+  DecisionAnswerView,
+  DecisionQuestionView,
   DecisionView,
   Delivery,
   PendingInputView,
@@ -91,7 +96,7 @@ export interface DecisionStreamSnapshot {
 
 /** One named `decision.*` frame. `cursor` is the SSE `id` verbatim
  * (`<epoch>:<seq>` on the product wire; a legacy numeric id is still passed
- * through), `type` the suffix (`opened`, `answered`, ...). */
+ * through), `type` the suffix (`opened`, `answered`, `question_answered`, ...). */
 export interface DecisionStreamFrame {
   cursor: string | null;
   epoch: string | null;

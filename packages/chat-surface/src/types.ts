@@ -114,6 +114,29 @@ export interface TurnView {
   runSummary?: RunSummary;
 }
 
+export interface DecisionOptionView {
+  optionId: string;
+  label: string;
+  description?: string;
+}
+
+/** One question of a multi-question decision (`questions[]`). */
+export interface DecisionQuestionView {
+  questionId: string;
+  prompt: string;
+  options: DecisionOptionView[];
+  allowFreeText?: boolean;
+  skipAllowed?: boolean;
+}
+
+/** One recorded answer. Skipped is a deliberate skip with no option/text. */
+export interface DecisionAnswerView {
+  optionId?: string;
+  text?: string;
+  skipped?: boolean;
+  questionId?: string;
+}
+
 export interface DecisionView {
   decisionId: string;
   seq: number;
@@ -121,6 +144,14 @@ export interface DecisionView {
   kind?: string;
   question: string;
   options: Array<{ optionId: string; label: string; description?: string }>;
+  /** Multi-question decision list (`questions[]`); absent for legacy single. */
+  questions?: DecisionQuestionView[];
+  /** Per-question answers keyed by questionId (multi-question decisions). */
+  answers?: Record<string, DecisionAnswerView>;
+  /** Unanswered question count while open; 0 for terminal decisions. */
+  remaining?: number;
+  /** Derived skip affordance (single question or every batch question). */
+  skipAllowed?: boolean;
   /** True when the server accepts a free-text answer. */
   allowFreeText?: boolean;
   /** Server-provided marker: the free-text answer is secret and must be
@@ -136,7 +167,7 @@ export interface DecisionView {
   pausedAt?: number;
   status: "open" | "answered" | "timeout" | "cancelled";
   /** Durable answer as recorded by the decision journal. */
-  answer?: { optionId?: string; text?: string } | string;
+  answer?: DecisionAnswerView | string;
 }
 
 export interface QueueItemView {
@@ -237,7 +268,12 @@ export interface ConversationView {
 export interface SurfaceCommands {
   send(text: string, opts: { requestId: string; delivery: Delivery }): Promise<void>;
   stop(): Promise<void>;
-  answerDecision(decisionId: string, answer: string, text?: string): Promise<void>;
+  answerDecision(
+    decisionId: string,
+    answer: string,
+    text?: string,
+    extra?: { questionId?: string; skip?: boolean },
+  ): Promise<void>;
   upload?(file: Blob): Promise<{ fileId: string }>;
   /** 编辑一条未消费输入。`text`/`attachments`/`delivery` 省略即保留原值；
    * 返回服务端的权威投影（已消费 → 409 `input_consumed`）。 */

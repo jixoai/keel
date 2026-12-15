@@ -145,9 +145,19 @@ export interface DecisionFixtureOptions {
   decisionId?: string;
   question?: string;
   options?: Array<{ optionId: string; label: string; description?: string }>;
+  questions?: Array<{
+    questionId: string;
+    prompt: string;
+    options?: Array<{ id?: string; optionId?: string; label?: string; description?: string }>;
+    allowFreeText?: boolean;
+    skipAllowed?: boolean;
+  }>;
+  answers?: Record<string, { optionId?: string; text?: string; skipped?: boolean; questionId?: string }>;
+  remaining?: number;
+  skipAllowed?: boolean;
   recommendation?: string;
   status?: string;
-  answer?: string;
+  answer?: { optionId?: string; text?: string; skipped?: boolean; questionId?: string } | string;
   timestamp?: number;
 }
 
@@ -161,6 +171,10 @@ export function decision(seq: number, opts: DecisionFixtureOptions = {}): WireEv
     ],
     status: opts.status ?? "open",
   };
+  if (opts.questions !== undefined) payload.questions = opts.questions;
+  if (opts.answers !== undefined) payload.answers = opts.answers;
+  if (opts.remaining !== undefined) payload.remaining = opts.remaining;
+  if (opts.skipAllowed !== undefined) payload.skipAllowed = opts.skipAllowed;
   if (opts.recommendation !== undefined) payload.recommendation = opts.recommendation;
   if (opts.answer !== undefined) payload.answer = opts.answer;
   if (opts.timestamp !== undefined) payload.timestamp = opts.timestamp;

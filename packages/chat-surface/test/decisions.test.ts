@@ -326,3 +326,70 @@ describe("decision rows", () => {
     }
   });
 });
+
+describe("batch decisions and skip", () => {
+  test("questions, answers, remaining and skipAllowed are projected", () => {
+    const e = engine();
+    e.apply(
+      decision(1, {
+        decisionId: "batch",
+        question: "A few questions",
+        questions: [
+          { questionId: "q1", prompt: "Env?", options: [{ id: "prod", label: "Prod" }], skipAllowed: true },
+          { questionId: "q2", prompt: "Region?", options: [{ id: "eu", label: "EU" }], skipAllowed: false },
+        ],
+        answers: { q1: { questionId: "q1", optionId: "prod", skipped: false } },
+        remaining: 1,
+        skipAllowed: false,
+        status: "open",
+      }),
+    );
+    expect(e.view().decisions[0]).toMatchObject({
+      decisionId: "batch",
+      remaining: 1,
+      skipAllowed: false,
+      questions: [
+        { questionId: "q1", prompt: "Env?", options: [{ optionId: "prod", label: "Prod" }], skipAllowed: true },
+        { questionId: "q2", prompt: "Region?", options: [{ optionId: "eu", label: "EU" }], skipAllowed: false },
+      ],
+      answers: { q1: { optionId: "prod" } },
+      status: "open",
+    });
+  });
+
+  test("a question_answered update keeps the decision open and updates the lock", () => {
+    const e = engine();
+    e.apply(
+      decision(1, {
+        decisionId: "batch",
+        question: "A few questions",
+        questions: [
+          { questionId: "q1", prompt: "Env?", options: [{ id: "prod", label: "Prod" }], skipAllowed: true },
+          { questionId: "q2", prompt: "Region?", options: [{ id: "eu", label: "EU" }], skipAllowed: true },
+        ],
+        remaining: 2,
+        status: "open",
+      }),
+    );
+    e.apply(
+      decision(2, {
+        decisionId: "batch",
+        questions: [{ questionId: "q1", prompt: "Env?", options: [{ id: "prod", label: "Prod" }], skipAllowed: true }],
+        answers: { q1: { questionId: "q1", skipped: true } },
+        remaining: 1,
+        status: "open",
+      }),
+    );
+    const row = e.view().decisions[0]!;
+    expect(row.status).toBe("open");
+    expect(row.remaining).toBe(1);
+    expect(row.answers?.q1).toEqual({ skipped: true, questionId: "q1" });
+  });
+
+  test("skipped single answer stays an answer object", () => {
+    const e = engine();
+    e.apply(decision(1, { decisionId: "single", question: "Optional?" }));
+    e.apply(decision(2, { decisionId: "single", status: "answered", answer: { skipped: true } }));
+    expect(e.view().decisions[0]).toMatchObject({ status: "answered", answer: { skipped: true } });
+  });
+});
