@@ -1,15 +1,15 @@
 {
   "issue": 197,
   "change": "keel-197-board-p1",
-  "sourceHead": "3c27985deef63a17bc420b47b33be2e443a194dd",
+  "sourceHead": "c3eee9f45bc81beadfa8bf6f953aa9047df88d6a",
   "branch": "task/keel-197-board-p1",
-  "capturedAt": "2026-12-15T04:57:54.563Z",
+  "capturedAt": "2026-12-15T05:28:55.539Z",
   "package": {
     "path": "/tmp/keel-197-harness/Keel",
     "files": 127,
-    "indexSha256": "dfc1aac0c7851fa896fc5c872590b199b4db27bc83ef9ef30d2a1bdd14a0e2a1",
-    "sha256": "0607bf07f2806213f0407311b49e5c3530505b93fd6d921398ef0dc41941482f",
-    "manifestLine": "0607bf07f2806213f0407311b49e5c3530505b93fd6d921398ef0dc41941482f  /tmp/keel-197-harness/Keel"
+    "indexSha256": "74f7dd192afd48fb81a1b8800e843e9af7eabe033a1c9a8975f0e89e41aed4ff",
+    "sha256": "90778739dd9626d0c2c27361d31c25d1782bb98a7f807a806b53207c3b06b4ae",
+    "manifestLine": "90778739dd9626d0c2c27361d31c25d1782bb98a7f807a806b53207c3b06b4ae  /tmp/keel-197-harness/Keel"
   },
   "assertions": [
     {
