@@ -18,15 +18,15 @@ figcaption{font-size:12px;color:#555;margin-top:6px}
 </head>
 <body>
 <h1>Issue #252 — device → sandbox dependency refusal / force cascade</h1>
-<p><strong>PASS</strong> · UNCOVERED=0 · 50 checks · generated 2026-12-15T06:48:58.048Z</p>
+<p><strong>PASS</strong> · UNCOVERED=0 · 50 checks · generated 2026-12-15T07:02:45.379Z</p>
 <dl class="facts">
-<dt>source head</dt><dd>38b8d00d2d6d8096cf5f4b437a2cb1f2ab01b5e7</dd>
-<dt>source hash</dt><dd>66e5c4a64349072b048fda4b12a553fe7a6ff6f606c15803409670046c9b3943 (git ls-tree -r &lt;sourceHead&gt; | shasum -a 256)</dd>
+<dt>source head</dt><dd>ffe67db7a306111848e9524ce9013114be4ec6af</dd>
+<dt>source hash</dt><dd>3886e4f0df0701825cf70cee1e77b5cd01118b988ffdf72045d7fb63d8f1bb0f (git ls-tree -r &lt;sourceHead&gt; | shasum -a 256)</dd>
 <dt>package index sha256</dt><dd>7e0c86b42e4afacf2caa3f62ce72bf6e8c5ddf49d0c4111dd5f462cb4dcf5713</dd>
-<dt>package manifest sha256</dt><dd>6f291b5e118548797f3919d34997e9333200910c88bf5118f0039ba186f17e03</dd>
+<dt>package manifest sha256</dt><dd>ea0492678b65601ede312c37fee1befcbd036044cfeef6bae79d19988ff21316</dd>
 <dt>package files</dt><dd>199</dd>
 <dt>build</dt><dd>cd web &amp;&amp; nsh package --target web -o /tmp/keel-252-web</dd>
-<dt>server</dt><dd>pid 23414 · port 13690 · stopped true · port free after true</dd>
+<dt>server</dt><dd>pid 30534 · port 13690 · stopped true · port free after true</dd>
 <dt>worktree dirty</dt><dd>false</dd>
 </dl>
 <h2>Acceptance sentences → evidence</h2>
@@ -43,9 +43,9 @@ figcaption{font-size:12px;color:#555;margin-top:6px}
 <figure><img src="screens/light-390-dialog.png" alt="390-light dialog"><figcaption>390-light</figcaption></figure>
 <figure><img src="screens/dark-1280-dialog-refreshed.png" alt="1280-dark-refreshed dialog"><figcaption>1280-dark-refreshed</figcaption></figure></div>
 <h2>Checks</h2>
-<table><thead><tr><th>result</th><th>check</th><th>detail</th></tr></thead><tbody><tr class="ok"><td>PASS</td><td>seed device answers 201</td><td><code>{&quot;status&quot;:201,&quot;body&quot;:{&quot;device&quot;:{&quot;deviceId&quot;:&quot;local&quot;,&quot;name&quot;:&quot;local&quot;,&quot;sshAddress&quot;:&quot;ssh://deploy@10.0.4.21:22&quot;,&quot;rootAddress&quot;:&quot;device://local&quot;,&quot;probed&quot;:false,&quot;status&quot;:&quot;unverified&quot;,&quot;createdAt&quot;:&quot;2026-12-15T06:48:49.314Z&quot;}}}</code></td></tr>
-<tr class="ok"><td>PASS</td><td>seed sandbox://local/support answers 201</td><td><code>{&quot;status&quot;:201,&quot;body&quot;:{&quot;sandbox&quot;:{&quot;sandboxId&quot;:&quot;sandbox://local/support&quot;,&quot;deviceId&quot;:&quot;local&quot;,&quot;parentAddress&quot;:&quot;device://local&quot;,&quot;ownerBotId&quot;:&quot;owner&quot;,&quot;access&quot;:&quot;read,write&quot;,&quot;allowPaths&quot;:[],&quot;denyPaths&quot;:[],&quot;allowCommands&quot;:[],&quot;denyCommands&quot;:[],&quot;createdAt&quot;:&quot;2026-12-15T06:48:49.315Z&quot;,&quot;updatedAt&quot;:&quot;2026-12-15T06:48:49.315Z&quot;}}}</code></td></tr>
-<tr class="ok"><td>PASS</td><td>seed sandbox://local/support/refunds answers 201</td><td><code>{&quot;status&quot;:201,&quot;body&quot;:{&quot;sandbox&quot;:{&quot;sandboxId&quot;:&quot;sandbox://local/support/refunds&quot;,&quot;deviceId&quot;:&quot;local&quot;,&quot;parentAddress&quot;:&quot;sandbox://local/support&quot;,&quot;ownerBotId&quot;:&quot;owner&quot;,&quot;access&quot;:&quot;read,write&quot;,&quot;allowPaths&quot;:[],&quot;denyPaths&quot;:[],&quot;allowCommands&quot;:[],&quot;denyCommands&quot;:[],&quot;createdAt&quot;:&quot;2026-12-15T06:48:49.315Z&quot;,&quot;updatedAt&quot;:&quot;2026-12-15T06:48:49.315Z&quot;}}}</code></td></tr>
+<table><thead><tr><th>result</th><th>check</th><th>detail</th></tr></thead><tbody><tr class="ok"><td>PASS</td><td>seed device answers 201</td><td><code>{&quot;status&quot;:201,&quot;body&quot;:{&quot;device&quot;:{&quot;deviceId&quot;:&quot;local&quot;,&quot;name&quot;:&quot;local&quot;,&quot;sshAddress&quot;:&quot;ssh://deploy@10.0.4.21:22&quot;,&quot;rootAddress&quot;:&quot;device://local&quot;,&quot;probed&quot;:false,&quot;status&quot;:&quot;unverified&quot;,&quot;createdAt&quot;:&quot;2026-12-15T07:02:36.986Z&quot;}}}</code></td></tr>
+<tr class="ok"><td>PASS</td><td>seed sandbox://local/support answers 201</td><td><code>{&quot;status&quot;:201,&quot;body&quot;:{&quot;sandbox&quot;:{&quot;sandboxId&quot;:&quot;sandbox://local/support&quot;,&quot;deviceId&quot;:&quot;local&quot;,&quot;parentAddress&quot;:&quot;device://local&quot;,&quot;ownerBotId&quot;:&quot;owner&quot;,&quot;access&quot;:&quot;read,write&quot;,&quot;allowPaths&quot;:[],&quot;denyPaths&quot;:[],&quot;allowCommands&quot;:[],&quot;denyCommands&quot;:[],&quot;createdAt&quot;:&quot;2026-12-15T07:02:36.987Z&quot;,&quot;updatedAt&quot;:&quot;2026-12-15T07:02:36.987Z&quot;}}}</code></td></tr>
+<tr class="ok"><td>PASS</td><td>seed sandbox://local/support/refunds answers 201</td><td><code>{&quot;status&quot;:201,&quot;body&quot;:{&quot;sandbox&quot;:{&quot;sandboxId&quot;:&quot;sandbox://local/support/refunds&quot;,&quot;deviceId&quot;:&quot;local&quot;,&quot;parentAddress&quot;:&quot;sandbox://local/support&quot;,&quot;ownerBotId&quot;:&quot;owner&quot;,&quot;access&quot;:&quot;read,write&quot;,&quot;allowPaths&quot;:[],&quot;denyPaths&quot;:[],&quot;allowCommands&quot;:[],&quot;denyCommands&quot;:[],&quot;createdAt&quot;:&quot;2026-12-15T07:02:36.988Z&quot;,&quot;updatedAt&quot;:&quot;2026-12-15T07:02:36.988Z&quot;}}}</code></td></tr>
 <tr class="ok"><td>PASS</td><td>dependency endpoint answers 200</td><td><code>{&quot;status&quot;:200}</code></td></tr>
 <tr class="ok"><td>PASS</td><td>server plan has three sandboxes and one session selection</td><td><code>{&quot;blocking&quot;:true,&quot;sandboxes&quot;:3,&quot;sessions&quot;:1}</code></td></tr>
 <tr class="ok"><td>PASS</td><td>server plan carries a plan hash</td><td><code>{&quot;planHash&quot;:&quot;7b079e9af12bf906dcd1d823544252229382fb1466c32ecedbd1ba7cdae75196&quot;}</code></td></tr>
