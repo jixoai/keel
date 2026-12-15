@@ -675,3 +675,53 @@ func (s *Store) DisableAccountAudited(ctx context.Context, tenantID, accountID, 
 	}
 	return record, nil
 }
+
+// UpdateAccountDisplayNameAudited writes the display name and its
+// account.updated event in one transaction (change keel-admin-parity). It is
+// the HTTP PATCH path; UpdateAccountDisplayName stays the plain write for
+// callers that do not need an audit row. The event names the actor so the
+// ledger answers "who renamed this" without a second query; detail carries the
+// username and the new display name and nothing else.
+func (s *Store) UpdateAccountDisplayNameAudited(ctx context.Context, tenantID, accountID uuid.UUID,
+	displayName string, actor uuid.UUID) (AccountRecord, error) {
+	if s.identity != nil {
+		return s.identity.updateAccountDisplayNameAudited(ctx, tenantID, accountID, displayName, actor)
+	}
+	displayName = strings.TrimSpace(displayName)
+	if tenantID == uuid.Nil || accountID == uuid.Nil || displayName == "" {
+		return AccountRecord{}, invalidIdentity("update account", "tenant, account and display name are required")
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return AccountRecord{}, identityWriteError("update account", err)
+	}
+	defer tx.Rollback(ctx)
+	record, err := scanAccountRow(tx.QueryRow(ctx,
+		`UPDATE accounts SET display_name = $3, updated_at = now()
+		  WHERE tenant_id = $1 AND account_id = $2
+		  RETURNING tenant_id, account_id, username, display_name, kind,
+		            COALESCE(password_hash, ''), is_super_admin, disabled_at,
+		            created_at, updated_at`,
+		tenantID, accountID, displayName))
+	if err != nil {
+		return AccountRecord{}, identityWriteError("update account", err)
+	}
+	detail, _ := json.Marshal(map[string]any{
+		"username":     record.Username,
+		"display_name": record.DisplayName,
+	})
+	var actorPtr *uuid.UUID
+	if actor != uuid.Nil {
+		actorPtr = &actor
+	}
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail)
+		 VALUES ($1, $2, $3, $4, $5, $6::jsonb)`,
+		tenantID, accountID, actorPtr, AuthEventAccountUpdated, AuthResultOK, detail); err != nil {
+		return AccountRecord{}, identityWriteError("audit account update", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return AccountRecord{}, identityWriteError("update account commit", err)
+	}
+	return record, nil
+}

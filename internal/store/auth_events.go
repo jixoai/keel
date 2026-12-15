@@ -42,6 +42,11 @@ const (
 	AuthEventAccountDisable = "account.disabled"
 	AuthEventAccountEnable  = "account.enabled"
 	AuthEventAccountBoot    = "account.bootstrap"
+	// AuthEventAccountUpdated is the display-name write (change
+	// keel-admin-parity). Detail carries username and the new display_name
+	// only: the edit is a non-credential identity fact, so there is nothing
+	// here to redact.
+	AuthEventAccountUpdated = "account.updated"
 	AuthEventBootstrapToken = "bootstrap.token"
 	AuthEventBootstrapUsed  = "bootstrap.used"
 	AuthEventBotKeyIssued   = "bot_key.issued"

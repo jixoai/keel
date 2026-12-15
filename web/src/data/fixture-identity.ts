@@ -1297,6 +1297,20 @@ export class FixtureIdentity implements IdentityApi {
     return { ...found };
   }
 
+  async updateAccount(accountId: string, displayName: string): Promise<AccountView> {
+    const found = this.accounts.find((row) => row.accountId === accountId);
+    if (!found) throw new KeelApiError(404, "没有找到这个账号。");
+    const trimmed = displayName.trim();
+    if (trimmed === "") {
+      throw new KeelApiError(400, "显示名不能为空。", [
+        { field: "displayName", code: "missing_display_name", message: "display name must not be empty" },
+      ]);
+    }
+    found.displayName = trimmed;
+    found.updatedAt = nowIso();
+    return { ...found };
+  }
+
   async resetAccountPassword(accountId: string, _password: string): Promise<void> {
     const found = this.accounts.find((row) => row.accountId === accountId);
     if (!found) throw new KeelApiError(404, "没有找到这个账号。");

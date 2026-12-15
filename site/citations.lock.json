@@ -757,7 +757,7 @@
       "1": "5ebc5dc5929a98ca43aeaf5e1043198a34f12ddd2acdfb6bde4af6789f49cb5b"
     },
     "internal/store/auth_events.go": {
-      "184": "f9b6ef8f559a520771b1147e098cb6ffe3f3eff32ff6e4ee2954c1f7c6bd77d0"
+      "207": "c80811bfcef0eb6c4532f6a60ca7a15f7c8b9f994f1a0298e2fdc5e49bab6c4a"
     },
     "internal/store/blob_lifecycle.go": {
       "93": "6f1971d18440d02336b67d8ef8be55d946050ee5d932eba0c833dba9e4a46609",
@@ -1680,7 +1680,7 @@
     ],
     "docs/index.md": [
       "cmd/keel/auth.go:675",
-      "internal/store/auth_events.go:184"
+      "internal/store/auth_events.go:207"
     ],
     "docs/zh/core/agentapi.md": [
       "internal/harnessapi/api.go:555",

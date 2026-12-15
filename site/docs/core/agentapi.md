@@ -108,11 +108,11 @@ Identity, permissions and Bots (change `keel-bot-identity-access`; full table in
 | Method | Path | Semantics |
 |---|---|---|
 | POST/GET | `/v1/auth/login`, `/v1/auth/logout`, `/v1/auth/session`, `/v1/auth/password`, `/v1/auth/bootstrap` | account login/logout, CSRF + bootstrap state, password change (forced only for a temporary password issued by a CLI/admin reset), one-time setup token |
-| GET/POST | `/v1/accounts`, `POST …/disable`, `POST …/password-reset`, `GET/POST/DELETE …/groups` | Account (login/permission subject), disable/reset/password-group writes |
+| GET/POST/PATCH | `/v1/accounts`, `PATCH /v1/accounts/{id}`, `POST …/disable`, `POST …/password-reset`, `GET/POST/DELETE …/groups` | Account (login/permission subject); `PATCH /v1/accounts/{id}` renames (`displayName` only), disable/reset/password-group writes |
 | GET/POST/PATCH/DELETE | `/v1/roles`, `/v1/profiles` | Role (identity only, no permissions), Profile (Account + Role) |
 | GET/POST/PATCH/DELETE | `/v1/permission-groups`, `/v1/permissions` | permission-key registry, scopes, groups and effective grants |
 | GET/POST/PATCH | `/v1/bots`, `/v1/bots/{id}`, `/v1/bots/{id}/archive`, `/v1/bots/{id}/invoke` | Bot CRUD/archive/invoke; a Session belongs to a Bot → Account |
-| GET/POST/DELETE | `/v1/bots/{id}/keys` | issue/list/revoke a Bot-bound key (plaintext shown once) |
+| GET/POST/DELETE | `/v1/bots/{id}/keys` | issue/list/revoke a Bot-bound key (plaintext shown once; 409 `account_disabled` when the owner account is disabled, and a repeated revoke is idempotent without a second audit row) |
 | GET/POST/PATCH | `/v1/team-bots`, `/v1/team-bots/{id}`, `/v1/team-bots/{id}/roster`, `/v1/team-bots/{id}/start` | TeamBot = Mission + Roster; not a permission subject |
 
 The retired `/v1/agents` and `/v1/teams` routes answer 404 with no alias.

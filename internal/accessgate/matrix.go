@@ -415,6 +415,10 @@ var rules = []Rule{
 	route(http.MethodGet, "/v1/accounts", ModeKey, access.KeyAccountRead),
 	route(http.MethodPost, "/v1/accounts", ModeKey, access.KeyAccountManage),
 	route(http.MethodGet, "/v1/accounts/{id}", ModeKey, access.KeyAccountRead),
+	// The display-name write (change keel-admin-parity). Accounts carry no
+	// relation tuples, so this is a tenant-level key like every other account
+	// write, not a resource key.
+	route(http.MethodPatch, "/v1/accounts/{id}", ModeKey, access.KeyAccountManage),
 	route(http.MethodPost, "/v1/accounts/{id}/disable", ModeKey, access.KeyAccountManage),
 	route(http.MethodPost, "/v1/accounts/{id}/password-reset", ModeKey, access.KeyAccountCredentialReset),
 	route(http.MethodGet, "/v1/accounts/{id}/groups", ModeKey, access.KeyAccountRead),

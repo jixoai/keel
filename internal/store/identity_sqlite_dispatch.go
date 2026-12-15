@@ -29,6 +29,7 @@ type sqliteIdentityStore interface {
 	listAccounts(context.Context, uuid.UUID, int) ([]AccountRecord, error)
 	firstSuperAdminAccount(context.Context, uuid.UUID) (AccountRecord, bool, error)
 	updateAccountDisplayName(context.Context, uuid.UUID, uuid.UUID, string) (AccountRecord, error)
+	updateAccountDisplayNameAudited(context.Context, uuid.UUID, uuid.UUID, string, uuid.UUID) (AccountRecord, error)
 	setAccountPasswordHash(context.Context, uuid.UUID, uuid.UUID, string) error
 	setAccountDisabled(context.Context, uuid.UUID, uuid.UUID, bool) error
 	createRole(context.Context, RoleRecord) (RoleRecord, error)

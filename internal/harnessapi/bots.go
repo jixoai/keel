@@ -1254,6 +1254,20 @@ func (s *Server) issueBotKey(w http.ResponseWriter, r *http.Request) {
 		writeIdentityError(w, http.StatusConflict, "bot_archived", "an archived bot cannot receive a credential")
 		return
 	}
+	// A disabled account must not collect new credentials: the account-level
+	// key path already refuses with this code (accounts.go), and the Bot path
+	// reaching the same state would be a hole in the same rule. Checked here,
+	// before minting, so a refusal costs no random draw and writes no audit row.
+	ownerAccount, err := s.cfg.Identity.GetAccount(r.Context(), tenantID, owner)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	if ownerAccount.DisabledAt != nil {
+		writeIdentityError(w, http.StatusConflict, "account_disabled",
+			"a disabled account cannot receive a credential")
+		return
+	}
 	accountID := owner
 	if raw := strings.TrimSpace(body.AccountID); raw != "" {
 		parsed, err := uuid.Parse(raw)
@@ -1321,6 +1335,16 @@ func (s *Server) revokeBotKey(w http.ResponseWriter, r *http.Request) {
 	// A key of another bot answers exactly like a missing one.
 	if key.BotID != botID {
 		writeIdentityError(w, http.StatusNotFound, "not_found", "not found")
+		return
+	}
+	// Revocation converges on "not usable", which an already-revoked key
+	// already satisfies: answer 200 without a second write and without a second
+	// bot_key.revoked row. A retried DELETE must not inflate the ledger, which
+	// is the Owner's only view of "who touched this credential".
+	if key.RevokedAt != nil {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"botId": botID, "keyId": keyID.String(), "revoked": true,
+		})
 		return
 	}
 	if err := s.cfg.Identity.RevokeBotAPIKey(r.Context(), tenantID, keyID); err != nil {

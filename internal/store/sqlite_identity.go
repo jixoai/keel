@@ -367,6 +367,50 @@ func (b *sqliteBackend) updateAccountDisplayName(ctx context.Context, tenantID, 
 	return out, nil
 }
 
+// updateAccountDisplayNameAudited is the SQLite half of the HTTP PATCH write:
+// the UPDATE and its account.updated row land in the same tenant transaction,
+// so a concurrent reader never sees a renamed account with no audit row.
+func (b *sqliteBackend) updateAccountDisplayNameAudited(ctx context.Context, tenantID, accountID uuid.UUID,
+	displayName string, actor uuid.UUID) (AccountRecord, error) {
+	displayName = strings.TrimSpace(displayName)
+	if tenantID == uuid.Nil || accountID == uuid.Nil || displayName == "" {
+		return AccountRecord{}, invalidIdentity("update account", "tenant, account and display name are required")
+	}
+	now := microsNow()
+	var out AccountRecord
+	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
+		var err error
+		out, err = scanAccountSQLite(tx.QueryRow(ctx,
+			`UPDATE accounts SET display_name = ?3, updated_at = ?4
+			  WHERE tenant_id = ?1 AND account_id = ?2
+			  RETURNING `+accountColumns,
+			tenantID.String(), accountID.String(), displayName, now))
+		if err != nil {
+			return err
+		}
+		detail, _ := json.Marshal(map[string]any{
+			"username":     out.Username,
+			"display_name": out.DisplayName,
+		})
+		var actorID any
+		if actor != uuid.Nil {
+			actorID = actor.String()
+		}
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail, created_at)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
+			tenantID.String(), accountID.String(), actorID, AuthEventAccountUpdated,
+			AuthResultOK, string(detail), now); err != nil {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return AccountRecord{}, identityWriteError("update account", err)
+	}
+	return out, nil
+}
+
 func (b *sqliteBackend) setAccountPasswordHash(ctx context.Context, tenantID, accountID uuid.UUID, passwordHash string) error {
 	if tenantID == uuid.Nil || accountID == uuid.Nil {
 		return invalidIdentity("set account password", "tenant and account ids are required")
