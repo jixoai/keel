@@ -17,9 +17,10 @@
     "cmd/keel/main.go": {
       "28": "ef0ccc4069c85b4b2c5f33f1f3005d9e5fbe6820e787d65e10e2665f838a3604",
       "29": "5af5075fa08856f2679ba53d47ca99fd68e44026806c35f3e81f1265857711bd",
-      "176": "893fe89ff79bfe5ac5b79db952f001112b5bfdb3a865b7376110617ee437059a",
-      "187": "985045f1c0578a8d1486ef3f6d7d553ba43c3c9289872f53e5815aaa1cc81710",
-      "274": "72d2d2d2abb0866507ea754ac7de5965fc6dfa85263acc1359dc26ff04d7b734"
+      "182": "a6851fecbaade009cecec21bd9e18edf8249578e2960a63b4085b08e8192b18c",
+      "187": "b1386254e2fb29f0244fca66390510000d73b9b4d6ae8bcbe130893fcde7b03f",
+      "512": "60a8d8ce7fa6cfc2f2ca0cac9d0e8e57baaf446be45686da89664f02dd48e366",
+      "516": "5b1c0703ab89db7bf1a890af3aacbeec7e7899fbd24e24c79d90feb4f74ed976"
     },
     "cmd/keel/plugins_ui.go": {
       "17": "ba5ec51d07a4ac0e951608704431d59a02b21a4e951acc10505a8dc407c501ee"
@@ -1439,7 +1440,7 @@
       "internal/loadout/loadout.go:63"
     ],
     "docs/harness/operations.md": [
-      "cmd/keel/main.go:176",
+      "cmd/keel/main.go:182",
       "cmd/keel/serve.go:67",
       "cmd/keel/static.go:13",
       "cmd/keel/static.go:16",
@@ -1451,7 +1452,7 @@
       "web/README.md:293"
     ],
     "docs/harness/plugins/index.md": [
-      "cmd/keel/main.go:187",
+      "cmd/keel/main.go:516",
       "cmd/keel/plugins_ui.go:17",
       "cmd/keel/serve.go:3340",
       "cmd/keel/serve.go:3340",
@@ -1537,7 +1538,7 @@
       "web/src/screens/plugins.tsx:1"
     ],
     "docs/harness/plugins/manifest.md": [
-      "cmd/keel/main.go:274",
+      "cmd/keel/main.go:512",
       "internal/harnessapi/plugin_approval.go:430",
       "internal/harnessext/hooks.go:18",
       "internal/harnessext/plugin_manager_ops.go:504",
@@ -1643,7 +1644,7 @@
     "docs/harness/release.md": [
       "cmd/keel/main.go:28",
       "cmd/keel/main.go:29",
-      "cmd/keel/main.go:176",
+      "cmd/keel/main.go:187",
       "docs/HANDOFF.md:30",
       "docs/HANDOFF.md:45",
       "docs/HANDOFF.md:57",
@@ -2261,7 +2262,7 @@
       "internal/loadout/loadout.go:63"
     ],
     "docs/zh/harness/operations.md": [
-      "cmd/keel/main.go:176",
+      "cmd/keel/main.go:182",
       "cmd/keel/serve.go:67",
       "cmd/keel/static.go:13",
       "cmd/keel/static.go:16",
@@ -2273,7 +2274,7 @@
       "web/README.md:293"
     ],
     "docs/zh/harness/plugins/index.md": [
-      "cmd/keel/main.go:187",
+      "cmd/keel/main.go:516",
       "cmd/keel/plugins_ui.go:17",
       "cmd/keel/serve.go:3340",
       "cmd/keel/serve.go:3340",
@@ -2362,7 +2363,7 @@
       "web/src/screens/plugins.tsx:1"
     ],
     "docs/zh/harness/plugins/manifest.md": [
-      "cmd/keel/main.go:274",
+      "cmd/keel/main.go:512",
       "internal/harnessapi/plugin_approval.go:430",
       "internal/harnessext/hooks.go:18",
       "internal/harnessext/plugin_manager_ops.go:504",
@@ -2468,7 +2469,7 @@
     "docs/zh/harness/release.md": [
       "cmd/keel/main.go:28",
       "cmd/keel/main.go:29",
-      "cmd/keel/main.go:176",
+      "cmd/keel/main.go:187",
       "docs/HANDOFF.md:30",
       "docs/HANDOFF.md:45",
       "docs/HANDOFF.md:57",
