@@ -41,14 +41,31 @@ A Device MUST store its SSH target (`ssh://user@host:port`) separately from its 
 
 ### Requirement: Device removal is guarded and cascades
 
-Adding a Device MUST preserve the SSH target and create its root Sandbox. Removing a Device MUST be rejected while it has child Sandboxes or any of its Sandboxes is used by a Session, with the root Sandbox exempt from the has-Sandboxes check. A successful removal MUST cascade the Device, its root Sandbox, and that root Sandbox's Project/Bot associations.
+Adding a Device MUST preserve the SSH target and create its root Sandbox. Device → Sandbox is the first source → derived pair: removing a Device necessarily changes every Sandbox on it and the Project/Bot/Session association rows that point at them. The conservative default MUST refuse when a child Sandbox or a Session selection would change, with a structured error that names every derived object and its reason. `--force` MUST remove the device and exactly the listed derived objects in one transaction, and any failure MUST roll the whole removal back. The dependency list MUST come from one server projection used by both the GUI dialog and the force path.
 
-#### Scenario: device remove is blocked
-- **WHEN** a Device has a child Sandbox, or any of its Sandboxes is used by a Session
-- **THEN** `keel device remove <device>` MUST fail with `device_has_sandboxes`
-- **AND** the root Sandbox alone MUST NOT trigger this failure
-- **AND** the current Device MUST fail with `device_current_immutable`
-- **AND** a successful removal MUST delete the Device, its root Sandbox, and the root Sandbox's Project/Bot associations
+#### Scenario: source unchanged keeps derived silent
+- **WHEN** the removal dependency list is read (`GET /v1/devices/{id}/dependencies` or `keel device deps`)
+- **THEN** no device, Sandbox, association or event row MUST be written
+- **AND** the list MUST be the same one a subsequent refusal or force answer carries
+
+#### Scenario: device removal refuses by default with a named list
+- **WHEN** a Device has a child Sandbox, or any of its Sandboxes is selected by a Session
+- **THEN** `keel device remove <device>` MUST fail with `device_has_dependencies`
+- **AND** the structured body MUST name every derived Sandbox, Session selection, Project grant and Bot grant, each with a stable reason token
+- **AND** the refusal MUST change no row
+- **AND** the root Sandbox alone MUST NOT trigger this refusal
+
+#### Scenario: force removes source and derived in one transaction
+- **WHEN** `keel device remove <device> --force` (or `DELETE /v1/devices/{id}?force=true`) runs
+- **THEN** the Device, every Sandbox on it, and the Session/Project/Bot association rows MUST be removed in one transaction
+- **AND** a failure at any step MUST leave every row intact (no half-commit)
+- **AND** the successful answer MUST echo the plan that was acted on
+- **AND** a Session row MUST survive losing its sandbox selection
+
+#### Scenario: GUI and force share one dependency list
+- **WHEN** the device settings removal dialog opens
+- **THEN** it MUST render the server's dependency projection, not a frontend-assembled list
+- **AND** confirming the dialog MUST run the same force path (removing the listed objects), while cancelling MUST leave the device untouched
 
 ### Requirement: A Sandbox is configuration bound to one device
 
@@ -124,7 +141,7 @@ Deleting a Sandbox MUST be rejected while it has children or is used by any Sess
 
 ### Requirement: CLI-first acceptance
 
-Every Device/Sandbox operation exposed in the UI MUST have a CLI equivalent with stable exit codes and `--json` output. The required commands are `keel device list|add|remove|probe`, `keel sandbox list|create|update|delete|grant`, `keel project sandbox add|remove`, `keel bot sandbox add|remove`, and `keel session sandbox set|list`. The acceptance stories in `design/work-ia/DESIGN.md §5.6` MUST pass before UI implementation.
+Every Device/Sandbox operation exposed in the UI MUST have a CLI equivalent with stable exit codes and `--json` output. The required commands are `keel device list|add|remove|deps|probe`, `keel sandbox list|create|update|delete|grant`, `keel project sandbox add|remove`, `keel bot sandbox add|remove`, and `keel session sandbox set|list`. The acceptance stories in `design/work-ia/DESIGN.md §5.6` MUST pass before UI implementation.
 
 #### Scenario: CLI acceptance story
 - **WHEN** the seven-step story in DESIGN §5.6 is executed on a fresh tenant

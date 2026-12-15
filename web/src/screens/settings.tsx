@@ -242,6 +242,7 @@ import {
   parseCredentialReference,
 } from "./settings-credential";
 import { CheckpointsSection } from "./settings-checkpoints";
+import { DevicesSection } from "./settings-devices";
 import { SkillsSection } from "./settings-skills";
 import { StorageSection, loadStorageSection } from "./settings-storage";
 import { BOOK_TOUCH_PX, LiveBadge, PressRow, fieldHeightProp, isMobile, touchSquare, touchStyle } from "./books/common";
@@ -260,6 +261,7 @@ export type SettingsSection =
   | "storage"
   | "checkpoints"
   | "capabilities"
+  | "devices"
   | "secrets"
   | "plugins"
   | "skills"
@@ -279,6 +281,7 @@ const SECTIONS: Array<SettingsSectionEntry & { labelKey: string; groupKey?: stri
   { id: "storage", label: "", labelKey: "settings.section.storage", icon: "database" },
   { id: "checkpoints", label: "", labelKey: "settings.section.checkpoints", icon: "clock" },
   { id: "capabilities", label: "", labelKey: "settings.section.capabilities", icon: "spark" },
+  { id: "devices", label: "", labelKey: "settings.section.devices", icon: "wifi" },
   { id: "secrets", label: "", labelKey: "settings.section.secrets", icon: "key" },
   { id: "plugins", label: "", labelKey: "settings.section.plugins", icon: "layers" },
   { id: "skills", label: "", labelKey: "settings.section.skills", icon: "spark" },
@@ -7434,8 +7437,16 @@ function SectionBodyEnd() {
 
 function SectionBodyCapabilities() {
   return (
-    <If when={settingsSection() === "capabilities"} else={<AboutSection />}>
+    <If when={settingsSection() === "capabilities"} else={<SectionBodyDevices />}>
       <CapabilitiesSection />
+    </If>
+  );
+}
+
+function SectionBodyDevices() {
+  return (
+    <If when={settingsSection() === "devices"} else={<AboutSection />}>
+      <DevicesSection />
     </If>
   );
 }

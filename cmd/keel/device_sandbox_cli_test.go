@@ -363,7 +363,8 @@ func TestDeviceCLIRemove(t *testing.T) {
 }
 
 // TestDeviceCLIRemoveRefusesChildSandboxes is the conservative removal: the
-// store's dependency message is what the operator sees, and nothing is deleted.
+// structured refusal names every derived object and why, nothing is deleted,
+// and the operator is told how to proceed.
 func TestDeviceCLIRemoveRefusesChildSandboxes(t *testing.T) {
 	f := newSandboxCLIFixture(t)
 	f.rootSandbox(t, "local")
@@ -373,11 +374,16 @@ func TestDeviceCLIRemoveRefusesChildSandboxes(t *testing.T) {
 	if code == 0 {
 		t.Fatal("device remove accepted a device with a child sandbox")
 	}
-	if !strings.Contains(stderr, "device_has_sandboxes") {
-		t.Fatalf("stderr did not name device_has_sandboxes:\n%s", stderr)
-	}
-	if !strings.Contains(stderr, "1 child sandbox(es) remain on device local") {
-		t.Fatalf("stderr did not name the dependency:\n%s", stderr)
+	for _, want := range []string{
+		"device_has_dependencies",
+		"(1 root, 1 child)",
+		"sandbox://local/support",
+		"child sandbox lives on the device",
+		"--force",
+	} {
+		if !strings.Contains(stderr, want) {
+			t.Fatalf("refusal did not contain %q:\n%s", want, stderr)
+		}
 	}
 	// The refusal changed nothing.
 	if sandboxes := f.listSandboxes(t); len(sandboxes) != 2 {
@@ -386,6 +392,111 @@ func TestDeviceCLIRemoveRefusesChildSandboxes(t *testing.T) {
 	code, stdout, stderr := f.run(t, "device", "list", "--json")
 	if code != 0 || !strings.Contains(stdout, `"deviceId": "local"`) {
 		t.Fatalf("device list after refusal exit=%d stdout=\n%s stderr=%s", code, stdout, stderr)
+	}
+}
+
+// TestDeviceCLIRemoveJSONRefusalCarriesThePlan is the scriptable half: a
+// refused removal prints the code and the full plan on stdout and still exits
+// nonzero. No prose parsing is required to learn what depends on the device.
+func TestDeviceCLIRemoveJSONRefusalCarriesThePlan(t *testing.T) {
+	f := newSandboxCLIFixture(t)
+	f.rootSandbox(t, "local")
+	f.createSandbox(t, "local", "sandbox://local/support", "device://local", "")
+	sessionID := uuid.New()
+	if err := f.st.CreateOwnedSession(context.Background(), store.SessionOwnership{
+		TenantID: f.tenant, SessionID: sessionID, BotID: f.botID,
+		AccountID: f.accountID, CreatedByAccountID: f.accountID,
+	}); err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	f.bindSessionSandbox(t, sessionID, "sandbox://local/support")
+
+	code, stdout, _ := f.run(t, "device", "remove", "local", "--json")
+	if code == 0 {
+		t.Fatal("device remove --json accepted a device with dependencies")
+	}
+	var refusal struct {
+		Code         string                `json:"code"`
+		Dependencies deviceDependenciesCLI `json:"dependencies"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &refusal); err != nil {
+		t.Fatalf("refusal json: %v\n%s", err, stdout)
+	}
+	if refusal.Code != "device_has_dependencies" || !refusal.Dependencies.Blocking {
+		t.Fatalf("refusal = %+v", refusal)
+	}
+	if len(refusal.Dependencies.Sandboxes) != 2 || len(refusal.Dependencies.Sessions) != 1 {
+		t.Fatalf("refusal plan = %+v", refusal.Dependencies)
+	}
+	if refusal.Dependencies.Sessions[0].SessionID != sessionID.String() {
+		t.Fatalf("refusal session = %+v, want %s", refusal.Dependencies.Sessions[0], sessionID)
+	}
+}
+
+// TestDeviceCLIDepsProjectsThePlan pins the read-only CLI projection of the
+// same endpoint the GUI dialog calls.
+func TestDeviceCLIDepsProjectsThePlan(t *testing.T) {
+	f := newSandboxCLIFixture(t)
+	f.rootSandbox(t, "local")
+	f.createSandbox(t, "local", "sandbox://local/support", "device://local", "")
+
+	code, stdout, stderr := f.run(t, "device", "deps", "local", "--json")
+	if code != 0 {
+		t.Fatalf("device deps exit=%d stderr=%s", code, stderr)
+	}
+	var answer deviceDepsCLIAnswer
+	if err := json.Unmarshal([]byte(stdout), &answer); err != nil {
+		t.Fatalf("deps json: %v\n%s", err, stdout)
+	}
+	if !answer.Dependencies.Blocking || answer.Dependencies.DeviceID != "local" || len(answer.Dependencies.Sandboxes) != 2 {
+		t.Fatalf("deps = %+v", answer.Dependencies)
+	}
+
+	code, stdout, stderr = f.run(t, "device", "deps", "local")
+	if code != 0 {
+		t.Fatalf("human deps exit=%d stderr=%s", code, stderr)
+	}
+	for _, want := range []string{"device local:", "sandbox://local/support", "refused by default"} {
+		if !strings.Contains(stdout, want) {
+			t.Fatalf("human deps did not contain %q:\n%s", want, stdout)
+		}
+	}
+}
+
+// TestDeviceCLIRemoveForceCascades pins sentence 3 end-to-end: one --force
+// removes the device, the root, the child and the session selection, and the
+// command says what it cascaded.
+func TestDeviceCLIRemoveForceCascades(t *testing.T) {
+	f := newSandboxCLIFixture(t)
+	f.rootSandbox(t, "local")
+	f.createSandbox(t, "local", "sandbox://local/support", "device://local", "")
+	sessionID := uuid.New()
+	if err := f.st.CreateOwnedSession(context.Background(), store.SessionOwnership{
+		TenantID: f.tenant, SessionID: sessionID, BotID: f.botID,
+		AccountID: f.accountID, CreatedByAccountID: f.accountID,
+	}); err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	f.bindSessionSandbox(t, sessionID, "sandbox://local/support")
+
+	code, stdout, stderr := f.run(t, "device", "remove", "local", "--force", "--json")
+	if code != 0 {
+		t.Fatalf("device remove --force exit=%d stderr=%s", code, stderr)
+	}
+	var answer deviceRemoveCLIAnswer
+	if err := json.Unmarshal([]byte(stdout), &answer); err != nil {
+		t.Fatalf("force json: %v\n%s", err, stdout)
+	}
+	if !answer.Removed || len(answer.Dependencies.Sandboxes) != 2 || len(answer.Dependencies.Sessions) != 1 {
+		t.Fatalf("force answer = %+v", answer)
+	}
+
+	code, stdout, stderr = f.run(t, "device", "list", "--json")
+	if code != 0 || !strings.Contains(stdout, `"devices": []`) {
+		t.Fatalf("device list after force exit=%d stdout=\n%s stderr=%s", code, stdout, stderr)
+	}
+	if sandboxes := f.listSandboxes(t); len(sandboxes) != 0 {
+		t.Fatalf("sandboxes after force: %+v", sandboxes)
 	}
 }
 

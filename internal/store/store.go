@@ -182,6 +182,11 @@ type Store struct {
 	watchTenants map[uuid.UUID]*tenantEventWatch
 	failWatch    map[uuid.UUID]error
 	retrySleep   func(attempt int)
+	// deviceRemoveFail is the Device removal rollback seam (issue #252): when a
+	// test sets it, DeleteDevice calls it after the association and Sandbox
+	// deletes and before the devices delete, and an error aborts the
+	// transaction. Production leaves it nil, so the removal has no extra step.
+	deviceRemoveFail func() error
 	// readyProbeDelay is the readiness timing seam (ready.go): when set by an
 	// in-package test, each PostgreSQL probe sleeps for the duration it
 	// represents, so a test can prove the probe is bounded by the slowest step

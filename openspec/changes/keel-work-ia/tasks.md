@@ -27,10 +27,11 @@
 ## C. Device / Sandbox
 
 - [ ] C.1 数据：`devices`（SSH 地址、来源、状态；密钥引用只在设备管理）、`sandboxes`（device_id、parent_address、owner_bot_id、路径/命令策略、access；根 Sandbox 的 parent_address 为空）、`project_sandboxes`、`bot_sandboxes`、`session_sandboxes`；schema 递增。
-- [ ] C.2 约束：一个 Sandbox 只属于一个 Device；设备本身是根 Sandbox；非根父链无环并到达设备根；根父地址为空；OwnerBot 当前设备全能力；删除有子级/会话在用拒绝；设备移除在无子 Sandbox/无 Session 使用时级联根 Sandbox 与关联。
+- [ ] C.2 约束：一个 Sandbox 只属于一个 Device；设备本身是根 Sandbox；非根父链无环并到达设备根；根父地址为空；OwnerBot 当前设备全能力；删除有子级/会话在用拒绝。设备移除（#252）按「源 → 派生」四条验收：① 源不变 ⇒ 派生静默（读取依赖清单不写行、不发事件）；② 源变且派生需变 ⇒ 默认拒绝，结构错误逐项点名派生对象与原因（不是裸 conflict），且不落任何写；③ `--force` ⇒ 设备、根/子 Sandbox 与 Project/Bot/Session 关联在同一事务内一起变，任一失败全回滚；④ GUI AlertDialog 与实际 force 路径共用同一份服务端依赖清单（`GET /v1/devices/{id}/dependencies`，前端不自拼）。
 - [ ] C.3 CLI：`device list|add|remove|probe`、`sandbox list|create|update|delete|grant`、`project/bot/session sandbox` 关联；稳定错误码与 `--json`。
   - [x] C.3a `keel device list|add|probe`（SSH 地址校验、`device_exists`、`device_probe_failed`、`--json`）；`add` 默认探测，`--no-probe` 跳过并以 `probed=false`/`status=unverified` 记录且明文提示未验证（#195 Q1）。
   - [ ] C.3b `device remove`、`sandbox …` 与关联子命令（后续切片）。
+    - [x] C.3b-1 `device remove` 保守拒绝（`device_has_dependencies` + 逐项依赖与原因）、`--force` 单事务级联、`device deps` 只读投影（#252）。
 - [ ] C.4 UI：设备与 Sandbox 管理 Sheet（设备/Sandbox tab、添加/探测/新建/授权、五态）；项目设置 Sandbox tab；Bot 授权面板；Session Bash Sandbox 面板。
 - [ ] C.5 运行时：SSH client、known_hosts/密钥引用、探测错误映射（`device_exists` / `device_probe_failed`）、Bash 执行层策略（可拆后续切片，但接口先定）。
 

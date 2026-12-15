@@ -161,7 +161,7 @@ func TestPGSandboxDeviceRemovalAndTenancy(t *testing.T) {
 	pgSandboxDevice(t, st, tenant, "local", "ssh://deploy@10.0.4.21:22", bot.ID)
 	createSandboxRow(t, st, tenant, bot.ID, "local", "sandbox://local/child", "device://local")
 
-	if err := st.DeleteDevice(ctx, tenant, "local"); !errors.Is(err, ErrDeviceHasSandboxes) {
+	if _, err := st.DeleteDevice(ctx, tenant, "local", false); !errors.Is(err, ErrDeviceHasSandboxes) {
 		t.Fatalf("device with a child sandbox err = %v, want ErrDeviceHasSandboxes", err)
 	}
 	if err := st.DeleteSandbox(ctx, tenant, "sandbox://local/child"); err != nil {
@@ -175,7 +175,7 @@ func TestPGSandboxDeviceRemovalAndTenancy(t *testing.T) {
 		t.Fatal(err)
 	}
 	bindSandboxAssociation(t, st, tenant, "session_sandboxes", "session_id", sessionID.String(), "device://local")
-	if err := st.DeleteDevice(ctx, tenant, "local"); !errors.Is(err, ErrDeviceHasSandboxes) {
+	if _, err := st.DeleteDevice(ctx, tenant, "local", false); !errors.Is(err, ErrDeviceHasSandboxes) {
 		t.Fatalf("device with a session using its root err = %v, want ErrDeviceHasSandboxes", err)
 	}
 	project, err := st.CreateProject(ctx, ProjectRecord{TenantID: tenant, ProjectID: uuid.New(), Name: "PG 设备"})
@@ -187,7 +187,7 @@ func TestPGSandboxDeviceRemovalAndTenancy(t *testing.T) {
 	}
 	bindSandboxAssociation(t, st, tenant, "bot_sandboxes", "bot_id", bot.ID, "device://local")
 	unbindSandboxAssociation(t, st, tenant, "session_sandboxes", "session_id", sessionID.String(), "device://local")
-	if err := st.DeleteDevice(ctx, tenant, "local"); err != nil {
+	if _, err := st.DeleteDevice(ctx, tenant, "local", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.GetDevice(ctx, tenant, "local"); !errors.Is(err, ErrDeviceNotFound) {

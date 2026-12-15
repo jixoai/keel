@@ -9,6 +9,7 @@ package harnessapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -97,14 +98,22 @@ func (p *recordingProber) lastAddress() device.Address {
 }
 
 // fakeDeviceStore is the smallest in-memory store that honours the device
-// contract: an address is unique, and a probe update rewrites the facts.
+// contract: an address is unique, a probe update rewrites the facts, and a
+// removal consults the dependency plan the test seeded.
 type fakeDeviceStore struct {
-	mu      sync.Mutex
-	devices map[string]store.DeviceRecord
+	mu           sync.Mutex
+	devices      map[string]store.DeviceRecord
+	dependencies map[string]store.DeviceDependencies
+	// removedForce records the force flag of every successful removal, so a
+	// route test can prove ?force=true reached the store.
+	removedForce []bool
 }
 
 func newFakeDeviceStore() *fakeDeviceStore {
-	return &fakeDeviceStore{devices: map[string]store.DeviceRecord{}}
+	return &fakeDeviceStore{
+		devices:      map[string]store.DeviceRecord{},
+		dependencies: map[string]store.DeviceDependencies{},
+	}
 }
 
 func (f *fakeDeviceStore) ListDevices(_ context.Context, tenantID uuid.UUID, _ int) ([]store.DeviceRecord, error) {
@@ -160,17 +169,34 @@ func (f *fakeDeviceStore) SetDeviceProbe(_ context.Context, tenantID uuid.UUID, 
 	return nil
 }
 
-// DeleteDevice is the seam the remove route drives. The dependency guard lives
-// in the real store; this fake only models the row's existence.
-func (f *fakeDeviceStore) DeleteDevice(_ context.Context, tenantID uuid.UUID, deviceID string) error {
+// GetDeviceDependencies returns the seeded plan. The real store builds it; this
+// fake only models the route's translation.
+func (f *fakeDeviceStore) GetDeviceDependencies(_ context.Context, tenantID uuid.UUID, deviceID string) (store.DeviceDependencies, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	record, ok := f.devices[deviceID]
 	if !ok || record.TenantID != tenantID {
-		return store.ErrDeviceNotFound
+		return store.DeviceDependencies{}, store.ErrDeviceNotFound
+	}
+	return f.dependencies[deviceID], nil
+}
+
+// DeleteDevice is the conservative/force seam. A blocking plan refuses with the
+// typed error unless force is set; a successful removal returns the plan.
+func (f *fakeDeviceStore) DeleteDevice(_ context.Context, tenantID uuid.UUID, deviceID string, force bool) (store.DeviceDependencies, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	record, ok := f.devices[deviceID]
+	if !ok || record.TenantID != tenantID {
+		return store.DeviceDependencies{}, store.ErrDeviceNotFound
+	}
+	plan := f.dependencies[deviceID]
+	if plan.Blocking && !force {
+		return plan, &store.DeviceDependencyError{Dependencies: plan}
 	}
 	delete(f.devices, deviceID)
-	return nil
+	f.removedForce = append(f.removedForce, force)
+	return plan, nil
 }
 
 func deviceTestServer(t *testing.T, storeImpl DeviceStore, prober device.Prober) *httptest.Server {
@@ -377,5 +403,126 @@ func TestDeviceRoutesAnswer501WithoutASeam(t *testing.T) {
 		"name": "x", "sshAddress": "ssh://a@b:22",
 	}, &refusal); code != http.StatusNotImplemented {
 		t.Fatalf("unwired add status = %d, want 501", code)
+	}
+}
+
+// seededDependencyStore returns a fake with one device whose removal plan has
+// one root sandbox, one child, one session selection and one bot grant.
+func seededDependencyStore(t *testing.T, tenant uuid.UUID) *fakeDeviceStore {
+	t.Helper()
+	storeImpl := newFakeDeviceStore()
+	if _, err := storeImpl.CreateDevice(context.Background(), store.DeviceRecord{
+		TenantID: tenant, DeviceID: "local", Name: "local",
+		SSHAddress: "ssh://deploy@10.0.4.21:22", RootAddress: "device://local",
+		OwnerBotID: "owner", Probed: true, Status: device.StatusOnline,
+	}); err != nil {
+		t.Fatalf("seed device: %v", err)
+	}
+	storeImpl.dependencies["local"] = store.DeviceDependencies{
+		DeviceID: "local",
+		Blocking: true,
+		Sandboxes: []store.DeviceSandboxDependency{
+			{SandboxID: "device://local", Role: store.DeviceDependencyRoleRoot, Reason: store.DeviceDependencyReasonDeviceRoot, Access: "read,write", OwnerBotID: "owner"},
+			{SandboxID: "sandbox://local/support", ParentAddress: "device://local", Role: store.DeviceDependencyRoleChild, Reason: store.DeviceDependencyReasonChildSandbox, Access: "read,write", OwnerBotID: "owner"},
+		},
+		Sessions: []store.DeviceSessionDependency{
+			{SessionID: "s-1", SandboxID: "sandbox://local/support", Reason: store.DeviceDependencyReasonSessionUsesSandbox},
+		},
+		BotGrants: []store.DeviceBotGrantDependency{
+			{BotID: "owner", SandboxID: "sandbox://local/support", Access: "read,write", Reason: store.DeviceDependencyReasonBotGrant},
+		},
+		ProjectGrants: []store.DeviceProjectGrantDependency{},
+	}
+	return storeImpl
+}
+
+// TestDeviceDependenciesEndpointIsTheOnePlan pins sentence 4: the GUI/CLI read
+// gets the same structured plan the default refusal and the force answer carry.
+func TestDeviceDependenciesEndpointIsTheOnePlan(t *testing.T) {
+	tenant := uuid.New()
+	storeImpl := seededDependencyStore(t, tenant)
+	server := deviceTestServer(t, storeImpl, &recordingProber{reachable: true})
+
+	var answer struct {
+		Dependencies store.DeviceDependencies `json:"dependencies"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/devices/local/dependencies", tenant, nil, &answer); code != http.StatusOK {
+		t.Fatalf("dependencies status = %d", code)
+	}
+	if !answer.Dependencies.Blocking || len(answer.Dependencies.Sandboxes) != 2 ||
+		len(answer.Dependencies.Sessions) != 1 || len(answer.Dependencies.BotGrants) != 1 {
+		t.Fatalf("dependencies = %+v", answer.Dependencies)
+	}
+	if answer.Dependencies.Sandboxes[1].Reason != store.DeviceDependencyReasonChildSandbox {
+		t.Fatalf("child reason = %q, want the stable token", answer.Dependencies.Sandboxes[1].Reason)
+	}
+
+	var missing map[string]any
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/devices/ghost/dependencies", tenant, nil, &missing); code != http.StatusNotFound {
+		t.Fatalf("missing device dependencies status = %d, want 404", code)
+	}
+}
+
+// TestRemoveDeviceRefusesWithTheDependencyList pins sentence 2: the default is
+// a 409 whose body names each derived object and why, not a bare conflict.
+func TestRemoveDeviceRefusesWithTheDependencyList(t *testing.T) {
+	tenant := uuid.New()
+	storeImpl := seededDependencyStore(t, tenant)
+	server := deviceTestServer(t, storeImpl, &recordingProber{reachable: true})
+
+	var refusal struct {
+		Code         string                   `json:"code"`
+		Dependencies store.DeviceDependencies `json:"dependencies"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodDelete, server.URL+"/v1/devices/local", tenant, nil, &refusal); code != http.StatusConflict {
+		t.Fatalf("default remove status = %d, want 409", code)
+	}
+	if refusal.Code != "device_has_dependencies" {
+		t.Fatalf("code = %q, want device_has_dependencies", refusal.Code)
+	}
+	if !refusal.Dependencies.Blocking || len(refusal.Dependencies.Sandboxes) != 2 ||
+		len(refusal.Dependencies.Sessions) != 1 {
+		t.Fatalf("refusal dependencies = %+v", refusal.Dependencies)
+	}
+	if _, err := storeImpl.GetDevice(context.Background(), tenant, "local"); err != nil {
+		t.Fatalf("the refused removal deleted the device: %v", err)
+	}
+	if len(storeImpl.removedForce) != 0 {
+		t.Fatalf("a refused removal reached the cascade: %v", storeImpl.removedForce)
+	}
+}
+
+// TestRemoveDeviceForceCascadesAndEchoesThePlan pins sentence 3 at the HTTP
+// edge: force reaches the store, the device goes, and the answer echoes the
+// plan that was acted on.
+func TestRemoveDeviceForceCascadesAndEchoesThePlan(t *testing.T) {
+	tenant := uuid.New()
+	storeImpl := seededDependencyStore(t, tenant)
+	server := deviceTestServer(t, storeImpl, &recordingProber{reachable: true})
+
+	var answer struct {
+		DeviceID     string                   `json:"deviceId"`
+		Removed      bool                     `json:"removed"`
+		Dependencies store.DeviceDependencies `json:"dependencies"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodDelete, server.URL+"/v1/devices/local?force=true", tenant, nil, &answer); code != http.StatusOK {
+		t.Fatalf("force remove status = %d", code)
+	}
+	if answer.DeviceID != "local" || !answer.Removed || !answer.Dependencies.Blocking {
+		t.Fatalf("force answer = %+v", answer)
+	}
+	if len(answer.Dependencies.Sandboxes) != 2 || len(answer.Dependencies.Sessions) != 1 {
+		t.Fatalf("force echoed a different plan: %+v", answer.Dependencies)
+	}
+	if _, err := storeImpl.GetDevice(context.Background(), tenant, "local"); !errors.Is(err, store.ErrDeviceNotFound) {
+		t.Fatalf("device after force = %v", err)
+	}
+	if len(storeImpl.removedForce) != 1 || !storeImpl.removedForce[0] {
+		t.Fatalf("force flag at the store = %v, want [true]", storeImpl.removedForce)
+	}
+
+	var bad map[string]any
+	if code := doJSON(t, server.Client(), http.MethodDelete, server.URL+"/v1/devices/local?force=yes", tenant, nil, &bad); code != http.StatusBadRequest {
+		t.Fatalf("force=yes status = %d, want 400 (a typo must not silently mean false)", code)
 	}
 }
