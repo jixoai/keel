@@ -207,6 +207,50 @@ func (s *Store) deviceExistsIn(ctx context.Context, db projectDB, tenantID uuid.
 	return nil
 }
 
+// lockDeviceRemovalRows serializes a removal against every writer that could
+// add derived objects. PostgreSQL takes FOR UPDATE on the device row and then
+// on all current sandbox rows in sandbox_id order; the device lock blocks new
+// sandboxes (the sandboxes FK's KEY SHARE waits on it), and the sandbox locks
+// block new session selections/project grants/bot grants (their FKs also take
+// KEY SHARE). A writer that already committed before these locks appears in the
+// plan and changes the hash; a writer that arrives during the transaction waits
+// and then fails because the rows are gone. SQLite's tenant write transaction
+// already excludes other writers, so it needs no explicit lock.
+func (s *Store) lockDeviceRemovalRows(ctx context.Context, db projectDB, tenantID uuid.UUID, deviceID string) error {
+	lock := ""
+	if s.sqlite == nil {
+		lock = " FOR UPDATE"
+	}
+	var one int
+	err := db.QueryRow(ctx, s.projectQuery(
+		`SELECT 1 FROM devices WHERE tenant_id = ? AND device_id = ?`+lock),
+		s.projectIDArg(tenantID), deviceID).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, ErrNotFound) {
+		return ErrDeviceNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("store: lock device for removal: %w", err)
+	}
+	// Stable order: two removals of the same device serialize on the device row
+	// first, and a future multi-device operation cannot invert sandbox order.
+	rows, err := db.Query(ctx, s.projectQuery(
+		`SELECT sandbox_id FROM sandboxes
+		  WHERE tenant_id = ? AND device_id = ?
+		  ORDER BY sandbox_id`+lock),
+		s.projectIDArg(tenantID), deviceID)
+	if err != nil {
+		return fmt.Errorf("store: lock device sandboxes for removal: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var sandboxID string
+		if err := rows.Scan(&sandboxID); err != nil {
+			return fmt.Errorf("store: scan locked sandbox: %w", err)
+		}
+	}
+	return rows.Err()
+}
+
 // loadDeviceDependencies collects the plan inside one transaction. Every slice
 // is initialized so the wire answer is [] rather than null.
 func (s *Store) loadDeviceDependencies(ctx context.Context, db projectDB, tenantID uuid.UUID, deviceID string) (DeviceDependencies, error) {

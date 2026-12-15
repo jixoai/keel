@@ -41,7 +41,7 @@ A Device MUST store its SSH target (`ssh://user@host:port`) separately from its 
 
 ### Requirement: Device removal is guarded and cascades
 
-Adding a Device MUST preserve the SSH target and create its root Sandbox. Device → Sandbox is the first source → derived pair: removing a Device necessarily changes every Sandbox on it and the Project/Bot/Session association rows that point at them. The conservative default MUST refuse when a child Sandbox or a Session selection would change, with a structured error that names every derived object and its reason. `--force` MUST present the `planHash` of the dependency list it read, MUST remove exactly those listed objects in one transaction, and MUST NOT re-plan: if the list changed, the server MUST answer `device_dependencies_changed` with the fresh plan and delete nothing. Any failure MUST roll the whole removal back. The dependency list and its hash MUST come from one server projection used by both the GUI dialog and the force path.
+Adding a Device MUST preserve the SSH target and create its root Sandbox. Device → Sandbox is the first source → derived pair: removing a Device necessarily changes every Sandbox on it and the Project/Bot/Session association rows that point at them. The conservative default MUST refuse when a child Sandbox or a Session selection would change, with a structured error that names every derived object and its reason. `--force` MUST present the `planHash` of the dependency list it read, MUST remove exactly those listed objects in one transaction, and MUST NOT re-plan: if the list changed, the server MUST answer `device_dependencies_changed` with the fresh plan and delete nothing. The removal transaction MUST lock the device row and its Sandbox rows in a stable order before reading the plan and hold those locks through the delete, so a concurrent dependency insert either appears in the plan/refusal or fails because the rows are gone; it MUST NOT be cascade-deleted unlisted. Any failure MUST roll the whole removal back. The dependency list and its hash MUST come from one server projection used by both the GUI dialog and the force path.
 
 The earlier `device_current_immutable` claim is explicitly superseded in this slice: Keel has no current-device marker yet, so there is no such guard to enforce. When that concept lands it is an independent check, not part of the dependency refusal and not a substitute for `planHash`.
 
@@ -69,6 +69,11 @@ The earlier `device_current_immutable` claim is explicitly superseded in this sl
 - **THEN** the server MUST answer `device_dependencies_changed` with the fresh plan and delete no row
 - **AND** the GUI MUST refresh its list from that answer and require a new confirmation
 - **AND** the CLI MUST print the fresh list and require `--plan <newHash>`
+
+#### Scenario: a concurrent selection cannot be cascade-deleted unlisted
+- **WHEN** a Session selection (or project/Bot grant) is inserted while a force removal is in flight
+- **THEN** the insert MUST either commit before the removal locks (and the stale hash MUST refuse) or block on the locked Sandbox rows and fail once the removal commits
+- **AND** a successful force MUST never delete a selection that was absent from its plan
 
 #### Scenario: GUI and force share one dependency list
 - **WHEN** the device settings removal dialog opens

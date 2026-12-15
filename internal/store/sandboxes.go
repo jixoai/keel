@@ -640,12 +640,25 @@ func (s *Store) DeleteDevice(ctx context.Context, tenantID uuid.UUID, deviceID s
 	}
 	var dependencies DeviceDependencies
 	err := s.projectWrite(ctx, tenantID, func(db projectDB) error {
-		if err := s.deviceExistsIn(ctx, db, tenantID, deviceID); err != nil {
+		// TOCTOU: the hash comparison is only meaningful if the rows cannot
+		// change between the read and the delete. Lock the device row and every
+		// sandbox row (stable id order) before loading the plan; PostgreSQL FK
+		// checks take KEY SHARE on the referenced rows, so a concurrent
+		// sandbox/session/project/bot insert either commits before these locks
+		// (and lands in the plan → hash mismatch) or waits until the removal
+		// commits (and then fails because the rows are gone). SQLite's tenant
+		// write transaction is already exclusive.
+		if err := s.lockDeviceRemovalRows(ctx, db, tenantID, deviceID); err != nil {
 			return err
 		}
 		plan, err := s.loadDeviceDependencies(ctx, db, tenantID, deviceID)
 		if err != nil {
 			return err
+		}
+		if s.deviceRemoveLocked != nil {
+			// Test seam: the transaction holds the locks and the plan is in
+			// memory; a concurrency test can drive an insert from here.
+			s.deviceRemoveLocked()
 		}
 		if force {
 			if plan.PlanHash != expectedPlanHash {
