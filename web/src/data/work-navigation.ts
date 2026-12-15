@@ -74,6 +74,11 @@ class WorkNavigationStore {
    * only `listProjects` + `getProjectDetail` (change
    * keel-project-board-embedding), not the pin surface. */
   readonly projectsAvailable = signal(false);
+  /** The first Project-list attempt finished (success, a read error, or no
+   * Project API). It separates "still reading" from "this transport cannot
+   * list Projects", so a surface does not show an error while the read is in
+   * flight. */
+  readonly projectsResolved = signal(false);
   readonly expandedProjects = signal<string[]>([]);
   readonly selectedProjectId = signal<string | null>(null);
   readonly selectedSessionId = signal<string | null>(null);
@@ -137,6 +142,7 @@ class WorkNavigationStore {
     this.pinsError.set(null);
     this.apiAvailable.set(false);
     this.projectsAvailable.set(false);
+    this.projectsResolved.set(false);
     this.loading.set(false);
     this.refreshing.set(false);
   }
@@ -187,22 +193,28 @@ class WorkNavigationStore {
       this.projects.set([]);
       this.projectDetails.set({});
       this.projectsAvailable.set(false);
+      this.projectsResolved.set(false);
       this.projectsLoaded = false;
       return;
     }
     const api = this.projectsApi();
     if (!api) {
       this.projectsAvailable.set(false);
+      this.projectsResolved.set(true);
       return;
     }
     this.projectsAvailable.set(true);
-    if (this.projectsLoaded) return;
+    if (this.projectsLoaded) {
+      this.projectsResolved.set(true);
+      return;
+    }
     if (this.projectsTask) {
       await this.projectsTask;
       return;
     }
     const scope = this.scope();
     const live = () => this.liveProjects(scope, api);
+    this.projectsResolved.set(false);
     this.projectsTask = (async () => {
       try {
         const projects = await api.listProjects();
@@ -213,8 +225,12 @@ class WorkNavigationStore {
         this.projectDetails.set(Object.fromEntries(entries));
         this.projectsError.set(null);
         this.projectsLoaded = true;
+        this.projectsResolved.set(true);
       } catch (error) {
-        if (live()) this.projectsError.set(errorMessageOf(error));
+        if (live()) {
+          this.projectsError.set(errorMessageOf(error));
+          this.projectsResolved.set(true);
+        }
       } finally {
         // This task is the module's only one: a concurrent caller awaited it
         // instead of starting a second read.
@@ -321,6 +337,7 @@ class WorkNavigationStore {
           this.projectsError.set(null);
           this.projectsLoaded = false;
           this.projectsAvailable.set(false);
+          this.projectsResolved.set(false);
           return;
         }
         try {
@@ -334,8 +351,12 @@ class WorkNavigationStore {
           this.projectsError.set(null);
           this.projectsLoaded = true;
           this.projectsAvailable.set(true);
+          this.projectsResolved.set(true);
         } catch (error) {
-          if (live()) this.projectsError.set(errorMessageOf(error));
+          if (live()) {
+            this.projectsError.set(errorMessageOf(error));
+            this.projectsResolved.set(true);
+          }
         }
       };
       const readPins = async () => {

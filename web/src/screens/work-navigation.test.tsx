@@ -174,7 +174,7 @@ test("work navigation: Project Board section has an honest empty state", async (
   await app.waitFor("id:work-project-toggle-project-board-harness", { timeout: 30_000 });
   await app.press("id:work-project-toggle-project-board-harness");
   await app.waitFor("id:project-board-empty-project-board-harness", { timeout: 30_000 });
-  expect(app.texts().join("\n")).toContain("还没有 Board 工作");
+  expect(app.texts().join("\n")).toContain("已读取的任务里还没有 Board 工作");
 }, 120_000);
 
 test("work navigation: Project Board section shows a read error with retry", async () => {

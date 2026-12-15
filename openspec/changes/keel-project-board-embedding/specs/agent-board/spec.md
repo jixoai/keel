@@ -19,6 +19,11 @@ Board 队列 MUST 提供 Project 过滤：仅当调用者同时持有 `board.rea
 - **AND** rows attributed to any other actor are hidden
 - **THEN** the URL carries `project=<id>` and reopening a task keeps it
 
+#### Scenario: cold board mount offers the filter
+- **WHEN** the reader opens `/board` directly while holding `board.read` and `project.read`
+- **THEN** the Project select MUST be available without visiting the Work screen first
+- **AND** a subsequent actor/session read that completes later MUST re-derive the filter, not leave an empty actor set
+
 #### Scenario: permission gate requires both keys
 - **WHEN** the reader holds `board.read` but not `project.read`
 - **THEN** the Project select MUST NOT be offered

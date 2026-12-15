@@ -178,6 +178,27 @@ test("TUI: Project 筛选读取失败时给错误面与重试", async () => {
   expect(view.shows("id:board-row-798")).toBe(false);
 }, 120_000);
 
+test("TUI: 冷启动 /board 也提供 Project 筛选（无需先访问工作页）", async () => {
+  const view = await harness(1440, "project-cold");
+  await view.waitFor("id:board-row-812", { timeout: 20_000 });
+  await view.waitFor("id:board-filter-project", { timeout: 20_000 });
+  expect(view.texts().join("\n")).toContain("全部项目");
+}, 120_000);
+
+test("TUI: 没有 project.read 时不出现 Project 筛选", async () => {
+  const noRead = await harness(1440, "project-cold-no-read");
+  await noRead.waitFor("id:board-row-812", { timeout: 20_000 });
+  expect(noRead.shows("id:board-filter-project")).toBe(false);
+  expect(noRead.texts().join("\n")).not.toContain("全部项目");
+}, 120_000);
+
+test("TUI: Board actor 晚到后 Project 筛选重新推导，不冻结为空窗口", async () => {
+  const view = await harness(1440, "project-late-actors");
+  await view.waitFor("id:board-filter-project", { timeout: 20_000 });
+  await view.waitFor("id:board-row-824", { timeout: 20_000 });
+  expect(view.shows("id:board-queue-empty-project")).toBe(false);
+}, 120_000);
+
 test("TUI: board 次要频道栏默认收起并可通过键盘按钮展开", async () => {
   const view = await openBoardAt(390, 844);
   await view.waitFor("id:board-queue");

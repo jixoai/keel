@@ -23,6 +23,12 @@ Projects 模式 MUST 在展开的 Project 下展示该 Project 的 Board 工作�
 - **THEN** the task MUST NOT appear in that Project's Board work
 - **AND** the Project's Board work MUST NOT list a channel with no matching task
 
+#### Scenario: count and empty are honest about the loaded window
+- **WHEN** the Project section derives from the queue's loaded page
+- **THEN** its count copy MUST say the tasks are loaded/read, not a total
+- **AND** the empty copy MUST name the loaded window
+- **AND** it MUST offer load-more while the queue has more pages
+
 #### Scenario: board module off hides the section
 - **WHEN** the deployment does not expose the `board` capability
 - **THEN** the Project surface MUST NOT render the Board work section

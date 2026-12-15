@@ -34,6 +34,7 @@ import { KeelApiError, KeelHttp } from "../../data/http";
 import type { BoardApi, BoardChannelView, BoardSyncEntryView } from "../../data/board-wire";
 import { FixtureBoard } from "../../data/fixture-board";
 import { fixtureBotId } from "../../data/fixture-identity";
+import type { IdentityApi } from "../../data/identity-api";
 import { boardStore } from "../../data/board";
 import { setDeploymentCapabilities, setClientCapabilities } from "../../data/capabilities";
 import { setEffectivePermissions } from "../../data/permissions";
@@ -135,6 +136,7 @@ function permissions(): Record<string, "own" | "team" | "tenant" | "all"> {
     case "no-channels-reader":
       return { ...READER };
     case "project-permission":
+    case "project-cold-no-read":
       // board.read holds, project.read does not: the filter must name the
       // missing key and never show an unfiltered queue.
       return { "board.read": "tenant", "task.read": "team" };
@@ -580,6 +582,17 @@ function transport(): BoardApi {
     };
     return base;
   }
+  if (name === "project-late-actors") {
+    // The Project resolution can finish before the Board's actor read. The
+    // page must re-derive when the actors arrive instead of freezing an empty
+    // actor set (review P2).
+    const actors = base.boardActors.bind(base);
+    base.boardActors = async (limit = 200) => {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      return actors(limit);
+    };
+    return base;
+  }
   return base;
 }
 
@@ -607,7 +620,20 @@ function Harness() {
     setEffectivePermissions(permissions(), false);
     const base = typeof params.base === "string" ? params.base : "";
     store.setBoardTransport(scenario() === "sse-live" && base ? new KeelHttp(base) : transport());
-    if (scenario().startsWith("project-")) workNavigation.setApiForTest(projectApi);
+    // The harness shares the app's singletons across scenarios in one test
+    // process. Clear the Work projection and its injected transport first, or
+    // a previous project scenario leaves `projectsAvailable` true and the
+    // Project select appears on a scenario that never had the key.
+    workNavigation.clearSession();
+    if (scenario().startsWith("project-")) {
+      workNavigation.setApiForTest(projectApi);
+    } else {
+      workNavigation.setApiForTest(null);
+      // The live client would answer `listAccounts`, so `identityApi()` would
+      // expose a real Project surface. This stub names no Projects at all: the
+      // non-project scenarios keep the filter off.
+      store.setIdentityTransport({ listAccounts: async () => ({ items: [], limit: 100, hasMore: false }) } as unknown as IdentityApi);
+    }
     store.auth.set("ok");
     boardStore.reset();
     const taskId = typeof params.task === "string" ? params.task : null;
@@ -620,11 +646,13 @@ function Harness() {
             ? "channel=work"
             : scenario() === "project-empty"
               ? "project=project-empty"
-              : scenario().startsWith("project-")
-                ? `project=${PROJECT_ID}`
-                : typeof params.search === "string"
-                  ? params.search
-                  : "";
+              : scenario() === "project-cold" || scenario() === "project-cold-no-read"
+                ? ""
+                : scenario().startsWith("project-")
+                  ? `project=${PROJECT_ID}`
+                  : typeof params.search === "string"
+                    ? params.search
+                    : "";
     if (scenario() === "sync-reader") store.openBoard("sync");
     else if (scenario().startsWith("sync-")) store.openBoard("sync");
     else if (scenario().startsWith("automation-")) store.openBoard("automation");

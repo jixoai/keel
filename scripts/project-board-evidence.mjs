@@ -239,6 +239,20 @@ async function main() {
     for (const theme of themes) {
       const prefix = `${width}x${height}-${theme}`;
       await ready(width, height, theme);
+      // Cold `/board`: the Project select must be offered without visiting
+      // Work first (review P1). On the phone the filter lives in its sheet.
+      await click(width <= 767 ? "books-tab-board" : "books-chapter-board");
+      await wait(exists("board-page"), 30000);
+      if (width < 768) await click("board-filter-open");
+      await wait(exists("board-filter-project"), 30000);
+      if (width < 768) {
+        await evaluate(`document.querySelector(${JSON.stringify(selector("board-filter-project"))})?.scrollIntoView({ block: "center" })`);
+        await pause(200);
+      }
+      const coldFacts = await captureViewport(`${prefix}-board-cold`);
+      check(`${prefix}: cold board offers the project select`, await evaluate(exists("board-filter-project")), {});
+      check(`${prefix}: cold board names all projects`, coldFacts.text.includes("全部项目"), {});
+      await ready(width, height, theme);
       await openProject();
       const projectFacts = await captureViewport(`${prefix}-project-page`);
       await captureElement(`${prefix}-project`, `project-board-work-${project}`);

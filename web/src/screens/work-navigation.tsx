@@ -787,15 +787,30 @@ function ProjectBoardSection(props: { project: WorkProject; botIds: string[] }) 
           <EmptyTitle label={t("work.project.board.emptyTitle")} />
           <EmptyDescription label={t("work.project.board.emptyBody")} />
           <EmptyContent>
-            <Button
-              testID={`project-board-open-empty-${props.project.projectId}`}
-              variant="ghost"
-              size="sm"
-              icon="layers"
-              label={t("work.project.board.open")}
-              onPress={openWork}
-              style={touchTargetStyle(isMobile())}
-            />
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+              <If when={boardStore.hasMore()}>
+                <Button
+                  testID={`project-board-load-more-empty-${props.project.projectId}`}
+                  variant="outline"
+                  size="sm"
+                  icon="refresh"
+                  label={boardStore.queueMore() ? t("work.project.board.loadingMore") : t("work.project.board.loadMore")}
+                  loading={boardStore.queueMore()}
+                  accessibilityLabel={t("work.project.board.loadMoreA11y")}
+                  onPress={() => void boardStore.loadMore()}
+                  style={touchTargetStyle(isMobile())}
+                />
+              </If>
+              <Button
+                testID={`project-board-open-empty-${props.project.projectId}`}
+                variant="ghost"
+                size="sm"
+                icon="layers"
+                label={t("work.project.board.open")}
+                onPress={openWork}
+                style={touchTargetStyle(isMobile())}
+              />
+            </View>
           </EmptyContent>
         </Empty>
       </If>
@@ -845,6 +860,19 @@ function ProjectBoardSection(props: { project: WorkProject; botIds: string[] }) 
             </Text>
           </If>
           <View style={{ flex: 1 }} />
+          <If when={boardStore.hasMore()}>
+            <Button
+              testID={`project-board-load-more-${props.project.projectId}`}
+              variant="outline"
+              size="sm"
+              icon="refresh"
+              label={boardStore.queueMore() ? t("work.project.board.loadingMore") : t("work.project.board.loadMore")}
+              loading={boardStore.queueMore()}
+              accessibilityLabel={t("work.project.board.loadMoreA11y")}
+              onPress={() => void boardStore.loadMore()}
+              style={touchTargetStyle(isMobile())}
+            />
+          </If>
           <Button
             testID={`project-board-open-${props.project.projectId}`}
             variant="outline"

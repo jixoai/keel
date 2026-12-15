@@ -1244,41 +1244,54 @@ export function BoardPage() {
     else boardStore.closeThread();
     if (nextView === "sync") void boardStore.loadSync();
     if (nextView === "automation") void boardStore.loadAutomation();
+  });
 
-    // Resolve the Project filter (change keel-project-board-embedding). It is
-    // two existing facts joined here: the Project's Bots (explicit members +
-    // linked-session Bots) and the Board actor whose handle is that Bot ID.
-    // Reading the actor/project signals inside the effect makes a late board
-    // boot or a whoami change resolve again; `projectFilterRetry` is the
-    // reader's explicit retry.
-    projectFilterRetry();
-    if (!parsed.project) {
+  // The Project filter has its own effect: its dependencies (Projects, Board
+  // actors, sessions, the reader's retry) change without a route change, and
+  // folding them into the route effect would restart the Board stream on every
+  // resolution. Reads here are synchronous so a late actor/session load
+  // re-derives instead of freezing an empty actor set. The Project list is
+  // loaded on every Board mount when the key is held, so a cold `/board`
+  // offers the filter without visiting Work first.
+  effect(() => {
+    if (store.route() !== "board") {
       if (boardStore.projectPhase() !== "idle") boardStore.setProjectFilter("idle");
       return;
     }
-    if (!can("project.read")) {
+    const projectId = boardQueryFromSearch(store.routeSearch()).project;
+    projectFilterRetry();
+    const projectsReadable = can("project.read");
+    if (projectsReadable) void workNavigation.ensureProjects();
+    const projectsAvailable = workNavigation.projectsAvailable();
+    const projectsResolved = workNavigation.projectsResolved();
+    const projectDetails = workNavigation.projectDetails();
+    const projectsError = workNavigation.projectsError();
+    const sessions = store.sessions();
+    const actors = boardStore.actors();
+    if (!projectId) {
+      if (boardStore.projectPhase() !== "idle") boardStore.setProjectFilter("idle");
+      return;
+    }
+    if (!projectsReadable) {
       boardStore.setProjectFilter("permission");
       return;
     }
-    boardStore.setProjectFilter("loading");
-    void (async () => {
-      await workNavigation.ensureProjects();
-      if (token !== routeToken) return;
-      if (!workNavigation.projectsAvailable()) {
-        boardStore.setProjectFilter("disabled");
-        return;
-      }
-      const detail = workNavigation.projectDetails()[parsed.project];
-      if (!detail) {
-        boardStore.setProjectFilter("error", [], workNavigation.projectsError() ?? null);
-        return;
-      }
-      const botIds = projectWorkBotIds(
-        { members: detail.members, sessionIds: detail.sessionIds },
-        store.sessions(),
-      );
-      boardStore.setProjectFilter("ready", projectBoardActorIds(boardStore.actors(), botIds));
-    })();
+    if (!projectsAvailable) {
+      // No API yet: the list read is still in flight (loading) or this
+      // transport cannot list Projects at all (disabled).
+      boardStore.setProjectFilter(projectsResolved ? "disabled" : "loading");
+      return;
+    }
+    const detail = projectDetails[projectId];
+    if (!detail) {
+      boardStore.setProjectFilter("error", [], projectsError ?? null);
+      return;
+    }
+    const botIds = projectWorkBotIds(
+      { members: detail.members, sessionIds: detail.sessionIds },
+      sessions,
+    );
+    boardStore.setProjectFilter("ready", projectBoardActorIds(actors, botIds));
   });
 
   keymap.bind(
