@@ -1,6 +1,6 @@
 # Keel 交付编排（workflow.md）
 
-> 事实基准：2026-12-15，`origin/main = a696aa8e`（v0.20.0–v0.20.3 已发；#322/#323/#328/#333–#337 已合；#305/#307/#318/#324/#326 已闭）。
+> 事实基准：2026-12-15，`origin/main = 983b27d5`（v0.20.0–v0.20.5 已发；#322/#323/#328/#333–#337/#356/#357/#360/#362/#363/#366/#367 已合；#145/#161/#235/#303/#305/#307/#308/#318/#324/#326 已闭；open issues 35）。
 > 这是编排视图，不替代 issue / OpenSpec / PR 档案；具体行为变化以各 issue 和 change 为准。
 > 自明性规则：每个“在跑”的项必须有 **owner、branch/worktree、下一道门、证据位置**；缺一项就标“未开始”，不写“推进中”。
 
@@ -20,16 +20,23 @@
 | 293 | Bots/Projects/Sessions 导航 Phase 3a | 写（已发） | main `219153a1` | A/B/C MERGE；四档 viewport+滚动断言 26/26；P2/P3 归档 #306 | 已随 v0.20.0 发布 |
 | 296 | board 3/4 被不可收纳内容占据 | 写（已发） | PR #304 · main `cfc52577` | A/B/C MERGE；可展开频道上下文、标题 28/34、五态证据 | 已随 v0.20.0 发布 |
 | 305 | Project 侧关联 Session 越权 | 写（已发） | PR #310 · main `03ce1387` | 三处写入口在 store 前 `session.read` fail-closed；P2 归档 #311 | 已随 v0.20.0 发布 |
-| — | v0.20.0–v0.20.3 发布 | 发版（已完成） | tags `42d4c5b9` / `ef62179c` / `525f109c` / `a696aa8e` | 四版 release 全绿；每版 6/6 资产 digest 对表通过；父仓指针 `6487b100` / `07190726` / `32e5f9d6` / fde2e#89 `5ae5e426`；预览 alpha-v0200/v0201/v0202/v0203 | 已交付 |
+| — | v0.20.0–v0.20.5 发布 | 发版（已完成） | tags `42d4c5b9` / `ef62179c` / `525f109c` / `a696aa8e` / `622e5116` / `0734cc58` | 六版 release 全绿；每版 6/6 资产 digest 对表通过；父仓指针 `6487b100` / `07190726` / `32e5f9d6` / fde2e#89 `5ae5e426` / #90 `f76af3f8` / #91 `3043ef7d`；预览 alpha-v0200…v0205 | 已交付 |
+| 235 | self-hosted macOS runner | 发版基础设施（已决） | issue #235 · fde2e `.github/workflows` | Owner 提供常驻组织级 runner（`self-hosted/macOS/ARM64`，`gaubee-m6-local-01/02`），v0.20.5 起 Release 不再临时注册；NSH 工具缓存需预置 | 已关闭；回退方案见 release notes |
+| 356 | decision 残余 P2（#308） | 写（已合） | PR #356 · main `22a52e32` | 插件生命周期 decision kind 收紧；citations 锚点复位；A/B/C MERGE | v0.20.6/0.21 候选内容已并入 main |
+| 357 | 1000 会话 TUI 首帧性能（#303） | 写（已合） | PR #357 · main `3f87dbbf` | snapshot 批量 hydration（一次 notify）；mount-count 预算进 CI；A/B/C MERGE | 已交付；残余 P2 归 #306 类 |
+| 360 | bash 面模块契约 | 文档（已合） | PR #360 · main `f3789dee` | `openspec validate --strict` 通过；A/B/C MERGE（5 个文档 P2 已修） | 已交付 |
+| 367 | bash slice 1a：sandbox 只读 CLI + 行可见性 | 写（已合） | PR #367 · main `95151b9a` | `internal/modulecli` 闭表/信封/退出码；`sandbox list/show`、`session sandbox list`；行可见性在 store 查询内 fail-closed；accessgate 编码路径越权已修（真实 Gate+ServeMux 回归）；A/B/C MERGE | 已交付；B.3 profile 绑定留 slice 3 |
+| 362 | sandbox guardian 决策链（#159 切片） | 写（已合） | PR #362 · main `983b27d5` | alias 回归 + HTTP owner 授权 + deadline/answer/cancel 线性化（`Expire` 落盘 + answered-row 消费）；A/B/C 五轮后 MERGE（976 pass/0 fail）；3 个 P2 记 #159 | 已交付；宿主能力/`run` 为下一刀 |
+| 363 | Settings IA + provider logo + 三栏（#145/#161） | 写（已合） | PR #363 · main `344a5abf` | P0 provider logo 真运行时已修；五态补齐；books 测试跟新导航（shard c 410/412）；A/B/C MERGE；已关闭 #145/#161 | 已交付；P2 在 #368 |
+| 228 | Project×Board 只读嵌入（Phase 3c 前置） | 写（已合） | PR #366 · main `4d730f3e` | 只读推导（project_members + linked sessions），无 schema；冷 `/board`/`?project=` 五态有真实测试；16 张证据 60/60；A/B/C MERGE | 已交付；`project_board_channels` v27 为后续 |
 | — | ComponentsPreview Phase 1（协作者） | 写（进行中） | issue #316 · `task/feat-components-preview-shell` · Vision | preview 28/28 通过；marker transport 与 InputGroup 响应式 bug 修复中；1.1c NOT GREEN；不触碰生产路由 | 修复后重采 canonical report |
 | — | #301 OpenSpec archive | 文档（已合） | PR #319 · main `27448863` | MODIFIED→ADDED 修正；spec 已生成；20 张证据随 change 归档 | 已交付 |
 | 318 | fixture createdAt 同毫秒排序 flake | 测试（已修） | PR #334 · main `171cba71` | seed `createdAt` 改为最早事件时间戳派生；`Project chip` 20/20、完整 TUI 25/25；mutation 5ms tick 复现旧失败；issue 已闭 | 已交付 |
 | 324 | decision 流 P2（connecting 窗口/重试/Retry-After） | 写（已发） | PR #335 · main `aa8e9529` | replacement connecting 窗口 arm Poll B；清理重试每 tick 复查；瞬时 resume 同 requestId 重试一次；Retry-After 数值测试；A/B/C MERGE | 已随 v0.20.3 发布 |
 | 326 | 身份图标 blob 生命周期 + 去 oracle | 写（已发） | PR #336 · main `d32e12c1` | retain/release 走既有 reaper；共享 blob 保留到最后一引用；PG 按 UUID 排序行锁；统一拒绝 body；A/B/C MERGE（含 PG mutation） | 已随 v0.20.3 发布 |
 | 307 | decision 敏感标记 + 掩码输入 | 写（已发） | PR #337 · main `19ea89ae` | 服务端 `sensitive` 贯通 SQLite/PG/HTTP/SSE/chat-surface；TUI 掩码截图级证据；浏览器 password field UNCOVERED；A/B/C MERGE | 已随 v0.20.3 发布 |
-| 235 | self-hosted runner 去留 | 已回退 | `jixoai/keel#235` | v0.20.1–v0.20.3 三次发布均在 `macos-15` 15 分钟排队取消后临时用本机 runner（macos-13）完成，用后删除/恢复 `["macos-15"]`；runner 数 0 | 是否常驻待 Owner |
 
-**没有在跑的重活**：所有未列出的 issue 都在下面的批次里排队；不存在“其实有人在改但没写在这里”的隐藏工作。
+**上表即全部在跑的工作**：未列出的 issue 都在下面的批次里排队；不存在“其实有人在改但没写在这里”的隐藏工作。
 
 ---
 
@@ -40,19 +47,19 @@
 | Phase 1 | Quiet Workshop：shell / 导航 / 令牌 / 组件 / 明暗 / 390·1280 | 已合 `9044fa53`（#230），v0.18.0 已发 | v0.18.0 产品清单 ⒈ |
 | Phase 2 | working conversation：会话列、Composer 卡、审批按钮、工具组、面包屑 i18n | 已合 `478783f2`（#267），v0.19.0 已发 | v0.19.0 产品清单 ⒈–⒎ |
 | Phase 3a | work-navigation：Bots/Projects/Sessions 三模式、Project 创建、Pin | 已合 `219153a1`（#293），随 v0.20.0 发布 | PR #293；#306 |
-| Phase 3b | Sandbox 授权组 UI、Device/Sandbox 页 | 未开始；数据层 #289/#291 已合 | `keel-work-ia` tasks C/D |
-| Phase 3c | Project×Board、复合 Logo 编辑器 | 未开始；正交、二阶段 | `keel-work-ia` tasks D/E |
-| 修正项 | board 布局 #296、approval/字号/轮询 #299、decision 流/图标 P2 | 全部随 v0.20.0–v0.20.3 交付；敏感输入 #307 随 v0.20.3 | #296 / #299 / #317 / #322 / #337 |
+| Phase 3b | Sandbox 授权组 UI、Device/Sandbox 页 | 后端 guardian 决策链已合 `983b27d5`；只读 sandbox CLI（#367）已合；UI 未开始 | PR #362；#367；`keel-work-ia` tasks C/D |
+| Phase 3c | Project×Board、复合 Logo 编辑器 | Project×Board 只读嵌入已合 `4d730f3e`（PR #366）；复合 Logo 编辑器未开始 | PR #366；issue #228 评论 |
+| 修正项 | board 布局 #296、approval/字号/轮询 #299、decision 流/图标 P2 | 全部随 v0.20.0–v0.20.5 交付；敏感输入 #307、图标遗留 #325/#327/#329、TUI 性能 #357 均已合 | #296 / #299 / #317 / #322 / #337 / #356 / #357 |
 
-一句话：工作台 Phase 1/2/3a 已随 v0.18.0 / v0.19.0 / v0.20.0 上线；3b/3c 未开始。之前 `workflow.md` 只列了 #293 这个 lane，没把 #228 的阶段表放进来，这是文档缺口，已补。
+一句话：工作台 Phase 1/2/3a 已随 v0.18.0 / v0.19.0 / v0.20.0 上线；3b 后端在复核、UI 未开始；3c 的只读 Project×Board 已随 main `4d730f3e` 上线（Refs #228）。
 
 ## 2. 为什么不是所有 issue 一起开
 
 1. **单机重构建是互斥的。** 一次 NSH TUI/web 构建约 10–14 分钟；并行会互相拖慢，还会把正常的 30s 步预算拖成假超时。任何时刻只允许一个 `nsh test|package` 重构建；轻量的读/写代码可以并行。
-2. **重 UI 写线最多 3 条，独立后端/文案 lane 可并行。** 当前没有在跑的重 UI 写线；下一批将是 #325/#327/#329（图标遗留）与 v0.21.0 的 Phase 3b/Settings IA，重 UI 仍最多 3 条，任何 `nsh test|package` 重构建串行。
+2. **重 UI 写线最多 3 条，独立后端/文案 lane 可并行。** 当前在跑：Settings IA #363（UI）+ sandbox guardian #362（后端）；bash CLI 与只读 Project×Board 已合。任何 `nsh test|package` 重构建串行，重 UI 不同时开第四条。
 3. **读线最多 2 条。** 当前无读线；需要量测/审计时单开只读代理，不写产品代码。
 4. **实现与复核分离。** 每个 PR 必须有独立 A/B/C 复核（安全/链路/视觉），实现方不得自审；CI 绿不等于可合并。
-5. **真决策不猜。** 只有 #235 还在等 Owner；#252 已获 Owner 答复（Table1/Table2 只是举例），不再等澄清，按 device→sandbox 落地。
+5. **真决策不猜。** 当前没有等 Owner 的 `await-owner`；#235 已由 Owner 用常驻组织级 runner 解决，#252 已按 device→sandbox 落地。
 6. **关闭要证据。** “看起来旧”不是关闭理由；先验证已完成/已吸收，再关。
 
 ---
@@ -97,19 +104,20 @@ triage
 2. **#293 nav**：已合 `219153a1`；四档 viewport+滚动断言 26/26。
 3. 出口：各自 A/B/C 独立复核；P0/P1 清零后合并。
 
-### Batch 3 — v0.20.3（已交付）与下一版计划
+### Batch 3 — v0.20.4/v0.20.5（已交付）与下一版计划
 
-1. **v0.20.3 已交付**：tag `a696aa8e`；含 #324 decision 流 P2、#326 身份图标 blob 生命周期 + 统一拒绝、#307 decision 敏感标记 + 掩码输入；#333/#334 为纯测试/fixture 变化。资产 6/6 对表通过，父仓指针 fde2e#89。
-2. **下一 patch（v0.20.4 候选）**：#339 mediaadapter Windows flake（先改测试同步原语，不放宽 sleep）、#325 board actor 存储头像、#329 live-ticket 图标预取；#327 主题中性图标先定方案再写。
-3. **下一 minor（v0.21.0）**：Phase 3b（Sandbox 授权组 UI、Device/Sandbox 页）或 Settings IA（#145/#161）。不与 patch 混在一版。
-4. **现在能不能发**：v0.20.3 已发；下一版等候选 PR 全绿并过 A/B/C，不把未复核的 UI 变更塞进 patch。
-5. **发版步骤**：升 `cmd/keel/main.go` 与 `web/nsh.json`；写 `docs/releases/vX.md`；tag 触发 `release.yml`；资产 SHA 核验；父仓指针更新；alpha 预览重建；已公布 SHA 不重跑。
-6. **不在本版**：Phase 3c、#303 全量 TUI 性能、无关 P2 长尾。
+1. **v0.20.4 已交付**：tag `622e5116`；#327 主题中性图标、#329 live-ticket 预取、#339 journal clock 测试原语、#340 workflow 更新；资产 6/6，父仓指针 fde2e#90。
+2. **v0.20.5 已交付**：tag `0734cc58`；#197 board P1 六项、#252 设备→沙盒级联、#325 board actor 头像、#342 video twin；资产 6/6，父仓指针 fde2e#91；Release 首次跑在常驻组织级 runner 上。
+3. **v0.21.0（待发）**：Settings IA（#145/#161，`344a5abf`）+ sandbox guardian（#362，`983b27d5`）+ bash 只读切片（#360/#367）+ Project×Board 只读（#366）。不混无关 P2。
+4. **再下一版（v0.22.0）**：#228 Phase 3b UI（Sandbox 授权组/Device 页）与 3c 剩余（复合 Logo 编辑器）、bash slice 1a C+D 的 project/board 读面、#368、#245/#292 基础设施项。
+5. **现在能不能发**：v0.20.5 已发；v0.21.0 的四个 PR 已全部合并、CI 绿且过独立 A/B/C，可以进入发布准备（升版 → release notes → tag）。
+6. **发版步骤**：升 `cmd/keel/main.go` 与 `web/nsh.json`；写 `docs/releases/vX.md`；tag 触发 `release.yml`；资产 SHA 核验；父仓指针更新；alpha 预览重建；已公布 SHA 不重跑。
+7. **不在本版**：Phase 3c 的写入面、无关 P2 长尾。
 
 ### Batch 4 — 后端/基础设施
 
-1. #159 sandbox 宿主能力映射（数据层/CLI 三件套已合，剩余宿主面先核验）。
-2. #292/#339 Windows 时序类、#245 Windows 打包、#212 CI 剩余项（#235 决定后）。
+1. #159 sandbox 宿主能力映射：guardian 决策链在 PR #362；`run`/宿主能力并入 v0.21.0 后的下一刀。
+2. #292/#245 Windows 时序/打包、#212 CI 剩余项（#235 已由常驻 runner 解决）。
 3. #87/#85 realtime 身份失效与跨进程变更流，直接服务 #299 的“去轮询”。
 
 ### Batch 5 — P2 长尾
@@ -118,29 +126,28 @@ triage
 
 ---
 
-## 5. 全量积压编排（38 个 open issue）
+## 5. 全量积压编排（35 个 open issue，2026-12-15）
 
 ### 5.1 正在写/读
 
-见 §1。没有第二条隐藏写线。
+见 §1。没有第二条隐藏写线；#364（Web Push 设备订阅 stage 1）是协作者 PR，不在本编排内。
 
 ### 5.2 下一批（P1 / P0 后端）
 
 | # | 事项 | 处置 | 触发/退出 |
 |---|---|---|---|
-| 159 | sandbox 宿主能力映射（p0） | 先核验 #289–#291 已覆盖范围，再补 host 面 | #299 P0 之后开；SQLite+PG+权限门 |
-| 145 | Settings 信息架构二级导航 | 与 #161 合并成一条 UI 线 | v0.20.3 后开；v0.21.0 候选 |
-| 161 | Settings Provider logo + 二级导航 + 三栏 resize | 与 #145 合并，避免拆三次 | 同上；一次截图矩阵 |
-| 197 | board 设计还原 P1 六项 | 被 #296 吸收；不单独开工 | #296 合并时核对六项是否覆盖，覆盖即关 |
+| 159 | sandbox 宿主能力映射（p0） | guardian 决策链 PR #362；只读 CLI 并入 bash slice 1a | #362 合并后开 slice 1a；SQLite+PG+权限门 |
+| 145 | Settings 信息架构二级导航 | 与 #161 合并，PR #363 | 清冲突 + 独立 A/B/C + 截图矩阵 |
+| 161 | Settings Provider logo + 二级导航 + 三栏 resize | 与 #145 同一 PR | 同上 |
 | 133 | Bot 级图片/视频模型 + 会话产物读回 | 核验 #232/#225/#226 后剩余项 | 有剩余才开；否则验证后关 |
-| 212 | CI 耗时 | #236/#239/#262 已交付；剩余看 #235 | #235 决定后 |
+| 212 | CI 耗时 | #236/#239/#262 已交付；#235 已由常驻 runner 解决 | 剩余看 shard 构建耗时与排队 |
 
 ### 5.3 决策 / 已答复
 
 | # | 事项 | 处置 |
 |---|---|---|
-| 235 | self-hosted runner 去留 | `await-owner`；v0.20.1–v0.20.3 连续三次托管 macOS 排队取消后临时注册本机 runner 解阻塞（用后删除、池还原）；是否常驻待 Owner |
-| 252 | Table1/Table2 推导语义 | Owner 已答“只是举例，自己判断”；按 device→sandbox 的保守/`--force`/AlertDialog 落地，不再等澄清 |
+| 235 | self-hosted runner 去留 | 已由 Owner 用常驻组织级 runner 解决（`self-hosted/macOS/ARM64`）；issue 已闭，NSH 工具缓存需预置 |
+| 252 | Table1/Table2 推导语义 | 已按 device→sandbox 的保守/`--force`/AlertDialog 交付（#347）；issue 已闭 |
 
 ### 5.3.1 轮询台账结论（2026-12-14）
 
@@ -155,7 +162,7 @@ triage
 | # | 事项 | 处置 |
 |---|---|---|
 | 292 | Windows 三个时序测试连续超时 | 归入“时钟 seam/预算”类，Batch 4；先做失败分类，不单独加 sleep |
-| 339 | mediaadapter Windows journal claim flake | Batch 4；先复现（已两次非 Go PR 命中），改测试同步原语，不放宽等待 |
+| 352 | commands.tui「单 text 属性」shard a 偶发 5s 超时 | Batch 4；先复现并归档到同一 flake 家族 |
 | 245 | Windows 打包仍依赖 POSIX shell | Batch 4；与 #250 的既有修复对照 |
 | 168 | trigger catch-up 重放窗口 flaky | 先复现，归入 #292 类 |
 | 92 | boardintegration 同步日志共享 buffer race | 小修，Batch 4 |
@@ -175,26 +182,29 @@ triage
 | 108 | desktop-exit 预算复核 | Batch 5 |
 | 107 | pluginhost 250ms TTL 在 Windows 偶发 | #279 已改时钟 seam；验证后关 |
 | 106 | modelcfg declared zero/nested null 回落 | 先复现再定；验证后关或修 |
-| 103 | OpenDesign 先行 + 九原则 | 与 Owner 当前“不用 OpenDesign”的方向冲突；更新或关闭 |
-| 94 | 旧视觉/交互审计 3 P0 + 10 P1 | 被 #299 的字号/走查取代；逐条转成新 issue 或关闭 |
-| 83 | 下一版验收入口 | v0.19.0 已发；更新到 v0.20.0 或关闭 |
 | 67 | executor 会话原语 | Batch 5；omni-v2 CU 缺口 |
 | 66 | Bot 级思考档/头像事实 | Batch 5 |
 | 39 | Provider 导入/合伙人目录 | Batch 5 |
 | 38 | AI Elements 后续组件 | Batch 5 |
-| 303 | 全量 TUI shell 1000 条会话首帧 142,783 mount items / 13–20s | Batch 5 性能；先 profile + 窗口化挂载，保留 1000 条场景 |
 | 241 | open-intelligent-nsh 维护/对接 | P3 `open_intelligent_render` 已合；剩余维护排 Batch 5 |
+| 306 | work-navigation Phase 3a 残余 P2/P3 | Batch 5，测试/可达性小项 |
+| 309 | board #304 证据可复现 + task/browser 覆盖 | Batch 5 |
+| 311 | projects 授权测试收紧 + bot.read follow-up | Batch 5 |
+| 368 | settings: principal-switch 重置 team-access 读取守卫 + 页面级权限证据 | 下一批（lane 已开，`task/keel-368-settings-p2`） |
+| 312 | storage #302 移动端/no-events/retry 覆盖 | Batch 5 |
+| 313 | decisions deadline 别名与 fallback 覆盖 | Batch 5 |
+| 359 | 提升界面品味 | 并入 #228 视觉方向，随 Vision 迭代 |
+| 361 | ComponentsPreview 全组件平移缩放画布 | 协作者 #316 的 tracking；不并入产品路由 |
 
-### 5.6 验证后关闭 / 吸收（不是“已完成”）
+### 5.6 本轮已关闭 / 吸收（2026-12-15）
 
-| # | 动作 |
+| # | 结论 |
 |---|---|
-| 231 | 0.17 体验 umbrella：剩余项已进 #299/#296/#293；核验后关 |
-| 195 | 0.15 反馈 umbrella：同上；不重复开 |
-| 228 | UI 全面升级 umbrella：Phase 1/2/3a 已随 v0.18.0/v0.19.0/v0.20.0 发布；3b/3c 未开始；阶段表见 §1.1 |
-| 162 | DAG/待办分层：已被本文件取代；更新链接后关 |
-| 253 | 2026-12-13 进度状态：过期；更新到本文件后关 |
-| 133 | 同上，先核验剩余项 |
+| 197 | board P1 六项已由 PR #346 交付并随 v0.20.5 发布 |
+| 231 / 195 | 0.17/0.15 体验 umbrella：剩余项已进 #299/#296/#293，证据齐后关闭 |
+| 162 / 253 | 已被本文件取代，更新链接后关闭 |
+| 303 / 325 / 326 / 327 / 329 / 339 / 342 | 已由 #346/#347/#351–#357 系列交付或修复 |
+| 235 | Owner 提供常驻组织级 runner 后关闭 |
 
 ---
 
@@ -223,22 +233,22 @@ triage
 
 ## 8. 接下来 24 小时的实际顺序
 
-1. v0.20.3 收口完成：tag `a696aa8e`、6/6 资产、父仓指针、alpha-v0203 预览与 headless 冒烟、#299/#235 档案齐全；临时 runner 已回收。
-2. 下一批（patch v0.20.4 候选）：#339 Windows journal claim flake（测试同步原语 + mutation）→ #325 board actor 存储头像 / #329 live-ticket 图标预取（文件面不重叠）→ #327 主题中性图标先定方案。
-3. v0.21.0 规划：Phase 3b（Sandbox 授权组 UI/Device/Sandbox 页）或 Settings IA（#145/#161），一条 UI 线一次做，不拆三次。
-4. ComponentsPreview：等 Vision 的 marker transport + InputGroup 响应式修复与 canonical report；1.1c 未绿前不动 Shell。
-5. #303 全量 TUI mount / #292/#245/#252 排 Batch 4；#306 剩余 P2/P3 按序验证。
-6. 发布节奏：一批一版；patch 不混 Phase 3b；已公布 SHA 不重跑。
+1. v0.21.0 发布准备：四个 PR 已合（`344a5abf`/`983b27d5`/`95151b9a`/`4d730f3e`）；升 `cmd/keel/main.go` + `web/nsh.json`，写 `docs/releases/v0.21.0.md`，tag 触发 Release，6/6 资产对表，父仓指针，alpha-v0210 预览与 headless 冒烟。
+2. 合并 #365（workflow 文档，已按本批事实更新）；green 即合。
+3. bash slice 1a C+D lane 已开（project/board 只读 CLI）；完成后独立复核。
+4. #368 settings P2 lane 已开；完成后独立复核。
+5. ComponentsPreview：等 Vision 的 marker transport + InputGroup 响应式修复与 canonical report；1.1c 未绿前不动 Shell。
+6. 发布节奏：一批一版；v0.21.0 为 minor；已公布 SHA 不重跑；`docs/workflow.md` 在每次合并后跟一行事实，不等累积。
 
 ---
 
 ## 9. 已知风险 / 未决
 
-- **#235** 托管 macOS arm64 容量不足（v0.20.1/v0.20.2/v0.20.3 三次 Release 均受影响：`macos-15` 排队 15 分钟取消、`runner_name:""`）；每次临时注册本机 runner（`macos-13`）完成该 leg 后删除并恢复 `MACOS_POOL=["macos-15"]`；是否常驻待 Owner。
+- **常驻 runner 仍依赖 Owner 机器**：`gaubee-m6-local-01/02` 在线时 Release 才走得动；离线需回退临时注册或托管池。NSH 工具缓存必须预置，否则 macOS leg 可能卡在下载（v0.20.4 教训）。
 - **#305/#307/#326 均已关闭**：#305 由 #310 + #333 回归覆盖；#326 blob 生命周期由 #336 交付；#307 敏感标记由 #337 交付（浏览器 password field 仍 UNCOVERED，见 release notes）。
+- **store race flake**：`TestMCPOAuthPendingPruneConcurrent` 在 #362 的 race job 上失败一次（PostgreSQL deadlock），隔离 5/5 通过、最终全量 race 绿；属已知并发 flake，遇到按 flake 重跑并留证，不放宽测试。
 - **复核证据新鲜度**：#293 C 轴已因“截图绑定旧 SHA”判 NO-MERGE；任何代码 commit 后必须在新 head 重建/重截，不能复用旧图。
-- **子代理额度**：重型 A/B/C 仍可能 429；失败时按“diff + 三问 + 一条命令 + ≤300 字”缩简报重试，不伪造独立复核。
-- **预览**：`https://alpha-keel-v0203.fde2e.com/?fixture=1` 是 v0.20.3 tag 树构建（注入 0.20.3/nsh 0.9.0；headless 200、0 errors）；alpha-v0200/v0201/v0202 保留供对比。13680 本地端口无监听，不对外。
-- **#339 mediaadapter Windows flake**：`TestTaskJobImageReplayWaitsWhenReservationPrecedesSubmit` 在慢 runner 上 journal claim 失败（#335/#338 两次非 Go PR 命中、重跑通过）；修复前遇到按 flake 重跑并保留证据。
+- **子代理额度**：重型 A/B/C 仍可能 429；失败时按“diff + 三问 + 一条命令 + ≤250 字”缩简报重试，不伪造独立复核。
+- **预览**：`https://alpha-keel-v0205.fde2e.com/?fixture=1` 是 v0.20.5 tag 树构建（注入 0.20.5/nsh 0.9.0；headless 200、0 errors）；v0200–v0204 保留供对比。13680/13698 本地端口历史上是无监听的缓存页，不作为证据。
 - **OpenSpec 归档积压 ~45 条 strict**：不阻塞产品，Batch 5 单独 editorial 批次处理；#301 已由 PR #319 归档。
 - **单机重构建**：任何新写线启动前先看 `pgrep -fl 'nsh test|nsh package'`；并行只会制造假失败。
