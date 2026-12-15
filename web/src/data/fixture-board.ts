@@ -10,6 +10,7 @@
 // facts. A real deployment without them is read-only (taskMoves returns []);
 // this file is never evidence that the server provides them.
 import type {
+  BoardActorView,
   BoardActorsPage,
   BoardApi,
   BoardChannelAdminPage,
@@ -42,15 +43,29 @@ import type {
   BoardWatcherView,
 } from "./board-wire";
 import { fixtureAccountId, fixtureCurrentAccountId, fixtureTenantId } from "./fixture-identity";
+import { registerFixtureBlob } from "./blob-image";
 
 const iso = (offsetSeconds: number): string => new Date(Date.now() + offsetSeconds * 1000).toISOString();
 
-const ACTORS: Array<{ id: string; kind?: string; handle?: string; name?: string }> = [
+/** The stored image a Bot actor carries in the sample board (issue #325). A
+ * live board projects the Bot's image avatar as the blob route; the fixture
+ * registers image bytes for that UUID so a `?fixture=1` launch mounts the real
+ * stored-image consumer instead of a recipe. */
+export const FIXTURE_BOARD_BOT_AVATAR_FILE_ID = "11111111-1111-4111-8111-111111111111";
+export const FIXTURE_BOARD_BOT_AVATAR_URL = `/v1/files/${FIXTURE_BOARD_BOT_AVATAR_FILE_ID}`;
+registerFixtureBlob(
+  FIXTURE_BOARD_BOT_AVATAR_FILE_ID,
+  "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="16" fill="#0ea5e9"/><text x="16" y="22" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#f8fafc">铖</text></svg>',
+  ),
+);
+
+const ACTORS: Array<{ id: string; kind?: string; handle?: string; name?: string; avatar?: string }> = [
   { id: fixtureCurrentAccountId, kind: "human", handle: "lina", name: "李娜" },
   { id: fixtureAccountId("chenmo"), kind: "human", handle: "chenmo", name: "陈墨" },
   { id: fixtureAccountId("linlan"), kind: "human", handle: "linlan", name: "林岚" },
   { id: fixtureAccountId("zhoujin"), kind: "human", handle: "zhoujin", name: "周谨" },
-  { id: fixtureAccountId("butler"), kind: "bot", handle: "butler", name: "发布员·小铖" },
+  { id: fixtureAccountId("butler"), kind: "bot", handle: "butler", name: "发布员·小铖", avatar: FIXTURE_BOARD_BOT_AVATAR_URL },
   { id: fixtureAccountId("release-bot"), kind: "bot", handle: "release-bot", name: "接单器" },
 ];
 
@@ -61,6 +76,18 @@ const actorName = (id: string | null | undefined): string => {
 
 const ACTOR_BY_HANDLE = (handle: string): string | undefined =>
   ACTORS.find((actor) => actor.handle === handle)?.id;
+
+/** A message's actor mark, including the sample Bot's stored image when the
+ * actor has one. Every projection (reply, root, actor list) uses this shape. */
+const actorView = (id: string): BoardActorView => {
+  const row = ACTORS.find((actor) => actor.id === id);
+  return {
+    id,
+    name: actorName(id),
+    handle: row?.handle,
+    ...(row?.avatar ? { avatar: row.avatar } : {}),
+  };
+};
 
 const MOVES_BY_STATE: Record<string, string[]> = {
   waiting: ["assign", "needs", "cancel", "block", "reply"],
@@ -115,8 +142,8 @@ const reply = (id: string, root: string, channel: string, actor: string, text: s
   labels: {},
   reactions: {},
   createdAt: iso(offset),
-  by: { id: actor, name: actorName(actor), handle: ACTORS.find((row) => row.id === actor)?.handle },
-  author: { id: actor, name: actorName(actor), handle: ACTORS.find((row) => row.id === actor)?.handle },
+  by: actorView(actor),
+  author: actorView(actor),
   version: 1,
   revision: 1,
 });
@@ -491,8 +518,8 @@ export class FixtureBoard implements BoardApi {
         labels: { ...task.labels, "board.task": task.state },
         reactions: {},
         createdAt: task.createdAt,
-        by: { id: task.by, name: actorName(task.by), handle: ACTORS.find((row) => row.id === task.by)?.handle },
-        author: { id: task.by, name: actorName(task.by), handle: ACTORS.find((row) => row.id === task.by)?.handle },
+        by: actorView(task.by),
+        author: actorView(task.by),
         version: 5,
         revision: 2,
       };
@@ -815,8 +842,8 @@ export class FixtureBoard implements BoardApi {
       labels: { ...task.labels, "board.task": task.state },
       reactions: {},
       createdAt: task.createdAt,
-      by: { id: fixtureCurrentAccountId, name: actorName(fixtureCurrentAccountId), handle: "lina" },
-      author: { id: fixtureCurrentAccountId, name: actorName(fixtureCurrentAccountId), handle: "lina" },
+      by: actorView(fixtureCurrentAccountId),
+      author: actorView(fixtureCurrentAccountId),
       version: 1,
       revision: 1,
       task: this.taskView(task),

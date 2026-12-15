@@ -10,8 +10,10 @@
 package boardintegration
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -19,6 +21,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/auth"
+	"github.com/jixoai/keel/internal/botteam"
 	"github.com/jixoai/keel/internal/store"
 
 	"github.com/jixoai/keel-board/protocol"
@@ -144,7 +147,7 @@ func (i *Identity) botActor(r *http.Request, principal auth.Principal, accountNa
 	if name == "" {
 		name = bot.ID
 	}
-	return protocol.Actor{
+	actor := protocol.Actor{
 		ID:        AccountActorID(principal.AccountID) + "+" + token,
 		Principal: AccountActorID(principal.AccountID),
 		Profile:   &token,
@@ -152,7 +155,39 @@ func (i *Identity) botActor(r *http.Request, principal auth.Principal, accountNa
 		Handle:    bounded(bot.ID, 200),
 		Name:      bounded(name, 200),
 		Via:       &protocol.Via{Name: accountName},
-	}, nil
+	}
+	actor.Avatar = botActorAvatar(bot.Avatar)
+	return actor, nil
+}
+
+// botActorAvatar projects a Bot's stored image avatar into the board actor's
+// one display reference. The board actor document carries a plain `avatar`
+// string (a synced platform's URL), not the Bot's {kind:"image",fileId}
+// document, so this is the same field every board reader already parses — no
+// second avatar fact is invented. `/v1/files/<fileId>` is the blob route
+// attachments use; the file route re-checks the tenant on every read, so the
+// projection exposes the reference, not the bytes. A mascot, a legacy text
+// avatar or a malformed document yields nil: the board keeps its letter
+// fallback, exactly as before.
+func botActorAvatar(document json.RawMessage) *string {
+	trimmed := bytes.TrimSpace(document)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return nil
+	}
+	var avatar botteam.Avatar
+	if err := json.Unmarshal(trimmed, &avatar); err != nil {
+		return nil
+	}
+	avatar = avatar.Normalized()
+	if avatar.Kind != botteam.AvatarKindImage {
+		return nil
+	}
+	fileID, err := uuid.Parse(avatar.FileID)
+	if err != nil || fileID == uuid.Nil {
+		return nil
+	}
+	value := "/v1/files/" + fileID.String()
+	return &value
 }
 
 // Tenant implements server.TenantFunc. The tenant is the authenticated

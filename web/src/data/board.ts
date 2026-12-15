@@ -54,6 +54,7 @@ import {
   taskQueryParams,
 } from "./board-wire";
 export { compareBoardRef } from "./board-wire";
+import { fileIdFromUrl } from "./attachments";
 import { KeelApiError } from "./http";
 import { can } from "./permissions";
 import { store } from "./store";
@@ -616,6 +617,23 @@ export function boardActorHandle(cache: BoardCache, id: string | null | undefine
   if (!id) return t("board.actor.pool");
   const actor = cache.actors[id];
   return actor?.handle ? `@${actor.handle}` : boardActorName(cache, id);
+}
+
+/** The stored-image file id an actor's `avatar` names, or "". The board
+ * projects a Bot's stored image as the platform blob route
+ * (`/v1/files/<id>`), the same shape attachments use; `StoredIcon` turns the
+ * id into an absolute, ticketed URL for this launch. A legacy text avatar (a
+ * glyph) or a synced platform's own URL has no file id here. */
+export function boardActorAvatarFileId(avatar: string | null | undefined): string {
+  return fileIdFromUrl((avatar ?? "").trim());
+}
+
+/** An absolute image URL an actor carries (a synced platform's avatar). The
+ * board's external actor documents keep the platform's own https URL; it is
+ * rendered as-is, never re-resolved through this deployment's blob route. */
+export function boardActorAvatarUrl(avatar: string | null | undefined): string {
+  const value = (avatar ?? "").trim();
+  return /^https?:\/\/[^\s]+$/i.test(value) ? value : "";
 }
 
 export interface BoardLabelFacet {

@@ -28,6 +28,8 @@ const harness = (width: number, scenario: string) => {
     host: { params: { scenario } },
   });
 };
+/** The board harness with arbitrary launch params (a deep-linked task or the
+ * actor-avatar image-path scenario). */
 const harnessWith = (width: number, params: Record<string, unknown>) => {
   zh();
   return open("./harness.tsx", {
@@ -985,4 +987,29 @@ test("TUI: 空态新建任务在有效频道上仍可提交 (issue #187 residual
   await view.press("id:board-new-task-submit");
   await view.waitFor("id:board-task-page", { timeout: 20_000 });
   expect(view.texts().join("\n")).toContain("有效频道新任务");
+}, 120_000);
+
+test("TUI: 任务线程的 Bot actor 画存储头像，旧 actor 保持字母回退 (issue #325)", async () => {
+  const view = await harnessWith(1440, { scenario: "actor-avatar-images", task: "812" });
+  await view.waitFor("id:board-task-page", { timeout: 20_000 });
+  await view.waitFor("id:board-thread-root", { timeout: 20_000 });
+  await view.waitFor("id:board-reply-8122", { timeout: 20_000 });
+  // The Bot reply projects the stored image; the reference came from the
+  // actor document's `avatar` (a /v1/files/<id> blob route in the fixture).
+  expect(view.shows("id:board-reply-8122 >> id:board-actor-avatar")).toBe(true);
+  expect(view.shows("id:board-reply-8122 >> id:board-actor-avatar-initials")).toBe(false);
+  // The thread root is a human actor with no stored image: same mark, letters.
+  expect(view.shows("id:board-thread-root >> id:board-actor-avatar-initials")).toBe(true);
+  expect(view.shows("id:board-thread-root >> id:board-actor-avatar")).toBe(false);
+  // The image keeps BookAvatar's sm footprint: the image mark and the letter
+  // mark occupy the same box, so a reply row cannot shrink when the image
+  // mounts (the #323 regression class) and stays readable.
+  const imageMark = view.layout("id:board-reply-8122 >> id:board-actor-mark");
+  const initialsMark = view.layout("id:board-thread-root >> id:board-actor-mark");
+  expect(imageMark).not.toBeNull();
+  expect(initialsMark).not.toBeNull();
+  expect(initialsMark!.width).toBe(24);
+  expect(imageMark!.width).toBe(initialsMark!.width);
+  expect(imageMark!.height).toBe(initialsMark!.height);
+  expect(view.shows("id:board-reply-8122 >> text:已加防抖和幂等键，正在压测。")).toBe(true);
 }, 120_000);

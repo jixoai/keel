@@ -1,6 +1,7 @@
 package boardintegration
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -94,5 +95,42 @@ func TestBoundedKeepsValidUTF8(t *testing.T) {
 	value := "a" + string([]rune{'é'}) + "b"
 	if got := bounded(value, 2); got != "a" {
 		t.Fatalf("bounded(%q, 2) = %q", value, got)
+	}
+}
+
+// The board actor's one avatar field carries a resolved URL, not the Bot's
+// {kind:"image",fileId} document. Only an image reference projects; a text or
+// mascot avatar (and a malformed row) keeps the board's letter fallback.
+func TestBotActorAvatarProjectsOnlyStoredImages(t *testing.T) {
+	fileID := uuid.New()
+	cases := []struct {
+		name     string
+		document string
+		want     string
+	}{
+		{name: "image", document: `{"kind":"image","fileId":"` + fileID.String() + `"}`, want: "/v1/files/" + fileID.String()},
+		{name: "image kind case/space", document: `{"kind":" IMAGE ","fileId":" ` + fileID.String() + ` "}`, want: "/v1/files/" + fileID.String()},
+		{name: "text", document: `{"kind":"text","text":"研","preset":0}`},
+		{name: "mascot", document: `{"kind":"mascot","nonce":2}`},
+		{name: "image without file id", document: `{"kind":"image"}`},
+		{name: "image with non-uuid file id", document: `{"kind":"image","fileId":"blob-1"}`},
+		{name: "nil file id", document: `{"kind":"image","fileId":"00000000-0000-0000-0000-000000000000"}`},
+		{name: "malformed", document: `{"kind":`},
+		{name: "null", document: `null`},
+		{name: "empty", document: ``},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			got := botActorAvatar(json.RawMessage(test.document))
+			if test.want == "" {
+				if got != nil {
+					t.Fatalf("botActorAvatar(%q) = %q, want nil", test.document, *got)
+				}
+				return
+			}
+			if got == nil || *got != test.want {
+				t.Fatalf("botActorAvatar(%q) = %v, want %q", test.document, got, test.want)
+			}
+		})
 	}
 }

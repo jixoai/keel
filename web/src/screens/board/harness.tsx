@@ -18,6 +18,8 @@
 //   stream-auto-recover   live, reconnecting, then live again on its own
 //   stream-offline        offline (401/403/404-shaped), then live on 重连
 //   task-stale            a cached task whose thread refresh fails once
+//   actor-avatar-images  the sample board with the desktop <Image> path for
+//                        actor marks (the TUI host otherwise draws letters)
 //   sync-reader      board.read only, deep link to /board/sync -> 403 page
 //   sync-error       manage, sync reads answer 500
 //   automation-error manage, automation reads answer 500
@@ -37,6 +39,7 @@ import { setEffectivePermissions } from "../../data/permissions";
 import { store } from "../../data/store";
 import { restoreAppearance } from "../../ui/appearance";
 import { restoreLocale } from "../../ui/locale";
+import { setStoredIconImagesForTest } from "../../ui/stored-icon";
 import { BooksChrome } from "../books/shell";
 import { BoardPage, GonePage } from "./page";
 import { channelManageOpen, newScheduleOpen, newWatcherOpen } from "./state";
@@ -54,6 +57,12 @@ const scenario = (): string => {
     return "success";
   }
 };
+
+// The TUI host draws no image bytes, so this one scenario flips the product's
+// test seam and mounts the real desktop <Image> path for the board actor mark.
+// Only this harness selects it; event ordering is the caller's
+// (the scenario must be named at launch, before the board renders).
+if (scenario() === "actor-avatar-images") setStoredIconImagesForTest(true);
 
 const MANAGER = {
   "board.read": "tenant",
