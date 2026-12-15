@@ -263,9 +263,10 @@ func (s *Server) adjustDecisionDeadline(w http.ResponseWriter, r *http.Request) 
 	// answers 404 for the missing row — the bug this branch closes. The plugin
 	// answer gate is that resource's write authority instead: a machine key is
 	// refused and a human needs the action's plugin.lifecycle.* key, the same
-	// rule as answering it. Ordinary decisions keep both session gates.
+	// rule as answering it. Only the lifecycle kinds actually minted there get
+	// the exemption; any other plugin.* kind keeps both session gates.
 	pluginOwned := found && sessionID == pluginApprovalSession(tenantID) &&
-		strings.HasPrefix(pending.Kind, "plugin.")
+		pluginLifecycleDecisionKind(pending.Kind)
 	if !pluginOwned {
 		if !s.authorizeSessionResource(w, r, tenantID, sessionID, access.KeySessionWrite) {
 			return

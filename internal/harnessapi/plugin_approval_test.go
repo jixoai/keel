@@ -934,11 +934,11 @@ func TestSessionDecisionPluginApprovalDeadlineUsesTheSameGate(t *testing.T) {
 func TestPluginApprovalDeadlineControlsTheSyntheticSession(t *testing.T) {
 	manager := &fakePluginManager{}
 	synthetic := pluginApprovalSession(pluginTestTenant)
-	openOnSynthetic := func(t *testing.T, harness *pluginAPITest, requestID string) harnessext.Decision {
+	openOnSynthetic := func(t *testing.T, harness *pluginAPITest, requestID, kind string) harnessext.Decision {
 		t.Helper()
 		decision, _, err := harness.broker.Open(context.Background(), harnessext.OpenDecisionRequest{
 			TenantID: pluginTestTenant, SessionID: synthetic, RequestID: requestID,
-			Kind: "plugin.install",
+			Kind: kind,
 			Options: []harnessext.DecisionOption{
 				{ID: pluginApprovalAllow}, {ID: pluginApprovalDeny},
 			},
@@ -968,7 +968,7 @@ func TestPluginApprovalDeadlineControlsTheSyntheticSession(t *testing.T) {
 			t.Fatalf("create tenant: %v", err)
 		}
 		harness := newPluginAPITest(t, manager, func(cfg *Config) { cfg.SessionStore = st })
-		decision := openOnSynthetic(t, harness, "deadline.synthetic-store")
+		decision := openOnSynthetic(t, harness, "deadline.synthetic-store", "plugin.install")
 		if code := harness.write(t, http.MethodPost, deadlineURL(decision),
 			pluginTestTenant, map[string]any{"mode": "pause"}, nil); code != http.StatusOK {
 			t.Fatalf("deadline with a wired store = %d, want 200", code)
@@ -984,7 +984,7 @@ func TestPluginApprovalDeadlineControlsTheSyntheticSession(t *testing.T) {
 		noRelation := permitAllAccess()
 		noRelation.deniedSessionIDs = map[string]bool{synthetic.String(): true}
 		harness := newPluginAPITest(t, manager, func(cfg *Config) { cfg.Access = noRelation })
-		decision := openOnSynthetic(t, harness, "deadline.synthetic-relation")
+		decision := openOnSynthetic(t, harness, "deadline.synthetic-relation", "plugin.install")
 		if code := harness.write(t, http.MethodPost, deadlineURL(decision),
 			pluginTestTenant, map[string]any{"mode": "pause"}, nil); code != http.StatusOK {
 			t.Fatalf("deadline without a session relation = %d, want 200", code)
@@ -999,7 +999,7 @@ func TestPluginApprovalDeadlineControlsTheSyntheticSession(t *testing.T) {
 	t.Run("machine key refused", func(t *testing.T) {
 		bot := auth.Principal{Kind: auth.PrincipalBot, AccountID: pluginTestAccount, BotID: "bot-1", TenantID: pluginTestTenant}
 		harness := newPluginAPITestAs(t, manager, bot)
-		decision := openOnSynthetic(t, harness, "deadline.synthetic-bot")
+		decision := openOnSynthetic(t, harness, "deadline.synthetic-bot", "plugin.install")
 		if code := harness.write(t, http.MethodPost, deadlineURL(decision),
 			pluginTestTenant, map[string]any{"mode": "pause"}, nil); code != http.StatusForbidden {
 			t.Fatalf("bot deadline on the derived session = %d, want 403", code)
@@ -1008,4 +1008,43 @@ func TestPluginApprovalDeadlineControlsTheSyntheticSession(t *testing.T) {
 			t.Fatalf("bot deadline changed the decision: %+v", persisted)
 		}
 	})
+
+	// (d) plugin.bridge is a plugin.* kind that is not a lifecycle approval:
+	// it gets no session-row exemption and keeps the session gates. Without
+	// this restriction the session-gate bypass would cover it too.
+	t.Run("non-lifecycle plugin kind keeps the session gate", func(t *testing.T) {
+		noRelation := permitAllAccess()
+		noRelation.deniedSessionIDs = map[string]bool{synthetic.String(): true}
+		harness := newPluginAPITest(t, manager, func(cfg *Config) { cfg.Access = noRelation })
+		decision := openOnSynthetic(t, harness, "deadline.synthetic-bridge", "plugin.bridge")
+		if code := harness.write(t, http.MethodPost, deadlineURL(decision),
+			pluginTestTenant, map[string]any{"mode": "pause"}, nil); code != http.StatusForbidden {
+			t.Fatalf("bridge deadline on the derived session = %d, want 403", code)
+		}
+		if persisted := readDecision(t, harness, decision); persisted.Paused {
+			t.Fatalf("bridge deadline changed the decision: %+v", persisted)
+		}
+	})
+}
+
+// TestPluginLifecycleDecisionKind pins the exemption set: only the kinds a
+// lifecycle write mints bypass the session gates; plugin.bridge and any
+// unknown/future plugin.* kind do not.
+func TestPluginLifecycleDecisionKind(t *testing.T) {
+	for _, kind := range []string{
+		"plugin.install", "plugin.update", "plugin.enable",
+		"plugin.disable", "plugin.uninstall", "plugin.purge",
+	} {
+		if !pluginLifecycleDecisionKind(kind) {
+			t.Fatalf("%s must be a lifecycle decision kind", kind)
+		}
+	}
+	for _, kind := range []string{
+		"plugin.bridge", "plugin.invoke", "plugin.", "plugin.installed",
+		"plugin.install.extra", "approval", "",
+	} {
+		if pluginLifecycleDecisionKind(kind) {
+			t.Fatalf("%q must not be a lifecycle decision kind", kind)
+		}
+	}
 }
