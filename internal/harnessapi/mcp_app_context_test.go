@@ -86,25 +86,41 @@ func TestMCPAppContextRouteUnwiredAnswersMethodNotFound(t *testing.T) {
 	}
 }
 
+// mcpAppGateStartWait bounds how long the gate test waits for one in-flight
+// write to reach the store. It is a hang guard, not an SLA: each request also
+// provisions its guard session, so a loaded runner can take seconds before the
+// store is reached.
+const mcpAppGateStartWait = 30 * time.Second
+
 func TestMCPAppContextRouteUsesTheBridgeGate(t *testing.T) {
 	tenant := uuid.New()
 	block := make(chan struct{})
+	// The store holds the in-flight writes open, so every failure path must
+	// release them: httptest.Server.Close waits for the active handlers, and an
+	// unreleased block turned a missed wait into a 10-minute package timeout.
+	var releaseOnce sync.Once
+	release := func() { releaseOnce.Do(func() { close(block) }) }
+	t.Cleanup(release)
 	started := make(chan struct{}, mcpAppConcurrency)
 	contexts := &fakeContextStore{started: started, block: block}
 	audit := &fakeAppAudit{}
+	// newGuardAutoServer registers server.Close as a cleanup; the release above
+	// is registered later, so it runs first (LIFO) and Close cannot wait on a
+	// write the block still holds.
 	server, api := newGuardAutoServer(t, Config{
 		MCPApps:        &fakeMCPApps{tenant: tenant, published: true, surface: testSurface(t)},
 		MCPAppContexts: contexts,
 		MCPAppAudit:    audit,
 	})
-	defer server.Close()
 	url := server.URL + "/v1/mcp/apps/" + testAppID + "/context"
 	body := map[string]any{
 		"sessionId": uuid.NewString(),
 		"content":   []any{map[string]any{"type": "text", "text": "viewing"}},
 	}
 
-	// Fill every in-flight slot with a write the store holds open.
+	// Fill every in-flight slot with a write the store holds open. Waiting for
+	// all four to start is a fact about the gate, not an SLA: the guard-session
+	// provisioning runs before the store, so a loaded runner can take seconds.
 	results := make([]<-chan bridgeResult, 0, mcpAppConcurrency)
 	for index := 0; index < mcpAppConcurrency; index++ {
 		results = append(results, postBridgeAsync(server.Client(), url, tenant, body))
@@ -112,8 +128,9 @@ func TestMCPAppContextRouteUsesTheBridgeGate(t *testing.T) {
 	for index := 0; index < mcpAppConcurrency; index++ {
 		select {
 		case <-started:
-		case <-time.After(3 * time.Second):
-			t.Fatalf("only %d context writes started", index)
+		case <-time.After(mcpAppGateStartWait):
+			release()
+			t.Fatalf("only %d of %d context writes started within %s", index, mcpAppConcurrency, mcpAppGateStartWait)
 		}
 	}
 
@@ -121,13 +138,15 @@ func TestMCPAppContextRouteUsesTheBridgeGate(t *testing.T) {
 	// by the shared gate instead of reaching the store.
 	status, response := postBridge(t, server.Client(), url, tenant, body)
 	if status != http.StatusTooManyRequests {
+		release()
 		t.Fatalf("fifth context request = %d, want 429: %s", status, response)
 	}
 	if entries := contexts.snapshot(); len(entries) != 0 {
+		release()
 		t.Fatalf("a gated request reached the store: %d rows", len(entries))
 	}
 
-	close(block)
+	release()
 	for _, done := range results {
 		if result := <-done; result.status != http.StatusOK {
 			t.Fatalf("in-flight context request = %d: %s", result.status, result.body)

@@ -198,9 +198,12 @@ func taskJobContext(t *testing.T, session, callID string) context.Context {
 
 func waitForTaskSignal(t *testing.T, ch <-chan struct{}, name string) {
 	t.Helper()
+	// This is a hang guard, not a latency SLA: the signal is produced by an
+	// in-process seam, so a loaded Windows runner must not turn scheduling into
+	// a false failure. A real deadlock still fails here.
 	select {
 	case <-ch:
-	case <-time.After(3 * time.Second):
+	case <-time.After(30 * time.Second):
 		t.Fatalf("timed out waiting for %s", name)
 	}
 }
@@ -989,24 +992,82 @@ func TestTaskJobImageConcurrentReplaySlowSubmitResumes(t *testing.T) {
 
 func TestTaskJobImageConcurrentReplayUsesProductionDefaultWait(t *testing.T) {
 	fixture := newTaskJobServer(t)
-	submitStarted := make(chan struct{})
+	// ReserveWait stays zero: this is the production default (the caller's job
+	// deadline), not the old fixed 5s. The winner is held between Reserve and
+	// Submit, i.e. after the reservation published a live lease; the waiter must
+	// stay waiting instead of failing closed, and must hold no handle on the
+	// record file while the winner's Put renames over it (the Windows sharing
+	// violation in #339/#342).
+	//
+	// The old test held the submit with time.Sleep(5500ms) to cross the old 5s
+	// default. That bet on wall-clock scheduling and left the waiter polling the
+	// record file during Put. Two deterministic seams replace it: the journal
+	// clock crosses the old default explicitly, and the waiter parks until Put
+	// committed.
+	const oldDefault = 5 * time.Second
+	base := time.Now()
+	var fakeNanos atomic.Int64
+	fakeNanos.Store(base.UnixNano())
+	reserveReturned := make(chan struct{})
 	releaseSubmit := make(chan struct{})
-	var submitOnce, releaseOnce sync.Once
+	var reserveOnce, releaseOnce sync.Once
 	release := func() { releaseOnce.Do(func() { close(releaseSubmit) }) }
 	t.Cleanup(release)
-	fixture.submit = func(w http.ResponseWriter, _ *http.Request) {
-		submitOnce.Do(func() { close(submitStarted) })
-		<-releaseSubmit
-		_, _ = io.WriteString(w, `{"code":200,"data":[{"status":"submitted","task_id":"task_fake_1"}]}`)
+	journal := &journalWithReserveGate{
+		LayerFSVideoJobJournal: &LayerFSVideoJobJournal{
+			Dir:         t.TempDir(),
+			ReservePoll: time.Millisecond,
+		},
+		afterReserve: func() {
+			reserveOnce.Do(func() { close(reserveReturned) })
+			<-releaseSubmit
+		},
 	}
-	// ReserveWait stays zero: this is the production default. The old default
-	// was 5s; holding the submit longer than that must still resume.
-	journal := &LayerFSVideoJobJournal{Dir: t.TempDir(), ReservePoll: time.Millisecond}
-	waiting := make(chan struct{})
-	var waitingOnce sync.Once
-	journal.sleep = func(ctx context.Context, d time.Duration) error {
-		waitingOnce.Do(func() { close(waiting) })
-		return sleepContext(ctx, d)
+	journal.now = func() time.Time { return time.Unix(0, fakeNanos.Load()) }
+	journal.pollDuringPut = make(chan struct{}, 1)
+	journal.beforePut = func() {
+		select {
+		case <-journal.pollDuringPut:
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+	putCommitted := make(chan struct{})
+	var putOnce sync.Once
+	journal.afterPut = func() { putOnce.Do(func() { close(putCommitted) }) }
+	pastOldDefault := make(chan struct{})
+	parked := make(chan struct{})
+	var advanceOnce, parkedOnce sync.Once
+	var blockingWaits atomic.Int64
+	journal.sleep = func(ctx context.Context, poll time.Duration) error {
+		if journal.putInFlight.Load() {
+			journal.pollWaitsDuringPut.Add(1)
+			select {
+			case journal.pollDuringPut <- struct{}{}:
+			default:
+			}
+		}
+		advanced := false
+		advanceOnce.Do(func() {
+			advanced = true
+			// Cross the old fixed 5s default on the journal clock; the job
+			// context deadline (the production default) stays far away and the
+			// winner's reserve-time lease stays live for the whole submit budget.
+			fakeNanos.Add(int64(oldDefault + 500*time.Millisecond))
+			close(pastOldDefault)
+		})
+		if advanced {
+			// The pre-deadline poll of the first iteration. Return so the loop
+			// re-reads the record, then parks off the file for the winner's Put.
+			return nil
+		}
+		blockingWaits.Add(1)
+		parkedOnce.Do(func() { close(parked) })
+		select {
+		case <-putCommitted:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	}
 	provider, err := NewTaskJobImageProvider(TaskJobImageConfig{
 		BaseURL:      fixture.server.URL,
@@ -1027,14 +1088,19 @@ func TestTaskJobImageConcurrentReplayUsesProductionDefaultWait(t *testing.T) {
 		defer wg.Done()
 		_, errs[0] = provider.GenerateImage(ctx, ImageRequest{Prompt: "x"})
 	}()
-	waitForTaskSignal(t, submitStarted, "winner submit")
+	waitForTaskSignal(t, reserveReturned, "winner reservation")
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
 		_, errs[1] = provider.GenerateImage(ctx, ImageRequest{Prompt: "x"})
 	}()
-	waitForTaskSignal(t, waiting, "replay waiter")
-	time.Sleep(5500 * time.Millisecond)
+	// The waiter has read the reservation, crossed the old 5s default on the
+	// journal clock and parked in the wait that ends on the winner's Put.
+	waitForTaskSignal(t, pastOldDefault, "replay waiter past the old 5s default")
+	waitForTaskSignal(t, parked, "replay waiter parked on the winner Put")
+	if elapsed := time.Unix(0, fakeNanos.Load()).Sub(base); elapsed <= oldDefault {
+		t.Fatalf("journal clock advanced %s, want past the old %s default", elapsed, oldDefault)
+	}
 	release()
 	wg.Wait()
 	for index, err := range errs {
@@ -1044,6 +1110,16 @@ func TestTaskJobImageConcurrentReplayUsesProductionDefaultWait(t *testing.T) {
 	}
 	if submits, _, _ := fixture.snapshot(); submits != 1 {
 		t.Fatalf("submits = %d, want exactly one", submits)
+	}
+	// One blocking wait, ended by the winner's commit. More than one entry means
+	// the seam returned without the commit and the waiter re-read the record
+	// while Put renamed over it: the Windows sharing violation in #339 (and a
+	// busy-poll on macOS).
+	if waits := blockingWaits.Load(); waits != 1 {
+		t.Fatalf("journal waiter waited %d times, want exactly one blocking wait for the winner's Put", waits)
+	}
+	if reads := journal.pollWaitsDuringPut.Load(); reads != 0 {
+		t.Fatalf("journal waiter polled %d times inside the Put window, want it parked off the record file", reads)
 	}
 }
 
@@ -1132,6 +1208,18 @@ type journalWithReserveGate struct {
 	// concurrent replay test can hold its waiter off the record file until the
 	// rename is durable (the Windows sharing-violation window).
 	afterPut func()
+	// beforePut, when set, runs after the Put window opens and before the record
+	// rename: a deliberate slow-fsync window that widens the exact interval in
+	// which a busy-polling waiter would read the destination while the winner
+	// replaces it. pollWaitsDuringPut counts waiter polls that returned inside
+	// that window; a parked waiter must leave it at zero.
+	beforePut          func()
+	putInFlight        atomic.Bool
+	pollWaitsDuringPut atomic.Int64
+	// pollDuringPut, when set, receives one signal for every waiter poll that
+	// returns inside the Put window, so a slow-rename simulation can end as soon
+	// as the violation is proven instead of always paying its full bound.
+	pollDuringPut chan struct{}
 }
 
 func (j *journalWithReserveGate) Reserve(ctx context.Context, key, fingerprint string) (VideoJobRecord, bool, error) {
@@ -1143,7 +1231,12 @@ func (j *journalWithReserveGate) Reserve(ctx context.Context, key, fingerprint s
 }
 
 func (j *journalWithReserveGate) Put(ctx context.Context, key string, record VideoJobRecord) error {
+	j.putInFlight.Store(true)
+	if j.beforePut != nil {
+		j.beforePut()
+	}
 	err := j.LayerFSVideoJobJournal.Put(ctx, key, record)
+	j.putInFlight.Store(false)
 	if err == nil && j.afterPut != nil {
 		j.afterPut()
 	}
@@ -1187,6 +1280,13 @@ func TestTaskJobImageReplayWaitsWhenReservationPrecedesSubmit(t *testing.T) {
 		},
 	}
 	journal.now = func() time.Time { return time.Unix(0, fakeNanos.Load()) }
+	journal.pollDuringPut = make(chan struct{}, 1)
+	journal.beforePut = func() {
+		select {
+		case <-journal.pollDuringPut:
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
 	putCommitted := make(chan struct{})
 	var putOnce sync.Once
 	journal.afterPut = func() { putOnce.Do(func() { close(putCommitted) }) }
@@ -1195,6 +1295,13 @@ func TestTaskJobImageReplayWaitsWhenReservationPrecedesSubmit(t *testing.T) {
 	var advanceOnce, parkedOnce sync.Once
 	var postDeadlineSleeps atomic.Int64
 	journal.sleep = func(ctx context.Context, poll time.Duration) error {
+		if journal.putInFlight.Load() {
+			journal.pollWaitsDuringPut.Add(1)
+			select {
+			case journal.pollDuringPut <- struct{}{}:
+			default:
+			}
+		}
 		advanced := false
 		advanceOnce.Do(func() {
 			advanced = true

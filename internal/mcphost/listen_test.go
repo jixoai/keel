@@ -250,6 +250,13 @@ func (c *manualClock) Now() time.Time {
 	return c.now
 }
 
+// listenDelayWait bounds how long the short-lived-stream test waits for the
+// supervisor to reach its injected Sleep seam. The delays themselves are
+// deterministic (manual clock + injected Sleep); this is a hang guard, not a
+// latency SLA, so a loaded Windows runner cannot turn scheduler delay into a
+// false failure while a real hang still fails.
+const listenDelayWait = 30 * time.Second
+
 // TestEventsShortLivedListenStreamsBackOff: a server that acknowledges and
 // immediately completes every stream must not be reconnected at the 1s floor
 // forever. Three consecutive short-lived streams escalate 1s→2s→4s…
@@ -304,8 +311,8 @@ func TestEventsShortLivedListenStreamsBackOff(t *testing.T) {
 			if delay != expected {
 				t.Fatalf("delay %d = %v, want %v", index, delay, expected)
 			}
-		case <-time.After(2 * time.Second):
-			t.Fatalf("timed out waiting for delay %d", index)
+		case <-time.After(listenDelayWait):
+			t.Fatalf("timed out waiting for delay %d within %s", index, listenDelayWait)
 		}
 	}
 }

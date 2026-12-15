@@ -240,48 +240,79 @@ func postBridgeAsync(client *http.Client, url string, tenant uuid.UUID, body any
 	return done
 }
 
-// answerOpenDecision polls the session's open decision and answers it.
+// answerOpenDecision answers the session's next open decision.
 func answerOpenDecision(t *testing.T, broker *harnessext.DecisionBroker, tenant, session uuid.UUID, option string) harnessext.Decision {
 	t.Helper()
 	return answerOpenDecisionOfKind(t, broker, tenant, session, "", option)
 }
 
+// decisionOpenWait bounds the wait for an open decision. It is a liveness guard
+// for a hung handler, not a latency SLA: the wait itself is event-driven (the
+// broker publishes the opened transition after the row is durable), so a loaded
+// runner cannot turn a slow guard-session provisioning round trip into a false
+// failure.
+const decisionOpenWait = 30 * time.Second
+
 // answerOpenDecisionOfKind answers the newest open decision, optionally
 // narrowed to one kind. The kind filter keeps a test from racing a pre-opened
-// decision of another kind.
+// decision of another kind. The wait subscribes to the session's decision
+// stream instead of polling broker.List on a wall clock: a fresh subscription
+// carries replacement state (decisions opened before the wait began), and a
+// later open arrives as an event, so the answer lands exactly when the decision
+// exists.
 func answerOpenDecisionOfKind(t *testing.T, broker *harnessext.DecisionBroker, tenant, session uuid.UUID, kind, option string) harnessext.Decision {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		decisions, err := broker.List(context.Background(), tenant, session)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, decision := range decisions {
-			if decision.Status != harnessext.DecisionOpen {
-				continue
-			}
-			if kind != "" && decision.Kind != kind {
-				continue
-			}
-			answered, _, err := broker.Answer(context.Background(), harnessext.AnswerDecisionRequest{
-				TenantID:   tenant,
-				SessionID:  session,
-				DecisionID: mustDecisionID(t, decision.DecisionID),
-				OptionID:   option,
-			})
-			if err == nil {
-				return answered
-			}
-			if errors.Is(err, harnessext.ErrDecisionConflict) {
-				continue
-			}
-			t.Fatalf("answer decision: %v", err)
-		}
-		time.Sleep(5 * time.Millisecond)
+	sub, err := broker.SubscribeDecisionStream(context.Background(), tenant, session, nil)
+	if err != nil {
+		t.Fatalf("subscribe decision stream: %v", err)
 	}
-	t.Fatal("no open decision appeared")
-	return harnessext.Decision{}
+	defer sub.Close()
+	if decision, ok := answerOpenDecisionCandidate(t, broker, tenant, session, kind, option, sub.Snapshot()); ok {
+		return decision
+	}
+	guard := time.NewTimer(decisionOpenWait)
+	defer guard.Stop()
+	for {
+		select {
+		case event, ok := <-sub.Events():
+			if !ok {
+				t.Fatal("decision stream closed before an open decision appeared")
+			}
+			if decision, ok := answerOpenDecisionCandidate(t, broker, tenant, session, kind, option, []harnessext.Decision{event.Decision}); ok {
+				return decision
+			}
+		case <-guard.C:
+			t.Fatalf("no open decision appeared within %s", decisionOpenWait)
+		}
+	}
+}
+
+// answerOpenDecisionCandidate answers the first matching open decision in
+// candidates. A conflict means another actor settled it; keep looking.
+func answerOpenDecisionCandidate(t *testing.T, broker *harnessext.DecisionBroker, tenant, session uuid.UUID, kind, option string, candidates []harnessext.Decision) (harnessext.Decision, bool) {
+	t.Helper()
+	for _, decision := range candidates {
+		if decision.Status != harnessext.DecisionOpen {
+			continue
+		}
+		if kind != "" && decision.Kind != kind {
+			continue
+		}
+		answered, _, err := broker.Answer(context.Background(), harnessext.AnswerDecisionRequest{
+			TenantID:   tenant,
+			SessionID:  session,
+			DecisionID: mustDecisionID(t, decision.DecisionID),
+			OptionID:   option,
+		})
+		if err == nil {
+			return answered, true
+		}
+		if errors.Is(err, harnessext.ErrDecisionConflict) {
+			continue
+		}
+		t.Fatalf("answer decision: %v", err)
+	}
+	return harnessext.Decision{}, false
 }
 
 func mustDecisionID(t *testing.T, raw string) uuid.UUID {
