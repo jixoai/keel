@@ -279,6 +279,13 @@ type ProviderConfig struct {
 	Access     Access   `json:"access"`
 	ModelIDs   []string `json:"modelIds,omitempty"`
 	Visibility string   `json:"visibility,omitempty"` // "visible"|"hidden"
+	// Taxonomy is the optional classification claim (issue #372): one of the
+	// seven provider kinds plus zero or more first-class subcategories. Absent
+	// means "derive from Type", which is what every document written before the
+	// taxonomy existed does. A declared kind that contradicts Type is reported
+	// as an issue, never as a completeness defect: the wire family still
+	// executes.
+	Taxonomy *TaxonomyDeclaration `json:"taxonomy,omitempty"`
 	// Decision carries the decision-family configuration (System One adapter
 	// and an optional saved binding). It is absent on every other family; a
 	// provider whose effective model family is decision without it cannot be
@@ -363,6 +370,13 @@ type ModelConfig struct {
 	ProviderType string       `json:"providerType,omitempty"`
 	Properties   *Properties  `json:"properties,omitempty"`
 	Options      *OptionSpecs `json:"options,omitempty"`
+	// Taxonomy is the optional per-model classification claim (issue #372).
+	// It is the finer fact when one provider serves several kinds (an
+	// aggregator selling text and image models, the multi-family demo
+	// provider): the provider declares its own taxonomy and a model declares
+	// the subcategory it actually implements. Absent means "inherit the
+	// provider's".
+	Taxonomy *TaxonomyDeclaration `json:"taxonomy,omitempty"`
 	// Pricing is display/metering metadata, never an execution fact: a model
 	// without it is executable, and the value never reaches a request patch.
 	Pricing *Pricing `json:"pricing,omitempty"`
@@ -419,6 +433,13 @@ type ModelView struct {
 	API          API         `json:"api"`
 	Properties   Properties  `json:"properties"`
 	Options      OptionSpecs `json:"options"`
+	// Taxonomy is the model's resolved position in the seven-kind provider
+	// taxonomy (issue #372). A resolved view always carries it; a family outside
+	// the taxonomy carries kind "" with source "unclassified", never a guessed
+	// kind. An absent block (a view assembled by hand that classified nothing)
+	// reads the same way — no kind — so a client has one question to ask:
+	// "is taxonomy.kind present and non-empty?".
+	Taxonomy *Taxonomy `json:"taxonomy,omitempty"`
 	// Pricing is the model's declared price list (per 1M tokens) for display
 	// and estimates. Absent means "未声明"; it never affects executability.
 	Pricing    *Pricing `json:"pricing,omitempty"`
@@ -441,18 +462,26 @@ type ModelView struct {
 // surface reads the document itself, where the client already holds it. A
 // provider view must never become a second, unreviewed copy of that state.
 type ProviderView struct {
-	ProviderID   string                  `json:"providerId"`
-	Name         string                  `json:"name,omitempty"`
-	ProviderType string                  `json:"providerType"`
-	SurfaceKind  string                  `json:"surfaceKind"`
-	Visibility   string                  `json:"visibility"`
-	API          API                     `json:"api"`
-	Access       Access                  `json:"access"`
-	Decision     *DecisionProviderConfig `json:"-"`
-	Models       []ModelView             `json:"models"`
-	Issues       []Issue                 `json:"issues,omitempty"`
-	Executable   bool                    `json:"executable"`
-	Selectable   bool                    `json:"selectable"`
+	ProviderID   string `json:"providerId"`
+	Name         string `json:"name,omitempty"`
+	ProviderType string `json:"providerType"`
+	SurfaceKind  string `json:"surfaceKind"`
+	Visibility   string `json:"visibility"`
+	API          API    `json:"api"`
+	Access       Access `json:"access"`
+	// Taxonomy is the provider's resolved position in the seven-kind taxonomy
+	// (issue #372): the declaration when the document carries one, otherwise the
+	// derivation from ProviderType. An unclassified family publishes kind ""
+	// with source "unclassified", never a guessed kind.
+	Taxonomy *Taxonomy               `json:"taxonomy,omitempty"`
+	Decision *DecisionProviderConfig `json:"-"`
+	Models   []ModelView             `json:"models"`
+	Issues   []Issue                 `json:"issues,omitempty"`
+	// Executable reports that the provider itself is complete enough to be used.
+	Executable bool `json:"executable"`
+	// Selectable reports that it is visible and has at least one selectable
+	// model.
+	Selectable bool `json:"selectable"`
 }
 
 // Resolution is one complete parse of catalog + tenant overlay. Settings and

@@ -74,6 +74,12 @@ type modelsResponse struct {
 	// text-only). Keeping the answer in the response means a client reads it
 	// instead of assuming it.
 	Enforcement capabilityEnforcement `json:"enforcement"`
+	// Taxonomy is the provider-taxonomy vocabulary (issue #372): the seven kinds
+	// with their subcategories, each marked first-class or deferred, plus the
+	// family-token derivation table. A client MUST render its kind picker from
+	// this value rather than a hard-coded list, so adding a subcategory does not
+	// require a UI release.
+	Taxonomy modelcfg.TaxonomyVocabulary `json:"taxonomy"`
 }
 
 // capabilityEnforcement is the enforcement ledger of the published capabilities.
@@ -201,6 +207,11 @@ func (s *Server) listModels(w http.ResponseWriter, r *http.Request) {
 		// attachment dispatch (inputFormat decides whether a reference becomes a
 		// native part or text; an undeclared model is text-only).
 		Enforcement: capabilityEnforcement{ToolCall: true, Media: true},
+		// The provider taxonomy vocabulary (issue #372) is published here so a
+		// client renders the kind/subcategory picker from data instead of
+		// hard-coding the list. Every resolved provider and model already carries
+		// its own taxonomy block; this is the vocabulary those blocks draw from.
+		Taxonomy: modelcfg.PublishTaxonomy(),
 	})
 }
 
