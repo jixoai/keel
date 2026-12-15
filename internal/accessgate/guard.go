@@ -41,20 +41,53 @@ func New(accessSeam Access, next http.Handler, logger *slog.Logger) *Gate {
 
 // ServeHTTP implements http.Handler.
 func (g *Gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	path := r.URL.Path
-	// /v1 and /v1/ are not product routes; the concrete paths are.
-	if path == "/v1" || path == "/v1/" || !strings.HasPrefix(path, "/v1/") {
+	decodedPath := r.URL.Path
+	escapedPath := r.URL.EscapedPath()
+	if escapedPath == "" {
+		escapedPath = decodedPath
+	}
+	// Split the escaped form and unescape segment by segment: an escaped "/"
+	// stays inside one segment (a sandbox address is
+	// sandbox:%2F%2Flocal%2Fsupport), while an encoded literal still resolves
+	// to the same route the ServeMux dispatches. The decoder rejects malformed
+	// escapes and "."/".." segments, which the mux cleans before dispatch.
+	segments, segmentsOK := decodeEscapedSegments(escapedPath)
+
+	// The /v1/ boundary test uses the decoded path. Testing the escaped form
+	// here would forward /%761/sessions without a decision even though the mux
+	// dispatches it as /v1/sessions (an auth bypass).
+	switch {
+	case decodedPath == "/v1" || decodedPath == "/v1/":
+		// The product subtree mount and its non-slash form are not concrete
+		// routes; the inner route decides.
+		g.next.ServeHTTP(w, r)
+		return
+	case !strings.HasPrefix(decodedPath, "/v1/"):
+		// Not a product path. A path whose decoded segments read as /v1, or one
+		// with a dot segment / malformed escape that the mux would clean, must
+		// not be forwarded: the gate and the mux would disagree about what is
+		// being served. The root path and trailing-slash non-/v1 paths keep
+		// their previous forwarding behavior.
+		if segmentsOK && segmentsUnderV1(segments) {
+			g.routeNotFound(w)
+			return
+		}
+		if !segmentsOK && escapedPathUnsafeToForward(escapedPath) {
+			g.routeNotFound(w)
+			return
+		}
 		g.next.ServeHTTP(w, r)
 		return
 	}
-	match, ok := Match(r.Method, path)
+	// A decoded path under /v1/ must also decode segment-wise under /v1/;
+	// this is the re-check that keeps a double-encoded prefix from matching.
+	if !segmentsOK || !segmentsUnderV1(segments) {
+		g.routeNotFound(w)
+		return
+	}
+	match, ok := matchSegments(r.Method, segments)
 	if !ok {
-		// Unlisted path: fail closed without pretending a route exists. A
-		// registered-but-unlisted route also lands here at runtime; the boot
-		// coverage check (CheckRoutes) is what refuses to start.
-		writeGateJSON(w, http.StatusNotFound, map[string]any{
-			"error": "route not found", "code": "not_found",
-		})
+		g.routeNotFound(w)
 		return
 	}
 	rule := match.Rule
@@ -102,6 +135,22 @@ func (g *Gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"error": "route permission mode is not implemented", "code": "access_misconfigured",
 		})
 	}
+}
+
+// routeNotFound is the gate's fail-closed answer for a /v1 path that no matrix
+// rule covers. It is also what a decoded escape/dot path gets, so the gate
+// never forwards a request whose route it cannot name.
+func (g *Gate) routeNotFound(w http.ResponseWriter) {
+	writeGateJSON(w, http.StatusNotFound, map[string]any{
+		"error": "route not found", "code": "not_found",
+	})
+}
+
+// segmentsUnderV1 reports whether the decoded segments form /v1, /v1/ or a
+// path below /v1/.
+func segmentsUnderV1(segments []string) bool {
+	joined := "/" + strings.Join(segments, "/")
+	return joined == "/v1" || joined == "/v1/" || strings.HasPrefix(joined, "/v1/")
 }
 
 // decide runs the engine decision and writes the structured 403 on denial.
@@ -172,6 +221,8 @@ func (g *Gate) resourceID(w http.ResponseWriter, r *http.Request, match MatchRes
 	var id string
 	switch prefix {
 	case "path":
+		// The matcher returns decoded params (see MatchEscapedPath), the same
+		// value the handler's PathValue will expose.
 		id = strings.TrimSpace(match.Params[name])
 	case "query":
 		id = strings.TrimSpace(r.URL.Query().Get(name))

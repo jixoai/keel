@@ -1,0 +1,28 @@
+{
+  "sandbox": {
+    "sandboxId": "sandbox://local/support",
+    "deviceId": "local",
+    "parentAddress": "device://local",
+    "ownerBotId": "owner",
+    "access": "read",
+    "profile": null,
+    "grants": {
+      "projects": [
+        {
+          "projectId": "0b6f6f3e-0b1f-4c2f-9d43-6a1b1e9a0001",
+          "access": "read"
+        }
+      ],
+      "bots": [
+        {
+          "botId": "bot-runner",
+          "access": "read,write"
+        }
+      ],
+      "sessions": []
+    },
+    "effectiveAccess": "read,write",
+    "createdAt": "2026-12-15T09:05:00Z",
+    "updatedAt": "2026-12-15T09:06:00Z"
+  }
+}

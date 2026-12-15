@@ -17,12 +17,15 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
-	"text/tabwriter"
+
+	"github.com/jixoai/keel/internal/modulecli"
 )
 
 type sandboxCLIView struct {
@@ -71,8 +74,8 @@ func runSandboxCmd(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	switch args[0] {
-	case "list":
-		return runSandboxList(args[1:], stdout, stderr)
+	case "list", "show":
+		return runSandboxReads(args, stdout, stderr)
 	case "create":
 		return runSandboxCreate(args[1:], stdout, stderr)
 	case "delete":
@@ -85,9 +88,9 @@ func runSandboxCmd(args []string, stdout, stderr io.Writer) int {
 		sandboxUsage(stdout)
 		return 0
 	default:
-		fmt.Fprintf(stderr, "keel sandbox: unknown command %q\n\n", args[0])
-		sandboxUsage(stderr)
-		return 2
+		// Not a legacy write verb: let the closed table answer, so an unknown
+		// verb with --json still gets exactly one error document on stderr.
+		return runSandboxReads(args, stdout, stderr)
 	}
 }
 
@@ -95,7 +98,8 @@ func sandboxUsage(w io.Writer) {
 	fmt.Fprint(w, `keel sandbox — manage device-bound Sandboxes over a running keel serve
 
 Usage:
-  keel sandbox list [--device <deviceId>] [--json]
+  keel sandbox list [--device <deviceId>] [--parent <address>] [--json|--ids|--addresses]
+  keel sandbox show <address> [--json]
   keel sandbox create --device <deviceId> --address <address> [--parent <address>]
                       [--owner <botId>] [--access read,write] [--json]
   keel sandbox delete <sandboxId> [--json]
@@ -121,51 +125,85 @@ Common flags:
 `)
 }
 
-func printSandboxTable(w io.Writer, sandboxes []sandboxCLIView) {
-	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "SANDBOX\tDEVICE\tPARENT\tOWNER\tACCESS")
-	for _, sandbox := range sandboxes {
-		parent := sandbox.ParentAddress
-		if parent == "" {
-			parent = "-"
-		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n",
-			sandbox.SandboxID, sandbox.DeviceID, parent, sandbox.OwnerBotID, sandbox.Access)
-	}
-	_ = tw.Flush()
+// runSandboxReads dispatches the read verbs through internal/modulecli: the
+// same table the agent shell will run in-process in slice 1b. Write verbs still
+// have their own legacy paths until their slices move them onto the table.
+func runSandboxReads(args []string, stdout, stderr io.Writer) int {
+	registry := modulecli.New(modulecli.ReadOnlyCommands()...)
+	return registry.Dispatch(context.Background(), "sandbox", args, modulecli.Env{
+		DefaultServer: envOr("KEEL_SERVE_ADDR", defaultServeAddr),
+		NewSandbox: func(server string) (modulecli.SandboxReader, error) {
+			client, err := newCLIClient(server)
+			if err != nil {
+				return nil, err
+			}
+			return &sandboxHTTPReader{client: client}, nil
+		},
+	}, modulecli.IO{Stdout: stdout, Stderr: stderr})
 }
 
-func runSandboxList(args []string, stdout, stderr io.Writer) int {
-	fs := newFlagSet("keel sandbox list", stderr)
-	server, asJSON := commonFlags(fs)
-	deviceID := fs.String("device", "", "only list sandboxes on this device")
-	if err := fs.Parse(args); err != nil {
-		return 2
+// sandboxHTTPReader is the operator host's transport: one HTTP request per
+// read against the running keel serve. It never opens the database.
+type sandboxHTTPReader struct {
+	client *cliClient
+}
+
+func (r *sandboxHTTPReader) ListSandboxes(_ context.Context, request modulecli.SandboxListRequest) ([]modulecli.SandboxRow, error) {
+	query := url.Values{}
+	if device := strings.TrimSpace(request.DeviceID); device != "" {
+		query.Set("device", device)
 	}
-	client, err := newCLIClient(*server)
-	if err != nil {
-		return reportError(stderr, err)
+	if parent := strings.TrimSpace(request.ParentAddress); parent != "" {
+		query.Set("parent", parent)
 	}
 	path := "/v1/device-sandboxes"
-	if trimmed := strings.TrimSpace(*deviceID); trimmed != "" {
-		path += "?device=" + url.QueryEscape(trimmed)
+	if encoded := query.Encode(); encoded != "" {
+		path += "?" + encoded
 	}
-	var answer sandboxCLIListAnswer
-	if err := client.do(http.MethodGet, path, nil, &answer); err != nil {
-		return reportError(stderr, err)
+	var answer struct {
+		Sandboxes []modulecli.SandboxRow `json:"sandboxes"`
 	}
-	if *asJSON {
-		if err := printJSON(stdout, answer); err != nil {
-			return reportError(stderr, err)
-		}
-		return 0
+	if err := r.client.do(http.MethodGet, path, nil, &answer); err != nil {
+		return nil, sandboxReadError(err)
 	}
-	if len(answer.Sandboxes) == 0 {
-		fmt.Fprintln(stdout, "no sandboxes")
-		return 0
+	return answer.Sandboxes, nil
+}
+
+func (r *sandboxHTTPReader) ShowSandbox(_ context.Context, address string) (modulecli.SandboxDetail, error) {
+	var answer struct {
+		Sandbox modulecli.SandboxDetail `json:"sandbox"`
 	}
-	printSandboxTable(stdout, answer.Sandboxes)
-	return 0
+	// Addresses contain "://" and "/", so the address is one escaped path
+	// segment; the server's {sandboxId} wildcard decodes it back.
+	path := "/v1/device-sandboxes/" + url.PathEscape(strings.TrimSpace(address))
+	if err := r.client.do(http.MethodGet, path, nil, &answer); err != nil {
+		return modulecli.SandboxDetail{}, sandboxReadError(err)
+	}
+	return answer.Sandbox, nil
+}
+
+// sandboxReadError preserves the layer's own code. The accessgate's flat
+// forbidden body and the handler's code/message body both keep their codes;
+// the CLI does not relabel one into another.
+func sandboxReadError(err error) error {
+	var refusal *apiError
+	if !errors.As(err, &refusal) {
+		return err
+	}
+	fields := make([]modulecli.FieldError, 0, len(refusal.Fields))
+	for _, field := range refusal.Fields {
+		fields = append(fields, modulecli.FieldError{
+			Field: field.Field, Code: field.Code, Message: field.Message,
+		})
+	}
+	return &modulecli.Error{
+		Code:        refusal.Code,
+		Message:     refusal.Message,
+		RequiredKey: refusal.RequiredKey,
+		Reason:      refusal.Reason,
+		Scope:       refusal.Scope,
+		Fields:      fields,
+	}
 }
 
 func runSandboxCreate(args []string, stdout, stderr io.Writer) int {

@@ -18,54 +18,91 @@
       `agent-board` and `identity-access`, written with slice 1a.
       Evidence: `openspec/changes/keel-bash-modules/specs/*/spec.md`,
       `openspec validate keel-bash-modules --strict`.
-      **Not in this PR.** The zero-delta exemption is justified in
-      `proposal.md` "Why zero deltas"; this PR changes no behavior and must not ship
-      unimplemented requirements.
+      **Partial.** Slice 1a writes `bash-modules`, `sandbox` and `tool-surface`
+      (validated with `openspec validate keel-bash-modules --strict`). The
+      `work-navigation`, `agent-board` and `identity-access` deltas land with the
+      slices that implement them (2/3/5), so this task stays open.
 
 ## 1. Slice 1a — read-only operator CLI (recommended first implementation)
 
 ### A. Dispatcher and envelope
 
-- [ ] A.1 `internal/modulecli`: closed command table
+- [x] A.1 `internal/modulecli`: closed command table
       `{sandbox, project, board} × {read verbs}`; unknown verb is a usage error (exit 2);
       no dynamic lookup, no plugin registry.
-- [ ] A.2 Envelope: one JSON document on stdout for success; one
+      **Slice 1a subset:** the table is closed over `sandbox × {list, show}` only.
+      Project and board rows are absent (not stubbed); an unregistered module answers
+      "not registered on this host".
+      Evidence: `internal/modulecli/modulecli.go`, `TestDispatchGrammarIsClosed`.
+- [x] A.2 Envelope: one JSON document on stdout for success; one
       `{"error":{code,message,requiredKey,reason,fields,retryable}}` document on stderr for
       failure; stdout empty on failure. Human mode tables/key-values; no color when not a
       TTY or `NO_COLOR` is set.
-- [ ] A.3 Exit mapping: 0/1/2/3 for every command; 125/126/127 are reserved for
+      Evidence: `internal/modulecli/envelope.go`, `TestSuccessGoldens`,
+      `TestFailureEnvelopes` (no color code is emitted at all).
+- [x] A.3 Exit mapping: 0/1/2/3 for every command; 125/126/127 are reserved for
       `sandbox run` in slice 3 and MUST NOT leak into other verbs.
-- [ ] A.4 `--ids` / `--addresses` selectors for list commands; mutually exclusive with
+      Evidence: `internal/modulecli/envelope.go` `normalizeFailure`,
+      `TestExitMapping` (a handler returning 126 is normalized to 1).
+- [x] A.4 `--ids` / `--addresses` selectors for list commands; mutually exclusive with
       `--json`; one token per line, no header.
-- [ ] A.5 Tests: grammar table, unknown verb, malformed args, envelope golden files,
+      Evidence: `internal/modulecli/sandbox.go`, `TestSelectors`,
+      `TestDispatchMalformedArguments`.
+- [x] A.5 Tests: grammar table, unknown verb, malformed args, envelope golden files,
       exit mapping, selector exclusivity.
-      Evidence: `internal/modulecli/*_test.go`, `internal/modulecli/testdata/*.json`.
+      Evidence: `internal/modulecli/modulecli_test.go`,
+      `internal/modulecli/testdata/sandbox_{list,show}.{json,txt}`.
 
 ### B. Sandbox reads
 
-- [ ] B.0 Row visibility: a store query (not a post-read handler filter) returns only rows
+- [x] B.0 Row visibility: a store query (not a post-read handler filter) returns only rows
       the caller can see: `sandbox.manage` + `sandbox.read`, owner, Bot grant, project
       grant or session selection. `show` of an invisible address is `404 sandbox_not_found`
       and does not confirm the row exists.
-- [ ] B.1 `keel sandbox list [--device] [--parent] [--json|--addresses]` over
+      Evidence: `internal/store/sandboxes.go` `sandboxVisibilityWhere` /
+      `GetSandboxVisible`; `internal/harnessapi/device_sandboxes.go`
+      `sandboxCaller`; `sandboxes_visibility_test.go`,
+      `sandboxes_visibility_pg_test.go`, `device_sandboxes_read_test.go`.
+      Mutation check: removing the visibility predicate makes
+      `sandbox://alpha/foreign` appear in the viewer's list (recorded in the PR).
+- [x] B.1 `keel sandbox list [--device] [--parent] [--json|--addresses]` over
       `GET /v1/device-sandboxes?device=<d>&parent=<address>`; add the `parent` query
       parameter to the route and the store read so the filter is server-side. Human table
       `ADDRESS DEVICE PARENT OWNER ACCESS`.
-- [ ] B.2 `GET /v1/device-sandboxes/{address}` (new read route) and
+      Evidence: `internal/store/sandboxes.go` `ListSandboxes` (`device_id`/`parent_address`
+      in the query); `internal/harnessapi/device_sandboxes.go`; `modulecli` list;
+      `TestDeviceSandboxListIsRowVisibleAndServerFiltered`, `TestSandboxCLIListShowReads`.
+- [x] B.2 `GET /v1/device-sandboxes/{address}` (new read route) and
       `keel sandbox show <address>`; address is `url.PathEscape`d (the address contains
       `/`, and the server wildcard decodes one segment).
+      Evidence: `internal/harnessapi/device_sandboxes.go` `showDeviceSandbox`;
+      `internal/accessgate/matrix.go` route row;
+      `internal/accessgate/device_sandbox_escape_test.go` (real Gate + ServeMux:
+      GET and DELETE of `sandbox://local/support`, handler reached, PathValue
+      decoded); `TestDeviceSandboxShowEscapedAddressAndInvisible404`.
 - [ ] B.3 Show projection: address row + profile summary + grants + caller effective
       access; never an absolute host path and never an ENV value. `sandbox.read` plus row
       visibility; invisible address is `404 sandbox_not_found`, not a 403 that reveals
       existence.
-- [ ] B.4 Tests: list filtering by visibility, show golden JSON, escaped address,
+      **Unchecked gap:** there is no durable address→profile binding yet (slice 3,
+      task 4.1). The show document carries the row identity fields, the three grant
+      groups and the caller's effective access, and emits `"profile": null`; it does
+      not publish the row's allow/deny rule arrays (policy input, not a read
+      representation) or derive a profile from them. The task stays open until 4.1
+      lands, then `profile` gains the redacted summary.
+      Evidence for the implemented half: `TestDeviceSandboxShowPublishesNoHostSecrets`,
+      `TestSuccessGoldens` (`sandbox_show.json`).
+- [x] B.4 Tests: list filtering by visibility, show golden JSON, escaped address,
       unbound/profile-missing shape, `sandbox.read`-only denial.
-      Evidence: `internal/harnessapi/device_sandboxes_test.go`,
-      `internal/store/sandboxes_test.go`, `cmd/keel/sandbox_cli_test.go`.
-- [ ] B.5 `keel session sandbox list <session>` over
+      Evidence: `internal/store/sandboxes_visibility_test.go`,
+      `internal/store/sandboxes_visibility_pg_test.go` (skipped without `KEEL_TEST_DSN`),
+      `internal/harnessapi/device_sandboxes_read_test.go`,
+      `cmd/keel/sandbox_read_cli_test.go`, `internal/modulecli/testdata/sandbox_show.json`.
+- [x] B.5 `keel session sandbox list <session>` over
       `GET /v1/sessions/{id}/sandboxes`; `sandbox.read`; table/JSON shows the explicit
       selection and each row's source. This is the read half of the writer `sandbox run`
       needs.
+      Evidence: `cmd/keel/session_sandbox.go`, `TestSessionSandboxListCLI`.
 
 ### C. Project reads
 

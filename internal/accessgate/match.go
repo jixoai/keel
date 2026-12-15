@@ -3,6 +3,7 @@ package accessgate
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 
@@ -17,12 +18,83 @@ type MatchResult struct {
 	Params map[string]string
 }
 
-// Match finds the most specific rule for one request. The product subtree mount
-// (ModeDelegated) is never matched: a concrete inner route must decide.
+// Match finds the most specific rule for one request path. The path is
+// expected to be already decoded (r.URL.Path or a test literal); use
+// MatchEscapedPath for a request's escaped path so an encoded literal resolves
+// the way net/http dispatches it. The product subtree mount (ModeDelegated) is
+// never matched: a concrete inner route must decide.
 func Match(method, path string) (MatchResult, bool) {
 	requestSegments, ok := splitPath(path)
 	if !ok {
 		return MatchResult{}, false
+	}
+	return matchSegments(method, requestSegments)
+}
+
+// MatchEscapedPath matches a request's escaped path. The path is split on "/"
+// before each segment is unescaped, so an escaped "/" stays inside one segment
+// (a sandbox address is sandbox:%2F%2Flocal%2Fsupport), while a literal encoded
+// as %73ources still resolves to "sources" exactly as net/http's ServeMux
+// dispatches it. A malformed escape or a "."/".." segment matches nothing:
+// the mux cleans or rejects those before dispatch, and the gate must not
+// authorize a path the mux would never serve.
+func MatchEscapedPath(method, escapedPath string) (MatchResult, bool) {
+	requestSegments, ok := decodeEscapedSegments(escapedPath)
+	if !ok {
+		return MatchResult{}, false
+	}
+	return matchSegments(method, requestSegments)
+}
+
+// decodeEscapedSegments splits an escaped path and unescapes each segment. A
+// malformed escape and a "."/".." segment are rejected: both make the gate's
+// view diverge from the ServeMux's cleaned path.
+func decodeEscapedSegments(escapedPath string) ([]string, bool) {
+	segments, ok := splitPath(escapedPath)
+	if !ok {
+		return nil, false
+	}
+	for index, segment := range segments {
+		decoded, err := url.PathUnescape(segment)
+		if err != nil {
+			return nil, false
+		}
+		if decoded == "." || decoded == ".." {
+			return nil, false
+		}
+		segments[index] = decoded
+	}
+	return segments, true
+}
+
+// escapedPathUnsafeToForward reports whether a non-/v1 escaped path still must
+// not be forwarded: a malformed escape or a "."/".." segment is something the
+// mux cleans before dispatch, so the gate's view would differ from the served
+// path. Structural cases (the root path, a trailing slash) return false: they
+// are not /v1 routes and are forwarded exactly as before.
+func escapedPathUnsafeToForward(escapedPath string) bool {
+	segments, ok := splitPath(escapedPath)
+	if !ok {
+		return false
+	}
+	for _, segment := range segments {
+		decoded, err := url.PathUnescape(segment)
+		if err != nil || decoded == "." || decoded == ".." {
+			return true
+		}
+	}
+	return false
+}
+
+// matchSegments selects the most specific rule for already-decoded segments.
+func matchSegments(method string, requestSegments []string) (MatchResult, bool) {
+	// No product route has a dot segment. Rejecting them here keeps Match's
+	// decoded-path callers on the same footing as MatchEscapedPath, so a
+	// wildcard can never absorb ".." and authorize the wrong route.
+	for _, segment := range requestSegments {
+		if segment == "." || segment == ".." {
+			return MatchResult{}, false
+		}
 	}
 	var (
 		best       Rule

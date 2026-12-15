@@ -1,5 +1,5 @@
-# Design-only contract freeze. The behavior delta lands with slice 1a; see
-# proposal.md "Why zero deltas" and tasks.md 0.4.
+# Slice 1a carries the first behavior delta: the read-only sandbox CLI, its
+# row visibility and the tool-surface non-change. The work-navigation,
+# agent-board and identity-access deltas land with their slices (tasks.md 0.4).
 schema: spec-driven
 created: 2026-12-15
-skip_specs: true

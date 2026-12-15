@@ -392,6 +392,7 @@ var rules = []Rule{
 	// delete need sandbox.manage. Project grants are declared with the project
 	// routes (B.4), so an association write never implies sandbox management.
 	route(http.MethodGet, "/v1/device-sandboxes", ModeKey, access.KeySandboxRead),
+	route(http.MethodGet, "/v1/device-sandboxes/{sandboxId}", ModeKey, access.KeySandboxRead),
 	route(http.MethodPost, "/v1/device-sandboxes", ModeKey, access.KeySandboxManage),
 	route(http.MethodDelete, "/v1/device-sandboxes/{sandboxId}", ModeKey, access.KeySandboxManage),
 

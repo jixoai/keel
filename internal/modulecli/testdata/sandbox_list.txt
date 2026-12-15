@@ -1,0 +1,3 @@
+ADDRESS                  DEVICE  PARENT          OWNER  ACCESS
+device://local           local   -               owner  read,write
+sandbox://local/support  local   device://local  owner  read

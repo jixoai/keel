@@ -101,9 +101,17 @@ func (c *countingSSHServer) hits(t *testing.T) int64 {
 
 func deviceCLITestServer(t *testing.T, st *store.Store, tenant, account uuid.UUID) *httptest.Server {
 	t.Helper()
+	return cliHTTPTestServer(t, st, tenant, deviceCLIAccess{tenant: tenant, accountID: account})
+}
+
+// cliHTTPTestServer mounts the production harness API behind the CLI's login
+// handshake with an explicit access edge. Tests that need a narrower caller
+// (read-only sandbox access, a Bot principal) pass their own edge.
+func cliHTTPTestServer(t *testing.T, st *store.Store, tenant uuid.UUID, edge harnessapi.Access) *httptest.Server {
+	t.Helper()
 	api := harnessapi.New(harnessapi.Config{
 		Identity: st,
-		Access:   deviceCLIAccess{tenant: tenant, accountID: account},
+		Access:   edge,
 		Devices:  st,
 		// The real prober is left nil: the production default is an SSH
 		// handshake, which is exactly what this test wants to exercise.
@@ -126,14 +134,17 @@ func deviceCLITestServer(t *testing.T, st *store.Store, tenant, account uuid.UUI
 	return server
 }
 
-// deviceCLIAccess is the auth edge double: it allows the two device keys.
+// deviceCLIAccess is the auth edge double: it allows the device and sandbox
+// keys. A test that needs a different caller sets botID/grants.
 type deviceCLIAccess struct {
 	tenant    uuid.UUID
 	accountID uuid.UUID
+	botID     string
+	grants    access.Grants
 }
 
 func (a deviceCLIAccess) Principal(context.Context, uuid.UUID) (access.Principal, error) {
-	return access.Principal{TenantID: a.tenant, AccountID: a.accountID}, nil
+	return access.Principal{TenantID: a.tenant, AccountID: a.accountID, BotID: a.botID}, nil
 }
 func (a deviceCLIAccess) Authorize(_ context.Context, _ access.Principal, key string, _ access.Resource) (access.Decision, error) {
 	return access.Decision{Allow: true, Reason: access.ReasonAllow, Key: key, Scope: access.ScopeTenant}, nil
@@ -142,9 +153,14 @@ func (a deviceCLIAccess) Visible(_ context.Context, _ access.Principal, key, _ s
 	return access.VisibleResult{IDs: ids, Scope: access.ScopeTenant}, nil
 }
 func (a deviceCLIAccess) Effective(context.Context, access.Principal) (access.Grants, error) {
+	if a.grants != nil {
+		return a.grants, nil
+	}
 	return access.Grants{
-		access.KeyDeviceRead:   access.ScopeTenant,
-		access.KeyDeviceManage: access.ScopeTenant,
+		access.KeyDeviceRead:    access.ScopeTenant,
+		access.KeyDeviceManage:  access.ScopeTenant,
+		access.KeySandboxRead:   access.ScopeTenant,
+		access.KeySandboxManage: access.ScopeTenant,
 	}, nil
 }
 func (a deviceCLIAccess) CanGrant(context.Context, access.Principal, []access.Grant) error {

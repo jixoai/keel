@@ -116,6 +116,41 @@ type ProjectSandboxRecord struct {
 	CreatedAt     time.Time
 }
 
+// SandboxCaller is the row-visibility fact of the caller asking for sandbox
+// rows. It is not the authority decision: the route has already required
+// sandbox.read. Manage is true only when the caller also holds sandbox.manage
+// (and therefore administers the tenant's tree); BotID is the caller's Bot
+// principal and is empty for a human or service account.
+type SandboxCaller struct {
+	Manage bool
+	BotID  string
+}
+
+// SandboxListFilter narrows ListSandboxes. Device and parent are exact
+// server-side filters; a truncated page therefore cannot hide matching rows.
+type SandboxListFilter struct {
+	DeviceID      string
+	ParentAddress string
+	Caller        SandboxCaller
+}
+
+// Sandbox grant kinds, as reported by ListSandboxGrants. They are the three
+// independent authorization groups; a session selection carries no access of
+// its own (its row is a selection, not a grant).
+const (
+	SandboxGrantProject = "project"
+	SandboxGrantBot     = "bot"
+	SandboxGrantSession = "session"
+)
+
+// SandboxGrantRow is one association row on a sandbox, without a join: the
+// show projection names the grantee and its access.
+type SandboxGrantRow struct {
+	GranteeType string
+	GranteeID   string
+	Access      string
+}
+
 // NormalizeSandboxAccess canonicalizes read/write/delete. An empty value is the
 // default read,write (delete is never implicit); an unknown token is invalid
 // input rather than silently dropped, because a dropped "delete" would grant a
@@ -487,22 +522,34 @@ func (s *Store) GetSandbox(ctx context.Context, tenantID uuid.UUID, sandboxID st
 	return record, nil
 }
 
-// ListSandboxes lists the tenant's sandboxes, optionally narrowed to one
-// device. Order is the tree order a management panel renders: device, parent,
-// address.
-func (s *Store) ListSandboxes(ctx context.Context, tenantID uuid.UUID, deviceID string, limit int) ([]SandboxRecord, error) {
+// ListSandboxes lists the sandboxes the caller can see, optionally narrowed to
+// one device and/or one exact parent. Order is the tree order a management
+// panel renders: device, parent, address.
+//
+// Row visibility is part of this query, never a post-read filter: a truncated
+// page of a tenant-wide list must not reveal a foreign row that a caller-side
+// filter would have dropped. See sandboxVisibilityWhere.
+func (s *Store) ListSandboxes(ctx context.Context, tenantID uuid.UUID, filter SandboxListFilter, limit int) ([]SandboxRecord, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 200
 	}
-	deviceID = strings.TrimSpace(deviceID)
+	filter.DeviceID = strings.TrimSpace(filter.DeviceID)
+	filter.ParentAddress = strings.TrimSpace(filter.ParentAddress)
 	var records []SandboxRecord
 	err := s.projectRead(ctx, tenantID, func(db projectDB) error {
 		query := `SELECT ` + s.sandboxColumns() + ` FROM sandboxes WHERE tenant_id = ?`
 		args := []any{s.projectIDArg(tenantID)}
-		if deviceID != "" {
+		if filter.DeviceID != "" {
 			query += ` AND device_id = ?`
-			args = append(args, deviceID)
+			args = append(args, filter.DeviceID)
 		}
+		if filter.ParentAddress != "" {
+			query += ` AND parent_address = ?`
+			args = append(args, filter.ParentAddress)
+		}
+		visibility, visibilityArgs := s.sandboxVisibilityWhere(tenantID, filter.Caller)
+		query += visibility
+		args = append(args, visibilityArgs...)
 		query += ` ORDER BY device_id ASC, parent_address ASC, sandbox_id ASC LIMIT ?`
 		args = append(args, limit)
 		rows, err := db.Query(ctx, s.projectQuery(query), args...)
@@ -514,6 +561,126 @@ func (s *Store) ListSandboxes(ctx context.Context, tenantID uuid.UUID, deviceID 
 			record, scanErr := scanSandbox(rows, tenantID)
 			if scanErr != nil {
 				return scanErr
+			}
+			records = append(records, record)
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return nil, err
+	}
+	return records, nil
+}
+
+// sandboxVisibilityWhere is the one row-visibility predicate. It mirrors the
+// design's five dimensions: a sandbox.manage holder administers every row in
+// the tenant; otherwise a row is visible through its owner Bot, a direct Bot
+// grant, a project grant of a project the Bot belongs to, or a session
+// selection of a session the Bot owns.
+//
+// It fails closed: an account without sandbox.manage and without a Bot
+// principal matches no row (`1 = 0`), rather than degrading to a tenant-wide
+// list. The caller still receives 200 with an empty page.
+func (s *Store) sandboxVisibilityWhere(tenantID uuid.UUID, caller SandboxCaller) (string, []any) {
+	if caller.Manage {
+		return "", nil
+	}
+	botID := strings.TrimSpace(caller.BotID)
+	if botID == "" {
+		return " AND 1 = 0", nil
+	}
+	tenantArg := s.projectIDArg(tenantID)
+	return ` AND (
+		owner_bot_id = ?
+		OR sandbox_id IN (
+			SELECT sandbox_id FROM bot_sandboxes
+			 WHERE tenant_id = ? AND bot_id = ?)
+		OR sandbox_id IN (
+			SELECT ps.sandbox_id
+			  FROM project_sandboxes ps
+			  JOIN project_members pm
+			    ON pm.tenant_id = ps.tenant_id AND pm.project_id = ps.project_id
+			 WHERE ps.tenant_id = ? AND pm.bot_id = ?)
+		OR sandbox_id IN (
+			SELECT ss.sandbox_id
+			  FROM session_sandboxes ss
+			  JOIN sessions se
+			    ON se.tenant_id = ss.tenant_id AND se.session_id = ss.session_id
+			 WHERE ss.tenant_id = ? AND se.bot_id = ?)
+	)`, []any{
+		botID,
+		tenantArg, botID,
+		tenantArg, botID,
+		tenantArg, botID,
+	}
+}
+
+// GetSandboxVisible reads one sandbox only if the caller may see it under the
+// same predicate as ListSandboxes. An existing but invisible row and a missing
+// row answer the same ErrSandboxNotFound, so show cannot confirm existence.
+func (s *Store) GetSandboxVisible(ctx context.Context, tenantID uuid.UUID, sandboxID string, caller SandboxCaller) (SandboxRecord, error) {
+	sandboxID = strings.TrimSpace(sandboxID)
+	if tenantID == uuid.Nil || sandboxID == "" {
+		return SandboxRecord{}, invalidIdentity("get sandbox", "tenant and sandbox id are required")
+	}
+	var record SandboxRecord
+	err := s.projectRead(ctx, tenantID, func(db projectDB) error {
+		visibility, visibilityArgs := s.sandboxVisibilityWhere(tenantID, caller)
+		args := append([]any{s.projectIDArg(tenantID), sandboxID}, visibilityArgs...)
+		row := db.QueryRow(ctx, s.projectQuery(
+			`SELECT `+s.sandboxColumns()+` FROM sandboxes WHERE tenant_id = ? AND sandbox_id = ?`+visibility),
+			args...)
+		var queryErr error
+		record, queryErr = scanSandbox(row, tenantID)
+		if errors.Is(queryErr, sql.ErrNoRows) || errors.Is(queryErr, ErrNotFound) {
+			return ErrSandboxNotFound
+		}
+		if queryErr != nil {
+			return fmt.Errorf("store: get visible sandbox: %w", queryErr)
+		}
+		return nil
+	})
+	if err != nil {
+		return SandboxRecord{}, err
+	}
+	return record, nil
+}
+
+// ListSandboxGrants lists every association on one sandbox: project grants,
+// direct Bot grants and session selections. It is the show projection's grants
+// section; it does not decide who may read the sandbox (GetSandboxVisible
+// does), and it returns an empty slice for a missing address.
+func (s *Store) ListSandboxGrants(ctx context.Context, tenantID uuid.UUID, sandboxID string) ([]SandboxGrantRow, error) {
+	sandboxID = strings.TrimSpace(sandboxID)
+	if tenantID == uuid.Nil || sandboxID == "" {
+		return nil, invalidIdentity("list sandbox grants", "tenant and sandbox id are required")
+	}
+	records := make([]SandboxGrantRow, 0, 4)
+	err := s.projectRead(ctx, tenantID, func(db projectDB) error {
+		rows, err := db.Query(ctx, s.projectQuery(`
+			SELECT '`+SandboxGrantProject+`', `+s.projectTextID("project_id")+`, access
+			  FROM project_sandboxes
+			 WHERE tenant_id = ? AND sandbox_id = ?
+			UNION ALL
+			SELECT '`+SandboxGrantBot+`', bot_id, access
+			  FROM bot_sandboxes
+			 WHERE tenant_id = ? AND sandbox_id = ?
+			UNION ALL
+			SELECT '`+SandboxGrantSession+`', `+s.projectTextID("session_id")+`, ''
+			  FROM session_sandboxes
+			 WHERE tenant_id = ? AND sandbox_id = ?
+			ORDER BY 1 ASC, 2 ASC`),
+			s.projectIDArg(tenantID), sandboxID,
+			s.projectIDArg(tenantID), sandboxID,
+			s.projectIDArg(tenantID), sandboxID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var record SandboxGrantRow
+			if err := rows.Scan(&record.GranteeType, &record.GranteeID, &record.Access); err != nil {
+				return err
 			}
 			records = append(records, record)
 		}

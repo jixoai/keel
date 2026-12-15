@@ -36,6 +36,8 @@ func runSessionCmd(args []string, stdout, stderr io.Writer) int {
 		return runSessionPins(args[1:], stdout, stderr)
 	case "reorder":
 		return runSessionReorder(args[1:], stdout, stderr)
+	case "sandbox":
+		return runSessionSandboxCmd(args[1:], stdout, stderr)
 	case "help", "--help", "-h":
 		sessionUsage(stdout)
 		return 0
@@ -54,6 +56,7 @@ Usage:
   keel session unpin <sessionId> [--json]
   keel session pins [--json]
   keel session reorder <sessionId> <sessionId> ... [--sort-version <n>] [--json]
+  keel session sandbox list <sessionId> [--json]
 
 Common flags:
   --server <addr>           keel serve address (default $KEEL_SERVE_ADDR or 127.0.0.1:13750)
