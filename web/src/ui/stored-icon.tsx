@@ -52,13 +52,19 @@ export function StoredIcon(props: {
     return ticket ? appendWebTicket(url, ticket) : null;
   };
   const src = signal<string | null>(immediateSrc());
+  /** A source that failed to load falls back for the rest of the mount (a
+   * broken file does not become good by re-rendering), so a provider logo can
+   * honestly show the vendor mark instead of a broken tile. */
+  const failed = signal(false);
   /** The terminal host draws no image bytes: its honest projection is the
    * letter/glyph fallback (the stored image is still the persisted fact). */
-  const shown = () => (storedIconImagesEnabled() ? src() : null);
+  const shown = () => (storedIconImagesEnabled() && !failed() ? src() : null);
   const borderRadius = () =>
     props.shape === "circle" ? radius.pill : props.shape === "square" ? 0 : radius.md;
   effect(() => {
     const fileId = props.fileId ?? "";
+    // A new file is a new load: the previous file's failure does not apply.
+    if (failed()) failed.set(false);
     if (!fileId || !storedIconImagesEnabled()) {
       src.set(null);
       return;
@@ -106,6 +112,7 @@ export function StoredIcon(props: {
           testID={props.testID}
           src={shown() ?? undefined}
           accessibilityLabel={props.accessibilityLabel}
+          onError={() => failed.set(true)}
           style={{ width: "100%", height: "100%" }}
         />
       ) : (

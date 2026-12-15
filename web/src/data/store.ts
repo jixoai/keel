@@ -606,6 +606,14 @@ class KeelStore {
   readonly routeBoardView = signal<BoardView>("queue");
   /** The board's filter search, as the page URL carried it. */
   readonly routeSearch = signal("");
+  /** The open settings section (`/settings/<section>`), or null for the
+   * settings home. It is the URL's fact; the page's own `settingsSection`
+   * signal is the device's remembered choice when the URL names none. */
+  readonly routeSettingsSection = signal<string | null>(null);
+  /** Where the workspace's settings entry lands: the section the reader last
+   * chose, so opening settings keeps the previous behavior (it used to open
+   * 模型接入) while the URL alone can still say "the home". */
+  readonly settingsLandingSection = signal("models");
 
   // ---- settings face (change keel-model-settings) ------------------------
 
@@ -964,6 +972,9 @@ class KeelStore {
   /** Start the fixture tenant on a document with no default selection
    * (`fixtureNoSelection`): the fresh-deployment bootstrap path (issue #55). */
   private fixtureNoSelection = false;
+  /** `?emptyProviders=1` / `fixtureEmptyProviders`: the settings page's
+   * no-provider empty face (evidence/tests only). */
+  private fixtureEmptyProviders = false;
   /** Fail the fixture's registry reads while the settings document answers
    * (`fixtureRegistryUnavailable`): cards render with no resolved row. */
   private fixtureRegistryUnavailable = false;
@@ -1044,6 +1055,7 @@ class KeelStore {
       this.fixtureSettingsFailAt =
         Number.isFinite(saveFailAt) && saveFailAt >= 1 ? Math.floor(saveFailAt) : undefined;
       this.fixtureNoSelection = host.params?.fixtureNoSelection === true;
+      this.fixtureEmptyProviders = host.params?.fixtureEmptyProviders === true;
       this.fixtureRegistryUnavailable = host.params?.fixtureRegistryUnavailable === true;
       this.fixtureSurfaceSwitchModel = host.params?.fixtureSurfaceSwitchModel === true;
       this.fixturePluginsFailStatus = Number(host.params?.fixturePluginsFailStatus ?? Number.NaN);
@@ -1076,6 +1088,7 @@ class KeelStore {
     this.fixtureSettingsFailAt =
       Number.isFinite(saveFailAt) && saveFailAt >= 1 ? Math.floor(saveFailAt) : undefined;
     this.fixtureNoSelection = params.get("fixtureNoSelection") === "1";
+    this.fixtureEmptyProviders = params.get("emptyProviders") === "1";
     this.fixtureRegistryUnavailable = params.get("fixtureRegistryUnavailable") === "1";
     this.fixtureSurfaceSwitchModel = params.get("fixtureSurfaceSwitchModel") === "1";
     const pluginsFailStatus = Number(params.get("fixturePluginsFailStatus") ?? Number.NaN);
@@ -1134,6 +1147,7 @@ class KeelStore {
             credentialDelayMs: this.fixtureCredentialDelayMs,
             settingsFailAt: this.fixtureSettingsFailAt,
             noDefaultSelection: this.fixtureNoSelection,
+            emptyProviders: this.fixtureEmptyProviders,
             registryUnavailable: this.fixtureRegistryUnavailable,
             surfaceSwitchModel: this.fixtureSurfaceSwitchModel,
             ...(this.fixturePluginsFailStatus ? { pluginsFailStatus: this.fixturePluginsFailStatus } : {}),
@@ -1719,6 +1733,7 @@ class KeelStore {
     this.routeRunId.set(state.runId);
     this.routeBoardView.set(state.boardView);
     this.routeSearch.set(state.route === "board" ? search.replace(/^\?/, "") : "");
+    this.routeSettingsSection.set(state.route === "settings" ? state.settingsSection : null);
   }
 
   /** Move to a route in-app and keep the page URL in step. The state is set
@@ -1732,6 +1747,7 @@ class KeelStore {
     this.routeRunId.set(state.runId);
     this.routeBoardView.set(state.boardView);
     this.routeSearch.set(state.route === "board" ? search.replace(/^\?/, "") : "");
+    this.routeSettingsSection.set(state.route === "settings" ? state.settingsSection : null);
     this.navigate(`${routePath(state)}${search ? `?${search.replace(/^\?/, "")}` : ""}`);
   }
 
@@ -1762,6 +1778,29 @@ class KeelStore {
   openSettings() {
     this.routeTouched = true;
     if (this.route() === "settings") return;
+    this.go(
+      routeState("settings", "accounts", null, null, "queue", this.settingsLandingSection()),
+    );
+  }
+
+  /** The settings page reports the section it opened, so the workspace's
+   * settings entry returns there (the URL still names the page). */
+  rememberSettingsSection(sectionId: string) {
+    if (this.settingsLandingSection() !== sectionId) this.settingsLandingSection.set(sectionId);
+  }
+
+  /** One settings section (`/settings/<section>`): each is its own address, so
+   * a deep link and the back button land on the page they name. */
+  openSettingsSection(sectionId: string) {
+    if (this.route() === "settings" && this.routeSettingsSection() === sectionId) return;
+    this.go(routeState("settings", "accounts", null, null, "queue", sectionId));
+  }
+
+  /** The settings home (`/settings`): the group/section navigation without an
+   * open section. Unlike the workspace entry, it always moves to the home. */
+  openSettingsHome() {
+    this.routeTouched = true;
+    if (this.route() === "settings" && this.routeSettingsSection() === null) return;
     this.go(routeState("settings"));
   }
 

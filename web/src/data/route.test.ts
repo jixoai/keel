@@ -12,6 +12,13 @@ test("路由：章节与深链一一对应", () => {
   expect(at("/").route).toBe("workspace");
   expect(at("/unknown").route).toBe("workspace");
   expect(at("/settings").route).toBe("settings");
+  expect(at("/settings").settingsSection).toBe(null);
+  expect(at("/settings/models").route).toBe("settings");
+  expect(at("/settings/models").settingsSection).toBe("models");
+  expect(at("/settings/about").settingsSection).toBe("about");
+  // An encoded section id and an unknown one both resolve without guessing.
+  expect(at("/settings/a%2Fb").settingsSection).toBe("a/b");
+  // /plugins stays its own chapter.
   expect(at("/plugins").route).toBe("plugins");
   expect(at("/kit").route).toBe("workspace");
   expect(at("/kit", true).route).toBe("kit");
@@ -55,6 +62,10 @@ test("路由：章节与深链一一对应", () => {
 
 test("路由：路径生成与反解一致（含编码）", () => {
   expect(routePath(routeState("workspace"))).toBe("/");
+  expect(routePath(routeState("settings"))).toBe("/settings");
+  expect(routePath(routeState("settings", "accounts", null, null, "queue", "models"))).toBe(
+    "/settings/models",
+  );
   expect(routePath(routeState("identity"))).toBe("/identity/accounts");
   expect(routePath(routeState("identity", "groups"))).toBe("/identity/groups");
   expect(routePath(routeState("identity", "groups", "a/b"))).toBe("/identity/groups/a%2Fb");

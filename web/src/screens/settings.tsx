@@ -1,47 +1,40 @@
-// The settings page (change keel-harness-shell, tasks G1–G5).
+// The settings page (issues #145/#161; originally change keel-harness-shell).
 //
-// The frame is the kit's `SettingsShell`: the icon rail (68px, 268px from the
-// wide breakpoint), the h-12 breadcrumb row, the content card and the
-// max-w-4xl content column with its 32px section rhythm all belong to that
-// block (`web/src/ui/kit/layout/settings-shell.tsx`). This file draws none of
-// them.
+// The page is the frame's content: `SettingsFrame` owns the navigation (the
+// six groups, the open group's section list, the #147 resizable three columns
+// at ≥1024, the section tab strip at 768–1023 and the one-column page at 390)
+// and this file owns exactly one section's body at a time.
 //
-// Eleven sections, in the rail's order:
-//   · 通用       the token-level partial switch (moved here from the session
-//                list: it is a reading preference, not a session action).
-//   · 外观       follow the system / light / dark, written through
-//                `applyAppearance` (`src/ui/appearance.ts`), which is also
-//                what the app root reads at boot — one source, so the page and
-//                the boot agree.
-//   · 模型接入   the effective document, its resolved providers/models,
-//                a structured form over the document's default selection and
-//                each provider's template / endpoint / credential reference,
+// The sections, grouped:
+//   · 账号与安全  当前账号 (the signed-in identity and session action) · 密钥
+//                (names and times; values are write-only).
+//   · 模型与 Provider  模型接入: the effective document, its resolved
+//                providers/models, the default selection, each provider's
+//                template / endpoint / credential reference / custom logo,
 //                and the raw document behind one collapsed「高级」disclosure.
-//   · 能力       what this deployment can actually do: the media gateway's
-//                capabilities and the realtime bridge's preflight, each as
-//                available / unconfigured (with the environment variable names
-//                to set) / unsupported by the provider. Read-only, and never a
-//                URL, a key or a raw runtime error.
-//   · 密钥       names and times only: values go one way (write-only) and are
-//                never read back, echoed or kept.
-//   · 插件       the assembled extension surface (generation, plugin states,
-//                tools, hooks, triggers) with a diagnostics table that stays
-//                collapsed, and the entry to the plugin page (`/plugins`).
-//   · 技能       the tenant skill library: trust/pin/update/conflict facts,
-//                one skill's body and resources, create, and subscription
-//                sources. The agent's `skills manage` and `keel skills` drive
-//                the same registry.
-//   · 快捷键     the key vocabulary, as keycaps.
-//   · 关于       keel.info's version / online / user agent plus the build tag.
+//   · 技能与插件  技能 (已安装 / 可添加) · 插件 (the assembled extension
+//                surface and its diagnostics).
+//   · 团队与权限  身份/记录/员工/团队的入口与「待我处理」队列.
+//   · 外观与动画  外观 (scheme + language) · 通用 (the reading preference) ·
+//                快捷键.
+//   · 部署与诊断  存储 · 检查点 · 设备 · 能力 (read-only deployment probes) ·
+//                关于 (version/build/update).
 //
-// The section is *controlled*: this file owns the signal and its storage
-// (`SETTINGS_SECTION_STORAGE_KEY`, read on mount and written on every move),
-// the shell only renders the rail (`settings-shell.tsx` persists only its own
-// uncontrolled state). The page opens on 模型接入 — the section the previous
-// settings page was — until a remembered section replaces it.
+// 「能力」 is deliberately NOT a first-level destination: it is the read-only
+// diagnostics page under 部署与诊断, gated by `model.read`, because it answers
+// a deployment operator's question, not a daily setting.
 //
-// Three confirmations ask through the kit's `AlertDialog`: the model reset and
-// the secret delete live here (the session delete is the session list's).
+// The open section is the URL's fact (`/settings/<section>`); `/settings` is
+// the home. The module-level `settingsSection` signal is the device's
+// remembered choice, and `store.settingsLandingSection` keeps the workspace
+// entry's old landing behavior (the last section, 模型接入 by default).
+//
+// Every moved page draws the same five states: loading (the page-level
+// permission probe or the section's own skeleton), empty and error (the
+// section's data face), permission (`SettingsSectionGate`, naming the missing
+// key) and success (the section). The gate is the one place a section declares
+// its permission key (`settings-nav.ts`), so a page cannot invent a second
+// vocabulary.
 //
 // NSH components run once: every reactive read sits inside JSX, an `<If>` or a
 // function the JSX calls; nothing is copied into a local at the top of a
@@ -64,6 +57,13 @@ import type {
   TriggerStatusView,
 } from "../data/contract";
 import { KeelApiError, KeelHttp, errorMessageOf, type FetchLike } from "../data/http";
+import { uploadIconBlob } from "../data/blob-image";
+import {
+  PROVIDER_LOGO_MAX_BYTES,
+  providerLogoFileIdOf,
+  providerLogoPickError,
+  withProviderLogo,
+} from "../data/provider-logo";
 import {
   buildLabel,
   bundleVersion,
@@ -206,9 +206,7 @@ import {
   RadioGroup,
   Select,
   Separator,
-  SETTINGS_RAIL_WIDE_MIN_WINDOW_PX,
   SETTINGS_SECTION_STORAGE_KEY,
-  SettingsShell,
   Skeleton,
   Spinner,
   Switch,
@@ -229,7 +227,6 @@ import {
   typeScale,
   weight,
   type SelectItem,
-  type SettingsSectionEntry,
   box,
   column,
   corners,
@@ -243,6 +240,16 @@ import {
 } from "./settings-credential";
 import { CheckpointsSection } from "./settings-checkpoints";
 import { DevicesSection } from "./settings-devices";
+import { SettingsFrame } from "./settings-frame";
+import {
+  defaultSectionOfGroup,
+  isSettingsSection,
+  settingsGroupEntry,
+  settingsGroupOf,
+  settingsSectionEntry,
+  type SettingsGroup,
+  type SettingsSection,
+} from "./settings-nav";
 import { SkillsSection } from "./settings-skills";
 import { StorageSection, loadStorageSection } from "./settings-storage";
 import { BOOK_TOUCH_PX, LiveBadge, PressRow, fieldHeightProp, isMobile, touchSquare, touchStyle } from "./books/common";
@@ -252,49 +259,25 @@ import { PluginActionButtons, PluginSettingsSections } from "../plugins/slots";
 
 // ---- the section ----------------------------------------------------------
 
-/** The nine sections the rail offers. Deployment configuration only: account,
- * Bot and team management live in the books chapters. */
-export type SettingsSection =
-  | "general"
-  | "appearance"
-  | "models"
-  | "storage"
-  | "checkpoints"
-  | "capabilities"
-  | "devices"
-  | "secrets"
-  | "plugins"
-  | "skills"
-  | "shortcuts"
-  | "about";
-
 /** The open section. Module-level, so leaving the page and coming back lands
- * where the reader was; the storage below survives the process. */
+ * where the reader was; the URL (`/settings/<section>`) is authoritative when
+ * it names one, and the storage below survives the process. */
 export const settingsSection = signal<SettingsSection>("models");
 
-/** The rail's entries. `group` sits on the first entry of each run, because
- * the shell prints a group label above every entry that carries one. */
-const SECTIONS: Array<SettingsSectionEntry & { labelKey: string; groupKey?: string }> = [
-  { id: "general", label: "", labelKey: "settings.section.general", icon: "settings", groupKey: "settings.group.routine" },
-  { id: "appearance", label: "", labelKey: "settings.section.appearance", icon: "sun" },
-  { id: "models", label: "", labelKey: "settings.section.models", icon: "brain", groupKey: "settings.group.config" },
-  { id: "storage", label: "", labelKey: "settings.section.storage", icon: "database" },
-  { id: "checkpoints", label: "", labelKey: "settings.section.checkpoints", icon: "clock" },
-  { id: "capabilities", label: "", labelKey: "settings.section.capabilities", icon: "spark" },
-  { id: "devices", label: "", labelKey: "settings.section.devices", icon: "wifi" },
-  { id: "secrets", label: "", labelKey: "settings.section.secrets", icon: "key" },
-  { id: "plugins", label: "", labelKey: "settings.section.plugins", icon: "layers" },
-  { id: "skills", label: "", labelKey: "settings.section.skills", icon: "spark" },
-  { id: "shortcuts", label: "", labelKey: "settings.section.shortcuts", icon: "keyboard", groupKey: "settings.group.reference" },
-  { id: "about", label: "", labelKey: "settings.section.about", icon: "info" },
-];
+/** The settings information architecture (#145/#161): the six groups, their
+ * sections and the section→group mapping are one table in `settings-nav.ts`. */
+export type { SettingsSection } from "./settings-nav";
 
-const isSection = (value: string): value is SettingsSection =>
-  SECTIONS.some((entry) => entry.id === value);
+const isSection = (value: string): value is SettingsSection => isSettingsSection(value);
 
-const sectionLabel = (): string => {
-  const entry = SECTIONS.find((section) => section.id === settingsSection());
-  return entry ? t(entry.labelKey as Parameters<typeof t>[0]) : t("settings.title");
+/** The group whose sections the middle column lists. It follows the open
+ * section, so the rail and the page cannot name different groups. */
+const settingsGroup = signal<SettingsGroup>("models");
+
+const selectSection = (section: SettingsSection) => {
+  settingsSection.set(section);
+  settingsGroup.set(settingsGroupOf(section));
+  store.rememberSettingsSection(section);
 };
 
 /** Bumped whenever the section moves by hand: a storage read that resolves
@@ -304,11 +287,26 @@ let storageReadToken = 0;
 const chooseSection = (sectionId: string) => {
   if (!isSection(sectionId)) return;
   storageReadToken += 1;
-  settingsSection.set(sectionId);
+  selectSection(sectionId);
+  store.openSettingsSection(sectionId);
   void Storage.setItem(SETTINGS_SECTION_STORAGE_KEY, sectionId).catch(() => {
     /* a host without storage just forgets the choice */
   });
 };
+
+/** A group entry in the settings home: open its first section. */
+const chooseGroup = (group: SettingsGroup) => {
+  chooseSection(defaultSectionOfGroup(group));
+};
+
+/** The URL's section when it names one, else null (the settings home). */
+const routeSettingsSection = (): SettingsSection | null => {
+  const value = store.routeSettingsSection();
+  return value !== null && isSection(value) ? value : null;
+};
+
+/** The section body the page frame draws; null renders the home instead. */
+const activeSettingsSection = (): SettingsSection | null => routeSettingsSection();
 
 // ---- the document draft ---------------------------------------------------
 
@@ -361,6 +359,10 @@ const editorDirectCredential = signal("");
 /** The preview the server answered for the last direct write (or the stored
  * row's masked form), so the editor can show "已保存：sk-liv…ot-log". */
 const editorCredentialPreview = signal<string | null>(null);
+/** The uploaded provider mark's `fileId` (empty: the builtin vendor mark). */
+const editorLogoFileId = signal("");
+const editorLogoBusy = signal(false);
+const editorLogoError = signal<string | null>(null);
 
 // ---- the add-provider sheet (change keel-provider-add-ux) -----------------
 //
@@ -607,6 +609,10 @@ interface DraftProvider {
   /** `access.type: "none"`: a local server that needs no credential. */
   noKey: boolean;
   modelIds: string[];
+  /** The reader-uploaded raster mark (`logo.fileId`), or empty for the
+   * builtin vendor mark. The bytes live in the platform blob store; the
+   * document only carries the reference. */
+  logoFileId: string;
 }
 
 const draftProviders = (): DraftProvider[] => {
@@ -633,6 +639,7 @@ const draftProviders = (): DraftProvider[] => {
       credential,
       noKey: access.type === "none",
       modelIds: Array.isArray(provider.modelIds) ? provider.modelIds.map(String) : [],
+      logoFileId: providerLogoFileIdOf(provider),
     });
   }
   return providers;
@@ -857,9 +864,29 @@ function GeneralSection() {
           </Field>
         </CardContent>
       </Card>
+    </View>
+  );
+}
+
+/** 账号与安全 · 当前账号: the signed-in identity and the session action. It
+ * used to sit inside 通用; the settings IA gives it its own page, so the
+ * question "who am I signed in as" has one address. */
+export function AccountSection() {
+  return (
+    <View style={{ flexDirection: "column", gap: space.xl }}>
       <AccountSessionCard />
-      <TodoCard />
+    </View>
+  );
+}
+
+/** 团队与权限: the management doors and the cross-object queue. A group page
+ * of its own: identity, records, employees and teams are low-frequency,
+ * high-consequence destinations, not reading preferences. */
+export function TeamAccessSection() {
+  return (
+    <View style={{ flexDirection: "column", gap: space.xl }}>
       <WorkspaceChaptersCard />
+      <TodoCard />
     </View>
   );
 }
@@ -1454,6 +1481,9 @@ const closeProviderEditor = () => {
   confirmDeleteProvider.set(false);
   editorDirectCredential.set("");
   editorCredentialPreview.set(null);
+  editorLogoFileId.set("");
+  editorLogoBusy.set(false);
+  editorLogoError.set(null);
   editorNoKey.set(false);
   editorCredentialMode.set("service-key");
   editorCredentialKind.set("env");
@@ -1498,6 +1528,9 @@ const seedEditor = (provider: DraftProvider) => {
   editorDocumentError.set(null);
   editorDirectCredential.set("");
   editorCredentialPreview.set(store.providerCredentialPreview(provider.id) ?? null);
+  editorLogoFileId.set(provider.logoFileId);
+  editorLogoBusy.set(false);
+  editorLogoError.set(null);
   saveFailure.set(null);
   saveAttempted.set(false);
 };
@@ -1887,8 +1920,12 @@ const saveProvider = async () => {
   }
   provider.access = access;
   provider.modelIds = editorModelIds().map((modelId) => modelId.trim()).filter(Boolean);
-  if (index >= 0) rows[index] = provider;
-  else rows.push(provider);
+  // Only the reference is persisted: the bytes are the platform blob store's
+  // (the same pipeline as a project logo / Bot avatar). Removing the mark
+  // deletes the key, so the builtin vendor mark applies again.
+  const withLogo = withProviderLogo(provider, editorLogoFileId());
+  if (index >= 0) rows[index] = withLogo;
+  else rows.push(withLogo);
   document.providers = rows;
   if (originalId && originalId !== id) {
     const selection = asRecord(document.selection);
@@ -2037,6 +2074,7 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
         leading={
           <ProviderLogo
             providerId={props.provider().id}
+            logoFileId={props.provider().logoFileId}
             size="lg"
             testID={`provider-logo-${props.provider().id}`}
           />
@@ -2432,6 +2470,56 @@ const saveDirectCredential = async () => {
   editorCredential.set(saved.secretRef);
 };
 
+/** Pick one raster image and upload it through the identity-image pipeline
+ * (the same `uploadIconBlob` the project logo and Bot avatar use). The
+ * document receives only the returned `fileId`; the preview is `StoredIcon`
+ * reading that same reference, so preview and saved state cannot diverge. */
+const uploadProviderLogo = async () => {
+  editorLogoError.set(null);
+  if (platform.idiom === "terminal") {
+    editorLogoError.set(t("settings.provider.logo.unsupported"));
+    return;
+  }
+  editorLogoBusy.set(true);
+  try {
+    const picked = await Picker.pickFiles({
+      multiple: false,
+      limit: 1,
+      filters: [{ name: "Image", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }],
+      maxSize: PROVIDER_LOGO_MAX_BYTES,
+    });
+    const file = picked[0];
+    if (!file) return;
+    const refusal = providerLogoPickError(file);
+    if (refusal === "tooLarge") {
+      editorLogoError.set(t("settings.provider.logo.tooLarge"));
+      return;
+    }
+    if (refusal === "invalidType") {
+      editorLogoError.set(t("settings.provider.logo.invalidType"));
+      return;
+    }
+    if (refusal === "unreadable") {
+      editorLogoError.set(t("settings.provider.logo.failed", { reason: t("settings.provider.logo.unknown") }));
+      return;
+    }
+    const blob = file.file;
+    if (!blob) {
+      editorLogoError.set(t("settings.provider.logo.failed", { reason: t("settings.provider.logo.unknown") }));
+      return;
+    }
+    const uploaded = await uploadIconBlob(blob);
+    if (!uploaded?.fileId) throw new Error(t("settings.provider.logo.noFileId"));
+    editorLogoFileId.set(uploaded.fileId);
+  } catch (error) {
+    editorLogoError.set(
+      t("settings.provider.logo.failed", { reason: errorMessageOf(error) || t("settings.provider.logo.unknown") }),
+    );
+  } finally {
+    editorLogoBusy.set(false);
+  }
+};
+
 function ProviderConfigDialog() {
   const mode = () => providerEditorMode();
   const isNew = () => mode() === "new";
@@ -2511,6 +2599,68 @@ function ProviderConfigDialog() {
           </Notice>
         </If>
         <FieldGroup>
+          <Field
+            label={t("settings.provider.logo.title")}
+            hint={t("settings.provider.logo.hint")}
+            error={editorLogoError() ?? undefined}
+          >
+            <View
+              testID="provider-logo-field"
+              style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}
+            >
+              <ProviderLogo
+                providerId={editorId().trim() || editingProviderId()}
+                logoFileId={editorLogoFileId()}
+                size="lg"
+                testID="provider-logo-preview"
+                terminalFallback={{ name: "layers", tint: color.mutedForeground }}
+              />
+              <View style={{ flex: 1, minWidth: column.rail, gap: space.xs }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+                  <Button
+                    testID="provider-logo-upload"
+                    variant="outline"
+                    size="sm"
+                    icon="image"
+                    label={
+                      editorLogoBusy()
+                        ? t("settings.provider.logo.uploading")
+                        : t("settings.provider.logo.upload")
+                    }
+                    accessibilityLabel={t("settings.provider.logo.upload")}
+                    loading={editorLogoBusy()}
+                    disabled={editorLogoBusy()}
+                    onPress={() => void uploadProviderLogo()}
+                    style={touchStyle()}
+                  />
+                  <If when={editorLogoFileId() !== ""}>
+                    <Button
+                      testID="provider-logo-remove"
+                      variant="ghost"
+                      size="sm"
+                      icon="trash"
+                      label={t("settings.provider.logo.remove")}
+                      accessibilityLabel={t("settings.provider.logo.remove")}
+                      disabled={editorLogoBusy()}
+                      onPress={() => {
+                        editorLogoFileId.set("");
+                        editorLogoError.set(null);
+                      }}
+                      style={touchStyle()}
+                    />
+                  </If>
+                </View>
+                <Text
+                  testID="provider-logo-state"
+                  style={{ fontSize: typeScale.xs, color: color.mutedForeground }}
+                >
+                  {editorLogoFileId() !== ""
+                    ? t("settings.provider.logo.custom")
+                    : t("settings.provider.logo.builtin")}
+                </Text>
+              </View>
+            </View>
+          </Field>
           <Field
             label="Provider ID"
             required
@@ -6829,7 +6979,16 @@ export function CapabilitiesSection() {
         <If when={capabilitiesState().loading}>
           <LoadingRow text="正在读取部署能力…" />
         </If>
-        <If when={!capabilitiesState().loading}>
+        <If when={!capabilitiesState().loading && capabilitiesState().rows.length === 0}>
+          <Empty accessibilityLabel="没有可探测的能力">
+            <EmptyMedia icon="activity" tone="brand" />
+            <EmptyContent>
+              <EmptyTitle label="没有可探测的能力" />
+              <EmptyDescription label="服务端没有报告任何能力行；部署配置完成后重新读取。" />
+            </EmptyContent>
+          </Empty>
+        </If>
+        <If when={!capabilitiesState().loading && capabilitiesState().rows.length > 0}>
           <View style={{ gap: space["3xl"] }}>
             <Text
               testID="capabilities-summary"
@@ -7363,100 +7522,158 @@ function AboutSection() {
 
 // ---- the page -------------------------------------------------------------
 
-function SectionBodyGeneral() {
+/** One section's body, by id. The chain is flat on purpose: every section is a
+ * component with its own state and effects, and switching mounts exactly one. */
+function SectionBody(props: { section: SettingsSection }) {
   return (
-    <If when={settingsSection() === "general"} else={<SectionBodyNext />}>
+    <If when={props.section === "account"} else={<SectionBodyNext section={props.section} />}>
+      <AccountSection />
+    </If>
+  );
+}
+
+function SectionBodyNext(props: { section: SettingsSection }) {
+  return (
+    <If when={props.section === "team"} else={<SectionBodyNextNext section={props.section} />}>
+      <TeamAccessSection />
+    </If>
+  );
+}
+
+function SectionBodyNextNext(props: { section: SettingsSection }) {
+  return (
+    <If when={props.section === "general"} else={<SectionBodyNextNextNext section={props.section} />}>
       <GeneralSection />
     </If>
   );
 }
 
-function SectionBodyNext() {
+function SectionBodyNextNextNext(props: { section: SettingsSection }) {
   return (
-    <If when={settingsSection() === "appearance"} else={<SectionBodyNextNext />}>
+    <If when={props.section === "appearance"} else={<SectionBodyNextNextNextNext section={props.section} />}>
       <AppearanceSection />
     </If>
   );
 }
 
-function SectionBodyNextNext() {
+function SectionBodyNextNextNextNext(props: { section: SettingsSection }) {
   return (
-    <If when={settingsSection() === "models"} else={<SectionBodyStorage />}>
+    <If when={props.section === "models"} else={<SectionBodyNextNextNextNextNext section={props.section} />}>
       <ModelsSection />
     </If>
   );
 }
 
-function SectionBodyStorage() {
+function SectionBodyNextNextNextNextNext(props: { section: SettingsSection }) {
   return (
-    <If when={settingsSection() === "storage"} else={<SectionBodyCheckpoints />}>
+    <If when={props.section === "storage"} else={<SectionBodyNextNextNextNextNextNext section={props.section} />}>
       <StorageSection />
     </If>
   );
 }
 
-function SectionBodyCheckpoints() {
+function SectionBodyNextNextNextNextNextNext(props: { section: SettingsSection }) {
   return (
-    <If when={settingsSection() === "checkpoints"} else={<SectionBodyRest />}>
+    <If when={props.section === "checkpoints"} else={<SectionBodyNextNextNextNextNextNextNext section={props.section} />}>
       <CheckpointsSection />
     </If>
   );
 }
 
-function SectionBodyRest() {
+function SectionBodyNextNextNextNextNextNextNext(props: { section: SettingsSection }) {
   return (
-    <If when={settingsSection() === "secrets"} else={<SectionBodyTail />}>
+    <If when={props.section === "secrets"} else={<SectionBodyNextNextNextNextNextNextNextNext section={props.section} />}>
       <SecretsSection />
     </If>
   );
 }
 
-function SectionBodyTail() {
+function SectionBodyNextNextNextNextNextNextNextNext(props: { section: SettingsSection }) {
   return (
-    <If when={settingsSection() === "plugins"} else={<SectionBodySkills />}>
+    <If when={props.section === "plugins"} else={<SectionBodyNextNextNextNextNextNextNextNextNext section={props.section} />}>
       <PluginsSection />
     </If>
   );
 }
 
-function SectionBodySkills() {
+function SectionBodyNextNextNextNextNextNextNextNextNext(props: { section: SettingsSection }) {
   return (
-    <If when={settingsSection() === "skills"} else={<SectionBodyEnd />}>
+    <If when={props.section === "skills"} else={<SectionBodyNextNextNextNextNextNextNextNextNextNext section={props.section} />}>
       <SkillsSection />
     </If>
   );
 }
 
-function SectionBodyEnd() {
+function SectionBodyNextNextNextNextNextNextNextNextNextNext(props: { section: SettingsSection }) {
   return (
-    <If when={settingsSection() === "shortcuts"} else={<SectionBodyCapabilities />}>
+    <If when={props.section === "shortcuts"} else={<SectionBodyNextNextNextNextNextNextNextNextNextNextNext section={props.section} />}>
       <ShortcutsSection />
     </If>
   );
 }
 
-function SectionBodyCapabilities() {
+function SectionBodyNextNextNextNextNextNextNextNextNextNextNext(props: { section: SettingsSection }) {
   return (
-    <If when={settingsSection() === "capabilities"} else={<SectionBodyDevices />}>
-      <CapabilitiesSection />
-    </If>
-  );
-}
-
-function SectionBodyDevices() {
-  return (
-    <If when={settingsSection() === "devices"} else={<AboutSection />}>
+    <If when={props.section === "devices"} else={<SectionBodyLast section={props.section} />}>
       <DevicesSection />
     </If>
   );
 }
 
+function SectionBodyLast(props: { section: SettingsSection }) {
+  return (
+    <If when={props.section === "capabilities"} else={<AboutSection />}>
+      <CapabilitiesSection />
+    </If>
+  );
+}
+
+/** The page-level five states: a section that names a permission key waits for
+ * the answer (loading), then either renders its own loading/empty/error/
+ * success faces or the one permission face that says which key is missing.
+ * A section without a key is local state and has no permission face. */
+function SettingsSectionGate(props: { section: SettingsSection; children: JSX.Element }) {
+  const requiredKey = () => settingsSectionEntry(props.section).permission;
+  const pending = () => requiredKey() !== undefined && !permissionsLoaded();
+  const denied = () => {
+    const key = requiredKey();
+    return key !== undefined && permissionsLoaded() && !can(key);
+  };
+  return (
+    <>
+      <If when={pending()}>
+        <Card testID="settings-section-loading">
+          <CardContent>
+            <Skeleton lines={3} accessibilityLabel={t("settings.page.permissionLoading")} />
+          </CardContent>
+        </Card>
+      </If>
+      <If when={denied()}>
+        <Card testID="settings-section-permission">
+          <CardContent>
+            <Empty accessibilityLabel={t("settings.page.permissionTitle")}>
+              <EmptyMedia icon="lock" tone="brand" />
+              <EmptyTitle label={t("settings.page.permissionTitle")} />
+              <EmptyDescription label={permissionHint(requiredKey() ?? "")} />
+            </Empty>
+          </CardContent>
+        </Card>
+      </If>
+      <If when={!pending() && !denied()}>{props.children}</If>
+    </>
+  );
+}
+
 /** The standalone settings page. The workspace (and its open session) waits
- * underneath; the shell remembers nothing itself because the section is
- * controlled from here. */
+ * underneath. The frame is the navigation: groups on the left, the open
+ * group's sections in the middle, one section on the right; the URL
+ * (`/settings/<section>`) names the open page, and `/settings` is the home. */
 export function SettingsScreen() {
   // The remembered section, read once per mount. A choice made before the read
-  // resolves wins: its token bump makes the late answer stale.
+  // resolves wins: its token bump makes the late answer stale. The URL is
+  // authoritative: a deep link (`/settings/models`) opens that page and the
+  // remembered value is only the device's fallback for `/settings` + a later
+  // navigation.
   effect(() => {
     const token = ++storageReadToken;
     void (async () => {
@@ -7467,8 +7684,15 @@ export function SettingsScreen() {
         /* a host without storage: no memory to restore */
       }
       if (token !== storageReadToken) return;
-      if (stored !== null && isSection(stored)) settingsSection.set(stored);
+      if (stored !== null && isSection(stored)) selectSection(stored);
     })();
+  });
+
+  // The URL's section wins over the remembered one. The route is the only
+  // source that can also say "the home" (no section).
+  effect(() => {
+    const routed = routeSettingsSection();
+    if (routed !== null) selectSection(routed);
   });
 
   // Each section loads what it shows; switching sections (or re-entering the
@@ -7481,7 +7705,7 @@ export function SettingsScreen() {
   effect(() => {
     if (store.route() !== "settings") return;
     if (store.mode() === "checking") return;
-    const section = settingsSection();
+    const section = activeSettingsSection();
     const timer = setTimeout(() => {
       if (section === "models") void store.loadModelsPanel();
       else if (section === "storage") loadStorageSection();
@@ -7499,23 +7723,36 @@ export function SettingsScreen() {
     cleanup(() => clearTimeout(timer));
   });
 
+  const active = () => activeSettingsSection();
+  const group = () => (active() !== null ? settingsGroupOf(active() as SettingsSection) : settingsGroup());
+  const breadcrumb = () => {
+    const section = active();
+    if (section === null) return [t("settings.title")];
+    return [
+      t("settings.title"),
+      t(settingsGroupEntry(settingsGroupOf(section)).labelKey as Parameters<typeof t>[0]),
+      t(settingsSectionEntry(section).labelKey as Parameters<typeof t>[0]),
+    ];
+  };
+
   return (
-    <SettingsShell
+    <SettingsFrame
       testID="settings-page"
-      sections={SECTIONS.map(({ labelKey, groupKey, ...entry }) => ({
-        ...entry,
-        label: t(labelKey as Parameters<typeof t>[0]),
-        ...(groupKey ? { group: t(groupKey as Parameters<typeof t>[0]) } : {}),
-      }))}
-      section={settingsSection()}
-      onSectionChange={chooseSection}
-      breadcrumb={[t("settings.title"), sectionLabel()]}
-      backLabel={windowSize().width >= SETTINGS_RAIL_WIDE_MIN_WINDOW_PX ? t("settings.backToWorkspace") : t("settings.back")}
+      activeSection={active}
+      activeGroup={group}
+      onSelectGroup={(next) => chooseSection(defaultSectionOfGroup(next))}
+      onSelectSection={chooseSection}
+      onHome={() => store.openSettingsHome()}
       onBack={() => store.closeSettings()}
+      breadcrumb={breadcrumb}
     >
       <View testID="settings-section-body" style={{ flexDirection: "column" }}>
-        <SectionBodyGeneral />
+        <If when={active() !== null}>
+          <SettingsSectionGate section={active() as SettingsSection}>
+            <SectionBody section={active() as SettingsSection} />
+          </SettingsSectionGate>
+        </If>
       </View>
-    </SettingsShell>
+    </SettingsFrame>
   );
 }

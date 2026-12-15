@@ -544,6 +544,9 @@ export interface FixtureOptions {
    * deployment). The bootstrap path is otherwise unreachable in the fixture;
    * the default launch keeps its selection. */
   noDefaultSelection?: boolean;
+  /** Start the demo tenant on a document with no providers (and no selection):
+   * the settings page's empty face. Evidence/tests only. */
+  emptyProviders?: boolean;
   /** Fail every registry read (`/v1/providers` + `/v1/models`) with a 503 while
    * `/v1/settings/models` still answers. The settings page then has cards but
    * no resolved row for any provider — the state where the provider badge used
@@ -690,6 +693,11 @@ export class FixtureClient implements SettingsApi, BoardApi {
       return { fileId };
     });
     if (this.options.noDefaultSelection) delete this.settingsState.document.selection;
+    if (this.options.emptyProviders) {
+      this.settingsState.document.providers = [];
+      this.settingsState.document.modelRules = [];
+      this.settingsState.document.selection = {};
+    }
     if (this.options.incompleteProvider) {
       // A second provider with no base URL: complete models, incomplete
       // provider. The selection stays on S2API, so the document is valid.
@@ -1487,6 +1495,11 @@ export class FixtureClient implements SettingsApi, BoardApi {
     this.guardRevision(expectedRevision);
     const deployment = demoDeploymentDocument();
     if (this.options.noDefaultSelection) delete deployment.selection;
+    if (this.options.emptyProviders) {
+      deployment.providers = [];
+      deployment.modelRules = [];
+      deployment.selection = {};
+    }
     this.settingsState = {
       revision: this.settingsState.revision + 1,
       source: "deployment",

@@ -35,6 +35,10 @@ export interface RouteState {
   runId: string | null;
   /** `/board`, `/board/sync`, `/board/automation`. */
   boardView: BoardView;
+  /** `/settings/<section>` — the open settings section, or null for the
+   * settings home. Every section is its own address, so a deep link and the
+   * back button land on the page they name. */
+  settingsSection: string | null;
 }
 
 export const routeState = (
@@ -43,12 +47,14 @@ export const routeState = (
   objectId: string | null = null,
   runId: string | null = null,
   boardView: BoardView = "queue",
+  settingsSection: string | null = null,
 ): RouteState => ({
   route,
   section,
   objectId,
   runId,
   boardView,
+  settingsSection,
 });
 
 const decodePart = (part: string | undefined): string | null => {
@@ -70,7 +76,10 @@ const decodePart = (part: string | undefined): string | null => {
  * `/superagent*` addresses are `/gone` (404), never a redirect. */
 export const resolveRoute = (path: string, dev = false): RouteState => {
   const bare = path.split("?")[0].split("#")[0];
-  if (bare.startsWith("/settings")) return routeState("settings");
+  if (bare === "/settings" || bare.startsWith("/settings/")) {
+    const parts = bare.split("/").filter((part) => part !== "");
+    return routeState("settings", "accounts", null, null, "queue", decodePart(parts[1]));
+  }
   if (bare.startsWith("/plugins")) return routeState("plugins");
   if (dev && bare.startsWith("/kit")) return routeState("kit");
   if (bare === "/superagent" || bare.startsWith("/superagent/")) {
@@ -110,7 +119,9 @@ export const resolveRoute = (path: string, dev = false): RouteState => {
 export const routePath = (state: RouteState): string => {
   switch (state.route) {
     case "settings":
-      return "/settings";
+      return state.settingsSection
+        ? `/settings/${encodeURIComponent(state.settingsSection)}`
+        : "/settings";
     case "plugins":
       return "/plugins";
     case "kit":

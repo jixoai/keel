@@ -1,0 +1,89 @@
+# Settings information architecture
+
+> Issues #145 and #161 (one UI line). Source of truth for the table:
+> `web/src/screens/settings-nav.ts`; the frame: `web/src/screens/settings-frame.tsx`.
+> Routes: `web/src/data/route.ts`.
+
+## 1. Groups → sections
+
+The settings home is the secondary navigation: six groups, each opening its
+first section. Nothing is stacked in one scroll page; every section has one job
+and the writes stay in the section's own dialogs.
+
+| Group | Sections (in rail order) | Permission key (page-level) |
+|---|---|---|
+| 账号与安全 | 当前账号 · 密钥 | `secret.read.metadata` on 密钥 |
+| 模型与 Provider | 模型接入 | `model.read` |
+| 技能与插件 | 技能（已安装 / 可添加）· 插件 | `skill.read` · `plugin.read` |
+| 团队与权限 | 团队与权限（身份/记录/员工/团队入口） | — |
+| 外观与动画 | 外观 · 通用 · 快捷键 | — |
+| 部署与诊断 | 存储 · 检查点 · 设备 · 能力 · 关于 | `device.read` · `model.read` on 能力 |
+
+「能力」 is not a first-level destination. It is the read-only deployment
+diagnostics page under 部署与诊断: it answers a deployment operator's question
+(which LLM/image/video/decision/realtime capability exists, and the environment
+variable NAMES to set), not a daily setting. It is gated by `model.read`, the
+same key the models read uses; it never exposes URLs, keys or raw runtime
+errors.
+
+## 2. Routes and deep links
+
+| Path | Page |
+|---|---|
+| `/settings` | settings home (the six group cards) |
+| `/settings/<section>` | one section (`about`, `models`, `skills`, `plugins`, `storage`, `checkpoints`, `devices`, `capabilities`, `secrets`, `account`, `team`, `appearance`, `general`, `shortcuts`) |
+
+`resolveRoute` parses the section segment; `routePath` writes it back, so a
+deep link and the browser back button land on the page they name. Unknown
+segments render the home, never a guessed section. The workspace's settings
+entry lands on the last section the reader opened (`store.settingsLandingSection`,
+default 模型接入), preserving the pre-#145 behavior; the URL alone can still say
+"the home".
+
+## 3. Layout and resize
+
+| Viewport | Layout |
+|---|---|
+| ≥1280 | #147 `ResizablePane`: group rail · section rail · content card |
+| 768–1279 | group rail + content card with a wrapping section tab strip |
+| <768 (390) | one column: home cards, or a section page with a back path |
+
+The desktop split is the kit's shared container, not a fourth column system:
+drag, keyboard steps (←/→ 16px, Shift 64px, Alt 4px, Home/End min/max), double
+click reset, `aria-valuenow`, and the `keel:pane:*` storage keys. The panel
+widths restore before the first drag and are persisted per device. The
+splitter's idle hairline is visible; hover/press/drag/focus lift it to the
+foreground ink with the `ew-resize` cursor (Owner v0.17 feedback).
+
+## 4. Provider custom logo
+
+`模型接入` → a provider card → `配置` → `Logo`.
+
+- The picker accepts PNG/JPEG/WebP/GIF up to 2 MB (`Picker.pickFiles`).
+- The bytes go through the existing identity-image pipeline
+  (`uploadIconBlob` → `StoredIcon`), the same one a project logo and a Bot
+  avatar use; the document persists only `logo: { fileId }`.
+- The preview is `StoredIcon` reading that same reference. A load failure
+  falls back to the builtin vendor mark; an absent/malformed `logo` also uses
+  the builtin mark (never a broken tile).
+- The terminal host draws no image and says file selection is unavailable; the
+  provider list keeps the vendor/lucide mark.
+- No schema migration: `logo` is an optional provider-document field that the
+  existing tenant overlay preserves; v1 documents that never carry it are
+  unchanged.
+
+## 5. Five states
+
+Every moved page draws:
+
+- **loading** — the page-level permission probe (`SettingsSectionGate`) or the
+  section's own skeleton/spinner;
+- **empty** — the section's own empty face with the next action;
+- **error** — the section's readable error with retry (server text, never a
+  raw transport dump);
+- **permission** — `SettingsSectionGate` names the missing key
+  (`permissionHint`), and the section body is not mounted;
+- **success** — the section.
+
+Evidence: `openspec/changes/keel-settings-ia/evidence/report.html` (1280/390 ×
+dark/light, script-generated).

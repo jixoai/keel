@@ -8,7 +8,7 @@
 import { mount } from "nsh";
 import { KeelHttp, type FetchLike } from "../data/http";
 import { store } from "../data/store";
-import { settingsSection, SettingsScreen } from "./settings";
+import { SettingsScreen } from "./settings";
 
 const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -54,7 +54,6 @@ const stub: FetchLike = async (input, init) => {
 
 store.useHTTPForTest(new KeelHttp("", stub));
 void store.reconnect();
-settingsSection.set("general");
-store.openSettings();
+store.openSettingsSection("account");
 
 mount(SettingsScreen);

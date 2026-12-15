@@ -39,7 +39,7 @@ import {
   ResizablePanel as NshResizablePanel,
   ResizablePanelGroup as NshResizablePanelGroup,
 } from "nsh/base";
-import { color, motion, useMotion } from "../tokens";
+import { alpha, color, motion, useMotion } from "../tokens";
 import { focusRing } from "../components/styles";
 
 /** The layout width one splitter boundary takes (its 9pt hit area overlays the
@@ -229,8 +229,15 @@ function ResizeHandleBand(props: {
     // it. `onResize` follows the release, so the panels read the end marker.
     recordHandleState(props.handle.state);
   });
+  // Owner feedback (v0.17): a splitter that is invisible until the pointer is
+  // already on it is not discoverable. The idle hairline is a quiet but real
+  // affordance; hover/press/drag/focus lift it to the foreground ink and the
+  // band's own wash. The cursor is the native band's, set on both the band and
+  // the grip, so it changes before the pointer reaches the 1px line.
+  const active = () => props.handle.state !== "idle";
   return (
     <View
+      testID={`pane-divider-${props.handle.index}`}
       style={{
         width: props.handle.axis === "horizontal" ? RESIZE_HANDLE_BAND_PX : "100%",
         height: props.handle.axis === "horizontal" ? "100%" : RESIZE_HANDLE_BAND_PX,
@@ -238,7 +245,8 @@ function ResizeHandleBand(props: {
         justifyContent: "center",
         cursor: props.handle.axis === "horizontal" ? "ew-resize" : "ns-resize",
       }}
-      hoverStyle={{ backgroundColor: color.hover }}
+      hoverStyle={{ backgroundColor: alpha(color.foreground, 0.08) }}
+      activeStyle={{ backgroundColor: alpha(color.foreground, 0.14) }}
     >
       <View
         style={{
@@ -248,10 +256,10 @@ function ResizeHandleBand(props: {
           marginHorizontal: props.handle.axis === "horizontal" ? 0 : props.insetPx,
           borderRadius: RESIZE_HANDLE_INDICATOR_PX,
           borderCurve: "continuous",
-          backgroundColor: color.mutedForeground,
-          // Idle handles draw nothing (zcode's `after:opacity-0`); hover, press,
-          // drag and keyboard focus all show the hairline.
-          opacity: props.handle.state === "idle" ? 0 : 1,
+          backgroundColor: active() ? color.foreground : alpha(color.mutedForeground, 0.35),
+          // The idle hairline is visible (discoverable); hover, press, drag
+          // and keyboard focus lift it to a high-contrast line.
+          opacity: active() ? 1 : 0.7,
           ...(feedback.transition("opacity", motion.fast) as ViewStyle),
         }}
       />
@@ -319,7 +327,7 @@ export function ResizePaneGrip(props: {
         if (event.clickCount >= 2) props.onReset();
       }}
       activeStyle={feedback.active(1, 0.7)}
-      hoverStyle={{ backgroundColor: color.hover }}
+      hoverStyle={{ backgroundColor: alpha(color.foreground, 0.16) }}
       focusStyle={focusRing()}
       // The visible grip is 8px; the pointer/touch target is 24px (8px of
       // slop on either side). NSH's native band beside it is the drag target

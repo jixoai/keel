@@ -186,6 +186,10 @@ test("TUI: 逐字预览开关", async () => {
   // (change keel-harness-shell: the sidebar footer carries only the connection
   // badge — the workspace shows no switch). One switch, the store's one fact.
   await app.press("id:books-mobile-settings");
+  await app.waitFor("id:settings-page");
+  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
+  else if (app.shows("id:settings-home-button")) await app.press("id:settings-home-button");
+  await app.press("id:settings-group-appearance");
   await app.press("id:settings-section-general");
   await app.waitFor("text:逐字预览 开");
   await app.press("label:切换逐字预览");
@@ -274,11 +278,17 @@ test("TUI: 设置页——模型分区两层结构（默认卡 + provider 卡片
 
   // 分区导航：密钥（名字与时间，值不回显）与插件（清单/触发器）。分区入口是
   // kit 的图标 rail，按 testID 寻址（`settings-section-<id>`）。
+  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
+  else if (app.shows("id:settings-home-button")) await app.press("id:settings-home-button");
+  await app.press("id:settings-group-account");
   await app.press("id:settings-section-secrets");
   await app.waitFor("text:写入 / 覆盖");
   expect(app.texts()).toContain("webhook-token");
   expect(app.texts()).toContain("secret:webhook-token");
 
+  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
+  else if (app.shows("id:settings-home-button")) await app.press("id:settings-home-button");
+  await app.press("id:settings-group-skills");
   await app.press("id:settings-section-plugins");
   await app.waitFor("text:插件清单");
   expect(app.texts()).toContain("3 个工具 · 3 个插件");
@@ -562,7 +572,10 @@ test("TUI: MCP app 结果——不挂 iframe，文本兜底与能力提示", asy
 test("TUI: 设置页——检查点策略读取、收窄与恢复租户默认", async () => {
   const app = await openApp();
   await app.press("id:books-mobile-settings");
-  await app.waitFor("id:settings-section-general");
+  await app.waitFor("id:settings-page");
+  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
+  else if (app.shows("id:settings-home-button")) await app.press("id:settings-home-button");
+  await app.press("id:settings-group-deployment");
   await app.press("id:settings-section-checkpoints");
   await app.waitFor("id:settings-checkpoint-section");
   await app.waitFor("id:settings-checkpoint-effective", { timeout: 15_000 });

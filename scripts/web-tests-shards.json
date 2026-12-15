@@ -1,5 +1,5 @@
 {
-  "basis": "Deterministic three-way split by measured per-file test runtime from CI run 48976643418 (2026-12-12, the two-shard run), balanced with greedy longest-processing-time assignment and a 1s-per-file safety margin. The union must equal every tracked test file under web/ (scripts/web-tests-shards.mjs --check). 2026-12-13: the two session-freeze test files were added to a and b so the union check stays complete. 2026-12-14: src/screens/approval-answered-layout.test.tsx added to a (headless 390/1280 guard; TUI run self-skips the pixel assertions). 2026-12-15: src/screens/work-icon-tickets.test.tsx added to c (issue #329 list-level ticket prefetch; runs on TUI). 2026-12-15: src/data/devices.test.ts and src/screens/settings-devices.tui.test.tsx added to c (issue #252 device dependency refusal/force dialog). 2026-12-15: src/screens/conversation.mounts.test.tsx added to b (issue #303 full-shell 1,000-message mount-count guard; the headless count test and the TUI budget case). 2026-12-15: src/data/project-board.test.ts added to b (Project × Board read-only attribution; headless).",
+  "basis": "Deterministic three-way split by measured per-file test runtime from CI run 48976643418 (2026-12-12, the two-shard run), balanced with greedy longest-processing-time assignment and a 1s-per-file safety margin. The union must equal every tracked test file under web/ (scripts/web-tests-shards.mjs --check). 2026-12-13: the two session-freeze test files were added to a and b so the union check stays complete. 2026-12-14: src/screens/approval-answered-layout.test.tsx added to a (headless 390/1280 guard; TUI run self-skips the pixel assertions). 2026-12-15: src/screens/work-icon-tickets.test.tsx added to c (issue #329 list-level ticket prefetch; runs on TUI). 2026-12-15: src/data/devices.test.ts and src/screens/settings-devices.tui.test.tsx added to c (issue #252 device dependency refusal/force dialog). 2026-12-15: src/screens/conversation.mounts.test.tsx added to b (issue #303 full-shell 1,000-message mount-count guard; the headless count test and the TUI budget case). 2026-12-15: src/data/project-board.test.ts added to b (Project × Board read-only attribution; headless). 2026-12-15: settings IA tests added — nav/provider-logo pure cases to a, the IA/deep-link and provider-logo UI cases to b (issues #145/#161).",
   "shards": {
     "a": [
       "realtime.test.tsx",
@@ -43,7 +43,9 @@
       "src/screens/open-intelligent.tui.test.tsx",
       "src/screens/settings-capabilities.test.tsx",
       "src/screens/settings-credential.test.ts",
+      "src/screens/settings-nav.test.ts",
       "src/screens/settings-provider-add.test.tsx",
+      "src/screens/settings-provider-logo.test.ts",
       "src/screens/settings-secrets.test.tsx",
       "src/screens/share.tui.test.tsx",
       "src/screens/system-bar.test.tsx",
@@ -96,8 +98,10 @@
       "src/screens/session-index-layout.test.tsx",
       "src/screens/settings-about.tui.test.tsx",
       "src/screens/settings-account.test.tsx",
+      "src/screens/settings-ia.tui.test.tsx",
       "src/screens/settings-models.test.tsx",
       "src/screens/settings-models.web.test.tsx",
+      "src/screens/settings-provider-logo.tui.test.tsx",
       "src/surfaces/mcp-app/frame-load.test.ts",
       "src/surfaces/registry.test.ts",
       "src/surfaces/speech/components/components.test.tsx",
@@ -128,8 +132,8 @@
       "src/data/wire.test.ts",
       "src/open-intelligent/catalog/inventory.test.ts",
       "src/plugins/registry.test.ts",
-      "src/screens/board/board.tui.test.tsx",
       "src/screens/approval-prompt.tui.test.tsx",
+      "src/screens/board/board.tui.test.tsx",
       "src/screens/books/bots-teams.tui.test.tsx",
       "src/screens/books/i18n-english.tui.test.tsx",
       "src/screens/books/management.test.ts",
