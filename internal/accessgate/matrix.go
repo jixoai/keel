@@ -577,6 +577,13 @@ var rules = []Rule{
 	// caller may read (and ack to sessions the caller may write).
 	route(http.MethodGet, "/v1/notifications", ModeKey, access.KeyNotificationRead),
 	route(http.MethodPost, "/v1/notifications/{id}/ack", ModeKey, access.KeyNotificationWrite),
+	// Device subscription management (change keel-notify-devices, #349). The
+	// gate applies notification.read/write; the handler additionally requires
+	// account.read for a cross-account list and account.manage for a
+	// cross-account disable (the two axes are separate decisions).
+	route(http.MethodGet, "/v1/notifications/devices", ModeKey, access.KeyNotificationRead),
+	route(http.MethodPost, "/v1/notifications/devices", ModeKey, access.KeyNotificationWrite),
+	route(http.MethodPost, "/v1/notifications/devices/{deviceId}/disable", ModeKey, access.KeyNotificationWrite),
 
 	// --- files ---------------------------------------------------------------
 	route(http.MethodPost, "/v1/files", ModeKey, access.KeyFileWrite),

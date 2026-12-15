@@ -127,8 +127,8 @@ func TestSandboxTablesCarryTheVersionTag(t *testing.T) {
 		}
 		seen[m.version] = migrationChecksum(m)
 	}
-	if int64(tenantSpec.version) != 27 {
-		t.Fatalf("tenantSpec.version = %d, want 27", tenantSpec.version)
+	if int64(tenantSpec.version) < 27 {
+		t.Fatalf("tenantSpec.version = %d, want at least 27", tenantSpec.version)
 	}
 	if len(tenantSchemaV27) == 0 {
 		t.Fatal("tenantSchemaV27 is empty")

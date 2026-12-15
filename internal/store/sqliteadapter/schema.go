@@ -83,7 +83,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       27,
+	version:       28,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -113,6 +113,7 @@ var tenantSpec = schemaSpec{
 		{version: 25, statements: tenantSchemaV25},
 		{version: 26, statements: tenantSchemaV26},
 		{version: 27, statements: tenantSchemaV27},
+		{version: 28, statements: tenantSchemaV28},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -144,6 +145,8 @@ var tenantSpec = schemaSpec{
 		"session_snapshot",
 		"approval_provenance",
 		"notifications",
+		// Notification delivery devices (change keel-notify-devices, #349).
+		"notification_devices",
 		"groups",
 		"session_placement",
 		"placement_sequence",
@@ -2091,4 +2094,49 @@ var tenantSchemaV27 = []string{
 
 	`CREATE INDEX session_sandboxes_by_sandbox
 		ON session_sandboxes (tenant_id, sandbox_id, session_id)`,
+}
+
+// tenantSchemaV28 adds notification delivery devices (change
+// keel-notify-devices, #349 stage 1). It mirrors PostgreSQL's
+// notification_devices field for field with SQLite's vocabulary: TEXT
+// tenant/account/device ids and capability material, INTEGER Unix-microsecond
+// timestamps. The platform and disabled-reason checks are the same constraints
+// as PostgreSQL, and the three indexes keep the same names and shapes so a
+// query plan review transfers between dialects.
+//
+// (tenant_id, device_id) is one browser installation; (tenant_id, endpoint) is
+// unique because the push subscription is the physical delivery channel. The
+// partial active index serves the delivery read (active devices of one
+// account) without scanning disabled rows.
+var tenantSchemaV28 = []string{
+	`CREATE TABLE notification_devices (
+		tenant_id       TEXT NOT NULL,
+		account_id      TEXT NOT NULL,
+		device_id       TEXT NOT NULL,
+		platform        TEXT NOT NULL DEFAULT 'web',
+		endpoint        TEXT NOT NULL,
+		p256dh          TEXT NOT NULL,
+		auth            TEXT NOT NULL,
+		user_agent      TEXT NOT NULL DEFAULT '',
+		label           TEXT NOT NULL DEFAULT '',
+		created_at      INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		last_seen_at    INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		disabled_at     INTEGER,
+		disabled_reason TEXT NOT NULL DEFAULT '',
+		PRIMARY KEY (tenant_id, device_id),
+		CONSTRAINT notification_devices_platform_check
+			CHECK (platform IN ('web','macos','windows','ios','android','other')),
+		CONSTRAINT notification_devices_disabled_check
+			CHECK ((disabled_at IS NULL) = (disabled_reason = ''))
+	)`,
+
+	`CREATE UNIQUE INDEX notification_devices_by_endpoint
+		ON notification_devices (tenant_id, endpoint)`,
+
+	`CREATE INDEX notification_devices_by_account
+		ON notification_devices (tenant_id, account_id, created_at DESC, device_id DESC)`,
+
+	`CREATE INDEX notification_devices_active
+		ON notification_devices (tenant_id, account_id)
+		WHERE disabled_at IS NULL`,
 }

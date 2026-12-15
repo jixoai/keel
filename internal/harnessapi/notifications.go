@@ -31,6 +31,9 @@ func (s *Server) notificationRoutes() {
 	s.mux.HandleFunc("POST /v1/notifications/{id}/ack", s.ackNotification)
 	s.mux.HandleFunc("GET /v1/notifications/{id}/open", s.openNotificationURL)
 	s.mux.HandleFunc("GET /v1/notifications/{id}/pixel", s.trackNotificationDelivery)
+	// Device subscription management (#349 stage 1). The routes are declared in
+	// notification_devices.go; the open/pixel token whitelist stays untouched.
+	s.notificationDeviceRoutes()
 }
 
 func (s *Server) listNotifications(w http.ResponseWriter, r *http.Request) {

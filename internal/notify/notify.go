@@ -233,8 +233,13 @@ type Options struct {
 	Store     Store
 	Committer Committer
 	Pusher    Pusher
-	Logger    *slog.Logger
-	Now       func() time.Time
+	// Devices is the Web Push subscription seam (change keel-notify-devices,
+	// #349). It is separate from Store so the notification row conformance
+	// suite does not depend on the device table. Nil answers 503 on the device
+	// routes and records a named delivery gap later (stage 3).
+	Devices DeviceStore
+	Logger  *slog.Logger
+	Now     func() time.Time
 	// DefaultWindow is the ack window before the one fallback push (30s).
 	DefaultWindow time.Duration
 	MaxWindow     time.Duration
@@ -275,6 +280,7 @@ type Service struct {
 	store     Store
 	committer Committer
 	pusher    Pusher
+	devices   DeviceStore
 	log       *slog.Logger
 	now       func() time.Time
 	window    time.Duration
@@ -318,6 +324,7 @@ func NewService(opts Options) *Service {
 		store:     opts.Store,
 		committer: opts.Committer,
 		pusher:    opts.Pusher,
+		devices:   opts.Devices,
 		log:       opts.Logger,
 		now:       opts.Now,
 		window:    opts.DefaultWindow,

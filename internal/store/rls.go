@@ -89,6 +89,10 @@ var rlsTenantTables = []string{
 	"bash_jobs",
 	"approval_provenance",
 	"notifications",
+	// Notification delivery devices (change keel-notify-devices, #349): Web
+	// Push subscriptions are tenant/account data. A foreign-tenant read returns
+	// zero rows under the policy; the account predicate stays in the query.
+	"notification_devices",
 	"file_manifest",
 	"session_snapshot",
 	"mcp_app_audit",

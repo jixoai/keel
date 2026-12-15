@@ -4,30 +4,44 @@
 > 顺序：存储 → 在线 → Pusher → HTTP → 测试 → 文档。只有本文件及
 > `proposal.md`/`design.md`/`specs/**` 属于本次文档提交；`internal/**` 由后续实现提交完成。
 
+## Stage 划分（Owner 2026-12-15 拍板）
+
+| Stage | 范围 | 估价 | 状态 |
+|---|---|---|---|
+| 1 | 设备订阅表 + store 双实现 + 管理读/写面（本节 1.x、5.1a/5.2/5.3/5.5/5.7） | 本 PR | 已交付 |
+| 2 | 在线：hub presence、SSE 登记、`last_seen_at` 节流 touch（2.x、4.3 的 online 填充） | 待办 | 未开始 |
+| 3 | Web Push：endpoint/keys/encrypt/VAPID/pusher、410/404 自动停用（3.x、5.1b、6.2/6.3 的投递部分） | 待办 | 未开始 |
+| 4 | 投递摘要、能力门/权限文案、文档与验收证据（4.1/4.2/4.4/4.5、5.4/5.6、6.x、7.2） | 待办 | 未开始 |
+
+> Stage 1 的边界：只做持久订阅与管理面；`online` 恒为 false（无 presence），
+> 不创建 `internal/webpush`，不实现 VAPID 与每设备投递结果。Stage 1 的端点和
+> 密钥校验只在订阅时执行（拨号时校验属 stage 3）。
+
+
 ## 1. 存储：设备订阅表（PG + SQLite）
 
-- [ ] 1.1 `internal/store/schema.sql`：新增 `notification_devices` 表与
+- [x] 1.1 `internal/store/schema.sql`：新增 `notification_devices` 表与
       `notification_devices_by_endpoint` 唯一索引、`notification_devices_by_account`
       列表索引、`notification_devices_active` 部分索引；字段与约束按
       `design.md` §1.1。验证：在空 PG 库与已有库各跑一次 `store.Migrate`，
       `\d notification_devices` 与索引齐全。
-- [ ] 1.2 `internal/store/notification_devices.go`：`NotificationDeviceRecord` 与
+- [x] 1.2 `internal/store/notification_devices.go`：`NotificationDeviceRecord` 与
       PG SQL（upsert 双键、list keyset、get、disable、gone、touch、list active）。
       所有语句带 `tenant_id`，账号谓词按 design §1.2。验证：
       `go test ./internal/store -run 'NotificationDevice'`（PG 套件按既有
       `KEEL_TEST_DSN` 约定 skip）。
-- [ ] 1.3 `internal/store/sqlite_notification_devices.go`：用
+- [x] 1.3 `internal/store/sqlite_notification_devices.go`：用
       `withTenantWrite`/`tenantDB` 实现同一组方法；时间戳用 Unix micros，JSON
       不适用（本表无 JSON 列）。验证：SQLite 单测覆盖 upsert/rebind/disable/touch。
-- [ ] 1.4 `internal/store/sqliteadapter/schema.go`：新增 `tenantSchemaV28`，
+- [x] 1.4 `internal/store/sqliteadapter/schema.go`：新增 `tenantSchemaV28`，
       `tenantSpec.version` 27 → 28，登记 `{version: 28, statements:
       tenantSchemaV28}`，`requiredTables` 加 `notification_devices`；新增
       `schema_v28_test.go` 并把 `schema_release_upgrade_test.go` 的升级断言扩到 v28。
       验证：`go test ./internal/store/sqliteadapter`。
-- [ ] 1.5 `internal/store/rls.go`：`rlsTenantTables` 加 `notification_devices`；
+- [x] 1.5 `internal/store/rls.go`：`rlsTenantTables` 加 `notification_devices`；
       确认 tenant guard 自动为该表生成触发器（非空 `tenant_id`）。
       验证：`go test ./internal/store -run 'RLS|TenantGuard'`（PG 环境）。
-- [ ] 1.6 订阅 upsert 的并发/幂等测试：同 deviceId 重复、同 endpoint 换
+- [x] 1.6 订阅 upsert 的并发/幂等测试：同 deviceId 重复、同 endpoint 换
       deviceId、device 行与 endpoint 行同时存在时合并为一行、跨账号重绑、并发两次
       upsert 最后只有一行。验证：
       `go test ./internal/store -run 'NotificationDeviceUpsert' -count=10`。
@@ -104,28 +118,31 @@
 
 ## 5. HTTP：管理读面与写面
 
-- [ ] 5.1 `internal/harnessapi/notifications.go`：新增
+- [x] 5.1a `internal/harnessapi/notification_devices.go`（stage 1）：新增
       `POST /v1/notifications/devices`、`GET /v1/notifications/devices`、
-      `POST /v1/notifications/devices/{deviceId}/disable`、
-      `GET /v1/notifications/vapid`；请求/响应按 design §5，错误映射
-      400/401/403/404/409/503。验证：`go test ./internal/harnessapi -run 'NotificationDevice'`。
-- [ ] 5.2 列表分页：`limit` 1–100、`cursor` keyset、`includeDisabled`/`activeOnly`、
+      `POST /v1/notifications/devices/{deviceId}/disable`；请求/响应按 design §5，
+      错误映射 400/401/403/404/503。验证：
+      `go test ./internal/harnessapi -run 'NotificationDevice'`。
+- [ ] 5.1b `GET /v1/notifications/vapid`（stage 3）：配置时返回公钥/subject，
+      未配置 503 `push_unconfigured`；本 stage 不创建该路由。
+- [x] 5.2 列表分页：`limit` 1–100、`cursor` keyset、`includeDisabled`/`activeOnly`、
       `accountId`/`all` 的权限检查；默认只返回 principal.AccountID。验证：
       两页翻页无重复/无遗漏；viewer 指定他人 accountId 返回 403。
-- [ ] 5.3 `POST .../disable`：账号内幂等；跨账号需 `account.manage`（或超管），
+- [x] 5.3 `POST .../disable`：账号内幂等；跨账号需 `account.manage`（或超管），
       否则 403；禁止硬删除。验证：重复停用 200；他人设备 403；不存在 404。
 - [ ] 5.4 `GET /v1/notifications`：每个 View 带 `delivery` 摘要，保留既有
       session 可见性过滤；未授权 session 仍不可见。验证：既有测试全绿 + 新增
       delivery 断言。
-- [ ] 5.5 `internal/accessgate/matrix.go`：四条新路由登记
-      （devices GET/POST、disable POST、vapid GET）；`internal/httpapi`
-      freeze/route coverage 测试更新。验证：`go test ./internal/accessgate ./internal/httpapi`。
+- [x] 5.5 `internal/accessgate/matrix.go`：三条设备路由登记
+      （devices GET/POST、disable POST）并复用通知权限键；`GET .../vapid`
+      属 stage 3，登记随该路由一起做。`internal/httpapi` route coverage 测试已通过。
+      验证：`go test ./internal/accessgate ./internal/httpapi`。
 - [ ] 5.6 `internal/access/keys.go`：`notification.write` 的显示描述扩为
       「Acknowledge notifications and manage push devices」；不新增 key。同步
       `web/src/data/permission-catalog.ts`、`web/locales/{zh-CN,en}.json` 的
       `identity.capability.notification_write` 文案。验证：`go test ./internal/access`；
       web 侧如本机可跑则 `nsh test --target tui`，否则记录未跑原因。
-- [ ] 5.7 认证边界：新路由不在 `notificationTokenRoute` 匿名白名单；未登录
+- [x] 5.7 认证边界：新路由不在 `notificationTokenRoute` 匿名白名单；未登录
       401；无 key 403；token 路由 open/pixel 行为不变。验证：
       `go test ./cmd/keel -run 'Auth.*Notification|Anonymous'`。
 
