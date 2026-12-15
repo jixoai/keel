@@ -1,0 +1,261 @@
+# Tasks: keel-bash-modules
+
+> Design-only change (Owner direction 2026-12-15; refs #228, #159). A task is checked only
+> when its evidence exists in the tree and the gates named on it were run. Unchecked tasks
+> are not implemented and must not be claimed in a PR, a status report or a demo.
+
+## 0. Contract freeze (this change)
+
+- [x] 0.1 Freeze the command grammar, JSON/human output, exit codes, idempotency and
+      permission keys in `proposal.md`.
+      Evidence: this file's sibling `proposal.md` §§2–8.
+- [x] 0.2 Audit today's surfaces and record gaps with `file:line`.
+      Evidence: `proposal.md` "Top risks / gaps".
+- [x] 0.3 Record the two-host design (operator HTTP client; in-process `keel` command) and
+      the no-duplicate-transport rule.
+      Evidence: `proposal.md` §§1, 7, 9.
+- [ ] 0.4 Spec delta for `bash-modules`, `tool-surface`, `sandbox`, `work-navigation`,
+      `agent-board` and `identity-access`, written with slice 1a.
+      Evidence: `openspec/changes/keel-bash-modules/specs/*/spec.md`,
+      `openspec validate keel-bash-modules --strict`.
+      **Not in this PR** (proposal-only change).
+
+## 1. Slice 1a — read-only operator CLI (recommended first implementation)
+
+### A. Dispatcher and envelope
+
+- [ ] A.1 `internal/modulecli`: closed command table
+      `{sandbox, project, board} × {read verbs}`; unknown verb is a usage error (exit 2);
+      no dynamic lookup, no plugin registry.
+- [ ] A.2 Envelope: one JSON document on stdout for success; one
+      `{"error":{code,message,requiredKey,reason,fields,retryable}}` document on stderr for
+      failure; stdout empty on failure. Human mode tables/key-values; no color when not a
+      TTY or `NO_COLOR` is set.
+- [ ] A.3 Exit mapping: 0/1/2/3 for every command; 125/126/127 are reserved for
+      `sandbox run` in slice 3 and MUST NOT leak into other verbs.
+- [ ] A.4 `--ids` / `--addresses` selectors for list commands; mutually exclusive with
+      `--json`; one token per line, no header.
+- [ ] A.5 Tests: grammar table, unknown verb, malformed args, envelope golden files,
+      exit mapping, selector exclusivity.
+      Evidence: `internal/modulecli/*_test.go`, `internal/modulecli/testdata/*.json`.
+
+### B. Sandbox reads
+
+- [ ] B.0 Row visibility: a store query (not a post-read handler filter) returns only rows
+      the caller can see: `sandbox.manage` + `sandbox.read`, owner, Bot grant, project
+      grant or session selection. `show` of an invisible address is `permission_denied`
+      with `requiredKey` and no existence detail.
+- [ ] B.1 `keel sandbox list [--device] [--parent] [--json|--addresses]` over the existing
+      `GET /v1/device-sandboxes`; human table `ADDRESS DEVICE PARENT OWNER ACCESS`.
+- [ ] B.2 `GET /v1/device-sandboxes/{address}` (new read route) and
+      `keel sandbox show <address>`; address is `url.PathEscape`d (the address contains
+      `/`, and the server wildcard decodes one segment).
+- [ ] B.3 Show projection: address row + profile summary + grants + caller effective
+      access; never an absolute host path and never an ENV value. `sandbox.read` plus row
+      visibility; invisible address is `permission_denied` with `requiredKey` and no
+      existence detail.
+- [ ] B.4 Tests: list filtering by visibility, show golden JSON, escaped address,
+      unbound/profile-missing shape, `sandbox.read`-only denial.
+      Evidence: `internal/harnessapi/device_sandboxes_test.go`,
+      `internal/store/sandboxes_test.go`, `cmd/keel/sandbox_cli_test.go`.
+
+### C. Project reads
+
+- [ ] C.1 `GET /v1/projects/{id}?include=members,sessions,sandboxes` (query extension of the
+      existing route) returning one document: `project`, `members`, `sessions`,
+      `sandboxes`, `board` (mapping absent is `mapped:false`).
+- [ ] C.2 `keel project list`, `keel project show`, `keel project member list`,
+      `keel project session list`; human sections and stable column order.
+- [ ] C.3 `project show` partial failure: if one included section fails, the command fails
+      with the failing code; it must not render a half document that looks complete.
+- [ ] C.4 Tests: include combinations, project not found, archived project, empty members,
+      no session, no sandbox, permission denial. Evidence: `internal/harnessapi/projects_test.go`,
+      `cmd/keel/project_cli_test.go`.
+
+### D. Board reads
+
+- [ ] D.1 `keel board status` over `GET /v1/board` discovery plus `GET /v1/board/me`;
+      report `enabled`, `syncEnabled`, the caller's `can.board`, channel count and head.
+- [ ] D.2 `keel board channels` over `GET /v1/board/channels`; human table
+      `CHANNEL OWNER TASKS MESSAGES`.
+- [ ] D.3 `keel board tasks` over `GET /v1/board/tasks` with `--channel`, `--state`,
+      `--label`, `--owner`, `--for`, `--by`, `--needs`, `--limit`, `--after`; pass the
+      board's `ThreadSummary` through unchanged, wrap in
+      `{"tasks":[...],"cursor":"..."}`.
+- [ ] D.4 `keel board task <id>` over `GET /v1/board/messages/{id}` (thread root + replies)
+      and `keel board messages --channel` over `GET /v1/board/messages`.
+- [ ] D.5 Disabled/degraded states: `board_disabled` (404), `sync_disabled` does not affect
+      core reads; list reads filter unreadable channels (empty page, not a 403);
+      `board task`/`board messages` on an unreadable channel is `permission_denied` with
+      `requiredKey:"board.read"`; unknown channel `board_channel_not_found`.
+- [ ] D.6 Tests: query translation, cursor pass-through, empty board, disabled board,
+      relation denial, `--ids` output. Evidence: `cmd/keel/board_cli_test.go`,
+      board integration tests with a real SQLite/PG surface.
+
+### E. CLI wiring
+
+- [ ] E.1 `cmd/keel/main.go`: add `board` to the client-auth flag extraction and the
+      dispatch switch; keep `cmd/keel/board.go` as mount wiring and put the CLI in
+      `cmd/keel/board_cli.go`.
+- [ ] E.2 `cmd/keel/cli_client.go`: add the shared envelope/exit mapper used by all module
+      commands; keep `reportError` human behavior for non-JSON callers.
+- [ ] E.3 Every new command accepts `--server`, `--username`, `--password-file`, `--json`;
+      a password flag remains refused (`cmd/keel/cli_client.go:88`).
+- [ ] E.4 Tests: a fake HTTP server for each module; missing server, 401, 403 with
+      `requiredKey`, 404, 400 field errors, 409 conflict, 503 unwired.
+      Evidence: `cmd/keel/module_cli_test.go`.
+
+### F. Slice 1a gates
+
+- [ ] F.1 `gofmt -l` empty; `go vet ./...` passes.
+- [ ] F.2 `go test -race -p 1 ./internal/modulecli ./internal/harnessapi ./cmd/keel` passes.
+- [ ] F.3 `openspec validate keel-bash-modules --strict` passes (with the 0.4 delta).
+- [ ] F.4 Evidence: command transcripts (human and `--json`) for every read command, plus
+      golden JSON fixtures. No UI screenshots: slice 1a changes no UI.
+- [ ] F.5 No new table, no write route, no model-tool change in slice 1a.
+
+## 2. Slice 1b — read-only `keel` inside agent `bash`
+
+- [ ] 2.1 `internal/jobqueue`: a per-session extra-command seam (for example
+      `Options.ExtraCommands func(ctx, tenant, session) []bashbridge.Command`) passed to
+      `bridge.NewSessionWithOptions`; the zero value reproduces today's
+      `bridge.NewSession` (`internal/jobqueue/manager.go:428`).
+- [ ] 2.2 `internal/modulecli` in-process adapter: resolves tenant/session/caller from
+      `agentcore.ToolRunScopeFromContext`, calls the same services and the same access
+      bridge as the HTTP routes.
+- [ ] 2.3 Register the reserved `keel` command in the session command view with the
+      read-only tree; `keel --help` lists only the commands the caller can attempt (a UX
+      filter, not authority).
+- [ ] 2.4 Per-subcommand authority: `shell.exec` alone does not authorize
+      `keel sandbox run|show`; a missing key returns `permission_denied` with
+      `requiredKey`; the command never reads tenant data before the check.
+- [ ] 2.5 A sandbox command view that denies `keel` produces a structural
+      `policy.denied` trace event, not a text "command not found"
+      (`internal/bashbridge/sandbox.go:388`).
+- [ ] 2.6 Output bound: the shell's `MaxStdoutBytes` and the list `--limit` cap bound the
+      command; an over-bound list is truncated and non-zero, never a silent partial.
+- [ ] 2.7 Tests: a real session with `sandbox.read` only cannot read projects/board; a
+      session with `project.read` can; `keel` runs in-process with no network; a denied
+      subcommand writes no data; `keel` output is visible to the model as bash output.
+      Evidence: `internal/harnessext/shell_test.go`, `internal/jobqueue/manager_test.go`,
+      `internal/modulecli/inprocess_test.go`.
+- [ ] 2.8 Gates: `go test -race -p 1` on the affected packages; no host binary or network
+      dependency in the command closure.
+
+## 3. Slice 2 — project↔board reference
+
+- [ ] 3.1 `project_channels(tenant_id, project_id, channel_prefix, created_at, updated_at)`
+      with PK `(tenant_id, project_id)` and UNIQUE `(tenant_id, channel_prefix)`; PG and
+      SQLite parity; RLS/tenant guard on both.
+- [ ] 3.2 Prefix normalization: lower-case channel path, no leading `#`, no trailing `/`,
+      no `*`, no `..`, non-empty segments; reject before write with a field error.
+- [ ] 3.3 Store API: get/set/remove one mapping; project delete cascades only
+      `project_channels`; archive keeps it; board rows untouched.
+- [ ] 3.4 `PUT/DELETE /v1/projects/{id}/board`; `PUT` requires `project.manage` +
+      `board.manage` and verifies the channel exists (`GET /v1/board/channels` or the board
+      projection) before writing. A missing channel is `board_channel_not_found`; no
+      implicit channel creation.
+- [ ] 3.5 `keel project board set|remove`; `set` upserts, `remove` is idempotent
+      (`removed:false`, exit 0).
+- [ ] 3.6 `keel project tasks`: resolve mapping; no mapping = exit 0 with
+      `{"tasks":[],"mapped":false}`; board disabled = `board_disabled`; stale mapping =
+      `board_channel_not_found`; a prefix with no readable channel in `GET /v1/board/me`
+      = `board_channel_forbidden` with `requiredKey:"board.read"` and no partial list.
+- [ ] 3.7 Tests: prefix subtree matching (`acme` sees `acme/support`), cross-tenant
+      isolation, duplicate prefix rejection, project delete leaves the board channel,
+      stale mapping does not repair, permission matrix for `project.manage` vs
+      `board.manage` vs `board.read`.
+      Evidence: `internal/store/project_channels_*_test.go`,
+      `internal/harnessapi/project_board_*_test.go`, `cmd/keel/project_cli_test.go`.
+
+## 4. Slice 3 — sandbox profile binding and run
+
+- [ ] 4.0 `sandbox.grant`: add the key to `internal/access/keys.go`, map the Bot/Session
+      association routes and the project-sandbox handlers (the design's
+      `project.manage + sandbox.grant` rule is enforced in the handler), and add the
+      builtin/preset test coverage. This key lands before the grant/revoke commands.
+- [ ] 4.0a `keel sandbox create` per proposal §3: `--parent`/`--name` form, address
+      generated from the parent, duplicate `409 sandbox_exists`; retire the
+      `--address` form (alpha zero-compat).
+- [ ] 4.1 Bind the address row to one profile: add a durable profile reference/row
+      (PG + SQLite) keyed by `(tenant_id, sandbox_id)`; a restart must not lose it.
+      The existing process-local `sandbox.Definitions` (`internal/sandbox/service.go:18`,
+      `internal/sandbox/registry.go:16`) stays a cache, not the source of truth.
+- [ ] 4.2 One policy evaluator: compile the address row's allow/deny paths and commands
+      into the profile at write time; run evaluates the profile only. Two evaluators are a
+      security bug, not a migration shim.
+- [ ] 4.3 `PUT /v1/device-sandboxes/{address}/profile` and
+      `keel sandbox profile set`; owner + `sandbox.manage`; host roots only from the
+      deployment allowlist; no ENV values in the read projection.
+- [ ] 4.4 `Service.Run` over the address: resolve the row, the Bot principal, effective
+      access (`write`), the optional session's explicit `session_sandboxes` selection and
+      the bound profile; replace the owner-only check at
+      `internal/sandbox/service.go:346`.
+- [ ] 4.5 `POST /v1/device-sandboxes/{address}/runs` and `keel sandbox run`; `--session`
+      uses the session principal and selection; without a session a guardian rule is
+      `guardian_unavailable`; no session -> no implicit selection.
+- [ ] 4.6 Run result: exit code, bounded stdout/stderr, `truncated`, `timedOut`,
+      `durationMs`, `denials`, `requestId`; `--json` follows the envelope; human mode
+      streams raw stdout and writes denials/summary to stderr.
+- [ ] 4.7 `sandbox run` exit propagation: child 0–124; 125 internal, 126 refused, 127
+      command-not-in-view; a child exit in 125–127 is still reported in `exitCode`.
+- [ ] 4.8 Tests: owner, project grant, Bot grant, session selection subset, no selection,
+      unbound profile, read-only address (`write` missing), host root denied, quota,
+      timeout, output truncation, Windows host-device typed unsupported, full audit rows.
+      Evidence: `internal/sandbox/run_address_test.go`,
+      `internal/harnessapi/sandbox_runs_test.go`, `cmd/keel/sandbox_cli_test.go`.
+- [ ] 4.9 `keel sandbox grant|revoke` over `/v1/bots/{id}/sandboxes`; `sandbox.grant`
+      authority; upsert/404 semantics from proposal §3.
+- [ ] 4.10 `keel project sandbox add|remove` over the existing
+      `/v1/projects/{id}/sandboxes`; `project.manage` + `sandbox.grant`; the old
+      `keel sandbox grant --project` form is retired, not aliased.
+
+## 5. Slice 4 — approvals and guardians
+
+- [ ] 5.1 `sandbox.Approver` adapter over `harnessext.DecisionBroker`: verify answered,
+      bound to caller/address/change/revision, not stale; a refusal/expiry is
+      `sandbox_not_approved`. No second approval store.
+- [ ] 5.2 Loosening path: `sandbox update/delete` returns `sandbox_not_approved` with
+      `decisionId` and `consentRequired:true`; `--no-wait` exits 3; a re-run with
+      `--consent <decisionId>` and the same `--request-id` applies exactly once.
+- [ ] 5.3 Guardian path: the run opens a `sandbox.guardian` decision for the owner; waits
+      up to `guardianTimeoutMs`; timeout denies; `--no-wait` returns `guardian_pending`
+      and exits 3; the run's model cannot answer it.
+- [ ] 5.4 Session-less approval decision: either extend `DecisionBroker` to a
+      tenant/operator scope (session zero) or keep `--session` mandatory for approval
+      flows. Decide and document before implementing; do not add a private approval table.
+- [ ] 5.5 Tests: allow path executes, deny path has no side effect, timeout denies, late
+      answer is stale, replay with the same request id applies once, different caller
+      cannot consume the consent, model tool cannot mint a token.
+      Evidence: `internal/sandbox/approval_test.go`,
+      `internal/harnessext/decisions_operator_test.go` (if 5.4 extends the scope).
+
+## 6. Slice 5 — project and board writes
+
+- [ ] 6.2 Project writes: `create/update/archive/restore/delete`, `member add|remove`,
+      `session add|remove`; preserve the session visibility check on project↔session
+      writes (`openspec/changes/keel-project-link-auth`). Project sandbox grants are 4.10.
+- [ ] 6.3 Board task loop: `post`, `task create`, the task verbs, `batch`, `channel create`;
+      client-generated idempotency key when `--id` is omitted; the key is echoed in the
+      success document and in a failure's `requestId` so a retry reuses it.
+- [ ] 6.4 Tests: every write's idempotent/duplicate behavior; cross-tenant 404; grant
+      revocation denies the next run; delete of a protected definition needs consent;
+      board task loop with a real SQLite/PG surface.
+- [ ] 6.5 Gates: `go test -race -p 1` on all affected packages; Windows cross-compile for
+      host-device paths; no `--password` flag; no secrets in output.
+
+## 7. Verification and evidence (all slices)
+
+- [ ] 7.1 `gofmt -l .` empty; `go vet ./...`; `go test -race -p 1` on every touched
+      package; `go test ./cmd/keel -run 'Sandbox|Project|Board|Module' -count=1`.
+- [ ] 7.2 `openspec validate keel-bash-modules --strict` passes with the spec delta.
+- [ ] 7.3 `node site/scripts/check-citations.mjs` passes if line citations move.
+- [ ] 7.4 Evidence for each slice under `openspec/changes/keel-bash-modules/evidence/`:
+      command transcripts with exit codes, golden JSON, permission-denial transcripts,
+      a disabled-board transcript, a stale-mapping transcript, and the test logs. No
+      screenshots until a UI change exists.
+- [ ] 7.5 A no-duplicate-transport check: the operator CLI path is only HTTP; the agent
+      path is only in-process; neither opens the store directly; both hit the same
+      access decision and the same board/ sandbox service.
+- [ ] 7.6 A zero-compat check: `keel sandbox grant --project` and `create --address` are
+      gone, not aliased; the model `sandbox` tool's address is the only reference.
