@@ -35,9 +35,9 @@ export interface IconRecipe {
   shape?: IconShape;
 }
 
-/** The colours an icon is baked with. The image is fixed at save time, so the
- * caller passes the current theme tokens explicitly instead of the renderer
- * reading a live theme later. */
+/** The colours an icon is baked with. `iconSvg` takes one explicitly because it
+ * is fixture/offline art; the identity-image write path never accepts a caller
+ * palette — `identityIconPalette` below is its single producer. */
 export interface IconPalette {
   background: string;
   foreground: string;
@@ -45,6 +45,84 @@ export interface IconPalette {
 }
 
 export const DEFAULT_ICON_SIZE = 128;
+
+/** The single theme-neutral palette for identity images (project logos and Bot
+ * text avatars). A saved icon is a persisted artifact, not a decoration of the
+ * current appearance: these values are fixed, and switching light/dark cannot
+ * change the pixels a save produces. */
+export const IDENTITY_ICON_PALETTE: IconPalette = {
+  background: "#0f172a",
+  foreground: "#f8fafc",
+  // The pattern is the same ink as the glyph, drawn at 32% opacity by the
+  // renderer, so it follows the contrast choice instead of adding a third hue.
+  pattern: "#f8fafc",
+};
+
+/** The dark glyph candidate for a light gradient. The solid identity palette is
+ * already dark, so this is only used when the user's gradient is light enough
+ * that a light glyph would lose contrast. */
+const IDENTITY_ICON_DARK_FOREGROUND = "#111827";
+
+interface Rgb {
+  r: number;
+  g: number;
+  b: number;
+}
+
+const parseHexColor = (value: string): Rgb | null => {
+  const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value.trim());
+  if (!match) return null;
+  const hex = match[1].length === 3
+    ? match[1].split("").map((digit) => digit + digit).join("")
+    : match[1];
+  const packed = Number.parseInt(hex, 16);
+  return { r: (packed >> 16) & 0xff, g: (packed >> 8) & 0xff, b: packed & 0xff };
+};
+
+const toHexColor = (value: Rgb): string =>
+  `#${[value.r, value.g, value.b].map((channel) => Math.round(channel).toString(16).padStart(2, "0")).join("")}`;
+
+/** WCAG relative luminance: the sRGB channels are linearised before weighting,
+ * so a contrast ratio is comparable across hues (a raw channel average is not). */
+const relativeLuminance = (value: Rgb): number => {
+  const linear = (channel: number): number => {
+    const unit = channel / 255;
+    return unit <= 0.03928 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * linear(value.r) + 0.7152 * linear(value.g) + 0.0722 * linear(value.b);
+};
+
+const contrastRatio = (a: Rgb, b: Rgb): number => {
+  const first = relativeLuminance(a);
+  const second = relativeLuminance(b);
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+};
+
+const midpointColor = (a: Rgb, b: Rgb): Rgb => ({
+  r: Math.round((a.r + b.r) / 2),
+  g: Math.round((a.g + b.g) / 2),
+  b: Math.round((a.b + b.b) / 2),
+});
+
+/** The one palette for a persisted identity image. It is theme-neutral by
+ * construction (no `token()`/appearance reads) and contrast-aware: the glyph at
+ * the gradient's midpoint gets whichever of the light or dark candidates has
+ * the higher WCAG contrast. Without a usable gradient the fixed dark palette
+ * stands, so every icon keeps a readable glyph in both appearances. */
+export function identityIconPalette(recipe: IconRecipe): IconPalette {
+  const stops = gradientStops(recipe);
+  const start = stops ? parseHexColor(stops.start) : null;
+  const end = stops ? parseHexColor(stops.end) : null;
+  if (!start || !end) return { ...IDENTITY_ICON_PALETTE };
+  const midpoint = midpointColor(start, end);
+  const light = parseHexColor(IDENTITY_ICON_PALETTE.foreground);
+  const dark = parseHexColor(IDENTITY_ICON_DARK_FOREGROUND);
+  const foreground =
+    light && dark && contrastRatio(dark, midpoint) > contrastRatio(light, midpoint)
+      ? IDENTITY_ICON_DARK_FOREGROUND
+      : IDENTITY_ICON_PALETTE.foreground;
+  return { background: toHexColor(midpoint), foreground, pattern: foreground };
+}
 
 /** A host cannot render an identity image. The UI disables the save action and
  * shows this reason instead of writing a recipe or a non-image artifact. */
@@ -289,6 +367,14 @@ export async function renderIconImage(
     }
     throw error;
   }
+}
+
+/** The identity-image entry point: render a recipe with the single
+ * theme-neutral palette. Both the editor preview and the save path call this,
+ * so there is no second colour constant set to drift and no appearance token in
+ * the persisted pixels. */
+export async function renderIdentityIcon(recipe: IconRecipe, size = DEFAULT_ICON_SIZE): Promise<Blob> {
+  return renderIconImage(recipe, identityIconPalette(recipe), size);
 }
 
 /** A data URL for the fixture SVG. Test fixtures only; never uploaded as an

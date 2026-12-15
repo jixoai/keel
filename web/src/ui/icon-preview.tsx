@@ -1,12 +1,16 @@
 // A live preview of an icon composition (change keel-icon-image-storage).
 //
 // The New Project sheet and the Bot avatar editor both show what will be saved:
-// the same `renderIconImage` path that produces the uploaded blob, rendered into
-// an <Image>. The previous preview stays visible while a new composition is
-// being rendered, so editing never flashes back to a default mark.
+// the same `renderIdentityIcon` path that produces the uploaded blob, rendered
+// into an <Image>. The previous preview stays visible while a new composition
+// is being rendered, so editing never flashes back to a default mark.
+//
+// The palette belongs to `renderIdentityIcon` (issue #327): the preview takes no
+// palette prop, so it cannot drift from the save path or bake in the current
+// light/dark tokens.
 import { cleanup, effect, Image, platform, signal, Text, View } from "nsh";
 import type { JSX } from "nsh";
-import { renderIconImage, type IconPalette, type IconRecipe } from "../data/icon-image";
+import { renderIdentityIcon, type IconRecipe } from "../data/icon-image";
 import { color, radius, typeScale, weight } from "./kit";
 
 /** Encode a rendered blob as a data URL. A preview is small and short-lived;
@@ -23,7 +27,6 @@ export function IconPreview(props: {
   /** A thunk keeps the preview reactive: the editor's draft is signal-backed,
    * and the effect subscribes by calling this, not by snapshotting props. */
   recipe: IconRecipe | (() => IconRecipe);
-  palette: IconPalette | (() => IconPalette);
   size?: number;
   shape?: "rounded" | "circle" | "square";
   fallback?: JSX.Element;
@@ -34,7 +37,6 @@ export function IconPreview(props: {
   const size = props.size ?? 48;
   const src = signal<string | null>(null);
   const currentRecipe = (): IconRecipe => (typeof props.recipe === "function" ? props.recipe() : props.recipe);
-  const currentPalette = (): IconPalette => (typeof props.palette === "function" ? props.palette() : props.palette);
   let generation = 0;
   effect(() => {
     // Calling the thunk reads the editor signals, so a draft edit re-runs this.
@@ -49,10 +51,9 @@ export function IconPreview(props: {
       gradientAngle: source.gradientAngle,
       shape: source.shape,
     };
-    const palette = currentPalette();
     const mine = ++generation;
     if (platform.idiom === "terminal") return; // the terminal draws no images
-    void renderIconImage(recipe, palette)
+    void renderIdentityIcon(recipe)
       .then(async (blob) => {
         if (mine !== generation) return;
         const url = await dataUrlOf(blob);
@@ -82,6 +83,8 @@ export function IconPreview(props: {
           style={{ width: "100%", height: "100%" }}
         />
       ) : (
+        /* A transient placeholder while the first render runs (or a host that
+         * draws no images). It is never the saved artifact. */
         props.fallback ?? (
           <View
             style={{
