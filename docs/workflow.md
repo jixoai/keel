@@ -1,6 +1,6 @@
 # Keel 交付编排（workflow.md）
 
-> 事实基准：2026-12-15，`origin/main = 3f87dbbf`（v0.20.0–v0.20.5 已发；#322/#323/#328/#333–#337/#356/#357 已合；#235/#305/#307/#318/#324/#326 已闭；open issues 36）。
+> 事实基准：2026-12-15，`origin/main = 95151b9a`（v0.20.0–v0.20.5 已发；#322/#323/#328/#333–#337/#356/#357/#360/#366/#367 已合；#235/#303/#305/#307/#308/#318/#324/#326 已闭）。
 > 这是编排视图，不替代 issue / OpenSpec / PR 档案；具体行为变化以各 issue 和 change 为准。
 > 自明性规则：每个“在跑”的项必须有 **owner、branch/worktree、下一道门、证据位置**；缺一项就标“未开始”，不写“推进中”。
 
@@ -24,10 +24,11 @@
 | 235 | self-hosted macOS runner | 发版基础设施（已决） | issue #235 · fde2e `.github/workflows` | Owner 提供常驻组织级 runner（`self-hosted/macOS/ARM64`，`gaubee-m6-local-01/02`），v0.20.5 起 Release 不再临时注册；NSH 工具缓存需预置 | 已关闭；回退方案见 release notes |
 | 356 | decision 残余 P2（#308） | 写（已合） | PR #356 · main `22a52e32` | 插件生命周期 decision kind 收紧；citations 锚点复位；A/B/C MERGE | v0.20.6/0.21 候选内容已并入 main |
 | 357 | 1000 会话 TUI 首帧性能（#303） | 写（已合） | PR #357 · main `3f87dbbf` | snapshot 批量 hydration（一次 notify）；mount-count 预算进 CI；A/B/C MERGE | 已交付；残余 P2 归 #306 类 |
-| 360 | bash 面模块契约（只读切片设计） | 文档（复核中） | PR #360 · `.worktrees/keel-bash-surface` · head `69102781` | `openspec validate --strict` 通过；独立复核 MERGE，5 个文档 P2 已修；等 CI | CI 全绿后合并，再开 slice 1a |
-| 362 | sandbox guardian 决策链（#159 切片） | 写（复核中） | PR #362 · `.worktrees/keel-sandbox-guardian` · head `8a379394` | citations 20 锚点对表、mutation 证明、alias 祖先/声明挂载拒绝；等独立 A/B/C | 复核 MERGE 后合并 |
-| 363 | Settings IA + provider logo + 三栏（#145/#161） | 写（进行中） | PR #363 · `.worktrees/keel-145-settings-ia` · head `a5fd9201` | rebase 到 main `3f87dbbf`；provider logo 服务端 blob 归属/raster 校验 + 测试；等重采证据 | 清冲突后 A/B/C |
-| 228 | Project×Board 只读嵌入（Phase 3c 前置） | 写（进行中） | `.worktrees/keel-project-board` | 从 project_members + linked sessions 推导 Board actor，只读、无 schema；未开 PR | 本地门 → PR Refs #228 |
+| 360 | bash 面模块契约 | 文档（已合） | PR #360 · main `f3789dee` | `openspec validate --strict` 通过；A/B/C MERGE（5 个文档 P2 已修） | 已交付 |
+| 367 | bash slice 1a：sandbox 只读 CLI + 行可见性 | 写（已合） | PR #367 · main `95151b9a` | `internal/modulecli` 闭表/信封/退出码；`sandbox list/show`、`session sandbox list`；行可见性在 store 查询内 fail-closed；accessgate 编码路径越权已修（真实 Gate+ServeMux 回归）；A/B/C MERGE | 已交付；B.3 profile 绑定留 slice 3 |
+| 362 | sandbox guardian 决策链（#159 切片） | 写（复核中） | PR #362 · `.worktrees/keel-sandbox-guardian` · head `317bcf46` | 两轮 P1 已修（alias 回归、HTTP owner 授权）；deadline/answer 线性化 + cancel 路径 answered-row 消费；等 round-5 复评与 CI | 复核 MERGE + CI 绿后合并 |
+| 363 | Settings IA + provider logo + 三栏（#145/#161） | 写（复核中） | PR #363 · `.worktrees/keel-145-settings-ia` · head `bc09371c` | P0 provider logo 真运行时已修；五态补齐；books 测试跟新导航（shard c 410/412）；delta 复评 MERGE | CI 绿即合；P2 在 #368 |
+| 228 | Project×Board 只读嵌入（Phase 3c 前置） | 写（已合） | PR #366 · main `4d730f3e` | 只读推导（project_members + linked sessions），无 schema；冷 `/board`/`?project=` 五态有真实测试；16 张证据 60/60；A/B/C MERGE | 已交付；`project_board_channels` v27 为后续 |
 | — | ComponentsPreview Phase 1（协作者） | 写（进行中） | issue #316 · `task/feat-components-preview-shell` · Vision | preview 28/28 通过；marker transport 与 InputGroup 响应式 bug 修复中；1.1c NOT GREEN；不触碰生产路由 | 修复后重采 canonical report |
 | — | #301 OpenSpec archive | 文档（已合） | PR #319 · main `27448863` | MODIFIED→ADDED 修正；spec 已生成；20 张证据随 change 归档 | 已交付 |
 | 318 | fixture createdAt 同毫秒排序 flake | 测试（已修） | PR #334 · main `171cba71` | seed `createdAt` 改为最早事件时间戳派生；`Project chip` 20/20、完整 TUI 25/25；mutation 5ms tick 复现旧失败；issue 已闭 | 已交付 |
@@ -46,16 +47,16 @@
 | Phase 1 | Quiet Workshop：shell / 导航 / 令牌 / 组件 / 明暗 / 390·1280 | 已合 `9044fa53`（#230），v0.18.0 已发 | v0.18.0 产品清单 ⒈ |
 | Phase 2 | working conversation：会话列、Composer 卡、审批按钮、工具组、面包屑 i18n | 已合 `478783f2`（#267），v0.19.0 已发 | v0.19.0 产品清单 ⒈–⒎ |
 | Phase 3a | work-navigation：Bots/Projects/Sessions 三模式、Project 创建、Pin | 已合 `219153a1`（#293），随 v0.20.0 发布 | PR #293；#306 |
-| Phase 3b | Sandbox 授权组 UI、Device/Sandbox 页 | 后端 guardian 决策链 #362 复核中；UI 未开始；数据层 #289/#291 已合 | PR #362；`keel-work-ia` tasks C/D |
-| Phase 3c | Project×Board、复合 Logo 编辑器 | Project×Board 只读推导 lane 在跑（无 schema，actor 由 project_members + linked sessions 推导）；复合 Logo 编辑器未开始 | `.worktrees/keel-project-board`；`keel-work-ia` tasks D/E |
+| Phase 3b | Sandbox 授权组 UI、Device/Sandbox 页 | 后端 guardian 决策链 #362 复核中；只读 sandbox CLI（#367）已合；UI 未开始 | PR #362；#367；`keel-work-ia` tasks C/D |
+| Phase 3c | Project×Board、复合 Logo 编辑器 | Project×Board 只读嵌入已合 `4d730f3e`（PR #366）；复合 Logo 编辑器未开始 | PR #366；issue #228 评论 |
 | 修正项 | board 布局 #296、approval/字号/轮询 #299、decision 流/图标 P2 | 全部随 v0.20.0–v0.20.5 交付；敏感输入 #307、图标遗留 #325/#327/#329、TUI 性能 #357 均已合 | #296 / #299 / #317 / #322 / #337 / #356 / #357 |
 
-一句话：工作台 Phase 1/2/3a 已随 v0.18.0 / v0.19.0 / v0.20.0 上线；3b 后端在复核、UI 未开始；3c 的只读 Project×Board 已开工（Refs #228）。之前 `workflow.md` 只列了 #293 这个 lane，没把 #228 的阶段表放进来，这是文档缺口，已补。
+一句话：工作台 Phase 1/2/3a 已随 v0.18.0 / v0.19.0 / v0.20.0 上线；3b 后端在复核、UI 未开始；3c 的只读 Project×Board 已随 main `4d730f3e` 上线（Refs #228）。
 
 ## 2. 为什么不是所有 issue 一起开
 
 1. **单机重构建是互斥的。** 一次 NSH TUI/web 构建约 10–14 分钟；并行会互相拖慢，还会把正常的 30s 步预算拖成假超时。任何时刻只允许一个 `nsh test|package` 重构建；轻量的读/写代码可以并行。
-2. **重 UI 写线最多 3 条，独立后端/文案 lane 可并行。** 当前在跑：Settings IA #363、Project×Board 只读 #228（2 条 UI 写线）+ sandbox guardian #362（后端）与 bash 契约（文档）。任何 `nsh test|package` 重构建串行，重 UI 不同时开第四条。
+2. **重 UI 写线最多 3 条，独立后端/文案 lane 可并行。** 当前在跑：Settings IA #363（UI）+ sandbox guardian #362（后端）；bash CLI 与只读 Project×Board 已合。任何 `nsh test|package` 重构建串行，重 UI 不同时开第四条。
 3. **读线最多 2 条。** 当前无读线；需要量测/审计时单开只读代理，不写产品代码。
 4. **实现与复核分离。** 每个 PR 必须有独立 A/B/C 复核（安全/链路/视觉），实现方不得自审；CI 绿不等于可合并。
 5. **真决策不猜。** 当前没有等 Owner 的 `await-owner`；#235 已由 Owner 用常驻组织级 runner 解决，#252 已按 device→sandbox 落地。
