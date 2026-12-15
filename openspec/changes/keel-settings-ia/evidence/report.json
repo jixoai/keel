@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-15T09:45:02.102Z",
-  "sourceHead": "fc4398cbe726fc97d108164384b2bd4b7facfc7b",
-  "treeDirty": false,
-  "packageSha": "2e43aced9ab980a58610511bcdaaf1fd66474f9766cc5d033938bd08d37545e2",
+  "generatedAt": "2026-12-15T10:02:19.532Z",
+  "sourceHead": "a5fd9201f766c19f0150ad2fc1e01af6bb3d18a9",
+  "treeDirty": true,
+  "packageSha": "5ed041557b0ecb3eb4a19f822885c39f6432f4ae67cf021ee0dd43ee95768ab1",
   "build": "web (nsh package --target web)",
   "widths": [
     1280,
