@@ -105,6 +105,14 @@ Measured baseline and the equivalence proof: `evidence/ci-speed-376.md`.
       `node scripts/race-shards.test.mjs` and `--check`;
       `node scripts/web-tests-shards.test.mjs` and `--check` (158 files);
       `openspec validate keel-ci-parallel --strict`.
-- [ ] 6.11 Post-push: the first PR run's `race` groups and `image` start times
-      MUST be recorded here against the 9.45/9.43/9.43m weights; a race group
-      over ~15m means the manifest weights drifted from the code.
+- [x] 6.11 First PR run (49618415013, head 1e52c71f): green. `race (a)` 13.4m,
+      `race (b)` 13.7m, `race (c)` 13.7m (weights 9.45/9.43/9.43m + ~4m
+      setup/compile); `image` started at 0.1m (was queued 33.8–43.8m);
+      run wall 23.1m (was 35.5–45.2m). Critical path is now `web-tests (a)`
+      22.8m, not `race`.
+- [x] 6.12 4-way split measured (7.08m weight) but not taken: at 3-way the race
+      lane ends by 16.3m, already under the web shards (~23.1m), so a fourth
+      runner per PR buys no wall clock. Recorded in evidence §7.
+- [x] 6.13 Runner occupancy: `gh api .../actions/runners` → `total_count: 0`;
+      every job is GitHub-hosted (`ubuntu-latest`/`windows-latest`, distinct
+      `runner_name`), so local self-hosted contention is not in this path.

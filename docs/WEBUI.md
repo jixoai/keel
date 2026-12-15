@@ -164,6 +164,17 @@ PostgreSQL，迁移套件不能交错——所以单个 `go test -race ./...` �
 （`a=48`/`b=48`/`c=49` 个包，权重 9.45m/9.43m/9.43m），`--check` 证明三组不重不漏且并集
 等于 `go list ./...`（145 个包）——新包没归组就是红，不会静默漏跑。等价性用 37 个
 DSN 相关包实测：一个库 vs 分三个库，逐包 `ok`/`FAIL` 结果完全相同（0 差异）。
+实测首轮（run `49618415013`，head `1e52c71f`）：`race (a)` 13.4m、`race (b)` 13.7m、
+`race (c)` 13.7m（9.45/9.43/9.43m 的权重 + 约 4m 启动与测试二进制编译），
+`image` 0.1m 即开跑（此前排在 `race` 之后 33.8–43.8m），整轮 **23.1m**（此前实测
+35.5–45.2m）。关键路径已从 `race` 变成 `web-tests (a)`（22.8m）。四组的权重实测
+7.08m，但 3 组时 race 已在 16.3m 结束、低于 web 分片，再加一组只多占一个 runner，
+不缩短墙钟，所以停在 3 组。
+
+runner 归属：`gh api .../actions/runners` 返回 `total_count: 0`，本仓没有注册自托管
+runner；上表每个 job 的 label 都是 `ubuntu-latest`/`windows-latest` 且 `runner_name`
+各不相同，即 GitHub 托管容量。因此本工作流里 Linux web 分片与 macOS 发布腿不共享机器，
+排队等待是托管容量调度，不是本机 CPU 争用。
 
 分片是实测后的决定，不是预设：单 job 首次 PR run（`e8d7afef`，run `48948528550`）耗时
 **33m27s**（suite step 33m09s；runner totals 29m35s），超过 25 分钟预算。`nsh test` 一次只接受一个 PATH，且

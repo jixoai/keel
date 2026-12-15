@@ -115,3 +115,53 @@ per-shard build, recorded as the next lever with the evidence above.
   (tasks §5). Local equivalence proof is not a CI measurement.
 - Runner total minutes rise from the three race jobs (each pays setup-go and
   compile); wall clock is the metric this change targets.
+
+## 7. After: the PR's own run (49618415013, head 1e52c71f)
+
+`node scripts/ci-timings.mjs 49618415013`:
+
+| job | before (6 runs) | after |
+|---|---|---|
+| `race` | 30.0–36.2m, one job | `race (a)` 13.4m, `race (b)` 13.7m, `race (c)` 13.7m (3 jobs) |
+| `image` | 1.2–1.6m but queued 33.8–43.8m | 1.4m, started at 0.1m (first wave) |
+| `gates` | 4.2–5.4m | 4.5m |
+| `test-windows` | 10.2–17.4m | 14.1m |
+| `web-tests (a)` | 22.4–26.1m | 22.8m |
+| `web-tests (b)` | 16.0–21.6m | 17.4m |
+| `web-tests (c)` | 19.8–23.6m | 18.3m |
+| **run wall** | **35.5–45.2m** | **23.1m** |
+
+Critical path moved from `race` to `web-tests (a)` (ends 23.1m), longest step
+`full web/TUI suite (shard a)` 18.13m. Race groups are 3 × ~13.5m; the web
+shards are now the floor, so a 4-way race split would not shorten the run.
+
+### 4-way split is measured but not taken
+
+Same manifest weights (28.3m total, 1s margin): 2-way max 14.15m, 3-way max
+9.45m, 4-way max 7.08m, 5-way max 5.67m. The observed job time is the weight
+plus ~4m of setup + test-binary compile (13.4m observed against 9.45m weight).
+At 3-way the whole race lane (~16.3m end) is already under the web shards
+(~23.1m), so a fourth group would add a runner to every PR and change nothing
+in wall clock. That is why the split stops at three; the next lever is the
+per-shard NSH build (§5).
+
+### Cache in the live run
+
+`web-tests (b)` restored `restore-key:
+nsh-web-tests-Linux-0.9.0-f710db0f…-c` (the old shard-suffixed entry) because
+the primary key now hashes `web/nsh.lock` + `web/nsh.json` and therefore
+differs from the old lock-only keys. The restore-key fallback is what kept all
+three shards warm during the transition; from the next main push on, the
+primary key itself is the entry. The save step is correctly skipped on a PR
+ref (`if` false), so no PR-scoped entry was written.
+
+### Runner occupancy
+
+`gh api repos/jixoai/keel/actions/runners` → `total_count: 0`: **no
+self-hosted runners are registered on this repository.** Every job in
+`49618415013` reports `labels: ["ubuntu-latest"]` or `["windows-latest"]` with
+a distinct `runner_name` (`GitHub Actions 1000021162`…), i.e. GitHub-hosted
+capacity. So the `gaubee-m6-local-02` contention observed by the coordinator is
+not in this workflow's path; the Linux web shards and the macOS release legs do
+not share a machine. Queue waits in the before-runs (up to 18.1m) are
+hosted-capacity scheduling, not local CPU contention.
