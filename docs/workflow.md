@@ -43,6 +43,7 @@
 | — | Settings 设备/设备沙盒只读面（#377） | 写（在跑） | PR #377 · `task/keel-sandbox-ui` | 9/9 CI 绿；独立复核在跑 | 复核 MERGE 即合 |
 | 372 | Provider 七类 taxonomy（#382） | 写（在跑） | PR #382 · `task/keel-372-provider-taxonomy` | family 仍是路由事实，taxonomy 是闭集分类；缺失=从 family 派生；冲突只报 issue 不清 Executable；`--strict` 通过 | 独立 A/B/C 复核 → 合并（`Refs #372`） |
 | 371 | Work IA 精简（design-first） | 设计（在跑） | `task/keel-371-ia-design` · Vision | 先出设计/信息架构，不动产品代码 | 设计稿 → 独立 C 轴 → 再开写线 |
+| 376 | CI/CD 耗时优化（Owner 计划 P0→P2） | 写（在跑） | PR #392 · `task/keel-376-ci-speed` · worktree `.worktrees/keel-376-ci-speed` | 实测 6 轮 35.5–45.2m；race 30.0–36.2m 是主路径。已改：缓存单身份且只有 main 写（P0-1/P0-2，去掉 `-<shard>`，3×132MB→1）；Release tag 只读不写（P0-3，tag 专属缓存占 6.90GB/10.41GB 配额）；race 按包分三组（P2，146 包 a=48/b=49/c=49，权重 575.8/575.8/574.8s，36 个 DSN 包等价性 0 差异）；`image` 不再等 race；新增 `scripts/ci-timings.mjs`（P3）。P1-4 宿主二进制缓存已实测但判据不可引用 → 暂不分发 | 下一道门：CI 全绿（05ad827e）→ B 轴数字复核 → 合并 |
 
 **上表即全部在跑的工作**：未列出的 issue 都在下面的批次里排队；不存在“其实有人在改但没写在这里”的隐藏工作。
 
@@ -148,7 +149,7 @@ triage
 | 145 | Settings 信息架构二级导航 | 与 #161 合并，PR #363 | 清冲突 + 独立 A/B/C + 截图矩阵 |
 | 161 | Settings Provider logo + 二级导航 + 三栏 resize | 与 #145 同一 PR | 同上 |
 | 133 | Bot 级图片/视频模型 + 会话产物读回 | 核验 #232/#225/#226 后剩余项 | 有剩余才开；否则验证后关 |
-| 212 | CI 耗时 | #236/#239/#262 已交付；#235 已由常驻 runner 解决 | 剩余看 shard 构建耗时与排队 |
+| 212 | CI 耗时 | #236/#239/#262 已交付；#235 已由常驻 runner 解决 | 剩余看 shard 构建耗时与排队；#376 已接手主路径（race 分三组 + 缓存单身份 + image 独立） |
 
 ### 5.3 决策 / 已答复
 

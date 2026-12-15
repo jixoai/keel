@@ -236,6 +236,33 @@ jobs:
     # static gates answer in minutes instead of waiting behind it, and so a
     # race failure is attributable to one check name. Fail-closed: no filtering,
     # no retry, `-timeout 30m` keeps a hung run from passing.
+    #
+    # Issue #376 (Owner plan P2): the lane is now three package groups, each its
+    # own job with its own PostgreSQL service. Measured run 49585655706: the
+    # single `go test -race` step took 30m52s while the per-package durations
+    # summed to 25.9 minutes — i.e. most of the wall time was real test work, not
+    # compile overhead, and the job was the run's critical path (~36m end to
+    # end). `-p 1` cannot be relaxed (integration packages share one database
+    # and migration suites must not interleave), so package-level parallelism
+    # across jobs is the only lever that keeps `-race` on every package.
+    #
+    # The split is proven, not asserted: `scripts/race-shards.json` is
+    # balanced from the measured per-package durations (greedy longest-processing-
+    # time, 1s margin), and `scripts/race-shards.mjs --check` fails the run if
+    # the three groups are not disjoint and exhaustive against `go list ./...`
+    # — so a package added to the repo without a group assignment is a red
+    # run, never a silently skipped package.
+    #
+    # Each matrix job gets its own service container (a service is created per
+    # job, not shared across a matrix), so the same `runtime` database is a
+    # fresh one in each group: no group can see another group's migrations,
+    # while the migrations within a group still run serially because `-p 1` is
+    # unchanged. No `--filter`, no retry, no `continue-on-error`;
+    # `fail-fast: false` keeps the other groups' verdicts when one fails.
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [a, b, c]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     services:
@@ -259,18 +286,29 @@ jobs:
         with:
           go-version: "1.27.3"
           cache: true
-      - name: go test -race
+      - name: verify the race package groups
+        # The fixture pins the fail-closed cases; `--check` proves the
+        # manifest's union equals `go list ./...` and no package appears twice;
+        # `--diff` prints both lists and the diff, so the job log carries a
+        # proof a reviewer reads instead of trusting an assertion. It runs in
+        # every group, so a manifest defect cannot hide in one shard's copy.
+        run: |
+          set -euo pipefail
+          node scripts/race-shards.test.mjs
+          node scripts/race-shards.mjs --check
+          node scripts/race-shards.mjs --diff
+      - name: go test -race (group ${{ matrix.group }})
         env:
           KEEL_TEST_DSN: postgres://postgres:runtime@127.0.0.1:5432/runtime?sslmode=disable
-        # Every integration package opens the same PostgreSQL service. Several
-        # suites exercise schema migrations and legacy-table refusal, so package
-        # binaries must not open it concurrently; `-p 1` is the supported
-        # integration mode (tests within a package still run normally).
+        # Every integration package opens this group's own PostgreSQL service.
+        # Several suites exercise schema migrations and legacy-table refusal, so
+        # package binaries must not open it concurrently; `-p 1` is the
+        # supported integration mode (tests within a package still run normally).
         # -timeout 30m: SQLite is compiled unconditionally now, so the store
         # package runs its full SQLite suite (roughly 200 tests, several of them
         # multi-tenant writers) under the race detector. That exceeds Go's 10m
         # per-package default, which used to cover only the tagged subset.
-        run: go test -race -p 1 -timeout 30m ./...
+        run: node scripts/race-shards.mjs run ${{ matrix.group }}
 
   web-tests:
     # Issue #199: the web/TUI suite is the behavior coverage for `web/`, but it
@@ -327,11 +365,29 @@ jobs:
       # A cold suite pays ~14 minutes building NSH's Rust app module and the TUI
       # host (3m28s + 10m41s in the single-job run). NSH keeps the cargo output
       # in `~/.cargo/targets` and the built app/host in `~/.nsh/{nshms,builds}`,
-      # so a cache hit removes that cost from every PR revision. The key follows
-      # the NSH version and the app's nsh.lock; the shard suffix keeps the
-      # parallel jobs from racing to save the same key. Each job still saves its
-      # own key on a miss, so a partial cache cannot strand the other shards.
-      - uses: actions/cache@v4
+      # so a cache hit removes that cost from every PR revision.
+      #
+      # Issue #376 (Owner plan P0-1/P0-2): the primary key carries NO shard
+      # suffix. The three shards run the same NSH Rust/host build for the same
+      # `web/nsh.lock` and `web/nsh.json`, so one cache identity is correct;
+      # the old `-<shard>` suffix stored three ~132 MB copies of the same bytes
+      # (396 MB) and each one counted against the repository's 10 GB cache
+      # quota. Restore is read-only, so three parallel readers are safe.
+      #
+      # PRs restore and never save: a pull-request run's cache is scoped to an
+      # ephemeral ref and is unreachable afterwards, so a PR save costs quota
+      # (and the upload time) for nothing. Only `main` writes the cache, and
+      # only shard `a` does it, so the three parallel shards cannot race to
+      # save the same key. A miss on main simply means the next main push saves;
+      # a PR still restores that entry because the default branch's cache is
+      # visible to other branches.
+      #
+      # `web/nsh.json` is in the key because its `dependencies`/`features`
+      # change what the `nsh-extra` crate builds; `web/nsh.lock` pins the
+      # resolved version. A manifest change therefore lands on a fresh key
+      # instead of reusing objects built for a different feature set.
+      - uses: actions/cache/restore@v4
+        id: nsh-cache
         with:
           path: |
             ~/.cargo/registry
@@ -339,9 +395,8 @@ jobs:
             ~/.cargo/targets
             ~/.nsh/nshms
             ~/.nsh/builds
-          key: nsh-web-tests-${{ runner.os }}-0.9.0-${{ hashFiles('web/nsh.lock') }}-${{ matrix.shard }}
+          key: nsh-web-tests-${{ runner.os }}-0.9.0-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
           restore-keys: |
-            nsh-web-tests-${{ runner.os }}-0.9.0-${{ hashFiles('web/nsh.lock') }}-
             nsh-web-tests-${{ runner.os }}-0.9.0-
       # Issue #212: a self-hosted runner keeps its cache between jobs, so the
       # archive restore/save above is pure overhead there and the job is told to
@@ -379,6 +434,42 @@ jobs:
         # three times for the same answer.
         if: matrix.shard == 'a'
         run: cd web && nsh test src/screens/conversation.mounts.test.tsx
+      # Issue #376 P0-2, corrected after review: the save runs AFTER the suite,
+      # never before it. Two failure modes made the earlier placement wrong:
+      # a partial restore (the `restore-keys` prefix) would have uploaded
+      # PRE-BUILD bytes under the new primary key and poisoned that identity
+      # for every later run, and on a total miss the paths did not exist yet,
+      # so `cache/save` would fail the job.
+      #
+      # The step below therefore requires (a) main, (b) shard a, (c) the
+      # primary key missed, and (d) the build actually produced the directories.
+      # (d) is an explicit check rather than `continue-on-error`: a save that
+      # silently does nothing hides a broken cache, while a named skip explains
+      # itself. `cache-primary-key` is the key restore requested, not the key it
+      # hit, so a prefix-restored run still writes the intended identity.
+      - name: check the NSH build produced cacheable output
+        if: matrix.shard == 'a' && github.ref == 'refs/heads/main' && steps.nsh-cache.outputs.cache-hit != 'true'
+        id: nsh-built
+        run: |
+          set -euo pipefail
+          if [ -d "$HOME/.cargo/targets" ] && [ -d "$HOME/.nsh/builds" ]; then
+            echo "produced=true" >> "$GITHUB_OUTPUT"
+            du -sh "$HOME/.cargo/targets" "$HOME/.nsh/builds" 2>/dev/null || true
+          else
+            echo "produced=false" >> "$GITHUB_OUTPUT"
+            echo "no ~/.cargo/targets or ~/.nsh/builds after the suite: nothing to save"
+          fi
+      - name: save the NSH build cache (main, shard a, miss, after the build)
+        if: matrix.shard == 'a' && github.ref == 'refs/heads/main' && steps.nsh-cache.outputs.cache-hit != 'true' && steps.nsh-built.outputs.produced == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/targets
+            ~/.nsh/nshms
+            ~/.nsh/builds
+          key: ${{ steps.nsh-cache.outputs.cache-primary-key }}
 
   test-windows:
     # Compile/unit gate on a native Windows runner. GitHub's Windows runners do
@@ -437,10 +528,14 @@ jobs:
         run: go build ./...
 
   image:
+    # Issue #376: this job builds `keel:ci` and nothing else — it pushes no
+    # image, uploads no artifact and reads no job output, so it does not need
+    # either Go lane to have finished. Measured run 49585655706: it queued at
+    # 43.8m (behind `race`) and took 1.4m. Nothing downstream consumes it, so
+    # holding it behind `race` only moved 1.4m of work to the end of the run.
+    # The gate that must not be bypassed is unchanged: a failed `gates`/`race`
+    # still fails the run (and the release path never builds this image).
     runs-on: ubuntu-latest
-    # Both Go lanes must pass before the image is built: the split (#212) must
-    # not create a path where a failed race or gate job still ships an image.
-    needs: [gates, race]
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: docker/setup-buildx-action@v4.4.1

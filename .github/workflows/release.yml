@@ -79,7 +79,18 @@ jobs:
       # and the key includes the NSH version, the Rust toolchain, the host
       # architecture and `web/nsh.lock`, so a toolchain or dependency change
       # never reuses stale objects. No secrets are cached.
-      - uses: actions/cache@v4
+      #
+      # Issue #376 (Owner plan P0-3): RESTORE ONLY on a tag. A tag run can
+      # restore the default branch's cache (measured: the v0.21.0 run logged
+      # `Cache restored from key: …` for all four of these), so saving from a
+      # tag adds nothing a later run can use — a cache saved on a tag ref is
+      # scoped to that tag. What it did add was 6.90 GB of dead weight across
+      # v0.18.0–v0.20.1 (4 × 989 MB Windows, 4 × 700 MB macOS), against a
+      # repository-wide 10 GB quota whose eviction is least-recently-accessed:
+      # five release builds could push out the daily CI cache. `main` and
+      # `workflow_dispatch` runs still save, so the cache stays warm for tags.
+      - uses: actions/cache/restore@v4
+        id: nsh-cache
         if: runner.environment == 'github-hosted'
         with:
           path: |
@@ -88,7 +99,6 @@ jobs:
             ~/.cache/keel/nsh-target-arm64
             ~/.cache/keel/nsh-target-x86_64
           key: nsh-native-${{ runner.os }}-${{ runner.arch }}-0.9.0-rust-1.100.1-${{ hashFiles('web/nsh.lock') }}
-
       - name: fixed NSH build dirs
         # Fixed paths, not `runner.temp` (a hosted runner recreates it per job,
         # and a self-hosted runner must find the previous job's objects): the
@@ -176,6 +186,34 @@ jobs:
           name: keel-native-client-arm64
           path: ${{ runner.temp }}/client-arm64.tar.gz
           if-no-files-found: error
+      # Issue #376 P0-3/P0-2, corrected after review: save only AFTER both arch
+      # builds, never before. Saving first would upload PRE-BUILD bytes under
+      # the primary key after a prefix restore (poisoning the identity) and
+      # would fail outright on a total miss, when the directories do not exist.
+      # The existence check makes a hostless save a named skip, not a red job.
+      - name: check the native build produced cacheable output
+        if: runner.environment == 'github-hosted' && !startsWith(github.ref, 'refs/tags/') && steps.nsh-cache.outputs.cache-hit != 'true'
+        id: nsh-built
+        run: |
+          set -euo pipefail
+          if [ -d "$HOME/.cache/keel/nsh-target-arm64" ]; then
+            echo "produced=true" >> "$GITHUB_OUTPUT"
+            du -sh "$HOME/.cache/keel" 2>/dev/null || true
+          else
+            echo "produced=false" >> "$GITHUB_OUTPUT"
+            echo "no native target dir after packaging: nothing to save"
+          fi
+      - name: save the native NSH build cache (non-tag refs, after the build)
+        if: runner.environment == 'github-hosted' && !startsWith(github.ref, 'refs/tags/') && steps.nsh-cache.outputs.cache-hit != 'true' && steps.nsh-built.outputs.produced == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/keel/nsh-target-arm64
+            ~/.cache/keel/nsh-target-x86_64
+          key: ${{ steps.nsh-cache.outputs.cache-primary-key }}
+
 
       - uses: actions/upload-artifact@v4
         with:
@@ -264,7 +302,11 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path (Join-Path $HOME ".cache/keel/nsh-target-windows") | Out-Null
 
-      - uses: actions/cache@v4
+      # Issue #376 (P0-3): restore only on a tag, exactly as in native-macos.
+      # These entries were the largest quota consumers in the repository
+      # (989 MB each) and every tag saved a copy no later run could read.
+      - uses: actions/cache/restore@v4
+        id: nsh-cache
         if: runner.environment == 'github-hosted'
         with:
           path: |
@@ -273,7 +315,6 @@ jobs:
             ~/.cargo/bin/cargo-xwin
             ~/.cache/keel/nsh-target-windows
           key: nsh-native-windows-${{ runner.os }}-${{ runner.arch }}-${{ env.NSH_VERSION }}-rust-${{ env.RUST_VERSION }}-${{ hashFiles('web/nsh.lock') }}
-
       - name: package the native client (Windows amd64)
         run: |
           $env:CARGO_TARGET_DIR = Join-Path $HOME ".cache/keel/nsh-target-windows"
@@ -300,6 +341,30 @@ jobs:
           name: keel-native-client-windows
           path: ${{ runner.temp }}/client-windows-amd64.zip
           if-no-files-found: error
+      # Issue #376: same ordering rule as native-macos — save after packaging.
+      # `pwsh` is the job's default shell; `if`/`env` are runner-side, not shell.
+      - name: check the Windows build produced cacheable output
+        if: runner.environment == 'github-hosted' && !startsWith(github.ref, 'refs/tags/') && steps.nsh-cache.outputs.cache-hit != 'true'
+        id: nsh-built
+        run: |
+          $target = Join-Path $HOME ".cache/keel/nsh-target-windows"
+          if (Test-Path $target) {
+            "produced=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            "produced=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            Write-Host "no Windows target dir after packaging: nothing to save"
+          }
+      - name: save the Windows NSH build cache (non-tag refs, after the build)
+        if: runner.environment == 'github-hosted' && !startsWith(github.ref, 'refs/tags/') && steps.nsh-cache.outputs.cache-hit != 'true' && steps.nsh-built.outputs.produced == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/cargo-xwin
+            ~/.cache/keel/nsh-target-windows
+          key: ${{ steps.nsh-cache.outputs.cache-primary-key }}
+
 
 
   web-client:
