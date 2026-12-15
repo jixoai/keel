@@ -115,7 +115,12 @@ const setBotMember = (id: string, checked: boolean): void => {
 };
 
 /** The stored-icon file ids the work lists draw: session Bot avatars, session
- * project-chip marks, project marks and project-member Bot headers. */
+ * project-chip marks, project marks and project-member Bot headers.
+ *
+ * Scope (issue #329): these work-list rows only. The Bots/Teams rows
+ * (`books/bots.tsx`, `books/teams.tsx`) still mount StoredIcon without a list
+ * prefetch; they keep the shared ticket cache and the async mint, and can take
+ * one late render. Fixing them is coordinated with #327 (bots.tsx palette). */
 function storedIconFileIds(
   sessions: SessionSummary[],
   projects: WorkProject[],
@@ -714,10 +719,19 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
     const unavailable = ticketUnavailable();
     return iconFileIds().filter((fileId) => !unavailable.has(fileId) && storedIconNeedsTicket(fileId));
   };
+  /** One absolute deadline per continuous pending period. Session updates rerun
+   * the effect below every refresh; each rerun must re-arm only the remaining
+   * time, never a fresh bound, or an endless stream of updates would keep the
+   * skeleton up forever. It is cleared only when nothing is pending any more. */
+  let ticketDeadline = 0;
   let ticketRun = 0;
   effect(() => {
     const ids = pendingIconTickets();
-    if (ids.length === 0) return;
+    if (ids.length === 0) {
+      ticketDeadline = 0;
+      return;
+    }
+    if (ticketDeadline === 0) ticketDeadline = Date.now() + ICON_TICKET_PREFETCH_TIMEOUT_MS;
     const run = ++ticketRun;
     let live = true;
     let settled = false;
@@ -730,7 +744,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
     // A ticket endpoint that never answers must not leave the list empty: past
     // this bound the rows render with StoredIcon's own fallback, exactly as a
     // deployment without a ticket route does.
-    const timer = setTimeout(() => settle(ids), ICON_TICKET_PREFETCH_TIMEOUT_MS);
+    const timer = setTimeout(() => settle(ids), Math.max(0, ticketDeadline - Date.now()));
     cleanup(() => {
       live = false;
       clearTimeout(timer);

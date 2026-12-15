@@ -99,24 +99,20 @@ store.identity.set({
   permissions: {},
 });
 setEffectivePermissions({ "session.read": "own", "project.read": "own" }, false);
-store.mergeSessionsForTest([
-  {
-    sessionId: "s-icon-a",
-    title: "图标会话 A",
-    updatedAt: "2026-12-15T08:00:00Z",
-    lastMessageAt: "2026-12-15T08:00:00Z",
-    bot: { id: "bot-shared", name: "运营助手", title: "运营", avatar: sharedAvatar },
-    projectChips: [{ projectId: project.projectId, name: project.name, logo: sharedLogo }],
-  },
-  {
-    sessionId: "s-icon-b",
-    title: "图标会话 B",
-    updatedAt: "2026-12-15T08:05:00Z",
-    lastMessageAt: "2026-12-15T08:05:00Z",
-    bot: { id: "bot-shared", name: "运营助手", title: "运营", avatar: sharedAvatar },
-    projectChips: [{ projectId: project.projectId, name: project.name, logo: sharedLogo }],
-  },
-]);
+const sessionRow = (sessionId: string, title: string, minute: number) => ({
+  sessionId,
+  title,
+  updatedAt: `2026-12-15T08:${String(minute).padStart(2, "0")}:00Z`,
+  lastMessageAt: `2026-12-15T08:${String(minute).padStart(2, "0")}:00Z`,
+  bot: { id: "bot-shared", name: "运营助手", title: "运营", avatar: sharedAvatar },
+  projectChips: [{ projectId: project.projectId, name: project.name, logo: sharedLogo }],
+});
+const iconSessions = () => [
+  sessionRow("s-icon-a", "图标会话 A", 15),
+  sessionRow("s-icon-b", "图标会话 B", 14),
+  ...Array.from({ length: 14 }, (_, index) => sessionRow(`s-icon-c${String(index).padStart(2, "0")}`, `图标会话 C${index}`, 13 - index)),
+];
+store.mergeSessionsForTest(iconSessions());
 
 resetCapabilitiesForTest();
 setClientCapabilities({});
@@ -128,6 +124,14 @@ void workNavigation.ensureLoaded();
 
 host.on("tickets:release", () => {
   for (const release of releases.splice(0)) release();
+});
+
+/** A normal live-list update (SSE or a refresh): the pending icon set is the
+ * same, so the list's absolute ticket deadline must not move. */
+let sessionTick = 0;
+host.on("session:tick", () => {
+  sessionTick += 1;
+  store.mergeSessionsForTest(iconSessions().map((row) => ({ ...row, title: `${row.title} ·${sessionTick}` })));
 });
 
 mount(() => (

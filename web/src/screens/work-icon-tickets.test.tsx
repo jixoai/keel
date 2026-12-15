@@ -70,7 +70,7 @@ test("TUI: sibling rows with one stored icon share one ticket mint", async () =>
   await app.waitFor("id:session-row-s-icon-b");
   expect(app.shows("id:project-stored-logo")).toBe(true);
   const audiences = audiencesOf(app);
-  // Four icons (two Bot avatars, two project marks) resolve two file ids.
+  // Sixteen rows carry the same Bot avatar and project mark: two file ids.
   expect(audiences).toHaveLength(2);
   expect(audiences.filter((audience) => audience === "file:file-bot-shared")).toHaveLength(1);
   expect(audiences.filter((audience) => audience === "file:file-project-shared")).toHaveLength(1);
@@ -80,4 +80,45 @@ test("TUI: sibling rows with one stored icon share one ticket mint", async () =>
   await app.waitFor("text:selected=s-icon-a");
   await app.press("id:session-row-s-icon-b");
   await app.waitFor("text:selected=s-icon-b");
+});
+
+test("TUI: a hanging ticket cannot extend the work-list gate past its deadline", async () => {
+  // The ticket answer is held forever. Every 500 ms a normal session update
+  // reruns the list's ticket effect; the deadline must stay absolute instead of
+  // being re-armed by each rerun.
+  const app = await openList(true);
+  await app.waitFor("id:ticket-audiences");
+  await waitUntil(() => audiencesOf(app).length === 2, "the ticket prefetch to start");
+  const started = Date.now();
+  let openedAfter = 0;
+  while (Date.now() - started < 6000) {
+    await app.host.send("session:tick");
+    if (app.shows("id:session-row-s-icon-a")) {
+      openedAfter = Date.now() - started;
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  expect(openedAfter).toBeGreaterThanOrEqual(1500);
+  expect(openedAfter).toBeLessThan(4800);
+  expect(app.shows("id:work-navigation-loading")).toBe(false);
+
+  // After the deadline the rows stay mounted across later live updates, so the
+  // scroll offset and the activated row survive instead of the list unmounting
+  // into the skeleton on every refresh.
+  await app.scroll("id:work-navigation-scroll", 260);
+  const target = "id:session-row-s-icon-c05";
+  const before = app.layout(target);
+  expect(before).not.toBeNull();
+  await app.press(target);
+  await app.waitFor("text:selected=s-icon-c05");
+  for (let index = 0; index < 3; index += 1) {
+    await app.host.send("session:tick");
+    await new Promise((resolve) => setTimeout(resolve, 120));
+  }
+  const after = app.layout(target);
+  expect(after).not.toBeNull();
+  expect(after!.y).toBe(before!.y);
+  expect(app.shows("id:work-navigation-loading")).toBe(false);
+  expect(selectedOf(app)).toBe("s-icon-c05");
 });

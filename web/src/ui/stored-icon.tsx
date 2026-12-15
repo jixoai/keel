@@ -11,10 +11,12 @@ import { iconBlobUrl, requiresFileTicket } from "../data/blob-image";
 import { store } from "../data/store";
 import { color, radius, corners } from "./kit";
 
-/** Whether this host draws stored-icon images at all. The terminal draws no
- * image bytes; a TUI screen test that plays a live-ticket row flips this so the
- * real <Image> path (and the prefetch gate that feeds it) runs there. Product
- * code never sets it. */
+/** Test-only host seam, following the repository's `...ForTest` convention.
+ * No product module, fixture transport, stored row or network answer imports or
+ * calls the setter: only `work-icon-tickets.harness.tsx` does. The terminal
+ * host draws no image bytes, so that TUI harness flips this to mount the real
+ * desktop <Image> path and the list's prefetch gate. `null` restores the
+ * platform rule. */
 let imageHostOverride: boolean | null = null;
 
 export function setStoredIconImagesForTest(enabled: boolean | null): void {
