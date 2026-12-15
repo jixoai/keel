@@ -57,6 +57,17 @@ test("TUI: 项目 Sandbox——空态、错误态、权限态、只读态", asyn
   expect(readonly.shows("id:project-sandboxes-add-submit")).toBe(false);
 });
 
+test("TUI: 项目 Sandbox——有 project.manage 但无 sandbox.read 时 Add 说出缺的键", async () => {
+  // The candidate list IS the sandbox tree: without `sandbox.read` the picker
+  // must not read as "no Sandboxes exist"; it names the missing key and offers
+  // no Add at all.
+  const app = await openScenario("project-grant-only");
+  await app.waitFor("id:project-sandboxes-add-permission");
+  expect(joined(app)).toContain("sandbox.read");
+  expect(app.shows("id:project-sandboxes-add-submit")).toBe(false);
+  expect(app.shows("id:project-sandboxes-add-value")).toBe(false);
+});
+
 test("TUI: Bot 面板——有效集合带来源，只有 bot 行可改", async () => {
   const app = await openScenario("bot");
   await app.waitFor("id:bot-sandboxes-list");

@@ -9,6 +9,7 @@
 // and a truncated page (a parent outside it) never loops.
 import { expect, test } from "nsh/test";
 import {
+  loadSandboxDetail,
   normalizeSandboxAccess,
   parseBotSandboxList,
   parseProjectSandboxList,
@@ -17,7 +18,10 @@ import {
   parseSessionSandboxList,
   sandboxAccessHas,
   sandboxAccessTokens,
+  sandboxTransport,
   sandboxTree,
+  setSandboxFetch,
+  UnreadableSandboxDocument,
 } from "./sandboxes";
 
 const sandbox = (overrides: Record<string, unknown> = {}) => ({
@@ -90,6 +94,27 @@ test("parseSandboxDetail fails closed on a malformed or address-less document", 
   // An unreadable grants section is an empty grants section, not a crash; the
   // identity is what makes the document usable.
   expect(parseSandboxDetail(detailBody({ grants: "nope" }))?.grants.projects).toEqual([]);
+});
+
+test("loadSandboxDetail reports a 200 with an unreadable body as UnreadableSandboxDocument", async () => {
+  // The tree's one-face rule: a malformed show answer must draw the same
+  // "not found" face a 404 draws, so it cannot be a generic Error (that face is
+  // the retryable read failure, which would invite a retry that never helps).
+  setSandboxFetch(async () =>
+    new Response(JSON.stringify({ sandbox: { deviceId: "local" } }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    }),
+  );
+  let caught: unknown = null;
+  try {
+    await loadSandboxDetail(sandboxTransport(), "sandbox://local/support");
+  } catch (error) {
+    caught = error;
+  } finally {
+    setSandboxFetch(null);
+  }
+  expect(caught instanceof UnreadableSandboxDocument).toBe(true);
 });
 
 test("the redacted profile keeps keys and counts, never a value", () => {

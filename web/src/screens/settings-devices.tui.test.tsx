@@ -251,3 +251,15 @@ test("TUI: Sandbox 详情——读取失败可重试", async () => {
   expect(joined(app)).toContain("could not be read");
   expect(app.shows("id:sandbox-detail-retry")).toBe(true);
 });
+
+test("TUI: Sandbox 详情——200 但文档不可读时画同一张找不到的脸", async () => {
+  // Rule 1 in `sandboxes.ts`: an unprovable document must not be rendered.
+  // It also must not draw the retryable error face, because no retry can fix
+  // an answer the server will keep sending.
+  const unreadable = await open(HARNESS, { host: { params: { scenario: "detail-unreadable" } } });
+  await unreadable.waitFor("id:sandbox-detail-notfound");
+  expect(joined(unreadable)).toContain("This address cannot be shown");
+  expect(unreadable.shows("id:sandbox-detail-error")).toBe(false);
+  expect(unreadable.shows("id:sandbox-detail-retry")).toBe(false);
+  expect(unreadable.shows("id:sandbox-detail")).toBe(false);
+});
