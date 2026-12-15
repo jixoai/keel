@@ -129,7 +129,7 @@ retired before `keel-sandbox` is archived (alpha zero-compat).
 | --- | --- | --- | --- | --- | --- |
 | `keel sandbox list [--device <d>] [--parent <addr>] [--json\|--addresses]` | 1a | `GET /v1/device-sandboxes?device=<d>&parent=<addr>` (new `parent` query filter) | `sandbox.read` + row visibility | read | table / `{"sandboxes":[...]}` |
 | `keel sandbox show <address> [--json]` | 1a | `GET /v1/device-sandboxes/{address}` (new) | `sandbox.read` + `read` grant | read | key/value / `{"sandbox":{...}}` |
-| `keel sandbox create --parent <addr> --name <n> --owner <bot> [--access ...] [--allow-path ...] [--deny-path ...] [--allow-command ...] [--deny-command ...]` | 3 | `POST /v1/device-sandboxes` | `sandbox.manage` | not idempotent: duplicate address is `409 sandbox_exists` | `{"sandbox":{...},"created":true}` |
+| `keel sandbox create --parent <addr> --name <n> --owner <bot> [--access ...] [--allow-path ...] [--deny-path ...] [--allow-command ...] [--deny-command ...]` | 3 | `POST /v1/device-sandboxes` (body extension: `allowPaths`/`denyPaths`/`allowCommands`/`denyCommands`; today the body has only device/address/parent/owner/access, `internal/harnessapi/device_sandboxes.go:96`) | `sandbox.manage` | not idempotent: duplicate address is `409 sandbox_exists` | `{"sandbox":{...},"created":true}` |
 | `keel sandbox update <address> [--owner] [--access] [--allow-path ...] ... [--consent <decisionId>] [--request-id]` | 4 | `PATCH /v1/device-sandboxes/{address}` (new) | `sandbox.manage` + owner | state-idempotent; a loosening needs consent | `{"sandbox":{...},"updated":true}` |
 | `keel sandbox delete <address> [--consent <decisionId>] [--request-id]` | 4 | `DELETE /v1/device-sandboxes/{address}` | `sandbox.manage` + owner | repeat is `404 sandbox_not_found` | `{"sandboxId":"...","removed":true}` |
 | `keel sandbox grant <address> --bot <botId> [--access read[,write][,delete]] [--request-id]` | 3 | `POST /v1/bots/{botId}/sandboxes` | `sandbox.grant` (new key) | upsert; `created:false` on repeat | `{"sandboxId","botId","access","created"}` |
@@ -215,7 +215,7 @@ stream into the workspace and returns `{path,size,sha256}`.
 | `keel project show <id> [--json]` | 1a | `GET /v1/projects/{id}?include=members,sessions,sandboxes,board` (query extension) | `project.read` | read |
 | `keel project member list <id>` | 1a | `GET /v1/projects/{id}/members` | `project.read` | read |
 | `keel project session list <id>` | 1a | `GET /v1/projects/{id}/sessions` | `project.read` | read |
-| `keel project tasks <id> [--state] [--limit] [--after] [--json\|--ids]` | 2 | `GET /v1/board/channels?prefix=<prefix>&limit=1` for readability, then board `GET /v1/board/tasks?channel=<prefix>/` | `project.read` + `board.read`; the stored prefix is sent with a trailing `/` so the board selects the subtree | read |
+| `keel project tasks <id> [--state] [--limit] [--after] [--json\|--ids]` | 2 | `GET /v1/board/channels?prefix=<prefix>&limit=1` (exact) and `?prefix=<prefix>/&limit=1` (child) for readability, then board `GET /v1/board/tasks?channel=<prefix>/` | `project.read` + `board.read`; the stored prefix is sent with a trailing `/` so the board selects the subtree | read |
 | `keel project create ...` | 5 | `POST /v1/projects` | `project.manage`; a source Session also needs `session.read` | not idempotent: new UUID each call |
 | `keel project update <id> ...` | 5 | `PATCH /v1/projects/{id}` | `project.manage` | state-idempotent (only set fields change) |
 | `keel project archive\|restore <id>` | 5 | `POST .../archive\|restore` | `project.manage` | state-idempotent |
@@ -247,15 +247,16 @@ stored, `mapped:false`, `channelPrefix:""`, `channelExists:null`, and `channelSt
 `GET /v1/board/me` once to require `can.board.read`; without that key it returns
 `403 forbidden` with `requiredKey:"board.read"`, because the board's own list filter would
 otherwise turn a missing grant into an empty page that looks like "no tasks". Readability
-is then probed with `GET /v1/board/channels?prefix=<prefix>&limit=1`: the board filters
-that page to channels the caller can read and paginates it
-(`keel-board@v0.2.1/server/messages.go:35`), so the probe does not hit the `/me`
-500-channel cap. The returned path counts only when it is exactly `<prefix>` or starts with
-`<prefix>/` (the prefix boundary; a lexicographic false match like `acme2` does not count).
-An empty or out-of-boundary probe is `board_channel_unavailable` (exit 1, with a `hint`
-that the channel may be missing or unreadable); the command does not claim which, and never
-silently repairs or recreates the mapping. On a valid probe it calls
-`GET /v1/board/tasks?channel=<prefix>/` so the trailing slash selects the subtree.
+is probed with two exact queries, not a `limit=1` boundary guess: first
+`GET /v1/board/channels?prefix=<prefix>&limit=1` (the route filters to readable channels,
+`keel-board@v0.2.1/server/messages.go:35`); if the returned path is exactly
+`<prefix>`, the project's own channel is readable. Otherwise
+`GET /v1/board/channels?prefix=<prefix>/&limit=1`; a non-empty page is a readable child
+(`acme/x`), and `acme-b` cannot match because the probe prefix ends in `/`. Both empty is
+`board_channel_unavailable` (exit 1, with a `hint` that the channel may be missing or
+unreadable); the command does not claim which, and never silently repairs or recreates the
+mapping. On a readable channel it calls `GET /v1/board/tasks?channel=<prefix>/` so the
+trailing slash selects the subtree.
 
 ### 5. Board surface
 
@@ -269,11 +270,11 @@ audit and projection admin stay web/HTTP-only in this change.
 | `keel board channels [--json]` | 1a | `GET /v1/board/channels` | `board.read`; the board filters to channels the caller can read | read |
 | `keel board tasks [--channel <path>] [--state open\|all\|<state>] [--label k=v] [--owner] [--for] [--by] [--needs <id>] [--limit] [--after] [--json\|--ids]` | 1a | `GET /v1/board/tasks` | `board.read`; rows are filtered to readable channels (an unreadable filter yields an empty page, not a 403) | read |
 | `keel board task <id> [--json]` | 1a | `GET /v1/board/messages/{id}` | `board.read`; an unknown id OR an unreadable channel returns `404 message_not_found` (the board's no-relation-leak answer) | read |
-| `keel board messages --channel <path> [--after] [--limit] [--json]` | 1a | `GET /v1/board/messages` | `board.read` + the channel's viewer relation; an unreadable/unknown channel returns the board's `404 not_found` | read |
+| `keel board messages --channel <path> [--after] [--limit] [--json]` | 1a | `GET /v1/board/messages` | `board.read` + viewer relation on the channel or an ancestor; an unknown child under a readable ancestor is `200` with `messages:[]`; with no readable ancestor it is the board's `404 not_found`; a key refusal with a relation held is `403 forbidden` | read |
 | `keel board post --channel <path> --text <text> [--id <idempotencyKey>]` | 5 | `POST /v1/board/messages` | `board.write` + editor | idempotent by `id`; the CLI generates one when omitted and prints it |
 | `keel board task create --channel <path> --text <text> [--claim] [--needs ...] [--label ...] [--id <key>]` | 5 | `POST /v1/board/tasks` | `board.write` + editor | idempotent by `id` |
 | `keel board task claim\|renew\|release\|complete\|fail\|block\|unblock\|reopen\|assign\|needs\|cancel <id> ...` | 5 | `POST /v1/board/tasks/{id}/<verb>` | `board.write` + editor | the board's lease/epoch semantics pass through unchanged |
-| `keel board batch --file <json>` | 5 | `POST /v1/board/tasks/batch` | `board.write` + editor | idempotent by each task `id` |
+| `keel board batch --file <json> [--id <batchKey>]` | 5 | `POST /v1/board/tasks/batch` | `board.write` + editor | idempotent by the batch request `id` (`CreateTasksRequest.id`, `keel-board@v0.2.1/server/batch.go:191`), not by each task; a retry with the same id and digest replays the landed roots. A task's `key` is a needs reference, not an idempotency key. |
 | `keel board channel create <path>` | 5 | `POST /v1/board/channels` | `board.manage` at tenant, or `board.write` for a channel that does not exist yet | the board's idempotent create (`created:false` when it exists) |
 
 `--channel` is passed through unchanged: a bare path is exact, and a trailing `/` selects
@@ -296,11 +297,14 @@ board head or a channel count: the head is the `cursor` returned by `keel board 
 Board list routes do not 403 on a missing `board.read` grant: they filter to channels the
 caller can read, so a keyless caller sees an empty page. The CLI does not add a key
 pre-check (that would relabel the board's own answer); `keel board status` surfaces
-`can.board` so the empty page is explainable. Single-thread routes keep the board's own
-answer: `404 message_not_found`/`not_found` when the channel relation is absent, and
-`403 forbidden` when the key is absent but the relation exists. `keel project tasks` is the
-exception: it is a composition, so it checks `/me.can.board.read` once and names
-`board.read` instead of relying on the list filter.
+`can.board` so the empty page is explainable. `keel board task` never returns 403: an
+unknown id or an unreadable channel is `404 message_not_found`, and a readable ancestor
+does not make an unknown thread id a 200 (the thread handler resolves the root and
+rejects). `keel board messages` is the channel-list route: an unknown child under a
+readable ancestor is `200` with `messages:[]`, no readable ancestor is `404 not_found`, and
+`403 forbidden` appears only when the key is absent but a relation is held. `keel project
+tasks` is the exception: it is a composition, so it checks `/me.can.board.read` once and
+names `board.read` instead of relying on the list filter.
 
 ```json
 {"board":{"enabled":true,"version":"...","syncConfigured":true,

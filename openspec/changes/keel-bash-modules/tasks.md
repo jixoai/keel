@@ -91,7 +91,8 @@
       Do not report a head or a channel count: the head is
       `keel board tasks`'s cursor, and `/me.channels` is capped at 500.
 - [ ] D.2 `keel board channels` over `GET /v1/board/channels`; human table
-      `CHANNEL OWNER TASKS MESSAGES`.
+      `CHANNEL LAST_INDEX MESSAGES THREADS` (the board `ChannelView` has path/lastIndex/
+      messages/threads; it has no owner or task field).
 - [ ] D.3 `keel board tasks` over `GET /v1/board/tasks` with `--channel`, `--state`,
       `--label`, `--owner`, `--for`, `--by`, `--needs`, `--limit`, `--after`; pass the
       board's `ThreadSummary` through unchanged, wrap in
@@ -101,13 +102,16 @@
       and `keel board messages --channel` over `GET /v1/board/messages`.
 - [ ] D.5 Disabled/degraded states: `board_disabled` (404), `sync_disabled` does not affect
       core reads; list reads filter unreadable channels (empty page, not a 403);
-      `keel board task` on an unknown id OR an unreadable channel is the board's
-      `404 message_not_found`; `keel board messages` on an unreadable/unknown channel is
-      the board's `404 not_found`; when the board authorizer does return a key refusal with
-      a relation held, it is `403 forbidden` with `hint`, never `permission_denied`.
+      `keel board task` never returns 403: an unknown id OR an unreadable channel is the
+      board's `404 message_not_found` (a readable ancestor does not make an unknown thread
+      id a 200); `keel board messages` is the list route: an unknown child under a readable
+      ancestor is `200` with `messages:[]`, no readable ancestor is `404 not_found`, and
+      `403 forbidden` appears only when the key is absent but a relation is held.
 - [ ] D.6 Tests: query translation, cursor pass-through, empty board, disabled board,
-      relation denial, `--ids` output. Evidence: `cmd/keel/board_cli_test.go`,
-      board integration tests with a real SQLite/PG surface.
+      `keel board task` 404 for unknown/unreadable, `keel board messages` 200 empty for an
+      unknown child of a readable ancestor and 404 without one, `--ids` output.
+      Evidence: `cmd/keel/board_cli_test.go`, board integration tests with a real
+      SQLite/PG surface.
 
 ### E. CLI wiring
 
@@ -188,18 +192,20 @@
       `{"tasks":[],"mapped":false}`; board disabled = `board_disabled`; read
       `GET /v1/board/me` once to require `can.board.read` (otherwise `403 forbidden` with
       `requiredKey:"board.read"`; do not let the board filter turn a missing key into an
-      empty page). Probe readability with
-      `GET /v1/board/channels?prefix=<prefix>&limit=1` (paginated, filtered to readable
-      channels; do not use the `/me` channel map, which caps at 500 and would false-deny).
-      Empty probe, or a first path outside the prefix boundary (not exactly `<prefix>` and
-      not `<prefix>/...`, e.g. `acme2`), = `board_channel_unavailable` (missing or
-      unreadable; do not claim which); a valid probe calls
+      empty page). Probe readability with two exact queries, not a `limit=1` boundary
+      guess: `GET /v1/board/channels?prefix=<prefix>&limit=1` counts only if the path is
+      exactly `<prefix>`; otherwise `GET /v1/board/channels?prefix=<prefix>/&limit=1`
+      counts any non-empty page as a readable child (`acme/x`; `acme-b` cannot match
+      because the probe ends in `/`). Do not use the `/me` channel map, which caps at 500
+      and would false-deny. Both empty = `board_channel_unavailable` (missing or
+      unreadable; do not claim which); a readable channel calls
       `GET /v1/board/tasks?channel=<prefix>/` so the trailing `/` selects the subtree.
 - [ ] 3.7 Tests: prefix subtree matching (`acme` stored, `channel=acme/` queries
       `acme`, `acme/support`, `acme/billing`; a bare `channel=acme` would be exact only),
-      cross-tenant isolation, duplicate prefix rejection, project delete leaves the board
-      channel, stale mapping does not repair, permission matrix for `project.manage` vs
-      `board.manage` vs `board.read`.
+      the probe's `acme-b` false-positive case (a readable `acme-b` sorting before
+      `acme/x` must NOT hide `acme/x`), cross-tenant isolation, duplicate prefix
+      rejection, project delete leaves the board channel, stale mapping does not repair,
+      permission matrix for `project.manage` vs `board.manage` vs `board.read`.
       Evidence: `internal/store/project_channels_*_test.go`,
       `internal/harnessapi/project_board_*_test.go`, `cmd/keel/project_cli_test.go`.
 
@@ -211,7 +217,10 @@
       builtin/preset test coverage. This key lands before the grant/revoke commands.
 - [ ] 4.0a `keel sandbox create` per proposal §3: `--parent`/`--name` form, address
       generated from the parent, duplicate `409 sandbox_exists`; retire the
-      `--address` form (alpha zero-compat).
+      `--address` form (alpha zero-compat). Extend `createDeviceSandboxRequest` with
+      `allowPaths`/`denyPaths`/`allowCommands`/`denyCommands` and map them to
+      `SandboxRecord` (the current body has only device/address/parent/owner/access,
+      `internal/harnessapi/device_sandboxes.go:96`); tests cover a create with rules.
 - [ ] 4.1 Bind the address row to one profile: add a durable profile reference/row
       (PG + SQLite) keyed by `(tenant_id, sandbox_id)`; a restart must not lose it.
       The existing process-local `sandbox.Definitions` (`internal/sandbox/service.go:18`,
@@ -280,7 +289,9 @@
       writes (`openspec/changes/keel-project-link-auth`). Project sandbox grants are 4.10.
 - [ ] 6.3 Board task loop: `post`, `task create`, the task verbs, `batch`, `channel create`;
       client-generated idempotency key when `--id` is omitted; the key is echoed in the
-      success document and in a failure's `requestId` so a retry reuses it.
+      success document and in a failure's `requestId` so a retry reuses it. `batch` takes
+      ONE batch-level `--id` (the board's `CreateTasksRequest.id`); a task's `key` is a
+      needs reference, not an idempotency key.
 - [ ] 6.4 Tests: every write's idempotent/duplicate behavior; cross-tenant 404; grant
       revocation denies the next run; delete of a protected definition needs consent;
       board task loop with a real SQLite/PG surface.
