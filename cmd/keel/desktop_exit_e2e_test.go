@@ -462,7 +462,11 @@ func TestDesktopExitBoundsBlockedJobCapture(t *testing.T) {
 	default:
 		t.Fatal("the background job never attempted its workspace settle")
 	}
-	for _, want := range []string{"store closed"} {
+	// "notification sweeps drained" pins the teardown's drain call site
+	// (drainNotificationSweeps, #349 stage 4 review P2-5) inside the real ordered
+	// shutdown: the helper tests cover the waiting itself, this proves serve calls
+	// it before the closers.
+	for _, want := range []string{"store closed", "notification sweeps drained"} {
 		if !strings.Contains(logs.String(), want) {
 			t.Fatalf("log missing %q; log:\n%s", want, logs.String())
 		}

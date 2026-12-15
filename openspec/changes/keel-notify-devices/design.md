@@ -493,13 +493,21 @@ refines this section, the code is the truth:
 
 ### 4.4 Shutdown drain of detached sweeps (stage 4)
 
-`WaitForSweeps` (unbounded) is a test seam only. The serve teardown calls
+`WaitForSweeps` (unbounded, no drain) is a test seam only. The serve teardown calls
 `WaitForSweepsContext(ctx)` after the HTTP shutdown and before the closers close the
 store: `cmd/keel/serve.go` `drainNotificationSweeps` caps the wait at
-`serveSweepDrainWindow` (5s) and draws it from the shared teardown budget. A pass that
-outlives the bound logs one warning and is left to its own `DeliveryTimeout`; because the
-claim is durable, the successor records `push_result_unknown` instead of re-pushing
-(at-most-once survives a truncated drain).
+`serveSweepDrainWindow` (5s), which is its own term in `serveTeardownBudget`
+(`serveDrainWindow + serveSweepDrainWindow + serveShutdownTimeout + serveCloserBudget`),
+so a slow drain cannot eat `serveStoreCloseReserve`. A pass that outlives the bound logs
+one warning and is left to its own `DeliveryTimeout`; because the claim is durable, the
+successor records `push_result_unknown` instead of re-pushing (at-most-once survives a
+truncated drain). A completed drain logs `notification sweeps drained`.
+
+`WaitForSweepsContext` first sets `draining` under `sweepMu`, then snapshots the active
+pass counter: `SweepAsync` and the `Run` ticker loop check the flag under the same mutex
+and refuse to start a new pass, so no pass can begin after the drain and no WaitGroup
+Add-after-Wait race exists. Active passes (read-triggered async and ticker-driven) share
+one counter; the last finish closes the idle channel the drain waits on.
 
 The detached `SweepAsync` goroutine installs a `recover()` (review P3): a panic in the
 store or the sender is logged (`notify background sweep panicked`, with the stack) and

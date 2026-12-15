@@ -396,11 +396,14 @@ func TestNativeClientCommandStripsInheritedExitToken(t *testing.T) {
 // teardown's own budget, and that budget must cover every phase it bounds
 // (drain + HTTP shutdown + the context-aware closers + the store reserve).
 func TestDesktopStopGraceOutlastsServeTeardown(t *testing.T) {
-	// Concrete arithmetic, not just a relation: 3s drain + 10s HTTP shutdown +
-	// (product 10s + service loadout 10s + bash manager 15s + store reserve
-	// 10s) = 58s; the supervisor's grace is 68s.
+	// Concrete arithmetic, not just a relation: 3s SSE drain + 5s notification
+	// sweep drain + 10s HTTP shutdown + (product 10s + service loadout 10s +
+	// bash manager 15s + store reserve 10s) = 63s; the supervisor's grace is 73s.
 	if serveDrainWindow != 3*time.Second {
 		t.Fatalf("serveDrainWindow = %s, want 3s", serveDrainWindow)
+	}
+	if serveSweepDrainWindow != 5*time.Second {
+		t.Fatalf("serveSweepDrainWindow = %s, want 5s", serveSweepDrainWindow)
 	}
 	if serveShutdownTimeout != 10*time.Second {
 		t.Fatalf("serveShutdownTimeout = %s, want 10s", serveShutdownTimeout)
@@ -414,14 +417,14 @@ func TestDesktopStopGraceOutlastsServeTeardown(t *testing.T) {
 	if want := 2*serveShutdownTimeout + jobqueue.CloseWait + serveStoreCloseReserve; serveCloserBudget != want {
 		t.Fatalf("serveCloserBudget = %s, want %s", serveCloserBudget, want)
 	}
-	if want := serveDrainWindow + serveShutdownTimeout + serveCloserBudget; serveTeardownBudget != want {
-		t.Fatalf("serveTeardownBudget = %s, want drain+http+closers = %s", serveTeardownBudget, want)
+	if want := serveDrainWindow + serveSweepDrainWindow + serveShutdownTimeout + serveCloserBudget; serveTeardownBudget != want {
+		t.Fatalf("serveTeardownBudget = %s, want sse-drain+sweep-drain+http+closers = %s", serveTeardownBudget, want)
 	}
-	if want := 58 * time.Second; serveTeardownBudget != want {
-		t.Fatalf("serveTeardownBudget = %s, want the documented 58s", serveTeardownBudget)
+	if want := 63 * time.Second; serveTeardownBudget != want {
+		t.Fatalf("serveTeardownBudget = %s, want the documented 63s", serveTeardownBudget)
 	}
-	if want := 68 * time.Second; desktopStopGrace != want {
-		t.Fatalf("desktopStopGrace = %s, want the documented 68s", desktopStopGrace)
+	if want := 73 * time.Second; desktopStopGrace != want {
+		t.Fatalf("desktopStopGrace = %s, want the documented 73s", desktopStopGrace)
 	}
 	if desktopStopGrace <= serveTeardownBudget {
 		t.Fatalf("desktopStopGrace = %s must outlast serveTeardownBudget = %s", desktopStopGrace, serveTeardownBudget)

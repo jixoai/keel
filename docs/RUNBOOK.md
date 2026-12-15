@@ -265,14 +265,14 @@ Invoke-RestMethod -Method Put -Headers @{Authorization="Bearer $env:KEEL_ADMIN_K
   发 `POST /v1/runtime/shutdown`（`X-Keel-Desktop-Token` = 本次启动从环境拿到的能力值，
   `KEEL_DESKTOP_EXIT_TOKEN`，仅 loopback；该 token 就是本次启动的**产品退出权**，不是
   租户凭据，父环境里的残留值会在启动 native 客户端时剥除），host 顺序执行
-  cancel serve → SSE 排水（3s）→ 停 worker → `http.Server.Shutdown`（10s）→ 逆向关闭
-  store/plugins。三个相位共用**一个总预算 58s**（3s + 10s + 45s；45s = product 10s +
+  cancel serve → SSE 排水（3s）→ 停 worker → `http.Server.Shutdown`（10s）→ 通知 sweep drain（≤5s）→ 逆向关闭
+  store/plugins。四个相位共用**一个总预算 63s**（3s + 10s + 5s + 45s；45s = product 10s +
   servicehost 10s + bash CloseWait 15s + 关键关闭预留 10s）。有 context 的 closers 只能
   花剩余预算；bash job 的收尾（输出上传、workspace capture、终态写入）在 CloseWait 用尽
   后会被取消并 join，不能把退出拖过预算。`store.Close`（SQLite WAL checkpoint）是刻意
   例外：即使预算已耗尽它仍会执行，由预留的 10s 与 supervisor 余量兜底。supervisor grace =
-  58s + 10s = 68s，**强制退出阈值是 68s grace，不是 58s 预算**；正常退出必定执行
-  `store.Close`（SQLite WAL checkpoint）并以 0 退出，只有超出 68s grace 的真卡死才强制
+  63s + 10s = 73s，**强制退出阈值是 73s grace，不是 63s 预算**；正常退出必定执行
+  `store.Close`（SQLite WAL checkpoint）并以 0 退出，只有超出 73s grace 的真卡死才强制
   退出。Windows 用 Job Object（`KILL_ON_JOB_CLOSE`）保证 WebView2 孙进程也一起退出；
   超时路径日志为 `desktop exit timeout action=force-terminate-process-tree` 与
   `forced=true`。
@@ -1359,15 +1359,18 @@ curl -s -H 'X-Tenant-ID: <tenant>' -H 'Authorization: Bearer <session-or-bot-key
 
 ### 轮换
 
-私钥是 VAPID 身份本身，**换 key 会让所有已存在的浏览器订阅失效**（push 服务按
-`applicationServerKey` 校验）。轮换步骤：
+私钥是 VAPID 身份本身，换 key 后旧订阅的 `applicationServerKey` 与新公钥不再匹配：push
+服务对这些旧订阅回 **401/403**（`targets[].status=unauthorized`），而**只有 404/410 会自动
+停用设备**（`disabledReason=push_gone`）；401/403 **不会**自动停用，旧行会留在 active 列表里
+按 at-most-once 继续失败（同下「401/403 不会自动停用」）。轮换步骤：
 
-1. 停服务，换上新三件套（公钥必须与新私钥配对，否则启动直接失败）；
-2. 起服务，浏览器侧重新订阅：旧订阅在 push 服务端返回 410/404 时被自动停用
-   （`disabledReason=push_gone`），管理面 `GET /v1/notifications/devices?includeDisabled=1`
-   能看到它们；`activeOnly=1` 只看有效目标；
-3. 客户端重订阅（`POST /v1/notifications/devices`）后 `disabled_at` 清空，同一 endpoint 换
-   deviceId 会重绑那一行。
+1. 停服务，换上新三件套（公钥必须与新私钥配对，否则启动直接失败）；起服务；
+2. 浏览器侧用新公钥重新订阅（`pushManager.subscribe` → `POST /v1/notifications/devices`）：
+   同 endpoint 会重绑/重新启用该行（`disabled_at` 清空），新订阅生效；换了 endpoint 则是
+   新增一行；
+3. 不再使用的旧订阅行要手动收尾：`POST /v1/notifications/devices/{deviceId}/disable`
+   （`disabledReason=user`）。`GET /v1/notifications/devices?includeDisabled=1` 看全部，
+   `activeOnly=1` 只看有效目标；`disabledReason=push_gone` 的自动停用只来自 404/410。
 
 ### 观察 410 与投递结果
 
@@ -1388,7 +1391,9 @@ curl -s -H 'X-Tenant-ID: <tenant>' -H 'Authorization: Bearer <key>' \
   （本地签名失败，不是 push 服务的答复）。
 - 常见 gap：`webpush_unconfigured`（本部署没配 VAPID）、`webpush_no_devices`
   （账号没有活跃设备）、`webpush_account_unresolved`（session 归属解析不到账号）、
-  `webpush_all_gone`、`webpush_failed`、`push_result_unknown`（进程在认领后、记录前被杀）。
+  `webpush_all_gone`、`webpush_failed`、`push_result_unknown`（认领后还没有记录：进程在记录前
+  被杀，**或 claim 仍在途**——`DeliveryTimeout` 最长 45s，期间短暂显示 `degraded/unknown`，
+  落库后自愈）。
 - **at-most-once 边界**：一条通知最多一次回退推送，一次 `ClaimPush`。`push_result_unknown`
   **不要**当成"再推一次"的信号——部分设备可能已收到；正确做法是让设备重连 SSE 或在通知面
   ack。410/404 之外的失败不重试。
@@ -1404,5 +1409,5 @@ curl -s -H 'X-Tenant-ID: <tenant>' -H 'Authorization: Bearer <key>' \
 | 订阅 400 | 端点必须是 HTTPS、443 端口、公网、无 userinfo/fragment；`p256dh` 65 字节在曲线上、`auth` 16–64 字节 |
 | 设备一直 `online:true` 却不推送 | 不推是**预期**：这条 session 有活流；让它 ack，或关掉 SSE 后等下一次窗口 |
 | 设备全被停用 | 查 `disabledReason=push_gone` 的时间点与当时的 `targets`；401/403 不会自动停用 |
-| `delivery.gap=push_result_unknown` | 上一次进程在认领与记录之间退出（含关闭 drain 超时）；确认后继进程已接手并按 at-most-once 处理 |
+| `delivery.gap=push_result_unknown` | 认领后还没有记录：进程在认领与记录之间退出（含关闭 drain 超时），**或 claim 仍在途**（最长 45s，落库后自愈）；稍后重读 `push` 记录确认，再按 at-most-once 处理 |
 

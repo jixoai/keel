@@ -155,10 +155,12 @@ fragment、公网地址，拒重定向），所以订阅后 DNS rebind 也到不
 单位是下一条通知。
 
 **关闭序列**：读取路径只触发后台 sweep、不等待（客户端断开不能吞掉已认领的推送）；`keel
-serve` 在 HTTP shutdown 之后、closer 关 store 之前等这些 sweep 收尾（上限 5s，且从整体
-teardown budget 里扣）。预算内没等到就打一条警告并继续关闭：认领已是持久的，后继进程会写
-`push_result_unknown` 而不是重推。后台 sweep 中的 panic 只记日志并只杀这一趟，不带走进程
-（认领状态同上）。
+serve` 在 HTTP shutdown 之后、closer 关 store 之前等这些 sweep 收尾（上限 5s，计入整体
+teardown budget 的独立相位，不挤占 store 预留）。drain 开始时先置 `draining` 标志：之后的
+读触发和 `keel.notify` ticker 都不再起新 sweep（避免 Add-after-Wait 竞态）；已经在途的
+ticker/异步 pass 都会被等到。预算内没等到就打一条警告并继续关闭：认领已是持久的，后继
+进程会写 `push_result_unknown` 而不是重推。后台 sweep 中的 panic 只记日志并只杀这一趟，
+不带走进程（认领状态同上）。
 
 ### 命令面（`internal/harnessapi/commands.go`，keel-plugin-commands）
 

@@ -79,45 +79,127 @@ func TestSweepAsyncRecoversAPanic(t *testing.T) {
 	pusher := &panicPusher{}
 	h := newNotifyHarness(t, Options{Pusher: pusher})
 	view := h.push(t, webPushConsumer("web"))
+	id := uuid.MustParse(view.NotificationID)
 	h.clock.Advance(11 * time.Second)
 
-	if _, err := h.service.List(context.Background(), h.scope.TenantID, &h.scope.SessionID, 10); err != nil {
-		t.Fatalf("list: %v", err)
-	}
-	if !h.service.WaitForSweepsContext(deadline(t, 5*time.Second)) {
-		t.Fatal("the panicking sweep did not finish; a recover must release the wait group")
-	}
+	// WaitForSweeps (not the drain form) is the test seam here: the drain form
+	// would stop the second pass this test is about to trigger.
+	h.service.SweepAsync(context.Background())
+	h.service.WaitForSweeps()
 	if pusher.calls.Load() != 1 {
 		t.Fatalf("pusher calls = %d, want 1", pusher.calls.Load())
 	}
 	// The claim is durable and the record was never written: the notification
 	// stays claimed-but-unrecorded, which the successor summarises honestly.
-	got, err := h.service.Get(context.Background(), h.scope.TenantID, uuid.MustParse(view.NotificationID))
+	// Read the store directly so the assertion itself does not trigger a sweep.
+	got, err := h.store.Get(context.Background(), h.scope.TenantID, id)
 	if err != nil {
-		t.Fatalf("get after a panic: %v", err)
+		t.Fatalf("store get after a panic: %v", err)
 	}
 	if got.Push != nil {
 		t.Fatalf("a panicked sweep wrote a record: %+v", got.Push)
 	}
-	// A second read starts a fresh pass: the slot was released by the recover,
-	// not leaked with the goroutine. The row is still claimed, so the new pass
-	// records `push_result_unknown` instead of calling the (panicking) sender
-	// again — at-most-once holds across a recovered panic too.
-	if _, err := h.service.List(context.Background(), h.scope.TenantID, &h.scope.SessionID, 10); err != nil {
-		t.Fatalf("second list: %v", err)
-	}
-	if !h.service.WaitForSweepsContext(deadline(t, 5*time.Second)) {
-		t.Fatal("the second sweep did not finish")
-	}
+	// A second triggered pass starts: the slot was released by the recover, not
+	// leaked with the goroutine. The row is still claimed, so the new pass records
+	// `push_result_unknown` instead of calling the (panicking) sender again —
+	// at-most-once holds across a recovered panic too.
+	h.service.SweepAsync(context.Background())
+	h.service.WaitForSweeps()
 	if pusher.calls.Load() != 1 {
 		t.Fatalf("pusher calls = %d, want 1 (the claimed row must not be re-pushed)", pusher.calls.Load())
 	}
-	got, err = h.service.Get(context.Background(), h.scope.TenantID, uuid.MustParse(view.NotificationID))
+	got, err = h.store.Get(context.Background(), h.scope.TenantID, id)
 	if err != nil {
-		t.Fatalf("get after the second pass: %v", err)
+		t.Fatalf("store get after the second pass: %v", err)
 	}
 	if got.Push == nil || got.Push.Gap != "push_result_unknown" {
 		t.Fatalf("push record = %+v, want the unknown gap", got.Push)
+	}
+}
+
+// TestDrainRefusesNewSweepsAfterItStarts is the P2-3 regression: once the drain
+// begins (WaitForSweepsContext), a read trigger or the plugin ticker loop must
+// not start a new pass — that is what makes the wait free of the WaitGroup
+// Add-after-Wait hazard during shutdown.
+func TestDrainRefusesNewSweepsAfterItStarts(t *testing.T) {
+	pusher := newGatedPusher()
+	h := newNotifyHarness(t, Options{Pusher: pusher})
+	h.push(t, webPushConsumer("web"))
+	h.clock.Advance(11 * time.Second)
+
+	// Idle drain: sets draining and returns true immediately.
+	if !h.service.WaitForSweepsContext(deadline(t, time.Second)) {
+		t.Fatal("the idle drain did not complete")
+	}
+	// A read-triggered sweep after the drain started must be a no-op.
+	if _, err := h.service.List(context.Background(), h.scope.TenantID, &h.scope.SessionID, 10); err != nil {
+		t.Fatalf("list after drain: %v", err)
+	}
+	h.service.SweepAsync(context.Background())
+	// The plugin ticker loop must also stop instead of starting a pass.
+	runDone := make(chan struct{})
+	go func() {
+		h.service.Run(context.Background(), 5*time.Millisecond)
+		close(runDone)
+	}()
+	select {
+	case <-runDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the ticker loop kept running after the drain started")
+	}
+	h.service.WaitForSweeps()
+	if pusher.calls.Load() != 0 {
+		// The gated pusher was never entered (it counts on Push); a new pass would
+		// have reached it and blocked here.
+		t.Fatalf("pusher calls = %d, want 0 after the drain started", pusher.calls.Load())
+	}
+}
+
+// TestDrainWaitsForATickerPass is the other half of P2-3: a ticker pass that
+// already started is counted, so the drain waits for it instead of returning
+// while it still writes through the store.
+func TestDrainWaitsForATickerPass(t *testing.T) {
+	pusher := newGatedPusher()
+	h := newNotifyHarness(t, Options{Pusher: pusher})
+	h.push(t, webPushConsumer("web"))
+	h.clock.Advance(11 * time.Second)
+
+	runCtx, cancelRun := context.WithCancel(context.Background())
+	defer cancelRun()
+	runDone := make(chan struct{})
+	go func() {
+		h.service.Run(runCtx, 5*time.Millisecond)
+		close(runDone)
+	}()
+	select {
+	case <-pusher.entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the ticker pass never reached the sender")
+	}
+	drainDone := make(chan bool, 1)
+	go func() {
+		drainDone <- h.service.WaitForSweepsContext(deadline(t, 5*time.Second))
+	}()
+	// The drain must not report completion while the ticker pass is blocked.
+	select {
+	case ok := <-drainDone:
+		t.Fatalf("the drain returned %v while the ticker pass was blocked", ok)
+	case <-time.After(150 * time.Millisecond):
+	}
+	close(pusher.release)
+	select {
+	case ok := <-drainDone:
+		if !ok {
+			t.Fatal("the drain did not finish after the ticker pass was released")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the drain never returned")
+	}
+	// The loop stops once the drain began (no further pass on the next tick).
+	select {
+	case <-runDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the ticker loop kept running after the drain")
 	}
 }
 

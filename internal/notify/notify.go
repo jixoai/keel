@@ -433,9 +433,16 @@ type Service struct {
 	// read path triggers, so a LIST storm starts one sweep at most.
 	sweepMu  sync.Mutex
 	sweeping bool
-	// sweepWG tracks the detached sweeps so a test (or a shutdown) can wait for
-	// them instead of racing the process out.
-	sweepWG sync.WaitGroup
+	// draining is set once a shutdown drain begins (WaitForSweepsContext): a pass
+	// started after that would race the store close the drain exists to precede,
+	// so SweepAsync and the plugin ticker loop refuse to start one.
+	draining bool
+	// activeSweeps counts the sweep passes currently running (read-triggered async
+	// and ticker-driven alike); sweepsIdle is closed when the count reaches zero.
+	// A pass increments it under sweepMu before it starts, so the wait never
+	// races an Add (the WaitGroup Add-after-Wait hazard).
+	activeSweeps int
+	sweepsIdle   chan struct{}
 
 	// tokens keeps the raw capability tokens of this process's notifications
 	// so a fallback push can carry a click-through URL. The database stores
@@ -814,19 +821,31 @@ func (s *Service) TrackDelivery(ctx context.Context, notificationID uuid.UUID, t
 	return row.View(nil, false), nil
 }
 
-// WaitForSweeps blocks until every detached sweep started so far has finished.
-// A test uses it instead of sleeping.
+// WaitForSweeps blocks until every sweep pass started so far has finished. A
+// test uses it instead of sleeping.
 //
-// It is unbounded, so the shutdown path must not call it: an in-flight fan-out
-// is bounded by DeliveryTimeout, but a test double (or a store that ignores
-// cancellation) can hold a pass longer than a teardown budget allows.
-// WaitForSweepsContext is the bounded form the serve teardown uses.
+// It is unbounded and does not start a drain, so the shutdown path must not call
+// it: an in-flight fan-out is bounded by DeliveryTimeout, but a test double (or
+// a store that ignores cancellation) can hold a pass longer than a teardown
+// budget allows. WaitForSweepsContext is the bounded drain the serve teardown
+// uses.
 func (s *Service) WaitForSweeps() {
-	s.sweepWG.Wait()
+	s.sweepMu.Lock()
+	idle := s.sweepsIdle
+	s.sweepMu.Unlock()
+	if idle != nil {
+		<-idle
+	}
 }
 
-// WaitForSweepsContext waits for the detached sweeps started so far, but only
-// until ctx ends; it reports whether every pass finished inside the bound.
+// WaitForSweepsContext starts a drain and waits for every sweep pass started so
+// far, bounded by ctx; it reports whether the drain finished inside the bound.
+//
+// It marks the service draining under sweepMu before it looks at the active
+// count. From that instant SweepAsync and the plugin ticker loop refuse to
+// start a new pass, so no Add can race the wait (the review P2-3 fix): a ticker
+// or read firing during shutdown either was counted before the drain began or
+// does not start at all.
 //
 // The serve teardown calls this before the store close so a sweep that is
 // already recording a push result does not race the SQLite WAL checkpoint out
@@ -835,17 +854,40 @@ func (s *Service) WaitForSweeps() {
 // records `push_result_unknown` instead of re-pushing (at-most-once survives a
 // truncated drain).
 func (s *Service) WaitForSweepsContext(ctx context.Context) bool {
-	done := make(chan struct{})
-	go func() {
-		s.sweepWG.Wait()
-		close(done)
-	}()
+	s.sweepMu.Lock()
+	s.draining = true
+	idle := s.sweepsIdle
+	s.sweepMu.Unlock()
+	if idle == nil {
+		return true
+	}
 	select {
-	case <-done:
+	case <-idle:
 		return true
 	case <-ctx.Done():
 		return false
 	}
+}
+
+// startPassLocked records one active sweep pass. The caller holds sweepMu and
+// must pair this with finishPass when the pass ends.
+func (s *Service) startPassLocked() {
+	if s.activeSweeps == 0 {
+		s.sweepsIdle = make(chan struct{})
+	}
+	s.activeSweeps++
+}
+
+// finishPass records the end of one sweep pass; the last one wakes every
+// waiter (WaitForSweeps / WaitForSweepsContext).
+func (s *Service) finishPass() {
+	s.sweepMu.Lock()
+	s.activeSweeps--
+	if s.activeSweeps == 0 && s.sweepsIdle != nil {
+		close(s.sweepsIdle)
+		s.sweepsIdle = nil
+	}
+	s.sweepMu.Unlock()
 }
 
 // Sweep evaluates every due notification once. It is exported so a test (and a
@@ -882,15 +924,15 @@ func (s *Service) Sweep(ctx context.Context) error {
 // abort work it started. It carries its own bound.
 func (s *Service) SweepAsync(ctx context.Context) {
 	s.sweepMu.Lock()
-	if s.sweeping {
+	if s.sweeping || s.draining {
 		s.sweepMu.Unlock()
 		return
 	}
 	s.sweeping = true
-	s.sweepWG.Add(1)
+	s.startPassLocked()
 	s.sweepMu.Unlock()
 	go func() {
-		defer s.sweepWG.Done()
+		defer s.finishPass()
 		// A panic in the store or the sender must kill this pass only (the review
 		// P3 fix): the process-wide sweep loop is not a place where an unfamiliar
 		// decoder or a test double should take the server down. The claim is
@@ -919,7 +961,9 @@ func (s *Service) SweepAsync(ctx context.Context) {
 	}()
 }
 
-// Run is the plugin-managed sweep loop. It returns when ctx ends.
+// Run is the plugin-managed sweep loop. It returns when ctx ends, or once the
+// service begins draining (WaitForSweepsContext waits for the pass that may be
+// in flight and this loop must not start another after it).
 func (s *Service) Run(ctx context.Context, interval time.Duration) {
 	if interval <= 0 {
 		interval = time.Second
@@ -931,10 +975,22 @@ func (s *Service) Run(ctx context.Context, interval time.Duration) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			s.sweepMu.Lock()
+			if s.draining {
+				s.sweepMu.Unlock()
+				return
+			}
+			s.startPassLocked()
+			s.sweepMu.Unlock()
 			// Each fan-out carries its own detached budget (evaluate), so this pass
 			// is bounded by the ticker's interval plus that budget; unclaimed rows
-			// simply stay due for the next pass.
-			if err := s.Sweep(ctx); err != nil && !errors.Is(err, context.Canceled) &&
+			// simply stay due for the next pass. finishPass is deferred so a panic
+			// or error never strands the drain waiter.
+			err := func() error {
+				defer s.finishPass()
+				return s.Sweep(ctx)
+			}()
+			if err != nil && !errors.Is(err, context.Canceled) &&
 				!errors.Is(err, context.DeadlineExceeded) {
 				s.log.Warn("notify sweep failed", "err", err)
 			}

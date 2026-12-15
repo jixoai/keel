@@ -337,7 +337,9 @@ const (
 	// frame before the HTTP server is shut down.
 	serveDrainWindow = 3 * time.Second
 	// serveSweepDrainWindow bounds the wait for detached notification sweeps at
-	// stop (#349 stage 4). It is inside the teardown budget, not added to it.
+	// stop (#349 stage 4). Like the SSE drain it is its own phase of the ordered
+	// teardown and is counted in serveTeardownBudget, so a slow drain cannot eat
+	// the store reserve.
 	serveSweepDrainWindow = 5 * time.Second
 	// serveStoreCloseReserve is the time the critical closes — the store's
 	// SQLite WAL checkpoint in particular — are guaranteed to have left after
@@ -347,12 +349,12 @@ const (
 	// product.close (10s), the service loadout rt.Close (10s), the bash job
 	// manager's shutdown wait (jobqueue.CloseWait), plus the critical closes.
 	serveCloserBudget = 2*serveShutdownTimeout + jobqueue.CloseWait + serveStoreCloseReserve
-	// serveTeardownBudget covers the WHOLE ordered teardown: drain + HTTP
-	// shutdown + closers. Every phase draws from this one deadline, so no
-	// phase can outlive the budget the desktop supervisor enforces
-	// (desktopStopGrace). A normal quit with an in-flight run or a background
-	// bash job must therefore reach store.Close and its WAL checkpoint.
-	serveTeardownBudget = serveDrainWindow + serveShutdownTimeout + serveCloserBudget
+	// serveTeardownBudget covers the WHOLE ordered teardown: SSE drain +
+	// notification sweep drain + HTTP shutdown + closers. Every phase draws from
+	// this one deadline, so no phase can outlive the budget the desktop supervisor
+	// enforces (desktopStopGrace). A normal quit with an in-flight run or a
+	// background bash job must therefore reach store.Close and its WAL checkpoint.
+	serveTeardownBudget = serveDrainWindow + serveSweepDrainWindow + serveShutdownTimeout + serveCloserBudget
 )
 
 // bashSessionBackend stamps the run identity on the bash tool's context before
@@ -2030,7 +2032,9 @@ func drainNotificationSweeps(ctx context.Context, service *notify.Service, log *
 	cancel()
 	if !drained {
 		log.Warn("notification sweep drain window elapsed", "bound_ms", bound.Milliseconds())
+		return
 	}
+	log.Info("notification sweeps drained")
 }
 
 // productLayer owns every product-layer service and its shutdown order.
