@@ -275,6 +275,7 @@ type sqliteSubset interface {
 	upsertNotificationDevice(context.Context, NotificationDeviceRecord) (NotificationDeviceRecord, error)
 	listNotificationDevices(context.Context, uuid.UUID, uuid.UUID, bool, *NotificationDeviceCursor, int) ([]NotificationDeviceRecord, string, error)
 	disableNotificationDevice(context.Context, uuid.UUID, uuid.UUID, string, time.Time, string) (NotificationDeviceRecord, error)
+	touchNotificationDeviceLastSeen(context.Context, uuid.UUID, uuid.UUID, string, time.Time, time.Time) (bool, error)
 	// Run/queue/lease surface. Tenant-scoped methods resolve exactly one tenant
 	// file; claimRun, countPendingRuns and listSupervisorRuns are the explicit
 	// operator scans over every initialized tenant file (see sqlite_runs.go).

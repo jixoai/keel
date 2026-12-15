@@ -1689,7 +1689,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 			},
 		})
 	}
-	product, err := newProductLayer(ctx, st, kern, admissionEdge, placementGate, rt, hooks, runControl, partials, taskLog, fileStore, opts, secretBox, secretReason,
+	product, err := newProductLayer(ctx, st, hub, kern, admissionEdge, placementGate, rt, hooks, runControl, partials, taskLog, fileStore, opts, secretBox, secretReason,
 		accessBridge, sandboxService, sandboxHostDevices, mcpApps, mcpAppsSandboxOrigin, hostTheme, edge, uploadLimit, mcpMetrics, mrtr,
 		newManualCompactor(rt.Binding(), st, kern, log), sessionPolicies, boardSurface, log)
 	if err != nil {
@@ -2185,7 +2185,7 @@ func (r runRequeuer) RequeueRun(ctx context.Context, tenantID, sessionID uuid.UU
 // settings secret store; secretReason explains its absence to an operator;
 // theme is the host theme token document handed to plugin UIs through the
 // bridge (nil when the web build has none).
-func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, admission kernel.Committer, admissionGate *placement.Gate, rt *servicehost.Runtime, hooks *harnessext.HookBus, runControl *harnessext.RunControl, partials *harnessext.PartialHub, taskLog *tasklog.Service, artifacts *layerfs.Store, opts serveOptions, secretBox *store.SecretBox, secretReason string, accessBridge *accesswire.Bridge, sandboxService *sandbox.Service, sandboxHostDevices bool, mcpApps *mcphost.Registry, mcpAppsSandboxOrigin string, theme json.RawMessage, edge *quota.Edge, maxUpload int64, mcpMetrics *mcphost.Metrics, mrtr *mcphost.MRTR, compactSession harnessapi.CompactSessionFunc, checkpointPolicies harnessapi.SessionCheckpointPolicyService, boardSurface *boardintegration.Surface, log *slog.Logger) (*productLayer, error) {
+func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, kern *kernel.Kernel, admission kernel.Committer, admissionGate *placement.Gate, rt *servicehost.Runtime, hooks *harnessext.HookBus, runControl *harnessext.RunControl, partials *harnessext.PartialHub, taskLog *tasklog.Service, artifacts *layerfs.Store, opts serveOptions, secretBox *store.SecretBox, secretReason string, accessBridge *accesswire.Bridge, sandboxService *sandbox.Service, sandboxHostDevices bool, mcpApps *mcphost.Registry, mcpAppsSandboxOrigin string, theme json.RawMessage, edge *quota.Edge, maxUpload int64, mcpMetrics *mcphost.Metrics, mrtr *mcphost.MRTR, compactSession harnessapi.CompactSessionFunc, checkpointPolicies harnessapi.SessionCheckpointPolicyService, boardSurface *boardintegration.Surface, log *slog.Logger) (*productLayer, error) {
 	sessions := storeSessions{Store: st}
 	decisions := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
 		Store:  harnessext.NewTasksDecisionStore(st),
@@ -2206,6 +2206,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	notifications := notify.NewService(notify.Options{
 		Store:     notify.NewPostgresStore(st),
 		Devices:   notify.NewDeviceStore(st),
+		Presence:  hub,
 		Committer: kern,
 		Logger:    log,
 		BaseURL:   os.Getenv("KEEL_PUBLIC_BASE_URL"),

@@ -25,6 +25,7 @@ import (
 // subscription never reached the store.
 type fakeDeviceStore struct {
 	upserted []store.NotificationDeviceRecord
+	listed   []store.NotificationDeviceRecord
 }
 
 func (f *fakeDeviceStore) UpsertNotificationDevice(_ context.Context, record store.NotificationDeviceRecord) (store.NotificationDeviceRecord, error) {
@@ -34,7 +35,7 @@ func (f *fakeDeviceStore) UpsertNotificationDevice(_ context.Context, record sto
 
 func (f *fakeDeviceStore) ListNotificationDevices(context.Context, uuid.UUID, uuid.UUID,
 	bool, *store.NotificationDeviceCursor, int) ([]store.NotificationDeviceRecord, string, error) {
-	return nil, "", nil
+	return f.listed, "", nil
 }
 
 func (f *fakeDeviceStore) DisableNotificationDevice(context.Context, uuid.UUID, uuid.UUID,
@@ -346,5 +347,62 @@ func TestSubscribeDeviceUsesInjectedResolver(t *testing.T) {
 				t.Fatalf("upserted %d rows, want 1", len(devices.upserted))
 			}
 		})
+	}
+}
+
+// fakePresence is the hub stand-in for the management list projection.
+type fakePresence struct {
+	online map[string]bool
+}
+
+func devicePresenceKey(tenantID, accountID uuid.UUID, deviceID string) string {
+	return tenantID.String() + ":" + accountID.String() + ":" + deviceID
+}
+
+func (f *fakePresence) DeviceOnline(tenantID, accountID uuid.UUID, deviceID string) bool {
+	return f.online[devicePresenceKey(tenantID, accountID, deviceID)]
+}
+
+func TestListDevicesProjectsPresenceOnline(t *testing.T) {
+	tenant, account, otherAccount := uuid.New(), uuid.New(), uuid.New()
+	base := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
+	devices := &fakeDeviceStore{listed: []store.NotificationDeviceRecord{
+		{TenantID: tenant, AccountID: account, DeviceID: "device-a",
+			Platform: "web", CreatedAt: base, LastSeenAt: base},
+		{TenantID: tenant, AccountID: otherAccount, DeviceID: "device-b",
+			Platform: "web", CreatedAt: base, LastSeenAt: base},
+	}}
+	presence := &fakePresence{online: map[string]bool{
+		devicePresenceKey(tenant, account, "device-a"): true,
+	}}
+	service := NewService(Options{Devices: devices, Presence: presence})
+	views, _, err := service.ListDevices(context.Background(), tenant, uuid.Nil, true, nil, 10)
+	if err != nil {
+		t.Fatalf("list devices: %v", err)
+	}
+	if len(views) != 2 {
+		t.Fatalf("views = %d, want 2", len(views))
+	}
+	online := map[string]bool{}
+	for _, view := range views {
+		online[view.DeviceID] = view.Online
+	}
+	if !online["device-a"] {
+		t.Fatal("described device did not report online")
+	}
+	if online["device-b"] {
+		t.Fatal("a device with no live stream reported online")
+	}
+
+	// Without a presence seam the list stays offline (the stage 1 answer).
+	unwired := NewService(Options{Devices: devices})
+	views, _, err = unwired.ListDevices(context.Background(), tenant, account, true, nil, 10)
+	if err != nil {
+		t.Fatalf("list devices without presence: %v", err)
+	}
+	for _, view := range views {
+		if view.Online {
+			t.Fatalf("device %s reported online without a presence seam", view.DeviceID)
+		}
 	}
 }

@@ -31,16 +31,116 @@ type Hub struct {
 
 	mu   sync.Mutex
 	subs map[string]map[*subscriber]struct{}
+
+	// presence is the live SSE device registry (change keel-notify-devices,
+	// #349 stage 2). It is a process-local cache, never durable state: one
+	// entry per (tenant, account, device, session) with the number of open
+	// streams. The delivery path reads the session-scoped view to decide
+	// whether a device is already connected for this notification; the
+	// management read face uses the session-agnostic view. A separate mutex
+	// keeps presence lookups off the subscriber wakeup path.
+	presenceMu sync.Mutex
+	presence   map[presenceKey]int
 }
 
 type subscriber struct {
 	ch chan struct{}
 }
 
+// presenceKey identifies one live device stream. sessionID is part of the key
+// because "online" has two meanings (design §2.1):
+//
+//   - DeviceOnline (management) cares about any live session;
+//   - DeviceOnlineForSession (delivery) cares only about this notification's
+//     session, so a device connected elsewhere does not suppress the push.
+type presenceKey struct {
+	tenantID  uuid.UUID
+	accountID uuid.UUID
+	deviceID  string
+	sessionID uuid.UUID
+}
+
 // NewHub builds a hub over the store.
 func NewHub(s *store.Store, log *slog.Logger) *Hub {
 	local := s != nil && s.Backend() == store.BackendSQLite
-	return &Hub{store: s, log: log, local: local, subs: make(map[string]map[*subscriber]struct{})}
+	return &Hub{
+		store: s, log: log, local: local,
+		subs:     make(map[string]map[*subscriber]struct{}),
+		presence: make(map[presenceKey]int),
+	}
+}
+
+// RegisterDevice records one live SSE stream for a device and returns its
+// release closure. The registration is reference-counted: a device with two
+// open streams stays online until the last release. The returned closure is
+// idempotent, so a deferred release and an explicit one cannot decrement the
+// count twice.
+//
+// An empty device id is not registered and yields a no-op release: a
+// connection that cannot name its subscription must not make any device look
+// online (design §2.2, the conservative direction).
+func (h *Hub) RegisterDevice(tenantID, accountID, sessionID uuid.UUID, deviceID string) func() {
+	noop := func() {}
+	if h == nil || deviceID == "" || tenantID == uuid.Nil || accountID == uuid.Nil || sessionID == uuid.Nil {
+		return noop
+	}
+	k := presenceKey{tenantID: tenantID, accountID: accountID, deviceID: deviceID, sessionID: sessionID}
+	h.presenceMu.Lock()
+	if h.presence == nil {
+		h.presence = make(map[presenceKey]int)
+	}
+	h.presence[k]++
+	h.presenceMu.Unlock()
+
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			h.presenceMu.Lock()
+			defer h.presenceMu.Unlock()
+			if refs := h.presence[k]; refs <= 1 {
+				delete(h.presence, k)
+			} else {
+				h.presence[k] = refs - 1
+			}
+		})
+	}
+}
+
+// DeviceOnline reports whether the account's device has at least one live SSE
+// stream in any session. It answers the management list; it must not be used
+// for delivery, where a stream for another session does not make the device
+// online for this notification (use DeviceOnlineForSession).
+func (h *Hub) DeviceOnline(tenantID, accountID uuid.UUID, deviceID string) bool {
+	if h == nil || deviceID == "" {
+		return false
+	}
+	h.presenceMu.Lock()
+	defer h.presenceMu.Unlock()
+	for k, refs := range h.presence {
+		if refs > 0 && k.tenantID == tenantID && k.accountID == accountID && k.deviceID == deviceID {
+			return true
+		}
+	}
+	return false
+}
+
+// DeviceOnlineForSession reports whether the device has a live SSE stream for
+// exactly this session. This is the delivery-time reading: a device connected
+// to a different session is offline for this notification, because skipping
+// its push would lose the notification.
+func (h *Hub) DeviceOnlineForSession(tenantID, accountID, sessionID uuid.UUID, deviceID string) bool {
+	if h == nil || deviceID == "" {
+		return false
+	}
+	h.presenceMu.Lock()
+	defer h.presenceMu.Unlock()
+	for k, refs := range h.presence {
+		if refs > 0 && k.tenantID == tenantID && k.accountID == accountID &&
+			k.deviceID == deviceID && k.sessionID == sessionID {
+			return true
+		}
+	}
+	return false
 }
 
 // LocalWakeups reports whether wakeups come from the in-process SQLite event

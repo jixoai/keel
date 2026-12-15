@@ -60,6 +60,14 @@ type DeviceStore interface {
 		deviceID string, at time.Time, reason string) (store.NotificationDeviceRecord, error)
 }
 
+// Presence is the live-connection seam (change keel-notify-devices, #349
+// stage 2). The hub satisfies it; a test may substitute a fake. It is the
+// session-agnostic reading for the management list: any live stream for the
+// account's device makes it online.
+type Presence interface {
+	DeviceOnline(tenantID, accountID uuid.UUID, deviceID string) bool
+}
+
 // CoreDeviceStore adapts the core store, which owns the SQL for both
 // PostgreSQL and SQLite.
 type CoreDeviceStore struct {
@@ -180,7 +188,14 @@ func (s *Service) ListDevices(ctx context.Context, tenantID, accountID uuid.UUID
 	}
 	views := make([]DeviceView, 0, len(records))
 	for _, record := range records {
-		views = append(views, DeviceViewOf(record))
+		view := DeviceViewOf(record)
+		// online is a read-time projection of the hub's live streams; it is
+		// never persisted. The row's own account is authoritative for the
+		// tenant-wide (?all=1) page, where accountID is uuid.Nil.
+		if s.presence != nil {
+			view.Online = s.presence.DeviceOnline(tenantID, record.AccountID, record.DeviceID)
+		}
+		views = append(views, view)
 	}
 	return views, next, nil
 }
@@ -244,6 +259,14 @@ func validateDeviceSubscription(ctx context.Context, sub DeviceSubscription, res
 	}
 	sub.Platform = platform
 	return sub, nil
+}
+
+// ValidateDeviceID reports whether an opaque client-generated device id is
+// acceptable: 1-128 bytes, valid UTF-8, no control characters. The SSE
+// presence path reuses it so a header/query id cannot smuggle control data
+// into logs or the registry.
+func ValidateDeviceID(deviceID string) error {
+	return validateDeviceID(deviceID)
 }
 
 func validateDeviceID(deviceID string) error {

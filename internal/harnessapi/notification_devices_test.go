@@ -27,13 +27,14 @@ import (
 )
 
 type notifyDeviceAPI struct {
-	server  *httptest.Server
-	service *notify.Service
-	store   *store.Store
-	clock   *apiClock
-	tenant  uuid.UUID
-	account uuid.UUID
-	access  *fakeAccess
+	server   *httptest.Server
+	service  *notify.Service
+	store    *store.Store
+	clock    *apiClock
+	tenant   uuid.UUID
+	account  uuid.UUID
+	access   *fakeAccess
+	presence *fakeNotificationPresence
 }
 
 func newNotifyDeviceAPI(t *testing.T) *notifyDeviceAPI {
@@ -46,11 +47,13 @@ func newNotifyDeviceAPI(t *testing.T) *notifyDeviceAPI {
 	}
 	account := uuid.New()
 	clock := &apiClock{now: time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)}
+	presence := &fakeNotificationPresence{online: map[string]bool{}}
 	service := notify.NewService(notify.Options{
-		Store:   notify.NewMemoryStore(),
-		Devices: notify.NewDeviceStore(st),
-		Logger:  testLogger(),
-		Now:     clock.Now,
+		Store:    notify.NewMemoryStore(),
+		Devices:  notify.NewDeviceStore(st),
+		Presence: presence,
+		Logger:   testLogger(),
+		Now:      clock.Now,
 	})
 	fake := &fakeAccess{principal: access.Principal{TenantID: tenant, AccountID: account}}
 	server := httptest.NewServer(New(Config{
@@ -59,8 +62,26 @@ func newNotifyDeviceAPI(t *testing.T) *notifyDeviceAPI {
 	t.Cleanup(server.Close)
 	return &notifyDeviceAPI{
 		server: server, service: service, store: st, clock: clock,
-		tenant: tenant, account: account, access: fake,
+		tenant: tenant, account: account, access: fake, presence: presence,
 	}
+}
+
+// fakeNotificationPresence is a controllable hub stand-in: the test decides
+// which (tenant, account, device) is online.
+type fakeNotificationPresence struct {
+	online map[string]bool
+}
+
+func notificationPresenceKey(tenantID, accountID uuid.UUID, deviceID string) string {
+	return tenantID.String() + ":" + accountID.String() + ":" + deviceID
+}
+
+func (f *fakeNotificationPresence) DeviceOnline(tenantID, accountID uuid.UUID, deviceID string) bool {
+	return f.online[notificationPresenceKey(tenantID, accountID, deviceID)]
+}
+
+func (f *fakeNotificationPresence) set(tenantID, accountID uuid.UUID, deviceID string, online bool) {
+	f.online[notificationPresenceKey(tenantID, accountID, deviceID)] = online
 }
 
 func (api *notifyDeviceAPI) request(t *testing.T, method, path string, tenant uuid.UUID, body any) (int, []byte) {
@@ -577,5 +598,57 @@ func TestAuthorizeCrossAccountRejectsRelationScopedKey(t *testing.T) {
 	}
 	if recorder.Code != http.StatusInternalServerError {
 		t.Fatalf("relation-scoped key status = %d, want 500", recorder.Code)
+	}
+}
+
+// TestNotificationDeviceListReportsPresenceOnline proves the management read
+// face derives `online` from the live-connection seam at read time instead of
+// reporting the stage 1 constant false.
+func TestNotificationDeviceListReportsPresenceOnline(t *testing.T) {
+	api := newNotifyDeviceAPI(t)
+	api.subscribe(t, "device-a", "https://1.1.1.1/push/a")
+	api.clock.Advance(time.Minute)
+	api.subscribe(t, "device-b", "https://1.1.1.1/push/b")
+	api.presence.set(api.tenant, api.account, "device-a", true)
+
+	code, raw := api.request(t, http.MethodGet, "/v1/notifications/devices", api.tenant, nil)
+	if code != http.StatusOK {
+		t.Fatalf("list = %d body=%s", code, raw)
+	}
+	var list testDeviceListResponse
+	if err := json.Unmarshal(raw, &list); err != nil {
+		t.Fatalf("decode list: %v body=%s", err, raw)
+	}
+	if list.Count != 2 {
+		t.Fatalf("list count = %d, want 2", list.Count)
+	}
+	online := map[string]bool{}
+	for _, device := range list.Devices {
+		online[device.DeviceID] = device.Online
+	}
+	if !online["device-a"] {
+		t.Fatalf("device-a online = false, want true: %+v", list.Devices)
+	}
+	if online["device-b"] {
+		t.Fatalf("device-b online = true, want false: %+v", list.Devices)
+	}
+
+	// The projection is read-time: flipping the presence fact flips the next
+	// response without another store write.
+	api.presence.set(api.tenant, api.account, "device-a", false)
+	api.presence.set(api.tenant, api.account, "device-b", true)
+	code, raw = api.request(t, http.MethodGet, "/v1/notifications/devices", api.tenant, nil)
+	if code != http.StatusOK {
+		t.Fatalf("second list = %d body=%s", code, raw)
+	}
+	if err := json.Unmarshal(raw, &list); err != nil {
+		t.Fatalf("decode second list: %v body=%s", err, raw)
+	}
+	online = map[string]bool{}
+	for _, device := range list.Devices {
+		online[device.DeviceID] = device.Online
+	}
+	if online["device-a"] || !online["device-b"] {
+		t.Fatalf("presence projection is stale: %+v", list.Devices)
 	}
 }

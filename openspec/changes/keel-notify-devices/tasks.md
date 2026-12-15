@@ -9,13 +9,17 @@
 | Stage | 范围 | 估价 | 状态 |
 |---|---|---|---|
 | 1 | 设备订阅表 + store 双实现 + 管理读/写面（本节 1.x、5.1a/5.2/5.3/5.5/5.7） | 本 PR | 已交付 |
-| 2 | 在线：hub presence、SSE 登记、`last_seen_at` 节流 touch（2.x、4.3 的 online 填充） | 待办 | 未开始 |
+| 2 | 在线：hub presence、SSE 登记、`last_seen_at` 节流 touch（2.x、4.3 的 online 填充） | 本 PR | 已交付 |
 | 3 | Web Push：endpoint/keys/encrypt/VAPID/pusher、410/404 自动停用（3.x、5.1b、6.2/6.3 的投递部分） | 待办 | 未开始 |
 | 4 | 投递摘要、能力门/权限文案、文档与验收证据（4.1/4.2/4.4/4.5、5.4/5.6、6.x、7.2） | 待办 | 未开始 |
 
 > Stage 1 的边界：只做持久订阅与管理面；`online` 恒为 false（无 presence），
 > 不创建 `internal/webpush`，不实现 VAPID 与每设备投递结果。Stage 1 的端点和
 > 密钥校验只在订阅时执行（拨号时校验属 stage 3）。
+>
+> Stage 2 的边界：presence 是进程内缓存（多副本部署可能重复推送，不会漏推），
+> `online` 在管理读面读时计算、不落库；SSE 带 `X-Keel-Device-ID` 或 `?deviceId=`
+> 时登记，缺失/非法时不登记且流行为不变。Web Push/VAPID/410 仍属 stage 3。
 
 
 ## 1. 存储：设备订阅表（PG + SQLite）
@@ -48,20 +52,20 @@
 
 ## 2. 在线：hub 连接登记
 
-- [ ] 2.1 `internal/httpapi/hub.go`：在 `Hub` 增加 presence map 与
+- [x] 2.1 `internal/httpapi/hub.go`：在 `Hub` 增加 presence map 与
       `RegisterDevice(tenant, account, session, device)` 返回 release、
       `DeviceOnline`、`DeviceOnlineForSession`；引用计数、零引用删除。
-      验证：`go test ./internal/httpapi -run 'Presence|DeviceOnline'`。
-- [ ] 2.2 `internal/httpapi/server.go` `streamEvents`：SSE 准入后读取
+      验证：`go test -race ./internal/httpapi -run 'Presence|DeviceOnline'`。
+- [x] 2.2 `internal/httpapi/server.go` `streamEvents`：SSE 准入后读取
       `X-Keel-Device-ID` 或 `?deviceId=`，从 `auth.PrincipalFromContext` 取
       account，登记并在流结束时 release；无 device id 不登记。
       验证：httptest 开两条流、关闭一条，online 仍为 true；全关为 false。
-- [ ] 2.3 `internal/store.TouchNotificationDevice`：`last_seen_at` 条件更新
-      （`last_seen_at < now-5m`），SSE 登记时异步调用；失败只记日志，不影响流。
-      验证：连续两次 touch 只写一次；跨账号 device 不更新。
-- [ ] 2.4 session-scoped 语义测试：设备 A 打开 session 1、设备 B 打开 session 2；
+- [x] 2.3 `internal/store.TouchNotificationDeviceLastSeen`：`last_seen_at` 条件更新
+      （`last_seen_at < now-5m`，带账号谓词），SSE 登记时异步调用；失败只记日志，
+      不影响流。验证：连续两次 touch 只写一次；跨账号/跨租户 device 不更新。
+- [x] 2.4 session-scoped 语义测试：设备 A 打开 session 1、设备 B 打开 session 2；
       对 session 1 的投递只把 A 视为 online。验证：
-      `go test ./internal/httpapi -run 'SessionScoped'`。
+      `go test ./internal/httpapi -run 'Presence'`。
 
 ## 3. Web Push：Pusher 与 VAPID
 
