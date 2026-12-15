@@ -11,12 +11,36 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"net"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store"
 )
+
+// fakeDeviceStore records upserts so a test can assert that a rejected
+// subscription never reached the store.
+type fakeDeviceStore struct {
+	upserted []store.NotificationDeviceRecord
+}
+
+func (f *fakeDeviceStore) UpsertNotificationDevice(_ context.Context, record store.NotificationDeviceRecord) (store.NotificationDeviceRecord, error) {
+	f.upserted = append(f.upserted, record)
+	return record, nil
+}
+
+func (f *fakeDeviceStore) ListNotificationDevices(context.Context, uuid.UUID, uuid.UUID,
+	bool, *store.NotificationDeviceCursor, int) ([]store.NotificationDeviceRecord, string, error) {
+	return nil, "", nil
+}
+
+func (f *fakeDeviceStore) DisableNotificationDevice(context.Context, uuid.UUID, uuid.UUID,
+	string, time.Time, string) (store.NotificationDeviceRecord, error) {
+	return store.NotificationDeviceRecord{}, store.ErrNotFound
+}
 
 func validDeviceSubscription(t *testing.T) DeviceSubscription {
 	t.Helper()
@@ -182,5 +206,145 @@ func TestDeviceServiceWithoutStoreAnswersUnwired(t *testing.T) {
 	}
 	if _, err := service.DisableDevice(context.Background(), tenant, account, "device-a"); !errors.Is(err, ErrDeviceStoreUnwired) {
 		t.Fatalf("disable err = %v, want ErrDeviceStoreUnwired", err)
+	}
+}
+
+func TestValidatePublicEndpointIPRejectsSpecialUseRanges(t *testing.T) {
+	denied := map[string][]string{
+		"ipv4": {
+			"0.1.2.3",         // 0.0.0.0/8
+			"10.1.2.3",        // 10/8
+			"100.64.1.1",      // 100.64/10 CGNAT
+			"127.0.0.1",       // loopback
+			"169.254.169.254", // link-local
+			"172.16.5.5",      // 172.16/12
+			"192.0.0.5",       // IETF protocol assignments
+			"192.0.2.5",       // TEST-NET-1
+			"192.168.1.5",     // 192.168/16
+			"198.18.0.5",      // benchmarking
+			"198.51.100.5",    // TEST-NET-2
+			"203.0.113.5",     // TEST-NET-3
+			"224.0.0.5",       // multicast
+			"240.0.0.5",       // reserved
+			"255.255.255.255", // broadcast
+		},
+		"ipv6": {
+			"::",                // unspecified
+			"::1",               // loopback
+			"fc00::1",           // ULA
+			"fd12:3456:789a::1", // ULA
+			"fe80::1",           // link-local
+			"fec0::1",           // site-local
+			"2001:db8::1",       // documentation
+			"ff02::1",           // multicast
+			"64:ff9b::a00:1",    // NAT64 well-known prefix
+			"64:ff9b:1::a00:1",  // NAT64 local-use prefix
+			"2002:a00:1::1",     // 6to4 embedding 10.0.0.1
+			"2002:808:808::1",   // 6to4 is refused as a form even with a public v4
+			"2001::1",           // Teredo
+			"::a00:1",           // IPv4-compatible 10.0.0.1
+			"::ffff:0:a00:1",    // IPv4-translated (RFC 2765) 10.0.0.1
+			"::ffff:127.0.0.1",  // IPv4-mapped loopback
+			"::ffff:10.0.0.1",   // IPv4-mapped private
+		},
+	}
+	for family, addresses := range denied {
+		for _, raw := range addresses {
+			ip := net.ParseIP(raw)
+			if ip == nil {
+				t.Fatalf("%s sample %q does not parse", family, raw)
+			}
+			if err := validatePublicEndpointIP(ip); !errors.Is(err, ErrDeviceInvalid) {
+				t.Fatalf("%s %s err = %v, want ErrDeviceInvalid", family, raw, err)
+			}
+		}
+	}
+	for _, raw := range []string{
+		"1.1.1.1", "8.8.8.8", "2606:4700::1111", "2001:4860:4860::8888",
+	} {
+		ip := net.ParseIP(raw)
+		if ip == nil {
+			t.Fatalf("public sample %q does not parse", raw)
+		}
+		if err := validatePublicEndpointIP(ip); err != nil {
+			t.Fatalf("public %s rejected: %v", raw, err)
+		}
+	}
+}
+
+func TestValidateDeviceSubscriptionRejectsNonDefaultPort(t *testing.T) {
+	for _, endpoint := range []string{
+		"https://1.1.1.1:8443/push",
+		"https://example.com:8443/push",
+		"https://1.1.1.1:80/push",
+	} {
+		sub := validDeviceSubscription(t)
+		sub.Endpoint = endpoint
+		if _, err := ValidateDeviceSubscription(context.Background(), sub); !errors.Is(err, ErrDeviceInvalid) {
+			t.Fatalf("endpoint %q err = %v, want ErrDeviceInvalid", endpoint, err)
+		}
+	}
+	// An explicit 443 is the same as the default and is accepted.
+	sub := validDeviceSubscription(t)
+	sub.Endpoint = "https://1.1.1.1:443/push"
+	if _, err := ValidateDeviceSubscription(context.Background(), sub); err != nil {
+		t.Fatalf("explicit 443 rejected: %v", err)
+	}
+}
+
+func TestSubscribeDeviceUsesInjectedResolver(t *testing.T) {
+	cases := []struct {
+		name      string
+		answers   []string
+		lookupErr error
+		rejected  bool
+	}{
+		{name: "private answer", answers: []string{"10.0.0.1"}, rejected: true},
+		{name: "public answer", answers: []string{"1.1.1.1"}},
+		{name: "mixed answer", answers: []string{"1.1.1.1", "10.0.0.1"}, rejected: true},
+		{name: "resolver error", lookupErr: errors.New("dns is down"), rejected: true},
+		{name: "empty answer", rejected: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			devices := &fakeDeviceStore{}
+			lookedUp := ""
+			service := NewService(Options{
+				Devices: devices,
+				ResolveEndpointHost: func(_ context.Context, host string) ([]net.IPAddr, error) {
+					lookedUp = host
+					if tc.lookupErr != nil {
+						return nil, tc.lookupErr
+					}
+					addresses := make([]net.IPAddr, 0, len(tc.answers))
+					for _, raw := range tc.answers {
+						addresses = append(addresses, net.IPAddr{IP: net.ParseIP(raw)})
+					}
+					return addresses, nil
+				},
+				Now: func() time.Time { return time.Unix(0, 0).UTC() },
+			})
+			sub := validDeviceSubscription(t)
+			sub.Endpoint = "https://push.example.test/push/abc"
+			_, err := service.SubscribeDevice(context.Background(), uuid.New(), uuid.New(), sub)
+			if lookedUp != "push.example.test" {
+				t.Fatalf("resolver saw %q, want the endpoint host", lookedUp)
+			}
+			if tc.rejected {
+				if !errors.Is(err, ErrDeviceInvalid) {
+					t.Fatalf("err = %v, want ErrDeviceInvalid", err)
+				}
+				if len(devices.upserted) != 0 {
+					t.Fatalf("rejected subscription wrote %d rows", len(devices.upserted))
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("public answer rejected: %v", err)
+			}
+			if len(devices.upserted) != 1 {
+				t.Fatalf("upserted %d rows, want 1", len(devices.upserted))
+			}
+		})
 	}
 }

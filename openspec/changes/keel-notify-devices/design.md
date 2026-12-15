@@ -48,7 +48,7 @@ transport target for sandboxes; reusing it would conflate two unrelated identiti
 |---|---|---|
 | `tenant_id` | `uuid` / `TEXT` | tenant guard / RLS |
 | `account_id` | `uuid` / `TEXT` | current owner; the recipient account resolved from the session |
-| `device_id` | `text` / `TEXT` | client-generated stable id, 1–128 chars |
+| `device_id` | `text` / `TEXT` | client-generated stable id, 1–128 bytes |
 | `platform` | `text` / `TEXT` | closed set: `web`, `macos`, `windows`, `ios`, `android`, `other` |
 | `endpoint` | `text` / `TEXT` | push service URL; capability material, never returned |
 | `p256dh` | `text` / `TEXT` | base64url uncompressed P-256 point, 65 bytes |
@@ -58,7 +58,7 @@ transport target for sandboxes; reusing it would conflate two unrelated identiti
 | `created_at` | `timestamptz` / `INTEGER` | preserved across re-subscribe |
 | `last_seen_at` | `timestamptz` / `INTEGER` | subscribe + throttled presence touch |
 | `disabled_at` | `timestamptz` / `INTEGER` | NULL = active |
-| `disabled_reason` | `text` / `TEXT` | `user` or `push_gone`; empty when active |
+| `disabled_reason` | `text` / `TEXT` | non-empty when disabled (current values: `user` or `push_gone`); empty when active |
 
 PostgreSQL DDL (append beside the `notifications` DDL in `internal/store/schema.sql`;
 the file is applied idempotently, so `IF NOT EXISTS` is the migration):
@@ -243,11 +243,13 @@ Rules:
 - `platform`: closed set above; absent means `web`.
 - `label` ≤120 chars; `userAgent` ≤512 chars (server falls back to the `User-Agent` header).
 - `endpoint`:
-  - absolute `https://`, host present, no userinfo, no fragment (an explicit public
-    https port is allowed; the address policy does not depend on the port);
+  - absolute `https://`, host present, no userinfo, no fragment, and only the
+    default https port (443; an absent port means 443 — every other explicit port is
+    rejected to keep the SSRF surface narrow);
   - length ≤2048;
   - every resolved IP is public unicast (reject loopback, private, link-local, multicast,
-    unspecified, IPv4-mapped private). Literal private IPs are rejected without a lookup.
+    unspecified, special-use ranges, and every IPv4-embedding IPv6 transition form).
+    Literal private IPs are rejected without a lookup.
 - `keys.p256dh`: strict base64url, decoded length 65, first byte `0x04`, point on P-256
   (`y² = x³ - 3x + b mod p`). Shape-valid but off-curve points are rejected at subscribe,
     not left to fail at delivery.

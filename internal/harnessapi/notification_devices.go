@@ -19,6 +19,7 @@ package harnessapi
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -227,7 +228,13 @@ func (s *Server) notificationDeviceAccountScope(w http.ResponseWriter, r *http.R
 			"accountId and all are mutually exclusive")
 		return uuid.Nil, false, false
 	}
-	if !all && rawAccount == "" {
+	if all {
+		if !s.authorizeCrossAccount(w, r, principal, tenantID, access.KeyAccountRead) {
+			return uuid.Nil, false, false
+		}
+		return uuid.Nil, true, true
+	}
+	if rawAccount == "" {
 		if principal.AccountID == uuid.Nil {
 			writeIdentityError(w, http.StatusForbidden, "forbidden",
 				"a device list requires an account principal")
@@ -235,19 +242,20 @@ func (s *Server) notificationDeviceAccountScope(w http.ResponseWriter, r *http.R
 		}
 		return principal.AccountID, false, true
 	}
-	if !s.authorizeCrossAccount(w, r, principal, tenantID, access.KeyAccountRead) {
-		return uuid.Nil, false, false
-	}
-	if all {
-		return uuid.Nil, true, true
-	}
+	// Parse before authorizing so a malformed accountId is always a 400 (not a
+	// 403 for a caller who happens to lack account.read).
 	parsed, err := uuid.Parse(rawAccount)
 	if err != nil {
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", "accountId must be a UUID")
 		return uuid.Nil, false, false
 	}
 	if parsed == principal.AccountID {
+		// Naming your own account is the default scope, not a cross-account
+		// read: it must not require account.read.
 		return parsed, false, true
+	}
+	if !s.authorizeCrossAccount(w, r, principal, tenantID, access.KeyAccountRead) {
+		return uuid.Nil, false, false
 	}
 	return parsed, true, true
 }
@@ -256,6 +264,20 @@ func (s *Server) notificationDeviceAccountScope(w http.ResponseWriter, r *http.R
 // The tenant is part of the resource so a grant must reach this tenant.
 func (s *Server) authorizeCrossAccount(w http.ResponseWriter, r *http.Request,
 	principal access.Principal, tenantID uuid.UUID, key string) bool {
+	spec, known := access.Lookup(key)
+	if !known {
+		writeErr(w, http.StatusInternalServerError,
+			fmt.Errorf("internal error: authorizeCrossAccount called with unregistered key %q", key))
+		return false
+	}
+	if spec.RequiresRelation() {
+		// A resource-scoped key needs a resource reference; this helper only
+		// carries the tenant. Refuse the call like requireKey does rather than
+		// silently degrading the key to a relation-free tenant check.
+		writeErr(w, http.StatusInternalServerError,
+			fmt.Errorf("internal error: authorizeCrossAccount called with resource-scoped key %q", key))
+		return false
+	}
 	if principal.IsSuperAdmin {
 		return true
 	}

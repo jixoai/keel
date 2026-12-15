@@ -65,10 +65,10 @@
 
 ## 3. Web Push：Pusher 与 VAPID
 
-- [ ] 3.1 `internal/webpush/endpoint.go`：HTTPS/无 userinfo/无 fragment/公网地址
-      校验（显式非 443 公网端口允许，与产品 BFF 对齐）；注入 resolver 便于测试；
+- [ ] 3.1 `internal/webpush/endpoint.go`：HTTPS/默认 443 端口/无 userinfo/无
+      fragment/公网地址校验（端口仅 443，收紧 SSRF 面）；注入 resolver 便于测试；
       供订阅与投递复用。验证：表驱动用例覆盖 127.0.0.1、10/8、169.254/16、::1、
-      fc00::/7、内网域名、https 正常、http 拒绝。
+      fc00::/7、内网域名、https 正常、http 拒绝、非 443 端口拒绝。
 - [ ] 3.2 `internal/webpush/keys.go`：严格 base64url、p256dh 65 字节未压缩点
       且在 P-256 曲线上、auth 16–64 字节；订阅与投递共用。
       验证：off-curve 65 字节点被拒；长度/字符集边界用例。
@@ -160,7 +160,7 @@
       脚本生成的 HTML 图文报告（每步截图/请求日志），不手写。
 - [ ] 6.4 安全负控：私网 endpoint/off-curve key/错误 VAPID 被拒；日志与
       API 响应中 grep 不到 `p256dh`、`auth`、完整 endpoint、私钥。
-- [ ] 6.5 `openspec validate keel-notify-devices --strict` 通过。
+- [x] 6.5 `openspec validate keel-notify-devices --strict` 通过。
 - [ ] 6.6 文档：`docs/HARNESS.md` 通知小节补设备/在线/VAPID/管理面；
       `docs/RUNBOOK.md` 补 VAPID 配置与轮换、410 观察、跨副本限制。
 

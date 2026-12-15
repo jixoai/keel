@@ -500,3 +500,82 @@ func TestNotificationDeviceRoutesWiringAndAuth(t *testing.T) {
 		t.Fatalf("missing notification.read = %d", code)
 	}
 }
+
+func TestNotificationDeviceListRejectsAccountIDWithAll(t *testing.T) {
+	api := newNotifyDeviceAPI(t)
+	path := "/v1/notifications/devices?accountId=" + api.account.String() + "&all=1"
+	code, raw := api.request(t, http.MethodGet, path, api.tenant, nil)
+	if code != http.StatusBadRequest {
+		t.Fatalf("accountId+all = %d body=%s, want 400", code, raw)
+	}
+	// Reversed order is the same conflict.
+	path = "/v1/notifications/devices?all=1&accountId=" + uuid.New().String()
+	if code, _ := api.request(t, http.MethodGet, path, api.tenant, nil); code != http.StatusBadRequest {
+		t.Fatalf("all+accountId = %d, want 400", code)
+	}
+}
+
+func TestNotificationDeviceNilAccountPrincipalForbidden(t *testing.T) {
+	api := newNotifyDeviceAPI(t)
+	// An authenticated principal without an account cannot own a subscription
+	// or list "its own" devices.
+	api.access.principal = access.Principal{TenantID: api.tenant}
+	if code, raw := api.request(t, http.MethodPost, "/v1/notifications/devices", api.tenant,
+		testDeviceSubscriptionBody(t, "device-a", "https://1.1.1.1/push")); code != http.StatusForbidden {
+		t.Fatalf("nil-account subscribe = %d body=%s, want 403", code, raw)
+	}
+	if code, raw := api.request(t, http.MethodGet, "/v1/notifications/devices", api.tenant, nil); code != http.StatusForbidden {
+		t.Fatalf("nil-account list = %d body=%s, want 403", code, raw)
+	}
+}
+
+func TestNotificationDeviceSelfAccountIDNeedsNoCrossAccountGrant(t *testing.T) {
+	api := newNotifyDeviceAPI(t)
+	api.subscribe(t, "device-a", "https://1.1.1.1/push/self")
+	// ?accountId=<self> is the default scope, not a cross-account read.
+	api.access.decisions = map[string]access.Decision{
+		access.KeyAccountRead: {Allow: false, Key: access.KeyAccountRead, Reason: access.ReasonMissingGrant},
+	}
+	code, raw := api.request(t, http.MethodGet,
+		"/v1/notifications/devices?accountId="+api.account.String(), api.tenant, nil)
+	if code != http.StatusOK {
+		t.Fatalf("self accountId without account.read = %d body=%s, want 200", code, raw)
+	}
+	var list testDeviceListResponse
+	if err := json.Unmarshal(raw, &list); err != nil {
+		t.Fatal(err)
+	}
+	if list.Count != 1 || list.Devices[0].DeviceID != "device-a" {
+		t.Fatalf("self accountId list = %+v", list)
+	}
+}
+
+func TestNotificationDeviceSubscribeNeedsNotificationWrite(t *testing.T) {
+	api := newNotifyDeviceAPI(t)
+	api.access.decisions = map[string]access.Decision{
+		access.KeyNotificationWrite: {Allow: false, Key: access.KeyNotificationWrite, Reason: access.ReasonMissingGrant},
+	}
+	code, raw := api.request(t, http.MethodPost, "/v1/notifications/devices", api.tenant,
+		testDeviceSubscriptionBody(t, "device-a", "https://1.1.1.1/push"))
+	if code != http.StatusForbidden {
+		t.Fatalf("subscribe without notification.write = %d body=%s, want 403", code, raw)
+	}
+	// The same key gates disable; the route must not fall through to a write.
+	if code, raw := api.request(t, http.MethodPost,
+		"/v1/notifications/devices/device-a/disable", api.tenant, nil); code != http.StatusForbidden {
+		t.Fatalf("disable without notification.write = %d body=%s, want 403", code, raw)
+	}
+}
+
+func TestAuthorizeCrossAccountRejectsRelationScopedKey(t *testing.T) {
+	server := New(Config{Logger: testLogger()})
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodGet, "/v1/notifications/devices", nil)
+	principal := access.Principal{TenantID: uuid.New(), AccountID: uuid.New()}
+	if server.authorizeCrossAccount(recorder, request, principal, principal.TenantID, access.KeySessionRead) {
+		t.Fatal("authorizeCrossAccount authorized a resource-scoped key without a resource")
+	}
+	if recorder.Code != http.StatusInternalServerError {
+		t.Fatalf("relation-scoped key status = %d, want 500", recorder.Code)
+	}
+}

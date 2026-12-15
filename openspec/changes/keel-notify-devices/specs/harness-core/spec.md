@@ -171,9 +171,9 @@ Web Push 通道 MUST 返回 503 或记录 webpush_unconfigured；部分或非法
 
 ### Requirement: 端点与订阅密钥校验
 
-订阅与每次投递 MUST 校验 endpoint：只允许 https、无 userinfo、无 fragment，且解析地址
-MUST 是公网单播；私网、回环、链路本地、保留段 MUST 被拒。投递 MUST 不
-跟随重定向，并 MUST 在拨号时按实际解析地址再次校验。p256dh MUST 是 65 字节未压缩
+订阅与每次投递 MUST 校验 endpoint：只允许 https（端口 MUST 为空或 443）、无 userinfo、
+无 fragment，且解析地址 MUST 是公网单播；私网、回环、链路本地、保留段 MUST 被拒。投递
+MUST 不跟随重定向，并 MUST 在拨号时按实际解析地址再次校验。p256dh MUST 是 65 字节未压缩
 P-256 点且在曲线上；auth MUST 是 16–64 字节；不符合 MUST 在订阅时返回 400。
 
 #### Scenario: 拒绝私网 endpoint

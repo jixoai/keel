@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"net/url"
 	"strings"
 	"time"
@@ -148,7 +149,7 @@ func (s *Service) SubscribeDevice(ctx context.Context, tenantID, accountID uuid.
 	if tenantID == uuid.Nil || accountID == uuid.Nil {
 		return DeviceView{}, fmt.Errorf("%w: a subscription requires a tenant and an account", ErrDeviceInvalid)
 	}
-	validated, err := ValidateDeviceSubscription(ctx, sub)
+	validated, err := validateDeviceSubscription(ctx, sub, s.resolveEndpointHost)
 	if err != nil {
 		return DeviceView{}, err
 	}
@@ -200,9 +201,25 @@ func (s *Service) DisableDevice(ctx context.Context, tenantID, accountID uuid.UU
 	return DeviceViewOf(row), nil
 }
 
+// EndpointResolver resolves an endpoint hostname to addresses at
+// registration time. It is a seam (not a package global) so tests can exercise
+// the address policy without real DNS; net.DefaultResolver.LookupIPAddr is the
+// production value.
+type EndpointResolver func(ctx context.Context, host string) ([]net.IPAddr, error)
+
+func defaultEndpointResolver(ctx context.Context, host string) ([]net.IPAddr, error) {
+	return net.DefaultResolver.LookupIPAddr(ctx, host)
+}
+
 // ValidateDeviceSubscription applies design §3.2's registration-time checks.
-// It returns the normalized request (platform defaulted to web).
+// It returns the normalized request (platform defaulted to web). It is the
+// process-resolver entry point; SubscribeDevice passes its injected resolver
+// to validateDeviceSubscription so a deployment/test can substitute DNS.
 func ValidateDeviceSubscription(ctx context.Context, sub DeviceSubscription) (DeviceSubscription, error) {
+	return validateDeviceSubscription(ctx, sub, defaultEndpointResolver)
+}
+
+func validateDeviceSubscription(ctx context.Context, sub DeviceSubscription, resolve EndpointResolver) (DeviceSubscription, error) {
 	if err := validateDeviceID(sub.DeviceID); err != nil {
 		return DeviceSubscription{}, err
 	}
@@ -219,7 +236,7 @@ func ValidateDeviceSubscription(ctx context.Context, sub DeviceSubscription) (De
 	if utf8.RuneCountInString(sub.UserAgent) > 512 {
 		return DeviceSubscription{}, fmt.Errorf("%w: userAgent is longer than 512 characters", ErrDeviceInvalid)
 	}
-	if err := validateDeviceEndpoint(ctx, sub.Endpoint); err != nil {
+	if err := validateDeviceEndpoint(ctx, sub.Endpoint, resolve); err != nil {
 		return DeviceSubscription{}, err
 	}
 	if err := validateDeviceKeys(sub.P256DH, sub.Auth); err != nil {
@@ -244,11 +261,13 @@ func validateDeviceID(deviceID string) error {
 	return nil
 }
 
-// validateDeviceEndpoint checks that the URL is an absolute https URL with no
-// userinfo/fragment and that every address it resolves to is public unicast.
-// Literal private addresses are rejected without a DNS lookup. A hostname that
-// cannot be resolved is rejected: the server cannot prove it is public.
-func validateDeviceEndpoint(ctx context.Context, endpoint string) error {
+// validateDeviceEndpoint checks that the URL is an absolute https URL on the
+// default port, with no userinfo/fragment, and that every address it resolves
+// to is public unicast. Literal private addresses are rejected without a DNS
+// lookup. A hostname that cannot be resolved is rejected: the server cannot
+// prove it is public. resolve is injectable so tests (and stage 3's
+// delivery-time check) exercise the policy without the process resolver.
+func validateDeviceEndpoint(ctx context.Context, endpoint string, resolve EndpointResolver) error {
 	if endpoint == "" || len(endpoint) > 2048 {
 		return fmt.Errorf("%w: endpoint must be 1-2048 bytes", ErrDeviceInvalid)
 	}
@@ -258,6 +277,12 @@ func validateDeviceEndpoint(ctx context.Context, endpoint string) error {
 	}
 	if parsed.Scheme != "https" || parsed.Host == "" {
 		return fmt.Errorf("%w: endpoint must be an absolute https URL", ErrDeviceInvalid)
+	}
+	// Push services publish on the default https port. Refusing every other
+	// explicit port keeps the SSRF surface as narrow as the scheme: a push
+	// endpoint never needs to name an internal https service's port.
+	if port := parsed.Port(); port != "" && port != "443" {
+		return fmt.Errorf("%w: endpoint must use the default https port", ErrDeviceInvalid)
 	}
 	if parsed.User != nil {
 		return fmt.Errorf("%w: endpoint must not carry userinfo", ErrDeviceInvalid)
@@ -272,11 +297,14 @@ func validateDeviceEndpoint(ctx context.Context, endpoint string) error {
 	if literal := net.ParseIP(host); literal != nil {
 		return validatePublicEndpointIP(literal)
 	}
+	if resolve == nil {
+		resolve = defaultEndpointResolver
+	}
 	// The lookup is registration-time only. Bound it so a slow or hostile DNS
 	// server cannot hold the HTTP request open indefinitely.
 	lookupCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	addresses, err := net.DefaultResolver.LookupIPAddr(lookupCtx, host)
+	addresses, err := resolve(lookupCtx, host)
 	if err != nil {
 		return fmt.Errorf("%w: endpoint host does not resolve", ErrDeviceInvalid)
 	}
@@ -291,22 +319,75 @@ func validateDeviceEndpoint(ctx context.Context, endpoint string) error {
 	return nil
 }
 
-// validatePublicEndpointIP rejects loopback, private, link-local, multicast
-// and unspecified addresses. IPv4-mapped IPv6 is unwrapped first so
-// ::ffff:127.0.0.1 cannot slip through the loopback check.
+// endpointDeniedIPv4 is the registration-time IPv4 deny table. It mirrors the
+// product BFF's push endpoint policy (apps/bff/push-endpoint.mjs): special-use
+// ranges are refused even when they are technically unicast, because an https
+// URL to one of them is still an internal-network probe.
+var endpointDeniedIPv4 = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"),       // "this network"
+	netip.MustParsePrefix("10.0.0.0/8"),      // RFC 1918
+	netip.MustParsePrefix("100.64.0.0/10"),   // RFC 6598 CGNAT
+	netip.MustParsePrefix("127.0.0.0/8"),     // loopback
+	netip.MustParsePrefix("169.254.0.0/16"),  // link-local
+	netip.MustParsePrefix("172.16.0.0/12"),   // RFC 1918
+	netip.MustParsePrefix("192.0.0.0/24"),    // IETF protocol assignments
+	netip.MustParsePrefix("192.0.2.0/24"),    // TEST-NET-1
+	netip.MustParsePrefix("192.168.0.0/16"),  // RFC 1918
+	netip.MustParsePrefix("198.18.0.0/15"),   // benchmarking
+	netip.MustParsePrefix("198.51.100.0/24"), // TEST-NET-2
+	netip.MustParsePrefix("203.0.113.0/24"),  // TEST-NET-3
+	netip.MustParsePrefix("224.0.0.0/4"),     // multicast
+	netip.MustParsePrefix("240.0.0.0/4"),     // reserved (includes broadcast)
+	netip.MustParsePrefix("255.255.255.255/32"),
+}
+
+// endpointDeniedIPv6 covers loopback/unspecified, ULA, link-local, deprecated
+// site-local, documentation, multicast, and the IPv4-embedding transition
+// forms. Push services never use a transition form, so refusing the whole
+// prefix is stricter (and simpler) than unwrapping the embedded address.
+var endpointDeniedIPv6 = []netip.Prefix{
+	netip.MustParsePrefix("::/128"),          // unspecified
+	netip.MustParsePrefix("::1/128"),         // loopback
+	netip.MustParsePrefix("fc00::/7"),        // unique local
+	netip.MustParsePrefix("fe80::/10"),       // link-local
+	netip.MustParsePrefix("fec0::/10"),       // site-local (RFC 3879, deprecated)
+	netip.MustParsePrefix("2001:db8::/32"),   // documentation
+	netip.MustParsePrefix("ff00::/8"),        // multicast
+	netip.MustParsePrefix("::/96"),           // IPv4-compatible (:: / ::1 above)
+	netip.MustParsePrefix("::ffff:0:0:0/96"), // IPv4-translated (RFC 2765)
+	netip.MustParsePrefix("64:ff9b::/96"),    // NAT64 well-known prefix
+	netip.MustParsePrefix("64:ff9b:1::/48"),  // NAT64 local-use prefix
+	netip.MustParsePrefix("2002::/16"),       // 6to4 (embeds an IPv4 address)
+	netip.MustParsePrefix("2001::/32"),       // Teredo
+}
+
+// validatePublicEndpointIP rejects loopback, private, reserved, link-local,
+// multicast and unspecified addresses. IPv4-mapped IPv6 is unwrapped first so
+// ::ffff:127.0.0.1 is judged by the IPv4 table. The function is pure and has
+// no side effects: stage 3 calls it again at delivery and dial time.
 func validatePublicEndpointIP(ip net.IP) error {
+	notPublic := fmt.Errorf("%w: endpoint address is not public unicast", ErrDeviceInvalid)
 	if v4 := ip.To4(); v4 != nil {
-		ip = v4
+		address, ok := netip.AddrFromSlice(v4)
+		if !ok || endpointAddressDenied(address, endpointDeniedIPv4) {
+			return notPublic
+		}
+		return nil
 	}
-	switch {
-	case ip.IsLoopback(), ip.IsPrivate(), ip.IsLinkLocalUnicast(), ip.IsLinkLocalMulticast(),
-		ip.IsInterfaceLocalMulticast(), ip.IsMulticast(), ip.IsUnspecified():
-		return fmt.Errorf("%w: endpoint address is not public unicast", ErrDeviceInvalid)
-	}
-	if v4 := ip.To4(); v4 != nil && v4.Equal(net.IPv4bcast) {
-		return fmt.Errorf("%w: endpoint address is not public unicast", ErrDeviceInvalid)
+	address, ok := netip.AddrFromSlice(ip)
+	if !ok || !address.Is6() || endpointAddressDenied(address, endpointDeniedIPv6) {
+		return notPublic
 	}
 	return nil
+}
+
+func endpointAddressDenied(address netip.Addr, table []netip.Prefix) bool {
+	for _, prefix := range table {
+		if prefix.Contains(address) {
+			return true
+		}
+	}
+	return false
 }
 
 // validateDeviceKeys enforces strict base64url, the 65-byte uncompressed
