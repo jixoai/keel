@@ -11,7 +11,9 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/ecdh"
+	"crypto/hkdf"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
 	"fmt"
@@ -19,6 +21,18 @@ import (
 	"testing"
 	"unicode/utf8"
 )
+
+// hkdfExtractSHA256 and hkdfExpandSHA256 are the two HKDF primitives the
+// Appendix A intermediate-value test asserts independently of
+// deriveContentEncryption. They keep the RFC's own step names (extract, then
+// expand) so a failure message names the step that broke.
+func hkdfExtractSHA256(secret, salt []byte) ([]byte, error) {
+	return hkdf.Extract(sha256.New, secret, salt)
+}
+
+func hkdfExpandSHA256(prk []byte, info string, length int) ([]byte, error) {
+	return hkdf.Expand(sha256.New, prk, info, length)
+}
 
 // rfc8291Vector is Appendix A's input set.
 const (
@@ -113,6 +127,27 @@ func TestRFC8291IntermediateValues(t *testing.T) {
 	}
 	if got := base64.RawURLEncoding.EncodeToString(shared); got != rfc8291ECDHSecret {
 		t.Fatalf("ecdh_secret = %s, want %s", got, rfc8291ECDHSecret)
+	}
+	// The two derivation steps between the ECDH secret and the content key:
+	// PRK_key (HKDF extract with the auth secret) and IKM (HKDF expand with the
+	// "WebPush: info" context). Asserting them separately localizes a break to
+	// RFC 8291 §3.3 or §3.4 instead of only reporting a byte mismatch.
+	prkKey, err := hkdfExtractSHA256(shared, opts.Keys.Auth)
+	if err != nil {
+		t.Fatalf("HKDF extract: %v", err)
+	}
+	if got := base64.RawURLEncoding.EncodeToString(prkKey); got != rfc8291PRKKey {
+		t.Fatalf("PRK_key = %s, want %s", got, rfc8291PRKKey)
+	}
+	userAgentPublic := opts.Keys.Public.Bytes()
+	appServerPublic := opts.Ephemeral.PublicKey().Bytes()
+	keyInfo := append(append([]byte("WebPush: info\x00"), userAgentPublic...), appServerPublic...)
+	ikm, err := hkdfExpandSHA256(prkKey, string(keyInfo), 32)
+	if err != nil {
+		t.Fatalf("HKDF expand: %v", err)
+	}
+	if got := base64.RawURLEncoding.EncodeToString(ikm); got != rfc8291IKM {
+		t.Fatalf("IKM = %s, want %s", got, rfc8291IKM)
 	}
 	cek, nonce, err := deriveContentEncryption(shared, opts.Keys, opts.Ephemeral.PublicKey(), opts.Salt)
 	if err != nil {

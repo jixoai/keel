@@ -27,6 +27,11 @@
 > 503 `push_unconfigured`。stage 4 的 `View.Delivery` 投影、能力门文案与文档
 > （4.2/5.4/5.6/6.3/6.6）不在本 stage。
 
+> Stage 3 复核修正（PR #380）：claim 与 fan-out 拆成两段——claim 在每通知锁内
+> 完成，fan-out 出锁、用 `context.WithoutCancel` + 独立 `DeliveryTimeout` 执行，
+> 读路径只触发 `SweepAsync` 不等待（详见 design §4.2a）；本地 VAPID 签名失败记
+> `vapid_sign_failed`，非法 tenant/session 记 `webpush_invalid_target`。
+
 
 ## 1. 存储：设备订阅表（PG + SQLite）
 

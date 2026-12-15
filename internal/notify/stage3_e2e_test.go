@@ -16,6 +16,7 @@ import (
 	"net"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -51,10 +52,23 @@ func publicResolver() notify.EndpointResolver {
 }
 
 // stage3Clock is a mutable clock so the ack window can pass deterministically.
-type stage3Clock struct{ now time.Time }
+// stage3Clock is a race-safe fake clock (the read path sweeps in the background).
+type stage3Clock struct {
+	mu  sync.Mutex
+	now time.Time
+}
 
-func (c *stage3Clock) Now() time.Time           { return c.now }
-func (c *stage3Clock) advance(by time.Duration) { c.now = c.now.Add(by) }
+func (c *stage3Clock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+func (c *stage3Clock) advance(by time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(by)
+}
 
 // stage3Presence marks named devices online for this session.
 type stage3Presence struct{ online map[string]bool }

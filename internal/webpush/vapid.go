@@ -190,6 +190,12 @@ func (v *VAPID) Sign(origin string) (string, error) {
 // token returns a cached or freshly signed JWT for the origin. force skips the
 // cache, which a test uses to observe the signature deterministically.
 func (v *VAPID) token(origin string, force bool) (string, error) {
+	// A deployment whose key material never validated must fail closed here rather
+	// than panic a request goroutine: the pusher classifies the failure as
+	// vapid_sign_failed and keeps the devices.
+	if v.privateKey == nil {
+		return "", fmt.Errorf("%w: the VAPID private key is not available", ErrVAPIDConfig)
+	}
 	now := v.now()
 	if !force {
 		v.mu.Lock()

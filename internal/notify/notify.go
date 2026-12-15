@@ -92,6 +92,19 @@ const (
 	TargetTooLarge      = "too_large"
 	TargetFailed        = "failed"
 	TargetNotAttempted  = "not_attempted"
+	// TargetVAPIDSignFailed is a local VAPID signing failure (malformed key
+	// material, an unusable clock), never the push service's answer. It is
+	// distinct from `unauthorized`, which stays reserved for a real 401/403.
+	TargetVAPIDSignFailed = "vapid_sign_failed"
+)
+
+// Named delivery gaps of the webpush sender (change keel-notify-devices, #349
+// stage 3). They are the deployment/target facts a `degraded` record names, as
+// opposed to `push_failed`, which means the sender itself errored.
+const (
+	// GapInvalidTarget marks a notification whose tenant/session id is malformed,
+	// so no device list can be derived.
+	GapInvalidTarget = "webpush_invalid_target"
 )
 
 // Error values. The HTTP layer maps them onto 400/404/410/409.
@@ -115,6 +128,11 @@ const (
 	maxRequestID   = 128
 	tokenBytes     = 32
 )
+
+// DefaultDeliveryTimeout bounds one notification's fan-out after its claim. It
+// is independent of the caller's request context: a LIST request that returns or
+// disconnects must never truncate a delivery that has already been claimed.
+const DefaultDeliveryTimeout = 45 * time.Second
 
 // ConsumerSpec is one consumer declared by a push. Ack defaults to true for
 // client/native consumers and false for url/img consumers.
@@ -301,6 +319,11 @@ type Options struct {
 	// Random is the token entropy source (crypto/rand by default; tests may
 	// inject a deterministic reader).
 	Random io.Reader
+	// DeliveryTimeout bounds one fan-out after the claim. The delivery runs
+	// detached from the caller's context (a cancelled LIST request must not
+	// consume the claim and drop the push), so this is the whole deadline. Zero
+	// uses DefaultDeliveryTimeout.
+	DeliveryTimeout time.Duration
 }
 
 // Store is the durable notification persistence seam.
@@ -340,7 +363,22 @@ type Service struct {
 	urlTTL              time.Duration
 	baseURL             string
 	random              io.Reader
+	deliveryTimeout     time.Duration
 	locks               keyedMutex
+
+	// delivering is the per-process single-flight guard of a notification's
+	// fan-out. It is not the row lock: a push service call holds this slot, never
+	// the per-notification mutex, so Ack keeps running while it is outstanding.
+	deliverMu  sync.Mutex
+	delivering map[string]struct{}
+
+	// sweeping is the per-process single-flight guard of the background sweep the
+	// read path triggers, so a LIST storm starts one sweep at most.
+	sweepMu  sync.Mutex
+	sweeping bool
+	// sweepWG tracks the detached sweeps so a test (or a shutdown) can wait for
+	// them instead of racing the process out.
+	sweepWG sync.WaitGroup
 
 	// tokens keeps the raw capability tokens of this process's notifications
 	// so a fallback push can carry a click-through URL. The database stores
@@ -375,6 +413,9 @@ func NewService(opts Options) *Service {
 	if opts.ResolveEndpointHost == nil {
 		opts.ResolveEndpointHost = defaultEndpointResolver
 	}
+	if opts.DeliveryTimeout <= 0 {
+		opts.DeliveryTimeout = DefaultDeliveryTimeout
+	}
 	return &Service{
 		store:               opts.Store,
 		committer:           opts.Committer,
@@ -389,7 +430,9 @@ func NewService(opts Options) *Service {
 		urlTTL:              opts.URLTTL,
 		baseURL:             strings.TrimRight(opts.BaseURL, "/"),
 		random:              opts.Random,
+		deliveryTimeout:     opts.DeliveryTimeout,
 		locks:               keyedMutex{locks: make(map[string]*lockEntry)},
+		delivering:          make(map[string]struct{}),
 		tokens:              make(map[string]map[string]string),
 	}
 }
@@ -714,6 +757,13 @@ func (s *Service) TrackDelivery(ctx context.Context, notificationID uuid.UUID, t
 	return row.View(nil, false), nil
 }
 
+// WaitForSweeps blocks until every detached sweep started so far has finished.
+// A test uses it instead of sleeping; a shutdown path uses it to drain the work
+// the read trigger started.
+func (s *Service) WaitForSweeps() {
+	s.sweepWG.Wait()
+}
+
 // Sweep evaluates every due notification once. It is exported so a test (and a
 // host without the plugin-managed ticker) can drive the window deterministically.
 func (s *Service) Sweep(ctx context.Context) error {
@@ -722,12 +772,55 @@ func (s *Service) Sweep(ctx context.Context) error {
 		return err
 	}
 	var firstErr error
+	// The deliveries run detached (evaluate owns each fan-out's budget), so a
+	// pass is bounded by its own context: a slow push service stops this pass
+	// between rows instead of holding the ticker. A row this pass never reached
+	// keeps its unclaimed deadline, so the next pass picks it up.
 	for _, row := range rows {
+		if ctx.Err() != nil {
+			break
+		}
 		if err := s.evaluate(ctx, row); err != nil && firstErr == nil {
 			firstErr = err
 		}
 	}
 	return firstErr
+}
+
+// SweepAsync evaluates every due notification once without blocking the caller. It
+// is the read-path trigger: a LIST/GET must not wait for a push service. Exactly
+// one sweep runs at a time per process; a call that finds one in flight is a no-op
+// (the running sweep will see any row that just became due on its next pass
+// because the trigger also fires from the ticker).
+//
+// The pass inherits the caller's context values (trace/log fields) but not its
+// cancellation: the read returned already, and a disconnected client must not
+// abort work it started. It carries its own bound.
+func (s *Service) SweepAsync(ctx context.Context) {
+	s.sweepMu.Lock()
+	if s.sweeping {
+		s.sweepMu.Unlock()
+		return
+	}
+	s.sweeping = true
+	s.sweepWG.Add(1)
+	s.sweepMu.Unlock()
+	go func() {
+		defer s.sweepWG.Done()
+		defer func() {
+			s.sweepMu.Lock()
+			s.sweeping = false
+			s.sweepMu.Unlock()
+		}()
+		// Values propagate, cancellation does not; the bound is this pass's own so a
+		// stalled store or sender cannot park it forever.
+		passCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.deliveryTimeout)
+		defer cancel()
+		if err := s.Sweep(passCtx); err != nil && !errors.Is(err, context.Canceled) &&
+			!errors.Is(err, context.DeadlineExceeded) {
+			s.log.Warn("notify background sweep failed", "err", err)
+		}
+	}()
 }
 
 // Run is the plugin-managed sweep loop. It returns when ctx ends.
@@ -742,7 +835,11 @@ func (s *Service) Run(ctx context.Context, interval time.Duration) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if err := s.Sweep(ctx); err != nil && !errors.Is(err, context.Canceled) {
+			// Each fan-out carries its own detached budget (evaluate), so this pass
+			// is bounded by the ticker's interval plus that budget; unclaimed rows
+			// simply stay due for the next pass.
+			if err := s.Sweep(ctx); err != nil && !errors.Is(err, context.Canceled) &&
+				!errors.Is(err, context.DeadlineExceeded) {
 				s.log.Warn("notify sweep failed", "err", err)
 			}
 		}
@@ -750,32 +847,81 @@ func (s *Service) Run(ctx context.Context, interval time.Duration) {
 }
 
 func (s *Service) evaluate(ctx context.Context, row Notification) error {
+	// Reserve this notification's delivery slot before anything durable happens.
+	// The slot is per process and per notification: a concurrent sweep (the ticker
+	// overlapping a read-path sweep) sees it as in flight and skips, so a slow
+	// fan-out can never be mistaken for a crashed one and recorded as
+	// `push_result_unknown`. It is deliberately NOT the per-notification lock:
+	// Ack/OpenURL/TrackDelivery must keep running while a push service call is
+	// outstanding.
+	if !s.beginDelivery(row.NotificationID) {
+		return nil
+	}
+	defer s.endDelivery(row.NotificationID)
+
+	// Phase 1 (short, under the per-notification lock): read the row and take the
+	// durable claim. No network IO happens here.
 	unlock := s.locks.Lock(row.NotificationID)
-	defer unlock()
 	current, err := s.store.GetAny(ctx, uuid.MustParse(row.NotificationID))
 	if err != nil {
+		unlock()
 		return err
 	}
 	if current.Status == StatusConsumed || current.Push != nil {
+		unlock()
 		return nil
 	}
 	now := s.now()
 	claimed := false
 	if current.PushAttemptedAt == nil {
 		if now.Before(current.Deadline) {
+			unlock()
 			return nil
 		}
 		ok, err := s.store.ClaimPush(ctx, uuid.MustParse(current.TenantID), uuid.MustParse(current.NotificationID), now)
 		if err != nil {
+			unlock()
 			return err
 		}
 		if !ok {
+			unlock()
 			return nil
 		}
 		current.PushAttemptedAt = &now
 		claimed = true
 	}
-	return s.deliverPush(ctx, current, claimed)
+	unlock()
+
+	// Phase 2 (network IO, outside the lock): the claim is already durable, so a
+	// concurrent Ack proceeds while the sender runs. The delivery lifecycle is
+	// detached from the caller's context: `GET /v1/notifications` (or its
+	// client disconnecting) must not consume the claim and lose the push. The
+	// detached context carries its own bound, so a stalled push service cannot
+	// hold the sweep forever.
+	deliverCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.deliveryTimeout)
+	defer cancel()
+	return s.deliverPush(deliverCtx, current, claimed)
+}
+
+// beginDelivery reserves the per-process delivery slot of one notification. It
+// reports false when another goroutine in this process already owns it.
+func (s *Service) beginDelivery(notificationID string) bool {
+	s.deliverMu.Lock()
+	defer s.deliverMu.Unlock()
+	if _, busy := s.delivering[notificationID]; busy {
+		return false
+	}
+	if s.delivering == nil {
+		s.delivering = make(map[string]struct{})
+	}
+	s.delivering[notificationID] = struct{}{}
+	return true
+}
+
+func (s *Service) endDelivery(notificationID string) {
+	s.deliverMu.Lock()
+	delete(s.delivering, notificationID)
+	s.deliverMu.Unlock()
 }
 
 // deliverPush runs after the durable claim. A claimed row with no record is a
@@ -933,12 +1079,24 @@ func (s *Service) finishPush(ctx context.Context, row Notification, record PushR
 	}); err != nil {
 		return err
 	}
-	row.Push = &record
-	if row.Status == StatusCreated {
-		row.Status = StatusDelivered
+	// The push record is merged into the *current* row, under the same
+	// per-notification lock Ack uses. The fan-out released that lock before the
+	// network call, so an ack may have consumed the notification meanwhile; writing
+	// the stale pre-fan-out copy would erase it (and resurrect every capability
+	// token's notification state). A consumed row keeps its status and its
+	// consumer state; only an untouched `created` row advances to `delivered`.
+	unlock := s.locks.Lock(row.NotificationID)
+	defer unlock()
+	current, err := s.store.GetAny(ctx, uuid.MustParse(row.NotificationID))
+	if err != nil {
+		return err
 	}
-	row.UpdatedAt = s.now()
-	if err := s.store.Save(ctx, row); err != nil {
+	current.Push = &record
+	if current.Status == StatusCreated {
+		current.Status = StatusDelivered
+	}
+	current.UpdatedAt = s.now()
+	if err := s.store.Save(ctx, current); err != nil {
 		return err
 	}
 	s.forgetTokens(row.NotificationID)
@@ -1009,9 +1167,11 @@ func (s *Service) commit(ctx context.Context, req kernel.CommitRequest) error {
 }
 
 func (s *Service) sweepBestEffort(ctx context.Context) {
-	if err := s.Sweep(ctx); err != nil && !errors.Is(err, context.Canceled) {
-		s.log.Warn("notify sweep failed", "err", err)
-	}
+	// The read path only triggers the sweep; it never waits for a delivery. The
+	// background sweep runs under its own context and budget (SweepAsync), so a
+	// slow push service cannot stretch a LIST/GET response, and a cancelled
+	// request cannot truncate a delivery that is already claimed.
+	s.SweepAsync(ctx)
 }
 
 func (s *Service) buildConsumers(specs []ConsumerSpec) ([]Consumer, error) {

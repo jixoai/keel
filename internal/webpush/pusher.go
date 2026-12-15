@@ -227,13 +227,14 @@ func NewPusher(opts Options) (*Pusher, error) {
 func (p *Pusher) Push(ctx context.Context, req notify.PushRequestInfo) (notify.PushResult, error) {
 	tenantID, err := uuid.Parse(req.TenantID)
 	if err != nil {
-		return notify.PushResult{Channel: notify.ChannelWebPush, Degraded: true, Gap: "webpush_account_unresolved"},
-			fmt.Errorf("webpush: notification has an invalid tenant id")
+		// A malformed id is not an unresolved account and not a delivery failure:
+		// it names the target as invalid. Returning an error here would let
+		// deliverPush record the generic `push_failed`, which hides the cause.
+		return notify.PushResult{Channel: notify.ChannelWebPush, Degraded: true, Gap: notify.GapInvalidTarget}, nil
 	}
 	sessionID, err := uuid.Parse(req.SessionID)
 	if err != nil {
-		return notify.PushResult{Channel: notify.ChannelWebPush, Degraded: true, Gap: "webpush_account_unresolved"},
-			fmt.Errorf("webpush: notification has an invalid session id")
+		return notify.PushResult{Channel: notify.ChannelWebPush, Degraded: true, Gap: notify.GapInvalidTarget}, nil
 	}
 	accountID, err := p.accountOfSession(ctx, tenantID, sessionID)
 	if err != nil {
@@ -339,8 +340,12 @@ func (p *Pusher) deliver(ctx context.Context, tenantID, accountID, sessionID uui
 	}
 	authorization, err := p.vapid.Authorization(origin)
 	if err != nil {
+		// A local signing failure is a defect of this deployment's key material,
+		// not the push service's answer: `unauthorized` is reserved for a real
+		// 401/403. The attempt is still a failure, and the reason is recorded so an
+		// operator can tell the two apart (design §3.4).
 		p.log.Error("webpush VAPID token unavailable", "deviceId", device.DeviceID, "err", err)
-		return p.targetOf(device, notify.TargetUnauthorized, 0)
+		return p.targetOf(device, notify.TargetVAPIDSignFailed, 0)
 	}
 	headers := map[string]string{
 		"Authorization":    authorization,
