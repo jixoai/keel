@@ -139,7 +139,12 @@ type syncManager struct {
 // loadSyncBoot reads the tenant's entries and builds the registry. It never
 // fails the board surface for one bad entry: a bad entry is logged (without a
 // credential) and disabled.
-func loadSyncBoot(ctx context.Context, opts Options, entries *boardconfigstore.Store, syncEnabled bool, syncdb SyncStorage, board *boardlog.Board) (*syncBoot, error) {
+func loadSyncBoot(ctx context.Context, opts Options, entries *boardconfigstore.Store, syncdb SyncStorage, board *boardlog.Board) (*syncBoot, error) {
+	// Configuration is loaded even while board.sync.enabled is off: the tenant
+	// switch is a runtime gate (issue #197's switch toggles it without a
+	// restart), not the only thing that decides whether this process knows its
+	// entries. Start() below keeps the workers paused until the flags allow
+	// them, and the monitor resumes them when the switch turns on.
 	boot := &syncBoot{
 		registry:      boardsync.NewRegistry(),
 		startChannels: make(map[boardserver.SyncKey][]string),
@@ -149,7 +154,7 @@ func loadSyncBoot(ctx context.Context, opts Options, entries *boardconfigstore.S
 		gate:          newRuntimeGate(),
 		loaded:        make(map[boardsync.Key]loadedSyncEntry),
 	}
-	if !syncEnabled || opts.TenantID == uuid.Nil || opts.Store == nil || entries == nil {
+	if opts.TenantID == uuid.Nil || opts.Store == nil || entries == nil {
 		return boot, nil
 	}
 	records, err := entries.List(ctx, opts.TenantID)
@@ -396,9 +401,22 @@ func (m *syncManager) Start(ctx context.Context) error {
 	if m.pool == nil {
 		return nil
 	}
-	for key := range m.subscribed {
-		if err := m.pool.Start(ctx, key); err != nil {
-			return fmt.Errorf("boardintegration: start sync workers for %q: %w", key, err)
+	// Configuration is loaded even while the tenant switch is off (issue
+	// #197), so the switch can turn connections on without a restart. Start
+	// only when the flags allow it; the monitor below resumes them otherwise.
+	enabled := true
+	if m.flags != nil {
+		flags, err := m.flags.Get(ctx, m.tenant)
+		if err != nil {
+			m.logger.Warn("board sync flags could not be read at start; workers stay paused", "tenant", m.tenant, "error", err)
+		}
+		enabled = err == nil && flags.FullyEnabled()
+	}
+	if enabled {
+		for key := range m.subscribed {
+			if err := m.pool.Start(ctx, key); err != nil {
+				return fmt.Errorf("boardintegration: start sync workers for %q: %w", key, err)
+			}
 		}
 	}
 	if len(m.subscribed) > 0 {

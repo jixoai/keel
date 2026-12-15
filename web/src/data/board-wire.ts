@@ -424,6 +424,10 @@ export interface BoardApi {
    * transport that has no tenant secret store yet. */
   boardSyncCredentials?(): Promise<{ entries: BoardSyncCredentialView[] }>;
   boardSyncStatus(): Promise<BoardSyncStatusView>;
+  /** POST /v1/board/sync/enabled: the tenant-wide board.sync.enabled switch
+   * (issue #197). Optional for a transport that predates the mount route; the
+   * page then keeps the read-only badge instead of offering a dead switch. */
+  boardSyncSetEnabled?(enabled: boolean): Promise<{ syncEnabled: boolean }>;
   boardSyncInbox(key?: string): Promise<{ dead: BoardSyncInboxItem[] }>;
   boardSyncRetryInbox(id: string, key: string): Promise<{ retried: boolean }>;
   boardSyncFailures(key?: string): Promise<{ failures: BoardSyncFailure[] }>;

@@ -56,6 +56,9 @@ export const replyDraft = signal("");
 export const queueCursor = signal(0);
 export const accessSheetOpen = signal(false);
 export const syncInboxOpen = signal<string | null>(null);
+/** The tenant sync switch's disable confirmation (issue #197). Enabling needs
+ * no dialog; disabling stops external send/receive, so it asks first. */
+export const syncSwitchConfirm = signal(false);
 export const scheduleCancelId = signal<string | null>(null);
 export const watcherSheetId = signal<string | null>(null);
 
@@ -107,6 +110,7 @@ export function resetBoardUi(): void {
   queueCursor.set(0);
   accessSheetOpen.set(false);
   syncInboxOpen.set(null);
+  syncSwitchConfirm.set(false);
   scheduleCancelId.set(null);
   watcherSheetId.set(null);
   completeResult.set("");

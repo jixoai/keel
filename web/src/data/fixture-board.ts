@@ -130,6 +130,8 @@ export class FixtureBoard implements BoardApi {
   /** Issue #187 channel administration state. */
   private readonly channelMeta = new Map<string, { displayName?: string; archived?: boolean; archivedAt?: string }>();
   private readonly channelOwners = new Map<string, BoardChannelOwnerView[]>();
+  /** Issue #197: the tenant-wide board.sync.enabled switch. */
+  private syncEnabled = true;
   private readonly tasks: FixtureTask[] = [
     {
       id: "798",
@@ -981,8 +983,13 @@ export class FixtureBoard implements BoardApi {
       },
       failures24h: 1,
       updatedAt: new Date().toISOString(),
-      syncEnabled: true,
+      syncEnabled: this.syncEnabled,
     };
+  }
+
+  async boardSyncSetEnabled(enabled: boolean): Promise<{ syncEnabled: boolean }> {
+    this.syncEnabled = enabled;
+    return { syncEnabled: this.syncEnabled };
   }
 
   async boardSyncInbox(key?: string): Promise<{ dead: BoardSyncInboxItem[] }> {

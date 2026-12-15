@@ -238,15 +238,12 @@ func New(ctx context.Context, opts Options) (*Surface, error) {
 		metricsRegistry = boardmetrics.NewRegistry()
 	}
 	flags := NewTenantFlags(opts.Store, opts.TenantFlagsTTL)
-	// The deployment tenant's switches decide whether this process assembles
-	// platform connections. A read failure is not fatal for the board core:
-	// the per-request gate will answer 503 until the document is fixed.
-	bootFlags, flagErr := flags.Get(ctx, opts.TenantID)
-	if flagErr != nil {
-		opts.Logger.Warn("board tenant flags could not be read at boot; sync stays off", "error", flagErr)
-		bootFlags = BoardFlags{}
+	// The per-request gate reads the switches; the boot read is only a
+	// configuration sanity check, so a malformed document is logged before the
+	// first request instead of waiting for the monitor's next tick.
+	if _, flagErr := flags.Get(ctx, opts.TenantID); flagErr != nil {
+		opts.Logger.Warn("board tenant flags could not be read at boot", "error", flagErr)
 	}
-	syncEnabled := bootFlags.FullyEnabled()
 	var boot *syncBoot
 	if opts.SyncRegistry != nil {
 		// A caller-provided registry (tests / an embedding deployment) owns the
@@ -259,7 +256,7 @@ func New(ctx context.Context, opts Options) (*Surface, error) {
 			statuses:      make(map[boardsync.Key]CredentialStatus),
 		}
 	} else {
-		boot, err = loadSyncBoot(ctx, opts, entries, syncEnabled, syncdb, board)
+		boot, err = loadSyncBoot(ctx, opts, entries, syncdb, board)
 		if err != nil {
 			storageSet.Close()
 			return nil, err
@@ -323,7 +320,7 @@ func New(ctx context.Context, opts Options) (*Surface, error) {
 	manager.workerPoll = opts.SyncWorkerPollInterval
 	manager.Attach(server, deploymentTenant.String())
 	runCtx, cancel := context.WithCancel(context.Background())
-	admin := &syncAdmin{manager: manager, bridge: opts.Access, tenant: deploymentTenant, next: server, logger: opts.Logger}
+	admin := &syncAdmin{manager: manager, bridge: opts.Access, tenant: deploymentTenant, next: server, logger: opts.Logger, store: opts.Store, flags: flags}
 	channelsAdmin := &channelAdmin{
 		board: board, owners: owners, store: opts.Store, authorizer: authorizer, logger: opts.Logger,
 	}
@@ -461,7 +458,7 @@ func (s *Surface) checkBoardFlags(w http.ResponseWriter, r *http.Request) bool {
 		writeDisabled(w, "the board is disabled in this deployment", "board_disabled")
 		return false
 	}
-	if boardSyncPath(r.URL.Path) && !flags.Sync {
+	if boardSyncPath(r.URL.Path) && !flags.Sync && !boardSyncGateExempt(r.Method, r.URL.Path) {
 		syncDisabledHandler().ServeHTTP(w, r)
 		return false
 	}

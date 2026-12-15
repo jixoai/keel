@@ -19,7 +19,9 @@ import {
   boardQueryFromSearch,
   boardRenderableMoves,
   boardSearchOf,
+  boardStateIcon,
   boardStateLabel,
+  boardStateTone,
   boardStore,
   boardThreadRefLabel,
   boardWatcherActionLabel,
@@ -324,6 +326,39 @@ test("board：错误分类与文案区分 404/403/board_disabled", () => {
   expect(boardFailureCopy({ kind: "not_found", message: "" }).description).toContain("地址没有对应到");
 });
 
+test("board：读失败与写不确定是两档文案（issue #197 P1-6）", () => {
+  const failure = { kind: "network" as const, message: "fetch failed" };
+  const write = boardFailureCopy(failure);
+  const read = boardFailureCopy(failure, "read");
+  // A write may have landed; a read never did.
+  expect(write.title).toBe("连接中断，结果未确认");
+  expect(write.description).toContain("可能已经写入");
+  expect(write.action).toBe("refresh");
+  expect(read.title).toBe("没能读到这一页");
+  expect(read.description).toContain("没有写入任何内容");
+  expect(read.description).not.toContain("可能已经写入");
+  expect(read.action).toBe("retry");
+});
+
+test("board：状态 tone/icon 对齐 DESIGN §3.3（claimed=info+play，blocked=warning+message）", () => {
+  const expected = {
+    waiting: ["outline", "clock"],
+    ready: ["default", "inbox"],
+    claimed: ["info", "play"],
+    blocked: ["warning", "message"],
+    completed: ["success", "check"],
+    failed: ["destructive", "alert"],
+    canceled: ["secondary", "x"],
+  } as const;
+  for (const [state, [tone, icon]] of Object.entries(expected)) {
+    expect(boardStateTone(state)).toBe(tone);
+    expect(boardStateIcon(state)).toBe(icon);
+  }
+  // Unknown tokens never borrow a confident state's colour or glyph.
+  expect(boardStateTone("new-state")).toBe("secondary");
+  expect(boardStateIcon("new-state")).toBe("clock");
+});
+
 test("board：fixture 的读、写、claim token 与同步重试走同一套契约", async () => {
   const fixture = new FixtureBoard();
   const page = await fixture.boardTasks({ state: "open" });
@@ -522,6 +557,38 @@ test("board store：同步关闭时进入 disabled 面，不显示重试错误�
     expect(boardStore.syncPhase()).toBe("disabled");
     expect(boardStore.syncError()?.kind).toBe("sync_disabled");
     expect(boardStore.sync()).toBeNull();
+  } finally {
+    boardStore.reset();
+    store.setBoardTransport(null);
+  }
+});
+
+test("board store：status 读仍可用时用 syncEnabled=false 进入 disabled，不再读 entries (issue #197)", async () => {
+  class StatusOff extends FixtureBoard {
+    reads = 0;
+    override async boardSyncStatus() {
+      return {
+        keys: [],
+        outbox: { pending: 0, leased: 0, done: 0, dead: 0 },
+        syncEnabled: false,
+      };
+    }
+    override async boardSyncEntries(): Promise<never> {
+      this.reads += 1;
+      throw new Error("entries must not be read while the status says sync is off");
+    }
+  }
+  const fixture = new StatusOff();
+  setEffectivePermissions({ "board.read": "tenant", "board.write": "tenant", "board.manage": "tenant" }, false);
+  store.setBoardTransport(fixture);
+  boardStore.reset();
+  try {
+    await boardStore.open();
+    await boardStore.loadSync();
+    expect(boardStore.syncPhase()).toBe("disabled");
+    expect(boardStore.syncError()).toBeNull();
+    expect(boardStore.sync()).toBeNull();
+    expect(fixture.reads).toBe(0);
   } finally {
     boardStore.reset();
     store.setBoardTransport(null);

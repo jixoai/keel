@@ -7,6 +7,7 @@
 import { Text, View } from "nsh";
 import { t } from "nsh/i18n";
 import {
+  AlertDialog,
   Badge,
   Button,
   Card,
@@ -45,7 +46,7 @@ import type {
 import { store } from "../../data/store";
 import { PageEmpty, PageError, StateNote, isMobile, touchStyle } from "../books/common";
 import { BoardPermission } from "./permission";
-import { syncInboxOpen } from "./state";
+import { syncInboxOpen, syncSwitchConfirm } from "./state";
 
 function lagAgeText(seconds: number | undefined): string {
   if (seconds === undefined) return t("board.sync.lag.unknown");
@@ -611,6 +612,80 @@ function InboxSheet(props: { data: BoardSyncData }) {
   );
 }
 
+/** The tenant's board.sync.enabled switch (issue #197 P1-5). The read status
+ * is the authority; the UI flips optimistically, confirms before stopping, and
+ * the store restores the previous face if the write is refused. The switch is
+ * also the way back from the sync_disabled face. */
+function SyncEnabledSwitch() {
+  const known = () =>
+    boardStore.sync()?.status.syncEnabled ??
+    (boardStore.syncPhase() === "disabled" ? false : undefined);
+  const enabled = () => known() === true;
+  const busy = () => boardStore.syncSwitchBusy();
+  const error = () => boardStore.syncSwitchError();
+  return (
+    <If when={boardStore.canSwitchSync() && known() !== undefined}>
+      <View
+        testID="board-sync-switch-row"
+        style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm, paddingBottom: space.sm }}
+      >
+        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>
+          {t("board.sync.switch.label")}
+        </Text>
+        <Switch
+          testID="board-sync-enabled-switch"
+          checked={enabled()}
+          disabled={busy()}
+          accessibilityLabel={
+            enabled()
+              ? t("board.sync.switch.onA11y")
+              : t("board.sync.switch.offA11y")
+          }
+          onChange={(checked) => {
+            if (!checked) {
+              syncSwitchConfirm.set(true);
+              return;
+            }
+            void boardStore.setSyncEnabled(true);
+          }}
+          style={touchStyle()}
+        />
+        <Text style={{ fontSize: typeScale.sm, color: enabled() ? color.foreground : color.mutedForeground }}>
+          {enabled() ? t("board.sync.entry.enabled") : t("board.sync.entry.disabled")}
+        </Text>
+        <If when={busy()}>
+          <Text testID="board-sync-switch-busy" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+            {t("board.sync.switch.saving")}
+          </Text>
+        </If>
+      </View>
+      <If when={error() !== null}>
+        <StateNote
+          testID="board-sync-switch-error"
+          tone="warning"
+          icon="alert"
+          text={t("board.sync.switch.failed", { message: error()?.message ?? "" })}
+        />
+      </If>
+      <AlertDialog
+        testID="board-sync-disable-dialog"
+        size="field"
+        open={syncSwitchConfirm()}
+        title={t("board.sync.switch.disableTitle")}
+        description={t("board.sync.switch.disableDescription")}
+        confirmLabel={t("board.sync.switch.disableConfirm")}
+        cancelLabel={t("board.sync.switch.disableCancel")}
+        destructive
+        onCancel={() => syncSwitchConfirm.set(false)}
+        onConfirm={() => {
+          syncSwitchConfirm.set(false);
+          void boardStore.setSyncEnabled(false);
+        }}
+      />
+    </If>
+  );
+}
+
 function SyncSkeleton() {
   return (
     <View testID="board-sync-skeleton" style={{ flexDirection: "column", gap: space.md }}>
@@ -652,6 +727,7 @@ function SyncContent() {
   const stale = () => boardStore.syncStale();
   return (
     <View testID="board-sync" style={{ flex: 1, minHeight: 0, flexDirection: "column" }}>
+      <SyncEnabledSwitch />
       <If when={phase() === "permission" && !data()}>
         <View testID="board-sync-server-permission" style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingTop: space["2xl"] }}>
           <BoardPermission capability={t("board.permission.manageBoard")} capabilityKey="board.manage" />
@@ -663,8 +739,8 @@ function SyncContent() {
       <If when={phase() === "error" && !data()}>
         <PageError
           testID="board-sync-error"
-          title={boardFailureCopy(error() ?? { kind: "network", message: t("board.failure.message.readFailed") }).title}
-          message={t("board.sync.errorKeep", { description: boardFailureCopy(error() ?? { kind: "network", message: t("board.failure.message.readFailed") }).description })}
+          title={boardFailureCopy(error() ?? { kind: "network", message: t("board.failure.message.readFailed") }, "read").title}
+          message={t("board.sync.errorKeep", { description: boardFailureCopy(error() ?? { kind: "network", message: t("board.failure.message.readFailed") }, "read").description })}
           requestId={error()?.requestId}
           requestLabel={t("board.common.requestIdLabel")}
           retryLabel={t("board.common.retry")}

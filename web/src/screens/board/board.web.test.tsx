@@ -58,11 +58,26 @@ async function openSync(width: number) {
   return view;
 }
 
+/** The board's own harness (permission/error scenarios the product fixture
+ * cannot produce). */
+const harness = (width: number, scenario: string, height = 844) => {
+  zh();
+  return open("./harness.tsx", {
+    width,
+    height,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { scenario } },
+  });
+};
+
 const right = (box: { x: number; width: number }) => box.x + box.width;
 const bottom = (box: { y: number; height: number }) => box.y + box.height;
 const centerY = (box: { y: number; height: number }) => box.y + box.height / 2;
 
-const STATES = ["open", "waiting", "ready", "claimed", "blocked", "completed", "failed", "canceled", "all"];
+/** DESIGN §4.1.3: five primary tabs, and five sub-chips while 打开 is active. */
+const PRIMARY_STATES = ["open", "completed", "failed", "canceled", "all"];
+const SUB_STATES = ["open", "waiting", "ready", "claimed", "blocked"];
 
 test("WEB: 390 同步——出站失败说明换行，重试在视口与裁切面内", async () => {
   const view = await openSync(390);
@@ -141,7 +156,7 @@ test("WEB（非 CI 覆盖）: board 主区占据首屏，频道说明默认收�
   }
 }, 120_000);
 
-test("WEB: 390 队列——九态页签换成两行、未被压扁，选中页签有自己的下划线", async () => {
+test("WEB: 390 队列——5 主 tab + 5 子 chips，未见挤压或裁切，子筛选原地收窄", async () => {
   const view = await openBoard(390);
   if (!(await browserTarget(view))) return;
   await view.waitFor("id:board-queue");
@@ -151,11 +166,10 @@ test("WEB: 390 队列——九态页签换成两行、未被压扁，选中页�
   expect(tablist).toBeDefined();
   expect(right(strip!)).toBeLessThanOrEqual(390);
   const rows = new Set<number>();
-  for (const state of STATES) {
+  for (const state of PRIMARY_STATES) {
     const tab = view.layout(`id:board-state-tab-${state}`);
     expect(tab).toBeDefined();
-    // No state is squeezed into a narrow, tall box (the unwrapped list
-    // compressed 等待依赖 to 40×64), and none is cut by the strip.
+    // No primary tab is squeezed into a narrow, tall box, and none is cut.
     expect(tab!.clipped).toBe(false);
     expect(tab!.x).toBeGreaterThanOrEqual(tablist!.x);
     expect(right(tab!)).toBeLessThanOrEqual(right(tablist!));
@@ -163,15 +177,38 @@ test("WEB: 390 队列——九态页签换成两行、未被压扁，选中页�
     expect(tab!.width).toBeGreaterThanOrEqual(44);
     rows.add(tab!.y);
   }
-  // Two rows of 44px tabs (plus the row gap) instead of one clipped line.
+  expect(rows.size).toBeGreaterThanOrEqual(1);
+  // The open tab carries its five sub-chips; each is a real 44px target.
+  const chips = view.layout("id:board-state-chips");
+  expect(chips).toBeDefined();
+  expect(chips!.clipped).toBe(false);
+  expect(right(chips!)).toBeLessThanOrEqual(390);
+  expect(view.texts()).toContain("全部打开");
+  const chipRows = new Set<number>();
+  for (const state of SUB_STATES) {
+    const chip = view.layout(`id:board-state-chip-${state}`);
+    expect(chip).toBeDefined();
+    expect(chip!.clipped).toBe(false);
+    expect(chip!.x).toBeGreaterThanOrEqual(chips!.x);
+    expect(right(chip!)).toBeLessThanOrEqual(right(chips!));
+    expect(chip!.height).toBeLessThanOrEqual(45);
+    expect(chip!.height).toBeGreaterThanOrEqual(44);
+    expect(chip!.width).toBeGreaterThanOrEqual(44);
+    chipRows.add(chip!.y);
+  }
+  expect(chipRows.size).toBeGreaterThanOrEqual(1);
   expect(strip!.height).toBeGreaterThanOrEqual(80);
-  expect(rows.size).toBeGreaterThanOrEqual(2);
-  expect(Math.max(...rows) - Math.min(...rows)).toBeGreaterThanOrEqual(44);
-  // 全部 is visible and pressable without a sideways drag; open stays one press away.
+  // The blocked chip narrows the open list in place; 全部 leaves the open
+  // family and hides the chips; 打开 brings them back.
+  await view.press("id:board-state-chip-blocked");
+  await view.waitFor("id:board-row-814", { timeout: 20_000 });
+  expect(view.shows("id:board-row-812")).toBe(false);
   await view.press("id:board-state-tab-all");
   await view.waitFor("id:board-row-822", { timeout: 20_000 });
+  expect(view.shows("id:board-state-chips")).toBe(false);
   await view.press("id:board-state-tab-open");
   await view.waitFor("id:board-row-812", { timeout: 20_000 });
+  expect(view.shows("id:board-state-chips")).toBe(true);
   // P2: the selected tab carries its own 2px underline (the desktop
   // indicator's foreground) because a wrapped list has no shared bottom edge.
   const selected = view.layout("id:board-state-tab-open");
@@ -184,7 +221,8 @@ test("WEB: 390 队列——九态页签换成两行、未被压扁，选中页�
   expect(underline!.x).toBeGreaterThanOrEqual(selected!.x);
   expect(right(underline!)).toBeLessThanOrEqual(right(selected!));
   expect(bottom(underline!)).toBeLessThanOrEqual(bottom(selected!) + 1);
-  expect(view.viewStyle("id:board-state-tab-open-underline")?.backgroundColor).toBe("#d4d4d4ff");
+  // The underline reads the theme foreground; accept both shipped palettes.
+  expect(["#d4d4d4ff", "#e7ece7ff"]).toContain(view.viewStyle("id:board-state-tab-open-underline")?.backgroundColor);
   // Only the selected tab has one.
   expect(view.shows("id:board-state-tab-all-underline")).toBe(false);
 }, 120_000);
@@ -203,7 +241,7 @@ test("WEB: 320 同步——滞后指标在卡片内换行，不越过视口", as
   expect(lag!.height).toBeGreaterThan(20);
 }, 120_000);
 
-test("WEB: 1280——队列页签单行、同步失败行单行，无桌面回归", async () => {
+test("WEB: 1280——5 主 tab 单行 + 子 chips、同步失败行单行，无桌面回归", async () => {
   const view = await openBoard(1280);
   if (!(await browserTarget(view))) return;
   await view.waitFor("id:board-queue");
@@ -211,11 +249,11 @@ test("WEB: 1280——队列页签单行、同步失败行单行，无桌面回�
   const tablist = view.layout("id:board-state-tablist");
   expect(strip).toBeDefined();
   expect(tablist).toBeDefined();
-  // A single 37px-ish row; the mobile wrap/wrapper height does not reach ≥768.
-  expect(strip!.height).toBeLessThanOrEqual(44);
+  // A single 38px primary row; the chips sit below it at 32px.
+  expect(strip!.height).toBeGreaterThan(44);
   expect(tablist!.height).toBeLessThanOrEqual(44);
   const rows = new Set<number>();
-  for (const state of STATES) {
+  for (const state of PRIMARY_STATES) {
     const tab = view.layout(`id:board-state-tab-${state}`);
     expect(tab).toBeDefined();
     expect(tab!.clipped).toBe(false);
@@ -224,11 +262,21 @@ test("WEB: 1280——队列页签单行、同步失败行单行，无桌面回�
     rows.add(tab!.y);
   }
   expect(rows.size).toBe(1);
+  const chips = view.layout("id:board-state-chips");
+  expect(chips).toBeDefined();
+  expect(chips!.clipped).toBe(false);
+  for (const state of SUB_STATES) {
+    expect(view.layout(`id:board-state-chip-${state}`)).toBeDefined();
+  }
   // Desktop keeps the native indicator: no per-tab underline or tray.
   expect(view.shows("id:board-state-tab-open-underline")).toBe(false);
   expect(view.viewStyle("id:board-state-tab-open")?.backgroundColor).toBeUndefined();
   await view.press("id:board-state-tab-all");
   await view.waitFor("id:board-row-822", { timeout: 20_000 });
+  expect(view.shows("id:board-state-chips")).toBe(false);
+  await view.press("id:board-state-tab-open");
+  await view.waitFor("id:board-row-812", { timeout: 20_000 });
+  expect(view.shows("id:board-state-chips")).toBe(true);
   // Sync keeps the baseline one-line failure row: the explanation and the
   // retry share a row (no 390 stacking), with the action to its right.
   await view.press("id:board-view-sync");
@@ -291,4 +339,53 @@ test("WEB: 390 触控——同一组控件都清过 44px 下限", async () => {
   expect(heightOf(view, "id:board-new-task-channel")).toBeGreaterThanOrEqual(44);
   expect(heightOf(view, "id:board-new-task-label-key")).toBeGreaterThanOrEqual(44);
   expect(heightOf(view, "id:board-new-task-submit")).toBeGreaterThanOrEqual(44);
+}, 120_000);
+
+// ---- issue #197: P1 visual conformance -------------------------------------
+
+test("WEB: 新建任务 Sheet——桌面 480px，390 全屏 100vh 且 radius 0 (issue #197)", async () => {
+  const desktop = await openBoard(1440);
+  if (!(await browserTarget(desktop))) return;
+  await desktop.press("id:board-new-task");
+  await desktop.waitFor("id:board-new-task-text", { timeout: 20_000 });
+  // The kit panel is inset by its 16px padding plus the 1px glass border;
+  // the popup around it is the 480px face.
+  const SHEET_INSET = 17;
+  const wide = desktop.layout("id:board-new-task-sheet-panel");
+  expect(wide).toBeDefined();
+  expect(Math.round(wide!.width)).toBe(480 - SHEET_INSET * 2);
+  expect(Math.round(wide!.x)).toBe(1440 - 480 + SHEET_INSET);
+  expect(Math.round(wide!.height)).toBe(844 - SHEET_INSET * 2);
+
+  const phone = await openBoard(390);
+  await phone.press("id:board-new-task");
+  await phone.waitFor("id:board-new-task-text", { timeout: 20_000 });
+  const narrow = phone.layout("id:board-new-task-sheet-panel");
+  expect(narrow).toBeDefined();
+  expect(Math.round(narrow!.width)).toBe(390 - SHEET_INSET * 2);
+  expect(Math.round(narrow!.height)).toBe(844 - SHEET_INSET * 2);
+  expect(Math.round(narrow!.x)).toBe(SHEET_INSET);
+  expect(Math.round(narrow!.y)).toBe(SHEET_INSET);
+  // The fixed footer stays visible at the bottom of the full-screen sheet.
+  const submit = phone.layout("id:board-new-task-submit");
+  expect(submit).toBeDefined();
+  expect(bottom(submit!)).toBeLessThanOrEqual(844);
+}, 120_000);
+
+test("WEB: sync/automation 403 只留安静的权限卡（无页头/实时/视图 tab）(issue #197)", async () => {
+  const sync = await harness(1440, "sync-reader");
+  if (!(await browserTarget(sync))) return;
+  await sync.waitFor("id:board-sync-permission", { timeout: 20_000 });
+  expect(sync.shows("id:board-sync")).toBe(false);
+  expect(sync.shows("id:board-header")).toBe(false);
+  expect(sync.shows("id:board-live")).toBe(false);
+  expect(sync.shows("id:board-refresh")).toBe(false);
+  expect(sync.shows("id:board-view-tabs")).toBe(false);
+
+  const automation = await harness(390, "automation-reader");
+  await automation.waitFor("id:board-automation-permission", { timeout: 20_000 });
+  expect(automation.shows("id:board-automation")).toBe(false);
+  expect(automation.shows("id:board-header")).toBe(false);
+  expect(automation.shows("id:board-live")).toBe(false);
+  expect(automation.shows("id:board-view-tabs")).toBe(false);
 }, 120_000);

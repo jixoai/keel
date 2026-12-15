@@ -565,8 +565,8 @@ function AutomationContent() {
       <If when={phase() === "error" && !data()}>
         <PageError
           testID="board-automation-error"
-          title={boardFailureCopy(error() ?? { kind: "network", message: t("board.failure.message.readFailed") }).title}
-          message={t("board.auto.errorKeep", { description: boardFailureCopy(error() ?? { kind: "network", message: t("board.failure.message.readFailed") }).description })}
+          title={boardFailureCopy(error() ?? { kind: "network", message: t("board.failure.message.readFailed") }, "read").title}
+          message={t("board.auto.errorKeep", { description: boardFailureCopy(error() ?? { kind: "network", message: t("board.failure.message.readFailed") }, "read").description })}
           requestId={error()?.requestId}
           requestLabel={t("board.common.requestIdLabel")}
           retryLabel={t("board.common.retry")}

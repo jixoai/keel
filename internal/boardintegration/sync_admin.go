@@ -25,6 +25,7 @@ import (
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/accesswire"
 	"github.com/jixoai/keel/internal/boardconfigstore"
+	"github.com/jixoai/keel/internal/store"
 
 	boardsync "github.com/jixoai/keel-board/sync"
 )
@@ -37,6 +38,10 @@ type syncAdmin struct {
 	tenant  uuid.UUID
 	next    http.Handler
 	logger  syncLogger
+	// The tenant configuration seam for board.sync.enabled (issue #197).
+	store *store.Store
+	// Drops the per-request flag cache after a switch write.
+	flags *TenantFlags
 }
 
 // syncLogger is the small logging seam; *slog.Logger satisfies it.
@@ -55,6 +60,7 @@ func (a *syncAdmin) handles(r *http.Request) bool {
 	switch r.Method {
 	case http.MethodPost:
 		return path == "/v1/board/sync/entries" || path == "/v1/board/sync/threads" ||
+			path == "/v1/board/sync/enabled" ||
 			(strings.HasPrefix(path, "/v1/board/sources/") && strings.HasSuffix(path, "/join"))
 	case http.MethodPatch:
 		return strings.HasPrefix(path, "/v1/board/sync/entries/")
@@ -73,6 +79,8 @@ func (a *syncAdmin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	path := strings.TrimSuffix(r.URL.Path, "/")
 	switch {
+	case r.Method == http.MethodPost && path == "/v1/board/sync/enabled":
+		a.setSyncEnabled(w, r, tenantID)
 	case r.Method == http.MethodPost && path == "/v1/board/sync/entries":
 		a.create(w, r, tenantID)
 	case r.Method == http.MethodPatch && strings.HasPrefix(path, "/v1/board/sync/entries/"):

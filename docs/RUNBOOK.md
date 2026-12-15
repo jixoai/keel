@@ -547,10 +547,10 @@ keel storage bind board board-pg
   （创建者自动成为 owner）或走孤儿频道认领。boot 时历史 entry 也做同一校验：不合格的
   entry 在 board sync store 停用、日志给出原因、不启动 worker，进程继续启动。
 - `board.enabled=false`：`/v1/board/*` 全部 404 `board_disabled`；`/webhooks/*` 同样 404 且
-  不读 body、不写 inbox。`board.sync.enabled=false`：核心 board 可用，`/v1/board/sync/*`、
-  `/v1/board/sources/*` 与 webhook/bridge 返回 404 `sync_disabled`。
-- 开关按请求读取（5s 缓存），关闭即时生效；打开 sync 需要重启装载 entry（`keel serve`
-  启动时从 board storage namespace 读取 `board_tenant_sync_entries`）。
+  不读 body、不写 inbox。`board.sync.enabled=false`：核心 board 可用；`GET /v1/board/sync/status`
+  与 `POST /v1/board/sync/enabled` 保持可用，其余 sync/sources/webhook/bridge 返回 404 `sync_disabled`。
+- 开关按请求读取（5s 缓存）。`POST /v1/board/sync/enabled` 需 `board.manage`，body 严格为 `{"enabled":true|false}`
+  （未知字段/尾随 JSON 400），幂等写入并失效缓存，不重启生效；structurally pending 的 entry 仍按其修复/重启语义恢复。
 - sync entry 固定属于部署租户（`[server].tenant`）：`/webhooks/{key}` 没有 tenant 段，
   其他租户的 manage 调用在管理路由上返回 404，避免存下永远收不到平台事件的 entry。
 - entry 只存 `secret_ref`（role → tenant secret 名称）；secret 值用

@@ -3530,6 +3530,12 @@ export class KeelHttp implements SettingsApi, BoardApi {
     };
   }
 
+  async boardSyncSetEnabled(enabled: boolean): Promise<{ syncEnabled: boolean }> {
+    const response = await this.boardWrite("/v1/board/sync/enabled", { enabled });
+    const body = asRecord(await response.json());
+    return { syncEnabled: body.syncEnabled === true };
+  }
+
   async boardSyncInbox(key?: string): Promise<{ dead: BoardSyncInboxItem[] }> {
     const params: string[] = ["state=dead"];
     if (key) params.push(`key=${encodeURIComponent(key)}`);

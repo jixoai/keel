@@ -102,8 +102,10 @@ import {
   unblockNote,
 } from "./state";
 
-const toneVariant = (tone: BoardTone): "destructive" | "warning" | "success" | "info" | "outline" | "secondary" =>
-  tone === "destructive" ? "destructive" : tone === "warning" ? "warning" : tone === "success" ? "success" : tone === "info" ? "info" : tone === "outline" ? "outline" : "secondary";
+const toneVariant = (
+  tone: BoardTone,
+): "default" | "destructive" | "warning" | "success" | "info" | "outline" | "secondary" =>
+  tone === "destructive" ? "destructive" : tone === "warning" ? "warning" : tone === "success" ? "success" : tone === "info" ? "info" : tone === "outline" ? "outline" : tone === "default" ? "default" : "secondary";
 
 const twoPane = (): boolean => windowSize().width >= 1180;
 
