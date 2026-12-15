@@ -165,7 +165,7 @@ closed); two matching manifests or an ambiguous trusted-tool declaration fail st
 
 The host generates the loopback wire URL and the secret **before** `manager.Boot`, so a
 declaring sidecar's first process starts with the same secret the handler verifies
-(`cmd/keel/serve.go:3143`). A manifest that declares only one name fails activation with
+(`cmd/keel/serve.go:3149`). A manifest that declares only one name fails activation with
 the missing name in its diagnostics; a manifest that declares neither receives neither
 value. The host-env consumer is frozen to the one audience plugin after boot, so a later
 install cannot acquire the secret without a restart that re-derives the route.
@@ -269,7 +269,7 @@ stores **no** page body, form value, blob ref, cookie or credential — there is
 for them.
 
 The table is `browser_port_journal`, with identical semantics on PostgreSQL and SQLite
-(`internal/store/schema.sql:1790`). A database CHECK repeats the unknown-only rule. The
+(`internal/store/schema.sql:1835`). A database CHECK repeats the unknown-only rule. The
 host stamps `purge_at = created_at + retention`; retention defaults to 30 days and is
 bounded to 7–90 (`internal/browserport/journal.go:39`). Purge is tenant- and time-scoped.
 A reconciliation updates the same row and never inserts a second command row.
