@@ -48,7 +48,7 @@
 - [x] 4.1 Fake CLI fixture `test/fixtures/fake-cu.mjs` (exec + read-only faces;
   modes `ok|fail|denied|multiline-fail|garbage|huge|slow|exit-nonzero|empty` plus
   read-only modes).
-- [x] 4.2 `test/sidecar.test.mjs`: 43 `node:test` cases covering success, permission
+- [x] 4.2 `test/sidecar.test.mjs`: 44 `node:test` cases covering success, permission
   refusal, timeout, oversized output, missing CLI, non-zero exit, non-JSON stdout,
   multi-line receipts, probes, cancellation, serialization, environment isolation,
   probe-code parity for a missing CLI, `close` child reaping, host reserved-key
@@ -82,8 +82,8 @@
 
 ## 7. Verification (commands and results)
 
-- [x] 7.1 `node --test plugins/keel.computer-use/test/*.test.mjs` → `tests 43`,
-  `pass 43`, `fail 0`.
+- [x] 7.1 `node --test plugins/keel.computer-use/test/*.test.mjs` → `tests 44`,
+  `pass 44`, `fail 0`.
 - [x] 7.2 `go test ./plugins/keel.computer-use/test/` → 3 tests pass
   (release gate, lifecycle, outside-root refusal).
 - [x] 7.3 `go test ./internal/pluginpkg/` → ok (the official-package gate that scans
