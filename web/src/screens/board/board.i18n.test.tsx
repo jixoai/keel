@@ -32,6 +32,9 @@ async function openBoard(locale: "en" | "zh-CN", width = 1440) {
 const FIXTURE_DATA = [
   "李娜",
   "陈墨",
+  // The Project embedding's sample Bot actor (a real Board actor's handle is
+  // the Bot ID; the display name is fixture data, not board copy).
+  "客服一号",
   "林岚",
   "周谨",
   "发布员·小铖",

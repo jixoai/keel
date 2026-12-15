@@ -1,0 +1,73 @@
+[server] ✓ built the Rust crate nsh-extra (1.5s)
+
+[server] ✓ ran wasm-bindgen 0.2.129 on the web runtime (1.3s)
+
+[server] ✓ built App.tsx (4.9 MB js, 3.6 MB bytecode, 279ms)
+→ open in a browser: http://127.0.0.1:13687/
+
+[server]   on this network: http://192.168.31.198:13687/
+
+[server] ready after 5 polls
+[server] • Web (Chrome) connected, build 1
+
+PASS 1280x900-dark-project-page: no horizontal overflow {"width":1280,"bodyWidth":1280}
+PASS 1280x900-dark-project: element inside the viewport width {"elementWidth":267,"viewport":1280}
+PASS 1280x900-dark: project section shows the member Bot's task {"snippet":"KEEL\n工作台\n4\n工作\n任务\n员工\n团队\n设置\n工作\n新建\n新建项目\nBots\nProjects\nSessions\n发布准备\n客服一号 · 是否在 22:00–…\n2 Bot\n添加成员 Bot\n客服一号\n客服专员\n发布审批\n等待确认\n是否在 22:00–23:00 窗口发…\n刚刚\n发布准备\n查看其余 1 条会话\n订单查询\n订单专家\n并行工具检查\n检查 api、worker、web 三个…\n刚刚\n发布准备\nBoard 工作\n2 条任务\n按项目成员 Bot 在 Board 上的署名（创建、负责或\n指派）关联；Board 仍由 Board 模块管理。\nwork/production · 1\nwork/release · 1\n#824 核对渠道 B 的重复退款流水\n可认领\n#798 上线新的渠道对账任务\n等待依赖\n1 条回复\n在 Board 中查看\nKeel\n从一件事开始\n说清你想完成什么。K"}
+PASS 1280x900-dark: project section does not show another actor's task {}
+PASS 1280x900-dark: project section names the channel {}
+PASS 1280x900-dark: project section states the attribution {}
+PASS 1280x900-dark-board: no horizontal overflow {"width":1280,"bodyWidth":1280}
+PASS 1280x900-dark: board keeps the project's task {}
+PASS 1280x900-dark: board hides the other actor's task {}
+PASS 1280x900-dark: board shows the project chip {}
+PASS 1280x900-dark: board offers the project select {}
+PASS 1280x900-dark: back-to-project control exists {}
+[server] • Web (Chrome) connected, build 1
+
+[server] • Web (Chrome) disconnected
+
+PASS 1280x900-light-project-page: no horizontal overflow {"width":1280,"bodyWidth":1280}
+PASS 1280x900-light-project: element inside the viewport width {"elementWidth":267,"viewport":1280}
+PASS 1280x900-light: project section shows the member Bot's task {"snippet":"KEEL\n工作台\n4\n工作\n任务\n员工\n团队\n设置\n工作\n新建\n新建项目\nBots\nProjects\nSessions\n发布准备\n客服一号 · 是否在 22:00–…\n2 Bot\n添加成员 Bot\n客服一号\n客服专员\n发布审批\n等待确认\n是否在 22:00–23:00 窗口发…\n刚刚\n发布准备\n查看其余 1 条会话\n订单查询\n订单专家\n并行工具检查\n检查 api、worker、web 三个…\n刚刚\n发布准备\nBoard 工作\n2 条任务\n按项目成员 Bot 在 Board 上的署名（创建、负责或\n指派）关联；Board 仍由 Board 模块管理。\nwork/production · 1\nwork/release · 1\n#824 核对渠道 B 的重复退款流水\n可认领\n#798 上线新的渠道对账任务\n等待依赖\n1 条回复\n在 Board 中查看\nKeel\n从一件事开始\n说清你想完成什么。K"}
+PASS 1280x900-light: project section does not show another actor's task {}
+PASS 1280x900-light: project section names the channel {}
+PASS 1280x900-light: project section states the attribution {}
+PASS 1280x900-light-board: no horizontal overflow {"width":1280,"bodyWidth":1280}
+PASS 1280x900-light: board keeps the project's task {}
+PASS 1280x900-light: board hides the other actor's task {}
+PASS 1280x900-light: board shows the project chip {}
+PASS 1280x900-light: board offers the project select {}
+PASS 1280x900-light: back-to-project control exists {}
+[server] • Web (Chrome) connected, build 1
+
+[server] • Web (Chrome) disconnected
+
+PASS 390x844-dark-project-page: no horizontal overflow {"width":390,"bodyWidth":390}
+PASS 390x844-dark-project: element inside the viewport width {"elementWidth":362,"viewport":390}
+PASS 390x844-dark: project section shows the member Bot's task {"snippet":"工作台\n4\n工作\n新建\n新建项目\nBots\nProjects\nSessions\n发布准备\n客服一号 · 是否在 22:00–23:00 窗口发布…\n2 Bot\n添加成员 Bot\n客服一号\n客服专员\n发布审批\n等待确认\n是否在 22:00–23:00 窗口发布 Keel 0.1.0？\n刚刚\n发布准备\n查看其余 1 条会话\n订单查询\n订单专家\n并行工具检查\n检查 api、worker、web 三个服务的健康状…\n刚刚\n发布准备\nBoard 工作\n2 条任务\n按项目成员 Bot 在 Board 上的署名（创建、负责或指派）关联；\nBoard 仍由 Board 模块管理。\nwork/production · 1\nwork/release · 1\n#824 核对渠道 B 的重复退款流水\n可认领\n#798 上线新的渠道对账任务\n等待依赖\n1 条回复\n在 Board 中查看\n工作\n任务\n员工\n团队\n设置"}
+PASS 390x844-dark: project section does not show another actor's task {}
+PASS 390x844-dark: project section names the channel {}
+PASS 390x844-dark: project section states the attribution {}
+PASS 390x844-dark-board: no horizontal overflow {"width":390,"bodyWidth":390}
+PASS 390x844-dark: board keeps the project's task {}
+PASS 390x844-dark: board hides the other actor's task {}
+PASS 390x844-dark: board shows the project chip {}
+PASS 390x844-dark: phone keeps the project in the filter sheet entry {}
+PASS 390x844-dark: back-to-project control exists {}
+[server] • Web (Chrome) connected, build 1
+
+[server] • Web (Chrome) disconnected
+
+PASS 390x844-light-project-page: no horizontal overflow {"width":390,"bodyWidth":390}
+PASS 390x844-light-project: element inside the viewport width {"elementWidth":362,"viewport":390}
+PASS 390x844-light: project section shows the member Bot's task {"snippet":"工作台\n4\n工作\n新建\n新建项目\nBots\nProjects\nSessions\n发布准备\n客服一号 · 是否在 22:00–23:00 窗口发布…\n2 Bot\n添加成员 Bot\n客服一号\n客服专员\n发布审批\n等待确认\n是否在 22:00–23:00 窗口发布 Keel 0.1.0？\n刚刚\n发布准备\n查看其余 1 条会话\n订单查询\n订单专家\n并行工具检查\n检查 api、worker、web 三个服务的健康状…\n刚刚\n发布准备\nBoard 工作\n2 条任务\n按项目成员 Bot 在 Board 上的署名（创建、负责或指派）关联；\nBoard 仍由 Board 模块管理。\nwork/production · 1\nwork/release · 1\n#824 核对渠道 B 的重复退款流水\n可认领\n#798 上线新的渠道对账任务\n等待依赖\n1 条回复\n在 Board 中查看\n工作\n任务\n员工\n团队\n设置"}
+PASS 390x844-light: project section does not show another actor's task {}
+PASS 390x844-light: project section names the channel {}
+PASS 390x844-light: project section states the attribution {}
+PASS 390x844-light-board: no horizontal overflow {"width":390,"bodyWidth":390}
+PASS 390x844-light: board keeps the project's task {}
+PASS 390x844-light: board hides the other actor's task {}
+PASS 390x844-light: board shows the project chip {}
+PASS 390x844-light: phone keeps the project in the filter sheet entry {}
+PASS 390x844-light: back-to-project control exists {}
+[done] head 4f23baa8f17bae70b1d9fc7acb08b0fa6ea95f9d shots 12 checks 48

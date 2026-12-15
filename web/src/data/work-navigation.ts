@@ -70,6 +70,10 @@ class WorkNavigationStore {
   readonly projectsError = signal<string | null>(null);
   readonly pinsError = signal<string | null>(null);
   readonly apiAvailable = signal(false);
+  /** The projects read is available on its own: the Board Project filter needs
+   * only `listProjects` + `getProjectDetail` (change
+   * keel-project-board-embedding), not the pin surface. */
+  readonly projectsAvailable = signal(false);
   readonly expandedProjects = signal<string[]>([]);
   readonly selectedProjectId = signal<string | null>(null);
   readonly selectedSessionId = signal<string | null>(null);
@@ -99,6 +103,8 @@ class WorkNavigationStore {
   private generation = 0;
   private preferenceRestored = false;
   private authority = "";
+  private projectsLoaded = false;
+  private projectsTask: Promise<void> | null = null;
 
   private scope(): string {
     return `${store.currentSessionEpoch()}:${store.currentTransportGeneration()}:${can("session.read")}:${can("project.read")}:${can("session.pin")}`;
@@ -106,6 +112,10 @@ class WorkNavigationStore {
 
   private live(scope: string, api: WorkApi): boolean {
     return scope === this.scope() && api === this.api();
+  }
+
+  private liveProjects(scope: string, api: object): boolean {
+    return scope === this.scope() && api === this.projectsApi();
   }
 
   /** 登出/切换账号后丢弃账号级数据；本机视图偏好仍保留。 */
@@ -117,6 +127,8 @@ class WorkNavigationStore {
     this.authority = "";
     this.projects.set([]);
     this.projectDetails.set({});
+    this.projectsLoaded = false;
+    this.projectsTask = null;
     this.pins.set({ pins: [], sortVersion: 0 });
     this.expandedProjects.set([]);
     this.selectedProjectId.set(null);
@@ -124,6 +136,7 @@ class WorkNavigationStore {
     this.projectsError.set(null);
     this.pinsError.set(null);
     this.apiAvailable.set(false);
+    this.projectsAvailable.set(false);
     this.loading.set(false);
     this.refreshing.set(false);
   }
@@ -156,6 +169,61 @@ class WorkNavigationStore {
     return apiWithWorkSurface(store.identityApi());
   }
 
+  /** The Project-only read surface: list + detail. The Board Project filter
+   * must not depend on the pin methods, which ship separately in an older
+   * transport. */
+  private projectsApi(): Pick<WorkApi, "listProjects" | "getProjectDetail"> | null {
+    if (this.apiOverride) return this.apiOverride;
+    const api = store.identityApi() as Partial<WorkApi> | null;
+    if (!api || typeof api.listProjects !== "function" || typeof api.getProjectDetail !== "function") return null;
+    return api as Pick<WorkApi, "listProjects" | "getProjectDetail">;
+  }
+
+  /** Load Projects + details for a surface outside the Work screen (the Board
+   * Project filter). Idempotent; a concurrent Work refresh may also read, and
+   * both writers use the same signals. */
+  async ensureProjects(): Promise<void> {
+    if (!can("project.read")) {
+      this.projects.set([]);
+      this.projectDetails.set({});
+      this.projectsAvailable.set(false);
+      this.projectsLoaded = false;
+      return;
+    }
+    const api = this.projectsApi();
+    if (!api) {
+      this.projectsAvailable.set(false);
+      return;
+    }
+    this.projectsAvailable.set(true);
+    if (this.projectsLoaded) return;
+    if (this.projectsTask) {
+      await this.projectsTask;
+      return;
+    }
+    const scope = this.scope();
+    const live = () => this.liveProjects(scope, api);
+    this.projectsTask = (async () => {
+      try {
+        const projects = await api.listProjects();
+        if (!live()) return;
+        const entries = await Promise.all(projects.map(async (project) => [project.projectId, await api.getProjectDetail(project.projectId)] as const));
+        if (!live()) return;
+        this.projects.set(projects);
+        this.projectDetails.set(Object.fromEntries(entries));
+        this.projectsError.set(null);
+        this.projectsLoaded = true;
+      } catch (error) {
+        if (live()) this.projectsError.set(errorMessageOf(error));
+      } finally {
+        // This task is the module's only one: a concurrent caller awaited it
+        // instead of starting a second read.
+        this.projectsTask = null;
+      }
+    })();
+    await this.projectsTask;
+  }
+
   async restorePreference(): Promise<void> {
     if (this.preferenceRestored) return;
     this.preferenceRestored = true;
@@ -173,8 +241,15 @@ class WorkNavigationStore {
   }
 
   navigateToProject(projectId: string, sessionId: string): void {
-    this.selectedProjectId.set(projectId);
+    this.focusProject(projectId);
     this.selectedSessionId.set(sessionId);
+  }
+
+  /** Open Projects mode on one Project (the Board filter's `返回项目` link).
+   * No session is selected: the destination is the Project, not a row. */
+  focusProject(projectId: string): void {
+    this.selectedProjectId.set(projectId);
+    this.selectedSessionId.set(null);
     this.expandedProjects.set([...new Set([...this.expandedProjects(), projectId])]);
     this.selectMode("projects");
   }
@@ -244,6 +319,8 @@ class WorkNavigationStore {
           this.projects.set([]);
           this.projectDetails.set({});
           this.projectsError.set(null);
+          this.projectsLoaded = false;
+          this.projectsAvailable.set(false);
           return;
         }
         try {
@@ -255,6 +332,8 @@ class WorkNavigationStore {
           this.projects.set(projects);
           this.projectDetails.set(Object.fromEntries(entries));
           this.projectsError.set(null);
+          this.projectsLoaded = true;
+          this.projectsAvailable.set(true);
         } catch (error) {
           if (live()) this.projectsError.set(errorMessageOf(error));
         }

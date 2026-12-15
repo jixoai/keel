@@ -628,6 +628,17 @@ function App() {
     // one's tasks, threads, tokens or sync state.
     boardStore.reset();
   });
+  // The Work screen's Project Board section (change
+  // keel-project-board-embedding) may open the board read/stream; leaving the
+  // workspace or the Board route drops it. Route switches mount/unmount the
+  // screens through `<If>`, so this root effect is the one lifecycle hook that
+  // always runs. Board state never crosses routes on its own: the Board page
+  // re-parses its URL filter on mount.
+  effect(() => {
+    const route = store.route();
+    if (route === "workspace" || route === "board") return;
+    boardStore.reset();
+  });
   // One scrollbar language for the whole app: a quiet, token-coloured thumb
   // instead of the platform's light indicator on the dark surface.
   let scrollbarThemed = false;

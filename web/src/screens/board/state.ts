@@ -50,6 +50,10 @@ export const newScheduleChannel = signal("");
 export const newScheduleText = signal("");
 export const newScheduleEvery = signal(3600);
 export const filterSheetOpen = signal(false);
+/** Re-run the Project filter resolution (the Board filter's retry). The
+ * resolver lives in the page's route effect; this token only asks it to read
+ * again. */
+export const projectFilterRetry = signal(0);
 export const shortcutHelpOpen = signal(false);
 export const moreSheetOpen = signal(false);
 export const replyDraft = signal("");
@@ -104,6 +108,7 @@ export function resetBoardUi(): void {
   newScheduleText.set("");
   newScheduleEvery.set(3600);
   filterSheetOpen.set(false);
+  projectFilterRetry.set(0);
   shortcutHelpOpen.set(false);
   moreSheetOpen.set(false);
   replyDraft.set("");

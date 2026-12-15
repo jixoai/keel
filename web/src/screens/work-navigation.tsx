@@ -1,11 +1,15 @@
 // #228 Phase 3 · 2026-12-14：一份 Session 索引，三种工作投影；项目与 Pin 仅读写既有服务端契约。
 import { Clipboard, cleanup, effect, LayoutAnimation, signal, Text, View } from "nsh";
+import { t } from "nsh/i18n";
 import type { SessionSummary } from "../data/contract";
 import { cachedFileWebTicket, prefetchFileTickets } from "../data/attachments";
 import { iconBlobUrl, requiresFileTicket } from "../data/blob-image";
 import type { BotAvatar } from "../data/identity";
 import { botAccess } from "../data/bots";
+import { can as featureCan } from "../data/capabilities";
+import { boardStateLabel, boardStore, defaultBoardQuery, boardSearchOf } from "../data/board";
 import { can } from "../data/permissions";
+import { projectBoardActorIds, projectBoardWorkOf } from "../data/project-board";
 import { createSessionFromWorkspace } from "../data/session-create";
 import { exportAvailable, exportSummary, searchAvailable, sessionQueryAccess } from "../data/session-query";
 import { store } from "../data/store";
@@ -59,7 +63,7 @@ import {
   WORKSPACE_SHELL_HEADER_HEIGHT_PX,
 } from "../ui/kit";
 import { requestDelete } from "./delete-dialog";
-import { isMobile } from "./books/common";
+import { isMobile, StateNote } from "./books/common";
 import { BotMark } from "./books/bot-mark";
 import { canFreezeSession, openSessionFreeze } from "./session-freeze";
 import { queueDetail, runStateLabel, sessionState } from "../ui/run-state";
@@ -664,6 +668,200 @@ function ProjectBotGroup(props: {
   );
 }
 
+/** Project × Board read-only embedding (change keel-project-board-embedding).
+ *
+ * The Project's Board work is derived from existing facts — the Project's Bots
+ * (explicit members plus linked-session Bots) and the Board actor whose handle
+ * is that Bot ID — then read through the board data layer so the SSE stream is
+ * the one live channel. The copy says "project member Bots' Board work": this
+ * is not a Project-owned Board and not a second mapping table. */
+function ProjectBoardSection(props: { project: WorkProject; botIds: string[] }) {
+  const enabled = () => featureCan("board") && can("board.read");
+  const actorIds = () => new Set(projectBoardActorIds(boardStore.actors(), props.botIds));
+  const work = () => projectBoardWorkOf(boardStore.cache(), boardStore.queueIds(), actorIds());
+  const boardReady = () => boardStore.phase() === "ready";
+  const phase = ():
+    | "hidden"
+    | "permission"
+    | "loading"
+    | "error"
+    | "empty"
+    | "success" => {
+    if (!featureCan("board")) return "hidden";
+    if (!can("board.read")) return "permission";
+    if (!boardReady()) {
+      if (boardStore.phase() === "loading" || boardStore.phase() === "idle") return "loading";
+      if (boardStore.phase() === "permission") return "permission";
+      return "error";
+    }
+    if (boardStore.queueError() !== null && boardStore.queueIds().length === 0) return "error";
+    if (work().tasks.length === 0) return "empty";
+    return "success";
+  };
+  const boardSearch = () => boardSearchOf({ ...defaultBoardQuery(), state: "all", project: props.project.projectId });
+  const openWork = () => store.openBoard("queue", null, boardSearch());
+  const openTask = (id: string) => store.openBoard("queue", id, boardSearch());
+  const reload = () => boardStore.reset();
+  // One board read for the whole Work screen; the first expanded Project opens
+  // it, and the Projects projection needs every state (the queue's default
+  // "open" would hide completed work). The query is reset when the Board route
+  // mounts from its own URL, so this does not leak into the Board page.
+  effect(() => {
+    if (!enabled()) return;
+    if (boardStore.phase() === "idle") {
+      void boardStore.open().then(() => {
+        if (boardStore.query().state !== "all" || boardStore.query().project) {
+          void boardStore.setQuery({ state: "all", project: "" });
+        }
+      });
+      return;
+    }
+    if (boardStore.phase() === "ready" && (boardStore.query().state !== "all" || boardStore.query().project)) {
+      void boardStore.setQuery({ state: "all", project: "" });
+    }
+  });
+  const shown = () => work().tasks.slice(0, 4);
+  return (
+    <If when={phase() !== "hidden"}>    <View
+      testID={`project-board-work-${props.project.projectId}`}
+      style={{
+        marginLeft: space.lg,
+        padding: space.md,
+        flexDirection: "column",
+        gap: space.sm,
+        backgroundColor: color.card,
+        borderWidth: 1,
+        borderColor: color.border,
+        borderRadius: radius.md,
+        ...corners(),
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+        <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
+          {t("work.project.board.title")}
+        </Text>
+        <If when={phase() === "success"}>
+          <Badge
+            testID={`project-board-count-${props.project.projectId}`}
+            variant="secondary"
+            label={t("work.project.board.count", { count: work().tasks.length })}
+          />
+        </If>
+      </View>
+      <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{t("work.project.board.note")}</Text>
+      <If when={phase() === "loading"}>
+        <View testID={`project-board-loading-${props.project.projectId}`}>
+          <Skeleton lines={2} />
+        </View>
+      </If>
+      <If when={phase() === "permission"}>
+        <StateNote
+          testID={`project-board-permission-${props.project.projectId}`}
+          tone="warning"
+          icon="lock"
+          text={t("work.project.board.permission")}
+        />
+      </If>
+      <If when={phase() === "error"}>
+        <StateNote
+          testID={`project-board-error-${props.project.projectId}`}
+          tone="danger"
+          icon="alert"
+          text={t("work.project.board.error")}
+        >
+          <Button
+            testID={`project-board-retry-${props.project.projectId}`}
+            variant="outline"
+            size="sm"
+            icon="refresh"
+            label={t("work.project.board.retry")}
+            accessibilityLabel={t("work.project.board.retryA11y")}
+            onPress={reload}
+            style={touchTargetStyle(isMobile())}
+          />
+        </StateNote>
+      </If>
+      <If when={phase() === "empty"}>
+        <Empty testID={`project-board-empty-${props.project.projectId}`} accessibilityLabel={t("work.project.board.emptyTitle")}>
+          <EmptyMedia icon="inbox" />
+          <EmptyTitle label={t("work.project.board.emptyTitle")} />
+          <EmptyDescription label={t("work.project.board.emptyBody")} />
+          <EmptyContent>
+            <Button
+              testID={`project-board-open-empty-${props.project.projectId}`}
+              variant="ghost"
+              size="sm"
+              icon="layers"
+              label={t("work.project.board.open")}
+              onPress={openWork}
+              style={touchTargetStyle(isMobile())}
+            />
+          </EmptyContent>
+        </Empty>
+      </If>
+      <If when={phase() === "success"}>
+        <View testID={`project-board-channels-${props.project.projectId}`} style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs }}>
+          <Each of={work().channels} key={(channel) => channel.path}>
+            {(channel) => (
+              <Badge
+                testID={`project-board-channel-${props.project.projectId}-${channel().path}`}
+                variant="outline"
+                icon="layers"
+                label={`${boardStore.channelLabel(channel().path)} · ${channel().tasks.length}`}
+              />
+            )}
+          </Each>
+        </View>
+        <View style={{ flexDirection: "column", gap: space.xxs }}>
+          <Each of={shown()} key={(row) => `board-${row.id}`}>
+            {(row) => (
+              <View
+                testID={`project-board-task-${props.project.projectId}-${row().id}`}
+                style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap", minHeight: rowHeight.compact }}
+              >
+                <Button
+                  testID={`project-board-open-task-${props.project.projectId}-${row().id}`}
+                  variant="ghost"
+                  size="sm"
+                  label={`#${row().id} ${row().title || t("work.project.board.untitled")}`}
+                  accessibilityLabel={t("work.project.board.openTask", { id: row().id })}
+                  onPress={() => openTask(row().id)}
+                  style={{ flex: 1, minWidth: 0, justifyContent: "flex-start" }}
+                />
+                <Badge variant="secondary" label={boardStateLabel(row().state)} />
+                <If when={row().replies > 0}>
+                  <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+                    {t("work.project.board.replies", { count: row().replies })}
+                  </Text>
+                </If>
+              </View>
+            )}
+          </Each>
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+          <If when={work().tasks.length > shown().length}>
+            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+              {t("work.project.board.more", { count: work().tasks.length - shown().length })}
+            </Text>
+          </If>
+          <View style={{ flex: 1 }} />
+          <Button
+            testID={`project-board-open-${props.project.projectId}`}
+            variant="outline"
+            size="sm"
+            icon="layers"
+            label={t("work.project.board.open")}
+            accessibilityLabel={t("work.project.board.openA11y", { name: props.project.name })}
+            onPress={openWork}
+            style={touchTargetStyle(isMobile())}
+          />
+        </View>
+      </If>
+    </View>
+    </If>
+  );
+}
+
 export function WorkNavigation(props: { onSelect: (id: string) => void; activeId: string | null; wide: boolean }) {
   let sessionOrder = "";
   effect(() => {
@@ -940,6 +1138,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                                 }}
                               </Each>
                               {botIds().length === 0 ? <Text style={{ paddingLeft: space.xl, fontSize: typeScale.sm, color: color.mutedForeground }}>项目还没有成员或会话。</Text> : null}
+                              <ProjectBoardSection project={project()} botIds={botIds()} />
                             </View>
                           ) : null}
                         </View>

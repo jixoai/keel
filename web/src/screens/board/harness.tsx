@@ -29,14 +29,17 @@
 //
 // The success writes run on the app's own fixture transport; this harness only
 // supplies the failing/permission states.
-import { effect, host, mount, View } from "nsh";
+import { effect, host, mount, Text, View } from "nsh";
 import { KeelApiError, KeelHttp } from "../../data/http";
 import type { BoardApi, BoardChannelView, BoardSyncEntryView } from "../../data/board-wire";
 import { FixtureBoard } from "../../data/fixture-board";
+import { fixtureBotId } from "../../data/fixture-identity";
 import { boardStore } from "../../data/board";
 import { setDeploymentCapabilities, setClientCapabilities } from "../../data/capabilities";
 import { setEffectivePermissions } from "../../data/permissions";
+import type { CreateProjectInput, ProjectDetail, WorkApi, WorkProject } from "../../data/work-contract";
 import { store } from "../../data/store";
+import { workNavigation } from "../../data/work-navigation";
 import { restoreAppearance } from "../../ui/appearance";
 import { restoreLocale } from "../../ui/locale";
 import { setStoredIconImagesForTest } from "../../ui/stored-icon";
@@ -68,10 +71,55 @@ const MANAGER = {
   "board.read": "tenant",
   "board.write": "tenant",
   "board.manage": "tenant",
+  "project.read": "tenant",
+  "project.manage": "tenant",
   "task.read": "team",
 } as const;
-const READER = { "board.read": "tenant", "task.read": "team" } as const;
+const READER = { "board.read": "tenant", "project.read": "tenant", "task.read": "team" } as const;
 const LEGACY = { "task.read": "team" } as const;
+
+/** The Project filter scenarios' one Project. `bot-support` is the sample
+ * Board actor whose handle is the Bot ID, so the join mirrors a live tenant. */
+const PROJECT_ID = "project-filter";
+const projectRecord: WorkProject = {
+  projectId: PROJECT_ID,
+  name: "发布准备",
+  description: "发布版本的验收、审批与资料整理。",
+  logo: {},
+  createdAt: "2026-12-14T09:00:00Z",
+  updatedAt: "2026-12-14T09:00:00Z",
+};
+const projectDetail: ProjectDetail = {
+  project: projectRecord,
+  members: [{ botId: fixtureBotId("support") }],
+  sessionIds: [],
+};
+const emptyProjectDetail: ProjectDetail = {
+  project: { ...projectRecord, projectId: "project-empty", name: "空项目" },
+  members: [{ botId: "bot-without-board-content" }],
+  sessionIds: [],
+};
+const projectApi: WorkApi = {
+  async listProjects() {
+    if (scenario() === "project-error") throw failure(500, "项目读取失败", "internal", "req-project-500");
+    if (scenario() === "project-empty") return [{ ...emptyProjectDetail.project }];
+    return [projectRecord];
+  },
+  async getProjectDetail(projectId: string) {
+    if (scenario() === "project-empty") return emptyProjectDetail;
+    if (projectId !== PROJECT_ID) throw new KeelApiError(404, "没有找到这个项目。", [], undefined, "not_found");
+    return projectDetail;
+  },
+  async createProject(input: CreateProjectInput) {
+    return { ...projectRecord, name: input.name };
+  },
+  async addProjectMember() {},
+  async removeProjectMember() {},
+  async listSessionPins() { return { pins: [], sortVersion: 0 }; },
+  async pinSession() {},
+  async unpinSession() {},
+  async reorderSessionPins() { return { pins: [], sortVersion: 0 }; },
+};
 
 function permissions(): Record<string, "own" | "team" | "tenant" | "all"> {
   switch (scenario()) {
@@ -86,6 +134,10 @@ function permissions(): Record<string, "own" | "team" | "tenant" | "all"> {
     case "channel-meta-reader":
     case "no-channels-reader":
       return { ...READER };
+    case "project-permission":
+      // board.read holds, project.read does not: the filter must name the
+      // missing key and never show an unfiltered queue.
+      return { "board.read": "tenant", "task.read": "team" };
     default:
       return { ...MANAGER };
   }
@@ -555,6 +607,7 @@ function Harness() {
     setEffectivePermissions(permissions(), false);
     const base = typeof params.base === "string" ? params.base : "";
     store.setBoardTransport(scenario() === "sse-live" && base ? new KeelHttp(base) : transport());
+    if (scenario().startsWith("project-")) workNavigation.setApiForTest(projectApi);
     store.auth.set("ok");
     boardStore.reset();
     const taskId = typeof params.task === "string" ? params.task : null;
@@ -565,9 +618,13 @@ function Harness() {
           ? "channel=ops"
           : scenario() === "channel-meta-empty"
             ? "channel=work"
-            : typeof params.search === "string"
-              ? params.search
-              : "";
+            : scenario() === "project-empty"
+              ? "project=project-empty"
+              : scenario().startsWith("project-")
+                ? `project=${PROJECT_ID}`
+                : typeof params.search === "string"
+                  ? params.search
+                  : "";
     if (scenario() === "sync-reader") store.openBoard("sync");
     else if (scenario().startsWith("sync-")) store.openBoard("sync");
     else if (scenario().startsWith("automation-")) store.openBoard("automation");
@@ -598,6 +655,7 @@ function Harness() {
         <If when={store.route() === "gone"} else={<BoardPage />}>
           <GonePage />
         </If>
+        <Text testID="harness-state">{`route=${store.route()} project=${workNavigation.selectedProjectId() ?? ""}`}</Text>
       </View>
     </BooksChrome>
   );

@@ -41,7 +41,9 @@ import {
   type BoardQuery,
 } from "../../data/board";
 import { can } from "../../data/permissions";
+import { projectBoardActorIds, projectWorkBotIds } from "../../data/project-board";
 import { store } from "../../data/store";
+import { workNavigation } from "../../data/work-navigation";
 import {
   BOOK_PAPER_MAX_WIDTH_PX,
   PageEmpty,
@@ -83,6 +85,7 @@ import {
   newTaskNeeds,
   newTaskOpen,
   newTaskText,
+  projectFilterRetry,
   resetBoardUi,
   shortcutHelpOpen,
   openDialog,
@@ -119,7 +122,8 @@ const sameQuery = (left: BoardQuery, right: BoardQuery): boolean =>
   left.labelValue === right.labelValue &&
   left.owner === right.owner &&
   left.for === right.for &&
-  left.archived === right.archived;
+  left.archived === right.archived &&
+  left.project === right.project;
 
 // ---- channel switcher -----------------------------------------------------
 
@@ -1240,6 +1244,41 @@ export function BoardPage() {
     else boardStore.closeThread();
     if (nextView === "sync") void boardStore.loadSync();
     if (nextView === "automation") void boardStore.loadAutomation();
+
+    // Resolve the Project filter (change keel-project-board-embedding). It is
+    // two existing facts joined here: the Project's Bots (explicit members +
+    // linked-session Bots) and the Board actor whose handle is that Bot ID.
+    // Reading the actor/project signals inside the effect makes a late board
+    // boot or a whoami change resolve again; `projectFilterRetry` is the
+    // reader's explicit retry.
+    projectFilterRetry();
+    if (!parsed.project) {
+      if (boardStore.projectPhase() !== "idle") boardStore.setProjectFilter("idle");
+      return;
+    }
+    if (!can("project.read")) {
+      boardStore.setProjectFilter("permission");
+      return;
+    }
+    boardStore.setProjectFilter("loading");
+    void (async () => {
+      await workNavigation.ensureProjects();
+      if (token !== routeToken) return;
+      if (!workNavigation.projectsAvailable()) {
+        boardStore.setProjectFilter("disabled");
+        return;
+      }
+      const detail = workNavigation.projectDetails()[parsed.project];
+      if (!detail) {
+        boardStore.setProjectFilter("error", [], workNavigation.projectsError() ?? null);
+        return;
+      }
+      const botIds = projectWorkBotIds(
+        { members: detail.members, sessionIds: detail.sessionIds },
+        store.sessions(),
+      );
+      boardStore.setProjectFilter("ready", projectBoardActorIds(boardStore.actors(), botIds));
+    })();
   });
 
   keymap.bind(

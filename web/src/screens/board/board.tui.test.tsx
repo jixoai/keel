@@ -129,6 +129,55 @@ test("TUI: 任务队列——状态 tabs、最早优先、行内状态/依赖/�
   expect(view.shows("id:board-row-812")).toBe(false);
 }, 120_000);
 
+test("TUI: Project 筛选只显示项目 Bot 的任务，打开任务保留筛选并可返回项目", async () => {
+  const view = await harness(1440, "project-filter");
+  await view.waitFor("id:board-row-798", { timeout: 20_000 });
+  // The sample Project includes bot-support; #798 (for) and #824 (for) are
+  // its Board work. #812 is the same viewer's claim but not this Project's Bot.
+  expect(view.shows("id:board-row-824")).toBe(true);
+  expect(view.shows("id:board-row-812")).toBe(false);
+  expect(view.shows("id:board-row-809")).toBe(false);
+  expect(view.shows("id:board-filter-project")).toBe(true);
+  expect(view.texts().join("\n")).toContain("项目：发布准备");
+  // A task thread keeps the Project filter in the address, and Back returns to
+  // the filtered queue (not an unfiltered one).
+  await view.press("id:board-row-824");
+  await view.waitFor("id:board-task-page", { timeout: 20_000 });
+  await view.press("id:board-task-back");
+  await view.waitFor("id:board-row-824", { timeout: 20_000 });
+  expect(view.shows("id:board-row-812")).toBe(false);
+  // 返回项目 selects Projects mode and expands the Project.
+  await view.press("id:board-project-back");
+  await view.waitFor("text:/route=workspace project=project-filter/", { timeout: 20_000 });
+}, 120_000);
+
+test("TUI: Project 筛选空态说明已读取窗口，并给出返回项目", async () => {
+  const view = await harness(1440, "project-empty");
+  await view.waitFor("id:board-queue-empty-project", { timeout: 20_000 });
+  const texts = view.texts().join("\n");
+  expect(texts).toContain("当前已读取的任务里没有这个项目的工作");
+  expect(view.shows("id:board-project-empty-back")).toBe(true);
+  // The project filter itself is available; only the intersection is empty.
+  expect(view.shows("id:board-filter-project")).toBe(true);
+}, 120_000);
+
+test("TUI: Project 筛选缺少 project.read 时给权限面，不显示未过滤队列", async () => {
+  const view = await harness(1440, "project-permission");
+  await view.waitFor("id:board-project-permission", { timeout: 20_000 });
+  expect(view.shows("id:board-filter-project")).toBe(false);
+  expect(view.shows("id:board-row-798")).toBe(false);
+  expect(view.texts().join("\n")).toContain("project.read");
+  await view.press("id:board-project-clear-permission");
+  await view.waitFor("id:board-row-812", { timeout: 20_000 });
+}, 120_000);
+
+test("TUI: Project 筛选读取失败时给错误面与重试", async () => {
+  const view = await harness(1440, "project-error");
+  await view.waitFor("id:board-project-error", { timeout: 20_000 });
+  expect(view.shows("id:board-project-retry")).toBe(true);
+  expect(view.shows("id:board-row-798")).toBe(false);
+}, 120_000);
+
 test("TUI: board 次要频道栏默认收起并可通过键盘按钮展开", async () => {
   const view = await openBoardAt(390, 844);
   await view.waitFor("id:board-queue");

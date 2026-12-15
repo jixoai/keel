@@ -19,7 +19,9 @@ import {
   setClientCapabilities,
   setDeploymentCapabilities,
 } from "../data/capabilities";
-import { KeelHttp, type FetchLike } from "../data/http";
+import { KeelHttp, KeelApiError, type FetchLike } from "../data/http";
+import { FixtureBoard } from "../data/fixture-board";
+import { fixtureBotId } from "../data/fixture-identity";
 import { setIconUploaderForTest } from "../data/blob-image";
 import { setIconRendererForTest } from "../data/icon-save";
 import { setIconSaveAvailableForTest } from "../data/icon-image";
@@ -90,6 +92,32 @@ const identityApi = {
   },
 } as unknown as IdentityApi;
 
+// Project × Board harness scenarios: the section's five states. The Project's
+// member Bot is the sample Board actor (handle == Bot ID), so the success path
+// joins real fixture tasks; permission/empty/error vary one fact at a time.
+const boardScenario = scenario().startsWith("project-board-");
+const HARNESS_PROJECT_ID = "project-board-harness";
+const harnessProject: WorkProject = {
+  projectId: HARNESS_PROJECT_ID,
+  name: "发布准备",
+  description: "发布版本的验收、审批与资料整理。",
+  logo: {},
+  createdAt: "2026-12-14T09:00:00Z",
+  updatedAt: "2026-12-14T09:00:00Z",
+};
+const harnessProjectDetail = (memberBotId: string): ProjectDetail => ({
+  project: harnessProject,
+  members: [{ botId: memberBotId }],
+  sessionIds: [],
+});
+const projectBoardWorkApi: WorkApi = {
+  ...workApi,
+  async listProjects() { return [harnessProject]; },
+  async getProjectDetail() {
+    return harnessProjectDetail(scenario() === "project-board-empty" ? "bot-without-board-content" : fixtureBotId("support"));
+  },
+};
+
 const fetchStub: FetchLike = async (input) => {
   const path = String(input).split("?")[0];
   if (path === "/v1/sessions") return json(200, { sessions: [] });
@@ -121,17 +149,48 @@ store.mergeSessionsForTest([
 ]);
 
 resetCapabilitiesForTest();
-setClientCapabilities({ "session.search": true, "session.export": exportOn });
-setDeploymentCapabilities({ features: { "session.search": true, "session.export": exportOn } });
+setClientCapabilities({ "session.search": true, "session.export": exportOn, board: boardScenario });
+setDeploymentCapabilities({ features: { "session.search": true, "session.export": exportOn, board: boardScenario } });
 
 if (apiScenario) {
   store.setIdentityTransport(identityApi);
   store.useHTTPForTest(new KeelHttp("", fetchStub));
 }
 
+if (boardScenario) {
+  // `project-board-permission` holds project.read but not board.read; the other
+  // scenarios hold both. The section must show the missing key, never an empty
+  // list or a dead join.
+  setEffectivePermissions(
+    {
+      "session.read": "own",
+      "project.read": "own",
+      "project.manage": "own",
+      "session.pin": "own",
+      ...(scenario() === "project-board-permission" ? {} : { "board.read": "tenant" as const }),
+    },
+    false,
+  );
+  workNavigation.setApiForTest(projectBoardWorkApi);
+  const board = new FixtureBoard();
+  if (scenario() === "project-board-error") {
+    board.boardTasks = async () => {
+      throw new KeelApiError(500, "Board 读取失败", [], undefined, "internal", {}, "req-board-500");
+    };
+  }
+  store.setBoardTransport(board);
+}
+
 // The Work surface's default mode is Bots; this harness reads the Sessions row
-// whose menu carries the export action.
-workNavigation.selectMode("sessions");
+// whose menu carries the export action. The Project section scenarios start in
+// Projects mode but the Project is expanded by the test after the async
+// projection arrives (a module-level toggle would be cleared by ensureLoaded's
+// first scope change).
+if (boardScenario) {
+  workNavigation.selectMode("projects");
+} else {
+  workNavigation.selectMode("sessions");
+}
 
 const switchAccount = (): void => {
   store.resetAuthForTest();
