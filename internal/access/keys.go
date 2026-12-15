@@ -89,6 +89,10 @@ const (
 	// key is tenant-scoped and the blob store carries the tenant predicate.
 	KeyFileRead  = "file.read"
 	KeyFileWrite = "file.write"
+	// KeyFileFetch is the outbound-URL fetch action: it writes a blob from a
+	// server-side download, so it is a separate high-risk key and never implied
+	// by file.write.
+	KeyFileFetch = "file.fetch"
 
 	// Media gateway capabilities. media.read is discovery; media.invoke spends
 	// the deployment's provider credential.
@@ -351,6 +355,7 @@ var keyCatalog = []KeySpec{
 	// Files (tenant blob storage).
 	key(KeyFileRead, "Read files", RiskNormal, RelationNone, tenantScopes...),
 	key(KeyFileWrite, "Write files", RiskHigh, RelationNone, tenantScopes...),
+	key(KeyFileFetch, "Fetch files from URLs", RiskHigh, RelationNone, tenantScopes...),
 
 	// Media gateway.
 	key(KeyMediaRead, "Read media capabilities", RiskNormal, RelationNone, tenantScopes...),

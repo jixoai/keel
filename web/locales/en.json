@@ -780,6 +780,7 @@
   "identity.capability.update_manage": "Install updates and change update settings",
   "identity.capability.file_read": "Read files",
   "identity.capability.file_write": "Write files",
+  "identity.capability.file_fetch": "Fetch files from URLs",
   "identity.capability.media_read": "View media capabilities",
   "identity.capability.media_invoke": "Invoke media services",
   "identity.capability.mcp_read": "View integrations",

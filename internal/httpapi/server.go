@@ -157,6 +157,8 @@ type Config struct {
 	// before accepting an attachment reference. Nil keeps the upload-time gate
 	// alone (the runtime package has no tenant rows).
 	Quota *quota.Edge
+	// URLFetch backs POST /v1/files/fetch (issue #391). Nil answers 501.
+	URLFetch URLFetcher
 	// InstanceHome and InstanceVersion name the install this process serves.
 	// /v1/health reports them so a newly downloaded binary can tell whether the
 	// listener it found serves its own KEEL_HOME (and which version) before it
@@ -295,6 +297,7 @@ func (s *Server) routes() {
 	s.registerDemoAssetRoutes()
 	s.registerDecisionRoutes()
 	s.mux.HandleFunc("POST /v1/files", s.upload)
+	s.mux.HandleFunc("POST /v1/files/fetch", s.fetchURL)
 	s.mux.HandleFunc("GET /v1/files/{id}/meta", s.fileMeta)
 	s.mux.HandleFunc("GET /v1/files/{id}/thumbnail", s.fileThumbnail)
 	s.mux.HandleFunc("GET /v1/files/{id}", s.file)

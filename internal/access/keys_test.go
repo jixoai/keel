@@ -71,7 +71,7 @@ func TestRegistryCoversAcceptanceSurface(t *testing.T) {
 		KeyPermissionRead, KeyPermissionManage,
 		KeyAuditRead,
 		KeyBoardRead, KeyBoardWrite, KeyBoardManage,
-		KeyAppRead, KeyFileRead, KeyFileWrite, KeyMediaRead, KeyMediaInvoke,
+		KeyAppRead, KeyFileRead, KeyFileWrite, KeyFileFetch, KeyMediaRead, KeyMediaInvoke,
 		KeyMCPRead, KeyMCPUse, KeySkillRead, KeySkillManage,
 		KeyNotificationRead, KeyNotificationWrite,
 		KeyShellExec, KeyTaskRead, KeyTaskWrite, KeyApprovalRead, KeyApprovalWrite, KeyDecisionAsk,
@@ -107,12 +107,12 @@ func TestRegistryCoversAcceptanceSurface(t *testing.T) {
 // number the web display catalogue and the TUI "全部能力（N 项）" assertion carry
 // (61 before change keel-lens-domain-keys, 66 after it, 69 after keel-sandbox,
 // 72 after keel-work-ia's project/pin keys, 74 after its device keys,
-// 75 after keel-session-freeze):
+// 75 after keel-session-freeze, 76 after keel-fetch-url's file.fetch):
 // a key added or removed
 // without the display catalogue moving is caught here with the exact number,
 // not only by the two-list comparison above.
 func TestRegistryCatalogSize(t *testing.T) {
-	const wantCatalogSize = 75
+	const wantCatalogSize = 76
 	if got := len(Keys()); got != wantCatalogSize {
 		t.Fatalf("registry has %d keys, want %d; update internal/access/keys.go, web/src/data/permission-catalog.ts and the TUI catalogue assertion together", got, wantCatalogSize)
 	}

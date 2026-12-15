@@ -63,13 +63,13 @@ handle to the events table (`docs/LOADOUT.md` §7).
 
 `keel serve` is the single process that hosts the Harness. It boots the store,
 the contract kernel, the service graph (default loadout) and the product layer
-in that order, and it owns every shutdown order (`cmd/keel/serve.go:78`,
+in that order, and it owns every shutdown order (`cmd/keel/serve.go:79`,
 `:213`, `:430`).
 
 ```
 keel serve (one process)
 ├─ HTTP edge            /v1/tenants, /v1/sessions/{id}/input, /v1/sessions/{id}/events[/stream],
-│                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:266
+│                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:268
 ├─ Product API (Harness API)
 │   ├─ discovery        GET /v1/capabilities                        internal/harnessapi/api.go:819
 │   ├─ sessions         GET /v1/sessions, POST …/{id}/cancel        internal/harnessapi/api.go:587
@@ -170,10 +170,10 @@ This site uses three tiers, and every row below names the tier it is in:
 | Creation mode (`keel.creation`) | Implemented actions/template; end-to-end gate G8 Deferred | [Creation mode](/harness/creation-mode) |
 | Official plugin suite coverage matrix | Implemented (catalog + CI gate); per-plugin status is the matrix's own vocabulary | [Plugins overview](/harness/plugins/) |
 
-`internal/httpapi/server.go:547` is the status-code truth for input: `201` when
+`internal/httpapi/server.go:550` is the status-code truth for input: `201` when
 the submission is created, `200` when the same `requestId` is replayed, `202`
 when the input is durable but its run waits for a group slot, and `429` only for
-tenant quota or the in-memory cap (`internal/httpapi/server.go:923`).
+tenant quota or the in-memory cap (`internal/httpapi/server.go:926`).
 
 ## 6. Where to go next
 

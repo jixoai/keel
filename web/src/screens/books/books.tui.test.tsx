@@ -193,9 +193,10 @@ test("TUI: 超管——统一叫超级管理员，概览显示全部能力", asy
   // keel-report-signoff-publish-permissions, 60 after it, 61 after
   // keel-report-read-key, 66 after keel-lens-domain-keys, 69 before
   // keel-work-ia's three keys, 72 after them, 74 after its device keys,
-  // 75 after keel-session-freeze): the display list must track
-  // `internal/access/keys.go` or the matrix hides a grantable key.
-  expect(screen).toContain("全部能力（75 项）");
+  // 75 after keel-session-freeze, 76 after keel-fetch-url's file.fetch): the
+  // display list must track `internal/access/keys.go` or the matrix hides a
+  // grantable key.
+  expect(screen).toContain("全部能力（76 项）");
   expect(screen).toContain("身份由部署决定");
   expect(view.shows("id:account-add-group-head")).toBe(false);
 });
