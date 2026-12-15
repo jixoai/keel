@@ -68,6 +68,11 @@ foreground ink with the `ew-resize` cursor (Owner v0.17 feedback).
   the builtin mark (never a broken tile).
 - The terminal host draws no image and says file selection is unavailable; the
   provider list keeps the vendor/lucide mark.
+- The server validates the reference on `PUT /v1/settings/models`: the blob
+  must be this tenant's complete raster upload (PNG/JPEG/WebP/GIF), using the
+  same `BlobMetaOf` + `identityRasterMime` check as a project logo / Bot
+  avatar. A foreign, incomplete, unknown or SVG `fileId` is a 400 field issue
+  and nothing is written or applied.
 - No schema migration: `logo` is an optional provider-document field that the
   existing tenant overlay preserves; v1 documents that never carry it are
   unchanged.

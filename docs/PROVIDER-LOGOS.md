@@ -134,6 +134,10 @@ node scripts/provider-logos-evidence.mjs before|after   # 证据
   头像存储。
 - 预览：`ProviderLogo` 的 `logoFileId` 走 `StoredIcon`；加载失败或字段缺失
   都回退到内置厂商 mark（未知 id 仍是中性占位）。
+- 服务端校验：`PUT /v1/settings/models` 对每个 provider 的 `logo.fileId`
+  做与项目 logo / Bot 头像相同的检查（`BlobMetaOf` 租户归属 + complete +
+  `identityRasterMime`）；foreign / incomplete / unknown / SVG 都是 400 字段错误，
+  文档不落库、不 apply。
 - 文档形状：`web/src/data/provider-logo.ts` 的 `parseProviderLogo` /
   `withProviderLogo` 是唯一读写入口；未带 `logo` 的旧文档不需要迁移。
 - 证据与测试：`web/src/screens/settings-provider-logo.test.ts`（纯映射与

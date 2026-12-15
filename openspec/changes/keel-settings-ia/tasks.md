@@ -7,6 +7,7 @@
 - [x] 1.5 Split 技能 into 已安装 / 可添加; keep the same write paths and test ids.
 - [x] 2.1 Provider logo upload through the identity-image pipeline; document shape + preview + fallback.
 - [x] 2.2 Provider card and editor show the custom mark; a failed load falls back to the vendor mark.
+- [x] 2.3 Server refuses foreign/incomplete/unknown/SVG logo blobs with a 400 issue and no write; mutation-checked.
 - [x] 3.1 Make the splitter's idle hairline discoverable and its hover/press line high-contrast; keep the ew-resize cursor.
 - [x] 3.2 TUI acceptance for restore, keyboard step and persistence; browser evidence for drag and reload.
 - [x] 4.1 Locale keys for every new string; no hardcoded new Chinese.

@@ -328,6 +328,14 @@ func (s *Server) applyModelSettings(ctx context.Context, tenantID uuid.UUID, exp
 	if len(issues) > 0 {
 		return settingsWriteResult{}, &settingsValidationError{issues: issues}
 	}
+	// A provider's custom mark is an identity image reference, not free-form
+	// metadata: prove the blob is this tenant's complete raster upload before
+	// the document is stored. The same refusal vocabulary as a project logo /
+	// Bot avatar keeps the client's preview and the server's acceptance in
+	// agreement.
+	if err := s.validateProviderLogos(ctx, tenantID, document); err != nil {
+		return settingsWriteResult{}, err
+	}
 	if err := s.protectReferencedProviders(ctx, tenantID, document, candidate); err != nil {
 		return settingsWriteResult{}, err
 	}
@@ -586,6 +594,94 @@ func (e *settingsProviderInUseError) Error() string {
 	return fmt.Sprintf(
 		"provider %s is referenced by %s; repoint those bindings or disable the provider instead of removing it",
 		strings.Join(providers, ", "), strings.Join(names, "; "))
+}
+
+// providerLogoWire is the only accepted provider-logo document shape:
+// {"fileId":"<uuid>"}. It mirrors store.ProjectLogo / a Bot image avatar.
+type providerLogoWire struct {
+	FileID string `json:"fileId"`
+}
+
+// validateProviderLogos refuses a models document whose providers carry a
+// custom logo that is not this tenant's complete raster image upload. It runs
+// before the store write, so a refused document never becomes the stored
+// override (and is never applied). A missing/absent logo is not an error; a
+// malformed one, a foreign or incomplete blob, and an SVG are.
+//
+// This is deliberately the same check as validatedProjectLogo / validateBotAvatar:
+// the store's blob metadata is the authority for ownership + completion, and
+// identityRasterMime is the one raster vocabulary (SVG carries script and is
+// not an identity image). Without an identity store this fails closed: a
+// document that names a logo is refused rather than stored unverified.
+func (s *Server) validateProviderLogos(ctx context.Context, tenantID uuid.UUID, document json.RawMessage) error {
+	trimmed := bytes.TrimSpace(document)
+	if len(trimmed) == 0 {
+		return nil
+	}
+	var envelope struct {
+		Providers []struct {
+			ID   string          `json:"id"`
+			Logo json.RawMessage `json:"logo"`
+		} `json:"providers"`
+	}
+	// The runtime's strict decoder owns the document's overall shape; here we
+	// only read the provider entries we must verify.
+	if err := json.Unmarshal(trimmed, &envelope); err != nil {
+		return nil
+	}
+	issues := make([]modelcfg.Issue, 0)
+	refuse := func(providerID, field, message string) {
+		path := "providers[]." + field
+		if providerID != "" {
+			path = "providers[" + providerID + "]." + field
+		}
+		issues = append(issues, modelcfg.Issue{Field: path, Message: message})
+	}
+	for _, provider := range envelope.Providers {
+		raw := bytes.TrimSpace(provider.Logo)
+		if len(raw) == 0 || string(raw) == "null" || string(raw) == "{}" {
+			continue
+		}
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.DisallowUnknownFields()
+		var logo providerLogoWire
+		if err := dec.Decode(&logo); err != nil {
+			refuse(provider.ID, "logo", `logo must be {"fileId":"<uuid>"}; text/pattern/gradient recipes are not accepted`)
+			continue
+		}
+		if err := dec.Decode(new(struct{})); err != io.EOF {
+			refuse(provider.ID, "logo", "logo must be one JSON object")
+			continue
+		}
+		fileIDText := strings.TrimSpace(logo.FileID)
+		if fileIDText == "" {
+			continue
+		}
+		fileID, err := uuid.Parse(fileIDText)
+		if err != nil || fileID == uuid.Nil {
+			refuse(provider.ID, "logo.fileId", "fileId must be a UUID")
+			continue
+		}
+		if s.cfg.Identity == nil {
+			refuse(provider.ID, "logo.fileId", identityImageRefRefusal)
+			continue
+		}
+		meta, err := s.cfg.Identity.BlobMetaOf(ctx, tenantID, fileID)
+		if errors.Is(err, store.ErrNoBlob) {
+			refuse(provider.ID, "logo.fileId", identityImageRefRefusal)
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !meta.Complete || !identityRasterMime(meta.Mime) {
+			refuse(provider.ID, "logo.fileId", identityImageRefRefusal)
+		}
+	}
+	if len(issues) > 0 {
+		return &settingsValidationError{issues: issues}
+	}
+	return nil
 }
 
 // writeSettingsError maps the write path's failures onto the wire: a rejected

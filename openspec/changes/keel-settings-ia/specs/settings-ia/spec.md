@@ -75,6 +75,11 @@ persist only `logo: { fileId }`. A preview MUST read the same reference; a
 missing or failed mark MUST fall back to the builtin vendor mark. The terminal
 host MUST say file selection is unavailable.
 
+The settings write path MUST refuse a `logo.fileId` that is not the tenant's
+complete raster upload (foreign, incomplete, unknown, malformed or SVG) with a
+400 field issue and no store write or apply, using the same blob-metadata and
+`identityRasterMime` check as a project logo / Bot avatar.
+
 ### Requirement: Five states
 
 Every moved data-backed page MUST draw loading, empty, error, permission and
