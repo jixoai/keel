@@ -88,9 +88,9 @@ func runSandboxCmd(args []string, stdout, stderr io.Writer) int {
 		sandboxUsage(stdout)
 		return 0
 	default:
-		fmt.Fprintf(stderr, "keel sandbox: unknown command %q\n\n", args[0])
-		sandboxUsage(stderr)
-		return 2
+		// Not a legacy write verb: let the closed table answer, so an unknown
+		// verb with --json still gets exactly one error document on stderr.
+		return runSandboxReads(args, stdout, stderr)
 	}
 }
 

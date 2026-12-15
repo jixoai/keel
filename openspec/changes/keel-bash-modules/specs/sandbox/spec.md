@@ -77,22 +77,45 @@ read.
 
 ### Requirement: Sandbox show projection is bounded
 
-The show document MUST contain the address row, a profile summary when a
-durable profile is bound, the three grant groups (projects, bots, sessions),
-and the caller's effective access. It MUST NOT publish an absolute host path or
-an ENV value. Until an address→profile binding exists (slice 3), `profile` MUST
-be `null`; the address row's allow/deny lists MUST NOT be republished as a
-profile.
+The show document MUST contain only the address row's identity fields (address,
+device, parent, owner, access, timestamps), a profile summary when a durable
+profile is bound, the three grant groups (projects, bots, sessions) and the
+caller's effective access. It MUST NOT include the row's allow/deny rule
+arrays, an absolute host path or an ENV value. Until an address→profile binding
+exists (slice 3), `profile` MUST be `null`; the address row's rule arrays MUST
+NOT be republished as a profile.
 
 #### Scenario: unbound profile
 
 - **WHEN** a visible address has no bound profile
 - **THEN** `profile` is `null` and the row's effective access and grants are still reported
 
-#### Scenario: no host secrets
+#### Scenario: no rule arrays or host secrets
 
 - **WHEN** a show document is rendered
-- **THEN** it contains no absolute host path and no ENV value
+- **THEN** it contains no `allowPaths`/`denyPaths`/`allowCommands`/`denyCommands`
+- **AND** it contains no absolute host path and no ENV value
+
+### Requirement: Session sandbox list reports the explicit selection
+
+`keel session sandbox list <session>` MUST read
+`GET /v1/sessions/{id}/sandboxes` under `sandbox.read` and report the Session's
+explicit `session_sandboxes` selection, not every sandbox its Bot can reach.
+Each row MUST carry the address, device, parent, owner, access and the
+effective-access sources. A session with no selection MUST be an empty list
+with exit 0.
+
+#### Scenario: explicit selection
+
+- **GIVEN** a session with one selected address
+- **WHEN** its owner lists the session's sandboxes
+- **THEN** exactly that address is returned with its effective access and sources
+
+#### Scenario: empty selection
+
+- **GIVEN** an existing session with no selected address
+- **WHEN** its owner lists the session's sandboxes
+- **THEN** the answer is an empty list and exit 0
 
 ### Requirement: Invisible sandbox show is the missing-row answer
 

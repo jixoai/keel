@@ -5,17 +5,6 @@
     "parentAddress": "device://local",
     "ownerBotId": "owner",
     "access": "read",
-    "allowPaths": [
-      "/srv/support"
-    ],
-    "denyPaths": [],
-    "allowCommands": [
-      "ls",
-      "cat"
-    ],
-    "denyCommands": [],
-    "createdAt": "2026-12-15T09:05:00Z",
-    "updatedAt": "2026-12-15T09:06:00Z",
     "profile": null,
     "grants": {
       "projects": [
@@ -32,6 +21,8 @@
       ],
       "sessions": []
     },
-    "effectiveAccess": "read,write"
+    "effectiveAccess": "read,write",
+    "createdAt": "2026-12-15T09:05:00Z",
+    "updatedAt": "2026-12-15T09:06:00Z"
   }
 }

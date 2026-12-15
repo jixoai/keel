@@ -2,19 +2,18 @@
 
 ## ADDED Requirements
 
-### Requirement: The bash module grammar is a closed table
+### Requirement: The module table is closed
 
-The bash-facing module surface MUST be dispatched by one closed table of
-(module, verb) pairs. Slice 1a MUST register exactly `sandbox list` and
-`sandbox show`; project and board verbs MUST NOT exist until their slices
-register them. An unregistered module or verb MUST be a usage error (exit 2)
-before any transport request, MUST NOT be looked up dynamically, and MUST NOT
-fall back to another verb. A host with no commands for a module MUST answer
-that the module is not registered.
+`internal/modulecli` MUST dispatch from one closed table of (module, verb)
+pairs. Slice 1a MUST register exactly `sandbox list` and `sandbox show`.
+Project and board verbs MUST NOT exist until their slices register them. An
+unregistered module or verb MUST be a usage error (exit 2) before any transport
+request, MUST NOT be looked up dynamically, and MUST NOT fall back to another
+verb.
 
 #### Scenario: unknown verb
 
-- **WHEN** a caller runs `keel sandbox create` before the write slice registers it
+- **WHEN** a caller runs `keel sandbox update` before the write slice registers it
 - **THEN** the process exits 2 and no HTTP request is made
 - **AND** the message lists the registered verbs (`list`, `show`)
 
@@ -22,6 +21,19 @@ that the module is not registered.
 
 - **WHEN** a caller invokes a project or board verb in slice 1a
 - **THEN** the process exits 2 and the refusal says the module is not registered on this host
+
+### Requirement: Legacy write verbs are not table verbs
+
+The live `sandbox create|delete|grant|revoke` client paths MUST stay outside
+the module table until their slices migrate them. They MUST NOT be counted as
+registered verbs, and the table's unknown-verb message MUST list only `list`
+and `show` in slice 1a.
+
+#### Scenario: legacy writes are outside the table
+
+- **WHEN** the module table is inspected in slice 1a
+- **THEN** it contains only `sandbox list` and `sandbox show`
+- **AND** the live legacy `create|delete|grant|revoke` commands are not table verbs
 
 ### Requirement: Success output is one JSON document
 

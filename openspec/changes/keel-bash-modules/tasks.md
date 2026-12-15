@@ -76,16 +76,20 @@
       `keel sandbox show <address>`; address is `url.PathEscape`d (the address contains
       `/`, and the server wildcard decodes one segment).
       Evidence: `internal/harnessapi/device_sandboxes.go` `showDeviceSandbox`;
-      `internal/accessgate/matrix.go` route row; `TestDeviceSandboxShowEscapedAddressAndInvisible404`.
+      `internal/accessgate/matrix.go` route row;
+      `internal/accessgate/device_sandbox_escape_test.go` (real Gate + ServeMux:
+      GET and DELETE of `sandbox://local/support`, handler reached, PathValue
+      decoded); `TestDeviceSandboxShowEscapedAddressAndInvisible404`.
 - [ ] B.3 Show projection: address row + profile summary + grants + caller effective
       access; never an absolute host path and never an ENV value. `sandbox.read` plus row
       visibility; invisible address is `404 sandbox_not_found`, not a 403 that reveals
       existence.
       **Unchecked gap:** there is no durable address→profile binding yet (slice 3,
-      task 4.1). The show document carries the address row, the three grant groups and
-      the caller's effective access, and emits `"profile": null`; it deliberately does
-      not derive a profile from the address row's allow/deny lists. The task stays open
-      until 4.1 lands, then `profile` gains the redacted summary.
+      task 4.1). The show document carries the row identity fields, the three grant
+      groups and the caller's effective access, and emits `"profile": null`; it does
+      not publish the row's allow/deny rule arrays (policy input, not a read
+      representation) or derive a profile from them. The task stays open until 4.1
+      lands, then `profile` gains the redacted summary.
       Evidence for the implemented half: `TestDeviceSandboxShowPublishesNoHostSecrets`,
       `TestSuccessGoldens` (`sandbox_show.json`).
 - [x] B.4 Tests: list filtering by visibility, show golden JSON, escaped address,

@@ -70,7 +70,7 @@ func requireExit(t *testing.T, got, want int, stderr string) {
 func TestDispatchGrammarIsClosed(t *testing.T) {
 	reader := &fakeSandboxReader{
 		rows:   []SandboxRow{{SandboxID: "device://local", DeviceID: "local"}},
-		detail: SandboxDetail{SandboxRow: SandboxRow{SandboxID: "device://local"}},
+		detail: SandboxDetail{SandboxID: "device://local"},
 	}
 	registry := New(ReadOnlyCommands()...)
 	env := testEnv(reader)
@@ -242,26 +242,20 @@ func TestSuccessGoldens(t *testing.T) {
 			},
 		},
 		detail: SandboxDetail{
-			SandboxRow: SandboxRow{
-				SandboxID:     "sandbox://local/support",
-				DeviceID:      "local",
-				ParentAddress: "device://local",
-				OwnerBotID:    "owner",
-				Access:        "read",
-				AllowPaths:    []string{"/srv/support"},
-				DenyPaths:     []string{},
-				AllowCommands: []string{"ls", "cat"},
-				DenyCommands:  []string{},
-				CreatedAt:     "2026-12-15T09:05:00Z",
-				UpdatedAt:     "2026-12-15T09:06:00Z",
-			},
-			Profile: nil,
+			SandboxID:     "sandbox://local/support",
+			DeviceID:      "local",
+			ParentAddress: "device://local",
+			OwnerBotID:    "owner",
+			Access:        "read",
+			Profile:       nil,
 			Grants: SandboxGrants{
 				Projects: []SandboxProjectGrant{{ProjectID: "0b6f6f3e-0b1f-4c2f-9d43-6a1b1e9a0001", Access: "read"}},
 				Bots:     []SandboxBotGrant{{BotID: "bot-runner", Access: "read,write"}},
 				Sessions: []SandboxSessionGrant{},
 			},
 			EffectiveAccess: "read,write",
+			CreatedAt:       "2026-12-15T09:05:00Z",
+			UpdatedAt:       "2026-12-15T09:06:00Z",
 		},
 	}
 	registry := New(ReadOnlyCommands()...)

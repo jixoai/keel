@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/google/uuid"
@@ -41,7 +42,16 @@ func New(accessSeam Access, next http.Handler, logger *slog.Logger) *Gate {
 
 // ServeHTTP implements http.Handler.
 func (g *Gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	path := r.URL.Path
+	// Match the escaped path, not r.URL.Path: a path parameter may legitimately
+	// contain an escaped "/" (a sandbox address is sandbox:%2F%2Flocal%2Fsupport),
+	// and the decoded path would split it into several segments and miss every
+	// one-segment wildcard route. net/http's ServeMux matches the escaped form
+	// too, so the gate and the mux agree on the route and the mux still decodes
+	// the parameter for the handler.
+	path := r.URL.EscapedPath()
+	if path == "" {
+		path = r.URL.Path
+	}
 	// /v1 and /v1/ are not product routes; the concrete paths are.
 	if path == "/v1" || path == "/v1/" || !strings.HasPrefix(path, "/v1/") {
 		g.next.ServeHTTP(w, r)
@@ -173,6 +183,12 @@ func (g *Gate) resourceID(w http.ResponseWriter, r *http.Request, match MatchRes
 	switch prefix {
 	case "path":
 		id = strings.TrimSpace(match.Params[name])
+		// The matcher sees escaped segments (see ServeHTTP), so a resource id
+		// that travelled as one escaped segment is decoded before the engine
+		// sees it, exactly as the handler's PathValue will.
+		if decoded, err := url.PathUnescape(id); err == nil {
+			id = decoded
+		}
 	case "query":
 		id = strings.TrimSpace(r.URL.Query().Get(name))
 	}

@@ -179,13 +179,22 @@ func deviceSandboxGrantsViewOf(records []store.SandboxGrantRow) deviceSandboxGra
 	return view
 }
 
-// deviceSandboxDetailView is the show document: the address row + the
-// profile summary + grants + the caller's effective access.
+// deviceSandboxDetailView is the show document: the address row's identity
+// fields + the profile summary + grants + the caller's effective access. It
+// deliberately omits the row's allow/deny rule arrays: those are policy input
+// to the profile, and republishing them would create a second policy
+// representation that can drift from the bound profile.
 type deviceSandboxDetailView struct {
-	deviceSandboxView
+	SandboxID       string                    `json:"sandboxId"`
+	DeviceID        string                    `json:"deviceId"`
+	ParentAddress   string                    `json:"parentAddress"`
+	OwnerBotID      string                    `json:"ownerBotId"`
+	Access          string                    `json:"access"`
 	Profile         *deviceSandboxProfileView `json:"profile"`
 	Grants          deviceSandboxGrantsView   `json:"grants"`
 	EffectiveAccess string                    `json:"effectiveAccess"`
+	CreatedAt       time.Time                 `json:"createdAt"`
+	UpdatedAt       time.Time                 `json:"updatedAt"`
 }
 
 // showDeviceSandbox is the only way to read one address. An invisible address
@@ -233,13 +242,19 @@ func (s *Server) showDeviceSandbox(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"sandbox": deviceSandboxDetailView{
-		deviceSandboxView: deviceSandboxViewOf(record),
+		SandboxID:     record.SandboxID,
+		DeviceID:      record.DeviceID,
+		ParentAddress: record.ParentAddress,
+		OwnerBotID:    record.OwnerBotID,
+		Access:        record.Access,
 		// No address→profile binding exists in this slice (task 4.1). The field
 		// is null; the address row's allow/deny lists are NOT republished as a
 		// profile, because that would be a second policy representation.
 		Profile:         nil,
 		Grants:          deviceSandboxGrantsViewOf(grants),
 		EffectiveAccess: effectiveAccess,
+		CreatedAt:       record.CreatedAt.UTC(),
+		UpdatedAt:       record.UpdatedAt.UTC(),
 	}})
 }
 

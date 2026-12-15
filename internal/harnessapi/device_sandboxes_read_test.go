@@ -327,22 +327,36 @@ func TestDeviceSandboxReadsRequireSandboxRead(t *testing.T) {
 	}
 }
 
-// TestDeviceSandboxShowPublishesNoHostSecrets pins the show document's fields:
-// policy paths/commands are the address row's own, the profile is absent, and
-// no absolute host path or ENV value can appear.
+// TestDeviceSandboxShowPublishesNoHostSecrets pins the show projection: the
+// row's allow/deny arrays are policy input to the profile and are not
+// republished, the profile is absent, and no absolute host path or ENV value
+// can appear. The list response is the positive control: it does carry
+// `allowPaths`, so the show grep is not vacuous.
 func TestDeviceSandboxShowPublishesNoHostSecrets(t *testing.T) {
 	f := newDeviceSandboxReadFixture(t)
 	f.setCaller(t, f.viewerBot, access.Grants{access.KeySandboxRead: access.ScopeTenant})
+
+	code, listBody := f.request(t, http.MethodGet, "/v1/device-sandboxes", nil)
+	if code != http.StatusOK || !strings.Contains(listBody, `"allowPaths":[`) {
+		t.Fatalf("list positive control = %d body=%s", code, listBody)
+	}
+
 	code, body := f.request(t, http.MethodGet, "/v1/device-sandboxes/"+url.PathEscape("sandbox://alpha/granted"), nil)
 	if code != http.StatusOK {
 		t.Fatalf("show = %d", code)
 	}
-	for _, forbidden := range []string{`"profile":{`, "hostPath", "envValue"} {
+	for _, forbidden := range []string{
+		`"allowPaths"`, `"denyPaths"`, `"allowCommands"`, `"denyCommands"`,
+		`"profile":{`, `"hostPath"`, `"envKeys"`, `"envValue"`,
+	} {
 		if strings.Contains(body, forbidden) {
 			t.Fatalf("show leaked %q:\n%s", forbidden, body)
 		}
 	}
-	for _, want := range []string{`"profile":null`, `"allowPaths":[`, `"effectiveAccess":"read"`} {
+	for _, want := range []string{
+		`"sandboxId":"sandbox://alpha/granted"`, `"profile":null`,
+		`"grants":{`, `"effectiveAccess":"read"`, `"createdAt":`,
+	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("show missing %q:\n%s", want, body)
 		}

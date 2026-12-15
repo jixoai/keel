@@ -185,6 +185,25 @@ func TestSandboxCLIUsageAndUnknownVerb(t *testing.T) {
 			t.Fatalf("%v wrote stdout: %q", args, stdout)
 		}
 	}
+
+	// An unknown verb with --json is a usage failure like any other: one error
+	// document on stderr, empty stdout.
+	code, stdout, stderr := f.run(t, "sandbox", "bogus", "--json")
+	if code != 2 || stdout != "" {
+		t.Fatalf("unknown verb --json = %d stdout=%q", code, stdout)
+	}
+	var envelope struct {
+		Error struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(stderr), &envelope); err != nil {
+		t.Fatalf("unknown verb --json stderr is not one document: %v\n%s", err, stderr)
+	}
+	if envelope.Error.Code != "usage_error" || !strings.Contains(envelope.Error.Message, "unknown verb") {
+		t.Fatalf("unknown verb document = %+v", envelope.Error)
+	}
 }
 
 func TestSessionSandboxListCLI(t *testing.T) {

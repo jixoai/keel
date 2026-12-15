@@ -75,13 +75,21 @@ type SandboxGrants struct {
 	Sessions []SandboxSessionGrant `json:"sessions"`
 }
 
-// SandboxDetail is the show document: the address row, a profile summary when
-// one is bound, every grant, and the caller's effective access.
+// SandboxDetail is the show document: the address row's identity fields, a
+// profile summary when one is bound, every grant, and the caller's effective
+// access. It deliberately does not carry the row's allow/deny rule arrays:
+// those are policy input to the profile, not a second read representation.
 type SandboxDetail struct {
-	SandboxRow
+	SandboxID       string          `json:"sandboxId"`
+	DeviceID        string          `json:"deviceId"`
+	ParentAddress   string          `json:"parentAddress"`
+	OwnerBotID      string          `json:"ownerBotId"`
+	Access          string          `json:"access"`
 	Profile         *SandboxProfile `json:"profile"`
 	Grants          SandboxGrants   `json:"grants"`
 	EffectiveAccess string          `json:"effectiveAccess"`
+	CreatedAt       string          `json:"createdAt"`
+	UpdatedAt       string          `json:"updatedAt"`
 }
 
 // SandboxListRequest is the server-side filter a list command sends. Both
@@ -251,21 +259,10 @@ func normalizeSandboxRows(rows []SandboxRow) []SandboxRow {
 }
 
 func normalizeSandboxDetail(detail SandboxDetail) SandboxDetail {
-	detail.AllowPaths = normalizeStringSlice(detail.AllowPaths)
-	detail.DenyPaths = normalizeStringSlice(detail.DenyPaths)
-	detail.AllowCommands = normalizeStringSlice(detail.AllowCommands)
-	detail.DenyCommands = normalizeStringSlice(detail.DenyCommands)
 	detail.Grants.Projects = normalizeProjectGrants(detail.Grants.Projects)
 	detail.Grants.Bots = normalizeBotGrants(detail.Grants.Bots)
 	detail.Grants.Sessions = normalizeSessionGrants(detail.Grants.Sessions)
 	return detail
-}
-
-func normalizeStringSlice(values []string) []string {
-	if values == nil {
-		return []string{}
-	}
-	return values
 }
 
 func normalizeProjectGrants(grants []SandboxProjectGrant) []SandboxProjectGrant {
@@ -330,10 +327,6 @@ func printSandboxDetail(w io.Writer, detail SandboxDetail) error {
 		{"parent", parent},
 		{"owner", detail.OwnerBotID},
 		{"access", detail.Access},
-		{"allow paths", joinOrDash(detail.AllowPaths)},
-		{"deny paths", joinOrDash(detail.DenyPaths)},
-		{"allow commands", joinOrDash(detail.AllowCommands)},
-		{"deny commands", joinOrDash(detail.DenyCommands)},
 		{"profile", profile},
 		{"effective access", valueOrDash(detail.EffectiveAccess)},
 	} {
@@ -363,13 +356,6 @@ func printSandboxDetail(w io.Writer, detail SandboxDetail) error {
 		return err
 	}
 	return tw.Flush()
-}
-
-func joinOrDash(values []string) string {
-	if len(values) == 0 {
-		return "-"
-	}
-	return strings.Join(values, ", ")
 }
 
 func valueOrDash(value string) string {
