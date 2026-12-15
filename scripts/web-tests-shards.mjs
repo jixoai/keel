@@ -18,7 +18,18 @@
 // move bug cannot silently add or drop coverage. CI runs `--check` in both
 // shard jobs, before any test.
 //
+// A test file added without a manifest entry fails `--check` and is named; the
+// error prints the exact `--generate` command that places it. `--generate` is
+// ADDITIVE on purpose: the checked-in split is duration-balanced from measured
+// per-file runtimes that are not a machine-readable file, so re-deriving the
+// whole split would silently move files between shards. It keeps every existing
+// assignment, drops only stale paths, appends each new file to the shard with
+// the fewest files, and writes `basis` back verbatim — regenerating a complete
+// manifest produces a byte-identical file. Moving existing files stays a
+// deliberate, reviewed edit that updates `basis` with the measured source.
+//
 // Usage:
+//   node scripts/web-tests-shards.mjs --generate   # place unassigned files
 //   node scripts/web-tests-shards.mjs --check
 //   node scripts/web-tests-shards.mjs run <shard>
 //
@@ -136,10 +147,45 @@ export function validateShards(repoFiles, shards) {
       }
     }
   }
-  for (const file of repoFiles) {
-    if (!assigned.has(file)) errors.push(`not assigned to any shard: ${file}`);
+  const unassigned = repoFiles.filter((file) => !assigned.has(file));
+  for (const file of unassigned) errors.push(`not assigned to any shard: ${file}`);
+  if (unassigned.length > 0) {
+    errors.push(
+      `a test file was added or renamed: run \`node scripts/web-tests-shards.mjs --generate\` ` +
+        `to place it, then commit scripts/web-tests-shards.json (${unassigned.length} file(s) unassigned)`,
+    );
   }
   return errors;
+}
+
+/** Place the unassigned files only, never rebalancing what is already assigned.
+ *
+ * The checked-in split is duration-balanced from measured per-file runtimes, and
+ * those weights are not a machine-readable file: re-deriving the whole split
+ * would silently move files between shards. A generator that moved files would
+ * be an unreviewable membership change, so `--generate` is deliberately
+ * additive: it drops stale paths, keeps every existing assignment, and appends
+ * each unassigned file to the shard with the fewest files. A merge conflict on
+ * the JSON is then resolved by running one command, and its output is only the
+ * new files' placement. Moving *existing* files stays a deliberate, reviewed
+ * edit (the `basis` field records the measured source of a rebalance). */
+export function generateShards(repoFiles, shards, names = SHARD_NAMES) {
+  const known = new Set(repoFiles);
+  const out = {};
+  for (const name of names) {
+    const kept = (Array.isArray(shards?.[name]) ? shards[name] : []).filter(
+      (file) => typeof file === "string" && known.has(file),
+    );
+    out[name] = [...new Set(kept)].sort();
+  }
+  const placed = new Set(Object.values(out).flat());
+  const pending = repoFiles.filter((file) => !placed.has(file)).sort();
+  for (const file of pending) {
+    const target = names.reduce((best, name) => (out[name].length < out[best].length ? name : best), names[0]);
+    out[target].push(file);
+  }
+  for (const name of names) out[name].sort();
+  return out;
 }
 
 /** The suite's totals line, e.g. `✓ 986 tests: 984 passed, 0 failed, 2 skipped
@@ -260,6 +306,19 @@ async function main() {
   const [command, argument] = process.argv.slice(2);
   if (command === "--check") {
     process.exit(checkManifest(readManifest().shards) ? 0 : 1);
+  }
+  if (command === "--generate") {
+    const manifest = readManifest();
+    const before = Object.values(manifest.shards ?? {}).flat().length;
+    const shards = generateShards(testFilesInRepo(), manifest.shards);
+    const moved = Object.entries(shards).map(([name, files]) => `${name}=${files.length}`);
+    // `basis` is the reviewed provenance of a measured rebalance and --generate
+    // never rebalances, so it is written back verbatim: regenerating an already
+    // complete manifest must produce a byte-identical file (no date stamp, no
+    // note), or the command would create a diff where there is no change.
+    fs.writeFileSync(MANIFEST, `${JSON.stringify({ basis: manifest.basis ?? "", shards }, null, 2)}\n`);
+    console.log(`web-tests shards: wrote scripts/web-tests-shards.json (${before} -> ${Object.values(shards).flat().length} files; ${moved.join(", ")})`);
+    process.exit(checkManifest(shards) ? 0 : 1);
   }
   if (command === "run") {
     const manifest = readManifest();
