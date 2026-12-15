@@ -41,14 +41,44 @@ A Device MUST store its SSH target (`ssh://user@host:port`) separately from its 
 
 ### Requirement: Device removal is guarded and cascades
 
-Adding a Device MUST preserve the SSH target and create its root Sandbox. Removing a Device MUST be rejected while it has child Sandboxes or any of its Sandboxes is used by a Session, with the root Sandbox exempt from the has-Sandboxes check. A successful removal MUST cascade the Device, its root Sandbox, and that root Sandbox's Project/Bot associations.
+Adding a Device MUST preserve the SSH target and create its root Sandbox. Device → Sandbox is the first source → derived pair: removing a Device necessarily changes every Sandbox on it and the Project/Bot/Session association rows that point at them. The conservative default MUST refuse when a child Sandbox or a Session selection would change, with a structured error that names every derived object and its reason. `--force` MUST present the `planHash` of the dependency list it read, MUST remove exactly those listed objects in one transaction, and MUST NOT re-plan: if the list changed, the server MUST answer `device_dependencies_changed` with the fresh plan and delete nothing. The removal transaction MUST lock the device row and its Sandbox rows in a stable order before reading the plan and hold those locks through the delete, so a concurrent dependency insert either appears in the plan/refusal or fails because the rows are gone; it MUST NOT be cascade-deleted unlisted. Any failure MUST roll the whole removal back. The dependency list and its hash MUST come from one server projection used by both the GUI dialog and the force path.
 
-#### Scenario: device remove is blocked
-- **WHEN** a Device has a child Sandbox, or any of its Sandboxes is used by a Session
-- **THEN** `keel device remove <device>` MUST fail with `device_has_sandboxes`
-- **AND** the root Sandbox alone MUST NOT trigger this failure
-- **AND** the current Device MUST fail with `device_current_immutable`
-- **AND** a successful removal MUST delete the Device, its root Sandbox, and the root Sandbox's Project/Bot associations
+The earlier `device_current_immutable` claim is explicitly superseded in this slice: Keel has no current-device marker yet, so there is no such guard to enforce. When that concept lands it is an independent check, not part of the dependency refusal and not a substitute for `planHash`.
+
+#### Scenario: source unchanged keeps derived silent
+- **WHEN** the removal dependency list is read (`GET /v1/devices/{id}/dependencies` or `keel device deps`)
+- **THEN** no device, Sandbox, association or event row MUST be written
+- **AND** the list MUST be the same one a subsequent refusal or force answer carries
+
+#### Scenario: device removal refuses by default with a named list
+- **WHEN** a Device has a child Sandbox, or any of its Sandboxes is selected by a Session
+- **THEN** `keel device remove <device>` MUST fail with `device_has_dependencies`
+- **AND** the structured body MUST name every derived Sandbox, Session selection, Project grant and Bot grant, each with a stable reason token
+- **AND** the refusal MUST change no row
+- **AND** the root Sandbox alone MUST NOT trigger this refusal
+
+#### Scenario: force removes source and derived in one transaction
+- **WHEN** `keel device remove <device> --force --plan <planHash>` (or `DELETE /v1/devices/{id}?force=true&planHash=<hash>`) runs with the hash of the list it read
+- **THEN** the Device, every Sandbox on it, and the Session/Project/Bot association rows MUST be removed in one transaction
+- **AND** a failure at any step MUST leave every row intact (no half-commit)
+- **AND** the successful answer MUST echo the plan that was acted on
+- **AND** a Session row MUST survive losing its sandbox selection
+
+#### Scenario: a changed dependency list refuses force
+- **WHEN** a dependency appears or disappears after the list was read, and force presents the stale `planHash`
+- **THEN** the server MUST answer `device_dependencies_changed` with the fresh plan and delete no row
+- **AND** the GUI MUST refresh its list from that answer and require a new confirmation
+- **AND** the CLI MUST print the fresh list and require `--plan <newHash>`
+
+#### Scenario: a concurrent selection cannot be cascade-deleted unlisted
+- **WHEN** a Session selection (or project/Bot grant) is inserted while a force removal is in flight
+- **THEN** the insert MUST either commit before the removal locks (and the stale hash MUST refuse) or block on the locked Sandbox rows and fail once the removal commits
+- **AND** a successful force MUST never delete a selection that was absent from its plan
+
+#### Scenario: GUI and force share one dependency list
+- **WHEN** the device settings removal dialog opens
+- **THEN** it MUST render the server's dependency projection and its `planHash`, not a frontend-assembled list
+- **AND** confirming the dialog MUST send that `planHash` to the same force path, while cancelling MUST leave the device untouched
 
 ### Requirement: A Sandbox is configuration bound to one device
 
@@ -124,7 +154,7 @@ Deleting a Sandbox MUST be rejected while it has children or is used by any Sess
 
 ### Requirement: CLI-first acceptance
 
-Every Device/Sandbox operation exposed in the UI MUST have a CLI equivalent with stable exit codes and `--json` output. The required commands are `keel device list|add|remove|probe`, `keel sandbox list|create|update|delete|grant`, `keel project sandbox add|remove`, `keel bot sandbox add|remove`, and `keel session sandbox set|list`. The acceptance stories in `design/work-ia/DESIGN.md §5.6` MUST pass before UI implementation.
+Every Device/Sandbox operation exposed in the UI MUST have a CLI equivalent with stable exit codes and `--json` output. The required commands are `keel device list|add|remove|deps|probe`, `keel sandbox list|create|update|delete|grant`, `keel project sandbox add|remove`, `keel bot sandbox add|remove`, and `keel session sandbox set|list`. The acceptance stories in `design/work-ia/DESIGN.md §5.6` MUST pass before UI implementation.
 
 #### Scenario: CLI acceptance story
 - **WHEN** the seven-step story in DESIGN §5.6 is executed on a fresh tenant

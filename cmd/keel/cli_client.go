@@ -172,6 +172,11 @@ type apiError struct {
 	Total     int
 	Truncated bool
 	Revision  int64
+	// Dependencies is the device-removal plan a 409 device_has_dependencies
+	// carries (issue #252). It stays raw here so the device command can project
+	// it as a table (human) or print it verbatim (--json) without this shared
+	// client knowing the device schema.
+	Dependencies json.RawMessage
 }
 
 func (e *apiError) Error() string {
@@ -337,16 +342,17 @@ func readAPIError(response *http.Response) error {
 	raw, _ := io.ReadAll(io.LimitReader(response.Body, 1<<20))
 	out := &apiError{Status: response.StatusCode}
 	var envelope struct {
-		Error       string               `json:"error"`
-		Code        string               `json:"code"`
-		Reason      string               `json:"reason"`
-		RequiredKey string               `json:"requiredKey"`
-		Fields      []botteam.FieldError `json:"fields"`
-		Issues      []modelcfg.Issue     `json:"issues"`
-		References  []map[string]any     `json:"references"`
-		Total       int                  `json:"total"`
-		Truncated   bool                 `json:"truncated"`
-		Revision    int64                `json:"revision"`
+		Error        string               `json:"error"`
+		Code         string               `json:"code"`
+		Reason       string               `json:"reason"`
+		RequiredKey  string               `json:"requiredKey"`
+		Fields       []botteam.FieldError `json:"fields"`
+		Issues       []modelcfg.Issue     `json:"issues"`
+		References   []map[string]any     `json:"references"`
+		Total        int                  `json:"total"`
+		Truncated    bool                 `json:"truncated"`
+		Revision     int64                `json:"revision"`
+		Dependencies json.RawMessage      `json:"dependencies"`
 	}
 	if err := json.Unmarshal(raw, &envelope); err == nil {
 		out.Message = strings.TrimSpace(envelope.Error)
@@ -359,6 +365,7 @@ func readAPIError(response *http.Response) error {
 		out.Total = envelope.Total
 		out.Truncated = envelope.Truncated
 		out.Revision = envelope.Revision
+		out.Dependencies = envelope.Dependencies
 	}
 	if out.Message == "" {
 		out.Message = strings.TrimSpace(string(raw))

@@ -13,10 +13,12 @@ package store
 //
 // Deleting a grant is deliberately not deleting a Sandbox: project_sandboxes
 // (and the Bot/Session tables) are independent authorization groups. Sandbox
-// deletion is refused while children exist or a Session references it, and a
-// Device is removable only when no child Sandbox and no Session uses it; that
-// successful removal cascades the root Sandbox and its associations in the
-// same transaction.
+// deletion is refused while children exist or a Session references it. Device
+// removal is the first source → derived pair (issue #252): the default refuses
+// when a child Sandbox or a Session selection would change, with a typed error
+// that carries the exact list (see device_dependencies.go); force removes the
+// device, every Sandbox on it and every association in one transaction, so a
+// failure leaves no half-removed tree.
 //
 // The SQL reuses the projects.go dialect seam (projectQuery, projectIDArg,
 // projectTime), so PostgreSQL and SQLite run one statement set.
@@ -608,48 +610,89 @@ func (s *Store) DeleteSandbox(ctx context.Context, tenantID uuid.UUID, sandboxID
 	})
 }
 
-// DeleteDevice removes a device and its root sandbox in one transaction. It is
-// refused while the device has child sandboxes or any of its sandboxes is
-// referenced by a Session; the root sandbox alone never triggers the refusal.
-// A successful removal cascades the root sandbox and its Project/Bot/Session
-// associations (the association tables' foreign keys do the cascade).
-func (s *Store) DeleteDevice(ctx context.Context, tenantID uuid.UUID, deviceID string) error {
+// DeleteDevice removes a device and every Sandbox on it in one transaction.
+//
+// The conservative default (force=false) refuses when a child Sandbox or a
+// Session selection exists; the refusal is *DeviceDependencyError, carrying the
+// same plan GetDeviceDependencies returns. The root Sandbox and Project/Bot
+// grants never block on their own: the root is part of the device admission and
+// a grant is authorization, not usage.
+//
+// Force removal does not re-plan. The caller MUST present the plan hash it read
+// (the dialog's list); the transaction recomputes the plan and compares. A
+// mismatch is *DeviceDependenciesChangedError with the fresh plan, and nothing
+// is removed — so an object that appeared after the dialog opened can never be
+// deleted unlisted. A matching hash removes the device, all of its Sandboxes and
+// the Project/Bot/Session association rows in the same transaction; a failure
+// anywhere rolls the whole removal back.
+//
+// The returned plan is the one the transaction acted on, so the HTTP layer can
+// echo exactly what was removed (and a test can prove the list equals the force
+// set).
+func (s *Store) DeleteDevice(ctx context.Context, tenantID uuid.UUID, deviceID string, force bool, expectedPlanHash string) (DeviceDependencies, error) {
 	deviceID = strings.TrimSpace(deviceID)
+	expectedPlanHash = strings.TrimSpace(expectedPlanHash)
 	if tenantID == uuid.Nil || deviceID == "" {
-		return invalidIdentity("delete device", "tenant and device id are required")
+		return DeviceDependencies{}, invalidIdentity("delete device", "tenant and device id are required")
 	}
-	return s.projectWrite(ctx, tenantID, func(db projectDB) error {
-		if err := s.sandboxDeviceExists(ctx, db, tenantID, deviceID); err != nil {
+	if force && expectedPlanHash == "" {
+		return DeviceDependencies{}, invalidIdentity("delete device", "force removal requires the plan hash read from the dependency list")
+	}
+	var dependencies DeviceDependencies
+	err := s.projectWrite(ctx, tenantID, func(db projectDB) error {
+		// TOCTOU: the hash comparison is only meaningful if the rows cannot
+		// change between the read and the delete. Lock the device row and every
+		// sandbox row (stable id order) before loading the plan; PostgreSQL FK
+		// checks take KEY SHARE on the referenced rows, so a concurrent
+		// sandbox/session/project/bot insert either commits before these locks
+		// (and lands in the plan → hash mismatch) or waits until the removal
+		// commits (and then fails because the rows are gone). SQLite's tenant
+		// write transaction is already exclusive.
+		if err := s.lockDeviceRemovalRows(ctx, db, tenantID, deviceID); err != nil {
 			return err
 		}
-		var children int
-		if err := db.QueryRow(ctx, s.projectQuery(
-			`SELECT COUNT(*) FROM sandboxes
-			  WHERE tenant_id = ? AND device_id = ? AND parent_address <> ''`),
-			s.projectIDArg(tenantID), deviceID).Scan(&children); err != nil {
-			return fmt.Errorf("store: count device sandboxes: %w", err)
+		plan, err := s.loadDeviceDependencies(ctx, db, tenantID, deviceID)
+		if err != nil {
+			return err
 		}
-		if children > 0 {
-			return fmt.Errorf("%w: %d child sandbox(es) remain on device %s", ErrDeviceHasSandboxes, children, deviceID)
+		if s.deviceRemoveLocked != nil {
+			// Test seam: the transaction holds the locks and the plan is in
+			// memory; a concurrency test can drive an insert from here.
+			s.deviceRemoveLocked()
 		}
-		var sessions int
-		if err := db.QueryRow(ctx, s.projectQuery(`
-			SELECT COUNT(*)
-			  FROM session_sandboxes ss
-			  JOIN sandboxes sb ON sb.tenant_id = ss.tenant_id AND sb.sandbox_id = ss.sandbox_id
-			 WHERE ss.tenant_id = ? AND sb.device_id = ?`),
-			s.projectIDArg(tenantID), deviceID).Scan(&sessions); err != nil {
-			return fmt.Errorf("store: count device sessions: %w", err)
+		if force {
+			if plan.PlanHash != expectedPlanHash {
+				return &DeviceDependenciesChangedError{Dependencies: plan}
+			}
+		} else if plan.Blocking {
+			return &DeviceDependencyError{Dependencies: plan}
 		}
-		if sessions > 0 {
-			return fmt.Errorf("%w: %d session(s) use a sandbox on device %s", ErrDeviceHasSandboxes, sessions, deviceID)
+		dependencies = plan
+		// Explicit association deletes before the Sandboxes: the schema's
+		// foreign keys would cascade them, but doing it here keeps the force
+		// set identical to the plan on both dialects and makes a mid-way
+		// failure roll back an obvious sequence.
+		for _, table := range []string{"session_sandboxes", "project_sandboxes", "bot_sandboxes"} {
+			if _, err := db.Exec(ctx, s.projectQuery(
+				`DELETE FROM `+table+`
+				  WHERE tenant_id = ? AND sandbox_id IN (
+				        SELECT sandbox_id FROM sandboxes WHERE tenant_id = ? AND device_id = ?)`),
+				s.projectIDArg(tenantID), s.projectIDArg(tenantID), deviceID); err != nil {
+				return identityWriteError("delete device "+table, err)
+			}
 		}
-		// Only the root can remain (children were refused above); deleting it
-		// cascades project_sandboxes, bot_sandboxes and session_sandboxes.
 		if _, err := db.Exec(ctx, s.projectQuery(
 			`DELETE FROM sandboxes WHERE tenant_id = ? AND device_id = ?`),
 			s.projectIDArg(tenantID), deviceID); err != nil {
-			return identityWriteError("delete device root sandbox", err)
+			return identityWriteError("delete device sandboxes", err)
+		}
+		// Test seam: a failure injected here lands after every derived delete
+		// and before the source delete, so a rollback test proves the whole
+		// transaction unwound instead of only skipping the last statement.
+		if s.deviceRemoveFail != nil {
+			if err := s.deviceRemoveFail(); err != nil {
+				return identityWriteError("delete device", err)
+			}
 		}
 		tag, err := db.Exec(ctx, s.projectQuery(
 			`DELETE FROM devices WHERE tenant_id = ? AND device_id = ?`),
@@ -662,6 +705,22 @@ func (s *Store) DeleteDevice(ctx context.Context, tenantID uuid.UUID, deviceID s
 		}
 		return nil
 	})
+	if err != nil {
+		var dependencyErr *DeviceDependencyError
+		if errors.As(err, &dependencyErr) {
+			// The refusal carries the plan; return it so a caller can render the
+			// refused list without a second read that might race a writer.
+			return dependencyErr.Dependencies, err
+		}
+		var changedErr *DeviceDependenciesChangedError
+		if errors.As(err, &changedErr) {
+			// The fresh plan is the refresh a dialog needs; return it with the
+			// refusal so the client never has to guess what changed.
+			return changedErr.Dependencies, err
+		}
+		return DeviceDependencies{}, err
+	}
+	return dependencies, nil
 }
 
 // AddProjectSandbox grants one sandbox to a project. The grant is upserted: a

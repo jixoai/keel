@@ -82,7 +82,9 @@ func writeSandboxStoreError(w http.ResponseWriter, err error) {
 	case errors.Is(err, store.ErrSandboxDeviceRoot):
 		writeIdentityError(w, http.StatusConflict, "sandbox_device_root", err.Error())
 	case errors.Is(err, store.ErrDeviceHasSandboxes):
-		writeIdentityError(w, http.StatusConflict, "device_has_sandboxes", err.Error())
+		// One code for the device-dependency refusal, whether it came from the
+		// device route or a store path that shares the sentinel (issue #252).
+		writeIdentityError(w, http.StatusConflict, "device_has_dependencies", err.Error())
 	case errors.Is(err, store.ErrInvalid):
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
 	default:

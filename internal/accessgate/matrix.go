@@ -374,13 +374,17 @@ var rules = []Rule{
 	// setting, so it needs the tenant-level sandbox.read key.
 	route(http.MethodGet, "/v1/sandboxes", ModeKey, access.KeySandboxRead),
 
-	// --- devices (change keel-work-ia slice C; issue #195 Q1) --------------
+	// --- devices (change keel-work-ia slice C; issue #195 Q1, #252) ---------
 	// A device is the SSH transport target. Reading the list, adding a device
 	// (which records a reachability fact) and re-probing are tenant-level
-	// actions; there is no per-device relation in this slice.
+	// actions; there is no per-device relation in this slice. The dependency
+	// plan (issue #252) is the removal dialog's one source of truth: it reveals
+	// device configuration, so it is a read; the force delete stays behind
+	// device.manage.
 	route(http.MethodGet, "/v1/devices", ModeKey, access.KeyDeviceRead),
 	route(http.MethodPost, "/v1/devices", ModeKey, access.KeyDeviceManage),
 	route(http.MethodPost, "/v1/devices/{id}/probe", ModeKey, access.KeyDeviceManage),
+	route(http.MethodGet, "/v1/devices/{id}/dependencies", ModeKey, access.KeyDeviceRead),
 	route(http.MethodDelete, "/v1/devices/{id}", ModeKey, access.KeyDeviceManage),
 
 	// --- device-bound sandboxes (change keel-work-ia C.3b) ------------------
