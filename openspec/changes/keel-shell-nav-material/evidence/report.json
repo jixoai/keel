@@ -1,22 +1,22 @@
 {
   "change": "keel-shell-nav-material",
-  "generatedAt": "2026-12-15T18:45:22.269Z",
-  "head": "09f86a8e93bcfff798e03ecf083ea25350892271",
+  "generatedAt": "2026-12-15T20:07:17.880Z",
+  "head": "4603dfd3ce96ecda38eb179b26f67f24a810e77d",
   "dirty": false,
   "phases": {
     "before": {
-      "head": "781efebe382db2c19df3f914f89a18486ef13cca",
+      "head": "fdb99532c48b30b608603c5c63ce5f71ad8ba88f",
       "dirty": false,
-      "build": "/tmp/keel-381/before/Keel",
-      "indexSha256": "aa3d30c75e23514ffe0ad6e236ff128fc901534573c81a229a90d9a2d85d6350",
-      "capturedAt": "2026-12-15T18:44:16.953Z"
+      "build": "/tmp/keel-381/before3/Keel",
+      "indexSha256": "737d6d54868730e029cbce7d1e2f7e5e1f873a73008e0d7fa848fb7a2118e91c",
+      "capturedAt": "2026-12-15T20:04:45.943Z"
     },
     "after": {
-      "head": "09f86a8e93bcfff798e03ecf083ea25350892271",
+      "head": "4603dfd3ce96ecda38eb179b26f67f24a810e77d",
       "dirty": false,
-      "build": "/tmp/keel-381/after/Keel",
-      "indexSha256": "4bba0aee5f6dee35da2200c6be0e9c832458cb1427269e223f8aee55acead9ea",
-      "capturedAt": "2026-12-15T18:45:22.269Z"
+      "build": "/tmp/keel-381/after3/Keel",
+      "indexSha256": "47a51fef2ff211857d4b7b265dc258cb766582d4b49c1aa974414b6ae7f79f69",
+      "capturedAt": "2026-12-15T20:07:17.880Z"
     }
   },
   "checks": [
@@ -638,5 +638,5 @@
     "screens/native/macos-27.2-liquid-glass-rail.png",
     "screens/native/macos-27.2-liquid-glass-window.png"
   ],
-  "baselineBundle": "aa3d30c75e23514ffe0ad6e236ff128fc901534573c81a229a90d9a2d85d6350"
+  "baselineBundle": "737d6d54868730e029cbce7d1e2f7e5e1f873a73008e0d7fa848fb7a2118e91c"
 }

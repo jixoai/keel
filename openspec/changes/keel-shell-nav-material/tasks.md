@@ -67,10 +67,23 @@
   `open-intelligent.tui.test.tsx` 6/6, `resizable-pane.test.tsx` 10/10,
   `work-navigation.test.tsx` 12/12.
 - New pure suites: `materials.test.ts` 10/10, `nav-model.test.ts` 7/7.
-- `node scripts/web-tests-shards.mjs --check` → 160 files, union matches.
+- `node scripts/web-tests-shards.mjs --check` → 164 files (a=58, b=55, c=51),
+  union matches git ls-files and the tree, no duplicates. The script has no
+  `--generate` mode (`--check` / `run <shard>` only), so the manifest was resolved
+  by taking upstream's basis + membership (including #377's
+  `src/data/sandboxes.test.ts` / `src/screens/sandbox-grants.tui.test.tsx`) and
+  appending this branch's two entries; the `--check` gate verifies the result.
 - `node site/scripts/check-citations.mjs` → 1500 citations OK.
 - `openspec validate keel-shell-nav-material --strict` → valid.
 - Evidence: `node scripts/keel-shell-nav-material-evidence.mjs --phase before|after`
   → 12 web shots (1280/390 × dark/light, expanded/collapsed, phone bar and
   更多 sheet), 26 checks passed, UNCOVERED=0; plus 2 native macOS 27.2
-  Liquid Glass shots. Code head `09f86a8e`; baseline `781efebe`.
+  Liquid Glass shots. Code head `4603dfd3ce96ecda38eb179b26f67f24a810e77d`; baseline
+`fdb99532c48b30b608603c5c63ce5f71ad8ba88f` (the PR's merge base). Both are in
+the branch history (the report records full SHAs, and the evidence was recaptured
+after each rebase so it never binds to a commit outside the branch).
+- `node scripts/kit-size-vocabulary.mjs --check --require-typings` → current (88
+  members); `node scripts/kit-size-lint.mjs --web web` → clean (the More sheet's
+  height reads the named `overlayHeight.scope` role, not a computed window share);
+  `--self-test` → PASS; `kit-icon-lint` → clean; `kit-imports` → clean;
+  `ui-alignment` → clean.
