@@ -201,7 +201,7 @@ CU 执行核自身要的授权由 CU 负责，本插件**不申请也不代理**
   `E_BRIDGE_OUTPUT_LIMIT`，不读回执。stderr 内部保留最后 4 KiB；但进入 `detail.stderr`
   （随 `structuredContent` 回到模型，**模型可见**）的只有最后 1 KiB，且 `Authorization:`、
   `Bearer …`、`token=…`、`api_key=…` 这类明显凭据形态会被换成 `[redacted]`。失败回执里的
-  `detail.stdoutHead`（stdout 头部最多 512 字符）同样过这层脱敏。这是卫生过滤，
+  `detail.stdoutHead`（stdout 头部：先脱敏，再截断到最多 512 字符）也是如此。这是卫生过滤，
   不是保密承诺：CU CLI 不应把秘密写到 stderr 或 stdout。
 - 调用方不能通过参数注入 `env`、`cwd`、`bin`、`args`、`shell`；出现未知参数即 `-32602`。
 - 本插件不执行任意命令、不读宿主文件、不出网、不持密钥。它唯一的「执行」是让本机已有的
