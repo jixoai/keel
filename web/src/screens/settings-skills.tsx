@@ -23,6 +23,7 @@
 // scripts/deploy.sh is bytes. The page says so once, and the actual execution
 // path is the bash tool.
 import { Scroll, signal, Text, View } from "nsh";
+import { t } from "nsh/i18n";
 import type { SkillRecordView, SkillSourceView } from "../data/contract";
 import { store } from "../data/store";
 import {
@@ -512,8 +513,8 @@ export function SkillsSection() {
             accessibilityLabel="技能视图"
             value={skillsPane()}
             items={[
-              { id: "installed", label: "已安装", count: String(skills().length) },
-              { id: "addable", label: "可添加" },
+              { id: "installed", label: t("settings.skills.tab.installed"), count: String(skills().length) },
+              { id: "addable", label: t("settings.skills.tab.addable") },
             ]}
             onSelect={(id) => skillsPane.set(id as SkillsPane)}
           />
@@ -533,7 +534,7 @@ export function SkillsSection() {
               <EmptyMedia icon="spark" tone="brand" />
               <EmptyContent>
                 <EmptyTitle label="还没有技能" />
-                <EmptyDescription label="切到「可添加」新建一条，或先订阅一个本地技能目录。" />
+                <EmptyDescription label={t("settings.skills.empty.addable")} />
               </EmptyContent>
             </Empty>
           </If>

@@ -7,12 +7,20 @@
 // `source_in_use`) instead of a generic error. The five states are covered
 // across the tests: loading, empty, configured, busy/refused, error.
 import { expect, open, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
 
 const HARNESS = "./settings-skills.harness.tsx";
 
 const joined = (app: { texts(): string[] }): string => app.texts().join("\n");
 
-const openSection = (scenario: string) => open(HARNESS, { host: { params: { scenario } } });
+const openSection = (scenario: string) => {
+  setLocale("zh-CN");
+  return open(HARNESS, {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { scenario } },
+  });
+};
 
 test("TUI: 技能——卡片给出信任/当前版本/固定/更新与冲突，订阅源可读", async () => {
   const app = await openSection("list");
