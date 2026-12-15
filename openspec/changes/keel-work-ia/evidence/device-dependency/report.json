@@ -1,0 +1,437 @@
+{
+  "change": "keel-work-ia",
+  "issue": 252,
+  "title": "Device → Sandbox dependency refusal, force cascade and shared GUI list",
+  "sourceHead": "038d3c96f6a6a4b6cc05ace25ff202f853e16db3",
+  "worktreeDirty": false,
+  "worktreeStatus": [],
+  "sourceHash": "1100c25cf70e6cf22b1afbdc9922e82464857808c552e0bd9dc2097959dff09e",
+  "sourceHashCommand": "git ls-tree -r <sourceHead> | shasum -a 256",
+  "sourceTree": "985f36866501f9a561aea985104da4da7e87c4f2",
+  "packageManifestSha256": "1c2bd8e9874b4e678bdd3efc1b506e3aedfb9b5b3058745b37c3681851144923",
+  "packageIndexSha256": "634a0c53293c500d44c17b7a02c4f58fdd36d26cf05a799a0d1ddcca8764f3ac",
+  "packageFileCount": 199,
+  "packageBuildCommand": "cd web && nsh package --target web -o /tmp/keel-252-web",
+  "generatedAt": "2026-12-15T06:23:20.908Z",
+  "base": "http://127.0.0.1:13690",
+  "server": {
+    "pid": 8907,
+    "port": 13690,
+    "stopped": true,
+    "portFreeAfter": true,
+    "exitCode": 0
+  },
+  "checks": [
+    {
+      "name": "seed device answers 201",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "body": {
+          "device": {
+            "deviceId": "local",
+            "name": "local",
+            "sshAddress": "ssh://deploy@10.0.4.21:22",
+            "rootAddress": "device://local",
+            "probed": false,
+            "status": "unverified",
+            "createdAt": "2026-12-15T06:23:14.748Z"
+          }
+        }
+      }
+    },
+    {
+      "name": "seed sandbox://local/support answers 201",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "body": {
+          "sandbox": {
+            "sandboxId": "sandbox://local/support",
+            "deviceId": "local",
+            "parentAddress": "device://local",
+            "ownerBotId": "owner",
+            "access": "read,write",
+            "allowPaths": [],
+            "denyPaths": [],
+            "allowCommands": [],
+            "denyCommands": [],
+            "createdAt": "2026-12-15T06:23:14.749Z",
+            "updatedAt": "2026-12-15T06:23:14.749Z"
+          }
+        }
+      }
+    },
+    {
+      "name": "seed sandbox://local/support/refunds answers 201",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "body": {
+          "sandbox": {
+            "sandboxId": "sandbox://local/support/refunds",
+            "deviceId": "local",
+            "parentAddress": "sandbox://local/support",
+            "ownerBotId": "owner",
+            "access": "read,write",
+            "allowPaths": [],
+            "denyPaths": [],
+            "allowCommands": [],
+            "denyCommands": [],
+            "createdAt": "2026-12-15T06:23:14.75Z",
+            "updatedAt": "2026-12-15T06:23:14.75Z"
+          }
+        }
+      }
+    },
+    {
+      "name": "dependency endpoint answers 200",
+      "ok": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "server plan has three sandboxes and one session selection",
+      "ok": true,
+      "detail": {
+        "blocking": true,
+        "sandboxes": 3,
+        "sessions": 1
+      }
+    },
+    {
+      "name": "1280-dark: dialog names the root sandbox",
+      "ok": true,
+      "detail": {
+        "combo": "1280-dark"
+      }
+    },
+    {
+      "name": "1280-dark: dialog names the child sandbox",
+      "ok": true,
+      "detail": {
+        "combo": "1280-dark"
+      }
+    },
+    {
+      "name": "1280-dark: dialog names the session selection",
+      "ok": true,
+      "detail": {
+        "combo": "1280-dark"
+      }
+    },
+    {
+      "name": "1280-dark: dialog says the default refuses",
+      "ok": true,
+      "detail": {
+        "combo": "1280-dark"
+      }
+    },
+    {
+      "name": "1280-dark: dialog renders the server sandbox rows",
+      "ok": true,
+      "detail": {
+        "combo": "1280-dark",
+        "sandboxRows": 3
+      }
+    },
+    {
+      "name": "1280-dark: dialog renders the server session row",
+      "ok": true,
+      "detail": {
+        "combo": "1280-dark",
+        "sessionRows": 1
+      }
+    },
+    {
+      "name": "1280-dark: no page error",
+      "ok": true,
+      "detail": {
+        "combo": "1280-dark",
+        "pageErrors": []
+      }
+    },
+    {
+      "name": "1280-dark: no failed request",
+      "ok": true,
+      "detail": {
+        "combo": "1280-dark",
+        "failedRequests": []
+      }
+    },
+    {
+      "name": "1280-light: dialog names the root sandbox",
+      "ok": true,
+      "detail": {
+        "combo": "1280-light"
+      }
+    },
+    {
+      "name": "1280-light: dialog names the child sandbox",
+      "ok": true,
+      "detail": {
+        "combo": "1280-light"
+      }
+    },
+    {
+      "name": "1280-light: dialog names the session selection",
+      "ok": true,
+      "detail": {
+        "combo": "1280-light"
+      }
+    },
+    {
+      "name": "1280-light: dialog says the default refuses",
+      "ok": true,
+      "detail": {
+        "combo": "1280-light"
+      }
+    },
+    {
+      "name": "1280-light: dialog renders the server sandbox rows",
+      "ok": true,
+      "detail": {
+        "combo": "1280-light",
+        "sandboxRows": 3
+      }
+    },
+    {
+      "name": "1280-light: dialog renders the server session row",
+      "ok": true,
+      "detail": {
+        "combo": "1280-light",
+        "sessionRows": 1
+      }
+    },
+    {
+      "name": "1280-light: no page error",
+      "ok": true,
+      "detail": {
+        "combo": "1280-light",
+        "pageErrors": []
+      }
+    },
+    {
+      "name": "1280-light: no failed request",
+      "ok": true,
+      "detail": {
+        "combo": "1280-light",
+        "failedRequests": []
+      }
+    },
+    {
+      "name": "390-dark: dialog names the root sandbox",
+      "ok": true,
+      "detail": {
+        "combo": "390-dark"
+      }
+    },
+    {
+      "name": "390-dark: dialog names the child sandbox",
+      "ok": true,
+      "detail": {
+        "combo": "390-dark"
+      }
+    },
+    {
+      "name": "390-dark: dialog names the session selection",
+      "ok": true,
+      "detail": {
+        "combo": "390-dark"
+      }
+    },
+    {
+      "name": "390-dark: dialog says the default refuses",
+      "ok": true,
+      "detail": {
+        "combo": "390-dark"
+      }
+    },
+    {
+      "name": "390-dark: dialog renders the server sandbox rows",
+      "ok": true,
+      "detail": {
+        "combo": "390-dark",
+        "sandboxRows": 3
+      }
+    },
+    {
+      "name": "390-dark: dialog renders the server session row",
+      "ok": true,
+      "detail": {
+        "combo": "390-dark",
+        "sessionRows": 1
+      }
+    },
+    {
+      "name": "390-dark: no page error",
+      "ok": true,
+      "detail": {
+        "combo": "390-dark",
+        "pageErrors": []
+      }
+    },
+    {
+      "name": "390-dark: no failed request",
+      "ok": true,
+      "detail": {
+        "combo": "390-dark",
+        "failedRequests": []
+      }
+    },
+    {
+      "name": "390-light: dialog names the root sandbox",
+      "ok": true,
+      "detail": {
+        "combo": "390-light"
+      }
+    },
+    {
+      "name": "390-light: dialog names the child sandbox",
+      "ok": true,
+      "detail": {
+        "combo": "390-light"
+      }
+    },
+    {
+      "name": "390-light: dialog names the session selection",
+      "ok": true,
+      "detail": {
+        "combo": "390-light"
+      }
+    },
+    {
+      "name": "390-light: dialog says the default refuses",
+      "ok": true,
+      "detail": {
+        "combo": "390-light"
+      }
+    },
+    {
+      "name": "390-light: dialog renders the server sandbox rows",
+      "ok": true,
+      "detail": {
+        "combo": "390-light",
+        "sandboxRows": 3
+      }
+    },
+    {
+      "name": "390-light: dialog renders the server session row",
+      "ok": true,
+      "detail": {
+        "combo": "390-light",
+        "sessionRows": 1
+      }
+    },
+    {
+      "name": "390-light: no page error",
+      "ok": true,
+      "detail": {
+        "combo": "390-light",
+        "pageErrors": []
+      }
+    },
+    {
+      "name": "390-light: no failed request",
+      "ok": true,
+      "detail": {
+        "combo": "390-light",
+        "failedRequests": []
+      }
+    },
+    {
+      "name": "confirm removed the device",
+      "ok": true,
+      "detail": {
+        "after": {
+          "devices": []
+        }
+      }
+    },
+    {
+      "name": "confirm went through force",
+      "ok": true,
+      "detail": {
+        "confirms": [
+          "http://127.0.0.1:13690/v1/devices/local?force=true"
+        ]
+      }
+    },
+    {
+      "name": "success sentence names the removed device",
+      "ok": true,
+      "detail": {
+        "successText": "Removed local and the dependencies it listed."
+      }
+    },
+    {
+      "name": "all device sandboxes removed",
+      "ok": true,
+      "detail": {
+        "sandboxCount": "0"
+      }
+    },
+    {
+      "name": "session row survived",
+      "ok": true,
+      "detail": {
+        "sessionCount": "1"
+      }
+    },
+    {
+      "name": "session selection removed",
+      "ok": true,
+      "detail": {
+        "selectionCount": "0"
+      }
+    },
+    {
+      "name": "device dependencies now 404",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "UNCOVERED=0",
+      "ok": true,
+      "detail": {
+        "required": [
+          "dark-1280-dialog.png",
+          "light-1280-dialog.png",
+          "dark-390-dialog.png",
+          "light-390-dialog.png"
+        ],
+        "uncovered": []
+      }
+    }
+  ],
+  "shots": [
+    {
+      "combo": "1280-dark",
+      "theme": "dark",
+      "viewport": "1280",
+      "path": "screens/dark-1280-dialog.png"
+    },
+    {
+      "combo": "1280-light",
+      "theme": "light",
+      "viewport": "1280",
+      "path": "screens/light-1280-dialog.png"
+    },
+    {
+      "combo": "390-dark",
+      "theme": "dark",
+      "viewport": "390",
+      "path": "screens/dark-390-dialog.png"
+    },
+    {
+      "combo": "390-light",
+      "theme": "light",
+      "viewport": "390",
+      "path": "screens/light-390-dialog.png"
+    }
+  ],
+  "pass": true,
+  "failures": [],
+  "uncovered": []
+}
