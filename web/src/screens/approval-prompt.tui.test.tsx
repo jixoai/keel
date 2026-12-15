@@ -31,6 +31,18 @@ test("TUI: approval.prompt accepts ordinary free-text input", async () => {
   expect(app.shows("id:approval-prompt-input >> nth=0")).toBe(true);
 });
 
+test("TUI: 审批输入 opens while the work-list icons settle", async () => {
+  // Regression from #344: hiding or recreating the work rows while their icon
+  // tickets settle lost this press. The row must stay present and pressable
+  // while the list is still settling.
+  const app = await open("../../App.tsx", {
+    host: { params: { fixture: true } },
+  });
+  await app.waitFor("label:打开会话 审批输入", { timeout: 30_000 });
+  await app.press("label:打开会话 审批输入");
+  await app.waitFor("id:approval-prompt-input", { timeout: 10_000 });
+});
+
 test("TUI: allowFreeText=false prompt does not render a text input", async () => {
   const app = await open("../../App.tsx", { host: { params: { fixture: true } } });
   await app.waitFor("label:打开会话 审批不可输入", { timeout: 30_000 });

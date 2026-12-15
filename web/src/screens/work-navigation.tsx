@@ -1,6 +1,9 @@
 // #228 Phase 3 · 2026-12-14：一份 Session 索引，三种工作投影；项目与 Pin 仅读写既有服务端契约。
 import { Clipboard, cleanup, effect, LayoutAnimation, signal, Text, View } from "nsh";
 import type { SessionSummary } from "../data/contract";
+import { cachedFileWebTicket, prefetchFileTickets } from "../data/attachments";
+import { iconBlobUrl, requiresFileTicket } from "../data/blob-image";
+import type { BotAvatar } from "../data/identity";
 import { botAccess } from "../data/bots";
 import { can } from "../data/permissions";
 import { createSessionFromWorkspace } from "../data/session-create";
@@ -20,7 +23,7 @@ import type { ProjectLogoDraft, ProjectLogoRef, WorkBot, WorkProject } from "../
 import type { IconRecipe } from "../data/icon-image";
 import { iconImageSaveAvailable } from "../data/icon-image";
 import { uploadIconRecipe } from "../data/icon-save";
-import { StoredIcon } from "../ui/stored-icon";
+import { StoredIcon, storedIconImagesEnabled } from "../ui/stored-icon";
 import { IconPreview } from "../ui/icon-preview";
 import { sessionTitle } from "../ui/session-title";
 import {
@@ -110,6 +113,45 @@ const setBotMember = (id: string, checked: boolean): void => {
   else next.delete(id);
   memberIds.set([...next]);
 };
+
+/** The stored-icon file ids the work lists draw: session Bot avatars, session
+ * project-chip marks, project marks and project-member Bot headers.
+ *
+ * Scope (issue #329): these work-list rows only. The Bots/Teams rows
+ * (`books/bots.tsx`, `books/teams.tsx`) still mount StoredIcon without a list
+ * prefetch; they keep the shared ticket cache and the async mint, and can take
+ * one late render. Fixing them is coordinated with #327 (bots.tsx palette). */
+function storedIconFileIds(
+  sessions: SessionSummary[],
+  projects: WorkProject[],
+  details: Record<string, { members: Array<{ bot?: { avatar?: BotAvatar } }> }>,
+): string[] {
+  const ids = new Set<string>();
+  const addAvatar = (avatar?: BotAvatar) => {
+    if (avatar?.kind === "image" && avatar.fileId) ids.add(avatar.fileId);
+  };
+  const addLogo = (logo?: ProjectLogoRef | null) => {
+    if (logo?.fileId) ids.add(logo.fileId);
+  };
+  for (const row of sessions) {
+    addAvatar(row.bot?.avatar);
+    for (const chip of row.projectChips ?? []) addLogo(chip.logo as ProjectLogoRef | undefined);
+  }
+  for (const project of projects) addLogo(project.logo);
+  for (const detail of Object.values(details)) {
+    for (const member of detail.members) addAvatar(member.bot?.avatar);
+  }
+  return [...ids];
+}
+
+/** Whether this host still has to mint a ticket before the icon can mount.
+ * A fixture/data URL is local; a host that draws no image bytes (the terminal)
+ * needs none. */
+function storedIconNeedsTicket(fileId: string): boolean {
+  if (!storedIconImagesEnabled()) return false;
+  const url = iconBlobUrl(fileId);
+  return requiresFileTicket(url) && cachedFileWebTicket(fileId) === "";
+}
 
 /** A persisted project mark: the stored image, or the letter fallback when the
  * project has no image yet (including a legacy recipe row, which is not read as
@@ -644,6 +686,27 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
     }
     const timer = setTimeout(() => void sessionQueryAccess.search(text), 250);
     cleanup(() => clearTimeout(timer));
+  });
+  /** Best-effort warm-up for the live icons the work list draws. Rows stay
+   * mounted and interactive: StoredIcon's per-row fallback is the honest state
+   * while a ticket is in flight, and a resolved ticket lets that icon mount its
+   * image on the next frame. The prefetch must never hide or remount the list
+   * (a list skeleton swallowed a press on the approval fixture flow). */
+  const iconFileIds = () => {
+    const projectsMode = workNavigation.mode() === "projects";
+    return storedIconFileIds(
+      store.sessions(),
+      projectsMode ? workNavigation.projects() : [],
+      projectsMode ? workNavigation.projectDetails() : {},
+    );
+  };
+  const ticketUnavailable = new Set<string>();
+  effect(() => {
+    const ids = iconFileIds().filter((fileId) => !ticketUnavailable.has(fileId) && storedIconNeedsTicket(fileId));
+    if (ids.length === 0) return;
+    void prefetchFileTickets(ids, (audience) => store.webTicket(audience)).then(() => {
+      for (const fileId of ids) if (!cachedFileWebTicket(fileId)) ticketUnavailable.add(fileId);
+    });
   });
 
   const allRows = () => sessionsNewestFirst(store.sessions());

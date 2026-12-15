@@ -10,11 +10,13 @@ import {
   attachmentPartKey,
   attachmentPartState,
   attachmentProbeUrl,
+  cachedFileWebTicket,
   fileIdFromUrl,
   fileWebTicket,
   formatAttachmentSize,
   loadAttachmentPart,
   localAttachmentPart,
+  prefetchFileTickets,
   resetAttachmentParts,
   resetFileTickets,
   refreshAttachmentPart,
@@ -187,4 +189,47 @@ test("file ticket: cached per file, refreshed after a reset (logout/401)", async
   const third = await fileWebTicket(fileId, mint);
   expect(third).not.toBe(first);
   expect(mints).toBe(2);
+});
+
+test("file ticket: sibling icons that mount together share one mint", async () => {
+  resetFileTickets();
+  let mints = 0;
+  let release: ((value: string) => void) | undefined;
+  const mint = (_audience: string) => {
+    mints += 1;
+    return new Promise<string>((resolve) => {
+      release = resolve;
+    });
+  };
+  const fileId = "22222222-2222-4222-8222-222222222222";
+  const siblings = Promise.all([
+    fileWebTicket(fileId, mint),
+    fileWebTicket(fileId, mint),
+    fileWebTicket(fileId, mint),
+  ]);
+  await Promise.resolve();
+  expect(mints).toBe(1);
+  release?.("ticket-shared");
+  expect(await siblings).toEqual(["ticket-shared", "ticket-shared", "ticket-shared"]);
+  // A later reader starts from the cache, not a second mint.
+  expect(await fileWebTicket(fileId, mint)).toBe("ticket-shared");
+  expect(mints).toBe(1);
+});
+
+test("file ticket: prefetch warms the synchronous cache once per id", async () => {
+  resetFileTickets();
+  const audiences: string[] = [];
+  const mint = async (audience: string) => {
+    audiences.push(audience);
+    return `ticket-for-${audience}`;
+  };
+  const first = "33333333-3333-4333-8333-333333333333";
+  const second = "44444444-4444-4444-8444-444444444444";
+  expect(cachedFileWebTicket(first)).toBe("");
+  await prefetchFileTickets([first, second, first], mint);
+  expect(audiences).toEqual([`file:${first}`, `file:${second}`]);
+  expect(cachedFileWebTicket(first)).toBe(`ticket-for-file:${first}`);
+  expect(cachedFileWebTicket(second)).toBe(`ticket-for-file:${second}`);
+  await expect(fileWebTicket(first, mint)).resolves.toBe(`ticket-for-file:${first}`);
+  expect(audiences).toHaveLength(2);
 });

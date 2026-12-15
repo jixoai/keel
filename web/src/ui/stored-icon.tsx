@@ -6,10 +6,26 @@
 // It never draws a text/pattern recipe.
 import { cleanup, effect, Image, platform, signal, View } from "nsh";
 import type { JSX, StyleProp, ViewStyle } from "nsh";
-import { appendWebTicket, fileWebTicket } from "../data/attachments";
+import { appendWebTicket, cachedFileWebTicket, fileWebTicket } from "../data/attachments";
 import { iconBlobUrl, requiresFileTicket } from "../data/blob-image";
 import { store } from "../data/store";
 import { color, radius, corners } from "./kit";
+
+/** Test-only host seam, following the repository's `...ForTest` convention.
+ * No product module, fixture transport, stored row or network answer imports or
+ * calls the setter: only `work-icon-tickets.harness.tsx` does. The terminal
+ * host draws no image bytes, so that TUI harness flips this to mount the real
+ * desktop <Image> path and the list's prefetch gate. `null` restores the
+ * platform rule. */
+let imageHostOverride: boolean | null = null;
+
+export function setStoredIconImagesForTest(enabled: boolean | null): void {
+  imageHostOverride = enabled;
+}
+
+export function storedIconImagesEnabled(): boolean {
+  return imageHostOverride ?? platform.idiom !== "terminal";
+}
 
 export function StoredIcon(props: {
   fileId?: string | null;
@@ -21,32 +37,40 @@ export function StoredIcon(props: {
   style?: StyleProp<ViewStyle>;
 }) {
   const size = () => props.size ?? 32;
-  /** A fixture/data URL is known synchronously. Starting with it renders the
-   * image on the first frame; starting null and mounting <Image> from an effect
-   * re-rendered a session row just after `waitFor` and swallowed a row click.
-   * A live blob URL still needs a `file:` ticket, so it stays async. */
+  /** A fixture/data URL is known synchronously. A live blob URL needs a
+   * `file:` ticket, but a list-level prefetch may already have cached it; then
+   * the ticketed source is known synchronously too and the image mounts on the
+   * first frame. Starting null and mounting <Image> from an effect re-rendered
+   * a session row just after `waitFor` and swallowed a row click. */
   const immediateSrc = (): string | null => {
-    if (platform.idiom === "terminal") return null;
+    if (!storedIconImagesEnabled()) return null;
     const fileId = props.fileId ?? "";
     if (!fileId) return null;
     const url = iconBlobUrl(fileId);
-    return requiresFileTicket(url) ? null : url;
+    if (!requiresFileTicket(url)) return url;
+    const ticket = cachedFileWebTicket(fileId);
+    return ticket ? appendWebTicket(url, ticket) : null;
   };
   const src = signal<string | null>(immediateSrc());
   /** The terminal host draws no image bytes: its honest projection is the
    * letter/glyph fallback (the stored image is still the persisted fact). */
-  const shown = () => (platform.idiom === "terminal" ? null : src());
+  const shown = () => (storedIconImagesEnabled() ? src() : null);
   const borderRadius = () =>
     props.shape === "circle" ? radius.pill : props.shape === "square" ? 0 : radius.md;
   effect(() => {
     const fileId = props.fileId ?? "";
-    if (!fileId || platform.idiom === "terminal") {
+    if (!fileId || !storedIconImagesEnabled()) {
       src.set(null);
       return;
     }
     const base = iconBlobUrl(fileId);
     if (!requiresFileTicket(base)) {
       src.set(base);
+      return;
+    }
+    const cached = cachedFileWebTicket(fileId);
+    if (cached) {
+      src.set(appendWebTicket(base, cached));
       return;
     }
     let live = true;
