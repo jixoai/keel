@@ -67,3 +67,44 @@
   lever is sharing one build across shards, not adding shards.
 - The shard count stops at three: a fourth shard buys ~2.4m and cannot go below
   the fixed build, which must be removed first (recorded in the `ci` spec).
+
+## 6. keel-ci-speed slice (issue #376, Owner plan P0 → P2)
+
+Measured baseline and the equivalence proof: `evidence/ci-speed-376.md`.
+
+- [x] 6.1 Baseline: six completed runs (49584616783, 49585336623, 49585627959,
+      49585655706, 49581384847, 49586252274); run wall 35.5–45.2m; `race`
+      30.0–36.2m is the critical path, `web-tests` 16.0–26.1m, `gates` 4.2–5.4m,
+      `test-windows` 10.2–17.4m, `image` 1.2–1.6m and starts only after `race`.
+- [x] 6.2 P0-1 `ci.yml` `web-tests`: one cache identity, key
+      `nsh-web-tests-<os>-0.9.0-<sha256(web/nsh.lock, web/nsh.json)>` (no
+      `-<shard>` suffix; the old suffix stored three 132 MB copies).
+- [x] 6.3 P0-2: `actions/cache/restore@v4` + `actions/cache/save@v4` gated on
+      `matrix.shard == 'a' && github.ref == 'refs/heads/main' && cache-hit != 'true'`;
+      PRs restore only.
+- [x] 6.4 P0-3 `release.yml` `native-macos`/`native-windows`: restore-only on a
+      tag (`!startsWith(github.ref, 'refs/tags/')`); tag-scoped duplicates were
+      6.90 GB of the 10.41 GB quota.
+- [x] 6.5 P2 `ci.yml` `race`: three groups (`a`,`b`,`c`), each own PostgreSQL
+      service (created per job, so each group gets a fresh `runtime` database), `-p 1` kept;
+      `scripts/race-shards.json` balanced by measured durations
+      (9.45m/9.43m/9.43m), `scripts/race-shards.mjs --check` proves the union
+      against `go list ./...` (145 packages, a=48/b=48/c=49).
+- [x] 6.6 Equivalence proof: 37 DSN-using packages, baseline in one database
+      vs split across three fresh databases; `OUTCOME DIFFS 0`, `split FAILs []`.
+- [x] 6.7 `ci.yml` `image` no longer `needs [gates, race]`: it builds `keel:ci`
+      only and consumed no artifact or output, so it ran at 33.8–43.8m queue
+      just to add 1.2–1.6m at the end of the run.
+- [x] 6.8 P3 `scripts/ci-timings.mjs` (new): per-job queue/duration/steps plus
+      the critical path from one command.
+- [x] 6.9 P1-4 deferred with evidence: a warm host binary makes the 10m09s TUI
+      build 0.4s, but nsh's "built already" trust could not be cited as
+      hash-keyed; a stale host would be false green, so the binary is not
+      cached or handed off. `web/nsh.json` is added to the cache key.
+- [x] 6.10 Validation: `actionlint` clean on both workflows; Ruby YAML parse;
+      `node scripts/race-shards.test.mjs` and `--check`;
+      `node scripts/web-tests-shards.test.mjs` and `--check` (158 files);
+      `openspec validate keel-ci-parallel --strict`.
+- [ ] 6.11 Post-push: the first PR run's `race` groups and `image` start times
+      MUST be recorded here against the 9.45/9.43/9.43m weights; a race group
+      over ~15m means the manifest weights drifted from the code.

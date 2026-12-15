@@ -79,7 +79,18 @@ jobs:
       # and the key includes the NSH version, the Rust toolchain, the host
       # architecture and `web/nsh.lock`, so a toolchain or dependency change
       # never reuses stale objects. No secrets are cached.
-      - uses: actions/cache@v4
+      #
+      # Issue #376 (Owner plan P0-3): RESTORE ONLY on a tag. A tag run can
+      # restore the default branch's cache (measured: the v0.21.0 run logged
+      # `Cache restored from key: …` for all four of these), so saving from a
+      # tag adds nothing a later run can use — a cache saved on a tag ref is
+      # scoped to that tag. What it did add was 6.90 GB of dead weight across
+      # v0.18.0–v0.20.1 (4 × 989 MB Windows, 4 × 700 MB macOS), against a
+      # repository-wide 10 GB quota whose eviction is least-recently-accessed:
+      # five release builds could push out the daily CI cache. `main` and
+      # `workflow_dispatch` runs still save, so the cache stays warm for tags.
+      - uses: actions/cache/restore@v4
+        id: nsh-cache
         if: runner.environment == 'github-hosted'
         with:
           path: |
@@ -88,6 +99,16 @@ jobs:
             ~/.cache/keel/nsh-target-arm64
             ~/.cache/keel/nsh-target-x86_64
           key: nsh-native-${{ runner.os }}-${{ runner.arch }}-0.9.0-rust-1.100.1-${{ hashFiles('web/nsh.lock') }}
+      - name: save the native NSH build cache (non-tag refs only)
+        if: runner.environment == 'github-hosted' && !startsWith(github.ref, 'refs/tags/') && steps.nsh-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/keel/nsh-target-arm64
+            ~/.cache/keel/nsh-target-x86_64
+          key: ${{ steps.nsh-cache.outputs.cache-primary-key }}
 
       - name: fixed NSH build dirs
         # Fixed paths, not `runner.temp` (a hosted runner recreates it per job,
@@ -264,7 +285,11 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path (Join-Path $HOME ".cache/keel/nsh-target-windows") | Out-Null
 
-      - uses: actions/cache@v4
+      # Issue #376 (P0-3): restore only on a tag, exactly as in native-macos.
+      # These entries were the largest quota consumers in the repository
+      # (989 MB each) and every tag saved a copy no later run could read.
+      - uses: actions/cache/restore@v4
+        id: nsh-cache
         if: runner.environment == 'github-hosted'
         with:
           path: |
@@ -273,6 +298,16 @@ jobs:
             ~/.cargo/bin/cargo-xwin
             ~/.cache/keel/nsh-target-windows
           key: nsh-native-windows-${{ runner.os }}-${{ runner.arch }}-${{ env.NSH_VERSION }}-rust-${{ env.RUST_VERSION }}-${{ hashFiles('web/nsh.lock') }}
+      - name: save the Windows NSH build cache (non-tag refs only)
+        if: runner.environment == 'github-hosted' && !startsWith(github.ref, 'refs/tags/') && steps.nsh-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/cargo-xwin
+            ~/.cache/keel/nsh-target-windows
+          key: ${{ steps.nsh-cache.outputs.cache-primary-key }}
 
       - name: package the native client (Windows amd64)
         run: |

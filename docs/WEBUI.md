@@ -146,10 +146,24 @@ native 证据必须看到 `1 passed`；`0 passed` 不算 native 证据。`nsh te
 `web-tests` 在**每个 PR 与 main push** 上跑全量 web/TUI 套件，三个并行分片 job
 （`web-tests (a)`、`web-tests (b)`、`web-tests (c)`）。它们跑在 `ubuntu-latest`、
 `timeout-minutes: 40`，NSH 由 `native-shell/setup-nsh@v1` 固定在 `v0.9.0`，并断言 action
-的 resolved `version` 恰为 `0.9.0`。三个 job 与 Go 的 `gates` / `race` / `test-windows`、
-独立的 `citations`（site path:line 锁）并行，不是它们的 `needs`；`image` 仍只
-`needs: [gates, race]`，`chaos-nightly` 仅在 schedule / workflow_dispatch 运行。没有
+的 resolved `version` 恰为 `0.9.0`。三个 job 与 Go 的 `gates` / `race (a)` / `race (b)` /
+`race (c)` / `test-windows`、独立的 `citations`（site path:line 锁）并行，不是彼此的
+`needs`；`image` 不再 `needs` 任何 Go lane——它只构建 `keel:ci`，不产、不推、不给下游任何
+输出，挂在 `race` 后只是把 1.2–1.6 分钟挪到整轮末尾（实测 run `49585655706` 排队 43.8m
+才开跑）。`chaos-nightly` 仅在 schedule / workflow_dispatch 运行。没有
 quarantine/allowed-failure 清单、没有重试、没有 `continue-on-error`，任何用例失败即红。
+
+**race lane 按包分三组**（#376，Owner 计划 P2）：`-p 1` 不能放宽——集成用例共用一个
+PostgreSQL，迁移套件不能交错——所以单个 `go test -race ./...` 只能串行跑完 25.9 分钟的
+用例（run `49585655706` 的 race 步 30m52s，其中 119/145 个包报告耗时、合计 25.9m）。
+现在三组各自一个 job、各自一个 PostgreSQL 服务（service 按 job 创建，所以每组的 `runtime`
+库都是新的、互不可见），
+`node scripts/race-shards.mjs run <group>` 用与原来完全相同的
+`go test -race -p 1 -timeout 30m <packages>`。分组清单
+`scripts/race-shards.json` 按实测每包耗时做 LPT 贪心 + 每包 1s 余量
+（`a=48`/`b=48`/`c=49` 个包，权重 9.45m/9.43m/9.43m），`--check` 证明三组不重不漏且并集
+等于 `go list ./...`（145 个包）——新包没归组就是红，不会静默漏跑。等价性用 37 个
+DSN 相关包实测：一个库 vs 分三个库，逐包 `ok`/`FAIL` 结果完全相同（0 差异）。
 
 分片是实测后的决定，不是预设：单 job 首次 PR run（`e8d7afef`，run `48948528550`）耗时
 **33m27s**（suite step 33m09s；runner totals 29m35s），超过 25 分钟预算。`nsh test` 一次只接受一个 PATH，且
@@ -170,9 +184,19 @@ node scripts/web-tests-shards.mjs run c
 
 `--check` 在每个 job 里都先跑：新测试文件没进清单、同一文件进了两个分片、或清单里是
 已删除/改名的路径，都会在跑任何用例前失败（不静默丢文件）。三个 job 都带 NSH 的 Cargo
-构建缓存（`~/.cargo/{registry,git,targets}` + `~/.nsh/{nshms,builds}`，key 跟 NSH
-版本与 `web/nsh.lock`）；自托管 runner 命中时改为原地复用这些持久目录（`if:
-runner.environment == 'self-hosted'`），不再解压/上传缓存归档。
+构建缓存（`~/.cargo/{registry,git,targets}` + `~/.nsh/{nshms,builds}`）；自托管 runner
+命中时改为原地复用这些持久目录（`if: runner.environment == 'self-hosted'`），不再
+解压/上传缓存归档。
+
+**缓存只有一个身份，且只有 main 写**（#376，Owner 计划 P0）：key 是
+`nsh-web-tests-<os>-0.9.0-<sha256(web/nsh.lock, web/nsh.json)>`，**不带分片后缀**——三片跑
+的是同一个 `nsh-extra` crate 与 TUI 宿主编译，输入相同。旧 key 以 `-a/-b/-c` 结尾，三个
+分片各存了一份字节相同的 132 MB（合计 396 MB 只对应一个内容）；`web/nsh.json` 进 key 是
+因为它的 `dependencies`/`features` 决定 crate 编什么。PR 只 `actions/cache/restore`，
+不 save：PR 的缓存条目作用域挂在该 ref 上，之后的运行读不到，白占配额。只有
+`refs/heads/main` 的 `web-tests (a)` 在未命中时 `actions/cache/save`
+（`matrix.shard == 'a' && github.ref == 'refs/heads/main' && cache-hit != 'true'`），
+所以三个分片不会抢写同一个 key，命中时也不会重复上传。
 
 **每片有一笔固定成本，分片数不能无限加**：缓存命中后，每个 job 仍要先建 NSH 的 Rust
 `nsh-extra` 模块与 TUI 宿主，实测 run `48976643418` 的 `web-tests (a)` 为 20m22.0s suite /
@@ -181,7 +205,18 @@ runner.environment == 'self-hosted'`），不再解压/上传缓存归档。
 不是墙钟）。两片时并行测试工作约 10 分钟，三片把它降到约 6.3 分钟，墙钟因此只降到
 **约 21 分钟**（14m 固定 + 6.3m 测试 + 约 0.7m 交接），而不是线性减半。四片只再省
 ~2.4 分钟，所以要再降必须先消除这笔固定构建（例如复用同一 job 的构建产物），而不是
-继续切分。
+继续切分。实测 run `49585655706` 的分工：`web-tests (a)` 墙钟 22.8m，其中 suite 步
+18.07m（`✓ built the Rust crate nsh-extra (3m 20s)` 与 `✓ built the development host for
+the terminal (10m 9s)` 合计约 13.5m，其余才是用例），`web-tests (b)` 21.27m、
+`web-tests (c)` 19.85m——三片都是同一个固定构建在前、测试在后。
+
+固定构建能否缓存/分发（#376 的 P1-4）已实测但**未启用**：把
+`~/.nsh/target/debug/{tui-host,describe}` 两个二进制（77 MB）放进一个干净 NSH_HOME，宿主
+构建从 10m09s 变成 426ms；改 `web/nsh.json` 的 `nsh-extra` `features`
+（`speech`→`speech,camera`）会重新编译，改 `version` 不会——说明判据不是「文件存在」这么
+简单。但 nsh 判定「built already」的依据无法在本仓引用为按输入哈希，而一个过期的宿主会
+让 TUI 门禁假绿，比多等 10 分钟更糟，所以在拿到可引用的判据前不分发该二进制。证据见
+`openspec/changes/keel-ci-parallel/evidence/ci-speed-376.md` §5。
 
 全量基线与计数：`9b80c9ec`（#217 之后）是 **986 tests / 984 passed / 0 failed / 2
 native-only skips**；#218 归零时是 962/960/0/2，差的 24 条是 #217 的看板 locale 用例。

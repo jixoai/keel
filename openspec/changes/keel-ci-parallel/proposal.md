@@ -4,6 +4,12 @@
 > one long Go job into a fast gate lane and a race lane, and cut the web/TUI
 > gate's wall time by widening the measured shards from two to three, without
 > weakening any check. Slices 1 (`keel-ci-dedup`) is already on `main`.
+>
+> This delta also carries the #376 slice (Owner plan, 2026-12-15): cache
+> ownership (P0), the race lane split into measured package groups (P2), image
+> independence, and per-run timing (P3). Both issues modify the same `ci`
+> requirements, so they share one pending delta rather than stacking two that
+> would overwrite each other at archive.
 
 ## Why
 
@@ -63,12 +69,25 @@ race step, not the Windows machine. Two structural wastes:
 
 ### Modified Capabilities
 
-- `ci`: requirement "Web/TUI gate runs beside the Go gates" now names `gates`
-  and `race`; requirement "Runtime budget and deterministic sharding" records
-  the fixed per-shard build cost and the three-shard decision.
+- `ci`: requirement "Web/TUI gate runs beside the Go gates" now names `gates`,
+  the three `race` groups and `image` (which no longer waits for a Go lane);
+  requirement "Runtime budget and deterministic sharding" records the fixed
+  per-shard build cost and the three-shard decision.
+- `ci` (issue #376 slice): "The Go gate is two parallel lanes" now describes
+  the race lane as three package groups with their own PostgreSQL databases;
+  two new requirements fix cache ownership (one identity, main-only saves) and
+  restore-only release caches on a tag.
 
 ## Impact
 
+- Issue #376 slice (measured baseline 35.5–45.2m): the race lane's 30.0–36.2m
+  one-job serial run becomes three groups of 9.45/9.43/9.43m of measured
+  per-package weight, so the run's end is set by the web shards (~19–23m)
+  instead of `race` + a trailing `image`. `image`'s 1.2–1.6m moves into the
+  first wave. Cache: 396 MB of duplicate shard entries collapse to one
+  main-owned identity, and tag saves stop growing a 6.90 GB tag-scoped pile.
+  The full numbers and the local equivalence proof are in
+  `evidence/ci-speed-376.md`.
 - CI wall clock: the best PR run was 27.2m end to end; expected next run is
   ~21m (race) with the web gate ~21m, and the two start in parallel.
 - Runner minutes: +2 extra `web-tests` jobs (~13 min build each, ~6 min tests
