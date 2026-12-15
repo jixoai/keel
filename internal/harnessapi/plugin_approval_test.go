@@ -923,3 +923,89 @@ func TestSessionDecisionPluginApprovalDeadlineUsesTheSameGate(t *testing.T) {
 		t.Fatalf("no-key deadline changed the decision: %+v", pending)
 	}
 }
+
+// TestPluginApprovalDeadlineControlsTheSyntheticSession is the #308 regression:
+// a plugin approval is opened in the tenant's derived plugin session
+// (pluginApprovalSession), which has no session row and no session.write
+// relation. The countdown control must nevertheless work for a human holding
+// the action's lifecycle key, and must still refuse a machine key. Before the
+// fix the first case answered 404 (missing session row) and the second 403
+// (missing session relation).
+func TestPluginApprovalDeadlineControlsTheSyntheticSession(t *testing.T) {
+	manager := &fakePluginManager{}
+	synthetic := pluginApprovalSession(pluginTestTenant)
+	openOnSynthetic := func(t *testing.T, harness *pluginAPITest, requestID string) harnessext.Decision {
+		t.Helper()
+		decision, _, err := harness.broker.Open(context.Background(), harnessext.OpenDecisionRequest{
+			TenantID: pluginTestTenant, SessionID: synthetic, RequestID: requestID,
+			Kind: "plugin.install",
+			Options: []harnessext.DecisionOption{
+				{ID: pluginApprovalAllow}, {ID: pluginApprovalDeny},
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return decision
+	}
+	deadlineURL := func(decision harnessext.Decision) string {
+		return "/v1/sessions/" + synthetic.String() + "/decisions/" + decision.DecisionID + "/deadline"
+	}
+	readDecision := func(t *testing.T, harness *pluginAPITest, decision harnessext.Decision) harnessext.Decision {
+		t.Helper()
+		persisted, found := harness.broker.Get(context.Background(), pluginTestTenant, synthetic, uuid.MustParse(decision.DecisionID))
+		if !found {
+			t.Fatal("decision disappeared")
+		}
+		return persisted
+	}
+
+	// (a) A wired SessionStore without the derived session row is the real
+	// deployment shape: the session write guard cannot answer for it.
+	t.Run("missing session row", func(t *testing.T) {
+		st := openGuardTestStore(t)
+		if err := st.CreateTenant(context.Background(), pluginTestTenant, "plugin-deadline"); err != nil {
+			t.Fatalf("create tenant: %v", err)
+		}
+		harness := newPluginAPITest(t, manager, func(cfg *Config) { cfg.SessionStore = st })
+		decision := openOnSynthetic(t, harness, "deadline.synthetic-store")
+		if code := harness.write(t, http.MethodPost, deadlineURL(decision),
+			pluginTestTenant, map[string]any{"mode": "pause"}, nil); code != http.StatusOK {
+			t.Fatalf("deadline with a wired store = %d, want 200", code)
+		}
+		if persisted := readDecision(t, harness, decision); !persisted.Paused {
+			t.Fatalf("pause did not persist on the derived session: %+v", persisted)
+		}
+	})
+
+	// (b) The derived session has no relation, so session.write cannot be the
+	// authority. The lifecycle key alone must allow the control.
+	t.Run("no session relation", func(t *testing.T) {
+		noRelation := permitAllAccess()
+		noRelation.deniedSessionIDs = map[string]bool{synthetic.String(): true}
+		harness := newPluginAPITest(t, manager, func(cfg *Config) { cfg.Access = noRelation })
+		decision := openOnSynthetic(t, harness, "deadline.synthetic-relation")
+		if code := harness.write(t, http.MethodPost, deadlineURL(decision),
+			pluginTestTenant, map[string]any{"mode": "pause"}, nil); code != http.StatusOK {
+			t.Fatalf("deadline without a session relation = %d, want 200", code)
+		}
+		if persisted := readDecision(t, harness, decision); !persisted.Paused {
+			t.Fatalf("pause did not persist without a session relation: %+v", persisted)
+		}
+	})
+
+	// (c) Skipping the session gates must not open the synthetic session to a
+	// machine key: the plugin answer gate is the authority that still refuses.
+	t.Run("machine key refused", func(t *testing.T) {
+		bot := auth.Principal{Kind: auth.PrincipalBot, AccountID: pluginTestAccount, BotID: "bot-1", TenantID: pluginTestTenant}
+		harness := newPluginAPITestAs(t, manager, bot)
+		decision := openOnSynthetic(t, harness, "deadline.synthetic-bot")
+		if code := harness.write(t, http.MethodPost, deadlineURL(decision),
+			pluginTestTenant, map[string]any{"mode": "pause"}, nil); code != http.StatusForbidden {
+			t.Fatalf("bot deadline on the derived session = %d, want 403", code)
+		}
+		if persisted := readDecision(t, harness, decision); persisted.Paused {
+			t.Fatalf("bot deadline changed the decision: %+v", persisted)
+		}
+	})
+}

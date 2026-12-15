@@ -599,6 +599,7 @@ func TestDecisionDeadlineHTTPValidationAndTerminal(t *testing.T) {
 	}{
 		{"zero seconds", map[string]any{"mode": "extend", "seconds": 0}, http.StatusBadRequest},
 		{"unknown mode", map[string]any{"mode": "rewind"}, http.StatusBadRequest},
+		{"over-long requestId", map[string]any{"mode": "pause", "requestId": strings.Repeat("x", 129)}, http.StatusBadRequest},
 	}
 	for _, tc := range cases {
 		if code := doJSON(t, server.Client(), http.MethodPost, deadlineURL, tenant, tc.body, nil); code != tc.want {
@@ -627,6 +628,65 @@ func TestDecisionDeadlineHTTPValidationAndTerminal(t *testing.T) {
 	if code := doJSON(t, server.Client(), http.MethodPost, deadlineURL, tenant, map[string]any{"mode": "pause"}, nil); code != http.StatusConflict {
 		t.Fatalf("pause after answer: %d", code)
 	}
+}
+
+// TestDecisionDeadlineHTTPAdjustmentCapAnswers409 drives the cap through the
+// real HTTP route: 32 pause/resume pairs fill the 64-entry adjustment journal,
+// and the next pause or extend must answer 409 instead of silently truncating
+// or extending (decisions.go maps ErrDecisionAdjustmentLimit).
+func TestDecisionDeadlineHTTPAdjustmentCapAnswers409(t *testing.T) {
+	tenant, session := uuid.New(), uuid.New()
+	server, broker := newDecisionStreamAPI(t, tenant, session, &fakeAccess{})
+	decision, _, err := broker.Open(context.Background(), harnessext.OpenDecisionRequest{
+		TenantID: tenant, SessionID: session, RequestID: "cap", Prompt: "Approve?",
+		Options: []harnessext.DecisionOption{{ID: "yes"}}, Timeout: time.Hour,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadlineURL := server.URL + "/v1/sessions/" + session.String() + "/decisions/" + decision.DecisionID + "/deadline"
+	for i := 0; i < 32; i++ {
+		if code := doJSON(t, server.Client(), http.MethodPost, deadlineURL, tenant, map[string]any{"mode": "pause"}, nil); code != http.StatusOK {
+			t.Fatalf("pause %d = %d", i, code)
+		}
+		if code := doJSON(t, server.Client(), http.MethodPost, deadlineURL, tenant, map[string]any{"mode": "resume"}, nil); code != http.StatusOK {
+			t.Fatalf("resume %d = %d", i, code)
+		}
+	}
+	for _, body := range []map[string]any{
+		{"mode": "pause"},
+		{"mode": "extend", "seconds": 1, "requestId": "over-cap"},
+	} {
+		var failure struct {
+			Error string `json:"error"`
+		}
+		if code := doJSON(t, server.Client(), http.MethodPost, deadlineURL, tenant, body, &failure); code != http.StatusConflict {
+			t.Fatalf("%v at the cap = %d, want 409", body, code)
+		}
+		if !strings.Contains(failure.Error, "adjustment limit") {
+			t.Fatalf("%v cap body = %+v", body, failure)
+		}
+	}
+	// The refused calls changed nothing: the row is still open and its journal
+	// is still exactly at the cap.
+	got, found := broker.Get(context.Background(), tenant, session, uuid.MustParse(decision.DecisionID))
+	if !found || got.Status != harnessext.DecisionOpen || got.Paused {
+		t.Fatalf("the refused cap request changed the decision: %+v", got)
+	}
+	if adjustments := countAdjustmentEvents(got.Events); adjustments != 64 {
+		t.Fatalf("journal adjustment entries = %d, want 64", adjustments)
+	}
+}
+
+func countAdjustmentEvents(events []harnessext.DecisionEvent) int {
+	count := 0
+	for _, event := range events {
+		switch event.Type {
+		case harnessext.DecisionEventPaused, harnessext.DecisionEventResumed, harnessext.DecisionEventExtended:
+			count++
+		}
+	}
+	return count
 }
 
 func TestDecisionStreamHTTPMalformedCursorSnapshots(t *testing.T) {
@@ -750,6 +810,74 @@ func TestDecisionStreamHTTPResyncAfterOverflow(t *testing.T) {
 		if len(body.Decisions) != 300 {
 			t.Fatalf("snapshot %d decisions = %d", i, len(body.Decisions))
 		}
+	}
+}
+
+// TestDecisionStreamHTTPSaturatedAnswersRetryAfter fills every subscriber slot
+// with real streams, so the next connection is refused by the broker itself
+// (ErrDecisionStreamSaturated), and asserts the handler's 503 carries the
+// reconnect hint. A client that only retries immediately would hammer a
+// session that is already at its reader budget.
+func TestDecisionStreamHTTPSaturatedAnswersRetryAfter(t *testing.T) {
+	tenant, session := uuid.New(), uuid.New()
+	server, _ := newDecisionStreamAPI(t, tenant, session, &fakeAccess{})
+	// maxDecisionStreamSubscribers is 8; each startDecisionStream has already
+	// subscribed by the time it returns (the broker registers before headers).
+	var held []*openDecisionStream
+	for i := 0; i < 8; i++ {
+		held = append(held, startDecisionStream(t, server, tenant, session, ""))
+	}
+	defer func() {
+		for _, stream := range held {
+			stream.close()
+		}
+	}()
+	req, err := http.NewRequest(http.MethodGet,
+		server.URL+"/v1/sessions/"+session.String()+"/decisions/stream", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-Tenant-ID", tenant.String())
+	resp, err := server.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusServiceUnavailable {
+		raw, _ := io.ReadAll(resp.Body)
+		t.Fatalf("saturated stream status = %d: %s", resp.StatusCode, raw)
+	}
+	if got := resp.Header.Get("Retry-After"); got != "5" {
+		t.Fatalf("Retry-After = %q, want 5", got)
+	}
+	// Releasing one reader restores the slot.
+	held[0].close()
+	held = held[1:]
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		ctx, cancel := context.WithCancel(context.Background())
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet,
+			server.URL+"/v1/sessions/"+session.String()+"/decisions/stream", nil)
+		if err != nil {
+			cancel()
+			t.Fatal(err)
+		}
+		req.Header.Set("X-Tenant-ID", tenant.String())
+		resp, err := server.Client().Do(req)
+		if err == nil {
+			status := resp.StatusCode
+			resp.Body.Close()
+			cancel()
+			if status == http.StatusOK {
+				return
+			}
+		} else {
+			cancel()
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the stream slot was not released")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 

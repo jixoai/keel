@@ -8,6 +8,8 @@ package harnessext_test
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -83,5 +85,57 @@ func TestPGDecisionPauseSurvivesRestart(t *testing.T) {
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("no timed_out event after resume")
+	}
+}
+
+// TestPGDecisionAdjustmentRequestIDCap: the requestId bound is enforced before
+// the durable write, so an over-long key leaves the PostgreSQL row untouched;
+// the boundary key is persisted and survives a restart.
+func TestPGDecisionAdjustmentRequestIDCap(t *testing.T) {
+	st := openTestStore(t)
+	tenant, session := uuid.New(), uuid.New()
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
+		Store: harnessext.NewTasksDecisionStore(st), Logger: testLogger(),
+	})
+	decision, _, err := broker.Open(context.Background(), harnessext.OpenDecisionRequest{
+		TenantID: tenant, SessionID: session, RequestID: "pg-cap", Prompt: "Approve?",
+		Options: []harnessext.DecisionOption{{ID: "yes"}}, Timeout: time.Hour,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decisionID := uuid.MustParse(decision.DecisionID)
+	overLimit := strings.Repeat("x", decisionRequestIDLimit+1)
+	if _, _, err := broker.AdjustDecisionDeadline(context.Background(), harnessext.AdjustDecisionDeadlineRequest{
+		TenantID: tenant, SessionID: session, DecisionID: decisionID,
+		Mode: harnessext.DecisionDeadlineExtend, Seconds: 1, RequestID: overLimit,
+	}); !errors.Is(err, harnessext.ErrInvalidDecision) {
+		t.Fatalf("over-long requestId on PostgreSQL: %v, want ErrInvalidDecision", err)
+	}
+	unchanged, found := broker.Get(context.Background(), tenant, session, decisionID)
+	if !found || unchanged.Seq != decision.Seq {
+		t.Fatalf("an over-long requestId changed the PostgreSQL row: %+v found=%v", unchanged, found)
+	}
+	atLimit := strings.Repeat("y", decisionRequestIDLimit)
+	extended, duplicate, err := broker.AdjustDecisionDeadline(context.Background(), harnessext.AdjustDecisionDeadlineRequest{
+		TenantID: tenant, SessionID: session, DecisionID: decisionID,
+		Mode: harnessext.DecisionDeadlineExtend, Seconds: 1, RequestID: atLimit,
+	})
+	if err != nil || duplicate {
+		t.Fatalf("extend at the requestId limit on PostgreSQL: %v duplicate=%v", err, duplicate)
+	}
+	broker.Close()
+
+	restarted := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
+		Store: harnessext.NewTasksDecisionStore(st), Logger: testLogger(),
+	})
+	defer restarted.Close()
+	reloaded, found := restarted.Get(context.Background(), tenant, session, decisionID)
+	if !found || len(reloaded.Events) == 0 {
+		t.Fatalf("restart lost the extended row: %+v found=%v", reloaded, found)
+	}
+	last := reloaded.Events[len(reloaded.Events)-1]
+	if last.Type != harnessext.DecisionEventExtended || last.RequestID != atLimit || reloaded.Seq != extended.Seq {
+		t.Fatalf("restart lost the at-limit adjustment: %+v", last)
 	}
 }

@@ -288,6 +288,12 @@ const (
 	// The journal is part of every decision read and must stay small; a client
 	// can always re-open a question if it needs more control than this.
 	maxDecisionAdjustments = 64
+	// maxDecisionRequestIDLen bounds the opener key a pause/resume/extend may
+	// record. The adjustment cap counts entries but not their size, so without
+	// this bound 64 entries could each carry an arbitrarily large requestId
+	// (the HTTP body cap is per request, not per journal). 128 bytes matches
+	// the plugin approval opener key.
+	maxDecisionRequestIDLen = 128
 	// decisionStreamRing bounds the replay a reconnecting client can request.
 	// Beyond it the stream answers a fresh snapshot (replacement state), so a
 	// long disconnect cannot grow memory without bound.
@@ -755,6 +761,10 @@ func (b *DecisionBroker) AdjustDecisionDeadline(ctx context.Context, req AdjustD
 		return Decision{}, false, fmt.Errorf("%w: mode must be pause, resume or extend", ErrInvalidDecision)
 	}
 	req.RequestID = strings.TrimSpace(req.RequestID)
+	if len(req.RequestID) > maxDecisionRequestIDLen {
+		return Decision{}, false, fmt.Errorf(
+			"%w: requestId must be at most %d bytes", ErrInvalidDecision, maxDecisionRequestIDLen)
+	}
 
 	key := decisionKey(req.TenantID, req.SessionID, req.DecisionID)
 	unlock := b.locks.Lock(key)
