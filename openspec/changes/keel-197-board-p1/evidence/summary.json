@@ -1,0 +1,1348 @@
+{
+  "issue": 197,
+  "change": "keel-197-board-p1",
+  "sourceHead": "3c27985deef63a17bc420b47b33be2e443a194dd",
+  "branch": "task/keel-197-board-p1",
+  "capturedAt": "2026-12-15T04:57:54.563Z",
+  "package": {
+    "path": "/tmp/keel-197-harness/Keel",
+    "files": 127,
+    "indexSha256": "dfc1aac0c7851fa896fc5c872590b199b4db27bc83ef9ef30d2a1bdd14a0e2a1",
+    "sha256": "0607bf07f2806213f0407311b49e5c3530505b93fd6d921398ef0dc41941482f",
+    "manifestLine": "0607bf07f2806213f0407311b49e5c3530505b93fd6d921398ef0dc41941482f  /tmp/keel-197-harness/Keel"
+  },
+  "assertions": [
+    {
+      "item": 1,
+      "statement": "1280/dark: all five primary tabs render",
+      "ok": true
+    },
+    {
+      "item": 1,
+      "statement": "1280/dark: all five sub-chips render",
+      "ok": true
+    },
+    {
+      "item": 1,
+      "statement": "1280/dark: primary tabs stay inside the viewport",
+      "ok": true
+    },
+    {
+      "item": 1,
+      "statement": "1280/dark: sub-chips stay inside the viewport",
+      "ok": true
+    },
+    {
+      "item": 1,
+      "statement": "1280/dark: the all-open chip is labelled 全部打开",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "1280/dark sync-reader: no page header above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "1280/dark sync-reader: no live badge above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "1280/dark sync-reader: no refresh action above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "1280/dark sync-reader: no view tabs above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "1280/dark sync-reader: the card names board.manage",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "1280/dark automation-reader: no page header above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "1280/dark automation-reader: no live badge above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "1280/dark automation-reader: no refresh action above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "1280/dark automation-reader: no view tabs above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "1280/dark automation-reader: the card names board.manage",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "1280/dark: the sheet panel is mounted",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "1280/dark: desktop panel is 480px wide (got 480)",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "1280/dark: desktop panel is flush right",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "1280/dark: desktop panel is full-height",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "1280/dark: the submit footer is visible",
+      "ok": true
+    },
+    {
+      "item": 4,
+      "statement": "1280/dark: claimed badge reads 已认领",
+      "ok": true
+    },
+    {
+      "item": 4,
+      "statement": "1280/dark: blocked badge reads 待回复",
+      "ok": true
+    },
+    {
+      "item": 4,
+      "statement": "1280/dark: completed badge reads 已完成",
+      "ok": true
+    },
+    {
+      "item": 4,
+      "statement": "1280/dark: claimed (info) does not reuse completed's success tint",
+      "ok": true
+    },
+    {
+      "item": 4,
+      "statement": "1280/dark: blocked (warning) does not reuse claimed's info tint",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "1280/dark: sync switch starts on",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "1280/dark: cancelling keeps the switch on",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "1280/dark: a refused write explains the rollback",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "1280/dark: a refused write restores the checked state",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "1280/dark: the sync_disabled face shows the switch off",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "1280/dark: enabling from the disabled face turns sync on",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "1280/dark sync-error: the read-failure title is used",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "1280/dark sync-error: the copy says nothing was written",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "1280/dark sync-error: write-uncertainty copy is absent",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "1280/dark automation-error: the read-failure title is used",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "1280/dark automation-error: the copy says nothing was written",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "1280/dark automation-error: write-uncertainty copy is absent",
+      "ok": true
+    },
+    {
+      "item": 1,
+      "statement": "1280/light: all five primary tabs render",
+      "ok": true
+    },
+    {
+      "item": 1,
+      "statement": "1280/light: all five sub-chips render",
+      "ok": true
+    },
+    {
+      "item": 1,
+      "statement": "1280/light: primary tabs stay inside the viewport",
+      "ok": true
+    },
+    {
+      "item": 1,
+      "statement": "1280/light: sub-chips stay inside the viewport",
+      "ok": true
+    },
+    {
+      "item": 1,
+      "statement": "1280/light: the all-open chip is labelled 全部打开",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "1280/light sync-reader: no page header above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "1280/light sync-reader: no live badge above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "1280/light sync-reader: no refresh action above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "1280/light sync-reader: no view tabs above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "1280/light sync-reader: the card names board.manage",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "1280/light automation-reader: no page header above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "1280/light automation-reader: no live badge above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "1280/light automation-reader: no refresh action above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "1280/light automation-reader: no view tabs above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "1280/light automation-reader: the card names board.manage",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "1280/light: the sheet panel is mounted",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "1280/light: desktop panel is 480px wide (got 480)",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "1280/light: desktop panel is flush right",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "1280/light: desktop panel is full-height",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "1280/light: the submit footer is visible",
+      "ok": true
+    },
+    {
+      "item": 4,
+      "statement": "1280/light: claimed badge reads 已认领",
+      "ok": true
+    },
+    {
+      "item": 4,
+      "statement": "1280/light: blocked badge reads 待回复",
+      "ok": true
+    },
+    {
+      "item": 4,
+      "statement": "1280/light: completed badge reads 已完成",
+      "ok": true
+    },
+    {
+      "item": 4,
+      "statement": "1280/light: claimed (info) does not reuse completed's success tint",
+      "ok": true
+    },
+    {
+      "item": 4,
+      "statement": "1280/light: blocked (warning) does not reuse claimed's info tint",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "1280/light: sync switch starts on",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "1280/light: cancelling keeps the switch on",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "1280/light: a refused write explains the rollback",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "1280/light: a refused write restores the checked state",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "1280/light: the sync_disabled face shows the switch off",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "1280/light: enabling from the disabled face turns sync on",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "1280/light sync-error: the read-failure title is used",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "1280/light sync-error: the copy says nothing was written",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "1280/light sync-error: write-uncertainty copy is absent",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "1280/light automation-error: the read-failure title is used",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "1280/light automation-error: the copy says nothing was written",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "1280/light automation-error: write-uncertainty copy is absent",
+      "ok": true
+    },
+    {
+      "item": 1,
+      "statement": "390/dark: all five primary tabs render",
+      "ok": true
+    },
+    {
+      "item": 1,
+      "statement": "390/dark: all five sub-chips render",
+      "ok": true
+    },
+    {
+      "item": 1,
+      "statement": "390/dark: primary tabs stay inside the viewport",
+      "ok": true
+    },
+    {
+      "item": 1,
+      "statement": "390/dark: sub-chips stay inside the viewport",
+      "ok": true
+    },
+    {
+      "item": 1,
+      "statement": "390/dark: the all-open chip is labelled 全部打开",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "390/dark sync-reader: no page header above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "390/dark sync-reader: no live badge above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "390/dark sync-reader: no refresh action above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "390/dark sync-reader: no view tabs above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "390/dark sync-reader: the card names board.manage",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "390/dark automation-reader: no page header above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "390/dark automation-reader: no live badge above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "390/dark automation-reader: no refresh action above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "390/dark automation-reader: no view tabs above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "390/dark automation-reader: the card names board.manage",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "390/dark: the sheet panel is mounted",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "390/dark: phone panel is 390px wide (got 390)",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "390/dark: phone panel is 100vh (got 844)",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "390/dark: phone panel starts at 0,0",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "390/dark: phone panel radius is 0 (got 0px)",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "390/dark: the submit footer is visible",
+      "ok": true
+    },
+    {
+      "item": 4,
+      "statement": "390/dark: claimed badge reads 已认领",
+      "ok": true
+    },
+    {
+      "item": 4,
+      "statement": "390/dark: blocked badge reads 待回复",
+      "ok": true
+    },
+    {
+      "item": 4,
+      "statement": "390/dark: completed badge reads 已完成",
+      "ok": true
+    },
+    {
+      "item": 4,
+      "statement": "390/dark: claimed (info) does not reuse completed's success tint",
+      "ok": true
+    },
+    {
+      "item": 4,
+      "statement": "390/dark: blocked (warning) does not reuse claimed's info tint",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "390/dark: sync switch starts on",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "390/dark: cancelling keeps the switch on",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "390/dark: a refused write explains the rollback",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "390/dark: a refused write restores the checked state",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "390/dark: the sync_disabled face shows the switch off",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "390/dark: enabling from the disabled face turns sync on",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "390/dark sync-error: the read-failure title is used",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "390/dark sync-error: the copy says nothing was written",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "390/dark sync-error: write-uncertainty copy is absent",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "390/dark automation-error: the read-failure title is used",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "390/dark automation-error: the copy says nothing was written",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "390/dark automation-error: write-uncertainty copy is absent",
+      "ok": true
+    },
+    {
+      "item": 1,
+      "statement": "390/light: all five primary tabs render",
+      "ok": true
+    },
+    {
+      "item": 1,
+      "statement": "390/light: all five sub-chips render",
+      "ok": true
+    },
+    {
+      "item": 1,
+      "statement": "390/light: primary tabs stay inside the viewport",
+      "ok": true
+    },
+    {
+      "item": 1,
+      "statement": "390/light: sub-chips stay inside the viewport",
+      "ok": true
+    },
+    {
+      "item": 1,
+      "statement": "390/light: the all-open chip is labelled 全部打开",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "390/light sync-reader: no page header above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "390/light sync-reader: no live badge above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "390/light sync-reader: no refresh action above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "390/light sync-reader: no view tabs above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "390/light sync-reader: the card names board.manage",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "390/light automation-reader: no page header above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "390/light automation-reader: no live badge above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "390/light automation-reader: no refresh action above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "390/light automation-reader: no view tabs above the 403 card",
+      "ok": true
+    },
+    {
+      "item": 2,
+      "statement": "390/light automation-reader: the card names board.manage",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "390/light: the sheet panel is mounted",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "390/light: phone panel is 390px wide (got 390)",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "390/light: phone panel is 100vh (got 844)",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "390/light: phone panel starts at 0,0",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "390/light: phone panel radius is 0 (got 0px)",
+      "ok": true
+    },
+    {
+      "item": 3,
+      "statement": "390/light: the submit footer is visible",
+      "ok": true
+    },
+    {
+      "item": 4,
+      "statement": "390/light: claimed badge reads 已认领",
+      "ok": true
+    },
+    {
+      "item": 4,
+      "statement": "390/light: blocked badge reads 待回复",
+      "ok": true
+    },
+    {
+      "item": 4,
+      "statement": "390/light: completed badge reads 已完成",
+      "ok": true
+    },
+    {
+      "item": 4,
+      "statement": "390/light: claimed (info) does not reuse completed's success tint",
+      "ok": true
+    },
+    {
+      "item": 4,
+      "statement": "390/light: blocked (warning) does not reuse claimed's info tint",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "390/light: sync switch starts on",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "390/light: cancelling keeps the switch on",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "390/light: a refused write explains the rollback",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "390/light: a refused write restores the checked state",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "390/light: the sync_disabled face shows the switch off",
+      "ok": true
+    },
+    {
+      "item": 5,
+      "statement": "390/light: enabling from the disabled face turns sync on",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "390/light sync-error: the read-failure title is used",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "390/light sync-error: the copy says nothing was written",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "390/light sync-error: write-uncertainty copy is absent",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "390/light automation-error: the read-failure title is used",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "390/light automation-error: the copy says nothing was written",
+      "ok": true
+    },
+    {
+      "item": 6,
+      "statement": "390/light automation-error: write-uncertainty copy is absent",
+      "ok": true
+    }
+  ],
+  "captures": [
+    {
+      "item": 1,
+      "name": "01-tabs-1280-dark",
+      "width": 1280,
+      "theme": "dark",
+      "file": "shots/01-tabs-1280-dark.png"
+    },
+    {
+      "item": 2,
+      "name": "02a-quiet-sync-1280-dark",
+      "width": 1280,
+      "theme": "dark",
+      "file": "shots/02a-quiet-sync-1280-dark.png"
+    },
+    {
+      "item": 2,
+      "name": "02b-quiet-automation-1280-dark",
+      "width": 1280,
+      "theme": "dark",
+      "file": "shots/02b-quiet-automation-1280-dark.png"
+    },
+    {
+      "item": 3,
+      "name": "03-new-task-sheet-1280-dark",
+      "width": 1280,
+      "theme": "dark",
+      "file": "shots/03-new-task-sheet-1280-dark.png"
+    },
+    {
+      "item": 4,
+      "name": "04-state-tokens-1280-dark",
+      "width": 1280,
+      "theme": "dark",
+      "file": "shots/04-state-tokens-1280-dark.png"
+    },
+    {
+      "item": 5,
+      "name": "05a-switch-on-1280-dark",
+      "width": 1280,
+      "theme": "dark",
+      "file": "shots/05a-switch-on-1280-dark.png"
+    },
+    {
+      "item": 5,
+      "name": "05b-switch-confirm-1280-dark",
+      "width": 1280,
+      "theme": "dark",
+      "file": "shots/05b-switch-confirm-1280-dark.png"
+    },
+    {
+      "item": 5,
+      "name": "05c-switch-rollback-1280-dark",
+      "width": 1280,
+      "theme": "dark",
+      "file": "shots/05c-switch-rollback-1280-dark.png"
+    },
+    {
+      "item": 5,
+      "name": "05d-switch-disabled-1280-dark",
+      "width": 1280,
+      "theme": "dark",
+      "file": "shots/05d-switch-disabled-1280-dark.png"
+    },
+    {
+      "item": 5,
+      "name": "05e-switch-enabled-1280-dark",
+      "width": 1280,
+      "theme": "dark",
+      "file": "shots/05e-switch-enabled-1280-dark.png"
+    },
+    {
+      "item": 6,
+      "name": "06a-sync-read-error-1280-dark",
+      "width": 1280,
+      "theme": "dark",
+      "file": "shots/06a-sync-read-error-1280-dark.png"
+    },
+    {
+      "item": 6,
+      "name": "06b-automation-read-error-1280-dark",
+      "width": 1280,
+      "theme": "dark",
+      "file": "shots/06b-automation-read-error-1280-dark.png"
+    },
+    {
+      "item": 1,
+      "name": "01-tabs-1280-light",
+      "width": 1280,
+      "theme": "light",
+      "file": "shots/01-tabs-1280-light.png"
+    },
+    {
+      "item": 2,
+      "name": "02a-quiet-sync-1280-light",
+      "width": 1280,
+      "theme": "light",
+      "file": "shots/02a-quiet-sync-1280-light.png"
+    },
+    {
+      "item": 2,
+      "name": "02b-quiet-automation-1280-light",
+      "width": 1280,
+      "theme": "light",
+      "file": "shots/02b-quiet-automation-1280-light.png"
+    },
+    {
+      "item": 3,
+      "name": "03-new-task-sheet-1280-light",
+      "width": 1280,
+      "theme": "light",
+      "file": "shots/03-new-task-sheet-1280-light.png"
+    },
+    {
+      "item": 4,
+      "name": "04-state-tokens-1280-light",
+      "width": 1280,
+      "theme": "light",
+      "file": "shots/04-state-tokens-1280-light.png"
+    },
+    {
+      "item": 5,
+      "name": "05a-switch-on-1280-light",
+      "width": 1280,
+      "theme": "light",
+      "file": "shots/05a-switch-on-1280-light.png"
+    },
+    {
+      "item": 5,
+      "name": "05b-switch-confirm-1280-light",
+      "width": 1280,
+      "theme": "light",
+      "file": "shots/05b-switch-confirm-1280-light.png"
+    },
+    {
+      "item": 5,
+      "name": "05c-switch-rollback-1280-light",
+      "width": 1280,
+      "theme": "light",
+      "file": "shots/05c-switch-rollback-1280-light.png"
+    },
+    {
+      "item": 5,
+      "name": "05d-switch-disabled-1280-light",
+      "width": 1280,
+      "theme": "light",
+      "file": "shots/05d-switch-disabled-1280-light.png"
+    },
+    {
+      "item": 5,
+      "name": "05e-switch-enabled-1280-light",
+      "width": 1280,
+      "theme": "light",
+      "file": "shots/05e-switch-enabled-1280-light.png"
+    },
+    {
+      "item": 6,
+      "name": "06a-sync-read-error-1280-light",
+      "width": 1280,
+      "theme": "light",
+      "file": "shots/06a-sync-read-error-1280-light.png"
+    },
+    {
+      "item": 6,
+      "name": "06b-automation-read-error-1280-light",
+      "width": 1280,
+      "theme": "light",
+      "file": "shots/06b-automation-read-error-1280-light.png"
+    },
+    {
+      "item": 1,
+      "name": "01-tabs-390-dark",
+      "width": 390,
+      "theme": "dark",
+      "file": "shots/01-tabs-390-dark.png"
+    },
+    {
+      "item": 2,
+      "name": "02a-quiet-sync-390-dark",
+      "width": 390,
+      "theme": "dark",
+      "file": "shots/02a-quiet-sync-390-dark.png"
+    },
+    {
+      "item": 2,
+      "name": "02b-quiet-automation-390-dark",
+      "width": 390,
+      "theme": "dark",
+      "file": "shots/02b-quiet-automation-390-dark.png"
+    },
+    {
+      "item": 3,
+      "name": "03-new-task-sheet-390-dark",
+      "width": 390,
+      "theme": "dark",
+      "file": "shots/03-new-task-sheet-390-dark.png"
+    },
+    {
+      "item": 4,
+      "name": "04-state-tokens-390-dark",
+      "width": 390,
+      "theme": "dark",
+      "file": "shots/04-state-tokens-390-dark.png"
+    },
+    {
+      "item": 5,
+      "name": "05a-switch-on-390-dark",
+      "width": 390,
+      "theme": "dark",
+      "file": "shots/05a-switch-on-390-dark.png"
+    },
+    {
+      "item": 5,
+      "name": "05b-switch-confirm-390-dark",
+      "width": 390,
+      "theme": "dark",
+      "file": "shots/05b-switch-confirm-390-dark.png"
+    },
+    {
+      "item": 5,
+      "name": "05c-switch-rollback-390-dark",
+      "width": 390,
+      "theme": "dark",
+      "file": "shots/05c-switch-rollback-390-dark.png"
+    },
+    {
+      "item": 5,
+      "name": "05d-switch-disabled-390-dark",
+      "width": 390,
+      "theme": "dark",
+      "file": "shots/05d-switch-disabled-390-dark.png"
+    },
+    {
+      "item": 5,
+      "name": "05e-switch-enabled-390-dark",
+      "width": 390,
+      "theme": "dark",
+      "file": "shots/05e-switch-enabled-390-dark.png"
+    },
+    {
+      "item": 6,
+      "name": "06a-sync-read-error-390-dark",
+      "width": 390,
+      "theme": "dark",
+      "file": "shots/06a-sync-read-error-390-dark.png"
+    },
+    {
+      "item": 6,
+      "name": "06b-automation-read-error-390-dark",
+      "width": 390,
+      "theme": "dark",
+      "file": "shots/06b-automation-read-error-390-dark.png"
+    },
+    {
+      "item": 1,
+      "name": "01-tabs-390-light",
+      "width": 390,
+      "theme": "light",
+      "file": "shots/01-tabs-390-light.png"
+    },
+    {
+      "item": 2,
+      "name": "02a-quiet-sync-390-light",
+      "width": 390,
+      "theme": "light",
+      "file": "shots/02a-quiet-sync-390-light.png"
+    },
+    {
+      "item": 2,
+      "name": "02b-quiet-automation-390-light",
+      "width": 390,
+      "theme": "light",
+      "file": "shots/02b-quiet-automation-390-light.png"
+    },
+    {
+      "item": 3,
+      "name": "03-new-task-sheet-390-light",
+      "width": 390,
+      "theme": "light",
+      "file": "shots/03-new-task-sheet-390-light.png"
+    },
+    {
+      "item": 4,
+      "name": "04-state-tokens-390-light",
+      "width": 390,
+      "theme": "light",
+      "file": "shots/04-state-tokens-390-light.png"
+    },
+    {
+      "item": 5,
+      "name": "05a-switch-on-390-light",
+      "width": 390,
+      "theme": "light",
+      "file": "shots/05a-switch-on-390-light.png"
+    },
+    {
+      "item": 5,
+      "name": "05b-switch-confirm-390-light",
+      "width": 390,
+      "theme": "light",
+      "file": "shots/05b-switch-confirm-390-light.png"
+    },
+    {
+      "item": 5,
+      "name": "05c-switch-rollback-390-light",
+      "width": 390,
+      "theme": "light",
+      "file": "shots/05c-switch-rollback-390-light.png"
+    },
+    {
+      "item": 5,
+      "name": "05d-switch-disabled-390-light",
+      "width": 390,
+      "theme": "light",
+      "file": "shots/05d-switch-disabled-390-light.png"
+    },
+    {
+      "item": 5,
+      "name": "05e-switch-enabled-390-light",
+      "width": 390,
+      "theme": "light",
+      "file": "shots/05e-switch-enabled-390-light.png"
+    },
+    {
+      "item": 6,
+      "name": "06a-sync-read-error-390-light",
+      "width": 390,
+      "theme": "light",
+      "file": "shots/06a-sync-read-error-390-light.png"
+    },
+    {
+      "item": 6,
+      "name": "06b-automation-read-error-390-light",
+      "width": 390,
+      "theme": "light",
+      "file": "shots/06b-automation-read-error-390-light.png"
+    }
+  ],
+  "cells": [
+    {
+      "item": 1,
+      "width": 1280,
+      "theme": "dark",
+      "files": [
+        "01-tabs-1280-dark"
+      ],
+      "covered": true
+    },
+    {
+      "item": 1,
+      "width": 1280,
+      "theme": "light",
+      "files": [
+        "01-tabs-1280-light"
+      ],
+      "covered": true
+    },
+    {
+      "item": 1,
+      "width": 390,
+      "theme": "dark",
+      "files": [
+        "01-tabs-390-dark"
+      ],
+      "covered": true
+    },
+    {
+      "item": 1,
+      "width": 390,
+      "theme": "light",
+      "files": [
+        "01-tabs-390-light"
+      ],
+      "covered": true
+    },
+    {
+      "item": 2,
+      "width": 1280,
+      "theme": "dark",
+      "files": [
+        "02a-quiet-sync-1280-dark",
+        "02b-quiet-automation-1280-dark"
+      ],
+      "covered": true
+    },
+    {
+      "item": 2,
+      "width": 1280,
+      "theme": "light",
+      "files": [
+        "02a-quiet-sync-1280-light",
+        "02b-quiet-automation-1280-light"
+      ],
+      "covered": true
+    },
+    {
+      "item": 2,
+      "width": 390,
+      "theme": "dark",
+      "files": [
+        "02a-quiet-sync-390-dark",
+        "02b-quiet-automation-390-dark"
+      ],
+      "covered": true
+    },
+    {
+      "item": 2,
+      "width": 390,
+      "theme": "light",
+      "files": [
+        "02a-quiet-sync-390-light",
+        "02b-quiet-automation-390-light"
+      ],
+      "covered": true
+    },
+    {
+      "item": 3,
+      "width": 1280,
+      "theme": "dark",
+      "files": [
+        "03-new-task-sheet-1280-dark"
+      ],
+      "covered": true
+    },
+    {
+      "item": 3,
+      "width": 1280,
+      "theme": "light",
+      "files": [
+        "03-new-task-sheet-1280-light"
+      ],
+      "covered": true
+    },
+    {
+      "item": 3,
+      "width": 390,
+      "theme": "dark",
+      "files": [
+        "03-new-task-sheet-390-dark"
+      ],
+      "covered": true
+    },
+    {
+      "item": 3,
+      "width": 390,
+      "theme": "light",
+      "files": [
+        "03-new-task-sheet-390-light"
+      ],
+      "covered": true
+    },
+    {
+      "item": 4,
+      "width": 1280,
+      "theme": "dark",
+      "files": [
+        "04-state-tokens-1280-dark"
+      ],
+      "covered": true
+    },
+    {
+      "item": 4,
+      "width": 1280,
+      "theme": "light",
+      "files": [
+        "04-state-tokens-1280-light"
+      ],
+      "covered": true
+    },
+    {
+      "item": 4,
+      "width": 390,
+      "theme": "dark",
+      "files": [
+        "04-state-tokens-390-dark"
+      ],
+      "covered": true
+    },
+    {
+      "item": 4,
+      "width": 390,
+      "theme": "light",
+      "files": [
+        "04-state-tokens-390-light"
+      ],
+      "covered": true
+    },
+    {
+      "item": 5,
+      "width": 1280,
+      "theme": "dark",
+      "files": [
+        "05a-switch-on-1280-dark",
+        "05b-switch-confirm-1280-dark",
+        "05c-switch-rollback-1280-dark",
+        "05d-switch-disabled-1280-dark",
+        "05e-switch-enabled-1280-dark"
+      ],
+      "covered": true
+    },
+    {
+      "item": 5,
+      "width": 1280,
+      "theme": "light",
+      "files": [
+        "05a-switch-on-1280-light",
+        "05b-switch-confirm-1280-light",
+        "05c-switch-rollback-1280-light",
+        "05d-switch-disabled-1280-light",
+        "05e-switch-enabled-1280-light"
+      ],
+      "covered": true
+    },
+    {
+      "item": 5,
+      "width": 390,
+      "theme": "dark",
+      "files": [
+        "05a-switch-on-390-dark",
+        "05b-switch-confirm-390-dark",
+        "05c-switch-rollback-390-dark",
+        "05d-switch-disabled-390-dark",
+        "05e-switch-enabled-390-dark"
+      ],
+      "covered": true
+    },
+    {
+      "item": 5,
+      "width": 390,
+      "theme": "light",
+      "files": [
+        "05a-switch-on-390-light",
+        "05b-switch-confirm-390-light",
+        "05c-switch-rollback-390-light",
+        "05d-switch-disabled-390-light",
+        "05e-switch-enabled-390-light"
+      ],
+      "covered": true
+    },
+    {
+      "item": 6,
+      "width": 1280,
+      "theme": "dark",
+      "files": [
+        "06a-sync-read-error-1280-dark",
+        "06b-automation-read-error-1280-dark"
+      ],
+      "covered": true
+    },
+    {
+      "item": 6,
+      "width": 1280,
+      "theme": "light",
+      "files": [
+        "06a-sync-read-error-1280-light",
+        "06b-automation-read-error-1280-light"
+      ],
+      "covered": true
+    },
+    {
+      "item": 6,
+      "width": 390,
+      "theme": "dark",
+      "files": [
+        "06a-sync-read-error-390-dark",
+        "06b-automation-read-error-390-dark"
+      ],
+      "covered": true
+    },
+    {
+      "item": 6,
+      "width": 390,
+      "theme": "light",
+      "files": [
+        "06a-sync-read-error-390-light",
+        "06b-automation-read-error-390-light"
+      ],
+      "covered": true
+    }
+  ],
+  "uncovered": 0,
+  "failure": null
+}
