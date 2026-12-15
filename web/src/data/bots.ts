@@ -431,6 +431,13 @@ function denialsOf(tools: RunToolView[]): RunPermissionView[] {
 // ---- the store -------------------------------------------------------------
 
 class BotAccessStore {
+  /** A read generation, not data: every teardown (`clearSession`) bumps it.
+   * A surface that remembers "this principal's reads are already requested"
+   * keys that memory on this value, so a logout/login — a same-account
+   * re-sign-in included, whose teardown runs too — can never reuse the
+   * previous principal's request or answer (issue #368). */
+  readonly sessionGeneration = signal(0);
+
   // ---- the Bot index -------------------------------------------------------
   readonly bots = signal<BotView[]>([]);
   readonly botsLoading = signal(false);
@@ -2115,6 +2122,10 @@ class BotAccessStore {
   // ---- boot / clear --------------------------------------------------------
 
   clearSession(): void {
+    // First, before any field: a surface reading the generation during this
+    // teardown must already see the new principal's generation, never the
+    // ending one's.
+    this.sessionGeneration.set(this.sessionGeneration() + 1);
     this.botsToken += 1;
     this.botToken += 1;
     this.botKeysToken += 1;

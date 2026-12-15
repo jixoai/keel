@@ -84,4 +84,32 @@ complete raster upload (foreign, incomplete, unknown, malformed or SVG) with a
 
 Every moved data-backed page MUST draw loading, empty, error, permission and
 success. The page-level permission face MUST name the missing key and MUST NOT
-mount the section body.
+mount the section body. The face MUST be a real gate: while the permission
+answer is pending, or the section's declared key is not held, the page MUST
+send no read of its own.
+
+#### Scenario: the page gate holds the page's reads
+
+- **WHEN** `/settings/checkpoints` opens on an account without `session.read`
+- **THEN** the page-level permission face names `session.read`, the section
+  body is unmounted, and no checkpoint-policy read is sent
+- **AND** with `session.read` held the body mounts and its read is sent
+
+### Requirement: A page's state belongs to the principal
+
+A settings page that remembers "its reads are already requested" MUST key that
+memory on the signed-in principal (the session teardown generation), not on a
+module flag that outlives a logout. A logout/login — a same-account re-sign-in
+included — MUST re-read for the new principal instead of drawing the previous
+account's cleared rows as a false empty. An error face MUST reflect only the
+errors of the keys the current account holds; another surface's error on a key
+this page does not read MUST NOT become this page's failure.
+
+#### Scenario: principal switch on 团队与权限
+
+- **GIVEN** account A's page requested the Bot and TeamBot reads
+- **WHEN** A signs out and B signs in while the section is unmounted
+- **THEN** the remounted page sends both reads again and shows B's own rows
+- **AND** an account holding `bot.read` but not `team_bot.read` shows neither a
+  team read nor a team error face
+

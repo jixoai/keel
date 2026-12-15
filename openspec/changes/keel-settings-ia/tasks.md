@@ -14,3 +14,6 @@
 - [x] 4.2 Five-state coverage table in the evidence report; permission/empty screenshots.
 - [x] 5.1 `nsh check`, focused TUI/web tests, shard manifest `--check`, kit lints.
 - [x] 5.2 Scripted evidence at 1280/390 × dark/light; package sha + source head.
+- [x] 6.1 团队与权限: key the read guard on the principal (`botAccess.sessionGeneration`) so a logout/login re-reads instead of drawing a false empty (issue #368).
+- [x] 6.2 团队与权限: `failure()` reads only the held doors' errors; a non-held key's store error is not this page's failure (issue #368).
+- [x] 6.3 Page-level gate is a real gate: no section read while the answer is pending or the section's key is not held; `settings-team-switch` + `settings-page-gate` regression cases; mutation-checked.
