@@ -337,3 +337,30 @@ kit 语义**——同一个 `ResizePaneGrip`、同一组 `resizeHandleStepPx` �
   章节栏/会话列表/右栏三者的中心双击复位、会话列表的拖拽+持久化+刷新恢复、
   同页 trip 回归；报告记录真实 head SHA 并内嵌长会话 TUI 守门结果
   （`openspec/changes/keel-pane-resize/evidence/index.html`）。
+
+## 8. 外壳材质与一级导航（issue #381）
+
+一级导航、二级导航与系统栏/工作区 header 不再绘制不透明底色。`web/src/ui/kit/layout/materials.ts`
+把宿主解析为一个显式材质计划（纯函数，单测在 `src/ui/kit/layout/materials.test.ts`）：
+
+| 宿主 | 材质 | 使用的运行时 API |
+|---|---|---|
+| macOS 26+ | Liquid Glass | `ViewStyle.glassEffect` + `ViewStyle.glassTintColor` |
+| macOS < 26 | Vibrancy | `macos={{ backdrop: { material: "sidebar" \| "headerView", blending: "behindWindow", state: "followsWindowActiveState" } }}`（`NSVisualEffectView`） |
+| Windows 11 | Mica 家族 | 窗口 `transparent` + `backdrop: "window"`（`nsh/desktop.currentWindow().set()`）；视图级 `windows={{ backdrop: { material: "blur" } }}` 是透明窗口模糊路径 |
+| Web / Linux | 无系统材质 → 渐变回退 | `backgroundImage: linear-gradient(180deg, shell-surface-from, shell-surface-to)`；不冒充玻璃 |
+| 终端 | 主题平色 | `color.sidebar` / `color.background`（终端不能绘制渐变） |
+
+约束：
+
+- 原生宿主不声明 `backdropFilter`：原生渲染器以窗口材质代替背景模糊，会产生灰化
+  （见 `web/src/ui/kit/components/styles.tsx` 的 `glassBlurFor` 说明）。
+- 回退渐变的两端是主题令牌 `shell-surface-from` / `shell-surface-to`；前景与次要前景对
+  两端都必须 ≥ 4.5:1（WCAG AA），由 `materials.test.ts` 直接读主题令牌测量。
+- 主区仍绘制 `color.background`；材质只属于外壳表面，不铺到会话正文上。
+- 一级导航是 208px 带文字列表（768–1023px 为 168px 下限），分节标题 + 图标/文字行 +
+  单一选中 pill；系统栏按钮收起后整列隐藏（二级导航与主区保持原位），选择持久化。
+- 手机（≤767px）一级导航在底部：最多 4 项 + 「更多」；「更多」是完整长列表的
+  BottomSheet，与桌面端共用 `web/src/screens/books/nav-model.ts` 的一张表。
+- macOS <26 的 Vibrancy 与 Windows Mica 只能由原生宿主验证；Web 证据覆盖渐变回退，
+  不在报告中声称原生 Windows 截图。

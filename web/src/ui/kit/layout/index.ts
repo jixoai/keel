@@ -64,6 +64,24 @@ export {
   type SidebarProps,
 } from "./sidebar";
 export {
+  contrastRatio,
+  currentShellHost,
+  majorVersion,
+  materialHost,
+  relativeLuminance,
+  resolveShellMaterial,
+  shellHost,
+  shellSurfaceStyle,
+  shellWindowBackdrop,
+  shellWindowSurface,
+  type ShellHost,
+  type ShellMacosBackdrop,
+  type ShellMaterialKind,
+  type ShellMaterialPlan,
+  type ShellSurface,
+  type ShellWindowBackdrop,
+} from "./materials";
+export {
   autoCollapseDecision,
   CONVERSATION_AUTO_COLLAPSE_RESIZE_IDLE_MS,
   CONVERSATION_AUTO_COLLAPSE_SIDEBAR_WIDTH_PX,

@@ -67,8 +67,16 @@ async function openModels(width: number) {
   const view = await open("../../App.tsx", { width, host: { params: { fixture: true } } });
   // The TUI host snaps some widths onto its cell grid (767 → 768), so choose
   // the entry that is actually rendered rather than assuming the viewport.
-  const mobileSettings = view.shows("id:books-mobile-settings");
-  await view.press(mobileSettings ? "id:books-mobile-settings" : "id:books-settings");
+  // A phone reaches Settings through 更多 (issue #381: four entries + More).
+  if (view.shows("id:books-settings")) {
+    await view.press("id:books-settings");
+  } else {
+    if (!view.shows("id:books-mobile-settings")) {
+      await view.press("id:books-more");
+      await view.waitFor("id:books-mobile-settings");
+    }
+    await view.press("id:books-mobile-settings");
+  }
   await view.waitFor("id:settings-page", { timeout: 30_000 });
   await view.waitFor("id:settings-default-facts", { timeout: 30_000 });
   return view;

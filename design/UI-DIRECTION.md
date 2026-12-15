@@ -73,17 +73,19 @@ Desktop        Work rail   Session index                  Working surface
 
 Phone          System bar
                Session index OR one conversation + Back
-               Labelled daily tabs + settings
+               Labelled daily tabs (4) + More → complete list sheet
 ```
 
 ### Navigation decisions
 
-1. Replace numbered chapters with a **compact, labelled working rail**. Icons and text stay together; remembering that “03” means employees is not a user task. The rail is stable, not another resizable content pane. This deliberately supersedes the left-navigation resize clause of `keel-pane-resize`; the session index and extension rail keep their splitters, keyboard steps and persistence.
-2. The session index owns creation, search and the existing all/mine/shared views. New conversation is the one clear action. Refresh is recovery, not an everyday task; the normal list is event-driven.
-3. The conversation owns its title, model and current state. Details are opt-in. Avoid redundant state pills and truncation battles, especially on 390px.
-4. Keep deep links, browser history and capability gates. No dead destinations or role-name checks. Settings/plugins/auth retain their current routing in Phase 1.
-5. The phone is a deliberate single-column product. Tabs are labelled, touch targets are ≥44px, and conversation Back preserves the open session. Shared shell actions must not consume the whole header.
-6. Existing `keel-work-ia` (Bots/Projects/Sessions, pins and devices) is a separate approved domain change. This slice does not counterfeit those entities. Its structure can fit this visual language later without changing the engine.
+1. Replace numbered chapters with a **labelled working list** (issue #381): icon and text stay together, a small section caption names the list, one selected pill marks the current chapter, and Settings is pinned below it. The list is a stable 208px column (its 168px floor on a 768–1023px desktop), not a resizable content pane; the system bar's toggle hides it entirely (the macOS reference's collapsed state) and restores it. This deliberately supersedes the left-navigation resize clause of `keel-pane-resize`; the session index and extension rail keep their splitters, keyboard steps and persistence.
+2. The shell's chrome belongs to the window: the primary list, the session index and the top bar carry the platform's system material (macOS Liquid Glass on 26+, Vibrancy below it; Windows Mica through a transparent window with the system backdrop). Web and Linux have no such material and use a two-stop theme gradient instead — bright but not white in light mode, its analogue in dark mode, measured at WCAG AA against the foreground and muted-foreground tokens. The main column keeps the opaque theme background. No surface fakes glass with an opaque colour, and native never declares a `backdropFilter`.
+3. A phone's primary navigation is the bottom bar: at most four entries plus 「更多」, whose bottom sheet holds the complete list (the same table as the desktop list, so new entries overflow instead of squeezing the bar).
+4. The session index owns creation, search and the existing all/mine/shared views. New conversation is the one clear action. Refresh is recovery, not an everyday task; the normal list is event-driven.
+5. The conversation owns its title, model and current state. Details are opt-in. Avoid redundant state pills and truncation battles, especially on 390px.
+6. Keep deep links, browser history and capability gates. No dead destinations or role-name checks. Settings/plugins/auth retain their current routing in Phase 1.
+7. The phone is a deliberate single-column product. Tabs are labelled, touch targets are ≥44px, and conversation Back preserves the open session. Shared shell actions must not consume the whole header.
+8. Existing `keel-work-ia` (Bots/Projects/Sessions, pins and devices) is a separate approved domain change. This slice does not counterfeit those entities. Its structure can fit this visual language later without changing the engine.
 
 ## 3. Workspace experience
 

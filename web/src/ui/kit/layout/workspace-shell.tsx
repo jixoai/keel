@@ -31,6 +31,7 @@ import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { effect, signal, Storage, untracked, View, windowSize } from "nsh";
 import { color, paneMaxRatio, paneWidth, space, workshop, zIndex } from "../tokens";
 import { glassBlur } from "../components/styles";
+import { currentShellHost, resolveShellMaterial, shellSurfaceStyle } from "./materials";
 import {
   clampMaxSize,
   handleDragJustEnded,
@@ -274,7 +275,10 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
           flex: 1,
           minWidth: 0,
           position: "relative",
-          backgroundColor: color.background,
+          // The shell itself is not a surface: its sidebar and header carry the
+          // window material, and the main column paints the theme background
+          // (issue #381 item 1). A painted root would hide the material.
+          backgroundColor: "transparent",
           overflow: "hidden",
         },
         props.style ?? null,
@@ -401,41 +405,32 @@ export const WORKSPACE_SHELL_DRAWER_MAX_WIDTH_PX = WORKSPACE_SIDEBAR_DEFAULT_WID
 
 /** A column with the fixed h-12 header slot on top and the content below.
  *
- * The header is a "shelf", not a lens: it carries an opaque `color.background`
- * base and paints the `color.panel` tint as a separate, non-interactive layer
- * above it. The glass finish (tint, top highlight, bottom hairline) stays, but
- * it no longer depends on the transcript's pixels for legibility — a message
- * antialiasing or rubber-banding 1px past the viewport cannot show through the
- * title. The content layer sits above the tint so the tint can never wash over
- * a chip or a label (`position: relative` + `zIndex.content`). */
+ * Issue #381 item 1: the header is top bar chrome, so it no longer paints an
+ * opaque base of its own. It takes the shell's top-bar material (the system
+ * material on macOS/Windows, the theme's gradient fallback on web/Linux) and
+ * keeps only a hairline below it. The content area paints the theme's opaque
+ * background, so the transcript never sits on a material and legibility does
+ * not depend on a wallpaper. */
 function ShellColumn(props: { header?: JSX.Element; children: JSX.Element }) {
+  const material = resolveShellMaterial({
+    host: currentShellHost(),
+    surface: "topbar",
+  });
   return (
     <View style={{ flex: 1, minWidth: 0, flexDirection: "column" }}>
       <If when={props.header}>
         <View
           testID="workspace-header"
+          macos={material.macos}
           style={{
             height: WORKSPACE_SHELL_HEADER_HEIGHT_PX,
             flexShrink: 0,
             position: "relative",
-            backgroundColor: color.background,
             borderBottomWidth: 1,
             borderColor: color.headerBorder,
+            ...shellSurfaceStyle(material),
           }}
         >
-          <View
-            testID="workspace-header-glass"
-            style={{
-              position: "absolute",
-              top: 0,
-              right: 0,
-              bottom: 0,
-              left: 0,
-              pointerEvents: "none",
-              backgroundColor: color.panel,
-              boxShadow: `inset 0 1px 0 ${color.glassInner}`,
-            }}
-          />
           <View
             style={{
               position: "relative",
@@ -452,7 +447,7 @@ function ShellColumn(props: { header?: JSX.Element; children: JSX.Element }) {
           </View>
         </View>
       </If>
-      <View style={{ flex: 1, minHeight: 0 }}>{props.children}</View>
+      <View style={{ flex: 1, minHeight: 0, backgroundColor: color.background }}>{props.children}</View>
     </View>
   );
 }

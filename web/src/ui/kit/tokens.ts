@@ -128,6 +128,13 @@ export const color = {
   get glassStateRim() {
     return token("glass-state-rim");
   },
+  /** The muted ink a chrome surface uses over a system material: darker in the
+   * light appearance and lighter in the dark one than `mutedForeground`, so
+   * the text clears WCAG AA over the material tint composited on a white or
+   * black backdrop (measured by `materials.test.ts`). */
+  get shellMaterialMuted() {
+    return token("shell-material-muted");
+  },
   get headerBorder() {
     return token("header-border");
   },

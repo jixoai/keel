@@ -33,6 +33,7 @@
 //     (`adjustable`), not by the drawn band.
 //   · web/desktop: full fidelity — pointer hover, focus, the resize cursor.
 import type { JSX, Signal, StyleProp, ViewRef, ViewStyle } from "nsh";
+import type { MacOSProps } from "nsh/types";
 import { context, effect, keymap, platform, signal, View } from "nsh";
 import type { ResizeHandleContext } from "nsh/base";
 import {
@@ -449,12 +450,17 @@ export interface KitResizablePanelProps {
   style?: StyleProp<ViewStyle>;
   testID?: string;
   children?: JSX.Element;
+  /** The panel's macOS material (`macos={{ backdrop }}`), forwarded to the
+   * native panel. A panel is a host view like any other, and issue #381's
+   * vibrancy path needs the prop on the panel itself. */
+  macos?: MacOSProps;
 }
 
 /** One panel of a `ResizablePanelGroup`. */
 export function ResizablePanel(props: KitResizablePanelProps) {
   return (
     <NshResizablePanel
+      macos={props.macos}
       size={props.size ?? null}
       minSize={props.minSize}
       maxSize={clampMaxSize(props.maxSize, props.maxRatio, ResizableGroupWidth())}

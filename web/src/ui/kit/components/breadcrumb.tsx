@@ -78,6 +78,10 @@ export function BreadcrumbLink(props: {
   testID?: string;
   size?: "sm" | "default";
   style?: StyleProp<ViewStyle>;
+  /** On a chrome surface with a system material, use the material's muted ink
+   * (WCAG AA over the tint composited on light or dark backdrops) instead of
+   * the page muted colour. */
+  materialInk?: boolean;
 }) {
   const plain = () => props.onPress === undefined;
   return (
@@ -104,7 +108,7 @@ export function BreadcrumbLink(props: {
       ]}
     >
       {props.label !== undefined ? (
-        <Text style={{ fontSize: props.size === "sm" ? typeScale.caption : typeScale.base, color: plain() ? color.foreground : color.mutedForeground }}>
+        <Text style={{ fontSize: props.size === "sm" ? typeScale.caption : typeScale.base, color: plain() ? color.foreground : props.materialInk ? color.shellMaterialMuted : color.mutedForeground }}>
           {props.label}
         </Text>
       ) : null}

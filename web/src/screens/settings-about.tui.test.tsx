@@ -22,7 +22,14 @@ const openAbout = async (width: number, injectNsh = true) => {
     // toolchain version rides the development launch (the fixture transport).
     host: { params: { fixture: true, ...(injectNsh ? { build: { nsh: NSH } } : {}) } },
   });
-  await app.press(width <= 767 ? "id:books-mobile-settings" : "id:books-settings");
+  // A phone's settings door is the 更多 sheet's overflow entry (issue #381).
+  if (width <= 767) {
+    await app.press("id:books-more");
+    await app.waitFor("id:books-mobile-settings");
+    await app.press("id:books-mobile-settings");
+  } else {
+    await app.press("id:books-settings");
+  }
   await app.waitFor("id:settings-page");
   if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
   await app.press("id:settings-group-deployment");

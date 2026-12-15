@@ -31,6 +31,7 @@ import type { SessionSummary } from "./src/data/contract";
 import { setClientCapabilities } from "./src/data/capabilities";
 import { store, type Notice, type Route } from "./src/data/store";
 import { installDesktopShell } from "./src/desktop/shell";
+import { installWindowMaterial } from "./src/desktop/window-material";
 import { KitGallery } from "./kit/KitGallery";
 import { BooksChapterRoute } from "./src/screens/books/chapters";
 import { BooksChrome } from "./src/screens/books/shell";
@@ -51,6 +52,7 @@ import { PluginsScreen } from "./src/screens/plugins";
 import { WorkNavigation } from "./src/screens/work-navigation";
 import { SessionStatusPane } from "./src/screens/session-status-pane";
 import { SettingsScreen } from "./src/screens/settings";
+import { restorePrimaryNavCollapsed } from "./src/screens/books/nav-state";
 import { ShareDialog } from "./src/screens/share-dialog";
 import { FreezeDialog } from "./src/screens/session-freeze";
 import { SystemBar, SystemBarOverlays } from "./src/screens/system-bar";
@@ -69,8 +71,10 @@ import {
   box,
   color,
   column,
+  currentShellHost,
   radius,
   IconButton,
+  shellWindowSurface,
   space,
   ToastViewport,
   type BadgeVariant,
@@ -624,7 +628,17 @@ function DeleteConfirm() {
 // The auth gate is an If, not an early return: a component body in NSH runs once
 // and its reactive reads live in the vnode getters, so a body-level `if` would
 // freeze the decision made before the async probe finished.
+let windowMaterialApplied = false;
+
 function App() {
+  // The window's own material (issue #381): `nsh/desktop` reads the current
+  // window while the app renders, so this runs in the body once, not at module
+  // load (where there is no window) and not in an effect (which is outside the
+  // render). A no-op on the web and in a terminal.
+  if (!windowMaterialApplied) {
+    windowMaterialApplied = true;
+    installWindowMaterial();
+  }
   // A session change drops the identity chapter's reads: the next account must
   // not see the previous one's accounts, groups or records from memory.
   let authWas = store.auth();
@@ -690,6 +704,15 @@ function App() {
     localeApplied = true;
     void restoreLocale();
   });
+  // … and the primary navigation's collapsed state, so the system bar's toggle
+  // agrees with the shell on the first frame (a settings-only launch never
+  // mounts the books shell).
+  let primaryNavRestored = false;
+  effect(() => {
+    if (primaryNavRestored) return;
+    primaryNavRestored = true;
+    restorePrimaryNavCollapsed();
+  });
   // … the system bar's sound preference (the same one the sound dialog writes)
   // and whether this host plays a sound at all.
   effect(() => {
@@ -731,7 +754,17 @@ function App() {
     applyPluginInventory(view);
   });
   return (
-    <View style={{ flex: 1, backgroundColor: color.background }}>
+    <View
+      style={{
+        flex: 1,
+        // On a host with a system material the window itself is the surface:
+        // painting a theme background here would hide it (issue #381 item 1).
+        // The web, Linux and a terminal keep today's opaque theme background,
+        // and the chrome's own gradient fallback sits on top of it.
+        backgroundColor:
+          shellWindowSurface(currentShellHost()) === "theme" ? color.background : "transparent",
+      }}
+    >
       {/* The global system bar: brand / drag area, the plugin top-band slot and
           the system controls. It is the app's top-level chrome on every route;
           the screens below keep their own toolbars. */}
