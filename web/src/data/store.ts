@@ -3531,8 +3531,10 @@ class KeelStore {
     this.mergeSessions(rows);
   }
 
-  /** Test only: deliver one event through the opened session's stream path,
-   * exactly as attach() hydration and the live SSE tap do. */
+  /** Test only: deliver one event through the opened session's live stream
+   * path, exactly as the SSE tap does. attach() hydration is a snapshot
+   * projection (`core.ts`) and forwards only its control facts here, so this
+   * seam is the live path alone. */
   applyLiveEventForTest(event: WireEvent): void {
     this.onLiveEvent(event);
   }
@@ -4157,8 +4159,8 @@ class KeelStore {
     const stillQueued = queuedRunStatus(row?.runStatus);
     if (event.kind === "run.finished") {
       if (stillQueued) {
-        // A queued run cannot have finished: this is history replayed by
-        // attach() (or an out-of-order event) and must not clear the queue
+        // A queued run cannot have finished: this is a stale or replayed live
+        // event (a stream resume can repeat one) and must not clear the queue
         // fact. The refresh scheduled below reconciles a real promotion.
         this.patchSession(sessionId, { lastSeq: Math.max(row?.lastSeq ?? 0, event.seq) });
       } else {
@@ -4172,9 +4174,9 @@ class KeelStore {
       }
     } else if (event.kind === "user.message" || event.kind === "assistant.message") {
       if (stillQueued) {
-        // attach() hydrates history through this same callback, and the
-        // queueing input's live event can race its 202. Neither may pretend
-        // the run started or wipe the position/ETA learned from the 202.
+        // A live user/message event can race the queueing input's 202.
+        // Neither may pretend the run started or wipe the position/ETA
+        // learned from the 202.
         this.patchSession(sessionId, { lastSeq: Math.max(row?.lastSeq ?? 0, event.seq) });
       } else {
         this.patchSession(sessionId, { runStatus: "running", queue: undefined, lastSeq: event.seq });
