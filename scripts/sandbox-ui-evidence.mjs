@@ -83,7 +83,9 @@ const LOCALE_KEY = "nsh:com.fde2e.keel:keel:locale";
 /** One row per changed file: the surfaces it owns and the evidence that covers
  * it. `before` is the base-surfaces shot the phase captures (or "absent" for a
  * file that adds a surface the base did not have); `after` is a shot or a named
- * test. UNCOVERED counts rows whose after evidence is missing. */
+ * test. UNCOVERED counts rows whose after evidence is missing. The table is
+ * checked against the real diff below: a row for a file this branch does not
+ * change, or a changed file with no row, fails the report. */
 const CHANGED_FILES = [
   { file: "web/src/data/sandboxes.ts", before: "absent", after: "test:src/data/sandboxes.test.ts" },
   { file: "web/src/data/sandboxes.test.ts", before: "absent", after: "test:src/data/sandboxes.test.ts" },
@@ -91,8 +93,8 @@ const CHANGED_FILES = [
   { file: "web/src/data/fixture-identity.ts", before: "absent", after: "shot:settings-sandboxes" },
   { file: "web/src/data/store.ts", before: "absent", after: "shot:settings-sandboxes-permission" },
   { file: "web/src/screens/settings-devices.tsx", before: "shot:settings-devices", after: "shot:settings-devices" },
-  { file: "web/src/screens/sandbox-tree.tsx", before: "absent", after: "shot:settings-sandboxes" },
-  { file: "web/src/screens/sandbox-grants.tsx", before: "absent", after: "shot:project-sandboxes" },
+  { file: "web/src/screens/sandbox-tree.tsx", before: "absent", after: "shot:settings-sandboxes + test:src/screens/settings-devices.tui.test.tsx" },
+  { file: "web/src/screens/sandbox-grants.tsx", before: "absent", after: "shot:project-sandboxes + test:src/screens/sandbox-grants.tui.test.tsx" },
   { file: "web/src/screens/work-navigation.tsx", before: "shot:work-session-menu", after: "shot:session-sandboxes" },
   { file: "web/src/screens/settings-devices.harness.tsx", before: "absent", after: "test:src/screens/settings-devices.tui.test.tsx" },
   { file: "web/src/screens/sandbox-grants.harness.tsx", before: "absent", after: "test:src/screens/sandbox-grants.tui.test.tsx" },
@@ -102,6 +104,7 @@ const CHANGED_FILES = [
   { file: "web/locales/en.json", before: "absent", after: "shot:settings-sandboxes" },
   { file: "scripts/web-tests-shards.json", before: "N/A", after: "test:src/data/sandboxes.test.ts" },
   { file: "scripts/sandbox-ui-evidence.mjs", before: "N/A", after: "N/A（生成这份报告的脚本本身）" },
+  { file: "design/work-ia/DESIGN.md", before: "N/A", after: "N/A（文档：权限键对表）" },
   { file: "openspec/changes/keel-work-ia/tasks.md", before: "N/A", after: "N/A（文档：任务清单）" },
   { file: "openspec/changes/keel-work-ia/tasks-addendum.md", before: "N/A", after: "N/A（文档：交付与残余缺口）" },
   { file: "openspec/changes/keel-work-ia/specs/device-sandbox/spec.md", before: "N/A", after: "N/A（规范增量）" },
@@ -109,6 +112,18 @@ const CHANGED_FILES = [
 // Two typos in the table above would hide coverage; the report normalizes the
 // path shape before it compares anything.
 const normalizeFile = (file) => file.replace(/^web\/web\//, "web/");
+
+/** The files this branch changes against the base commit, from git itself. A
+ * hand-maintained table drifts; this is the list the report checks it against. */
+const changedAgainstBase = (base) => {
+  const result = spawnSync("git", ["diff", "--name-only", `${base}..HEAD`], { cwd: ROOT, encoding: "utf8" });
+  return (result.stdout ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+    // The report's own output is not a source change.
+    .filter((line) => !line.startsWith("openspec/changes/keel-work-ia/evidence/"));
+};
 
 /** The checkout a packaged build came from: `--source` (absolute or relative to
  * this repo) when given, this checkout otherwise. A before build lives in a
@@ -231,7 +246,7 @@ function decodePng(buffer) {
  * whole-image luma mean, so a light/dark pair is a measured claim. */
 function pixelDiff(fileA, fileB) {
   const a = decodePng(readFileSync(fileA));
-  const b = decodePng(readFileB);
+  const b = decodePng(readFileSync(fileB));
   if (a.width !== b.width || a.height !== b.height) {
     return { same: false, reason: `different size ${a.width}x${a.height} vs ${b.width}x${b.height}` };
   }
@@ -582,6 +597,8 @@ async function runPhase() {
   /** Every `open()` records whether the page applied the requested scheme; the
    * report summarizes it so a "light" shot can never be an unapplied duplicate. */
   const appliedChecks = [];
+  /** Every `open()` records the path the page actually stayed on. */
+  const routeChecks = [];
   const check = (name, ok, detail) => {
     checks.push({ name, ok: !!ok, detail });
     if (!ok) failed.push(`${name}: ${detail}`);
@@ -627,7 +644,8 @@ async function runPhase() {
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     const query = new URLSearchParams({ fixture: "1" });
     if (denied) query.set(denied, "1");
-    await send("Page.navigate", { url: `${base}${path}?${query.toString()}` });
+    const url = `${base}${path}?${query.toString()}`;
+    await send("Page.navigate", { url });
     await waitFor("document.readyState === 'complete'");
     await pause(400);
     // Appearance follows the stored preference (the settings page writes it).
@@ -637,6 +655,19 @@ async function runPhase() {
     await evaluate(`localStorage.setItem(${JSON.stringify(APPEARANCE_KEY)}, ${JSON.stringify(theme)}); window.location.reload(); true`);
     await waitFor("document.readyState === 'complete'");
     await pause(500);
+    // The reload can land on a different route: the app's boot effects open a
+    // surface of their own, and a shot taken then photographs the wrong page.
+    // Re-navigate to the requested path until the location agrees (bounded),
+    // then say so in the report.
+    let route = await evaluate("location.pathname");
+    for (let attempt = 0; attempt < 3 && route !== path; attempt += 1) {
+      await send("Page.navigate", { url });
+      await waitFor("document.readyState === 'complete'");
+      await pause(500);
+      route = await evaluate("location.pathname");
+    }
+    routeChecks.push({ path, viewport: viewport.width, theme, route, ok: route === path });
+    if (route !== path) failed.push(`route ${viewport.width}/${theme}: asked for ${path}, landed on ${route}`);
     // Prove the scheme actually reached the rendered root: a stored preference
     // the page never applied is the failure mode this check exists for.
     const applied = await evaluate(`(() => {
@@ -655,13 +686,15 @@ async function runPhase() {
     if (!appliedOk) failed.push(`appearance ${viewport.width}/${theme}: the page did not apply the stored scheme (${JSON.stringify(applied)})`);
   };
   const shot = async (name, viewport, theme) => {
-    const facts = await evaluate("({ text: document.body.innerText, width: innerWidth, bodyWidth: document.documentElement.scrollWidth })");
+    const facts = await evaluate("({ text: document.body.innerText, width: innerWidth, bodyWidth: document.documentElement.scrollWidth, path: location.pathname })");
     check(`${name} ${viewport.width}/${theme}: no horizontal overflow`, facts.bodyWidth <= facts.width + 1, `${facts.width} vs ${facts.bodyWidth}`);
-    const { data } = await send("Page.captureScreenshot", { format: "png", fromSurface: true });
+    // The screenshot's own moment of truth: a surface that navigated away
+    // between `open()` and this capture would photograph the wrong page.
     const file = `${PHASE}-${theme}-${viewport.width}-${name}.png`;
     const path = join(SHOTS, file);
+    const { data } = await send("Page.captureScreenshot", { format: "png", fromSurface: true });
     writeFileSync(path, Buffer.from(data, "base64"));
-    shots.push({ name, file, theme, width: viewport.width, phase: PHASE, sha256: fileSha(path) });
+    shots.push({ name, file, theme, width: viewport.width, phase: PHASE, path: facts.path, sha256: fileSha(path) });
     return facts;
   };
 
@@ -675,9 +708,17 @@ async function runPhase() {
 
     for (const viewport of VIEWPORTS) {
       for (const theme of THEMES) {
-        // 1. Settings › 设备 — the device tab.
+        // 1. Settings › 设备 — the device tab. The anchor differs by phase: the
+        // base build's device section is a plain card (only the settings rail's
+        // `settings-section-devices` exists), while this branch gives the card
+        // the `settings-devices` id. Waiting on an id the build never draws
+        // burned 30 s per pass — long enough for the app to navigate away and
+        // for a shot to photograph the wrong surface.
         await open({ path: "/settings/devices", theme, viewport });
-        await waitFor(exists("settings-devices"), 30000);
+        const ready = PHASE === "after"
+          ? await waitFor(exists("settings-devices"), 30000)
+          : await waitFor(exists("settings-section-devices"), 30000);
+        if (!ready) failed.push(`settings-devices ${viewport.width}/${theme}: the device section never drew`);
         const devicesFacts = await shot("settings-devices", viewport, theme);
         if (PHASE === "after") {
           check(`settings-devices ${viewport.width}/${theme}: lists devices`, devicesFacts.text.includes("prod-1"), devicesFacts.text.slice(0, 200));
@@ -827,6 +868,7 @@ async function runPhase() {
         packageSha: sha,
         build: site,
         appliedAppearance: appliedChecks,
+        routes: routeChecks,
         shots,
         checks,
         failed,
@@ -852,15 +894,25 @@ function writeReport() {
   const after = JSON.parse(readFileSync(join(OUT, "phase-after.json"), "utf8"));
   const shots = [...before.shots, ...after.shots];
   const hasShot = (name) => shots.some((shot) => shot.name === name);
+  // An evidence cell may name a shot AND a test ("shot:x + test:y"). Each
+  // `shot:` token must resolve to a captured screenshot; a missing one is
+  // UNCOVERED.
+  const evidenceCell = (cell) => {
+    if (cell === "absent") return "新增文件（基线无此面）";
+    if (!cell.includes("shot:")) return cell;
+    const tokens = cell.split("+").map((token) => token.trim());
+    const resolved = tokens.map((token) =>
+      token.startsWith("shot:")
+        ? (hasShot(token.slice(5)) ? `截图 ${token.slice(5)}` : "UNCOVERED")
+        : token.startsWith("test:")
+          ? `测试 ${token.slice(5)}`
+          : token,
+    );
+    return resolved.join(" · ");
+  };
   const rows = CHANGED_FILES.map((row) => {
-    const beforeEvidence = row.before === "absent"
-      ? "新增文件（基线无此面）"
-      : row.before.startsWith("shot:")
-        ? (hasShot(row.before.slice(5)) ? `截图 ${row.before.slice(5)}` : "UNCOVERED")
-        : row.before;
-    const afterEvidence = row.after.startsWith("shot:")
-      ? (hasShot(row.after.slice(5)) ? `截图 ${row.after.slice(5)}` : "UNCOVERED")
-      : row.after;
+    const beforeEvidence = evidenceCell(row.before);
+    const afterEvidence = evidenceCell(row.after);
     return {
       file: normalizeFile(row.file),
       before: beforeEvidence,
@@ -869,6 +921,15 @@ function writeReport() {
     };
   });
   const uncovered = rows.filter((row) => !row.ok);
+  // The hand-maintained table is checked against the real diff: a changed file
+  // with no row, or a row for a file this branch does not change, is a gap in
+  // the report's own coverage claim.
+  const changed = changedAgainstBase(String(before.sourceHead ?? ""));
+  const rowsFileSet = new Set(rows.map((row) => row.file));
+  const changedSet = new Set(changed);
+  const missingRows = changed.filter((file) => !rowsFileSet.has(file));
+  const staleRows = [...rowsFileSet].filter((file) => !changedSet.has(file));
+  const tableOk = missingRows.length === 0 && staleRows.length === 0;
   const checks = [...before.checks.map((c) => ({ ...c, phase: "before" })), ...after.checks.map((c) => ({ ...c, phase: "after" }))];
   const failed = checks.filter((check) => !check.ok);
   // Every dark/light pair must be a real pair: different bytes and a
@@ -919,6 +980,9 @@ function writeReport() {
     return { ok: false, base, head, baseShort, headShort, detail: `${baseShort} and ${headShort} are unrelated` };
   })();
   const appearanceApplied = [...(before.appliedAppearance ?? []), ...(after.appliedAppearance ?? [])];
+  const routes = [...(before.routes ?? []), ...(after.routes ?? [])];
+  const routeOk = routes.every((entry) => entry.ok !== false);
+  const appearanceOk = appearanceApplied.every((entry) => entry.appliedOk !== false);
   const report = {
     generatedAt: new Date().toISOString(),
     baseHead: before.sourceHead,
@@ -927,12 +991,14 @@ function writeReport() {
     beforePackageSha: before.packageSha,
     afterPackageSha: after.packageSha,
     outcome: {
-      ok: uncovered.length === 0 && failed.length === 0 && identicalPairs.length === 0 && ancestry.ok && appearanceApplied.every((entry) => entry.appliedOk !== false),
+      ok: uncovered.length === 0 && failed.length === 0 && identicalPairs.length === 0 && ancestry.ok && appearanceOk && routeOk && tableOk,
       uncovered: uncovered.length,
       failedChecks: failed.length,
       identicalThemePairs: identicalPairs.length,
       ancestry: ancestry.ok,
-      appearanceApplied: appearanceApplied.every((entry) => entry.appliedOk !== false),
+      appearanceApplied: appearanceOk,
+      routes: routeOk,
+      changedFiles: { total: changed.length, missingRows, staleRows },
     },
     provenance: {
       before: {
@@ -956,6 +1022,7 @@ function writeReport() {
     widths: VIEWPORTS.map((viewport) => viewport.width),
     themes: THEMES,
     appearanceApplied,
+    routes,
     checks,
     shots,
     themePairs: pairs,
@@ -1042,6 +1109,7 @@ ${groups.join("\n")}
     shots: { total: shots.length, widths: report.widths, themes: report.themes },
     themePairs: { total: pairs.length, differing: pairs.length - identicalPairs.length, identical: identicalPairs.map((pair) => `${pair.phase} ${pair.width} ${pair.name}`) },
     appearanceApplied: appearanceApplied.filter((entry) => entry.appliedOk !== true).map((entry) => `${entry.viewport}/${entry.theme}`),
+    routes: routes.filter((entry) => entry.ok !== true).map((entry) => `${entry.viewport}/${entry.theme} ${entry.path} → ${entry.route}`),
     uncovered: report.uncovered,
     outcome: report.outcome,
   };
@@ -1051,6 +1119,8 @@ ${groups.join("\n")}
     for (const row of uncovered) console.error(`UNCOVERED ${row.file}`);
     for (const check of failed) console.error(`FAIL ${check.name}: ${check.detail}`);
     for (const pair of identicalPairs) console.error(`IDENTICAL THEME PAIR ${pair.phase} ${pair.width} ${pair.name}: ${pair.reason}`);
+    for (const entry of routes.filter((item) => item.ok !== true)) console.error(`ROUTE ${entry.viewport}/${entry.theme}: ${entry.path} → ${entry.route}`);
+    for (const entry of appearanceApplied.filter((item) => item.appliedOk !== true)) console.error(`APPEARANCE ${entry.viewport}/${entry.theme}: ${JSON.stringify(entry.detail)}`);
     if (!ancestry.ok) console.error(`ANCESTRY ${ancestry.detail}`);
     process.exit(1);
   }
