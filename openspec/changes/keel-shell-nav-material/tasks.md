@@ -87,3 +87,24 @@ after each rebase so it never binds to a commit outside the branch).
   height reads the named `overlayHeight.scope` role, not a computed window share);
   `--self-test` → PASS; `kit-icon-lint` → clean; `kit-imports` → clean;
   `ui-alignment` → clean.
+
+## Follow-up fixes (2026-12-16, post-merge review of PR #388 / issue #381)
+
+- [x] 5.1 Pass `version: platform.version` at the sidebar, collapsed-strip and
+      workspace-header material call sites. `resolveShellMaterial` now requires
+      `version` (it may still be `undefined` at runtime), so an omitted version
+      fails `nsh check`; `materials.test.ts` pins every shell surface at macOS
+      26.0+ and guards every `resolveShellMaterial(` call in the shell sources.
+- [x] 5.2 Document the native `ResizablePanel` gap honestly:
+      `docs/UI-ALIGNMENT.md` §8 and `design/UI-DIRECTION.md` state that the
+      session index/secondary nav carries only the material tint and cannot
+      sample the window material; the primary list and top bar carry the real
+      material. The spec's 原生可调整面板 scenario is now matched.
+- [x] 5.3 Evidence capture waits for the boot crossfade to settle (no login
+      ghost, shell opaque, no finite animations, content and zh-CN labels
+      present) and asserts the rail's screenshot pixels against the theme stops
+      (measured span 11, token span 11; a 2-unit crossfade image fails). Both
+      before and after shots were recaptured; the report binds to code head
+      `1cd432df109d2f1a66c4b5b996ca23715a244206` with 12 web shots, 32 checks
+      and UNCOVERED=0. The native note now records the measured flat
+      rgb(47, 49, 47) rail and no bright band.
