@@ -968,6 +968,11 @@ func TestOpenAIVideoJobConcurrentReplayWaitsOutReservationWindow(t *testing.T) {
 	base := time.Now()
 	var fakeNanos atomic.Int64
 	fakeNanos.Store(base.UnixNano())
+	// The waiter's Reserve deadline is its entry time (the fake clock still
+	// reads base; only the sleep seam advances it) plus ReserveWait. Record it
+	// so the post-deadline branch is asserted by fact, not merely assumed from
+	// the seam being called twice.
+	deadlineNanos := base.Add(reserveWait).UnixNano()
 	journal := &journalWithReserveGate{
 		LayerFSVideoJobJournal: &LayerFSVideoJobJournal{
 			Dir:         t.TempDir(),
@@ -989,8 +994,10 @@ func TestOpenAIVideoJobConcurrentReplayWaitsOutReservationWindow(t *testing.T) {
 	}
 	clockAdvanced := make(chan struct{})
 	parked := make(chan struct{})
-	var advanceOnce, parkedOnce sync.Once
+	deadlineMissed := make(chan struct{})
+	var advanceOnce, parkedOnce, deadlineMissedOnce sync.Once
 	var postDeadlineSleeps atomic.Int64
+	var observedWaitNow atomic.Int64
 	journal.sleep = func(ctx context.Context, poll time.Duration) error {
 		advanced := false
 		advanceOnce.Do(func() {
@@ -1004,6 +1011,16 @@ func TestOpenAIVideoJobConcurrentReplayWaitsOutReservationWindow(t *testing.T) {
 			// The pre-deadline poll of the first iteration. Return so the loop
 			// re-evaluates now >= deadline on its next pass, where only a live
 			// lease can keep it waiting.
+			return nil
+		}
+		// Only the post-deadline lease branch may park: the pre-deadline poll
+		// path is guarded by now < deadline, so a wait that sees
+		// now >= deadline proves the waiter's own budget was crossed before it
+		// waited on the winner's Put.
+		nowNanos := fakeNanos.Load()
+		observedWaitNow.Store(nowNanos)
+		if nowNanos < deadlineNanos {
+			deadlineMissedOnce.Do(func() { close(deadlineMissed) })
 			return nil
 		}
 		// Post-deadline poll with a live winner lease: this wait must block on
@@ -1044,7 +1061,14 @@ func TestOpenAIVideoJobConcurrentReplayWaitsOutReservationWindow(t *testing.T) {
 	// The waiter has read the reservation, crossed its own 40ms budget and
 	// parked in the lease-covered wait; it is off the journal files.
 	waitForTaskSignal(t, clockAdvanced, "replay waiter past its reserve budget")
-	waitForTaskSignal(t, parked, "replay waiter parked on the winner Put")
+	select {
+	case <-parked:
+	case <-deadlineMissed:
+		t.Fatalf("journal waiter entered the lease-covered wait at %s, before its deadline %s; the post-deadline lease branch was not exercised",
+			time.Unix(0, observedWaitNow.Load()).Format(time.RFC3339Nano), time.Unix(0, deadlineNanos).Format(time.RFC3339Nano))
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for the replay waiter to park on the winner Put")
+	}
 	release()
 	wg.Wait()
 	for index, err := range errs {
@@ -1063,6 +1087,13 @@ func TestOpenAIVideoJobConcurrentReplayWaitsOutReservationWindow(t *testing.T) {
 	// violation in #339/#342 (and a busy-poll on macOS).
 	if waits := postDeadlineSleeps.Load(); waits != 1 {
 		t.Fatalf("journal waiter entered the lease-covered wait %d times, want exactly one blocking wait for the winner's Put", waits)
+	}
+	// The blocking wait must have observed the journal clock past the waiter's
+	// deadline: a seam that parks without crossing it would exercise the
+	// pre-deadline poll path and never the lease-covered branch.
+	if observed := observedWaitNow.Load(); observed < deadlineNanos {
+		t.Fatalf("lease-covered wait observed journal now %s, want >= the waiter deadline %s",
+			time.Unix(0, observed).Format(time.RFC3339Nano), time.Unix(0, deadlineNanos).Format(time.RFC3339Nano))
 	}
 	// Exactly one journal commit: the replay resumed the winner's job id and
 	// never re-reserved.
