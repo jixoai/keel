@@ -13,7 +13,7 @@
 // (issue #368: the page used to report a Bot-index error it never requested).
 // The store's boot probe may clear permissions once while it settles, so the
 // scripted answer is re-applied briefly; this seam exists only in the harness.
-import { host, mount, View } from "nsh";
+import { host, mount, signal, Text, View } from "nsh";
 import { resetPermissions, setEffectivePermissions } from "../data/permissions";
 import { botAccess } from "../data/bots";
 import type { IdentityApi } from "../data/identity-api";
@@ -47,6 +47,11 @@ const teamOf = (teamBotId: string, name: string): TeamBotView => ({
 
 if (scenario() === "loading") {
   resetPermissions();
+} else if (scenario() === "pending") {
+  // The permission answer has not landed (whoami still in flight). The page
+  // must hold the loading face and request nothing: `pending` is half the
+  // guard key, and a read here would run on an empty, denied-looking set
+  // (issue #368 round 3 P2). The whoami seam is the harness transport below.
 } else {
   const permission: Record<string, "tenant"> =
     scenario() === "permission"
@@ -60,18 +65,22 @@ if (scenario() === "loading") {
   setTimeout(() => clearInterval(timer), 1500);
 }
 
-if (scenario() === "error" || scenario() === "empty") {
-  // An in-memory identity transport: the error scenario's Bot read fails, the
-  // empty scenario's two reads answer empty pages. Nothing else is scripted.
+/** Counts the reads this page attempted: in the `pending` case the test asserts
+ * the count stays 0 (the guard key held it back). */
+const pageReads = signal({ bot: 0, team: 0 });
+
+if (scenario() === "pending" || scenario() === "error" || scenario() === "empty") {
   const transport: IdentityApi = {
     async listAccounts() {
       return page([]);
     },
     async listBots() {
+      pageReads.set({ ...pageReads(), bot: pageReads().bot + 1 });
       if (scenario() === "error") throw new Error("bot index unavailable");
       return page([botOf("bot-seat", "员工一号")]);
     },
     async listTeamBots() {
+      pageReads.set({ ...pageReads(), team: pageReads().team + 1 });
       return page(scenario() === "empty" ? [] : [teamOf("team-empty", "客服团队")]);
     },
   };
@@ -81,6 +90,7 @@ if (scenario() === "error" || scenario() === "empty") {
 function Harness() {
   return (
     <View style={{ flex: 1, flexDirection: "column", padding: 8 }}>
+      <Text testID="harness-page-reads">{`reads=${pageReads().bot}/${pageReads().team}`}</Text>
       <TeamAccessSection />
     </View>
   );

@@ -912,9 +912,19 @@ const teamAccessPrincipal = (): string =>
   }`;
 
 /** The store errors are shared with every other surface; the page shows only
- * the answers to reads it requested itself (issue #368 P2). */
-const teamPageBotFailure = signal<AccessFailure | null>(null);
-const teamPageTeamFailure = signal<AccessFailure | null>(null);
+ * the answers to reads it requested itself (issue #368 P2).
+ *
+ * The record carries the guard key it was written under: a failure belongs to
+ * the principal-and-doors that produced it, so it is unreadable to a successor
+ * even when the successor's reads take a no-op path and write nothing —
+ * otherwise A's failed read would render as B's error face (issue #368 round 3
+ * P1). */
+interface TeamPageFailure {
+  principal: string;
+  bot: AccessFailure | null;
+  team: AccessFailure | null;
+}
+const teamPageFailure = signal<TeamPageFailure | null>(null);
 
 export function TeamAccessSection() {
   const botDoor = teamBotDoor;
@@ -929,8 +939,11 @@ export function TeamAccessSection() {
     const principal = teamAccessPrincipal();
     const settle = (door: "bot" | "team", joined: boolean) => {
       if (!joined || teamAccessPrincipal() !== principal) return; // not this page's read / an ended key
-      if (door === "bot") teamPageBotFailure.set(botAccess.botsError());
-      else teamPageTeamFailure.set(botAccess.teamsError());
+      const current = teamPageFailure();
+      const base = current?.principal === principal ? current : { principal, bot: null, team: null };
+      teamPageFailure.set(
+        door === "bot" ? { ...base, bot: botAccess.botsError() } : { ...base, team: botAccess.teamsError() },
+      );
     };
     if (botDoor()) {
       const read = force
@@ -964,8 +977,13 @@ export function TeamAccessSection() {
     (botDoor() && botAccess.botsLoading()) ||
     (teamDoor() && botAccess.teamsLoading());
   const denied = () => permissionsLoaded() && !anyDoor();
-  const failure = () =>
-    (botDoor() ? teamPageBotFailure() : null) ?? (teamDoor() ? teamPageTeamFailure() : null);
+  /** Only a record written under the current key is this page's failure: a
+   * principal change (or a permission unload) ends the face with the rows. */
+  const failure = () => {
+    const record = teamPageFailure();
+    if (!record || record.principal !== teamAccessPrincipal()) return null;
+    return (botDoor() ? record.bot : null) ?? (teamDoor() ? record.team : null);
+  };
   const retry = () => requestReads(true);
   return (
     <View style={{ flexDirection: "column", gap: space.xl }}>

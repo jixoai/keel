@@ -108,10 +108,12 @@ generation bumps requests nothing with the ending account's keys; the next
 sign-in — a same-account re-sign-in with the same doors included — re-reads
 instead of drawing the previous account's cleared rows as a false empty. A
 same-session whoami that adds a door reads that door's index, and the error face
-shows only this page's own read outcomes: an error another surface wrote to the
-shared Bot/Team store is not this page's failure. Regression:
-`settings-team-switch.test.tsx` (unmounted switch, mounted switch, grant change,
-shared-store error).
+shows only this page's own read outcomes, recorded under the guard key that
+produced them: an error another surface wrote to the shared Bot/Team store, and
+a previous principal's failure (even when the successor's ensure is a no-op that
+writes nothing), are not this page's failure. Regression:
+`settings-team-switch.test.tsx` (unmounted switch, mounted switch, stale failure
+across principals, grant change, shared-store error, retry re-read).
 
 Evidence: `openspec/changes/keel-settings-ia/evidence/report.html` (1280/390 ×
 dark/light, script-generated).

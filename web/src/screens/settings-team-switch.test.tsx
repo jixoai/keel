@@ -33,10 +33,20 @@ const openSwitch = (scenario: string) => {
   });
 };
 
-const stateOf = (app: { texts(): string[] }): { account: string | null; bot: number; team: number; botReads: number; teamReads: number } => {
+interface SwitchState {
+  account: string | null;
+  bot: number;
+  team: number;
+  botReads: number;
+  teamReads: number;
+  ensures: string;
+  joined: string;
+}
+
+const stateOf = (app: { texts(): string[] }): SwitchState => {
   const line = app.texts().find((text) => text.startsWith("state="));
   if (!line) throw new Error("harness team state is not on screen");
-  return JSON.parse(line.slice("state=".length)) as { account: string | null; bot: number; team: number; botReads: number; teamReads: number };
+  return JSON.parse(line.slice("state=".length)) as SwitchState;
 };
 
 test("TUI: 团队与权限——切换账号后为新 principal 重新读取，并显示新账号的待处理项", async () => {
@@ -150,6 +160,55 @@ test("TUI: 团队与权限——共享 store 上别的界面的错误不是本�
   const text = app.texts().join("\n");
   expect(text).toContain("foreign bot read failed");
 
+  expect(app.shows("id:settings-team-error")).toBe(false);
+  expect(app.shows("id:settings-team-loading")).toBe(false);
+  expect(app.shows("id:settings-chapters")).toBe(true);
+}, 30_000);
+
+test("TUI: 团队与权限——错误面的重试发出一次新读取（不是 no-op ensure）", async () => {
+  const app = await openSwitch("retry");
+  await app.waitFor("id:settings-team-error", { timeout: 10_000 });
+  const failed = stateOf(app);
+  expect(failed.botReads).toBe(1);
+  expect(failed.joined).toBe("1/0");
+
+  // The transport recovers; 重试 must re-read, not reuse the consumed ensure.
+  await app.host.send("settings-team:retry-recover");
+  await app.press("text:重试");
+  await app.waitFor("id:settings-todo", { timeout: 10_000 });
+
+  const after = stateOf(app);
+  expect(after.botReads).toBe(2); // a fresh load, not the settled index
+  expect(after.ensures).toBe("1/0"); // the retry went through loadBots, not ensure
+  expect(app.shows("id:settings-team-error")).toBe(false);
+  expect(app.shows("id:settings-chapters")).toBe(true);
+}, 30_000);
+
+test("TUI: 团队与权限——A 的失败不跨 principal 存活（no-op ensure 也不暴露旧失败）", async () => {
+  const app = await openSwitch("stale-error");
+  // A's own page read fails: the error face is A's.
+  await app.waitFor("id:settings-team-error", { timeout: 10_000 });
+  const failed = stateOf(app);
+  expect(failed.botReads).toBe(1); // A's page's own read, which failed
+  expect(failed.joined).toBe("1/0"); // called, but failed — still a joined read
+
+  // A logs out, B signs in, another surface has already settled B's Bot index.
+  // The page's own `ensureBots` is therefore a no-op: it writes nothing, so a
+  // failure record that merely survived in a module signal would be rendered
+  // as B's error face.
+  await app.host.send("settings-team:switch-account");
+  await app.waitFor("id:settings-todo", { timeout: 10_000 });
+
+  const after = stateOf(app);
+  expect(after.account).toBe("owner-b");
+  // B's ensure was called but joined no read (the index was already settled):
+  // `ensures` counts both page calls, `joined` only the one that read.
+  expect(after.ensures).toBe("2/0");
+  expect(after.joined).toBe("1/0");
+  expect(after.botReads).toBe(2); // A's failed read + the stand-in read; no page read
+  // B's own face, not A's failure: no error text, and the body is mounted.
+  const text = app.texts().join("\n");
+  expect(text).not.toContain("A bot read failed");
   expect(app.shows("id:settings-team-error")).toBe(false);
   expect(app.shows("id:settings-team-loading")).toBe(false);
   expect(app.shows("id:settings-chapters")).toBe(true);

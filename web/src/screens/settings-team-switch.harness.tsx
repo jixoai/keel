@@ -31,6 +31,12 @@
 //                   failure
 //   foreign-error   this page's bot read lands, then another surface's bot
 //                   read fails on the shared store: not this page's failure
+//   retry           the page's first Bot read fails; pressing 重试 must issue a
+//                   fresh read (not a no-op ensure) and recover the body
+//   stale-error     A's bot read fails; A logs out, B signs in and another
+//                   surface already read B's index, so this page's ensure is a
+//                   no-op and writes nothing: A's failure must not survive as
+//                   B's face (issue #368 round 3 P1)
 import { host, mount, signal, Text, View } from "nsh";
 import { botAccess } from "../data/bots";
 import type { IdentityApi } from "../data/identity-api";
@@ -77,6 +83,10 @@ let answering = "a";
 const reads = signal({ bot: 0, team: 0 });
 /** The `foreign-error` case flips this after the page's own read landed. */
 let foreignBotFailure = false;
+/** The `stale-error` case: A's own page read fails before the sign-out. */
+let principalABotFailure = scenario() === "stale-error";
+/** The `retry` case: the first page read fails, then the transport recovers. */
+let retrying = false;
 
 const transport: IdentityApi = {
   async listAccounts() {
@@ -85,6 +95,12 @@ const transport: IdentityApi = {
   async listBots() {
     reads.set({ ...reads(), bot: reads().bot + 1 });
     if (foreignBotFailure) throw new Error("foreign bot read failed");
+    if (scenario() === "stale-error" && answering === "a" && principalABotFailure) {
+      throw new Error("A bot read failed");
+    }
+    if (scenario() === "retry" && !retrying) {
+      throw new Error("bot index unavailable");
+    }
     return page([...rows[answering as "a" | "b"].bots]);
   },
   async listTeamBots() {
@@ -100,9 +116,14 @@ let granted = false;
 
 // The permission answer this page needs: the same two read doors for the two
 // switch scenarios, only the Bot door until the grant in `grant-change`, and
-// only the Bot door in the two error scenarios.
+// only the Bot door in the error scenarios.
 const keys = (): Record<string, PermissionScope> => {
-  if (scenario() === "partial-error" || scenario() === "foreign-error") {
+  if (
+    scenario() === "partial-error" ||
+    scenario() === "foreign-error" ||
+    scenario() === "stale-error" ||
+    scenario() === "retry"
+  ) {
     return { "account.read": "tenant", "bot.read": "tenant" };
   }
   if (scenario() === "grant-change" && !granted) {
@@ -153,6 +174,18 @@ const switchAccount = (): void => {
     // registered chapter clearer, this store's included.
     store.resetAuthForTest();
     signInB();
+    if (scenario() === "stale-error") {
+      // Another surface's own `ensureBots` reads B's Bot index before this page
+      // remounts, consuming the once-per-principal attempt. The page's ensure
+      // is therefore a genuine no-op (it resolves false and writes nothing),
+      // and only the failure record's key can keep A's error off B's face.
+      // Await the stand-in read, then remount: the ordering is what makes the
+      // no-op the only path this page can take.
+      void origEnsureBots().then(() => {
+        showing.set(true);
+      });
+      return;
+    }
     showing.set(true);
   }, 0);
 };
@@ -165,8 +198,37 @@ const switchAccountMounted = (): void => {
   signInB();
 };
 
+if (scenario() === "retry") {
+  // The transport recovers, and the test presses 重试 on the error face.
+  host.on("settings-team:retry-recover", () => {
+    retrying = true;
+  });
+}
+
 host.on("settings-team:switch-account", () => switchAccount());
 host.on("settings-team:switch-account-mounted", () => switchAccountMounted());
+
+// The page's own ensure calls, counted: `joined` is the store's answer to
+// "did this call actually request a read?" (issue #368 round 3 P2). The hooks
+// wrap the store's own methods, so the production contract is what is measured.
+const origEnsureBots = botAccess.ensureBots.bind(botAccess);
+const origEnsureTeams = botAccess.ensureTeams.bind(botAccess);
+const ensureCalls = signal({ bot: 0, team: 0, joinedBot: 0, joinedTeam: 0 });
+botAccess.ensureBots = () => {
+  ensureCalls.set({ ...ensureCalls(), bot: ensureCalls().bot + 1 });
+  return origEnsureBots().then((joined) => {
+    if (joined) ensureCalls.set({ ...ensureCalls(), joinedBot: ensureCalls().joinedBot + 1 });
+    return joined;
+  });
+};
+botAccess.ensureTeams = () => {
+  ensureCalls.set({ ...ensureCalls(), team: ensureCalls().team + 1 });
+  return origEnsureTeams().then((joined) => {
+    if (joined) ensureCalls.set({ ...ensureCalls(), joinedTeam: ensureCalls().joinedTeam + 1 });
+    return joined;
+  });
+};
+
 
 if (scenario() === "grant-change") {
   // A same-session whoami that grants the team door: the page must read teams
@@ -193,6 +255,10 @@ const stateLine = (): string =>
     team: rows[answering as "a" | "b"].teams.length,
     botReads: reads().bot,
     teamReads: reads().team,
+    // The page's ensure bookkeeping: calls made, and how many of them actually
+    // joined a read (a no-op ensure resolves false).
+    ensures: `${ensureCalls().bot}/${ensureCalls().team}`,
+    joined: `${ensureCalls().joinedBot}/${ensureCalls().joinedTeam}`,
   })}`;
 
 function Harness() {

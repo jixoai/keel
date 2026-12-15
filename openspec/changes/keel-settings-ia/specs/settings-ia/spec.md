@@ -106,9 +106,11 @@ synchronously by the bump requests nothing with the ending account's keys. A
 logout/login — a same-account re-sign-in included — MUST re-read for the new
 principal instead of drawing the previous account's cleared rows as a false
 empty. A same-session account change that grants a read door MUST request that
-door's read. An error face MUST reflect only this page's own read outcomes:
-neither a key the account does not hold nor an error another surface wrote to
-the shared store becomes this page's failure.
+door's read. An error face MUST reflect only this page's own read outcomes,
+recorded under the guard key that produced them: neither a key the account
+does not hold, an error another surface wrote to the shared store, nor a
+previous principal's failure (visible even when the successor's ensure is a
+no-op) becomes this page's failure.
 
 #### Scenario: principal switch on 团队与权限
 
@@ -125,6 +127,14 @@ the shared store becomes this page's failure.
 - **THEN** the teardown unloads the permission answer before the generation
   bump, the page requests nothing with A's doors, and B's page sends both reads
   again
+
+#### Scenario: a failure must not survive its principal
+
+- **GIVEN** A's page read failed and A's error face is on screen
+- **WHEN** A signs out, B signs in, and another surface has already settled B's
+  index (so the page's ensure is a no-op that writes nothing)
+- **THEN** B's page shows its own body, not A's failure, because the record is
+  readable only under the guard key that wrote it
 
 #### Scenario: a grant change inside the session
 

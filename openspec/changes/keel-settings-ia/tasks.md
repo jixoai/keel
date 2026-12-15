@@ -19,3 +19,4 @@
 - [x] 6.3 Page-level gate is a real gate: no section read while the answer is pending or the section's key is not held; `settings-team-switch` + `settings-page-gate` regression cases; mutation-checked.
 - [x] 6.4 Teardown unloads the permission answer before the chapter clearers run, so a mounted page's synchronous wake-up marks nothing with the ending account's keys; mounted-switch regression (reads stay 1/1 on the old order) (issue #368 P1).
 - [x] 6.5 Guard key includes the held Bot/Team doors, and the error face shows only this page's own read outcomes; grant-change + shared-store foreign-error regressions (issue #368 P2).
+- [x] 6.6 The page-owned failure record carries the guard key it was written under, so a stale failure cannot survive a principal change even when the successor's ensure is a no-op; retry force-reload, ensure false-on-no-op and pending-no-read cases pinned (issue #368 round 3).

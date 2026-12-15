@@ -63,3 +63,15 @@ test("TUI: 团队与权限——读取失败显示错误面与重试，不挂载
   expect(app.shows("id:settings-chapters")).toBe(false);
   expect(app.shows("id:settings-team-permission")).toBe(false);
 });
+
+test("TUI: 团队与权限——权限答案未落（pending）时不发读取，停在加载面", async () => {
+  // Issue #368 round 3 P2: `pending` is half the guard key. A page that
+  // requests on an unloaded answer would read on an empty, denied-looking key
+  // set; the loading face is the honest one, and no read may go out.
+  const app = await openTeam("pending");
+  await app.waitFor("id:settings-team-loading");
+  const reads = app.texts().find((line) => line.startsWith("reads="));
+  expect(reads).toBe("reads=0/0");
+  expect(app.shows("id:settings-chapters")).toBe(false);
+  expect(app.shows("id:settings-team-permission")).toBe(false);
+});
