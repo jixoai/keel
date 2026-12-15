@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-15T10:02:19.532Z",
-  "sourceHead": "a5fd9201f766c19f0150ad2fc1e01af6bb3d18a9",
-  "treeDirty": true,
-  "packageSha": "5ed041557b0ecb3eb4a19f822885c39f6432f4ae67cf021ee0dd43ee95768ab1",
+  "generatedAt": "2026-12-15T10:47:41.484Z",
+  "sourceHead": "f7f2fefa09363f86bfc25a75480aff49bb5cdaf3",
+  "treeDirty": false,
+  "packageSha": "8eb2af204ec755d580ce903a17975e9241c628d64094b90a4ca09e8127dc4f26",
   "build": "web (nsh package --target web)",
   "widths": [
     1280,
@@ -539,22 +539,22 @@
       "entries": [
         {
           "state": "loading",
-          "evidence": "test:settings-checkpoints",
+          "evidence": "test:settings-checkpoints-states.test.tsx",
           "ok": true
         },
         {
           "state": "empty",
-          "evidence": "test:settings-checkpoints",
+          "evidence": "test:settings-checkpoints-states.test.tsx",
           "ok": true
         },
         {
           "state": "error",
-          "evidence": "test:settings-checkpoints",
+          "evidence": "test:settings-checkpoints-states.test.tsx",
           "ok": true
         },
         {
           "state": "permission",
-          "evidence": "N/A",
+          "evidence": "test:settings-checkpoints-states.test.tsx",
           "ok": true
         },
         {
@@ -663,27 +663,27 @@
       "entries": [
         {
           "state": "loading",
-          "evidence": "test:App.tui.test.tsx",
+          "evidence": "test:settings-team.test.tsx",
           "ok": true
         },
         {
           "state": "empty",
-          "evidence": "test:App.tui.test.tsx",
+          "evidence": "test:settings-team.test.tsx",
           "ok": true
         },
         {
           "state": "error",
-          "evidence": "test:App.tui.test.tsx",
+          "evidence": "test:settings-team.test.tsx",
           "ok": true
         },
         {
           "state": "permission",
-          "evidence": "test:App.tui.test.tsx",
+          "evidence": "test:settings-team.test.tsx",
           "ok": true
         },
         {
           "state": "success",
-          "evidence": "test:App.tui.test.tsx",
+          "evidence": "test:books/books.tui.test.tsx",
           "ok": true
         }
       ],
