@@ -1,8 +1,8 @@
 {
   "phase": "before",
-  "generatedAt": "2026-12-15T14:50:57.856Z",
-  "sourceHead": "983b27d50310bb2522e173c72dec2f7a75fd8df6",
-  "treeDirty": true,
+  "generatedAt": "2026-12-15T15:10:46.332Z",
+  "sourceHead": "24c1dfc14bf3fc7f6d95bdae9f0e550d1a03a752",
+  "treeDirty": false,
   "packageSha": "88811ae26e709c98628194a65e932ca0b57bff9669d52a2b8cef2f6318ff7337",
   "build": "/tmp/keel-sandbox-ui/before/Keel",
   "shots": [
