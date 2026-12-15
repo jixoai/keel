@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>#325 board actor avatars · evidence</title>
+<style>
+body{font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:32px;max-width:1180px;color:#111}
+h1{font-size:22px;margin:0 0 8px} h2{font-size:17px;margin:28px 0 10px}
+code{background:#f2f3f5;padding:1px 4px;border-radius:4px}
+.meta,.checks{background:#f7f8f9;border:1px solid #e5e7eb;border-radius:10px;padding:14px 18px}
+.gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+figure{margin:0;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;background:#fff}
+figure img{display:block;width:100%;height:auto}
+figcaption{padding:8px 10px;color:#555;font-size:12px}
+.status{padding:8px 12px;border-radius:8px;display:inline-block;font-weight:600}
+.pass{background:#e7f6ec;color:#116329}.fail{background:#fdecec;color:#8a1f1f}
+ul{padding-left:20px;margin:8px 0}
+</style></head><body>
+<h1>#325 · Board actor avatars draw the stored image</h1>
+<p class="status pass">PASS · UNCOVERED=0 · 8/8 screenshots</p>
+<div class="meta">
+<p>Code head <code>7bd831c48f3a3c59a1f0b3060154269609823319</code> · branch <code>task/keel-325-board-actors</code> · generated <code>2026-12-15T06:57:05.704Z</code></p>
+<p>Package <code>/tmp/keel-325-app/Keel</code> · 199 files · index sha256 <code>dd41d1de9110bc2bda87c2ba9ab385260d3aa3c06ca012700127b44942515182</code> · build <code>cd web &amp;&amp; nsh package --target web -o /tmp/keel-325-app</code></p>
+<p>Every shot is a live DOM render of the packaged <code>?fixture=1</code> app at the stated viewport and appearance. The fixture Bot actor carries a real stored image; the human root keeps the letter fallback. Measured, not declared: image node present/visible, no letter fallback on the Bot reply, 24×24 mark, image bytes loaded, no horizontal overflow.</p>
+<p>Task <code>#812</code> → Bot reply <code>#8122</code>. 1280×900 and 390×844 × dark/light; UNCOVERED is the four-scene × two-shot matrix minus the files actually captured.</p>
+</div>
+<h2>Screenshots</h2>
+<div class="gallery">
+<figure>
+  <a href="shots/task-812-dark-1280.png"><img src="shots/task-812-dark-1280.png" alt="task-812-dark-1280"></a>
+  <figcaption><code>task-812-dark-1280</code> · 1280px · dark</figcaption>
+</figure>
+<figure>
+  <a href="shots/reply-8122-dark-1280.png"><img src="shots/reply-8122-dark-1280.png" alt="reply-8122-dark-1280"></a>
+  <figcaption><code>reply-8122-dark-1280</code> · 1280px · dark</figcaption>
+</figure>
+<figure>
+  <a href="shots/task-812-dark-390.png"><img src="shots/task-812-dark-390.png" alt="task-812-dark-390"></a>
+  <figcaption><code>task-812-dark-390</code> · 390px · dark</figcaption>
+</figure>
+<figure>
+  <a href="shots/reply-8122-dark-390.png"><img src="shots/reply-8122-dark-390.png" alt="reply-8122-dark-390"></a>
+  <figcaption><code>reply-8122-dark-390</code> · 390px · dark</figcaption>
+</figure>
+<figure>
+  <a href="shots/task-812-light-1280.png"><img src="shots/task-812-light-1280.png" alt="task-812-light-1280"></a>
+  <figcaption><code>task-812-light-1280</code> · 1280px · light</figcaption>
+</figure>
+<figure>
+  <a href="shots/reply-8122-light-1280.png"><img src="shots/reply-8122-light-1280.png" alt="reply-8122-light-1280"></a>
+  <figcaption><code>reply-8122-light-1280</code> · 1280px · light</figcaption>
+</figure>
+<figure>
+  <a href="shots/task-812-light-390.png"><img src="shots/task-812-light-390.png" alt="task-812-light-390"></a>
+  <figcaption><code>task-812-light-390</code> · 390px · light</figcaption>
+</figure>
+<figure>
+  <a href="shots/reply-8122-light-390.png"><img src="shots/reply-8122-light-390.png" alt="reply-8122-light-390"></a>
+  <figcaption><code>reply-8122-light-390</code> · 390px · light</figcaption>
+</figure>
+</div>
+<h2>Assertions</h2>
+<div class="checks"><ul>
+<li><strong>bot actor image</strong>: dark/1280: the Bot reply mark is the stored image</li>
+<li><strong>bot actor image visible</strong>: dark/1280: the image is visible</li>
+<li><strong>bot actor no initials</strong>: dark/1280: the Bot reply has no letter fallback</li>
+<li><strong>root initials</strong>: dark/1280: the human root keeps the letter fallback</li>
+<li><strong>root no image</strong>: dark/1280: the human root has no image</li>
+<li><strong>mark footprint</strong>: dark/1280: the image mark is 24x24</li>
+<li><strong>equal footprint</strong>: dark/1280: image and letter marks share the sm footprint</li>
+<li><strong>image bytes paint</strong>: dark/1280: the stored image bytes load</li>
+<li><strong>image src</strong>: dark/1280: the fixture stored image resolves to its bytes</li>
+<li><strong>no horizontal overflow</strong>: dark/1280: no horizontal overflow (0px)</li>
+<li><strong>reply text</strong>: dark/1280: the Bot reply text is readable</li>
+<li><strong>bot actor image</strong>: dark/390: the Bot reply mark is the stored image</li>
+<li><strong>bot actor image visible</strong>: dark/390: the image is visible</li>
+<li><strong>bot actor no initials</strong>: dark/390: the Bot reply has no letter fallback</li>
+<li><strong>root initials</strong>: dark/390: the human root keeps the letter fallback</li>
+<li><strong>root no image</strong>: dark/390: the human root has no image</li>
+<li><strong>mark footprint</strong>: dark/390: the image mark is 24x24</li>
+<li><strong>equal footprint</strong>: dark/390: image and letter marks share the sm footprint</li>
+<li><strong>image bytes paint</strong>: dark/390: the stored image bytes load</li>
+<li><strong>image src</strong>: dark/390: the fixture stored image resolves to its bytes</li>
+<li><strong>no horizontal overflow</strong>: dark/390: no horizontal overflow (0px)</li>
+<li><strong>reply text</strong>: dark/390: the Bot reply text is readable</li>
+<li><strong>bot actor image</strong>: light/1280: the Bot reply mark is the stored image</li>
+<li><strong>bot actor image visible</strong>: light/1280: the image is visible</li>
+<li><strong>bot actor no initials</strong>: light/1280: the Bot reply has no letter fallback</li>
+<li><strong>root initials</strong>: light/1280: the human root keeps the letter fallback</li>
+<li><strong>root no image</strong>: light/1280: the human root has no image</li>
+<li><strong>mark footprint</strong>: light/1280: the image mark is 24x24</li>
+<li><strong>equal footprint</strong>: light/1280: image and letter marks share the sm footprint</li>
+<li><strong>image bytes paint</strong>: light/1280: the stored image bytes load</li>
+<li><strong>image src</strong>: light/1280: the fixture stored image resolves to its bytes</li>
+<li><strong>no horizontal overflow</strong>: light/1280: no horizontal overflow (0px)</li>
+<li><strong>reply text</strong>: light/1280: the Bot reply text is readable</li>
+<li><strong>bot actor image</strong>: light/390: the Bot reply mark is the stored image</li>
+<li><strong>bot actor image visible</strong>: light/390: the image is visible</li>
+<li><strong>bot actor no initials</strong>: light/390: the Bot reply has no letter fallback</li>
+<li><strong>root initials</strong>: light/390: the human root keeps the letter fallback</li>
+<li><strong>root no image</strong>: light/390: the human root has no image</li>
+<li><strong>mark footprint</strong>: light/390: the image mark is 24x24</li>
+<li><strong>equal footprint</strong>: light/390: image and letter marks share the sm footprint</li>
+<li><strong>image bytes paint</strong>: light/390: the stored image bytes load</li>
+<li><strong>image src</strong>: light/390: the fixture stored image resolves to its bytes</li>
+<li><strong>no horizontal overflow</strong>: light/390: no horizontal overflow (0px)</li>
+<li><strong>reply text</strong>: light/390: the Bot reply text is readable</li>
+</ul></div>
+
+</body></html>

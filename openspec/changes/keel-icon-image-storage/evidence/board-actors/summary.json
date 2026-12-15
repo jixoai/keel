@@ -1,0 +1,345 @@
+{
+  "issue": 325,
+  "change": "keel-icon-image-storage",
+  "sourceHead": "7bd831c48f3a3c59a1f0b3060154269609823319",
+  "branch": "task/keel-325-board-actors",
+  "package": {
+    "path": "/tmp/keel-325-app/Keel",
+    "files": 199,
+    "indexSha256": "dd41d1de9110bc2bda87c2ba9ab385260d3aa3c06ca012700127b44942515182",
+    "sha256": "7fc80accf21563b85b776ad2cf9da4f366e7840f130fecb55b91b9e5e7c0d5f9"
+  },
+  "packageCommand": "cd web && nsh package --target web -o /tmp/keel-325-app",
+  "fixtureUrl": "http://127.0.0.1:<ephemeral>/?fixture=1",
+  "scenes": [
+    {
+      "theme": "dark",
+      "width": 1280,
+      "height": 900,
+      "task": "812",
+      "botReply": "8122",
+      "shots": [
+        "task",
+        "reply"
+      ]
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 844,
+      "task": "812",
+      "botReply": "8122",
+      "shots": [
+        "task",
+        "reply"
+      ]
+    },
+    {
+      "theme": "light",
+      "width": 1280,
+      "height": 900,
+      "task": "812",
+      "botReply": "8122",
+      "shots": [
+        "task",
+        "reply"
+      ]
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "task": "812",
+      "botReply": "8122",
+      "shots": [
+        "task",
+        "reply"
+      ]
+    }
+  ],
+  "captures": [
+    {
+      "item": "task actor marks",
+      "name": "task-812-dark-1280",
+      "width": 1280,
+      "theme": "dark",
+      "file": "shots/task-812-dark-1280.png"
+    },
+    {
+      "item": "thread bot reply mark",
+      "name": "reply-8122-dark-1280",
+      "width": 1280,
+      "theme": "dark",
+      "file": "shots/reply-8122-dark-1280.png"
+    },
+    {
+      "item": "task actor marks",
+      "name": "task-812-dark-390",
+      "width": 390,
+      "theme": "dark",
+      "file": "shots/task-812-dark-390.png"
+    },
+    {
+      "item": "thread bot reply mark",
+      "name": "reply-8122-dark-390",
+      "width": 390,
+      "theme": "dark",
+      "file": "shots/reply-8122-dark-390.png"
+    },
+    {
+      "item": "task actor marks",
+      "name": "task-812-light-1280",
+      "width": 1280,
+      "theme": "light",
+      "file": "shots/task-812-light-1280.png"
+    },
+    {
+      "item": "thread bot reply mark",
+      "name": "reply-8122-light-1280",
+      "width": 1280,
+      "theme": "light",
+      "file": "shots/reply-8122-light-1280.png"
+    },
+    {
+      "item": "task actor marks",
+      "name": "task-812-light-390",
+      "width": 390,
+      "theme": "light",
+      "file": "shots/task-812-light-390.png"
+    },
+    {
+      "item": "thread bot reply mark",
+      "name": "reply-8122-light-390",
+      "width": 390,
+      "theme": "light",
+      "file": "shots/reply-8122-light-390.png"
+    }
+  ],
+  "assertions": [
+    {
+      "item": "bot actor image",
+      "statement": "dark/1280: the Bot reply mark is the stored image",
+      "ok": true
+    },
+    {
+      "item": "bot actor image visible",
+      "statement": "dark/1280: the image is visible",
+      "ok": true
+    },
+    {
+      "item": "bot actor no initials",
+      "statement": "dark/1280: the Bot reply has no letter fallback",
+      "ok": true
+    },
+    {
+      "item": "root initials",
+      "statement": "dark/1280: the human root keeps the letter fallback",
+      "ok": true
+    },
+    {
+      "item": "root no image",
+      "statement": "dark/1280: the human root has no image",
+      "ok": true
+    },
+    {
+      "item": "mark footprint",
+      "statement": "dark/1280: the image mark is 24x24",
+      "ok": true
+    },
+    {
+      "item": "equal footprint",
+      "statement": "dark/1280: image and letter marks share the sm footprint",
+      "ok": true
+    },
+    {
+      "item": "image bytes paint",
+      "statement": "dark/1280: the stored image bytes load",
+      "ok": true
+    },
+    {
+      "item": "image src",
+      "statement": "dark/1280: the fixture stored image resolves to its bytes",
+      "ok": true
+    },
+    {
+      "item": "no horizontal overflow",
+      "statement": "dark/1280: no horizontal overflow (0px)",
+      "ok": true
+    },
+    {
+      "item": "reply text",
+      "statement": "dark/1280: the Bot reply text is readable",
+      "ok": true
+    },
+    {
+      "item": "bot actor image",
+      "statement": "dark/390: the Bot reply mark is the stored image",
+      "ok": true
+    },
+    {
+      "item": "bot actor image visible",
+      "statement": "dark/390: the image is visible",
+      "ok": true
+    },
+    {
+      "item": "bot actor no initials",
+      "statement": "dark/390: the Bot reply has no letter fallback",
+      "ok": true
+    },
+    {
+      "item": "root initials",
+      "statement": "dark/390: the human root keeps the letter fallback",
+      "ok": true
+    },
+    {
+      "item": "root no image",
+      "statement": "dark/390: the human root has no image",
+      "ok": true
+    },
+    {
+      "item": "mark footprint",
+      "statement": "dark/390: the image mark is 24x24",
+      "ok": true
+    },
+    {
+      "item": "equal footprint",
+      "statement": "dark/390: image and letter marks share the sm footprint",
+      "ok": true
+    },
+    {
+      "item": "image bytes paint",
+      "statement": "dark/390: the stored image bytes load",
+      "ok": true
+    },
+    {
+      "item": "image src",
+      "statement": "dark/390: the fixture stored image resolves to its bytes",
+      "ok": true
+    },
+    {
+      "item": "no horizontal overflow",
+      "statement": "dark/390: no horizontal overflow (0px)",
+      "ok": true
+    },
+    {
+      "item": "reply text",
+      "statement": "dark/390: the Bot reply text is readable",
+      "ok": true
+    },
+    {
+      "item": "bot actor image",
+      "statement": "light/1280: the Bot reply mark is the stored image",
+      "ok": true
+    },
+    {
+      "item": "bot actor image visible",
+      "statement": "light/1280: the image is visible",
+      "ok": true
+    },
+    {
+      "item": "bot actor no initials",
+      "statement": "light/1280: the Bot reply has no letter fallback",
+      "ok": true
+    },
+    {
+      "item": "root initials",
+      "statement": "light/1280: the human root keeps the letter fallback",
+      "ok": true
+    },
+    {
+      "item": "root no image",
+      "statement": "light/1280: the human root has no image",
+      "ok": true
+    },
+    {
+      "item": "mark footprint",
+      "statement": "light/1280: the image mark is 24x24",
+      "ok": true
+    },
+    {
+      "item": "equal footprint",
+      "statement": "light/1280: image and letter marks share the sm footprint",
+      "ok": true
+    },
+    {
+      "item": "image bytes paint",
+      "statement": "light/1280: the stored image bytes load",
+      "ok": true
+    },
+    {
+      "item": "image src",
+      "statement": "light/1280: the fixture stored image resolves to its bytes",
+      "ok": true
+    },
+    {
+      "item": "no horizontal overflow",
+      "statement": "light/1280: no horizontal overflow (0px)",
+      "ok": true
+    },
+    {
+      "item": "reply text",
+      "statement": "light/1280: the Bot reply text is readable",
+      "ok": true
+    },
+    {
+      "item": "bot actor image",
+      "statement": "light/390: the Bot reply mark is the stored image",
+      "ok": true
+    },
+    {
+      "item": "bot actor image visible",
+      "statement": "light/390: the image is visible",
+      "ok": true
+    },
+    {
+      "item": "bot actor no initials",
+      "statement": "light/390: the Bot reply has no letter fallback",
+      "ok": true
+    },
+    {
+      "item": "root initials",
+      "statement": "light/390: the human root keeps the letter fallback",
+      "ok": true
+    },
+    {
+      "item": "root no image",
+      "statement": "light/390: the human root has no image",
+      "ok": true
+    },
+    {
+      "item": "mark footprint",
+      "statement": "light/390: the image mark is 24x24",
+      "ok": true
+    },
+    {
+      "item": "equal footprint",
+      "statement": "light/390: image and letter marks share the sm footprint",
+      "ok": true
+    },
+    {
+      "item": "image bytes paint",
+      "statement": "light/390: the stored image bytes load",
+      "ok": true
+    },
+    {
+      "item": "image src",
+      "statement": "light/390: the fixture stored image resolves to its bytes",
+      "ok": true
+    },
+    {
+      "item": "no horizontal overflow",
+      "statement": "light/390: no horizontal overflow (0px)",
+      "ok": true
+    },
+    {
+      "item": "reply text",
+      "statement": "light/390: the Bot reply text is readable",
+      "ok": true
+    }
+  ],
+  "failures": [],
+  "expectedShots": 8,
+  "uncovered": 0,
+  "passed": true,
+  "generatedAt": "2026-12-15T06:57:05.704Z"
+}
