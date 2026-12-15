@@ -43,6 +43,8 @@ import {
   box,
   overlay,} from "../../ui/kit";
 import {
+  boardActorAvatarFileId,
+  boardActorAvatarUrl,
   boardMoveLabel,
   BOARD_KEY_MOVES,
   boardActorName,
@@ -68,9 +70,10 @@ import {
   type BoardQueueRow,
   type BoardTone,
 } from "../../data/board";
-import type { BoardMessageView, BoardTaskCopy, BoardTaskView } from "../../data/board-wire";
+import type { BoardActorView, BoardMessageView, BoardTaskCopy, BoardTaskView } from "../../data/board-wire";
 import { can } from "../../data/permissions";
 import { store } from "../../data/store";
+import { StoredIcon } from "../../ui/stored-icon";
 import {
   BookAvatar,
   FactLine,
@@ -132,6 +135,37 @@ function StateBadge(props: { state: string; testID?: string }) {
       icon={boardStateIcon(props.state)}
       label={boardStateLabel(props.state)}
     />
+  );
+}
+
+/** The board actor mark: the stored image when the actor document carries a
+ * reference (`/v1/files/<id>` from a Bot's image avatar, or a synced
+ * platform's https URL), the one-letter fallback otherwise. 24px is
+ * BookAvatar's `sm` step; the outer box keeps that footprint so a row's
+ * metrics and hit targets do not change when the image mounts. */
+const BOARD_ACTOR_MARK = 24;
+
+function BoardActorAvatar(props: { actor?: BoardActorView | null; name: string }) {
+  const reference = () => boardActorAvatarFileId(props.actor?.avatar) || boardActorAvatarUrl(props.actor?.avatar);
+  const initials = () => <BookAvatar name={props.name} size="sm" />;
+  return (
+    <View
+      testID="board-actor-mark"
+      style={{ width: BOARD_ACTOR_MARK, height: BOARD_ACTOR_MARK, flexShrink: 0, alignItems: "center", justifyContent: "center" }}
+    >
+      {reference() !== "" ? (
+        <StoredIcon
+          fileId={reference()}
+          size={BOARD_ACTOR_MARK}
+          shape="circle"
+          testID="board-actor-avatar"
+          accessibilityLabel={props.name}
+          fallback={initials()}
+        />
+      ) : (
+        <View testID="board-actor-avatar-initials">{initials()}</View>
+      )}
+    </View>
   );
 }
 
@@ -554,7 +588,7 @@ function ReplyBlock(props: { message: BoardMessageView; pending?: boolean }) {
       style={{ flexDirection: "column", gap: space.xs, paddingVertical: space.md }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-        <BookAvatar name={author()} size="sm" />
+        <BoardActorAvatar actor={props.message.by ?? props.message.author ?? null} name={author()} />
         <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>{author()}</Text>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
           {props.pending ? t("board.task.sending") : formatWhen(props.message.createdAt)}
@@ -789,7 +823,10 @@ function ThreadBody(props: {
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
-          <BookAvatar name={props.root.by?.name ?? "?"} size="sm" />
+          <BoardActorAvatar
+            actor={props.root.by ?? props.root.author ?? null}
+            name={props.root.by?.name ?? props.root.author?.name ?? "?"}
+          />
           <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>
             {props.root.by?.name ?? props.root.author?.name ?? t("board.task.unknownAuthor")}
           </Text>

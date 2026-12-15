@@ -6,6 +6,8 @@ import { afterEach, beforeEach, expect, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
 import type { BoardApi, BoardCache, BoardChannelView, BoardMessageView, BoardTaskView } from "./board-wire";
 import {
+  boardActorAvatarFileId,
+  boardActorAvatarUrl,
   boardFailureCopy,
   boardFailureOf,
   boardAvailableMoves,
@@ -1147,4 +1149,22 @@ test("board store：新建任务频道默认取活跃频道，而不是上次的
   expect(newTaskChannelSelectable("tmp2", choices)).toBe(false);
   expect(newTaskChannelSelectable("", choices)).toBe(false);
   expect(newTaskChannelSelectable("work", choices)).toBe(true);
+});
+
+test("board actor avatar：存储图片走 /v1/files/<id>，外部绝对 URL 原样，其余回退字母 (issue #325)", () => {
+  const fileId = "11111111-1111-4111-8111-111111111111";
+  // A Bot's stored image projects as the platform blob route.
+  expect(boardActorAvatarFileId(`/v1/files/${fileId}`)).toBe(fileId);
+  expect(boardActorAvatarFileId(`https://keel.example/v1/files/${fileId}`)).toBe(fileId);
+  expect(boardActorAvatarUrl(`/v1/files/${fileId}`)).toBe("");
+  // A synced platform's avatar is an absolute URL, rendered as-is.
+  expect(boardActorAvatarUrl("https://avatars.githubusercontent.com/u/1?size=64")).toBe(
+    "https://avatars.githubusercontent.com/u/1?size=64",
+  );
+  expect(boardActorAvatarFileId("https://avatars.githubusercontent.com/u/1?size=64")).toBe("");
+  // Legacy/absent values keep the letter fallback: no reference, no image.
+  for (const legacy of ["", " ", "铖", "🚀", "/avatars/team.png", "data:image/svg+xml,%3Csvg/%3E"]) {
+    expect(boardActorAvatarFileId(legacy)).toBe("");
+    expect(boardActorAvatarUrl(legacy)).toBe("");
+  }
 });

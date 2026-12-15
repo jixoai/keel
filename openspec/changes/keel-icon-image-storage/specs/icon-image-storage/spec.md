@@ -149,6 +149,39 @@ composition recipe from a persisted document.
 - **THEN** seeded projects and Bots resolve their `fileId` to real image bytes
   and the rendered markup contains an `<Image>`, not a recipe-drawn mark
 
+### Requirement: Board actor marks render the stored Bot image
+
+The board actor document carries one plain `avatar` string (a synced platform's
+URL, or a reference this deployment resolves); the projection MUST use that
+field for a Bot's stored image and MUST NOT add a second avatar field or encode
+the `{kind:"image",fileId}` document into the string. The projected value MUST
+be the platform blob route `/v1/files/<fileId>`; the blob route re-checks the
+tenant and the file ticket on every read, so the actor reference exposes no
+bytes the reader could not already fetch through the Bot's tenant.
+
+Board task/thread actor marks MUST render the reference through the
+stored-image consumer (absolute API base + `file:<id>` ticket, or the fixture's
+data URL). An actor without an image reference — a human, a legacy text avatar,
+a mascot or a malformed row — MUST keep the existing one-letter fallback. The
+mark MUST keep the BookAvatar `sm` footprint, so a row's metrics and hit
+targets do not change when the image mounts (alpha zero compatibility: no
+migration of existing actor rows).
+
+#### Scenario: Bot posts to the board
+- **WHEN** a Bot whose avatar is `{kind:"image", fileId:"<id>"}` posts or
+  replies
+- **THEN** its board actor view carries `avatar: "/v1/files/<id>"`
+- **AND** the task/thread mark draws the stored image
+
+#### Scenario: actor without an image
+- **WHEN** the actor is a human, carries a legacy text avatar, or the stored
+  document is malformed
+- **THEN** the mark keeps the one-letter fallback and no image request is made
+
+#### Scenario: mark footprint unchanged
+- **WHEN** the image mounts beside the letter fallback in the same thread
+- **THEN** both marks occupy the same BookAvatar `sm` box
+
 ### Requirement: Blob responses cannot execute on the app origin
 
 `GET /v1/files/{id}` MUST answer with `X-Content-Type-Options: nosniff` and

@@ -81,6 +81,12 @@
 - [x] 6.4 Client: light/dark render bytes are identical, preview and save bytes
       match, and contrast checks cover adversarial gradients (#327). Evidence:
       `web/src/data/icon-image.test.ts`, `web/src/data/icon-save.test.ts`.
+- [x] 6.5 Board actor marks (#325): a Bot caller's image avatar projects into
+      the actor document's one `avatar` string as `/v1/files/<fileId>`; task and
+      thread marks render it through `StoredIcon` and keep the BookAvatar `sm`
+      fallback otherwise. Evidence:
+      `internal/boardintegration/actor_avatar_pg_test.go`,
+      `web/src/screens/board/board.tui.test.tsx`, `evidence/board-actors/`.
 
 ## 7. Evidence and delivery
 
