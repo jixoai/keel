@@ -1,66 +1,232 @@
 {
   "phase": "before",
-  "generatedAt": "2026-12-15T15:10:46.332Z",
-  "sourceHead": "24c1dfc14bf3fc7f6d95bdae9f0e550d1a03a752",
+  "generatedAt": "2026-12-15T19:07:08.540Z",
+  "source": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-sandbox-ui-before-9dfdf1ca",
+  "sourceHead": "9dfdf1ca9ea31ba4df9d36fb061f5eeff5a51387",
+  "sourceSubject": "9dfdf1ca fix(settings): principal-keyed team reads and a real page-level gate (Closes #368) (#379)",
   "treeDirty": false,
-  "packageSha": "88811ae26e709c98628194a65e932ca0b57bff9669d52a2b8cef2f6318ff7337",
-  "build": "/tmp/keel-sandbox-ui/before/Keel",
+  "packageSha": "6e3277ec14509e9c49bc39dc8d2e174bc16ef6e7e2c706af3b8804180625f72e",
+  "build": "/tmp/keel-sandbox-ui/before-9dfdf1ca/Keel",
+  "appliedAppearance": [
+    {
+      "theme": "dark",
+      "viewport": 1280,
+      "appliedOk": true,
+      "detail": {
+        "light": false,
+        "dark": true,
+        "stored": "dark",
+        "scheme": "dark"
+      }
+    },
+    {
+      "theme": "dark",
+      "viewport": 1280,
+      "appliedOk": true,
+      "detail": {
+        "light": false,
+        "dark": true,
+        "stored": "dark",
+        "scheme": "dark"
+      }
+    },
+    {
+      "theme": "light",
+      "viewport": 1280,
+      "appliedOk": true,
+      "detail": {
+        "light": true,
+        "dark": false,
+        "stored": "light",
+        "scheme": "dark"
+      }
+    },
+    {
+      "theme": "light",
+      "viewport": 1280,
+      "appliedOk": true,
+      "detail": {
+        "light": true,
+        "dark": false,
+        "stored": "light",
+        "scheme": "dark"
+      }
+    },
+    {
+      "theme": "dark",
+      "viewport": 390,
+      "appliedOk": true,
+      "detail": {
+        "light": false,
+        "dark": true,
+        "stored": "dark",
+        "scheme": "dark"
+      }
+    },
+    {
+      "theme": "dark",
+      "viewport": 390,
+      "appliedOk": true,
+      "detail": {
+        "light": false,
+        "dark": true,
+        "stored": "dark",
+        "scheme": "dark"
+      }
+    },
+    {
+      "theme": "light",
+      "viewport": 390,
+      "appliedOk": true,
+      "detail": {
+        "light": true,
+        "dark": false,
+        "stored": "light",
+        "scheme": "dark"
+      }
+    },
+    {
+      "theme": "light",
+      "viewport": 390,
+      "appliedOk": true,
+      "detail": {
+        "light": true,
+        "dark": false,
+        "stored": "light",
+        "scheme": "dark"
+      }
+    }
+  ],
+  "routes": [
+    {
+      "path": "/settings/devices",
+      "viewport": 1280,
+      "theme": "dark",
+      "route": "/settings/devices",
+      "ok": true
+    },
+    {
+      "path": "/",
+      "viewport": 1280,
+      "theme": "dark",
+      "route": "/",
+      "ok": true
+    },
+    {
+      "path": "/settings/devices",
+      "viewport": 1280,
+      "theme": "light",
+      "route": "/settings/devices",
+      "ok": true
+    },
+    {
+      "path": "/",
+      "viewport": 1280,
+      "theme": "light",
+      "route": "/",
+      "ok": true
+    },
+    {
+      "path": "/settings/devices",
+      "viewport": 390,
+      "theme": "dark",
+      "route": "/settings/devices",
+      "ok": true
+    },
+    {
+      "path": "/",
+      "viewport": 390,
+      "theme": "dark",
+      "route": "/",
+      "ok": true
+    },
+    {
+      "path": "/settings/devices",
+      "viewport": 390,
+      "theme": "light",
+      "route": "/settings/devices",
+      "ok": true
+    },
+    {
+      "path": "/",
+      "viewport": 390,
+      "theme": "light",
+      "route": "/",
+      "ok": true
+    }
+  ],
   "shots": [
     {
       "name": "settings-devices",
       "file": "before-dark-1280-settings-devices.png",
       "theme": "dark",
       "width": 1280,
-      "phase": "before"
+      "phase": "before",
+      "path": "/settings/devices",
+      "sha256": "22d320b5e3f2247c2f120891d381578a8c00e59b76772a6b55e3dfd9bd116a37"
     },
     {
       "name": "work-session-menu",
       "file": "before-dark-1280-work-session-menu.png",
       "theme": "dark",
       "width": 1280,
-      "phase": "before"
+      "phase": "before",
+      "path": "/",
+      "sha256": "23da2ba459d8fc0f76d180f8554777c1b25b8185c12d5d9e1023a4ab9f9234b3"
     },
     {
       "name": "settings-devices",
       "file": "before-light-1280-settings-devices.png",
       "theme": "light",
       "width": 1280,
-      "phase": "before"
+      "phase": "before",
+      "path": "/settings/devices",
+      "sha256": "33f01605881f3f927331b7e4258ae59e543a018c6e5bbce635e2c5b7a709c5b6"
     },
     {
       "name": "work-session-menu",
       "file": "before-light-1280-work-session-menu.png",
       "theme": "light",
       "width": 1280,
-      "phase": "before"
+      "phase": "before",
+      "path": "/",
+      "sha256": "170a80adc0686bcea6ca27c8293e9de48579e45bf50ecc95f0e33e175c3f8db9"
     },
     {
       "name": "settings-devices",
       "file": "before-dark-390-settings-devices.png",
       "theme": "dark",
       "width": 390,
-      "phase": "before"
+      "phase": "before",
+      "path": "/settings/devices",
+      "sha256": "2dd69c885befa92665fdbf86645bb7de75abe80150f6ad5fd246436db23efdce"
     },
     {
       "name": "work-session-menu",
       "file": "before-dark-390-work-session-menu.png",
       "theme": "dark",
       "width": 390,
-      "phase": "before"
+      "phase": "before",
+      "path": "/",
+      "sha256": "cd5821a28ffbe2cc1f363e5637389445a263461b32c05d8a9e3314bc14a30c84"
     },
     {
       "name": "settings-devices",
       "file": "before-light-390-settings-devices.png",
       "theme": "light",
       "width": 390,
-      "phase": "before"
+      "phase": "before",
+      "path": "/settings/devices",
+      "sha256": "001660bcd1730f65b35198b04f435a6f1c3327668e07453492e251db9c679b17"
     },
     {
       "name": "work-session-menu",
       "file": "before-light-390-work-session-menu.png",
       "theme": "light",
       "width": 390,
-      "phase": "before"
+      "phase": "before",
+      "path": "/",
+      "sha256": "6175aec71730f160c6973fbe9ea3d75dbca6b00f365a54c30d1b13be290e3824"
     }
   ],
   "checks": [

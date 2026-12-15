@@ -12,10 +12,15 @@ figure img{display:block;width:100%;height:auto}figcaption{padding:6px 10px;colo
 .grid figure{margin:0}
 </style></head><body>
 <h1>Sandbox / Device read surfaces · keel-work-ia C.4</h1>
-<p>Generated 2026-12-15T15:10:46.432Z by <span class="mono">scripts/sandbox-ui-evidence.mjs</span> from two packaged web builds.
-Base head <span class="mono">24c1dfc14bf3fc7f6d95bdae9f0e550d1a03a752</span> · after head <span class="mono">4dad52860fe234bf1b32fd5005934f3026fb6fc5</span>.
-Package sha256: before <span class="mono">88811ae26e709c98628194a65e932ca0b57bff9669d52a2b8cef2f6318ff7337</span> · after <span class="mono">bb0a20399358e590ef227adb26f84417e9e9e77b99eeaed2e1f1c556414cac0a</span>.</p>
-<p><strong>108/108</strong> checks passed · <strong>56</strong> screenshots at 1280 / 390 × dark / light · <strong>UNCOVERED=0</strong>.</p>
+<p>Generated 2026-12-15T19:08:36.182Z by <span class="mono">scripts/sandbox-ui-evidence.mjs</span> from two packaged web builds.
+Before: <span class="mono">9dfdf1ca9ea31ba4df9d36fb061f5eeff5a51387</span> built from <span class="mono">/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-sandbox-ui-before-9dfdf1ca</span>
+(clean tree, package sha256 <span class="mono">6e3277ec14509e9c49bc39dc8d2e174bc16ef6e7e2c706af3b8804180625f72e</span>).
+After: <span class="mono">0deeb86d039fda04bf83570efa8ae5e970d9d142</span> built from <span class="mono">/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-sandbox-ui</span>
+(clean tree, package sha256 <span class="mono">b40c81b462d57aeece2e78936ccc031cb4ff0d5f1c56d3fed61f545192aa265c</span>).
+Ancestry: <span class="mono">9dfdf1ca is an ancestor of 0deeb86d</span>.</p>
+<p><strong>108/108</strong> checks passed · <strong>56</strong> screenshots at 1280 / 390 × dark / light · <strong>UNCOVERED=0</strong> ·
+<strong>theme pairs differing=28/28</strong> · <strong>outcome=PASS</strong>.</p>
+<p>每个 dark/light 对都按解码后的像素断言：文件 sha256 不同，且至少一个像素的 RGB 不同（<span class="mono">report.json</span> 的 <span class="mono">themePairs</span> 记录 sha256、像素差比例与 maxΔ）。外观偏好写在 NSH 的命名空间键 <span class="mono">nsh:com.fde2e.keel:keel:appearance</span>，每次 open 都断言 <span class="mono">.nsh-root</span> 的 scheme class 真的换到了请求的主题。</p>
 <h2>Changed files · before / after</h2>
 <p>每次截图都是真实打包页面（<span class="mono">?fixture=1</span> 开发态身份 + 本脚本提供的设备/Sandbox HTTP 服务）。「新增文件」表示基线没有这个面，before 无可截图的对象。</p>
 <table><thead><tr><th>file</th><th>before</th><th>after</th></tr></thead><tbody><tr class="ok"><td class="mono">web/src/data/sandboxes.ts</td><td>新增文件（基线无此面）</td><td>test:src/data/sandboxes.test.ts</td></tr>
@@ -24,8 +29,8 @@ Package sha256: before <span class="mono">88811ae26e709c98628194a65e932ca0b57bff
 <tr class="ok"><td class="mono">web/src/data/fixture-identity.ts</td><td>新增文件（基线无此面）</td><td>截图 settings-sandboxes</td></tr>
 <tr class="ok"><td class="mono">web/src/data/store.ts</td><td>新增文件（基线无此面）</td><td>截图 settings-sandboxes-permission</td></tr>
 <tr class="ok"><td class="mono">web/src/screens/settings-devices.tsx</td><td>截图 settings-devices</td><td>截图 settings-devices</td></tr>
-<tr class="ok"><td class="mono">web/src/screens/sandbox-tree.tsx</td><td>新增文件（基线无此面）</td><td>截图 settings-sandboxes</td></tr>
-<tr class="ok"><td class="mono">web/src/screens/sandbox-grants.tsx</td><td>新增文件（基线无此面）</td><td>截图 project-sandboxes</td></tr>
+<tr class="ok"><td class="mono">web/src/screens/sandbox-tree.tsx</td><td>新增文件（基线无此面）</td><td>截图 settings-sandboxes · 测试 src/screens/settings-devices.tui.test.tsx</td></tr>
+<tr class="ok"><td class="mono">web/src/screens/sandbox-grants.tsx</td><td>新增文件（基线无此面）</td><td>截图 project-sandboxes · 测试 src/screens/sandbox-grants.tui.test.tsx</td></tr>
 <tr class="ok"><td class="mono">web/src/screens/work-navigation.tsx</td><td>截图 work-session-menu</td><td>截图 session-sandboxes</td></tr>
 <tr class="ok"><td class="mono">web/src/screens/settings-devices.harness.tsx</td><td>新增文件（基线无此面）</td><td>test:src/screens/settings-devices.tui.test.tsx</td></tr>
 <tr class="ok"><td class="mono">web/src/screens/sandbox-grants.harness.tsx</td><td>新增文件（基线无此面）</td><td>test:src/screens/sandbox-grants.tui.test.tsx</td></tr>
@@ -35,9 +40,38 @@ Package sha256: before <span class="mono">88811ae26e709c98628194a65e932ca0b57bff
 <tr class="ok"><td class="mono">web/locales/en.json</td><td>新增文件（基线无此面）</td><td>截图 settings-sandboxes</td></tr>
 <tr class="ok"><td class="mono">scripts/web-tests-shards.json</td><td>N/A</td><td>test:src/data/sandboxes.test.ts</td></tr>
 <tr class="ok"><td class="mono">scripts/sandbox-ui-evidence.mjs</td><td>N/A</td><td>N/A（生成这份报告的脚本本身）</td></tr>
+<tr class="ok"><td class="mono">design/work-ia/DESIGN.md</td><td>N/A</td><td>N/A（文档：权限键对表）</td></tr>
 <tr class="ok"><td class="mono">openspec/changes/keel-work-ia/tasks.md</td><td>N/A</td><td>N/A（文档：任务清单）</td></tr>
 <tr class="ok"><td class="mono">openspec/changes/keel-work-ia/tasks-addendum.md</td><td>N/A</td><td>N/A（文档：交付与残余缺口）</td></tr>
 <tr class="ok"><td class="mono">openspec/changes/keel-work-ia/specs/device-sandbox/spec.md</td><td>N/A</td><td>N/A（规范增量）</td></tr></tbody></table>
+<h2>Theme pairs</h2><table><thead><tr><th></th><th>phase</th><th>shot</th><th>measurement</th></tr></thead><tbody><tr class="ok"><td>PASS</td><td>before</td><td class="mono">settings-devices · 1280px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 227</td></tr>
+<tr class="ok"><td>PASS</td><td>before</td><td class="mono">work-session-menu · 1280px</td><td class="mono">dark and light differ · 像素差 0.9962 · maxΔ 228</td></tr>
+<tr class="ok"><td>PASS</td><td>before</td><td class="mono">settings-devices · 390px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 227</td></tr>
+<tr class="ok"><td>PASS</td><td>before</td><td class="mono">work-session-menu · 390px</td><td class="mono">dark and light differ · 像素差 0.9891 · maxΔ 228</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">settings-devices · 1280px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 227</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">settings-sandboxes · 1280px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 227</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">settings-sandboxes-empty · 1280px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 227</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">settings-sandboxes-error · 1280px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 227</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">settings-sandboxes-permission · 1280px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 227</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">settings-devices-loading · 1280px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 227</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">settings-device-probe-failure · 1280px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 227</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">sandbox-detail · 1280px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 224</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">sandbox-detail-missing · 1280px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 224</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">project-sandboxes · 1280px</td><td class="mono">dark and light differ · 像素差 0.9992 · maxΔ 228</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">bot-sandboxes · 1280px</td><td class="mono">dark and light differ · 像素差 0.999 · maxΔ 228</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">session-sandboxes · 1280px</td><td class="mono">dark and light differ · 像素差 0.9957 · maxΔ 228</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">settings-devices · 390px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 227</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">settings-sandboxes · 390px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 227</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">settings-sandboxes-empty · 390px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 227</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">settings-sandboxes-error · 390px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 227</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">settings-sandboxes-permission · 390px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 227</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">settings-devices-loading · 390px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 227</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">settings-device-probe-failure · 390px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 227</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">sandbox-detail · 390px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 219</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">sandbox-detail-missing · 390px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 218</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">project-sandboxes · 390px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 224</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">bot-sandboxes · 390px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 224</td></tr>
+<tr class="ok"><td>PASS</td><td>after</td><td class="mono">session-sandboxes · 390px</td><td class="mono">dark and light differ · 像素差 1 · maxΔ 224</td></tr></tbody></table>
 <h2>Checks</h2><table><thead><tr><th></th><th>phase</th><th>check</th><th>detail</th></tr></thead><tbody><tr class="ok"><td>PASS</td><td>before</td><td>settings-devices 1280/dark: no horizontal overflow</td><td class="mono">1280 vs 1280</td></tr>
 <tr class="ok"><td>PASS</td><td>before</td><td>settings-devices 1280/dark: section rendered</td><td class="mono">KEEL
 设置
