@@ -1,0 +1,5 @@
+# Design-only change for issue #390: the contract is frozen here; every behavior
+# delta lands with the implementation slices after keel-bash-modules slice 1b
+# (task/keel-bash-slice1*, quarry49) merges.
+schema: spec-driven
+created: 2026-12-16
