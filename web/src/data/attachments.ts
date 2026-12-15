@@ -166,6 +166,12 @@ export function retryAttachmentPart(key: string): void {
  * `file:<id>` ticket is the credential. The server TTL is 15 minutes, so the
  * cache refreshes a minute early. */
 const fileTickets = new Map<string, { value: string; expiresAt: number }>();
+/** A mint already in flight for a file id: sibling icons that mount in the same
+ * batch await this instead of asking the server again. */
+const fileTicketsInFlight = new Map<string, Promise<string>>();
+/** Logout advances this: a mint that was in flight under the old session must
+ * not land in the cache a later session reads. */
+let fileTicketGeneration = 0;
 
 export async function fileWebTicket(
   fileId: string,
@@ -174,9 +180,44 @@ export async function fileWebTicket(
   const now = Date.now();
   const hit = fileTickets.get(fileId);
   if (hit && hit.expiresAt - 60_000 > now) return hit.value;
-  const value = await mint(`file:${fileId}`);
-  if (value) fileTickets.set(fileId, { value, expiresAt: now + 14 * 60_000 });
-  return value;
+  const pending = fileTicketsInFlight.get(fileId);
+  if (pending) return pending;
+  const generation = fileTicketGeneration;
+  const minted = (async () => {
+    try {
+      const value = await mint(`file:${fileId}`);
+      if (value && generation === fileTicketGeneration) {
+        fileTickets.set(fileId, { value, expiresAt: Date.now() + 14 * 60_000 });
+      }
+      return value;
+    } finally {
+      fileTicketsInFlight.delete(fileId);
+    }
+  })();
+  fileTicketsInFlight.set(fileId, minted);
+  return minted;
+}
+
+/** The cached ticket for a file id, or "" when it is absent or about to
+ * expire. Synchronous on purpose: `StoredIcon` reads it while building its
+ * first frame, before any effect can set the image source. */
+export function cachedFileWebTicket(fileId: string): string {
+  const hit = fileTickets.get(fileId);
+  if (!hit || hit.expiresAt - 60_000 <= Date.now()) return "";
+  return hit.value;
+}
+
+/** Resolve the `file:` tickets a list is about to draw. One mint per id even
+ * when sibling icons ask concurrently, and every resolved ticket lands in the
+ * cache `StoredIcon` reads synchronously, so a prefetched row mounts its image
+ * on the first frame. A failed id is left to that icon's own fallback; it must
+ * not hold the list back. */
+export async function prefetchFileTickets(
+  fileIds: Iterable<string>,
+  mint: (audience: string) => Promise<string>,
+): Promise<void> {
+  const ids = [...new Set([...fileIds].filter(Boolean))];
+  await Promise.all(ids.map((fileId) => fileWebTicket(fileId, mint).catch(() => "")));
 }
 
 /** Append a query-form ticket to a relative or absolute URL. */
@@ -237,5 +278,7 @@ export function resetAttachmentParts(): void {
 /** Logout/401: drop the per-file ticket cache so a later login cannot reuse a
  * revoked session's ticket. */
 export function resetFileTickets(): void {
+  fileTicketGeneration += 1;
   fileTickets.clear();
+  fileTicketsInFlight.clear();
 }

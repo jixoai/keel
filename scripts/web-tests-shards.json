@@ -1,5 +1,5 @@
 {
-  "basis": "Deterministic three-way split by measured per-file test runtime from CI run 48976643418 (2026-12-12, the two-shard run), balanced with greedy longest-processing-time assignment and a 1s-per-file safety margin. The union must equal every tracked test file under web/ (scripts/web-tests-shards.mjs --check). 2026-12-13: the two session-freeze test files were added to a and b so the union check stays complete. 2026-12-14: src/screens/approval-answered-layout.test.tsx added to a (headless 390/1280 guard; TUI run self-skips the pixel assertions).",
+  "basis": "Deterministic three-way split by measured per-file test runtime from CI run 48976643418 (2026-12-12, the two-shard run), balanced with greedy longest-processing-time assignment and a 1s-per-file safety margin. The union must equal every tracked test file under web/ (scripts/web-tests-shards.mjs --check). 2026-12-13: the two session-freeze test files were added to a and b so the union check stays complete. 2026-12-14: src/screens/approval-answered-layout.test.tsx added to a (headless 390/1280 guard; TUI run self-skips the pixel assertions). 2026-12-15: src/screens/work-icon-tickets.test.tsx added to c (issue #329 list-level ticket prefetch; runs on TUI).",
   "shards": {
     "a": [
       "realtime.test.tsx",
@@ -144,6 +144,7 @@
       "src/screens/settings-storage.test.tsx",
       "src/screens/system-bar.tui.test.tsx",
       "src/screens/tool-families.test.ts",
+      "src/screens/work-icon-tickets.test.tsx",
       "src/surfaces/mcp-app/reload-budget.test.ts",
       "src/surfaces/realtime/components/components.test.tsx",
       "src/ui/kit/components/basic.test.tsx",

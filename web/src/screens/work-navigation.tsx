@@ -1,6 +1,9 @@
 // #228 Phase 3 · 2026-12-14：一份 Session 索引，三种工作投影；项目与 Pin 仅读写既有服务端契约。
 import { Clipboard, cleanup, effect, LayoutAnimation, signal, Text, View } from "nsh";
 import type { SessionSummary } from "../data/contract";
+import { cachedFileWebTicket, prefetchFileTickets } from "../data/attachments";
+import { iconBlobUrl, requiresFileTicket } from "../data/blob-image";
+import type { BotAvatar } from "../data/identity";
 import { botAccess } from "../data/bots";
 import { can } from "../data/permissions";
 import { createSessionFromWorkspace } from "../data/session-create";
@@ -20,7 +23,7 @@ import type { ProjectLogoDraft, ProjectLogoRef, WorkBot, WorkProject } from "../
 import type { IconRecipe } from "../data/icon-image";
 import { iconImageSaveAvailable } from "../data/icon-image";
 import { uploadIconRecipe } from "../data/icon-save";
-import { StoredIcon } from "../ui/stored-icon";
+import { StoredIcon, storedIconImagesEnabled } from "../ui/stored-icon";
 import { IconPreview } from "../ui/icon-preview";
 import { sessionTitle } from "../ui/session-title";
 import {
@@ -110,6 +113,44 @@ const setBotMember = (id: string, checked: boolean): void => {
   else next.delete(id);
   memberIds.set([...next]);
 };
+
+/** The stored-icon file ids the work lists draw: session Bot avatars, session
+ * project-chip marks, project marks and project-member Bot headers. */
+function storedIconFileIds(
+  sessions: SessionSummary[],
+  projects: WorkProject[],
+  details: Record<string, { members: Array<{ bot?: { avatar?: BotAvatar } }> }>,
+): string[] {
+  const ids = new Set<string>();
+  const addAvatar = (avatar?: BotAvatar) => {
+    if (avatar?.kind === "image" && avatar.fileId) ids.add(avatar.fileId);
+  };
+  const addLogo = (logo?: ProjectLogoRef | null) => {
+    if (logo?.fileId) ids.add(logo.fileId);
+  };
+  for (const row of sessions) {
+    addAvatar(row.bot?.avatar);
+    for (const chip of row.projectChips ?? []) addLogo(chip.logo as ProjectLogoRef | undefined);
+  }
+  for (const project of projects) addLogo(project.logo);
+  for (const detail of Object.values(details)) {
+    for (const member of detail.members) addAvatar(member.bot?.avatar);
+  }
+  return [...ids];
+}
+
+/** Whether this host still has to mint a ticket before the icon can mount.
+ * A fixture/data URL is local; a host that draws no image bytes (the terminal)
+ * needs none. */
+function storedIconNeedsTicket(fileId: string): boolean {
+  if (!storedIconImagesEnabled()) return false;
+  const url = iconBlobUrl(fileId);
+  return requiresFileTicket(url) && cachedFileWebTicket(fileId) === "";
+}
+
+/** The prefetch gate is a fast-path guarantee, not a hard dependency: a
+ * ticket endpoint that never answers must not keep the list empty. */
+const ICON_TICKET_PREFETCH_TIMEOUT_MS = 3000;
 
 /** A persisted project mark: the stored image, or the letter fallback when the
  * project has no image yet (including a legacy recipe row, which is not read as
@@ -654,6 +695,52 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
     const timer = setTimeout(() => void sessionQueryAccess.search(text), 250);
     cleanup(() => clearTimeout(timer));
   });
+  /** A live stored icon mounts its <Image> with the final source only when its
+   * `file:` ticket is already cached. The list resolves every visible icon's
+   * ticket in one prefetch before it renders a row, so no row becomes
+   * interactive with a fallback icon that later re-renders (issue #329). */
+  const ticketAttempt = signal(0);
+  const ticketUnavailable = signal<ReadonlySet<string>>(new Set());
+  const iconFileIds = () => {
+    const projectsMode = workNavigation.mode() === "projects";
+    return storedIconFileIds(
+      store.sessions(),
+      projectsMode ? workNavigation.projects() : [],
+      projectsMode ? workNavigation.projectDetails() : {},
+    );
+  };
+  const pendingIconTickets = () => {
+    ticketAttempt(); // a settled prefetch re-reads the cache
+    const unavailable = ticketUnavailable();
+    return iconFileIds().filter((fileId) => !unavailable.has(fileId) && storedIconNeedsTicket(fileId));
+  };
+  let ticketRun = 0;
+  effect(() => {
+    const ids = pendingIconTickets();
+    if (ids.length === 0) return;
+    const run = ++ticketRun;
+    let live = true;
+    let settled = false;
+    const settle = (missing: string[]) => {
+      if (!live || settled || run !== ticketRun) return;
+      settled = true;
+      if (missing.length > 0) ticketUnavailable.update((previous) => new Set([...previous, ...missing]));
+      ticketAttempt.update((value) => value + 1);
+    };
+    // A ticket endpoint that never answers must not leave the list empty: past
+    // this bound the rows render with StoredIcon's own fallback, exactly as a
+    // deployment without a ticket route does.
+    const timer = setTimeout(() => settle(ids), ICON_TICKET_PREFETCH_TIMEOUT_MS);
+    cleanup(() => {
+      live = false;
+      clearTimeout(timer);
+    });
+    void prefetchFileTickets(ids, (audience) => store.webTicket(audience)).then(() => {
+      if (!live) return;
+      clearTimeout(timer);
+      settle(ids.filter((fileId) => cachedFileWebTicket(fileId) === ""));
+    });
+  });
 
   const allRows = () => sessionsNewestFirst(store.sessions());
   const normalRows = () => visibleWorkSessions(allRows());
@@ -662,6 +749,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
   const filterRows = (rows: SessionSummary[]) => !search() ? rows : rows.filter((row) => `${sessionTitle(row)} ${preview(row)} ${row.bot?.name ?? ""}`.toLowerCase().includes(search()));
   const filtered = () => filterRows(normalRows());
   const isLoading = () => workNavigation.loading() || store.sessionsLoading();
+  const listLoading = () => isLoading() || pendingIconTickets().length > 0;
   const pinnedRows = () => {
     const byId = new Map(allRows().map((row) => [row.sessionId, row]));
     return workNavigation.pins().pins.map((pin) => byId.get(pin.sessionId)).filter((row): row is SessionSummary => !!row)
@@ -750,14 +838,14 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
         <Input testID="session-search" value={searchText()} onChange={searchText.set} placeholder="搜索工作" accessibilityLabel="搜索工作" style={{ borderWidth: 0, backgroundColor: color.input, borderRadius: radius.md, ...corners() }} />
       </View>
       <ScrollArea testID="work-navigation-scroll" accessibilityLabel="工作导航列表" style={{ flex: 1, minHeight: 0 }}>
-        {isLoading() ? <View testID="work-navigation-loading" style={{ padding: space.md, flexDirection: "column", gap: space.md }}><Skeleton lines={2} /><Skeleton lines={2} /><Skeleton lines={2} /></View> : null}
-        {!isLoading() && store.sessionsError() ? (
+        {listLoading() ? <View testID="work-navigation-loading" style={{ padding: space.md, flexDirection: "column", gap: space.md }}><Skeleton lines={2} /><Skeleton lines={2} /><Skeleton lines={2} /></View> : null}
+        {!listLoading() && store.sessionsError() ? (
           <Empty testID="work-load-error" accessibilityLabel="工作数据加载失败"><EmptyMedia icon="alert" tone="danger" /><EmptyTitle label="工作数据加载失败" /><EmptyDescription label={store.sessionsError() ?? ""} /><EmptyContent><Button variant="outline" icon="refresh" label="重试" onPress={retry} /></EmptyContent></Empty>
         ) : null}
-        {!isLoading() && !store.sessionsError() && !can("session.read") ? (
+        {!listLoading() && !store.sessionsError() && !can("session.read") ? (
           <Empty testID="work-permission" accessibilityLabel="没有会话读取权限"><EmptyMedia icon="lock" /><EmptyTitle label="暂无访问权限" /><EmptyDescription label="需要 session.read 权限才能查看工作区。" /></Empty>
         ) : null}
-        {!isLoading() && !store.sessionsError() && can("session.read") ? (
+        {!listLoading() && !store.sessionsError() && can("session.read") ? (
           <View style={{ flexDirection: "column", gap: space.md, padding: space.md }}>
             {visiblePinned().length > 0 ? (
               <View testID="work-pinned" style={{ flexDirection: "column", gap: space.xs }}>
