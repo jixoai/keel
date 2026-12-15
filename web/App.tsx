@@ -453,16 +453,25 @@ function Workspace() {
   return (
     <WorkspaceShell
       testID="workspace-shell"
-      header={singleColumn() && (screen() === "list" || !can("session.read")) ? undefined : <WorkspaceHeader />}
+      header={
+        // A wide window without session.read has no conversation to head, so
+        // the header (title, model chip, share/side-pane actions) is the list's
+        // own — the same rule the single column applies.
+        (singleColumn() && screen() === "list") || !can("session.read") ? undefined : <WorkspaceHeader />
+      }
       sidebar={
         singleColumn() ? undefined : <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide />
       }
       main={
-        // The permission is the render authority for the conversation: losing
-        // session.read (a permissions fact closes the session in the identity
-        // stream) must not leave the open transcript as the single column's
-        // main area. The list's own permission face explains the state.
-        singleColumn() && (screen() === "list" || !can("session.read")) ? (
+        // The permission is the render authority for the conversation in BOTH
+        // layouts: the identity stream closes the open session when a
+        // permissions fact revokes session.read, but a wide window must not
+        // keep drawing a conversation area (or a session the store has not
+        // closed yet) for a caller the server would refuse. The list's own
+        // permission face explains the state instead.
+        !can("session.read") ? (
+          <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide={false} />
+        ) : singleColumn() && screen() === "list" ? (
           <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide={false} />
         ) : (
           // The same component a downstream host compiles: the app's shell
@@ -474,8 +483,10 @@ function Workspace() {
       sidePane={
         // The pane's own screen (`src/screens/session-status-pane.tsx`): the
         // open session's model, usage, tool calls and plugins. Mounted only
-        // while open, so its plugin read is not a boot-time request.
-        <If when={paneOpen()}>
+        // while open, so its plugin read is not a boot-time request. The pane
+        // reads the open session, so it follows the same permission gate as the
+        // main column: a revoked session.read must not leave its facts mounted.
+        <If when={paneOpen() && can("session.read")}>
           <SessionStatusPane />
         </If>
       }

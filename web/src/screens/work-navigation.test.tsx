@@ -139,6 +139,20 @@ test("work navigation: a shared row offers no delete; an owned row keeps it", as
   await app.waitFor("label:关联到项目 · 新建");
   expect(app.shows("id:session-delete-s-shared")).toBe(false);
   expect(app.texts().join("\n")).not.toContain("删除会话");
+
+  // An owned row keeps the entry (the gate is ownership, not row presence).
+  await app.press("id:session-row-menu-s-work");
+  await app.waitFor("id:session-delete-s-work");
+});
+
+test("work navigation: a pre-A4 ownerless row keeps a delete path", async () => {
+  const app = await openHarness("export-off");
+  await app.waitFor("id:session-row-s-legacy");
+  await app.press("id:session-row-menu-s-legacy");
+  await app.waitFor("label:关联到项目 · 新建");
+  // No owner recorded is not the same as someone else's row: hiding it would
+  // strand a session the reader may own. The server's owner decision answers.
+  expect(app.shows("id:session-delete-s-legacy")).toBe(true);
 });
 
 test("work navigation: a failed refresh drops the stale Projects rows and surfaces the Pin read error", async () => {
@@ -156,6 +170,25 @@ test("work navigation: a failed refresh drops the stale Projects rows and surfac
   const texts = app.texts().join("\n");
   expect(texts).toContain("项目读取失败");
   expect(texts).toContain("置顶读取失败");
+}, 120_000);
+
+test("work navigation: the Pin retry's own failure stays in the error note (no unhandled rejection)", async () => {
+  const app = await openHarness("refresh-failure");
+  await app.waitFor("id:work-project-project-refresh", { timeout: 30_000 });
+  await app.host.send("work-harness:fail-refresh");
+  await app.waitFor("id:work-pins-error", { timeout: 30_000 });
+  expect(app.texts().join("\n")).toContain("置顶读取失败");
+
+  // A retry that fails again must keep the note current (a `void` press on a
+  // rejecting read would leave the strip stale and raise an unhandled rejection).
+  await app.press("id:work-pins-retry");
+  await app.waitFor("text:/重试仍失败/", { timeout: 10_000 });
+  expect(app.shows("id:work-pins-retry")).toBe(true);
+
+  // And recovery clears it when a later retry answers.
+  await app.host.send("work-harness:pin-retry-succeeds");
+  await app.press("id:work-pins-retry");
+  await app.waitFor("id:work-pins-error", { state: "gone", timeout: 10_000 });
 }, 120_000);
 
 test("work navigation: a Project shows its member Bots' Board work and links to the filtered Board", async () => {

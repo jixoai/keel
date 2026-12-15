@@ -134,6 +134,15 @@ const refreshProject: WorkProject = {
 };
 const refreshDetail: ProjectDetail = { project: refreshProject, members: [], sessionIds: [] };
 let refreshFails = false;
+/** The Pin read's own failure. It is independent of the Project read so the
+ * retry path can keep failing (or recover) while the Project face stays in its
+ * error state. */
+let pinsFail = false;
+/** The message each failing Pin read carries: the retry's failure is
+ * distinguishable from the first one, so a test can tell a refreshed note
+ * from a stale one. */
+let pinsFailureMessage = "置顶读取失败";
+let pinsReads = 0;
 const refreshFailureApi: WorkApi = {
   ...workApi,
   async listProjects() {
@@ -145,9 +154,17 @@ const refreshFailureApi: WorkApi = {
     return refreshDetail;
   },
   async listSessionPins(): Promise<PinSnapshot> {
-    if (refreshFails) throw new Error("置顶读取失败");
+    pinsReads += 1;
+    if (pinsFail) throw new Error(pinsReads > 1 ? `${pinsFailureMessage}（重试仍失败）` : pinsFailureMessage);
     return { sortVersion: 2, pins: [{ sessionId: "s-work", pinnedAt: "2026-12-14T08:30:00Z", sortKey: 1, sortVersion: 2 }] };
   },
+};
+/** Retry outcome: while `retryFails` stays true every retry fails; the test
+ * flips it off through a host event to prove recovery too. */
+const setRefreshOutcome = (projectsFail: boolean, pinsStillFail: boolean) => {
+  if (projectsFail) refreshFails = true;
+  pinsFail = pinsStillFail;
+  pinsReads = 0;
 };
 
 const fetchStub: FetchLike = async (input) => {
@@ -188,6 +205,17 @@ store.mergeSessionsForTest([
     sharedWithMe: true,
     ownerAccountId: "someone-else",
     ownerDisplayName: "同事",
+    bot: { id: "bot-a", name: "运营助手", title: "运营" },
+  },
+  {
+    // A pre-A4 row that recorded no owner: not explicitly shared with me, so
+    // it is not provably someone else's, and hiding it from every delete path
+    // would strand a session the reader may own. The server's owner-relation
+    // decision stays authoritative (a refusal is reported, not pre-empted).
+    sessionId: "s-legacy",
+    title: "早期会话",
+    updatedAt: "2026-12-14T06:00:00Z",
+    lastMessageAt: "2026-12-14T06:00:00Z",
     bot: { id: "bot-a", name: "运营助手", title: "运营" },
   },
 ]);
@@ -272,8 +300,11 @@ const stateLine = (): string => `state=${JSON.stringify({
 host.on("work-harness:switch-account", () => switchAccount());
 host.on("work-harness:drop-source", () => store.sessions.set([]));
 host.on("work-harness:fail-refresh", () => {
-  refreshFails = true;
+  setRefreshOutcome(true, true);
   void workNavigation.refresh();
+});
+host.on("work-harness:pin-retry-succeeds", () => {
+  setRefreshOutcome(true, false);
 });
 
 mount(() => (

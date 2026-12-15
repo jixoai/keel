@@ -421,7 +421,7 @@ export function parseDecision(payload: unknown, fallbackStatus: DecisionStatus =
     kind: str(p.kind),
     allowFreeText: typeof p.allowFreeText === "boolean" ? p.allowFreeText : undefined,
     sensitive: p.sensitive === true ? true : undefined,
-    deadline: deadlineMs(p.deadline ?? p.timeoutAt ?? p.expiresAt),
+    deadline: firstInstant(p.deadline, p.timeoutAt, p.expiresAt),
     question: str(p.question) ?? str(p.prompt) ?? str(p.title) ?? "",
     options,
     recommendation: str(p.recommendation) ?? str(p.recommended) ?? str(p.recommendedOptionId),
@@ -439,12 +439,6 @@ export function parseDecision(payload: unknown, fallbackStatus: DecisionStatus =
  * is NaN, so string coercion must be tried before the date parse). This is the
  * same rule as the product's `wire.ts:instantOf`, kept in sync because the
  * projection must not disagree with the host about the countdown. */
-/** A deadline-shaped wire value as epoch milliseconds. The server writes
- * RFC3339; a fixture or another transport may write epoch seconds or
- * milliseconds, and a numeric string is an epoch too (`Date.parse("1700000000")`
- * is NaN, so string coercion must be tried before the date parse). This is the
- * same rule as the product's `wire.ts:instantOf`, kept in sync because the
- * projection must not disagree with the host about the countdown. */
 function deadlineMs(value: unknown): number | undefined {
   if (typeof value === "number" && Number.isFinite(value)) return value < 1e12 ? value * 1000 : value;
   if (typeof value !== "string") return undefined;
@@ -454,6 +448,17 @@ function deadlineMs(value: unknown): number | undefined {
   if (Number.isFinite(numeric)) return numeric < 1e12 ? numeric * 1000 : numeric;
   const parsed = Date.parse(text);
   return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+/** The first deadline spelling that parses. The fields are the same server
+ * fact under three names, so a present-but-unparseable `deadline` must not
+ * discard a valid `timeoutAt` (the host's live path falls back per field too). */
+function firstInstant(...values: unknown[]): number | undefined {
+  for (const value of values) {
+    const instant = deadlineMs(value);
+    if (instant !== undefined) return instant;
+  }
+  return undefined;
 }
 
 function answerOf(value: unknown): ParsedDecision["answer"] {

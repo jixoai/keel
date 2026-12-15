@@ -443,15 +443,25 @@ class WorkNavigationStore {
     return true;
   }
 
+  /** Re-read the account's Pin snapshot. The error is recorded here rather than
+   * thrown: it is the retry path of the surface's own error note (and the 409
+   * recovery below calls it), so a second failure must update `pinsError`
+   * instead of rejecting into a `void` caller that cannot show it. */
   async refreshPinsOnly(animate = false): Promise<void> {
     const api = this.api();
     if (!api || !can("session.pin")) return;
     const scope = this.scope();
-    const snapshot = await api.listSessionPins();
-    if (!this.live(scope, api)) return;
-    if (animate) configurePinMotion();
-    this.pins.set(snapshot);
-    this.pinsError.set(null);
+    try {
+      const snapshot = await api.listSessionPins();
+      if (!this.live(scope, api)) return;
+      if (animate) configurePinMotion();
+      this.pins.set(snapshot);
+      this.pinsError.set(null);
+    } catch (error) {
+      // The retry path of the surface's own error note: a second failure must
+      // update `pinsError` instead of rejecting into a `void` caller.
+      if (this.live(scope, api)) this.pinsError.set(errorMessageOf(error));
+    }
   }
 
   async pinTo(sessionId: string, position: "top" | "bottom"): Promise<void> {

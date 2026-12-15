@@ -162,6 +162,47 @@ describe("decision rows", () => {
     expect(e.view().decisions[2]?.deadline).toBe(Date.parse("2026-11-06T00:05:00Z"));
   });
 
+  test("deadline aliases: a payload carrying both fields uses the first parseable one", () => {
+    const e = engine();
+    // `deadline` present but unparseable must not swallow a valid `timeoutAt`
+    // (the host's live path falls back per field; the projection must agree).
+    e.apply({
+      seq: 1,
+      kind: "decision",
+      payload: {
+        decisionId: "d-both",
+        prompt: "Q?",
+        status: "open",
+        deadline: "not-a-date",
+        timeoutAt: "1700000000",
+        expiresAt: "1800000000",
+      },
+    });
+    expect(e.view().decisions[0]?.deadline).toBe(1_700_000_000_000);
+
+    // The first parseable spelling wins when all three parse.
+    e.apply({
+      seq: 2,
+      kind: "decision",
+      payload: {
+        decisionId: "d-order",
+        prompt: "Q?",
+        status: "open",
+        deadline: "2026-11-06T00:05:00Z",
+        timeoutAt: "1700000000",
+      },
+    });
+    expect(e.view().decisions[1]?.deadline).toBe(Date.parse("2026-11-06T00:05:00Z"));
+
+    // No parseable spelling anywhere: still no invented deadline.
+    e.apply({
+      seq: 3,
+      kind: "decision",
+      payload: { decisionId: "d-none", prompt: "Q?", status: "open", deadline: "nope", timeoutAt: "also-nope" },
+    });
+    expect(e.view().decisions[2]?.deadline).toBeUndefined();
+  });
+
   test("paused freezes the row; resumed replaces its deadline; terminal clears it", () => {
     const e = engine();
     const deadline = Date.parse("2026-11-06T00:05:00Z");

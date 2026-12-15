@@ -527,6 +527,27 @@ test("TUI: Projects capability denial explains missing project.read", async () =
   expect(app.texts()).toContain("需要 project.read 权限才能浏览项目。");
 });
 
+test("TUI: a wide window without session.read shows the list's permission face, not a conversation", async () => {
+  // The narrow layout already gated the main area; a wide window must apply the
+  // same rule instead of relying only on the identity stream closing the
+  // session. Launch denied so no session can be opened on this transport.
+  const app = await open("./App.tsx", {
+    width: 1280,
+    host: {
+      params: {
+        fixture: true,
+        fixtureNavigationDeniedPermissions: ["session.read", "project.read", "project.manage", "session.pin"],
+      },
+    },
+  });
+  await app.waitFor("id:workspace-shell");
+  await app.waitFor("id:work-permission", { timeout: 30_000 });
+  expect(app.texts()).toContain("需要 session.read 权限才能查看工作区。");
+  // The conversation area (and its header actions) is not the main column.
+  expect(app.shows("id:conversation-viewport")).toBe(false);
+  expect(app.shows("id:workspace-header")).toBe(false);
+}, 120_000);
+
 test("TUI: 命令面板——Esc 关闭", async () => {
   const app = await openApp();
   await app.waitFor("id:workspace-shell");
