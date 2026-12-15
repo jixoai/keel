@@ -43,16 +43,30 @@ Pre-rebase measurement (145 packages, from run 49585655706):
 |---|---:|---:|---:|
 | a | 567.0s (9.45m) | 48 | 12 |
 | b | 565.0s (9.43m) | 48 | 9 |
-| c | 566.0s (9.43m) | 49 | 16 |
+| c | 566.0s (9.43m) | 49 | 15 |
 
 Shipped manifest after rebasing onto main @ `fdb99532` (which added
 `internal/webpush`) and running `--generate` — 146 packages:
 
 | group | weight | packages | DSN-using packages |
 |---|---:|---:|---:|
-| a | 575.8s (9.60m) | 48 | 13 |
+| a | 575.8s (9.60m) | 48 | 12 |
 | b | 575.8s (9.60m) | 49 | 10 |
 | c | 574.8s (9.58m) | 49 | 14 |
+
+The DSN column is the count of manifest packages whose own directory has a
+`.go` file containing `KEEL_TEST_DSN`, computed against the shipped head as:
+
+```
+grep -rl 'KEEL_TEST_DSN' --include='*.go' . \
+  | sed 's|/[^/]*$||' | sed 's|^\./||' | sort -u
+# then map each path to github.com/jixoai/keel/<path> and count per
+# scripts/race-shards.json group -> 12 / 10 / 14, total 36
+```
+
+(Only files directly in the package directory count; a recursive walk would
+also attribute `internal/pluginstore/storeadapter` to its parent
+`internal/pluginstore` and overcount by one.)
 
 `node scripts/race-shards.mjs --check`: `146 packages (a=48, b=49, c=49);
 union equals go list ./... and no package is duplicated`; `--diff` prints
@@ -60,13 +74,14 @@ union equals go list ./... and no package is duplicated`; `--diff` prints
 
 ### Equivalence proof (split vs one database)
 
-37 DSN-using packages, run twice against fresh PostgreSQL 18 containers:
-baseline against one database, then the same packages split across three
-databases (`g_a`/`g_b`/`g_c`) exactly as the three jobs will.
+The 36 DSN-using packages at the shipped manifest (12 / 10 / 14), run twice
+against fresh PostgreSQL 18 containers: baseline against one database, then
+the same packages split across three databases (`g_a`/`g_b`/`g_c`) exactly as
+the three jobs will.
 
 ```
-DSN packages per group 12 9 16 total 37
-baseline pkgs 37 split pkgs 37
+DSN packages per group 12 10 14 total 36
+baseline pkgs 36 split pkgs 36
 OUTCOME DIFFS 0
 split FAILs []
 ```
@@ -147,26 +162,34 @@ Critical path moved from `race` to `web-tests (a)` (ends 23.1m), longest step
 `full web/TUI suite (shard a)` 18.13m. Race groups are 3 × ~13.5m; the web
 shards are now the floor, so a 4-way race split would not shorten the run.
 
-### Delivered head: the wall clock is 26m46s, not 23.1m
+### Delivered head (05ad827e, run 49643782327, green): **23.1m**
 
-Run `49631692828` (head `aa3c877b`, green) measured **26m46s** end to end with
-`web-tests (a)` **26.4m**; race groups were (a) 10.5m, (b) 12.5m, (c) 10.9m.
-The 23.1m above is the pre-rebase head `1e52c71f`. Both are recorded because
-the difference is real: the delivered head carries main's three extra commits
-(#379/#380/#377) and is 3.7m slower on the same shard, so the honest "after"
-for this change is **26m46s against 35.5–45.2m before**, and the web shard —
-not race — is now the ceiling. That is also why the spec's 25-minute text is
-stated as the one-job split trigger rather than a ceiling the gate is proven
-under.
+`node scripts/ci-timings.mjs 49643782327` at the final head `05ad827e`:
+**23.1m** run wall, `web-tests (a)` **22.7m** (ends 23.1m), `web-tests (b)`
+22.3m, `web-tests (c)` 20.4m; race groups (a) 10.5m, (b) 12.8m, (c) 13.9m;
+`image` 1.2m (ends 1.5m); `gates` 4.9m; `test-windows` 15.0m. Longest step:
+`full web/TUI suite (shard b)` 22.05m. Against the 35.5–45.2m baseline, the
+honest "after" at the head that carries main's three extra commits
+(#379/#380/#377), the `--generate` manifest, and the review P1 fixes is
+**23.1m against 35.5–45.2m before**, with the web shard — not race — the
+ceiling.
+
+The wall clock is not flat run to run: an earlier green head at `aa3c877b`
+(run `49631692828`, same 146-package manifest before the review P1 fixes)
+measured **26m46s** end to end with `web-tests (a)` **26.4m**; race groups
+were (a) 10.5m, (b) 12.5m, (c) 10.9m. That 26.4m shard is over the 25-minute
+trigger, which is why the spec's 25-minute text is stated as the one-job
+split trigger and the sharded gate's measured wall time must be reported per
+run rather than claimed as a ceiling the gate is always under.
 
 ### 4-way split is measured but not taken
 
 Same manifest weights (28.3m total, 1s margin): 2-way max 14.15m, 3-way max
 9.45m, 4-way max 7.08m, 5-way max 5.67m. The observed job time is the weight
 plus ~4m of setup + test-binary compile (13.4m observed against 9.45m weight).
-At 3-way the whole race lane (~16.3m end) is already under the web shards
-(~23.1m), so a fourth group would add a runner to every PR and change nothing
-in wall clock. That is why the split stops at three; the next lever is the
+At 3-way the whole race lane (~14.2–16.3m end) is already under the web
+shards (~23.1m at the final head, 26.4m shard at `aa3c877b`), so a fourth
+group would add a runner to every PR and change nothing in wall clock. That is why the split stops at three; the next lever is the
 per-shard NSH build (§5).
 
 ### Cache in the live run

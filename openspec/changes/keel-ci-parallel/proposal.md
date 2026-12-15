@@ -81,15 +81,18 @@ race step, not the Windows machine. Two structural wastes:
 ## Impact
 
 - Issue #376 slice (measured baseline 35.5–45.2m): the race lane's 30.0–36.2m
-  one-job serial run becomes three groups of 9.45/9.43/9.43m of measured
-  per-package weight, so the run's end is set by the web shards (~19–23m)
-  instead of `race` + a trailing `image`. `image`'s 1.2–1.6m moves into the
+  one-job serial run becomes three groups of 575.8/575.8/574.8s (≈9.6m each)
+  of measured per-package weight, so the run's end is set by the web shards
+  (~23–26m measured) instead of `race` + a trailing `image`. `image`'s 1.2–1.6m moves into the
   first wave. Cache: 396 MB of duplicate shard entries collapse to one
   main-owned identity, and tag saves stop growing a 6.90 GB tag-scoped pile.
   The full numbers and the local equivalence proof are in
   `evidence/ci-speed-376.md`.
-- CI wall clock: the best PR run was 27.2m end to end; expected next run is
-  ~21m (race) with the web gate ~21m, and the two start in parallel.
+- CI wall clock: 35.5–45.2m before; the race lane now ends in ~10.5–14m and
+  the web shards set the floor. The pre-rebase run measured 23.1m; the final
+  delivered head (05ad827e, run 49643782327) measured 23.1m wall with
+  `web-tests (a)` 22.7m, while an earlier green head `aa3c877b` measured
+  26m46s / 26.4m (all recorded in `evidence/ci-speed-376.md`).
 - Runner minutes: +2 extra `web-tests` jobs (~13 min build each, ~6 min tests
   each) against two jobs of ~23 and ~20 minutes. Costs rise on hosted runners
   while the critical path falls; on a self-hosted pool the build cache is

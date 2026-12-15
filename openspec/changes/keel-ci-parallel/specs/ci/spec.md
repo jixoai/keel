@@ -65,7 +65,9 @@ that cannot beat the fixed build.
 #### Scenario: the sharded gate's wall time is reported honestly
 
 - **WHEN** a green run at the delivered head measures a shard over 25 minutes
-  (measured 26m46s run wall with `web-tests (a)` 26.4m at head `aa3c877b`)
+  (measured 26m46s run wall with `web-tests (a)` 26.4m at head `aa3c877b`;
+  the final head `05ad827e` run 49643782327 measured 23.1m wall with
+  `web-tests (a)` 22.7m)
 - **THEN** the specs, tasks and docs record that number and name the remaining
   lever, instead of claiming the gate is under a budget it exceeded
 

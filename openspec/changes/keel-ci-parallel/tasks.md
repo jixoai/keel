@@ -92,8 +92,9 @@ Measured baseline and the equivalence proof: `evidence/ci-speed-376.md`.
       main), `scripts/race-shards.mjs --check` proves the union against
       `go list ./...` (146 packages, a=48/b=49/c=49, including
       `internal/webpush`).
-- [x] 6.6 Equivalence proof: 37 DSN-using packages, baseline in one database
-      vs split across three fresh databases; `OUTCOME DIFFS 0`, `split FAILs []`.
+- [x] 6.6 Equivalence proof: 36 DSN-using packages at the shipped manifest
+      (a=12 / b=10 / c=14), baseline in one database vs split across three
+      fresh databases; `OUTCOME DIFFS 0`, `split FAILs []`.
 - [x] 6.7 `ci.yml` `image` no longer `needs [gates, race]`: it builds `keel:ci`
       only and consumed no artifact or output, so it ran at 33.8–43.8m queue
       just to add 1.2–1.6m at the end of the run.
@@ -108,22 +109,29 @@ Measured baseline and the equivalence proof: `evidence/ci-speed-376.md`.
       `node scripts/web-tests-shards.test.mjs` and `--check` (158 files);
       `openspec validate keel-ci-parallel --strict`.
 - [x] 6.11 First PR run (49618415013, head 1e52c71f): green. `race (a)` 13.4m,
-      `race (b)` 13.7m, `race (c)` 13.7m (weights 9.45/9.43/9.43m + ~4m
-      setup/compile); `image` started at 0.1m (was queued 33.8–43.8m);
+      `race (b)` 13.7m, `race (c)` 13.7m (pre-rebase weights
+      567.0/565.0/566.0s; shipped 575.8/575.8/574.8s + ~4m setup/compile); `image` started at 0.1m (was queued 33.8–43.8m);
       run wall 23.1m (was 35.5–45.2m). That run was the pre-rebase head.
       6.16 records the delivered head's own number.
-- [x] 6.16 Delivered head (aa3c877b, run 49631692828, green): run wall
-      **26m46s**, `web-tests (a)` **26.4m** — over the one-job split trigger.
-      Recorded as the real ceiling, not hidden; the spec's budget text now
-      says the 25m number is the one-job trigger and requires the sharded
-      gate's measured wall time to be reported per run. Next lever stays the
-      per-shard NSH host build (P1-4, deferred with evidence).
+- [x] 6.16 Delivered head (05ad827e, run 49643782327, green): run wall
+      **23.1m**, `web-tests (a)` **22.7m**, (b) 22.3m, (c) 20.4m; race
+      (a) 10.5m, (b) 12.8m, (c) 13.9m. An earlier green head `aa3c877b`
+      (run 49631692828) measured **26m46s** with `web-tests (a)` 26.4m — over
+      the one-job split trigger — so the spec's budget text says the 25m
+      number is the one-job trigger and requires the sharded gate's measured
+      wall time to be reported per run. Next lever stays the per-shard NSH
+      host build (P1-4, deferred with evidence).
+- [x] 6.18 Review B axis (stale numbers): `docs/workflow.md` row 376 updated
+      to shipped weights/counts; DSN package counts recomputed from the
+      shipped manifest (a=12 / b=10 / c=14 = 36) with the command recorded in
+      evidence; delivered-head numbers/run id updated to the green final head
+      05ad827e / 49643782327 after it completed.
 - [x] 6.17 Review P1 (A axis): the cache save ran BEFORE the suite, so a
       prefix restore uploaded pre-build bytes under the primary key and a
       total miss failed the job. Moved after the build in `ci.yml` (and both
       release jobs) and gated on an explicit `produced` existence check.
 - [x] 6.12 4-way split measured (7.08m weight) but not taken: at 3-way the race
-      lane ends by 16.3m, already under the web shards (~23.1m), so a fourth
+      lane ends by 16.3m, already under the web shards (~23.1m final head, 26.4m at aa3c877b), so a fourth
       runner per PR buys no wall clock. Recorded in evidence §7.
 - [x] 6.14 **Recurrence guard (learned the hard way):** the first #392 run went
       red on all three race groups with

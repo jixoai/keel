@@ -163,7 +163,7 @@ PostgreSQL，迁移套件不能交错——所以单个 `go test -race ./...` �
 `scripts/race-shards.json` 由 `--generate` 从 `scripts/race-shards-weights.json` 生成
 （实测每包耗时 + LPT 贪心 + 每包 1s 余量；当前 `a=48`/`b=49`/`c=49` 个包，权重
 575.8s/575.8s/574.8s ≈ 9.6m 各片），`--check` 证明三组不重不漏且并集等于
-`go list ./...`（146 个包，含 `internal/webpush`）——新包没归组就是红，不会静默漏跑。等价性用 37 个
+`go list ./...`（146 个包，含 `internal/webpush`）——新包没归组就是红，不会静默漏跑。等价性用 36 个
 DSN 相关包实测：一个库 vs 分三个库，逐包 `ok`/`FAIL` 结果完全相同（0 差异）。
 
 **新增 Go 包必须重新生成清单**：清单（`scripts/race-shards.json`）和它划分的
@@ -171,13 +171,15 @@ DSN 相关包实测：一个库 vs 分三个库，逐包 `ok`/`FAIL` 结果完�
 会从后者写前者。加了包却没重生成，CI 会在 `--check` 用包名报错，并直接给出这条命令。
 权重来自 `scripts/race-shards-weights.json`（一次实测的每包 `-race` 耗时），生成是
 LPT 贪心 + 每包 1s 余量、输出字节稳定（同样的输入不会产生假 diff）。
-实测两轮，必须分开写：**分片前**（run `49618415013`，head `1e52c71f`）`race (a)`
-13.4m、`race (b)` 13.7m、`race (c)` 13.7m，整轮 **23.1m**；**交付 head**（run
-`49631692828`，head `aa3c877b`，rebase 到含 `internal/webpush` 的 main）整轮 **26m46s**，
-其中 `web-tests (a)` 26.4m——已超过 25 分钟，是当前真实上限。关键路径从 `race` 换成
-了 `web-tests (a)`。四组的权重实测 7.08m，但 3 组时 race 已在 16.3m 结束、低于 web
-分片，再加一组只多占一个 runner，不缩短墙钟，所以停在 3 组；要把整轮压到 25m 以下，
-下一步是那个每片 10m09s 的 NSH 宿主构建（P1-4，见下）。
+实测三轮，必须分开写：**分片前**（run `49618415013`，head `1e52c71f`）`race (a)`
+13.4m、`race (b)` 13.7m、`race (c)` 13.7m，整轮 **23.1m**；**最终交付 head**（run
+`49643782327`，head `05ad827e`，含 rebase 来的 `internal/webpush`、`--generate` 清单与
+P1 修复）整轮 **23.1m**，`web-tests (a)` 22.7m、(b) 22.3m、(c) 20.4m；更早的绿 head
+`aa3c877b`（run `49631692828`）整轮 **26m46s**、`web-tests (a)` 26.4m——同清单下分片耗时
+有 ~3.7m 波动，曾超过 25 分钟触发线，因此 25 分钟只作单 job 拆分触发线、分片墙钟逐轮记录。
+关键路径从 `race` 换成了 `web-tests (a)`。四组的权重实测 7.08m，但 3 组时 race 已在
+14.2–16.3m 结束、低于 web 分片，再加一组只多占一个 runner，不缩短墙钟，所以停在 3 组；
+要把整轮稳定压到 25m 以下，下一步是那个每片 10m09s 的 NSH 宿主构建（P1-4，见下）。
 
 runner 归属：`gh api .../actions/runners` 返回 `total_count: 0`，本仓没有注册自托管
 runner；上表每个 job 的 label 都是 `ubuntu-latest`/`windows-latest` 且 `runner_name`
