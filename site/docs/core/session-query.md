@@ -18,7 +18,7 @@ The routes are registered by `sessionQueryRoutes` (`internal/harnessapi/session_
 `taskPanelRoutes` (`internal/harnessapi/task_panel.go:142`). None of them writes state: search reads
 events, export reads events, deliverables and file-preview read `file_manifest`, and the task panel
 reads the task projection. A route whose seam is not wired answers **501** with `status: "not_wired"`
-(`internal/harnessapi/models.go:111`); a missing or cross-tenant session answers **404**
+(`internal/harnessapi/models.go:117`); a missing or cross-tenant session answers **404**
 (`internal/harnessapi/completion.go:296`).
 
 ## 1. Search
