@@ -172,6 +172,8 @@ func (h *Hub) DeviceOnlineForSession(tenantID, accountID, sessionID uuid.UUID, d
   decrements and deletes the key at zero. A device with two open streams is online until
   the last release.
 - `DeviceOnline` answers the management view: any live session for this device/account.
+  `notify.Service.ListDevices` injects this reading through its `Presence` seam, so the
+  HTTP `online` field is computed per read and is never written to the device row.
 - `DeviceOnlineForSession` answers delivery: only a live stream for **this notification's
   session**. A device connected to a different session is not "online for this
   notification"; skipping its push would lose the notification.
@@ -180,16 +182,19 @@ func (h *Hub) DeviceOnlineForSession(tenantID, accountID, sessionID uuid.UUID, d
 
 `internal/httpapi/server.go` `streamEvents` already has the tenant, session, and the
 authenticated principal in `r.Context()` (`auth.PrincipalFromContext`). After the stream
-is admitted and before the backlog loop:
+is admitted, passes the `http.Flusher` probe, and before the backlog loop:
 
 1. Read `X-Keel-Device-ID`; if empty, read `?deviceId=`. (Native `EventSource` cannot set
    headers; the query form exists for that case. The value is an opaque id, not a secret.)
+   An id that fails the subscription rules (1–128 bytes, valid UTF-8, no control
+   characters) is treated as absent and logged; presence must not break the stream.
 2. If present and the principal has an `AccountID`, call
    `release := hub.RegisterDevice(tenant, account, session, deviceID)` and `defer release()`.
-3. Fire-and-forget `Store.TouchNotificationDevice(tenant, account, deviceID, now)`; the
-   SQL updates `last_seen_at` only when the stored value is older than five minutes, so a
-   reconnect storm does not write per connection. A missing row is not an error (the
-   device may not have subscribed yet).
+3. Fire-and-forget `Store.TouchNotificationDeviceLastSeen(tenant, account, deviceID, now)`;
+   the SQL updates `last_seen_at` only when the stored value is older than five minutes, so
+   a reconnect storm does not write per connection. The account predicate keeps a
+   connection authenticated as one account from moving a row rebound to another account.
+   A missing row is not an error (the device may not have subscribed yet).
 
 No device id → no presence registration. Such a connection cannot prove which subscription
 it corresponds to, so the pusher treats its devices as offline. This is the conservative
@@ -199,10 +204,10 @@ direction: a duplicate push is preferable to silently dropping an offline one.
 
 The registry is process-local. In a multi-replica PostgreSQL deployment, a device may be
 connected to replica B while replica A claims the push; A cannot see B's connection and
-will push. This is a duplicate-delivery risk, not a loss. V1 documents the limitation and
-records `presence_scope: "local"` in metrics/logs. A shared presence channel (PG heartbeat
-table or a dedicated NOTIFY channel) is a follow-up. SQLite/single-process deployments are
-exact.
+will push. This is a duplicate-delivery risk, not a loss. V1 documents the limitation here;
+the `presence_scope: "local"` metric/log field ships with the delivery metrics in stage 4.
+A shared presence channel (PG heartbeat table or a dedicated NOTIFY channel) is a
+follow-up. SQLite/single-process deployments are exact.
 
 ## 3. Web Push sender (`internal/webpush`)
 

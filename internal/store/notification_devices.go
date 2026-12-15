@@ -370,6 +370,42 @@ func (s *Store) DisableNotificationDevice(ctx context.Context, tenantID, account
 	return row, nil
 }
 
+// notificationDeviceTouchInterval is the presence-touch throttle window. A
+// touch writes only when the stored last_seen_at is older than this window, so
+// a reconnect storm produces at most one write per device per five minutes
+// (design §2.2).
+const notificationDeviceTouchInterval = 5 * time.Minute
+
+// TouchNotificationDeviceLastSeen advances last_seen_at when the stored value
+// is older than the throttle window. The account predicate keeps a connection
+// authenticated as one account from moving another account's row after an
+// endpoint rebind. A missing row is not an error: the device may not have
+// subscribed yet. The boolean reports whether this call wrote the row.
+func (s *Store) TouchNotificationDeviceLastSeen(ctx context.Context, tenantID, accountID uuid.UUID,
+	deviceID string, at time.Time) (bool, error) {
+	if tenantID == uuid.Nil || accountID == uuid.Nil || deviceID == "" {
+		return false, fmt.Errorf("%w: touch notification device requires tenant, account and device ids", ErrInvalid)
+	}
+	if at.IsZero() {
+		at = time.Now().UTC()
+	}
+	at = at.UTC()
+	cutoff := at.Add(-notificationDeviceTouchInterval)
+	if s.sqlite != nil {
+		return s.sqlite.touchNotificationDeviceLastSeen(ctx, tenantID, accountID, deviceID, at, cutoff)
+	}
+	tag, err := s.pool.Exec(ctx,
+		`UPDATE notification_devices
+		    SET last_seen_at = $4
+		  WHERE tenant_id = $1 AND account_id = $2 AND device_id = $3
+		    AND last_seen_at < $5`,
+		tenantID, accountID, deviceID, at, cutoff)
+	if err != nil {
+		return false, fmt.Errorf("store: touch notification device: %w", err)
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
 func clampNotificationDeviceLimit(limit int) int {
 	if limit <= 0 {
 		return 20

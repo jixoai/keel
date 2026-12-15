@@ -324,6 +324,113 @@ func exerciseNotificationDeviceConcurrentUpsert(t *testing.T, st *Store) {
 	}
 }
 
+func exerciseNotificationDeviceTouchThrottle(t *testing.T, st *Store) {
+	ctx := context.Background()
+	tenant := uuid.New()
+	if err := st.CreateTenant(ctx, tenant, "notify-devices-touch-"+tenant.String()[:8]); err != nil {
+		t.Fatalf("create tenant: %v", err)
+	}
+	account, otherAccount := uuid.New(), uuid.New()
+	base := notificationDeviceTestTimes()
+	mustUpsertNotificationDevice(t, st, notificationDeviceRecord(
+		tenant, account, "device-a", "https://push.example/one", base))
+
+	lastSeen := func() time.Time {
+		t.Helper()
+		rows := mustListNotificationDevices(t, st, tenant, account, true)
+		if len(rows) != 1 {
+			t.Fatalf("device rows = %d, want 1", len(rows))
+		}
+		return rows[0].LastSeenAt
+	}
+	touch := func(at time.Time, want bool) {
+		t.Helper()
+		wrote, err := st.TouchNotificationDeviceLastSeen(ctx, tenant, account, "device-a", at)
+		if err != nil {
+			t.Fatalf("touch at %v: %v", at, err)
+		}
+		if wrote != want {
+			t.Fatalf("touch at %v wrote=%v, want %v", at, wrote, want)
+		}
+	}
+
+	// Inside the five-minute window: no write.
+	touch(base.Add(time.Minute), false)
+	if got := lastSeen(); !got.Equal(base) {
+		t.Fatalf("last_seen inside the window = %v, want %v", got, base)
+	}
+	// Exactly five minutes old is still inside the window: only strictly older
+	// values are refreshed.
+	touch(base.Add(5*time.Minute), false)
+	if got := lastSeen(); !got.Equal(base) {
+		t.Fatalf("last_seen at the boundary = %v, want %v", got, base)
+	}
+	// Past five minutes: one write.
+	firstTouch := base.Add(5*time.Minute + time.Second)
+	touch(firstTouch, true)
+	if got := lastSeen(); !got.Equal(firstTouch) {
+		t.Fatalf("last_seen after the first write = %v, want %v", got, firstTouch)
+	}
+	// Repeated touches inside the new window stay quiet.
+	touch(base.Add(6*time.Minute), false)
+	touch(base.Add(9*time.Minute), false)
+	if got := lastSeen(); !got.Equal(firstTouch) {
+		t.Fatalf("last_seen was rewritten inside the window: %v", got)
+	}
+	// Crossing another window writes again.
+	secondTouch := base.Add(10*time.Minute + 2*time.Second)
+	touch(secondTouch, true)
+	if got := lastSeen(); !got.Equal(secondTouch) {
+		t.Fatalf("last_seen after the second write = %v, want %v", got, secondTouch)
+	}
+
+	// A connection authenticated as another account must not move this row.
+	wrote, err := st.TouchNotificationDeviceLastSeen(ctx, tenant, otherAccount, "device-a",
+		base.Add(20*time.Minute))
+	if err != nil {
+		t.Fatalf("foreign-account touch: %v", err)
+	}
+	if wrote {
+		t.Fatal("a foreign account moved another account's last_seen_at")
+	}
+	if got := lastSeen(); !got.Equal(secondTouch) {
+		t.Fatalf("foreign-account touch rewrote last_seen: %v", got)
+	}
+
+	// A missing row (not subscribed yet) is not an error and writes nothing.
+	wrote, err = st.TouchNotificationDeviceLastSeen(ctx, tenant, account, "missing",
+		base.Add(20*time.Minute))
+	if err != nil || wrote {
+		t.Fatalf("missing-device touch wrote=%v err=%v", wrote, err)
+	}
+
+	// Another tenant cannot touch this device.
+	otherTenant := uuid.New()
+	if err := st.CreateTenant(ctx, otherTenant, "notify-devices-touch-other-"+otherTenant.String()[:8]); err != nil {
+		t.Fatalf("create other tenant: %v", err)
+	}
+	wrote, err = st.TouchNotificationDeviceLastSeen(ctx, otherTenant, account, "device-a",
+		base.Add(20*time.Minute))
+	if err != nil || wrote {
+		t.Fatalf("foreign-tenant touch wrote=%v err=%v", wrote, err)
+	}
+
+	// Invalid identity arguments are rejected before any SQL.
+	for name, call := range map[string]func() (bool, error){
+		"nil tenant": func() (bool, error) {
+			return st.TouchNotificationDeviceLastSeen(ctx, uuid.Nil, account, "device-a", base)
+		},
+		"nil account": func() (bool, error) {
+			return st.TouchNotificationDeviceLastSeen(ctx, tenant, uuid.Nil, "device-a", base)
+		},
+		"empty id": func() (bool, error) { return st.TouchNotificationDeviceLastSeen(ctx, tenant, account, "", base) },
+	} {
+		if _, err := call(); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("%s err = %v, want ErrInvalid", name, err)
+		}
+	}
+}
+
 func TestSQLiteNotificationDeviceUpsertBranches(t *testing.T) {
 	st := openSQLiteTestStore(t, t.TempDir()+"/notify-devices-upsert.db")
 	exerciseNotificationDeviceUpsertBranches(t, st)
@@ -337,6 +444,11 @@ func TestSQLiteNotificationDeviceListPagination(t *testing.T) {
 func TestSQLiteNotificationDeviceDisableIdempotence(t *testing.T) {
 	st := openSQLiteTestStore(t, t.TempDir()+"/notify-devices-disable.db")
 	exerciseNotificationDeviceDisableIdempotence(t, st)
+}
+
+func TestSQLiteNotificationDeviceTouchThrottle(t *testing.T) {
+	st := openSQLiteTestStore(t, t.TempDir()+"/notify-devices-touch.db")
+	exerciseNotificationDeviceTouchThrottle(t, st)
 }
 
 func TestSQLiteNotificationDeviceConcurrentUpsert(t *testing.T) {

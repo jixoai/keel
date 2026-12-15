@@ -190,6 +190,32 @@ func (b *sqliteBackend) disableNotificationDevice(ctx context.Context, tenantID,
 	return stored, nil
 }
 
+// touchNotificationDeviceLastSeen is the SQLite half of the presence-touch
+// throttle. The cutoff is computed in Go so both dialects compare the same
+// instant; SQLite stores INTEGER Unix microseconds, matching the column.
+func (b *sqliteBackend) touchNotificationDeviceLastSeen(ctx context.Context, tenantID, accountID uuid.UUID,
+	deviceID string, at, cutoff time.Time) (bool, error) {
+	var updated bool
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
+		result, err := db.Exec(ctx,
+			`UPDATE notification_devices
+			    SET last_seen_at = ?4
+			  WHERE tenant_id = ?1 AND account_id = ?2 AND device_id = ?3
+			    AND last_seen_at < ?5`,
+			tenantID.String(), accountID.String(), deviceID,
+			at.UnixMicro(), cutoff.UnixMicro())
+		if err != nil {
+			return fmt.Errorf("store: touch notification device: %w", err)
+		}
+		updated = result.RowsAffected() > 0
+		return nil
+	})
+	if err != nil {
+		return false, err
+	}
+	return updated, nil
+}
+
 // sqliteNotificationDeviceBy reads one row matched by predicate. tenant_id is
 // always ?1 and the predicate uses the remaining numbered parameters.
 func sqliteNotificationDeviceBy(ctx context.Context, db *sqliteadapter.Tx, tenantID uuid.UUID,

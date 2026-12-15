@@ -238,6 +238,11 @@ type Options struct {
 	// suite does not depend on the device table. Nil answers 503 on the device
 	// routes and records a named delivery gap later (stage 3).
 	Devices DeviceStore
+	// Presence is the live-connection reading used by the management list
+	// (change keel-notify-devices, #349 stage 2). Nil reports every device
+	// offline, which is the honest answer when no SSE hub is wired. The
+	// delivery path will use the session-scoped reading in stage 3.
+	Presence Presence
 	// ResolveEndpointHost is the registration-time DNS seam for device
 	// endpoints. Nil uses net.DefaultResolver.LookupIPAddr; tests inject a fake
 	// so the address policy runs without real DNS.
@@ -285,6 +290,7 @@ type Service struct {
 	committer           Committer
 	pusher              Pusher
 	devices             DeviceStore
+	presence            Presence
 	resolveEndpointHost EndpointResolver
 	log                 *slog.Logger
 	now                 func() time.Time
@@ -333,6 +339,7 @@ func NewService(opts Options) *Service {
 		committer:           opts.Committer,
 		pusher:              opts.Pusher,
 		devices:             opts.Devices,
+		presence:            opts.Presence,
 		resolveEndpointHost: opts.ResolveEndpointHost,
 		log:                 opts.Logger,
 		now:                 opts.Now,

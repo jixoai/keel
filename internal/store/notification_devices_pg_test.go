@@ -25,6 +25,11 @@ func TestPGNotificationDeviceDisableIdempotence(t *testing.T) {
 	exerciseNotificationDeviceDisableIdempotence(t, st)
 }
 
+func TestPGNotificationDeviceTouchThrottle(t *testing.T) {
+	st := readyTestStore(t)
+	exerciseNotificationDeviceTouchThrottle(t, st)
+}
+
 func TestPGNotificationDeviceConcurrentUpsert(t *testing.T) {
 	st := readyTestStore(t)
 	exerciseNotificationDeviceConcurrentUpsert(t, st)

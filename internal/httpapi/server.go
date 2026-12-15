@@ -21,9 +21,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/accessgate"
+	"github.com/jixoai/keel/internal/auth"
 	"github.com/jixoai/keel/internal/blob"
 	"github.com/jixoai/keel/internal/kernel"
 	"github.com/jixoai/keel/internal/logsafe"
+	"github.com/jixoai/keel/internal/notify"
 	"github.com/jixoai/keel/internal/placement"
 	"github.com/jixoai/keel/internal/quota"
 	"github.com/jixoai/keel/internal/routemux"
@@ -1079,6 +1081,61 @@ func storeEvents(events []kernel.Event) []store.Event {
 	return out
 }
 
+// registerStreamDevice records the optional device identity of one SSE
+// connection and returns its release closure. The id comes from
+// X-Keel-Device-ID, falling back to ?deviceId= because a native EventSource
+// cannot set headers (design §2.2). The value is opaque, not a secret.
+//
+// A missing id is the pre-presence behavior: no registration, no touch, and
+// the connection cannot make any device look online. An invalid id is treated
+// the same way (logged, stream unaffected): presence is best-effort metadata,
+// and a malformed header must not tear down an otherwise valid event stream.
+func (s *Server) registerStreamDevice(r *http.Request, tenantID, sessionID uuid.UUID) func() {
+	noop := func() {}
+	deviceID := r.Header.Get("X-Keel-Device-ID")
+	if deviceID == "" {
+		deviceID = r.URL.Query().Get("deviceId")
+	}
+	if deviceID == "" {
+		return noop
+	}
+	if err := notify.ValidateDeviceID(deviceID); err != nil {
+		s.cfg.Logger.Warn("sse device id rejected",
+			"err", err, "tenant_id", tenantID, "session_id", sessionID)
+		return noop
+	}
+	principal, ok := auth.PrincipalFromContext(r.Context())
+	if !ok || principal.AccountID == uuid.Nil {
+		// The stream was admitted without an account principal (e.g. a local
+		// unauthenticated deployment). There is no account to attribute the
+		// device to, so registration is skipped rather than guessed.
+		return noop
+	}
+	release := s.cfg.Hub.RegisterDevice(tenantID, principal.AccountID, sessionID, deviceID)
+	s.touchNotificationDeviceLastSeen(tenantID, principal.AccountID, deviceID)
+	return release
+}
+
+// touchNotificationDeviceLastSeen fires the throttled last_seen_at write.
+// It is deliberately detached from the request context: the stream outlives
+// the request setup, and the touch must not be cancelled by a client that
+// disconnects a moment later. The SQL only writes when the stored value is
+// older than five minutes, so reconnect storms collapse to one write.
+func (s *Server) touchNotificationDeviceLastSeen(tenantID, accountID uuid.UUID, deviceID string) {
+	if s.cfg.Store == nil {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if _, err := s.cfg.Store.TouchNotificationDeviceLastSeen(ctx, tenantID, accountID, deviceID,
+			time.Now().UTC()); err != nil {
+			s.cfg.Logger.Warn("notification device last_seen touch failed",
+				"err", err, "tenant_id", tenantID, "device_id", deviceID)
+		}
+	}()
+}
+
 // streamEvents is the SSE endpoint. It subscribes to the hub for wakeups and
 // runs a keyset query after its cursor; Last-Event-ID resumes exactly where the
 // client left off.
@@ -1133,6 +1190,16 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, errors.New("streaming unsupported"))
 		return
 	}
+
+	// Optional presence registration (change keel-notify-devices, #349 stage
+	// 2): a stream that names its device makes that device online for the
+	// management view, and online for THIS session for future delivery.
+	// Registration happens only after the Flusher probe succeeds, so a
+	// connection the server cannot stream never produces even a transient
+	// online window. The release runs on every later exit path.
+	releaseDevice := s.registerStreamDevice(r, tenantID, sessionID)
+	defer releaseDevice()
+
 	h := w.Header()
 	h.Set("Content-Type", "text/event-stream; charset=utf-8")
 	h.Set("Cache-Control", "no-store")
