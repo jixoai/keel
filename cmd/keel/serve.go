@@ -89,6 +89,7 @@ import (
 	"github.com/jixoai/keel/internal/toolauth"
 	"github.com/jixoai/keel/internal/toolsurface"
 	usagewiring "github.com/jixoai/keel/internal/usage"
+	"github.com/jixoai/keel/internal/webpush"
 )
 
 // drainerBegin is the drainer the serve teardown itself starts: httpapi.Drainer
@@ -2180,6 +2181,50 @@ func (r runRequeuer) RequeueRun(ctx context.Context, tenantID, sessionID uuid.UU
 	return harnessext.RequeueOutcome{Status: outcome.Status, Attempts: outcome.Attempts}, err
 }
 
+// webPushAccountResolver resolves the recipient account of a notification's
+// session (design §4.1): the initiator (created_by_account_id) wins over the Bot
+// owner (account_id), so a human chat pushes to the human's devices. A session
+// whose ownership row names no account resolves to uuid.Nil, which the sender
+// records as webpush_account_unresolved.
+func webPushAccountResolver(st *store.Store) func(ctx context.Context, tenantID, sessionID uuid.UUID) (uuid.UUID, error) {
+	return func(ctx context.Context, tenantID, sessionID uuid.UUID) (uuid.UUID, error) {
+		ownership, err := st.GetSessionOwnership(ctx, tenantID, sessionID)
+		if err != nil {
+			return uuid.Nil, err
+		}
+		if ownership.CreatedByAccountID != uuid.Nil {
+			return ownership.CreatedByAccountID, nil
+		}
+		return ownership.AccountID, nil
+	}
+}
+
+// newNotificationPusher composes the channel dispatcher the notification service
+// uses. A deployment without a Web Push sender keeps the pre-stage-3 behaviour
+// for native/in-page plans (the plan's own gap is recorded, and an unrouted
+// native channel reports pusher_unavailable); the web channel is routed to the
+// Web Push sender only when VAPID is configured, and otherwise records
+// webpush_unconfigured.
+func newNotificationPusher(webPushPusher notify.Pusher) notify.Pusher {
+	if webPushPusher == nil {
+		return notify.NewCompositePusher(nil, notify.ErrWebPushUnconfigured)
+	}
+	return notify.NewCompositePusher(map[string]notify.Pusher{
+		notify.ChannelWeb: webPushPusher,
+	}, nil)
+}
+
+// webPushPublicKeySource projects the boot-resolved VAPID configuration onto the
+// product API's public-key seam. A nil *webpush.VAPID would satisfy the interface
+// while panicking on accessors, so an unconfigured deployment passes nil: the
+// route then answers 503 push_unconfigured.
+func webPushPublicKeySource(config webpush.Config) harnessapi.VAPIDPublicKeySource {
+	if config.VAPID == nil {
+		return nil
+	}
+	return config.VAPID
+}
+
 // newProductLayer assembles the extension surface over an already-booted
 // service runtime. secretBox (nil when KEEL_SECRET_KEY is unset) enables the
 // settings secret store; secretReason explains its absence to an operator;
@@ -2203,10 +2248,40 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 	approvals := approval.NewService(approval.Options{
 		Store: approval.NewPostgresStore(st),
 	})
+	// The Web Push sender (#349 stage 3). The VAPID triple is resolved once at
+	// boot: unconfigured leaves the channel off (the route answers 503
+	// push_unconfigured and a due webpush attempt records that gap); a partial or
+	// malformed set fails startup with a typed error naming the variable. The
+	// private key never leaves this process.
+	webPushConfig, err := webpush.ConfigFromEnv(os.Getenv)
+	if err != nil {
+		return nil, fmt.Errorf("web push configuration: %w", err)
+	}
+	var webPushPusher *webpush.Pusher
+	if webPushConfig.Configured {
+		webPushPusher, err = webpush.NewPusher(webpush.Options{
+			Devices:          notify.NewDeviceStore(st),
+			Presence:         hub,
+			AccountOfSession: webPushAccountResolver(st),
+			VAPID:            webPushConfig.VAPID,
+			TTL:              webPushConfig.TTL,
+			Urgency:          webPushConfig.Urgency,
+			Resolver:         notify.DefaultEndpointResolver,
+			Logger:           log,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("web push sender: %w", err)
+		}
+		log.Info("web push sender enabled", "ttl", webPushConfig.TTL, "urgency", webPushConfig.Urgency)
+	} else {
+		log.Info("web push channel unconfigured: /v1/notifications/vapid answers 503 push_unconfigured")
+	}
+	pusher := newNotificationPusher(webPushPusher)
 	notifications := notify.NewService(notify.Options{
 		Store:     notify.NewPostgresStore(st),
 		Devices:   notify.NewDeviceStore(st),
 		Presence:  hub,
+		Pusher:    pusher,
 		Committer: kern,
 		Logger:    log,
 		BaseURL:   os.Getenv("KEEL_PUBLIC_BASE_URL"),
@@ -2665,6 +2740,10 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		Decisions:     decisions,
 		Approvals:     approvals,
 		Notifications: notifications,
+		// The public VAPID identity (#349 stage 3): the route answers the public
+		// key and subject, or 503 push_unconfigured when the deployment has no
+		// push keys. The private key has no seam and no accessor.
+		VAPID:         webPushPublicKeySource(webPushConfig),
 		Partials:      partials,
 		Plugins:       plugins,
 		PluginManager: manager,

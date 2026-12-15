@@ -274,7 +274,13 @@ type sqliteSubset interface {
 	// predicate as PostgreSQL (uuid.Nil means all accounts of the tenant).
 	upsertNotificationDevice(context.Context, NotificationDeviceRecord) (NotificationDeviceRecord, error)
 	listNotificationDevices(context.Context, uuid.UUID, uuid.UUID, bool, *NotificationDeviceCursor, int) ([]NotificationDeviceRecord, string, error)
+	// listActiveNotificationDevices and markNotificationDeviceGone are the
+	// delivery-target read and the 404/410 auto-disable (stage 3). The read
+	// requires a real account; the write is tenant+device scoped because the
+	// push service answer names the physical channel, not an account scope.
+	listActiveNotificationDevices(context.Context, uuid.UUID, uuid.UUID) ([]NotificationDeviceRecord, error)
 	disableNotificationDevice(context.Context, uuid.UUID, uuid.UUID, string, time.Time, string) (NotificationDeviceRecord, error)
+	markNotificationDeviceGone(context.Context, uuid.UUID, string, time.Time) error
 	touchNotificationDeviceLastSeen(context.Context, uuid.UUID, uuid.UUID, string, time.Time, time.Time) (bool, error)
 	// Run/queue/lease surface. Tenant-scoped methods resolve exactly one tenant
 	// file; claimRun, countPendingRuns and listSupervisorRuns are the explicit

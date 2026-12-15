@@ -239,6 +239,8 @@ Rules:
   the push service; operators re-subscribe clients. Documented in `docs/RUNBOOK.md`.
 - The JWT is ES256 with `aud` = endpoint origin, `exp` ≤ 1h, `sub` = subject; tokens are
   cached per origin until shortly before expiry (bounded map, e.g. 32 origins).
+- The cache is `maxVAPIDOrigins = 32`; when it is full the sender first drops
+  expired entries and then one arbitrary entry, so it never grows past the cap.
 
 ### 3.2 Subscription validation
 
@@ -341,6 +343,35 @@ This is a deliberate interpretation of "online 免推": the one fallback attempt
 happens (and is claimed), but an online device is not pushed twice. The device is expected
 to ack through the existing `POST /v1/notifications/{id}/ack` route; if it does not ack,
 the push record shows that the attempt was made and skipped online.
+
+### 4.1a Implementation notes (stage 3)
+
+Where the shipped code differs from this section in detail, the code is the truth:
+
+- `PushResult` gained `Targets []PushTarget` (`internal/notify/notify.go:263`). The
+  notification-level status is derived in `mergePushResult` (`internal/notify/notify.go:846`): any `sent` target
+  means `sent`; all-`skipped_online` means `skipped`; any other non-empty target set is
+  `degraded` with the sender's gap (or `webpush_failed` when the sender names none). A
+  sender that reports no targets (the native seam) keeps the pre-stage-3 status logic,
+  so the extension cannot change an existing pusher's semantics.
+- `pushPlan` keeps returning `web` for a service-worker client consumer; the webpush
+  sender reports `webpush`, so the record's channel is the sender that handled it.
+- The composite dispatcher lives in `internal/notify/composite.go`: `web` goes to the
+  Web Push sender, `native`/`in_page` to the deployment's existing pusher, and an unrouted
+  channel reports `pusher_unavailable`. A deployment with no VAPID triple passes
+  `notify.ErrWebPushUnconfigured` and the web channel records `webpush_unconfigured`.
+- The sender's account resolution is injected as `webpush.Options.AccountOfSession`
+  (serve passes `GetSessionOwnership`, `CreatedByAccountID` first). `webpush_account_unresolved`
+  covers both a resolver error and a zero account.
+- The store gains two methods for the delivery path:
+  `ListActiveNotificationDevices` (account-scoped, active only) and
+  `MarkNotificationDeviceGone` (tenant+device scoped, writes only when still active, so a
+  later operator disable keeps its `user` reason). Both run on PostgreSQL and SQLite.
+- The 3072-byte cap truncates by whole runes and appends `…`, so the receiver can see a
+  shortened text even without `truncated`; identifiers are never cut.
+- The delivery-time endpoint check and the dial-time address check share stage 1's
+  tables through `notify.ValidateDeliveryEndpoint` / `notify.ValidatePublicEndpointIP`.
+  A rebind at delivery is a `failed` target, not a disable (only 404/410 disable).
 
 ### 4.2 ClaimPush and crash semantics
 

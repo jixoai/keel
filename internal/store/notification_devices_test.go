@@ -431,6 +431,114 @@ func exerciseNotificationDeviceTouchThrottle(t *testing.T, st *Store) {
 	}
 }
 
+// exerciseNotificationDeviceActiveAndGone pins the delivery-target read and the
+// 404/410 auto-disable (change keel-notify-devices #349 stage 3): only the
+// account's active rows are targets, MarkNotificationDeviceGone is idempotent,
+// never overwrites another reason, and a missing row is not an error.
+func exerciseNotificationDeviceActiveAndGone(t *testing.T, st *Store) {
+	ctx := context.Background()
+	tenant := uuid.New()
+	if err := st.CreateTenant(ctx, tenant, "notify-devices-active-"+tenant.String()[:8]); err != nil {
+		t.Fatalf("create tenant: %v", err)
+	}
+	account, otherAccount := uuid.New(), uuid.New()
+	base := notificationDeviceTestTimes()
+	mustUpsertNotificationDevice(t, st, notificationDeviceRecord(
+		tenant, account, "device-a", "https://push.example/a", base))
+	mustUpsertNotificationDevice(t, st, notificationDeviceRecord(
+		tenant, account, "device-b", "https://push.example/b", base.Add(time.Minute)))
+	mustUpsertNotificationDevice(t, st, notificationDeviceRecord(
+		tenant, otherAccount, "device-x", "https://push.example/x", base))
+
+	active, err := st.ListActiveNotificationDevices(ctx, tenant, account)
+	if err != nil {
+		t.Fatalf("list active: %v", err)
+	}
+	if len(active) != 2 || active[0].DeviceID != "device-b" || active[1].DeviceID != "device-a" {
+		t.Fatalf("active list = %+v, want newest first device-b, device-a", active)
+	}
+
+	// A gone write disables the row and removes it from the target list.
+	gone := base.Add(2 * time.Minute)
+	if err := st.MarkNotificationDeviceGone(ctx, tenant, "device-b", gone); err != nil {
+		t.Fatalf("mark gone: %v", err)
+	}
+	active, err = st.ListActiveNotificationDevices(ctx, tenant, account)
+	if err != nil {
+		t.Fatalf("list active after gone: %v", err)
+	}
+	if len(active) != 1 || active[0].DeviceID != "device-a" {
+		t.Fatalf("active list after gone = %+v", active)
+	}
+	rows := mustListNotificationDevices(t, st, tenant, account, true)
+	for _, row := range rows {
+		if row.DeviceID != "device-b" {
+			continue
+		}
+		if row.DisabledReason != "push_gone" || row.DisabledAt == nil ||
+			!row.DisabledAt.Equal(gone) {
+			t.Fatalf("gone row = %+v", row)
+		}
+	}
+
+	// Idempotent: a second gone (a retried 410) keeps the first instant.
+	if err := st.MarkNotificationDeviceGone(ctx, tenant, "device-b", gone.Add(time.Hour)); err != nil {
+		t.Fatalf("second mark gone: %v", err)
+	}
+	for _, row := range mustListNotificationDevices(t, st, tenant, account, true) {
+		if row.DeviceID == "device-b" && row.DisabledAt != nil && !row.DisabledAt.Equal(gone) {
+			t.Fatalf("second gone rewrote disabled_at to %v", row.DisabledAt)
+		}
+	}
+
+	// A gone write never overwrites an operator disable with its own reason.
+	userAt := base.Add(3 * time.Minute)
+	if _, err := st.DisableNotificationDevice(ctx, tenant, account, "device-a", userAt, "user"); err != nil {
+		t.Fatalf("disable device-a: %v", err)
+	}
+	if err := st.MarkNotificationDeviceGone(ctx, tenant, "device-a", gone); err != nil {
+		t.Fatalf("mark gone on a user-disabled row: %v", err)
+	}
+	for _, row := range mustListNotificationDevices(t, st, tenant, account, true) {
+		if row.DeviceID == "device-a" && row.DisabledReason != "user" {
+			t.Fatalf("gone overwrote the user disable reason: %+v", row)
+		}
+	}
+
+	// A missing row (an operator removed it) is not an error and writes nothing.
+	if err := st.MarkNotificationDeviceGone(ctx, tenant, "device-missing", gone); err != nil {
+		t.Fatalf("mark gone on a missing row: %v", err)
+	}
+
+	// Another tenant's device is untouched by a same-id gone write.
+	otherTenant := uuid.New()
+	if err := st.CreateTenant(ctx, otherTenant, "notify-devices-active-other-"+otherTenant.String()[:8]); err != nil {
+		t.Fatalf("create other tenant: %v", err)
+	}
+	if err := st.MarkNotificationDeviceGone(ctx, otherTenant, "device-x", gone); err != nil {
+		t.Fatalf("foreign-tenant mark gone: %v", err)
+	}
+	for _, row := range mustListNotificationDevices(t, st, tenant, otherAccount, true) {
+		if row.DeviceID == "device-x" && row.DisabledAt != nil {
+			t.Fatalf("foreign tenant disabled this row: %+v", row)
+		}
+	}
+
+	// Identity arguments are validated before any SQL.
+	if _, err := st.ListActiveNotificationDevices(ctx, uuid.Nil, account); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("nil tenant list err = %v, want ErrInvalid", err)
+	}
+	if _, err := st.ListActiveNotificationDevices(ctx, tenant, uuid.Nil); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("nil account list err = %v, want ErrInvalid", err)
+	}
+	if err := st.MarkNotificationDeviceGone(ctx, uuid.Nil, "device-a", gone); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("nil tenant gone err = %v, want ErrInvalid", err)
+	}
+	if err := st.MarkNotificationDeviceGone(ctx, tenant, "", gone); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("empty id gone err = %v, want ErrInvalid", err)
+	}
+}
+
 func TestSQLiteNotificationDeviceUpsertBranches(t *testing.T) {
 	st := openSQLiteTestStore(t, t.TempDir()+"/notify-devices-upsert.db")
 	exerciseNotificationDeviceUpsertBranches(t, st)
@@ -454,6 +562,11 @@ func TestSQLiteNotificationDeviceTouchThrottle(t *testing.T) {
 func TestSQLiteNotificationDeviceConcurrentUpsert(t *testing.T) {
 	st := openSQLiteTestStore(t, t.TempDir()+"/notify-devices-race.db")
 	exerciseNotificationDeviceConcurrentUpsert(t, st)
+}
+
+func TestSQLiteNotificationDeviceActiveAndGone(t *testing.T) {
+	st := openSQLiteTestStore(t, t.TempDir()+"/notify-devices-gone.db")
+	exerciseNotificationDeviceActiveAndGone(t, st)
 }
 
 func TestNotificationDeviceCursorRoundTripAndRejection(t *testing.T) {

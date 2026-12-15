@@ -52,12 +52,26 @@ var notificationDevicePlatforms = map[string]bool{
 // through CoreDeviceStore; a test may substitute a fake. It is separate from
 // Store (the notification row seam) so the existing notification conformance
 // suite stays valid.
+//
+// The last two methods are the delivery-target path (stage 3): the active list
+// is what the webpush sender fans out to, and MarkNotificationDeviceGone
+// records the push service's 404/410 answer.
 type DeviceStore interface {
 	UpsertNotificationDevice(ctx context.Context, record store.NotificationDeviceRecord) (store.NotificationDeviceRecord, error)
 	ListNotificationDevices(ctx context.Context, tenantID, accountID uuid.UUID,
 		includeDisabled bool, after *store.NotificationDeviceCursor, limit int) ([]store.NotificationDeviceRecord, string, error)
 	DisableNotificationDevice(ctx context.Context, tenantID, accountID uuid.UUID,
 		deviceID string, at time.Time, reason string) (store.NotificationDeviceRecord, error)
+	ListActiveNotificationDevices(ctx context.Context, tenantID, accountID uuid.UUID) ([]store.NotificationDeviceRecord, error)
+	MarkNotificationDeviceGone(ctx context.Context, tenantID uuid.UUID, deviceID string, at time.Time) error
+}
+
+// SessionPresence is the delivery reading of the hub (stage 2's
+// DeviceOnlineForSession): a device is online for this notification only when it
+// has a live stream for exactly this session. Nil reports every device offline,
+// which is the conservative direction (a duplicate push beats a dropped one).
+type SessionPresence interface {
+	DeviceOnlineForSession(tenantID, accountID, sessionID uuid.UUID, deviceID string) bool
 }
 
 // Presence is the live-connection seam (change keel-notify-devices, #349
@@ -94,6 +108,16 @@ func (d *CoreDeviceStore) ListNotificationDevices(ctx context.Context, tenantID,
 func (d *CoreDeviceStore) DisableNotificationDevice(ctx context.Context, tenantID, accountID uuid.UUID,
 	deviceID string, at time.Time, reason string) (store.NotificationDeviceRecord, error) {
 	return d.core.DisableNotificationDevice(ctx, tenantID, accountID, deviceID, at, reason)
+}
+
+// ListActiveNotificationDevices reads the account's delivery targets.
+func (d *CoreDeviceStore) ListActiveNotificationDevices(ctx context.Context, tenantID, accountID uuid.UUID) ([]store.NotificationDeviceRecord, error) {
+	return d.core.ListActiveNotificationDevices(ctx, tenantID, accountID)
+}
+
+// MarkNotificationDeviceGone records a push service 404/410 answer.
+func (d *CoreDeviceStore) MarkNotificationDeviceGone(ctx context.Context, tenantID uuid.UUID, deviceID string, at time.Time) error {
+	return d.core.MarkNotificationDeviceGone(ctx, tenantID, deviceID, at)
 }
 
 // DeviceSubscription is one validated subscribe request. The account is a
@@ -224,6 +248,12 @@ type EndpointResolver func(ctx context.Context, host string) ([]net.IPAddr, erro
 
 func defaultEndpointResolver(ctx context.Context, host string) ([]net.IPAddr, error) {
 	return net.DefaultResolver.LookupIPAddr(ctx, host)
+}
+
+// DefaultEndpointResolver is the production resolver for callers outside this
+// package (internal/webpush). A test substitutes a fake instead.
+func DefaultEndpointResolver(ctx context.Context, host string) ([]net.IPAddr, error) {
+	return defaultEndpointResolver(ctx, host)
 }
 
 // ValidateDeviceSubscription applies design §3.2's registration-time checks.
@@ -404,6 +434,22 @@ func validatePublicEndpointIP(ip net.IP) error {
 	return nil
 }
 
+// ValidatePublicEndpointIP is the exported address predicate. internal/webpush
+// calls it before a delivery request and from its dialer, so one table decides
+// both the subscribe-time and the connection-time answer.
+func ValidatePublicEndpointIP(ip net.IP) error {
+	return validatePublicEndpointIP(ip)
+}
+
+// ValidateDeliveryEndpoint re-applies the registration-time endpoint policy
+// before a delivery attempt (design §3.2: "delivery repeats the endpoint check
+// before every HTTP request"). It is the exported seam for internal/webpush; a
+// subscription whose endpoint later fails validation is reported as a failed
+// target, never auto-disabled.
+func ValidateDeliveryEndpoint(ctx context.Context, endpoint string, resolve EndpointResolver) error {
+	return validateDeviceEndpoint(ctx, endpoint, resolve)
+}
+
 func endpointAddressDenied(address netip.Addr, table []netip.Prefix) bool {
 	for _, prefix := range table {
 		if prefix.Contains(address) {
@@ -413,27 +459,49 @@ func endpointAddressDenied(address netip.Addr, table []netip.Prefix) bool {
 	return false
 }
 
-// validateDeviceKeys enforces strict base64url, the 65-byte uncompressed
-// P-256 point (and that it is on the curve), and the 16-64 byte auth secret.
-func validateDeviceKeys(p256dh, auth string) error {
+// SubscriptionKeys is the validated capability material of one push
+// subscription: the user agent's uncompressed P-256 point and the shared
+// authentication secret. Both are never serialized to a client.
+type SubscriptionKeys struct {
+	// Public is the user agent's ECDH public key (the stored `p256dh`).
+	Public *ecdh.PublicKey
+	// Auth is the shared authentication secret (16-64 bytes; RFC 8291 requires
+	// at least 16).
+	Auth []byte
+}
+
+// ParseSubscriptionKeys applies design §3.2's key rules: strict base64url, a
+// 65-byte uncompressed point that lies on P-256, and a 16-64 byte auth secret.
+// Subscribe and delivery share this one implementation (stage 1 validated the
+// shapes; stage 3 encrypts with the same parsed values), so a key accepted at
+// subscribe can never be rejected at delivery for a different reason.
+func ParseSubscriptionKeys(p256dh, auth string) (SubscriptionKeys, error) {
 	point, err := decodeStrictBase64URL(p256dh)
 	if err != nil {
-		return fmt.Errorf("%w: p256dh is not strict base64url", ErrDeviceInvalid)
+		return SubscriptionKeys{}, fmt.Errorf("%w: p256dh is not strict base64url", ErrDeviceInvalid)
 	}
 	if len(point) != 65 || point[0] != 0x04 {
-		return fmt.Errorf("%w: p256dh must be a 65-byte uncompressed P-256 point", ErrDeviceInvalid)
+		return SubscriptionKeys{}, fmt.Errorf("%w: p256dh must be a 65-byte uncompressed P-256 point", ErrDeviceInvalid)
 	}
-	if _, err := ecdh.P256().NewPublicKey(point); err != nil {
-		return fmt.Errorf("%w: p256dh is not a point on P-256", ErrDeviceInvalid)
+	publicKey, err := ecdh.P256().NewPublicKey(point)
+	if err != nil {
+		return SubscriptionKeys{}, fmt.Errorf("%w: p256dh is not a point on P-256", ErrDeviceInvalid)
 	}
 	secret, err := decodeStrictBase64URL(auth)
 	if err != nil {
-		return fmt.Errorf("%w: auth is not strict base64url", ErrDeviceInvalid)
+		return SubscriptionKeys{}, fmt.Errorf("%w: auth is not strict base64url", ErrDeviceInvalid)
 	}
 	if len(secret) < 16 || len(secret) > 64 {
-		return fmt.Errorf("%w: auth must be 16-64 bytes", ErrDeviceInvalid)
+		return SubscriptionKeys{}, fmt.Errorf("%w: auth must be 16-64 bytes", ErrDeviceInvalid)
 	}
-	return nil
+	return SubscriptionKeys{Public: publicKey, Auth: secret}, nil
+}
+
+// validateDeviceKeys enforces strict base64url, the 65-byte uncompressed
+// P-256 point (and that it is on the curve), and the 16-64 byte auth secret.
+func validateDeviceKeys(p256dh, auth string) error {
+	_, err := ParseSubscriptionKeys(p256dh, auth)
+	return err
 }
 
 func decodeStrictBase64URL(raw string) ([]byte, error) {
@@ -448,4 +516,11 @@ func decodeStrictBase64URL(raw string) ([]byte, error) {
 		}
 	}
 	return base64.RawURLEncoding.DecodeString(raw)
+}
+
+// DecodeStrictBase64URL is the shared strict base64url decoder (no padding, no
+// standard alphabet, no whitespace). internal/webpush reuses it for VAPID keys
+// and JWTs so both packages accept exactly one encoding.
+func DecodeStrictBase64URL(raw string) ([]byte, error) {
+	return decodeStrictBase64URL(raw)
 }

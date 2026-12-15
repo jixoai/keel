@@ -387,6 +387,7 @@ func copyNotification(row Notification) Notification {
 	if row.Push != nil {
 		push := *row.Push
 		push.Consumers = append([]string(nil), row.Push.Consumers...)
+		push.Targets = append([]PushTarget(nil), row.Push.Targets...)
 		row.Push = &push
 	}
 	return row

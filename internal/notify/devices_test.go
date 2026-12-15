@@ -22,10 +22,13 @@ import (
 )
 
 // fakeDeviceStore records upserts so a test can assert that a rejected
-// subscription never reached the store.
+// subscription never reached the store. The delivery-target methods (stage 3)
+// report the configured active list and record gone writes.
 type fakeDeviceStore struct {
 	upserted []store.NotificationDeviceRecord
 	listed   []store.NotificationDeviceRecord
+	active   []store.NotificationDeviceRecord
+	gone     []string
 }
 
 func (f *fakeDeviceStore) UpsertNotificationDevice(_ context.Context, record store.NotificationDeviceRecord) (store.NotificationDeviceRecord, error) {
@@ -41,6 +44,15 @@ func (f *fakeDeviceStore) ListNotificationDevices(context.Context, uuid.UUID, uu
 func (f *fakeDeviceStore) DisableNotificationDevice(context.Context, uuid.UUID, uuid.UUID,
 	string, time.Time, string) (store.NotificationDeviceRecord, error) {
 	return store.NotificationDeviceRecord{}, store.ErrNotFound
+}
+
+func (f *fakeDeviceStore) ListActiveNotificationDevices(context.Context, uuid.UUID, uuid.UUID) ([]store.NotificationDeviceRecord, error) {
+	return f.active, nil
+}
+
+func (f *fakeDeviceStore) MarkNotificationDeviceGone(_ context.Context, _ uuid.UUID, deviceID string, _ time.Time) error {
+	f.gone = append(f.gone, deviceID)
+	return nil
 }
 
 func validDeviceSubscription(t *testing.T) DeviceSubscription {

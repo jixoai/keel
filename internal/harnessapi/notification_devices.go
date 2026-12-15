@@ -1,14 +1,20 @@
-// Notification delivery device routes (change keel-notify-devices, #349 stage
-// 1): subscribe, manage and disable Web Push subscriptions.
+// Notification delivery device routes (change keel-notify-devices, #349 stages
+// 1 and 3): subscribe, manage and disable Web Push subscriptions, and read the
+// deployment's public VAPID key.
 //
 // The routes sit beside the notification read/ack routes in
 // notifications.go and share their permission model:
 //
 //   - notification.write gates subscribe and disable;
-//   - notification.read gates the list;
+//   - notification.read gates the list and the VAPID key;
 //   - a cross-account read additionally needs account.read (or super admin),
 //   - a cross-account disable additionally needs account.manage (or super
 //     admin).
+//
+// The VAPID route returns the public key and the subject only: the private key
+// has no route and no field here. An unconfigured deployment answers 503
+// push_unconfigured rather than 501, because the endpoint is implemented and the
+// deployment is what lacks the channel.
 //
 // The request body can never name another account: subscribe always uses
 // principal.AccountID. List/disable accept ?accountId= only for the
@@ -36,10 +42,40 @@ const (
 	maxNotificationDeviceLimit     = 100
 )
 
+// VAPIDPublicKeySource is the public half of the deployment's VAPID identity
+// (internal/webpush.VAPID satisfies it). It deliberately has no private-key
+// accessor: nothing in this package can read the secret.
+type VAPIDPublicKeySource interface {
+	PublicKey() string
+	Subject() string
+}
+
 func (s *Server) notificationDeviceRoutes() {
 	s.mux.HandleFunc("GET /v1/notifications/devices", s.listNotificationDevices)
 	s.mux.HandleFunc("POST /v1/notifications/devices", s.subscribeNotificationDevice)
 	s.mux.HandleFunc("POST /v1/notifications/devices/{deviceId}/disable", s.disableNotificationDevice)
+	// The public VAPID key the browser passes to pushManager.subscribe (#349
+	// stage 3). It is public information, so any authenticated caller may read
+	// it; notification.read is the same gate the rest of the surface uses.
+	s.mux.HandleFunc("GET /v1/notifications/vapid", s.getNotificationVAPIDKey)
+}
+
+// getNotificationVAPIDKey answers the deployment's public VAPID identity.
+// Unconfigured is 503 push_unconfigured (a deployment fact, not
+// "not implemented"), so a client can hide the push affordance.
+func (s *Server) getNotificationVAPIDKey(w http.ResponseWriter, r *http.Request) {
+	if _, _, ok := s.requireKey(w, r, access.KeyNotificationRead); !ok {
+		return
+	}
+	if s.cfg.VAPID == nil || s.cfg.VAPID.PublicKey() == "" {
+		writeIdentityError(w, http.StatusServiceUnavailable, "push_unconfigured",
+			"this deployment has no Web Push channel")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"publicKey": s.cfg.VAPID.PublicKey(),
+		"subject":   s.cfg.VAPID.Subject(),
+	})
 }
 
 // subscribeNotificationDevice validates and stores one subscription.

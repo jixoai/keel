@@ -61,6 +61,12 @@ const (
 	ChannelTool = "tool"
 	ChannelURL  = "url"
 	ChannelNone = "none"
+	// ChannelWeb is the plan channel of a client consumer that declared a
+	// service worker: one encrypted Web Push per offline device (stage 3).
+	ChannelWeb = "web"
+	// ChannelWebPush is what the webpush sender reports back, so the record
+	// names the sender that handled the attempt (design §4.3).
+	ChannelWebPush = "webpush"
 )
 
 // Push result classification. A degraded push is still recorded (once) so a
@@ -69,6 +75,23 @@ const (
 const (
 	PushSent     = "sent"
 	PushDegraded = "degraded"
+	// PushSkipped is the status of an attempt whose every active device was
+	// already online for this session: the live channel delivered it and no
+	// HTTP push ran (design §4.1).
+	PushSkipped = "skipped"
+)
+
+// Per-device target statuses (design §3.4). Each device gets exactly one of
+// these per notification; `not_attempted` is never silently dropped.
+const (
+	TargetSent          = "sent"
+	TargetSkippedOnline = "skipped_online"
+	TargetGone          = "gone"
+	TargetUnauthorized  = "unauthorized"
+	TargetRateLimited   = "rate_limited"
+	TargetTooLarge      = "too_large"
+	TargetFailed        = "failed"
+	TargetNotAttempted  = "not_attempted"
 )
 
 // Error values. The HTTP layer maps them onto 400/404/410/409.
@@ -125,14 +148,27 @@ type Consumer struct {
 	token string
 }
 
+// PushTarget is one delivery target of the one fallback push: a device the
+// webpush sender attempted (or deliberately did not attempt). Status is one of
+// the Target* constants; StatusCode is the push service's HTTP answer when there
+// was one. It is additive inside the existing notifications.push JSON.
+type PushTarget struct {
+	Kind       string    `json:"kind"` // "device"
+	ID         string    `json:"id"`
+	Status     string    `json:"status"`
+	StatusCode int       `json:"statusCode,omitempty"`
+	At         time.Time `json:"at"`
+}
+
 // PushRecord is the one fallback push of a notification.
 type PushRecord struct {
-	Status    string    `json:"status"` // sent | degraded
-	Channel   string    `json:"channel"`
-	Degraded  bool      `json:"degraded,omitempty"`
-	Gap       string    `json:"gap,omitempty"`
-	Consumers []string  `json:"consumers,omitempty"`
-	At        time.Time `json:"at"`
+	Status    string       `json:"status"` // sent | degraded | skipped
+	Channel   string       `json:"channel"`
+	Degraded  bool         `json:"degraded,omitempty"`
+	Gap       string       `json:"gap,omitempty"`
+	Consumers []string     `json:"consumers,omitempty"`
+	Targets   []PushTarget `json:"targets,omitempty"`
+	At        time.Time    `json:"at"`
 }
 
 // Notification is the durable row. TokenHash is never serialized to a client:
@@ -216,10 +252,15 @@ type PushRequestInfo struct {
 
 // PushResult is what a Pusher reports. A nil Pusher (or a Pusher that could not
 // deliver) becomes a degraded record with a named gap, never a fake success.
+// Targets is the per-device outcome set (stage 3): a sender that fans out to
+// devices reports one entry per device, and the record derives its status from
+// it (sent when at least one target was sent, skipped when every target was
+// already online, degraded otherwise).
 type PushResult struct {
 	Channel  string
 	Degraded bool
 	Gap      string
+	Targets  []PushTarget
 }
 
 // Pusher is the native/web push seam. The server has no operating-system
@@ -788,20 +829,85 @@ func (s *Service) deliverPush(ctx context.Context, row Notification, claimed boo
 			record.Degraded = true
 			record.Gap = "push_failed"
 		} else {
-			if result.Channel != "" {
-				record.Channel = result.Channel
-			}
-			if result.Degraded || result.Gap != "" {
-				record.Status = PushDegraded
-				record.Degraded = true
-				record.Gap = result.Gap
-				if record.Gap == "" {
-					record.Gap = "degraded"
-				}
-			}
+			mergePushResult(&record, result)
 		}
 	}
 	return s.finishPush(ctx, row, record)
+}
+
+// mergePushResult folds a pusher's answer into the durable record. A sender that
+// fans out to devices reports one target per device, and the notification-level
+// status is derived from those targets (design §4.1): any `sent` means sent and
+// the other target statuses stay visible; every target skipped_online means the
+// live channel already delivered it, so the record is `skipped` and not degraded;
+// anything else is degraded with the gap the sender named. A sender that reports
+// no targets at all (the native seam) keeps its existing status, so this
+// extension cannot change a legacy pusher's semantics.
+func mergePushResult(record *PushRecord, result PushResult) {
+	if result.Channel != "" {
+		record.Channel = result.Channel
+	}
+	if len(result.Targets) > 0 {
+		record.Targets = append([]PushTarget(nil), result.Targets...)
+	}
+	if result.Degraded || result.Gap != "" {
+		record.Status = PushDegraded
+		record.Degraded = true
+		record.Gap = result.Gap
+		if record.Gap == "" {
+			record.Gap = "degraded"
+		}
+		return
+	}
+	switch classifyPushTargets(record.Targets) {
+	case targetOutcomeSent:
+		record.Status = PushSent
+		record.Degraded = false
+		record.Gap = ""
+	case targetOutcomeSkipped:
+		record.Status = PushSkipped
+		record.Degraded = false
+		record.Gap = ""
+	case targetOutcomeDegraded:
+		record.Status = PushDegraded
+		record.Degraded = true
+		if record.Gap == "" {
+			record.Gap = "webpush_failed"
+		}
+	}
+}
+
+// Push-target aggregates. A target set with no `sent` entry cannot claim a
+// successful push; the only honest exceptions are "every device was already
+// online" (skipped) and an explicit degradation.
+const (
+	targetOutcomeNone = iota
+	targetOutcomeSent
+	targetOutcomeSkipped
+	targetOutcomeDegraded
+)
+
+func classifyPushTargets(targets []PushTarget) int {
+	if len(targets) == 0 {
+		return targetOutcomeNone
+	}
+	sent, skippedOnline := 0, 0
+	for _, target := range targets {
+		switch target.Status {
+		case TargetSent:
+			sent++
+		case TargetSkippedOnline:
+			skippedOnline++
+		}
+	}
+	switch {
+	case sent > 0:
+		return targetOutcomeSent
+	case skippedOnline == len(targets):
+		return targetOutcomeSkipped
+	default:
+		return targetOutcomeDegraded
+	}
 }
 
 func (s *Service) finishPush(ctx context.Context, row Notification, record PushRecord) error {
@@ -812,6 +918,7 @@ func (s *Service) finishPush(ctx context.Context, row Notification, record PushR
 		"gap":            record.Gap,
 		"status":         record.Status,
 		"consumers":      record.Consumers,
+		"targets":        record.Targets,
 		"at":             record.At,
 	})
 	if err != nil {
