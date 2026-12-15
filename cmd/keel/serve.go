@@ -39,6 +39,7 @@ import (
 	"github.com/jixoai/keel/internal/compaction"
 	"github.com/jixoai/keel/internal/configfile"
 	"github.com/jixoai/keel/internal/deploymentconfig"
+	"github.com/jixoai/keel/internal/fetchurl"
 	"github.com/jixoai/keel/internal/fileplugin"
 	"github.com/jixoai/keel/internal/handoff"
 	"github.com/jixoai/keel/internal/harnessapi"
@@ -1756,6 +1757,15 @@ func runServe(parent context.Context, opts serveOptions) error {
 	blobGC.Interval = envDuration("KEEL_BLOB_GC_INTERVAL", blob.DefaultGCInterval)
 	blobGC.OrphanInterval = envDuration("KEEL_BLOB_ORPHAN_INTERVAL", blob.DefaultOrphanInterval)
 	go blobGC.Run(ctx)
+	// Server-side URL fetch (issue #391): SSRF stack over public https only,
+	// writing through the same blob uploader and tenant quota.
+	fetchService, err := fetchurl.New(fetchurl.Options{
+		Uploader:     blobUploader,
+		StorageQuota: edge,
+	})
+	if err != nil {
+		return fmt.Errorf("url fetch: %w", err)
+	}
 	// Prometheus text at /metrics: the fixed runtime/MCP set registered at
 	// boot (P4.7), plus the board families when the board surface is enabled.
 	var metricsExporter httpapi.MetricsExporter = metricsReg
@@ -1775,6 +1785,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 		Events:    rt.Projection(),
 		Blobs:     blobReader,
 		Uploader:  blobUploader,
+		URLFetch:  fetchService,
 		Scheduler: stream.NewScheduler(256),
 		Admitter:  stream.NewAdmitter(200, 400),
 		Limiter:   stream.NewLimiter(0),

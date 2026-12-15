@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"time"
@@ -44,7 +45,30 @@ type Uploader struct {
 	// lost wakeup is recovered by the generator's periodic scan. The generator's
 	// own uploader must leave this nil (a thumbnail must not queue itself).
 	Thumbnails *Thumbnailer
+	// hooks is a test-only seam; nil in production. Tests inject failures at
+	// the post-CreateBlob steps to prove abort cleanup and interleavings.
+	hooks *uploadHooks
 }
+
+type uploadHooks struct {
+	afterCreate     func(tenantID, blobID uuid.UUID)
+	appendChunk     func(tenantID, blobID uuid.UUID, seq int32) error
+	completeBlob    func(tenantID, blobID uuid.UUID, chunks int32) error
+	moveCAS         func(tmpPath string, sum []byte) error
+	abortIncomplete func(ctx context.Context, tenantID, blobID uuid.UUID) (store.AbortedBlob, bool, error)
+}
+
+const (
+	existingUploadPoll  = 20 * time.Millisecond
+	existingUploadLimit = 2 * time.Second
+	// staleIncompleteUploadAge is how old an incomplete dedupe row must be
+	// before a new uploader reclaims it. Younger incomplete rows are treated as
+	// another upload still in flight (waiting/retrying); older ones are crash
+	// or failed-cleanup leftovers and are aborted so the retry can create a
+	// fresh row. The abort predicate still requires the same tenant, same blob
+	// id, complete=false and ref_count=0.
+	staleIncompleteUploadAge = 15 * time.Minute
+)
 
 func (u *Uploader) applyDefaults() {
 	if u.PGThreshold == 0 {
@@ -96,36 +120,71 @@ func (u *Uploader) PutDetailed(ctx context.Context, tenantID uuid.UUID, mime str
 	}
 	sum := h.Sum(nil)
 
-	blobID := uuid.New()
 	storage := store.StoragePGChunked
 	if n > u.PGThreshold && u.CASDir != "" {
 		storage = store.StorageLocalCAS
 	}
-	id, existing, err := u.Store.CreateBlob(ctx, tenantID, blobID, sum, n, mime, storage)
-	if err != nil {
-		return store.BlobMeta{}, false, err
-	}
-	if existing {
-		// A deduped upload still needs its thumbnail queued when the existing
-		// object predates the feature (or was uploaded as an attachment before
-		// this process had a generator).
-		u.queueThumbnail(ctx, tenantID, id)
-		meta, err := u.Store.BlobMetaOf(ctx, tenantID, id)
-		return meta, false, err
+	// Dedupe only trusts a completed row. An incomplete existing row is another
+	// upload still in flight (or one that will abort and delete itself); wait
+	// briefly and retry so this call can dedupe onto the completed object or
+	// become the creator of a fresh row after the other upload aborted.
+	blobID := uuid.New()
+	deadline := time.Now().Add(existingUploadLimit)
+	var id uuid.UUID
+	for {
+		existingID, existing, err := u.Store.CreateBlob(ctx, tenantID, blobID, sum, n, mime, storage)
+		if err != nil {
+			return store.BlobMeta{}, false, err
+		}
+		if !existing {
+			id = existingID
+			break
+		}
+		meta, metaErr := u.Store.BlobMetaOf(ctx, tenantID, existingID)
+		if metaErr == nil && meta.Complete {
+			u.queueThumbnail(ctx, tenantID, existingID)
+			return meta, false, nil
+		}
+		if metaErr != nil && !errors.Is(metaErr, store.ErrNoBlob) {
+			return store.BlobMeta{}, false, metaErr
+		}
+		if metaErr == nil && !meta.Complete && time.Since(meta.CreatedAt) >= staleIncompleteUploadAge {
+			// A row older than the reclaim age is a crash or failed-cleanup
+			// leftover, not an in-flight upload: abort it (same tenant and
+			// blob id, incomplete only) so the next retry recreates a fresh row.
+			u.abortIncompleteUpload(ctx, tenantID, existingID)
+		}
+		if time.Now().After(deadline) {
+			return store.BlobMeta{}, false, fmt.Errorf("blob: existing upload is incomplete: %w", store.ErrIncompleteBlob)
+		}
+		timer := time.NewTimer(existingUploadPoll)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return store.BlobMeta{}, false, ctx.Err()
+		case <-timer.C:
+		}
 	}
 
+	if h := u.hooks; h != nil && h.afterCreate != nil {
+		h.afterCreate(tenantID, id)
+	}
+	abort := func(cause error) (store.BlobMeta, bool, error) {
+		u.abortIncompleteUpload(ctx, tenantID, id)
+		return store.BlobMeta{}, false, cause
+	}
 	switch storage {
 	case store.StorageLocalCAS:
-		if err := u.moveIntoCAS(tmpPath, sum); err != nil {
-			return store.BlobMeta{}, false, err
+		if err := u.moveCAS(tmpPath, sum); err != nil {
+			return abort(err)
 		}
 	case store.StoragePGChunked:
 		if err := u.writeChunks(ctx, tenantID, id, tmpPath); err != nil {
-			return store.BlobMeta{}, false, err
+			return abort(err)
 		}
 	}
-	if err := u.Store.CompleteBlob(ctx, tenantID, id, int32((n+store.ChunkSize-1)/store.ChunkSize)); err != nil {
-		return store.BlobMeta{}, false, err
+	if err := u.completeBlob(ctx, tenantID, id, int32((n+store.ChunkSize-1)/store.ChunkSize)); err != nil {
+		return abort(err)
 	}
 	u.queueThumbnail(ctx, tenantID, id)
 	meta, err := u.Store.BlobMetaOf(ctx, tenantID, id)
@@ -175,7 +234,7 @@ func (u *Uploader) writeChunks(ctx context.Context, tenantID, blobID uuid.UUID, 
 			return fmt.Errorf("blob: read temp: %w", err)
 		}
 		if n > 0 {
-			if err := u.Store.AppendChunk(ctx, tenantID, blobID, seq, buf[:n]); err != nil {
+			if err := u.appendChunk(ctx, tenantID, blobID, seq, buf[:n]); err != nil {
 				return err
 			}
 			seq++
@@ -183,6 +242,83 @@ func (u *Uploader) writeChunks(ctx context.Context, tenantID, blobID uuid.UUID, 
 		if err == io.ErrUnexpectedEOF {
 			return nil
 		}
+	}
+}
+
+func (u *Uploader) appendChunk(ctx context.Context, tenantID, blobID uuid.UUID, seq int32, data []byte) error {
+	if h := u.hooks; h != nil && h.appendChunk != nil {
+		if err := h.appendChunk(tenantID, blobID, seq); err != nil {
+			return err
+		}
+	}
+	return u.Store.AppendChunk(ctx, tenantID, blobID, seq, data)
+}
+
+func (u *Uploader) completeBlob(ctx context.Context, tenantID, blobID uuid.UUID, chunks int32) error {
+	if h := u.hooks; h != nil && h.completeBlob != nil {
+		if err := h.completeBlob(tenantID, blobID, chunks); err != nil {
+			return err
+		}
+	}
+	return u.Store.CompleteBlob(ctx, tenantID, blobID, chunks)
+}
+
+func (u *Uploader) moveCAS(tmpPath string, sum []byte) error {
+	if h := u.hooks; h != nil && h.moveCAS != nil {
+		if err := h.moveCAS(tmpPath, sum); err != nil {
+			return err
+		}
+	}
+	return u.moveIntoCAS(tmpPath, sum)
+}
+
+// logger resolves the uploader's logger, falling back to slog.Default so bare
+// Uploader callers (no Thumbnails wired) still leave a cleanup failure log.
+func (u *Uploader) logger() *slog.Logger {
+	if u.Thumbnails != nil && u.Thumbnails.Logger != nil {
+		return u.Thumbnails.Logger
+	}
+	return slog.Default()
+}
+
+// abortIncompleteUpload removes the metadata and chunks of an upload that never
+// completed, then unlinks the local CAS object only when no other blob row
+// (same or another tenant) still names the digest. Cleanup uses a detached,
+// bounded context so a canceled request (the common failure trigger) still
+// removes the orphan instead of leaving it incomplete forever.
+func (u *Uploader) abortIncompleteUpload(ctx context.Context, tenantID, blobID uuid.UUID) {
+	cleanCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	var (
+		aborted store.AbortedBlob
+		removed bool
+		err     error
+	)
+	if h := u.hooks; h != nil && h.abortIncomplete != nil {
+		aborted, removed, err = h.abortIncomplete(cleanCtx, tenantID, blobID)
+	} else {
+		aborted, removed, err = u.Store.AbortIncompleteBlob(cleanCtx, tenantID, blobID)
+	}
+	if err != nil {
+		u.logger().Warn("blob abort cleanup failed", "tenant", tenantID, "blob", blobID, "err", err)
+		return
+	}
+	if !removed || aborted.Storage != store.StorageLocalCAS || u.CASDir == "" {
+		return
+	}
+	exists, err := u.Store.CASBlobExists(cleanCtx, aborted.SHA256)
+	if exists || err != nil {
+		if err != nil {
+			u.logger().Warn("blob abort CAS check failed", "tenant", tenantID, "blob", blobID, "err", err)
+		}
+		return
+	}
+	path, err := CASPath(u.CASDir, aborted.SHA256)
+	if err != nil {
+		return
+	}
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		u.logger().Warn("blob abort CAS unlink failed", "tenant", tenantID, "blob", blobID, "err", err)
 	}
 }
 

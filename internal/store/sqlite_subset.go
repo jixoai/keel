@@ -167,6 +167,7 @@ type sqliteSubset interface {
 	createBlob(context.Context, uuid.UUID, uuid.UUID, []byte, int64, string, int16) (uuid.UUID, bool, error)
 	appendChunk(context.Context, uuid.UUID, uuid.UUID, int32, []byte) error
 	completeBlob(context.Context, uuid.UUID, uuid.UUID, int32) error
+	abortIncompleteBlob(context.Context, uuid.UUID, uuid.UUID) (AbortedBlob, bool, error)
 	blobMetaOf(context.Context, uuid.UUID, uuid.UUID) (BlobMeta, error)
 	readChunkBatch(context.Context, uuid.UUID, uuid.UUID, int32, int, []byte) (ChunkBatch, error)
 	readChunkAt(context.Context, uuid.UUID, uuid.UUID, int32) ([]byte, error)

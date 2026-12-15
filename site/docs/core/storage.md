@@ -101,12 +101,12 @@ The storage decision was measured on PostgreSQL 18, not assumed (`docs/ARCHITECT
 | Large Objects (`lo_*`) | one connection + transaction per stream | rejected — 1000 concurrent connections is not viable |
 | local NVMe files | 3–10× faster than large PG blobs | adopted for large originals/overflow |
 
-The rule in the uploader (`internal/blob/upload.go:39`, `:58`):
+The rule in the uploader (`internal/blob/upload.go:40`, `:58`):
 
 - **≤1MiB** — spooled to a temporary file (so memory stays constant), hashed with SHA-256, then
   written as 64KiB chunk rows into the core mount (SQLite or PostgreSQL).
 - **>1MiB** — moved into the local **content-addressed store** (`CASPath`, two-level `sha256`
-  directories, `internal/blob/upload.go:24`); the database keeps only the metadata
+  directories, `internal/blob/upload.go:25`); the database keeps only the metadata
   (`storage_kind` = `pg_chunked` | `local_cas`).
 - Uploads are deduplicated per tenant by `sha256`; `ref_count` is maintained through `blob_refs`,
   which is keyed by the owning event so a double-increment is impossible; unreferenced blobs get a

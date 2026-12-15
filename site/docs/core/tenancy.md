@@ -46,12 +46,12 @@ one quota vocabulary per dimension" (`internal/store/byte_usage.go:181`).
 
 | Vocabulary | Dimensions | Enforced by | Refusal |
 |---|---|---|---|
-| Tenant document (`host.QuotaConfig`) | `runConcurrency`, `eventsPerMinute` | run concurrency: the durable placement gate; event rate: the kernel's in-process bucket | `429` (`internal/httpapi/server.go:923`) |
+| Tenant document (`host.QuotaConfig`) | `runConcurrency`, `eventsPerMinute` | run concurrency: the durable placement gate; event rate: the kernel's in-process bucket | `429` (`internal/httpapi/server.go:926`) |
 | `tenants` quota columns | `quota_streams`, `quota_bytes_per_sec`, `quota_storage_bytes` | the process edge, before any ledger row exists | `429` / `413` (`internal/quota/edge.go:9`) |
 
 Run concurrency is admitted durably by the placement gate while the kernel keeps only the
 event-rate bucket; the split is deliberate so one run is never counted twice
-(`cmd/keel/serve.go:925`, `internal/quota/limits.go:227`). The stored tenant document wins over the
+(`cmd/keel/serve.go:926`, `internal/quota/limits.go:227`). The stored tenant document wins over the
 deployment default and is re-read on a 2-second cache (`internal/quota/limits.go:58`,
 `internal/quota/limits.go:244`); a read or parse failure refuses the admission instead of guessing
 (`internal/quota/limits.go:20`). Storage is a live measurement against the blobs table, so releasing

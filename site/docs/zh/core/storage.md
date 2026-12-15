@@ -90,11 +90,11 @@ SQLite 在 `internal/store/sqliteadapter` / `internal/kernel/sqlite.go` 的迁�
 | Large Objects（`lo_*`） | 每流占用一个连接 + 事务 | 否决——1000 并发连接不可行 |
 | 本地 NVMe 文件 | 比 PG 大 BLOB 快 3–10× | 采用：大图/原图走 CAS |
 
-上传器的规则（`internal/blob/upload.go:39`、`:58`）：
+上传器的规则（`internal/blob/upload.go:40`、`:58`）：
 
 - **≤1MiB** —— spool 到临时文件（内存恒定），SHA-256 去重，然后按 64KiB 分块写入 core
   mount（SQLite 或 PostgreSQL）；
-- **>1MiB** —— 移入本地**内容寻址存储**（`CASPath`，sha256 两级目录，`internal/blob/upload.go:24`），
+- **>1MiB** —— 移入本地**内容寻址存储**（`CASPath`，sha256 两级目录，`internal/blob/upload.go:25`），
   数据库只存元数据（`storage_kind` = `pg_chunked` | `local_cas`）；
 - 上传按 `sha256` 在租户内去重；`ref_count` 由 `blob_refs` 维护，其键包含 owning event，因此不可能
   重复加一；未被引用的 blob 经 `expires_at` 走 TTL 回收。

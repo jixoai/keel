@@ -198,6 +198,43 @@ func (b *sqliteBackend) completeBlob(ctx context.Context, tenantID, blobID uuid.
 	})
 }
 
+func (b *sqliteBackend) abortIncompleteBlob(ctx context.Context, tenantID, blobID uuid.UUID) (AbortedBlob, bool, error) {
+	var out AbortedBlob
+	removed := false
+	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
+		var (
+			sha  []byte
+			kind int64
+		)
+		err := tx.QueryRow(ctx,
+			`SELECT sha256, storage_kind FROM blobs
+			 WHERE tenant_id = ?1 AND blob_id = ?2 AND complete = 0 AND ref_count = 0`,
+			tenantID.String(), blobID.String()).Scan(&sha, &kind)
+		if errors.Is(err, ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("store: abort blob: select: %w", err)
+		}
+		for _, statement := range []string{
+			`DELETE FROM blob_refs WHERE tenant_id = ?1 AND blob_id = ?2`,
+			`DELETE FROM blob_chunks WHERE tenant_id = ?1 AND blob_id = ?2`,
+			`DELETE FROM blobs WHERE tenant_id = ?1 AND blob_id = ?2 AND complete = 0 AND ref_count = 0`,
+		} {
+			if _, err := tx.Exec(ctx, statement, tenantID.String(), blobID.String()); err != nil {
+				return fmt.Errorf("store: abort blob: delete: %w", err)
+			}
+		}
+		out = AbortedBlob{SHA256: sha, Storage: int16(kind)}
+		removed = true
+		return nil
+	})
+	if err != nil {
+		return AbortedBlob{}, false, err
+	}
+	return out, removed, nil
+}
+
 func (b *sqliteBackend) blobMetaOf(ctx context.Context, tenantID, blobID uuid.UUID) (BlobMeta, error) {
 	db, release, err := b.tenantDB(ctx, tenantID)
 	if err != nil {

@@ -106,6 +106,7 @@ var builtinGroups = []BuiltinGroup{
 		{Key: KeyAppRead, Scope: ScopeTenant},
 		{Key: KeyFileRead, Scope: ScopeTenant},
 		{Key: KeyFileWrite, Scope: ScopeTenant},
+		{Key: KeyFileFetch, Scope: ScopeTenant},
 		{Key: KeyMediaRead, Scope: ScopeTenant},
 		{Key: KeyMediaInvoke, Scope: ScopeTenant},
 		{Key: KeyMCPRead, Scope: ScopeTenant},

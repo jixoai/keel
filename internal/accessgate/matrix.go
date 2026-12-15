@@ -591,6 +591,7 @@ var rules = []Rule{
 
 	// --- files ---------------------------------------------------------------
 	route(http.MethodPost, "/v1/files", ModeKey, access.KeyFileWrite),
+	route(http.MethodPost, "/v1/files/fetch", ModeKey, access.KeyFileFetch),
 	route(http.MethodGet, "/v1/files/{id}/meta", ModeKey, access.KeyFileRead),
 	route(http.MethodGet, "/v1/files/{id}/thumbnail", ModeKey, access.KeyFileRead),
 	route(http.MethodGet, "/v1/files/{id}", ModeKey, access.KeyFileRead),

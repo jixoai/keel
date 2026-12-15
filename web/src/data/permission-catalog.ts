@@ -101,6 +101,7 @@ export const CAPABILITIES: CapabilitySpec[] = [
   // Files.
   spec("file.read", "读取文件", "normal", TENANT_SCOPES),
   spec("file.write", "写入文件", "high", TENANT_SCOPES),
+  spec("file.fetch", "从链接抓取文件", "high", TENANT_SCOPES),
   // Media gateway.
   spec("media.read", "查看媒体能力", "normal", TENANT_SCOPES),
   spec("media.invoke", "调用媒体服务", "high", TENANT_SCOPES),
