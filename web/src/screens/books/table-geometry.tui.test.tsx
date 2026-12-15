@@ -57,7 +57,9 @@ const openApp = (width: number) => {
 const toIdentity = async (app: Awaited<ReturnType<typeof openApp>>) => {
   await app.press("id:books-settings");
   await app.waitFor("id:settings-page");
-  await app.press("id:settings-section-general");
+  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
+  await app.press("id:settings-group-team");
+  await app.press("id:settings-section-team");
   await app.waitFor("id:settings-chapters");
   await app.press("id:books-chapter-identity");
 };
@@ -65,7 +67,9 @@ const toIdentity = async (app: Awaited<ReturnType<typeof openApp>>) => {
 const toRecords = async (app: Awaited<ReturnType<typeof openApp>>) => {
   await app.press("id:books-settings");
   await app.waitFor("id:settings-page");
-  await app.press("id:settings-section-general");
+  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
+  await app.press("id:settings-group-team");
+  await app.press("id:settings-section-team");
   await app.waitFor("id:settings-chapters");
   await app.press("id:books-chapter-records");
   await app.waitFor("id:records-table");

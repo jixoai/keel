@@ -739,3 +739,50 @@ func TestModelsDocumentValidationEmptyProvidersBoundary(t *testing.T) {
 		}
 	})
 }
+
+// TestModelsDocumentAcceptsProviderLogo is the real-runtime half of the
+// provider-logo write path (issues #145/#161): modelcfg's strict nested decode
+// must accept the `logo: {fileId}` field the settings UI writes, while the
+// retired recipe shape is still refused. The ownership/completion/raster check
+// lives in harnessapi's settings write path and is tested there against a real
+// modelcfg runtime.
+func TestModelsDocumentAcceptsProviderLogo(t *testing.T) {
+	rt := bootWithLLM(t,
+		host.TenantConfig{Models: json.RawMessage(modelsDocument)},
+		testLLM(map[string]string{"TENANT_GW_KEY": "gw-key", "ANTHROPIC_API_KEY": "anthropic-key"}, "flat-key"))
+	t.Cleanup(func() { rt.Close(context.Background()) })
+
+	fileID := uuid.NewString()
+	logoDocument := strings.Replace(modelsDocument,
+		`"modelIds": ["deepseek-v4.1-flash"]},`,
+		`"modelIds": ["deepseek-v4.1-flash"], "logo": {"fileId": "`+fileID+`"}},`, 1)
+	if !strings.Contains(logoDocument, `"logo": {"fileId": "`+fileID+`"}`) {
+		t.Fatal("logo document rewrite failed")
+	}
+	if _, issues, err := rt.ValidateModelsDocument(json.RawMessage(logoDocument)); err != nil {
+		t.Fatalf("real runtime validate logo document: %v", err)
+	} else if len(issues) != 0 {
+		t.Fatalf("real runtime refused a valid provider logo: %+v", issues)
+	}
+	// The same document without the field still resolves.
+	if _, issues, err := rt.ValidateModelsDocument(json.RawMessage(modelsDocument)); err != nil {
+		t.Fatalf("real runtime validate base document: %v", err)
+	} else if len(issues) != 0 {
+		t.Fatalf("real runtime refused the base document: %+v", issues)
+	}
+	// The retired recipe shape is rejected by the strict nested decode, not
+	// silently accepted as an empty logo.
+	bad := strings.Replace(logoDocument, `"logo": {"fileId": "`+fileID+`"}`, `"logo": {"text": "A"}`, 1)
+	if _, issues, err := rt.ValidateModelsDocument(json.RawMessage(bad)); err != nil {
+		t.Fatalf("real runtime validate malformed logo: %v", err)
+	} else if len(issues) == 0 {
+		t.Fatal("real runtime accepted a retired provider-logo recipe")
+	}
+	// The shape requires the fileId: an empty object is not "no logo".
+	empty := strings.Replace(logoDocument, `"logo": {"fileId": "`+fileID+`"}`, `"logo": {}`, 1)
+	if _, issues, err := rt.ValidateModelsDocument(json.RawMessage(empty)); err != nil {
+		t.Fatalf("real runtime validate empty logo: %v", err)
+	} else if len(issues) == 0 {
+		t.Fatal("real runtime accepted an empty provider-logo object")
+	}
+}

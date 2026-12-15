@@ -24,6 +24,8 @@ const openAbout = async (width: number, injectNsh = true) => {
   });
   await app.press(width <= 767 ? "id:books-mobile-settings" : "id:books-settings");
   await app.waitFor("id:settings-page");
+  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
+  await app.press("id:settings-group-deployment");
   await app.press("id:settings-section-about");
   await app.waitFor("id:settings-about");
   return app;

@@ -82,7 +82,8 @@ test("TUI: 新建 Bot——人设直接写在表单里，创建后新账号与 B
   // The same flow created the account: it is searchable in the identity index.
   await view.press("id:books-settings");
   await view.waitFor("id:settings-page");
-  await view.press("id:settings-section-general");
+  await view.press("id:settings-group-team");
+  await view.press("id:settings-section-team");
   await view.waitFor("id:settings-chapters");
   await view.press("id:books-chapter-identity");
   await view.waitFor("id:identity-index");

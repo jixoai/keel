@@ -27,6 +27,23 @@ async function browserTarget(view: Awaited<ReturnType<typeof open>>) {
 
 const right = (box: { x: number; width: number }) => box.x + box.width;
 
+/** Scroll the settings content in small steps until `id` is fully on screen.
+ * The phone layout's vertical rhythm moved with the settings IA (#145), so a
+ * fixed scroll offset would measure the previous layout's position; this walks
+ * the reader's own gesture until the target is visible. */
+async function scrollIntoView(
+  view: Awaited<ReturnType<typeof open>>,
+  id: string,
+  step = 160,
+): Promise<ReturnType<typeof view.layout>> {
+  for (let i = 0; i < 60; i += 1) {
+    const box = view.layout(`id:${id}`);
+    if (box && !box.clipped) return box;
+    await view.scroll("id:settings-content", step);
+  }
+  return view.layout(`id:${id}`);
+}
+
 /** The card's content right edge at 390 (390 viewport, 68px rail, 16px page
  * padding, 1px border, 16px card padding). The design asserts `right <= 356`. */
 const PHONE_CARD_CONTENT_RIGHT = 356;
@@ -102,9 +119,8 @@ test("WEB: 390 模型接入——四段事实在卡片内容内，参数/配置�
   // P02-04: the model row's 参数 and the provider's 配置 are 44px targets.
   // The provider footer is below the phone's first viewport; scroll it in so
   // `clipped` measures the layout, not the scroll position.
-  await view.scroll("id:settings-content", 600);
-  const params = view.layout("id:provider-model-edit-s2api-deepseek-v4.1-flash");
-  const configure = view.layout("id:provider-configure-s2api");
+  const params = await scrollIntoView(view, "provider-model-edit-s2api-deepseek-v4.1-flash");
+  const configure = await scrollIntoView(view, "provider-configure-s2api");
   expect(params).toBeDefined();
   expect(configure).toBeDefined();
   expect(params!.width).toBeGreaterThanOrEqual(44);
@@ -146,7 +162,7 @@ test("WEB: 390 模型接入——四段事实在卡片内容内，参数/配置�
 
   // #126: a complete config with an unresolvable credential must not read
   // 可执行. The Anthropic row carries exactly that shape.
-  const anthropicState = view.layout("id:provider-model-state-anthropic-claude-sonnet-5");
+  const anthropicState = await scrollIntoView(view, "provider-model-state-anthropic-claude-sonnet-5");
   expect(anthropicState).toBeDefined();
   expect(anthropicState!.clipped).toBe(false);
   const anthropicTexts = view.texts();
@@ -208,8 +224,7 @@ test("WEB: 390 诊断触发器——按钮本体 44px", async () => {
   if (!(await browserTarget(view))) return;
   // The same kit trigger on the page's 诊断 disclosure: the 44px floor applies
   // to every touch-host CollapsibleTrigger, not only the dialog's 高级.
-  await view.scroll("id:settings-content", 4000);
-  const trigger = view.layout("id:settings-models-diagnostics");
+  const trigger = await scrollIntoView(view, "settings-models-diagnostics");
   expect(trigger).toBeDefined();
   expect(trigger!.height).toBeGreaterThanOrEqual(44);
   expect(trigger!.clipped).toBe(false);

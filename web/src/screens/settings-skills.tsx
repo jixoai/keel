@@ -23,6 +23,7 @@
 // scripts/deploy.sh is bytes. The page says so once, and the actual execution
 // path is the bash tool.
 import { Scroll, signal, Text, View } from "nsh";
+import { t } from "nsh/i18n";
 import type { SkillRecordView, SkillSourceView } from "../data/contract";
 import { store } from "../data/store";
 import {
@@ -42,6 +43,7 @@ import {
   FieldGroup,
   Input,
   Select,
+  Segmented,
   Separator,
   Skeleton,
   Switch,
@@ -71,6 +73,9 @@ const newSourceURL = signal("");
 const newSourceTrust = signal("trusted");
 const confirmRemoveSkill = signal<string | null>(null);
 const confirmRemoveSource = signal<string | null>(null);
+/** The section's two levels: what is installed, and how to add one. */
+type SkillsPane = "installed" | "addable";
+const skillsPane = signal<SkillsPane>("installed");
 
 const trustLabel = (trust: string | undefined): string => {
   switch (trust) {
@@ -502,6 +507,17 @@ export function SkillsSection() {
           }
         />
         <CardContent>
+          <Segmented
+            testID="settings-skills-tabs"
+            size="sm"
+            accessibilityLabel={t("settings.skills.tabsLabel")}
+            value={skillsPane()}
+            items={[
+              { id: "installed", label: t("settings.skills.tab.installed"), count: String(skills().length) },
+              { id: "addable", label: t("settings.skills.tab.addable") },
+            ]}
+            onSelect={(id) => skillsPane.set(id as SkillsPane)}
+          />
           <If when={store.skillsLoading() && !view()}>
             <LoadingRows />
           </If>
@@ -512,20 +528,25 @@ export function SkillsSection() {
               onRetry={() => void store.loadSkillsPanel(true)}
             />
           </If>
+          <If when={skillsPane() === "installed"}>
           <If when={!store.skillsLoading() && !store.skillsError() && skills().length === 0}>
             <Empty accessibilityLabel="还没有技能">
               <EmptyMedia icon="spark" tone="brand" />
               <EmptyContent>
                 <EmptyTitle label="还没有技能" />
-                <EmptyDescription label="在下方向 Agent 描述一条可复用的做法；或订阅一个本地技能目录后从那里安装。" />
+                <EmptyDescription label={t("settings.skills.empty.addable")} />
               </EmptyContent>
             </Empty>
           </If>
-          <View style={{ gap: space.md }}>
+          <View testID="settings-skills-installed" style={{ gap: space.md }}>
             {skills().map((skill) => (
               <SkillRow skill={skill} />
             ))}
           </View>
+          </If>
+          {/* A write's refusal belongs to the section, not to one tab: a
+              failed subscription removal must be visible while the reader is
+              on 可添加, where the removal was pressed. */}
           <If when={!!actionError()}>
             <View
               testID="settings-skills-action-error"
@@ -544,8 +565,8 @@ export function SkillsSection() {
               </If>
             </View>
           </If>
-          <Separator />
-          <View style={{ gap: space.md }}>
+          <If when={skillsPane() === "addable"}>
+          <View testID="settings-skills-addable" style={{ gap: space.md }}>
             <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
               从订阅源安装
             </Text>
@@ -662,9 +683,11 @@ export function SkillsSection() {
               />
             </View>
           </View>
+          </If>
         </CardContent>
       </Card>
 
+      <If when={skillsPane() === "addable"}>
       <Card testID="settings-skill-sources">
         <CardHeader
           title="订阅源"
@@ -737,6 +760,7 @@ export function SkillsSection() {
           </View>
         </CardContent>
       </Card>
+      </If>
 
       <DetailDialog />
 

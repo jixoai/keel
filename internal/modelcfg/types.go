@@ -1,7 +1,11 @@
 package modelcfg
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
 	"strings"
 )
 
@@ -280,6 +284,43 @@ type ProviderConfig struct {
 	// provider whose effective model family is decision without it cannot be
 	// executed by the decision adapter.
 	Decision *DecisionProviderConfig `json:"decision,omitempty"`
+	// Logo is the reader-uploaded provider mark (issue #145/#161). It is a
+	// presentation reference only: the settings write path proves the blob is
+	// this tenant's complete raster upload before storing the document. An
+	// absent logo keeps the builtin vendor mark.
+	Logo *ProviderLogoConfig `json:"logo,omitempty"`
+}
+
+// ProviderLogoConfig is the only accepted custom-logo shape: {"fileId":"..."}.
+// Custom UnmarshalJSON keeps the nested object strict (the surrounding
+// provider decode already disallows unknown fields); a retired text/pattern
+// recipe is refused instead of silently accepted.
+type ProviderLogoConfig struct {
+	FileID string `json:"fileId"`
+}
+
+func (l *ProviderLogoConfig) UnmarshalJSON(data []byte) error {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) == 0 || string(trimmed) == "null" {
+		*l = ProviderLogoConfig{}
+		return nil
+	}
+	dec := json.NewDecoder(bytes.NewReader(trimmed))
+	dec.DisallowUnknownFields()
+	var wire struct {
+		FileID string `json:"fileId"`
+	}
+	if err := dec.Decode(&wire); err != nil {
+		return fmt.Errorf(`logo must be {"fileId":"<uuid>"}: %w`, err)
+	}
+	if err := dec.Decode(new(struct{})); err != io.EOF {
+		return errors.New("logo must be one JSON object")
+	}
+	l.FileID = strings.TrimSpace(wire.FileID)
+	if l.FileID == "" {
+		return errors.New(`logo must be {"fileId":"<uuid>"}`)
+	}
+	return nil
 }
 
 // DecisionProviderConfig is the decision family's provider-level slice. The

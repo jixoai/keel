@@ -320,6 +320,12 @@ type settingsWriteResult struct {
 // its previous state — so the stored override never lies about what is serving,
 // and the client gets the reload error.
 func (s *Server) applyModelSettings(ctx context.Context, tenantID uuid.UUID, expectedRevision int64, document json.RawMessage) (settingsWriteResult, error) {
+	// Ownership first: a malformed or foreign provider logo is a field issue on
+	// the provider row, not a generic document decode error. The runtime's own
+	// decode then sees an already-verified logo shape.
+	if err := s.validateProviderLogos(ctx, tenantID, document); err != nil {
+		return settingsWriteResult{}, err
+	}
 	runtime := s.cfg.ModelSettingsRuntime
 	candidate, issues, err := runtime.ValidateModelsDocument(document)
 	if err != nil {
@@ -586,6 +592,100 @@ func (e *settingsProviderInUseError) Error() string {
 	return fmt.Sprintf(
 		"provider %s is referenced by %s; repoint those bindings or disable the provider instead of removing it",
 		strings.Join(providers, ", "), strings.Join(names, "; "))
+}
+
+// providerLogoWire is the only accepted provider-logo document shape:
+// {"fileId":"<uuid>"}. It mirrors store.ProjectLogo / a Bot image avatar.
+type providerLogoWire struct {
+	FileID string `json:"fileId"`
+}
+
+// validateProviderLogos refuses a models document whose providers carry a
+// custom logo that is not this tenant's complete raster image upload. It runs
+// before the store write, so a refused document never becomes the stored
+// override (and is never applied). A missing/absent logo is not an error; a
+// malformed one, a foreign or incomplete blob, and an SVG are.
+//
+// This is deliberately the same check as validatedProjectLogo / validateBotAvatar:
+// the store's blob metadata is the authority for ownership + completion, and
+// identityRasterMime is the one raster vocabulary (SVG carries script and is
+// not an identity image). Without an identity store this fails closed: a
+// document that names a logo is refused rather than stored unverified.
+func (s *Server) validateProviderLogos(ctx context.Context, tenantID uuid.UUID, document json.RawMessage) error {
+	trimmed := bytes.TrimSpace(document)
+	if len(trimmed) == 0 {
+		return nil
+	}
+	var envelope struct {
+		Providers []struct {
+			ID   string          `json:"id"`
+			Logo json.RawMessage `json:"logo"`
+		} `json:"providers"`
+	}
+	// Fail closed: a document whose provider envelope cannot be read is not a
+	// document this check can verify. The runtime would reject most such shapes
+	// too, but a logo must never pass unverified because the envelope decoded
+	// poorly.
+	if err := json.Unmarshal(trimmed, &envelope); err != nil {
+		return &settingsValidationError{issues: []modelcfg.Issue{{
+			Field:   "document",
+			Message: "providers must be an array of objects: " + err.Error(),
+		}}}
+	}
+	issues := make([]modelcfg.Issue, 0)
+	refuse := func(providerID, field, message string) {
+		path := "providers[]." + field
+		if providerID != "" {
+			path = "providers[" + providerID + "]." + field
+		}
+		issues = append(issues, modelcfg.Issue{Field: path, Message: message})
+	}
+	for _, provider := range envelope.Providers {
+		raw := bytes.TrimSpace(provider.Logo)
+		if len(raw) == 0 || string(raw) == "null" {
+			continue
+		}
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.DisallowUnknownFields()
+		var logo providerLogoWire
+		if err := dec.Decode(&logo); err != nil {
+			refuse(provider.ID, "logo", `logo must be {"fileId":"<uuid>"}; text/pattern/gradient recipes are not accepted`)
+			continue
+		}
+		if err := dec.Decode(new(struct{})); err != io.EOF {
+			refuse(provider.ID, "logo", "logo must be one JSON object")
+			continue
+		}
+		fileIDText := strings.TrimSpace(logo.FileID)
+		if fileIDText == "" {
+			refuse(provider.ID, "logo.fileId", "fileId is required")
+			continue
+		}
+		fileID, err := uuid.Parse(fileIDText)
+		if err != nil || fileID == uuid.Nil {
+			refuse(provider.ID, "logo.fileId", "fileId must be a UUID")
+			continue
+		}
+		if s.cfg.Identity == nil {
+			refuse(provider.ID, "logo.fileId", identityImageRefRefusal)
+			continue
+		}
+		meta, err := s.cfg.Identity.BlobMetaOf(ctx, tenantID, fileID)
+		if errors.Is(err, store.ErrNoBlob) {
+			refuse(provider.ID, "logo.fileId", identityImageRefRefusal)
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !meta.Complete || !identityRasterMime(meta.Mime) {
+			refuse(provider.ID, "logo.fileId", identityImageRefRefusal)
+		}
+	}
+	if len(issues) > 0 {
+		return &settingsValidationError{issues: issues}
+	}
+	return nil
 }
 
 // writeSettingsError maps the write path's failures onto the wire: a rejected

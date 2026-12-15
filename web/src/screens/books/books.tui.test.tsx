@@ -52,7 +52,9 @@ const openManagement = async (
 ) => {
   await view.press(mobile ? "id:books-mobile-settings" : "id:books-settings");
   await view.waitFor("id:settings-page");
-  await view.press("id:settings-section-general");
+  if (view.shows("id:settings-back-section")) await view.press("id:settings-back-section");
+  await view.press("id:settings-group-team");
+  await view.press("id:settings-section-team");
   await view.waitFor("id:settings-chapters");
   await view.press(`id:books-chapter-${chapter}`);
 };
@@ -89,10 +91,16 @@ test("TUI: 系统栏是全局壳，章节只留四个日常章；身份/记录�
   expect(phone.shows("id:books-mobile-settings")).toBe(true);
   await phone.press("id:books-mobile-settings");
   await phone.waitFor("id:settings-page");
-  await phone.press("id:settings-section-general");
+  await phone.press("id:settings-back-section");
+  await phone.press("id:settings-group-account");
+  await phone.press("id:settings-section-account");
   await phone.waitFor("id:settings-live");
-  expect(phone.shows("id:settings-todo")).toBe(true);
   expect(phone.shows("id:settings-logout")).toBe(true);
+  await phone.press("id:settings-back-section");
+  await phone.press("id:settings-group-team");
+  await phone.press("id:settings-section-team");
+  await phone.waitFor("id:settings-chapters");
+  expect(phone.shows("id:settings-todo")).toBe(true);
   expect(phone.shows("id:books-chapter-identity")).toBe(true);
   expect(phone.shows("id:books-chapter-records")).toBe(true);
   await phone.press("id:books-chapter-identity");
@@ -613,7 +621,9 @@ test("TUI: 英文与语言切换——身份界面双语，设置里的选择即
   });
   await view.press("id:books-settings");
   await view.waitFor("id:settings-page");
-  await view.press("id:settings-section-general");
+  if (view.shows("id:settings-back-section")) await view.press("id:settings-back-section");
+  await view.press("id:settings-group-team");
+  await view.press("id:settings-section-team");
   await view.waitFor("id:settings-chapters");
   await view.press("id:books-chapter-identity");
   await view.waitFor("id:identity-index");
@@ -631,6 +641,8 @@ test("TUI: 英文与语言切换——身份界面双语，设置里的选择即
   // Settings → Appearance: switching to 中文 updates the same surface at once.
   await view.press("id:books-settings");
   await view.waitFor("id:settings-page");
+  if (view.shows("id:settings-back-section")) await view.press("id:settings-back-section");
+  await view.press("id:settings-group-appearance");
   await view.press("id:settings-section-appearance");
   await view.waitFor("id:settings-appearance");
   expect(view.texts()).toContain("Language");

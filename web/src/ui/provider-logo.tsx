@@ -6,6 +6,7 @@
 // | prop | type | default | notes |
 // |---|---|---|---|
 // | providerId | string? | – | the document's provider id (aliases resolve in `provider-logos.ts`) |
+// | logoFileId | string? | – | a reader-uploaded raster mark (a provider document's `logo.fileId`); it wins over the builtin mark |
 // | size | "sm" \| "md" \| "lg" | "md" | 16 / 20 / 26 px, from `iconSize` and `box` tokens |
 // | accessibilityLabel | string? | – | absent keeps the mark decorative (the adjacent text names the provider) |
 // | testID | string? | – | `id:` selector for tests; a terminal fallback uses `<testID>-fallback` |
@@ -28,6 +29,7 @@ import {
   type ProviderLogoSize,
 } from "../data/provider-logos";
 import { Icon, type IconName } from "./icons";
+import { StoredIcon } from "./stored-icon";
 import { box, color, corners, iconSize, radius } from "./kit";
 
 /** The one box a size role means. It never depends on an asset's state: the
@@ -112,6 +114,10 @@ export function providerLogoTerminalView(
 export function ProviderLogo(props: {
   providerId?: string | null;
   size?: ProviderLogoSize;
+  /** A stored raster image (the provider document's `logo.fileId`). It is
+   * drawn through the identity-image consumer, and a load failure falls back
+   * to the builtin vendor mark, never a broken tile. */
+  logoFileId?: string | null;
   accessibilityLabel?: string;
   testID?: string;
   terminalFallback?: ProviderLogoTerminalFallback;
@@ -127,6 +133,38 @@ export function ProviderLogo(props: {
     return (
       <View testID={props.testID === undefined ? undefined : `${props.testID}-fallback`}>
         <Icon name={terminal.fallback.name} size={terminal.fallback.size} tint={terminal.fallback.tint} />
+      </View>
+    );
+  }
+  const customLogo = () => (props.logoFileId ?? "").trim();
+  // A custom mark goes through the one identity-image consumer (`StoredIcon`):
+  // it resolves the fileId to a fixture URL or the live blob route and mints
+  // the web ticket. A failed load renders the builtin mark in the same box.
+  if (customLogo() !== "") {
+    const square = providerLogoBox(props.size ?? "md");
+    return (
+      <View
+        testID={props.testID}
+        accessibilityLabel={props.accessibilityLabel}
+        accessibilityElementsHidden={props.accessibilityLabel === undefined}
+        style={[
+          { width: square, height: square, flexShrink: 0, overflow: "hidden" },
+          props.style ?? null,
+        ]}
+      >
+        <StoredIcon
+          fileId={customLogo()}
+          size={square}
+          shape="rounded"
+          testID={props.testID === undefined ? undefined : `${props.testID}-image`}
+          fallback={
+            <ProviderLogo
+              providerId={props.providerId}
+              size={props.size}
+              terminalFallback={props.terminalFallback}
+            />
+          }
+        />
       </View>
     );
   }

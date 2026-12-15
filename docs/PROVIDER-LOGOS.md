@@ -121,3 +121,24 @@ node scripts/provider-logos-evidence.mjs before|after   # 证据
 
 `kit-icon-lint` 的 `inline-svg-path` 只拦页面内联 path；本实现把 path 留在
 `web/assets/` 的 SVG 文件里，由 `<Image>` 加载，因此不需要豁免。
+
+## 7. 读者上传的自定义 logo（#145/#161）
+
+内置厂商 mark 是默认值；读者可以在「设置 → 模型与 Provider → 配置 → Logo」
+上传自己的图片。
+
+- 素材：PNG / JPEG / WebP / GIF，≤ 2 MB；选取走 `Picker.pickFiles`，终端宿主
+  明确说「不支持文件选择」，不画假按钮。
+- 通道：与项目 logo、Bot 头像同一条身份图片管线（`uploadIconBlob` →
+  `StoredIcon`）；Provider 文档只存 `logo: { fileId }`，不存字节、不建第二套
+  头像存储。
+- 预览：`ProviderLogo` 的 `logoFileId` 走 `StoredIcon`；加载失败或字段缺失
+  都回退到内置厂商 mark（未知 id 仍是中性占位）。
+- 服务端校验：`PUT /v1/settings/models` 对每个 provider 的 `logo.fileId`
+  做与项目 logo / Bot 头像相同的检查（`BlobMetaOf` 租户归属 + complete +
+  `identityRasterMime`）；foreign / incomplete / unknown / SVG 都是 400 字段错误，
+  文档不落库、不 apply。
+- 文档形状：`web/src/data/provider-logo.ts` 的 `parseProviderLogo` /
+  `withProviderLogo` 是唯一读写入口；未带 `logo` 的旧文档不需要迁移。
+- 证据与测试：`web/src/screens/settings-provider-logo.test.ts`（纯映射与
+  拒收规则）、`settings-provider-logo.tui.test.tsx`（预览/回退/上传保存）。

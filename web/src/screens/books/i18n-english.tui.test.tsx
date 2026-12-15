@@ -19,7 +19,8 @@ const app = (width = 1440) => {
 const openIdentity = async (view: Awaited<ReturnType<typeof app>>) => {
   await view.press("id:books-settings");
   await view.waitFor("id:settings-page");
-  await view.press("id:settings-section-general");
+  await view.press("id:settings-group-team");
+  await view.press("id:settings-section-team");
   await view.waitFor("id:settings-chapters");
   await view.press("id:books-chapter-identity");
   await view.waitFor("id:identity-index");
@@ -165,6 +166,7 @@ test("English: Settings → Appearance is translated", async () => {
   const view = await app();
   await view.press("id:books-settings");
   await view.waitFor("id:settings-page");
+  await view.press("id:settings-group-appearance");
   await view.press("id:settings-section-appearance");
   await view.waitFor("id:settings-appearance");
   const page = view.texts().join("\n");

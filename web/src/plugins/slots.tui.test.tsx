@@ -33,6 +33,9 @@ test("TUI: 系统栏的插件槽渲染 chunk 贡献，侧栏与设置同时保�
 test("TUI: 设置页渲染 action 与 settings-section 贡献", async () => {
   const app = await openApp();
   await app.press("label:打开设置");
+  await app.waitFor("id:settings-page");
+  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
+  await app.press("id:settings-group-skills");
   await app.press("id:settings-section-plugins");
   await app.waitFor("text:W12 插件设置区");
   await app.waitFor("text:W12 插件动作");

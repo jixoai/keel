@@ -1,0 +1,87 @@
+# settings-ia Specification
+
+## Purpose
+
+The settings page is a navigation-first surface: six groups, one section per
+page, one resizable frame across widths, and five honest states per data page.
+Issues #145/#161.
+
+## Requirements
+
+### Requirement: Group → section navigation
+
+The settings page MUST present the six groups from one table
+(`web/src/screens/settings-nav.ts`), and every section MUST belong to exactly
+one group. Selecting a group MUST open its first section. No component pile
+MUST remain as a first-level page.
+
+#### Scenario: the settings home
+
+- **WHEN** the reader opens `/settings`
+- **THEN** the six group cards are the secondary navigation
+- **AND** 能力 is not a first-level entry
+
+#### Scenario: one section per page
+
+- **WHEN** the reader selects a group
+- **THEN** the section rail lists only that group's sections
+- **AND** selecting a section mounts only that section's body
+
+### Requirement: Every section is addressable
+
+Every section MUST have its own URL (`/settings/<section>`) and a back path to
+the settings home. A deep link and the browser back button MUST land on the
+page they name; an unknown segment MUST render the home, never a guessed
+section.
+
+#### Scenario: deep link and back
+
+- **WHEN** the page opens at `/settings/about`
+- **THEN** the about section renders inside 部署与诊断
+- **AND** the back path returns to `/settings`
+
+### Requirement: 能力 is deployment diagnostics
+
+「能力」 MUST NOT be a first-level settings destination. It MUST live under
+部署与诊断 as a read-only page, gated by `model.read`, showing availability,
+environment variable NAMES and provider reasons — never URLs, keys or raw
+runtime errors.
+
+### Requirement: A resizable, responsive frame
+
+At ≥1280 the page MUST use the #147 `ResizablePane` (group rail · section rail ·
+content) with drag, keyboard steps, double-click reset and device persistence
+under the `keel:pane:*` keys. 768–1279 MUST keep the group rail and a section
+tab strip; <768 MUST be one column. The splitter's idle hairline MUST be
+visible and its hover/press/drag line high-contrast with the `ew-resize` cursor.
+
+#### Scenario: width survives a reload
+
+- **GIVEN** the reader moved the group rail's boundary
+- **WHEN** the page reloads
+- **THEN** the rail mounts at the committed width
+
+#### Scenario: keyboard alternative
+
+- **GIVEN** the splitter grip has the focus
+- **WHEN** the reader presses an arrow key
+- **THEN** the column moves by the kit's step and persists it
+
+### Requirement: Provider custom logo
+
+A reader MUST be able to upload one raster image (PNG/JPEG/WebP/GIF, ≤ 2 MB)
+for a provider through the identity-image pipeline. The provider document MUST
+persist only `logo: { fileId }`. A preview MUST read the same reference; a
+missing or failed mark MUST fall back to the builtin vendor mark. The terminal
+host MUST say file selection is unavailable.
+
+The settings write path MUST refuse a `logo.fileId` that is not the tenant's
+complete raster upload (foreign, incomplete, unknown, malformed or SVG) with a
+400 field issue and no store write or apply, using the same blob-metadata and
+`identityRasterMime` check as a project logo / Bot avatar.
+
+### Requirement: Five states
+
+Every moved data-backed page MUST draw loading, empty, error, permission and
+success. The page-level permission face MUST name the missing key and MUST NOT
+mount the section body.
