@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-15T09:03:54.472Z",
-  "sourceHead": "00737d6476de89104e54963a5cfc04e367fc317e",
-  "treeDirty": true,
+  "generatedAt": "2026-12-15T09:42:19.417Z",
+  "sourceHead": "a2ec242cfda1dde9dc35d1a369569e5854ab4974",
+  "treeDirty": false,
   "packageSha": "cb0d284ff6e27a1dc12e8c5cbcfe6c27b14602979f90aa218472e7b3ba003caf",
   "build": "web (nsh package --target web)",
   "widths": [
