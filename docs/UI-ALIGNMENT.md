@@ -358,6 +358,10 @@ kit 语义**——同一个 `ResizePaneGrip`、同一组 `resizeHandleStepPx` �
 - 回退渐变的两端是主题令牌 `shell-surface-from` / `shell-surface-to`；前景与次要前景对
   两端都必须 ≥ 4.5:1（WCAG AA），由 `materials.test.ts` 直接读主题令牌测量。
 - 主区仍绘制 `color.background`；材质只属于外壳表面，不铺到会话正文上。
+- 二级导航（会话索引）是原生 `ResizablePanel`：nsh 0.9.0 由面板自身绘制不透明表面，因此它只承载
+  材质 tint，不能采样窗口材质；真正采样系统材质的是**一级导航列表**与**系统栏/工作区 header**。
+  该缺口已在规范（`openspec/changes/keel-shell-nav-material/specs/app-shell/spec.md` 的
+  「原生可调整面板」场景）要求如实标注，不得声称面板为 vibrancy。
 - 一级导航是 208px 带文字列表（768–1023px 为 168px 下限），分节标题 + 图标/文字行 +
   单一选中 pill；系统栏按钮收起后整列隐藏（二级导航与主区保持原位），选择持久化。
 - 手机（≤767px）一级导航在底部：最多 4 项 + 「更多」；「更多」是完整长列表的

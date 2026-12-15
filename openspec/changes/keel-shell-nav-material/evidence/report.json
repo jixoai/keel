@@ -1,7 +1,7 @@
 {
   "change": "keel-shell-nav-material",
-  "generatedAt": "2026-12-15T20:07:17.880Z",
-  "head": "4603dfd3ce96ecda38eb179b26f67f24a810e77d",
+  "generatedAt": "2026-12-15T21:15:57.111Z",
+  "head": "1cd432df109d2f1a66c4b5b996ca23715a244206",
   "dirty": false,
   "phases": {
     "before": {
@@ -9,17 +9,22 @@
       "dirty": false,
       "build": "/tmp/keel-381/before3/Keel",
       "indexSha256": "737d6d54868730e029cbce7d1e2f7e5e1f873a73008e0d7fa848fb7a2118e91c",
-      "capturedAt": "2026-12-15T20:04:45.943Z"
+      "capturedAt": "2026-12-15T21:15:08.032Z"
     },
     "after": {
-      "head": "4603dfd3ce96ecda38eb179b26f67f24a810e77d",
+      "head": "1cd432df109d2f1a66c4b5b996ca23715a244206",
       "dirty": false,
-      "build": "/tmp/keel-381/after3/Keel",
-      "indexSha256": "47a51fef2ff211857d4b7b265dc258cb766582d4b49c1aa974414b6ae7f79f69",
-      "capturedAt": "2026-12-15T20:07:17.880Z"
+      "build": "/tmp/keel-381-fix/after/Keel",
+      "indexSha256": "cc4026f682443036ef4574d377ed0c95c251412c4bd213b87d007a60ba176780",
+      "capturedAt": "2026-12-15T21:15:57.111Z"
     }
   },
   "checks": [
+    {
+      "name": "app is settled with no login overlay dark-1280",
+      "pass": true,
+      "detail": "0 login node(s), 1 workspace shell(s)"
+    },
     {
       "name": "rail is the labelled 208px list dark-1280",
       "pass": true,
@@ -41,6 +46,11 @@
       "detail": "height 52"
     },
     {
+      "name": "rail gradient spans the theme tokens dark-1280",
+      "pass": true,
+      "detail": "top #20261f (expected #20261f, delta 0.11), bottom #161b17 (expected #161b17, delta 0.11); span 11 vs tokens 11"
+    },
+    {
       "name": "collapsed rail is fully hidden dark-1280",
       "pass": true,
       "detail": "0 rail nodes"
@@ -49,6 +59,11 @@
       "name": "collapsed layout starts at the window edge dark-1280",
       "pass": true,
       "detail": "sidebar x 0, main right 1280"
+    },
+    {
+      "name": "app is settled with no login overlay dark-390",
+      "pass": true,
+      "detail": "0 login node(s), 1 workspace shell(s)"
     },
     {
       "name": "phone bar holds exactly four entries + 更多 dark-390",
@@ -64,6 +79,11 @@
       "name": "更多 sheet lists the complete navigation dark-390",
       "pass": true,
       "detail": "4 chapter rows + 1 settings row"
+    },
+    {
+      "name": "app is settled with no login overlay light-1280",
+      "pass": true,
+      "detail": "0 login node(s), 1 workspace shell(s)"
     },
     {
       "name": "rail is the labelled 208px list light-1280",
@@ -86,6 +106,11 @@
       "detail": "height 52"
     },
     {
+      "name": "rail gradient spans the theme tokens light-1280",
+      "pass": true,
+      "detail": "top #f5f9f2 (expected #f5f9f2, delta 0.11), bottom #eaf2e7 (expected #eaf2e7, delta 0.11); span 11 vs tokens 11"
+    },
+    {
       "name": "collapsed rail is fully hidden light-1280",
       "pass": true,
       "detail": "0 rail nodes"
@@ -94,6 +119,11 @@
       "name": "collapsed layout starts at the window edge light-1280",
       "pass": true,
       "detail": "sidebar x 0, main right 1280"
+    },
+    {
+      "name": "app is settled with no login overlay light-390",
+      "pass": true,
+      "detail": "0 login node(s), 1 workspace shell(s)"
     },
     {
       "name": "phone bar holds exactly four entries + 更多 light-390",
@@ -309,6 +339,40 @@
       "toRatio": 12.66,
       "minRatio": 12.66,
       "material": "linear-gradient(rgb(245, 249, 242) 0%, rgb(234, 242, 231) 100%)"
+    }
+  ],
+  "railGradient": [
+    {
+      "phase": "after",
+      "theme": "dark",
+      "width": 1280,
+      "surface": "rail",
+      "topY": 17,
+      "bottomY": 1679,
+      "top": "#20261f",
+      "bottom": "#161b17",
+      "expectedTop": "#20261f",
+      "expectedBottom": "#161b17",
+      "topDelta": 0.11,
+      "bottomDelta": 0.11,
+      "span": 11,
+      "tokenSpan": 11
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "width": 1280,
+      "surface": "rail",
+      "topY": 17,
+      "bottomY": 1679,
+      "top": "#f5f9f2",
+      "bottom": "#eaf2e7",
+      "expectedTop": "#f5f9f2",
+      "expectedBottom": "#eaf2e7",
+      "topDelta": 0.11,
+      "bottomDelta": 0.11,
+      "span": 11,
+      "tokenSpan": 11
     }
   ],
   "geometry": [
@@ -633,7 +697,7 @@
       "height": 69
     }
   ],
-  "nativeNote": "macOS 27.2.1 (AppKit dev host), captured over a bright backdrop window: the primary list and top bar show Liquid Glass with the theme tint (a blurred bright band crosses the rail). The session column is a native ResizablePanel, which nsh 0.9.0 draws with its own opaque surface, so it carries the same tint but cannot sample the window material; stated as a gap. Windows Mica and the Linux gradient are code-path-only; the Web gradient is captured in headless Chrome.",
+  "nativeNote": "macOS 27.2.1 (AppKit dev host), captured over a bright backdrop window. Measured pixels: the primary list/rail is flat rgb(47, 49, 47) across its area; no bright band crosses the rail. The session column is a native ResizablePanel that nsh 0.9.0 draws with its own opaque surface, so it carries the material tint but cannot sample the window material; the primary list and top bar request the system material. Windows Mica and the Linux gradient are code-path-only; the Web gradient is captured in headless Chrome.",
   "nativeShots": [
     "screens/native/macos-27.2-liquid-glass-rail.png",
     "screens/native/macos-27.2-liquid-glass-window.png"

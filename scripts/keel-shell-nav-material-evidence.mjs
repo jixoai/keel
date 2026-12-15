@@ -39,6 +39,7 @@ import { createRequire } from "node:module";
 import { execSync } from "node:child_process";
 import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { inflateSync } from "node:zlib";
 
 const REPO = fileURLToPath(new URL("../", import.meta.url));
 const CHANGE = "keel-shell-nav-material";
@@ -55,6 +56,9 @@ const DIST_ARG = process.argv.includes("--dist")
 const HEADLESS = (process.env.E2E_HEADLESS || "true") !== "false";
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const PLAYWRIGHT = process.env.PLAYWRIGHT_CORE || "playwright-core";
+// What the native capture's pixels show, stated only as measured (issue #381
+// follow-up: the earlier note claimed a bright band that is not in the image).
+const NATIVE_NOTE = "macOS 27.2.1 (AppKit dev host), captured over a bright backdrop window. Measured pixels: the primary list/rail is flat rgb(47, 49, 47) across its area; no bright band crosses the rail. The session column is a native ResizablePanel that nsh 0.9.0 draws with its own opaque surface, so it carries the material tint but cannot sample the window material; the primary list and top bar request the system material. Windows Mica and the Linux gradient are code-path-only; the Web gradient is captured in headless Chrome.";
 const THEMES = ["dark", "light"];
 const VIEWPORTS = [
   { width: 1280, height: 900, name: "desktop" },
@@ -201,7 +205,156 @@ const contrast = (a, b) => {
 };
 const hex = (rgb) => `#${rgb.map((part) => Math.round(part).toString(16).padStart(2, "0")).join("")}`;
 
-async function capture(page, theme, viewport, phase, checks, shots, contrastRows, geometry) {
+/** Decode an 8-bit, non-interlaced RGB/RGBA PNG (the screenshot shape). */
+function decodePng(buffer) {
+  let width = 0;
+  let height = 0;
+  let bitDepth = 0;
+  let colorType = 0;
+  let interlace = 0;
+  const idat = [];
+  let position = 8;
+  while (position < buffer.length) {
+    const length = buffer.readUInt32BE(position);
+    const type = buffer.toString("ascii", position + 4, position + 8);
+    const data = buffer.subarray(position + 8, position + 8 + length);
+    if (type === "IHDR") {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      bitDepth = data[8];
+      colorType = data[9];
+      interlace = data[12];
+    } else if (type === "IDAT") idat.push(data);
+    else if (type === "IEND") break;
+    position += 12 + length;
+  }
+  if (bitDepth !== 8 || interlace !== 0 || (colorType !== 2 && colorType !== 6)) {
+    throw new Error(`unsupported PNG: depth=${bitDepth} color=${colorType} interlace=${interlace}`);
+  }
+  const channels = colorType === 6 ? 4 : 3;
+  const stride = width * channels;
+  const raw = inflateSync(Buffer.concat(idat));
+  const out = Buffer.alloc(height * stride);
+  let cursor = 0;
+  let previous = Buffer.alloc(stride);
+  for (let y = 0; y < height; y += 1) {
+    const filter = raw[cursor];
+    cursor += 1;
+    const row = raw.subarray(cursor, cursor + stride);
+    cursor += stride;
+    const current = Buffer.alloc(stride);
+    for (let x = 0; x < stride; x += 1) {
+      const left = x >= channels ? current[x - channels] : 0;
+      const up = previous[x];
+      const upLeft = x >= channels ? previous[x - channels] : 0;
+      let value = row[x];
+      if (filter === 1) value += left;
+      else if (filter === 2) value += up;
+      else if (filter === 3) value += (left + up) >> 1;
+      else if (filter === 4) {
+        const p = left + up - upLeft;
+        const pa = Math.abs(p - left);
+        const pb = Math.abs(p - up);
+        const pc = Math.abs(p - upLeft);
+        value += pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft;
+      }
+      current[x] = value & 0xff;
+    }
+    current.copy(out, y * stride);
+    previous = current;
+  }
+  return { width, height, channels, samples: out };
+}
+
+function median(values) {
+  const sorted = [...values].sort((left, right) => left - right);
+  const middle = sorted.length >> 1;
+  return sorted.length % 2 === 0 ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle];
+}
+
+/** The background colour of one screenshot row: the median of each channel
+ * (text and icons are a minority of a chrome row). */
+function rowBackground(image, y) {
+  const channels = [[], [], []];
+  for (let x = 0; x < image.width; x += 1) {
+    const at = (y * image.width + x) * image.channels;
+    for (let channel = 0; channel < 3; channel += 1) channels[channel].push(image.samples[at + channel]);
+  }
+  return channels.map(median);
+}
+
+const channelSpan = (a, b) => Math.max(...a.map((value, index) => Math.abs(value - b[index])));
+const maxDelta = (a, b) => Math.max(...a.map((value, index) => Math.abs(value - b[index])));
+const mix = (a, b, t) => a.map((value, index) => value + (b[index] - value) * t);
+
+/** Compare the rail's rendered pixels with the gradient the browser computed.
+ * The assertion is the real span between the theme stops (11 units on these
+ * tokens), not a washed-out few units from a boot crossfade. */
+function measureRailGradient(file, stops) {
+  const image = decodePng(readFileSync(file));
+  const topY = Math.max(1, Math.round(image.height * 0.01));
+  const bottomY = Math.min(image.height - 2, Math.round(image.height * 0.99));
+  const top = rowBackground(image, topY);
+  const bottom = rowBackground(image, bottomY);
+  const expectedTop = mix(stops[0], stops[1], (topY + 0.5) / image.height);
+  const expectedBottom = mix(stops[0], stops[1], (bottomY + 0.5) / image.height);
+  return {
+    topY,
+    bottomY,
+    top: hex(top),
+    bottom: hex(bottom),
+    expectedTop: hex(expectedTop),
+    expectedBottom: hex(expectedBottom),
+    topDelta: Number(maxDelta(top, expectedTop).toFixed(2)),
+    bottomDelta: Number(maxDelta(bottom, expectedBottom).toFixed(2)),
+    span: Number(channelSpan(top, bottom).toFixed(2)),
+    tokenSpan: Number(channelSpan(stops[0], stops[1]).toFixed(2)),
+  };
+}
+
+/** Wait until the boot crossfade is over: the login gate is gone, the shell
+ * is fully opaque and no finite animation is still running. Then wait two
+ * frames so the settled tree is what the screenshot records. */
+async function waitForSettled(page, viewport) {
+  const desktop = viewport.width > 767;
+  await page.waitForFunction(
+    ({ desktop }) => {
+      const login = document.querySelector('[data-testid="login-gate"]');
+      if (login) return false;
+      if ((document.body.innerText || "").includes("登录 Keel")) return false;
+      const shell = document.querySelector('[data-testid="workspace-shell"]');
+      if (!shell) return false;
+      const shellBox = shell.getBoundingClientRect();
+      if (shellBox.width < 1 || shellBox.height < 1) return false;
+      if (Number(getComputedStyle(shell).opacity) < 1) return false;
+      const nav = document.querySelector(desktop ? '[data-testid="books-rail"]' : '[data-testid="books-tabbar"]');
+      if (!nav) return false;
+      const navBox = nav.getBoundingClientRect();
+      if (navBox.width < 1 || navBox.height < 1) return false;
+      if (Number(getComputedStyle(nav).opacity) < 1) return false;
+      // The boot crossfade is a finite opacity animation on the new shell.
+      const root = document.querySelector(".nsh-root") ?? document.body;
+      const moving = root.getAnimations({ subtree: true }).some((animation) => {
+        if (animation.playState !== "running") return false;
+        const timing = animation.effect && typeof animation.effect.getComputedTiming === "function"
+          ? animation.effect.getComputedTiming()
+          : null;
+        return timing ? Number.isFinite(Number(timing.endTime)) : false;
+      });
+      if (moving) return false;
+      // The fixture's content and its restored zh-CN labels must be present.
+      return (document.body.innerText || "").includes("Bots") && (nav.innerText || "").includes("工作");
+    },
+    { desktop },
+    { timeout: 60_000 },
+  );
+  await page.evaluate(() => (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => null));
+  await page.evaluate(() => new Promise((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve(null)));
+  }));
+}
+
+async function capture(page, theme, viewport, phase, checks, shots, contrastRows, geometry, railGradientRows) {
   const label = `${theme}-${viewport.width}`;
   // The baseline is photographed and measured, not judged: its rail is the old
   // 80px one and its phone bar has five entries.
@@ -221,13 +374,15 @@ async function capture(page, theme, viewport, phase, checks, shots, contrastRows
   await page.goto(`${page.baseURL}?fixture=1`, { waitUntil: "load", timeout: 60_000 });
   await page.locator('[data-testid="keel-system-bar"]').waitFor({ state: "visible", timeout: 60_000 });
   await page.locator('[data-testid="books-shell"]').waitFor({ state: "visible", timeout: 60_000 });
-  // The stored zh-CN preference is restored asynchronously at boot; the ink
-  // measurement and the shots wait for it so the labels are the fixture's.
-  await page.waitForFunction(
-    () => (document.body.innerText || "").includes("设置"),
-    undefined,
-    { timeout: 30_000 },
-  ).catch(() => {});
+  // Settle before any measurement or shot: the auth `<If>` crossfades the
+  // login gate and the shell for 220ms, and a shot taken then ghosts the login
+  // card and washes the rail's gradient toward the theme background.
+  await waitForSettled(page, viewport);
+  assert({
+    name: `app is settled with no login overlay ${label}`,
+    pass: (await count("login-gate")) === 0 && (await count("workspace-shell")) === 1 && (await count("books-shell")) === 1,
+    detail: `${await count("login-gate")} login node(s), ${await count("workspace-shell")} workspace shell(s)`,
+  });
 
   const barBox = await box("keel-system-bar");
   geometry.push({
@@ -267,13 +422,22 @@ async function capture(page, theme, viewport, phase, checks, shots, contrastRows
       detail: header ? `height ${header.height}` : "missing",
     });
 
-    await page.locator('[data-testid="books-rail"]').screenshot({
-      path: join(SHOTS, phase, `${theme}-${viewport.width}-rail.png`),
-    });
+    const railShot = join(SHOTS, phase, `${theme}-${viewport.width}-rail.png`);
+    await page.locator('[data-testid="books-rail"]').screenshot({ path: railShot });
     await shot("expanded");
 
     const ink = await page.evaluate(computedInk);
     if (ink.rail && ink.rail.stops.length >= 2) {
+      const gradient = measureRailGradient(railShot, ink.rail.stops);
+      railGradientRows.push({
+        phase, theme, width: viewport.width, surface: "rail", ...gradient,
+      });
+      assert({
+        name: `rail gradient spans the theme tokens ${label}`,
+        pass: gradient.topDelta <= 2 && gradient.bottomDelta <= 2 &&
+          Math.abs(gradient.span - gradient.tokenSpan) <= 2 && gradient.span >= 8,
+        detail: `top ${gradient.top} (expected ${gradient.expectedTop}, delta ${gradient.topDelta}), bottom ${gradient.bottom} (expected ${gradient.expectedBottom}, delta ${gradient.bottomDelta}); span ${gradient.span} vs tokens ${gradient.tokenSpan}`,
+      });
       const [from, to] = ink.rail.stops;
       for (const [role, color] of [["foreground", ink.rail.foreground], ["muted", ink.rail.muted]]) {
         const parsed = color ? /rgba?\(([^)]+)\)/.exec(color) : null;
@@ -380,6 +544,7 @@ async function runPhase() {
   const checks = [];
   const shots = [];
   const contrastRows = [];
+  const railGradientRows = [];
   const geometry = [];
   try {
     for (const theme of THEMES) {
@@ -401,7 +566,7 @@ async function runPhase() {
           localStorage.removeItem(`${prefix}keel:shell:primary-nav-collapsed`);
         }, theme);
         try {
-          await capture(page, theme, viewport, PHASE, checks, shots, contrastRows, geometry);
+          await capture(page, theme, viewport, PHASE, checks, shots, contrastRows, geometry, railGradientRows);
         } catch (error) {
           checks.push({
             name: `${theme} ${viewport.width}: capture step`,
@@ -460,8 +625,9 @@ async function runPhase() {
     // A rerun of one phase replaces that phase's rows; the other phase is kept.
     shots: mergePhase(previous?.shots, shots, (shot) => !String(shot.file).startsWith(`screens/${PHASE}/`)),
     contrast: mergePhase(previous?.contrast, contrastRows, (row) => row.phase !== PHASE),
+    railGradient: mergePhase(previous?.railGradient, railGradientRows, (row) => row.phase !== PHASE),
     geometry: mergePhase(previous?.geometry, geometry, (row) => row.phase !== PHASE),
-    nativeNote: process.env.E2E_NATIVE_NOTE || "",
+    nativeNote: process.env.E2E_NATIVE_NOTE || NATIVE_NOTE,
     nativeShots: existsSync(join(SHOTS, "native"))
       ? readdirSync(join(SHOTS, "native")).filter((file) => file.endsWith(".png")).sort().map((file) => `screens/native/${file}`)
       : [],
@@ -513,7 +679,7 @@ function coverage(report) {
     },
     {
       file: "web/src/ui/kit/layout/materials.ts",
-      evidence: "src/ui/kit/layout/materials.test.ts (9 cases) + the contrast table below",
+      evidence: "src/ui/kit/layout/materials.test.ts (13 cases, incl. the version guard) + the contrast and rail-gradient tables below",
       pointer: "materials.test.ts",
     },
     {
@@ -635,6 +801,9 @@ function writeReport(report) {
   const contrast = report.contrast.map((row) =>
     `<tr><td>${row.theme}</td><td>${row.width}</td><td>${row.surface}</td><td>${row.role}</td><td><code>${row.ink}</code></td><td><code>${row.from}</code></td><td>${row.fromRatio}</td><td><code>${row.to}</code></td><td>${row.toRatio}</td><td><strong>${row.minRatio}</strong></td></tr>`,
   ).join("\n");
+  const railGradient = (report.railGradient ?? []).map((row) =>
+    `<tr><td>${row.phase}</td><td>${row.theme}</td><td>${row.width}</td><td><code>${row.top}</code></td><td><code>${row.expectedTop}</code></td><td>${row.topDelta}</td><td><code>${row.bottom}</code></td><td><code>${row.expectedBottom}</code></td><td>${row.bottomDelta}</td><td><strong>${row.span}</strong></td><td>${row.tokenSpan}</td></tr>`,
+  ).join("\n");
   const coverageRows = cover.rows.map((row) =>
     `<tr><td><code>${esc(row.file)}</code></td><td>${esc(row.evidence)}</td><td>${row.pointer ? esc(row.pointer) : "—"}</td></tr>`,
   ).join("\n");
@@ -670,6 +839,8 @@ Head <code>${esc(report.head)}</code>${report.dirty ? " (dirty tree)" : " (clean
 <h2>Checks</h2><table><thead><tr><th>result</th><th>check</th><th>detail</th></tr></thead><tbody>${checks}</tbody></table>
 <h2>Fallback contrast (computed by the browser, WCAG 2.1)</h2>
 <table><thead><tr><th>theme</th><th>viewport</th><th>surface</th><th>text</th><th>ink</th><th>stop A</th><th>ratio A</th><th>stop B</th><th>ratio B</th><th>min</th></tr></thead><tbody>${contrast}</tbody></table>
+<h2>Rail gradient pixels (from the screenshot, not the CSS)</h2>
+<table><thead><tr><th>phase</th><th>theme</th><th>viewport</th><th>top pixel</th><th>top expected</th><th>Δ</th><th>bottom pixel</th><th>bottom expected</th><th>Δ</th><th>measured span</th><th>token span</th></tr></thead><tbody>${railGradient}</tbody></table>
 <h2>Platform evidence</h2><table><thead><tr><th>platform</th><th>evidence</th></tr></thead><tbody>
 <tr><td>Web (Liquid-glass fallback: gradient)</td><td>Captured here in headless Chrome at 1280×900 and 390×844, dark and light.</td></tr>
 <tr><td>macOS native (Liquid Glass / Vibrancy)</td><td>${esc(report.nativeNote || "No native capture recorded by this run; the API path is asserted by materials.test.ts and documented as a code-path-only gap.")}${report.nativeShots && report.nativeShots.length ? `<div class="grid">${report.nativeShots.map((file) => `<figure><a href="${esc(file)}"><img src="${esc(file)}" alt="${esc(file)}"></a><figcaption>${esc(file)}</figcaption></figure>`).join("")}</div>` : ""}</td></tr>
@@ -694,7 +865,7 @@ if (process.argv.includes("--report-only")) {
   // Regenerate the HTML (and record the native note) from the captured JSON
   // without driving the browser again.
   const report = JSON.parse(readFileSync(REPORT_JSON, "utf8"));
-  if (process.env.E2E_NATIVE_NOTE) report.nativeNote = process.env.E2E_NATIVE_NOTE;
+  report.nativeNote = process.env.E2E_NATIVE_NOTE || NATIVE_NOTE;
   writeFileSync(REPORT_JSON, `${JSON.stringify(report, null, 2)}\n`);
   writeReport(report);
 } else {

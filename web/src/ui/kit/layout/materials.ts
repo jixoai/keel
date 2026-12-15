@@ -107,11 +107,13 @@ export function shellHost(idiom: string, os: OS): ShellHost {
   return idiom === "terminal" ? "terminal" : os;
 }
 
-/** Resolve one surface's material. */
+/** Resolve one surface's material. `version` is required (it may still be
+ * `undefined` when the host has no version): a caller must pass the host's
+ * version rather than let an omission fall back to the pre-26 path. */
 export function resolveShellMaterial(input: {
   host: ShellHost;
   surface: ShellSurface;
-  version?: string;
+  version: string | undefined;
 }): ShellMaterialPlan {
   const { host, surface } = input;
   if (host === "macos") {
