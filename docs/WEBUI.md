@@ -164,6 +164,12 @@ PostgreSQL，迁移套件不能交错——所以单个 `go test -race ./...` �
 （`a=48`/`b=48`/`c=49` 个包，权重 9.45m/9.43m/9.43m），`--check` 证明三组不重不漏且并集
 等于 `go list ./...`（145 个包）——新包没归组就是红，不会静默漏跑。等价性用 37 个
 DSN 相关包实测：一个库 vs 分三个库，逐包 `ok`/`FAIL` 结果完全相同（0 差异）。
+
+**新增 Go 包必须重新生成清单**：清单（`scripts/race-shards.json`）和它划分的
+`go list ./...` 是同一事实的两个视图，只有 `node scripts/race-shards.mjs --generate`
+会从后者写前者。加了包却没重生成，CI 会在 `--check` 用包名报错，并直接给出这条命令。
+权重来自 `scripts/race-shards-weights.json`（一次实测的每包 `-race` 耗时），生成是
+LPT 贪心 + 每包 1s 余量、输出字节稳定（同样的输入不会产生假 diff）。
 实测首轮（run `49618415013`，head `1e52c71f`）：`race (a)` 13.4m、`race (b)` 13.7m、
 `race (c)` 13.7m（9.45/9.43/9.43m 的权重 + 约 4m 启动与测试二进制编译），
 `image` 0.1m 即开跑（此前排在 `race` 之后 33.8–43.8m），整轮 **23.1m**（此前实测

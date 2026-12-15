@@ -113,6 +113,18 @@ Measured baseline and the equivalence proof: `evidence/ci-speed-376.md`.
 - [x] 6.12 4-way split measured (7.08m weight) but not taken: at 3-way the race
       lane ends by 16.3m, already under the web shards (~23.1m), so a fourth
       runner per PR buys no wall clock. Recorded in evidence §7.
+- [x] 6.14 **Recurrence guard (learned the hard way):** the first #392 run went
+      red on all three race groups with
+      `race-shards: not assigned to any group: github.com/jixoai/keel/internal/webpush`.
+      Cause: the guard is correct — CI checks out the PR *merge* ref, and
+      `origin/main` had advanced three commits (#379/#380/#377) while this
+      branch predated them, so `internal/webpush` existed in the merge tree but
+      not in the branch tree. Fixed by rebasing onto `origin/main` and
+      regenerating. To make the rule mechanical rather than remembered:
+      `--generate` is now the only writer of the manifest (LPT over
+      `scripts/race-shards-weights.json`, byte-stable output), the failure names
+      `node scripts/race-shards.mjs --generate`, and the script header plus
+      `docs/WEBUI.md` state that adding a Go package requires regeneration.
 - [x] 6.13 Runner occupancy: `gh api .../actions/runners` → `total_count: 0`;
       every job is GitHub-hosted (`ubuntu-latest`/`windows-latest`, distinct
       `runner_name`), so local self-hosted contention is not in this path.
