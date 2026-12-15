@@ -238,10 +238,10 @@
   `fde2e-cu`，**不进仓、不是依赖**）；`KEEL_CU_BIN`/`KEEL_CU_ARGS` 指路径与 argv 前缀
 - 权限：`permissions.fs: ["plugin-data"]`（声明式）；无 net / secrets
 - 边界：只转发闭合 argv 集（`exec -`、`status --json`、`grant show|requests|apps --json`），
-  不开放任意 shell；stdout 上限 2 MiB、超时 60s（上限 300s）、stderr 尾部 4 KiB；权限拒绝
+  不开放任意 shell；stdout 上限 2 MiB、超时 60s（上限 300s）、stderr 尾部 1 KiB；权限拒绝
   （`E_PERMISSION_MISSING`/`E_OWNERSHIP_DENIED`）是执行核回执，原样透传
 - 安装：`POST /v1/plugins/install {"path":"<repo>/plugins/keel.computer-use"}`（同上审批路径）
-- 验证：`node --test plugins/keel.computer-use/test/*.test.mjs` 36 例（成功/权限拒绝/超时/
+- 验证：`node --test plugins/keel.computer-use/test/*.test.mjs` 44 例（成功/权限拒绝/超时/
   大输出/缺 CLI/非零退出/只读探针/取消/并发/环境白名单）；`go test ./plugins/keel.computer-use/test/`
   覆盖安装（CopyTree）→ 列举（Discover）→ 卸载（RemoveTree）；`go run
   ./plugins/tools/verifypkg` 对该包 `OK`

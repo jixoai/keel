@@ -352,6 +352,30 @@ test("model-visible stderr is capped at 1 KiB and scrubs credential-shaped value
   assert.ok(stderr.includes("[redacted]"), "the credential value must be replaced, not just truncated");
 });
 
+test("model-visible stdout head is scrubbed of credential-shaped values", async () => {
+  // A CLI that fails without a receipt still exposes a stdout head in
+  // detail.stdoutHead; credentials it printed there must be scrubbed just like
+  // the stderr tail, because the head is model-visible too.
+  const dir = tempDir();
+  const fake = path.join(dir, "leaky-stdout.mjs");
+  fs.writeFileSync(
+    fake,
+    `#!/usr/bin/env node\nprocess.stdin.resume();\nprocess.stdin.on("end", () => {\n  process.stdout.write("Authorization: Bearer sk-live-stdout-secret\\ntoken=plain-token-secret\\n");\n  process.exitCode = 1;\n});\n`,
+  );
+  fs.chmodSync(fake, 0o755);
+  const { frame } = await runOne({
+    env: { KEEL_CU_BIN: process.execPath, KEEL_CU_ARGS: JSON.stringify([fake]), KEEL_CU_ENV_ALLOW: "" },
+    name: "computer_use",
+    args: { command: { name: "observe.capture", mode: "vision" } },
+  });
+  const reply = frame.result.structuredContent;
+  assert.equal(reply.code, "E_BRIDGE_EXIT");
+  assert.match(reply.detail.stdoutHead, /\[redacted\]/, "the credential value must be replaced in stdoutHead");
+  for (const secret of ["sk-live-stdout-secret", "plain-token-secret"]) {
+    assert.equal(reply.detail.stdoutHead.includes(secret), false, `${secret} leaked into the model-visible stdoutHead`);
+  }
+});
+
 test("non-JSON stdout is E_BRIDGE_INVALID_OUTPUT, not a fabricated success", async () => {
   const { frame } = await runOne({
     env: { FAKE_CU_MODE: "garbage" },

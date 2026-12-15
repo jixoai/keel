@@ -490,7 +490,7 @@ function spawnCu(argv, stdinText, timeoutMs, register, opts) {
               signal,
               stderr: stderrSnapshot(),
               stdoutBytes,
-              stdoutHead: head,
+              stdoutHead: redactSecrets(head),
               parseReason: parsed.ok ? "stdout JSON is not an ActionReply" : parsed.reason,
             },
           );
@@ -504,7 +504,7 @@ function spawnCu(argv, stdinText, timeoutMs, register, opts) {
             signal,
             stderr: stderrSnapshot(),
             stdoutBytes,
-            stdoutHead: head,
+            stdoutHead: redactSecrets(head),
             parseReason: parsed.ok ? "not an ActionReply" : parsed.reason,
           },
         );
@@ -537,7 +537,7 @@ function spawnCu(argv, stdinText, timeoutMs, register, opts) {
           fail(
             exitCode,
             `the CU CLI ${argv.slice(CONFIG.args.length).join(" ")} exited with code ${code}${signal ? ` (signal ${signal})` : ""} but printed a JSON object; treating it as unreliable`,
-            { argv: attempted, exitCode: code, signal, stderr: stderrSnapshot(), stdoutBytes, stdoutHead: head },
+            { argv: attempted, exitCode: code, signal, stderr: stderrSnapshot(), stdoutBytes, stdoutHead: redactSecrets(head) },
           );
           return;
         }
@@ -553,7 +553,7 @@ function spawnCu(argv, stdinText, timeoutMs, register, opts) {
           signal,
           stderr: stderrSnapshot(),
           stdoutBytes,
-          stdoutHead: head,
+          stdoutHead: redactSecrets(head),
           parseReason: parsed.ok ? "not a JSON object" : parsed.reason,
         },
       );

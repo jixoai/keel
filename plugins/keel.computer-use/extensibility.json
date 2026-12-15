@@ -79,8 +79,8 @@
     },
     {
       "name": "max_stderr_tail_bytes",
-      "value": "4096",
-      "description": "Only the last 4 KiB of the CU child's stderr is kept for error receipts."
+      "value": "1024",
+      "description": "Only the last 1 KiB of the CU child's stderr is kept for error receipts."
     },
     {
       "name": "concurrency",
