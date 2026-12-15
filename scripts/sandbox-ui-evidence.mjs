@@ -90,7 +90,14 @@ const headSha = () => {
 };
 const treeDirty = () => {
   const result = spawnSync("git", ["status", "--porcelain"], { cwd: ROOT, encoding: "utf8" });
-  return (result.stdout ?? "").trim().length > 0;
+  // This script's own output directory is not source: a run refreshes it, and
+  // the files it writes next are the evidence the report is about.
+  const evidence = OUT.slice(ROOT.length + 1);
+  return (result.stdout ?? "")
+    .split("\n")
+    .map((line) => line.slice(3).trim())
+    .filter((path) => path !== "" && !path.startsWith(evidence))
+    .length > 0;
 };
 
 function resolveBuild(argument) {
