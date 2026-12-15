@@ -1,5 +1,5 @@
 {
-  "basis": "Deterministic three-way split by measured per-file test runtime from CI run 48976643418 (2026-12-12, the two-shard run), balanced with greedy longest-processing-time assignment and a 1s-per-file safety margin. The union must equal every tracked test file under web/ (scripts/web-tests-shards.mjs --check). 2026-12-13: the two session-freeze test files were added to a and b so the union check stays complete. 2026-12-14: src/screens/approval-answered-layout.test.tsx added to a (headless 390/1280 guard; TUI run self-skips the pixel assertions). 2026-12-15: src/screens/work-icon-tickets.test.tsx added to c (issue #329 list-level ticket prefetch; runs on TUI). 2026-12-15: src/data/devices.test.ts and src/screens/settings-devices.tui.test.tsx added to c (issue #252 device dependency refusal/force dialog).",
+  "basis": "Deterministic three-way split by measured per-file test runtime from CI run 48976643418 (2026-12-12, the two-shard run), balanced with greedy longest-processing-time assignment and a 1s-per-file safety margin. The union must equal every tracked test file under web/ (scripts/web-tests-shards.mjs --check). 2026-12-13: the two session-freeze test files were added to a and b so the union check stays complete. 2026-12-14: src/screens/approval-answered-layout.test.tsx added to a (headless 390/1280 guard; TUI run self-skips the pixel assertions). 2026-12-15: src/screens/work-icon-tickets.test.tsx added to c (issue #329 list-level ticket prefetch; runs on TUI). 2026-12-15: src/data/devices.test.ts and src/screens/settings-devices.tui.test.tsx added to c (issue #252 device dependency refusal/force dialog). 2026-12-15: src/screens/conversation.mounts.test.tsx added to b (issue #303 full-shell 1,000-message mount-count guard; the headless count test and the TUI budget case).",
   "shards": {
     "a": [
       "realtime.test.tsx",
@@ -85,6 +85,7 @@
       "src/screens/books/table-geometry.tui.test.tsx",
       "src/screens/chat-markdown.test.ts",
       "src/screens/composer-completion.test.ts",
+      "src/screens/conversation.mounts.test.tsx",
       "src/screens/conversation.tui.test.tsx",
       "src/screens/login.harness.test.ts",
       "src/screens/native-shell.test.tsx",

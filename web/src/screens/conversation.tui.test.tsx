@@ -48,6 +48,45 @@ test("TUI: 长会话——视口在表头下沿，dock 在视口外，列表是�
   expect(app.shows("label:回到底部")).toBe(false);
 });
 
+test("TUI: 全量 shell 打开 1000 条消息——首帧只挂载视口附近的行", async () => {
+  // Issue #303: the full shell's transcript used to pay a per-message store
+  // patch while the snapshot hydrated; a 1,000-message session mounted
+  // 142,783 items on its first frame (13–20s locally, 36.9s on CI). The
+  // ledger keeps all 1,000 messages; the native tree must hold a window
+  // around the viewport, and the opening step must fit a CI budget.
+  const app = await open("../../App.tsx", {
+    width: 1200,
+    host: { params: { fixture: true, stress: 1000 } },
+  });
+  await app.waitFor("id:work-mode-sessions", { timeout: 30_000 });
+  await app.press("id:work-mode-sessions");
+  await app.waitFor("id:session-list", { timeout: 30_000 });
+  await app.waitFor("id:session-row-stress-1000", { timeout: 30_000 });
+
+  const started = Date.now();
+  // The row's trailing menu owns the middle of the terminal row; press the
+  // title area a reader uses to open the session.
+  await app.press("id:session-row-stress-1000", { position: { x: 20, y: 16 } });
+  await app.waitFor("id:conversation-list", { timeout: 30_000 });
+  await app.waitFor("id:conversation-list >> text:/压测消息 500/", { timeout: 30_000 });
+  const elapsed = Date.now() - started;
+
+  // The mounted transcript is a window, not the tree: 500 user turns exist,
+  // but only about a screen (and its overscan) is in the native tree. The
+  // session-list row carries the same tail text, so it is excluded.
+  const stressRows = app
+    .texts()
+    .filter((text) => /^压测消息 \d+：/.test(text) && !text.startsWith("压测消息 500"));
+  expect(stressRows.length).toBeGreaterThan(0);
+  expect(stressRows.length).toBeLessThanOrEqual(64);
+
+  // A wall-clock guard for CI, where the regressed step outgrew the test
+  // budget (36.9s). The count above is the primary assertion; this budget is
+  // deliberately loose (the fixed step is under 1s locally) so a slower CI
+  // runner cannot fail it while a whole-tree mount cannot pass it.
+  expect({ elapsed, withinBudget: elapsed < 10_000 }).toEqual({ elapsed, withinBudget: true });
+}, 60_000);
+
 test("TUI: 短会话——贴底、无回到底部，视口仍在表头下沿", async () => {
   const app = await openApp();
   await app.press("id:work-mode-sessions");
