@@ -625,9 +625,11 @@ MUST NOT 只靠字重或亮度区分选中。
 
 ### Requirement: 同步未启用是配置态
 
-当租户未开启 `board.sync.enabled` 时，全部 `/v1/board/sync/*` 路由 MUST 返回 404
-`sync_disabled`。客户端 MUST 把该 code 呈现为「同步未启用」配置态并说明开关名与影响范围，
-MUST NOT 呈现「任务不存在」或进入无意义的重试循环；其他 4xx/5xx MUST 继续走原有错误/重试面。
+当租户未开启 `board.sync.enabled` 时，`GET /v1/board/sync/status` MUST 返回 200 且
+`syncEnabled:false`（不伪造入口/滞后/失败指标），`POST /v1/board/sync/enabled` MUST 保持
+可用；其余 `/v1/board/sync/*`、`/v1/board/sources/*` 与 webhook/bridge MUST 返回 404
+`sync_disabled`。客户端 MUST 把 `sync_disabled` 呈现为「同步未启用」配置态，MUST NOT
+呈现「任务不存在」或进入无意义的重试循环；其他 4xx/5xx 继续走原有错误/重试面。
 
 #### Scenario: 未开启同步
 
@@ -635,9 +637,16 @@ MUST NOT 呈现「任务不存在」或进入无意义的重试循环；其他 4
 - **THEN** 页面显示「同步未启用」、`board.sync.enabled` 与「任务/频道/自动化不受影响」
 - **AND** 页面没有「重试」按钮，也没有把请求失败描述成任务不存在
 
+#### Scenario: 关闭时状态读可用、其余同步路由仍 404
+
+- **WHEN** 租户未开启 `board.sync.enabled`，调用者读取 sync status 或 entries
+- **THEN** `GET /v1/board/sync/status` 返回 200 且 `syncEnabled:false`
+- **AND** `GET /v1/board/sync/entries`、inbox、credentials、source read、webhook 与 bridge
+  继续返回 404 `sync_disabled`
+
 #### Scenario: 开启后同一路由可用
 
-- **WHEN** 管理员把 `board.sync.enabled` 设为 true 后重新打开
+- **WHEN** 管理员把 `board.sync.enabled` 设为 true（`POST /v1/board/sync/enabled`）后重新打开
 - **THEN** `/v1/board/sync/status` 返回 200，页面进入正常的入口/空态
 
 ### Requirement: 自动化具备基本管理动作
@@ -1044,3 +1053,78 @@ MUST NOT 因 Number 精度把不同 ref 视为相等；HTTP SSE 读取器与 sto
 - **AND** 文案说明是任务读取失败/缓存内容，不声称实时连接已中断
 - **AND** 若 SSE 仍在连接，实时徽标继续显示「实时」
 - **AND** 重试成功后 stale 提示消失，页面不要求使用已移除的刷新按钮
+
+### Requirement: 租户同步开关
+
+`POST /v1/board/sync/enabled` MUST 要求 tenant-scope `board.manage`。body MUST 严格为
+`{"enabled":true|false}`：未知字段、非布尔值或尾随 JSON MUST 返回 400。重复当前值 MUST
+返回 200 且不重写租户文档（幂等）。成功写入与幂等成功 MUST 都失效该租户的开关读缓存，
+使紧随其后的 status 读立即看到新值。
+
+#### Scenario: 鉴权与严格 body
+
+- **WHEN** 没有 `board.manage` 的调用者调用 `POST /v1/board/sync/enabled`
+- **THEN** 返回 403，不写租户文档
+- **AND** `board.manage` 调用者提交未知字段、非布尔值或尾随 JSON 时返回 400
+
+#### Scenario: 幂等与缓存失效
+
+- **WHEN** 调用者重复提交当前值
+- **THEN** 返回 200，文档 revision 与内容保持不变
+- **AND** 即使文档刚被 admin PUT 或另一副本改过，本进程的 status 读也不得继续使用陈旧开关
+
+#### Scenario: 从启动时关闭的状态开启无需重启
+
+- **WHEN** 进程启动时 `board.sync.enabled=false`，管理员随后通过开关开启同步
+- **THEN** status 与 entries 读在同一个进程内恢复 200
+- **AND** 启动时已装载且凭据/路由就绪的 entry 可由开关恢复 worker；structurally pending 的
+  entry 仍按其自身修复/重启语义处理
+
+### Requirement: Project filter
+
+Board 队列 MUST 提供 Project 过滤：仅当调用者同时持有 `board.read` 与
+`project.read` 且工作导航 API 可用时显示。选中 Project 后，队列 MUST 只显示
+该 Project 的 Bot actor（`project_members` 的 Bot 加上关联 Session 的 Bot，
+按 Board actor 的 `handle == botId` 解析）在任务的 `by` / `owner` / `for`
+字段上署名的工作。过滤 MUST 是只读客户端过滤，MUST NOT 新增 Board 查询参数
+或改变 Board 的服务端契约。`project=<id>` MUST 进入队列 URL，并在打开任务
+线程和返回队列时保留。当前生效的 Project MUST 以 chip 呈现，并提供
+`返回项目` 进入 Projects 模式并展开该 Project。
+
+#### Scenario: filter by project
+- **WHEN** the reader selects a Project in the Board filter bar
+- **THEN** rows whose `by`, `owner` or `for` is one of that Project's Bot actors remain
+- **AND** rows attributed to any other actor are hidden
+- **THEN** the URL carries `project=<id>` and reopening a task keeps it
+
+#### Scenario: cold board mount offers the filter
+- **WHEN** the reader opens `/board` directly while holding `board.read` and `project.read`
+- **THEN** the Project select MUST be available without visiting the Work screen first
+- **AND** a subsequent actor/session read that completes later MUST re-derive the filter, not leave an empty actor set
+
+#### Scenario: cold project deep link shows loading
+- **WHEN** the reader opens `/board?project=<id>` before the Project list/detail request settles
+- **THEN** the filter MUST show its loading face, not a generic read error
+- **AND** after the request settles it MUST show the filtered queue or a real error
+- **AND** the queue MUST NOT be presented as unfiltered while the filter is unresolved
+
+#### Scenario: permission gate requires both keys
+- **WHEN** the reader holds `board.read` but not `project.read`
+- **THEN** the Project select MUST NOT be offered
+- **AND** a `project=<id>` deep link MUST render a permission state naming `project.read`
+- **AND** it MUST NOT show an unfiltered queue under a project filter
+
+#### Scenario: project not found or work API unavailable
+- **WHEN** the URL names a project the Work API cannot resolve
+- **THEN** the queue MUST show an error state with the project filter cleared or retryable
+- **AND** the rows MUST NOT silently drop the filter and show all tasks
+
+#### Scenario: empty is honest about the loaded window
+- **WHEN** the project filter is active and the loaded page contains no matching task
+- **THEN** the empty state MUST say the loaded tasks contain no work for this Project
+- **AND** it MUST offer load-more when the queue has more pages
+- **AND** it MUST offer a way back to the Project
+
+#### Scenario: board P1 behavior is unchanged
+- **WHEN** the Project filter is absent
+- **THEN** the five primary tabs and five sub-chips, the quiet 403 faces, the sync switch and the read/write failure copy MUST behave exactly as before
