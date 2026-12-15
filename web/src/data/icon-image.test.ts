@@ -7,7 +7,7 @@
 // target and asserts the shared render projection (SVG bytes) while switching
 // the appearance context. The PNG branch uses the same palette and drawing
 // helpers; only the encoder differs.
-import { setColorScheme } from "nsh";
+import { setColorScheme, token } from "nsh";
 import { expect, test } from "nsh/test";
 import {
   iconSvg,
@@ -61,9 +61,12 @@ const recipe = {
 
 test("identity palette: switching light/dark produces byte-identical image bytes", () => {
   setColorScheme("light");
+  const lightForegroundToken = token("foreground");
   const lightPalette = identityIconPalette(recipe);
   const lightBytes = iconSvg(recipe, lightPalette);
   setColorScheme("dark");
+  // The context really changed: the theme token moved, the identity bytes did not.
+  expect(token("foreground")).not.toBe(lightForegroundToken);
   const darkPalette = identityIconPalette(recipe);
   const darkBytes = iconSvg(recipe, darkPalette);
   setColorScheme("dark");
