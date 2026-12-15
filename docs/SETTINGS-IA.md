@@ -100,12 +100,18 @@ than inferred from the face.
 ## 6. A page's state belongs to the principal
 
 A page that remembers "its reads are already requested" keys that memory on the
-principal, not on a module flag: `botAccess.sessionGeneration` advances on
-every session teardown, and 团队与权限's guard is keyed on it, so a
-logout/login — a same-account re-sign-in included — re-reads instead of
-drawing the previous account's cleared rows as a false empty. Its error face
-reflects only the doors the current account holds, so another surface's team
-error is not this page's failure. Regression: `settings-team-switch.test.tsx`.
+principal, not on a module flag: 团队与权限's guard is keyed on
+`botAccess.sessionGeneration` (bumped by every session teardown), the permission
+answer and the held Bot/Team doors. The teardown also unloads the permission
+answer before the chapter clearers run, so a page still mounted when the
+generation bumps requests nothing with the ending account's keys; the next
+sign-in — a same-account re-sign-in with the same doors included — re-reads
+instead of drawing the previous account's cleared rows as a false empty. A
+same-session whoami that adds a door reads that door's index, and the error face
+shows only this page's own read outcomes: an error another surface wrote to the
+shared Bot/Team store is not this page's failure. Regression:
+`settings-team-switch.test.tsx` (unmounted switch, mounted switch, grant change,
+shared-store error).
 
 Evidence: `openspec/changes/keel-settings-ia/evidence/report.html` (1280/390 ×
 dark/light, script-generated).

@@ -1,25 +1,36 @@
-// TUI harness · settings「团队与权限」principal switch (issue #368, the P2 left
-// by PR #363's review).
+// TUI harness · settings「团队与权限」principal switch, grant change and shared
+// store errors (issue #368; the P1/P2 round from PR #379's review).
 //
-// The reported hole: `teamAccessRequested` was a module-level boolean, so a
-// logout/login that never let the section observe the permission dip (the
-// page was unmounted while the switch happened) left the guard set. The
-// remounted page then skipped its two reads and drew the previous account's
-// cleared rows as a false empty.
+// The reported holes:
+//   - the read guard was a module-level boolean that survived a teardown, so a
+//     logout/login skipped both reads for the new account and drew the
+//     previous account's cleared rows as a false empty;
+//   - the same guard marked the new principal from a *mounted* page: the
+//     teardown bumps the Bot store's generation synchronously while the ending
+//     account's permission answer was still loaded, so the next sign-in with
+//     the same doors matched the old mark and read nothing;
+//   - the key ignored which doors were held, so a same-session whoami that
+//     granted team_bot.read never read teams;
+//   - the error face read the shared stores, so another surface's failure on a
+//     held door became this page's.
 //
-// This harness performs the real switch, not a signal poke: the section is
-// unmounted, `store.resetAuthForTest()` runs the store's session teardown
-// (which runs every registered clearer, `botAccess.clearSession` included),
-// the next principal's identity and permissions are published, then the
-// section remounts. The transport is an in-memory `IdentityApi` that answers
-// each principal's own rows and counts the reads, so "the page re-read for B"
-// and "the page reused A's request" are distinguishable.
+// This harness runs the real store teardown (`resetAuthForTest` runs every
+// registered clearer) and counts the transport's reads, so "the page re-read
+// for B" is a counted fact, not an inference from a rendering.
 //
 // Scenarios (`host.params.scenario`):
-//   switch        two doors held; each principal's team names a Bot its own
-//                 index lacks (one「待我处理」item each, by team id)
-//   partial-error A holds bot.read but not team_bot.read, and a team error is
-//                 on the store from another surface: not this page's failure
+//   switch          A → B with the section unmounted across the switch (the
+//                   guard must not survive an unobserved teardown)
+//   mounted-switch  A → B with the section mounted: the teardown wakes the
+//                   page's synchronous effect, which must request nothing
+//                   while the permission answer is unloaded
+//   grant-change    bot.read held, then a same-session whoami adds
+//                   team_bot.read: the newly held door reads teams
+//   partial-error   A holds bot.read but not team_bot.read, and a team error
+//                   is on the store from another surface: not this page's
+//                   failure
+//   foreign-error   this page's bot read lands, then another surface's bot
+//                   read fails on the shared store: not this page's failure
 import { host, mount, signal, Text, View } from "nsh";
 import { botAccess } from "../data/bots";
 import type { IdentityApi } from "../data/identity-api";
@@ -64,6 +75,8 @@ const rows = {
 let answering = "a";
 /** The reads the transport answered, by family: the test's proof, not a guess. */
 const reads = signal({ bot: 0, team: 0 });
+/** The `foreign-error` case flips this after the page's own read landed. */
+let foreignBotFailure = false;
 
 const transport: IdentityApi = {
   async listAccounts() {
@@ -71,6 +84,7 @@ const transport: IdentityApi = {
   },
   async listBots() {
     reads.set({ ...reads(), bot: reads().bot + 1 });
+    if (foreignBotFailure) throw new Error("foreign bot read failed");
     return page([...rows[answering as "a" | "b"].bots]);
   },
   async listTeamBots() {
@@ -81,12 +95,21 @@ const transport: IdentityApi = {
 
 store.setIdentityTransport(transport);
 
-// The permission answer this page needs: identity + the two read doors (for
-// the `switch` scenario) or only the Bot door (for `partial-error`).
-const keys = (): Record<string, PermissionScope> =>
-  scenario() === "partial-error"
-    ? { "account.read": "tenant", "bot.read": "tenant" }
-    : { "account.read": "tenant", "bot.read": "tenant", "team_bot.read": "tenant" };
+/** Whether the `grant-change` scenario has added team_bot.read yet. */
+let granted = false;
+
+// The permission answer this page needs: the same two read doors for the two
+// switch scenarios, only the Bot door until the grant in `grant-change`, and
+// only the Bot door in the two error scenarios.
+const keys = (): Record<string, PermissionScope> => {
+  if (scenario() === "partial-error" || scenario() === "foreign-error") {
+    return { "account.read": "tenant", "bot.read": "tenant" };
+  }
+  if (scenario() === "grant-change" && !granted) {
+    return { "account.read": "tenant", "bot.read": "tenant" };
+  }
+  return { "account.read": "tenant", "bot.read": "tenant", "team_bot.read": "tenant" };
+};
 
 const apply = () => setEffectivePermissions({ ...keys() }, false);
 apply();
@@ -102,9 +125,26 @@ if (scenario() === "partial-error") {
   botAccess.teamsError.set({ status: 500, message: "team index unavailable" });
 }
 
-/** The mounted section; the switch unmounts it across a turn, so the page
- * cannot observe the permission dip the guard used to rely on. */
+/** The mounted section; the plain switch unmounts it across a turn, so the
+ * page cannot observe the permission dip the old guard relied on. The
+ * `mounted-switch` case keeps it mounted to hit the synchronous wake-up. */
 const showing = signal(true);
+
+const signInB = (): void => {
+  store.identity.set({
+    tenantId: "t-team",
+    accountId: "owner-b",
+    username: "owner-b",
+    displayName: "Owner B",
+    kind: "human",
+    disabled: false,
+    isSuperAdmin: false,
+    permissions: {},
+  });
+  answering = "b";
+  apply();
+  store.auth.set("ok");
+};
 
 const switchAccount = (): void => {
   showing.set(false);
@@ -112,24 +152,39 @@ const switchAccount = (): void => {
     // The real teardown the store runs on logout (and on a new sign-in): every
     // registered chapter clearer, this store's included.
     store.resetAuthForTest();
-    store.identity.set({
-      tenantId: "t-team",
-      accountId: "owner-b",
-      username: "owner-b",
-      displayName: "Owner B",
-      kind: "human",
-      disabled: false,
-      isSuperAdmin: false,
-      permissions: {},
-    });
-    answering = "b";
-    apply();
-    store.auth.set("ok");
+    signInB();
     showing.set(true);
   }, 0);
 };
 
+/** The same real teardown with the page still mounted: `resetAuthForTest`
+ * clears the permission answer before the clearers run, and a clearer bumps
+ * the Bot store's generation synchronously inside it. */
+const switchAccountMounted = (): void => {
+  store.resetAuthForTest();
+  signInB();
+};
+
 host.on("settings-team:switch-account", () => switchAccount());
+host.on("settings-team:switch-account-mounted", () => switchAccountMounted());
+
+if (scenario() === "grant-change") {
+  // A same-session whoami that grants the team door: the page must read teams
+  // for the door it just gained.
+  host.on("settings-team:grant-team", () => {
+    granted = true;
+    apply();
+  });
+}
+
+if (scenario() === "foreign-error") {
+  // Another surface (员工/团队 chapter) re-reads the shared Bot index and
+  // fails after this page's own read succeeded.
+  host.on("settings-team:foreign-bot-error", () => {
+    foreignBotFailure = true;
+    void botAccess.loadBots();
+  });
+}
 
 const stateLine = (): string =>
   `state=${JSON.stringify({
@@ -144,6 +199,9 @@ function Harness() {
   return (
     <View style={{ flex: 1, flexDirection: "column", padding: 8 }}>
       <Text testID="harness-team-state">{stateLine()}</Text>
+      <If when={!!botAccess.botsError()}>
+        <Text testID="harness-store-bot-error">{botAccess.botsError()?.message ?? ""}</Text>
+      </If>
       <View style={{ flex: 1, flexDirection: "column" }}>
         <If when={showing()}>
           <View>

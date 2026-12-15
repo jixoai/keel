@@ -17,3 +17,5 @@
 - [x] 6.1 团队与权限: key the read guard on the principal (`botAccess.sessionGeneration`) so a logout/login re-reads instead of drawing a false empty (issue #368).
 - [x] 6.2 团队与权限: `failure()` reads only the held doors' errors; a non-held key's store error is not this page's failure (issue #368).
 - [x] 6.3 Page-level gate is a real gate: no section read while the answer is pending or the section's key is not held; `settings-team-switch` + `settings-page-gate` regression cases; mutation-checked.
+- [x] 6.4 Teardown unloads the permission answer before the chapter clearers run, so a mounted page's synchronous wake-up marks nothing with the ending account's keys; mounted-switch regression (reads stay 1/1 on the old order) (issue #368 P1).
+- [x] 6.5 Guard key includes the held Bot/Team doors, and the error face shows only this page's own read outcomes; grant-change + shared-store foreign-error regressions (issue #368 P2).

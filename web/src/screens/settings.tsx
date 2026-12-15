@@ -113,6 +113,7 @@ import {
 } from "../data/probe-capabilities";
 import { store } from "../data/store";
 import { botAccess } from "../data/bots";
+import type { AccessFailure } from "../data/identity-access";
 import { can, canAny, permissionHint, permissionsLoaded } from "../data/permissions";
 import {
   PRESET_GROUPS,
@@ -886,34 +887,68 @@ export function AccountSection() {
  * permission face that names the accepted keys, an error face with retry, and
  * the success body. The body is not mounted behind either face.
  *
- * The two reads are requested once per principal: the guard is keyed on the
- * Bot store's session generation plus the permission answer, because a
- * logout/login (a same-account re-sign-in included) ends the previous
- * principal's rows and requests. A guard without that key survived the switch
- * and showed the previous account's empty list as a false empty (issue #368).
- * Each face reads only the errors of the keys this account holds. */
+ * The two reads are requested once per principal-and-doors: the guard keys on
+ * the Bot store's session generation, the permission answer and the held read
+ * doors, because a logout/login (a same-account re-sign-in included) ends the
+ * previous principal's rows and requests, and a same-session whoami can add a
+ * door this page never read. A guard without that key survived the switch and
+ * showed the previous account's empty list as a false empty (issue #368). The
+ * error face shows only this page's own read outcomes, never an error another
+ * surface wrote to the shared stores (issue #368 P2). */
 const teamAccessRequestedFor = signal<string | null>(null);
 
+/** The two indexes this page reads, as door facts: part of the guard key, so
+ * a newly granted door requests its read instead of reusing the old key. */
+const teamBotDoor = (): boolean => canAny(["bot.read", "bot.manage"]);
+const teamTeamDoor = (): boolean => canAny(["team_bot.read", "team_bot.manage"]);
+
 /** Who this page's reads belong to right now. The permission half makes a
- * pre-whoami mount wait instead of requesting on an empty (denied-looking)
- * key set; the generation half separates principals. */
+ * pre-whoami mount (and the teardown's permission unload) wait instead of
+ * requesting on an empty, denied-looking key set; the generation half
+ * separates principals; the door half re-opens the guard on a grant change. */
 const teamAccessPrincipal = (): string =>
-  `${botAccess.sessionGeneration()}:${permissionsLoaded() ? "read" : "pending"}`;
+  `${botAccess.sessionGeneration()}:${
+    permissionsLoaded() ? `${teamBotDoor() ? "b" : "-"}${teamTeamDoor() ? "t" : "-"}` : "pending"
+  }`;
+
+/** The store errors are shared with every other surface; the page shows only
+ * the answers to reads it requested itself (issue #368 P2). */
+const teamPageBotFailure = signal<AccessFailure | null>(null);
+const teamPageTeamFailure = signal<AccessFailure | null>(null);
 
 export function TeamAccessSection() {
-  const botDoor = () => canAny(["bot.read", "bot.manage"]);
-  const teamDoor = () => canAny(["team_bot.read", "team_bot.manage"]);
+  const botDoor = teamBotDoor;
+  const teamDoor = teamTeamDoor;
   const anyDoor = () => Object.values(managementDoors()).some(Boolean);
   const requestReads = (force = false) => {
     // The first request is an `ensure` (one read per principal); a retry
-    // re-reads, because the failed read already consumed the ensure.
+    // re-reads, because the failed read already consumed the ensure. A read
+    // settles its door only when it actually joined one: a no-op ensure leaves
+    // the previous outcome, so another surface's error on the shared store can
+    // never become this page's face.
+    const principal = teamAccessPrincipal();
+    const settle = (door: "bot" | "team", joined: boolean) => {
+      if (!joined || teamAccessPrincipal() !== principal) return; // not this page's read / an ended key
+      if (door === "bot") teamPageBotFailure.set(botAccess.botsError());
+      else teamPageTeamFailure.set(botAccess.teamsError());
+    };
     if (botDoor()) {
-      if (force) void botAccess.loadBots();
-      else botAccess.ensureBots();
+      const read = force
+        ? botAccess.loadBots().then(
+            () => true,
+            () => true,
+          )
+        : botAccess.ensureBots();
+      void read.then((joined) => settle("bot", joined));
     }
     if (teamDoor()) {
-      if (force) void botAccess.loadTeams();
-      else botAccess.ensureTeams();
+      const read = force
+        ? botAccess.loadTeams().then(
+            () => true,
+            () => true,
+          )
+        : botAccess.ensureTeams();
+      void read.then((joined) => settle("team", joined));
     }
   };
   effect(() => {
@@ -929,11 +964,8 @@ export function TeamAccessSection() {
     (botDoor() && botAccess.botsLoading()) ||
     (teamDoor() && botAccess.teamsLoading());
   const denied = () => permissionsLoaded() && !anyDoor();
-  // Only this principal's door errors: a key it does not hold has no read of
-  // its own on this page, so its store error (from another surface, or from
-  // the account that just signed out) is not this page's failure.
   const failure = () =>
-    (botDoor() ? botAccess.botsError() : null) ?? (teamDoor() ? botAccess.teamsError() : null);
+    (botDoor() ? teamPageBotFailure() : null) ?? (teamDoor() ? teamPageTeamFailure() : null);
   const retry = () => requestReads(true);
   return (
     <View style={{ flexDirection: "column", gap: space.xl }}>

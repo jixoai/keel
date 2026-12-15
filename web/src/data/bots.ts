@@ -642,10 +642,23 @@ class BotAccessStore {
     await this.loadBots();
   }
 
-  ensureBots(): Promise<void> {
-    if (this.botsAttempted) return this.botsLoad ?? Promise.resolve();
+  /** Read the Bot index once per principal. The promise resolves `false` when
+   * the index was already settled and this call requested nothing, so a page
+   * that owns an error face does not adopt another surface's error. */
+  ensureBots(): Promise<boolean> {
+    if (this.botsAttempted) {
+      const read = this.botsLoad;
+      if (!read) return Promise.resolve(false);
+      return read.then(
+        () => true,
+        () => true,
+      );
+    }
     this.botsAttempted = true;
-    return this.loadBots();
+    return this.loadBots().then(
+      () => true,
+      () => true,
+    );
   }
 
   visibleBots(): BotView[] {
@@ -1284,10 +1297,21 @@ class BotAccessStore {
     await this.loadTeams();
   }
 
-  ensureTeams(): void {
-    if (this.teamsAttempted) return;
+  /** `ensureBots`'s contract for the TeamBot index (issue #368 P2). */
+  ensureTeams(): Promise<boolean> {
+    if (this.teamsAttempted) {
+      const read = this.teamsLoad;
+      if (!read) return Promise.resolve(false);
+      return read.then(
+        () => true,
+        () => true,
+      );
+    }
     this.teamsAttempted = true;
-    void this.loadTeams();
+    return this.loadTeams().then(
+      () => true,
+      () => true,
+    );
   }
 
   visibleTeams(): TeamBotView[] {

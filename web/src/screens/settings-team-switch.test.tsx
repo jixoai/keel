@@ -1,14 +1,20 @@
-// Issue #368 (the P2 PR #363's review left open): the 团队与权限 page's read
-// guard and its failure face must belong to the principal on screen.
+// Issue #368 (the P2 PR #363's review left open; the P1/P2 round from PR #379's
+// review): the 团队与权限 page's read guard and its failure face must belong to
+// the principal on screen.
 //
-// The reported hole had two halves, and each case below pins one:
+// The reported holes, each pinned below:
 //   1. the read guard was a module-level boolean that `botAccess.clearSession`
 //      never resets, so a logout/login the page did not observe (it was
 //      unmounted during the switch) skipped both reads for the new account and
 //      drew its cleared rows as a false empty;
-//   2. `failure()` read the Bot and Team stores' errors regardless of which
-//      keys the current account holds, so another surface's team error became
-//      this page's failure on an account that cannot even read teams.
+//   2. with the page mounted, the teardown bumped the generation synchronously
+//      while the ending account's permission answer was still loaded, so the
+//      page marked the new generation as requested with the old doors and the
+//      next sign-in with the same doors read nothing;
+//   3. the guard key ignored which doors were held, so a same-session whoami
+//      that granted team_bot.read never read teams;
+//   4. `failure()` read the shared stores' errors, so another surface's error
+//      on a held door became this page's failure.
 //
 // The harness runs the real store teardown (`resetAuthForTest` runs every
 // registered clearer) and counts the transport's reads, so "re-read for B" is
@@ -78,3 +84,73 @@ test("TUI: 团队与权限——failure() 只反映当前 principal 持有的 ke
   expect(state.botReads).toBe(1);
   expect(state.teamReads).toBe(0);
 });
+
+test("TUI: 团队与权限——页面挂载期间切换账号，teardown 的同步唤醒不吞掉新 principal 的读取", async () => {
+  const app = await openSwitch("mounted-switch");
+  await app.waitFor("id:settings-todo-team-team-a");
+  const before = stateOf(app);
+  expect(before.account).toBeNull();
+  expect(before.botReads).toBe(1);
+  expect(before.teamReads).toBe(1);
+
+  // The section stays mounted: `resetAuthForTest` runs the real teardown, whose
+  // generation bump wakes this page's effect synchronously. With the ending
+  // account's permission answer still loaded, the old guard marked the new
+  // generation as requested with the old doors and B never re-read.
+  await app.host.send("settings-team:switch-account-mounted");
+  await app.waitFor("id:settings-todo-team-team-b", { timeout: 10_000 });
+
+  expect(app.shows("id:settings-todo-team-team-a")).toBe(false);
+  const after = stateOf(app);
+  expect(after.account).toBe("owner-b");
+  // Two reads each: A's own and B's own. A teardown wake-up that requested
+  // with the ending account's doors would make these 3/3 and leave B's rows
+  // discarded, so the count also pins "no read while the answer is unloaded".
+  expect(after.botReads).toBe(2);
+  expect(after.teamReads).toBe(2);
+  expect(app.texts().join("\n")).toContain("名单里的一个 Bot 不在可见范围里");
+  expect(app.shows("id:settings-chapters")).toBe(true);
+  expect(app.shows("id:settings-team-loading")).toBe(false);
+  expect(app.shows("id:settings-team-error")).toBe(false);
+}, 30_000);
+
+test("TUI: 团队与权限——同一会话新授予 team_bot.read 后读取团队索引", async () => {
+  const app = await openSwitch("grant-change");
+  // Only bot.read is held: the page reads Bots, never teams, so its queue is
+  // empty (the team list is not on screen).
+  await app.waitFor("id:settings-todo");
+  const before = stateOf(app);
+  expect(before.botReads).toBe(1);
+  expect(before.teamReads).toBe(0);
+
+  // A same-session whoami adds the team door. The guard key must change with
+  // the held doors, or the page keeps the old "already requested" mark and
+  // draws an empty it never read for.
+  await app.host.send("settings-team:grant-team");
+  await app.waitFor("id:settings-todo-team-team-a", { timeout: 10_000 });
+
+  const after = stateOf(app);
+  expect(after.botReads).toBe(1); // the Bot door was already read; not re-read
+  expect(after.teamReads).toBe(1);
+  expect(app.shows("id:settings-team-error")).toBe(false);
+  expect(app.shows("id:settings-chapters")).toBe(true);
+}, 30_000);
+
+test("TUI: 团队与权限——共享 store 上别的界面的错误不是本页的失败", async () => {
+  const app = await openSwitch("foreign-error");
+  // This page's own Bot read lands; the queue is the success body.
+  await app.waitFor("id:settings-todo");
+  const before = stateOf(app);
+  expect(before.botReads).toBe(1);
+
+  // Another surface re-reads the shared Bot index and fails. The store now
+  // carries an error, but this page never asked for that read.
+  await app.host.send("settings-team:foreign-bot-error");
+  await app.waitFor("id:harness-store-bot-error");
+  const text = app.texts().join("\n");
+  expect(text).toContain("foreign bot read failed");
+
+  expect(app.shows("id:settings-team-error")).toBe(false);
+  expect(app.shows("id:settings-team-loading")).toBe(false);
+  expect(app.shows("id:settings-chapters")).toBe(true);
+}, 30_000);

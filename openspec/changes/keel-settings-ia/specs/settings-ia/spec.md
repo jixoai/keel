@@ -98,12 +98,17 @@ send no read of its own.
 ### Requirement: A page's state belongs to the principal
 
 A settings page that remembers "its reads are already requested" MUST key that
-memory on the signed-in principal (the session teardown generation), not on a
-module flag that outlives a logout. A logout/login — a same-account re-sign-in
-included — MUST re-read for the new principal instead of drawing the previous
-account's cleared rows as a false empty. An error face MUST reflect only the
-errors of the keys the current account holds; another surface's error on a key
-this page does not read MUST NOT become this page's failure.
+memory on the signed-in principal (the session teardown generation), the
+permission answer and the doors the account holds, not on a module flag that
+outlives a logout. The session teardown MUST unload the permission answer
+before any chapter clearer bumps the read generation, so a mounted page woken
+synchronously by the bump requests nothing with the ending account's keys. A
+logout/login — a same-account re-sign-in included — MUST re-read for the new
+principal instead of drawing the previous account's cleared rows as a false
+empty. A same-session account change that grants a read door MUST request that
+door's read. An error face MUST reflect only this page's own read outcomes:
+neither a key the account does not hold nor an error another surface wrote to
+the shared store becomes this page's failure.
 
 #### Scenario: principal switch on 团队与权限
 
@@ -112,4 +117,20 @@ this page does not read MUST NOT become this page's failure.
 - **THEN** the remounted page sends both reads again and shows B's own rows
 - **AND** an account holding `bot.read` but not `team_bot.read` shows neither a
   team read nor a team error face
+
+#### Scenario: a teardown while the page is mounted
+
+- **GIVEN** account A's 团队与权限 page is mounted with both reads landed
+- **WHEN** the session tears down (401/logout) and B signs in with the same doors
+- **THEN** the teardown unloads the permission answer before the generation
+  bump, the page requests nothing with A's doors, and B's page sends both reads
+  again
+
+#### Scenario: a grant change inside the session
+
+- **GIVEN** the page requested only Bots because the account held `bot.read`
+- **WHEN** a same-session whoami adds `team_bot.read`
+- **THEN** the page requests the TeamBot read and shows the queue it produced
+- **AND** an error another surface wrote to the shared store is not this page's
+  failure face
 
