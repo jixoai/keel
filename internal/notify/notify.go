@@ -233,8 +233,17 @@ type Options struct {
 	Store     Store
 	Committer Committer
 	Pusher    Pusher
-	Logger    *slog.Logger
-	Now       func() time.Time
+	// Devices is the Web Push subscription seam (change keel-notify-devices,
+	// #349). It is separate from Store so the notification row conformance
+	// suite does not depend on the device table. Nil answers 503 on the device
+	// routes and records a named delivery gap later (stage 3).
+	Devices DeviceStore
+	// ResolveEndpointHost is the registration-time DNS seam for device
+	// endpoints. Nil uses net.DefaultResolver.LookupIPAddr; tests inject a fake
+	// so the address policy runs without real DNS.
+	ResolveEndpointHost EndpointResolver
+	Logger              *slog.Logger
+	Now                 func() time.Time
 	// DefaultWindow is the ack window before the one fallback push (30s).
 	DefaultWindow time.Duration
 	MaxWindow     time.Duration
@@ -272,17 +281,19 @@ type Store interface {
 
 // Service implements the notification primitive.
 type Service struct {
-	store     Store
-	committer Committer
-	pusher    Pusher
-	log       *slog.Logger
-	now       func() time.Time
-	window    time.Duration
-	maxWindow time.Duration
-	urlTTL    time.Duration
-	baseURL   string
-	random    io.Reader
-	locks     keyedMutex
+	store               Store
+	committer           Committer
+	pusher              Pusher
+	devices             DeviceStore
+	resolveEndpointHost EndpointResolver
+	log                 *slog.Logger
+	now                 func() time.Time
+	window              time.Duration
+	maxWindow           time.Duration
+	urlTTL              time.Duration
+	baseURL             string
+	random              io.Reader
+	locks               keyedMutex
 
 	// tokens keeps the raw capability tokens of this process's notifications
 	// so a fallback push can carry a click-through URL. The database stores
@@ -314,19 +325,24 @@ func NewService(opts Options) *Service {
 	if opts.Random == nil {
 		opts.Random = rand.Reader
 	}
+	if opts.ResolveEndpointHost == nil {
+		opts.ResolveEndpointHost = defaultEndpointResolver
+	}
 	return &Service{
-		store:     opts.Store,
-		committer: opts.Committer,
-		pusher:    opts.Pusher,
-		log:       opts.Logger,
-		now:       opts.Now,
-		window:    opts.DefaultWindow,
-		maxWindow: opts.MaxWindow,
-		urlTTL:    opts.URLTTL,
-		baseURL:   strings.TrimRight(opts.BaseURL, "/"),
-		random:    opts.Random,
-		locks:     keyedMutex{locks: make(map[string]*lockEntry)},
-		tokens:    make(map[string]map[string]string),
+		store:               opts.Store,
+		committer:           opts.Committer,
+		pusher:              opts.Pusher,
+		devices:             opts.Devices,
+		resolveEndpointHost: opts.ResolveEndpointHost,
+		log:                 opts.Logger,
+		now:                 opts.Now,
+		window:              opts.DefaultWindow,
+		maxWindow:           opts.MaxWindow,
+		urlTTL:              opts.URLTTL,
+		baseURL:             strings.TrimRight(opts.BaseURL, "/"),
+		random:              opts.Random,
+		locks:               keyedMutex{locks: make(map[string]*lockEntry)},
+		tokens:              make(map[string]map[string]string),
 	}
 }
 

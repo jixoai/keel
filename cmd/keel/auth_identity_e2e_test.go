@@ -50,6 +50,10 @@ func TestNotificationTokenRouteClassification(t *testing.T) {
 		"/v1/notifications/not-a-uuid/open",
 		"/v1/notifications/" + id + "/opener",
 		"/v1/notificationsx/" + id + "/open",
+		// Device management (change keel-notify-devices) must stay behind the
+		// session/key edge; only the open/pixel capability links are anonymous.
+		"/v1/notifications/devices",
+		"/v1/notifications/devices/" + id + "/disable",
 	} {
 		if anonymousAuthRoute(path) {
 			t.Fatalf("%s unexpectedly bypassed the auth edge", path)

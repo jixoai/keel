@@ -1080,6 +1080,51 @@ CREATE INDEX IF NOT EXISTS notifications_due
     ON notifications (deadline)
     WHERE status <> 'consumed' AND push_attempted_at IS NULL;
 
+-- Notification delivery devices (change keel-notify-devices, #349 stage 1):
+-- the durable Web Push subscription plane behind
+-- GET/POST /v1/notifications/devices. It is deliberately not the `devices`
+-- table: that one is the SSH transport target for sandboxes, and mixing the
+-- two identities would make "this browser" and "this host" the same row.
+--
+-- (tenant_id, device_id) is one browser installation. (tenant_id, endpoint) is
+-- unique because the browser push subscription is the physical delivery
+-- channel: a different account logging in on the same profile rebinds that row
+-- to the newest subscriber, so account A's notifications cannot be pushed to a
+-- browser now owned by account B.
+--
+-- endpoint/p256dh/auth are capability material: they are stored because
+-- delivery needs them, and no HTTP response returns them (only the endpoint
+-- host is projected). disabled_at IS NULL means active; the CHECK keeps the
+-- reason empty exactly when the row is active.
+CREATE TABLE IF NOT EXISTS notification_devices (
+    tenant_id       uuid NOT NULL,
+    account_id      uuid NOT NULL,
+    device_id       text NOT NULL,
+    platform        text NOT NULL DEFAULT 'web',
+    endpoint        text NOT NULL,
+    p256dh          text NOT NULL,
+    auth            text NOT NULL,
+    user_agent      text NOT NULL DEFAULT '',
+    label           text NOT NULL DEFAULT '',
+    created_at      timestamptz NOT NULL DEFAULT now(),
+    last_seen_at    timestamptz NOT NULL DEFAULT now(),
+    disabled_at     timestamptz,
+    disabled_reason text NOT NULL DEFAULT '',
+    PRIMARY KEY (tenant_id, device_id),
+    CONSTRAINT notification_devices_platform_check
+        CHECK (platform IN ('web','macos','windows','ios','android','other')),
+    CONSTRAINT notification_devices_disabled_check
+        CHECK ((disabled_at IS NULL) = (disabled_reason = ''))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS notification_devices_by_endpoint
+    ON notification_devices (tenant_id, endpoint);
+CREATE INDEX IF NOT EXISTS notification_devices_by_account
+    ON notification_devices (tenant_id, account_id, created_at DESC, device_id DESC);
+CREATE INDEX IF NOT EXISTS notification_devices_active
+    ON notification_devices (tenant_id, account_id)
+    WHERE disabled_at IS NULL;
+
 -- --- file-plugin (change keel-harness-v2, W2.3) -----------------------------
 --
 -- The session's file view. file_manifest is the per-session path → content-hash

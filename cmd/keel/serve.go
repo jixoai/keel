@@ -2189,6 +2189,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	})
 	notifications := notify.NewService(notify.Options{
 		Store:     notify.NewPostgresStore(st),
+		Devices:   notify.NewDeviceStore(st),
 		Committer: kern,
 		Logger:    log,
 		BaseURL:   os.Getenv("KEEL_PUBLIC_BASE_URL"),

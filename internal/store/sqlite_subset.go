@@ -268,6 +268,13 @@ type sqliteSubset interface {
 	listDueNotifications(context.Context, time.Time, int) ([]NotificationRow, error)
 	saveNotification(context.Context, NotificationRow) error
 	claimNotificationPush(context.Context, uuid.UUID, uuid.UUID, time.Time) (bool, error)
+	// Notification delivery devices (sqlite_notification_devices.go, tenant
+	// schema v28). The upsert is one BEGIN IMMEDIATE transaction applying the
+	// four design branches; the list and disable methods keep the same account
+	// predicate as PostgreSQL (uuid.Nil means all accounts of the tenant).
+	upsertNotificationDevice(context.Context, NotificationDeviceRecord) (NotificationDeviceRecord, error)
+	listNotificationDevices(context.Context, uuid.UUID, uuid.UUID, bool, *NotificationDeviceCursor, int) ([]NotificationDeviceRecord, string, error)
+	disableNotificationDevice(context.Context, uuid.UUID, uuid.UUID, string, time.Time, string) (NotificationDeviceRecord, error)
 	// Run/queue/lease surface. Tenant-scoped methods resolve exactly one tenant
 	// file; claimRun, countPendingRuns and listSupervisorRuns are the explicit
 	// operator scans over every initialized tenant file (see sqlite_runs.go).

@@ -4,9 +4,11 @@ package sqliteadapter
 //
 // v0.17.0 databases are at tenant schema v22. v0.18.0 is v26, so a real
 // upgrade crosses four migrations (v23 projects, v24 pin_sort_state, v25
-// devices, v26 frozen columns) in one open. The per-step tests each start from
-// a synthetic file at version N-1; none of them proves that the file a user
-// actually has still opens and keeps its rows after all four. This test does.
+// devices, v26 frozen columns) in one open. The v27 sandbox layer and the v28
+// notification devices extend the same path: a v22 file must still open on the
+// current binary. The per-step tests each start from a synthetic file at
+// version N-1; none of them proves that the file a user actually has still
+// opens and keeps its rows after every step. This test does.
 //
 // If a future release adds another migration, update the starting version here
 // to the schema the previous shipped version carried — that is the whole point
@@ -71,8 +73,8 @@ func TestTenantSchemaUpgradesFromTheLastReleasedVersion(t *testing.T) {
 	if ver != tenantSpec.version {
 		t.Fatalf("user_version = %d, want %d", ver, tenantSpec.version)
 	}
-	// The four new tables from v23-v25 must exist; the v26 columns must exist.
-	for _, table := range []string{"projects", "project_members", "project_sessions", "session_pins", "pin_sort_state", "devices"} {
+	// The new tables from v23-v25 and v28 must exist; the v26 columns must exist.
+	for _, table := range []string{"projects", "project_members", "project_sessions", "session_pins", "pin_sort_state", "devices", "notification_devices"} {
 		var n int64
 		if err := db.QueryRow(ctx,
 			`SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1`, table).Scan(&n); err != nil {
@@ -98,5 +100,5 @@ func TestTenantSchemaUpgradesFromTheLastReleasedVersion(t *testing.T) {
 	if state != "active" {
 		t.Fatalf("session state = %q", state)
 	}
-	t.Logf("v0.17.0 (v22) -> v%d upgrade OK: 6 new tables, 4 freeze columns, session preserved", ver)
+	t.Logf("v0.17.0 (v22) -> v%d upgrade OK: 7 new tables, 4 freeze columns, session preserved", ver)
 }
