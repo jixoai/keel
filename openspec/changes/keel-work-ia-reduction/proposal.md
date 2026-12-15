@@ -91,8 +91,8 @@ replaces.
 - Deleting the eager path: `createSessionFromWorkspace`'s "resolve the tenant's
   single active Bot and create immediately" and `resolveWorkspaceBot` are
   retired. The header's `新建` button is retired with them — a Bot row **is**
-  the new-conversation entry, and a header shortcut would be a third way to do
-  the same thing.
+  the new-conversation entry, and a header shortcut would be a fourth
+  affordance doing what the three below already do.
 - **One creation act, three affordances.** Every entry opens the *same* draft:
   the employee row body, the `新建会话` row at the bottom of that employee's
   expanded session group, and the `新建会话` button on the employee's Sessions

@@ -458,7 +458,10 @@ async function run() {
       mainLeft: main ? Math.round(main.getBoundingClientRect().x - frame.getBoundingClientRect().x) : null,
       workWidth: work ? Math.round(work.getBoundingClientRect().width) : null,
       railWidth: rail ? Math.round(rail.getBoundingClientRect().width) : null,
-      inlineInputs: pane.querySelectorAll("input, textarea").length,
+      // The board draws editors as .finput / .ftextarea (never native
+      // input/textarea), so counting native controls would pass vacuously.
+      // These classes are the editor vocabulary a persona/name field would use.
+      editorControls: pane.querySelectorAll(".finput, .ftextarea").length,
       stripInBody: pane.querySelector(".dbody .facts") !== null,
       identityRows: [...pane.querySelectorAll(".factlist .flrow")].map((row) => ({
         key: row.querySelector(".flk")?.textContent?.trim() || "",
@@ -475,7 +478,7 @@ async function run() {
     JSON.stringify(detail.facts.map((fact) => fact.key.toLowerCase())) ===
       JSON.stringify(["owner", "persona", "最近活动", "共享", "状态"]),
     JSON.stringify(detail.facts.map((fact) => fact.key)));
-  eq("identity tab draws no inline editors (fact list + avatar only)", detail.inlineInputs, 0);
+  eq("identity tab draws no inline editors (fact list + avatar only)", detail.editorControls, 0);
   // The identity body lists only what the strip does not: a fact repeated in
   // both places is the duplication this change removes.
   check("the identity body lists the four facts the strip does not",
@@ -535,6 +538,7 @@ async function run() {
       instruction: /工作说明/.test(texts),
       tools: /工具/.test(texts),
       textareas: pane.querySelectorAll(".ftextarea").length,
+      finputs: pane.querySelectorAll(".finput").length,
       persona: /人设/.test(texts),
     };
   });
@@ -544,6 +548,12 @@ async function run() {
   check("behavior tab adds exactly one control: 默认思考档", behavior.reasoning);
   check("behavior tab draws no persona editor", !behavior.persona, `persona=${behavior.persona} textareas=${behavior.textareas}`);
   eq("behavior tab draws exactly one textarea (the instruction)", behavior.textareas, 1);
+  // The identity assertions can only fail if the vocabulary they count can
+  // appear: the behavior tab renders the same .finput/.ftextarea classes, so a
+  // stray editor on 身份 would be counted and the check would fail.
+  check("the editor vocabulary is present elsewhere on the board (assertion is falsifiable)",
+    behavior.textareas + behavior.finputs > 0,
+    `behavior .ftextarea=${behavior.textareas} .finput=${behavior.finputs}`);
 
   /* ---- I. 390 detail keeps all five facts ----------------------------- */
   const mDetail = await page.evaluate(() => {
@@ -551,7 +561,7 @@ async function run() {
     return {
       facts: [...pane.querySelectorAll(".mfact")].map((fact) => fact.querySelector(".fk")?.textContent?.trim() || ""),
       tabs: [...pane.querySelectorAll(".mtabs .tab")].length,
-      inlineInputs: pane.querySelectorAll("input, textarea").length,
+      editorControls: pane.querySelectorAll(".finput, .ftextarea").length,
     };
   });
   eq("390 detail keeps five facts", mDetail.facts.length, 5);
@@ -560,7 +570,7 @@ async function run() {
       JSON.stringify(["owner", "persona", "最近活动", "共享", "状态"]),
     JSON.stringify(mDetail.facts));
   eq("390 detail keeps five tabs", mDetail.tabs, 5);
-  eq("390 identity tab draws no inline editors", mDetail.inlineInputs, 0);
+  eq("390 identity tab draws no inline editors", mDetail.editorControls, 0);
 
   /* ---- J. rail: four → three, same table on both widths -------------- */
   const rails = await page.evaluate(() => {

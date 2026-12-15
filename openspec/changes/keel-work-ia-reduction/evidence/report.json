@@ -6,12 +6,12 @@
   "productCode": "none — this change is design only",
   "board": "design/index.html",
   "boardSha256": "2f84e6e028f4ab37a536fc01ff390559eef18efd8a29c8ca70b5324ed91e9640",
-  "designHead": "f68cce9015ae878231ef60c32fac9ef228f4344a",
+  "designHead": "72562e5f1f08deffd3e9b08478b3f41bc07d9381",
   "worktreeDirty": false,
   "worktreeDirtyPaths": [],
-  "worktreeStatus": 0,
+  "worktreeStatus": 5,
   "worktreeDirtyRule": "the change's own directory is this run's output (a report precedes its commit); any path outside it counts as dirt",
-  "generatedAt": "2026-12-15T19:02:59.115Z",
+  "generatedAt": "2026-12-15T19:28:57.965Z",
   "dataset": {
     "active": 5,
     "archived": 3,
@@ -373,6 +373,11 @@
       "name": "behavior tab draws exactly one textarea (the instruction)",
       "ok": true,
       "detail": "expected 1, got 1"
+    },
+    {
+      "name": "the editor vocabulary is present elsewhere on the board (assertion is falsifiable)",
+      "ok": true,
+      "detail": "behavior .ftextarea=1 .finput=2"
     },
     {
       "name": "390 detail keeps five facts",
