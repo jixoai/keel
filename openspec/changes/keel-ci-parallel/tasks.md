@@ -125,6 +125,15 @@ Measured baseline and the equivalence proof: `evidence/ci-speed-376.md`.
       `scripts/race-shards-weights.json`, byte-stable output), the failure names
       `node scripts/race-shards.mjs --generate`, and the script header plus
       `docs/WEBUI.md` state that adding a Go package requires regeneration.
+- [x] 6.15 Web shard manifest gets a writer too (#376 follow-up): three PRs
+      (#377/#388 among them) hand-merged `scripts/web-tests-shards.json` in
+      sequence because it had `--check` and `run` but no `--generate`. The
+      command is **additive**: it keeps every existing assignment (verified
+      56/55/51 in and out, membership set-identical), drops only stale paths,
+      appends new files to the shard with the fewest files, and writes `basis`
+      back verbatim so a complete manifest regenerates byte-identically.
+      Rebalancing stays a deliberate reviewed edit (the split is
+      duration-balanced from runtimes that are not a machine-readable file).
 - [x] 6.13 Runner occupancy: `gh api .../actions/runners` → `total_count: 0`;
       every job is GitHub-hosted (`ubuntu-latest`/`windows-latest`, distinct
       `runner_name`), so local self-hosted contention is not in this path.
