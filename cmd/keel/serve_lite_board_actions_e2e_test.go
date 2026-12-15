@@ -10,7 +10,8 @@ package main
 //   - the old UI body (lease without claim) => 400 lease/claim contract proof
 //   - automation write: schedule + watcher create => 201, then a toggle
 //   - channel create, list, rename, archive, owner add/remove guard
-//   - sync disabled => 404 sync_disabled; enabling the tenant switch => 200
+//   - sync disabled => status stays 200 with syncEnabled:false, gated reads
+//     answer 404 sync_disabled; enabling the tenant switch => status true
 
 import (
 	"bytes"
@@ -355,11 +356,16 @@ func TestLiteBoardActionsHTTP(t *testing.T) {
 	}
 	t.Logf("SQLite concurrent removals: %d iterations, each exactly one 200 + one 400 last_owner, one owner remained", raceIterations)
 
-	// Sync starts off on a fresh tenant. The panel must receive the explicit
-	// sync_disabled code (not a bare 404 that reads as "task not found").
+	// Sync starts off on a fresh tenant. The status read stays available and
+	// reports the switch; a gated read carries the explicit sync_disabled code
+	// (not a bare 404 that reads as "task not found").
 	status, payload = get("/v1/board/sync/status")
+	if status != http.StatusOK || !strings.Contains(string(payload), `"syncEnabled":false`) {
+		t.Fatalf("sync disabled status = %d %s", status, payload)
+	}
+	status, payload = get("/v1/board/sync/entries")
 	if status != http.StatusNotFound || !strings.Contains(string(payload), `"code":"sync_disabled"`) {
-		t.Fatalf("sync disabled = %d %s", status, payload)
+		t.Fatalf("sync disabled entries = %d %s", status, payload)
 	}
 
 	// Turn the tenant switch on through the operator API and re-read: the same
@@ -390,11 +396,12 @@ func TestLiteBoardActionsHTTP(t *testing.T) {
 		t.Fatalf("enable sync = %d %s", status, payload)
 	}
 	// The board flags cache is five seconds; poll briefly rather than sleep a
-	// fixed interval.
+	// fixed interval. Status is 200 in both states, so the switch value (not
+	// the status code) is what proves the cache refreshed.
 	deadline := time.Now().Add(8 * time.Second)
 	for {
 		status, payload = get("/v1/board/sync/status")
-		if status == http.StatusOK {
+		if status == http.StatusOK && strings.Contains(string(payload), `"syncEnabled":true`) {
 			break
 		}
 		if time.Now().After(deadline) {
