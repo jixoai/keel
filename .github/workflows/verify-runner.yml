@@ -1,0 +1,12 @@
+name: Verify Runner
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ${{ fromJSON(vars.MACOS_POOL || '["macos-15"]') }}
+    steps:
+      - name: probe
+        run: |
+          uname -a
+          sw_vers
+          echo "runner=$RUNNER_NAME os=$RUNNER_OS arch=$RUNNER_ARCH"
+          nsh --version || true
