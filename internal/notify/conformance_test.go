@@ -109,9 +109,26 @@ func assertNotification(t *testing.T, got, want Notification) {
 	}
 	if got.Push.Status != want.Push.Status || got.Push.Channel != want.Push.Channel ||
 		got.Push.Degraded != want.Push.Degraded || got.Push.Gap != want.Push.Gap ||
-		!got.Push.At.Equal(want.Push.At) || !slices.Equal(got.Push.Consumers, want.Push.Consumers) {
+		!got.Push.At.Equal(want.Push.At) || !slices.Equal(got.Push.Consumers, want.Push.Consumers) ||
+		!samePushTargets(got.Push.Targets, want.Push.Targets) {
 		t.Fatalf("push = %+v, want %+v", *got.Push, *want.Push)
 	}
+}
+
+// samePushTargets compares the per-device target set element by element: both
+// dialects must round-trip the additive targets field (stage 3).
+func samePushTargets(got, want []PushTarget) bool {
+	if len(got) != len(want) {
+		return false
+	}
+	for index := range want {
+		if got[index].Kind != want[index].Kind || got[index].ID != want[index].ID ||
+			got[index].Status != want[index].Status || got[index].StatusCode != want[index].StatusCode ||
+			!got[index].At.Equal(want[index].At) {
+			return false
+		}
+	}
+	return true
 }
 
 func notificationRowsForTenant(rows []Notification, tenantID uuid.UUID) []Notification {
@@ -154,7 +171,15 @@ func runNotificationConformance(t *testing.T, newStore func(*testing.T) Store, p
 			},
 			PushAttemptedAt: &attempted,
 			Push: &PushRecord{
-				Status: PushSent, Channel: "native", Consumers: []string{"mail"},
+				Status: PushSent, Channel: "webpush", Consumers: []string{"mail"},
+				// The stage-3 additive field must round-trip through both dialects'
+				// JSON column, including a zero statusCode being omitted.
+				Targets: []PushTarget{
+					{Kind: "device", ID: "device-a", Status: TargetSkippedOnline,
+						At: notifyConformanceNow.Add(-time.Minute)},
+					{Kind: "device", ID: "device-b", Status: TargetSent, StatusCode: 201,
+						At: notifyConformanceNow.Add(-time.Minute)},
+				},
 				At: notifyConformanceNow.Add(-time.Minute),
 			},
 			UpdatedAt: notifyConformanceNow,

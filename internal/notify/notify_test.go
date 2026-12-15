@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -17,10 +18,24 @@ var (
 	notifySession = uuid.MustParse("bbbbbbbb-2222-2222-2222-222222222222")
 )
 
-type testClock struct{ now time.Time }
+// testClock is a race-safe fake clock: the read path (List/Get) starts a
+// background sweep, so Now() is read from another goroutine than Advance().
+type testClock struct {
+	mu  sync.Mutex
+	now time.Time
+}
 
-func (c *testClock) Now() time.Time          { return c.now }
-func (c *testClock) Advance(d time.Duration) { c.now = c.now.Add(d) }
+func (c *testClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+func (c *testClock) Advance(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(d)
+}
 
 type recordingPusher struct {
 	calls  []PushRequestInfo

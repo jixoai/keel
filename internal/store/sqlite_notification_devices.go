@@ -151,6 +151,52 @@ func (b *sqliteBackend) listNotificationDevices(ctx context.Context, tenantID, a
 	return notificationDevicePage(records, limit)
 }
 
+// listActiveNotificationDevices is the SQLite delivery-target read: the
+// account's active rows, newest first (design §6's ListActiveNotificationDevices).
+func (b *sqliteBackend) listActiveNotificationDevices(ctx context.Context, tenantID, accountID uuid.UUID) ([]NotificationDeviceRecord, error) {
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return nil, fmt.Errorf("store: list active notification devices: %w", err)
+	}
+	defer release()
+	rows, err := db.Query(ctx,
+		`SELECT `+notificationDeviceColumns+` FROM notification_devices
+		  WHERE tenant_id = ?1 AND account_id = ?2 AND disabled_at IS NULL
+		  ORDER BY created_at DESC, device_id DESC`, tenantID.String(), accountID.String())
+	if err != nil {
+		return nil, fmt.Errorf("store: list active notification devices: %w", err)
+	}
+	defer rows.Close()
+	records := make([]NotificationDeviceRecord, 0)
+	for rows.Next() {
+		row, err := scanSQLiteNotificationDevice(rows)
+		if err != nil {
+			return nil, fmt.Errorf("store: scan notification device: %w", err)
+		}
+		records = append(records, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: list active notification devices: %w", err)
+	}
+	return records, nil
+}
+
+// markNotificationDeviceGone is the SQLite half of the 404/410 auto-disable.
+// Only an active row is written, so a later operator disable keeps its reason.
+func (b *sqliteBackend) markNotificationDeviceGone(ctx context.Context, tenantID uuid.UUID, deviceID string, at time.Time) error {
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
+		if _, err := db.Exec(ctx,
+			`UPDATE notification_devices
+			    SET disabled_at = ?3, disabled_reason = 'push_gone'
+			  WHERE tenant_id = ?1 AND device_id = ?2 AND disabled_at IS NULL`,
+			tenantID.String(), deviceID, at.UTC().UnixMicro()); err != nil {
+			return fmt.Errorf("store: mark notification device gone: %w", err)
+		}
+		return nil
+	})
+	return err
+}
+
 func (b *sqliteBackend) disableNotificationDevice(ctx context.Context, tenantID, accountID uuid.UUID,
 	deviceID string, at time.Time, reason string) (NotificationDeviceRecord, error) {
 	var stored NotificationDeviceRecord

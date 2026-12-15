@@ -239,6 +239,8 @@ Rules:
   the push service; operators re-subscribe clients. Documented in `docs/RUNBOOK.md`.
 - The JWT is ES256 with `aud` = endpoint origin, `exp` ≤ 1h, `sub` = subject; tokens are
   cached per origin until shortly before expiry (bounded map, e.g. 32 origins).
+- The cache is `maxVAPIDOrigins = 32`; when it is full the sender first drops
+  expired entries and then one arbitrary entry, so it never grows past the cap.
 
 ### 3.2 Subscription validation
 
@@ -295,12 +297,20 @@ A subscription whose endpoint later fails validation is not auto-disabled; the p
 | 429 | `rate_limited` | keep active |
 | 5xx / network / timeout | `failed` | keep active |
 | not reached before the context deadline | `not_attempted` | keep active |
+| local VAPID signing failure | `vapid_sign_failed` | keep active |
+| malformed notification tenant/session id | (no target) gap `webpush_invalid_target` | keep active |
+
+`vapid_sign_failed` is deliberately distinct from `unauthorized`: the latter stays
+reserved for a push service's own 401/403 answer, which is the signal for a key
+rotation. A local signing failure is a defect of this deployment's key material and
+must be distinguishable in the record.
 
 Each device gets one HTTP attempt. There is no per-device retry in v1; retrying belongs to
 a future delivery ledger with its own idempotency key. The pusher runs devices with a
 bounded concurrency (e.g. 8), a per-request timeout (e.g. 10s), and a total fan-out
-deadline (e.g. 30s), and stops on the notification's sweep context cancellation. Devices
-not reached before the deadline are recorded `not_attempted`, never silently dropped.
+deadline (e.g. 30s) taken from its own detached context (§4.2a), **not** from the caller's
+request. Devices not reached before the deadline are recorded `not_attempted`, never
+silently dropped.
 
 ## 4. Delivery semantics
 
@@ -342,11 +352,66 @@ happens (and is claimed), but an online device is not pushed twice. The device i
 to ack through the existing `POST /v1/notifications/{id}/ack` route; if it does not ack,
 the push record shows that the attempt was made and skipped online.
 
+### 4.1a Implementation notes (stage 3)
+
+Where the shipped code differs from this section in detail, the code is the truth:
+
+- `PushResult` gained `Targets []PushTarget` (`internal/notify/notify.go:281`). The
+  notification-level status is derived in `mergePushResult` (`internal/notify/notify.go:992`): any `sent` target
+  means `sent`; all-`skipped_online` means `skipped`; any other non-empty target set is
+  `degraded` with the sender's gap (or `webpush_failed` when the sender names none). A
+  sender that reports no targets (the native seam) keeps the pre-stage-3 status logic,
+  so the extension cannot change an existing pusher's semantics.
+- `pushPlan` keeps returning `web` for a service-worker client consumer; the webpush
+  sender reports `webpush`, so the record's channel is the sender that handled it.
+- The composite dispatcher lives in `internal/notify/composite.go`: `web` goes to the
+  Web Push sender, `native`/`in_page` to the deployment's existing pusher, and an unrouted
+  channel reports `pusher_unavailable`. A deployment with no VAPID triple passes
+  `notify.ErrWebPushUnconfigured` and the web channel records `webpush_unconfigured`.
+- The sender's account resolution is injected as `webpush.Options.AccountOfSession`
+  (serve passes `GetSessionOwnership`, `CreatedByAccountID` first). `webpush_account_unresolved`
+  covers both a resolver error and a zero account.
+- The store gains two methods for the delivery path:
+  `ListActiveNotificationDevices` (account-scoped, active only) and
+  `MarkNotificationDeviceGone` (tenant+device scoped, writes only when still active, so a
+  later operator disable keeps its `user` reason). Both run on PostgreSQL and SQLite.
+- The 3072-byte cap truncates by whole runes and appends `…`, so the receiver can see a
+  shortened text even without `truncated`; identifiers are never cut.
+- The delivery-time endpoint check and the dial-time address check share stage 1's
+  tables through `notify.ValidateDeliveryEndpoint` / `notify.ValidatePublicEndpointIP`.
+  A rebind at delivery is a `failed` target, not a disable (only 404/410 disable).
+
+### 4.2a Delivery lifecycle (review fix, PR #380)
+
+The first stage-3 draft ran the whole fan-out inside `evaluate` under the caller's
+request context while holding the per-notification lock. That was wrong in two ways,
+both fixed here:
+
+- **Context ownership.** `evaluate` (`internal/notify/notify.go:849`) now takes the claim in a short, lock-held phase
+  and then fans out under `context.WithTimeout(context.WithoutCancel(ctx),
+  Options.DeliveryTimeout)` (default `DefaultDeliveryTimeout`, 45s). The read path
+  (`List`/`Get`) only triggers `SweepAsync` (`internal/notify/notify.go:799`), which starts one detached pass bounded by
+  the same budget and returns immediately (`sweepBestEffort`). A `GET
+  /v1/notifications` whose client disconnects therefore cannot consume a claim and
+  drop the push; a slow push service cannot stretch a LIST response.
+- **No network IO under the row lock.** `Ack`, `OpenURL` and `TrackDelivery` take the
+  same per-notification mutex, so the lock now covers only the read plus the CAS
+  claim. The fan-out is guarded by a separate per-process single-flight slot
+  (`beginDelivery`/`endDelivery`, `internal/notify/notify.go:908`), which is what keeps a slow fan-out from being
+  mistaken for a crashed process (and keeps a concurrent sweep from double-sending).
+  `finishPush` (`internal/notify/notify.go:1059`) re-reads the row under the lock and merges the record, so an Ack that
+  landed during the fan-out keeps `status=consumed` instead of being overwritten by
+  the stale pre-fan-out copy.
+- A pass the ticker or the background sweep starts is bounded by its context: rows it
+  did not reach keep their unclaimed deadline and are picked up by the next pass.
+  At-most-once is unchanged: one `ClaimPush`, one `Push` call per notification.
+
 ### 4.2 ClaimPush and crash semantics
 
 - `evaluate` (`internal/notify/notify.go:688`) still calls `Store.ClaimPush` before the
   pusher. Concurrent sweepers and restarts are already serialized by the CAS.
-- The webpush fan-out is inside that one claim. If the process is `kill -9`ed after the
+- The webpush fan-out is inside that one claim (§4.2a for its context and lock
+  discipline). If the process is `kill -9`ed after the
   claim and before `finishPush`, the successor's `ListDue` sees the claimed-but-unrecorded
   row and `deliverPush` writes `push_result_unknown` without calling the pusher. Some
   devices may have received the push; none is retried. This is at-most-once per

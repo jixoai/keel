@@ -54,6 +54,10 @@ func TestNotificationTokenRouteClassification(t *testing.T) {
 		// session/key edge; only the open/pixel capability links are anonymous.
 		"/v1/notifications/devices",
 		"/v1/notifications/devices/" + id + "/disable",
+		// The public VAPID key (#349 stage 3) is public information but not an
+		// anonymous route: it is gated by notification.read like every other
+		// notification subroute.
+		"/v1/notifications/vapid",
 	} {
 		if anonymousAuthRoute(path) {
 			t.Fatalf("%s unexpectedly bypassed the auth edge", path)

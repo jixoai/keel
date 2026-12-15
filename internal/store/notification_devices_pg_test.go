@@ -35,6 +35,11 @@ func TestPGNotificationDeviceConcurrentUpsert(t *testing.T) {
 	exerciseNotificationDeviceConcurrentUpsert(t, st)
 }
 
+func TestPGNotificationDeviceActiveAndGone(t *testing.T) {
+	st := readyTestStore(t)
+	exerciseNotificationDeviceActiveAndGone(t, st)
+}
+
 // TestPGNotificationDeviceSchemaAndRLS pins the integration points of the
 // table: the ordinary migration creates it, it carries ENABLE + FORCE row level
 // security with the tenant_isolation policy, and it is registered in

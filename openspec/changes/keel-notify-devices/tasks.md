@@ -10,8 +10,8 @@
 |---|---|---|---|
 | 1 | 设备订阅表 + store 双实现 + 管理读/写面（本节 1.x、5.1a/5.2/5.3/5.5/5.7） | 本 PR | 已交付 |
 | 2 | 在线：hub presence、SSE 登记、`last_seen_at` 节流 touch（2.x、4.3 的 online 填充） | 本 PR | 已交付 |
-| 3 | Web Push：endpoint/keys/encrypt/VAPID/pusher、410/404 自动停用（3.x、5.1b、6.2/6.3 的投递部分） | 待办 | 未开始 |
-| 4 | 投递摘要、能力门/权限文案、文档与验收证据（4.1/4.2/4.4/4.5、5.4/5.6、6.x、7.2） | 待办 | 未开始 |
+| 3 | Web Push：endpoint/keys/encrypt/VAPID/pusher、410/404 自动停用（3.x、5.1b、6.2/6.3 的投递部分） | 本 PR | 已交付 |
+| 4 | 投递摘要、能力门/权限文案、文档与验收证据（4.2/5.4/5.6、6.x、7.2） | 待办 | 未开始 |
 
 > Stage 1 的边界：只做持久订阅与管理面；`online` 恒为 false（无 presence），
 > 不创建 `internal/webpush`，不实现 VAPID 与每设备投递结果。Stage 1 的端点和
@@ -20,6 +20,17 @@
 > Stage 2 的边界：presence 是进程内缓存（多副本部署可能重复推送，不会漏推），
 > `online` 在管理读面读时计算、不落库；SSE 带 `X-Keel-Device-ID` 或 `?deviceId=`
 > 时登记，缺失/非法时不登记且流行为不变。Web Push/VAPID/410 仍属 stage 3。
+
+> Stage 3 的边界：只做发送器与其接线。`internal/webpush` 只用标准库（RFC 8291
+> Appendix A 向量、RFC 8292 ES256）；`deliverPush` 合并每设备 targets 并按
+> design §4.1 派生 sent/skipped/degraded；`GET /v1/notifications/vapid` 未配置
+> 503 `push_unconfigured`。stage 4 的 `View.Delivery` 投影、能力门文案与文档
+> （4.2/5.4/5.6/6.3/6.6）不在本 stage。
+
+> Stage 3 复核修正（PR #380）：claim 与 fan-out 拆成两段——claim 在每通知锁内
+> 完成，fan-out 出锁、用 `context.WithoutCancel` + 独立 `DeliveryTimeout` 执行，
+> 读路径只触发 `SweepAsync` 不等待（详见 design §4.2a）；本地 VAPID 签名失败记
+> `vapid_sign_failed`，非法 tenant/session 记 `webpush_invalid_target`。
 
 
 ## 1. 存储：设备订阅表（PG + SQLite）
@@ -69,21 +80,21 @@
 
 ## 3. Web Push：Pusher 与 VAPID
 
-- [ ] 3.1 `internal/webpush/endpoint.go`：HTTPS/默认 443 端口/无 userinfo/无
+- [x] 3.1 `internal/webpush/endpoint.go`：HTTPS/默认 443 端口/无 userinfo/无
       fragment/公网地址校验（端口仅 443，收紧 SSRF 面）；注入 resolver 便于测试；
       供订阅与投递复用。验证：表驱动用例覆盖 127.0.0.1、10/8、169.254/16、::1、
       fc00::/7、内网域名、https 正常、http 拒绝、非 443 端口拒绝。
-- [ ] 3.2 `internal/webpush/keys.go`：严格 base64url、p256dh 65 字节未压缩点
+- [x] 3.2 `internal/webpush/keys.go`：严格 base64url、p256dh 65 字节未压缩点
       且在 P-256 曲线上、auth 16–64 字节；订阅与投递共用。
       验证：off-curve 65 字节点被拒；长度/字符集边界用例。
-- [ ] 3.3 `internal/webpush/encrypt.go`：RFC 8291 `aes128gcm`（ECDH + HKDF +
+- [x] 3.3 `internal/webpush/encrypt.go`：RFC 8291 `aes128gcm`（ECDH + HKDF +
       AES-128-GCM），载荷 JSON 与 3072 字节截断（UTF-8 rune 边界）。
       验证：RFC 8291 Appendix A 测试向量逐字节相等；`utf8.Valid` 断言。
-- [ ] 3.4 `internal/webpush/vapid.go`：ES256 JWT（`aud`=endpoint origin，`exp`≤1h，
+- [x] 3.4 `internal/webpush/vapid.go`：ES256 JWT（`aud`=endpoint origin，`exp`≤1h，
       `sub`），公钥/私钥/subject 启动校验（all-or-none、公私钥匹配），JWT 按 origin
       缓存且有界。验证：用公钥验签；错误 aud/过期/缺 sub 的负控；部分配置或公私钥
       不匹配时启动失败。
-- [ ] 3.5 `internal/webpush/pusher.go`：实现 `notify.Pusher`；解析 session 的收件
+- [x] 3.5 `internal/webpush/pusher.go`：实现 `notify.Pusher`；解析 session 的收件
       账号（`CreatedByAccountID` 优先，回退 `AccountID`），列活跃设备，按
       `DeviceOnlineForSession` 跳过在线设备，逐设备发送，分类
       2xx/404/410/401/403/413/429/5xx/timeout，410/404 调
@@ -91,17 +102,17 @@
       （未触达设备记 not_attempted）。
       验证：fake push service 的每种状态码都有 target 结果；410 后设备 disabled；
       人类会话选择 created_by 账号而不是 Bot owner 账号。
-- [ ] 3.6 VAPID 环境配置：`KEEL_WEBPUSH_VAPID_*` 解析、私钥不落库/日志/响应；
+- [x] 3.6 VAPID 环境配置：`KEEL_WEBPUSH_VAPID_*` 解析、私钥不落库/日志/响应；
       未配置时 `webpush_unconfigured`，部分配置启动失败。验证：
       `go test ./internal/webpush -run 'VAPIDConfig'`。
-- [ ] 3.7 `cmd/keel/serve.go`：构造 `webpush.Pusher`，与 native pusher 组成
+- [x] 3.7 `cmd/keel/serve.go`：构造 `webpush.Pusher`，与 native pusher 组成
       `compositePusher`（按 `req.Channel` 分派，未知 channel 记 gap），注入
       `notify.Options.Pusher`/`Devices` 与 `harnessapi.Config`。验证：
       `go test ./cmd/keel -run 'Notify'`。
 
 ## 4. 通知投递语义
 
-- [ ] 4.1 `internal/notify/notify.go`：`PushTarget`、`PushResult.Targets`、
+- [x] 4.1 `internal/notify/notify.go`：`PushTarget`、`PushResult.Targets`、
       `PushRecord.Targets`、`PushSkipped = "skipped"`；`deliverPush` 合并 target
       结果；`finishPush` 把 targets 写进行与 `notification.push_sent` payload。
       验证：`go test ./internal/notify`。
@@ -112,11 +123,11 @@
 - [ ] 4.3 `internal/notify/devices.go`：`DeviceStore` 接口、订阅/列表/停用/
       活跃列表方法；`Service` 在 `ListDevices` 里填 `online`（`Presence` 接口），
       在订阅/停用里做账号边界与校验。验证：`go test ./internal/notify -run 'Device'`。
-- [ ] 4.4 幂等/崩溃回归：扩展现有 `TestRestartDoesNotRepush` 与
+- [x] 4.4 幂等/崩溃回归：扩展现有 `TestRestartDoesNotRepush` 与
       `TestCrashBetweenClaimAndRecordIsHonest`，加入 webpush targets；claim 后
       后继进程零 pusher 调用且 `push_result_unknown`。验证：
       `go test ./internal/notify -run 'Repush|Crash'`。
-- [ ] 4.5 多设备语义：一在线一离线 → 仅离线设备收到 HTTP，记录
+- [x] 4.5 多设备语义：一在线一离线 → 仅离线设备收到 HTTP，记录
       `sent`+`skipped_online`；全在线 → `skipped`；无设备 → `webpush_no_devices`；
       未配置 → `webpush_unconfigured`。验证：`go test ./internal/notify -run 'WebPush'`。
 
@@ -127,7 +138,7 @@
       `POST /v1/notifications/devices/{deviceId}/disable`；请求/响应按 design §5，
       错误映射 400/401/403/404/503。验证：
       `go test ./internal/harnessapi -run 'NotificationDevice'`。
-- [ ] 5.1b `GET /v1/notifications/vapid`（stage 3）：配置时返回公钥/subject，
+- [x] 5.1b `GET /v1/notifications/vapid`（stage 3）：配置时返回公钥/subject，
       未配置 503 `push_unconfigured`；本 stage 不创建该路由。
 - [x] 5.2 列表分页：`limit` 1–100、`cursor` keyset、`includeDisabled`/`activeOnly`、
       `accountId`/`all` 的权限检查；默认只返回 principal.AccountID。验证：

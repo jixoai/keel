@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"sync"
 	"testing"
 	"time"
 
@@ -18,10 +19,24 @@ import (
 	"github.com/jixoai/keel/internal/store"
 )
 
-type apiClock struct{ now time.Time }
+type apiClock struct {
+	mu  sync.Mutex
+	now time.Time
+}
 
-func (c *apiClock) Now() time.Time          { return c.now }
-func (c *apiClock) Advance(d time.Duration) { c.now = c.now.Add(d) }
+// apiClock is a race-safe fake clock: the notification read path sweeps in the
+// background, so Now() is read from another goroutine than Advance().
+func (c *apiClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+func (c *apiClock) Advance(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(d)
+}
 
 func newApprovalAPI(t *testing.T) (*httptest.Server, *store.Store, *harnessext.DecisionBroker, *approval.Service) {
 	t.Helper()

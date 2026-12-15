@@ -128,6 +128,12 @@ type Config struct {
 	// Notifications is the durable notification primitive behind the notify
 	// tool and the /v1/notifications routes. Nil answers 503 there.
 	Notifications *notify.Service
+	// VAPID is the deployment's public Web Push identity presentation
+	// (GET /v1/notifications/vapid). It exposes the public key and subject only:
+	// the private key has no accessor. Nil (or an unconfigured identity) answers
+	// 503 push_unconfigured, which is a deployment fact rather than
+	// "not implemented".
+	VAPID VAPIDPublicKeySource
 	// Partials is the in-process partial hub (non-persistent bypass). Nil makes
 	// ?partials=1 a no-op (the flag is then reported false by capabilities).
 	Partials *harnessext.PartialHub

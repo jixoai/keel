@@ -315,6 +315,57 @@ func (s *Store) ListNotificationDevices(ctx context.Context, tenantID, accountID
 	return notificationDevicePage(records, limit)
 }
 
+// ListActiveNotificationDevices returns the account's active subscriptions,
+// newest first. It is the delivery-target read: a row disabled by a 410/404 is
+// absent here and is therefore never retried (design §4.1). A tenant-wide
+// accountID (uuid.Nil) is not accepted: every delivery belongs to one account.
+func (s *Store) ListActiveNotificationDevices(ctx context.Context, tenantID, accountID uuid.UUID) ([]NotificationDeviceRecord, error) {
+	if tenantID == uuid.Nil || accountID == uuid.Nil {
+		return nil, fmt.Errorf("%w: active notification device list requires tenant and account ids", ErrInvalid)
+	}
+	if s.sqlite != nil {
+		return s.sqlite.listActiveNotificationDevices(ctx, tenantID, accountID)
+	}
+	rows, err := s.pool.Query(ctx,
+		`SELECT `+notificationDeviceColumns+` FROM notification_devices
+		  WHERE tenant_id = $1 AND account_id = $2 AND disabled_at IS NULL
+		  ORDER BY created_at DESC, device_id DESC`, tenantID, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("store: list active notification devices: %w", err)
+	}
+	records, err := scanNotificationDeviceRows(rows)
+	if err != nil {
+		return nil, err
+	}
+	return records, nil
+}
+
+// MarkNotificationDeviceGone disables the device a push service refused with
+// 404/410. It writes only when the row is still active, so a later unrelated
+// disable reason is never overwritten, and a missing row is not an error (the
+// device may have been removed by an operator). It is deliberately not scoped to
+// an account: the push service answer names the physical channel, and a rebound
+// row is still the row that must stop receiving.
+func (s *Store) MarkNotificationDeviceGone(ctx context.Context, tenantID uuid.UUID, deviceID string, at time.Time) error {
+	if tenantID == uuid.Nil || deviceID == "" {
+		return fmt.Errorf("%w: mark notification device gone requires tenant and device ids", ErrInvalid)
+	}
+	if at.IsZero() {
+		at = time.Now().UTC()
+	}
+	if s.sqlite != nil {
+		return s.sqlite.markNotificationDeviceGone(ctx, tenantID, deviceID, at)
+	}
+	if _, err := s.pool.Exec(ctx,
+		`UPDATE notification_devices
+		    SET disabled_at = $3, disabled_reason = 'push_gone'
+		  WHERE tenant_id = $1 AND device_id = $2 AND disabled_at IS NULL`,
+		tenantID, deviceID, at.UTC()); err != nil {
+		return fmt.Errorf("store: mark notification device gone: %w", err)
+	}
+	return nil
+}
+
 // DisableNotificationDevice writes disabled_at/disabled_reason and returns the
 // current row. It is idempotent: an already-disabled row is returned unchanged,
 // and re-subscribe is the only path that re-enables it. A missing row in the

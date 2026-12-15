@@ -585,6 +585,9 @@ var rules = []Rule{
 	route(http.MethodGet, "/v1/notifications/devices", ModeKey, access.KeyNotificationRead),
 	route(http.MethodPost, "/v1/notifications/devices", ModeKey, access.KeyNotificationWrite),
 	route(http.MethodPost, "/v1/notifications/devices/{deviceId}/disable", ModeKey, access.KeyNotificationWrite),
+	// The public VAPID key (#349 stage 3) is public information: any caller that
+	// holds notification.read may use the push channel this deployment offers.
+	route(http.MethodGet, "/v1/notifications/vapid", ModeKey, access.KeyNotificationRead),
 
 	// --- files ---------------------------------------------------------------
 	route(http.MethodPost, "/v1/files", ModeKey, access.KeyFileWrite),
