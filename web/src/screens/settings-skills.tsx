@@ -510,7 +510,7 @@ export function SkillsSection() {
           <Segmented
             testID="settings-skills-tabs"
             size="sm"
-            accessibilityLabel="技能视图"
+            accessibilityLabel={t("settings.skills.tabsLabel")}
             value={skillsPane()}
             items={[
               { id: "installed", label: t("settings.skills.tab.installed"), count: String(skills().length) },

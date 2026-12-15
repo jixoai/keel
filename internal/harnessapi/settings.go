@@ -320,6 +320,12 @@ type settingsWriteResult struct {
 // its previous state — so the stored override never lies about what is serving,
 // and the client gets the reload error.
 func (s *Server) applyModelSettings(ctx context.Context, tenantID uuid.UUID, expectedRevision int64, document json.RawMessage) (settingsWriteResult, error) {
+	// Ownership first: a malformed or foreign provider logo is a field issue on
+	// the provider row, not a generic document decode error. The runtime's own
+	// decode then sees an already-verified logo shape.
+	if err := s.validateProviderLogos(ctx, tenantID, document); err != nil {
+		return settingsWriteResult{}, err
+	}
 	runtime := s.cfg.ModelSettingsRuntime
 	candidate, issues, err := runtime.ValidateModelsDocument(document)
 	if err != nil {
@@ -327,14 +333,6 @@ func (s *Server) applyModelSettings(ctx context.Context, tenantID uuid.UUID, exp
 	}
 	if len(issues) > 0 {
 		return settingsWriteResult{}, &settingsValidationError{issues: issues}
-	}
-	// A provider's custom mark is an identity image reference, not free-form
-	// metadata: prove the blob is this tenant's complete raster upload before
-	// the document is stored. The same refusal vocabulary as a project logo /
-	// Bot avatar keeps the client's preview and the server's acceptance in
-	// agreement.
-	if err := s.validateProviderLogos(ctx, tenantID, document); err != nil {
-		return settingsWriteResult{}, err
 	}
 	if err := s.protectReferencedProviders(ctx, tenantID, document, candidate); err != nil {
 		return settingsWriteResult{}, err
@@ -624,10 +622,15 @@ func (s *Server) validateProviderLogos(ctx context.Context, tenantID uuid.UUID, 
 			Logo json.RawMessage `json:"logo"`
 		} `json:"providers"`
 	}
-	// The runtime's strict decoder owns the document's overall shape; here we
-	// only read the provider entries we must verify.
+	// Fail closed: a document whose provider envelope cannot be read is not a
+	// document this check can verify. The runtime would reject most such shapes
+	// too, but a logo must never pass unverified because the envelope decoded
+	// poorly.
 	if err := json.Unmarshal(trimmed, &envelope); err != nil {
-		return nil
+		return &settingsValidationError{issues: []modelcfg.Issue{{
+			Field:   "document",
+			Message: "providers must be an array of objects: " + err.Error(),
+		}}}
 	}
 	issues := make([]modelcfg.Issue, 0)
 	refuse := func(providerID, field, message string) {
@@ -639,7 +642,7 @@ func (s *Server) validateProviderLogos(ctx context.Context, tenantID uuid.UUID, 
 	}
 	for _, provider := range envelope.Providers {
 		raw := bytes.TrimSpace(provider.Logo)
-		if len(raw) == 0 || string(raw) == "null" || string(raw) == "{}" {
+		if len(raw) == 0 || string(raw) == "null" {
 			continue
 		}
 		dec := json.NewDecoder(bytes.NewReader(raw))
@@ -655,6 +658,7 @@ func (s *Server) validateProviderLogos(ctx context.Context, tenantID uuid.UUID, 
 		}
 		fileIDText := strings.TrimSpace(logo.FileID)
 		if fileIDText == "" {
+			refuse(provider.ID, "logo.fileId", "fileId is required")
 			continue
 		}
 		fileID, err := uuid.Parse(fileIDText)

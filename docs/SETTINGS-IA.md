@@ -17,7 +17,7 @@ and the writes stay in the section's own dialogs.
 | 技能与插件 | 技能（已安装 / 可添加）· 插件 | `skill.read` · `plugin.read` |
 | 团队与权限 | 团队与权限（身份/记录/员工/团队入口） | — |
 | 外观与动画 | 外观 · 通用 · 快捷键 | — |
-| 部署与诊断 | 存储 · 检查点 · 设备 · 能力 · 关于 | `device.read` · `model.read` on 能力 |
+| 部署与诊断 | 存储 · 检查点 · 设备 · 能力 · 关于 | `device.read` · `session.read` on 检查点 · `model.read` on 能力 |
 
 「能力」 is not a first-level destination. It is the read-only deployment
 diagnostics page under 部署与诊断: it answers a deployment operator's question

@@ -2,7 +2,7 @@
 //
 // The page is the frame's content: `SettingsFrame` owns the navigation (the
 // six groups, the open group's section list, the #147 resizable three columns
-// at ≥1024, the section tab strip at 768–1023 and the one-column page at 390)
+// at ≥1280, the section tab strip at 768–1279 and the one-column page at 390)
 // and this file owns exactly one section's body at a time.
 //
 // The sections, grouped:
@@ -879,14 +879,73 @@ export function AccountSection() {
   );
 }
 
-/** 团队与权限: the management doors and the cross-object queue. A group page
- * of its own: identity, records, employees and teams are low-frequency,
- * high-consequence destinations, not reading preferences. */
+/** 团队与权限: the management doors and the cross-object queue. This page has
+ * four different permission keys (identity, records, employees, teams), so it
+ * cannot use one page-level gate: it draws the same five states itself —
+ * loading while the permission answer / the two reads are pending, a
+ * permission face that names the accepted keys, an error face with retry, and
+ * the success body. The body is not mounted behind either face. */
+const teamAccessRequested = signal(false);
+
 export function TeamAccessSection() {
+  const anyDoor = () => Object.values(managementDoors()).some(Boolean);
+  effect(() => {
+    if (!permissionsLoaded()) {
+      // A logout/login or a permission re-read starts the page over: the next
+      // loaded answer must request the two reads for the new account.
+      teamAccessRequested.set(false);
+      return;
+    }
+    if (!anyDoor() || teamAccessRequested()) return;
+    teamAccessRequested.set(true);
+    if (canAny(["bot.read", "bot.manage"])) botAccess.ensureBots();
+    if (canAny(["team_bot.read", "team_bot.manage"])) botAccess.ensureTeams();
+  });
+  const loading = () =>
+    !permissionsLoaded() ||
+    (anyDoor() && !teamAccessRequested()) ||
+    botAccess.botsLoading() ||
+    botAccess.teamsLoading();
+  const denied = () => permissionsLoaded() && !anyDoor();
+  const failure = () => botAccess.botsError() ?? botAccess.teamsError();
+  const retry = () => {
+    if (canAny(["bot.read", "bot.manage"])) botAccess.ensureBots();
+    if (canAny(["team_bot.read", "team_bot.manage"])) botAccess.ensureTeams();
+  };
   return (
     <View style={{ flexDirection: "column", gap: space.xl }}>
-      <WorkspaceChaptersCard />
-      <TodoCard />
+      <If when={loading()}>
+        <Card testID="settings-team-loading">
+          <CardContent>
+            <Skeleton lines={4} accessibilityLabel={t("settings.team.loading")} />
+          </CardContent>
+        </Card>
+      </If>
+      <If when={denied()}>
+        <Card testID="settings-team-permission">
+          <CardContent>
+            <Empty accessibilityLabel={t("settings.team.permissionTitle")}>
+              <EmptyMedia icon="shield" tone="brand" />
+              <EmptyTitle label={t("settings.team.permissionTitle")} />
+              <EmptyDescription label={t("settings.team.permissionBody")} />
+            </Empty>
+          </CardContent>
+        </Card>
+      </If>
+      <If when={!loading() && !denied() && !!failure()}>
+        <Card testID="settings-team-error">
+          <CardContent>
+            <ErrorBlock
+              text={`${t("settings.team.error")} ${failure()?.message ?? ""}`.trim()}
+              onRetry={retry}
+            />
+          </CardContent>
+        </Card>
+      </If>
+      <If when={!loading() && !denied() && !failure()}>
+        <WorkspaceChaptersCard />
+        <TodoCard />
+      </If>
     </View>
   );
 }
@@ -6980,11 +7039,11 @@ export function CapabilitiesSection() {
           <LoadingRow text="正在读取部署能力…" />
         </If>
         <If when={!capabilitiesState().loading && capabilitiesState().rows.length === 0}>
-          <Empty accessibilityLabel="没有可探测的能力">
+          <Empty accessibilityLabel={t("settings.capabilities.emptyTitle")}>
             <EmptyMedia icon="activity" tone="brand" />
             <EmptyContent>
-              <EmptyTitle label="没有可探测的能力" />
-              <EmptyDescription label="服务端没有报告任何能力行；部署配置完成后重新读取。" />
+              <EmptyTitle label={t("settings.capabilities.emptyTitle")} />
+              <EmptyDescription label={t("settings.capabilities.emptyBody")} />
             </EmptyContent>
           </Empty>
         </If>

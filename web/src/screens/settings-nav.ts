@@ -171,6 +171,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionEntry[] = [
     labelKey: "settings.section.checkpoints",
     descriptionKey: "settings.section.checkpoints.description",
     icon: "clock",
+    permission: "session.read",
   },
   {
     id: "devices",

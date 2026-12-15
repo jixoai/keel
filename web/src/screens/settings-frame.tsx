@@ -4,7 +4,7 @@
 // groups, the middle column is the sections of the open group, and the card on
 // the right is the one open section. The three columns are the #147
 // `ResizablePane` (drag, keyboard steps, double-click reset, persisted width)
-// at ≥1024; 768–1023 drops to the group rail plus a section tab strip, and
+// at ≥1280; 768–1279 drops to the group rail plus a section tab strip, and
 // 390 is one column where a section page has a back path to the settings home.
 // No screen writes its own splitter.
 //

@@ -146,11 +146,11 @@ const COVERAGE = [
   { surface: "插件", states: { loading: "test:App.tui.test.tsx", empty: "test:App.tui.test.tsx", error: "test:open-intelligent.tui.test.tsx", permission: "shot:permission", success: "test:App.tui.test.tsx" } },
   { surface: "密钥", states: { loading: "test:settings-secrets.test.tsx", empty: "test:settings-secrets.test.tsx", error: "test:settings-secrets.test.tsx", permission: "test:settings-secrets.test.tsx", success: "test:settings-secrets.test.tsx" } },
   { surface: "存储", states: { loading: "test:settings-storage.test.tsx", empty: "test:settings-storage.test.tsx", error: "test:settings-storage.test.tsx", permission: "test:settings-storage.test.tsx", success: "test:settings-storage.test.tsx" } },
-  { surface: "检查点", states: { loading: "test:settings-checkpoints", empty: "test:settings-checkpoints", error: "test:settings-checkpoints", permission: "N/A", success: "test:App.tui.test.tsx" } },
+  { surface: "检查点", states: { loading: "test:settings-checkpoints-states.test.tsx", empty: "test:settings-checkpoints-states.test.tsx", error: "test:settings-checkpoints-states.test.tsx", permission: "test:settings-checkpoints-states.test.tsx", success: "test:App.tui.test.tsx" } },
   { surface: "设备", states: { loading: "test:settings-devices.tui.test.tsx", empty: "test:settings-devices.tui.test.tsx", error: "test:settings-devices.tui.test.tsx", permission: "test:settings-devices.tui.test.tsx", success: "test:settings-devices.tui.test.tsx" } },
   { surface: "能力（部署诊断）", states: { loading: "test:settings-capabilities.test.tsx", empty: "shot:capabilities", error: "test:settings-capabilities.test.tsx", permission: "shot:permission", success: "shot:capabilities" } },
   { surface: "当前账号", states: { loading: "test:settings-account.test.tsx", empty: "N/A", error: "test:settings-account.test.tsx", permission: "N/A", success: "test:settings-account.test.tsx" } },
-  { surface: "团队与权限", states: { loading: "test:App.tui.test.tsx", empty: "test:App.tui.test.tsx", error: "test:App.tui.test.tsx", permission: "test:App.tui.test.tsx", success: "test:App.tui.test.tsx" } },
+  { surface: "团队与权限", states: { loading: "test:settings-team.test.tsx", empty: "test:settings-team.test.tsx", error: "test:settings-team.test.tsx", permission: "test:settings-team.test.tsx", success: "test:books/books.tui.test.tsx" } },
 ];
 
 function coverageRows(shotsTaken) {
@@ -175,6 +175,10 @@ async function main() {
   mkdirSync(SHOTS, { recursive: true });
   const sha = packageSha(site);
   const head = headSha();
+  // Read the tree state before the run writes its own screenshots/report: the
+  // report binds the source tree it was generated from, not the evidence files
+  // it is about to refresh (which are committed together with the report).
+  const dirty = treeDirty();
   const { chromium } = await loadPlaywright();
   const browser = await chromium.launch({ executablePath: CHROME, headless: HEADLESS });
   const port = await pickPort();
@@ -350,7 +354,7 @@ async function main() {
   const report = {
     generatedAt: new Date().toISOString(),
     sourceHead: head,
-    treeDirty: treeDirty(),
+    treeDirty: dirty,
     packageSha: sha,
     build: "web (nsh package --target web)",
     widths: WIDTHS,

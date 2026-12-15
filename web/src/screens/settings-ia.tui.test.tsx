@@ -37,6 +37,19 @@ const openSettingsAt = async (
   }
 };
 
+/** The real shell with no embedding handlers: the TUI host can play this, so
+ * the 768 layout has a rendered assertion in the CI shard run, not only on the
+ * headless engine. */
+const openShell = async (width: number) => {
+  setLocale("zh-CN");
+  return open("../../App.tsx", {
+    width,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { fixture: true } },
+  });
+};
+
 test("TUI: 设置首页是二级导航——六个分组，分组打开第一节；能力不在首页一级", async () => {
   setLocale("zh-CN");
   const app = await openSettingsAt("/settings", 1280);
@@ -134,6 +147,37 @@ test("TUI: 390 为单列——首页分组打开一节后可返回首页与工�
   await app.press("id:settings-back-workspace");
   await app.waitFor("id:work-mode-sessions");
 });
+
+test("TUI: 768 是分组栏 + 页签（不是三栏），页签可切换二级页", async () => {
+  setLocale("zh-CN");
+  const app = await openSettingsAt("/settings/models", 768);
+  if (!app) return;
+  await app.waitFor("id:settings-current");
+  expect(app.shows("id:settings-groups")).toBe(true);
+  expect(app.shows("id:settings-sections")).toBe(false);
+  expect(app.shows("id:settings-section-tabs")).toBe(true);
+  await app.press("id:settings-group-skills");
+  await app.waitFor("id:settings-section-plugins");
+  await app.press("id:settings-section-plugins");
+  await app.waitFor("id:settings-plugins");
+});
+
+test("TUI: 768 从真实壳进入设置——分组栏 + 页签，不是三栏", async () => {
+  const app = await openShell(768);
+  await app.waitFor("id:keel-system-bar");
+  if (app.shows("id:books-mobile-settings")) await app.press("id:books-mobile-settings");
+  else await app.press("id:books-settings");
+  await app.waitFor("id:settings-page");
+  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
+  else if (app.shows("id:settings-home-button")) await app.press("id:settings-home-button");
+  await app.press("id:settings-group-models");
+  await app.waitFor("id:settings-current");
+  expect(app.shows("id:settings-groups")).toBe(true);
+  expect(app.shows("id:settings-sections")).toBe(false);
+  expect(app.shows("id:settings-section-tabs")).toBe(true);
+  await app.press("id:settings-group-skills");
+  await app.waitFor("id:settings-section-plugins");
+}, 30_000);
 
 test("TUI: 三栏宽度恢复自 Storage，键盘步进写回宽度键", async () => {
   setLocale("zh-CN");

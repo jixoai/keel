@@ -18,6 +18,50 @@ import (
 	"github.com/jixoai/keel/internal/modelcfg"
 )
 
+// modelcfgSettingsRuntime is the real modelcfg decode/resolution path (the
+// same construction servicehost.ValidateModelsDocument runs: overlay → resolver
+// → decoded providers). It is not the fake runtime: a document the real
+// decoder rejects comes back as a document issue, so provider-logo field
+// additions are exercised end to end.
+type modelcfgSettingsRuntime struct {
+	deployment json.RawMessage
+	applied    []json.RawMessage
+}
+
+func (m *modelcfgSettingsRuntime) DeploymentModels() json.RawMessage { return m.deployment }
+
+func (m *modelcfgSettingsRuntime) RejectedModelsOverride() (int64, string, bool) {
+	return 0, "", false
+}
+
+func (m *modelcfgSettingsRuntime) ValidateModelsDocument(document json.RawMessage) (ModelCandidate, []modelcfg.Issue, error) {
+	overlay, err := modelcfg.OverlayFromDocument(document, modelcfg.LegacyAgent{})
+	if err != nil {
+		return ModelCandidate{}, []modelcfg.Issue{{Field: "document", Message: err.Error()}}, nil
+	}
+	resolver, err := modelcfg.NewResolver(modelcfg.EmbeddedBuiltin(), overlay)
+	if err != nil {
+		return ModelCandidate{}, []modelcfg.Issue{{Field: "document", Message: err.Error()}}, nil
+	}
+	resolution := resolver.Resolve()
+	providers := 0
+	for _, view := range resolution.Settings() {
+		if view.Executable {
+			providers++
+		}
+	}
+	return ModelCandidate{ProvidersExecutable: providers, ModelsSelectable: len(resolution.Models())}, nil, nil
+}
+
+func (m *modelcfgSettingsRuntime) ApplyModels(_ context.Context, document json.RawMessage) error {
+	m.applied = append(m.applied, document)
+	return nil
+}
+
+func (m *modelcfgSettingsRuntime) appliedDocuments() []json.RawMessage {
+	return append([]json.RawMessage(nil), m.applied...)
+}
+
 func providerLogoDocument(logo any) map[string]any {
 	provider := map[string]any{
 		"id":       "acme",
@@ -45,13 +89,7 @@ func TestProviderLogoRefusesForeignIncompleteSVGAndMalformed(t *testing.T) {
 	}
 
 	settings := newFakeModelSettingsStore()
-	runtime := &fakeSettingsRuntime{
-		candidate: ModelCandidate{
-			Selection:           modelcfg.Selection{ProviderID: "acme", ModelID: "m1"},
-			ProvidersExecutable: 1,
-			ModelsSelectable:    1,
-		},
-	}
+	runtime := &modelcfgSettingsRuntime{}
 	server := settingsServer(t, func(cfg *Config) {
 		cfg.Identity = st
 		cfg.ModelSettingsStore = settings
@@ -97,6 +135,16 @@ func TestProviderLogoRefusesForeignIncompleteSVGAndMalformed(t *testing.T) {
 		{
 			name:  "SVG is not an identity image",
 			logo:  map[string]any{"fileId": completeTestBlob(t, st, tenant, "image/svg+xml").String()},
+			field: "providers[acme].logo.fileId",
+		},
+		{
+			name:  "empty logo object",
+			logo:  map[string]any{},
+			field: "providers[acme].logo.fileId",
+		},
+		{
+			name:  "empty file id",
+			logo:  map[string]any{"fileId": "  "},
 			field: "providers[acme].logo.fileId",
 		},
 		{
