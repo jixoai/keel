@@ -1,0 +1,5 @@
+# Design-only contract freeze. The behavior delta lands with slice 1a; see
+# proposal.md "Why zero deltas" and tasks.md 0.4.
+schema: spec-driven
+created: 2026-12-15
+skip_specs: true
