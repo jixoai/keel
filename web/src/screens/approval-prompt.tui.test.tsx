@@ -52,6 +52,18 @@ test("TUI: allowFreeText=false prompt does not render a text input", async () =>
   expect(app.texts().join(" ")).not.toContain("Enter 确认");
 });
 
+test("TUI: kind=prompt with allowFreeText=false still offers no text input", async () => {
+  // The `prompt` kind is not itself a free-text grant: only the server's
+  // boolean is (issue #313). A fallback like `allowFreeText || kind === "prompt"`
+  // would wrongly draw the editor here.
+  const app = await open("./approval-sensitive.harness.tsx", {
+    host: { params: { scenario: "prompt-no-text" } },
+  });
+  await app.waitFor("id:approval-sensitive-harness");
+  await app.waitFor("text:此请求不允许自由文本回答。");
+  expect(app.shows("id:approval-prompt-input")).toBe(false);
+});
+
 // Issue #307: masking is driven only by the server's `sensitive` marker. The
 // TUI screenshot is the cell dump: a masked field draws bullets, a revealed
 // field draws the value, and the answered chip never draws the answer body.

@@ -213,6 +213,51 @@ test("identity stream: a permissions fact re-reads whoami and revokes the local 
   identityStream.stop();
 });
 
+test("identity stream: losing session.read closes the open session", async () => {
+  const stream = liveStream();
+  let whoamiCalls = 0;
+  let whoamiPermissions: Record<string, string> = {
+    "app.read": "tenant",
+    "session.read": "own",
+  };
+  const fetchImpl = (async (input: unknown) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/identity/events") {
+      return { ok: true, status: 200, headers: { get: () => null }, body: stream.body };
+    }
+    if (path === "/v1/auth/whoami") {
+      whoamiCalls += 1;
+      return json(200, {
+        tenantId: "t-1",
+        account: { id: "acc-1", username: "lina", displayName: "李娜", kind: "human" },
+        permissions: whoamiPermissions,
+      });
+    }
+    // The open's own stream read is out of scope here: the session is open
+    // (activeId set) before attach settles, and the revocation must close it
+    // regardless of whether a transcript arrived.
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+
+  setup(fetchImpl, { "app.read": "tenant", "session.read": "tenant" });
+  void store.openSession("s-open");
+  await waitFor(() => store.activeId() === "s-open", "session open");
+
+  identityStream.sync("ok");
+  await waitFor(() => identityStream.state() === "open", "stream open");
+
+  // The server's next whoami answer no longer carries session.read: the open
+  // session must not outlive the key (DESIGN work-ia 687-689).
+  whoamiPermissions = { "app.read": "tenant" };
+  stream.push(frame("permissions"));
+  await waitFor(() => whoamiCalls >= 1, "whoami re-read");
+  await waitFor(() => store.activeId() === null, "the revoked session to close");
+  expect(can("session.read")).toBe(false);
+  expect(store.conversation()).toBe(null);
+
+  identityStream.stop();
+});
+
 test("identity stream: a sessions fact refreshes the session list; heartbeats do nothing", async () => {
   const stream = liveStream();
   let sessionCalls = 0;

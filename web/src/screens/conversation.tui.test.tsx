@@ -7,7 +7,9 @@
 // the composer is absent. The pixel clipping itself is proven by
 // `conversation.web.test.tsx` on a real browser viewport.
 import { expect, open, test } from "nsh/test";
+import type { DecisionView } from "../data/contract";
 import { store } from "../data/store";
+import { decisionTimeoutOf } from "./conversation";
 
 const openApp = (
   stress = 0,
@@ -493,6 +495,21 @@ test("TUI: 跨面板模型先要求确认，多员工租户按既有规则转到
   await app.waitFor("id:surface-switch-confirm");
   await app.press("label:新建会话并应用");
   await app.waitFor("text:Employees", { timeout: 30_000 });
+});
+
+test("TUI: store 的 deadline map 为空时，卡片回退 projection 自己的 deadline", () => {
+  const decision: DecisionView = {
+    decisionId: "decision-projection-fallback",
+    seq: 1,
+    question: "发布？",
+    options: [],
+    status: "open",
+    deadline: 1_700_000_000_000,
+  };
+  // This test process owns its own store instance; the ledger map has no entry
+  // for this id, so the fallback is the only source the card can read.
+  expect(store.decisionTimeout(decision.decisionId)).toBeUndefined();
+  expect(decisionTimeoutOf(decision)).toBe(1_700_000_000_000);
 });
 
 test("TUI: 状态栏插件读取失败可重试并恢复成功清单", async () => {

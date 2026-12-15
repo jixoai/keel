@@ -24,6 +24,8 @@
 // root's own copy (`DeleteConfirm` in `App.tsx`) together with the
 // `deleteRequest` shim at the bottom of this file.
 import { signal } from "nsh";
+import type { SessionSummary } from "../data/contract";
+import { can } from "../data/permissions";
 import { store } from "../data/store";
 import { AlertDialog } from "../ui/kit";
 
@@ -64,6 +66,22 @@ export const cancelConfirm = () => {
   sessionUnderConfirm.set(null);
   confirmRequest.set(null);
 };
+
+/** The delete entry is owner-bound and needs `session.delete` (DESIGN
+ * work-ia 437/686). A row that names another account as its owner is never
+ * deletable here. A pre-A4 row that recorded NO owner is not the same thing as
+ * someone else's row: the server's visibility filter is what put it in this
+ * list, a row explicitly shared with me is not mine, and the server's
+ * owner-relation decision stays authoritative for the rest — so the action is
+ * offered and a refusal is reported, rather than hiding a session the reader
+ * may well own from every delete path. */
+export function canDeleteSession(row: SessionSummary): boolean {
+  if (!can("session.delete")) return false;
+  if (!row.ownerAccountId) return row.sharedWithMe !== true;
+  const me = store.identity()?.accountId;
+  if (!me || row.ownerAccountId !== me) return false;
+  return can("session.delete", { relation: "owner" });
+}
 
 /** The session delete instance — a list row's delete entry. The question names
  * the session; the action is this file's own. */

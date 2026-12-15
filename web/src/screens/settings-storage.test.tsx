@@ -239,8 +239,17 @@ test("TUI: 存储——390 窄屏徽标换行且无横向溢出", async () => {
   await app.waitFor("id:settings-storage-stream");
   expect(joined(app)).toContain("不支持实时");
   expect(app.layout("id:settings-storage")!.width).toBeLessThanOrEqual(390);
-  expect(app.layout("id:settings-storage-intro")!.height).toBeLessThan(300);
-  expect(app.layout("id:settings-storage-intro-heading")!.width).toBeGreaterThanOrEqual(120);
+  const intro = app.layout("id:settings-storage-intro")!;
+  const heading = app.layout("id:settings-storage-intro-heading")!;
+  const badge = app.layout("id:settings-storage-stream")!;
+  expect(intro.height).toBeLessThan(300);
+  // The title/description column keeps the real rail (the design measures
+  // ~340px at 390); the pre-fix squeezed column (~178px) is the regression
+  // this pins, so a weak >=120 threshold is not enough.
+  expect(heading.width).toBeGreaterThanOrEqual(300);
+  // The long badge is an action of its own row: it starts at or below the
+  // heading column's bottom edge instead of sharing the title's line.
+  expect(badge.y).toBeGreaterThanOrEqual(heading.y + heading.height);
 });
 
 test("TUI: 存储——storage.events 不支持时标注不支持实时与兜底读取", async () => {
@@ -248,6 +257,29 @@ test("TUI: 存储——storage.events 不支持时标注不支持实时与兜底
   await app.waitFor("id:settings-storage-stream");
   expect(joined(app)).toContain("不支持实时");
   expect(joined(app)).toContain("兜底读取");
+});
+
+test("TUI: 存储——storage.events 两半都为真时 stream 显示实时（no-events 的正向对照）", async () => {
+  const app = await openSection("events-live");
+  await app.waitFor("id:settings-storage-stream");
+  // Both halves of the AND gate are true here (client + deployment), so the
+  // badge proves the no-events case was not vacuous on the client half.
+  expect(app.texts()).toContain("实时");
+  expect(joined(app)).not.toContain("不支持实时");
+});
+
+test("TUI: 存储——空态「重新读取」真的重读并渲染服务端返回的 mount", async () => {
+  const app = await openSection("empty");
+  await app.waitFor("id:settings-storage-mounts-empty");
+  // The recovery data exists now, but only the button may perform the read.
+  await app.host.send("storage-harness:serve-mounts");
+  await app.wait(120);
+  expect(app.shows("id:settings-storage-mounts-empty")).toBe(true);
+  await app.press("id:settings-storage-mounts-reload");
+  // The fallback poll is 10s: a row inside 3s proves the press read, not the
+  // schedule.
+  await app.waitFor("id:settings-storage-mount-local", { timeout: 3_000 });
+  expect(app.shows("id:settings-storage-mounts-empty")).toBe(false);
 });
 
 test("TUI: 存储——空态、加载态与失败态都有人话与重试", async () => {

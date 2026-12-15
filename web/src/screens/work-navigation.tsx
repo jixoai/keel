@@ -62,7 +62,7 @@ import {
   touchHeightProp,
   WORKSPACE_SHELL_HEADER_HEIGHT_PX,
 } from "../ui/kit";
-import { requestDelete } from "./delete-dialog";
+import { canDeleteSession, requestDelete } from "./delete-dialog";
 import { isMobile, StateNote } from "./books/common";
 import { BotMark } from "./books/bot-mark";
 import { canFreezeSession, openSessionFreeze } from "./session-freeze";
@@ -336,7 +336,7 @@ function SessionWorkRow(props: {
           <ContextMenuItem label="关联到项目 · 新建" icon="plus" disabled={!can("project.manage") || !workNavigation.apiAvailable()} onSelect={props.onCreateFromSession} />
           {exportAvailable() ? <ContextMenuItem testID={`session-export-${props.row.sessionId}`} label="导出会话" icon="download" onSelect={() => void openExport()} /> : null}
           {canFreezeSession(props.row) ? <ContextMenuItem testID={`session-freeze-context-${props.row.sessionId}`} label={props.row.frozen ? "解除冻结" : "冻结会话"} icon="lock" onSelect={() => openSessionFreeze(props.row)} /> : null}
-          <ContextMenuItem testID={`session-delete-${props.row.sessionId}`} label="删除会话" icon="trash" danger onSelect={() => requestDelete(props.row.sessionId, sessionTitle(props.row))} />
+          {canDeleteSession(props.row) ? <ContextMenuItem testID={`session-delete-${props.row.sessionId}`} label="删除会话" icon="trash" danger onSelect={() => requestDelete(props.row.sessionId, sessionTitle(props.row))} /> : null}
         </View>
       )}
     />
@@ -1039,6 +1039,15 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
         ) : null}
         {!isLoading() && !store.sessionsError() && can("session.read") ? (
           <View style={{ flexDirection: "column", gap: space.md, padding: space.md }}>
+            {/* The Pin projection is a separate read from the session list; its
+                failure must be visible instead of silently leaving the last
+                order in force. The rows stay (a server write still re-orders
+                them), but the reader is told the read failed. */}
+            {workNavigation.pinsError() ? (
+              <StateNote testID="work-pins-error" tone="warning" icon="alert" text={`置顶读取失败：${workNavigation.pinsError()}`}>
+                <Button testID="work-pins-retry" variant="outline" size="sm" icon="refresh" label="重试" accessibilityLabel="重新读取置顶" onPress={() => void workNavigation.refreshPinsOnly()} />
+              </StateNote>
+            ) : null}
             {visiblePinned().length > 0 ? (
               <View testID="work-pinned" style={{ flexDirection: "column", gap: space.xs }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.xs }}>
@@ -1106,7 +1115,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                 {can("project.read") && !workNavigation.apiAvailable() ? <Empty testID="projects-unavailable" accessibilityLabel="项目能力暂不可用"><EmptyMedia icon="layers" /><EmptyTitle label="项目能力暂不可用" /><EmptyDescription label="当前服务尚未提供项目与账号级置顶接口；会话列表仍可正常使用。" /></Empty> : null}
                 {can("project.read") && workNavigation.apiAvailable() && workNavigation.projectsError() ? <Empty testID="projects-error" accessibilityLabel="项目加载失败"><EmptyMedia icon="alert" tone="danger" /><EmptyTitle label="项目加载失败" /><EmptyDescription label={workNavigation.projectsError() ?? ""} /><EmptyContent><Button testID="projects-retry" variant="outline" icon="refresh" label="重试" onPress={() => void workNavigation.refresh()} /></EmptyContent></Empty> : null}
                 {can("project.read") && workNavigation.apiAvailable() && !workNavigation.projectsError() && projects().length === 0 ? <Empty testID="projects-empty" accessibilityLabel="还没有项目"><EmptyMedia icon="layers" /><EmptyTitle label="还没有项目" /><EmptyDescription label="先建一个项目，再把 Bot 与会话按工作目标组织起来。" /><EmptyContent>{can("project.manage") ? <Button icon="plus" label="新建项目" onPress={() => startCreate()} /> : null}</EmptyContent></Empty> : null}
-                {can("project.read") && workNavigation.apiAvailable() ? (
+                {can("project.read") && workNavigation.apiAvailable() && !workNavigation.projectsError() ? (
                   <Each of={projects()} key={(project) => project.projectId}>
                     {(projectRef) => {
                       const project = () => projectRef();
