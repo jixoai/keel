@@ -28,7 +28,7 @@
 //     `books-top`, and with none the same area is only the drag region, never
 //     an empty panel.
 import type { JSX } from "nsh";
-import { colorScheme, effect, platform, signal, Text, View } from "nsh";
+import { colorScheme, effect, platform, signal, Text, View, windowSize } from "nsh";
 import {
   isAvailable as desktopIsAvailable,
   currentWindow,
@@ -62,9 +62,10 @@ import {
   Dialog,
   DropdownMenu,
   DropdownMenuItem,
-  alpha,
-  glassBlur,
+  currentShellHost,
   IconButton,
+  resolveShellMaterial,
+  shellSurfaceStyle,
   Switch,
   color,
   radius,
@@ -81,6 +82,8 @@ import {
 } from "../ui/kit";
 import { Icon, type IconName } from "../ui/icons";
 import { BOOK_TOUCH_PX, LiveBadge, PressRow, formatWhen, isMobile } from "./books/common";
+import { primaryNavRoute, primaryNavToggleVisible } from "./books/nav-model";
+import { primaryNavCollapsedNow, togglePrimaryNavCollapsed } from "./books/nav-state";
 import { BrandMark, PluginTopPanels, topBandHasContent } from "./books/plugin-top-panels";
 import { openPalette } from "./command-palette";
 import {
@@ -123,10 +126,20 @@ function barInsets(): { left: number; right: number } {
 }
 
 export function SystemBar() {
+  // The bar is part of the window, not a painted panel (issue #381 item 1): the
+  // plan names the system material per host, and the web/Linux fallback is the
+  // theme's gradient. Native materials are view props, so `macos` is spread
+  // beside the style; the plan is host-constant and safe to resolve per mount.
+  const material = resolveShellMaterial({
+    host: currentShellHost(),
+    surface: "topbar",
+    version: platform.version,
+  });
   return (
     <TitleBar
       testID="keel-system-bar"
       accessibilityLabel="系统栏"
+      macos={material.macos}
       style={{
         height: SYSTEM_BAR_HEIGHT_PX,
         flexShrink: 0,
@@ -139,8 +152,7 @@ export function SystemBar() {
         // reactive: a component body runs once.
         paddingLeft: barInsets().left,
         paddingRight: barInsets().right,
-        backgroundColor: alpha(color.panel, 0.97),
-        backdropFilter: glassBlur(),
+        ...shellSurfaceStyle(material),
       }}
     >
       {/* The brand and the plugin slot: the `TitleBar` around them is the
@@ -251,6 +263,7 @@ function SystemBreadcrumb() {
             <BreadcrumbLink
               label={t("shell.breadcrumb.workspace")}
               size="sm"
+              materialInk
               accessibilityLabel={t("shell.breadcrumb.backToWorkspace")}
               onPress={() => store.openChapter("workspace")}
             />
@@ -294,6 +307,29 @@ function SystemBarActions() {
       testID="system-bar-actions"
       style={{ flexShrink: 0, flexDirection: "row", alignItems: "center", gap: isMobile() ? space.xxs : space.xs }}
     >
+      {/* The primary list's toggle (issue #381, Fig 3): the shell hides the
+          list entirely and the bar is its one way back. Only on routes that
+          have the list, and only where it fits beside a 208px column. */}
+      <If
+        when={primaryNavToggleVisible(isMobile()) && primaryNavRoute(store.route())}
+      >
+        <BarAction
+          testID="system-bar-primary-nav"
+          icon="panel"
+          label={
+            primaryNavCollapsedNow()
+              ? t("shell.primaryNav.expand")
+              : t("shell.primaryNav.collapse")
+          }
+          terminalLabel={
+            primaryNavCollapsedNow()
+              ? t("shell.primaryNav.expandShort")
+              : t("shell.primaryNav.collapseShort")
+          }
+          selected={!primaryNavCollapsedNow()}
+          onPress={() => togglePrimaryNavCollapsed()}
+        />
+      </If>
       <DropdownMenu
         testID="system-bar-sound-menu"
         accessibilityLabel="声音设置与提示音开关"

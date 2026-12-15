@@ -225,7 +225,7 @@ function ProjectChip(props: { projectId: string; name: string; logo?: ProjectLog
     >
       <ProjectLogo name={props.name} logo={props.logo} size={20} />
       <View style={{ width: 0, height: box.avatar, flexShrink: 0 }} />
-      <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{props.name}</Text>
+      <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>{props.name}</Text>
     </Button>
   );
 }
@@ -293,10 +293,10 @@ function SessionWorkRow(props: {
           {props.located ? <Badge testID={`session-row-located-${props.row.sessionId}`} variant="info" label="已定位" /> : null}
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.caption, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
+          <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.caption, color: color.shellMaterialMuted, numberOfLines: 1, textOverflow: "ellipsis" }}>
             {preview(props.row)}
           </Text>
-          <Text style={{ flexShrink: 0, fontSize: typeScale.xs, color: color.mutedForeground, fontVariant: ["tabular-nums"] }}>
+          <Text style={{ flexShrink: 0, fontSize: typeScale.xs, color: color.shellMaterialMuted, fontVariant: ["tabular-nums"] }}>
             {relativeTime(props.row.updatedAt ?? props.row.lastMessageAt)}
           </Text>
         </View>
@@ -313,7 +313,7 @@ function SessionWorkRow(props: {
               />
             )}
           </Each>
-          {props.row.sharedWithMe && props.row.ownerDisplayName ? <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>由 {props.row.ownerDisplayName} 共享</Text> : null}
+          {props.row.sharedWithMe && props.row.ownerDisplayName ? <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>由 {props.row.ownerDisplayName} 共享</Text> : null}
         </View>
       </View>
       <IconButton
@@ -358,11 +358,11 @@ function MessageHits(props: { onSelect: (id: string) => void }) {
   return (
     <View testID="session-message-hits" style={{ flexDirection: "column", gap: space.xs, paddingHorizontal: space.xs }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-        <Text style={{ flex: 1, fontSize: typeScale.sm, color: color.mutedForeground }}>消息结果{hits().length ? ` · ${hits().length} 条` : ""}</Text>
-        {sessionQueryAccess.loading() ? <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>搜索中…</Text> : null}
+        <Text style={{ flex: 1, fontSize: typeScale.sm, color: color.shellMaterialMuted }}>消息结果{hits().length ? ` · ${hits().length} 条` : ""}</Text>
+        {sessionQueryAccess.loading() ? <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>搜索中…</Text> : null}
       </View>
       {sessionQueryAccess.error() ? <Text style={{ fontSize: typeScale.sm, color: color.danger }}>{sessionQueryAccess.error()}</Text> : null}
-      {sessionQueryAccess.searched() && !sessionQueryAccess.loading() && hits().length === 0 && !sessionQueryAccess.error() ? <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>没有匹配的历史消息。</Text> : null}
+      {sessionQueryAccess.searched() && !sessionQueryAccess.loading() && hits().length === 0 && !sessionQueryAccess.error() ? <Text style={{ fontSize: typeScale.sm, color: color.shellMaterialMuted }}>没有匹配的历史消息。</Text> : null}
       <Each of={hits()} key={(hit) => `${hit.sessionId}:${hit.seq}`}>
         {(hit) => (
           <View
@@ -375,7 +375,7 @@ function MessageHits(props: { onSelect: (id: string) => void }) {
             style={{ flexDirection: "column", gap: space.xxs, paddingVertical: space.xs, borderBottomWidth: 1, borderBottomColor: color.border }}
           >
             <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>{hit().sessionTitle || "未命名会话"}</Text>
-            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground, numberOfLines: 2 }}>{hit().snippet}</Text>
+            <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted, numberOfLines: 2 }}>{hit().snippet}</Text>
           </View>
         )}
       </Each>
@@ -530,13 +530,13 @@ function ProjectCreateSheet() {
                 当前宿主不支持生成图片图标；请在网页或桌面端创建项目。
               </Text>
             ) : null}
-            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>图案</Text>
+            <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>图案</Text>
             <Tabs accessibilityLabel="标志背景图案">
               <Tab label="无" selected={projectLogoPattern() === "none"} onPress={() => projectLogoPattern.set("none")} />
               <Tab label="线条" selected={projectLogoPattern() === "lines"} onPress={() => projectLogoPattern.set("lines")} />
               <Tab label="点阵" selected={projectLogoPattern() === "dots"} onPress={() => projectLogoPattern.set("dots")} />
             </Tabs>
-            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>渐变颜色与方向</Text>
+            <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>渐变颜色与方向</Text>
             <View style={{ flexDirection: "row", gap: space.sm, width: "100%", minWidth: 0 }}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Input testID="project-logo-gradient-start" value={projectLogoStart()} onChange={projectLogoStart.set} placeholder="# 起始色（可选）" accessibilityLabel="渐变起始色" style={{ width: "100%" }} />
@@ -546,7 +546,7 @@ function ProjectCreateSheet() {
               </View>
             </View>
             <Input testID="project-logo-gradient-angle" value={projectLogoAngle()} onChange={projectLogoAngle.set} placeholder="角度 0–360°" accessibilityLabel="渐变角度" />
-            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>标志形状</Text>
+            <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>标志形状</Text>
             <Tabs accessibilityLabel="标志形状">
               <Tab label="圆角" selected={projectLogoShape() === "rounded"} onPress={() => projectLogoShape.set("rounded")} />
               <Tab label="圆形" selected={projectLogoShape() === "circle"} onPress={() => projectLogoShape.set("circle")} />
@@ -558,7 +558,7 @@ function ProjectCreateSheet() {
               <Text style={{ flex: 1, fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>成员 Bot</Text>
               <Badge variant="secondary" label={`${memberIds().length} 位`} />
             </View>
-            {source() ? <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>来源会话：{sessionTitle(source()!)}。已预选其 Bot，可随时移除。</Text> : null}
+            {source() ? <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>来源会话：{sessionTitle(source()!)}。已预选其 Bot，可随时移除。</Text> : null}
             {sourceBotMissing() ? (
               <Checkbox
                 testID={`project-member-${source()!.bot!.id}`}
@@ -581,7 +581,7 @@ function ProjectCreateSheet() {
                 />
               )}
             </Each>
-            {availableBots().length === 0 && !sourceBotMissing() ? <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>暂时没有可加入的 Bot；空项目仍可创建。</Text> : null}
+            {availableBots().length === 0 && !sourceBotMissing() ? <Text style={{ fontSize: typeScale.sm, color: color.shellMaterialMuted }}>暂时没有可加入的 Bot；空项目仍可创建。</Text> : null}
           </View>
           {createError() ? <Text testID="project-create-error" style={{ fontSize: typeScale.sm, color: color.danger }}>{createError()}</Text> : null}
         </View>
@@ -628,7 +628,7 @@ function ProjectBotGroup(props: {
       {bot() ? <BotMark avatar={bot()!.avatar} name={bot()!.name} size={box.avatar} /> : <BotMark name={props.botId.slice(0, 2)} size={box.avatar} />}
       <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
         <Text style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground }}>{bot()?.name ?? "Bot"}</Text>
-        <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{bot()?.title || "Bot"}</Text>
+        <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>{bot()?.title || "Bot"}</Text>
       </View>
       {!props.member ? <Badge variant="outline" label="非项目成员 Bot" /> : null}
       <IconButton testID={`project-bot-menu-${props.project.projectId}-${props.botId}`} icon="dots" label={`Bot 操作 ${bot()?.name ?? "Bot"}`} onPress={() => menuOpen.set(true)} style={touchTargetStyle(isMobile())} />
@@ -662,7 +662,7 @@ function ProjectBotGroup(props: {
       {latest() ? (
         <SessionWorkRow row={latest()!} activeId={props.activeId} located={locatedSessionId() === latest()!.sessionId} onSelect={() => { workNavigation.selectedSessionId.set(null); props.onSelect(latest()!.sessionId); }} onCreateFromSession={() => props.onCreateFromSession(latest()!)} compact />
       ) : (
-        <Text style={{ paddingLeft: space.xl, fontSize: typeScale.sm, color: color.mutedForeground }}>还没有会话</Text>
+        <Text style={{ paddingLeft: space.xl, fontSize: typeScale.sm, color: color.shellMaterialMuted }}>还没有会话</Text>
       )}
       {others().length > 0 ? (
         <>
@@ -765,7 +765,7 @@ function ProjectBoardSection(props: { project: WorkProject; botIds: string[] }) 
           />
         </If>
       </View>
-      <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{t("work.project.board.note")}</Text>
+      <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>{t("work.project.board.note")}</Text>
       <If when={phase() === "loading"}>
         <View testID={`project-board-loading-${props.project.projectId}`}>
           <Skeleton lines={2} />
@@ -862,7 +862,7 @@ function ProjectBoardSection(props: { project: WorkProject; botIds: string[] }) 
                 />
                 <Badge variant="secondary" label={boardStateLabel(row().state)} />
                 <If when={row().replies > 0}>
-                  <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+                  <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>
                     {t("work.project.board.replies", { count: row().replies })}
                   </Text>
                 </If>
@@ -872,7 +872,7 @@ function ProjectBoardSection(props: { project: WorkProject; botIds: string[] }) 
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
           <If when={work().tasks.length > shown().length}>
-            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+            <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>
               {t("work.project.board.more", { count: work().tasks.length - shown().length })}
             </Text>
           </If>
@@ -1069,7 +1069,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
               <View testID="work-pinned" style={{ flexDirection: "column", gap: space.xs }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.xs }}>
                   <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>置顶</Text>
-                  <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{visiblePinned().length}</Text>
+                  <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>{visiblePinned().length}</Text>
                 </View>
                 <Each of={visiblePinned()} key={(row) => `pin-${row.sessionId}`}>
                   {(row) => <SessionWorkRow row={row()} activeId={props.activeId} onSelect={() => props.onSelect(row().sessionId)} onCreateFromSession={() => startCreate(row())} showBot />}
@@ -1107,9 +1107,9 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                               <BotMark avatar={rows()[0]?.bot?.avatar} name={rows()[0]?.bot?.name ?? "未分配"} size={box.avatar} />
                               <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
                                 <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>{rows()[0]?.bot?.name ?? "未分配 Bot"}</Text>
-                                <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{rows()[0]?.bot?.title ?? "会话归属未记录"}</Text>
+                                <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>{rows()[0]?.bot?.title ?? "会话归属未记录"}</Text>
                               </View>
-                              <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{rows().length} 条</Text>
+                              <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>{rows().length} 条</Text>
                               <IconButton testID={`work-bot-menu-${botId()}`} icon="dots" label={`Bot 操作 ${rows()[0]?.bot?.name ?? "未分配 Bot"}`} onPress={() => menuOpen.set(true)} style={touchTargetStyle(isMobile())} />
                             </View>
                           )}
@@ -1170,7 +1170,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                                   <ProjectLogo name={project().name} logo={project().logo} />
                                   <View style={{ flex: 1, minWidth: 0, flexDirection: "column", alignItems: "flex-start", gap: space.xxs }}>
                                     <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>{project().name}</Text>
-                                    <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>{newest() ? `${botTitle(newest()!)} · ${preview(newest()!)}` : project().description || "还没有会话"}</Text>
+                                    <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted, numberOfLines: 1, textOverflow: "ellipsis" }}>{newest() ? `${botTitle(newest()!)} · ${preview(newest()!)}` : project().description || "还没有会话"}</Text>
                                   </View>
                                   <Badge variant="secondary" label={`${botIds().length} Bot`} />
                                 </Button>
@@ -1213,7 +1213,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                                   return <ProjectBotGroup project={project()} botId={botId()} botSummary={member()?.bot} sessions={sessionsForProjectBot(project(), botId())} member={!!member()} activeId={props.activeId} onSelect={(id) => props.onSelect(id)} onCreateFromSession={(row) => startCreate(row)} onMemberChange={(next) => void changeMember(project(), botId(), next)} />;
                                 }}
                               </Each>
-                              {botIds().length === 0 ? <Text style={{ paddingLeft: space.xl, fontSize: typeScale.sm, color: color.mutedForeground }}>项目还没有成员或会话。</Text> : null}
+                              {botIds().length === 0 ? <Text style={{ paddingLeft: space.xl, fontSize: typeScale.sm, color: color.shellMaterialMuted }}>项目还没有成员或会话。</Text> : null}
                               <ProjectBoardSection project={project()} botIds={botIds()} />
                             </View>
                           ) : null}

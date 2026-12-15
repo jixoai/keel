@@ -49,6 +49,16 @@ const ensureSessionList = async (app: Awaited<ReturnType<typeof open>>) => {
   await app.waitFor("id:session-list");
 };
 
+/** The phone's primary navigation keeps four entries plus 更多 (issue #381);
+ * Settings is the overflow entry, so this opens 更多 first. */
+const openPhoneSettings = async (app: Awaited<ReturnType<typeof open>>) => {
+  if (!app.shows("id:books-mobile-settings")) {
+    await app.press("id:books-more");
+    await app.waitFor("id:books-mobile-settings");
+  }
+  await app.press("id:books-mobile-settings");
+};
+
 test("TUI: shared session stays in Sessions; mode bar replaces the source filters", async () => {
   const app = await open("./App.tsx", { host: { params: { fixture: true } } });
   await app.waitFor("id:work-mode-tabs");
@@ -185,7 +195,7 @@ test("TUI: 逐字预览开关", async () => {
   // The token-level partial switch lives in the settings page's 通用 section
   // (change keel-harness-shell: the sidebar footer carries only the connection
   // badge — the workspace shows no switch). One switch, the store's one fact.
-  await app.press("id:books-mobile-settings");
+  await openPhoneSettings(app);
   await app.waitFor("id:settings-page");
   if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
   else if (app.shows("id:settings-home-button")) await app.press("id:settings-home-button");
@@ -204,7 +214,7 @@ test("TUI: 设置页——模型分区两层结构（默认卡 + provider 卡片
 
   // 工作区入口（窄屏在会话列表头部）→ 独立设置页（工作区不再是当前 shell）。
   await app.press("label:返回会话列表");
-  await app.press("id:books-mobile-settings");
+  await openPhoneSettings(app);
   await app.waitFor("text:当前默认模型");
   expect(app.texts()).toContain("部署默认");
   expect(app.texts().join("\n")).toContain("第 3 版");
@@ -592,7 +602,7 @@ test("TUI: MCP app 结果——不挂 iframe，文本兜底与能力提示", asy
 
 test("TUI: 设置页——检查点策略读取、收窄与恢复租户默认", async () => {
   const app = await openApp();
-  await app.press("id:books-mobile-settings");
+  await openPhoneSettings(app);
   await app.waitFor("id:settings-page");
   if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
   else if (app.shows("id:settings-home-button")) await app.press("id:settings-home-button");
@@ -677,4 +687,46 @@ test("TUI: 导出会话——一页有界消息复制到剪贴板", async () => 
   await app.waitFor("text:/已复制 \\d+ 条消息|这个部署没有提供会话导出|不能写入剪贴板/", {
     timeout: 15_000,
   });
+});
+
+test("TUI: 一级导航按图 2/3 展开与收起，并把选择持久化", async () => {
+  const app = await openWideApp();
+  // Fig 2: a labelled list with a section caption, the four chapters and the
+  // settings door pinned below them.
+  expect(app.shows("id:books-rail")).toBe(true);
+  expect(app.shows("id:books-rail-kicker")).toBe(true);
+  expect(app.shows("id:books-chapter-workspace")).toBe(true);
+  expect(app.shows("id:books-settings")).toBe(true);
+  // Fig 3: the system bar's toggle hides the list entirely; the session
+  // column and the conversation stay.
+  await app.press("id:system-bar-primary-nav");
+  await app.waitUntil(() => !app.shows("id:books-rail"));
+  expect(app.shows("id:session-list")).toBe(true);
+  expect(app.storage()["keel:shell:primary-nav-collapsed"]).toBe("1");
+  // And back.
+  await app.press("id:system-bar-primary-nav");
+  await app.waitFor("id:books-rail");
+  expect(app.storage()["keel:shell:primary-nav-collapsed"]).toBe("0");
+});
+
+test("TUI: 手机一级导航是 4 项 + 更多，更多是完整长列表", async () => {
+  const app = await open("./App.tsx", { width: 390, host: { params: { fixture: true } } });
+  await app.waitFor("id:books-tabbar");
+  for (const id of ["workspace", "board", "bots", "teams"]) {
+    expect(app.shows(`id:books-tab-${id}`)).toBe(true);
+  }
+  expect(app.shows("id:books-more")).toBe(true);
+  expect(app.shows("id:books-mobile-settings")).toBe(false);
+  await app.press("id:books-more");
+  await app.waitFor("id:books-more-list");
+  // The sheet is the complete navigation, not just the overflow.
+  for (const id of ["workspace", "board", "bots", "teams"]) {
+    expect(app.shows(`id:books-more-entry-${id}`)).toBe(true);
+  }
+  expect(app.shows("id:books-mobile-settings")).toBe(true);
+  await app.press("id:books-more-entry-board");
+  await app.waitUntil(() => !app.shows("id:books-more-list"));
+  // The phone keeps its bar; the board route is what the sheet selected.
+  expect(app.shows("id:books-tab-board")).toBe(true);
+  await app.waitFor("text:Task queue", { timeout: 15_000 });
 });

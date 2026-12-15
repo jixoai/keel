@@ -44,13 +44,20 @@ const harness = (width: number, params: Record<string, string>) => {
 
 /** 身份 / 记录 are no longer rail entries: the settings page is their door.
  * Both the desktop rail's settings entry and the phone's own entry land on the
- * same page; the General section holds the management card. */
+ * same page; the General section holds the management card. On a phone the
+ * entry lives in 更多 (issue #381's four entries + More). */
 const openManagement = async (
   view: Awaited<ReturnType<typeof app>>,
   chapter: "identity" | "records",
   mobile = false,
 ) => {
-  await view.press(mobile ? "id:books-mobile-settings" : "id:books-settings");
+  if (mobile) {
+    await view.press("id:books-more");
+    await view.waitFor("id:books-mobile-settings");
+    await view.press("id:books-mobile-settings");
+  } else {
+    await view.press("id:books-settings");
+  }
   await view.waitFor("id:settings-page");
   if (view.shows("id:settings-back-section")) await view.press("id:settings-back-section");
   await view.press("id:settings-group-team");
@@ -88,7 +95,11 @@ test("TUI: 系统栏是全局壳，章节只留四个日常章；身份/记录�
   expect(phone.shows("id:books-tab-teams")).toBe(true);
   expect(phone.shows("id:books-tab-identity")).toBe(false);
   expect(phone.shows("id:books-tab-records")).toBe(false);
-  expect(phone.shows("id:books-mobile-settings")).toBe(true);
+  // Four entries + 更多 (issue #381): Settings is the overflow entry.
+  expect(phone.shows("id:books-more")).toBe(true);
+  expect(phone.shows("id:books-mobile-settings")).toBe(false);
+  await phone.press("id:books-more");
+  await phone.waitFor("id:books-mobile-settings");
   await phone.press("id:books-mobile-settings");
   await phone.waitFor("id:settings-page");
   await phone.press("id:settings-back-section");

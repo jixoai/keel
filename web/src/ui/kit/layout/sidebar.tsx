@@ -25,7 +25,8 @@
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { effect, platform, signal, Storage, Text, untracked, View, windowSize } from "nsh";
 import { color, paneMaxRatio, paneWidth, radius as kitRadius, typeScale } from "../tokens";
-import { focusRing, glassBlur } from "../components/styles";
+import { focusRing } from "../components/styles";
+import { currentShellHost, resolveShellMaterial, shellSurfaceStyle } from "./materials";
 import {
   clampMaxSize,
   handleDragJustEnded,
@@ -178,9 +179,11 @@ export function Sidebar(props: SidebarProps) {
   // hairline in a group of three or more panels (verified on the TUI host: the
   // panel keeps its space, its children get no layout at all, so the strip is
   // invisible and unreachable).
+  const material = () => resolveShellMaterial({ host: currentShellHost(), surface: "nav" });
   return (
     <ResizablePanel
       testID={props.testID}
+      macos={material().macos}
       // Fixed: the group's own resizes leave the sidebar at its width; only its
       // handle's drag (and the app's `size`) move it.
       fixed
@@ -201,13 +204,16 @@ export function Sidebar(props: SidebarProps) {
       }}
       style={[
         {
-          backgroundColor: color.sidebar,
+          // Issue #381 item 1: the session column is one of the shell's chrome
+          // surfaces, so it takes the resolved material instead of a painted
+          // `color.sidebar`. The plan is host-constant; the tokens inside
+          // `shellSurfaceStyle` are read per render.
+          ...shellSurfaceStyle(material()),
           borderRightWidth: 1,
           borderColor: color.sidebarBorder,
           // A sidebar is a pane standing on its edge: lit where it faces the
           // page (vendor `[data-slot="sidebar-inner"]`).
-          backdropFilter: glassBlur(),
-          boxShadow: `inset -1px 0 0 ${color.glassEdge}, inset 0 1px 0 ${color.glassInner}`,
+          boxShadow: `inset -1px 0 0 ${color.glassEdge}`,
           // 200ms width/opacity, only while a collapse/expand is running (a
           // transition during a drag would make the panel trail the pointer).
           transitionProperty: animatingWidth() ? "width, opacity" : undefined,
@@ -271,7 +277,7 @@ export function SidebarCollapseStrip(props: {
       // way back to an expanded sidebar.
       focusStyle={focusRing()}
       style={[
-        { alignItems: "center", justifyContent: "center", backgroundColor: color.sidebar },
+        { alignItems: "center", justifyContent: "center", ...shellSurfaceStyle(resolveShellMaterial({ host: currentShellHost(), surface: "nav" })) },
         props.style ?? null,
       ]}
     >

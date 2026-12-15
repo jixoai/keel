@@ -30,12 +30,22 @@ const openAppWithPluginFixtures = () => {
   });
 };
 
+/** The phone's primary navigation keeps four entries + 更多 (issue #381);
+ * Settings is the overflow entry. */
+const openSettings = async (app: Awaited<ReturnType<typeof open>>) => {
+  if (!app.shows("id:books-mobile-settings")) {
+    await app.press("id:books-more");
+    await app.waitFor("id:books-mobile-settings");
+  }
+  await app.press("id:books-mobile-settings");
+};
+
 const openPlugins = async () => {
   const app = await openApp();
   await app.waitFor("id:work-mode-sessions");
   await app.press("id:work-mode-sessions");
   await app.waitFor("id:session-list");
-  await app.press("label:打开设置");
+  await openSettings(app);
   await app.waitFor("id:settings-page");
   if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
   else if (app.shows("id:settings-home-button")) await app.press("id:settings-home-button");
@@ -107,7 +117,7 @@ test("TUI: 服务端 data / unavailable / failed 路由仍走原兜底", async (
   await app.waitFor("id:work-mode-sessions");
   await app.press("id:work-mode-sessions");
   await app.waitFor("id:session-list");
-  await app.press("label:打开设置");
+  await openSettings(app);
   await app.waitFor("id:settings-page");
   if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
   else if (app.shows("id:settings-home-button")) await app.press("id:settings-home-button");
@@ -134,7 +144,7 @@ test("TUI: loading 路由显示装载面，不显示失败面", async () => {
   await app.waitFor("id:work-mode-sessions");
   await app.press("id:work-mode-sessions");
   await app.waitFor("id:session-list");
-  await app.press("label:打开设置");
+  await openSettings(app);
   await app.waitFor("id:settings-page");
   if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
   else if (app.shows("id:settings-home-button")) await app.press("id:settings-home-button");
@@ -156,7 +166,7 @@ test("TUI: [data, chunk] 多路由选择 chunk，而不是 data 失败面", asyn
   await app.waitFor("id:work-mode-sessions");
   await app.press("id:work-mode-sessions");
   await app.waitFor("id:session-list");
-  await app.press("label:打开设置");
+  await openSettings(app);
   await app.waitFor("id:settings-page");
   if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
   else if (app.shows("id:settings-home-button")) await app.press("id:settings-home-button");
