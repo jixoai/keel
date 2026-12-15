@@ -1302,9 +1302,13 @@ export class FixtureIdentity implements IdentityApi {
     if (!found) throw new KeelApiError(404, "没有找到这个账号。");
     const trimmed = displayName.trim();
     if (trimmed === "") {
-      throw new KeelApiError(400, "显示名不能为空。", [
-        { field: "displayName", code: "missing_display_name", message: "display name must not be empty" },
-      ]);
+      throw new KeelApiError(
+        400,
+        "显示名不能为空。",
+        [{ field: "displayName", message: "display name must not be empty" }],
+        undefined,
+        "invalid_request",
+      );
     }
     found.displayName = trimmed;
     found.updatedAt = nowIso();

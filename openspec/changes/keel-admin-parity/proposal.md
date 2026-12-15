@@ -14,7 +14,10 @@ omni 管理端（`apps/bff`）有两块写面被 typed 501 挡住，理由是「
 
 第二条批注与事实不符：`/v1/bots/{id}/keys` 早在 `d47845f0`（2026-11-22,
 "feat(api): wire accounts, permission groups, bots, team bots and bot keys to access"）
-就挂到了 `internal/harnessapi`，并在 `internal/accessgate/matrix.go:463-465` 有资源级声明。
+就挂到了 `internal/harnessapi`，并在 `internal/accessgate/matrix.go` 有资源级声明。
+（下文引用这些路由时给出的是**本 change 合入后**的行号：`identity.go:510-512`、
+`matrix.go:467-469`；change 之前分别是 508-510、463-465，因为 accounts 段插入了
+PATCH 一行、identity 段插入了路由一行而各下移两行。）
 第一条是真的：`PATCH /v1/accounts/{id}` 确实不存在，而 store 层 `UpdateAccountDisplayName`
 （`internal/store/accounts.go:188`）从 SQLite parity 那一轮起就已在双方言实现里。
 
@@ -81,14 +84,16 @@ omni 管理端（`apps/bff`）有两块写面被 typed 501 挡住，理由是「
 审计同时发现三处**语义空洞**，本 change 就地收紧（都是小改，不加表）：
 
 1. **已禁用账号的 Bot 仍可签发新 key**。`POST /v1/bots/{id}/keys` 只检查 `archived`
-   （`bots.go:1248-1256`），不检查 owner account 的 `disabled_at`；而账号级 key 的对应路径是
+   （`bots.go:1253-1261`），不检查 owner account 的 `disabled_at`；而账号级 key 的对应路径是
    查的（`accounts.go:324-328`，`account_disabled` 409）。结果是一条「已禁用账号还能拿到
    新凭证」的裂缝。补 `account_disabled` 409，与账号级 key 同一 code。
-2. **吊销已经吊销的 key 是黑洞 500**。`revokeBotKey` 先 `GetBotAPIKey`，再看 `key.BotID`
-   是否匹配，然后 `RevokeBotAPIKey`（`bots.go:1316-1329`）。store 的 `RevokeBotAPIKey`
-   本身是幂等的（`internal/store/bot_keys.go:111`），所以重复吊销返回 200 `revoked:true`：
-   行为可接受，但**没有任何测试钉住它**，且每次重复吊销都写一条 `bot_key.revoked` 审计行
-   （`bots.go:1330`）。改为「已吊销则 200 且不再写审计」，否则审计账本会被重试刷满。
+2. **重复吊销会重复写审计**。`revokeBotKey` 先 `GetBotAPIKey`（`bots.go:1330`），
+   再看 `key.BotID` 是否匹配（`:1336`），然后 `RevokeBotAPIKey`（`:1350`）。
+   store 的 `RevokeBotAPIKey` 本身是幂等的
+   （`internal/store/bot_keys.go:111`，`COALESCE(revoked_at, now())`），
+   所以重复吊销本来就返回 200 `revoked:true`——状态是对的，但每次重复吊销都写一条
+   `bot_key.revoked` 审计行（`bots.go:1354`），且**没有任何测试钉住幂等性**。
+   改为「已吊销则 200 且不再写审计」，否则审计账本会被客户端重试刷满。
 3. **缺跨租户与 `uuid.Nil` 的负向测试**。现有 `TestBotKeysHTTPSurface`
    （`identity_bots_pg_test.go:245`）只测了「另一个 bot 的 key」与「无权账号 403」，
    没有其他租户的 bot、没有 `keys/{keyId}` 传 `uuid.Nil`。补上。
