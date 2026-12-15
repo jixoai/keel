@@ -93,6 +93,13 @@ replaces.
   retired. The header's `新建` button is retired with them — a Bot row **is**
   the new-conversation entry, and a header shortcut would be a third way to do
   the same thing.
+- **One creation act, three affordances.** Every entry opens the *same* draft:
+  the employee row body, the `新建会话` row at the bottom of that employee's
+  expanded session group, and the `新建会话` button on the employee's Sessions
+  tab (the same button on the 390 sessions screen). None of them posts a
+  Session; all three reuse one per-Bot draft, so a draft opened at one entry is
+  the same draft at the next. There is no fourth entry and no entry that creates
+  eagerly.
 - The draft also carries the employee entry: a quiet 「员工详情」 link beside the
   Bot's name. This is the second entry to the detail panel (the first is the
   roster row's menu), and it is the only new control the draft page adds.
@@ -109,11 +116,26 @@ replaces.
   section label 工作方式 — the tab row has five items and one vocabulary.
   Default tab is 身份 (the object first, its abilities after), replacing today's
   default `capabilities`.
+- **One control is added, and it needs no backend.** 行为 gains a 默认思考档
+  select over `DefaultReasoning`, a Bot fact the server already stores and
+  validates (`internal/botteam/botteam.go:371`, `internal/harnessapi/bots.go:1009`),
+  which the current web `BotWorkSection` (`web/src/screens/books/bots.tsx:1121`)
+  simply does not draw. It is a UI gap, not a model change: no new field, no
+  schema, no API. Everything else in 行为 keeps its field and its validation.
+- **Neither 身份 nor 行为 gains inline editors for 名字 / 头衔 / 人设.** The
+  identity section is the existing fact list plus the avatar editor
+  (`bots.tsx:970`); `setBotField` accepts only `modelKind` and `instruction`
+  (`web/src/data/bots.ts:811`), and persona is create-only — `PATCH` refuses
+  `account`/`persona` outright (`internal/harnessapi/bots.go:948`). Persona
+  editing stays on the existing `PersonaEditor` (`bots.tsx:2372`) and is out of
+  scope, so the design does not draw a folder of inputs that the backend would
+  reject.
 - The `ObjectSpine` (226px, name + subtitle + five facts + five-item section list
   + actions + save hint) is deleted from this page. Its content is redistributed:
   name/subtitle/model → the panel header; the five facts (owner, persona, last
   activity, shared, status) → one compact facts strip under the tab bar, visible
-  on every tab; the actions (试跑 / 共享 / ⋯) → the header's right end; the save
+  on every tab and at both widths (390 lays it out as two columns of five, never
+  as four); the actions (试跑 / 共享 / ⋯) → the header's right end; the save
   hint (`BotSignoff`) → a bottom band across the panel width. Nothing is dropped
   except the duplicated navigation.
 - The **Sessions tab becomes real.** Today it renders a placeholder
@@ -224,7 +246,10 @@ already requires.
   the chat surface lane), locale, tests and the evidence scripts listed in
   `migration.md`.
 - Backend: none. `POST /v1/sessions` keeps its shape; the client simply stops
-  calling it before a message exists.
+  calling it before a message exists. The one form control this change adds
+  (默认思考档) binds a Bot field the server already stores and validates
+  (`DefaultReasoning`), so it needs no schema, route or handler change either —
+  it closes a UI gap, not a model gap.
 - Design: `design/index.html` (this change's board), `design/IA.md`, `migration.md`.
 
 ## Risks and how the design answers them

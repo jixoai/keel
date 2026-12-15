@@ -68,8 +68,15 @@
       everything else → conversation. 收起 returns to the conversation the
       reader came from.
 - [ ] 3.2 Top tabs `身份 | 行为 | 能力 | 密钥 | 会话`, default 身份; the five
-      existing section bodies re-hosted unchanged; `bot-segment` (390) keeps the
-      same five ids so existing TUI assertions survive.
+      existing section bodies re-hosted; `bot-segment` (390) keeps the same five
+      ids so existing TUI assertions survive. The bodies keep their fields and
+      validation, with one addition: 行为 gains a 默认思考档 select bound to the
+      existing `DefaultReasoning` (`internal/botteam/botteam.go:371`; validated
+      at `internal/harnessapi/bots.go:1009`). UI only — no new field, schema or
+      route. 身份 keeps being the fact list + avatar editor (`bots.tsx:970`): no
+      inline name/title/persona inputs (`setBotField` at `web/src/data/bots.ts:811`
+      admits only `modelKind|instruction`; persona is create-only per
+      `internal/harnessapi/bots.go:948`).
 - [ ] 3.3 Facts strip (owner, persona, last activity, shared, status) + header
       actions (试跑 / 共享 / ⋯) + bottom save band; delete `ObjectSpine` from
       this page (`bots.tsx:612-676`).
@@ -79,6 +86,9 @@
 - [ ] 3.5 Entries: roster row menu 查看员工详情, draft page 员工详情 link,
       records `打开 Bot`, `/bots/:id`, chat surface `navigate({kind:"bot"})`
       with a botId.
+- [ ] 3.7 Facts strip is the same five at 1280, 1440 and 390 (390 uses two
+      columns; it MUST NOT drop 共享 to fit). Assert the fact count, not only the
+      presence of the strip.
 - [ ] 3.6 Five states incl. not-found (deleted or foreign) and stale band.
 
 ## 4. Rail and chapter deletion (slice 1d)
@@ -110,6 +120,9 @@
 - [ ] 5.2 Retire the `/bots` chapter evidence shots and name the replacements
       (see `migration.md` §3).
 - [ ] 5.3 Archive `keel-work-ia` first, then this change (`migration.md` §5).
+- [ ] 5.4 Create-entry contract test: the three entries (row body, group foot,
+      employee Sessions tab / 390 sessions screen) all open the same per-Bot
+      draft, and none of them calls `POST /v1/sessions` before the first send.
 
 ## 6. Out of scope (recorded so nobody re-adds it)
 

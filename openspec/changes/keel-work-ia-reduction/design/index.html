@@ -87,11 +87,14 @@ body{margin:0;background:var(--doc-bg);color:var(--doc-fg);font:15px/1.6 var(--f
 .caption{display:flex;justify-content:space-between;align-items:baseline;gap:16px;
   font:11.5px/1.5 var(--mono);color:var(--doc-faint);margin:0 0 8px}
 .caption .l b{color:var(--doc-muted);font-weight:500}
-.frame-wrap{overflow:hidden;border-radius:12px;border:1px solid var(--doc-line);background:#000;width:fit-content;max-width:100%}
+.frame-wrap{overflow:hidden;border-radius:12px;background:#000;width:fit-content;max-width:100%;box-shadow:inset 0 0 0 1px var(--doc-line)}
 .frame-wrap.light{background:#e9ece6}
 .shot.narrow{width:390px;max-width:100%}
 .frame-wrap.narrow{max-width:100%}
 .shot .frame-wrap{margin-bottom:0}
+[hidden]{display:none !important}
+.main[data-pane]{position:relative}
+.main [data-pane]{display:flex;flex-direction:column;flex:1;min-height:0}
 .shot{margin-bottom:28px}
 
 /* ---------- product frame ---------- */
@@ -288,6 +291,12 @@ body{margin:0;background:var(--doc-bg);color:var(--doc-fg);font:15px/1.6 var(--f
 .ftextarea{min-height:100px;padding:9px 10px;border-radius:8px;background:var(--field);
   border:1px solid var(--field-edge);font-size:13px;line-height:1.65;color:var(--fg)}
 .fhint{font-size:11.5px;color:var(--dim);line-height:1.5}
+.factlist{display:flex;flex-direction:column;border-top:1px solid var(--border-soft)}
+.flrow{display:flex;align-items:baseline;gap:12px;min-height:34px;padding:6px 0;border-bottom:1px solid var(--border-soft)}
+.flk{width:76px;flex:none;font-size:11.5px;color:var(--muted)}
+.flv{flex:1;min-width:0;font-size:12.5px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.flv.mono{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.avatarblock{display:flex;flex-direction:column;gap:8px}
 .tworow{display:flex;gap:14px}
 .tworow > *{flex:1;min-width:0}
 .avataredit{display:flex;align-items:center;gap:12px}
@@ -373,6 +382,7 @@ body{margin:0;background:var(--doc-bg);color:var(--doc-fg);font:15px/1.6 var(--f
   overflow:hidden;background:var(--bg)}
 .mfacts{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;padding:12px 14px;
   border-bottom:1px solid var(--border-soft);background:var(--hover-faint)}
+.mfacts .mfact:last-child{grid-column:1 / -1}
 .mfact .fk{font:9.5px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
 .mfact .fv{font-size:11.5px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg)}
 .mdbody{flex:1;min-height:0;overflow:hidden;padding:16px 14px 12px;display:flex;flex-direction:column;gap:14px}
@@ -394,7 +404,7 @@ body{margin:0;background:var(--doc-bg);color:var(--doc-fg);font:15px/1.6 var(--f
 .mcfoot .spacer{flex:1}
 
 /* ---------- state cards ---------- */
-.chrome-card{border:1px solid var(--doc-line);border-radius:10px;overflow:hidden;background:var(--doc-panel);width:fit-content;flex:none}
+.chrome-card{border-radius:10px;overflow:hidden;background:var(--doc-panel);width:fit-content;flex:none;box-shadow:inset 0 0 0 1px var(--doc-line)}
 .chrome-card.light{background:#e9ece6}
 .cc-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:8px 12px;border-bottom:1px solid var(--doc-line);font:11px/1.4 var(--mono);color:var(--doc-faint)}
 .cc-head b{font:600 11px var(--mono);color:var(--doc-muted);letter-spacing:.06em}
@@ -407,8 +417,8 @@ body{margin:0;background:var(--doc-bg);color:var(--doc-fg);font:15px/1.6 var(--f
 .gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .gallery.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .gallery .statecard{min-width:0}
-.statecard{border:1px solid var(--doc-line);background:var(--doc-panel);border-radius:10px;overflow:hidden;
-  display:flex;flex-direction:column}
+.statecard{background:var(--doc-panel);border-radius:10px;overflow:hidden;
+  display:flex;flex-direction:column;box-shadow:inset 0 0 0 1px var(--doc-line)}
 .statecard .sc-head{padding:10px 12px 8px;border-bottom:1px solid var(--doc-line);display:flex;align-items:baseline;gap:8px}
 .statecard .sc-k{font:10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--doc-faint)}
 .statecard .sc-t{font-size:12.5px;font-weight:600;color:var(--doc-fg)}
@@ -634,7 +644,7 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
           <tbody>
             <tr><td>Projects / Sessions / Pin</td><td>与 #366 的 Project × Board 一起保持</td></tr>
             <tr><td><span class="mono">SessionSummary</span> · <span class="mono">/v1/sessions</span></td><td>零字段、零路由、零 schema 变化</td></tr>
-            <tr><td>员工的五个 section 表单</td><td>身份/行为/能力/密钥组件与其测试原样</td></tr>
+            <tr><td>员工的五个 section 表单</td><td>身份/行为/能力/密钥的字段与校验原样；行为 tab 只补画一个既有字段（默认思考档）</td></tr>
             <tr><td>账号对话框（三种类型）</td><td>仍是身份页唯一入口</td></tr>
           </tbody>
         </table>
@@ -738,6 +748,10 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
   }
 
   /* ---- sample roster --------------------------------------------------- */
+  // The board's whole dataset. Every count on every surface derives from these
+  // arrays — a header that says 7 over 5 rows is the kind of claim the evidence
+  // run exists to catch. `archived` employees are real rows here so 已归档 N is
+  // also derived; they are not rendered in the active list.
   var ROSTER = [
     { id: "b-kehu", name: "客服一号", title: "售后与工单 · 客服团队", initial: "客", hue: 1, sessions: [
       { title: "上周的退款申请", prev: "已核对订单 K-88231，退款走原路退回。", time: "2 小时", state: "run" },
@@ -752,6 +766,17 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
     ]},
     { id: "b-edit", name: "内容编辑", title: "品牌口径与校对", initial: "编", hue: 5, sessions: [] }
   ];
+  var ARCHIVED = [
+    { id: "b-old1", name: "旧版客服", title: "已归档 · 售后", initial: "旧", hue: 3 },
+    { id: "b-old2", name: "试点翻译", title: "已归档 · 本地化", initial: "试", hue: 4 },
+    { id: "b-old3", name: "临时助理", title: "已归档 · 行政", initial: "临", hue: 2 }
+  ];
+  function counts() {
+    var sessions = 0;
+    ROSTER.forEach(function (bot) { sessions += bot.sessions.length; });
+    return { active: ROSTER.length, archived: ARCHIVED.length, sessions: sessions, bots: ROSTER.length };
+  }
+
   function botById(id) {
     for (var i = 0; i < ROSTER.length; i++) if (ROSTER[i].id === id) return ROSTER[i];
     return ROSTER[0];
@@ -780,6 +805,7 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
     var o = opts || {};
     var selected = o.selected || "b-kehu";
     var expanded = o.expanded !== false;
+    var n = counts();
     var rows = ROSTER.map(function (bot) {
       var row = rosterRow(bot, bot.id === selected);
       if (bot.id !== selected || !expanded) return row;
@@ -792,19 +818,22 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
           '<div class="emptygroup"><b>还没有会话</b>点这一行开始一个草稿——第一条消息发出时才会创建会话。</div></div>';
       return row + second;
     }).join("");
-    return '<section class="workpanel" aria-label="工作">' +
-      '<div class="wp-head"><span class="wp-title">工作</span><span class="wp-count">' +
-        (o.activeCount || 7) + '</span>' +
+    return '<section class="workpanel" aria-label="工作" data-panel data-selected="' + selected + '">' +
+      '<div class="wp-head"><span class="wp-title">工作</span><span class="wp-count" data-count="active">' +
+        n.active + '</span>' +
         (o.create === false ? "" : '<span class="iconbtn" aria-label="新建员工">' + icon("plus", 15) + '</span>') +
       '</div>' +
-      '<div class="modes"><span class="mode active">Bots <span class="ct">7</span></span>' +
+      '<div class="modes"><span class="mode active">Bots <span class="ct" data-count="bots">' + n.bots + '</span></span>' +
         '<span class="mode">Projects <span class="ct">3</span></span>' +
-        '<span class="mode">Sessions <span class="ct">24</span></span></div>' +
+        '<span class="mode">Sessions <span class="ct" data-count="sessions">' + n.sessions + '</span></span></div>' +
       '<div class="searchrow"><span class="search">' + icon("search", 13) + (o.search || "搜索员工") + '</span></div>' +
-      '<div class="swrow"><span class="sw on">在任 <b>7</b></span><span class="sw">已归档 <b>3</b></span>' +
+      '<div class="swrow"><span class="sw on">在任 <b data-count="active">' + n.active + '</b></span>' +
+        '<span class="sw">已归档 <b data-count="archived">' + n.archived + '</b></span>' +
         '<span class="swsp"></span><span class="swhint">按最近活动</span></div>' +
       '<div class="wp-scroll">' + (o.body || rows) + '</div>' +
-      '<div class="wp-foot"><span>7 位在任</span><span>3 已归档</span><span class="spacer"></span><span>置顶 2</span></div>' +
+      '<div class="wp-foot"><span data-count="active">' + n.active + ' 位在任</span>' +
+        '<span data-count="archived">' + n.archived + ' 已归档</span>' +
+        '<span class="spacer"></span><span>置顶 2</span></div>' +
     '</section>';
   }
 
@@ -908,19 +937,35 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
       (hint ? '<span class="fhint">' + hint + '</span>' : "") + '</div>';
   }
   function identityTab(bot) {
+    // Mirrors the shipped BotIdentitySection (bots.tsx:970): a read-only fact
+    // list, then the avatar editor. There are deliberately NO name/title/persona
+    // inputs here — neither exists (`setBotField` admits only modelKind and
+    // instruction; persona is create-only and PATCH refuses it), so drawing them
+    // would claim a backend delta this change does not make.
+    // Only the facts the strip does not already carry (strip = owner · persona ·
+    // 最近活动 · 共享 · 状态). Repeating a strip fact inside the tab is the
+    // duplication this change exists to remove.
+    var facts = [
+      ["账号类型", "精灵（Bot 账号）"],
+      ["身份档案", "profile_7c31a2"],
+      ["创建", "2026-11-28 10:12"],
+      ["最后更新", "2 小时前"]
+    ];
     return '<div class="dpaper">' +
-      '<div class="avataredit">' + mark(bot.initial, bot.hue, 48) +
-        '<div style="display:flex;flex-direction:column;gap:4px">' +
-          '<span style="font-size:13px;font-weight:600">头像</span>' +
-          '<span class="fhint">字母头像或上传的图片；所有列表与对话面同步。</span></div>' +
-        '<span class="tbtn outline" style="margin-left:auto">更换</span></div>' +
-      '<div class="tworow">' + field("名字", bot.name, "列表与对话页显示的名字。") +
-        field("头衔", bot.title, "一句话说明这位员工负责什么。") + '</div>' +
-      field("默认模型", "glm-4.6 · zhipu", "新会话默认使用这个模型；每条输入仍可覆盖。") +
-      '<div class="field"><span class="flabel">人设 · Markdown</span>' +
-        '<span class="ftextarea">你是售后客服主管。先查订单再回复；无法核实的情况升级给人工，' +
-        '并在回复里保留订单号与时间。</span>' +
-        '<span class="fhint">人设会成为这位员工的身份档案，保存后立即生效。</span></div>' +
+      '<div class="factlist">' + facts.map(function (row) {
+        return '<div class="flrow"><span class="flk">' + row[0] + '</span>' +
+          '<span class="flv' + (row[3] ? " mono" : "") + '">' + row[1] + '</span></div>';
+      }).join("") + '</div>' +
+      '<div class="avatarblock">' +
+        '<span class="flabel">头像标记</span>' +
+        '<div class="avataredit">' + mark(bot.initial, bot.hue, 48) +
+          '<div style="display:flex;flex-direction:column;gap:4px">' +
+            '<span style="font-size:13px;font-weight:600">文字或 emoji，保存时渲染为图片</span>' +
+            '<span class="fhint">存储的是图片本身；所有列表与对话面同步。</span></div>' +
+          '<span class="tbtn outline" style="margin-left:auto">更换</span></div>' +
+      '</div>' +
+      '<div class="fhint">名字、头衔与人设不在这一页编辑：名字的改写 UI 不存在，人设是创建时事实'
+        + '（PATCH 会拒绝），人设编辑走既有的 PersonaEditor，不在本次范围。</div>' +
       '<div class="note info">' + icon("alert", 14) +
         '<span>这是 <b>身份 · Identity</b> tab：对象本身。能力与密钥在后面的 tab，保存各自独立。</span></div>' +
     '</div>';
@@ -936,9 +981,15 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
       '<div class="field"><span class="flabel">工作说明 · 指令</span>' +
         '<span class="ftextarea">按工单优先级处理：A 级 15 分钟内首响，B 级当日回复。' +
         '退款类先核对订单再看支付流水；不要承诺具体到账日期，只给区间。</span></div>' +
+      '<div class="field"><span class="flabel">工具</span>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+          '<span class="badge neutral">orders.lookup</span>' +
+          '<span class="badge neutral">kb.search</span>' +
+          '<span class="badge neutral">ticket.update</span></div>' +
+        '<span class="fhint">只读：工具来自 Harness 声明，不在这一页增删。</span></div>' +
       '<div class="note lock">' + icon("lock", 14) +
         '<span>「行为」tab 取代旧的「工作方式」窄栏标题：顶部五个 tab 共用一套词汇，' +
-        '而内容仍是原来那一段表单。</span></div>' +
+        '而内容仍是原来那一段表单，外加一个默认思考档。</span></div>' +
     '</div>';
   }
   function capabilitiesTab() {
@@ -1017,9 +1068,13 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
   /* ---- frame helpers ---------------------------------------------------- */
   function frame(inner, opts) {
     var o = opts || {};
+    var w = o.width || (o.mobile ? 390 : 1280);
+    var h = o.height || (o.mobile ? 844 : 840);
     return '<div class="frame' + (o.mobile ? " mobile" : "") + (o.mini ? " mini" : "") + '" data-theme="' +
-      (o.theme || "dark") + '" data-view="' + (o.view || "") + '" aria-label="' + (o.label || "设计样例") + '">' +
-      inner + '</div>';
+      (o.theme || "dark") + '" data-view="' + (o.view || "") + '" data-w="' + w + '" data-h="' + h + '"' +
+      ' style="' + (o.width ? "width:" + w + "px;" : "") + (o.height ? "height:" + h + "px;" : "") + '"' +
+      ' aria-label="' + (o.label || "设计样例") + '"' +
+      (o.live ? ' data-live="' + o.live + '"' : '') + '>' + inner + '</div>';
   }
   function wrap(html, o, caption) {
     // The caption is a sibling of the bordered box, not inside it: a caption
@@ -1034,12 +1089,22 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
   }
 
   function desktopRoster(theme, shot) {
+    // A live surface, not a picture: the three panes exist in the DOM and a
+    // press moves `data-pane`. The evidence run presses them, so "the row opens
+    // the draft" is an observed post-condition instead of a width measurement.
+    var bot = botById("b-kehu");
     var inner = sysbar() + '<div class="appbody">' + rail("work") + workPanel({ selected: "b-kehu" }) +
-      '<div class="main">' + mainHead("上周的退款申请", "客服一号 · session 8f3a", { kind: "info", text: "运行中" }) +
-        conversationBody({}) + '</div></div>';
-    return wrap(frame(inner, { theme: theme, view: "roster" }), { theme: theme, shot: shot },
-      "<b>工作 · Bots</b> · 一级是全部员工；选中员工展开它自己的会话；主面板仍是那条会话");
+      '<div class="main" data-panes data-pane="conversation">' +
+        '<div data-pane="conversation">' +
+          mainHead("上周的退款申请", "客服一号 · session 8f3a", { kind: "info", text: "运行中" }) +
+          conversationBody({}) +
+        '</div>' +
+        '<div data-pane="draft" data-draft-for="b-data" hidden>' + draftBody(botById("b-data")) + '</div>' +
+      '</div></div>';
+    return wrap(frame(inner, { theme: theme, view: "roster", live: "desktop" }), { theme: theme, shot: shot },
+      "<b>工作 · Bots</b> · 一级是全部员工；按行主体开该员工的草稿（本页可点）");
   }
+
   function desktopDraft(theme, shot) {
     var bot = botById("b-data");
     var inner = sysbar() + '<div class="appbody">' + rail("work") + workPanel({ selected: "b-data" }) +
@@ -1055,7 +1120,6 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
       "<b>员工详情 · " + TABS.filter(function (t) { return t.id === tab; })[0].label + "</b> · 主面板顶部五个 tab；" +
       "左栏仍是工作名单，位置不变");
   }
-
   /* ---- mobile ---------------------------------------------------------- */
   function mRosterRows(selected) {
     // On a single column the list does not expand: pressing the body opens the
@@ -1064,7 +1128,8 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
     // list that expands into a second list is the duplicate this change deletes.
     return ROSTER.map(function (bot) {
       var count = bot.sessions.length;
-      return '<div class="mrow-shell" data-bot="' + bot.id + '">' +
+      return '<div class="mrow-shell" data-bot="' + bot.id + '" data-bot-name="' + bot.name +
+        '" data-bot-title="' + bot.title + '" data-bot-hue="' + bot.hue + '" data-bot-initial="' + bot.initial + '">' +
         '<button class="mrow-body">' + mark(bot.initial, bot.hue, 32) +
         '<span class="rtext"><span class="rname">' + bot.name + '</span>' +
         '<span class="rmeta">' + bot.title + (count ? " · " + count + " 条会话" : " · 还没有会话") + '</span></span></button>' +
@@ -1098,16 +1163,44 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
   }
 
   function mobileList(theme, shot) {
+    // Live: the list screen and the draft screen are siblings in one frame.
+    // Pressing a row body shows the draft; the list is not replaced by a
+    // picture of the draft, it is hidden beside it.
+    var draftBot = botById("b-data");
     var inner = sysbar(true) +
-      '<div class="mheadrow"><span class="mtitle">工作</span>' +
-        '<span class="iconbtn" aria-label="新建员工">' + icon("plus", 16) + '</span></div>' +
-      '<div class="mmodes"><span class="mode active">Bots <span class="ct">7</span></span>' +
-        '<span class="mode">Projects <span class="ct">3</span></span>' +
-        '<span class="mode">Sessions <span class="ct">24</span></span></div>' +
-      '<div class="msearch"><span class="search" style="height:36px">' + icon("search", 13) + '搜索员工</span></div>' +
-      '<div class="mbody">' + mRosterRows("b-kehu") + '</div>' + mtabbar("work");
-    return wrap(frame(inner, { theme: theme, mobile: true, view: "roster" }), { theme: theme, mobile: true, shot: shot },
-      "<b>390 · 工作列表</b> · 行主体开草稿，右侧 44px 箭尾进会话；底部三格章节");
+      '<div data-screen="list" data-screens="m">' +
+        '<div class="mheadrow"><span class="mtitle">工作</span>' +
+          '<span class="iconbtn" aria-label="新建员工">' + icon("plus", 16) + '</span></div>' +
+        '<div class="mmodes"><span class="mode active">Bots <span class="ct" data-count="bots">' + counts().bots + '</span></span>' +
+          '<span class="mode">Projects <span class="ct">3</span></span>' +
+          '<span class="mode">Sessions <span class="ct" data-count="sessions">' + counts().sessions + '</span></span></div>' +
+        '<div class="msearch"><span class="search" style="height:36px">' + icon("search", 13) + '搜索员工</span></div>' +
+        '<div class="mbody" data-list> ' + mRosterRows("b-data") + '</div>' +
+        mtabbar("work") +
+      '</div>' +
+      '<div data-screen="draft" hidden>' +
+        '<div class="mback"><button class="bt">' + icon("left", 14) + '工作</button>' +
+          '<span class="mt">新对话 · ' + draftBot.name + '</span></div>' +
+        '<div class="mdraft">' +
+          '<div class="mdbody" style="flex:1;justify-content:center;gap:16px">' +
+            '<div class="dhead"><span class="mark h' + draftBot.hue + ' s40" data-draft-mark>' + draftBot.initial + '</span>' +
+              '<div style="flex:1;min-width:0"><div class="dkicker" data-draft-kicker>与 ' + draftBot.name + ' 开始</div>' +
+              '<div class="dname" data-draft-title>' + draftBot.title + '</div></div>' +
+              '<span class="tbtn" style="flex:none">' + icon("external", 12) + '详情</span></div>' +
+            '<div class="dnote" style="align-self:flex-start">' + icon("message", 12) + '草稿 · 尚未创建会话</div>' +
+            '<div style="font-size:24px;line-height:1.25;font-weight:600;letter-spacing:-.5px;color:var(--fg)">从一件事开始</div>' +
+            '<div style="font-size:13.5px;line-height:1.65;color:var(--muted)" data-draft-lead>' +
+              '说清你想完成什么。' + draftBot.name + '会协助推进。</div>' +
+            '<div style="font-size:11.5px;color:var(--dim);line-height:1.6">会话会在你发出第一条消息时创建。</div>' +
+          '</div>' +
+          '<div class="mcomposer"><div class="mcbox"><div class="mcinput">写下第一条消息…</div>' +
+            '<div class="mcfoot"><span class="iconbtn">' + icon("clip", 15) + '</span><span class="spacer"></span>' +
+            '<span class="sendbtn" style="width:28px;height:28px">' + icon("send", 13) + '</span></div></div></div>' +
+        '</div>' +
+      '</div>';
+    return wrap(frame(inner, { theme: theme, mobile: true, view: "roster", live: "mobile" }),
+      { theme: theme, mobile: true, shot: shot },
+      "<b>390 · 工作列表</b> · 点行主体切到草稿屏（本页可点），右侧 44px 箭尾进会话");
   }
   function mobileDraft(theme, shot) {
     var bot = botById("b-data");
@@ -1152,13 +1245,24 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
       '<div class="mfacts">' +
         '<div class="mfact"><div class="fk">Owner</div><div class="fv">客服团队 · 林然</div></div>' +
         '<div class="mfact"><div class="fk">Persona</div><div class="fv">售后客服主管</div></div>' +
-        '<div class="mfact"><div class="fk">最近活动</div><div class="fv">2 小时前</div></div>' +
+        '<div class="mfact"><div class="fk">最近活动</div><div class="fv">2 小时前 · 回复</div></div>' +
+        '<div class="mfact"><div class="fk">共享</div><div class="fv">2 位查看者</div></div>' +
         '<div class="mfact"><div class="fk">状态</div><div class="fv">在任 · 未归档</div></div></div>' +
       '<div class="mdbody">' +
-        field("名字", bot.name) + field("头衔", bot.title) +
-        '<div class="field"><span class="flabel">人设 · Markdown</span>' +
-        '<span class="mta">你是售后客服主管。先查订单再回复；无法核实的情况升级给人工。</span></div>' +
-        '<div class="note info">' + icon("alert", 13) + '<span>五个 tab 横向滚动，44px 触控；身份默认。</span></div>' +
+        '<div class="factlist">' +
+          [["账号类型", "精灵（Bot 账号）"], ["身份档案", "profile_7c31a2"],
+           ["创建", "2026-11-28 10:12"], ["最后更新", "2 小时前"]]
+            .map(function (row) {
+              return '<div class="flrow"><span class="flk">' + row[0] + '</span>' +
+                '<span class="flv' + (row[0] === "身份档案" ? " mono" : "") + '">' + row[1] + '</span></div>';
+            }).join("") + '</div>' +
+        '<div class="avataredit" style="padding-top:4px">' + mark(bot.initial, bot.hue, 48) +
+          '<div style="display:flex;flex-direction:column;gap:3px">' +
+          '<span style="font-size:12.5px;font-weight:600">头像标记</span>' +
+          '<span class="fhint">保存时渲染为图片</span></div>' +
+          '<span class="tbtn outline" style="margin-left:auto">更换</span></div>' +
+        '<div class="note info">' + icon("alert", 13) +
+        '<span>五个 tab 横向滚动，44px 触控；身份默认。名字/头衔/人设不在此编辑。</span></div>' +
       '</div>' +
       '<div class="msave"><span class="btn out">放弃</span><span class="btn pri">' + icon("check", 14) + '保存</span></div>';
     return wrap(frame(inner, { theme: theme, mobile: true, view: "detail" }), { theme: theme, mobile: true, shot: shot },
@@ -1183,7 +1287,7 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
         '</div>' +
         '<div style="display:flex;flex-direction:column;gap:1px;padding:6px 8px">' +
           TABS.map(function (t) {
-            return '<span style="display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border-radius:6px;' +
+            return '<span data-shell-tab="' + t.id + '" style="display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border-radius:6px;' +
               'font-size:12px;' + (t.id === "identity" ? 'background:var(--hover);font-weight:600' : 'color:var(--muted)') + '">' +
               '<span style="font:10px var(--mono);color:var(--dim)">0' + (TABS.indexOf(t) + 1) + '</span>' + t.label + '</span>';
           }).join("") + '</div>' +
@@ -1345,7 +1449,7 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
       return '<div class="chrome-card' + (theme === "light" ? " light" : "") + '">' +
         '<div class="cc-head"><b>' + label + '</b><span>rail · 80</span></div>' +
         '<div class="cc-body"><div class="frame" data-theme="' + theme + '" data-chrome ' +
-        'style="width:80px;height:' + RAIL_H + 'px">' +
+        'data-w="80" data-h="' + RAIL_H + '" style="width:80px;height:' + RAIL_H + 'px">' +
         '<nav class="rail" aria-label="章节导航" style="height:100%;width:80px">' +
         (old ? oldChapters() : chapters()).map(function (c) {
           return '<span class="railentry' + (c.id === active ? " active" : "") + '" data-chapter="' + c.id + '">' +
@@ -1357,7 +1461,8 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
       return '<div class="chrome-card' + (theme === "light" ? " light" : "") + '">' +
         '<div class="cc-head"><b>' + label + '</b><span>390 · 底部</span></div>' +
         '<div class="cc-body"><div class="frame" data-theme="' + theme + '" data-chrome ' +
-        'style="width:390px;height:auto;border-radius:0 0 10px 10px">' + mtabbar("work", old) + '</div></div></div>';
+        'data-w="390" data-h="64" style="width:390px;height:64px;border-radius:0 0 10px 10px">' +
+        mtabbar("work", old) + '</div></div></div>';
     }
     var el = document.querySelector('[data-scene="rails"]');
     el.insertAdjacentHTML("beforeend",
@@ -1369,6 +1474,72 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
       '</div>');
   }
 
+  /* ---- live behaviour: the presses the evidence run drives --------------
+     The board is a prototype for three specific interactions, not a product:
+       · desktop roster: press a row body  -> data-pane="draft" (the draft pane
+         is unhidden; the conversation pane is hidden, not deleted)
+       · 390 list:       press a row body  -> data-screen="draft"
+     Both are pure DOM state on the frame, so a test can observe them without
+     a session or a network. No session is created by any press. */
+  function wireLive() {
+    document.querySelectorAll('[data-live="desktop"]').forEach(function (frame) {
+      frame.addEventListener("click", function (event) {
+        var hit = event.target.closest("[data-bot]");
+        if (!hit || !frame.contains(hit)) return;
+        event.preventDefault();
+        var panes = frame.querySelector("[data-panes]");
+        if (!panes) return;
+        var target = panes.querySelector('[data-pane="draft"]');
+        var current = panes.querySelector('[data-pane="conversation"]');
+        if (!target || !current) return;
+        // The draft is per Bot: this board has one draft row (数据分析师). A
+        // press on any employee writes which Bot the draft belongs to, so the
+        // assertion can check the pairing, not just "some pane changed".
+        target.setAttribute("data-draft-for", hit.dataset.bot);
+        target.removeAttribute("hidden");
+        current.setAttribute("hidden", "");
+        panes.setAttribute("data-pane", "draft");
+        panes.setAttribute("data-draft-for", hit.dataset.bot);
+        // Selection follows the press: the row that opened the draft is the
+        // selected row, and its own session group is the expanded one.
+        var panel = frame.querySelector("[data-panel]");
+        if (panel) {
+          var wanted = hit.dataset.bot;
+          panel.outerHTML = workPanel({ selected: wanted });
+        }
+      });
+    });
+    document.querySelectorAll('[data-live="mobile"]').forEach(function (frame) {
+      frame.addEventListener("click", function (event) {
+        var body = event.target.closest(".mrow-body");
+        if (!body) return;
+        var shell = body.closest("[data-bot]");
+        if (!shell || !frame.contains(shell)) return;
+        event.preventDefault();
+        var list = frame.querySelector('[data-screen="list"]');
+        var draft = frame.querySelector('[data-screen="draft"]');
+        if (!list || !draft) return;
+        var name = shell.dataset.botName;
+        // The screen's copy is derived from the pressed row, not hard-coded:
+        // a draft that says "客服一号" in the bar and "数据分析师" in the body
+        // would be two stories on one screen.
+        draft.querySelector(".mt").textContent = "新对话 · " + name;
+        draft.querySelector("[data-draft-kicker]").textContent = "与 " + name + " 开始";
+        draft.querySelector("[data-draft-title]").textContent = shell.dataset.botTitle;
+        draft.querySelector("[data-draft-lead]").textContent =
+          "说清你想完成什么。" + name + "会协助推进。";
+        var mark = draft.querySelector("[data-draft-mark]");
+        if (mark) {
+          mark.textContent = shell.dataset.botInitial;
+          mark.className = "mark h" + shell.dataset.botHue + " s40";
+        }
+        draft.setAttribute("data-for", shell.dataset.bot);
+        list.setAttribute("hidden", "");
+        draft.removeAttribute("hidden");
+        frame.setAttribute("data-screen", "draft");
+      });
+    });
+  }
   /* ---- mount ----------------------------------------------------------- */
   document.querySelectorAll('[data-scene="roster"]').forEach(function (host) {
     host.insertAdjacentHTML("beforeend",
@@ -1412,6 +1583,11 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
   });
   statesSection();
   railsSection();
+  wireLive();
+  window.__boardDataset = { active: ROSTER.length, archived: ARCHIVED.length,
+    sessions: (function () { var n = 0; ROSTER.forEach(function (b) { n += b.sessions.length; }); return n; })(),
+    bots: ROSTER.length,
+    members: ROSTER.map(function (b) { return b.name; }) };
 
   function captionNote(text) {
     return '<div class="caption" style="margin:-14px 0 28px"><div class="l">' + text + '</div></div>';
