@@ -127,12 +127,12 @@ keel version
 | 方法 | 路径 | 语义 |
 | --- | --- | --- |
 | POST | `/v1/auth/login`、`/v1/auth/logout`、`/v1/auth/password`、`/v1/auth/bootstrap` | 账号密码登录（返回 `token`）/ 登出 / 改密（仅 CLI/管理员重置的临时密码会强制先改） / 一次性 setup token；GET `/v1/auth/session` 发引导状态 |
-| GET/POST | `/v1/accounts`、`/v1/accounts/{id}`、`POST …/disable`、`POST …/password-reset`、`GET/POST/DELETE …/groups` | 账号列表/创建/禁用/重置密码/权限组（Bot 账号无密码，用 Bot key） |
+| GET/POST/PATCH | `/v1/accounts`、`/v1/accounts/{id}`、`POST …/disable`、`POST …/password-reset`、`GET/POST/DELETE …/groups` | 账号列表/创建/改显示名/禁用/重置密码/权限组（Bot 账号无密码，用 Bot key）；`PATCH /v1/accounts/{id}` 只写 `displayName`（`account.manage`，幂等，事务内写 `account.updated`），`username`/`kind`/`isSuperAdmin` 不可经此路由修改 |
 | GET/POST/PATCH/DELETE | `/v1/roles`、`/v1/profiles` | Role（只给身份/Instruction，不授权）与 Profile（Account + Role） |
 | GET/POST/PATCH/DELETE | `/v1/permission-groups`、`POST …/{id}/members`、`POST …/{id}/grants` | 权限组与成员/授权；有效权限是并集，同 key 取最大 scope |
 | GET | `/v1/permissions` | permission registry + 当前账号有效权限 |
 | GET/POST/PATCH | `/v1/bots`、`/v1/bots/{id}`、`POST …/archive`、`POST …/invoke` | Bot CRUD/归档/调用；Session 属于 Bot → Account |
-| GET/POST/DELETE | `/v1/bots/{id}/keys`、`/v1/bots/{id}/keys/{keyId}` | 签发/列出/吊销绑定到具体 Bot 的 key（明文只出现一次） |
+| GET/POST/DELETE | `/v1/bots/{id}/keys`、`/v1/bots/{id}/keys/{keyId}` | 签发/列出/吊销绑定到具体 Bot 的 key（明文只出现一次）；owner 账号被禁用时签发 409 `account_disabled`（不落 key 行、不写 `bot_key.issued`）；重复吊销幂等返回 200 且不再追加 `bot_key.revoked` 审计 |
 | GET/POST/DELETE | `/v1/accounts/{id}/keys`、`/v1/accounts/{id}/keys/{keyId}` | 服务账号（`kind=service`）的账号级 key：签发/列出/吊销；只能在账号主体上认证，不带 Bot（明文只出现一次） |
 | GET/POST/PATCH | `/v1/team-bots`、`/v1/team-bots/{id}`、`POST …/roster`、`POST …/start`、`POST …/archive` | TeamBot = Mission + Roster；不是权限主体，不拥有 Session |
 | GET | `/v1/audit/events?from=&to=&since=&kind=&result=&accountId=&q=&after=&limit=` | 记录页的审计账本只读投影（需 `audit.read`）；`from/to` 收 RFC3339 或 unix（`since` 是 `from` 的 Web 别名），时间窗 ≤90 天，`limit` 1–200，keyset 分页（`nextCursor`/`hasMore`；`cursor` 同 `after`）；`detail` 过 redaction：凭据类 password/token/api key/hash 只回占位，能力 key 保留用于缺权提示。超管可用 `tenantId=` 跨租户 |

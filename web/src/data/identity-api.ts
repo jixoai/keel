@@ -97,6 +97,8 @@ export interface IdentityApi {
   createAccount?(input: CreateAccountInput): Promise<CreateAccountResult>;
   getAccount?(accountId: string): Promise<{ account: AccountView; groups: PermissionGroupSummary[] }>;
   setAccountDisabled?(accountId: string, disabled: boolean, reason?: string): Promise<AccountView>;
+  /** Rename an account. Display name is the only writable field. */
+  updateAccount?(accountId: string, displayName: string): Promise<AccountView>;
   resetAccountPassword?(accountId: string, password: string): Promise<void>;
   addAccountGroup?(accountId: string, groupId: string): Promise<void>;
   removeAccountGroup?(accountId: string, groupId: string): Promise<void>;

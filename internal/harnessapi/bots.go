@@ -1254,6 +1254,20 @@ func (s *Server) issueBotKey(w http.ResponseWriter, r *http.Request) {
 		writeIdentityError(w, http.StatusConflict, "bot_archived", "an archived bot cannot receive a credential")
 		return
 	}
+	// A disabled account must not collect new credentials: the account-level
+	// key path already refuses with this code (accounts.go), and the Bot path
+	// reaching the same state would be a hole in the same rule. Checked here,
+	// before minting, so a refusal costs no random draw and writes no audit row.
+	ownerAccount, err := s.cfg.Identity.GetAccount(r.Context(), tenantID, owner)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	if ownerAccount.DisabledAt != nil {
+		writeIdentityError(w, http.StatusConflict, "account_disabled",
+			"a disabled account cannot receive a credential")
+		return
+	}
 	accountID := owner
 	if raw := strings.TrimSpace(body.AccountID); raw != "" {
 		parsed, err := uuid.Parse(raw)
@@ -1323,13 +1337,12 @@ func (s *Server) revokeBotKey(w http.ResponseWriter, r *http.Request) {
 		writeIdentityError(w, http.StatusNotFound, "not_found", "not found")
 		return
 	}
-	if err := s.cfg.Identity.RevokeBotAPIKey(r.Context(), tenantID, keyID); err != nil {
+	// Revocation and its bot_key.revoked audit row commit in one transaction
+	// (see store.RevokeBotAPIKeyAudited). The handler no longer pre-reads
+	// RevokedAt: an already-revoked key is a no-op in the store, while a
+	// revoke whose audit failed rolls back and is redone by the retried DELETE.
+	if _, err := s.cfg.Identity.RevokeBotAPIKeyAudited(r.Context(), tenantID, keyID, principal.AccountID); err != nil {
 		writeStoreError(w, err)
-		return
-	}
-	if err := s.cfg.Access.AuditBotKey(r.Context(), tenantID, principal.AccountID, key.AccountID, botID,
-		"revoke", key.KeyID.String(), key.Prefix, key.Label); err != nil {
-		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
 	s.identityChanged(tenantID, IdentityEventBots)

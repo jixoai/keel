@@ -83,7 +83,8 @@ var auditKindRawKinds = map[string][]string{
 	},
 	"account": {
 		store.AuthEventPasswordChange, store.AuthEventPasswordReset,
-		store.AuthEventAccountCreated, store.AuthEventAccountDisable,
+		store.AuthEventAccountCreated, store.AuthEventAccountUpdated,
+		store.AuthEventAccountDisable,
 		store.AuthEventAccountEnable, store.AuthEventAccountBoot,
 		store.AuthEventBootstrapToken, store.AuthEventBootstrapUsed,
 		store.AuthEventBotKeyIssued, store.AuthEventBotKeyRevoked,
@@ -552,7 +553,8 @@ func auditObjectOf(record store.AuditEventRecord) (string, string, string) {
 		}
 	case store.AuthEventSessionFrozen, store.AuthEventSessionUnfrozen:
 		objectType, objectID = "会话", auditDetailText(detail, "sessionId")
-	case store.AuthEventAccountCreated, store.AuthEventAccountDisable,
+	case store.AuthEventAccountCreated, store.AuthEventAccountUpdated,
+		store.AuthEventAccountDisable,
 		store.AuthEventAccountEnable, store.AuthEventAccountBoot,
 		store.AuthEventPasswordChange, store.AuthEventPasswordReset,
 		store.AuthEventAccountKeyIssued, store.AuthEventAccountKeyRevoked,
@@ -716,6 +718,8 @@ func auditSummaryOf(record store.AuditEventRecord, objectName string) string {
 		summary = "重置密码"
 	case store.AuthEventAccountCreated:
 		summary = "创建账号 " + firstNonEmpty(username, auditSubjectNameOf(record))
+	case store.AuthEventAccountUpdated:
+		summary = "修改账号显示名 " + firstNonEmpty(username, auditSubjectNameOf(record))
 	case store.AuthEventAccountDisable:
 		summary = "停用账号 " + firstNonEmpty(username, auditSubjectNameOf(record))
 	case store.AuthEventAccountEnable:

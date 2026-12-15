@@ -354,6 +354,7 @@ var identityEndpointCatalog = []access.Endpoint{
 	{Kind: access.EndpointHTTP, Name: "GET /v1/accounts", RequiredKey: access.KeyAccountRead},
 	{Kind: access.EndpointHTTP, Name: "POST /v1/accounts", RequiredKey: access.KeyAccountManage},
 	{Kind: access.EndpointHTTP, Name: "GET /v1/accounts/{id}", RequiredKey: access.KeyAccountRead},
+	{Kind: access.EndpointHTTP, Name: "PATCH /v1/accounts/{id}", RequiredKey: access.KeyAccountManage},
 	{Kind: access.EndpointHTTP, Name: "POST /v1/accounts/{id}/disable", RequiredKey: access.KeyAccountManage},
 	{Kind: access.EndpointHTTP, Name: "POST /v1/accounts/{id}/password-reset", RequiredKey: access.KeyAccountCredentialReset},
 	{Kind: access.EndpointHTTP, Name: "GET /v1/accounts/{id}/groups", RequiredKey: access.KeyAccountRead},
@@ -464,6 +465,7 @@ func (s *Server) identityRoutes() {
 	s.mux.HandleFunc("GET /v1/accounts", s.listAccounts)
 	s.mux.HandleFunc("POST /v1/accounts", s.createAccount)
 	s.mux.HandleFunc("GET /v1/accounts/{id}", s.getAccount)
+	s.mux.HandleFunc("PATCH /v1/accounts/{id}", s.updateAccount)
 	s.mux.HandleFunc("POST /v1/accounts/{id}/disable", s.setAccountDisabled)
 	s.mux.HandleFunc("POST /v1/accounts/{id}/password-reset", s.resetAccountPassword)
 	s.mux.HandleFunc("GET /v1/accounts/{id}/groups", s.listAccountGroups)

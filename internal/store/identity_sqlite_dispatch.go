@@ -29,6 +29,7 @@ type sqliteIdentityStore interface {
 	listAccounts(context.Context, uuid.UUID, int) ([]AccountRecord, error)
 	firstSuperAdminAccount(context.Context, uuid.UUID) (AccountRecord, bool, error)
 	updateAccountDisplayName(context.Context, uuid.UUID, uuid.UUID, string) (AccountRecord, error)
+	updateAccountDisplayNameAudited(context.Context, uuid.UUID, uuid.UUID, string, uuid.UUID) (AccountRecord, error)
 	setAccountPasswordHash(context.Context, uuid.UUID, uuid.UUID, string) error
 	setAccountDisabled(context.Context, uuid.UUID, uuid.UUID, bool) error
 	createRole(context.Context, RoleRecord) (RoleRecord, error)
@@ -67,6 +68,7 @@ type sqliteIdentityStore interface {
 	createBotAPIKey(context.Context, uuid.UUID, uuid.UUID, []byte, string, uuid.UUID, string, string) (BotAPIKey, error)
 	lookupBotAPIKey(context.Context, []byte) (BotAPIKey, error)
 	revokeBotAPIKey(context.Context, uuid.UUID, uuid.UUID) error
+	revokeBotAPIKeyAudited(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (BotAPIKey, error)
 	getBotAPIKey(context.Context, uuid.UUID, uuid.UUID) (BotAPIKey, error)
 	touchBotAPIKey(context.Context, uuid.UUID, uuid.UUID, time.Time) error
 	listBotAPIKeys(context.Context, uuid.UUID, string, int) ([]BotAPIKey, error)

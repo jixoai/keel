@@ -3897,6 +3897,20 @@ export class KeelHttp implements SettingsApi, BoardApi {
     });
   }
 
+  /**
+   * Renames an account (`PATCH /v1/accounts/{id}`, change keel-admin-parity).
+   * Display name is the only writable field; username and kind stay put, so this
+   * sends exactly that one key and lets the server refuse anything else.
+   */
+  async updateAccount(accountId: string, displayName: string): Promise<AccountView> {
+    const response = await this.request(`/v1/accounts/${encodeURIComponent(accountId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ displayName }),
+    });
+    return parseAccount(asRecord(await response.json()).account);
+  }
+
   async listAccountGroups(accountId: string): Promise<PermissionGroupSummary[]> {
     const response = await this.request(`/v1/accounts/${encodeURIComponent(accountId)}/groups`);
     return listOf(asRecord(await response.json()).groups).map(parsePermissionGroup);

@@ -367,6 +367,50 @@ func (b *sqliteBackend) updateAccountDisplayName(ctx context.Context, tenantID, 
 	return out, nil
 }
 
+// updateAccountDisplayNameAudited is the SQLite half of the HTTP PATCH write:
+// the UPDATE and its account.updated row land in the same tenant transaction,
+// so a concurrent reader never sees a renamed account with no audit row.
+func (b *sqliteBackend) updateAccountDisplayNameAudited(ctx context.Context, tenantID, accountID uuid.UUID,
+	displayName string, actor uuid.UUID) (AccountRecord, error) {
+	displayName = strings.TrimSpace(displayName)
+	if tenantID == uuid.Nil || accountID == uuid.Nil || displayName == "" {
+		return AccountRecord{}, invalidIdentity("update account", "tenant, account and display name are required")
+	}
+	now := microsNow()
+	var out AccountRecord
+	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
+		var err error
+		out, err = scanAccountSQLite(tx.QueryRow(ctx,
+			`UPDATE accounts SET display_name = ?3, updated_at = ?4
+			  WHERE tenant_id = ?1 AND account_id = ?2
+			  RETURNING `+accountColumns,
+			tenantID.String(), accountID.String(), displayName, now))
+		if err != nil {
+			return err
+		}
+		detail, _ := json.Marshal(map[string]any{
+			"username":     out.Username,
+			"display_name": out.DisplayName,
+		})
+		var actorID any
+		if actor != uuid.Nil {
+			actorID = actor.String()
+		}
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail, created_at)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
+			tenantID.String(), accountID.String(), actorID, AuthEventAccountUpdated,
+			AuthResultOK, string(detail), now); err != nil {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return AccountRecord{}, identityWriteError("update account", err)
+	}
+	return out, nil
+}
+
 func (b *sqliteBackend) setAccountPasswordHash(ctx context.Context, tenantID, accountID uuid.UUID, passwordHash string) error {
 	if tenantID == uuid.Nil || accountID == uuid.Nil {
 		return invalidIdentity("set account password", "tenant and account ids are required")
@@ -1620,6 +1664,73 @@ func (b *sqliteBackend) revokeBotAPIKey(ctx context.Context, tenantID, keyID uui
 	}
 	_, err = b.getBotAPIKey(ctx, tenantID, keyID)
 	return err
+}
+
+// revokeBotAPIKeyAudited is the SQLite half of the atomic revoke: the row
+// read, the conditional UPDATE and its bot_key.revoked event share one
+// tenant write transaction, so two concurrent DELETEs cannot both write the
+// event and a failed event insert rolls the revoke back for a clean retry.
+func (b *sqliteBackend) revokeBotAPIKeyAudited(ctx context.Context, tenantID, keyID, actor uuid.UUID) (BotAPIKey, error) {
+	if tenantID == uuid.Nil || keyID == uuid.Nil {
+		return BotAPIKey{}, invalidIdentity("revoke bot api key", "tenant and key ids are required")
+	}
+	var out BotAPIKey
+	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
+		var err error
+		out, err = scanBotAPIKeySQLite(tx.QueryRow(ctx,
+			`SELECT `+botAPIKeyColumns+` FROM bot_api_keys
+			  WHERE tenant_id = ?1 AND key_id = ?2`,
+			tenantID.String(), keyID.String()))
+		if err != nil {
+			return err
+		}
+		now := microsNow()
+		if out.RevokedAt == nil {
+			out, err = scanBotAPIKeySQLite(tx.QueryRow(ctx,
+				`UPDATE bot_api_keys SET revoked_at = ?3, updated_at = ?3
+				  WHERE tenant_id = ?1 AND key_id = ?2
+				  RETURNING `+botAPIKeyColumns,
+				tenantID.String(), keyID.String(), now))
+			if err != nil {
+				return err
+			}
+			if err := insertBotKeyEventSQLite(ctx, tx, out, actor, "revoke", now); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return BotAPIKey{}, identityWriteError("revoke bot api key", err)
+	}
+	return out, nil
+}
+
+// insertBotKeyEventSQLite writes one bot_key.issued / bot_key.revoked row with
+// the same detail keys accesswire.Auditor.BotKey uses.
+func insertBotKeyEventSQLite(ctx context.Context, tx sqliteIdentityQuerier, key BotAPIKey,
+	actor uuid.UUID, action string, now int64) error {
+	kind := AuthEventBotKeyIssued
+	if action == "revoke" {
+		kind = AuthEventBotKeyRevoked
+	}
+	detail, _ := json.Marshal(map[string]any{
+		"key_id": key.KeyID.String(), "key_prefix": key.Prefix,
+		"bot_id": key.BotID, "label": key.Label, "action": action,
+	})
+	var actorID any
+	if actor != uuid.Nil {
+		actorID = actor.String()
+	}
+	_, err := tx.Exec(ctx,
+		`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail, created_at)
+		 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
+		key.TenantID.String(), key.AccountID.String(), actorID, kind,
+		AuthResultOK, string(detail), now)
+	if err != nil {
+		return identityWriteError("audit bot key "+action, err)
+	}
+	return nil
 }
 
 func (b *sqliteBackend) touchBotAPIKey(ctx context.Context, tenantID, keyID uuid.UUID, at time.Time) error {

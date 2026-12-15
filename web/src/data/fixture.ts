@@ -2553,6 +2553,10 @@ export class FixtureClient implements SettingsApi, BoardApi {
     return this.identity.setAccountDisabled(accountId, disabled, reason);
   }
 
+  updateAccount(accountId: string, displayName: string): Promise<AccountView> {
+    return this.identity.updateAccount(accountId, displayName);
+  }
+
   resetAccountPassword(accountId: string, password: string): Promise<void> {
     return this.identity.resetAccountPassword(accountId, password);
   }

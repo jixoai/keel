@@ -11,11 +11,14 @@ package store
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // BotAPIKey is one credential's metadata. The hash never leaves the database
@@ -128,6 +131,78 @@ func (s *Store) RevokeBotAPIKey(ctx context.Context, tenantID, keyID uuid.UUID) 
 	}
 	if _, err := s.GetBotAPIKey(ctx, tenantID, keyID); err != nil {
 		return err
+	}
+	return nil
+}
+
+// RevokeBotAPIKeyAudited revokes a key and records `bot_key.revoked` in one
+// transaction (change keel-admin-parity). The row is locked first and the
+// event is written only when this call actually moved revoked_at, so two
+// concurrent DELETEs serialize on one row and the loser neither rewrites the
+// timestamp nor appends a second event. A failure after the revoke leaves the
+// row unrevoked and the event unwritten: a retried DELETE redoes both, instead
+// of short-circuiting on a state whose audit row is missing.
+func (s *Store) RevokeBotAPIKeyAudited(ctx context.Context, tenantID, keyID, actor uuid.UUID) (BotAPIKey, error) {
+	if s.identity != nil {
+		return s.identity.revokeBotAPIKeyAudited(ctx, tenantID, keyID, actor)
+	}
+	if tenantID == uuid.Nil || keyID == uuid.Nil {
+		return BotAPIKey{}, invalidIdentity("revoke bot api key", "tenant and key ids are required")
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return BotAPIKey{}, identityWriteError("revoke bot api key", err)
+	}
+	defer tx.Rollback(ctx)
+	key, err := scanBotAPIKeyRow(tx.QueryRow(ctx,
+		`SELECT tenant_id, key_id, key_prefix, account_id, bot_id, label,
+		        created_at, updated_at, revoked_at, last_used_at
+		   FROM bot_api_keys WHERE tenant_id = $1 AND key_id = $2
+		   FOR UPDATE`, tenantID, keyID))
+	if err != nil {
+		return BotAPIKey{}, identityWriteError("revoke bot api key", err)
+	}
+	if key.RevokedAt == nil {
+		key, err = scanBotAPIKeyRow(tx.QueryRow(ctx,
+			`UPDATE bot_api_keys SET revoked_at = now(), updated_at = now()
+			  WHERE tenant_id = $1 AND key_id = $2
+			  RETURNING tenant_id, key_id, key_prefix, account_id, bot_id, label,
+			            created_at, updated_at, revoked_at, last_used_at`,
+			tenantID, keyID))
+		if err != nil {
+			return BotAPIKey{}, identityWriteError("revoke bot api key", err)
+		}
+		if err := insertBotKeyEvent(ctx, tx, key, actor, "revoke"); err != nil {
+			return BotAPIKey{}, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return BotAPIKey{}, identityWriteError("revoke bot api key commit", err)
+	}
+	return key, nil
+}
+
+// insertBotKeyEvent writes one bot_key.issued / bot_key.revoked audit row. It
+// mirrors accesswire.Auditor.BotKey: the same detail keys (key_id, key_prefix,
+// bot_id, label, action) so the records page renders both paths identically.
+func insertBotKeyEvent(ctx context.Context, tx storage.Executor, key BotAPIKey, actor uuid.UUID, action string) error {
+	kind := AuthEventBotKeyIssued
+	if action == "revoke" {
+		kind = AuthEventBotKeyRevoked
+	}
+	detail, _ := json.Marshal(map[string]any{
+		"key_id":     key.KeyID.String(),
+		"key_prefix": key.Prefix,
+		"bot_id":     key.BotID,
+		"label":      key.Label,
+		"action":     action,
+	})
+	_, err := tx.Exec(ctx,
+		`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail)
+		 VALUES ($1, $2, $3, $4, $5, $6::jsonb)`,
+		key.TenantID, key.AccountID, nullableUUID(actor), kind, AuthResultOK, detail)
+	if err != nil {
+		return identityWriteError("audit bot key "+action, err)
 	}
 	return nil
 }

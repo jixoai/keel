@@ -427,6 +427,76 @@ func (s *Server) getAccount(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// accountUpdateRequest is the PATCH body (change keel-admin-parity). DisplayName
+// is a pointer so "field absent" is a 400 rather than a silent no-op: a caller
+// that believes it renamed an account must never get a 200 for sending nothing.
+// Unknown fields are refused by decodeBody's DisallowUnknownFields, which is
+// also what keeps username/kind/isSuperAdmin out of this route.
+type accountUpdateRequest struct {
+	DisplayName *string `json:"displayName"`
+}
+
+// updateAccount is PATCH /v1/accounts/{id}. Display name is the only writable
+// field: username is the login identity (and uniquely indexed), kind decides
+// which credential a row may hold, and isSuperAdmin is a bootstrap fact. The
+// write is deliberately not a CAS — see the change's design.md.
+func (s *Server) updateAccount(w http.ResponseWriter, r *http.Request) {
+	if !s.identityReady(w) {
+		return
+	}
+	principal, tenantID, ok := s.requireKey(w, r, access.KeyAccountManage)
+	if !ok {
+		return
+	}
+	accountID, ok := pathUUID(w, r, "id", "invalid_account_id")
+	if !ok {
+		return
+	}
+	var body accountUpdateRequest
+	if err := decodeBody(w, r, s.cfg.MaxBody, &body); err != nil {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	current, err := s.cfg.Identity.GetAccount(r.Context(), tenantID, accountID)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	// Validate the new name through the same domain object the create path
+	// uses, so absent, empty and whitespace-only names all answer the identical
+	// field code (missing_display_name) instead of a second, drifting message.
+	// Only displayName participates: the other three facts are filled from the
+	// stored row and are not written.
+	requested := ""
+	if body.DisplayName != nil {
+		requested = *body.DisplayName
+	}
+	domain := botteam.Account{
+		ID: current.ID, Username: current.Username,
+		DisplayName: requested, Kind: botteam.AccountKind(current.Kind),
+	}
+	if err := domain.Validate(); err != nil {
+		writeValidationError(w, err)
+		return
+	}
+	record, err := s.cfg.Identity.UpdateAccountDisplayNameAudited(
+		r.Context(), tenantID, accountID, domain.Normalized().DisplayName, principal.AccountID)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	if principal.IsSuperAdmin {
+		if err := s.cfg.Access.AuditSuperAdmin(r.Context(), principal, "account.rename", map[string]any{
+			"target_account_id": record.ID.String(), "display_name": record.DisplayName,
+		}); err != nil {
+			writeErr(w, http.StatusInternalServerError, err)
+			return
+		}
+	}
+	s.identityChanged(tenantID, IdentityEventAccounts)
+	writeJSON(w, http.StatusOK, map[string]any{"account": accountViewOf(record)})
+}
+
 type accountStateRequest struct {
 	Disabled *bool  `json:"disabled"`
 	Reason   string `json:"reason"`
