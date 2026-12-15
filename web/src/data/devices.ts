@@ -59,7 +59,7 @@ export interface DeviceBotGrantDependency {
 }
 
 /** The server's removal plan: everything force would change, plus whether the
- * conservative default refuses. */
+ * conservative default refuses. `planHash` pins the exact list. */
 export interface DeviceDependencies {
   deviceId: string;
   blocking: boolean;
@@ -67,6 +67,7 @@ export interface DeviceDependencies {
   sessions: DeviceSessionDependency[];
   projectGrants: DeviceProjectGrantDependency[];
   botGrants: DeviceBotGrantDependency[];
+  planHash: string;
 }
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -75,6 +76,22 @@ const asRecord = (value: unknown): Record<string, unknown> =>
 const asText = (value: unknown): string => (typeof value === "string" ? value : "");
 const asBool = (value: unknown): boolean => value === true;
 const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+
+/** A malformed plan is never downgraded to an empty one: an empty non-blocking
+ * plan would let the dialog confirm a force delete with nothing shown. */
+class MalformedPlan extends Error {}
+
+const requiredText = (row: Record<string, unknown>, key: string): string => {
+  const value = row[key];
+  if (typeof value !== "string" || value.trim() === "") throw new MalformedPlan(key);
+  return value;
+};
+
+const requiredList = (row: Record<string, unknown>, key: string): unknown[] => {
+  const value = row[key];
+  if (!Array.isArray(value)) throw new MalformedPlan(key);
+  return value;
+};
 
 function parseDevice(value: unknown): DeviceView {
   const row = asRecord(value);
@@ -96,61 +113,78 @@ export function parseDeviceList(value: unknown): DeviceView[] {
 
 function parseSandboxDependency(value: unknown): DeviceSandboxDependency {
   const row = asRecord(value);
+  const role = requiredText(row, "role");
+  if (role !== "root" && role !== "child") throw new MalformedPlan("role");
   return {
-    sandboxId: asText(row.sandboxId),
+    sandboxId: requiredText(row, "sandboxId"),
     parentAddress: asText(row.parentAddress),
     ownerBotId: asText(row.ownerBotId),
     access: asText(row.access),
-    role: asText(row.role) === "root" ? "root" : "child",
-    reason: asText(row.reason),
+    role,
+    reason: requiredText(row, "reason"),
   };
 }
 
 function parseSessionDependency(value: unknown): DeviceSessionDependency {
   const row = asRecord(value);
   return {
-    sessionId: asText(row.sessionId),
-    sandboxId: asText(row.sandboxId),
-    reason: asText(row.reason),
+    sessionId: requiredText(row, "sessionId"),
+    sandboxId: requiredText(row, "sandboxId"),
+    reason: requiredText(row, "reason"),
   };
 }
 
 function parseProjectGrantDependency(value: unknown): DeviceProjectGrantDependency {
   const row = asRecord(value);
   return {
-    projectId: asText(row.projectId),
-    sandboxId: asText(row.sandboxId),
+    projectId: requiredText(row, "projectId"),
+    sandboxId: requiredText(row, "sandboxId"),
     access: asText(row.access),
-    reason: asText(row.reason),
+    reason: requiredText(row, "reason"),
   };
 }
 
 function parseBotGrantDependency(value: unknown): DeviceBotGrantDependency {
   const row = asRecord(value);
   return {
-    botId: asText(row.botId),
-    sandboxId: asText(row.sandboxId),
+    botId: requiredText(row, "botId"),
+    sandboxId: requiredText(row, "sandboxId"),
     access: asText(row.access),
-    reason: asText(row.reason),
+    reason: requiredText(row, "reason"),
   };
 }
 
-/** GET /v1/devices/{id}/dependencies → the plan. */
-export function parseDeviceDependencies(value: unknown): DeviceDependencies {
-  // Both endpoints wrap the plan: the read as {dependencies}, the refusal as
-  // {code, dependencies}. Accept either wrapper so one parser serves both.
-  const wrapper = asRecord(value);
-  const row = asRecord(wrapper.dependencies !== undefined ? wrapper.dependencies : value);
-  return {
-    deviceId: asText(row.deviceId),
-    blocking: asBool(row.blocking),
-    sandboxes: listOf(row.sandboxes).map(parseSandboxDependency).filter((sandbox) => sandbox.sandboxId !== ""),
-    sessions: listOf(row.sessions).map(parseSessionDependency).filter((session) => session.sessionId !== ""),
-    projectGrants: listOf(row.projectGrants)
-      .map(parseProjectGrantDependency)
-      .filter((grant) => grant.projectId !== ""),
-    botGrants: listOf(row.botGrants).map(parseBotGrantDependency).filter((grant) => grant.botId !== ""),
-  };
+/** GET /v1/devices/{id}/dependencies → the plan, or null when the document is
+ * malformed. The caller must show the error face and keep confirm disabled;
+ * `{}`, a missing wrapper, an id-less row and a missing plan hash all fail
+ * closed rather than becoming an empty non-blocking plan. */
+export function parseDeviceDependencies(value: unknown): DeviceDependencies | null {
+  try {
+    // Both endpoints wrap the plan: the read as {dependencies}, the refusal as
+    // {code, dependencies}. The wrapper is required; a bare object is not a
+    // plan this client can prove.
+    if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+    const wrapper = value as Record<string, unknown>;
+    if (wrapper.dependencies === null || typeof wrapper.dependencies !== "object" || Array.isArray(wrapper.dependencies)) {
+      return null;
+    }
+    const row = wrapper.dependencies as Record<string, unknown>;
+    if (typeof row.blocking !== "boolean") return null;
+    return {
+      deviceId: requiredText(row, "deviceId"),
+      blocking: row.blocking,
+      sandboxes: requiredList(row, "sandboxes").map(parseSandboxDependency),
+      sessions: requiredList(row, "sessions").map(parseSessionDependency),
+      projectGrants: requiredList(row, "projectGrants").map(parseProjectGrantDependency),
+      botGrants: requiredList(row, "botGrants").map(parseBotGrantDependency),
+      planHash: requiredText(row, "planHash"),
+    };
+  } catch {
+    // Any malformed row (missing id, unknown role, missing reason) is one
+    // answer: this is not a plan. The dialog shows "could not read" and cannot
+    // confirm, instead of silently deleting with an empty list.
+    return null;
+  }
 }
 
 export async function loadDevices(http: KeelHttp): Promise<DeviceView[]> {
@@ -160,12 +194,25 @@ export async function loadDevices(http: KeelHttp): Promise<DeviceView[]> {
 
 export async function loadDeviceDependencies(http: KeelHttp, deviceID: string): Promise<DeviceDependencies> {
   const response = await http.request(`/v1/devices/${encodeURIComponent(deviceID)}/dependencies`);
-  return parseDeviceDependencies(await response.json());
+  const plan = parseDeviceDependencies(await response.json());
+  if (!plan) throw new Error("the server returned a malformed dependency plan");
+  return plan;
 }
 
-/** Delete one device. force=true is the confirmation the AlertDialog owns; the
- * server removes the listed dependencies in the same transaction. */
-export async function removeDevice(http: KeelHttp, deviceID: string, force: boolean): Promise<void> {
-  const path = `/v1/devices/${encodeURIComponent(deviceID)}${force ? "?force=true" : ""}`;
+/** Delete one device. force=true is the confirmation the AlertDialog owns; it
+ * MUST carry the plan hash the dialog rendered. The server recomputes the plan
+ * and refuses a changed list, so the force path never acts on a different set. */
+export async function removeDevice(
+  http: KeelHttp,
+  deviceID: string,
+  force: boolean,
+  planHash = "",
+): Promise<void> {
+  if (force && planHash.trim() === "") {
+    throw new Error("force removal requires the plan hash the dialog rendered");
+  }
+  const path = `/v1/devices/${encodeURIComponent(deviceID)}${
+    force ? `?force=true&planHash=${encodeURIComponent(planHash)}` : ""
+  }`;
   await http.request(path, { method: "DELETE" });
 }

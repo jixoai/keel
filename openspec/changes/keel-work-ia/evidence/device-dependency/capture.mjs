@@ -14,8 +14,12 @@
 //     server's list (root sandbox, child sandbox, the session selection) — the
 //     screenshots are the four required dialog shots, UNCOVERED=0;
 //   · the dialog's three object counts equal GET /v1/devices/local/dependencies;
-//   · confirming the dialog sends a force delete: the device disappears, its
-//     sandboxes and session selection are gone, and the session row survives;
+//   · a dependency added after the plan was read forces a stale-hash DELETE to
+//     answer 409 device_dependencies_changed with the fresh plan and delete
+//     nothing; the dialog then shows the refreshed two-session list;
+//   · confirming the dialog sends the refreshed planHash and force deletes: the
+//     device disappears, its sandboxes and session selections are gone, and the
+//     session rows survive;
 //   · no page error, no unexpected failed request.
 //
 // Writes screens/, report.json, report.html and package-manifest.json beside
@@ -250,6 +254,9 @@ try {
     plan.sandboxes?.length === 3 && plan.sessions?.length === 1 && plan.blocking === true,
     { blocking: plan.blocking, sandboxes: plan.sandboxes?.length, sessions: plan.sessions?.length },
   );
+  check("server plan carries a plan hash", typeof plan.planHash === "string" && plan.planHash.length > 0, {
+    planHash: plan.planHash,
+  });
 
   // --- drive the real UI ----------------------------------------------------
   const { chromium } = await import(pathToFileURL(PLAYWRIGHT).href);
@@ -320,6 +327,43 @@ try {
     }
   }
 
+  // --- the list changes after it was read: force must refuse, not replan ----
+  const extraSessionID = "22222222-3333-4444-8555-666666666666";
+  execFileSync("sqlite3", [
+    tenantFile,
+    `INSERT INTO sessions (tenant_id, session_id) VALUES ('${tenantID}','${extraSessionID}');
+     INSERT INTO session_sandboxes (tenant_id, session_id, sandbox_id)
+       VALUES ('${tenantID}','${extraSessionID}','sandbox://local/support');`,
+  ]);
+  const stale = await api(
+    "DELETE",
+    `/v1/devices/local?force=true&planHash=${encodeURIComponent(plan.planHash)}`,
+  );
+  const freshPlan = stale.body?.dependencies ?? {};
+  const deviceAfterStale = await api("GET", "/v1/devices");
+  const sandboxesAfterStale = execFileSync("sqlite3", [
+    tenantFile,
+    `SELECT COUNT(*) FROM sandboxes WHERE device_id = 'local';`,
+  ]).toString().trim();
+  const extraSelectionAfterStale = execFileSync("sqlite3", [
+    tenantFile,
+    `SELECT COUNT(*) FROM session_sandboxes WHERE session_id = '${extraSessionID}';`,
+  ]).toString().trim();
+  check("stale force answers 409", stale.status === 409, { status: stale.status, body: stale.body });
+  check("stale force says the dependencies changed", stale.body?.code === "device_dependencies_changed", {
+    code: stale.body?.code,
+  });
+  check(
+    "stale refusal carries the fresh plan (two sessions)",
+    freshPlan.sessions?.length === 2 && freshPlan.planHash && freshPlan.planHash !== plan.planHash,
+    { sessions: freshPlan.sessions?.length, oldHash: plan.planHash, newHash: freshPlan.planHash },
+  );
+  check(
+    "stale force deleted nothing",
+    deviceAfterStale.body?.devices?.length === 1 && sandboxesAfterStale === "3" && extraSelectionAfterStale === "1",
+    { devices: deviceAfterStale.body?.devices?.length, sandboxesAfterStale, extraSelectionAfterStale },
+  );
+
   // --- confirm = force, on the desktop dark combo ---------------------------
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
@@ -347,13 +391,27 @@ try {
     await page.waitForSelector('[data-testid="settings-devices-list"]', { timeout: 20_000 });
     await page.locator('[data-testid="settings-device-remove-local"]').click();
     await page.waitForSelector('[data-testid="settings-devices-dialog-plan"]', { timeout: 20_000 });
+    // The dialog reads the fresh plan (two sessions) after the stale refusal.
+    await page.waitForFunction(
+      () => document.querySelectorAll('[data-testid^="settings-devices-dialog-session-"]').length === 2,
+      null,
+      { timeout: 20_000 },
+    );
+    await page.waitForTimeout(700);
+    const refreshedShot = join(SHOTS, "dark-1280-dialog-refreshed.png");
+    await page.screenshot({ path: refreshedShot });
+    shots.push({ combo: "1280-dark-refreshed", theme: "dark", viewport: "1280", path: relative(OUT, refreshedShot) });
     await page.locator('[data-testid="settings-devices-dialog-confirm"]').click();
     await page.waitForSelector('[data-testid="settings-devices-removed"]', { timeout: 20_000 });
     const successText = await page.locator('[data-testid="settings-devices-removed"]').innerText();
     const after = await api("GET", "/v1/devices");
     const removed = after.status === 200 && after.body?.devices?.length === 0;
     check("confirm removed the device", removed, { after: after.body });
-    check("confirm went through force", confirms.some((url) => url.includes("force=true")), { confirms });
+    check(
+      "confirm went through force with the refreshed plan hash",
+      confirms.some((url) => url.includes("force=true") && url.includes(`planHash=${encodeURIComponent(freshPlan.planHash)}`)),
+      { confirms, planHash: freshPlan.planHash },
+    );
     check("success sentence names the removed device", successText.includes("local"), { successText });
   } finally {
     await context.close();
@@ -366,15 +424,15 @@ try {
   ]).toString().trim();
   const sessionCount = execFileSync("sqlite3", [
     tenantFile,
-    `SELECT COUNT(*) FROM sessions WHERE session_id = '${SESSION_ID}';`,
+    `SELECT COUNT(*) FROM sessions WHERE session_id IN ('${SESSION_ID}','${extraSessionID}');`,
   ]).toString().trim();
   const selectionCount = execFileSync("sqlite3", [
     tenantFile,
     `SELECT COUNT(*) FROM session_sandboxes WHERE sandbox_id LIKE 'sandbox://local/%';`,
   ]).toString().trim();
   check("all device sandboxes removed", sandboxCount === "0", { sandboxCount });
-  check("session row survived", sessionCount === "1", { sessionCount });
-  check("session selection removed", selectionCount === "0", { selectionCount });
+  check("both session rows survived", sessionCount === "2", { sessionCount });
+  check("session selections removed", selectionCount === "0", { selectionCount });
   check("device dependencies now 404", (await api("GET", "/v1/devices/local/dependencies")).status === 404, {});
 
   const covered = new Set(shots.map((shot) => shot.path.split("/").pop()));
@@ -466,8 +524,8 @@ figcaption{font-size:12px;color:#555;margin-top:6px}
 <ol>
 <li><strong>Source unchanged ⇒ derived silent:</strong> the dependency endpoint is a pure read; the store test snapshots every device table + the event count before/after the read (SQLite and PostgreSQL). The dialog only reads the same endpoint.</li>
 <li><strong>Default refuse with names and reasons:</strong> <code>keel device remove</code> answers 409 <code>device_has_dependencies</code> with the plan; the CLI test asserts the sandbox addresses, session id and reason text; the dialog screenshots show the same rows.</li>
-<li><strong><code>--force</code> in one transaction, rollback on failure:</strong> store tests force-cascade and inject a failure after the derived deletes; both dialects keep every row. The confirm screenshot run above verifies the SQLite rows after the real HTTP path.</li>
-<li><strong>GUI and force share one list:</strong> the dialog renders GET /v1/devices/{id}/dependencies (the same plan the refusal/force answer carries); the TUI test and the confirm run assert the dialog rows are the server rows.</li>
+<li><strong><code>--force</code> in one transaction, rollback on failure:</strong> store tests force-cascade and inject a failure after the derived deletes; both dialects keep every row. A stale plan hash answers <code>device_dependencies_changed</code> with the fresh plan and deletes nothing (SQLite/PG/CLI tests and the live probe above). The confirm screenshot run verifies the SQLite rows after the real HTTP path.</li>
+<li><strong>GUI and force share one list:</strong> the dialog renders GET /v1/devices/{id}/dependencies and its <code>planHash</code> (the same plan the refusal/force answer carries); confirm sends that hash, and a 409 refreshes the list before re-confirming. The TUI test and the evidence stale-plan probe assert both.</li>
 </ol>
 <h2>Screenshots (dialog, 1280/390 × dark/light)</h2>
 <div class="gallery">${shots}</div>

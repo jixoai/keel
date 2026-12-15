@@ -105,14 +105,25 @@ test("TUI: 设备分区——依赖清单读取失败时对话框可重试，确
   expect(app.shows("id:settings-device-local")).toBe(true);
 });
 
-test("TUI: 设备分区——服务端拒绝时对话框报错且设备仍在", async () => {
+test("TUI: 设备分区——依赖在对话框打开后出现：409 刷新清单，设备仍在，二次确认成功", async () => {
   const app = await open(HARNESS, { host: { params: { scenario: "refused" } } });
   await app.waitFor("id:settings-devices-list");
   await app.press("id:settings-device-remove-local");
   await app.waitFor("id:settings-devices-dialog-plan");
+  expect(app.shows("id:settings-devices-dialog-session-sess-9999")).toBe(false);
+
   await app.press("id:settings-devices-dialog-confirm");
   await app.waitFor("id:settings-devices-dialog-remove-error");
+  // The stale list is replaced by the server's fresh plan (the new selection),
+  // and nothing was deleted.
+  await app.waitFor("id:settings-devices-dialog-session-sess-9999");
+  expect(joined(app)).toContain("The dependencies changed");
   expect(app.shows("id:settings-device-local")).toBe(true);
+
+  // Re-confirming now carries the refreshed plan hash and succeeds.
+  await app.press("id:settings-devices-dialog-confirm");
+  await app.waitFor("id:settings-devices-removed");
+  expect(app.shows("id:settings-device-local")).toBe(false);
 });
 
 test("TUI: 设备分区——加载态先出现，数据到达后替换", async () => {

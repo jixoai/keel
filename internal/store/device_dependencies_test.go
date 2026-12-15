@@ -182,7 +182,7 @@ func exerciseDeviceDependencyPlan(t *testing.T, st *Store, account AccountRecord
 	}
 
 	// 2. Conservative default: refuse with the same plan, and change nothing.
-	refusedPlan, err := st.DeleteDevice(ctx, tenant, "local", false)
+	refusedPlan, err := st.DeleteDevice(ctx, tenant, "local", false, "")
 	if !errors.Is(err, ErrDeviceHasSandboxes) {
 		t.Fatalf("default remove err = %v, want ErrDeviceHasSandboxes", err)
 	}
@@ -197,8 +197,9 @@ func exerciseDeviceDependencyPlan(t *testing.T, st *Store, account AccountRecord
 		t.Fatalf("the refused removal changed state:\nbefore=%v\nafter=%v", after, afterRefusal)
 	}
 
-	// 3. Force: the returned plan is the plan that was acted on.
-	acted, err := st.DeleteDevice(ctx, tenant, "local", true)
+	// 3. Force: the returned plan is the plan that was acted on, and the hash
+	// read above is what authorizes it.
+	acted, err := st.DeleteDevice(ctx, tenant, "local", true, plan.PlanHash)
 	if err != nil {
 		t.Fatalf("force remove: %v", err)
 	}
@@ -286,7 +287,7 @@ func exerciseDeviceDependencyRootOnly(t *testing.T, st *Store, account AccountRe
 	if len(plan.Sandboxes) != 1 || plan.Sandboxes[0].Role != DeviceDependencyRoleRoot {
 		t.Fatalf("root-only sandboxes = %+v", plan.Sandboxes)
 	}
-	acted, err := st.DeleteDevice(ctx, tenant, "solo", false)
+	acted, err := st.DeleteDevice(ctx, tenant, "solo", false, "")
 	if err != nil {
 		t.Fatalf("root-only removal needs no force: %v", err)
 	}
@@ -317,6 +318,93 @@ func installDeviceDeleteFailure(t *testing.T, st *Store) func() {
 	}
 }
 
+// exerciseDeviceDependencyChanged is the no-silent-replan regression: a force
+// removal must present the plan it read, and a plan that changed in either
+// direction (an object appeared or disappeared) refuses with the fresh plan and
+// deletes nothing.
+func exerciseDeviceDependencyChanged(t *testing.T, st *Store, account AccountRecord, bot BotRecord) {
+	t.Helper()
+	ctx := context.Background()
+	tenant := account.TenantID
+	createDependencyDevice(t, st, tenant, "changed", "ssh://deploy@10.0.4.61:22", bot.ID)
+
+	initial, err := st.GetDeviceDependencies(ctx, tenant, "changed")
+	if err != nil {
+		t.Fatalf("initial plan: %v", err)
+	}
+	if initial.Blocking || len(initial.Sessions) != 0 || initial.PlanHash == "" {
+		t.Fatalf("initial plan = %+v, want a root-only hashed plan", initial)
+	}
+
+	// A dependency appears after the dialog/CLI read its plan.
+	sessionID := uuid.New()
+	if err := st.CreateOwnedSession(ctx, SessionOwnership{
+		TenantID: tenant, SessionID: sessionID, BotID: bot.ID,
+		AccountID: account.ID, CreatedByAccountID: account.ID,
+	}); err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	bindSandboxAssociation(t, st, tenant, "session_sandboxes", "session_id", sessionID.String(), "device://changed")
+
+	refusedPlan, err := st.DeleteDevice(ctx, tenant, "changed", true, initial.PlanHash)
+	if !errors.Is(err, ErrDeviceDependenciesChanged) {
+		t.Fatalf("stale force err = %v, want ErrDeviceDependenciesChanged", err)
+	}
+	var changedErr *DeviceDependenciesChangedError
+	if !errors.As(err, &changedErr) {
+		t.Fatalf("stale force err = %T, want *DeviceDependenciesChangedError", err)
+	}
+	if changedErr.Dependencies.PlanHash == initial.PlanHash || len(changedErr.Dependencies.Sessions) != 1 ||
+		!changedErr.Dependencies.Blocking {
+		t.Fatalf("changed plan = %+v, want the new session and a new hash", changedErr.Dependencies)
+	}
+	if !reflect.DeepEqual(refusedPlan, changedErr.Dependencies) {
+		t.Fatalf("changed refusal returned %+v, want the fresh plan %+v", refusedPlan, changedErr.Dependencies)
+	}
+	if _, err := st.GetDevice(ctx, tenant, "changed"); err != nil {
+		t.Fatalf("device vanished on a changed plan: %v", err)
+	}
+	if _, err := st.GetSandbox(ctx, tenant, "device://changed"); err != nil {
+		t.Fatalf("root sandbox vanished on a changed plan: %v", err)
+	}
+	if n := countSandboxRows(t, st, tenant, "session_sandboxes", "session_id = ?", sessionID.String()); n != 1 {
+		t.Fatalf("session selection after a changed plan = %d, want 1", n)
+	}
+
+	// The opposite direction: the confirmed plan named a selection that is gone
+	// by the time force runs. It must refuse too, not silently remove less.
+	withSession, err := st.GetDeviceDependencies(ctx, tenant, "changed")
+	if err != nil {
+		t.Fatalf("plan with session: %v", err)
+	}
+	unbindSandboxAssociation(t, st, tenant, "session_sandboxes", "session_id", sessionID.String(), "device://changed")
+	if _, err := st.DeleteDevice(ctx, tenant, "changed", true, withSession.PlanHash); !errors.Is(err, ErrDeviceDependenciesChanged) {
+		t.Fatalf("stale force after the selection disappeared err = %v, want ErrDeviceDependenciesChanged", err)
+	}
+	if _, err := st.GetDevice(ctx, tenant, "changed"); err != nil {
+		t.Fatalf("device vanished when the selection disappeared: %v", err)
+	}
+
+	// The current plan is the root-only hash again; force with it succeeds. The
+	// session itself survives (only the selection was derived).
+	current, err := st.GetDeviceDependencies(ctx, tenant, "changed")
+	if err != nil {
+		t.Fatalf("current plan: %v", err)
+	}
+	if current.PlanHash != initial.PlanHash {
+		t.Fatalf("root-only plan hash changed across reads: %q != %q", current.PlanHash, initial.PlanHash)
+	}
+	if _, err := st.DeleteDevice(ctx, tenant, "changed", true, current.PlanHash); err != nil {
+		t.Fatalf("force with the current plan: %v", err)
+	}
+	if _, err := st.GetDevice(ctx, tenant, "changed"); !errors.Is(err, ErrDeviceNotFound) {
+		t.Fatalf("device after the clean force: %v", err)
+	}
+	if n := countSandboxRows(t, st, tenant, "sessions", "session_id = ?", sessionID.String()); n != 1 {
+		t.Fatalf("session row after force = %d, want 1", n)
+	}
+}
+
 // exerciseDeviceDependencyRollback proves "any failure rolls back everything":
 // the injected devices DELETE fails after the Sandbox/association deletes ran,
 // and every row is still there afterwards.
@@ -343,8 +431,12 @@ func exerciseDeviceDependencyRollback(t *testing.T, st *Store, account AccountRe
 	}
 
 	before := dependencySnapshot(t, st, tenant)
+	plan, err := st.GetDeviceDependencies(ctx, tenant, "rollback")
+	if err != nil {
+		t.Fatalf("read rollback plan: %v", err)
+	}
 	drop := installDeviceDeleteFailure(t, st)
-	_, err = st.DeleteDevice(ctx, tenant, "rollback", true)
+	_, err = st.DeleteDevice(ctx, tenant, "rollback", true, plan.PlanHash)
 	if err == nil {
 		drop()
 		t.Fatal("force removal succeeded despite the injected devices DELETE failure")
@@ -364,9 +456,15 @@ func exerciseDeviceDependencyRollback(t *testing.T, st *Store, account AccountRe
 		t.Fatalf("session selection after rollback = %d, want 1", n)
 	}
 
-	// With the trigger gone, the same force path now succeeds: the failure was
-	// the injection, not a latent refusal.
-	if _, err := st.DeleteDevice(ctx, tenant, "rollback", true); err != nil {
+	// With the injection removed, the same force path now succeeds: the failure
+	// was the injection, not a latent refusal. The hash is re-read because the
+	// failed transaction changed nothing but the caller must still present the
+	// list it is acting on.
+	plan, err = st.GetDeviceDependencies(ctx, tenant, "rollback")
+	if err != nil {
+		t.Fatalf("re-read rollback plan: %v", err)
+	}
+	if _, err := st.DeleteDevice(ctx, tenant, "rollback", true, plan.PlanHash); err != nil {
 		t.Fatalf("force removal after the injection was removed: %v", err)
 	}
 	if _, err := st.GetDevice(ctx, tenant, "rollback"); !errors.Is(err, ErrDeviceNotFound) {

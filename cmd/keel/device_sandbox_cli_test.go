@@ -451,12 +451,15 @@ func TestDeviceCLIDepsProjectsThePlan(t *testing.T) {
 	if !answer.Dependencies.Blocking || answer.Dependencies.DeviceID != "local" || len(answer.Dependencies.Sandboxes) != 2 {
 		t.Fatalf("deps = %+v", answer.Dependencies)
 	}
+	if answer.Dependencies.PlanHash == "" {
+		t.Fatal("deps did not return a plan hash; force cannot prove the list it acts on")
+	}
 
 	code, stdout, stderr = f.run(t, "device", "deps", "local")
 	if code != 0 {
 		t.Fatalf("human deps exit=%d stderr=%s", code, stderr)
 	}
-	for _, want := range []string{"device local:", "sandbox://local/support", "refused by default"} {
+	for _, want := range []string{"device local:", "sandbox://local/support", "refused by default", "plan hash:"} {
 		if !strings.Contains(stdout, want) {
 			t.Fatalf("human deps did not contain %q:\n%s", want, stdout)
 		}
@@ -497,6 +500,82 @@ func TestDeviceCLIRemoveForceCascades(t *testing.T) {
 	}
 	if sandboxes := f.listSandboxes(t); len(sandboxes) != 0 {
 		t.Fatalf("sandboxes after force: %+v", sandboxes)
+	}
+}
+
+// TestDeviceCLIRemoveForceStalePlanRefuses pins the no-silent-replan CLI
+// contract: a hash read before a dependency appeared must answer
+// device_dependencies_changed, name the new selection, delete nothing, and
+// succeed only when re-run with the fresh hash.
+func TestDeviceCLIRemoveForceStalePlanRefuses(t *testing.T) {
+	f := newSandboxCLIFixture(t)
+	f.rootSandbox(t, "local")
+	f.createSandbox(t, "local", "sandbox://local/support", "device://local", "")
+
+	code, stdout, stderr := f.run(t, "device", "deps", "local", "--json")
+	if code != 0 {
+		t.Fatalf("deps exit=%d stderr=%s", code, stderr)
+	}
+	var read deviceDepsCLIAnswer
+	if err := json.Unmarshal([]byte(stdout), &read); err != nil {
+		t.Fatalf("deps json: %v", err)
+	}
+	staleHash := read.Dependencies.PlanHash
+
+	// A dependency appears after the CLI read the plan.
+	sessionID := uuid.New()
+	if err := f.st.CreateOwnedSession(context.Background(), store.SessionOwnership{
+		TenantID: f.tenant, SessionID: sessionID, BotID: f.botID,
+		AccountID: f.accountID, CreatedByAccountID: f.accountID,
+	}); err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	f.bindSessionSandbox(t, sessionID, "sandbox://local/support")
+
+	code, _, stderr = f.run(t, "device", "remove", "local", "--force", "--plan", staleHash)
+	if code == 0 {
+		t.Fatal("stale force removal succeeded; it acted on an unconfirmed list")
+	}
+	for _, want := range []string{"device_dependencies_changed", sessionID.String(), "Re-run with --plan"} {
+		if !strings.Contains(stderr, want) {
+			t.Fatalf("stale refusal did not contain %q:\n%s", want, stderr)
+		}
+	}
+	if n := len(f.listSandboxes(t)); n != 2 {
+		t.Fatalf("sandboxes after a stale refusal = %d, want 2", n)
+	}
+	code, stdout, stderr = f.run(t, "device", "list", "--json")
+	if code != 0 || !strings.Contains(stdout, `"deviceId": "local"`) {
+		t.Fatalf("device after stale refusal exit=%d stdout=\n%s stderr=%s", code, stdout, stderr)
+	}
+
+	// The fresh hash is the plan that now lists the session; it succeeds.
+	code, stdout, stderr = f.run(t, "device", "deps", "local", "--json")
+	if code != 0 {
+		t.Fatalf("re-read deps exit=%d stderr=%s", code, stderr)
+	}
+	var fresh deviceDepsCLIAnswer
+	if err := json.Unmarshal([]byte(stdout), &fresh); err != nil {
+		t.Fatalf("re-read deps json: %v", err)
+	}
+	if fresh.Dependencies.PlanHash == staleHash || len(fresh.Dependencies.Sessions) != 1 {
+		t.Fatalf("fresh plan = %+v, want the new hash and session", fresh.Dependencies)
+	}
+	code, stdout, stderr = f.run(t, "device", "remove", "local", "--force", "--plan", fresh.Dependencies.PlanHash, "--json")
+	if code != 0 {
+		t.Fatalf("fresh force exit=%d stderr=%s", code, stderr)
+	}
+	var answer deviceRemoveCLIAnswer
+	if err := json.Unmarshal([]byte(stdout), &answer); err != nil {
+		t.Fatalf("fresh force json: %v", err)
+	}
+	if !answer.Removed || len(answer.Dependencies.Sessions) != 1 {
+		t.Fatalf("fresh force answer = %+v", answer)
+	}
+
+	// --plan without --force is a usage error, not a silent no-op.
+	if code, _, _ := f.run(t, "device", "remove", "local", "--plan", "whatever"); code != 2 {
+		t.Fatalf("--plan without --force exit = %d, want 2", code)
 	}
 }
 

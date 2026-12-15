@@ -182,8 +182,9 @@ func (f *fakeDeviceStore) GetDeviceDependencies(_ context.Context, tenantID uuid
 }
 
 // DeleteDevice is the conservative/force seam. A blocking plan refuses with the
-// typed error unless force is set; a successful removal returns the plan.
-func (f *fakeDeviceStore) DeleteDevice(_ context.Context, tenantID uuid.UUID, deviceID string, force bool) (store.DeviceDependencies, error) {
+// typed error unless force is set; force also requires the plan hash the caller
+// read. A mismatch returns the fresh plan as a changed refusal.
+func (f *fakeDeviceStore) DeleteDevice(_ context.Context, tenantID uuid.UUID, deviceID string, force bool, expectedPlanHash string) (store.DeviceDependencies, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	record, ok := f.devices[deviceID]
@@ -191,6 +192,9 @@ func (f *fakeDeviceStore) DeleteDevice(_ context.Context, tenantID uuid.UUID, de
 		return store.DeviceDependencies{}, store.ErrDeviceNotFound
 	}
 	plan := f.dependencies[deviceID]
+	if force && plan.PlanHash != expectedPlanHash {
+		return plan, &store.DeviceDependenciesChangedError{Dependencies: plan}
+	}
 	if plan.Blocking && !force {
 		return plan, &store.DeviceDependencyError{Dependencies: plan}
 	}
@@ -421,6 +425,7 @@ func seededDependencyStore(t *testing.T, tenant uuid.UUID) *fakeDeviceStore {
 	storeImpl.dependencies["local"] = store.DeviceDependencies{
 		DeviceID: "local",
 		Blocking: true,
+		PlanHash: "plan-with-session",
 		Sandboxes: []store.DeviceSandboxDependency{
 			{SandboxID: "device://local", Role: store.DeviceDependencyRoleRoot, Reason: store.DeviceDependencyReasonDeviceRoot, Access: "read,write", OwnerBotID: "owner"},
 			{SandboxID: "sandbox://local/support", ParentAddress: "device://local", Role: store.DeviceDependencyRoleChild, Reason: store.DeviceDependencyReasonChildSandbox, Access: "read,write", OwnerBotID: "owner"},
@@ -505,7 +510,7 @@ func TestRemoveDeviceForceCascadesAndEchoesThePlan(t *testing.T) {
 		Removed      bool                     `json:"removed"`
 		Dependencies store.DeviceDependencies `json:"dependencies"`
 	}
-	if code := doJSON(t, server.Client(), http.MethodDelete, server.URL+"/v1/devices/local?force=true", tenant, nil, &answer); code != http.StatusOK {
+	if code := doJSON(t, server.Client(), http.MethodDelete, server.URL+"/v1/devices/local?force=true&planHash=plan-with-session", tenant, nil, &answer); code != http.StatusOK {
 		t.Fatalf("force remove status = %d", code)
 	}
 	if answer.DeviceID != "local" || !answer.Removed || !answer.Dependencies.Blocking {
@@ -524,5 +529,75 @@ func TestRemoveDeviceForceCascadesAndEchoesThePlan(t *testing.T) {
 	var bad map[string]any
 	if code := doJSON(t, server.Client(), http.MethodDelete, server.URL+"/v1/devices/local?force=yes", tenant, nil, &bad); code != http.StatusBadRequest {
 		t.Fatalf("force=yes status = %d, want 400 (a typo must not silently mean false)", code)
+	}
+}
+
+// TestRemoveDeviceForceRequiresPlanHash pins the no-silent-replan edge: a
+// force delete without the list hash is a 400, never a delete of whatever the
+// store happens to find.
+func TestRemoveDeviceForceRequiresPlanHash(t *testing.T) {
+	tenant := uuid.New()
+	storeImpl := seededDependencyStore(t, tenant)
+	server := deviceTestServer(t, storeImpl, &recordingProber{reachable: true})
+
+	var refusal map[string]any
+	if code := doJSON(t, server.Client(), http.MethodDelete, server.URL+"/v1/devices/local?force=true", tenant, nil, &refusal); code != http.StatusBadRequest {
+		t.Fatalf("force without planHash status = %d, want 400 (body=%v)", code, refusal)
+	}
+	if _, err := storeImpl.GetDevice(context.Background(), tenant, "local"); err != nil {
+		t.Fatalf("force without a hash removed the device: %v", err)
+	}
+}
+
+// TestRemoveDeviceChangedPlanRefusesAndReturnsFreshPlan is the dialog's refresh
+// contract: the list moved after it was read, so force answers 409 with the new
+// plan, nothing is deleted, and re-confirming with the new hash succeeds.
+func TestRemoveDeviceChangedPlanRefusesAndReturnsFreshPlan(t *testing.T) {
+	tenant := uuid.New()
+	storeImpl := seededDependencyStore(t, tenant)
+	server := deviceTestServer(t, storeImpl, &recordingProber{reachable: true})
+
+	var read struct {
+		Dependencies store.DeviceDependencies `json:"dependencies"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/devices/local/dependencies", tenant, nil, &read); code != http.StatusOK {
+		t.Fatalf("dependencies status = %d", code)
+	}
+	firstHash := read.Dependencies.PlanHash
+
+	// A dependency appears after the read (the dialog's snapshot).
+	storeImpl.mu.Lock()
+	changed := storeImpl.dependencies["local"]
+	changed.Sessions = append(changed.Sessions, store.DeviceSessionDependency{
+		SessionID: "s-new", SandboxID: "device://local", Reason: store.DeviceDependencyReasonSessionUsesSandbox,
+	})
+	changed.PlanHash = "plan-with-two-sessions"
+	storeImpl.dependencies["local"] = changed
+	storeImpl.mu.Unlock()
+
+	var refusal struct {
+		Code         string                   `json:"code"`
+		Dependencies store.DeviceDependencies `json:"dependencies"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodDelete, server.URL+"/v1/devices/local?force=true&planHash="+firstHash, tenant, nil, &refusal); code != http.StatusConflict {
+		t.Fatalf("stale force status = %d, want 409", code)
+	}
+	if refusal.Code != "device_dependencies_changed" || refusal.Dependencies.PlanHash != "plan-with-two-sessions" ||
+		len(refusal.Dependencies.Sessions) != 2 {
+		t.Fatalf("changed refusal = %+v", refusal)
+	}
+	if _, err := storeImpl.GetDevice(context.Background(), tenant, "local"); err != nil {
+		t.Fatalf("a changed plan deleted the device: %v", err)
+	}
+
+	var answer struct {
+		Removed      bool                     `json:"removed"`
+		Dependencies store.DeviceDependencies `json:"dependencies"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodDelete, server.URL+"/v1/devices/local?force=true&planHash=plan-with-two-sessions", tenant, nil, &answer); code != http.StatusOK {
+		t.Fatalf("re-confirmed force status = %d", code)
+	}
+	if !answer.Removed || len(answer.Dependencies.Sessions) != 2 {
+		t.Fatalf("re-confirmed answer = %+v", answer)
 	}
 }

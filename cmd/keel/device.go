@@ -77,6 +77,8 @@ type deviceDependenciesCLI struct {
 	Sessions      []deviceDependencySessionCLI      `json:"sessions"`
 	ProjectGrants []deviceDependencyProjectGrantCLI `json:"projectGrants"`
 	BotGrants     []deviceDependencyBotGrantCLI     `json:"botGrants"`
+	// PlanHash pins the list; force removal must present it.
+	PlanHash string `json:"planHash"`
 }
 
 type deviceDependencySandboxCLI struct {
@@ -145,14 +147,15 @@ Usage:
   keel device list [--json]
   keel device add --name <text> --address ssh://user@host:port [--no-probe] [--json]
   keel device deps <deviceId> [--json]
-  keel device remove <deviceId> [--force] [--json]
+  keel device remove <deviceId> [--force [--plan <planHash>]] [--json]
   keel device probe <deviceId> [--json]
 
 Removal is conservative by default: a child sandbox or a Session selection
-refuses it, and the refusal lists every derived object and why. --force removes
-the device, every Sandbox on it and the association rows in one transaction;
-the same list is what the GUI AlertDialog shows. "keel device deps" prints that
-list without changing anything.
+refuses it, and the refusal lists every derived object and why. --force requires
+the plan hash from "device deps" (or fetches that plan first) and never re-plans
+silently: if the list changed, the server answers device_dependencies_changed and
+nothing is removed. The same list is what the GUI AlertDialog shows and confirms.
+"keel device deps" prints it without changing anything.
 
 `+deviceNoProbeHelp+`
 Common flags:
@@ -288,34 +291,61 @@ func runDeviceProbe(args []string, stdout, stderr io.Writer) int {
 
 // runDeviceRemove deletes a device. Default: conservative. The server answers
 // 409 device_has_dependencies with the same plan the GUI dialog reads; the CLI
-// prints that plan on stderr (or stdout under --json) and exits 1. --force asks
-// the server for the one-transaction cascade; the success answer echoes the plan
-// that was acted on.
+// prints that plan on stderr (or stdout under --json) and exits 1.
+//
+// --force never re-plans silently. The caller may pass --plan <planHash> (the
+// hash `device deps` printed); without it the command reads the plan, prints it
+// for the operator, and sends that hash. If the list changed between the read
+// and the delete, the server answers 409 device_dependencies_changed with the
+// fresh plan; nothing is removed and the operator re-runs with the new hash.
 func runDeviceRemove(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("keel device remove", stderr)
 	server, asJSON := commonFlags(fs)
 	force := fs.Bool("force", false,
-		"remove the device, every Sandbox on it and the association rows in one transaction")
+		"remove the device, every Sandbox on it and the association rows listed by `device deps`")
+	planHash := fs.String("plan", "", "plan hash from `device deps`; required with --force (fetched when omitted)")
 	positional, err := parseInterleaved(fs, args)
 	if err != nil {
 		return 2
 	}
 	if len(positional) != 1 {
-		fmt.Fprintln(stderr, "usage: keel device remove <deviceId> [--force]")
+		fmt.Fprintln(stderr, "usage: keel device remove <deviceId> [--force [--plan <planHash>]]")
+		return 2
+	}
+	if strings.TrimSpace(*planHash) != "" && !*force {
+		fmt.Fprintln(stderr, "keel device remove: --plan is only meaningful with --force")
 		return 2
 	}
 	client, err := newCLIClient(*server)
 	if err != nil {
 		return reportError(stderr, err)
 	}
+	plan := *planHash
+	if *force && plan == "" {
+		// Read the exact list this command is about to act on. Under --json the
+		// plan is not printed separately; the delete answer echoes it.
+		var deps deviceDepsCLIAnswer
+		if err := client.do(http.MethodGet, "/v1/devices/"+url.PathEscape(positional[0])+"/dependencies", nil, &deps); err != nil {
+			return reportError(stderr, err)
+		}
+		plan = deps.Dependencies.PlanHash
+		if plan == "" {
+			fmt.Fprintln(stderr, "keel device remove: the server did not return a plan hash; refusing to force a list this command cannot prove")
+			return 1
+		}
+		if !*asJSON {
+			fmt.Fprintln(stdout, "forcing removal of the server's current dependency list:")
+			printDependencyTable(stdout, deps.Dependencies)
+		}
+	}
 	path := "/v1/devices/" + url.PathEscape(positional[0])
 	if *force {
-		path += "?force=true"
+		path += "?force=true&planHash=" + url.QueryEscape(plan)
 	}
 	var answer deviceRemoveCLIAnswer
 	if err := client.do(http.MethodDelete, path, nil, &answer); err != nil {
 		var refusal *apiError
-		if errors.As(err, &refusal) && refusal.Code == "device_has_dependencies" {
+		if errors.As(err, &refusal) && (refusal.Code == "device_has_dependencies" || refusal.Code == "device_dependencies_changed") {
 			return reportDeviceDependencies(stdout, stderr, *asJSON, refusal)
 		}
 		return reportError(stderr, err)
@@ -390,9 +420,13 @@ func reportDeviceDependencies(stdout, stderr io.Writer, asJSON bool, refusal *ap
 	if err := json.Unmarshal(refusal.Dependencies, &dependencies); err != nil {
 		return reportError(stderr, err)
 	}
-	fmt.Fprintf(stderr, "device_has_dependencies: device %s still has dependencies\n", dependencies.DeviceID)
+	fmt.Fprintf(stderr, "%s: device %s still has dependencies\n", refusal.Code, dependencies.DeviceID)
 	printDependencyTable(stderr, dependencies)
-	fmt.Fprintln(stderr, "nothing was changed; pass --force to remove the device and every listed object in one transaction")
+	if refusal.Code == "device_dependencies_changed" {
+		fmt.Fprintf(stderr, "nothing was changed; the list moved after it was read. Re-run with --plan %s\n", dependencies.PlanHash)
+	} else {
+		fmt.Fprintln(stderr, "nothing was changed; pass --force to remove the device and every listed object in one transaction")
+	}
 	return 1
 }
 
@@ -407,6 +441,7 @@ func printDependencyTable(w io.Writer, dependencies deviceDependenciesCLI) {
 	fmt.Fprintf(w, "device %s: %d sandbox(es) (%d root, %d child), %d session selection(s), %d project grant(s), %d bot grant(s) — %s\n",
 		dependencies.DeviceID, len(dependencies.Sandboxes), root, child, len(dependencies.Sessions),
 		len(dependencies.ProjectGrants), len(dependencies.BotGrants), blocking)
+	fmt.Fprintf(w, "plan hash: %s\n", dependencies.PlanHash)
 	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(tw, "OBJECT\tID\tWHY")
 	for _, sandbox := range dependencies.Sandboxes {

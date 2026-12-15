@@ -616,17 +616,27 @@ func (s *Store) DeleteSandbox(ctx context.Context, tenantID uuid.UUID, sandboxID
 // Session selection exists; the refusal is *DeviceDependencyError, carrying the
 // same plan GetDeviceDependencies returns. The root Sandbox and Project/Bot
 // grants never block on their own: the root is part of the device admission and
-// a grant is authorization, not usage. Force removes the device, all of its
-// Sandboxes and the Project/Bot/Session association rows in the same
-// transaction; a failure anywhere rolls the whole removal back.
+// a grant is authorization, not usage.
+//
+// Force removal does not re-plan. The caller MUST present the plan hash it read
+// (the dialog's list); the transaction recomputes the plan and compares. A
+// mismatch is *DeviceDependenciesChangedError with the fresh plan, and nothing
+// is removed — so an object that appeared after the dialog opened can never be
+// deleted unlisted. A matching hash removes the device, all of its Sandboxes and
+// the Project/Bot/Session association rows in the same transaction; a failure
+// anywhere rolls the whole removal back.
 //
 // The returned plan is the one the transaction acted on, so the HTTP layer can
 // echo exactly what was removed (and a test can prove the list equals the force
 // set).
-func (s *Store) DeleteDevice(ctx context.Context, tenantID uuid.UUID, deviceID string, force bool) (DeviceDependencies, error) {
+func (s *Store) DeleteDevice(ctx context.Context, tenantID uuid.UUID, deviceID string, force bool, expectedPlanHash string) (DeviceDependencies, error) {
 	deviceID = strings.TrimSpace(deviceID)
+	expectedPlanHash = strings.TrimSpace(expectedPlanHash)
 	if tenantID == uuid.Nil || deviceID == "" {
 		return DeviceDependencies{}, invalidIdentity("delete device", "tenant and device id are required")
+	}
+	if force && expectedPlanHash == "" {
+		return DeviceDependencies{}, invalidIdentity("delete device", "force removal requires the plan hash read from the dependency list")
 	}
 	var dependencies DeviceDependencies
 	err := s.projectWrite(ctx, tenantID, func(db projectDB) error {
@@ -637,7 +647,11 @@ func (s *Store) DeleteDevice(ctx context.Context, tenantID uuid.UUID, deviceID s
 		if err != nil {
 			return err
 		}
-		if plan.Blocking && !force {
+		if force {
+			if plan.PlanHash != expectedPlanHash {
+				return &DeviceDependenciesChangedError{Dependencies: plan}
+			}
+		} else if plan.Blocking {
 			return &DeviceDependencyError{Dependencies: plan}
 		}
 		dependencies = plan
@@ -684,6 +698,12 @@ func (s *Store) DeleteDevice(ctx context.Context, tenantID uuid.UUID, deviceID s
 			// The refusal carries the plan; return it so a caller can render the
 			// refused list without a second read that might race a writer.
 			return dependencyErr.Dependencies, err
+		}
+		var changedErr *DeviceDependenciesChangedError
+		if errors.As(err, &changedErr) {
+			// The fresh plan is the refresh a dialog needs; return it with the
+			// refusal so the client never has to guess what changed.
+			return changedErr.Dependencies, err
 		}
 		return DeviceDependencies{}, err
 	}

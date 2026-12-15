@@ -20,7 +20,10 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -104,6 +107,25 @@ type DeviceDependencies struct {
 	Sessions      []DeviceSessionDependency      `json:"sessions"`
 	ProjectGrants []DeviceProjectGrantDependency `json:"projectGrants"`
 	BotGrants     []DeviceBotGrantDependency     `json:"botGrants"`
+	// PlanHash pins this exact list. A force removal MUST present the hash it
+	// read, so the transaction can prove the list did not change between the
+	// dialog (or CLI read) and the delete. It is computed over every field
+	// except itself, so a new/removed selection changes the hash.
+	PlanHash string `json:"planHash"`
+}
+
+// fingerprintDeviceDependencies is the stable hash of one plan. JSON field
+// order is the struct order and every list is query-ordered, so two reads of
+// the same rows produce the same hash; a changed row produces a different one.
+func fingerprintDeviceDependencies(dependencies DeviceDependencies) string {
+	dependencies.PlanHash = ""
+	raw, err := json.Marshal(dependencies)
+	if err != nil {
+		// Every field is a string/bool/slice of structs; marshal cannot fail.
+		return ""
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
 }
 
 // DeviceDependencyError is the conservative refusal. Unwrap keeps the existing
@@ -127,6 +149,27 @@ func (e *DeviceDependencyError) Error() string {
 
 // Unwrap makes errors.Is(err, ErrDeviceHasSandboxes) true.
 func (e *DeviceDependencyError) Unwrap() error { return ErrDeviceHasSandboxes }
+
+// ErrDeviceDependenciesChanged is the force-path refusal: the plan the caller
+// confirmed no longer matches the plan the transaction recomputed. It is not
+// the conservative dependency refusal; the caller must re-read and re-confirm.
+var ErrDeviceDependenciesChanged = errors.New("store: device dependencies changed since they were read")
+
+// DeviceDependenciesChangedError carries the fresh plan with the changed
+// refusal, so a dialog refreshes from the same response and never replans
+// silently.
+type DeviceDependenciesChangedError struct {
+	Dependencies DeviceDependencies
+}
+
+func (e *DeviceDependenciesChangedError) Error() string {
+	return fmt.Sprintf("%v: device %s now has %d sandbox(es) and %d session selection(s); nothing was removed",
+		ErrDeviceDependenciesChanged, e.Dependencies.DeviceID,
+		len(e.Dependencies.Sandboxes), len(e.Dependencies.Sessions))
+}
+
+// Unwrap makes errors.Is(err, ErrDeviceDependenciesChanged) true.
+func (e *DeviceDependenciesChangedError) Unwrap() error { return ErrDeviceDependenciesChanged }
 
 // GetDeviceDependencies reads the removal plan without changing anything.
 func (s *Store) GetDeviceDependencies(ctx context.Context, tenantID uuid.UUID, deviceID string) (DeviceDependencies, error) {
@@ -281,5 +324,6 @@ func (s *Store) loadDeviceDependencies(ctx context.Context, db projectDB, tenant
 	}
 	botRows.Close()
 
+	dependencies.PlanHash = fingerprintDeviceDependencies(dependencies)
 	return dependencies, nil
 }

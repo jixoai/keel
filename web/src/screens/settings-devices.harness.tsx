@@ -53,6 +53,7 @@ let devices = scenario() === "empty" ? [] : [localDevice, prodDevice];
 const blockingPlan = {
   deviceId: "local",
   blocking: true,
+  planHash: "hash-with-session",
   sandboxes: [
     { sandboxId: "device://local", parentAddress: "", ownerBotId: "owner", access: "read,write", role: "root", reason: "device_root" },
     {
@@ -78,11 +79,25 @@ const blockingPlan = {
 const nonBlockingPlan = {
   deviceId: "local",
   blocking: false,
+  planHash: "hash-root",
   sandboxes: [{ sandboxId: "device://local", parentAddress: "", ownerBotId: "owner", access: "read,write", role: "root", reason: "device_root" }],
   sessions: [],
   projectGrants: [],
   botGrants: [],
 };
+
+/** The list after a dependency appeared while the dialog was open. */
+const changedPlan = {
+  ...blockingPlan,
+  planHash: "hash-with-second-session",
+  sessions: [
+    ...blockingPlan.sessions,
+    { sessionId: "sess-9999", sandboxId: "device://local", reason: "session_uses_sandbox" },
+  ],
+};
+
+let currentPlan = scenario() === "nonblocking" ? nonBlockingPlan : blockingPlan;
+let refusedOnce = false;
 
 const stub: FetchLike = async (input, init) => {
   const path = String(input);
@@ -97,14 +112,31 @@ const stub: FetchLike = async (input, init) => {
   }
   if (method === "GET" && path === "/v1/devices/local/dependencies") {
     if (scenario() === "dialog-error") return respond(500, { error: "store unavailable" });
-    return respond(200, { dependencies: scenario() === "nonblocking" ? nonBlockingPlan : blockingPlan });
+    return respond(200, { dependencies: currentPlan });
   }
   if (method === "DELETE" && path.startsWith("/v1/devices/local")) {
-    if (scenario() === "refused") {
-      return respond(409, { error: "device has dependencies", code: "device_has_dependencies", dependencies: blockingPlan });
+    const provided = new URL(path, "http://keel.test").searchParams.get("planHash") ?? "";
+    if (scenario() === "refused" && !refusedOnce) {
+      // The dependency list moved after the dialog read it: the server refuses
+      // the stale hash with the fresh plan.
+      refusedOnce = true;
+      currentPlan = changedPlan;
+      return respond(409, {
+        error: "device dependencies changed since they were read",
+        code: "device_dependencies_changed",
+        dependencies: currentPlan,
+      });
+    }
+    if (provided !== currentPlan.planHash) {
+      return respond(409, {
+        error: "device dependencies changed since they were read",
+        code: "device_dependencies_changed",
+        dependencies: currentPlan,
+      });
     }
     devices = devices.filter((device) => device.deviceId !== "local");
-    return respond(200, { deviceId: "local", removed: true, dependencies: blockingPlan });  }
+    return respond(200, { deviceId: "local", removed: true, dependencies: currentPlan });
+  }
   return respond(404, { error: `unexpected ${method} ${path}` });
 };
 

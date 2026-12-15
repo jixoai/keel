@@ -44,3 +44,15 @@ func TestPGDeviceDependencyRollbackOnInjectedFailure(t *testing.T) {
 	account, _, _, bot := identityFixture(t, st)
 	exerciseDeviceDependencyRollback(t, st, account, bot)
 }
+
+func TestSQLiteDeviceDependencyChangedRefusesStalePlan(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "device-dependency-changed.db"))
+	account, _, _, bot := sqliteIdentityFixture(t, st)
+	exerciseDeviceDependencyChanged(t, st, account, bot)
+}
+
+func TestPGDeviceDependencyChangedRefusesStalePlan(t *testing.T) {
+	st := readyTestStore(t)
+	account, _, _, bot := identityFixture(t, st)
+	exerciseDeviceDependencyChanged(t, st, account, bot)
+}

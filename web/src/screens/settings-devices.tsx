@@ -159,7 +159,10 @@ const confirmRemoval = async () => {
   if (!device || state.loading || state.removing || state.plan === null) return;
   removalState.set({ ...state, removing: true, removeError: null });
   try {
-    await removeDevice(devicesTransport(), device.deviceId, true);
+    // The hash is the list the dialog rendered. The server recomputes the plan
+    // inside the delete transaction and refuses a changed list; this call never
+    // carries a plan assembled here.
+    await removeDevice(devicesTransport(), device.deviceId, true, state.plan.planHash);
     removingDevice.set(null);
     removalState.set({ loading: false, error: false, plan: null, removing: false, removeError: null });
     removedNotice.set(t("settings.devices.removed", { name: device.name || device.deviceId }));

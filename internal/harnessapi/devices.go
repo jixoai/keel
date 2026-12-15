@@ -51,9 +51,11 @@ type DeviceStore interface {
 	GetDeviceDependencies(ctx context.Context, tenantID uuid.UUID, deviceID string) (store.DeviceDependencies, error)
 	// DeleteDevice cascades the device, every Sandbox on it and the association
 	// rows in one transaction when force is true; the conservative path refuses
-	// with a *store.DeviceDependencyError carrying the plan. The returned plan
-	// is the one the transaction acted on.
-	DeleteDevice(ctx context.Context, tenantID uuid.UUID, deviceID string, force bool) (store.DeviceDependencies, error)
+	// with a *store.DeviceDependencyError carrying the plan. Force requires the
+	// plan hash the caller read, and a changed plan refuses with
+	// *store.DeviceDependenciesChangedError. The returned plan is the one the
+	// transaction acted on.
+	DeleteDevice(ctx context.Context, tenantID uuid.UUID, deviceID string, force bool, expectedPlanHash string) (store.DeviceDependencies, error)
 }
 
 // deviceView is one row of GET /v1/devices and the answer to POST /v1/devices.
@@ -290,8 +292,11 @@ func (s *Server) deviceDependencies(w http.ResponseWriter, r *http.Request) {
 
 // removeDevice deletes a device and its derived objects. The store is the only
 // guard: without force a child sandbox or a session selection refuses the
-// removal with device_has_dependencies and the plan; with `?force=true` the
-// same plan is removed in one transaction and echoed back.
+// removal with device_has_dependencies and the plan. With `?force=true` the
+// caller MUST also present `planHash`, the plan it read from the dependencies
+// endpoint; the store recomputes the plan in the delete transaction and answers
+// 409 device_dependencies_changed if the list moved, so nothing outside the
+// confirmed list is ever deleted.
 func (s *Server) removeDevice(w http.ResponseWriter, r *http.Request) {
 	_, tenantID, ok := s.requireKey(w, r, access.KeyDeviceManage)
 	if !ok {
@@ -311,7 +316,13 @@ func (s *Server) removeDevice(w http.ResponseWriter, r *http.Request) {
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}
-	dependencies, err := s.cfg.Devices.DeleteDevice(r.Context(), tenantID, deviceID, force)
+	planHash := strings.TrimSpace(r.URL.Query().Get("planHash"))
+	if force && planHash == "" {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request",
+			"force removal requires planHash from GET /v1/devices/{id}/dependencies; read the list and confirm it")
+		return
+	}
+	dependencies, err := s.cfg.Devices.DeleteDevice(r.Context(), tenantID, deviceID, force, planHash)
 	if err != nil {
 		writeDeviceError(w, http.StatusConflict, err)
 		return
@@ -342,8 +353,17 @@ func deviceForceFlag(raw string) (bool, error) {
 // sentinels onto status + stable code.
 func writeDeviceError(w http.ResponseWriter, status int, err error) {
 	var dependencyErr *store.DeviceDependencyError
+	var changedErr *store.DeviceDependenciesChangedError
 	var typed *device.Error
 	switch {
+	case errors.As(err, &changedErr):
+		// The force list moved between the read and the delete. Nothing was
+		// deleted; the fresh plan is the refresh the caller must re-confirm.
+		writeJSON(w, http.StatusConflict, map[string]any{
+			"error":        changedErr.Error(),
+			"code":         "device_dependencies_changed",
+			"dependencies": changedErr.Dependencies,
+		})
 	case errors.As(err, &dependencyErr):
 		// The conservative refusal is not a bare conflict: the body carries the
 		// same plan the dependencies endpoint returns, with one reason token per

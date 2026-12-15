@@ -27,7 +27,7 @@
 ## C. Device / Sandbox
 
 - [ ] C.1 数据：`devices`（SSH 地址、来源、状态；密钥引用只在设备管理）、`sandboxes`（device_id、parent_address、owner_bot_id、路径/命令策略、access；根 Sandbox 的 parent_address 为空）、`project_sandboxes`、`bot_sandboxes`、`session_sandboxes`；schema 递增。
-- [ ] C.2 约束：一个 Sandbox 只属于一个 Device；设备本身是根 Sandbox；非根父链无环并到达设备根；根父地址为空；OwnerBot 当前设备全能力；删除有子级/会话在用拒绝。设备移除（#252）按「源 → 派生」四条验收：① 源不变 ⇒ 派生静默（读取依赖清单不写行、不发事件）；② 源变且派生需变 ⇒ 默认拒绝，结构错误逐项点名派生对象与原因（不是裸 conflict），且不落任何写；③ `--force` ⇒ 设备、根/子 Sandbox 与 Project/Bot/Session 关联在同一事务内一起变，任一失败全回滚；④ GUI AlertDialog 与实际 force 路径共用同一份服务端依赖清单（`GET /v1/devices/{id}/dependencies`，前端不自拼）。
+- [ ] C.2 约束：一个 Sandbox 只属于一个 Device；设备本身是根 Sandbox；非根父链无环并到达设备根；根父地址为空；OwnerBot 当前设备全能力；删除有子级/会话在用拒绝。设备移除（#252）按「源 → 派生」四条验收：① 源不变 ⇒ 派生静默（读取依赖清单不写行、不发事件）；② 源变且派生需变 ⇒ 默认拒绝，结构错误逐项点名派生对象与原因（不是裸 conflict），且不落任何写；③ `--force` 必须携带清单 `planHash`，服务端在删除事务内重算，不一致返回 `device_dependencies_changed` + 新清单且不删任何行（不重规划），一致才在同一事务内一起变，任一失败全回滚；④ GUI AlertDialog 与实际 force 路径共用同一份服务端依赖清单及其 hash（`GET /v1/devices/{id}/dependencies`，前端不自拼），409 时刷新并要求再次确认。
 - [ ] C.3 CLI：`device list|add|remove|probe`、`sandbox list|create|update|delete|grant`、`project/bot/session sandbox` 关联；稳定错误码与 `--json`。
   - [x] C.3a `keel device list|add|probe`（SSH 地址校验、`device_exists`、`device_probe_failed`、`--json`）；`add` 默认探测，`--no-probe` 跳过并以 `probed=false`/`status=unverified` 记录且明文提示未验证（#195 Q1）。
   - [ ] C.3b `device remove`、`sandbox …` 与关联子命令（后续切片）。
