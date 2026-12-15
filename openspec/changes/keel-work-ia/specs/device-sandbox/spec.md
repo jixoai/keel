@@ -39,11 +39,9 @@ A Device MUST store its SSH target (`ssh://user@host:port`) separately from its 
 - **AND** `keel sandbox list --device prod-1` MUST show the root Sandbox at that address
 - **AND** Sandbox records MUST NOT contain any key, passphrase, or known_hosts content
 
-### Requirement: Device removal is guarded and cascades
+### Requirement: Device removal is guarded by its dependency plan
 
-Adding a Device MUST preserve the SSH target and create its root Sandbox. Device → Sandbox is the first source → derived pair: removing a Device necessarily changes every Sandbox on it and the Project/Bot/Session association rows that point at them. The conservative default MUST refuse when a child Sandbox or a Session selection would change, with a structured error that names every derived object and its reason. `--force` MUST present the `planHash` of the dependency list it read, MUST remove exactly those listed objects in one transaction, and MUST NOT re-plan: if the list changed, the server MUST answer `device_dependencies_changed` with the fresh plan and delete nothing. The removal transaction MUST lock the device row and its Sandbox rows in a stable order before reading the plan and hold those locks through the delete, so a concurrent dependency insert either appears in the plan/refusal or fails because the rows are gone; it MUST NOT be cascade-deleted unlisted. Any failure MUST roll the whole removal back. The dependency list and its hash MUST come from one server projection used by both the GUI dialog and the force path.
-
-The earlier `device_current_immutable` claim is explicitly superseded in this slice: Keel has no current-device marker yet, so there is no such guard to enforce. When that concept lands it is an independent check, not part of the dependency refusal and not a substitute for `planHash`.
+Adding a Device MUST preserve the SSH target and create its root Sandbox. Device → Sandbox is a source → derived pair. The conservative default MUST refuse when a child Sandbox or a Session selection would change, and the structured error MUST name every derived object with its reason token. The dependency list and its `planHash` MUST come from one server projection shared by the GUI dialog and the force path.
 
 #### Scenario: source unchanged keeps derived silent
 - **WHEN** the removal dependency list is read (`GET /v1/devices/{id}/dependencies` or `keel device deps`)
@@ -56,6 +54,15 @@ The earlier `device_current_immutable` claim is explicitly superseded in this sl
 - **AND** the structured body MUST name every derived Sandbox, Session selection, Project grant and Bot grant, each with a stable reason token
 - **AND** the refusal MUST change no row
 - **AND** the root Sandbox alone MUST NOT trigger this refusal
+
+#### Scenario: GUI and force share one dependency list
+- **WHEN** the device settings removal dialog opens
+- **THEN** it MUST render the server's dependency projection and its `planHash`, not a frontend-assembled list
+- **AND** confirming the dialog MUST send that `planHash` to the same force path, while cancelling MUST leave the device untouched
+
+### Requirement: Forced device removal is one transaction pinned to its plan
+
+`--force` MUST present the `planHash` it read and MUST delete exactly the listed objects in one transaction, never re-planning: a changed list MUST answer `device_dependencies_changed` with the fresh plan and delete nothing. The transaction MUST lock the device and Sandbox rows in a stable order through the delete, so a concurrent insert is either listed or fails; any failure MUST roll the whole removal back.
 
 #### Scenario: force removes source and derived in one transaction
 - **WHEN** `keel device remove <device> --force --plan <planHash>` (or `DELETE /v1/devices/{id}?force=true&planHash=<hash>`) runs with the hash of the list it read
@@ -75,10 +82,14 @@ The earlier `device_current_immutable` claim is explicitly superseded in this sl
 - **THEN** the insert MUST either commit before the removal locks (and the stale hash MUST refuse) or block on the locked Sandbox rows and fail once the removal commits
 - **AND** a successful force MUST never delete a selection that was absent from its plan
 
-#### Scenario: GUI and force share one dependency list
-- **WHEN** the device settings removal dialog opens
-- **THEN** it MUST render the server's dependency projection and its `planHash`, not a frontend-assembled list
-- **AND** confirming the dialog MUST send that `planHash` to the same force path, while cancelling MUST leave the device untouched
+### Requirement: No current-device guard exists in this slice
+
+The earlier `device_current_immutable` claim is superseded: Keel has no current-device marker, so this slice MUST NOT enforce such a guard. When that concept lands it MUST be an independent check, not a substitute for `planHash`.
+
+#### Scenario: current-device refusal is not claimed
+- **WHEN** an operator removes any Device in this slice
+- **THEN** the only removal rules MUST be the dependency plan and its hash
+- **AND** no current-device refusal MUST be reported that the backend cannot perform
 
 ### Requirement: A Sandbox is configuration bound to one device
 
@@ -175,3 +186,56 @@ The Device/Sandbox management surface MUST provide loading, empty, error, permis
 - **WHEN** the account lacks `device.manage` or `sandbox.manage`
 - **THEN** the sheet MUST show a read-only notice
 - **AND** add/probe/remove/create/grant actions MUST be disabled with a reason, not silently hidden when context requires them
+
+### Requirement: Device and Sandbox management reads the server's projection
+
+「部署与诊断 › 设备」MUST 提供设备 tab 与 Sandbox tab。设备 tab MUST 展示状态、SSH 连接地址、来源、根 Sandbox 地址与探测结果；Sandbox tab MUST 按设备分组展示 Sandbox 树的行地址、父地址、所有者 Bot 与默认访问。两个 tab MUST 各自提供加载、空、错（保留已加载行并可重试）、权限（只读并点名所需能力）、成功五态。设备行 MUST NOT 用猜测填充服务端没有的字段：来源未投影时 MUST 显示「未记录」。
+
+#### Scenario: device list names only server facts
+- **WHEN** 设备列表读取成功且某行没有来源字段
+- **THEN** 该行 MUST 显示「未记录」而不是「本机」「SSH 配置」或「手动」
+- **AND** 探测状态 MUST 来自服务端的 `probed` / `status`
+
+#### Scenario: a failed probe keeps the row
+- **WHEN** `POST /v1/devices/{id}/probe` 失败
+- **THEN** 该设备行 MUST 保留，并显示行内失败句与重试
+- **AND** 其它设备与 Sandbox MUST 仍然可见
+
+#### Scenario: sandbox tab is read-only without sandbox.read
+- **WHEN** 账号没有 `sandbox.read`
+- **THEN** Sandbox tab MUST 显示权限面并点名 `sandbox.read`
+- **AND** MUST NOT 渲染空列表冒充「没有 Sandbox」
+
+### Requirement: Sandbox detail is one redacted address document
+
+Sandbox 详情面板 MUST 只通过 `GET /v1/device-sandboxes/{address}` 读取一个地址：地址身份、项目/Bot/会话三类授权与 `effectiveAccess`。面板 MUST NOT 展示主机绝对路径或任何 ENV 值；服务端返回的 profile MUST 只按脱敏摘要（挂载点、规则数、命令名、ENV 键名、配额、版本）渲染，客户端解析器 MUST 丢弃未声明的字段。一个不存在或不可见的地址 MUST 与无法读证的文档共用同一张「地址读不到」的脸。
+
+#### Scenario: invisible and missing answer the same face
+- **WHEN** 详情读取返回 404（地址不存在或调用方不可见）
+- **THEN** 面板 MUST 显示同一张不可读脸
+- **AND** MUST NOT 因该回答确认地址是否存在
+
+#### Scenario: no host path or ENV value is rendered
+- **WHEN** 服务端的 profile 摘要带有额外的环境变量值或主机路径字段
+- **THEN** 客户端 MUST 只保留已声明的字段并丢弃其余字段
+- **AND** 面板 MUST NOT 渲染该值或路径
+
+### Requirement: Grant panels edit only their own association row
+
+项目 Sandbox 授权组、Bot 有效授权与 Session Bash Sandbox MUST 是三个独立面板，分别只写 `project_sandboxes`、`bot_sandboxes` 与 `session_sandboxes`；任何面板 MUST NOT 删除 Sandbox、改写另一张关联表或把关联推导成成员/会话。Bot 面板 MUST 按来源（项目授权组 / Bot 额外授权 / 所有者）标注每一行，并且只有 Bot 额外授权行可改访问或移除。Session 面板的候选 MUST 是 Bot 的有效授权集合，服务端 `sandbox_not_authorized` MUST 显示为一句拒绝而不是通用错误。一次写入成功后 MUST 重读服务端列表。
+
+#### Scenario: project grant removal keeps other grants
+- **WHEN** 一个 Bot 同时有项目授权组和 Bot 额外授权
+- **AND** 在项目面板移除该 Sandbox
+- **THEN** 该 Sandbox MUST 因 Bot 额外授权仍在 Bot 的有效集合里
+- **AND** `bot_sandboxes` 与 `session_sandboxes` MUST NOT 被修改
+
+#### Scenario: a session cannot select outside the bot's effective set
+- **WHEN** 会话面板提交一个不在 Bot 有效授权内的 Sandbox
+- **THEN** 服务端 MUST 回答 `sandbox_not_authorized`
+- **AND** 面板 MUST 显示对应的句子并保持已保存集合不变
+
+#### Scenario: panels name the backend keys they need
+- **WHEN** 账号缺少某个面板的写入能力
+- **THEN** 面板 MUST 保持可读并禁用写入，同时点名缺少的能力
+- **AND** 项目授权组 MUST 以 `project.manage` 为准，Bot 与 Session 关联 MUST 以 `sandbox.manage` 为准（合并后的路由键；`sandbox.grant` 不是后端能力键）

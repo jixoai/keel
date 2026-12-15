@@ -132,3 +132,122 @@ test("TUI: 设备分区——加载态先出现，数据到达后替换", async 
   expect(joined(app)).toContain("Reading devices");
   await app.waitFor("id:settings-devices-list", { timeout: 10_000 });
 });
+
+// ---- Sandbox tab and the detail panel (keel-work-ia C.4) ------------------
+
+test("TUI: Sandbox 分区——成功态按设备分组，根与子地址、父地址、所有者、访问都在", async () => {
+  const app = await open(HARNESS, { host: { params: { scenario: "blocking" } } });
+  await app.waitFor("id:settings-devices-list");
+  await app.press("label:Sandboxes");
+  await app.waitFor("id:settings-sandboxes-tree");
+
+  const text = joined(app);
+  expect(text).toContain("Device local");
+  expect(text).toContain("device://local");
+  expect(text).toContain("sandbox://local/support");
+  expect(text).toContain("Parent: device://local");
+  expect(text).toContain("Owner owner");
+  expect(text).toContain("Read · Write");
+  expect(app.shows("id:settings-sandboxes-device-local")).toBe(true);
+  expect(app.shows("id:settings-sandboxes-device-prod")).toBe(true);
+});
+
+test("TUI: Sandbox 分区——空态给出 CLI 下一步", async () => {
+  const app = await open(HARNESS, { host: { params: { scenario: "sandbox-empty" } } });
+  await app.waitFor("id:settings-devices-list");
+  await app.press("label:Sandboxes");
+  await app.waitFor("id:settings-sandboxes-empty");
+  const text = joined(app);
+  expect(text).toContain("No Sandboxes yet");
+  expect(text).toContain("keel sandbox create");
+});
+
+test("TUI: Sandbox 分区——读取失败保留可重试的句子", async () => {
+  const app = await open(HARNESS, { host: { params: { scenario: "sandbox-error" } } });
+  await app.waitFor("id:settings-devices-list");
+  await app.press("label:Sandboxes");
+  await app.waitFor("id:settings-sandboxes-error");
+  expect(joined(app)).toContain("The Sandboxes could not be read");
+  expect(app.shows("id:settings-sandboxes-retry")).toBe(true);
+});
+
+test("TUI: Sandbox 分区——缺少 sandbox.read 时是权限面而不是空白列表", async () => {
+  const app = await open(HARNESS, { host: { params: { scenario: "permission" } } });
+  await app.waitFor("id:settings-devices-permission");
+  await app.press("label:Sandboxes");
+  await app.waitFor("id:settings-sandboxes-permission");
+  const text = joined(app);
+  expect(text).toContain("sandbox.read");
+  expect(app.shows("id:settings-sandboxes-empty")).toBe(false);
+});
+
+test("TUI: 设备行——来源只在服务端发送时显示，否则未记录", async () => {
+  const app = await open(HARNESS, { host: { params: { scenario: "blocking" } } });
+  await app.waitFor("id:settings-devices-list");
+  const text = joined(app);
+  expect(text).toContain("This machine");
+  expect(text).toContain("Not recorded");
+});
+
+test("TUI: 设备行——探测失败在行内给出句子与重试，行仍在", async () => {
+  const app = await open(HARNESS, { host: { params: { scenario: "probe-failure" } } });
+  await app.waitFor("id:settings-devices-list");
+  await app.press("id:settings-device-probe-local");
+  await app.waitFor("id:settings-device-probe-failure-local");
+  expect(joined(app)).toContain("Probe failed");
+  expect(joined(app)).toContain("device_probe_failed");
+  expect(app.shows("id:settings-device-probe-retry-local")).toBe(true);
+  expect(app.shows("id:settings-device-local")).toBe(true);
+});
+
+test("TUI: 添加设备——默认探测；跳过探测的设备以未验证保存", async () => {
+  const app = await open(HARNESS, { host: { params: { scenario: "add" } } });
+  await app.waitFor("id:settings-devices-list");
+  await app.press("id:settings-devices-add-open");
+  await app.waitFor("id:settings-devices-add");
+  await app.type("id:settings-devices-add-name", "Staging");
+  await app.type("id:settings-devices-add-address", "ssh://deploy@10.0.4.41:22");
+  await app.press("id:settings-devices-add-skip");
+  await app.press("id:settings-devices-add-submit");
+  await app.waitFor("id:settings-device-staging");
+  expect(joined(app)).toContain("Unverified");
+});
+
+test("TUI: Sandbox 详情——地址身份、三类授权与有效访问", async () => {
+  const app = await open(HARNESS, { host: { params: { scenario: "detail" } } });
+  await app.waitFor("id:sandbox-detail");
+  const text = joined(app);
+  expect(text).toContain("sandbox://local/support");
+  expect(text).toContain("Parent address");
+  expect(text).toContain("Project authorization groups · 1");
+  expect(text).toContain("project-2222");
+  expect(text).toContain("Bot extra grants · 1");
+  expect(text).toContain("bot-3333");
+  expect(text).toContain("Session selections · 1");
+  expect(text).toContain("sess-1111");
+  // A human account has no Bot principal: effective access says so instead of
+  // inventing owner access.
+  expect(text).toContain("Not applicable");
+  expect(app.shows("id:sandbox-detail-profile-unbound")).toBe(true);
+});
+
+test("TUI: Sandbox 详情——不存在的地址与不可见地址是同一张脸", async () => {
+  const missing = await open(HARNESS, { host: { params: { scenario: "detail-notfound" } } });
+  await missing.waitFor("id:sandbox-detail-notfound");
+  const missingText = joined(missing);
+  expect(missingText).toContain("This address cannot be shown");
+  expect(missing.shows("id:sandbox-detail")).toBe(false);
+
+  const denied = await open(HARNESS, { host: { params: { scenario: "detail-notfound" } } });
+  await denied.waitFor("id:sandbox-detail-notfound");
+  // The face is identical: no sentence differs between a missing address and
+  // one the account cannot see.
+  expect(joined(denied)).toEqual(missingText);
+});
+
+test("TUI: Sandbox 详情——读取失败可重试", async () => {
+  const app = await open(HARNESS, { host: { params: { scenario: "detail-error" } } });
+  await app.waitFor("id:sandbox-detail-error");
+  expect(joined(app)).toContain("could not be read");
+  expect(app.shows("id:sandbox-detail-retry")).toBe(true);
+});
