@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T15:01:31.341Z",
+  "generatedAt": "2026-12-15T15:03:10.895Z",
   "baseHead": "983b27d50310bb2522e173c72dec2f7a75fd8df6",
   "head": "e2d447c19a7ea5768b86bc68d256b9740517bb95",
   "treeDirty": false,
@@ -1152,6 +1152,30 @@
       "file": "scripts/web-tests-shards.json",
       "before": "N/A",
       "after": "test:src/data/sandboxes.test.ts",
+      "ok": true
+    },
+    {
+      "file": "scripts/sandbox-ui-evidence.mjs",
+      "before": "N/A",
+      "after": "N/A（生成这份报告的脚本本身）",
+      "ok": true
+    },
+    {
+      "file": "openspec/changes/keel-work-ia/tasks.md",
+      "before": "N/A",
+      "after": "N/A（文档：任务清单）",
+      "ok": true
+    },
+    {
+      "file": "openspec/changes/keel-work-ia/tasks-addendum.md",
+      "before": "N/A",
+      "after": "N/A（文档：交付与残余缺口）",
+      "ok": true
+    },
+    {
+      "file": "openspec/changes/keel-work-ia/specs/device-sandbox/spec.md",
+      "before": "N/A",
+      "after": "N/A（规范增量）",
       "ok": true
     }
   ],

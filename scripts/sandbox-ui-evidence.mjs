@@ -79,6 +79,10 @@ const CHANGED_FILES = [
   { file: "web/locales/zh-CN.json", before: "absent", after: "shot:settings-sandboxes" },
   { file: "web/locales/en.json", before: "absent", after: "shot:settings-sandboxes" },
   { file: "scripts/web-tests-shards.json", before: "N/A", after: "test:src/data/sandboxes.test.ts" },
+  { file: "scripts/sandbox-ui-evidence.mjs", before: "N/A", after: "N/A（生成这份报告的脚本本身）" },
+  { file: "openspec/changes/keel-work-ia/tasks.md", before: "N/A", after: "N/A（文档：任务清单）" },
+  { file: "openspec/changes/keel-work-ia/tasks-addendum.md", before: "N/A", after: "N/A（文档：交付与残余缺口）" },
+  { file: "openspec/changes/keel-work-ia/specs/device-sandbox/spec.md", before: "N/A", after: "N/A（规范增量）" },
 ];
 // Two typos in the table above would hide coverage; the report normalizes the
 // path shape before it compares anything.
