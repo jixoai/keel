@@ -1,0 +1,96 @@
+{
+  "schema": "keel.plugin-extensibility/1",
+  "plugin": "keel.computer-use",
+  "version": "1.0.0",
+  "summary": "Forwards one CU command object per call to a local computer-adapter CLI and returns its ActionReply verbatim; three read-only probes (capabilities/status/grant) expose the core's own local facts. Bounded output, hard timeout, closed command set, no re-judging of verified/effect, no invented values.",
+  "slots": [],
+  "contributes": [],
+  "configuration": [
+    {
+      "key": "KEEL_CU_BIN",
+      "type": "string",
+      "description": "CU CLI executable name or absolute path (default fde2e-cu, the reference computer-adapter/0.1 adapter)."
+    },
+    {
+      "key": "KEEL_CU_ARGS",
+      "type": "string_list",
+      "description": "JSON array of extra argv entries placed before `exec -` (default []). Use it to pin an interpreter, e.g. [\"/path/to/venv/bin/python\",\"-m\",\"fde2e_cu.cli.main\"]."
+    },
+    {
+      "key": "KEEL_CU_TIMEOUT_MS",
+      "type": "integer",
+      "description": "Default wall-clock budget per CU process (default 60000, clamped to 300000)."
+    },
+    {
+      "key": "KEEL_CU_MAX_OUTPUT_BYTES",
+      "type": "integer",
+      "description": "Stdout ceiling per CU process (default 2097152 = 2 MiB); a larger stream kills the process group and returns E_BRIDGE_OUTPUT_LIMIT."
+    },
+    {
+      "key": "KEEL_CU_ENV_ALLOW",
+      "type": "string",
+      "description": "Comma-separated extra environment variable NAMES to pass to the CU child (e.g. CU_RUNS_ROOT,FDE2E_CU_RUNS_ROOT). Values always come from the host environment."
+    }
+  ],
+  "hooks": [],
+  "providers": [
+    {
+      "port": "computer.execute",
+      "description": "One-command CU dispatch seam behind computer_use; a different executor can serve the same port without changing the tool names."
+    }
+  ],
+  "examples": [
+    {
+      "title": "Capture the screen",
+      "description": "Ask the CU core for a vision snapshot; the receipt carries the screenshot path, never the bytes.",
+      "snippet": "{\"command\":{\"name\":\"observe.capture\",\"mode\":\"vision\"}}"
+    },
+    {
+      "title": "Read the capability matrix",
+      "description": "Read-only discovery with no TCC prompts.",
+      "snippet": "{\"command\":{\"name\":\"meta.capabilities\"}}"
+    },
+    {
+      "title": "Read the local CUA status",
+      "description": "Binding/TCC/stop/version facts from `status --json`; the adapter's version probe and the only source of truth for 'is the local CUA ready'.",
+      "snippet": "{}"
+    },
+    {
+      "title": "Read the grant ledger",
+      "description": "The binding×scope overview, the permission-request ledger or the app catalogue — all reads.",
+      "snippet": "{\"resource\":\"show\"}"
+    },
+    {
+      "title": "Give a slow command more time",
+      "description": "Per-call timeout; values above 300s are clamped, not honored.",
+      "snippet": "{\"command\":{\"name\":\"observe.capture\",\"mode\":\"ax\"},\"timeoutMs\":120000}"
+    }
+  ],
+  "limits": [
+    {
+      "name": "max_timeout_ms",
+      "value": "300000",
+      "description": "Hard per-call ceiling; a larger timeoutMs is clamped and the kill fires at 300s."
+    },
+    {
+      "name": "max_output_bytes",
+      "value": "2097152",
+      "description": "Stdout ceiling per CU process (2 MiB by default, KEEL_CU_MAX_OUTPUT_BYTES to change)."
+    },
+    {
+      "name": "max_stderr_tail_bytes",
+      "value": "4096",
+      "description": "Only the last 4 KiB of the CU child's stderr is kept for error receipts."
+    },
+    {
+      "name": "concurrency",
+      "value": "1",
+      "description": "Calls are serialized in-process onto one CU execution core, matching the core's machine-level write lock."
+    },
+    {
+      "name": "readonly_probes",
+      "value": "3",
+      "description": "computer_capabilities runs meta.capabilities; computer_status runs `status --json`; computer_grant runs one of `grant show|requests|apps --json`. All are closed sets — no other subcommand is ever forwarded."
+    }
+  ]
+}
