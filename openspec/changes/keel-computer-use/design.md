@@ -69,7 +69,10 @@ call cannot add argv, a subcommand, a shell fragment, an env name, a cwd or a bi
 - stdout is the contract: one JSON document. A launcher banner is tolerated by extracting
   the outermost `{…}`; ANSI escapes are stripped. Anything else is a structured failure,
   never a guessed value.
-- stderr is diagnostics only; at most the last 4 KiB is retained for error receipts.
+- stderr is diagnostics only: the sidecar retains the last 4 KiB internally, but the slice
+  exposed in `detail.stderr` (which is model-visible through `structuredContent`) is the
+  last 1 KiB with `Authorization:` / `Bearer …` / `token=…` / `api_key=…` values replaced
+  by `[redacted]`. This is hygiene, not a secrecy guarantee.
 - The bridge never writes protocol frames to stderr and never writes logs to stdout.
 
 ### 3.3 Exit codes
@@ -105,6 +108,11 @@ Argument validation is the bridge's own (`-32602`): non-object arguments, missin
 extra key are refused before a child is spawned. `timeoutMs` above the 300s ceiling is
 clamped and logged, not honored.
 
+`computer_capabilities` is a read-only probe whose answer is still an `ActionReply`, so it
+keeps the `exec -` transport (`expect:"receipt"`) but overrides only its launch-phase
+failure code to `E_CU_CLI_UNAVAILABLE`. A missing CLI is a probe fact, not a core refusal;
+a launched CLI that prints a non-receipt is still `E_BRIDGE_INVALID_OUTPUT`/`E_BRIDGE_EXIT`.
+
 ## 5. Transparent receipts
 
 For `ok:true` and `ok:false`:
@@ -135,12 +143,20 @@ core refused/denied" from "the bridge could not obtain an answer" with one marke
    listed in `KEEL_CU_ENV_ALLOW`. Host secrets (`DATABASE_URL`, model keys, tunnel tokens,
    `KEEL_PLUGIN_ID`) never reach the child.
 5. **Bounded resources.** stdout ceiling (default 2 MiB) kills the process group and
-   returns `E_BRIDGE_OUTPUT_LIMIT` without reading a receipt; stderr is tail-bounded
-   (4 KiB); each call has a wall-clock deadline (default 60s, hard ceiling 300s) that
+   returns `E_BRIDGE_OUTPUT_LIMIT` without reading a receipt; the stderr diagnosis exposed
+   to the model is tail-bounded (1 KiB) and credential-scrubbed, while 4 KiB is kept
+   internally; each call has a wall-clock deadline (default 60s, hard ceiling 300s) that
    kills the process group and returns a non-retryable `E_TIMEOUT`.
 6. **No execution core.** The package contains no desktop automation, no input synthesis,
    no accessibility bridge, no screenshot capture and no approval logic. It cannot act on
    a machine by itself; it can only ask an installed core to.
+7. **Argument surface = the host's post-sanitization view.** The host removes caller
+   identity keys (`request_id`, `run_id`, `session_id`, `tool_call_id`, `principal_id`,
+   `tenant_id`, `bot_id`, `account_id`, `caller_account_id`, `caller_bot_id`) at every
+   object depth, case-insensitively and ignoring `_`/`-`/`.` separators, and refuses
+   `_meta` / `keel.invocation`. The bridge does not re-add them and does not sanitize a
+   second time: a command object that names a colliding field loses it before the bridge
+   ever sees it. README/EXTENSIBILITY document the list so command schemas avoid it.
 
 Honest limit: this is not a sandbox for the CU CLI. A CLI configured as
 `KEEL_CU_BIN` runs with the host process user's privileges; the plugin's guarantee is the
@@ -169,20 +185,23 @@ behaviour, not a missing feature.
 - Peak memory per call is bounded by the stdout ceiling plus the 4 KiB stderr tail; the
   bridge does not cache receipts.
 - On stdin EOF the sidecar gives in-flight calls a bounded drain (30s), kills remaining
-  process groups and exits 0. `close` exits immediately; `notifications/cancelled` kills
-  the matching child and answers the call with `E_BRIDGE_CANCELED`.
+  process groups and exits 0. `close` kills the in-flight CU process groups first and then
+  exits 0: the children are spawned detached, so the host's CloseNoticeGrace ladder cannot
+  see them once the sidecar is gone. `notifications/cancelled` kills the matching child and
+  answers the call with `E_BRIDGE_CANCELED`.
 
 ## 9. Failure taxonomy and dispositions
 
 | code | source | meaning | delivery | retry |
 |---|---|---|---|---|
-| `E_BRIDGE_SPAWN` | bridge | CLI missing/not executable/bad launch config | `not_delivered` | safe |
+| `E_BRIDGE_SPAWN` | bridge | `computer_use`: CLI missing/not executable/bad launch config (`computer_capabilities` reports the probe code below) | `not_delivered` | safe |
 | `E_TIMEOUT` | bridge | deadline fired; process group killed | `delivery_uncertain` | **unsafe** |
 | `E_BRIDGE_OUTPUT_LIMIT` | bridge | stdout over the ceiling; group killed | `delivery_uncertain` | unsafe |
 | `E_BRIDGE_INVALID_OUTPUT` | bridge | stdout is not an `ActionReply` | `delivery_uncertain` | unsafe |
 | `E_BRIDGE_EXIT` | bridge | non-zero exit with no receipt | `delivery_uncertain` | unsafe |
 | `E_BRIDGE_CANCELED` | bridge | host cancelled; group killed | `delivery_uncertain` | unsafe |
-| `E_CU_CLI_UNAVAILABLE` | bridge (probe) | probe CLI missing/not executable | `not_delivered` | safe |
+| `E_BRIDGE_INTERNAL` | bridge | unclassified bridge exception (`bridge internal error:`); says nothing about the core | `delivery_uncertain` | unsafe |
+| `E_CU_CLI_UNAVAILABLE` | bridge (probe) | probe CLI missing/not executable/bad launch config (including `computer_capabilities`) | `not_delivered` | safe |
 | `E_CU_CLI_UNSUPPORTED` | bridge (probe) | CLI does not implement the read-only command | `not_delivered` | safe |
 | `E_CU_CLI_REFUSED` | bridge (probe) | CLI answered `ok:false` for another reason | `not_delivered` | safe |
 | `E_CU_CLI_OUTPUT` | bridge (probe) | stdout is not a JSON object | `not_delivered` | safe |

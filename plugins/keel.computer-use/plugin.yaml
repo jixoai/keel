@@ -29,14 +29,12 @@ entry:
     - sidecar.mjs
   env:
     # Launch shape of the CU CLI. Values always come from the host environment,
-    # never from this manifest.
+    # never from this manifest. Only the KEEL_CU_* names are declared: the Node
+    # runtime environment (including any desktop launcher shim) belongs to the
+    # host deployment, not to this package.
     - KEEL_CU_BIN
     - KEEL_CU_ARGS
     - KEEL_CU_TIMEOUT_MS
     - KEEL_CU_MAX_OUTPUT_BYTES
     # Names added to the CU child's environment allowlist (comma separated).
     - KEEL_CU_ENV_ALLOW
-    # Desktop hosts may run Keel with a `node` shim that points at the app's
-    # Electron binary (RunAsNode). The value comes from the host; a deployment
-    # without it simply runs the system `node`.
-    - ELECTRON_RUN_AS_NODE

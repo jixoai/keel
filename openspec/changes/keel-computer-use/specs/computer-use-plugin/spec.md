@@ -137,26 +137,31 @@ the call MUST return `E_TIMEOUT` with `retryable:false` and
 
 ### Requirement: Output bounds
 
-Stdout SHALL be capped at `KEEL_CU_MAX_OUTPUT_BYTES` (default 2097152). Exceeding it
+Stdout SHALL be capped at `KEEL_CU_MAX_OUTPUT_BYTES` (default 2097152); exceeding it
 MUST kill the process group and return `E_BRIDGE_OUTPUT_LIMIT` without reading a
-receipt. `stderr` retention SHALL be bounded to the last 4096 bytes.
+receipt. The stderr diagnosis in `detail.stderr` (model-visible) SHALL be capped at 1024
+characters and MUST scrub obvious credential spellings with `[redacted]`; up to 4096
+bytes MAY be retained internally.
 
 #### Scenario: Output ceiling
 - **WHEN** the CLI writes more than the configured stdout ceiling
 - **THEN** the process group is killed and the tool returns `E_BRIDGE_OUTPUT_LIMIT` with
   the observed byte count and the configured ceiling
 
-#### Scenario: stderr tail
-- **WHEN** the CLI writes 20 KiB to stderr and exits non-zero without a receipt
-- **THEN** the error detail retains at most the last 4096 bytes
+#### Scenario: stderr detail is bounded and scrubbed
+- **WHEN** the CLI writes 20 KiB to stderr, including `Authorization: Bearer <value>` and
+  `token=<value>`, and exits non-zero without a receipt
+- **THEN** `detail.stderr` is at most 1024 characters and contains neither credential
+  value (the values appear as `[redacted]`)
 
 ### Requirement: Stable bridge failure mapping
 
-`computer_use` SHALL use this closed bridge vocabulary, each carrying
+Tool calls SHALL use this closed bridge vocabulary, each carrying
 `source:"keel.computer-use-bridge"`: `E_BRIDGE_SPAWN`, `E_TIMEOUT`,
-`E_BRIDGE_OUTPUT_LIMIT`, `E_BRIDGE_INVALID_OUTPUT`, `E_BRIDGE_EXIT` and
-`E_BRIDGE_CANCELED`. A non-zero exit with a complete receipt MUST NOT be mapped to a
-bridge failure.
+`E_BRIDGE_OUTPUT_LIMIT`, `E_BRIDGE_INVALID_OUTPUT`, `E_BRIDGE_EXIT`,
+`E_BRIDGE_CANCELED` and `E_BRIDGE_INTERNAL`. A non-zero exit with a complete receipt
+MUST NOT be mapped to a bridge failure. `E_BRIDGE_INTERNAL` is the bridge's own defect
+signal, never a CLI-output judgement.
 
 #### Scenario: Non-zero without receipt
 - **WHEN** the CLI exits 3 and prints no JSON
@@ -166,17 +171,28 @@ bridge failure.
 - **WHEN** the CLI prints a traceback on stdout
 - **THEN** the bridge returns `E_BRIDGE_INVALID_OUTPUT` with a `stdoutHead` diagnostic
 
+#### Scenario: Bridge defect
+- **WHEN** the bridge's own transport throws before a CU verdict exists
+- **THEN** the tool returns `E_BRIDGE_INTERNAL` with a `bridge internal error:` message,
+  `source:"keel.computer-use-bridge"` and an uncertain/unsafe disposition
+
 ### Requirement: Read-only probe failure mapping
 
 Read-only probes SHALL use `E_CU_CLI_UNAVAILABLE`, `E_CU_CLI_UNSUPPORTED`,
-`E_CU_CLI_REFUSED` and `E_CU_CLI_OUTPUT`. A missing CLI MUST produce
-`E_CU_CLI_UNAVAILABLE` with the attempted argv in `detail`; a CLI that answers
+`E_CU_CLI_REFUSED` and `E_CU_CLI_OUTPUT`. A missing or unlaunchable CLI MUST produce
+`E_CU_CLI_UNAVAILABLE` with the attempted argv in `detail`; this applies to
+`computer_capabilities` too, even though its transport is `exec -`. A CLI that answers
 `ok:false` with `INVALID_ARGS` or `E_UNKNOWN_COMMAND` MUST produce
 `E_CU_CLI_UNSUPPORTED`.
 
 #### Scenario: Missing probe CLI
 - **WHEN** `KEEL_CU_BIN` names a non-existent executable and `computer_status` runs
 - **THEN** the probe returns `E_CU_CLI_UNAVAILABLE` and names the attempted binary
+
+#### Scenario: Capabilities probe has no CLI
+- **WHEN** the CLI is missing and `computer_capabilities` runs
+- **THEN** `computer_capabilities` returns `E_CU_CLI_UNAVAILABLE` (not `E_BRIDGE_SPAWN`),
+  exactly like `computer_status` and `computer_grant`
 
 #### Scenario: Unsupported subcommand
 - **WHEN** the CLI answers a structured `INVALID_ARGS` refusal
@@ -212,16 +228,18 @@ sidecar.
 
 #### Scenario: Bad configuration
 - **WHEN** `KEEL_CU_ARGS` is not a JSON string array
-- **THEN** `initialize` still answers and the tool call returns `E_BRIDGE_SPAWN` with
-  `detail.configurationError`
+- **THEN** `initialize` still answers, `computer_use` returns `E_BRIDGE_SPAWN` and the
+  read-only probes (including `computer_capabilities`) return `E_CU_CLI_UNAVAILABLE`,
+  each with `detail.configurationError`
 
 ### Requirement: Process hygiene and cancellation
 
 Calls SHALL be serialized in-process onto one CU execution core. On
 `notifications/cancelled` the matching child's process group MUST be killed and the call
 MUST answer `E_BRIDGE_CANCELED`. On stdin EOF the sidecar SHALL give in-flight calls a
-bounded drain, kill remaining children and exit 0. On `close` it MUST exit 0 promptly.
-stdout SHALL carry protocol frames only; diagnostics go to stderr.
+bounded drain, kill remaining children and exit 0. On `close` it MUST kill any in-flight
+CU child process group and then exit 0 promptly. stdout SHALL carry protocol frames only;
+diagnostics go to stderr.
 
 #### Scenario: Cancellation
 - **WHEN** the host cancels an in-flight call
@@ -231,6 +249,10 @@ stdout SHALL carry protocol frames only; diagnostics go to stderr.
 #### Scenario: EOF exit
 - **WHEN** stdin closes with no in-flight call
 - **THEN** the sidecar exits 0 and leaves no child process
+
+#### Scenario: Close with an in-flight call
+- **WHEN** the host sends `close` while a CU child is running
+- **THEN** the sidecar kills that child's process group and exits 0, leaving no orphan
 
 #### Scenario: Serialized calls
 - **WHEN** two calls arrive at once
@@ -246,10 +268,30 @@ execution core.
 
 #### Scenario: Install without a CU CLI
 - **WHEN** the plugin is installed on a machine with no CU CLI
-- **THEN** the plugin still loads and lists its tools, and calls return structured
-  `E_BRIDGE_SPAWN` / `E_CU_CLI_UNAVAILABLE` instead of disappearing
+- **THEN** the plugin still loads and lists its tools; `computer_use` returns
+  `E_BRIDGE_SPAWN` and the three read-only probes return `E_CU_CLI_UNAVAILABLE`, never a
+  vanished tool or an empty object
 
 #### Scenario: Docs match the surface
 - **WHEN** the README is compared with `sidecar.mjs`
-- **THEN** the four tool names, the five environment variables and the ten failure codes
-  match exactly
+- **THEN** the four tool names, the five environment variables and the eleven failure
+  codes match exactly
+
+### Requirement: Documented host argument boundary
+
+README and EXTENSIBILITY SHALL state that the host strips caller-identity keys from tool
+arguments at every object depth before the sidecar sees them, and that the sidecar does
+not sanitize a second time. They SHALL also state that CU child stderr appears in the
+model-visible receipt, bounded and scrubbed.
+
+#### Scenario: Reserved argument keys are documented
+- **WHEN** a plugin author reads README/EXTENSIBILITY before naming a CU command field
+- **THEN** the host-stripped list (`request_id`, `run_id`, `session_id`, `tool_call_id`,
+  `principal_id`, `tenant_id`, `bot_id`, `account_id`, `caller_account_id`,
+  `caller_bot_id`, matched ignoring case and `_`/`-`/`.`), the refusal of `_meta` /
+  `keel.invocation`, and the "forwarded verbatim, never re-sanitized" rule are visible
+
+#### Scenario: Model-visible stderr is documented
+- **WHEN** an operator reads the security-boundary section
+- **THEN** it states that CU stderr reaches `structuredContent`, is capped at 1 KiB and
+  has credential-shaped values replaced with `[redacted]`

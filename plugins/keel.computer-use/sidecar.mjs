@@ -10,8 +10,10 @@
 //   tools/list   -> computer_use + computer_capabilities + computer_status + computer_grant
 //   tools/call   -> run one CU command through `<CU CLI> exec -`
 //   ping         -> liveness probe (the gateway does not send it; manual/ops only)
-//   close        -> notification; exit on it (the host's shutdown ladder has
-//                   stdin EOF -> SIGTERM group -> SIGKILL group behind it)
+//   close        -> notification; kill the in-flight CU process groups, then
+//                   exit 0. The host's shutdown ladder (stdin EOF -> SIGTERM
+//                   group -> SIGKILL group) is the backstop, never the relied-on
+//                   path: a detached CU child outlives the sidecar otherwise.
 //   notifications/cancelled -> kills the matching in-flight CU child
 //
 // Boundary: this sidecar is a transport. It writes ONE command object as ONE
@@ -39,7 +41,15 @@ const DEFAULT_TIMEOUT_MS = 60_000;
 const MAX_TIMEOUT_MS = 300_000;
 const MIN_TIMEOUT_MS = 1;
 const DEFAULT_MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
+//: The stderr ring buffer keeps the last 4 KiB internally (a longer tail is
+//: occasionally useful while debugging a wedged CLI); only a 1 KiB, scrubbed
+//: slice ever reaches `detail.stderr`, because that detail is model-visible.
 const STDERR_TAIL_BYTES = 4_096;
+const STDERR_DETAIL_BYTES = 1_024;
+//: The executable tried when KEEL_CU_BIN is unset. It is the reference
+//: implementation, not a dependency of this package: the first launch failure
+//: says so explicitly.
+const DEFAULT_CU_BIN = "fde2e-cu";
 const EOF_DRAIN_MS = 30_000;
 const MAX_PENDING_CANCELS = 256;
 const TEXT_BUDGET_CHARS = 8_000;
@@ -93,13 +103,22 @@ function parseArgvEnv(raw) {
   return value;
 }
 
+// configuredBin separates "the operator named a CLI" from "the reference
+// default was used": only the latter gets the install hint on a launch failure.
+function configuredBin() {
+  const raw = (process.env.KEEL_CU_BIN || "").trim();
+  return { bin: raw || DEFAULT_CU_BIN, binConfigured: raw !== "" };
+}
+
 function loadConfig() {
   const extraEnv = listEnv("KEEL_CU_ENV_ALLOW");
   for (const name of extraEnv) {
     if (!ENV_NAME_PATTERN.test(name)) throw new Error(`KEEL_CU_ENV_ALLOW contains an invalid variable name: ${name}`);
   }
+  const launch = configuredBin();
   return {
-    bin: (process.env.KEEL_CU_BIN || "fde2e-cu").trim() || "fde2e-cu",
+    bin: launch.bin,
+    binConfigured: launch.binConfigured,
     args: parseArgvEnv(process.env.KEEL_CU_ARGS),
     defaultTimeoutMs: Math.min(intEnv("KEEL_CU_TIMEOUT_MS", DEFAULT_TIMEOUT_MS), MAX_TIMEOUT_MS),
     maxOutputBytes: intEnv("KEEL_CU_MAX_OUTPUT_BYTES", DEFAULT_MAX_OUTPUT_BYTES),
@@ -116,8 +135,10 @@ try {
   CONFIG = loadConfig();
 } catch (error) {
   CONFIG_ERROR = error.message;
+  const launch = configuredBin();
   CONFIG = {
-    bin: (process.env.KEEL_CU_BIN || "fde2e-cu").trim() || "fde2e-cu",
+    bin: launch.bin,
+    binConfigured: launch.binConfigured,
     args: [],
     defaultTimeoutMs: DEFAULT_TIMEOUT_MS,
     maxOutputBytes: DEFAULT_MAX_OUTPUT_BYTES,
@@ -200,6 +221,10 @@ const FAILURE_DISPOSITIONS = {
   E_BRIDGE_INVALID_OUTPUT: { delivery: "delivery_uncertain", retry: "unsafe" },
   E_BRIDGE_EXIT: { delivery: "delivery_uncertain", retry: "unsafe" },
   E_BRIDGE_CANCELED: { delivery: "delivery_uncertain", retry: "unsafe" },
+  // The bridge's own last-resort handler: an exception the transport did not
+  // classify. It says nothing about whether the core ran, so it is settled as
+  // uncertain and never silently retried.
+  E_BRIDGE_INTERNAL: { delivery: "delivery_uncertain", retry: "unsafe" },
   // Read-only probes: the CLI is missing, does not implement the read-only
   // command, or answered with something other than JSON. All three mean "no
   // local fact was obtained" — never a guess.
@@ -268,6 +293,33 @@ function truncateTail(text, max = STDERR_TAIL_BYTES) {
   return `…${clean.slice(-(max - 1))}`;
 }
 
+// The stderr tail ends up in `detail.stderr`, which is returned to the model in
+// `structuredContent`. Credentials a CLI prints in a diagnostic ("token=...",
+// "Authorization: Bearer ...") must not be replayed to the model, so the
+// obvious spellings are scrubbed and the exposed slice is capped at 1 KiB.
+// This is a hygiene filter, not a guarantee: a CLI should not log secrets.
+const SECRET_PATTERNS = [
+  [
+    /(\bauthorization\b\s*[:=]\s*)(?:bearer\s+)?(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi,
+    "$1[redacted]",
+  ],
+  [/(\bbearer\s+)[A-Za-z0-9._~+/=-]+/gi, "$1[redacted]"],
+  [
+    /(\b(?:access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?key|apikey|token|password|passwd|secret|client[_-]?secret)\b\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi,
+    "$1[redacted]",
+  ],
+];
+
+function redactSecrets(text) {
+  let out = String(text ?? "");
+  for (const [pattern, replacement] of SECRET_PATTERNS) out = out.replace(pattern, replacement);
+  return out;
+}
+
+function stderrDetail(text) {
+  return truncateTail(redactSecrets(text), STDERR_DETAIL_BYTES);
+}
+
 // --- one CU process ---------------------------------------------------------
 
 // spawnCu starts one CU CLI process, settles exactly once, and never rejects:
@@ -281,17 +333,24 @@ function truncateTail(text, max = STDERR_TAIL_BYTES) {
 //   document. Failures use E_CU_CLI_* codes, because "the local CLI could not
 //   answer" is not the same fact as "the execution core refused a command".
 //
+// `opts.spawnCode` overrides only the launch-phase code (bad configuration,
+// spawn error, unreadable stdin). `computer_capabilities` is the case in
+// between: it is a read-only probe carried through `exec -` (so its answer
+// stays an ActionReply and `expect` stays "receipt"), but a launch failure is
+// still "the local CLI is unavailable", never "the execution core refused".
+//
 // `register` receives the cancellation hook right after the process is spawned.
 // Resolves `{ reply }` / `{ value }` (the CLI's own answer, verbatim) or
 // `{ failure }` (a bridge receipt).
 function spawnCu(argv, stdinText, timeoutMs, register, opts) {
-  const expect = opts === undefined ? "receipt" : opts.expect;
+  const expect = opts?.expect === "json" ? "json" : "receipt";
   // What a consumer sees in `detail.argv`: the real attempted command line,
   // binary included (the exec tests freeze that shape).
   const attempted = [CONFIG.bin, ...argv];
   // Where a spawn failure lands. exec keeps the historical E_BRIDGE_SPAWN (its
   // consumers already branch on it); read-only probes say "CLI unavailable".
-  const spawnCode = expect === "receipt" ? "E_BRIDGE_SPAWN" : "E_CU_CLI_UNAVAILABLE";
+  // A caller-provided override wins (see opts.spawnCode above).
+  const spawnCode = opts?.spawnCode || (expect === "receipt" ? "E_BRIDGE_SPAWN" : "E_CU_CLI_UNAVAILABLE");
   const parseCode = expect === "receipt" ? "E_BRIDGE_INVALID_OUTPUT" : "E_CU_CLI_OUTPUT";
   const exitCode = expect === "receipt" ? "E_BRIDGE_EXIT" : "E_CU_CLI_REFUSED";
 
@@ -314,10 +373,18 @@ function spawnCu(argv, stdinText, timeoutMs, register, opts) {
 
     const fail = (code, message, detail) => settle({ failure: bridgeFailure(code, message, detail) });
 
-    const stderrSnapshot = () => truncateTail(stderrTail);
+    const stderrSnapshot = () => stderrDetail(stderrTail);
+
+    // A first-run failure must explain where the attempted name came from. The
+    // default is only a reference implementation, never something this package
+    // installs.
+    const launchHint = () =>
+      CONFIG.binConfigured
+        ? ""
+        : ` — KEEL_CU_BIN is unset; ${DEFAULT_CU_BIN} is only the reference implementation, so install it or point KEEL_CU_BIN at a computer-adapter/0.1 CLI`;
 
     if (CONFIG_ERROR) {
-      fail(spawnCode, `the sidecar's CU launch configuration is invalid: ${CONFIG_ERROR}`, {
+      fail(spawnCode, `the sidecar's CU launch configuration is invalid: ${CONFIG_ERROR}${launchHint()}`, {
         bin: CONFIG.bin,
         configurationError: CONFIG_ERROR,
       });
@@ -332,7 +399,7 @@ function spawnCu(argv, stdinText, timeoutMs, register, opts) {
         windowsHide: true,
       });
     } catch (error) {
-      fail(spawnCode, `could not start the CU CLI (${CONFIG.bin}): ${error.message}`, {
+      fail(spawnCode, `could not start the CU CLI (${CONFIG.bin}): ${error.message}${launchHint()}`, {
         bin: CONFIG.bin,
         argv: attempted,
         errno: error.code || null,
@@ -362,7 +429,7 @@ function spawnCu(argv, stdinText, timeoutMs, register, opts) {
       // glitch; the read-only probes name that fact so the BFF can say
       // "CUA not installed here" instead of "the bridge broke".
       const code = expect === "json" && (error.code === "ENOENT" || error.code === "EACCES") ? "E_CU_CLI_UNAVAILABLE" : spawnCode;
-      fail(code, `could not start the CU CLI (${CONFIG.bin}): ${error.message}`, {
+      fail(code, `could not start the CU CLI (${CONFIG.bin}): ${error.message}${launchHint()}`, {
         bin: CONFIG.bin,
         argv: attempted,
         errno: error.code || null,
@@ -531,7 +598,7 @@ function spawnCu(argv, stdinText, timeoutMs, register, opts) {
       // CLI cannot wait on a stdin that nobody will write.
       child.stdin.end(stdinText === null ? undefined : `${JSON.stringify(stdinText)}\n`);
     } catch (error) {
-      fail(spawnCode, `could not write the command to ${CONFIG.bin}: ${error.message}`, {
+      fail(spawnCode, `could not write the command to ${CONFIG.bin}: ${error.message}${launchHint()}`, {
         bin: CONFIG.bin,
         argv: attempted,
         errno: error.code || null,
@@ -557,8 +624,8 @@ function spawnCu(argv, stdinText, timeoutMs, register, opts) {
 }
 
 // execCu writes one command object to the CLI's stdin.
-function execCu(command, timeoutMs, register) {
-  return spawnCu([...CONFIG.args, "exec", "-"], command, timeoutMs, register);
+function execCu(command, timeoutMs, register, opts) {
+  return spawnCu([...CONFIG.args, "exec", "-"], command, timeoutMs, register, opts);
 }
 
 // readCu runs one read-only CLI subcommand. `sub` is the closed set of shapes
@@ -581,7 +648,7 @@ const TOOLS = [
     name: "computer_use",
     title: "Computer use",
     description:
-      "Send ONE command object to the local computer-use execution core (the configured CU CLI, `exec -`). The object's `name` selects a command from the core's closed set (for the reference `computer-adapter/0.1` core: observe.* / act.ax.* / act.vision.* / fde2e.* / meta.* / batch_run / intent_run); every other field is passed through verbatim and is never re-typed, re-validated or re-mapped here. The reply is the core's own ActionReply JSON, unchanged: `ok:true` only means the command was accepted, so judge the real outcome by `verified`, `effect`, `escalation` and `disposition`; `ok:false` is returned as a tool error with the envelope intact. Screenshots stay on disk — the receipt carries the path, never the image bytes.",
+      "Send ONE command object to the local computer-use execution core (the configured CU CLI, `exec -`). The object's `name` selects a command from the core's closed set (for the reference `computer-adapter/0.1` core: observe.* / act.ax.* / act.vision.* / meta.* / batch_run / intent_run, plus that core's own extension namespace); every other field is passed through verbatim and is never re-typed, re-validated or re-mapped here. The reply is the core's own ActionReply JSON, unchanged: `ok:true` only means the command was accepted, so judge the real outcome by `verified`, `effect`, `escalation` and `disposition`; `ok:false` is returned as a tool error with the envelope intact. Screenshots stay on disk — the receipt carries the path, never the image bytes.",
     inputSchema: {
       type: "object",
       properties: {
@@ -606,7 +673,7 @@ const TOOLS = [
     name: "computer_capabilities",
     title: "Computer capabilities",
     description:
-      "Ask the local computer-use execution core for its capability matrix by running the read-only `meta.capabilities` command (no TCC prompts, no side effects). Returns the core's ActionReply unchanged. The authoritative app-scope mark, when the core carries one, lives at `detail.mux.app_scope` (the `serve` bridge adds it); `meta.capabilities.app_scope` is the historical carrier. Neither present means no mark was carried — do not read that as 'scope unsupported'.",
+      "Ask the local computer-use execution core for its capability matrix by running the read-only `meta.capabilities` command (no TCC prompts, no side effects). Returns the core's ActionReply unchanged. A missing or unlaunchable CLI is reported as `E_CU_CLI_UNAVAILABLE` (a read-only-probe fact), not as the core refusing a command. The authoritative app-scope mark, when the core carries one, lives at `detail.mux.app_scope` (the `serve` bridge adds it); `meta.capabilities.app_scope` is the historical carrier. Neither present means no mark was carried — do not read that as 'scope unsupported'.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -665,12 +732,21 @@ function invalidArguments(message) {
 // - `exec`   : one CU command object through `<CU CLI> exec -` (receipt shape);
 // - `status` : the read-only `status --json` probe (JSON shape);
 // - `grant`  : a member of the closed `grant <resource> --json` set (JSON shape).
+//
+// `computer_capabilities` is an `exec` plan (its answer is an ActionReply) with
+// `spawnCode: E_CU_CLI_UNAVAILABLE`: it is a read-only probe, so "the CLI is
+// not installed here" is a probe fact even though the transport is `exec -`.
 function prepareCall(toolName, args) {
   if (!args || typeof args !== "object" || Array.isArray(args)) throw invalidArguments("arguments must be an object");
   if (toolName === "computer_capabilities") {
     const extra = Object.keys(args);
     if (extra.length) throw invalidArguments(`computer_capabilities takes no arguments (got ${extra.join(", ")})`);
-    return { kind: "exec", command: { ...CAPABILITIES_COMMAND }, timeoutMs: CONFIG.defaultTimeoutMs };
+    return {
+      kind: "exec",
+      command: { ...CAPABILITIES_COMMAND },
+      timeoutMs: CONFIG.defaultTimeoutMs,
+      spawnCode: "E_CU_CLI_UNAVAILABLE",
+    };
   }
   if (toolName === "computer_status") {
     const extra = Object.keys(args);
@@ -744,9 +820,14 @@ async function callTool(name, args, requestId) {
       return { reply: bridgeFailure("E_BRIDGE_CANCELED", "the request was canceled before it started", {}), isError: true };
     }
     const outcome = await (plan.kind === "exec"
-      ? execCu(plan.command, plan.timeoutMs, (hooks) => {
-          inflight.set(key, hooks);
-        })
+      ? execCu(
+          plan.command,
+          plan.timeoutMs,
+          (hooks) => {
+            inflight.set(key, hooks);
+          },
+          plan.spawnCode ? { spawnCode: plan.spawnCode } : undefined,
+        )
       : readCu(plan.argv, plan.timeoutMs, (hooks) => {
           inflight.set(key, hooks);
         }));
@@ -859,7 +940,7 @@ async function routeRequest(message) {
         return;
       }
       log("tool call failed:", error?.stack || String(error));
-      const failure = bridgeFailure("E_BRIDGE_INVALID_OUTPUT", error?.message || String(error));
+      const failure = bridgeFailure("E_BRIDGE_INTERNAL", `bridge internal error: ${error?.message || String(error)}`);
       reply(id, {
         content: [{ type: "text", text: `computer-use bridge failed: ${failure.message}` }],
         structuredContent: failure,
@@ -886,6 +967,11 @@ function handleNotification(message) {
     return;
   }
   if (message.method === "close") {
+    // The host's close notice is a best-effort courtesy: exit promptly, but
+    // never leave a detached CU process group behind. The host's ladder
+    // (stdin EOF -> SIGTERM group -> SIGKILL group) is not this process's
+    // parent, so an orphaned child would survive it on POSIX.
+    for (const child of activeChildren) killTree(child);
     setTimeout(() => process.exit(0), 20).unref?.();
   }
 }
@@ -915,8 +1001,10 @@ function dispatch(line) {
 }
 
 async function main() {
+  // KEEL_CU_ARGS may carry a credential (an interpreter flag, a profile
+  // selector); the ready line names the bin and the argument *count* only.
   log(
-    `ready: bin=${CONFIG.bin} args=${JSON.stringify(CONFIG.args)} defaultTimeout=${CONFIG.defaultTimeoutMs}ms maxOutput=${CONFIG.maxOutputBytes}B${CONFIG_ERROR ? " (configuration error)" : ""}`,
+    `ready: bin=${CONFIG.bin}${CONFIG.binConfigured ? "" : " (reference default; KEEL_CU_BIN unset)"} args=${CONFIG.args.length} item(s) defaultTimeout=${CONFIG.defaultTimeoutMs}ms maxOutput=${CONFIG.maxOutputBytes}B${CONFIG_ERROR ? " (configuration error)" : ""}`,
   );
   let buffer = "";
   process.stdin.setEncoding("utf8");

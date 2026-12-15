@@ -35,9 +35,12 @@
 - [x] 3.2 Child environment allowlist (process basics + `KEEL_CU_ENV_ALLOW` names);
   host secrets and `KEEL_PLUGIN_ID` do not reach the child.
 - [x] 3.3 In-process serialization, cancellation kills the matching child, EOF bounded
-  drain then group kill and exit 0.
-- [x] 3.4 Stable failure taxonomy: six `E_BRIDGE_*` codes for `computer_use`, four
-  `E_CU_CLI_*` codes for probes; every bridge failure carries
+  drain then group kill and exit 0; `close` kills in-flight detached children before
+  exiting (no orphan relies on the host ladder).
+- [x] 3.4 Stable failure taxonomy: seven `E_BRIDGE_*` codes (`E_BRIDGE_INTERNAL` is the
+  bridge's own last-resort defect signal) and four `E_CU_CLI_*` codes for probes, with
+  `computer_capabilities`'s launch failure mapped to `E_CU_CLI_UNAVAILABLE` even though
+  its transport is `exec -`; every bridge failure carries
   `source:"keel.computer-use-bridge"`.
 
 ## 4. Tests
@@ -45,9 +48,12 @@
 - [x] 4.1 Fake CLI fixture `test/fixtures/fake-cu.mjs` (exec + read-only faces;
   modes `ok|fail|denied|multiline-fail|garbage|huge|slow|exit-nonzero|empty` plus
   read-only modes).
-- [x] 4.2 `test/sidecar.test.mjs`: 36 `node:test` cases covering success, permission
+- [x] 4.2 `test/sidecar.test.mjs`: 43 `node:test` cases covering success, permission
   refusal, timeout, oversized output, missing CLI, non-zero exit, non-JSON stdout,
-  multi-line receipts, probes, cancellation, serialization and environment isolation.
+  multi-line receipts, probes, cancellation, serialization, environment isolation,
+  probe-code parity for a missing CLI, `close` child reaping, host reserved-key
+  transparency, default-bin messaging, model-visible stderr redaction and
+  `E_BRIDGE_INTERNAL` fault injection.
 - [x] 4.3 `test/install_test.go`: release gate, install (`CopyTree`) → list
   (`Discover`) → uninstall (`RemoveTree`), hash parity and the outside-root refusal.
 - [x] 4.4 No test touches a desktop or requires a CU install; every CU interaction is
@@ -57,7 +63,8 @@
 
 - [x] 5.1 `README.md`: install (CLI + plugin), five config keys, TCC/permission model,
   version probe, closed command set, error taxonomy, approval fail-closed boundary,
-  manual verification and known limits.
+  host-stripped reserved argument keys, model-visible stderr redaction, manual
+  verification and known limits.
 - [x] 5.2 `EXTENSIBILITY.md` + `extensibility.json`: configuration, provider port
   `computer.execute`, examples, limits; the manifest points at both.
 - [x] 5.3 README says the execution core is not shipped and the plugin is a transport,
@@ -75,8 +82,8 @@
 
 ## 7. Verification (commands and results)
 
-- [x] 7.1 `node --test plugins/keel.computer-use/test/*.test.mjs` → `tests 36`,
-  `pass 36`, `fail 0`.
+- [x] 7.1 `node --test plugins/keel.computer-use/test/*.test.mjs` → `tests 43`,
+  `pass 43`, `fail 0`.
 - [x] 7.2 `go test ./plugins/keel.computer-use/test/` → 3 tests pass
   (release gate, lifecycle, outside-root refusal).
 - [x] 7.3 `go test ./internal/pluginpkg/` → ok (the official-package gate that scans
@@ -100,3 +107,42 @@
   package store and catalog already carry the plugin.
 - [ ] 8.4 A separate `--version` tool or text parser: version is read from
   `status --json`.
+
+## 9. Independent review follow-up
+
+> A second commit on the same change branch; no behavior was reverted. Each item has a
+> test or documentation line in the tree.
+
+- [x] 9.1 (P1) `computer_capabilities` launch failure is `E_CU_CLI_UNAVAILABLE`, not
+  `E_BRIDGE_SPAWN`. `spawnCu` takes an explicit `opts.spawnCode` override; the probe plan
+  sets it while keeping `expect:"receipt"` (ActionReply transparency). Test: "all three
+  read-only probes report a missing CLI with the same code"; spec scenario "Capabilities
+  probe has no CLI".
+- [x] 9.2 (P2) `close` kills in-flight CU process groups before exiting; header comment
+  and design §8 describe the kill-then-exit chain, not a reliance on the host's ladder.
+  Test: "close kills an in-flight CU child instead of orphaning its process group"
+  (PID gone or zombie after a real detached child).
+- [x] 9.3 (P2) README/EXTENSIBILITY list the host-stripped caller-identity keys
+  (`request_id`, `run_id`, `session_id`, `tool_call_id`, `principal_id`, `tenant_id`,
+  `bot_id`, `account_id`, `caller_account_id`, `caller_bot_id`; case/`_`/`-`/`.`
+  insensitive, every depth) and the `_meta`/`keel.invocation` refusal. Test: "the sidecar
+  does not re-sanitize caller-identity keys (the host strips them first)" proves the
+  bridge forwards the post-host command verbatim.
+- [x] 9.4 (P2) Default-bin residue removed: the first launch failure names
+  "KEEL_CU_BIN is unset; fde2e-cu is only the reference implementation"; the
+  `computer_use` model description no longer advertises the `fde2e.*` namespace;
+  `plugin.yaml` no longer declares `ELECTRON_RUN_AS_NODE` (host does not generate it,
+  other official sidecars do not declare it); README/EXTENSIBILITY updated. Tests: "an
+  unset KEEL_CU_BIN explains…", the `tools/list` description assertions, and the Go
+  release-gate test now pins `entry.env` to the five `KEEL_CU_*` names.
+- [x] 9.5 (P2) Model-visible stderr is bounded to 1 KiB and credential-scrubbed; the
+  ready log reports the `KEEL_CU_ARGS` count instead of the values. Tests: "model-visible
+  stderr is capped at 1 KiB and scrubs credential-shaped values", "the ready line reports
+  the argument count, never the argument values".
+- [x] 9.6 (P2) The catch-all handler returns `E_BRIDGE_INTERNAL` with a
+  `bridge internal error:` prefix instead of blaming CLI stdout. Test: fault injection
+  through a `--import` preload ("a bridge-internal exception is E_BRIDGE_INTERNAL…").
+- [x] 9.7 Gates after the review fixes: `node --test` 43/43; `go test -count=1
+  ./plugins/keel.computer-use/test/` ok; `verifypkg` on an isolated copy
+  `1 package(s) checked, 0 failure(s)`; `node scripts/plugin-catalog.mjs --check` OK;
+  `openspec validate keel-computer-use --strict` valid; `gofmt -l` and `go vet` clean.

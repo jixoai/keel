@@ -33,9 +33,10 @@
 | `timeoutMs` | integer | 否 | 本次 CU 进程的墙钟预算；缺省 60000，上限 300000（超出被钳到 300000 并记 stderr） |
 
 `command` 的字段形状**属于执行核**：本插件不复制、不校验、不改写。`name` 取值来自执行核的
-封闭集（参考实现：`observe.*` / `act.ax.*` / `act.vision.*` / `fde2e.*` / `meta.*` /
-`batch_run` / `intent_run`），未知命令由执行核自己回 `E_EXECUTION`，本插件不抢先拒绝
-（只有 `command` 不是对象、或出现 `command`/`timeoutMs` 之外的参数时才回 JSON-RPC `-32602`）。
+封闭集（参考实现：`observe.*` / `act.ax.*` / `act.vision.*` / `meta.*` / `batch_run` /
+`intent_run`，外加它自带的扩展命名空间 `fde2e.*`），未知命令由执行核自己回 `E_EXECUTION`，
+本插件不抢先拒绝（只有 `command` 不是对象、或出现 `command`/`timeoutMs` 之外的参数时才回
+JSON-RPC `-32602`）。
 
 回执处理：
 
@@ -49,6 +50,12 @@
 
 无参工具，内部执行 `{ "name": "meta.capabilities" }`（只读、零 TCC）。用于「这台机器到底能
 做什么」的自发现；带任何参数都会回 `-32602`。
+
+它是只读探针，但答案仍是 ActionReply，所以走 `exec -`（`expect:"receipt"` 不变）。启动失败
+（CLI 未安装/不可执行/启动配置非法）与另外两个探针同码：`E_CU_CLI_UNAVAILABLE`，**不是**
+`E_BRIDGE_SPAWN`——「本机没有 CU CLI」和「执行核拒绝了命令」是两件事。CLI 起来后若 stdout
+不是 ActionReply，仍按 `computer_use` 的桥失败码（`E_BRIDGE_INVALID_OUTPUT` /
+`E_BRIDGE_EXIT`）结算。
 
 `app_scope` 标的两个携带位置（回执原样透传，本插件不搬不改）：
 
@@ -191,7 +198,10 @@ CU 执行核自身要的授权由 CU 负责，本插件**不申请也不代理**
   LOGNAME/SHELL` 加 `KEEL_CU_ENV_ALLOW` 里点名的变量。宿主的 `DATABASE_URL`、模型 key、隧道
   token、`KEEL_PLUGIN_ID` 等**不会**进 CU 子进程。
 - 输出有界：stdout 超过 `KEEL_CU_MAX_OUTPUT_BYTES` 立即杀**进程组**并回
-  `E_BRIDGE_OUTPUT_LIMIT`，不读回执；stderr 只保留最后 4 KiB 作为诊断。
+  `E_BRIDGE_OUTPUT_LIMIT`，不读回执。stderr 内部保留最后 4 KiB；但进入 `detail.stderr`
+  （随 `structuredContent` 回到模型，**模型可见**）的只有最后 1 KiB，且 `Authorization:`、
+  `Bearer …`、`token=…`、`api_key=…` 这类明显凭据形态会被换成 `[redacted]`。这是卫生过滤，
+  不是保密承诺：CU CLI 不应把秘密写到 stderr。
 - 调用方不能通过参数注入 `env`、`cwd`、`bin`、`args`、`shell`；出现未知参数即 `-32602`。
 - 本插件不执行任意命令、不读宿主文件、不出网、不持密钥。它唯一的「执行」是让本机已有的
   CU 执行核按自己的封闭命令集动作。
@@ -202,16 +212,17 @@ CU 执行核自身要的授权由 CU 负责，本插件**不申请也不代理**
 
 | code | 含义 | retryable | disposition |
 |---|---|---|---|
-| `E_BRIDGE_SPAWN` | CLI 起不来（不存在/不可执行/环境配置非法） | false | `not_delivered` + `safe` |
+| `E_BRIDGE_SPAWN` | `computer_use` 的 CLI 起不来（不存在/不可执行/环境配置非法）；三个只读探针（含 `computer_capabilities`）改用 `E_CU_CLI_UNAVAILABLE` | false | `not_delivered` + `safe` |
 | `E_TIMEOUT` | 超过 `timeoutMs`，**进程组**被杀 | **false** | `delivery_uncertain` + `unsafe` |
 | `E_BRIDGE_OUTPUT_LIMIT` | stdout 超上限，进程组被杀、回执未读 | false | `delivery_uncertain` + `unsafe` |
 | `E_BRIDGE_INVALID_OUTPUT` | stdout 不是 `ActionReply`（非法 JSON / 非对象 / 无布尔 `ok`） | false | `delivery_uncertain` + `unsafe` |
 | `E_BRIDGE_EXIT` | 非零退出且没打印回执 | false | `delivery_uncertain` + `unsafe` |
 | `E_BRIDGE_CANCELED` | 宿主发 `notifications/cancelled`，进程组被杀 | false | `delivery_uncertain` + `unsafe` |
+| `E_BRIDGE_INTERNAL` | 桥自身未分类异常（插件缺陷，message 以 `bridge internal error:` 开头；**不要**据此去查 CLI stdout） | false | `delivery_uncertain` + `unsafe` |
 
 只读探针另用 `E_CU_CLI_UNAVAILABLE` / `E_CU_CLI_UNSUPPORTED` / `E_CU_CLI_REFUSED` /
-`E_CU_CLI_OUTPUT`（见上），四者都是 `not_delivered` + `safe`：没有拿到本地事实，不代表动作
-发生过。
+`E_CU_CLI_OUTPUT`（见上；`computer_capabilities` 的启动失败也归第一码），四者都是
+`not_delivered` + `safe`：没有拿到本地事实，不代表动作发生过。
 
 超时/取消/超限一律按 `delivery_uncertain` 结算：**动作可能已经投递**，所以「不安全重试」——
 这与 CU 自己的红线同向（盲重放禁止、重试属于观察不属于动作）。`E_TIMEOUT` 在桥层**不是**可重试码，
@@ -220,18 +231,36 @@ CU 执行核自身要的授权由 CU 负责，本插件**不申请也不代理**
 信封形状与 `ActionReply` 对齐（`id/protocol/ok/action/message/code/retryable/disposition/detail`），
 所以消费方只需要一个失败解析器；`source` 字段是区分「桥的判决」与「执行核的判决」的唯一标记。
 
+## 宿主会先剔除的保留键（不是本插件的行为）
+
+工具的 `arguments` 在到达本插件之前先经过宿主（`internal/plugincontext/arguments.go`）：
+`request_id` / `run_id` / `session_id` / `tool_call_id` / `principal_id` / `tenant_id` /
+`bot_id` / `account_id` / `caller_account_id` / `caller_bot_id` 在**任意对象深度**都会被删除。
+匹配忽略大小写并抹掉 `_`/`-`/`.` 分隔符，所以 `requestId`、`request-id`、`request.id` 同样命中。
+`_meta` 与任何 `keel.invocation` 形态的键会被宿主直接拒绝（调用失败），不会到达本插件。
+
+后果：如果某条 CU 命令对象里恰好有同名字段（尤其嵌套在 `command` 里），它在到达本插件前就已
+消失，本插件**不知道**也**不会补回**。本插件自己**不做**第二次清洗——宿主透传下来什么，
+`command` 就原样写进 CLI 的 stdin。需要这类语义时请换不冲突的字段名（例如
+`target_session_id`）并在执行核侧授权。
+
 ## 环境变量
 
 | 变量 | 缺省 | 说明 |
 |---|---|---|
-| `KEEL_CU_BIN` | `fde2e-cu` | CU CLI 可执行名或绝对路径（默认值是参考适配器；任何说 `computer-adapter/0.1` 的 CLI 都可以） |
+| `KEEL_CU_BIN` | `fde2e-cu` | CU CLI 可执行名或绝对路径。缺省值只是**参考实现**（本插件不安装它）；未设置时首次启动失败会明确写出「KEEL_CU_BIN is unset / fde2e-cu is only the reference implementation」。任何说 `computer-adapter/0.1` 的 CLI 都可以 |
 | `KEEL_CU_ARGS` | `[]` | JSON 字符串数组，追加在 `KEEL_CU_BIN` 之后、`exec -` 之前 |
 | `KEEL_CU_TIMEOUT_MS` | `60000` | 每次调用的缺省预算；>300000 会被钳到 300000 |
 | `KEEL_CU_MAX_OUTPUT_BYTES` | `2097152`（2 MiB） | stdout 上限；超出即杀进程组 |
 | `KEEL_CU_ENV_ALLOW` | 空 | 逗号分隔的**变量名**清单，追加到 CU 子进程的环境白名单 |
 
 `KEEL_CU_ARGS` / `KEEL_CU_ENV_ALLOW` 解析失败不会让插件崩：协议面照常应答，每次 CU 调用回
-`E_BRIDGE_SPAWN` / `E_CU_CLI_UNAVAILABLE` 并在 `detail.configurationError` 说明原因。
+`E_BRIDGE_SPAWN`（`computer_use`）或 `E_CU_CLI_UNAVAILABLE`（三个只读探针，含
+`computer_capabilities`）并在 `detail.configurationError` 说明原因。
+
+`plugin.yaml` 的 `entry.env` 只声明上面五个 `KEEL_CU_*` 名字（宿主按名字透传、值一律来自宿主
+环境）。它**不**声明 `ELECTRON_RUN_AS_NODE`：宿主不生成该值，其余官方 sidecar 也都不声明；
+Node 运行时/桌面启动壳属于宿主部署面，不由本插件清单声明。
 
 ## 手工验证（不装宿主也能跑）
 
@@ -277,7 +306,8 @@ node --test plugins/keel.computer-use/test/*.test.mjs
 - 同时到达的多条调用在**进程内串行**（对齐执行核的机器级写锁），不做并发写；
 - 一次调用的峰值内存 ≈ 子进程 stdout（≤ `KEEL_CU_MAX_OUTPUT_BYTES`）+ 4 KiB stderr，
   不整库加载、不缓存历史回执；
-- stdin EOF → 给在途调用一个有界宽限 → 杀进程组 → 退出 0（不做无界守护）。
+- stdin EOF → 给在途调用一个有界宽限 → 杀进程组 → 退出 0；`close` 通知 → 先杀在途 CU 进程组
+  → 退出 0（不依赖宿主兜底；detached 子进程不在宿主的进程组里）。
 
 ## 已知边界
 

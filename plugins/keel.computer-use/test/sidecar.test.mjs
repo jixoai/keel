@@ -2,9 +2,11 @@
 // Every test uses the fake CLI fixture; nothing here touches a desktop.
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 
 import { FAKE_CU, startSidecar, tempDir } from "./helpers/harness.mjs";
 
@@ -40,6 +42,38 @@ function assertJsonRpcError(frame, code) {
   assert.equal(frame.jsonrpc, "2.0");
   assert.ok(frame.error, `expected a JSON-RPC error, got: ${JSON.stringify(frame)}`);
   assert.equal(frame.error.code, code);
+}
+
+async function waitFor(predicate, { timeoutMs = 5_000, label = "condition" } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    if (await predicate()) return;
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${label}`);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
+
+// waitForReap proves a CU child no longer runs. A SIGKILLed orphan can linger
+// briefly as a zombie until launchd/init reaps it; a zombie executes nothing,
+// so it satisfies "the child is gone" without making the test flaky.
+async function waitForReap(pid, timeoutMs = 5_000) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    let alive = true;
+    try {
+      process.kill(pid, 0);
+    } catch (error) {
+      if (error.code !== "ESRCH") throw error;
+      alive = false;
+    }
+    if (!alive) return true;
+    if (process.platform !== "win32") {
+      const ps = spawnSync("ps", ["-p", String(pid), "-o", "stat="], { encoding: "utf8" });
+      if (ps.status !== 0 || ps.stdout.trim().startsWith("Z")) return true;
+    }
+    if (Date.now() > deadline) return false;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
 }
 
 // --- handshake and catalogue ------------------------------------------------
@@ -78,6 +112,10 @@ test("tools/list exposes the command tool plus the three read-only probes", asyn
 
   const caps = frame.result.tools[1];
   assert.deepEqual(caps.inputSchema.properties, {});
+  // The model-visible description stays vendor-neutral: the reference core's
+  // own namespace is not advertised as part of the generic plugin contract.
+  assert.equal(use.description.includes("fde2e."), false, "the command description must not hard-code fde2e.*");
+  assert.match(caps.description, /E_CU_CLI_UNAVAILABLE/, "the capabilities probe names its launch-failure code");
 
   // Read-only probes take no free-form input: `status` is argument-free and
   // `grant` only accepts a closed resource set, so neither can become an
@@ -177,6 +215,25 @@ test("computer_capabilities runs meta.capabilities with no caller arguments", as
   assert.equal(fs.readFileSync(echo, "utf8"), '{"name":"meta.capabilities"}\n');
 });
 
+test("the sidecar does not re-sanitize caller-identity keys (the host strips them first)", async () => {
+  // The host removes caller-identity keys at every object depth before a
+  // sidecar sees the arguments (internal/plugincontext/arguments.go). This
+  // plugin must not do a second pass: whatever survives the host is forwarded
+  // verbatim, so a legitimate core field with a similar name is not dropped a
+  // second time (and the documented host-stripping list is the only one).
+  const dir = tempDir();
+  const echo = path.join(dir, "stdin.json");
+  const command = {
+    name: "meta.capabilities",
+    request_id: "r-1",
+    runId: "run-1",
+    nested: { session_id: "s-1", "tenant-id": "t-1", principalId: "p-1" },
+  };
+  const { frame } = await runOne({ env: { FAKE_CU_ECHO: echo }, name: "computer_use", args: { command } });
+  assert.equal(frame.result.structuredContent.ok, true);
+  assert.equal(fs.readFileSync(echo, "utf8"), `${JSON.stringify(command)}\n`);
+});
+
 // --- structured failure pass-through ---------------------------------------
 
 test("ok:false is a tool error with the CU envelope intact (exit 1 is not re-judged)", async () => {
@@ -267,8 +324,32 @@ test("a non-zero exit without a receipt becomes E_BRIDGE_EXIT with bounded stder
   assert.equal(reply.retryable, false);
   assert.equal(reply.detail.exitCode, 3);
   assert.match(reply.detail.stderr, /engine import failed/);
-  // Bounded tail, never the whole 20k.
-  assert.ok(reply.detail.stderr.length <= 4_096, `stderr tail was ${reply.detail.stderr.length} chars`);
+  // Bounded tail, never the whole 20k; the model-visible slice is 1 KiB even
+  // though the sidecar retains 4 KiB internally.
+  assert.ok(reply.detail.stderr.length <= 1_024, `stderr tail was ${reply.detail.stderr.length} chars`);
+});
+
+test("model-visible stderr is capped at 1 KiB and scrubs credential-shaped values", async () => {
+  // A CLI printing a token in its diagnostics must not hand that token to the
+  // model through detail.stderr. Padding first keeps the secret lines inside
+  // the retained tail.
+  const stderrNote = [
+    "x".repeat(8_000),
+    "Authorization: Bearer sk-live-auth-secret",
+    "token=plain-token-secret",
+    "api_key: key-secret-value",
+  ].join(" ");
+  const { frame } = await runOne({
+    env: { FAKE_CU_MODE: "exit-nonzero", FAKE_CU_EXIT: "3", FAKE_CU_STDERR: stderrNote },
+    name: "computer_use",
+    args: { command: { name: "observe.capture", mode: "vision" } },
+  });
+  const stderr = frame.result.structuredContent.detail.stderr;
+  assert.ok(stderr.length <= 1_024, `stderr detail was ${stderr.length} chars`);
+  for (const secret of ["sk-live-auth-secret", "plain-token-secret", "key-secret-value"]) {
+    assert.equal(stderr.includes(secret), false, `${secret} leaked into the model-visible stderr`);
+  }
+  assert.ok(stderr.includes("[redacted]"), "the credential value must be replaced, not just truncated");
 });
 
 test("non-JSON stdout is E_BRIDGE_INVALID_OUTPUT, not a fabricated success", async () => {
@@ -379,6 +460,40 @@ test("a missing CLI is a structured E_BRIDGE_SPAWN with the attempted argv", asy
   assert.equal(reply.retryable, false);
 });
 
+test("a bridge-internal exception is E_BRIDGE_INTERNAL, never a mislabelled CLI-output failure", async () => {
+  // Fault injection: the preload replaces StringDecoder, so the shared
+  // transport's promise executor throws as soon as a CU call starts. That is a
+  // defect in the bridge, not a bad ActionReply, and must not send anyone
+  // looking at the CLI's stdout.
+  const dir = tempDir();
+  const preload = path.join(dir, "fault.mjs");
+  fs.writeFileSync(
+    preload,
+    [
+      'import { syncBuiltinESMExports } from "node:module";',
+      'import stringDecoder from "node:string_decoder";',
+      "stringDecoder.StringDecoder = class InjectedStringDecoder {",
+      '  constructor() { throw new Error("injected transport fault"); }',
+      "};",
+      "syncBuiltinESMExports();",
+      "",
+    ].join("\n"),
+  );
+  const sidecar = startSidecar({
+    env: baseEnv({ NODE_OPTIONS: `--import ${pathToFileURL(preload).href}` }),
+  });
+  await sidecar.request("initialize", {}, 1);
+  const frame = await sidecar.request("tools/call", { name: "computer_capabilities", arguments: {} }, 2);
+  const exit = await sidecar.closeStdin();
+  assert.equal(exit.code, 0);
+  assert.equal(frame.result.isError, true);
+  const reply = frame.result.structuredContent;
+  assert.equal(reply.code, "E_BRIDGE_INTERNAL");
+  assert.match(reply.message, /^bridge internal error: /);
+  assert.equal(reply.source, "keel.computer-use-bridge");
+  assert.deepEqual(reply.disposition, { delivery: "delivery_uncertain", retry: "unsafe" });
+});
+
 // --- argument validation ---------------------------------------------------
 
 test("argument validation is the bridge's own 32602, never the CU core's", async () => {
@@ -440,7 +555,11 @@ test("a bad KEEL_CU_ARGS degrades to a structured spawn failure, not a crash", a
   const sidecar = startSidecar({ env: { KEEL_CU_ARGS: "not-json" } });
   const init = await sidecar.request("initialize", {}, 1);
   assert.equal(init.result.protocolVersion, "2026-11-07");
-  const frame = await sidecar.request("tools/call", { name: "computer_capabilities", arguments: {} }, 2);
+  const frame = await sidecar.request(
+    "tools/call",
+    { name: "computer_use", arguments: { command: { name: "meta.capabilities" } } },
+    2,
+  );
   const exit = await sidecar.closeStdin();
   assert.equal(exit.code, 0);
   assert.equal(frame.result.structuredContent.code, "E_BRIDGE_SPAWN");
@@ -454,6 +573,20 @@ test("stdout carries protocol frames only; diagnostics go to stderr", async () =
   });
   assert.deepEqual(Object.keys(frame).sort(), ["id", "jsonrpc", "result"]);
   assert.ok(stderr.some((line) => line.includes("ready: bin=")), "the ready line belongs on stderr");
+});
+
+test("the ready line reports the argument count, never the argument values", async () => {
+  // KEEL_CU_ARGS may carry a profile selector or a token; it is configuration,
+  // not a public log line.
+  const sidecar = startSidecar({
+    env: baseEnv({ KEEL_CU_ARGS: JSON.stringify([FAKE_CU, "--api-token", "sk-ready-line-secret"]) }),
+  });
+  await waitFor(() => sidecar.stderrLines.some((line) => line.includes("ready: bin=")), { label: "the ready line" });
+  await sidecar.closeStdin();
+  const ready = sidecar.stderrLines.find((line) => line.includes("ready: bin="));
+  assert.match(ready, /args=3 item\(s\)/);
+  assert.equal(ready.includes("sk-ready-line-secret"), false, "a configured argv value must not be logged");
+  assert.equal(ready.includes("--api-token"), false, "the argv itself must not be logged");
 });
 
 test("stdin EOF exits 0", async () => {
@@ -470,6 +603,42 @@ test("close notification exits 0 without waiting for the host's teardown", async
   sidecar.notify("close");
   const exit = await sidecar.exited;
   assert.equal(exit.code, 0);
+});
+
+test("close kills an in-flight CU child instead of orphaning its process group", async () => {
+  // The CU child is spawned detached and leads its own process group; the
+  // host's CloseNoticeGrace ladder cannot see that group once the sidecar is
+  // gone, so `close` itself must kill the children before exiting.
+  const dir = tempDir();
+  const pidFile = path.join(dir, "cu.pid");
+  const sleeper = path.join(dir, "sleeper-cu.mjs");
+  fs.writeFileSync(
+    sleeper,
+    `#!/usr/bin/env node\nimport fs from "node:fs";\nfs.writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));\nprocess.stdin.resume();\nsetInterval(() => {}, 1000);\n`,
+  );
+  fs.chmodSync(sleeper, 0o755);
+  const sidecar = startSidecar({
+    env: { KEEL_CU_BIN: process.execPath, KEEL_CU_ARGS: JSON.stringify([sleeper]), KEEL_CU_ENV_ALLOW: "" },
+  });
+  await sidecar.request("initialize", {}, 1);
+  // Write the call frame directly: the sidecar exits on `close`, so no reply
+  // for this id will ever arrive and a harness waiter would only time out.
+  sidecar.child.stdin.write(
+    `${JSON.stringify({
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/call",
+      params: { name: "computer_use", arguments: { command: { name: "meta.wait", seconds: 1 } } },
+    })}\n`,
+  );
+  await waitFor(() => fs.existsSync(pidFile), { label: "the CU child to write its pid" });
+  const pid = Number(fs.readFileSync(pidFile, "utf8"));
+  assert.ok(Number.isInteger(pid) && pid > 0, `bad child pid: ${pid}`);
+
+  sidecar.notify("close");
+  const exit = await sidecar.exited;
+  assert.equal(exit.code, 0, "close must still exit 0");
+  assert.ok(await waitForReap(pid), `CU child ${pid} survived the sidecar's close`);
 });
 
 test("a CLI that ignores its stdin is still killed at the deadline (process-group kill)", async () => {
@@ -592,6 +761,45 @@ test("a missing CLI is E_CU_CLI_UNAVAILABLE for read-only probes", async () => {
   const argv = reply.detail.argv;
   assert.equal(argv[0], "/definitely/not/here/fde2e-cu");
   assert.deepEqual(argv.slice(-2), ["status", "--json"]);
+});
+
+test("all three read-only probes report a missing CLI with the same code", async () => {
+  // computer_capabilities travels through `exec -` (so its answer stays an
+  // ActionReply), but it is still a read-only probe: a launch failure is
+  // "this machine has no CU CLI", never "the core refused a command".
+  const calls = [
+    ["computer_capabilities", {}],
+    ["computer_status", {}],
+    ["computer_grant", { resource: "show" }],
+  ];
+  for (const [name, args] of calls) {
+    const { frame } = await runOne({ env: { KEEL_CU_BIN: "/definitely/not/here/fde2e-cu" }, name, args });
+    const reply = frame.result.structuredContent;
+    assert.equal(reply.code, "E_CU_CLI_UNAVAILABLE", `${name} must name a missing CLI as E_CU_CLI_UNAVAILABLE`);
+    assert.equal(reply.source, "keel.computer-use-bridge");
+    assert.equal(reply.detail.bin, "/definitely/not/here/fde2e-cu");
+    assert.equal(reply.detail.argv[0], "/definitely/not/here/fde2e-cu");
+  }
+});
+
+test("an unset KEEL_CU_BIN explains that fde2e-cu is only the reference default", async () => {
+  // No KEEL_CU_BIN: the bridge falls back to its reference implementation.
+  // The first failure must say that, so "ENOENT" is not read as a broken plugin.
+  const emptyPath = tempDir();
+  const sidecar = startSidecar({ env: { PATH: emptyPath } });
+  await sidecar.request("initialize", {}, 1);
+  const frame = await sidecar.request(
+    "tools/call",
+    { name: "computer_use", arguments: { command: { name: "meta.capabilities" } } },
+    2,
+  );
+  await sidecar.closeStdin();
+  assert.equal(frame.result.isError, true);
+  const reply = frame.result.structuredContent;
+  assert.equal(reply.code, "E_BRIDGE_SPAWN");
+  assert.equal(reply.detail.bin, "fde2e-cu");
+  assert.match(reply.message, /KEEL_CU_BIN is unset/);
+  assert.match(reply.message, /reference implementation/);
 });
 
 test("a CLI that does not implement status is E_CU_CLI_UNSUPPORTED, never an empty object", async () => {
