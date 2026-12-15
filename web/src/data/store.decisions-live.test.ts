@@ -464,6 +464,35 @@ test("决策事件用 RFC3339 deadline 也进入倒计时映射", async () => {
   }
 });
 
+test("决策事件的 deadline 不可解析时逐字段回退到 timeoutAt", async () => {
+  store.skipBootForTest();
+  const stub = installStub();
+  try {
+    await store.openSession(SESSION);
+    const fallback = Date.now() + 95_000;
+    // `deadline` is PRESENT but unparseable (an older/corrupt payload). The
+    // live path must try `timeoutAt` next, like the HTTP projection and the
+    // journal sync, instead of treating the whole deadline fact as absent.
+    stub.push({
+      seq: 3,
+      kind: "decision",
+      payload: {
+        decisionId: "dec-live-fallback",
+        question: "发布到生产环境？",
+        status: "open",
+        deadline: "not-a-date",
+        timeoutAt: fallback,
+      },
+    });
+    await waitFor(() => store.decisionTimeout("dec-live-fallback") === fallback, 4000);
+    expect(store.decisionTimeout("dec-live-fallback")).toBe(fallback);
+  } finally {
+    stub.close();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
 test("审批在另一客户端作答：当前会话的卡随日志更新为已确认", async () => {
   store.skipBootForTest();
   const stub = installStub();

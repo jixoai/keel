@@ -36,6 +36,18 @@ const seed = (): DecisionView => {
         allowFreeText: true,
         status: "open",
       };
+    case "prompt-no-text":
+      // The kind alone is never a free-text grant (issue #313): the same
+      // `prompt` spelling as `plain`, but the server's explicit false wins.
+      return {
+        decisionId: "harness-prompt-no-text",
+        seq: 1,
+        kind: "prompt",
+        question: "此请求不允许自由文本回答。",
+        options: [],
+        allowFreeText: false,
+        status: "open",
+      };
     default:
       return {
         decisionId: "harness-sensitive",

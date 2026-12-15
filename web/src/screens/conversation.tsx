@@ -144,6 +144,15 @@ const rowsOf = (view: ConversationView | null): Row[] => {
   return [...ordered, ...guides];
 };
 
+/** The approval card's countdown source: the store's ledger deadline for this
+ * decision first, then the projection's own `deadline` — the second copy of
+ * the same server fact. A transport that lands only in the projection still
+ * shows the true countdown (never an invented one). Exported so the fallback
+ * is pinned by its own test. */
+export function decisionTimeoutOf(decision: DecisionView): number | undefined {
+  return store.decisionTimeout(decision.decisionId) ?? decision.deadline;
+}
+
 /** The rows' cells: content only. Their width, insets and shift are the
  * column's (`ConversationColumn`), never a `maxWidth` of their own. */
 function RowCell(props: { row: () => Row }) {
@@ -193,13 +202,7 @@ function RowCell(props: { row: () => Row }) {
           <ApprovalCard
             decision={() => localizeDecision(props.row().decision!)}
             active={() => isActiveDecision(props.row().decision!.decisionId)}
-            timeoutAt={() =>
-              // The store maps the ledger's deadline for this decision; the
-              // projection's own `deadline` is the second copy of the same
-              // server fact, so a transport that lands only in the projection
-              // still shows the true countdown (never an invented one).
-              store.decisionTimeout(props.row().decision!.decisionId) ?? props.row().decision!.deadline
-            }
+            timeoutAt={() => decisionTimeoutOf(props.row().decision!)}
             submitting={() => !!submitting()[props.row().decision!.decisionId]}
             readOnly={chatViewReadOnly() || store.sessionFreeze().frozen}
             now={() => now()}

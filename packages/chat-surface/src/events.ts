@@ -433,13 +433,27 @@ export function parseDecision(payload: unknown, fallbackStatus: DecisionStatus =
   };
 }
 
+/** A deadline-shaped wire value as epoch milliseconds. The server writes
+ * RFC3339; a fixture or another transport may write epoch seconds or
+ * milliseconds, and a numeric string is an epoch too (`Date.parse("1700000000")`
+ * is NaN, so string coercion must be tried before the date parse). This is the
+ * same rule as the product's `wire.ts:instantOf`, kept in sync because the
+ * projection must not disagree with the host about the countdown. */
+/** A deadline-shaped wire value as epoch milliseconds. The server writes
+ * RFC3339; a fixture or another transport may write epoch seconds or
+ * milliseconds, and a numeric string is an epoch too (`Date.parse("1700000000")`
+ * is NaN, so string coercion must be tried before the date parse). This is the
+ * same rule as the product's `wire.ts:instantOf`, kept in sync because the
+ * projection must not disagree with the host about the countdown. */
 function deadlineMs(value: unknown): number | undefined {
   if (typeof value === "number" && Number.isFinite(value)) return value < 1e12 ? value * 1000 : value;
-  if (typeof value === "string") {
-    const parsed = Date.parse(value);
-    if (Number.isFinite(parsed)) return parsed;
-  }
-  return undefined;
+  if (typeof value !== "string") return undefined;
+  const text = value.trim();
+  if (!text) return undefined;
+  const numeric = Number(text);
+  if (Number.isFinite(numeric)) return numeric < 1e12 ? numeric * 1000 : numeric;
+  const parsed = Date.parse(text);
+  return Number.isFinite(parsed) ? parsed : undefined;
 }
 
 function answerOf(value: unknown): ParsedDecision["answer"] {

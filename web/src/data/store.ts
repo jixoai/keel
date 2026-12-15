@@ -4174,9 +4174,17 @@ class KeelStore {
       const decisionId = asString(payload.decisionId) ?? asString(payload.id);
       if (decisionId) this.clearDecisionConflict(decisionId);
       // `deadline` (RFC3339 on the product wire) wins; older/fixture payloads
-      // name the same fact `timeoutAt`/`expiresAt`. Accept all three and both
-      // epoch scales so the card's countdown never depends on one spelling.
-      const projectedDeadline = instantOf(payload.deadline ?? payload.timeoutAt ?? payload.expiresAt);
+      // name the same fact `timeoutAt`/`expiresAt`. Fall back PER FIELD, not on
+      // presence: a payload whose `deadline` is present but unparseable must
+      // still use a parseable `timeoutAt`, exactly like the HTTP projection and
+      // the journal sync below.
+      // `deadline` (RFC3339 on the product wire) wins; older/fixture payloads
+      // name the same fact `timeoutAt`/`expiresAt`. Fall back PER FIELD, not on
+      // presence: a payload whose `deadline` is present but unparseable must
+      // still use a parseable `timeoutAt`, exactly like the HTTP projection and
+      // the journal sync below.
+      const projectedDeadline =
+        instantOf(payload.deadline) ?? instantOf(payload.timeoutAt) ?? instantOf(payload.expiresAt);
       if (decisionId && projectedDeadline !== undefined) {
         this.decisionDeadlines.update((map) => ({ ...map, [decisionId]: projectedDeadline }));
       }
