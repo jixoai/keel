@@ -433,10 +433,10 @@
 
 | 级别 | 行 | 菜单项（顺序） | 权限/禁用 | 确认 |
 |---|---|---|---|---|
-| **Bot** | Bots L1 | 新建会话；打开 Bot 详情；Sandbox 授权…；复制 Bot 名称 | 新建需 `bot.invoke`；详情需 `bot.read`；Sandbox 授权需 `bot.manage` + `sandbox.grant` | 无 |
+| **Bot** | Bots L1 | 新建会话；打开 Bot 详情；Sandbox 授权…；复制 Bot 名称 | 新建需 `bot.invoke`；详情需 `bot.read`；Sandbox 授权面板读取需 `sandbox.read`、写入需 `sandbox.manage` | 无 |
 | **Session** | Bots L2 / L3 / Sessions / 置顶区 | 打开会话；置顶/取消置顶；关联到项目…；Bash Sandbox…；共享…；导出会话；删除会话 | 置顶需 `session.pin`；关联需 `project.read` + `project.manage`；Bash Sandbox 需 `session.write`；共享仅 owner/`canShare`；导出需 `session.export`；删除仅 owner/`session.delete` | 删除会话：AlertDialog + 4 秒撤销 |
-| **Project** | Projects L1 | 新建会话…；管理成员；管理 Sandbox；项目设置…；归档项目；删除项目 | 新建/管理需 `project.manage`；Sandbox 关联需 `project.manage` + `sandbox.grant`；删除需 `project.manage` + 二次确认 | 删除项目：AlertDialog；归档：无确认，undo toast |
-| **Project-Bot** | Projects L2 | 新建会话；打开 Bot 详情；Sandbox 授权…；移出项目 | 新建需 `bot.invoke` + 成员关系；详情需 `bot.read`；Sandbox 授权需 `sandbox.grant`；移出需 `project.manage` | 移出成员：AlertDialog（已有会话仍留项目） |
+| **Project** | Projects L1 | 新建会话…；管理成员；管理 Sandbox；项目设置…；归档项目；删除项目 | 新建/管理需 `project.manage`；Sandbox 授权组读取需 `project.read`、关联增删需 `project.manage`（候选列表另需 `sandbox.read`）；删除需 `project.manage` + 二次确认 | 删除项目：AlertDialog；归档：无确认，undo toast |
+| **Project-Bot** | Projects L2 | 新建会话；打开 Bot 详情；Sandbox 授权…；移出项目 | 新建需 `bot.invoke` + 成员关系；详情需 `bot.read`；Sandbox 授权面板读取需 `sandbox.read`、写需 `sandbox.manage`；移出需 `project.manage` | 移出成员：AlertDialog（已有会话仍留项目） |
 | **Project-Session** | Projects L3 | 打开会话；置顶/取消置顶；在 Bots 中定位；从项目移除；Bash Sandbox…；共享…；导出会话；删除会话 | 同 Session；「在 Bots 中定位」只是切投影；「从项目移除」需 `project.manage` | 从项目移除：无确认，undo toast |
 
 **Device / Sandbox 入口**
@@ -576,7 +576,7 @@ Channel 前缀   #acme-support                  [保存]
 
 ### 5.5 Device / Sandbox 管理面
 
-**入口**：章节导航「05 设备」打开「设备与 Sandbox」Sheet；`#devices` / `#sandboxes` 深链；项目设置 → Sandbox、Bot 菜单 → Sandbox 授权、Session 菜单 → Bash Sandbox 打开关联面板。权限：`device.read` / `device.manage` / `sandbox.grant` / `session.write`。
+**入口**：章节导航「05 设备」打开「设备与 Sandbox」Sheet；`#devices` / `#sandboxes` 深链；项目设置 → Sandbox、Bot 菜单 → Sandbox 授权、Session 菜单 → Bash Sandbox 打开关联面板。权限：`device.read` / `device.manage` / `sandbox.read` / `sandbox.manage` / `project.manage` / `session.write`。
 
 **设备 tab**
 - 顶部常驻说明：「设备本身就是一个 Sandbox。内置 SSH client 连接；密钥与 known_hosts 只在设备管理，Sandbox 不含密钥。OwnerBot 对当前设备全能力。」
@@ -627,9 +627,9 @@ Channel 前缀   #acme-support                  [保存]
 | `keel sandbox create --parent <addr> --name <n> --owner <bot> [--allow-path ...] [--deny-path ...] [--allow-command ...] [--deny-command ...] [--access read,write,delete]` | 在父 Sandbox 下建子 Sandbox；父必须是同一设备上、可到达设备根的 Sandbox；地址由父地址生成 | 父不存在 `sandbox_parent_not_found`；跨设备 `sandbox_device_mismatch`；父链不能到达设备根/父地址类型不对 `sandbox_parent_not_device`；重名 `sandbox_exists` |
 | `keel sandbox update <sandbox> [--parent ...] [--name ...] [--owner ...] [--allow-path ...] ...` | 改配置/父级 | 父链有环 `sandbox_parent_cycle`；跨设备 `sandbox_device_mismatch`；无 `sandbox.manage` `permission_denied` |
 | `keel sandbox delete <sandbox>` | 删除 Sandbox | 有子级 `sandbox_has_children`；Session 在用 `sandbox_in_use`；根 Sandbox `sandbox_device_root` |
-| `keel sandbox grant <sandbox> --bot <b> --access read[,write][,delete]` | 给 Bot 直接授权 | 无 `sandbox.grant` `permission_denied`；Bot 不存在 `bot_not_found` |
-| `keel project sandbox add\|remove <project> <sandbox> [--access ...]` | 项目授权组 | 无 `project.manage` / `sandbox.grant`；Sandbox 不存在 |
-| `keel bot sandbox add\|remove <bot> <sandbox> [--access ...]` | Bot 额外授权 | 无 `sandbox.grant`；不能删除项目授权组行（需从项目移除） |
+| `keel sandbox grant --project <project> --sandbox <sandbox> [--access ...]` | 项目授权组（`POST /v1/projects/{id}/sandboxes`） | 无 `project.manage` `permission_denied`；Sandbox 不存在 |
+| `keel project sandbox add\|remove <project> <sandbox> [--access ...]` | 项目授权组（设计目标；当前由 `keel sandbox grant\|revoke --project` 承担） | 无 `project.manage` `permission_denied`；Sandbox 不存在 |
+| `keel bot sandbox add\|remove <bot> <sandbox> [--access ...]` | Bot 额外授权（设计目标；当前由 `POST /v1/bots/{id}/sandboxes` 承担） | 无 `sandbox.manage` `permission_denied`；不能删除项目授权组行（需从项目移除） |
 | `keel session sandbox set <session> <sandbox...>` | 覆盖 Session 的 Bash 可用集合 | 超出 Bot 有效授权 `sandbox_not_authorized`；Session 不存在 `session_not_found` |
 | `keel session sandbox list <session>` | 列当前集合与来源（project/bot） | 无 |
 
@@ -637,7 +637,7 @@ Channel 前缀   #acme-support                  [保存]
 1. `device add` 当前设备 → `device://local` 根 Sandbox 出现；OwnerBot `sandbox list` 能看到根。
 2. `sandbox create --parent device://local --name support` → 子地址 `sandbox://local/support`；`sandbox create --parent device://prod/...` 返回 `sandbox_device_mismatch`。
 3. `sandbox update` 把父指向自己的后代 → `sandbox_parent_cycle`。
-4. `sandbox grant` 给 `bot-release` read → `bot sandbox add` 再给 write；`keel bot sandbox list` 显示并集。
+4. `sandbox grant --project <project> --sandbox <sandbox>` 建立项目授权组；`keel sandbox show <address>` 的授权段显示该组（Bot 额外授权与 Session 选用各自独立成表）。
 5. `project sandbox add` 后，项目成员 Bot 的 effective 集合包含该 Sandbox；移除项目关联后，仅保留 Bot 额外授权。
 6. `session sandbox set` 选择未授权 Sandbox → `sandbox_not_authorized`；选择授权子集成功，`session sandbox list` 显示显式行。
 7. 删除有子级/Session 在用的 Sandbox → 拒绝；删除后 `device list` 计数更新。

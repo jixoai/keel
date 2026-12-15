@@ -75,3 +75,14 @@
 
 - [x] fixture seed 的 `add()` 改为从最早事件时间戳派生 `createdAt`，不再使用构造时 `nowISO()`；同毫秒并列不再决定 Bot 组最新会话，`demo-approval` 稳定晚于 `demo-parked`。未加 retry、未放宽 5s 等待，`App.tui.test.tsx` 原断言不变。
 - [x] 证据：`nsh test --target tui App.tui.test.tsx --filter "Project chip"` 顺序 20/20 通过；完整 `App.tui.test.tsx` 25/25 通过；`nsh check` 与 `node scripts/web-tests-shards.mjs --check` 通过。scratch copy 旧代码叠加 5ms seed tick（复现 CI 慢分片跨毫秒）在 TUI target 复现原失败：`text:收起` 5000ms 未出现、`查看其余 1 条会话` 且 `demo-parked` 首行；同 tick 下修复版 5/5 通过。
+
+## Phase 3b — Device/Sandbox read & management surfaces（2026-12-15；C.4 拆片，C.5 未动）
+
+- 交付面（全部走合并后的后端路由，无自有 SSH 运行时、无 `sandbox run`）：
+  - Settings › 部署与诊断 › 设备 = 双 tab 管理面。设备 tab：状态/SSH 地址/来源/根 Sandbox、探测（`POST /v1/devices/{id}/probe`）、添加设备（`POST /v1/devices`，默认探测 + 显式跳过探测开关）、移除对话框沿用 #252 依赖清单；Sandbox tab：`GET /v1/device-sandboxes` 按设备分组的树（地址、父地址、所有者、默认访问），加载/空/错+重试/权限/成功五态。
+  - Sandbox 详情面板：`GET /v1/device-sandboxes/{address}`；地址身份 + 项目/Bot/会话授权 + `effectiveAccess`；不渲染主机绝对路径或 ENV 值（解析器只保留脱敏 profile 字段并丢弃其它字段；profile 尚未绑定时显示「未绑定」）；`sandbox.read` 门；404（不存在或不可见）与不可读文档共用同一张脸。
+  - 三张关联面板：项目 Sandbox 授权组（`project.read`/`project.manage`；只写 `project_sandboxes`）、Bot 有效授权（`sandbox.read`/`sandbox.manage`；来源 project/bot/owner_bot，只有 bot 行可改/移除）、Session Bash Sandbox（候选 = Bot 有效授权；`sandbox_not_authorized` 显示为句子）。入口分别在项目菜单、Bot 菜单（含项目内 Bot）、会话菜单。
+- 后端事实校正（记录，不掩盖）：DESIGN §5.5 写的 `sandbox.grant` 在合并后端不存在；Bot/Session 授权路由由 `sandbox.manage` 把关，项目授权组由 `project.manage` 把关，UI 一律按后端键。`deviceView` 没有 `source` 字段，设备行因此显示「未记录」而不猜「本机/SSH 配置/手动」。`deviceView` 也没有「最近探测时间」与 Sandbox 数之外的计数，Sandbox 授权数只在详情里给出（列表接口不带授权）。
+- 显式未并入：章节「05 设备」入口与 `#devices`/`#sandboxes` 深链；Sandbox 新建/编辑/删除表单（仍为 C.3b CLI，空态给出命令）；项目设置 Sheet 的 基本/成员/Board 分节（Sandbox 面板以其内容先行独立挂载）；C.5 SSH 运行时（SSH client、known_hosts、密钥引用、探测错误映射、Bash 执行层策略）保持未动。
+- 契约与测试：`web/src/data/sandboxes.ts`（解析/写路径 + 树投影）、`src/data/sandboxes.test.ts`（脱敏 profile、畸形文档 fail closed、访问规范化、树深度/环）、`settings-devices.tui.test.tsx` 20/20、`sandbox-grants.tui.test.tsx` 8/8、`work-navigation.test.tsx` 8/8、`settings-ia.tui.test.tsx` 9/9；`nsh check`、kit size/icon/imports/alignment/table/vocabulary 全绿；`openspec validate keel-work-ia --strict` exit 0（顺带把超长 requirement 拆成单行为三条，去掉原有 warning）。
+- 证据：`evidence/sandbox-ui/report.html`（脚本 `scripts/sandbox-ui-evidence.mjs`，两阶段打包：before=983b27d5、after=本分支；1280/390 × dark/light；five states；每个改动文件 before/after 行；UNCOVERED=0；报告绑定 base/after head 与两个 package sha256）。设备/Sandbox HTTP 路由由脚本自身的脚本化服务回答，身份/会话走 `?fixture=1`；这是证据页面的服务替身，不冒称真实后端。

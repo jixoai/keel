@@ -66,6 +66,7 @@ import { canDeleteSession, requestDelete } from "./delete-dialog";
 import { isMobile, StateNote } from "./books/common";
 import { BotMark } from "./books/bot-mark";
 import { canFreezeSession, openSessionFreeze } from "./session-freeze";
+import { ProjectSandboxesSection, SandboxGrantSheets, openBotSandboxes, openSessionSandboxes } from "./sandbox-grants";
 import { queueDetail, runStateLabel, sessionState } from "../ui/run-state";
 import { PluginSidebarSlot } from "../plugins/slots";
 
@@ -88,6 +89,8 @@ const {
   createError,
 } = workNavigation;
 const creating = signal(false);
+/** The Project whose Sandbox tab sheet is open (null = closed). */
+const projectSandboxTarget = signal<WorkProject | null>(null);
 
 const botTitle = (row: SessionSummary): string => row.bot?.name || "未分配 Bot";
 const preview = (row: SessionSummary): string => plainPreview(row.lastMessage) || "还没有消息";
@@ -334,6 +337,13 @@ function SessionWorkRow(props: {
           <ContextMenuItem label="置底" icon="arrow-down" disabled={!can("session.pin") || !workNavigation.apiAvailable()} onSelect={() => void pin("bottom")} />
           {pinned ? <ContextMenuItem label="取消置顶" icon="minus" disabled={!can("session.pin") || !workNavigation.apiAvailable()} onSelect={() => void unpin()} /> : null}
           <ContextMenuItem label="关联到项目 · 新建" icon="plus" disabled={!can("project.manage") || !workNavigation.apiAvailable()} onSelect={props.onCreateFromSession} />
+          <ContextMenuItem
+            testID={`session-sandboxes-${props.row.sessionId}`}
+            label="Bash Sandbox…"
+            icon="terminal"
+            disabled={!can("sandbox.read")}
+            onSelect={() => openSessionSandboxes(props.row.sessionId, props.row.bot?.id ?? "", sessionTitle(props.row))}
+          />
           {exportAvailable() ? <ContextMenuItem testID={`session-export-${props.row.sessionId}`} label="导出会话" icon="download" onSelect={() => void openExport()} /> : null}
           {canFreezeSession(props.row) ? <ContextMenuItem testID={`session-freeze-context-${props.row.sessionId}`} label={props.row.frozen ? "解除冻结" : "冻结会话"} icon="lock" onSelect={() => openSessionFreeze(props.row)} /> : null}
           {canDeleteSession(props.row) ? <ContextMenuItem testID={`session-delete-${props.row.sessionId}`} label="删除会话" icon="trash" danger onSelect={() => requestDelete(props.row.sessionId, sessionTitle(props.row))} /> : null}
@@ -638,6 +648,13 @@ function ProjectBotGroup(props: {
               icon={props.member ? "minus" : "plus"}
               disabled={!can("project.manage")}
               onSelect={() => props.onMemberChange(!props.member)}
+            />
+            <ContextMenuItem
+              testID={`project-bot-sandboxes-${props.project.projectId}-${props.botId}`}
+              label="Sandbox 授权…"
+              icon="shield"
+              disabled={!can("sandbox.read")}
+              onSelect={() => openBotSandboxes(props.botId, bot()?.name ?? "Bot")}
             />
           </View>
         )}
@@ -1096,7 +1113,18 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                               <IconButton testID={`work-bot-menu-${botId()}`} icon="dots" label={`Bot 操作 ${rows()[0]?.bot?.name ?? "未分配 Bot"}`} onPress={() => menuOpen.set(true)} style={touchTargetStyle(isMobile())} />
                             </View>
                           )}
-                          menu={<ContextMenuItem label="打开最近会话" icon="message" disabled={!rows().length} onSelect={() => { const latest = rows()[0]; if (latest) props.onSelect(latest.sessionId); }} />}
+                          menu={(
+                            <View style={{ flexDirection: "column" }}>
+                              <ContextMenuItem label="打开最近会话" icon="message" disabled={!rows().length} onSelect={() => { const latest = rows()[0]; if (latest) props.onSelect(latest.sessionId); }} />
+                              <ContextMenuItem
+                                testID={`work-bot-sandboxes-${botId()}`}
+                                label="Sandbox 授权…"
+                                icon="shield"
+                                disabled={!can("sandbox.read")}
+                                onSelect={() => openBotSandboxes(botId(), rows()[0]?.bot?.name ?? "Bot")}
+                              />
+                            </View>
+                          )}
                         />
                         <View style={{ flexDirection: "column", gap: space.xxs, paddingLeft: space.md }}>
                           <Each of={rows()} key={(row) => row.sessionId}>
@@ -1149,7 +1177,18 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                                 <IconButton testID={`work-project-menu-${project().projectId}`} icon="dots" label={`项目操作 ${project().name}`} onPress={() => projectMenuOpen.set(true)} style={touchTargetStyle(isMobile())} />
                               </View>
                             )}
-                            menu={<ContextMenuItem label={workNavigation.expandedProjects().includes(project().projectId) ? "收起项目" : "展开项目"} icon="layers" onSelect={() => workNavigation.toggleProject(project().projectId)} />}
+                            menu={(
+                              <View style={{ flexDirection: "column" }}>
+                                <ContextMenuItem label={workNavigation.expandedProjects().includes(project().projectId) ? "收起项目" : "展开项目"} icon="layers" onSelect={() => workNavigation.toggleProject(project().projectId)} />
+                                <ContextMenuItem
+                                  testID={`work-project-sandboxes-${project().projectId}`}
+                                  label="Sandbox 授权…"
+                                  icon="shield"
+                                  disabled={!can("project.read")}
+                                  onSelect={() => projectSandboxTarget.set(project())}
+                                />
+                              </View>
+                            )}
                           />
                           {workNavigation.expandedProjects().includes(project().projectId) ? (
                             <View testID={`work-project-expanded-${project().projectId}`} style={{ flexDirection: "column", gap: space.md }}>
@@ -1190,6 +1229,22 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
       </ScrollArea>
       <PluginSidebarSlot />
       <ProjectCreateSheet />
+      <SandboxGrantSheets />
+      <Sheet
+        open={projectSandboxTarget() !== null}
+        side={isMobile() ? "bottom" : "right"}
+        fullscreen={isMobile()}
+        title={projectSandboxTarget()?.name ?? t("sandbox.project.sheetTitle")}
+        description={t("sandbox.project.sheetDescription")}
+        onOpenChange={(event) => {
+          if (!event.open) projectSandboxTarget.set(null);
+        }}
+        testID="project-sandboxes-sheet"
+      >
+        <If when={projectSandboxTarget() !== null}>
+          <ProjectSandboxesSection projectId={projectSandboxTarget()?.projectId ?? ""} />
+        </If>
+      </Sheet>
     </View>
   );
 }

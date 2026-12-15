@@ -33,6 +33,11 @@
   - [ ] C.3b `device remove`、`sandbox …` 与关联子命令（后续切片）。
     - [x] C.3b-1 `device remove` 保守拒绝（`device_has_dependencies` + 逐项依赖与原因）、`--force` 单事务级联、`device deps` 只读投影（#252）。
 - [ ] C.4 UI：设备与 Sandbox 管理 Sheet（设备/Sandbox tab、添加/探测/新建/授权、五态）；项目设置 Sandbox tab；Bot 授权面板；Session Bash Sandbox 面板。
+  - [x] C.4a 「设备与 Sandbox」管理面（Settings › 部署与诊断 › 设备）：**设备 tab**（状态、SSH 连接地址、来源、根 Sandbox、探测、添加设备含 `--no-probe` 等价开关、移除对话框与 #252 依赖清单）与 **Sandbox tab**（按设备分组树：地址、父地址、所有者、默认访问；五态：加载/空/错+重试/权限/成功）。入口沿用设置分区；章节 05 与 `#devices`/`#sandboxes` 深链未并入本切片。
+  - [x] C.4b Sandbox 详情面板：`GET /v1/device-sandboxes/{address}` 的地址身份（地址、设备、父地址、所有者、默认访问）、项目/Bot/会话授权与 `effectiveAccess`；不显示主机绝对路径与 ENV 值（服务端只给脱敏 profile，客户端解析器丢弃其它字段）；`sandbox.read` 门；不存在与不可见共用同一张「地址读不到」的脸。
+  - [x] C.4c 三张关联面板：项目 Sandbox 授权组（`project.read` / `project.manage`，添加/移除只改 `project_sandboxes`）、Bot 有效授权（`sandbox.read` / `sandbox.manage`，来源 project/bot/owner_bot；仅 `bot` 行可改或移除）、Session Bash Sandbox（候选 = Bot 有效授权，`sandbox_not_authorized` 显示为句子；`sandbox.read` / `sandbox.manage`）。三者各自五态。
+  - [ ] C.4d 显式未并入本切片：设备与 Sandbox 的章节入口/深链（`05 设备`、`#devices`、`#sandboxes`）、Sandbox 新建/编辑/删除表单（仍走 C.3b CLI，空态给出命令）、项目设置 Sheet 的基本/成员/Board 分节、设备 `source` 列（合并后的 `deviceView` 未投影，UI 显示「未记录」而不猜）、`sandbox.grant` 权限键（后端不存在；Bot/Session 授权实际由 `sandbox.manage` 把关，UI 按后端键）。
+  - [x] C.4e 契约与验证：`web/src/data/sandboxes.ts` 解析/写路径、`sandboxes.test.ts`（脱敏 profile、畸形文档 fail closed、访问规范化、树深度/环）、`settings-devices.tui.test.tsx`（设备与 Sandbox 两 tab 五态、详情、404 同一脸）、`sandbox-grants.tui.test.tsx`（三面板五态与写入）。
 - [ ] C.5 运行时：SSH client、known_hosts/密钥引用、探测错误映射（`device_exists` / `device_probe_failed`）、Bash 执行层策略（可拆后续切片，但接口先定）。
 
 ## D. Pin 与复合 Logo

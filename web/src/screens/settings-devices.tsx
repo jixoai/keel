@@ -1,35 +1,43 @@
-// Settings › Devices (change keel-work-ia C.3b; issue #252).
+// Settings › 设备与 Sandbox (change keel-work-ia C.3b/C.4; issues #195, #252).
 //
-// The section lists the tenant's SSH devices and owns the removal dialog. The
-// removal dialog is deliberately small: it reads the server's dependency plan
-// (GET /v1/devices/{id}/dependencies) and renders exactly that list. Confirm
-// sends `?force=true` through the same server path; cancel closes the dialog
-// and leaves the device untouched, because the user has chosen to handle the
-// dependencies themselves.
+// Two tabs, one section:
 //
-// Five states are drawn:
+//   设备    the tenant's SSH devices: status, SSH address, source, root
+//           address, probe and removal. The removal dialog is deliberately
+//           small: it reads the server's dependency plan
+//           (GET /v1/devices/{id}/dependencies) and renders exactly that list.
+//           Confirm sends `?force=true` through the same server path; cancel
+//           closes the dialog and leaves the device untouched.
+//    Sandbox the device-bound sandbox tree and the sandbox detail panel
+//           (screens/sandbox-tree). The tab never creates or deletes a
+//           sandbox: that is the C.3b CLI surface, and the empty state names
+//           the command instead of faking a form.
+//
+// Five states are drawn for each tab:
 //   - loading: a spinner row while the first list / the plan is in flight;
 //   - empty: no devices yet, with the CLI command that adds one;
 //   - error: the load failed; the message is a sentence, retry is offered;
 //   - permission: the account cannot read devices (or cannot manage them);
-//     removal is disabled with the required key named;
+//     writes are disabled with the required key named;
 //   - success: the rows, and a sentence naming the device that was removed.
 //
-// The dialog's own states are the same loading / error / plan / refusal set.
-// It never assembles a dependency list from the device row: the server plan is
-// the one source, so the dialog and `--force` cannot drift.
+// Device row facts come only from the server's projection. `source` is read
+// when the server sends it and reads 未记录 otherwise; the merged device view
+// does not carry it yet, and inventing 手动 would be a guess.
 //
 // NSH: reactive reads stay inside JSX / `<If>` / functions the JSX calls. The
-// harness seam (`setDevicesFetch`) answers the two reads and the delete without
-// a network; the product leaves it null and uses same-origin fetch.
+// harness seam (`setDevicesFetch`) answers the reads and the writes without a
+// network; the product leaves it null and uses same-origin fetch.
 import type { JSX } from "nsh";
 import { cleanup, effect, signal, Text, View, windowSize } from "nsh";
 import { t } from "nsh/i18n";
 import { KeelApiError, KeelHttp, type FetchLike } from "../data/http";
 import { apiBase } from "../data/native-origin";
 import {
+  addDevice,
   loadDeviceDependencies,
   loadDevices,
+  probeDevice,
   removeDevice,
   type DeviceDependencies,
   type DeviceView,
@@ -42,13 +50,18 @@ import {
   Card,
   CardContent,
   CardHeader,
+  Dialog,
   Empty,
   EmptyContent,
   EmptyDescription,
   EmptyMedia,
   EmptyTitle,
+  Field,
+  Input,
+  Segmented,
   Separator,
   Spinner,
+  Switch,
   alpha,
   color,
   column,
@@ -59,6 +72,9 @@ import {
   typeScale,
   weight,
 } from "../ui/kit";
+import { SandboxDetailPanel, SandboxesSection, loadSandboxTree, resetSandboxesForTest } from "./sandbox-tree";
+
+type DevicesTab = "devices" | "sandboxes";
 
 // ---- transport seam -------------------------------------------------------
 
@@ -99,6 +115,27 @@ interface RemovalState {
 }
 
 const removalState = signal<RemovalState>({ loading: false, error: false, plan: null, removing: false, removeError: null });
+
+/** The open tab. 设备 is the default: it is what a reader comes to this
+ * section for, and the sandbox tree is a drill-in. */
+const devicesTab = signal<DevicesTab>("devices");
+
+/** The probe in flight, by device id; a failed probe keeps the row and states
+ * the failure inline with a retry (DESIGN §5.5 five states). */
+const probing = signal<string | null>(null);
+const probeFailure = signal<{ deviceId: string; message: string } | null>(null);
+
+interface AddDeviceDraft {
+  name: string;
+  sshAddress: string;
+  skipProbe: boolean;
+  busy: boolean;
+  error: string | null;
+}
+
+const closedDraft = (): AddDeviceDraft => ({ name: "", sshAddress: "", skipProbe: false, busy: false, error: null });
+const addDeviceOpen = signal(false);
+const addDeviceDraft = signal<AddDeviceDraft>(closedDraft());
 
 let loadToken = 0;
 
@@ -190,6 +227,65 @@ const confirmRemoval = async () => {
 
 // ---- rendering helpers ----------------------------------------------------
 
+const runProbe = async (device: DeviceView) => {
+  if (probing() !== null) return;
+  probeFailure.set(null);
+  probing.set(device.deviceId);
+  try {
+    const updated = await probeDevice(devicesTransport(), device.deviceId);
+    const rows = devicesState().devices.map((row) => (row.deviceId === updated.deviceId ? updated : row));
+    devicesState.set({ loading: false, devices: rows, notice: null });
+  } catch (error) {
+    // The probe failed; the row stays and states the failure inline. A 4xx/5xx
+    // with the typed code is the server's sentence; a network failure keeps its
+    // own message.
+    const message =
+      error instanceof KeelApiError
+        ? error.message || t("settings.devices.probeFailed")
+        : t("settings.devices.probeFailed");
+    probeFailure.set({ deviceId: device.deviceId, message });
+  } finally {
+    probing.set(null);
+  }
+};
+
+const openAddDevice = () => {
+  addDeviceDraft.set(closedDraft());
+  addDeviceOpen.set(true);
+};
+
+const closeAddDevice = () => {
+  if (addDeviceDraft().busy) return;
+  addDeviceOpen.set(false);
+};
+
+const submitAddDevice = async () => {
+  const draft = addDeviceDraft();
+  if (draft.busy) return;
+  const name = draft.name.trim();
+  const sshAddress = draft.sshAddress.trim();
+  if (!name || !sshAddress) {
+    addDeviceDraft.set({ ...draft, error: t("settings.devices.add.required") });
+    return;
+  }
+  addDeviceDraft.set({ ...draft, busy: true, error: null });
+  try {
+    await addDevice(devicesTransport(), { name, sshAddress, skipProbe: draft.skipProbe });
+    addDeviceOpen.set(false);
+    addDeviceDraft.set(closedDraft());
+    await loadDeviceSection();
+    await loadSandboxTree();
+  } catch (error) {
+    const message =
+      error instanceof KeelApiError
+        ? t("settings.devices.add.failed", { message: error.message || error.code || "error" })
+        : t("settings.devices.add.failed", {
+            message: error instanceof Error ? error.message : String(error),
+          });
+    addDeviceDraft.set({ ...draft, busy: false, error: message });
+  }
+};
+
 const reasonText = (reason: string): string => {
   switch (reason) {
     case "device_root":
@@ -206,6 +302,19 @@ const reasonText = (reason: string): string => {
       // An unknown token is shown verbatim: the server added a reason and the
       // dialog must not hide it behind a generic sentence.
       return reason;
+  }
+};
+
+const sourceText = (source: string | undefined): string => {
+  switch (source) {
+    case "local":
+      return t("settings.devices.source.local");
+    case "ssh-config":
+      return t("settings.devices.source.sshConfig");
+    case "manual":
+      return t("settings.devices.source.manual");
+    default:
+      return t("settings.devices.source.unknown");
   }
 };
 
@@ -284,10 +393,13 @@ function InfoLine(props: { label: string; value: string; mono?: boolean; testID?
   );
 }
 
-/** One device row. The remove action is offered only with device.manage; a
- * read-only account still sees the device and the required key. */
+/** One device row. Probe and removal are offered only with device.manage; a
+ * read-only account still sees the device and the required key. A failed probe
+ * keeps the row and states the failure inline with a retry. */
 function DeviceRow(props: { device: DeviceView }) {
   const canManage = () => can("device.manage");
+  const busy = () => probing() === props.device.deviceId;
+  const failure = () => (probeFailure()?.deviceId === props.device.deviceId ? probeFailure()!.message : null);
   return (
     <View
       testID={`settings-device-${props.device.deviceId}`}
@@ -313,8 +425,23 @@ function DeviceRow(props: { device: DeviceView }) {
       </View>
       <InfoLine label={t("settings.devices.id")} value={props.device.deviceId} mono />
       <InfoLine label={t("settings.devices.sshAddress")} value={props.device.sshAddress} mono />
+      <InfoLine
+        testID={`settings-device-source-${props.device.deviceId}`}
+        label={t("settings.devices.source")}
+        value={sourceText(props.device.source)}
+      />
       <InfoLine label={t("settings.devices.rootSandbox")} value={props.device.rootAddress} mono />
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+        <Button
+          variant="outline"
+          size="sm"
+          label={t("settings.devices.probe")}
+          accessibilityLabel={t("settings.devices.probeDevice", { name: props.device.name || props.device.deviceId })}
+          disabled={!canManage() || probing() !== null}
+          loading={busy()}
+          onPress={() => void runProbe(props.device)}
+          testID={`settings-device-probe-${props.device.deviceId}`}
+        />
         <Button
           variant="outline"
           size="sm"
@@ -330,6 +457,23 @@ function DeviceRow(props: { device: DeviceView }) {
           </Text>
         </If>
       </View>
+      <If when={failure() !== null}>
+        <View
+          testID={`settings-device-probe-failure-${props.device.deviceId}`}
+          style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}
+        >
+          <Text style={{ flex: 1, fontSize: typeScale.xs, color: color.danger }}>
+            {t("settings.devices.probeFailure", { message: failure() ?? "" })}
+          </Text>
+          <Button
+            variant="outline"
+            size="sm"
+            label={t("settings.devices.retry")}
+            onPress={() => void runProbe(props.device)}
+            testID={`settings-device-probe-retry-${props.device.deviceId}`}
+          />
+        </View>
+      </If>
       <Separator />
     </View>
   );
@@ -521,94 +665,243 @@ function RemovalDialog() {
 
 // ---- the section ----------------------------------------------------------
 
+/** The add-device dialog: name + SSH address + an explicit skip-probe switch.
+ * The server probes by default; skipping is visible in the same dialog, and an
+ * admitted-but-unverified device states that fact on its row afterwards. */
+function AddDeviceDialog() {
+  const draft = () => addDeviceDraft();
+  return (
+    <Dialog
+      open={addDeviceOpen()}
+      testID="settings-devices-add"
+      title={t("settings.devices.add.title")}
+      description={t("settings.devices.add.description")}
+      onOpenChange={(event) => {
+        if (!event.open) closeAddDevice();
+      }}
+      footer={
+        <View style={{ flexDirection: "row", gap: space.sm }}>
+          <Button
+            variant="outline"
+            size="sm"
+            label={t("settings.devices.add.cancel")}
+            disabled={draft().busy}
+            onPress={closeAddDevice}
+            testID="settings-devices-add-cancel"
+          />
+          <Button
+            size="sm"
+            label={t("settings.devices.add.submit")}
+            loading={draft().busy}
+            disabled={draft().busy}
+            onPress={() => void submitAddDevice()}
+            testID="settings-devices-add-submit"
+          />
+        </View>
+      }
+    >
+      <View style={{ flexDirection: "column", gap: space.md }}>
+        <Field label={t("settings.devices.add.name")}>
+          <Input
+            value={draft().name}
+            onChange={(value) => addDeviceDraft.set({ ...draft(), name: value })}
+            placeholder={t("settings.devices.add.namePlaceholder")}
+            disabled={draft().busy}
+            size="field"
+            testID="settings-devices-add-name"
+          />
+        </Field>
+        <Field label={t("settings.devices.add.address")} hint={t("settings.devices.add.addressHint")}>
+          <Input
+            value={draft().sshAddress}
+            onChange={(value) => addDeviceDraft.set({ ...draft(), sshAddress: value })}
+            placeholder="ssh://user@host:port"
+            disabled={draft().busy}
+            size="field"
+            testID="settings-devices-add-address"
+          />
+        </Field>
+        <Field
+          label={t("settings.devices.add.skipProbe")}
+          hint={t("settings.devices.add.skipProbeHint")}
+          orientation="horizontal"
+        >
+          <Switch
+            checked={draft().skipProbe}
+            onChange={(checked) => addDeviceDraft.set({ ...draft(), skipProbe: checked })}
+            disabled={draft().busy}
+            testID="settings-devices-add-skip"
+          />
+        </Field>
+        <If when={draft().error !== null}>
+          <Text testID="settings-devices-add-error" style={{ fontSize: typeScale.sm, color: color.danger }}>
+            {draft().error ?? ""}
+          </Text>
+        </If>
+      </View>
+    </Dialog>
+  );
+}
+
 export function DevicesSection() {
   effect(() => {
     const timer = setTimeout(() => void loadDeviceSection(), 0);
+    cleanup(() => clearTimeout(timer));
+  });
+  // The sandbox tree is a second read and only runs while its tab is open, so
+  // the device tab's cost is unchanged.
+  effect(() => {
+    if (devicesTab() !== "sandboxes") return;
+    const timer = setTimeout(() => void loadSandboxTree(), 0);
     cleanup(() => clearTimeout(timer));
   });
 
   const notice = () => devicesState().notice;
   const devices = () => devicesState().devices;
   return (
-    <Card testID="settings-devices">
-      <CardHeader
-        title={t("settings.devices.title")}
-        description={t("settings.devices.description")}
-        action={
-          <Button
-            variant="outline"
-            size="sm"
-            label={t("settings.devices.refresh")}
-            accessibilityLabel={t("settings.devices.refreshLabel")}
-            onPress={() => void loadDeviceSection()}
-            testID="settings-devices-refresh"
-          />
-        }
-      />
-      <CardContent>
-        <If when={devicesState().loading}>
-          <LoadingRow text={t("settings.devices.loading")} testID="settings-devices-loading" />
-        </If>
-        <If when={!devicesState().loading && notice() === "permission"}>
-          <DeviceNotice
-            tone="warning"
-            testID="settings-devices-permission"
-            text={t("settings.devices.permission", { key: "device.read" })}
-          />
-        </If>
-        <If when={!devicesState().loading && notice() === "error"}>
-          <View style={{ flexDirection: "column", gap: space.sm }}>
-            <DeviceNotice tone="danger" testID="settings-devices-error" text={t("settings.devices.error")} />
-            <Button
-              variant="outline"
-              size="sm"
-              label={t("settings.devices.retry")}
-              onPress={() => void loadDeviceSection()}
-              testID="settings-devices-retry"
-            />
-          </View>
-        </If>
-        <If when={!devicesState().loading && notice() === null && devices().length === 0}>
-          <Empty accessibilityLabel={t("settings.devices.empty.title")} testID="settings-devices-empty">
-            <EmptyMedia icon="wifi" tone="brand" />
-            <EmptyTitle label={t("settings.devices.empty.title")} />
-            <EmptyDescription label={t("settings.devices.empty.description")} />
-            <EmptyContent>
-              <Text
-                style={{
-                  fontSize: typeScale.xs,
-                  fontFamily: font.mono,
-                  color: color.mutedForeground,
-                  userSelect: "text",
+    <View style={{ flexDirection: "column", gap: space.md }}>
+      <Card testID="settings-devices">
+        <CardHeader
+          title={t("settings.devices.title")}
+          description={t("settings.devices.description")}
+          action={
+            <View style={{ flexDirection: "row", gap: space.sm }}>
+              <If when={can("device.manage")}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon="plus"
+                  label={t("settings.devices.add.open")}
+                  onPress={openAddDevice}
+                  testID="settings-devices-add-open"
+                />
+              </If>
+              <Button
+                variant="outline"
+                size="sm"
+                label={t("settings.devices.refresh")}
+                accessibilityLabel={t("settings.devices.refreshLabel")}
+                onPress={() => {
+                  void loadDeviceSection();
+                  if (devicesTab() === "sandboxes") void loadSandboxTree();
                 }}
-              >
-                {t("settings.devices.empty.command")}
-              </Text>
-            </EmptyContent>
-          </Empty>
-        </If>
-        <If when={!devicesState().loading && notice() === null && devices().length > 0}>
-          <View testID="settings-devices-list" style={{ flexDirection: "column" }}>
-            {devices().map((device) => (
-              <DeviceRow device={device} />
-            ))}
-          </View>
-        </If>
-        <If when={removedNotice() !== null}>
-          <Text
-            testID="settings-devices-removed"
-            style={{
-              marginTop: space.md,
-              fontSize: typeScale.sm,
-              color: color.success,
-              lineHeight: Math.round(typeScale.sm * lineHeight.normal),
-            }}
-          >
-            {removedNotice() ?? ""}
-          </Text>
-        </If>
-      </CardContent>
-      <RemovalDialog />
-    </Card>
+                testID="settings-devices-refresh"
+              />
+            </View>
+          }
+        />
+        <CardContent>
+          <Segmented<DevicesTab>
+            testID="settings-devices-tabs"
+            size="sm"
+            accessibilityLabel={t("settings.devices.tabsLabel")}
+            value={devicesTab()}
+            items={[
+              { id: "devices", label: t("settings.devices.tab.devices") },
+              { id: "sandboxes", label: t("settings.devices.tab.sandboxes") },
+            ]}
+            onSelect={(id) => devicesTab.set(id)}
+          />
+          <If when={devicesTab() === "devices"}>
+            <View style={{ flexDirection: "column", gap: space.md }}>
+              <If when={devicesState().loading}>
+                <LoadingRow text={t("settings.devices.loading")} testID="settings-devices-loading" />
+              </If>
+              <If when={!devicesState().loading && notice() === "permission"}>
+                <DeviceNotice
+                  tone="warning"
+                  testID="settings-devices-permission"
+                  text={t("settings.devices.permission", { key: "device.read" })}
+                />
+              </If>
+              <If when={!devicesState().loading && notice() === "error"}>
+                <View style={{ flexDirection: "column", gap: space.sm }}>
+                  <DeviceNotice tone="danger" testID="settings-devices-error" text={t("settings.devices.error")} />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    label={t("settings.devices.retry")}
+                    onPress={() => void loadDeviceSection()}
+                    testID="settings-devices-retry"
+                  />
+                </View>
+              </If>
+              <If when={!devicesState().loading && notice() === null && devices().length === 0}>
+                <Empty accessibilityLabel={t("settings.devices.empty.title")} testID="settings-devices-empty">
+                  <EmptyMedia icon="wifi" tone="brand" />
+                  <EmptyTitle label={t("settings.devices.empty.title")} />
+                  <EmptyDescription label={t("settings.devices.empty.description")} />
+                  <EmptyContent>
+                    <View style={{ flexDirection: "column", alignItems: "center", gap: space.sm }}>
+                      <If when={can("device.manage")}>
+                        <Button
+                          icon="plus"
+                          size="sm"
+                          label={t("settings.devices.add.open")}
+                          onPress={openAddDevice}
+                          testID="settings-devices-empty-add-open"
+                        />
+                      </If>
+                      <Text
+                        style={{
+                          fontSize: typeScale.xs,
+                          fontFamily: font.mono,
+                          color: color.mutedForeground,
+                          userSelect: "text",
+                        }}
+                      >
+                        {t("settings.devices.empty.command")}
+                      </Text>
+                    </View>
+                  </EmptyContent>
+                </Empty>
+              </If>
+              <If when={!devicesState().loading && notice() === null && devices().length > 0}>
+                <View testID="settings-devices-list" style={{ flexDirection: "column" }}>
+                  {devices().map((device) => (
+                    <DeviceRow device={device} />
+                  ))}
+                </View>
+              </If>
+              <If when={removedNotice() !== null}>
+                <Text
+                  testID="settings-devices-removed"
+                  style={{
+                    marginTop: space.md,
+                    fontSize: typeScale.sm,
+                    color: color.success,
+                    lineHeight: Math.round(typeScale.sm * lineHeight.normal),
+                  }}
+                >
+                  {removedNotice() ?? ""}
+                </Text>
+              </If>
+            </View>
+          </If>
+          <If when={devicesTab() === "sandboxes"}>
+            <SandboxesSection />
+          </If>
+        </CardContent>
+        <RemovalDialog />
+        <AddDeviceDialog />
+      </Card>
+      <SandboxDetailPanel />
+    </View>
   );
 }
+
+/** Test seam: reset the tab, probe and add-dialog state between harness
+ * scenarios. The device list and the sandbox tree have their own loaders. */
+export const resetDevicesSectionForTest = (): void => {
+  loadToken += 1;
+  devicesTab.set("devices");
+  probing.set(null);
+  probeFailure.set(null);
+  addDeviceOpen.set(false);
+  addDeviceDraft.set(closedDraft());
+  devicesState.set({ loading: true, devices: [], notice: null });
+  removedNotice.set(null);
+  removingDevice.set(null);
+  removalState.set({ loading: false, error: false, plan: null, removing: false, removeError: null });
+  resetSandboxesForTest();
+};

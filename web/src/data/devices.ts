@@ -1,8 +1,9 @@
 // Device management wire (change keel-work-ia C.3b; issue #252).
 //
-// Two reads and one write:
+// Three reads and two writes:
 //   GET    /v1/devices                          the device list
 //   GET    /v1/devices/{id}/dependencies        the removal plan (pure read)
+//   POST   /v1/devices/{id}/probe               re-run the reachability check
 //   DELETE /v1/devices/{id}[?force=true]        conservative or forced removal
 //
 // The dependency plan is the ONE list the GUI dialog and the force path use:
@@ -25,6 +26,10 @@ export interface DeviceView {
    * visible rather than silently dropped. */
   status: string;
   createdAt: string;
+  /** Where the row came from (本机 / SSH 配置 / 手动). The merged device
+   * projection does not send it yet, so it stays optional and the screen says
+   * 未记录 rather than inventing a source. */
+  source?: string;
 }
 
 export type DeviceDependencyRole = "root" | "child";
@@ -103,6 +108,7 @@ function parseDevice(value: unknown): DeviceView {
     probed: asBool(row.probed),
     status: asText(row.status) || "unverified",
     createdAt: asText(row.createdAt),
+    ...(asText(row.source) !== "" ? { source: asText(row.source) } : {}),
   };
 }
 
@@ -190,6 +196,41 @@ export function parseDeviceDependencies(value: unknown): DeviceDependencies | nu
 export async function loadDevices(http: KeelHttp): Promise<DeviceView[]> {
   const response = await http.request("/v1/devices");
   return parseDeviceList(await response.json());
+}
+
+/** `POST /v1/devices/{id}/probe`: the server re-runs the reachability check and
+ * records the fact. The answer is the updated row; a failed probe answers a
+ * typed code (`device_probe_failed`) and the row keeps the status the server
+ * recorded (offline), so the caller re-reads instead of guessing. */
+export async function probeDevice(http: KeelHttp, deviceID: string): Promise<DeviceView> {
+  const response = await http.request(`/v1/devices/${encodeURIComponent(deviceID)}/probe`, { method: "POST" });
+  const body = asRecord(await response.json());
+  const row = asRecord(body.device);
+  if (asText(row.deviceId) === "") throw new Error("the server returned no probed device");
+  return parseDevice(row);
+}
+
+/** `POST /v1/devices`: admission. The server probes by default and writes the
+ * row (plus its `device://<id>` root sandbox) only when the probe passed; a
+ * skipped probe stores `probed=false, status=unverified` and the answer says
+ * so. The id is derived from the name, exactly as the CLI does. */
+export async function addDevice(
+  http: KeelHttp,
+  input: { name: string; sshAddress: string; skipProbe: boolean },
+): Promise<DeviceView> {
+  const response = await http.request("/v1/devices", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: input.name,
+      sshAddress: input.sshAddress,
+      ...(input.skipProbe ? { skipProbe: true } : {}),
+    }),
+  });
+  const body = asRecord(await response.json());
+  const row = asRecord(body.device);
+  if (asText(row.deviceId) === "") throw new Error("the server returned no admitted device");
+  return parseDevice(row);
 }
 
 export async function loadDeviceDependencies(http: KeelHttp, deviceID: string): Promise<DeviceDependencies> {

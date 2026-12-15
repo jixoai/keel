@@ -1175,9 +1175,13 @@ class KeelStore {
       if (me) {
         // `?denyModelRead=1` (fixture only) strips the key so the permission
         // face can be screenshotted inside the real app shell; the identity
-        // stays the tenant's own account.
+        // stays the tenant's own account. The device/sandbox keys follow the
+        // same rule (`denyDeviceRead`, `denySandboxRead`, `denySandboxManage`).
         const permissions = { ...me.permissions };
         if (this.devFlag("denyModelRead")) delete permissions["model.read"];
+        if (this.devFlag("denyDeviceRead")) delete permissions["device.read"];
+        if (this.devFlag("denySandboxRead")) delete permissions["sandbox.read"];
+        if (this.devFlag("denySandboxManage")) delete permissions["sandbox.manage"];
         this.identity.set(me);
         setEffectivePermissions(permissions, me.isSuperAdmin);
       } else {

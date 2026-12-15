@@ -518,6 +518,14 @@ const CURRENT_PERMISSIONS: Record<string, PermissionScope> = {
   "board.read": "tenant",
   "board.write": "tenant",
   "board.manage": "tenant",
+  // Devices and device-bound Sandboxes (change keel-work-ia slice C). The demo
+  // tenant's owner holds both reads and both manages, so the development
+  // transport can draw the management surfaces; `?denyDeviceRead=1` and
+  // `?denySandboxRead=1` strip them for the permission faces.
+  "device.read": "tenant",
+  "device.manage": "tenant",
+  "sandbox.read": "tenant",
+  "sandbox.manage": "tenant",
 };
 
 const fixtureScopeRank = (scope: PermissionScope): number =>
