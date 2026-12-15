@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#327 identity icon palettes — before/after evidence</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 15px/1.55 system-ui, -apple-system, "Segoe UI", "PingFang SC", sans-serif; margin: 0 auto; max-width: 1500px; padding: 28px; background: Canvas; color: CanvasText; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  h2 { margin-top: 38px; border-bottom: 1px solid color-mix(in srgb, CanvasText 18%, transparent); padding-bottom: 6px; }
+  h3 { margin: 0 0 10px; font-size: 16px; }
+  p.meta, p.note { color: color-mix(in srgb, CanvasText 65%, transparent); }
+  code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 24px; }
+  th, td { border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: color-mix(in srgb, CanvasText 7%, transparent); }
+  .pass { color: #15803d; font-weight: 600; }
+  .fail { color: #b91c1c; font-weight: 700; }
+  .verdict { display: inline-block; padding: 4px 10px; border-radius: 999px; font-weight: 700; margin-right: 8px; }
+  .verdict.pass { background: #dcfce7; color: #14532d; }
+  .verdict.fail { background: #fee2e2; color: #7f1d1d; }
+  .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+  figure { margin: 0; }
+  figure img { display: block; max-width: 100%; border: 1px solid color-mix(in srgb, CanvasText 18%, transparent); border-radius: 8px; background: #fff; }
+  figcaption { font-size: 12px; color: color-mix(in srgb, CanvasText 65%, transparent); margin-top: 4px; max-width: 280px; }
+  .card { border: 1px solid color-mix(in srgb, CanvasText 16%, transparent); border-radius: 12px; padding: 16px; margin: 18px 0; }
+  .hash { font-size: 12px; margin: 10px 0 0; }
+  .icon img { image-rendering: auto; }
+</style>
+</head>
+<body>
+<h1>#327 · Identity icon images bake the save-time theme palette</h1>
+<p class="meta">Decision: option 1 — a theme-neutral, contrast-aware palette shared by preview and save. Recipe: <code>{&quot;text&quot;:&quot;🚀发&quot;,&quot;pattern&quot;:&quot;dots&quot;,&quot;gradientStart&quot;:&quot;#2563eb&quot;,&quot;gradientEnd&quot;:&quot;#14b8a6&quot;,&quot;angle&quot;:135,&quot;shape&quot;:&quot;rounded&quot;}</code>.</p>
+<p>
+  <span class="verdict pass">after PASS</span>
+  <span class="verdict fail">before FAIL</span>
+  <span class="verdict pass">UNCOVERED=0</span>
+</p>
+<p class="note">
+  The capture drives a packaged web build in fixture mode (<code>?fixture=1</code>) with Playwright over the system Chrome,
+  at 1280 and 390 in dark and light. Each run creates one project with text <code>🚀发</code>, dots and the
+  <code>#2563eb → #14b8a6</code> gradient, hashes the editor preview bytes and the stored project-logo blob bytes, and
+  compares them. Browser evidence is real; the web <em>test</em> target remains blocked by the documented nsh 0.9.0
+  defect (<code>nsh-testing</code> wasm build), so the automated unit assertions run on the TUI target.
+</p>
+
+<h2>Provenance</h2>
+<table>
+  <tr><th>side</th><th>code head</th><th>build</th></tr>
+  <tr><td>before</td><td><code>394b93d21fdd6c3147863cea62545f7ad71907f8</code></td><td><code>git worktree add --detach /tmp/keel-327-before-worktree origin/main &amp;&amp; cd /tmp/keel-327-before-worktree/web &amp;&amp; nsh package --target web -o /tmp/keel-327-before</code></td></tr>
+  <tr><td>after</td><td><code>a6860f07e7391440bcb0334c1d04394c5298682f</code></td><td><code>cd web &amp;&amp; nsh package --target web -o /tmp/keel-327-after</code></td></tr>
+</table>
+
+<h2>Verdict</h2>
+<table>
+  <tr><th>side</th><th>theme-independent</th><th>distinct preview hashes (dark/light)</th><th>preview == stored</th><th>page errors</th></tr>
+  <tr><td>before</td><td class="fail">false</td><td>c13f3254cf1a56d5 · 58091fac65701d00</td><td class="pass">true</td><td class="pass">0</td></tr>
+  <tr><td>after</td><td class="pass">true</td><td>997a765aadc5b7b5</td><td class="pass">true</td><td class="pass">0</td></tr>
+</table>
+<p class="note">Before: dark and light each match their own save (the palette is read from the live theme), but the two themes produce different bytes. After: all four runs produce one identical palette, and each preview matches the stored blob byte-for-byte.</p>
+
+<h2>After (theme-neutral)</h2>
+
+  <section class="card">
+    <h3>dark · 1280px</h3>
+    <div class="row">
+      <figure><a href="screens/after-dark-1280-projects-before.png"><img src="screens/after-dark-1280-projects-before.png" loading="lazy" alt="Projects list (before create)"></a><figcaption>Projects list (before create)</figcaption></figure>
+      <figure><a href="screens/after-dark-1280-project-create.png"><img src="screens/after-dark-1280-project-create.png" loading="lazy" alt="New Project preview (before save)"></a><figcaption>New Project preview (before save)</figcaption></figure>
+      <figure><a href="screens/after-dark-1280-projects-after.png"><img src="screens/after-dark-1280-projects-after.png" loading="lazy" alt="Projects list (saved logo)"></a><figcaption>Projects list (saved logo)</figcaption></figure>
+      <figure><a href="icons/after-dark-1280-preview.png"><img src="icons/after-dark-1280-preview.png" loading="lazy" alt="Rendered preview bytes (128×128)"></a><figcaption>Rendered preview bytes (128×128)</figcaption></figure>
+      <figure><a href="icons/after-dark-1280-stored.png"><img src="icons/after-dark-1280-stored.png" loading="lazy" alt="Stored blob bytes (128×128)"></a><figcaption>Stored blob bytes (128×128)</figcaption></figure>
+    </div>
+    <p class="hash">preview <code>997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8</code><br>stored <code>997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8</code> · 18854 bytes</p>
+  </section>
+  <section class="card">
+    <h3>dark · 390px</h3>
+    <div class="row">
+      <figure><a href="screens/after-dark-390-projects-before.png"><img src="screens/after-dark-390-projects-before.png" loading="lazy" alt="Projects list (before create)"></a><figcaption>Projects list (before create)</figcaption></figure>
+      <figure><a href="screens/after-dark-390-project-create.png"><img src="screens/after-dark-390-project-create.png" loading="lazy" alt="New Project preview (before save)"></a><figcaption>New Project preview (before save)</figcaption></figure>
+      <figure><a href="screens/after-dark-390-projects-after.png"><img src="screens/after-dark-390-projects-after.png" loading="lazy" alt="Projects list (saved logo)"></a><figcaption>Projects list (saved logo)</figcaption></figure>
+      <figure><a href="icons/after-dark-390-preview.png"><img src="icons/after-dark-390-preview.png" loading="lazy" alt="Rendered preview bytes (128×128)"></a><figcaption>Rendered preview bytes (128×128)</figcaption></figure>
+      <figure><a href="icons/after-dark-390-stored.png"><img src="icons/after-dark-390-stored.png" loading="lazy" alt="Stored blob bytes (128×128)"></a><figcaption>Stored blob bytes (128×128)</figcaption></figure>
+    </div>
+    <p class="hash">preview <code>997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8</code><br>stored <code>997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8</code> · 18854 bytes</p>
+  </section>
+  <section class="card">
+    <h3>light · 1280px</h3>
+    <div class="row">
+      <figure><a href="screens/after-light-1280-projects-before.png"><img src="screens/after-light-1280-projects-before.png" loading="lazy" alt="Projects list (before create)"></a><figcaption>Projects list (before create)</figcaption></figure>
+      <figure><a href="screens/after-light-1280-project-create.png"><img src="screens/after-light-1280-project-create.png" loading="lazy" alt="New Project preview (before save)"></a><figcaption>New Project preview (before save)</figcaption></figure>
+      <figure><a href="screens/after-light-1280-projects-after.png"><img src="screens/after-light-1280-projects-after.png" loading="lazy" alt="Projects list (saved logo)"></a><figcaption>Projects list (saved logo)</figcaption></figure>
+      <figure><a href="icons/after-light-1280-preview.png"><img src="icons/after-light-1280-preview.png" loading="lazy" alt="Rendered preview bytes (128×128)"></a><figcaption>Rendered preview bytes (128×128)</figcaption></figure>
+      <figure><a href="icons/after-light-1280-stored.png"><img src="icons/after-light-1280-stored.png" loading="lazy" alt="Stored blob bytes (128×128)"></a><figcaption>Stored blob bytes (128×128)</figcaption></figure>
+    </div>
+    <p class="hash">preview <code>997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8</code><br>stored <code>997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8</code> · 18854 bytes</p>
+  </section>
+  <section class="card">
+    <h3>light · 390px</h3>
+    <div class="row">
+      <figure><a href="screens/after-light-390-projects-before.png"><img src="screens/after-light-390-projects-before.png" loading="lazy" alt="Projects list (before create)"></a><figcaption>Projects list (before create)</figcaption></figure>
+      <figure><a href="screens/after-light-390-project-create.png"><img src="screens/after-light-390-project-create.png" loading="lazy" alt="New Project preview (before save)"></a><figcaption>New Project preview (before save)</figcaption></figure>
+      <figure><a href="screens/after-light-390-projects-after.png"><img src="screens/after-light-390-projects-after.png" loading="lazy" alt="Projects list (saved logo)"></a><figcaption>Projects list (saved logo)</figcaption></figure>
+      <figure><a href="icons/after-light-390-preview.png"><img src="icons/after-light-390-preview.png" loading="lazy" alt="Rendered preview bytes (128×128)"></a><figcaption>Rendered preview bytes (128×128)</figcaption></figure>
+      <figure><a href="icons/after-light-390-stored.png"><img src="icons/after-light-390-stored.png" loading="lazy" alt="Stored blob bytes (128×128)"></a><figcaption>Stored blob bytes (128×128)</figcaption></figure>
+    </div>
+    <p class="hash">preview <code>997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8</code><br>stored <code>997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8</code> · 18854 bytes</p>
+  </section>
+<table><tr><th>theme</th><th>width</th><th>preview sha256 (16)</th><th>stored sha256 (16)</th><th>preview/save</th><th>page errors</th></tr>
+  <tr>
+    <td>dark</td>
+    <td>1280</td>
+    <td><code>997a765aadc5b7b5</code></td>
+    <td><code>997a765aadc5b7b5</code></td>
+    <td class="pass">byte-identical</td>
+    <td class="pass">0</td>
+  </tr>
+  <tr>
+    <td>dark</td>
+    <td>390</td>
+    <td><code>997a765aadc5b7b5</code></td>
+    <td><code>997a765aadc5b7b5</code></td>
+    <td class="pass">byte-identical</td>
+    <td class="pass">0</td>
+  </tr>
+  <tr>
+    <td>light</td>
+    <td>1280</td>
+    <td><code>997a765aadc5b7b5</code></td>
+    <td><code>997a765aadc5b7b5</code></td>
+    <td class="pass">byte-identical</td>
+    <td class="pass">0</td>
+  </tr>
+  <tr>
+    <td>light</td>
+    <td>390</td>
+    <td><code>997a765aadc5b7b5</code></td>
+    <td><code>997a765aadc5b7b5</code></td>
+    <td class="pass">byte-identical</td>
+    <td class="pass">0</td>
+  </tr></table>
+
+<h2>Before (origin/main)</h2>
+
+  <section class="card">
+    <h3>dark · 1280px</h3>
+    <div class="row">
+      <figure><a href="screens/before-dark-1280-projects-before.png"><img src="screens/before-dark-1280-projects-before.png" loading="lazy" alt="Projects list (before create)"></a><figcaption>Projects list (before create)</figcaption></figure>
+      <figure><a href="screens/before-dark-1280-project-create.png"><img src="screens/before-dark-1280-project-create.png" loading="lazy" alt="New Project preview (before save)"></a><figcaption>New Project preview (before save)</figcaption></figure>
+      <figure><a href="screens/before-dark-1280-projects-after.png"><img src="screens/before-dark-1280-projects-after.png" loading="lazy" alt="Projects list (saved logo)"></a><figcaption>Projects list (saved logo)</figcaption></figure>
+      <figure><a href="icons/before-dark-1280-preview.png"><img src="icons/before-dark-1280-preview.png" loading="lazy" alt="Rendered preview bytes (128×128)"></a><figcaption>Rendered preview bytes (128×128)</figcaption></figure>
+      <figure><a href="icons/before-dark-1280-stored.png"><img src="icons/before-dark-1280-stored.png" loading="lazy" alt="Stored blob bytes (128×128)"></a><figcaption>Stored blob bytes (128×128)</figcaption></figure>
+    </div>
+    <p class="hash">preview <code>c13f3254cf1a56d5939ee033a087c9a8e64fb89242ae991f74d0b038870089b2</code><br>stored <code>c13f3254cf1a56d5939ee033a087c9a8e64fb89242ae991f74d0b038870089b2</code> · 19194 bytes</p>
+  </section>
+  <section class="card">
+    <h3>dark · 390px</h3>
+    <div class="row">
+      <figure><a href="screens/before-dark-390-projects-before.png"><img src="screens/before-dark-390-projects-before.png" loading="lazy" alt="Projects list (before create)"></a><figcaption>Projects list (before create)</figcaption></figure>
+      <figure><a href="screens/before-dark-390-project-create.png"><img src="screens/before-dark-390-project-create.png" loading="lazy" alt="New Project preview (before save)"></a><figcaption>New Project preview (before save)</figcaption></figure>
+      <figure><a href="screens/before-dark-390-projects-after.png"><img src="screens/before-dark-390-projects-after.png" loading="lazy" alt="Projects list (saved logo)"></a><figcaption>Projects list (saved logo)</figcaption></figure>
+      <figure><a href="icons/before-dark-390-preview.png"><img src="icons/before-dark-390-preview.png" loading="lazy" alt="Rendered preview bytes (128×128)"></a><figcaption>Rendered preview bytes (128×128)</figcaption></figure>
+      <figure><a href="icons/before-dark-390-stored.png"><img src="icons/before-dark-390-stored.png" loading="lazy" alt="Stored blob bytes (128×128)"></a><figcaption>Stored blob bytes (128×128)</figcaption></figure>
+    </div>
+    <p class="hash">preview <code>c13f3254cf1a56d5939ee033a087c9a8e64fb89242ae991f74d0b038870089b2</code><br>stored <code>c13f3254cf1a56d5939ee033a087c9a8e64fb89242ae991f74d0b038870089b2</code> · 19194 bytes</p>
+  </section>
+  <section class="card">
+    <h3>light · 1280px</h3>
+    <div class="row">
+      <figure><a href="screens/before-light-1280-projects-before.png"><img src="screens/before-light-1280-projects-before.png" loading="lazy" alt="Projects list (before create)"></a><figcaption>Projects list (before create)</figcaption></figure>
+      <figure><a href="screens/before-light-1280-project-create.png"><img src="screens/before-light-1280-project-create.png" loading="lazy" alt="New Project preview (before save)"></a><figcaption>New Project preview (before save)</figcaption></figure>
+      <figure><a href="screens/before-light-1280-projects-after.png"><img src="screens/before-light-1280-projects-after.png" loading="lazy" alt="Projects list (saved logo)"></a><figcaption>Projects list (saved logo)</figcaption></figure>
+      <figure><a href="icons/before-light-1280-preview.png"><img src="icons/before-light-1280-preview.png" loading="lazy" alt="Rendered preview bytes (128×128)"></a><figcaption>Rendered preview bytes (128×128)</figcaption></figure>
+      <figure><a href="icons/before-light-1280-stored.png"><img src="icons/before-light-1280-stored.png" loading="lazy" alt="Stored blob bytes (128×128)"></a><figcaption>Stored blob bytes (128×128)</figcaption></figure>
+    </div>
+    <p class="hash">preview <code>58091fac65701d007de823aa2cc26348df4aeaaee662b975fa7d8d8463aba909</code><br>stored <code>58091fac65701d007de823aa2cc26348df4aeaaee662b975fa7d8d8463aba909</code> · 18699 bytes</p>
+  </section>
+  <section class="card">
+    <h3>light · 390px</h3>
+    <div class="row">
+      <figure><a href="screens/before-light-390-projects-before.png"><img src="screens/before-light-390-projects-before.png" loading="lazy" alt="Projects list (before create)"></a><figcaption>Projects list (before create)</figcaption></figure>
+      <figure><a href="screens/before-light-390-project-create.png"><img src="screens/before-light-390-project-create.png" loading="lazy" alt="New Project preview (before save)"></a><figcaption>New Project preview (before save)</figcaption></figure>
+      <figure><a href="screens/before-light-390-projects-after.png"><img src="screens/before-light-390-projects-after.png" loading="lazy" alt="Projects list (saved logo)"></a><figcaption>Projects list (saved logo)</figcaption></figure>
+      <figure><a href="icons/before-light-390-preview.png"><img src="icons/before-light-390-preview.png" loading="lazy" alt="Rendered preview bytes (128×128)"></a><figcaption>Rendered preview bytes (128×128)</figcaption></figure>
+      <figure><a href="icons/before-light-390-stored.png"><img src="icons/before-light-390-stored.png" loading="lazy" alt="Stored blob bytes (128×128)"></a><figcaption>Stored blob bytes (128×128)</figcaption></figure>
+    </div>
+    <p class="hash">preview <code>58091fac65701d007de823aa2cc26348df4aeaaee662b975fa7d8d8463aba909</code><br>stored <code>58091fac65701d007de823aa2cc26348df4aeaaee662b975fa7d8d8463aba909</code> · 18699 bytes</p>
+  </section>
+<table><tr><th>theme</th><th>width</th><th>preview sha256 (16)</th><th>stored sha256 (16)</th><th>preview/save</th><th>page errors</th></tr>
+  <tr>
+    <td>dark</td>
+    <td>1280</td>
+    <td><code>c13f3254cf1a56d5</code></td>
+    <td><code>c13f3254cf1a56d5</code></td>
+    <td class="pass">byte-identical</td>
+    <td class="pass">0</td>
+  </tr>
+  <tr>
+    <td>dark</td>
+    <td>390</td>
+    <td><code>c13f3254cf1a56d5</code></td>
+    <td><code>c13f3254cf1a56d5</code></td>
+    <td class="pass">byte-identical</td>
+    <td class="pass">0</td>
+  </tr>
+  <tr>
+    <td>light</td>
+    <td>1280</td>
+    <td><code>58091fac65701d00</code></td>
+    <td><code>58091fac65701d00</code></td>
+    <td class="pass">byte-identical</td>
+    <td class="pass">0</td>
+  </tr>
+  <tr>
+    <td>light</td>
+    <td>390</td>
+    <td><code>58091fac65701d00</code></td>
+    <td><code>58091fac65701d00</code></td>
+    <td class="pass">byte-identical</td>
+    <td class="pass">0</td>
+  </tr></table>
+</body>
+</html>

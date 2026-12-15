@@ -1,0 +1,189 @@
+{
+  "before": {
+    "label": "before",
+    "codeHead": "394b93d21fdd6c3147863cea62545f7ad71907f8",
+    "packageCommand": "git worktree add --detach /tmp/keel-327-before-worktree origin/main && cd /tmp/keel-327-before-worktree/web && nsh package --target web -o /tmp/keel-327-before",
+    "webDir": "/tmp/keel-327-before/Keel",
+    "generatedAt": "2026-12-15T00:34:46.890Z",
+    "fixtureUrl": "http://127.0.0.1:13680/?fixture=1",
+    "recipe": {
+      "text": "🚀发",
+      "pattern": "dots",
+      "gradientStart": "#2563eb",
+      "gradientEnd": "#14b8a6",
+      "angle": 135,
+      "shape": "rounded"
+    },
+    "results": [
+      {
+        "scheme": "dark",
+        "width": 1280,
+        "name": "主题中性验证",
+        "preview": {
+          "bytes": 19194,
+          "sha256": "c13f3254cf1a56d5939ee033a087c9a8e64fb89242ae991f74d0b038870089b2",
+          "srcKind": "blob"
+        },
+        "stored": {
+          "bytes": 19194,
+          "sha256": "c13f3254cf1a56d5939ee033a087c9a8e64fb89242ae991f74d0b038870089b2",
+          "srcKind": "blob"
+        },
+        "sameBytes": true,
+        "errors": []
+      },
+      {
+        "scheme": "dark",
+        "width": 390,
+        "name": "主题中性验证",
+        "preview": {
+          "bytes": 19194,
+          "sha256": "c13f3254cf1a56d5939ee033a087c9a8e64fb89242ae991f74d0b038870089b2",
+          "srcKind": "blob"
+        },
+        "stored": {
+          "bytes": 19194,
+          "sha256": "c13f3254cf1a56d5939ee033a087c9a8e64fb89242ae991f74d0b038870089b2",
+          "srcKind": "blob"
+        },
+        "sameBytes": true,
+        "errors": []
+      },
+      {
+        "scheme": "light",
+        "width": 1280,
+        "name": "主题中性验证",
+        "preview": {
+          "bytes": 18699,
+          "sha256": "58091fac65701d007de823aa2cc26348df4aeaaee662b975fa7d8d8463aba909",
+          "srcKind": "blob"
+        },
+        "stored": {
+          "bytes": 18699,
+          "sha256": "58091fac65701d007de823aa2cc26348df4aeaaee662b975fa7d8d8463aba909",
+          "srcKind": "blob"
+        },
+        "sameBytes": true,
+        "errors": []
+      },
+      {
+        "scheme": "light",
+        "width": 390,
+        "name": "主题中性验证",
+        "preview": {
+          "bytes": 18699,
+          "sha256": "58091fac65701d007de823aa2cc26348df4aeaaee662b975fa7d8d8463aba909",
+          "srcKind": "blob"
+        },
+        "stored": {
+          "bytes": 18699,
+          "sha256": "58091fac65701d007de823aa2cc26348df4aeaaee662b975fa7d8d8463aba909",
+          "srcKind": "blob"
+        },
+        "sameBytes": true,
+        "errors": []
+      }
+    ],
+    "allPreviewStoredEqual": true,
+    "distinctPreviewHashes": [
+      "c13f3254cf1a56d5939ee033a087c9a8e64fb89242ae991f74d0b038870089b2",
+      "58091fac65701d007de823aa2cc26348df4aeaaee662b975fa7d8d8463aba909"
+    ],
+    "themeIndependent": false,
+    "pageErrors": [],
+    "uncovered": []
+  },
+  "after": {
+    "label": "after",
+    "codeHead": "a6860f07e7391440bcb0334c1d04394c5298682f",
+    "packageCommand": "cd web && nsh package --target web -o /tmp/keel-327-after",
+    "webDir": "/tmp/keel-327-after/Keel",
+    "generatedAt": "2026-12-15T00:34:12.253Z",
+    "fixtureUrl": "http://127.0.0.1:13680/?fixture=1",
+    "recipe": {
+      "text": "🚀发",
+      "pattern": "dots",
+      "gradientStart": "#2563eb",
+      "gradientEnd": "#14b8a6",
+      "angle": 135,
+      "shape": "rounded"
+    },
+    "results": [
+      {
+        "scheme": "dark",
+        "width": 1280,
+        "name": "主题中性验证",
+        "preview": {
+          "bytes": 18854,
+          "sha256": "997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8",
+          "srcKind": "blob"
+        },
+        "stored": {
+          "bytes": 18854,
+          "sha256": "997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8",
+          "srcKind": "blob"
+        },
+        "sameBytes": true,
+        "errors": []
+      },
+      {
+        "scheme": "dark",
+        "width": 390,
+        "name": "主题中性验证",
+        "preview": {
+          "bytes": 18854,
+          "sha256": "997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8",
+          "srcKind": "blob"
+        },
+        "stored": {
+          "bytes": 18854,
+          "sha256": "997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8",
+          "srcKind": "blob"
+        },
+        "sameBytes": true,
+        "errors": []
+      },
+      {
+        "scheme": "light",
+        "width": 1280,
+        "name": "主题中性验证",
+        "preview": {
+          "bytes": 18854,
+          "sha256": "997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8",
+          "srcKind": "blob"
+        },
+        "stored": {
+          "bytes": 18854,
+          "sha256": "997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8",
+          "srcKind": "blob"
+        },
+        "sameBytes": true,
+        "errors": []
+      },
+      {
+        "scheme": "light",
+        "width": 390,
+        "name": "主题中性验证",
+        "preview": {
+          "bytes": 18854,
+          "sha256": "997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8",
+          "srcKind": "blob"
+        },
+        "stored": {
+          "bytes": 18854,
+          "sha256": "997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8",
+          "srcKind": "blob"
+        },
+        "sameBytes": true,
+        "errors": []
+      }
+    ],
+    "allPreviewStoredEqual": true,
+    "distinctPreviewHashes": [
+      "997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8"
+    ],
+    "themeIndependent": true,
+    "pageErrors": [],
+    "uncovered": []
+  }
+}
