@@ -122,8 +122,8 @@ Usage:
   keel bot <cmd>         Manage Bots (list|show|create|update|archive|start|keys|key-create|key-revoke)
   keel project <cmd>     Manage Projects (list|create|update|archive|member|session)
   keel device <cmd>      Manage SSH devices (list|add|remove|probe; add probes reachability by default)
-  keel sandbox <cmd>     Manage device-bound sandboxes (list|create|delete|grant|revoke)
-  keel session <cmd>     Pin sessions (pin|unpin|pins|reorder)
+  keel sandbox <cmd>     Manage device-bound sandboxes (list|show|create|delete|grant|revoke)
+  keel session <cmd>     Pin sessions (pin|unpin|pins|reorder) and read their sandbox selection
   keel team-bot <cmd>    Manage TeamBots (list|show|create|update|archive|roster|start)
   keel model <cmd>       Read/manage the model registry (providers|list|show|catalog|provider ...)
   keel skills <cmd>      Manage the tenant skill library (list|show|install|update|pin|unpin|remove|sources)

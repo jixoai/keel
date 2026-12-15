@@ -233,7 +233,7 @@ func TestSandboxCLICreateListDelete(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("sandbox list human exit=%d stderr=%s", code, stderr)
 	}
-	for _, want := range []string{"SANDBOX", "device://local", "sandbox://local/support", "read,write"} {
+	for _, want := range []string{"ADDRESS", "DEVICE", "PARENT", "OWNER", "ACCESS", "device://local", "sandbox://local/support", "read,write"} {
 		if !strings.Contains(stdout, want) {
 			t.Fatalf("human list missing %q:\n%s", want, stdout)
 		}

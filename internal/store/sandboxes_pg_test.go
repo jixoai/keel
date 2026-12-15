@@ -57,7 +57,7 @@ func TestPGSandboxTreeConstraints(t *testing.T) {
 		t.Fatalf("child = %+v", child)
 	}
 	createSandboxRow(t, st, tenant, bot.ID, "local", "sandbox://local/support/refunds", "sandbox://local/support")
-	if list, err := st.ListSandboxes(ctx, tenant, "local", 0); err != nil || len(list) != 3 {
+	if list, err := st.ListSandboxes(ctx, tenant, SandboxListFilter{DeviceID: "local", Caller: SandboxCaller{Manage: true}}, 0); err != nil || len(list) != 3 {
 		t.Fatalf("list local = %d err=%v", len(list), err)
 	}
 
@@ -206,10 +206,10 @@ func TestPGSandboxDeviceRemovalAndTenancy(t *testing.T) {
 	otherAccount, _, _, otherBot := identityFixture(t, st)
 	otherTenant := otherAccount.TenantID
 	pgSandboxDevice(t, st, otherTenant, "local", "ssh://deploy@10.0.4.99:22", otherBot.ID)
-	if list, err := st.ListSandboxes(ctx, tenant, "", 0); err != nil || len(list) != 0 {
+	if list, err := st.ListSandboxes(ctx, tenant, SandboxListFilter{Caller: SandboxCaller{Manage: true}}, 0); err != nil || len(list) != 0 {
 		t.Fatalf("owner list after own device removal = %+v err=%v", list, err)
 	}
-	if list, err := st.ListSandboxes(ctx, otherTenant, "", 0); err != nil || len(list) != 1 {
+	if list, err := st.ListSandboxes(ctx, otherTenant, SandboxListFilter{Caller: SandboxCaller{Manage: true}}, 0); err != nil || len(list) != 1 {
 		t.Fatalf("other tenant list = %+v err=%v, want its own root", list, err)
 	}
 	if err := st.DeleteSandbox(ctx, otherTenant, "device://local"); !errors.Is(err, ErrSandboxDeviceRoot) {

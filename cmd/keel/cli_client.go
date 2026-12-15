@@ -162,10 +162,12 @@ type apiError struct {
 	Fields     []botteam.FieldError
 	Issues     []modelcfg.Issue
 	References []map[string]any
-	// Reason/RequiredKey are the permission engine's 403 detail: what the
-	// caller lacks, when the refusal is a missing grant or relation.
+	// Reason/RequiredKey/Scope are the permission engine's 403 detail: what the
+	// caller lacks, at which scope, when the refusal is a missing grant or
+	// relation.
 	Reason      string
 	RequiredKey string
+	Scope       string
 	// Total is the server's real reference count; References may be bounded by
 	// the server (the session list is capped). Truncated marks that gap so the
 	// CLI can say "and N more" instead of pretending the list is complete.
@@ -346,6 +348,7 @@ func readAPIError(response *http.Response) error {
 		Code         string               `json:"code"`
 		Reason       string               `json:"reason"`
 		RequiredKey  string               `json:"requiredKey"`
+		Scope        string               `json:"scope"`
 		Fields       []botteam.FieldError `json:"fields"`
 		Issues       []modelcfg.Issue     `json:"issues"`
 		References   []map[string]any     `json:"references"`
@@ -359,6 +362,7 @@ func readAPIError(response *http.Response) error {
 		out.Code = envelope.Code
 		out.Reason = envelope.Reason
 		out.RequiredKey = envelope.RequiredKey
+		out.Scope = envelope.Scope
 		out.Fields = envelope.Fields
 		out.Issues = envelope.Issues
 		out.References = envelope.References

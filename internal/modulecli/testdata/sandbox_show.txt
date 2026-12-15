@@ -1,0 +1,15 @@
+address           sandbox://local/support
+device            local
+parent            device://local
+owner             owner
+access            read
+allow paths       /srv/support
+deny paths        -
+allow commands    ls, cat
+deny commands     -
+profile           unbound
+effective access  read,write
+project grant     0b6f6f3e-0b1f-4c2f-9d43-6a1b1e9a0001 (read)
+bot grant         bot-runner (read,write)
+created           2026-12-15T09:05:00Z
+updated           2026-12-15T09:06:00Z

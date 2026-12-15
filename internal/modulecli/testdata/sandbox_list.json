@@ -1,0 +1,35 @@
+{
+  "sandboxes": [
+    {
+      "sandboxId": "device://local",
+      "deviceId": "local",
+      "parentAddress": "",
+      "ownerBotId": "owner",
+      "access": "read,write",
+      "allowPaths": [],
+      "denyPaths": [],
+      "allowCommands": [],
+      "denyCommands": [],
+      "createdAt": "2026-12-15T09:00:00Z",
+      "updatedAt": "2026-12-15T09:00:00Z"
+    },
+    {
+      "sandboxId": "sandbox://local/support",
+      "deviceId": "local",
+      "parentAddress": "device://local",
+      "ownerBotId": "owner",
+      "access": "read",
+      "allowPaths": [
+        "/srv/support"
+      ],
+      "denyPaths": [],
+      "allowCommands": [
+        "ls",
+        "cat"
+      ],
+      "denyCommands": [],
+      "createdAt": "2026-12-15T09:05:00Z",
+      "updatedAt": "2026-12-15T09:06:00Z"
+    }
+  ]
+}

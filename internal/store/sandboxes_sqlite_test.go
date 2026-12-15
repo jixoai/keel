@@ -139,7 +139,7 @@ func TestSQLiteSandboxTreeCreateReadAndConstraints(t *testing.T) {
 	}
 	grandchild := createSandboxRow(t, st, tenant, bot.ID, deviceID, "sandbox://local/support/refunds", "sandbox://local/support")
 
-	list, err := st.ListSandboxes(ctx, tenant, deviceID, 0)
+	list, err := st.ListSandboxes(ctx, tenant, SandboxListFilter{DeviceID: deviceID, Caller: SandboxCaller{Manage: true}}, 0)
 	if err != nil || len(list) != 3 {
 		t.Fatalf("list = %d err=%v", len(list), err)
 	}
@@ -446,7 +446,7 @@ func TestSQLiteSandboxCrossTenantIsolation(t *testing.T) {
 	if _, err := st.GetSandbox(ctx, otherTenant, "device://local"); !errors.Is(err, ErrSandboxNotFound) {
 		t.Fatalf("foreign sandbox get err = %v, want ErrSandboxNotFound", err)
 	}
-	if list, err := st.ListSandboxes(ctx, otherTenant, "", 0); err != nil || len(list) != 1 || list[0].DeviceID != "other" {
+	if list, err := st.ListSandboxes(ctx, otherTenant, SandboxListFilter{Caller: SandboxCaller{Manage: true}}, 0); err != nil || len(list) != 1 || list[0].DeviceID != "other" {
 		t.Fatalf("foreign sandbox list = %+v err=%v, want only its own device", list, err)
 	}
 	if err := st.DeleteSandbox(ctx, otherTenant, "device://local"); !errors.Is(err, ErrSandboxNotFound) {
