@@ -179,7 +179,7 @@ export function Sidebar(props: SidebarProps) {
   // hairline in a group of three or more panels (verified on the TUI host: the
   // panel keeps its space, its children get no layout at all, so the strip is
   // invisible and unreachable).
-  const material = () => resolveShellMaterial({ host: currentShellHost(), surface: "nav" });
+  const material = () => resolveShellMaterial({ host: currentShellHost(), surface: "nav", version: platform.version });
   return (
     <ResizablePanel
       testID={props.testID}
@@ -277,7 +277,7 @@ export function SidebarCollapseStrip(props: {
       // way back to an expanded sidebar.
       focusStyle={focusRing()}
       style={[
-        { alignItems: "center", justifyContent: "center", ...shellSurfaceStyle(resolveShellMaterial({ host: currentShellHost(), surface: "nav" })) },
+        { alignItems: "center", justifyContent: "center", ...shellSurfaceStyle(resolveShellMaterial({ host: currentShellHost(), surface: "nav", version: platform.version })) },
         props.style ?? null,
       ]}
     >

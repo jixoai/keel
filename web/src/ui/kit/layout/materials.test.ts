@@ -5,6 +5,11 @@
 // fails here instead of shipping an unreadable sidebar.
 import { setColorScheme, token } from "nsh";
 import { expect, test } from "nsh/test";
+import booksShellSourceUrl from "../../../screens/books/shell.tsx?url";
+import systemBarSourceUrl from "../../../screens/system-bar.tsx?url";
+import materialsSourceUrl from "./materials.ts?url";
+import sidebarSourceUrl from "./sidebar.tsx?url";
+import workspaceShellSourceUrl from "./workspace-shell.tsx?url";
 import {
   contrastRatio,
   majorVersion,
@@ -24,6 +29,20 @@ test("macOS 26 and later resolves Liquid Glass", () => {
   expect(nav.window).toEqual({ transparent: true, backdrop: "none" });
   const later = resolveShellMaterial({ host: "macos", surface: "nav", version: "27.4" });
   expect(later.kind).toBe("liquid-glass");
+});
+
+test("every shell surface is Liquid Glass from macOS 26.0", () => {
+  for (const surface of ["nav", "topbar"] as const) {
+    for (const version of ["26.0", "26.1.2", "27.4"]) {
+      const plan = resolveShellMaterial({ host: "macos", surface, version });
+      expect(plan.surface).toBe(surface);
+      expect(plan.kind).toBe("liquid-glass");
+      expect(plan.glassEffect).toBe("regular");
+      expect(plan.macos).toBe(undefined);
+      expect(plan.gradient).toBe(false);
+      expect(plan.window).toEqual({ transparent: true, backdrop: "none" });
+    }
+  }
 });
 
 test("macOS before 26 resolves Vibrancy with the AppKit role per surface", () => {
@@ -82,6 +101,80 @@ test("majorVersion reads the leading integer only", () => {
   expect(majorVersion("")).toBe(0);
   expect(majorVersion(undefined)).toBe(0);
   expect(majorVersion("beta")).toBe(0);
+});
+
+/** The call sites of `resolveShellMaterial(` in a source file, with the
+ * argument object's text: enough to prove each call passes `version` without
+ * a browser. */
+function materialCalls(source: string): Array<{ line: number; args: string }> {
+  const needle = "resolveShellMaterial(";
+  const calls: Array<{ line: number; args: string }> = [];
+  let index = source.indexOf(needle);
+  while (index >= 0) {
+    const open = index + needle.length;
+    let cursor = open;
+    let depth = 1;
+    while (cursor < source.length && depth > 0) {
+      const char = source[cursor];
+      if (char === '"' || char === "'" || char === "`") {
+        const quote = char;
+        cursor += 1;
+        while (cursor < source.length) {
+          if (source[cursor] === "\\") {
+            cursor += 2;
+            continue;
+          }
+          if (source[cursor] === quote) {
+            cursor += 1;
+            break;
+          }
+          cursor += 1;
+        }
+        continue;
+      }
+      if (char === "/" && source[cursor + 1] === "/") {
+        while (cursor < source.length && source[cursor] !== "\n") cursor += 1;
+        continue;
+      }
+      if (char === "/" && source[cursor + 1] === "*") {
+        cursor += 2;
+        while (cursor < source.length && !(source[cursor] === "*" && source[cursor + 1] === "/")) cursor += 1;
+        cursor += 2;
+        continue;
+      }
+      if (char === "(") depth += 1;
+      else if (char === ")") depth -= 1;
+      cursor += 1;
+    }
+    calls.push({ line: source.slice(0, index).split("\n").length, args: source.slice(open, Math.max(open, cursor - 1)) });
+    index = source.indexOf(needle, cursor);
+  }
+  return calls;
+}
+
+test("the material call guard notices an omitted version", () => {
+  const [withoutVersion] = materialCalls('resolveShellMaterial({ host: "macos", surface: "nav" })');
+  expect(/\bversion\s*:/.test(withoutVersion.args)).toBe(false);
+  const [withVersion] = materialCalls('resolveShellMaterial({ host: "macos", surface: "nav", version: "26.0" })');
+  expect(/\bversion\s*:/.test(withVersion.args)).toBe(true);
+});
+
+test("every resolveShellMaterial call passes the host's version", async () => {
+  const sources = new Map([
+    ["materials.ts", materialsSourceUrl],
+    ["sidebar.tsx", sidebarSourceUrl],
+    ["workspace-shell.tsx", workspaceShellSourceUrl],
+    ["screens/books/shell.tsx", booksShellSourceUrl],
+    ["screens/system-bar.tsx", systemBarSourceUrl],
+  ]);
+  for (const [name, url] of sources) {
+    const response = await fetch(url);
+    const source = await response.text();
+    const calls = materialCalls(source);
+    expect(calls.length).toBeGreaterThan(0);
+    const missing = calls.filter((call) => !/\bversion\s*:/.test(call.args)).map((call) => `${name}:${call.line}`);
+    expect(missing).toEqual([]);
+  }
 });
 
 test("relative luminance and contrast are WCAG's", () => {

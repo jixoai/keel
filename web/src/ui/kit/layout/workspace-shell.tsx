@@ -28,7 +28,7 @@
 //     style); `workspacePanelRadiusPx()` from `./sidebar` is the value the
 //     chrome rounds with when it draws a panel face.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
-import { effect, signal, Storage, untracked, View, windowSize } from "nsh";
+import { effect, platform, signal, Storage, untracked, View, windowSize } from "nsh";
 import { color, paneMaxRatio, paneWidth, space, workshop, zIndex } from "../tokens";
 import { glassBlur } from "../components/styles";
 import { currentShellHost, resolveShellMaterial, shellSurfaceStyle } from "./materials";
@@ -415,6 +415,7 @@ function ShellColumn(props: { header?: JSX.Element; children: JSX.Element }) {
   const material = resolveShellMaterial({
     host: currentShellHost(),
     surface: "topbar",
+    version: platform.version,
   });
   return (
     <View style={{ flex: 1, minWidth: 0, flexDirection: "column" }}>
