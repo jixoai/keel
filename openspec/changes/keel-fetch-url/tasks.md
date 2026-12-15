@@ -87,3 +87,13 @@
 - [x] 6.4 回归测试：注入 AppendChunk / CompleteBlob / CAS move / cancel 失败
       后 `BlobMetaOf` 返回 `ErrNoBlob` 且无 chunks、无 CAS 孤儿；并发同 sha
       一成一败成功者保留；跨租户共享 CAS 文件保留；rateWindow 清理。
+
+## 7. 复审 P2 修正
+
+- [x] 7.1 去重遇 incomplete 行若 `created_at` 超过 `staleIncompleteUploadAge`（15 分钟）
+      调 `AbortIncompleteBlob` 后重试成为创建者；仅限同租户同 blob id、
+      `complete=false`、`ref_count=0` 的超龄行。新鲜 incomplete 行保持等待语义。
+- [x] 7.2 清理失败日志改为 `Uploader.logger()`：优先 `Thumbnails.Logger`，裸
+      uploader 回退 `slog.Default()`，保证任何调用方至少一条日志。
+- [x] 7.3 回归测试：stale 行被回收后同内容上传成功；fresh incomplete 行保持
+      等待且原行完好；裸 uploader 清理失败日志可见。

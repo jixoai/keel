@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"time"
@@ -50,15 +51,23 @@ type Uploader struct {
 }
 
 type uploadHooks struct {
-	afterCreate  func(tenantID, blobID uuid.UUID)
-	appendChunk  func(tenantID, blobID uuid.UUID, seq int32) error
-	completeBlob func(tenantID, blobID uuid.UUID, chunks int32) error
-	moveCAS      func(tmpPath string, sum []byte) error
+	afterCreate     func(tenantID, blobID uuid.UUID)
+	appendChunk     func(tenantID, blobID uuid.UUID, seq int32) error
+	completeBlob    func(tenantID, blobID uuid.UUID, chunks int32) error
+	moveCAS         func(tmpPath string, sum []byte) error
+	abortIncomplete func(ctx context.Context, tenantID, blobID uuid.UUID) (store.AbortedBlob, bool, error)
 }
 
 const (
 	existingUploadPoll  = 20 * time.Millisecond
 	existingUploadLimit = 2 * time.Second
+	// staleIncompleteUploadAge is how old an incomplete dedupe row must be
+	// before a new uploader reclaims it. Younger incomplete rows are treated as
+	// another upload still in flight (waiting/retrying); older ones are crash
+	// or failed-cleanup leftovers and are aborted so the retry can create a
+	// fresh row. The abort predicate still requires the same tenant, same blob
+	// id, complete=false and ref_count=0.
+	staleIncompleteUploadAge = 15 * time.Minute
 )
 
 func (u *Uploader) applyDefaults() {
@@ -138,6 +147,12 @@ func (u *Uploader) PutDetailed(ctx context.Context, tenantID uuid.UUID, mime str
 		}
 		if metaErr != nil && !errors.Is(metaErr, store.ErrNoBlob) {
 			return store.BlobMeta{}, false, metaErr
+		}
+		if metaErr == nil && !meta.Complete && time.Since(meta.CreatedAt) >= staleIncompleteUploadAge {
+			// A row older than the reclaim age is a crash or failed-cleanup
+			// leftover, not an in-flight upload: abort it (same tenant and
+			// blob id, incomplete only) so the next retry recreates a fresh row.
+			u.abortIncompleteUpload(ctx, tenantID, existingID)
 		}
 		if time.Now().After(deadline) {
 			return store.BlobMeta{}, false, fmt.Errorf("blob: existing upload is incomplete: %w", store.ErrIncompleteBlob)
@@ -257,6 +272,15 @@ func (u *Uploader) moveCAS(tmpPath string, sum []byte) error {
 	return u.moveIntoCAS(tmpPath, sum)
 }
 
+// logger resolves the uploader's logger, falling back to slog.Default so bare
+// Uploader callers (no Thumbnails wired) still leave a cleanup failure log.
+func (u *Uploader) logger() *slog.Logger {
+	if u.Thumbnails != nil && u.Thumbnails.Logger != nil {
+		return u.Thumbnails.Logger
+	}
+	return slog.Default()
+}
+
 // abortIncompleteUpload removes the metadata and chunks of an upload that never
 // completed, then unlinks the local CAS object only when no other blob row
 // (same or another tenant) still names the digest. Cleanup uses a detached,
@@ -265,11 +289,18 @@ func (u *Uploader) moveCAS(tmpPath string, sum []byte) error {
 func (u *Uploader) abortIncompleteUpload(ctx context.Context, tenantID, blobID uuid.UUID) {
 	cleanCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	aborted, removed, err := u.Store.AbortIncompleteBlob(cleanCtx, tenantID, blobID)
+	var (
+		aborted store.AbortedBlob
+		removed bool
+		err     error
+	)
+	if h := u.hooks; h != nil && h.abortIncomplete != nil {
+		aborted, removed, err = h.abortIncomplete(cleanCtx, tenantID, blobID)
+	} else {
+		aborted, removed, err = u.Store.AbortIncompleteBlob(cleanCtx, tenantID, blobID)
+	}
 	if err != nil {
-		if u.Thumbnails != nil && u.Thumbnails.Logger != nil {
-			u.Thumbnails.Logger.Warn("blob abort cleanup failed", "tenant", tenantID, "blob", blobID, "err", err)
-		}
+		u.logger().Warn("blob abort cleanup failed", "tenant", tenantID, "blob", blobID, "err", err)
 		return
 	}
 	if !removed || aborted.Storage != store.StorageLocalCAS || u.CASDir == "" {
@@ -277,8 +308,8 @@ func (u *Uploader) abortIncompleteUpload(ctx context.Context, tenantID, blobID u
 	}
 	exists, err := u.Store.CASBlobExists(cleanCtx, aborted.SHA256)
 	if exists || err != nil {
-		if err != nil && u.Thumbnails != nil && u.Thumbnails.Logger != nil {
-			u.Thumbnails.Logger.Warn("blob abort CAS check failed", "tenant", tenantID, "blob", blobID, "err", err)
+		if err != nil {
+			u.logger().Warn("blob abort CAS check failed", "tenant", tenantID, "blob", blobID, "err", err)
 		}
 		return
 	}
@@ -286,8 +317,8 @@ func (u *Uploader) abortIncompleteUpload(ctx context.Context, tenantID, blobID u
 	if err != nil {
 		return
 	}
-	if err := os.Remove(path); err != nil && !os.IsNotExist(err) && u.Thumbnails != nil && u.Thumbnails.Logger != nil {
-		u.Thumbnails.Logger.Warn("blob abort CAS unlink failed", "tenant", tenantID, "blob", blobID, "err", err)
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		u.logger().Warn("blob abort CAS unlink failed", "tenant", tenantID, "blob", blobID, "err", err)
 	}
 }
 

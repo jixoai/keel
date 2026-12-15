@@ -135,3 +135,13 @@ tenant schema 版本、PG migration 或 `blob_refs` 新列。附件面调查结�
   删除已完整/被引用的对象；CAS 删除前再次检查跨租户引用。
 - `fetchurl.Service` 的每租户速率窗在 `len(rateWindow) > 1024` 或距上次清理
   ≥1 分钟时清理超过 1 分钟的旧窗口，避免租户键无限增长。
+
+## 7. 复审 P2 修正
+
+- `staleIncompleteUploadAge = 15 * time.Minute`（`internal/blob/upload.go`）：
+  去重循环读取 existing 行后，若 `complete=false` 且 `created_at` 超过阈值，视为
+  崩溃/清理失败的遗留行，调用 `abortIncompleteUpload`（仍走 store 的
+  `complete=false AND ref_count=0` + 同租户同 blob id 谓词）后重试
+  `CreateBlob` 成为创建者；新鲜 incomplete 行保持等待/2s 超时语义。
+- 清理失败日志统一走 `Uploader.logger()`：优先 `Thumbnails.Logger`，裸 uploader
+  （无 Thumbnails）回退 `slog.Default()`；不再静默吞掉。

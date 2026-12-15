@@ -277,8 +277,8 @@
       "61": "74335260c4bbc668784f52a3c2986be5bf6efb5aed2788e6069b9e7565b0b7e9"
     },
     "internal/blob/upload.go": {
-      "24": "c0a714e5401b85ea1068bd2093d8aec0995f4c0dc27b092c6a8a2de6a208d015",
-      "39": "e334411c0dc29749bf0bb9a75e1dca7107bf257b1e1af3e96d54696888f12c88"
+      "25": "c0a714e5401b85ea1068bd2093d8aec0995f4c0dc27b092c6a8a2de6a208d015",
+      "40": "e334411c0dc29749bf0bb9a75e1dca7107bf257b1e1af3e96d54696888f12c88"
     },
     "internal/browserport/audit.go": {
       "7": "f9f7703d34bf2c2cb418e94524837a4bf2728b26d1939402e7b45daa652e71e1"
@@ -1211,8 +1211,8 @@
       "internal/blob/gc.go:86",
       "internal/blob/gc.go:142",
       "internal/blob/stream.go:116",
-      "internal/blob/upload.go:24",
-      "internal/blob/upload.go:39",
+      "internal/blob/upload.go:25",
+      "internal/blob/upload.go:40",
       "internal/fileplugin/service.go:377",
       "internal/fileplugin/service.go:873",
       "internal/httpapi/ready.go:44",
@@ -2034,8 +2034,8 @@
       "internal/blob/gc.go:86",
       "internal/blob/gc.go:142",
       "internal/blob/stream.go:116",
-      "internal/blob/upload.go:24",
-      "internal/blob/upload.go:39",
+      "internal/blob/upload.go:25",
+      "internal/blob/upload.go:40",
       "internal/fileplugin/service.go:377",
       "internal/fileplugin/service.go:873",
       "internal/httpapi/ready.go:44",
