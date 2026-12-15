@@ -1,24 +1,24 @@
 {
-  "codeHead": "038d3c96f6a6a4b6cc05ace25ff202f853e16db3",
+  "codeHead": "38b8d00d2d6d8096cf5f4b437a2cb1f2ab01b5e7",
   "buildCommand": "cd web && nsh package --target web -o /tmp/keel-252-web",
   "root": "Keel",
   "fileCount": 199,
-  "indexSha256": "634a0c53293c500d44c17b7a02c4f58fdd36d26cf05a799a0d1ddcca8764f3ac",
+  "indexSha256": "7e0c86b42e4afacf2caa3f62ce72bf6e8c5ddf49d0c4111dd5f462cb4dcf5713",
   "files": [
     {
-      "path": "app.28eca4f297.js",
-      "size": 2207876,
-      "sha256": "28eca4f297e5fd2bb2f56aeba57d2504a24ee5264b0d2b967077311f45e653d4"
+      "path": "app.e4e840adc8.js",
+      "size": 2208450,
+      "sha256": "e4e840adc83e6cfb2bcb91b173ae68da5a8828ab13eb6963af4a13b4ac46d631"
     },
     {
-      "path": "app.28eca4f297.js.br",
-      "size": 388646,
-      "sha256": "b47d0796c69580096af3073f08cdfc60292a398e498ea2d380d849e35a1d6743"
+      "path": "app.e4e840adc8.js.br",
+      "size": 388805,
+      "sha256": "229910fa960a212bc7609ba45b54d275e6605967bf14da6c07318a3ce9fec9ef"
     },
     {
-      "path": "app.28eca4f297.js.gz",
-      "size": 515022,
-      "sha256": "c4e37b65767b01ae30e106320b1906add51b23f35aa7a76320c443ce71bb4e0c"
+      "path": "app.e4e840adc8.js.gz",
+      "size": 515278,
+      "sha256": "506d4162743bd0883e1ef51f0b706fe158892b0914d1c3cb5135d47666904604"
     },
     {
       "path": "assets/assets/brand/keel-dark.0705dd69ad.svg",
@@ -713,17 +713,17 @@
     {
       "path": "index.html",
       "size": 6700,
-      "sha256": "634a0c53293c500d44c17b7a02c4f58fdd36d26cf05a799a0d1ddcca8764f3ac"
+      "sha256": "7e0c86b42e4afacf2caa3f62ce72bf6e8c5ddf49d0c4111dd5f462cb4dcf5713"
     },
     {
       "path": "index.html.br",
-      "size": 2011,
-      "sha256": "dd21dcbdd3327b28015bcf1566700c9ae61bb237e6f4cc8587f8d11a7cef122b"
+      "size": 2012,
+      "sha256": "e01818193ed16d0b8779f7ee4dcbcbb5d23ad84c98302172557f60da1bf0da13"
     },
     {
       "path": "index.html.gz",
-      "size": 2441,
-      "sha256": "87abe9d6bd3a3b39c34bce2a65d80a8749c7873b684531a8b8a9965e27b85a89"
+      "size": 2442,
+      "sha256": "b9397ca69bb6bd6a4e5b3a6a882ee8c355795db4deea219b30f319878098a060"
     },
     {
       "path": "manifest.webmanifest",

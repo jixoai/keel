@@ -2,20 +2,20 @@
   "change": "keel-work-ia",
   "issue": 252,
   "title": "Device → Sandbox dependency refusal, force cascade and shared GUI list",
-  "sourceHead": "038d3c96f6a6a4b6cc05ace25ff202f853e16db3",
+  "sourceHead": "38b8d00d2d6d8096cf5f4b437a2cb1f2ab01b5e7",
   "worktreeDirty": false,
   "worktreeStatus": [],
-  "sourceHash": "1100c25cf70e6cf22b1afbdc9922e82464857808c552e0bd9dc2097959dff09e",
+  "sourceHash": "66e5c4a64349072b048fda4b12a553fe7a6ff6f606c15803409670046c9b3943",
   "sourceHashCommand": "git ls-tree -r <sourceHead> | shasum -a 256",
-  "sourceTree": "985f36866501f9a561aea985104da4da7e87c4f2",
-  "packageManifestSha256": "1c2bd8e9874b4e678bdd3efc1b506e3aedfb9b5b3058745b37c3681851144923",
-  "packageIndexSha256": "634a0c53293c500d44c17b7a02c4f58fdd36d26cf05a799a0d1ddcca8764f3ac",
+  "sourceTree": "c14856ea488db976b6a874824ed5a67a8d0b6273",
+  "packageManifestSha256": "6f291b5e118548797f3919d34997e9333200910c88bf5118f0039ba186f17e03",
+  "packageIndexSha256": "7e0c86b42e4afacf2caa3f62ce72bf6e8c5ddf49d0c4111dd5f462cb4dcf5713",
   "packageFileCount": 199,
   "packageBuildCommand": "cd web && nsh package --target web -o /tmp/keel-252-web",
-  "generatedAt": "2026-12-15T06:23:20.908Z",
+  "generatedAt": "2026-12-15T06:48:58.048Z",
   "base": "http://127.0.0.1:13690",
   "server": {
-    "pid": 8907,
+    "pid": 23414,
     "port": 13690,
     "stopped": true,
     "portFreeAfter": true,
@@ -35,7 +35,7 @@
             "rootAddress": "device://local",
             "probed": false,
             "status": "unverified",
-            "createdAt": "2026-12-15T06:23:14.748Z"
+            "createdAt": "2026-12-15T06:48:49.314Z"
           }
         }
       }
@@ -56,8 +56,8 @@
             "denyPaths": [],
             "allowCommands": [],
             "denyCommands": [],
-            "createdAt": "2026-12-15T06:23:14.749Z",
-            "updatedAt": "2026-12-15T06:23:14.749Z"
+            "createdAt": "2026-12-15T06:48:49.315Z",
+            "updatedAt": "2026-12-15T06:48:49.315Z"
           }
         }
       }
@@ -78,8 +78,8 @@
             "denyPaths": [],
             "allowCommands": [],
             "denyCommands": [],
-            "createdAt": "2026-12-15T06:23:14.75Z",
-            "updatedAt": "2026-12-15T06:23:14.75Z"
+            "createdAt": "2026-12-15T06:48:49.315Z",
+            "updatedAt": "2026-12-15T06:48:49.315Z"
           }
         }
       }
@@ -98,6 +98,13 @@
         "blocking": true,
         "sandboxes": 3,
         "sessions": 1
+      }
+    },
+    {
+      "name": "server plan carries a plan hash",
+      "ok": true,
+      "detail": {
+        "planHash": "7b079e9af12bf906dcd1d823544252229382fb1466c32ecedbd1ba7cdae75196"
       }
     },
     {
@@ -341,6 +348,87 @@
       }
     },
     {
+      "name": "stale force answers 409",
+      "ok": true,
+      "detail": {
+        "status": 409,
+        "body": {
+          "code": "device_dependencies_changed",
+          "dependencies": {
+            "deviceId": "local",
+            "blocking": true,
+            "sandboxes": [
+              {
+                "sandboxId": "device://local",
+                "parentAddress": "",
+                "ownerBotId": "owner",
+                "access": "read,write",
+                "role": "root",
+                "reason": "device_root"
+              },
+              {
+                "sandboxId": "sandbox://local/support",
+                "parentAddress": "device://local",
+                "ownerBotId": "owner",
+                "access": "read,write",
+                "role": "child",
+                "reason": "child_sandbox"
+              },
+              {
+                "sandboxId": "sandbox://local/support/refunds",
+                "parentAddress": "sandbox://local/support",
+                "ownerBotId": "owner",
+                "access": "read,write",
+                "role": "child",
+                "reason": "child_sandbox"
+              }
+            ],
+            "sessions": [
+              {
+                "sessionId": "11111111-2222-4333-8444-555555555555",
+                "sandboxId": "sandbox://local/support/refunds",
+                "reason": "session_uses_sandbox"
+              },
+              {
+                "sessionId": "22222222-3333-4444-8555-666666666666",
+                "sandboxId": "sandbox://local/support",
+                "reason": "session_uses_sandbox"
+              }
+            ],
+            "projectGrants": [],
+            "botGrants": [],
+            "planHash": "bab653444e3081ff9b76eaf8939dcd9759c8648f6eb654dc28e1a74e8c94082c"
+          },
+          "error": "store: device dependencies changed since they were read: device local now has 3 sandbox(es) and 2 session selection(s); nothing was removed"
+        }
+      }
+    },
+    {
+      "name": "stale force says the dependencies changed",
+      "ok": true,
+      "detail": {
+        "code": "device_dependencies_changed"
+      }
+    },
+    {
+      "name": "stale refusal carries the fresh plan (two sessions)",
+      "ok": true,
+      "detail": {
+        "sessions": 2,
+        "oldHash": "7b079e9af12bf906dcd1d823544252229382fb1466c32ecedbd1ba7cdae75196",
+        "newHash": "bab653444e3081ff9b76eaf8939dcd9759c8648f6eb654dc28e1a74e8c94082c"
+      }
+    },
+    {
+      "name": "stale force deleted nothing",
+      "ok": true,
+      "detail": {
+        "devices": 1,
+        "sandboxesAfterStale": "3",
+        "extraSelectionAfterStale": "1"
+      }
+    },
+    {
       "name": "confirm removed the device",
       "ok": true,
       "detail": {
@@ -350,12 +438,13 @@
       }
     },
     {
-      "name": "confirm went through force",
+      "name": "confirm went through force with the refreshed plan hash",
       "ok": true,
       "detail": {
         "confirms": [
-          "http://127.0.0.1:13690/v1/devices/local?force=true"
-        ]
+          "http://127.0.0.1:13690/v1/devices/local?force=true&planHash=bab653444e3081ff9b76eaf8939dcd9759c8648f6eb654dc28e1a74e8c94082c"
+        ],
+        "planHash": "bab653444e3081ff9b76eaf8939dcd9759c8648f6eb654dc28e1a74e8c94082c"
       }
     },
     {
@@ -373,14 +462,14 @@
       }
     },
     {
-      "name": "session row survived",
+      "name": "both session rows survived",
       "ok": true,
       "detail": {
-        "sessionCount": "1"
+        "sessionCount": "2"
       }
     },
     {
-      "name": "session selection removed",
+      "name": "session selections removed",
       "ok": true,
       "detail": {
         "selectionCount": "0"
@@ -429,6 +518,12 @@
       "theme": "light",
       "viewport": "390",
       "path": "screens/light-390-dialog.png"
+    },
+    {
+      "combo": "1280-dark-refreshed",
+      "theme": "dark",
+      "viewport": "1280",
+      "path": "screens/dark-1280-dialog-refreshed.png"
     }
   ],
   "pass": true,
