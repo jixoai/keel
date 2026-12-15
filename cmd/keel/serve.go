@@ -336,6 +336,9 @@ const (
 	// serveDrainWindow is how long SSE streams get to close after the drain
 	// frame before the HTTP server is shut down.
 	serveDrainWindow = 3 * time.Second
+	// serveSweepDrainWindow bounds the wait for detached notification sweeps at
+	// stop (#349 stage 4). It is inside the teardown budget, not added to it.
+	serveSweepDrainWindow = 5 * time.Second
 	// serveStoreCloseReserve is the time the critical closes — the store's
 	// SQLite WAL checkpoint in particular — are guaranteed to have left after
 	// the bounded closers ran. It is part of serveCloserBudget, not extra time.
@@ -2000,9 +2003,34 @@ drainWait:
 			log.Warn("force close http server", "err", closeErr)
 		}
 	}
+	// The notification read path detaches its fallback sweep (#349 stage 4,
+	// review P2): a LIST that started a fan-out returns without waiting, so the
+	// handler being finished is not proof the work is. Drain it here, before the
+	// closers close the store under an in-flight push-result write.
+	drainNotificationSweeps(teardown.ctx, product.notifications, log)
 	rt.StopWorker()
 	log.Info("keel serve stopped")
 	return nil
+}
+
+// drainNotificationSweeps waits for the notification service's detached sweeps
+// inside the teardown budget, capped at serveSweepDrainWindow.
+//
+// A pass that outlives the bound is left to its own DeliveryTimeout: the claim
+// is already durable, so the successor process records push_result_unknown
+// instead of pushing a second time (at-most-once survives a truncated drain). A
+// nil service (a deployment without notifications) is a no-op.
+func drainNotificationSweeps(ctx context.Context, service *notify.Service, log *slog.Logger) {
+	if service == nil {
+		return
+	}
+	bound := boundedDuration(ctx, serveSweepDrainWindow)
+	drainCtx, cancel := context.WithTimeout(ctx, bound)
+	drained := service.WaitForSweepsContext(drainCtx)
+	cancel()
+	if !drained {
+		log.Warn("notification sweep drain window elapsed", "bound_ms", bound.Milliseconds())
+	}
 }
 
 // productLayer owns every product-layer service and its shutdown order.

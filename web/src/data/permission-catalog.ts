@@ -111,9 +111,10 @@ export const CAPABILITIES: CapabilitySpec[] = [
   // Skills.
   spec("skill.read", "查看技能", "normal", TENANT_SCOPES),
   spec("skill.manage", "管理技能", "high", TENANT_SCOPES),
-  // Notifications.
+  // Notifications. The write half also covers Web Push device management
+  // (subscribe/disable, #349), so the display name names both actions.
   spec("notification.read", "查看通知", "normal", TENANT_SCOPES),
-  spec("notification.write", "确认通知", "high", TENANT_SCOPES),
+  spec("notification.write", "确认通知与管理推送设备", "high", TENANT_SCOPES),
   // Model tool actions (the session is the resource).
   spec("shell.exec", "执行命令", "high"),
   spec("task.read", "查看任务", "normal"),

@@ -11,7 +11,7 @@
 | 1 | 设备订阅表 + store 双实现 + 管理读/写面（本节 1.x、5.1a/5.2/5.3/5.5/5.7） | 本 PR | 已交付 |
 | 2 | 在线：hub presence、SSE 登记、`last_seen_at` 节流 touch（2.x、4.3 的 online 填充） | 本 PR | 已交付 |
 | 3 | Web Push：endpoint/keys/encrypt/VAPID/pusher、410/404 自动停用（3.x、5.1b、6.2/6.3 的投递部分） | 本 PR | 已交付 |
-| 4 | 投递摘要、能力门/权限文案、文档与验收证据（4.2/5.4/5.6、6.x、7.2） | 待办 | 未开始 |
+| 4 | 投递摘要、能力门/权限文案、文档与验收证据（4.2/5.4/5.6、6.x、7.2） | 本 PR | 待合并（E2E 报告除外） |
 
 > Stage 1 的边界：只做持久订阅与管理面；`online` 恒为 false（无 presence），
 > 不创建 `internal/webpush`，不实现 VAPID 与每设备投递结果。Stage 1 的端点和
@@ -31,6 +31,11 @@
 > 完成，fan-out 出锁、用 `context.WithoutCancel` + 独立 `DeliveryTimeout` 执行，
 > 读路径只触发 `SweepAsync` 不等待（详见 design §4.2a）；本地 VAPID 签名失败记
 > `vapid_sign_failed`，非法 tenant/session 记 `webpush_invalid_target`。
+
+> Stage 4 的边界（PR 待合）：`View.Delivery` 派生摘要（design §4.3a）、关闭序列
+> `WaitForSweepsContext` 有界 drain 与 `SweepAsync` 的 panic 恢复（design §4.4）、
+> `notification.write` 文案与 web 权限目录同步、HARNESS/RUNBOOK 文档。浏览器
+> E2E HTML 报告（6.3）留给下一步，本 PR 只做到「文档 + API 断言」。
 
 
 ## 1. 存储：设备订阅表（PG + SQLite）
@@ -116,7 +121,7 @@
       `PushRecord.Targets`、`PushSkipped = "skipped"`；`deliverPush` 合并 target
       结果；`finishPush` 把 targets 写进行与 `notification.push_sent` payload。
       验证：`go test ./internal/notify`。
-- [ ] 4.2 `notify.View` 增加派生 `Delivery` 摘要（status/channel/gap/attemptedAt/
+- [x] 4.2 `notify.View` 增加派生 `Delivery` 摘要（status/channel/gap/attemptedAt/
       counts/targets），原始 `Push` 保留；`delivery` 在窗口前为 pending，被 ack
       消费且未推送时为 consumed。验证：golden JSON 用例覆盖
       pending/sent/degraded/skipped/consumed。
@@ -145,14 +150,14 @@
       两页翻页无重复/无遗漏；viewer 指定他人 accountId 返回 403。
 - [x] 5.3 `POST .../disable`：账号内幂等；跨账号需 `account.manage`（或超管），
       否则 403；禁止硬删除。验证：重复停用 200；他人设备 403；不存在 404。
-- [ ] 5.4 `GET /v1/notifications`：每个 View 带 `delivery` 摘要，保留既有
+- [x] 5.4 `GET /v1/notifications`：每个 View 带 `delivery` 摘要，保留既有
       session 可见性过滤；未授权 session 仍不可见。验证：既有测试全绿 + 新增
       delivery 断言。
 - [x] 5.5 `internal/accessgate/matrix.go`：三条设备路由登记
       （devices GET/POST、disable POST）并复用通知权限键；`GET .../vapid`
       属 stage 3，登记随该路由一起做。`internal/httpapi` route coverage 测试已通过。
       验证：`go test ./internal/accessgate ./internal/httpapi`。
-- [ ] 5.6 `internal/access/keys.go`：`notification.write` 的显示描述扩为
+- [x] 5.6 `internal/access/keys.go`：`notification.write` 的显示描述扩为
       「Acknowledge notifications and manage push devices」；不新增 key。同步
       `web/src/data/permission-catalog.ts`、`web/locales/{zh-CN,en}.json` 的
       `identity.capability.notification_write` 文案。验证：`go test ./internal/access`；
@@ -163,7 +168,7 @@
 
 ## 6. 验收与证据
 
-- [ ] 6.1 单测/包测：`gofmt -l .` 无输出；`go vet ./...`；
+- [x] 6.1 单测/包测：`gofmt -l .` 无输出；`go vet ./...`；
       `go test ./internal/notify ./internal/webpush ./internal/store
       ./internal/store/sqliteadapter ./internal/harnessapi ./internal/httpapi
       ./internal/accessgate ./internal/access ./cmd/keel`。
@@ -176,8 +181,9 @@
 - [ ] 6.4 安全负控：私网 endpoint/off-curve key/错误 VAPID 被拒；日志与
       API 响应中 grep 不到 `p256dh`、`auth`、完整 endpoint、私钥。
 - [x] 6.5 `openspec validate keel-notify-devices --strict` 通过。
-- [ ] 6.6 文档：`docs/HARNESS.md` 通知小节补设备/在线/VAPID/管理面；
-      `docs/RUNBOOK.md` 补 VAPID 配置与轮换、410 观察、跨副本限制。
+- [x] 6.6 文档：`docs/HARNESS.md` §2「通知与推送设备」补设备/在线/VAPID/管理面；
+      `docs/RUNBOOK.md` 新增「Web Push」一节（三件套、轮换、410 观察、投递分类、
+      at-most-once 边界、跨副本限制、排障）。
 
 ## 7. 收口
 

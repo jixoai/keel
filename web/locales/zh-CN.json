@@ -795,7 +795,7 @@
   "identity.capability.skill_read": "查看技能",
   "identity.capability.skill_manage": "管理技能",
   "identity.capability.notification_read": "查看通知",
-  "identity.capability.notification_write": "确认通知",
+  "identity.capability.notification_write": "确认通知与管理推送设备",
   "identity.capability.shell_exec": "执行命令",
   "identity.capability.task_read": "查看任务",
   "identity.capability.task_write": "写任务",

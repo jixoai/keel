@@ -30,6 +30,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -79,6 +80,15 @@ const (
 	// already online for this session: the live channel delivered it and no
 	// HTTP push ran (design §4.1).
 	PushSkipped = "skipped"
+)
+
+// Delivery summary statuses (design §4.3, stage 4). They restate the push
+// record plus the two states a record cannot express: an attempt that has not
+// happened yet (`pending`, the window has not passed) and one an ack made
+// unnecessary (`consumed`).
+const (
+	DeliveryPending  = "pending"
+	DeliveryConsumed = "consumed"
 )
 
 // Per-device target statuses (design §3.4). Each device gets exactly one of
@@ -189,6 +199,49 @@ type PushRecord struct {
 	At        time.Time    `json:"at"`
 }
 
+// DeliveryTarget is one target line of the delivery summary. It is the
+// projection of a PushTarget that a client needs: the device id, its outcome
+// and the push service's status code. It never carries the endpoint, the p256dh
+// key or the auth secret (design §5.5, stage 1 redaction).
+type DeliveryTarget struct {
+	DeviceID   string `json:"deviceId"`
+	Status     string `json:"status"`
+	StatusCode int    `json:"statusCode,omitempty"`
+}
+
+// DeliveryCounts is the target-set aggregate the list view carries. Every
+// active device of the fan-out lands in exactly one bucket; `failed` is the
+// residual, so the four buckets sum to len(targets).
+type DeliveryCounts struct {
+	Sent          int `json:"sent"`
+	SkippedOnline int `json:"skippedOnline"`
+	Gone          int `json:"gone"`
+	Failed        int `json:"failed"`
+}
+
+// Delivery is the derived one-line summary of a notification's fallback push
+// (design §4.3/§5.5, change keel-notify-devices #349 stage 4). It exists so a
+// list client does not have to re-derive "was it delivered?" from the raw push
+// record, and it is total: every notification has a status, including the two
+// the raw record cannot express.
+//
+//   - `pending`   no attempt yet (the ack window has not passed);
+//   - `consumed`  an ack consumed the notification before any push ran;
+//   - `sent`      at least one target was sent;
+//   - `skipped`   every active target was already online, so no HTTP push ran;
+//   - `degraded`  anything else, with `gap` naming what could not be done.
+//
+// The raw `push` record stays on the view unchanged: Delivery is a summary, not
+// a replacement, and a crash mid-push still reads `push_result_unknown` there.
+type Delivery struct {
+	Status      string           `json:"status"`
+	Channel     string           `json:"channel"`
+	Gap         string           `json:"gap"`
+	AttemptedAt *time.Time       `json:"attemptedAt,omitempty"`
+	Counts      DeliveryCounts   `json:"counts"`
+	Targets     []DeliveryTarget `json:"targets"`
+}
+
 // Notification is the durable row. TokenHash is never serialized to a client:
 // Service methods return View, which carries no hashes.
 type Notification struct {
@@ -233,6 +286,10 @@ type View struct {
 	Deadline       time.Time      `json:"deadline"`
 	Consumers      []ConsumerView `json:"consumers"`
 	Push           *PushRecord    `json:"push,omitempty"`
+	// Delivery is the derived summary (design §4.3, stage 4). It is always
+	// present: a notification always has a delivery status, even before an
+	// attempt exists.
+	Delivery Delivery `json:"delivery"`
 	// URLs is present only on the push that minted the tokens. The raw tokens
 	// are not stored, so a retried push cannot reissue them.
 	URLs         map[string]string `json:"urls,omitempty"`
@@ -758,10 +815,37 @@ func (s *Service) TrackDelivery(ctx context.Context, notificationID uuid.UUID, t
 }
 
 // WaitForSweeps blocks until every detached sweep started so far has finished.
-// A test uses it instead of sleeping; a shutdown path uses it to drain the work
-// the read trigger started.
+// A test uses it instead of sleeping.
+//
+// It is unbounded, so the shutdown path must not call it: an in-flight fan-out
+// is bounded by DeliveryTimeout, but a test double (or a store that ignores
+// cancellation) can hold a pass longer than a teardown budget allows.
+// WaitForSweepsContext is the bounded form the serve teardown uses.
 func (s *Service) WaitForSweeps() {
 	s.sweepWG.Wait()
+}
+
+// WaitForSweepsContext waits for the detached sweeps started so far, but only
+// until ctx ends; it reports whether every pass finished inside the bound.
+//
+// The serve teardown calls this before the store close so a sweep that is
+// already recording a push result does not race the SQLite WAL checkpoint out
+// of the process. A pass that outlives the bound is left to its own
+// DeliveryTimeout: the claim is already durable, so the successor process
+// records `push_result_unknown` instead of re-pushing (at-most-once survives a
+// truncated drain).
+func (s *Service) WaitForSweepsContext(ctx context.Context) bool {
+	done := make(chan struct{})
+	go func() {
+		s.sweepWG.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return true
+	case <-ctx.Done():
+		return false
+	}
 }
 
 // Sweep evaluates every due notification once. It is exported so a test (and a
@@ -807,6 +891,18 @@ func (s *Service) SweepAsync(ctx context.Context) {
 	s.sweepMu.Unlock()
 	go func() {
 		defer s.sweepWG.Done()
+		// A panic in the store or the sender must kill this pass only (the review
+		// P3 fix): the process-wide sweep loop is not a place where an unfamiliar
+		// decoder or a test double should take the server down. The claim is
+		// already durable, so a recovered panic leaves the row claimed-but-
+		// unrecorded and the successor records `push_result_unknown` — the same
+		// at-most-once outcome as a crash, without losing the process.
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				s.log.Error("notify background sweep panicked", "panic", fmt.Sprint(recovered),
+					"stack", string(debug.Stack()))
+			}
+		}()
 		defer func() {
 			s.sweepMu.Lock()
 			s.sweeping = false
@@ -1021,6 +1117,68 @@ func mergePushResult(record *PushRecord, result PushResult) {
 			record.Gap = "webpush_failed"
 		}
 	}
+}
+
+// deriveDelivery projects a row onto the summary the list carries (design
+// §4.3/§5.5). It reads the durable record only; there is no second query and no
+// process-memory state, so a restarted process summarises the same row the same
+// way.
+//
+// The two states the record cannot express come first: a row with no attempt
+// and a window in the future is `pending`; a row an ack consumed with no
+// recorded attempt is `consumed`. Once a record exists it is the truth, and its
+// status is copied verbatim (`sent`/`skipped`/`degraded`), so a client never
+// sees a summary that disagrees with the raw `push`.
+func deriveDelivery(row Notification) Delivery {
+	delivery := Delivery{Targets: []DeliveryTarget{}}
+	if row.Push == nil {
+		switch {
+		case row.Status == StatusConsumed:
+			delivery.Status = DeliveryConsumed
+		case row.PushAttemptedAt == nil:
+			delivery.Status = DeliveryPending
+		default:
+			// Claimed with no record: the process died mid-push. The successor
+			// records `push_result_unknown` on its next pass; until then the
+			// honest summary is degraded with that same gap name.
+			delivery.Status = PushDegraded
+			delivery.Gap = "push_result_unknown"
+		}
+		return delivery
+	}
+	record := row.Push
+	status := record.Status
+	if status == "" {
+		// A stored record always carries a status; an empty one is a decode of
+		// legacy data, and degrading is the only honest reading.
+		status = PushDegraded
+	}
+	delivery.Status = status
+	delivery.Channel = record.Channel
+	delivery.Gap = record.Gap
+	at := record.At
+	if at.IsZero() && row.PushAttemptedAt != nil {
+		at = *row.PushAttemptedAt
+	}
+	if !at.IsZero() {
+		delivery.AttemptedAt = &at
+	}
+	for _, target := range record.Targets {
+		delivery.Targets = append(delivery.Targets, DeliveryTarget{
+			DeviceID: target.ID, Status: target.Status, StatusCode: target.StatusCode,
+		})
+		switch target.Status {
+		case TargetSent:
+			delivery.Counts.Sent++
+		case TargetSkippedOnline:
+			delivery.Counts.SkippedOnline++
+		case TargetGone:
+			delivery.Counts.Gone++
+		default:
+			delivery.Counts.Failed++
+		}
+	}
+	return delivery
 }
 
 // Push-target aggregates. A target set with no `sent` entry cannot claim a
@@ -1306,6 +1464,7 @@ func (n Notification) View(urls map[string]string, created bool) View {
 		Deadline:       n.Deadline,
 		Consumers:      consumerViews(n.Consumers),
 		Push:           n.Push,
+		Delivery:       deriveDelivery(n),
 		URLs:           urls,
 		Created:        created,
 	}
