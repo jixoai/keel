@@ -39,29 +39,27 @@ async function waitUntil(predicate: () => boolean, what: string, timeoutMs = 500
   throw new Error(`timed out waiting for ${what}`);
 }
 
-test("TUI: live icon tickets are minted before a work row becomes interactive", async () => {
+test("TUI: live icon tickets settle without hiding or replacing the work rows", async () => {
   const app = await openList(true);
   await app.waitFor("id:ticket-audiences");
-  // The list starts the prefetch while it is still showing its loading state.
+  // The list starts the prefetch while the rows are already mounted.
   await waitUntil(() => audiencesOf(app).length === 2, "both live file tickets to be requested");
-  expect([...new Set(audiencesOf(app))].sort()).toEqual(["file:file-bot-shared", "file:file-project-shared"]);
-  expect(app.shows("id:session-row-s-icon-a")).toBe(false);
-  expect(app.shows("id:session-row-s-icon-b")).toBe(false);
-  // No row exists to take the press during the window, so no press can be lost
-  // by an image that mounts later.
-  await expect(app.press("id:session-row-s-icon-a")).rejects.toMatchObject({ code: "ERR_NSH_TEST_NOT_FOUND" });
-
-  await app.host.send("tickets:release");
-  await app.waitFor("id:session-row-s-icon-a");
-  await app.waitFor("id:session-row-s-icon-b");
-  // The row's first frame already carries the ticketed image, not the fallback.
-  expect(app.shows("id:bot-stored-avatar")).toBe(true);
-  expect(app.shows("id:project-stored-logo")).toBe(true);
-  expect(app.shows("id:project-logo-fallback")).toBe(false);
-  // The first press after the row appears opens it.
+  expect(app.shows("id:session-row-s-icon-a")).toBe(true);
+  expect(app.shows("id:work-navigation-loading")).toBe(false);
+  // The row takes a press while its icon is still on the fallback.
+  expect(app.shows("id:project-logo-fallback")).toBe(true);
   await app.press("id:session-row-s-icon-a");
   await app.waitFor("text:selected=s-icon-a");
+
+  // Releasing the tickets swaps in the image without a list skeleton or a
+  // replaced row; the pressed row stays selected.
+  await app.host.send("tickets:release");
+  await app.waitFor("id:bot-stored-avatar");
+  expect(app.shows("id:project-stored-logo")).toBe(true);
+  expect(app.shows("id:project-logo-fallback")).toBe(false);
   expect(selectedOf(app)).toBe("s-icon-a");
+  await app.press("id:session-row-s-icon-b");
+  await app.waitFor("text:selected=s-icon-b");
 });
 
 test("TUI: sibling rows with one stored icon share one ticket mint", async () => {
@@ -82,30 +80,20 @@ test("TUI: sibling rows with one stored icon share one ticket mint", async () =>
   await app.waitFor("text:selected=s-icon-b");
 });
 
-test("TUI: a hanging ticket cannot extend the work-list gate past its deadline", async () => {
-  // The ticket answer is held forever. Every 500 ms a normal session update
-  // reruns the list's ticket effect; the deadline must stay absolute instead of
-  // being re-armed by each rerun.
+test("TUI: a hanging ticket never blocks or replaces the work list", async () => {
+  // The ticket answer is held forever; the list must still open and stay
+  // interactive. Session updates keep rerunning the prefetch effect, which only
+  // touches the plain unavailable set and the ticket cache, never the rows.
   const app = await openList(true);
   await app.waitFor("id:ticket-audiences");
   await waitUntil(() => audiencesOf(app).length === 2, "the ticket prefetch to start");
-  const started = Date.now();
-  let openedAfter = 0;
-  while (Date.now() - started < 6000) {
-    await app.host.send("session:tick");
-    if (app.shows("id:session-row-s-icon-a")) {
-      openedAfter = Date.now() - started;
-      break;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  expect(openedAfter).toBeGreaterThanOrEqual(1500);
-  expect(openedAfter).toBeLessThan(4800);
+  expect(app.shows("id:session-row-s-icon-a")).toBe(true);
   expect(app.shows("id:work-navigation-loading")).toBe(false);
+  await app.press("id:session-row-s-icon-a");
+  await app.waitFor("text:selected=s-icon-a");
 
-  // After the deadline the rows stay mounted across later live updates, so the
-  // scroll offset and the activated row survive instead of the list unmounting
-  // into the skeleton on every refresh.
+  // Scroll, activate another row, then let live updates land: rows stay mounted
+  // and the scroll offset plus the activated row survive.
   await app.scroll("id:work-navigation-scroll", 260);
   const target = "id:session-row-s-icon-c05";
   const before = app.layout(target);
