@@ -41,7 +41,9 @@ import {
   type BoardQuery,
 } from "../../data/board";
 import { can } from "../../data/permissions";
+import { projectBoardActorIds, projectWorkBotIds } from "../../data/project-board";
 import { store } from "../../data/store";
+import { workNavigation } from "../../data/work-navigation";
 import {
   BOOK_PAPER_MAX_WIDTH_PX,
   PageEmpty,
@@ -83,6 +85,7 @@ import {
   newTaskNeeds,
   newTaskOpen,
   newTaskText,
+  projectFilterRetry,
   resetBoardUi,
   shortcutHelpOpen,
   openDialog,
@@ -119,7 +122,8 @@ const sameQuery = (left: BoardQuery, right: BoardQuery): boolean =>
   left.labelValue === right.labelValue &&
   left.owner === right.owner &&
   left.for === right.for &&
-  left.archived === right.archived;
+  left.archived === right.archived &&
+  left.project === right.project;
 
 // ---- channel switcher -----------------------------------------------------
 
@@ -1240,6 +1244,61 @@ export function BoardPage() {
     else boardStore.closeThread();
     if (nextView === "sync") void boardStore.loadSync();
     if (nextView === "automation") void boardStore.loadAutomation();
+  });
+
+  // The Project filter has its own effect: its dependencies (Projects, Board
+  // actors, sessions, the reader's retry) change without a route change, and
+  // folding them into the route effect would restart the Board stream on every
+  // resolution. Reads here are synchronous so a late actor/session load
+  // re-derives instead of freezing an empty actor set. The Project list is
+  // loaded on every Board mount when the key is held, so a cold `/board`
+  // offers the filter without visiting Work first.
+  effect(() => {
+    if (store.route() !== "board") {
+      if (boardStore.projectPhase() !== "idle") boardStore.setProjectFilter("idle");
+      return;
+    }
+    const projectId = boardQueryFromSearch(store.routeSearch()).project;
+    projectFilterRetry();
+    const projectsReadable = can("project.read");
+    if (projectsReadable) void workNavigation.ensureProjects();
+    const projectsAvailable = workNavigation.projectsAvailable();
+    const projectsResolved = workNavigation.projectsResolved();
+    const projectDetails = workNavigation.projectDetails();
+    const projectsError = workNavigation.projectsError();
+    const sessions = store.sessions();
+    const actors = boardStore.actors();
+    if (!projectId) {
+      if (boardStore.projectPhase() !== "idle") boardStore.setProjectFilter("idle");
+      return;
+    }
+    if (!projectsReadable) {
+      boardStore.setProjectFilter("permission");
+      return;
+    }
+    if (!projectsAvailable) {
+      // No API: the read is still in flight (loading) or this transport cannot
+      // list Projects at all (disabled).
+      boardStore.setProjectFilter(projectsResolved ? "disabled" : "loading");
+      return;
+    }
+    if (!projectsResolved) {
+      // `available` is set as soon as the API exists; `resolved` only after
+      // the list + detail request settles. A cold `?project=` must show the
+      // loading face, never a generic error for a detail that is still coming.
+      boardStore.setProjectFilter("loading");
+      return;
+    }
+    const detail = projectDetails[projectId];
+    if (!detail) {
+      boardStore.setProjectFilter("error", [], projectsError ?? null);
+      return;
+    }
+    const botIds = projectWorkBotIds(
+      { members: detail.members, sessionIds: detail.sessionIds },
+      sessions,
+    );
+    boardStore.setProjectFilter("ready", projectBoardActorIds(actors, botIds));
   });
 
   keymap.bind(

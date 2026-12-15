@@ -10,10 +10,15 @@
 // assertions pass on the wrong copy of the state.
 import { expect, open, test } from "nsh/test";
 
-type Scenario = "export-off" | "export-on" | "account-switch" | "source-gone";
+type Scenario = "export-off" | "export-on" | "account-switch" | "source-gone" | "project-board-permission" | "project-board-empty" | "project-board-error";
 
 const openHarness = (scenario: Scenario) =>
-  open("./work-navigation.harness.tsx", { width: 1100, host: { params: { scenario } } });
+  open("./work-navigation.harness.tsx", {
+    width: 1100,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { scenario } },
+  });
 
 const stateOf = (app: { texts(): string[] }): Record<string, unknown> => {
   const line = app.texts().find((text) => text.startsWith("state="));
@@ -124,3 +129,58 @@ test("work navigation: a source session that left the listing is not sent on cre
   expect(captured.name).toBe("新项目");
   expect("sessionId" in captured).toBe(false);
 });
+
+test("work navigation: a Project shows its member Bots' Board work and links to the filtered Board", async () => {
+  const project = "685a2d53-1111-4111-8111-685a2d53685a";
+  const app = await open("../../App.tsx", {
+    width: 1280,
+    height: 900,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { fixture: true } },
+  });
+  await app.waitFor("id:work-mode-tabs", { timeout: 30_000 });
+  await app.press("id:work-mode-projects");
+  await app.press(`id:work-project-toggle-${project}`);
+  await app.waitFor(`id:project-board-work-${project}`, { timeout: 30_000 });
+  // The sample Project's member Bot has two assigned tasks; a task of another
+  // actor is not part of this Project's work.
+  await app.waitFor(`id:project-board-task-${project}-824`, { timeout: 30_000 });
+  expect(app.shows(`id:project-board-task-${project}-798`)).toBe(true);
+  expect(app.shows(`id:project-board-task-${project}-812`)).toBe(false);
+  expect(app.texts().join("\n")).toContain("work/production");
+  // The link opens the Board with the Project filter in force.
+  await app.press(`id:project-board-open-${project}`);
+  await app.waitFor("id:board-page", { timeout: 30_000 });
+  await app.waitFor("id:board-row-824", { timeout: 30_000 });
+  expect(app.shows("id:board-row-812")).toBe(false);
+  // Back to the same Project (not the unfiltered queue).
+  await app.press("id:board-project-back");
+  await app.waitFor(`id:work-project-expanded-${project}`, { timeout: 30_000 });
+}, 120_000);
+
+test("work navigation: Project Board section shows the missing board.read permission", async () => {
+  const app = await openHarness("project-board-permission");
+  await app.waitFor("id:work-project-toggle-project-board-harness", { timeout: 30_000 });
+  await app.press("id:work-project-toggle-project-board-harness");
+  await app.waitFor("id:project-board-permission-project-board-harness", { timeout: 30_000 });
+  const texts = app.texts().join("\n");
+  expect(texts).toContain("board.read");
+  expect(app.shows("id:project-board-empty-project-board-harness")).toBe(false);
+}, 120_000);
+
+test("work navigation: Project Board section has an honest empty state", async () => {
+  const app = await openHarness("project-board-empty");
+  await app.waitFor("id:work-project-toggle-project-board-harness", { timeout: 30_000 });
+  await app.press("id:work-project-toggle-project-board-harness");
+  await app.waitFor("id:project-board-empty-project-board-harness", { timeout: 30_000 });
+  expect(app.texts().join("\n")).toContain("已读取的任务里还没有 Board 工作");
+}, 120_000);
+
+test("work navigation: Project Board section shows a read error with retry", async () => {
+  const app = await openHarness("project-board-error");
+  await app.waitFor("id:work-project-toggle-project-board-harness", { timeout: 30_000 });
+  await app.press("id:work-project-toggle-project-board-harness");
+  await app.waitFor("id:project-board-error-project-board-harness", { timeout: 30_000 });
+  expect(app.shows("id:project-board-retry-project-board-harness")).toBe(true);
+}, 120_000);

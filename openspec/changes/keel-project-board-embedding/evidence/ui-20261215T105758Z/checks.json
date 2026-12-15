@@ -1,0 +1,475 @@
+{
+  "base": "http://127.0.0.1:13687",
+  "port": 13687,
+  "project": "685a2d53-1111-4111-8111-685a2d53685a",
+  "head": "f096e771116f79c032c9ccdba70a2bc3f6da80c0",
+  "branch": "task/keel-project-board",
+  "shots": [
+    {
+      "file": "shots/1280x900-dark-board-cold.png",
+      "name": "1280x900-dark-board-cold",
+      "viewport": "1280x900",
+      "bodyWidth": 1280,
+      "textLength": 615
+    },
+    {
+      "file": "shots/1280x900-dark-project-page.png",
+      "name": "1280x900-dark-project-page",
+      "viewport": "1280x900",
+      "bodyWidth": 1280,
+      "textLength": 502
+    },
+    {
+      "file": "shots/1280x900-dark-project.png",
+      "name": "1280x900-dark-project",
+      "viewport": "267x235",
+      "element": "project-board-work-685a2d53-1111-4111-8111-685a2d53685a"
+    },
+    {
+      "file": "shots/1280x900-dark-board.png",
+      "name": "1280x900-dark-board",
+      "viewport": "1280x900",
+      "bodyWidth": 1280,
+      "textLength": 360
+    },
+    {
+      "file": "shots/1280x900-light-board-cold.png",
+      "name": "1280x900-light-board-cold",
+      "viewport": "1280x900",
+      "bodyWidth": 1280,
+      "textLength": 615
+    },
+    {
+      "file": "shots/1280x900-light-project-page.png",
+      "name": "1280x900-light-project-page",
+      "viewport": "1280x900",
+      "bodyWidth": 1280,
+      "textLength": 502
+    },
+    {
+      "file": "shots/1280x900-light-project.png",
+      "name": "1280x900-light-project",
+      "viewport": "267x235",
+      "element": "project-board-work-685a2d53-1111-4111-8111-685a2d53685a"
+    },
+    {
+      "file": "shots/1280x900-light-board.png",
+      "name": "1280x900-light-board",
+      "viewport": "1280x900",
+      "bodyWidth": 1280,
+      "textLength": 360
+    },
+    {
+      "file": "shots/390x844-dark-board-cold.png",
+      "name": "390x844-dark-board-cold",
+      "viewport": "390x844",
+      "bodyWidth": 390,
+      "textLength": 616
+    },
+    {
+      "file": "shots/390x844-dark-project-page.png",
+      "name": "390x844-dark-project-page",
+      "viewport": "390x844",
+      "bodyWidth": 390,
+      "textLength": 416
+    },
+    {
+      "file": "shots/390x844-dark-project.png",
+      "name": "390x844-dark-project",
+      "viewport": "362x218",
+      "element": "project-board-work-685a2d53-1111-4111-8111-685a2d53685a"
+    },
+    {
+      "file": "shots/390x844-dark-board.png",
+      "name": "390x844-dark-board",
+      "viewport": "390x844",
+      "bodyWidth": 390,
+      "textLength": 284
+    },
+    {
+      "file": "shots/390x844-light-board-cold.png",
+      "name": "390x844-light-board-cold",
+      "viewport": "390x844",
+      "bodyWidth": 390,
+      "textLength": 616
+    },
+    {
+      "file": "shots/390x844-light-project-page.png",
+      "name": "390x844-light-project-page",
+      "viewport": "390x844",
+      "bodyWidth": 390,
+      "textLength": 416
+    },
+    {
+      "file": "shots/390x844-light-project.png",
+      "name": "390x844-light-project",
+      "viewport": "362x218",
+      "element": "project-board-work-685a2d53-1111-4111-8111-685a2d53685a"
+    },
+    {
+      "file": "shots/390x844-light-board.png",
+      "name": "390x844-light-board",
+      "viewport": "390x844",
+      "bodyWidth": 390,
+      "textLength": 284
+    }
+  ],
+  "checks": [
+    {
+      "name": "1280x900-dark-board-cold: no horizontal overflow",
+      "ok": true,
+      "actual": {
+        "width": 1280,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-dark: cold board offers the project select",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "1280x900-dark: cold board names all projects",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "1280x900-dark-project-page: no horizontal overflow",
+      "ok": true,
+      "actual": {
+        "width": 1280,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-dark-project: element inside the viewport width",
+      "ok": true,
+      "actual": {
+        "elementWidth": 267,
+        "viewport": 1280
+      }
+    },
+    {
+      "name": "1280x900-dark: project section shows the member Bot's task",
+      "ok": true,
+      "actual": {
+        "snippet": "KEEL\n工作台\n4\n工作\n任务\n员工\n团队\n设置\n工作\n新建\n新建项目\nBots\nProjects\nSessions\n发布准备\n客服一号 · 是否在 22:00–…\n2 Bot\n添加成员 Bot\n客服一号\n客服专员\n发布审批\n等待确认\n是否在 22:00–23:00 窗口发…\n刚刚\n发布准备\n查看其余 1 条会话\n订单查询\n订单专家\n并行工具检查\n检查 api、worker、web 三个…\n刚刚\n发布准备\nBoard 工作\n已读取 2 条任务\n按项目成员 Bot 在 Board 上的署名（创建、负责或\n指派）关联；只统计已读取的队列窗口，Board 仍\n由 Board 模块管理。\nwork/production · 1\nwork/release · 1\n#824 核对渠道 B 的重复退款流水\n可认领\n#798 上线新的渠道对账任务\n等待依赖\n1 条回复\n在 Board 中查看\nKeel\n"
+      }
+    },
+    {
+      "name": "1280x900-dark: project section does not show another actor's task",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "1280x900-dark: project section names the channel",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "1280x900-dark: project section states the attribution",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "1280x900-dark-board: no horizontal overflow",
+      "ok": true,
+      "actual": {
+        "width": 1280,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-dark: board keeps the project's task",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "1280x900-dark: board hides the other actor's task",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "1280x900-dark: board shows the project chip",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "1280x900-dark: board offers the project select",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "1280x900-dark: back-to-project control exists",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "1280x900-light-board-cold: no horizontal overflow",
+      "ok": true,
+      "actual": {
+        "width": 1280,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-light: cold board offers the project select",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "1280x900-light: cold board names all projects",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "1280x900-light-project-page: no horizontal overflow",
+      "ok": true,
+      "actual": {
+        "width": 1280,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-light-project: element inside the viewport width",
+      "ok": true,
+      "actual": {
+        "elementWidth": 267,
+        "viewport": 1280
+      }
+    },
+    {
+      "name": "1280x900-light: project section shows the member Bot's task",
+      "ok": true,
+      "actual": {
+        "snippet": "KEEL\n工作台\n4\n工作\n任务\n员工\n团队\n设置\n工作\n新建\n新建项目\nBots\nProjects\nSessions\n发布准备\n客服一号 · 是否在 22:00–…\n2 Bot\n添加成员 Bot\n客服一号\n客服专员\n发布审批\n等待确认\n是否在 22:00–23:00 窗口发…\n刚刚\n发布准备\n查看其余 1 条会话\n订单查询\n订单专家\n并行工具检查\n检查 api、worker、web 三个…\n刚刚\n发布准备\nBoard 工作\n已读取 2 条任务\n按项目成员 Bot 在 Board 上的署名（创建、负责或\n指派）关联；只统计已读取的队列窗口，Board 仍\n由 Board 模块管理。\nwork/production · 1\nwork/release · 1\n#824 核对渠道 B 的重复退款流水\n可认领\n#798 上线新的渠道对账任务\n等待依赖\n1 条回复\n在 Board 中查看\nKeel\n"
+      }
+    },
+    {
+      "name": "1280x900-light: project section does not show another actor's task",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "1280x900-light: project section names the channel",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "1280x900-light: project section states the attribution",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "1280x900-light-board: no horizontal overflow",
+      "ok": true,
+      "actual": {
+        "width": 1280,
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "name": "1280x900-light: board keeps the project's task",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "1280x900-light: board hides the other actor's task",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "1280x900-light: board shows the project chip",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "1280x900-light: board offers the project select",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "1280x900-light: back-to-project control exists",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "390x844-dark-board-cold: no horizontal overflow",
+      "ok": true,
+      "actual": {
+        "width": 390,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-dark: cold board offers the project select",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "390x844-dark: cold board names all projects",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "390x844-dark-project-page: no horizontal overflow",
+      "ok": true,
+      "actual": {
+        "width": 390,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-dark-project: element inside the viewport width",
+      "ok": true,
+      "actual": {
+        "elementWidth": 362,
+        "viewport": 390
+      }
+    },
+    {
+      "name": "390x844-dark: project section shows the member Bot's task",
+      "ok": true,
+      "actual": {
+        "snippet": "工作台\n4\n工作\n新建\n新建项目\nBots\nProjects\nSessions\n发布准备\n客服一号 · 是否在 22:00–23:00 窗口发布…\n2 Bot\n添加成员 Bot\n客服一号\n客服专员\n发布审批\n等待确认\n是否在 22:00–23:00 窗口发布 Keel 0.1.0？\n刚刚\n发布准备\n查看其余 1 条会话\n订单查询\n订单专家\n并行工具检查\n检查 api、worker、web 三个服务的健康状…\n刚刚\n发布准备\nBoard 工作\n已读取 2 条任务\n按项目成员 Bot 在 Board 上的署名（创建、负责或指派）关联；只统\n计已读取的队列窗口，Board 仍由 Board 模块管理。\nwork/production · 1\nwork/release · 1\n#824 核对渠道 B 的重复退款流水\n可认领\n#798 上线新的渠道对账任务\n等待依赖\n1 条回复\n在 Board 中查"
+      }
+    },
+    {
+      "name": "390x844-dark: project section does not show another actor's task",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "390x844-dark: project section names the channel",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "390x844-dark: project section states the attribution",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "390x844-dark-board: no horizontal overflow",
+      "ok": true,
+      "actual": {
+        "width": 390,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-dark: board keeps the project's task",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "390x844-dark: board hides the other actor's task",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "390x844-dark: board shows the project chip",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "390x844-dark: phone keeps the project in the filter sheet entry",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "390x844-dark: back-to-project control exists",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "390x844-light-board-cold: no horizontal overflow",
+      "ok": true,
+      "actual": {
+        "width": 390,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-light: cold board offers the project select",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "390x844-light: cold board names all projects",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "390x844-light-project-page: no horizontal overflow",
+      "ok": true,
+      "actual": {
+        "width": 390,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-light-project: element inside the viewport width",
+      "ok": true,
+      "actual": {
+        "elementWidth": 362,
+        "viewport": 390
+      }
+    },
+    {
+      "name": "390x844-light: project section shows the member Bot's task",
+      "ok": true,
+      "actual": {
+        "snippet": "工作台\n4\n工作\n新建\n新建项目\nBots\nProjects\nSessions\n发布准备\n客服一号 · 是否在 22:00–23:00 窗口发布…\n2 Bot\n添加成员 Bot\n客服一号\n客服专员\n发布审批\n等待确认\n是否在 22:00–23:00 窗口发布 Keel 0.1.0？\n刚刚\n发布准备\n查看其余 1 条会话\n订单查询\n订单专家\n并行工具检查\n检查 api、worker、web 三个服务的健康状…\n刚刚\n发布准备\nBoard 工作\n已读取 2 条任务\n按项目成员 Bot 在 Board 上的署名（创建、负责或指派）关联；只统\n计已读取的队列窗口，Board 仍由 Board 模块管理。\nwork/production · 1\nwork/release · 1\n#824 核对渠道 B 的重复退款流水\n可认领\n#798 上线新的渠道对账任务\n等待依赖\n1 条回复\n在 Board 中查"
+      }
+    },
+    {
+      "name": "390x844-light: project section does not show another actor's task",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "390x844-light: project section names the channel",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "390x844-light: project section states the attribution",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "390x844-light-board: no horizontal overflow",
+      "ok": true,
+      "actual": {
+        "width": 390,
+        "bodyWidth": 390
+      }
+    },
+    {
+      "name": "390x844-light: board keeps the project's task",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "390x844-light: board hides the other actor's task",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "390x844-light: board shows the project chip",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "390x844-light: phone keeps the project in the filter sheet entry",
+      "ok": true,
+      "actual": {}
+    },
+    {
+      "name": "390x844-light: back-to-project control exists",
+      "ok": true,
+      "actual": {}
+    }
+  ]
+}

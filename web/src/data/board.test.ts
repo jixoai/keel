@@ -155,6 +155,22 @@ test("board：队列按服务端顺序过滤，pool/archived/标签/频道都在
   expect(insertQueueId(["798", "812"], "900")).toEqual(["798", "812", "900"]);
 });
 
+test("board：项目筛选按 Bot actor 的 by/owner/for 命中，解析前一条都不显示", () => {
+  let cache = cacheWith(message("812", { task: task({ owner: "acct-chenmo", by: "acct-chenmo" }) }));
+  cache = mergeMessage(cache, message("824", { task: task({ owner: "acct-other", by: "acct-other", for: "actor-project" }) }));
+  const project = { ...defaultBoardQuery(), project: "p-1" };
+  // The Project's actor set includes one Bot; only that Bot's row matches.
+  expect(visibleQueue(cache, ["812", "824"], project, NOW, new Set(["actor-project"])).map((row) => row.id)).toEqual(["824"]);
+  expect(visibleQueue(cache, ["812", "824"], project, NOW, new Set(["acct-chenmo"])).map((row) => row.id)).toEqual(["812"]);
+  // A filter with no resolved actor set (still reading, denied, or an
+  // unrelated Bot) is empty, never "all rows".
+  expect(visibleQueue(cache, ["812", "824"], project, NOW, new Set())).toHaveLength(0);
+  expect(visibleQueue(cache, ["812", "824"], project, NOW, undefined)).toHaveLength(0);
+  expect(visibleQueue(cache, ["812", "824"], project, NOW, new Set(["actor-other"]))).toHaveLength(0);
+  // Without a Project filter the actor set is irrelevant.
+  expect(visibleQueue(cache, ["812", "824"], defaultBoardQuery(), NOW, new Set())).toHaveLength(2);
+});
+
 test("board：筛选 search 往返一致，任务查询按 board 的 label=key=value 编码", () => {
   const query = {
     ...defaultBoardQuery(),
@@ -165,9 +181,13 @@ test("board：筛选 search 往返一致，任务查询按 board 的 label=key=v
     owner: "acct-chenmo",
     for: "pool",
     archived: true,
+    project: "p-1",
   };
   const search = boardSearchOf(query);
   expect(boardQueryFromSearch(search)).toEqual(query);
+  expect(search).toContain("project=p-1");
+  // The Project filter is client-side: it never reaches the board task query.
+  expect("project" in queryToTaskQuery(query)).toBe(false);
   expect(boardQueryFromSearch("?state=claimed&for=all")).toEqual({ ...defaultBoardQuery(), state: "claimed" });
   const params = taskQueryParams({ state: "ready", channel: "work", labels: [{ key: "priority", value: "high" }] });
   expect(params).toContain("state=ready");

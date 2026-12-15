@@ -57,6 +57,7 @@ export { compareBoardRef } from "./board-wire";
 import { fileIdFromUrl } from "./attachments";
 import { KeelApiError } from "./http";
 import { can } from "./permissions";
+import { projectTaskMatches } from "./project-board";
 import { store } from "./store";
 
 // ---- vocabulary -----------------------------------------------------------
@@ -216,6 +217,10 @@ export interface BoardQuery {
   /** "all" (no filter), "pool" (no assignee), or an actor id. */
   for: string;
   archived: boolean;
+  /** The Project filter's id (change keel-project-board-embedding). Board has
+   * no project column: the rows are narrowed client-side to this Project's Bot
+   * actors. The URL carries it so a task thread keeps the filter. */
+  project: string;
 }
 
 export const defaultBoardQuery = (): BoardQuery => ({
@@ -226,6 +231,7 @@ export const defaultBoardQuery = (): BoardQuery => ({
   owner: "",
   for: "all",
   archived: false,
+  project: "",
 });
 
 export function queryToTaskQuery(query: BoardQuery, after?: string, limit?: number): BoardTaskQuery {
@@ -259,6 +265,7 @@ export function boardSearchOf(query: BoardQuery): string {
   if (query.owner) params.push(`owner=${encodeURIComponent(query.owner)}`);
   if (query.for !== "all") params.push(`for=${encodeURIComponent(query.for)}`);
   if (query.archived) params.push("archived=1");
+  if (query.project) params.push(`project=${encodeURIComponent(query.project)}`);
   return params.join("&");
 }
 
@@ -315,6 +322,9 @@ export function boardQueryFromSearch(search: string): BoardQuery {
         // the URL names another state explicitly.
         if (query.archived && !trimmed.includes("state=")) query.state = "all";
         break;
+      case "project":
+        query.project = value;
+        break;
       default:
         break;
     }
@@ -328,11 +338,16 @@ export const emptyQuery = (query: BoardQuery): boolean =>
   !query.labelKey &&
   !query.owner &&
   query.for === "all" &&
-  !query.archived;
+  !query.archived &&
+  !query.project;
 
 /** A human summary of the active filters (the empty state's copy and the
  * filter bar's badge). */
-export function boardQuerySummary(query: BoardQuery, actorName?: (id: string) => string): string {
+export function boardQuerySummary(
+  query: BoardQuery,
+  actorName?: (id: string) => string,
+  projectName?: (id: string) => string,
+): string {
   const parts: string[] = [];
   if (query.channel) parts.push(t("board.query.channel", { channel: query.channel }));
   if (query.labelKey) parts.push(t("board.query.label", { label: boardLabelFilterTitle(query.labelKey, query.labelValue) }));
@@ -341,6 +356,7 @@ export function boardQuerySummary(query: BoardQuery, actorName?: (id: string) =>
     parts.push(query.for === "pool" ? t("board.query.pool") : t("board.query.assignee", { name: actorName ? actorName(query.for) : query.for }));
   }
   if (query.archived) parts.push(t("board.query.archived"));
+  if (query.project) parts.push(t("board.query.project", { name: projectName ? projectName(query.project) : query.project }));
   return parts.join(" · ");
 }
 
@@ -349,7 +365,8 @@ export const activeFilterCount = (query: BoardQuery): number =>
   (query.labelKey ? 1 : 0) +
   (query.owner ? 1 : 0) +
   (query.for !== "all" ? 1 : 0) +
-  (query.archived ? 1 : 0);
+  (query.archived ? 1 : 0) +
+  (query.project ? 1 : 0);
 
 // ---- queue rows -----------------------------------------------------------
 
@@ -386,8 +403,17 @@ const channelMatches = (candidate: string, filter: string): boolean =>
   candidate === filter || candidate.startsWith(filter.endsWith("/") ? filter : `${filter}/`);
 
 /** Does a row belong to the current query? The server already filtered the
- * page; this keeps live events and client-only filters (pool, archive) honest. */
-export function matchesBoardQuery(cache: BoardCache, row: BoardQueueRow, query: BoardQuery, now: number): boolean {
+ * page; this keeps live events and client-only filters (pool, archive, the
+ * Project Bots) honest. `projectActors` is the resolved actor set for
+ * `query.project`; a filter without a resolved set matches nothing (fail
+ * closed), never "all rows". */
+export function matchesBoardQuery(
+  cache: BoardCache,
+  row: BoardQueueRow,
+  query: BoardQuery,
+  now: number,
+  projectActors?: ReadonlySet<string>,
+): boolean {
   const state = effectiveTaskState(row.task, now);
   if (query.state === "open") {
     if (!OPEN_STATES.has(state)) return false;
@@ -412,18 +438,25 @@ export function matchesBoardQuery(cache: BoardCache, row: BoardQueueRow, query: 
       return false;
     }
   }
+  if (query.project && (!projectActors || !projectTaskMatches(row.task, projectActors))) return false;
   // A needs comparison is a server filter; a `needs` query is not exposed by
   // the filter bar.
   return true;
 }
 
 /** The visible queue in server order (oldest first; never re-sorted). */
-export function visibleQueue(cache: BoardCache, ids: string[], query: BoardQuery, now: number): BoardQueueRow[] {
+export function visibleQueue(
+  cache: BoardCache,
+  ids: string[],
+  query: BoardQuery,
+  now: number,
+  projectActors?: ReadonlySet<string>,
+): BoardQueueRow[] {
   const rows: BoardQueueRow[] = [];
   for (const id of ids) {
     const row = queueRowOf(cache, id);
     if (!row) continue;
-    if (!matchesBoardQuery(cache, row, query, now)) continue;
+    if (!matchesBoardQuery(cache, row, query, now, projectActors)) continue;
     rows.push(row);
   }
   return rows;
@@ -1293,6 +1326,13 @@ class BoardStoreImpl {
   readonly failure = signal<BoardFailure | null>(null);
   readonly cache = signal<BoardCache>(emptyBoardCache());
   readonly query = signal<BoardQuery>(defaultBoardQuery());
+  /** The resolved Project filter (change keel-project-board-embedding). The
+   * queue's `query.project` names the Project; these are the actor IDs its Bots
+   * own on Board. `projectPhase` is separate from the queue read: resolving the
+   * Project (Work API + actor join) is not a Board failure. */
+  readonly projectActors = signal<string[]>([]);
+  readonly projectPhase = signal<BoardSectionPhase>("idle");
+  readonly projectError = signal<string | null>(null);
   readonly queueIds = signal<string[]>([]);
   readonly queueLoading = signal(false);
   readonly queueMore = signal(false);
@@ -1404,6 +1444,9 @@ class BoardStoreImpl {
     this.failure.set(null);
     this.cache.set(emptyBoardCache());
     this.query.set(defaultBoardQuery());
+    this.projectActors.set([]);
+    this.projectPhase.set("idle");
+    this.projectError.set(null);
     this.queueIds.set([]);
     this.queueLoading.set(false);
     this.queueMore.set(false);
@@ -1588,6 +1631,23 @@ class BoardStoreImpl {
     this.connectStream();
   }
 
+  /** Record the Project filter resolution. The queue applies
+   * `projectActors` only while `projectPhase` is ready; any other phase keeps
+   * the rows filtered out (fail closed) and the screen shows the reason. */
+  setProjectFilter(phase: BoardSectionPhase, actors: string[] = [], error: string | null = null): void {
+    this.projectPhase.set(phase);
+    this.projectActors.set(phase === "ready" ? [...new Set(actors)] : []);
+    this.projectError.set(error);
+  }
+
+  /** The actor set the queue intersects with, or undefined when no Project
+   * filter is active. A Project query without a resolved set is an empty set,
+   * never "all rows". */
+  projectActorSet(): ReadonlySet<string> | undefined {
+    if (!this.query().project) return undefined;
+    return new Set(this.projectActors());
+  }
+
   async clearQuery(): Promise<void> {
     await this.setQuery(defaultBoardQuery());
   }
@@ -1606,10 +1666,11 @@ class BoardStoreImpl {
     const cache = this.cache();
     const query = this.query();
     const now = this.clock();
+    const projectActors = this.projectActorSet();
     const inPage = new Set(pageIds);
     const matches = (id: string): boolean => {
       const row = queueRowOf(cache, id);
-      return row !== undefined && matchesBoardQuery(cache, row, query, now);
+      return row !== undefined && matchesBoardQuery(cache, row, query, now, projectActors);
     };
     const extras = this.queueIds().filter((id) => !inPage.has(id) && matches(id));
     let merged = [...pageIds];
@@ -2560,7 +2621,7 @@ class BoardStoreImpl {
         const row = queueRowOf(this.cache(), incoming.id);
         const ids = this.queueIds();
         if (row) {
-          const inQuery = matchesBoardQuery(this.cache(), row, this.query(), Date.now());
+          const inQuery = matchesBoardQuery(this.cache(), row, this.query(), Date.now(), this.projectActorSet());
           if (inQuery && !ids.includes(row.id)) this.queueIds.set(insertQueueId(ids, row.id));
           if (!inQuery && ids.includes(row.id)) this.queueIds.set(ids.filter((id) => id !== row.id));
         } else if (ids.includes(effective.id)) {

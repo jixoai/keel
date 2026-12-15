@@ -42,7 +42,7 @@ import type {
   BoardWatcherDeliveryDepth,
   BoardWatcherView,
 } from "./board-wire";
-import { fixtureAccountId, fixtureCurrentAccountId, fixtureTenantId } from "./fixture-identity";
+import { fixtureAccountId, fixtureBotId, fixtureCurrentAccountId, fixtureTenantId } from "./fixture-identity";
 import { registerFixtureBlob } from "./blob-image";
 
 const iso = (offsetSeconds: number): string => new Date(Date.now() + offsetSeconds * 1000).toISOString();
@@ -67,6 +67,10 @@ const ACTORS: Array<{ id: string; kind?: string; handle?: string; name?: string;
   { id: fixtureAccountId("zhoujin"), kind: "human", handle: "zhoujin", name: "周谨" },
   { id: fixtureAccountId("butler"), kind: "bot", handle: "butler", name: "发布员·小铖", avatar: FIXTURE_BOARD_BOT_AVATAR_URL },
   { id: fixtureAccountId("release-bot"), kind: "bot", handle: "release-bot", name: "接单器" },
+  // The sample Project's member Bot (fixture-identity `bot-support`). A real
+  // Board Bot actor's handle is its Bot ID, so the Project × Board embedding
+  // joins on the same value here.
+  { id: fixtureAccountId("support-bot"), kind: "bot", handle: fixtureBotId("support"), name: "客服一号" },
 ];
 
 const actorName = (id: string | null | undefined): string => {
@@ -167,7 +171,7 @@ export class FixtureBoard implements BoardApi {
       state: "waiting",
       owner: fixtureCurrentAccountId,
       by: fixtureCurrentAccountId,
-      forId: null,
+      forId: ACTOR_BY_HANDLE(fixtureBotId("support")) ?? null,
       needs: ["806", "807"],
       labels: ROOT_LABELS["798"],
       replies: [reply("7981", "798", "work/release", fixtureAccountId("linlan"), "对账口径已和财务对齐，等前置任务。", -4800)],
@@ -310,7 +314,7 @@ export class FixtureBoard implements BoardApi {
       state: "ready",
       owner: fixtureCurrentAccountId,
       by: fixtureCurrentAccountId,
-      forId: ACTOR_BY_HANDLE("butler") ?? null,
+      forId: ACTOR_BY_HANDLE(fixtureBotId("support")) ?? null,
       needs: [],
       labels: ROOT_LABELS["824"],
       replies: [],

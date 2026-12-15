@@ -61,8 +61,9 @@ import {
 } from "../../data/board";
 import { store } from "../../data/store";
 import { can } from "../../data/permissions";
-import { copyText, fieldHeightProp, isMobile, PageEmpty, PressRow, touchStyle } from "../books/common";
-import { boardDialog, filterSheetOpen, newTaskOpen, queueCursor } from "./state";
+import { workNavigation } from "../../data/work-navigation";
+import { copyText, fieldHeightProp, isMobile, PageEmpty, PressRow, StateNote, touchStyle } from "../books/common";
+import { boardDialog, filterSheetOpen, newTaskOpen, projectFilterRetry, queueCursor } from "./state";
 
 const toneVariant = (tone: BoardTone): BadgeVariant =>
   tone === "destructive"
@@ -231,6 +232,19 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
   ];
   const labelValue = () =>
     props.query.labelKey ? `${props.query.labelKey}${props.query.labelValue ? `=${props.query.labelValue}` : ""}` : "";
+  // The Project filter is read-only composition: Board has no project column,
+  // and both permissions are required (project.read to name the Project,
+  // board.read for the page itself). A transport without the Project reads
+  // hides the control instead of offering a dead filter.
+  const projectFilterAvailable = () => can("project.read") && workNavigation.projectsAvailable();
+  const projectItems = () => {
+    const items = [{ value: "", title: t("board.filter.allProjects") }];
+    for (const project of workNavigation.projects()) items.push({ value: project.projectId, title: project.name });
+    if (props.query.project && !items.some((item) => item.value === props.query.project)) {
+      items.push({ value: props.query.project, title: props.query.project });
+    }
+    return items;
+  };
   return (
     <View
       testID="board-filter-bar"
@@ -249,6 +263,21 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           onChange={(value) => applyBoardQuery({ channel: value ?? "" })}
         />
       </View>
+      <If when={projectFilterAvailable()}>
+        <View style={{ minWidth: isMobile() ? "100%" : column.filter, flexGrow: 1 }}>
+          <Select
+            testID="board-filter-project"
+            items={projectItems()}
+            value={props.query.project}
+            placeholder={t("board.filter.allProjects")}
+            disabled={props.disabled}
+            size="field"
+            height={fieldHeightProp()}
+            accessibilityLabel={t("board.filter.projectA11y")}
+            onChange={(value) => applyBoardQuery({ project: value ?? "" })}
+          />
+        </View>
+      </If>
       <View style={{ minWidth: isMobile() ? "100%" : column.filter, flexGrow: 1 }}>
         <Select
           testID="board-filter-label"
@@ -316,7 +345,7 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           label={t("board.filter.clear")}
           accessibilityLabel={t("board.filter.clearA11y")}
           onPress={() =>
-            applyBoardQuery({ channel: "", labelKey: "", labelValue: "", owner: "", for: "all", archived: false })
+            applyBoardQuery({ channel: "", labelKey: "", labelValue: "", owner: "", for: "all", archived: false, project: "" })
           }
           style={touchStyle()}
         />
@@ -325,10 +354,21 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
   );
 }
 
+function projectDisplayName(projectId: string): string {
+  return workNavigation.projects().find((project) => project.projectId === projectId)?.name || projectId;
+}
+
 function ActiveFilterChips(props: { query: BoardQuery }) {
   const chips = () => {
     const out: Array<{ id: string; label: string; clear: Partial<BoardQuery> }> = [];
     if (props.query.channel) out.push({ id: "channel", label: t("board.query.channel", { channel: props.query.channel }), clear: { channel: "" } });
+    if (props.query.project) {
+      out.push({
+        id: "project",
+        label: t("board.query.project", { name: projectDisplayName(props.query.project) }),
+        clear: { project: "" },
+      });
+    }
     if (props.query.labelKey) {
       out.push({
         id: "label",
@@ -369,6 +409,21 @@ function ActiveFilterChips(props: { query: BoardQuery }) {
             />
           )}
         </Each>
+        <If when={!!props.query.project}>
+          <Button
+            testID="board-project-back"
+            variant="ghost"
+            size="default"
+            icon="chevron-left"
+            label={t("board.project.back")}
+            accessibilityLabel={t("board.project.backA11y", { name: projectDisplayName(props.query.project) })}
+            onPress={() => {
+              workNavigation.focusProject(props.query.project);
+              store.openChapter("workspace");
+            }}
+            style={touchStyle()}
+          />
+        </If>
       </View>
     </If>
   );
@@ -552,6 +607,7 @@ function QueueEmpty(props: {
   onCreateChannel: () => void;
   onClear: () => void;
   onShowAll: () => void;
+  onBackProject: () => void;
 }) {
   if (props.channels === 0) {
     if (props.canCreateChannel) {
@@ -601,8 +657,28 @@ function QueueEmpty(props: {
       />
     );
   }
+  if (props.query.project) {
+    // The Project filter is a client-side intersection over the loaded queue.
+    // The copy names that window instead of claiming the Project has no work
+    // at all; load-more stays reachable while the queue has more pages.
+    return (
+      <PageEmpty
+        testID="board-queue-empty-project"
+        icon="inbox"
+        title={t("board.project.emptyTitle")}
+        description={t("board.project.emptyBody")}
+        primaryLabel={boardStore.hasMore() ? t("board.queue.loadMore") : t("board.project.clear")}
+        primaryTestID={boardStore.hasMore() ? "board-project-load-more" : "board-project-clear"}
+        buttonSize="field"
+        onPrimary={() => (boardStore.hasMore() ? void boardStore.loadMore() : props.onClear())}
+        secondaryLabel={t("board.project.back")}
+        secondaryTestID="board-project-empty-back"
+        onSecondary={props.onBackProject}
+      />
+    );
+  }
   if (props.filtered) {
-    const summary = boardQuerySummary(props.query, (id) => boardActorName(boardStore.cache(), id));
+    const summary = boardQuerySummary(props.query, (id) => boardActorName(boardStore.cache(), id), projectDisplayName);
     return (
       <PageEmpty
         testID="board-queue-empty-filtered"
@@ -634,14 +710,78 @@ function QueueEmpty(props: {
   );
 }
 
+/** The Project filter's own read face. Resolving the Project (Work API + the
+ * Bot actor join) is not a Board failure, so it gets a note instead of the
+ * queue's error/permission pages; the queue itself is held back until the
+ * filter is ready (fail closed). */
+function ProjectFilterNote() {
+  const project = () => boardStore.query().project;
+  const phase = () => boardStore.projectPhase();
+  const clear = () => applyBoardQuery({ project: "" });
+  return (
+    <If when={!!project() && phase() !== "ready"}>
+      <View testID="board-project-state" style={{ paddingBottom: space.sm }}>
+        <If when={phase() === "loading"}>
+          <StateNote testID="board-project-loading" tone="info" icon="refresh" text={t("board.project.loading")} />
+        </If>
+        <If when={phase() === "permission"}>
+          <StateNote testID="board-project-permission" tone="warning" icon="lock" text={t("board.project.permission")}>
+            <Button
+              testID="board-project-clear-permission"
+              variant="outline"
+              size="default"
+              label={t("board.project.clear")}
+              accessibilityLabel={t("board.project.clearA11y")}
+              onPress={clear}
+              style={touchStyle()}
+            />
+          </StateNote>
+        </If>
+        <If when={phase() === "error" || phase() === "disabled"}>
+          <StateNote
+            testID="board-project-error"
+            tone="danger"
+            icon="alert"
+            text={boardStore.projectError() ?? t("board.project.error")}
+          >
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+              <Button
+                testID="board-project-retry"
+                variant="outline"
+                size="default"
+                icon="refresh"
+                label={t("board.common.retry")}
+                accessibilityLabel={t("board.project.retryA11y")}
+                onPress={() => projectFilterRetry.update((value) => value + 1)}
+                style={touchStyle()}
+              />
+              <Button
+                testID="board-project-clear-error"
+                variant="ghost"
+                size="default"
+                label={t("board.project.clear")}
+                accessibilityLabel={t("board.project.clearA11y")}
+                onPress={clear}
+                style={touchStyle()}
+              />
+            </View>
+          </StateNote>
+        </If>
+      </View>
+    </If>
+  );
+}
+
 export function BoardQueue(props: {
   onOpenTask: (id: string) => void;
   onNewTask: () => void;
   onCreateChannel: () => void;
 }) {
   const query = () => boardStore.query();
-  const rows = () => visibleQueue(boardStore.cache(), boardStore.queueIds(), query(), boardStore.clock());
-  const loading = () => (boardStore.queueLoading() || boardStore.phase() === "loading") && boardStore.queueIds().length === 0;
+  const projectBlocked = () => !!query().project && boardStore.projectPhase() !== "ready";
+  const rows = () =>
+    projectBlocked() ? [] : visibleQueue(boardStore.cache(), boardStore.queueIds(), query(), boardStore.clock(), boardStore.projectActorSet());
+  const loading = () => !projectBlocked() && (boardStore.queueLoading() || boardStore.phase() === "loading") && boardStore.queueIds().length === 0;
   const error = () => boardStore.queueError();
   const stale = () => boardStore.queueStale();
   const cursor = () => {
@@ -698,11 +838,13 @@ export function BoardQueue(props: {
   return (
     <View testID="board-queue" style={{ flexDirection: "column", flex: 1, minHeight: 0 }}>
       <StateTabs query={query()} />
+      <ProjectFilterNote />
       <If
         when={isMobile()}
         else={
           <View style={{ paddingTop: space.md, paddingBottom: space.sm }}>
             <FilterBar query={query()} disabled={loading()} />
+            <ActiveFilterChips query={query()} />
           </View>
         }
       >
@@ -738,7 +880,7 @@ export function BoardQueue(props: {
               accessibilityLabel={t("board.filter.resetA11y")}
               disabled={activeFilterCount(query()) === 0}
               onPress={() =>
-                applyBoardQuery({ channel: "", labelKey: "", labelValue: "", owner: "", for: "all", archived: false })
+                applyBoardQuery({ channel: "", labelKey: "", labelValue: "", owner: "", for: "all", archived: false, project: "" })
               }
               style={touchStyle()}
             />
@@ -763,6 +905,7 @@ export function BoardQueue(props: {
           <FilterBar query={query()} />
         </ScrollArea>
       </Sheet>
+      <If when={!projectBlocked()}>
       <If when={stale() && error() !== null}>
         <View testID="board-queue-stale" style={{ paddingBottom: space.sm }}>
           <Text style={{ fontSize: typeScale.sm, color: color.warning }}>
@@ -789,9 +932,13 @@ export function BoardQueue(props: {
               onNewTask={props.onNewTask}
               onCreateChannel={props.onCreateChannel}
               onClear={() =>
-                applyBoardQuery({ channel: "", labelKey: "", labelValue: "", owner: "", for: "all", archived: false })
+                applyBoardQuery({ channel: "", labelKey: "", labelValue: "", owner: "", for: "all", archived: false, project: "" })
               }
               onShowAll={() => applyBoardQuery({ state: "all" })}
+              onBackProject={() => {
+                workNavigation.focusProject(query().project);
+                store.openChapter("workspace");
+              }}
             />
           }
         >
@@ -829,6 +976,7 @@ export function BoardQueue(props: {
             />
           </If>
         </View>
+      </If>
       </If>
     </View>
   );
