@@ -38,21 +38,36 @@ of the run.
 
 ### Requirement: Runtime budget and deterministic sharding
 
-The full suite MUST stay in one job while a CI run takes at most 25 minutes. A
-run over 25 minutes MUST be split into deterministic shards that together
-run every test file exactly once, proven by a checked-in manifest and a local
-dry run. No test file may be unassigned or duplicated, and every shard MUST stay
-fail-closed. The shard count MUST be chosen from a measured fixed per-shard
-cost, not by halving the file list: every shard pays the same NSH
-`nsh-extra`/TUI host build before its first test, so adding shards lowers the
-parallelizable test work without lowering that build.
+The single `web-tests` job MUST stay one job while it measures at most 25
+minutes; over that it MUST be split into deterministic shards that together run
+every test file exactly once, proven by a checked-in manifest and a local dry
+run. No test file may be unassigned or duplicated, and every shard MUST stay
+fail-closed. The shard count MUST be chosen from a measured fixed per-shard cost,
+not by halving the file list: every shard pays the same NSH `nsh-extra`/TUI host
+build before its first test, so adding shards lowers the parallelizable test work
+without lowering that build.
+
+The 25-minute number is the budget for the *one-job* form and the trigger for
+splitting; it is not a ceiling the delivered sharded gate is proven under. The
+sharded gate's measured wall time MUST be recorded per run and MUST NOT be
+described as "under budget" unless a green run at the delivered head supports
+it. A shard over 25 minutes is a recorded fact to act on (the next lever is the
+NSH host build), not a reason to filter files, raise a timeout or add shards
+that cannot beat the fixed build.
 
 #### Scenario: under budget, one job
 
-- **WHEN** the measured wall time of the single `web-tests` job is at most 25
+- **WHEN** the measured wall time of a single `web-tests` job is at most 25
   minutes
-- **THEN** the job stays single and the measured time and budget decision are
+- **THEN** the gate stays one job and the measured time and budget decision are
   recorded
+
+#### Scenario: the sharded gate's wall time is reported honestly
+
+- **WHEN** a green run at the delivered head measures a shard over 25 minutes
+  (measured 26m46s run wall with `web-tests (a)` 26.4m at head `aa3c877b`)
+- **THEN** the specs, tasks and docs record that number and name the remaining
+  lever, instead of claiming the gate is under a budget it exceeded
 
 #### Scenario: the measured run selects the shards
 

@@ -37,14 +37,26 @@ Longest packages: `internal/store` 306.1s, `internal/harnessapi` 246.6s,
 Greedy longest-processing-time over the measured durations, 1s margin, all 145
 packages (26 without a duration get the same 1s margin).
 
+Pre-rebase measurement (145 packages, from run 49585655706):
+
 | group | weight | packages | DSN-using packages |
 |---|---:|---:|---:|
 | a | 567.0s (9.45m) | 48 | 12 |
 | b | 565.0s (9.43m) | 48 | 9 |
 | c | 566.0s (9.43m) | 49 | 16 |
 
-`node scripts/race-shards.mjs --check`: `145 packages (a=48, b=48, c=49);
-union equals go list ./... and no package is duplicated`.
+Shipped manifest after rebasing onto main @ `fdb99532` (which added
+`internal/webpush`) and running `--generate` — 146 packages:
+
+| group | weight | packages | DSN-using packages |
+|---|---:|---:|---:|
+| a | 575.8s (9.60m) | 48 | 13 |
+| b | 575.8s (9.60m) | 49 | 10 |
+| c | 574.8s (9.58m) | 49 | 14 |
+
+`node scripts/race-shards.mjs --check`: `146 packages (a=48, b=49, c=49);
+union equals go list ./... and no package is duplicated`; `--diff` prints
+`0 missing, 0 extra`. Both lines are in every race job's CI log.
 
 ### Equivalence proof (split vs one database)
 
@@ -134,6 +146,18 @@ per-shard build, recorded as the next lever with the evidence above.
 Critical path moved from `race` to `web-tests (a)` (ends 23.1m), longest step
 `full web/TUI suite (shard a)` 18.13m. Race groups are 3 × ~13.5m; the web
 shards are now the floor, so a 4-way race split would not shorten the run.
+
+### Delivered head: the wall clock is 26m46s, not 23.1m
+
+Run `49631692828` (head `aa3c877b`, green) measured **26m46s** end to end with
+`web-tests (a)` **26.4m**; race groups were (a) 10.5m, (b) 12.5m, (c) 10.9m.
+The 23.1m above is the pre-rebase head `1e52c71f`. Both are recorded because
+the difference is real: the delivered head carries main's three extra commits
+(#379/#380/#377) and is 3.7m slower on the same shard, so the honest "after"
+for this change is **26m46s against 35.5–45.2m before**, and the web shard —
+not race — is now the ceiling. That is also why the spec's 25-minute text is
+stated as the one-job split trigger rather than a ceiling the gate is proven
+under.
 
 ### 4-way split is measured but not taken
 

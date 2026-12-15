@@ -398,21 +398,6 @@ jobs:
           key: nsh-web-tests-${{ runner.os }}-0.9.0-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
           restore-keys: |
             nsh-web-tests-${{ runner.os }}-0.9.0-
-      - name: save the NSH build cache (main only, shard a only)
-        # P0-2: only main updates the cache. `cache-hit != 'true'` keeps a warm
-        # hit from re-uploading identical bytes; `cache-primary-key` is the
-        # exact key restore looked for, so the saved entry and the restored
-        # entry can never drift.
-        if: matrix.shard == 'a' && github.ref == 'refs/heads/main' && steps.nsh-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            ~/.cargo/targets
-            ~/.nsh/nshms
-            ~/.nsh/builds
-          key: ${{ steps.nsh-cache.outputs.cache-primary-key }}
       # Issue #212: a self-hosted runner keeps its cache between jobs, so the
       # archive restore/save above is pure overhead there and the job is told to
       # reuse the persistent dirs in place. A hosted runner has a fresh home per
@@ -449,6 +434,42 @@ jobs:
         # three times for the same answer.
         if: matrix.shard == 'a'
         run: cd web && nsh test src/screens/conversation.mounts.test.tsx
+      # Issue #376 P0-2, corrected after review: the save runs AFTER the suite,
+      # never before it. Two failure modes made the earlier placement wrong:
+      # a partial restore (the `restore-keys` prefix) would have uploaded
+      # PRE-BUILD bytes under the new primary key and poisoned that identity
+      # for every later run, and on a total miss the paths did not exist yet,
+      # so `cache/save` would fail the job.
+      #
+      # The step below therefore requires (a) main, (b) shard a, (c) the
+      # primary key missed, and (d) the build actually produced the directories.
+      # (d) is an explicit check rather than `continue-on-error`: a save that
+      # silently does nothing hides a broken cache, while a named skip explains
+      # itself. `cache-primary-key` is the key restore requested, not the key it
+      # hit, so a prefix-restored run still writes the intended identity.
+      - name: check the NSH build produced cacheable output
+        if: matrix.shard == 'a' && github.ref == 'refs/heads/main' && steps.nsh-cache.outputs.cache-hit != 'true'
+        id: nsh-built
+        run: |
+          set -euo pipefail
+          if [ -d "$HOME/.cargo/targets" ] && [ -d "$HOME/.nsh/builds" ]; then
+            echo "produced=true" >> "$GITHUB_OUTPUT"
+            du -sh "$HOME/.cargo/targets" "$HOME/.nsh/builds" 2>/dev/null || true
+          else
+            echo "produced=false" >> "$GITHUB_OUTPUT"
+            echo "no ~/.cargo/targets or ~/.nsh/builds after the suite: nothing to save"
+          fi
+      - name: save the NSH build cache (main, shard a, miss, after the build)
+        if: matrix.shard == 'a' && github.ref == 'refs/heads/main' && steps.nsh-cache.outputs.cache-hit != 'true' && steps.nsh-built.outputs.produced == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/targets
+            ~/.nsh/nshms
+            ~/.nsh/builds
+          key: ${{ steps.nsh-cache.outputs.cache-primary-key }}
 
   test-windows:
     # Compile/unit gate on a native Windows runner. GitHub's Windows runners do
