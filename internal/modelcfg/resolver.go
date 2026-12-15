@@ -121,6 +121,7 @@ func resolveProvider(provider ProviderConfig, doc document) ProviderView {
 		visibility = VisibilityVisible
 	}
 	providerType, surfaceKind := providerSurface(provider)
+	providerTaxonomy, taxonomyErr := deriveTaxonomy(providerType, provider.Taxonomy)
 	modelIDs := resolveModelIDs(provider, doc.providerModelRules)
 	view := ProviderView{
 		ProviderID:   provider.ID,
@@ -130,10 +131,17 @@ func resolveProvider(provider ProviderConfig, doc document) ProviderView {
 		Visibility:   visibility,
 		API:          cloneAPI(provider.API),
 		Access:       provider.Access,
+		Taxonomy:     cloneTaxonomy(&providerTaxonomy),
 		Decision:     cloneDecisionConfig(provider.Decision),
 		Models:       make([]ModelView, 0, len(modelIDs)),
 	}
 	issues, complete := providerIssues(provider, len(modelIDs))
+	// A taxonomy declaration that contradicts the wire family is an issue on
+	// the settings view, never a completeness defect: the family is what
+	// executes, and the entry keeps every execution path it had.
+	if taxonomyErr != nil {
+		issues = append(issues, Issue{Field: "taxonomy.kind", Message: taxonomyErr.Error()})
+	}
 	view.Issues = issues
 	view.Executable = complete
 
@@ -196,6 +204,10 @@ func providerSurface(provider ProviderConfig) (providerType, surfaceKind string)
 func resolveModel(provider ProviderConfig, modelID string, doc document) ModelView {
 	config, exact := evaluateModelConfig(provider, modelID, doc)
 	providerType, surfaceKind := providerSurface(provider)
+	// The provider taxonomy is what a model inherits when it declares nothing
+	// finer; the per-model family override below re-derives it when the model
+	// declares its own family, so this value is the inherited case only.
+	providerTaxonomy, _ := deriveTaxonomy(providerType, provider.Taxonomy)
 	decoded, err := decodeModelConfig(config)
 	if err != nil {
 		// Validated inputs make this unreachable, but reporting an issue is
@@ -206,6 +218,7 @@ func resolveModel(provider ProviderConfig, modelID string, doc document) ModelVi
 			ProviderType: providerType,
 			SurfaceKind:  surfaceKind,
 			API:          cloneAPI(provider.API),
+			Taxonomy:     cloneTaxonomy(&providerTaxonomy),
 			Enabled:      true,
 			Issues: []Issue{{
 				Field:   "options",
@@ -222,6 +235,26 @@ func resolveModel(provider ProviderConfig, modelID string, doc document) ModelVi
 	if decoded.ProviderType != "" {
 		providerType = normalizeProviderType(decoded.ProviderType)
 		surfaceKind = SurfaceKindForType(providerType)
+	}
+
+	// The model taxonomy is the finer classification:
+	//   - a model declaration wins, and is checked against the model's effective
+	//     family (the provider's, unless the model overrode it);
+	//   - a model that overrode its family derives from that family;
+	//   - a model that declared neither inherits the provider's resolved
+	//     taxonomy verbatim, so a provider-level declaration (or its family
+	//     derivation) reaches every member model.
+	// A contradiction is an issue, never a completeness defect, so the model
+	// keeps every execution path it had.
+	var taxonomy Taxonomy
+	var taxonomyErr error
+	switch {
+	case decoded.Taxonomy != nil:
+		taxonomy, taxonomyErr = deriveTaxonomy(providerType, decoded.Taxonomy)
+	case decoded.ProviderType != "":
+		taxonomy, taxonomyErr = deriveTaxonomy(providerType, nil)
+	default:
+		taxonomy = providerTaxonomy
 	}
 
 	enabled := true
@@ -247,6 +280,9 @@ func resolveModel(provider ProviderConfig, modelID string, doc document) ModelVi
 			Message: "decision models are capability endpoints called through /v1/decisions/ask (or /v1/media/decision), not session models: the picker does not offer them as a conversation",
 		})
 	}
+	if taxonomyErr != nil {
+		issues = append(issues, Issue{Field: "taxonomy.kind", Message: taxonomyErr.Error()})
+	}
 	return ModelView{
 		ProviderID:   provider.ID,
 		ModelID:      modelID,
@@ -255,6 +291,7 @@ func resolveModel(provider ProviderConfig, modelID string, doc document) ModelVi
 		API:          cloneAPI(provider.API),
 		Properties:   properties,
 		Options:      cloneOptions(options),
+		Taxonomy:     cloneTaxonomy(&taxonomy),
 		Pricing:      pricing,
 		Enabled:      enabled,
 		Executable:   complete,
@@ -629,6 +666,7 @@ func cloneProviderViews(providers []ProviderView) []ProviderView {
 func cloneProviderView(view ProviderView) ProviderView {
 	out := view
 	out.API = cloneAPI(view.API)
+	out.Taxonomy = cloneTaxonomy(view.Taxonomy)
 	out.Decision = cloneDecisionConfig(view.Decision)
 	out.Models = make([]ModelView, len(view.Models))
 	for i := range view.Models {
@@ -641,6 +679,7 @@ func cloneProviderView(view ProviderView) ProviderView {
 func cloneModelView(view ModelView) ModelView {
 	out := view
 	out.API = cloneAPI(view.API)
+	out.Taxonomy = cloneTaxonomy(view.Taxonomy)
 	out.Options = cloneOptions(view.Options)
 	out.Pricing = clonePricing(view.Pricing)
 	out.Issues = cloneIssues(view.Issues)

@@ -92,6 +92,15 @@ func validateProviderPatch(obj map[string]any) error {
 			return fmt.Errorf("type: %w", err)
 		}
 	}
+	if raw, ok := obj["taxonomy"]; ok && raw != nil {
+		declaration, err := decodeTaxonomyDeclarationMap(raw)
+		if err != nil {
+			return err
+		}
+		if err := validateTaxonomyDeclaration(declaration, "taxonomy"); err != nil {
+			return err
+		}
+	}
 	if raw, ok := obj["visibility"]; ok && raw != nil {
 		value, ok := raw.(string)
 		if !ok || (value != VisibilityVisible && value != VisibilityHidden) {

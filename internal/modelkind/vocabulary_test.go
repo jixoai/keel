@@ -168,3 +168,80 @@ func TestSurfaceKindMatchesModelcfg(t *testing.T) {
 		}
 	}
 }
+
+// TestProviderKindCoversEveryModelKind pins the taxonomy bridge in the
+// direction the taxonomy lane must not break: every model kind the v2 document
+// accepts maps onto one of the seven provider kinds, and modelcfg's bridge (the
+// string form this package does not import) agrees token for token. A new model
+// kind added here without a provider-kind mapping fails this test.
+func TestProviderKindCoversEveryModelKind(t *testing.T) {
+	for _, kind := range modelkind.Kinds() {
+		providerKind := modelcfg.ProviderKindForModelKind(string(kind))
+		if providerKind == "" {
+			t.Fatalf("model kind %q has no provider kind in the seven-kind taxonomy", kind)
+		}
+		if !providerKind.Valid() {
+			t.Fatalf("model kind %q maps to %q, which is not a provider kind", kind, providerKind)
+		}
+	}
+	// The reverse direction: every provider kind serving a model kind has at
+	// least one model kind pointing at it, so a provider kind cannot be
+	// unreachable from the document vocabulary.
+	seen := make(map[modelcfg.ProviderKind]bool)
+	for _, kind := range modelkind.Kinds() {
+		seen[modelcfg.ProviderKindForModelKind(string(kind))] = true
+	}
+	for _, providerKind := range modelcfg.ProviderKinds() {
+		if !seen[providerKind] {
+			t.Fatalf("provider kind %q has no model kind", providerKind)
+		}
+	}
+}
+
+// TestModelcfgFamilyTokensAllClassify pins the alias table against the family
+// vocabulary this package's own wire rules know. Every family token the
+// repository uses must classify, and every classified token must name a kind
+// that the model kinds also reach — otherwise a document could declare a family
+// that no provider taxonomy position describes.
+func TestModelcfgFamilyTokensAllClassify(t *testing.T) {
+	families := []string{
+		modelcfg.ProviderTypeLLM,
+		modelcfg.ProviderTypeRealtime,
+		modelcfg.ProviderTypeImage,
+		modelcfg.ProviderTypeVideo,
+		modelcfg.ProviderTypeTTS,
+		modelcfg.ProviderTypeSTT,
+		modelcfg.ProviderTypeDecision,
+	}
+	for _, family := range families {
+		kind, _, ok := modelcfg.ClassifyFamily(family)
+		if !ok {
+			t.Fatalf("provider family %q does not classify to a provider kind", family)
+		}
+		if !kind.Valid() {
+			t.Fatalf("provider family %q classified to unknown kind %q", family, kind)
+		}
+	}
+	// The absent family is the legacy llm default, not an unknown family.
+	if kind, _, ok := modelcfg.ClassifyFamily(""); !ok || kind != modelcfg.ProviderKindLLM {
+		t.Fatalf("the absent family classified as %q/%v, want the legacy llm default", kind, ok)
+	}
+	// The generic and unknown families stay outside the taxonomy on purpose:
+	// they keep executing and publish no kind.
+	for _, family := range []string{modelcfg.ProviderTypeGeneric, "hologram"} {
+		if _, _, ok := modelcfg.ClassifyFamily(family); ok {
+			t.Fatalf("family %q must stay unclassified", family)
+		}
+	}
+	// The audit found exactly one family whose token names a *model* kind rather
+	// than a provider family (tts/stt); pin that the audio family's two speech
+	// rows carry their subcategory, so a client can open the right workbench.
+	if _, subcategory, ok := modelcfg.ClassifyFamily(modelcfg.ProviderTypeTTS); !ok ||
+		subcategory != modelcfg.SubcategoryTTS {
+		t.Fatalf("tts family classified subcategory = %q, want %q", subcategory, modelcfg.SubcategoryTTS)
+	}
+	if _, subcategory, ok := modelcfg.ClassifyFamily(modelcfg.ProviderTypeSTT); !ok ||
+		subcategory != modelcfg.SubcategoryASR {
+		t.Fatalf("stt family classified subcategory = %q, want %q", subcategory, modelcfg.SubcategoryASR)
+	}
+}

@@ -529,6 +529,9 @@ func validateProviderConfig(provider ProviderConfig) error {
 	if err := validateProviderType(provider.Type); err != nil {
 		return fmt.Errorf("type: %w", err)
 	}
+	if err := validateTaxonomyDeclaration(provider.Taxonomy, "taxonomy"); err != nil {
+		return err
+	}
 	if provider.API.Type != "" && !validAPIType(provider.API.Type) {
 		return fmt.Errorf("api.type %q is not supported (want %s|%s|%s|%s)",
 			provider.API.Type, APITypeOpenAIChatCompletions, APITypeOpenAIResponses, APITypeAnthropicMessages, APITypeDemo)
@@ -841,7 +844,7 @@ func validateModelConfigMap(config map[string]any) error {
 	if config == nil {
 		return errors.New("config must be an object")
 	}
-	if err := rejectUnknownKeys(config, "enabled", "providerType", "properties", "options", "pricing"); err != nil {
+	if err := rejectUnknownKeys(config, "enabled", "providerType", "properties", "options", "pricing", "taxonomy"); err != nil {
 		return err
 	}
 	if value, ok := config["providerType"]; ok && value != nil {
@@ -851,6 +854,15 @@ func validateModelConfigMap(config map[string]any) error {
 		}
 		if err := validateProviderType(family); err != nil {
 			return fmt.Errorf("providerType: %w", err)
+		}
+	}
+	if value, ok := config["taxonomy"]; ok && value != nil {
+		declaration, err := decodeTaxonomyDeclarationMap(value)
+		if err != nil {
+			return fmt.Errorf("taxonomy: %w", err)
+		}
+		if err := validateTaxonomyDeclaration(declaration, "taxonomy"); err != nil {
+			return err
 		}
 	}
 	if value, ok := config["enabled"]; ok && value != nil {
