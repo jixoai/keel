@@ -57,3 +57,37 @@
 - [ ] 5.4 Owner acceptance on a real Windows machine: install, first start
       extracts the client, the NSH window opens, requests reach the local API,
       and no browser opens. Not performed on the packaging host.
+
+## 6. Residual #245: no POSIX shell in Windows packaging
+
+- [x] 6.1 `scripts/native-client-package package` absorbs the whole
+      `scripts/package-native-windows.sh` body: host/toolchain resolution,
+      `rustup toolchain install` when missing, the 0.9.x gate, the MSVC target,
+      `llvm-tools`, cargo-xwin, `nsh package --target windows`, the app
+      directory checks, then archive and verify. One argv per tool, no shell
+      string and no `#!/bin/sh` shim (the rustlib `bin` and the rustup proxies
+      lead `PATH`, `RUSTUP_TOOLCHAIN` pins the toolchain).
+- [x] 6.2 `scripts/package-native-windows.sh` deleted; `release.yml`'s
+      `native-windows` job is one `go run ... package` plus one
+      `go run ... verify`, both under `shell: pwsh`. The separate Rust
+      toolchain, cargo-xwin and NSH steps are gone (the driver owns them).
+- [x] 6.3 Tests: exact argv sequence and absence of a shell; the child
+      environment (`RUSTUP_TOOLCHAIN`, `CARGO_TARGET_DIR`,
+      `CARGO_PROFILE_RELEASE_STRIP`, `PATH` prefix, one value per key); the
+      version gate; the fresh-pool toolchain install; cargo-xwin install;
+      missing-runner refusal; `mergeEnv` replacement.
+- [x] 6.4 A repo test pins the workflow: no `shell: bash`, no
+      `bash`/`bash.exe`/`sh -c`, no `zip`/`unzip`/`grep`/`sed`/`awk`/`file`
+      call and no `package-native-windows.sh` in the `native-windows` job
+      (comments excluded), and the script absent from the tree. Mutation-checked
+      by re-adding the bash call: the test fails, then passes again once
+      reverted.
+- [x] 6.5 Gates: `openspec validate keel-native-windows --strict` exit 0;
+      `go build ./...`; `GOOS=windows GOARCH=amd64 go build ./cmd/keel`;
+      `go test ./scripts/native-client-package/`; `actionlint
+      .github/workflows/release.yml`; `node site/scripts/check-citations.mjs`;
+      `node scripts/web-tests-shards.mjs --check`.
+- [ ] 6.6 First tag run after this lands: confirm `native-windows` packages
+      with no bash resolution in its log. The job only runs on a tag or
+      `workflow_dispatch`, so it cannot be exercised from this PR.
+

@@ -45,10 +45,43 @@ path.
 - `cmd/keel/native_client_platform_test.go` (new) and small test-seam updates in
   `cmd/keel/native_client_test.go`.
 - `.github/workflows/release.yml`: `native-windows` job and Windows asset
-  staging; `scripts/package-native-windows.sh` (new) documents the local/CI
-  build command.
+  staging. Packaging is one pure-Go command,
+  `go run ./scripts/native-client-package package`, with no POSIX shell (issue
+  #245); `scripts/package-native-windows.sh` is deleted rather than kept as a
+  local convenience, so there is only one packaging path.
 - `.gitignore` / `cmd/keel/assets/README.txt`: document `client.zip` as a
   generated, non-committed asset.
+
+## Residual from issue #245 (this change's second slice)
+
+The merged #250 zeroed `shell: bash` and moved probing, archiving and
+verification into the Go helper, but `release.yml` still resolved Git for
+Windows' own `bin/bash.exe` and ran the 120-line
+`scripts/package-native-windows.sh` through it. A pool without Git for Windows
+could not package, so the strong reading of the spec ("Windows packaging needs
+no POSIX shell") was unmet.
+
+This slice removes the last dependency:
+
+- `scripts/native-client-package package` absorbs the script's whole body
+  (toolchain resolution and installs, `llvm-tools`, cargo-xwin, the `nsh
+  package` call with the pinned-toolchain environment, the app-directory
+  checks) and no longer writes the `#!/bin/sh` cargo/rustc shim: the
+  toolchain's rustlib `bin` and the rustup proxy directory lead `PATH`, and
+  `RUSTUP_TOOLCHAIN` pins the toolchain the shim used to select.
+- `scripts/package-native-windows.sh` is deleted.
+- `release.yml`'s `native-windows` job is pwsh only: the Rust toolchain,
+  target, `llvm-tools`, cargo-xwin and `nsh package` steps are now the driver's,
+  so the job is one `go run ... package` plus one `go run ... verify`.
+- A repo test pins the promise: no `shell: bash`, no `bash`/`sh` invocation and
+  no `zip`/`unzip`/`grep`/`sed`/`awk`/`file` in the job, and the script absent.
+
+Every check the driver performs is testable without a Windows machine or a
+Rust toolchain: the tests inject the command runner and assert the exact argv,
+the child environment (`RUSTUP_TOOLCHAIN`, `CARGO_TARGET_DIR`,
+`CARGO_PROFILE_RELEASE_STRIP`, the `PATH` prefix), the version gate, the
+fresh-pool toolchain install and the negative cases (drifted nsh, missing
+runner, missing cargo-xwin).
 
 ## Verified NSH 0.8 Windows output
 
@@ -60,8 +93,8 @@ path.
 - `<out>/Keel.zip`: 21,556,538 bytes, wrapping a top-level `Keel/`
 - `<out>/Keel.iss`: an Inno Setup script; no installer is built without ISCC
 
-`scripts/package-native-windows.sh` zips the *contents* of `<out>/Keel`, so the
-embedded payload is flat: 20,850,044 bytes with `Keel.exe` and `nsh/` at the
+`scripts/native-client-package archive` zips the *contents* of `<out>/Keel`, so
+the embedded payload is flat: 20,850,044 bytes with `Keel.exe` and `nsh/` at the
 ZIP root. Extraction therefore yields `client/Keel.exe` and `client/nsh/...`.
 
 ## Out of scope

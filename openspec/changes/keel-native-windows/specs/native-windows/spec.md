@@ -113,3 +113,61 @@ fail before publishing if the artifact is missing. It MUST copy the ZIP to
 
 - **WHEN** `nsh package --target windows` fails or produces no `Keel.exe`
 - **THEN** the release fails before publishing
+
+### Requirement: Windows packaging needs no POSIX shell
+
+The release's Windows packaging MUST run without a POSIX shell or POSIX archive
+tools. The runner MUST NOT have to provide `bash`, `sh`, `zip`, `unzip`, `grep`,
+`sed`, `awk` or `file`, and Git for Windows `bin/bash.exe` MUST NOT be resolved
+for the job. The whole path MUST be one Go program
+(`go run ./scripts/native-client-package package`) with one argv per tool and
+no shell string.
+
+#### Scenario: a pool with no bash at all
+
+- **WHEN** `native-windows` runs on a Windows pool whose `bash` resolves to the
+  WSL stub, or where no bash is installed
+- **THEN** packaging still produces `client-windows-amd64.zip` and verifies it
+- **AND** the job never resolves `bash.exe` and never runs a `.sh` file
+
+#### Scenario: the old shell path is gone
+
+- **WHEN** the repository is searched for `scripts/package-native-windows.sh`,
+  `shell: bash` in the `native-windows` job, or a `bash`/`sh` invocation in
+  `scripts/native-client-package`
+- **THEN** every search is empty, and a workflow test fails if any of them
+  returns
+
+### Requirement: Windows packaging is one Go command with a pinned environment
+
+The driver MUST install the pinned toolchain, run `nsh package --target windows`
+with the pinned toolchain environment, and archive and verify the payload in
+the same invocation.
+
+#### Scenario: pinned toolchain environment
+
+- **WHEN** the driver starts `nsh package --target windows`
+- **THEN** the child environment sets `RUSTUP_TOOLCHAIN` to the pinned
+  toolchain, `CARGO_TARGET_DIR` to the fixed build dir and
+  `CARGO_PROFILE_RELEASE_STRIP=none`
+- **AND** it puts the toolchain's rustlib `bin` (for `llvm-ar`) and the rustup
+  proxies ahead of the inherited `PATH`, so a custom `cargo` fork is not used
+
+### Requirement: A version-drifted NSH fails Windows packaging
+
+Packaging MUST refuse to produce an artifact when `nsh --version` is outside
+0.9.x, before `nsh package` runs. A missing pinned toolchain MUST be installed
+by the driver, not assumed, so one invocation works on a fresh pool.
+
+#### Scenario: drifted NSH
+
+- **WHEN** `nsh --version` reports 0.8.x
+- **THEN** packaging exits with a version error
+- **AND** `nsh package` is never invoked
+
+#### Scenario: fresh pool
+
+- **WHEN** `rustup toolchain list` does not list the pinned toolchain
+- **THEN** the driver installs it with `rustup toolchain install <pin>
+  --profile minimal` and continues
+
