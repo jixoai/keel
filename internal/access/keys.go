@@ -110,7 +110,9 @@ const (
 	KeySkillManage = "skill.manage"
 
 	// Notifications. The list is tenant-scoped at the key level and filtered to
-	// the caller's visible sessions in the handler; ack is the write action.
+	// the caller's visible sessions in the handler; the write half covers both
+	// the ack and the Web Push device management surface (#349 stage 4), which is
+	// why its display description names more than "ack".
 	KeyNotificationRead  = "notification.read"
 	KeyNotificationWrite = "notification.write"
 
@@ -371,7 +373,7 @@ var keyCatalog = []KeySpec{
 
 	// Notifications.
 	key(KeyNotificationRead, "Read notifications", RiskNormal, RelationNone, tenantScopes...),
-	key(KeyNotificationWrite, "Acknowledge notifications", RiskHigh, RelationNone, tenantScopes...),
+	key(KeyNotificationWrite, "Acknowledge notifications and manage push devices", RiskHigh, RelationNone, tenantScopes...),
 
 	// Model tool actions. The resource is the session whose sandbox, task cards
 	// or approval queue the tool touches; the relation is what keeps one

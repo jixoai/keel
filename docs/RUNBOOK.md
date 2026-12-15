@@ -265,14 +265,14 @@ Invoke-RestMethod -Method Put -Headers @{Authorization="Bearer $env:KEEL_ADMIN_K
   发 `POST /v1/runtime/shutdown`（`X-Keel-Desktop-Token` = 本次启动从环境拿到的能力值，
   `KEEL_DESKTOP_EXIT_TOKEN`，仅 loopback；该 token 就是本次启动的**产品退出权**，不是
   租户凭据，父环境里的残留值会在启动 native 客户端时剥除），host 顺序执行
-  cancel serve → SSE 排水（3s）→ 停 worker → `http.Server.Shutdown`（10s）→ 逆向关闭
-  store/plugins。三个相位共用**一个总预算 58s**（3s + 10s + 45s；45s = product 10s +
+  cancel serve → SSE 排水（3s）→ 停 worker → `http.Server.Shutdown`（10s）→ 通知 sweep drain（≤5s）→ 逆向关闭
+  store/plugins。四个相位共用**一个总预算 63s**（3s + 10s + 5s + 45s；45s = product 10s +
   servicehost 10s + bash CloseWait 15s + 关键关闭预留 10s）。有 context 的 closers 只能
   花剩余预算；bash job 的收尾（输出上传、workspace capture、终态写入）在 CloseWait 用尽
   后会被取消并 join，不能把退出拖过预算。`store.Close`（SQLite WAL checkpoint）是刻意
   例外：即使预算已耗尽它仍会执行，由预留的 10s 与 supervisor 余量兜底。supervisor grace =
-  58s + 10s = 68s，**强制退出阈值是 68s grace，不是 58s 预算**；正常退出必定执行
-  `store.Close`（SQLite WAL checkpoint）并以 0 退出，只有超出 68s grace 的真卡死才强制
+  63s + 10s = 73s，**强制退出阈值是 73s grace，不是 63s 预算**；正常退出必定执行
+  `store.Close`（SQLite WAL checkpoint）并以 0 退出，只有超出 73s grace 的真卡死才强制
   退出。Windows 用 Job Object（`KILL_ON_JOB_CLOSE`）保证 WebView2 孙进程也一起退出；
   超时路径日志为 `desktop exit timeout action=force-terminate-process-tree` 与
   `forced=true`。
@@ -1317,4 +1317,97 @@ go vet ./...
 KEEL_TEST_DSN="$KEEL_TEST_DSN" go test -race ./...
 go build ./...
 ```
+
+## Web Push（`KEEL_WEBPUSH_*`，通知设备订阅）
+
+Web Push 是**可选**通道：没有 VAPID 三件套时部署照常启动，其余通知面不变，
+`GET /v1/notifications/vapid` 答 503 `push_unconfigured`，到点的 webpush 尝试在投递摘要里记
+同名 gap。配齐后浏览器订阅、离线设备推送、410 自动停用全部生效。
+
+### 配置
+
+| 变量 | 必需 | 含义 |
+| --- | --- | --- |
+| `KEEL_WEBPUSH_VAPID_PUBLIC_KEY` | 三件套全有或全无 | 65 字节未压缩 P-256 点（base64url）；浏览器 `pushManager.subscribe` 的 `applicationServerKey` |
+| `KEEL_WEBPUSH_VAPID_PRIVATE_KEY` | 同上 | 32 字节 P-256 标量（base64url）；**只在进程内存里**，不落库、不进日志、无接口可读 |
+| `KEEL_WEBPUSH_VAPID_SUBJECT` | 同上 | `mailto:` 地址或 `https://` URL；push 服务的联系方 |
+| `KEEL_WEBPUSH_TTL` | 否 | push 服务保存时长（秒，默认 43200） |
+| `KEEL_WEBPUSH_URGENCY` | 否 | `very-low\|low\|normal\|high`（默认 `normal`） |
+
+三件套部分配置或形状不合法是**启动失败**，错误只点名变量、不带值：宁可起不来，也不让每条
+投递都以 401 失败。生成一对密钥（一条命令，标准库之外无依赖）：
+
+```bash
+node -e '
+const {generateKeyPairSync} = require("node:crypto");
+const pair = generateKeyPairSync("ec", {namedCurve: "prime256v1"});
+const pub = pair.publicKey.export({format: "jwk"}), priv = pair.privateKey.export({format: "jwk"});
+const point = Buffer.concat([Buffer.from([4]), Buffer.from(pub.x,"base64url"), Buffer.from(pub.y,"base64url")]);
+console.log("KEEL_WEBPUSH_VAPID_PUBLIC_KEY=" + point.toString("base64url"));
+console.log("KEEL_WEBPUSH_VAPID_PRIVATE_KEY=" + priv.d);'
+```
+
+启动确认（日志与探针）：
+
+```bash
+# 已配置：启动日志出现 web push sender enabled 且 ttl/urgency 合理
+# 未配置：web push channel unconfigured … /v1/notifications/vapid answers 503 push_unconfigured
+curl -s -H 'X-Tenant-ID: <tenant>' -H 'Authorization: Bearer <session-or-bot-key>' \
+  http://127.0.0.1:13750/v1/notifications/vapid
+# 200 {"publicKey":"…","subject":"mailto:…"}；503 {"code":"push_unconfigured"}
+```
+
+### 轮换
+
+私钥是 VAPID 身份本身，换 key 后旧订阅的 `applicationServerKey` 与新公钥不再匹配：push
+服务对这些旧订阅回 **401/403**（`targets[].status=unauthorized`），而**只有 404/410 会自动
+停用设备**（`disabledReason=push_gone`）；401/403 **不会**自动停用，旧行会留在 active 列表里
+按 at-most-once 继续失败（同下「401/403 不会自动停用」）。轮换步骤：
+
+1. 停服务，换上新三件套（公钥必须与新私钥配对，否则启动直接失败）；起服务；
+2. 浏览器侧用新公钥重新订阅（`pushManager.subscribe` → `POST /v1/notifications/devices`）：
+   同 endpoint 会重绑/重新启用该行（`disabled_at` 清空），新订阅生效；换了 endpoint 则是
+   新增一行；
+3. 不再使用的旧订阅行要手动收尾：`POST /v1/notifications/devices/{deviceId}/disable`
+   （`disabledReason=user`）。`GET /v1/notifications/devices?includeDisabled=1` 看全部，
+   `activeOnly=1` 只看有效目标；`disabledReason=push_gone` 的自动停用只来自 404/410。
+
+### 观察 410 与投递结果
+
+```bash
+# 设备：online 是 hub 实时读数，disabledReason 说明停用原因（user / push_gone）
+curl -s -H 'X-Tenant-ID: <tenant>' -H 'Authorization: Bearer <key>' \
+  'http://127.0.0.1:13750/v1/notifications/devices?activeOnly=1&limit=20'
+
+# 通知：delivery 摘要是读方，push 是原始记录（两条都应先看）
+curl -s -H 'X-Tenant-ID: <tenant>' -H 'Authorization: Bearer <key>' \
+  'http://127.0.0.1:13750/v1/notifications?sessionId=<session>&limit=20'
+```
+
+- `delivery.status`：`pending`（窗口未到）/`sent`/`skipped`（所有活跃设备都在这条 session 的
+  在线流上，没有发 HTTP）/`degraded`（看 `gap`）/`consumed`（窗口内被 ack）。
+- `targets[].status` 逐设备：`gone`(404/410)、`unauthorized`(401/403)、`rate_limited`(429)、
+  `too_large`(413)、`failed`、`not_attempted`（扇出预算用尽未触达）、`vapid_sign_failed`
+  （本地签名失败，不是 push 服务的答复）。
+- 常见 gap：`webpush_unconfigured`（本部署没配 VAPID）、`webpush_no_devices`
+  （账号没有活跃设备）、`webpush_account_unresolved`（session 归属解析不到账号）、
+  `webpush_all_gone`、`webpush_failed`、`push_result_unknown`（认领后还没有记录：进程在记录前
+  被杀，**或 claim 仍在途**——`DeliveryTimeout` 最长 45s，期间短暂显示 `degraded/unknown`，
+  落库后自愈）。
+- **at-most-once 边界**：一条通知最多一次回退推送，一次 `ClaimPush`。`push_result_unknown`
+  **不要**当成"再推一次"的信号——部分设备可能已收到；正确做法是让设备重连 SSE 或在通知面
+  ack。410/404 之外的失败不重试。
+- **跨副本限制**：在线免推的在线表是**进程内**缓存。多副本部署下，同一条通知的扇出可能把
+  某设备判为离线而多发一次（多推优于漏推），并且一轮 fan-out 属于单进程；A 副本发的推不会被
+  B 副本补发（认领是持久的，这点仍然 at-most-once）。
+
+### 排障
+
+| 现象 | 先看什么 |
+| --- | --- |
+| 客户端始终拿不到 200 公钥 | 部署是否配齐三件套；`/v1/notifications/vapid` 的 503 码；启动日志那两行之一 |
+| 订阅 400 | 端点必须是 HTTPS、443 端口、公网、无 userinfo/fragment；`p256dh` 65 字节在曲线上、`auth` 16–64 字节 |
+| 设备一直 `online:true` 却不推送 | 不推是**预期**：这条 session 有活流；让它 ack，或关掉 SSE 后等下一次窗口 |
+| 设备全被停用 | 查 `disabledReason=push_gone` 的时间点与当时的 `targets`；401/403 不会自动停用 |
+| `delivery.gap=push_result_unknown` | 认领后还没有记录：进程在认领与记录之间退出（含关闭 drain 超时），**或 claim 仍在途**（最长 45s，落库后自愈）；稍后重读 `push` 记录确认，再按 at-most-once 处理 |
 

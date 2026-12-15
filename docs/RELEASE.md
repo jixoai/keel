@@ -256,13 +256,14 @@ by the launcher as `KEEL_DESKTOP_EXIT_TOKEN`, granted by `nsh.json`
 `capabilities.process.env`), then calls `Application.quit()`. The host
 (`cmd/keel/desktop_shutdown.go`, `internal/httpapi/desktop.go`) runs one ordered
 teardown — cancel serve, drain SSE, stop the worker, `http.Server.Shutdown`,
-close stores/plugins — all phases drawing from one 58s budget (3s drain + 10s
-HTTP + 45s context-aware closers: product 10s + service loadout 10s + bash
-manager 15s + a 10s store reserve). The store close (SQLite WAL checkpoint) is
-the deliberate exception: it still runs after the budget is spent, covered by
-the reserve and the supervisor's margin, so a blocked job upload/capture is
-cancelled and joined instead of pushing the host past its grace. The forced
-threshold is the 68s supervisor grace (58s + 10s margin), not the 58s budget:
+drain notification sweeps, close stores/plugins — all phases drawing from one
+63s budget (3s SSE drain + 10s HTTP + 5s notification sweep drain + 45s
+context-aware closers: product 10s + service loadout 10s + bash manager 15s +
+a 10s store reserve). The store close (SQLite WAL checkpoint) is the deliberate
+exception: it still runs after the budget is spent, covered by the reserve and
+the supervisor's margin, so a blocked job upload/capture is cancelled and
+joined instead of pushing the host past its grace. The forced threshold is the
+73s supervisor grace (63s + 10s margin), not the 63s budget:
 the native subtree is terminated only when the teardown overruns the grace.
 Requirements for a release build:
 

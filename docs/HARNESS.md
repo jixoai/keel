@@ -106,6 +106,62 @@ keel version
 | POST | `/v1/sessions/{id}/subagents` | 派生子代理（`wait:true` 同步等待；断线不再取消子代理） |
 | POST | `/v1/superagent/tickets/{id}/report`、`…/ask` | worker report/ask（需 sessionId；report 可带幂等 `requestId`；需 `task.write`）；worker 模型侧另有 `report`/`ask` 工具（§3.5）。旧看板的 `GET /tickets`、`GET /attention` 与 operator answer/resume/stop/pending 路由已删除（404）；board 队列/线程是唯一任务面 |
 
+### 通知与推送设备（`internal/notify` + `internal/webpush`，#349）
+
+通知是**持久事实**：一条通知行，加 `notification.ack`（任一 consumer 消费）与
+`notification.push_sent`（回退推送恰好一次）两个事件。`keel.notify` 工具面提供
+push/list/ack；HTTP 面读列表、作答、消费能力 URL，并管理 Web Push 订阅。
+
+| 方法 | 路径 | 权限 | 语义 |
+| --- | --- | --- | --- |
+| GET | `/v1/notifications?sessionId=&limit=` | `notification.read` | 租户通知列表（按可见 session 过滤；`sessionId` 另需该 session 的 `session.read`） |
+| POST | `/v1/notifications/{id}/ack` | `notification.write`，且对该行所属 session 有读关系；无 session 行仅超管 | 作答一个 consumer；幂等（重复返回 `duplicate=true`） |
+| GET | `/v1/notifications/{id}/open?token=`、`…/pixel?token=` | 匿名（token 即授权） | 单次消费链接 / 送达像素；不设 `X-Tenant-ID` 也成立，带了则校验 |
+| GET | `/v1/notifications/devices?limit=&cursor=&includeDisabled=&activeOnly=&accountId=&all=` | `notification.read`（跨账号另需 `account.read`） | 设备列表；`online` 是 hub 的实时读数，`endpoint`/密钥永不回显（只有 `endpointHost`） |
+| POST | `/v1/notifications/devices` | `notification.write` | 订阅/更新（body `deviceId`/`platform`/`label`/`endpoint`/`keys{p256dh,auth}`）；账号恒为调用者 |
+| POST | `/v1/notifications/devices/{deviceId}/disable` | `notification.write`（跨账号另需 `account.manage`） | 停用（幂等，`disabledReason=user`）；没有硬删除 |
+| GET | `/v1/notifications/vapid` | `notification.read` | 返回 `publicKey`/`subject`；未配置 503 `push_unconfigured` |
+
+**投递语义（design §4.1/§4.2）。** 真值表不变：在线可作答 consumer 在窗口内 ack →
+消费、不推送；不 ack 或没有在线可作答 consumer → 窗口后恰好一次回退推送。`webpush` 通道
+只细化**谁**收到这次推送：只有声明了 `serviceWorker:true` 的 `client` consumer 才让
+`pushPlan` 选 `web`，否则维持既有 in-page 降级。收件账号取 session 的发起人
+（`CreatedByAccountID` 优先，回退 Bot owner）；session 缺失/归属无法解析记
+`webpush_account_unresolved` 且不扇出。
+
+- **在线免推**：逐设备问 `DeviceOnlineForSession`——该设备对此**同一 session** 有活流 →
+  `skipped_online`（不发 HTTP，设备仍应走 ack 路由）；离线设备各收一条加密推送。
+- **一次尝试的边界（at-most-once）**：`ClaimPush` 是唯一的认领，先落库再调发送器；进程
+  在认领后、记录前被杀，后继进程写 `push_result_unknown` 且**不重推**。部分设备可能已经
+  收到，没有任何设备被重试。设备 410 停用与推送记录是两次独立写入，中断只会让后者变成
+  `unknown`（如实）。
+- **状态派生**（`mergePushResult`）：任一 target `sent` → 记录 `sent`；全部
+  `skipped_online` → `skipped`（不降级）；其余非空 target 集 → `degraded` 并带发送器命名
+  的 gap（无则 `webpush_failed`）。发送器不报 target（native 通道）时沿用 stage 3 之前的
+  状态逻辑，扩展不改变旧通道语义。
+- **每设备结果**：`sent`/`skipped_online`/`gone`(404/410)/`unauthorized`(401/403)/
+  `rate_limited`(429)/`too_large`(413)/`failed`/`not_attempted`/`vapid_sign_failed`。只有
+  404/410 会停用设备；401/403 不停用（避免配错 key 时批量停用），只出现在 `targets` 里。
+- **列表的 `delivery` 摘要**（stage 4）：`GET /v1/notifications` 每条除了原始 `push` 记录，
+  还带派生摘要——`status`（`pending`|`sent`|`skipped`|`degraded`|`consumed`）、`channel`、
+  `gap`、`attemptedAt`、`counts{sent,skippedOnline,gone,failed}` 与 `targets[]`
+  （`deviceId`/`status`/`statusCode`）。窗口前是 `pending`；窗口前被 ack 消费是
+  `consumed`；摘要永远存在，且不出现 `endpoint`/`p256dh`/`auth`。
+
+**发送器（`internal/webpush`）只用标准库**：RFC 8291 `aes128gcm`（ECDH + HKDF + AES-128-GCM，
+载荷 JSON 超 3072 字节按 UTF-8 rune 边界截断），RFC 8292 ES256 VAPID JWT（`aud` 绑定 endpoint
+origin，`exp` ≤1h）。endpoint 在订阅、投递、拨号三处都校验（HTTPS、仅 443、无 userinfo/
+fragment、公网地址，拒重定向），所以订阅后 DNS rebind 也到不了内网。发送器不重试：唯一的重试
+单位是下一条通知。
+
+**关闭序列**：读取路径只触发后台 sweep、不等待（客户端断开不能吞掉已认领的推送）；`keel
+serve` 在 HTTP shutdown 之后、closer 关 store 之前等这些 sweep 收尾（上限 5s，计入整体
+teardown budget 的独立相位，不挤占 store 预留）。drain 开始时先置 `draining` 标志：之后的
+读触发和 `keel.notify` ticker 都不再起新 sweep（避免 Add-after-Wait 竞态）；已经在途的
+ticker/异步 pass 都会被等到。预算内没等到就打一条警告并继续关闭：认领已是持久的，后继
+进程会写 `push_result_unknown` 而不是重推。后台 sweep 中的 panic 只记日志并只杀这一趟，
+不带走进程（认领状态同上）。
+
 ### 命令面（`internal/harnessapi/commands.go`，keel-plugin-commands）
 
 命令是**用户意图面**的命名动作，不是 prompt 模板、不是工具、不是 `keel <verb>` CLI。

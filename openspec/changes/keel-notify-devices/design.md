@@ -470,6 +470,51 @@ visible channel-value change; alpha stage keeps no compatibility alias.
 notification before a push was attempted; `push` remains for callers that read the raw
 record. The list endpoint thus gets a stable summary without a second query.
 
+### 4.3a Delivery summary (stage 4 implementation notes)
+
+Shipped in `internal/notify/notify.go` (`deriveDelivery`, `View.Delivery`). Where the code
+refines this section, the code is the truth:
+
+- `delivery` is `pending` whenever the row has no record **and** no attempt; a claimed row
+  with no record (the process died mid-push) is `degraded` with gap `push_result_unknown`,
+  so the summary never disagrees with the record the successor writes.
+- A recorded status is copied verbatim, so a crash row that already has
+  `push_result_unknown` keeps it. `channel`, `gap` and `attemptedAt` come from the record;
+  `attemptedAt` falls back to the row's `pushAttemptedAt` when the record's own `at` is zero.
+- `targets` is always an array (never `null`) and carries only `deviceId`, `status` and
+  `statusCode`. `counts` buckets every target: `sent`, `skippedOnline`, `gone` (404/410) and
+  the residual `failed` (everything else, including `unauthorized`/`rate_limited`/
+  `not_attempted`/`vapid_sign_failed`), so the four buckets always sum to `len(targets)`.
+- An unset `counts` object is still serialized (`{"sent":0,…}`), as are `channel` and `gap`
+  (empty strings), because every notification carries a fixed-shape summary; only
+  `attemptedAt` is omitted until an attempt exists.
+- Stage 1 redaction holds: no endpoint, `p256dh` or `auth` appears in the view; the
+  stage-4 HTTP test asserts that over the raw response bytes.
+
+### 4.4 Shutdown drain of detached sweeps (stage 4)
+
+`WaitForSweeps` (unbounded, no drain) is a test seam only. The serve teardown calls
+`WaitForSweepsContext(ctx)` after the HTTP shutdown and before the closers close the
+store: `cmd/keel/serve.go` `drainNotificationSweeps` caps the wait at
+`serveSweepDrainWindow` (5s), which is its own term in `serveTeardownBudget`
+(`serveDrainWindow + serveSweepDrainWindow + serveShutdownTimeout + serveCloserBudget`),
+so a slow drain cannot eat `serveStoreCloseReserve`. A pass that outlives the bound logs
+one warning and is left to its own `DeliveryTimeout`; because the claim is durable, the
+successor records `push_result_unknown` instead of re-pushing (at-most-once survives a
+truncated drain). A completed drain logs `notification sweeps drained`.
+
+`WaitForSweepsContext` first sets `draining` under `sweepMu`, then snapshots the active
+pass counter: `SweepAsync` and the `Run` ticker loop check the flag under the same mutex
+and refuse to start a new pass, so no pass can begin after the drain and no WaitGroup
+Add-after-Wait race exists. Active passes (read-triggered async and ticker-driven) share
+one counter; the last finish closes the idle channel the drain waits on.
+
+The detached `SweepAsync` goroutine installs a `recover()` (review P3): a panic in the
+store or the sender is logged (`notify background sweep panicked`, with the stack) and
+kills only that pass. The in-flight guard is released by the deferred cleanup, so the next
+read starts a fresh pass; the panicked row stays claimed-but-unrecorded and is recorded as
+`push_result_unknown` by the next pass, never re-pushed.
+
 ## 5. HTTP read/write face
 
 All routes live beside the existing notification routes in

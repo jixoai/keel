@@ -795,7 +795,7 @@
   "identity.capability.skill_read": "View skills",
   "identity.capability.skill_manage": "Manage skills",
   "identity.capability.notification_read": "View notifications",
-  "identity.capability.notification_write": "Acknowledge notifications",
+  "identity.capability.notification_write": "Acknowledge notifications and manage push devices",
   "identity.capability.shell_exec": "Run commands",
   "identity.capability.task_read": "View tasks",
   "identity.capability.task_write": "Write tasks",

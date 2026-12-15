@@ -62,6 +62,13 @@ func TestApprovalNotifyConstructorsWorkOnSQLite(t *testing.T) {
 	notifications := notify.NewService(notify.Options{
 		Store: notify.NewPostgresStore(st),
 	})
+	// The read path detaches a fallback sweep (#349 stage 4, review P2). Registered
+	// after st.Close, so it runs first (t.Cleanup is LIFO): the sweep must be done
+	// before the SQLite pool closes and the temp directory is removed, otherwise a
+	// ListDue that is still in flight races the WAL checkpoint out of the process
+	// and the cleanup fails with "directory not empty". The serve teardown runs
+	// the same wait (drainNotificationSweeps) for exactly this reason.
+	t.Cleanup(notifications.WaitForSweeps)
 	ack := true
 	view, err := notifications.Push(ctx, notify.PushRequest{
 		TenantID: tenant, SessionID: session, Text: "a task needs you", RequestID: "serve-wiring",
