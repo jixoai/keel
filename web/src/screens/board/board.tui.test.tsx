@@ -394,6 +394,17 @@ test("TUI: 任务页缓存根 stale——页内重试可恢复", async () => {
   expect(view.shows("id:board-task-error")).toBe(false);
 }, 120_000);
 
+test("TUI: 队列翻页失败且传输没有 message 时显示兜底「读取失败」", async () => {
+  const view = await harness(1440, "queue-stale-empty-message");
+  await view.waitFor("id:board-queue", { timeout: 20_000 });
+  await view.waitFor("id:board-load-more", { timeout: 20_000 });
+  await view.press("id:board-load-more");
+  await view.waitFor("id:board-queue-stale", { timeout: 20_000 });
+  // The rejection carried no message (`throw ""`): the banner must name the
+  // failed read with its own fallback instead of rendering a dangling colon.
+  expect(view.texts().join("\n")).toContain("读取失败");
+}, 120_000);
+
 test("TUI: 任务页——claim 丢失单一真相，正常任务完成与回复", async () => {
   const view = await openBoard(1440);
   await openTask(view, "812");

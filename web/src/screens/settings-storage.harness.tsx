@@ -25,6 +25,7 @@ import {
 } from "../data/capabilities";
 import { KeelHttp, type FetchLike } from "../data/http";
 import { store } from "../data/store";
+import type { StorageHealth, StorageScope } from "../data/storage-admin";
 import {
   resetStorageDraftsForTest,
   StorageSection,
@@ -91,9 +92,9 @@ type StubMount = {
   name: string;
   engine: string;
   core: boolean;
-  boundScopes: string[];
+  boundScopes: StorageScope[];
   location: string;
-  health: string;
+  health: StorageHealth;
   detail?: string;
   checkedAt?: string;
 };
@@ -128,8 +129,11 @@ const seedMounts = (): StubMount[] => [
 ];
 
 let mounts: StubMount[] = scenario() === "empty" ? [] : seedMounts();
+/** The `empty` scenario recovers only after the test flips this through the
+ * host event: the button must be what performs the re-read. */
+let serveMounts = false;
 let revision = 3;
-let bindings = [
+let bindings: Array<{ scope: StorageScope; mount: string; revision: number }> = [
   { scope: "board", mount: "team-pg", revision: 2 },
   { scope: "core", mount: "local", revision: 1 },
   { scope: "superagent", mount: "team-pg", revision: 2 },
@@ -165,6 +169,8 @@ const stub: FetchLike = async (input, init) => {
   if (method === "GET" && path === "/v1/storage/mounts") {
     if (scenario() === "loading") return pending();
     if (failReads) return readFailure();
+    if (scenario() === "empty" && !serveMounts) return respond(200, { coreMount: "local", bindingsRevision: revision, mounts: [] });
+    if (scenario() === "empty") return respond(200, { coreMount: "local", bindingsRevision: revision, mounts: seedMounts() });
     return respond(200, mountsBody());
   }
 
@@ -236,12 +242,22 @@ function readFailure(): Response {
 
 store.setStorageTransport(new KeelHttp("", stub));
 
-// The tail's seam: the harness supplies a stream that never connects (a
-// deployment without the event source is the common harness shape, and the
-// scheduler then keeps the poll). The dedicated SSE tests drive real frames in
-// `storage-events.test.ts`.
+// The tail's seam: `events-live` opens a live tail (the positive control for
+// the capability gate — client and deployment both say yes); every other
+// scenario reports an unsupported route, so the scheduler keeps the poll. The
+// dedicated SSE frame tests live in `storage-events.test.ts`.
 store.setStorageEventsTransport({
   storageStream: (handlers) => {
+    if (scenario() === "events-live") {
+      handlers.onState?.("live", 0);
+      handlers.onSnapshot?.({
+        coreMount: "local",
+        bindingsRevision: revision,
+        mounts: seedMounts(),
+        bindings: bindings.map((row) => ({ ...row })),
+      });
+      return () => {};
+    }
     handlers.onState?.("offline", 0, "unsupported");
     return () => {};
   },
@@ -257,14 +273,18 @@ store.setStorageEventsTransport({
 // the capability snapshot is process-global and tests in a file run concurrently,
 // so one scenario writing `storage.manage: false` would poison another's page.
 // That face is covered by `storageAccess`'s unit test instead.
-setClientCapabilities({ "storage.manage": true });
+//
+// The client half of `storage.events` is on in every scenario (as the product
+// build registers it): the no-events case then proves the deployment half is
+// what turns the stream off, and `events-live` is the both-halves-on control.
+setClientCapabilities({ "storage.manage": true, "storage.events": true });
 const storageCapabilities = () => ({
   features: {
     "storage.manage": true,
     "storage.mounts": true,
     "storage.engines": true,
     "storage.bindings": true,
-    "storage.events": scenario() !== "no-events",
+    "storage.events": scenario() === "events-live",
   },
 });
 
@@ -283,6 +303,11 @@ function assertDeploymentCapabilities(): void {
 
 function Harness() {
   assertDeploymentCapabilities();
+  // The empty scenario's recovery data is revealed by the test, not by the
+  // mount: only the 「重新读取」 press may perform the re-read that shows it.
+  host.on("storage-harness:serve-mounts", () => {
+    serveMounts = true;
+  });
   // The snapshot may be cleared a turn later (the boot probe settles after the
   // mount): re-assert it, and re-run the page's read after the first answer.
   effect(() => {

@@ -275,6 +275,30 @@ function transport(): BoardApi {
     };
     return base;
   }
+  if (name === "queue-stale-empty-message") {
+    // The first page is a full page (so 「加载更多」 exists); the next page
+    // read fails with a plain empty string — no status, no server message.
+    // `boardFailureOf` then keeps `message: ""`, which is the only way the
+    // queue's localized `refreshFailed` fallback can be reached.
+    let reads = 0;
+    const pageRead = base.boardTasks.bind(base);
+    base.boardTasks = async (query) => {
+      reads += 1;
+      if (reads > 1) throw "";
+      const page = await pageRead({ ...query, limit: 50 });
+      const sample = page.tasks[0];
+      if (!sample) return page;
+      return {
+        ...page,
+        tasks: Array.from({ length: 50 }, (_, index) => ({
+          ...sample,
+          message: { ...sample.message, id: `queue-pad-${index}` },
+        })),
+        cursor: "queue-pad-49",
+      };
+    };
+    return base;
+  }
   if (name === "reader" || name === "sync-reader") return readOnly(base);
   if (name === "no-moves") return stripMoves(base);
   if (name === "loading") {

@@ -197,6 +197,38 @@ export function storageStreamRetryDelayMs(attempt: number): number {
   return Math.min(8_000, 1_000 * Math.pow(2, Math.min(Math.max(attempt, 0), 3)));
 }
 
+/** The badge's one label. The facts are passed in so the rule is pure and
+ * testable, and so "the deployment says no" is never confused with "the
+ * capability document has not answered yet":
+ *
+ *   live          the tail is open;
+ *   reconnecting  a transient failure's bounded retry is running;
+ *   unsupported   the deployment's `storage.events` is explicitly off, or the
+ *                 route itself answered "unsupported" — the only two facts
+ *                 that justify claiming the deployment cannot do realtime;
+ *   fallback      any other non-live state (a 403/failed tail, or a capability
+ *                 document that has not answered): the page is polling and the
+ *                 label only states that, never an unsupported verdict;
+ *   connecting    the first attempt is still in flight. */
+export function storageStreamBadgeLabel(params: {
+  live: boolean;
+  state: StorageStreamState;
+  offline: StorageStreamOfflineReason | null;
+  capabilityKnown: boolean;
+  eventsOn: boolean;
+}): string {
+  if (params.live) return "实时";
+  if (params.state === "reconnecting") return "重连中";
+  if (params.offline === "unsupported" || (params.capabilityKnown && !params.eventsOn)) {
+    return "不支持实时 · 兜底读取";
+  }
+  if (params.offline === "failed" || params.offline === "permission") return "兜底读取";
+  // Capability unknown (the document has not answered, or lacks the key) with
+  // the stream not running: say only that the page falls back.
+  if (!params.eventsOn) return "兜底读取";
+  return "连接中";
+}
+
 /** One `event: storage` payload. A malformed body is `unknown` (the page
  * re-reads), never an invented mount/health pair. */
 export function parseStorageEvent(value: unknown): StorageEventView {

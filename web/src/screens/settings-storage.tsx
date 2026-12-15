@@ -61,7 +61,7 @@ import { Icon } from "../ui/icons";
 // The storage gate is a *feature* bit from `GET /v1/capabilities`
 // (`storage.manage`), not an account permission key: the account half is the
 // routes' own 403, which the page treats as the read-only face.
-import { can } from "../data/capabilities";
+import { can, capabilityIsKnown } from "../data/capabilities";
 import { store } from "../data/store";
 import { fieldHeightProp, isMobile, touchStyle } from "./books/common";
 import {
@@ -85,6 +85,7 @@ import {
   storageIsWritable,
   storageAccess,
   storageScopeLabel,
+  storageStreamBadgeLabel,
   type StorageBindingDraft,
   type StorageBindingsWriteRequest,
   type StorageEngineKind,
@@ -437,6 +438,7 @@ function MountsCard() {
                 />
                 <EmptyContent>
                   <Button
+                    testID="settings-storage-mounts-reload"
                     variant="outline"
                     size="sm"
                     icon="refresh"
@@ -949,17 +951,13 @@ export function StorageSection() {
               <Badge
                 testID="settings-storage-stream"
                 variant={store.storageLive() ? "success" : "secondary"}
-                label={
-                  store.storageLive()
-                    ? "实时"
-                    : store.storageStreamState() === "reconnecting"
-                      ? "重连中"
-                      : !can("storage.events") || store.storageStreamOffline() === "unsupported"
-                      ? "不支持实时 · 兜底读取"
-                      : store.storageStreamOffline() === "failed" || store.storageStreamOffline() === "permission"
-                        ? "兜底读取"
-                        : "连接中"
-                }
+                label={storageStreamBadgeLabel({
+                  live: store.storageLive(),
+                  state: store.storageStreamState(),
+                  offline: store.storageStreamOffline(),
+                  capabilityKnown: capabilityIsKnown("storage.events"),
+                  eventsOn: can("storage.events"),
+                })}
                 icon={store.storageLive() ? "wifi" : "refresh"}
               />
               <Badge

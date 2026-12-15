@@ -33,6 +33,7 @@ import {
   storageFailureTitle,
   storageHealthLabel,
   storageIsWritable,
+  storageStreamBadgeLabel,
 } from "./storage-admin";
 
 const engineWire = {
@@ -279,6 +280,23 @@ test("storageAccess: 403 与能力位都只读，只有 read-write 才写", () =
   expect(storageIsWritable("read-only-permission")).toBe(false);
   expect(storageIsWritable("read-only-capability")).toBe(false);
   expect(storageIsWritable("unavailable")).toBe(false);
+});
+
+test("storage stream badge: only a known-off capability earns the unsupported verdict", () => {
+  const base = { live: false, state: "connecting" as const, offline: null };
+  // Both halves on, first open still in flight.
+  expect(storageStreamBadgeLabel({ ...base, capabilityKnown: true, eventsOn: true })).toBe("连接中");
+  // The deployment explicitly says no: the unsupported verdict is earned.
+  expect(storageStreamBadgeLabel({ ...base, capabilityKnown: true, eventsOn: false })).toBe("不支持实时 · 兜底读取");
+  // The capability document has not answered (startup, or a failed probe):
+  // saying "unsupported" would invent a deployment fact. The page only says
+  // it is falling back to reads.
+  expect(storageStreamBadgeLabel({ ...base, capabilityKnown: false, eventsOn: false })).toBe("兜底读取");
+  // A route-level unsupported answer is a fact even while the bit was on.
+  expect(storageStreamBadgeLabel({ live: false, state: "offline", offline: "unsupported", capabilityKnown: true, eventsOn: true })).toBe("不支持实时 · 兜底读取");
+  expect(storageStreamBadgeLabel({ live: false, state: "offline", offline: "failed", capabilityKnown: true, eventsOn: true })).toBe("兜底读取");
+  expect(storageStreamBadgeLabel({ live: true, state: "live", offline: null, capabilityKnown: true, eventsOn: true })).toBe("实时");
+  expect(storageStreamBadgeLabel({ live: false, state: "reconnecting", offline: null, capabilityKnown: true, eventsOn: true })).toBe("重连中");
 });
 
 test("parseStorageBindingsWrite/probe/mount: 写答案总说 restartRequired；探测失败的 mount 仍可读", () => {

@@ -909,7 +909,11 @@ export function BoardQueue(props: {
       <If when={stale() && error() !== null}>
         <View testID="board-queue-stale" style={{ paddingBottom: space.sm }}>
           <Text style={{ fontSize: typeScale.sm, color: color.warning }}>
-            {t("board.queue.stale", { message: error()?.message ?? t("board.queue.refreshFailed") })}
+            {/* `BoardFailure.message` is localized by `boardFailureOf`, but a
+                transport that rejects with a bare empty string produces an
+                empty message; the `||` (not `??`) is what keeps the banner
+                from going blank instead of naming the failed read. */}
+            {t("board.queue.stale", { message: error()?.message || t("board.queue.refreshFailed") })}
           </Text>
         </View>
       </If>
