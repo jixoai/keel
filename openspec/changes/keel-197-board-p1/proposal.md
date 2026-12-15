@@ -57,3 +57,15 @@ tone/icon pairs; the sync switch toggles with confirmation and rolls back on a
 refused write; sync/automation read errors never claim a write may have
 landed. Evidence is generated from the packaged harness with package SHA-256
 and source head recorded; UNCOVERED=0.
+
+## Residual risks
+
+- **Tenant document read-modify-write has no CAS.** `POST /v1/board/sync/enabled`
+  reads the tenant document, edits only `board.sync.enabled`, and writes the
+  whole document through `store.SetTenantConfig`. The store exposes
+  `GetTenantRevision` but no conditional write or revision parameter on
+  `SetTenantConfig`, so a concurrent admin `PUT /v1/tenants/{id}/config` can
+  lose the other writer's keys (last write wins). The switch route is
+  `board.manage`-only and the existing admin API has the same limitation; a
+  CAS/`If-Revision` write is a follow-up if config writes become frequent.
+  This residual is explicit, not hidden by retries.

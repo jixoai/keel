@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 )
 
 // TestSyncSwitchBootOffThenEnablePG proves the switch is not a restart-only
@@ -26,7 +27,19 @@ func TestSyncSwitchBootOffThenEnablePG(t *testing.T) {
 	})
 	server := env.server()
 
-	// Sync is off: the sync surface is hidden even though the entry exists.
+	// Sync is off: the status read is still available with the switch value,
+	// while every entry read stays 404 sync_disabled.
+	statusResp := env.do(t, server, http.MethodGet, "/v1/board/sync/status", "alice", nil)
+	if statusResp.status != http.StatusOK {
+		t.Fatalf("disabled status = %d %s", statusResp.status, statusResp.body)
+	}
+	var disabledStatus struct {
+		SyncEnabled *bool `json:"syncEnabled"`
+	}
+	env.decode(t, statusResp, &disabledStatus)
+	if disabledStatus.SyncEnabled == nil || *disabledStatus.SyncEnabled {
+		t.Fatalf("disabled syncEnabled = %v", disabledStatus.SyncEnabled)
+	}
 	if resp := env.do(t, server, http.MethodGet, "/v1/board/sync/entries", "alice", nil); resp.status != http.StatusNotFound || !containsCode(resp.body, "sync_disabled") {
 		t.Fatalf("sync off entries = %d %s", resp.status, resp.body)
 	}
@@ -52,6 +65,54 @@ func TestSyncSwitchBootOffThenEnablePG(t *testing.T) {
 	}
 }
 
+// TestSyncSwitchNoOpInvalidatesFlagsPG covers the no-op success path: the
+// tenant document was changed by an admin PUT after this process cached
+// "sync off". Repeating the already-current value must still drop the cache,
+// or the client's immediate status read sees the stale switch for one TTL.
+func TestSyncSwitchNoOpInvalidatesFlagsPG(t *testing.T) {
+	env := newTestEnvBefore(t, func(options *Options) {
+		options.TenantFlagsTTL = time.Hour
+	}, func(e *testEnv) {
+		if _, err := e.st.SetTenantConfig(context.Background(), e.tenant, json.RawMessage(
+			`{"board":{"enabled":true,"sync":{"enabled":false}}}`,
+		)); err != nil {
+			t.Fatalf("seed tenant config: %v", err)
+		}
+	})
+	server := env.server()
+
+	// Prime the long-lived cache with the off value.
+	if resp := env.do(t, server, http.MethodGet, "/v1/board/channels", "alice", nil); resp.status != http.StatusOK {
+		t.Fatalf("prime channels = %d %s", resp.status, resp.body)
+	}
+	// An admin PUT (or another replica) enables sync without this process
+	// knowing; the document is now true while the cache still says false.
+	if _, err := env.st.SetTenantConfig(context.Background(), env.tenant, json.RawMessage(
+		`{"board":{"enabled":true,"sync":{"enabled":true}}}`,
+	)); err != nil {
+		t.Fatalf("external enable: %v", err)
+	}
+	noop := env.do(t, server, http.MethodPost, "/v1/board/sync/enabled", "alice", map[string]any{"enabled": true})
+	var mutation syncSwitchMutation
+	env.decode(t, noop, &mutation)
+	if !mutation.SyncEnabled {
+		t.Fatalf("no-op response = %+v", mutation)
+	}
+	// The no-op must have invalidated the cache; otherwise this is 404
+	// sync_disabled from the stale flag read.
+	status := env.do(t, server, http.MethodGet, "/v1/board/sync/status", "alice", nil)
+	if status.status != http.StatusOK {
+		t.Fatalf("status after no-op = %d %s", status.status, status.body)
+	}
+	var body struct {
+		SyncEnabled *bool `json:"syncEnabled"`
+	}
+	env.decode(t, status, &body)
+	if body.SyncEnabled == nil || !*body.SyncEnabled {
+		t.Fatalf("syncEnabled after no-op = %v", body.SyncEnabled)
+	}
+}
+
 func TestSyncSwitchEndpointPG(t *testing.T) {
 	env := newTestEnvBefore(t, nil, func(e *testEnv) {
 		if _, err := e.st.SetTenantConfig(context.Background(), e.tenant, json.RawMessage(
@@ -63,10 +124,21 @@ func TestSyncSwitchEndpointPG(t *testing.T) {
 	server := env.server()
 	ctx := context.Background()
 
-	// With sync off, every other sync route is 404 sync_disabled; the switch
-	// route itself must still answer (that is how a tenant turns it back on).
-	if resp := env.do(t, server, http.MethodGet, "/v1/board/sync/status", "alice", nil); resp.status != http.StatusNotFound || !containsCode(resp.body, "sync_disabled") {
-		t.Fatalf("sync off status = %d %s", resp.status, resp.body)
+	// With sync off, the status read and the switch answer; every other sync
+	// route is 404 sync_disabled.
+	statusOff := env.do(t, server, http.MethodGet, "/v1/board/sync/status", "alice", nil)
+	if statusOff.status != http.StatusOK {
+		t.Fatalf("sync off status = %d %s", statusOff.status, statusOff.body)
+	}
+	var statusOffBody struct {
+		SyncEnabled *bool `json:"syncEnabled"`
+	}
+	env.decode(t, statusOff, &statusOffBody)
+	if statusOffBody.SyncEnabled == nil || *statusOffBody.SyncEnabled {
+		t.Fatalf("sync off status syncEnabled = %v", statusOffBody.SyncEnabled)
+	}
+	if resp := env.do(t, server, http.MethodGet, "/v1/board/sync/entries", "alice", nil); resp.status != http.StatusNotFound || !containsCode(resp.body, "sync_disabled") {
+		t.Fatalf("sync off entries = %d %s", resp.status, resp.body)
 	}
 
 	// bob has board.write but not board.manage.
@@ -142,8 +214,16 @@ func TestSyncSwitchEndpointPG(t *testing.T) {
 	if off.SyncEnabled {
 		t.Fatalf("disable response = %+v", off)
 	}
-	if resp := env.do(t, server, http.MethodGet, "/v1/board/sync/status", "alice", nil); resp.status != http.StatusNotFound || !containsCode(resp.body, "sync_disabled") {
-		t.Fatalf("status after disable = %d %s", resp.status, resp.body)
+	statusAfter := env.do(t, server, http.MethodGet, "/v1/board/sync/status", "alice", nil)
+	if statusAfter.status != http.StatusOK {
+		t.Fatalf("status after disable = %d %s", statusAfter.status, statusAfter.body)
+	}
+	var afterBody struct {
+		SyncEnabled *bool `json:"syncEnabled"`
+	}
+	env.decode(t, statusAfter, &afterBody)
+	if afterBody.SyncEnabled == nil || *afterBody.SyncEnabled {
+		t.Fatalf("status after disable syncEnabled = %v", afterBody.SyncEnabled)
 	}
 
 	// Another tenant's manager cannot flip this deployment's sync.

@@ -458,7 +458,7 @@ func (s *Surface) checkBoardFlags(w http.ResponseWriter, r *http.Request) bool {
 		writeDisabled(w, "the board is disabled in this deployment", "board_disabled")
 		return false
 	}
-	if boardSyncPath(r.URL.Path) && !flags.Sync {
+	if boardSyncPath(r.URL.Path) && !flags.Sync && !boardSyncGateExempt(r.Method, r.URL.Path) {
 		syncDisabledHandler().ServeHTTP(w, r)
 		return false
 	}

@@ -690,6 +690,34 @@ test("TUI: 深链 state=claimed 仍选中「打开」主 tab + 已认领子 chip
   expect(view.shows("id:board-state-chips")).toBe(true);
 }, 120_000);
 
+test("TUI: [ ] 循环 5 个主 tab，1–5 选择打开子 chip (issue #197 P1-1)", async () => {
+  const view = await openBoard(1440);
+  await view.waitFor("id:board-row-812", { timeout: 20_000 });
+
+  // ] moves 打开 -> 完成; [ returns.
+  await view.keyboard.press("]");
+  await view.waitFor("id:board-row-818", { timeout: 20_000 });
+  expect(view.accessibility("id:board-state-tab-completed")?.selected).toBe(true);
+  await view.keyboard.press("[");
+  await view.waitFor("id:board-row-812", { timeout: 20_000 });
+  expect(view.accessibility("id:board-state-tab-open")?.selected).toBe(true);
+
+  // 1–5 map to 全部打开 / 等待依赖 / 可认领 / 已认领 / 待回复.
+  const subRows: Array<[string, string]> = [
+    ["2", "798"],
+    ["3", "809"],
+    ["4", "812"],
+    ["5", "814"],
+    ["1", "812"],
+  ];
+  for (const [key, row] of subRows) {
+    await view.keyboard.press(key);
+    await view.waitFor(`id:board-row-${row}`, { timeout: 20_000 });
+    const expected = key === "1" ? "open" : key === "2" ? "waiting" : key === "3" ? "ready" : key === "4" ? "claimed" : "blocked";
+    expect(view.accessibility(`id:board-state-chip-${expected}`)?.selected).toBe(true);
+  }
+}, 120_000);
+
 test("TUI: 旧 /superagent 下线页，不是重定向", async () => {
   const view = await harness(1440, "gone");
   await view.waitFor("id:board-gone", { timeout: 20_000 });

@@ -145,11 +145,14 @@ func (a *syncAdmin) setSyncEnabled(w http.ResponseWriter, r *http.Request, tenan
 			writeAdminError(w, http.StatusServiceUnavailable, "unavailable", "tenant configuration was not written")
 			return
 		}
-		if a.flags != nil {
-			// The route gate reads through this cache; without the drop the
-			// client's immediate status read could still see the old switch.
-			a.flags.Invalidate(tenantID)
-		}
+	}
+	if a.flags != nil {
+		// Invalidate on both success paths: a no-op can still follow an
+		// out-of-band admin PUT (or another replica's write) that this
+		// process's flag cache has not seen yet. Without the drop the client's
+		// immediate status read could use the stale value and flip the switch
+		// back for one TTL.
+		a.flags.Invalidate(tenantID)
 	}
 	writeAdminJSON(w, http.StatusOK, syncSwitchMutation{
 		SyncEnabled:  flags.FullyEnabled(),

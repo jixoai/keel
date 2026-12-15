@@ -61,6 +61,21 @@ func TestBoardFlagMatrix(t *testing.T) {
 	if resp := env.do(t, server, http.MethodGet, "/v1/board/sync/entries", "alice", nil); resp.status != 404 || !containsCode(resp.body, "sync_disabled") {
 		t.Fatalf("sync off entries = %d %s", resp.status, resp.body)
 	}
+	// The status read is the switch's own read: available while off, with the
+	// server's switch value (not a fabricated health report).
+	if resp := env.do(t, server, http.MethodGet, "/v1/board/sync/status", "alice", nil); resp.status != 200 {
+		t.Fatalf("sync off status = %d %s", resp.status, resp.body)
+	} else {
+		var status struct {
+			SyncEnabled *bool `json:"syncEnabled"`
+		}
+		if err := json.Unmarshal(resp.body, &status); err != nil {
+			t.Fatalf("decode sync off status: %v", err)
+		}
+		if status.SyncEnabled == nil || *status.SyncEnabled {
+			t.Fatalf("sync off status syncEnabled = %v", status.SyncEnabled)
+		}
+	}
 	if resp := env.do(t, server, http.MethodGet, "/v1/board/sources/slack/read?target=C1", "alice", nil); resp.status != 404 || !containsCode(resp.body, "sync_disabled") {
 		t.Fatalf("sync off source read = %d %s", resp.status, resp.body)
 	}

@@ -180,18 +180,23 @@ func requestTenant(r *http.Request) (uuid.UUID, bool) {
 // boardSyncPath reports whether path belongs to the sync/source half of the
 // board surface, which board.sync.enabled gates.
 func boardSyncPath(path string) bool {
-	// The switch itself must answer while sync is off, or a tenant could never
-	// turn it back on through the UI. It is still behind board.enabled and the
-	// board.manage authorizer in its handler.
-	if strings.TrimSuffix(path, "/") == "/v1/board/sync/enabled" {
-		return false
-	}
 	for _, prefix := range []string{"/v1/board/sync", "/v1/board/sources"} {
 		if path == prefix || strings.HasPrefix(path, prefix+"/") {
 			return true
 		}
 	}
 	return false
+}
+
+// boardSyncGateExempt reports the two control-plane routes that must answer
+// while sync is off: the status read lets the client render the disabled face
+// with the server's own switch value, and the switch itself lets a tenant turn
+// sync back on. Both still pass the board.enabled gate and their handlers'
+// board.manage authorizer; every other sync/source route stays 404.
+func boardSyncGateExempt(method, path string) bool {
+	path = strings.TrimSuffix(path, "/")
+	return (method == http.MethodGet && path == "/v1/board/sync/status") ||
+		(method == http.MethodPost && path == "/v1/board/sync/enabled")
 }
 
 // boardBridgePath is the Chat SDK sidecar's signed event route. It carries no

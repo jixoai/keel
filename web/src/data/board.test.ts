@@ -563,6 +563,38 @@ test("board store：同步关闭时进入 disabled 面，不显示重试错误�
   }
 });
 
+test("board store：status 读仍可用时用 syncEnabled=false 进入 disabled，不再读 entries (issue #197)", async () => {
+  class StatusOff extends FixtureBoard {
+    reads = 0;
+    override async boardSyncStatus() {
+      return {
+        keys: [],
+        outbox: { pending: 0, leased: 0, done: 0, dead: 0 },
+        syncEnabled: false,
+      };
+    }
+    override async boardSyncEntries(): Promise<never> {
+      this.reads += 1;
+      throw new Error("entries must not be read while the status says sync is off");
+    }
+  }
+  const fixture = new StatusOff();
+  setEffectivePermissions({ "board.read": "tenant", "board.write": "tenant", "board.manage": "tenant" }, false);
+  store.setBoardTransport(fixture);
+  boardStore.reset();
+  try {
+    await boardStore.open();
+    await boardStore.loadSync();
+    expect(boardStore.syncPhase()).toBe("disabled");
+    expect(boardStore.syncError()).toBeNull();
+    expect(boardStore.sync()).toBeNull();
+    expect(fixture.reads).toBe(0);
+  } finally {
+    boardStore.reset();
+    store.setBoardTransport(null);
+  }
+});
+
 test("board store：频道管理加载、切换、改名、归档与所有者 (issue #187)", async () => {
   setEffectivePermissions({ "board.read": "tenant", "board.write": "tenant", "board.manage": "tenant" }, false);
   store.setBoardTransport(new FixtureBoard());

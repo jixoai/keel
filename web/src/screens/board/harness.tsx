@@ -347,7 +347,12 @@ function transport(): BoardApi {
     const failures = base.boardSyncFailures.bind(base);
     const credentials = base.boardSyncCredentials!.bind(base);
     base.boardSyncEntries = async () => (enabled ? entries() : off());
-    base.boardSyncStatus = async () => (enabled ? status() : off());
+    // The status read is the switch's own read and stays available while off;
+    // it reports the switch value instead of a 404.
+    base.boardSyncStatus = async () =>
+      enabled
+        ? status()
+        : { keys: [], outbox: { pending: 0, leased: 0, done: 0, dead: 0 }, syncEnabled: false };
     base.boardSyncInbox = async (key?: string) => (enabled ? inbox(key) : off());
     base.boardSyncFailures = async (key?: string) => (enabled ? failures(key) : off());
     base.boardSyncCredentials = async () => (enabled ? credentials() : off());

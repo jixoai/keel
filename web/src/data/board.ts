@@ -2582,9 +2582,18 @@ class BoardStoreImpl {
     this.syncPhase.set("loading");
     this.syncError.set(null);
     try {
-      const [entries, status, inbox, failures, credentials] = await Promise.all([
+      // The status read stays available while sync is off (it is the switch's
+      // own read), so the disabled face uses the server's value instead of
+      // inferring it from a 404. Every other sync read is still gated.
+      const status = await api.boardSyncStatus();
+      if (status.syncEnabled === false) {
+        this.sync.set(null);
+        this.syncPhase.set("disabled");
+        this.syncStale.set(false);
+        return;
+      }
+      const [entries, inbox, failures, credentials] = await Promise.all([
         api.boardSyncEntries(),
-        api.boardSyncStatus(),
         api.boardSyncInbox(),
         api.boardSyncFailures(),
         api.boardSyncCredentials

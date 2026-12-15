@@ -47,12 +47,38 @@ func TestBoardSyncPath(t *testing.T) {
 		"/v1/board/sync":                      true,
 		"/v1/board/sync/entries":              true,
 		"/v1/board/sync/entries/slack/status": true,
+		"/v1/board/sync/status":               true,
+		"/v1/board/sync/enabled":              true,
 		"/v1/board/sources/slack/read":        true,
 		"/v1/board/messages":                  false,
 		"/v1/board/syncx":                     false,
 	} {
 		if got := boardSyncPath(path); got != want {
 			t.Fatalf("boardSyncPath(%q) = %v, want %v", path, got, want)
+		}
+	}
+}
+
+func TestBoardSyncGateExempt(t *testing.T) {
+	for _, tc := range []struct {
+		method string
+		path   string
+		want   bool
+	}{
+		{"GET", "/v1/board/sync/status", true},
+		{"GET", "/v1/board/sync/status/", true},
+		{"POST", "/v1/board/sync/enabled", true},
+		{"POST", "/v1/board/sync/enabled/", true},
+		// Reads and writes stay gated; only the status read and the switch
+		// answer while sync is off.
+		{"GET", "/v1/board/sync/entries", false},
+		{"GET", "/v1/board/sync/credentials", false},
+		{"POST", "/v1/board/sync/inbox/1/retry", false},
+		{"GET", "/v1/board/sync/enabled", false},
+		{"POST", "/v1/board/sync/status", false},
+	} {
+		if got := boardSyncGateExempt(tc.method, tc.path); got != tc.want {
+			t.Fatalf("boardSyncGateExempt(%s, %q) = %v, want %v", tc.method, tc.path, got, tc.want)
 		}
 	}
 }

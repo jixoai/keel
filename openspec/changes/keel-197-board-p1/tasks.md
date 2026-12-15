@@ -18,3 +18,16 @@
       harness build; generate the HTML report with package SHA-256 and source
       head; UNCOVERED=0.
 - [x] Commit with the bot alias, push and open the PR (no merge).
+- [x] Add `specs/agent-board` and `specs/agent-board-sync` MODIFIED deltas:
+      status read and switch answer while sync is off; every other sync/source
+      route stays 404; the switch requires `board.manage`, is strict and
+      idempotent.
+- [x] Invalidate the tenant flag cache on both switch success paths (changed
+      and no-op) and cover the no-op-after-admin-PUT cache case.
+- [x] Update `docs/RUNBOOK.md` for the status/switch exceptions and the
+      no-restart enable path.
+- [x] Pin the `[`/`]` primary-tab and `1`–`5` sub-chip keyboard bindings.
+- [x] Record the tenant-document read-modify-write/CAS residual explicitly in
+      the proposal (no CAS exists on `SetTenantConfig`).
+- [x] Rebase on latest main, rerun focused tests + `nsh check` + kit lints +
+      shard check + `openspec validate --strict`, push, report the new head.
