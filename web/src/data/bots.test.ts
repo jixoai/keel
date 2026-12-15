@@ -103,3 +103,40 @@ test("Bot create: a 400's invalid-username issue survives to the form", async ()
   expect(failure?.code).toBe("invalid_username");
   expect(failure?.issues?.[0]?.field).toBe("username");
 });
+
+test("ensure indexes: the second call is a no-op and reports that it read nothing", async () => {
+  // Issue #368 round 3 P2: a page that owns an error face must be able to tell
+  // "I requested this read" from "the index was already settled". The answer is
+  // the boolean, not the store's error: a no-op must never be reported as a
+  // read whose outcome the caller owns.
+  let botReads = 0;
+  let teamReads = 0;
+  const transport: IdentityApi = {
+    async listAccounts() {
+      return page;
+    },
+    async listBots() {
+      botReads += 1;
+      return { items: [], limit: 100, hasMore: false };
+    },
+    async listTeamBots() {
+      teamReads += 1;
+      return { items: [], limit: 100, hasMore: false };
+    },
+  };
+  store.setIdentityTransport(transport);
+
+  expect(await botAccess.ensureBots()).toBe(true);
+  expect(await botAccess.ensureBots()).toBe(false);
+  expect(botReads).toBe(1);
+
+  expect(await botAccess.ensureTeams()).toBe(true);
+  expect(await botAccess.ensureTeams()).toBe(false);
+  expect(teamReads).toBe(1);
+
+  // A forced re-read is a new read, so the next ensure is a no-op again — the
+  // ensure's latch is per principal, not per call.
+  await botAccess.loadBots();
+  expect(await botAccess.ensureBots()).toBe(false);
+  expect(botReads).toBe(2);
+});

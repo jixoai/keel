@@ -113,6 +113,7 @@ import {
 } from "../data/probe-capabilities";
 import { store } from "../data/store";
 import { botAccess } from "../data/bots";
+import type { AccessFailure } from "../data/identity-access";
 import { can, canAny, permissionHint, permissionsLoaded } from "../data/permissions";
 import {
   PRESET_GROUPS,
@@ -884,34 +885,106 @@ export function AccountSection() {
  * cannot use one page-level gate: it draws the same five states itself —
  * loading while the permission answer / the two reads are pending, a
  * permission face that names the accepted keys, an error face with retry, and
- * the success body. The body is not mounted behind either face. */
-const teamAccessRequested = signal(false);
+ * the success body. The body is not mounted behind either face.
+ *
+ * The two reads are requested once per principal-and-doors: the guard keys on
+ * the Bot store's session generation, the permission answer and the held read
+ * doors, because a logout/login (a same-account re-sign-in included) ends the
+ * previous principal's rows and requests, and a same-session whoami can add a
+ * door this page never read. A guard without that key survived the switch and
+ * showed the previous account's empty list as a false empty (issue #368). The
+ * error face shows only this page's own read outcomes, never an error another
+ * surface wrote to the shared stores (issue #368 P2). */
+const teamAccessRequestedFor = signal<string | null>(null);
+
+/** The two indexes this page reads, as door facts: part of the guard key, so
+ * a newly granted door requests its read instead of reusing the old key. */
+const teamBotDoor = (): boolean => canAny(["bot.read", "bot.manage"]);
+const teamTeamDoor = (): boolean => canAny(["team_bot.read", "team_bot.manage"]);
+
+/** Who this page's reads belong to right now. The permission half makes a
+ * pre-whoami mount (and the teardown's permission unload) wait instead of
+ * requesting on an empty, denied-looking key set; the generation half
+ * separates principals; the door half re-opens the guard on a grant change. */
+const teamAccessPrincipal = (): string =>
+  `${botAccess.sessionGeneration()}:${
+    permissionsLoaded() ? `${teamBotDoor() ? "b" : "-"}${teamTeamDoor() ? "t" : "-"}` : "pending"
+  }`;
+
+/** The store errors are shared with every other surface; the page shows only
+ * the answers to reads it requested itself (issue #368 P2).
+ *
+ * The record carries the guard key it was written under: a failure belongs to
+ * the principal-and-doors that produced it, so it is unreadable to a successor
+ * even when the successor's reads take a no-op path and write nothing —
+ * otherwise A's failed read would render as B's error face (issue #368 round 3
+ * P1). */
+interface TeamPageFailure {
+  principal: string;
+  bot: AccessFailure | null;
+  team: AccessFailure | null;
+}
+const teamPageFailure = signal<TeamPageFailure | null>(null);
 
 export function TeamAccessSection() {
+  const botDoor = teamBotDoor;
+  const teamDoor = teamTeamDoor;
   const anyDoor = () => Object.values(managementDoors()).some(Boolean);
-  effect(() => {
-    if (!permissionsLoaded()) {
-      // A logout/login or a permission re-read starts the page over: the next
-      // loaded answer must request the two reads for the new account.
-      teamAccessRequested.set(false);
-      return;
+  const requestReads = (force = false) => {
+    // The first request is an `ensure` (one read per principal); a retry
+    // re-reads, because the failed read already consumed the ensure. A read
+    // settles its door only when it actually joined one: a no-op ensure leaves
+    // the previous outcome, so another surface's error on the shared store can
+    // never become this page's face.
+    const principal = teamAccessPrincipal();
+    const settle = (door: "bot" | "team", joined: boolean) => {
+      if (!joined || teamAccessPrincipal() !== principal) return; // not this page's read / an ended key
+      const current = teamPageFailure();
+      const base = current?.principal === principal ? current : { principal, bot: null, team: null };
+      teamPageFailure.set(
+        door === "bot" ? { ...base, bot: botAccess.botsError() } : { ...base, team: botAccess.teamsError() },
+      );
+    };
+    if (botDoor()) {
+      const read = force
+        ? botAccess.loadBots().then(
+            () => true,
+            () => true,
+          )
+        : botAccess.ensureBots();
+      void read.then((joined) => settle("bot", joined));
     }
-    if (!anyDoor() || teamAccessRequested()) return;
-    teamAccessRequested.set(true);
-    if (canAny(["bot.read", "bot.manage"])) botAccess.ensureBots();
-    if (canAny(["team_bot.read", "team_bot.manage"])) botAccess.ensureTeams();
+    if (teamDoor()) {
+      const read = force
+        ? botAccess.loadTeams().then(
+            () => true,
+            () => true,
+          )
+        : botAccess.ensureTeams();
+      void read.then((joined) => settle("team", joined));
+    }
+  };
+  effect(() => {
+    if (!permissionsLoaded()) return;
+    const principal = teamAccessPrincipal();
+    if (!anyDoor() || teamAccessRequestedFor() === principal) return;
+    teamAccessRequestedFor.set(principal);
+    requestReads();
   });
   const loading = () =>
     !permissionsLoaded() ||
-    (anyDoor() && !teamAccessRequested()) ||
-    botAccess.botsLoading() ||
-    botAccess.teamsLoading();
+    (anyDoor() && teamAccessRequestedFor() !== teamAccessPrincipal()) ||
+    (botDoor() && botAccess.botsLoading()) ||
+    (teamDoor() && botAccess.teamsLoading());
   const denied = () => permissionsLoaded() && !anyDoor();
-  const failure = () => botAccess.botsError() ?? botAccess.teamsError();
-  const retry = () => {
-    if (canAny(["bot.read", "bot.manage"])) botAccess.ensureBots();
-    if (canAny(["team_bot.read", "team_bot.manage"])) botAccess.ensureTeams();
+  /** Only a record written under the current key is this page's failure: a
+   * principal change (or a permission unload) ends the face with the rows. */
+  const failure = () => {
+    const record = teamPageFailure();
+    if (!record || record.principal !== teamAccessPrincipal()) return null;
+    return (botDoor() ? record.bot : null) ?? (teamDoor() ? record.team : null);
   };
+  const retry = () => requestReads(true);
   return (
     <View style={{ flexDirection: "column", gap: space.xl }}>
       <If when={loading()}>
@@ -1018,12 +1091,14 @@ function WorkspaceChaptersCard() {
 
 /** 待我处理: the cross-object queue that used to ride the top band. It reads
  * the same stores the team chapter does; a team whose roster names an archived
- * or no-longer-visible Bot is the one item this slice can prove. */
+ * or no-longer-visible Bot is the one item this slice can prove.
+ *
+ * It requests no reads of its own: the page above owns them (`TeamAccessSection`
+ * requests both once per principal and only mounts this body after they land).
+ * A second `ensureBots`/`ensureTeams` here would let a stale page guard look
+ * healthy — the card would re-read and hide a missing re-read behind a late
+ * answer (issue #368). */
 function TodoCard() {
-  effect(() => {
-    if (canAny(["bot.read", "bot.manage"])) botAccess.ensureBots();
-    if (canAny(["team_bot.read", "team_bot.manage"])) botAccess.ensureTeams();
-  });
   const items = () => botAccess.todoItems();
   return (
     <Card testID="settings-todo">
@@ -7761,10 +7836,18 @@ export function SettingsScreen() {
   // turn: a mount-time load sets its loading signals synchronously, and
   // writing them while the tree is still mounting must not happen inside the
   // effect.
+  //
+  // The page-level permission face is a real gate, not a backdrop over reads
+  // that already went out: while the answer is pending or the section's key is
+  // not held, this page sends no read at all (issue #368 review of #363). The
+  // gate and this skip read the same key from `settings-nav.ts`, so the face a
+  // reader sees and the request the page sends cannot disagree.
   effect(() => {
     if (store.route() !== "settings") return;
     if (store.mode() === "checking") return;
     const section = activeSettingsSection();
+    const requiredKey = section === null ? undefined : settingsSectionEntry(section).permission;
+    if (requiredKey !== undefined && (!permissionsLoaded() || !can(requiredKey))) return;
     const timer = setTimeout(() => {
       if (section === "models") void store.loadModelsPanel();
       else if (section === "storage") loadStorageSection();

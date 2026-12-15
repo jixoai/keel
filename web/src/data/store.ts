@@ -1612,6 +1612,14 @@ class KeelStore {
     this.clearPendingCommands();
     this.identityStreamCloser?.();
     this.closeStream();
+    // The permission answer ends with the session, before any chapter clearer
+    // runs. A clearer that bumps a read generation (BotAccessStore.clearSession)
+    // wakes a mounted page's synchronous effect; if the ending account's answer
+    // were still loaded, that effect would mark the new generation as already
+    // requested with the old doors, and the next sign-in holding the same doors
+    // would skip its reads and draw a false empty (issue #368 P1). Pending here
+    // makes the wake-up request nothing.
+    resetPermissions();
     // Every chapter that keeps rows, drafts or read tokens across a session
     // drops them here. The stream closer above bumps its own session, so a
     // flush already in flight cannot write into these cleared stores.
@@ -1629,7 +1637,6 @@ class KeelStore {
     this.conversation.set(null);
     this.identity.set(null);
     this.localAdmin.set(false);
-    resetPermissions();
     this.sessionsError.set(null);
     this.decisionDeadlines.set({});
     this.decisionAdjusting.set({});

@@ -90,5 +90,30 @@ Every moved page draws:
   (`permissionHint`), and the section body is not mounted;
 - **success** — the section.
 
+The permission face is a gate, not a backdrop: while the answer is pending or
+the section's key from `settings-nav.ts` is not held, `SettingsScreen` sends no
+read for that section at all. A page that draws the face and a page that
+requested into the void are the same picture from the reader's side, so the
+fetch precondition is asserted directly (`settings-page-gate.test.tsx`) rather
+than inferred from the face.
+
+## 6. A page's state belongs to the principal
+
+A page that remembers "its reads are already requested" keys that memory on the
+principal, not on a module flag: 团队与权限's guard is keyed on
+`botAccess.sessionGeneration` (bumped by every session teardown), the permission
+answer and the held Bot/Team doors. The teardown also unloads the permission
+answer before the chapter clearers run, so a page still mounted when the
+generation bumps requests nothing with the ending account's keys; the next
+sign-in — a same-account re-sign-in with the same doors included — re-reads
+instead of drawing the previous account's cleared rows as a false empty. A
+same-session whoami that adds a door reads that door's index, and the error face
+shows only this page's own read outcomes, recorded under the guard key that
+produced them: an error another surface wrote to the shared Bot/Team store, and
+a previous principal's failure (even when the successor's ensure is a no-op that
+writes nothing), are not this page's failure. Regression:
+`settings-team-switch.test.tsx` (unmounted switch, mounted switch, stale failure
+across principals, grant change, shared-store error, retry re-read).
+
 Evidence: `openspec/changes/keel-settings-ia/evidence/report.html` (1280/390 ×
 dark/light, script-generated).

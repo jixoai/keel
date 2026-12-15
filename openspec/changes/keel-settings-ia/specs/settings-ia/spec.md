@@ -84,4 +84,63 @@ complete raster upload (foreign, incomplete, unknown, malformed or SVG) with a
 
 Every moved data-backed page MUST draw loading, empty, error, permission and
 success. The page-level permission face MUST name the missing key and MUST NOT
-mount the section body.
+mount the section body. The face MUST be a real gate: while the permission
+answer is pending, or the section's declared key is not held, the page MUST
+send no read of its own.
+
+#### Scenario: the page gate holds the page's reads
+
+- **WHEN** `/settings/checkpoints` opens on an account without `session.read`
+- **THEN** the page-level permission face names `session.read`, the section
+  body is unmounted, and no checkpoint-policy read is sent
+- **AND** with `session.read` held the body mounts and its read is sent
+
+### Requirement: A page's state belongs to the principal
+
+A settings page that remembers "its reads are already requested" MUST key that
+memory on the signed-in principal (the session teardown generation), the
+permission answer and the doors the account holds, not on a module flag that
+outlives a logout. The session teardown MUST unload the permission answer
+before any chapter clearer bumps the read generation, so a mounted page woken
+synchronously by the bump requests nothing with the ending account's keys. A
+logout/login — a same-account re-sign-in included — MUST re-read for the new
+principal instead of drawing the previous account's cleared rows as a false
+empty. A same-session account change that grants a read door MUST request that
+door's read. An error face MUST reflect only this page's own read outcomes,
+recorded under the guard key that produced them: neither a key the account
+does not hold, an error another surface wrote to the shared store, nor a
+previous principal's failure (visible even when the successor's ensure is a
+no-op) becomes this page's failure.
+
+#### Scenario: principal switch on 团队与权限
+
+- **GIVEN** account A's page requested the Bot and TeamBot reads
+- **WHEN** A signs out and B signs in while the section is unmounted
+- **THEN** the remounted page sends both reads again and shows B's own rows
+- **AND** an account holding `bot.read` but not `team_bot.read` shows neither a
+  team read nor a team error face
+
+#### Scenario: a teardown while the page is mounted
+
+- **GIVEN** account A's 团队与权限 page is mounted with both reads landed
+- **WHEN** the session tears down (401/logout) and B signs in with the same doors
+- **THEN** the teardown unloads the permission answer before the generation
+  bump, the page requests nothing with A's doors, and B's page sends both reads
+  again
+
+#### Scenario: a failure must not survive its principal
+
+- **GIVEN** A's page read failed and A's error face is on screen
+- **WHEN** A signs out, B signs in, and another surface has already settled B's
+  index (so the page's ensure is a no-op that writes nothing)
+- **THEN** B's page shows its own body, not A's failure, because the record is
+  readable only under the guard key that wrote it
+
+#### Scenario: a grant change inside the session
+
+- **GIVEN** the page requested only Bots because the account held `bot.read`
+- **WHEN** a same-session whoami adds `team_bot.read`
+- **THEN** the page requests the TeamBot read and shows the queue it produced
+- **AND** an error another surface wrote to the shared store is not this page's
+  failure face
+
