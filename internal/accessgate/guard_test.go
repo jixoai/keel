@@ -122,6 +122,11 @@ func TestGatePublicAndUnknownPaths(t *testing.T) {
 	if rec := do(t, handler, http.MethodPost, "/v1/admin/tenants", uuid.Nil, nil); rec.Code != http.StatusOK {
 		t.Fatalf("operator route without a session: %d", rec.Code)
 	}
+	// The root is not a /v1 route and keeps its forwarding behavior; the
+	// escaped-path checks must not turn it into a gate 404.
+	if rec := do(t, handler, http.MethodGet, "/", uuid.Nil, nil); rec.Code != http.StatusOK {
+		t.Fatalf("root path: %d", rec.Code)
+	}
 }
 
 func TestGateRequiresTenantAndAccess(t *testing.T) {
