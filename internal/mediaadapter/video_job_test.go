@@ -951,17 +951,72 @@ func TestOpenAIVideoJobConcurrentReplayWaitsOutReservationWindow(t *testing.T) {
 
 	// The winner is gated between Reserve and BeginSubmit, i.e. the interval
 	// the reservation-time lease must cover on a slow (Windows) fsync. A 40ms
-	// poll budget is far shorter than that gate.
+	// poll budget is far shorter than that gate. The old time.Sleep(200ms)
+	// tried to keep the waiter inside Reserve until the release, but it proved
+	// nothing about where the waiter was: on a slow Windows runner the waiter
+	// could still be polling the record file when the winner's Put renamed
+	// over it, and MoveFileEx fails with a sharing violation while a reader
+	// holds the destination open (#339; same class for this video twin, #342).
+	// Two deterministic seams replace the sleep:
+	//
+	//   - the journal clock is advanced past the waiter's 40ms budget
+	//     explicitly, so the post-deadline lease branch is reached without
+	//     betting on wall-clock scheduling;
+	//   - the waiter parks until the winner's journal.Put has committed, so it
+	//     holds no handle on the record file while Put renames over it.
+	const reserveWait = 40 * time.Millisecond
+	base := time.Now()
+	var fakeNanos atomic.Int64
+	fakeNanos.Store(base.UnixNano())
 	journal := &journalWithReserveGate{
 		LayerFSVideoJobJournal: &LayerFSVideoJobJournal{
 			Dir:         t.TempDir(),
-			ReserveWait: 40 * time.Millisecond,
+			ReserveWait: reserveWait,
 			ReservePoll: time.Millisecond,
 		},
 		afterReserve: func() {
 			reserveOnce.Do(func() { close(reserveReturned) })
 			<-releaseWinner
 		},
+	}
+	journal.now = func() time.Time { return time.Unix(0, fakeNanos.Load()) }
+	putCommitted := make(chan struct{})
+	var putOnce sync.Once
+	var puts atomic.Int64
+	journal.afterPut = func() {
+		puts.Add(1)
+		putOnce.Do(func() { close(putCommitted) })
+	}
+	clockAdvanced := make(chan struct{})
+	parked := make(chan struct{})
+	var advanceOnce, parkedOnce sync.Once
+	var postDeadlineSleeps atomic.Int64
+	journal.sleep = func(ctx context.Context, poll time.Duration) error {
+		advanced := false
+		advanceOnce.Do(func() {
+			advanced = true
+			// Cross the waiter's deadline; the winner's lease (published at
+			// reserve time for the whole submit budget) stays live.
+			fakeNanos.Add(int64(reserveWait + time.Millisecond))
+			close(clockAdvanced)
+		})
+		if advanced {
+			// The pre-deadline poll of the first iteration. Return so the loop
+			// re-evaluates now >= deadline on its next pass, where only a live
+			// lease can keep it waiting.
+			return nil
+		}
+		// Post-deadline poll with a live winner lease: this wait must block on
+		// the winner's Put rather than re-read (and race the rename of) the
+		// record file.
+		postDeadlineSleeps.Add(1)
+		parkedOnce.Do(func() { close(parked) })
+		select {
+		case <-putCommitted:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	}
 	provider, err := NewOpenAIVideoProvider(OpenAIVideoConfig{
 		BaseURL: server.URL, APIKey: "video-key", Model: "vid-model",
@@ -986,7 +1041,10 @@ func TestOpenAIVideoJobConcurrentReplayWaitsOutReservationWindow(t *testing.T) {
 		defer wg.Done()
 		_, errs[1] = provider.GenerateVideo(ctx, VideoRequest{Prompt: "slow"})
 	}()
-	time.Sleep(200 * time.Millisecond)
+	// The waiter has read the reservation, crossed its own 40ms budget and
+	// parked in the lease-covered wait; it is off the journal files.
+	waitForTaskSignal(t, clockAdvanced, "replay waiter past its reserve budget")
+	waitForTaskSignal(t, parked, "replay waiter parked on the winner Put")
 	release()
 	wg.Wait()
 	for index, err := range errs {
@@ -998,6 +1056,18 @@ func TestOpenAIVideoJobConcurrentReplayWaitsOutReservationWindow(t *testing.T) {
 	defer mu.Unlock()
 	if creates != 1 {
 		t.Fatalf("create calls = %d, want exactly 1", creates)
+	}
+	// A waiter past its budget must block for the winner's Put exactly once.
+	// More than one entry means the seam returned without the commit and the
+	// waiter re-read the record while Put renamed over it: the Windows sharing
+	// violation in #339/#342 (and a busy-poll on macOS).
+	if waits := postDeadlineSleeps.Load(); waits != 1 {
+		t.Fatalf("journal waiter entered the lease-covered wait %d times, want exactly one blocking wait for the winner's Put", waits)
+	}
+	// Exactly one journal commit: the replay resumed the winner's job id and
+	// never re-reserved.
+	if committed := puts.Load(); committed != 1 {
+		t.Fatalf("journal Put commits = %d, want exactly one", committed)
 	}
 }
 
