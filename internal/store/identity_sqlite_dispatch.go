@@ -68,6 +68,7 @@ type sqliteIdentityStore interface {
 	createBotAPIKey(context.Context, uuid.UUID, uuid.UUID, []byte, string, uuid.UUID, string, string) (BotAPIKey, error)
 	lookupBotAPIKey(context.Context, []byte) (BotAPIKey, error)
 	revokeBotAPIKey(context.Context, uuid.UUID, uuid.UUID) error
+	revokeBotAPIKeyAudited(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (BotAPIKey, error)
 	getBotAPIKey(context.Context, uuid.UUID, uuid.UUID) (BotAPIKey, error)
 	touchBotAPIKey(context.Context, uuid.UUID, uuid.UUID, time.Time) error
 	listBotAPIKeys(context.Context, uuid.UUID, string, int) ([]BotAPIKey, error)

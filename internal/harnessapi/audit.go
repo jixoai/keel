@@ -718,6 +718,8 @@ func auditSummaryOf(record store.AuditEventRecord, objectName string) string {
 		summary = "重置密码"
 	case store.AuthEventAccountCreated:
 		summary = "创建账号 " + firstNonEmpty(username, auditSubjectNameOf(record))
+	case store.AuthEventAccountUpdated:
+		summary = "修改账号显示名 " + firstNonEmpty(username, auditSubjectNameOf(record))
 	case store.AuthEventAccountDisable:
 		summary = "停用账号 " + firstNonEmpty(username, auditSubjectNameOf(record))
 	case store.AuthEventAccountEnable:

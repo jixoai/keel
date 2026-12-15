@@ -72,28 +72,32 @@ PATCH 一行、identity 段插入了路由一行而各下移两行。）
 
 | CLI 面 | CLI 实现 | HTTP 面 | 权限 | 结论 |
 |---|---|---|---|---|
-| `keel bot keys <botId>` | `cmd/keel/bot.go:566` → `GET /v1/bots/{id}/keys` | 同名路由（`internal/harnessapi/identity.go:508`） | 资源级 `bot.manage` + bot 关系（`matrix.go:463`） | 已对等 |
-| `keel bot key-create <botId> [--label]` | `cmd/keel/bot.go:607` → `POST /v1/bots/{id}/keys` | 同名路由（`identity.go:509`） | `bot.manage` + 关系 | 已对等 |
-| `keel bot key-revoke <botId> <keyId>` | `cmd/keel/bot.go:643` → `DELETE /v1/bots/{id}/keys/{keyId}` | 同名路由（`identity.go:510`） | `bot.manage` + 关系 | 已对等 |
+| `keel bot keys <botId>` | `cmd/keel/bot.go:566` → `GET /v1/bots/{id}/keys` | 同名路由（`internal/harnessapi/identity.go:510`） | 资源级 `bot.manage` + bot 关系（`matrix.go:467`） | 已对等 |
+| `keel bot key-create <botId> [--label]` | `cmd/keel/bot.go:607` → `POST /v1/bots/{id}/keys` | 同名路由（`identity.go:511`，`matrix.go:468`） | `bot.manage` + 关系 | 已对等 |
+| `keel bot key-revoke <botId> <keyId>` | `cmd/keel/bot.go:643` → `DELETE /v1/bots/{id}/keys/{keyId}` | 同名路由（`identity.go:512`，`matrix.go:469`） | `bot.manage` + 关系 | 已对等 |
 | 无 | — | `GET/POST/DELETE /v1/accounts/{id}/keys`（`account.manage`，仅 `kind=service`，且要求人类会话） | `account.manage` | HTTP 更全；CLI 无对应子命令 |
 
 **结论：Bot 凭证面 HTTP 已经与 CLI 对等**，omni 的 501 是 BFF 侧未接线，
-不是 Keel 缺路由。CLI 的 `--json` 与三个 HTTP 路由的字段一一对应
-（`botKeyView` `internal/harnessapi/bots.go:1177` vs `cmd/keel/bot.go:557`）。
+不是 Keel 缺路由。CLI 的 `--json` 与三个 HTTP 路由共享 6 个核心字段
+（`keyId`/`prefix`/`label`/`createdAt`/`revokedAt`/`lastUsedAt`，`cmd/keel/bot.go:557`）；
+HTTP 投影（`internal/harnessapi/bots.go:1177`）是它的超集，额外带管理端需要的 `accountId`/`botId`。
+契约按实际对等面收敛，不给 CLI 补这两个字段，理由是本 change 不改用户可见输出且 CLI 调用已由参数/上下文限定 bot。
 
 审计同时发现三处**语义空洞**，本 change 就地收紧（都是小改，不加表）：
 
-1. **已禁用账号的 Bot 仍可签发新 key**。`POST /v1/bots/{id}/keys` 只检查 `archived`
-   （`bots.go:1253-1261`），不检查 owner account 的 `disabled_at`；而账号级 key 的对应路径是
+1. **已禁用账号的 Bot 仍可签发新 key**。`POST /v1/bots/{id}/keys` 原先只检查 `archived`
+   （`bots.go:1253-1256`），不检查 owner account 的 `disabled_at`；而账号级 key 的对应路径是
    查的（`accounts.go:324-328`，`account_disabled` 409）。结果是一条「已禁用账号还能拿到
-   新凭证」的裂缝。补 `account_disabled` 409，与账号级 key 同一 code。
-2. **重复吊销会重复写审计**。`revokeBotKey` 先 `GetBotAPIKey`（`bots.go:1330`），
-   再看 `key.BotID` 是否匹配（`:1336`），然后 `RevokeBotAPIKey`（`:1350`）。
-   store 的 `RevokeBotAPIKey` 本身是幂等的
-   （`internal/store/bot_keys.go:111`，`COALESCE(revoked_at, now())`），
-   所以重复吊销本来就返回 200 `revoked:true`——状态是对的，但每次重复吊销都写一条
-   `bot_key.revoked` 审计行（`bots.go:1354`），且**没有任何测试钉住幂等性**。
-   改为「已吊销则 200 且不再写审计」，否则审计账本会被客户端重试刷满。
+   新凭证」的裂缝。补 `account_disabled` 409（`bots.go:1261-1270`），与账号级 key 同一 code 与措辞。
+2. **重复/并发吊销的幂等与审计原子性**。`revokeBotKey` 先 `GetBotAPIKey`（`bots.go:1330`），
+   再校验 `key.BotID` 是否匹配（`:1336`）。原实现在 handler 里按 `RevokedAt` 短路后单独调用
+   `RevokeBotAPIKey` + `AuditBotKey`：两个并发 DELETE 可各写一条 `bot_key.revoked`；若吊销成功
+   而审计写失败（500），重试又短路成 200，审计永久缺失。
+   改为 store 的 `RevokeBotAPIKeyAudited`（`internal/store/bot_keys.go:145`，SQLite
+   `internal/store/sqlite_identity.go:1673`）：PG `FOR UPDATE`、SQLite `withTenantWriteTx`，
+   锁定行后只在 `revoked_at IS NULL` 时更新并同事务写 `bot_key.revoked`；handler 不再先判，
+   直接调用该原子方法（`bots.go:1344`）。并发/顺序重试测试断言审计账本只有一条记录且
+   首次吊销时间不被改写。
 3. **缺跨租户与 `uuid.Nil` 的负向测试**。现有 `TestBotKeysHTTPSurface`
    （`identity_bots_pg_test.go:245`）只测了「另一个 bot 的 key」与「无权账号 403」，
    没有其他租户的 bot、没有 `keys/{keyId}` 传 `uuid.Nil`。补上。
@@ -122,14 +126,17 @@ PATCH 一行、identity 段插入了路由一行而各下移两行。）
 ### Modified Capabilities
 
 - `identity-access`：账号写面补齐 `PATCH /v1/accounts/{id}`（唯一可写字段、权限、错误码、
-  幂等、审计）；Bot 凭证面补「禁用账号不得签发」与「重复吊销不重复写审计」两条约束。
+  幂等、审计）；Bot 凭证面补「禁用账号不得签发」与「吊销与审计同事务、重复/并发吊销不重复写审计」
+  两条约束。
 
 ## Impact
 
 - `internal/harnessapi/accounts.go`（新 handler `updateAccount`）
 - `internal/harnessapi/identity.go`（路由、`identityEndpointCatalog`）
-- `internal/harnessapi/bots.go`（`issueBotKey` 的禁用检查、`revokeBotKey` 的幂等短路）
+- `internal/harnessapi/bots.go`（`issueBotKey` 的禁用检查、`revokeBotKey` 改调原子吊销）
 - `internal/accessgate/matrix.go`（PATCH 的 `ModeKey` 声明）
+- `internal/store/bot_keys.go` + `internal/store/sqlite_identity.go`
+  （新增 `RevokeBotAPIKeyAudited` 双侧实现）
 - `internal/store/bootstrap.go` + `internal/store/sqlite_identity.go`
   （新增 `UpdateAccountDisplayNameAudited` 双侧实现，并在
   `internal/store/identity_sqlite_dispatch.go` 登记接口方法）

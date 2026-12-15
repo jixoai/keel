@@ -46,10 +46,13 @@
       409 `account_disabled`（与 `issueAccountKey`（`accounts.go:324`）同一 code 与措辞）。
       验证：新增测试里「禁用 owner 的 bot 签发 → 409 `account_disabled`」，且 `bot_api_keys`
       无新行、无 `bot_key.issued` 审计行。
-- [x] 2.2 `internal/harnessapi/bots.go` 的 `revokeBotKey`：`key.RevokedAt != nil` 时
-      直接 200 `{botId, keyId, revoked:true}` 返回，不调用 `RevokeBotAPIKey`、
-      不写 `bot_key.revoked`、不 `identityChanged`。
-      验证：重复吊销两次 → 两次 200，`auth_events` 里 `bot_key.revoked` 恰好 1 行。
+- [x] 2.2 `internal/store/bot_keys.go` 新增 `RevokeBotAPIKeyAudited`（PG `FOR UPDATE`
+      与 SQLite `withTenantWriteTx` 同事务：仅 `revoked_at IS NULL` 时更新并写
+      `bot_key.revoked`），并在 `internal/store/identity_sqlite_dispatch.go` 登记、
+      `internal/store/sqlite_identity.go` 实现；`internal/harnessapi/bots.go` 的
+      `revokeBotKey` 不再预判 `RevokedAt`，校验 key 属于本 bot 后直接调用该原子方法。
+      验证：重复吊销两次 → 两次 200，`auth_events` 里 `bot_key.revoked` 恰好 1 行；
+      并发 DELETE → 全部 200 且审计恰好 1 行（SQLite 与 PG 各一条用例）。
 
 ## 3. 测试（PG + SQLite）
 
@@ -78,10 +81,13 @@
       不落 key 行、不写 `bot_key.issued`）、
       `TestBotKeyRevokeIsIdempotentInAuditSQLite`（重复吊销 → 两次 200、
       `bot_key.revoked` 恰好 1 行、`revokedAt` 不被改写、列表无 `plaintext`/`keyHash`）、
-      `TestBotKeyIDEdgesSQLite`（`uuid.Nil` → 400 `invalid_key_id`、随机 id → 404、
-      不存在的 bot → 403 `missing_relation`）；`internal/harnessapi/accounts_admin_pg_test.go`
+      `TestBotKeyConcurrentRevokeWritesOneAuditSQLite`（并发 DELETE → 全部 200、
+      `bot_key.revoked` 恰好 1 行）、`TestBotKeyIDEdgesSQLite`（`uuid.Nil` → 400
+      `invalid_key_id`、随机 id → 404、不存在的 bot → 403 `missing_relation`）；
+      `internal/harnessapi/accounts_admin_pg_test.go`
       的 `TestBotKeyCrossTenantAndDisabledOwnerPG`（另一租户的 bot → 404 `not_found`，
-      真实 PG 上的禁用 owner 与重复吊销）。
+      真实 PG 上的禁用 owner 与顺序重复吊销）与
+      `TestBotKeyConcurrentRevokeWritesOneAuditPG`（PG 并发 DELETE 只留一条审计）。
       验证：`go test ./internal/harnessapi -run 'TestBotKey'`（无 DSN 时 PG 用例 skip）。
 - [x] 3.4 `go test -race -count=1 ./internal/harnessapi -run 'TestPatchAccountDisplayName|TestBotKey'`
       与 `go test -race -count=1 ./internal/store -run 'TestUpdateAccountDisplayNameAudited'`

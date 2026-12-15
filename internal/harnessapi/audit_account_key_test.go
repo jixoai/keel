@@ -48,3 +48,24 @@ func TestAuditAccountKeyEventView(t *testing.T) {
 		}
 	}
 }
+
+// account.updated rendered as a bare kind string on the Owner's audit page
+// before its summary case existed. The sentence names the renamed account, in
+// the same shape as the sibling account.* rows.
+func TestAuditAccountUpdatedEventView(t *testing.T) {
+	accountID := uuid.New()
+	view := auditEventViewOf(store.AuditEventRecord{
+		TenantID: uuid.New(), EventID: 1, AccountID: &accountID,
+		Kind: store.AuthEventAccountUpdated, Result: store.AuthResultOK, CreatedAt: time.Now().UTC(),
+		Detail: map[string]any{"username": "bob", "display_name": "Bob Renamed"},
+	})
+	if view.Kind != "account" {
+		t.Fatalf("kind = %q, want account", view.Kind)
+	}
+	if view.ObjectType != "账号" || view.ObjectID != accountID.String() {
+		t.Fatalf("object = %q/%q", view.ObjectType, view.ObjectID)
+	}
+	if want := "修改账号显示名 bob"; view.Summary != want {
+		t.Fatalf("summary = %q, want %q", view.Summary, want)
+	}
+}

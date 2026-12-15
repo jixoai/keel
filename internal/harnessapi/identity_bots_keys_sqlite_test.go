@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -239,6 +240,65 @@ func TestBotKeyRevokeIsIdempotentInAuditSQLite(t *testing.T) {
 	}
 	if _, leaked := body["plaintext"]; leaked {
 		t.Fatalf("list response exposed a plaintext: %v", body)
+	}
+}
+
+// TestBotKeyConcurrentRevokeWritesOneAuditSQLite races DELETE requests on the
+// same key. Revocation and its bot_key.revoked row share one transaction, so
+// the loser of the race sees revoked_at already set and writes nothing: the
+// ledger records the operation once, not once per caller.
+func TestBotKeyConcurrentRevokeWritesOneAuditSQLite(t *testing.T) {
+	env := newBotKeyEnv(t)
+	ctx := context.Background()
+
+	status, body := env.do(http.MethodPost, "/v1/bots/"+env.botID+"/keys", map[string]any{"label": "race"})
+	wantStatus(t, status, body, http.StatusCreated, "issue")
+	key, _ := body["key"].(map[string]any)
+	keyID := stringOf(key["keyId"])
+	if keyID == "" {
+		t.Fatalf("issue response has no keyId: %v", body)
+	}
+
+	const racers = 4
+	path := "/v1/bots/" + env.botID + "/keys/" + keyID
+	start := make(chan struct{})
+	statuses := make(chan int, racers)
+	var wg sync.WaitGroup
+	for i := 0; i < racers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			req := httptest.NewRequest(http.MethodDelete, path, nil)
+			req.Header.Set("X-Tenant-ID", env.tenant.String())
+			principal := auth.Principal{
+				Kind: auth.PrincipalHuman, TenantID: env.tenant, AccountID: env.actor.ID,
+			}
+			rec := httptest.NewRecorder()
+			env.api.ServeHTTP(rec, req.WithContext(auth.WithPrincipal(req.Context(), principal)))
+			statuses <- rec.Code
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(statuses)
+	for status := range statuses {
+		if status != http.StatusOK {
+			t.Fatalf("concurrent revoke status = %d, want 200", status)
+		}
+	}
+
+	after, err := env.st.GetBotAPIKey(ctx, env.tenant, uuid.MustParse(keyID))
+	if err != nil || after.RevokedAt == nil {
+		t.Fatalf("key after concurrent revoke = %+v err=%v", after, err)
+	}
+	events, err := env.st.ListAuthEvents(ctx, env.tenant,
+		store.AuthEventFilter{Kind: store.AuthEventBotKeyRevoked}, 0)
+	if err != nil {
+		t.Fatalf("list revoke events: %v", err)
+	}
+	if len(events) != 1 {
+		t.Fatalf("bot_key.revoked rows = %d, want 1 under concurrent DELETEs", len(events))
 	}
 }
 

@@ -109,12 +109,15 @@ MUST NOT 持久化 key 行、MUST NOT 写 `bot_key.issued` 审计事件。
 吊销 MUST 幂等，且重复吊销 MUST NOT 追加审计：对一把已吊销的 key 再次
 `DELETE /v1/bots/{id}/keys/{keyId}` MUST 返回 200 `{revoked:true}`，
 MUST NOT 新增 `bot_key.revoked` 事件，MUST NOT 改写首次吊销时间。
-审计账本记录的是「发生过一次吊销」，不是「客户端重试了几次」。
+吊销与其 `bot_key.revoked` 审计 MUST 在同一存储事务内提交：若吊销写入成功而审计写入失败，
+吊销 MUST 回滚，下一次重试 MUST 同时完成二者；对同一把 key 的并发吊销 MUST 只为实际发生
+状态变化的那一次写一条审计。审计账本记录的是「发生过一次吊销」，不是「客户端重试了几次」。
 
 Bot 凭证的管理 MUST 只经 HTTP 存在：签发、列举、吊销三条路由 MUST 由 CLI/TUI 与任何
-管理端共用，MUST NOT 存在只有 CLI 能执行的凭证操作。CLI 与 HTTP 的 key 投影字段
-（`keyId`/`prefix`/`accountId`/`botId`/`label`/`createdAt`/`revokedAt`/`lastUsedAt`）
-MUST 一致。
+管理端共用，MUST NOT 存在只有 CLI 能执行的凭证操作。CLI 的 `--json` key 投影与 HTTP 投影
+MUST 共享 6 个核心字段（`keyId`/`prefix`/`label`/`createdAt`/`revokedAt`/`lastUsedAt`），
+名称与含义 MUST 一致；HTTP 投影 MUST 允许额外携带管理端字段 `accountId`/`botId`，
+CLI 输出 MUST 保持既有 6 字段不变（收敛契约到实际对等面，不改用户可见输出）。
 
 #### Scenario: Bot key 只能以绑定 Bot 身份行动
 - **GIVEN** key K 绑定到 Account A 的 Bot X
@@ -138,6 +141,20 @@ MUST 一致。
 - **THEN** 返回 200，`revoked` 为 `true`
 - **AND** `auth_events` 中该 key 的 `bot_key.revoked` 仍然只有一条
 - **AND** K 的 `revokedAt` 是第一次吊销的时间
+
+#### Scenario: 并发吊销只留一条审计
+
+- **GIVEN** key K 尚未吊销
+- **WHEN** 多个 `DELETE /v1/bots/{X}/keys/{K}` 并发到达
+- **THEN** 每个请求都返回 200，`revoked` 为 `true`
+- **AND** `auth_events` 中该 key 的 `bot_key.revoked` 只有一条
+- **AND** K 的 `revokedAt` 是唯一实际执行吊销那次的时间
+
+#### Scenario: 吊销与审计同事务
+
+- **GIVEN** 吊销操作在同一事务内写 `bot_key.revoked`
+- **WHEN** 审计写入失败使事务回滚
+- **THEN** key 保持未吊销，下一次重试同时完成吊销与审计
 
 #### Scenario: CLI 能做的 HTTP 都能做
 

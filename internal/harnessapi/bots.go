@@ -1337,23 +1337,12 @@ func (s *Server) revokeBotKey(w http.ResponseWriter, r *http.Request) {
 		writeIdentityError(w, http.StatusNotFound, "not_found", "not found")
 		return
 	}
-	// Revocation converges on "not usable", which an already-revoked key
-	// already satisfies: answer 200 without a second write and without a second
-	// bot_key.revoked row. A retried DELETE must not inflate the ledger, which
-	// is the Owner's only view of "who touched this credential".
-	if key.RevokedAt != nil {
-		writeJSON(w, http.StatusOK, map[string]any{
-			"botId": botID, "keyId": keyID.String(), "revoked": true,
-		})
-		return
-	}
-	if err := s.cfg.Identity.RevokeBotAPIKey(r.Context(), tenantID, keyID); err != nil {
+	// Revocation and its bot_key.revoked audit row commit in one transaction
+	// (see store.RevokeBotAPIKeyAudited). The handler no longer pre-reads
+	// RevokedAt: an already-revoked key is a no-op in the store, while a
+	// revoke whose audit failed rolls back and is redone by the retried DELETE.
+	if _, err := s.cfg.Identity.RevokeBotAPIKeyAudited(r.Context(), tenantID, keyID, principal.AccountID); err != nil {
 		writeStoreError(w, err)
-		return
-	}
-	if err := s.cfg.Access.AuditBotKey(r.Context(), tenantID, principal.AccountID, key.AccountID, botID,
-		"revoke", key.KeyID.String(), key.Prefix, key.Label); err != nil {
-		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
 	s.identityChanged(tenantID, IdentityEventBots)

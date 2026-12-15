@@ -98,12 +98,16 @@ Bot/TeamBot 的 PATCH 是 CAS，因为它们的写入会**替换整个 Harness/R
 位置在 `archived` 检查之后、mint 之前（mint 之后拒绝会浪费一次随机数与一次
 可能的审计往返）。
 
-**(b) 重复吊销不重复写审计。** `RevokeBotAPIKey` 本身幂等（
+**(b) 吊销幂等且与审计原子。** `RevokeBotAPIKey` 本身幂等（
 `internal/store/bot_keys.go` 的注释与 `COALESCE(revoked_at, now())` 都在说这件事），
-handler 也一样返回 200 `revoked:true`。问题在于 `revokeBotKey` 无条件写
-`bot_key.revoked`。客户端重试（网络抖动、BFF 超时重发）会把审计账本刷成同一条事实的
-N 份副本，而审计页是 Owner 判断「谁动过凭证」的唯一入口。改为：`GetBotAPIKey` 读到的
-`RevokedAt != nil` 时直接 200 返回，不写审计、不重复 `identityChanged`。
+但 handler 原先在 `GetBotAPIKey` 读到 `RevokedAt != nil` 时短路、否则先
+`RevokeBotAPIKey` 再单独 `AuditBotKey`：两个并发 DELETE 可各写一条 `bot_key.revoked`，
+而吊销成功、审计失败（500）后的重试会短路成 200，让审计永久缺失。
+改为 store 的原子方法 `RevokeBotAPIKeyAudited`：PG 在事务里
+`SELECT ... FOR UPDATE`，SQLite 在 `withTenantWriteTx` 内读行；
+仅当 `revoked_at IS NULL` 时 `UPDATE ... RETURNING` 并同事务插入 `bot_key.revoked`。
+handler 不再先判，直接调用该方法（`GetBotAPIKey` 只留作校验 key 属于本 bot）。
+失败时整个事务回滚，下一次重试同时完成吊销与审计；并发/顺序重试都只留一条审计。
 
 「谁是第一个吊销者」的信息因此保留在账本里，而「重试了几次」不进账本 —— 这是审计账本
 应有的语义。
@@ -119,7 +123,8 @@ N 份副本，而审计页是 Owner 判断「谁动过凭证」的唯一入口�
 | 校验失败 400 | 空、纯空白、未知字段（`{"username":"x"}`）各一例 |
 | 脱敏 | 响应体不含 `passwordHash`/`password_hash`；`auth_events` 的 detail 不含密码或 token；PATCH 不产生任何新凭证 |
 | Bot 密钥明文只出现一次 | issue 响应有 `plaintext`；随后 GET 列表无 `plaintext`、无 `keyHash` |
-| 并发 | `go test -race` 覆盖新 handler 与 store 事务 |
+| 审计摘要 | `account.updated` 经 `auditEventViewOf` 显示「修改账号显示名 <username>」，不是裸 kind 串 |
+| 并发 | `go test -race` 覆盖新 handler 与 store 事务；并发 DELETE 同一 Bot key 只写一条 `bot_key.revoked` |
 | 双方言 | PG 套件（`KEEL_TEST_DSN` 缺失即 `t.Skip`，不假绿）+ SQLite 套件（无外部依赖，必跑） |
 
 PG 侧沿用 `newIdentityEnv`（真实 bridge、真实 store、按请求注入 principal）；

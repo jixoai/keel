@@ -10,11 +10,13 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/google/uuid"
 
 	"github.com/jixoai/keel/internal/access"
+	"github.com/jixoai/keel/internal/auth"
 	"github.com/jixoai/keel/internal/store"
 )
 
@@ -224,5 +226,67 @@ func TestBotKeyCrossTenantAndDisabledOwnerPG(t *testing.T) {
 	}
 	if len(revoked) != 1 {
 		t.Fatalf("bot_key.revoked rows = %d, want 1", len(revoked))
+	}
+}
+
+// TestBotKeyConcurrentRevokeWritesOneAuditPG is the FOR UPDATE half of the
+// concurrent-revoke contract: four DELETEs race on one row, serialize on the
+// lock, and only the winner appends bot_key.revoked.
+func TestBotKeyConcurrentRevokeWritesOneAuditPG(t *testing.T) {
+	env := newIdentityEnv(t)
+	ctx := context.Background()
+
+	status, body := env.asSuper(http.MethodPost, "/v1/bots/"+env.aliceBot.ID+"/keys",
+		map[string]any{"label": "race"})
+	wantStatus(t, status, body, http.StatusCreated, "issue")
+	key, _ := body["key"].(map[string]any)
+	keyID := stringOf(key["keyId"])
+	if keyID == "" {
+		t.Fatalf("issue response has no keyId: %v", body)
+	}
+
+	const racers = 4
+	path := "/v1/bots/" + env.aliceBot.ID + "/keys/" + keyID
+	start := make(chan struct{})
+	statuses := make(chan int, racers)
+	var wg sync.WaitGroup
+	for i := 0; i < racers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			req, err := http.NewRequest(http.MethodDelete, env.server.URL+path, nil)
+			if err != nil {
+				statuses <- -1
+				return
+			}
+			req.Header.Set("X-Test-Account", env.super.ID.String())
+			req.Header.Set("X-Test-Kind", auth.PrincipalHuman)
+			req.Header.Set("X-Test-Super", "1")
+			res, err := env.server.Client().Do(req)
+			if err != nil {
+				statuses <- -1
+				return
+			}
+			res.Body.Close()
+			statuses <- res.StatusCode
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(statuses)
+	for status := range statuses {
+		if status != http.StatusOK {
+			t.Fatalf("concurrent revoke status = %d, want 200", status)
+		}
+	}
+
+	events, err := env.st.ListAuthEvents(ctx, env.tenant,
+		store.AuthEventFilter{Kind: store.AuthEventBotKeyRevoked}, 0)
+	if err != nil {
+		t.Fatalf("list revoke events: %v", err)
+	}
+	if len(events) != 1 {
+		t.Fatalf("bot_key.revoked rows = %d, want 1 under concurrent DELETEs", len(events))
 	}
 }
