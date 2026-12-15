@@ -1,0 +1,129 @@
+{
+  "phase": "before",
+  "generatedAt": "2026-12-15T14:50:57.856Z",
+  "sourceHead": "983b27d50310bb2522e173c72dec2f7a75fd8df6",
+  "treeDirty": true,
+  "packageSha": "88811ae26e709c98628194a65e932ca0b57bff9669d52a2b8cef2f6318ff7337",
+  "build": "/tmp/keel-sandbox-ui/before/Keel",
+  "shots": [
+    {
+      "name": "settings-devices",
+      "file": "before-dark-1280-settings-devices.png",
+      "theme": "dark",
+      "width": 1280,
+      "phase": "before"
+    },
+    {
+      "name": "work-session-menu",
+      "file": "before-dark-1280-work-session-menu.png",
+      "theme": "dark",
+      "width": 1280,
+      "phase": "before"
+    },
+    {
+      "name": "settings-devices",
+      "file": "before-light-1280-settings-devices.png",
+      "theme": "light",
+      "width": 1280,
+      "phase": "before"
+    },
+    {
+      "name": "work-session-menu",
+      "file": "before-light-1280-work-session-menu.png",
+      "theme": "light",
+      "width": 1280,
+      "phase": "before"
+    },
+    {
+      "name": "settings-devices",
+      "file": "before-dark-390-settings-devices.png",
+      "theme": "dark",
+      "width": 390,
+      "phase": "before"
+    },
+    {
+      "name": "work-session-menu",
+      "file": "before-dark-390-work-session-menu.png",
+      "theme": "dark",
+      "width": 390,
+      "phase": "before"
+    },
+    {
+      "name": "settings-devices",
+      "file": "before-light-390-settings-devices.png",
+      "theme": "light",
+      "width": 390,
+      "phase": "before"
+    },
+    {
+      "name": "work-session-menu",
+      "file": "before-light-390-work-session-menu.png",
+      "theme": "light",
+      "width": 390,
+      "phase": "before"
+    }
+  ],
+  "checks": [
+    {
+      "name": "settings-devices 1280/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280"
+    },
+    {
+      "name": "settings-devices 1280/dark: section rendered",
+      "ok": true,
+      "detail": "KEEL\n设置\n4\n返回工作区\n账号与安全\n模型与 Provider\n技能与插件\n团队与权限\n外观与动画\n部署与诊断\n部署与诊断\n存储、检查点、设备、更新状态与只读能力探测。\n存储\n检查点\n设备\n能力\n关于\n设置\n部署与诊断\n设备\n没有权限"
+    },
+    {
+      "name": "work-session-menu 1280/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280"
+    },
+    {
+      "name": "settings-devices 1280/light: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280"
+    },
+    {
+      "name": "settings-devices 1280/light: section rendered",
+      "ok": true,
+      "detail": "KEEL\n设置\n4\n返回工作区\n账号与安全\n模型与 Provider\n技能与插件\n团队与权限\n外观与动画\n部署与诊断\n部署与诊断\n存储、检查点、设备、更新状态与只读能力探测。\n存储\n检查点\n设备\n能力\n关于\n设置\n部署与诊断\n设备\n没有权限"
+    },
+    {
+      "name": "work-session-menu 1280/light: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280"
+    },
+    {
+      "name": "settings-devices 390/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390"
+    },
+    {
+      "name": "settings-devices 390/dark: section rendered",
+      "ok": true,
+      "detail": "设置\n4\n设置\n部署与诊断\n设备\n存储\n检查点\n设备\n能力\n关于\n没有权限访问这个页面\n需要 device.read 权限；请联系管理员授予，\n或换一个有权限的账号。"
+    },
+    {
+      "name": "work-session-menu 390/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390"
+    },
+    {
+      "name": "settings-devices 390/light: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390"
+    },
+    {
+      "name": "settings-devices 390/light: section rendered",
+      "ok": true,
+      "detail": "设置\n4\n设置\n部署与诊断\n设备\n存储\n检查点\n设备\n能力\n关于\n没有权限访问这个页面\n需要 device.read 权限；请联系管理员授予，\n或换一个有权限的账号。"
+    },
+    {
+      "name": "work-session-menu 390/light: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390"
+    }
+  ],
+  "failed": []
+}

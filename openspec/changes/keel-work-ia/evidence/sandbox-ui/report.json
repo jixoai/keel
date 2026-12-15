@@ -1,0 +1,1160 @@
+{
+  "generatedAt": "2026-12-15T15:01:31.341Z",
+  "baseHead": "983b27d50310bb2522e173c72dec2f7a75fd8df6",
+  "head": "e2d447c19a7ea5768b86bc68d256b9740517bb95",
+  "treeDirty": false,
+  "beforePackageSha": "88811ae26e709c98628194a65e932ca0b57bff9669d52a2b8cef2f6318ff7337",
+  "afterPackageSha": "bb0a20399358e590ef227adb26f84417e9e9e77b99eeaed2e1f1c556414cac0a",
+  "widths": [
+    1280,
+    390
+  ],
+  "themes": [
+    "dark",
+    "light"
+  ],
+  "checks": [
+    {
+      "name": "settings-devices 1280/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "before"
+    },
+    {
+      "name": "settings-devices 1280/dark: section rendered",
+      "ok": true,
+      "detail": "KEEL\n设置\n4\n返回工作区\n账号与安全\n模型与 Provider\n技能与插件\n团队与权限\n外观与动画\n部署与诊断\n部署与诊断\n存储、检查点、设备、更新状态与只读能力探测。\n存储\n检查点\n设备\n能力\n关于\n设置\n部署与诊断\n设备\n没有权限",
+      "phase": "before"
+    },
+    {
+      "name": "work-session-menu 1280/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "before"
+    },
+    {
+      "name": "settings-devices 1280/light: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "before"
+    },
+    {
+      "name": "settings-devices 1280/light: section rendered",
+      "ok": true,
+      "detail": "KEEL\n设置\n4\n返回工作区\n账号与安全\n模型与 Provider\n技能与插件\n团队与权限\n外观与动画\n部署与诊断\n部署与诊断\n存储、检查点、设备、更新状态与只读能力探测。\n存储\n检查点\n设备\n能力\n关于\n设置\n部署与诊断\n设备\n没有权限",
+      "phase": "before"
+    },
+    {
+      "name": "work-session-menu 1280/light: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "before"
+    },
+    {
+      "name": "settings-devices 390/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "before"
+    },
+    {
+      "name": "settings-devices 390/dark: section rendered",
+      "ok": true,
+      "detail": "设置\n4\n设置\n部署与诊断\n设备\n存储\n检查点\n设备\n能力\n关于\n没有权限访问这个页面\n需要 device.read 权限；请联系管理员授予，\n或换一个有权限的账号。",
+      "phase": "before"
+    },
+    {
+      "name": "work-session-menu 390/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "before"
+    },
+    {
+      "name": "settings-devices 390/light: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "before"
+    },
+    {
+      "name": "settings-devices 390/light: section rendered",
+      "ok": true,
+      "detail": "设置\n4\n设置\n部署与诊断\n设备\n存储\n检查点\n设备\n能力\n关于\n没有权限访问这个页面\n需要 device.read 权限；请联系管理员授予，\n或换一个有权限的账号。",
+      "phase": "before"
+    },
+    {
+      "name": "work-session-menu 390/light: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "before"
+    },
+    {
+      "name": "settings-devices 1280/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices 1280/dark: lists devices",
+      "ok": true,
+      "detail": "KEEL\n设置\n4\n返回工作区\n账号与安全\n模型与 Provider\n技能与插件\n团队与权限\n外观与动画\n部署与诊断\n部署与诊断\n存储、检查点、设备、更新状态与只读能力探测。\n存储\n检查点\n设备\n能力\n关于\n设置\n部署与诊断\n设备\n设备\n本组织可用的 SSH 目标。设备本身就是它的根 Sandbox；移除设备会一并移除依赖它的\nSandbox 与关联。\n添加设备\n刷新\n设备\nSandbox\n本机\n",
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices 1280/dark: names the SSH target",
+      "ok": true,
+      "detail": "ssh address",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes 1280/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes 1280/dark: root and child",
+      "ok": true,
+      "detail": "addresses",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes 1280/dark: parent and owner",
+      "ok": true,
+      "detail": "meta",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-empty 1280/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-error 1280/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes permission 1280/dark: face drawn",
+      "ok": true,
+      "detail": "sandbox.read",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-permission 1280/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices loading 1280/dark: skeleton drawn",
+      "ok": true,
+      "detail": "loading row",
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices-loading 1280/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "settings-device-probe-failure 1280/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail 1280/dark: document drawn",
+      "ok": true,
+      "detail": "detail body",
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail 1280/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail 1280/dark: grants named",
+      "ok": true,
+      "detail": "grant groups",
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail 1280/dark: no host path",
+      "ok": true,
+      "detail": "path leak",
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail-missing 1280/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "project-sandboxes 1280/dark: list drawn",
+      "ok": true,
+      "detail": "grant row",
+      "phase": "after"
+    },
+    {
+      "name": "project-sandboxes 1280/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "bot-sandboxes 1280/dark: effective set drawn",
+      "ok": true,
+      "detail": "grant row",
+      "phase": "after"
+    },
+    {
+      "name": "bot-sandboxes 1280/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "session-sandboxes 1280/dark: selection drawn",
+      "ok": true,
+      "detail": "grant row",
+      "phase": "after"
+    },
+    {
+      "name": "session-sandboxes 1280/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices 1280/light: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices 1280/light: lists devices",
+      "ok": true,
+      "detail": "KEEL\n设置\n4\n返回工作区\n账号与安全\n模型与 Provider\n技能与插件\n团队与权限\n外观与动画\n部署与诊断\n部署与诊断\n存储、检查点、设备、更新状态与只读能力探测。\n存储\n检查点\n设备\n能力\n关于\n设置\n部署与诊断\n设备\n设备\n本组织可用的 SSH 目标。设备本身就是它的根 Sandbox；移除设备会一并移除依赖它的\nSandbox 与关联。\n添加设备\n刷新\n设备\nSandbox\n本机\n",
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices 1280/light: names the SSH target",
+      "ok": true,
+      "detail": "ssh address",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes 1280/light: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes 1280/light: root and child",
+      "ok": true,
+      "detail": "addresses",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes 1280/light: parent and owner",
+      "ok": true,
+      "detail": "meta",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-empty 1280/light: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-error 1280/light: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes permission 1280/light: face drawn",
+      "ok": true,
+      "detail": "sandbox.read",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-permission 1280/light: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices loading 1280/light: skeleton drawn",
+      "ok": true,
+      "detail": "loading row",
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices-loading 1280/light: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "settings-device-probe-failure 1280/light: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail 1280/light: document drawn",
+      "ok": true,
+      "detail": "detail body",
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail 1280/light: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail 1280/light: grants named",
+      "ok": true,
+      "detail": "grant groups",
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail 1280/light: no host path",
+      "ok": true,
+      "detail": "path leak",
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail-missing 1280/light: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "project-sandboxes 1280/light: list drawn",
+      "ok": true,
+      "detail": "grant row",
+      "phase": "after"
+    },
+    {
+      "name": "project-sandboxes 1280/light: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "bot-sandboxes 1280/light: effective set drawn",
+      "ok": true,
+      "detail": "grant row",
+      "phase": "after"
+    },
+    {
+      "name": "bot-sandboxes 1280/light: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "session-sandboxes 1280/light: selection drawn",
+      "ok": true,
+      "detail": "grant row",
+      "phase": "after"
+    },
+    {
+      "name": "session-sandboxes 1280/light: no horizontal overflow",
+      "ok": true,
+      "detail": "1280 vs 1280",
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices 390/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices 390/dark: lists devices",
+      "ok": true,
+      "detail": "设置\n4\n设置\n部署与诊断\n设备\n存储\n检查点\n设备\n能力\n关于\n设备\n本组织可用的 SSH 目标。\n设备本身就是它的根\nSandbox；移除设备会一并\n移除依赖它的 Sandbox 与\n关联。\n添加设备\n刷新\n设备\nSandbox\n本机\n在线\n已探测\nID\nlocal\nSSH 地址\nssh://deploy@127.0.0.1:22\n来源\n本机\n根 Sandbox\ndevice://local\n",
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices 390/dark: names the SSH target",
+      "ok": true,
+      "detail": "ssh address",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes 390/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes 390/dark: root and child",
+      "ok": true,
+      "detail": "addresses",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes 390/dark: parent and owner",
+      "ok": true,
+      "detail": "meta",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-empty 390/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-error 390/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes permission 390/dark: face drawn",
+      "ok": true,
+      "detail": "sandbox.read",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-permission 390/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices loading 390/dark: skeleton drawn",
+      "ok": true,
+      "detail": "loading row",
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices-loading 390/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "settings-device-probe-failure 390/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail 390/dark: document drawn",
+      "ok": true,
+      "detail": "detail body",
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail 390/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail 390/dark: grants named",
+      "ok": true,
+      "detail": "grant groups",
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail 390/dark: no host path",
+      "ok": true,
+      "detail": "path leak",
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail-missing 390/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "project-sandboxes 390/dark: list drawn",
+      "ok": true,
+      "detail": "grant row",
+      "phase": "after"
+    },
+    {
+      "name": "project-sandboxes 390/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "bot-sandboxes 390/dark: effective set drawn",
+      "ok": true,
+      "detail": "grant row",
+      "phase": "after"
+    },
+    {
+      "name": "bot-sandboxes 390/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "session-sandboxes 390/dark: selection drawn",
+      "ok": true,
+      "detail": "grant row",
+      "phase": "after"
+    },
+    {
+      "name": "session-sandboxes 390/dark: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices 390/light: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices 390/light: lists devices",
+      "ok": true,
+      "detail": "设置\n4\n设置\n部署与诊断\n设备\n存储\n检查点\n设备\n能力\n关于\n设备\n本组织可用的 SSH 目标。\n设备本身就是它的根\nSandbox；移除设备会一并\n移除依赖它的 Sandbox 与\n关联。\n添加设备\n刷新\n设备\nSandbox\n本机\n在线\n已探测\nID\nlocal\nSSH 地址\nssh://deploy@127.0.0.1:22\n来源\n本机\n根 Sandbox\ndevice://local\n",
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices 390/light: names the SSH target",
+      "ok": true,
+      "detail": "ssh address",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes 390/light: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes 390/light: root and child",
+      "ok": true,
+      "detail": "addresses",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes 390/light: parent and owner",
+      "ok": true,
+      "detail": "meta",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-empty 390/light: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-error 390/light: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes permission 390/light: face drawn",
+      "ok": true,
+      "detail": "sandbox.read",
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-permission 390/light: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices loading 390/light: skeleton drawn",
+      "ok": true,
+      "detail": "loading row",
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices-loading 390/light: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "settings-device-probe-failure 390/light: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail 390/light: document drawn",
+      "ok": true,
+      "detail": "detail body",
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail 390/light: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail 390/light: grants named",
+      "ok": true,
+      "detail": "grant groups",
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail 390/light: no host path",
+      "ok": true,
+      "detail": "path leak",
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail-missing 390/light: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "project-sandboxes 390/light: list drawn",
+      "ok": true,
+      "detail": "grant row",
+      "phase": "after"
+    },
+    {
+      "name": "project-sandboxes 390/light: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "bot-sandboxes 390/light: effective set drawn",
+      "ok": true,
+      "detail": "grant row",
+      "phase": "after"
+    },
+    {
+      "name": "bot-sandboxes 390/light: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    },
+    {
+      "name": "session-sandboxes 390/light: selection drawn",
+      "ok": true,
+      "detail": "grant row",
+      "phase": "after"
+    },
+    {
+      "name": "session-sandboxes 390/light: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390",
+      "phase": "after"
+    }
+  ],
+  "shots": [
+    {
+      "name": "settings-devices",
+      "file": "before-dark-1280-settings-devices.png",
+      "theme": "dark",
+      "width": 1280,
+      "phase": "before"
+    },
+    {
+      "name": "work-session-menu",
+      "file": "before-dark-1280-work-session-menu.png",
+      "theme": "dark",
+      "width": 1280,
+      "phase": "before"
+    },
+    {
+      "name": "settings-devices",
+      "file": "before-light-1280-settings-devices.png",
+      "theme": "light",
+      "width": 1280,
+      "phase": "before"
+    },
+    {
+      "name": "work-session-menu",
+      "file": "before-light-1280-work-session-menu.png",
+      "theme": "light",
+      "width": 1280,
+      "phase": "before"
+    },
+    {
+      "name": "settings-devices",
+      "file": "before-dark-390-settings-devices.png",
+      "theme": "dark",
+      "width": 390,
+      "phase": "before"
+    },
+    {
+      "name": "work-session-menu",
+      "file": "before-dark-390-work-session-menu.png",
+      "theme": "dark",
+      "width": 390,
+      "phase": "before"
+    },
+    {
+      "name": "settings-devices",
+      "file": "before-light-390-settings-devices.png",
+      "theme": "light",
+      "width": 390,
+      "phase": "before"
+    },
+    {
+      "name": "work-session-menu",
+      "file": "before-light-390-work-session-menu.png",
+      "theme": "light",
+      "width": 390,
+      "phase": "before"
+    },
+    {
+      "name": "settings-devices",
+      "file": "after-dark-1280-settings-devices.png",
+      "theme": "dark",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes",
+      "file": "after-dark-1280-settings-sandboxes.png",
+      "theme": "dark",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-empty",
+      "file": "after-dark-1280-settings-sandboxes-empty.png",
+      "theme": "dark",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-error",
+      "file": "after-dark-1280-settings-sandboxes-error.png",
+      "theme": "dark",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-permission",
+      "file": "after-dark-1280-settings-sandboxes-permission.png",
+      "theme": "dark",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices-loading",
+      "file": "after-dark-1280-settings-devices-loading.png",
+      "theme": "dark",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "settings-device-probe-failure",
+      "file": "after-dark-1280-settings-device-probe-failure.png",
+      "theme": "dark",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail",
+      "file": "after-dark-1280-sandbox-detail.png",
+      "theme": "dark",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail-missing",
+      "file": "after-dark-1280-sandbox-detail-missing.png",
+      "theme": "dark",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "project-sandboxes",
+      "file": "after-dark-1280-project-sandboxes.png",
+      "theme": "dark",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "bot-sandboxes",
+      "file": "after-dark-1280-bot-sandboxes.png",
+      "theme": "dark",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "session-sandboxes",
+      "file": "after-dark-1280-session-sandboxes.png",
+      "theme": "dark",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices",
+      "file": "after-light-1280-settings-devices.png",
+      "theme": "light",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes",
+      "file": "after-light-1280-settings-sandboxes.png",
+      "theme": "light",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-empty",
+      "file": "after-light-1280-settings-sandboxes-empty.png",
+      "theme": "light",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-error",
+      "file": "after-light-1280-settings-sandboxes-error.png",
+      "theme": "light",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-permission",
+      "file": "after-light-1280-settings-sandboxes-permission.png",
+      "theme": "light",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices-loading",
+      "file": "after-light-1280-settings-devices-loading.png",
+      "theme": "light",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "settings-device-probe-failure",
+      "file": "after-light-1280-settings-device-probe-failure.png",
+      "theme": "light",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail",
+      "file": "after-light-1280-sandbox-detail.png",
+      "theme": "light",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail-missing",
+      "file": "after-light-1280-sandbox-detail-missing.png",
+      "theme": "light",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "project-sandboxes",
+      "file": "after-light-1280-project-sandboxes.png",
+      "theme": "light",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "bot-sandboxes",
+      "file": "after-light-1280-bot-sandboxes.png",
+      "theme": "light",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "session-sandboxes",
+      "file": "after-light-1280-session-sandboxes.png",
+      "theme": "light",
+      "width": 1280,
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices",
+      "file": "after-dark-390-settings-devices.png",
+      "theme": "dark",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes",
+      "file": "after-dark-390-settings-sandboxes.png",
+      "theme": "dark",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-empty",
+      "file": "after-dark-390-settings-sandboxes-empty.png",
+      "theme": "dark",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-error",
+      "file": "after-dark-390-settings-sandboxes-error.png",
+      "theme": "dark",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-permission",
+      "file": "after-dark-390-settings-sandboxes-permission.png",
+      "theme": "dark",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices-loading",
+      "file": "after-dark-390-settings-devices-loading.png",
+      "theme": "dark",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "settings-device-probe-failure",
+      "file": "after-dark-390-settings-device-probe-failure.png",
+      "theme": "dark",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail",
+      "file": "after-dark-390-sandbox-detail.png",
+      "theme": "dark",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail-missing",
+      "file": "after-dark-390-sandbox-detail-missing.png",
+      "theme": "dark",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "project-sandboxes",
+      "file": "after-dark-390-project-sandboxes.png",
+      "theme": "dark",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "bot-sandboxes",
+      "file": "after-dark-390-bot-sandboxes.png",
+      "theme": "dark",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "session-sandboxes",
+      "file": "after-dark-390-session-sandboxes.png",
+      "theme": "dark",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices",
+      "file": "after-light-390-settings-devices.png",
+      "theme": "light",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes",
+      "file": "after-light-390-settings-sandboxes.png",
+      "theme": "light",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-empty",
+      "file": "after-light-390-settings-sandboxes-empty.png",
+      "theme": "light",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-error",
+      "file": "after-light-390-settings-sandboxes-error.png",
+      "theme": "light",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "settings-sandboxes-permission",
+      "file": "after-light-390-settings-sandboxes-permission.png",
+      "theme": "light",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "settings-devices-loading",
+      "file": "after-light-390-settings-devices-loading.png",
+      "theme": "light",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "settings-device-probe-failure",
+      "file": "after-light-390-settings-device-probe-failure.png",
+      "theme": "light",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail",
+      "file": "after-light-390-sandbox-detail.png",
+      "theme": "light",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "sandbox-detail-missing",
+      "file": "after-light-390-sandbox-detail-missing.png",
+      "theme": "light",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "project-sandboxes",
+      "file": "after-light-390-project-sandboxes.png",
+      "theme": "light",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "bot-sandboxes",
+      "file": "after-light-390-bot-sandboxes.png",
+      "theme": "light",
+      "width": 390,
+      "phase": "after"
+    },
+    {
+      "name": "session-sandboxes",
+      "file": "after-light-390-session-sandboxes.png",
+      "theme": "light",
+      "width": 390,
+      "phase": "after"
+    }
+  ],
+  "files": [
+    {
+      "file": "web/src/data/sandboxes.ts",
+      "before": "新增文件（基线无此面）",
+      "after": "test:src/data/sandboxes.test.ts",
+      "ok": true
+    },
+    {
+      "file": "web/src/data/sandboxes.test.ts",
+      "before": "新增文件（基线无此面）",
+      "after": "test:src/data/sandboxes.test.ts",
+      "ok": true
+    },
+    {
+      "file": "web/src/data/devices.ts",
+      "before": "截图 settings-devices",
+      "after": "截图 settings-devices",
+      "ok": true
+    },
+    {
+      "file": "web/src/data/fixture-identity.ts",
+      "before": "新增文件（基线无此面）",
+      "after": "截图 settings-sandboxes",
+      "ok": true
+    },
+    {
+      "file": "web/src/data/store.ts",
+      "before": "新增文件（基线无此面）",
+      "after": "截图 settings-sandboxes-permission",
+      "ok": true
+    },
+    {
+      "file": "web/src/screens/settings-devices.tsx",
+      "before": "截图 settings-devices",
+      "after": "截图 settings-devices",
+      "ok": true
+    },
+    {
+      "file": "web/src/screens/sandbox-tree.tsx",
+      "before": "新增文件（基线无此面）",
+      "after": "截图 settings-sandboxes",
+      "ok": true
+    },
+    {
+      "file": "web/src/screens/sandbox-grants.tsx",
+      "before": "新增文件（基线无此面）",
+      "after": "截图 project-sandboxes",
+      "ok": true
+    },
+    {
+      "file": "web/src/screens/work-navigation.tsx",
+      "before": "截图 work-session-menu",
+      "after": "截图 session-sandboxes",
+      "ok": true
+    },
+    {
+      "file": "web/src/screens/settings-devices.harness.tsx",
+      "before": "新增文件（基线无此面）",
+      "after": "test:src/screens/settings-devices.tui.test.tsx",
+      "ok": true
+    },
+    {
+      "file": "web/src/screens/sandbox-grants.harness.tsx",
+      "before": "新增文件（基线无此面）",
+      "after": "test:src/screens/sandbox-grants.tui.test.tsx",
+      "ok": true
+    },
+    {
+      "file": "web/src/screens/settings-devices.tui.test.tsx",
+      "before": "test:src/screens/settings-devices.tui.test.tsx",
+      "after": "test:src/screens/settings-devices.tui.test.tsx",
+      "ok": true
+    },
+    {
+      "file": "web/src/screens/sandbox-grants.tui.test.tsx",
+      "before": "新增文件（基线无此面）",
+      "after": "test:src/screens/sandbox-grants.tui.test.tsx",
+      "ok": true
+    },
+    {
+      "file": "web/locales/zh-CN.json",
+      "before": "新增文件（基线无此面）",
+      "after": "截图 settings-sandboxes",
+      "ok": true
+    },
+    {
+      "file": "web/locales/en.json",
+      "before": "新增文件（基线无此面）",
+      "after": "截图 settings-sandboxes",
+      "ok": true
+    },
+    {
+      "file": "scripts/web-tests-shards.json",
+      "before": "N/A",
+      "after": "test:src/data/sandboxes.test.ts",
+      "ok": true
+    }
+  ],
+  "uncovered": [],
+  "failed": []
+}
