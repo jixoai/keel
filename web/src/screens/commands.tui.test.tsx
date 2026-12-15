@@ -101,9 +101,25 @@ test("TUI: 参数表单——字段级校验、执行与结构化结果", async 
 
 test("TUI: 单 text 属性——剩余文本作为 args.text，不套表单", async () => {
   const view = await openSession();
-  await view.type("id:composer-input", "/demo.workflow:note");
+  // The catalog row is the one resolved command: picking it writes the command
+  // into the composer (design §7: a sole `text` property gets no form — the
+  // rest of the line is that argument). Typing the whole name and gating on
+  // `执行命令 /demo.workflow:note` is not a readiness condition: that label is
+  // the menu ROW's, and a prefix query (`/demo.workflow:`) already shows it, so
+  // a draft that lost its last characters still passes the gate and the send
+  // can only report `命令 /demo.workflow: 不在当前目录中。` (issue #352).
+  await view.type("id:composer-input", "/demo.workflow:");
   await view.waitFor("label:执行命令 /demo.workflow:note");
-  await view.type("id:composer-input", " 今天先发布");
+  await view.press("id:composer-commands-pick-demo.workflow:note");
+  // The pick put the resolved command in the draft; assert the draft itself,
+  // which is what the send resolves (never a menu row).
+  await view.waitUntil(() => view.value("id:composer-input") === "/demo.workflow:note ");
+  expect(view.value("id:composer-input")).toBe("/demo.workflow:note ");
+  expect(view.shows("id:composer-command-form")).toBe(false);
+  expect(view.shows("id:composer-commands")).toBe(false);
+  await view.type("id:composer-input", "今天先发布");
+  await view.waitUntil(() => view.value("id:composer-input") === "/demo.workflow:note 今天先发布");
+  expect(view.value("id:composer-input")).toBe("/demo.workflow:note 今天先发布");
   await view.press("label:发送");
   await view.waitFor("text:/今天先发布/");
   await view.waitFor("text:/成功/");
@@ -111,6 +127,30 @@ test("TUI: 单 text 属性——剩余文本作为 args.text，不套表单", as
   const text = joined(view);
   expect(text).toContain("/demo.workflow:note");
   expect(text).toContain('"note":"今天先发布"');
+  // The screen the CI flake showed must not appear here: the command was
+  // resolved and the send kept it.
+  expect(text).not.toContain("不在当前目录中");
+});
+
+test("TUI: 未解析的前缀名——发送被拒绝，屏幕写明不在目录中", async () => {
+  const view = await openSession();
+  // Issue #352's screen, reproduced deterministically: the draft's first token
+  // is only a PREFIX of a catalog name. The note row is on screen (a prefix
+  // query lists it) but a row is not a send: the composer resolves the draft
+  // it holds and refuses the unknown name. Pinning this keeps "the resolved
+  // command was lost" from ever passing as a product state, and a silent
+  // fall-through to a plain message (or a prefix resolution) fails here.
+  await view.type("id:composer-input", "/demo.workflow:");
+  await view.waitFor("id:composer-commands-pick-demo.workflow:note");
+  expect(view.value("id:composer-input")).toBe("/demo.workflow:");
+  await view.type("id:composer-input", " 今天先发布");
+  await view.press("label:发送");
+  await view.waitFor("text:/命令 \\/demo\\.workflow: 不在当前目录中。/");
+  expect(joined(view)).toContain("命令 /demo.workflow: 不在当前目录中。");
+  // A refusal changes nothing: the writer's line stays and no command row is
+  // written (the ledger only gets one from the server).
+  expect(view.value("id:composer-input")).toBe("/demo.workflow: 今天先发布");
+  expect(joined(view)).not.toContain("结果：");
 });
 
 test("TUI: destructive——审批卡拒绝后命令行显示已拒绝，不产生成功结果", async () => {
