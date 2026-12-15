@@ -66,6 +66,39 @@
       "dshGroups": []
     },
     {
+      "id": "keel.computer-use",
+      "name": "计算机使用（keel.computer-use）",
+      "summary": "官方 computer-use 桥插件（sidecar）：一次一条闭合 CU 命令对象交给本机 computer-adapter CLI，ActionReply 原样返回；capabilities/status/grant 三个只读探针；执行核不进仓。",
+      "capabilities": [
+        "computer-use",
+        "desktop-automation",
+        "action-receipt",
+        "read-only-probes"
+      ],
+      "source": {
+        "kind": "keel-official",
+        "url": "https://github.com/jixoai/keel/tree/main/plugins/keel.computer-use",
+        "path": "plugins/keel.computer-use"
+      },
+      "dshPackages": [],
+      "coverage": {
+        "covered": true,
+        "status": "partial",
+        "keelPluginId": "keel.computer-use",
+        "tools": [
+          "keel_computer-use_computer_use",
+          "keel_computer-use_computer_capabilities",
+          "keel_computer-use_computer_status",
+          "keel_computer-use_computer_grant"
+        ],
+        "note": "桥、三个只读探针与 fake-CLI 一致性测试已交付；执行核（fde2e-cu / computer-adapter/0.1）不进仓、需本机自装，故为 partial。"
+      },
+      "wave": "W2",
+      "dshGroups": [
+        "dsh.computer-use"
+      ]
+    },
+    {
       "id": "keel.context-memory",
       "name": "上下文记忆（keel.context-memory）",
       "summary": "官方上下文记忆插件（sidecar）：本地 NDJSON 日志，标签/关键词/时间检索，并发安全。",
@@ -1059,10 +1092,16 @@
         "computer-use"
       ],
       "coverage": {
-        "covered": false,
-        "status": "planned",
+        "covered": true,
+        "status": "partial",
         "keelPluginId": "keel.computer-use",
-        "tools": []
+        "tools": [
+          "keel_computer-use_computer_use",
+          "keel_computer-use_computer_capabilities",
+          "keel_computer-use_computer_status",
+          "keel_computer-use_computer_grant"
+        ],
+        "note": "桥/探针已交付；执行核（computer-adapter/0.1 CLI）不进仓，故为 partial。"
       },
       "wave": "W2",
       "dshGroups": [

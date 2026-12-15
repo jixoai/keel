@@ -12,8 +12,8 @@
 > `dsh-plugin in:name` **5,854** 仓；按 star 排序各取前 30 逐条核对，C/F 节只收录
 > 描述明确是 DSH 插件/市场/技能/桌面端的项目，star 数为抓取时刻值。
 >
-> 机器可读版本＝`plugins/keel.plugin-market/catalog.json`（**103 条**：53 官方组 + 33 社区 +
-> 3 已交付 + 13 规划中的第一方插件），含每条的 `keelPluginId` / `status` / `wave` / `dshGroups`、
+> 机器可读版本＝`plugins/keel.plugin-market/catalog.json`（**105 条**：53 官方组 + 33 社区 +
+> 5 已交付 + 2 部分交付 + 12 规划中的第一方插件），含每条的 `keelPluginId` / `status` / `wave` / `dshGroups`、
 > 真实 DSH 包名与来源链接。**catalog 是唯一机读真源**：本文件 §A/§B/§C 的每行都经
 > `scripts/plugin-catalog.mjs --check` 映射到 catalog；§H 由 `--write` 生成，禁止手工编辑。
 >
@@ -71,7 +71,7 @@
 | session-query | 历史会话检索/导出 | `keel.session-query` | in-process | W2 | planned |
 | attachment | 图片附件能力 | `keel.attachment` | in-process | W1 | planned |
 | document | Office→PDF | `keel.document` | sidecar | W3 | planned |
-| computer-use | 桌面操作能力缝 | `keel.computer-use` | sidecar | W2 | planned |
+| computer-use | 桌面操作能力缝 | **`keel.computer-use`** | sidecar | W2 | partial（桥 + 3 个只读探针 + fake-CLI 一致性测试已交付；执行核 `fde2e-cu` 不进仓，需本机自装） |
 | browser-use | 浏览器操作能力缝 | `keel.browser-use` | sidecar | W2 | planned |
 | ptc-runtime | 程序化工具调用运行时 | `keel.ptc` | in-process | W2 | planned |
 | sdk | 进程外 SDK（JSON-RPC + 客户端） | `keel.sdk` | in-process | W2 | planned |
@@ -174,7 +174,7 @@
 
 ## E. 已交付的官方插件（可安装）
 
-四个插件都是 `kind: sidecar`，零依赖 Node（≥20）脚本，随仓库 `plugins/` 分发；包结构校验用
+五个插件都是 `kind: sidecar`，零依赖 Node（≥20）脚本，随仓库 `plugins/` 分发；包结构校验用
 `go run ./plugins/tools/verifypkg`（内核真校验器 + 真握手 + 真 `tools/list`）。
 
 ### `keel.web-search` — 联网搜索
@@ -228,6 +228,23 @@
 - 安装：`POST /v1/plugins/install {"path":"<repo>/plugins/keel.plugin-market"}`（同上审批路径）
 - 验证：README 的 `search "memory"`（4 条）、`info "dsh.web"`（partial → `keel.web-search`）、
   `status=["delivered"]`（4 条）；未命中返回 `isError:true`。
+
+### `keel.computer-use` — 桌面操作能力缝（桥，不是执行核）
+
+- 工具：`keel_computer-use_computer_use` / `..._computer_capabilities` / `..._computer_status` /
+  `..._computer_grant`（侧车本地名 `computer_use` / `computer_capabilities` / `computer_status` /
+  `computer_grant`）
+- 依赖：`node`（≥20）；本机已安装的、说 `computer-adapter/0.1` 的 CU CLI（参考实现
+  `fde2e-cu`，**不进仓、不是依赖**）；`KEEL_CU_BIN`/`KEEL_CU_ARGS` 指路径与 argv 前缀
+- 权限：`permissions.fs: ["plugin-data"]`（声明式）；无 net / secrets
+- 边界：只转发闭合 argv 集（`exec -`、`status --json`、`grant show|requests|apps --json`），
+  不开放任意 shell；stdout 上限 2 MiB、超时 60s（上限 300s）、stderr 尾部 1 KiB；权限拒绝
+  （`E_PERMISSION_MISSING`/`E_OWNERSHIP_DENIED`）是执行核回执，原样透传
+- 安装：`POST /v1/plugins/install {"path":"<repo>/plugins/keel.computer-use"}`（同上审批路径）
+- 验证：`node --test plugins/keel.computer-use/test/*.test.mjs` 44 例（成功/权限拒绝/超时/
+  大输出/缺 CLI/非零退出/只读探针/取消/并发/环境白名单）；`go test ./plugins/keel.computer-use/test/`
+  覆盖安装（CopyTree）→ 列举（Discover）→ 卸载（RemoveTree）；`go run
+  ./plugins/tools/verifypkg` 对该包 `OK`
 
 安装/启用都走 durable 审批（202 → 答 allow → 带同一 `requestId` 的 `decisionId` 重发 →
 201/200）；真实 `keel serve` 的完整 curl 序列、桥调用与进程回收证据见本次交付汇报（W1
@@ -341,7 +358,7 @@
 | `dsh.bundle` | `keel.bundles` | planned | W2 | `dsh.bundle` |
 | `dsh.client` | `keel.client-ui` | planned | W1 | `dsh.client` |
 | `dsh.compaction` | `keel.compaction` | planned | W1 | `dsh.compaction` |
-| `dsh.computer-use` | `keel.computer-use` | planned | W2 | `dsh.computer-use` |
+| `dsh.computer-use` | `keel.computer-use` | partial | W2 | `dsh.computer-use` |
 | `dsh.context` | `keel.context-memory` | partial | W1 | `dsh.context` |
 | `dsh.core` | `keel.core` | planned | W1 | `dsh.core` |
 | `dsh.credentials` | `keel.credentials` | planned | W1 | `dsh.credentials` |
@@ -388,6 +405,7 @@
 | `dsh.workspace` | — | merged | W2 | `dsh.workspace` |
 | `keel.boot` | `keel.boot` | planned | W1 | `dsh.boot` |
 | `keel.cli` | `keel.cli` | planned | W1 | — |
+| `keel.computer-use` | `keel.computer-use` | partial | W2 | `dsh.computer-use` |
 | `keel.context` | `keel.context` | planned | W1 | `dsh.context` |
 | `keel.context-memory` | `keel.context-memory` | delivered | W1 | `dsh.context` |
 | `keel.memory` | `keel.memory` | delivered | W1 | `dsh.context` |
