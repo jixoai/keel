@@ -8,6 +8,7 @@ package httpapi
 // permanently-online device.
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"log/slog"
@@ -29,6 +30,7 @@ import (
 
 type presenceStreamServer struct {
 	server  *httptest.Server
+	api     *Server
 	hub     *Hub
 	store   *store.Store
 	tenant  uuid.UUID
@@ -85,7 +87,7 @@ func newPresenceStreamServer(t *testing.T) *presenceStreamServer {
 	hs := httptest.NewServer(handler)
 	t.Cleanup(hs.Close)
 	return &presenceStreamServer{
-		server: hs, hub: hub, store: st, tenant: tenant, account: account, session: session,
+		server: hs, api: api, hub: hub, store: st, tenant: tenant, account: account, session: session,
 	}
 }
 
@@ -248,5 +250,56 @@ func TestStreamDevicePresenceTouchesLastSeen(t *testing.T) {
 			t.Fatalf("last_seen_at did not advance: %v", records[0].LastSeenAt)
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// noFlusherWriter intentionally implements only the base ResponseWriter. The
+// stream endpoint must reject it before registering presence.
+type noFlusherWriter struct {
+	header http.Header
+	status int
+	body   bytes.Buffer
+}
+
+func (w *noFlusherWriter) Header() http.Header {
+	if w.header == nil {
+		w.header = make(http.Header)
+	}
+	return w.header
+}
+
+func (w *noFlusherWriter) Write(data []byte) (int, error) {
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
+	return w.body.Write(data)
+}
+
+func (w *noFlusherWriter) WriteHeader(status int) {
+	if w.status == 0 {
+		w.status = status
+	}
+}
+
+// TestStreamWithoutFlusherDoesNotRegisterPresence pins the registration order:
+// a connection the server cannot stream is rejected before the device registry
+// sees it, so it cannot appear online even for the duration of the request.
+func TestStreamWithoutFlusherDoesNotRegisterPresence(t *testing.T) {
+	s := newPresenceStreamServer(t)
+	req := httptest.NewRequest(http.MethodGet, "/v1/sessions/"+s.session.String()+"/events/stream", nil)
+	req.Header.Set("X-Tenant-ID", s.tenant.String())
+	req.Header.Set("X-Keel-Device-ID", "device-noflush")
+	req = req.WithContext(auth.WithPrincipal(req.Context(), auth.Principal{
+		Kind: auth.PrincipalHuman, TenantID: s.tenant, AccountID: s.account, SessionID: s.session,
+	}))
+	recorder := &noFlusherWriter{}
+	// Call the mux directly: the server's logging wrapper adds a Flush method
+	// to every writer, which would hide the property under test.
+	s.api.mux.ServeHTTP(recorder, req)
+	if recorder.status != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", recorder.status)
+	}
+	if got := hubPresenceEntries(s.hub); got != 0 {
+		t.Fatalf("a non-streaming connection registered %d presence entries", got)
 	}
 }

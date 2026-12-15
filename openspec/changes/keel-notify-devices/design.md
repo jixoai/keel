@@ -182,7 +182,7 @@ func (h *Hub) DeviceOnlineForSession(tenantID, accountID, sessionID uuid.UUID, d
 
 `internal/httpapi/server.go` `streamEvents` already has the tenant, session, and the
 authenticated principal in `r.Context()` (`auth.PrincipalFromContext`). After the stream
-is admitted and before the backlog loop:
+is admitted, passes the `http.Flusher` probe, and before the backlog loop:
 
 1. Read `X-Keel-Device-ID`; if empty, read `?deviceId=`. (Native `EventSource` cannot set
    headers; the query form exists for that case. The value is an opaque id, not a secret.)

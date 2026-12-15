@@ -1185,19 +1185,21 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 	defer s.cfg.Metrics.StreamsActive.Add(-1)
 	s.cfg.Metrics.StreamsTotal.Add(1)
 
-	// Optional presence registration (change keel-notify-devices, #349 stage
-	// 2): a stream that names its device makes that device online for the
-	// management view, and online for THIS session for future delivery. The
-	// release runs on every exit path, including a disconnect or a failed
-	// flusher probe below.
-	releaseDevice := s.registerStreamDevice(r, tenantID, sessionID)
-	defer releaseDevice()
-
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		writeErr(w, 500, errors.New("streaming unsupported"))
 		return
 	}
+
+	// Optional presence registration (change keel-notify-devices, #349 stage
+	// 2): a stream that names its device makes that device online for the
+	// management view, and online for THIS session for future delivery.
+	// Registration happens only after the Flusher probe succeeds, so a
+	// connection the server cannot stream never produces even a transient
+	// online window. The release runs on every later exit path.
+	releaseDevice := s.registerStreamDevice(r, tenantID, sessionID)
+	defer releaseDevice()
+
 	h := w.Header()
 	h.Set("Content-Type", "text/event-stream; charset=utf-8")
 	h.Set("Cache-Control", "no-store")
