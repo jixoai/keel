@@ -21,6 +21,8 @@ type fileDecision struct {
 	guardian bool
 	code     string
 	reason   string
+	// rule is the guardian path prefix that matched, for the decision request.
+	rule string
 }
 
 // decideFile evaluates one file action against the rule language (design §5):
@@ -56,7 +58,7 @@ func (d Definition) decideFile(action bashbridge.PathAction, target string) file
 		}
 		for _, guarded := range d.guardianPaths() {
 			if pathWithinPath(rulePath, guarded) {
-				return fileDecision{guardian: true}
+				return fileDecision{guardian: true, rule: guarded}
 			}
 		}
 		for _, allowed := range d.allowPaths() {
@@ -83,8 +85,16 @@ func (d Definition) decideFile(action bashbridge.PathAction, target string) file
 // aliasSourceFor translates a path under an alias mount to the path it exposes.
 // The alias mount point is replaced by the allow rule's source path, so the
 // source subtree's rules (guardian, deny) decide the alias request too.
+//
+// A declared mount always wins: an alias whose point is an ancestor of a
+// declared mount (create now refuses this shape) must not translate a path
+// inside that mount, or a guardian/deny rule on the declared path would be
+// skipped and the declared rule would never match.
 func (d Definition) aliasSourceFor(target string) (string, bool) {
 	target = path.Clean(target)
+	if _, declared := d.declaredMountFor(target); declared {
+		return "", false
+	}
 	for _, rule := range d.Files.Rules {
 		if rule.Alias == "" || rule.Mode != ModeAllow {
 			continue

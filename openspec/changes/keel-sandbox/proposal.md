@@ -1,8 +1,8 @@
 # Proposal: keel-sandbox
 
 > Issue: `jixoai/keel#159` (Owner escalation). Baseline: `origin/main` @ `3a474af5`.
-> This change is **design + slice 1**; the transfer primitive, the guardian decision loop,
-> reference passing and the settings UI are recorded slices that this PR does not claim.
+> This change is **design + slice 1 + slice 2**; the transfer primitive, reference
+> passing and the settings UI are recorded slices that this PR does not claim.
 
 ## Why
 

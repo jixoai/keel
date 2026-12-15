@@ -63,6 +63,25 @@ func TestComputeValidatedAndEscape(t *testing.T) {
 	}
 }
 
+func TestGuardianKindUsesConfirmProvenance(t *testing.T) {
+	if !IsApprovalKind(KindGuardian) {
+		t.Fatal("the guardian kind must carry approval provenance")
+	}
+	if !IsApprovalKind(KindConfirm) {
+		t.Fatal("the approve confirm kind must carry approval provenance")
+	}
+	if IsApprovalKind("clarify") {
+		t.Fatal("a non-approval question must not carry approval provenance")
+	}
+	if mode := Mode(KindGuardian); mode != ModeConfirm {
+		t.Fatalf("guardian mode = %q, want %q", mode, ModeConfirm)
+	}
+	validated, escape := Compute(Mode(KindGuardian), []string{"allow", "deny"}, "allow", "")
+	if !validated || escape {
+		t.Fatalf("guardian allow compute = validated=%v escape=%v", validated, escape)
+	}
+}
+
 func TestAnswerMergesOpenContext(t *testing.T) {
 	ctx := context.Background()
 	service, _ := testService(t)

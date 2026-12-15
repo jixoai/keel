@@ -20,7 +20,7 @@ type SandboxBackend interface {
 	Invoke(ctx context.Context, action string, args json.RawMessage) (agentcore.AgentToolResult, error)
 }
 
-var sandboxActions = []string{ActionList, ActionCreate, ActionUpdate, ActionDelete, ActionRun}
+var sandboxActions = []string{ActionList, ActionCreate, ActionUpdate, ActionDelete, ActionRun, ActionDecide}
 
 const sandboxToolDescription = "Sandbox devices: named, tenant-scoped capability views (host directories virtualized " +
 	"read-only, a command view, ENV and quota). A sandbox is NOT the Bot workspace: /workspace is the Bot's private " +
@@ -35,7 +35,9 @@ const sandboxToolDescription = "Sandbox devices: named, tenant-scoped capability
 	"run {sandbox, command, timeoutMs?} executes a shell script inside the sandbox's virtual command view " +
 	"(gbash: no real processes, no network, host binaries unreachable) and returns exit code, bounded stdout/stderr " +
 	"and typed denials. A command outside the command view, a path outside the mounts, a write to a read-only device " +
-	"and a guardian request without an allow decision are all typed denials; a guardian timeout denies by default."
+	"and a guardian request without an allow decision are all typed denials; a guardian timeout denies by default. " +
+	"decide {requestId, decision: allow|deny, reason?} answers a pending guardian request; only the owning Parent " +
+	"Bot/account in the session the request was sent to may decide, and an answer after the deadline is refused as stale."
 
 func sandboxSchema() json.RawMessage {
 	return schema(`, "sandbox":{"type":"string"}, "name":{"type":"string"}, "kind":{"type":"string"}, ` +
@@ -44,7 +46,8 @@ func sandboxSchema() json.RawMessage {
 		`"commands":{"type":"object","properties":{"default":{"type":"string"},"rules":{"type":"array","items":{"type":"object","properties":{"mode":{"type":"string"},"name":{"type":"string"},"alias":{"type":"string"}}}}}}, ` +
 		`"env":{"type":"object"}, ` +
 		`"quota":{"type":"object","properties":{"cpuMillis":{"type":"integer"},"memoryBytes":{"type":"integer"},"diskBytes":{"type":"integer"},"maxConcurrency":{"type":"integer"},"maxCommandBytes":{"type":"integer"},"maxOutputBytes":{"type":"integer"},"runTimeoutMs":{"type":"integer"}}}, ` +
-		`"guardianTimeoutMs":{"type":"integer"}, "command":{"type":"string"}, "timeoutMs":{"type":"integer","minimum":0}`)
+		`"guardianTimeoutMs":{"type":"integer"}, "requestId":{"type":"string"}, "decision":{"type":"string","enum":["allow","deny"]}, "reason":{"type":"string"}, ` +
+		`"command":{"type":"string"}, "timeoutMs":{"type":"integer","minimum":0}`)
 }
 
 // NewSandboxTool builds the aggregate sandbox tool. The backend may be nil in a

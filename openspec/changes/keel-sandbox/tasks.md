@@ -20,10 +20,15 @@
       Evidence: `validateCommands`, `TestGuardianAliasCannotBypass`,
       `TestGuardianAliasResolutionAtTheGate`.
 - [x] A.3 File aliases are refused when the aliased subtree overlaps a deny or
-      guardian rule, and the evaluator translates an alias path back to its source
-      subtree before matching rules (second line of defence).
+      guardian rule, when the alias point nests with a declared mount or another
+      alias (equal, ancestor or descendant), and the evaluator translates an alias
+      path back to its source subtree before matching rules (second line of defence)
+      while treating a declared mount as authoritative.
       Evidence: `validateFiles`, `aliasSourceFor`,
-      `TestFileAliasCannotBypassGuardianPath`.
+      `TestFileAliasCannotBypassGuardianPath`,
+      `TestAliasCannotNestWithADeclaredMount`,
+      `TestAliasCannotNestWithAnotherAlias`,
+      `TestFileAliasWithDenyDefault`.
 - [x] A.4 Blacklist mode (`commands.default=allow`) needs
       `defaultAllowAcknowledged`; the risk (bash/sh/tar/dd/chmod/kill in the
       registry) is documented in the field and refusal message.
@@ -136,14 +141,39 @@
 
 ## 2. Slice 2 — guardian decision loop
 
-- [ ] 2.1 Notify the owning (parent) Bot with the guardian request; bounded delivery
-      through the existing notify surface.
-- [ ] 2.2 `sandbox decide {requestId, decision, reason}` tool action; idempotent by
-      request id; only the owning Bot/account may decide.
-- [ ] 2.3 Durable guardian records (request, decision, decider, reason, deadline) and
-      durable sandbox audit rows.
-- [ ] 2.4 Guardian tests: allow path executes, deny path refuses without side effects,
-      late decision after timeout is refused as stale.
+- [x] 2.1 Deliver the guardian request to the owning (parent) Bot as a real pending
+      decision on that Bot's session: the request walks the sub-agent parent chain to
+      the highest session owned by the sandbox owner (bot handle, else owning account)
+      and opens a `sandbox.guardian` decision there. Delivery is the existing decision
+      row plus the `decision.opened` SSE/list surface; no UI is added in this slice.
+      Evidence: `internal/sandboxguardian/guardian.go`, `sessions.go`,
+      `TestGuardianDecisionAllowExecutesAndAudits`,
+      `TestGuardianOnlyTheParentSessionCanDecide`.
+- [x] 2.2 `sandbox decide {requestId, decision, reason}` tool action; idempotent by
+      request id; only the owning Bot/account in the exact parent session may decide.
+      Evidence: `cmd/keel/sandbox_tool.go` (`ActionDecide`),
+      `internal/toolsurface/sandbox.go`, `internal/toolsurface/permissions.go`,
+      `TestGuardianOnlyTheParentSessionCanDecide`, `TestGuardianFreeTextAnswerIsDenied`,
+      `TestGuardianHTTPAnswerRequiresOwner` (the HTTP route's session.write gate is
+      not an owner gate).
+- [x] 2.3 Durable guardian records: the harnessext decision row (prompt, options,
+      deadline, answer, answeredBy), the approval provenance row (`sandbox.guardian`,
+      mode confirm, actor/channel/context) and the structured `sandbox.guardian` audit
+      row (requester, rule, resolved command/path, decision, decider). No schema
+      migration: the decision reuses the tasks projection and provenance reuses
+      `approval_provenance`.
+      Evidence: `TestGuardianDecisionAllowExecutesAndAudits`,
+      `TestGuardianDecisionSurvivesBrokerRestart` (SQLite + `KEEL_TEST_DSN` PG),
+      `TestGuardianDecisionIsExposedAndAuditedOverHTTP`,
+      `TestGuardianHTTPAnswerRequiresOwner` (the HTTP answer records the owner as
+      `answeredBy`, so the audit row has `decided_by`).
+- [x] 2.4 Guardian tests: allow path executes, deny path refuses without side effects,
+      timeout denies, a late decision after timeout is refused as stale, an alias and a
+      builtin are intercepted with their resolved identity, a free-text answer is a
+      denial, and a session-less run or an unwired transport is `guardian_unavailable`.
+      Evidence: `internal/sandbox/guardian_test.go`,
+      `internal/sandboxguardian/guardian_test.go`,
+      `internal/harnessapi/guardian_decisions_test.go`.
 
 ## 3. Slice 3 — multi-device and reference passing
 

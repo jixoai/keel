@@ -202,6 +202,11 @@ type AnswerDecisionRequest struct {
 	DecisionID uuid.UUID
 	OptionID   string
 	Text       string
+	// Deadline, when non-zero, is an additional caller-side deadline. An answer
+	// arriving at/after it is refused while the decision's keyed lock is held
+	// (and the row is expired), so the answer and the caller's timeout settle
+	// are linearizable. The row's own Deadline is still enforced by normalize.
+	Deadline time.Time
 	// Actor is the authenticated approver (an account id or operator label) and
 	// ActorKind its principal kind. They are recorded on the answer, never used
 	// to authorize.
@@ -561,6 +566,17 @@ func (b *DecisionBroker) Answer(ctx context.Context, req AnswerDecisionRequest) 
 		return Decision{}, false, err
 	}
 	row = b.normalize(ctx, row)
+	if row.Status == DecisionOpen && !req.Deadline.IsZero() && !b.now().Before(req.Deadline) {
+		// The caller's own deadline has fired. Expire under the same keyed lock
+		// so an answer and the caller's timeout settle cannot both win: either
+		// this answer is recorded before the deadline, or the row is timed_out
+		// and the answer is refused.
+		expired, err := b.expireLocked(ctx, row, "deadline passed")
+		if err != nil {
+			return Decision{}, false, err
+		}
+		return rowToDecision(expired), false, ErrDecisionClosed
+	}
 	switch row.Status {
 	case DecisionAnswered:
 		if row.Answer != nil && sameAnswer(*row.Answer, req) {
@@ -955,6 +971,63 @@ func (b *DecisionBroker) expireRow(ctx context.Context, row DecisionRow) Decisio
 	return b.expireIfDue(ctx, row, true)
 }
 
+// Expire marks an open decision timed_out now, regardless of its stored
+// deadline. It is the deterministic settle for a caller whose own deadline has
+// already fired (the sandbox guardian): the caller must not report a deny while
+// the durable row is still answerable. A terminal row is returned unchanged
+// (changed=false); a paused open row is expired too, because the caller has
+// already denied. detail is recorded on the timed_out journal entry.
+func (b *DecisionBroker) Expire(ctx context.Context, tenantID, sessionID, decisionID uuid.UUID, detail string) (Decision, bool, error) {
+	if tenantID == uuid.Nil || sessionID == uuid.Nil || decisionID == uuid.Nil {
+		return Decision{}, false, fmt.Errorf("%w: tenant, session and decision are required", ErrInvalidDecision)
+	}
+	detail = strings.TrimSpace(detail)
+	if detail == "" {
+		detail = "deadline passed"
+	}
+	key := decisionKey(tenantID, sessionID, decisionID)
+	unlock := b.locks.Lock(key)
+	defer unlock()
+
+	row, err := b.store.Get(ctx, tenantID, sessionID, decisionID)
+	if err != nil {
+		return Decision{}, false, err
+	}
+	if row.Status != DecisionOpen {
+		return rowToDecision(row), false, nil
+	}
+	expired, err := b.expireLocked(ctx, row, detail)
+	if err != nil {
+		return Decision{}, false, err
+	}
+	return rowToDecision(expired), true, nil
+}
+
+// expireLocked applies the timeout transition. The caller holds the decision's
+// keyed lock (the keyed mutex is not reentrant).
+func (b *DecisionBroker) expireLocked(ctx context.Context, row DecisionRow, detail string) (DecisionRow, error) {
+	now := b.now()
+	row.Status = DecisionTimedOut
+	row.Paused = false
+	row.PausedAt = nil
+	row.Events = append(row.Events, DecisionEvent{
+		Seq:        nextDecisionSeq(row.Events),
+		DecisionID: row.DecisionID.String(),
+		Type:       DecisionEventTimedOut,
+		At:         now,
+		Detail:     detail,
+	})
+	if err := b.store.Save(ctx, row); err != nil {
+		return row, err
+	}
+	key := decisionKey(row.TenantID, row.SessionID, row.DecisionID)
+	b.cancelTimeout(key)
+	b.notifyWaiters(key)
+	decision := rowToDecision(row)
+	b.publishDecision(row.TenantID, row.SessionID, decision, DecisionEventTimedOut, now)
+	return row, nil
+}
+
 // expireIfDue applies the durable timeout rule. takeLock is false when the
 // caller already holds the decision's keyed lock (the keyed mutex is not
 // reentrant).
@@ -971,26 +1044,12 @@ func (b *DecisionBroker) expireIfDue(ctx context.Context, row DecisionRow, takeL
 	if current.Status != DecisionOpen || current.Paused || b.now().Before(current.Deadline) {
 		return current
 	}
-	now := b.now()
-	current.Status = DecisionTimedOut
-	current.Paused = false
-	current.PausedAt = nil
-	current.Events = append(current.Events, DecisionEvent{
-		Seq:        nextDecisionSeq(current.Events),
-		DecisionID: current.DecisionID.String(),
-		Type:       DecisionEventTimedOut,
-		At:         now,
-		Detail:     "deadline passed",
-	})
-	if err := b.store.Save(ctx, current); err != nil {
+	expired, err := b.expireLocked(ctx, current, "deadline passed")
+	if err != nil {
 		b.log.Warn("expire decision", "decision_id", current.DecisionID, "err", err)
 		return current
 	}
-	b.cancelTimeout(key)
-	b.notifyWaiters(key)
-	decision := rowToDecision(current)
-	b.publishDecision(current.TenantID, current.SessionID, decision, DecisionEventTimedOut, now)
-	return current
+	return expired
 }
 
 func (b *DecisionBroker) scheduleTimeout(key string, tenantID, sessionID, decisionID uuid.UUID, after time.Duration) {

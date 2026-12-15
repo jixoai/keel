@@ -163,6 +163,9 @@ var toolPermissionCatalog = []ToolPermission{
 	{Tool: Sandbox, Action: ActionUpdate, Key: access.KeySandboxManage},
 	{Tool: Sandbox, Action: ActionDelete, Key: access.KeySandboxManage},
 	{Tool: Sandbox, Action: ActionRun, Key: access.KeySandboxRun},
+	// Answering a guardian request is part of the run authority: the sandbox
+	// backend additionally binds the caller to the owning parent session.
+	{Tool: Sandbox, Action: ActionDecide, Key: access.KeySandboxRun},
 }
 
 // ToolPermissionManifest returns a copy of the runtime tool permission map.
