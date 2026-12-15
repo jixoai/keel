@@ -1,0 +1,18 @@
+{
+  "channels": [
+    {
+      "path": "acme",
+      "lastIndex": 17,
+      "messages": 5,
+      "threads": 3
+    },
+    {
+      "path": "acme/support",
+      "lastIndex": 9,
+      "messages": 2,
+      "threads": 1
+    }
+  ],
+  "cursor": "17",
+  "next": null
+}

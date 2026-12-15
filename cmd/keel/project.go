@@ -36,8 +36,11 @@ func runProjectCmd(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	switch args[0] {
-	case "list":
-		return runProjectList(args[1:], stdout, stderr)
+	case "list", "show":
+		// Read verbs run on the closed module table (change keel-bash-modules,
+		// slice 1a). Write verbs keep their own client paths below until their
+		// slices migrate them.
+		return runProjectReads(args, stdout, stderr)
 	case "create":
 		return runProjectCreate(args[1:], stdout, stderr)
 	case "update":
@@ -45,8 +48,14 @@ func runProjectCmd(args []string, stdout, stderr io.Writer) int {
 	case "archive":
 		return runProjectArchive(args[1:], stdout, stderr)
 	case "member":
+		if len(args) > 1 && args[1] == "list" {
+			return runProjectReads(args, stdout, stderr)
+		}
 		return runProjectMemberCmd(args[1:], stdout, stderr)
 	case "session":
+		if len(args) > 1 && args[1] == "list" {
+			return runProjectReads(args, stdout, stderr)
+		}
 		return runProjectSessionCmd(args[1:], stdout, stderr)
 	case "help", "--help", "-h":
 		projectUsage(stdout)
@@ -62,7 +71,10 @@ func projectUsage(w io.Writer) {
 	fmt.Fprint(w, `keel project — manage Project containers over a running keel serve
 
 Usage:
-  keel project list [--include-archived] [--json]
+  keel project list [--include-archived] [--json|--ids]
+  keel project show <projectId> [--json]
+  keel project member list <projectId> [--json|--ids]
+  keel project session list <projectId> [--json|--ids]
   keel project create --name <text> [--description <text>] [--logo <json>]
                       [--member <botId> ...] [--session <sessionId>] [--json]
   keel project update <projectId> [--name ...] [--description ...] [--logo <json>] [--json]
@@ -72,11 +84,18 @@ Usage:
   keel project session add <projectId> <sessionId> [--add-member] [--json]
   keel project session remove <projectId> <sessionId> [--json]
 
+project show reads one document: the project, its members, its visible
+sessions, its sandbox grants and the board section. The board section is a
+state, not a failure: board_disabled when the module is off for this tenant,
+unmapped when no channel prefix is stored (slice 2 stores one). A section the
+server refused fails the whole command with that section's own code.
+
 Common flags:
   --server <addr>           keel serve address (default $KEEL_SERVE_ADDR or 127.0.0.1:13750)
   --username <name>         account login name (default $KEEL_ACCOUNT_USERNAME)
   --password-file <path>    read the account password from a file
   --json                    print raw JSON instead of a table
+  --ids                     print one id per line (lists only)
 `)
 }
 
@@ -91,39 +110,6 @@ func printProjectTable(w io.Writer, projects []projectCLIView) {
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", project.ProjectID, project.Name, archived, project.UpdatedAt)
 	}
 	_ = tw.Flush()
-}
-
-func runProjectList(args []string, stdout, stderr io.Writer) int {
-	fs := newFlagSet("keel project list", stderr)
-	server, asJSON := commonFlags(fs)
-	includeArchived := fs.Bool("include-archived", false, "include archived projects")
-	if err := fs.Parse(args); err != nil {
-		return 2
-	}
-	client, err := newCLIClient(*server)
-	if err != nil {
-		return reportError(stderr, err)
-	}
-	path := "/v1/projects"
-	if *includeArchived {
-		path += "?includeArchived=true"
-	}
-	var answer projectCLIListAnswer
-	if err := client.do(http.MethodGet, path, nil, &answer); err != nil {
-		return reportError(stderr, err)
-	}
-	if *asJSON {
-		if err := printJSON(stdout, answer); err != nil {
-			return reportError(stderr, err)
-		}
-		return 0
-	}
-	if len(answer.Projects) == 0 {
-		fmt.Fprintln(stdout, "no projects")
-		return 0
-	}
-	printProjectTable(stdout, answer.Projects)
-	return 0
 }
 
 func runProjectCreate(args []string, stdout, stderr io.Writer) int {

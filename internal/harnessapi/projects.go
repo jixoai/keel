@@ -52,6 +52,94 @@ type projectSessionView struct {
 	LinkedAt  time.Time `json:"linkedAt"`
 }
 
+// projectBoardView is the board section of a project document (change
+// keel-bash-modules, task C.1). It reports only facts this route can carry:
+//
+//   - Enabled is the deployment/tenant board switch. False means the module is
+//     off for this caller — a state, never a failed section.
+//   - Mapped is whether this project stores a channel prefix. The
+//     project_channels row arrives with slice 2, so it is false today; the field
+//     is present so a client never has to guess whether the project has a board.
+//   - ChannelExists is a boolean only for a caller that holds board.manage (the
+//     only role that can verify a channel without a content relation). It stays
+//     null otherwise, and it is always null while no mapping is stored: this
+//     route never asserts existence from a filtered list.
+//   - ChannelStatus is "board_disabled" when the module is off and "unmapped"
+//     when it is on but the project stores no prefix. The states for a stored
+//     prefix arrive with the mapping in slice 2.
+type projectBoardView struct {
+	Enabled       bool   `json:"enabled"`
+	Mapped        bool   `json:"mapped"`
+	ChannelPrefix string `json:"channelPrefix"`
+	ChannelExists *bool  `json:"channelExists"`
+	ChannelStatus string `json:"channelStatus"`
+}
+
+// Project board section states.
+const (
+	projectBoardDisabled = "board_disabled"
+	projectBoardUnmapped = "unmapped"
+)
+
+// projectIncludes is the closed set of sections `?include=` may name. Unknown
+// tokens are a bad request before any section is read: nothing is looked up
+// dynamically and no alias is accepted.
+var projectIncludes = map[string]bool{
+	"members":   true,
+	"sessions":  true,
+	"sandboxes": true,
+	"board":     true,
+}
+
+// invalidProjectInclude refuses an include token. The code is the identity
+// surface's `invalid_request` with a field error, so a CLI prints one fixable
+// line rather than "bad request".
+func invalidProjectInclude(w http.ResponseWriter, message string) {
+	writeJSON(w, http.StatusBadRequest, map[string]any{
+		"error": message,
+		"code":  "invalid_request",
+		"fields": []botteam.FieldError{{
+			Field: "include", Code: "invalid_include",
+			Message: "include accepts members, sessions, sandboxes or board",
+		}},
+	})
+}
+
+// parseProjectInclude reads the include list. ok=false means the request was
+// already refused, so the caller must return. A repeated `include` parameter and
+// a comma-separated value are the same list; a duplicate token is not an error.
+func parseProjectInclude(w http.ResponseWriter, r *http.Request) ([]string, bool) {
+	raw, present := r.URL.Query()["include"]
+	if !present {
+		return nil, true
+	}
+	tokens := make([]string, 0, len(projectIncludes))
+	seen := make(map[string]bool, len(projectIncludes))
+	for _, value := range raw {
+		for _, part := range strings.Split(value, ",") {
+			token := strings.TrimSpace(part)
+			if token == "" {
+				invalidProjectInclude(w, "include: name at least one section")
+				return nil, false
+			}
+			if !projectIncludes[token] {
+				invalidProjectInclude(w, "include: unknown section "+token)
+				return nil, false
+			}
+			if seen[token] {
+				continue
+			}
+			seen[token] = true
+			tokens = append(tokens, token)
+		}
+	}
+	if len(tokens) == 0 {
+		invalidProjectInclude(w, "include: name at least one section")
+		return nil, false
+	}
+	return tokens, true
+}
+
 type projectBotView struct {
 	BotID                  string             `json:"botId"`
 	Bot                    *SessionBotSummary `json:"bot,omitempty"`
@@ -310,49 +398,128 @@ func (s *Server) getProject(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// The include set is a closed list. It is parsed before any section read so
+	// an unknown token is one 400 instead of a half-built document.
+	included, ok := parseProjectInclude(w, r)
+	if !ok {
+		return
+	}
+	// A request without `include` keeps the historical document (project,
+	// members, sessions, bots), so existing clients are unchanged. A request
+	// with it gets exactly the sections it named.
+	explicit := queryHasInclude(r)
+	wants := func(section string) bool {
+		if !explicit {
+			// The historical document carries members and sessions; sandboxes
+			// and board are additions that only an explicit include asks for,
+			// so a client that never asked cannot mistake their absence for an
+			// empty result.
+			return section == "members" || section == "sessions"
+		}
+		for _, token := range included {
+			if token == section {
+				return true
+			}
+		}
+		return false
+	}
 	project, err := s.cfg.Identity.GetProject(r.Context(), tenantID, projectID)
 	if err != nil {
 		writeProjectStoreError(w, err)
 		return
 	}
-	members, err := s.cfg.Identity.ListProjectMembers(r.Context(), tenantID, projectID, maxIdentityPageLimit)
-	if err != nil {
-		writeProjectStoreError(w, err)
-		return
+	body := map[string]any{}
+	var members []store.ProjectMemberRecord
+	if wants("members") {
+		members, err = s.cfg.Identity.ListProjectMembers(r.Context(), tenantID, projectID, maxIdentityPageLimit)
+		if err != nil {
+			writeProjectStoreError(w, err)
+			return
+		}
 	}
-	links, err := s.cfg.Identity.ListProjectSessions(r.Context(), tenantID, projectID, maxIdentityPageLimit)
-	if err != nil {
-		writeProjectStoreError(w, err)
-		return
-	}
-	// project.read is a tenant-scope key, so holding it must not reveal sessions
-	// the caller cannot read. Session visibility is a relation: filter the linked
-	// set through the same `session.read` check the session list uses, and fail
-	// closed when the access seam is absent or refuses.
-	links, visibleOK := s.visibleProjectLinks(w, r, principal, links)
-	if !visibleOK {
-		return
+	var links []store.ProjectSessionRecord
+	if wants("sessions") {
+		links, err = s.cfg.Identity.ListProjectSessions(r.Context(), tenantID, projectID, maxIdentityPageLimit)
+		if err != nil {
+			writeProjectStoreError(w, err)
+			return
+		}
+		// project.read is a tenant-scope key, so holding it must not reveal
+		// sessions the caller cannot read. Session visibility is a relation:
+		// filter the linked set through the same `session.read` check the session
+		// list uses, and fail closed when the access seam is absent or refuses.
+		links, ok = s.visibleProjectLinks(w, r, principal, links)
+		if !ok {
+			return
+		}
 	}
 	view := projectViewOf(project)
 	view.MemberCount = len(members)
 	view.SessionCount = len(links)
-	memberViews := make([]projectMemberView, 0, len(members))
-	for _, member := range members {
-		memberViews = append(memberViews, projectMemberView{
-			BotID: member.BotID, CreatedAt: member.CreatedAt.UTC(),
-			Bot: s.botSummary(r.Context(), tenantID, member.BotID),
-		})
+	body["project"] = view
+	if wants("members") {
+		memberViews := make([]projectMemberView, 0, len(members))
+		for _, member := range members {
+			memberViews = append(memberViews, projectMemberView{
+				BotID: member.BotID, CreatedAt: member.CreatedAt.UTC(),
+				Bot: s.botSummary(r.Context(), tenantID, member.BotID),
+			})
+		}
+		body["members"] = memberViews
 	}
-	linkViews := make([]projectSessionView, 0, len(links))
-	for _, link := range links {
-		linkViews = append(linkViews, projectSessionView{
-			SessionID: link.SessionID.String(), LinkedAt: link.CreatedAt.UTC(),
-		})
+	if wants("sessions") {
+		linkViews := make([]projectSessionView, 0, len(links))
+		for _, link := range links {
+			linkViews = append(linkViews, projectSessionView{
+				SessionID: link.SessionID.String(), LinkedAt: link.CreatedAt.UTC(),
+			})
+		}
+		body["sessions"] = linkViews
 	}
-	bots := s.projectBots(r, tenantID, members, links)
-	writeJSON(w, http.StatusOK, map[string]any{
-		"project": view, "members": memberViews, "sessions": linkViews, "bots": bots,
-	})
+	if !explicit {
+		// The historical document's Project L2 projection. It is derived from
+		// members and sessions, so it only exists on the no-include path.
+		body["bots"] = s.projectBots(r, tenantID, members, links)
+	}
+	if wants("sandboxes") {
+		// A grant is an authorization group for the project's member Bots. The
+		// list is the store's; the route only projects it.
+		records, err := s.cfg.Identity.ListProjectSandboxes(r.Context(), tenantID, projectID, maxIdentityPageLimit)
+		if err != nil {
+			writeSandboxStoreError(w, err)
+			return
+		}
+		views := make([]projectSandboxView, 0, len(records))
+		for _, record := range records {
+			views = append(views, projectSandboxViewOf(record))
+		}
+		body["sandboxes"] = views
+	}
+	if wants("board") {
+		body["board"] = s.projectBoardSection(r.Context())
+	}
+	writeJSON(w, http.StatusOK, body)
+}
+
+// queryHasInclude reports whether the request named the include parameter at
+// all. It distinguishes "no include" (the historical document) from
+// "include=members" (exactly that section).
+func queryHasInclude(r *http.Request) bool {
+	_, present := r.URL.Query()["include"]
+	return present
+}
+
+// projectBoardSection builds the board half of a project document. When the
+// module is disabled for this tenant it makes no board call at all: the state
+// is `board_disabled`, not a failed section. The mapping row does not exist in
+// slice 1a, so an enabled board is `unmapped` with no channel facts.
+func (s *Server) projectBoardSection(ctx context.Context) projectBoardView {
+	enabled := s.cfg.BoardAvailable != nil && s.cfg.BoardAvailable(ctx)
+	view := projectBoardView{Enabled: enabled, ChannelStatus: projectBoardDisabled}
+	if enabled {
+		view.ChannelStatus = projectBoardUnmapped
+	}
+	return view
 }
 
 // visibleProjectLinks drops linked sessions the caller cannot read. It mirrors

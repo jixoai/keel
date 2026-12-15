@@ -1,0 +1,3 @@
+CHANNEL       LAST_INDEX  MESSAGES  THREADS
+acme          17          5         3
+acme/support  9           2         1

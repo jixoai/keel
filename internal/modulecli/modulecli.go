@@ -46,6 +46,10 @@ type Env struct {
 	// NewSandbox builds the sandbox reader for one invocation. The operator CLI
 	// resolves auth here; the in-process host resolves the session principal.
 	NewSandbox func(server string) (SandboxReader, error)
+	// NewProject builds the project reader for one invocation (slice 1a C).
+	NewProject func(server string) (ProjectReader, error)
+	// NewBoard builds the board reader for one invocation (slice 1a D).
+	NewBoard func(server string) (BoardReader, error)
 }
 
 // Command is one leaf of the closed table.
@@ -134,13 +138,23 @@ func (r *Registry) verbsFor(module string) []string {
 	return verbs
 }
 
-// ReadOnlyCommands is the slice-1a table: the sandbox module's two read verbs.
-// Project and board verbs are deliberately absent and land in later slices;
-// adding them registers new rows here, never a plugin or a dynamic lookup.
+// ReadOnlyCommands is the slice-1a table: the sandbox module's two read
+// verbs, the four project read verbs and the five board read verbs. Unknown
+// verbs are deliberately absent and land in later slices; adding them
+// registers new rows here, never a plugin or a dynamic lookup.
 func ReadOnlyCommands() []Command {
 	return []Command{
 		sandboxListCommand(),
 		sandboxShowCommand(),
+		projectListCommand(),
+		projectShowCommand(),
+		projectMemberListCommand(),
+		projectSessionListCommand(),
+		boardStatusCommand(),
+		boardChannelsCommand(),
+		boardTasksCommand(),
+		boardTaskCommand(),
+		boardMessagesCommand(),
 	}
 }
 
