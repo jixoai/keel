@@ -18,7 +18,9 @@
       `agent-board` and `identity-access`, written with slice 1a.
       Evidence: `openspec/changes/keel-bash-modules/specs/*/spec.md`,
       `openspec validate keel-bash-modules --strict`.
-      **Not in this PR** (proposal-only change).
+      **Not in this PR.** The zero-delta exemption is justified in
+      `proposal.md` "Why zero deltas"; this PR changes no behavior and must not ship
+      unimplemented requirements.
 
 ## 1. Slice 1a — read-only operator CLI (recommended first implementation)
 
@@ -43,31 +45,38 @@
 
 - [ ] B.0 Row visibility: a store query (not a post-read handler filter) returns only rows
       the caller can see: `sandbox.manage` + `sandbox.read`, owner, Bot grant, project
-      grant or session selection. `show` of an invisible address is `permission_denied`
-      with `requiredKey` and no existence detail.
-- [ ] B.1 `keel sandbox list [--device] [--parent] [--json|--addresses]` over the existing
-      `GET /v1/device-sandboxes`; human table `ADDRESS DEVICE PARENT OWNER ACCESS`.
+      grant or session selection. `show` of an invisible address is `404 sandbox_not_found`
+      and does not confirm the row exists.
+- [ ] B.1 `keel sandbox list [--device] [--parent] [--json|--addresses]` over
+      `GET /v1/device-sandboxes?device=<d>&parent=<address>`; add the `parent` query
+      parameter to the route and the store read so the filter is server-side. Human table
+      `ADDRESS DEVICE PARENT OWNER ACCESS`.
 - [ ] B.2 `GET /v1/device-sandboxes/{address}` (new read route) and
       `keel sandbox show <address>`; address is `url.PathEscape`d (the address contains
       `/`, and the server wildcard decodes one segment).
 - [ ] B.3 Show projection: address row + profile summary + grants + caller effective
       access; never an absolute host path and never an ENV value. `sandbox.read` plus row
-      visibility; invisible address is `permission_denied` with `requiredKey` and no
-      existence detail.
+      visibility; invisible address is `404 sandbox_not_found`, not a 403 that reveals
+      existence.
 - [ ] B.4 Tests: list filtering by visibility, show golden JSON, escaped address,
       unbound/profile-missing shape, `sandbox.read`-only denial.
       Evidence: `internal/harnessapi/device_sandboxes_test.go`,
       `internal/store/sandboxes_test.go`, `cmd/keel/sandbox_cli_test.go`.
+- [ ] B.5 `keel session sandbox list <session>` over
+      `GET /v1/sessions/{id}/sandboxes`; `sandbox.read`; table/JSON shows the explicit
+      selection and each row's source. This is the read half of the writer `sandbox run`
+      needs.
 
 ### C. Project reads
 
-- [ ] C.1 `GET /v1/projects/{id}?include=members,sessions,sandboxes` (query extension of the
+- [ ] C.1 `GET /v1/projects/{id}?include=members,sessions,sandboxes,board` (query extension of the
       existing route) returning one document: `project`, `members`, `sessions`,
       `sandboxes`, `board` (mapping absent is `mapped:false`).
 - [ ] C.2 `keel project list`, `keel project show`, `keel project member list`,
       `keel project session list`; human sections and stable column order.
 - [ ] C.3 `project show` partial failure: if one included section fails, the command fails
-      with the failing code; it must not render a half document that looks complete.
+      with the failing code; it must not render a half document that looks complete. A
+      disabled board is a state (`board.enabled=false`), not a section failure.
 - [ ] C.4 Tests: include combinations, project not found, archived project, empty members,
       no session, no sandbox, permission denial. Evidence: `internal/harnessapi/projects_test.go`,
       `cmd/keel/project_cli_test.go`.
@@ -75,19 +84,27 @@
 ### D. Board reads
 
 - [ ] D.1 `keel board status` over `GET /v1/board` discovery plus `GET /v1/board/me`;
-      report `enabled`, `syncEnabled`, the caller's `can.board`, channel count and head.
+      report `enabled`, discovery `version`/`syncConfigured`, and the caller's `can.board`.
+      `syncEnabled`/sync lag come from `GET /v1/board/sync/status` only when
+      `can.board.manage` and `syncConfigured`; otherwise `syncEnabled:null` and
+      `syncStatus:"not_authorized"` (or `"not_configured"` when `syncConfigured` is false).
+      Do not report a head or a channel count: the head is
+      `keel board tasks`'s cursor, and `/me.channels` is capped at 500.
 - [ ] D.2 `keel board channels` over `GET /v1/board/channels`; human table
       `CHANNEL OWNER TASKS MESSAGES`.
 - [ ] D.3 `keel board tasks` over `GET /v1/board/tasks` with `--channel`, `--state`,
       `--label`, `--owner`, `--for`, `--by`, `--needs`, `--limit`, `--after`; pass the
       board's `ThreadSummary` through unchanged, wrap in
-      `{"tasks":[...],"cursor":"..."}`.
+      `{"tasks":[...],"cursor":"..."}`. `--channel` is pass-through: a bare path is exact,
+      a trailing `/` selects the subtree; the CLI does not add a slash.
 - [ ] D.4 `keel board task <id>` over `GET /v1/board/messages/{id}` (thread root + replies)
       and `keel board messages --channel` over `GET /v1/board/messages`.
 - [ ] D.5 Disabled/degraded states: `board_disabled` (404), `sync_disabled` does not affect
       core reads; list reads filter unreadable channels (empty page, not a 403);
-      `board task`/`board messages` on an unreadable channel is `permission_denied` with
-      `requiredKey:"board.read"`; unknown channel `board_channel_not_found`.
+      `keel board task` on an unknown id OR an unreadable channel is the board's
+      `404 message_not_found`; `keel board messages` on an unreadable/unknown channel is
+      the board's `404 not_found`; when the board authorizer does return a key refusal with
+      a relation held, it is `403 forbidden` with `hint`, never `permission_denied`.
 - [ ] D.6 Tests: query translation, cursor pass-through, empty board, disabled board,
       relation denial, `--ids` output. Evidence: `cmd/keel/board_cli_test.go`,
       board integration tests with a real SQLite/PG surface.
@@ -98,7 +115,10 @@
       dispatch switch; keep `cmd/keel/board.go` as mount wiring and put the CLI in
       `cmd/keel/board_cli.go`.
 - [ ] E.2 `cmd/keel/cli_client.go`: add the shared envelope/exit mapper used by all module
-      commands; keep `reportError` human behavior for non-JSON callers.
+      commands; decode both the flat accessgate error
+      `{"error":"forbidden","code":"forbidden","reason","requiredKey","scope"}` and the
+      nested board error `{"error":{"code","message","hint"}}` without relabeling either;
+      keep `reportError` human behavior for non-JSON callers.
 - [ ] E.3 Every new command accepts `--server`, `--username`, `--password-file`, `--json`;
       a password flag remains refused (`cmd/keel/cli_client.go:88`).
 - [ ] E.4 Tests: a fake HTTP server for each module; missing server, 401, 403 with
@@ -124,21 +144,27 @@
       `agentcore.ToolRunScopeFromContext`, calls the same services and the same access
       bridge as the HTTP routes.
 - [ ] 2.3 Register the reserved `keel` command in the session command view with the
-      read-only tree; `keel --help` lists only the commands the caller can attempt (a UX
-      filter, not authority).
+      sandbox and project read-only verbs only; board verbs are NOT registered. `keel
+      --help` lists only the commands the caller can attempt (a UX filter, not authority).
+- [ ] 2.3a Board in-process reads are blocked until the board module exposes an exported
+      list/thread API, or a conformance suite runs the in-process and HTTP paths over the
+      same fixtures. Do not reimplement `channelMatches`/`stateMatches`/label filters in
+      `internal/modulecli` (`keel-board@v0.2.1/server/tasks.go:1629`).
 - [ ] 2.4 Per-subcommand authority: `shell.exec` alone does not authorize
-      `keel sandbox run|show`; a missing key returns `permission_denied` with
-      `requiredKey`; the command never reads tenant data before the check.
+      `keel sandbox run|show`; a missing key returns `forbidden` with `requiredKey`
+      (the accessgate vocabulary, not `permission_denied`); the command never reads tenant
+      data before the check.
 - [ ] 2.5 A sandbox command view that denies `keel` produces a structural
       `policy.denied` trace event, not a text "command not found"
       (`internal/bashbridge/sandbox.go:388`).
 - [ ] 2.6 Output bound: the shell's `MaxStdoutBytes` and the list `--limit` cap bound the
       command; an over-bound list is truncated and non-zero, never a silent partial.
-- [ ] 2.7 Tests: a real session with `sandbox.read` only cannot read projects/board; a
-      session with `project.read` can; `keel` runs in-process with no network; a denied
-      subcommand writes no data; `keel` output is visible to the model as bash output.
-      Evidence: `internal/harnessext/shell_test.go`, `internal/jobqueue/manager_test.go`,
-      `internal/modulecli/inprocess_test.go`.
+- [ ] 2.7 Tests: a real session with `sandbox.read` only cannot read projects; a session
+      with `project.read` can; `keel board` is absent from the agent view (usage/
+      not-available, no second board filter); `keel` runs in-process with no network; a
+      denied subcommand writes no data; `keel` output is visible to the model as bash
+      output. Evidence: `internal/harnessext/shell_test.go`,
+      `internal/jobqueue/manager_test.go`, `internal/modulecli/inprocess_test.go`.
 - [ ] 2.8 Gates: `go test -race -p 1` on the affected packages; no host binary or network
       dependency in the command closure.
 
@@ -152,18 +178,27 @@
 - [ ] 3.3 Store API: get/set/remove one mapping; project delete cascades only
       `project_channels`; archive keeps it; board rows untouched.
 - [ ] 3.4 `PUT/DELETE /v1/projects/{id}/board`; `PUT` requires `project.manage` +
-      `board.manage` and verifies the channel exists (`GET /v1/board/channels` or the board
-      projection) before writing. A missing channel is `board_channel_not_found`; no
-      implicit channel creation.
+      `board.manage` and verifies at least one channel is exactly `<prefix>` or under
+      `<prefix>/` (`GET /v1/board/channels` or the board projection) before writing. A
+      prefix with no such channel is `board_channel_not_found`; no implicit channel
+      creation.
 - [ ] 3.5 `keel project board set|remove`; `set` upserts, `remove` is idempotent
       (`removed:false`, exit 0).
 - [ ] 3.6 `keel project tasks`: resolve mapping; no mapping = exit 0 with
-      `{"tasks":[],"mapped":false}`; board disabled = `board_disabled`; stale mapping =
-      `board_channel_not_found`; a prefix with no readable channel in `GET /v1/board/me`
-      = `board_channel_forbidden` with `requiredKey:"board.read"` and no partial list.
-- [ ] 3.7 Tests: prefix subtree matching (`acme` sees `acme/support`), cross-tenant
-      isolation, duplicate prefix rejection, project delete leaves the board channel,
-      stale mapping does not repair, permission matrix for `project.manage` vs
+      `{"tasks":[],"mapped":false}`; board disabled = `board_disabled`; read
+      `GET /v1/board/me` once to require `can.board.read` (otherwise `403 forbidden` with
+      `requiredKey:"board.read"`; do not let the board filter turn a missing key into an
+      empty page). Probe readability with
+      `GET /v1/board/channels?prefix=<prefix>&limit=1` (paginated, filtered to readable
+      channels; do not use the `/me` channel map, which caps at 500 and would false-deny).
+      Empty probe, or a first path outside the prefix boundary (not exactly `<prefix>` and
+      not `<prefix>/...`, e.g. `acme2`), = `board_channel_unavailable` (missing or
+      unreadable; do not claim which); a valid probe calls
+      `GET /v1/board/tasks?channel=<prefix>/` so the trailing `/` selects the subtree.
+- [ ] 3.7 Tests: prefix subtree matching (`acme` stored, `channel=acme/` queries
+      `acme`, `acme/support`, `acme/billing`; a bare `channel=acme` would be exact only),
+      cross-tenant isolation, duplicate prefix rejection, project delete leaves the board
+      channel, stale mapping does not repair, permission matrix for `project.manage` vs
       `board.manage` vs `board.read`.
       Evidence: `internal/store/project_channels_*_test.go`,
       `internal/harnessapi/project_board_*_test.go`, `cmd/keel/project_cli_test.go`.
@@ -209,6 +244,14 @@
 - [ ] 4.10 `keel project sandbox add|remove` over the existing
       `/v1/projects/{id}/sandboxes`; `project.manage` + `sandbox.grant`; the old
       `keel sandbox grant --project` form is retired, not aliased.
+- [ ] 4.11 `keel session sandbox set <session> <address...>`: reconcile the explicit set
+      over the existing per-address `POST`/`DELETE /v1/sessions/{id}/sandboxes` routes
+      (there is no bulk route); report the applied add/remove diff; a partial failure is
+      non-zero with the failing address. `sandbox.manage` is the implemented gate; resolve
+      the `session.write` design mismatch (`design/work-ia/DESIGN.md:633`) as an explicit
+      key decision, not a silent rename. Add the test that a selected address outside the
+      Bot's effective access is `sandbox_not_authorized`, and that `sandbox run --session`
+      fails `sandbox_not_selected` without this writer's row.
 
 ## 5. Slice 4 — approvals and guardians
 
