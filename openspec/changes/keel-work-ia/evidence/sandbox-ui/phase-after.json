@@ -1,7 +1,7 @@
 {
   "phase": "after",
-  "generatedAt": "2026-12-15T15:01:31.195Z",
-  "sourceHead": "e2d447c19a7ea5768b86bc68d256b9740517bb95",
+  "generatedAt": "2026-12-15T15:04:30.818Z",
+  "sourceHead": "4dad52860fe234bf1b32fd5005934f3026fb6fc5",
   "treeDirty": false,
   "packageSha": "bb0a20399358e590ef227adb26f84417e9e9e77b99eeaed2e1f1c556414cac0a",
   "build": "/tmp/keel-sandbox-ui/after/Keel",
