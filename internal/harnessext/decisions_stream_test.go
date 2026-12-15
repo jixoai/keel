@@ -846,40 +846,39 @@ func TestDecisionStreamRecreatedInstanceRejectsOldCursor(t *testing.T) {
 	}
 }
 
+// decisionStreamDrainWait bounds one transition's delivery to the test's live
+// reader. The read is synchronous (one event per Open), so this is a hang
+// guard, not a latency SLA.
+const decisionStreamDrainWait = 30 * time.Second
+
 func TestDecisionStreamRingEvictionSnapshots(t *testing.T) {
 	broker := newStreamBroker(t)
 	tenant, session := uuid.New(), uuid.New()
 	// Keep one live reader for the whole fill. Closing the last subscriber
 	// releases the session's stream (and its ring), so a later resubscribe
-	// would form a new stream epoch and snapshot for the wrong reason. This
-	// reader is drained continuously to keep it from overflowing; it is the
-	// anti-vacuity control for the eviction branch.
+	// would form a new stream epoch and snapshot for the wrong reason. Each
+	// transition is drained in this goroutine right after the Open that
+	// published it: a concurrent drainer can be starved on a loaded runner,
+	// overflow the subscriber buffer, and make the broker evict the reader —
+	// which releases the stream (this is its only subscriber) and its ring,
+	// turning the eviction assertion into a false negative.
 	sub, err := broker.SubscribeDecisionStream(context.Background(), tenant, session, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer sub.Close()
-	stop := make(chan struct{})
-	drained := make(chan struct{})
-	go func() {
-		defer close(drained)
-		for {
-			select {
-			case <-sub.Events():
-			case <-stop:
-				return
-			}
-		}
-	}()
 	for i := 0; i < decisionStreamRing+2; i++ {
 		if _, _, err := broker.Open(context.Background(), OpenDecisionRequest{
 			TenantID: tenant, SessionID: session, RequestID: fmt.Sprintf("ring-%d", i), Prompt: "?",
 		}); err != nil {
 			t.Fatal(err)
 		}
+		select {
+		case <-sub.Events():
+		case <-time.After(decisionStreamDrainWait):
+			t.Fatalf("ring-%d transition was not delivered within %s", i, decisionStreamDrainWait)
+		}
 	}
-	close(stop)
-	<-drained
 	broker.streamMu.Lock()
 	stream := broker.streams[sessionStreamKey(tenant, session)]
 	oldest := int64(0)

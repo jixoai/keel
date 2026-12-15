@@ -90,6 +90,14 @@ type OpenAIVideoProvider struct {
 	fallback     *HTTPVideoProvider
 	store        *layerfs.Store
 	journal      VideoJobJournal
+
+	// now/sleep are same-package test seams for the job deadline and the poll
+	// cadence; nil uses time.Now and sleepContext. The explicit deadline check
+	// in poll makes "the deadline was reached" a clock fact (the task-job wire
+	// got the same seam in #280), so a test can advance the clock instead of
+	// betting the create path finishes inside a wall-clock budget.
+	now   func() time.Time
+	sleep func(context.Context, time.Duration) error
 }
 
 var _ VideoProvider = (*OpenAIVideoProvider)(nil)
@@ -154,6 +162,21 @@ func NewOpenAIVideoProvider(cfg OpenAIVideoConfig) (*OpenAIVideoProvider, error)
 
 // Name reports the wire family, for diagnostics.
 func (p *OpenAIVideoProvider) Name() string { return "openai-videos" }
+
+func (p *OpenAIVideoProvider) nowTime() time.Time {
+	if p.now != nil {
+		return p.now()
+	}
+	return time.Now()
+}
+
+// sleepJob waits one poll interval through the test seam.
+func (p *OpenAIVideoProvider) sleepJob(ctx context.Context, delay time.Duration) error {
+	if p.sleep != nil {
+		return p.sleep(ctx, delay)
+	}
+	return sleepContext(ctx, delay)
+}
 
 type openAIVideoCreateRequest struct {
 	Model      string
@@ -503,7 +526,14 @@ func parseVideoSize(size string) (int, int, bool) {
 // retried at the poll cadence and never re-create the job.
 func (p *OpenAIVideoProvider) poll(ctx context.Context, job openAIVideoJob) (openAIVideoJob, error) {
 	for !job.terminal() {
-		if err := sleepContext(ctx, p.pollInterval); err != nil {
+		// The context deadline bounds in-flight requests; this explicit clock
+		// comparison makes "the deadline was reached" a fact the loop acts on,
+		// so tests can advance p.now instead of betting the create path
+		// finishes inside a wall-clock budget (#280's task-job pattern).
+		if deadline, ok := ctx.Deadline(); ok && !p.nowTime().Before(deadline) {
+			return openAIVideoJob{}, p.contextFailure(ctx, context.DeadlineExceeded, "poll")
+		}
+		if err := p.sleepJob(ctx, p.pollInterval); err != nil {
 			return openAIVideoJob{}, p.contextFailure(ctx, err, "poll")
 		}
 		raw, status, err := p.wire.getJSON(ctx, FamilyVideo, "poll", p.jobPath(job.ID))
@@ -544,7 +574,7 @@ func (p *OpenAIVideoProvider) downloadContent(ctx context.Context, job openAIVid
 		if !transientJobFailure(status, err) || attempt == videoContentMaxAttempts {
 			break
 		}
-		if err := sleepContext(ctx, p.pollInterval); err != nil {
+		if err := p.sleepJob(ctx, p.pollInterval); err != nil {
 			return ProviderAsset{}, p.contextFailure(ctx, err, "content")
 		}
 	}

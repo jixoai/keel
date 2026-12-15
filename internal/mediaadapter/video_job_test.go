@@ -563,16 +563,34 @@ func TestOpenAIVideoJobReplayResumesJournaledJobWithoutCreatingAgain(t *testing.
 	}))
 	defer server.Close()
 
-	journal := &LayerFSVideoJobJournal{Dir: t.TempDir()}
+	// The first attempt must time out *after* the create was journaled. A short
+	// wall-clock budget (120ms) made the create itself race the deadline on a
+	// loaded Windows runner, so the POST sometimes never reached the server and
+	// the journal had nothing to replay (creates == 0). The create now runs
+	// under a generous real budget and the timeout is a clock fact: the journal
+	// commits the job id under a seam that moves the fake clock past the job
+	// deadline, so poll returns KindTimeout without waiting.
+	const jobTimeout = time.Minute
+	base := time.Now()
+	var fakeNanos atomic.Int64
+	fakeNanos.Store(base.UnixNano())
+	journal := &journalWithReserveGate{
+		LayerFSVideoJobJournal: &LayerFSVideoJobJournal{Dir: t.TempDir()},
+		afterPut: func() {
+			fakeNanos.Store(base.Add(jobTimeout + time.Second).UnixNano())
+		},
+	}
 	first, err := NewOpenAIVideoProvider(OpenAIVideoConfig{
 		BaseURL: server.URL, APIKey: "video-key", Model: "vid-model",
 		PollInterval: 10 * time.Millisecond,
-		JobTimeout:   120 * time.Millisecond,
+		JobTimeout:   jobTimeout,
 		Journal:      journal,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	first.now = func() time.Time { return time.Unix(0, fakeNanos.Load()) }
+	first.sleep = func(context.Context, time.Duration) error { return nil }
 	_, err = first.GenerateVideo(jobCallContext(t, "session-replay", "call-replay"), VideoRequest{Prompt: "replay", DurationSeconds: 3})
 	var typed *Error
 	if !asAdapterError(err, &typed) || typed.Kind != KindTimeout {
@@ -862,9 +880,6 @@ func TestOpenAIVideoJobConcurrentReplayClaimsOnce(t *testing.T) {
 			mu.Lock()
 			creates++
 			mu.Unlock()
-			// Hold the winner long enough for the loser to observe the
-			// reservation without a job id.
-			time.Sleep(40 * time.Millisecond)
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(w, `{"id":"video_concurrent","status":"queued","model":"vid-1"}`)
 		case r.Method == http.MethodGet && r.URL.Path == "/videos/video_concurrent":
@@ -879,10 +894,79 @@ func TestOpenAIVideoJobConcurrentReplayClaimsOnce(t *testing.T) {
 	}))
 	defer server.Close()
 
-	journal := &LayerFSVideoJobJournal{
-		Dir:         t.TempDir(),
-		ReserveWait: time.Second,
-		ReservePoll: 5 * time.Millisecond,
+	// The winner is gated between Reserve and Submit; the reservation already
+	// published a lease, so the loser must wait for the winner's Put instead of
+	// re-reading the record file while it renames (the Windows sharing
+	// violation in #339/#342). The old 40ms response sleep proved nothing about
+	// where the loser was and left it polling the record during Put.
+	const reserveWait = time.Second
+	base := time.Now()
+	var fakeNanos atomic.Int64
+	fakeNanos.Store(base.UnixNano())
+	reserveReturned := make(chan struct{})
+	releaseSubmit := make(chan struct{})
+	var reserveOnce, releaseOnce sync.Once
+	release := func() { releaseOnce.Do(func() { close(releaseSubmit) }) }
+	t.Cleanup(release)
+	journal := &journalWithReserveGate{
+		LayerFSVideoJobJournal: &LayerFSVideoJobJournal{
+			Dir:         t.TempDir(),
+			ReserveWait: reserveWait,
+			ReservePoll: 5 * time.Millisecond,
+		},
+		afterReserve: func() {
+			reserveOnce.Do(func() { close(reserveReturned) })
+			<-releaseSubmit
+		},
+	}
+	journal.now = func() time.Time { return time.Unix(0, fakeNanos.Load()) }
+	journal.pollDuringPut = make(chan struct{}, 1)
+	journal.beforePut = func() {
+		select {
+		case <-journal.pollDuringPut:
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+	putCommitted := make(chan struct{})
+	var putOnce sync.Once
+	journal.afterPut = func() { putOnce.Do(func() { close(putCommitted) }) }
+	clockAdvanced := make(chan struct{})
+	parked := make(chan struct{})
+	var advanceOnce, parkedOnce sync.Once
+	var blockingWaits atomic.Int64
+	journal.sleep = func(ctx context.Context, poll time.Duration) error {
+		if journal.putInFlight.Load() {
+			journal.pollWaitsDuringPut.Add(1)
+			select {
+			case journal.pollDuringPut <- struct{}{}:
+			default:
+			}
+		}
+		advanced := false
+		advanceOnce.Do(func() {
+			advanced = true
+			// The winner's reservation body and its lease are durable before
+			// Reserve returns (the afterReserve gate runs after that). Cross the
+			// waiter's 1s budget only then, so this models "the budget expired
+			// while a live winner owned the create" rather than "the budget
+			// expired while the winner was still writing its reservation".
+			<-reserveReturned
+			fakeNanos.Add(int64(reserveWait + time.Millisecond))
+			close(clockAdvanced)
+		})
+		if advanced {
+			// The pre-deadline poll of the first iteration. Return so the loop
+			// re-reads the record, then parks off the file for the winner's Put.
+			return nil
+		}
+		blockingWaits.Add(1)
+		parkedOnce.Do(func() { close(parked) })
+		select {
+		case <-putCommitted:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	}
 	provider, err := NewOpenAIVideoProvider(OpenAIVideoConfig{
 		BaseURL: server.URL, APIKey: "video-key", Model: "vid-model",
@@ -907,6 +991,16 @@ func TestOpenAIVideoJobConcurrentReplayClaimsOnce(t *testing.T) {
 		}()
 	}
 	close(start)
+	waitForTaskSignal(t, reserveReturned, "winner reservation")
+	waitForTaskSignal(t, clockAdvanced, "replay waiter past its reserve budget")
+	select {
+	case <-parked:
+	case err := <-errs:
+		t.Fatalf("journal loser returned before parking on the winner Put: %v", err)
+	case <-time.After(30 * time.Second):
+		t.Fatal("timed out waiting for the replay waiter to park on the winner Put")
+	}
+	release()
 	wg.Wait()
 	close(errs)
 	for err := range errs {
@@ -918,6 +1012,15 @@ func TestOpenAIVideoJobConcurrentReplayClaimsOnce(t *testing.T) {
 	defer mu.Unlock()
 	if creates != 1 {
 		t.Fatalf("create calls = %d, want exactly 1 for two concurrent copies of one tool call", creates)
+	}
+	// One blocking wait, ended by the winner's commit. More than one entry means
+	// the seam returned without the commit and the loser re-read the record while
+	// Put renamed over it: the Windows sharing violation in #339/#342.
+	if waits := blockingWaits.Load(); waits != 1 {
+		t.Fatalf("journal loser waited %d times, want exactly one blocking wait for the winner's Put", waits)
+	}
+	if reads := journal.pollWaitsDuringPut.Load(); reads != 0 {
+		t.Fatalf("journal loser polled %d times inside the Put window, want it parked off the record file", reads)
 	}
 }
 
