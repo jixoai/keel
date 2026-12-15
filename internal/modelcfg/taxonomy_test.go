@@ -409,6 +409,56 @@ func TestDeclaredTaxonomySurvivesResolution(t *testing.T) {
 	}
 }
 
+// TestModelTaxonomyConflictKeepsTheModelExecutable is the model-level half of
+// the no-silent-downgrade guard: a model rule that declares a kind contradicting
+// its effective family keeps the model's execution path, keeps Selectable, and
+// reports the contradiction at taxonomy.kind. The provider-level guard above
+// cannot stand in for this one: the model path re-derives its own taxonomy and
+// appends its own issue, so deleting that append has to fail here.
+func TestModelTaxonomyConflictKeepsTheModelExecutable(t *testing.T) {
+	doc := testCatalogDoc([]any{
+		testProviderWithType("gw", ProviderTypeLLM,
+			APITypeOpenAIChatCompletions, "https://gw.example/v1", "GW_KEY", "chat-model"),
+	})
+	doc["providerModelRules"] = []any{
+		map[string]any{
+			"providerId": "gw",
+			"modelId":    "chat-model",
+			"config": map[string]any{
+				"taxonomy": map[string]any{"kind": "video"},
+			},
+		},
+	}
+	resolution := resolveFrom(t, loadTestCatalog(t, doc), Overlay{})
+
+	// The provider itself declares nothing, so it is not the one reporting the
+	// conflict: the issue can only come from the model's own derivation.
+	provider := mustFindProvider(t, resolution, "gw")
+	for _, issue := range provider.Issues {
+		if issue.Field == "taxonomy.kind" {
+			t.Fatalf("the provider carries the model's conflict: %v", issueMessages(provider.Issues))
+		}
+	}
+	if !provider.Executable || provider.Taxonomy == nil ||
+		provider.Taxonomy.Kind != ProviderKindLLM || provider.Taxonomy.Source != TaxonomySourceDerived {
+		t.Fatalf("provider taxonomy = %+v, want the llm derivation", provider.Taxonomy)
+	}
+
+	model := mustFindModel(t, resolution, "gw", "chat-model")
+	if !model.Executable || !model.Selectable {
+		t.Fatalf("a model taxonomy conflict must not clear Executable/Selectable, issues: %v",
+			issueMessages(model.Issues))
+	}
+	requireIssue(t, model.Issues, "taxonomy.kind",
+		`taxonomy.kind "video" contradicts the family "llm", which is kind "llm"`)
+	// The family stays the execution fact: the model publishes the derived llm
+	// kind, not the contradicting declaration.
+	if model.Taxonomy == nil || model.Taxonomy.Kind != ProviderKindLLM ||
+		model.Taxonomy.Source != TaxonomySourceDerived {
+		t.Fatalf("conflicting model taxonomy = %+v, want the family derivation", model.Taxonomy)
+	}
+}
+
 // TestTaxonomyConflictKeepsTheEntryExecutable is the no-silent-downgrade guard:
 // a provider whose declaration contradicts its family still executes (and its
 // model stays selectable), and the settings view carries the conflict as an
@@ -701,6 +751,100 @@ func TestTaxonomySurvivesTheJSONProjection(t *testing.T) {
 			provider.Taxonomy.Subcategories[0] != SubcategoryTTS {
 			t.Fatal("Settings() returned a live taxonomy slice")
 		}
+	}
+}
+
+// TestPublishTaxonomyIsDeterministicallySorted pins the published derivation
+// table's order: rows are grouped by kind in display order and sorted by family
+// token inside each kind. It renders the vocabulary many times on purpose —
+// without the explicit sort a Go map's iteration order would vary between calls
+// and the pinned sequence would not hold.
+func TestPublishTaxonomyIsDeterministicallySorted(t *testing.T) {
+	want := []string{
+		"llm", "text",
+		"realtime",
+		"image",
+		"asr", "audio", "stt", "tts",
+		"embedding",
+		"decision", "rerank", "systemone",
+		"video",
+	}
+	for attempt := 0; attempt < 100; attempt++ {
+		vocabulary := PublishTaxonomy()
+		got := make([]string, len(vocabulary.FamilyTokens))
+		for i, token := range vocabulary.FamilyTokens {
+			got[i] = token.Family
+		}
+		if strings.Join(got, " ") != strings.Join(want, " ") {
+			t.Fatalf("attempt %d: derivation order = %q, want %q", attempt, got, want)
+		}
+	}
+	// The kinds are in display order and every row of a kind precedes the next
+	// kind's rows: the table is grouped, not merely sorted.
+	previous := -1
+	for _, token := range PublishTaxonomy().FamilyTokens {
+		position := -1
+		for i, kind := range ProviderKindTokens() {
+			if kind == string(token.Kind) {
+				position = i
+				break
+			}
+		}
+		if position < 0 {
+			t.Fatalf("derivation row %q names %q, which is not a provider kind", token.Family, token.Kind)
+		}
+		if position < previous {
+			t.Fatalf("derivation row %q (%q) is published after a later kind", token.Family, token.Kind)
+		}
+		previous = position
+	}
+}
+
+// TestTenantTaxonomyPatchIsValidated pins the tenant half of the document rule:
+// a sparse provider patch carrying a taxonomy block is refused on the same
+// rules as the catalog (unknown member, foreign subcategory, deferred
+// subcategory) and a legal one reaches the resolved provider view. Without this
+// check a tenant could store a claim the resolver then ignores.
+func TestTenantTaxonomyPatchIsValidated(t *testing.T) {
+	invalid := []string{
+		`{"providers":[{"id":"chat","taxonomy":{"kind":"hologram"}}]}`,
+		`{"providers":[{"id":"chat","taxonomy":{"kind":"audio","subcategories":["t2i"]}}]}`,
+		`{"providers":[{"id":"chat","taxonomy":{"kind":"audio","subcategories":["voice-clone"]}}]}`,
+		`{"providers":[{"id":"chat","taxonomy":{"kind":"audio","source":"declared"}}]}`,
+		`{"providers":[{"id":"chat","taxonomy":{"subcategories":["tts"]}}]}`,
+		`{"providers":[{"id":"chat","taxonomy":"audio"}]}`,
+	}
+	for _, document := range invalid {
+		if _, err := OverlayFromDocument([]byte(document), LegacyAgent{}); err == nil {
+			t.Fatalf("tenant patch must be refused: %s", document)
+		}
+	}
+
+	// A legal patch is applied and resolved: the catalog provider keeps its
+	// family (llm) and gains the declared taxonomy block.
+	overlay := mustOverlay(t, map[string]any{
+		"providers": []any{
+			map[string]any{
+				"id":       "chat",
+				"taxonomy": map[string]any{"kind": "llm", "subcategories": []any{"chat"}},
+			},
+		},
+	}, LegacyAgent{})
+	resolution := resolveFrom(t, newTestCatalog(t, nil), overlay)
+	provider := mustFindProvider(t, resolution, "chat")
+	if provider.Taxonomy == nil || provider.Taxonomy.Kind != ProviderKindLLM ||
+		provider.Taxonomy.Source != TaxonomySourceDeclared ||
+		!provider.Taxonomy.Has(SubcategoryChat) {
+		t.Fatalf("tenant taxonomy patch = %+v, want the declared llm/chat block", provider.Taxonomy)
+	}
+	model := mustFindModel(t, resolution, "chat", "deepseek-v4.1-flash")
+	if model.Taxonomy == nil || model.Taxonomy.Kind != ProviderKindLLM ||
+		!model.Taxonomy.Has(SubcategoryChat) {
+		t.Fatalf("model inherited taxonomy = %+v, want the tenant patch", model.Taxonomy)
+	}
+	if !provider.Executable || !model.Executable {
+		t.Fatalf("a legal tenant taxonomy patch must keep the entry executable, issues: %v %v",
+			issueMessages(provider.Issues), issueMessages(model.Issues))
 	}
 }
 

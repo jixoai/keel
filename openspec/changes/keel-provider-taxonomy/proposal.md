@@ -8,6 +8,13 @@
 > Vocabulary, first-class/deferred split, alias table and the UI follow-up live in
 > [`docs/PROVIDER-TAXONOMY.md`](../../../docs/PROVIDER-TAXONOMY.md) (single source).
 > This change owns the requirements; that document owns the matrix.
+>
+> The capability delta adds the seven-kind provider taxonomy with its closed
+> subcategory vocabulary, the derivation table, the optional document declaration
+> and the published HTTP vocabulary. The delta in
+> `specs/provider-taxonomy/spec.md` states only requirements; the field matrix,
+> first-class/deferred evidence and the alias table stay in
+> `docs/PROVIDER-TAXONOMY.md` §2–§5.
 
 ## Why
 

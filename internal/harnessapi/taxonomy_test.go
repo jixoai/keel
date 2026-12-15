@@ -72,21 +72,31 @@ func TestModelListPublishesTheTaxonomyVocabulary(t *testing.T) {
 			t.Fatalf("subcategory %q is not published as first-class", declarable)
 		}
 	}
-	// The derivation table is published, sorted per kind, with the speech rows
-	// carrying their subcategory.
+	// The derivation table is published, deterministically sorted within each
+	// kind, with the speech rows carrying their subcategory. The order is pinned
+	// exactly, not merely deduplicated: the table is built from a Go map, so
+	// without the explicit sort the iteration order would vary between runs and
+	// this list would not hold.
 	if len(list.Taxonomy.FamilyTokens) == 0 {
 		t.Fatal("the derivation table is empty")
 	}
-	derived := map[string]modelcfg.TaxonomyFamilyToken{}
-	order := make([]string, 0, len(list.Taxonomy.FamilyTokens))
-	for _, token := range list.Taxonomy.FamilyTokens {
-		derived[token.Family] = token
-		order = append(order, token.Family)
+	wantOrder := []string{
+		"llm", "text",
+		"realtime",
+		"image",
+		"asr", "audio", "stt", "tts",
+		"embedding",
+		"decision", "rerank", "systemone",
+		"video",
 	}
-	for i := 1; i < len(order); i++ {
-		if order[i-1] == order[i] {
-			t.Fatalf("derivation table repeats %q", order[i])
-		}
+	gotOrder := make([]string, len(list.Taxonomy.FamilyTokens))
+	derived := map[string]modelcfg.TaxonomyFamilyToken{}
+	for i, token := range list.Taxonomy.FamilyTokens {
+		gotOrder[i] = token.Family
+		derived[token.Family] = token
+	}
+	if strings.Join(gotOrder, " ") != strings.Join(wantOrder, " ") {
+		t.Fatalf("derivation table order = %q, want %q", gotOrder, wantOrder)
 	}
 	if token, ok := derived["tts"]; !ok || token.Kind != modelcfg.ProviderKindAudio ||
 		token.Subcategory != modelcfg.SubcategoryTTS {

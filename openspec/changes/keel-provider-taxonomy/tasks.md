@@ -48,15 +48,18 @@
       Evidence: `types.go`; `taxonomy_test.go: TestTaxonomyDeclarationIsStrictlyDecoded`,
       `TestModelTaxonomyInRulesIsStrictlyDecoded`.
 - [x] 3.2 Tenant provider patch validates the block on the same rules.
-      Evidence: `tenant.go` (`validateProviderPatch`).
+      Evidence: `tenant.go` (`validateProviderPatch`); `taxonomy_test.go:
+      TestTenantTaxonomyPatchIsValidated` (invalid refused, legal applied to the
+      resolved view).
 - [x] 3.3 Resolution publishes `ProviderView.Taxonomy` / `ModelView.Taxonomy` with
       source declared/derived/unclassified; inheritance and per-model family
       override are explicit.
       Evidence: `resolver.go`; `taxonomy_test.go:
       TestDeclaredTaxonomySurvivesResolution`, `TestTaxonomySurvivesTheJSONProjection`.
 - [x] 3.4 A contradiction is an issue at `taxonomy.kind` and never clears
-      `Executable`/`Selectable`.
-      Evidence: `taxonomy_test.go: TestTaxonomyConflictKeepsTheEntryExecutable`.
+      `Executable`/`Selectable`, at both levels.
+      Evidence: `taxonomy_test.go: TestTaxonomyConflictKeepsTheEntryExecutable`
+      (provider), `TestModelTaxonomyConflictKeepsTheModelExecutable` (model rule).
 - [x] 3.5 Every shipped provider/model stays executable (embedded catalog + demo).
       Evidence: `taxonomy_test.go: TestBuiltinAndDemoCatalogsStayExecutable`,
       `TestUnclassifiedFamilyKeepsEveryProviderExecutable`.
@@ -68,8 +71,11 @@
 ## 4. Published vocabulary
 
 - [x] 4.1 `PublishTaxonomy()` renders the seven kinds, per-subcategory
-      `firstClass` flags and the sorted derivation table.
-      Evidence: `taxonomy.go`; `harnessapi/taxonomy_test.go`.
+      `firstClass` flags and the deterministic (kind, then family) derivation
+      table.
+      Evidence: `taxonomy.go`; `taxonomy_test.go:
+      TestPublishTaxonomyIsDeterministicallySorted`; `harnessapi/taxonomy_test.go`
+      (exact published order pinned).
 - [x] 4.2 `GET /v1/models` publishes the block on the existing `model.read`
       surface; no new route or key.
       Evidence: `internal/harnessapi/models.go`; `harnessapi/taxonomy_test.go:
@@ -107,5 +113,11 @@
 - [x] 7.1 `go build ./...`; `gofmt -l` empty; `go vet` clean.
 - [x] 7.2 `go test ./internal/modelcfg/... ./internal/mediaadapter/...
       ./internal/harnessapi/... -count=1`.
-- [x] 7.3 `openspec validate keel-provider-taxonomy --strict`.
+- [x] 7.3 `openspec validate keel-provider-taxonomy --strict` exits 0 (checked
+      against both the repo-pinned 1.14.1 and the current 2.4.1; the spec delta
+      carries no text above its first `##` section).
 - [x] 7.4 No web change in this lane.
+- [x] 7.5 The two new guarantees are mutation-checked: removing the model-level
+      issue append fails `TestModelTaxonomyConflictKeepsTheModelExecutable`,
+      no-op'ing the family sort fails both order pins, and removing the tenant
+      check fails `TestTenantTaxonomyPatchIsValidated`.

@@ -1,12 +1,5 @@
 # Spec delta: provider-taxonomy (keel-provider-taxonomy)
 
-> Change `keel-provider-taxonomy`, issue #372. Adds one capability: the seven-kind
-> provider taxonomy with its closed subcategory vocabulary, the derivation table,
-> the optional document declaration and the published HTTP vocabulary.
->
-> Field matrix, first-class/deferred evidence and the alias table live in
-> `docs/PROVIDER-TAXONOMY.md` (§2–§5). This delta states only requirements.
-
 ## ADDED Requirements
 
 ### Requirement: Seven provider kinds are a closed vocabulary
