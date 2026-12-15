@@ -352,15 +352,17 @@ test("model-visible stderr is capped at 1 KiB and scrubs credential-shaped value
   assert.ok(stderr.includes("[redacted]"), "the credential value must be replaced, not just truncated");
 });
 
-test("model-visible stdout head is scrubbed of credential-shaped values", async () => {
+test("model-visible stdout head is scrubbed of credential-shaped values and capped at 512 chars", async () => {
   // A CLI that fails without a receipt still exposes a stdout head in
   // detail.stdoutHead; credentials it printed there must be scrubbed just like
-  // the stderr tail, because the head is model-visible too.
+  // the stderr tail, because the head is model-visible too. Redaction lengthens
+  // text ("token=a" -> "token=[redacted]"), so the implementation must redact
+  // before truncating to keep its documented 512-character cap.
   const dir = tempDir();
   const fake = path.join(dir, "leaky-stdout.mjs");
   fs.writeFileSync(
     fake,
-    `#!/usr/bin/env node\nprocess.stdin.resume();\nprocess.stdin.on("end", () => {\n  process.stdout.write("Authorization: Bearer sk-live-stdout-secret\\ntoken=plain-token-secret\\n");\n  process.exitCode = 1;\n});\n`,
+    `#!/usr/bin/env node\nprocess.stdin.resume();\nprocess.stdin.on("end", () => {\n  process.stdout.write("Authorization: Bearer sk-live-stdout-secret\\ntoken=plain-token-secret\\n" + "token=a ".repeat(400));\n  process.exitCode = 1;\n});\n`,
   );
   fs.chmodSync(fake, 0o755);
   const { frame } = await runOne({
@@ -370,10 +372,12 @@ test("model-visible stdout head is scrubbed of credential-shaped values", async 
   });
   const reply = frame.result.structuredContent;
   assert.equal(reply.code, "E_BRIDGE_EXIT");
+  assert.ok(reply.detail.stdoutHead.length <= 512, `stdoutHead was ${reply.detail.stdoutHead.length} chars`);
   assert.match(reply.detail.stdoutHead, /\[redacted\]/, "the credential value must be replaced in stdoutHead");
   for (const secret of ["sk-live-stdout-secret", "plain-token-secret"]) {
     assert.equal(reply.detail.stdoutHead.includes(secret), false, `${secret} leaked into the model-visible stdoutHead`);
   }
+  assert.equal(reply.detail.stdoutHead.includes("token=a"), false, "the raw token spelling must not survive");
 });
 
 test("non-JSON stdout is E_BRIDGE_INVALID_OUTPUT, not a fabricated success", async () => {
