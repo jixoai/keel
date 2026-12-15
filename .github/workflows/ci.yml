@@ -369,6 +369,16 @@ jobs:
         # equals this shard's manifest), then runs the same suite invocation as
         # the single-job gate.
         run: node scripts/web-tests-shards.mjs run ${{ matrix.shard }}
+      - name: headless mount-count gate (shard a)
+        # Issue #303: `workCounts()` is headless-only in nsh 0.9.0, so the
+        # mount-item budget cannot be asserted by the `--target tui` shard run
+        # above (the test self-skips the count there and still opens the
+        # session). Run that one file headless once, after the shard runner
+        # restored every test file: the count gate is then CI-enforced rather
+        # than developer-only. Shard a only: the same file would otherwise run
+        # three times for the same answer.
+        if: matrix.shard == 'a'
+        run: cd web && nsh test src/screens/conversation.mounts.test.tsx
 
   test-windows:
     # Compile/unit gate on a native Windows runner. GitHub's Windows runners do

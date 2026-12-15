@@ -70,12 +70,22 @@ export function createCoreEngine(sessionId: string): CoreEngine {
     });
   };
 
+  // Snapshot pages are not live frames. The core applies a page as one
+  // projection (`applyMany`) and notifies once, so a per-event tap here would
+  // re-patch the session index once per historical message: the full app shell
+  // mounted 142,783 items on the first frame of a 1,000-message session (#303),
+  // and the TUI steps that hold it to a 30s budget timed out on CI. The store
+  // still needs the control facts a hydrated projection does not carry (freeze
+  // flips and the decision journal); it derives every chat fact from the
+  // notification and the journal read after attach. Live stream frames keep the
+  // per-event tap below.
+  const SNAPSHOT_CONTROL_KINDS = new Set(["decision", "session.frozen", "session.unfrozen"]);
   const tapped = (source: EventSource, onEvent?: (event: WireEvent) => void): EventSource => ({
     list: async (after, limit) => {
       const events = await source.list(after, limit);
       for (const event of events) {
         index(event);
-        onEvent?.(event);
+        if (SNAPSHOT_CONTROL_KINDS.has(event.kind)) onEvent?.(event);
       }
       return events;
     },
