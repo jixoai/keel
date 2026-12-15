@@ -109,13 +109,21 @@ func deviceCLITestServer(t *testing.T, st *store.Store, tenant, account uuid.UUI
 // (read-only sandbox access, a Bot principal) pass their own edge.
 func cliHTTPTestServer(t *testing.T, st *store.Store, tenant uuid.UUID, edge harnessapi.Access) *httptest.Server {
 	t.Helper()
-	api := harnessapi.New(harnessapi.Config{
+	return cliHTTPTestServerFor(t, harnessapi.Config{
 		Identity: st,
 		Access:   edge,
 		Devices:  st,
 		// The real prober is left nil: the production default is an SSH
 		// handshake, which is exactly what this test wants to exercise.
-	})
+	}, tenant)
+}
+
+// cliHTTPTestServerFor is cliHTTPTestServer over a caller-supplied API config
+// (the board-availability closure, for example), with the same login handshake
+// and tenant header.
+func cliHTTPTestServerFor(t *testing.T, config harnessapi.Config, tenant uuid.UUID) *httptest.Server {
+	t.Helper()
+	api := harnessapi.New(config)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/auth/session", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -150,7 +158,12 @@ func (a deviceCLIAccess) Authorize(_ context.Context, _ access.Principal, key st
 	return access.Decision{Allow: true, Reason: access.ReasonAllow, Key: key, Scope: access.ScopeTenant}, nil
 }
 func (a deviceCLIAccess) Visible(_ context.Context, _ access.Principal, key, _ string, ids []string) (access.VisibleResult, error) {
-	return access.VisibleResult{IDs: ids, Scope: access.ScopeTenant}, nil
+	// The permissive edge double allows the key-level gate too: a VisibleResult
+	// without an Allowed decision reads as a denial to every caller.
+	return access.VisibleResult{
+		IDs: ids, Scope: access.ScopeTenant,
+		Decision: access.Decision{Allow: true, Reason: access.ReasonAllow, Key: key, Scope: access.ScopeTenant},
+	}, nil
 }
 func (a deviceCLIAccess) Effective(context.Context, access.Principal) (access.Grants, error) {
 	if a.grants != nil {

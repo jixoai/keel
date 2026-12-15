@@ -18,10 +18,10 @@
       `agent-board` and `identity-access`, written with slice 1a.
       Evidence: `openspec/changes/keel-bash-modules/specs/*/spec.md`,
       `openspec validate keel-bash-modules --strict`.
-      **Partial.** Slice 1a writes `bash-modules`, `sandbox` and `tool-surface`
-      (validated with `openspec validate keel-bash-modules --strict`). The
-      `work-navigation`, `agent-board` and `identity-access` deltas land with the
-      slices that implement them (2/3/5), so this task stays open.
+      **Partial.** `bash-modules`, `sandbox`, `tool-surface`, `work-navigation` and
+      `agent-board` deltas are present and validate strictly with slice 1a. The
+      `identity-access` delta lands with the slice that implements it (5), so this task
+      stays open.
 
 ## 1. Slice 1a — read-only operator CLI (recommended first implementation)
 
@@ -30,9 +30,11 @@
 - [x] A.1 `internal/modulecli`: closed command table
       `{sandbox, project, board} × {read verbs}`; unknown verb is a usage error (exit 2);
       no dynamic lookup, no plugin registry.
-      **Slice 1a subset:** the table is closed over `sandbox × {list, show}` only.
-      Project and board rows are absent (not stubbed); an unregistered module answers
-      "not registered on this host".
+      **Slice 1a subset:** the table is closed over `sandbox × {list, show}` from the
+      first PR; C/D added the `project × {list, show, member, session}` and
+      `board × {status, channels, tasks, task, messages}` rows. Later-slice verbs
+      (`project tasks`, `board post`, `board task create`, `board batch`, …) are absent
+      (not stubbed).
       Evidence: `internal/modulecli/modulecli.go`, `TestDispatchGrammarIsClosed`.
 - [x] A.2 Envelope: one JSON document on stdout for success; one
       `{"error":{code,message,requiredKey,reason,fields,retryable}}` document on stderr for
@@ -106,74 +108,137 @@
 
 ### C. Project reads
 
-- [ ] C.1 `GET /v1/projects/{id}?include=members,sessions,sandboxes,board` (query extension of the
+- [x] C.1 `GET /v1/projects/{id}?include=members,sessions,sandboxes,board` (query extension of the
       existing route) returning one document: `project`, `members`, `sessions`,
       `sandboxes`, `board` (mapping absent is `mapped:false`).
-- [ ] C.2 `keel project list`, `keel project show`, `keel project member list`,
+      Evidence: `internal/harnessapi/projects.go` (`projectIncludes`,
+      `projectBoardView`, `projectBoardSection`); `projects_include_sqlite_test.go`
+      (bare document vs include-all, closed vocabulary 400s, archived project,
+      board states). A bare request keeps `project`/`members`/`sessions`/`bots`
+      and gains no new section.
+- [x] C.2 `keel project list`, `keel project show`, `keel project member list`,
       `keel project session list`; human sections and stable column order.
-- [ ] C.3 `project show` partial failure: if one included section fails, the command fails
+      Evidence: `internal/modulecli/project.go`, `cmd/keel/project_cli.go`,
+      `cmd/keel/project.go`; `TestProjectListFlagsAndSelectors`,
+      `TestProjectMemberAndSessionLists`, `TestProjectCLIReads`,
+      `internal/modulecli/testdata/project_list_empty.json`.
+- [x] C.3 `project show` partial failure: if one included section fails, the command fails
       with the failing code; it must not render a half document that looks complete. A
       disabled board is a state (`board.enabled=false`), not a section failure.
-- [ ] C.4 Tests: include combinations, project not found, archived project, empty members,
-      no session, no sandbox, permission denial. Evidence: `internal/harnessapi/projects_test.go`,
-      `cmd/keel/project_cli_test.go`.
+      Evidence: `TestProjectShowNeverRendersAHalfDocument` (modulecli) and
+      `TestProjectCLIShowPartialFailure` (real HTTP: a session-denying edge fails the
+      whole command with `forbidden`/`session.read`); `TestProjectShowDisabledBoardIsAState`.
+- [x] C.4 Tests: include combinations, project not found, archived project, empty members,
+      no session, no sandbox, permission denial. Evidence:
+      `internal/harnessapi/projects_include_sqlite_test.go`,
+      `internal/modulecli/bash_modules_test.go`, `cmd/keel/bash_modules_cli_test.go`.
+      (The planned `projects_test.go` / `project_cli_test.go` names were not used; the
+      coverage lives in the three files above.)
 
 ### D. Board reads
 
-- [ ] D.1 `keel board status` over `GET /v1/board` discovery plus `GET /v1/board/me`;
+- [x] D.1 `keel board status` over `GET /v1/board` discovery plus `GET /v1/board/me`;
       report `enabled`, discovery `version`/`syncConfigured`, and the caller's `can.board`.
       `syncEnabled`/sync lag come from `GET /v1/board/sync/status` only when
       `can.board.manage` and `syncConfigured`; otherwise `syncEnabled:null` and
       `syncStatus:"not_authorized"` (or `"not_configured"` when `syncConfigured` is false).
       Do not report a head or a channel count: the head is
       `keel board tasks`'s cursor, and `/me.channels` is capped at 500.
-- [ ] D.2 `keel board channels` over `GET /v1/board/channels`; human table
+      Evidence: `internal/modulecli/board.go` (`boardStatusDocument`),
+      `TestBoardStatusSyncStates`, `TestBoardCLIStatus`,
+      `internal/modulecli/testdata/board_status_read_only.json`.
+- [x] D.2 `keel board channels` over `GET /v1/board/channels`; human table
       `CHANNEL LAST_INDEX MESSAGES THREADS` (the board `ChannelView` has path/lastIndex/
       messages/threads; it has no owner or task field).
-- [ ] D.3 `keel board tasks` over `GET /v1/board/tasks` with `--channel`, `--state`,
+      Evidence: `TestBoardChannelsTable`, `TestBoardCLIChannelsAndTasks`,
+      `testdata/board_channels.{txt,json}`.
+- [x] D.3 `keel board tasks` over `GET /v1/board/tasks` with `--channel`, `--state`,
       `--label`, `--owner`, `--for`, `--by`, `--needs`, `--limit`, `--after`; pass the
       board's `ThreadSummary` through unchanged, wrap in
       `{"tasks":[...],"cursor":"..."}`. `--channel` is pass-through: a bare path is exact,
       a trailing `/` selects the subtree; the CLI does not add a slash.
-- [ ] D.4 `keel board task <id>` over `GET /v1/board/messages/{id}` (thread root + replies)
+      Evidence: `TestBoardTasksQueryTranslation` (every flag, repeated labels),
+      `TestBoardTasksPassesTheBoardDocumentThrough`,
+      `TestBoardCLIChannelsAndTasks` (wire query, cursor, `--ids`, bare vs encoded
+      `acme%2F`), `testdata/board_tasks.txt`.
+- [x] D.4 `keel board task <id>` over `GET /v1/board/messages/{id}` (thread root + replies)
       and `keel board messages --channel` over `GET /v1/board/messages`.
-- [ ] D.5 Disabled/degraded states: `board_disabled` (404), `sync_disabled` does not affect
+      Evidence: `TestBoardTaskThread`, `TestBoardCLITaskThreadAndMessages`.
+- [x] D.5 Disabled/degraded states: `board_disabled` (404), `sync_disabled` does not affect
       core reads; list reads filter unreadable channels (empty page, not a 403);
       `keel board task` never returns 403: an unknown id OR an unreadable channel is the
       board's `404 message_not_found` (a readable ancestor does not make an unknown thread
       id a 200); `keel board messages` is the list route: an unknown child under a readable
       ancestor is `200` with `messages:[]`, no readable ancestor is `404 not_found`, and
       `403 forbidden` appears only when the key is absent but a relation is held.
-- [ ] D.6 Tests: query translation, cursor pass-through, empty board, disabled board,
+      Evidence: `TestBoardTaskUnknownAndUnreadableAreTheBoards404`,
+      `TestBoardMessagesStates` (200 empty / 404 not_found / 403 forbidden),
+      `TestBoardCLIDisabled` (every verb), `TestBoardCLIStatus` (no sync call without
+      the role), `TestBoardCLITaskThreadAndMessages`. `sync_disabled` passes through
+      unchanged.
+- [x] D.6 Tests: query translation, cursor pass-through, empty board, disabled board,
       `keel board task` 404 for unknown/unreadable, `keel board messages` 200 empty for an
       unknown child of a readable ancestor and 404 without one, `--ids` output.
-      Evidence: `cmd/keel/board_cli_test.go`, board integration tests with a real
-      SQLite/PG surface.
+      Evidence: `cmd/keel/bash_modules_cli_test.go` (the CLI half runs against a
+      wire-contract fake board mount, so it measures translation and envelopes);
+      `internal/modulecli/bash_modules_test.go` (goldens); the board module's own
+      SQLite/PG semantics remain covered by `internal/boardintegration` (SQLite tests
+      run here, PG tests skip without `KEEL_TEST_DSN`). The planned
+      `cmd/keel/board_cli_test.go` name was not used.
 
 ### E. CLI wiring
 
-- [ ] E.1 `cmd/keel/main.go`: add `board` to the client-auth flag extraction and the
+- [x] E.1 `cmd/keel/main.go`: add `board` to the client-auth flag extraction and the
       dispatch switch; keep `cmd/keel/board.go` as mount wiring and put the CLI in
       `cmd/keel/board_cli.go`.
-- [ ] E.2 `cmd/keel/cli_client.go`: add the shared envelope/exit mapper used by all module
+      Evidence: `cmd/keel/main.go` (flag-extraction case list, `case "board"`,
+      `keel board` usage); `cmd/keel/board.go` unchanged as mount wiring;
+      `cmd/keel/board_cli.go` holds the verbs and HTTP reader.
+- [x] E.2 `cmd/keel/cli_client.go`: add the shared envelope/exit mapper used by all module
       commands; decode both the flat accessgate error
       `{"error":"forbidden","code":"forbidden","reason","requiredKey","scope"}` and the
       nested board error `{"error":{"code","message","hint"}}` without relabeling either;
       keep `reportError` human behavior for non-JSON callers.
-- [ ] E.3 Every new command accepts `--server`, `--username`, `--password-file`, `--json`;
+      Evidence: `cmd/keel/cli_client.go` (`readAPIError` tries the nested envelope then
+      the flat one; `apiError.Hint`), `moduleCLIError` in `cmd/keel/project_cli.go`
+      (shared by project and board); `TestProjectCLIAccessgateDenial`,
+      `TestBoardCLIStatus`, `TestBoardCLIUsage` plus the modulecli
+      `TestProjectAccessgateDenialKeepsItsCode` / `TestBoardJSONFailureEnvelope`.
+- [x] E.3 Every new command accepts `--server`, `--username`, `--password-file`, `--json`;
       a password flag remains refused (`cmd/keel/cli_client.go:88`).
+      Evidence: `cmd/keel/main.go` extracts the auth flags for `project` and `board`;
+      every modulecli command declares `--server` and `--json`; the `--password` refusal
+      is unchanged.
 - [ ] E.4 Tests: a fake HTTP server for each module; missing server, 401, 403 with
       `requiredKey`, 404, 400 field errors, 409 conflict, 503 unwired.
-      Evidence: `cmd/keel/module_cli_test.go`.
+      **Unchecked gap:** the new suites cover a fake server per module, 403 with
+      `requiredKey`, 404 (`project_not_found`, `message_not_found`, `not_found`), the
+      nested board envelope and the 400 `invalid_include` field error at the handler.
+      Missing: a CLI-level missing-server case, 401, a 409, and a 503 unwired case; the
+      planned `cmd/keel/module_cli_test.go` does not exist.
+      Evidence for the covered half: `cmd/keel/bash_modules_cli_test.go`,
+      `internal/modulecli/bash_modules_test.go`.
 
 ### F. Slice 1a gates
 
-- [ ] F.1 `gofmt -l` empty; `go vet ./...` passes.
-- [ ] F.2 `go test -race -p 1 ./internal/modulecli ./internal/harnessapi ./cmd/keel` passes.
-- [ ] F.3 `openspec validate keel-bash-modules --strict` passes (with the 0.4 delta).
+- [x] F.1 `gofmt -l` empty; `go vet ./...` passes.
+      Evidence: both gates run from the worktree root (empty gofmt output; vet clean).
+- [x] F.2 `go test -race -p 1 ./internal/modulecli ./internal/harnessapi ./cmd/keel` passes.
+      Evidence: modulecli 1.3s, harnessapi 117.1s, cmd/keel 114.1s, exit 0; harnessapi
+      was re-run under `-race` after the final tree edit (118.3s, exit 0).
+- [x] F.3 `openspec validate keel-bash-modules --strict` passes (with the 0.4 delta).
+      Evidence: `openspec validate keel-bash-modules --strict` → valid (the
+      `work-navigation` delta is ADDED because no baseline exists; `agent-board` is
+      ADDED).
 - [ ] F.4 Evidence: command transcripts (human and `--json`) for every read command, plus
       golden JSON fixtures. No UI screenshots: slice 1a changes no UI.
-- [ ] F.5 No new table, no write route, no model-tool change in slice 1a.
+      **Unchecked gap:** golden fixtures exist (`internal/modulecli/testdata/`), but no
+      command-transcript artifact was written under
+      `openspec/changes/keel-bash-modules/evidence/`.
+- [x] F.5 No new table, no write route, no model-tool change in slice 1a.
+      Evidence: the diff touches no migration/table file, adds no write route (the
+      project route remains a GET; board routes are the existing board mounts), and
+      registers no model tool; `specs/tool-surface/spec.md` keeps the eleven builtins.
 
 ## 2. Slice 1b — read-only `keel` inside agent `bash`
 

@@ -103,17 +103,31 @@ func TestDispatchGrammarIsClosed(t *testing.T) {
 		})
 	}
 
-	// The project and board modules are not part of this host yet: dispatching
-	// them is a closed-table usage error, not "the command ran with no rows".
-	for _, module := range []string{"project", "board"} {
+	// Every module is registered on this host now, so a verb a slice never
+	// wrote is still a closed-table usage error, not "the command ran with no
+	// rows". Project and board refuse their later-slice verbs by name.
+	for _, test := range []struct{ module, verb string }{
+		{"project", "create"},
+		{"project", "tasks"},
+		{"board", "post"},
+		{"board", "batch"},
+	} {
 		var stdout, stderr bytes.Buffer
-		code := registry.Dispatch(context.Background(), module, []string{"list"}, env, IO{Stdout: &stdout, Stderr: &stderr})
+		code := registry.Dispatch(context.Background(), test.module, []string{test.verb}, env, IO{Stdout: &stdout, Stderr: &stderr})
 		if code != ExitUsage {
-			t.Fatalf("%s list exit = %d, want 2; stderr=%s", module, code, stderr.String())
+			t.Fatalf("%s %s exit = %d, want 2; stderr=%s", test.module, test.verb, code, stderr.String())
 		}
-		if !strings.Contains(stderr.String(), "not registered on this host") {
-			t.Fatalf("%s refusal did not say the module is absent:\n%s", module, stderr.String())
+		if !strings.Contains(stderr.String(), "unknown verb") {
+			t.Fatalf("%s %s refusal did not use the closed-table message:\n%s", test.module, test.verb, stderr.String())
 		}
+	}
+	// A module this host truly does not register still says so.
+	var absentOut, absentErr bytes.Buffer
+	if code := registry.Dispatch(context.Background(), "workspace", []string{"list"}, env, IO{Stdout: &absentOut, Stderr: &absentErr}); code != ExitUsage {
+		t.Fatalf("workspace list exit = %d, want 2", code)
+	}
+	if !strings.Contains(absentErr.String(), "not registered on this host") {
+		t.Fatalf("an absent module did not say so:\n%s", absentErr.String())
 	}
 
 	// The unknown-verb message lists only the registered verbs.

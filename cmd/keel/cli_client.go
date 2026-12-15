@@ -168,6 +168,9 @@ type apiError struct {
 	Reason      string
 	RequiredKey string
 	Scope       string
+	// Hint is the board's optional repair suggestion (the nested board body
+	// carries one) or a handler's own hint. The CLI prints it, never rewrites it.
+	Hint string
 	// Total is the server's real reference count; References may be bounded by
 	// the server (the session list is capped). Truncated marks that gap so the
 	// CLI can say "and N more" instead of pretending the list is complete.
@@ -284,17 +287,48 @@ func (c *cliClient) prepareSession() error {
 
 // do performs one request and decodes a JSON answer into out (which may be nil).
 func (c *cliClient) do(method, path string, body, out any) error {
+	raw, status, err := c.doRaw(method, path, body)
+	if err != nil {
+		return err
+	}
+	if out == nil || status == http.StatusNoContent {
+		return nil
+	}
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return nil
+	}
+	if err := json.Unmarshal(raw, out); err != nil {
+		return fmt.Errorf("decode %s %s answer: %w", method, path, err)
+	}
+	return nil
+}
+
+// getJSON is the module surface's read primitive: one GET whose JSON body is
+// returned untouched. A module command forwards the server's document rather
+// than decoding and re-encoding it, so a section the server omitted cannot
+// reappear as an empty one in the CLI's output.
+func (c *cliClient) getJSON(path string) (json.RawMessage, error) {
+	raw, _, err := c.doRaw(http.MethodGet, path, nil)
+	if err != nil {
+		return nil, err
+	}
+	return json.RawMessage(raw), nil
+}
+
+// doRaw is the one request path: authenticate, send, and map a non-2xx body
+// through readAPIError without touching the success bytes.
+func (c *cliClient) doRaw(method, path string, body any) ([]byte, int, error) {
 	var reader io.Reader
 	if body != nil {
 		raw, err := json.Marshal(body)
 		if err != nil {
-			return err
+			return nil, 0, err
 		}
 		reader = bytes.NewReader(raw)
 	}
 	request, err := http.NewRequest(method, c.base+path, reader)
 	if err != nil {
-		return err
+		return nil, 0, err
 	}
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
@@ -307,7 +341,7 @@ func (c *cliClient) do(method, path string, body, out any) error {
 	}
 	response, err := c.http.Do(request)
 	if err != nil {
-		return fmt.Errorf("connect %s: %w", c.base, err)
+		return nil, 0, fmt.Errorf("connect %s: %w", c.base, err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
@@ -321,34 +355,33 @@ func (c *cliClient) do(method, path string, body, out any) error {
 				typed.Message += " (set KEEL_ACCOUNT_USERNAME + KEEL_ACCOUNT_PASSWORD, or KEEL_AGENT_TOKEN for a bot key)"
 			}
 		}
-		return refusal
-	}
-	if out == nil || response.StatusCode == http.StatusNoContent {
-		return nil
+		return nil, response.StatusCode, refusal
 	}
 	raw, err := io.ReadAll(io.LimitReader(response.Body, 8<<20))
 	if err != nil {
-		return err
+		return nil, response.StatusCode, err
 	}
-	if len(bytes.TrimSpace(raw)) == 0 {
-		return nil
-	}
-	if err := json.Unmarshal(raw, out); err != nil {
-		return fmt.Errorf("decode %s %s answer: %w", method, path, err)
-	}
-	return nil
+	return raw, response.StatusCode, nil
 }
 
-// readAPIError turns the server's error envelope into an apiError.
+// readAPIError turns the server's error envelope into an apiError. Two bodies
+// exist and both keep their own code:
+//
+//	accessgate/flat: {"error":"forbidden","code":"forbidden","reason","requiredKey","scope"}
+//	board/nested:    {"error":{"code":"message_not_found","message":"...","hint":"..."}}
+//
+// A nested body is flattened onto the same fields; nothing is relabeled
+// (a board 404 stays message_not_found, an accessgate refusal stays forbidden).
 func readAPIError(response *http.Response) error {
 	raw, _ := io.ReadAll(io.LimitReader(response.Body, 1<<20))
 	out := &apiError{Status: response.StatusCode}
-	var envelope struct {
+	var flat struct {
 		Error        string               `json:"error"`
 		Code         string               `json:"code"`
 		Reason       string               `json:"reason"`
 		RequiredKey  string               `json:"requiredKey"`
 		Scope        string               `json:"scope"`
+		Hint         string               `json:"hint"`
 		Fields       []botteam.FieldError `json:"fields"`
 		Issues       []modelcfg.Issue     `json:"issues"`
 		References   []map[string]any     `json:"references"`
@@ -357,19 +390,39 @@ func readAPIError(response *http.Response) error {
 		Revision     int64                `json:"revision"`
 		Dependencies json.RawMessage      `json:"dependencies"`
 	}
-	if err := json.Unmarshal(raw, &envelope); err == nil {
-		out.Message = strings.TrimSpace(envelope.Error)
-		out.Code = envelope.Code
-		out.Reason = envelope.Reason
-		out.RequiredKey = envelope.RequiredKey
-		out.Scope = envelope.Scope
-		out.Fields = envelope.Fields
-		out.Issues = envelope.Issues
-		out.References = envelope.References
-		out.Total = envelope.Total
-		out.Truncated = envelope.Truncated
-		out.Revision = envelope.Revision
-		out.Dependencies = envelope.Dependencies
+	// The board envelope nests the error object. Decode the two shapes in one
+	// pass by trying the nested form first: the flat form's "error" is a string
+	// and fails the object decode, so the order is unambiguous.
+	var nested struct {
+		Error struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+			Hint    string `json:"hint"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(raw, &nested); err == nil && strings.TrimSpace(nested.Error.Code) != "" {
+		out.Message = strings.TrimSpace(nested.Error.Message)
+		out.Code = strings.TrimSpace(nested.Error.Code)
+		out.Hint = strings.TrimSpace(nested.Error.Hint)
+		if out.Message == "" {
+			out.Message = strings.TrimSpace(string(raw))
+		}
+		return out
+	}
+	if err := json.Unmarshal(raw, &flat); err == nil {
+		out.Message = strings.TrimSpace(flat.Error)
+		out.Code = flat.Code
+		out.Reason = flat.Reason
+		out.RequiredKey = flat.RequiredKey
+		out.Scope = flat.Scope
+		out.Hint = flat.Hint
+		out.Fields = flat.Fields
+		out.Issues = flat.Issues
+		out.References = flat.References
+		out.Total = flat.Total
+		out.Truncated = flat.Truncated
+		out.Revision = flat.Revision
+		out.Dependencies = flat.Dependencies
 	}
 	if out.Message == "" {
 		out.Message = strings.TrimSpace(string(raw))
