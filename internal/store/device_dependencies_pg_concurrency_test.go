@@ -121,8 +121,10 @@ func TestPGDeviceDependencyConcurrentSelectionNeverCascades(t *testing.T) {
 	}
 
 	// Force succeeded. The concurrent insert must have failed; otherwise its
-	// selection was cascaded without ever appearing in the plan.
-	if insertFinished && insertErr == nil {
+	// selection was cascaded without ever appearing in the plan. The insert has
+	// either finished within the grace window or been waited for above, so the
+	// assertion is unconditional: a late/slow insert must not slip past it.
+	if insertErr == nil {
 		t.Fatalf("force succeeded while an unlisted session selection committed; it was silently cascaded")
 	}
 	if n := countSandboxRows(t, st, tenant, "session_sandboxes", "session_id = ?", sessionID.String()); n != 0 {
