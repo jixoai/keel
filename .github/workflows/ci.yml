@@ -287,13 +287,16 @@ jobs:
           go-version: "1.27.3"
           cache: true
       - name: verify the race package groups
-        # The fixture pins the fail-closed cases; --check proves the manifest's
-        # union equals `go list ./...` and no package appears twice. It runs in
+        # The fixture pins the fail-closed cases; `--check` proves the
+        # manifest's union equals `go list ./...` and no package appears twice;
+        # `--diff` prints both lists and the diff, so the job log carries a
+        # proof a reviewer reads instead of trusting an assertion. It runs in
         # every group, so a manifest defect cannot hide in one shard's copy.
         run: |
           set -euo pipefail
           node scripts/race-shards.test.mjs
           node scripts/race-shards.mjs --check
+          node scripts/race-shards.mjs --diff
       - name: go test -race (group ${{ matrix.group }})
         env:
           KEEL_TEST_DSN: postgres://postgres:runtime@127.0.0.1:5432/runtime?sslmode=disable

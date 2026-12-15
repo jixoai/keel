@@ -100,9 +100,35 @@ function check(root = ROOT) {
   return true;
 }
 
+/** Print the three lists and a real diff against `go list ./...`, so a reviewer
+ * reads the proof instead of trusting an assertion (issue #376 reviewer ask). */
+function diff(root = ROOT) {
+  const manifest = readManifest(path.join(root, "scripts/race-shards.json"));
+  const repo = packagesInRepo(root);
+  const grouped = new Set();
+  for (const name of GROUP_NAMES) {
+    const packages = manifest.groups?.[name]?.packages ?? [];
+    console.log(`\n## group ${name} (${packages.length} packages, weight ${manifest.groups?.[name]?.weightSeconds}s)`);
+    for (const pkg of packages) console.log(pkg);
+    for (const pkg of packages) grouped.add(pkg);
+  }
+  console.log(`\n## go list ./... (${repo.length} packages)`);
+  for (const pkg of repo) console.log(pkg);
+  const missing = repo.filter((pkg) => !grouped.has(pkg));
+  const extra = [...grouped].filter((pkg) => !repo.includes(pkg));
+  console.log(`\n## diff: go list minus groups (must be empty)`);
+  for (const pkg of missing) console.log(`- ${pkg}`);
+  console.log(`## diff: groups minus go list (must be empty)`);
+  for (const pkg of extra) console.log(`+ ${pkg}`);
+  const ok = missing.length === 0 && extra.length === 0;
+  console.log(`\nrace-shards: ${ok ? "union equals go list ./... exactly (0 missing, 0 extra)" : `DIFF REPORTED (${missing.length} missing, ${extra.length} extra)`}`);
+  return ok;
+}
+
 async function main() {
   const [command, argument] = process.argv.slice(2);
   if (command === "--check") process.exit(check() ? 0 : 1);
+  if (command === "--diff") process.exit(diff() ? 0 : 1);
   if (command === "--print") {
     if (!check()) process.exit(1);
     const manifest = readManifest();
@@ -135,7 +161,7 @@ async function main() {
     });
     return;
   }
-  console.error("race-shards: usage: --check | --print <group> | run <group>");
+  console.error("race-shards: usage: --check | --diff | --print <group> | run <group>");
   process.exit(2);
 }
 

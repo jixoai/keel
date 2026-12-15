@@ -64,5 +64,9 @@ assert.match(
   /group a: empty or non-string package/,
   "an empty path fails",
 );
+// The printed diff is part of the proof (a reviewer reads it in the CI log),
+// so a manifest that is one package short must report exactly that package.
+const oneShort = validateGroups(repo, asGroups({ ...clean, c: { packages: [] } })).join("\n");
+assert.match(oneShort, /manifest groups must be exactly a,b,c|group c: no packages/, "an empty group is reported before the union diff");
 
 console.log("race-shards fixtures: ok");
