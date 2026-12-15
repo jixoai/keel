@@ -102,11 +102,13 @@ const emptyProjectDetail: ProjectDetail = {
 };
 const projectApi: WorkApi = {
   async listProjects() {
+    if (scenario() === "project-slow") await new Promise((resolve) => setTimeout(resolve, 500));
     if (scenario() === "project-error") throw failure(500, "项目读取失败", "internal", "req-project-500");
     if (scenario() === "project-empty") return [{ ...emptyProjectDetail.project }];
     return [projectRecord];
   },
   async getProjectDetail(projectId: string) {
+    if (scenario() === "project-slow") await new Promise((resolve) => setTimeout(resolve, 500));
     if (scenario() === "project-empty") return emptyProjectDetail;
     if (projectId !== PROJECT_ID) throw new KeelApiError(404, "没有找到这个项目。", [], undefined, "not_found");
     return projectDetail;
@@ -683,7 +685,7 @@ function Harness() {
         <If when={store.route() === "gone"} else={<BoardPage />}>
           <GonePage />
         </If>
-        <Text testID="harness-state">{`route=${store.route()} project=${workNavigation.selectedProjectId() ?? ""}`}</Text>
+        <Text testID="harness-state">{`route=${store.route()} project=${workNavigation.selectedProjectId() ?? ""} projectActors=${boardStore.projectActors().length}`}</Text>
       </View>
     </BooksChrome>
   );

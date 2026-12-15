@@ -24,6 +24,12 @@ Board 队列 MUST 提供 Project 过滤：仅当调用者同时持有 `board.rea
 - **THEN** the Project select MUST be available without visiting the Work screen first
 - **AND** a subsequent actor/session read that completes later MUST re-derive the filter, not leave an empty actor set
 
+#### Scenario: cold project deep link shows loading
+- **WHEN** the reader opens `/board?project=<id>` before the Project list/detail request settles
+- **THEN** the filter MUST show its loading face, not a generic read error
+- **AND** after the request settles it MUST show the filtered queue or a real error
+- **AND** the queue MUST NOT be presented as unfiltered while the filter is unresolved
+
 #### Scenario: permission gate requires both keys
 - **WHEN** the reader holds `board.read` but not `project.read`
 - **THEN** the Project select MUST NOT be offered

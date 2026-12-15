@@ -195,8 +195,22 @@ test("TUI: 没有 project.read 时不出现 Project 筛选", async () => {
 test("TUI: Board actor 晚到后 Project 筛选重新推导，不冻结为空窗口", async () => {
   const view = await harness(1440, "project-late-actors");
   await view.waitFor("id:board-filter-project", { timeout: 20_000 });
+  // The first derivation has no actor yet (the actor read is delayed); it must
+  // be visible as the empty actor set, not silently frozen.
+  await view.waitFor("text:/projectActors=0/", { timeout: 10_000 });
   await view.waitFor("id:board-row-824", { timeout: 20_000 });
+  await view.waitFor("text:/projectActors=1/", { timeout: 10_000 });
   expect(view.shows("id:board-queue-empty-project")).toBe(false);
+}, 120_000);
+
+test("TUI: 冷启动 ?project= 先显示加载面，读取完成后才显示筛选结果", async () => {
+  const view = await harness(1440, "project-slow");
+  await view.waitFor("id:board-project-loading", { timeout: 10_000 });
+  expect(view.shows("id:board-project-error")).toBe(false);
+  expect(view.shows("id:board-row-824")).toBe(false);
+  await view.waitFor("id:board-row-824", { timeout: 20_000 });
+  expect(view.shows("id:board-project-loading")).toBe(false);
+  expect(view.shows("id:board-project-error")).toBe(false);
 }, 120_000);
 
 test("TUI: board 次要频道栏默认收起并可通过键盘按钮展开", async () => {

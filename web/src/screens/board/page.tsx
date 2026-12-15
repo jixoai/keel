@@ -1277,9 +1277,16 @@ export function BoardPage() {
       return;
     }
     if (!projectsAvailable) {
-      // No API yet: the list read is still in flight (loading) or this
-      // transport cannot list Projects at all (disabled).
+      // No API: the read is still in flight (loading) or this transport cannot
+      // list Projects at all (disabled).
       boardStore.setProjectFilter(projectsResolved ? "disabled" : "loading");
+      return;
+    }
+    if (!projectsResolved) {
+      // `available` is set as soon as the API exists; `resolved` only after
+      // the list + detail request settles. A cold `?project=` must show the
+      // loading face, never a generic error for a detail that is still coming.
+      boardStore.setProjectFilter("loading");
       return;
     }
     const detail = projectDetails[projectId];
