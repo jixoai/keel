@@ -19,9 +19,22 @@
 // changed file with its before/after evidence and fails with UNCOVERED>0 when a
 // file has none.
 //
+// Provenance is measured, never assumed: `--source` names the checkout the
+// packaged build came from, and the phase records that checkout's real HEAD,
+// whether it was dirty, and the package's sha256. A before build made in a
+// sibling worktree therefore records the base commit, not whatever this
+// checkout happens to point at, and the report refuses a before head that is
+// not an ancestor of the after head.
+//
+// Appearance is read from the app's own storage: NSH's `Storage` writes under
+// the app's prefix (`nsh:com.fde2e.keel:`), so the stored preference is
+// `nsh:com.fde2e.keel:keel:appearance`. Writing the bare `keel:appearance`
+// leaves the app on its launch appearance (dark) and produces byte-identical
+// "light" shots; the report now asserts a pixel difference for every pair.
+//
 // Usage:
-//   node scripts/sandbox-ui-evidence.mjs --phase before --dist <dir> [--dist-after <dir>]
-//   node scripts/sandbox-ui-evidence.mjs --phase after  --dist <dir> --dist-before <dir>
+//   node scripts/sandbox-ui-evidence.mjs --phase before --dist <dir> --source <checkout>
+//   node scripts/sandbox-ui-evidence.mjs --phase after  --dist <dir> --source <checkout>
 //   node scripts/sandbox-ui-evidence.mjs --report        (merge the two phases)
 //
 // Environment:
@@ -38,6 +51,7 @@ import { createHash } from "node:crypto";
 import { dirname, extname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { inflateSync } from "node:zlib";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = process.env.SANDBOX_EVIDENCE_OUT
@@ -57,6 +71,14 @@ const VIEWPORTS = [
   { width: 1280, height: 900 },
   { width: 390, height: 844 },
 ];
+
+/** The storage key the app's appearance preference lives under. NSH's `Storage`
+ * writes through the app's prefix (`nsh:com.fde2e.keel:`): the bare
+ * `keel:appearance` a browser-side `localStorage.setItem` writes is never read
+ * by the app, which then stays on its launch appearance (dark). */
+const APPEARANCE_KEY = "nsh:com.fde2e.keel:keel:appearance";
+/** The locale seed the app reads at boot (same prefix). */
+const LOCALE_KEY = "nsh:com.fde2e.keel:keel:locale";
 
 /** One row per changed file: the surfaces it owns and the evidence that covers
  * it. `before` is the base-surfaces shot the phase captures (or "absent" for a
@@ -88,21 +110,33 @@ const CHANGED_FILES = [
 // path shape before it compares anything.
 const normalizeFile = (file) => file.replace(/^web\/web\//, "web/");
 
-const headSha = () => {
-  const result = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" });
-  return (result.stdout ?? "").trim() || "unknown";
+/** The checkout a packaged build came from: `--source` (absolute or relative to
+ * this repo) when given, this checkout otherwise. A before build lives in a
+ * worktree of its own, so its provenance must be that worktree's, not this one's. */
+const sourceCheckout = () => {
+  const argument = argValue("--source");
+  return argument ? resolve(ROOT, argument) : ROOT;
 };
-const treeDirty = () => {
-  const result = spawnSync("git", ["status", "--porcelain"], { cwd: ROOT, encoding: "utf8" });
-  // This script's own output directory is not source: a run refreshes it, and
-  // the files it writes next are the evidence the report is about.
-  const evidence = OUT.slice(ROOT.length + 1);
+const gitValue = (cwd, gitArgs) => {
+  const result = spawnSync("git", gitArgs, { cwd, encoding: "utf8" });
+  return (result.stdout ?? "").trim();
+};
+const sourceHead = (cwd) => gitValue(cwd, ["rev-parse", "HEAD"]) || "unknown";
+/** Is `clean` true when the checkout carries no source change? The script's own
+ * output directory is not source: a run refreshes it, and the files it writes
+ * next are the evidence the report is about. A before build in a sibling
+ * worktree has its own evidence path, which this filters against that checkout. */
+const treeDirty = (cwd) => {
+  const result = spawnSync("git", ["status", "--porcelain"], { cwd, encoding: "utf8" });
+  const evidence = OUT.startsWith(cwd) ? OUT.slice(cwd.length + 1) : null;
   return (result.stdout ?? "")
     .split("\n")
     .map((line) => line.slice(3).trim())
-    .filter((path) => path !== "" && !path.startsWith(evidence))
+    .filter((path) => path !== "" && (evidence === null || !path.startsWith(evidence)))
     .length > 0;
 };
+/** The worktree root's commit: what `-C <worktree>` reports. */
+const sourceSubject = (cwd) => gitValue(cwd, ["log", "-1", "--format=%h %s"]);
 
 function resolveBuild(argument) {
   if (!argument) return undefined;
@@ -128,6 +162,115 @@ function packageSha(site) {
   walk(site);
   return hash.digest("hex");
 }
+
+/** A 8-bit, non-interlaced RGB/RGBA PNG as width/height/channels/samples.
+ * Chrome's `Page.captureScreenshot` writes exactly that shape. */
+function decodePng(buffer) {
+  if (buffer.readUInt32BE(0) !== 0x89504e47) throw new Error("not a PNG");
+  let position = 8;
+  let width = 0;
+  let height = 0;
+  let colorType = 0;
+  let bitDepth = 0;
+  let interlace = 0;
+  const idat = [];
+  while (position < buffer.length) {
+    const length = buffer.readUInt32BE(position);
+    const type = buffer.toString("ascii", position + 4, position + 8);
+    const data = buffer.subarray(position + 8, position + 8 + length);
+    if (type === "IHDR") {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      bitDepth = data[8];
+      colorType = data[9];
+      interlace = data[12];
+    } else if (type === "IDAT") idat.push(data);
+    else if (type === "IEND") break;
+    position += 12 + length;
+  }
+  if (bitDepth !== 8 || interlace !== 0 || (colorType !== 2 && colorType !== 6)) {
+    throw new Error(`unsupported PNG: depth=${bitDepth} color=${colorType} interlace=${interlace}`);
+  }
+  const channels = colorType === 6 ? 4 : 3;
+  const stride = width * channels;
+  const raw = inflateSync(Buffer.concat(idat));
+  const out = Buffer.alloc(height * stride);
+  let cursor = 0;
+  let previous = Buffer.alloc(stride);
+  for (let y = 0; y < height; y += 1) {
+    const filter = raw[cursor];
+    cursor += 1;
+    const row = raw.subarray(cursor, cursor + stride);
+    cursor += stride;
+    const current = Buffer.alloc(stride);
+    for (let x = 0; x < stride; x += 1) {
+      const left = x >= channels ? current[x - channels] : 0;
+      const up = previous[x];
+      const upLeft = x >= channels ? previous[x - channels] : 0;
+      let value = row[x];
+      if (filter === 1) value += left;
+      else if (filter === 2) value += up;
+      else if (filter === 3) value += (left + up) >> 1;
+      else if (filter === 4) {
+        const p = left + up - upLeft;
+        const pa = Math.abs(p - left);
+        const pb = Math.abs(p - up);
+        const pc = Math.abs(p - upLeft);
+        value += pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft;
+      }
+      current[x] = value & 0xff;
+    }
+    current.copy(out, y * stride);
+    previous = current;
+  }
+  return { width, height, channels, samples: out };
+}
+
+/** How two same-size PNGs differ, in decoded pixels (a byte-identical pair
+ * reports 0). `changedRatio` counts pixels whose RGB differs; `meanLuma` is the
+ * whole-image luma mean, so a light/dark pair is a measured claim. */
+function pixelDiff(fileA, fileB) {
+  const a = decodePng(readFileSync(fileA));
+  const b = decodePng(readFileB);
+  if (a.width !== b.width || a.height !== b.height) {
+    return { same: false, reason: `different size ${a.width}x${a.height} vs ${b.width}x${b.height}` };
+  }
+  const luma = (image, pixel) => {
+    const at = pixel * image.channels;
+    return 0.2126 * image.samples[at] + 0.7152 * image.samples[at + 1] + 0.0722 * image.samples[at + 2];
+  };
+  let changed = 0;
+  let maxDelta = 0;
+  for (let pixel = 0; pixel < a.width * a.height; pixel += 1) {
+    const atA = pixel * a.channels;
+    const atB = pixel * b.channels;
+    const delta = Math.max(
+      Math.abs(a.samples[atA] - b.samples[atB]),
+      Math.abs(a.samples[atA + 1] - b.samples[atB + 1]),
+      Math.abs(a.samples[atA + 2] - b.samples[atB + 2]),
+    );
+    if (delta > 0) changed += 1;
+    if (delta > maxDelta) maxDelta = delta;
+  }
+  let meanA = 0;
+  let meanB = 0;
+  for (let pixel = 0; pixel < a.width * a.height; pixel += 1) {
+    meanA += luma(a, pixel);
+    meanB += luma(b, pixel);
+  }
+  const total = a.width * a.height;
+  return {
+    same: changed === 0,
+    width: a.width,
+    height: a.height,
+    changedPixels: changed,
+    changedRatio: Number((changed / total).toFixed(4)),
+    maxDelta,
+    meanLuma: { a: Number((meanA / total).toFixed(2)), b: Number((meanB / total).toFixed(2)) },
+  };
+}
+
+const fileSha = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -413,13 +556,19 @@ const clickTextExpression = (text) => `(() => {
 })()`;
 
 async function runPhase() {
-  if (!PHASE) throw new Error("usage: --phase before|after --dist <dir>");
+  if (!PHASE) throw new Error("usage: --phase before|after --dist <dir> --source <checkout>");
   const site = resolveBuild(argValue("--dist"));
   if (!site) throw new Error("a packaged web build is required: --dist <dir>");
+  // Provenance comes from the checkout the build came from, never from this
+  // checkout's HEAD: a before build in a sibling worktree would otherwise claim
+  // a commit it was not built at.
+  const source = sourceCheckout();
+  if (!existsSync(source)) throw new Error(`--source checkout not found: ${source}`);
   mkdirSync(SHOTS, { recursive: true });
   const sha = packageSha(site);
-  const head = headSha();
-  const dirty = treeDirty();
+  const head = sourceHead(source);
+  const dirty = treeDirty(source);
+  const subject = sourceSubject(source);
   const { mkdtempSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const profile = mkdtempSync(join(tmpdir(), "keel-sandbox-evidence-"));
@@ -430,6 +579,9 @@ async function runPhase() {
   const shots = [];
   const checks = [];
   const failed = [];
+  /** Every `open()` records whether the page applied the requested scheme; the
+   * report summarizes it so a "light" shot can never be an unapplied duplicate. */
+  const appliedChecks = [];
   const check = (name, ok, detail) => {
     checks.push({ name, ok: !!ok, detail });
     if (!ok) failed.push(`${name}: ${detail}`);
@@ -478,18 +630,38 @@ async function runPhase() {
     await send("Page.navigate", { url: `${base}${path}?${query.toString()}` });
     await waitFor("document.readyState === 'complete'");
     await pause(400);
-    // Appearance follows the stored preference (the system bar writes it).
-    await evaluate(`localStorage.setItem('keel:appearance', ${JSON.stringify(theme)}); window.location.reload(); true`);
+    // Appearance follows the stored preference (the settings page writes it).
+    // NSH's Storage is namespaced: the app reads `keel:appearance` under
+    // `nsh:com.fde2e.keel:`, so a bare key would leave it on the launch
+    // appearance (dark) and every "light" shot would be a dark duplicate.
+    await evaluate(`localStorage.setItem(${JSON.stringify(APPEARANCE_KEY)}, ${JSON.stringify(theme)}); window.location.reload(); true`);
     await waitFor("document.readyState === 'complete'");
     await pause(500);
+    // Prove the scheme actually reached the rendered root: a stored preference
+    // the page never applied is the failure mode this check exists for.
+    const applied = await evaluate(`(() => {
+      const root = document.querySelector('.nsh-root');
+      const stored = localStorage.getItem(${JSON.stringify(APPEARANCE_KEY)});
+      return {
+        light: !!root && root.classList.contains('nsh-scheme-light'),
+        dark: !!root && root.classList.contains('nsh-scheme-dark'),
+        stored,
+        scheme: document.querySelector('meta[name="color-scheme"]')?.content ?? null,
+      };
+    })()`);
+    const wantsLight = theme === "light";
+    const appliedOk = wantsLight ? applied.light === true && applied.dark === false : applied.dark === true && applied.light === false;
+    appliedChecks.push({ theme, viewport: viewport.width, appliedOk, detail: applied });
+    if (!appliedOk) failed.push(`appearance ${viewport.width}/${theme}: the page did not apply the stored scheme (${JSON.stringify(applied)})`);
   };
   const shot = async (name, viewport, theme) => {
     const facts = await evaluate("({ text: document.body.innerText, width: innerWidth, bodyWidth: document.documentElement.scrollWidth })");
     check(`${name} ${viewport.width}/${theme}: no horizontal overflow`, facts.bodyWidth <= facts.width + 1, `${facts.width} vs ${facts.bodyWidth}`);
     const { data } = await send("Page.captureScreenshot", { format: "png", fromSurface: true });
     const file = `${PHASE}-${theme}-${viewport.width}-${name}.png`;
-    writeFileSync(join(SHOTS, file), Buffer.from(data, "base64"));
-    shots.push({ name, file, theme, width: viewport.width, phase: PHASE });
+    const path = join(SHOTS, file);
+    writeFileSync(path, Buffer.from(data, "base64"));
+    shots.push({ name, file, theme, width: viewport.width, phase: PHASE, sha256: fileSha(path) });
     return facts;
   };
 
@@ -641,7 +813,27 @@ async function runPhase() {
   const phaseFile = join(OUT, `phase-${PHASE}.json`);
   writeFileSync(
     phaseFile,
-    `${JSON.stringify({ phase: PHASE, generatedAt: new Date().toISOString(), sourceHead: head, treeDirty: dirty, packageSha: sha, build: site, shots, checks, failed }, null, 2)}\n`,
+    `${JSON.stringify(
+      {
+        phase: PHASE,
+        generatedAt: new Date().toISOString(),
+        // What this build actually was: the checkout it came from, its commit,
+        // whether that checkout carried uncommitted source, and the package's
+        // own sha256. Nothing here is inherited from another checkout.
+        source: source,
+        sourceHead: head,
+        sourceSubject: subject,
+        treeDirty: dirty,
+        packageSha: sha,
+        build: site,
+        appliedAppearance: appliedChecks,
+        shots,
+        checks,
+        failed,
+      },
+      null,
+      2,
+    )}\n`,
   );
   if (failed.length) {
     for (const line of failed) console.error(`FAIL ${line}`);
@@ -679,6 +871,54 @@ function writeReport() {
   const uncovered = rows.filter((row) => !row.ok);
   const checks = [...before.checks.map((c) => ({ ...c, phase: "before" })), ...after.checks.map((c) => ({ ...c, phase: "after" }))];
   const failed = checks.filter((check) => !check.ok);
+  // Every dark/light pair must be a real pair: different bytes and a
+  // measurable pixel difference. A pair that matches byte-for-byte means the
+  // stored appearance never reached the page (the app reads the preference
+  // under NSH's `nsh:com.fde2e.keel:` prefix), so the evidence would claim a
+  // light theme nobody rendered.
+  const pairs = [];
+  for (const dark of shots.filter((shot) => shot.theme === "dark")) {
+    const lightName = `${dark.phase}-light-${dark.width}-${dark.name}.png`;
+    const light = shots.find((shot) => shot.file === lightName);
+    if (!light) {
+      pairs.push({ phase: dark.phase, name: dark.name, width: dark.width, ok: false, reason: "no light counterpart" });
+      continue;
+    }
+    const darkPath = join(SHOTS, dark.file);
+    const lightPath = join(SHOTS, light.file);
+    const diff = pixelDiff(darkPath, lightPath);
+    const differentBytes = fileSha(darkPath) !== fileSha(lightPath);
+    const ok = differentBytes && diff.same === false;
+    pairs.push({
+      phase: dark.phase,
+      name: dark.name,
+      width: dark.width,
+      dark: { file: dark.file, sha256: fileSha(darkPath) },
+      light: { file: light.file, sha256: fileSha(lightPath) },
+      differentBytes,
+      pixelDiff: diff,
+      ok,
+      reason: ok ? "dark and light differ" : differentBytes ? "bytes differ but every pixel matches" : "byte-identical files",
+    });
+  }
+  const identicalPairs = pairs.filter((pair) => !pair.ok);
+  // The before build must be the base the branch was cut from: a descendant of
+  // the after head cannot be a before.
+  const ancestry = (() => {
+    const base = String(before.sourceHead ?? "");
+    const head = String(after.sourceHead ?? "");
+    if (!base || !head) return { ok: false, base, head, detail: "a phase has no source head" };
+    const baseShort = base.slice(0, 8);
+    const headShort = head.slice(0, 8);
+    const isAncestor = (ancestor, descendant) =>
+      spawnSync("git", ["merge-base", "--is-ancestor", ancestor, descendant], { cwd: ROOT, encoding: "utf8" }).status === 0;
+    if (isAncestor(base, head)) return { ok: true, base, head, baseShort, headShort, detail: `${baseShort} is an ancestor of ${headShort}` };
+    if (isAncestor(head, base)) {
+      return { ok: false, base, head, baseShort, headShort, detail: `${baseShort} is a DESCENDANT of ${headShort}: a before build cannot postdate its after` };
+    }
+    return { ok: false, base, head, baseShort, headShort, detail: `${baseShort} and ${headShort} are unrelated` };
+  })();
+  const appearanceApplied = [...(before.appliedAppearance ?? []), ...(after.appliedAppearance ?? [])];
   const report = {
     generatedAt: new Date().toISOString(),
     baseHead: before.sourceHead,
@@ -686,10 +926,40 @@ function writeReport() {
     treeDirty: after.treeDirty,
     beforePackageSha: before.packageSha,
     afterPackageSha: after.packageSha,
+    outcome: {
+      ok: uncovered.length === 0 && failed.length === 0 && identicalPairs.length === 0 && ancestry.ok && appearanceApplied.every((entry) => entry.appliedOk !== false),
+      uncovered: uncovered.length,
+      failedChecks: failed.length,
+      identicalThemePairs: identicalPairs.length,
+      ancestry: ancestry.ok,
+      appearanceApplied: appearanceApplied.every((entry) => entry.appliedOk !== false),
+    },
+    provenance: {
+      before: {
+        source: before.source,
+        head: before.sourceHead,
+        subject: before.sourceSubject,
+        treeDirty: before.treeDirty,
+        packageSha: before.packageSha,
+        build: before.build,
+      },
+      after: {
+        source: after.source,
+        head: after.sourceHead,
+        subject: after.sourceSubject,
+        treeDirty: after.treeDirty,
+        packageSha: after.packageSha,
+        build: after.build,
+      },
+      ancestry,
+    },
     widths: VIEWPORTS.map((viewport) => viewport.width),
     themes: THEMES,
+    appearanceApplied,
     checks,
     shots,
+    themePairs: pairs,
+    identicalThemePairs: identicalPairs,
     files: rows,
     uncovered: uncovered.map((row) => row.file),
     failed,
@@ -721,6 +991,12 @@ function writeReport() {
         `<tr class="${check.ok ? "ok" : "bad"}"><td>${check.ok ? "PASS" : "FAIL"}</td><td>${esc(check.phase)}</td><td>${esc(check.name)}</td><td class="mono">${esc(check.detail)}</td></tr>`,
     )
     .join("\n");
+  const pairRows = pairs
+    .map(
+      (pair) =>
+        `<tr class="${pair.ok ? "ok" : "bad"}"><td>${pair.ok ? "PASS" : "FAIL"}</td><td>${esc(pair.phase)}</td><td class="mono">${esc(pair.name)} · ${pair.width}px</td><td class="mono">${esc(pair.reason)}${pair.pixelDiff && pair.pixelDiff.changedRatio !== undefined ? ` · 像素差 ${pair.pixelDiff.changedRatio} · maxΔ ${pair.pixelDiff.maxDelta}` : ""}</td></tr>`,
+    )
+    .join("\n");
   const html = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8" /><title>Sandbox/Device read surfaces · evidence</title>
 <style>
@@ -736,21 +1012,46 @@ figure img{display:block;width:100%;height:auto}figcaption{padding:6px 10px;colo
 </style></head><body>
 <h1>Sandbox / Device read surfaces · keel-work-ia C.4</h1>
 <p>Generated ${esc(report.generatedAt)} by <span class="mono">scripts/sandbox-ui-evidence.mjs</span> from two packaged web builds.
-Base head <span class="mono">${esc(report.baseHead)}</span> · after head <span class="mono">${esc(report.head)}</span>${report.treeDirty ? " (working tree dirty)" : ""}.
-Package sha256: before <span class="mono">${esc(report.beforePackageSha)}</span> · after <span class="mono">${esc(report.afterPackageSha)}</span>.</p>
-<p><strong>${checks.filter((c) => c.ok).length}/${checks.length}</strong> checks passed · <strong>${shots.length}</strong> screenshots at 1280 / 390 × dark / light · <strong>UNCOVERED=${uncovered.length}</strong>.</p>
+Before: <span class="mono">${esc(report.provenance.before.head)}</span> built from <span class="mono">${esc(report.provenance.before.source)}</span>
+(${report.provenance.before.treeDirty ? "working tree dirty" : "clean tree"}, package sha256 <span class="mono">${esc(report.beforePackageSha)}</span>).
+After: <span class="mono">${esc(report.provenance.after.head)}</span> built from <span class="mono">${esc(report.provenance.after.source)}</span>
+(${report.provenance.after.treeDirty ? "working tree dirty" : "clean tree"}, package sha256 <span class="mono">${esc(report.afterPackageSha)}</span>).
+Ancestry: <span class="mono">${esc(report.provenance.ancestry.detail)}</span>.</p>
+<p><strong>${checks.filter((c) => c.ok).length}/${checks.length}</strong> checks passed · <strong>${shots.length}</strong> screenshots at 1280 / 390 × dark / light · <strong>UNCOVERED=${uncovered.length}</strong> ·
+<strong>theme pairs differing=${pairs.length - identicalPairs.length}/${pairs.length}</strong> · <strong>outcome=${report.outcome.ok ? "PASS" : "FAIL"}</strong>.</p>
+<p>每个 dark/light 对都按解码后的像素断言：文件 sha256 不同，且至少一个像素的 RGB 不同（<span class="mono">report.json</span> 的 <span class="mono">themePairs</span> 记录 sha256、像素差比例与 maxΔ）。外观偏好写在 NSH 的命名空间键 <span class="mono">nsh:com.fde2e.keel:keel:appearance</span>，每次 open 都断言 <span class="mono">.nsh-root</span> 的 scheme class 真的换到了请求的主题。</p>
 <h2>Changed files · before / after</h2>
 <p>每次截图都是真实打包页面（<span class="mono">?fixture=1</span> 开发态身份 + 本脚本提供的设备/Sandbox HTTP 服务）。「新增文件」表示基线没有这个面，before 无可截图的对象。</p>
 <table><thead><tr><th>file</th><th>before</th><th>after</th></tr></thead><tbody>${fileRows}</tbody></table>
+<h2>Theme pairs</h2><table><thead><tr><th></th><th>phase</th><th>shot</th><th>measurement</th></tr></thead><tbody>${pairRows}</tbody></table>
 <h2>Checks</h2><table><thead><tr><th></th><th>phase</th><th>check</th><th>detail</th></tr></thead><tbody>${checkRows}</tbody></table>
 ${groups.join("\n")}
 </body></html>
 `;
   writeFileSync(join(OUT, "report.html"), html);
-  console.log(`report: ${join(OUT, "report.html")} — checks ${checks.filter((c) => c.ok).length}/${checks.length}, shots ${shots.length}, uncovered=${uncovered.length}`);
-  if (uncovered.length || failed.length) {
+  // The machine-readable summary: one line a reviewer (or a gate) can read
+  // without opening the HTML.
+  const summary = {
+    script: "scripts/sandbox-ui-evidence.mjs",
+    report: join(OUT, "report.json"),
+    html: join(OUT, "report.html"),
+    before: { head: report.provenance.before.head, source: report.provenance.before.source, treeDirty: report.provenance.before.treeDirty, packageSha: report.beforePackageSha },
+    after: { head: report.provenance.after.head, source: report.provenance.after.source, treeDirty: report.provenance.after.treeDirty, packageSha: report.afterPackageSha },
+    ancestry: report.provenance.ancestry,
+    checks: { passed: checks.filter((c) => c.ok).length, total: checks.length, failed: failed.map((check) => check.name) },
+    shots: { total: shots.length, widths: report.widths, themes: report.themes },
+    themePairs: { total: pairs.length, differing: pairs.length - identicalPairs.length, identical: identicalPairs.map((pair) => `${pair.phase} ${pair.width} ${pair.name}`) },
+    appearanceApplied: appearanceApplied.filter((entry) => entry.appliedOk !== true).map((entry) => `${entry.viewport}/${entry.theme}`),
+    uncovered: report.uncovered,
+    outcome: report.outcome,
+  };
+  console.log(`report: ${join(OUT, "report.html")} — checks ${checks.filter((c) => c.ok).length}/${checks.length}, shots ${shots.length}, uncovered=${uncovered.length}, themePairs differing=${pairs.length - identicalPairs.length}/${pairs.length}, ancestry=${ancestry.ok ? "ok" : "FAIL"}`);
+  console.log(`summary ${JSON.stringify(summary)}`);
+  if (report.outcome.ok !== true) {
     for (const row of uncovered) console.error(`UNCOVERED ${row.file}`);
     for (const check of failed) console.error(`FAIL ${check.name}: ${check.detail}`);
+    for (const pair of identicalPairs) console.error(`IDENTICAL THEME PAIR ${pair.phase} ${pair.width} ${pair.name}: ${pair.reason}`);
+    if (!ancestry.ok) console.error(`ANCESTRY ${ancestry.detail}`);
     process.exit(1);
   }
 }
