@@ -1,0 +1,155 @@
+# Tasks: keel-notify-devices
+
+> Issue: jixoai/keel#349 · 基线 `main` @ `49632345` · 每步验证命令默认在仓库根执行。
+> 顺序：存储 → 在线 → Pusher → HTTP → 测试 → 文档。只有本文件及
+> `proposal.md`/`design.md`/`specs/**` 属于本次文档提交；`internal/**` 由后续实现提交完成。
+
+## 1. 存储：设备订阅表（PG + SQLite）
+
+- [ ] 1.1 `internal/store/schema.sql`：新增 `notification_devices` 表与
+      `notification_devices_by_endpoint` 唯一索引、`notification_devices_by_account`
+      列表索引、`notification_devices_active` 部分索引；字段与约束按
+      `design.md` §1.1。验证：在空 PG 库与已有库各跑一次 `store.Migrate`，
+      `\d notification_devices` 与索引齐全。
+- [ ] 1.2 `internal/store/notification_devices.go`：`NotificationDeviceRecord` 与
+      PG SQL（upsert 双键、list keyset、get、disable、gone、touch、list active）。
+      所有语句带 `tenant_id`，账号谓词按 design §1.2。验证：
+      `go test ./internal/store -run 'NotificationDevice'`（PG 套件按既有
+      `KEEL_TEST_DSN` 约定 skip）。
+- [ ] 1.3 `internal/store/sqlite_notification_devices.go`：用
+      `withTenantWrite`/`tenantDB` 实现同一组方法；时间戳用 Unix micros，JSON
+      不适用（本表无 JSON 列）。验证：SQLite 单测覆盖 upsert/rebind/disable/touch。
+- [ ] 1.4 `internal/store/sqliteadapter/schema.go`：新增 `tenantSchemaV28`，
+      `tenantSpec.version` 27 → 28，登记 `{version: 28, statements:
+      tenantSchemaV28}`，`requiredTables` 加 `notification_devices`；新增
+      `schema_v28_test.go` 并把 `schema_release_upgrade_test.go` 的升级断言扩到 v28。
+      验证：`go test ./internal/store/sqliteadapter`。
+- [ ] 1.5 `internal/store/rls.go`：`rlsTenantTables` 加 `notification_devices`；
+      确认 tenant guard 自动为该表生成触发器（非空 `tenant_id`）。
+      验证：`go test ./internal/store -run 'RLS|TenantGuard'`（PG 环境）。
+- [ ] 1.6 订阅 upsert 的并发/幂等测试：同 deviceId 重复、同 endpoint 换
+      deviceId、device 行与 endpoint 行同时存在时合并为一行、跨账号重绑、并发两次
+      upsert 最后只有一行。验证：
+      `go test ./internal/store -run 'NotificationDeviceUpsert' -count=10`。
+
+## 2. 在线：hub 连接登记
+
+- [ ] 2.1 `internal/httpapi/hub.go`：在 `Hub` 增加 presence map 与
+      `RegisterDevice(tenant, account, session, device)` 返回 release、
+      `DeviceOnline`、`DeviceOnlineForSession`；引用计数、零引用删除。
+      验证：`go test ./internal/httpapi -run 'Presence|DeviceOnline'`。
+- [ ] 2.2 `internal/httpapi/server.go` `streamEvents`：SSE 准入后读取
+      `X-Keel-Device-ID` 或 `?deviceId=`，从 `auth.PrincipalFromContext` 取
+      account，登记并在流结束时 release；无 device id 不登记。
+      验证：httptest 开两条流、关闭一条，online 仍为 true；全关为 false。
+- [ ] 2.3 `internal/store.TouchNotificationDevice`：`last_seen_at` 条件更新
+      （`last_seen_at < now-5m`），SSE 登记时异步调用；失败只记日志，不影响流。
+      验证：连续两次 touch 只写一次；跨账号 device 不更新。
+- [ ] 2.4 session-scoped 语义测试：设备 A 打开 session 1、设备 B 打开 session 2；
+      对 session 1 的投递只把 A 视为 online。验证：
+      `go test ./internal/httpapi -run 'SessionScoped'`。
+
+## 3. Web Push：Pusher 与 VAPID
+
+- [ ] 3.1 `internal/webpush/endpoint.go`：HTTPS/无 userinfo/无 fragment/公网地址
+      校验（显式非 443 公网端口允许，与产品 BFF 对齐）；注入 resolver 便于测试；
+      供订阅与投递复用。验证：表驱动用例覆盖 127.0.0.1、10/8、169.254/16、::1、
+      fc00::/7、内网域名、https 正常、http 拒绝。
+- [ ] 3.2 `internal/webpush/keys.go`：严格 base64url、p256dh 65 字节未压缩点
+      且在 P-256 曲线上、auth 16–64 字节；订阅与投递共用。
+      验证：off-curve 65 字节点被拒；长度/字符集边界用例。
+- [ ] 3.3 `internal/webpush/encrypt.go`：RFC 8291 `aes128gcm`（ECDH + HKDF +
+      AES-128-GCM），载荷 JSON 与 3072 字节截断（UTF-8 rune 边界）。
+      验证：RFC 8291 Appendix A 测试向量逐字节相等；`utf8.Valid` 断言。
+- [ ] 3.4 `internal/webpush/vapid.go`：ES256 JWT（`aud`=endpoint origin，`exp`≤1h，
+      `sub`），公钥/私钥/subject 启动校验（all-or-none、公私钥匹配），JWT 按 origin
+      缓存且有界。验证：用公钥验签；错误 aud/过期/缺 sub 的负控；部分配置或公私钥
+      不匹配时启动失败。
+- [ ] 3.5 `internal/webpush/pusher.go`：实现 `notify.Pusher`；解析 session 的收件
+      账号（`CreatedByAccountID` 优先，回退 `AccountID`），列活跃设备，按
+      `DeviceOnlineForSession` 跳过在线设备，逐设备发送，分类
+      2xx/404/410/401/403/413/429/5xx/timeout，410/404 调
+      `MarkNotificationDeviceGone`；有界并发、每请求超时与总扇出 deadline
+      （未触达设备记 not_attempted）。
+      验证：fake push service 的每种状态码都有 target 结果；410 后设备 disabled；
+      人类会话选择 created_by 账号而不是 Bot owner 账号。
+- [ ] 3.6 VAPID 环境配置：`KEEL_WEBPUSH_VAPID_*` 解析、私钥不落库/日志/响应；
+      未配置时 `webpush_unconfigured`，部分配置启动失败。验证：
+      `go test ./internal/webpush -run 'VAPIDConfig'`。
+- [ ] 3.7 `cmd/keel/serve.go`：构造 `webpush.Pusher`，与 native pusher 组成
+      `compositePusher`（按 `req.Channel` 分派，未知 channel 记 gap），注入
+      `notify.Options.Pusher`/`Devices` 与 `harnessapi.Config`。验证：
+      `go test ./cmd/keel -run 'Notify'`。
+
+## 4. 通知投递语义
+
+- [ ] 4.1 `internal/notify/notify.go`：`PushTarget`、`PushResult.Targets`、
+      `PushRecord.Targets`、`PushSkipped = "skipped"`；`deliverPush` 合并 target
+      结果；`finishPush` 把 targets 写进行与 `notification.push_sent` payload。
+      验证：`go test ./internal/notify`。
+- [ ] 4.2 `notify.View` 增加派生 `Delivery` 摘要（status/channel/gap/attemptedAt/
+      counts/targets），原始 `Push` 保留；`delivery` 在窗口前为 pending，被 ack
+      消费且未推送时为 consumed。验证：golden JSON 用例覆盖
+      pending/sent/degraded/skipped/consumed。
+- [ ] 4.3 `internal/notify/devices.go`：`DeviceStore` 接口、订阅/列表/停用/
+      活跃列表方法；`Service` 在 `ListDevices` 里填 `online`（`Presence` 接口），
+      在订阅/停用里做账号边界与校验。验证：`go test ./internal/notify -run 'Device'`。
+- [ ] 4.4 幂等/崩溃回归：扩展现有 `TestRestartDoesNotRepush` 与
+      `TestCrashBetweenClaimAndRecordIsHonest`，加入 webpush targets；claim 后
+      后继进程零 pusher 调用且 `push_result_unknown`。验证：
+      `go test ./internal/notify -run 'Repush|Crash'`。
+- [ ] 4.5 多设备语义：一在线一离线 → 仅离线设备收到 HTTP，记录
+      `sent`+`skipped_online`；全在线 → `skipped`；无设备 → `webpush_no_devices`；
+      未配置 → `webpush_unconfigured`。验证：`go test ./internal/notify -run 'WebPush'`。
+
+## 5. HTTP：管理读面与写面
+
+- [ ] 5.1 `internal/harnessapi/notifications.go`：新增
+      `POST /v1/notifications/devices`、`GET /v1/notifications/devices`、
+      `POST /v1/notifications/devices/{deviceId}/disable`、
+      `GET /v1/notifications/vapid`；请求/响应按 design §5，错误映射
+      400/401/403/404/409/503。验证：`go test ./internal/harnessapi -run 'NotificationDevice'`。
+- [ ] 5.2 列表分页：`limit` 1–100、`cursor` keyset、`includeDisabled`/`activeOnly`、
+      `accountId`/`all` 的权限检查；默认只返回 principal.AccountID。验证：
+      两页翻页无重复/无遗漏；viewer 指定他人 accountId 返回 403。
+- [ ] 5.3 `POST .../disable`：账号内幂等；跨账号需 `account.manage`（或超管），
+      否则 403；禁止硬删除。验证：重复停用 200；他人设备 403；不存在 404。
+- [ ] 5.4 `GET /v1/notifications`：每个 View 带 `delivery` 摘要，保留既有
+      session 可见性过滤；未授权 session 仍不可见。验证：既有测试全绿 + 新增
+      delivery 断言。
+- [ ] 5.5 `internal/accessgate/matrix.go`：四条新路由登记
+      （devices GET/POST、disable POST、vapid GET）；`internal/httpapi`
+      freeze/route coverage 测试更新。验证：`go test ./internal/accessgate ./internal/httpapi`。
+- [ ] 5.6 `internal/access/keys.go`：`notification.write` 的显示描述扩为
+      「Acknowledge notifications and manage push devices」；不新增 key。同步
+      `web/src/data/permission-catalog.ts`、`web/locales/{zh-CN,en}.json` 的
+      `identity.capability.notification_write` 文案。验证：`go test ./internal/access`；
+      web 侧如本机可跑则 `nsh test --target tui`，否则记录未跑原因。
+- [ ] 5.7 认证边界：新路由不在 `notificationTokenRoute` 匿名白名单；未登录
+      401；无 key 403；token 路由 open/pixel 行为不变。验证：
+      `go test ./cmd/keel -run 'Auth.*Notification|Anonymous'`。
+
+## 6. 验收与证据
+
+- [ ] 6.1 单测/包测：`gofmt -l .` 无输出；`go vet ./...`；
+      `go test ./internal/notify ./internal/webpush ./internal/store
+      ./internal/store/sqliteadapter ./internal/harnessapi ./internal/httpapi
+      ./internal/accessgate ./internal/access ./cmd/keel`。
+- [ ] 6.2 PG 双实现：设置 `KEEL_TEST_DSN` 跑 `internal/store`/`internal/notify`
+      的 PG 套件；无 DSN 时按既有约定 skip，并在报告里注明。
+- [ ] 6.3 E2E 浏览器/客户端：订阅两台设备（一台保持会话 SSE，一台关闭）；
+      触发 due 通知；断言在线设备只收到 SSE/页内、离线设备收到一次 Web Push；
+      410 后管理面显示 disabled；`kill -9` 重启后无第二次推送。证据：
+      脚本生成的 HTML 图文报告（每步截图/请求日志），不手写。
+- [ ] 6.4 安全负控：私网 endpoint/off-curve key/错误 VAPID 被拒；日志与
+      API 响应中 grep 不到 `p256dh`、`auth`、完整 endpoint、私钥。
+- [ ] 6.5 `openspec validate keel-notify-devices --strict` 通过。
+- [ ] 6.6 文档：`docs/HARNESS.md` 通知小节补设备/在线/VAPID/管理面；
+      `docs/RUNBOOK.md` 补 VAPID 配置与轮换、410 观察、跨副本限制。
+
+## 7. 收口
+
+- [ ] 7.1 PR 正文引用 #349，写清行为变化、file:line、测试输出、证据路径；
+      独立子代理复核 P0/P1=0 后合并。
+- [ ] 7.2 合并后归档 change 到 `openspec/specs/harness-core/spec.md`，更新
+      `openspec/changes/MAINLINE.md` 板面。
