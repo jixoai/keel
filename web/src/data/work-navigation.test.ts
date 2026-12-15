@@ -108,6 +108,39 @@ test("work navigation: stale pin order refreshes server state after 409", async 
   expect(workNavigation.pins()).toEqual({ sortVersion: 5, pins: [{ sessionId: "session-server-order", pinnedAt: "2026-12-03T00:00:00Z", sortKey: 1, sortVersion: 5 }] });
 });
 
+test("work navigation: a failed refresh clears the stale Projects rows/details and surfaces the Pin read error", async () => {
+  grant();
+  let fail = false;
+  const api = apiFor();
+  api.listProjects = async () => {
+    if (fail) throw new Error("项目读取失败");
+    return [project];
+  };
+  api.listSessionPins = async () => {
+    if (fail) throw new Error("置顶读取失败");
+    return initialPins;
+  };
+  workNavigation.setApiForTest(api);
+
+  await workNavigation.refresh();
+  expect(workNavigation.projects().map((row) => row.projectId)).toEqual(["project-a"]);
+  expect(workNavigation.projectDetails()["project-a"]).toBeDefined();
+  expect(workNavigation.pins().pins.map((pin) => pin.sessionId)).toEqual(["session-old"]);
+  expect(workNavigation.projectsError()).toBe(null);
+  expect(workNavigation.pinsError()).toBe(null);
+
+  // A refresh whose reads fail leaves no trustworthy projection: the error
+  // faces replace the previous rows instead of sitting beside them.
+  fail = true;
+  await workNavigation.refresh();
+  expect(workNavigation.projects()).toEqual([]);
+  expect(workNavigation.projectDetails()).toEqual({});
+  expect(workNavigation.projectsError()).toContain("项目读取失败");
+  expect(workNavigation.projectsResolved()).toBe(true);
+  // The Pin snapshot is a separate read: its failure is reported, not swallowed.
+  expect(workNavigation.pinsError()).toContain("置顶读取失败");
+});
+
 test("work navigation: a session teardown clears the search text and project draft", () => {
   workNavigation.searchText.set("发布");
   workNavigation.createOpen.set(true);

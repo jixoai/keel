@@ -56,6 +56,7 @@ import { FreezeDialog } from "./src/screens/session-freeze";
 import { SystemBar, SystemBarOverlays } from "./src/screens/system-bar";
 import { restoreSoundPreferences } from "./src/data/sound";
 import { canShareResource, openSessionShare } from "./src/data/shares";
+import { can } from "./src/data/permissions";
 import { applyPluginInventory, installPluginRuntime } from "./src/plugins";
 import { restoreAppearance } from "./src/ui/appearance";
 import { restoreLocale } from "./src/ui/locale";
@@ -452,12 +453,16 @@ function Workspace() {
   return (
     <WorkspaceShell
       testID="workspace-shell"
-      header={singleColumn() && screen() === "list" ? undefined : <WorkspaceHeader />}
+      header={singleColumn() && (screen() === "list" || !can("session.read")) ? undefined : <WorkspaceHeader />}
       sidebar={
         singleColumn() ? undefined : <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide />
       }
       main={
-        singleColumn() && screen() === "list" ? (
+        // The permission is the render authority for the conversation: losing
+        // session.read (a permissions fact closes the session in the identity
+        // stream) must not leave the open transcript as the single column's
+        // main area. The list's own permission face explains the state.
+        singleColumn() && (screen() === "list" || !can("session.read")) ? (
           <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide={false} />
         ) : (
           // The same component a downstream host compiles: the app's shell

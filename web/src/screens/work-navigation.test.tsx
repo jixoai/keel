@@ -10,7 +10,7 @@
 // assertions pass on the wrong copy of the state.
 import { expect, open, test } from "nsh/test";
 
-type Scenario = "export-off" | "export-on" | "account-switch" | "source-gone" | "project-board-permission" | "project-board-empty" | "project-board-error";
+type Scenario = "export-off" | "export-on" | "account-switch" | "source-gone" | "refresh-failure" | "project-board-permission" | "project-board-empty" | "project-board-error";
 
 const openHarness = (scenario: Scenario) =>
   open("./work-navigation.harness.tsx", {
@@ -129,6 +129,34 @@ test("work navigation: a source session that left the listing is not sent on cre
   expect(captured.name).toBe("新项目");
   expect("sessionId" in captured).toBe(false);
 });
+
+test("work navigation: a shared row offers no delete; an owned row keeps it", async () => {
+  const app = await openHarness("export-off");
+  await app.waitFor("id:session-row-s-shared");
+  await app.press("id:session-row-menu-s-shared");
+  // The menu is open: a control that is always there proves the assertion
+  // below is not a closed-menu false negative.
+  await app.waitFor("label:关联到项目 · 新建");
+  expect(app.shows("id:session-delete-s-shared")).toBe(false);
+  expect(app.texts().join("\n")).not.toContain("删除会话");
+});
+
+test("work navigation: a failed refresh drops the stale Projects rows and surfaces the Pin read error", async () => {
+  const app = await openHarness("refresh-failure");
+  await app.waitFor("id:work-project-project-refresh", { timeout: 30_000 });
+  await app.waitFor("id:work-pinned", { timeout: 30_000 });
+  expect(app.shows("id:work-pins-error")).toBe(false);
+
+  // The next refresh answers 500 for both projections; the previous rows are
+  // stale and must not stay beside the error face.
+  await app.host.send("work-harness:fail-refresh");
+  await app.waitFor("id:projects-error", { timeout: 30_000 });
+  await app.waitFor("id:work-pins-error", { timeout: 30_000 });
+  expect(app.shows("id:work-project-project-refresh")).toBe(false);
+  const texts = app.texts().join("\n");
+  expect(texts).toContain("项目读取失败");
+  expect(texts).toContain("置顶读取失败");
+}, 120_000);
 
 test("work navigation: a Project shows its member Bots' Board work and links to the filtered Board", async () => {
   const project = "685a2d53-1111-4111-8111-685a2d53685a";

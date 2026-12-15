@@ -359,6 +359,11 @@ class IdentityStream {
         return;
       }
     }
+    // A permissions fact can revoke session.read while a session is open. The
+    // permission face is the authority: close the session so its transcript
+    // cannot outlive the key (DESIGN work-ia 687-689). This also covers a flush
+    // whose kind is not `permissions` but whose settled `can()` is already off.
+    if (!can("session.read") && store.activeId() !== null) store.closeSession();
     const safe = async (run: () => Promise<void>): Promise<void> => {
       try {
         await run();

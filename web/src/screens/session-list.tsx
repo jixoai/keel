@@ -96,7 +96,7 @@ import {
 import { sessionTitle } from "../ui/session-title";
 import { exportSummary, searchAvailable, sessionQueryAccess } from "../data/session-query";
 import { PluginSidebarSlot } from "../plugins/slots";
-import { requestDelete } from "./delete-dialog";
+import { canDeleteSession, requestDelete } from "./delete-dialog";
 import { canFreezeSession, openSessionFreeze } from "./session-freeze";
 import { isMobile } from "./books/common";
 
@@ -365,7 +365,9 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
                 onSelect={() => openSessionFreeze(row())}
               />
             </If>
-            <DropdownMenuItem label="删除会话" icon="trash" danger onSelect={openDelete} />
+            <If when={canDeleteSession(row())}>
+              <DropdownMenuItem label="删除会话" icon="trash" danger onSelect={openDelete} />
+            </If>
           </DropdownMenu>
         </If>
       </View>
@@ -387,7 +389,9 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
               onSelect={() => openSessionFreeze(row())}
             />
           </If>
-          <ContextMenuItem label="删除会话" icon="trash" danger onSelect={openDelete} />
+          <If when={canDeleteSession(row())}>
+            <ContextMenuItem label="删除会话" icon="trash" danger onSelect={openDelete} />
+          </If>
         </View>
       }
     />

@@ -36,6 +36,9 @@ import { WorkNavigation } from "./work-navigation";
 const scenario = () => String(host.params.scenario ?? "export-off");
 const exportOn = scenario() === "export-on";
 const apiScenario = scenario() === "source-gone" || scenario() === "account-switch";
+/** Scenario: the first project/pin read succeeds, then a host event makes the
+ * next refresh fail (the stale-data/error-face case). */
+const refreshScenario = scenario() === "refresh-failure";
 
 const capturedCreate = signal("");
 /** The icon save path renders a blob; this harness has no file endpoint, so it
@@ -118,6 +121,35 @@ const projectBoardWorkApi: WorkApi = {
   },
 };
 
+// Refresh-failure scenario: the first read answers a Project and one Pin; a
+// host event flips the read to failing, so a second `refresh()` proves the
+// screen must not keep the previous rows beside the error face.
+const refreshProject: WorkProject = {
+  projectId: "project-refresh",
+  name: "刷新失败项目",
+  description: "",
+  logo: {},
+  createdAt: "2026-12-14T09:00:00Z",
+  updatedAt: "2026-12-14T09:00:00Z",
+};
+const refreshDetail: ProjectDetail = { project: refreshProject, members: [], sessionIds: [] };
+let refreshFails = false;
+const refreshFailureApi: WorkApi = {
+  ...workApi,
+  async listProjects() {
+    if (refreshFails) throw new Error("项目读取失败");
+    return [refreshProject];
+  },
+  async getProjectDetail() {
+    if (refreshFails) throw new Error("项目详情读取失败");
+    return refreshDetail;
+  },
+  async listSessionPins(): Promise<PinSnapshot> {
+    if (refreshFails) throw new Error("置顶读取失败");
+    return { sortVersion: 2, pins: [{ sessionId: "s-work", pinnedAt: "2026-12-14T08:30:00Z", sortKey: 1, sortVersion: 2 }] };
+  },
+};
+
 const fetchStub: FetchLike = async (input) => {
   const path = String(input).split("?")[0];
   if (path === "/v1/sessions") return json(200, { sessions: [] });
@@ -135,7 +167,7 @@ store.identity.set({
   permissions: {},
 });
 setEffectivePermissions(
-  { "session.read": "own", "project.read": "own", "project.manage": "own", "session.pin": "own" },
+  { "session.read": "own", "session.delete": "own", "project.read": "own", "project.manage": "own", "session.pin": "own" },
   false,
 );
 store.mergeSessionsForTest([
@@ -144,6 +176,18 @@ store.mergeSessionsForTest([
     title: "发布准备",
     updatedAt: "2026-12-14T08:00:00Z",
     lastMessageAt: "2026-12-14T08:00:00Z",
+    // Owned by the signed-in account: the delete entry is owner-bound (P3-1).
+    ownerAccountId: "owner",
+    bot: { id: "bot-a", name: "运营助手", title: "运营" },
+  },
+  {
+    sessionId: "s-shared",
+    title: "同事的会话",
+    updatedAt: "2026-12-14T07:00:00Z",
+    lastMessageAt: "2026-12-14T07:00:00Z",
+    sharedWithMe: true,
+    ownerAccountId: "someone-else",
+    ownerDisplayName: "同事",
     bot: { id: "bot-a", name: "运营助手", title: "运营" },
   },
 ]);
@@ -181,12 +225,16 @@ if (boardScenario) {
   store.setBoardTransport(board);
 }
 
+if (refreshScenario) {
+  workNavigation.setApiForTest(refreshFailureApi);
+}
+
 // The Work surface's default mode is Bots; this harness reads the Sessions row
 // whose menu carries the export action. The Project section scenarios start in
 // Projects mode but the Project is expanded by the test after the async
 // projection arrives (a module-level toggle would be cleared by ensureLoaded's
 // first scope change).
-if (boardScenario) {
+if (boardScenario || refreshScenario) {
   workNavigation.selectMode("projects");
 } else {
   workNavigation.selectMode("sessions");
@@ -223,6 +271,10 @@ const stateLine = (): string => `state=${JSON.stringify({
 // events: a control button would sit behind the open sheet and be covered.
 host.on("work-harness:switch-account", () => switchAccount());
 host.on("work-harness:drop-source", () => store.sessions.set([]));
+host.on("work-harness:fail-refresh", () => {
+  refreshFails = true;
+  void workNavigation.refresh();
+});
 
 mount(() => (
   <View style={{ flex: 1 }}>

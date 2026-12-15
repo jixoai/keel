@@ -228,6 +228,12 @@ class WorkNavigationStore {
         this.projectsResolved.set(true);
       } catch (error) {
         if (live()) {
+          // A failed read must not leave the previous answer on screen as if it
+          // were current: the Projects surface's error face is the authority,
+          // and a later retry re-reads from scratch.
+          this.projects.set([]);
+          this.projectDetails.set({});
+          this.projectsLoaded = false;
           this.projectsError.set(errorMessageOf(error));
           this.projectsResolved.set(true);
         }
@@ -354,6 +360,12 @@ class WorkNavigationStore {
           this.projectsResolved.set(true);
         } catch (error) {
           if (live()) {
+            // Same rule as `ensureProjects`: a refresh that failed leaves no
+            // trustworthy rows or details, so the error face replaces them
+            // instead of sitting beside stale ones.
+            this.projects.set([]);
+            this.projectDetails.set({});
+            this.projectsLoaded = false;
             this.projectsError.set(errorMessageOf(error));
             this.projectsResolved.set(true);
           }
