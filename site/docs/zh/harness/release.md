@@ -124,8 +124,9 @@ cd site && pnpm build
 ```
 
 `site/scripts/build.mjs` 是构建契约：死链会让构建失败，EN/ZH 页面集必须一致，每条 `path:line`
-引用都必须能解析（`sed -n '1,10p' site/scripts/build.mjs`）。任何一步失败都保留先前已部署的版本
-（`sed -n '9,10p' site/scripts/build.mjs`），所以坏掉的切版是「没有部署」，而不是「站点坏了」。
+引用都必须能解析，并且英文 markdown 源与构建出的英文页面都不允许出现汉字
+（`sed -n '1,16p' site/scripts/build.mjs`）。任何一步失败都保留先前已部署的版本
+（`sed -n '15,16p' site/scripts/build.mjs`），所以坏掉的切版是「没有部署」，而不是「站点坏了」。
 
 切版的规矩：
 

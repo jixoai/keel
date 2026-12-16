@@ -10,7 +10,9 @@
     "parity": "node scripts/parity.mjs",
     "citations": "node scripts/check-citations.mjs",
     "citations:update": "node scripts/check-citations.mjs --update",
-    "test": "node --test scripts/check-citations.test.mjs"
+    "purity": "node scripts/check-en-cjk.mjs",
+    "purity:source": "node scripts/check-en-cjk.mjs --source",
+    "test": "node --test scripts/"
   },
   "devDependencies": {
     "vitepress": "^1.6.4"

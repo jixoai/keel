@@ -83,14 +83,41 @@ semantically related to the claim. Be explicit about these gaps when reviewing:
 ## Commands
 
 ```bash
-pnpm --dir site build               # full build: vitepress + parity + links + citations + EN CJK
+pnpm --dir site build               # full build: EN source+page purity, vitepress, parity, links, citations
 pnpm --dir site citations           # citation gate only
 pnpm --dir site citations:update    # regenerate site/citations.lock.json
-pnpm --dir site test                # citation gate unit tests
+pnpm --dir site purity              # EN CJK gate only, rendered pages (needs a prior build)
+pnpm --dir site purity:source       # EN CJK gate only, English markdown sources (no build)
+pnpm --dir site test                # site gate unit tests (citations + EN purity)
 ```
 
 The EN/ZH page sets are checked by the parity gate; the citation gate checks every
 page independently, so a missing refresh in either language fails the build.
+
+## English-page purity
+
+The English tree is English: no CJK character may appear in its pages. The
+`site/scripts/check-en-cjk.mjs` rule runs on two inputs.
+
+- **Sources** (`--source`; `pnpm --dir site purity:source`): the English
+  markdown under `site/docs/`, excluding `zh/` and `public/`. A hit fails with
+  `docs/<page>.md:<line>`, the offending characters and that source line. Front
+  matter counts (a Chinese `title` becomes the browser tab), and HTML comments
+  are blanked because readers never see them.
+- **Rendered pages** (no argument; `pnpm --dir site purity`): the built English
+  HTML, page body only (chrome, scripts, styles and the bilingual `/reports/`
+  bundles are excluded by design). This is the authoritative form because it
+  sees what readers see.
+
+A citation to a Chinese section title is the usual way a leak lands: an English
+sentence quoting `docs/RUNBOOK.md` § `<a Chinese heading>` is still Chinese text
+in an English page. Name the section in English instead, for example "the
+decisions (approvals and questions) operational constraints in
+`docs/RUNBOOK.md`"; the pointer stays locatable and the page stays English.
+
+CI runs the source form in `ci.yml`'s `citations` job on every pull request, so
+a leak fails the PR, not the main-branch deploy. Details live in
+`site/scripts/check-en-cjk.mjs` and its unit tests.
 
 ## Scope
 

@@ -139,8 +139,9 @@ cd site && pnpm build
 ```
 
 `site/scripts/build.mjs` is the build contract: dead links fail the build, EN/ZH parity must hold,
-and every `path:line` citation must resolve (`sed -n '1,10p' site/scripts/build.mjs`). A failing step
-leaves the previously deployed revision in place (`sed -n '9,10p' site/scripts/build.mjs`), so a bad
+every `path:line` citation must resolve, and neither the English markdown sources nor the built
+English pages may carry a Chinese character (`sed -n '1,16p' site/scripts/build.mjs`). A failing step
+leaves the previously deployed revision in place (`sed -n '15,16p' site/scripts/build.mjs`), so a bad
 cutover is a non-deploy, not a broken page.
 
 Rules for the edit:

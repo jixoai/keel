@@ -2,10 +2,16 @@
 // Build entry point for the site (`pnpm build`).
 //
 // Steps, in order:
-//   1. vitepress build      — fails on dead links (verified: VitePress 1.6
+//   1. English-source purity — a Chinese character in the English markdown tree
+//                             fails with `docs/<page>.md:<line>`, before the
+//                             (slower) vitepress build pays for a doomed run
+//   2. vitepress build      — fails on dead links (verified: VitePress 1.6
 //                             turns internal dead links into build errors)
-//   2. bilingual parity     — EN and ZH page sets must be identical
-//   3. citation gate        — every `path:line` anchor must resolve
+//   3. bilingual parity     — EN and ZH page sets must be identical
+//   4. link gate            — every internal link and fragment resolves
+//   5. citation gate        — every `path:line` anchor must resolve
+//   6. EN page purity       — the rendered English pages carry no CJK either
+//                             (the authoritative form: it sees what readers see)
 // An error in any step fails the build; GitHub Pages then keeps the previous
 // revision (the deploy job never runs).
 import { spawn } from 'node:child_process'
@@ -14,19 +20,9 @@ import { join } from 'node:path'
 import { checkParity } from './parity.mjs'
 import { checkCitations } from './check-citations.mjs'
 import { checkLinks } from './check-links.mjs'
+import { checkEnglishPages, checkEnglishSources } from './check-en-cjk.mjs'
 
 const siteRoot = fileURLToPath(new URL('..', import.meta.url))
-
-/** Run the English-page CJK gate after the build produced dist/. */
-function runEnCjk() {
-  return new Promise((resolve) => {
-    const child = spawn(process.execPath, [join(siteRoot, 'scripts', 'check-en-cjk.mjs')], {
-      cwd: siteRoot,
-      stdio: 'inherit'
-    })
-    child.on('close', (code) => resolve(code ?? 1))
-  })
-}
 const vitepressBin = join(siteRoot, 'node_modules', 'vitepress', 'bin', 'vitepress.js')
 
 function runVitepress() {
@@ -54,7 +50,14 @@ function runVitepress() {
   })
 }
 
-console.log('== vitepress build ==')
+console.log('== EN source purity (no CJK in the English markdown tree) ==')
+const enSources = checkEnglishSources({ log: (line) => console.log(line) })
+if (!enSources.ok) {
+  console.error('EN source purity failed: a Chinese character is in an English page source')
+  process.exit(1)
+}
+
+console.log('\n== vitepress build ==')
 const built = await runVitepress()
 if (built.code !== 0) {
   console.error(`vitepress build failed with exit code ${built.code}`)
@@ -85,9 +88,9 @@ if (!citations.ok) {
   process.exit(1)
 }
 
-console.log('\n== EN page purity (no CJK in the English tree) ==')
-const enCjkCode = await runEnCjk()
-if (enCjkCode !== 0) {
+console.log('\n== EN page purity (no CJK in the built English tree) ==')
+const enPages = checkEnglishPages({ log: (line) => console.log(line) })
+if (!enPages.ok) {
   console.error('EN page purity failed: a Chinese character leaked into an English page')
   process.exit(1)
 }
