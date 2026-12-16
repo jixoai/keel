@@ -381,6 +381,8 @@ func TestChannelAdminTeamBotOwnerIsListedReadOnly(t *testing.T) {
 	if owners := manageOwners(t, env, server, "alice", "crew"); len(owners) != 0 {
 		t.Fatalf("empty team-bot owners = %+v, want none", owners)
 	}
+	// A roster names a real Bot: UpdateTeamBot locks and validates the reference.
+	env.makeBot(env.tenant, env.alice.record.ID, "night")
 	if _, err := env.st.UpdateTeamBot(ctx, keelstore.TeamBotRecord{
 		TenantID: env.tenant, ID: "night-audit", Name: "Night Audit", Mission: "Close the day.",
 		Roster: json.RawMessage(`[{"botId":"night"}]`), Revision: 2, ContentHash: "evidence-2",

@@ -306,6 +306,11 @@ func writeStoreError(w http.ResponseWriter, err error) {
 		writeIdentityError(w, http.StatusConflict, "super_admin_protected", "the last super admin cannot be disabled")
 	case errors.Is(err, store.ErrNotFound):
 		writeIdentityError(w, http.StatusNotFound, "not_found", "not found")
+	case errors.Is(err, store.ErrBotNotFound):
+		// A TeamBot roster writer lost the race with DeleteBot: the Bot it
+		// validated outside the transaction no longer exists. The write rolled
+		// back; answer the same 404 the pre-check would have produced.
+		writeIdentityError(w, http.StatusNotFound, "bot_not_found", "a roster member Bot no longer exists")
 	case errors.Is(err, store.ErrConflict):
 		writeIdentityError(w, http.StatusConflict, "conflict", "the write conflicts with stored state")
 	case errors.Is(err, store.ErrInvalid):
@@ -397,6 +402,7 @@ var identityEndpointCatalog = []access.Endpoint{
 	{Kind: access.EndpointHTTP, Name: "POST /v1/bots", RequiredKey: access.KeyBotCreate},
 	{Kind: access.EndpointHTTP, Name: "GET /v1/bots/{id}", RequiredKey: access.KeyBotRead},
 	{Kind: access.EndpointHTTP, Name: "PATCH /v1/bots/{id}", RequiredKey: access.KeyBotManage},
+	{Kind: access.EndpointHTTP, Name: "DELETE /v1/bots/{id}", RequiredKey: access.KeyBotManage},
 	{Kind: access.EndpointHTTP, Name: "POST /v1/bots/{id}/archive", RequiredKey: access.KeyBotManage},
 	{Kind: access.EndpointHTTP, Name: "POST /v1/bots/{id}/invoke", RequiredKey: access.KeyBotInvoke},
 	{Kind: access.EndpointHTTP, Name: "GET /v1/bots/{id}/keys", RequiredKey: access.KeyBotManage},
@@ -507,6 +513,7 @@ func (s *Server) identityRoutes() {
 	s.mux.HandleFunc("POST /v1/bots", s.createBot)
 	s.mux.HandleFunc("GET /v1/bots/{id}", s.getBot)
 	s.mux.HandleFunc("PATCH /v1/bots/{id}", s.updateBot)
+	s.mux.HandleFunc("DELETE /v1/bots/{id}", s.deleteBot)
 	s.mux.HandleFunc("POST /v1/bots/{id}/archive", s.archiveBot)
 	s.mux.HandleFunc("POST /v1/bots/{id}/invoke", s.invokeBot)
 	s.mux.HandleFunc("GET /v1/bots/{id}/keys", s.listBotKeys)

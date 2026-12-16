@@ -55,6 +55,7 @@ type sqliteIdentityStore interface {
 	listBots(context.Context, uuid.UUID, bool, int) ([]BotRecord, error)
 	updateBot(context.Context, BotRecord, bool) (BotRecord, error)
 	archiveBot(context.Context, uuid.UUID, string) error
+	deleteBot(context.Context, uuid.UUID, string) error
 	providersReferencingProvider(context.Context, uuid.UUID, string) ([]ProviderReference, error)
 	createTeamBot(context.Context, TeamBotRecord) (TeamBotRecord, error)
 	createTeamBotWithOwner(context.Context, TeamBotRecord, uuid.UUID, uuid.UUID) (TeamBotRecord, error)

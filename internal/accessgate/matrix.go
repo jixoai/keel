@@ -464,6 +464,7 @@ var rules = []Rule{
 	route(http.MethodPost, "/v1/bots", ModeKey, access.KeyBotCreate),
 	resource(http.MethodGet, "/v1/bots/{id}", access.KeyBotRead, "bot", "path:id"),
 	resource(http.MethodPatch, "/v1/bots/{id}", access.KeyBotManage, "bot", "path:id"),
+	resource(http.MethodDelete, "/v1/bots/{id}", access.KeyBotManage, "bot", "path:id"),
 	resource(http.MethodPost, "/v1/bots/{id}/archive", access.KeyBotManage, "bot", "path:id"),
 	resource(http.MethodPost, "/v1/bots/{id}/invoke", access.KeyBotInvoke, "bot", "path:id"),
 	resource(http.MethodGet, "/v1/bots/{id}/keys", access.KeyBotManage, "bot", "path:id"),

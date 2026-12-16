@@ -266,7 +266,7 @@ func TestTeamBotStoreAndRevisionGuard(t *testing.T) {
 	}
 	team, err := st.CreateTeamBot(ctx, TeamBotRecord{
 		TenantID: tenant, ID: "support-team", Name: "Support Team",
-		Mission: "Resolve issues.", Roster: json.RawMessage(`[{"botId":"support-1","role":"captain"}]`),
+		Mission: "Resolve issues.", Roster: json.RawMessage(`[]`),
 	})
 	if err != nil {
 		t.Fatal(err)

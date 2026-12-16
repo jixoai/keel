@@ -142,7 +142,7 @@ func TestSQLiteIdentityAccountRoleProfileBotCRUD(t *testing.T) {
 	// Team bots: revision guard and archive are one-way.
 	team, err := st.CreateTeamBot(ctx, TeamBotRecord{
 		TenantID: tenant, ID: "team-1", Name: "Team", Mission: "Resolve.",
-		Roster: json.RawMessage(`[{"botId":"bot-1","role":"captain"}]`),
+		Roster: json.RawMessage(`[]`),
 	})
 	if err != nil {
 		t.Fatal(err)

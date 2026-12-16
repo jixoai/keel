@@ -1092,6 +1092,45 @@ func (s *Server) archiveBot(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"botId": botID, "archived": true})
 }
 
+// deleteBot is the explicit hard delete (change keel-bot-delete): a Bot row is
+// removed while its sessions stay as history and its Profile/Role remain so
+// they can then be deleted. The store refuses while the Bot owns sandboxes or a
+// TeamBot roster still names it; both answers are 409 with a stable code and
+// write nothing.
+func (s *Server) deleteBot(w http.ResponseWriter, r *http.Request) {
+	if !s.identityReady(w) {
+		return
+	}
+	botID := strings.TrimSpace(r.PathValue("id"))
+	if botID == "" {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_bot_id", "bot id is required")
+		return
+	}
+	principal, tenantID, ok := s.requireResource(w, r, access.KeyBotManage, "bot", botID)
+	if !ok {
+		return
+	}
+	if err := s.cfg.Identity.DeleteBot(r.Context(), tenantID, botID); err != nil {
+		switch {
+		case errors.Is(err, store.ErrBotOwnsSandboxes):
+			writeIdentityError(w, http.StatusConflict, "bot_owns_sandboxes", err.Error())
+		case errors.Is(err, store.ErrBotInTeamRoster):
+			writeIdentityError(w, http.StatusConflict, "bot_in_team_roster", err.Error())
+		default:
+			writeStoreError(w, err)
+		}
+		return
+	}
+	if principal.IsSuperAdmin {
+		if err := s.cfg.Access.AuditSuperAdmin(r.Context(), principal, "bot.delete", map[string]any{"bot_id": botID}); err != nil {
+			writeErr(w, http.StatusInternalServerError, err)
+			return
+		}
+	}
+	s.identityChanged(tenantID, IdentityEventBots)
+	writeJSON(w, http.StatusOK, map[string]any{"botId": botID, "deleted": true})
+}
+
 type botInvokeRequest struct {
 	Text      string `json:"text"`
 	SessionID string `json:"sessionId"`
