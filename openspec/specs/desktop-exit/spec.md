@@ -82,12 +82,12 @@ storage-manager closes (the mount manager and the superagent provider
 namespace), and bashbridge Session.Close detach. The teardown MUST NOT claim an
 exception was joined; the supervisor's grace remains the last resort. The
 supervisor's grace MUST outlast the total deadline, and that grace (not the
-teardown budget) is the forced-exit threshold. When the teardown overruns the supervisor's grace, the host MUST
-force-terminate the desktop process tree instead of hanging. A normal exit MUST
-complete `store.Close` (the SQLite WAL checkpoint) and return status 0; the
-forced path is only for a genuinely hung teardown and MUST log `forced=true`. A
-second trigger while the first teardown is running MUST be recorded and MUST NOT
-start a second teardown.
+teardown budget) is the forced-exit threshold. When the teardown overruns the
+supervisor's grace, the host MUST force-terminate the desktop process tree
+instead of hanging. A normal exit MUST complete `store.Close` (the SQLite WAL
+checkpoint) and return status 0; the forced path is only for a genuinely hung
+teardown and MUST log `forced=true`. A second trigger while the first teardown
+is running MUST be recorded and MUST NOT start a second teardown.
 
 #### Scenario: normal exit
 - **WHEN** the exit request arrives and the server stops inside the total budget
@@ -96,10 +96,10 @@ start a second teardown.
 
 #### Scenario: in-flight run or background bash job
 - **WHEN** a quit arrives while a run or a background bash job is still live
-- **THEN** the closers cancel and join it inside the same deadline (a blocked
-  output upload, workspace capture or terminal write is cancelled at the end of
-  the job manager's bounded wait), the store still closes, and the host does not
-  take the forced `os.Exit` path
+- **THEN** the closers cancel and bounded-join it inside the same deadline (a
+  blocked output upload, workspace capture or terminal write is cancelled at
+  the end of the job manager's bounded wait), the store still closes, and the
+  host does not take the forced `os.Exit` path
 
 #### Scenario: teardown overruns
 - **WHEN** the teardown does not stop inside the supervisor's grace
