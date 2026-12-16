@@ -61,13 +61,15 @@ NSH 0.9 起 `nsh package --target tui` 已可打包终端产物，但 keel 的�
 
 ## 4. NSH 版本策略
 
-**pin release `v0.9.0`**（`nsh 0.9.0 (24aaed6)`，2026-12-09 由 0.8.1 (98b97b1) 升级；
-不再跟随 nightly，理由见 `web/README.md`）：`Speech` 在官方 `nsh-extra` 0.9 模块
+**pin release `v0.10.0`**（`nsh 0.10.0 (138a434)`，2026-12-16 由 0.9.0 (24aaed6) 升级；
+不再跟随 nightly，理由见 `web/README.md`）：`Speech` 在官方 `nsh-extra` 0.10 模块
 （`nsh add nsh-extra --features speech`，`app.fake("nsh-extra/speech", ...)`）；web 打包需要
 rustup 的 `wasm32-unknown-unknown`、`llvm-tools` 与 `wasm-bindgen-cli 0.2.129`；macOS 原生包
-固定 Rust 1.100.1。0.9 的 breaking change 主要是 Rust API 重命名、移除 `nsh.json`
-`window.defaultVisible`、检查更严与 RichEditor `listMarker` 拆分（本仓 composer 已改用
-`bulletMarker`/`orderedMarker`）。需要新特性直接向作者提。
+固定 Rust 1.100.1。0.10 对本仓影响最大的 breaking change 是 `nsh package --target macos`
+只在 `--sign` 时签名（配置 `updater` 时才写更新包；本仓未配置，脚本用 `--sign -` 保留 ad-hoc）、`Combobox`/`Slider` 的 ref
+变成组件 ref（本仓未用其 `focus()`）、主题 `radius-*`/`text-*` 步骤令牌驱动 Tailwind
+（本仓 `theme.json` 未定义这些步骤令牌）。`nsh-testing` 的 wasm32 cfg 缺陷随 0.10.0 修复，
+临时 patch 已删除。需要新特性直接向作者提。
 
 ## 5. 内置 Open Intelligent 组件库
 
@@ -146,8 +148,8 @@ native 证据必须看到 `1 passed`；`0 passed` 不算 native 证据。`nsh te
 **CI 的 web/TUI 门禁（issue #199 已接线；#212 扩为三片）**：`.github/workflows/ci.yml` 的
 `web-tests` 在**每个 PR 与 main push** 上跑全量 web/TUI 套件，三个并行分片 job
 （`web-tests (a)`、`web-tests (b)`、`web-tests (c)`）。它们跑在 `ubuntu-latest`、
-`timeout-minutes: 40`，NSH 由 `native-shell/setup-nsh@v1` 固定在 `v0.9.0`，并断言 action
-的 resolved `version` 恰为 `0.9.0`。三个 job 与 Go 的 `gates` / `race (a)` / `race (b)` /
+`timeout-minutes: 40`，NSH 由 `native-shell/setup-nsh@v1` 固定在 `v0.10.0`，并断言 action
+的 resolved `version` 恰为 `0.10.0`。三个 job 与 Go 的 `gates` / `race (a)` / `race (b)` /
 `race (c)` / `test-windows`、独立的 `citations`（site path:line 锁 + 英文源零 CJK 扫描 +
 这两道门的自测）并行，不是彼此的
 `needs`；`image` 不再 `needs` 任何 Go lane——它只构建 `keel:ci`，不产、不推、不给下游任何
@@ -233,7 +235,7 @@ node scripts/web-tests-shards.mjs run c
 解压/上传缓存归档。
 
 **缓存只有一个身份，且只有 main 写**（#376，Owner 计划 P0）：key 是
-`nsh-web-tests-<os>-0.9.0-<sha256(web/nsh.lock, web/nsh.json)>`，**不带分片后缀**——三片跑
+`nsh-web-tests-<os>-0.10.0-<sha256(web/nsh.lock, web/nsh.json)>`，**不带分片后缀**——三片跑
 的是同一个 `nsh-extra` crate 与 TUI 宿主编译，输入相同。旧 key 以 `-a/-b/-c` 结尾，三个
 分片各存了一份字节相同的 132 MB（合计 396 MB 只对应一个内容）；`web/nsh.json` 进 key 是
 因为它的 `dependencies`/`features` 决定 crate 编什么。PR 只 `actions/cache/restore`，

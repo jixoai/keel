@@ -122,12 +122,12 @@ jobs:
       - uses: native-shell/setup-nsh@v1
         id: nsh
         with:
-          version: v0.9.0
+          version: v0.10.0
       - name: generate NSH typings
         run: |
           set -euo pipefail
           echo "setup-nsh resolved: ${{ steps.nsh.outputs.nsh-version }}"
-          test "${{ steps.nsh.outputs.version }}" = "0.9.0"
+          test "${{ steps.nsh.outputs.version }}" = "0.10.0"
           cd web && nsh check
       # The page sizing and icon gates (issues #142/#143): a screen writes no
       # one-off size and draws no icon from a character. Both are Node-only;
@@ -374,12 +374,12 @@ jobs:
       - uses: native-shell/setup-nsh@v1
         id: nsh
         with:
-          version: v0.9.0
+          version: v0.10.0
       - name: verify the NSH pin
         run: |
           set -euo pipefail
           echo "setup-nsh resolved: ${{ steps.nsh.outputs.nsh-version }}"
-          test "${{ steps.nsh.outputs.version }}" = "0.9.0"
+          test "${{ steps.nsh.outputs.version }}" = "0.10.0"
       # A cold suite pays ~14 minutes building NSH's Rust app module and the TUI
       # host (3m28s + 10m41s in the single-job run). NSH keeps the cargo output
       # in `~/.cargo/targets` and the built app/host in `~/.nsh/{nshms,builds}`,
@@ -414,9 +414,9 @@ jobs:
             ~/.nsh/nshms
             ~/.nsh/builds
             ~/.keel-tools/bin
-          key: nsh-web-tests-${{ runner.os }}-0.9.0-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
+          key: nsh-web-tests-${{ runner.os }}-0.10.0-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
           restore-keys: |
-            nsh-web-tests-${{ runner.os }}-0.9.0-
+            nsh-web-tests-${{ runner.os }}-0.10.0-
       # Issue #212: a self-hosted runner keeps its cache between jobs, so the
       # archive restore/save above is pure overhead there and the job is told to
       # reuse the persistent dirs in place. A hosted runner has a fresh home per
@@ -475,28 +475,17 @@ jobs:
         # equals this shard's manifest), then runs the same suite invocation as
         # the single-job gate.
         run: node scripts/web-tests-shards.mjs run ${{ matrix.shard }}
-      - name: patch nsh-testing 0.9.0 for wasm32 (shard a)
-        # Issue #309 / upstream longbridge/nsh#5348 (fixed by #5115, shipping
-        # in the next release): nsh-testing 0.9.0 gates Screen::chain off
-        # wasm32 (screen.rs:3128) while hit_pointer_for calls it
-        # unconditionally (screen.rs:2789), so a cold cargo cache fails the
-        # web runtime build with E0599. Prefetch the crate and remove exactly
-        # that one cfg line; the script fails closed on any unexpected source.
-        # Remove this step with the nsh CLI upgrade that resolves nsh-testing
-        # >= 0.10.0.
-        if: matrix.shard == 'a'
-        run: node scripts/patch-nsh-testing-wasm.mjs
       - name: board browser geometry gate (shard a)
         # Issue #309: the real browser clip/geometry gate for both board work
         # surfaces (queue and task pages at 1280×900 / 390×844). Runs after the
         # shard runner restored every test file. TUI-target cases stay the
-        # layout smoke; `clipped` here is the browser's overflow clip. The
-        # temporary nsh-testing 0.9.0 wasm32 patch above (upstream #5348) keeps
-        # this a real fail-closed CI run on a cold cache.
+        # layout smoke; `clipped` here is the browser's overflow clip. nsh
+        # 0.10.0 ships the nsh-testing wasm32 fix (upstream #5348/#5115), so a
+        # cold cargo cache builds the web test host without the 0.9.0 patch.
         if: matrix.shard == 'a'
         run: cd web && nsh test --target web src/screens/board/board.web.test.tsx
       - name: headless mount-count gate (shard a)
-        # Issue #303: `workCounts()` is headless-only in nsh 0.9.0, so the
+        # Issue #303: `workCounts()` is headless-only in nsh 0.10.0, so the
         # mount-item budget cannot be asserted by the `--target tui` shard run
         # above (the test self-skips the count there and still opens the
         # session). Run that one file headless once, after the shard runner

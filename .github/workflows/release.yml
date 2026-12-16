@@ -58,12 +58,12 @@ jobs:
       - uses: native-shell/setup-nsh@v1
         id: nsh
         with:
-          version: v0.9.0
+          version: v0.10.0
 
       - name: verify the NSH pin
         run: |
           echo "setup-nsh resolved ${{ steps.nsh.outputs.nsh-version }}"
-          test "${{ steps.nsh.outputs.version }}" = "0.9.0"
+          test "${{ steps.nsh.outputs.version }}" = "0.10.0"
 
       - name: install Rust 1.100.1 and targets
         run: |
@@ -98,7 +98,7 @@ jobs:
             ~/.cargo/git
             ~/.cache/keel/nsh-target-arm64
             ~/.cache/keel/nsh-target-x86_64
-          key: nsh-native-${{ runner.os }}-${{ runner.arch }}-0.9.0-rust-1.100.1-${{ hashFiles('web/nsh.lock') }}
+          key: nsh-native-${{ runner.os }}-${{ runner.arch }}-0.10.0-rust-1.100.1-${{ hashFiles('web/nsh.lock') }}
       - name: fixed NSH build dirs
         # Fixed paths, not `runner.temp` (a hosted runner recreates it per job,
         # and a self-hosted runner must find the previous job's objects): the
@@ -244,7 +244,7 @@ jobs:
     env:
       # Shared with the macOS job and the hosted cache keys: the same pinned
       # NSH version and Rust toolchain.
-      NSH_VERSION: v0.9.0
+      NSH_VERSION: v0.10.0
       RUST_VERSION: "1.100.1"
     steps:
       - uses: actions/checkout@v7.0.1
@@ -258,13 +258,13 @@ jobs:
       - uses: native-shell/setup-nsh@v1
         id: nsh
         with:
-          version: v0.9.0
+          version: v0.10.0
 
       - name: verify the NSH pin
         run: |
           Write-Host "setup-nsh resolved ${{ steps.nsh.outputs.nsh-version }}"
-          if ("${{ steps.nsh.outputs.version }}" -ne "0.9.0") {
-            Write-Host "::error::setup-nsh version ${{ steps.nsh.outputs.version }} != 0.9.0"
+          if ("${{ steps.nsh.outputs.version }}" -ne "0.10.0") {
+            Write-Host "::error::setup-nsh version ${{ steps.nsh.outputs.version }} != 0.10.0"
             exit 1
           }
 
@@ -357,12 +357,12 @@ jobs:
       - uses: native-shell/setup-nsh@v1
         id: nsh
         with:
-          version: v0.9.0
+          version: v0.10.0
 
       - name: verify the NSH pin
         run: |
           echo "setup-nsh resolved ${{ steps.nsh.outputs.nsh-version }}"
-          test "${{ steps.nsh.outputs.version }}" = "0.9.0"
+          test "${{ steps.nsh.outputs.version }}" = "0.10.0"
 
       - uses: actions/cache@v4
         with:
@@ -377,7 +377,7 @@ jobs:
         # because this step was continue-on-error.
         run: |
           set -euo pipefail
-          # 0.9 packages the official nsh-extra module (speech) from Rust/wasm.
+          # 0.10 packages the official nsh-extra module (speech) from Rust/wasm.
           rustup target add wasm32-unknown-unknown
           rustup component add llvm-tools
           if ! command -v wasm-bindgen >/dev/null 2>&1 || [ "$(wasm-bindgen --version | awk '{print $2}')" != "0.2.129" ]; then

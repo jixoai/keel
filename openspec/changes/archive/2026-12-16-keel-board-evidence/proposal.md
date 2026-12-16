@@ -41,10 +41,10 @@ present on `origin/main` (`9ee112df`, 2026-12-16):
   so only the browser case can distinguish the revert.
 - Run `board.web.test.tsx` with `--target web` in CI shard a (with the wasm
   toolchain) and correct the stale non-CI notes. nsh 0.9.0's `nsh-testing
-  0.9.0` has an upstream wasm32 cfg mismatch (longbridge/nsh#5348, fixed by
-  #5115); before the CLI upgrade, a guarded script prefetches the crate and
-  removes exactly that one cfg line (failing closed on unexpected source).
-  The browser gate keeps running in CI rather than being deleted or weakened.
+  0.9.0` had an upstream wasm32 cfg mismatch (longbridge/nsh#5348, fixed by
+  #5115); nsh 0.10.0 ships the fix, so the temporary guarded patch script was
+  removed (fixed in nsh 0.10.0). The browser gate keeps running in CI rather
+  than being deleted or weakened.
 - Fix the 39px phone primary-tab width exposed by the first real browser gate
   run: at ≤767px each primary state tab applies the kit's `touchTargetStyle`
   (at least 44×44) while staying unclipped inside the tablist; the existing
@@ -59,10 +59,10 @@ No board data, API, permission, or task-state behavior changes. The only
 product UI change is the phone primary state tab touch floor
 (`web/src/screens/board/queue.tsx`), found by the real browser gate. No change
 to the queue geometry floors, the existing 1000-message scenario, or the
-390/1280 accepted viewports. The browser suite is added as a CI step that runs
-through the guarded temporary `nsh-testing 0.9.0` wasm32 workaround (upstream
-#5348/#5115; remove when the nsh CLI pins `nsh-testing >= 0.10.0`); the TUI
-suite remains the required full-suite shard.
+390/1280 accepted viewports. The browser suite is a CI step; its temporary
+`nsh-testing 0.9.0` wasm32 workaround was removed when nsh 0.10.0 shipped the
+upstream fix (fixed in nsh 0.10.0), and the TUI suite remains the required
+full-suite shard.
 
 ## Owner acceptance
 
@@ -72,6 +72,6 @@ manifest, and writes `geometry.json` + `index.html` with the same five-state
 set on both sides and UNCOVERED=0. `nsh test --target tui
 src/screens/board/board.tui.test.tsx` and `nsh test --target web
 src/screens/board/board.web.test.tsx` pass, including the new task-page and
-aria-controls assertions. CI shard a runs the web-target geometry gate through
-the guarded `nsh-testing 0.9.0` wasm32 workaround (upstream #5348/#5115;
-remove with the CLI upgrade that pins `nsh-testing >= 0.10.0`).
+aria-controls assertions. CI shard a runs the web-target geometry gate without
+the removed `nsh-testing 0.9.0` wasm32 workaround: fixed in nsh 0.10.0
+(upstream #5348/#5115).

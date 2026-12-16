@@ -166,5 +166,5 @@ The approved model is **Work → Bots | Projects | Sessions**, three projections
 
 - First capture before, then implement, then inspect after. 1280×900 and 390×844, 2× raster, actual theme switch, fonts settled. Every changed production UI file maps to before/after evidence; five states are driven in the real component tree, not painted into report images.
 - Script-generated HTML report + coverage; `nsh check`, relevant TUI files, kit self-tests/web lints and strict OpenSpec validation.
-- NSH 0.9.0's known web-test/`nsh run --target web` wasm issue uses the release `nsh package --target web` preview path; it is not silently “fixed” in application code.
+- NSH 0.10.0 ships the 0.9.0 web-test wasm fix; the browser gate (`nsh test --target web src/screens/board/board.web.test.tsx`) runs again, while release previews still use the `nsh package --target web` artifact.
 - Local fixture evidence demonstrates interaction/layout, not production backend acceptance. Real service, native hardware, public report hosting, CI shards and deployment remain explicit maintainer handoff needs.
