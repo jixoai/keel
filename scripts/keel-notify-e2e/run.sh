@@ -87,6 +87,9 @@ cleanup() {
   local serve_gone="not-started" push_gone="not-started" pg_gone="not-started"
   local serve_port="not-checked" push_port="not-checked" pg_port="not-checked"
 
+  if [[ -n "${HOLD_PID:-}" ]] && kill -0 "$HOLD_PID" 2>/dev/null; then
+    kill -9 "$HOLD_PID" 2>/dev/null || true
+  fi
   if [[ -n "$NEXT_PID" ]] && kill -0 "$NEXT_PID" 2>/dev/null; then
     kill "$NEXT_PID" 2>/dev/null || true
     for _ in $(seq 1 40); do kill -0 "$NEXT_PID" 2>/dev/null || break; sleep 0.1; done
@@ -264,8 +267,53 @@ for scenario in one-online-one-offline 410-disables-the-device; do
     fail "$scenario failed; see $RUN_DIR/delivery/$scenario.json"
   fi
 done
-# Claim without a record, then the successor: the producer and the successor are
-# two processes over one database, which is what a kill -9 leaves behind.
+# The crash boundary with a real SIGKILL: one process claims the push and
+# blocks, this script kills it with -9, and a second process reads what the
+# killed claim left behind. The in-process variant (kill9-then-restart...)
+# stays as the tighter unit shape; this one proves the same fact across a real
+# process death.
+say "== kill -9 boundary (two processes over one database)"
+mkdir -p "$RUN_DIR/delivery/kill9"
+HOLD_OUT="$RUN_DIR/delivery/hold-claim.json"
+"$DELIVERY_BIN" --scenario hold-claim --dir "$RUN_DIR/delivery/kill9" --hold \
+    --push-log "$RUN_DIR/delivery/kill9.push.jsonl" --out "$HOLD_OUT" \
+    >"$RUN_DIR/delivery/hold-claim.log" 2>&1 &
+HOLD_PID=$!
+HOLD_READY=0
+for _ in $(seq 1 300); do
+  if [[ -s "$HOLD_OUT" ]]; then HOLD_READY=1; break; fi
+  kill -0 "$HOLD_PID" 2>/dev/null || break
+  sleep 0.1
+done
+if [[ "$HOLD_READY" != "1" ]]; then
+  fail "the holder process never claimed the push; see $RUN_DIR/delivery/hold-claim.log"
+  kill -9 "$HOLD_PID" 2>/dev/null || true
+else
+  # SIGSTOP first is unnecessary: the holder writes its result file and then
+  # blocks in a sleep, so the claim is already durable when the kill lands.
+  kill -9 "$HOLD_PID" 2>/dev/null || true
+  wait "$HOLD_PID" 2>/dev/null || true
+  if kill -0 "$HOLD_PID" 2>/dev/null; then
+    fail "the holder process survived SIGKILL"
+  else
+    say "   holder killed with SIGKILL (pid $HOLD_PID)"
+  fi
+  HOLD_IDS="$(python3 -c "import json,sys; d=json.load(open(sys.argv[1]))['extra']; print(d['notificationId'], d['tenant'], d['account'], d['session'])" "$HOLD_OUT" 2>/dev/null)"
+  read -r NOTIFICATION_ID HOLD_TENANT HOLD_ACCOUNT HOLD_SESSION <<<"$HOLD_IDS"
+  if [[ -z "${NOTIFICATION_ID:-}" || -z "${HOLD_TENANT:-}" ]]; then
+    fail "the holder result does not name the notification and its ids"
+  elif "$DELIVERY_BIN" --scenario after-kill --dir "$RUN_DIR/delivery/kill9" \
+      --notification "$NOTIFICATION_ID" \
+      --tenant "$HOLD_TENANT" --account "$HOLD_ACCOUNT" --session "$HOLD_SESSION" \
+      --out "$RUN_DIR/delivery/after-kill.json" 2>"$RUN_DIR/delivery/after-kill.err"; then
+    say "   after-kill: PASS (successor recorded push_result_unknown, zero pusher calls)"
+  else
+    fail "after-kill failed; see $RUN_DIR/delivery/after-kill.json"
+  fi
+fi
+
+# In-process shape of the same boundary (claim without a record, successor
+# sweep in the same process image).
 mkdir -p "$RUN_DIR/delivery/claim"
 if "$DELIVERY_BIN" --scenario kill9-then-restart-does-not-repush \
     --dir "$RUN_DIR/delivery/claim" --push-log "$RUN_DIR/delivery/claim.push.jsonl" \

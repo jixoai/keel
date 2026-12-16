@@ -890,6 +890,104 @@ func scenarioClaimNoRepush(dir, pushLog string, target *sharedTarget) outcome {
 	return o
 }
 
+// scenarioHold is the first half of the real kill -9 boundary: it creates the
+// notification, waits out the window, claims the push through the product's own
+// ClaimPush, and then blocks. run.sh sends SIGKILL to this process, so the claim
+// is durable while the record is not — exactly the state a crash between claim
+// and result leaves.
+func scenarioHold(dir, pushLog string) outcome {
+	o := outcome{Name: "kill9-holder"}
+	h, err := newSelfContained(dir, pushLog, verboseLog)
+	if err != nil {
+		o.check("harness opens", false, "%v", err)
+		return o
+	}
+	defer h.close()
+	if _, err := h.subscribe("device-crash", "https://push.example.test/push/crash"); err != nil {
+		o.check("subscribe the device", false, "%v", err)
+		return o
+	}
+	push := &fakePushService{byPath: map[string]webpush.Response{}}
+	pusher, err := h.pusher(push)
+	if err != nil {
+		o.check("build the real webpush pusher", false, "%v", err)
+		return o
+	}
+	service := h.service(notify.NewCompositePusher(map[string]notify.Pusher{notify.ChannelWeb: pusher}, nil))
+	view, err := h.push(service, "claimed then the process is killed", 0)
+	if err != nil {
+		o.check("create the notification", false, "%v", err)
+		return o
+	}
+	h.advance(3 * time.Second)
+	claimed, err := notify.NewPostgresStore(h.st).ClaimPush(
+		context.Background(), h.tenant, uuid.MustParse(view.NotificationID), h.now())
+	if err != nil || !claimed {
+		o.check("the holder claimed the push", false, "claimed=%v err=%v", claimed, err)
+		return o
+	}
+	o.check("the holder claimed the push", claimed, "claimed=%v", claimed)
+	o.check("the holder never reached the push service", push.count() == 0,
+		"requests=%d", push.count())
+	// No record is written: the process now blocks until SIGKILL.
+	o.Extra = map[string]any{
+		"notificationId": view.NotificationID,
+		"claimed":        true,
+		"tenant":         h.tenant.String(),
+		"account":        h.account.String(),
+		"session":        h.session.String(),
+	}
+	return o
+}
+
+// scenarioAfterKill is the second half: a fresh process over the same database
+// reads what the killed holder left and sweeps as a successor would.
+func scenarioAfterKill(dir, pushLog, notificationID string, ids notificationIDs) outcome {
+	o := outcome{Name: "kill9-successor"}
+	h, err := openHarness(filepath.Join(dir, "delivery.db"), pushLog, verboseLog)
+	if err != nil {
+		o.check("open the killed holder's database", false, "%v", err)
+		return o
+	}
+	defer h.close()
+	// The successor adopts the ids the holder wrote: they are the durable rows it
+	// must read, and the process memory that produced them is gone.
+	h.tenant, h.account, h.session = ids.Tenant, ids.Account, ids.Session
+	// A successor process shares the durable rows but not the holder's memory.
+	successorPush := &fakePushService{byPath: map[string]webpush.Response{}}
+	pusher, err := h.pusher(successorPush)
+	if err != nil {
+		o.check("build the successor pusher", false, "%v", err)
+		return o
+	}
+	successor := h.service(notify.NewCompositePusher(map[string]notify.Pusher{notify.ChannelWeb: pusher}, nil))
+	if err := successor.Sweep(context.Background()); err != nil {
+		o.check("successor sweep", false, "%v", err)
+		return o
+	}
+	o.check("the successor never called the pusher", successorPush.count() == 0,
+		"requests=%d", successorPush.count())
+	got, err := successor.Get(context.Background(), h.tenant, uuid.MustParse(notificationID))
+	if err != nil {
+		o.check("read the notification after the kill", false, "%v", err)
+		return o
+	}
+	o.check("the successor records push_result_unknown",
+		got.Push != nil && got.Push.Gap == "push_result_unknown" && got.Push.Degraded,
+		"gap=%v degraded=%v", gapOf(got), degradedOf(got))
+	o.check("the successor records a degraded status",
+		got.Push != nil && got.Push.Status == notify.PushDegraded, "status=%v", pushStatusOf(got))
+	o.check("the derived delivery summary reports degraded/unknown",
+		got.Delivery.Status == notify.PushDegraded && got.Delivery.Gap == "push_result_unknown",
+		"status=%s gap=%s", got.Delivery.Status, got.Delivery.Gap)
+	o.Extra = map[string]any{
+		"notificationId": notificationID,
+		"targets":        targetStatuses(got),
+		"delivery":       map[string]any{"status": got.Delivery.Status, "gap": got.Delivery.Gap},
+	}
+	return o
+}
+
 // scenarioSharedSeed writes the two subscriptions into a running serve's
 // database, so the browser/HTTP lane manages real rows.
 func scenarioSharedSeed(target *sharedTarget, pushLog string) outcome {
@@ -1013,6 +1111,29 @@ func openFor(target *sharedTarget, dir, pushLog string, verbose bool) (*harness,
 
 // ---- small helpers -------------------------------------------------------
 
+// notificationIDs are the durable ids a scenario adopted. after-kill receives
+// them from the holder's result, because the process that created them is gone.
+type notificationIDs struct {
+	Tenant  uuid.UUID
+	Account uuid.UUID
+	Session uuid.UUID
+}
+
+func parseNotificationIDs(tenant, account, session string) (notificationIDs, error) {
+	if tenant == "" || account == "" || session == "" {
+		return notificationIDs{}, errors.New("--tenant, --account and --session are required for after-kill")
+	}
+	var ids notificationIDs
+	for raw, target := range map[string]*uuid.UUID{tenant: &ids.Tenant, account: &ids.Account, session: &ids.Session} {
+		parsed, err := uuid.Parse(raw)
+		if err != nil {
+			return notificationIDs{}, fmt.Errorf("%s is not a UUID: %w", raw, err)
+		}
+		*target = parsed
+	}
+	return ids, nil
+}
+
 type sharedTarget struct {
 	DB      string
 	Tenant  uuid.UUID
@@ -1099,7 +1220,10 @@ func main() {
 		session  = flag.String("session", "", "shared mode: session UUID")
 		pushLog  = flag.String("push-log", "", "append one JSON line per delivery attempt here")
 		pushURL  = flag.String("push-url", "", "shared mode: local fake push service base URL for real HTTP sends")
-		out      = flag.String("out", "", "write the JSON result here (stdout when empty)")
+		notifID  = flag.String("notification", "", "after-kill: the notification the killed holder claimed")
+
+		hold = flag.Bool("hold", false, "hold-claim: block after writing the result, so the caller can SIGKILL this process")
+		out  = flag.String("out", "", "write the JSON result here (stdout when empty)")
 	)
 	verbose := flag.Bool("verbose", false, "log the product's own warnings to stderr")
 	flag.Parse()
@@ -1141,6 +1265,19 @@ func main() {
 		result = scenarioGoneDisables(*dir, *pushLog, target)
 	case "kill9-then-restart-does-not-repush":
 		result = scenarioClaimNoRepush(*dir, *pushLog, target)
+	case "hold-claim":
+		result = scenarioHold(*dir, *pushLog)
+	case "after-kill":
+		if *notifID == "" {
+			fmt.Fprintln(os.Stderr, "note: --notification is required for after-kill")
+			os.Exit(2)
+		}
+		ids, idErr := parseNotificationIDs(*tenant, *account, *session)
+		if idErr != nil {
+			fmt.Fprintf(os.Stderr, "note: %v\n", idErr)
+			os.Exit(2)
+		}
+		result = scenarioAfterKill(*dir, *pushLog, *notifID, ids)
 	case "shared-seed":
 		result = scenarioSharedSeed(target, *pushLog)
 	case "shared-delivery":
@@ -1169,6 +1306,17 @@ func main() {
 		}
 	} else {
 		os.Stdout.Write(encoded)
+	}
+	if *hold {
+		// The claim is already durable (scenarioHold wrote its result). This loop
+		// keeps the runtime alive so only the caller's SIGKILL ends this process:
+		// a bare `select {}` trips Go's "all goroutines are asleep" detector and
+		// exits on its own, which would prove nothing. The bound is a safety net
+		// for a caller that never kills (it then exits 3 and fails the lane).
+		for deadline := time.Now().Add(5 * time.Minute); time.Now().Before(deadline); {
+			time.Sleep(100 * time.Millisecond)
+		}
+		os.Exit(3)
 	}
 	if !result.Passed {
 		os.Exit(1)
