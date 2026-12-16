@@ -221,6 +221,10 @@ func (s *Server) projectRoutes() {
 
 func writeProjectStoreError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, store.ErrNoBlob):
+		// A logo attach/change lost the race with a retention sweep (or named
+		// a blob the store cannot materialize). The project write rolled back.
+		writeIdentityError(w, http.StatusConflict, "blob_not_found", "the referenced blob no longer exists")
 	case errors.Is(err, store.ErrProjectNotFound):
 		writeIdentityError(w, http.StatusNotFound, "project_not_found", "project not found")
 	case errors.Is(err, store.ErrProjectMemberExists):

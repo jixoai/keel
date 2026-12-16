@@ -17,7 +17,7 @@ apart — predicate discipline in the schema, the RLS policy (PostgreSQL) or ten
 `tenants` holds the identity and the edge limits (`internal/store/schema.sql:5`), plus the
 configuration document and the revision that changes on every accepted write
 (`internal/store/schema.sql:16`). `quota_storage_bytes` is added with an `ALTER` so an existing
-database converges instead of being recreated (`internal/store/schema.sql:741`).
+database converges instead of being recreated (`internal/store/schema.sql:966`).
 
 ## 2. Row-level security is on by default
 

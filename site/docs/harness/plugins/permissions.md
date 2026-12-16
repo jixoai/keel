@@ -112,7 +112,7 @@ result**, and is queryable through `GET /v1/plugins/audit`
 (`internal/harnessapi/plugins.go:256`). A refusal is a
 `*PermissionDeniedError` (`errors.Is ErrPermissionDenied`) and writes one row
 with action `deny`, result `refused` and detail `{kind,target,reason}` — the
-same table the lifecycle actions use (`internal/store/schema.sql:641`).
+same table the lifecycle actions use (`internal/store/schema.sql:754`).
 
 The plugin audit reuses the style the codebase already applies elsewhere:
 bounded records, identifiers only, no payloads or secrets. The trigger audit

@@ -69,11 +69,11 @@ migrations with its own ledger; a foreign or newer ledger fails closed.
 | `usage_ledger` | one row per provider request, keyed by the runner-generated `request_id` | **no price columns** by design; `unaccounted` rows are upgraded in place when usage is recovered |
 | `mcp_oauth_pending` / `mcp_oauth_credentials` | MCP OAuth state machine and encrypted credentials | AES-256-GCM with AAD = tenant+server |
 | `model_settings` / `model_settings_history` / `tenant_secrets` | tenant model document + secret storage | secrets are encrypted; only references appear in configuration |
-| `groups` / `session_placement` | placement containers and each session's lease (`epoch` + `lease_until`) | run slots are counted from `runs` per group and the tenant quota across groups, so two workers cannot oversell a group (`internal/store/schema.sql:932`, `internal/store/schema.sql:973`) |
-| `file_manifest` / `session_snapshot` | the file plugin's path → hash projection and the tree hash recorded per event seq | both are projections: `fs.write` commits before the manifest changes, and a fork/snapshot materializes the prefix from the tree (`internal/store/schema.sql:893`, `internal/store/schema.sql:909`) |
-| `task_cards` / `task_events` | the task panel's card rows and their event stream | a card is UI memory; a durable `tasks` row is scheduling bookkeeping (`internal/store/schema.sql:787`, `internal/store/schema.sql:811`) |
-| `plugins` / `plugin_audit` | installed plugin inventory and its append-only audit | process-level on purpose: plugin enablement is not a tenant fact, so the tenant role gets no grant (`internal/store/schema.sql:620`, `internal/store/schema.sql:641`) |
-| `notifications` | per-tenant notification rows | `push_attempted_at` is the compare-and-set that makes "push once" survive restarts (`internal/store/schema.sql:863`) |
+| `groups` / `session_placement` | placement containers and each session's lease (`epoch` + `lease_until`) | run slots are counted from `runs` per group and the tenant quota across groups, so two workers cannot oversell a group (`internal/store/schema.sql:1202`, `internal/store/schema.sql:1243`) |
+| `file_manifest` / `session_snapshot` | the file plugin's path → hash projection and the tree hash recorded per event seq | both are projections: `fs.write` commits before the manifest changes, and a fork/snapshot materializes the prefix from the tree (`internal/store/schema.sql:1163`, `internal/store/schema.sql:1179`) |
+| `task_cards` / `task_events` | the task panel's card rows and their event stream | a card is UI memory; a durable `tasks` row is scheduling bookkeeping (`internal/store/schema.sql:1012`, `internal/store/schema.sql:1036`) |
+| `plugins` / `plugin_audit` | installed plugin inventory and its append-only audit | process-level on purpose: plugin enablement is not a tenant fact, so the tenant role gets no grant (`internal/store/schema.sql:729`, `internal/store/schema.sql:754`) |
+| `notifications` | per-tenant notification rows | `push_attempted_at` is the compare-and-set that makes "push once" survive restarts (`internal/store/schema.sql:1087`) |
 
 Two store behaviours matter for the runtime:
 

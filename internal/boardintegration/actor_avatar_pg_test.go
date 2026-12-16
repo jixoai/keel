@@ -2,13 +2,34 @@ package boardintegration
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"testing"
 
 	"github.com/google/uuid"
 
 	"github.com/jixoai/keel-board/protocol"
+
+	keelstore "github.com/jixoai/keel/internal/store"
 )
+
+func completeBoardAvatarBlob(t *testing.T, env *testEnv, mime string) uuid.UUID {
+	t.Helper()
+	ctx := context.Background()
+	raw := []byte("board-avatar-" + uuid.NewString())
+	sum := sha256.Sum256(raw)
+	id := uuid.New()
+	if _, _, err := env.st.CreateBlob(ctx, env.tenant, id, sum[:], int64(len(raw)), mime, keelstore.StoragePGChunked); err != nil {
+		t.Fatalf("create board avatar blob: %v", err)
+	}
+	if err := env.st.AppendChunk(ctx, env.tenant, id, 0, raw); err != nil {
+		t.Fatalf("append board avatar blob: %v", err)
+	}
+	if err := env.st.CompleteBlob(ctx, env.tenant, id, 1); err != nil {
+		t.Fatalf("complete board avatar blob: %v", err)
+	}
+	return id
+}
 
 // TestBoardBotActorCarriesStoredImageAvatar is issue #325 at the HTTP
 // boundary: a Bot's stored image avatar projects into the board actor's one
@@ -19,9 +40,9 @@ func TestBoardBotActorCarriesStoredImageAvatar(t *testing.T) {
 	server := env.server()
 
 	// The fixture bot gets a real image avatar document through the same store
-	// write the identity API uses. No blob row is required: the board projects
-	// the reference, and GET /v1/files/{id} re-checks the tenant on every read.
-	fileID := uuid.New()
+	// write the identity API uses. The blob is materialized because the identity
+	// write path now refuses a first attach to a missing blob (issue #139).
+	fileID := completeBoardAvatarBlob(t, env, "image/png")
 	bot := env.bot
 	bot.Avatar = json.RawMessage(`{"kind":"image","fileId":"` + fileID.String() + `"}`)
 	if _, err := env.st.UpdateBot(context.Background(), bot, false); err != nil {

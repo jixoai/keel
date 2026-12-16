@@ -35,8 +35,12 @@
 - [x] 3.3 `internal/store/sqliteadapter/schema_v30_test.go`：v29→v30 升级与回填。
 - [x] 3.4 `internal/harnessapi/bot_avatar_resource_blob_sqlite_test.go`：HTTP PATCH
       头像在激进 sweep 下保活、替换后旧 blob 可回收；`bot_avatar_attach_sweep_pg_test.go`
-      覆盖 HTTP 首次 attach vs sweep → 409 `blob_not_found`。
-- [x] 3.5 Mutation 证据：禁用新引用 write/clear 后定向 sweep/clear 测试失败（见 PR 正文）。
+      覆盖 HTTP Bot 首次 attach vs sweep → 409 `blob_not_found`；
+      `project_attach_sweep_pg_test.go` 覆盖 Project logo 同一路径 → 409。
+- [x] 3.5 `internal/store/blob_thumbnail_resource_pg_test.go`：锁定缩略图中的 attach
+      与 sweep 并发，父行回收而缩略图/引用保留。
+- [x] 3.6 Mutation 证据：禁用新引用 write/clear 后定向 sweep/clear 测试失败（见 PR 正文）；
+      boardintegration `TestBoardBotActorCarriesStoredImageAvatar` 随 fixture blob materialize 保持绿。
 
 ## 4. 文档与规格
 
@@ -47,7 +51,8 @@
 
 ## 5. 门禁
 
-- [x] 5.1 SQLite + PG (`KEEL_TEST_DSN`) targeted/full touched packages。
+- [x] 5.1 SQLite + PG (`KEEL_TEST_DSN`) targeted/full touched packages；回归集包含
+      `internal/boardintegration`（fixture 物化真实 blob）。
 - [x] 5.2 `go test -race` targeted。
 - [x] 5.3 `gofmt`、`go vet`、`go build ./...`。
 - [x] 5.4 `openspec validate keel-bot-avatar-refs --strict` on 2.2.0–2.4.1。

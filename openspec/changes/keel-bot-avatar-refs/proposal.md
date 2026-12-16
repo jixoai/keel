@@ -51,7 +51,10 @@ sweep/删除串行化，不能留下悬空引用或提前回收。
   `sqlite_blobs.go`、`projects.go`、`bots.go`、`bot_grants.go`、
   `sqlite_identity.go`、`sqlite_bot_grants.go`、`ready.go`、`rls.go`。
 - Tests：`internal/store/resource_blob_lifecycle_{sqlite,pg}_test.go`、
+  `internal/store/blob_thumbnail_resource_pg_test.go`、
   `internal/store/sqliteadapter/schema_v30_test.go`、
   `internal/harnessapi/bot_avatar_resource_blob_sqlite_test.go`、
-  `internal/harnessapi/bot_avatar_attach_sweep_pg_test.go`。
+  `internal/harnessapi/bot_avatar_attach_sweep_pg_test.go`、
+  `internal/harnessapi/project_attach_sweep_pg_test.go`；
+  `internal/boardintegration/actor_avatar_pg_test.go` 的 fixture 物化真实 avatar blob。
 - Docs：`docs/BLOB-LIFECYCLE.md`、`docs/SQLITE.md`、site storage/files 页面与 citations。
