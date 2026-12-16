@@ -4,8 +4,8 @@
 
 ### Requirement: Sandbox is a named, tenant-scoped device view
 
-A sandbox MUST be a named, tenant-scoped definition with `kind` (`host` | `virtual`),
-one or more mounts, file rules, command rules, ENV, quota and an owner
+A sandbox MUST be a named, tenant-scoped definition with `kind` (`host` | `virtual` | `root`),
+kind-specific mounts, file rules, command rules, ENV, quota and an owner
 (`tenantID`, `botID`, `accountID`). The owner MUST be recorded from the caller at
 create time, never from model-supplied input. A definition MUST validate its name
 (token, tenant-unique, `root` reserved), its mount points, its rules, its ENV bounds
@@ -68,7 +68,7 @@ path.
 
 ### Requirement: Command rules define the session's command view
 
-A sandbox's command view MUST be exactly the names its rules allow over the gbash registry; a name outside it MUST be a typed denial from the shell's structural policy-denial event, never stderr text. `commands.default=deny` (whitelist) is the default; `allow` (blacklist) MUST require `defaultAllowAcknowledged`. `echo` stays available unless denied. An alias MUST resolve to its target identity before any guardian rule and MUST be refused on deny/guardian rules. gbash is the only command source.
+A sandbox's command view MUST be exactly its allowed gbash registry names; a name outside it MUST be a typed structural policy denial, never stderr text. `commands.default=deny` is the default; `allow` MUST require `defaultAllowAcknowledged`. `echo` stays available unless denied. An alias MUST resolve to its target before guardian evaluation and MUST be refused on deny/guardian rules. gbash is the only virtual source; explicit `executable` mappings are the separate host source.
 
 #### Scenario: command outside the allowlist
 - **GIVEN** a sandbox with `commands.default = deny` and `allow` for `ls`, `cat`
@@ -190,17 +190,17 @@ A mapped host command MUST run with a constructed environment (configured PATH, 
 
 ### Requirement: Host command argv is path-checked
 
-Every argv token that can denote a path MUST be resolved against the sandbox cwd,
-checked against the file rules and translated before exec: absolute paths, bare
-relative names that exist under cwd, path-like relative tokens, attached short-option
-values, `--flag=value` values and operands after `--`. A path outside every device MUST
-be a typed denial before exec. Pure flags, numbers and non-path option strings MUST
-remain verbatim.
+Every argv token that can denote a path MUST be resolved against cwd, checked and
+translated before exec: absolute paths, existing bare relatives, path-like relatives,
+attached short-option values, comma-joined or bundled option paths, `--flag=value`
+values and `--` operands. A path outside every device, or a missing attached path,
+MUST be a typed denial before exec. A numeric token stays verbatim only when no
+same-named cwd file exists. Pure flags and non-path option strings remain verbatim.
 
 #### Scenario: relative and attached argv paths are gated
-- **WHEN** a mapped command receives `secret.txt`, `-f/etc/passwd`, or an operand after `--`
-- **THEN** each path is checked against the file rules; a denied or outside path prevents exec
-- **AND** pure flags and numbers are passed through unchanged
+- **WHEN** a mapped command receives `secret.txt`, `-f/etc/passwd`, `-fsecret.txt,extra`, `-xfsecret.txt`, or an operand after `--`
+- **THEN** each path is checked against the file rules; a denied, outside or missing path prevents exec
+- **AND** pure flags and numbers without a matching cwd file pass through unchanged
 
 ### Requirement: The root sandbox derives the deployment host mapping
 

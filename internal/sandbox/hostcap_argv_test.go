@@ -52,6 +52,22 @@ func TestHostCommandRelativeAndAttachedPathBypassesAreDenied(t *testing.T) {
 		t.Fatalf("repeated relative path reached the host process: %q", result.Stdout)
 	}
 
+	// Attached relative path-like values must be checked even when they do not
+	// exist. These are the exact traversal/attachment reproductions.
+	for _, command := range []string{
+		"reader -fd/../../outside.txt",
+		"reader -fzzz/../../../outside.txt",
+		"reader -Ietc/passwd",
+	} {
+		result, err = service.Run(context.Background(), caller, created.Name, RunRequest{Command: command})
+		if CodeOf(err) != CodeDenied {
+			t.Fatalf("attached relative path %q: err=%v result=%+v", command, err, result)
+		}
+		if strings.Contains(result.Stdout, "arg=") {
+			t.Fatalf("attached relative path reached the host process: %q", result.Stdout)
+		}
+	}
+
 	// The same path as an attached short-option value and a long flag value.
 	for _, command := range []string{"reader -f/etc/passwd", "reader --file=/etc/passwd"} {
 		result, err = service.Run(context.Background(), caller, created.Name, RunRequest{Command: command})
@@ -139,11 +155,11 @@ func TestHostCommandLeavesPureFlagsNumbersAndOptionListsAlone(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 	result, err := service.Run(context.Background(), caller, created.Name,
-		RunRequest{Command: "printer -n 42 --verbose -Wl,-rpath,/lib"})
+		RunRequest{Command: "printer -n 42 --verbose -Wl,-z,now"})
 	if err != nil {
 		t.Fatalf("run: %v result=%+v", err, result)
 	}
-	want := "args|-n|42|--verbose|-Wl,-rpath,/lib\n"
+	want := "args|-n|42|--verbose|-Wl,-z,now\n"
 	if result.Stdout != want {
 		t.Fatalf("stdout = %q, want %q", result.Stdout, want)
 	}
@@ -158,6 +174,99 @@ func TestHostCommandLeavesPureFlagsNumbersAndOptionListsAlone(t *testing.T) {
 	}
 	if strings.Contains(result.Stdout, "|open.txt") || strings.Contains(result.Stdout, "|/host/") {
 		t.Fatalf("dashdash operand was not translated: %q", result.Stdout)
+	}
+}
+
+func TestHostCommandNumericArgsAreCheckedWhenTheyNameFiles(t *testing.T) {
+	requireHostCommands(t)
+	hostRoot := t.TempDir()
+	execRoot := t.TempDir()
+	for _, name := range []string{"123", "1.5", "42"} {
+		if err := os.WriteFile(filepath.Join(hostRoot, name), []byte("SECRET"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reader := writeMappedExecutable(t, execRoot, "reader", `printf 'arg=%s\n' "$1"
+`)
+	service, _ := newHostCommandService(t, hostRoot, execRoot, nil, nil)
+	caller := testCaller(uuid.New())
+	def := hostCommandSandbox(caller.TenantID, hostRoot,
+		CommandRule{Mode: ModeAllow, Name: "reader", Executable: reader})
+	def.Files = FilePolicy{Default: ModeAllow, Rules: []FileRule{
+		{Mode: ModeDeny, Path: "/host/123"},
+		{Mode: ModeDeny, Path: "/host/1.5"},
+		{Mode: ModeDeny, Path: "/host/42"},
+	}}
+	created, err := service.Create(context.Background(), caller, def)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	// A numeric token is a path when a same-named cwd file exists, including
+	// attached and long-option forms and operands after "--".
+	for _, command := range []string{
+		"reader 123",
+		"reader -f123",
+		"reader --file=123",
+		"reader 1.5",
+		"reader 42",
+		"reader -- 42",
+	} {
+		result, err := service.Run(context.Background(), caller, created.Name, RunRequest{Command: command})
+		if CodeOf(err) != CodeDenied || !containsDenial(result.Denials, DenialFileRule) {
+			t.Fatalf("numeric path %q: err=%v result=%+v", command, err, result)
+		}
+		if strings.Contains(result.Stdout, "arg=") {
+			t.Fatalf("numeric path reached the host process: %q", result.Stdout)
+		}
+	}
+
+	// Without a matching file the same shape stays a plain number argument.
+	result, err := service.Run(context.Background(), caller, created.Name, RunRequest{Command: "reader 7"})
+	if err != nil {
+		t.Fatalf("numeric non-path run: %v result=%+v", err, result)
+	}
+	if !strings.Contains(result.Stdout, "arg=7") {
+		t.Fatalf("numeric non-path stdout = %q", result.Stdout)
+	}
+}
+
+func TestHostCommandCommaAndBundledPathsAreChecked(t *testing.T) {
+	requireHostCommands(t)
+	hostRoot := t.TempDir()
+	execRoot := t.TempDir()
+	if err := os.WriteFile(filepath.Join(hostRoot, "secret.txt"), []byte("SECRET"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	reader := writeMappedExecutable(t, execRoot, "reader", `printf 'arg=%s\n' "$1"
+`)
+	service, _ := newHostCommandService(t, hostRoot, execRoot, nil, nil)
+	caller := testCaller(uuid.New())
+	def := hostCommandSandbox(caller.TenantID, hostRoot,
+		CommandRule{Mode: ModeAllow, Name: "reader", Executable: reader})
+	def.Files = FilePolicy{Default: ModeAllow, Rules: []FileRule{
+		{Mode: ModeDeny, Path: "/host/secret.txt"},
+	}}
+	created, err := service.Create(context.Background(), caller, def)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	// Comma heuristics and bundled short options must not hide a denied path.
+	for _, command := range []string{
+		"reader -fsecret.txt,extra",
+		"reader -xfsecret.txt",
+		"reader -f/host/secret.txt,extra",
+		"reader --file=/host/secret.txt,extra",
+		"reader -Wl,-rpath,/host/secret.txt",
+	} {
+		result, err := service.Run(context.Background(), caller, created.Name, RunRequest{Command: command})
+		if CodeOf(err) != CodeDenied || len(result.Denials) == 0 {
+			t.Fatalf("comma/bundled path %q: err=%v result=%+v", command, err, result)
+		}
+		if strings.Contains(result.Stdout, "arg=") {
+			t.Fatalf("comma/bundled path reached the host process: %q", result.Stdout)
+		}
 	}
 }
 

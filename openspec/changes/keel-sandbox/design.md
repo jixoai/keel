@@ -38,7 +38,8 @@ the contract the later slices implement.
 ## 3. Honest execution model: virtual shell plus explicit mapped host commands
 
 **gbash is the shell.** It has no real processes of its own, `$$ == 1`, no network,
-and the command registry is the only command source. In this change:
+and the command registry is the only virtual command source; explicit
+`executable` mappings are the separate host-command source (§3.1). In this change:
 
 - a `host` sandbox is a **virtualized read-only file view** of a host directory:
   `gbash/fs.HostFS` (root-confined, symlink traversal denied by the bridge policy)
@@ -57,7 +58,7 @@ A command rule may set `executable` to an absolute host binary. That is an expli
 
 - the deployment configures the executable roots (`KEEL_SANDBOX_HOST_PATH`, default
   the process PATH) and, for the root template, the command names to resolve
-  (`KEEL_SANDBOX_HOST_COMMANDS`, default `node,python3,python,browser,git`). A rule
+  (`KEEL_SANDBOX_HOST_COMMANDS`, default `browser,git`, no shell or interpreter). A rule
   outside those roots is refused (`sandbox_host_command_denied`).
 - create and every run canonicalize the executable with `EvalSymlinks`; a binary
   swapped for a symlink after create is refused before the session is built.
@@ -67,11 +68,13 @@ A command rule may set `executable` to an absolute host binary. That is an expli
 - the wrapper resolves every argv token that can denote a path against the sandbox
   cwd and translates it through the effective mounts after applying the file rules:
   absolute paths, bare relative names (when they exist under cwd), path-like relative
-  tokens (containing `/` or `.`), attached short-option values (`-f<path>`,
-  `-f=<path>`, `-DNAME=<path>`), `--flag=<path>` values, and operands after `--`.
-  Pure flags, numbers and non-path option strings (`-n`, `-Wl,-rpath,/lib`) stay
-  verbatim. A path outside every device is a typed denial before exec. The child's
-  cwd is the translated device path (or the run's throwaway scratch).
+  tokens (containing `/`, `\` or `.`), attached short-option values (`-f<path>`,
+  `-f=<path>`, `-DNAME=<path>`), comma-joined or bundled option paths, `--flag=<path>`
+  values, and operands after `--`. A missing attached path is a typed denial, and a
+  numeric token is checked when a same-named cwd file exists. Pure flags and non-path
+  option strings (`-n`, `-Wl,-z,now`) stay verbatim. A path outside every device is a
+  typed denial before exec. The child's cwd is the translated device path (or the run's
+  throwaway scratch).
 - the child environment is constructed, never inherited: `PATH` is the configured
   executable roots, `HOME`/`TMPDIR` are the throwaway scratch, and shell/loader
   variables (`PATH`, `LD_*`, `DYLD_*`, `BASH_ENV`, ...) are stripped. Definition ENV

@@ -293,10 +293,12 @@ func sandboxHostPathDirs(raw string) []string {
 // sandboxHostCommandNames is the root sandbox template's command list. The
 // explicit KEEL_SANDBOX_HOST_COMMANDS wins; otherwise the small default set is
 // resolved against sandboxHostPathDirs and missing names are simply skipped.
+// The default deliberately excludes shells and language interpreters; mapping
+// one is an explicit operator capability, never a default.
 func sandboxHostCommandNames(raw string) []string {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		raw = "node,python3,python,browser,git"
+		raw = "browser,git"
 	}
 	parts := strings.Split(raw, ",")
 	names := make([]string, 0, len(parts))

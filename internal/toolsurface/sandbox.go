@@ -33,6 +33,8 @@ const sandboxToolDescription = "Sandbox devices: named, tenant-scoped capability
 	"creates a sandbox owned by the caller; a host sandbox maps a host directory inside the deployment's host roots, " +
 	"read-only, and may map a command rule with executable set to an allowlisted host binary (an explicit host capability). " +
 	"An operator may explicitly map a shell/interpreter too; the default root template does not include one. " +
+	"File and command rules constrain the gbash view, translated argv and cwd; they do not confine the mapped binary's own syscalls, " +
+	"so an executable mapping is a trusted capability. " +
 	"kind root derives its host roots and mapped commands from the deployment catalog and must be named root. " +
 	"update {sandbox, ...same definition} replaces a sandbox the caller owns. delete {sandbox}. " +
 	"run {sandbox, command, timeoutMs?} executes a shell script inside the sandbox's command view " +

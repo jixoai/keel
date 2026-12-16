@@ -3,6 +3,7 @@ package toolsurface
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/jixoai/keel/internal/agentcore"
@@ -27,6 +28,11 @@ func TestSandboxToolSurface(t *testing.T) {
 	tool := NewSandboxTool(backend)
 	if tool.Name() != Sandbox {
 		t.Fatalf("tool name = %q", tool.Name())
+	}
+	// The model-facing description must disclose that file/command rules do not
+	// confine the mapped binary's own syscalls.
+	if !strings.Contains(sandboxToolDescription, "do not confine the mapped binary's own syscalls") {
+		t.Fatal("sandbox tool description omits the mapped-binary syscall boundary")
 	}
 	result, err := tool.Execute(context.Background(), "call-1", json.RawMessage(`{"action":"mount_host"}`), nil)
 	if err != nil {

@@ -37,6 +37,7 @@ const (
 	DenialReadOnlyMount       = "read_only_mount"
 	DenialFileRule            = "file_rule_denied"
 	DenialOutsideMounts       = "outside_sandbox_mounts"
+	DenialPathNotFound        = "path_not_found"
 	DenialGuardianTimeout     = "guardian_timeout"
 	DenialGuardianDenied      = "guardian_denied"
 	DenialGuardianUnavailable = "guardian_unavailable"

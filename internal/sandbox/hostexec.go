@@ -144,10 +144,10 @@ func translateHostArgs(ctx context.Context, policy *execPolicy, mounts []resolve
 
 // translateHostToken applies the path policy to one token. A path may be
 // absolute, a bare relative name (when it exists under cwd), a path-like
-// relative token (contains "/" or "."), an attached short-option value
+// relative token (contains "/", "\\" or "."), an attached short-option value
 // (`-f<path>`), a `--flag=<path>` value, or an operand after "--". A pure flag
-// (`-n`, `--verbose`), a number and an attached option string that is not
-// path-like are not rewritten.
+// (`-n`, `--verbose`), a number without an existing cwd file and an attached
+// option string that is not path-like are not rewritten.
 func translateHostToken(ctx context.Context, policy *execPolicy, mounts []resolvedMount, cwd, token string, operand bool) (string, error) {
 	if token == "" {
 		return token, nil
@@ -155,7 +155,7 @@ func translateHostToken(ctx context.Context, policy *execPolicy, mounts []resolv
 	if !operand {
 		if strings.HasPrefix(token, "--") {
 			if eq := strings.Index(token, "="); eq > 2 {
-				translated, ok, err := hostArgPath(ctx, policy, mounts, cwd, token[eq+1:], true)
+				translated, ok, err := hostAttachedPath(ctx, policy, mounts, cwd, token[eq+1:])
 				if err != nil {
 					return "", err
 				}
@@ -177,11 +177,17 @@ func translateHostToken(ctx context.Context, policy *execPolicy, mounts []resolv
 				if ok {
 					return prefix + translated, nil
 				}
+				// A bundled short option can hide an attached path behind a
+				// later option letter (`-xf<path>`). Check every suffix that
+				// names an existing file before leaving the token unchanged.
+				if err := checkBundledSuffixes(ctx, policy, mounts, cwd, token); err != nil {
+					return "", err
+				}
 			}
 			return token, nil
 		}
 	}
-	translated, ok, err := hostArgPath(ctx, policy, mounts, cwd, token, true)
+	translated, ok, err := hostArgPath(ctx, policy, mounts, cwd, token, true, false)
 	if err != nil {
 		return "", err
 	}
@@ -206,58 +212,114 @@ func splitAttachedShort(token string) (prefix, value string) {
 	return token[:2], rest
 }
 
+// hostAttachedPath handles an option value. A path-like value (absolute,
+// containing a separator, a dot or a backslash) MUST be checked even when it
+// does not exist; a missing attached path is a typed denial rather than a token
+// handed to the host process. A comma-separated value is checked segment by
+// segment, because an option parser may split it into several paths.
 func hostAttachedPath(ctx context.Context, policy *execPolicy, mounts []resolvedMount, cwd, value string) (string, bool, error) {
-	if strings.HasPrefix(value, "/") || strings.HasPrefix(value, ".") {
-		return hostArgPath(ctx, policy, mounts, cwd, value, true)
-	}
-	// A comma-joined attached value is a command-specific option list, not a
-	// path (`-Wl,-rpath,/lib` must not be rewritten). A plain attached value is
-	// treated as a path only when it exists under the sandbox cwd.
-	if strings.Contains(value, ",") {
-		return "", false, nil
-	}
-	candidate := path.Clean(path.Join(cwd, value))
-	hostPath, ok := resolveHostPath(mounts, candidate)
-	if !ok {
-		return "", false, nil
-	}
-	if _, err := os.Stat(hostPath); err != nil {
-		return "", false, nil
-	}
-	return hostArgPath(ctx, policy, mounts, cwd, value, true)
-}
-
-// hostArgPath is the shared path decision. It returns ok=false for a token the
-// policy keeps verbatim (a flag/number/non-path value); a path decision always
-// passes the file rules before it is translated.
-func hostArgPath(ctx context.Context, policy *execPolicy, mounts []resolvedMount, cwd, value string, allowBare bool) (string, bool, error) {
 	if value == "" || value == "-" {
 		return "", false, nil
 	}
-	if strings.HasPrefix(value, "/") {
-		return checkedHostPath(ctx, policy, mounts, path.Clean(value))
+	if strings.Contains(value, ",") {
+		return hostAttachedCommaPath(ctx, policy, mounts, cwd, value)
 	}
-	if isNumericToken(value) {
+	return hostArgPath(ctx, policy, mounts, cwd, value, true, true)
+}
+
+// hostAttachedCommaPath translates and checks each path segment of a
+// comma-joined option value. Pure option segments (`-rpath`) and non-path
+// values stay as they are; a path-like segment outside the mounts or missing
+// from the sandbox view is a typed denial. This deliberately fails closed:
+// option-list syntax is command-specific, so no comma heuristic may skip a
+// path.
+func hostAttachedCommaPath(ctx context.Context, policy *execPolicy, mounts []resolvedMount, cwd, value string) (string, bool, error) {
+	segments := strings.Split(value, ",")
+	changed := false
+	for index, segment := range segments {
+		if segment == "" || (strings.HasPrefix(segment, "-") && !isPathLikeRelative(segment)) {
+			continue
+		}
+		translated, ok, err := hostArgPath(ctx, policy, mounts, cwd, segment, true, true)
+		if err != nil {
+			return "", false, err
+		}
+		if ok {
+			segments[index] = translated
+			changed = true
+		}
+	}
+	if changed {
+		return strings.Join(segments, ","), true, nil
+	}
+	return "", false, nil
+}
+
+// checkBundledSuffixes checks every suffix of a bundled short-option token that
+// names an existing file in the sandbox view. `-xf<path>` is semantically
+// ambiguous without the command's option table, so a hidden denied path must
+// still fail before exec. A suffix that does not exist is not a path the
+// process could open and is left alone.
+func checkBundledSuffixes(ctx context.Context, policy *execPolicy, mounts []resolvedMount, cwd, token string) error {
+	if len(token) <= 2 || token[0] != '-' || token[1] == '-' {
+		return nil
+	}
+	for index := 2; index < len(token); index++ {
+		suffix := token[index:]
+		if suffix == "" || strings.HasPrefix(suffix, "-") || strings.Contains(suffix, ",") {
+			continue
+		}
+		candidate := path.Clean(suffix)
+		if !strings.HasPrefix(suffix, "/") {
+			candidate = path.Clean(path.Join(cwd, suffix))
+		}
+		if _, exists := hostPathExists(mounts, candidate); !exists {
+			continue
+		}
+		if _, _, err := hostArgPath(ctx, policy, mounts, cwd, suffix, true, false); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// hostArgPath is the shared path decision. It returns ok=false for a token the
+// policy keeps verbatim (a flag, a number with no matching cwd file, or a
+// non-path value); a path decision always passes the file rules before it is
+// translated. requireExisting is set for an attached option value: such a value
+// is a path, so a missing target must not be silently passed to the binary.
+func hostArgPath(ctx context.Context, policy *execPolicy, mounts []resolvedMount, cwd, value string, allowBare, requireExisting bool) (string, bool, error) {
+	if value == "" || value == "-" {
 		return "", false, nil
 	}
+	if strings.Contains(value, "\\") {
+		return "", false, policy.denyHostPathReason(value, DenialOutsideMounts, "backslash path separators are not accepted in host command arguments")
+	}
+	if strings.HasPrefix(value, "/") {
+		return checkedHostPath(ctx, policy, mounts, path.Clean(value), requireExisting)
+	}
+	candidate := path.Clean(path.Join(cwd, value))
+	// A numeric token is a number unless a file of that exact name exists under
+	// cwd; only then is it a path subject to the file rules.
+	if isNumericToken(value) {
+		if _, exists := hostPathExists(mounts, candidate); !exists {
+			return "", false, nil
+		}
+		return checkedHostPath(ctx, policy, mounts, candidate, requireExisting)
+	}
 	if isPathLikeRelative(value) {
-		return checkedHostPath(ctx, policy, mounts, path.Clean(path.Join(cwd, value)))
+		return checkedHostPath(ctx, policy, mounts, candidate, requireExisting)
 	}
 	if !allowBare {
 		return "", false, nil
 	}
-	candidate := path.Clean(path.Join(cwd, value))
-	hostPath, ok := resolveHostPath(mounts, candidate)
-	if !ok {
+	if _, exists := hostPathExists(mounts, candidate); !exists {
 		return "", false, nil
 	}
-	if _, err := os.Stat(hostPath); err != nil {
-		return "", false, nil
-	}
-	return checkedHostPath(ctx, policy, mounts, candidate)
+	return checkedHostPath(ctx, policy, mounts, candidate, requireExisting)
 }
 
-func checkedHostPath(ctx context.Context, policy *execPolicy, mounts []resolvedMount, sandboxPath string) (string, bool, error) {
+func checkedHostPath(ctx context.Context, policy *execPolicy, mounts []resolvedMount, sandboxPath string, requireExisting bool) (string, bool, error) {
 	if err := policy.AllowPath(ctx, bashbridge.PathRead, sandboxPath); err != nil {
 		return "", false, err
 	}
@@ -265,11 +327,31 @@ func checkedHostPath(ctx context.Context, policy *execPolicy, mounts []resolvedM
 	if !ok {
 		return "", false, policy.denyHostPath(sandboxPath)
 	}
+	if requireExisting {
+		if _, err := os.Stat(hostPath); err != nil {
+			return "", false, policy.denyHostPathReason(sandboxPath, DenialPathNotFound,
+				"the attached path does not exist in the sandbox view")
+		}
+	}
 	return hostPath, true, nil
 }
 
+// hostPathExists maps a sandbox path to its host path and reports whether that
+// target exists. It is used only to decide whether a token is path-like; the
+// file rules are still applied separately.
+func hostPathExists(mounts []resolvedMount, sandboxPath string) (string, bool) {
+	hostPath, ok := resolveHostPath(mounts, sandboxPath)
+	if !ok {
+		return "", false
+	}
+	if _, err := os.Stat(hostPath); err != nil {
+		return "", false
+	}
+	return hostPath, true
+}
+
 func isPathLikeRelative(value string) bool {
-	return strings.ContainsAny(value, "/.")
+	return strings.ContainsAny(value, "/\\.")
 }
 
 func isNumericToken(value string) bool {
@@ -284,16 +366,21 @@ func isNumericToken(value string) bool {
 // device mapping for a host command (for example /bin/x, which is a virtual
 // shell layout path, not a host device).
 func (p *execPolicy) denyHostPath(target string) error {
-	reason := "the path is not inside a sandbox device"
+	return p.denyHostPathReason(target, DenialOutsideMounts, "the path is not inside a sandbox device")
+}
+
+// denyHostPathReason records a refused host path with its stable denial code.
+// The run stops before the host process is started.
+func (p *execPolicy) denyHostPathReason(target, code, reason string) error {
 	p.denials.add(Denial{
-		Code:    DenialOutsideMounts,
+		Code:    code,
 		Kind:    "file",
 		Subject: target,
 		Action:  string(bashbridge.PathRead),
 		Reason:  reason,
 	})
 	p.service.audit("sandbox.denied", p.def, p.caller, "", map[string]any{
-		"kind": "file", "code": DenialOutsideMounts, "subject": target,
+		"kind": "file", "code": code, "subject": target,
 		"action": string(bashbridge.PathRead), "reason": reason,
 	})
 	return errors.New(ruleDenialMarker + reason)

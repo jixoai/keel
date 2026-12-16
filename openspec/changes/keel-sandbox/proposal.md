@@ -78,9 +78,11 @@ ENV, quota and an owner. A Bot's `/workspace` stays its private content-addresse
 - `sandbox run` over mapped host commands captures stdout/stderr/exit code, applies
   the command view/alias/guardian gate before process start, resolves and translates
   every path-denoting argv token (absolute, relative, attached short-option values,
-  `--flag=value`, operands after `--`) through the file rules, sanitizes ENV, kills the
-  process group on timeout/cancellation/output budget, and audits
-  `sandbox.host_command`. Pure flags and numbers stay verbatim.
+  comma-joined/bundled option paths, `--flag=value`, operands after `--`) through the
+  file rules, sanitizes ENV, kills the process group on timeout/cancellation/output
+  budget, and audits `sandbox.host_command`. A missing attached path is a typed
+  denial; a numeric token is checked when a same-named cwd file exists and stays
+  verbatim otherwise.
 - `POST /v1/sandboxes/{ref}/runs` is the operator HTTP run surface; it uses the
   existing `sandbox.run` key and passes the authenticated principal as the caller.
 - Boundary: the mapped binary runs as a host process under the keel identity; the file

@@ -185,27 +185,32 @@
       (`TestHostCommandMappingValidationAndSymlinkSwap`).
 - [x] 1c.2 Host command execution bridge: sanitized ENV, mapped cwd and every
       path-denoting argv token (absolute, bare relative, `./`/`../`, attached short
-      option `-f<path>`, `--flag=<path>`, operands after `--`) translated through the
-      file rules; pure flags/numbers stay verbatim; process-group kill on
-      timeout/cancel/output budget; exit code and bounded streams;
-      `sandbox.host_command` audit.
+      option `-f<path>`, comma-joined/bundled option paths, `--flag=<path>`, operands
+      after `--`) translated through the file rules; a missing attached path is a
+      typed denial; numbers are checked when a same-named cwd file exists and stay
+      verbatim otherwise; process-group kill on timeout/cancel/output budget; exit
+      code and bounded streams; `sandbox.host_command` audit.
       Evidence: `internal/sandbox/hostexec.go`, `hostproc_unix.go`,
       `hostcap_test.go`, `hostcap_exec_test.go`, `hostcap_argv_test.go`
       (`TestHostCommandRelativeAndAttachedPathBypassesAreDenied`,
       `TestHostCommandAllowedRelativePathIsTranslated`,
+      `TestHostCommandNumericArgsAreCheckedWhenTheyNameFiles`,
+      `TestHostCommandCommaAndBundledPathsAreChecked`,
       `TestHostCommandLeavesPureFlagsNumbersAndOptionListsAlone`);
-      mutation: removing `translateHostArgs` resolution makes the relative/attached
-      tests fail.
+      mutations: skipping attached relative paths, numeric file checks or
+      comma/bundled path checks each make the corresponding test fail.
 - [x] 1c.3 `kind:"root"` derives the deployment host mapping (configured host roots
       read-only at `/host`, resolved host command allow rules), requires the name
       `root`, refuses caller-supplied mounts/rules, and fails typed when the
       deployment has no host roots/commands. Evidence: `prepareRoot`,
       `TestRootSandboxDerivesMappingsAndRefusesIncompleteDeployment`.
 - [x] 1c.4 Deployment wiring: `KEEL_SANDBOX_HOST_PATH` (default process PATH) and
-      `KEEL_SANDBOX_HOST_COMMANDS` (default node/python3/python/browser/git);
+      `KEEL_SANDBOX_HOST_COMMANDS` (default browser/git; shells and language
+      interpreters are explicit opt-ins);
       `GET /v1/sandboxes` publishes `policy.hostCommands`.
       Evidence: `cmd/keel/sandbox_tool.go` (`sandboxHostPathDirs`,
-      `sandboxHostCommandNames`), `cmd/keel/serve.go`, `internal/harnessapi/sandboxes.go`.
+      `sandboxHostCommandNames`), `cmd/keel/serve.go`, `internal/harnessapi/sandboxes.go`,
+      `cmd/keel/sandbox_tool_test.go` (default template excludes interpreters).
 - [x] 1c.5 `POST /v1/sandboxes/{ref}/runs` under the existing `sandbox.run` key:
       principal-derived caller, typed error mapping, 501 when unwired, route matrix row.
       Evidence: `internal/harnessapi/sandbox_runs_test.go`,
