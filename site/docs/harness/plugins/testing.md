@@ -39,7 +39,7 @@ closed when denied" is the interesting one.
 - `provides.hooks` entries outside the closed set are rejected at registration,
   never silently ignored (`internal/harnessext/hooks.go:269`).
 - Tool-name conflict detection is order-independent: whichever plugin is
-  assembled second fails closed (`internal/harnessext/plugin.go:263`, `:384`).
+  assembled second fails closed (`internal/harnessext/plugin.go:384`).
 - Permission policy: an undeclared tool/host/secret is a
   `*PermissionDeniedError` and one audit row
   (`internal/harnessext/plugin_permissions_test.go`).

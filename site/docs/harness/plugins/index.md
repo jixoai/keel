@@ -32,14 +32,14 @@ Three mechanisms express the same semantics in Go:
 | Mechanism | What it assembles | Citation |
 | --- | --- | --- |
 | **Service graph** (`internal/servicegraph` + `internal/loadout`) | first-party runtime services: store, llm, prompt, tools, loop, compaction, projection, telemetry, external gateways | `internal/loadout/loadout.go:63` |
-| **Plugin runtime** (`internal/harnessext`) | product extensions: tools, hooks, triggers, prompt sections, and their cleanup | `internal/harnessext/plugin.go:181` |
+| **Plugin runtime** (`internal/harnessext`) | product extensions: tools, hooks, triggers, prompt sections, and their cleanup | `internal/harnessext/plugin.go:216` |
 | **Plugin packages** (`internal/pluginpkg` + `internal/harnessext` manager) | installed `plugin.yaml` packages: manifest validation, managed root, lifecycle, permissions, audit | `internal/pluginpkg/manifest.go:142`, `internal/harnessext/plugin_manager_ops.go:504` |
 
 All three use the same vocabulary — `provides`/`requires`/`optional`, ordered
 activation, **reverse-order reversal** of every registered side effect, a
 generation counter, and observable diagnostics. A service whose assembly
 identity is unchanged is shared across generations (`docs/LOADOUT.md` §4); a
-plugin is re-assembled on every `Apply` (`internal/harnessext/plugin.go:227`).
+plugin is re-assembled on every `Apply` (`internal/harnessext/plugin.go:305`).
 
 The correlation with the DSH plugin model is deliberate but semantic, not
 mechanical — see §4.
@@ -72,7 +72,7 @@ Guarantees the host provides, each with a test in
 
 - **dependency topology** — activation proceeds in dependency order; a plugin
   whose requirement is missing stays `PENDING` with a `waiting for: …`
-  diagnostic instead of half-loading (`internal/harnessext/plugin.go:318`);
+  diagnostic instead of half-loading (`internal/harnessext/plugin.go:418`);
 - **reversible registration** — hook subscriptions, trigger registrations and
   declared effects are released in exact reverse order; an unload cannot leave
   a listener, timer or tool behind (`internal/harnessext/plugin.go:518`,

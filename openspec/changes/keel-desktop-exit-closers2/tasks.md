@@ -106,3 +106,20 @@
 - [x] 7.6 Docs: remaining suffix citations updated to the current lines;
       spec keeps `--specs --strict` pre-existing failures as a baseline, not a
       green claim.
+
+## 8. Follow-up: #443
+
+Tracked in #443 rather than claimed fixed by this change:
+
+- [ ] Collect/Retain existing races beyond the close gates covered here (the
+      sweep/retain interleavings that are not a close-vs-write barrier).
+- [ ] `layerfs.Store.Close` second call loses the first close's error.
+- [ ] `DecisionBroker` is not a general write barrier: `Open`, `Answer`,
+      `AdjustDecisionDeadline` and `CancelSession` can still start store writes
+      after `Close`.
+- [ ] Map `ErrDecisionBrokerClosed` onto the harnessapi answer/adjust response
+      instead of the generic error path.
+- [ ] Give Runtime's second `Close` a fallback budget when the caller context
+      has no deadline.
+- [ ] Remove or justify the redundant decision post-read gate test now that
+      `expireLocked` owns the linearization point.

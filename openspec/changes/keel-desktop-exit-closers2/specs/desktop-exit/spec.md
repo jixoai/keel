@@ -119,11 +119,12 @@ close.
 ### Requirement: Decision timeout callbacks are gated by close
 
 A `DecisionBroker` timer callback MUST re-check the closed gate after its read
-and before the expiry write, and MUST NOT start a store write after `Close`
-returns; a write already in flight may complete. `Close` MUST stop the timers,
-cancel the callbacks and bounded-join them within the caller's teardown deadline
-(or a documented default); a still-active callback at the budget is recorded as
-abandoned, while an expired context with no active callback is not.
+and before the expiry write; that gate check is the linearization point. A
+write whose check passed may complete after `Close` returns; a callback
+observing the gate skips the write. `Close` MUST stop the timers, cancel and
+bounded-join callbacks within the caller's deadline or its default; a
+still-active callback at the budget is recorded as abandoned, while an
+expired context with no active callback is not.
 
 #### Scenario: decision timer fires while the broker closes
 - **WHEN** a timeout callback is blocked in the store while `Close` runs

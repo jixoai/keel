@@ -24,12 +24,12 @@ Go 里用三个机制表达同一套语义：
 | 机制 | 装配什么 | 出处 |
 | --- | --- | --- |
 | **服务图**（`internal/servicegraph` + `internal/loadout`） | 一方运行时服务：store、llm、prompt、tools、loop、compaction、projection、telemetry、外部网关 | `internal/loadout/loadout.go:63` |
-| **插件运行时**（`internal/harnessext`） | 产品扩展：工具、hooks、触发器、prompt 分节及其清理 | `internal/harnessext/plugin.go:181` |
+| **插件运行时**（`internal/harnessext`） | 产品扩展：工具、hooks、触发器、prompt 分节及其清理 | `internal/harnessext/plugin.go:216` |
 | **插件包**（`internal/pluginpkg` + `internal/harnessext` 管理器） | 已安装的 `plugin.yaml` 包：清单校验、受管根目录、生命周期、权限、审计 | `internal/pluginpkg/manifest.go:142`、`internal/harnessext/plugin_manager_ops.go:504` |
 
 三者的词汇相同——`provides`/`requires`/`optional`、有序激活、对每个注册副作用做**反序撤销**、
 generation 计数、可观测诊断。装配身份未变的服务跨代共享（`docs/LOADOUT.md` §4）；插件则在
-每次 `Apply` 时重新装配（`internal/harnessext/plugin.go:227`）。
+每次 `Apply` 时重新装配（`internal/harnessext/plugin.go:305`）。
 
 它与 DSH 插件模型的对应是刻意的，但属于语义对应而非机械移植——见 §4。
 

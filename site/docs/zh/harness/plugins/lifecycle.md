@@ -75,9 +75,9 @@
 
 - `requires` 指向**插件或服务**。当有活跃者 `provides` 该名字时依赖才算满足；无法满足的插件
   为 `disabled` 并给出具名原因（装配内则为 `PENDING`），绝不部分装载
-  （`internal/harnessext/plugin.go:318`、`internal/harnessext/plugin_manager_ops.go:690`）。
+  （`internal/harnessext/plugin.go:418`、`internal/harnessext/plugin_manager_ops.go:690`）。
 - 工具是全局命名空间：两个启用插件不得提供同名工具。无论装配顺序如何，第二个 fail-closed
-  并给诊断（`internal/harnessext/plugin.go:263`、`:384`）。
+  并给诊断（`internal/harnessext/plugin.go:384`）。
 - Hook 事件必须属于闭集；未知事件在订阅时报错，绝不静默 no-op
   （`internal/harnessext/hooks.go:269`）。
 - 有启用插件依赖目标时，停用与卸载被拒，因此一次停用绝不会让依赖方悬挂在 pending
@@ -104,7 +104,7 @@
 1. **产品层（今天）。** `Runtime.Apply` 先卸载上一代装配，再激活新装配并令 generation 恰好
    +1。引用已移除插件的 hook 回调与触发器触发会在各自计数器上可见地失败；已提交的 run 不受
    影响，因为 run 自身的注册活在转录里，而不是插件表里
-   （`internal/harnessext/plugin.go:181`、`internal/harnessext/hooks.go:421`）。
+   （`internal/harnessext/plugin.go:216`、`internal/harnessext/hooks.go:421`）。
 2. **服务层（插件成为服务之处）。** 服务图为在途引用引入 generation：`RETIRING` 实例不接新
    run，待引用归零后按反序依赖卸载，或超过退休截止强制卸载——强制退休会把持有者的租约标记
    为 broken，使 run 以 `drain-expired` 诊断失败，而不是对着已死实例写入

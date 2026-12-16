@@ -89,11 +89,11 @@ This is why enablement is a durable decision, not a process-local flag.
 - `requires` names **plugins or services**. A requirement is satisfied when
   something active `provides` it; a plugin that cannot be satisfied is
   `disabled` with a named reason (or `PENDING` inside an assembly). It is never
-  partially loaded (`internal/harnessext/plugin.go:318`;
+  partially loaded (`internal/harnessext/plugin.go:418`;
   `internal/harnessext/plugin_manager_ops.go:690`).
 - Tools are a global namespace: two enabled plugins may not provide the same
   tool name. The second one fails closed with a diagnostic, whichever order
-  they are assembled in (`internal/harnessext/plugin.go:263`, `:384`).
+  they are assembled in (`internal/harnessext/plugin.go:384`).
 - Hook events must belong to the closed set; an unknown event is an error at
   subscription time, never a silent no-op (`internal/harnessext/hooks.go:269`).
 - Disable and uninstall refuse when an enabled plugin depends on the target, so
@@ -124,7 +124,7 @@ Two levels of protection keep it from disturbing work in progress:
    callbacks and trigger fires that reference removed plugins fail visibly in
    their own counters; committed runs are untouched because the run's own
    registrations live in its transcript, not in the plugin table
-   (`internal/harnessext/plugin.go:181`, `internal/harnessext/hooks.go:421`).
+   (`internal/harnessext/plugin.go:216`, `internal/harnessext/hooks.go:421`).
 2. **Service level (where plugins become services).** The service graph adds
    generations with in-flight references: `RETIRING` instances accept no new
    runs and are unloaded in reverse dependency order once their references
