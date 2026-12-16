@@ -51,10 +51,13 @@ race step, not the Windows machine. Two structural wastes:
   place instead of restoring an archive (`if: runner.environment ==
   'self-hosted'`); hosted runners keep `actions/cache@v4`.
 - `scripts/shard-autogroup.mjs` (new, issue #400): one deterministic rule for
-  both manifests — sha256 of the UTF-8 entry path, undeclared entries in
-  ascending `(digest, path)` order, each to the least-loaded group, ties by
-  `digest mod <tied count>` over the tied names — plus the exact regenerate
-  command every failure block ends with.
+  both manifests — digest = sha256 of the UTF-8 entry path; weights from the
+  DECLARED baseline only (`cap = max(load) + 1`, `weight_g = cap - load_g`,
+  tenths divided by gcd); `x = digest mod sum(weight)` walked over the sorted
+  group names to the first cumulative weight above `x` (equal loads reduce to
+  `digest mod groupCount`) — plus the exact regenerate command every failure
+  block ends with. The placement depends on the entry and the declared manifest
+  only, never on sibling undeclared entries.
 - `scripts/race-shards.mjs` and `scripts/web-tests-shards.mjs`: `--check`,
   `--diff`, `--print` and `run` resolve the effective split (declared + auto),
   so an undeclared package or test file is covered instead of failing; a
@@ -117,8 +120,9 @@ race step, not the Windows machine. Two structural wastes:
 - Issue #400 slice: an undeclared entry no longer reds a PR. Before, a branch
   cut from an older main failed on a sibling's new package
   (`internal/webpush` red #392, `internal/fetchurl` red #399); now `--check`
-  places it (sha256 of the path into the least-loaded group, ties by digest
-  mod the tied count), prints the placement with its digest, and the job runs
+  places it (pure function of the path against the declared baseline: digest
+  mod the summed deficit weights, walked over sorted group names), prints the
+  placement with its digest, and the job runs
   it under the same `-race -p 1` lane. A regeneration becomes optional for a
   new entry and remains the way to record it; a declared entry outside the
   tree, a duplicate or a bad group set still fails, and every failure block

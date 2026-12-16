@@ -25,13 +25,20 @@
 // `scripts/shard-autogroup.mjs`:
 //
 //   1. digest(file) = sha256 of the file's `web/`-relative path, lowercase hex;
-//   2. new files are placed in ascending (digest, path) order;
-//   3. each goes to the shard with the fewest declared files at that step;
-//   4. a tie between equally sized shards is broken by
-//      digest mod <number of tied shards>, over the tied names sorted.
+//   2. for the DECLARED baseline only, a shard's weight is its free room
+//      below the largest declared shard: cap = max(files) + 1, weight = cap
+//      - files; integer tenths, divided by their gcd, so equal counts weigh
+//      one unit each;
+//   3. x = digest mod sum(weights); walking the shard names in sorted order,
+//      the first shard whose cumulative weight exceeds x takes the file;
+//   4. consider nothing else: no sibling unknown, no input order, no clock.
 //
-// Declared files keep their declared shard, so the measured split does not
-// churn. `--check` proves the effective split (declared + auto) against
+// Placement is a pure function of the file path and the declared manifest:
+// with equal declared counts it is shardNames[digest mod shardCount], and an
+// unbalanced declared baseline gives the smaller shards proportionally more
+// room. Declared files keep their declared shard, so the measured split does
+// not churn, and adding one unknown never moves another. `--check` proves the
+// effective split (declared + auto) against
 // `git ls-files`, `run <shard>` moves exactly the complement of that same
 // effective shard, and `--generate` records the placement. A declared path that
 // is no longer tracked still fails `--check` (it would break the union), and
@@ -117,9 +124,9 @@ export function readManifest(file = MANIFEST) {
 /**
  * The effective split: declared files stay exactly in their declared shard,
  * files absent from the declaration are auto-assigned by the shared rule
- * (fewest declared files first, ties by digest), and a declared path that is
- * no longer tracked is an error unless `dropStale` is set (which `--generate`
- * uses, so one command repairs the manifest).
+ * (declared-baseline interval mapping, pure per entry), and a declared path
+ * that is no longer tracked is an error unless `dropStale` is set (which
+ * `--generate` uses, so one command repairs the manifest).
  *
  * Returns { shards, auto, stale, errors }. `shards` has exactly SHARD_NAMES
  * keys, is disjoint, and covers every tracked file. Pure and order-independent,

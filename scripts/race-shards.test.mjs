@@ -126,13 +126,24 @@ assert.deepEqual(realFirst.errors, [], "the real pre-#400 manifest plus the two 
 assert.deepEqual(
   realFirst.auto.map(({ entry, group }) => [entry.replace("github.com/jixoai/keel/", ""), group]),
   [
-    ["internal/webpush", "b"],
-    ["internal/fetchurl", "c"],
+    ["internal/webpush", "c"],
+    ["internal/fetchurl", "b"],
   ],
   "internal/webpush and internal/fetchurl land in a fixed group (regression for #392/#399)",
 );
-assert.equal(realFirst.auto[0].digest, "ac84da92d8ac4608820db95a06429d177b070dd4cd53f120ab1dbc3b1ca057c7", "webpush's digest is pinned");
-assert.equal(realFirst.auto[1].digest, "c9efdbf8baef9c3c6173f8f724d0bdf64b31c3d16612c49678a7b21fdb7d0563", "fetchurl's digest is pinned");
+// Independence from the sibling: each one alone lands in the same group as it
+// does next to the other, and in either input order.
+const webpushOnly = resolveGroups(realRepo.filter((pkg) => !pkg.endsWith("internal/fetchurl")), realDeclared, { weights: realWeights });
+const fetchurlOnly = resolveGroups(realRepo.filter((pkg) => !pkg.endsWith("internal/webpush")), realDeclared, { weights: realWeights });
+assert.deepEqual(webpushOnly.auto.map(({ entry, group }) => [entry.replace("github.com/jixoai/keel/", ""), group]), [["internal/webpush", "c"]], "webpush alone takes the same group (c) it takes next to fetchurl");
+assert.deepEqual(fetchurlOnly.auto.map(({ entry, group }) => [entry.replace("github.com/jixoai/keel/", ""), group]), [["internal/fetchurl", "b"]], "fetchurl alone takes the same group (b) it takes next to webpush");
+assert.deepEqual(
+  resolveGroups([...realRepo].reverse(), realDeclared, { weights: realWeights }).auto.map(({ entry, group }) => [entry, group]),
+  realFirst.auto.map(({ entry, group }) => [entry, group]),
+  "reversing the input changes neither group",
+);
+assert.equal(realFirst.auto.find(({ entry }) => entry.endsWith("webpush")).digest, "ac84da92d8ac4608820db95a06429d177b070dd4cd53f120ab1dbc3b1ca057c7", "webpush's digest is pinned");
+assert.equal(realFirst.auto.find(({ entry }) => entry.endsWith("fetchurl")).digest, "c9efdbf8baef9c3c6173f8f724d0bdf64b31c3d16612c49678a7b21fdb7d0563", "fetchurl's digest is pinned");
 for (let run = 0; run < 3; run += 1) {
   const again = resolveGroups([...realRepo].reverse(), realDeclared, { weights: realWeights });
   assert.deepEqual(again.auto.map(({ entry, group }) => [entry, group]), realFirst.auto.map(({ entry, group }) => [entry, group]), `real placement is stable, run ${run + 1}`);
@@ -146,7 +157,7 @@ assert.equal(
 
 // Every --check failure ends with the exact regenerate command. Drive the
 // production check() with a manifest placement cannot repair.
-const badManifest = { groups: { a: { packages: [repo[0]] }, b: { packages: [repo[0]] }, c: { packages: [] } } };
+const badManifest = { groups: { a: { packages: [repo[0]] }, b: { packages: [repo[1], repo[0]] }, c: { packages: [repo[2]] } } };
 const bad = check("/tmp", { manifest: badManifest, packages: repo, weights: {}, quiet: true });
 assert.deepEqual(bad.errors, ["assigned more than once: github.com/jixoai/keel/internal/alpha (a, b)"], "the duplicate is reported");
 const stderr = [];

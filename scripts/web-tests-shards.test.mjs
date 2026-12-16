@@ -39,9 +39,17 @@ assert.match(
   "an empty shard the repo cannot fill is rejected",
 );
 assert.deepEqual(
-  validateShards(repo, { a: repo.slice(0, 1), b: repo.slice(1, 2), c: [] }),
+  validateShards([...repo, "src/data/zzz.test.ts"], { a: repo.slice(0, 1), b: repo.slice(1, 2), c: [] }),
   [],
-  "an empty shard the auto rule fills is not an error",
+  "an empty shard the auto rule fills (zzz lands in c) is not an error",
+);
+// speech.test.tsx's digest mod 4 is 0 (weights a=1, b=1, c=2 -> total 4), so it
+// lands in a; c stays empty and is still an error. A digest never reaches a
+// shard just because that shard is empty.
+assert.match(
+  validateShards(repo, { a: [repo[0]], b: [repo[1]], c: [] }).join("\n"),
+  /shard c: no test files/,
+  "an empty shard the picked digest does not reach is still an error",
 );
 assert.match(validateShards(repo, { a: repo, b: [repo[0]], c: [] }).join("\n"), /assigned more than once: src\/data\/a\.test\.ts \(a, b\)/, "a file in two shards fails the proof");
 assert.match(validateShards(repo, { a: repo, b: ["src/old.test.ts"], c: [] }).join("\n"), /not a tracked test file under web\/: src\/old\.test\.ts/, "a stale path fails the proof");
@@ -70,21 +78,21 @@ assert.deepEqual(
   "every declared file keeps its declared shard",
 );
 
-// The rule is fewest files first, then the digest: the two new files both fit
-// exactly, and the digests say which of the now-tied shards each takes.
-// src/data/new.test.ts  5ff43abf.. -> shard c (2 files) first, then b and c tie
-// src/screens/new.tui.test.tsx 8c63d0c7.. -> the other of those two
+// The declared baseline is one file per shard, so the weights are 1/1/1 and a
+// new file's group is simply `shards[digest mod 3]` in sorted name order.
+// src/data/new.test.ts  5ff43abf.. -> digest mod 3 = 2 -> c
+// src/screens/new.tui.test.tsx 8c63d0c7.. -> digest mod 3 = 0 -> a
 assert.equal(resolved.shards.a.length, 2, "a declared shard gains the second new file");
-assert.equal(resolved.shards.b.length, 1, "b is not touched once a and c are as light");
-assert.equal(resolved.shards.c.length, 2, "the first new file (ascending digest) goes to the tied shard its digest picks");
+assert.equal(resolved.shards.b.length, 1, "b receives neither new file");
+assert.equal(resolved.shards.c.length, 2, "the first new file goes to the group its digest picks");
 assert.deepEqual(resolved.shards.c.toSorted(), ["speech.test.tsx", "src/data/new.test.ts"].toSorted(), "the digest picks c for new.test.ts");
 assert.deepEqual(
   resolved.shards.a.toSorted(),
   ["src/data/a.test.ts", "src/screens/new.tui.test.tsx"].toSorted(),
-  "new.tui.test.tsx then goes to the first of the two remaining tied shards",
+  "new.tui.test.tsx maps to a (digest mod 3 = 0)",
 );
 assert.equal(digestIndex(digestOf("src/data/new.test.ts"), 3), 2, "new.test.ts's digest maps to the third shard");
-assert.equal(digestIndex(digestOf("src/screens/new.tui.test.tsx"), 2), 0, "new.tui.test.tsx maps to the first of the tied pair");
+assert.equal(digestIndex(digestOf("src/screens/new.tui.test.tsx"), 3), 0, "new.tui.test.tsx maps to the first shard");
 
 // Deterministic across three runs and across a shuffled input: no clock, no
 // randomness, no dependence on the order ls-files returned the files.
@@ -100,14 +108,21 @@ assert.deepEqual(resolveShards(extended, declaredReordered), threeRuns[0], "the 
 // assignment, and places the new file by the same rule as --check. A complete
 // manifest regenerates unchanged (byte-stability keeps a regen out of a diff).
 const sized = { a: ["src/data/a.test.ts", "src/data/b.test.ts"], b: ["src/screens/b.tui.test.tsx"], c: [] };
-const generated = generateShards([...repo, "src/data/b.test.ts"], sized);
+const sizedRepo = [...repo, "src/data/b.test.ts", "src/data/zzz.test.ts"];
+const generated = generateShards(sizedRepo, sized);
 assert.deepEqual(generated.a, ["src/data/a.test.ts", "src/data/b.test.ts"], "an existing assignment survives untouched even though a is the largest shard");
-assert.deepEqual(generated.b, ["src/screens/b.tui.test.tsx"], "the second existing assignment is untouched");
-assert.deepEqual(generated.c, ["speech.test.tsx"], "the unassigned file opens the empty shard");
-assert.equal(generated.a.length + generated.b.length + generated.c.length, 4, "nothing is lost or duplicated");
+assert.deepEqual(
+  generated.b,
+  ["src/screens/b.tui.test.tsx", "speech.test.tsx"].sort(),
+  "the second existing assignment is untouched, and speech's digest (2 mod 6, bounds 1/3/6) lands in b",
+);
+// Declared counts are a=2, b=1, c=0 -> weights 1,2,3 over 6; zzz's digest is 5 mod 6,
+// the last unit, which belongs to c.
+assert.deepEqual(generated.c, ["src/data/zzz.test.ts"], "the unassigned file lands in c (the lightest, widest interval)");
+assert.equal(generated.a.length + generated.b.length + generated.c.length, 5, "nothing is lost or duplicated");
 assert.deepEqual(
   Object.values(generated).flat().sort(),
-  [...repo, "src/data/b.test.ts"].sort(),
+  [...sizedRepo].sort(),
   "regeneration covers exactly the tracked set",
 );
 const dropped = generateShards(repo, { a: [repo[0], "src/gone.test.ts"], b: [repo[1]], c: [repo[2]] });

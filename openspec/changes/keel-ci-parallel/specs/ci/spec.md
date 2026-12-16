@@ -256,21 +256,34 @@ run, while the default branch's cache is readable from a tag. Non-tag and
 
 A package from `go list ./...` or a test file from `git ls-files` that the
 checked-in manifest does not declare MUST be placed by a pure function of its
-path, not rejected and not hand-edited. The placement MUST be reproducible
-for the same manifest and entry set, and a declared entry MUST keep its
-declared group. No gate is lowered: every package still runs under `-race` with
-`-p 1` and its own PostgreSQL database.
+path and the DECLARED manifest alone, not of other undeclared entries or input
+order. The placement MUST be reproducible, adding one undeclared entry MUST NOT
+move another, and a declared entry MUST keep its declared group. Every package
+still runs under `-race` with `-p 1` and its own PostgreSQL database.
 
 #### Scenario: the exact rule
 
 - **WHEN** an undeclared entry is placed
-- **THEN** its digest is sha256 of the UTF-8 path in lowercase hex; entries are
-  placed in ascending `(digest, path)` order; each goes to the group with the
-  lowest load at that step, where a race group's load is the sum of its
-  declared packages' costs (measured `-race` duration + 1s margin, i.e. the
-  manifest's `weightSeconds` when regenerated from the same weights) and a web
-  shard's load is its declared file count; a tie between equally loaded groups
-  is broken by `digest mod <number of tied groups>` over the tied names sorted
+- **THEN** its digest is sha256 of the UTF-8 path in lowercase hex; the
+  baseline is the declared manifest only: a race group's load is the sum of its
+  declared packages' costs (measured `-race` duration + 1s margin, as in
+  `scripts/race-shards-weights.json`) and a web shard's load is its declared
+  file count; the weights use `cap = max(load) + 1` and
+  `weight_g = cap - load_g` (integer tenths, divided by their gcd, so equal
+  loads give one unit each); `x = digest mod sum(weight_g)`; the group names
+  are walked in sorted order and the first whose cumulative weight exceeds `x`
+  takes the entry; with equal declared loads this reduces exactly to
+  `groupNames[digest mod groupCount]`
+
+#### Scenario: adding one unknown never moves another
+
+- **WHEN** any ordered pair of undeclared entries is resolved together and
+  each also alone against the same declared baseline
+- **THEN** the earlier-sorted entry's group is identical in both resolutions
+  (sweep over 200 synthetic entries, all 200×199×2 ordered pairs: zero moves),
+  and the real `internal/webpush` / `internal/fetchurl` pair lands in `c` and
+  `b` at the shipped weights whether resolved alone, together, or in either
+  input order
 
 #### Scenario: the effective split is still a proof
 
@@ -291,7 +304,7 @@ declared group. No gate is lowered: every package still runs under `-race` with
 - **WHEN** the manifest that predates `internal/webpush` and
   `internal/fetchurl` is checked against a tree containing both
 - **THEN** each lands in its fixed hash-derived group
-  (`webpush -> b`, `fetchurl -> c` at the shipped weights) and the union still
+  (`webpush -> c`, `fetchurl -> b` at the shipped weights) and the union still
   covers the module
 
 #### Scenario: a complete manifest regenerates unchanged

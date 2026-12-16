@@ -168,25 +168,28 @@ group for (`race-shards: not assigned to any group: …`).
 requirement for a *new* entry while keeping every proof.
 
 - [x] 7.1 `scripts/shard-autogroup.mjs` (new): the rule in one place —
-      digest = sha256 of the UTF-8 path, undeclared entries in ascending
-      `(digest, path)` order, each to the least-loaded group, ties by
-      `digest mod <tied count>` over the tied names sorted; plus
-      `REGENERATE_COMMAND` and the failure block that always ends with it.
+      digest = sha256 of the UTF-8 path; weights from the declared baseline
+      only (`cap = max(load) + 1`, `weight = cap - load`, tenths divided by
+      gcd); `x = digest mod sum(weight)` walked over sorted group names to the
+      first cumulative bound above `x`; plus `REGENERATE_COMMAND` and the
+      failure block that always ends with it.
 - [x] 7.2 `scripts/race-shards.mjs`: `resolveGroups` = declared + auto, a
       declared package outside `go list ./...` still errors, `--check`,
       `--diff`, `--print` and `run` all use the effective split, and
       `--generate` records it. Weights unchanged (`-p 1`, own PG, `-race`).
 - [x] 7.3 `scripts/web-tests-shards.mjs`: the same rule on `web/`-relative
-      paths with fewest-files load; `--check` and `run` share
-      `checkManifest`, `--generate` stays additive and byte-stable.
+      paths with declared file counts as the baseline load; `--check` and `run`
+      share `checkManifest`, `--generate` stays additive and byte-stable.
 - [x] 7.4 Fixtures: `scripts/shard-autogroup.test.mjs` pins the arithmetic
-      (fixed digests), the tie-break, the add-only property, 3-run and
-      shuffled determinism, and the failure text. `scripts/race-shards.test.mjs`
-      adds the real `internal/webpush`/`internal/fetchurl` regression (pinned
-      groups b/c and pinned digests), 3-run reversal stability, and the
-      `--check` failure text. `scripts/web-tests-shards.test.mjs` adds the
-      unknown-file fixture (3 runs, shuffled), add-only regeneration and the
-      failure text.
+      (fixed digests; equal and skewed baselines), the ordered-pair sweep
+      (200 synthetic entries, all 79,600 ordered pairs, zero moves), the
+      add-only property, 3-run and shuffled determinism, and the failure text.
+      `scripts/race-shards.test.mjs` adds the real
+      `internal/webpush`/`internal/fetchurl` regression (pinned groups c/b and
+      pinned digests; each alone lands in the same group as together, in
+      either input order), 3-run reversal stability, and the `--check`
+      failure text. `scripts/web-tests-shards.test.mjs` adds the unknown-file
+      fixture (3 runs, shuffled), add-only regeneration and the failure text.
 - [x] 7.5 Effect: a branch whose manifest is one commit behind no longer reds
       on a sibling's package. The new package is printed with its digest and
       group and runs under the same `-race -p 1` lane; the manifest catches up
@@ -210,3 +213,16 @@ requirement for a *new* entry while keeping every proof.
       `KEEL_GO_BIN=go`). The failure now names the binary, the command and
       `KEEL_GO_BIN`, and ends with the regenerate command. Assertion unchanged
       at exit 1: the failure mode is real, not weakened.
+- [x] 7.8 Review P1 (sibling dependence): the first rule re-balanced a
+      running load after each placement, so an unknown entry's group depended
+      on which other unknowns existed (reviewer sweep: 435 of 870 ordered
+      pairs moved; pre-#400 manifest, `fetchurl` alone -> b, with `webpush`
+      -> c). Fixed by making placement a pure function of the entry plus the
+      DECLARED baseline: `placementWeights` computes `cap = max(declared
+      load) + 1`, `weight = cap - load` (tenths, gcd-reduced) once, and
+      `placeDigest` maps `digest mod sum(weight)` through the cumulative
+      bounds over sorted group names. No state between entries. Evidence:
+      sweep over 200 synthetic entries, all 79,600 ordered pairs, 0 moves;
+      `webpush -> c`, `fetchurl -> b` alone, together and reversed, at the
+      shipped weights; the spec requirement now states the rule and a
+      scenario for the sweep.

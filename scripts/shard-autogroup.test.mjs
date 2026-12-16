@@ -2,13 +2,12 @@
 // Fixtures for scripts/shard-autogroup.mjs (issue #400).
 //
 // The rule is the contract: a package or test file that a manifest does not
-// declare is placed by sha256 of its path, not by a hand edit, and the same
-// declared manifest plus the same entry set must produce the same split on
-// every run, in any input order. These fixtures pin the arithmetic (fixed
-// digests, so a change to the rule fails here rather than in a PR), the
-// order-independence (shuffled and reversed inputs), the monotonicity (a
-// declared entry never moves), and the failure text (the exact regenerate
-// command).
+// declare is placed by a pure function of its own path plus the DECLARED
+// baseline — not of any sibling unknown, and not of input order. These fixtures
+// pin the arithmetic (fixed digests), the reviewer's pair sweep (adding one
+// unknown must never move another: zero moves over all ordered pairs), the
+// real `internal/webpush` / `internal/fetchurl` case, the add-only property
+// (declared members never move), and the failure text.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
@@ -19,6 +18,8 @@ import {
   digestOf,
   failureLines,
   fixLine,
+  placeDigest,
+  placementWeights,
   planAssignments,
   printFailure,
   sortPending,
@@ -30,109 +31,136 @@ assert.equal(
   "the repair command is the exact pair of -generate invocations",
 );
 assert.match(AUTO_RULE, /sha256\(path\)/, "the printed rule names the hash");
-assert.match(AUTO_RULE, /ascending digest order/, "the printed rule states the ordering");
-assert.match(AUTO_RULE, /least-loaded group/, "the printed rule states the target group");
-assert.match(AUTO_RULE, /digest mod the tied group count/, "the printed rule states the tie-break");
+assert.match(AUTO_RULE, /mod sum\(weight\)/, "the printed rule states the slot arithmetic");
+assert.match(AUTO_RULE, /declared load/, "the printed rule states the declared baseline");
 
 // sha256 as UTF-8, lowercase hex, and a fixed digest so the rule cannot drift
 // silently: changing the hash algorithm or the encoding changes this literal.
 const known = digestOf("github.com/jixoai/keel/internal/webpush");
-assert.equal(
-  known,
-  "ac84da92d8ac4608820db95a06429d177b070dd4cd53f120ab1dbc3b1ca057c7",
-  "the digest is sha256 of the UTF-8 path, lowercase hex",
-);
+assert.equal(known, "ac84da92d8ac4608820db95a06429d177b070dd4cd53f120ab1dbc3b1ca057c7", "the digest is sha256 of the UTF-8 path, lowercase hex");
 assert.equal(digestOf(known), createHash("sha256").update(known, "utf8").digest("hex"), "the digest helper is plain sha256-utf8");
-assert.equal(digestIndex(known, 3), 2, "digest mod the group count picks a group");
-assert.equal(digestIndex("00", 3), 0, "an all-zero digest maps to group 0");
+assert.equal(digestIndex(known, 3), 2, "digest mod the group count picks a slot");
+assert.equal(digestIndex("00", 3), 0, "an all-zero digest maps to slot 0");
 assert.equal(digestIndex("0f", 3), 0, "a small digest maps by integer value");
-assert.equal(digestIndex("10", 5), 1, "0x10 mod 5 is 1 (BigInt, not a float)");
+assert.equal(digestIndex("10", 5), 1, "0x10 mod 5 is 1 (BigInt, not a double)");
 
-// Ascending digest, path as the collision break: the only order the rule uses.
-const sorted = sortPending(["b", "a", "c"]);
-assert.deepEqual(
-  sorted.map(({ entry }) => entry),
-  ["b", "a", "c"].sort((left, right) => digestOf(left).localeCompare(digestOf(right))),
-  "entries sort by digest, not by their input order",
-);
-assert.deepEqual(sortPending(["b", "a"]), sortPending(["a", "b"]), "the pending order is input-order independent");
+// Equal declared loads: every group gets weight 1, so x = digest mod 3 and the
+// sorted names select the group. The weights are in tenths and divided by
+// their gcd, so an exactly balanced baseline is the plain hash mapping.
+const balanced = placementWeights(["a", "b", "c"], () => 0);
+assert.deepEqual(balanced.names, ["a", "b", "c"], "names are sorted, independent of the input order");
+assert.deepEqual(balanced.weights, [1, 1, 1], "equal declared loads give one unit each");
+assert.equal(balanced.total, 3n, "the total is the group count");
+assert.deepEqual(balanced.bounds, [1, 2, 3], "each group owns one unit");
+assert.deepEqual(placementWeights(["c", "a", "b"], () => 0).names, ["a", "b", "c"], "the baseline depends on names and loads, not array order");
+assert.equal(placeDigest(known, balanced), "c", "webpush's digest maps to c on a balanced baseline");
+assert.equal(placeDigest(digestOf("github.com/jixoai/keel/internal/fetchurl"), balanced), "a", "fetchurl's digest maps to a on a balanced baseline");
 
-// Equal loads: the tie is digest mod 3 over the sorted names, so the mapping
-// is the plain hash mapping. Two fixed digests pin both branches: webpush
-// (ac84..) sorts before fetchurl (c9ef..), so webpush is placed first and
-// fetchurl then sees two actions still tied.
-const equal = { a: 0, b: 0, c: 0 };
-const placement = autoAssign(
+// An unbalanced declared baseline gives the lighter groups proportionally more
+// room: a=100, b=50, c=0 -> weights 1, 51, 101 (gcd 10, tenths) over 153.
+const heavy = placementWeights(["a", "b", "c"], (name) => ({ a: 100, b: 50, c: 0 })[name]);
+assert.deepEqual(heavy.weights, [1, 51, 101], "weights are the room below max+1, gcd-reduced");
+assert.equal(heavy.total, 153n, "the total is the sum of the weights");
+assert.deepEqual(heavy.bounds, [1, 52, 153], "the cumulative walk is built from those weights");
+assert.equal(placeDigest(known, heavy), "c", "webpush routes to the lightest group c under the heavy baseline");
+assert.equal(placeDigest(digestOf("github.com/jixoai/keel/internal/fetchurl"), heavy), "c", "fetchurl routes to the lightest group c under the heavy baseline");
+
+// Equal serialized loads regardless of scale (seconds vs tenths): 575.8/575.8/574.8
+// gives a,b one unit and c two, a stable mapping.
+const near = placementWeights(["a", "b", "c"], (name) => ({ a: 575.8, b: 575.8, c: 574.8 })[name]);
+assert.deepEqual(near.weights, [1, 1, 2], "a 1s deficit gives the light group double room");
+assert.equal(near.total, 4n, "total 4");
+
+// The rule is a pure function of the entry: on a balanced baseline, slot =
+// digest % 3 and the group is the slot. Two fixed digests pin both the digest
+// and the mapping.
+const placements = autoAssign(
   ["github.com/jixoai/keel/internal/webpush", "github.com/jixoai/keel/internal/fetchurl"],
   ["a", "b", "c"],
-  (name) => equal[name],
+  () => 0,
 );
 assert.deepEqual(
-  placement.assignments.map(({ entry, group, digest }) => [entry.split("/").pop(), group, digest]),
+  placements.assignments.map(({ entry, group, digest }) => [entry.split("/").pop(), group, digest]),
   [
-    ["webpush", "c", digestOf("github.com/jixoai/keel/internal/webpush")],
-    ["fetchurl", "b", digestOf("github.com/jixoai/keel/internal/fetchurl")],
+    ["webpush", "c", "ac84da92d8ac4608820db95a06429d177b070dd4cd53f120ab1dbc3b1ca057c7"],
+    ["fetchurl", "a", "c9efdbf8baef9c3c6173f8f724d0bdf64b31c3d16612c49678a7b21fdb7d0563"],
   ],
-  "ascending digest order, then digest mod the tied names for each step",
-);
-assert.equal(digestIndex(digestOf("github.com/jixoai/keel/internal/webpush"), 3), 2, "webpush's digest maps to the third group");
-assert.equal(digestIndex(digestOf("github.com/jixoai/keel/internal/fetchurl"), 2), 1, "fetchurl's digest maps to the second of the two tied groups");
-assert.equal(
-  placement.assignments[0].entry < placement.assignments[1].entry,
-  false,
-  "the placement order follows digest, not the path's lexical order",
+  "ascending digest order (webpush ac84.. before fetchurl c9ef..), each group = digest mod 3",
 );
 
-// The least-loaded rule with real loads: the heavier group never takes the new
-// entry while a lighter one exists, and the load grows exactly by its cost.
-const loaded = { a: 0, b: 5, c: 5 };
-const one = autoAssign(["x"], ["a", "b", "c"], (name) => loaded[name], () => 2);
-assert.equal(one.assignments[0].group, "a", "the lightest group takes the first new entry");
-assert.equal(one.loads.get("a"), 2, "the chosen group's load grows by the entry cost");
-assert.equal(one.loads.get("b"), 5, "the other loads are untouched");
+// The reviewer's acceptance test: for any ordered pair of unknown entries,
+// adding the later-sorted one must not move the earlier one. A mutating load
+// (the first implementation) fails this; zero moves over all ordered pairs.
+const synthetic = Array.from({ length: 200 }, (_, index) => `example.com/generated/pkg-${String(index).padStart(3, "0")}`);
+const declared = { a: ["d-alpha"], b: ["d-beta"], c: ["d-gamma"] };
+const base = [...declared.a, ...declared.b, ...declared.c];
+const groupOf = (repoEntries, entry) => {
+  const { auto } = planAssignments(repoEntries, declared, { names: ["a", "b", "c"] });
+  return auto.find(({ entry: candidate }) => candidate === entry).group;
+};
+const alone = new Map(synthetic.map((entry) => [entry, groupOf([...base, entry], entry)]));
+let pairs = 0;
+let moves = 0;
+for (const first of synthetic) {
+  for (const second of synthetic) {
+    if (first === second) continue;
+    for (const [ordered, other] of [
+      [first, second],
+      [second, first],
+    ]) {
+      const after = groupOf([...base, ordered, other], ordered);
+      pairs += 1;
+      if (after !== alone.get(ordered)) moves += 1;
+    }
+  }
+}
+assert.equal(pairs, 200 * 199 * 2, "the sweep covers every ordered pair in both orders");
+assert.equal(moves, 0, "no unknown entry ever moves when another unknown is added (review P1)");
 
-// Ties are broken by digest, not by name order or insertion order: with b and
-// c equally light and both below a, the digest decides.
-const tie = { a: 4, b: 0, c: 0 };
-const tied = autoAssign(["x"], ["c", "b", "a"], (name) => tie[name], () => 1);
-assert.equal(tied.assignments[0].group, ["b", "c"][digestIndex(digestOf("x"), 2)], "among tied shards the digest picks, over sorted names");
-assert.equal(tied.loads.get(tied.assignments[0].group), 1, "only the chosen tied group grows");
+// The real case the issue names: with the pre-#400 baseline, `webpush` and
+// `fetchurl` each land where they land alone, in either input order.
+const realWebpush = "github.com/jixoai/keel/internal/webpush";
+const realFetchurl = "github.com/jixoai/keel/internal/fetchurl";
+const realGroups = (entries) => planAssignments([...base, ...entries], declared, { names: ["a", "b", "c"] }).auto.map(({ entry, group }) => [entry, group]);
+const together = realGroups([realFetchurl, realWebpush]).sort();
+assert.deepEqual(
+  together,
+  [
+    [realFetchurl, "a"],
+    [realWebpush, "c"],
+  ].sort(),
+  "webpush and fetchurl each take their own slot (c and a) when declared together",
+);
+assert.deepEqual(realGroups([realWebpush]), [[realWebpush, "c"]], "webpush alone takes the same group (c)");
+assert.deepEqual(realGroups([realFetchurl]), [[realFetchurl, "a"]], "fetchurl alone takes the same group (a)");
+assert.deepEqual(realGroups([realWebpush, realFetchurl]).sort(), together, "input order does not change either group");
 
-// The manifest is add-only: declared members keep their group even when they
-// are in the heaviest group, and only the undeclared entry is placed.
-const declared = { a: ["zzz-heavy", "zzz-heavier"], b: ["aaa-light"], c: [] };
-const plan = planAssignments(["zzz-heavy", "zzz-heavier", "aaa-light", "newcomer"], declared, {
+// Declared members never move, and the union is exact.
+const declaredWithHeavy = { a: ["pkg/heavy-1", "pkg/heavy-2"], b: ["pkg/light"], c: [] };
+const plan = planAssignments(["pkg/heavy-1", "pkg/heavy-2", "pkg/light", "pkg/newcomer"], declaredWithHeavy, {
   names: ["a", "b", "c"],
-  loadOf: (name) => declared[name].length,
+  loadOf: (name) => declaredWithHeavy[name].length,
 });
-assert.deepEqual(plan.groups.a.toSorted(), ["zzz-heavy", "zzz-heavier"].toSorted(), "declared members never move out of the heaviest group");
-assert.deepEqual(plan.groups.b, ["aaa-light"], "a declared member keeps its group");
-assert.deepEqual(plan.auto.map(({ entry }) => entry), ["newcomer"], "only the undeclared entry is auto-assigned");
+assert.deepEqual(plan.groups.a.toSorted(), ["pkg/heavy-1", "pkg/heavy-2"], "declared members stay in the heaviest group");
+assert.deepEqual(plan.groups.b, ["pkg/light"], "a declared member keeps its group");
+assert.deepEqual(plan.auto.map(({ entry }) => entry), ["pkg/newcomer"], "only the undeclared entry is auto-assigned");
 assert.deepEqual(
   [...plan.groups.a, ...plan.groups.b, ...plan.groups.c].sort(),
-  ["zzz-heavy", "zzz-heavier", "aaa-light", "newcomer"].sort(),
+  ["pkg/heavy-1", "pkg/heavy-2", "pkg/light", "pkg/newcomer"].sort(),
   "the union is exactly the declared plus the new entry",
 );
-assert.equal(plan.groups.c.length, 1, "the new entry opens the empty shard first");
+assert.equal(plan.groups.c.length, 1, "the newcomer lands in the empty group");
 
 // Reproducibility: the same inputs give the same split across repeated calls,
-// across a shuffled input order, and across an input that is a superset whose
-// declared part did not change.
+// a shuffled input order, and a reversed one.
 const repo = ["alpha", "beta", "gamma", "delta", "epsilon"];
-const base = { a: ["alpha"], b: ["beta"], c: ["gamma"] };
-const first = planAssignments(repo, base, { names: ["a", "b", "c"] });
+const simple = { a: ["alpha"], b: ["beta"], c: ["gamma"] };
+const first = planAssignments(repo, simple, { names: ["a", "b", "c"] });
 for (let run = 0; run < 3; run += 1) {
-  assert.deepEqual(planAssignments(repo, base, { names: ["a", "b", "c"] }), first, `run ${run + 1} is identical`);
+  assert.deepEqual(planAssignments(repo, simple, { names: ["a", "b", "c"] }), first, `run ${run + 1} is identical`);
 }
-const shuffled = ["epsilon", "gamma", "delta", "alpha", "beta"];
-assert.deepEqual(planAssignments(shuffled, base, { names: ["a", "b", "c"] }), first, "a shuffled input gives the same split");
-const reversed = ["epsilon", "delta", "gamma", "beta", "alpha"];
-assert.deepEqual(planAssignments(reversed, base, { names: ["a", "b", "c"] }), first, "a reversed input gives the same split");
-assert.deepEqual(
-  planAssignments([...repo, "zeta", "eta"], base, { names: ["a", "b", "c"] }),
-  planAssignments(["zeta", "eta", "gamma", "beta", "epsilon", "alpha", "delta"], base, { names: ["a", "b", "c"] }),
-  "adding two entries is order-independent too",
-);
+assert.deepEqual(planAssignments(["epsilon", "gamma", "delta", "alpha", "beta"], simple, { names: ["a", "b", "c"] }), first, "a shuffled input gives the same split");
+assert.deepEqual(planAssignments(["epsilon", "delta", "gamma", "beta", "alpha"], simple, { names: ["a", "b", "c"] }), first, "a reversed input gives the same split");
 
 // Declared-only manifests regenerate unchanged: byte-stability is what keeps a
 // regenerated manifest from looking like a membership change.
@@ -141,6 +169,11 @@ assert.deepEqual(
   { a: ["alpha"], b: ["beta"], c: ["delta", "epsilon", "gamma"] },
   "an already complete declaration keeps every membership, sorted",
 );
+
+// Log order: ascending digest, path as the tie-break.
+const ordered = sortPending(["b", "a", "c"]).map(({ entry }) => entry);
+assert.deepEqual(ordered, ["a", "b", "c"].sort((left, right) => (digestOf(left) < digestOf(right) ? -1 : 1)), "entries sort by digest");
+assert.deepEqual(sortPending(["b", "a"]), sortPending(["a", "b"]), "the pending order is input-order independent");
 
 // The failure block: every error first, then the exact command, last.
 const lines = failureLines("race-shards", ["group a: not a package in this module: x", "group c: no packages"]);

@@ -1,13 +1,12 @@
 # Evidence for #400 (shard auto-placement)
 
-Commands run at the PR head `ec6e4d92` on this machine (Node 26.15.0,
-go1.27.5, darwin/arm64). Every line below is command output, not an estimate;
-the gate block was captured at `34f1ac96` (same code plus the rebase's extra
-web test file, so the two manifest checks read 165 files / 1506 citations at
-the final head — both numbers appear verbatim in "Live drift" below).
+Commands run at the final PR head on this machine (Node 26.15.0, go1.27.5,
+darwin/arm64). Every line below is command output, not an estimate. The gate
+block at the bottom of this file is the one re-run after the review-P1 fix, so
+its numbers are the final head's (165 web files, 1506 citations).
 
 ### Rule
-sha256(path) hex, new entries in ascending digest order each to the least-loaded group, ties broken by digest mod the tied group count (names sorted)
+x = sha256(path) mod sum(weight), weight = (max declared load + 1) - declared load (integer tenths, gcd-reduced, walked over the sorted group names); equal declared loads reduce to groupNames[digest mod N]; placement is a pure function of the entry and the DECLARED baseline — never of sibling undeclared entries or input order
 
 ### Fixture digests (sha256, UTF-8 path)
 github.com/jixoai/keel/internal/webpush  ac84da92d8ac4608820db95a06429d177b070dd4cd53f120ab1dbc3b1ca057c7  mod3=2
@@ -15,9 +14,35 @@ github.com/jixoai/keel/internal/fetchurl  c9efdbf8baef9c3c6173f8f724d0bdf64b31c3
 github.com/jixoai/keel/internal/delta  741c165f7d71f724fff805b3f4c8c56c4a58553707473bf4fc8cec7232f2e3b5  mod3=2
 
 ### Real regression: the manifest that predates the two packages
-internal/webpush -> b (sha256 ac84da92d8ac4608820db95a06429d177b070dd4cd53f120ab1dbc3b1ca057c7)
-internal/fetchurl -> c (sha256 c9efdbf8baef9c3c6173f8f724d0bdf64b31c3d16612c49678a7b21fdb7d0563)
+internal/webpush -> c (sha256 ac84da92d8ac4608820db95a06429d177b070dd4cd53f120ab1dbc3b1ca057c7, mod3=2)
+internal/fetchurl -> b (sha256 c9efdbf8baef9c3c6173f8f724d0bdf64b31c3d16612c49678a7b21fdb7d0563, mod3=0)
 errors: 0  reversed input identical: true  counts: a=48 b=49 c=50
+
+### Sibling independence (review P1)
+The first rule re-balanced a running load after each placement, so an unknown
+entry's group depended on which other unknowns existed (reviewer sweep: 435 of
+870 ordered pairs moved; pre-#400 manifest, `fetchurl` alone -> b, with
+`webpush` -> c). The fix computes the weights from the DECLARED baseline once
+(`cap = max(declared load) + 1`, `weight = cap - load`, tenths and gcd-reduced)
+and maps `digest mod sum(weight)` through the cumulative bounds over sorted
+group names — no state between entries.
+
+Reviewer's acceptance sweep, re-run at this head over 200 synthetic entries
+against an equal-load declared baseline:
+
+```
+{"pairs":79600,"moves":0}
+together: webpush->c,fetchurl->b
+webpush alone: webpush->c
+fetchurl alone: fetchurl->b
+reversed: webpush->c,fetchurl->b
+```
+
+The real pair lands in `c` and `b` alone, together, and with the input reversed;
+adding any second unknown never moves the first. The same property is asserted
+in `scripts/shard-autogroup.test.mjs` (`assert.equal(moves, 0)` over all
+200×199×2 ordered pairs) and pinned for the real packages in
+`scripts/race-shards.test.mjs`.
 
 ### Gates
 $ node scripts/shard-autogroup.test.mjs
@@ -35,7 +60,7 @@ race-shards: 147 packages (a=48, b=49, c=50); union equals go list ./... and no 
 $ node scripts/web-tests-shards.mjs --check
 web-tests shards: 165 files (a=58, b=55, c=52); union matches git ls-files and the tree; no duplicates
 (exit 0)
-$ node scripts/race-shards.mjs --diff
+$ node scripts/race-shards.mjs --diff | tail -2
 ## diff: effective split minus go list (must be empty)
 
 race-shards: union equals go list ./... exactly (0 missing, 0 extra; 0 auto-assigned)
@@ -85,25 +110,25 @@ weakened.
 
 The point is not only that `--check` passes: `run <group>` must include the
 auto-placed package in the command it executes. With the manifest that omits
-`internal/fetchurl`, `--print c` (the same effective split `run c` executes)
-contains it:
+`internal/fetchurl`, `--print b` (the same effective split `run b` executes)
+contains it, and `--check` names the placement:
 
 ```
-$ ... manifest without internal/fetchurl ...
-$ node scripts/race-shards.mjs --print c | tr ' ' '\n' | grep -c fetchurl
-1
-$ node scripts/race-shards.mjs --print c | tr ' ' '\n' | grep fetchurl
+$ node scripts/race-shards.mjs --check
+race-shards: auto-assigned github.com/jixoai/keel/internal/fetchurl -> b (sha256 c9efdbf8baef9c3c6173f8f724d0bdf64b31c3d16612c49678a7b21fdb7d0563; x = sha256(path) mod sum(weight), weight = (max declared load + 1) - declared load, walked over the group names in sorted order (a pure function of the entry and the declared manifest))
+race-shards: 147 packages (a=48, b=49, c=50); union equals go list ./... and no package is duplicated, 1 auto-assigned
+$ node scripts/race-shards.mjs --print b | tr ' ' '\n' | grep fetchurl
 github.com/jixoai/keel/internal/fetchurl
 ```
 
 ### Coverage: the two failure modes the issue names
 
 - `internal/webpush` (from #380) red PR #392: with the manifest that
-  predates it, `--check` auto-assigns it to b and exits 0; #392 was red
+  predates it, `--check` auto-assigns it to c and exits 0; #392 was red
   only because the old code errored instead of placing.
 - `internal/fetchurl` (from #393) red PR #399 (run 153009915853,
   `race-shards: not assigned to any group: github.com/jixoai/keel/internal/fetchurl`):
-  same input, `--check` auto-assigns it to c and exits 0.
+  same input, `--check` auto-assigns it to b and exits 0.
 
 ### Not lowered
 
