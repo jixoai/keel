@@ -68,18 +68,7 @@ path.
 
 ### Requirement: Command rules define the session's command view
 
-A sandbox session's command view MUST be the set of command names allowed by its
-command rules over the gbash registry. A command outside the view MUST be a typed
-denial derived from the shell's structural policy-denial event, never from stderr
-text: a command may print any message, and a flood of stderr MUST NOT hide a real
-refusal. `commands.default = deny` (whitelist) MUST be the default; `allow` is the
-blacklist mode and MUST require the explicit `defaultAllowAcknowledged` flag because
-the registry contains shells, archivers and signal tools. `echo` MUST remain
-available as a pure shell builtin unless explicitly denied. A command alias MUST
-register an additional name for the same registry command and MUST be part of the
-view; an alias MUST be refused on deny and guardian rules, and the policy gate MUST
-resolve an alias to its target identity before consulting a guardian rule. A command
-rule MUST NOT create host binaries: gbash remains the only command source.
+A sandbox's command view MUST be exactly the names its rules allow over the gbash registry; a name outside it MUST be a typed denial from the shell's structural policy-denial event, never stderr text. `commands.default=deny` (whitelist) is the default; `allow` (blacklist) MUST require `defaultAllowAcknowledged`. `echo` stays available unless denied. An alias MUST resolve to its target identity before any guardian rule and MUST be refused on deny/guardian rules. gbash is the only command source.
 
 #### Scenario: command outside the allowlist
 - **GIVEN** a sandbox with `commands.default = deny` and `allow` for `ls`, `cat`
@@ -98,28 +87,7 @@ rule MUST NOT create host binaries: gbash remains the only command source.
 
 ### Requirement: Guardian interception denies by default and is auditable
 
-A guardian rule MUST intercept the request before the command or file action executes.
-The intercepted request MUST be opened as a durable decision on the owning (parent)
-Bot's session, chosen as the highest session in the run's sub-agent parent chain owned
-by the sandbox owner (bot handle first, then owning account). The decision MUST carry a
-prompt naming the sandbox, the guardian rule and the resolved command/path, Allow/Deny
-options, an optional free-text reason and the sandbox's `guardianTimeoutMs` deadline.
-When no decision arrives before the deadline, no decision transport is wired, or the run
-has no session that can ask, the request MUST be denied (`guardian_timeout` /
-`guardian_unavailable`); absence of an answer MUST NOT be an allow. Every request and
-decision, including an allow, MUST produce an audit fact naming the sandbox, the rule,
-the resolved subject, the requester, the decision and the decider. The decision
-primitive MUST accept only the sandbox owner principal running in the exact parent
-session the decision was opened on; a child, a sibling, the owner's other session or
-another tenant MUST NOT decide. The HTTP decision answer route MUST apply the same
-owner/session gate; `session.write` on the parent session alone MUST NOT be sufficient
-to answer a guardian decision. A decision that arrives after the deadline MUST be
-refused as stale, and a free-text answer without an explicit Allow option MUST be a
-denial. An update that removes or weakens a guardian
-or deny rule (or widens the device set) MUST be refused unless an operator-controlled approver verifies a
-consent handle; with none wired every loosening MUST be refused, and a token the
-model-facing tool supplies itself MUST NOT count as consent, so an owner cannot raise its own permissions; the refusal and the
-approved loosening MUST be audited with actor, token and reason.
+A guardian rule MUST intercept before execution. The request MUST open a durable decision on the owning parent Bot's session (highest parent-chain session owned by the sandbox owner), naming the sandbox, rule, resolved subject, Allow/Deny options, a reason and deadline. Missing answer, transport or session MUST deny (`guardian_timeout`/`guardian_unavailable`); absence MUST NOT allow. Every decision, including allow, MUST be audited; a late answer MUST be stale; free text without Allow MUST deny.
 
 #### Scenario: guardian timeout
 - **WHEN** a guardian rule matches and the guardian does not answer within the deadline
@@ -134,18 +102,27 @@ approved loosening MUST be audited with actor, token and reason.
 - **WHEN** a guardian rule matches in a run with no session identity
 - **THEN** the request is denied with `guardian_unavailable` and the command or file action does not execute
 
+#### Scenario: guardian audit and stale answer
+- **WHEN** a guardian decision is allowed or denied
+- **THEN** an audit fact names the sandbox, rule, resolved subject, requester, decision and decider
+- **AND** an answer after the deadline is refused as stale, and free text without Allow is a denial
+
+### Requirement: Guardian authority and loosening consent
+
+Only the sandbox owner principal in the exact parent session may decide a guardian request; a child, sibling, the owner's other session or another tenant MUST NOT. The HTTP answer route MUST apply the same gate; `session.write` alone MUST NOT suffice. A loosening update MUST require an operator approver bound to the change; a self-minted token MUST NOT count as consent, and every refusal or approved loosening MUST be audited.
+
 #### Scenario: unauthorized decider
 - **WHEN** a principal other than the sandbox owner, or the owner in a session other than the bound parent session, calls the decision primitive for a pending request
 - **THEN** the call is refused and the pending request keeps waiting or expires
 
+
+#### Scenario: loosening needs operator consent
+- **WHEN** an update removes or weakens a guardian or deny rule, or widens the device set, without a verifier-issued consent handle
+- **THEN** the update is refused as `sandbox_not_approved` and audited
+
 ### Requirement: Sandbox actions are permission-gated
 
-`list`/read MUST require `sandbox.read`; `create`/`update`/`delete` MUST require
-`sandbox.manage`; `run` MUST require `sandbox.run`. The keys MUST be tenant-level in
-the slice that has no per-sandbox relations, and MUST NOT be replaced by `shell.exec`
-or `file.read`: a sandbox is an external shared device, not the session's own
-workspace and not blob storage. The HTTP list route MUST declare `sandbox.read` in the
-route matrix; a route without a declaration MUST fail the boot coverage check.
+`list`/read MUST require `sandbox.read`; `create`/`update`/`delete` MUST require `sandbox.manage`; `run` MUST require `sandbox.run`. The keys MUST be tenant-level while no per-sandbox relations exist and MUST NOT be replaced by `shell.exec` or `file.read`. `GET /v1/sandboxes` MUST declare `sandbox.read`; `POST /v1/sandboxes/{ref}/runs` MUST declare `sandbox.run` in the matrix and handler; a missing declaration MUST fail boot.
 
 #### Scenario: run without the key
 - **GIVEN** a principal holding `sandbox.read` but not `sandbox.run`
@@ -160,21 +137,13 @@ route matrix; a route without a declaration MUST fail the boot coverage check.
 - **WHEN** the tenant list is rendered
 - **THEN** it carries mount points and rule counts, never an absolute host path
 
-### Requirement: Host mapping is a virtualized read-only view
+#### Scenario: HTTP run gate
+- **WHEN** `POST /v1/sandboxes/{ref}/runs` is called without `sandbox.run`
+- **THEN** the access gate answers a structured denial naming `sandbox.run` and the handler does not execute
 
-A `host` sandbox MUST expose its host directory through gbash's read-only host
-filesystem (a virtualized file view), not through real host processes. The host path
-MUST be inside a deployment-configured host-root allowlist; with no roots configured a
-`host` sandbox MUST be refused. The layerfs/CAS root and the ephemeral layerfs root
-MUST NOT be permitted host roots. Every device root, including an alias root, MUST be
-canonicalized with symlink resolution and re-validated against the host/forbidden
-roots at run time, not only at create time, so a directory replaced after validation
-MUST NOT be mounted. Writable host devices MUST be refused in the virtual slice. On a
-platform whose host filesystem is unavailable (Windows/js) or when the deployment
-disables host devices, a host sandbox MUST be refused with a typed `unsupported`
-answer, never an unexplained invalid-argument error. A real-process host sandbox
-(actual binaries, host process table, network) MUST be a separate, explicitly decided
-slice and MUST NOT be silently substituted.
+### Requirement: Host mapping is a virtual read-only view plus explicit mapped commands
+
+`host` sandboxes MUST expose host directories through gbash's read-only host filesystem. Host paths MUST come from a deployment root allowlist, and every device and alias root MUST be symlink-canonicalized and re-validated at run time. Writable devices MUST be refused. Unsupported platforms MUST answer typed `unsupported`. A generic real-process or network host shell MUST be a separate decision; mapped host commands are the explicit exception below.
 
 #### Scenario: no host roots configured
 - **WHEN** a deployment has no `KEEL_SANDBOX_HOST_ROOTS`
@@ -184,17 +153,74 @@ slice and MUST NOT be silently substituted.
 - **WHEN** a host path resolves (including through a symlink) outside every configured host root
 - **THEN** the create is refused
 
+### Requirement: Mapped host commands are explicit, allowlisted capabilities
+
+A command rule MAY map an allowlisted host executable via `executable`; it MUST be absolute, regular, executable, canonicalized, outside forbidden roots and inside a configured host-executable root, and MUST be refused on a deny rule or a `virtual` sandbox. Create and every run MUST re-canonicalize it. The mapped name MUST pass the same command view, alias and guardian gate as a virtual command.
+
+#### Scenario: unallowlisted executable is refused
+- **WHEN** a definition maps an executable outside every configured host-executable root
+- **THEN** create is refused with `sandbox_host_command_denied`
+
+#### Scenario: shell mapping is explicit and trusted
+- **WHEN** an operator maps `sh` or `bash` with an allow rule and an executable
+- **THEN** the mapping is accepted as an explicit trusted capability, and the default root template does not include it
+- **AND** file rules still gate the translated argv/cwd but not the binary's own syscalls
+
+### Requirement: Mapped host command execution is bounded
+
+A mapped host command MUST run with a constructed environment (configured PATH, scratch HOME/TMPDIR, no inherited shell/loader variables). Timeout, cancellation and output-budget termination MUST kill the process group. The result MUST carry exit code, bounded streams and a `sandbox.host_command` audit event. The binary's own syscalls are outside the file-rule boundary; OS containment is not claimed.
+
+#### Scenario: mapped command runs and reports its exit
+- **GIVEN** a host executable allowlisted by the deployment and allowed by the definition
+- **WHEN** `run` invokes it with a mapped path argument
+- **THEN** the process runs with the translated host path, stdout/stderr and exit code are returned, and `sandbox.host_command` is audited
+
+#### Scenario: deny and guardian still gate the command
+- **GIVEN** a command rule with `executable` and a guardian rule for the same command identity
+- **WHEN** the guardian does not answer
+- **THEN** the process does not start and the run carries `guardian_unavailable` or `guardian_timeout`
+
+#### Scenario: executable swapped after create
+- **WHEN** the mapped executable resolves outside the configured roots at run time
+- **THEN** the run is refused with `sandbox_host_command_denied` before the session is built
+
+#### Scenario: host absolute path argument
+- **WHEN** a mapped command is called with `/etc/passwd`
+- **THEN** the run carries `outside_sandbox_mounts` and the process does not start
+
+### Requirement: Host command argv is path-checked
+
+Every argv token that can denote a path MUST be resolved against the sandbox cwd,
+checked against the file rules and translated before exec: absolute paths, bare
+relative names that exist under cwd, path-like relative tokens, attached short-option
+values, `--flag=value` values and operands after `--`. A path outside every device MUST
+be a typed denial before exec. Pure flags, numbers and non-path option strings MUST
+remain verbatim.
+
+#### Scenario: relative and attached argv paths are gated
+- **WHEN** a mapped command receives `secret.txt`, `-f/etc/passwd`, or an operand after `--`
+- **THEN** each path is checked against the file rules; a denied or outside path prevents exec
+- **AND** pure flags and numbers are passed through unchanged
+
+### Requirement: The root sandbox derives the deployment host mapping
+
+`kind:"root"` MUST be created only as `root`. It MUST take no caller-supplied mounts, file rules or command rules; validation MUST derive one read-only mount per configured host root (at `/host` or `/host/<n>`) and one allow rule per resolved host command. It MUST be refused when the deployment has no host roots or no resolved host commands, and MUST NOT map `/`. The list projection MUST omit absolute host paths.
+
+#### Scenario: root sandbox is useful but bounded
+- **WHEN** a deployment resolves a host root and a host command and the caller creates `{name:"root", kind:"root"}`
+- **THEN** the definition maps the root read-only at `/host`, allows the mapped command, and `run` can execute it
+
+#### Scenario: incomplete deployment
+- **WHEN** a deployment has no host roots or no resolved host commands
+- **THEN** creating the root sandbox is refused with `sandbox_host_root_denied` or `sandbox_host_command_denied`
+
+#### Scenario: caller-supplied root rules are refused
+- **WHEN** a root-sandbox definition supplies mounts, file rules or command rules
+- **THEN** the create is refused as invalid; the deployment catalog is the only source
+
 ### Requirement: Quota bounds what a run may consume
 
-A sandbox definition MUST declare quota dimensions. A run MUST be admitted only when
-its sandbox has a free concurrency slot; the refusal MUST be a typed `quota_exceeded`
-(no implicit queueing). A command larger than `maxCommandBytes` MUST be refused before
-execution. Output MUST be bounded by `maxOutputBytes`: the combined stdout+stderr
-volume is capped and the run MUST be terminated when it passes the budget, carrying a
-typed `quota_exceeded` denial; the run MUST also be cancelled at `runTimeoutMs` with
-`sandbox_timeout`. CPU/memory/disk quota MUST be recorded in the definition and MUST
-NOT be claimed as enforced while the execution model has no processes or writable
-device.
+A sandbox definition MUST declare quota dimensions. A run MUST be admitted only with a free concurrency slot (`quota_exceeded`, no queueing). A command over `maxCommandBytes` MUST be refused before execution. Output over `maxOutputBytes` MUST terminate the run with `quota_exceeded`; `runTimeoutMs` MUST cancel it with `sandbox_timeout`. CPU/memory/disk MUST be recorded and MUST NOT be claimed enforced while no process or writable device exists.
 
 #### Scenario: concurrency limit
 - **GIVEN** a sandbox with `maxConcurrency: 1` and one run in flight

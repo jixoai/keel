@@ -11,17 +11,18 @@ type Code string
 
 // Error codes.
 const (
-	CodeInvalid        Code = "sandbox_invalid"
-	CodeNotFound       Code = "sandbox_not_found"
-	CodeConflict       Code = "sandbox_conflict"
-	CodeScopeMissing   Code = "sandbox_scope_missing"
-	CodeNotOwner       Code = "sandbox_not_owner"
-	CodeDenied         Code = "sandbox_denied"
-	CodeQuotaExceeded  Code = "sandbox_quota_exceeded"
-	CodeTimeout        Code = "sandbox_timeout"
-	CodeNotWired       Code = "sandbox_not_wired"
-	CodeHostRootDenied Code = "sandbox_host_root_denied"
-	CodeUnsupported    Code = "sandbox_unsupported"
+	CodeInvalid           Code = "sandbox_invalid"
+	CodeNotFound          Code = "sandbox_not_found"
+	CodeConflict          Code = "sandbox_conflict"
+	CodeScopeMissing      Code = "sandbox_scope_missing"
+	CodeNotOwner          Code = "sandbox_not_owner"
+	CodeDenied            Code = "sandbox_denied"
+	CodeQuotaExceeded     Code = "sandbox_quota_exceeded"
+	CodeTimeout           Code = "sandbox_timeout"
+	CodeNotWired          Code = "sandbox_not_wired"
+	CodeHostRootDenied    Code = "sandbox_host_root_denied"
+	CodeHostCommandDenied Code = "sandbox_host_command_denied"
+	CodeUnsupported       Code = "sandbox_unsupported"
 	// CodeNotApproved is the refusal for a loosening update, or for deleting or
 	// recreating a definition with protected rules, without an approval: the
 	// owner cannot raise its own permissions by rewriting, removing or replacing

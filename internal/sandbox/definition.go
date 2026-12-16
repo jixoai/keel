@@ -3,23 +3,28 @@ package sandbox
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path"
 	"path/filepath"
 	"regexp"
+	"runtime"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 )
 
-// Kind is the sandbox kind. A host sandbox maps at least one host directory;
-// a virtual sandbox maps none (the virtual shell's base is its only root).
+// Kind is the sandbox kind. A host sandbox maps at least one host directory; a
+// virtual sandbox maps none (the virtual shell's base is its only root); a root
+// sandbox derives its mounts and host command rules from the deployment catalog.
 type Kind string
 
 // Sandbox kinds.
 const (
 	KindHost    Kind = "host"
 	KindVirtual Kind = "virtual"
+	KindRoot    Kind = "root"
 )
 
 // RuleMode is one rule's effect.
@@ -54,12 +59,19 @@ type FileRule struct {
 	Alias string   `json:"alias,omitempty"`
 }
 
-// CommandRule is one command rule over the gbash registry. Alias (allow and
+// CommandRule is one command rule. A rule without Executable selects a gbash
+// virtual registry command; a rule with Executable maps a host executable as an
+// explicit host capability (Name is the sandbox command name). Alias (allow and
 // guardian rules only) registers an additional name for the same command.
 type CommandRule struct {
-	Mode  RuleMode `json:"mode"`
-	Name  string   `json:"name"`
-	Alias string   `json:"alias,omitempty"`
+	Mode RuleMode `json:"mode"`
+	Name string   `json:"name"`
+	// Executable is an absolute host executable path for a mapped host command.
+	// It must be inside a deployment-configured host executable root and outside
+	// every forbidden root; an explicit host mapping is not part of the gbash
+	// command registry. Empty selects the gbash virtual registry name in Name.
+	Executable string `json:"executable,omitempty"`
+	Alias      string `json:"alias,omitempty"`
 }
 
 // FilePolicy is the file rule set. Default is the decision for a path under a
@@ -251,23 +263,44 @@ func (d *Definition) applyDefaults() {
 }
 
 // Catalog is the deployment's validation context: which host roots a mount may
-// name, which roots are always forbidden, and which command names exist.
+// name, which host executables a command may map, which roots are always
+// forbidden, and which command names exist.
 type Catalog struct {
 	// HostRoots are the canonical absolute directories a host mount may map.
 	// Empty refuses every host sandbox.
 	HostRoots []string
-	// ForbiddenRoots are canonical absolute directories a host mount may never
-	// map (the layerfs/CAS root, the keel home). Checked before HostRoots.
+	// ForbiddenRoots are canonical absolute directories a host mount or host
+	// executable may never use (the layerfs/CAS root, the keel home). Checked
+	// before HostRoots / HostExecutableRoots.
 	ForbiddenRoots []string
-	// CommandNames is the gbash registry vocabulary a command rule may name.
+	// HostExecutableRoots are canonical absolute directories a mapped host
+	// executable may live in. Empty refuses every host command rule.
+	HostExecutableRoots []string
+	// HostCommandPaths maps a command name to a canonical host executable path
+	// for the root sandbox template. It is derived from HostExecutableRoots at
+	// catalog construction, so a root definition never invents a new binary.
+	HostCommandPaths map[string]string
+	// CommandNames is the gbash registry vocabulary a virtual command rule may
+	// name.
 	CommandNames []string
 }
 
 // NewCatalog canonicalizes the roots and the command vocabulary. A configured
 // host root must exist (a missing one is a deployment error); a forbidden root
 // may be missing (the CAS directory is created lazily), so it falls back to its
-// absolute path.
+// absolute path. Host executable roots and root-template host commands are
+// empty, so only virtual sandboxes and host-file views are possible.
 func NewCatalog(hostRoots, forbiddenRoots, commandNames []string) (Catalog, error) {
+	return NewCatalogWithHost(hostRoots, forbiddenRoots, nil, nil, commandNames)
+}
+
+// NewCatalogWithHost builds a catalog that also exposes explicit host command
+// mapping. hostExecutableRoots is the deployment allowlist for mapped host
+// executable paths; hostCommandNames are the command names the root sandbox
+// template names the root sandbox resolves from those directories, in PATH
+// order. Missing or non-executable candidates are skipped; an explicit host
+// command rule outside hostExecutableRoots is refused.
+func NewCatalogWithHost(hostRoots, forbiddenRoots, hostExecutableRoots, hostCommandNames, commandNames []string) (Catalog, error) {
 	out := make([]string, 0, len(hostRoots))
 	for _, root := range hostRoots {
 		root = strings.TrimSpace(root)
@@ -312,6 +345,32 @@ func NewCatalog(hostRoots, forbiddenRoots, commandNames []string) (Catalog, erro
 		}
 		forbidden = append(forbidden, filepath.Clean(abs))
 	}
+	execRoots := make([]string, 0, len(hostExecutableRoots))
+	seenExec := make(map[string]bool, len(hostExecutableRoots))
+	for _, root := range hostExecutableRoots {
+		root = strings.TrimSpace(root)
+		if root == "" {
+			continue
+		}
+		abs, err := filepath.Abs(root)
+		if err != nil {
+			continue
+		}
+		resolved, err := filepath.EvalSymlinks(abs)
+		if err != nil {
+			continue
+		}
+		resolved = filepath.Clean(resolved)
+		info, err := os.Stat(resolved)
+		if err != nil || !info.IsDir() || isFilesystemRoot(resolved) {
+			continue
+		}
+		if seenExec[resolved] {
+			continue
+		}
+		seenExec[resolved] = true
+		execRoots = append(execRoots, resolved)
+	}
 	names := make([]string, 0, len(commandNames))
 	seen := make(map[string]bool, len(commandNames))
 	for _, name := range commandNames {
@@ -322,7 +381,46 @@ func NewCatalog(hostRoots, forbiddenRoots, commandNames []string) (Catalog, erro
 		seen[name] = true
 		names = append(names, name)
 	}
-	return Catalog{HostRoots: hosts, ForbiddenRoots: forbidden, CommandNames: names}, nil
+	catalog := Catalog{
+		HostRoots:           hosts,
+		ForbiddenRoots:      forbidden,
+		HostExecutableRoots: execRoots,
+		CommandNames:        names,
+	}
+	if catalog.HostCommandsSupported() && len(execRoots) > 0 {
+		paths := make(map[string]string)
+		for _, rawName := range hostCommandNames {
+			name := strings.TrimSpace(rawName)
+			if name == "" || !namePattern.MatchString(name) {
+				continue
+			}
+			for _, dir := range execRoots {
+				candidate := filepath.Join(dir, name)
+				resolved, err := resolveExecutableCandidate(candidate)
+				if err != nil {
+					continue
+				}
+				if err := catalog.checkExecutableAllowed(resolved); err != nil {
+					continue
+				}
+				paths[name] = resolved
+				break
+			}
+		}
+		catalog.HostCommandPaths = paths
+	}
+	return catalog, nil
+}
+
+// HostCommandsSupported reports whether this platform can execute mapped host
+// commands. Windows/js share the virtual-host contract: a host mapping answers
+// typed unsupported rather than a broken process launch.
+func (c Catalog) HostCommandsSupported() bool {
+	return hostCommandsSupported()
+}
+
+func hostCommandsSupported() bool {
+	return runtime.GOOS != "windows" && runtime.GOOS != "js"
 }
 
 func (c Catalog) hasCommand(name string) bool {
@@ -339,20 +437,26 @@ func (c Catalog) hasCommand(name string) bool {
 func (c Catalog) Validate(def Definition) (Definition, error) {
 	out := def
 	out.applyDefaults()
-	if err := validateName(out.Name); err != nil {
-		return Definition{}, err
-	}
 	switch out.Kind {
 	case KindHost:
 	case KindVirtual:
+	case KindRoot:
 	default:
-		return Definition{}, invalidf("kind %q is not host or virtual", out.Kind)
+		return Definition{}, invalidf("kind %q is not host, virtual or root", out.Kind)
+	}
+	if err := validateName(out.Name, out.Kind); err != nil {
+		return Definition{}, err
 	}
 	if out.Owner.TenantID == uuid.Nil {
 		return Definition{}, invalidf("the definition has no tenant")
 	}
 	if out.Owner.BotID == "" && out.Owner.AccountID == uuid.Nil {
 		return Definition{}, invalidf("the definition has no owner bot or account")
+	}
+	if out.Kind == KindRoot {
+		if err := c.prepareRoot(&out); err != nil {
+			return Definition{}, err
+		}
 	}
 	if err := c.validateMounts(&out); err != nil {
 		return Definition{}, err
@@ -375,15 +479,63 @@ func (c Catalog) Validate(def Definition) (Definition, error) {
 	return out, nil
 }
 
-func validateName(name string) error {
+// prepareRoot fills the root sandbox from the deployment catalog. The root
+// sandbox is the OS view: every configured host root is mapped read-only and
+// every configured host command is an explicit allow rule. It never maps "/"
+// and never invents a binary the catalog did not resolve, so a deployment with
+// no host roots or no host commands refuses it with a typed denial.
+func (c Catalog) prepareRoot(def *Definition) error {
+	if len(def.Mounts) > 0 || len(def.Files.Rules) > 0 || len(def.Commands.Rules) > 0 {
+		return invalidf("a root sandbox derives its mounts and rules from the deployment catalog; do not supply mounts, file rules or command rules")
+	}
+	if !c.HostCommandsSupported() {
+		return errorf(CodeUnsupported, "host commands are unsupported on this platform")
+	}
+	if len(c.HostRoots) == 0 {
+		return errorf(CodeHostRootDenied, "this deployment exposes no host roots; a root sandbox cannot be created")
+	}
+	if len(c.HostCommandPaths) == 0 {
+		return errorf(CodeHostCommandDenied, "this deployment exposes no mapped host commands; a root sandbox cannot be created")
+	}
+	mounts := make([]Mount, 0, len(c.HostRoots))
+	for index, root := range c.HostRoots {
+		point := "/host"
+		if len(c.HostRoots) > 1 {
+			point = fmt.Sprintf("/host/%d", index+1)
+		}
+		mounts = append(mounts, Mount{Point: point, HostPath: root, ReadOnly: true})
+	}
+	names := make([]string, 0, len(c.HostCommandPaths))
+	for name := range c.HostCommandPaths {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	rules := make([]CommandRule, 0, len(names))
+	for _, name := range names {
+		rules = append(rules, CommandRule{
+			Mode:       ModeAllow,
+			Name:       name,
+			Executable: c.HostCommandPaths[name],
+		})
+	}
+	def.Mounts = mounts
+	def.Files = FilePolicy{Default: ModeAllow}
+	def.Commands = CommandPolicy{Default: ModeDeny, Rules: rules}
+	return nil
+}
+
+func validateName(name string, kind Kind) error {
 	if name != strings.TrimSpace(name) {
 		return invalidf("the sandbox name must not have surrounding whitespace")
 	}
 	if !namePattern.MatchString(name) {
 		return invalidf("name %q must match ^[a-z][a-z0-9_-]{0,63}$", name)
 	}
-	if name == "root" {
-		return invalidf("the name %q is reserved for a whole-host sandbox, which this slice does not create", name)
+	if name == "root" && kind != KindRoot {
+		return invalidf("the name %q is reserved for the root sandbox kind", name)
+	}
+	if kind == KindRoot && name != "root" {
+		return invalidf("a root sandbox must be named \"root\"")
 	}
 	return nil
 }
@@ -482,6 +634,75 @@ func (c Catalog) checkRootAllowed(resolved string) error {
 		return errorf(CodeHostRootDenied, "this deployment exposes no host roots; a host sandbox cannot be created")
 	}
 	return errorf(CodeHostRootDenied, "hostPath %q is outside every configured host root", resolved)
+}
+
+// resolveExecutableCandidate canonicalizes one executable candidate and checks
+// that it is a regular executable file. Containment is checked separately so
+// catalog scanning can reuse the same file checks.
+func resolveExecutableCandidate(candidate string) (string, error) {
+	candidate = strings.TrimSpace(candidate)
+	if candidate == "" {
+		return "", invalidf("a host command needs an executable path")
+	}
+	if !filepath.IsAbs(candidate) {
+		return "", invalidf("executable %q is not absolute", candidate)
+	}
+	resolved, err := filepath.EvalSymlinks(filepath.Clean(candidate))
+	if err != nil {
+		return "", invalidf("executable %q is not resolvable: %v", candidate, err)
+	}
+	resolved = filepath.Clean(resolved)
+	info, err := os.Stat(resolved)
+	if err != nil {
+		return "", invalidf("executable %q: %v", candidate, err)
+	}
+	if !info.Mode().IsRegular() {
+		return "", invalidf("executable %q is not a regular file", candidate)
+	}
+	if info.Mode()&0o111 == 0 {
+		return "", invalidf("executable %q is not executable", candidate)
+	}
+	return resolved, nil
+}
+
+// checkExecutableAllowed enforces the deployment containment for a canonical
+// executable path: outside every forbidden root and inside a configured host
+// executable root. No roots configured refuses every host command mapping.
+func (c Catalog) checkExecutableAllowed(resolved string) error {
+	resolved = filepath.Clean(resolved)
+	for _, forbidden := range c.ForbiddenRoots {
+		if pathWithin(resolved, forbidden) {
+			return errorf(CodeHostCommandDenied, "executable %q overlaps a forbidden root (%q)", resolved, forbidden)
+		}
+	}
+	if len(c.HostExecutableRoots) == 0 {
+		return errorf(CodeHostCommandDenied, "this deployment exposes no host command roots; a host executable cannot be mapped")
+	}
+	for _, root := range c.HostExecutableRoots {
+		if pathWithin(resolved, root) {
+			return nil
+		}
+	}
+	return errorf(CodeHostCommandDenied, "executable %q is outside every configured host command root", resolved)
+}
+
+// ResolveExecutable canonicalizes a mapped host executable and applies the
+// same containment checks as a device root: absolute, resolvable, regular,
+// executable, outside forbidden roots, inside a configured host executable
+// root. Every run calls it again for every mapped command before the session
+// is built, so a binary swapped for a symlink after create is refused.
+func (c Catalog) ResolveExecutable(candidate string) (string, error) {
+	if !c.HostCommandsSupported() {
+		return "", errorf(CodeUnsupported, "host commands are unsupported on this platform")
+	}
+	resolved, err := resolveExecutableCandidate(candidate)
+	if err != nil {
+		return "", err
+	}
+	if err := c.checkExecutableAllowed(resolved); err != nil {
+		return "", err
+	}
+	return resolved, nil
 }
 
 // ResolveDeviceRoot canonicalizes a device directory and re-applies the
@@ -661,6 +882,10 @@ func (c Catalog) validateCommands(def *Definition) error {
 	}
 	seenNames := make(map[string]bool, len(def.Commands.Rules))
 	seenAliases := make(map[string]bool, len(def.Commands.Rules))
+	allNames := make(map[string]bool, len(def.Commands.Rules))
+	for _, rule := range def.Commands.Rules {
+		allNames[strings.TrimSpace(rule.Name)] = true
+	}
 	for index := range def.Commands.Rules {
 		rule := &def.Commands.Rules[index]
 		switch rule.Mode {
@@ -672,7 +897,26 @@ func (c Catalog) validateCommands(def *Definition) error {
 		if rule.Name == "" {
 			return invalidf("command rule %d: name is empty", index)
 		}
-		if !c.hasCommand(rule.Name) {
+		rule.Executable = strings.TrimSpace(rule.Executable)
+		if rule.Executable != "" {
+			if def.Kind == KindVirtual {
+				return invalidf("command rule %d: a virtual sandbox cannot map a host executable", index)
+			}
+			if rule.Mode == ModeDeny {
+				return invalidf("command rule %d: a deny rule does not map a host executable", index)
+			}
+			if !namePattern.MatchString(rule.Name) {
+				return invalidf("command rule %d: host command name %q is not a valid command name", index, rule.Name)
+			}
+			resolved, err := c.ResolveExecutable(rule.Executable)
+			if err != nil {
+				if typed, ok := err.(*Error); ok {
+					return &Error{Code: typed.Code, Message: fmt.Sprintf("command rule %d: %s", index, typed.Message)}
+				}
+				return err
+			}
+			rule.Executable = resolved
+		} else if !c.hasCommand(rule.Name) {
 			return invalidf("command rule %d: %q is not a gbash registry command", index, rule.Name)
 		}
 		if seenNames[rule.Name] {
@@ -701,7 +945,7 @@ func (c Catalog) validateCommands(def *Definition) error {
 		if c.hasCommand(rule.Alias) {
 			return invalidf("command rule %d: alias %q shadows a registry command", index, rule.Alias)
 		}
-		if seenAliases[rule.Alias] || seenNames[rule.Alias] {
+		if seenAliases[rule.Alias] || allNames[rule.Alias] || seenNames[rule.Alias] {
 			return invalidf("command rule %d: alias %q is already used", index, rule.Alias)
 		}
 		seenAliases[rule.Alias] = true
@@ -795,11 +1039,17 @@ func (d Definition) commandView(catalog []string) []string {
 		named[rule.Name] = true
 	}
 	view := make([]string, 0, len(named)+len(d.Commands.Rules))
+	seen := make(map[string]bool, len(named)+len(d.Commands.Rules))
+	add := func(name string) {
+		if name == "" || denied[name] || seen[name] {
+			return
+		}
+		seen[name] = true
+		view = append(view, name)
+	}
 	if d.Commands.Default == ModeDeny {
 		for name := range named {
-			if !denied[name] {
-				view = append(view, name)
-			}
+			add(name)
 		}
 		// Builtins that gbash rewrites to registry commands (echo, read, set,
 		// export, ...) are dispatched through the command path, so the command
@@ -811,14 +1061,20 @@ func (d Definition) commandView(catalog []string) []string {
 				continue
 			}
 			if named[name] {
-				view = append(view, name)
+				add(name)
 			}
 		}
 		return view
 	}
 	for _, name := range catalog {
-		if !denied[name] {
-			view = append(view, name)
+		add(name)
+	}
+	// Blacklist mode keeps the whole virtual registry minus denials. Explicitly
+	// mapped host commands are added at their declared names; a host mapping must
+	// be declared, it is never implied by the blacklist default.
+	for _, rule := range d.Commands.Rules {
+		if rule.Executable != "" && rule.Mode != ModeDeny {
+			add(rule.Name)
 		}
 	}
 	return view
@@ -874,6 +1130,20 @@ func (d Definition) commandAliases() map[string]string {
 			continue
 		}
 		out[rule.Alias] = rule.Name
+	}
+	return out
+}
+
+// hostExecutables are the (command name -> canonical executable path) pairs the
+// run injects into the session registry. An alias forwards to its target, so
+// only target names are injected.
+func (d Definition) hostExecutables() map[string]string {
+	out := make(map[string]string, len(d.Commands.Rules))
+	for _, rule := range d.Commands.Rules {
+		if rule.Mode == ModeDeny || rule.Executable == "" {
+			continue
+		}
+		out[rule.Name] = rule.Executable
 	}
 	return out
 }

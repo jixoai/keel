@@ -40,9 +40,10 @@ func TestListSandboxes(t *testing.T) {
 		EnvKeys:     []string{"LANG"},
 	}}}
 	server := httptest.NewServer(New(Config{
-		Sandboxes:          fake,
-		SandboxHostDevices: true,
-		Logger:             testLogger(),
+		Sandboxes:           fake,
+		SandboxHostDevices:  true,
+		SandboxHostCommands: true,
+		Logger:              testLogger(),
 	}))
 	defer server.Close()
 
@@ -50,6 +51,7 @@ func TestListSandboxes(t *testing.T) {
 		Sandboxes []sandbox.Summary `json:"sandboxes"`
 		Policy    struct {
 			HostDevices     bool   `json:"hostDevices"`
+			HostCommands    bool   `json:"hostCommands"`
 			WritableDevices bool   `json:"writableDevices"`
 			Execution       string `json:"execution"`
 			Guardian        string `json:"guardian"`
@@ -67,6 +69,9 @@ func TestListSandboxes(t *testing.T) {
 	}
 	if !body.Policy.HostDevices || body.Policy.WritableDevices {
 		t.Fatalf("policy = %+v", body.Policy)
+	}
+	if !body.Policy.HostCommands {
+		t.Fatalf("policy = %+v, want hostCommands reported", body.Policy)
 	}
 	if body.Policy.Execution != "virtual" || body.Policy.Guardian != "deny_by_default" {
 		t.Fatalf("policy = %+v", body.Policy)

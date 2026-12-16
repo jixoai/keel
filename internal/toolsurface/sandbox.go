@@ -28,14 +28,17 @@ const sandboxToolDescription = "Sandbox devices: named, tenant-scoped capability
 	"slice); a sandbox is the shared medium a Bot can pass to another Bot by reference. " +
 	"Actions: " +
 	"list {} returns the tenant's sandboxes (owner, mounts, command names, ENV keys and quota; never ENV values). " +
-	"create {name, kind: host|virtual, mounts:[{point,hostPath,readOnly}], files:{default: allow|deny, rules:[{mode: allow|deny|guardian, path, alias?}]}, " +
-	"commands:{default: allow|deny, rules:[{mode: allow|deny|guardian, name, alias?}]}, env, quota:{cpuMillis,memoryBytes,diskBytes,maxConcurrency,maxCommandBytes,maxOutputBytes,runTimeoutMs}, guardianTimeoutMs} " +
+	"create {name, kind: host|virtual|root, mounts:[{point,hostPath,readOnly}], files:{default: allow|deny, rules:[{mode: allow|deny|guardian, path, alias?}]}, " +
+	"commands:{default: allow|deny, rules:[{mode: allow|deny|guardian, name, executable?, alias?}]}, env, quota:{cpuMillis,memoryBytes,diskBytes,maxConcurrency,maxCommandBytes,maxOutputBytes,runTimeoutMs}, guardianTimeoutMs} " +
 	"creates a sandbox owned by the caller; a host sandbox maps a host directory inside the deployment's host roots, " +
-	"read-only. update {sandbox, ...same definition} replaces a sandbox the caller owns. delete {sandbox}. " +
-	"run {sandbox, command, timeoutMs?} executes a shell script inside the sandbox's virtual command view " +
-	"(gbash: no real processes, no network, host binaries unreachable) and returns exit code, bounded stdout/stderr " +
-	"and typed denials. A command outside the command view, a path outside the mounts, a write to a read-only device " +
-	"and a guardian request without an allow decision are all typed denials; a guardian timeout denies by default. " +
+	"read-only, and may map a command rule with executable set to an allowlisted host binary (an explicit host capability). " +
+	"An operator may explicitly map a shell/interpreter too; the default root template does not include one. " +
+	"kind root derives its host roots and mapped commands from the deployment catalog and must be named root. " +
+	"update {sandbox, ...same definition} replaces a sandbox the caller owns. delete {sandbox}. " +
+	"run {sandbox, command, timeoutMs?} executes a shell script inside the sandbox's command view " +
+	"(gbash shell; a command rule with executable runs that host binary as an explicit capability) and returns exit code, " +
+	"bounded stdout/stderr and typed denials. A command outside the command view, a path outside the mounts, a write to a " +
+	"read-only device and a guardian request without an allow decision are all typed denials; a guardian timeout denies by default. " +
 	"decide {requestId, decision: allow|deny, reason?} answers a pending guardian request; only the owning Parent " +
 	"Bot/account in the session the request was sent to may decide, and an answer after the deadline is refused as stale."
 
@@ -43,7 +46,7 @@ func sandboxSchema() json.RawMessage {
 	return schema(`, "sandbox":{"type":"string"}, "name":{"type":"string"}, "kind":{"type":"string"}, ` +
 		`"mounts":{"type":"array","items":{"type":"object","properties":{"point":{"type":"string"},"hostPath":{"type":"string"},"readOnly":{"type":"boolean"}}}}, ` +
 		`"files":{"type":"object","properties":{"default":{"type":"string"},"rules":{"type":"array","items":{"type":"object","properties":{"mode":{"type":"string"},"path":{"type":"string"},"alias":{"type":"string"}}}}}}, ` +
-		`"commands":{"type":"object","properties":{"default":{"type":"string"},"rules":{"type":"array","items":{"type":"object","properties":{"mode":{"type":"string"},"name":{"type":"string"},"alias":{"type":"string"}}}}}}, ` +
+		`"commands":{"type":"object","properties":{"default":{"type":"string"},"rules":{"type":"array","items":{"type":"object","properties":{"mode":{"type":"string"},"name":{"type":"string"},"executable":{"type":"string"},"alias":{"type":"string"}}}}}}, ` +
 		`"env":{"type":"object"}, ` +
 		`"quota":{"type":"object","properties":{"cpuMillis":{"type":"integer"},"memoryBytes":{"type":"integer"},"diskBytes":{"type":"integer"},"maxConcurrency":{"type":"integer"},"maxCommandBytes":{"type":"integer"},"maxOutputBytes":{"type":"integer"},"runTimeoutMs":{"type":"integer"}}}, ` +
 		`"guardianTimeoutMs":{"type":"integer"}, "requestId":{"type":"string"}, "decision":{"type":"string","enum":["allow","deny"]}, "reason":{"type":"string"}, ` +

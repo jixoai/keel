@@ -1259,15 +1259,18 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// deployment configuration; with none configured the default install exposes
 	// no host directory and only virtual sandboxes can be created. Host devices
 	// also require platform support: on Windows the host filesystem is a stub.
-	sandboxCatalog, err := sandbox.NewCatalog(
+	sandboxCatalog, err := sandbox.NewCatalogWithHost(
 		sandboxHostRoots(os.Getenv("KEEL_SANDBOX_HOST_ROOTS")),
 		sandboxForbiddenRoots(opts.CASDir),
+		sandboxHostPathDirs(os.Getenv("KEEL_SANDBOX_HOST_PATH")),
+		sandboxHostCommandNames(os.Getenv("KEEL_SANDBOX_HOST_COMMANDS")),
 		bashbridge.DefaultCommandNames(),
 	)
 	if err != nil {
 		return fmt.Errorf("sandbox catalog: %w", err)
 	}
 	sandboxHostDevices := len(sandboxCatalog.HostRoots) > 0 && bashbridge.HostDevicesSupported()
+	sandboxHostCommands := len(sandboxCatalog.HostCommandPaths) > 0
 	// The guardian decision transport is built before the service and its tool
 	// because both capture it. It is bound to the product decision broker after
 	// Boot (newProductLayer); until then it fails closed with
@@ -1710,7 +1713,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 	}
 	fetchLimits := fetchLimitsOf(fetchService)
 	product, err := newProductLayer(ctx, st, hub, kern, admissionEdge, placementGate, rt, hooks, runControl, partials, taskLog, fileStore, opts, secretBox, secretReason,
-		accessBridge, sandboxService, sandboxHostDevices, mcpApps, mcpAppsSandboxOrigin, hostTheme, edge, uploadLimit, fetchLimits, mcpMetrics, mrtr,
+		accessBridge, sandboxService, sandboxHostDevices, sandboxHostCommands, mcpApps, mcpAppsSandboxOrigin, hostTheme, edge, uploadLimit, fetchLimits, mcpMetrics, mrtr,
 		newManualCompactor(rt.Binding(), st, kern, log), sessionPolicies, boardSurface, log)
 	if err != nil {
 		return err
@@ -2295,7 +2298,7 @@ func fetchLimitsOf(service *fetchurl.Service) func() harnessapi.URLFetchLimits {
 	}
 }
 
-func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, kern *kernel.Kernel, admission kernel.Committer, admissionGate *placement.Gate, rt *servicehost.Runtime, hooks *harnessext.HookBus, runControl *harnessext.RunControl, partials *harnessext.PartialHub, taskLog *tasklog.Service, artifacts *layerfs.Store, opts serveOptions, secretBox *store.SecretBox, secretReason string, accessBridge *accesswire.Bridge, sandboxService *sandbox.Service, sandboxHostDevices bool, mcpApps *mcphost.Registry, mcpAppsSandboxOrigin string, theme json.RawMessage, edge *quota.Edge, maxUpload int64, fetchLimits func() harnessapi.URLFetchLimits, mcpMetrics *mcphost.Metrics, mrtr *mcphost.MRTR, compactSession harnessapi.CompactSessionFunc, checkpointPolicies harnessapi.SessionCheckpointPolicyService, boardSurface *boardintegration.Surface, log *slog.Logger) (*productLayer, error) {
+func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, kern *kernel.Kernel, admission kernel.Committer, admissionGate *placement.Gate, rt *servicehost.Runtime, hooks *harnessext.HookBus, runControl *harnessext.RunControl, partials *harnessext.PartialHub, taskLog *tasklog.Service, artifacts *layerfs.Store, opts serveOptions, secretBox *store.SecretBox, secretReason string, accessBridge *accesswire.Bridge, sandboxService *sandbox.Service, sandboxHostDevices, sandboxHostCommands bool, mcpApps *mcphost.Registry, mcpAppsSandboxOrigin string, theme json.RawMessage, edge *quota.Edge, maxUpload int64, fetchLimits func() harnessapi.URLFetchLimits, mcpMetrics *mcphost.Metrics, mrtr *mcphost.MRTR, compactSession harnessapi.CompactSessionFunc, checkpointPolicies harnessapi.SessionCheckpointPolicyService, boardSurface *boardintegration.Surface, log *slog.Logger) (*productLayer, error) {
 	sessions := storeSessions{Store: st}
 	decisions := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
 		Store:  harnessext.NewTasksDecisionStore(st),
@@ -2760,11 +2763,13 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		// The shared write guard and freeze/unfreeze durable state. All session
 		// content writes go through sessionstate with this store.
 		SessionStore: st,
-		// Sandbox definitions are read-only on HTTP in this slice (change
-		// keel-sandbox): the model tool writes them. The host-devices flag is
-		// the deployment fact a settings page must not guess.
-		Sandboxes:          sandboxService,
-		SandboxHostDevices: sandboxHostDevices,
+		// Sandbox definitions are written by the model tool; HTTP provides the
+		// read surface and the sandbox.run run route. The host flags are the
+		// deployment facts a settings page must not guess.
+		Sandboxes:           sandboxService,
+		SandboxRunner:       sandboxService,
+		SandboxHostDevices:  sandboxHostDevices,
+		SandboxHostCommands: sandboxHostCommands,
 		// GuardianAnswers re-checks an HTTP answer to a guardian decision against
 		// the sandbox owner and the exact parent session; the decision route's
 		// session.write gate alone is not enough.

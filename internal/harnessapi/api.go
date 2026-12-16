@@ -140,6 +140,14 @@ type Config struct {
 	// Sandboxes is the tenant read surface for sandbox definitions (change
 	// keel-sandbox). Nil answers 501 and reports the capability false.
 	Sandboxes SandboxLister
+	// SandboxRunner executes one sandbox command (POST
+	// /v1/sandboxes/{ref}/runs), the HTTP/operator surface beside the model
+	// tool. Nil answers 501 there; the route is gated by sandbox.run.
+	SandboxRunner SandboxRunner
+	// SandboxHostCommands reports whether this deployment mapped host command
+	// capabilities into the sandbox catalog. It is a deployment fact, not a
+	// grant: the route still needs sandbox.run.
+	SandboxHostCommands bool
 	// GuardianAnswers is the owner gate for HTTP answers to server-owned
 	// sandbox guardian decisions. The route's session.write gate is not enough:
 	// a team/machine principal holding session.write must not approve. Nil

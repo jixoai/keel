@@ -274,6 +274,40 @@ func sandboxHostRoots(raw string) []string {
 	return strings.Split(raw, ",")
 }
 
+// sandboxHostPathDirs parses the deployment's host executable search path. An
+// explicit KEEL_SANDBOX_HOST_PATH wins; otherwise the process PATH is the
+// resolved direction, so a configured deployment can map the host commands it
+// already runs. A default install with no host roots still refuses host
+// sandboxes at create.
+func sandboxHostPathDirs(raw string) []string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		raw = os.Getenv("PATH")
+	}
+	if raw == "" {
+		return nil
+	}
+	return filepath.SplitList(raw)
+}
+
+// sandboxHostCommandNames is the root sandbox template's command list. The
+// explicit KEEL_SANDBOX_HOST_COMMANDS wins; otherwise the small default set is
+// resolved against sandboxHostPathDirs and missing names are simply skipped.
+func sandboxHostCommandNames(raw string) []string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		raw = "node,python3,python,browser,git"
+	}
+	parts := strings.Split(raw, ",")
+	names := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if name := strings.TrimSpace(part); name != "" {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
 // sandboxForbiddenRoots are paths a host device may never map: the layerfs/CAS
 // directory (it holds other sessions' objects), the keel home (secrets,
 // configuration, the local database) and the ephemeral layerfs root used when

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"runtime"
 	"strings"
 
 	gbfs "github.com/ewhauser/gbash/fs"
@@ -68,6 +69,13 @@ type TempDirWorkspace struct {
 
 // Mount implements Workspace.
 func (w TempDirWorkspace) Mount(_ context.Context) (Mount, error) {
+	// gbash's host-backed filesystem is a stub on Windows/js. The default
+	// workspace falls back to an in-memory scratch there so virtual shell
+	// sessions (and virtual sandboxes) still work; host-backed devices remain
+	// typed unsupported.
+	if runtime.GOOS == "windows" || runtime.GOOS == "js" {
+		return Mount{Point: DefaultMountPoint, FS: gbfs.Memory()}, nil
+	}
 	root := strings.TrimSpace(w.Root)
 	if root == "" {
 		root = os.TempDir()

@@ -175,6 +175,59 @@
       `internal/sandboxguardian/guardian_test.go`,
       `internal/harnessapi/guardian_decisions_test.go`.
 
+## 2b. Slice 1c — host capability mapping and operator run (this PR)
+
+- [x] 1c.1 CommandRule `executable`: explicit mapped host executables with absolute,
+      canonical, regular/executable and deployment-root containment; denied on deny
+      rules and virtual sandboxes; create/run re-canonicalization refuses a symlink
+      swap. Evidence: `internal/sandbox/definition.go` (`ResolveExecutable`,
+      `validateCommands`), `commandExecutable` loosening, `hostcap_more_test.go`
+      (`TestHostCommandMappingValidationAndSymlinkSwap`).
+- [x] 1c.2 Host command execution bridge: sanitized ENV, mapped cwd and every
+      path-denoting argv token (absolute, bare relative, `./`/`../`, attached short
+      option `-f<path>`, `--flag=<path>`, operands after `--`) translated through the
+      file rules; pure flags/numbers stay verbatim; process-group kill on
+      timeout/cancel/output budget; exit code and bounded streams;
+      `sandbox.host_command` audit.
+      Evidence: `internal/sandbox/hostexec.go`, `hostproc_unix.go`,
+      `hostcap_test.go`, `hostcap_exec_test.go`, `hostcap_argv_test.go`
+      (`TestHostCommandRelativeAndAttachedPathBypassesAreDenied`,
+      `TestHostCommandAllowedRelativePathIsTranslated`,
+      `TestHostCommandLeavesPureFlagsNumbersAndOptionListsAlone`);
+      mutation: removing `translateHostArgs` resolution makes the relative/attached
+      tests fail.
+- [x] 1c.3 `kind:"root"` derives the deployment host mapping (configured host roots
+      read-only at `/host`, resolved host command allow rules), requires the name
+      `root`, refuses caller-supplied mounts/rules, and fails typed when the
+      deployment has no host roots/commands. Evidence: `prepareRoot`,
+      `TestRootSandboxDerivesMappingsAndRefusesIncompleteDeployment`.
+- [x] 1c.4 Deployment wiring: `KEEL_SANDBOX_HOST_PATH` (default process PATH) and
+      `KEEL_SANDBOX_HOST_COMMANDS` (default node/python3/python/browser/git);
+      `GET /v1/sandboxes` publishes `policy.hostCommands`.
+      Evidence: `cmd/keel/sandbox_tool.go` (`sandboxHostPathDirs`,
+      `sandboxHostCommandNames`), `cmd/keel/serve.go`, `internal/harnessapi/sandboxes.go`.
+- [x] 1c.5 `POST /v1/sandboxes/{ref}/runs` under the existing `sandbox.run` key:
+      principal-derived caller, typed error mapping, 501 when unwired, route matrix row.
+      Evidence: `internal/harnessapi/sandbox_runs_test.go`,
+      `internal/accessgate/matrix.go`, `cmd/keel/sandbox_routes_test.go`.
+- [x] 1c.6 Tool contract/schema exposes `kind:"root"` and `commands[].executable`;
+      the mapped-process boundary is documented in the design §3.1 and the tool
+      description. Evidence: `internal/toolsurface/sandbox.go`, design §3.1.
+- [ ] 1c.7 OS-level syscall containment of a mapped binary (allow/deny/guardian file
+      rules inside a host process) remains open; §3.1 states the limitation, so the
+      mapped executable is a trusted deployment capability. This is the follow-up
+      hardening slice, not a claim of the current code.
+- [x] 1c.8 Gates: focused `go test -race` on touched packages, `go vet`, `gofmt -l`,
+      `go build ./...`, `openspec validate keel-sandbox --strict`, citation and race
+      shard checks (recorded in the PR).
+- [x] 1c.9 Shell/interpreter mapping is an explicit operator capability, not a
+      defaulted generic shell: the root template excludes shells, and the trusted
+      syscall boundary is documented in design §3.1, the spec and
+      `docs/GBASH-CONTRACT.md`; `TestHostCommandShellMappingIsExplicitAndBashShaped`
+      pins that mapping `sh` is allowed only as an explicit allow rule. The
+      bashbridge `go list -deps` no-`os/exec` contract now has a matching architecture
+      test (`TestBashbridgeAdapterDoesNotImportHostExec`).
+
 ## 3. Slice 3 — multi-device and reference passing
 
 - [ ] 3.1 Several devices per Bot (multiple mounts) and per-device rule subsets.
@@ -191,7 +244,9 @@
 - [ ] 4.2 "Add this machine" one-click entry (creates a `root`-named definition only
       when a host root is configured), never on by default.
 
-## 5. Real-process host sandbox (separate decision, not planned here)
+## 5. OS containment for mapped host commands (separate decision, not implemented)
 
-- [ ] 5.1 Decision record: OS-level containment, credentials, host write policy,
-      process lifecycle, network policy; `gbash` stays the virtual default.
+- [ ] 5.1 Decision record: OS-level syscall containment (file read/write policy inside
+      the mapped process), credentials, host write policy, process lifecycle, network
+      policy. Until it lands, a mapped host executable is an explicit trusted
+      deployment capability (design §3.1), not an OS sandbox; `gbash` stays the shell.

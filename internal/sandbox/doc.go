@@ -17,8 +17,10 @@
 //     at "/" or "/workspace";
 //   - content crosses the boundary only through the explicit transfer
 //     primitive (slice 1b), never by remounting one plane as the other;
-//   - gbash is virtual: there are no host processes and no network. A host
-//     sandbox in this package is a virtualized file view, not a real OS
-//     sandbox. A real-process host sandbox is a separate, higher-risk decision
-//     and is not implemented here.
+//   - gbash remains the shell: its registry has no host-binary fallback and no
+//     network. Slice 1c adds explicit mapped host commands (a command rule's
+//     executable) as a separate deployment-allowlisted capability; a mapped
+//     binary runs as a host process under the keel identity, and OS-level
+//     syscall containment of that binary is a separate hardening decision.
+//     There is no generic real-process host shell.
 package sandbox
