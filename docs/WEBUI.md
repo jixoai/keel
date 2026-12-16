@@ -149,19 +149,20 @@ native 证据必须看到 `1 passed`；`0 passed` 不算 native 证据。`nsh te
 `web-tests` 在**每个 PR 与 main push** 上跑全量 web/TUI 套件，三个并行分片 job
 （`web-tests (a)`、`web-tests (b)`、`web-tests (c)`）。它们跑在 `ubuntu-latest`、
 `timeout-minutes: 40`，NSH 由 `native-shell/setup-nsh@v1` 固定在 `v0.10.0`，并断言 action
-的 resolved `version` 恰为 `0.10.0`。三个 job 与 Go 的 `gates` / `race (a)` / `race (b)` /
-`race (c)` / `test-windows`、独立的 `citations`（site path:line 锁 + 英文源零 CJK 扫描 +
-这两道门的自测）并行，不是彼此的
-`needs`；`image` 不再 `needs` 任何 Go lane——它只构建 `keel:ci`，不产、不推、不给下游任何
-输出，挂在 `race` 后只是把 1.2–1.6 分钟挪到整轮末尾（实测 run `49585655706` 排队 43.8m
-才开跑）。`chaos-nightly` 仅在 schedule / workflow_dispatch 运行。没有
+的 resolved `version` 恰为 `0.10.0`。三个 job 与 `web-extras`（#434：browser/headless 附加门）、
+Go 的 `gates`（#434 起含 site path:line 锁、英文源零 CJK 扫描、这两道门的自测与
+`keel:ci` image build；只构建、不推送）/ `race (a)` / `race (b)` / `race (c)` /
+`test-windows` 并行，不是彼此的 `needs`。`citations` 与 `image` 不再是独立 job/检查名
+（#434 并入 `gates`；当前没有分支保护依赖它们）。`chaos-nightly` 在
+`.github/workflows/chaos.yml` 的 schedule / workflow_dispatch
+运行，不占 CI 的 concurrency group。没有
 quarantine/allowed-failure 清单、没有重试、没有 `continue-on-error`，任何用例失败即红。
 
 2026-12-16 的 CI 排队与关键路径决策记录见 `docs/ci-speed.md`（#424）：15:44Z 前
 排队主因是 Windows self-hosted runner 组不可达；Owner 已删除 `WIN_POOL`/`MACOS_POOL`，
 Release 已回到 hosted，旧 queued runs 需 cancel/rerun。web shard a 的 one-file gate 串行
-是下一杠杆；重新启用 self-hosted 需 `all_external_contributors` + workflow-diff review +
-ephemeral/JIT，`runs-on` expression 不是安全边界。
+已由 #434 移到并行的 `web-extras`；重新启用 self-hosted 需 `all_external_contributors` +
+workflow-diff review + ephemeral/JIT，`runs-on` expression 不是安全边界。
 
 **race lane 按包分三组**（#376，Owner 计划 P2）：`-p 1` 不能放宽——集成用例共用一个
 PostgreSQL，迁移套件不能交错——所以单个 `go test -race ./...` 只能串行跑完 25.9 分钟的
@@ -235,14 +236,19 @@ node scripts/web-tests-shards.mjs run c
 的路径、盘上有未跟踪的测试文件、或 CI matrix 与分片数不一致）仍在跑任何用例前失败
 （不静默丢文件），且失败块最后一行是
 `node scripts/race-shards.mjs --generate && node scripts/web-tests-shards.mjs --generate`。
-三个 job 都带 NSH 的 Cargo
-构建缓存（`~/.cargo/{registry,git,targets}` + `~/.nsh/{nshms,builds}`）；自托管 runner
+三个 TUI 分片与 `web-extras`（浏览器/headless 附加门）都带 NSH 的 Cargo
+构建缓存（`~/.cargo/{registry,git}` + `~/.nsh/{target,nshms,builds}`）；自托管 runner
 命中时改为原地复用这些持久目录（`if: runner.environment == 'self-hosted'`），不再
-解压/上传缓存归档。
+解压/上传缓存归档。`~/.nsh/target` 是 nsh 0.10 为 `~/.nsh/builds/<fingerprint>` 生成的
+workspace 实际写入的 Cargo target；#376 时期写的 `~/.cargo/targets` 从未出现，导致
+`produced=false`，由 #434 修正。
 
 **缓存只有一个身份，且只有 main 写**（#376，Owner 计划 P0）：key 是
-`nsh-web-tests-<os>-0.10.0-<sha256(web/nsh.lock, web/nsh.json)>`，**不带分片后缀**——三片跑
-的是同一个 `nsh-extra` crate 与 TUI 宿主编译，输入相同。旧 key 以 `-a/-b/-c` 结尾，三个
+`nsh-web-tests-<os>-0.10.0-ps2-<sha256(web/nsh.lock, web/nsh.json)>`，**不带分片后缀**——三片跑
+的是同一个 `nsh-extra` crate 与 TUI 宿主编译，输入相同。`ps2` 是显式的 path-set 版本：
+#434 把缓存载荷从从未出现的 `~/.cargo/targets` 改为 `~/.nsh/target`，actions/cache
+本身也会因 path set 变化而失效，key 里再写一段让旧的 0.9 分片缓存不可能被 0.10 恢复。
+旧 key 以 `-a/-b/-c` 结尾，三个
 分片各存了一份字节相同的 132 MB（合计 396 MB 只对应一个内容）；`web/nsh.json` 进 key 是
 因为它的 `dependencies`/`features` 决定 crate 编什么。PR 只 `actions/cache/restore`，
 不 save：PR 的缓存条目作用域挂在该 ref 上，之后的运行读不到，白占配额。只有

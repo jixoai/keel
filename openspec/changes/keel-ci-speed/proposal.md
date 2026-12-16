@@ -4,6 +4,10 @@
 > This change is a decision record and a policy delta. It does not edit
 > `.github/workflows/**`; the nsh 0.10.0 upgrade landed first as `e510867e`
 > (#429), and this change is rebased onto it.
+>
+> Implementation follow-up: PR #436 (issue #434) implements tasks 3.3–3.5
+> (web-extras, nightly isolation, cache cleanup/save path); the decisions in
+> this proposal are unchanged. Evidence is in `evidence/impl-434.md`.
 
 ## Why
 

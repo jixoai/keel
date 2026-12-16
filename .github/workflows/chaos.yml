@@ -1,0 +1,69 @@
+name: Chaos
+
+# Issue #434: the nightly 10-minute SIGKILL soak used to live in `ci.yml`.
+# A `schedule` event executes every job in its workflow, so the 04:00 run also
+# ran the ten pull-request gates and held `ci-CI-refs/heads/main` for ~23 min;
+# a main push queued behind it and a pending nightly could be displaced.
+#
+# This workflow owns only the soak, on its own schedule and concurrency group,
+# so it can never run or displace the CI gates. `ci.yml` keeps the full
+# push-main/pull-request gates; `release.yml` is untouched.
+on:
+  schedule:
+    # 04:00 UTC nightly soak. The cron lives here, not in `ci.yml`.
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The nightly soak must never be cancelled by a newer queued run. The group is
+# separate from `ci-*`, so a main push and a nightly never share a queue.
+concurrency:
+  group: chaos-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  chaos-nightly:
+    # The 10-minute random-SIGKILL soak: cmd/chaos restarts the runtime every
+    # 30s while clients keep posting input, then asserts the ledger invariants
+    # (contiguous seq, one user.message per requestId, at most one final reply
+    # per turn, no stuck run). It is far too slow for every push.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: "1.27.3"
+          cache: true
+      # The acceptance wrapper drives the fault loop and its strict ledger
+      # audit; it expects a dedicated container named keel-pg (KEEL_PG_CTR).
+      - name: start dedicated postgres
+        run: |
+          # Issue #444: same public.ecr.aws mirror as ci.yml; Docker Hub
+          # anonymous pull auth failed intermittently on hosted runners.
+          docker run -d --name keel-pg \
+            -e POSTGRES_PASSWORD=runtime -e POSTGRES_USER=postgres -e POSTGRES_DB=runtime \
+            -p 5432:5432 public.ecr.aws/docker/library/postgres:18
+          for i in $(seq 1 60); do
+            if docker exec keel-pg pg_isready -U postgres -d runtime >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "postgres did not become ready" >&2
+          docker logs keel-pg >&2 || true
+          exit 1
+      - name: nightly chaos (600s, SIGKILL every 30s)
+        env:
+          KEEL_TEST_DSN: postgres://postgres:runtime@127.0.0.1:5432/runtime?sslmode=disable
+          KEEL_PG_CTR: keel-pg
+        run: scripts/acceptance-g5-chaos.sh evidence/chaos
+      - name: upload evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: chaos-evidence
+          path: evidence/chaos
+          if-no-files-found: warn

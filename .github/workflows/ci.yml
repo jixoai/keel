@@ -4,14 +4,16 @@ on:
   # PR branches run once via `pull_request`; a bare `push` also ran every PR
   # branch commit, so one revision queued the full suite twice (#212). Pushes to
   # main still run; tag builds stay release.yml-only (`v*` tags).
+  #
+  # Issue #434: the nightly 10-minute SIGKILL chaos soak moved to
+  # `.github/workflows/chaos.yml`. A `schedule` trigger here used to execute
+  # every job in this file (only the chaos job had an `if:`), so the 04:00 run
+  # paid the full pull-request pipeline and held the main concurrency group.
+  # This workflow is now push-main / pull_request / manual dispatch only.
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
-  schedule:
-    # Nightly 10-minute SIGKILL chaos (see the chaos-nightly job). It is the
-    # only scheduled job in this workflow; ordinary pushes never pay for it.
-    - cron: "0 4 * * *"
 
 permissions:
   contents: read
@@ -31,15 +33,11 @@ permissions:
 # `cancel-in-progress` is false except for `pull_request`, per trigger:
 #   pull_request -> true   the newer commit's run supersedes the older entirely
 #   push (main)  -> false  the run gates main and must never be cancelled
-#   schedule     -> false  the nightly soak must never be cancelled
 #   dispatch     -> false  a manual run is a deliberate re-verification
 #
-# Shared-group effects (queueing, not cancellation): a `schedule` run executes
-# every job without an `if:`, so it holds `ci-CI-refs/heads/main` for 23.3 min
-# (run 49014898679, 2026-12-12), not just the 600s chaos step. A main push
-# therefore waits behind a running nightly; and GitHub's default single-pending
-# queue lets a not-yet-started nightly or push be displaced by a newer queued
-# run. A *running* run is never cancelled by either effect.
+# The nightly schedule no longer shares this group: `chaos.yml` owns the 04:00
+# trigger and its own concurrency group (#434). A main push therefore cannot
+# queue behind a nightly, and a pending nightly cannot displace a main push.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -50,19 +48,24 @@ jobs:
   # race step alone 21m24s, so a Node lint failure waited ~21 minutes behind the
   # race detector while a race build failure queued behind 20 lint steps. The
   # gate work and the race/store suites now run as two independent jobs; both
-  # stay fail-closed (no continue-on-error, no filtering) and `image` requires
-  # both, so neither lane can be skipped.
+  # stay fail-closed (no continue-on-error, no filtering). Since #434 the
+  # `keel:ci` image build and the site citation gates ride in `gates`, so
+  # neither lane can be skipped.
   gates:
     # Static/behavior gates that need no -race and no build of the product:
     # Node/NSH lints, gofmt, vet, the cross-platform hotrestart build, the
-    # size/CI-resolution fixtures, plugin catalog. The PostgreSQL service here
+    # size/CI-resolution fixtures, plugin catalog, site citations, the
+    # `keel:ci` image. The PostgreSQL service here
     # exists only for the pgtest store suite at the end (a fresh container per
     # job, so the race job's migrations cannot collide with it).
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:18
+        # Issue #444: Docker Hub anonymous pulls intermittently returned
+        # "authentication required" on hosted runners; use the AWS-maintained
+        # mirror of the same Docker Official Image.
+        image: public.ecr.aws/docker/library/postgres:18
         env:
           POSTGRES_PASSWORD: runtime
           POSTGRES_DB: runtime
@@ -83,6 +86,12 @@ jobs:
         with:
           go-version: "1.27.3"
           cache: true
+      # Issue #434: the site citation gates need Node 26, the version the site
+      # itself builds with. They live in this job now (see the fold note at the
+      # end of the steps), so the whole gates job uses that Node major.
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "26"
       # The field-control geometry gate is Node-only (no NSH install): the
       # self-test fixture must fail every rule, then the screens and app root
       # must be clean. It keeps one height source and one shell per composite.
@@ -237,6 +246,27 @@ jobs:
       # ungenerated §H fails here (docs/PLUGIN-CATALOG.md).
       - name: plugin catalog
         run: node scripts/plugin-catalog.mjs --check
+      # Issue #434: the site citation gates and the `keel:ci` image build used to
+      # be two separate jobs. Both are small (0.2–0.4m and 1.0–1.7m), and two
+      # overlapping 11-job runs already saturate the 20-job hosted cap; folding
+      # them here keeps the PR graph at 9 jobs after adding `web-extras`. They
+      # stay fail-closed: a stale path:line citation, an EN purity leak (a CJK
+      # character in an English page), a broken site-gate unit test or a Docker
+      # build failure fails this job. There is no `continue-on-error` and no
+      # job-level `if:` that could skip them. The rendered form of the purity
+      # gate still runs inside `site/scripts/build.mjs` at deploy time.
+      - name: site gate unit tests
+        run: node --test site/scripts/
+      - name: site citations (path:line lock)
+        run: node site/scripts/check-citations.mjs
+      - name: site EN purity (no CJK in the English source tree)
+        run: node site/scripts/check-en-cjk.mjs --source
+      - name: docker build
+        # No docker/setup-buildx-action: the Dockerfile is a standard
+        # multi-stage build, and the action pulls moby/buildkit from Docker Hub;
+        # the first #434 final run hit a registry 429 there. The default builder
+        # is enough for this smoke image.
+        run: docker build -t keel:ci .
 
   race:
     # Issue #212: the race detector is the long pole (21m24s of the old
@@ -275,7 +305,10 @@ jobs:
     timeout-minutes: 40
     services:
       postgres:
-        image: postgres:18
+        # Issue #444: Docker Hub anonymous pulls intermittently returned
+        # "authentication required" on hosted runners; use the AWS-maintained
+        # mirror of the same Docker Official Image.
+        image: public.ecr.aws/docker/library/postgres:18
         env:
           POSTGRES_PASSWORD: runtime
           POSTGRES_DB: runtime
@@ -344,12 +377,12 @@ jobs:
     # shard moves the other shards' files out of `web/` and then runs the same
     # no-path `nsh test --target tui` invocation as the single-job gate.
     #
-    # Issue #309: `board.web.test.tsx` has real browser geometry assertions for
-    # the queue and task pages (`clipped` is the real overflow clip), which the
-    # TUI target cannot measure because a terminal wraps instead of clipping.
-    # Shard a runs that file again with `--target web` after the shard suite
-    # restored every test file; the web toolchain step installs the wasm32
-    # target and wasm-bindgen-cli 0.2.129 that nsh-testing needs.
+    # Issue #309 made the browser geometry gate part of shard a; issue #434
+    # (from the #424/#426 decision record) moved it out. Shard a no longer
+    # installs the wasm toolchain or pays a second full target build after its
+    # suite: `web-extras` below runs the board browser gate and the headless
+    # mount gate in parallel with all three suite shards. Shard a keeps the
+    # TUI suite only, including `board.web.test.tsx` in TUI mode.
     #
     # Fail-closed on purpose, in every shard: no allowed-failure/quarantine
     # list, no retry to hide a flake, no `continue-on-error`. Native-only cases
@@ -359,8 +392,8 @@ jobs:
     # `fail-fast: false` keeps the other shards' results when one goes red, so
     # the failing file is attributable.
     #
-    # No `needs`: the Go `gates`/`race`/`test-windows` jobs and this one start in
-    # parallel, and `image` depends only on the Go jobs.
+    # No `needs`: `gates`/`race`/`test-windows`/`web-extras` and this matrix
+    # start in parallel; the image build and site citations ride in `gates`.
     strategy:
       fail-fast: false
       matrix:
@@ -381,42 +414,53 @@ jobs:
           echo "setup-nsh resolved: ${{ steps.nsh.outputs.nsh-version }}"
           test "${{ steps.nsh.outputs.version }}" = "0.10.0"
       # A cold suite pays ~14 minutes building NSH's Rust app module and the TUI
-      # host (3m28s + 10m41s in the single-job run). NSH keeps the cargo output
-      # in `~/.cargo/targets` and the built app/host in `~/.nsh/{nshms,builds}`,
-      # so a cache hit removes that cost from every PR revision.
+      # host. The generated workspace is `~/.nsh/builds/<fingerprint>` and its
+      # Cargo target is `~/.nsh/target`; nsh installs the nshm in `~/.nsh/nshms`.
+      # `~/.cargo/targets` was the path assumed by the #376 cache step, but nsh
+      # 0.10 never writes it (the observed run logged `produced=false` after a
+      # successful suite). Issue #434 corrects the path set to the directories
+      # the build actually produces; a fresh measurement is recorded in the PR,
+      # not claimed from the old 132 MB entries.
       #
       # Issue #376 (Owner plan P0-1/P0-2): the primary key carries NO shard
       # suffix. The three shards run the same NSH Rust/host build for the same
       # `web/nsh.lock` and `web/nsh.json`, so one cache identity is correct;
       # the old `-<shard>` suffix stored three ~132 MB copies of the same bytes
       # (396 MB) and each one counted against the repository's 10 GB cache
-      # quota. Restore is read-only, so three parallel readers are safe.
+      # quota. Restore is read-only, so the shards and `web-extras` are safe
+      # parallel readers.
       #
       # PRs restore and never save: a pull-request run's cache is scoped to an
       # ephemeral ref and is unreachable afterwards, so a PR save costs quota
       # (and the upload time) for nothing. Only `main` writes the cache, and
-      # only shard `a` does it, so the three parallel shards cannot race to
-      # save the same key. A miss on main simply means the next main push saves;
-      # a PR still restores that entry because the default branch's cache is
-      # visible to other branches.
+      # only shard `a` does it, so the parallel jobs cannot race to save the
+      # same key. A miss on main simply means the next main push saves; a PR
+      # still restores that entry because the default branch's cache is visible
+      # to other branches.
       #
       # `web/nsh.json` is in the key because its `dependencies`/`features`
       # change what the `nsh-extra` crate builds; `web/nsh.lock` pins the
-      # resolved version. A manifest change therefore lands on a fresh key
-      # instead of reusing objects built for a different feature set.
+      # resolved version. The key also names the NSH version (0.10.0). A
+      # manifest change therefore lands on a fresh key instead of reusing
+      # objects built for a different feature set.
+      #
+      # `ps2` is the explicit path-set version. #434 changed the payload from
+      # the never-written `~/.cargo/targets` to the real `~/.nsh/target`;
+      # actions/cache already derives its own path-set version, and this
+      # segment records the same invalidation in the key so the pre-#434 0.9
+      # shard entries can never be restored by a 0.10 runner again.
       - uses: actions/cache/restore@v4
         id: nsh-cache
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            ~/.cargo/targets
+            ~/.nsh/target
             ~/.nsh/nshms
             ~/.nsh/builds
-            ~/.keel-tools/bin
-          key: nsh-web-tests-${{ runner.os }}-0.10.0-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
+          key: nsh-web-tests-${{ runner.os }}-0.10.0-ps2-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
           restore-keys: |
-            nsh-web-tests-${{ runner.os }}-0.10.0-
+            nsh-web-tests-${{ runner.os }}-0.10.0-ps2-
       # Issue #212: a self-hosted runner keeps its cache between jobs, so the
       # archive restore/save above is pure overhead there and the job is told to
       # reuse the persistent dirs in place. A hosted runner has a fresh home per
@@ -426,16 +470,134 @@ jobs:
         if: runner.environment == 'self-hosted'
         run: |
           set -euo pipefail
-          echo "self-hosted: ~/.cargo/targets and ~/.nsh/{nshms,builds} are reused in place"
-          du -sh ~/.cargo/targets ~/.nsh/nshms ~/.nsh/builds 2>/dev/null || true
-      - name: web test toolchain (shard a)
-        # Issue #309: `nsh test --target web` builds the wasm test harness, so
-        # it needs the wasm32 target and the wasm-bindgen CLI matching nsh's
-        # runtime. The CLI lives in the cached ~/.keel-tools/bin (not the
-        # runner's ~/.cargo/bin), is path-gated and version-pinned to 0.2.129,
-        # and is asserted after the install so a stale cached binary fails
-        # closed. Only shard a runs the browser-target board geometry gate.
+          echo "self-hosted: ~/.nsh/{target,nshms,builds} are reused in place"
+          du -sh ~/.nsh/target ~/.nsh/nshms ~/.nsh/builds 2>/dev/null || true
+      - name: verify the shard manifests
+        # No NSH needed: the fixtures prove the checker rejects a duplicated,
+        # stale or non-test path and places an undeclared one by the #400 hash
+        # rule; --check compares the effective split (declared + auto) with
+        # `git ls-files`. Both shard jobs run this, so the gate cannot lose a
+        # test file in either shard's copy of the tree.
+        run: |
+          set -euo pipefail
+          node scripts/shard-autogroup.test.mjs
+          node scripts/web-tests-shards.test.mjs
+          node scripts/web-tests-shards.mjs --check
+      - name: full web/TUI suite (shard ${{ matrix.shard }})
+        # No path, no --filter, no retry, no allowed failures: the runner holds
+        # the other shard's files outside web/ (and verifies the remaining tree
+        # equals this shard's manifest), then runs the same suite invocation as
+        # the single-job gate.
+        run: node scripts/web-tests-shards.mjs run ${{ matrix.shard }}
+      # Issue #376 P0-2, corrected after review: the save runs AFTER the suite,
+      # never before it. Two failure modes made the earlier placement wrong:
+      # a partial restore (the `restore-keys` prefix) would have uploaded
+      # PRE-BUILD bytes under the new primary key and poisoned that identity
+      # for every later run, and on a total miss the paths did not exist yet,
+      # so `cache/save` would fail the job.
+      #
+      # The step below therefore requires (a) main, (b) shard a, (c) the
+      # primary key missed, and (d) the build actually produced the directories.
+      # (d) is an explicit check rather than `continue-on-error`: a save that
+      # silently does nothing hides a broken cache, while a named skip explains
+      # itself. `cache-primary-key` is the key restore requested, not the key it
+      # hit, so a prefix-restored run still writes the intended identity.
+      #
+      # Issue #434: the check runs on every shard-a run, not only main, so a PR
+      # log proves the paths exist before a main run is asked to save them. The
+      # save condition below still restricts the upload to main + miss.
+      - name: check the NSH build produced cacheable output
         if: matrix.shard == 'a'
+        id: nsh-built
+        run: |
+          set -euo pipefail
+          echo "NSH home top level:"
+          du -sh "$HOME"/.nsh/* 2>/dev/null || true
+          if [ -d web/target ]; then du -sh web/target; else echo "no web/target"; fi
+          for dir in "$HOME/.nsh/target" "$HOME/.nsh/builds" "$HOME/.nsh/nshms"; do
+            if [ -d "$dir" ]; then
+              du -sh "$dir" 2>/dev/null || true
+            else
+              echo "missing: $dir"
+            fi
+          done
+          if [ -d "$HOME/.nsh/target" ] && [ -d "$HOME/.nsh/builds" ]; then
+            echo "produced=true" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "produced=false" | tee -a "$GITHUB_OUTPUT"
+            echo "no ~/.nsh/target or ~/.nsh/builds after the suite: nothing to save"
+          fi
+          # Cargo may not create the git cache when every dependency is from
+          # crates.io. Create both archive roots so a save with all paths
+          # present does not skip on an absent ~/.cargo/git.
+          mkdir -p "$HOME/.cargo/registry" "$HOME/.cargo/git"
+      - name: save the NSH build cache (main, shard a, miss, after the build)
+        if: matrix.shard == 'a' && github.ref == 'refs/heads/main' && steps.nsh-cache.outputs.cache-hit != 'true' && steps.nsh-built.outputs.produced == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.nsh/target
+            ~/.nsh/nshms
+            ~/.nsh/builds
+          key: ${{ steps.nsh-cache.outputs.cache-primary-key }}
+
+  web-extras:
+    # Issue #434 (from #424/#426): two one-file target gates used to run after
+    # the full TUI suite inside shard a.
+    #
+    #   · `board.web.test.tsx` with `--target web` is the real browser
+    #     clip/geometry gate for the queue and task pages (issue #309);
+    #   · `conversation.mounts.test.tsx` headless is the only form of the
+    #     `workCounts()` mount budget (issue #303).
+    #
+    # Both are real coverage and stay fail-closed, but each pays a separate
+    # target build, so serializing them after the suite made shard a the run's
+    # critical path (5.4–11.8m of extra wall). They now run here in the first
+    # wave, in parallel with the three suite shards. The TUI suite still runs
+    # `board.web.test.tsx` in its own shard; this job is the only browser-target
+    # run of that file, so the browser gate is not duplicated.
+    #
+    # The job uses the same NSH cache identity as the shards (read-only). On a
+    # warm cache it restores the shard build and only compiles the web/headless
+    # variants; on a cold cache it pays the same build it paid before, but in
+    # parallel. No `continue-on-error`, no retry, no filtering.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: native-shell/setup-nsh@v1
+        id: nsh
+        with:
+          version: v0.10.0
+      - name: verify the NSH pin
+        run: |
+          set -euo pipefail
+          echo "setup-nsh resolved: ${{ steps.nsh.outputs.nsh-version }}"
+          test "${{ steps.nsh.outputs.version }}" = "0.10.0"
+      - uses: actions/cache/restore@v4
+        id: nsh-cache
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.nsh/target
+            ~/.nsh/nshms
+            ~/.nsh/builds
+          key: nsh-web-tests-${{ runner.os }}-0.10.0-ps2-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
+          restore-keys: |
+            nsh-web-tests-${{ runner.os }}-0.10.0-ps2-
+      - name: web test toolchain (extras)
+        # `nsh test --target web` builds the wasm test harness, so it needs the
+        # wasm32 target and the wasm-bindgen CLI matching nsh's runtime. The CLI
+        # is installed into ~/.keel-tools/bin (not the runner's ~/.cargo/bin),
+        # path-gated and version-pinned to 0.2.129, and asserted after the
+        # install so a stale binary fails closed. Moved here from shard a by
+        # #434; the TUI shards no longer install this toolchain. It is not in
+        # the main-save NSH cache path: shard a (the only writer) does not
+        # produce it, so extras installs it on every run, in parallel with the
+        # suite shards.
         run: |
           set -euo pipefail
           if ! command -v cargo >/dev/null 2>&1; then
@@ -458,79 +620,21 @@ jobs:
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           rustbin="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
           if [ -d "$rustbin" ]; then echo "$rustbin" >> "$GITHUB_PATH"; fi
-      - name: verify the shard manifests
-        # No NSH needed: the fixtures prove the checker rejects a duplicated,
-        # stale or non-test path and places an undeclared one by the #400 hash
-        # rule; --check compares the effective split (declared + auto) with
-        # `git ls-files`. Both shard jobs run this, so the gate cannot lose a
-        # test file in either shard's copy of the tree.
-        run: |
-          set -euo pipefail
-          node scripts/shard-autogroup.test.mjs
-          node scripts/web-tests-shards.test.mjs
-          node scripts/web-tests-shards.mjs --check
-      - name: full web/TUI suite (shard ${{ matrix.shard }})
-        # No path, no --filter, no retry, no allowed failures: the runner holds
-        # the other shard's files outside web/ (and verifies the remaining tree
-        # equals this shard's manifest), then runs the same suite invocation as
-        # the single-job gate.
-        run: node scripts/web-tests-shards.mjs run ${{ matrix.shard }}
-      - name: board browser geometry gate (shard a)
+      - name: board browser geometry gate (extras)
         # Issue #309: the real browser clip/geometry gate for both board work
-        # surfaces (queue and task pages at 1280×900 / 390×844). Runs after the
-        # shard runner restored every test file. TUI-target cases stay the
-        # layout smoke; `clipped` here is the browser's overflow clip. nsh
-        # 0.10.0 ships the nsh-testing wasm32 fix (upstream #5348/#5115), so a
-        # cold cargo cache builds the web test host without the 0.9.0 patch.
-        if: matrix.shard == 'a'
+        # surfaces (queue and task pages at 1280×900 / 390×844). TUI-target
+        # cases stay the layout smoke; `clipped` here is the browser's overflow
+        # clip. nsh 0.10.0 ships the nsh-testing wasm32 fix (upstream
+        # #5348/#5115), so a cold cargo cache builds the web test host without
+        # the 0.9.0 patch.
         run: cd web && nsh test --target web src/screens/board/board.web.test.tsx
-      - name: headless mount-count gate (shard a)
+      - name: headless mount-count gate (extras)
         # Issue #303: `workCounts()` is headless-only in nsh 0.10.0, so the
-        # mount-item budget cannot be asserted by the `--target tui` shard run
-        # above (the test self-skips the count there and still opens the
-        # session). Run that one file headless once, after the shard runner
-        # restored every test file: the count gate is then CI-enforced rather
-        # than developer-only. Shard a only: the same file would otherwise run
-        # three times for the same answer.
-        if: matrix.shard == 'a'
+        # mount-item budget cannot be asserted by the `--target tui` shards (the
+        # test self-skips the count there and still opens the session). Run that
+        # one file headless once: the count gate is CI-enforced rather than
+        # developer-only, and it is not repeated per shard.
         run: cd web && nsh test src/screens/conversation.mounts.test.tsx
-      # Issue #376 P0-2, corrected after review: the save runs AFTER the suite,
-      # never before it. Two failure modes made the earlier placement wrong:
-      # a partial restore (the `restore-keys` prefix) would have uploaded
-      # PRE-BUILD bytes under the new primary key and poisoned that identity
-      # for every later run, and on a total miss the paths did not exist yet,
-      # so `cache/save` would fail the job.
-      #
-      # The step below therefore requires (a) main, (b) shard a, (c) the
-      # primary key missed, and (d) the build actually produced the directories.
-      # (d) is an explicit check rather than `continue-on-error`: a save that
-      # silently does nothing hides a broken cache, while a named skip explains
-      # itself. `cache-primary-key` is the key restore requested, not the key it
-      # hit, so a prefix-restored run still writes the intended identity.
-      - name: check the NSH build produced cacheable output
-        if: matrix.shard == 'a' && github.ref == 'refs/heads/main' && steps.nsh-cache.outputs.cache-hit != 'true'
-        id: nsh-built
-        run: |
-          set -euo pipefail
-          if [ -d "$HOME/.cargo/targets" ] && [ -d "$HOME/.nsh/builds" ]; then
-            echo "produced=true" >> "$GITHUB_OUTPUT"
-            du -sh "$HOME/.cargo/targets" "$HOME/.nsh/builds" 2>/dev/null || true
-          else
-            echo "produced=false" >> "$GITHUB_OUTPUT"
-            echo "no ~/.cargo/targets or ~/.nsh/builds after the suite: nothing to save"
-          fi
-      - name: save the NSH build cache (main, shard a, miss, after the build)
-        if: matrix.shard == 'a' && github.ref == 'refs/heads/main' && steps.nsh-cache.outputs.cache-hit != 'true' && steps.nsh-built.outputs.produced == 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            ~/.cargo/targets
-            ~/.nsh/nshms
-            ~/.nsh/builds
-            ~/.keel-tools/bin
-          key: ${{ steps.nsh-cache.outputs.cache-primary-key }}
 
   test-windows:
     # Compile/unit gate on a native Windows runner. GitHub's Windows runners do
@@ -587,91 +691,3 @@ jobs:
         run: go test -p 1 ./...
       - name: go build
         run: go build ./...
-
-  image:
-    # Issue #376: this job builds `keel:ci` and nothing else — it pushes no
-    # image, uploads no artifact and reads no job output, so it does not need
-    # either Go lane to have finished. Measured run 49585655706: it queued at
-    # 43.8m (behind `race`) and took 1.4m. Nothing downstream consumes it, so
-    # holding it behind `race` only moved 1.4m of work to the end of the run.
-    # The gate that must not be bypassed is unchanged: a failed `gates`/`race`
-    # still fails the run (and the release path never builds this image).
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: docker/setup-buildx-action@v4.4.1
-      - name: docker build
-        run: docker build -t keel:ci .
-
-  citations:
-    # The site's English-tree gates are hard gates on a pull request, not
-    # something the main-branch deploy discovers. They are Node-only (no pnpm
-    # install, no vitepress build):
-    #
-    #   · the path:line lock: a moved or edited source line that a site page
-    #     cites must be repointed in the same change;
-    #   · the EN source purity scan: a Chinese character in an English page's
-    #     markdown (prose, headings, front matter) fails with `docs/<page>.md:<line>`
-    #     (#398 landed `docs/RUNBOOK.md` § 决策面 in an English page and only the
-    #     path-filtered Site workflow saw it, after the merge);
-    #   · the gates' own unit tests, so a broken gate cannot pass as a clean tree.
-    #
-    # The rendered form of the purity gate (`check-en-cjk.mjs` with no
-    # `--source`) still runs inside `site/scripts/build.mjs` at deploy time; it
-    # is the authoritative form because it sees what readers see.
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.2.0
-        with:
-          node-version: "26"
-      - name: site gate unit tests
-        run: node --test site/scripts/
-      - name: site citations (path:line lock)
-        run: node site/scripts/check-citations.mjs
-      - name: site EN purity (no CJK in the English source tree)
-        run: node site/scripts/check-en-cjk.mjs --source
-
-  chaos-nightly:
-    # The 10-minute random-SIGKILL soak: cmd/chaos restarts the runtime every
-    # 30s while clients keep posting input, then asserts the ledger invariants
-    # (contiguous seq, one user.message per requestId, at most one final reply
-    # per turn, no stuck run). Scheduled or manually dispatched; it is far too
-    # slow for every push.
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-go@v7.1.0
-        with:
-          go-version: "1.27.3"
-          cache: true
-      # The acceptance wrapper drives the fault loop and its strict ledger
-      # audit; it expects a dedicated container named keel-pg (KEEL_PG_CTR).
-      - name: start dedicated postgres
-        run: |
-          docker run -d --name keel-pg \
-            -e POSTGRES_PASSWORD=runtime -e POSTGRES_USER=postgres -e POSTGRES_DB=runtime \
-            -p 5432:5432 postgres:18
-          for i in $(seq 1 60); do
-            if docker exec keel-pg pg_isready -U postgres -d runtime >/dev/null 2>&1; then
-              exit 0
-            fi
-            sleep 1
-          done
-          echo "postgres did not become ready" >&2
-          docker logs keel-pg >&2 || true
-          exit 1
-      - name: nightly chaos (600s, SIGKILL every 30s)
-        env:
-          KEEL_TEST_DSN: postgres://postgres:runtime@127.0.0.1:5432/runtime?sslmode=disable
-          KEEL_PG_CTR: keel-pg
-        run: scripts/acceptance-g5-chaos.sh evidence/chaos
-      - name: upload evidence
-        if: always()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: chaos-evidence
-          path: evidence/chaos
-          if-no-files-found: warn
