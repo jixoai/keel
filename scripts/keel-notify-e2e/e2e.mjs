@@ -63,6 +63,10 @@ const report = {
   tenant: TENANT,
   account: ACCOUNT,
   commit: process.env.E2E_HEAD_COMMIT || "",
+  // A tree id is content-addressed: it survives amend/rebase, so the report
+  // keeps naming the exact code even after history is rewritten.
+  tree: process.env.E2E_HEAD_TREE || "",
+  commitNote: "commit is the run-time HEAD; tree is the stable content identity",
   steps: [],
   exemptions: [],
   console: [],
