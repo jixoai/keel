@@ -34,7 +34,7 @@ function readAppConfig(dir) {
   return JSON.parse(match[1]);
 }
 
-for (const role of ["chrome", "world", "presentation", "shell"]) {
+for (const role of ["chrome", "world", "presentation", "shell", "apple"]) {
   const entry = path.join(root, "web/kit/preview/canvas", role, "App.tsx");
   const pkgRoot = path.join(tmp, role);
   execFileSync(nshBin, ["package", "--target", "web", entry, "-o", pkgRoot], { cwd: path.join(root, "web/kit"), stdio: "inherit" });
@@ -49,7 +49,9 @@ const boot = `const chromeApp = ${JSON.stringify(appConfigs.chrome)};
 const worldApp = ${JSON.stringify(appConfigs.world)};
 const presentationApp = ${JSON.stringify(appConfigs.presentation)};
 const shellApp = ${JSON.stringify(appConfigs.shell)};
+const appleApp = ${JSON.stringify(appConfigs.apple)};
 const shellEl = document.getElementById("shell-root");
+const appleRoot = document.getElementById("apple-root");
 const chromeEl = document.getElementById("chrome");
 const worldEl = document.getElementById("world");
 const viewportEl = document.getElementById("viewport");
@@ -123,9 +125,11 @@ const setCanvasLayout = (next) => {
 const initTheme = new URLSearchParams(location.search).get("theme") === "light" ? "light" : "dark";
 const viewParam = new URLSearchParams(location.search).get("mode");
 const isShellView = viewParam === "shell";
+const isAppleView = viewParam === "apple";
 document.documentElement.dataset.theme = initTheme;
-document.documentElement.dataset.view = isShellView ? "shell" : "canvas";
+document.documentElement.dataset.view = isShellView ? "shell" : isAppleView ? "apple" : "canvas";
 const shellRuntime = new URL("./shell/" + ${JSON.stringify(runtimeFiles.shell)} + "", location.href).href;
+const appleRuntime = new URL("./apple/" + ${JSON.stringify(runtimeFiles.apple)} + "", location.href).href;
 window.addEventListener("resize", updateViewport);
 
 const worldGesture = (gesture) => {
@@ -243,7 +247,23 @@ try {
     host,
   });
 
-  if (isShellView) {
+  if (isAppleView) {
+    const { createPlayer: createApplePlayer } = await import(appleRuntime);
+    const applePlayer = await createApplePlayer(appleRoot, options("apple", appleApp, {
+      call: async () => null,
+      post: (name, args) => {
+        if (name === "preview.exitApple") {
+          const target = new URL("./", location.href);
+          const theme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+          target.search = "?mode=canvas&theme=" + theme;
+          location.href = target.href;
+        } else if (name === "preview.setTheme" && args && (args.theme === "light" || args.theme === "dark")) {
+          document.documentElement.dataset.theme = args.theme;
+        }
+      },
+    }));
+    await applePlayer.runModule(abs("apple", appleApp.code), { capabilities: appleApp.capabilities, appId: appleApp.id, chunks: appleApp.chunks, nativeExports: appleApp.nativeExports, linked: appleApp.linked });
+  } else if (isShellView) {
     const { createPlayer: createShellPlayer } = await import(shellRuntime);
     const shellPlayer = await createShellPlayer(shellEl, options("shell", shellApp, {
       call: async () => null,
@@ -313,6 +333,12 @@ try {
         target.search = "?mode=shell&theme=" + theme;
         location.href = target.href;
       }
+      else if (name === "preview.openApple") {
+        const target = new URL("./", location.href);
+        const theme = args && args.theme === "light" ? "light" : (document.documentElement.dataset.theme === "light" ? "light" : "dark");
+        target.search = "?mode=apple&theme=" + theme;
+        location.href = target.href;
+      }
       else if (name === "preview.command" && worldPlayer) worldPlayer.hostEvent("preview.command", args);
       else if (name === "preview.copyOverlayUrl" && args && args.url) {
         const absolute = new URL(args.url, location.href).href;
@@ -351,6 +377,7 @@ const html = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
 <title>Components Preview · Canvas</title>
 <style>
   :root { --canvas-left: 0px; --canvas-top: 0px; --canvas-right: 0px; --canvas-bottom: 0px; }
@@ -372,7 +399,11 @@ const html = `<!doctype html>
   #shell-root { position: fixed; inset: 0; z-index: 30; display: none; background: #191d1b; }
   html[data-theme="light"] #shell-root { background: #f7f8f5; }
   html[data-view="shell"] #shell-root { display: block; }
-  html[data-view="shell"] #viewport, html[data-view="shell"] #chrome, html[data-view="shell"] #presentation-layer { display: none; }
+  html[data-view="shell"] #viewport, html[data-view="shell"] #chrome, html[data-view="shell"] #presentation-layer, html[data-view="shell"] #apple-root { display: none; }
+  #apple-root { position: fixed; inset: 0; z-index: 30; display: none; background: #191d1b; }
+  html[data-theme="light"] #apple-root { background: #f7f8f5; }
+  html[data-view="apple"] #apple-root { display: flex; flex-direction: column; }
+  html[data-view="apple"] #viewport, html[data-view="apple"] #chrome, html[data-view="apple"] #presentation-layer, html[data-view="apple"] #shell-root { display: none; }
   #error { position: fixed; left: 8px; bottom: 8px; z-index: 50; color: #f88; font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; pointer-events: none; }
 </style>
 </head>
@@ -380,6 +411,7 @@ const html = `<!doctype html>
 <div id="viewport"><div id="world"></div></div>
 <div id="chrome"></div>
 <div id="shell-root"></div>
+<div id="apple-root"></div>
 <dialog id="presentation-layer"><div id="presentation"></div></dialog>
 <div id="error"></div>
 <script type="module" src="./boot.js"></script>
@@ -393,4 +425,4 @@ fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.cpSync(staging, out, { recursive: true });
 fs.rmSync(tmp, { recursive: true, force: true });
 fs.rmSync(staging, { recursive: true, force: true });
-console.log(JSON.stringify({ out, chromeRuntime: runtimeFiles.chrome, worldRuntime: runtimeFiles.world, presentationRuntime: runtimeFiles.presentation, shellRuntime: runtimeFiles.shell, chromeCode: appConfigs.chrome.code, worldCode: appConfigs.world.code, presentationCode: appConfigs.presentation.code, shellCode: appConfigs.shell.code }, null, 2));
+console.log(JSON.stringify({ out, chromeRuntime: runtimeFiles.chrome, worldRuntime: runtimeFiles.world, presentationRuntime: runtimeFiles.presentation, shellRuntime: runtimeFiles.shell, appleRuntime: runtimeFiles.apple, chromeCode: appConfigs.chrome.code, worldCode: appConfigs.world.code, presentationCode: appConfigs.presentation.code, shellCode: appConfigs.shell.code, appleCode: appConfigs.apple.code }, null, 2));

@@ -1,0 +1,23 @@
+{
+  "name": "ComponentsPreviewApple",
+  "id": "com.fde2e.keel.componentspreview.apple",
+  "version": "0.1.0",
+  "build": 1,
+  "appearance": "dark",
+  "locales": [
+    "en-US"
+  ],
+  "theme": "../../../../theme.json",
+  "capabilities": {
+    "host": [
+      "preview.*"
+    ]
+  },
+  "dependencies": {
+    "shadcn-nsh": {
+      "github": "aningdev/shadcn-nsh",
+      "tag": "v0.20.0",
+      "version": "^0.20.0"
+    }
+  }
+}

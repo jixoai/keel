@@ -199,7 +199,14 @@ function compositionChildren(compose) {
   const children = [];
   if (!compose) return children;
   const parameter = compose.parameters?.[0]?.name.getText();
-  if (!parameter) throw new Error("compose needs a named resolver parameter");
+  if (!parameter) {
+    // A zero-argument compose factory has no need() child resolver; only an
+    // unbound need() call is malformed.
+    visit(compose.body, (node) => {
+      if (ts.isCallExpression(node) && node.expression.getText() === "need") throw new Error("compose needs a named resolver parameter");
+    });
+    return children;
+  }
   const returnedObjects = [];
   visit(compose.body, (node) => {
     if (ts.isReturnStatement(node) && node.expression && ts.isObjectLiteralExpression(node.expression)) returnedObjects.push(node.expression);

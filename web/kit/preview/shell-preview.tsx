@@ -2,13 +2,20 @@
 // primitives into the fixed semantic layer contract (system, primary, context,
 // action, overlay), with desktop parallel surfaces and a mobile focused context
 // layer. It never replaces a production shell and never writes storage.
-import { Text, View, effect, host, signal, windowSize, type ViewRef } from "nsh";
+// The chrome surfaces read the production material plan (#381/#388/#396):
+// macOS Liquid Glass / Vibrancy, Windows Mica, web gradient fallback. The
+// primary navigation follows the macOS sidebar baseline: a 208px labelled list
+// with a section kicker and selected glass pill on desktop, four bottom tabs on
+// the phone; no production file is modified.
+import { Scroll, Text, View, effect, host, platform, signal, windowSize, type ViewRef } from "nsh";
 import { Avatar } from "../../src/ui/kit/components/avatar";
 import { Badge } from "../../src/ui/kit/components/badge";
 import { Button } from "../../src/ui/kit/components/button";
-import { Scroll } from "nsh";
 import { Separator } from "../../src/ui/kit/components/separator";
-import { alpha, bandHeight, color, column, paneWidth, radius, space, typeScale, weight, zIndex } from "../../src/ui/kit/tokens";
+import { glassState } from "../../src/ui/kit/components/styles";
+import { Icon } from "../../src/ui/icons";
+import { alpha, color, column, font, paneWidth, radius, rowHeight, space, tracking, typeScale, weight, workshop, zIndex } from "../../src/ui/kit/tokens";
+import { currentShellHost, resolveShellMaterial, shellSurfaceStyle } from "../../src/ui/kit/layout/materials";
 import { ListPreview } from "./list-preview";
 import { shellLayerModel } from "./shell-layers";
 
@@ -88,8 +95,10 @@ function stateOf(raw: string | undefined): ShellState {
 export function ShellPreview(props: { state?: string; layout?: ShellLayout; fullscreen?: boolean }) {
   const state = () => stateOf(props.state);
   const isMobile = () => props.layout === "mobile" || (props.layout !== "desktop" && windowSize().width < 1024);
-  const sidebarWidth = () => props.fullscreen ? paneWidth.leftNav.default : column.scope;
+  const sidebarWidth = () => props.fullscreen ? paneWidth.leftNav.default : paneWidth.leftNav.min;
   const contextWidth = () => props.fullscreen ? column.index : column.rail;
+  const topbarMaterial = resolveShellMaterial({ host: currentShellHost(), surface: "topbar", version: platform.version });
+  const navMaterial = resolveShellMaterial({ host: currentShellHost(), surface: "nav", version: platform.version });
 
   const activeNav = signal("工作台");
   const contextOpen = signal(!isMobile());
@@ -164,13 +173,13 @@ export function ShellPreview(props: { state?: string; layout?: ShellLayout; full
 
   const layerButton = (kind: string, stateValue: string) => stateValue === "blocking" ? "destructive" : stateValue === "focused" ? "default" : stateValue === "active" ? "success" : stateValue === "hidden" ? "ghost" : "secondary";
 
-  const systemBar = <View testID="shell-system-layer" style={{ flexDirection: "row", alignItems: "center", gap: space.sm, height: bandHeight.toolbar, paddingHorizontal: space.md, borderBottomWidth: 1, borderColor: color.border, backgroundColor: color.panel }}>
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, minWidth: 0 }}>
+  const systemBar = <View testID="shell-system-layer" macos={topbarMaterial.macos} style={{ flexDirection: "row", alignItems: "center", gap: space.sm, height: workshop.systemBarHeight, paddingHorizontal: isMobile() ? space.md : space.lg, borderBottomWidth: 1, borderColor: alpha(color.headerBorder, 0.9), ...shellSurfaceStyle(topbarMaterial) }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minWidth: 0 }}>
       <View style={{ width: 24, height: 24, borderRadius: radius.sm, backgroundColor: color.primary, alignItems: "center", justifyContent: "center" }}>
         <Text style={{ fontSize: typeScale.xs, fontWeight: weight.bold, color: color.primaryForeground }}>K</Text>
       </View>
-      <Text style={{ fontSize: typeScale.sm, fontWeight: weight.bold, color: color.foreground }}>Keel</Text>
-      <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{`· ${activeNav()}`}</Text>
+      <Text testID="shell-brand" style={{ fontSize: typeScale.brand, fontWeight: weight.bold, letterSpacing: tracking.brand, color: color.foreground }}>KEEL</Text>
+      <Text testID="shell-breadcrumb" style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>{activeNav()}</Text>
     </View>
     <View style={{ flex: 1 }} />
     <Badge testID="shell-state-badge" variant={stateBadgeVariant()} label={stateLabel()} />
@@ -178,16 +187,33 @@ export function ShellPreview(props: { state?: string; layout?: ShellLayout; full
     <If when={props.fullscreen === true}>
       <Button testID="shell-exit" size="sm" variant="outline" label="返回画布" onPress={() => post("preview.exitShell", null)} />
     </If>
-    <Avatar name="你" size="sm" />
+    <If when={!isMobile()}>
+      <Avatar name="你" size="sm" />
+    </If>
   </View>;
 
   const sidebar = <If when={!isMobile()}>
-    <View testID="shell-sidebar-layer" style={{ width: sidebarWidth(), padding: space.sm, gap: space.xs, borderRightWidth: 1, borderColor: color.border, backgroundColor: color.panel }}>
+    <View testID="shell-sidebar-layer" accessibilityLabel="一级导航" macos={navMaterial.macos} style={{ width: sidebarWidth(), flexShrink: 0, paddingHorizontal: space.sm, paddingTop: space.md, paddingBottom: space.md, gap: space.xxs, borderRightWidth: 1, borderColor: color.sidebarBorder, boxShadow: `inset -1px 0 0 ${color.glassEdge}`, ...shellSurfaceStyle(navMaterial) }}>
+      <Text testID="shell-nav-kicker" style={{ fontFamily: font.mono, fontSize: typeScale.sm, letterSpacing: tracking.heading, color: color.shellMaterialMuted, paddingHorizontal: space.sm, paddingBottom: space.sm }}>导航</Text>
       <Each of={NAV_ITEMS} key={(item) => item.id}>
-        {(item) => <Button testID={`shell-nav-${item().id}`} size="sm" icon={item().icon} label={item().label} variant={activeNav() === item().label ? "secondary" : "ghost"} onPress={() => activeNav.set(item().label)} style={{ justifyContent: "flex-start" }} />}
+        {(item) => <Button testID={`shell-nav-${item().id}`} variant="ghost" accessibilityLabel={item().label} selected={activeNav() === item().label} onPress={() => activeNav.set(item().label)} hoverStyle={{ backgroundColor: color.hover }} activeStyle={{ backgroundColor: color.glassStateArmed }} style={{ width: "100%", height: rowHeight.line, justifyContent: "flex-start", alignItems: "center", gap: space.md, paddingHorizontal: space.md, borderRadius: radius.md, ...(activeNav() === item().label ? glassState() : {}) }}>
+          <Icon name={item().icon} size={16} tint={activeNav() === item().label ? color.foreground : color.shellMaterialMuted} />
+          <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.base, fontWeight: activeNav() === item().label ? weight.semibold : weight.regular, color: activeNav() === item().label ? color.foreground : color.shellMaterialMuted, numberOfLines: 1, textOverflow: "ellipsis" }}>{item().label}</Text>
+        </Button>}
       </Each>
       <View style={{ flex: 1 }} />
-      <Text style={{ fontSize: typeScale["2xs"], color: color.mutedForeground, paddingHorizontal: space.xs }}>{`上下文层 · ${contextOpen() ? "并行展开" : "已收起"}`}</Text>
+      <Text style={{ fontSize: typeScale["2xs"], color: color.shellMaterialMuted, paddingHorizontal: space.sm }}>{`上下文层 · ${contextOpen() ? "并行展开" : "已收起"}`}</Text>
+    </View>
+  </If>;
+
+  const mobileNav = <If when={isMobile()}>
+    <View testID="shell-mobile-nav" accessibilityLabel="一级导航" macos={navMaterial.macos} style={{ flexDirection: "row", alignItems: "center", gap: space.xxs, paddingHorizontal: space.sm, paddingTop: space.sm, paddingBottom: space.sm, borderTopWidth: 1, borderColor: color.sidebarBorder, ...shellSurfaceStyle(navMaterial) }}>
+      <Each of={NAV_ITEMS} key={(item) => item.id}>
+        {(item) => <Button testID={`shell-mobile-tab-${item().id}`} variant="ghost" accessibilityLabel={item().label} selected={activeNav() === item().label} onPress={() => activeNav.set(item().label)} style={{ flex: 1, minWidth: 0, height: 48, flexDirection: "column", alignItems: "center", justifyContent: "center", gap: space.xs, paddingHorizontal: space.xs, borderRadius: radius.lg, ...(activeNav() === item().label ? { backgroundColor: color.sidebarAccent, borderWidth: 1, borderColor: color.glassEdge } : {}) }}>
+          <Icon name={item().icon} size={20} tint={activeNav() === item().label ? color.brand : color.shellMaterialMuted} />
+          <Text style={{ fontSize: typeScale.sm, fontWeight: activeNav() === item().label ? weight.semibold : weight.regular, color: activeNav() === item().label ? color.sidebarAccentForeground : color.shellMaterialMuted }}>{item().label}</Text>
+        </Button>}
+      </Each>
     </View>
   </If>;
 
@@ -196,19 +222,20 @@ export function ShellPreview(props: { state?: string; layout?: ShellLayout; full
       position: "absolute",
       left: 0,
       right: 0,
-      top: bandHeight.toolbar,
+      top: workshop.systemBarHeight,
       bottom: 0,
       zIndex: zIndex.sheet,
       backgroundColor: color.background,
     } : {
       width: contextWidth(),
+      flexShrink: 0,
       borderLeftWidth: 1,
-      borderColor: color.border,
+      borderColor: color.sidebarBorder,
       backgroundColor: color.panel,
     }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm, borderBottomWidth: 1, borderColor: alpha(color.border, 0.8) }}>
+      <View style={{ minHeight: workshop.headerHeight, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm, borderBottomWidth: 1, borderColor: alpha(color.border, 0.8) }}>
         <Button testID="shell-context-close" size="sm" variant="ghost" icon={isMobile() ? "chevron-left" : undefined} label={isMobile() ? "返回" : "关闭"} accessibilityLabel={isMobile() ? "返回主工作区" : "关闭上下文层"} onPress={closeContext} />
-        <Text testID="shell-context-title" style={{ flex: 1, fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>上下文</Text>
+        <Text testID="shell-context-title" style={{ flex: 1, fontSize: typeScale.lg, fontWeight: weight.semibold, color: color.foreground }}>上下文</Text>
       </View>
       <Scroll testID="shell-context-scroll" style={{ flex: 1 }} contentStyle={{ padding: space.lg, gap: space.lg }}>
         <View style={{ gap: space.sm, padding: space.lg, borderWidth: 1, borderColor: color.border, borderRadius: radius.xl, backgroundColor: color.card }}>
@@ -232,7 +259,7 @@ export function ShellPreview(props: { state?: string; layout?: ShellLayout; full
     </View>
   </If>;
 
-  const actionBar = <View testID="shell-action-layer" style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md, paddingBottom: isMobile() ? space.lg : space.md, borderTopWidth: 1, borderColor: color.border, backgroundColor: color.panel }}>
+  const actionBar = <View testID="shell-action-layer" macos={topbarMaterial.macos} style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md, borderTopWidth: 1, borderColor: alpha(color.headerBorder, 0.9), ...shellSurfaceStyle(topbarMaterial) }}>
     <View style={{ flex: 1, gap: space.xxs, minWidth: 0 }}>
       <Text style={{ fontSize: typeScale.xs, fontWeight: weight.semibold, color: color.foreground }}>主操作</Text>
       <Text style={{ fontSize: typeScale["2xs"], color: color.mutedForeground }}>{createdCount() > 0 ? `已新建 ${createdCount()} 个会话` : overlayConfirmed() ? "遮罩确认已提交" : "保持固定可达"}</Text>
@@ -245,7 +272,7 @@ export function ShellPreview(props: { state?: string; layout?: ShellLayout; full
   </View>;
 
   const layerPanel = <If when={layerPanelOpen()}>
-    <View testID="shell-layer-model" style={{ position: "absolute", top: bandHeight.toolbar + space.sm, right: space.md, width: 240, zIndex: zIndex.popover, padding: space.md, gap: space.sm, borderWidth: 1, borderColor: color.border, borderRadius: radius.lg, backgroundColor: color.popover, boxShadow: `0 12px 32px ${alpha(color.foreground, 0.14)}` }}>
+    <View testID="shell-layer-model" style={{ position: "absolute", top: workshop.systemBarHeight + space.sm, right: space.md, width: 240, zIndex: zIndex.popover, padding: space.md, gap: space.sm, borderWidth: 1, borderColor: color.border, borderRadius: radius.lg, backgroundColor: color.popover, boxShadow: `0 12px 32px ${alpha(color.foreground, 0.14)}` }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
         <Text style={{ flex: 1, fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>层模型</Text>
         <Button testID="shell-layer-model-close" size="sm" variant="ghost" label="关闭" onPress={() => layerPanelOpen.set(false)} />
@@ -295,10 +322,10 @@ export function ShellPreview(props: { state?: string; layout?: ShellLayout; full
       {systemBar}
       <View style={{ flex: 1, minHeight: 0, flexDirection: "row", position: "relative" }}>
         {sidebar}
-        <View testID="shell-primary-layer" style={{ flex: 1, minWidth: 0, flexDirection: "column" }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md, borderBottomWidth: 1, borderColor: alpha(color.border, 0.7) }}>
+        <View testID="shell-primary-layer" style={{ flex: 1, minWidth: 0, flexDirection: "column", backgroundColor: color.background }}>
+          <View style={{ minHeight: workshop.headerHeight, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm, borderBottomWidth: 1, borderColor: alpha(color.border, 0.7) }}>
             <View style={{ flex: 1, minWidth: 0, gap: space.xxs }}>
-              <Text testID="shell-primary-title" style={{ fontSize: typeScale.lg, fontWeight: weight.semibold, color: color.foreground }}>{activeNav()}</Text>
+              <Text testID="shell-primary-title" style={{ fontSize: typeScale.section, fontWeight: weight.semibold, color: color.foreground }}>{activeNav()}</Text>
               <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{`主工作区 · ${stateLabel()}`}</Text>
             </View>
             <FocusableButton testID="shell-open-context" variant="outline" label={contextOpen() && !isMobile() ? "聚焦上下文" : "打开上下文"} accessibilityLabel="打开上下文层" onPress={openContext} assignRef={(node) => { openContextRef = node; }} />
@@ -320,6 +347,7 @@ export function ShellPreview(props: { state?: string; layout?: ShellLayout; full
         {!isMobile() ? buildContextBody(false) : null}
       </View>
       {actionBar}
+      {mobileNav}
       {isMobile() ? buildContextBody(true) : null}
       {layerPanel}
     </View>

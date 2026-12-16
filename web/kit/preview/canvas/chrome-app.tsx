@@ -131,6 +131,7 @@ export function CanvasChromeApp() {
 
   const zoomTo = (next: number) => post("preview.command", { type: "setScale", value: next });
   const openShellPreview = () => post("preview.openShell", { theme: theme() });
+  const openApplePreview = () => post("preview.openApple", { theme: theme() });
   const toggleTheme = () => {
     const next = theme() === "dark" ? "light" : "dark";
     theme.set(next);
@@ -262,6 +263,7 @@ export function CanvasChromeApp() {
 
   const themeControl = <ThemeToggle testID="canvas-theme-toggle" theme={theme()} onToggle={toggleTheme} />;
   const shellControl = <Button testID="canvas-open-shell" size="sm" variant="outline" label="Shell" accessibilityLabel="打开 Shell / MultiLayers 全屏预览" onPress={openShellPreview} />;
+  const appleControl = <Button testID="canvas-open-apple" size="sm" variant="outline" label="Apple" accessibilityLabel="打开 shadcn-nsh Apple Theme 组件目录" onPress={openApplePreview} />;
   const zoomControls = <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
     <Button size="sm" variant="ghost" label="−" accessibilityLabel="缩小" onPress={() => zoomTo(scale() / 1.2)} />
     <Button size="sm" variant="ghost" label={`${Math.round(scale() * 100)}%`} accessibilityLabel="缩放到 100%" onPress={() => zoomTo(1)} />
@@ -401,6 +403,7 @@ export function CanvasChromeApp() {
       {searchControl}
       <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.xs }}>
         {zoomControls}
+        {appleControl}
         {shellControl}
         <If when={!compact()}>{themeControl}</If>
       </View>
