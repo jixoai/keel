@@ -1,0 +1,553 @@
+{
+  "baseUrl": "http://127.0.0.1:13798",
+  "generatedAt": "2026-12-16T19:19:01.555Z",
+  "viewports": [
+    {
+      "name": "1280",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "name": "390",
+      "width": 390,
+      "height": 844
+    }
+  ],
+  "themes": [
+    "dark",
+    "light"
+  ],
+  "results": {
+    "1280-dark": {
+      "canvasShot": "screenshots/a-canvas-1280-dark.png",
+      "cardPresentCount": 47,
+      "layerPresentCount": 9,
+      "modal": {
+        "open": true,
+        "url": "/?mode=canvas&entry=Button&theme=dark",
+        "panel": {
+          "x": 39,
+          "y": 23,
+          "width": 1202,
+          "height": 754
+        },
+        "layer": {
+          "width": 1280,
+          "height": 800
+        },
+        "root": {
+          "width": 1200,
+          "height": 752
+        },
+        "closeLabel": "关闭展示",
+        "closeText": "关闭",
+        "hasThemeToggle": true,
+        "themeLabel": "主题 深色",
+        "hasBackText": false,
+        "hasOldPanelText": false,
+        "title": "Button",
+        "variantSelectors": 9,
+        "stateSelectors": 3
+      },
+      "modalUrlUnchanged": true,
+      "modalShot": "screenshots/b-modal-1280-dark.png",
+      "themeBroadcast": {
+        "documentTheme": "light",
+        "chromeLabel": "主题 浅色",
+        "modalLabel": "主题 浅色"
+      },
+      "focusRestore": {
+        "open": false,
+        "active": "canvas-card-present-Button"
+      },
+      "noVariant": {
+        "variantCards": 0,
+        "variantSelectors": 0,
+        "stateSelectors": 2
+      },
+      "drag": {
+        "initial": {
+          "panX": 24,
+          "panY": 24,
+          "scale": 0.75
+        },
+        "afterCardDrag": {
+          "panX": 24,
+          "panY": 84,
+          "scale": 0.75
+        },
+        "cardMoved": true,
+        "bgPoint": {
+          "x": 268,
+          "y": 792,
+          "hit": "canvas-world-surface",
+          "target": "DIV"
+        },
+        "afterBgDrag": {
+          "panX": 24,
+          "panY": 34,
+          "scale": 0.75
+        },
+        "bgMoved": true,
+        "afterControlDrag": {
+          "panX": 24,
+          "panY": 34,
+          "scale": 0.75
+        },
+        "controlMoved": false
+      },
+      "clamp": {
+        "transform": "translate(-891.43px, -628.546px) scale(1.21206)",
+        "scale": 1.21206,
+        "viewport": {
+          "x": 208,
+          "y": 41,
+          "width": 1072,
+          "height": 759
+        },
+        "worldRect": {
+          "x": -683,
+          "y": -588,
+          "width": 1939,
+          "height": 7173
+        },
+        "scaledWorld": {
+          "width": 1939.2959999999998,
+          "height": 7172.9462890625
+        },
+        "overlap": {
+          "width": 1048,
+          "height": 759
+        },
+        "expectedMinVisible": {
+          "width": 484.82399999999996,
+          "height": 379.5
+        }
+      },
+      "clampShot": "screenshots/c-clamp-1280-dark.png",
+      "inputGroup": {
+        "groups": 2,
+        "input": true,
+        "textarea": true,
+        "button": true,
+        "inputBox": {
+          "w": 577,
+          "h": 22
+        },
+        "textareaBox": {
+          "w": 690,
+          "h": 64
+        },
+        "buttonAfterClick": "已检查",
+        "countAfterType": true
+      },
+      "inputGroupShot": "screenshots/d-inputgroup-1280-dark.png",
+      "containerProof": {
+        "defaultText": "ContainerProofPreview · L · 布局块展示已聚焦固定窗口内改变容器宽度；320px 一列，720px 两列。720px 容器 · 2 列PrimaryContext",
+        "variants": [
+          "720",
+          "320"
+        ],
+        "after320": "ContainerProofPreview · L · 布局块展示已聚焦固定窗口内改变容器宽度；320px 一列，720px 两列。320px 容器 · 1 列PrimaryContext"
+      },
+      "containerProof720Shot": "screenshots/e-containerproof-720-1280-dark.png",
+      "containerProof320Shot": "screenshots/f-containerproof-320-1280-dark.png"
+    },
+    "1280-light": {
+      "canvasShot": "screenshots/a-canvas-1280-light.png",
+      "cardPresentCount": 47,
+      "layerPresentCount": 9,
+      "modal": {
+        "open": true,
+        "url": "/?mode=canvas&entry=Button&theme=light",
+        "panel": {
+          "x": 39,
+          "y": 23,
+          "width": 1202,
+          "height": 754
+        },
+        "layer": {
+          "width": 1280,
+          "height": 800
+        },
+        "root": {
+          "width": 1200,
+          "height": 752
+        },
+        "closeLabel": "关闭展示",
+        "closeText": "关闭",
+        "hasThemeToggle": true,
+        "themeLabel": "主题 浅色",
+        "hasBackText": false,
+        "hasOldPanelText": false,
+        "title": "Button",
+        "variantSelectors": 9,
+        "stateSelectors": 3
+      },
+      "modalUrlUnchanged": true,
+      "modalShot": "screenshots/b-modal-1280-light.png",
+      "focusRestore": {
+        "open": false,
+        "active": "canvas-card-present-Button"
+      },
+      "noVariant": {
+        "variantCards": 0,
+        "variantSelectors": 0,
+        "stateSelectors": 2
+      },
+      "drag": {
+        "initial": {
+          "panX": 24,
+          "panY": 24,
+          "scale": 0.75
+        },
+        "afterCardDrag": {
+          "panX": 24,
+          "panY": 84,
+          "scale": 0.75
+        },
+        "cardMoved": true,
+        "bgPoint": {
+          "x": 268,
+          "y": 792,
+          "hit": "canvas-world-surface",
+          "target": "DIV"
+        },
+        "afterBgDrag": {
+          "panX": 24,
+          "panY": 34,
+          "scale": 0.75
+        },
+        "bgMoved": true,
+        "afterControlDrag": {
+          "panX": 24,
+          "panY": 34,
+          "scale": 0.75
+        },
+        "controlMoved": false
+      },
+      "clamp": {
+        "transform": "translate(-891.43px, -628.546px) scale(1.21206)",
+        "scale": 1.21206,
+        "viewport": {
+          "x": 208,
+          "y": 41,
+          "width": 1072,
+          "height": 759
+        },
+        "worldRect": {
+          "x": -683,
+          "y": -588,
+          "width": 1939,
+          "height": 7173
+        },
+        "scaledWorld": {
+          "width": 1939.2959999999998,
+          "height": 7172.9462890625
+        },
+        "overlap": {
+          "width": 1048,
+          "height": 759
+        },
+        "expectedMinVisible": {
+          "width": 484.82399999999996,
+          "height": 379.5
+        }
+      },
+      "clampShot": "screenshots/c-clamp-1280-light.png",
+      "inputGroup": {
+        "groups": 2,
+        "input": true,
+        "textarea": true,
+        "button": true,
+        "inputBox": {
+          "w": 577,
+          "h": 22
+        },
+        "textareaBox": {
+          "w": 690,
+          "h": 64
+        },
+        "buttonAfterClick": "已检查",
+        "countAfterType": true
+      },
+      "inputGroupShot": "screenshots/d-inputgroup-1280-light.png",
+      "containerProof": {
+        "defaultText": "ContainerProofPreview · L · 布局块展示已聚焦固定窗口内改变容器宽度；320px 一列，720px 两列。720px 容器 · 2 列PrimaryContext",
+        "variants": [
+          "720",
+          "320"
+        ],
+        "after320": "ContainerProofPreview · L · 布局块展示已聚焦固定窗口内改变容器宽度；320px 一列，720px 两列。320px 容器 · 1 列PrimaryContext"
+      },
+      "containerProof720Shot": "screenshots/e-containerproof-720-1280-light.png",
+      "containerProof320Shot": "screenshots/f-containerproof-320-1280-light.png"
+    },
+    "390-dark": {
+      "canvasShot": "screenshots/a-canvas-390-dark.png",
+      "cardPresentCount": 47,
+      "layerPresentCount": 9,
+      "modal": {
+        "open": true,
+        "url": "/?mode=canvas&entry=Button&theme=dark",
+        "panel": {
+          "x": 8,
+          "y": 7,
+          "width": 374,
+          "height": 830
+        },
+        "layer": {
+          "width": 390,
+          "height": 844
+        },
+        "root": {
+          "width": 372,
+          "height": 828
+        },
+        "closeLabel": "关闭展示",
+        "closeText": "关闭",
+        "hasThemeToggle": true,
+        "themeLabel": "主题 深色",
+        "hasBackText": false,
+        "hasOldPanelText": false,
+        "title": "Button",
+        "variantSelectors": 9,
+        "stateSelectors": 3
+      },
+      "modalUrlUnchanged": true,
+      "modalShot": "screenshots/b-modal-390-dark.png",
+      "themeBroadcast": {
+        "documentTheme": "light",
+        "chromeLabel": "主题 浅色",
+        "modalLabel": "主题 浅色"
+      },
+      "focusRestore": {
+        "open": false,
+        "active": "canvas-card-present-Button"
+      },
+      "noVariant": {
+        "variantCards": 0,
+        "variantSelectors": 0,
+        "stateSelectors": 2
+      },
+      "drag": {
+        "initial": {
+          "panX": 24,
+          "panY": 24,
+          "scale": 0.75
+        },
+        "afterCardDrag": {
+          "panX": 24,
+          "panY": 84,
+          "scale": 0.75
+        },
+        "cardMoved": true,
+        "bgPoint": {
+          "x": 60,
+          "y": 716,
+          "hit": "canvas-world-surface",
+          "target": "DIV"
+        },
+        "afterBgDrag": {
+          "panX": 24,
+          "panY": 34,
+          "scale": 0.75
+        },
+        "bgMoved": true,
+        "afterControlDrag": {
+          "panX": 24,
+          "panY": 34,
+          "scale": 0.75
+        },
+        "controlMoved": false
+      },
+      "clamp": {
+        "transform": "translate(-432.349px, -619.921px) scale(1.21206)",
+        "scale": 1.21206,
+        "viewport": {
+          "x": 0,
+          "y": 114,
+          "width": 390,
+          "height": 730
+        },
+        "worldRect": {
+          "x": -432,
+          "y": -506,
+          "width": 1939,
+          "height": 7173
+        },
+        "scaledWorld": {
+          "width": 1939.2959999999998,
+          "height": 7172.9462890625
+        },
+        "overlap": {
+          "width": 390,
+          "height": 730
+        },
+        "expectedMinVisible": {
+          "width": 195,
+          "height": 365
+        }
+      },
+      "clampShot": "screenshots/c-clamp-390-dark.png",
+      "inputGroup": {
+        "groups": 2,
+        "input": true,
+        "textarea": true,
+        "button": true,
+        "inputBox": {
+          "w": 577,
+          "h": 22
+        },
+        "textareaBox": {
+          "w": 690,
+          "h": 64
+        },
+        "buttonAfterClick": "已检查",
+        "countAfterType": true
+      },
+      "inputGroupShot": "screenshots/d-inputgroup-390-dark.png",
+      "containerProof": {
+        "defaultText": "ContainerProofPreview · L · 布局块展示已聚焦固定窗口内改变容器宽度；320px 一列，720px 两列。720px 容器 · 2 列PrimaryContext",
+        "variants": [
+          "720",
+          "320"
+        ],
+        "after320": "ContainerProofPreview · L · 布局块展示已聚焦固定窗口内改变容器宽度；320px 一列，720px 两列。320px 容器 · 1 列PrimaryContext"
+      },
+      "containerProof720Shot": "screenshots/e-containerproof-720-390-dark.png",
+      "containerProof320Shot": "screenshots/f-containerproof-320-390-dark.png"
+    },
+    "390-light": {
+      "canvasShot": "screenshots/a-canvas-390-light.png",
+      "cardPresentCount": 47,
+      "layerPresentCount": 9,
+      "modal": {
+        "open": true,
+        "url": "/?mode=canvas&entry=Button&theme=light",
+        "panel": {
+          "x": 8,
+          "y": 7,
+          "width": 374,
+          "height": 830
+        },
+        "layer": {
+          "width": 390,
+          "height": 844
+        },
+        "root": {
+          "width": 372,
+          "height": 828
+        },
+        "closeLabel": "关闭展示",
+        "closeText": "关闭",
+        "hasThemeToggle": true,
+        "themeLabel": "主题 浅色",
+        "hasBackText": false,
+        "hasOldPanelText": false,
+        "title": "Button",
+        "variantSelectors": 9,
+        "stateSelectors": 3
+      },
+      "modalUrlUnchanged": true,
+      "modalShot": "screenshots/b-modal-390-light.png",
+      "focusRestore": {
+        "open": false,
+        "active": "canvas-card-present-Button"
+      },
+      "noVariant": {
+        "variantCards": 0,
+        "variantSelectors": 0,
+        "stateSelectors": 2
+      },
+      "drag": {
+        "initial": {
+          "panX": 24,
+          "panY": 24,
+          "scale": 0.75
+        },
+        "afterCardDrag": {
+          "panX": 24,
+          "panY": 84,
+          "scale": 0.75
+        },
+        "cardMoved": true,
+        "bgPoint": {
+          "x": 60,
+          "y": 716,
+          "hit": "canvas-world-surface",
+          "target": "DIV"
+        },
+        "afterBgDrag": {
+          "panX": 24,
+          "panY": 34,
+          "scale": 0.75
+        },
+        "bgMoved": true,
+        "afterControlDrag": {
+          "panX": 24,
+          "panY": 34,
+          "scale": 0.75
+        },
+        "controlMoved": false
+      },
+      "clamp": {
+        "transform": "translate(-432.349px, -619.921px) scale(1.21206)",
+        "scale": 1.21206,
+        "viewport": {
+          "x": 0,
+          "y": 114,
+          "width": 390,
+          "height": 730
+        },
+        "worldRect": {
+          "x": -432,
+          "y": -506,
+          "width": 1939,
+          "height": 7173
+        },
+        "scaledWorld": {
+          "width": 1939.2959999999998,
+          "height": 7172.9462890625
+        },
+        "overlap": {
+          "width": 390,
+          "height": 730
+        },
+        "expectedMinVisible": {
+          "width": 195,
+          "height": 365
+        }
+      },
+      "clampShot": "screenshots/c-clamp-390-light.png",
+      "inputGroup": {
+        "groups": 2,
+        "input": true,
+        "textarea": true,
+        "button": true,
+        "inputBox": {
+          "w": 577,
+          "h": 22
+        },
+        "textareaBox": {
+          "w": 690,
+          "h": 64
+        },
+        "buttonAfterClick": "已检查",
+        "countAfterType": true
+      },
+      "inputGroupShot": "screenshots/d-inputgroup-390-light.png",
+      "containerProof": {
+        "defaultText": "ContainerProofPreview · L · 布局块展示已聚焦固定窗口内改变容器宽度；320px 一列，720px 两列。720px 容器 · 2 列PrimaryContext",
+        "variants": [
+          "720",
+          "320"
+        ],
+        "after320": "ContainerProofPreview · L · 布局块展示已聚焦固定窗口内改变容器宽度；320px 一列，720px 两列。320px 容器 · 1 列PrimaryContext"
+      },
+      "containerProof720Shot": "screenshots/e-containerproof-720-390-light.png",
+      "containerProof320Shot": "screenshots/f-containerproof-320-390-light.png"
+    }
+  },
+  "errors": []
+}
