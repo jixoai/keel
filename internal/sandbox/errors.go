@@ -28,6 +28,11 @@ const (
 	// owner cannot raise its own permissions by rewriting, removing or replacing
 	// the definition.
 	CodeNotApproved Code = "sandbox_not_approved"
+	// CodeProtectionUnavailable is the fail-closed refusal when the tenant's
+	// host-protection set cannot be evaluated (a definition carrying a protected
+	// rule cannot be read or is malformed). The run never proceeds without its
+	// inherited protections.
+	CodeProtectionUnavailable Code = "sandbox_protection_unavailable"
 )
 
 // Denial codes are the per-request reasons a run reports. They are stable

@@ -18,8 +18,16 @@ type GuardianRequest struct {
 	SandboxID   uuid.UUID `json:"sandboxId"`
 	SandboxName string    `json:"sandbox"`
 	// Owner is the sandbox owner at request time. It is the authority a decision
-	// answer is checked against; it is never derived from model input.
+	// answer is checked against; it is never derived from model input. For an
+	// INHERITED protection (a deny/guardian rule declared by a sibling over the
+	// same host root) Owner is the declaring definition's owner, not the running
+	// definition's: the declaration is what withholds the reach.
 	Owner Owner `json:"owner"`
+	// SourceSandboxID and SourceSandboxName identify the declaring definition
+	// when the request comes from an inherited protection. They are empty when
+	// the running definition declared the rule itself.
+	SourceSandboxID   uuid.UUID `json:"sourceSandboxId,omitempty"`
+	SourceSandboxName string    `json:"sourceSandboxName,omitempty"`
 	// Kind is "command", "builtin" or "file".
 	Kind string `json:"kind"`
 	// Subject is what the run attempted: the command name (an alias stays the

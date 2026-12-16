@@ -159,6 +159,10 @@ func writeSandboxRunError(w http.ResponseWriter, err error, result sandbox.RunRe
 			status = http.StatusNotImplemented
 		case sandbox.CodeHostRootDenied, sandbox.CodeHostCommandDenied:
 			status = http.StatusBadRequest
+		case sandbox.CodeProtectionUnavailable:
+			// The tenant's host-protection set could not be evaluated; the run
+			// is refused rather than executed without its inherited rules.
+			status = http.StatusServiceUnavailable
 		}
 	}
 	body := map[string]any{"error": logsafe.Redact(message), "code": code}

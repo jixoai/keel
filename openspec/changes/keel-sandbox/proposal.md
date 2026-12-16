@@ -1,9 +1,9 @@
 # Proposal: keel-sandbox
 
 > Issue: `jixoai/keel#159` (Owner escalation). Baseline: `origin/main` @ `3a474af5`.
-> This change is **design + slice 1 + slice 2 + slice 1c (host capability mapping)**;
-> the transfer primitive, reference passing and the settings UI are recorded slices
-> that this PR does not claim.
+> This change is **design + slice 1 + slice 2 + slice 1c (host capability mapping) +
+> slice 1d (host-root protection binding, #179)**; the transfer primitive, reference
+> passing and the settings UI are recorded slices that this PR does not claim.
 
 ## Why
 
@@ -91,11 +91,26 @@ ENV, quota and an owner. A Bot's `/workspace` stays its private content-addresse
   default root template does not); OS-level syscall containment remains a separate
   hardening decision (design §3.1).
 
-### 4. Explicitly not in slice 1/1c
+### 3b. Slice 1d (#179): host protection is bound to the declaring definition
+
+- A deny/guardian file rule is bound to its canonical host subtree, not to the
+  definition name: every run derives the tenant's protection index from the live
+  definitions and folds it into the file policy. A sibling over the same (or an
+  overlapping) host root inherits the restriction (the #179 "inherit" branch), an
+  inherited guardian is decided by the declaring definition's owner, and an
+  unevaluable protection set fails the run closed.
+- The relation is tenant-scoped and gates the gbash file view and a mapped command's
+  translated argv/cwd; it does not claim OS syscall containment, hard-link resolution
+  or cross-tenant host-root sharing. The general `sandbox` relation store and
+  reference passing remain slice 3.
+
+### 4. Explicitly not in slice 1/1c/1d
 
 - `sandbox cp` (slice 1b): the transfer primitive, hash verification and audit rows.
 - Guardian notify to the owning Bot and the `sandbox decide` primitive (slice 2).
-- Reference passing between Bots and granted-rule subsets (slice 3).
+- Reference passing between Bots and granted-rule subsets (slice 3). The derived
+  host-protection relation from #179 lands in slice 1d; the general viewer/editor/
+  owner tuple store is still slice 3.
 - Settings page / five states (slice 4).
 - Durable sandbox definitions (node-affine store) and durable audit rows.
 - A generic real-process host shell or network shell, and OS-level syscall
@@ -118,10 +133,12 @@ ENV, quota and an owner. A Bot's `/workspace` stays its private content-addresse
 ## Impact
 
 - `internal/bashbridge` (per-session mounts, command view, policy hook and exit-status
-  helpers), `internal/sandbox` (new; host command bridge and root kind),
-  `internal/toolsurface` (sandbox tool + permission map), `internal/access` (three
-  keys), `internal/accessgate` (two route rows), `internal/harnessapi` (list and run
-  routes), `cmd/keel` (catalog wiring, tool backend),
+  helpers), `internal/sandbox` (new; host command bridge, root kind and the derived
+  host-protection index in `protection.go`), `internal/toolsurface` (sandbox tool +
+  permission map), `internal/access` (three keys), `internal/accessgate` (two route
+  rows), `internal/harnessapi` (list and run routes, protection refusal mapping),
+  `cmd/keel` (catalog wiring, tool backend), `internal/sandboxguardian` (inherited
+  guardian prompt/source fields),
   `web/src/data/permission-catalog.ts` + TUI catalogue count (display vocabulary).
 - No store schema change in slice 1: definitions are process-local (design §11).
 - No site documentation change.
