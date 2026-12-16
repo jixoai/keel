@@ -7,6 +7,7 @@
 // visible text/accessibility state or a real transition, never on sample data.
 import { afterEach, expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
+import { boardContextControls } from "./layout";
 
 const zh = () => setLocale("zh-CN");
 afterEach(() => setLocale(null));
@@ -67,6 +68,7 @@ async function openBoardAt(width: number, height: number, storage?: Record<strin
 }
 
 const right = (box: { x: number; width: number }) => box.x + box.width;
+const bottom = (box: { y: number; height: number }) => box.y + box.height;
 
 async function openTask(view: Awaited<ReturnType<typeof open>>, id: string) {
   await view.press(`id:board-row-${id}`);
@@ -232,6 +234,17 @@ test("TUI: board 次要频道栏默认收起并可通过键盘按钮展开", asy
   expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
 }, 120_000);
 
+test("TUI: 频道栏 disclosure——accessibilityControls 仅在展开时指向内容区", () => {
+  // The wrapper exposes ARIA aria-controls through ViewProps.accessibilityControls;
+  // the mapping is the contract: collapsed names no region, expanded names the
+  // mounted board-context-content ref. AccessibilityNode does not carry the
+  // relation, so the pure mapping is the pin.
+  const content = { id: "board-context-content" } as unknown as Parameters<typeof boardContextControls>[1];
+  expect(boardContextControls(false, content)).toBeNull();
+  expect(boardContextControls(true, null)).toBeNull();
+  expect(boardContextControls(true, content)).toBe(content);
+});
+
 test("TUI: 1280/390 首屏——工作区占比达标，频道栏开合改变队列高度且无溢出", async () => {
   // The work surface must own the first screen at both accepted sizes. Each
   // width has its own floor (the phone header wraps more), and expanding the
@@ -240,6 +253,11 @@ test("TUI: 1280/390 首屏——工作区占比达标，频道栏开合改变队
   // would not prove the layout. The drop is in points on both widths: CI's
   // terminal font metrics made the 390 share drop 0.039 (about 27px), so a
   // share threshold would encode the host's metrics rather than the product's.
+  // The browser test in board.web.test.tsx carries the #304 revert
+  // discriminator (its share is red on the before app). This TUI case stays a
+  // layout smoke: the terminal host gives the task page a much larger share
+  // (~0.875/0.86) on both widths, so copying the browser floor here would be
+  // vacuous and a floor above the TUI values cannot distinguish the revert.
   for (const [width, height, queueShareFloor, expandedShareFloor, minHeightDrop] of [
     [1280, 900, 0.65, 0.58, 4],
     [390, 844, 0.58, 0.5, 8],
@@ -294,6 +312,32 @@ test("TUI: 1280/390 首屏——工作区占比达标，频道栏开合改变队
     const restored = view.layout("id:board-queue");
     expect(restored).toBeDefined();
     expect(restored!.height / page!.height).toBeGreaterThanOrEqual(queueShareFloor);
+
+    // The task page is the other work surface: it must not clip, and the
+    // 390 card's copy-link stays a complete target inside the card and page
+    // (no half-line cut at the card bottom). Share floors are browser-only
+    // (see the comment above).
+    await openTask(view, "809");
+    await view.waitFor("id:board-task-card", { timeout: 20_000 });
+    const taskRoot = view.layout("id:board-page");
+    const taskPage = view.layout("id:board-task-page");
+    const taskCard = view.layout("id:board-task-card");
+    const copyLink = view.layout("id:board-task-copy-link");
+    expect(taskRoot).toBeDefined();
+    expect(taskPage).toBeDefined();
+    expect(taskCard).toBeDefined();
+    expect(copyLink).toBeDefined();
+    expect(taskPage!.clipped).toBe(false);
+    expect(right(taskPage!)).toBeLessThanOrEqual(edgeLimit);
+    expect(right(taskPage!)).toBeLessThanOrEqual(right(taskRoot!));
+    expect(copyLink!.clipped).toBe(false);
+    expect(copyLink!.x).toBeGreaterThanOrEqual(taskPage!.x);
+    expect(right(copyLink!)).toBeLessThanOrEqual(right(taskPage!));
+    expect(copyLink!.y).toBeGreaterThanOrEqual(taskPage!.y);
+    expect(bottom(copyLink!)).toBeLessThanOrEqual(bottom(taskPage!));
+    expect(copyLink!.x).toBeGreaterThanOrEqual(taskCard!.x);
+    expect(right(copyLink!)).toBeLessThanOrEqual(right(taskCard!));
+    expect(bottom(copyLink!)).toBeLessThanOrEqual(bottom(taskCard!) + 1);
   }
 }, 180_000);
 
@@ -863,6 +907,25 @@ test("TUI: 390 任务页——线程根与已有回复首屏可读，Composer �
   expect(composer).toBeDefined();
   expect(composer?.y ?? 0).toBeGreaterThan(0);
   expect((composer?.y ?? 0) + (composer?.height ?? 0)).toBeLessThanOrEqual(844);
+  // The copy link is a complete phone target inside the card and page: no
+  // half-line cut at the card bottom, no horizontal or vertical clipping.
+  // The task-share floor lives in the browser test, not here.
+  const page = view.layout("id:board-page");
+  const taskPage = view.layout("id:board-task-page");
+  const taskCard = view.layout("id:board-task-card");
+  const copyLink = view.layout("id:board-task-copy-link");
+  expect(page).toBeDefined();
+  expect(taskPage).toBeDefined();
+  expect(taskCard).toBeDefined();
+  expect(copyLink).toBeDefined();
+  expect(taskPage!.clipped).toBe(false);
+  expect(copyLink!.clipped).toBe(false);
+  expect(copyLink!.y).toBeGreaterThanOrEqual(taskPage!.y);
+  expect(right(copyLink!)).toBeLessThanOrEqual(right(taskPage!));
+  expect(bottom(copyLink!)).toBeLessThanOrEqual(bottom(taskPage!));
+  expect(copyLink!.x).toBeGreaterThanOrEqual(taskCard!.x);
+  expect(right(copyLink!)).toBeLessThanOrEqual(right(taskCard!));
+  expect(bottom(copyLink!)).toBeLessThanOrEqual(bottom(taskCard!) + 1);
   // The copy link is a real phone entry (PressRow's 44px floor), not
   // desktop-only. Its label names the task so the target is unambiguous.
   expect(view.shows("id:board-task-copy-link")).toBe(true);

@@ -10,10 +10,13 @@
 //
 // Other targets return at once: a terminal or a headless phone engine has no
 // browser viewport to measure and `forward()` rejects with
-// ERR_NSH_TEST_UNSUPPORTED. Their 4/4 green is therefore VACUOUS (zero
+// ERR_NSH_TEST_UNSUPPORTED. Their green run is therefore VACUOUS (zero
 // assertions in each case); only the web run above proves the clipping.
-// NON-CI COVERAGE: CI runs `nsh test --target tui` only, so this file is not
-// the merge gate's geometry proof — board.tui.test.tsx carries that gate.
+// CI COVERAGE: the `web-tests` job's shard a runs the web-target command above
+// as its own step alongside the TUI suite; board.tui.test.tsx remains the
+// TUI layout smoke and the same-share geometry gate. `scripts/patch-nsh-testing-wasm.mjs`
+// applies the guarded one-line nsh-testing 0.9.0 wasm32 workaround (upstream
+// longbridge/nsh#5348, fixed by #5115) before both the CI and local gate.
 import { afterEach, expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
 
@@ -108,10 +111,10 @@ test("WEB: 390 同步——出站失败说明换行，重试在视口与裁切�
   expect(view.texts()).toContain("已重新排队");
 }, 120_000);
 
-test("WEB（非 CI 覆盖）: board 主区占据首屏，频道说明默认收纳，展开后让位", async () => {
-  // CI runs `nsh test --target tui`, where `browserTarget()` returns early:
-  // these assertions are browser-rendering coverage only, never the merge
-  // gate's geometry proof. The TUI case in board.tui.test.tsx is the gate.
+test("WEB: board 主区占据首屏，频道说明默认收纳，展开后让位", async () => {
+  // These assertions run in the CI web-target step (`--target web`), where
+  // `browserTarget()` probes the real browser history. The TUI case in
+  // board.tui.test.tsx stays the layout smoke and same-share geometry gate.
   // The ratio is measured against the page, with a per-width floor and an
   // explicit drop when the channel panel is expanded, so moving the panel out
   // of the disclosure (or leaving it always visible) cannot pass silently.
@@ -154,6 +157,80 @@ test("WEB（非 CI 覆盖）: board 主区占据首屏，频道说明默认收�
     expect(view.shows("id:board-channel-select")).toBe(false);
     expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
   }
+}, 120_000);
+
+test("WEB: 1280/390 任务页——工作区占比达标，复制链接完整落在卡片内且未裁切", async () => {
+  // Same geometry gate as the queue: the task page owns the work share at
+  // both accepted widths, and the phone card's copy-link is a complete 44px
+  // target inside the card and page rather than a half row cut at the card
+  // bottom. `clipped` is the real browser clipping rectangle.
+  // Floors are strictly above the archived before task shares (0.6627 at
+  // 1280×900 and 0.603 at 390×844), so reverting #304 fails the share gate;
+  // the before copy-link was already inside the card, so the share floor is
+  // the discriminator.
+  for (const [width, height, taskShareFloor] of [
+    [1280, 900, 0.67],
+    [390, 844, 0.61],
+  ] as const) {
+    const view = await openBoard(width, height);
+    if (!(await browserTarget(view))) return;
+    await view.press("id:board-row-809");
+    await view.waitFor("id:board-task-page", { timeout: 20_000 });
+    await view.waitFor("id:board-task-card", { timeout: 20_000 });
+    await view.waitFor("id:board-thread-root", { timeout: 20_000 });
+    const page = view.layout("id:board-page");
+    const taskPage = view.layout("id:board-task-page");
+    const card = view.layout("id:board-task-card");
+    const copyLink = view.layout("id:board-task-copy-link");
+    expect(page).toBeDefined();
+    expect(taskPage).toBeDefined();
+    expect(card).toBeDefined();
+    expect(copyLink).toBeDefined();
+    expect(page!.clipped).toBe(false);
+    expect(taskPage!.clipped).toBe(false);
+    expect(taskPage!.x).toBeGreaterThanOrEqual(page!.x);
+    expect(right(taskPage!)).toBeLessThanOrEqual(width + 1);
+    expect(taskPage!.height / page!.height).toBeGreaterThanOrEqual(taskShareFloor);
+    expect(copyLink!.clipped).toBe(false);
+    expect(copyLink!.x).toBeGreaterThanOrEqual(card!.x);
+    expect(right(copyLink!)).toBeLessThanOrEqual(right(card!));
+    expect(copyLink!.y).toBeGreaterThanOrEqual(card!.y);
+    expect(bottom(copyLink!)).toBeLessThanOrEqual(bottom(card!) + 1);
+    expect(copyLink!.x).toBeGreaterThanOrEqual(taskPage!.x);
+    expect(right(copyLink!)).toBeLessThanOrEqual(right(taskPage!));
+    expect(bottom(copyLink!)).toBeLessThanOrEqual(bottom(taskPage!));
+    expect(view.shows("id:board-task-copy-link")).toBe(true);
+    expect(view.accessibility("id:board-task-copy-link")?.label).toContain("复制任务 #809");
+  }
+}, 180_000);
+
+test("WEB: 390 claimed 任务——折叠以下的复制链接滚动后完整可见", async () => {
+  // The claimed task's card is taller than the 390 task scroll viewport: its
+  // final copy-link row sits below the fold, which is ordinary scroll content,
+  // not a clipped-away action. Scroll it into view and assert the browser's
+  // clip rectangle reports it fully visible inside the scroll and the card; a
+  // half row at the fold must not remain the only state.
+  const view = await openBoard(390);
+  if (!(await browserTarget(view))) return;
+  await view.press("id:board-row-812");
+  await view.waitFor("id:board-task-page", { timeout: 20_000 });
+  await view.waitFor("id:board-task-card", { timeout: 20_000 });
+  await view.waitFor("id:board-task-copy-link", { timeout: 20_000 });
+  await view.scroll("id:board-task-scroll", 40);
+  const scroll = view.layout("id:board-task-scroll");
+  const card = view.layout("id:board-task-card");
+  const copyLink = view.layout("id:board-task-copy-link");
+  expect(scroll).toBeDefined();
+  expect(card).toBeDefined();
+  expect(copyLink).toBeDefined();
+  expect(copyLink!.clipped).toBe(false);
+  expect(copyLink!.y).toBeGreaterThanOrEqual(scroll!.y);
+  expect(bottom(copyLink!)).toBeLessThanOrEqual(bottom(scroll!));
+  expect(copyLink!.x).toBeGreaterThanOrEqual(card!.x);
+  expect(right(copyLink!)).toBeLessThanOrEqual(right(card!));
+  expect(copyLink!.y).toBeGreaterThanOrEqual(card!.y);
+  expect(bottom(copyLink!)).toBeLessThanOrEqual(bottom(card!) + 1);
+  expect(view.accessibility("id:board-task-copy-link")?.label).toContain("复制任务 #812");
 }, 120_000);
 
 test("WEB: 390 队列——5 主 tab + 5 子 chips，未见挤压或裁切，子筛选原地收窄", async () => {
