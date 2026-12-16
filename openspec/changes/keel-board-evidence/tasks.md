@@ -3,10 +3,10 @@
 - [x] Add the committed `web/BoardStates.tsx` entry so state packaging reads `web/nsh.json` and the real harness, not a nonexistent `zz-state-entry.tsx`.
 - [x] Export `boardContextControls` and pin the collapsed/expanded `accessibilityControls` mapping in the TUI layout test.
 - [x] Add TUI queue+task first-screen share and 390 copy-link bounds/clipping assertions (both 1280×900 and 390×844).
-- [x] Add the browser task-page share and copy-link `clipped === false` geometry case to `board.web.test.tsx`.
+- [x] Add the browser task-page share and copy-link `clipped === false` geometry case, plus the 390 claimed-task 40px scroll reveal for the below-fold copy link.
 - [x] Run `board.web.test.tsx` with `--target web` as a CI shard-a step; install wasm32/llvm-tools/wasm-bindgen 0.2.129; update stale non-CI notes.
-- [ ] Rebuild the #304 evidence from the committed manifest: before `49632345`, after the source commit, both five-state sets and sync/automation, queue/task, generated HTML report with UNCOVERED=0.
-- [ ] Run the focused TUI/web tests, `nsh check`, kit gates, shard `--check`, citations and `openspec validate keel-board-evidence --strict`.
+- [x] Rebuild the #304 evidence from the committed manifest: before `49632345`, after the source commit, both five-state sets and sync/automation, queue/task, generated HTML report with UNCOVERED=0.
+- [x] Run the focused TUI/web tests, `nsh check`, kit gates, shard `--check`, citations and `openspec validate keel-board-evidence --strict`.
 
 ## Review gates
 

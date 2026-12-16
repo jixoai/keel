@@ -1,0 +1,37 @@
+--- a/web/src/screens/board/harness.tsx
++++ b/web/src/screens/board/harness.tsx
+@@ -34,6 +34,8 @@
+ import { setDeploymentCapabilities, setClientCapabilities } from "../../data/capabilities";
+ import { setEffectivePermissions } from "../../data/permissions";
+ import { store } from "../../data/store";
++import { restoreAppearance } from "../../ui/appearance";
++import { restoreLocale } from "../../ui/locale";
+ import { BooksChrome } from "../books/shell";
+ import { BoardPage, GonePage } from "./page";
+ import { channelManageOpen, newScheduleOpen, newWatcherOpen } from "./state";
+@@ -289,6 +291,14 @@
+   if (name === "error") {
+     base.boardTasks = async () => {
+       throw failure(500, "服务暂时没有响应", "internal", "req-board-1");
++    };
++    return base;
++  }
++  if (name === "permission") {
++    // #304 evidence harness parity: board.read is granted in the key map, but
++    // the deployment refuses the read, so the page shows the permission face.
++    base.boardTasks = async () => {
++      throw failure(403, "forbidden", "permission", "req-board-403");
+     };
+     return base;
+   }
+@@ -481,6 +491,10 @@
+     const params = (host.params ?? {}) as Record<string, unknown>;
+     store.skipBootForTest();
+     store.resetAuthForTest();
++    // #304 evidence harness parity: restore appearance/locale from the device
++    // store, as the product App root does; the harness stands in for that root.
++    void restoreAppearance();
++    void restoreLocale();
+     // The board harness stands in for an enabled deployment: both halves of
+     // the capability gate say yes (the real app registers the client half and
+     // reads /v1/capabilities). Permission faces still come from the key map

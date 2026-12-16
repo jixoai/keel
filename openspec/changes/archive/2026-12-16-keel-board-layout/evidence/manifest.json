@@ -1,0 +1,46 @@
+{
+  "change": "keel-board-layout",
+  "issue": "#296 / #309",
+  "beforeRev": "49632345922efc0bf05ae063cccdf49b5c33871b",
+  "afterRev": "5fa6288f9f0d5cb3dc07f5524592dccf6f78ce02",
+  "fixedNow": "2026-12-16T08:00:00.000Z",
+  "entries": {
+    "product": "web/App.tsx",
+    "states": "web/BoardStates.tsx"
+  },
+  "beforeStatesPatch": "before-states.patch",
+  "viewports": [
+    [
+      1280,
+      900
+    ],
+    [
+      390,
+      844
+    ]
+  ],
+  "themes": [
+    "dark",
+    "light"
+  ],
+  "productScenes": [
+    "queue",
+    "task",
+    "sync",
+    "automation"
+  ],
+  "stateScenes": [
+    "loading",
+    "empty",
+    "error",
+    "permission",
+    "success"
+  ],
+  "stateSelector": {
+    "loading": "board-queue-skeleton",
+    "empty": "board-queue-empty",
+    "error": "board-queue-error",
+    "permission": "board-permission",
+    "success": "board-row-812"
+  }
+}
