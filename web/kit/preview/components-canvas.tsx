@@ -454,6 +454,21 @@ const touchSample = (fingers: TouchLike[]) => {
 
 export function CanvasCard(props: { entry: PreviewEntry; focused?: boolean; onLayout?: (event: { bounds: LayoutFrame }) => void; options?: EntryScenarioOptions; overlayOpen?: () => boolean | undefined; onFocus?: () => void; onPresent?: () => void }) {
   const entry = props.entry;
+  const liveStateId = () => {
+    const raw = props.options?.stateId;
+    return (typeof raw === "function" ? raw() : raw) ?? "default";
+  };
+  const liveVariantId = () => {
+    const raw = props.options?.variantId;
+    return (typeof raw === "function" ? raw() : raw) ?? "no-variants";
+  };
+  const liveOptions: EntryScenarioOptions = {
+    ...(props.options ?? {}),
+    stageWidth: entry.wide ? 720 : 320,
+    stateId: liveStateId,
+    variantId: liveVariantId,
+    overlayOpen: props.overlayOpen,
+  };
   const failure = (error: unknown, reset: () => void) => <View testID={`canvas-render-error-${entry.id}`} style={{ padding: space.lg, gap: space.xs, borderWidth: 1, borderColor: color.warning, borderRadius: radius.md, alignItems: "flex-start" }}>
     <Text style={{ color: color.warning, fontWeight: weight.semibold }}>{`${entry.id} 渲染失败 · 卡片级隔离`}</Text>
     <Text style={{ color: color.mutedForeground }}>{error instanceof Error ? error.message : String(error)}</Text>
@@ -483,7 +498,7 @@ export function CanvasCard(props: { entry: PreviewEntry; focused?: boolean; onLa
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>此布局预览触发的存储写入尚未隔离，避免污染生产设置。</Text>
         </View>
       : <View style={{ minHeight: 92, padding: entry.id === "ContainerProof" ? space.xs : space.xl, gap: space.sm, borderWidth: 1, borderColor: alpha(color.border, 0.5), borderRadius: radius.lg, backgroundColor: color.background, justifyContent: "center" }}>
-          <ErrorBoundary fallback={failure}><EntryScenario entry={entry} compact options={{ stageWidth: entry.wide ? 720 : 320, ...(props.options ?? {}), overlayOpen: props.overlayOpen }} /></ErrorBoundary>
+          <ErrorBoundary fallback={failure}><EntryScenario entry={entry} compact options={liveOptions} /></ErrorBoundary>
         </View>}
   </View>;
 }
