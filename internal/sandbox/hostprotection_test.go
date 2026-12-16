@@ -378,12 +378,18 @@ type recordingGuardian struct {
 	requests []GuardianRequest
 	decision GuardianDecision
 	err      error
+	// respond, when non-nil, answers each request individually. The request is
+	// still recorded, so a test can assert which declarations were consulted.
+	respond func(GuardianRequest) (GuardianDecision, error)
 }
 
 func (g *recordingGuardian) Decide(_ context.Context, request GuardianRequest) (GuardianDecision, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.requests = append(g.requests, request)
+	if g.respond != nil {
+		return g.respond(request)
+	}
 	return g.decision, g.err
 }
 
@@ -464,6 +470,92 @@ func TestInheritedGuardianAsksTheDeclaringDefinitionsOwner(t *testing.T) {
 	}
 	if strings.Contains(result.Stdout, "SECRET") {
 		t.Fatalf("denied sibling read exposed the file: %q", result.Stdout)
+	}
+}
+
+// TestInheritedGuardiansAllMustAllow pins the multi-declaration loop: when two
+// definitions guard the same host subtree, both owners are consulted and one
+// deny refuses the run. A mutation that asks only the first guardian (an allow
+// here) makes this test fail.
+func TestInheritedGuardiansAllMustAllow(t *testing.T) {
+	requireHostDevices(t)
+	root := t.TempDir()
+	writeHostFile(t, root, "secret.txt", "SECRET")
+	tenant := uuid.New()
+	allowOwner := Caller{TenantID: tenant, BotID: "bot-allow", AccountID: uuid.New()}
+	denyOwner := Caller{TenantID: tenant, BotID: "bot-deny", AccountID: uuid.New()}
+	runOwner := Caller{TenantID: tenant, BotID: "bot-run", AccountID: uuid.New()}
+	guardian := &recordingGuardian{respond: func(request GuardianRequest) (GuardianDecision, error) {
+		switch request.SourceSandboxName {
+		case "allow-guard":
+			return GuardianDecision{Allowed: true, DecidedBy: "bot-allow"}, nil
+		case "deny-guard":
+			return GuardianDecision{Allowed: false, Reason: "deny-guard withheld the file"}, nil
+		default:
+			return GuardianDecision{Allowed: false, Reason: "unexpected guardian source " + request.SourceSandboxName}, nil
+		}
+	}}
+	service, _ := newRecordingService(t, []string{root}, nil, guardian)
+
+	newGuard := func(name string, owner Caller) {
+		t.Helper()
+		def := hostSandbox(tenant, root, "cat")
+		def.Name = name
+		def.Files = FilePolicy{Default: ModeAllow, Rules: []FileRule{
+			{Mode: ModeGuardian, Path: "/host/secret.txt"},
+		}}
+		if _, err := service.Create(context.Background(), owner, def); err != nil {
+			t.Fatalf("create %s: %v", name, err)
+		}
+	}
+	newGuard("allow-guard", allowOwner)
+	newGuard("deny-guard", denyOwner)
+	sibling := hostSandbox(tenant, root, "cat")
+	sibling.Name = "sibling"
+	if _, err := service.Create(context.Background(), runOwner, sibling); err != nil {
+		t.Fatalf("create sibling: %v", err)
+	}
+
+	result, err := service.Run(context.Background(), runOwner, "sibling", RunRequest{Command: "cat /host/secret.txt"})
+	if err == nil {
+		t.Fatalf("one denying declaration did not stop the run: stdout=%q", result.Stdout)
+	}
+	if CodeOf(err) != CodeDenied {
+		t.Fatalf("run error = %v, want %s", err, CodeDenied)
+	}
+	if strings.Contains(result.Stdout, "SECRET") {
+		t.Fatalf("the run exposed the guarded file: %q", result.Stdout)
+	}
+	if !containsDenial(result.Denials, DenialGuardianDenied) {
+		t.Fatalf("denials = %+v, want %s", result.Denials, DenialGuardianDenied)
+	}
+	foundDenyReason := false
+	for _, denial := range result.Denials {
+		if denial.Code == DenialGuardianDenied && strings.Contains(denial.Reason, "deny-guard withheld") {
+			foundDenyReason = true
+		}
+	}
+	if !foundDenyReason {
+		t.Fatalf("denials = %+v, want the deny-guard reason", result.Denials)
+	}
+
+	// Both declarations must have been consulted; a loop that stops after the
+	// first (allow) declaration would leave the deny-guard unseen.
+	consulted := map[string]Owner{}
+	for _, request := range guardian.snapshot() {
+		consulted[request.SourceSandboxName] = request.Owner
+	}
+	for name, wantOwner := range map[string]string{
+		"allow-guard": "bot-allow",
+		"deny-guard":  "bot-deny",
+	} {
+		owner, ok := consulted[name]
+		if !ok {
+			t.Fatalf("the %s declaration was not consulted; consulted=%v", name, consulted)
+		}
+		if owner.BotID != wantOwner {
+			t.Fatalf("%s request owner = %q, want %q", name, owner.BotID, wantOwner)
+		}
 	}
 }
 
