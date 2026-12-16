@@ -31,11 +31,12 @@ import (
 const DefaultMaxMessageBytes = 16 * 1024 * 1024
 
 // DefaultCloseTimeout is how long Close waits for the server after SIGTERM
-// before killing it, like pi's DEFAULT_CLOSE_TIMEOUT_MS.
+// before killing it, like pi's DEFAULT_CLOSE_TIMEOUT_MS. Platforms without
+// SIGTERM (Windows) skip this wait and kill after stdinCloseGrace.
 const DefaultCloseTimeout = 2 * time.Second
 
 // stdinCloseGrace is how long the server gets to exit on its own after stdin
-// closes, before SIGTERM.
+// closes, before SIGTERM (Unix) or Kill (Windows).
 const stdinCloseGrace = 500 * time.Millisecond
 
 // StdioTransportOptions configures a stdio server process. Only Command is
@@ -52,7 +53,9 @@ type StdioTransportOptions struct {
 	// MaxMessageBytes bounds one stdout line. Zero uses DefaultMaxMessageBytes.
 	MaxMessageBytes int
 	// CloseTimeout is how long Close waits after SIGTERM before SIGKILL. Zero
-	// uses DefaultCloseTimeout; a negative value kills immediately.
+	// uses DefaultCloseTimeout; a negative value kills immediately. Windows has
+	// no SIGTERM: after the stdin-close grace it kills directly rather than
+	// spending this wait doing nothing.
 	CloseTimeout time.Duration
 	// OnError receives framing and process errors that do not close the
 	// connection by themselves (for example a stray log line on stdout). Nil
@@ -382,7 +385,8 @@ func (t *StdioTransport) Receive(ctx context.Context) (Message, error) {
 }
 
 // Close shuts the server down the way the spec suggests: close stdin, let the
-// server exit, then SIGTERM, then SIGKILL. It is idempotent.
+// server exit, then SIGTERM, then SIGKILL. Windows has no SIGTERM, so after the
+// stdin-close grace it kills directly. It is idempotent.
 func (t *StdioTransport) Close() error {
 	t.closeOnce.Do(func() {
 		// Close the write side/wake channel first: a Send blocked on a child
@@ -405,9 +409,15 @@ func (t *StdioTransport) Close() error {
 		if t.waitDone(grace) {
 			return
 		}
-		if runtime.GOOS != "windows" {
-			_ = cmd.Process.Signal(syscall.SIGTERM)
+		if runtime.GOOS == "windows" {
+			// No SIGTERM exists on Windows. Waiting CloseTimeout before Kill
+			// would spend the host teardown budget without signalling the child
+			// (a child that ignores stdin EOF cannot be asked to leave).
+			_ = cmd.Process.Kill()
+			t.waitDone(time.Second)
+			return
 		}
+		_ = cmd.Process.Signal(syscall.SIGTERM)
 		if t.waitDone(t.options.CloseTimeout) {
 			return
 		}

@@ -10,7 +10,9 @@
       side so partial frames cannot corrupt later writes.
 - [x] 1.3 `Close`/`Unblock` close stdin and `closedCh` before waiting for the
       child; `Unblock` lets shutdown release blocked producers without waiting
-      for process termination.
+      for process termination. Windows has no SIGTERM: after the stdin-close
+      grace `Close` kills directly instead of spending `CloseTimeout` without a
+      signal.
 - [x] 1.4 Evidence: `internal/mcp/stdio_transport_test.go`
       (`TestStdioTransportSendUnblocksOnContextCancel`,
       `TestStdioTransportSendUnblocksOnClose`,

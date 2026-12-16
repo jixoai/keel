@@ -24,7 +24,9 @@ Issue #418 (P1, from the #108 item 8 non-context closer audit; verified against
   writes under a context-derived write deadline where supported (Unix pipes);
   where `SetWriteDeadline` is unavailable (Windows pipes return
   `os.ErrNoDeadline`) it uses a context-driven close watchdog. Cancellation,
-  expiration and `Close`/`Unblock` all wake a blocked write.
+  expiration and `Close`/`Unblock` all wake a blocked write. Windows has no
+  SIGTERM, so `Close` kills after the stdin-close grace instead of sitting out
+  `CloseTimeout` without signalling the child.
 - Shutdown order becomes: cancel monitor/listen producers → close/unblock
   transports → bounded join. `mcpService.Stop(ctx)` honors the supplied
   context; `Events.Stop(ctx)` and `Manager.Close`/`CloseContext`/
