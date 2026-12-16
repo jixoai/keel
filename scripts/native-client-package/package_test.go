@@ -23,6 +23,18 @@ type packageRecorder struct {
 	listed    string
 	noRunner  bool
 	noXwin    bool
+	// pinnedDir holds the toolchain's own cargo/rustc that `rustup which`
+	// reports. It is created on first use. When splitBins is set, rustc lives in
+	// a second directory, exercising the staging-directory path.
+	pinnedDir string
+	otherDir  string
+	splitBins bool
+	// bareCargo/bareRustc are what a bare `cargo --version`/`rustc --version`
+	// prints after the driver's PATH is in place. The defaults are the pinned
+	// versions; a test sets them to a fork's versions to prove the driver
+	// refuses a mixed cargo/rustc build instead of packaging with it.
+	bareCargo string
+	bareRustc string
 }
 
 func newPackageRecorder(t *testing.T, appDir string) *packageRecorder {
@@ -88,6 +100,23 @@ func (r *packageRecorder) run(name string, args []string, dir string, env []stri
 		return "", nil
 	case strings.HasPrefix(argv, "rustup run "+toolchain+" rustc --print sysroot"):
 		return "/rust/sysroot\n", nil
+	case argv == "rustup which cargo --toolchain "+toolchain:
+		return r.pinnedPath("cargo", ""), nil
+	case argv == "rustup which rustc --toolchain "+toolchain:
+		if r.splitBins {
+			return r.pinnedPath("rustc", "staged-other"), nil
+		}
+		return r.pinnedPath("rustc", ""), nil
+	// The two "what rustup says the pin is" answers, used as the expectation.
+	case argv == "rustup run "+toolchain+" cargo --version":
+		return "cargo 1.100.1 (abc 2026-01-01)\n", nil
+	case argv == "rustup run "+toolchain+" rustc --version":
+		return "rustc 1.100.1 (abc 2026-01-01)\n", nil
+	// What a bare call resolves to once the driver's PATH is passed to it.
+	case argv == "cargo --version":
+		return defaultVersion(r.bareCargo, "cargo"), nil
+	case argv == "rustc --version":
+		return defaultVersion(r.bareRustc, "rustc"), nil
 	case strings.HasPrefix(argv, "nsh package --target windows"):
 		if r.noRunner {
 			return "packaged without a runner\n", nil
@@ -100,6 +129,35 @@ func (r *packageRecorder) run(name string, args []string, dir string, env []stri
 		r.t.Fatalf("unexpected command: %s", argv)
 		return "", nil
 	}
+}
+
+// defaultVersion is the pinned answer unless a test set a fork's.
+func defaultVersion(configured, tool string) string {
+	if configured != "" {
+		return configured
+	}
+	return tool + " 1.100.1 (abc 2026-01-01)\n"
+}
+
+// pinnedPath is the file `rustup which` reports for a tool. It is a real file
+// on disk, so pinnedToolchainBin can hard-link or copy it in the split-bin case.
+// All tools share one directory unless `other` asks for a second one.
+func (r *packageRecorder) pinnedPath(tool, other string) string {
+	if r.pinnedDir == "" {
+		r.pinnedDir = r.t.TempDir()
+	}
+	dir := r.pinnedDir
+	if other != "" {
+		if r.otherDir == "" {
+			r.otherDir = r.t.TempDir()
+		}
+		dir = r.otherDir
+	}
+	path := filepath.Join(dir, tool)
+	if err := os.WriteFile(path, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		r.t.Fatalf("%v", err)
+	}
+	return path
 }
 
 func TestPackageUsesNoShellAndPinsTheToolchainEnvironment(t *testing.T) {
@@ -165,10 +223,14 @@ func TestPackageUsesNoShellAndPinsTheToolchainEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	cargoBin := filepath.Join(home, ".cargo", "bin")
-	wantRustbin := filepath.Join("/rust/sysroot", "lib", "rustlib", "1.100.1-"+rec.host, "bin")
+	// rustlib is keyed by the host triple rustc reports, not by the toolchain
+	// name (issue #245 review: `<rustlib>/<toolchain>/bin` does not exist).
+	wantRustbin := filepath.Join("/rust/sysroot", "lib", "rustlib", rec.host, "bin")
 	parts := strings.Split(envMap["PATH"], string(os.PathListSeparator))
-	if len(parts) < 2 || parts[0] != wantRustbin || parts[1] != cargoBin {
-		t.Errorf("PATH does not lead with the rustlib bin and the rustup proxies: %q", envMap["PATH"])
+	// The pinned toolchain's own directory leads (so bare `cargo`/`rustc` are
+	// rustup's), then rustlib's host-triple bin, then ~/.cargo/bin.
+	if len(parts) < 3 || parts[0] != rec.pinnedDir || parts[1] != wantRustbin || parts[2] != cargoBin {
+		t.Errorf("PATH does not lead with the pinned toolchain, the host-triple rustlib bin and ~/.cargo/bin: %q", envMap["PATH"])
 	}
 	if _, present := envMap["HOME"]; !present && os.Getenv("HOME") != "" {
 		t.Errorf("the inherited environment was not passed through")
@@ -244,6 +306,105 @@ func TestPackageHonoursTheToolchainOverride(t *testing.T) {
 	}
 	if strings.Contains(log.String(), "toolchain=1.100.1-x86_64-pc-windows-msvc") {
 		t.Errorf("the host default overrode NSH_RUST_TOOLCHAIN:\n%s", log.String())
+	}
+}
+
+// Issue #245 review P1: the deleted `#!/bin/sh` shim pinned cargo and rustc by
+// wrapping them. RUSTUP_TOOLCHAIN does not replace that, because it is read by
+// the rustup proxies and a standalone cargo (a fork in ~/.cargo/bin) ignores it:
+// cargo 1.102 + rustc 1.100.1 would build silently. The driver must therefore
+// reject the mixed pair, not package with it.
+func TestPackageRefusesAForkCargoThatIgnoresThePin(t *testing.T) {
+	rec, cfg := newPackageCase(t)
+	// A bare `cargo` resolves to the fork even with the driver's PATH, while
+	// rustc still reports the pin: exactly the mixed build the shim prevented.
+	rec.bareCargo = "cargo 1.102.0 (b5c018a28 2026-12-01) (huacnlee/cargo 0.103.0-2)\n"
+	var log strings.Builder
+	err := packageClient(cfg, &log)
+	if err == nil {
+		t.Fatalf("a fork cargo was accepted; log:\n%s", log.String())
+	}
+	msg := err.Error()
+	for _, want := range []string{"cargo", "1.102.0", "1.100.1", "mismatched", "1.100.1-" + rec.host} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("refusal does not name %q:\n%s", want, msg)
+		}
+	}
+	for _, c := range rec.calls {
+		if strings.HasPrefix(c, "nsh package") {
+			t.Fatalf("a mixed cargo/rustc pair was allowed to package: %s", c)
+		}
+	}
+}
+
+// The same fixture with a pinned cargo (the default answers) must package: the
+// assertion is the fork's *wrong version*, not the mere presence of a check.
+func TestPackageAcceptsAMatchingCargoAndRustc(t *testing.T) {
+	rec, cfg := newPackageCase(t)
+	var log strings.Builder
+	if err := packageClient(cfg, &log); err != nil {
+		t.Fatalf("a matching pair was refused: %v", err)
+	}
+	if !strings.Contains(strings.Join(rec.calls, "\n"), "cargo --version") ||
+		!strings.Contains(strings.Join(rec.calls, "\n"), "rustc --version") {
+		t.Errorf("the pin was not proven with cargo/rustc --version: %v", rec.calls)
+	}
+}
+
+// A fork rustc is the other half of the mixed pair.
+func TestPackageRefusesAForkRustc(t *testing.T) {
+	rec, cfg := newPackageCase(t)
+	rec.bareRustc = "rustc 1.102.0 (fork)\n"
+	err := packageClient(cfg, &strings.Builder{})
+	if err == nil || !strings.Contains(err.Error(), "rustc") || !strings.Contains(err.Error(), "mismatched") {
+		t.Fatalf("a fork rustc was not refused with a naming error: %v", err)
+	}
+	for _, c := range rec.calls {
+		if strings.HasPrefix(c, "nsh package") {
+			t.Fatalf("a mixed cargo/rustc pair was allowed to package: %s", c)
+		}
+	}
+}
+
+// When rustup reports cargo and rustc in different directories, one PATH entry
+// cannot cover both; the driver stages them in a directory that leads PATH.
+func TestPinnedToolchainBinStagesSplitBins(t *testing.T) {
+	rec := newPackageRecorder(t, t.TempDir())
+	rec.splitBins = true
+	dir, cleanup, err := pinnedToolchainBin(rec.run, "1.100.1-"+rec.host)
+	if err != nil {
+		t.Fatalf("stage the pinned binaries: %v", err)
+	}
+	defer cleanup()
+	if dir == rec.pinnedDir {
+		t.Fatalf("split bins need a staging dir, got the shared one: %s", dir)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "cargo")); err != nil {
+		t.Errorf("staged cargo missing: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "rustc")); err != nil {
+		t.Errorf("staged rustc missing: %v", err)
+	}
+}
+
+func TestRustlibBinUsesTheHostTriple(t *testing.T) {
+	rec, cfg := newPackageCase(t)
+	rec.host = "aarch64-apple-darwin"
+	if err := packageClient(cfg, &strings.Builder{}); err != nil {
+		t.Fatalf("package: %v", err)
+	}
+	want := filepath.Join("/rust/sysroot", "lib", "rustlib", "aarch64-apple-darwin", "bin")
+	for argv, env := range rec.envs {
+		if !strings.HasPrefix(argv, "nsh package") {
+			continue
+		}
+		path := envLookup(env)["PATH"]
+		if !strings.Contains(path, want) {
+			t.Errorf("PATH lacks the host-triple rustlib bin %q: %s", want, path)
+		}
+		if strings.Contains(path, filepath.Join("/rust/sysroot", "lib", "rustlib", "1.100.1-aarch64-apple-darwin")) {
+			t.Errorf("PATH still names the toolchain keyed rustlib dir: %s", path)
+		}
 	}
 }
 

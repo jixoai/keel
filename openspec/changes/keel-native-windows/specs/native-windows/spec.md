@@ -150,8 +150,48 @@ the same invocation.
 - **THEN** the child environment sets `RUSTUP_TOOLCHAIN` to the pinned
   toolchain, `CARGO_TARGET_DIR` to the fixed build dir and
   `CARGO_PROFILE_RELEASE_STRIP=none`
-- **AND** it puts the toolchain's rustlib `bin` (for `llvm-ar`) and the rustup
-  proxies ahead of the inherited `PATH`, so a custom `cargo` fork is not used
+- **AND** it puts the toolchain's rustlib `bin` ahead of the inherited `PATH`,
+  keyed by the **host triple** `rustc -vV` reports (`lib/rustlib/<host-triple>/bin`,
+  the directory `llvm-tools` installs `llvm-ar` into; the toolchain-name form
+  has no such directory)
+
+### Requirement: The build's cargo and rustc are both the pinned toolchain
+
+`RUSTUP_TOOLCHAIN` does not pin a build: it is read by the rustup *proxies*, and
+a standalone `cargo` (a fork) ignores it, so a fork ahead of `PATH` would build
+with cargo 1.102 and rustc 1.100.1 silently. The driver MUST resolve the pinned
+toolchain's own `cargo` and `rustc` with `rustup which` and make those the
+binaries a bare `cargo`/`rustc` resolves to, ahead of `~/.cargo/bin`, the
+inherited `PATH` and any fork.
+
+#### Scenario: a cargo fork ahead of PATH
+
+- **WHEN** a standalone `cargo` fork ignores `RUSTUP_TOOLCHAIN` and sits earlier
+  on the inherited `PATH`
+- **THEN** the driver's PATH entry makes the bare `cargo` the toolchain's own
+  cargo, and the run proceeds with cargo/rustc both at the pin
+
+### Requirement: A mixed cargo/rustc build fails before packaging
+
+The driver MUST prove the pin by running `cargo --version` and `rustc --version`
+under the exact child environment and comparing them with `rustup run <pin> …`.
+A mismatch MUST fail before `nsh package` runs, naming both versions and where
+rustup says the binary is.
+
+#### Scenario: the pin cannot be enforced
+
+- **WHEN** `cargo --version` under the child environment reports anything but
+  the pinned cargo (an unstoppable fork, a broken resolution)
+- **THEN** packaging fails with an error naming both versions, the toolchain
+  and the expected path
+- **AND** `nsh package` is never invoked
+
+#### Scenario: bin resolution follows the child PATH, not the parent's
+
+- **WHEN** the driver runs a bare `cargo`/`rustc` for the version proof
+- **THEN** the executable is resolved through the child environment's `PATH`,
+  not the parent process PATH (`exec.Command` resolves a bare name before
+  `cmd.Env` applies), so a pin in the child PATH cannot be bypassed
 
 ### Requirement: A version-drifted NSH fails Windows packaging
 

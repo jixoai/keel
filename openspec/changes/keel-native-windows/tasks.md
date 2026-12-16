@@ -65,8 +65,8 @@
       `rustup toolchain install` when missing, the 0.9.x gate, the MSVC target,
       `llvm-tools`, cargo-xwin, `nsh package --target windows`, the app
       directory checks, then archive and verify. One argv per tool, no shell
-      string and no `#!/bin/sh` shim (the rustlib `bin` and the rustup proxies
-      lead `PATH`, `RUSTUP_TOOLCHAIN` pins the toolchain).
+      string and no `#!/bin/sh` shim (the pinned toolchain's own binaries lead
+      `PATH`; see §7 for how the pin is enforced without the shim).
 - [x] 6.2 `scripts/package-native-windows.sh` deleted; `release.yml`'s
       `native-windows` job is one `go run ... package` plus one
       `go run ... verify`, both under `shell: pwsh`. The separate Rust
@@ -90,4 +90,38 @@
 - [ ] 6.6 First tag run after this lands: confirm `native-windows` packages
       with no bash resolution in its log. The job only runs on a tag or
       `workflow_dispatch`, so it cannot be exercised from this PR.
+
+## 7. Review P1 (#399): the pin must cover NSH's own cargo
+
+The deleted `#!/bin/sh` cargo/rustc shim wrapped the toolchain onto NSH's
+compiler calls. The first revision of §6 replaced it with `RUSTUP_TOOLCHAIN`
+plus `~/.cargo/bin` on PATH, which does not pin a standalone `cargo`: NSH execs
+a bare `cargo`, and this repository's packaging host has a `huacnlee/cargo` fork
+in `~/.cargo/bin` that ignores the variable (verified: bogus pin → exit 0) while
+`rustc` (a proxy) honours it — a silent cargo 1.102 / rustc 1.100.1 build.
+
+- [x] 7.1 `pinnedToolchainBin` resolves the pinned toolchain's own `cargo` and
+      `rustc` with `rustup which <tool> --toolchain <pin>` and returns the
+      directory holding them; when rustup reports them in different directories
+      they are hard-linked (copied if the link fails) into a staging directory.
+      That directory leads `PATH`, ahead of `~/.cargo/bin` and everything else.
+- [x] 7.2 `assertPinnedToolchain` proves the pin before packaging: `cargo
+      --version` and `rustc --version` under the exact child environment must
+      equal `rustup run <pin> …`; a mismatch fails with both versions, the
+      toolchain and the path rustup reports, and `nsh package` never runs.
+- [x] 7.3 `execRun` resolves a bare `name` through the child environment's
+      `PATH` instead of `exec.Command`'s parent-PATH lookup. The real-process
+      fixture exposed this: `cmd.Env` does not govern resolution, so a fork in
+      the parent PATH would run while the child PATH said otherwise.
+- [x] 7.4 `rustlibBin` uses the **host triple** (`lib/rustlib/<host-triple>/bin`),
+      the directory that exists and where llvm-tools installs; the toolchain
+      name (`lib/rustlib/1.100.1-<host>/bin`) does not exist.
+- [x] 7.5 Tests: a fork `cargo` (and separately a fork `rustc`) fixture is
+      refused with a naming error and `nsh package` is not invoked; a matching
+      pair packages; split cargo/rustc directories are staged; the rustlib path
+      is the host triple. A `!windows` real-process fixture runs genuine
+      `#!/bin/sh` stubs through `execRun`, proving the pinned PATH wins and the
+      fork-ahead case is rejected. Mutation-checked: dropping
+      `assertPinnedToolchain` fails the fork tests, and dropping the
+      child-PATH resolution fails the real-process test.
 

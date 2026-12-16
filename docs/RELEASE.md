@@ -195,6 +195,12 @@ the split, and the aggregate warns and falls back to the web client then).
   program, one argv per tool, no POSIX shell, no `zip`/`unzip`/`grep` and no
   Git for Windows `bash.exe`. A pool whose `bash` resolves to the WSL stub, or
   one that has no bash at all, packages identically (issue #245).
+  The driver pins the Rust toolchain without a shell shim: it resolves the
+  toolchain's own `cargo`/`rustc` with `rustup which` and puts them ahead of
+  `PATH` (so a standalone cargo fork is never the `cargo` NSH runs), then proves
+  it by comparing `cargo --version`/`rustc --version` under the child
+  environment with `rustup run <pin>` — a mismatch fails the release before
+  packaging.
 
 The wasm web bundle builds in a parallel `web-client` job (Ubuntu). The `release`
 job only aggregates: five `go-build` matrix legs build one product target each
