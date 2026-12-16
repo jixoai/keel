@@ -1,0 +1,968 @@
+{
+  "lane": "keel-notify-e2e/browser+http",
+  "startedAt": "2026-12-16T05:19:41.830Z",
+  "base": "http://127.0.0.1:13798",
+  "tenant": "00000000-0000-0000-0000-00000000a001",
+  "account": "00000000-0000-0000-0000-00000000a002",
+  "commit": "e6ffe5dbee6a943e096df9f13e8979589992edb3",
+  "tree": "7ba3e0f30c64c481df739a0849e732d78d75b38c",
+  "commitNote": "commit is the run-time HEAD; tree is the stable content identity",
+  "steps": [
+    {
+      "label": "the VAPID route answers the public key and a subject",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "publicKeyPresent": true,
+        "subject": "mailto:notify-e2e@example.test"
+      }
+    },
+    {
+      "label": "the VAPID answer carries no private key field",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "keys": [
+          "publicKey",
+          "subject"
+        ]
+      }
+    },
+    {
+      "label": "the management list answers the seeded devices",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "count": 3
+      }
+    },
+    {
+      "label": "the management list carries the endpoint host but never the endpoint path",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "fields": [
+          "deviceId",
+          "accountId",
+          "platform",
+          "label",
+          "endpointHost",
+          "userAgent",
+          "createdAt",
+          "lastSeenAt",
+          "online",
+          "disabledAt",
+          "disabledReason"
+        ]
+      }
+    },
+    {
+      "label": "the device the 410 disabled is reported disabled with push_gone",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "deviceId": "device-gone",
+        "disabledAt": "2026-12-17T06:19:41.680837Z",
+        "reason": "push_gone"
+      }
+    },
+    {
+      "label": "activeOnly excludes the disabled device",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "active": [
+          "device-online",
+          "device-offline"
+        ]
+      }
+    },
+    {
+      "label": "a private/loopback literal endpoint is refused",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "want": 400,
+        "got": 400,
+        "code": "invalid_request"
+      }
+    },
+    {
+      "label": "a private/loopback literal endpoint is refused: the refusal echoes no endpoint or key material",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "bytes": 112
+      }
+    },
+    {
+      "label": "an RFC1918 endpoint is refused",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "want": 400,
+        "got": 400,
+        "code": "invalid_request"
+      }
+    },
+    {
+      "label": "an RFC1918 endpoint is refused: the refusal echoes no endpoint or key material",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "bytes": 112
+      }
+    },
+    {
+      "label": "a link-local metadata endpoint is refused",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "want": 400,
+        "got": 400,
+        "code": "invalid_request"
+      }
+    },
+    {
+      "label": "a link-local metadata endpoint is refused: the refusal echoes no endpoint or key material",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "bytes": 112
+      }
+    },
+    {
+      "label": "a non-default https port endpoint is refused",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "want": 400,
+        "got": 400,
+        "code": "invalid_request"
+      }
+    },
+    {
+      "label": "a non-default https port endpoint is refused: the refusal echoes no endpoint or key material",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "bytes": 114
+      }
+    },
+    {
+      "label": "an http endpoint is refused",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "want": 400,
+        "got": 400,
+        "code": "invalid_request"
+      }
+    },
+    {
+      "label": "an http endpoint is refused: the refusal echoes no endpoint or key material",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "bytes": 112
+      }
+    },
+    {
+      "label": "an endpoint with userinfo is refused",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "want": 400,
+        "got": 400,
+        "code": "invalid_request"
+      }
+    },
+    {
+      "label": "an endpoint with userinfo is refused: the refusal echoes no endpoint or key material",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "bytes": 106
+      }
+    },
+    {
+      "label": "an off-curve p256dh is refused",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "want": 400,
+        "got": 400,
+        "code": "invalid_request"
+      }
+    },
+    {
+      "label": "an off-curve p256dh is refused: the refusal echoes no endpoint or key material",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "bytes": 112
+      }
+    },
+    {
+      "label": "a malformed (non-base64url) p256dh is refused",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "want": 400,
+        "got": 400,
+        "code": "invalid_request"
+      }
+    },
+    {
+      "label": "a malformed (non-base64url) p256dh is refused: the refusal echoes no endpoint or key material",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "bytes": 112
+      }
+    },
+    {
+      "label": "a too-short auth secret is refused",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "want": 400,
+        "got": 400,
+        "code": "invalid_request"
+      }
+    },
+    {
+      "label": "a too-short auth secret is refused: the refusal echoes no endpoint or key material",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "bytes": 112
+      }
+    },
+    {
+      "label": "no negative control created a row",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "deviceId": "device-negative"
+      }
+    },
+    {
+      "label": "a mismatched VAPID triple fails startup before it binds a port",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "exitCode": 1,
+        "stderr": [
+          "{\"time\":\"2026-12-16T13:19:42.289358+08:00\",\"level\":\"INFO\",\"msg\":\"event notify listener not used; SQLite uses the in-process commit bus\"}",
+          "{\"time\":\"2026-12-16T13:19:42.299544+08:00\",\"level\":\"INFO\",\"msg\":\"store closed\"}",
+          "{\"time\":\"2026-12-16T13:19:42.299583+08:00\",\"level\":\"ERROR\",\"msg\":\"keel serve failed\",\"err\":\"web push configuration: webpush: the VAPID public key does not match the private key\"}"
+        ]
+      }
+    },
+    {
+      "label": "the boot failure is the typed VAPID refusal",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "typedRefusal": true
+      }
+    },
+    {
+      "label": "the VAPID mismatch failure echoes neither key value",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "leaksPublicKey": false,
+        "leaksPrivateKey": false
+      }
+    },
+    {
+      "label": "the device's session SSE stream is open",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "deviceId": "device-online",
+        "firstFrameBytes": 550
+      }
+    },
+    {
+      "label": "the management list reports the stream's device online",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "deviceId": "device-online",
+        "online": true
+      }
+    },
+    {
+      "label": "two streams for one device keep it online (reference counted)",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "secondOpen": true,
+        "online": true
+      }
+    },
+    {
+      "label": "closing every stream makes the device offline",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "deviceId": "device-online",
+        "online": false
+      }
+    },
+    {
+      "label": "the app boots against the real server",
+      "kind": "screenshot",
+      "file": "shots/01-app-shell.png"
+    },
+    {
+      "label": "the settings devices page",
+      "kind": "screenshot",
+      "file": "shots/02-settings-devices.png"
+    },
+    {
+      "label": "the devices page rendered its device surface",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "testIDs": [
+          "settings-devices",
+          "settings-devices-add-open",
+          "settings-devices-refresh",
+          "settings-devices-tabs",
+          "settings-devices-tabs-devices",
+          "settings-devices-tabs-sandboxes",
+          "settings-devices-empty",
+          "settings-devices-empty-add-open"
+        ]
+      }
+    },
+    {
+      "label": "the Web Push subscription rows render on the settings devices page",
+      "kind": "exempt",
+      "ok": true,
+      "detail": "the shipped devices screen is the SSH-device surface (web/src/screens/settings-devices.tsx); the notification-device management face is the HTTP API this lane drives directly (GET /v1/notifications/devices). Rendering push rows in this page is a product UI change outside #349's scope."
+    },
+    {
+      "label": "the in-page notification panel (opening state)",
+      "kind": "screenshot",
+      "file": "shots/03-notifications-panel.png"
+    },
+    {
+      "label": "the notification panel with the settled live badge",
+      "kind": "screenshot",
+      "file": "shots/04-notifications-live.png"
+    },
+    {
+      "label": "the in-page notification panel opens from the system bar",
+      "kind": "assert",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "label": "the shell draws its live channel badge in the notification panel",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "text": "实时",
+        "label": "实时",
+        "visibility": "visible",
+        "opacity": "1"
+      }
+    },
+    {
+      "label": "the opening frame and the settled frame are different images",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "shot03Sha256": "05571a8fa190a831e16e1331d09db7a7d03d92472705f65992a84465604f70a0",
+        "shot04Sha256": "74d7e0c322a77c56e33a8de869d398be1079e0209656d5364172cad68fcdeb38",
+        "shot03Badge": "实时",
+        "shot04Badge": "实时"
+      }
+    },
+    {
+      "label": "the lane generated material to grep (p256dh, auth, VAPID pair, endpoints)",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "counts": {
+          "p256dh": 8,
+          "auth": 8,
+          "vapidPublicKey": 8,
+          "vapidPrivateKey": 8,
+          "endpoints": 4
+        }
+      }
+    },
+    {
+      "label": "no response body or serve.log line contains the run's own secret material",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "inspected": 17,
+        "leaks": []
+      }
+    },
+    {
+      "label": "no response body or serve.log line contains a full endpoint path",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "leaks": []
+      }
+    },
+    {
+      "label": "the fake push service recorded the delivery requests",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "requests": 3,
+        "byPath": {
+          "/push/gone": 1,
+          "/push/offline": 1,
+          "/push/online": 1
+        }
+      }
+    },
+    {
+      "label": "every recorded request carried an encrypted body and the aes128gcm encoding",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "requests": 3,
+        "headers": [
+          [
+            "accept-encoding",
+            "authorization",
+            "content-encoding",
+            "content-length",
+            "content-type",
+            "host",
+            "ttl",
+            "urgency",
+            "user-agent"
+          ],
+          [
+            "accept-encoding",
+            "authorization",
+            "content-encoding",
+            "content-length",
+            "content-type",
+            "host",
+            "ttl",
+            "urgency",
+            "user-agent"
+          ],
+          [
+            "accept-encoding",
+            "authorization",
+            "content-encoding",
+            "content-length",
+            "content-type",
+            "host",
+            "ttl",
+            "urgency",
+            "user-agent"
+          ]
+        ]
+      }
+    },
+    {
+      "label": "the gone device's push was answered 410 by the fake service",
+      "kind": "assert",
+      "ok": true,
+      "detail": {
+        "paths": [
+          "/push/gone",
+          "/push/offline",
+          "/push/online"
+        ]
+      }
+    },
+    {
+      "label": "the browser tab receives a real service-worker push event",
+      "kind": "exempt",
+      "ok": true,
+      "detail": "nsh package --target web exposes no custom service-worker/public entry (web/README.md §4) and this run has no FCM/VAPID credential, so a real push event cannot reach a tab. The push itself is proven at the process level (real notify.Service + webpush.Pusher + the fake service's request log), and the 410 disable is read back over the real management API."
+    }
+  ],
+  "exemptions": [
+    {
+      "label": "the Web Push subscription rows render on the settings devices page",
+      "reason": "the shipped devices screen is the SSH-device surface (web/src/screens/settings-devices.tsx); the notification-device management face is the HTTP API this lane drives directly (GET /v1/notifications/devices). Rendering push rows in this page is a product UI change outside #349's scope."
+    },
+    {
+      "label": "the browser tab receives a real service-worker push event",
+      "reason": "nsh package --target web exposes no custom service-worker/public entry (web/README.md §4) and this run has no FCM/VAPID credential, so a real push event cannot reach a tab. The push itself is proven at the process level (real notify.Service + webpush.Pusher + the fake service's request log), and the 410 disable is read back over the real management API."
+    }
+  ],
+  "console": [],
+  "pageErrors": [],
+  "failedRequests": [
+    {
+      "url": "http://127.0.0.1:13798/v1/identity/events",
+      "failure": "net::ERR_ABORTED"
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "shots/03-notifications-panel.png",
+      "sha256": "05571a8fa190a831e16e1331d09db7a7d03d92472705f65992a84465604f70a0",
+      "bytes": 114535,
+      "state": {
+        "text": "实时",
+        "label": "实时",
+        "visibility": "visible",
+        "opacity": "1"
+      }
+    },
+    {
+      "file": "shots/04-notifications-live.png",
+      "sha256": "74d7e0c322a77c56e33a8de869d398be1079e0209656d5364172cad68fcdeb38",
+      "bytes": 116652,
+      "state": {
+        "text": "实时",
+        "label": "实时",
+        "visibility": "visible",
+        "opacity": "1"
+      }
+    }
+  ],
+  "pushService": {
+    "requests": 3,
+    "byPath": {
+      "/push/gone": 1,
+      "/push/offline": 1,
+      "/push/online": 1
+    },
+    "bodyBytes": [
+      253,
+      253,
+      253
+    ]
+  },
+  "checks": [
+    {
+      "label": "the VAPID route answers the public key and a subject",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "publicKeyPresent": true,
+        "subject": "mailto:notify-e2e@example.test"
+      }
+    },
+    {
+      "label": "the VAPID answer carries no private key field",
+      "ok": true,
+      "detail": {
+        "keys": [
+          "publicKey",
+          "subject"
+        ]
+      }
+    },
+    {
+      "label": "the management list answers the seeded devices",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "count": 3
+      }
+    },
+    {
+      "label": "the management list carries the endpoint host but never the endpoint path",
+      "ok": true,
+      "detail": {
+        "fields": [
+          "deviceId",
+          "accountId",
+          "platform",
+          "label",
+          "endpointHost",
+          "userAgent",
+          "createdAt",
+          "lastSeenAt",
+          "online",
+          "disabledAt",
+          "disabledReason"
+        ]
+      }
+    },
+    {
+      "label": "the device the 410 disabled is reported disabled with push_gone",
+      "ok": true,
+      "detail": {
+        "deviceId": "device-gone",
+        "disabledAt": "2026-12-17T06:19:41.680837Z",
+        "reason": "push_gone"
+      }
+    },
+    {
+      "label": "activeOnly excludes the disabled device",
+      "ok": true,
+      "detail": {
+        "active": [
+          "device-online",
+          "device-offline"
+        ]
+      }
+    },
+    {
+      "label": "a private/loopback literal endpoint is refused",
+      "ok": true,
+      "detail": {
+        "want": 400,
+        "got": 400,
+        "code": "invalid_request"
+      }
+    },
+    {
+      "label": "a private/loopback literal endpoint is refused: the refusal echoes no endpoint or key material",
+      "ok": true,
+      "detail": {
+        "bytes": 112
+      }
+    },
+    {
+      "label": "an RFC1918 endpoint is refused",
+      "ok": true,
+      "detail": {
+        "want": 400,
+        "got": 400,
+        "code": "invalid_request"
+      }
+    },
+    {
+      "label": "an RFC1918 endpoint is refused: the refusal echoes no endpoint or key material",
+      "ok": true,
+      "detail": {
+        "bytes": 112
+      }
+    },
+    {
+      "label": "a link-local metadata endpoint is refused",
+      "ok": true,
+      "detail": {
+        "want": 400,
+        "got": 400,
+        "code": "invalid_request"
+      }
+    },
+    {
+      "label": "a link-local metadata endpoint is refused: the refusal echoes no endpoint or key material",
+      "ok": true,
+      "detail": {
+        "bytes": 112
+      }
+    },
+    {
+      "label": "a non-default https port endpoint is refused",
+      "ok": true,
+      "detail": {
+        "want": 400,
+        "got": 400,
+        "code": "invalid_request"
+      }
+    },
+    {
+      "label": "a non-default https port endpoint is refused: the refusal echoes no endpoint or key material",
+      "ok": true,
+      "detail": {
+        "bytes": 114
+      }
+    },
+    {
+      "label": "an http endpoint is refused",
+      "ok": true,
+      "detail": {
+        "want": 400,
+        "got": 400,
+        "code": "invalid_request"
+      }
+    },
+    {
+      "label": "an http endpoint is refused: the refusal echoes no endpoint or key material",
+      "ok": true,
+      "detail": {
+        "bytes": 112
+      }
+    },
+    {
+      "label": "an endpoint with userinfo is refused",
+      "ok": true,
+      "detail": {
+        "want": 400,
+        "got": 400,
+        "code": "invalid_request"
+      }
+    },
+    {
+      "label": "an endpoint with userinfo is refused: the refusal echoes no endpoint or key material",
+      "ok": true,
+      "detail": {
+        "bytes": 106
+      }
+    },
+    {
+      "label": "an off-curve p256dh is refused",
+      "ok": true,
+      "detail": {
+        "want": 400,
+        "got": 400,
+        "code": "invalid_request"
+      }
+    },
+    {
+      "label": "an off-curve p256dh is refused: the refusal echoes no endpoint or key material",
+      "ok": true,
+      "detail": {
+        "bytes": 112
+      }
+    },
+    {
+      "label": "a malformed (non-base64url) p256dh is refused",
+      "ok": true,
+      "detail": {
+        "want": 400,
+        "got": 400,
+        "code": "invalid_request"
+      }
+    },
+    {
+      "label": "a malformed (non-base64url) p256dh is refused: the refusal echoes no endpoint or key material",
+      "ok": true,
+      "detail": {
+        "bytes": 112
+      }
+    },
+    {
+      "label": "a too-short auth secret is refused",
+      "ok": true,
+      "detail": {
+        "want": 400,
+        "got": 400,
+        "code": "invalid_request"
+      }
+    },
+    {
+      "label": "a too-short auth secret is refused: the refusal echoes no endpoint or key material",
+      "ok": true,
+      "detail": {
+        "bytes": 112
+      }
+    },
+    {
+      "label": "no negative control created a row",
+      "ok": true,
+      "detail": {
+        "deviceId": "device-negative"
+      }
+    },
+    {
+      "label": "a mismatched VAPID triple fails startup before it binds a port",
+      "ok": true,
+      "detail": {
+        "exitCode": 1,
+        "stderr": [
+          "{\"time\":\"2026-12-16T13:19:42.289358+08:00\",\"level\":\"INFO\",\"msg\":\"event notify listener not used; SQLite uses the in-process commit bus\"}",
+          "{\"time\":\"2026-12-16T13:19:42.299544+08:00\",\"level\":\"INFO\",\"msg\":\"store closed\"}",
+          "{\"time\":\"2026-12-16T13:19:42.299583+08:00\",\"level\":\"ERROR\",\"msg\":\"keel serve failed\",\"err\":\"web push configuration: webpush: the VAPID public key does not match the private key\"}"
+        ]
+      }
+    },
+    {
+      "label": "the boot failure is the typed VAPID refusal",
+      "ok": true,
+      "detail": {
+        "typedRefusal": true
+      }
+    },
+    {
+      "label": "the VAPID mismatch failure echoes neither key value",
+      "ok": true,
+      "detail": {
+        "leaksPublicKey": false,
+        "leaksPrivateKey": false
+      }
+    },
+    {
+      "label": "the device's session SSE stream is open",
+      "ok": true,
+      "detail": {
+        "deviceId": "device-online",
+        "firstFrameBytes": 550
+      }
+    },
+    {
+      "label": "the management list reports the stream's device online",
+      "ok": true,
+      "detail": {
+        "deviceId": "device-online",
+        "online": true
+      }
+    },
+    {
+      "label": "two streams for one device keep it online (reference counted)",
+      "ok": true,
+      "detail": {
+        "secondOpen": true,
+        "online": true
+      }
+    },
+    {
+      "label": "closing every stream makes the device offline",
+      "ok": true,
+      "detail": {
+        "deviceId": "device-online",
+        "online": false
+      }
+    },
+    {
+      "label": "the devices page rendered its device surface",
+      "ok": true,
+      "detail": {
+        "testIDs": [
+          "settings-devices",
+          "settings-devices-add-open",
+          "settings-devices-refresh",
+          "settings-devices-tabs",
+          "settings-devices-tabs-devices",
+          "settings-devices-tabs-sandboxes",
+          "settings-devices-empty",
+          "settings-devices-empty-add-open"
+        ]
+      }
+    },
+    {
+      "label": "the in-page notification panel opens from the system bar",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "label": "the shell draws its live channel badge in the notification panel",
+      "ok": true,
+      "detail": {
+        "text": "实时",
+        "label": "实时",
+        "visibility": "visible",
+        "opacity": "1"
+      }
+    },
+    {
+      "label": "the opening frame and the settled frame are different images",
+      "ok": true,
+      "detail": {
+        "shot03Sha256": "05571a8fa190a831e16e1331d09db7a7d03d92472705f65992a84465604f70a0",
+        "shot04Sha256": "74d7e0c322a77c56e33a8de869d398be1079e0209656d5364172cad68fcdeb38",
+        "shot03Badge": "实时",
+        "shot04Badge": "实时"
+      }
+    },
+    {
+      "label": "the lane generated material to grep (p256dh, auth, VAPID pair, endpoints)",
+      "ok": true,
+      "detail": {
+        "counts": {
+          "p256dh": 8,
+          "auth": 8,
+          "vapidPublicKey": 8,
+          "vapidPrivateKey": 8,
+          "endpoints": 4
+        }
+      }
+    },
+    {
+      "label": "no response body or serve.log line contains the run's own secret material",
+      "ok": true,
+      "detail": {
+        "inspected": 17,
+        "leaks": []
+      }
+    },
+    {
+      "label": "no response body or serve.log line contains a full endpoint path",
+      "ok": true,
+      "detail": {
+        "leaks": []
+      }
+    },
+    {
+      "label": "the fake push service recorded the delivery requests",
+      "ok": true,
+      "detail": {
+        "requests": 3,
+        "byPath": {
+          "/push/gone": 1,
+          "/push/offline": 1,
+          "/push/online": 1
+        }
+      }
+    },
+    {
+      "label": "every recorded request carried an encrypted body and the aes128gcm encoding",
+      "ok": true,
+      "detail": {
+        "requests": 3,
+        "headers": [
+          [
+            "accept-encoding",
+            "authorization",
+            "content-encoding",
+            "content-length",
+            "content-type",
+            "host",
+            "ttl",
+            "urgency",
+            "user-agent"
+          ],
+          [
+            "accept-encoding",
+            "authorization",
+            "content-encoding",
+            "content-length",
+            "content-type",
+            "host",
+            "ttl",
+            "urgency",
+            "user-agent"
+          ],
+          [
+            "accept-encoding",
+            "authorization",
+            "content-encoding",
+            "content-length",
+            "content-type",
+            "host",
+            "ttl",
+            "urgency",
+            "user-agent"
+          ]
+        ]
+      }
+    },
+    {
+      "label": "the gone device's push was answered 410 by the fake service",
+      "ok": true,
+      "detail": {
+        "paths": [
+          "/push/gone",
+          "/push/offline",
+          "/push/online"
+        ]
+      }
+    }
+  ],
+  "assertions": {
+    "total": 42,
+    "passed": 42
+  },
+  "uncovered": [],
+  "conclusion": "42/42 checks passed, 2 exempted (each with its reason)",
+  "finishedAt": "2026-12-16T05:19:51.792Z"
+}

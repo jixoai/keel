@@ -2,7 +2,7 @@
 
 > Owner 2026-11-22 裁决。本文件是唯一程序板（canonical board）；任务真值仍是各 change 的
 > `tasks.md` + 证据。勾选数只表示板面状态，不表示本文件重新验收过实现。
-> 更新：2026-12-01（v0.8.0 发布、plugin-product-contracts/runtime-foundation 归档）· 分支：`main` · 基线：`c83a15cc`
+> 更新：2026-12-16（keel-notify-devices 归档，Web Push 验收补齐）· 分支：`main` · 基线：`f0798098`
 >
 > **2026-12 计划书**：`openspec/changes/WORKPLAN-2026-12.md`（v0.8.0 后的残留、优先级与编排）。
 > 当前活动 change：`keel-distribution-updater`（文档合并后归档）、`keel-plugin-runtime`
@@ -20,6 +20,41 @@
 | `keel-agent-team-v1` | 61/62 | 已被取代 | 归档；最后 1 条设计任务不做 |
 
 已交付/已归档的锚点（只作事实引用，不重复验收）：
+
+- **Web Push 通知能力（#349，2026-12-16）**：`keel-notify-devices` 四阶段
+  （PR #364/#380/#394/#397，stage 4 = `f0798098`）全部合入后，follow-up
+  `keel-notify-evidence` 补齐验收并使 change 38/38 完成，`openspec archive`
+  归档到 `archive/2026-12-16-keel-notify-devices/`（13 条新增 requirement 全部
+  合入 `specs/harness-core/spec.md`，逐字相等）。证据
+  （follow-up change 目录 `keel-notify-evidence/evidence/`）：
+  - 6.2 PG 双实现：临时 PostgreSQL 18.7 + `KEEL_TEST_DSN`，
+    `go test -p 1 -count=1 -v ./internal/store ./internal/notify ./internal/harnessapi`
+    = **987 PASS / 0 FAIL / 0 个 DSN 门控 SKIP**（rebase 到 `2878dc0e` 后的重跑；
+    首次 981，main 在同包新增用例，两次的失败与 DSN 跳过均为 0；7 个 `TestPGNotificationDevice*`
+    包装全部真实执行）；集群随后停止删除，13797 释放有 `receipt.json` 断言。
+  - 6.3 E2E：脚本生成的 `report.html`（`scripts/keel-notify-e2e/`），
+    33 条投递断言 + 42/42 浏览器/HTTP 断言 + 4 张真实截图（03/04 为不同帧，
+    sha256 已断言不等）。投递腿用真实
+    `notify.Service` + 真实 `webpush.Pusher`（只替换 resolver 与 sender 两个
+    公开接缝）：在线设备 `skipped_online` 零 HTTP、离线设备恰好一次 `sent`、
+    410 → `gone` + `disabledReason=push_gone` 且被运行中的 `keel serve`
+    管理面读回、claim 后无记录 → 后继进程零 pusher 调用并记
+    `push_result_unknown`。浏览器腿打真实 `keel serve` + 真实打包 web 客户端
+    （设置-设备页、通知面板、真实会话 SSE `X-Keel-Device-ID` 引用计数）。
+    显式豁免（报告内逐条写理由，2 条去重）：浏览器 service-worker `push` 事件
+    （`nsh package --target web` 无自定义 SW 入口、无 FCM 凭据）、设备页渲染
+    推送订阅行（该页是 SSH 设备面，推送设备管理面是 HTTP API）。
+  - 6.4 安全负控：回环/RFC1918/链路本地/非 443/http/userinfo endpoint、
+    off-curve p256dh、非 base64url p256dh、过短 auth 全部 400 且零密钥回显；
+    VAPID 公私钥不配对启动失败（typed sentinel、不绑端口，`leaksPublicKey`/
+    `leaksPrivateKey` 分别断言为 false）；用本次运行真实生成的材料值（设备
+    `p256dh`/`auth`、VAPID 公私钥、完整 endpoint，只记 sha256 不落原值）逐字节
+    搜索 16 份响应体 + 整份 `serve.log`（17 个文本目标、28,623 字节）：
+    `leaks=0`、`endpointPathLeaks=0`（仅 `GET /v1/notifications/vapid` 按契约
+    返回公钥单列为 `allowedPublicKeyExposure=1`）。
+  - 4.3 补齐勾选（实现属 stage 1/2）：`go test -v ./internal/notify -run
+    'Device'` 13/13 PASS；账号边界由 `internal/harnessapi` 三个
+    `TestNotificationDevice*CrossAccount*` 覆盖。
 
 - **v0.8.0 插件产品面 + 瘦分发 + 应用内升级（2026-12-01）**：tag `v0.8.0` @ `c83a15cc`，
   Release run `46636179513` 成功，22 个资产。默认 thin `keel`（macOS arm64 33.3 MB /

@@ -1,0 +1,11 @@
+# Evidence and archival follow-up for keel-notify-devices (#349).
+#
+# It deliberately carries no spec delta: the delivered behavior is already
+# specified by openspec/changes/keel-notify-devices/specs/harness-core/spec.md
+# and this change only produces the missing acceptance evidence (tasks 6.2-6.4
+# of that change) and archives it (task 7.2). The follow-up is recorded as its
+# own change so the evidence commit is reviewable on its own, per the repo's
+# "every task runs through an OpenSpec change" rule.
+schema: spec-driven
+created: 2026-12-16
+skip_specs: true

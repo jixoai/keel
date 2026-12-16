@@ -1,0 +1,91 @@
+{
+  "name": "one-online-one-offline",
+  "passed": true,
+  "assertions": [
+    {
+      "label": "the real hub registers the stream's device as online",
+      "ok": true,
+      "detail": "DeviceOnline(device-online)=true"
+    },
+    {
+      "label": "the other device stays offline",
+      "ok": true,
+      "detail": "DeviceOnline(device-offline)=false"
+    },
+    {
+      "label": "the management list projects online from the live stream",
+      "ok": true,
+      "detail": "device=device-online online=true"
+    },
+    {
+      "label": "no push before the ack window",
+      "ok": true,
+      "detail": "requests=0"
+    },
+    {
+      "label": "offline device received exactly one push",
+      "ok": true,
+      "detail": "requests=1 hosts=[push.example.test]"
+    },
+    {
+      "label": "the one push went to the offline device",
+      "ok": true,
+      "detail": "host=push.example.test want=push.example.test"
+    },
+    {
+      "label": "the push carries a VAPID authorization and an aes128gcm body",
+      "ok": true,
+      "detail": "headers=[Authorization Content-Encoding Content-Type TTL Urgency] bodyBytes=244"
+    },
+    {
+      "label": "the online device is recorded skipped_online",
+      "ok": true,
+      "detail": "skipped_online"
+    },
+    {
+      "label": "the offline device is recorded sent",
+      "ok": true,
+      "detail": "sent"
+    },
+    {
+      "label": "the push record names the webpush channel",
+      "ok": true,
+      "detail": "channel=webpush"
+    },
+    {
+      "label": "the notification-level status is sent",
+      "ok": true,
+      "detail": "status=sent"
+    },
+    {
+      "label": "no second push on a later sweep",
+      "ok": true,
+      "detail": "requests=1"
+    },
+    {
+      "label": "closing the last stream makes the device offline",
+      "ok": true,
+      "detail": "DeviceOnline(device-online)=false"
+    }
+  ],
+  "extra": {
+    "requests": [
+      {
+        "bodyBytes": 244,
+        "endpointHost": "push.example.test",
+        "headerNames": [
+          "Authorization",
+          "Content-Encoding",
+          "Content-Type",
+          "TTL",
+          "Urgency"
+        ],
+        "origin": "https://push.example.test"
+      }
+    ],
+    "targets": {
+      "device-offline": "sent",
+      "device-online": "skipped_online"
+    }
+  }
+}
