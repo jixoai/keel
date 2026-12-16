@@ -248,17 +248,13 @@ func mergeProbeModel(input ProbeModelInput, catalogFacts ProbeModelFacts, catalo
 	source := ProbeSourceHeuristic
 	pick := func(field probeField) ProbeModelFacts {
 		for _, layer := range layers {
-			if layer.accept != nil && !layer.accept(layer.facts, field) {
-				continue
-			}
-			cleared := layer.zero != nil && layer.zero(field)
-			if !cleared && !hasProbeFact(layer.facts, field) {
+			if !layer.supplies(field) {
 				continue
 			}
 			if rankOf(layer.source) < rankOf(source) {
 				source = layer.source
 			}
-			if cleared {
+			if layer.zero != nil && layer.zero(field) {
 				return ProbeModelFacts{}
 			}
 			return layer.facts
@@ -353,6 +349,31 @@ type probeLayer struct {
 	// published with the zero value even though the facts carry no value for
 	// it: "cleared" is the executed fact. Nil means the layer clears nothing.
 	zero func(field probeField) bool
+}
+
+// supplies reports whether this layer answers for the group.
+//
+// A layer with an accept filter answers the groups the filter names: a claimed
+// group whose executed value is 0 (a declaration "this model accepts no output")
+// is still that layer's fact, and skipping it would let the row borrow the
+// catalog's guess (issue #106). What "0" means depends on the group's shape. A
+// value-typed group (context window, output limit) carries its fact in the
+// number itself, so a stated 0 is answerable. A group of pointer/slice shape
+// carries nothing when its fact is absent, and a cleared group answers with the
+// zero fact through the layer's zero predicate. The unfiltered layers (upstream,
+// catalog, heuristic) have no claim to honor, so they answer only the groups
+// they publish.
+func (layer probeLayer) supplies(field probeField) bool {
+	if layer.accept == nil {
+		return hasProbeFact(layer.facts, field)
+	}
+	if !layer.accept(layer.facts, field) {
+		return false
+	}
+	if field == probeFieldContext || field == probeFieldMaxOutput {
+		return true
+	}
+	return hasProbeFact(layer.facts, field) || (layer.zero != nil && layer.zero(field))
 }
 
 func factsOrZero(facts *ProbeModelFacts) ProbeModelFacts {
@@ -494,6 +515,12 @@ func ExactModelDeclaration(document []byte, providerID, apiType, baseURL, modelI
 // declaredGroups reports the capability groups the merged rule config states.
 // JSON Merge Patch has already removed cleared (null) keys, so an absent group
 // is either never declared or explicitly cleared; neither is a declaration.
+//
+// A nested option group states its fact only through its operative key: an
+// `options.maxOutputTokens` container that carries just request patches states
+// no output limit (`max` is the fact), and an `options.reasoningLevel` container
+// without `values` states no level vocabulary (an empty array is a stated "no
+// levels", an absent one is not a declaration) — issue #106.
 func declaredGroups(config map[string]any) DeclarationGroups {
 	var groups DeclarationGroups
 	if properties, ok := config["properties"].(map[string]any); ok {
@@ -510,11 +537,15 @@ func declaredGroups(config map[string]any) DeclarationGroups {
 		}
 	}
 	if options, ok := config["options"].(map[string]any); ok {
-		if value, ok := options["maxOutputTokens"]; ok && value != nil {
-			groups.MaxOutputTokens = true
+		if limit, ok := options["maxOutputTokens"].(map[string]any); ok {
+			if value, ok := limit["max"]; ok && value != nil {
+				groups.MaxOutputTokens = true
+			}
 		}
-		if value, ok := options["reasoningLevel"]; ok && value != nil {
-			groups.Reasoning = true
+		if level, ok := options["reasoningLevel"].(map[string]any); ok {
+			if value, ok := level["values"]; ok && value != nil {
+				groups.Reasoning = true
+			}
 		}
 	}
 	return groups
@@ -525,6 +556,14 @@ func declaredGroups(config map[string]any) DeclarationGroups {
 // cleared-set computation: a group an exact rule addressed but the merged
 // config does not state was cleared. Clearing a parent object (properties or
 // options) addresses the groups it contains.
+//
+// A nested option group is addressed through its operative key, the same key
+// declaredGroups reads: `max` present (with a number or with null) addresses the
+// output limit, `values` present addresses the level set. A container carrying
+// only the request-patch map states nothing AND clears nothing: the fact key was
+// never touched, so the group falls through to the lower layers. Counting such a
+// container as addressed would classify a patch-only rule as a clear and make
+// the row report 0 where execution keeps the catalog's limit (issue #106 P1).
 func addressedGroups(patch map[string]any) DeclarationGroups {
 	var groups DeclarationGroups
 	switch properties := patch["properties"].(type) {
@@ -551,11 +590,23 @@ func addressedGroups(patch map[string]any) DeclarationGroups {
 	}
 	switch options := patch["options"].(type) {
 	case map[string]any:
-		if _, ok := options["maxOutputTokens"]; ok {
-			groups.MaxOutputTokens = true
+		if value, ok := options["maxOutputTokens"]; ok {
+			if value == nil {
+				groups.MaxOutputTokens = true
+			} else if limit, ok := value.(map[string]any); ok {
+				if _, present := limit["max"]; present {
+					groups.MaxOutputTokens = true
+				}
+			}
 		}
-		if _, ok := options["reasoningLevel"]; ok {
-			groups.Reasoning = true
+		if value, ok := options["reasoningLevel"]; ok {
+			if value == nil {
+				groups.Reasoning = true
+			} else if level, ok := value.(map[string]any); ok {
+				if _, present := level["values"]; present {
+					groups.Reasoning = true
+				}
+			}
 		}
 	case nil:
 		if _, present := patch["options"]; present {

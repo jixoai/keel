@@ -702,6 +702,334 @@ func TestExactModelDeclarationAgreesWithResolvedExecution(t *testing.T) {
 	}
 }
 
+// ---- declared zero and nested null clear (issue #106) -----------------------
+//
+// A group is "stated" only when its operative key carries a value: an output
+// limit container without `max`, or a level container without `values`, states
+// nothing. And a user-layer group the claim accepted must report its fact even
+// when the fact is zero: an explicit 0 is an executed value, not a gap for the
+// catalog to fill.
+
+// TestExactModelDeclarationNestedMaxNullIsAClear: the editor's clear path writes
+// `options.maxOutputTokens = {max: null}` (a merge-patch clear of the number
+// inside the container). The group must be reported cleared, not declared.
+func TestExactModelDeclarationNestedMaxNullIsAClear(t *testing.T) {
+	document := exactDeclarationDocument(t, map[string]any{
+		"providerModelRules": []any{map[string]any{
+			"providerId": "gw",
+			"modelId":    "m1",
+			"config": map[string]any{"options": map[string]any{
+				// The editor clears the cap while declaring the window, exactly
+				// like web/src/data/probe-capabilities.ts capabilityPatch.
+				"maxOutputTokens": map[string]any{"max": nil},
+			}, "properties": map[string]any{
+				"contextWindow": 64000,
+			}},
+		}},
+	})
+	declaration := ExactModelDeclaration(document, "gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "m1")
+	if declaration.MaxOutputTokens {
+		t.Fatalf("maxOutputTokens = {max:null} states no limit, yet it was declared: %+v", declaration)
+	}
+	if !declaration.Cleared.MaxOutputTokens {
+		t.Fatalf("cleared set = %+v, want maxOutputTokens (a nested null is a clear)", declaration.Cleared)
+	}
+	if !declaration.ContextWindow || !declaration.Capability() {
+		t.Fatalf("the surviving declared group must keep the row user: %+v", declaration)
+	}
+	// The captured value must not be the catalog's cap: the declaration states
+	// no output limit, so the row falls through that group.
+	if declaration.Cleared.Reasoning || declaration.Cleared.ContextWindow ||
+		declaration.Cleared.Tools || declaration.Cleared.Image {
+		t.Fatalf("cleared set = %+v, want only maxOutputTokens", declaration.Cleared)
+	}
+}
+
+// TestExactModelDeclarationReasoningValuesStatesTheGroup: `values: null` is a
+// clear; `values: []` is a stated "this model exposes no level vocabulary".
+func TestExactModelDeclarationReasoningValuesStatesTheGroup(t *testing.T) {
+	nullValues := exactDeclarationDocument(t, map[string]any{
+		"providerModelRules": []any{map[string]any{
+			"providerId": "gw",
+			"modelId":    "m1",
+			"config": map[string]any{"options": map[string]any{
+				"reasoningLevel": map[string]any{"values": nil},
+			}, "properties": map[string]any{
+				"contextWindow": 64000,
+			}},
+		}},
+	})
+	declaration := ExactModelDeclaration(nullValues, "gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "m1")
+	if declaration.Reasoning {
+		t.Fatalf("values:null states no level vocabulary, yet reasoning was declared: %+v", declaration)
+	}
+	if !declaration.Cleared.Reasoning {
+		t.Fatalf("cleared set = %+v, want reasoning (values:null is a clear)", declaration.Cleared)
+	}
+	if !declaration.ContextWindow || !declaration.Capability() {
+		t.Fatalf("the surviving declared group must keep the row user: %+v", declaration)
+	}
+
+	// An empty array is still a declaration: the document says the model has no
+	// level vocabulary, which is a fact, not a gap.
+	emptyValues := exactDeclarationDocument(t, map[string]any{
+		"providerModelRules": []any{map[string]any{
+			"providerId": "gw",
+			"modelId":    "m1",
+			"config": map[string]any{"options": map[string]any{
+				"reasoningLevel": map[string]any{"values": []any{}},
+			}},
+		}},
+	})
+	if got := ExactModelDeclaration(emptyValues, "gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "m1"); !got.Reasoning || got.Cleared.Reasoning {
+		t.Fatalf("values:[] is a stated group, not a clear: %+v", got)
+	}
+}
+
+// TestDeclaredGroupsReadsTheOperativeKey: a container that carries only its
+// request-patch map (or only the level map) states no fact for the group AND
+// clears nothing — it is addressed through the same operative key, so a
+// patch-only rule must fall through rather than be classified as a clear.
+func TestDeclaredGroupsReadsTheOperativeKey(t *testing.T) {
+	config := map[string]any{
+		"options": map[string]any{
+			// A limit's fact is `max`; the patch map alone says nothing about
+			// the number.
+			"maxOutputTokens": map[string]any{"map": map[string]any{"": map[string]any{}}},
+			// A level set's fact is `values`; the patch map is how it is sent.
+			"reasoningLevel": map[string]any{"map": map[string]any{
+				"off":  map[string]any{},
+				"high": map[string]any{"reasoning_effort": "high"},
+			}},
+		},
+	}
+	groups := declaredGroups(config)
+	if groups.MaxOutputTokens || groups.Reasoning {
+		t.Fatalf("declaredGroups = %+v; a container without its operative key states nothing", groups)
+	}
+	// The same shape must not be counted as addressed: a patch-only rule is
+	// neither a declaration nor a clear, so the group falls through.
+	if addressed := addressedGroups(config); addressed.MaxOutputTokens || addressed.Reasoning {
+		t.Fatalf("addressedGroups = %+v; a patch-only container addresses no group", addressed)
+	}
+
+	// The stated shapes: a number (including 0) and a present array (including
+	// an empty one).
+	config["options"] = map[string]any{
+		"maxOutputTokens": map[string]any{"max": 0},
+		"reasoningLevel":  map[string]any{"values": []any{}},
+	}
+	groups = declaredGroups(config)
+	if !groups.MaxOutputTokens || !groups.Reasoning {
+		t.Fatalf("declaredGroups = %+v, want both groups stated", groups)
+	}
+	if addressed := addressedGroups(config); !addressed.MaxOutputTokens || !addressed.Reasoning {
+		t.Fatalf("addressedGroups = %+v, want both groups addressed", addressed)
+	}
+
+	// An explicitly null fact key is addressed (that is a clear) while a stated
+	// container is addressed through its key too.
+	nullKey := map[string]any{"options": map[string]any{
+		"maxOutputTokens": map[string]any{"max": nil},
+		"reasoningLevel":  map[string]any{"values": nil},
+	}}
+	if addressed := addressedGroups(nullKey); !addressed.MaxOutputTokens || !addressed.Reasoning {
+		t.Fatalf("addressedGroups = %+v; an explicit null operative key is addressed", addressed)
+	}
+	if groups := declaredGroups(nullKey); groups.MaxOutputTokens || groups.Reasoning {
+		t.Fatalf("declaredGroups = %+v; an explicit null states nothing", groups)
+	}
+}
+
+// TestExactModelDeclarationPatchOnlyContainerIsNotAClear: the review's P1. A
+// tenant rule that only rewrites the limit's request patch (`maxOutputTokens:
+// {map: …}`) must leave the output group to the catalog: the declaration claims
+// nothing for it and clears nothing, because the resolved execution still sends
+// the catalog's 8192 with that patch. Before the fix the group was classified as
+// cleared, so a user row reported 0 while the view executed 8192.
+func TestExactModelDeclarationPatchOnlyContainerIsNotAClear(t *testing.T) {
+	const baseURL = "https://gw.example/v1"
+	document := map[string]any{
+		"schemaVersion": 1,
+		"providers": []any{
+			testProvider("openai", APITypeOpenAIResponses, baseURL, "OPENAI_KEY", "gpt-5"),
+		},
+		"providerModelRules": []any{map[string]any{
+			"providerId": "openai",
+			"modelId":    "gpt-5",
+			"config": map[string]any{
+				"properties": map[string]any{"contextWindow": 64000},
+				"options": map[string]any{"maxOutputTokens": map[string]any{
+					"map": map[string]any{"": map[string]any{}, "long": map[string]any{"max_tokens": 2048}},
+				}},
+			},
+		}},
+	}
+	raw, err := json.Marshal(document)
+	if err != nil {
+		t.Fatalf("marshal document: %v", err)
+	}
+	declaration := ExactModelDeclaration(raw, "openai", APITypeOpenAIResponses, baseURL, "gpt-5")
+	if declaration.MaxOutputTokens {
+		t.Fatalf("a patch-only container states no output limit: %+v", declaration)
+	}
+	if declaration.Cleared.MaxOutputTokens {
+		t.Fatalf("a patch-only container clears nothing: %+v", declaration.Cleared)
+	}
+	if !declaration.ContextWindow || !declaration.Capability() {
+		t.Fatalf("the declared window keeps the row user-sourced: %+v", declaration)
+	}
+
+	// The execution view keeps the catalog's limit and its patch map.
+	decoded, err := decodeJSONObject(raw)
+	if err != nil {
+		t.Fatalf("decode document: %v", err)
+	}
+	// The test catalog's baseline (128K/8192/4 levels) is what both views read:
+	// the probe's embedded catalog names openai/gpt-5 with the same facts.
+	cat := loadTestCatalog(t, testCatalogDoc([]any{
+		testProvider("openai", APITypeOpenAIResponses, baseURL, "OPENAI_KEY", "gpt-5"),
+	}))
+	resolution := resolveFrom(t, cat, mustOverlay(t, decoded, LegacyAgent{}))
+	view := mustFindModel(t, resolution, "openai", "gpt-5")
+	if view.Options.MaxOutputTokens.Max != 8192 {
+		t.Fatalf("executed max = %d, want the catalog's 8192", view.Options.MaxOutputTokens.Max)
+	}
+
+	// The probe row reports that executed number, not a cleared 0.
+	row := BuildProbeModels("openai", APITypeOpenAIResponses, []ProbeModelInput{{
+		ModelID: "gpt-5",
+		Declared: &ProbeModelFacts{
+			ContextWindow:   view.Properties.ContextWindow,
+			MaxOutputTokens: view.Options.MaxOutputTokens.Max,
+			Reasoning: &ReasoningFacts{
+				Supported: len(view.Options.ReasoningLevel.Values) > 0,
+				Levels:    append([]string{}, view.Options.ReasoningLevel.Values...),
+			},
+			SupportsTools: &view.Properties.SupportsToolCall,
+		},
+		Declaration: declaration,
+	}})[0]
+	if row.MaxOutputTokens != view.Options.MaxOutputTokens.Max {
+		t.Fatalf("row max = %d, executed = %d; a patch-only group must fall through", row.MaxOutputTokens, view.Options.MaxOutputTokens.Max)
+	}
+	// The reasoning vocabulary was never addressed either: it comes from the
+	// catalog, so the row keeps its levels.
+	if !row.SupportsReasoning || len(row.ReasoningLevels) == 0 {
+		t.Fatalf("row reasoning = %v %v, want the catalog vocabulary", row.SupportsReasoning, row.ReasoningLevels)
+	}
+	if row.ContextWindow != 64000 {
+		t.Fatalf("contextWindow = %d, want the declared 64000", row.ContextWindow)
+	}
+}
+
+// TestBuildProbeModelsReportsDeclaredZeroOverCatalog: a declaration that states
+// a zero limit is what would execute, so a user-sourced row reports 0 instead
+// of borrowing the catalog's number. The row-assignment order guards ("> 0")
+// keep 0 rather than turning it into a gap.
+func TestBuildProbeModelsReportsDeclaredZeroOverCatalog(t *testing.T) {
+	zero := ProbeModelFacts{ContextWindow: 0, MaxOutputTokens: 0}
+	rows := BuildProbeModels("openai", APITypeOpenAIResponses, []ProbeModelInput{{
+		ModelID:     "gpt-5",
+		Declared:    &zero,
+		Declaration: ModelDeclaration{DeclarationGroups: DeclarationGroups{ContextWindow: true, MaxOutputTokens: true}},
+	}})
+	row := rows[0]
+	if row.Source != ProbeSourceUser {
+		t.Fatalf("source = %q, want user (the declaration is what executes)", row.Source)
+	}
+	if row.ContextWindow != 0 || row.MaxOutputTokens != 0 {
+		t.Fatalf("declared zeros must not be replaced by the catalog: %+v", row)
+	}
+}
+
+// TestBuildProbeModelsReportsReasoningValuesEmptyAsStated: `values: []` is a
+// declared no-level-vocabulary fact, so the user row reports no reasoning and
+// does not inherit the catalog's levels.
+func TestBuildProbeModelsReportsReasoningValuesEmptyAsStated(t *testing.T) {
+	declared := &ProbeModelFacts{
+		ContextWindow: 64000,
+		Reasoning:     &ReasoningFacts{Supported: false, Levels: []string{}},
+	}
+	rows := BuildProbeModels("openai", APITypeOpenAIResponses, []ProbeModelInput{{
+		ModelID:     "gpt-5",
+		Declared:    declared,
+		Declaration: ModelDeclaration{DeclarationGroups: DeclarationGroups{ContextWindow: true, Reasoning: true}},
+	}})
+	row := rows[0]
+	if row.Source != ProbeSourceUser {
+		t.Fatalf("source = %q, want user", row.Source)
+	}
+	if row.SupportsReasoning || len(row.ReasoningLevels) != 0 {
+		t.Fatalf("values:[] is a stated empty vocabulary, not a catalog gap: %+v", row)
+	}
+}
+
+// TestBuildProbeModelsClearOnlyNestedMaxFallsBack: the #100 boundary stays. A
+// document whose only statement for the model is a nested max clear declares
+// nothing, so the whole row falls through the chain and the catalog's cap
+// applies to the report (the executed value is still 0).
+func TestBuildProbeModelsClearOnlyNestedMaxFallsBack(t *testing.T) {
+	document := exactDeclarationDocument(t, map[string]any{
+		"providerModelRules": []any{map[string]any{
+			"providerId": "gw",
+			"modelId":    "m1",
+			"config": map[string]any{"options": map[string]any{
+				"maxOutputTokens": map[string]any{"max": nil},
+			}},
+		}},
+	})
+	declaration := ExactModelDeclaration(document, "gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "m1")
+	if declaration.Capability() {
+		t.Fatalf("a clear-only nested max declares nothing: %+v", declaration)
+	}
+	if !declaration.Cleared.MaxOutputTokens {
+		t.Fatalf("cleared set = %+v, want maxOutputTokens", declaration.Cleared)
+	}
+	// BuildProbeModels with the resolved facts of a document that declares
+	// nothing (the caller passes Declaration{} for a non-capability document,
+	// which is what servicehost does for a clear-only rule).
+	rows := BuildProbeModels("gw", APITypeOpenAIChatCompletions, []ProbeModelInput{{
+		ModelID:     "m1",
+		Declared:    &ProbeModelFacts{ContextWindow: 128000, MaxOutputTokens: 0},
+		Declaration: ModelDeclaration{},
+	}})
+	row := rows[0]
+	if row.Source != ProbeSourceHeuristic {
+		t.Fatalf("source = %q; a clear-only document must not label the row", row.Source)
+	}
+	if row.MaxOutputTokens != HeuristicMaxOutputTokens {
+		t.Fatalf("maxOutputTokens = %d, want the conservative fallback", row.MaxOutputTokens)
+	}
+}
+
+// TestBuildProbeModelsClaimedGroupWithoutItsFactFallsThrough: the claimed set
+// and the facts slice come from different producers (the declaration view and
+// the resolved view), so a claim can arrive without a fact for a pointer- or
+// slice-shaped group. Only the value-shaped groups (context window, output
+// limit) carry their fact in the number and are answerable at zero; a claimed
+// group with no fact must keep falling through, or the zero fact would blank a
+// capability the model does have.
+func TestBuildProbeModelsClaimedGroupWithoutItsFactFallsThrough(t *testing.T) {
+	rows := BuildProbeModels("openai", APITypeOpenAIResponses, []ProbeModelInput{{
+		ModelID:     "gpt-5",
+		Declared:    &ProbeModelFacts{ContextWindow: 64000},
+		Declaration: ModelDeclaration{DeclarationGroups: DeclarationGroups{ContextWindow: true, Reasoning: true}},
+	}})
+	row := rows[0]
+	if row.Source != ProbeSourceUser {
+		t.Fatalf("source = %q, want user (the window is declared)", row.Source)
+	}
+	if row.ContextWindow != 64000 {
+		t.Fatalf("contextWindow = %d", row.ContextWindow)
+	}
+	// The claimed-but-absent group falls through to the catalog's vocabulary
+	// instead of being blanked by the user layer's zero fact.
+	if !row.SupportsReasoning || len(row.ReasoningLevels) != 4 {
+		t.Fatalf("claimed group without a fact = %+v, want the catalog vocabulary", row)
+	}
+}
+
 func TestBuildProbeModelsSkipsEmptyIDs(t *testing.T) {
 	rows := BuildProbeModels("gw", APITypeOpenAIChatCompletions, []ProbeModelInput{
 		{ModelID: "  "},
