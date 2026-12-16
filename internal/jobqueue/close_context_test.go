@@ -1,30 +1,33 @@
 package jobqueue
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 )
 
-// TestCloseContextHonorsDeadline pins the teardown seam issue #98 needs: a live
-// job whose cancellation does not settle must not hold CloseContext past the
-// caller's shutdown deadline. The manager still joins its own goroutines (a
-// zero WaitGroup here), so the store close that follows cannot race a job
-// writer.
+const testDeadline = 25 * time.Millisecond
+const testDeadlineSlack = 300 * time.Millisecond
+
 func TestCloseContextHonorsDeadline(t *testing.T) {
 	manager := &Manager{
 		live: map[uuid.UUID]*liveJob{},
 		stop: make(chan struct{}),
 	}
 	manager.live[uuid.New()] = &liveJob{
-		done:   make(chan struct{}), // never settles
+		done:   make(chan struct{}),
 		cancel: func() {},
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), testDeadline)
 	defer cancel()
+	bound := testDeadline + testDeadlineSlack
 
+	start := time.Now()
 	done := make(chan struct{})
 	go func() {
 		manager.CloseContext(ctx)
@@ -32,7 +35,10 @@ func TestCloseContextHonorsDeadline(t *testing.T) {
 	}()
 	select {
 	case <-done:
-	case <-time.After(2 * time.Second):
+		if elapsed := time.Since(start); elapsed > bound {
+			t.Fatalf("CloseContext returned after %s, want within %s of the %s deadline", elapsed, bound, testDeadline)
+		}
+	case <-time.After(bound):
 		t.Fatal("CloseContext blocked past the caller's deadline")
 	}
 	if !manager.closed {
@@ -45,27 +51,24 @@ func TestCloseContextHonorsDeadline(t *testing.T) {
 	}
 }
 
-// TestCloseContextJoinsWithinDeadlineWithStuckGoroutine pins the join bound the
-// exit budget depends on: even a job whose goroutine never settles must not
-// hold CloseContext past the caller's deadline. The manager logs and returns;
-// the desktop host's grace then ends the process instead of hanging inside
-// wg.Wait forever.
 func TestCloseContextJoinsWithinDeadlineWithStuckGoroutine(t *testing.T) {
+	var logs bytes.Buffer
 	manager := &Manager{
-		live: map[uuid.UUID]*liveJob{},
-		stop: make(chan struct{}),
+		live:   map[uuid.UUID]*liveJob{},
+		stop:   make(chan struct{}),
+		logger: slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelWarn})),
 	}
-	// A wg-counted goroutine that never releases until the test ends:
-	// cancellation cannot make it settle, so only a bounded wait can return.
-	manager.wg.Add(1)
-	defer manager.wg.Done()
+	manager.addGoroutine()
+	defer manager.doneGoroutine()
 	manager.live[uuid.New()] = &liveJob{
-		done:   make(chan struct{}), // never settles
+		done:   make(chan struct{}),
 		cancel: func() {},
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), testDeadline)
 	defer cancel()
+	bound := testDeadline + testDeadlineSlack
 
+	start := time.Now()
 	done := make(chan struct{})
 	go func() {
 		manager.CloseContext(ctx)
@@ -73,14 +76,42 @@ func TestCloseContextJoinsWithinDeadlineWithStuckGoroutine(t *testing.T) {
 	}()
 	select {
 	case <-done:
-	case <-time.After(2 * time.Second):
+		if elapsed := time.Since(start); elapsed > bound {
+			t.Fatalf("CloseContext returned after %s, want within %s of the %s deadline", elapsed, bound, testDeadline)
+		}
+	case <-time.After(bound):
 		t.Fatal("CloseContext blocked on wg.Wait past the caller's deadline")
 	}
-	// The manager must have cancelled the job flush contexts before returning:
-	// a real blocked upload/capture observes this cancellation.
+	if got := manager.AbandonedJoins(); got != 1 {
+		t.Fatalf("AbandonedJoins() = %d, want 1", got)
+	}
+	if !strings.Contains(logs.String(), "bash job goroutines abandoned after the teardown budget") {
+		t.Fatalf("warning log missing the abandoned-goroutine record; log:\n%s", logs.String())
+	}
 	select {
 	case <-manager.flushStopContext().Done():
 	default:
 		t.Fatal("CloseContext returned without cancelling the job flush contexts")
+	}
+}
+
+// TestCloseContextDoesNotRecordAbandonedWhenAllGoroutinesJoined pins the
+// precedence when the caller deadline is already spent and the manager has no
+// goroutines left: the join completed, so no abandonment is recorded or logged.
+func TestCloseContextDoesNotRecordAbandonedWhenAllGoroutinesJoined(t *testing.T) {
+	var logs bytes.Buffer
+	manager := &Manager{
+		live:   map[uuid.UUID]*liveJob{},
+		stop:   make(chan struct{}),
+		logger: slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelWarn})),
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Nanosecond)
+	defer cancel()
+	manager.CloseContext(ctx)
+	if got := manager.AbandonedJoins(); got != 0 {
+		t.Fatalf("AbandonedJoins() = %d, want 0 when all goroutines joined", got)
+	}
+	if logs.Len() != 0 {
+		t.Fatalf("joined teardown logged abandonment: %s", logs.String())
 	}
 }

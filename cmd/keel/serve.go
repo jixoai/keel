@@ -1930,7 +1930,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// keys and cookie sessions are both resolved by the same auth controller, so
 	// there is exactly one place that decides "who is calling".
 	quotaEdge := &edgeQuotaMiddleware{Edge: edge, Next: dispatch}
-	var handler http.Handler = product.auth.wrap(quotaEdge)
+	handler, handlers := instrumentHandler(product.auth.wrap(quotaEdge))
 
 	hs := &http.Server{
 		Addr:              opts.Addr,
@@ -1999,13 +1999,13 @@ drainWait:
 	defer shutdownCancel()
 	if err := hs.Shutdown(shutdownCtx); err != nil {
 		log.Warn("shutdown", "err", err)
-		// Shutdown leaves active connections and their handlers running when the
-		// deadline expires. Close drops those connections so the store close
-		// behind this teardown is not racing a handler still writing, and the
-		// request contexts cancel the handlers instead of leaving them to finish
-		// after the process has moved on.
+		// Shutdown leaves active handlers running past its deadline. Close drops
+		// connections, cancelling request contexts, but does not join handlers.
 		if closeErr := hs.Close(); closeErr != nil {
 			log.Warn("force close http server", "err", closeErr)
+		}
+		if remaining := handlers.wait(teardown.ctx); remaining > 0 {
+			log.Warn("http handlers abandoned after the teardown budget", "active", remaining, "err", teardown.ctx.Err())
 		}
 	}
 	// The notification read path detaches its fallback sweep (#349 stage 4,

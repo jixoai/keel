@@ -292,10 +292,10 @@ drain notification sweeps, close stores/plugins — all phases drawing from one
 context-aware closers: product 10s + service loadout 10s + bash manager 15s +
 a 10s store reserve). The store close (SQLite WAL checkpoint) is the deliberate
 exception: it still runs after the budget is spent, covered by the reserve and
-the supervisor's margin, so a blocked job upload/capture is cancelled and
-joined instead of pushing the host past its grace. The forced threshold is the
-73s supervisor grace (63s + 10s margin), not the 63s budget:
-the native subtree is terminated only when the teardown overruns the grace.
+the supervisor's margin. Blocked job settle is bounded-joined; a stuck goroutine
+is recorded as abandoned (AbandonedJoins + warning), as is a handler still active
+after a forced close. The forced threshold is the 73s supervisor grace (63s + 10s
+margin), not the 63s budget: the native subtree is terminated only past the grace.
 Requirements for a release build:
 
 - the request is loopback-only and token-authoritative; `serve`/`daemon` answer

@@ -25,6 +25,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -46,6 +47,16 @@ const (
 	// serveCloserBudget) instead of guessing.
 	CloseWait = 15 * time.Second
 )
+
+// closedStartFinishWait bounds the terminal write a start racing Close still
+// performs: it runs on the manager's flush context (canceled by CloseContext)
+// capped by this timeout, never an unbounded context.
+const closedStartFinishWait = 5 * time.Second
+
+// closeJoinReserve is the slice of the caller's remaining teardown budget kept
+// back from the final-settle wait so cancelFlush plus the bounded join can run
+// inside the same deadline.
+const closeJoinReserve = 2 * time.Second
 
 // ErrLimit reports that the global or per-group running cap is reached. The
 // caller refuses the new job; existing jobs keep running.
@@ -180,9 +191,12 @@ type Manager struct {
 	store  *store.Store
 	bridge *bashbridge.Bridge
 	upload *blob.Uploader
-	tenant uuid.UUID
-	now    func() time.Time
-	logger *slog.Logger
+	// uploadOverride replaces upload for tests that need a blocking Put to
+	// prove the output sink's cancel branch bounds Close.
+	uploadOverride outputUploader
+	tenant         uuid.UUID
+	now            func() time.Time
+	logger         *slog.Logger
 
 	maxGlobal   int
 	maxPerGroup int
@@ -198,6 +212,15 @@ type Manager struct {
 	stop      chan struct{}
 	wg        sync.WaitGroup
 	closeOnce sync.Once
+
+	// abandonedJoins counts teardown join deadlines that expired while job
+	// goroutines were still running. A context-aware goroutine stops on
+	// cancelFlush; one that ignores cancellation is recorded here and in the
+	// warning log, then abandoned (not joined).
+	abandonedJoins atomic.Int64
+	// activeGoroutines mirrors wg's count so joinGoroutines can tell an empty
+	// manager from a stuck goroutine when the join deadline has already passed.
+	activeGoroutines atomic.Int64
 
 	// flushStop is the manager-owned cancellation source of every job's final
 	// settle (output upload, workspace capture, terminal write). CloseContext
@@ -273,6 +296,19 @@ func New(opts Options) (*Manager, error) {
 	}, nil
 }
 
+// sinkUploader returns the output uploader for new sinks, honoring a test
+// override and returning a nil interface (not a typed nil pointer) when blobs
+// are disabled.
+func (m *Manager) sinkUploader() outputUploader {
+	if m.uploadOverride != nil {
+		return m.uploadOverride
+	}
+	if m.upload == nil {
+		return nil
+	}
+	return m.upload
+}
+
 // flushStopContext is the manager-owned cancellation source of every job's
 // final settle. It is created lazily because a Manager literal in a test may
 // never start a job.
@@ -321,7 +357,7 @@ func (m *Manager) Start(ctx context.Context) error {
 			m.logger.Info("converged bash jobs from a previous harness process",
 				"count", len(converged), "reason", ReasonHarnessRestart)
 		}
-		m.wg.Add(1)
+		m.addGoroutine()
 		go m.sweeper(ctx)
 	})
 	return startErr
@@ -337,7 +373,7 @@ func (m *Manager) convergeOnStart(ctx context.Context) ([]store.BashJob, error) 
 }
 
 func (m *Manager) sweeper(ctx context.Context) {
-	defer m.wg.Done()
+	defer m.doneGoroutine()
 	ticker := time.NewTicker(m.sweep)
 	defer ticker.Stop()
 	for {
@@ -429,8 +465,8 @@ func (m *Manager) runSync(ctx context.Context, tenantID uuid.UUID, req RunReques
 	if err != nil {
 		return RunResult{}, err
 	}
-	stdout := newOutputSink(uploadCtx, m.upload, tenantID, m.bridge.NewBounded())
-	stderr := newOutputSink(uploadCtx, m.upload, tenantID, m.bridge.NewBounded())
+	stdout := newOutputSink(uploadCtx, m.sinkUploader(), tenantID, m.bridge.NewBounded())
+	stderr := newOutputSink(uploadCtx, m.sinkUploader(), tenantID, m.bridge.NewBounded())
 	result, runErr := session.Run(ctx, bashbridge.RunSpec{
 		Command: req.Command,
 		WorkDir: req.Cwd,
@@ -506,8 +542,8 @@ func (m *Manager) startJob(ctx context.Context, tenantID, sessionID uuid.UUID, r
 		flushCancel:  flushCancel,
 		done:         make(chan struct{}),
 		stopProgress: make(chan struct{}),
-		stdout:       newOutputSink(uploadCtx, m.upload, tenantID, m.bridge.NewBounded()),
-		stderr:       newOutputSink(uploadCtx, m.upload, tenantID, m.bridge.NewBounded()),
+		stdout:       newOutputSink(uploadCtx, m.sinkUploader(), tenantID, m.bridge.NewBounded()),
+		stderr:       newOutputSink(uploadCtx, m.sinkUploader(), tenantID, m.bridge.NewBounded()),
 	}
 	m.mu.Lock()
 	if m.closed {
@@ -517,23 +553,31 @@ func (m *Manager) startJob(ctx context.Context, tenantID, sessionID uuid.UUID, r
 		flushCancel()
 		_ = living.stdout.Close()
 		_ = living.stderr.Close()
-		_, _ = m.store.FinishBashJob(context.Background(), tenantID, jobID, store.BashJobFinish{
+		// Record the refused row on the manager's flush context capped by a
+		// short timeout: bounded by the teardown (cancelFlush cancels it) and
+		// never an unbounded Background write against a closing store.
+		finishCtx, finishCancel := context.WithTimeout(m.flushStopContext(), closedStartFinishWait)
+		if _, err := m.store.FinishBashJob(finishCtx, tenantID, jobID, store.BashJobFinish{
 			Status: store.BashJobInterrupted,
 			Reason: ReasonHarnessShutdown,
-		})
+		}); err != nil && m.logger != nil {
+			m.logger.Warn("record interrupted bash job refused after close",
+				"job", jobID.String(), "tenant_id", tenantID, "err", err)
+		}
+		finishCancel()
 		return nil, ErrClosed
 	}
 	m.live[jobID] = living
-	m.wg.Add(1)
+	m.addGoroutine()
 	m.mu.Unlock()
 
 	go func() {
-		defer m.wg.Done()
+		defer m.doneGoroutine()
 		defer flushCancel()
 		progressDone := make(chan struct{})
-		m.wg.Add(1)
+		m.addGoroutine()
 		go func() {
-			defer m.wg.Done()
+			defer m.doneGoroutine()
 			defer close(progressDone)
 			m.progressLoop(jobCtx, living)
 		}()
@@ -846,8 +890,8 @@ func (m *Manager) CancelSession(ctx context.Context, tenantID, sessionID uuid.UU
 	return canceled, nil
 }
 
-// Close cancels every live job (interrupted: harness shutdown) and joins the
-// manager's goroutines. It is bounded by CloseWait; see CloseContext.
+// Close cancels every live job (interrupted: harness shutdown) and bounded-joins
+// the manager's goroutines (at most CloseWait; see CloseContext).
 func (m *Manager) Close() { m.CloseContext(context.Background()) }
 
 // closeJoinWait is how long Close (a caller with no deadline) waits for job
@@ -860,10 +904,12 @@ const closeJoinWait = 5 * time.Second
 // CloseContext is Close bounded by the caller's teardown deadline. It cancels
 // every live job, gives its final settle (output upload, workspace capture,
 // terminal write) up to min(CloseWait, remaining ctx), then cancels the settle
-// contexts so a blocked job goroutine cannot outlive the host's budget. The
-// goroutines are joined within the same deadline: the store close that follows
-// must not race a still-running job writer, and the host's desktop grace must
-// still reach store.Close and its WAL checkpoint.
+// contexts. Context-aware goroutines stop on that cancellation and get a
+// bounded join inside the same deadline before the store close. A goroutine
+// that ignores cancellation past the deadline is not waited on forever:
+// instead it is recorded as abandoned (AbandonedJoins plus a warning log naming
+// the live jobs) and the teardown proceeds; such a writer may still be alive
+// when the store closes, with the host grace as the only later bound.
 func (m *Manager) CloseContext(ctx context.Context) {
 	m.closeOnce.Do(func() {
 		m.mu.Lock()
@@ -882,8 +928,19 @@ func (m *Manager) CloseContext(ctx context.Context) {
 			if remaining < 0 {
 				remaining = 0
 			}
-			if remaining < wait {
-				wait = remaining
+			// Keep a slice of the remaining budget for the bounded join after
+			// cancelFlush: a context-aware goroutine that only unblocks on
+			// cancellation must still be joined inside the same deadline.
+			reserve := remaining / 4
+			if reserve > closeJoinReserve {
+				reserve = closeJoinReserve
+			}
+			settle := remaining - reserve
+			if settle < 0 {
+				settle = 0
+			}
+			if settle < wait {
+				wait = settle
 			}
 		}
 		// One broadcast channel: a fired timer must release every job's select,
@@ -908,10 +965,25 @@ func (m *Manager) CloseContext(ctx context.Context) {
 	})
 }
 
-// joinGoroutines waits for the manager's goroutines after cancelFlush. The
-// caller's deadline is the bound; Close (no deadline) gets closeJoinWait so a
-// pathological goroutine cannot hang a test cleanup forever.
+func (m *Manager) addGoroutine() {
+	m.wg.Add(1)
+	m.activeGoroutines.Add(1)
+}
+
+func (m *Manager) doneGoroutine() {
+	m.activeGoroutines.Add(-1)
+	m.wg.Done()
+}
+
+// joinGoroutines gives the manager's goroutines a bounded join after
+// cancelFlush. The caller's deadline is the bound; Close (no deadline) gets
+// closeJoinWait so a pathological goroutine cannot hang a test cleanup forever.
+// A goroutine that ignores cancellation is recorded as abandoned and left
+// running instead of being waited on forever.
 func (m *Manager) joinGoroutines(ctx context.Context) {
+	if m.activeGoroutines.Load() == 0 {
+		return
+	}
 	joined := make(chan struct{})
 	go func() {
 		m.wg.Wait()
@@ -926,12 +998,22 @@ func (m *Manager) joinGoroutines(ctx context.Context) {
 	select {
 	case <-joined:
 	case <-waitCtx.Done():
+		if m.activeGoroutines.Load() == 0 {
+			return
+		}
+		m.abandonedJoins.Add(1)
 		if m.logger != nil {
-			m.logger.Warn("bash job goroutines did not stop within the teardown budget",
-				"err", waitCtx.Err())
+			m.logger.Warn("bash job goroutines abandoned after the teardown budget",
+				"err", waitCtx.Err(), "live_jobs", len(m.liveSnapshot()))
 		}
 	}
 }
+
+// AbandonedJoins reports how many teardown joins expired with job goroutines
+// still running. A context-aware goroutine stops on cancelFlush; one that
+// ignores cancellation is recorded here and in the warning log, then left
+// abandoned (the store close that follows may race it).
+func (m *Manager) AbandonedJoins() int64 { return m.abandonedJoins.Load() }
 
 func (m *Manager) viewJob(job store.BashJob) JobView {
 	view := JobView{
