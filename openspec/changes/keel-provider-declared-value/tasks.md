@@ -18,9 +18,11 @@
       claimed group the caller supplies no fact for (a pointer- or slice-shaped
       group: the reasoning vocabulary, the modality set, the tool flag) keeps
       falling through rather than being blanked by the user layer's zero.
-- [x] 1.3 Keep `addressedGroups` a shape check (a limit's patch map still
-      addresses the output group) and document why: the merged config keeps the
-      lower layer's `max`, so the row reports that executed number.
+- [x] 1.3 Address a nested option group through the same operative key
+      `declaredGroups` reads, so the "addressed but not stated" rule can only
+      mean an explicit `null`: a container carrying only the request-patch map
+      is neither stated nor cleared, and the group falls through to the catalog
+      (the resolved view keeps the catalog's limit, so the row must report it).
 
 ## 2. Verification
 
@@ -32,13 +34,14 @@
 - [x] 2.2 `internal/servicehost/probe_exact_decl_test.go`: the same cases
       end to end through `ProbeProvider` and `resolution.Find`, including
       `contextWindow: 0`, `max: 0`, a nested max clear beside a declared window,
-      and the clear-only nested max falling back to `8192` while the view
-      executes `0`.
+      the patch-only container falling through, and the clear-only nested max
+      falling back to `8192` while the view executes `0`.
 - [x] 2.3 Mutation check: reverting 1.1 turns the nested-clear and empty-array
       tests red; reverting 1.2 turns the declared-zero tests red; reading
       `values: []` as absent turns the stated-empty tests red; dropping 1.2b
       (answering every claimed group) turns the claimed-without-fact test red
-      with a blanked reasoning vocabulary.
+      with a blanked reasoning vocabulary; reverting 1.3 (shape-only addressing)
+      turns the patch-only tests red with a row of 0 against an executed 8192.
 - [x] 2.4 `go test ./internal/modelcfg/... ./internal/harnessapi/...
       ./internal/servicehost/... -count=1`, plus the touched parity tests with
       `-count=3`; `go vet`, `gofmt -l`, `go build ./...`.

@@ -787,7 +787,9 @@ func TestExactModelDeclarationReasoningValuesStatesTheGroup(t *testing.T) {
 }
 
 // TestDeclaredGroupsReadsTheOperativeKey: a container that carries only its
-// request-patch map (or only the level map) states no fact for the group.
+// request-patch map (or only the level map) states no fact for the group AND
+// clears nothing — it is addressed through the same operative key, so a
+// patch-only rule must fall through rather than be classified as a clear.
 func TestDeclaredGroupsReadsTheOperativeKey(t *testing.T) {
 	config := map[string]any{
 		"options": map[string]any{
@@ -805,6 +807,11 @@ func TestDeclaredGroupsReadsTheOperativeKey(t *testing.T) {
 	if groups.MaxOutputTokens || groups.Reasoning {
 		t.Fatalf("declaredGroups = %+v; a container without its operative key states nothing", groups)
 	}
+	// The same shape must not be counted as addressed: a patch-only rule is
+	// neither a declaration nor a clear, so the group falls through.
+	if addressed := addressedGroups(config); addressed.MaxOutputTokens || addressed.Reasoning {
+		t.Fatalf("addressedGroups = %+v; a patch-only container addresses no group", addressed)
+	}
 
 	// The stated shapes: a number (including 0) and a present array (including
 	// an empty one).
@@ -815,6 +822,104 @@ func TestDeclaredGroupsReadsTheOperativeKey(t *testing.T) {
 	groups = declaredGroups(config)
 	if !groups.MaxOutputTokens || !groups.Reasoning {
 		t.Fatalf("declaredGroups = %+v, want both groups stated", groups)
+	}
+	if addressed := addressedGroups(config); !addressed.MaxOutputTokens || !addressed.Reasoning {
+		t.Fatalf("addressedGroups = %+v, want both groups addressed", addressed)
+	}
+
+	// An explicitly null fact key is addressed (that is a clear) while a stated
+	// container is addressed through its key too.
+	nullKey := map[string]any{"options": map[string]any{
+		"maxOutputTokens": map[string]any{"max": nil},
+		"reasoningLevel":  map[string]any{"values": nil},
+	}}
+	if addressed := addressedGroups(nullKey); !addressed.MaxOutputTokens || !addressed.Reasoning {
+		t.Fatalf("addressedGroups = %+v; an explicit null operative key is addressed", addressed)
+	}
+	if groups := declaredGroups(nullKey); groups.MaxOutputTokens || groups.Reasoning {
+		t.Fatalf("declaredGroups = %+v; an explicit null states nothing", groups)
+	}
+}
+
+// TestExactModelDeclarationPatchOnlyContainerIsNotAClear: the review's P1. A
+// tenant rule that only rewrites the limit's request patch (`maxOutputTokens:
+// {map: …}`) must leave the output group to the catalog: the declaration claims
+// nothing for it and clears nothing, because the resolved execution still sends
+// the catalog's 8192 with that patch. Before the fix the group was classified as
+// cleared, so a user row reported 0 while the view executed 8192.
+func TestExactModelDeclarationPatchOnlyContainerIsNotAClear(t *testing.T) {
+	const baseURL = "https://gw.example/v1"
+	document := map[string]any{
+		"schemaVersion": 1,
+		"providers": []any{
+			testProvider("openai", APITypeOpenAIResponses, baseURL, "OPENAI_KEY", "gpt-5"),
+		},
+		"providerModelRules": []any{map[string]any{
+			"providerId": "openai",
+			"modelId":    "gpt-5",
+			"config": map[string]any{
+				"properties": map[string]any{"contextWindow": 64000},
+				"options": map[string]any{"maxOutputTokens": map[string]any{
+					"map": map[string]any{"": map[string]any{}, "long": map[string]any{"max_tokens": 2048}},
+				}},
+			},
+		}},
+	}
+	raw, err := json.Marshal(document)
+	if err != nil {
+		t.Fatalf("marshal document: %v", err)
+	}
+	declaration := ExactModelDeclaration(raw, "openai", APITypeOpenAIResponses, baseURL, "gpt-5")
+	if declaration.MaxOutputTokens {
+		t.Fatalf("a patch-only container states no output limit: %+v", declaration)
+	}
+	if declaration.Cleared.MaxOutputTokens {
+		t.Fatalf("a patch-only container clears nothing: %+v", declaration.Cleared)
+	}
+	if !declaration.ContextWindow || !declaration.Capability() {
+		t.Fatalf("the declared window keeps the row user-sourced: %+v", declaration)
+	}
+
+	// The execution view keeps the catalog's limit and its patch map.
+	decoded, err := decodeJSONObject(raw)
+	if err != nil {
+		t.Fatalf("decode document: %v", err)
+	}
+	// The test catalog's baseline (128K/8192/4 levels) is what both views read:
+	// the probe's embedded catalog names openai/gpt-5 with the same facts.
+	cat := loadTestCatalog(t, testCatalogDoc([]any{
+		testProvider("openai", APITypeOpenAIResponses, baseURL, "OPENAI_KEY", "gpt-5"),
+	}))
+	resolution := resolveFrom(t, cat, mustOverlay(t, decoded, LegacyAgent{}))
+	view := mustFindModel(t, resolution, "openai", "gpt-5")
+	if view.Options.MaxOutputTokens.Max != 8192 {
+		t.Fatalf("executed max = %d, want the catalog's 8192", view.Options.MaxOutputTokens.Max)
+	}
+
+	// The probe row reports that executed number, not a cleared 0.
+	row := BuildProbeModels("openai", APITypeOpenAIResponses, []ProbeModelInput{{
+		ModelID: "gpt-5",
+		Declared: &ProbeModelFacts{
+			ContextWindow:   view.Properties.ContextWindow,
+			MaxOutputTokens: view.Options.MaxOutputTokens.Max,
+			Reasoning: &ReasoningFacts{
+				Supported: len(view.Options.ReasoningLevel.Values) > 0,
+				Levels:    append([]string{}, view.Options.ReasoningLevel.Values...),
+			},
+			SupportsTools: &view.Properties.SupportsToolCall,
+		},
+		Declaration: declaration,
+	}})[0]
+	if row.MaxOutputTokens != view.Options.MaxOutputTokens.Max {
+		t.Fatalf("row max = %d, executed = %d; a patch-only group must fall through", row.MaxOutputTokens, view.Options.MaxOutputTokens.Max)
+	}
+	// The reasoning vocabulary was never addressed either: it comes from the
+	// catalog, so the row keeps its levels.
+	if !row.SupportsReasoning || len(row.ReasoningLevels) == 0 {
+		t.Fatalf("row reasoning = %v %v, want the catalog vocabulary", row.SupportsReasoning, row.ReasoningLevels)
+	}
+	if row.ContextWindow != 64000 {
+		t.Fatalf("contextWindow = %d, want the declared 64000", row.ContextWindow)
 	}
 }
 

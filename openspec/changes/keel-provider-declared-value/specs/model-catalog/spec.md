@@ -36,18 +36,23 @@ cleared group MUST NOT make a row `user` on its own and MUST NOT borrow a lower
 layer's guess when the row is `user` because another group is declared: it MUST
 report the executed value (context/output `0`, capability `false`). A document
 whose only statement for the model is a clear declares no group; the whole row
-MUST fall through to the lower layers.
+MUST fall through to the lower layers. A clear exists only where the fact key is
+explicitly `null`: a rule that touches nothing but a group's request-patch map or
+level map addresses neither the fact nor a clear, so that group falls through to
+the lower layers and the row reports the executed value those layers supply.
 
 A nested option group states its fact only through its operative key, and the
 merged config MUST be read at that key: `options.maxOutputTokens` states the
 output limit only when `max` carries a value, and `options.reasoningLevel` states
-the level set only when `values` is present. A container carrying only the
-request-patch map (`maxOutputTokens.map`, `reasoningLevel.map`) states nothing
-about the fact. A `values: []` array is a stated "no level vocabulary" and MUST
-NOT be read as a clear; an absent or `null` `values` is a clear. The same
-reading applies to the `null` a clear leaves behind: a rule whose only statement
-for a nested group is `max: null` or `values: null` clears that group and MUST
-NOT credit it to the `user` layer.
+the level set only when `values` is present. The same operative key MUST decide
+whether the group is addressed: `max` or `values` present (with a value or with
+`null`) addresses the group, while a container carrying only the request-patch
+map (`maxOutputTokens.map`, `reasoningLevel.map`) neither states nor clears it.
+A `values: []` array is a stated "no level vocabulary" and MUST NOT be read as a
+clear; an absent or `null` `values` is a clear. The same reading applies to the
+`null` a clear leaves behind: a rule whose only statement for a nested group is
+`max: null` or `values: null` clears that group and MUST NOT credit it to the
+`user` layer.
 
 A stated value of `0` is a declaration, not a gap. A `user`-sourced row MUST
 report the declared zero of a group the declaration states (`contextWindow: 0`,
@@ -112,6 +117,15 @@ zero.
 - **THEN** the empty array is a declared group with no level vocabulary
 - **AND** the `null` is a cleared group, and only a sibling declared group can
   keep the row `source: user`
+
+#### Scenario: a patch-only container is neither a statement nor a clear
+
+- **WHEN** an exact rule declares `properties.contextWindow` and writes
+  `options.maxOutputTokens: {map: …}` — the request-patch map without `max`
+- **THEN** the output-limit group is neither declared nor cleared, so the row
+  reports the catalog's `8192` and its level vocabulary, exactly what the
+  resolved view executes
+- **AND** the declared window still keeps the row `source: user`
 
 #### Scenario: a declared zero is reported
 

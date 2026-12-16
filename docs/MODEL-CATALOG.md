@@ -182,11 +182,13 @@ reasoningLevels[], supportsImage, supportsTools, source}`。`models` 仍是纯 i
 `providerModelRules.contextWindow: null`）因此仍显示 `catalog 128000`，而执行值是
 `0`，这是"clear 不是声明"的预期边界，不在 P1-1 的修复范围内。
 
-嵌套容器的"声明"只认它的承载键（issue #106）：`options.maxOutputTokens` 只有
-`max` 有值才算声明了输出上限，`options.reasoningLevel` 只有 `values` 存在才算
-声明了思考档；只带请求补丁表（`maxOutputTokens.map` / `reasoningLevel.map`）的
-容器不声明任何事实。`values: []` 是"声明了没有档位"（仍然算声明），`values: null`
-与 `{max: null}` 是嵌套 clear（计入 `Cleared`，不 credit 给用户层）。反过来，声明
+嵌套容器的"声明"与"clear"都只认它的承载键（issue #106）：`options.maxOutputTokens`
+只有 `max` 出现（有数值或显式 `null`）才算"触及"输出上限，`options.reasoningLevel`
+只有 `values` 出现才算"触及"思考档；只带请求补丁表（`maxOutputTokens.map` /
+`reasoningLevel.map`）的容器**既不声明也不 clear**，该组整体回落到底层（报目录的
+`8192` 与档位词表，与执行值一致）——补丁表只决定"怎么发"，不决定"发多少"。
+`values: []` 是"声明了没有档位"（仍然算声明），`values: null` 与 `{max: null}` 是
+嵌套 clear（计入 `Cleared`，不 credit 给用户层）。反过来，声明
 的 `0` 是事实而不是缺口：用户行上 `contextWindow: 0`、`maxOutputTokens.max: 0`
 必须报 `0`，不能回落成目录的 `128000` / `8192`；`> 0` 的发布判定只适用于上游、
 目录与保守默认这三层。这个"0 即事实"只适用于事实就是数字本身的组：声明组里

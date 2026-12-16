@@ -557,10 +557,13 @@ func declaredGroups(config map[string]any) DeclarationGroups {
 // config does not state was cleared. Clearing a parent object (properties or
 // options) addresses the groups it contains.
 //
-// Address here is about the patch's shape, not its nested fact: a rule that
-// touches only a limit's request-patch map still addresses the output group,
-// because the merged config (which declaredGroups reads) keeps whatever max
-// the lower layers stated and the row must report that executed number.
+// A nested option group is addressed through its operative key, the same key
+// declaredGroups reads: `max` present (with a number or with null) addresses the
+// output limit, `values` present addresses the level set. A container carrying
+// only the request-patch map states nothing AND clears nothing: the fact key was
+// never touched, so the group falls through to the lower layers. Counting such a
+// container as addressed would classify a patch-only rule as a clear and make
+// the row report 0 where execution keeps the catalog's limit (issue #106 P1).
 func addressedGroups(patch map[string]any) DeclarationGroups {
 	var groups DeclarationGroups
 	switch properties := patch["properties"].(type) {
@@ -587,11 +590,23 @@ func addressedGroups(patch map[string]any) DeclarationGroups {
 	}
 	switch options := patch["options"].(type) {
 	case map[string]any:
-		if _, ok := options["maxOutputTokens"]; ok {
-			groups.MaxOutputTokens = true
+		if value, ok := options["maxOutputTokens"]; ok {
+			if value == nil {
+				groups.MaxOutputTokens = true
+			} else if limit, ok := value.(map[string]any); ok {
+				if _, present := limit["max"]; present {
+					groups.MaxOutputTokens = true
+				}
+			}
 		}
-		if _, ok := options["reasoningLevel"]; ok {
-			groups.Reasoning = true
+		if value, ok := options["reasoningLevel"]; ok {
+			if value == nil {
+				groups.Reasoning = true
+			} else if level, ok := value.(map[string]any); ok {
+				if _, present := level["values"]; present {
+					groups.Reasoning = true
+				}
+			}
 		}
 	case nil:
 		if _, present := patch["options"]; present {

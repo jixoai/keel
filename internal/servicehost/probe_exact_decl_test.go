@@ -362,8 +362,12 @@ func TestProviderProbeClearOnlyDocumentFallsBack(t *testing.T) {
 
 // TestProviderProbeNestedMaxNullIsAClear: clearing the output cap writes
 // `options.maxOutputTokens = {max:null}` while the same rule declares the
-// context window. The probe must classify the cap as cleared (not declared) and
-// report the executed 0, never the catalog's 8192.
+// context window. The probe MUST classify the cap as cleared (not declared).
+//
+// Which claim this pins: the declaration reading (declaredGroups) only. A
+// cleared group reports the executed 0 under both the pre-#106 and the #106
+// `pick`, because the clear is what the view executes either way; the
+// declared-zero reporting is pinned by TestProviderProbeDeclaredZero*.
 func TestProviderProbeNestedMaxNullIsAClear(t *testing.T) {
 	probe, service := exactDeclProbe(t, map[string]any{
 		"providerModelRules": []any{map[string]any{
@@ -579,5 +583,58 @@ func TestProviderProbeClearOnlyNestedMaxFallsBack(t *testing.T) {
 	}
 	if view.Baseline {
 		t.Fatal("a providerModelRules entry names the model, so it must not be baseline-derived")
+	}
+}
+
+// TestProviderProbePatchOnlyContainerFallsThrough (review P1, issue #106): a
+// tenant rule that only rewrites the output limit's request patch
+// (`maxOutputTokens: {map: …}`) while declaring the context window must leave
+// the output group to the catalog. The row and the resolved execution agree on
+// the catalog's 8192 and its level vocabulary; before the fix the group was
+// classified as cleared, so the row said 0 / no reasoning on a source=user row
+// while the view executed 8192 / [off..high].
+func TestProviderProbePatchOnlyContainerFallsThrough(t *testing.T) {
+	probe, service := exactDeclProbe(t, map[string]any{
+		"providerModelRules": []any{map[string]any{
+			"providerId": "gw",
+			"modelId":    exactDeclModelID,
+			"config": map[string]any{
+				"properties": map[string]any{"contextWindow": 64000},
+				"options": map[string]any{"maxOutputTokens": map[string]any{
+					// A patch-only container: how the limit is sent, not what it is.
+					"map": map[string]any{"": map[string]any{}, "long": map[string]any{"max_tokens": 2048}},
+				}},
+			},
+		}},
+	})
+	row := probeRow(t, probe, exactDeclModelID)
+	view, ok := service.resolution.Find("gw", exactDeclModelID)
+	if !ok {
+		t.Fatalf("model %s not resolved", exactDeclModelID)
+	}
+	if row.Source != modelcfg.ProbeSourceUser {
+		t.Fatalf("source = %q; the declared window keeps the row user", row.Source)
+	}
+	if row.ContextWindow != 64000 || view.Properties.ContextWindow != 64000 {
+		t.Fatalf("context window = %d / executed %d, want the declared 64000", row.ContextWindow, view.Properties.ContextWindow)
+	}
+	// The patch-only group falls through: both sides keep the catalog's limit.
+	if view.Options.MaxOutputTokens.Max != 8192 {
+		t.Fatalf("executed maxOutputTokens = %d, want the catalog's 8192", view.Options.MaxOutputTokens.Max)
+	}
+	if row.MaxOutputTokens != view.Options.MaxOutputTokens.Max {
+		t.Fatalf("row maxOutputTokens = %d, executed = %d; the row must not report a clear", row.MaxOutputTokens, view.Options.MaxOutputTokens.Max)
+	}
+	if row.SupportsReasoning != (len(view.Options.ReasoningLevel.Values) > 0) ||
+		strings.Join(row.ReasoningLevels, ",") != strings.Join(view.Options.ReasoningLevel.Values, ",") {
+		t.Fatalf("row reasoning = %v %v, executed = %v", row.SupportsReasoning, row.ReasoningLevels, view.Options.ReasoningLevel.Values)
+	}
+	declaration := modelcfg.ExactModelDeclaration(service.document, "gw",
+		modelcfg.APITypeOpenAIChatCompletions, exactDeclBaseURL(t, service, "gw"), exactDeclModelID)
+	if declaration.MaxOutputTokens || declaration.Cleared.MaxOutputTokens || declaration.Cleared.Reasoning {
+		t.Fatalf("a patch-only container states and clears nothing: %+v", declaration)
+	}
+	if !declaration.ContextWindow {
+		t.Fatalf("the declared window must stay declared: %+v", declaration)
 	}
 }
