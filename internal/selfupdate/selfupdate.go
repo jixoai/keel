@@ -82,6 +82,7 @@ type Result struct {
 	AssetSize       int64   `json:"assetSize,omitempty"`
 	AssetURL        string  `json:"-"`
 	ChecksumURL     string  `json:"-"`
+	ChecksumSHA256  string  `json:"-"` // from a strict release manifest; beats ChecksumURL
 	Staged          bool    `json:"staged,omitempty"`
 	Installed       bool    `json:"installed,omitempty"`
 	RestartRequired bool    `json:"restartRequired,omitempty"`
@@ -181,6 +182,10 @@ type releaseDoc struct {
 	Assets       []releaseAsset `json:"assets"`
 	DownloadBase string         `json:"-"`
 	Repo         string         `json:"-"`
+	// Digests maps an asset name to the SHA-256 a strict release manifest
+	// declared. When the manifest names the selected asset it is the canonical
+	// checksum and SHA256SUMS.txt is not fetched.
+	Digests map[string]string `json:"-"`
 }
 
 // New builds an updater and resolves the effective manifest, mirror and
@@ -302,8 +307,11 @@ func (u *Updater) Check(ctx context.Context) (Result, error) {
 		if size := u.assetSize(doc, assetName); size > 0 {
 			result.AssetSize = size
 		}
-		if sumsURL, ok := u.releaseAssetURL(doc, "SHA256SUMS.txt"); ok {
-			result.ChecksumURL = sumsURL
+		if digest := doc.Digests[assetName]; digest != "" {
+			result.ChecksumSHA256 = digest
+		}
+		if _, ok := u.releaseAssetURL(doc, "SHA256SUMS.txt"); ok || result.ChecksumSHA256 != "" {
+			result.ChecksumURL, _ = u.releaseAssetURL(doc, "SHA256SUMS.txt")
 			result.CanInstall = result.UpdateAvailable
 		}
 	}
@@ -325,18 +333,21 @@ func (u *Updater) Apply(ctx context.Context) (Result, error) {
 	if !result.UpdateAvailable {
 		return result, nil
 	}
-	if !result.CanInstall || result.AssetURL == "" || result.ChecksumURL == "" {
+	if !result.CanInstall || result.AssetURL == "" || (result.ChecksumURL == "" && result.ChecksumSHA256 == "") {
 		return result, fmt.Errorf("selfupdate: release %s has no installable asset for %s/%s", result.Latest, u.goos, u.goarch)
 	}
 
 	u.notifyStage(StageVerifying)
-	sums, err := u.getBytes(ctx, result.ChecksumURL, maxManifestBytes)
-	if err != nil {
-		return result, fmt.Errorf("selfupdate: download checksums: %w", err)
-	}
-	want, err := checksumFor(string(sums), result.AssetName)
-	if err != nil {
-		return result, err
+	want := result.ChecksumSHA256
+	if want == "" {
+		sums, err := u.getBytes(ctx, result.ChecksumURL, maxManifestBytes)
+		if err != nil {
+			return result, fmt.Errorf("selfupdate: download checksums: %w", err)
+		}
+		want, err = checksumFor(string(sums), result.AssetName)
+		if err != nil {
+			return result, err
+		}
 	}
 
 	u.notifyStage(StageDownloading)
@@ -473,38 +484,32 @@ func (u *Updater) assetList(doc releaseDoc, selected string) []Asset {
 }
 
 func (u *Updater) fetchRelease(ctx context.Context) (releaseDoc, *url.URL, error) {
+	// A strict JSON manifest is the canonical fact when the base serves one.
+	// The canonical release page has a `latest.json` sibling; a self-hosted
+	// release server is asked for the same derivation. A manifest that is
+	// present but invalid fails the check here instead of degrading to a page
+	// guess. No manifest (404, HTML, transport error) is not a failure: the
+	// page still answers below.
+	if candidate, ok := latestManifestURL(u.manifestURL); ok {
+		doc, finalURL, found, err := u.optionalDiscovery(ctx, candidate)
+		if err != nil {
+			return releaseDoc{}, nil, err
+		}
+		if found {
+			return doc, finalURL, nil
+		}
+	}
 	resp, body, err := u.getBytesResponse(ctx, u.manifestURL, maxManifestBytes, true)
 	if err != nil {
 		return releaseDoc{}, nil, fmt.Errorf("selfupdate: fetch release: %w", err)
 	}
-	var doc releaseDoc
-	if json.Unmarshal(body, &doc) == nil && strings.TrimSpace(doc.TagName) != "" {
-		if doc.Repo == "" {
-			doc.Repo = repoFromURL(resp.Request.URL)
-		}
-		return doc, resp.Request.URL, nil
-	}
-	// The public release page redirects to /releases/tag/<tag>. Derive the
-	// direct download base from that URL so no API token is needed. A mirror
-	// may make the final URL look nothing like GitHub, so the original manifest
-	// URL is also considered and is preferred for the download base.
-	tag, base, ok := releaseFromURL(resp.Request.URL)
-	if !ok {
-		if original, parseErr := url.Parse(u.manifestURL); parseErr == nil {
-			tag, base, ok = releaseFromURL(original)
-		}
+	doc, ok, reason, err := u.releaseDocFromResponse(body, resp.Request.URL)
+	if err != nil {
+		return releaseDoc{}, nil, err
 	}
 	if !ok {
-		return releaseDoc{}, nil, fmt.Errorf("selfupdate: cannot read a release tag from %s", redactURL(resp.Request.URL.String()))
-	}
-	if derived, ok := releaseBaseFromManifest(u.manifestURL, tag); ok {
-		base = derived
-	}
-	doc.TagName = tag
-	doc.DownloadBase = base
-	doc.Repo = repoFromURL(resp.Request.URL)
-	if doc.Repo == "" {
-		doc.Repo = repoFromURL(mustParseURL(u.manifestURL))
+		return releaseDoc{}, nil, fmt.Errorf("selfupdate: cannot read a release tag from %s: %s",
+			redactURL(resp.Request.URL.String()), reason)
 	}
 	return doc, resp.Request.URL, nil
 }
@@ -622,8 +627,14 @@ func isGitHubHost(u *url.URL) bool {
 }
 
 func (u *Updater) releaseAssetURL(doc releaseDoc, name string) (string, bool) {
+	// A strict manifest declares its assets and their URLs. Testing only those
+	// keeps a missing SHA256SUMS.txt from turning into a fabricated 404 URL.
+	declaredOnly := doc.Digests != nil
 	if asset, ok := assetByName(doc, name); ok && strings.TrimSpace(asset.BrowserDownloadURL) != "" {
 		return asset.BrowserDownloadURL, true
+	}
+	if declaredOnly {
+		return "", false
 	}
 	if doc.DownloadBase != "" {
 		return strings.TrimSuffix(doc.DownloadBase, "/") + "/" + name, true

@@ -100,6 +100,27 @@ KEEL_DOWNLOAD_MIRROR='https://mirror.example/fetch?url={url}' ./keel update
 ./keel update --mirror https://ghproxy.example/
 ```
 
+Discovery (which release is latest) goes through the same mirror rewrite and
+tries three sources in order: a JSON manifest at the release page's `.json`
+sibling (`.../releases/latest.json`), the page's redirect to
+`/releases/tag/<tag>`, and the page body when a proxy inlines it (200). A mirror
+that serves the manifest is answered from it — the canonical fact:
+
+```json
+{"tag": "v0.21.0",
+ "assets": [{"name": "keel-0.21.0-darwin-arm64.tar.gz", "url": "...", "size": 55000000, "sha256": "…"}],
+ "sha256": {"keel-0.21.0-darwin-arm64.tar.gz": "…"}}
+```
+
+`tag` must be `v?X.Y.Z`; asset names must be plain file names; a digest is 64
+hex characters. An asset URL must point at a GitHub host or the manifest's own
+host. Unknown fields are refused and a malformed manifest fails the check naming
+the manifest (it does not fall back to HTML). The inline page yields only a tag,
+and only under strict `jixoai/keel` / `vX.Y.Z` repository and domain checks;
+asset URLs still come from the configured manifest.
+
+The 302 path and the GitHub API `tag_name` document are unchanged.
+
 Only GitHub hosts are rewritten; local/self-hosted URLs pass through unchanged.
 Plain HTTP is accepted only for loopback (`localhost`, `127.0.0.1`, `::1`);
 every other update URL must be HTTPS. The checksum and the archive
