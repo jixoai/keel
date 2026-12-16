@@ -121,7 +121,9 @@ in `~/.cargo/bin` that ignores the variable (verified: bogus pin → exit 0) whi
       pair packages; split cargo/rustc directories are staged; the rustlib path
       is the host triple. A `!windows` real-process fixture runs genuine
       `#!/bin/sh` stubs through `execRun`, proving the pinned PATH wins and the
-      fork-ahead case is rejected. Mutation-checked: dropping
-      `assertPinnedToolchain` fails the fork tests, and dropping the
-      child-PATH resolution fails the real-process test.
+      fork-ahead case is rejected; it is hermetic (stub rustup/cargo/rustc, no
+      installed Rust, no host triple of its own) and verified on Linux with
+      `-race` in `golang:1.27.3` so it behaves identically on the CI runner.
+      Mutation-checked: dropping `assertPinnedToolchain` fails the fork tests,
+      and dropping the child-PATH resolution fails the real-process test.
 
