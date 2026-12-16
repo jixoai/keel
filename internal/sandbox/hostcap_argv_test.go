@@ -42,6 +42,16 @@ func TestHostCommandRelativeAndAttachedPathBypassesAreDenied(t *testing.T) {
 		t.Fatalf("bare relative path reached the host process: %q", result.Stdout)
 	}
 
+	// Repeating the path must not let a later occurrence bypass the check for
+	// the first one.
+	result, err = service.Run(context.Background(), caller, created.Name, RunRequest{Command: "reader secret.txt secret.txt"})
+	if CodeOf(err) != CodeDenied || !containsDenial(result.Denials, DenialFileRule) {
+		t.Fatalf("repeated relative deny: err=%v result=%+v", err, result)
+	}
+	if strings.Contains(result.Stdout, "arg=") {
+		t.Fatalf("repeated relative path reached the host process: %q", result.Stdout)
+	}
+
 	// The same path as an attached short-option value and a long flag value.
 	for _, command := range []string{"reader -f/etc/passwd", "reader --file=/etc/passwd"} {
 		result, err = service.Run(context.Background(), caller, created.Name, RunRequest{Command: command})
