@@ -48,7 +48,7 @@ sidebar: false
 | **Partial** | A token-level delta streamed beside the log; never stored, never replayed, carries no cursor. | `internal/httpapi/partials.go:5` |
 | **Compaction** | Replacing the oldest transcript span with a committed summary event; history is never edited. | `internal/compaction/compact.go` |
 | **Handoff** | Cross-process succession: new runtime, drain the old one, new epoch, continue from the ledger. | `docs/HANDOFF.md` |
-| **Decision** | The approval/question primitive: durable row, idempotent answer, bounded timeout. Not a kernel event kind. | `internal/harnessext/decisions.go:688` |
+| **Decision** | The approval/question primitive: durable row, idempotent answer, bounded timeout. Not a kernel event kind. | `internal/harnessext/decisions.go:692` |
 | **Trigger** | A scheduled or webhook-started turn (`interval`/`cron`/`webhook`) with idempotency keys and an audit trail. | `internal/harnessext/triggers.go:31` |
 | **Sub-agent** | A child session spawned by a tool or API call, with a budget and a structured result. | `internal/harnessext/subagent.go:22` |
 

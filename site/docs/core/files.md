@@ -48,7 +48,7 @@ instead of copying rows (`internal/fileplugin/fork.go:18`).
 
 File bytes are retained by the events that name them. `Collect` deletes objects no event references
 once they are older than the retention window — 24h by default
-(`internal/layerfs/store.go:27`, `internal/layerfs/store.go:525`). Unlike the blob sweeper,
+(`internal/layerfs/store.go:27`, `internal/layerfs/store.go:532`). Unlike the blob sweeper,
 `keel serve` does not schedule this sweep today, so treat reclamation as a maintenance step in the
 current shell.
 
@@ -160,7 +160,7 @@ middleware, which charges the declared size of `POST /v1/files`
 answer **429** (`internal/quota/edge.go:334`).
 
 The file plugin enforces the same idea one level down: layerfs caps stored bytes at the commit point
-of `Put`, so an over-quota write leaves no visible object (`internal/layerfs/store.go:250`), and the
+of `Put`, so an over-quota write leaves no visible object (`internal/layerfs/store.go:254`), and the
 tool surface reports `quota_exceeded` (`internal/fileplugin/types.go:34`).
 
 ## 9. Operating it

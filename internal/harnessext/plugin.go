@@ -24,6 +24,17 @@ import (
 // warning), never waited on without bound.
 const pluginStopTimeout = 2 * time.Second
 
+// pluginEffectStopTimeout bounds one declared Effect.Stop callback during
+// unload. It shares the same caller-budget rule and abandonment accounting as
+// pluginStopTimeout; the sidecar-process effect is the production consumer.
+const pluginEffectStopTimeout = 2 * time.Second
+
+// pluginStopDrainGrace is the small window after a stop budget in which a
+// ctx-aware callback can still return before it is recorded as abandoned. It
+// keeps "returned because the context expired" out of the abandonment counter
+// without letting an ignoring callback extend the close by more than this.
+const pluginStopDrainGrace = 10 * time.Millisecond
+
 // Agent plugin contract. A plugin is declarative: it declares what it provides,
 // what it requires, the tools it adds to the model, the hooks it subscribes to,
 // the triggers it owns and the effects it must clean up. Assembly is ordered and
@@ -222,6 +233,9 @@ type Runtime struct {
 	active     []*activatedPlugin
 	statuses   map[string]PluginStatus
 	closed     bool
+	// closeDone closes when the first Close finishes unloading; a concurrent
+	// second caller waits for it instead of returning mid-unload.
+	closeDone chan struct{}
 	// lifeCtx is the plugin lifetime: cancelled by Close, so a Start that spawned
 	// background work (a ticker, a subscription) stops with the runtime instead of
 	// with the activation call.
@@ -230,6 +244,9 @@ type Runtime struct {
 	// abandonedStops counts plugin Stop callbacks that outlived their unload
 	// budget; they are recorded and left behind instead of blocking Close.
 	abandonedStops atomic.Int64
+	// abandonedEffectStops counts declared Effect.Stop callbacks that outlived
+	// their unload budget (the sidecar-process effect is production code here).
+	abandonedEffectStops atomic.Int64
 }
 
 type activatedPlugin struct {
@@ -458,13 +475,13 @@ func (r *Runtime) activate(ctx context.Context, plugin *Plugin) (*activatedPlugi
 				Timeout: spec.Timeout,
 			})
 			if err != nil {
-				entry.cleanup(ctx, r.log, &r.abandonedStops)
+				r.cleanupEntry(entry, ctx)
 				return nil, fmt.Errorf("subscribe %s: %w", spec.Event, err)
 			}
 			entry.unsubs = append(entry.unsubs, unsub)
 		}
 	} else if len(plugin.Hooks) > 0 {
-		entry.cleanup(ctx, r.log, &r.abandonedStops)
+		r.cleanupEntry(entry, ctx)
 		return nil, errors.New("hook bus is not wired")
 	}
 
@@ -477,18 +494,18 @@ func (r *Runtime) activate(ctx context.Context, plugin *Plugin) (*activatedPlugi
 				spec.Owner = plugin.ID
 			}
 			if spec.Enabled && (spec.Kind == TriggerInterval || spec.Kind == TriggerCron) && spec.TenantID == "" {
-				entry.cleanup(ctx, r.log, &r.abandonedStops)
+				r.cleanupEntry(entry, ctx)
 				return nil, fmt.Errorf("trigger %s needs a tenantId", spec.ID)
 			}
 			stop, err := r.triggers.RegisterContext(ctx, spec)
 			if err != nil {
-				entry.cleanup(ctx, r.log, &r.abandonedStops)
+				r.cleanupEntry(entry, ctx)
 				return nil, fmt.Errorf("trigger %s: %w", spec.ID, err)
 			}
 			entry.triggerStops = append(entry.triggerStops, stop)
 		}
 	} else if len(plugin.Triggers) > 0 {
-		entry.cleanup(ctx, r.log, &r.abandonedStops)
+		r.cleanupEntry(entry, ctx)
 		return nil, errors.New("trigger engine is not wired")
 	}
 
@@ -498,7 +515,7 @@ func (r *Runtime) activate(ctx context.Context, plugin *Plugin) (*activatedPlugi
 	return entry, nil
 }
 
-func (entry *activatedPlugin) cleanup(ctx context.Context, log *slog.Logger, abandonedStops *atomic.Int64) {
+func (r *Runtime) cleanupEntry(entry *activatedPlugin, ctx context.Context) {
 	for i := len(entry.triggerStops) - 1; i >= 0; i-- {
 		entry.triggerStops[i]()
 	}
@@ -513,39 +530,55 @@ func (entry *activatedPlugin) cleanup(ctx context.Context, log *slog.Logger, aba
 		}
 		entry.effectsRun[i] = true
 		effect := entry.plugin.Effects[i]
-		stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
-		err := effect.Stop(stopCtx)
-		cancel()
-		if err != nil {
-			log.Warn("plugin effect cleanup failed", "plugin", entry.plugin.ID, "effect", effect.Name, "err", err)
-		}
+		// The sidecar-process effect is production code on this path; it must
+		// share the caller's remaining budget, not a fixed 2s detached from it.
+		r.runStopBounded(ctx, "plugin effect cleanup", pluginEffectStopTimeout,
+			&r.abandonedEffectStops, effect.Stop,
+			"plugin", entry.plugin.ID, "effect", effect.Name)
 	}
 	if entry.plugin.Stop != nil {
 		// Stop is plugin code: it can ignore its context. Bound the call by the
 		// remaining caller budget (default pluginStopTimeout) and record an
 		// abandoned stop instead of letting unload wait without bound.
-		stopTimeout := pluginStopTimeout
-		if deadline, ok := ctx.Deadline(); ok {
-			if remaining := time.Until(deadline); remaining > 0 && remaining < stopTimeout {
-				stopTimeout = remaining
-			} else if remaining <= 0 {
-				stopTimeout = time.Nanosecond
-			}
+		r.runStopBounded(ctx, "plugin stop", pluginStopTimeout,
+			&r.abandonedStops, entry.plugin.Stop, "plugin", entry.plugin.ID)
+	}
+}
+
+// runStopBounded runs one plugin-owned stop callback with the remaining caller
+// budget (or fallback when ctx has none) and records an abandoned stop instead
+// of waiting past it. A callback that returns as the budget expires is not
+// abandoned: the done channel is re-checked before recording.
+func (r *Runtime) runStopBounded(ctx context.Context, label string, fallback time.Duration,
+	abandoned *atomic.Int64, stop func(context.Context) error, attrs ...any) {
+	stopTimeout := fallback
+	if deadline, ok := ctx.Deadline(); ok {
+		if remaining := time.Until(deadline); remaining > 0 && remaining < stopTimeout {
+			stopTimeout = remaining
+		} else if remaining <= 0 {
+			stopTimeout = time.Nanosecond
 		}
-		stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), stopTimeout)
-		done := make(chan error, 1)
-		go func() { done <- entry.plugin.Stop(stopCtx) }()
+	}
+	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), stopTimeout)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- stop(stopCtx) }()
+	select {
+	case err := <-done:
+		if err != nil {
+			r.log.Warn(label+" failed", append(attrs, "err", err)...)
+		}
+	case <-stopCtx.Done():
 		select {
 		case err := <-done:
 			if err != nil {
-				log.Warn("plugin stop failed", "plugin", entry.plugin.ID, "err", err)
+				r.log.Warn(label+" failed", append(attrs, "err", err)...)
 			}
-		case <-stopCtx.Done():
-			abandonedStops.Add(1)
-			log.Warn("plugin stop abandoned after the cleanup budget",
-				"plugin", entry.plugin.ID, "budget", stopTimeout)
+		case <-time.After(pluginStopDrainGrace):
+			abandoned.Add(1)
+			r.log.Warn(label+" abandoned after the cleanup budget",
+				append(attrs, "budget", stopTimeout)...)
 		}
-		cancel()
 	}
 }
 
@@ -557,7 +590,7 @@ func (r *Runtime) unload(ctx context.Context) {
 	r.mu.Unlock()
 	for i := len(active) - 1; i >= 0; i-- {
 		entry := active[i]
-		entry.cleanup(ctx, r.log, &r.abandonedStops)
+		r.cleanupEntry(entry, ctx)
 		r.mu.Lock()
 		status := r.statuses[entry.plugin.ID]
 		status.State = PluginStopped
@@ -714,11 +747,21 @@ func (r *Runtime) Generation() int64 {
 func (r *Runtime) Close(ctx context.Context) {
 	r.mu.Lock()
 	if r.closed {
+		done := r.closeDone
 		r.mu.Unlock()
+		if done != nil {
+			select {
+			case <-done:
+			case <-ctx.Done():
+			}
+		}
 		return
 	}
 	r.closed = true
+	r.closeDone = make(chan struct{})
+	done := r.closeDone
 	r.mu.Unlock()
+	defer close(done)
 	r.lifeCancel()
 	r.unload(ctx)
 	if r.sink != nil {
@@ -733,6 +776,10 @@ func (r *Runtime) Close(ctx context.Context) {
 // budget. The counter plus the warning log is the record; the callback runs in
 // its own goroutine and its eventual error is no longer observed.
 func (r *Runtime) AbandonedStops() int64 { return r.abandonedStops.Load() }
+
+// AbandonedEffectStops reports how many declared Effect.Stop callbacks
+// (including the sidecar-process effect) outlived their unload budget.
+func (r *Runtime) AbandonedEffectStops() int64 { return r.abandonedEffectStops.Load() }
 
 func requiresSatisfied(requires []string, provided map[string]struct{}) bool {
 	for _, requirement := range requires {

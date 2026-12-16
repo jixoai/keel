@@ -120,8 +120,8 @@ harnessext.Runtime（装配：此刻装载了什么）
 └─ Close()：反序卸载全部，随后发布空工具集
 ```
 
-出处：插件契约 `internal/harnessext/plugin.go:74`；装配 `:216`；激活 `:327`；反序清理 `:501`；
-卸载 `:553`；快照 `:670`。管理器的 loaders 映射决定哪些 kind 真能被 materialize：`keel serve`
+出处：插件契约 `internal/harnessext/plugin.go:129`；装配 `:316`；激活 `:434`；反序清理 `:518`；
+卸载 `:586`；快照 `:703`。管理器的 loaders 映射决定哪些 kind 真能被 materialize：`keel serve`
 只注册 sidecar loader（`cmd/keel/serve.go:3524`），纯 UI 的 `webview` 包会被启用但没有装配
 条目（`internal/harnessext/plugin_manager_ops.go:447`）。
 
@@ -168,7 +168,7 @@ tool.result 提交          内核与调用配对；重复结果按 toolCallId �
 - 工具结果可能很大；执行器会裁剪，转录保持有界（`internal/agenttool/utf8trim.go`）。
 
 **审批**不是工具执行器的属性，而是产品层的 decision 原语
-（`internal/harnessext/decisions.go:688`）。需要人工回答的 run 打开一个 decision，以有界超时
+（`internal/harnessext/decisions.go:692`）。需要人工回答的 run 打开一个 decision，以有界超时
 等待（默认 5 分钟，`internal/harnessext/decisions.go:406`），按答案继续或失败。Decision 是
 tasks 记账表中的 durable 行，**绝不是新的内核事件 kind**——内核词汇表不变
 （`internal/kernel/validate.go:46`、`internal/harnessext/doc.go`）。见

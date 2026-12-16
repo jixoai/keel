@@ -506,11 +506,13 @@ func (b *HookBus) CloseContext(ctx context.Context) {
 	select {
 	case <-workersDone:
 	default:
-		b.abandoned.Add(1)
-		b.log.Warn("hook workers abandoned after the close budget",
-			"active_handlers", b.active.Load(),
-			"budget", wait,
-			"abandoned_closes", b.abandoned.Load())
+		if active := b.active.Load(); active > 0 {
+			b.abandoned.Add(1)
+			b.log.Warn("hook workers abandoned after the close budget",
+				"active_handlers", active,
+				"budget", wait,
+				"abandoned_closes", b.abandoned.Load())
+		}
 	}
 	close(done)
 }

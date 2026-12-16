@@ -145,3 +145,21 @@ func TestHookBusCloseJoinsHandlerInsideBudget(t *testing.T) {
 		t.Fatalf("abandoned workers = %d, want 0 when the handler finished in budget", got)
 	}
 }
+
+func TestHookBusCloseCancelledContextWithoutHandlersDoesNotAbandon(t *testing.T) {
+	bus := NewHookBus(HookBusOptions{Logger: testLogger(), Queue: 4, Workers: 2})
+	// Simulate a phantom worker entry with no active handler. The cancelled ctx
+	// must not turn that into an abandonment record.
+	bus.workers.Add(1)
+	defer bus.workers.Done()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	start := time.Now()
+	bus.CloseContext(ctx)
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Fatalf("close took %s with no handlers, want an immediate stop", elapsed)
+	}
+	if got := bus.AbandonedWorkers(); got != 0 {
+		t.Fatalf("abandoned workers with no active handler = %d, want 0", got)
+	}
+}

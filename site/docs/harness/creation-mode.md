@@ -88,7 +88,7 @@ path is implemented as strictly as the success path:
 The rollback rule is the same discipline the service graph applies to
 activation: *a failed activation rolls back its own effects; it never leaves a
 half-registered listener* (`internal/servicegraph/lifecycle.go:36`,
-`internal/harnessext/plugin.go:327`).
+`internal/harnessext/plugin.go:344`).
 
 ## 4. How creation mode talks to the model
 

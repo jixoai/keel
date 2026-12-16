@@ -533,6 +533,10 @@ type DecisionBroker struct {
 	waiters map[string]map[chan struct{}]struct{}
 	timers  map[string]*time.Timer
 	closed  bool
+	// closeDone closes when the first CloseContext finishes its timer drain and
+	// stream teardown; a concurrent second caller waits for it instead of
+	// returning while the first close is still in flight.
+	closeDone chan struct{}
 	// timerCtx is the parent of every timeout callback's store operation. Close
 	// cancels it, so a callback blocked in the store is released instead of
 	// writing after the broker closed.
@@ -1255,21 +1259,29 @@ func (b *DecisionBroker) Close() { b.CloseContext(context.Background()) }
 // callback drain from the caller's teardown deadline (or decisionCloseWait when
 // ctx has none). A timer callback that already started is cancelled through
 // timerCtx and joined; one still running at the budget is recorded as abandoned
-// and left behind instead of blocking the teardown, so it must re-check the
-// closed gate before writing.
+// and left behind instead of blocking the teardown. A write that already
+// started before Close returned may complete; the closed gate in expireLocked
+// keeps a later expiry write from starting.
 func (b *DecisionBroker) CloseContext(ctx context.Context) {
 	b.mu.Lock()
 	if b.closed {
+		done := b.closeDone
 		b.mu.Unlock()
+		if done != nil {
+			b.waitCloseDone(ctx, done)
+		}
 		return
 	}
 	b.closed = true
+	b.closeDone = make(chan struct{})
+	done := b.closeDone
 	timers := make([]*time.Timer, 0, len(b.timers))
 	for _, timer := range b.timers {
 		timers = append(timers, timer)
 	}
 	b.timers = make(map[string]*time.Timer)
 	b.mu.Unlock()
+	defer close(done)
 
 	// Cancel first: a callback blocked in the store is released before the
 	// bounded join. Stop then accounts for every armed timer that never fired.
@@ -1295,11 +1307,31 @@ func (b *DecisionBroker) CloseContext(ctx context.Context) {
 	b.streamMu.Unlock()
 }
 
+// waitCloseDone lets a concurrent second Close caller join the first close,
+// bounded by its own deadline (decisionCloseWait when it has none).
+func (b *DecisionBroker) waitCloseDone(ctx context.Context, done <-chan struct{}) {
+	wait := decisionCloseWait
+	if deadline, ok := ctx.Deadline(); ok {
+		if remaining := time.Until(deadline); remaining > 0 && remaining < wait {
+			wait = remaining
+		} else if remaining <= 0 {
+			wait = time.Nanosecond
+		}
+	}
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case <-done:
+	case <-ctx.Done():
+	case <-timer.C:
+	}
+}
+
 // drainCallbacks joins the timeout callbacks that already started, bounded by
-// ctx's deadline (decisionCloseWait when it has none). A callback still running
-// at the budget is counted and warned: it may still attempt a store write, and
-// the closed-gate re-check inside the callback is what keeps that write from
-// landing after close.
+// ctx's deadline (decisionCloseWait when it has none). A callback still active
+// at the budget is counted and warned; an already-cancelled ctx with no active
+// callback is not a callback abandonment (the WaitGroup can still hold an armed
+// timer that the stopper is accounting for).
 func (b *DecisionBroker) drainCallbacks(ctx context.Context) {
 	joined := make(chan struct{})
 	go func() {
@@ -1325,16 +1357,20 @@ func (b *DecisionBroker) drainCallbacks(ctx context.Context) {
 	select {
 	case <-joined:
 	default:
+		active := b.activeCallbacks.Load()
+		if active == 0 {
+			return
+		}
 		b.abandonedCallbacks.Add(1)
 		b.log.Warn("decision timer callbacks abandoned after the close budget",
-			"active_callbacks", b.activeCallbacks.Load(),
+			"active_callbacks", active,
 			"abandoned_callbacks", b.abandonedCallbacks.Load())
 	}
 }
 
 // AbandonedCallbacks reports how many closes expired with a timer callback still
 // running. The counter plus the warning log is the record; the callback's own
-// closed-gate re-check keeps it from writing after close.
+// closed-gate re-check keeps a later expiry write from starting after close.
 func (b *DecisionBroker) AbandonedCallbacks() int64 { return b.abandonedCallbacks.Load() }
 
 // normalize applies the durable timeout rule to a row read from the store: an
@@ -1388,6 +1424,11 @@ func (b *DecisionBroker) Expire(ctx context.Context, tenantID, sessionID, decisi
 // expireLocked applies the timeout transition. The caller holds the decision's
 // keyed lock (the keyed mutex is not reentrant).
 func (b *DecisionBroker) expireLocked(ctx context.Context, row DecisionRow, detail string) (DecisionRow, error) {
+	if b.isClosed() {
+		// The broker closed while this expiry was in flight. Do not start a new
+		// store write: the durable timeout rule is applied on the next read.
+		return row, fmt.Errorf("%w: decision broker is closed", ErrDecisionBrokerClosed)
+	}
 	now := b.now()
 	row.Status = DecisionTimedOut
 	row.Paused = false
@@ -1428,7 +1469,9 @@ func (b *DecisionBroker) expireIfDue(ctx context.Context, row DecisionRow, takeL
 	}
 	expired, err := b.expireLocked(ctx, current, "deadline passed")
 	if err != nil {
-		b.log.Warn("expire decision", "decision_id", current.DecisionID, "err", err)
+		if !errors.Is(err, ErrDecisionBrokerClosed) {
+			b.log.Warn("expire decision", "decision_id", current.DecisionID, "err", err)
+		}
 		return current
 	}
 	return expired

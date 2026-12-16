@@ -205,3 +205,53 @@ func TestDecisionBrokerCloseWaitsForRunningCallback(t *testing.T) {
 		t.Fatal("the callback's expiry write never ran")
 	}
 }
+
+// TestDecisionBrokerCloseSkipsExpiryWriteAfterSecondRead pins the P1 window:
+// the callback's first read succeeded and expireRow's second read was in flight
+// when Close ran. Only the closed gate between that read and Save keeps the
+// expiry write from starting after Close returned.
+func TestDecisionBrokerCloseSkipsExpiryWriteAfterSecondRead(t *testing.T) {
+	st, tenant, session := openDecisionGateStore(t)
+	inner := NewTasksDecisionStore(st)
+	gated := newGatedDecisionStore(inner)
+	// Open's existence read is #1, the callback's first read is #2 and
+	// expireRow's re-read is #3.
+	gated.blockOnGet = 3
+	broker := NewDecisionBroker(DecisionBrokerOptions{Store: gated, Logger: testLogger()})
+
+	decision, _, err := broker.Open(context.Background(), OpenDecisionRequest{
+		TenantID: tenant, SessionID: session, RequestID: "close-race-2", Prompt: "Approve?",
+		Options: []DecisionOption{{ID: "yes"}, {ID: "no"}}, Timeout: 50 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decisionID := uuid.MustParse(decision.DecisionID)
+	select {
+	case <-gated.getStarted:
+	case <-time.After(3 * time.Second):
+		t.Fatal("timeout callback never reached expireRow's read")
+	}
+
+	closeCtx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	broker.CloseContext(closeCtx)
+	if got := broker.AbandonedCallbacks(); got != 1 {
+		t.Fatalf("abandoned callbacks = %d, want 1", got)
+	}
+
+	// Release the in-flight read after Close returned. The expiry transition
+	// must observe the closed broker and skip the Save.
+	close(gated.getRelease)
+	waitFor(t, 3*time.Second, func() bool { return broker.activeCallbacks.Load() == 0 }, "callback exit")
+	if writes := gated.saves.Load(); writes != 0 {
+		t.Fatalf("store writes after close = %d, want 0", writes)
+	}
+	row, err := inner.Get(context.Background(), tenant, session, decisionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row.Status != DecisionOpen {
+		t.Fatalf("row status after closed expiry = %s, want open", row.Status)
+	}
+}

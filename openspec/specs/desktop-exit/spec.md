@@ -293,13 +293,12 @@ close.
 
 ### Requirement: Decision timeout callbacks are gated by close
 
-A `DecisionBroker` timer callback MUST derive its store context from the broker,
-re-check the closed gate after the store read and before the expiry write, and
-MUST NOT write the store after `Close` returns. `Close` MUST stop the timers,
-cancel the callbacks and bounded-join the callbacks that already started within
-the caller's teardown deadline (or a documented default); a callback still
-running at the budget MUST be recorded as abandoned (counter plus a warning
-naming the active count).
+A `DecisionBroker` timer callback MUST re-check the closed gate after its read
+and before the expiry write, and MUST NOT start a store write after `Close`
+returns; a write already in flight may complete. `Close` MUST stop the timers,
+cancel the callbacks and bounded-join them within the caller's teardown deadline
+(or a documented default); a still-active callback at the budget is recorded as
+abandoned, while an expired context with no active callback is not.
 
 #### Scenario: decision timer fires while the broker closes
 - **WHEN** a timeout callback is blocked in the store while `Close` runs
@@ -321,15 +320,23 @@ warning naming the active handler count) instead of blocking the closer.
 
 ### Requirement: Plugin stop is bounded
 
-`Runtime.Close(ctx)` MUST bound each plugin `Stop` callback by the remaining
-caller budget (or a documented default) and record an abandoned stop when the
-plugin ignores cancellation; it MUST NOT wait on `context.WithoutCancel`
-without a bound.
+`Runtime.Close(ctx)` MUST bound each plugin `Stop` and each declared
+`Effect.Stop` callback by the remaining caller budget (or a documented
+default) and record an abandoned stop when the callback ignores cancellation;
+it MUST NOT wait on `context.WithoutCancel` without a bound. A callback that
+returns as the budget expires is not abandoned.
 
-#### Scenario: plugin stop blocks past the close budget
-- **WHEN** a plugin `Stop` callback ignores cancellation past its budget
-- **THEN** `Runtime.Close` returns near the budget, `AbandonedStops`
-  increments, and the teardown does not wait without bound
+#### Scenario: plugin or effect stop blocks past the close budget
+- **WHEN** a plugin `Stop` or `Effect.Stop` callback ignores cancellation past
+  its budget
+- **THEN** `Runtime.Close` returns near the budget, `AbandonedStops` or
+  `AbandonedEffectStops` increments, and the teardown does not wait without
+  bound
+
+#### Scenario: sidecar effect honors the caller budget
+- **WHEN** the sidecar-process effect receives a 100ms caller budget
+- **THEN** its close notification and grace wait end at that budget instead of
+  a fixed 2s
 
 ### Requirement: MCP stdio transport writes are interruptible
 

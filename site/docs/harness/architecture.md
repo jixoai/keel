@@ -135,9 +135,9 @@ harnessext.Runtime (assembly: what is loaded right now)
 └─ Close(): unload everything in reverse order, then publish an empty tool set
 ```
 
-Citations: plugin contract `internal/harnessext/plugin.go:74`; assembly
-`internal/harnessext/plugin.go:216`; activation `:327`; reverse cleanup `:501`;
-unload `:553`; snapshot `:670`. The manager's loaders map is what decides which
+Citations: plugin contract `internal/harnessext/plugin.go:129`; assembly
+`internal/harnessext/plugin.go:316`; activation `:434`; reverse cleanup `:518`;
+unload `:586`; snapshot `:703`. The manager's loaders map is what decides which
 kinds can actually be materialized: `keel serve` registers the sidecar loader
 only (`cmd/keel/serve.go:3524`), and a UI-only `webview` package is enabled
 without an assembly entry (`internal/harnessext/plugin_manager_ops.go:447`).
@@ -195,7 +195,7 @@ tool.result commit      kernel pairs it with the call; duplicates deduped by too
   bounded (`internal/agenttool/utf8trim.go`).
 
 **Approvals** are not a property of the tool executor; they are the decision
-primitive of the product layer (`internal/harnessext/decisions.go:688`). A run
+primitive of the product layer (`internal/harnessext/decisions.go:692`). A run
 that needs a human answer opens a decision, waits with a bounded timeout
 (default 5 minutes, `internal/harnessext/decisions.go:406`), and continues or
 fails on the answer. Decisions are durable rows in the tasks bookkeeping table,

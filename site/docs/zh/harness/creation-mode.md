@@ -70,7 +70,7 @@ keel.creation：脚手架一个插件包
 - 每一步都写审计行，包括失败。
 
 回滚规则与服务图对激活施加的纪律相同：*激活失败回滚自身 effects；绝不留下半注册的监听器*
-（`internal/servicegraph/lifecycle.go:36`、`internal/harnessext/plugin.go:327`）。
+（`internal/servicegraph/lifecycle.go:36`、`internal/harnessext/plugin.go:344`）。
 
 ## 4. 创造模式如何与模型对话
 

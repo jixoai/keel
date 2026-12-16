@@ -73,3 +73,36 @@
 - [x] 6.5 Mutation proofs: disable each new guard and show the targeted test
       fails (close gate, decision callback gate, hook close budget, plugin
       stop budget). Evidence: PR body.
+
+## 7. Review round 2 (#439 NO-MERGE fixes)
+
+- [x] 7.1 P1-1: gate the expiry transition itself (`expireLocked` re-checks
+      closed after the second read and before `Save`) and add a test that blocks
+      the third Get; the callback now skips the write after close. Evidence:
+      `internal/harnessext/decisions.go` (`expireLocked`),
+      `TestDecisionBrokerCloseSkipsExpiryWriteAfterSecondRead`.
+- [x] 7.2 P1-2: bound every declared `Effect.Stop` (including the sidecar
+      effect) by the remaining caller budget with the same bounded
+      goroutine/select and `AbandonedEffectStops` counter; the sidecar `stop`
+      accepts and honors ctx. Evidence: `internal/harnessext/plugin.go`
+      (`runStopBounded`, `cleanupEntry`), `internal/harnessext/plugin_sidecar.go`;
+      `TestRuntimeCloseBoundsBlockedEffectStop`,
+      `TestRuntimeCloseHonorsEffectContextBudget`.
+- [x] 7.3 P2: abandoned counters only increment when a callback/handler is
+      active; cancelled-ctx-with-no-work tests use a phantom WaitGroup entry so
+      the counting mutation fails. Evidence:
+      `TestDecisionBrokerCloseCancelledContextWithoutCallbacksDoesNotAbandon`,
+      `TestHookBusCloseCancelledContextWithoutHandlersDoesNotAbandon`.
+- [x] 7.4 P2: close the mutation gaps: PutFile commit gate
+      (`TestPutFileCommitGateRejectsAfterClose`), Close casMu
+      (`TestCloseWaitsForCommitLock`), Collect under-casMu
+      (`TestCollectCommitGateRejectsAfterClose`), refs requireOpen
+      (in-memory refcount assertion), timerCancel
+      (`TestDecisionBrokerCloseAfterSettledTimerDoesNotWait`); fix the `.tmp`
+      assertion to assert an empty directory.
+- [x] 7.5 P2: second Close joins the first for DecisionBroker and Runtime;
+      tests: `TestDecisionBrokerSecondCloseJoinsFirst`,
+      `TestRuntimeSecondCloseJoinsFirst`.
+- [x] 7.6 Docs: remaining suffix citations updated to the current lines;
+      spec keeps `--specs --strict` pre-existing failures as a baseline, not a
+      green claim.

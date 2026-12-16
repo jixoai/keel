@@ -32,7 +32,7 @@
 - `provides.hooks` 中不在闭集里的条目在注册时被拒，绝不静默忽略
   （`internal/harnessext/hooks.go:269`）。
 - 工具重名检测与顺序无关：谁第二个被装配，谁 fail-closed
-  （`internal/harnessext/plugin.go:246`、`:464`）。
+  （`internal/harnessext/plugin.go:263`、`:384`）。
 - 权限策略：未声明的工具/host/密钥是 `*PermissionDeniedError` 并写一条审计行
   （`internal/harnessext/plugin_permissions_test.go`）。
 - 扩展声明：非法的槽位/贡献是字段级错误，合法的会被发布到清单

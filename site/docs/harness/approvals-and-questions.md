@@ -25,8 +25,8 @@ open ──▶ (waiting) ──┬─▶ answered      (option and/or free text;
   `skipped: true` with empty `optionId`/`text`). Approval-class decisions
   (kind `approval`, `approval.*`, `sandbox.guardian`) and server-owned action
   gates refuse skip with `ErrDecisionSkipNotAllowed` (HTTP 400); they use the
-  deny option (`internal/harnessext/decisions.go:892`,
-  `internal/harnessext/decisions.go:913`).
+  deny option (`internal/harnessext/decisions.go:896`,
+  `internal/harnessext/decisions.go:917`).
 - A decision may carry `questions[]` (`questionId`, `prompt`, `options`,
   `allowFreeText`, `skipAllowed`). Each question of a multi-question decision
   locks independently; the decision stays `open` with `remaining` unanswered
@@ -57,11 +57,11 @@ Two keys, both durable, both at different levels:
 
 | Key | Scope | Meaning |
 | --- | --- | --- |
-| `requestId` (opener's key) | the question | opening twice with the same key returns the same decision (`DecisionIDFor`, `internal/harnessext/decisions.go:606`) |
+| `requestId` (opener's key) | the question | opening twice with the same key returns the same decision (`DecisionIDFor`, `internal/harnessext/decisions.go:610`) |
 | `decisionId` (deterministic UUID) | the answer | an answer is idempotent: the same answer replays as a no-op; a *different* answer is a conflict, never an overwrite |
 
 Answer semantics, exactly as implemented
-(`internal/harnessext/decisions.go:823`):
+(`internal/harnessext/decisions.go:827`):
 
 - same answer (including the same skip) replayed → returns the row with
   `duplicate: true` and no new journal/hook/stream fact;
@@ -103,7 +103,7 @@ the run continues (or settles) — the answer is a fact again
 ```
 
 Cancelling a session cancels its open decisions in one pass — `CancelSession`
-(`internal/harnessext/decisions.go:1036`) — so a stopped run never leaves
+(`internal/harnessext/decisions.go:1040`) — so a stopped run never leaves
 questions that nobody can answer.
 
 The broker is also the only place where the answer journal lives: rows carry

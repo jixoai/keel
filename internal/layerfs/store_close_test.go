@@ -83,8 +83,10 @@ func TestCloseGateRejectsInFlightPut(t *testing.T) {
 	if used := store.UsageBytes(); used != 0 {
 		t.Fatalf("usage after refused put = %d, want 0", used)
 	}
-	if _, err := os.Stat(filepath.Join(store.Root(), ".tmp")); err != nil && !os.IsNotExist(err) {
-		t.Fatalf("stat temp dir: %v", err)
+	if entries, err := os.ReadDir(filepath.Join(store.Root(), ".tmp")); err != nil {
+		t.Fatalf("read temp dir: %v", err)
+	} else if len(entries) != 0 {
+		t.Fatalf("temp objects left behind after a refused put: %v", entries)
 	}
 	assertJournalClosed(t, store)
 }
@@ -142,6 +144,12 @@ func TestClosedStoreRejectsEveryWrite(t *testing.T) {
 	}
 	if !bytes.Equal(before, after) {
 		t.Fatalf("refs journal changed after close:\nbefore=%q\nafter=%q", before, after)
+	}
+	// The refused ref mutations must not have changed the in-memory index
+	// either: requireOpenLocked runs before the map mutation, so a closed store
+	// is a no-op rather than an append error after a half-applied change.
+	if got := store.RefCount(hash); got != 1 {
+		t.Fatalf("refcount after refused mutations = %d, want 1", got)
 	}
 	assertJournalClosed(t, store)
 	if err := store.Close(); err != nil {
@@ -234,6 +242,151 @@ func TestConcurrentCloseWithWritesAndCollect(t *testing.T) {
 	}
 	if _, err := store.Collect(time.Nanosecond); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("collect after close = %v, want ErrUnavailable", err)
+	}
+	assertJournalClosed(t, store)
+}
+
+// TestCloseWaitsForCommitLock pins Close's side of the commit barrier: it takes
+// casMu, so a commit that is already inside the critical section finishes before
+// Close returns instead of racing the journal close.
+func TestCloseWaitsForCommitLock(t *testing.T) {
+	store := newTestStore(t, Options{})
+	store.casMu.Lock()
+	closed := make(chan struct{})
+	go func() {
+		_ = store.Close()
+		close(closed)
+	}()
+	select {
+	case <-closed:
+		store.casMu.Unlock()
+		t.Fatal("Close returned while the commit lock was held")
+	case <-time.After(50 * time.Millisecond):
+	}
+	store.casMu.Unlock()
+	select {
+	case <-closed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Close did not return after the commit lock was released")
+	}
+	assertJournalClosed(t, store)
+}
+
+// TestPutFileCommitGateRejectsAfterClose pins PutFile's commit-point check: the
+// entry gate passed and the file was hashed before Close ran, so only the gate
+// under casMu can refuse the rename.
+func TestPutFileCommitGateRejectsAfterClose(t *testing.T) {
+	store := newTestStore(t, Options{})
+	source := filepath.Join(t.TempDir(), "commit-gate.txt")
+	if err := os.WriteFile(source, []byte("hashed before close"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hashed := make(chan struct{})
+	release := make(chan struct{})
+	store.testHookBeforeCommit = func() {
+		close(hashed)
+		<-release
+	}
+	defer func() { store.testHookBeforeCommit = nil }()
+
+	result := make(chan error, 1)
+	go func() {
+		_, err := store.PutFile(source)
+		result <- err
+	}()
+	<-hashed
+	if err := store.Close(); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+	close(release)
+	if err := <-result; !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("PutFile after close = %v, want ErrUnavailable", err)
+	}
+	if used := store.UsageBytes(); used != 0 {
+		t.Fatalf("usage after refused PutFile = %d, want 0", used)
+	}
+	if entries, err := os.ReadDir(filepath.Join(store.Root(), ".tmp")); err != nil {
+		t.Fatalf("read temp dir: %v", err)
+	} else if len(entries) != 0 {
+		t.Fatalf("temp objects left behind after a refused PutFile: %v", entries)
+	}
+	assertJournalClosed(t, store)
+}
+
+// TestCollectCommitGateRejectsAfterClose pins Collect's under-casMu check: the
+// entry check passed and the retention clock was read before Close ran, so only
+// the gate under casMu can keep the sweep from deleting an object.
+func TestCollectCommitGateRejectsAfterClose(t *testing.T) {
+	store := newTestStore(t, Options{})
+	orphan, _, err := store.Put(bytes.NewReader([]byte("unreferenced orphan")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(2 * time.Millisecond)
+
+	clockRead := make(chan struct{})
+	releaseClock := make(chan struct{})
+	store.now = func() time.Time {
+		close(clockRead)
+		<-releaseClock
+		return time.Now()
+	}
+	type outcome struct {
+		removed int
+		err     error
+	}
+	result := make(chan outcome, 1)
+	go func() {
+		removed, err := store.Collect(time.Nanosecond)
+		result <- outcome{removed: removed, err: err}
+	}()
+	<-clockRead
+	if err := store.Close(); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+	close(releaseClock)
+	got := <-result
+	if got.removed != 0 {
+		t.Fatalf("Collect removed %d objects after close, want 0", got.removed)
+	}
+	if !errors.Is(got.err, ErrUnavailable) {
+		t.Fatalf("Collect after close = %v, want ErrUnavailable", got.err)
+	}
+	if !store.Has(orphan) {
+		t.Fatal("Collect deleted an object after close")
+	}
+	assertJournalClosed(t, store)
+}
+
+// TestClosedStoreRefMutationsAreNoOps pins requireOpenLocked: a refused ref
+// mutation must not half-apply to the in-memory index before the journal append
+// fails. The batch add and the release are checked separately because the full
+// write sequence can otherwise cancel out to the original count.
+func TestClosedStoreRefMutationsAreNoOps(t *testing.T) {
+	store := newTestStore(t, Options{})
+	hash, _, err := store.Put(bytes.NewReader([]byte("ref no-op")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := Ref{Session: "session-a", Seq: 1}
+	if _, err := store.Retain(hash, ref); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := store.RetainBatch([]RefEntry{{Hash: hash, Ref: Ref{Session: "session-b", Seq: 2}}}); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("retainBatch after close = %v, want ErrUnavailable", err)
+	}
+	if got := store.RefCount(hash); got != 1 {
+		t.Fatalf("refcount after refused retainBatch = %d, want 1", got)
+	}
+	if _, err := store.Release(hash, ref); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("release after close = %v, want ErrUnavailable", err)
+	}
+	if got := store.RefCount(hash); got != 1 {
+		t.Fatalf("refcount after refused release = %d, want 1", got)
 	}
 	assertJournalClosed(t, store)
 }

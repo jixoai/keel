@@ -65,6 +65,10 @@ type Store struct {
 	// the commit point under casMu; together with refIndex.closed (under
 	// refs.mu) it makes Close a real write barrier.
 	closed atomic.Bool
+	// testHookBeforeCommit is nil in production. Tests use it to pause PutFile
+	// between hashing and the commit lock, so the commit-gate interleaving is
+	// deterministic.
+	testHookBeforeCommit func()
 }
 
 // PutResult is what a successful Put reports.
@@ -339,6 +343,9 @@ func (s *Store) PutFile(path string) (PutResult, error) {
 	finalPath, err := blob.CASPath(s.root, sum)
 	if err != nil {
 		return PutResult{}, fmt.Errorf("%w: cas path: %v", ErrIO, err)
+	}
+	if s.testHookBeforeCommit != nil {
+		s.testHookBeforeCommit()
 	}
 	s.casMu.Lock()
 	defer s.casMu.Unlock()

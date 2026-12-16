@@ -48,13 +48,13 @@
 
 | 承诺 | 机制（已实现） | 出处 |
 | --- | --- | --- |
-| 依赖顺序激活 | 迭代式激活循环；依赖被 provide 后依赖方才激活 | `internal/harnessext/plugin.go:247` |
-| 依赖缺失 ⇒ 不装载且可见 | 状态 `PENDING` + `waiting for: <ids>` 诊断 | `internal/harnessext/plugin.go:301` |
-| 停用移除工具 | 每次装配后重算已发布工具集 | `internal/harnessext/plugin.go:448` |
-| 停用移除订阅/触发器 | `unsubs` 与 `triggerStops` 按反序释放 | `internal/harnessext/plugin.go:501` |
-| 停用时声明的清理恰好执行一次 | `effectsRun` 记账防止部分卸载重复执行 | `internal/harnessext/plugin.go:406` |
-| 激活失败回滚自身 effects | 失败路径在返回前调用 `cleanup` | `internal/harnessext/plugin.go:327` |
-| 每次变化可见 | 每次装配 generation 恰好 +1；快照报告状态与诊断 | `internal/harnessext/plugin.go:216`、`:670` |
+| 依赖顺序激活 | 迭代式激活循环；依赖被 provide 后依赖方才激活 | `internal/harnessext/plugin.go:316` |
+| 依赖缺失 ⇒ 不装载且可见 | 状态 `PENDING` + `waiting for: <ids>` 诊断 | `internal/harnessext/plugin.go:418` |
+| 停用移除工具 | 每次装配后重算已发布工具集 | `internal/harnessext/plugin.go:611` |
+| 停用移除订阅/触发器 | `unsubs` 与 `triggerStops` 按反序释放 | `internal/harnessext/plugin.go:518` |
+| 停用时声明的清理恰好执行一次 | `effectsRun` 记账防止部分卸载重复执行 | `internal/harnessext/plugin.go:528` |
+| 激活失败回滚自身 effects | 失败路径在返回前调用 `cleanup` | `internal/harnessext/plugin.go:478` |
+| 每次变化可见 | 每次装配 generation 恰好 +1；快照报告状态与诊断 | `internal/harnessext/plugin.go:316`、`:703` |
 
 规格的验收场景把这同一件事说成产品语言：*启用一个提供工具 `x` 与 webhook 触发器的插件，
 停用它——模型侧不再有 `x`，触发器不再触发，清单显示 `disabled`，且无任何报错*
@@ -75,9 +75,9 @@
 
 - `requires` 指向**插件或服务**。当有活跃者 `provides` 该名字时依赖才算满足；无法满足的插件
   为 `disabled` 并给出具名原因（装配内则为 `PENDING`），绝不部分装载
-  （`internal/harnessext/plugin.go:301`、`internal/harnessext/plugin_manager_ops.go:690`）。
+  （`internal/harnessext/plugin.go:318`、`internal/harnessext/plugin_manager_ops.go:690`）。
 - 工具是全局命名空间：两个启用插件不得提供同名工具。无论装配顺序如何，第二个 fail-closed
-  并给诊断（`internal/harnessext/plugin.go:246`、`:464`）。
+  并给诊断（`internal/harnessext/plugin.go:263`、`:384`）。
 - Hook 事件必须属于闭集；未知事件在订阅时报错，绝不静默 no-op
   （`internal/harnessext/hooks.go:269`）。
 - 有启用插件依赖目标时，停用与卸载被拒，因此一次停用绝不会让依赖方悬挂在 pending
@@ -94,7 +94,7 @@
 | sidecar 进程 | 协议层 `close` 通知，随后关 stdin → 宽限 → 进程组 SIGTERM → SIGKILL |
 | 插件派生的子代理会话 | 继续运行——它们是账本中的会话，不是插件状态 |
 
-（effects 见 `internal/harnessext/plugin.go:501`；sidecar 关闭路径见
+（effects 见 `internal/harnessext/plugin.go:518`；sidecar 关闭路径见
 `internal/gateway/stdio.go:225`。）
 
 ## 5. 不打扰在途工作的热更
@@ -104,7 +104,7 @@
 1. **产品层（今天）。** `Runtime.Apply` 先卸载上一代装配，再激活新装配并令 generation 恰好
    +1。引用已移除插件的 hook 回调与触发器触发会在各自计数器上可见地失败；已提交的 run 不受
    影响，因为 run 自身的注册活在转录里，而不是插件表里
-   （`internal/harnessext/plugin.go:170`、`internal/harnessext/hooks.go:421`）。
+   （`internal/harnessext/plugin.go:181`、`internal/harnessext/hooks.go:421`）。
 2. **服务层（插件成为服务之处）。** 服务图为在途引用引入 generation：`RETIRING` 实例不接新
    run，待引用归零后按反序依赖卸载，或超过退休截止强制卸载——强制退休会把持有者的租约标记
    为 broken，使 run 以 `drain-expired` 诊断失败，而不是对着已死实例写入
