@@ -1,0 +1,34 @@
+{
+  "name": "kill9-successor",
+  "passed": true,
+  "assertions": [
+    {
+      "label": "the successor never called the pusher",
+      "ok": true,
+      "detail": "requests=0"
+    },
+    {
+      "label": "the successor records push_result_unknown",
+      "ok": true,
+      "detail": "gap=push_result_unknown degraded=true"
+    },
+    {
+      "label": "the successor records a degraded status",
+      "ok": true,
+      "detail": "status=degraded"
+    },
+    {
+      "label": "the derived delivery summary reports degraded/unknown",
+      "ok": true,
+      "detail": "status=degraded gap=push_result_unknown"
+    }
+  ],
+  "extra": {
+    "delivery": {
+      "gap": "push_result_unknown",
+      "status": "degraded"
+    },
+    "notificationId": "dd503e36-d018-58ca-9b51-d0e8931c0170",
+    "targets": {}
+  }
+}

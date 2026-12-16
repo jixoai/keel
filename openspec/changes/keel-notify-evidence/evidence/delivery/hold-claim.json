@@ -1,0 +1,23 @@
+{
+  "name": "kill9-holder",
+  "passed": true,
+  "assertions": [
+    {
+      "label": "the holder claimed the push",
+      "ok": true,
+      "detail": "claimed=true"
+    },
+    {
+      "label": "the holder never reached the push service",
+      "ok": true,
+      "detail": "requests=0"
+    }
+  ],
+  "extra": {
+    "account": "2806b1a4-c3b6-4c21-b8d7-28d2f40548d9",
+    "claimed": true,
+    "notificationId": "dd503e36-d018-58ca-9b51-d0e8931c0170",
+    "session": "1245b0cb-545f-4b18-8724-85e7c7a18b5f",
+    "tenant": "5d153c2e-ea6d-4ee1-8f88-9e817aefd8d1"
+  }
+}

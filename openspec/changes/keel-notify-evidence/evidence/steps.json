@@ -1,10 +1,10 @@
 {
   "lane": "keel-notify-e2e/browser+http",
-  "startedAt": "2026-12-16T03:34:13.891Z",
+  "startedAt": "2026-12-16T04:01:18.983Z",
   "base": "http://127.0.0.1:13798",
   "tenant": "00000000-0000-0000-0000-00000000a001",
   "account": "00000000-0000-0000-0000-00000000a002",
-  "commit": "be1b5ef5b16b01a328e8d9c0a5ece45ded8ad797",
+  "commit": "1d37dc68610b0f1a1403401b2ebeeb7a5ace653b",
   "steps": [
     {
       "label": "the VAPID route answers the public key and a subject",
@@ -62,7 +62,7 @@
       "ok": true,
       "detail": {
         "deviceId": "device-gone",
-        "disabledAt": "2026-12-17T04:34:13.762467Z",
+        "disabledAt": "2026-12-17T05:01:18.852177Z",
         "reason": "push_gone"
       }
     },
@@ -254,9 +254,9 @@
       "detail": {
         "exitCode": 1,
         "stderr": [
-          "{\"time\":\"2026-12-16T11:34:14.3467+08:00\",\"level\":\"INFO\",\"msg\":\"event notify listener not used; SQLite uses the in-process commit bus\"}",
-          "{\"time\":\"2026-12-16T11:34:14.356709+08:00\",\"level\":\"INFO\",\"msg\":\"store closed\"}",
-          "{\"time\":\"2026-12-16T11:34:14.356749+08:00\",\"level\":\"ERROR\",\"msg\":\"keel serve failed\",\"err\":\"web push configuration: webpush: the VAPID public key does not match the private key\"}"
+          "{\"time\":\"2026-12-16T12:01:19.425142+08:00\",\"level\":\"INFO\",\"msg\":\"event notify listener not used; SQLite uses the in-process commit bus\"}",
+          "{\"time\":\"2026-12-16T12:01:19.443204+08:00\",\"level\":\"INFO\",\"msg\":\"store closed\"}",
+          "{\"time\":\"2026-12-16T12:01:19.443239+08:00\",\"level\":\"ERROR\",\"msg\":\"keel serve failed\",\"err\":\"web push configuration: webpush: the VAPID public key does not match the private key\"}"
         ]
       }
     },
@@ -388,9 +388,9 @@
       "detail": {
         "requests": 3,
         "byPath": {
-          "/push/gone": 1,
+          "/push/online": 1,
           "/push/offline": 1,
-          "/push/online": 1
+          "/push/gone": 1
         }
       }
     },
@@ -443,9 +443,9 @@
       "ok": true,
       "detail": {
         "paths": [
-          "/push/gone",
+          "/push/online",
           "/push/offline",
-          "/push/online"
+          "/push/gone"
         ]
       }
     },
@@ -491,9 +491,9 @@
   "pushService": {
     "requests": 3,
     "byPath": {
-      "/push/gone": 1,
+      "/push/online": 1,
       "/push/offline": 1,
-      "/push/online": 1
+      "/push/gone": 1
     },
     "bodyBytes": [
       253,
@@ -553,7 +553,7 @@
       "ok": true,
       "detail": {
         "deviceId": "device-gone",
-        "disabledAt": "2026-12-17T04:34:13.762467Z",
+        "disabledAt": "2026-12-17T05:01:18.852177Z",
         "reason": "push_gone"
       }
     },
@@ -724,9 +724,9 @@
       "detail": {
         "exitCode": 1,
         "stderr": [
-          "{\"time\":\"2026-12-16T11:34:14.3467+08:00\",\"level\":\"INFO\",\"msg\":\"event notify listener not used; SQLite uses the in-process commit bus\"}",
-          "{\"time\":\"2026-12-16T11:34:14.356709+08:00\",\"level\":\"INFO\",\"msg\":\"store closed\"}",
-          "{\"time\":\"2026-12-16T11:34:14.356749+08:00\",\"level\":\"ERROR\",\"msg\":\"keel serve failed\",\"err\":\"web push configuration: webpush: the VAPID public key does not match the private key\"}"
+          "{\"time\":\"2026-12-16T12:01:19.425142+08:00\",\"level\":\"INFO\",\"msg\":\"event notify listener not used; SQLite uses the in-process commit bus\"}",
+          "{\"time\":\"2026-12-16T12:01:19.443204+08:00\",\"level\":\"INFO\",\"msg\":\"store closed\"}",
+          "{\"time\":\"2026-12-16T12:01:19.443239+08:00\",\"level\":\"ERROR\",\"msg\":\"keel serve failed\",\"err\":\"web push configuration: webpush: the VAPID public key does not match the private key\"}"
         ]
       }
     },
@@ -821,9 +821,9 @@
       "detail": {
         "requests": 3,
         "byPath": {
-          "/push/gone": 1,
+          "/push/online": 1,
           "/push/offline": 1,
-          "/push/online": 1
+          "/push/gone": 1
         }
       }
     },
@@ -874,9 +874,9 @@
       "ok": true,
       "detail": {
         "paths": [
-          "/push/gone",
+          "/push/online",
           "/push/offline",
-          "/push/online"
+          "/push/gone"
         ]
       }
     }
@@ -887,5 +887,5 @@
   },
   "uncovered": [],
   "conclusion": "39/39 checks passed, 3 exempted (each with its reason)",
-  "finishedAt": "2026-12-16T03:34:23.717Z"
+  "finishedAt": "2026-12-16T04:01:28.831Z"
 }
