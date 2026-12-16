@@ -702,6 +702,11 @@ func guardianPrompt(request sandbox.GuardianRequest) string {
 	var builder strings.Builder
 	builder.WriteString("Allow this sandbox guardian request?\n")
 	fmt.Fprintf(&builder, "Sandbox: %s (%s)\n", request.SandboxName, request.SandboxID)
+	if request.SourceSandboxName != "" {
+		// An inherited protection was declared by another definition over the
+		// same host root; name it so the declaring owner knows why it is asked.
+		fmt.Fprintf(&builder, "Declared by sandbox: %s (%s)\n", request.SourceSandboxName, request.SourceSandboxID)
+	}
 	fmt.Fprintf(&builder, "Rule: guardian %s %q\n", request.Kind, request.Rule)
 	fmt.Fprintf(&builder, "Requested: %s %q", request.Kind, request.Subject)
 	if request.Action != "" {

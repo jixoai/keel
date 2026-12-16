@@ -1,8 +1,8 @@
 # Design: keel-sandbox
 
-Status: slices 1, 2 and 1c (host capability mapping) implemented in this change; later slices
-are recorded in `tasks.md` and are **not claimed**. The sections marked (design-only) are
-the contract the later slices implement.
+Status: slices 1, 2, 1c (host capability mapping) and 1d (host-root protection binding,
+#179) implemented in this change; later slices are recorded in `tasks.md` and are **not
+claimed**. The sections marked (design-only) are the contract the later slices implement.
 
 ## 1. Vocabulary
 
@@ -90,7 +90,9 @@ argv/cwd; they are **not** an OS syscall sandbox around the binary. `node -e` or
 `python -c` can read paths the binary can read. A mapped executable is therefore a
 trusted deployment capability (like an SSH forced command), only explicit allowlisted
 binaries may be mapped, and OS-level syscall containment is a separate hardening
-decision; it is not silently implied by this slice.
+decision; it is not silently implied by this slice. Inherited host protections (§8.1)
+follow the same boundary: they gate the gbash view and the translated argv/cwd, not a
+path the binary opens itself.
 
 An operator **may** explicitly map a shell or interpreter (`sh`, `bash`, `python`):
 that is an allowlisted command capability, not a defaulted generic shell, and it runs
@@ -196,6 +198,16 @@ Modes: `allow`, `deny`, `guardian`. Evaluation is deterministic:
     identity, and an alias would be a second name the interception could miss. The
     policy gate additionally resolves an alias to its target before consulting a
     guardian rule (second line of defence).
+- **Inherited host protections (slice 1d).** A deny or guardian file rule is a
+  statement about its canonical host subtree, not only about the definition whose
+  name declared it. Every run derives the tenant's protection set from the live
+  definitions and applies it to the host path each file request resolves to,
+  including alias mounts and a sibling that mounts the same subtree at a different
+  sandbox point. Precedence is deny > guardian > allow across the running
+  definition and every declaration. An inherited guardian is decided by the owner
+  of the declaring definition; every matching declaration must allow. The
+  relation is per tenant, does not cross a tenant boundary, and does not widen a
+  definition's command view. See §8.1.
 
 ## 6. Execution (`sandbox run`)
 
@@ -210,6 +222,10 @@ Modes: `allow`, `deny`, `guardian`. Evaluation is deterministic:
    `HostRoots`/`ForbiddenRoots` containment as create time. Create-time validation
    cannot see a directory replaced by a symlink after the definition was accepted;
    an alias root is derived from a sandbox path and is never trusted unresolved.
+   At the same point, derive the tenant's host-protection index (§8.1) from the
+   live definitions and fold it into the session policy. A protection set that
+   cannot be evaluated refuses the run (`sandbox_protection_unavailable`) instead
+   of executing without its inherited rules.
 5. Build one gbash session per call through `internal/bashbridge`:
    - the workspace mount is a throwaway temp root at `/workspace` (no capture, no
      layerfs write-through);
@@ -254,7 +270,57 @@ timeout cancels the context and reports `sandbox_timeout`.
   content identity), so a copy is an ordinary, replayable file write;
 - every transfer is audited with direction, sandbox, path, size, hash and caller.
 
-## 8. Reference passing (design-only; slice 3)
+## 8. Relations: host protection (implemented) and reference passing (design-only)
+
+### 8.1 Host protection is bound to the declaring definition (slice 1d, implemented)
+
+Issue #179. A deny or guardian file rule is a statement about the canonical host
+subtree it names, not only about the definition whose name declared it. The relation
+is `(tenant, canonical host prefix) -> (mode, declaring definition)`:
+
+- the index is **derived** at run time from the tenant's live definitions, not stored
+  as a second relation table. The definitions registry is the durable source of truth,
+  so create/update/delete/recreate and sibling creation cannot drift from the declared
+  protections; there are no half-built tuples;
+- a definition's canonical mount root is stored at create (`EvalSymlinks` plus the
+  catalog containment checks). The protection prefix is that root plus the rule's
+  sandbox path, and every request maps its sandbox path (declared mount or alias) to
+  the canonical host path before matching;
+- precedence is deny > guardian > allow across the running definition and every
+  declaration. An inherited guardian asks the declaring definition's owner (the
+  declaration is what withholds the reach), and every matching declaration must
+  allow. The guardian prompt names the declaring sandbox;
+- a create that maps a host root already covered by a more restrictive definition is
+  accepted because it inherits the restriction at run time (the "inherit" branch of
+  #179). It does not copy the rule into its own document, so a later tightening or an
+  approved removal applies without a stale second copy;
+- only explicit `deny`/`guardian` file rules are protections. A file DEFAULT is not a
+  named subject, for the same reason the delete/recreate gate does not treat it as
+  one: `files.default=deny` is how an ordinary allowlisted sandbox is spelled, so a
+  default-deny sandbox protects itself but does not tenant-wide-protect the rest of
+  the root. Command rules are not inherited either; they are properties of the
+  running definition's command view. The relation binds host file reach;
+- an unevaluable protection set (a stored definition whose protected rule names no
+  device, or a definitions read failure) refuses the run with
+  `sandbox_protection_unavailable`; the run never executes without its inherited
+  rules.
+
+Scope and boundary, stated honestly:
+
+- the relation is **tenant-scoped**. A host root shared by two tenants is a deployment
+  configuration choice; tenant A's guardian does not constrain tenant B. Cross-tenant
+  host sharing is not a sibling definition and remains a deployment decision;
+- the relation is lexical over canonical mount roots, like every file rule. It does
+  not resolve hard links. The gbash shell still denies symlink traversal; a mapped
+  host binary's own syscalls are outside the file-rule boundary (§3.1), so an
+  inherited protection gates its translated argv/cwd, not a path the binary opens
+  itself or a symlink inside the mounted root that its syscall follows;
+- this is not the slice-3 reference relation. Viewer/editor/owner tuples, granted rule
+  subsets, resource-scoped `sandbox.*` keys and revocation remain slice 3 (tasks
+  3.1–3.3). The host-protection index is the minimal relation this slice needed and is
+  derived from the definitions, not a general tuple store.
+
+### 8.2 Reference passing (design-only; slice 3)
 
 A Bot hands another Bot a **reference**: sandbox id + the granted rule subset (and
 nothing else). The recipient's `run`/`cp` evaluates against the intersection of the
@@ -362,7 +428,9 @@ interface, keyed by tenant, with name uniqueness and revisions. This is delibera
 Honest consequence: definitions are lost on restart in slice 1. The registry is
 seeded empty; no definition is auto-created and the default install exposes no host
 directory. The design records the node-affinity requirement so the later store does
-not repeat the mistake.
+not repeat the mistake. The host-protection relation (§8.1) adds no store of its own:
+it is derived per run from the tenant's definitions, so it inherits exactly the same
+durability boundary as the definitions.
 
 ## 12. Quota
 
@@ -411,12 +479,14 @@ numbers are enforced.
   (a tombstone). The deny DEFAULT is not a protection: `commands.default=deny` is
   how every ordinary sandbox is spelled, and treating it as protected would make
   delete unreachable while protecting no named subject.
-- Slice-1 scope limit, stated honestly: protection is per definition NAME. An owner
-  with `sandbox.manage` can create a sibling over the same host root with weaker
-  rules and read the same files. This is not a fail-open bypass of the rule
-  language (each definition's rules hold), but it is not device-level isolation
-  either. Device-level isolation needs per-host-root / per-sandbox relation tuples
-  and belongs to slice 3 with reference passing; issue #179 records the probe.
+- Host protection is bound to the declaring definition (slice 1d, issue #179): a
+  deny/guardian file rule protects its canonical host subtree for every definition in
+  the tenant that reaches it. The index is derived per run from the live definitions
+  (§8.1), so siblings, create/update/delete/recreate and order of creation cannot
+  shed it; an inherited guardian is decided by the declaring definition's owner, and
+  an unevaluable set fails the run closed. The boundary is tenant-scoped and lexical
+  (§8.1); a mapped binary's own syscalls and cross-tenant host-root sharing remain
+  outside the claim.
 - An update that loosens the definition (removes/weakens a guardian or deny rule,
   changes a default to allow, adds or moves a device, exposes a new alias) needs an
   operator-controlled `Approver` to verify a consent handle. Slice 1 wires no
@@ -438,6 +508,11 @@ numbers are enforced.
    executable-path allowlisting, the derived `root` sandbox, sanitized host process
    execution (stdout/stderr/exit/timeout/cancel/audit) and the `sandbox.run` HTTP run
    route. OS-level syscall confinement of a mapped binary is not claimed; see §3.1.
+1d. **Host protection binding (implemented, #179)**: a deny/guardian file rule is
+   bound to its canonical host subtree and inherited by every definition in the
+   tenant that reaches it; the index is derived from the live definitions, an
+   inherited guardian is decided by the declaring owner, and an unevaluable set fails
+   the run closed. This is not the slice-3 reference relation (§8.1).
 2. **Guardian loop (implemented)**: the owning parent Bot's durable decision,
    `sandbox decide`, approval provenance and the fail-closed timeout.
 3. **Multi-device and reference passing**: several devices per Bot, granted subsets,

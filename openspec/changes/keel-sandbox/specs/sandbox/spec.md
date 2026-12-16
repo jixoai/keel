@@ -66,6 +66,57 @@ path.
 - **WHEN** a definition declares an alias that equals, contains or is contained by a mount point or another alias
 - **THEN** the create is refused; a definition whose nested mounts can never run is not stored
 
+### Requirement: Host protection binds to the declaring definition
+
+A `deny` or `guardian` file rule MUST protect the canonical host subtree it names for
+every definition in the tenant that reaches it. Every run MUST derive that protection
+set from the live definitions and apply the strictest mode (`deny` > `guardian` >
+`allow`) to the canonical host path a request resolves to, including aliases and
+differently mounted siblings. A create over a covered root MAY be accepted because it
+inherits the restriction; otherwise it MUST require operator approval.
+
+#### Scenario: sibling guardian
+- **GIVEN** `guarded` maps host root R with a guardian rule on `/host/secret.txt` and `sibling` maps R with no rules
+- **WHEN** `sibling` runs `cat /host/secret.txt`
+- **THEN** the run is denied with `guardian_unavailable` or `guardian_denied`, the file content is not returned, and the audit names `guarded` as the declaring sandbox
+
+#### Scenario: sibling deny
+- **GIVEN** `guarded` declares a deny rule on a host subtree and `sibling` maps the same root
+- **WHEN** `sibling` reads the denied subtree
+- **THEN** the run is refused with the typed file denial and no content is returned
+
+#### Scenario: differently mounted sibling and alias
+- **GIVEN** `guarded` protects a host subtree under a parent mount and `sibling` mounts only that subtree, or exposes it through an alias
+- **WHEN** the sibling reads the protected path through its own mount or alias
+- **THEN** the inherited rule applies
+
+#### Scenario: order and lifecycle independence
+- **WHEN** the sibling exists before the declaring definition, or the declaring definition is tightened by an update, or the sibling is deleted and recreated
+- **THEN** the next sibling run evaluates the live declarations; the restriction appears or persists without a stored copy
+
+### Requirement: Inherited guardian authority, tenant scope and fail-closed evaluation
+
+An inherited guardian MUST be decided by the owner of the declaring definition, and
+every matching guardian declaration MUST allow. A protection set that cannot be
+evaluated MUST refuse the run. Only explicit `deny`/`guardian` rules are protections;
+a file default is not a named subject, and command rules are not inherited. The
+relation MUST be tenant-scoped and MUST NOT widen the running definition's command
+view; it MUST NOT be claimed as OS-level syscall containment or hard-link resolution.
+
+#### Scenario: declaring owner authority
+- **GIVEN** a sibling is owned by a different Bot in the same tenant than the declaring definition
+- **WHEN** an inherited guardian rule matches
+- **THEN** the request asks the declaring definition's owner, not the sibling's owner, and only that owner's answer can allow it
+
+#### Scenario: unevaluable protection set
+- **WHEN** a stored definition carries a protected rule that cannot be mapped to its canonical host subtree, or the definitions cannot be read
+- **THEN** the run is refused with `sandbox_protection_unavailable` and nothing executes
+
+#### Scenario: tenant scope and residual boundary
+- **WHEN** two tenants map the same deployment host root
+- **THEN** one tenant's protection set does not constrain the other tenant; cross-tenant host sharing remains a deployment decision
+- **AND** the relation gates the gbash view and a mapped command's translated argv/cwd, not the mapped binary's own syscalls
+
 ### Requirement: Command rules define the session's command view
 
 A sandbox's command view MUST be exactly its allowed gbash registry names; a name outside it MUST be a typed structural policy denial, never stderr text. `commands.default=deny` is the default; `allow` MUST require `defaultAllowAcknowledged`. `echo` stays available unless denied. An alias MUST resolve to its target before guardian evaluation and MUST be refused on deny/guardian rules. gbash is the only virtual source; explicit `executable` mappings are the separate host source.

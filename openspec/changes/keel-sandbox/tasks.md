@@ -50,13 +50,14 @@
       Evidence: `DescribeProtections`, `DeleteWithRequest`, the tombstone in
       `rememberDeleted`, `TestDeleteCannotShedProtections`,
       `TestDeleteReachableForStandardSandboxes`.
-      **Slice-1 scope limit (not a fail-open bypass, and not built here):**
-      protection is per definition NAME. An owner holding `sandbox.manage` can
-      create a SIBLING sandbox over the same host root with weaker rules and read
-      the same files. The delete/recreate gate closes the same-name path only; a
-      per-host-root or per-sandbox relation tuple that binds host reach to the
-      definition that declared it is a slice-3 item (it needs the relation store
-      the guardian slice brings). Tracked as issue #179 with the probe.
+      **Slice-1 scope limit (closed by slice 1d, #179):** protection was per
+      definition NAME. An owner holding `sandbox.manage` could create a SIBLING
+      sandbox over the same host root with weaker rules and read the same files.
+      The delete/recreate gate closes the same-name path only. Slice 1d (2c below)
+      now derives a tenant host-protection index from the live definitions and
+      binds deny/guardian rules to their canonical host subtrees, so a sibling
+      inherits the declaring definition's restriction. The A.6b gate remains the
+      same-name defence.
 - [x] A.6 Update refuses a loosening (removing or weakening a guardian/deny rule,
       changing either default to allow, adding/moving a device or exposing a new
       alias) unless an operator-controlled `Approver` verifies a consent handle (with none wired, every loosening is refused; a token the model supplies itself is not consent); the refusal and the
@@ -239,12 +240,60 @@
       bashbridge `go list -deps` no-`os/exec` contract now has a matching architecture
       test (`TestBashbridgeAdapterDoesNotImportHostExec`).
 
+## 2c. Slice 1d — host-root protection binding (#179)
+
+- [x] 1d.1 The relation: derive the tenant's protection index from the live
+      definitions, keyed by canonical host subtree → explicit deny/guardian rule +
+      declaring definition; no stored tuple copy. A file default is not a
+      protection (same rule as the delete/recreate gate), and command rules are
+      not inherited. Evidence: `internal/sandbox/protection.go` (`hostProtection`,
+      `protectionsFromDefinitions`).
+- [x] 1d.2 Stored mount roots are canonical (`EvalSymlinks` + catalog containment
+      at create); every run maps a sandbox path (declared mount or alias) to the
+      canonical host path before matching, so differently mounted siblings and
+      aliases are covered. Evidence: `validateHostPath`, `validateMounts`,
+      `resolveHostPath`, `TestCreateStoresCanonicalMountHostPath`,
+      `TestHostProtectionBindsCanonicalHostPathsNotNames`,
+      `TestHostProtectionCoversAliasReach`.
+- [x] 1d.3 Run-time precedence is deny > guardian > allow across the running
+      definition and every declaration; an inherited guardian asks the declaring
+      definition's owner and every matching declaration must allow. Evidence:
+      `execPolicy.AllowPath`, `askInheritedGuardian`, `guardianPrompt`,
+      `TestInheritedGuardianAsksTheDeclaringDefinitionsOwner`.
+- [x] 1d.4 Sibling and lifecycle coverage: a create over a covered root inherits
+      the restriction (the #179 "inherit" branch); order independence, update,
+      delete and recreate are derived from the live definitions. Evidence:
+      `TestSiblingDefinitionCannotBypassGuardianHostProtection`,
+      `TestSiblingDefinitionCannotBypassDenyHostProtection`,
+      `TestHostProtectionIsOrderIndependent`,
+      `TestHostProtectionFollowsADeclaringUpdate`.
+- [x] 1d.5 Fail closed: an unevaluable protection set refuses the run
+      (`sandbox_protection_unavailable`); the host-protection index never silently
+      drops a declaration. Evidence:
+      `TestHostProtectionFailsClosedWhenTheIndexCannotBeDerived`,
+      `CodeProtectionUnavailable`.
+- [x] 1d.6 Mapped host commands: the inherited check runs on the translated argv
+      and cwd before exec; it does not constrain a binary's own syscalls (design
+      §3.1/§8.1). Evidence:
+      `TestInheritedHostProtectionGatesMappedCommandArgv`.
+- [x] 1d.7 Tenant scope and residual: the relation is per tenant; cross-tenant
+      shared host roots, hard links and OS-level syscall containment are not
+      claimed. Reference passing (viewer/editor/owner tuples, granted subsets,
+      resource-scoped keys) remains slice 3. Evidence: design §8.1/§13,
+      `TestHostProtectionDoesNotCrossTenantBoundary`.
+- [x] 1d.8 Gates: `go test ./internal/sandbox ./internal/sandboxguardian` (and the
+      touched harness/cmd packages), targeted `-race`, `go vet ./...`,
+      `go build ./...`, `gofmt -l`, `openspec validate keel-sandbox --strict`,
+      citations, race-shards check. Evidence: PR body.
+
 ## 3. Slice 3 — multi-device and reference passing
 
 - [ ] 3.1 Several devices per Bot (multiple mounts) and per-device rule subsets.
 - [ ] 3.2 Reference passing: `sandbox` relation tuples (viewer/editor/owner) and
       granted rule subsets (intersection with the definition's rules); resource-scoped
-      `sandbox.*` keys (breaking scope change).
+      `sandbox.*` keys (breaking scope change). The host-protection relation (#179)
+      landed in 1d as a derived per-tenant index; this task is the general relation
+      store and granted subsets, not a re-do of 1d.
 - [ ] 3.3 Tests: a recipient cannot exceed the granted subset; a revoked reference
       fails on the next call; credentials never travel.
 

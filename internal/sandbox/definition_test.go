@@ -223,3 +223,37 @@ func TestUpdateCannotStripGuardianRules(t *testing.T) {
 		})
 	}
 }
+
+// TestValidateReturnsAnIndependentCopy pins the storage invariant the
+// host-protection index relies on: a stored definition never aliases the
+// caller's mount/rule slices or ENV map, so a later caller mutation cannot
+// change the rules a sibling's protection is derived from.
+func TestValidateReturnsAnIndependentCopy(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	def := pureHostDefinition(uuid.New(), root, "cat")
+	def.Files = FilePolicy{Default: ModeAllow, Rules: []FileRule{
+		{Mode: ModeAllow, Path: "/host/x"},
+	}}
+	def.Env = map[string]string{"A": "1"}
+	validated, err := catalogFor(t, root).Validate(def)
+	if err != nil {
+		t.Fatalf("validate: %v", err)
+	}
+	validated.Mounts[0].HostPath = "/changed-mount"
+	validated.Files.Rules[0].Path = "/host/changed"
+	validated.Commands.Rules[0].Name = "changed-command"
+	validated.Env["B"] = "2"
+	if def.Mounts[0].HostPath != root {
+		t.Fatalf("the caller's mount was mutated: %q", def.Mounts[0].HostPath)
+	}
+	if def.Files.Rules[0].Path != "/host/x" {
+		t.Fatalf("the caller's file rule was mutated: %q", def.Files.Rules[0].Path)
+	}
+	if def.Commands.Rules[0].Name != "cat" {
+		t.Fatalf("the caller's command rule was mutated: %q", def.Commands.Rules[0].Name)
+	}
+	if _, ok := def.Env["B"]; ok {
+		t.Fatal("the caller's ENV map was mutated")
+	}
+}

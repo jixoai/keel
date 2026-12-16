@@ -119,6 +119,23 @@ func (s *Service) runOnce(ctx context.Context, def Definition, caller Caller, co
 		resolvedMounts = append(resolvedMounts, resolvedMount{Point: mount.Point, HostPath: resolved})
 	}
 
+	// The tenant's declared deny/guardian file rules are inherited by this run.
+	// They are derived from the live definitions, so a sibling cannot reach a
+	// protected host subtree by creating another definition over the same root.
+	// A definition with no host device cannot reach host content, so it does not
+	// need the index (and a malformed host definition elsewhere cannot block it).
+	var protections hostProtections
+	if len(def.Mounts) > 0 {
+		var protectionErr error
+		protections, protectionErr = s.tenantHostProtections(ctx, def)
+		if protectionErr != nil {
+			s.audit("sandbox.denied", def, caller, "host protection index refused at run time", map[string]any{
+				"kind": "protection", "code": CodeOf(protectionErr),
+			})
+			return RunResult{}, protectionErr
+		}
+	}
+
 	// Mapped host executables are re-resolved at run time exactly like device
 	// roots: a binary swapped for a symlink after create-time validation must be
 	// refused before the session is built.
@@ -153,7 +170,10 @@ func (s *Service) runOnce(ctx context.Context, def Definition, caller Caller, co
 	// aliasSourceFor must not mistake an alias mount for a declared one: doing so
 	// disables alias→source translation and makes a valid allow-alias rule fail
 	// under files.default=deny.
-	policy := &execPolicy{service: s, def: def, caller: caller, denials: denials}
+	policy := &execPolicy{
+		service: s, def: def, caller: caller, denials: denials,
+		mounts: resolvedMounts, protections: protections,
+	}
 
 	// Mapped host executables are injected as session-scoped commands beside
 	// the gbash registry. The policy gate above still sees every command name
@@ -241,6 +261,13 @@ type execPolicy struct {
 	caller  Caller
 	denials *denialLog
 
+	// mounts is the run's canonical device view (declared and alias mounts).
+	// The inherited protection check maps a sandbox path to the host path this
+	// run would actually read.
+	mounts []resolvedMount
+	// protections is the tenant's derived deny/guardian index (protection.go).
+	protections hostProtections
+
 	mu        sync.Mutex
 	decisions map[string]error
 }
@@ -314,9 +341,37 @@ func (p *execPolicy) AllowBuiltin(ctx context.Context, name string, _ []string) 
 }
 
 // AllowPath implements bashbridge.Policy: deny/allow/guardian per the rule
-// language. A denial is recorded once, audited, and returned to the shell.
+// language, folded together with the tenant's inherited host protections. A
+// denial is recorded once, audited, and returned to the shell.
+//
+// Precedence is deny > guardian > allow across BOTH the running definition and
+// the declarations inherited from its siblings: a hard denial from this
+// definition is final, then an inherited deny, then this definition's guardian,
+// then every inherited guardian. An inherited guardian is answered by the owner
+// of the definition that declared it, and every matching declaration must
+// allow. The check uses the host path the request resolves to, so aliases and
+// differently mounted roots are covered too.
 func (p *execPolicy) AllowPath(ctx context.Context, action bashbridge.PathAction, target string) error {
 	decision := p.def.decideFile(action, target)
+	// A hard denial (a write on a read-only device, a path outside every
+	// device, or an explicit deny rule) is final. A guardian is not final:
+	// another definition may still declare a deny over the same host subtree.
+	if !decision.allowed && !decision.guardian {
+		return p.denyFile(target, action, decision.code, decision.reason, nil)
+	}
+
+	hostPath, hasHost := resolveHostPath(p.mounts, target)
+	var inheritedDeny *hostProtection
+	var inheritedGuardians []hostProtection
+	if hasHost {
+		inheritedDeny, inheritedGuardians = p.protections.match(hostPath)
+	}
+	if inheritedDeny != nil {
+		reason := "denied by the " + string(inheritedDeny.Mode) + " file rule at " +
+			inheritedDeny.RulePath + " declared by sandbox " + inheritedDeny.sourceLabel()
+		return p.denyFile(target, action, DenialFileRule, reason, inheritedDeny)
+	}
+
 	if decision.guardian {
 		resolved := target
 		if source, aliased := p.def.aliasSourceFor(target); aliased {
@@ -326,24 +381,40 @@ func (p *execPolicy) AllowPath(ctx context.Context, action bashbridge.PathAction
 		if !allowed {
 			return errors.New(ruleDenialMarker + reason)
 		}
-		return nil
 	}
-	if !decision.allowed {
-		denial := Denial{
-			Code:    decision.code,
-			Kind:    "file",
-			Subject: target,
-			Action:  string(action),
-			Reason:  decision.reason,
+	for _, protection := range inheritedGuardians {
+		allowed, reason := p.askInheritedGuardian(ctx, "file", target, string(action), protection)
+		if !allowed {
+			return errors.New(ruleDenialMarker + reason)
 		}
-		p.denials.add(denial)
-		p.service.audit("sandbox.denied", p.def, p.caller, "", map[string]any{
-			"kind": denial.Kind, "code": denial.Code, "subject": denial.Subject,
-			"action": denial.Action, "reason": denial.Reason,
-		})
-		return errors.New(ruleDenialMarker + decision.reason)
 	}
 	return nil
+}
+
+// denyFile records one refusal, audits it, and returns the shell error. source
+// is non-nil when the refusal comes from an inherited protection; the audit
+// row then names the declaring sandbox and its rule (never an absolute host
+// path, which is deployment layout).
+func (p *execPolicy) denyFile(target string, action bashbridge.PathAction, code, reason string, source *hostProtection) error {
+	denial := Denial{
+		Code:    code,
+		Kind:    "file",
+		Subject: target,
+		Action:  string(action),
+		Reason:  reason,
+	}
+	p.denials.add(denial)
+	extra := map[string]any{
+		"kind": denial.Kind, "code": denial.Code, "subject": denial.Subject,
+		"action": denial.Action, "reason": denial.Reason,
+	}
+	if source != nil {
+		extra["source_sandbox"] = source.sourceLabel()
+		extra["source_rule"] = source.RulePath
+		extra["source_mode"] = string(source.Mode)
+	}
+	p.service.audit("sandbox.denied", p.def, p.caller, "", extra)
+	return errors.New(ruleDenialMarker + reason)
 }
 
 // askGuardian consults the decision transport once per (kind, resolved, action)
@@ -362,7 +433,33 @@ func (p *execPolicy) askGuardian(ctx context.Context, kind, subject, resolved, r
 	}
 	p.mu.Unlock()
 
-	err := p.requestGuardian(ctx, kind, subject, resolved, rule, action)
+	err := p.requestGuardian(ctx, kind, subject, resolved, rule, action, p.def.Owner, nil)
+	p.mu.Lock()
+	if p.decisions == nil {
+		p.decisions = make(map[string]error)
+	}
+	p.decisions[key] = err
+	p.mu.Unlock()
+	return err == nil, cacheReason(err)
+}
+
+// askInheritedGuardian consults the owner of the definition that declared an
+// inherited guardian rule. The cache key names the declaration (source id and
+// rule path), so a run asks each declaration once even when several paths
+// inside it are checked; a sibling's own guardian with the same resolved path
+// is a different question. The declaring owner is the authority: a grant on the
+// running definition is not consent for a restriction another definition
+// declared over the same host device.
+func (p *execPolicy) askInheritedGuardian(ctx context.Context, kind, subject, action string, protection hostProtection) (bool, string) {
+	key := kind + "\x00" + protection.SourceID.String() + "\x00" + protection.RulePath + "\x00" + action
+	p.mu.Lock()
+	if cached, ok := p.decisions[key]; ok {
+		p.mu.Unlock()
+		return cached == nil, cacheReason(cached)
+	}
+	p.mu.Unlock()
+
+	err := p.requestGuardian(ctx, kind, subject, protection.RulePath, protection.RulePath, action, protection.SourceOwner, &protection)
 	p.mu.Lock()
 	if p.decisions == nil {
 		p.decisions = make(map[string]error)
@@ -379,14 +476,14 @@ func cacheReason(err error) string {
 	return strings.TrimPrefix(err.Error(), ruleDenialMarker)
 }
 
-func (p *execPolicy) requestGuardian(ctx context.Context, kind, subject, resolved, rule, action string) error {
+func (p *execPolicy) requestGuardian(ctx context.Context, kind, subject, resolved, rule, action string, owner Owner, source *hostProtection) error {
 	timeout := p.def.guardianTimeout()
 	request := GuardianRequest{
 		ID:              uuid.NewString(),
 		TenantID:        p.def.Owner.TenantID,
 		SandboxID:       p.def.ID,
 		SandboxName:     p.def.Name,
-		Owner:           p.def.Owner,
+		Owner:           owner,
 		Kind:            kind,
 		Subject:         subject,
 		Resolved:        resolved,
@@ -396,6 +493,10 @@ func (p *execPolicy) requestGuardian(ctx context.Context, kind, subject, resolve
 		CallerAccount:   p.caller.AccountID,
 		CallerSessionID: p.caller.SessionID,
 		Deadline:        time.Now().Add(timeout),
+	}
+	if source != nil {
+		request.SourceSandboxID = source.SourceID
+		request.SourceSandboxName = source.SourceName
 	}
 	if p.service.guardian == nil {
 		return p.denyGuardian(request, DenialGuardianUnavailable,
@@ -466,6 +567,12 @@ func guardianAuditExtra(request GuardianRequest, decision, reason, decidedBy str
 	}
 	if decidedBy != "" {
 		extra["decided_by"] = decidedBy
+	}
+	if request.SourceSandboxName != "" {
+		extra["source_sandbox"] = request.SourceSandboxName
+	}
+	if request.SourceSandboxID != uuid.Nil {
+		extra["source_sandbox_id"] = request.SourceSandboxID.String()
 	}
 	return extra
 }

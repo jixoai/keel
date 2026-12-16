@@ -43,7 +43,10 @@ type Mount struct {
 	// "/workspace".
 	Point string `json:"point"`
 	// HostPath is the host directory. Absolute, existing, inside a configured
-	// host root. Empty for a virtual sandbox.
+	// host root. Empty for a virtual sandbox. Validation replaces it with the
+	// canonical (symlink-resolved) path it checked, so the stored definition and
+	// the tenant-wide host-protection index (protection.go) agree on the device
+	// the definition actually maps.
 	HostPath string `json:"hostPath,omitempty"`
 	// ReadOnly is always true in the virtual slice; a writable host device is
 	// a later, separate decision.
@@ -433,9 +436,15 @@ func (c Catalog) hasCommand(name string) bool {
 }
 
 // Validate normalizes and validates a definition against the catalog. The
-// returned definition is the normalized copy that may be stored.
+// returned definition is the normalized copy that may be stored; normalization
+// never mutates the caller's slices or ENV map, and the stored definition never
+// aliases them.
 func (c Catalog) Validate(def Definition) (Definition, error) {
 	out := def
+	out.Mounts = append([]Mount(nil), def.Mounts...)
+	out.Files.Rules = append([]FileRule(nil), def.Files.Rules...)
+	out.Commands.Rules = append([]CommandRule(nil), def.Commands.Rules...)
+	out.Env = cloneEnv(def.Env)
 	out.applyDefaults()
 	switch out.Kind {
 	case KindHost:
@@ -571,9 +580,15 @@ func (c Catalog) validateMounts(def *Definition) error {
 		if !mount.ReadOnly {
 			return invalidf("mount %d: readOnly must be true; a writable host device is a separate, higher-risk decision", index)
 		}
-		if err := c.validateHostPath(index, mount.HostPath); err != nil {
+		resolved, err := c.validateHostPath(index, mount.HostPath)
+		if err != nil {
 			return err
 		}
+		// Store the canonical root. The run re-resolves it against the catalog
+		// (ResolveDeviceRoot) to catch a directory swapped for a symlink after
+		// create; the stored value is the device identity later rules and the
+		// protection index are expressed against.
+		mount.HostPath = resolved
 		for previous := 0; previous < index; previous++ {
 			other := def.Mounts[previous].Point
 			if mount.Point == other || strings.HasPrefix(mount.Point, other+"/") || strings.HasPrefix(other, mount.Point+"/") {
@@ -584,33 +599,33 @@ func (c Catalog) validateMounts(def *Definition) error {
 	return nil
 }
 
-func (c Catalog) validateHostPath(index int, hostPath string) error {
+func (c Catalog) validateHostPath(index int, hostPath string) (string, error) {
 	hostPath = strings.TrimSpace(hostPath)
 	if hostPath == "" {
-		return invalidf("mount %d: a host sandbox mount needs hostPath", index)
+		return "", invalidf("mount %d: a host sandbox mount needs hostPath", index)
 	}
 	if !filepath.IsAbs(hostPath) {
-		return invalidf("mount %d: hostPath %q is not absolute", index, hostPath)
+		return "", invalidf("mount %d: hostPath %q is not absolute", index, hostPath)
 	}
 	hostPath = filepath.Clean(hostPath)
 	if isFilesystemRoot(hostPath) {
-		return invalidf("mount %d: a filesystem root may not be mapped into a sandbox", index)
+		return "", invalidf("mount %d: a filesystem root may not be mapped into a sandbox", index)
 	}
 	resolved, err := filepath.EvalSymlinks(hostPath)
 	if err != nil {
-		return invalidf("mount %d: hostPath %q is not resolvable: %v", index, hostPath, err)
+		return "", invalidf("mount %d: hostPath %q is not resolvable: %v", index, hostPath, err)
 	}
 	resolved = filepath.Clean(resolved)
 	if isFilesystemRoot(resolved) {
-		return invalidf("mount %d: hostPath %q resolves to a filesystem root, which may not be mapped", index, hostPath)
+		return "", invalidf("mount %d: hostPath %q resolves to a filesystem root, which may not be mapped", index, hostPath)
 	}
 	if err := c.checkRootAllowed(resolved); err != nil {
 		if typed, ok := err.(*Error); ok {
-			return &Error{Code: typed.Code, Message: fmt.Sprintf("mount %d: %s", index, typed.Message)}
+			return "", &Error{Code: typed.Code, Message: fmt.Sprintf("mount %d: %s", index, typed.Message)}
 		}
-		return err
+		return "", err
 	}
-	return nil
+	return resolved, nil
 }
 
 // checkRootAllowed is the containment check for one canonical host directory: it
@@ -951,6 +966,19 @@ func (c Catalog) validateCommands(def *Definition) error {
 		seenAliases[rule.Alias] = true
 	}
 	return nil
+}
+
+// cloneEnv copies a definition's ENV so the stored definition never aliases the
+// caller's map.
+func cloneEnv(env map[string]string) map[string]string {
+	if env == nil {
+		return nil
+	}
+	out := make(map[string]string, len(env))
+	for key, value := range env {
+		out[key] = value
+	}
+	return out
 }
 
 func validateEnv(env map[string]string) error {
