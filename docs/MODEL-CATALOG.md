@@ -182,6 +182,18 @@ reasoningLevels[], supportsImage, supportsTools, source}`。`models` 仍是纯 i
 `providerModelRules.contextWindow: null`）因此仍显示 `catalog 128000`，而执行值是
 `0`，这是"clear 不是声明"的预期边界，不在 P1-1 的修复范围内。
 
+嵌套容器的"声明"只认它的承载键（issue #106）：`options.maxOutputTokens` 只有
+`max` 有值才算声明了输出上限，`options.reasoningLevel` 只有 `values` 存在才算
+声明了思考档；只带请求补丁表（`maxOutputTokens.map` / `reasoningLevel.map`）的
+容器不声明任何事实。`values: []` 是"声明了没有档位"（仍然算声明），`values: null`
+与 `{max: null}` 是嵌套 clear（计入 `Cleared`，不 credit 给用户层）。反过来，声明
+的 `0` 是事实而不是缺口：用户行上 `contextWindow: 0`、`maxOutputTokens.max: 0`
+必须报 `0`，不能回落成目录的 `128000` / `8192`；`> 0` 的发布判定只适用于上游、
+目录与保守默认这三层。这个"0 即事实"只适用于事实就是数字本身的组：声明组里
+指针/切片形状的组（思考档词表、模态集、工具开关）若调用方没有给出事实，仍应
+回落，不能被用户层的零值抹成"没有该能力"。只有嵌套 max clear、没有任何声明组的
+文档仍按上一条整体回落（报目录 `8192`，执行 `0`）。
+
 **上游字段**（不认识的键一律忽略，不报错）：
 
 - OpenAI 兼容扩展：`context_window` / `contextWindow` / `max_context_window` /
