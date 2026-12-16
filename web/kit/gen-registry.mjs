@@ -815,7 +815,7 @@ function generatePreview({ preview, manifest, previewOut }) {
   for (const item of resolved) lines.push(`  ${JSON.stringify(item.name)}: ${item.symbol},`);
   lines.push("};", "export const previewComponentSources: Record<string, string> = {");
   for (const item of resolved) lines.push(`  ${JSON.stringify(item.name)}: ${JSON.stringify(item.specifier)},`);
-  lines.push("};", "");
+  lines.push("};");
   fs.mkdirSync(path.dirname(previewOut), { recursive: true });
   fs.writeFileSync(previewOut, `${lines.join("\n")}\n`);
   return { names, resolved, missing, out: previewOut };

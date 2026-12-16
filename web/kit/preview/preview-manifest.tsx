@@ -415,4 +415,3 @@ export const COMPONENTS_MANIFEST: PreviewEntry[] = [...KIT_MANIFEST.map((entry) 
 
 /** Canonical preview manifest contract consumed by the registry generator. */
 export const COMPONENTS_PREVIEW_MANIFEST: ComponentsPreviewManifest = { entries: COMPONENTS_MANIFEST, excludedExports: EXCLUDED_KIT_EXPORTS };
-

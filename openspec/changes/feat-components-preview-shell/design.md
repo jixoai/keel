@@ -176,9 +176,9 @@ Shell behavior slice (2.2–2.6) is implementable, testable and reviewable indep
 
 ## Production boundary
 
-Preview-only modules under `web/kit/preview/` MUST NOT be imported by `web/src/**` or `web/App.tsx`. This change MUST NOT modify `web/src/screens/**`, production route selection, public layout block defaults, or production appearance/storage keys. Any additive shared layout change is a scope escalation requiring a separate review and regression evidence.
+Preview-only modules under `web/kit/preview/` MUST NOT be imported by `web/src/**` or `web/App.tsx`. This change MUST NOT modify `web/src/screens/**`, production route selection, production appearance/storage keys, or production call-site defaults. Scope correction (2026-12-17 review): 16 shared production kit/theme files (`web/src/ui/kit/**`, `web/theme.json`) are explicitly in scope for the Owner's 4px spacing/color alignment, popup controlled-open pass-through, and preview-only opt-out flags (`persist`, `viewportWidthPx`, `autoCollapse`). These are additive/opt-in or token alignment changes; production callers omit the opt-in props. They require the production before/after regression capture (`evidence/preview/canvas/<run-id>/production-regression.json/html`) and a per-file before/after or explicit exemption audit.
 
-The implementation must run a production-route regression capture at 1440×900 and 390×844 in dark/light for workspace, settings, plugins, and board where the current fixture makes them reachable. The capture asserts no unexpected geometry regression and unchanged `keel:appearance`, `zcode-settings-last-section`, and pane-width storage keys after preview interaction.
+The implementation MUST run a production-route regression capture at 1440×900, 1280×800, 768×1024 and 390×844 in dark/light for workspace, settings, plugins, board, `/kit?fixture=1`, and `/kit` without fixture where the current fixture makes them reachable. The script records before (3de8f831) / after package screenshots, route markers, console/HTTP errors, overflow, storage keys, and workspace geometry; it asserts unchanged `keel:appearance` and pane-width storage keys plus per-file audit for the 16 shared production kit/theme files. Evidence: `evidence/preview/canvas/<run-id>/production-regression.json/html` and `production/` screenshots.
 
 ## Future lint seam
 

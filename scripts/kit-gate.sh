@@ -386,9 +386,10 @@ step kit-icon-web node "$ROOT/scripts/kit-icon-lint.mjs" --web "$WEB"
 step kit-imports-self-test node "$ROOT/scripts/kit-imports.mjs" --self-test
 step kit-imports-web node "$ROOT/scripts/kit-imports.mjs" --web "$WEB"
 
-# 3. Both apps type-check. `nsh check` in web/ also covers web/kit's sources
-#    (its tsconfig includes **/*.tsx); the kit app is checked on its own too,
-#    because it has its own entry, theme resolution and .nsh/types.
+# 3. Both apps type-check. web/tsconfig.json excludes kit/** so the production
+#    check never pulls kit-only dependencies (shadcn-nsh lives only in
+#    web/kit/nsh.json); the kit app is checked on its own here because it has
+#    its own entry, theme resolution and .nsh/types.
 step check-web in_dir "$WEB" nsh check
 step check-kit in_dir "$KIT" nsh check
 

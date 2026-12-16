@@ -12,4 +12,3 @@ export const previewComponentSources: Record<string, string> = {
   "ListPreview": "./list-preview",
   "ShellPreview": "./shell-preview",
 };
-
