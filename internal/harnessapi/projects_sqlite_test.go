@@ -940,6 +940,21 @@ func TestWorkIAProjectLinkRequiresReadableSession(t *testing.T) {
 	// Restoring visibility lets the previously refused association succeed, and
 	// the old success paths and response shapes stay intact.
 	delete(fa.deniedSessionIDs, hidden.String())
+	var restoredLink struct {
+		ProjectID string `json:"projectId"`
+		SessionID string `json:"sessionId"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/projects/"+linkTarget.ProjectID.String()+"/sessions", tenant,
+		map[string]any{"sessionId": hidden.String()}, &restoredLink); code != http.StatusCreated {
+		t.Fatalf("link restored session = %d, want 201", code)
+	}
+	if restoredLink.ProjectID != linkTarget.ProjectID.String() || restoredLink.SessionID != hidden.String() {
+		t.Fatalf("restored link response shape = %+v", restoredLink)
+	}
+	restoredLinks, err := st.ListProjectSessions(ctx, tenant, linkTarget.ProjectID, 500)
+	if err != nil || len(restoredLinks) != 1 || restoredLinks[0].SessionID != hidden {
+		t.Fatalf("restored link row = %+v err=%v", restoredLinks, err)
+	}
 	var restoredUnlink struct {
 		ProjectID string `json:"projectId"`
 		SessionID string `json:"sessionId"`
@@ -1175,5 +1190,188 @@ func TestWorkIAProjectLinkRealAuthorizerMissingMatchesUnreadable(t *testing.T) {
 	}
 	if createdLink, err := st.ListProjectSessions(ctx, tenant, createdProjectID, 500); err != nil || len(createdLink) != 1 || createdLink[0].SessionID != readable {
 		t.Fatalf("real readable create link = %+v err=%v", createdLink, err)
+	}
+}
+
+// TestWorkIAProjectMemberRequiresReadableBot closes #311's bot.read follow-up:
+// adding an explicit member (POST /v1/projects memberBotIds and
+// POST /v1/projects/{id}/members) is a write on the named Bot's visibility.
+// project.manage alone must not attach a Bot the caller cannot read; this runs
+// accesswire.Bridge and the real access Authorizer over SQLite so the relation
+// and key gates, the pre-write atomicity and the allowed path are all proven.
+func TestWorkIAProjectMemberRequiresReadableBot(t *testing.T) {
+	api, st, tenant, accountID, readableBotID, _ := newWorkIATestAPIWithAccess(t)
+	ctx := context.Background()
+
+	otherAccount, err := st.CreateAccount(ctx, store.AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "member-other-" + tenant.String()[:8],
+		DisplayName: "Other", Kind: "human",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	role, err := st.CreateRole(ctx, store.RoleRecord{TenantID: tenant, ID: uuid.New(), Name: "hidden-member-owner"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := st.CreateProfile(ctx, store.ProfileRecord{
+		TenantID: tenant, ID: uuid.New(), AccountID: otherAccount.ID, RoleID: role.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hiddenBot, err := st.CreateBot(ctx, store.BotRecord{
+		TenantID: tenant, ID: "hidden-member-" + tenant.String()[:8], Name: "Hidden Member Bot",
+		ProfileID: profile.ID, ModelKind: "text",
+		DefaultModel: json.RawMessage(`{"providerId":"fake","modelId":"fake"}`), Harness: json.RawMessage(`{}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The readable Bot belongs to the caller; the hidden Bot belongs to another
+	// account and the caller holds no relation on it.
+	if _, err := st.PutResourceRelation(ctx, store.ResourceRelation{
+		TenantID: tenant, ResourceType: "bot", ResourceID: readableBotID,
+		Relation: store.RelationOwner, SubjectType: store.RelationSubjectAccount,
+		SubjectID: accountID.String(), CreatedBy: accountID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var botReadGrantID uuid.UUID
+	for _, grant := range []struct{ key, scope string }{
+		{access.KeyProjectManage, string(access.ScopeTenant)},
+		{access.KeyBotRead, string(access.ScopeTenant)},
+	} {
+		record, err := st.CreatePermissionGrant(ctx, store.PermissionGrantRecord{
+			TenantID: tenant, ID: uuid.New(), SubjectType: store.PermissionSubjectAccount,
+			SubjectID: accountID, PermissionKey: grant.key, Scope: grant.scope, GrantedBy: accountID,
+		})
+		if err != nil {
+			t.Fatalf("grant %s: %v", grant.key, err)
+		}
+		if grant.key == access.KeyBotRead {
+			botReadGrantID = record.ID
+		}
+	}
+
+	bridge, err := accesswire.NewBridge(st, testLogger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	api.cfg.Access = bridge
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Set("X-Tenant-ID", tenant.String())
+		principal := auth.Principal{Kind: auth.PrincipalHuman, TenantID: tenant, AccountID: accountID}
+		api.ServeHTTP(w, r.WithContext(auth.WithPrincipal(r.Context(), principal)))
+	}))
+	defer server.Close()
+
+	do := func(method, path string, payload any) (int, map[string]any) {
+		t.Helper()
+		var body map[string]any
+		status := doJSON(t, server.Client(), method, server.URL+path, tenant, payload, &body)
+		return status, body
+	}
+	target, err := st.CreateProject(ctx, store.ProjectRecord{
+		TenantID: tenant, ProjectID: uuid.New(), Name: "member-target",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	memberPath := "/v1/projects/" + target.ProjectID.String() + "/members"
+
+	// An existing unreadable Bot and a nonexistent Bot answer the same 403:
+	// requiredKey=bot.read, no existence leak and no member row.
+	hiddenStatus, hiddenBody := do(http.MethodPost, memberPath, map[string]any{"botId": hiddenBot.ID})
+	missingID := "missing-member-" + tenant.String()[:8]
+	missingStatus, missingBody := do(http.MethodPost, memberPath, map[string]any{"botId": missingID})
+	if hiddenStatus != http.StatusForbidden {
+		t.Fatalf("real authorizer add unreadable bot = %d body=%+v, want 403", hiddenStatus, hiddenBody)
+	}
+	if missingStatus != hiddenStatus || !reflect.DeepEqual(missingBody, hiddenBody) {
+		t.Fatalf("add missing (%d %+v) differs from unreadable (%d %+v)",
+			missingStatus, missingBody, hiddenStatus, hiddenBody)
+	}
+	if hiddenBody["code"] != "forbidden" ||
+		hiddenBody["reason"] != string(access.ReasonMissingRelation) ||
+		hiddenBody["requiredKey"] != access.KeyBotRead {
+		t.Fatalf("real add-member refusal = %+v", hiddenBody)
+	}
+	if members, err := st.ListProjectMembers(ctx, tenant, target.ProjectID, 500); err != nil || len(members) != 0 {
+		t.Fatalf("refused member add wrote project_members: %+v err=%v", members, err)
+	}
+
+	// Create with memberBotIds is the same gate before the transaction: a
+	// hidden Bot alone or mixed after a readable Bot refuses the whole create.
+	before, err := st.ListProjects(ctx, tenant, true, 500)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hiddenCreateStatus, hiddenCreateBody := do(http.MethodPost, "/v1/projects", map[string]any{
+		"name": "hidden-member-project", "memberBotIds": []string{hiddenBot.ID},
+	})
+	mixedCreateStatus, mixedCreateBody := do(http.MethodPost, "/v1/projects", map[string]any{
+		"name": "mixed-member-project", "memberBotIds": []string{readableBotID, hiddenBot.ID},
+	})
+	if hiddenCreateStatus != http.StatusForbidden {
+		t.Fatalf("real authorizer create with hidden member = %d body=%+v, want 403", hiddenCreateStatus, hiddenCreateBody)
+	}
+	if mixedCreateStatus != hiddenCreateStatus || !reflect.DeepEqual(mixedCreateBody, hiddenCreateBody) {
+		t.Fatalf("mixed member create (%d %+v) differs from hidden (%d %+v)",
+			mixedCreateStatus, mixedCreateBody, hiddenCreateStatus, hiddenCreateBody)
+	}
+	if hiddenCreateBody["code"] != "forbidden" ||
+		hiddenCreateBody["reason"] != string(access.ReasonMissingRelation) ||
+		hiddenCreateBody["requiredKey"] != access.KeyBotRead {
+		t.Fatalf("real create-member refusal = %+v", hiddenCreateBody)
+	}
+	after, err := st.ListProjects(ctx, tenant, true, 500)
+	if err != nil || len(after) != len(before) {
+		t.Fatalf("refused member create wrote a project: before=%d after=%d err=%v", len(before), len(after), err)
+	}
+
+	// Allowed: a readable Bot still creates a project with membership and is
+	// added to an existing project, with the established 201 response shape.
+	createStatus, createBody := do(http.MethodPost, "/v1/projects", map[string]any{
+		"name": "readable-member-project", "memberBotIds": []string{readableBotID},
+	})
+	if createStatus != http.StatusCreated {
+		t.Fatalf("real readable create with member = %d body=%+v, want 201", createStatus, createBody)
+	}
+	projectView, _ := createBody["project"].(map[string]any)
+	createdRaw, _ := projectView["projectId"].(string)
+	createdID, err := uuid.Parse(createdRaw)
+	if err != nil {
+		t.Fatalf("created project id %q: %v", createdRaw, err)
+	}
+	if members, err := st.ListProjectMembers(ctx, tenant, createdID, 500); err != nil ||
+		len(members) != 1 || members[0].BotID != readableBotID {
+		t.Fatalf("readable create member row = %+v err=%v", members, err)
+	}
+	addStatus, addBody := do(http.MethodPost, memberPath, map[string]any{"botId": readableBotID})
+	if addStatus != http.StatusCreated ||
+		addBody["projectId"] != target.ProjectID.String() || addBody["botId"] != readableBotID {
+		t.Fatalf("real readable add member = %d body=%+v, want 201", addStatus, addBody)
+	}
+	if members, err := st.ListProjectMembers(ctx, tenant, target.ProjectID, 500); err != nil ||
+		len(members) != 1 || members[0].BotID != readableBotID {
+		t.Fatalf("readable add member row = %+v err=%v", members, err)
+	}
+
+	// The key itself is required: without the bot.read grant the same readable
+	// Bot is refused with missing_grant and the member set stays untouched.
+	if err := st.DeletePermissionGrant(ctx, tenant, botReadGrantID); err != nil {
+		t.Fatal(err)
+	}
+	noGrantStatus, noGrantBody := do(http.MethodPost, memberPath, map[string]any{"botId": readableBotID})
+	if noGrantStatus != http.StatusForbidden ||
+		noGrantBody["reason"] != string(access.ReasonMissingGrant) ||
+		noGrantBody["requiredKey"] != access.KeyBotRead {
+		t.Fatalf("add member without bot.read grant = %d body=%+v, want 403 missing_grant", noGrantStatus, noGrantBody)
+	}
+	if members, err := st.ListProjectMembers(ctx, tenant, target.ProjectID, 500); err != nil ||
+		len(members) != 1 || members[0].BotID != readableBotID {
+		t.Fatalf("refused no-grant add changed members: %+v err=%v", members, err)
 	}
 }

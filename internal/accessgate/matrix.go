@@ -215,7 +215,9 @@ var rules = []Rule{
 	// project.manage are tenant-level keys. Every project↔session write (both
 	// link directions and the optional source session on create) additionally
 	// requires session.read visibility on the named session, so project.manage
-	// cannot attach or detach a session the caller cannot read. The pin routes
+	// cannot attach or detach a session the caller cannot read. Explicit member
+	// writes (create memberBotIds and POST .../members) additionally require
+	// bot.read visibility on each named Bot for the same reason. The pin routes
 	// use the resource-scoped session.pin key.
 	route(http.MethodGet, "/v1/projects", ModeKey, access.KeyProjectRead),
 	route(http.MethodPost, "/v1/projects", ModeKey, access.KeyProjectManage),
