@@ -206,8 +206,9 @@ export function ShellPreview(props: { state?: string; layout?: ShellLayout; full
     </View>
   </If>;
 
+  // The macOS mobile bar stays 65px: 48px tab + 2×space.md (8px) + 1px border.
   const mobileNav = <If when={isMobile()}>
-    <View testID="shell-mobile-nav" accessibilityLabel="一级导航" macos={navMaterial.macos} style={{ flexDirection: "row", alignItems: "center", gap: space.xxs, paddingHorizontal: space.sm, paddingTop: space.sm, paddingBottom: space.sm, borderTopWidth: 1, borderColor: color.sidebarBorder, ...shellSurfaceStyle(navMaterial) }}>
+    <View testID="shell-mobile-nav" accessibilityLabel="一级导航" macos={navMaterial.macos} style={{ flexDirection: "row", alignItems: "center", gap: space.xxs, paddingHorizontal: space.sm, paddingTop: space.md, paddingBottom: space.md, borderTopWidth: 1, borderColor: color.sidebarBorder, ...shellSurfaceStyle(navMaterial) }}>
       <Each of={NAV_ITEMS} key={(item) => item.id}>
         {(item) => <Button testID={`shell-mobile-tab-${item().id}`} variant="ghost" accessibilityLabel={item().label} selected={activeNav() === item().label} onPress={() => activeNav.set(item().label)} style={{ flex: 1, minWidth: 0, height: 48, flexDirection: "column", alignItems: "center", justifyContent: "center", gap: space.xs, paddingHorizontal: space.xs, borderRadius: radius.lg, ...(activeNav() === item().label ? { backgroundColor: color.sidebarAccent, borderWidth: 1, borderColor: color.glassEdge } : {}) }}>
           <Icon name={item().icon} size={20} tint={activeNav() === item().label ? color.brand : color.shellMaterialMuted} />
