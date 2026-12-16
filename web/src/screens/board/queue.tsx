@@ -30,7 +30,9 @@ import {
   corners,
   rowHeight,
   column,
-  touchTarget,} from "../../ui/kit";
+  touchTarget,
+  touchTargetStyle,
+} from "../../ui/kit";
 import {
   BOARD_OPEN_SUB_TABS,
   BOARD_PRIMARY_STATE_TABS,
@@ -145,7 +147,13 @@ function StateTabs(props: { query: BoardQuery }) {
               reveal();
             }}
             accessibilityLabel={`${boardStateTabLabel(state())}${selected() ? t("board.view.currentSuffix") : ""}`}
-            style={{ height: isMobile() ? touchTarget : rowHeight.line, paddingHorizontal: space.md }}
+            // At 390px a two-character label (打开) plus padding alone measures
+            // 39px under Linux font metrics; the kit's touch floor keeps every
+            // primary tab a real 44×44 target on phones.
+            style={[
+              { height: isMobile() ? touchTarget : rowHeight.line, paddingHorizontal: space.md },
+              touchTargetStyle(isMobile()),
+            ]}
           />
         );
       }}

@@ -45,18 +45,24 @@ present on `origin/main` (`9ee112df`, 2026-12-16):
   #5115); before the CLI upgrade, a guarded script prefetches the crate and
   removes exactly that one cfg line (failing closed on unexpected source).
   The browser gate keeps running in CI rather than being deleted or weakened.
+- Fix the 39px phone primary-tab width exposed by the first real browser gate
+  run: at ≤767px each primary state tab applies the kit's `touchTargetStyle`
+  (at least 44×44) while staying unclipped inside the tablist; the existing
+  `board.web.test.tsx` assertions stay unchanged and fail-closed.
 - Export and test the disclosure's `accessibilityControls` mapping
   (`false → null`, `true → content ref`); the native `ViewProps` wiring remains
   the real ARIA `aria-controls` path.
 
 ## Non-goals
 
-No product UI, board data, API, permission, or task-state behavior changes.
-No change to the queue geometry floors, the existing 1000-message scenario, or
-the 390/1280 accepted viewports. The browser suite is added as a CI step that
-runs through the guarded temporary `nsh-testing 0.9.0` wasm32 workaround
-(upstream #5348/#5115; remove when the nsh CLI pins `nsh-testing >= 0.10.0`);
-the TUI suite remains the required full-suite shard.
+No board data, API, permission, or task-state behavior changes. The only
+product UI change is the phone primary state tab touch floor
+(`web/src/screens/board/queue.tsx`), found by the real browser gate. No change
+to the queue geometry floors, the existing 1000-message scenario, or the
+390/1280 accepted viewports. The browser suite is added as a CI step that runs
+through the guarded temporary `nsh-testing 0.9.0` wasm32 workaround (upstream
+#5348/#5115; remove when the nsh CLI pins `nsh-testing >= 0.10.0`); the TUI
+suite remains the required full-suite shard.
 
 ## Owner acceptance
 

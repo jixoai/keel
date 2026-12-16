@@ -63,6 +63,19 @@ layout smoke.
   src/screens/board/board.web.test.tsx` after the TUI suite, and its failure
   fails the job
 
+### Requirement: Phone board state tabs meet the touch floor
+
+At phone widths (≤767px), every primary board state tab MUST be at least
+44×44 px and stay unclipped inside its tablist. The 44px floor MUST be a
+minimum width on the control, not left to label text plus horizontal padding,
+so a two-character tab such as 打开 cannot fall below it under another font.
+
+#### Scenario: 390px queue tabs
+
+- **WHEN** the queue is opened at 390×844
+- **THEN** each primary state tab is at least 44px wide and tall, unclipped,
+  and entirely inside the tablist
+
 ### Requirement: Disclosure controls mapping is asserted
 
 The board context disclosure MUST expose its expanded state and MUST map
