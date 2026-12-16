@@ -1,0 +1,3404 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-16T20:54:39.840Z",
+  "issue": "jixoai/keel#438 (#430/#431/#432/#433, Refs #433)",
+  "sourceCommit": "7b1ea5431d75ac4279f9b86a5b2f1eb18ddb5458",
+  "sourceDirty": false,
+  "nshVersion": "nsh 0.10.0 (138a434)",
+  "dist": "/tmp/keel-preview-dual",
+  "runId": "20261217-r438-fix",
+  "sourceHashes": {
+    "scripts/kit-gate.sh": "f8e4e86ab3235e41f19334e5e664533a74d41d25203435e1685d31f160c9e777",
+    "scripts/preview-canvas-build.mjs": "6534530d783c107b0f1a4b4d5dcb5ae861c671f3fe10cea1f06ccf1b0bafd9a2",
+    "scripts/preview-canvas-evidence.mjs": "b9d2117af2ab2b16284832c0650e5551d4cffdf9977612777075c88ecca60259",
+    "scripts/preview-production-regression.mjs": "502174f484448cfd8d28ac2c7ad066f132c86a6a41be1e1cafa54c3ad8527fff",
+    "web/kit/App.tsx": "6dfcec2a44ebcc7102ca084fa15f78a515b0f637744c51181ab4c4abced7bad8",
+    "web/kit/ComponentsCanvas.test.tsx": "6b11aa2d5cb6254e17556759602db59d1478681d00434e4f9e274249ff83a9d2",
+    "web/kit/ComponentsCanvasHarness.tsx": "e834f00ec8e0ee9a49cd02a42372c1710d85e67b77351214cc3c3532128a2224",
+    "web/kit/ComponentsCanvasOverlaysHarness.tsx": "0cfcc430dae9d870ebc6d60b9b46b3c7f042bbad13a9e343c466427df81545c2",
+    "web/kit/ComponentsPreview.tsx": "5889e5df74a016c3afcb680cac75c03f3d1c988f0864ff5db3dadfcc6c26c562",
+    "web/kit/InputGroupPreview.test.tsx": "bf7e89477a3d366d930c70e19340ce1098f810e51440e91b28fc635a793a592f",
+    "web/kit/InputGroupPreviewHarness.tsx": "841bc2f4775b0be090b3344c7b0a81c210a8cf0bcbc440bdff382109e23daaa9",
+    "web/kit/KitGallery.test.tsx": "5d68f1a0cabe8654ea562dcab9120449b232523e35fc9c63a25eeeeec812825a",
+    "web/kit/KitGallery.tsx": "86e90e423e2be99a6f718d6a13de74e815d148b475fb7f4eb41f2aae490a55d3",
+    "web/kit/KitGalleryHarness.tsx": "f7a60990f668c1e8f91072edc9823d4f6aa5c6e8717377d4a16e990d0cf8998c",
+    "web/kit/gen-registry.mjs": "ce3431e8c305bc97b0ea0b810c0988fa98e7dd6a750911c87919fa50a4d83de8",
+    "web/kit/kit-gallery-mode.ts": "c9f2dace174f75fdb034b41e46ba115539bab9a65db043839ad1eb4c38861224",
+    "web/kit/kit-manifest.tsx": "bdd8a9073e54f7873680cb707b603b2f846e5e95143a0c3098adb37dfba76e75",
+    "web/kit/kit-registry.generated.tsx": "b2f02a507b76eb92dc4caff555ea6dc88e51c294e04398c58b9eb805738e99e9",
+    "web/kit/nsh.json": "72e6550a41b2d623d159294616ca976a85a0806d42680a9d8837efbd92ac61bd",
+    "web/kit/nsh.lock": "bb06cbe3524ee43cb1acb3bb1af3e2fbda34e80f6f56ab8226d7124005bb7271",
+    "web/kit/preview/canvas-card-step.ts": "901fc4f6d18387b4588e59572d9c64d911b116c8f6efdc67d80a3272d77a93b1",
+    "web/kit/preview/canvas/apple/App.tsx": "d434dd31b49658ffff3bd4cc65532117f81b6449fc809ed41b19d1a0aaf2f8a6",
+    "web/kit/preview/canvas/apple/locales/ui.yml": "a35ccbe8c534a7483ac0961c3601d1b18c5b5b0f70c747612bc4e3ad25c0b953",
+    "web/kit/preview/canvas/apple/nsh.json": "5d5f52212e90f2f8a141e188241a4567f5642f3650682b3cddf0f11e3364b70d",
+    "web/kit/preview/canvas/apple/nsh.lock": "bb06cbe3524ee43cb1acb3bb1af3e2fbda34e80f6f56ab8226d7124005bb7271",
+    "web/kit/preview/canvas/chrome-app.tsx": "d32bfe1e7289b1c6c9ca16fcc1ba920fa8cf387c909115c6e03925d648be993d",
+    "web/kit/preview/canvas/chrome/App.tsx": "4d6daf2a5df588b0021c4acfa8d22569b07efe98b11d0ec0546fc35bf76263e3",
+    "web/kit/preview/canvas/chrome/nsh.json": "ad06a4a3e555af0a8e1139ee68f2ea6ab14cba4eea249034821415a2a31e32e6",
+    "web/kit/preview/canvas/layer-specimens.tsx": "6e26906a2cd6cc0a05cf85fbb012c848e2f85bf8e2827cd70e03fe4fae381b09",
+    "web/kit/preview/canvas/presentation-app.tsx": "5084ca497e37dbbec2c37765063b3f43deeb1f651976c59355ef09ecccd96f99",
+    "web/kit/preview/canvas/presentation-targets.test.ts": "f3910144320ee9eba551fde0cc90bca63d4d1cc97f0088e43a3a6234574626b3",
+    "web/kit/preview/canvas/presentation-targets.ts": "a0a2c24c91aabbeb63f66b9e131aff23a7783054768f373033ad0d5a2bff3cfb",
+    "web/kit/preview/canvas/presentation/App.tsx": "b2fdca4ae0c1ec2fac2143ec24b6629836fbc62b3173d668dd856dd509ba5c60",
+    "web/kit/preview/canvas/presentation/nsh.json": "38bb5a97d9efb254f4e7982f4d6a15b43caca74b97b894a46b264bf3e4edae59",
+    "web/kit/preview/canvas/shell-app.tsx": "3bdd391e59b903ac03c427757f39d6ad6e1d81c8111500a6e33adfe10c4269bc",
+    "web/kit/preview/canvas/shell/App.tsx": "4c10874af385bbecb52b4a29d8d0255e017ad637c49a53c963600a9e871c5e83",
+    "web/kit/preview/canvas/shell/nsh.json": "41fe2a085090b17f734e63b02c1ff2e0e33496d101c6f587c8db461383ae5abd",
+    "web/kit/preview/canvas/world-app.tsx": "b3bbf2d98128f42df6a7d795ab4f1ff440390a3191c98cbac6a648910f0c93cc",
+    "web/kit/preview/canvas/world/App.tsx": "079584898faab7eccb3640ccc46b1e3a151fef18042a658558e0b7e2bfd31f3a",
+    "web/kit/preview/canvas/world/nsh.json": "7d2c618d593ebd138fe7a79f35d7054a42707d218b78c2eaf22a82191707338b",
+    "web/kit/preview/components-canvas.tsx": "297b241f3b73556aef2783534be529b224c347a6d567e8f96c16c3d6c689ce83",
+    "web/kit/preview/container-proof.tsx": "154633fdfc2b7b8a8270d678c53ebffc2169470e72e8c343bbeef39e3043e980",
+    "web/kit/preview/list-preview.tsx": "3401c38d3cf64d89ccf88bb8eff09080deaf267d914001577a2e94f1502ad028",
+    "web/kit/preview/overlay-control-canvas-harness.tsx": "c40c7b9b09cee413c50a57fa6bcb901e525a2cbc7d7a42efb1c0f3db35692b01",
+    "web/kit/preview/overlay-control-harness.tsx": "58730dfb02a310a87e0bb83d683a75202d4199a7cf2b9898400632d0c172305b",
+    "web/kit/preview/overlay-control.test.ts": "d62425230c8ea474bca828daaf086ae2f25ae789e056b2eb8d8c3360d1a201a9",
+    "web/kit/preview/overlay-control.ts": "1cf4dbe8f65488d73d44e465596362602fdc493a701ff7ef40921816e50b28d6",
+    "web/kit/preview/preview-manifest.test.ts": "b4d8a2c06bc17000d12be3ffe363342d6ab7f7aaa03179ad82626a976c1da6b8",
+    "web/kit/preview/preview-manifest.tsx": "622f49bb0c76750ebf547f82f6495a2d925caf98af8c835549211492980dcae9",
+    "web/kit/preview/preview-registry.generated.tsx": "63ea388827ebb1c695868fb907385957ce4dbf09779a190526aa89a4bf2d035d",
+    "web/kit/preview/shadcn-nsh-coverage.md": "f92b07e90ad610b679cc1bb477c4fb0685e0d543ab41c30ed4cc6f1e0c7e06f0",
+    "web/kit/preview/shell-layers.test.ts": "ffb221bb9f0346d1430f1d1afc20ca3ef4cc9bcdeedbe256e24227864eccd54c",
+    "web/kit/preview/shell-layers.ts": "a1a3f49a0de0e364b7294f4d5c6dc96d9c4188b1cbf572b945efebdb91f0139d",
+    "web/kit/preview/shell-preview.tsx": "6d8e1c2362f8fd56f9afa59bf229e822c0f3b040b397b0640cda60eb3180d4f6",
+    "web/kit/preview/theme-toggle.tsx": "7597f04bda96198c4597730a206a3e5837b0fd50fd2c4292fe42fcda8a1c9897",
+    "web/src/ui/kit/components/combobox.tsx": "d0481d9e0f126776e448d3f232160469880b453366db27bdfc70ae865578d2db",
+    "web/src/ui/kit/components/context-menu.tsx": "1ffe58ef535007d44ac2f4af2848cd20f11b2ad37a24167afedc93358e4fe035",
+    "web/src/ui/kit/components/dialog.tsx": "4e7173da8d35d97b10d22bd5923690d2139d86049ad92223b704af6a9152af23",
+    "web/src/ui/kit/components/dropdown-menu.tsx": "84263b7be721ab63d42820505b274cffa8ba2ba37696f44776f5b91e96ba4933",
+    "web/src/ui/kit/components/kbd.tsx": "2aba9307eddf7327fa0570c63904b1343fec4c3378a31265d2daff4a02f35712",
+    "web/src/ui/kit/components/popover.tsx": "f31e34140e5e6607fb6c031931a123ab06bb22910c3348ee11a80fde4e30fde7",
+    "web/src/ui/kit/components/select.tsx": "ba0e13d5895bf392ae88d4ff93753d0806cd435efc448c9fb99287a36c457359",
+    "web/src/ui/kit/components/separator.tsx": "075d28b775fbdc20e96b4f1ad6ac267c4e54b09d51da2c36077ad61c4b2c32e7",
+    "web/src/ui/kit/components/spinner.tsx": "13239a0e5ca994f420133c6cf46fad3b56bb19e7572488ee6ac06e6f09d6a6c9",
+    "web/src/ui/kit/components/tooltip.tsx": "d136096d76849d79f42b9297faeadcd7205043688075e8c58963324adb32881e",
+    "web/src/ui/kit/layout/resizable-pane.tsx": "d7ed3e66e33bdb2d1b7777babd538152e504af6f0cd2f6be0abcaf46d80cb6b1",
+    "web/src/ui/kit/layout/settings-shell.tsx": "78eac06e790a544d4ec9709d5343e594daece957799979cb6813ab8177b86a59",
+    "web/src/ui/kit/layout/sidebar.tsx": "e0c73b51e2deab08439e993bcf27e20515fd2c13f6f7f3193278579a728afa96",
+    "web/src/ui/kit/layout/workspace-shell.tsx": "c5219a48e2c9fc7f21665ecc56c21f312df2ac6ed84451f0d1979b81a9004c89",
+    "web/src/ui/kit/tokens.ts": "d2506b9d7453e41463900313960aeb460bbbf4d78c924f3dac6ebf36e3468690",
+    "web/theme.json": "a98c6616c610d0a930f4d78f155b73cbfd242699c44599bcee36dc8268df4684",
+    "web/tsconfig.json": "f700167795a3bcfedd76dbc7416b228f594ff92f3760987af03947f8d8275857"
+  },
+  "package": {
+    "hash": "5bc0d43f078f621c0a219e8cbb826310837538860743de19a7309014b62ef44a",
+    "fileCount": 576,
+    "indexSha256": "e4bc86130c00612f7ed9ad4f70ea9e0b8b8bc1e6af59bd9964204555d69f0fbd",
+    "bootSha256": "a23146e0ee9342c5adc166382c793bbcb8a15fdeb38d472a38906988321bb60f"
+  },
+  "viewports": [
+    {
+      "name": "1280",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "name": "390",
+      "width": 390,
+      "height": 844
+    }
+  ],
+  "themes": [
+    "dark",
+    "light"
+  ],
+  "checks": [
+    {
+      "name": "1280-dark: all 56 entries have a 展示 control in the canonical canvas",
+      "pass": true,
+      "detail": "{\"cardPresents\":47,\"layerPresents\":9,\"status\":\"浏览 · 56 个组件 · 6 组 · 拖拽画布、搜索或按组浏览\",\"overflow\":{\"scrollWidth\":1280,\"scrollHeight\":800,\"innerWidth\":1280,\"innerHeight\":800}}"
+    },
+    {
+      "name": "1280-dark: canvas document does not scroll/overflow",
+      "pass": true,
+      "detail": "{\"scrollWidth\":1280,\"scrollHeight\":800,\"innerWidth\":1280,\"innerHeight\":800}"
+    },
+    {
+      "name": "1280-dark: drag from card content pans the camera",
+      "pass": true,
+      "detail": "{\"point\":{\"x\":256,\"y\":112,\"hit\":\"canvas-card-Button\"},\"before\":{\"panX\":24,\"panY\":24},\"after\":{\"panX\":72,\"panY\":24},\"moved\":true}"
+    },
+    {
+      "name": "1280-dark: drag from background surface pans the camera",
+      "pass": true,
+      "detail": "{\"point\":{\"x\":288,\"y\":80,\"hit\":\"canvas-world-surface\"},\"before\":{\"panX\":72,\"panY\":24},\"after\":{\"panX\":104,\"panY\":56},\"moved\":true}"
+    },
+    {
+      "name": "1280-dark: drag on an interactive control does not pan",
+      "pass": true,
+      "detail": "{\"point\":{\"x\":530,\"y\":163,\"testID\":\"canvas-card-present-Button\"},\"before\":{\"panX\":104,\"panY\":56},\"after\":{\"panX\":104,\"panY\":56},\"moved\":false}"
+    },
+    {
+      "name": "1280-dark: clamp panX-max keeps min(25% scaled, 50% viewport) visible",
+      "pass": true,
+      "detail": "{\"name\":\"panX-max\",\"scale\":0.75,\"overlap\":300,\"expected\":300,\"delta\":0,\"panX\":772,\"panY\":56,\"passed\":true}"
+    },
+    {
+      "name": "1280-dark: clamp panX-min keeps min(25% scaled, 50% viewport) visible",
+      "pass": true,
+      "detail": "{\"name\":\"panX-min\",\"scale\":0.75,\"overlap\":300,\"expected\":300,\"delta\":0,\"panX\":-900,\"panY\":56,\"passed\":true}"
+    },
+    {
+      "name": "1280-dark: clamp panY-max keeps min(25% scaled, 50% viewport) visible",
+      "pass": true,
+      "detail": "{\"name\":\"panY-max\",\"scale\":0.75,\"overlap\":379.5,\"expected\":379.5,\"delta\":0,\"panX\":-900,\"panY\":379.5,\"passed\":true}"
+    },
+    {
+      "name": "1280-dark: clamp panY-min keeps min(25% scaled, 50% viewport) visible",
+      "pass": true,
+      "detail": "{\"name\":\"panY-min\",\"scale\":0.75,\"overlap\":379.5,\"expected\":379.5,\"delta\":0,\"panX\":-900,\"panY\":-4059,\"passed\":true}"
+    },
+    {
+      "name": "1280-dark: canvas/drag/clamp flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "1280-dark: Button 展示 opens the centered Modal layer",
+      "pass": true,
+      "detail": "{\"open\":true,\"url\":\"/?mode=canvas&theme=dark&entry=Button\",\"panel\":{\"x\":39,\"y\":23,\"width\":1202,\"height\":754},\"layer\":{\"width\":1280,\"height\":800},\"title\":\"Button\",\"closeText\":\"关闭\",\"closeLabel\":\"关闭展示\",\"hasThemeToggle\":true,\"themeLabel\":\"主题 深色\",\"variantSelectors\":9,\"stateSelectors\":3,\"hasOldCopy\":false,\"panelStyle\":{\"background\":\"rgb(25, 29, 27)\",\"borderColor\":\"rgba(255, 255, 255, 0.12)\"}}"
+    },
+    {
+      "name": "1280-dark: Modal panel fits viewport with expected inset",
+      "pass": true,
+      "detail": "{\"panel\":{\"x\":39,\"y\":23,\"width\":1202,\"height\":754},\"expectedW\":1200,\"expectedH\":752}"
+    },
+    {
+      "name": "1280-dark: Modal uses unified close + ThemeToggle, no old copy",
+      "pass": true,
+      "detail": "{\"closeText\":\"关闭\",\"closeLabel\":\"关闭展示\",\"hasThemeToggle\":true,\"hasOldCopy\":false}"
+    },
+    {
+      "name": "1280-dark: Modal shows variant/state controls (Button has both)",
+      "pass": true,
+      "detail": "{\"variantSelectors\":9,\"stateSelectors\":3}"
+    },
+    {
+      "name": "1280-dark: Modal open does not change URL",
+      "pass": true,
+      "detail": "/?mode=canvas&theme=dark&entry=Button"
+    },
+    {
+      "name": "1280-dark: Modal ThemeToggle broadcasts to document and Chrome",
+      "pass": true,
+      "detail": "{\"startTheme\":\"dark\",\"startLabel\":\"主题 深色\",\"toggled\":{\"documentTheme\":\"light\",\"modalLabel\":\"主题 浅色\",\"chromeLabel\":\"主题 浅色\"}}"
+    },
+    {
+      "name": "1280-dark: 关闭 closes Modal and restores focus to a present trigger",
+      "pass": true,
+      "detail": "{\"open\":false,\"active\":\"canvas-card-present-Button\"}"
+    },
+    {
+      "name": "1280-dark: Esc closes Modal and restores focus",
+      "pass": true,
+      "detail": "{\"open\":false,\"active\":\"canvas-card-present-Button\"}"
+    },
+    {
+      "name": "1280-dark: backdrop click closes Modal and restores focus",
+      "pass": true,
+      "detail": "{\"open\":false,\"active\":\"canvas-card-present-Button\"}"
+    },
+    {
+      "name": "1280-dark: Button Modal flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "1280-dark: single-variant TooltipText hides variant selectors/cards",
+      "pass": true,
+      "detail": "{\"title\":\"TooltipText\",\"variantSelectors\":0,\"variantCards\":0,\"stateSelectors\":2}"
+    },
+    {
+      "name": "1280-dark: single-variant Modal flow has 0 errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "1280-dark: ContainerProof card 720 renders 2 columns (356px children, same row)",
+      "pass": true,
+      "detail": "{\"container\":{\"width\":720,\"height\":95},\"primary\":{\"x\":246,\"y\":448,\"width\":356,\"height\":72},\"context\":{\"x\":610,\"y\":448,\"width\":356,\"height\":72},\"sameRow\":true,\"label\":\"720px 容器 · 2 列\"}"
+    },
+    {
+      "name": "1280-dark: ContainerProof card 320 renders 1 column (320px children, stacked)",
+      "pass": true,
+      "detail": "{\"container\":{\"width\":320,\"height\":175},\"primary\":{\"x\":246,\"y\":448,\"width\":320,\"height\":72},\"context\":{\"x\":246,\"y\":528,\"width\":320,\"height\":72},\"sameRow\":false,\"label\":\"320px 容器 · 1 列\"}"
+    },
+    {
+      "name": "1280-dark: ContainerProof Modal 720 child rects 356px same row; single state hides state selectors",
+      "pass": true,
+      "detail": "{\"modal720\":{\"container\":{\"width\":720,\"height\":95},\"primary\":{\"x\":280,\"y\":382,\"width\":356,\"height\":72},\"context\":{\"x\":644,\"y\":382,\"width\":356,\"height\":72},\"sameRow\":true,\"label\":\"720px 容器 · 2 列\"},\"modalStateSelectors\":0,\"modalVariantSelectors\":2}"
+    },
+    {
+      "name": "1280-dark: ContainerProof Modal 320 child rects 320px stacked",
+      "pass": true,
+      "detail": "{\"container\":{\"width\":320,\"height\":175},\"primary\":{\"x\":480,\"y\":344,\"width\":320,\"height\":72},\"context\":{\"x\":480,\"y\":424,\"width\":320,\"height\":72},\"sameRow\":false,\"label\":\"320px 容器 · 1 列\"}"
+    },
+    {
+      "name": "1280-dark: ContainerProof card/Modal flow has 0 errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "1280-dark: InputGroup card has two provider-owned role=group compositions",
+      "pass": true,
+      "detail": "{\"groups\":2,\"inputs\":1,\"textareas\":1,\"buttons\":7,\"input\":{\"width\":577,\"height\":22},\"textarea\":{\"width\":690,\"height\":64},\"text\":\"InputGroup\\nKit · C2 · 表单件\\n展示\\n已聚焦\\nhttps://\\n检查\\n备注\\n0 / 200\"}"
+    },
+    {
+      "name": "1280-dark: InputGroup variant changes live (field input height differs)",
+      "pass": true,
+      "detail": "{\"beforeVariant\":22,\"fieldHeight\":32}"
+    },
+    {
+      "name": "1280-dark: InputGroup 检查 button has a real outcome",
+      "pass": true,
+      "detail": "\"InputGroup\\nKit · C2 · 表单件\\n展示\\n已聚焦\\nhttps://\\n已检查\\n备注\\n0 / 200\""
+    },
+    {
+      "name": "1280-dark: InputGroup textarea typing updates the live counter",
+      "pass": true,
+      "detail": "\"InputGroup\\nKit · C2 · 表单件\\n展示\\n已聚焦\\nhttps://\\n已检查\\n备注\\n3 / 200\""
+    },
+    {
+      "name": "1280-dark: InputGroup empty state has 0 inputs/textareas/buttons",
+      "pass": true,
+      "detail": "{\"inputs\":0,\"textareas\":0,\"buttons\":0,\"text\":\"未配置接口地址\"}"
+    },
+    {
+      "name": "1280-dark: InputGroup default state restores live controls",
+      "pass": true,
+      "detail": "{\"inputCount\":1}"
+    },
+    {
+      "name": "1280-dark: InputGroup flow has 0 errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "1280-dark: Apple player renders exactly 16 real shadcn-nsh cards",
+      "pass": true,
+      "detail": "apple-card-attachment,apple-card-calendar,apple-card-carousel,apple-card-code-block,apple-card-file-input,apple-card-hover-card,apple-card-link-item,apple-card-listbox,apple-card-message-bubble,apple-card-number-input,apple-card-otp-password,apple-card-rating,apple-card-stat-status,apple-card-toggle,apple-card-toolbar,apple-card-tree"
+    },
+    {
+      "name": "1280-dark: Apple player has no error and all cards have geometry",
+      "pass": true,
+      "detail": "[{\"id\":\"apple-card-toggle\",\"width\":552,\"height\":115},{\"id\":\"apple-card-number-input\",\"width\":552,\"height\":107},{\"id\":\"apple-card-toolbar\",\"width\":552,\"height\":115},{\"id\":\"apple-card-hover-card\",\"width\":552,\"height\":107},{\"id\":\"apple-card-carousel\",\"width\":552,\"height\":211},{\"id\":\"apple-card-calendar\",\"width\":552,\"height\":344},{\"id\":\"apple-card-otp-password\",\"width\":552,\"height\":161},{\"id\":\"apple-card-rating\",\"width\":552,\"height\":127},{\"id\":\"apple-card-tree\",\"width\":552,\"height\":205},{\"id\":\"apple-card-file-input\",\"width\":552,\"height\":183},{\"id\":\"apple-card-code-block\",\"width\":552,\"height\":185},{\"id\":\"apple-card-stat-status\",\"width\":552,\"height\":148},{\"id\":\"apple-card-link-item\",\"width\":552,\"height\":266},{\"id\":\"apple-card-listbox\",\"width\":552,\"height\":210},{\"id\":\"apple-card-message-bubble\",\"width\":552,\"height\":165},{\"id\":\"apple-card-attachment\",\"width\":552,\"height\":130}]"
+    },
+    {
+      "name": "1280-dark: Apple player fits viewport without document overflow",
+      "pass": true,
+      "detail": "{\"scrollWidth\":1280,\"scrollHeight\":800,\"innerWidth\":1280,\"innerHeight\":800}"
+    },
+    {
+      "name": "1280-dark: Apple player displays the Slider UNCOVERED note",
+      "pass": true,
+      "detail": "Slider · UNCOVERED：shadcn-nsh v0.20.0 的 packages/ui/slider.tsx:152 在 nsh 0.10 下报 TS2740（SliderRef 缺 ViewRef 成员）；保持上游 pin，不手写仿制。"
+    },
+    {
+      "name": "1280-dark: every Apple card is reachable through the internal scroll",
+      "pass": true,
+      "detail": "{\"apple-card-toggle\":true,\"apple-card-number-input\":true,\"apple-card-toolbar\":true,\"apple-card-hover-card\":true,\"apple-card-carousel\":true,\"apple-card-calendar\":true,\"apple-card-otp-password\":true,\"apple-card-rating\":true,\"apple-card-tree\":true,\"apple-card-file-input\":true,\"apple-card-code-block\":true,\"apple-card-stat-status\":true,\"apple-card-link-item\":true,\"apple-card-listbox\":true,\"apple-card-message-bubble\":true,\"apple-card-attachment\":true}"
+    },
+    {
+      "name": "1280-dark: Apple Theme toggle switches scheme",
+      "pass": true,
+      "detail": "{\"startTheme\":\"dark\",\"startLabel\":\"主题 深色\",\"toggled\":{\"label\":\"主题 浅色\",\"theme\":\"light\",\"backgroundColor\":\"rgb(255, 255, 255)\"}}"
+    },
+    {
+      "name": "1280-dark: Apple 返回画布 lands on canvas preserving theme",
+      "pass": true,
+      "detail": "{\"url\":\"http://127.0.0.1:56729/?mode=canvas&theme=dark\",\"view\":\"canvas\",\"theme\":\"dark\"}"
+    },
+    {
+      "name": "1280-dark: Apple player has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "1280-dark: Shell system bar is 52px at top",
+      "pass": true,
+      "detail": "{\"x\":0,\"y\":0,\"width\":1280,\"height\":52,\"right\":1280,\"bottom\":52}"
+    },
+    {
+      "name": "1280-dark: Shell has no document overflow/scroll",
+      "pass": true,
+      "detail": "{\"scrollWidth\":1280,\"scrollHeight\":800,\"innerWidth\":1280,\"innerHeight\":800,\"scrollX\":0,\"scrollY\":0}"
+    },
+    {
+      "name": "1280-dark: desktop Shell has 208px sidebar, 280px parallel context, no mobile nav",
+      "pass": true,
+      "detail": "{\"sidebar\":{\"x\":0,\"y\":52,\"width\":208,\"height\":702,\"right\":208,\"bottom\":754},\"context\":{\"x\":1000,\"y\":52,\"width\":280,\"height\":702,\"right\":1280,\"bottom\":754},\"mobileNav\":null}"
+    },
+    {
+      "name": "1280-dark: desktop Shell surfaces use web gradient material",
+      "pass": true,
+      "detail": "{\"topbar\":\"linear-gradient(rgb(32, 38, 31) 0%, rgb(22, 27, 23) 100%)\",\"sidebar\":\"linear-gradient(rgb(32, 38, 31) 0%, rgb(22, 27, 23) 100%)\"}"
+    },
+    {
+      "name": "1280-dark: Shell primary nav switches title/breadcrumb",
+      "pass": true,
+      "detail": "{\"title\":\"会话\",\"breadcrumb\":\"会话\"}"
+    },
+    {
+      "name": "1280-dark: desktop context focus targets context layer",
+      "pass": true,
+      "detail": "shell-context-layer"
+    },
+    {
+      "name": "1280-dark: Shell layer model lists all five layers",
+      "pass": true,
+      "detail": "[\"shell-layer-model-close\",\"shell-layer-system\",\"shell-layer-primary\",\"shell-layer-context\",\"shell-layer-action\",\"shell-layer-overlay\"]"
+    },
+    {
+      "name": "1280-dark: Shell flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "1280-light: all 56 entries have a 展示 control in the canonical canvas",
+      "pass": true,
+      "detail": "{\"cardPresents\":47,\"layerPresents\":9,\"status\":\"浏览 · 56 个组件 · 6 组 · 拖拽画布、搜索或按组浏览\",\"overflow\":{\"scrollWidth\":1280,\"scrollHeight\":800,\"innerWidth\":1280,\"innerHeight\":800}}"
+    },
+    {
+      "name": "1280-light: canvas document does not scroll/overflow",
+      "pass": true,
+      "detail": "{\"scrollWidth\":1280,\"scrollHeight\":800,\"innerWidth\":1280,\"innerHeight\":800}"
+    },
+    {
+      "name": "1280-light: drag from card content pans the camera",
+      "pass": true,
+      "detail": "{\"point\":{\"x\":256,\"y\":112,\"hit\":\"canvas-card-Button\"},\"before\":{\"panX\":24,\"panY\":24},\"after\":{\"panX\":72,\"panY\":24},\"moved\":true}"
+    },
+    {
+      "name": "1280-light: drag from background surface pans the camera",
+      "pass": true,
+      "detail": "{\"point\":{\"x\":288,\"y\":80,\"hit\":\"canvas-world-surface\"},\"before\":{\"panX\":72,\"panY\":24},\"after\":{\"panX\":104,\"panY\":56},\"moved\":true}"
+    },
+    {
+      "name": "1280-light: drag on an interactive control does not pan",
+      "pass": true,
+      "detail": "{\"point\":{\"x\":530,\"y\":163,\"testID\":\"canvas-card-present-Button\"},\"before\":{\"panX\":104,\"panY\":56},\"after\":{\"panX\":104,\"panY\":56},\"moved\":false}"
+    },
+    {
+      "name": "1280-light: clamp panX-max keeps min(25% scaled, 50% viewport) visible",
+      "pass": true,
+      "detail": "{\"name\":\"panX-max\",\"scale\":0.75,\"overlap\":300,\"expected\":300,\"delta\":0,\"panX\":772,\"panY\":56,\"passed\":true}"
+    },
+    {
+      "name": "1280-light: clamp panX-min keeps min(25% scaled, 50% viewport) visible",
+      "pass": true,
+      "detail": "{\"name\":\"panX-min\",\"scale\":0.75,\"overlap\":300,\"expected\":300,\"delta\":0,\"panX\":-900,\"panY\":56,\"passed\":true}"
+    },
+    {
+      "name": "1280-light: clamp panY-max keeps min(25% scaled, 50% viewport) visible",
+      "pass": true,
+      "detail": "{\"name\":\"panY-max\",\"scale\":0.75,\"overlap\":379.5,\"expected\":379.5,\"delta\":0,\"panX\":-900,\"panY\":379.5,\"passed\":true}"
+    },
+    {
+      "name": "1280-light: clamp panY-min keeps min(25% scaled, 50% viewport) visible",
+      "pass": true,
+      "detail": "{\"name\":\"panY-min\",\"scale\":0.75,\"overlap\":379.5,\"expected\":379.5,\"delta\":0,\"panX\":-900,\"panY\":-4059,\"passed\":true}"
+    },
+    {
+      "name": "1280-light: canvas/drag/clamp flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "1280-light: Button 展示 opens the centered Modal layer",
+      "pass": true,
+      "detail": "{\"open\":true,\"url\":\"/?mode=canvas&theme=light&entry=Button\",\"panel\":{\"x\":39,\"y\":23,\"width\":1202,\"height\":754},\"layer\":{\"width\":1280,\"height\":800},\"title\":\"Button\",\"closeText\":\"关闭\",\"closeLabel\":\"关闭展示\",\"hasThemeToggle\":true,\"themeLabel\":\"主题 浅色\",\"variantSelectors\":9,\"stateSelectors\":3,\"hasOldCopy\":false,\"panelStyle\":{\"background\":\"rgb(247, 248, 245)\",\"borderColor\":\"rgba(0, 0, 0, 0.1)\"}}"
+    },
+    {
+      "name": "1280-light: Modal panel fits viewport with expected inset",
+      "pass": true,
+      "detail": "{\"panel\":{\"x\":39,\"y\":23,\"width\":1202,\"height\":754},\"expectedW\":1200,\"expectedH\":752}"
+    },
+    {
+      "name": "1280-light: Modal uses unified close + ThemeToggle, no old copy",
+      "pass": true,
+      "detail": "{\"closeText\":\"关闭\",\"closeLabel\":\"关闭展示\",\"hasThemeToggle\":true,\"hasOldCopy\":false}"
+    },
+    {
+      "name": "1280-light: Modal shows variant/state controls (Button has both)",
+      "pass": true,
+      "detail": "{\"variantSelectors\":9,\"stateSelectors\":3}"
+    },
+    {
+      "name": "1280-light: Modal open does not change URL",
+      "pass": true,
+      "detail": "/?mode=canvas&theme=light&entry=Button"
+    },
+    {
+      "name": "1280-light: Modal ThemeToggle broadcasts to document and Chrome",
+      "pass": true,
+      "detail": "{\"startTheme\":\"light\",\"startLabel\":\"主题 浅色\",\"toggled\":{\"documentTheme\":\"dark\",\"modalLabel\":\"主题 深色\",\"chromeLabel\":\"主题 深色\"}}"
+    },
+    {
+      "name": "1280-light: 关闭 closes Modal and restores focus to a present trigger",
+      "pass": true,
+      "detail": "{\"open\":false,\"active\":\"canvas-card-present-Button\"}"
+    },
+    {
+      "name": "1280-light: Esc closes Modal and restores focus",
+      "pass": true,
+      "detail": "{\"open\":false,\"active\":\"canvas-card-present-Button\"}"
+    },
+    {
+      "name": "1280-light: backdrop click closes Modal and restores focus",
+      "pass": true,
+      "detail": "{\"open\":false,\"active\":\"canvas-card-present-Button\"}"
+    },
+    {
+      "name": "1280-light: Button Modal flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "1280-light: single-variant TooltipText hides variant selectors/cards",
+      "pass": true,
+      "detail": "{\"title\":\"TooltipText\",\"variantSelectors\":0,\"variantCards\":0,\"stateSelectors\":2}"
+    },
+    {
+      "name": "1280-light: single-variant Modal flow has 0 errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "1280-light: ContainerProof card 720 renders 2 columns (356px children, same row)",
+      "pass": true,
+      "detail": "{\"container\":{\"width\":720,\"height\":95},\"primary\":{\"x\":246,\"y\":448,\"width\":356,\"height\":72},\"context\":{\"x\":610,\"y\":448,\"width\":356,\"height\":72},\"sameRow\":true,\"label\":\"720px 容器 · 2 列\"}"
+    },
+    {
+      "name": "1280-light: ContainerProof card 320 renders 1 column (320px children, stacked)",
+      "pass": true,
+      "detail": "{\"container\":{\"width\":320,\"height\":175},\"primary\":{\"x\":246,\"y\":448,\"width\":320,\"height\":72},\"context\":{\"x\":246,\"y\":528,\"width\":320,\"height\":72},\"sameRow\":false,\"label\":\"320px 容器 · 1 列\"}"
+    },
+    {
+      "name": "1280-light: ContainerProof Modal 720 child rects 356px same row; single state hides state selectors",
+      "pass": true,
+      "detail": "{\"modal720\":{\"container\":{\"width\":720,\"height\":95},\"primary\":{\"x\":280,\"y\":382,\"width\":356,\"height\":72},\"context\":{\"x\":644,\"y\":382,\"width\":356,\"height\":72},\"sameRow\":true,\"label\":\"720px 容器 · 2 列\"},\"modalStateSelectors\":0,\"modalVariantSelectors\":2}"
+    },
+    {
+      "name": "1280-light: ContainerProof Modal 320 child rects 320px stacked",
+      "pass": true,
+      "detail": "{\"container\":{\"width\":320,\"height\":175},\"primary\":{\"x\":480,\"y\":344,\"width\":320,\"height\":72},\"context\":{\"x\":480,\"y\":424,\"width\":320,\"height\":72},\"sameRow\":false,\"label\":\"320px 容器 · 1 列\"}"
+    },
+    {
+      "name": "1280-light: ContainerProof card/Modal flow has 0 errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "1280-light: InputGroup card has two provider-owned role=group compositions",
+      "pass": true,
+      "detail": "{\"groups\":2,\"inputs\":1,\"textareas\":1,\"buttons\":7,\"input\":{\"width\":577,\"height\":22},\"textarea\":{\"width\":690,\"height\":64},\"text\":\"InputGroup\\nKit · C2 · 表单件\\n展示\\n已聚焦\\nhttps://\\n检查\\n备注\\n0 / 200\"}"
+    },
+    {
+      "name": "1280-light: InputGroup variant changes live (field input height differs)",
+      "pass": true,
+      "detail": "{\"beforeVariant\":22,\"fieldHeight\":32}"
+    },
+    {
+      "name": "1280-light: InputGroup 检查 button has a real outcome",
+      "pass": true,
+      "detail": "\"InputGroup\\nKit · C2 · 表单件\\n展示\\n已聚焦\\nhttps://\\n已检查\\n备注\\n0 / 200\""
+    },
+    {
+      "name": "1280-light: InputGroup textarea typing updates the live counter",
+      "pass": true,
+      "detail": "\"InputGroup\\nKit · C2 · 表单件\\n展示\\n已聚焦\\nhttps://\\n已检查\\n备注\\n3 / 200\""
+    },
+    {
+      "name": "1280-light: InputGroup empty state has 0 inputs/textareas/buttons",
+      "pass": true,
+      "detail": "{\"inputs\":0,\"textareas\":0,\"buttons\":0,\"text\":\"未配置接口地址\"}"
+    },
+    {
+      "name": "1280-light: InputGroup default state restores live controls",
+      "pass": true,
+      "detail": "{\"inputCount\":1}"
+    },
+    {
+      "name": "1280-light: InputGroup flow has 0 errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "1280-light: Apple player renders exactly 16 real shadcn-nsh cards",
+      "pass": true,
+      "detail": "apple-card-attachment,apple-card-calendar,apple-card-carousel,apple-card-code-block,apple-card-file-input,apple-card-hover-card,apple-card-link-item,apple-card-listbox,apple-card-message-bubble,apple-card-number-input,apple-card-otp-password,apple-card-rating,apple-card-stat-status,apple-card-toggle,apple-card-toolbar,apple-card-tree"
+    },
+    {
+      "name": "1280-light: Apple player has no error and all cards have geometry",
+      "pass": true,
+      "detail": "[{\"id\":\"apple-card-toggle\",\"width\":552,\"height\":115},{\"id\":\"apple-card-number-input\",\"width\":552,\"height\":107},{\"id\":\"apple-card-toolbar\",\"width\":552,\"height\":115},{\"id\":\"apple-card-hover-card\",\"width\":552,\"height\":107},{\"id\":\"apple-card-carousel\",\"width\":552,\"height\":211},{\"id\":\"apple-card-calendar\",\"width\":552,\"height\":344},{\"id\":\"apple-card-otp-password\",\"width\":552,\"height\":161},{\"id\":\"apple-card-rating\",\"width\":552,\"height\":127},{\"id\":\"apple-card-tree\",\"width\":552,\"height\":205},{\"id\":\"apple-card-file-input\",\"width\":552,\"height\":183},{\"id\":\"apple-card-code-block\",\"width\":552,\"height\":185},{\"id\":\"apple-card-stat-status\",\"width\":552,\"height\":148},{\"id\":\"apple-card-link-item\",\"width\":552,\"height\":266},{\"id\":\"apple-card-listbox\",\"width\":552,\"height\":210},{\"id\":\"apple-card-message-bubble\",\"width\":552,\"height\":165},{\"id\":\"apple-card-attachment\",\"width\":552,\"height\":130}]"
+    },
+    {
+      "name": "1280-light: Apple player fits viewport without document overflow",
+      "pass": true,
+      "detail": "{\"scrollWidth\":1280,\"scrollHeight\":800,\"innerWidth\":1280,\"innerHeight\":800}"
+    },
+    {
+      "name": "1280-light: Apple player displays the Slider UNCOVERED note",
+      "pass": true,
+      "detail": "Slider · UNCOVERED：shadcn-nsh v0.20.0 的 packages/ui/slider.tsx:152 在 nsh 0.10 下报 TS2740（SliderRef 缺 ViewRef 成员）；保持上游 pin，不手写仿制。"
+    },
+    {
+      "name": "1280-light: every Apple card is reachable through the internal scroll",
+      "pass": true,
+      "detail": "{\"apple-card-toggle\":true,\"apple-card-number-input\":true,\"apple-card-toolbar\":true,\"apple-card-hover-card\":true,\"apple-card-carousel\":true,\"apple-card-calendar\":true,\"apple-card-otp-password\":true,\"apple-card-rating\":true,\"apple-card-tree\":true,\"apple-card-file-input\":true,\"apple-card-code-block\":true,\"apple-card-stat-status\":true,\"apple-card-link-item\":true,\"apple-card-listbox\":true,\"apple-card-message-bubble\":true,\"apple-card-attachment\":true}"
+    },
+    {
+      "name": "1280-light: Apple Theme toggle switches scheme",
+      "pass": true,
+      "detail": "{\"startTheme\":\"light\",\"startLabel\":\"主题 浅色\",\"toggled\":{\"label\":\"主题 深色\",\"theme\":\"dark\",\"backgroundColor\":\"rgb(0, 0, 0)\"}}"
+    },
+    {
+      "name": "1280-light: Apple 返回画布 lands on canvas preserving theme",
+      "pass": true,
+      "detail": "{\"url\":\"http://127.0.0.1:56729/?mode=canvas&theme=light\",\"view\":\"canvas\",\"theme\":\"light\"}"
+    },
+    {
+      "name": "1280-light: Apple player has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "1280-light: Shell system bar is 52px at top",
+      "pass": true,
+      "detail": "{\"x\":0,\"y\":0,\"width\":1280,\"height\":52,\"right\":1280,\"bottom\":52}"
+    },
+    {
+      "name": "1280-light: Shell has no document overflow/scroll",
+      "pass": true,
+      "detail": "{\"scrollWidth\":1280,\"scrollHeight\":800,\"innerWidth\":1280,\"innerHeight\":800,\"scrollX\":0,\"scrollY\":0}"
+    },
+    {
+      "name": "1280-light: desktop Shell has 208px sidebar, 280px parallel context, no mobile nav",
+      "pass": true,
+      "detail": "{\"sidebar\":{\"x\":0,\"y\":52,\"width\":208,\"height\":702,\"right\":208,\"bottom\":754},\"context\":{\"x\":1000,\"y\":52,\"width\":280,\"height\":702,\"right\":1280,\"bottom\":754},\"mobileNav\":null}"
+    },
+    {
+      "name": "1280-light: desktop Shell surfaces use web gradient material",
+      "pass": true,
+      "detail": "{\"topbar\":\"linear-gradient(rgb(245, 249, 242) 0%, rgb(234, 242, 231) 100%)\",\"sidebar\":\"linear-gradient(rgb(245, 249, 242) 0%, rgb(234, 242, 231) 100%)\"}"
+    },
+    {
+      "name": "1280-light: Shell primary nav switches title/breadcrumb",
+      "pass": true,
+      "detail": "{\"title\":\"会话\",\"breadcrumb\":\"会话\"}"
+    },
+    {
+      "name": "1280-light: desktop context focus targets context layer",
+      "pass": true,
+      "detail": "shell-context-layer"
+    },
+    {
+      "name": "1280-light: Shell layer model lists all five layers",
+      "pass": true,
+      "detail": "[\"shell-layer-model-close\",\"shell-layer-system\",\"shell-layer-primary\",\"shell-layer-context\",\"shell-layer-action\",\"shell-layer-overlay\"]"
+    },
+    {
+      "name": "1280-light: Shell flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390-dark: all 56 entries have a 展示 control in the canonical canvas",
+      "pass": true,
+      "detail": "{\"cardPresents\":47,\"layerPresents\":9,\"status\":\"浏览 · 56 个组件 · 6 组 · 拖拽画布、搜索或按组浏览\",\"overflow\":{\"scrollWidth\":390,\"scrollHeight\":844,\"innerWidth\":390,\"innerHeight\":844}}"
+    },
+    {
+      "name": "390-dark: canvas document does not scroll/overflow",
+      "pass": true,
+      "detail": "{\"scrollWidth\":390,\"scrollHeight\":844,\"innerWidth\":390,\"innerHeight\":844}"
+    },
+    {
+      "name": "390-dark: drag from card content pans the camera",
+      "pass": true,
+      "detail": "{\"point\":{\"x\":48,\"y\":192,\"hit\":\"canvas-card-Button\"},\"before\":{\"panX\":24,\"panY\":24},\"after\":{\"panX\":72,\"panY\":24},\"moved\":true}"
+    },
+    {
+      "name": "390-dark: drag from background surface pans the camera",
+      "pass": true,
+      "detail": "{\"point\":{\"x\":80,\"y\":144,\"hit\":\"canvas-world-surface\"},\"before\":{\"panX\":72,\"panY\":24},\"after\":{\"panX\":104,\"panY\":56},\"moved\":true}"
+    },
+    {
+      "name": "390-dark: drag on an interactive control does not pan",
+      "pass": true,
+      "detail": "{\"point\":{\"x\":322,\"y\":236,\"testID\":\"canvas-card-present-Button\"},\"before\":{\"panX\":104,\"panY\":56},\"after\":{\"panX\":104,\"panY\":56},\"moved\":false}"
+    },
+    {
+      "name": "390-dark: clamp panX-max keeps min(25% scaled, 50% viewport) visible",
+      "pass": true,
+      "detail": "{\"name\":\"panX-max\",\"scale\":0.75,\"overlap\":195,\"expected\":195,\"delta\":0,\"panX\":195,\"panY\":56,\"passed\":true}"
+    },
+    {
+      "name": "390-dark: clamp panX-min keeps min(25% scaled, 50% viewport) visible",
+      "pass": true,
+      "detail": "{\"name\":\"panX-min\",\"scale\":0.75,\"overlap\":195,\"expected\":195,\"delta\":0,\"panX\":-1005,\"panY\":56,\"passed\":true}"
+    },
+    {
+      "name": "390-dark: clamp panY-max keeps min(25% scaled, 50% viewport) visible",
+      "pass": true,
+      "detail": "{\"name\":\"panY-max\",\"scale\":0.75,\"overlap\":365,\"expected\":365,\"delta\":0,\"panX\":-1005,\"panY\":365,\"passed\":true}"
+    },
+    {
+      "name": "390-dark: clamp panY-min keeps min(25% scaled, 50% viewport) visible",
+      "pass": true,
+      "detail": "{\"name\":\"panY-min\",\"scale\":0.75,\"overlap\":365,\"expected\":365,\"delta\":0,\"panX\":-1005,\"panY\":-4073.5,\"passed\":true}"
+    },
+    {
+      "name": "390-dark: canvas/drag/clamp flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390-dark: Button 展示 opens the centered Modal layer",
+      "pass": true,
+      "detail": "{\"open\":true,\"url\":\"/?mode=canvas&theme=dark&entry=Button\",\"panel\":{\"x\":8,\"y\":7,\"width\":374,\"height\":830},\"layer\":{\"width\":390,\"height\":844},\"title\":\"Button\",\"closeText\":\"关闭\",\"closeLabel\":\"关闭展示\",\"hasThemeToggle\":true,\"themeLabel\":\"主题 深色\",\"variantSelectors\":9,\"stateSelectors\":3,\"hasOldCopy\":false,\"panelStyle\":{\"background\":\"rgb(25, 29, 27)\",\"borderColor\":\"rgba(255, 255, 255, 0.12)\"}}"
+    },
+    {
+      "name": "390-dark: Modal panel fits viewport with expected inset",
+      "pass": true,
+      "detail": "{\"panel\":{\"x\":8,\"y\":7,\"width\":374,\"height\":830},\"expectedW\":374,\"expectedH\":828}"
+    },
+    {
+      "name": "390-dark: Modal uses unified close + ThemeToggle, no old copy",
+      "pass": true,
+      "detail": "{\"closeText\":\"关闭\",\"closeLabel\":\"关闭展示\",\"hasThemeToggle\":true,\"hasOldCopy\":false}"
+    },
+    {
+      "name": "390-dark: Modal shows variant/state controls (Button has both)",
+      "pass": true,
+      "detail": "{\"variantSelectors\":9,\"stateSelectors\":3}"
+    },
+    {
+      "name": "390-dark: Modal open does not change URL",
+      "pass": true,
+      "detail": "/?mode=canvas&theme=dark&entry=Button"
+    },
+    {
+      "name": "390-dark: Modal ThemeToggle broadcasts to document and Chrome",
+      "pass": true,
+      "detail": "{\"startTheme\":\"dark\",\"startLabel\":\"主题 深色\",\"toggled\":{\"documentTheme\":\"light\",\"modalLabel\":\"主题 浅色\",\"chromeLabel\":\"主题 浅色\"}}"
+    },
+    {
+      "name": "390-dark: 关闭 closes Modal and restores focus to a present trigger",
+      "pass": true,
+      "detail": "{\"open\":false,\"active\":\"canvas-card-present-Button\"}"
+    },
+    {
+      "name": "390-dark: Esc closes Modal and restores focus",
+      "pass": true,
+      "detail": "{\"open\":false,\"active\":\"canvas-card-present-Button\"}"
+    },
+    {
+      "name": "390-dark: backdrop click closes Modal and restores focus",
+      "pass": true,
+      "detail": "{\"open\":false,\"active\":\"canvas-card-present-Button\"}"
+    },
+    {
+      "name": "390-dark: Button Modal flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390-dark: single-variant TooltipText hides variant selectors/cards",
+      "pass": true,
+      "detail": "{\"title\":\"TooltipText\",\"variantSelectors\":0,\"variantCards\":0,\"stateSelectors\":2}"
+    },
+    {
+      "name": "390-dark: single-variant Modal flow has 0 errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390-dark: ContainerProof card 720 renders 2 columns (356px children, same row)",
+      "pass": true,
+      "detail": "{\"container\":{\"width\":720,\"height\":95},\"primary\":{\"x\":34,\"y\":321,\"width\":356,\"height\":72},\"context\":{\"x\":398,\"y\":321,\"width\":356,\"height\":72},\"sameRow\":true,\"label\":\"720px 容器 · 2 列\"}"
+    },
+    {
+      "name": "390-dark: ContainerProof card 320 renders 1 column (320px children, stacked)",
+      "pass": true,
+      "detail": "{\"container\":{\"width\":320,\"height\":175},\"primary\":{\"x\":34,\"y\":321,\"width\":320,\"height\":72},\"context\":{\"x\":34,\"y\":401,\"width\":320,\"height\":72},\"sameRow\":false,\"label\":\"320px 容器 · 1 列\"}"
+    },
+    {
+      "name": "390-dark: ContainerProof Modal 720 child rects 356px same row; single state hides state selectors",
+      "pass": true,
+      "detail": "{\"modal720\":{\"container\":{\"width\":720,\"height\":95},\"primary\":{\"x\":-165,\"y\":348,\"width\":356,\"height\":72},\"context\":{\"x\":199,\"y\":348,\"width\":356,\"height\":72},\"sameRow\":true,\"label\":\"720px 容器 · 2 列\"},\"modalStateSelectors\":0,\"modalVariantSelectors\":2}"
+    },
+    {
+      "name": "390-dark: ContainerProof Modal 320 child rects 320px stacked",
+      "pass": true,
+      "detail": "{\"container\":{\"width\":320,\"height\":175},\"primary\":{\"x\":35,\"y\":332,\"width\":320,\"height\":72},\"context\":{\"x\":35,\"y\":412,\"width\":320,\"height\":72},\"sameRow\":false,\"label\":\"320px 容器 · 1 列\"}"
+    },
+    {
+      "name": "390-dark: ContainerProof card/Modal flow has 0 errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390-dark: InputGroup card has two provider-owned role=group compositions",
+      "pass": true,
+      "detail": "{\"groups\":2,\"inputs\":1,\"textareas\":1,\"buttons\":7,\"input\":{\"width\":577,\"height\":22},\"textarea\":{\"width\":690,\"height\":64},\"text\":\"InputGroup\\nKit · C2 · 表单件\\n展示\\n已聚焦\\nhttps://\\n检查\\n备注\\n0 / 200\"}"
+    },
+    {
+      "name": "390-dark: InputGroup variant changes live (field input height differs)",
+      "pass": true,
+      "detail": "{\"beforeVariant\":22,\"fieldHeight\":32}"
+    },
+    {
+      "name": "390-dark: InputGroup 检查 button has a real outcome",
+      "pass": true,
+      "detail": "\"InputGroup\\nKit · C2 · 表单件\\n展示\\n已聚焦\\nhttps://\\n已检查\\n备注\\n0 / 200\""
+    },
+    {
+      "name": "390-dark: InputGroup textarea typing updates the live counter",
+      "pass": true,
+      "detail": "\"InputGroup\\nKit · C2 · 表单件\\n展示\\n已聚焦\\nhttps://\\n已检查\\n备注\\n3 / 200\""
+    },
+    {
+      "name": "390-dark: InputGroup empty state has 0 inputs/textareas/buttons",
+      "pass": true,
+      "detail": "{\"inputs\":0,\"textareas\":0,\"buttons\":0,\"text\":\"未配置接口地址\"}"
+    },
+    {
+      "name": "390-dark: InputGroup default state restores live controls",
+      "pass": true,
+      "detail": "{\"inputCount\":1}"
+    },
+    {
+      "name": "390-dark: InputGroup flow has 0 errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390-dark: Apple player renders exactly 16 real shadcn-nsh cards",
+      "pass": true,
+      "detail": "apple-card-attachment,apple-card-calendar,apple-card-carousel,apple-card-code-block,apple-card-file-input,apple-card-hover-card,apple-card-link-item,apple-card-listbox,apple-card-message-bubble,apple-card-number-input,apple-card-otp-password,apple-card-rating,apple-card-stat-status,apple-card-toggle,apple-card-toolbar,apple-card-tree"
+    },
+    {
+      "name": "390-dark: Apple player has no error and all cards have geometry",
+      "pass": true,
+      "detail": "[{\"id\":\"apple-card-toggle\",\"width\":358,\"height\":115},{\"id\":\"apple-card-number-input\",\"width\":358,\"height\":107},{\"id\":\"apple-card-toolbar\",\"width\":358,\"height\":115},{\"id\":\"apple-card-hover-card\",\"width\":358,\"height\":107},{\"id\":\"apple-card-carousel\",\"width\":358,\"height\":211},{\"id\":\"apple-card-calendar\",\"width\":358,\"height\":344},{\"id\":\"apple-card-otp-password\",\"width\":358,\"height\":161},{\"id\":\"apple-card-rating\",\"width\":358,\"height\":127},{\"id\":\"apple-card-tree\",\"width\":358,\"height\":205},{\"id\":\"apple-card-file-input\",\"width\":358,\"height\":183},{\"id\":\"apple-card-code-block\",\"width\":358,\"height\":185},{\"id\":\"apple-card-stat-status\",\"width\":358,\"height\":148},{\"id\":\"apple-card-link-item\",\"width\":358,\"height\":266},{\"id\":\"apple-card-listbox\",\"width\":358,\"height\":210},{\"id\":\"apple-card-message-bubble\",\"width\":358,\"height\":165},{\"id\":\"apple-card-attachment\",\"width\":358,\"height\":130}]"
+    },
+    {
+      "name": "390-dark: Apple player fits viewport without document overflow",
+      "pass": true,
+      "detail": "{\"scrollWidth\":390,\"scrollHeight\":844,\"innerWidth\":390,\"innerHeight\":844}"
+    },
+    {
+      "name": "390-dark: Apple player displays the Slider UNCOVERED note",
+      "pass": true,
+      "detail": "Slider · UNCOVERED：shadcn-nsh v0.20.0 的 packages/ui/slider.tsx:152 在 nsh 0.10 下报 TS2740（SliderRef 缺 ViewRef 成员）；保持上游 pin，不手写仿制。"
+    },
+    {
+      "name": "390-dark: every Apple card is reachable through the internal scroll",
+      "pass": true,
+      "detail": "{\"apple-card-toggle\":true,\"apple-card-number-input\":true,\"apple-card-toolbar\":true,\"apple-card-hover-card\":true,\"apple-card-carousel\":true,\"apple-card-calendar\":true,\"apple-card-otp-password\":true,\"apple-card-rating\":true,\"apple-card-tree\":true,\"apple-card-file-input\":true,\"apple-card-code-block\":true,\"apple-card-stat-status\":true,\"apple-card-link-item\":true,\"apple-card-listbox\":true,\"apple-card-message-bubble\":true,\"apple-card-attachment\":true}"
+    },
+    {
+      "name": "390-dark: Apple Theme toggle switches scheme",
+      "pass": true,
+      "detail": "{\"startTheme\":\"dark\",\"startLabel\":\"主题 深色\",\"toggled\":{\"label\":\"主题 浅色\",\"theme\":\"light\",\"backgroundColor\":\"rgb(255, 255, 255)\"}}"
+    },
+    {
+      "name": "390-dark: Apple 返回画布 lands on canvas preserving theme",
+      "pass": true,
+      "detail": "{\"url\":\"http://127.0.0.1:56729/?mode=canvas&theme=dark\",\"view\":\"canvas\",\"theme\":\"dark\"}"
+    },
+    {
+      "name": "390-dark: Apple player has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390-dark: Shell system bar is 52px at top",
+      "pass": true,
+      "detail": "{\"x\":0,\"y\":0,\"width\":390,\"height\":52,\"right\":390,\"bottom\":52}"
+    },
+    {
+      "name": "390-dark: Shell has no document overflow/scroll",
+      "pass": true,
+      "detail": "{\"scrollWidth\":390,\"scrollHeight\":844,\"innerWidth\":390,\"innerHeight\":844,\"scrollX\":0,\"scrollY\":0}"
+    },
+    {
+      "name": "390-dark: mobile Shell has 4-tab 65px bottom nav and hides sidebar/context initially",
+      "pass": true,
+      "detail": "{\"mobileNav\":{\"x\":0,\"y\":779,\"width\":390,\"height\":65,\"right\":390,\"bottom\":844},\"tabs\":[\"工作台\",\"会话\",\"文件\",\"设置\"],\"sidebar\":null,\"context\":null}"
+    },
+    {
+      "name": "390-dark: mobile Shell surfaces use web gradient material",
+      "pass": true,
+      "detail": "{\"topbar\":\"linear-gradient(rgb(32, 38, 31) 0%, rgb(22, 27, 23) 100%)\",\"nav\":\"linear-gradient(rgb(32, 38, 31) 0%, rgb(22, 27, 23) 100%)\"}"
+    },
+    {
+      "name": "390-dark: Shell primary nav switches title/breadcrumb",
+      "pass": true,
+      "detail": "{\"title\":\"会话\",\"breadcrumb\":\"会话\"}"
+    },
+    {
+      "name": "390-dark: mobile focused context overlays below 52px system bar",
+      "pass": true,
+      "detail": "{\"x\":0,\"y\":52,\"width\":390,\"height\":792,\"bottom\":844}"
+    },
+    {
+      "name": "390-dark: closing mobile context restores invoking focus",
+      "pass": true,
+      "detail": "shell-open-context"
+    },
+    {
+      "name": "390-dark: Shell layer model lists all five layers",
+      "pass": true,
+      "detail": "[\"shell-layer-model-close\",\"shell-layer-system\",\"shell-layer-primary\",\"shell-layer-context\",\"shell-layer-action\",\"shell-layer-overlay\"]"
+    },
+    {
+      "name": "390-dark: Shell flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390-light: all 56 entries have a 展示 control in the canonical canvas",
+      "pass": true,
+      "detail": "{\"cardPresents\":47,\"layerPresents\":9,\"status\":\"浏览 · 56 个组件 · 6 组 · 拖拽画布、搜索或按组浏览\",\"overflow\":{\"scrollWidth\":390,\"scrollHeight\":844,\"innerWidth\":390,\"innerHeight\":844}}"
+    },
+    {
+      "name": "390-light: canvas document does not scroll/overflow",
+      "pass": true,
+      "detail": "{\"scrollWidth\":390,\"scrollHeight\":844,\"innerWidth\":390,\"innerHeight\":844}"
+    },
+    {
+      "name": "390-light: drag from card content pans the camera",
+      "pass": true,
+      "detail": "{\"point\":{\"x\":48,\"y\":192,\"hit\":\"canvas-card-Button\"},\"before\":{\"panX\":24,\"panY\":24},\"after\":{\"panX\":72,\"panY\":24},\"moved\":true}"
+    },
+    {
+      "name": "390-light: drag from background surface pans the camera",
+      "pass": true,
+      "detail": "{\"point\":{\"x\":80,\"y\":144,\"hit\":\"canvas-world-surface\"},\"before\":{\"panX\":72,\"panY\":24},\"after\":{\"panX\":104,\"panY\":56},\"moved\":true}"
+    },
+    {
+      "name": "390-light: drag on an interactive control does not pan",
+      "pass": true,
+      "detail": "{\"point\":{\"x\":322,\"y\":236,\"testID\":\"canvas-card-present-Button\"},\"before\":{\"panX\":104,\"panY\":56},\"after\":{\"panX\":104,\"panY\":56},\"moved\":false}"
+    },
+    {
+      "name": "390-light: clamp panX-max keeps min(25% scaled, 50% viewport) visible",
+      "pass": true,
+      "detail": "{\"name\":\"panX-max\",\"scale\":0.75,\"overlap\":195,\"expected\":195,\"delta\":0,\"panX\":195,\"panY\":56,\"passed\":true}"
+    },
+    {
+      "name": "390-light: clamp panX-min keeps min(25% scaled, 50% viewport) visible",
+      "pass": true,
+      "detail": "{\"name\":\"panX-min\",\"scale\":0.75,\"overlap\":195,\"expected\":195,\"delta\":0,\"panX\":-1005,\"panY\":56,\"passed\":true}"
+    },
+    {
+      "name": "390-light: clamp panY-max keeps min(25% scaled, 50% viewport) visible",
+      "pass": true,
+      "detail": "{\"name\":\"panY-max\",\"scale\":0.75,\"overlap\":365,\"expected\":365,\"delta\":0,\"panX\":-1005,\"panY\":365,\"passed\":true}"
+    },
+    {
+      "name": "390-light: clamp panY-min keeps min(25% scaled, 50% viewport) visible",
+      "pass": true,
+      "detail": "{\"name\":\"panY-min\",\"scale\":0.75,\"overlap\":365,\"expected\":365,\"delta\":0,\"panX\":-1005,\"panY\":-4073.5,\"passed\":true}"
+    },
+    {
+      "name": "390-light: canvas/drag/clamp flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390-light: Button 展示 opens the centered Modal layer",
+      "pass": true,
+      "detail": "{\"open\":true,\"url\":\"/?mode=canvas&theme=light&entry=Button\",\"panel\":{\"x\":8,\"y\":7,\"width\":374,\"height\":830},\"layer\":{\"width\":390,\"height\":844},\"title\":\"Button\",\"closeText\":\"关闭\",\"closeLabel\":\"关闭展示\",\"hasThemeToggle\":true,\"themeLabel\":\"主题 浅色\",\"variantSelectors\":9,\"stateSelectors\":3,\"hasOldCopy\":false,\"panelStyle\":{\"background\":\"rgb(247, 248, 245)\",\"borderColor\":\"rgba(0, 0, 0, 0.1)\"}}"
+    },
+    {
+      "name": "390-light: Modal panel fits viewport with expected inset",
+      "pass": true,
+      "detail": "{\"panel\":{\"x\":8,\"y\":7,\"width\":374,\"height\":830},\"expectedW\":374,\"expectedH\":828}"
+    },
+    {
+      "name": "390-light: Modal uses unified close + ThemeToggle, no old copy",
+      "pass": true,
+      "detail": "{\"closeText\":\"关闭\",\"closeLabel\":\"关闭展示\",\"hasThemeToggle\":true,\"hasOldCopy\":false}"
+    },
+    {
+      "name": "390-light: Modal shows variant/state controls (Button has both)",
+      "pass": true,
+      "detail": "{\"variantSelectors\":9,\"stateSelectors\":3}"
+    },
+    {
+      "name": "390-light: Modal open does not change URL",
+      "pass": true,
+      "detail": "/?mode=canvas&theme=light&entry=Button"
+    },
+    {
+      "name": "390-light: Modal ThemeToggle broadcasts to document and Chrome",
+      "pass": true,
+      "detail": "{\"startTheme\":\"light\",\"startLabel\":\"主题 浅色\",\"toggled\":{\"documentTheme\":\"dark\",\"modalLabel\":\"主题 深色\",\"chromeLabel\":\"主题 深色\"}}"
+    },
+    {
+      "name": "390-light: 关闭 closes Modal and restores focus to a present trigger",
+      "pass": true,
+      "detail": "{\"open\":false,\"active\":\"canvas-card-present-Button\"}"
+    },
+    {
+      "name": "390-light: Esc closes Modal and restores focus",
+      "pass": true,
+      "detail": "{\"open\":false,\"active\":\"canvas-card-present-Button\"}"
+    },
+    {
+      "name": "390-light: backdrop click closes Modal and restores focus",
+      "pass": true,
+      "detail": "{\"open\":false,\"active\":\"canvas-card-present-Button\"}"
+    },
+    {
+      "name": "390-light: Button Modal flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390-light: single-variant TooltipText hides variant selectors/cards",
+      "pass": true,
+      "detail": "{\"title\":\"TooltipText\",\"variantSelectors\":0,\"variantCards\":0,\"stateSelectors\":2}"
+    },
+    {
+      "name": "390-light: single-variant Modal flow has 0 errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390-light: ContainerProof card 720 renders 2 columns (356px children, same row)",
+      "pass": true,
+      "detail": "{\"container\":{\"width\":720,\"height\":95},\"primary\":{\"x\":34,\"y\":321,\"width\":356,\"height\":72},\"context\":{\"x\":398,\"y\":321,\"width\":356,\"height\":72},\"sameRow\":true,\"label\":\"720px 容器 · 2 列\"}"
+    },
+    {
+      "name": "390-light: ContainerProof card 320 renders 1 column (320px children, stacked)",
+      "pass": true,
+      "detail": "{\"container\":{\"width\":320,\"height\":175},\"primary\":{\"x\":34,\"y\":321,\"width\":320,\"height\":72},\"context\":{\"x\":34,\"y\":401,\"width\":320,\"height\":72},\"sameRow\":false,\"label\":\"320px 容器 · 1 列\"}"
+    },
+    {
+      "name": "390-light: ContainerProof Modal 720 child rects 356px same row; single state hides state selectors",
+      "pass": true,
+      "detail": "{\"modal720\":{\"container\":{\"width\":720,\"height\":95},\"primary\":{\"x\":-165,\"y\":348,\"width\":356,\"height\":72},\"context\":{\"x\":199,\"y\":348,\"width\":356,\"height\":72},\"sameRow\":true,\"label\":\"720px 容器 · 2 列\"},\"modalStateSelectors\":0,\"modalVariantSelectors\":2}"
+    },
+    {
+      "name": "390-light: ContainerProof Modal 320 child rects 320px stacked",
+      "pass": true,
+      "detail": "{\"container\":{\"width\":320,\"height\":175},\"primary\":{\"x\":35,\"y\":332,\"width\":320,\"height\":72},\"context\":{\"x\":35,\"y\":412,\"width\":320,\"height\":72},\"sameRow\":false,\"label\":\"320px 容器 · 1 列\"}"
+    },
+    {
+      "name": "390-light: ContainerProof card/Modal flow has 0 errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390-light: InputGroup card has two provider-owned role=group compositions",
+      "pass": true,
+      "detail": "{\"groups\":2,\"inputs\":1,\"textareas\":1,\"buttons\":7,\"input\":{\"width\":577,\"height\":22},\"textarea\":{\"width\":690,\"height\":64},\"text\":\"InputGroup\\nKit · C2 · 表单件\\n展示\\n已聚焦\\nhttps://\\n检查\\n备注\\n0 / 200\"}"
+    },
+    {
+      "name": "390-light: InputGroup variant changes live (field input height differs)",
+      "pass": true,
+      "detail": "{\"beforeVariant\":22,\"fieldHeight\":32}"
+    },
+    {
+      "name": "390-light: InputGroup 检查 button has a real outcome",
+      "pass": true,
+      "detail": "\"InputGroup\\nKit · C2 · 表单件\\n展示\\n已聚焦\\nhttps://\\n已检查\\n备注\\n0 / 200\""
+    },
+    {
+      "name": "390-light: InputGroup textarea typing updates the live counter",
+      "pass": true,
+      "detail": "\"InputGroup\\nKit · C2 · 表单件\\n展示\\n已聚焦\\nhttps://\\n已检查\\n备注\\n3 / 200\""
+    },
+    {
+      "name": "390-light: InputGroup empty state has 0 inputs/textareas/buttons",
+      "pass": true,
+      "detail": "{\"inputs\":0,\"textareas\":0,\"buttons\":0,\"text\":\"未配置接口地址\"}"
+    },
+    {
+      "name": "390-light: InputGroup default state restores live controls",
+      "pass": true,
+      "detail": "{\"inputCount\":1}"
+    },
+    {
+      "name": "390-light: InputGroup flow has 0 errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390-light: Apple player renders exactly 16 real shadcn-nsh cards",
+      "pass": true,
+      "detail": "apple-card-attachment,apple-card-calendar,apple-card-carousel,apple-card-code-block,apple-card-file-input,apple-card-hover-card,apple-card-link-item,apple-card-listbox,apple-card-message-bubble,apple-card-number-input,apple-card-otp-password,apple-card-rating,apple-card-stat-status,apple-card-toggle,apple-card-toolbar,apple-card-tree"
+    },
+    {
+      "name": "390-light: Apple player has no error and all cards have geometry",
+      "pass": true,
+      "detail": "[{\"id\":\"apple-card-toggle\",\"width\":358,\"height\":115},{\"id\":\"apple-card-number-input\",\"width\":358,\"height\":107},{\"id\":\"apple-card-toolbar\",\"width\":358,\"height\":115},{\"id\":\"apple-card-hover-card\",\"width\":358,\"height\":107},{\"id\":\"apple-card-carousel\",\"width\":358,\"height\":211},{\"id\":\"apple-card-calendar\",\"width\":358,\"height\":344},{\"id\":\"apple-card-otp-password\",\"width\":358,\"height\":161},{\"id\":\"apple-card-rating\",\"width\":358,\"height\":127},{\"id\":\"apple-card-tree\",\"width\":358,\"height\":205},{\"id\":\"apple-card-file-input\",\"width\":358,\"height\":183},{\"id\":\"apple-card-code-block\",\"width\":358,\"height\":185},{\"id\":\"apple-card-stat-status\",\"width\":358,\"height\":148},{\"id\":\"apple-card-link-item\",\"width\":358,\"height\":266},{\"id\":\"apple-card-listbox\",\"width\":358,\"height\":210},{\"id\":\"apple-card-message-bubble\",\"width\":358,\"height\":165},{\"id\":\"apple-card-attachment\",\"width\":358,\"height\":130}]"
+    },
+    {
+      "name": "390-light: Apple player fits viewport without document overflow",
+      "pass": true,
+      "detail": "{\"scrollWidth\":390,\"scrollHeight\":844,\"innerWidth\":390,\"innerHeight\":844}"
+    },
+    {
+      "name": "390-light: Apple player displays the Slider UNCOVERED note",
+      "pass": true,
+      "detail": "Slider · UNCOVERED：shadcn-nsh v0.20.0 的 packages/ui/slider.tsx:152 在 nsh 0.10 下报 TS2740（SliderRef 缺 ViewRef 成员）；保持上游 pin，不手写仿制。"
+    },
+    {
+      "name": "390-light: every Apple card is reachable through the internal scroll",
+      "pass": true,
+      "detail": "{\"apple-card-toggle\":true,\"apple-card-number-input\":true,\"apple-card-toolbar\":true,\"apple-card-hover-card\":true,\"apple-card-carousel\":true,\"apple-card-calendar\":true,\"apple-card-otp-password\":true,\"apple-card-rating\":true,\"apple-card-tree\":true,\"apple-card-file-input\":true,\"apple-card-code-block\":true,\"apple-card-stat-status\":true,\"apple-card-link-item\":true,\"apple-card-listbox\":true,\"apple-card-message-bubble\":true,\"apple-card-attachment\":true}"
+    },
+    {
+      "name": "390-light: Apple Theme toggle switches scheme",
+      "pass": true,
+      "detail": "{\"startTheme\":\"light\",\"startLabel\":\"主题 浅色\",\"toggled\":{\"label\":\"主题 深色\",\"theme\":\"dark\",\"backgroundColor\":\"rgb(0, 0, 0)\"}}"
+    },
+    {
+      "name": "390-light: Apple 返回画布 lands on canvas preserving theme",
+      "pass": true,
+      "detail": "{\"url\":\"http://127.0.0.1:56729/?mode=canvas&theme=light\",\"view\":\"canvas\",\"theme\":\"light\"}"
+    },
+    {
+      "name": "390-light: Apple player has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390-light: Shell system bar is 52px at top",
+      "pass": true,
+      "detail": "{\"x\":0,\"y\":0,\"width\":390,\"height\":52,\"right\":390,\"bottom\":52}"
+    },
+    {
+      "name": "390-light: Shell has no document overflow/scroll",
+      "pass": true,
+      "detail": "{\"scrollWidth\":390,\"scrollHeight\":844,\"innerWidth\":390,\"innerHeight\":844,\"scrollX\":0,\"scrollY\":0}"
+    },
+    {
+      "name": "390-light: mobile Shell has 4-tab 65px bottom nav and hides sidebar/context initially",
+      "pass": true,
+      "detail": "{\"mobileNav\":{\"x\":0,\"y\":779,\"width\":390,\"height\":65,\"right\":390,\"bottom\":844},\"tabs\":[\"工作台\",\"会话\",\"文件\",\"设置\"],\"sidebar\":null,\"context\":null}"
+    },
+    {
+      "name": "390-light: mobile Shell surfaces use web gradient material",
+      "pass": true,
+      "detail": "{\"topbar\":\"linear-gradient(rgb(245, 249, 242) 0%, rgb(234, 242, 231) 100%)\",\"nav\":\"linear-gradient(rgb(245, 249, 242) 0%, rgb(234, 242, 231) 100%)\"}"
+    },
+    {
+      "name": "390-light: Shell primary nav switches title/breadcrumb",
+      "pass": true,
+      "detail": "{\"title\":\"会话\",\"breadcrumb\":\"会话\"}"
+    },
+    {
+      "name": "390-light: mobile focused context overlays below 52px system bar",
+      "pass": true,
+      "detail": "{\"x\":0,\"y\":52,\"width\":390,\"height\":792,\"bottom\":844}"
+    },
+    {
+      "name": "390-light: closing mobile context restores invoking focus",
+      "pass": true,
+      "detail": "shell-open-context"
+    },
+    {
+      "name": "390-light: Shell layer model lists all five layers",
+      "pass": true,
+      "detail": "[\"shell-layer-model-close\",\"shell-layer-system\",\"shell-layer-primary\",\"shell-layer-context\",\"shell-layer-action\",\"shell-layer-overlay\"]"
+    },
+    {
+      "name": "390-light: Shell flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "1280: Chrome Apple button is visible and all 56 entries are present",
+      "pass": true,
+      "detail": "{\"url\":\"http://127.0.0.1:56729/?mode=canvas&theme=dark\",\"presentCount\":56,\"button\":{\"x\":1052,\"y\":8,\"width\":59,\"height\":24,\"right\":1111,\"bottom\":32},\"buttonText\":\"Apple\",\"withinViewport\":true}"
+    },
+    {
+      "name": "1280: Apple toolbar entry opens the Apple Theme player",
+      "pass": true,
+      "detail": "{\"url\":\"http://127.0.0.1:56729/?mode=apple&theme=dark\",\"view\":\"apple\",\"theme\":\"dark\"}"
+    },
+    {
+      "name": "1280: toolbar entry flow has 0 errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390: Chrome Apple button is visible and all 56 entries are present",
+      "pass": true,
+      "detail": "{\"url\":\"http://127.0.0.1:56729/?mode=canvas&theme=dark\",\"presentCount\":56,\"button\":{\"x\":286,\"y\":64,\"width\":59,\"height\":24,\"right\":345,\"bottom\":88},\"buttonText\":\"Apple\",\"withinViewport\":true}"
+    },
+    {
+      "name": "390: Apple toolbar entry opens the Apple Theme player",
+      "pass": true,
+      "detail": "{\"url\":\"http://127.0.0.1:56729/?mode=apple&theme=dark\",\"view\":\"apple\",\"theme\":\"dark\"}"
+    },
+    {
+      "name": "390: toolbar entry flow has 0 errors",
+      "pass": true,
+      "detail": "[]"
+    }
+  ],
+  "results": {
+    "1280-dark": {
+      "viewport": {
+        "name": "1280",
+        "width": 1280,
+        "height": 800
+      },
+      "theme": "dark",
+      "screenshots": [
+        "a-canvas-1280-dark.png",
+        "c-clamp-1280-dark.png",
+        "b-modal-1280-dark.png",
+        "e-containerproof-720-1280-dark.png",
+        "f-containerproof-320-1280-dark.png",
+        "g-containerproof-modal-720-1280-dark.png",
+        "d-inputgroup-1280-dark.png",
+        "apple-1280-dark-top.png",
+        "apple-1280-dark-mid.png",
+        "apple-1280-dark-bottom.png",
+        "shell-1280-dark.png"
+      ],
+      "flows": {
+        "canvas": {
+          "initial": {
+            "cardPresents": 47,
+            "layerPresents": 9,
+            "status": "浏览 · 56 个组件 · 6 组 · 拖拽画布、搜索或按组浏览",
+            "overflow": {
+              "scrollWidth": 1280,
+              "scrollHeight": 800,
+              "innerWidth": 1280,
+              "innerHeight": 800
+            }
+          },
+          "drag": {
+            "card": {
+              "point": {
+                "x": 256,
+                "y": 112,
+                "hit": "canvas-card-Button"
+              },
+              "before": {
+                "panX": 24,
+                "panY": 24
+              },
+              "after": {
+                "panX": 72,
+                "panY": 24
+              },
+              "moved": true
+            },
+            "background": {
+              "point": {
+                "x": 288,
+                "y": 80,
+                "hit": "canvas-world-surface"
+              },
+              "before": {
+                "panX": 72,
+                "panY": 24
+              },
+              "after": {
+                "panX": 104,
+                "panY": 56
+              },
+              "moved": true
+            },
+            "control": {
+              "point": {
+                "x": 530,
+                "y": 163,
+                "testID": "canvas-card-present-Button"
+              },
+              "before": {
+                "panX": 104,
+                "panY": 56
+              },
+              "after": {
+                "panX": 104,
+                "panY": 56
+              },
+              "moved": false
+            }
+          }
+        },
+        "clamp": {
+          "edges": [
+            {
+              "name": "panX-max",
+              "scale": 0.75,
+              "overlap": 300,
+              "expected": 300,
+              "delta": 0,
+              "panX": 772,
+              "panY": 56,
+              "passed": true
+            },
+            {
+              "name": "panX-min",
+              "scale": 0.75,
+              "overlap": 300,
+              "expected": 300,
+              "delta": 0,
+              "panX": -900,
+              "panY": 56,
+              "passed": true
+            },
+            {
+              "name": "panY-max",
+              "scale": 0.75,
+              "overlap": 379.5,
+              "expected": 379.5,
+              "delta": 0,
+              "panX": -900,
+              "panY": 379.5,
+              "passed": true
+            },
+            {
+              "name": "panY-min",
+              "scale": 0.75,
+              "overlap": 379.5,
+              "expected": 379.5,
+              "delta": 0,
+              "panX": -900,
+              "panY": -4059,
+              "passed": true
+            }
+          ],
+          "formula": "min(scaledWorld * 0.25, viewport * 0.5)"
+        },
+        "modal": {
+          "modal": {
+            "open": true,
+            "url": "/?mode=canvas&theme=dark&entry=Button",
+            "panel": {
+              "x": 39,
+              "y": 23,
+              "width": 1202,
+              "height": 754
+            },
+            "layer": {
+              "width": 1280,
+              "height": 800
+            },
+            "title": "Button",
+            "closeText": "关闭",
+            "closeLabel": "关闭展示",
+            "hasThemeToggle": true,
+            "themeLabel": "主题 深色",
+            "variantSelectors": 9,
+            "stateSelectors": 3,
+            "hasOldCopy": false,
+            "panelStyle": {
+              "background": "rgb(25, 29, 27)",
+              "borderColor": "rgba(255, 255, 255, 0.12)"
+            }
+          },
+          "themeBroadcast": {
+            "startTheme": "dark",
+            "startLabel": "主题 深色",
+            "toggled": {
+              "documentTheme": "light",
+              "modalLabel": "主题 浅色",
+              "chromeLabel": "主题 浅色"
+            }
+          },
+          "closes": {
+            "button": {
+              "open": false,
+              "focus": "canvas-card-present-Button"
+            },
+            "escape": {
+              "open": false,
+              "focus": "canvas-card-present-Button"
+            },
+            "backdrop": {
+              "open": false,
+              "focus": "canvas-card-present-Button"
+            }
+          }
+        },
+        "singleVariant": {
+          "title": "TooltipText",
+          "variantSelectors": 0,
+          "variantCards": 0,
+          "stateSelectors": 2
+        },
+        "containerProof": {
+          "card": {
+            "320": {
+              "container": {
+                "width": 320,
+                "height": 175
+              },
+              "primary": {
+                "x": 246,
+                "y": 448,
+                "width": 320,
+                "height": 72
+              },
+              "context": {
+                "x": 246,
+                "y": 528,
+                "width": 320,
+                "height": 72
+              },
+              "sameRow": false,
+              "label": "320px 容器 · 1 列"
+            },
+            "720": {
+              "container": {
+                "width": 720,
+                "height": 95
+              },
+              "primary": {
+                "x": 246,
+                "y": 448,
+                "width": 356,
+                "height": 72
+              },
+              "context": {
+                "x": 610,
+                "y": 448,
+                "width": 356,
+                "height": 72
+              },
+              "sameRow": true,
+              "label": "720px 容器 · 2 列"
+            }
+          },
+          "modal": {
+            "320": {
+              "container": {
+                "width": 320,
+                "height": 175
+              },
+              "primary": {
+                "x": 480,
+                "y": 344,
+                "width": 320,
+                "height": 72
+              },
+              "context": {
+                "x": 480,
+                "y": 424,
+                "width": 320,
+                "height": 72
+              },
+              "sameRow": false,
+              "label": "320px 容器 · 1 列"
+            },
+            "720": {
+              "container": {
+                "width": 720,
+                "height": 95
+              },
+              "primary": {
+                "x": 280,
+                "y": 382,
+                "width": 356,
+                "height": 72
+              },
+              "context": {
+                "x": 644,
+                "y": 382,
+                "width": 356,
+                "height": 72
+              },
+              "sameRow": true,
+              "label": "720px 容器 · 2 列"
+            },
+            "stateSelectors": 0,
+            "variantSelectors": 2
+          }
+        },
+        "inputGroup": {
+          "initial": {
+            "groups": 2,
+            "inputs": 1,
+            "textareas": 1,
+            "buttons": 7,
+            "input": {
+              "width": 577,
+              "height": 22
+            },
+            "textarea": {
+              "width": 690,
+              "height": 64
+            },
+            "text": "InputGroup\nKit · C2 · 表单件\n展示\n已聚焦\nhttps://\n检查\n备注\n0 / 200"
+          },
+          "fieldHeight": 32,
+          "afterCheck": "InputGroup\nKit · C2 · 表单件\n展示\n已聚焦\nhttps://\n已检查\n备注\n0 / 200",
+          "afterType": "InputGroup\nKit · C2 · 表单件\n展示\n已聚焦\nhttps://\n已检查\n备注\n3 / 200",
+          "empty": {
+            "inputs": 0,
+            "textareas": 0,
+            "buttons": 0,
+            "text": "未配置接口地址"
+          }
+        },
+        "apple": {
+          "metrics": {
+            "url": "http://127.0.0.1:56729/?mode=apple&theme=dark",
+            "theme": "dark",
+            "view": "apple",
+            "errorText": "",
+            "root": {
+              "x": 0,
+              "y": 0,
+              "width": 1280,
+              "height": 800,
+              "right": 1280,
+              "bottom": 800
+            },
+            "cardIds": [
+              "apple-card-attachment",
+              "apple-card-calendar",
+              "apple-card-carousel",
+              "apple-card-code-block",
+              "apple-card-file-input",
+              "apple-card-hover-card",
+              "apple-card-link-item",
+              "apple-card-listbox",
+              "apple-card-message-bubble",
+              "apple-card-number-input",
+              "apple-card-otp-password",
+              "apple-card-rating",
+              "apple-card-stat-status",
+              "apple-card-toggle",
+              "apple-card-toolbar",
+              "apple-card-tree"
+            ],
+            "cardRects": [
+              {
+                "id": "apple-card-toggle",
+                "width": 552,
+                "height": 115
+              },
+              {
+                "id": "apple-card-number-input",
+                "width": 552,
+                "height": 107
+              },
+              {
+                "id": "apple-card-toolbar",
+                "width": 552,
+                "height": 115
+              },
+              {
+                "id": "apple-card-hover-card",
+                "width": 552,
+                "height": 107
+              },
+              {
+                "id": "apple-card-carousel",
+                "width": 552,
+                "height": 211
+              },
+              {
+                "id": "apple-card-calendar",
+                "width": 552,
+                "height": 344
+              },
+              {
+                "id": "apple-card-otp-password",
+                "width": 552,
+                "height": 161
+              },
+              {
+                "id": "apple-card-rating",
+                "width": 552,
+                "height": 127
+              },
+              {
+                "id": "apple-card-tree",
+                "width": 552,
+                "height": 205
+              },
+              {
+                "id": "apple-card-file-input",
+                "width": 552,
+                "height": 183
+              },
+              {
+                "id": "apple-card-code-block",
+                "width": 552,
+                "height": 185
+              },
+              {
+                "id": "apple-card-stat-status",
+                "width": 552,
+                "height": 148
+              },
+              {
+                "id": "apple-card-link-item",
+                "width": 552,
+                "height": 266
+              },
+              {
+                "id": "apple-card-listbox",
+                "width": 552,
+                "height": 210
+              },
+              {
+                "id": "apple-card-message-bubble",
+                "width": 552,
+                "height": 165
+              },
+              {
+                "id": "apple-card-attachment",
+                "width": 552,
+                "height": 130
+              }
+            ],
+            "intro": "本页用 shadcn-nsh v0.20.0 的 Apple Theme 真实组件展示 21 个此前缺失的 Keel kit 覆盖项；组件清单对比、状态与优先级见 #433。所有 demo 均可交互，主题切换在 Canvas 与 Apple Player 之间保持一致。",
+            "sliderNote": "Slider · UNCOVERED：shadcn-nsh v0.20.0 的 packages/ui/slider.tsx:152 在 nsh 0.10 下报 TS2740（SliderRef 缺 ViewRef 成员）；保持上游 pin，不手写仿制。",
+            "themeLabel": "主题 深色",
+            "rootBackground": "rgb(0, 0, 0)",
+            "overflow": {
+              "scrollWidth": 1280,
+              "scrollHeight": 800,
+              "innerWidth": 1280,
+              "innerHeight": 800
+            }
+          },
+          "reachable": {
+            "apple-card-toggle": true,
+            "apple-card-number-input": true,
+            "apple-card-toolbar": true,
+            "apple-card-hover-card": true,
+            "apple-card-carousel": true,
+            "apple-card-calendar": true,
+            "apple-card-otp-password": true,
+            "apple-card-rating": true,
+            "apple-card-tree": true,
+            "apple-card-file-input": true,
+            "apple-card-code-block": true,
+            "apple-card-stat-status": true,
+            "apple-card-link-item": true,
+            "apple-card-listbox": true,
+            "apple-card-message-bubble": true,
+            "apple-card-attachment": true
+          },
+          "themeToggle": {
+            "startTheme": "dark",
+            "startLabel": "主题 深色",
+            "toggled": {
+              "label": "主题 浅色",
+              "theme": "light",
+              "backgroundColor": "rgb(255, 255, 255)"
+            }
+          },
+          "returned": {
+            "url": "http://127.0.0.1:56729/?mode=canvas&theme=dark",
+            "view": "canvas",
+            "theme": "dark"
+          }
+        },
+        "shell": {
+          "metrics": {
+            "url": "http://127.0.0.1:56729/?mode=shell&theme=dark&layout=auto",
+            "theme": "dark",
+            "view": "shell",
+            "errorText": "",
+            "system": {
+              "x": 0,
+              "y": 0,
+              "width": 1280,
+              "height": 52,
+              "right": 1280,
+              "bottom": 52
+            },
+            "sidebar": {
+              "x": 0,
+              "y": 52,
+              "width": 208,
+              "height": 702,
+              "right": 208,
+              "bottom": 754
+            },
+            "context": {
+              "x": 1000,
+              "y": 52,
+              "width": 280,
+              "height": 702,
+              "right": 1280,
+              "bottom": 754
+            },
+            "mobileNav": null,
+            "action": {
+              "x": 0,
+              "y": 754,
+              "width": 1280,
+              "height": 46,
+              "right": 1280,
+              "bottom": 800
+            },
+            "primaryTitle": "工作台",
+            "breadcrumb": "工作台",
+            "topbarStyle": {
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "backgroundImage": "linear-gradient(rgb(32, 38, 31) 0%, rgb(22, 27, 23) 100%)",
+              "color": "rgb(0, 0, 0)",
+              "fontSize": "16px",
+              "height": "52px",
+              "width": "1280px"
+            },
+            "sidebarStyle": {
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "backgroundImage": "linear-gradient(rgb(32, 38, 31) 0%, rgb(22, 27, 23) 100%)",
+              "color": "rgb(0, 0, 0)",
+              "fontSize": "16px",
+              "height": "702px",
+              "width": "208px"
+            },
+            "mobileNavStyle": null,
+            "navKicker": "导航",
+            "tabs": [],
+            "overflow": {
+              "scrollWidth": 1280,
+              "scrollHeight": 800,
+              "innerWidth": 1280,
+              "innerHeight": 800,
+              "scrollX": 0,
+              "scrollY": 0
+            }
+          },
+          "interactions": {
+            "navSwitch": {
+              "title": "会话",
+              "breadcrumb": "会话"
+            },
+            "desktopContextFocus": "shell-context-layer",
+            "layers": [
+              "shell-layer-model-close",
+              "shell-layer-system",
+              "shell-layer-primary",
+              "shell-layer-context",
+              "shell-layer-action",
+              "shell-layer-overlay"
+            ]
+          }
+        }
+      },
+      "errors": []
+    },
+    "1280-light": {
+      "viewport": {
+        "name": "1280",
+        "width": 1280,
+        "height": 800
+      },
+      "theme": "light",
+      "screenshots": [
+        "a-canvas-1280-light.png",
+        "c-clamp-1280-light.png",
+        "b-modal-1280-light.png",
+        "e-containerproof-720-1280-light.png",
+        "f-containerproof-320-1280-light.png",
+        "g-containerproof-modal-720-1280-light.png",
+        "d-inputgroup-1280-light.png",
+        "apple-1280-light-top.png",
+        "apple-1280-light-mid.png",
+        "apple-1280-light-bottom.png",
+        "shell-1280-light.png"
+      ],
+      "flows": {
+        "canvas": {
+          "initial": {
+            "cardPresents": 47,
+            "layerPresents": 9,
+            "status": "浏览 · 56 个组件 · 6 组 · 拖拽画布、搜索或按组浏览",
+            "overflow": {
+              "scrollWidth": 1280,
+              "scrollHeight": 800,
+              "innerWidth": 1280,
+              "innerHeight": 800
+            }
+          },
+          "drag": {
+            "card": {
+              "point": {
+                "x": 256,
+                "y": 112,
+                "hit": "canvas-card-Button"
+              },
+              "before": {
+                "panX": 24,
+                "panY": 24
+              },
+              "after": {
+                "panX": 72,
+                "panY": 24
+              },
+              "moved": true
+            },
+            "background": {
+              "point": {
+                "x": 288,
+                "y": 80,
+                "hit": "canvas-world-surface"
+              },
+              "before": {
+                "panX": 72,
+                "panY": 24
+              },
+              "after": {
+                "panX": 104,
+                "panY": 56
+              },
+              "moved": true
+            },
+            "control": {
+              "point": {
+                "x": 530,
+                "y": 163,
+                "testID": "canvas-card-present-Button"
+              },
+              "before": {
+                "panX": 104,
+                "panY": 56
+              },
+              "after": {
+                "panX": 104,
+                "panY": 56
+              },
+              "moved": false
+            }
+          }
+        },
+        "clamp": {
+          "edges": [
+            {
+              "name": "panX-max",
+              "scale": 0.75,
+              "overlap": 300,
+              "expected": 300,
+              "delta": 0,
+              "panX": 772,
+              "panY": 56,
+              "passed": true
+            },
+            {
+              "name": "panX-min",
+              "scale": 0.75,
+              "overlap": 300,
+              "expected": 300,
+              "delta": 0,
+              "panX": -900,
+              "panY": 56,
+              "passed": true
+            },
+            {
+              "name": "panY-max",
+              "scale": 0.75,
+              "overlap": 379.5,
+              "expected": 379.5,
+              "delta": 0,
+              "panX": -900,
+              "panY": 379.5,
+              "passed": true
+            },
+            {
+              "name": "panY-min",
+              "scale": 0.75,
+              "overlap": 379.5,
+              "expected": 379.5,
+              "delta": 0,
+              "panX": -900,
+              "panY": -4059,
+              "passed": true
+            }
+          ],
+          "formula": "min(scaledWorld * 0.25, viewport * 0.5)"
+        },
+        "modal": {
+          "modal": {
+            "open": true,
+            "url": "/?mode=canvas&theme=light&entry=Button",
+            "panel": {
+              "x": 39,
+              "y": 23,
+              "width": 1202,
+              "height": 754
+            },
+            "layer": {
+              "width": 1280,
+              "height": 800
+            },
+            "title": "Button",
+            "closeText": "关闭",
+            "closeLabel": "关闭展示",
+            "hasThemeToggle": true,
+            "themeLabel": "主题 浅色",
+            "variantSelectors": 9,
+            "stateSelectors": 3,
+            "hasOldCopy": false,
+            "panelStyle": {
+              "background": "rgb(247, 248, 245)",
+              "borderColor": "rgba(0, 0, 0, 0.1)"
+            }
+          },
+          "themeBroadcast": {
+            "startTheme": "light",
+            "startLabel": "主题 浅色",
+            "toggled": {
+              "documentTheme": "dark",
+              "modalLabel": "主题 深色",
+              "chromeLabel": "主题 深色"
+            }
+          },
+          "closes": {
+            "button": {
+              "open": false,
+              "focus": "canvas-card-present-Button"
+            },
+            "escape": {
+              "open": false,
+              "focus": "canvas-card-present-Button"
+            },
+            "backdrop": {
+              "open": false,
+              "focus": "canvas-card-present-Button"
+            }
+          }
+        },
+        "singleVariant": {
+          "title": "TooltipText",
+          "variantSelectors": 0,
+          "variantCards": 0,
+          "stateSelectors": 2
+        },
+        "containerProof": {
+          "card": {
+            "320": {
+              "container": {
+                "width": 320,
+                "height": 175
+              },
+              "primary": {
+                "x": 246,
+                "y": 448,
+                "width": 320,
+                "height": 72
+              },
+              "context": {
+                "x": 246,
+                "y": 528,
+                "width": 320,
+                "height": 72
+              },
+              "sameRow": false,
+              "label": "320px 容器 · 1 列"
+            },
+            "720": {
+              "container": {
+                "width": 720,
+                "height": 95
+              },
+              "primary": {
+                "x": 246,
+                "y": 448,
+                "width": 356,
+                "height": 72
+              },
+              "context": {
+                "x": 610,
+                "y": 448,
+                "width": 356,
+                "height": 72
+              },
+              "sameRow": true,
+              "label": "720px 容器 · 2 列"
+            }
+          },
+          "modal": {
+            "320": {
+              "container": {
+                "width": 320,
+                "height": 175
+              },
+              "primary": {
+                "x": 480,
+                "y": 344,
+                "width": 320,
+                "height": 72
+              },
+              "context": {
+                "x": 480,
+                "y": 424,
+                "width": 320,
+                "height": 72
+              },
+              "sameRow": false,
+              "label": "320px 容器 · 1 列"
+            },
+            "720": {
+              "container": {
+                "width": 720,
+                "height": 95
+              },
+              "primary": {
+                "x": 280,
+                "y": 382,
+                "width": 356,
+                "height": 72
+              },
+              "context": {
+                "x": 644,
+                "y": 382,
+                "width": 356,
+                "height": 72
+              },
+              "sameRow": true,
+              "label": "720px 容器 · 2 列"
+            },
+            "stateSelectors": 0,
+            "variantSelectors": 2
+          }
+        },
+        "inputGroup": {
+          "initial": {
+            "groups": 2,
+            "inputs": 1,
+            "textareas": 1,
+            "buttons": 7,
+            "input": {
+              "width": 577,
+              "height": 22
+            },
+            "textarea": {
+              "width": 690,
+              "height": 64
+            },
+            "text": "InputGroup\nKit · C2 · 表单件\n展示\n已聚焦\nhttps://\n检查\n备注\n0 / 200"
+          },
+          "fieldHeight": 32,
+          "afterCheck": "InputGroup\nKit · C2 · 表单件\n展示\n已聚焦\nhttps://\n已检查\n备注\n0 / 200",
+          "afterType": "InputGroup\nKit · C2 · 表单件\n展示\n已聚焦\nhttps://\n已检查\n备注\n3 / 200",
+          "empty": {
+            "inputs": 0,
+            "textareas": 0,
+            "buttons": 0,
+            "text": "未配置接口地址"
+          }
+        },
+        "apple": {
+          "metrics": {
+            "url": "http://127.0.0.1:56729/?mode=apple&theme=light",
+            "theme": "light",
+            "view": "apple",
+            "errorText": "",
+            "root": {
+              "x": 0,
+              "y": 0,
+              "width": 1280,
+              "height": 800,
+              "right": 1280,
+              "bottom": 800
+            },
+            "cardIds": [
+              "apple-card-attachment",
+              "apple-card-calendar",
+              "apple-card-carousel",
+              "apple-card-code-block",
+              "apple-card-file-input",
+              "apple-card-hover-card",
+              "apple-card-link-item",
+              "apple-card-listbox",
+              "apple-card-message-bubble",
+              "apple-card-number-input",
+              "apple-card-otp-password",
+              "apple-card-rating",
+              "apple-card-stat-status",
+              "apple-card-toggle",
+              "apple-card-toolbar",
+              "apple-card-tree"
+            ],
+            "cardRects": [
+              {
+                "id": "apple-card-toggle",
+                "width": 552,
+                "height": 115
+              },
+              {
+                "id": "apple-card-number-input",
+                "width": 552,
+                "height": 107
+              },
+              {
+                "id": "apple-card-toolbar",
+                "width": 552,
+                "height": 115
+              },
+              {
+                "id": "apple-card-hover-card",
+                "width": 552,
+                "height": 107
+              },
+              {
+                "id": "apple-card-carousel",
+                "width": 552,
+                "height": 211
+              },
+              {
+                "id": "apple-card-calendar",
+                "width": 552,
+                "height": 344
+              },
+              {
+                "id": "apple-card-otp-password",
+                "width": 552,
+                "height": 161
+              },
+              {
+                "id": "apple-card-rating",
+                "width": 552,
+                "height": 127
+              },
+              {
+                "id": "apple-card-tree",
+                "width": 552,
+                "height": 205
+              },
+              {
+                "id": "apple-card-file-input",
+                "width": 552,
+                "height": 183
+              },
+              {
+                "id": "apple-card-code-block",
+                "width": 552,
+                "height": 185
+              },
+              {
+                "id": "apple-card-stat-status",
+                "width": 552,
+                "height": 148
+              },
+              {
+                "id": "apple-card-link-item",
+                "width": 552,
+                "height": 266
+              },
+              {
+                "id": "apple-card-listbox",
+                "width": 552,
+                "height": 210
+              },
+              {
+                "id": "apple-card-message-bubble",
+                "width": 552,
+                "height": 165
+              },
+              {
+                "id": "apple-card-attachment",
+                "width": 552,
+                "height": 130
+              }
+            ],
+            "intro": "本页用 shadcn-nsh v0.20.0 的 Apple Theme 真实组件展示 21 个此前缺失的 Keel kit 覆盖项；组件清单对比、状态与优先级见 #433。所有 demo 均可交互，主题切换在 Canvas 与 Apple Player 之间保持一致。",
+            "sliderNote": "Slider · UNCOVERED：shadcn-nsh v0.20.0 的 packages/ui/slider.tsx:152 在 nsh 0.10 下报 TS2740（SliderRef 缺 ViewRef 成员）；保持上游 pin，不手写仿制。",
+            "themeLabel": "主题 浅色",
+            "rootBackground": "rgb(255, 255, 255)",
+            "overflow": {
+              "scrollWidth": 1280,
+              "scrollHeight": 800,
+              "innerWidth": 1280,
+              "innerHeight": 800
+            }
+          },
+          "reachable": {
+            "apple-card-toggle": true,
+            "apple-card-number-input": true,
+            "apple-card-toolbar": true,
+            "apple-card-hover-card": true,
+            "apple-card-carousel": true,
+            "apple-card-calendar": true,
+            "apple-card-otp-password": true,
+            "apple-card-rating": true,
+            "apple-card-tree": true,
+            "apple-card-file-input": true,
+            "apple-card-code-block": true,
+            "apple-card-stat-status": true,
+            "apple-card-link-item": true,
+            "apple-card-listbox": true,
+            "apple-card-message-bubble": true,
+            "apple-card-attachment": true
+          },
+          "themeToggle": {
+            "startTheme": "light",
+            "startLabel": "主题 浅色",
+            "toggled": {
+              "label": "主题 深色",
+              "theme": "dark",
+              "backgroundColor": "rgb(0, 0, 0)"
+            }
+          },
+          "returned": {
+            "url": "http://127.0.0.1:56729/?mode=canvas&theme=light",
+            "view": "canvas",
+            "theme": "light"
+          }
+        },
+        "shell": {
+          "metrics": {
+            "url": "http://127.0.0.1:56729/?mode=shell&theme=light&layout=auto",
+            "theme": "light",
+            "view": "shell",
+            "errorText": "",
+            "system": {
+              "x": 0,
+              "y": 0,
+              "width": 1280,
+              "height": 52,
+              "right": 1280,
+              "bottom": 52
+            },
+            "sidebar": {
+              "x": 0,
+              "y": 52,
+              "width": 208,
+              "height": 702,
+              "right": 208,
+              "bottom": 754
+            },
+            "context": {
+              "x": 1000,
+              "y": 52,
+              "width": 280,
+              "height": 702,
+              "right": 1280,
+              "bottom": 754
+            },
+            "mobileNav": null,
+            "action": {
+              "x": 0,
+              "y": 754,
+              "width": 1280,
+              "height": 46,
+              "right": 1280,
+              "bottom": 800
+            },
+            "primaryTitle": "工作台",
+            "breadcrumb": "工作台",
+            "topbarStyle": {
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "backgroundImage": "linear-gradient(rgb(245, 249, 242) 0%, rgb(234, 242, 231) 100%)",
+              "color": "rgb(0, 0, 0)",
+              "fontSize": "16px",
+              "height": "52px",
+              "width": "1280px"
+            },
+            "sidebarStyle": {
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "backgroundImage": "linear-gradient(rgb(245, 249, 242) 0%, rgb(234, 242, 231) 100%)",
+              "color": "rgb(0, 0, 0)",
+              "fontSize": "16px",
+              "height": "702px",
+              "width": "208px"
+            },
+            "mobileNavStyle": null,
+            "navKicker": "导航",
+            "tabs": [],
+            "overflow": {
+              "scrollWidth": 1280,
+              "scrollHeight": 800,
+              "innerWidth": 1280,
+              "innerHeight": 800,
+              "scrollX": 0,
+              "scrollY": 0
+            }
+          },
+          "interactions": {
+            "navSwitch": {
+              "title": "会话",
+              "breadcrumb": "会话"
+            },
+            "desktopContextFocus": "shell-context-layer",
+            "layers": [
+              "shell-layer-model-close",
+              "shell-layer-system",
+              "shell-layer-primary",
+              "shell-layer-context",
+              "shell-layer-action",
+              "shell-layer-overlay"
+            ]
+          }
+        }
+      },
+      "errors": []
+    },
+    "390-dark": {
+      "viewport": {
+        "name": "390",
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "screenshots": [
+        "a-canvas-390-dark.png",
+        "c-clamp-390-dark.png",
+        "b-modal-390-dark.png",
+        "e-containerproof-720-390-dark.png",
+        "f-containerproof-320-390-dark.png",
+        "g-containerproof-modal-720-390-dark.png",
+        "d-inputgroup-390-dark.png",
+        "apple-390-dark-top.png",
+        "apple-390-dark-mid.png",
+        "apple-390-dark-bottom.png",
+        "shell-390-dark.png"
+      ],
+      "flows": {
+        "canvas": {
+          "initial": {
+            "cardPresents": 47,
+            "layerPresents": 9,
+            "status": "浏览 · 56 个组件 · 6 组 · 拖拽画布、搜索或按组浏览",
+            "overflow": {
+              "scrollWidth": 390,
+              "scrollHeight": 844,
+              "innerWidth": 390,
+              "innerHeight": 844
+            }
+          },
+          "drag": {
+            "card": {
+              "point": {
+                "x": 48,
+                "y": 192,
+                "hit": "canvas-card-Button"
+              },
+              "before": {
+                "panX": 24,
+                "panY": 24
+              },
+              "after": {
+                "panX": 72,
+                "panY": 24
+              },
+              "moved": true
+            },
+            "background": {
+              "point": {
+                "x": 80,
+                "y": 144,
+                "hit": "canvas-world-surface"
+              },
+              "before": {
+                "panX": 72,
+                "panY": 24
+              },
+              "after": {
+                "panX": 104,
+                "panY": 56
+              },
+              "moved": true
+            },
+            "control": {
+              "point": {
+                "x": 322,
+                "y": 236,
+                "testID": "canvas-card-present-Button"
+              },
+              "before": {
+                "panX": 104,
+                "panY": 56
+              },
+              "after": {
+                "panX": 104,
+                "panY": 56
+              },
+              "moved": false
+            }
+          }
+        },
+        "clamp": {
+          "edges": [
+            {
+              "name": "panX-max",
+              "scale": 0.75,
+              "overlap": 195,
+              "expected": 195,
+              "delta": 0,
+              "panX": 195,
+              "panY": 56,
+              "passed": true
+            },
+            {
+              "name": "panX-min",
+              "scale": 0.75,
+              "overlap": 195,
+              "expected": 195,
+              "delta": 0,
+              "panX": -1005,
+              "panY": 56,
+              "passed": true
+            },
+            {
+              "name": "panY-max",
+              "scale": 0.75,
+              "overlap": 365,
+              "expected": 365,
+              "delta": 0,
+              "panX": -1005,
+              "panY": 365,
+              "passed": true
+            },
+            {
+              "name": "panY-min",
+              "scale": 0.75,
+              "overlap": 365,
+              "expected": 365,
+              "delta": 0,
+              "panX": -1005,
+              "panY": -4073.5,
+              "passed": true
+            }
+          ],
+          "formula": "min(scaledWorld * 0.25, viewport * 0.5)"
+        },
+        "modal": {
+          "modal": {
+            "open": true,
+            "url": "/?mode=canvas&theme=dark&entry=Button",
+            "panel": {
+              "x": 8,
+              "y": 7,
+              "width": 374,
+              "height": 830
+            },
+            "layer": {
+              "width": 390,
+              "height": 844
+            },
+            "title": "Button",
+            "closeText": "关闭",
+            "closeLabel": "关闭展示",
+            "hasThemeToggle": true,
+            "themeLabel": "主题 深色",
+            "variantSelectors": 9,
+            "stateSelectors": 3,
+            "hasOldCopy": false,
+            "panelStyle": {
+              "background": "rgb(25, 29, 27)",
+              "borderColor": "rgba(255, 255, 255, 0.12)"
+            }
+          },
+          "themeBroadcast": {
+            "startTheme": "dark",
+            "startLabel": "主题 深色",
+            "toggled": {
+              "documentTheme": "light",
+              "modalLabel": "主题 浅色",
+              "chromeLabel": "主题 浅色"
+            }
+          },
+          "closes": {
+            "button": {
+              "open": false,
+              "focus": "canvas-card-present-Button"
+            },
+            "escape": {
+              "open": false,
+              "focus": "canvas-card-present-Button"
+            },
+            "backdrop": {
+              "open": false,
+              "focus": "canvas-card-present-Button"
+            }
+          }
+        },
+        "singleVariant": {
+          "title": "TooltipText",
+          "variantSelectors": 0,
+          "variantCards": 0,
+          "stateSelectors": 2
+        },
+        "containerProof": {
+          "card": {
+            "320": {
+              "container": {
+                "width": 320,
+                "height": 175
+              },
+              "primary": {
+                "x": 34,
+                "y": 321,
+                "width": 320,
+                "height": 72
+              },
+              "context": {
+                "x": 34,
+                "y": 401,
+                "width": 320,
+                "height": 72
+              },
+              "sameRow": false,
+              "label": "320px 容器 · 1 列"
+            },
+            "720": {
+              "container": {
+                "width": 720,
+                "height": 95
+              },
+              "primary": {
+                "x": 34,
+                "y": 321,
+                "width": 356,
+                "height": 72
+              },
+              "context": {
+                "x": 398,
+                "y": 321,
+                "width": 356,
+                "height": 72
+              },
+              "sameRow": true,
+              "label": "720px 容器 · 2 列"
+            }
+          },
+          "modal": {
+            "320": {
+              "container": {
+                "width": 320,
+                "height": 175
+              },
+              "primary": {
+                "x": 35,
+                "y": 332,
+                "width": 320,
+                "height": 72
+              },
+              "context": {
+                "x": 35,
+                "y": 412,
+                "width": 320,
+                "height": 72
+              },
+              "sameRow": false,
+              "label": "320px 容器 · 1 列"
+            },
+            "720": {
+              "container": {
+                "width": 720,
+                "height": 95
+              },
+              "primary": {
+                "x": -165,
+                "y": 348,
+                "width": 356,
+                "height": 72
+              },
+              "context": {
+                "x": 199,
+                "y": 348,
+                "width": 356,
+                "height": 72
+              },
+              "sameRow": true,
+              "label": "720px 容器 · 2 列"
+            },
+            "stateSelectors": 0,
+            "variantSelectors": 2
+          }
+        },
+        "inputGroup": {
+          "initial": {
+            "groups": 2,
+            "inputs": 1,
+            "textareas": 1,
+            "buttons": 7,
+            "input": {
+              "width": 577,
+              "height": 22
+            },
+            "textarea": {
+              "width": 690,
+              "height": 64
+            },
+            "text": "InputGroup\nKit · C2 · 表单件\n展示\n已聚焦\nhttps://\n检查\n备注\n0 / 200"
+          },
+          "fieldHeight": 32,
+          "afterCheck": "InputGroup\nKit · C2 · 表单件\n展示\n已聚焦\nhttps://\n已检查\n备注\n0 / 200",
+          "afterType": "InputGroup\nKit · C2 · 表单件\n展示\n已聚焦\nhttps://\n已检查\n备注\n3 / 200",
+          "empty": {
+            "inputs": 0,
+            "textareas": 0,
+            "buttons": 0,
+            "text": "未配置接口地址"
+          }
+        },
+        "apple": {
+          "metrics": {
+            "url": "http://127.0.0.1:56729/?mode=apple&theme=dark",
+            "theme": "dark",
+            "view": "apple",
+            "errorText": "",
+            "root": {
+              "x": 0,
+              "y": 0,
+              "width": 390,
+              "height": 844,
+              "right": 390,
+              "bottom": 844
+            },
+            "cardIds": [
+              "apple-card-attachment",
+              "apple-card-calendar",
+              "apple-card-carousel",
+              "apple-card-code-block",
+              "apple-card-file-input",
+              "apple-card-hover-card",
+              "apple-card-link-item",
+              "apple-card-listbox",
+              "apple-card-message-bubble",
+              "apple-card-number-input",
+              "apple-card-otp-password",
+              "apple-card-rating",
+              "apple-card-stat-status",
+              "apple-card-toggle",
+              "apple-card-toolbar",
+              "apple-card-tree"
+            ],
+            "cardRects": [
+              {
+                "id": "apple-card-toggle",
+                "width": 358,
+                "height": 115
+              },
+              {
+                "id": "apple-card-number-input",
+                "width": 358,
+                "height": 107
+              },
+              {
+                "id": "apple-card-toolbar",
+                "width": 358,
+                "height": 115
+              },
+              {
+                "id": "apple-card-hover-card",
+                "width": 358,
+                "height": 107
+              },
+              {
+                "id": "apple-card-carousel",
+                "width": 358,
+                "height": 211
+              },
+              {
+                "id": "apple-card-calendar",
+                "width": 358,
+                "height": 344
+              },
+              {
+                "id": "apple-card-otp-password",
+                "width": 358,
+                "height": 161
+              },
+              {
+                "id": "apple-card-rating",
+                "width": 358,
+                "height": 127
+              },
+              {
+                "id": "apple-card-tree",
+                "width": 358,
+                "height": 205
+              },
+              {
+                "id": "apple-card-file-input",
+                "width": 358,
+                "height": 183
+              },
+              {
+                "id": "apple-card-code-block",
+                "width": 358,
+                "height": 185
+              },
+              {
+                "id": "apple-card-stat-status",
+                "width": 358,
+                "height": 148
+              },
+              {
+                "id": "apple-card-link-item",
+                "width": 358,
+                "height": 266
+              },
+              {
+                "id": "apple-card-listbox",
+                "width": 358,
+                "height": 210
+              },
+              {
+                "id": "apple-card-message-bubble",
+                "width": 358,
+                "height": 165
+              },
+              {
+                "id": "apple-card-attachment",
+                "width": 358,
+                "height": 130
+              }
+            ],
+            "intro": "本页用 shadcn-nsh v0.20.0 的 Apple Theme 真实组件展示 21 个此前缺失的 Keel kit 覆盖项；组件清单对比、状态与优先级见 #433。所有 demo 均可交互，主题切换在 Canvas 与 Apple Player 之间保持一致。",
+            "sliderNote": "Slider · UNCOVERED：shadcn-nsh v0.20.0 的 packages/ui/slider.tsx:152 在 nsh 0.10 下报 TS2740（SliderRef 缺 ViewRef 成员）；保持上游 pin，不手写仿制。",
+            "themeLabel": "主题 深色",
+            "rootBackground": "rgb(0, 0, 0)",
+            "overflow": {
+              "scrollWidth": 390,
+              "scrollHeight": 844,
+              "innerWidth": 390,
+              "innerHeight": 844
+            }
+          },
+          "reachable": {
+            "apple-card-toggle": true,
+            "apple-card-number-input": true,
+            "apple-card-toolbar": true,
+            "apple-card-hover-card": true,
+            "apple-card-carousel": true,
+            "apple-card-calendar": true,
+            "apple-card-otp-password": true,
+            "apple-card-rating": true,
+            "apple-card-tree": true,
+            "apple-card-file-input": true,
+            "apple-card-code-block": true,
+            "apple-card-stat-status": true,
+            "apple-card-link-item": true,
+            "apple-card-listbox": true,
+            "apple-card-message-bubble": true,
+            "apple-card-attachment": true
+          },
+          "themeToggle": {
+            "startTheme": "dark",
+            "startLabel": "主题 深色",
+            "toggled": {
+              "label": "主题 浅色",
+              "theme": "light",
+              "backgroundColor": "rgb(255, 255, 255)"
+            }
+          },
+          "returned": {
+            "url": "http://127.0.0.1:56729/?mode=canvas&theme=dark",
+            "view": "canvas",
+            "theme": "dark"
+          }
+        },
+        "shell": {
+          "metrics": {
+            "url": "http://127.0.0.1:56729/?mode=shell&theme=dark&layout=auto",
+            "theme": "dark",
+            "view": "shell",
+            "errorText": "",
+            "system": {
+              "x": 0,
+              "y": 0,
+              "width": 390,
+              "height": 52,
+              "right": 390,
+              "bottom": 52
+            },
+            "sidebar": null,
+            "context": null,
+            "mobileNav": {
+              "x": 0,
+              "y": 779,
+              "width": 390,
+              "height": 65,
+              "right": 390,
+              "bottom": 844
+            },
+            "action": {
+              "x": 0,
+              "y": 733,
+              "width": 390,
+              "height": 46,
+              "right": 390,
+              "bottom": 779
+            },
+            "primaryTitle": "工作台",
+            "breadcrumb": "工作台",
+            "topbarStyle": {
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "backgroundImage": "linear-gradient(rgb(32, 38, 31) 0%, rgb(22, 27, 23) 100%)",
+              "color": "rgb(0, 0, 0)",
+              "fontSize": "16px",
+              "height": "52px",
+              "width": "390px"
+            },
+            "sidebarStyle": null,
+            "mobileNavStyle": {
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "backgroundImage": "linear-gradient(rgb(32, 38, 31) 0%, rgb(22, 27, 23) 100%)",
+              "color": "rgb(0, 0, 0)",
+              "fontSize": "16px",
+              "height": "65px",
+              "width": "390px"
+            },
+            "navKicker": "",
+            "tabs": [
+              "工作台",
+              "会话",
+              "文件",
+              "设置"
+            ],
+            "overflow": {
+              "scrollWidth": 390,
+              "scrollHeight": 844,
+              "innerWidth": 390,
+              "innerHeight": 844,
+              "scrollX": 0,
+              "scrollY": 0
+            }
+          },
+          "interactions": {
+            "navSwitch": {
+              "title": "会话",
+              "breadcrumb": "会话"
+            },
+            "mobileContext": {
+              "x": 0,
+              "y": 52,
+              "width": 390,
+              "height": 792,
+              "bottom": 844
+            },
+            "contextFocusReturn": "shell-open-context",
+            "layers": [
+              "shell-layer-model-close",
+              "shell-layer-system",
+              "shell-layer-primary",
+              "shell-layer-context",
+              "shell-layer-action",
+              "shell-layer-overlay"
+            ]
+          }
+        }
+      },
+      "errors": []
+    },
+    "390-light": {
+      "viewport": {
+        "name": "390",
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "screenshots": [
+        "a-canvas-390-light.png",
+        "c-clamp-390-light.png",
+        "b-modal-390-light.png",
+        "e-containerproof-720-390-light.png",
+        "f-containerproof-320-390-light.png",
+        "g-containerproof-modal-720-390-light.png",
+        "d-inputgroup-390-light.png",
+        "apple-390-light-top.png",
+        "apple-390-light-mid.png",
+        "apple-390-light-bottom.png",
+        "shell-390-light.png"
+      ],
+      "flows": {
+        "canvas": {
+          "initial": {
+            "cardPresents": 47,
+            "layerPresents": 9,
+            "status": "浏览 · 56 个组件 · 6 组 · 拖拽画布、搜索或按组浏览",
+            "overflow": {
+              "scrollWidth": 390,
+              "scrollHeight": 844,
+              "innerWidth": 390,
+              "innerHeight": 844
+            }
+          },
+          "drag": {
+            "card": {
+              "point": {
+                "x": 48,
+                "y": 192,
+                "hit": "canvas-card-Button"
+              },
+              "before": {
+                "panX": 24,
+                "panY": 24
+              },
+              "after": {
+                "panX": 72,
+                "panY": 24
+              },
+              "moved": true
+            },
+            "background": {
+              "point": {
+                "x": 80,
+                "y": 144,
+                "hit": "canvas-world-surface"
+              },
+              "before": {
+                "panX": 72,
+                "panY": 24
+              },
+              "after": {
+                "panX": 104,
+                "panY": 56
+              },
+              "moved": true
+            },
+            "control": {
+              "point": {
+                "x": 322,
+                "y": 236,
+                "testID": "canvas-card-present-Button"
+              },
+              "before": {
+                "panX": 104,
+                "panY": 56
+              },
+              "after": {
+                "panX": 104,
+                "panY": 56
+              },
+              "moved": false
+            }
+          }
+        },
+        "clamp": {
+          "edges": [
+            {
+              "name": "panX-max",
+              "scale": 0.75,
+              "overlap": 195,
+              "expected": 195,
+              "delta": 0,
+              "panX": 195,
+              "panY": 56,
+              "passed": true
+            },
+            {
+              "name": "panX-min",
+              "scale": 0.75,
+              "overlap": 195,
+              "expected": 195,
+              "delta": 0,
+              "panX": -1005,
+              "panY": 56,
+              "passed": true
+            },
+            {
+              "name": "panY-max",
+              "scale": 0.75,
+              "overlap": 365,
+              "expected": 365,
+              "delta": 0,
+              "panX": -1005,
+              "panY": 365,
+              "passed": true
+            },
+            {
+              "name": "panY-min",
+              "scale": 0.75,
+              "overlap": 365,
+              "expected": 365,
+              "delta": 0,
+              "panX": -1005,
+              "panY": -4073.5,
+              "passed": true
+            }
+          ],
+          "formula": "min(scaledWorld * 0.25, viewport * 0.5)"
+        },
+        "modal": {
+          "modal": {
+            "open": true,
+            "url": "/?mode=canvas&theme=light&entry=Button",
+            "panel": {
+              "x": 8,
+              "y": 7,
+              "width": 374,
+              "height": 830
+            },
+            "layer": {
+              "width": 390,
+              "height": 844
+            },
+            "title": "Button",
+            "closeText": "关闭",
+            "closeLabel": "关闭展示",
+            "hasThemeToggle": true,
+            "themeLabel": "主题 浅色",
+            "variantSelectors": 9,
+            "stateSelectors": 3,
+            "hasOldCopy": false,
+            "panelStyle": {
+              "background": "rgb(247, 248, 245)",
+              "borderColor": "rgba(0, 0, 0, 0.1)"
+            }
+          },
+          "themeBroadcast": {
+            "startTheme": "light",
+            "startLabel": "主题 浅色",
+            "toggled": {
+              "documentTheme": "dark",
+              "modalLabel": "主题 深色",
+              "chromeLabel": "主题 深色"
+            }
+          },
+          "closes": {
+            "button": {
+              "open": false,
+              "focus": "canvas-card-present-Button"
+            },
+            "escape": {
+              "open": false,
+              "focus": "canvas-card-present-Button"
+            },
+            "backdrop": {
+              "open": false,
+              "focus": "canvas-card-present-Button"
+            }
+          }
+        },
+        "singleVariant": {
+          "title": "TooltipText",
+          "variantSelectors": 0,
+          "variantCards": 0,
+          "stateSelectors": 2
+        },
+        "containerProof": {
+          "card": {
+            "320": {
+              "container": {
+                "width": 320,
+                "height": 175
+              },
+              "primary": {
+                "x": 34,
+                "y": 321,
+                "width": 320,
+                "height": 72
+              },
+              "context": {
+                "x": 34,
+                "y": 401,
+                "width": 320,
+                "height": 72
+              },
+              "sameRow": false,
+              "label": "320px 容器 · 1 列"
+            },
+            "720": {
+              "container": {
+                "width": 720,
+                "height": 95
+              },
+              "primary": {
+                "x": 34,
+                "y": 321,
+                "width": 356,
+                "height": 72
+              },
+              "context": {
+                "x": 398,
+                "y": 321,
+                "width": 356,
+                "height": 72
+              },
+              "sameRow": true,
+              "label": "720px 容器 · 2 列"
+            }
+          },
+          "modal": {
+            "320": {
+              "container": {
+                "width": 320,
+                "height": 175
+              },
+              "primary": {
+                "x": 35,
+                "y": 332,
+                "width": 320,
+                "height": 72
+              },
+              "context": {
+                "x": 35,
+                "y": 412,
+                "width": 320,
+                "height": 72
+              },
+              "sameRow": false,
+              "label": "320px 容器 · 1 列"
+            },
+            "720": {
+              "container": {
+                "width": 720,
+                "height": 95
+              },
+              "primary": {
+                "x": -165,
+                "y": 348,
+                "width": 356,
+                "height": 72
+              },
+              "context": {
+                "x": 199,
+                "y": 348,
+                "width": 356,
+                "height": 72
+              },
+              "sameRow": true,
+              "label": "720px 容器 · 2 列"
+            },
+            "stateSelectors": 0,
+            "variantSelectors": 2
+          }
+        },
+        "inputGroup": {
+          "initial": {
+            "groups": 2,
+            "inputs": 1,
+            "textareas": 1,
+            "buttons": 7,
+            "input": {
+              "width": 577,
+              "height": 22
+            },
+            "textarea": {
+              "width": 690,
+              "height": 64
+            },
+            "text": "InputGroup\nKit · C2 · 表单件\n展示\n已聚焦\nhttps://\n检查\n备注\n0 / 200"
+          },
+          "fieldHeight": 32,
+          "afterCheck": "InputGroup\nKit · C2 · 表单件\n展示\n已聚焦\nhttps://\n已检查\n备注\n0 / 200",
+          "afterType": "InputGroup\nKit · C2 · 表单件\n展示\n已聚焦\nhttps://\n已检查\n备注\n3 / 200",
+          "empty": {
+            "inputs": 0,
+            "textareas": 0,
+            "buttons": 0,
+            "text": "未配置接口地址"
+          }
+        },
+        "apple": {
+          "metrics": {
+            "url": "http://127.0.0.1:56729/?mode=apple&theme=light",
+            "theme": "light",
+            "view": "apple",
+            "errorText": "",
+            "root": {
+              "x": 0,
+              "y": 0,
+              "width": 390,
+              "height": 844,
+              "right": 390,
+              "bottom": 844
+            },
+            "cardIds": [
+              "apple-card-attachment",
+              "apple-card-calendar",
+              "apple-card-carousel",
+              "apple-card-code-block",
+              "apple-card-file-input",
+              "apple-card-hover-card",
+              "apple-card-link-item",
+              "apple-card-listbox",
+              "apple-card-message-bubble",
+              "apple-card-number-input",
+              "apple-card-otp-password",
+              "apple-card-rating",
+              "apple-card-stat-status",
+              "apple-card-toggle",
+              "apple-card-toolbar",
+              "apple-card-tree"
+            ],
+            "cardRects": [
+              {
+                "id": "apple-card-toggle",
+                "width": 358,
+                "height": 115
+              },
+              {
+                "id": "apple-card-number-input",
+                "width": 358,
+                "height": 107
+              },
+              {
+                "id": "apple-card-toolbar",
+                "width": 358,
+                "height": 115
+              },
+              {
+                "id": "apple-card-hover-card",
+                "width": 358,
+                "height": 107
+              },
+              {
+                "id": "apple-card-carousel",
+                "width": 358,
+                "height": 211
+              },
+              {
+                "id": "apple-card-calendar",
+                "width": 358,
+                "height": 344
+              },
+              {
+                "id": "apple-card-otp-password",
+                "width": 358,
+                "height": 161
+              },
+              {
+                "id": "apple-card-rating",
+                "width": 358,
+                "height": 127
+              },
+              {
+                "id": "apple-card-tree",
+                "width": 358,
+                "height": 205
+              },
+              {
+                "id": "apple-card-file-input",
+                "width": 358,
+                "height": 183
+              },
+              {
+                "id": "apple-card-code-block",
+                "width": 358,
+                "height": 185
+              },
+              {
+                "id": "apple-card-stat-status",
+                "width": 358,
+                "height": 148
+              },
+              {
+                "id": "apple-card-link-item",
+                "width": 358,
+                "height": 266
+              },
+              {
+                "id": "apple-card-listbox",
+                "width": 358,
+                "height": 210
+              },
+              {
+                "id": "apple-card-message-bubble",
+                "width": 358,
+                "height": 165
+              },
+              {
+                "id": "apple-card-attachment",
+                "width": 358,
+                "height": 130
+              }
+            ],
+            "intro": "本页用 shadcn-nsh v0.20.0 的 Apple Theme 真实组件展示 21 个此前缺失的 Keel kit 覆盖项；组件清单对比、状态与优先级见 #433。所有 demo 均可交互，主题切换在 Canvas 与 Apple Player 之间保持一致。",
+            "sliderNote": "Slider · UNCOVERED：shadcn-nsh v0.20.0 的 packages/ui/slider.tsx:152 在 nsh 0.10 下报 TS2740（SliderRef 缺 ViewRef 成员）；保持上游 pin，不手写仿制。",
+            "themeLabel": "主题 浅色",
+            "rootBackground": "rgb(255, 255, 255)",
+            "overflow": {
+              "scrollWidth": 390,
+              "scrollHeight": 844,
+              "innerWidth": 390,
+              "innerHeight": 844
+            }
+          },
+          "reachable": {
+            "apple-card-toggle": true,
+            "apple-card-number-input": true,
+            "apple-card-toolbar": true,
+            "apple-card-hover-card": true,
+            "apple-card-carousel": true,
+            "apple-card-calendar": true,
+            "apple-card-otp-password": true,
+            "apple-card-rating": true,
+            "apple-card-tree": true,
+            "apple-card-file-input": true,
+            "apple-card-code-block": true,
+            "apple-card-stat-status": true,
+            "apple-card-link-item": true,
+            "apple-card-listbox": true,
+            "apple-card-message-bubble": true,
+            "apple-card-attachment": true
+          },
+          "themeToggle": {
+            "startTheme": "light",
+            "startLabel": "主题 浅色",
+            "toggled": {
+              "label": "主题 深色",
+              "theme": "dark",
+              "backgroundColor": "rgb(0, 0, 0)"
+            }
+          },
+          "returned": {
+            "url": "http://127.0.0.1:56729/?mode=canvas&theme=light",
+            "view": "canvas",
+            "theme": "light"
+          }
+        },
+        "shell": {
+          "metrics": {
+            "url": "http://127.0.0.1:56729/?mode=shell&theme=light&layout=auto",
+            "theme": "light",
+            "view": "shell",
+            "errorText": "",
+            "system": {
+              "x": 0,
+              "y": 0,
+              "width": 390,
+              "height": 52,
+              "right": 390,
+              "bottom": 52
+            },
+            "sidebar": null,
+            "context": null,
+            "mobileNav": {
+              "x": 0,
+              "y": 779,
+              "width": 390,
+              "height": 65,
+              "right": 390,
+              "bottom": 844
+            },
+            "action": {
+              "x": 0,
+              "y": 733,
+              "width": 390,
+              "height": 46,
+              "right": 390,
+              "bottom": 779
+            },
+            "primaryTitle": "工作台",
+            "breadcrumb": "工作台",
+            "topbarStyle": {
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "backgroundImage": "linear-gradient(rgb(245, 249, 242) 0%, rgb(234, 242, 231) 100%)",
+              "color": "rgb(0, 0, 0)",
+              "fontSize": "16px",
+              "height": "52px",
+              "width": "390px"
+            },
+            "sidebarStyle": null,
+            "mobileNavStyle": {
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "backgroundImage": "linear-gradient(rgb(245, 249, 242) 0%, rgb(234, 242, 231) 100%)",
+              "color": "rgb(0, 0, 0)",
+              "fontSize": "16px",
+              "height": "65px",
+              "width": "390px"
+            },
+            "navKicker": "",
+            "tabs": [
+              "工作台",
+              "会话",
+              "文件",
+              "设置"
+            ],
+            "overflow": {
+              "scrollWidth": 390,
+              "scrollHeight": 844,
+              "innerWidth": 390,
+              "innerHeight": 844,
+              "scrollX": 0,
+              "scrollY": 0
+            }
+          },
+          "interactions": {
+            "navSwitch": {
+              "title": "会话",
+              "breadcrumb": "会话"
+            },
+            "mobileContext": {
+              "x": 0,
+              "y": 52,
+              "width": 390,
+              "height": 792,
+              "bottom": 844
+            },
+            "contextFocusReturn": "shell-open-context",
+            "layers": [
+              "shell-layer-model-close",
+              "shell-layer-system",
+              "shell-layer-primary",
+              "shell-layer-context",
+              "shell-layer-action",
+              "shell-layer-overlay"
+            ]
+          }
+        }
+      },
+      "errors": []
+    }
+  },
+  "toolbarEntry": {
+    "390": {
+      "before": {
+        "url": "http://127.0.0.1:56729/?mode=canvas&theme=dark",
+        "presentCount": 56,
+        "button": {
+          "x": 286,
+          "y": 64,
+          "width": 59,
+          "height": 24,
+          "right": 345,
+          "bottom": 88
+        },
+        "buttonText": "Apple",
+        "withinViewport": true
+      },
+      "after": {
+        "url": "http://127.0.0.1:56729/?mode=apple&theme=dark",
+        "view": "apple",
+        "theme": "dark"
+      },
+      "errors": []
+    },
+    "1280": {
+      "before": {
+        "url": "http://127.0.0.1:56729/?mode=canvas&theme=dark",
+        "presentCount": 56,
+        "button": {
+          "x": 1052,
+          "y": 8,
+          "width": 59,
+          "height": 24,
+          "right": 1111,
+          "bottom": 32
+        },
+        "buttonText": "Apple",
+        "withinViewport": true
+      },
+      "after": {
+        "url": "http://127.0.0.1:56729/?mode=apple&theme=dark",
+        "view": "apple",
+        "theme": "dark"
+      },
+      "errors": []
+    }
+  },
+  "residual": [
+    "NSH packaged semantic-class transport remains BLOCKED/UNCOVERED; testID is used for behavior/geometry probes only.",
+    "Slider (shadcn-nsh v0.20.0 packages/ui/slider.tsx:152 TS2740 under nsh 0.10) remains UNCOVERED and is not hand-imitated.",
+    "Legacy ComponentsCanvas (non-canonical historical harness) still has no `展示` entry and an unspecified 390 Modal presentation; optional P2, not claimed here."
+  ],
+  "cleanup": {
+    "serverClosed": true
+  },
+  "summary": {
+    "checks": 208,
+    "passed": 208,
+    "failed": 0,
+    "screenshots": 44
+  }
+}

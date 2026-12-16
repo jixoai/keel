@@ -2,6 +2,8 @@
 
 ## Owner takeover plan (2026-12-16)
 
+- [x] 2026-12-17 review scope correction: 16 shared production kit/theme files (`web/src/ui/kit/**`, `web/theme.json`) are explicitly in scope for 4px spacing/color alignment, popup controlled-open pass-through, and preview-only opt-out flags; production routes/screens/storage keys and call-site defaults remain unchanged, with production regression and per-file audit evidence (`evidence/preview/canvas/20261217-r438-fix/production-regression.*`).
+
 Owner's original brief is recorded verbatim in `proposal.md`. Work is agile, page-first, and synced through GitHub issues/`github-collab` on material milestones. The older C1 ledger below is retained for traceability; it is not a prerequisite list for making ComponentsPreview viewable.
 
 - [x] Record the Owner's original brief and design feedback verbatim in the OpenSpec change.
@@ -69,7 +71,7 @@ Current dirty implementation contains the initial canvas/single-item renderer an
 - [ ] 1.1e 建立 preview-only `web/kit/preview/` import boundary；验证 `web/src/**`、`web/App.tsx` 与 `KitGallery.tsx` 的 import graph 及产品 bundle 均不含 preview 模块，且 production storage keys 不被预览改写。
 - [ ] 1.2 实现固定 viewport 内 320px/720px 的 preview-only container-sensitive composite；验证 window.innerWidth 不变时一列→两列、child rect 和 container rect 均发生可测变化；container-insensitive 条目显式排除。
 - [ ] 1.3 保留 standalone `web/kit` gallery 既有 390/768/1280 default/disabled/error contract；验证 `scripts/kit-gate.sh` 使用 `/?mode=kit`（含 gallery screenshot）仍绿，新 ComponentsPreview 矩阵单独报告。
-- [ ] 1.3a 对产品应用 `/kit` 做独立 packaged-build 回归：从 `/?fixture=1` 启动后直接打开 `/kit?fixture=1`，另以无 fixture 的生产模式打开 `/kit`；验证 dev fixture 在 390/768/1280 dark/light 解析到 kit，生产模式回退 workspace，产品 bundle 不含 preview modules。
+- [x] 1.3a 对产品应用 `/kit` 做独立 packaged-build 回归：从 `/?fixture=1` 启动后直接打开 `/kit?fixture=1`，另以无 fixture 的生产模式打开 `/kit`；验证 dev fixture 在 390/768/1280（并加 1440）dark/light 解析到 kit，生产模式不渲染 KitGallery（`web/src/data/route.test.ts:23` 断言 `resolveRoute('/kit', false)` 回退 workspace；无后端浏览器停 auth gate），产品 bundle 不含 preview modules。证据：`evidence/preview/canvas/20261217-r438-fix/production-regression.{json,html}`（before `3de8f831` / after `7b1ea543`；96 张 before/after 截图；209/209 checks）。
 - [ ] 1.4 运行 ComponentsPreview 单测/TUI 结构测试并生成 browser evidence；验证 standalone app 在 375×667、390×844、768×1024、1440×900 dark/light 的 required scenarios 产出报告。
 - [ ] 1.5 运行 `scripts/kit-gate.sh`、preview-specific import-graph/size/icon/alignment/marker/z-index lint（扫描 `web/kit/preview/**`，排除 tests/generated evidence）、类型检查和相关 kit 测试；切片绿后 owner 通过显式路径立即提交并记录 commit。
 - [ ] 1.6 **ComponentsPreview checkpoint**：冻结提交，独立复核 A/B/C 受影响项并由 Owner 接受预览 surface；验证未通过前 2.x 不得开始，回滚 Shell 提交后 1.x 仍绿。
@@ -88,7 +90,7 @@ Current dirty implementation contains the initial canvas/single-item renderer an
 ## 3. 集成、冻结与交付证据
 
 - [ ] 3.1 Canvas run reports write only to `evidence/preview/canvas/<run-id>/`; historical root `evidence/preview/report.json` and assets remain immutable. Optional `canvas-rollup.json` is separately named, write-once, and references run reports by SHA-256. Enumerate scenarios from capture manifests; report layered PASS/FAIL/BLOCKED/UNCOVERED, never false global UNCOVERED=0 while semantic transport is blocked.
-- [ ] 3.2 运行生产回归 capture：1440×900/390×844 dark/light 的 workspace/settings/plugins/board（当前 fixture 可达范围）；验证 production geometry、route behavior、`keel:appearance`、`zcode-settings-last-section`、pane-width keys 未被 preview 改写。
+- [x] 3.2 运行生产回归 capture：1440×900 / 1280×800 / 768×1024 / 390×844 × dark/light 的 workspace/settings/plugins/board 与 `/kit?fixture=1` + `/kit`（无 fixture）before/after；验证 production geometry、route behavior、console/HTTP 0 errors、无横向溢出、storage keys 仅 `keel:appearance` 且 before/after 一致（`zcode-settings-last-section`/pane-width keys 未被 preview 改写）。16 个共享生产 kit/theme 文件逐文件审计：10 个 visual-source 有 before/after 截图，6 个 opt-in behavior/API 有明确豁免理由。证据：`evidence/preview/canvas/20261217-r438-fix/production-regression.json` / `.html`（209/209 checks，48 对截图）。
 - [ ] 3.3 冻结同一 commit，分别委托独立 A 安全、B 功能链路、C 视觉设备子代理；每份 verdict 必须含 frozen SHA、reviewer identity、commands/exit codes、P0/P1/P2 table、evidence paths、MERGE/REJECT 与“实现者未兼任”声明；证据落在 `openspec/changes/feat-components-preview-shell/evidence/gates/`。
 - [ ] 3.4 汇总 E2E 每步截图、HTML report 和视觉 before/after 覆盖表；新文件 `before: N/A (new)` 且 after 必须有真实截图。要求 supported functional assertions 无失败、残余 BLOCKED/UNCOVERED 均列 owner/dependency/disposition、P0/P1=0、P2 有 issue/owner；不得要求全局 UNCOVERED=0 而抹去 NSH blocker。
 - [ ] 3.5 通过 Keel alpha 交付路径发布 Owner-accessible preview 到 `https://alpha-keel-components-preview.fde2e.com/`；主线程为部署 owner，保留 24 小时后清理；按需先登记 `PORT.md`，记录 build identity/URL/清理时间；验证部署后停止自有服务器/浏览器并留 `lsof`/PID evidence。
