@@ -170,8 +170,19 @@ every package. Every package in `go list ./...` MUST run in exactly one group.
 
 - **WHEN** a package is added to the module without a group, or assigned to two
   groups
-- **THEN** `scripts/race-shards.mjs --check` fails before any test runs, naming
-  the unassigned or duplicated package
+- **THEN** the new package is placed by the deterministic auto rule (below)
+  instead of failing the check, a package assigned to two groups still fails
+  `scripts/race-shards.mjs --check` before any test runs, and every failure
+  block ends with the exact regeneration command
+
+#### Scenario: a race package auto-places
+
+- **WHEN** a branch cut from an older `main` meets a package another branch
+  added (`internal/webpush` in #392, `internal/fetchurl` in #399)
+- **THEN** `--check` places it in the hash-derived group, prints the package,
+  its sha256 and that group, and the job runs it there under the same
+  `-race -p 1` flags, so a sibling branch's package never reds a PR by being
+  newer than the checked-in manifest
 
 #### Scenario: race groups cannot see each other's migrations
 
@@ -240,3 +251,72 @@ run, while the default branch's cache is readable from a tag. Non-tag and
 - **WHEN** several releases run in one week
 - **THEN** they add no tag-scoped native entries, so the daily CI cache is not
   displaced by least-recently-accessed eviction
+
+### Requirement: An undeclared shard entry auto-places deterministically
+
+A package from `go list ./...` or a test file from `git ls-files` that the
+checked-in manifest does not declare MUST be placed by a pure function of its
+path, not rejected and not hand-edited. The placement MUST be reproducible
+for the same manifest and entry set, and a declared entry MUST keep its
+declared group. No gate is lowered: every package still runs under `-race` with
+`-p 1` and its own PostgreSQL database.
+
+#### Scenario: the exact rule
+
+- **WHEN** an undeclared entry is placed
+- **THEN** its digest is sha256 of the UTF-8 path in lowercase hex; entries are
+  placed in ascending `(digest, path)` order; each goes to the group with the
+  lowest load at that step, where a race group's load is the sum of its
+  declared packages' costs (measured `-race` duration + 1s margin, i.e. the
+  manifest's `weightSeconds` when regenerated from the same weights) and a web
+  shard's load is its declared file count; a tie between equally loaded groups
+  is broken by `digest mod <number of tied groups>` over the tied names sorted
+
+#### Scenario: the effective split is still a proof
+
+- **WHEN** `--check` resolves a manifest with an undeclared entry
+- **THEN** the effective split is disjoint and its union equals the full
+  `go list ./...` / `git ls-files` list exactly, and `--check`, `--diff` and
+  `run` resolve the same split from the same checkout
+
+#### Scenario: three runs and a shuffle agree
+
+- **WHEN** the same fixture is resolved three times and once with the entry list
+  shuffled
+- **THEN** every entry's group and the whole split are identical: no wall-clock,
+  randomness, locale-dependent comparison or dependence on the tooling's order
+
+#### Scenario: the real new packages are pinned
+
+- **WHEN** the manifest that predates `internal/webpush` and
+  `internal/fetchurl` is checked against a tree containing both
+- **THEN** each lands in its fixed hash-derived group
+  (`webpush -> b`, `fetchurl -> c` at the shipped weights) and the union still
+  covers the module
+
+#### Scenario: a complete manifest regenerates unchanged
+
+- **WHEN** `--generate` runs on a manifest whose entries already match the tree
+- **THEN** the manifest file is byte-identical to the one checked in, so the
+  effective split a job runs is exactly the committed one
+
+### Requirement: A shard check failure names the regenerate command
+
+`--check` and `run` MUST still fail closed when the effective split cannot be
+a proof: a manifest with the wrong group set, a duplicate entry, a declared
+entry outside the module, an unfillable empty group, a file on disk but not
+tracked, or a missing tool. Every failure block MUST end, last, with the exact
+regeneration command so a log tail is actionable:
+`node scripts/race-shards.mjs --generate && node scripts/web-tests-shards.mjs --generate`.
+
+#### Scenario: the failure text carries the fix
+
+- **WHEN** `--check` fails for any reason
+- **THEN** the last line of the output is exactly the regeneration command, and
+  the lines before it name each error
+
+#### Scenario: the failure text has a test
+
+- **WHEN** `node scripts/race-shards.test.mjs` and
+  `node scripts/web-tests-shards.test.mjs` run
+- **THEN** each asserts that a failing check's output ends with that command

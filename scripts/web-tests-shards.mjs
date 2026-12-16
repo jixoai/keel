@@ -18,19 +18,28 @@
 // move bug cannot silently add or drop coverage. CI runs `--check` in both
 // shard jobs, before any test.
 //
-// A test file added without a manifest entry fails `--check` and is named; the
-// error prints the exact `--generate` command that places it. `--generate` is
-// ADDITIVE on purpose: the checked-in split is duration-balanced from measured
-// per-file runtimes that are not a machine-readable file, so re-deriving the
-// whole split would silently move files between shards. It keeps every existing
-// assignment, drops only stale paths, appends each new file to the shard with
-// the fewest files, and writes `basis` back verbatim — regenerating a complete
-// manifest produces a byte-identical file. Moving existing files stays a
-// deliberate, reviewed edit that updates `basis` with the measured source.
+// A NEW TEST FILE NO LONGER BLOCKS A PULL REQUEST (issue #400). A branch cut
+// from an older main meets test files another branch added first, and hand-
+// merging the JSON blocked pull requests. A file that `git ls-files` reports
+// and the manifest does not declare is placed by the shared rule in
+// `scripts/shard-autogroup.mjs`:
+//
+//   1. digest(file) = sha256 of the file's `web/`-relative path, lowercase hex;
+//   2. new files are placed in ascending (digest, path) order;
+//   3. each goes to the shard with the fewest declared files at that step;
+//   4. a tie between equally sized shards is broken by
+//      digest mod <number of tied shards>, over the tied names sorted.
+//
+// Declared files keep their declared shard, so the measured split does not
+// churn. `--check` proves the effective split (declared + auto) against
+// `git ls-files`, `run <shard>` moves exactly the complement of that same
+// effective shard, and `--generate` records the placement. A declared path that
+// is no longer tracked still fails `--check` (it would break the union), and
+// the failure ends with the exact regeneration command, which drops it.
 //
 // Usage:
-//   node scripts/web-tests-shards.mjs --generate   # place unassigned files
-//   node scripts/web-tests-shards.mjs --check
+//   node scripts/web-tests-shards.mjs --check      # union == git ls-files
+//   node scripts/web-tests-shards.mjs --generate   # record the effective split
 //   node scripts/web-tests-shards.mjs run <shard>
 //
 // Fail-closed in the same way as the single-job gate: no `--filter`, no retry,
@@ -41,11 +50,13 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { AUTO_RULE, fixLine, planAssignments, printFailure } from "./shard-autogroup.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const WEB = path.join(ROOT, "web");
 const MANIFEST = path.join(HERE, "web-tests-shards.json");
+const PREFIX = "web-tests shards";
 // The shards the CI matrix runs. Change this and `.github/workflows/ci.yml`
 // together: `--check` fails if the manifest has any other set, so a new shard
 // cannot exist outside the matrix (and a matrix shard cannot go missing).
@@ -63,8 +74,8 @@ const ANSI = /\x1b\[[0-9;]*m/g;
 /** The `web-tests` matrix's shard names, read from the workflow. The workflow
  * is the other half of the manifest's promise: a shard that exists only in the
  * manifest is never run, so `--check` compares both directions. */
-export function workflowShards() {
-  const text = fs.readFileSync(path.join(ROOT, ".github/workflows/ci.yml"), "utf8");
+export function workflowShards(workflowFile = path.join(ROOT, ".github/workflows/ci.yml")) {
+  const text = fs.readFileSync(workflowFile, "utf8");
   const match = /web-tests:[\s\S]*?\n\s*shard:\s*\[([^\]]+)\]/.exec(text);
   if (!match) return [];
   return match[1]
@@ -82,7 +93,8 @@ export function testFilesInRepo() {
 
 /** Every test file on disk under `web/` (the set `nsh test` discovers), as a
  * path relative to `web/`, sorted. Hidden/generated trees are skipped. */
-export function testFilesOnDisk() {
+export function testFilesOnDisk(root = ROOT) {
+  const web = path.join(root, "web");
   const found = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -90,11 +102,11 @@ export function testFilesOnDisk() {
         if (SKIP_DIRS.has(entry.name)) continue;
         walk(path.join(dir, entry.name));
       } else if (entry.isFile() && TEST_SUFFIXES.some((suffix) => entry.name.endsWith(suffix))) {
-        found.push(path.relative(WEB, path.join(dir, entry.name)).split(path.sep).join("/"));
+        found.push(path.relative(web, path.join(dir, entry.name)).split(path.sep).join("/"));
       }
     }
   };
-  walk(WEB);
+  walk(web);
   return found.sort();
 }
 
@@ -102,28 +114,40 @@ export function readManifest(file = MANIFEST) {
   return JSON.parse(fs.readFileSync(file, "utf8"));
 }
 
-/** The manifest's structural and coverage errors; empty means the split is
- * exhaustive and disjoint. Pure, so `web-tests-shards.test.mjs` can pin the
- * fail-closed cases without a checkout. */
-export function validateShards(repoFiles, shards) {
+/**
+ * The effective split: declared files stay exactly in their declared shard,
+ * files absent from the declaration are auto-assigned by the shared rule
+ * (fewest declared files first, ties by digest), and a declared path that is
+ * no longer tracked is an error unless `dropStale` is set (which `--generate`
+ * uses, so one command repairs the manifest).
+ *
+ * Returns { shards, auto, stale, errors }. `shards` has exactly SHARD_NAMES
+ * keys, is disjoint, and covers every tracked file. Pure and order-independent,
+ * so `--check` and `run` compute the same split from the same checkout.
+ */
+export function resolveShards(repoFiles, declaredShards, options = {}) {
+  const names = [...(options.names ?? SHARD_NAMES)];
+  const dropStale = options.dropStale === true;
   const errors = [];
   const known = new Set(repoFiles);
-  const assigned = new Map(); // file -> shard
-  const names = Object.keys(shards ?? {});
-  const expected = [...SHARD_NAMES].sort().join(",");
-  const actual = [...names].sort().join(",");
+  const declaredNames = Object.keys(declaredShards ?? {});
+  const expected = [...names].sort().join(",");
+  const actual = [...declaredNames].sort().join(",");
   if (actual !== expected) {
     errors.push(`manifest shards must be exactly ${expected} (the CI matrix); got ${actual || "(none)"}`);
   }
-
   if (names.length === 0) errors.push("manifest has no shards");
+
+  const live = {};
+  const seen = new Map(); // file -> declared shard
+  const stale = [];
   for (const name of names) {
-    const files = shards[name];
+    const files = declaredShards?.[name];
+    live[name] = [];
     if (!Array.isArray(files)) {
-      errors.push(`shard ${name}: files must be an array`);
+      errors.push(files === undefined ? `shard ${name}: no test files` : `shard ${name}: files must be an array`);
       continue;
     }
-    if (files.length === 0) errors.push(`shard ${name}: no test files`);
     for (const file of files) {
       if (typeof file !== "string" || file.length === 0) {
         errors.push(`shard ${name}: empty or non-string path`);
@@ -135,27 +159,37 @@ export function validateShards(repoFiles, shards) {
       }
       if (!TEST_SUFFIXES.some((suffix) => file.endsWith(suffix))) {
         errors.push(`shard ${name}: not a *.test.ts(x) file: ${file}`);
+        continue;
       }
-      if (!known.has(file)) {
-        errors.push(`shard ${name}: not a tracked test file under web/: ${file}`);
-      }
-      const previous = assigned.get(file);
+      const previous = seen.get(file);
       if (previous !== undefined) {
         errors.push(`assigned more than once: ${file} (${previous}, ${name})`);
-      } else {
-        assigned.set(file, name);
+        continue;
       }
+      seen.set(file, name);
+      if (!known.has(file)) {
+        stale.push({ entry: file, group: name });
+        if (dropStale) continue;
+        errors.push(`not a tracked test file under web/: ${file}`);
+        continue;
+      }
+      live[name].push(file);
     }
   }
-  const unassigned = repoFiles.filter((file) => !assigned.has(file));
-  for (const file of unassigned) errors.push(`not assigned to any shard: ${file}`);
-  if (unassigned.length > 0) {
-    errors.push(
-      `a test file was added or renamed: run \`node scripts/web-tests-shards.mjs --generate\` ` +
-        `to place it, then commit scripts/web-tests-shards.json (${unassigned.length} file(s) unassigned)`,
-    );
+  const placed = planAssignments(repoFiles, live, { names, loadOf: (name) => live[name].length });
+  const shards = placed.groups;
+  for (const name of names) {
+    if (Array.isArray(shards[name]) && shards[name].length === 0) errors.push(`shard ${name}: no test files`);
   }
-  return errors;
+  const unassigned = repoFiles.filter((file) => !Object.values(shards).some((list) => list.includes(file)));
+  for (const file of unassigned) errors.push(`not assigned to any shard: ${file}`);
+  return { shards, auto: placed.auto, stale, errors };
+}
+
+/** The manifest's structural and coverage errors; empty means the effective
+ * split is exhaustive and disjoint. The fixture entry point. */
+export function validateShards(repoFiles, declaredShards, names = SHARD_NAMES) {
+  return resolveShards(repoFiles, declaredShards, { names }).errors;
 }
 
 /** Place the unassigned files only, never rebalancing what is already assigned.
@@ -164,28 +198,13 @@ export function validateShards(repoFiles, shards) {
  * those weights are not a machine-readable file: re-deriving the whole split
  * would silently move files between shards. A generator that moved files would
  * be an unreviewable membership change, so `--generate` is deliberately
- * additive: it drops stale paths, keeps every existing assignment, and appends
- * each unassigned file to the shard with the fewest files. A merge conflict on
- * the JSON is then resolved by running one command, and its output is only the
- * new files' placement. Moving *existing* files stays a deliberate, reviewed
- * edit (the `basis` field records the measured source of a rebalance). */
-export function generateShards(repoFiles, shards, names = SHARD_NAMES) {
-  const known = new Set(repoFiles);
-  const out = {};
-  for (const name of names) {
-    const kept = (Array.isArray(shards?.[name]) ? shards[name] : []).filter(
-      (file) => typeof file === "string" && known.has(file),
-    );
-    out[name] = [...new Set(kept)].sort();
-  }
-  const placed = new Set(Object.values(out).flat());
-  const pending = repoFiles.filter((file) => !placed.has(file)).sort();
-  for (const file of pending) {
-    const target = names.reduce((best, name) => (out[name].length < out[best].length ? name : best), names[0]);
-    out[target].push(file);
-  }
-  for (const name of names) out[name].sort();
-  return out;
+ * additive: it drops stale paths, keeps every existing assignment, and places
+ * each unassigned file by the shared hash rule. A merge conflict on the JSON is
+ * then resolved by running one command, and its output is only the new files'
+ * placement. Moving *existing* files stays a deliberate, reviewed edit (the
+ * `basis` field records the measured source of a rebalance). */
+export function generateShards(repoFiles, declaredShards, names = SHARD_NAMES) {
+  return resolveShards(repoFiles, declaredShards, { names, dropStale: true }).shards;
 }
 
 /** The suite's totals line, e.g. `✓ 986 tests: 984 passed, 0 failed, 2 skipped
@@ -228,15 +247,30 @@ function sameSet(left, right) {
   return left.length === right.length && left.every((file, index) => file === right[index]);
 }
 
-function checkManifest(shards) {
-  const errors = validateShards(testFilesInRepo(), shards);
-  const expected = [...SHARD_NAMES].sort().join(",");
-  const workflow = workflowShards().join(",");
-  if (workflow !== expected) {
-    errors.push(`ci.yml web-tests matrix must be exactly [${SHARD_NAMES.join(", ")}]; got [${workflow || "(none)"}]`);
+/**
+ * Resolve the manifest against the checkout, log every auto placement, and
+ * print the failure block (which always ends with the regeneration command)
+ * when the split does not hold. Returns { manifest, resolution, repo } or
+ * undefined. `--check` and `run` share this exact function, so they cannot
+ * disagree about which files a shard holds.
+ */
+export function checkManifest(manifest, options = {}) {
+  const repo = options.repo ?? testFilesInRepo();
+  const dropStale = options.dropStale === true;
+  const log = options.log ?? (options.quiet === true ? () => {} : (line) => console.log(line));
+  const resolution = resolveShards(repo, manifest.shards ?? {}, { dropStale });
+  for (const { entry, group, digest } of resolution.auto) {
+    log(`${PREFIX}: auto-assigned ${entry} -> ${group} (sha256 ${digest}; ${AUTO_RULE})`);
   }
-  const disk = testFilesOnDisk();
-  const repo = testFilesInRepo();
+  const errors = [...resolution.errors];
+  if (options.requireWorkflow !== false) {
+    const expected = [...SHARD_NAMES].sort().join(",");
+    const workflow = workflowShards(options.workflowFile).join(",");
+    if (workflow !== expected) {
+      errors.push(`ci.yml web-tests matrix must be exactly [${SHARD_NAMES.join(", ")}]; got [${workflow || "(none)"}]`);
+    }
+  }
+  const disk = options.disk ?? testFilesOnDisk();
   if (!sameSet(disk, repo)) {
     const untracked = disk.filter((file) => !repo.includes(file));
     const missing = repo.filter((file) => !disk.includes(file));
@@ -244,12 +278,13 @@ function checkManifest(shards) {
     if (missing.length > 0) errors.push(`tracked test file missing on disk: ${missing.join(", ")}`);
   }
   if (errors.length > 0) {
-    for (const error of errors) console.error(`web-tests shards: ${error}`);
-    return false;
+    if (options.quiet !== true) printFailure(PREFIX, errors);
+    return { errors, resolution };
   }
-  const counts = Object.entries(shards).map(([name, files]) => `${name}=${files.length}`);
-  console.log(`web-tests shards: ${repo.length} files (${counts.join(", ")}); union matches git ls-files and the tree; no duplicates`);
-  return true;
+  const counts = SHARD_NAMES.map((name) => `${name}=${resolution.shards[name].length}`);
+  const auto = resolution.auto.length > 0 ? `, ${resolution.auto.length} auto-assigned` : "";
+  log(`${PREFIX}: ${repo.length} files (${counts.join(", ")}); union matches git ls-files and the tree; no duplicates${auto}`);
+  return { errors: [], resolution, repo };
 }
 
 /** Move the complement out of `web/` (into a repo-root hold dir, so rename is
@@ -305,29 +340,44 @@ function runSuite() {
 async function main() {
   const [command, argument] = process.argv.slice(2);
   if (command === "--check") {
-    process.exit(checkManifest(readManifest().shards) ? 0 : 1);
+    const checked = checkManifest(readManifest());
+    process.exit(checked.errors.length > 0 ? 1 : 0);
   }
   if (command === "--generate") {
     const manifest = readManifest();
+    const repo = testFilesInRepo();
     const before = Object.values(manifest.shards ?? {}).flat().length;
-    const shards = generateShards(testFilesInRepo(), manifest.shards);
-    const moved = Object.entries(shards).map(([name, files]) => `${name}=${files.length}`);
+    const resolution = resolveShards(repo, manifest.shards ?? {}, { dropStale: true });
+    for (const { entry, group, digest } of resolution.auto) {
+      console.log(`${PREFIX}: auto-assigned ${entry} -> ${group} (sha256 ${digest}; ${AUTO_RULE})`);
+    }
+    if (resolution.errors.length > 0) {
+      printFailure(PREFIX, resolution.errors);
+      process.exit(1);
+    }
+    const moved = SHARD_NAMES.map((name) => `${name}=${resolution.shards[name].length}`);
     // `basis` is the reviewed provenance of a measured rebalance and --generate
     // never rebalances, so it is written back verbatim: regenerating an already
     // complete manifest must produce a byte-identical file (no date stamp, no
     // note), or the command would create a diff where there is no change.
-    fs.writeFileSync(MANIFEST, `${JSON.stringify({ basis: manifest.basis ?? "", shards }, null, 2)}\n`);
-    console.log(`web-tests shards: wrote scripts/web-tests-shards.json (${before} -> ${Object.values(shards).flat().length} files; ${moved.join(", ")})`);
-    process.exit(checkManifest(shards) ? 0 : 1);
+    fs.writeFileSync(MANIFEST, `${JSON.stringify({ basis: manifest.basis ?? "", shards: resolution.shards }, null, 2)}\n`);
+    for (const { entry, group } of resolution.stale) {
+      console.log(`${PREFIX}: dropped stale declaration ${entry} (was in ${group}; not tracked under web/)`);
+    }
+    console.log(`${PREFIX}: wrote scripts/web-tests-shards.json (${before} -> ${Object.values(resolution.shards).flat().length} files; ${moved.join(", ")})`);
+    const checked = checkManifest(readManifest());
+    process.exit(checked.errors.length > 0 ? 1 : 0);
   }
   if (command === "run") {
     const manifest = readManifest();
-    const files = manifest.shards?.[argument];
-    if (!files) {
-      console.error(`web-tests shards: unknown shard ${argument ?? "(missing)"}; expected one of ${Object.keys(manifest.shards ?? {}).join(", ")}`);
+    if (!SHARD_NAMES.includes(argument)) {
+      console.error(`${PREFIX}: unknown shard ${argument ?? "(missing)"}; expected one of ${SHARD_NAMES.join(", ")}`);
+      console.error(fixLine(PREFIX));
       process.exit(2);
     }
-    if (!checkManifest(manifest.shards)) process.exit(1);
+    const checked = checkManifest(manifest);
+    if (checked.errors.length > 0) process.exit(1);
+    const files = checked.resolution.shards[argument];
 
     const started = Date.now();
     let held;
@@ -345,7 +395,7 @@ async function main() {
         try {
           restoreHeld();
         } catch (error) {
-          console.error(`web-tests shards: RESTORE FAILED: ${error instanceof Error ? error.message : String(error)}`);
+          console.error(`${PREFIX}: RESTORE FAILED: ${error instanceof Error ? error.message : String(error)}`);
           process.exit(1);
         }
         process.exit(signal === "SIGINT" ? 130 : 143);
@@ -356,16 +406,16 @@ async function main() {
       held = holdComplement(files);
       const onDisk = testFilesOnDisk();
       if (!sameSet(onDisk, [...files].sort())) {
-        console.error(`web-tests shards: after moving the other shard out, the tree does not equal shard ${argument}`);
+        printFailure(PREFIX, [`after moving the other shard out, the tree does not equal shard ${argument}`]);
         return 1;
       }
-      console.log(`web-tests shards: shard ${argument} keeps ${files.length} files; moved ${held.moved} to ${path.basename(held.hold)}`);
+      console.log(`${PREFIX}: shard ${argument} keeps ${files.length} files; moved ${held.moved} to ${path.basename(held.hold)}`);
       const totalFiles = files.length + held.moved;
 
       const result = await runSuite();
       const totals = parseTotals(result.output);
       if (totals === undefined) {
-        console.error(`web-tests shards: shard ${argument} produced no totals line (nsh exited ${result.status})`);
+        console.error(`${PREFIX}: shard ${argument} produced no totals line (nsh exited ${result.status})`);
         return 1;
       }
       const restored = restoreHeld();
@@ -378,22 +428,25 @@ async function main() {
     try {
       code = await runShard();
     } catch (error) {
-      console.error(`web-tests shards: ${error instanceof Error ? error.message : String(error)}`);
+      console.error(`${PREFIX}: ${error instanceof Error ? error.message : String(error)}`);
       code = 1;
     } finally {
       try {
         restoreHeld();
       } catch (error) {
-        console.error(`web-tests shards: RESTORE FAILED: ${error instanceof Error ? error.message : String(error)}`);
+        console.error(`${PREFIX}: RESTORE FAILED: ${error instanceof Error ? error.message : String(error)}`);
         code = 1;
       }
     }
     process.exit(code);
   }
-  console.error("usage: node scripts/web-tests-shards.mjs --check | run <shard>");
+  console.error("usage: node scripts/web-tests-shards.mjs --check | --generate | run <shard>");
   process.exit(2);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await main();
+  main().catch((error) => {
+    printFailure(PREFIX, [`could not run the check: ${error instanceof Error ? error.message : String(error)}`]);
+    process.exit(1);
+  });
 }

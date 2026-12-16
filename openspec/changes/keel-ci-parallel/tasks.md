@@ -157,3 +157,45 @@ Measured baseline and the equivalence proof: `evidence/ci-speed-376.md`.
 - [x] 6.13 Runner occupancy: `gh api .../actions/runners` → `total_count: 0`;
       every job is GitHub-hosted (`ubuntu-latest`/`windows-latest`, distinct
       `runner_name`), so local self-hosted contention is not in this path.
+
+## 7. Issue #400: undeclared shard entries auto-place
+
+The friction that motivated this slice: `internal/webpush` (from #380) red #392
+and `internal/fetchurl` (from #393) red #399, both because a branch cut from an
+older `main` met a sibling branch's package that the static manifest had no
+group for (`race-shards: not assigned to any group: …`).
+6.14 made `--generate` the only writer; 7.1-7.5 remove the regeneration
+requirement for a *new* entry while keeping every proof.
+
+- [x] 7.1 `scripts/shard-autogroup.mjs` (new): the rule in one place —
+      digest = sha256 of the UTF-8 path, undeclared entries in ascending
+      `(digest, path)` order, each to the least-loaded group, ties by
+      `digest mod <tied count>` over the tied names sorted; plus
+      `REGENERATE_COMMAND` and the failure block that always ends with it.
+- [x] 7.2 `scripts/race-shards.mjs`: `resolveGroups` = declared + auto, a
+      declared package outside `go list ./...` still errors, `--check`,
+      `--diff`, `--print` and `run` all use the effective split, and
+      `--generate` records it. Weights unchanged (`-p 1`, own PG, `-race`).
+- [x] 7.3 `scripts/web-tests-shards.mjs`: the same rule on `web/`-relative
+      paths with fewest-files load; `--check` and `run` share
+      `checkManifest`, `--generate` stays additive and byte-stable.
+- [x] 7.4 Fixtures: `scripts/shard-autogroup.test.mjs` pins the arithmetic
+      (fixed digests), the tie-break, the add-only property, 3-run and
+      shuffled determinism, and the failure text. `scripts/race-shards.test.mjs`
+      adds the real `internal/webpush`/`internal/fetchurl` regression (pinned
+      groups b/c and pinned digests), 3-run reversal stability, and the
+      `--check` failure text. `scripts/web-tests-shards.test.mjs` adds the
+      unknown-file fixture (3 runs, shuffled), add-only regeneration and the
+      failure text.
+- [x] 7.5 Effect: a branch whose manifest is one commit behind no longer reds
+      on a sibling's package. The new package is printed with its digest and
+      group and runs under the same `-race -p 1` lane; the manifest catches up
+      on the next `--generate` without moving a declared member.
+- [x] 7.6 Gates: `node scripts/shard-autogroup.test.mjs`,
+      `node scripts/race-shards.test.mjs`,
+      `node scripts/web-tests-shards.test.mjs`,
+      `node scripts/race-shards.mjs --check`,
+      `node scripts/web-tests-shards.mjs --check`,
+      `node scripts/race-shards.mjs --diff`,
+      `openspec validate keel-ci-parallel --strict`, `go build ./...`,
+      `node site/scripts/check-citations.mjs`.

@@ -287,13 +287,16 @@ jobs:
           go-version: "1.27.3"
           cache: true
       - name: verify the race package groups
-        # The fixture pins the fail-closed cases; `--check` proves the
-        # manifest's union equals `go list ./...` and no package appears twice;
-        # `--diff` prints both lists and the diff, so the job log carries a
-        # proof a reviewer reads instead of trusting an assertion. It runs in
-        # every group, so a manifest defect cannot hide in one shard's copy.
+        # The fixtures pin the fail-closed cases and the auto-placement rule
+        # (issue #400); `--check` proves the effective split (declared + auto)
+        # is disjoint and its union equals `go list ./...`; `--diff` prints both
+        # lists and the diff, so the job log carries a proof a reviewer reads
+        # instead of trusting an assertion. It runs in every group, so a
+        # manifest defect cannot hide in one shard's copy. A package another
+        # branch added is placed and printed with its sha256, not rejected.
         run: |
           set -euo pipefail
+          node scripts/shard-autogroup.test.mjs
           node scripts/race-shards.test.mjs
           node scripts/race-shards.mjs --check
           node scripts/race-shards.mjs --diff
@@ -410,12 +413,14 @@ jobs:
           echo "self-hosted: ~/.cargo/targets and ~/.nsh/{nshms,builds} are reused in place"
           du -sh ~/.cargo/targets ~/.nsh/nshms ~/.nsh/builds 2>/dev/null || true
       - name: verify the shard manifests
-        # No NSH needed: the fixture proves the checker rejects an unassigned,
-        # duplicated or stale path; --check compares the manifest with
+        # No NSH needed: the fixtures prove the checker rejects a duplicated,
+        # stale or non-test path and places an undeclared one by the #400 hash
+        # rule; --check compares the effective split (declared + auto) with
         # `git ls-files`. Both shard jobs run this, so the gate cannot lose a
         # test file in either shard's copy of the tree.
         run: |
           set -euo pipefail
+          node scripts/shard-autogroup.test.mjs
           node scripts/web-tests-shards.test.mjs
           node scripts/web-tests-shards.mjs --check
       - name: full web/TUI suite (shard ${{ matrix.shard }})

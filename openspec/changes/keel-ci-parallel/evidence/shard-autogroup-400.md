@@ -1,0 +1,75 @@
+# Evidence for #400 (shard auto-placement)
+
+Commands run at the PR head on this machine (Node 26.15.0, go1.27.5,
+darwin/arm64). Every line below is command output, not an estimate.
+
+### Rule
+sha256(path) hex, new entries in ascending digest order each to the least-loaded group, ties broken by digest mod the tied group count (names sorted)
+
+### Fixture digests (sha256, UTF-8 path)
+github.com/jixoai/keel/internal/webpush  ac84da92d8ac4608820db95a06429d177b070dd4cd53f120ab1dbc3b1ca057c7  mod3=2
+github.com/jixoai/keel/internal/fetchurl  c9efdbf8baef9c3c6173f8f724d0bdf64b31c3d16612c49678a7b21fdb7d0563  mod3=0
+github.com/jixoai/keel/internal/delta  741c165f7d71f724fff805b3f4c8c56c4a58553707473bf4fc8cec7232f2e3b5  mod3=2
+
+### Real regression: the manifest that predates the two packages
+internal/webpush -> b (sha256 ac84da92d8ac4608820db95a06429d177b070dd4cd53f120ab1dbc3b1ca057c7)
+internal/fetchurl -> c (sha256 c9efdbf8baef9c3c6173f8f724d0bdf64b31c3d16612c49678a7b21fdb7d0563)
+errors: 0  reversed input identical: true  counts: a=48 b=49 c=50
+
+### Gates
+$ node scripts/shard-autogroup.test.mjs
+shard-autogroup fixtures: ok
+(exit 0)
+$ node scripts/race-shards.test.mjs
+race-shards fixtures: ok
+(exit 0)
+$ node scripts/web-tests-shards.test.mjs
+web-tests shards fixtures: ok
+(exit 0)
+$ node scripts/race-shards.mjs --check
+race-shards: 147 packages (a=48, b=49, c=50); union equals go list ./... and no package is duplicated
+(exit 0)
+$ node scripts/web-tests-shards.mjs --check
+web-tests shards: 164 files (a=58, b=55, c=51); union matches git ls-files and the tree; no duplicates
+(exit 0)
+$ node scripts/race-shards.mjs --diff
+## diff: effective split minus go list (must be empty)
+
+race-shards: union equals go list ./... exactly (0 missing, 0 extra; 0 auto-assigned)
+(exit 0)
+$ /Users/admin/go/bin/actionlint .github/workflows/ci.yml
+
+(exit 0)
+$ bunx openspec validate keel-ci-parallel --strict
+Change 'keel-ci-parallel' is valid
+(exit 0)
+$ go build ./...
+
+(exit 0)
+$ node site/scripts/check-citations.mjs
+citations checked: 1500
+CITATIONS OK (1500)
+(exit 0)
+
+### Coverage: the two failure modes the issue names
+
+- `internal/webpush` (from #380) red PR #392: with the manifest that
+  predates it, `--check` auto-assigns it to b and exits 0; #392 was red
+  only because the old code errored instead of placing.
+- `internal/fetchurl` (from #393) red PR #399 (run 153009915853,
+  `race-shards: not assigned to any group: github.com/jixoai/keel/internal/fetchurl`):
+  same input, `--check` auto-assigns it to c and exits 0.
+
+### Not lowered
+
+- `go test -race -p 1 -timeout 30m` per group, unchanged (`run` passes
+  the effective group list to the same command).
+- Each race job still has its own PostgreSQL service and database.
+- Every package in `go list ./...` still runs exactly once.
+- Web shards still run the full no-path `nsh test --target tui` with
+  the other shards moved out; the file-count semantics are unchanged
+  (a new file adds one file to one shard, the shard totals still sum to
+  the tracked set).
+- `--check` still fails on a duplicate, a declared entry outside the
+  tree/module, a bad group set, an unfillable empty group, a disk/manifest
+  mismatch and a missing tool; each block ends with the exact command.

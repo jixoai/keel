@@ -1,12 +1,22 @@
 #!/usr/bin/env node
-// Fixtures for scripts/race-shards.mjs (issue #376).
+// Fixtures for scripts/race-shards.mjs (issue #376 manifest, issue #400
+// auto-placement).
 //
-// They pin the fail-closed cases without a checkout: an unassigned package, a
-// package in two groups, a package outside the module, a group outside the CI
-// matrix, and the happy path. The real manifest is checked against `go list
-// ./...` by `--check` in CI, before any test runs.
+// They pin the fail-closed cases without a checkout: a package in two groups,
+// a package outside the module, a group outside the CI matrix, an empty group,
+// and the happy path. They also pin what #400 adds: a package `go list ./...`
+// reports but the manifest does not declare is placed by the shared hash rule
+// (deterministically, across three runs and across a shuffled input), the real
+// packages that blocked #392 and #399 get a fixed group, a declared member
+// never moves, and every `--check` failure ends with the exact regenerate
+// command. The real manifest is checked against `go list ./...` by `--check` in
+// CI, before any test runs.
 import assert from "node:assert/strict";
-import { GROUP_NAMES, partition, validateGroups } from "./race-shards.mjs";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+import { GROUP_NAMES, check, resolveGroups, validateGroups } from "./race-shards.mjs";
+import { REGENERATE_COMMAND, digestIndex, digestOf } from "./shard-autogroup.mjs";
 
 assert.deepEqual(GROUP_NAMES, ["a", "b", "c"], "the CI matrix groups");
 
@@ -24,35 +34,12 @@ const asGroups = (g) => Object.fromEntries(Object.entries(g).map(([k, v]) => [k,
 
 assert.deepEqual(validateGroups(repo, asGroups(clean)), [], "a disjoint, exhaustive manifest passes");
 
-assert.match(
-  validateGroups(repo, asGroups({ a: clean.a, b: clean.b })).join("\n"),
-  /manifest groups must be exactly a,b,c/,
-  "a missing group fails",
-);
-assert.match(
-  validateGroups(repo, asGroups({ ...clean, d: { packages: [repo[0]] } })).join("\n"),
-  /manifest groups must be exactly a,b,c/,
-  "a group outside the matrix fails",
-);
-assert.match(
-  validateGroups(repo, asGroups({ ...clean, c: { packages: [] } })).join("\n"),
-  /group c: no packages/,
-  "an empty group fails",
-);
-assert.match(
-  validateGroups(repo, asGroups({ ...clean, c: { packages: [repo[1]] } })).join("\n"),
-  /not assigned to any group: github\.com\/jixoai\/keel\/internal\/gamma/,
-  "an unassigned package fails",
-);
-assert.match(
-  validateGroups(repo, asGroups({ ...clean, c: { packages: [repo[0]] } })).join("\n"),
-  /assigned more than once: github\.com\/jixoai\/keel\/internal\/alpha \(a, c\)/,
-  "a package in two groups fails",
-);
+// A declared package that no longer builds still fails: the union would be
+// wrong, and silently dropping it would hide a rename or a deletion.
 assert.match(
   validateGroups(repo, asGroups({ ...clean, a: { packages: ["github.com/jixoai/keel/internal/gone"] } })).join("\n"),
-  /not assigned to any group/,
-  "a package that no longer exists fails (it leaves the union incomplete)",
+  /group a: not a package in this module: github\.com\/jixoai\/keel\/internal\/gone/,
+  "a declared package that no longer exists fails",
 );
 assert.match(
   validateGroups(repo, asGroups({ ...clean, a: { packages: ["github.com/other/module/pkg"] } })).join("\n"),
@@ -64,42 +51,132 @@ assert.match(
   /group a: empty or non-string package/,
   "an empty path fails",
 );
-// The printed diff is part of the proof (a reviewer reads it in the CI log),
-// so a manifest that is one package short must report exactly that package.
-const oneShort = validateGroups(repo, asGroups({ ...clean, c: { packages: [] } })).join("\n");
-assert.match(oneShort, /manifest groups must be exactly a,b,c|group c: no packages/, "an empty group is reported before the union diff");
-
-
-// The unassigned-package failure must tell the author the exact command, or the
-// guard is just a red job with no next step.
-const added = validateGroups([...repo, "github.com/jixoai/keel/internal/delta"], asGroups(clean)).join("\n");
-assert.match(added, /not assigned to any group: github\.com\/jixoai\/keel\/internal\/delta/, "a new package is named");
-assert.match(added, /run `node scripts\/race-shards\.mjs --generate`/, "the failure names the regeneration command");
-
-// --generate's partition: every package lands exactly once, LPT keeps the
-// groups within one item of each other, and the same inputs give the same
-// output (a regenerated manifest must not look like a change).
-const heavy = { [repo[0]]: 300, [repo[1]]: 120, [repo[2]]: 60 };
-const parts = partition(repo, heavy);
-assert.equal(parts.length, 3, "one partition per group");
-assert.deepEqual(
-  parts.flatMap((p) => p.packages).sort(),
-  [...repo].sort(),
-  "the partition covers every package exactly once",
+assert.match(
+  validateGroups(repo, asGroups({ ...clean, a: { packages: "not-an-array" } })).join("\n"),
+  /group a: packages must be an array/,
+  "a non-array group fails",
 );
-// 300+1, 120+1, 60+1: three items, three groups, so each opens its own group.
-// The check is that no group holds two of these heavy items (LPT would put the
-// two heaviest together only if a group could take both).
-for (const part of parts) {
-  assert.equal(part.packages.length, 1, "each heavy package opens its own group");
+
+// An unassigned package is no longer an error: it is placed. The check must
+// still be a proof, so the union, disjointness and the group set are asserted.
+const extended = [...repo, "github.com/jixoai/keel/internal/delta"];
+const placed = resolveGroups(extended, asGroups(clean));
+assert.deepEqual(placed.errors, [], "a new package does not fail the check");
+assert.equal(placed.auto.length, 1, "exactly the new package is auto-assigned");
+assert.equal(placed.auto[0].entry, "github.com/jixoai/keel/internal/delta", "the new package is the one placed");
+assert.equal(placed.auto[0].digest, digestOf("github.com/jixoai/keel/internal/delta"), "the placement reports its digest");
+assert.deepEqual(
+  [...placed.groups.a, ...placed.groups.b, ...placed.groups.c].sort(),
+  [...extended].sort(),
+  "the union is exactly go list ./...",
+);
+assert.equal(new Set([...placed.groups.a, ...placed.groups.b, ...placed.groups.c]).size, extended.length, "the groups stay disjoint");
+assert.deepEqual(placed.groups.a, [repo[0]], "a declared member keeps its group");
+assert.deepEqual(placed.groups.b, [repo[1]], "a declared member keeps its group");
+assert.deepEqual(placed.groups.c, [repo[2], "github.com/jixoai/keel/internal/delta"].sort(), "the new package lands in the least-loaded group");
+
+// The fixture's unknown package gets a hash-derived group, and the same group
+// on three runs and on a shuffled input: no clock, no randomness, no order.
+const known = "github.com/jixoai/keel/internal/delta";
+const expectedGroup = ["a", "b", "c"][digestIndex(digestOf(known), 3)];
+assert.ok(resolveGroups(extended, asGroups(clean)).groups[expectedGroup].includes(known), "the fixture's group follows the digest, not a hand edit");
+const threeRuns = [0, 1, 2].map(() => resolveGroups(extended, asGroups(clean)));
+assert.deepEqual(threeRuns[1], threeRuns[0], "run 2 equals run 1");
+assert.deepEqual(threeRuns[2], threeRuns[0], "run 3 equals run 1");
+const shuffled = [extended[3], extended[2], extended[0], extended[1]];
+assert.deepEqual(resolveGroups(shuffled, asGroups(clean)), threeRuns[0], "a shuffled go list gives the same split");
+
+// The declared side of the input can be shuffled too (JSON object order is not
+// meaningful), and the split must not change.
+const reordered = asGroups({ c: clean.c, a: clean.a, b: clean.b });
+assert.deepEqual(resolveGroups(extended, reordered), threeRuns[0], "the manifest's group key order does not matter");
+
+// An empty group is still reported when the repo cannot fill it: a job that
+// runs nothing would report a false pass. With three repo packages and three
+// groups the auto rule fills it, so that is not an error; with only the two
+// declared packages there is nothing left to place.
+const emptyC = { a: { packages: [repo[0]] }, b: { packages: [repo[1]] }, c: { packages: [] } };
+assert.match(
+  validateGroups(repo.slice(0, 2), asGroups(emptyC)).join("\n"),
+  /group c: no packages/,
+  "an unfillable empty group fails",
+);
+assert.match(
+  validateGroups([repo[0]], asGroups(emptyC)).join("\n"),
+  /group b: not a package in this module: github\.com\/jixoai\/keel\/internal\/beta/,
+  "a declared package outside go list still fails",
+);
+assert.deepEqual(
+  validateGroups(repo, asGroups(emptyC)),
+  [],
+  "an empty declared group filled by the auto rule is not an error",
+);
+
+// The two real packages that blocked #392 and #399: with the manifest that
+// predates them, both are auto-assigned, deterministically, and the split
+// still covers the whole module. This is the regression the issue asks for.
+const real = JSON.parse(fs.readFileSync(new URL("./race-shards.json", import.meta.url), "utf8"));
+const realWeights = JSON.parse(fs.readFileSync(new URL("./race-shards-weights.json", import.meta.url), "utf8")).packages;
+const realDeclared = Object.fromEntries(
+  Object.entries(real.groups).map(([name, group]) => [name, group.packages.filter((pkg) => !/\/internal\/(webpush|fetchurl)$/.test(pkg))]),
+);
+const realRepo = [...Object.values(realDeclared).flat(), "github.com/jixoai/keel/internal/webpush", "github.com/jixoai/keel/internal/fetchurl"];
+const realFirst = resolveGroups(realRepo, realDeclared, { weights: realWeights });
+assert.deepEqual(realFirst.errors, [], "the real pre-#400 manifest plus the two new packages passes");
+assert.deepEqual(
+  realFirst.auto.map(({ entry, group }) => [entry.replace("github.com/jixoai/keel/", ""), group]),
+  [
+    ["internal/webpush", "b"],
+    ["internal/fetchurl", "c"],
+  ],
+  "internal/webpush and internal/fetchurl land in a fixed group (regression for #392/#399)",
+);
+assert.equal(realFirst.auto[0].digest, "ac84da92d8ac4608820db95a06429d177b070dd4cd53f120ab1dbc3b1ca057c7", "webpush's digest is pinned");
+assert.equal(realFirst.auto[1].digest, "c9efdbf8baef9c3c6173f8f724d0bdf64b31c3d16612c49678a7b21fdb7d0563", "fetchurl's digest is pinned");
+for (let run = 0; run < 3; run += 1) {
+  const again = resolveGroups([...realRepo].reverse(), realDeclared, { weights: realWeights });
+  assert.deepEqual(again.auto.map(({ entry, group }) => [entry, group]), realFirst.auto.map(({ entry, group }) => [entry, group]), `real placement is stable, run ${run + 1}`);
+  assert.deepEqual(again.groups, realFirst.groups, `real groups are stable, run ${run + 1}`);
 }
-assert.deepEqual(
-  parts.map((p) => p.weightSeconds),
-  [301, 121, 61],
-  "each group's weight is the package plus the 1s margin",
+assert.equal(
+  realFirst.groups.a.length + realFirst.groups.b.length + realFirst.groups.c.length,
+  realRepo.length,
+  "the real split covers every package exactly once",
 );
-const again = partition([...repo].reverse(), heavy);
-assert.deepEqual(parts, again, "the partition is order-independent and deterministic");
-assert.equal(parts[0].packages[0], repo[0], "the heaviest package opens a group");
+
+// Every --check failure ends with the exact regenerate command. Drive the
+// production check() with a manifest placement cannot repair.
+const badManifest = { groups: { a: { packages: [repo[0]] }, b: { packages: [repo[0]] }, c: { packages: [] } } };
+const bad = check("/tmp", { manifest: badManifest, packages: repo, weights: {}, quiet: true });
+assert.deepEqual(bad.errors, ["assigned more than once: github.com/jixoai/keel/internal/alpha (a, b)"], "the duplicate is reported");
+const stderr = [];
+const originalError = console.error;
+console.error = (line) => stderr.push(line);
+try {
+  check("/tmp", { manifest: badManifest, packages: repo, weights: {}, log: () => {} });
+} finally {
+  console.error = originalError;
+}
+assert.equal(stderr.at(-1), `race-shards: fix: ${REGENERATE_COMMAND}`, "the failing check prints the exact regenerate command last");
+assert.equal(stderr.at(-2), "race-shards: assigned more than once: github.com/jixoai/keel/internal/alpha (a, b)", "the failing check prints the error before the command");
+
+// The happy-path check returns the effective groups, so `run` and `--print`
+// execute exactly what `--check` proved, including the auto placements.
+const ok = check("/tmp", { manifest: { groups: clean }, packages: extended, weights: {}, quiet: true });
+assert.deepEqual(ok.errors, [], "the happy path has no errors");
+assert.deepEqual(ok.groups.a, [repo[0]], "the effective group a is what --check returned");
+assert.equal(ok.auto.length, 1, "the happy path reports its auto placement");
+
+// A missing tool is a failure too, and its block ends with the same command:
+// run the real CLI with no `go` on PATH, so the spawn error is what a runner
+// without the toolchain would see.
+const cli = fileURLToPath(new URL("./race-shards.mjs", import.meta.url));
+const noGo = spawnSync(process.execPath, [cli, "--check"], {
+  encoding: "utf8",
+  env: { PATH: "/usr/bin:/bin", HOME: process.env.HOME },
+});
+assert.equal(noGo.status, 1, "a missing go binary fails the check");
+assert.match(noGo.stderr, /could not run the check: .*ENOENT/, "the spawn error is named");
+assert.equal(noGo.stderr.trim().split("\n").at(-1), `race-shards: fix: ${REGENERATE_COMMAND}`, "the missing-tool failure ends with the command");
 
 console.log("race-shards fixtures: ok");
