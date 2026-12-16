@@ -5,12 +5,5 @@
   "build": 1,
   "appearance": "system",
   "theme": "../theme.json",
-  "capabilities": {},
-  "dependencies": {
-    "shadcn-nsh": {
-      "github": "aningdev/shadcn-nsh",
-      "tag": "v0.20.0",
-      "version": "^0.20.0"
-    }
-  }
+  "capabilities": {}
 }

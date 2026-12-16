@@ -386,12 +386,14 @@ step kit-icon-web node "$ROOT/scripts/kit-icon-lint.mjs" --web "$WEB"
 step kit-imports-self-test node "$ROOT/scripts/kit-imports.mjs" --self-test
 step kit-imports-web node "$ROOT/scripts/kit-imports.mjs" --web "$WEB"
 
-# 3. Both apps type-check. web/tsconfig.json excludes kit/** so the production
-#    check never pulls kit-only dependencies (shadcn-nsh lives only in
-#    web/kit/nsh.json); the kit app is checked on its own here because it has
-#    its own entry, theme resolution and .nsh/types.
+# 3. Both apps type-check, plus the Apple preview player. web/tsconfig.json
+#    excludes kit/** so the production check never pulls kit-only dependencies;
+#    the kit app is checked on its own (its preview Apple sub-app is excluded
+#    there and checked with its own app deps, shadcn-nsh pinned in its
+#    apple/nsh.json and lockfile).
 step check-web in_dir "$WEB" nsh check
 step check-kit in_dir "$KIT" nsh check
+step check-apple in_dir "$KIT/preview/canvas/apple" nsh check
 
 # 4. The TUI suites. Two different runs, because they answer different questions:
 #

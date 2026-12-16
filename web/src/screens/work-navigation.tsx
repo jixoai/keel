@@ -274,7 +274,7 @@ function SessionWorkRow(props: {
       accessibilityState={{ selected: props.activeId === props.row.sessionId || props.located === true }}
       selectedStyle={{ backgroundColor: color.selected }}
       hoverStyle={{ backgroundColor: color.hover }}
-      style={{ minHeight: props.compact ? rowHeight.session : rowHeight.sessionTall, flexDirection: "row", alignItems: "center", gap: space.md, paddingRight: space.sm, paddingVertical: space.xs, borderRadius: radius.md, backgroundColor: props.located ? color.selected : undefined, borderWidth: props.located ? 1 : 0, borderColor: props.located ? color.primary : undefined, ...corners() }}
+      style={{ minHeight: props.compact ? rowHeight.session : rowHeight.sessionTall, flexDirection: "row", alignItems: "center", gap: space.md, paddingRight: space.xs, paddingVertical: space.xs, borderRadius: radius.md, backgroundColor: props.located ? color.selected : undefined, borderWidth: props.located ? 1 : 0, borderColor: props.located ? color.primary : undefined, ...corners() }}
     >
       <View
         testID={`session-row-rail-${props.row.sessionId}`}

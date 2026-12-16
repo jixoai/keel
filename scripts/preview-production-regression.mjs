@@ -223,8 +223,8 @@ for (const route of ROUTES) {
   }
 }
 
-// ---- Per-file audit for the 16 production kit/theme files in this PR ----
-const changedProduction = git(["diff", "--name-only", "3de8f831", "HEAD", "--", "web/src/ui/kit", "web/theme.json"]).split("\n").filter(Boolean).sort();
+// ---- Per-file audit for the 17 production files in this PR ----
+const changedProduction = git(["diff", "--name-only", "3de8f831", "HEAD", "--", "web/src/ui/kit", "web/theme.json", "web/src/screens/work-navigation.tsx"]).split("\n").filter(Boolean).sort();
 const visualShots = [
   "production/before/workspace-dark-1280.png", "production/after/workspace-dark-1280.png",
   "production/before/workspace-light-390.png", "production/after/workspace-light-390.png",
@@ -250,6 +250,7 @@ const auditSpecs = {
   "web/src/ui/kit/layout/settings-shell.tsx": { kind: "behavior-api", change: "Adds preview-only persist?: false; skips storage read/write only when explicitly false.", exemption: "Opt-in persist guard only; production callers omit it. Settings before/after screenshots + storage key parity + TUI tests." },
   "web/src/ui/kit/layout/sidebar.tsx": { kind: "behavior-api", change: "Adds preview-only persist?: false; default behavior unchanged.", exemption: "Opt-in persist guard only; production callers omit it. Workspace geometry/storage parity + TUI tests." },
   "web/src/ui/kit/layout/workspace-shell.tsx": { kind: "behavior-api", change: "Adds preview-only persist?: false and autoCollapse?: false; default behavior unchanged.", exemption: "Opt-in preview flags only; production callers omit them. Workspace shell/sidebar geometry + storage parity + TUI tests." },
+  "web/src/screens/work-navigation.tsx": { kind: "visual-source", change: "Session row right padding follows the 4px spacing ladder (space.sm→space.xs); this keeps the title readable when sm grows 6→8 in the terminal layout. No route, storage or interaction change.", evidence: visualShots },
 };
 report.fileAudit = changedProduction.map((file) => {
   const spec = auditSpecs[file];
@@ -267,7 +268,7 @@ report.fileAudit = changedProduction.map((file) => {
   };
 });
 const missingAudit = report.fileAudit.filter((row) => row.kind === "unclassified" || (row.kind === "visual-source" && !row.evidencePresent));
-check("all 16 production kit/theme files have before/after screenshots or an explicit exemption", changedProduction.length === 16 && missingAudit.length === 0, JSON.stringify({ changedProduction, missingAudit }));
+check("all 17 production files (16 kit/theme + the session-row layout adaptation) have before/after screenshots or an explicit exemption", changedProduction.length === 17 && missingAudit.length === 0, JSON.stringify({ changedProduction, missingAudit }));
 
 const failed = report.checks.filter((entry) => !entry.pass);
 report.summary = { checks: report.checks.length, passed: report.checks.length - failed.length, failed: failed.length, screenshots: fs.readdirSync(path.join(OUT, "production"), { recursive: true }).filter((entry) => String(entry).endsWith(".png")).length };
