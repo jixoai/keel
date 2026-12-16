@@ -520,12 +520,42 @@ func TestSyncDisabledEntryBlocksOutbound(t *testing.T) {
 	}
 }
 
+// lockedLogBuffer is a slog sink safe for the concurrent writers the board
+// surface owns: the sync monitor reconciles every SyncMonitorInterval (20ms in
+// this fixture) on its own goroutine and logs through the same handler the
+// test holds. A bare bytes.Buffer would be written by the monitor while the
+// test reads it, which is the data race issue #92 reports. Every read and
+// write takes the mutex, so the sink itself is the synchronization point and
+// the test never has to stop the surface before sampling the log.
+type lockedLogBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedLogBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedLogBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
 // TestSyncLogsCarryNoSecretValue captures the logger while entries rotate and
 // status is read; no credential value may appear.
+//
+// The captured sink is mutex-guarded (lockedLogBuffer) rather than a bare
+// bytes.Buffer: the monitor goroutine keeps logging until the surface is
+// closed in the fixture's Cleanup, so the read below races the writer
+// (#92). The assertion itself is a sampled substring check, so no
+// read-after-stop ordering is needed to make it sound.
 func TestSyncLogsCarryNoSecretValue(t *testing.T) {
-	var logs bytes.Buffer
+	logs := &lockedLogBuffer{}
 	env := newTestEnv(t, func(options *Options) {
-		options.Logger = slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+		options.Logger = slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	})
 	env.grant(env.tenant, env.alice.record.ID, access.KeySecretWrite)
 	server := env.server()
@@ -542,8 +572,9 @@ func TestSyncLogsCarryNoSecretValue(t *testing.T) {
 		t.Fatalf("create: %d %s", created.status, created.body)
 	}
 	env.do(t, server, http.MethodGet, "/v1/board/sync/credentials", "alice", nil)
-	if strings.Contains(logs.String(), value) {
-		t.Fatalf("logs leaked a secret: %s", logs.String())
+	captured := logs.String()
+	if strings.Contains(captured, value) {
+		t.Fatalf("logs leaked a secret: %s", captured)
 	}
 }
 

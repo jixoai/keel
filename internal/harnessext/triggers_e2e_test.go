@@ -13,7 +13,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -450,6 +452,91 @@ func (s *recordingStarter) requests() []harnessext.StartTurnRequest {
 	return append([]harnessext.StartTurnRequest(nil), s.starts...)
 }
 
+// triggerLogSink captures the engine's log output under a lock. The trigger
+// engine writes from its scheduler goroutines, so a bare bytes.Buffer would
+// race the test's read (the same test-only defect as issue #92). Capturing the
+// engine's own warnings is what makes a swallowed cursor-persist failure
+// observable: without it the engine's only evidence of a failed
+// SaveTriggerState is a log line the test could not see (#168).
+type triggerLogSink struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (s *triggerLogSink) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.buf.Write(p)
+}
+
+func (s *triggerLogSink) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.buf.String()
+}
+
+// waitForConditionOrWarning is waitForCondition with the engine's own
+// persistence evidence folded in: the condition is polled with a bounded
+// timeout, and a captured "trigger cursor persist failed" line fails the test
+// with that line instead of a bare timeout. saveCursor's warn is the only
+// signal a failed SaveTriggerState produces (#168), so the test translates it
+// rather than absorbing it.
+//
+// No post-condition grace: a failed save never advances the durable row, so the
+// warning and the condition cannot both become true for the same window. A
+// warning seen while the condition is still false is therefore already a real
+// failure, and a later one would arrive after the assertion, where
+// Close()/Cleanup stops the writer.
+func waitForConditionOrWarning(t *testing.T, timeout time.Duration, logs *triggerLogSink,
+	condition func() bool, message string) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		captured := logs.String()
+		if strings.Contains(captured, cursorWarning) {
+			t.Fatalf("engine swallowed a cursor persist failure: %s", captured)
+		}
+		if condition() {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("timed out: %s (engine log:\n%s)", message, logs.String())
+}
+
+// cursorWarning is the exact message triggers.go logs when SaveTriggerState
+// fails. A test that asserts a durable cursor must fail on it rather than
+// silently accept an in-memory-only advancement.
+const cursorWarning = "trigger cursor persist failed"
+
+// TestTriggerCatchUpUsesDurableCursorE2E pins the restart contract: a restart
+// must not replay a window its persisted cursor already covers.
+//
+// Determinism (issue #168): the test injects the engine's Now seam and freezes
+// it one hour ahead of the wall clock, so
+//
+//   - every catch-up window and the next scheduled window are exact values on
+//     the trigger's 1s grid, independent of how slow the runner is;
+//   - the scheduler's next window is a one-hour real-time wait, so no normal
+//     scheduled fire can slip in and turn the post-restart assertion into a
+//     timing bet (the original flake: a newer window fires while the sample
+//     window is open, or a cursor commit loses the Close race, and the restart
+//     replays a window the sample never saw).
+//
+// The old `time.Sleep(300ms)` sampled one instant and could not distinguish
+// "did not replay" from "has not replayed yet". The restarted engine now waits
+// for a fact instead: NextFireAt is published by the scheduler only after
+// resume() (the whole catch-up pass) has returned, so when it is visible the
+// replay decision is final.
+//
+// Residual (#168): saveCursor (triggers.go:1509) only logs a warning when
+// SaveTriggerState fails, and Close (triggers.go:1264-1278) joins the
+// scheduler goroutines without waiting for an in-flight fire's commit. This
+// test does not change that product contract; it makes the failure visible
+// instead — it waits for the durable cursor before Close and fails on any
+// captured "trigger cursor persist failed" line.
+// TODO(#168): decide whether the engine should return/expose the persist
+// failure (result field or counter) instead of warn-only.
 func TestTriggerCatchUpUsesDurableCursorE2E(t *testing.T) {
 	st := openTestStore(t)
 	ctx := context.Background()
@@ -459,7 +546,16 @@ func TestTriggerCatchUpUsesDurableCursorE2E(t *testing.T) {
 	}
 	bot, _ := createE2EBot(t, st, ctx, tenantID, "w10-catchup-bot")
 	owner := storeTriggerOwner{store: st}
-	seed := time.Now().UTC().Add(-3500 * time.Millisecond)
+	// The frozen clock sits an hour ahead of the wall clock: the grid math is
+	// exact, and the scheduler's timer is far enough out that it cannot fire
+	// during this test no matter how slow the runner is.
+	base := time.Now().UTC().Add(time.Hour).Truncate(time.Second)
+	clock := func() time.Time { return base }
+	seed := base.Add(-3500 * time.Millisecond)
+	// The two replayed windows and the window the restarted scheduler must
+	// publish, all exact on the 1s grid.
+	firstWindow, secondWindow := base.Add(-1500*time.Millisecond), base.Add(-500*time.Millisecond)
+	nextWindow := base.Add(time.Second)
 	if err := st.SaveTriggerState(ctx, store.TriggerState{
 		TenantID:        tenantID,
 		TriggerID:       "e2e.tick",
@@ -469,9 +565,11 @@ func TestTriggerCatchUpUsesDurableCursorE2E(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	logs := &triggerLogSink{}
+	log := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	starter := &recordingStarter{}
 	engine := harnessext.NewTriggerEngine(harnessext.TriggerEngineOptions{
-		Starter: starter, Logger: testLogger(), State: st, CatchUpLimit: 2,
+		Starter: starter, Logger: log, Now: clock, State: st, CatchUpLimit: 2,
 		Bots: owner, Ownership: owner,
 	})
 	defer engine.Close()
@@ -487,39 +585,49 @@ func TestTriggerCatchUpUsesDurableCursorE2E(t *testing.T) {
 		return status.Skipped >= 1
 	}, "durable catch-up skip audit")
 	status, _ := engine.Get("e2e.tick")
-	if status.LastScheduledAt == nil || !status.LastScheduledAt.After(seed) {
-		t.Fatalf("status cursor did not advance: %+v", status.LastScheduledAt)
+	if status.LastScheduledAt == nil || !status.LastScheduledAt.Equal(secondWindow) {
+		t.Fatalf("status cursor = %v, want the newest replayed window %v", status.LastScheduledAt, secondWindow)
 	}
-	sawCatchUp := false
+	scheduledFor := make([]string, 0, 2)
 	for _, req := range starter.requests() {
 		if mark, ok := req.Extras["trigger"].(map[string]any); ok && mark["reason"] == "catchup" {
-			sawCatchUp = true
+			key, _ := mark["idempotencyKey"].(string)
+			scheduledFor = append(scheduledFor, key)
 		}
 	}
-	if !sawCatchUp {
-		t.Fatalf("no catch-up turn: %+v", starter.requests())
+	// The idempotency key is the window (sched:<id>:<unix>), so the two replays
+	// are pinned to the exact missed windows rather than to "some fire".
+	if len(scheduledFor) != 2 ||
+		scheduledFor[0] != fmt.Sprintf("sched:e2e.tick:%d", firstWindow.Unix()) ||
+		scheduledFor[1] != fmt.Sprintf("sched:e2e.tick:%d", secondWindow.Unix()) {
+		t.Fatalf("catch-up windows = %v, want [%d %d]", scheduledFor, firstWindow.Unix(), secondWindow.Unix())
 	}
-	engine.Close()
-
+	// Observe the durable cursor BEFORE Close: Close joins the scheduler but
+	// cannot commit a fire's cursor for it, so a memory-only advancement is
+	// exactly the state this test must not accept. The engine's only evidence
+	// of a failed SaveTriggerState is its warning line, so a missing cursor and
+	// a captured warning share one failure path (the residual in #168).
+	waitForConditionOrWarning(t, 5*time.Second, logs, func() bool {
+		cursor, ok, err := st.LoadTriggerState(ctx, tenantID, "e2e.tick")
+		return err == nil && ok && cursor.LastScheduledAt.Equal(secondWindow)
+	}, "durable cursor committed")
 	cursor, ok, err := st.LoadTriggerState(ctx, tenantID, "e2e.tick")
 	if err != nil || !ok {
 		t.Fatalf("load persisted cursor: ok=%v err=%v", ok, err)
 	}
-	if !cursor.LastScheduledAt.After(seed) {
-		t.Fatalf("persisted cursor did not advance: %v (seed %v)", cursor.LastScheduledAt, seed)
-	}
+	engine.Close()
 
 	// Restart over the same database: registering again must not replay a
-	// window that was already processed. A genuinely newer window may fire on
-	// its normal timer, so the assertion is "no duplicate requestId", not "no
-	// start at all".
+	// window that was already processed. With the clock frozen at base, the
+	// persisted cursor (base-500ms) means no window has elapsed, so resume()
+	// has nothing to replay and the next window is base+1s either way.
 	beforeRequests := starter.requests()
 	seen := make(map[string]bool, len(beforeRequests))
 	for _, req := range beforeRequests {
 		seen[req.RequestID] = true
 	}
 	restarted := harnessext.NewTriggerEngine(harnessext.TriggerEngineOptions{
-		Starter: starter, Logger: testLogger(), State: st, CatchUpLimit: 2,
+		Starter: starter, Logger: log, Now: clock, State: st, CatchUpLimit: 2,
 		Bots: owner, Ownership: owner,
 	})
 	defer restarted.Close()
@@ -529,10 +637,33 @@ func TestTriggerCatchUpUsesDurableCursorE2E(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(300 * time.Millisecond)
+	// NextFireAt is set by schedule() after resume() returned, so observing it
+	// means the catch-up decision is final (no sleep-sampling window).
+	waitForCondition(t, 5*time.Second, func() bool {
+		status, _ := restarted.Get("e2e.tick")
+		return status.NextFireAt != nil && status.NextFireAt.Equal(nextWindow)
+	}, "restarted scheduler published its next window")
+	status, _ = restarted.Get("e2e.tick")
+	if status.Skipped != 0 || status.Fires != 0 {
+		t.Fatalf("restart repeated catch-up work: %+v", status)
+	}
+	if status.NextFireAt == nil || !status.NextFireAt.After(cursor.LastScheduledAt) {
+		t.Fatalf("restart scheduled %v, not after the persisted cursor %v", status.NextFireAt, cursor.LastScheduledAt)
+	}
 	for _, req := range starter.requests()[len(beforeRequests):] {
 		if seen[req.RequestID] {
 			t.Fatalf("restart replayed an already processed window: %q", req.RequestID)
 		}
+	}
+	// Guard the whole captured log one last time. The pre-Close wait above covers
+	// the fire path's saveCursor; this covers the residual the audit names — a
+	// saveCursor that starts after Close cancels rootCtx gets a canceled context
+	// and fails warn-only (triggers.go:1509), so a warning appearing late is a
+	// durability loss the test must not report as a pass. The product-side
+	// decision (return/expose the error instead of warn-only) stays with
+	// TODO(#168); the test only refuses to be blind to it.
+	logged := logs.String()
+	if strings.Contains(logged, cursorWarning) {
+		t.Fatalf("engine swallowed a cursor persist failure: %s", logged)
 	}
 }
