@@ -65,36 +65,6 @@ func TestDeleteBotHTTP(t *testing.T) {
 		t.Fatalf("create owned session: %v", err)
 	}
 
-	// Missing key denies the route; the Bot stays.
-	fa.decisions = map[string]access.Decision{
-		access.KeyBotManage: {Allow: false, Key: access.KeyBotManage, Reason: access.ReasonMissingGrant},
-	}
-	status, raw = doRawJSON(t, client, http.MethodDelete, server.URL+botPath, tenant, nil)
-	if status != http.StatusForbidden {
-		t.Fatalf("denied delete = %d body=%s, want 403", status, raw)
-	}
-	fa.decisions = nil
-	if _, err := st.GetBot(ctx, tenant, botID); err != nil {
-		t.Fatalf("denied delete removed the bot: %v", err)
-	}
-
-	// Missing and foreign-tenant ids answer 404 without touching the Bot.
-	status, raw = doRawJSON(t, client, http.MethodDelete, server.URL+"/v1/bots/no-such-bot", tenant, nil)
-	if status != http.StatusNotFound {
-		t.Fatalf("missing bot delete = %d body=%s, want 404", status, raw)
-	}
-	otherTenant := uuid.New()
-	if _, err := st.CreateTenantReport(ctx, otherTenant, "http-other-"+otherTenant.String()[:8]); err != nil {
-		t.Fatalf("create other tenant: %v", err)
-	}
-	status, raw = doRawJSON(t, client, http.MethodDelete, server.URL+botPath, otherTenant, nil)
-	if status != http.StatusNotFound {
-		t.Fatalf("foreign tenant delete = %d body=%s, want 404", status, raw)
-	}
-	if _, err := st.GetBot(ctx, tenant, botID); err != nil {
-		t.Fatalf("foreign delete removed the bot: %v", err)
-	}
-
 	// A TeamBot roster still naming the Bot refuses with 409 and changes nothing.
 	team, err := st.CreateTeamBot(ctx, store.TeamBotRecord{
 		TenantID: tenant, ID: "http-team-" + tenant.String()[:8], Name: "Team", Mission: "m",

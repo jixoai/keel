@@ -26,7 +26,8 @@ Issue #66 的第 1、2 项（Bot 级 `defaultReasoning` 写面、Bot `avatar` �
   清理 `resource_relations`、调用 `syncIdentityBlob` 释放头像 blob 引用；SQLite dispatch 同步。
 - HTTP：`DELETE /v1/bots/{id}` 要求 `bot.manage` + owner relation；成功回 200
   `{botId, deleted:true}` 并发 bots 失效事件；超级管理员写 `bot.delete` 审计；
-  拒绝回 409 `bot_owns_sandboxes` / `bot_in_team_roster`；未知/跨租户 404。
+  拒绝回 409 `bot_owns_sandboxes` / `bot_in_team_roster`；未授权/未知/跨租户 403
+  `missing_relation`（已授权后并发删除才 404）。
 - 文档：`docs/HARNESS.md`、`site/docs/core/agentapi.md`、`site/docs/zh/core/agentapi.md`。
 - 回归：SQLite HTTP/store + PG store 覆盖；另补第 1/2 项 `defaultReasoning` 与 `avatar`
   的 SQLite HTTP 用例（既有 PG 用例需 `KEEL_TEST_DSN`，SQLite 用例每机必跑）。

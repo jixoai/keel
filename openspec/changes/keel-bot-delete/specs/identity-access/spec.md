@@ -4,9 +4,10 @@
 
 ### Requirement: DELETE /v1/bots/{id} 的授权与响应
 
-`DELETE /v1/bots/{id}` MUST 要求 `bot.manage` 权限与 Bot 的 `owner` 关系。调用者无权
-MUST 回 403；未知或跨租户 Bot id MUST 回 404 且不泄露存在性。成功 MUST 回 200
-`{"botId":"<id>","deleted":true}`。身份面未接线 MUST 回 503。
+`DELETE /v1/bots/{id}` MUST 要求 `bot.manage` 权限与 Bot 的 `owner` 关系。未持有该权限/
+关系的调用者（即使 Bot id 不存在或属于另一租户）MUST 统一回 403 `missing_relation`，
+MUST NOT 用 404 泄露存在性；仅当授权已通过、行随后被并发删除时 MAY 回 404。成功 MUST 回
+200 `{"botId":"<id>","deleted":true}`。身份面未接线 MUST 回 503。
 
 #### Scenario: 成功响应
 - **WHEN** 具 `bot.manage` 且为 owner 的调用者删除已存在 Bot
@@ -14,7 +15,7 @@ MUST 回 403；未知或跨租户 Bot id MUST 回 404 且不泄露存在性。�
 
 #### Scenario: 权限与租户隔离
 - **WHEN** 调用者无 `bot.manage`/owner 关系，或 Bot id 不存在/属于另一租户
-- **THEN** 分别返回 403 或 404，Bot 未被删除
+- **THEN** 统一返回 403 `missing_relation`，Bot 未被删除（不泄露存在性）
 
 ### Requirement: Bot 硬删除的事务级联与历史保留
 
@@ -47,3 +48,18 @@ Bot 仍拥有 Sandbox（`sandboxes.owner_bot_id`）时 MUST 拒绝 409 `bot_owns
 #### Scenario: TeamBot roster 拒绝
 - **WHEN** 任一 TeamBot roster 条目点名该 Bot
 - **THEN** 返回 409 `bot_in_team_roster`，Bot 仍在
+
+### Requirement: 删除守卫与引用写入必须串行
+
+`DeleteBot` MUST 在事务内锁定 Bot 行后再读取 Sandbox/roster 守卫；创建 Sandbox owner 与
+写入 TeamBot roster 的写者 MUST 在各自事务内锁定同一 Bot 行。若删除先提交，引用写者 MUST
+失败且 MUST NOT 落库悬空引用；若引用写者先提交，删除 MUST 看到新引用并回 409。
+
+#### Scenario: 并发创建 Sandbox owner
+- **WHEN** 删除事务已锁定 Bot 且守卫读到零 Sandbox，另一事务并发创建 owner 为该 Bot 的
+  Sandbox
+- **THEN** 写者等待删除事务；删除提交后写者失败，不留下悬空 `owner_bot_id`
+
+#### Scenario: 并发添加 TeamBot roster
+- **WHEN** 删除事务已锁定 Bot 且守卫读到空 roster，另一事务并发把该 Bot 写入 roster
+- **THEN** 写者等待删除事务；删除提交后写者回 Bot 不存在，roster 不含已删 Bot

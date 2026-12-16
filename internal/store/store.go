@@ -193,6 +193,12 @@ type Store struct {
 	// nil; the PostgreSQL concurrency test uses it to drive a concurrent insert
 	// while the transaction holds its locks.
 	deviceRemoveLocked func()
+	// botDeleteGuardLocked is the Bot delete concurrency seam (issue #66):
+	// DeleteBot calls it after locking the Bot row and checking the sandbox and
+	// TeamBot-roster guards, before deleting the row. Production leaves it nil;
+	// the PostgreSQL concurrency tests use it to interleave a writer while the
+	// transaction holds the Bot lock.
+	botDeleteGuardLocked func()
 	// readyProbeDelay is the readiness timing seam (ready.go): when set by an
 	// in-package test, each PostgreSQL probe sleeps for the duration it
 	// represents, so a test can prove the probe is bounded by the slowest step

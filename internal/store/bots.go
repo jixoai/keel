@@ -595,6 +595,11 @@ func (s *Store) DeleteBot(ctx context.Context, tenantID uuid.UUID, botID string)
 		return identityWriteError("delete bot",
 			fmt.Errorf("%w: %d team roster(s) still name %s", ErrBotInTeamRoster, rosters, botID))
 	}
+	if s.botDeleteGuardLocked != nil {
+		// Test seam: the Bot row lock is held and both guard reads are done.
+		// A concurrency test can drive a sandbox/roster writer here.
+		s.botDeleteGuardLocked()
+	}
 	oldAvatar, err := botAvatarBlobInTx(ctx, false, tx, tenantID, botID)
 	if err != nil {
 		return identityWriteError("delete bot", err)

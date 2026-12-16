@@ -306,6 +306,11 @@ func writeStoreError(w http.ResponseWriter, err error) {
 		writeIdentityError(w, http.StatusConflict, "super_admin_protected", "the last super admin cannot be disabled")
 	case errors.Is(err, store.ErrNotFound):
 		writeIdentityError(w, http.StatusNotFound, "not_found", "not found")
+	case errors.Is(err, store.ErrBotNotFound):
+		// A TeamBot roster writer lost the race with DeleteBot: the Bot it
+		// validated outside the transaction no longer exists. The write rolled
+		// back; answer the same 404 the pre-check would have produced.
+		writeIdentityError(w, http.StatusNotFound, "bot_not_found", "a roster member Bot no longer exists")
 	case errors.Is(err, store.ErrConflict):
 		writeIdentityError(w, http.StatusConflict, "conflict", "the write conflicts with stored state")
 	case errors.Is(err, store.ErrInvalid):

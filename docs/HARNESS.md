@@ -203,7 +203,9 @@ ticker/异步 pass 都会被等到。预算内没等到就打一条警告并继�
   API key、project members、bot sandbox grants，释放无人引用的图片头像 blob。历史 Session
   保留，Profile/Role 不再被外键阻塞、可由原路由删除。Bot 仍拥有 Sandbox 时回 409
   `bot_owns_sandboxes`，TeamBot roster 仍点名该 Bot 时回 409 `bot_in_team_roster`，两者
-  均不落库。未知/跨租户 id 回 404。
+  均不落库。无权限、未知或跨租户 id 统一回 403 `missing_relation`（不泄露存在性）；只有
+  已授权后行被并发删除时才可能 404。Sandbox/roster 写者与删除共享 Bot 行锁，删除先提交时
+  写者失败，不会留下悬空引用。
 - **Bot 媒体模型（change `keel-bot-media-models`，PR1）**：`POST /v1/bots` 与
   `PATCH /v1/bots/{id}` 接受可选 `media: {image?: {providerId, modelId}, video?: {...}}`，
   与 `defaultModel` 并列为执行事实（不是权限，不影响 Harness 收窄）。缺省/`null` 保持不变；

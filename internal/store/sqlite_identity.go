@@ -1370,6 +1370,22 @@ func (b *sqliteBackend) createTeamBot(ctx context.Context, record TeamBotRecord)
 	return out, nil
 }
 
+func (b *sqliteBackend) validateRosterBots(ctx context.Context, tx storage.Tx, tenantID uuid.UUID, roster json.RawMessage) error {
+	for _, botID := range rosterBotIDs(roster) {
+		var one int64
+		err := tx.QueryRow(ctx,
+			`SELECT 1 FROM bots WHERE tenant_id = ?1 AND bot_id = ?2`,
+			tenantID.String(), botID).Scan(&one)
+		if errors.Is(err, ErrNotFound) {
+			return identityWriteError("team roster", fmt.Errorf("%w: bot %s", ErrBotNotFound, botID))
+		}
+		if err != nil {
+			return identityWriteError("team roster", err)
+		}
+	}
+	return nil
+}
+
 func (b *sqliteBackend) createTeamBotWithOwner(ctx context.Context, record TeamBotRecord, ownerAccountID, createdBy uuid.UUID) (TeamBotRecord, error) {
 	if err := validateTeamBotRecord(record); err != nil {
 		return TeamBotRecord{}, err
@@ -1380,6 +1396,9 @@ func (b *sqliteBackend) createTeamBotWithOwner(ctx context.Context, record TeamB
 	now := microsNow()
 	var out TeamBotRecord
 	err := b.withTenantWriteTx(ctx, record.TenantID, func(tx storage.Tx) error {
+		if err := b.validateRosterBots(ctx, tx, record.TenantID, record.Roster); err != nil {
+			return err
+		}
 		var err error
 		out, err = scanTeamBotSQLite(tx.QueryRow(ctx,
 			`INSERT INTO team_bots
@@ -1474,6 +1493,9 @@ func (b *sqliteBackend) updateTeamBot(ctx context.Context, record TeamBotRecord,
 	}
 	var updated TeamBotRecord
 	err := b.withTenantWriteTx(ctx, record.TenantID, func(tx storage.Tx) error {
+		if err := b.validateRosterBots(ctx, tx, record.TenantID, record.Roster); err != nil {
+			return err
+		}
 		var err error
 		updated, err = scanTeamBotSQLite(tx.QueryRow(ctx,
 			`UPDATE team_bots

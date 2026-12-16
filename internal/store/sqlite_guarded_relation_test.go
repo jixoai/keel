@@ -122,6 +122,23 @@ func TestSQLiteGuardedRelationDeleteReadsGroupAndTeamState(t *testing.T) {
 	if _, err := st.PutResourceRelation(ctx, sqliteOwnerRelation(tenant, owner.ID, channel)); err != nil {
 		t.Fatal(err)
 	}
+	role, err := st.CreateRole(ctx, RoleRecord{TenantID: tenant, ID: uuid.New(), Name: "Guarded"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := st.CreateProfile(ctx, ProfileRecord{
+		TenantID: tenant, ID: uuid.New(), AccountID: owner.ID, RoleID: role.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateBot(ctx, BotRecord{
+		TenantID: tenant, ID: "night-bot", Name: "Night Bot", ProfileID: profile.ID,
+		ModelKind: "text", DefaultModel: json.RawMessage(`{"providerId":"fake","modelId":"fake"}`),
+		Harness: json.RawMessage(`{}`),
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := st.CreateTeamBot(ctx, TeamBotRecord{
 		TenantID: tenant, ID: "night", Name: "Night", Mission: "test",
 		Roster: json.RawMessage(`[]`), Revision: 1, ContentHash: "one",
@@ -137,7 +154,7 @@ func TestSQLiteGuardedRelationDeleteReadsGroupAndTeamState(t *testing.T) {
 	}
 	if _, err := st.UpdateTeamBot(ctx, TeamBotRecord{
 		TenantID: tenant, ID: "night", Name: "Night", Mission: "test",
-		Roster: json.RawMessage(`[{"botId":"night"}]`), Revision: 2, ContentHash: "two",
+		Roster: json.RawMessage(`[{"botId":"night-bot"}]`), Revision: 2, ContentHash: "two",
 	}, 1); err != nil {
 		t.Fatal(err)
 	}

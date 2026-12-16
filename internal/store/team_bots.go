@@ -7,14 +7,69 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store/storage"
 )
+
+// rosterBotIDs returns the distinct, sorted Bot handles named by a roster. A
+// document that is not an array of {botId} entries yields no ids: the domain
+// owns shape validation, and this helper only feeds the write-serialization
+// locks.
+func rosterBotIDs(roster json.RawMessage) []string {
+	trimmed := bytes.TrimSpace(roster)
+	if len(trimmed) == 0 {
+		return nil
+	}
+	var entries []struct {
+		BotID string `json:"botId"`
+	}
+	if err := json.Unmarshal(trimmed, &entries); err != nil {
+		return nil
+	}
+	seen := make(map[string]bool, len(entries))
+	ids := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		id := strings.TrimSpace(entry.BotID)
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	return ids
+}
+
+// lockRosterBots locks every Bot a TeamBot roster names, in sorted order, and
+// refuses a roster that names a Bot which does not exist. DeleteBot holds the
+// same Bot row FOR UPDATE, so either the roster write commits before the delete
+// guard reads it (delete refuses 409) or the delete commits first and this
+// writer fails instead of storing a dangling reference.
+func lockRosterBots(ctx context.Context, tx storage.Tx, tenantID uuid.UUID, roster json.RawMessage) error {
+	for _, botID := range rosterBotIDs(roster) {
+		var one int
+		err := tx.QueryRow(ctx,
+			`SELECT 1 FROM bots WHERE tenant_id = $1 AND bot_id = $2 FOR UPDATE`,
+			tenantID, botID).Scan(&one)
+		if errors.Is(err, ErrNotFound) {
+			return identityWriteError("team roster", fmt.Errorf("%w: bot %s", ErrBotNotFound, botID))
+		}
+		if err != nil {
+			return identityWriteError("team roster", err)
+		}
+	}
+	return nil
+}
 
 // TeamBotRecord is one stored TeamBot row.
 type TeamBotRecord struct {
@@ -77,6 +132,9 @@ func (s *Store) CreateTeamBotWithOwner(ctx context.Context, record TeamBotRecord
 		return TeamBotRecord{}, identityWriteError("create team bot", err)
 	}
 	defer tx.Rollback(ctx)
+	if err := lockRosterBots(ctx, tx, record.TenantID, record.Roster); err != nil {
+		return TeamBotRecord{}, err
+	}
 	created, err := scanTeamBotRow(tx.QueryRow(ctx,
 		`INSERT INTO team_bots
 		    (tenant_id, team_bot_id, name, mission, roster, revision, content_hash, archived)
@@ -167,7 +225,15 @@ func (s *Store) UpdateTeamBot(ctx context.Context, record TeamBotRecord, expecte
 	if err := validateTeamBotRecord(record); err != nil {
 		return TeamBotRecord{}, err
 	}
-	updated, err := scanTeamBotRow(s.pool.QueryRow(ctx,
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return TeamBotRecord{}, identityWriteError("update team bot", err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if err := lockRosterBots(ctx, tx, record.TenantID, record.Roster); err != nil {
+		return TeamBotRecord{}, err
+	}
+	updated, err := scanTeamBotRow(tx.QueryRow(ctx,
 		`UPDATE team_bots
 		    SET name = $3, mission = $4, roster = $5::jsonb,
 		        revision = $6, content_hash = $7, archived = $8, updated_at = now()
@@ -178,6 +244,9 @@ func (s *Store) UpdateTeamBot(ctx context.Context, record TeamBotRecord, expecte
 		record.TenantID, record.ID, record.Name, record.Mission, string(record.Roster),
 		record.Revision, record.ContentHash, record.Archived, expectedRevision))
 	if err == nil {
+		if err := tx.Commit(ctx); err != nil {
+			return TeamBotRecord{}, identityWriteError("update team bot", err)
+		}
 		return updated, nil
 	}
 	if !errors.Is(err, ErrNotFound) {

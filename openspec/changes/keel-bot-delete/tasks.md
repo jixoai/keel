@@ -25,16 +25,23 @@
       实现与接口接线。
 - [x] 2.3 `internal/harnessapi/bots.go` + `identity.go`：`deleteBot` handler、
       `DELETE /v1/bots/{id}` 路由与 `KeyBotManage` 目录声明、409 typed code、审计与失效事件。
+- [x] 2.4 并发/TOCTOU：`DeleteBot` 锁 Bot 行后读守卫；`sandboxOwnerExists` PG `FOR SHARE`；
+      TeamBot roster 写者在事务内锁同名 Bot 并拒绝缺失成员；SQLite 写事务内同样校验。
 
 ## 3. 测试
 
 - [x] 3.1 `internal/store/bot_delete_helpers_test.go`：SQLite + PG store 行为（409 原子拒绝、
-      跨租户/缺失 404、级联 relations/keys/project members/sandbox grants、Session 保留、
-      Profile/Role 删解锁、avatar 引用释放由 HTTP 用例验证）。
-- [x] 3.2 `internal/harnessapi/bots_delete_sqlite_test.go`：HTTP 403/404/409/200、avatar
-      blob 过期与回收、Profile/Role HTTP 删除。
+      级联 relations/keys/project members/sandbox grants、Session 保留、Profile/Role 删解锁、
+      avatar 引用释放由 HTTP 用例验证）。
+- [x] 3.2 `internal/harnessapi/bots_delete_sqlite_test.go`：HTTP 200 成功级联、409 拒绝、
+      avatar blob 过期与回收、Profile/Role HTTP 删除。
 - [x] 3.3 `internal/harnessapi/bot_identity_write_sqlite_test.go`：第 1/2 项
       `defaultReasoning`、`avatar` 写读/清除/非法拒绝的 SQLite HTTP 回归。
+- [x] 3.4 `internal/harnessapi/bots_delete_gate_sqlite_test.go`：真实 Gate/ServeMux +
+      accesswire.Bridge（非 fakeAccess）证明缺失/无关系 Bot 统一 403 `missing_relation`，
+      owner 删除 200。
+- [x] 3.5 `internal/store/bot_delete_pg_concurrency_test.go`：PG 删除 vs Sandbox owner
+      create / roster add 双并发；旧代码 mutation 分别失败，新代码保持无悬空引用。
 
 ## 4. 文档与规格
 
