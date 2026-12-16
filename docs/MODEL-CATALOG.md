@@ -375,3 +375,98 @@ id"；`model_info` 里取不到 `context_length` 时不猜。思考档位只保�
   provider 编辑器与直写凭据、服务端拉取、模型参数（顶部；下半部的思考档与
   价格是同一次滚动后的画面）与会话模型选择器；provider 编辑器与模型参数各有
   390 与 1440 两种宽度。
+
+## 9. 内嵌 models-json 快照、局部覆盖与上下文分档价格
+
+> 变更 `keel-models-json-catalog`（issue #386）。公开仓
+> `github.com/jixoai/models-json` 是**构建期数据生产者**，不是运行时服务：
+> Keel 内嵌一份钉住 commit 的快照，启动/运行时不发起任何网络请求。
+
+### 9.1 钉住的快照与可复现导入
+
+- 产物：`internal/modelcfg/catalog/models-json.snapshot.json.gz`（精确钉住
+  `dist/models.json` 字节的确定性 gzip：固定 header、mtime=0、OS=255、level 9；
+  当前 557,624 bytes，sha256 `237164c7…`）与
+  `internal/modelcfg/catalog/models-json.manifest.json`（记录 repo、commit
+  `738a1da72b0e2793fb9228814681eb6286908b4b`、source path/sha256/bytes、artifact
+  sha256/bytes、332 providers / 10,381 models / 7 kinds）。解压后的字节与
+  `dist/models.json` 逐字节相同（sha256 `2c4c8c80…`）。
+- 运行时：`modelcfg.EmbeddedModelSnapshot()` 只在首次使用时解压并做一次完整
+  校验（manifest、digest、counts、schema 语义）；非法内嵌快照视为编程错误
+  panic，不静默降级。`LoadModelSnapshot` 是同一校验器的外部入口。
+- 同步/校验：`node scripts/sync-model-catalog.mjs` 从钉住 commit 拉取（或用
+  `--source <path>` 指定本地 `dist/models.json`）→ 校验 sha256 → 写 artifact +
+  manifest；两次运行字节一致。`node scripts/sync-model-catalog.mjs --check` 在
+  工作区与钉住快照不一致时 fail closed（离线时用已提交 artifact 解压出的精确
+  源字节反向验证 digest/manifest）。`--repin --commit <sha>` 显式移动 pin。
+
+### 9.2 解析模型与快照事实的优先级
+
+- 精确匹配 `(providerId, modelId)` 的快照模型作为**精确目录层**注入解析：
+  capabilities（上下文、输入/输出模态、maxOutput、工具/结构化输出）、
+  pricing（base + tiers）、taxonomy 与 `providerType` 家族。
+- 优先级：文档精确规则（无 glob 的 `modelRules`/`modelApiRules`/`siteRules`
+  与 `providerModelRules`）> 快照模型事实 >通配/基线规则。快照命中的模型不再
+  标 `baseline` 启发式，其上下文窗口可进入压缩路径；未命中快照的模型解析行为
+  与之前逐字节一致。探测的目录层 `CatalogModelFacts` 同样优先使用精确快照命中，
+  再回落内置手写目录。
+
+### 9.3 局部覆盖放哪：tenant models 文档的 `catalogPatch`
+
+局部 override 是**部署/租户状态**，不写回内嵌快照，也不进 `dist/models.json`：
+
+- 位置：tenant models 文档（`KEEL_MODELS_CONFIG` / 设置页写入的 models 文档）
+  顶层可选键 `catalogPatch`，值是一个 models-json patch v1 对象
+  （`patchVersion: "1"`, `overrides[]`）。示例文件：
+  `internal/modelcfg/catalog/models-json.example.patch.json`（原样来自
+  models-json 仓的参考示例）。
+- 契约：`overrides[]` 以精确 `provider` + `id` 定位且目标必须存在；`set` 按
+  RFC 7386 JSON Merge Patch 合并（对象递归合并、数组整体替换、标量替换、
+  `null` 删除可选成员）；结构字段 `provider` / `id` / `sources` 不可改；重复
+  目标、未知字段、错误 `patchVersion` 与合并后未通过快照 schema/语义校验的模型
+  一律拒绝。校验在 `OverlayFromDocument` 完成，坏 patch 在启动/保存前 fail
+  closed；原始快照对象保持不可变。
+- 支持的 override 字段：`displayName`、`family`、`kind`、`subcategories`、
+  `capabilities`、`pricing`。
+
+### 9.4 基准价格 + 上下文分档（保留既有字段）
+
+`Pricing` 保留既有字段 `currency`、`input`、`output`、`cacheRead`、
+`cacheWrite`、`free`、`notes`，并暴露 models-json 形状：
+
+```json
+{
+  "currency": "USD",
+  "unit": "per_1m_tokens",
+  "input": 0.1,
+  "output": 0.5,
+  "cacheRead": 0.01,
+  "cacheWrite": 0.125,
+  "baseline": {"input": 0.1, "output": 0.5, "cacheRead": 0.01, "cacheWrite": 0.125},
+  "tiers": [
+    {"minContextTokens": 100000, "baseline": {"input": 0.5, "output": 2.5}, "source": "models.dev"}
+  ],
+  "source": "models.dev",
+  "raw": {"modelsDev": {"...": "unmodified upstream cost"}}
+}
+```
+
+- 旧字段与 `baseline` 同值镜像；旧文档只写平铺字段仍然有效。缺失上游价格时
+  `baseline`/rates 保持 `null`/缺省、`tiers` 为空，不发明 0；`raw` 保留未改写的
+  上游价格（per-image/per-request/时间窗等非 token 面）。
+- 解析助手：`Pricing.EffectivePrice(contextTokens)`、`ModelView.EffectivePrice`
+  与 `EffectivePriceForContext` 返回给定上下文大小生效的基准价行：取
+  `minContextTokens <= contextTokens` 的最大分档；分档缺省字段逐项回落到更低
+  分档，最后回落到顶层 `baseline`；小于首个阈值（或负值）用 baseline；上下文
+  恰好等于 `minContextTokens` 时该分档生效。字段为 nil 表示未声明，不是 0。
+- `pricingKeys` 仍拒绝未知键；新增 `unit`、`baseline`、`tiers`、`source`、`raw`
+  的严格校验（baseline 非空、价格非负、tiers 按 `minContextTokens` 严格升序、
+  source 属 `models.dev|openrouter-models-json`）。
+
+### 9.5 测试锚点
+
+`internal/modelcfg/snapshot_test.go`、`snapshot_pricing_test.go`（校验/补丁/分档
+边界/缺失价格/优先级/快照 taxonomy），`internal/servicehost/snapshot_catalog_test.go`
+（真实模型服务 + `catalogPatch` 端到端、坏 patch fail closed），
+`internal/harnessapi/snapshot_catalog_test.go`（`/v1/models` 与 `/v1/providers`
+投影 baseline/tiers/taxonomy/raw）。

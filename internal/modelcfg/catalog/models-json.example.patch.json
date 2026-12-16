@@ -1,0 +1,58 @@
+{
+  "$schema": "../schema/v1/patch.schema.json",
+  "patchVersion": "1",
+  "description": "Example consumer-side overrides for a local deployment. This file is never applied to dist/models.json; a consumer merges it over its embedded snapshot at load time.",
+  "overrides": [
+    {
+      "provider": "openai",
+      "id": "gpt-5.2",
+      "comment": "A negotiated input-token price. Output and cache prices keep the upstream values.",
+      "set": {
+        "pricing": {
+          "baseline": {
+            "input": 1.5
+          }
+        }
+      }
+    },
+    {
+      "provider": "openai",
+      "id": "text-embedding-3-small",
+      "comment": "A local contract price for embeddings.",
+      "set": {
+        "pricing": {
+          "baseline": {
+            "input": 0.01
+          }
+        }
+      }
+    },
+    {
+      "provider": "openrouter",
+      "id": "anthropic/claude-haiku-5.5",
+      "comment": "An explicitly replaced context-tier list: arrays replace, they are not element-merged.",
+      "set": {
+        "pricing": {
+          "baseline": {
+            "input": 0.1,
+            "output": 0.5,
+            "cacheRead": 0.01,
+            "cacheWrite": 0.125
+          },
+          "tiers": [
+            {
+              "minContextTokens": 200000,
+              "baseline": {
+                "input": 0.5,
+                "output": 2.5,
+                "cacheRead": 0.05,
+                "cacheWrite": 0.625
+              },
+              "source": "openrouter-models-json"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

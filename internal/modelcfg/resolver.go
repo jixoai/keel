@@ -27,7 +27,11 @@ func NewResolver(cat *Catalog, overlay Overlay) (*Resolver, error) {
 	if err != nil {
 		return nil, fmt.Errorf("modelcfg: resolve model configuration: %w", err)
 	}
-	return &Resolver{resolution: buildResolution(decoded)}, nil
+	snapshot := overlay.snapshot
+	if snapshot == nil {
+		snapshot = EmbeddedModelSnapshot()
+	}
+	return &Resolver{resolution: buildResolution(decoded, snapshot)}, nil
 }
 
 // Resolve returns the settings view and the executable registry projection.
@@ -103,10 +107,10 @@ func (r *Resolution) Settings() []ProviderView {
 // the settings view, the executable registry and the ModelFactory (whose
 // ambiguity scan walks the resolved providers) never see the hidden entry, so a
 // hidden id can neither execute nor leak through an ambiguity list.
-func buildResolution(doc document) Resolution {
+func buildResolution(doc document, snapshot *ModelCatalogSnapshot) Resolution {
 	resolution := Resolution{Providers: make([]ProviderView, 0, len(doc.providers))}
 	for _, provider := range doc.providers {
-		view := resolveProvider(provider, doc)
+		view := resolveProvider(provider, doc, snapshot)
 		if view.Visibility == VisibilityHidden {
 			continue
 		}
@@ -115,7 +119,7 @@ func buildResolution(doc document) Resolution {
 	return resolution
 }
 
-func resolveProvider(provider ProviderConfig, doc document) ProviderView {
+func resolveProvider(provider ProviderConfig, doc document, snapshot *ModelCatalogSnapshot) ProviderView {
 	visibility := provider.Visibility
 	if visibility == "" {
 		visibility = VisibilityVisible
@@ -147,7 +151,7 @@ func resolveProvider(provider ProviderConfig, doc document) ProviderView {
 
 	anySelectable := false
 	for _, modelID := range modelIDs {
-		model := resolveModel(provider, modelID, doc)
+		model := resolveModel(provider, modelID, doc, snapshot)
 		// Selectable means "can be chosen as a session model in the picker", so
 		// it additionally requires a family a client has a session surface for.
 		// A decision model is executable (the gateway answers it) but not
@@ -201,8 +205,8 @@ func providerSurface(provider ProviderConfig) (providerType, surfaceKind string)
 	return providerType, SurfaceKindForType(providerType)
 }
 
-func resolveModel(provider ProviderConfig, modelID string, doc document) ModelView {
-	config, exact := evaluateModelConfig(provider, modelID, doc)
+func resolveModel(provider ProviderConfig, modelID string, doc document, snapshot *ModelCatalogSnapshot) ModelView {
+	config, exact, snapshotMatched := evaluateModelConfigWithSnapshot(provider, modelID, doc, snapshot)
 	providerType, surfaceKind := providerSurface(provider)
 	// The provider taxonomy is what a model inherits when it declares nothing
 	// finer; the per-model family override below re-derives it when the model
@@ -270,7 +274,24 @@ func resolveModel(provider ProviderConfig, modelID string, doc document) ModelVi
 		options = *decoded.Options
 	}
 	pricing := clonePricing(decoded.Pricing)
-	issues, complete := modelIssues(decoded, providerType, enabled, exact)
+	if pricing != nil && pricing.Baseline != nil {
+		// Legacy flat fields mirror the baseline line; fill the absent ones so
+		// existing ModelView consumers see the snapshot price unchanged.
+		if pricing.Input == nil {
+			pricing.Input = copyPriceValue(pricing.Baseline.Input)
+		}
+		if pricing.Output == nil {
+			pricing.Output = copyPriceValue(pricing.Baseline.Output)
+		}
+		if pricing.CacheRead == nil {
+			pricing.CacheRead = copyPriceValue(pricing.Baseline.CacheRead)
+		}
+		if pricing.CacheWrite == nil {
+			pricing.CacheWrite = copyPriceValue(pricing.Baseline.CacheWrite)
+		}
+	}
+	effectiveExact := exact || snapshotMatched
+	issues, complete := modelIssues(decoded, providerType, enabled, effectiveExact)
 	// A capability-endpoint family is executable but not a session model; the
 	// issue explains the missing Selectable flag next to the model in Settings.
 	// It is not a completeness defect, so it never clears Executable.
@@ -295,7 +316,7 @@ func resolveModel(provider ProviderConfig, modelID string, doc document) ModelVi
 		Pricing:      pricing,
 		Enabled:      enabled,
 		Executable:   complete,
-		Baseline:     !exact,
+		Baseline:     !effectiveExact,
 		Issues:       issues,
 	}
 }
@@ -306,6 +327,27 @@ func resolveModel(provider ProviderConfig, modelID string, doc document) ModelVi
 func evaluateModelConfig(provider ProviderConfig, modelID string, doc document) (map[string]any, bool) {
 	merged := mergeModelRules(provider.ID, provider.API.Type, provider.API.BaseURL, modelID, doc, false)
 	return merged.config, merged.exact
+}
+
+// evaluateModelConfigWithSnapshot adds the embedded models-json facts as a
+// precise catalog layer: exact user rules stay strongest, snapshot facts beat
+// wildcard/baseline rules, and a snapshot match is an exact catalog fact (not a
+// baseline heuristic). No snapshot match leaves resolution unchanged.
+func evaluateModelConfigWithSnapshot(provider ProviderConfig, modelID string, doc document, snapshot *ModelCatalogSnapshot) (map[string]any, bool, bool) {
+	merged := mergeModelRules(provider.ID, provider.API.Type, provider.API.BaseURL, modelID, doc, false)
+	if snapshot == nil {
+		return merged.config, merged.exact, false
+	}
+	model, ok := snapshot.FindModel(provider.ID, modelID)
+	if !ok {
+		return merged.config, merged.exact, false
+	}
+	config := mergeJSONObjects(merged.config, snapshotModelConfig(model))
+	if merged.exact {
+		exactConfig := mergeExactModelRules(provider.ID, provider.API.Type, provider.API.BaseURL, modelID, doc)
+		config = mergeJSONObjects(config, exactConfig)
+	}
+	return config, merged.exact, true
 }
 
 // ruleMerge is one pass over the rule layers.
@@ -351,6 +393,17 @@ type ruleMerge struct {
 // globs included — so a declared group carries the value that actually wins,
 // even when a later family rule patches over the exact rule.
 func mergeModelRules(providerID, apiType, baseURL, modelID string, doc document, exactOnly bool) ruleMerge {
+	return mergeModelRulesMode(providerID, apiType, baseURL, modelID, doc, exactOnly, false)
+}
+
+// mergeExactModelRules returns the merged config of exact rules only (no glob
+// modelRules/modelApiRules/siteRules). It lets snapshot facts sit above
+// wildcard/baseline rules while exact user declarations still override them.
+func mergeExactModelRules(providerID, apiType, baseURL, modelID string, doc document) map[string]any {
+	return mergeModelRulesMode(providerID, apiType, baseURL, modelID, doc, false, true).config
+}
+
+func mergeModelRulesMode(providerID, apiType, baseURL, modelID string, doc document, exactOnly, exactRulesOnly bool) ruleMerge {
 	merged := ruleMerge{config: map[string]any{}}
 	addressed := DeclarationGroups{}
 	markAddressed := func(patch map[string]any) {
@@ -360,6 +413,9 @@ func mergeModelRules(providerID, apiType, baseURL, modelID string, doc document,
 	}
 
 	for _, rule := range doc.modelRules {
+		if exactRulesOnly && hasGlobWildcard(rule.match) {
+			continue
+		}
 		if !matchModelGlob(rule.match, modelID) {
 			continue
 		}
@@ -370,6 +426,9 @@ func mergeModelRules(providerID, apiType, baseURL, modelID string, doc document,
 		}
 	}
 	for _, rule := range doc.modelAPIRules {
+		if exactRulesOnly && hasGlobWildcard(rule.match) {
+			continue
+		}
 		if !matchModelGlob(rule.match, modelID) || !strings.EqualFold(rule.apiType, apiType) {
 			continue
 		}
@@ -381,6 +440,9 @@ func mergeModelRules(providerID, apiType, baseURL, modelID string, doc document,
 	}
 	if normalizedBaseURL := normalizeBaseURL(baseURL); normalizedBaseURL != "" {
 		for _, rule := range doc.siteRules {
+			if exactRulesOnly && hasGlobWildcard(rule.match) {
+				continue
+			}
 			if !matchModelGlob(rule.match, modelID) {
 				continue
 			}
@@ -693,17 +755,27 @@ func clonePricing(pricing *Pricing) *Pricing {
 		return nil
 	}
 	out := *pricing
-	copyPrice := func(price *float64) *float64 {
-		if price == nil {
-			return nil
-		}
-		value := *price
-		return &value
+	out.Input = copyPriceValue(pricing.Input)
+	out.Output = copyPriceValue(pricing.Output)
+	out.CacheRead = copyPriceValue(pricing.CacheRead)
+	out.CacheWrite = copyPriceValue(pricing.CacheWrite)
+	if pricing.Baseline != nil {
+		line := clonePriceLine(*pricing.Baseline)
+		out.Baseline = &line
 	}
-	out.Input = copyPrice(pricing.Input)
-	out.Output = copyPrice(pricing.Output)
-	out.CacheRead = copyPrice(pricing.CacheRead)
-	out.CacheWrite = copyPrice(pricing.CacheWrite)
+	if len(pricing.Tiers) > 0 {
+		out.Tiers = make([]PriceTier, len(pricing.Tiers))
+		for i, tier := range pricing.Tiers {
+			out.Tiers[i] = PriceTier{
+				MinContextTokens: tier.MinContextTokens,
+				Baseline:         clonePriceLine(tier.Baseline),
+				Source:           tier.Source,
+			}
+		}
+	}
+	if pricing.Raw != nil {
+		out.Raw = cloneJSONMap(pricing.Raw)
+	}
 	return &out
 }
 

@@ -15,7 +15,7 @@ var tenantRuleKeys = []string{"modelRules", "modelApiRules", "siteRules", "provi
 // of a tenant document: the rule sets, the providers, and the default
 // selection. schemaVersion is deliberately not part of it — declaring a schema
 // version configures nothing.
-var documentModelKeys = append([]string{"providers"}, append(tenantRuleKeys, "selection")...)
+var documentModelKeys = append([]string{"providers"}, append(tenantRuleKeys, "selection", "catalogPatch")...)
 
 // validateTenantDocument checks the shape of a sparse tenant overlay. Unlike
 // the catalog document it must NOT require completeness: a tenant entry is a

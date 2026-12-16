@@ -248,6 +248,46 @@ type Pricing struct {
 	// URL): at most 200 runes, no line breaks. It is display-only and never
 	// used for metering.
 	Notes string `json:"notes,omitempty"`
+	// Unit is the price denominator. It is optional for legacy flat price
+	// blocks; the models-json snapshot shape carries "per_1m_tokens".
+	Unit string `json:"unit,omitempty"`
+	// Baseline is the models-json baseline price line (the legacy flat fields
+	// above mirror its input/output/cacheRead/cacheWrite values when present).
+	// Nil means neither the flat fields nor the snapshot declared a base price.
+	Baseline *PriceLine `json:"baseline,omitempty"`
+	// Tiers are context-size overrides, ascending by MinContextTokens. A tier
+	// applies at or above its threshold; omitted fields fall back to the next
+	// lower tier and finally to Baseline.
+	Tiers []PriceTier `json:"tiers,omitempty"`
+	// Source names the upstream that supplied the baseline (models-json
+	// provenance). It stays absent when no baseline price was published.
+	Source string `json:"source,omitempty"`
+	// Raw keeps the unmodified upstream pricing objects (provenance and
+	// non-token facets such as per-image, per-request or time-window prices).
+	Raw map[string]any `json:"raw,omitempty"`
+}
+
+// PriceLine is one token-denominated price line, in the block's currency and
+// unit. A nil field is unspecified, never zero: a missing upstream price stays
+// absent rather than being invented.
+type PriceLine struct {
+	Input       *float64 `json:"input,omitempty"`
+	Output      *float64 `json:"output,omitempty"`
+	CacheRead   *float64 `json:"cacheRead,omitempty"`
+	CacheWrite  *float64 `json:"cacheWrite,omitempty"`
+	Reasoning   *float64 `json:"reasoning,omitempty"`
+	InputAudio  *float64 `json:"inputAudio,omitempty"`
+	OutputAudio *float64 `json:"outputAudio,omitempty"`
+}
+
+// PriceTier is one context-size price step in the models-json shape. The tier
+// applies when the request context is at or above MinContextTokens; choose the
+// highest applicable tier, then fall back field-by-field to lower tiers and the
+// baseline line for omitted fields.
+type PriceTier struct {
+	MinContextTokens int       `json:"minContextTokens"`
+	Baseline         PriceLine `json:"baseline"`
+	Source           string    `json:"source,omitempty"`
 }
 
 // EnumSpec maps each allowed value to a JSON Merge Patch template. Every value

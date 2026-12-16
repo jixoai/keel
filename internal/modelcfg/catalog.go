@@ -1069,7 +1069,10 @@ func validatePatchMap(patches map[string]any, allowEmptyKey bool) error {
 // per one million tokens (the unit every vendor sheet publishes), in the block's
 // currency. Nothing here is an execution fact: an unknown key is refused so a
 // typo (inputPrice, cost) can never silently record a price nobody reads.
-var pricingKeys = []string{"currency", "input", "output", "cacheRead", "cacheWrite", "free", "notes"}
+var pricingKeys = []string{"currency", "input", "output", "cacheRead", "cacheWrite", "free", "notes", "unit", "baseline", "tiers", "source", "raw"}
+
+// PriceLine vocabulary (models-json shape): token-denominated, per 1M tokens.
+var priceLineKeys = []string{"input", "output", "cacheRead", "cacheWrite", "reasoning", "inputAudio", "outputAudio"}
 
 // currencyPattern is the ISO-4217 shape: three upper-case letters. Membership is
 // not checked (a currency this build has no symbol for still formats as its
@@ -1078,7 +1081,9 @@ var currencyPattern = regexp.MustCompile(`^[A-Z]{3}$`)
 
 // validatePricingMap checks types and domains of a pricing block. Every field is
 // optional: a block that declares only `free: true` is legal, and a price is
-// never required for execution.
+// never required for execution. The models-json shape (currency/unit/baseline/
+// tiers/source/raw) is accepted beside the legacy flat fields; unknown keys are
+// still refused, so a typo can never silently record a price nobody reads.
 func validatePricingMap(pricing map[string]any) error {
 	if err := rejectUnknownKeys(pricing, pricingKeys...); err != nil {
 		return err
@@ -1090,13 +1095,55 @@ func validatePricingMap(pricing map[string]any) error {
 		}
 	}
 	for _, key := range []string{"input", "output", "cacheRead", "cacheWrite"} {
-		value, ok := pricing[key]
-		if !ok || value == nil {
-			continue
+		if err := validateOptionalPrice(pricing, key); err != nil {
+			return err
 		}
-		amount, ok := asFloat(value)
-		if !ok || amount < 0 {
-			return fmt.Errorf("%s must be a non-negative number (per 1M tokens)", key)
+	}
+	if value, ok := pricing["unit"]; ok && value != nil {
+		unit, ok := value.(string)
+		if !ok || unit != "per_1m_tokens" {
+			return errors.New("unit must be \"per_1m_tokens\"")
+		}
+	}
+	if value, ok := pricing["baseline"]; ok && value != nil {
+		line, ok := value.(map[string]any)
+		if !ok {
+			return errors.New("baseline must be an object or null")
+		}
+		if err := validatePriceLineMap(line); err != nil {
+			return fmt.Errorf("baseline: %w", err)
+		}
+	}
+	if value, ok := pricing["tiers"]; ok && value != nil {
+		items, ok := value.([]any)
+		if !ok {
+			return errors.New("tiers must be an array")
+		}
+		previous := -1
+		for i, item := range items {
+			tier, ok := item.(map[string]any)
+			if !ok {
+				return fmt.Errorf("tiers[%d] must be an object", i)
+			}
+			if err := validatePriceTierMap(tier); err != nil {
+				return fmt.Errorf("tiers[%d]: %w", i, err)
+			}
+			threshold, _ := asInt(tier["minContextTokens"])
+			if i > 0 && threshold <= previous {
+				return fmt.Errorf("tiers[%d].minContextTokens must be strictly ascending", i)
+			}
+			previous = threshold
+		}
+	}
+	if value, ok := pricing["source"]; ok && value != nil {
+		source, ok := value.(string)
+		if !ok || strings.TrimSpace(source) == "" {
+			return errors.New("source must be a non-empty string or null")
+		}
+	}
+	if value, ok := pricing["raw"]; ok && value != nil {
+		if _, ok := value.(map[string]any); !ok {
+			return errors.New("raw must be an object or null")
 		}
 	}
 	if value, ok := pricing["free"]; ok && value != nil {
@@ -1116,6 +1163,65 @@ func validatePricingMap(pricing map[string]any) error {
 		// an API write cannot store a note the settings surface cannot show.
 		if utf8.RuneCountInString(text) > 200 {
 			return errors.New("notes must be at most 200 characters")
+		}
+	}
+	return nil
+}
+
+func validateOptionalPrice(values map[string]any, key string) error {
+	value, ok := values[key]
+	if !ok || value == nil {
+		return nil
+	}
+	amount, ok := asFloat(value)
+	if !ok || amount < 0 {
+		return fmt.Errorf("%s must be a non-negative number (per 1M tokens)", key)
+	}
+	return nil
+}
+
+func validatePriceLineMap(line map[string]any) error {
+	if len(line) == 0 {
+		return errors.New("must declare at least one price field")
+	}
+	if err := rejectUnknownKeys(line, priceLineKeys...); err != nil {
+		return err
+	}
+	for _, key := range priceLineKeys {
+		if err := validateOptionalPrice(line, key); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validatePriceTierMap(tier map[string]any) error {
+	if err := rejectUnknownKeys(tier, "minContextTokens", "baseline", "source"); err != nil {
+		return err
+	}
+	rawThreshold, ok := tier["minContextTokens"]
+	if !ok {
+		return errors.New("minContextTokens is required")
+	}
+	threshold, ok := asInt(rawThreshold)
+	if !ok || threshold < 0 {
+		return errors.New("minContextTokens must be a non-negative integer")
+	}
+	rawBaseline, ok := tier["baseline"]
+	if !ok || rawBaseline == nil {
+		return errors.New("baseline is required")
+	}
+	baseline, ok := rawBaseline.(map[string]any)
+	if !ok {
+		return errors.New("baseline must be an object")
+	}
+	if err := validatePriceLineMap(baseline); err != nil {
+		return fmt.Errorf("baseline: %w", err)
+	}
+	if value, ok := tier["source"]; ok && value != nil {
+		source, ok := value.(string)
+		if !ok || strings.TrimSpace(source) == "" {
+			return errors.New("source must be a non-empty string")
 		}
 	}
 	return nil

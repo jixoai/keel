@@ -14,6 +14,9 @@ import (
 type Overlay struct {
 	patch     map[string]any
 	selection Selection
+	// snapshot is the embedded models-json snapshot with this overlay's
+	// optional catalogPatch applied. Nil means the unpatched embedded snapshot.
+	snapshot *ModelCatalogSnapshot
 }
 
 // Selection returns the default selection declared by the overlay, if any.
@@ -66,6 +69,23 @@ func OverlayFromDocument(raw []byte, legacy LegacyAgent) (Overlay, error) {
 	}
 
 	overlay := Overlay{patch: cloneJSONMap(doc), selection: selection}
+	// A local override for the embedded models-json snapshot lives in the
+	// tenant models document under catalogPatch (models-json patch v1). It is
+	// validated and applied here so a malformed patch fails closed before any
+	// resolution can use it.
+	if len(trimmed) > 0 {
+		var rawDoc map[string]json.RawMessage
+		if err := json.Unmarshal(trimmed, &rawDoc); err != nil {
+			return Overlay{}, fmt.Errorf("tenant document: %w", err)
+		}
+		if rawPatch, ok := rawDoc["catalogPatch"]; ok && !bytes.Equal(bytes.TrimSpace(rawPatch), []byte("null")) {
+			patched, err := EmbeddedModelSnapshot().ApplyPatch(rawPatch)
+			if err != nil {
+				return Overlay{}, fmt.Errorf("tenant document: catalogPatch: %w", err)
+			}
+			overlay.snapshot = patched
+		}
+	}
 	if documentDeclaresProviders(doc) {
 		return overlay, nil
 	}
