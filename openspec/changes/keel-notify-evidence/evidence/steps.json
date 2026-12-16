@@ -1,10 +1,10 @@
 {
   "lane": "keel-notify-e2e/browser+http",
-  "startedAt": "2026-12-16T03:04:02.180Z",
+  "startedAt": "2026-12-16T03:34:13.891Z",
   "base": "http://127.0.0.1:13798",
   "tenant": "00000000-0000-0000-0000-00000000a001",
   "account": "00000000-0000-0000-0000-00000000a002",
-  "commit": "FULL\nf0798098f0869487007ddfd44210504b3a6b47ee",
+  "commit": "be1b5ef5b16b01a328e8d9c0a5ece45ded8ad797",
   "steps": [
     {
       "label": "the VAPID route answers the public key and a subject",
@@ -62,7 +62,7 @@
       "ok": true,
       "detail": {
         "deviceId": "device-gone",
-        "disabledAt": "2026-12-17T04:04:01.959551Z",
+        "disabledAt": "2026-12-17T04:34:13.762467Z",
         "reason": "push_gone"
       }
     },
@@ -254,9 +254,9 @@
       "detail": {
         "exitCode": 1,
         "stderr": [
-          "{\"time\":\"2026-12-16T11:04:03.176445+08:00\",\"level\":\"INFO\",\"msg\":\"event notify listener not used; SQLite uses the in-process commit bus\"}",
-          "{\"time\":\"2026-12-16T11:04:03.188383+08:00\",\"level\":\"INFO\",\"msg\":\"store closed\"}",
-          "{\"time\":\"2026-12-16T11:04:03.188451+08:00\",\"level\":\"ERROR\",\"msg\":\"keel serve failed\",\"err\":\"web push configuration: webpush: the VAPID public key does not match the private key\"}"
+          "{\"time\":\"2026-12-16T11:34:14.3467+08:00\",\"level\":\"INFO\",\"msg\":\"event notify listener not used; SQLite uses the in-process commit bus\"}",
+          "{\"time\":\"2026-12-16T11:34:14.356709+08:00\",\"level\":\"INFO\",\"msg\":\"store closed\"}",
+          "{\"time\":\"2026-12-16T11:34:14.356749+08:00\",\"level\":\"ERROR\",\"msg\":\"keel serve failed\",\"err\":\"web push configuration: webpush: the VAPID public key does not match the private key\"}"
         ]
       }
     },
@@ -553,7 +553,7 @@
       "ok": true,
       "detail": {
         "deviceId": "device-gone",
-        "disabledAt": "2026-12-17T04:04:01.959551Z",
+        "disabledAt": "2026-12-17T04:34:13.762467Z",
         "reason": "push_gone"
       }
     },
@@ -724,9 +724,9 @@
       "detail": {
         "exitCode": 1,
         "stderr": [
-          "{\"time\":\"2026-12-16T11:04:03.176445+08:00\",\"level\":\"INFO\",\"msg\":\"event notify listener not used; SQLite uses the in-process commit bus\"}",
-          "{\"time\":\"2026-12-16T11:04:03.188383+08:00\",\"level\":\"INFO\",\"msg\":\"store closed\"}",
-          "{\"time\":\"2026-12-16T11:04:03.188451+08:00\",\"level\":\"ERROR\",\"msg\":\"keel serve failed\",\"err\":\"web push configuration: webpush: the VAPID public key does not match the private key\"}"
+          "{\"time\":\"2026-12-16T11:34:14.3467+08:00\",\"level\":\"INFO\",\"msg\":\"event notify listener not used; SQLite uses the in-process commit bus\"}",
+          "{\"time\":\"2026-12-16T11:34:14.356709+08:00\",\"level\":\"INFO\",\"msg\":\"store closed\"}",
+          "{\"time\":\"2026-12-16T11:34:14.356749+08:00\",\"level\":\"ERROR\",\"msg\":\"keel serve failed\",\"err\":\"web push configuration: webpush: the VAPID public key does not match the private key\"}"
         ]
       }
     },
@@ -887,5 +887,5 @@
   },
   "uncovered": [],
   "conclusion": "39/39 checks passed, 3 exempted (each with its reason)",
-  "finishedAt": "2026-12-16T03:04:13.658Z"
+  "finishedAt": "2026-12-16T03:34:23.717Z"
 }

@@ -1,32 +1,32 @@
 === RUN   TestUpdateAccountDisplayNameAuditedSQLite
---- PASS: TestUpdateAccountDisplayNameAuditedSQLite (0.42s)
+--- PASS: TestUpdateAccountDisplayNameAuditedSQLite (0.40s)
 === RUN   TestUpdateAccountDisplayNameAuditedPG
---- PASS: TestUpdateAccountDisplayNameAuditedPG (0.31s)
+--- PASS: TestUpdateAccountDisplayNameAuditedPG (0.29s)
 === RUN   TestSQLiteAccountAPIKeys
---- PASS: TestSQLiteAccountAPIKeys (0.41s)
+--- PASS: TestSQLiteAccountAPIKeys (0.40s)
 === RUN   TestSQLiteAccountAPIKeyAudit
---- PASS: TestSQLiteAccountAPIKeyAudit (0.20s)
+--- PASS: TestSQLiteAccountAPIKeyAudit (0.19s)
 === RUN   TestSQLiteCreateAccountWithAPIKeyIsAtomic
---- PASS: TestSQLiteCreateAccountWithAPIKeyIsAtomic (0.20s)
+--- PASS: TestSQLiteCreateAccountWithAPIKeyIsAtomic (0.21s)
 === RUN   TestSQLiteAccountKeyDetailNeverStoresPlaintext
---- PASS: TestSQLiteAccountKeyDetailNeverStoresPlaintext (0.22s)
+--- PASS: TestSQLiteAccountKeyDetailNeverStoresPlaintext (0.23s)
 === RUN   TestSQLiteSuperAdminCreateWithKeyAuditIsAtomic
---- PASS: TestSQLiteSuperAdminCreateWithKeyAuditIsAtomic (0.21s)
+--- PASS: TestSQLiteSuperAdminCreateWithKeyAuditIsAtomic (0.19s)
 === RUN   TestAccountAPIKeysStore
---- PASS: TestAccountAPIKeysStore (0.07s)
+--- PASS: TestAccountAPIKeysStore (0.08s)
 === RUN   TestCreateAccountWithAPIKeyIsAtomicPG
 --- PASS: TestCreateAccountWithAPIKeyIsAtomicPG (0.06s)
 === RUN   TestAuditReadUpperBoundIsExclusive
---- PASS: TestAuditReadUpperBoundIsExclusive (0.18s)
+--- PASS: TestAuditReadUpperBoundIsExclusive (0.21s)
 === RUN   TestAuthSessionStoreRoundTrip
---- PASS: TestAuthSessionStoreRoundTrip (0.08s)
+--- PASS: TestAuthSessionStoreRoundTrip (0.07s)
 === RUN   TestAuthSessionRejectsInvalidInput
 === RUN   TestAuthSessionRejectsInvalidInput/missing_tenant
 === RUN   TestAuthSessionRejectsInvalidInput/missing_session
 === RUN   TestAuthSessionRejectsInvalidInput/missing_account
 === RUN   TestAuthSessionRejectsInvalidInput/expiry_before_issue
 === RUN   TestAuthSessionRejectsInvalidInput/short_digest
---- PASS: TestAuthSessionRejectsInvalidInput (0.05s)
+--- PASS: TestAuthSessionRejectsInvalidInput (0.04s)
     --- PASS: TestAuthSessionRejectsInvalidInput/missing_tenant (0.00s)
     --- PASS: TestAuthSessionRejectsInvalidInput/missing_session (0.00s)
     --- PASS: TestAuthSessionRejectsInvalidInput/missing_account (0.00s)
@@ -37,121 +37,121 @@
 === RUN   TestBootstrapTokenOnceAndAtomicSuperAdmin
 --- PASS: TestBootstrapTokenOnceAndAtomicSuperAdmin (0.05s)
 === RUN   TestAuthEventsAuditAndDerivedFacts
---- PASS: TestAuthEventsAuditAndDerivedFacts (0.06s)
+--- PASS: TestAuthEventsAuditAndDerivedFacts (0.05s)
 === RUN   TestResetChangeDisableLifecycle
 --- PASS: TestResetChangeDisableLifecycle (0.06s)
 === RUN   TestSuperAdminCannotBeDisabled
---- PASS: TestSuperAdminCannotBeDisabled (0.06s)
+--- PASS: TestSuperAdminCannotBeDisabled (0.05s)
 === RUN   TestSQLiteAbortIncompleteBlob
---- PASS: TestSQLiteAbortIncompleteBlob (0.43s)
+--- PASS: TestSQLiteAbortIncompleteBlob (0.42s)
 === RUN   TestPostgresAbortIncompleteBlob
 --- PASS: TestPostgresAbortIncompleteBlob (0.07s)
 === RUN   TestAddRefToleratesConcurrentSweepDelete
---- PASS: TestAddRefToleratesConcurrentSweepDelete (0.08s)
+--- PASS: TestAddRefToleratesConcurrentSweepDelete (0.06s)
 === RUN   TestBoardChannelMetaLifecyclePG
---- PASS: TestBoardChannelMetaLifecyclePG (0.10s)
+--- PASS: TestBoardChannelMetaLifecyclePG (0.07s)
 === RUN   TestBoardChannelMetaLifecycleSQLite
---- PASS: TestBoardChannelMetaLifecycleSQLite (0.51s)
+--- PASS: TestBoardChannelMetaLifecycleSQLite (0.39s)
 === RUN   TestPGUpdateBotWithGrantReplacementRevokes
---- PASS: TestPGUpdateBotWithGrantReplacementRevokes (0.08s)
+--- PASS: TestPGUpdateBotWithGrantReplacementRevokes (0.07s)
 === RUN   TestPGUpdateBotWithGrantReplacementRejectsSharedProfile
---- PASS: TestPGUpdateBotWithGrantReplacementRejectsSharedProfile (0.07s)
+--- PASS: TestPGUpdateBotWithGrantReplacementRejectsSharedProfile (0.06s)
 === RUN   TestSQLiteUpdateBotWithGrantReplacementIsAtomic
---- PASS: TestSQLiteUpdateBotWithGrantReplacementIsAtomic (0.23s)
+--- PASS: TestSQLiteUpdateBotWithGrantReplacementIsAtomic (0.21s)
 === RUN   TestSQLiteUpdateBotWithGrantReplacementRefusesNonBotAccount
---- PASS: TestSQLiteUpdateBotWithGrantReplacementRefusesNonBotAccount (0.20s)
+--- PASS: TestSQLiteUpdateBotWithGrantReplacementRefusesNonBotAccount (0.21s)
 === RUN   TestSQLiteGrantExclusivityIsNotLimitedToAPage
---- PASS: TestSQLiteGrantExclusivityIsNotLimitedToAPage (0.33s)
+--- PASS: TestSQLiteGrantExclusivityIsNotLimitedToAPage (0.36s)
 === RUN   TestSQLiteCreateAccountGrantsIsAllOrNothing
---- PASS: TestSQLiteCreateAccountGrantsIsAllOrNothing (0.20s)
+--- PASS: TestSQLiteCreateAccountGrantsIsAllOrNothing (0.33s)
 === RUN   TestSQLiteGrantReplacementRollsBackWhenBotWriteFails
---- PASS: TestSQLiteGrantReplacementRollsBackWhenBotWriteFails (0.18s)
+--- PASS: TestSQLiteGrantReplacementRollsBackWhenBotWriteFails (0.24s)
 === RUN   TestSQLiteGrantReplacementRevokesRemovedKeys
---- PASS: TestSQLiteGrantReplacementRevokesRemovedKeys (0.21s)
+--- PASS: TestSQLiteGrantReplacementRevokesRemovedKeys (0.23s)
 === RUN   TestBotMediaModelsRoundTrip
 --- PASS: TestBotMediaModelsRoundTrip (0.05s)
 === RUN   TestBotMediaModelsRoundTripSQLite
---- PASS: TestBotMediaModelsRoundTripSQLite (0.17s)
+--- PASS: TestBotMediaModelsRoundTripSQLite (0.24s)
 === RUN   TestBotMediaModelsDefaultEmpty
 === RUN   TestBotMediaModelsDefaultEmpty/sqlite
 === RUN   TestBotMediaModelsDefaultEmpty/postgres
---- PASS: TestBotMediaModelsDefaultEmpty (0.26s)
-    --- PASS: TestBotMediaModelsDefaultEmpty/sqlite (0.21s)
-    --- PASS: TestBotMediaModelsDefaultEmpty/postgres (0.05s)
+--- PASS: TestBotMediaModelsDefaultEmpty (0.31s)
+    --- PASS: TestBotMediaModelsDefaultEmpty/sqlite (0.20s)
+    --- PASS: TestBotMediaModelsDefaultEmpty/postgres (0.11s)
 === RUN   TestBotMediaModelsDocumentMustBeJSONObject
 === RUN   TestBotMediaModelsDocumentMustBeJSONObject/sqlite
 === RUN   TestBotMediaModelsDocumentMustBeJSONObject/postgres
---- PASS: TestBotMediaModelsDocumentMustBeJSONObject (0.26s)
-    --- PASS: TestBotMediaModelsDocumentMustBeJSONObject/sqlite (0.21s)
-    --- PASS: TestBotMediaModelsDocumentMustBeJSONObject/postgres (0.05s)
+--- PASS: TestBotMediaModelsDocumentMustBeJSONObject (0.34s)
+    --- PASS: TestBotMediaModelsDocumentMustBeJSONObject/sqlite (0.26s)
+    --- PASS: TestBotMediaModelsDocumentMustBeJSONObject/postgres (0.07s)
 === RUN   TestProvidersReferencingMediaModels
 === RUN   TestProvidersReferencingMediaModels/sqlite
 === RUN   TestProvidersReferencingMediaModels/postgres
---- PASS: TestProvidersReferencingMediaModels (0.28s)
-    --- PASS: TestProvidersReferencingMediaModels/sqlite (0.21s)
-    --- PASS: TestProvidersReferencingMediaModels/postgres (0.07s)
+--- PASS: TestProvidersReferencingMediaModels (0.32s)
+    --- PASS: TestProvidersReferencingMediaModels/sqlite (0.27s)
+    --- PASS: TestProvidersReferencingMediaModels/postgres (0.04s)
 === RUN   TestProvidersReferencingProviderScansBots
 --- PASS: TestProvidersReferencingProviderScansBots (0.05s)
 === RUN   TestUpdateBotWithGrantReplacementKeepsIdentityFacts
---- PASS: TestUpdateBotWithGrantReplacementKeepsIdentityFacts (0.09s)
+--- PASS: TestUpdateBotWithGrantReplacementKeepsIdentityFacts (0.06s)
 === RUN   TestSQLiteBrowserPortJournalOnlyUnknownAndIsolation
---- PASS: TestSQLiteBrowserPortJournalOnlyUnknownAndIsolation (0.45s)
+--- PASS: TestSQLiteBrowserPortJournalOnlyUnknownAndIsolation (0.42s)
 === RUN   TestSQLiteBrowserPortJournalListReconcilePurge
---- PASS: TestSQLiteBrowserPortJournalListReconcilePurge (0.19s)
+--- PASS: TestSQLiteBrowserPortJournalListReconcilePurge (0.28s)
 === RUN   TestBrowserPortJournalIsInReadinessContract
 --- PASS: TestBrowserPortJournalIsInReadinessContract (0.00s)
 === RUN   TestPGBrowserPortJournalSchemaAndReads
---- PASS: TestPGBrowserPortJournalSchemaAndReads (0.07s)
+--- PASS: TestPGBrowserPortJournalSchemaAndReads (0.08s)
 === RUN   TestPGBrowserPortJournalRLSIsolation
---- PASS: TestPGBrowserPortJournalRLSIsolation (0.05s)
+--- PASS: TestPGBrowserPortJournalRLSIsolation (0.04s)
 === RUN   TestPostgresCommandInvocations
---- PASS: TestPostgresCommandInvocations (0.07s)
+--- PASS: TestPostgresCommandInvocations (0.06s)
 === RUN   TestCommandInvocationsIsInRLS
 --- PASS: TestCommandInvocationsIsInRLS (0.00s)
 === RUN   TestPostgresCommandDecisionCAS
---- PASS: TestPostgresCommandDecisionCAS (0.04s)
+--- PASS: TestPostgresCommandDecisionCAS (0.05s)
 === RUN   TestPostgresCommandLeaseReclaim
 --- PASS: TestPostgresCommandLeaseReclaim (0.18s)
 === RUN   TestPostgresCommandInvocationsRLSPolicy
---- PASS: TestPostgresCommandInvocationsRLSPolicy (0.04s)
+--- PASS: TestPostgresCommandInvocationsRLSPolicy (0.05s)
 === RUN   TestCompactionTasksSchemaAndRLS
---- PASS: TestCompactionTasksSchemaAndRLS (0.05s)
+--- PASS: TestCompactionTasksSchemaAndRLS (0.04s)
 === RUN   TestMCPOAuthRefreshLockRefusesNonLeaseBackend
 --- PASS: TestMCPOAuthRefreshLockRefusesNonLeaseBackend (0.00s)
 === RUN   TestPoolSeamsRefuseNonPostgresBackend
 --- PASS: TestPoolSeamsRefuseNonPostgresBackend (0.00s)
 === RUN   TestSQLiteDeviceDependencyPlanAndForceCascade
---- PASS: TestSQLiteDeviceDependencyPlanAndForceCascade (0.20s)
+--- PASS: TestSQLiteDeviceDependencyPlanAndForceCascade (0.25s)
 === RUN   TestPGDeviceDependencyPlanAndForceCascade
---- PASS: TestPGDeviceDependencyPlanAndForceCascade (0.15s)
+--- PASS: TestPGDeviceDependencyPlanAndForceCascade (0.12s)
 === RUN   TestSQLiteDeviceDependencyRootOnlyNeedsNoForce
---- PASS: TestSQLiteDeviceDependencyRootOnlyNeedsNoForce (0.23s)
+--- PASS: TestSQLiteDeviceDependencyRootOnlyNeedsNoForce (0.20s)
 === RUN   TestPGDeviceDependencyRootOnlyNeedsNoForce
---- PASS: TestPGDeviceDependencyRootOnlyNeedsNoForce (0.09s)
+--- PASS: TestPGDeviceDependencyRootOnlyNeedsNoForce (0.10s)
 === RUN   TestSQLiteDeviceDependencyRollbackOnInjectedFailure
---- PASS: TestSQLiteDeviceDependencyRollbackOnInjectedFailure (0.24s)
+--- PASS: TestSQLiteDeviceDependencyRollbackOnInjectedFailure (0.20s)
 === RUN   TestPGDeviceDependencyRollbackOnInjectedFailure
---- PASS: TestPGDeviceDependencyRollbackOnInjectedFailure (0.11s)
+--- PASS: TestPGDeviceDependencyRollbackOnInjectedFailure (0.10s)
 === RUN   TestSQLiteDeviceDependencyChangedRefusesStalePlan
---- PASS: TestSQLiteDeviceDependencyChangedRefusesStalePlan (0.22s)
+--- PASS: TestSQLiteDeviceDependencyChangedRefusesStalePlan (0.18s)
 === RUN   TestPGDeviceDependencyChangedRefusesStalePlan
---- PASS: TestPGDeviceDependencyChangedRefusesStalePlan (0.10s)
+--- PASS: TestPGDeviceDependencyChangedRefusesStalePlan (0.11s)
 === RUN   TestPGDeviceDependencyConcurrentSelectionNeverCascades
 --- PASS: TestPGDeviceDependencyConcurrentSelectionNeverCascades (1.08s)
 === RUN   TestPGDeviceStoreCreateGetListAndProbe
---- PASS: TestPGDeviceStoreCreateGetListAndProbe (0.07s)
+--- PASS: TestPGDeviceStoreCreateGetListAndProbe (0.09s)
 === RUN   TestPGDeviceStoreCrossTenantIsolation
---- PASS: TestPGDeviceStoreCrossTenantIsolation (0.07s)
+--- PASS: TestPGDeviceStoreCrossTenantIsolation (0.05s)
 === RUN   TestDeviceSchemaAndRLS
---- PASS: TestDeviceSchemaAndRLS (0.04s)
+--- PASS: TestDeviceSchemaAndRLS (0.05s)
 === RUN   TestSQLiteDeviceCreateGetListAndProbe
---- PASS: TestSQLiteDeviceCreateGetListAndProbe (0.49s)
+--- PASS: TestSQLiteDeviceCreateGetListAndProbe (0.43s)
 === RUN   TestSQLiteDeviceAddRequiresAnExistingOwnerBot
---- PASS: TestSQLiteDeviceAddRequiresAnExistingOwnerBot (0.21s)
+--- PASS: TestSQLiteDeviceAddRequiresAnExistingOwnerBot (0.18s)
 === RUN   TestSQLiteDeviceRefusesAnInconsistentRootAddress
---- PASS: TestSQLiteDeviceRefusesAnInconsistentRootAddress (0.25s)
+--- PASS: TestSQLiteDeviceRefusesAnInconsistentRootAddress (0.23s)
 === RUN   TestSQLiteDeviceRefusesAnUnknownStatus
---- PASS: TestSQLiteDeviceRefusesAnUnknownStatus (0.19s)
+--- PASS: TestSQLiteDeviceRefusesAnUnknownStatus (0.22s)
 === RUN   TestSessionEventBusCoalescesAndIsolates
 --- PASS: TestSessionEventBusCoalescesAndIsolates (0.04s)
 === RUN   TestPGIdentityBlobLifecycleProjectAndBot
@@ -159,20 +159,20 @@
 === RUN   TestPGIdentityBlobAttachDetachSerialized
 --- PASS: TestPGIdentityBlobAttachDetachSerialized (0.32s)
 === RUN   TestPGIdentityBlobConcurrentLastDetachSerialized
---- PASS: TestPGIdentityBlobConcurrentLastDetachSerialized (0.34s)
+--- PASS: TestPGIdentityBlobConcurrentLastDetachSerialized (0.32s)
 === RUN   TestSQLiteCrossStoreIdentityWakeup
---- PASS: TestSQLiteCrossStoreIdentityWakeup (1.78s)
+--- PASS: TestSQLiteCrossStoreIdentityWakeup (1.75s)
 === RUN   TestSQLiteIdentityAndSessionSubscribersShareOneProbe
 --- PASS: TestSQLiteIdentityAndSessionSubscribersShareOneProbe (0.22s)
 === RUN   TestSQLiteTenantWatchRecoversAfterProbeDeath
---- PASS: TestSQLiteTenantWatchRecoversAfterProbeDeath (0.66s)
+--- PASS: TestSQLiteTenantWatchRecoversAfterProbeDeath (0.68s)
 === RUN   TestSQLiteTenantWatchRecoversAfterStartFailure
-2026/12/16 11:01:08 WARN session event cross-process watcher unavailable; retrying with backoff tenant_id=3e60b0d7-7bf7-4d6b-99c9-97acdea6ad3f err="injected transient start failure"
---- PASS: TestSQLiteTenantWatchRecoversAfterStartFailure (0.43s)
+2026/12/16 11:31:21 WARN session event cross-process watcher unavailable; retrying with backoff tenant_id=f2894589-d408-4e64-80af-835bc6cd7089 err="injected transient start failure"
+--- PASS: TestSQLiteTenantWatchRecoversAfterStartFailure (0.46s)
 === RUN   TestSQLiteTenantWatchStartBaselineWakes
---- PASS: TestSQLiteTenantWatchStartBaselineWakes (0.47s)
+--- PASS: TestSQLiteTenantWatchStartBaselineWakes (0.48s)
 === RUN   TestIdentitySchemaMigratesWithRLS
---- PASS: TestIdentitySchemaMigratesWithRLS (0.07s)
+--- PASS: TestIdentitySchemaMigratesWithRLS (0.08s)
 === RUN   TestIdentityRLSIsolatesTenants
 --- PASS: TestIdentityRLSIsolatesTenants (0.08s)
 === RUN   TestAccountStoreRoundTrip
@@ -180,51 +180,51 @@
 === RUN   TestRoleProfileBotStore
 --- PASS: TestRoleProfileBotStore (0.06s)
 === RUN   TestTeamBotStoreAndRevisionGuard
---- PASS: TestTeamBotStoreAndRevisionGuard (0.05s)
+--- PASS: TestTeamBotStoreAndRevisionGuard (0.04s)
 === RUN   TestPermissionGroupsAndGrantsStore
---- PASS: TestPermissionGroupsAndGrantsStore (0.05s)
+--- PASS: TestPermissionGroupsAndGrantsStore (0.06s)
 === RUN   TestResourceRelationsStore
---- PASS: TestResourceRelationsStore (0.05s)
+--- PASS: TestResourceRelationsStore (0.04s)
 === RUN   TestBotAPIKeysStore
 --- PASS: TestBotAPIKeysStore (0.06s)
 === RUN   TestBotOwnerBindingRejectsStaleProfileAccount
 --- PASS: TestBotOwnerBindingRejectsStaleProfileAccount (0.05s)
 === RUN   TestBotDefaultReasoningAndAvatarStore
---- PASS: TestBotDefaultReasoningAndAvatarStore (0.05s)
+--- PASS: TestBotDefaultReasoningAndAvatarStore (0.06s)
 === RUN   TestBashJobsSchemaAndRLS
 --- PASS: TestBashJobsSchemaAndRLS (0.04s)
 === RUN   TestLegacyTablesAreRetired
---- PASS: TestLegacyTablesAreRetired (0.04s)
+--- PASS: TestLegacyTablesAreRetired (0.05s)
 === RUN   TestLegacyRowsRefuseStartup
 === RUN   TestLegacyRowsRefuseStartup/agents
 === RUN   TestLegacyRowsRefuseStartup/agent_teams
 === RUN   TestLegacyRowsRefuseStartup/api_keys
---- PASS: TestLegacyRowsRefuseStartup (0.09s)
-    --- PASS: TestLegacyRowsRefuseStartup/agents (0.02s)
-    --- PASS: TestLegacyRowsRefuseStartup/agent_teams (0.02s)
+--- PASS: TestLegacyRowsRefuseStartup (0.07s)
+    --- PASS: TestLegacyRowsRefuseStartup/agents (0.01s)
+    --- PASS: TestLegacyRowsRefuseStartup/agent_teams (0.01s)
     --- PASS: TestLegacyRowsRefuseStartup/api_keys (0.01s)
 === RUN   TestLegacyEmptyTableIsDropped
 --- PASS: TestLegacyEmptyTableIsDropped (0.06s)
 === RUN   TestLegacyPluginRowsRefuseStartup
---- PASS: TestLegacyPluginRowsRefuseStartup (0.06s)
+--- PASS: TestLegacyPluginRowsRefuseStartup (0.07s)
 === RUN   TestLegacyEmptyPluginTableIsDropped
---- PASS: TestLegacyEmptyPluginTableIsDropped (0.07s)
+--- PASS: TestLegacyEmptyPluginTableIsDropped (0.06s)
 === RUN   TestMovedPluginRowsRefuseStartup
 --- PASS: TestMovedPluginRowsRefuseStartup (0.06s)
 === RUN   TestMovedPluginEmptyTablesAreDropped
---- PASS: TestMovedPluginEmptyTablesAreDropped (0.06s)
+--- PASS: TestMovedPluginEmptyTablesAreDropped (0.07s)
 === RUN   TestMCPAppAuditSchemaAndRLS
---- PASS: TestMCPAppAuditSchemaAndRLS (0.05s)
+--- PASS: TestMCPAppAuditSchemaAndRLS (0.03s)
 === RUN   TestMCPAppAuditAppendAndList
---- PASS: TestMCPAppAuditAppendAndList (0.04s)
+--- PASS: TestMCPAppAuditAppendAndList (0.05s)
 === RUN   TestMCPAppAuditTenantIsolation
---- PASS: TestMCPAppAuditTenantIsolation (0.05s)
+--- PASS: TestMCPAppAuditTenantIsolation (0.09s)
 === RUN   TestMCPAppContextSchemaAndRLS
---- PASS: TestMCPAppContextSchemaAndRLS (0.05s)
+--- PASS: TestMCPAppContextSchemaAndRLS (0.04s)
 === RUN   TestMCPAppContextUpsertOverwrites
---- PASS: TestMCPAppContextUpsertOverwrites (0.03s)
+--- PASS: TestMCPAppContextUpsertOverwrites (0.05s)
 === RUN   TestMCPAppContextBoundsAndValidation
---- PASS: TestMCPAppContextBoundsAndValidation (0.03s)
+--- PASS: TestMCPAppContextBoundsAndValidation (0.04s)
 === RUN   TestSecretBoxRoundTrip
 --- PASS: TestSecretBoxRoundTrip (0.00s)
 === RUN   TestSecretKeyFormats
@@ -232,7 +232,7 @@
 === RUN   TestMCPOAuthCredentialsEncryptedAtRest
 --- PASS: TestMCPOAuthCredentialsEncryptedAtRest (0.04s)
 === RUN   TestMCPOAuthPendingLifecycle
---- PASS: TestMCPOAuthPendingLifecycle (0.04s)
+--- PASS: TestMCPOAuthPendingLifecycle (0.05s)
 === RUN   TestMCPOAuthRefreshLock
 --- PASS: TestMCPOAuthRefreshLock (0.28s)
 === RUN   TestMCPOAuthRefreshLockCallbackError
@@ -240,15 +240,15 @@
 === RUN   TestMCPOAuthRefreshLockDoesNotExhaustMainPool
 --- PASS: TestMCPOAuthRefreshLockDoesNotExhaustMainPool (0.04s)
 === RUN   TestMCPOAuthPendingAtomicConsume
---- PASS: TestMCPOAuthPendingAtomicConsume (0.05s)
+--- PASS: TestMCPOAuthPendingAtomicConsume (0.04s)
 === RUN   TestMCPOAuthPendingSingleActive
 --- PASS: TestMCPOAuthPendingSingleActive (0.06s)
 === RUN   TestMCPOAuthPendingPrune
---- PASS: TestMCPOAuthPendingPrune (0.05s)
+--- PASS: TestMCPOAuthPendingPrune (0.04s)
 === RUN   TestMCPOAuthPendingPruneConcurrent
---- PASS: TestMCPOAuthPendingPruneConcurrent (0.06s)
+--- PASS: TestMCPOAuthPendingPruneConcurrent (0.07s)
 === RUN   TestMCPOAuthLockPoolBudgetAndTimeouts
---- PASS: TestMCPOAuthLockPoolBudgetAndTimeouts (0.05s)
+--- PASS: TestMCPOAuthLockPoolBudgetAndTimeouts (0.06s)
 === RUN   TestMCPOAuthCredentialsBoundToRow
 --- PASS: TestMCPOAuthCredentialsBoundToRow (0.05s)
 === RUN   TestMigrateKeepsCrossSessionRequestIDs
@@ -258,11 +258,11 @@
 === RUN   TestMigrateTransactionRunsWithoutStatementTimeout
 --- PASS: TestMigrateTransactionRunsWithoutStatementTimeout (0.05s)
 === RUN   TestModelSettingsReadWriteAndHistory
---- PASS: TestModelSettingsReadWriteAndHistory (0.05s)
+--- PASS: TestModelSettingsReadWriteAndHistory (0.04s)
 === RUN   TestModelSettingsRevisionMonotonicAcrossReset
---- PASS: TestModelSettingsRevisionMonotonicAcrossReset (0.06s)
+--- PASS: TestModelSettingsRevisionMonotonicAcrossReset (0.05s)
 === RUN   TestModelSettingsCrossTenantIsolation
---- PASS: TestModelSettingsCrossTenantIsolation (0.05s)
+--- PASS: TestModelSettingsCrossTenantIsolation (0.04s)
 === RUN   TestModelSettingsExpectedRevisionGuard
 --- PASS: TestModelSettingsExpectedRevisionGuard (0.05s)
 === RUN   TestPGNotificationDeviceUpsertBranches
@@ -274,19 +274,19 @@
 === RUN   TestPGNotificationDeviceTouchThrottle
 --- PASS: TestPGNotificationDeviceTouchThrottle (0.05s)
 === RUN   TestPGNotificationDeviceConcurrentUpsert
---- PASS: TestPGNotificationDeviceConcurrentUpsert (0.10s)
+--- PASS: TestPGNotificationDeviceConcurrentUpsert (0.07s)
 === RUN   TestPGNotificationDeviceActiveAndGone
---- PASS: TestPGNotificationDeviceActiveAndGone (0.06s)
+--- PASS: TestPGNotificationDeviceActiveAndGone (0.05s)
 === RUN   TestPGNotificationDeviceSchemaAndRLS
---- PASS: TestPGNotificationDeviceSchemaAndRLS (0.04s)
+--- PASS: TestPGNotificationDeviceSchemaAndRLS (0.03s)
 === RUN   TestSQLiteNotificationDeviceUpsertBranches
---- PASS: TestSQLiteNotificationDeviceUpsertBranches (0.44s)
+--- PASS: TestSQLiteNotificationDeviceUpsertBranches (0.39s)
 === RUN   TestSQLiteNotificationDeviceListPagination
---- PASS: TestSQLiteNotificationDeviceListPagination (0.22s)
+--- PASS: TestSQLiteNotificationDeviceListPagination (0.24s)
 === RUN   TestSQLiteNotificationDeviceDisableIdempotence
---- PASS: TestSQLiteNotificationDeviceDisableIdempotence (0.22s)
+--- PASS: TestSQLiteNotificationDeviceDisableIdempotence (0.23s)
 === RUN   TestSQLiteNotificationDeviceTouchThrottle
---- PASS: TestSQLiteNotificationDeviceTouchThrottle (0.47s)
+--- PASS: TestSQLiteNotificationDeviceTouchThrottle (0.39s)
 === RUN   TestSQLiteNotificationDeviceConcurrentUpsert
 --- PASS: TestSQLiteNotificationDeviceConcurrentUpsert (0.21s)
 === RUN   TestSQLiteNotificationDeviceActiveAndGone
@@ -298,35 +298,35 @@
 === RUN   TestPendingInputsProjectionFollowsConsumptionAndWithdraw
 --- PASS: TestPendingInputsProjectionFollowsConsumptionAndWithdraw (0.06s)
 === RUN   TestEditPendingInputIsIdempotentAndPreservesOmittedFields
---- PASS: TestEditPendingInputIsIdempotentAndPreservesOmittedFields (0.04s)
+--- PASS: TestEditPendingInputIsIdempotentAndPreservesOmittedFields (0.05s)
 === RUN   TestEditAndWithdrawRefuseConsumedInputs
 --- PASS: TestEditAndWithdrawRefuseConsumedInputs (0.05s)
 === RUN   TestPendingInputsFreezeDerivationOrder
---- PASS: TestPendingInputsFreezeDerivationOrder (0.06s)
+--- PASS: TestPendingInputsFreezeDerivationOrder (0.05s)
 === RUN   TestPendingInputsSurviveReopen
---- PASS: TestPendingInputsSurviveReopen (0.29s)
+--- PASS: TestPendingInputsSurviveReopen (0.24s)
 === RUN   TestPlacementSchemaMigratesWithRLS
---- PASS: TestPlacementSchemaMigratesWithRLS (0.06s)
+--- PASS: TestPlacementSchemaMigratesWithRLS (0.07s)
 === RUN   TestPlacementRLSIsolatesTenants
---- PASS: TestPlacementRLSIsolatesTenants (0.07s)
+--- PASS: TestPlacementRLSIsolatesTenants (0.05s)
 === RUN   TestSQLitePluginActionEnqueueIsIdempotent
---- PASS: TestSQLitePluginActionEnqueueIsIdempotent (0.26s)
+--- PASS: TestSQLitePluginActionEnqueueIsIdempotent (0.20s)
 === RUN   TestSQLitePluginActionClaimHasOneWinner
---- PASS: TestSQLitePluginActionClaimHasOneWinner (0.22s)
+--- PASS: TestSQLitePluginActionClaimHasOneWinner (0.19s)
 === RUN   TestSQLitePluginActionSettleAndStaleOwner
---- PASS: TestSQLitePluginActionSettleAndStaleOwner (0.21s)
+--- PASS: TestSQLitePluginActionSettleAndStaleOwner (0.24s)
 === RUN   TestSQLitePluginActionLeaseExpiryAndResolve
---- PASS: TestSQLitePluginActionLeaseExpiryAndResolve (0.33s)
+--- PASS: TestSQLitePluginActionLeaseExpiryAndResolve (0.36s)
 === RUN   TestSQLitePluginActionRetryBudget
---- PASS: TestSQLitePluginActionRetryBudget (0.20s)
+--- PASS: TestSQLitePluginActionRetryBudget (0.22s)
 === RUN   TestSQLitePluginActionTenantIsolation
---- PASS: TestSQLitePluginActionTenantIsolation (0.38s)
+--- PASS: TestSQLitePluginActionTenantIsolation (0.42s)
 === RUN   TestSQLitePluginActionRestartRecovery
---- PASS: TestSQLitePluginActionRestartRecovery (0.29s)
+--- PASS: TestSQLitePluginActionRestartRecovery (0.32s)
 === RUN   TestSQLitePluginActionEnqueueDefaultsPending
---- PASS: TestSQLitePluginActionEnqueueDefaultsPending (0.21s)
+--- PASS: TestSQLitePluginActionEnqueueDefaultsPending (0.22s)
 === RUN   TestSQLitePluginActionStartupRecoveryLiveLease
---- PASS: TestSQLitePluginActionStartupRecoveryLiveLease (0.20s)
+--- PASS: TestSQLitePluginActionStartupRecoveryLiveLease (0.24s)
 === RUN   TestPGPluginActionTasks
 --- PASS: TestPGPluginActionTasks (0.14s)
 === RUN   TestReadyCoversPluginOwnedSchema
@@ -334,35 +334,35 @@
 === RUN   TestPluginSplitSchemaIsBreaking
 --- PASS: TestPluginSplitSchemaIsBreaking (0.04s)
 === RUN   TestLegacyPluginInventoryAdoptsIntoPluginTenant
---- PASS: TestLegacyPluginInventoryAdoptsIntoPluginTenant (0.42s)
+--- PASS: TestLegacyPluginInventoryAdoptsIntoPluginTenant (0.40s)
 === RUN   TestPluginInventoryRoundTrip
---- PASS: TestPluginInventoryRoundTrip (0.08s)
+--- PASS: TestPluginInventoryRoundTrip (0.05s)
 === RUN   TestPluginAuditTrail
---- PASS: TestPluginAuditTrail (0.04s)
+--- PASS: TestPluginAuditTrail (0.05s)
 === RUN   TestPluginAuditRequiresIdentity
 --- PASS: TestPluginAuditRequiresIdentity (0.04s)
 === RUN   TestPostgresCoreSubsetRegression
---- PASS: TestPostgresCoreSubsetRegression (0.08s)
+--- PASS: TestPostgresCoreSubsetRegression (0.07s)
 === RUN   TestPostgresTaskCardUpsertDoesNotRollBackNewerParent
---- PASS: TestPostgresTaskCardUpsertDoesNotRollBackNewerParent (0.05s)
+--- PASS: TestPostgresTaskCardUpsertDoesNotRollBackNewerParent (0.06s)
 === RUN   TestPGProjectStoreAndPins
---- PASS: TestPGProjectStoreAndPins (0.09s)
+--- PASS: TestPGProjectStoreAndPins (0.11s)
 === RUN   TestSQLiteProjectMembershipAndSessionLinks
 --- PASS: TestSQLiteProjectMembershipAndSessionLinks (0.44s)
 === RUN   TestSQLiteCreateProjectBundleMembership
---- PASS: TestSQLiteCreateProjectBundleMembership (0.21s)
+--- PASS: TestSQLiteCreateProjectBundleMembership (0.20s)
 === RUN   TestSQLitePinsOrderAndVersionConflict
---- PASS: TestSQLitePinsOrderAndVersionConflict (0.20s)
+--- PASS: TestSQLitePinsOrderAndVersionConflict (0.21s)
 === RUN   TestSQLiteProjectWritesAreTenantScoped
---- PASS: TestSQLiteProjectWritesAreTenantScoped (0.38s)
+--- PASS: TestSQLiteProjectWritesAreTenantScoped (0.37s)
 === RUN   TestSQLitePinVersionIsMonotonicAcrossEmptySet
---- PASS: TestSQLitePinVersionIsMonotonicAcrossEmptySet (0.19s)
+--- PASS: TestSQLitePinVersionIsMonotonicAcrossEmptySet (0.25s)
 === RUN   TestSQLitePinVersionSeedsFromExistingRows
---- PASS: TestSQLitePinVersionSeedsFromExistingRows (0.20s)
+--- PASS: TestSQLitePinVersionSeedsFromExistingRows (0.22s)
 === RUN   TestSQLiteUnpinLeavesTheListVersionUsable
---- PASS: TestSQLiteUnpinLeavesTheListVersionUsable (0.24s)
+--- PASS: TestSQLiteUnpinLeavesTheListVersionUsable (0.17s)
 === RUN   TestSQLiteLegacyProjectRecipeUpdateIsExplicit
---- PASS: TestSQLiteLegacyProjectRecipeUpdateIsExplicit (0.22s)
+--- PASS: TestSQLiteLegacyProjectRecipeUpdateIsExplicit (0.19s)
 === RUN   TestNormalizeProjectLogoRejectsTrailingJSON
 --- PASS: TestNormalizeProjectLogoRejectsTrailingJSON (0.00s)
 === RUN   TestSQLiteProbeReadyReportsStates
@@ -371,84 +371,84 @@
 === RUN   TestSQLiteProbeReadyReportsStates/schema
 === RUN   TestSQLiteProbeReadyReportsStates/ping
 --- PASS: TestSQLiteProbeReadyReportsStates (0.02s)
-    --- PASS: TestSQLiteProbeReadyReportsStates/ok (0.01s)
+    --- PASS: TestSQLiteProbeReadyReportsStates/ok (0.00s)
     --- PASS: TestSQLiteProbeReadyReportsStates/migration (0.00s)
-    --- PASS: TestSQLiteProbeReadyReportsStates/schema (0.00s)
+    --- PASS: TestSQLiteProbeReadyReportsStates/schema (0.01s)
     --- PASS: TestSQLiteProbeReadyReportsStates/ping (0.00s)
 === RUN   TestSQLiteCheckReadyStillMatchesProbeReady
 --- PASS: TestSQLiteCheckReadyStillMatchesProbeReady (0.00s)
 === RUN   TestProbeReadyReportsPingFailure
---- PASS: TestProbeReadyReportsPingFailure (0.06s)
+--- PASS: TestProbeReadyReportsPingFailure (0.04s)
 === RUN   TestProbeReadyReportsOK
---- PASS: TestProbeReadyReportsOK (0.07s)
+--- PASS: TestProbeReadyReportsOK (0.06s)
 === RUN   TestProbeReadyRunsProbesInParallel
 --- PASS: TestProbeReadyRunsProbesInParallel (0.19s)
 === RUN   TestProbeReadyReportsBothFailedProbesInDependencyOrder
---- PASS: TestProbeReadyReportsBothFailedProbesInDependencyOrder (0.05s)
+--- PASS: TestProbeReadyReportsBothFailedProbesInDependencyOrder (0.09s)
 === RUN   TestCheckReady
---- PASS: TestCheckReady (0.05s)
+--- PASS: TestCheckReady (0.09s)
 === RUN   TestCheckReadyAfterClose
---- PASS: TestCheckReadyAfterClose (0.04s)
+--- PASS: TestCheckReadyAfterClose (0.06s)
 === RUN   TestCountPendingRuns
---- PASS: TestCountPendingRuns (0.04s)
+--- PASS: TestCountPendingRuns (0.05s)
 === RUN   TestClaimRunReportsExpiredLease
---- PASS: TestClaimRunReportsExpiredLease (0.09s)
+--- PASS: TestClaimRunReportsExpiredLease (0.10s)
 === RUN   TestEventObserverSeesCommittedKinds
 --- PASS: TestEventObserverSeesCommittedKinds (0.05s)
 === RUN   TestPutResourceRelationIfOrphan
---- PASS: TestPutResourceRelationIfOrphan (0.06s)
+--- PASS: TestPutResourceRelationIfOrphan (0.07s)
 === RUN   TestRequeueRunResumesOnlyInterruptedRuns
 --- PASS: TestRequeueRunResumesOnlyInterruptedRuns (0.05s)
 === RUN   TestEnqueueRunRequiresExistingSession
---- PASS: TestEnqueueRunRequiresExistingSession (0.06s)
+--- PASS: TestEnqueueRunRequiresExistingSession (0.04s)
 === RUN   TestEnqueueRunRefusesExternalSession
---- PASS: TestEnqueueRunRefusesExternalSession (0.06s)
+--- PASS: TestEnqueueRunRefusesExternalSession (0.05s)
 === RUN   TestEnqueueRunSerializesWithExternalPromotion
---- PASS: TestEnqueueRunSerializesWithExternalPromotion (0.26s)
+--- PASS: TestEnqueueRunSerializesWithExternalPromotion (0.25s)
 === RUN   TestFinishRunReturnsPendingThenDone
---- PASS: TestFinishRunReturnsPendingThenDone (0.06s)
+--- PASS: TestFinishRunReturnsPendingThenDone (0.05s)
 === RUN   TestFinishRunExhaustsAttempts
---- PASS: TestFinishRunExhaustsAttempts (0.06s)
+--- PASS: TestFinishRunExhaustsAttempts (0.05s)
 === RUN   TestFinishRunReturnsPendingWhenNewInputArrived
 --- PASS: TestFinishRunReturnsPendingWhenNewInputArrived (0.05s)
 === RUN   TestFinishRunRejectsZombieAfterDone
---- PASS: TestFinishRunRejectsZombieAfterDone (0.04s)
+--- PASS: TestFinishRunRejectsZombieAfterDone (0.05s)
 === RUN   TestFinishRunRejectsSupersededAttempt
---- PASS: TestFinishRunRejectsSupersededAttempt (0.05s)
+--- PASS: TestFinishRunRejectsSupersededAttempt (0.04s)
 === RUN   TestPGEffectiveSandboxAccessAndSessionSubset
---- PASS: TestPGEffectiveSandboxAccessAndSessionSubset (0.11s)
+--- PASS: TestPGEffectiveSandboxAccessAndSessionSubset (0.10s)
 === RUN   TestSQLiteEffectiveSandboxAccessUnion
---- PASS: TestSQLiteEffectiveSandboxAccessUnion (0.20s)
+--- PASS: TestSQLiteEffectiveSandboxAccessUnion (0.22s)
 === RUN   TestSQLiteBotSandboxGrantRefusals
---- PASS: TestSQLiteBotSandboxGrantRefusals (0.22s)
+--- PASS: TestSQLiteBotSandboxGrantRefusals (0.19s)
 === RUN   TestSQLiteSessionSandboxSubsetAndLifecycle
---- PASS: TestSQLiteSessionSandboxSubsetAndLifecycle (0.21s)
+--- PASS: TestSQLiteSessionSandboxSubsetAndLifecycle (0.23s)
 === RUN   TestSQLiteSandboxGrantCrossTenantIsolation
---- PASS: TestSQLiteSandboxGrantCrossTenantIsolation (0.44s)
+--- PASS: TestSQLiteSandboxGrantCrossTenantIsolation (0.40s)
 === RUN   TestPGSandboxTreeConstraints
 --- PASS: TestPGSandboxTreeConstraints (0.09s)
 === RUN   TestPGSandboxDeleteRefusalsAndProjectGrants
---- PASS: TestPGSandboxDeleteRefusalsAndProjectGrants (0.09s)
+--- PASS: TestPGSandboxDeleteRefusalsAndProjectGrants (0.10s)
 === RUN   TestPGSandboxDeviceRemovalAndTenancy
---- PASS: TestPGSandboxDeviceRemovalAndTenancy (0.13s)
+--- PASS: TestPGSandboxDeviceRemovalAndTenancy (0.10s)
 === RUN   TestSandboxSchemaAndRLS
---- PASS: TestSandboxSchemaAndRLS (0.08s)
+--- PASS: TestSandboxSchemaAndRLS (0.05s)
 === RUN   TestSQLiteSandboxTreeCreateReadAndConstraints
---- PASS: TestSQLiteSandboxTreeCreateReadAndConstraints (0.28s)
+--- PASS: TestSQLiteSandboxTreeCreateReadAndConstraints (0.23s)
 === RUN   TestSQLiteSandboxParentCycleAndBrokenChainRefused
---- PASS: TestSQLiteSandboxParentCycleAndBrokenChainRefused (0.21s)
+--- PASS: TestSQLiteSandboxParentCycleAndBrokenChainRefused (0.23s)
 === RUN   TestSQLiteSandboxDeleteRefusalsAndCascade
---- PASS: TestSQLiteSandboxDeleteRefusalsAndCascade (0.23s)
+--- PASS: TestSQLiteSandboxDeleteRefusalsAndCascade (0.22s)
 === RUN   TestSQLiteProjectSandboxGrantIndependence
---- PASS: TestSQLiteProjectSandboxGrantIndependence (0.25s)
+--- PASS: TestSQLiteProjectSandboxGrantIndependence (0.18s)
 === RUN   TestSQLiteDeviceRemovalCascadesRootSandbox
---- PASS: TestSQLiteDeviceRemovalCascadesRootSandbox (0.24s)
+--- PASS: TestSQLiteDeviceRemovalCascadesRootSandbox (0.23s)
 === RUN   TestSQLiteSandboxCrossTenantIsolation
---- PASS: TestSQLiteSandboxCrossTenantIsolation (0.44s)
+--- PASS: TestSQLiteSandboxCrossTenantIsolation (0.42s)
 === RUN   TestPGSandboxRowVisibilityAndParentFilter
 --- PASS: TestPGSandboxRowVisibilityAndParentFilter (0.11s)
 === RUN   TestSQLiteSandboxRowVisibilityAndParentFilter
---- PASS: TestSQLiteSandboxRowVisibilityAndParentFilter (0.29s)
+--- PASS: TestSQLiteSandboxRowVisibilityAndParentFilter (0.21s)
 === RUN   TestSecretPreviewBoundary
 === RUN   TestSecretPreviewBoundary/empty
 === RUN   TestSecretPreviewBoundary/single_char
@@ -470,47 +470,47 @@
 === RUN   TestSecretPreviewNeverCarriesTheValueWhole
 --- PASS: TestSecretPreviewNeverCarriesTheValueWhole (0.00s)
 === RUN   TestTenantSecretEncryptedAtRest
---- PASS: TestTenantSecretEncryptedAtRest (0.06s)
+--- PASS: TestTenantSecretEncryptedAtRest (0.05s)
 === RUN   TestTenantSecretsCrossTenantAndMissingBox
---- PASS: TestTenantSecretsCrossTenantAndMissingBox (0.06s)
+--- PASS: TestTenantSecretsCrossTenantAndMissingBox (0.03s)
 === RUN   TestArchiveSessionStoreRoundTrip
---- PASS: TestArchiveSessionStoreRoundTrip (0.05s)
+--- PASS: TestArchiveSessionStoreRoundTrip (0.08s)
 === RUN   TestSessionBindingSchemaDropsLegacyColumns
---- PASS: TestSessionBindingSchemaDropsLegacyColumns (0.05s)
+--- PASS: TestSessionBindingSchemaDropsLegacyColumns (0.06s)
 === RUN   TestSessionBindingIsOwnership
---- PASS: TestSessionBindingIsOwnership (0.07s)
+--- PASS: TestSessionBindingIsOwnership (0.08s)
 === RUN   TestSessionBindingNeverMovesOwnership
---- PASS: TestSessionBindingNeverMovesOwnership (0.06s)
+--- PASS: TestSessionBindingNeverMovesOwnership (0.08s)
 === RUN   TestSessionBindingRefusesUnownedSession
---- PASS: TestSessionBindingRefusesUnownedSession (0.06s)
+--- PASS: TestSessionBindingRefusesUnownedSession (0.07s)
 === RUN   TestSessionBindingTeamSnapshotIsExact
---- PASS: TestSessionBindingTeamSnapshotIsExact (0.07s)
+--- PASS: TestSessionBindingTeamSnapshotIsExact (0.06s)
 === RUN   TestSessionCheckpointPolicyRoundTrip
---- PASS: TestSessionCheckpointPolicyRoundTrip (0.07s)
+--- PASS: TestSessionCheckpointPolicyRoundTrip (0.06s)
 === RUN   TestSessionCheckpointPolicyRejectsInvalidJSON
 --- PASS: TestSessionCheckpointPolicyRejectsInvalidJSON (0.06s)
 === RUN   TestSessionForkRoundTripAndRefusals
---- PASS: TestSessionForkRoundTripAndRefusals (0.09s)
+--- PASS: TestSessionForkRoundTripAndRefusals (0.05s)
 === RUN   TestSessionForkCleanupHelpers
---- PASS: TestSessionForkCleanupHelpers (0.07s)
+--- PASS: TestSessionForkCleanupHelpers (0.05s)
 === RUN   TestSessionFreezeRoundTripAndIdempotentEvents
---- PASS: TestSessionFreezeRoundTripAndIdempotentEvents (0.20s)
+--- PASS: TestSessionFreezeRoundTripAndIdempotentEvents (0.21s)
 === RUN   TestSessionFreezeProjectionNamesActor
---- PASS: TestSessionFreezeProjectionNamesActor (0.24s)
+--- PASS: TestSessionFreezeProjectionNamesActor (0.22s)
 === RUN   TestSessionFreezeUnfreezeAuthorityCallback
---- PASS: TestSessionFreezeUnfreezeAuthorityCallback (0.18s)
+--- PASS: TestSessionFreezeUnfreezeAuthorityCallback (0.21s)
 === RUN   TestSessionFreezeRowAndEventAreAtomic
---- PASS: TestSessionFreezeRowAndEventAreAtomic (0.21s)
+--- PASS: TestSessionFreezeRowAndEventAreAtomic (0.20s)
 === RUN   TestSessionFreezeSurvivesReopen
---- PASS: TestSessionFreezeSurvivesReopen (0.27s)
+--- PASS: TestSessionFreezeSurvivesReopen (0.24s)
 === RUN   TestCreateOwnedSessionWritesOwnershipAndOwnerRelation
 --- PASS: TestCreateOwnedSessionWritesOwnershipAndOwnerRelation (0.07s)
 === RUN   TestCreateOwnedSessionRejectsConflicts
 --- PASS: TestCreateOwnedSessionRejectsConflicts (0.06s)
 === RUN   TestCreateOwnedSessionTeamBotSnapshot
---- PASS: TestCreateOwnedSessionTeamBotSnapshot (0.06s)
+--- PASS: TestCreateOwnedSessionTeamBotSnapshot (0.07s)
 === RUN   TestCreateOwnedSessionClaimsAnUnownedSession
---- PASS: TestCreateOwnedSessionClaimsAnUnownedSession (0.06s)
+--- PASS: TestCreateOwnedSessionClaimsAnUnownedSession (0.04s)
 === RUN   TestCreateSessionLikeParentInheritsOwner
 --- PASS: TestCreateSessionLikeParentInheritsOwner (0.06s)
 === RUN   TestCreateSpawnedSessionOwnsTheMemberBot
@@ -518,13 +518,13 @@
 === RUN   TestSQLiteAddRefTxMatchesAddRef
 --- PASS: TestSQLiteAddRefTxMatchesAddRef (0.41s)
 === RUN   TestSQLiteBlobRoundTripChunkingAndUsage
---- PASS: TestSQLiteBlobRoundTripChunkingAndUsage (0.26s)
+--- PASS: TestSQLiteBlobRoundTripChunkingAndUsage (0.25s)
 === RUN   TestSQLiteBlobRefsAndExpirySweep
 --- PASS: TestSQLiteBlobRefsAndExpirySweep (0.22s)
 === RUN   TestSQLiteThumbnailLifecycleAndSharedThumbnailSweep
---- PASS: TestSQLiteThumbnailLifecycleAndSharedThumbnailSweep (0.20s)
+--- PASS: TestSQLiteThumbnailLifecycleAndSharedThumbnailSweep (0.21s)
 === RUN   TestSQLiteBlobTenantIsolationAndRefusals
---- PASS: TestSQLiteBlobTenantIsolationAndRefusals (0.47s)
+--- PASS: TestSQLiteBlobTenantIsolationAndRefusals (0.43s)
 === RUN   TestSQLiteBlobConcurrentRefsAndDedupe
 --- PASS: TestSQLiteBlobConcurrentRefsAndDedupe (0.21s)
 === RUN   TestSQLiteSurfaceDecisionTableIsWellFormed
@@ -548,7 +548,7 @@
 === RUN   TestSQLiteSurfaceConformance/Store.PoolForTest()_(pgx_pool,_test-only)
 === RUN   TestSQLiteSurfaceConformance/Store.PoolStats()
 === RUN   TestSQLiteSurfaceConformance/ListenNotifications()
---- PASS: TestSQLiteSurfaceConformance (0.24s)
+--- PASS: TestSQLiteSurfaceConformance (0.22s)
     --- PASS: TestSQLiteSurfaceConformance/transcript_search/export (0.00s)
     --- PASS: TestSQLiteSurfaceConformance/command_invocation_state_machine (0.00s)
     --- PASS: TestSQLiteSurfaceConformance/command_execution (0.00s)
@@ -566,49 +566,49 @@
     --- PASS: TestSQLiteSurfaceConformance/Store.PoolStats() (0.00s)
     --- PASS: TestSQLiteSurfaceConformance/ListenNotifications() (0.00s)
 === RUN   TestSQLiteCommandInvocationStateMachine
---- PASS: TestSQLiteCommandInvocationStateMachine (0.56s)
+--- PASS: TestSQLiteCommandInvocationStateMachine (0.57s)
 === RUN   TestSQLiteGuardedRelationDeleteReadsActiveState
---- PASS: TestSQLiteGuardedRelationDeleteReadsActiveState (0.20s)
+--- PASS: TestSQLiteGuardedRelationDeleteReadsActiveState (0.19s)
 === RUN   TestSQLiteGuardedRelationDeleteReadsGroupAndTeamState
 --- PASS: TestSQLiteGuardedRelationDeleteReadsGroupAndTeamState (0.23s)
 === RUN   TestSQLiteIdentityAccountRoleProfileBotCRUD
---- PASS: TestSQLiteIdentityAccountRoleProfileBotCRUD (0.47s)
+--- PASS: TestSQLiteIdentityAccountRoleProfileBotCRUD (0.43s)
 === RUN   TestSQLitePermissionGroupsAndGrants
---- PASS: TestSQLitePermissionGroupsAndGrants (0.24s)
+--- PASS: TestSQLitePermissionGroupsAndGrants (0.30s)
 === RUN   TestSQLiteBotAPIKeysAndAuthSessions
---- PASS: TestSQLiteBotAPIKeysAndAuthSessions (0.41s)
+--- PASS: TestSQLiteBotAPIKeysAndAuthSessions (0.47s)
 === RUN   TestSQLiteAuthEventsOwnerBotAndQuota
---- PASS: TestSQLiteAuthEventsOwnerBotAndQuota (0.24s)
+--- PASS: TestSQLiteAuthEventsOwnerBotAndQuota (0.22s)
 === RUN   TestSQLiteIdentityRestartDurability
---- PASS: TestSQLiteIdentityRestartDurability (0.26s)
+--- PASS: TestSQLiteIdentityRestartDurability (0.24s)
 === RUN   TestSQLiteBotOwnerRelationsAndBoardAdoption
---- PASS: TestSQLiteBotOwnerRelationsAndBoardAdoption (0.23s)
+--- PASS: TestSQLiteBotOwnerRelationsAndBoardAdoption (0.29s)
 === RUN   TestSQLiteBootstrapTokenStateAndLive
---- PASS: TestSQLiteBootstrapTokenStateAndLive (0.21s)
+--- PASS: TestSQLiteBootstrapTokenStateAndLive (0.19s)
 === RUN   TestSQLiteSessionOwnershipInheritanceAndStaleBotOwner
---- PASS: TestSQLiteSessionOwnershipInheritanceAndStaleBotOwner (0.17s)
+--- PASS: TestSQLiteSessionOwnershipInheritanceAndStaleBotOwner (0.25s)
 === RUN   TestSQLiteAuditReadProjectionAndFilters
---- PASS: TestSQLiteAuditReadProjectionAndFilters (0.20s)
+--- PASS: TestSQLiteAuditReadProjectionAndFilters (0.24s)
 === RUN   TestSQLiteLiveBootstrapTokenIgnoresMoreThanTwentyUsedTokens
---- PASS: TestSQLiteLiveBootstrapTokenIgnoresMoreThanTwentyUsedTokens (0.29s)
+--- PASS: TestSQLiteLiveBootstrapTokenIgnoresMoreThanTwentyUsedTokens (0.25s)
 === RUN   TestSQLiteListProfilesForAccountRejectsNilAccount
---- PASS: TestSQLiteListProfilesForAccountRejectsNilAccount (0.21s)
+--- PASS: TestSQLiteListProfilesForAccountRejectsNilAccount (0.33s)
 === RUN   TestSQLiteResetPasswordInputValidationAndTrim
 --- PASS: TestSQLiteResetPasswordInputValidationAndTrim (0.20s)
 === RUN   TestSQLiteConstraintViolationsMapToInvalid
---- PASS: TestSQLiteConstraintViolationsMapToInvalid (0.19s)
+--- PASS: TestSQLiteConstraintViolationsMapToInvalid (0.22s)
 === RUN   TestSQLiteCredentialLookupSpansSecondTenant
---- PASS: TestSQLiteCredentialLookupSpansSecondTenant (0.40s)
+--- PASS: TestSQLiteCredentialLookupSpansSecondTenant (0.44s)
 === RUN   TestSQLiteUnknownTenantReadsMatchPostgresEmptyAnswers
 --- PASS: TestSQLiteUnknownTenantReadsMatchPostgresEmptyAnswers (0.00s)
 === RUN   TestSQLiteCreateBotWithAccountProfileIsAtomic
---- PASS: TestSQLiteCreateBotWithAccountProfileIsAtomic (0.23s)
+--- PASS: TestSQLiteCreateBotWithAccountProfileIsAtomic (0.21s)
 === RUN   TestSQLiteBotDefaultReasoningAndAvatar
 --- PASS: TestSQLiteBotDefaultReasoningAndAvatar (0.20s)
 === RUN   TestSQLiteUpdateBotWithGrantReplacementKeepsIdentityFacts
---- PASS: TestSQLiteUpdateBotWithGrantReplacementKeepsIdentityFacts (0.24s)
+--- PASS: TestSQLiteUpdateBotWithGrantReplacementKeepsIdentityFacts (0.23s)
 === RUN   TestSQLiteBashJobLifecycle
---- PASS: TestSQLiteBashJobLifecycle (0.27s)
+--- PASS: TestSQLiteBashJobLifecycle (0.22s)
 === RUN   TestSQLiteBashJobsAbsentTenantParity
 --- PASS: TestSQLiteBashJobsAbsentTenantParity (0.00s)
 === RUN   TestSQLitePlaceholderParity
@@ -629,7 +629,7 @@
 === RUN   TestSQLitePlaceholderParity/delete_out_of_order
 === RUN   TestSQLitePlaceholderParity/nullif_and_coalesce
 === RUN   TestSQLitePlaceholderParity/join_out_of_order
---- PASS: TestSQLitePlaceholderParity (0.15s)
+--- PASS: TestSQLitePlaceholderParity (0.16s)
     --- PASS: TestSQLitePlaceholderParity/select_reverse_order (0.01s)
     --- PASS: TestSQLitePlaceholderParity/select_non-contiguous_indices (0.01s)
     --- PASS: TestSQLitePlaceholderParity/select_repeated_index (0.01s)
@@ -642,8 +642,8 @@
     --- PASS: TestSQLitePlaceholderParity/insert_reuses_one_argument (0.01s)
     --- PASS: TestSQLitePlaceholderParity/json_extract_with_out-of-order_predicate (0.01s)
     --- PASS: TestSQLitePlaceholderParity/json_insert_out_of_order (0.01s)
-    --- PASS: TestSQLitePlaceholderParity/upsert_reuses_one_argument (0.02s)
-    --- PASS: TestSQLitePlaceholderParity/recursive_cte (0.01s)
+    --- PASS: TestSQLitePlaceholderParity/upsert_reuses_one_argument (0.01s)
+    --- PASS: TestSQLitePlaceholderParity/recursive_cte (0.02s)
     --- PASS: TestSQLitePlaceholderParity/delete_out_of_order (0.01s)
     --- PASS: TestSQLitePlaceholderParity/nullif_and_coalesce (0.01s)
     --- PASS: TestSQLitePlaceholderParity/join_out_of_order (0.01s)
@@ -653,7 +653,7 @@
 === RUN   TestSQLitePlaceholderErrorParity/missing_high_index
 === RUN   TestSQLitePlaceholderErrorParity/missing_middle_index
 --- PASS: TestSQLitePlaceholderErrorParity (0.01s)
-    --- PASS: TestSQLitePlaceholderErrorParity/missing_high_index (0.00s)
+    --- PASS: TestSQLitePlaceholderErrorParity/missing_high_index (0.01s)
     --- PASS: TestSQLitePlaceholderErrorParity/missing_middle_index (0.01s)
 === RUN   TestSQLitePlaceholderArityIsExact
 === RUN   TestSQLitePlaceholderArityIsExact/positional
@@ -668,75 +668,75 @@
 === RUN   TestSQLitePluginInventoryAndAuditSurviveRestart
 --- PASS: TestSQLitePluginInventoryAndAuditSurviveRestart (0.01s)
 === RUN   TestSQLiteProductSeams
---- PASS: TestSQLiteProductSeams (0.27s)
+--- PASS: TestSQLiteProductSeams (0.20s)
 === RUN   TestSQLiteSubagentLinkProjection
---- PASS: TestSQLiteSubagentLinkProjection (0.21s)
+--- PASS: TestSQLiteSubagentLinkProjection (0.23s)
 === RUN   TestSQLiteActiveSubagentCounters
---- PASS: TestSQLiteActiveSubagentCounters (0.21s)
+--- PASS: TestSQLiteActiveSubagentCounters (0.22s)
 === RUN   TestSQLiteExternalSessionProjection
---- PASS: TestSQLiteExternalSessionProjection (0.45s)
+--- PASS: TestSQLiteExternalSessionProjection (0.41s)
 === RUN   TestSQLiteSubagentLinkOnExistingChildRow
 --- PASS: TestSQLiteSubagentLinkOnExistingChildRow (0.22s)
 === RUN   TestSQLiteRunEnqueueClaimRenewFinish
---- PASS: TestSQLiteRunEnqueueClaimRenewFinish (0.21s)
+--- PASS: TestSQLiteRunEnqueueClaimRenewFinish (0.25s)
 === RUN   TestSQLiteEnqueueRunRequiresNativeSession
 --- PASS: TestSQLiteEnqueueRunRequiresNativeSession (0.42s)
 === RUN   TestSQLiteEnqueueRunPreservesLiveState
---- PASS: TestSQLiteEnqueueRunPreservesLiveState (0.21s)
+--- PASS: TestSQLiteEnqueueRunPreservesLiveState (0.19s)
 === RUN   TestSQLiteClaimSkipsExternalSession
---- PASS: TestSQLiteClaimSkipsExternalSession (0.20s)
+--- PASS: TestSQLiteClaimSkipsExternalSession (0.23s)
 === RUN   TestSQLiteClaimReclaimsExpiredLease
---- PASS: TestSQLiteClaimReclaimsExpiredLease (0.22s)
+--- PASS: TestSQLiteClaimReclaimsExpiredLease (0.21s)
 === RUN   TestSQLiteClaimGlobalOrderAcrossTenants
---- PASS: TestSQLiteClaimGlobalOrderAcrossTenants (0.42s)
+--- PASS: TestSQLiteClaimGlobalOrderAcrossTenants (0.41s)
 === RUN   TestSQLiteClaimTwoWorkersSingleWinner
---- PASS: TestSQLiteClaimTwoWorkersSingleWinner (0.19s)
+--- PASS: TestSQLiteClaimTwoWorkersSingleWinner (0.22s)
 === RUN   TestSQLiteFinishRunRetryAndExhaustion
---- PASS: TestSQLiteFinishRunRetryAndExhaustion (0.21s)
+--- PASS: TestSQLiteFinishRunRetryAndExhaustion (0.24s)
 === RUN   TestSQLiteFinishRunNewInputAndReadThrough
 === RUN   TestSQLiteFinishRunNewInputAndReadThrough/non-positive
 === RUN   TestSQLiteFinishRunNewInputAndReadThrough/past_cursor
---- PASS: TestSQLiteFinishRunNewInputAndReadThrough (0.24s)
+--- PASS: TestSQLiteFinishRunNewInputAndReadThrough (0.22s)
     --- PASS: TestSQLiteFinishRunNewInputAndReadThrough/non-positive (0.00s)
     --- PASS: TestSQLiteFinishRunNewInputAndReadThrough/past_cursor (0.00s)
 === RUN   TestSQLiteRequeueRun
---- PASS: TestSQLiteRequeueRun (0.24s)
+--- PASS: TestSQLiteRequeueRun (0.22s)
 === RUN   TestSQLiteCancelQueuedRun
---- PASS: TestSQLiteCancelQueuedRun (0.20s)
+--- PASS: TestSQLiteCancelQueuedRun (0.24s)
 === RUN   TestSQLiteParkRun
---- PASS: TestSQLiteParkRun (0.21s)
+--- PASS: TestSQLiteParkRun (0.24s)
 === RUN   TestSQLiteCountPendingRuns
---- PASS: TestSQLiteCountPendingRuns (0.38s)
+--- PASS: TestSQLiteCountPendingRuns (0.40s)
 === RUN   TestSQLiteListSupervisorRuns
---- PASS: TestSQLiteListSupervisorRuns (0.43s)
+--- PASS: TestSQLiteListSupervisorRuns (0.36s)
 === RUN   TestSQLiteRunTenantIsolation
 --- PASS: TestSQLiteRunTenantIsolation (0.45s)
 === RUN   TestSQLiteRunRestartDurability
---- PASS: TestSQLiteRunRestartDurability (0.31s)
+--- PASS: TestSQLiteRunRestartDurability (0.33s)
 === RUN   TestSQLiteSessionCheckpointPolicyTwoHopRead
---- PASS: TestSQLiteSessionCheckpointPolicyTwoHopRead (0.41s)
+--- PASS: TestSQLiteSessionCheckpointPolicyTwoHopRead (0.39s)
 === RUN   TestSQLiteSessionCheckpointPolicyRevisionSurvivesReopen
---- PASS: TestSQLiteSessionCheckpointPolicyRevisionSurvivesReopen (0.23s)
+--- PASS: TestSQLiteSessionCheckpointPolicyRevisionSurvivesReopen (0.26s)
 === RUN   TestSQLiteSessionForkRoundTripAndRefusals
 --- PASS: TestSQLiteSessionForkRoundTripAndRefusals (0.24s)
 === RUN   TestSQLiteSessionForkCleanupHelpers
---- PASS: TestSQLiteSessionForkCleanupHelpers (0.24s)
+--- PASS: TestSQLiteSessionForkCleanupHelpers (0.23s)
 === RUN   TestSQLiteSessionForkColumnsAreSQLTextual
---- PASS: TestSQLiteSessionForkColumnsAreSQLTextual (0.24s)
+--- PASS: TestSQLiteSessionForkColumnsAreSQLTextual (0.28s)
 === RUN   TestSQLiteModelSettingsLifecycleAndRestart
---- PASS: TestSQLiteModelSettingsLifecycleAndRestart (0.28s)
+--- PASS: TestSQLiteModelSettingsLifecycleAndRestart (0.26s)
 === RUN   TestSQLiteModelSettingsConcurrentGuard
---- PASS: TestSQLiteModelSettingsConcurrentGuard (0.23s)
+--- PASS: TestSQLiteModelSettingsConcurrentGuard (0.25s)
 === RUN   TestSQLiteMCPAppContextOverwriteAndRestart
---- PASS: TestSQLiteMCPAppContextOverwriteAndRestart (0.30s)
+--- PASS: TestSQLiteMCPAppContextOverwriteAndRestart (0.20s)
 === RUN   TestSQLiteTenantSecretsEncryptedAtRest
---- PASS: TestSQLiteTenantSecretsEncryptedAtRest (0.21s)
+--- PASS: TestSQLiteTenantSecretsEncryptedAtRest (0.22s)
 === RUN   TestSQLiteMCPOAuthCredentialsAndPending
---- PASS: TestSQLiteMCPOAuthCredentialsAndPending (0.24s)
+--- PASS: TestSQLiteMCPOAuthCredentialsAndPending (0.23s)
 === RUN   TestSQLiteMCPOAuthRefreshLockInProcess
---- PASS: TestSQLiteMCPOAuthRefreshLockInProcess (0.03s)
+--- PASS: TestSQLiteMCPOAuthRefreshLockInProcess (0.02s)
 === RUN   TestSQLiteListInitializedTenantIDs
---- PASS: TestSQLiteListInitializedTenantIDs (0.19s)
+--- PASS: TestSQLiteListInitializedTenantIDs (0.21s)
 === RUN   TestSQLiteBackendSelection
 === RUN   TestSQLiteBackendSelection/explicit_sqlite_with_bare_path
 === RUN   TestSQLiteBackendSelection/inferred_sqlite
@@ -746,9 +746,9 @@
 === RUN   TestSQLiteBackendSelection/sqlite_backend_rejects_non-sqlite_scheme
 === RUN   TestSQLiteBackendSelection/postgres_backend_with_sqlite_dsn
 === RUN   TestSQLiteBackendSelection/uninferable_dsn
---- PASS: TestSQLiteBackendSelection (0.02s)
+--- PASS: TestSQLiteBackendSelection (0.01s)
     --- PASS: TestSQLiteBackendSelection/explicit_sqlite_with_bare_path (0.00s)
-    --- PASS: TestSQLiteBackendSelection/inferred_sqlite (0.01s)
+    --- PASS: TestSQLiteBackendSelection/inferred_sqlite (0.00s)
     --- PASS: TestSQLiteBackendSelection/unknown_backend (0.00s)
     --- PASS: TestSQLiteBackendSelection/missing_backend_and_dsn (0.00s)
     --- PASS: TestSQLiteBackendSelection/sqlite_backend_with_postgres_dsn (0.00s)
@@ -758,39 +758,39 @@
 === RUN   TestSQLiteControlDBIsTheControlFile
 --- PASS: TestSQLiteControlDBIsTheControlFile (0.00s)
 === RUN   TestSQLiteFileLifecycleAndRestart
---- PASS: TestSQLiteFileLifecycleAndRestart (0.31s)
+--- PASS: TestSQLiteFileLifecycleAndRestart (0.27s)
 === RUN   TestSQLiteControlTenantSplitAndReadiness
---- PASS: TestSQLiteControlTenantSplitAndReadiness (0.45s)
+--- PASS: TestSQLiteControlTenantSplitAndReadiness (0.46s)
 === RUN   TestSQLiteTenantDBLRU
---- PASS: TestSQLiteTenantDBLRU (0.52s)
+--- PASS: TestSQLiteTenantDBLRU (0.54s)
 === RUN   TestSQLiteTenantIsolation
 --- PASS: TestSQLiteTenantIsolation (0.42s)
 === RUN   TestSQLiteEventAppendReadLatest
---- PASS: TestSQLiteEventAppendReadLatest (0.22s)
+--- PASS: TestSQLiteEventAppendReadLatest (0.26s)
 === RUN   TestSQLiteCheckpointAndTaskCard
---- PASS: TestSQLiteCheckpointAndTaskCard (0.20s)
+--- PASS: TestSQLiteCheckpointAndTaskCard (0.24s)
 === RUN   TestSQLiteSubmissionRoundTrip
---- PASS: TestSQLiteSubmissionRoundTrip (0.20s)
+--- PASS: TestSQLiteSubmissionRoundTrip (0.18s)
 === RUN   TestSQLiteUnsupportedFailsClosed
---- PASS: TestSQLiteUnsupportedFailsClosed (0.24s)
+--- PASS: TestSQLiteUnsupportedFailsClosed (0.18s)
 === RUN   TestSQLiteConcurrentEventAppends
---- PASS: TestSQLiteConcurrentEventAppends (0.23s)
+--- PASS: TestSQLiteConcurrentEventAppends (0.22s)
 === RUN   TestSQLiteConcurrentColdAcquire
---- PASS: TestSQLiteConcurrentColdAcquire (2.60s)
+--- PASS: TestSQLiteConcurrentColdAcquire (2.62s)
 === RUN   TestSQLiteInitializedTenantWithoutMetaRefused
 --- PASS: TestSQLiteInitializedTenantWithoutMetaRefused (0.23s)
 === RUN   TestSQLiteEmptyInitializedTenantFileRefused
---- PASS: TestSQLiteEmptyInitializedTenantFileRefused (0.22s)
+--- PASS: TestSQLiteEmptyInitializedTenantFileRefused (0.21s)
 === RUN   TestSQLiteMisCatalogedTenantFileRefused
---- PASS: TestSQLiteMisCatalogedTenantFileRefused (0.23s)
+--- PASS: TestSQLiteMisCatalogedTenantFileRefused (0.22s)
 === RUN   TestSQLiteLRUBusyHandleNotEvictedAndSweepOnRelease
---- PASS: TestSQLiteLRUBusyHandleNotEvictedAndSweepOnRelease (0.41s)
+--- PASS: TestSQLiteLRUBusyHandleNotEvictedAndSweepOnRelease (0.40s)
 === RUN   TestSQLiteEventObserverSeesCommittedKinds
---- PASS: TestSQLiteEventObserverSeesCommittedKinds (0.33s)
+--- PASS: TestSQLiteEventObserverSeesCommittedKinds (0.35s)
 === RUN   TestSQLiteCrossTenantSubmissionRead
---- PASS: TestSQLiteCrossTenantSubmissionRead (0.47s)
+--- PASS: TestSQLiteCrossTenantSubmissionRead (0.46s)
 === RUN   TestSQLiteCloseReportsNoCheckpointErrors
---- PASS: TestSQLiteCloseReportsNoCheckpointErrors (0.24s)
+--- PASS: TestSQLiteCloseReportsNoCheckpointErrors (0.20s)
 === RUN   TestSQLiteWALCrashHelper
     sqlite_store_test.go:1323: helper process only
 --- SKIP: TestSQLiteWALCrashHelper (0.00s)
@@ -800,77 +800,77 @@
 --- PASS: TestSQLiteAppendRetriesTransientBusy (0.31s)
 === RUN   TestSQLiteTenantHandlesBoundDescriptors
     sqlite_store_test.go:1471: file descriptor delta after 6 tenants (cap 1, 2 conns): 11
---- PASS: TestSQLiteTenantHandlesBoundDescriptors (1.30s)
+--- PASS: TestSQLiteTenantHandlesBoundDescriptors (1.26s)
 === RUN   TestSQLiteSupervisorEventCounters
---- PASS: TestSQLiteSupervisorEventCounters (0.40s)
+--- PASS: TestSQLiteSupervisorEventCounters (0.43s)
 === RUN   TestSQLiteDurableTaskLifecycle
---- PASS: TestSQLiteDurableTaskLifecycle (0.51s)
+--- PASS: TestSQLiteDurableTaskLifecycle (0.44s)
 === RUN   TestSQLiteTaskEventsProjectionAndRebuild
---- PASS: TestSQLiteTaskEventsProjectionAndRebuild (0.44s)
+--- PASS: TestSQLiteTaskEventsProjectionAndRebuild (0.45s)
 === RUN   TestSQLiteListChildTaskCardRows
---- PASS: TestSQLiteListChildTaskCardRows (0.53s)
+--- PASS: TestSQLiteListChildTaskCardRows (0.41s)
 === RUN   TestSQLiteTaskProjectionConcurrentWriters
---- PASS: TestSQLiteTaskProjectionConcurrentWriters (0.22s)
+--- PASS: TestSQLiteTaskProjectionConcurrentWriters (0.20s)
 === RUN   TestSQLiteTaskCardUpsertDoesNotRollBackNewerParent
---- PASS: TestSQLiteTaskCardUpsertDoesNotRollBackNewerParent (0.26s)
+--- PASS: TestSQLiteTaskCardUpsertDoesNotRollBackNewerParent (0.22s)
 === RUN   TestSQLiteTenantConfigDocument
---- PASS: TestSQLiteTenantConfigDocument (0.23s)
+--- PASS: TestSQLiteTenantConfigDocument (0.25s)
 === RUN   TestSQLiteTenantScopedRejectsCrossTenantWrites
---- PASS: TestSQLiteTenantScopedRejectsCrossTenantWrites (0.52s)
+--- PASS: TestSQLiteTenantScopedRejectsCrossTenantWrites (0.50s)
 === RUN   TestSQLiteTenantFileWriteIsFileBound
 --- PASS: TestSQLiteTenantFileWriteIsFileBound (0.24s)
 === RUN   TestSQLiteTenantMetaIdentityIsImmutable
---- PASS: TestSQLiteTenantMetaIdentityIsImmutable (0.26s)
+--- PASS: TestSQLiteTenantMetaIdentityIsImmutable (0.21s)
 === RUN   TestSQLiteGuardCoversTableAddedAfterFirstOpen
---- PASS: TestSQLiteGuardCoversTableAddedAfterFirstOpen (0.26s)
+--- PASS: TestSQLiteGuardCoversTableAddedAfterFirstOpen (0.23s)
 === RUN   TestSQLiteGuardMultiStatementWriteStaysAtomic
---- PASS: TestSQLiteGuardMultiStatementWriteStaysAtomic (0.19s)
+--- PASS: TestSQLiteGuardMultiStatementWriteStaysAtomic (0.24s)
 === RUN   TestSQLiteTenantScopedPanicLeavesNoGuardState
 --- PASS: TestSQLiteTenantScopedPanicLeavesNoGuardState (0.22s)
 === RUN   TestSQLiteTenantScopedCommitRollbackAndReopen
---- PASS: TestSQLiteTenantScopedCommitRollbackAndReopen (0.23s)
+--- PASS: TestSQLiteTenantScopedCommitRollbackAndReopen (0.26s)
 === RUN   TestSQLiteTenantScopedIsolationAndFailClosed
---- PASS: TestSQLiteTenantScopedIsolationAndFailClosed (0.65s)
+--- PASS: TestSQLiteTenantScopedIsolationAndFailClosed (0.62s)
 === RUN   TestSQLiteTenantScopedDeniesAttach
---- PASS: TestSQLiteTenantScopedDeniesAttach (0.22s)
+--- PASS: TestSQLiteTenantScopedDeniesAttach (0.23s)
 === RUN   TestSQLiteTenantScopedPanicRollsBackAndPropagates
---- PASS: TestSQLiteTenantScopedPanicRollsBackAndPropagates (0.21s)
+--- PASS: TestSQLiteTenantScopedPanicRollsBackAndPropagates (0.25s)
 === RUN   TestSQLiteTenantScopedConcurrentWritersSerialize
---- PASS: TestSQLiteTenantScopedConcurrentWritersSerialize (0.47s)
+--- PASS: TestSQLiteTenantScopedConcurrentWritersSerialize (0.44s)
 === RUN   TestSQLiteTenantTransactionCommitPersists
---- PASS: TestSQLiteTenantTransactionCommitPersists (0.26s)
+--- PASS: TestSQLiteTenantTransactionCommitPersists (0.27s)
 === RUN   TestSQLiteTenantTransactionRollbackAndCloseDiscard
---- PASS: TestSQLiteTenantTransactionRollbackAndCloseDiscard (0.20s)
+--- PASS: TestSQLiteTenantTransactionRollbackAndCloseDiscard (0.19s)
 === RUN   TestSQLiteTenantTransactionFailsClosed
 --- PASS: TestSQLiteTenantTransactionFailsClosed (0.00s)
 === RUN   TestSQLiteTenantReadDoesNotTakeWriterLock
---- PASS: TestSQLiteTenantReadDoesNotTakeWriterLock (0.22s)
+--- PASS: TestSQLiteTenantReadDoesNotTakeWriterLock (0.23s)
 === RUN   TestSQLiteTriggerStateCursor
---- PASS: TestSQLiteTriggerStateCursor (0.25s)
+--- PASS: TestSQLiteTriggerStateCursor (0.29s)
 === RUN   TestSQLiteWALimitConfigReachesEveryFile
 === RUN   TestSQLiteWALimitConfigReachesEveryFile/explicit
 === RUN   TestSQLiteWALimitConfigReachesEveryFile/default
 === RUN   TestSQLiteWALimitConfigReachesEveryFile/disabled
---- PASS: TestSQLiteWALimitConfigReachesEveryFile (0.27s)
-    --- PASS: TestSQLiteWALimitConfigReachesEveryFile/explicit (0.25s)
+--- PASS: TestSQLiteWALimitConfigReachesEveryFile (0.22s)
+    --- PASS: TestSQLiteWALimitConfigReachesEveryFile/explicit (0.21s)
     --- PASS: TestSQLiteWALimitConfigReachesEveryFile/default (0.00s)
-    --- PASS: TestSQLiteWALimitConfigReachesEveryFile/disabled (0.01s)
+    --- PASS: TestSQLiteWALimitConfigReachesEveryFile/disabled (0.00s)
 === RUN   TestSQLiteAppendEventWaitsForCoordinatorSlot
---- PASS: TestSQLiteAppendEventWaitsForCoordinatorSlot (0.27s)
+--- PASS: TestSQLiteAppendEventWaitsForCoordinatorSlot (0.26s)
 === RUN   TestSQLiteWriteCoordinatorSerializesConcurrentTenantWriters
---- PASS: TestSQLiteWriteCoordinatorSerializesConcurrentTenantWriters (0.31s)
+--- PASS: TestSQLiteWriteCoordinatorSerializesConcurrentTenantWriters (0.34s)
 === RUN   TestSQLiteWriteCoordinatorGrantOrderIsFIFO
---- PASS: TestSQLiteWriteCoordinatorGrantOrderIsFIFO (0.01s)
+--- PASS: TestSQLiteWriteCoordinatorGrantOrderIsFIFO (0.02s)
 === RUN   TestSQLiteWriteCoordinatorCancelWhileQueued
 --- PASS: TestSQLiteWriteCoordinatorCancelWhileQueued (0.22s)
 === RUN   TestSQLiteWriteCoordinatorTenantsRunConcurrently
---- PASS: TestSQLiteWriteCoordinatorTenantsRunConcurrently (0.37s)
+--- PASS: TestSQLiteWriteCoordinatorTenantsRunConcurrently (0.44s)
 === RUN   TestSQLiteWriteCoordinatorReleasesSlotOnEveryEnd
---- PASS: TestSQLiteWriteCoordinatorReleasesSlotOnEveryEnd (0.23s)
+--- PASS: TestSQLiteWriteCoordinatorReleasesSlotOnEveryEnd (0.27s)
 === RUN   TestSQLiteWriteCoordinatorRestartStartsClean
---- PASS: TestSQLiteWriteCoordinatorRestartStartsClean (0.30s)
+--- PASS: TestSQLiteWriteCoordinatorRestartStartsClean (0.32s)
 === RUN   TestSQLiteWriteCoordinatorAppendEventDedupQueues
---- PASS: TestSQLiteWriteCoordinatorAppendEventDedupQueues (0.23s)
+--- PASS: TestSQLiteWriteCoordinatorAppendEventDedupQueues (0.24s)
 === RUN   TestSQLiteWriteCoordinatorVisibilityUnchanged
 --- PASS: TestSQLiteWriteCoordinatorVisibilityUnchanged (0.23s)
 === RUN   TestSQLiteWriteCoordinatorCloseWakesWaiters
@@ -911,7 +911,7 @@
 === RUN   TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/delete_empty_session
 === RUN   TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/set_session_checkpoint_policy
 === RUN   TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/delete_session_checkpoint_policy
---- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot (0.35s)
+--- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot (0.29s)
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/create_session (0.00s)
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/upsert_task_card (0.00s)
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/insert_task_event (0.00s)
@@ -923,7 +923,7 @@
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/mark_thumb_ready (0.00s)
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/mark_thumb_failed (0.00s)
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/add_blob_ref (0.00s)
-    --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/set_blob_expiry (0.00s)
+    --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/set_blob_expiry (0.01s)
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/append_byte_usage (0.00s)
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/put_plugin_state (0.00s)
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/put_plugin_config (0.00s)
@@ -931,16 +931,16 @@
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/delete_plugin_state (0.00s)
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/upsert_file_manifest (0.00s)
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/delete_file_manifest_entry (0.00s)
-    --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/delete_stale_file_manifest_entries (0.01s)
+    --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/delete_stale_file_manifest_entries (0.00s)
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/put_session_snapshot (0.00s)
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/create_notification (0.00s)
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/save_notification (0.00s)
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/claim_notification_push (0.00s)
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/create_approval (0.00s)
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/save_approval (0.00s)
-    --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/enqueue_run (0.01s)
+    --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/enqueue_run (0.00s)
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/requeue_run (0.00s)
-    --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/claim_run (0.01s)
+    --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/claim_run (0.00s)
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/record_session_fork (0.00s)
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/clear_session_fork (0.00s)
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/ensure_session_active (0.00s)
@@ -948,63 +948,63 @@
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/set_session_checkpoint_policy (0.00s)
     --- PASS: TestSQLiteOrdinaryStoreWritesWaitForTenantSlot/delete_session_checkpoint_policy (0.00s)
 === RUN   TestSQLiteMixedStoreWritesQueueWithoutLoss
---- PASS: TestSQLiteMixedStoreWritesQueueWithoutLoss (0.33s)
+--- PASS: TestSQLiteMixedStoreWritesQueueWithoutLoss (0.30s)
 === RUN   TestSQLiteControlWritesSerializeOnTheControlFile
 === RUN   TestSQLiteControlWritesSerializeOnTheControlFile/create_tenant_report
 === RUN   TestSQLiteControlWritesSerializeOnTheControlFile/control_db_exec
 === RUN   TestSQLiteControlWritesSerializeOnTheControlFile/control_db_begin
 === RUN   TestSQLiteControlWritesSerializeOnTheControlFile/migrate
 === RUN   TestSQLiteControlWritesSerializeOnTheControlFile/first-open_initialized_update
---- PASS: TestSQLiteControlWritesSerializeOnTheControlFile (0.45s)
-    --- PASS: TestSQLiteControlWritesSerializeOnTheControlFile/create_tenant_report (0.00s)
+--- PASS: TestSQLiteControlWritesSerializeOnTheControlFile (0.41s)
+    --- PASS: TestSQLiteControlWritesSerializeOnTheControlFile/create_tenant_report (0.01s)
     --- PASS: TestSQLiteControlWritesSerializeOnTheControlFile/control_db_exec (0.00s)
     --- PASS: TestSQLiteControlWritesSerializeOnTheControlFile/control_db_begin (0.00s)
     --- PASS: TestSQLiteControlWritesSerializeOnTheControlFile/migrate (0.00s)
-    --- PASS: TestSQLiteControlWritesSerializeOnTheControlFile/first-open_initialized_update (0.21s)
+    --- PASS: TestSQLiteControlWritesSerializeOnTheControlFile/first-open_initialized_update (0.18s)
 === RUN   TestSQLiteWriteCancellationWhileQueued
---- PASS: TestSQLiteWriteCancellationWhileQueued (0.22s)
+--- PASS: TestSQLiteWriteCancellationWhileQueued (0.21s)
 === RUN   TestSQLiteTenantWritesDoNotShareAQueue
---- PASS: TestSQLiteTenantWritesDoNotShareAQueue (0.48s)
+--- PASS: TestSQLiteTenantWritesDoNotShareAQueue (0.42s)
 === RUN   TestSQLiteWriteSlotReleasedOnPanicAndRollback
---- PASS: TestSQLiteWriteSlotReleasedOnPanicAndRollback (0.21s)
+--- PASS: TestSQLiteWriteSlotReleasedOnPanicAndRollback (0.22s)
 === RUN   TestSQLiteCoordinatedWritesSurviveRestart
---- PASS: TestSQLiteCoordinatedWritesSurviveRestart (0.26s)
+--- PASS: TestSQLiteCoordinatedWritesSurviveRestart (0.25s)
 === RUN   TestSQLiteControlDBBeginReleasesOnRollback
---- PASS: TestSQLiteControlDBBeginReleasesOnRollback (0.21s)
+--- PASS: TestSQLiteControlDBBeginReleasesOnRollback (0.22s)
 === RUN   TestSQLiteInvalidSQLInsideTenantWriteReleases
---- PASS: TestSQLiteInvalidSQLInsideTenantWriteReleases (0.21s)
+--- PASS: TestSQLiteInvalidSQLInsideTenantWriteReleases (0.22s)
 === RUN   TestSQLiteControlAndOpenTenantQueuesAreIndependent
---- PASS: TestSQLiteControlAndOpenTenantQueuesAreIndependent (0.24s)
+--- PASS: TestSQLiteControlAndOpenTenantQueuesAreIndependent (0.22s)
 === RUN   TestSQLiteTenantOpenGateSerializesSlotlessReaders
 --- PASS: TestSQLiteTenantOpenGateSerializesSlotlessReaders (0.22s)
 === RUN   TestSubagentLinkProjection
---- PASS: TestSubagentLinkProjection (0.14s)
+--- PASS: TestSubagentLinkProjection (0.08s)
 === RUN   TestSubagentLinkCapsBudgetAndCancel
---- PASS: TestSubagentLinkCapsBudgetAndCancel (0.07s)
+--- PASS: TestSubagentLinkCapsBudgetAndCancel (0.05s)
 === RUN   TestSubmitIsScopedToSession
 --- PASS: TestSubmitIsScopedToSession (0.06s)
 === RUN   TestTasksPersistStateMachineFields
---- PASS: TestTasksPersistStateMachineFields (0.07s)
+--- PASS: TestTasksPersistStateMachineFields (0.03s)
 === RUN   TestSubmissionsDeduplicateByRequestAndPersistSettlement
 --- PASS: TestSubmissionsDeduplicateByRequestAndPersistSettlement (0.05s)
 === RUN   TestRLSCrossTenantReadsReturnNoRows
---- PASS: TestRLSCrossTenantReadsReturnNoRows (0.06s)
+--- PASS: TestRLSCrossTenantReadsReturnNoRows (0.04s)
 === RUN   TestRLSBlocksCrossTenantWrite
---- PASS: TestRLSBlocksCrossTenantWrite (0.07s)
+--- PASS: TestRLSBlocksCrossTenantWrite (0.04s)
 === RUN   TestOperatorScopeSeesEveryTenant
---- PASS: TestOperatorScopeSeesEveryTenant (0.06s)
+--- PASS: TestOperatorScopeSeesEveryTenant (0.03s)
 === RUN   TestTenantScopedRejectsNilTenant
---- PASS: TestTenantScopedRejectsNilTenant (0.04s)
+--- PASS: TestTenantScopedRejectsNilTenant (0.03s)
 === RUN   TestByteUsageIsIdempotentAndAggregates
---- PASS: TestByteUsageIsIdempotentAndAggregates (0.05s)
+--- PASS: TestByteUsageIsIdempotentAndAggregates (0.04s)
 === RUN   TestQuotaRowRoundTrip
 --- PASS: TestQuotaRowRoundTrip (0.04s)
 === RUN   TestCompleteBlobRecordsByteUsage
---- PASS: TestCompleteBlobRecordsByteUsage (0.05s)
+--- PASS: TestCompleteBlobRecordsByteUsage (0.04s)
 === RUN   TestRLSMigrationIsIdempotent
 --- PASS: TestRLSMigrationIsIdempotent (0.04s)
 === RUN   TestRLSMigrationCanBeDisabled
---- PASS: TestRLSMigrationCanBeDisabled (0.04s)
+--- PASS: TestRLSMigrationCanBeDisabled (0.05s)
 === RUN   TestRLSPolicyStatementShape
 --- PASS: TestRLSPolicyStatementShape (0.00s)
 === RUN   TestTenantConfigRevisionLifecycle
@@ -1014,30 +1014,30 @@
 === RUN   TestUsageLedgerAppendIsIdempotentAndSums
 --- PASS: TestUsageLedgerAppendIsIdempotentAndSums (0.05s)
 === RUN   TestUsageLedgerValidatesIdentity
---- PASS: TestUsageLedgerValidatesIdentity (0.05s)
+--- PASS: TestUsageLedgerValidatesIdentity (0.03s)
 === RUN   TestTenantHandleRequiresSQLite
 --- PASS: TestTenantHandleRequiresSQLite (0.00s)
 === RUN   TestSQLiteCrossStoreSessionEventWakeup
---- PASS: TestSQLiteCrossStoreSessionEventWakeup (0.46s)
+--- PASS: TestSQLiteCrossStoreSessionEventWakeup (0.47s)
 === RUN   TestSQLiteCrossStoreRollbackDoesNotWake
---- PASS: TestSQLiteCrossStoreRollbackDoesNotWake (0.98s)
+--- PASS: TestSQLiteCrossStoreRollbackDoesNotWake (0.96s)
 === RUN   TestSQLiteTenantWatchLifecycle
---- PASS: TestSQLiteTenantWatchLifecycle (0.29s)
+--- PASS: TestSQLiteTenantWatchLifecycle (0.24s)
 === RUN   TestSQLiteTenantWatchStopsOnClose
---- PASS: TestSQLiteTenantWatchStopsOnClose (0.23s)
+--- PASS: TestSQLiteTenantWatchStopsOnClose (0.24s)
 === RUN   TestSQLiteTenantWatchColdOpenDoesNotBlockOtherTenants
---- PASS: TestSQLiteTenantWatchColdOpenDoesNotBlockOtherTenants (0.81s)
+--- PASS: TestSQLiteTenantWatchColdOpenDoesNotBlockOtherTenants (0.85s)
 === RUN   TestSQLiteCrossProcessAppendHelper
     tenant_watch_test.go:321: helper process only
 --- SKIP: TestSQLiteCrossProcessAppendHelper (0.00s)
 === RUN   TestSQLiteCrossProcessSessionEventWakeup
---- PASS: TestSQLiteCrossProcessSessionEventWakeup (0.46s)
+--- PASS: TestSQLiteCrossProcessSessionEventWakeup (0.51s)
 === RUN   TestTriggerStateSchemaAndRLS
 --- PASS: TestTriggerStateSchemaAndRLS (0.05s)
 === RUN   TestTriggerStateRoundTrip
 --- PASS: TestTriggerStateRoundTrip (0.05s)
 PASS
-ok  	github.com/jixoai/keel/internal/store	80.118s
+ok  	github.com/jixoai/keel/internal/store	77.265s
 === RUN   TestNotificationMemoryConformance
 === RUN   TestNotificationMemoryConformance/roundtrip_and_idempotent_create
 === RUN   TestNotificationMemoryConformance/unknown_rows_and_tenant_isolation
@@ -1149,7 +1149,7 @@ ok  	github.com/jixoai/keel/internal/store	80.118s
 === RUN   TestSweepWaitsForTheWindow
 --- PASS: TestSweepWaitsForTheWindow (0.00s)
 === RUN   TestPostgresNotificationStore
---- PASS: TestPostgresNotificationStore (0.05s)
+--- PASS: TestPostgresNotificationStore (0.06s)
 === RUN   TestPostgresNotificationConformance
 === RUN   TestPostgresNotificationConformance/roundtrip_and_idempotent_create
 === RUN   TestPostgresNotificationConformance/unknown_rows_and_tenant_isolation
@@ -1161,25 +1161,25 @@ ok  	github.com/jixoai/keel/internal/store	80.118s
     --- PASS: TestPostgresNotificationConformance/list_order_session_filter_and_limits (0.00s)
     --- PASS: TestPostgresNotificationConformance/due_selection_claim_and_reconciliation (0.01s)
 === RUN   TestPostgresNotificationMalformedJSON
---- PASS: TestPostgresNotificationMalformedJSON (0.05s)
+--- PASS: TestPostgresNotificationMalformedJSON (0.04s)
 === RUN   TestSQLiteNotificationConformance
 === RUN   TestSQLiteNotificationConformance/roundtrip_and_idempotent_create
 === RUN   TestSQLiteNotificationConformance/unknown_rows_and_tenant_isolation
 === RUN   TestSQLiteNotificationConformance/list_order_session_filter_and_limits
 === RUN   TestSQLiteNotificationConformance/due_selection_claim_and_reconciliation
---- PASS: TestSQLiteNotificationConformance (1.23s)
+--- PASS: TestSQLiteNotificationConformance (1.32s)
     --- PASS: TestSQLiteNotificationConformance/roundtrip_and_idempotent_create (0.21s)
-    --- PASS: TestSQLiteNotificationConformance/unknown_rows_and_tenant_isolation (0.38s)
-    --- PASS: TestSQLiteNotificationConformance/list_order_session_filter_and_limits (0.41s)
+    --- PASS: TestSQLiteNotificationConformance/unknown_rows_and_tenant_isolation (0.41s)
+    --- PASS: TestSQLiteNotificationConformance/list_order_session_filter_and_limits (0.46s)
     --- PASS: TestSQLiteNotificationConformance/due_selection_claim_and_reconciliation (0.21s)
 === RUN   TestSQLiteNotificationTenantIsolationAndRestart
---- PASS: TestSQLiteNotificationTenantIsolationAndRestart (0.43s)
+--- PASS: TestSQLiteNotificationTenantIsolationAndRestart (0.48s)
 === RUN   TestSQLiteNotificationMalformedJSON
---- PASS: TestSQLiteNotificationMalformedJSON (0.35s)
+--- PASS: TestSQLiteNotificationMalformedJSON (0.30s)
 === RUN   TestSQLiteNotificationGlobalScansAcrossTenantFiles
 --- PASS: TestSQLiteNotificationGlobalScansAcrossTenantFiles (0.43s)
 === RUN   TestSweepAsyncRecoversAPanic
-2026/12/16 11:02:13 ERROR notify background sweep panicked panic="sender bug: nil map index" stack="goroutine 47087 [running]:\nruntime/debug.Stack()\n\t/Users/kzf/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.darwin-arm64/src/runtime/debug/stack.go:26 +0x64\ngithub.com/jixoai/keel/internal/notify.(*Service).SweepAsync.func1.1()\n\t/Users/kzf/Development/GitHub/jixoai/fde2e/.worktrees/keel-349-evidence/internal/notify/notify.go:945 +0x4c\npanic({0x1053d9e40?, 0x1053007f0?})\n\t/Users/kzf/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.darwin-arm64/src/runtime/panic.go:859 +0x120\ngithub.com/jixoai/keel/internal/notify.(*panicPusher).Push(0x104b19d58?, {0x105398d70?, 0x47241d4decf0?}, {{0x47241d6bef60, 0x24}, {0x47241d6bef90, 0x24}, {0x47241d6befc0, 0x24}, {0x0, ...}, ...})\n\t/Users/kzf/Development/GitHub/jixoai/fde2e/.worktrees/keel-349-evidence/internal/notify/sweep_drain_test.go:37 +0x5c\ngithub.com/jixoai/keel/internal/notify.(*Service).deliverPush(0x47241d414100, {0x105485288, 0x47241d2b48c0}, {{0x47241d6bef60, 0x24}, {0x47241d6bef90, 0x24}, {0x47241d6befc0, 0x24}, {0x0, ...}, ...}, ...)\n\t/Users/kzf/Development/GitHub/jixoai/fde2e/.worktrees/keel-349-evidence/internal/notify/notify.go:1115 +0x8a8\ngithub.com/jixoai/keel/internal/notify.(*Service).evaluate(0x47241d414100, {0x105485288, 0x47241d2b4460}, {{0x47241d6bef60, 0x24}, {0x47241d6bef90, 0x24}, {0x47241d6befc0, 0x24}, {0x0, ...}, ...})\n\t/Users/kzf/Development/GitHub/jixoai/fde2e/.worktrees/keel-349-evidence/internal/notify/notify.go:1055 +0x328\ngithub.com/jixoai/keel/internal/notify.(*Service).Sweep(0x47241d414100, {0x105485288, 0x47241d2b4460})\n\t/Users/kzf/Development/GitHub/jixoai/fde2e/.worktrees/keel-349-evidence/internal/notify/notify.go:909 +0x144\ngithub.com/jixoai/keel/internal/notify.(*Service).SweepAsync.func1()\n\t/Users/kzf/Development/GitHub/jixoai/fde2e/.worktrees/keel-349-evidence/internal/notify/notify.go:957 +0xd8\ncreated by github.com/jixoai/keel/internal/notify.(*Service).SweepAsync in goroutine 47086\n\t/Users/kzf/Development/GitHub/jixoai/fde2e/.worktrees/keel-349-evidence/internal/notify/notify.go:934 +0x214\n"
+2026/12/16 11:32:27 ERROR notify background sweep panicked panic="sender bug: nil map index" stack="goroutine 47581 [running]:\nruntime/debug.Stack()\n\t/Users/kzf/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.darwin-arm64/src/runtime/debug/stack.go:26 +0x64\ngithub.com/jixoai/keel/internal/notify.(*Service).SweepAsync.func1.1()\n\t/Users/kzf/Development/GitHub/jixoai/fde2e/.worktrees/keel-349-evidence/internal/notify/notify.go:945 +0x4c\npanic({0x101639e40?, 0x1015607f0?})\n\t/Users/kzf/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.darwin-arm64/src/runtime/panic.go:859 +0x120\ngithub.com/jixoai/keel/internal/notify.(*panicPusher).Push(0x100d79d58?, {0x56130084a6e8?, 0x10066c728?}, {{0x5613006bc780, 0x24}, {0x5613006bc7b0, 0x24}, {0x5613006bc7e0, 0x24}, {0x0, ...}, ...})\n\t/Users/kzf/Development/GitHub/jixoai/fde2e/.worktrees/keel-349-evidence/internal/notify/sweep_drain_test.go:37 +0x5c\ngithub.com/jixoai/keel/internal/notify.(*Service).deliverPush(0x5613005c8f00, {0x1016e5288, 0x561300a8fdc0}, {{0x5613006bc780, 0x24}, {0x5613006bc7b0, 0x24}, {0x5613006bc7e0, 0x24}, {0x0, ...}, ...}, ...)\n\t/Users/kzf/Development/GitHub/jixoai/fde2e/.worktrees/keel-349-evidence/internal/notify/notify.go:1115 +0x8a8\ngithub.com/jixoai/keel/internal/notify.(*Service).evaluate(0x5613005c8f00, {0x1016e5288, 0x561300a8fce0}, {{0x5613006bc780, 0x24}, {0x5613006bc7b0, 0x24}, {0x5613006bc7e0, 0x24}, {0x0, ...}, ...})\n\t/Users/kzf/Development/GitHub/jixoai/fde2e/.worktrees/keel-349-evidence/internal/notify/notify.go:1055 +0x328\ngithub.com/jixoai/keel/internal/notify.(*Service).Sweep(0x5613005c8f00, {0x1016e5288, 0x561300a8fce0})\n\t/Users/kzf/Development/GitHub/jixoai/fde2e/.worktrees/keel-349-evidence/internal/notify/notify.go:909 +0x144\ngithub.com/jixoai/keel/internal/notify.(*Service).SweepAsync.func1()\n\t/Users/kzf/Development/GitHub/jixoai/fde2e/.worktrees/keel-349-evidence/internal/notify/notify.go:957 +0xd8\ncreated by github.com/jixoai/keel/internal/notify.(*Service).SweepAsync in goroutine 47580\n\t/Users/kzf/Development/GitHub/jixoai/fde2e/.worktrees/keel-349-evidence/internal/notify/notify.go:934 +0x214\n"
 --- PASS: TestSweepAsyncRecoversAPanic (0.00s)
 === RUN   TestDrainRefusesNewSweepsAfterItStarts
 --- PASS: TestDrainRefusesNewSweepsAfterItStarts (0.01s)
@@ -1212,17 +1212,17 @@ ok  	github.com/jixoai/keel/internal/store	80.118s
 === RUN   TestWebPushPusherErrorIsAFailedPush
 --- PASS: TestWebPushPusherErrorIsAFailedPush (0.00s)
 === RUN   TestStage3EndToEndOneOnlineOneOffline
---- PASS: TestStage3EndToEndOneOnlineOneOffline (0.19s)
+--- PASS: TestStage3EndToEndOneOnlineOneOffline (0.21s)
 PASS
-ok  	github.com/jixoai/keel/internal/notify	3.260s
+ok  	github.com/jixoai/keel/internal/notify	3.925s
 === RUN   TestPatchAccountDisplayName
---- PASS: TestPatchAccountDisplayName (0.14s)
+--- PASS: TestPatchAccountDisplayName (0.13s)
 === RUN   TestBotKeyCrossTenantAndDisabledOwnerPG
---- PASS: TestBotKeyCrossTenantAndDisabledOwnerPG (0.13s)
+--- PASS: TestBotKeyCrossTenantAndDisabledOwnerPG (0.08s)
 === RUN   TestBotKeyConcurrentRevokeWritesOneAuditPG
 --- PASS: TestBotKeyConcurrentRevokeWritesOneAuditPG (0.08s)
 === RUN   TestPatchAccountDisplayNameSQLite
---- PASS: TestPatchAccountDisplayNameSQLite (0.41s)
+--- PASS: TestPatchAccountDisplayNameSQLite (0.48s)
 === RUN   TestCapabilities
 --- PASS: TestCapabilities (0.00s)
 === RUN   TestCapabilitiesOmitsNilConfigFileBlock
@@ -1230,35 +1230,35 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestCapabilitiesBoardFollowsTheSeam
 --- PASS: TestCapabilitiesBoardFollowsTheSeam (0.00s)
 === RUN   TestSessionListPaginationAndIsolation
---- PASS: TestSessionListPaginationAndIsolation (0.01s)
+--- PASS: TestSessionListPaginationAndIsolation (0.00s)
 === RUN   TestCancelIdempotencyAndErrorMapping
---- PASS: TestCancelIdempotencyAndErrorMapping (0.25s)
+--- PASS: TestCancelIdempotencyAndErrorMapping (0.19s)
 === RUN   TestCancelUnwiredAnswers501
---- PASS: TestCancelUnwiredAnswers501 (0.22s)
+--- PASS: TestCancelUnwiredAnswers501 (0.21s)
 === RUN   TestDecisionHTTPIdempotency
---- PASS: TestDecisionHTTPIdempotency (0.22s)
+--- PASS: TestDecisionHTTPIdempotency (0.24s)
 === RUN   TestExtensionRoutes
 --- PASS: TestExtensionRoutes (0.00s)
 === RUN   TestSubagentRoutes
---- PASS: TestSubagentRoutes (0.15s)
+--- PASS: TestSubagentRoutes (0.19s)
 === RUN   TestCursorRoundTrip
 --- PASS: TestCursorRoundTrip (0.00s)
 === RUN   TestSubagentCapacityIs429
---- PASS: TestSubagentCapacityIs429 (0.21s)
+--- PASS: TestSubagentCapacityIs429 (0.23s)
 === RUN   TestResumeRouteAnswersTerminalExplicitly
---- PASS: TestResumeRouteAnswersTerminalExplicitly (0.21s)
+--- PASS: TestResumeRouteAnswersTerminalExplicitly (0.20s)
 === RUN   TestDecisionHTTPRejectsThePluginKindNamespace
---- PASS: TestDecisionHTTPRejectsThePluginKindNamespace (0.23s)
+--- PASS: TestDecisionHTTPRejectsThePluginKindNamespace (0.22s)
 === RUN   TestApprovalAnswerKeepsOpenContext
---- PASS: TestApprovalAnswerKeepsOpenContext (0.22s)
+--- PASS: TestApprovalAnswerKeepsOpenContext (0.20s)
 === RUN   TestApprovalAnswerRecordsValidatedProvenance
---- PASS: TestApprovalAnswerRecordsValidatedProvenance (0.23s)
+--- PASS: TestApprovalAnswerRecordsValidatedProvenance (0.24s)
 === RUN   TestApprovalOtherEscapeIsNotValidated
---- PASS: TestApprovalOtherEscapeIsNotValidated (0.21s)
+--- PASS: TestApprovalOtherEscapeIsNotValidated (0.20s)
 === RUN   TestNonApprovalDecisionHasNoProvenance
---- PASS: TestNonApprovalDecisionHasNoProvenance (0.21s)
+--- PASS: TestNonApprovalDecisionHasNoProvenance (0.19s)
 === RUN   TestApprovalRoutesAreTenantScoped
---- PASS: TestApprovalRoutesAreTenantScoped (0.23s)
+--- PASS: TestApprovalRoutesAreTenantScoped (0.28s)
 === RUN   TestNotificationRoutesAckListAndURL
 --- PASS: TestNotificationRoutesAckListAndURL (0.00s)
 === RUN   TestNotificationPixelAndExpiry
@@ -1276,51 +1276,51 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestDefaultAuditBoundIsInclusiveAtTheWriteInstant
 --- PASS: TestDefaultAuditBoundIsInclusiveAtTheWriteInstant (0.23s)
 === RUN   TestAuditReadContractAndFilters
---- PASS: TestAuditReadContractAndFilters (0.16s)
+--- PASS: TestAuditReadContractAndFilters (0.20s)
 === RUN   TestAuditReadPaginationIsStable
---- PASS: TestAuditReadPaginationIsStable (0.14s)
+--- PASS: TestAuditReadPaginationIsStable (0.12s)
 === RUN   TestAuditReadAuthAndTenantBoundary
---- PASS: TestAuditReadAuthAndTenantBoundary (0.15s)
+--- PASS: TestAuditReadAuthAndTenantBoundary (0.10s)
 === RUN   TestAuditReadRedactsSensitiveDetail
---- PASS: TestAuditReadRedactsSensitiveDetail (0.09s)
+--- PASS: TestAuditReadRedactsSensitiveDetail (0.08s)
 === RUN   TestAuditReadEmptyPageShape
---- PASS: TestAuditReadEmptyPageShape (0.07s)
+--- PASS: TestAuditReadEmptyPageShape (0.08s)
 === RUN   TestBotCreateRefusesIncoherentHarness
---- PASS: TestBotCreateRefusesIncoherentHarness (0.21s)
+--- PASS: TestBotCreateRefusesIncoherentHarness (0.19s)
 === RUN   TestBotCreateAcceptsCoherentHarness
 --- PASS: TestBotCreateAcceptsCoherentHarness (0.20s)
 === RUN   TestBotPatchRefusesIncoherentHarness
---- PASS: TestBotPatchRefusesIncoherentHarness (0.20s)
+--- PASS: TestBotPatchRefusesIncoherentHarness (0.24s)
 === RUN   TestBotMediaModelsHTTPWriteReadClear
---- PASS: TestBotMediaModelsHTTPWriteReadClear (0.24s)
+--- PASS: TestBotMediaModelsHTTPWriteReadClear (0.22s)
 === RUN   TestBotMediaModelsCreateWithMedia
---- PASS: TestBotMediaModelsCreateWithMedia (0.22s)
+--- PASS: TestBotMediaModelsCreateWithMedia (0.24s)
 === RUN   TestBotMediaModelsHTTPHalfReferenceRefused
---- PASS: TestBotMediaModelsHTTPHalfReferenceRefused (0.20s)
+--- PASS: TestBotMediaModelsHTTPHalfReferenceRefused (0.23s)
 === RUN   TestBotMediaModelsCatalogValidation
 --- PASS: TestBotMediaModelsCatalogValidation (0.22s)
 === RUN   TestBotMediaModelsStoredReferencesDoNotLockUnrelatedUpdates
---- PASS: TestBotMediaModelsStoredReferencesDoNotLockUnrelatedUpdates (0.19s)
+--- PASS: TestBotMediaModelsStoredReferencesDoNotLockUnrelatedUpdates (0.24s)
 === RUN   TestBotMediaModelsRenameSucceedsAfterModelDisabled
---- PASS: TestBotMediaModelsRenameSucceedsAfterModelDisabled (0.21s)
+--- PASS: TestBotMediaModelsRenameSucceedsAfterModelDisabled (0.20s)
 === RUN   TestBotMediaModelsStoredHalfReferenceDoesNotLockUnrelatedUpdates
---- PASS: TestBotMediaModelsStoredHalfReferenceDoesNotLockUnrelatedUpdates (0.22s)
+--- PASS: TestBotMediaModelsStoredHalfReferenceDoesNotLockUnrelatedUpdates (0.21s)
 === RUN   TestBotMediaModelsShapeOnlyWithoutCatalog
---- PASS: TestBotMediaModelsShapeOnlyWithoutCatalog (0.25s)
+--- PASS: TestBotMediaModelsShapeOnlyWithoutCatalog (0.21s)
 === RUN   TestBotMediaModelsPermissionBoundary
 --- PASS: TestBotMediaModelsPermissionBoundary (0.22s)
 === RUN   TestBotMediaModelsTenantBoundary
---- PASS: TestBotMediaModelsTenantBoundary (0.19s)
+--- PASS: TestBotMediaModelsTenantBoundary (0.20s)
 === RUN   TestProviderRemovalRefusedByBotMediaReference
 --- PASS: TestProviderRemovalRefusedByBotMediaReference (0.00s)
 === RUN   TestBotMediaModelsCreateRefusalWritesNothing
---- PASS: TestBotMediaModelsCreateRefusalWritesNothing (0.23s)
+--- PASS: TestBotMediaModelsCreateRefusalWritesNothing (0.22s)
 === RUN   TestBotAndSessionSandboxGrantRoutes
---- PASS: TestBotAndSessionSandboxGrantRoutes (0.23s)
+--- PASS: TestBotAndSessionSandboxGrantRoutes (0.21s)
 === RUN   TestBotAvatarTextIsInputOnly
 --- PASS: TestBotAvatarTextIsInputOnly (0.22s)
 === RUN   TestCreateBotRefusesTextAvatar
---- PASS: TestCreateBotRefusesTextAvatar (0.21s)
+--- PASS: TestCreateBotRefusesTextAvatar (0.25s)
 === RUN   TestValidateBotReasoningAgainstTheModelCatalog
 --- PASS: TestValidateBotReasoningAgainstTheModelCatalog (0.00s)
 === RUN   TestDecodeAvatarStrictRefusesUnknownKeys
@@ -1328,7 +1328,7 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestCheckpointPolicyRouteProjection
 --- PASS: TestCheckpointPolicyRouteProjection (0.01s)
 === RUN   TestCheckpointPolicyRouteWrite
---- PASS: TestCheckpointPolicyRouteWrite (0.22s)
+--- PASS: TestCheckpointPolicyRouteWrite (0.29s)
 === RUN   TestCheckpointPolicyRouteRefusals
 === RUN   TestCheckpointPolicyRouteRefusals/unwired
 === RUN   TestCheckpointPolicyRouteRefusals/missing_session
@@ -1336,69 +1336,69 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestCheckpointPolicyRouteRefusals/write_denied
 --- PASS: TestCheckpointPolicyRouteRefusals (0.02s)
     --- PASS: TestCheckpointPolicyRouteRefusals/unwired (0.00s)
-    --- PASS: TestCheckpointPolicyRouteRefusals/missing_session (0.01s)
+    --- PASS: TestCheckpointPolicyRouteRefusals/missing_session (0.00s)
     --- PASS: TestCheckpointPolicyRouteRefusals/read_denied (0.00s)
-    --- PASS: TestCheckpointPolicyRouteRefusals/write_denied (0.00s)
+    --- PASS: TestCheckpointPolicyRouteRefusals/write_denied (0.01s)
 === RUN   TestCapabilitiesProjectCollabModes
 --- PASS: TestCapabilitiesProjectCollabModes (0.00s)
 === RUN   TestCapabilitiesOmitCollabWhenUnwired
 --- PASS: TestCapabilitiesOmitCollabWhenUnwired (0.00s)
 === RUN   TestCommandPGTenantBoundaryAndAudit
---- PASS: TestCommandPGTenantBoundaryAndAudit (0.06s)
+--- PASS: TestCommandPGTenantBoundaryAndAudit (0.08s)
 === RUN   TestCommandPGConcurrentRequestID
---- PASS: TestCommandPGConcurrentRequestID (0.22s)
+--- PASS: TestCommandPGConcurrentRequestID (0.15s)
 === RUN   TestCommandPGDestructiveRowPersistsDecision
---- PASS: TestCommandPGDestructiveRowPersistsDecision (0.06s)
+--- PASS: TestCommandPGDestructiveRowPersistsDecision (0.07s)
 === RUN   TestCommandPGDestructiveApprovedConcurrentReplay
---- PASS: TestCommandPGDestructiveApprovedConcurrentReplay (0.27s)
+--- PASS: TestCommandPGDestructiveApprovedConcurrentReplay (0.25s)
 === RUN   TestCommandPGReclaimsExpiredRunningLease
 --- PASS: TestCommandPGReclaimsExpiredRunningLease (0.18s)
 === RUN   TestCommandCatalogOrderAndAvailability
---- PASS: TestCommandCatalogOrderAndAvailability (0.21s)
+--- PASS: TestCommandCatalogOrderAndAvailability (0.20s)
 === RUN   TestCommandCatalogMarksMissingPermissions
---- PASS: TestCommandCatalogMarksMissingPermissions (0.19s)
+--- PASS: TestCommandCatalogMarksMissingPermissions (0.24s)
 === RUN   TestCommandCatalogCrossTenantAndPermission
---- PASS: TestCommandCatalogCrossTenantAndPermission (0.22s)
+--- PASS: TestCommandCatalogCrossTenantAndPermission (0.21s)
 === RUN   TestCommandExecuteCompactDelegatesAndReplays
 --- PASS: TestCommandExecuteCompactDelegatesAndReplays (0.22s)
 === RUN   TestCommandExecuteRefusals
---- PASS: TestCommandExecuteRefusals (0.23s)
+--- PASS: TestCommandExecuteRefusals (0.20s)
 === RUN   TestCommandExecuteFailureReplaysFirstFailure
---- PASS: TestCommandExecuteFailureReplaysFirstFailure (0.21s)
+--- PASS: TestCommandExecuteFailureReplaysFirstFailure (0.19s)
 === RUN   TestCommandExecutePluginToolAndAudit
---- PASS: TestCommandExecutePluginToolAndAudit (0.19s)
+--- PASS: TestCommandExecutePluginToolAndAudit (0.23s)
 === RUN   TestCommandExecutePluginUnavailableAndToolErrors
---- PASS: TestCommandExecutePluginUnavailableAndToolErrors (0.19s)
+--- PASS: TestCommandExecutePluginUnavailableAndToolErrors (0.25s)
 === RUN   TestCommandDestructiveDecisionFlow
---- PASS: TestCommandDestructiveDecisionFlow (0.20s)
+--- PASS: TestCommandDestructiveDecisionFlow (0.18s)
 === RUN   TestCommandDestructiveDecisionRefused
---- PASS: TestCommandDestructiveDecisionRefused (0.26s)
+--- PASS: TestCommandDestructiveDecisionRefused (0.23s)
 === RUN   TestCommandDestructiveDecisionTimeout
---- PASS: TestCommandDestructiveDecisionTimeout (0.32s)
+--- PASS: TestCommandDestructiveDecisionTimeout (0.28s)
 === RUN   TestCommandSkillLoadsForNextTurnAndReplays
 --- PASS: TestCommandSkillLoadsForNextTurnAndReplays (0.22s)
 === RUN   TestCommandSkillRequiresSkillRead
---- PASS: TestCommandSkillRequiresSkillRead (0.23s)
+--- PASS: TestCommandSkillRequiresSkillRead (0.21s)
 === RUN   TestCommandConcurrentSameRequestIDSerializes
---- PASS: TestCommandConcurrentSameRequestIDSerializes (0.35s)
+--- PASS: TestCommandConcurrentSameRequestIDSerializes (0.29s)
 === RUN   TestCommandSessionWriteRequired
---- PASS: TestCommandSessionWriteRequired (0.22s)
+--- PASS: TestCommandSessionWriteRequired (0.24s)
 === RUN   TestCommandPluginRegistryIsTenantBound
---- PASS: TestCommandPluginRegistryIsTenantBound (0.21s)
+--- PASS: TestCommandPluginRegistryIsTenantBound (0.19s)
 === RUN   TestCommandResultTruncatesAtBound
---- PASS: TestCommandResultTruncatesAtBound (0.24s)
+--- PASS: TestCommandResultTruncatesAtBound (0.19s)
 === RUN   TestCommandPluginInvokePermissionIsRequired
 --- PASS: TestCommandPluginInvokePermissionIsRequired (0.22s)
 === RUN   TestCommandCatalogTruncatesAtBounds
---- PASS: TestCommandCatalogTruncatesAtBounds (0.23s)
+--- PASS: TestCommandCatalogTruncatesAtBounds (0.19s)
 === RUN   TestCommandCatalogCapsSkillsAtHalf
---- PASS: TestCommandCatalogCapsSkillsAtHalf (0.21s)
+--- PASS: TestCommandCatalogCapsSkillsAtHalf (0.19s)
 === RUN   TestCommandSkillIgnoresDisableModelInvocation
---- PASS: TestCommandSkillIgnoresDisableModelInvocation (0.36s)
+--- PASS: TestCommandSkillIgnoresDisableModelInvocation (0.46s)
 === RUN   TestCommandDestructiveDecisionCancelled
---- PASS: TestCommandDestructiveDecisionCancelled (0.21s)
+--- PASS: TestCommandDestructiveDecisionCancelled (0.23s)
 === RUN   TestCommandDestructiveApprovedConcurrentReplaysExecuteOnce
---- PASS: TestCommandDestructiveApprovedConcurrentReplaysExecuteOnce (0.38s)
+--- PASS: TestCommandDestructiveApprovedConcurrentReplaysExecuteOnce (0.40s)
 === RUN   TestCommandDecisionIdentityNegativeControls
 === RUN   TestCommandDecisionIdentityNegativeControls/different_kind,_same_prompt
 === RUN   TestCommandDecisionIdentityNegativeControls/same_kind,_different_prompt
@@ -1406,13 +1406,13 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
     --- PASS: TestCommandDecisionIdentityNegativeControls/different_kind,_same_prompt (0.19s)
     --- PASS: TestCommandDecisionIdentityNegativeControls/same_kind,_different_prompt (0.22s)
 === RUN   TestCommandDecisionOpenConflictIs409
---- PASS: TestCommandDecisionOpenConflictIs409 (0.19s)
+--- PASS: TestCommandDecisionOpenConflictIs409 (0.24s)
 === RUN   TestCommandResumeDecisionIdentityMutationGuards
 === RUN   TestCommandResumeDecisionIdentityMutationGuards/forged_kind_on_the_derived_requestId
 === RUN   TestCommandResumeDecisionIdentityMutationGuards/forged_requestId_with_the_command_kind
 --- PASS: TestCommandResumeDecisionIdentityMutationGuards (0.41s)
-    --- PASS: TestCommandResumeDecisionIdentityMutationGuards/forged_kind_on_the_derived_requestId (0.21s)
-    --- PASS: TestCommandResumeDecisionIdentityMutationGuards/forged_requestId_with_the_command_kind (0.20s)
+    --- PASS: TestCommandResumeDecisionIdentityMutationGuards/forged_kind_on_the_derived_requestId (0.19s)
+    --- PASS: TestCommandResumeDecisionIdentityMutationGuards/forged_requestId_with_the_command_kind (0.21s)
 === RUN   TestCommandSchemaConstraintsEnforced
 === RUN   TestCommandSchemaConstraintsEnforced/valid
 === RUN   TestCommandSchemaConstraintsEnforced/too_short
@@ -1423,7 +1423,7 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestCommandSchemaConstraintsEnforced/too_few_items
 === RUN   TestCommandSchemaConstraintsEnforced/too_many_items
 === RUN   TestCommandSchemaConstraintsEnforced/duplicate_items
---- PASS: TestCommandSchemaConstraintsEnforced (0.22s)
+--- PASS: TestCommandSchemaConstraintsEnforced (0.21s)
     --- PASS: TestCommandSchemaConstraintsEnforced/valid (0.00s)
     --- PASS: TestCommandSchemaConstraintsEnforced/too_short (0.00s)
     --- PASS: TestCommandSchemaConstraintsEnforced/pattern (0.00s)
@@ -1434,17 +1434,17 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
     --- PASS: TestCommandSchemaConstraintsEnforced/too_many_items (0.00s)
     --- PASS: TestCommandSchemaConstraintsEnforced/duplicate_items (0.00s)
 === RUN   TestCommandAuditActorUsesBotID
---- PASS: TestCommandAuditActorUsesBotID (0.18s)
+--- PASS: TestCommandAuditActorUsesBotID (0.22s)
 === RUN   TestCommandCatalogMarksNotWired
---- PASS: TestCommandCatalogMarksNotWired (0.21s)
+--- PASS: TestCommandCatalogMarksNotWired (0.18s)
 === RUN   TestCommandExecuteNotWiredIs501
---- PASS: TestCommandExecuteNotWiredIs501 (0.25s)
+--- PASS: TestCommandExecuteNotWiredIs501 (0.24s)
 === RUN   TestCommandCatalogDegradesWhenSkillLibraryFails
---- PASS: TestCommandCatalogDegradesWhenSkillLibraryFails (0.23s)
+--- PASS: TestCommandCatalogDegradesWhenSkillLibraryFails (0.17s)
 === RUN   TestCommandSkillEventIsBoundedAndReferenced
---- PASS: TestCommandSkillEventIsBoundedAndReferenced (0.22s)
+--- PASS: TestCommandSkillEventIsBoundedAndReferenced (0.21s)
 === RUN   TestCommandDestructivePromptShowsBoundedArguments
---- PASS: TestCommandDestructivePromptShowsBoundedArguments (0.17s)
+--- PASS: TestCommandDestructivePromptShowsBoundedArguments (0.25s)
 === RUN   TestCommandPluginIsErrorIs502
 --- PASS: TestCommandPluginIsErrorIs502 (0.19s)
 === RUN   TestCommandPermissionRunsBeforeBody
@@ -1452,17 +1452,17 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestCommandOrphanRunningLeaseIsReclaimed
 --- PASS: TestCommandOrphanRunningLeaseIsReclaimed (0.21s)
 === RUN   TestCommandLiveLeaseIsNotStolen
---- PASS: TestCommandLiveLeaseIsNotStolen (0.25s)
+--- PASS: TestCommandLiveLeaseIsNotStolen (0.27s)
 === RUN   TestCommandCatalogUsesSessionRelationForAvailability
 --- PASS: TestCommandCatalogUsesSessionRelationForAvailability (0.22s)
 === RUN   TestCommandCatalogMarksPluginSeamsNotWired
 === RUN   TestCommandCatalogMarksPluginSeamsNotWired/no_tool_dispatch
 === RUN   TestCommandCatalogMarksPluginSeamsNotWired/no_decisions_for_destructive
---- PASS: TestCommandCatalogMarksPluginSeamsNotWired (0.42s)
-    --- PASS: TestCommandCatalogMarksPluginSeamsNotWired/no_tool_dispatch (0.22s)
+--- PASS: TestCommandCatalogMarksPluginSeamsNotWired (0.44s)
+    --- PASS: TestCommandCatalogMarksPluginSeamsNotWired/no_tool_dispatch (0.24s)
     --- PASS: TestCommandCatalogMarksPluginSeamsNotWired/no_decisions_for_destructive (0.20s)
 === RUN   TestCommandApprovedReplayWaitsForIdle
---- PASS: TestCommandApprovedReplayWaitsForIdle (0.20s)
+--- PASS: TestCommandApprovedReplayWaitsForIdle (0.19s)
 === RUN   TestCompactRouteManualCompaction
 --- PASS: TestCompactRouteManualCompaction (0.19s)
 === RUN   TestCompactRouteRefusals
@@ -1475,7 +1475,7 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestCompactRouteRefusals/unknown_session
 === RUN   TestCompactRouteRefusals/no_model.invoke
 === RUN   TestCompactRouteRefusals/no_session.write
---- PASS: TestCompactRouteRefusals (0.23s)
+--- PASS: TestCompactRouteRefusals (0.20s)
     --- PASS: TestCompactRouteRefusals/no_seam (0.00s)
     --- PASS: TestCompactRouteRefusals/missing_requestId (0.00s)
     --- PASS: TestCompactRouteRefusals/policy_disabled (0.00s)
@@ -1486,29 +1486,29 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
     --- PASS: TestCompactRouteRefusals/no_model.invoke (0.00s)
     --- PASS: TestCompactRouteRefusals/no_session.write (0.00s)
 === RUN   TestSessionFilesRoutePagesByPathAndCarriesTheManifestHash
---- PASS: TestSessionFilesRoutePagesByPathAndCarriesTheManifestHash (0.00s)
+--- PASS: TestSessionFilesRoutePagesByPathAndCarriesTheManifestHash (0.01s)
 === RUN   TestDecisionHTTPSensitiveMarker
---- PASS: TestDecisionHTTPSensitiveMarker (0.21s)
+--- PASS: TestDecisionHTTPSensitiveMarker (0.20s)
 === RUN   TestDecisionStreamHTTPSensitiveMarker
 --- PASS: TestDecisionStreamHTTPSensitiveMarker (0.05s)
 === RUN   TestDecisionStreamHTTPSnapshotAndAllFrames
---- PASS: TestDecisionStreamHTTPSnapshotAndAllFrames (0.09s)
+--- PASS: TestDecisionStreamHTTPSnapshotAndAllFrames (0.08s)
 === RUN   TestDecisionStreamHTTPReconnectByCursor
 --- PASS: TestDecisionStreamHTTPReconnectByCursor (0.06s)
 === RUN   TestDecisionStreamHTTPPermissionSplit
---- PASS: TestDecisionStreamHTTPPermissionSplit (0.00s)
+--- PASS: TestDecisionStreamHTTPPermissionSplit (0.01s)
 === RUN   TestDecisionDeadlineHTTPValidationAndTerminal
---- PASS: TestDecisionDeadlineHTTPValidationAndTerminal (0.06s)
+--- PASS: TestDecisionDeadlineHTTPValidationAndTerminal (0.05s)
 === RUN   TestDecisionDeadlineHTTPAdjustmentCapAnswers409
 --- PASS: TestDecisionDeadlineHTTPAdjustmentCapAnswers409 (0.02s)
 === RUN   TestDecisionStreamHTTPMalformedCursorSnapshots
 --- PASS: TestDecisionStreamHTTPMalformedCursorSnapshots (0.05s)
 === RUN   TestDecisionStreamHTTPPausedAnswerClears
---- PASS: TestDecisionStreamHTTPPausedAnswerClears (0.05s)
+--- PASS: TestDecisionStreamHTTPPausedAnswerClears (0.06s)
 === RUN   TestDecisionStreamHTTPResyncAfterOverflow
---- PASS: TestDecisionStreamHTTPResyncAfterOverflow (0.07s)
+--- PASS: TestDecisionStreamHTTPResyncAfterOverflow (0.06s)
 === RUN   TestDecisionStreamHTTPSaturatedAnswersRetryAfter
---- PASS: TestDecisionStreamHTTPSaturatedAnswersRetryAfter (0.11s)
+--- PASS: TestDecisionStreamHTTPSaturatedAnswersRetryAfter (0.12s)
 === RUN   TestDecisionStreamHTTPResyncFailureDoesNotPanic
 --- PASS: TestDecisionStreamHTTPResyncFailureDoesNotPanic (0.01s)
 === RUN   TestDemoProviderProjectsSixModels
@@ -1518,13 +1518,13 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestDemoProviderAbsentFromBothProjections
 --- PASS: TestDemoProviderAbsentFromBothProjections (0.00s)
 === RUN   TestDeviceSandboxListIsRowVisibleAndServerFiltered
---- PASS: TestDeviceSandboxListIsRowVisibleAndServerFiltered (0.23s)
+--- PASS: TestDeviceSandboxListIsRowVisibleAndServerFiltered (0.24s)
 === RUN   TestDeviceSandboxShowEscapedAddressAndInvisible404
---- PASS: TestDeviceSandboxShowEscapedAddressAndInvisible404 (0.19s)
+--- PASS: TestDeviceSandboxShowEscapedAddressAndInvisible404 (0.24s)
 === RUN   TestDeviceSandboxReadsRequireSandboxRead
---- PASS: TestDeviceSandboxReadsRequireSandboxRead (0.23s)
+--- PASS: TestDeviceSandboxReadsRequireSandboxRead (0.24s)
 === RUN   TestDeviceSandboxShowPublishesNoHostSecrets
---- PASS: TestDeviceSandboxShowPublishesNoHostSecrets (0.21s)
+--- PASS: TestDeviceSandboxShowPublishesNoHostSecrets (0.22s)
 === RUN   TestAddDeviceProbesByDefault
 --- PASS: TestAddDeviceProbesByDefault (0.00s)
 === RUN   TestAddDeviceSkipsTheProbeWhenAsked
@@ -1560,8 +1560,8 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestExternalProjectionDoesNotPolluteTaskGraph
     external_projection_taskgraph_test.go:193: 
         === task-graph (200)
-        GET /v1/sessions/2ebb309f-7b4f-4f00-8f4a-c8046e48f45f/external/projection
-        X-Tenant-ID: 60978d7e-3184-40c8-bceb-a9631d494e6a
+        GET /v1/sessions/af9c78c1-05ff-497e-a205-713fb373d4f8/external/projection
+        X-Tenant-ID: ef60ac5b-ac59-4f01-9e40-74056326f374
         
         HTTP 200
         Content-Type: application/json; charset=utf-8
@@ -1570,8 +1570,8 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
         {
           "schema": "keel.oar.render-projection/1",
           "backendSessionId": "oar-1",
-          "hostSessionId": "2ebb309f-7b4f-4f00-8f4a-c8046e48f45f",
-          "taskId": "3194415b-74d5-510d-8c1b-298e023dd9b5",
+          "hostSessionId": "af9c78c1-05ff-497e-a205-713fb373d4f8",
+          "taskId": "f8f7ee76-c377-5af8-bb86-7a61b8638e11",
           "runtime": "fake",
           "simulated": true,
           "agents": [
@@ -1649,17 +1649,17 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
         }
         
     external_projection_taskgraph_test.go:223: 
-        session=2ebb309f-7b4f-4f00-8f4a-c8046e48f45f card=3194415b-74d5-510d-8c1b-298e023dd9b5 backendRef=oar-1
+        session=af9c78c1-05ff-497e-a205-713fb373d4f8 card=f8f7ee76-c377-5af8-bb86-7a61b8638e11 backendRef=oar-1
         before: task_cards=1 task_events=1 task_events.task.created=1 events.task.created=1 events.total=1
         after fake OAR turn: task_cards=1 task_events=1 task_events.task.created=1 events.task.created=1 events.total=1
         after projection read: task_cards=1 task_events=1 task_events.task.created=1 events.task.created=1 events.total=1
-        projection.taskId=3194415b-74d5-510d-8c1b-298e023dd9b5 projection.items=5 projection.simulated=true
---- PASS: TestExternalProjectionDoesNotPolluteTaskGraph (5.00s)
+        projection.taskId=f8f7ee76-c377-5af8-bb86-7a61b8638e11 projection.items=5 projection.simulated=true
+--- PASS: TestExternalProjectionDoesNotPolluteTaskGraph (2.51s)
 === RUN   TestExternalProjectionRouteWithRecords
     external_projection_test.go:226: 
         === with-records (200)
-        GET /v1/sessions/e8f14df1-dad5-4474-b5d3-59b85a8a5bab/external/projection
-        X-Tenant-ID: 69e33f60-0d8a-4030-8bd1-ac670cce9502
+        GET /v1/sessions/ae244772-4896-4f7f-b7c6-3db9feb312fe/external/projection
+        X-Tenant-ID: ad9a3b47-9b71-406d-bc8b-4dae76794470
         
         HTTP 200
         Content-Type: application/json; charset=utf-8
@@ -1668,7 +1668,7 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
         {
           "schema": "keel.oar.render-projection/1",
           "backendSessionId": "oar-ext-1",
-          "hostSessionId": "e8f14df1-dad5-4474-b5d3-59b85a8a5bab",
+          "hostSessionId": "ae244772-4896-4f7f-b7c6-3db9feb312fe",
           "taskId": "task-card-oar-1",
           "runtime": "fake",
           "simulated": true,
@@ -1759,12 +1759,12 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
           ]
         }
         
---- PASS: TestExternalProjectionRouteWithRecords (0.37s)
+--- PASS: TestExternalProjectionRouteWithRecords (0.47s)
 === RUN   TestExternalProjectionRouteEmptyJournal
     external_projection_test.go:289: 
         === empty-journal-missing-file (200)
-        GET /v1/sessions/58f50943-ba10-42dc-9767-82796877d055/external/projection
-        X-Tenant-ID: 79d345fd-4c10-4d9c-8cd5-3bfdeefb895d
+        GET /v1/sessions/846be854-8dba-45c5-871c-62e7d291cff8/external/projection
+        X-Tenant-ID: 31e1299d-da41-4a19-a72b-17bdd37416f6
         
         HTTP 200
         Content-Type: application/json; charset=utf-8
@@ -1779,8 +1779,8 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
         
     external_projection_test.go:298: 
         === empty-journal-empty-file (200)
-        GET /v1/sessions/58f50943-ba10-42dc-9767-82796877d055/external/projection
-        X-Tenant-ID: 79d345fd-4c10-4d9c-8cd5-3bfdeefb895d
+        GET /v1/sessions/846be854-8dba-45c5-871c-62e7d291cff8/external/projection
+        X-Tenant-ID: 31e1299d-da41-4a19-a72b-17bdd37416f6
         
         HTTP 200
         Content-Type: application/json; charset=utf-8
@@ -1793,12 +1793,12 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
           "items": []
         }
         
---- PASS: TestExternalProjectionRouteEmptyJournal (0.49s)
+--- PASS: TestExternalProjectionRouteEmptyJournal (0.46s)
 === RUN   TestExternalProjectionRouteCorruptJournal
     external_projection_test.go:331: 
         === corrupt-journal (500)
-        GET /v1/sessions/4a8412a9-a6ea-459b-832a-d2386e28c5d9/external/projection
-        X-Tenant-ID: 9506d1a2-c413-4580-acf9-b84f39476cb3
+        GET /v1/sessions/60b94a13-7e9e-43b7-893b-b3f262af9020/external/projection
+        X-Tenant-ID: 44a99e62-4293-4d39-b898-d7585cd894b5
         
         HTTP 500
         Content-Type: application/json; charset=utf-8
@@ -1806,12 +1806,12 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
         
         {"code":"projection_corrupt","error":"the OAR journal could not be read"}
         
---- PASS: TestExternalProjectionRouteCorruptJournal (0.45s)
+--- PASS: TestExternalProjectionRouteCorruptJournal (0.44s)
 === RUN   TestExternalProjectionRouteNonExternalSession
     external_projection_test.go:353: 
         === native-session (404)
-        GET /v1/sessions/08ab7907-106f-426d-8309-5848ce6d8349/external/projection
-        X-Tenant-ID: be108b4d-ee7d-4053-96aa-7c2851cce24e
+        GET /v1/sessions/b0587a2d-c620-4d93-8750-01f46a451652/external/projection
+        X-Tenant-ID: dd0fb68d-0aee-4bec-bc81-ee98ebfefaa9
         
         HTTP 404
         Content-Type: application/json; charset=utf-8
@@ -1821,8 +1821,8 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
         
     external_projection_test.go:371: 
         === external-without-ref (404)
-        GET /v1/sessions/98f34af9-38d9-4a63-966a-317b66685538/external/projection
-        X-Tenant-ID: be108b4d-ee7d-4053-96aa-7c2851cce24e
+        GET /v1/sessions/12289e66-411b-4cf0-bb78-41efab089699/external/projection
+        X-Tenant-ID: dd0fb68d-0aee-4bec-bc81-ee98ebfefaa9
         
         HTTP 404
         Content-Type: application/json; charset=utf-8
@@ -1832,8 +1832,8 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
         
     external_projection_test.go:382: 
         === missing-session (404)
-        GET /v1/sessions/ed734ce9-ef39-4aee-bd37-103b03c54b2d/external/projection
-        X-Tenant-ID: be108b4d-ee7d-4053-96aa-7c2851cce24e
+        GET /v1/sessions/a765b665-c97a-4666-920d-734b566ef863/external/projection
+        X-Tenant-ID: dd0fb68d-0aee-4bec-bc81-ee98ebfefaa9
         
         HTTP 404
         Content-Type: application/json; charset=utf-8
@@ -1841,12 +1841,12 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
         
         {"error":"harnessapi: session not found"}
         
---- PASS: TestExternalProjectionRouteNonExternalSession (0.43s)
+--- PASS: TestExternalProjectionRouteNonExternalSession (0.42s)
 === RUN   TestExternalProjectionRouteNotWired
     external_projection_test.go:399: 
         === unwired-journal-dir (501)
-        GET /v1/sessions/1bf3a46c-21a2-40a6-b80a-88cdd8420b00/external/projection
-        X-Tenant-ID: 87b21acf-0cbb-4ba7-94a5-760a5daefaf8
+        GET /v1/sessions/4a1a551b-67b8-4087-9e85-cfcb82c4ef6f/external/projection
+        X-Tenant-ID: 182c69b0-8984-4af4-a0f8-2b8e484875c1
         
         HTTP 501
         Content-Type: application/json; charset=utf-8
@@ -1856,8 +1856,8 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
         
     external_projection_test.go:413: 
         === unwired-session-seam (501)
-        GET /v1/sessions/1bf3a46c-21a2-40a6-b80a-88cdd8420b00/external/projection
-        X-Tenant-ID: 87b21acf-0cbb-4ba7-94a5-760a5daefaf8
+        GET /v1/sessions/4a1a551b-67b8-4087-9e85-cfcb82c4ef6f/external/projection
+        X-Tenant-ID: 182c69b0-8984-4af4-a0f8-2b8e484875c1
         
         HTTP 501
         Content-Type: application/json; charset=utf-8
@@ -1865,12 +1865,12 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
         
         {"code":"oar_not_wired","error":"the external session surface is not wired in this deployment"}
         
---- PASS: TestExternalProjectionRouteNotWired (0.52s)
+--- PASS: TestExternalProjectionRouteNotWired (0.44s)
 === RUN   TestExternalProjectionRouteCrossTenant
     external_projection_test.go:434: 
         === cross-tenant (404)
-        GET /v1/sessions/c8ee7447-dd8e-4dac-9f02-bf71ccc5cebe/external/projection
-        X-Tenant-ID: e2fb5e51-a323-4da1-a4d5-28dd2a6468bc
+        GET /v1/sessions/d4fb7cb9-0233-44d8-91e4-cb3a79371fd9/external/projection
+        X-Tenant-ID: dc42e0bb-7350-4259-a34c-1e60246e360d
         
         HTTP 404
         Content-Type: application/json; charset=utf-8
@@ -1880,8 +1880,8 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
         
     external_projection_test.go:450: 
         === foreign-missing (404)
-        GET /v1/sessions/ec4a8aad-e077-4e54-ad64-8effcbc9fe32/external/projection
-        X-Tenant-ID: e2fb5e51-a323-4da1-a4d5-28dd2a6468bc
+        GET /v1/sessions/ba420d66-dded-4972-aeca-6755917ec604/external/projection
+        X-Tenant-ID: dc42e0bb-7350-4259-a34c-1e60246e360d
         
         HTTP 404
         Content-Type: application/json; charset=utf-8
@@ -1889,90 +1889,90 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
         
         {"error":"harnessapi: session not found"}
         
---- PASS: TestExternalProjectionRouteCrossTenant (0.38s)
+--- PASS: TestExternalProjectionRouteCrossTenant (0.57s)
 === RUN   TestBotInvokeOnFrozenSessionIsRefused
---- PASS: TestBotInvokeOnFrozenSessionIsRefused (0.21s)
+--- PASS: TestBotInvokeOnFrozenSessionIsRefused (0.20s)
 === RUN   TestTeamStartOnFrozenSessionIsRefused
---- PASS: TestTeamStartOnFrozenSessionIsRefused (0.23s)
+--- PASS: TestTeamStartOnFrozenSessionIsRefused (0.24s)
 === RUN   TestBotInvokeCreatesANewSessionWhenNotFrozen
---- PASS: TestBotInvokeCreatesANewSessionWhenNotFrozen (0.22s)
+--- PASS: TestBotInvokeCreatesANewSessionWhenNotFrozen (0.23s)
 === RUN   TestGuardianDecisionIsExposedAndAuditedOverHTTP
 --- PASS: TestGuardianDecisionIsExposedAndAuditedOverHTTP (0.27s)
 === RUN   TestGuardianHTTPAnswerRequiresOwner
 --- PASS: TestGuardianHTTPAnswerRequiresOwner (0.20s)
 === RUN   TestGuardianHTTPAnswerAfterTimeoutIsStale
---- PASS: TestGuardianHTTPAnswerAfterTimeoutIsStale (0.35s)
+--- PASS: TestGuardianHTTPAnswerAfterTimeoutIsStale (0.36s)
 === RUN   TestProjectLogoBlobLifecycleReplacementClearDelete
---- PASS: TestProjectLogoBlobLifecycleReplacementClearDelete (0.26s)
+--- PASS: TestProjectLogoBlobLifecycleReplacementClearDelete (0.28s)
 === RUN   TestBotAvatarBlobLifecycleReplacementClearAndKindChange
---- PASS: TestBotAvatarBlobLifecycleReplacementClearAndKindChange (0.20s)
+--- PASS: TestBotAvatarBlobLifecycleReplacementClearAndKindChange (0.23s)
 === RUN   TestSharedIdentityBlobSurvivesUntilLastReference
---- PASS: TestSharedIdentityBlobSurvivesUntilLastReference (0.23s)
+--- PASS: TestSharedIdentityBlobSurvivesUntilLastReference (0.26s)
 === RUN   TestIdentityIconBlobRefusalsAreIndistinguishable
---- PASS: TestIdentityIconBlobRefusalsAreIndistinguishable (0.43s)
+--- PASS: TestIdentityIconBlobRefusalsAreIndistinguishable (0.42s)
 === RUN   TestAccountKeysHTTPSurface
---- PASS: TestAccountKeysHTTPSurface (0.24s)
+--- PASS: TestAccountKeysHTTPSurface (0.28s)
 === RUN   TestAccountKeyManagementRejectsMachinePrincipals
---- PASS: TestAccountKeyManagementRejectsMachinePrincipals (0.09s)
+--- PASS: TestAccountKeyManagementRejectsMachinePrincipals (0.10s)
 === RUN   TestInlineBotCreateDefaultsHarnessAndCreatorCanIssueKey
---- PASS: TestInlineBotCreateDefaultsHarnessAndCreatorCanIssueKey (0.07s)
+--- PASS: TestInlineBotCreateDefaultsHarnessAndCreatorCanIssueKey (0.10s)
 === RUN   TestSuperAdminCreateWithKeyAuditsInTransaction
---- PASS: TestSuperAdminCreateWithKeyAuditsInTransaction (0.08s)
+--- PASS: TestSuperAdminCreateWithKeyAuditsInTransaction (0.06s)
 === RUN   TestAccountsHTTPSurface
---- PASS: TestAccountsHTTPSurface (0.88s)
+--- PASS: TestAccountsHTTPSurface (0.81s)
 === RUN   TestPermissionGroupsHTTPSurface
---- PASS: TestPermissionGroupsHTTPSurface (0.09s)
+--- PASS: TestPermissionGroupsHTTPSurface (0.13s)
 === RUN   TestIdentityEndpointsFailClosedWithoutAccess
---- PASS: TestIdentityEndpointsFailClosedWithoutAccess (0.00s)
+--- PASS: TestIdentityEndpointsFailClosedWithoutAccess (0.01s)
 === RUN   TestIdentityEndpointCoverageGate
 --- PASS: TestIdentityEndpointCoverageGate (0.00s)
 === RUN   TestIdentityWritesAreAudited
---- PASS: TestIdentityWritesAreAudited (0.21s)
+--- PASS: TestIdentityWritesAreAudited (0.25s)
 === RUN   TestBotsHTTPDefaultReasoningAndAvatar
---- PASS: TestBotsHTTPDefaultReasoningAndAvatar (0.15s)
+--- PASS: TestBotsHTTPDefaultReasoningAndAvatar (0.18s)
 === RUN   TestBotsHTTPAPaddingModelCannotDodgeTheLevelCheck
---- PASS: TestBotsHTTPAPaddingModelCannotDodgeTheLevelCheck (0.09s)
+--- PASS: TestBotsHTTPAPaddingModelCannotDodgeTheLevelCheck (0.13s)
 === RUN   TestBotsHTTPUnrelatedPatchSkipsHistoricalDefaultChecks
---- PASS: TestBotsHTTPUnrelatedPatchSkipsHistoricalDefaultChecks (0.11s)
+--- PASS: TestBotsHTTPUnrelatedPatchSkipsHistoricalDefaultChecks (0.08s)
 === RUN   TestBotsHTTPAvatarWithoutKindIsRefused
---- PASS: TestBotsHTTPAvatarWithoutKindIsRefused (0.09s)
+--- PASS: TestBotsHTTPAvatarWithoutKindIsRefused (0.08s)
 === RUN   TestBotsHTTPAvatarFileFacts
 --- PASS: TestBotsHTTPAvatarFileFacts (0.08s)
 === RUN   TestBotKeysRefuseDisabledOwnerSQLite
---- PASS: TestBotKeysRefuseDisabledOwnerSQLite (0.18s)
+--- PASS: TestBotKeysRefuseDisabledOwnerSQLite (0.22s)
 === RUN   TestBotKeyRevokeIsIdempotentInAuditSQLite
---- PASS: TestBotKeyRevokeIsIdempotentInAuditSQLite (0.18s)
+--- PASS: TestBotKeyRevokeIsIdempotentInAuditSQLite (0.21s)
 === RUN   TestBotKeyConcurrentRevokeWritesOneAuditSQLite
---- PASS: TestBotKeyConcurrentRevokeWritesOneAuditSQLite (0.20s)
+--- PASS: TestBotKeyConcurrentRevokeWritesOneAuditSQLite (0.21s)
 === RUN   TestBotKeyIDEdgesSQLite
---- PASS: TestBotKeyIDEdgesSQLite (0.22s)
+--- PASS: TestBotKeyIDEdgesSQLite (0.19s)
 === RUN   TestBotsHTTPSurface
---- PASS: TestBotsHTTPSurface (0.17s)
+--- PASS: TestBotsHTTPSurface (0.15s)
 === RUN   TestTeamBotsHTTPSurface
---- PASS: TestTeamBotsHTTPSurface (0.11s)
+--- PASS: TestTeamBotsHTTPSurface (0.13s)
 === RUN   TestBotKeysHTTPSurface
---- PASS: TestBotKeysHTTPSurface (0.07s)
+--- PASS: TestBotKeysHTTPSurface (0.08s)
 === RUN   TestWhoAmIRealBridge
 --- PASS: TestWhoAmIRealBridge (0.06s)
 === RUN   TestSessionListUsesVisibleResources
---- PASS: TestSessionListUsesVisibleResources (0.08s)
+--- PASS: TestSessionListUsesVisibleResources (0.10s)
 === RUN   TestIdentityEventsHubIsTenantScopedAndBounded
 --- PASS: TestIdentityEventsHubIsTenantScopedAndBounded (0.16s)
 === RUN   TestIdentityEventSuperagentKindIsClosedAndPublishes
 --- PASS: TestIdentityEventSuperagentKindIsClosedAndPublishes (0.00s)
 === RUN   TestIdentityEventStreamIsTenantScopedAtTheRoute
---- PASS: TestIdentityEventStreamIsTenantScopedAtTheRoute (0.28s)
+--- PASS: TestIdentityEventStreamIsTenantScopedAtTheRoute (0.30s)
 === RUN   TestIdentityEventStreamDeliversMutationWithinTwoSeconds
-    identity_events_test.go:326: identity event latency: 4.878667ms (kind=permissions)
---- PASS: TestIdentityEventStreamDeliversMutationWithinTwoSeconds (0.20s)
+    identity_events_test.go:326: identity event latency: 712.958µs (kind=permissions)
+--- PASS: TestIdentityEventStreamDeliversMutationWithinTwoSeconds (0.13s)
 === RUN   TestIdentityEventStreamPublishesOnlySucceededWrites
---- PASS: TestIdentityEventStreamPublishesOnlySucceededWrites (0.80s)
+--- PASS: TestIdentityEventStreamPublishesOnlySucceededWrites (0.83s)
 === RUN   TestIdentityEventStreamHeartbeatCleanupAndReconnect
---- PASS: TestIdentityEventStreamHeartbeatCleanupAndReconnect (0.45s)
+--- PASS: TestIdentityEventStreamHeartbeatCleanupAndReconnect (0.41s)
 === RUN   TestIdentityEventStreamPublishesEveryProjection
---- PASS: TestIdentityEventStreamPublishesEveryProjection (0.21s)
+--- PASS: TestIdentityEventStreamPublishesEveryProjection (0.14s)
 === RUN   TestIdentityEventStreamRequiresAuthenticationAndAppRead
---- PASS: TestIdentityEventStreamRequiresAuthenticationAndAppRead (0.08s)
+--- PASS: TestIdentityEventStreamRequiresAuthenticationAndAppRead (0.09s)
 === RUN   TestIdentityEventAllIsInTheClosedVocabulary
 --- PASS: TestIdentityEventAllIsInTheClosedVocabulary (0.00s)
 === RUN   TestRequireKeyRejectsResourceScopedKey
@@ -1980,57 +1980,57 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestRequireKeyRejectsUnknownKey
 --- PASS: TestRequireKeyRejectsUnknownKey (0.00s)
 === RUN   TestRolesHTTPSurface
---- PASS: TestRolesHTTPSurface (0.07s)
+--- PASS: TestRolesHTTPSurface (0.14s)
 === RUN   TestProfilesHTTPSurface
---- PASS: TestProfilesHTTPSurface (0.07s)
+--- PASS: TestProfilesHTTPSurface (0.09s)
 === RUN   TestInlineBotCreateWritesIdentityAndRollsBackConflict
---- PASS: TestInlineBotCreateWritesIdentityAndRollsBackConflict (0.20s)
+--- PASS: TestInlineBotCreateWritesIdentityAndRollsBackConflict (0.18s)
 === RUN   TestRemoveBuiltinMembershipRequiresGrantable
---- PASS: TestRemoveBuiltinMembershipRequiresGrantable (0.19s)
+--- PASS: TestRemoveBuiltinMembershipRequiresGrantable (0.20s)
 === RUN   TestAccountCreateConflictNamesUsername
---- PASS: TestAccountCreateConflictNamesUsername (0.48s)
+--- PASS: TestAccountCreateConflictNamesUsername (0.51s)
 === RUN   TestBuiltinGroupDescriptionsInAPI
 --- PASS: TestBuiltinGroupDescriptionsInAPI (0.21s)
 === RUN   TestMCPAppToolCallOwnership
 --- PASS: TestMCPAppToolCallOwnership (0.01s)
 === RUN   TestMCPAppDestructiveConfirmation
---- PASS: TestMCPAppDestructiveConfirmation (0.20s)
+--- PASS: TestMCPAppDestructiveConfirmation (0.23s)
 === RUN   TestMCPAppMessageBranches
 --- PASS: TestMCPAppMessageBranches (0.20s)
 === RUN   TestMCPAppOpenLink
---- PASS: TestMCPAppOpenLink (0.22s)
+--- PASS: TestMCPAppOpenLink (0.21s)
 === RUN   TestMCPAppResourceSchemeWhitelist
 --- PASS: TestMCPAppResourceSchemeWhitelist (0.01s)
 === RUN   TestMCPAppRateLimit
 --- PASS: TestMCPAppRateLimit (0.03s)
 === RUN   TestMCPAppConcurrencyLimit
---- PASS: TestMCPAppConcurrencyLimit (0.02s)
+--- PASS: TestMCPAppConcurrencyLimit (0.01s)
 === RUN   TestMCPAppBodyLimit
 --- PASS: TestMCPAppBodyLimit (0.51s)
 === RUN   TestMCPAppAuditRoutes
 --- PASS: TestMCPAppAuditRoutes (0.01s)
 === RUN   TestMCPAppAuditNoBodyAgainstStore
---- PASS: TestMCPAppAuditNoBodyAgainstStore (0.29s)
+--- PASS: TestMCPAppAuditNoBodyAgainstStore (0.27s)
 === RUN   TestMCPAppNameDestructive
 --- PASS: TestMCPAppNameDestructive (0.00s)
 === RUN   TestMCPAppRateLimiterBucket
 --- PASS: TestMCPAppRateLimiterBucket (0.00s)
 === RUN   TestMCPAppRejectionAuditSampling
---- PASS: TestMCPAppRejectionAuditSampling (0.21s)
+--- PASS: TestMCPAppRejectionAuditSampling (0.33s)
 === RUN   TestMCPAppConfirmationOverflow
---- PASS: TestMCPAppConfirmationOverflow (0.18s)
+--- PASS: TestMCPAppConfirmationOverflow (0.23s)
 === RUN   TestMCPAppMessageAttachments
---- PASS: TestMCPAppMessageAttachments (0.22s)
+--- PASS: TestMCPAppMessageAttachments (0.18s)
 === RUN   TestMCPAppMessageProtocolAudits
 --- PASS: TestMCPAppMessageProtocolAudits (0.21s)
 === RUN   TestMCPAppMessageSingleContentObject
---- PASS: TestMCPAppMessageSingleContentObject (0.24s)
+--- PASS: TestMCPAppMessageSingleContentObject (0.19s)
 === RUN   TestMCPAppOpenLinkRejectsUserinfoAndNonASCII
---- PASS: TestMCPAppOpenLinkRejectsUserinfoAndNonASCII (0.22s)
+--- PASS: TestMCPAppOpenLinkRejectsUserinfoAndNonASCII (0.20s)
 === RUN   TestMCPAppOpenLinkSchemeAuditCarriesSession
 --- PASS: TestMCPAppOpenLinkSchemeAuditCarriesSession (0.22s)
 === RUN   TestMCPAppAuditSampleWindowRollover
---- PASS: TestMCPAppAuditSampleWindowRollover (0.01s)
+--- PASS: TestMCPAppAuditSampleWindowRollover (0.00s)
 === RUN   TestMCPAppMessageMapsQuotaRefusals
 === RUN   TestMCPAppMessageMapsQuotaRefusals/storage
 === RUN   TestMCPAppMessageMapsQuotaRefusals/config
@@ -2038,38 +2038,38 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestMCPAppMessageMapsQuotaRefusals/kernel_key_conflict
 === RUN   TestMCPAppMessageMapsQuotaRefusals/kernel_not_found
 === RUN   TestMCPAppMessageMapsQuotaRefusals/archived_session
---- PASS: TestMCPAppMessageMapsQuotaRefusals (1.23s)
+--- PASS: TestMCPAppMessageMapsQuotaRefusals (1.19s)
     --- PASS: TestMCPAppMessageMapsQuotaRefusals/storage (0.21s)
-    --- PASS: TestMCPAppMessageMapsQuotaRefusals/config (0.21s)
-    --- PASS: TestMCPAppMessageMapsQuotaRefusals/kernel_quota (0.23s)
-    --- PASS: TestMCPAppMessageMapsQuotaRefusals/kernel_key_conflict (0.16s)
-    --- PASS: TestMCPAppMessageMapsQuotaRefusals/kernel_not_found (0.19s)
-    --- PASS: TestMCPAppMessageMapsQuotaRefusals/archived_session (0.21s)
+    --- PASS: TestMCPAppMessageMapsQuotaRefusals/config (0.17s)
+    --- PASS: TestMCPAppMessageMapsQuotaRefusals/kernel_quota (0.21s)
+    --- PASS: TestMCPAppMessageMapsQuotaRefusals/kernel_key_conflict (0.21s)
+    --- PASS: TestMCPAppMessageMapsQuotaRefusals/kernel_not_found (0.20s)
+    --- PASS: TestMCPAppMessageMapsQuotaRefusals/archived_session (0.18s)
 === RUN   TestMCPAppContextRouteUnwiredAnswersMethodNotFound
---- PASS: TestMCPAppContextRouteUnwiredAnswersMethodNotFound (0.20s)
+--- PASS: TestMCPAppContextRouteUnwiredAnswersMethodNotFound (0.23s)
 === RUN   TestMCPAppContextRouteUsesTheBridgeGate
---- PASS: TestMCPAppContextRouteUsesTheBridgeGate (0.21s)
+--- PASS: TestMCPAppContextRouteUsesTheBridgeGate (0.19s)
 === RUN   TestMCPAppContextRoutePersistsOverwrite
-2026/12/16 11:02:59 WARN mcp app audit is not durable: no audit store is wired action=ui/update-model-context result=ok server=weather app=mcpapp_0123456789abcdef
---- PASS: TestMCPAppContextRoutePersistsOverwrite (0.21s)
+2026/12/16 11:33:10 WARN mcp app audit is not durable: no audit store is wired action=ui/update-model-context result=ok server=weather app=mcpapp_0123456789abcdef
+--- PASS: TestMCPAppContextRoutePersistsOverwrite (0.19s)
 === RUN   TestMCPAppContextRouteValidatesInput
-2026/12/16 11:03:00 WARN mcp app audit is not durable: no audit store is wired action=ui/update-model-context result=refused server=weather app=mcpapp_0123456789abcdef
---- PASS: TestMCPAppContextRouteValidatesInput (0.22s)
+2026/12/16 11:33:11 WARN mcp app audit is not durable: no audit store is wired action=ui/update-model-context result=refused server=weather app=mcpapp_0123456789abcdef
+--- PASS: TestMCPAppContextRouteValidatesInput (0.20s)
 === RUN   TestMCPAppContextRouteForeignTenantIsNotFound
 --- PASS: TestMCPAppContextRouteForeignTenantIsNotFound (0.23s)
 === RUN   TestMCPAppContextRouteStoreFailureIsNotSuccess
-2026/12/16 11:03:00 WARN mcp app audit is not durable: no audit store is wired action=ui/update-model-context result=error server=weather app=mcpapp_0123456789abcdef
---- PASS: TestMCPAppContextRouteStoreFailureIsNotSuccess (0.19s)
+2026/12/16 11:33:11 WARN mcp app audit is not durable: no audit store is wired action=ui/update-model-context result=error server=weather app=mcpapp_0123456789abcdef
+--- PASS: TestMCPAppContextRouteStoreFailureIsNotSuccess (0.23s)
 === RUN   TestMCPAppCallContextStampsSessionScope
 --- PASS: TestMCPAppCallContextStampsSessionScope (0.00s)
 === RUN   TestMCPAppsRoutesRequireTenant
---- PASS: TestMCPAppsRoutesRequireTenant (0.01s)
+--- PASS: TestMCPAppsRoutesRequireTenant (0.02s)
 === RUN   TestMCPAppsCatalogIsTenantScoped
 --- PASS: TestMCPAppsCatalogIsTenantScoped (0.01s)
 === RUN   TestMCPAppViewSecurityHeaders
 --- PASS: TestMCPAppViewSecurityHeaders (0.01s)
 === RUN   TestMCPAppViewUnknownIdentity
---- PASS: TestMCPAppViewUnknownIdentity (0.01s)
+--- PASS: TestMCPAppViewUnknownIdentity (0.00s)
 === RUN   TestMCPAppsUnwired
 --- PASS: TestMCPAppsUnwired (0.01s)
 === RUN   TestCapabilitiesMCPBits
@@ -2077,13 +2077,13 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestCapabilitiesMCPBridgeBits
 --- PASS: TestCapabilitiesMCPBridgeBits (0.02s)
 === RUN   TestMCPAppViewRefusesIncompleteDocument
---- PASS: TestMCPAppViewRefusesIncompleteDocument (0.01s)
+--- PASS: TestMCPAppViewRefusesIncompleteDocument (0.03s)
 === RUN   TestMCPAppGateCountsBridgeFrames
 --- PASS: TestMCPAppGateCountsBridgeFrames (0.00s)
 === RUN   TestListMCPServersReportsEraVersionCapabilities
 --- PASS: TestListMCPServersReportsEraVersionCapabilities (0.01s)
 === RUN   TestSettingsModelsRefusesADecisionBindingThatFailsPreflight
---- PASS: TestSettingsModelsRefusesADecisionBindingThatFailsPreflight (0.00s)
+--- PASS: TestSettingsModelsRefusesADecisionBindingThatFailsPreflight (0.01s)
 === RUN   TestModelReferenceEndpoint
 --- PASS: TestModelReferenceEndpoint (0.00s)
 === RUN   TestModelReferenceUnknownIsASuccessfulMiss
@@ -2100,7 +2100,7 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestModelReferenceRejectsMalformedRequests/whitespace-only_kind
 === RUN   TestModelReferenceRejectsMalformedRequests/repeated_kind
 === RUN   TestModelReferenceRejectsMalformedRequests/padded_kind
---- PASS: TestModelReferenceRejectsMalformedRequests (0.01s)
+--- PASS: TestModelReferenceRejectsMalformedRequests (0.00s)
     --- PASS: TestModelReferenceRejectsMalformedRequests/missing_modelId (0.00s)
     --- PASS: TestModelReferenceRejectsMalformedRequests/blank_modelId (0.00s)
     --- PASS: TestModelReferenceRejectsMalformedRequests/batch_over_the_cap (0.00s)
@@ -2131,9 +2131,9 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestModelsResponsePublishesTheEnforcementLedger
 --- PASS: TestModelsResponsePublishesTheEnforcementLedger (0.00s)
 === RUN   TestModelsListCarriesProviderTypeAndSurfaceKind
---- PASS: TestModelsListCarriesProviderTypeAndSurfaceKind (0.00s)
+--- PASS: TestModelsListCarriesProviderTypeAndSurfaceKind (0.01s)
 === RUN   TestProviderProbeRoute
---- PASS: TestProviderProbeRoute (0.00s)
+--- PASS: TestProviderProbeRoute (0.01s)
 === RUN   TestNotificationListCarriesDeliverySummaries
 --- PASS: TestNotificationListCarriesDeliverySummaries (0.00s)
 === RUN   TestNotificationListDeliveryIsPendingThenConsumed
@@ -2141,62 +2141,62 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestNotificationListDeliveryLeaksNoSubscriptionFacts
 --- PASS: TestNotificationListDeliveryLeaksNoSubscriptionFacts (0.00s)
 === RUN   TestNotificationDeviceSubscribeAndRedaction
---- PASS: TestNotificationDeviceSubscribeAndRedaction (0.24s)
+--- PASS: TestNotificationDeviceSubscribeAndRedaction (0.21s)
 === RUN   TestNotificationDeviceSubscribeValidation
 --- PASS: TestNotificationDeviceSubscribeValidation (0.23s)
 === RUN   TestNotificationDeviceEndpointRebindOnSubscribe
---- PASS: TestNotificationDeviceEndpointRebindOnSubscribe (0.24s)
+--- PASS: TestNotificationDeviceEndpointRebindOnSubscribe (0.23s)
 === RUN   TestNotificationDeviceListPagination
---- PASS: TestNotificationDeviceListPagination (0.20s)
+--- PASS: TestNotificationDeviceListPagination (0.22s)
 === RUN   TestNotificationDeviceCrossAccountPermissions
---- PASS: TestNotificationDeviceCrossAccountPermissions (0.16s)
+--- PASS: TestNotificationDeviceCrossAccountPermissions (0.20s)
 === RUN   TestNotificationDeviceDisable
---- PASS: TestNotificationDeviceDisable (0.19s)
+--- PASS: TestNotificationDeviceDisable (0.18s)
 === RUN   TestNotificationDeviceDisableCrossAccountNeedsManage
---- PASS: TestNotificationDeviceDisableCrossAccountNeedsManage (0.21s)
+--- PASS: TestNotificationDeviceDisableCrossAccountNeedsManage (0.19s)
 === RUN   TestNotificationDeviceRoutesWiringAndAuth
---- PASS: TestNotificationDeviceRoutesWiringAndAuth (0.02s)
+--- PASS: TestNotificationDeviceRoutesWiringAndAuth (0.01s)
 === RUN   TestNotificationDeviceListRejectsAccountIDWithAll
 --- PASS: TestNotificationDeviceListRejectsAccountIDWithAll (0.01s)
 === RUN   TestNotificationDeviceNilAccountPrincipalForbidden
---- PASS: TestNotificationDeviceNilAccountPrincipalForbidden (0.00s)
+--- PASS: TestNotificationDeviceNilAccountPrincipalForbidden (0.01s)
 === RUN   TestNotificationDeviceSelfAccountIDNeedsNoCrossAccountGrant
---- PASS: TestNotificationDeviceSelfAccountIDNeedsNoCrossAccountGrant (0.23s)
+--- PASS: TestNotificationDeviceSelfAccountIDNeedsNoCrossAccountGrant (0.25s)
 === RUN   TestNotificationDeviceSubscribeNeedsNotificationWrite
 --- PASS: TestNotificationDeviceSubscribeNeedsNotificationWrite (0.01s)
 === RUN   TestAuthorizeCrossAccountRejectsRelationScopedKey
 --- PASS: TestAuthorizeCrossAccountRejectsRelationScopedKey (0.00s)
 === RUN   TestNotificationDeviceListReportsPresenceOnline
---- PASS: TestNotificationDeviceListReportsPresenceOnline (0.20s)
+--- PASS: TestNotificationDeviceListReportsPresenceOnline (0.37s)
 === RUN   TestNotificationListDoesNotBlockOnASlowSender
 --- PASS: TestNotificationListDoesNotBlockOnASlowSender (0.00s)
 === RUN   TestNotificationListSurvivesACancelledClient
 --- PASS: TestNotificationListSurvivesACancelledClient (0.00s)
 === RUN   TestNotificationVAPIDConfigured
---- PASS: TestNotificationVAPIDConfigured (0.02s)
+--- PASS: TestNotificationVAPIDConfigured (0.01s)
 === RUN   TestNotificationVAPIDUnconfiguredIs503
---- PASS: TestNotificationVAPIDUnconfiguredIs503 (0.03s)
+--- PASS: TestNotificationVAPIDUnconfiguredIs503 (0.02s)
 === RUN   TestNotificationVAPIDRequiresAuthenticationAndKey
 --- PASS: TestNotificationVAPIDRequiresAuthenticationAndKey (0.01s)
 === RUN   TestPartialsSubscribeAfterCompleteBacklog
---- PASS: TestPartialsSubscribeAfterCompleteBacklog (5.66s)
+--- PASS: TestPartialsSubscribeAfterCompleteBacklog (5.89s)
 === RUN   TestPartialsSubscribeAfterBacklogWatermarkReadFailure
---- PASS: TestPartialsSubscribeAfterBacklogWatermarkReadFailure (6.15s)
+--- PASS: TestPartialsSubscribeAfterBacklogWatermarkReadFailure (6.17s)
 === RUN   TestPartialsSnapshotWithheldWhenGenerationMoved
---- PASS: TestPartialsSnapshotWithheldWhenGenerationMoved (6.25s)
+--- PASS: TestPartialsSnapshotWithheldWhenGenerationMoved (6.27s)
 === RUN   TestPartialSourcePumpExitsWhenTheHubReleases
 --- PASS: TestPartialSourcePumpExitsWhenTheHubReleases (0.00s)
 === RUN   TestPartialsSSEBypass
---- PASS: TestPartialsSSEBypass (0.58s)
+--- PASS: TestPartialsSSEBypass (0.60s)
 === RUN   TestPluginActionRoutes
---- PASS: TestPluginActionRoutes (0.01s)
+--- PASS: TestPluginActionRoutes (0.00s)
 === RUN   TestPluginActionRouteErrors
 === RUN   TestPluginActionRouteErrors/unknown_plugin
 === RUN   TestPluginActionRouteErrors/capability
 === RUN   TestPluginActionRouteErrors/conflict
 === RUN   TestPluginActionRouteErrors/too_large
 === RUN   TestPluginActionRouteErrors/unavailable
---- PASS: TestPluginActionRouteErrors (0.01s)
+--- PASS: TestPluginActionRouteErrors (0.00s)
     --- PASS: TestPluginActionRouteErrors/unknown_plugin (0.00s)
     --- PASS: TestPluginActionRouteErrors/capability (0.00s)
     --- PASS: TestPluginActionRouteErrors/conflict (0.00s)
@@ -2241,7 +2241,7 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestPluginApprovalClaimPromptListsEveryValidatedMimePattern
 --- PASS: TestPluginApprovalClaimPromptListsEveryValidatedMimePattern (0.00s)
 === RUN   TestPluginApprovalShowsCommands
---- PASS: TestPluginApprovalShowsCommands (0.00s)
+--- PASS: TestPluginApprovalShowsCommands (0.01s)
 === RUN   TestCommandApprovalPromptsFromViewIgnoresInvalidView
 --- PASS: TestCommandApprovalPromptsFromViewIgnoresInvalidView (0.00s)
 === RUN   TestSessionDecisionPluginApprovalDeadlineUsesTheSameGate
@@ -2255,7 +2255,7 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestPluginApprovalDeadlineControlsTheSyntheticSession/no_session_relation
 === RUN   TestPluginApprovalDeadlineControlsTheSyntheticSession/machine_key_refused
 === RUN   TestPluginApprovalDeadlineControlsTheSyntheticSession/non-lifecycle_plugin_kind_keeps_the_session_gate
---- PASS: TestPluginApprovalDeadlineControlsTheSyntheticSession (0.01s)
+--- PASS: TestPluginApprovalDeadlineControlsTheSyntheticSession (0.02s)
     --- PASS: TestPluginApprovalDeadlineControlsTheSyntheticSession/missing_session_row (0.01s)
     --- PASS: TestPluginApprovalDeadlineControlsTheSyntheticSession/no_session_relation (0.00s)
     --- PASS: TestPluginApprovalDeadlineControlsTheSyntheticSession/machine_key_refused (0.00s)
@@ -2295,7 +2295,7 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestPluginBridgeApproveRoundTrip
 --- PASS: TestPluginBridgeApproveRoundTrip (0.01s)
 === RUN   TestPluginBridgeSubscribeAttribute
---- PASS: TestPluginBridgeSubscribeAttribute (0.36s)
+--- PASS: TestPluginBridgeSubscribeAttribute (0.35s)
 === RUN   TestPluginBridgeCapabilitiesDiscoverable
 --- PASS: TestPluginBridgeCapabilitiesDiscoverable (0.00s)
 === RUN   TestPluginAPILifecycleRoutesAndAuditAttribution
@@ -2325,7 +2325,7 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
     --- PASS: TestPluginAPIErrorMapping/path_outside (0.00s)
     --- PASS: TestPluginAPIErrorMapping/malformed_id (0.00s)
 === RUN   TestPluginAPIRefusesAnotherTenant
---- PASS: TestPluginAPIRefusesAnotherTenant (0.00s)
+--- PASS: TestPluginAPIRefusesAnotherTenant (0.01s)
 === RUN   TestPluginAPIRequiresTenantAndManager
 --- PASS: TestPluginAPIRequiresTenantAndManager (0.00s)
 === RUN   TestPluginAPIAuditPaginationAndCapabilities
@@ -2337,47 +2337,47 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestPluginsInventoryCarriesEffectivePrompt
 --- PASS: TestPluginsInventoryCarriesEffectivePrompt (0.00s)
 === RUN   TestProjectSandboxGrantRoutes
---- PASS: TestProjectSandboxGrantRoutes (0.22s)
+--- PASS: TestProjectSandboxGrantRoutes (0.21s)
 === RUN   TestProjectIncludeDocument
---- PASS: TestProjectIncludeDocument (0.22s)
+--- PASS: TestProjectIncludeDocument (0.24s)
 === RUN   TestProjectIncludeRefusals
---- PASS: TestProjectIncludeRefusals (0.21s)
+--- PASS: TestProjectIncludeRefusals (0.24s)
 === RUN   TestProjectIncludeBoardStates
---- PASS: TestProjectIncludeBoardStates (0.19s)
+--- PASS: TestProjectIncludeBoardStates (0.18s)
 === RUN   TestProjectIncludeArchivedProject
 --- PASS: TestProjectIncludeArchivedProject (0.21s)
 === RUN   TestProjectIncludePermissionDenial
---- PASS: TestProjectIncludePermissionDenial (0.17s)
+--- PASS: TestProjectIncludePermissionDenial (0.23s)
 === RUN   TestProjectLogoImageReference
---- PASS: TestProjectLogoImageReference (0.21s)
+--- PASS: TestProjectLogoImageReference (0.22s)
 === RUN   TestProjectLogoBlobValidation
---- PASS: TestProjectLogoBlobValidation (0.40s)
+--- PASS: TestProjectLogoBlobValidation (0.45s)
 === RUN   TestWorkIAProjectRoutesAndProjection
---- PASS: TestWorkIAProjectRoutesAndProjection (0.21s)
+--- PASS: TestWorkIAProjectRoutesAndProjection (0.22s)
 === RUN   TestWorkIAProjectLinkWithoutMembership
 --- PASS: TestWorkIAProjectLinkWithoutMembership (0.21s)
 === RUN   TestWorkIAProjectionOrdering
---- PASS: TestWorkIAProjectionOrdering (0.24s)
+--- PASS: TestWorkIAProjectionOrdering (0.29s)
 === RUN   TestWorkIAPinRoutesAndConflict
---- PASS: TestWorkIAPinRoutesAndConflict (0.26s)
+--- PASS: TestWorkIAPinRoutesAndConflict (0.23s)
 === RUN   TestWorkIASharedSessionsOnlyInSessionsMode
---- PASS: TestWorkIASharedSessionsOnlyInSessionsMode (0.21s)
+--- PASS: TestWorkIASharedSessionsOnlyInSessionsMode (0.20s)
 === RUN   TestWorkIAPinsHideInvisibleSessions
 --- PASS: TestWorkIAPinsHideInvisibleSessions (0.22s)
 === RUN   TestWorkIAProjectReadDoesNotRevealUnreadableSessions
 --- PASS: TestWorkIAProjectReadDoesNotRevealUnreadableSessions (0.22s)
 === RUN   TestWorkIAProjectLinkRequiresReadableSession
---- PASS: TestWorkIAProjectLinkRequiresReadableSession (0.22s)
+--- PASS: TestWorkIAProjectLinkRequiresReadableSession (0.24s)
 === RUN   TestWorkIAProjectLinkRealAuthorizerMissingMatchesUnreadable
 --- PASS: TestWorkIAProjectLinkRealAuthorizerMissingMatchesUnreadable (0.21s)
 === RUN   TestProviderBootstrapWithoutDefaultSelection
---- PASS: TestProviderBootstrapWithoutDefaultSelection (0.03s)
+--- PASS: TestProviderBootstrapWithoutDefaultSelection (0.02s)
 === RUN   TestProviderBootstrapActivatesTheLiveCatalog
 --- PASS: TestProviderBootstrapActivatesTheLiveCatalog (0.02s)
 === RUN   TestProviderBootstrapStillRefusesClearingTheDefault
 --- PASS: TestProviderBootstrapStillRefusesClearingTheDefault (0.01s)
 === RUN   TestProviderCredentialDirectEntry
---- PASS: TestProviderCredentialDirectEntry (0.00s)
+--- PASS: TestProviderCredentialDirectEntry (0.01s)
 === RUN   TestProviderCredentialShortValueMask
 --- PASS: TestProviderCredentialShortValueMask (0.00s)
 === RUN   TestProviderCredentialRefusals
@@ -2397,7 +2397,7 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestProviderLogoRefusesForeignIncompleteSVGAndMalformed/unknown_upload
 === RUN   TestProviderLogoRefusesForeignIncompleteSVGAndMalformed/malformed_file_id
 === RUN   TestProviderLogoRefusesForeignIncompleteSVGAndMalformed/retired_recipe_shape
---- PASS: TestProviderLogoRefusesForeignIncompleteSVGAndMalformed (0.43s)
+--- PASS: TestProviderLogoRefusesForeignIncompleteSVGAndMalformed (0.39s)
     --- PASS: TestProviderLogoRefusesForeignIncompleteSVGAndMalformed/foreign_tenant_upload (0.00s)
     --- PASS: TestProviderLogoRefusesForeignIncompleteSVGAndMalformed/incomplete_upload (0.00s)
     --- PASS: TestProviderLogoRefusesForeignIncompleteSVGAndMalformed/SVG_is_not_an_identity_image (0.00s)
@@ -2407,24 +2407,24 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
     --- PASS: TestProviderLogoRefusesForeignIncompleteSVGAndMalformed/malformed_file_id (0.00s)
     --- PASS: TestProviderLogoRefusesForeignIncompleteSVGAndMalformed/retired_recipe_shape (0.00s)
 === RUN   TestListSandboxes
---- PASS: TestListSandboxes (0.01s)
+--- PASS: TestListSandboxes (0.00s)
 === RUN   TestListSandboxesNotWired
 --- PASS: TestListSandboxesNotWired (0.00s)
 === RUN   TestListSandboxesRequiresTenant
 --- PASS: TestListSandboxesRequiresTenant (0.00s)
 === RUN   TestSessionArtifactRouteETagTracksRepresentation
---- PASS: TestSessionArtifactRouteETagTracksRepresentation (0.27s)
+--- PASS: TestSessionArtifactRouteETagTracksRepresentation (0.29s)
 === RUN   TestSessionArtifactRouteETagSeparatesTenants
---- PASS: TestSessionArtifactRouteETagSeparatesTenants (0.47s)
+--- PASS: TestSessionArtifactRouteETagSeparatesTenants (0.44s)
 === RUN   TestSessionArtifactRouteReadsExactBytesAndContentType
---- PASS: TestSessionArtifactRouteReadsExactBytesAndContentType (0.23s)
+--- PASS: TestSessionArtifactRouteReadsExactBytesAndContentType (0.28s)
 === RUN   TestSessionArtifactRouteRangeForms
 === RUN   TestSessionArtifactRouteRangeForms/start-end
 === RUN   TestSessionArtifactRouteRangeForms/start-open
 === RUN   TestSessionArtifactRouteRangeForms/suffix
 === RUN   TestSessionArtifactRouteRangeForms/whole-file
 === RUN   TestSessionArtifactRouteRangeForms/end-past-eof
---- PASS: TestSessionArtifactRouteRangeForms (0.28s)
+--- PASS: TestSessionArtifactRouteRangeForms (0.25s)
     --- PASS: TestSessionArtifactRouteRangeForms/start-end (0.00s)
     --- PASS: TestSessionArtifactRouteRangeForms/start-open (0.00s)
     --- PASS: TestSessionArtifactRouteRangeForms/suffix (0.00s)
@@ -2436,7 +2436,7 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestSessionArtifactRouteRejectsUnsatisfiableRanges/inverted
 === RUN   TestSessionArtifactRouteRejectsUnsatisfiableRanges/malformed
 === RUN   TestSessionArtifactRouteRejectsUnsatisfiableRanges/wrong-unit
---- PASS: TestSessionArtifactRouteRejectsUnsatisfiableRanges (0.27s)
+--- PASS: TestSessionArtifactRouteRejectsUnsatisfiableRanges (0.24s)
     --- PASS: TestSessionArtifactRouteRejectsUnsatisfiableRanges/start-past-eof (0.00s)
     --- PASS: TestSessionArtifactRouteRejectsUnsatisfiableRanges/start-past-end (0.00s)
     --- PASS: TestSessionArtifactRouteRejectsUnsatisfiableRanges/inverted (0.00s)
@@ -2445,13 +2445,13 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestSessionArtifactRouteHead
 === RUN   TestSessionArtifactRouteHead/full
 === RUN   TestSessionArtifactRouteHead/range
---- PASS: TestSessionArtifactRouteHead (0.24s)
+--- PASS: TestSessionArtifactRouteHead (0.25s)
     --- PASS: TestSessionArtifactRouteHead/full (0.00s)
     --- PASS: TestSessionArtifactRouteHead/range (0.00s)
 === RUN   TestSessionArtifactRouteHidesOtherSessionsAndTenants
---- PASS: TestSessionArtifactRouteHidesOtherSessionsAndTenants (0.46s)
+--- PASS: TestSessionArtifactRouteHidesOtherSessionsAndTenants (0.43s)
 === RUN   TestSessionArtifactRouteNeedsSessionRead
---- PASS: TestSessionArtifactRouteNeedsSessionRead (0.23s)
+--- PASS: TestSessionArtifactRouteNeedsSessionRead (0.26s)
 === RUN   TestSessionArtifactRouteRejectsMalformedBlobRefs
 === RUN   TestSessionArtifactRouteRejectsMalformedBlobRefs/bare_hex
 === RUN   TestSessionArtifactRouteRejectsMalformedBlobRefs/short_digest
@@ -2460,7 +2460,7 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestSessionArtifactRouteRejectsMalformedBlobRefs/non_hex
 === RUN   TestSessionArtifactRouteRejectsMalformedBlobRefs/trailing_space
 === RUN   TestSessionArtifactRouteRejectsMalformedBlobRefs/traversal
---- PASS: TestSessionArtifactRouteRejectsMalformedBlobRefs (0.23s)
+--- PASS: TestSessionArtifactRouteRejectsMalformedBlobRefs (0.24s)
     --- PASS: TestSessionArtifactRouteRejectsMalformedBlobRefs/bare_hex (0.00s)
     --- PASS: TestSessionArtifactRouteRejectsMalformedBlobRefs/short_digest (0.00s)
     --- PASS: TestSessionArtifactRouteRejectsMalformedBlobRefs/long_digest (0.00s)
@@ -2471,16 +2471,16 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestSessionArtifactRouteNotWired
 --- PASS: TestSessionArtifactRouteNotWired (0.00s)
 === RUN   TestSessionArtifactRouteStreamsWithoutWholeFileAllocation
-    session_artifacts_test.go:761: streamed 33554432 bytes with 49232 bytes allocated
---- PASS: TestSessionArtifactRouteStreamsWithoutWholeFileAllocation (0.32s)
+    session_artifacts_test.go:761: streamed 33554432 bytes with 54608 bytes allocated
+--- PASS: TestSessionArtifactRouteStreamsWithoutWholeFileAllocation (0.35s)
 === RUN   TestSessionArtifactRouteMapsCorruptionTo500WithoutDetail
 --- PASS: TestSessionArtifactRouteMapsCorruptionTo500WithoutDetail (0.00s)
 === RUN   TestSessionFileContentRouteReturnsExactBytesAndManifestHash
---- PASS: TestSessionFileContentRouteReturnsExactBytesAndManifestHash (0.18s)
+--- PASS: TestSessionFileContentRouteReturnsExactBytesAndManifestHash (0.19s)
 === RUN   TestSessionFileContentRouteNeedsSessionReadOnTheChild
---- PASS: TestSessionFileContentRouteNeedsSessionReadOnTheChild (0.18s)
+--- PASS: TestSessionFileContentRouteNeedsSessionReadOnTheChild (0.19s)
 === RUN   TestSessionFileContentRouteHidesACrossTenantSession
---- PASS: TestSessionFileContentRouteHidesACrossTenantSession (0.38s)
+--- PASS: TestSessionFileContentRouteHidesACrossTenantSession (0.39s)
 === RUN   TestSessionFileContentRouteRejectsBadShapes
 === RUN   TestSessionFileContentRouteRejectsBadShapes/traversal
 === RUN   TestSessionFileContentRouteRejectsBadShapes/absolute
@@ -2488,7 +2488,7 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestSessionFileContentRouteRejectsBadShapes/empty_segment
 === RUN   TestSessionFileContentRouteRejectsBadShapes/oversized_path
 === RUN   TestSessionFileContentRouteRejectsBadShapes/oversized_limit
---- PASS: TestSessionFileContentRouteRejectsBadShapes (0.20s)
+--- PASS: TestSessionFileContentRouteRejectsBadShapes (0.18s)
     --- PASS: TestSessionFileContentRouteRejectsBadShapes/traversal (0.00s)
     --- PASS: TestSessionFileContentRouteRejectsBadShapes/absolute (0.00s)
     --- PASS: TestSessionFileContentRouteRejectsBadShapes/empty_trailing_segment (0.00s)
@@ -2511,7 +2511,7 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestFrozenSessionRefusesEveryHarnessWriteRoute/subagent-fork
 === RUN   TestFrozenSessionRefusesEveryHarnessWriteRoute/subagent-resume
 === RUN   TestFrozenSessionRefusesEveryHarnessWriteRoute/subagent-cancel
---- PASS: TestFrozenSessionRefusesEveryHarnessWriteRoute (0.19s)
+--- PASS: TestFrozenSessionRefusesEveryHarnessWriteRoute (0.23s)
     --- PASS: TestFrozenSessionRefusesEveryHarnessWriteRoute/cancel (0.00s)
     --- PASS: TestFrozenSessionRefusesEveryHarnessWriteRoute/compact (0.00s)
     --- PASS: TestFrozenSessionRefusesEveryHarnessWriteRoute/checkpoint-policy (0.00s)
@@ -2537,42 +2537,42 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestMCPWriteRoutesUseSameGuard/ui-open-link
 === RUN   TestMCPWriteRoutesUseSameGuard/ui-update-context
 === RUN   TestMCPWriteRoutesUseSameGuard/host-audit
---- PASS: TestMCPWriteRoutesUseSameGuard (0.19s)
+--- PASS: TestMCPWriteRoutesUseSameGuard (0.21s)
     --- PASS: TestMCPWriteRoutesUseSameGuard/tools-call (0.00s)
     --- PASS: TestMCPWriteRoutesUseSameGuard/ui-message (0.00s)
     --- PASS: TestMCPWriteRoutesUseSameGuard/ui-open-link (0.00s)
     --- PASS: TestMCPWriteRoutesUseSameGuard/ui-update-context (0.00s)
     --- PASS: TestMCPWriteRoutesUseSameGuard/host-audit (0.00s)
 === RUN   TestMCPContextWriteRouteUsesSameGuard
---- PASS: TestMCPContextWriteRouteUsesSameGuard (0.22s)
+--- PASS: TestMCPContextWriteRouteUsesSameGuard (0.20s)
 === RUN   TestMCPAppSessionWritesUseSameGuard
---- PASS: TestMCPAppSessionWritesUseSameGuard (0.19s)
+--- PASS: TestMCPAppSessionWritesUseSameGuard (0.21s)
 === RUN   TestFreezeUnfreezeDurableEventAndAudit
---- PASS: TestFreezeUnfreezeDurableEventAndAudit (0.24s)
+--- PASS: TestFreezeUnfreezeDurableEventAndAudit (0.25s)
 === RUN   TestFreezeAuditQueryableThroughAPI
 --- PASS: TestFreezeAuditQueryableThroughAPI (0.19s)
 === RUN   TestFreezePublishesSessionsIdentityEvent
---- PASS: TestFreezePublishesSessionsIdentityEvent (0.19s)
+--- PASS: TestFreezePublishesSessionsIdentityEvent (0.21s)
 === RUN   TestFreezeRequiresOwnerRelation
 --- PASS: TestFreezeRequiresOwnerRelation (0.21s)
 === RUN   TestSessionWriteDoesNotImplyFreeze
---- PASS: TestSessionWriteDoesNotImplyFreeze (0.19s)
+--- PASS: TestSessionWriteDoesNotImplyFreeze (0.21s)
 === RUN   TestUnfreezeRequiresEqualOrWiderScope
---- PASS: TestUnfreezeRequiresEqualOrWiderScope (0.21s)
+--- PASS: TestUnfreezeRequiresEqualOrWiderScope (0.20s)
 === RUN   TestFreezeReasonRequired
 --- PASS: TestFreezeReasonRequired (0.18s)
 === RUN   TestFreezeArchivedSessionAllowed
---- PASS: TestFreezeArchivedSessionAllowed (0.21s)
+--- PASS: TestFreezeArchivedSessionAllowed (0.18s)
 === RUN   TestFreezeDoesNotCancelPendingWork
---- PASS: TestFreezeDoesNotCancelPendingWork (0.21s)
+--- PASS: TestFreezeDoesNotCancelPendingWork (0.18s)
 === RUN   TestPGSessionQuerySearchScopeAndPagination
---- PASS: TestPGSessionQuerySearchScopeAndPagination (0.41s)
+--- PASS: TestPGSessionQuerySearchScopeAndPagination (0.44s)
 === RUN   TestPGSessionQueryExportIsBoundedAndTenantScoped
---- PASS: TestPGSessionQueryExportIsBoundedAndTenantScoped (0.49s)
+--- PASS: TestPGSessionQueryExportIsBoundedAndTenantScoped (0.43s)
 === RUN   TestSQLiteTranscriptSearchAndExport
---- PASS: TestSQLiteTranscriptSearchAndExport (0.40s)
+--- PASS: TestSQLiteTranscriptSearchAndExport (0.43s)
 === RUN   TestSQLiteExportAssistantContentArray
---- PASS: TestSQLiteExportAssistantContentArray (0.24s)
+--- PASS: TestSQLiteExportAssistantContentArray (0.19s)
 === RUN   TestSessionMessageSearchRoute
 --- PASS: TestSessionMessageSearchRoute (0.00s)
 === RUN   TestSessionSearchRouteBoundsAndRefusals
@@ -2584,7 +2584,7 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestSessionExportRouteJSONAndNDJSON
 --- PASS: TestSessionExportRouteJSONAndNDJSON (0.00s)
 === RUN   TestSessionExportRefusalsAndBounds
---- PASS: TestSessionExportRefusalsAndBounds (0.01s)
+--- PASS: TestSessionExportRefusalsAndBounds (0.00s)
 === RUN   TestBoundedExportPageHonoursByteAndMessageBounds
 --- PASS: TestBoundedExportPageHonoursByteAndMessageBounds (0.00s)
 === RUN   TestDeliverablesRouteReadsTheManifest
@@ -2592,15 +2592,15 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestDeliverablesPaginationAndRefusals
 --- PASS: TestDeliverablesPaginationAndRefusals (0.00s)
 === RUN   TestPGSessionListerKeysetPagination
---- PASS: TestPGSessionListerKeysetPagination (0.44s)
+--- PASS: TestPGSessionListerKeysetPagination (0.49s)
 === RUN   TestPGSessionListerTitlesFromFirstUserMessage
---- PASS: TestPGSessionListerTitlesFromFirstUserMessage (0.54s)
+--- PASS: TestPGSessionListerTitlesFromFirstUserMessage (0.42s)
 === RUN   TestSessionListerRunsUnderRLS
 --- PASS: TestSessionListerRunsUnderRLS (0.41s)
 === RUN   TestPGSessionReadsUseControlDBWithoutRLS
---- PASS: TestPGSessionReadsUseControlDBWithoutRLS (0.47s)
+--- PASS: TestPGSessionReadsUseControlDBWithoutRLS (0.34s)
 === RUN   TestSQLiteSessionListJoinAndPagination
---- PASS: TestSQLiteSessionListJoinAndPagination (0.39s)
+--- PASS: TestSQLiteSessionListJoinAndPagination (0.41s)
 === RUN   TestSessionReadsServeSQLite
 --- PASS: TestSessionReadsServeSQLite (0.00s)
 === RUN   TestDeriveSessionTitle
@@ -2660,31 +2660,31 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestSecretDeleteRefusesWhileReferenced
 --- PASS: TestSecretDeleteRefusesWhileReferenced (0.00s)
 === RUN   TestModelSettingsWriteRefusesRemovingReferencedProvider
---- PASS: TestModelSettingsWriteRefusesRemovingReferencedProvider (0.01s)
+--- PASS: TestModelSettingsWriteRefusesRemovingReferencedProvider (0.02s)
 === RUN   TestSessionShareSurface
---- PASS: TestSessionShareSurface (0.14s)
+--- PASS: TestSessionShareSurface (0.16s)
 === RUN   TestBotShareSurface
---- PASS: TestBotShareSurface (0.12s)
+--- PASS: TestBotShareSurface (0.08s)
 === RUN   TestTeamBotShareSurface
---- PASS: TestTeamBotShareSurface (0.09s)
+--- PASS: TestTeamBotShareSurface (0.08s)
 === RUN   TestShareSubjectValidation
---- PASS: TestShareSubjectValidation (0.10s)
+--- PASS: TestShareSubjectValidation (0.08s)
 === RUN   TestShareTenantBoundary
---- PASS: TestShareTenantBoundary (0.11s)
+--- PASS: TestShareTenantBoundary (0.07s)
 === RUN   TestSkillSettingsInstallShowPinAndRemove
---- PASS: TestSkillSettingsInstallShowPinAndRemove (0.01s)
+--- PASS: TestSkillSettingsInstallShowPinAndRemove (0.02s)
 === RUN   TestSkillSettingsTrustPinAndUpdateConflicts
---- PASS: TestSkillSettingsTrustPinAndUpdateConflicts (0.03s)
+--- PASS: TestSkillSettingsTrustPinAndUpdateConflicts (0.02s)
 === RUN   TestSkillSettingsValidationAndTenantScope
 --- PASS: TestSkillSettingsValidationAndTenantScope (0.00s)
 === RUN   TestSkillSettingsNotWired
 --- PASS: TestSkillSettingsNotWired (0.00s)
 === RUN   TestCompletionRoutes
---- PASS: TestCompletionRoutes (0.00s)
+--- PASS: TestCompletionRoutes (0.01s)
 === RUN   TestStorageEventsSnapshotFirst
 --- PASS: TestStorageEventsSnapshotFirst (0.00s)
 === RUN   TestStorageEventsStreamFacts
---- PASS: TestStorageEventsStreamFacts (0.02s)
+--- PASS: TestStorageEventsStreamFacts (0.01s)
 === RUN   TestStorageEventsRequireSuperAdmin
 --- PASS: TestStorageEventsRequireSuperAdmin (0.00s)
 === RUN   TestStorageEventsUnwired
@@ -2704,7 +2704,7 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestStorageEventsHeaders
 --- PASS: TestStorageEventsHeaders (0.05s)
 === RUN   TestStorageEventsHeartbeat
---- PASS: TestStorageEventsHeartbeat (0.09s)
+--- PASS: TestStorageEventsHeartbeat (0.10s)
 === RUN   TestStorageRoutesAreDeclared
 --- PASS: TestStorageRoutesAreDeclared (0.00s)
 === RUN   TestStorageCapabilitiesFollowTheSeam
@@ -2766,13 +2766,13 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestSubagentRouteDepthRefusalIsTyped
 --- PASS: TestSubagentRouteDepthRefusalIsTyped (0.20s)
 === RUN   TestSubagentRouteWidthRefusalIsTyped
---- PASS: TestSubagentRouteWidthRefusalIsTyped (0.19s)
+--- PASS: TestSubagentRouteWidthRefusalIsTyped (0.17s)
 === RUN   TestSubagentRouteRejectsWideningMaxDepth
---- PASS: TestSubagentRouteRejectsWideningMaxDepth (0.19s)
+--- PASS: TestSubagentRouteRejectsWideningMaxDepth (0.23s)
 === RUN   TestSubagentDurableTreeRead
 --- PASS: TestSubagentDurableTreeRead (0.00s)
 === RUN   TestSubagentSpawnHTTPIdempotencyKey
---- PASS: TestSubagentSpawnHTTPIdempotencyKey (0.20s)
+--- PASS: TestSubagentSpawnHTTPIdempotencyKey (0.19s)
 === RUN   TestWriteSubagentErrorMapping
 === RUN   TestWriteSubagentErrorMapping/permission
 === RUN   TestWriteSubagentErrorMapping/concurrency
@@ -2786,11 +2786,11 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
     --- PASS: TestWriteSubagentErrorMapping/parent_missing (0.00s)
     --- PASS: TestWriteSubagentErrorMapping/audit_unavailable (0.00s)
 === RUN   TestSubagentCancelRouteVerifiesParentAndStops
---- PASS: TestSubagentCancelRouteVerifiesParentAndStops (0.21s)
+--- PASS: TestSubagentCancelRouteVerifiesParentAndStops (0.19s)
 === RUN   TestSpawnBotIDRequiresBotInvoke
 === RUN   TestSpawnBotIDRequiresBotInvoke/botId
 === RUN   TestSpawnBotIDRequiresBotInvoke/selection_botId
---- PASS: TestSpawnBotIDRequiresBotInvoke (0.20s)
+--- PASS: TestSpawnBotIDRequiresBotInvoke (0.16s)
     --- PASS: TestSpawnBotIDRequiresBotInvoke/botId (0.00s)
     --- PASS: TestSpawnBotIDRequiresBotInvoke/selection_botId (0.00s)
 === RUN   TestSpawnAuthorizesEveryNamedTarget
@@ -2814,17 +2814,17 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestFilePreviewRouteReadsTheManifest
 --- PASS: TestFilePreviewRouteReadsTheManifest (0.00s)
 === RUN   TestTaskWriteLifecycleAndPanelReadBack
---- PASS: TestTaskWriteLifecycleAndPanelReadBack (0.19s)
+--- PASS: TestTaskWriteLifecycleAndPanelReadBack (0.22s)
 === RUN   TestTaskWriteCreateIdempotency
---- PASS: TestTaskWriteCreateIdempotency (0.22s)
+--- PASS: TestTaskWriteCreateIdempotency (0.21s)
 === RUN   TestTaskWriteUpdateCloseNoteIdempotency
---- PASS: TestTaskWriteUpdateCloseNoteIdempotency (0.19s)
+--- PASS: TestTaskWriteUpdateCloseNoteIdempotency (0.33s)
 === RUN   TestTaskWriteCreateReplayAfterUpdateKeepsNewestCard
---- PASS: TestTaskWriteCreateReplayAfterUpdateKeepsNewestCard (0.17s)
+--- PASS: TestTaskWriteCreateReplayAfterUpdateKeepsNewestCard (0.20s)
 === RUN   TestTaskWriteCreateReplayAfterCloseKeepsClosedCard
---- PASS: TestTaskWriteCreateReplayAfterCloseKeepsClosedCard (0.23s)
+--- PASS: TestTaskWriteCreateReplayAfterCloseKeepsClosedCard (0.20s)
 === RUN   TestTaskWriteReplayAfterReparentKeepsNewestParent
---- PASS: TestTaskWriteReplayAfterReparentKeepsNewestParent (0.22s)
+--- PASS: TestTaskWriteReplayAfterReparentKeepsNewestParent (0.19s)
 === RUN   TestTaskWriteValidation
 === RUN   TestTaskWriteValidation/empty_title
 === RUN   TestTaskWriteValidation/bad_status
@@ -2839,7 +2839,7 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestTaskWriteValidation/note_empty_text
 === RUN   TestTaskWriteValidation/note_missing_card
 === RUN   TestTaskWriteValidation/close_missing_card
---- PASS: TestTaskWriteValidation (0.19s)
+--- PASS: TestTaskWriteValidation (0.22s)
     --- PASS: TestTaskWriteValidation/empty_title (0.00s)
     --- PASS: TestTaskWriteValidation/bad_status (0.00s)
     --- PASS: TestTaskWriteValidation/create_closed_status (0.00s)
@@ -2854,11 +2854,11 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
     --- PASS: TestTaskWriteValidation/note_missing_card (0.00s)
     --- PASS: TestTaskWriteValidation/close_missing_card (0.00s)
 === RUN   TestTaskWriteIdempotencyKeyHeaderAndBodyAgree
---- PASS: TestTaskWriteIdempotencyKeyHeaderAndBodyAgree (0.20s)
+--- PASS: TestTaskWriteIdempotencyKeyHeaderAndBodyAgree (0.19s)
 === RUN   TestTaskWriteTenantBoundary
---- PASS: TestTaskWriteTenantBoundary (0.19s)
+--- PASS: TestTaskWriteTenantBoundary (0.23s)
 === RUN   TestTaskWriteCapabilityAndUnwired
---- PASS: TestTaskWriteCapabilityAndUnwired (0.20s)
+--- PASS: TestTaskWriteCapabilityAndUnwired (0.18s)
 === RUN   TestTaskWriteParentAndInitialCard
 --- PASS: TestTaskWriteParentAndInitialCard (0.19s)
 === RUN   TestModelListPublishesTheTaxonomyVocabulary
@@ -2866,7 +2866,7 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestModelListPublishesEachEntryTaxonomy
 --- PASS: TestModelListPublishesEachEntryTaxonomy (0.00s)
 === RUN   TestTeamTasksProjectionAndBoundaries
---- PASS: TestTeamTasksProjectionAndBoundaries (0.54s)
+--- PASS: TestTeamTasksProjectionAndBoundaries (0.50s)
 === RUN   TestTelemetryStatusRoute
 --- PASS: TestTelemetryStatusRoute (0.00s)
 === RUN   TestTelemetryStatusUnboundHubIsUnavailable
@@ -2878,7 +2878,7 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestWhoAmIReportsIdentityAndPermissions
 --- PASS: TestWhoAmIReportsIdentityAndPermissions (0.00s)
 === RUN   TestWhoAmIReportsBotIdentity
---- PASS: TestWhoAmIReportsBotIdentity (0.00s)
+--- PASS: TestWhoAmIReportsBotIdentity (0.01s)
 === RUN   TestWhoAmIFailsClosedWithoutAccess
 --- PASS: TestWhoAmIFailsClosedWithoutAccess (0.00s)
 === RUN   TestProvisionTenantCreatesWithoutKey
@@ -2890,9 +2890,9 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestCrossTenantSessionIs404
 --- PASS: TestCrossTenantSessionIs404 (0.00s)
 === RUN   TestTriggerCRUDCreateGetPatchDelete
---- PASS: TestTriggerCRUDCreateGetPatchDelete (0.01s)
+--- PASS: TestTriggerCRUDCreateGetPatchDelete (0.00s)
 === RUN   TestTriggerCRUDRejectsUnknownAndMissingFields
---- PASS: TestTriggerCRUDRejectsUnknownAndMissingFields (0.01s)
+--- PASS: TestTriggerCRUDRejectsUnknownAndMissingFields (0.00s)
 === RUN   TestTriggerCRUDDuplicateIsConflict
 --- PASS: TestTriggerCRUDDuplicateIsConflict (0.00s)
 === RUN   TestTriggerCRUDTenantIsolation
@@ -2922,4 +2922,4 @@ ok  	github.com/jixoai/keel/internal/notify	3.260s
 === RUN   TestUpdateCapability
 --- PASS: TestUpdateCapability (0.00s)
 PASS
-ok  	github.com/jixoai/keel/internal/harnessapi	85.462s
+ok  	github.com/jixoai/keel/internal/harnessapi	83.490s
