@@ -73,7 +73,7 @@ assert.deepEqual(
 assert.equal(new Set([...placed.groups.a, ...placed.groups.b, ...placed.groups.c]).size, extended.length, "the groups stay disjoint");
 assert.deepEqual(placed.groups.a, [repo[0]], "a declared member keeps its group");
 assert.deepEqual(placed.groups.b, [repo[1]], "a declared member keeps its group");
-assert.deepEqual(placed.groups.c, [repo[2], "github.com/jixoai/keel/internal/delta"].sort(), "the new package lands in the least-loaded group");
+assert.deepEqual(placed.groups.c, [repo[2], "github.com/jixoai/keel/internal/delta"].sort(), "the new package follows the digest, not a hand edit (equal declared costs -> digest mod 3)");
 
 // The fixture's unknown package gets a hash-derived group, and the same group
 // on three runs and on a shuffled input: no clock, no randomness, no order.
