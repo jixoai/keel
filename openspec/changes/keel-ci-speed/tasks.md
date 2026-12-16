@@ -59,9 +59,11 @@
       own workflow with its own schedule.
 - [ ] 3.5 Delete tag-scoped and shard-suffixed cache entries; repair or remove
       the post-suite save step.
-- [ ] 3.6 Fold `citations` and `image` into `gates` (or run them only on main
+- [x] 3.6 Fold `citations` and `image` into `gates` (or run them only on main
       pushes, not the chaos-only nightly) and measure the job-count/check-name
-      effect.
+      effect. Implemented in #434: both are steps in `gates`, the PR graph is
+      9 jobs, and the `citations`/`image` check names are gone (no branch
+      protection currently requires them).
 - [ ] 3.7 Add a docs/site-only path filter with a stable aggregate `ci-ok`
       check.
 - [ ] 3.8 Apply the security policy: `all_external_contributors`, read-only
@@ -104,3 +106,7 @@
       `node site/scripts/check-citations.mjs`, and `git diff --check`.
 - [x] 5.6 Do not change `release.yml` tag triggers/assets, do not add a fourth
       race shard, do not re-chain `needs`, and do not merge.
+- [x] 5.7 Low-risk offset: fold `citations` and `image` into `gates` (steps,
+      not jobs), keeping the PR graph at 9 jobs with `web-extras` and
+      preserving fail-closed behavior; the two check names are removed and no
+      branch protection currently requires them.

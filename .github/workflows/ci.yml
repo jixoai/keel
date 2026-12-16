@@ -48,12 +48,14 @@ jobs:
   # race step alone 21m24s, so a Node lint failure waited ~21 minutes behind the
   # race detector while a race build failure queued behind 20 lint steps. The
   # gate work and the race/store suites now run as two independent jobs; both
-  # stay fail-closed (no continue-on-error, no filtering) and `image` requires
-  # both, so neither lane can be skipped.
+  # stay fail-closed (no continue-on-error, no filtering). Since #434 the
+  # `keel:ci` image build and the site citation gates ride in `gates`, so
+  # neither lane can be skipped.
   gates:
     # Static/behavior gates that need no -race and no build of the product:
     # Node/NSH lints, gofmt, vet, the cross-platform hotrestart build, the
-    # size/CI-resolution fixtures, plugin catalog. The PostgreSQL service here
+    # size/CI-resolution fixtures, plugin catalog, site citations, the
+    # `keel:ci` image. The PostgreSQL service here
     # exists only for the pgtest store suite at the end (a fresh container per
     # job, so the race job's migrations cannot collide with it).
     runs-on: ubuntu-latest
@@ -81,6 +83,12 @@ jobs:
         with:
           go-version: "1.27.3"
           cache: true
+      # Issue #434: the site citation gates need Node 26, the version the site
+      # itself builds with. They live in this job now (see the fold note at the
+      # end of the steps), so the whole gates job uses that Node major.
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "26"
       # The field-control geometry gate is Node-only (no NSH install): the
       # self-test fixture must fail every rule, then the screens and app root
       # must be clean. It keeps one height source and one shell per composite.
@@ -235,6 +243,27 @@ jobs:
       # ungenerated §H fails here (docs/PLUGIN-CATALOG.md).
       - name: plugin catalog
         run: node scripts/plugin-catalog.mjs --check
+      # Issue #434: the site citation gates and the `keel:ci` image build used to
+      # be two separate jobs. Both are small (0.2–0.4m and 1.0–1.7m), and two
+      # overlapping 11-job runs already saturate the 20-job hosted cap; folding
+      # them here keeps the PR graph at 9 jobs after adding `web-extras`. They
+      # stay fail-closed: a stale path:line citation, an EN purity leak (a CJK
+      # character in an English page), a broken site-gate unit test or a Docker
+      # build failure fails this job. There is no `continue-on-error` and no
+      # job-level `if:` that could skip them. The rendered form of the purity
+      # gate still runs inside `site/scripts/build.mjs` at deploy time.
+      - name: site gate unit tests
+        run: node --test site/scripts/
+      - name: site citations (path:line lock)
+        run: node site/scripts/check-citations.mjs
+      - name: site EN purity (no CJK in the English source tree)
+        run: node site/scripts/check-en-cjk.mjs --source
+      - name: docker build
+        # No docker/setup-buildx-action: the Dockerfile is a standard
+        # multi-stage build, and the action pulls moby/buildkit from Docker Hub;
+        # the first #434 final run hit a registry 429 there. The default builder
+        # is enough for this smoke image.
+        run: docker build -t keel:ci .
 
   race:
     # Issue #212: the race detector is the long pole (21m24s of the old
@@ -358,7 +387,7 @@ jobs:
     # the failing file is attributable.
     #
     # No `needs`: `gates`/`race`/`test-windows`/`web-extras` and this matrix
-    # start in parallel, and `image` depends only on the Go jobs.
+    # start in parallel; the image build and site citations ride in `gates`.
     strategy:
       fail-fast: false
       matrix:
@@ -481,9 +510,9 @@ jobs:
             fi
           done
           if [ -d "$HOME/.nsh/target" ] && [ -d "$HOME/.nsh/builds" ]; then
-            echo "produced=true" >> "$GITHUB_OUTPUT"
+            echo "produced=true" | tee -a "$GITHUB_OUTPUT"
           else
-            echo "produced=false" >> "$GITHUB_OUTPUT"
+            echo "produced=false" | tee -a "$GITHUB_OUTPUT"
             echo "no ~/.nsh/target or ~/.nsh/builds after the suite: nothing to save"
           fi
           # Cargo may not create the git cache when every dependency is from
@@ -650,47 +679,3 @@ jobs:
         run: go test -p 1 ./...
       - name: go build
         run: go build ./...
-
-  image:
-    # Issue #376: this job builds `keel:ci` and nothing else — it pushes no
-    # image, uploads no artifact and reads no job output, so it does not need
-    # either Go lane to have finished. Measured run 49585655706: it queued at
-    # 43.8m (behind `race`) and took 1.4m. Nothing downstream consumes it, so
-    # holding it behind `race` only moved 1.4m of work to the end of the run.
-    # The gate that must not be bypassed is unchanged: a failed `gates`/`race`
-    # still fails the run (and the release path never builds this image).
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: docker/setup-buildx-action@v4.4.1
-      - name: docker build
-        run: docker build -t keel:ci .
-
-  citations:
-    # The site's English-tree gates are hard gates on a pull request, not
-    # something the main-branch deploy discovers. They are Node-only (no pnpm
-    # install, no vitepress build):
-    #
-    #   · the path:line lock: a moved or edited source line that a site page
-    #     cites must be repointed in the same change;
-    #   · the EN source purity scan: a Chinese character in an English page's
-    #     markdown (prose, headings, front matter) fails with `docs/<page>.md:<line>`
-    #     (#398 landed `docs/RUNBOOK.md` § 决策面 in an English page and only the
-    #     path-filtered Site workflow saw it, after the merge);
-    #   · the gates' own unit tests, so a broken gate cannot pass as a clean tree.
-    #
-    # The rendered form of the purity gate (`check-en-cjk.mjs` with no
-    # `--source`) still runs inside `site/scripts/build.mjs` at deploy time; it
-    # is the authoritative form because it sees what readers see.
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.2.0
-        with:
-          node-version: "26"
-      - name: site gate unit tests
-        run: node --test site/scripts/
-      - name: site citations (path:line lock)
-        run: node site/scripts/check-citations.mjs
-      - name: site EN purity (no CJK in the English source tree)
-        run: node site/scripts/check-en-cjk.mjs --source

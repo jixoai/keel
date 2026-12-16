@@ -83,12 +83,18 @@ red-path evidence live in
   workspace's Cargo target to `~/.nsh/target`, not `~/.cargo/targets`. The
   restore/save path now lists `~/.nsh/target` with `~/.nsh/{nshms,builds}`;
   the existence check runs on every shard-a run (so a PR log proves the
-  directories exist) while the save stays main + cache-miss only. The first
-  real upload is the first main run after merge; its size is not claimed here
-  from the old 132 MB entries.
-- Not done in this pass: folding `citations`/`image` into `gates` and the
-  docs-only path filter with an aggregate `ci-ok`. Both remain in the backlog
-  (§6, `keel-ci-speed` tasks 3.6–3.7); check names stay stable for now.
+  directories exist) while the save stays main + cache-miss only. The PR
+  shard-a check measured `~/.nsh/target` at 4.0G uncompressed (plus 528K
+  `builds` and 800K `nshms`); the first real upload is the first main run after
+  merge, and its compressed size/quota effect is not claimed here.
+- `citations` and `image` were folded into `gates` (the §3.4 low-risk offset):
+  the PR graph is now 9 jobs (`gates`, `race (a/b/c)`, `web-tests (a/b/c)`,
+  `web-extras`, `test-windows`), so two overlapping runs fit the 20-job hosted
+  cap. The gates job grows by ~1.5–2m, still far below the web lane. The
+  `citations`/`image` check names are gone; no branch protection currently
+  requires them. The docs-only `ci-ok` filter remains in the backlog (§6,
+  `keel-ci-speed` task 3.7) because it needs a required-check design that
+  cannot hide a citations failure on a docs change.
 
 ---
 
@@ -117,18 +123,21 @@ owns the schedule and cannot run or displace the CI gates.
 
 | Job | Runner | Typical duration (recent) | Notes |
 |---|---|---:|---|
-| `gates` | `ubuntu-latest` | 4.2–5.7m | 20 static gates, `nsh check`, pgtest, binary-size gate |
+| `gates` | `ubuntu-latest` | 4.2–5.7m before #434 | 20 static gates, `nsh check`, pgtest, binary-size gate; since #434 also site citations and the `keel:ci` image (~1.5–2m more) |
 | `race (a/b/c)` | `ubuntu-latest` | 9.3–17.4m | 3 package groups, own PostgreSQL service each |
 | `web-tests (a/b/c)` | `ubuntu-latest` | 17.3–34.8m | full TUI suite; before #434 shard a also ran the extras |
+| `web-extras` | `ubuntu-latest` | 17.0m in run `49882729076` | moved browser/headless gates; started with the shards |
 | `test-windows` | `fromJSON(vars.WIN_POOL \|\| '["windows-latest"]')` | 10.5–16.5m work | queued until the 15:44Z variable deletion; now hosted (see §0.1) |
-| `image` | `ubuntu-latest` | 1.0–1.7m | `docker build -t keel:ci .`, no push/artifact |
-| `citations` | `ubuntu-latest` | 0.2–0.4m | site path:line lock, EN purity, gate tests |
+| `image` | `ubuntu-latest` | 1.0–1.7m | folded into `gates` by #434; `docker build -t keel:ci .` with no push/artifact |
+| `citations` | `ubuntu-latest` | 0.2–0.4m | folded into `gates` by #434; site path:line lock, EN purity, gate tests |
 | `chaos-nightly` | `ubuntu-latest` | 10m work (schedule/dispatch only) | skipped on PR/push; since #434 it runs from `chaos.yml`, not this workflow |
 
-Eleven jobs run per PR/main revision (chaos is in `chaos.yml`; before #434 the
-count was ten). The org is on the **Free** plan: GitHub's published concurrency
-table is 20 concurrent GitHub-hosted jobs (per plan) and 5 macOS; two
-overlapping 11-job CI runs can therefore saturate the hosted pool. The table is
+Nine jobs run per PR/main revision (chaos is in `chaos.yml`; before #434 the
+count was ten, and the first #434 draft had eleven before the citations/image
+fold). The org is on the **Free** plan: GitHub's published concurrency table is
+20 concurrent GitHub-hosted jobs (per plan) and 5 macOS; two overlapping 9-job
+CI runs fit, while two 11-job runs saturated the pool (observed on 2026-12-16:
+the #434 after run queued 2–10.7m behind two other 11-job PR runs). The table is
 for GitHub-hosted runners; self-hosted jobs are bounded by the runners you
 register.
 
@@ -535,10 +544,11 @@ must never process untrusted fork input.
    - require a pull request before merging;
    - require at least one approval and Code Owner review for
      `.github/workflows/**` and `scripts/**`;
-   - require the CI status checks: all 10 job contexts (`gates`, `race (a/b/c)`,
-     `web-tests (a/b/c)`, `test-windows`, `image`, `citations`), or replace the
-     list with an aggregate `ci-ok` job after adding it; requiring only
-     `gates` would miss the web/race/windows lanes;
+   - require the CI status checks: all 9 job contexts (`gates`, `race (a/b/c)`,
+     `web-tests (a/b/c)`, `web-extras`, `test-windows`), or replace the list
+     with an aggregate `ci-ok` job after adding it; requiring only `gates`
+     would miss the web/race/windows lanes. `citations` and `image` are steps
+     inside `gates` since #434, not separate contexts;
    - dismiss stale approvals on push; require conversation resolution;
    - block force pushes and deletions; require linear history.
 
@@ -567,7 +577,7 @@ must never process untrusted fork input.
            {"context": "gates"},
            {"context": "race (a)"}, {"context": "race (b)"}, {"context": "race (c)"},
            {"context": "web-tests (a)"}, {"context": "web-tests (b)"}, {"context": "web-tests (c)"},
-           {"context": "test-windows"}, {"context": "image"}, {"context": "citations"}
+           {"context": "web-extras"}, {"context": "test-windows"}
          ]
        }}
      ]
@@ -635,7 +645,7 @@ must never process untrusted fork input.
 | Move shard-a extras to a parallel `web-extras` job | 4–11m wall in the measured runs | Medium | **Implemented in #434** (`web-extras`); measured before/after run ids in the evidence file. citations/image were not folded, so the PR job count is 11 |
 | Gate non-chaos jobs on `schedule` (or split chaos workflow) | ~100–130 runner-min/night; 20–45m main-group block | Low | **Implemented in #434**: `chaos.yml` owns the 04:00 schedule and its own concurrency group |
 | Delete tag-scoped and shard-suffixed caches; repair/remove the save step | 1–2m/shard crate download when a hit works; frees ~7 GB quota | Low–medium | **Done 2026-12-16**: 18 entries / 7,060.9 MiB deleted; save path corrected to `~/.nsh/target` + `~/.nsh/builds`; first real upload is the first main run after merge |
-| Fold `citations` and `image` into `gates` | ~2–4 runner-min/run; 10 → 8 jobs | Low | Check names if they are required |
+| Fold `citations` and `image` into `gates` | ~2–4 runner-min/run; keeps the graph at 9 jobs with web-extras | Low | **Implemented in #434**: steps live in gates; the `citations`/`image` check names are gone (no branch protection requires them) |
 | Docs/site-only path filter with aggregate `ci-ok` | 20–40m wall + ~100–120 runner-min per docs-only PR | Medium | Needs required-check design |
 | Build-once NSH artifact fan-out | Up to ~10m/shard, unproven | Medium–high | After the simpler fixes; needs a same-run artifact proof |
 | Fourth race shard | 0 | — | Do not: race is already below the web lane |
