@@ -6,11 +6,12 @@
 // script counts CJK characters with one rule over two inputs:
 //
 //   · the built English pages (default): `scripts/build.mjs` runs it after
-//     vitepress wrote dist/, so the Site deploy and the pull-request CI job
-//     share exactly one gate. It extracts each page's rendered text (and,
-//     separately, the text with <pre>/<code> removed so code samples and
-//     inline identifiers can be attributed) and counts CJK characters. Any
-//     hit is a failure; the output is the per-page count list.
+//     vitepress wrote dist/, so the deploy path and the pull-request CI job
+//     share one rule (the job runs the source form below plus this form's unit
+//     tests; it does not build the site). It extracts each page's rendered
+//     text (and, separately, the text with <pre>/<code> removed so code
+//     samples and inline identifiers can be attributed) and counts CJK
+//     characters. Any hit is a failure; the output is the per-page count list.
 //
 //   · the English markdown sources (`--source`): a scan that needs no build
 //     and names `docs/<page>.md:<line>` directly, so a pull request author
