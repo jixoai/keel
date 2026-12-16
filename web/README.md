@@ -28,17 +28,6 @@ RichEditor 的 `bulletMarker`/`orderedMarker`，`nsh-extra` 0.9.0 的 Speech API
 rustup 的 `llvm-ar` 目录在 `PATH` 内。CI 的 `web-tests` 作业在 shard a 安装同一工具链，
 并在 TUI 套件之后运行 `nsh test --target web src/screens/board/board.web.test.tsx`
 （#309）。`nsh package --target web` 同样使用这套 wasm 工具链，本仓每次发布都走它。
-**临时 workaround（nsh-testing 0.9.0 / wasm32）**：nsh 0.9.0 CLI 固定 `nsh-testing =0.9.0`，
-其 `dev` web runtime 会把该 crate 编到 wasm32；但 0.9.0 的 `Screen::chain` 带
-`#[cfg(not(target_arch = "wasm32"))]`（`src/screen.rs:3128`），而 `hit_pointer_for`
-无条件调用它（`src/screen.rs:2789`），冷 cargo 缓存的 CI 因此报 E0599。上游
-longbridge/nsh#5348 已记录，longbridge/nsh#5115 合并修复，随下一个 nsh release
-（`nsh-testing 0.10.0`）发布。CLI 升级前，CI shard a 在 web gate 前运行
-`node scripts/patch-nsh-testing-wasm.mjs`（`scripts/board-phase2-gates.sh` 的
-`board-mobile-web` gate 同样先运行它）：脚本先 `cargo fetch` 预热 `~/.cargo/registry`，
-再对 `registry/src/*/nsh-testing-0.9.0/src/screen.rs` 做精确单行移除，校验原始/补丁后
-sha256，预期源码缺失或不匹配即失败关闭。**移除条件**：`nsh` 升级到含 #5115 且固定
-`nsh-testing >= 0.10.0` 的已发布 CLI 版本后，删除脚本及 CI/local 调用。
 **不跟随 nightly**：nightly 是滚动目标，不能作为可复现的发布输入（0.6.x nightly 曾移除
 `Speech` 导出导致 web 构建失败）。
 
@@ -58,12 +47,10 @@ nsh run --target tui                        # 真实终端开发宿主
 > **Board 窄屏裁切门禁**：`board.web.test.tsx` 只有在 `nsh test --target web` 才真正
 > 断言（默认 headless 与 `--target tui` 经 `view.forward()` 的
 > `ERR_NSH_TEST_UNSUPPORTED` 探测后直接返回，**绿是空断言**，不代表裁切通过）。
-> CI 的 `web-tests` shard a 在 TUI 套件之后运行 `--target web` 版（工具链与临时
-> `nsh-testing 0.9.0` wasm32 workaround 见上节），
+> CI 的 `web-tests` shard a 在 TUI 套件之后运行 `--target web` 版（工具链见上节），
 > 覆盖 queue 与 task 两页在 1280×900 / 390×844 的占比、复制链接边界与真实浏览器
 > `clipped`；`nsh check` + `nsh package --target web` + 浏览器证据继续覆盖打包产物。
-> `scripts/board-phase2-gates.sh` 的 `board-mobile-web` gate 同样先运行 workaround
-> 脚本再执行该命令。
+> `scripts/board-phase2-gates.sh` 的 `board-mobile-web` gate 同样执行该命令。
 
 静态站点用任意静态服务器托管即可（`keel serve` 会把 `dist/web/keel/Keel/` 挂在根路径）。
 发布/交付构建走仓库根的 `scripts/package-web.sh`：它在 `nsh package` 之后把
@@ -316,6 +303,20 @@ node scripts/ui-alignment.mjs --web web
 6. **`List alignment="bottom"` 只在 nightly**：发布版 0.3.0 缺失（本仓已用 0.6.0 nightly）。
 7. **自定义组件的 `testID` 透传**：经 `Press` 包装后 `id:` 选择器找不到（`Input` 直接使用正常），
    本仓测试改用 `label:`；若为官方 bug 建议修复，否则请在文档说明限制。
+
+### 临时 workaround：nsh-testing 0.9.0 / wasm32
+
+nsh 0.9.0 CLI 固定 `nsh-testing =0.9.0`，其 `dev` web runtime 会把该 crate 编到
+wasm32；但 0.9.0 的 `Screen::chain` 带 `#[cfg(not(target_arch = "wasm32"))]`
+（`src/screen.rs:3128`），而 `hit_pointer_for` 无条件调用它（`src/screen.rs:2789`），
+冷 cargo 缓存的 CI 因此报 E0599。上游 longbridge/nsh#5348 已记录，
+longbridge/nsh#5115 合并修复，随下一个 nsh release（`nsh-testing 0.10.0`）发布。
+CLI 升级前，CI shard a 在 web gate 前运行 `node scripts/patch-nsh-testing-wasm.mjs`
+（`scripts/board-phase2-gates.sh` 的 `board-mobile-web` gate 同样先运行它）：脚本先
+`cargo fetch` 预热 `~/.cargo/registry`，再对
+`registry/src/*/nsh-testing-0.9.0/src/screen.rs` 做精确单行移除，校验原始/补丁后
+sha256，预期源码缺失或不匹配即失败关闭。**移除条件**：`nsh` 升级到含 #5115 且固定
+`nsh-testing >= 0.10.0` 的已发布 CLI 版本后，删除脚本及 CI/local 调用。
 
 ## 后端契约缺口（本地客户端已按宽容形状处理）
 
