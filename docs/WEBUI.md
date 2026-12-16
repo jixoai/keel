@@ -157,6 +157,10 @@ native 证据必须看到 `1 passed`；`0 passed` 不算 native 证据。`nsh te
 才开跑）。`chaos-nightly` 仅在 schedule / workflow_dispatch 运行。没有
 quarantine/allowed-failure 清单、没有重试、没有 `continue-on-error`，任何用例失败即红。
 
+2026-12-16 的 CI 排队与关键路径决策记录见 `docs/ci-speed.md`（#424）：当前排队主因是
+Windows self-hosted runner 组不可达，不是 Linux 容量；web shard a 的 one-file gate 串行
+是下一杠杆。
+
 **race lane 按包分三组**（#376，Owner 计划 P2）：`-p 1` 不能放宽——集成用例共用一个
 PostgreSQL，迁移套件不能交错——所以单个 `go test -race ./...` 只能串行跑完 25.9 分钟的
 用例（run `49585655706` 的 race 步 30m52s，其中 119/145 个包报告耗时、合计 25.9m）。
