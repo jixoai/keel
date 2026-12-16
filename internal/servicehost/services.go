@@ -373,11 +373,21 @@ func (m *mcpService) Start(ctx context.Context, _ *servicegraph.EffectScope) err
 	return nil
 }
 
-func (m *mcpService) Stop(context.Context) error {
-	if m.events != nil {
-		m.events.Stop()
+// Stop cancels the listen/health producers, closes/unblocks every transport
+// before joining them, and bounded-waits within the caller's teardown deadline.
+func (m *mcpService) Stop(ctx context.Context) error {
+	if ctx == nil {
+		ctx = context.Background()
 	}
-	return m.manager.Close()
+	if m.events != nil {
+		m.events.Cancel()
+	}
+	m.manager.CancelHealthMonitor()
+	m.manager.UnblockTransports()
+	if m.events != nil {
+		m.events.Stop(ctx)
+	}
+	return m.manager.CloseContext(ctx)
 }
 
 func newMCPFactory(cfg Config) servicegraph.Factory {

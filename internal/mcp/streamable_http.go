@@ -511,6 +511,31 @@ func (t *HTTPTransport) untrackRequestStream(id ID) {
 	t.mu.Unlock()
 }
 
+// Unblock cancels in-flight requests and wakes blocked Send/Receive without
+// waiting for the session DELETE. Close still runs the bounded cleanup.
+func (t *HTTPTransport) Unblock() {
+	t.mu.Lock()
+	if t.cancel != nil {
+		t.cancel()
+	}
+	if t.closed {
+		t.mu.Unlock()
+		return
+	}
+	t.terminal = &ConnectionClosedError{}
+	streams := make([]io.Closer, 0, len(t.requestStreams))
+	for _, stream := range t.requestStreams {
+		streams = append(streams, stream)
+	}
+	t.requestStreams = make(map[string]io.Closer)
+	t.closeOnce.Do(func() { close(t.closedCh) })
+	t.mu.Unlock()
+	for _, stream := range streams {
+		_ = stream.Close()
+	}
+	t.signalWake()
+}
+
 // Close aborts streams and best-effort deletes the server session. It is
 // idempotent and never asks the auth provider for a new token.
 func (t *HTTPTransport) Close() error {

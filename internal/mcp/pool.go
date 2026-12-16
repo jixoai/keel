@@ -333,10 +333,12 @@ func (m *Manager) StartHealthMonitor(ctx context.Context, interval time.Duration
 	runCtx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	m.healthCancel, m.healthDone = cancel, done
+	m.healthActive.Add(1)
 	m.healthMu.Unlock()
 
 	go func() {
 		defer close(done)
+		defer m.healthActive.Add(-1)
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 		for {
@@ -359,8 +361,11 @@ func (m *Manager) StartHealthMonitor(ctx context.Context, interval time.Duration
 	}()
 }
 
-// stopHealthMonitor stops the background probe and waits for it to exit.
-func (m *Manager) stopHealthMonitor() {
+// stopHealthMonitor cancels the background probe, closes/unblocks transports
+// before joining (a probe blocked in Send must not hold the teardown), and
+// bounded-joins the monitor within ctx (or a default bound). A monitor still
+// running at the deadline is recorded as abandoned and left behind.
+func (m *Manager) stopHealthMonitor(ctx context.Context) {
 	if m == nil {
 		return
 	}
@@ -371,8 +376,27 @@ func (m *Manager) stopHealthMonitor() {
 	if cancel != nil {
 		cancel()
 	}
-	if done != nil {
-		<-done
+	m.UnblockTransports()
+	if done == nil {
+		return
+	}
+	waitCtx, waitCancel := boundedWaitContext(ctx, defaultManagerCloseWait)
+	defer waitCancel()
+	select {
+	case <-done:
+	case <-waitCtx.Done():
+		if m.healthActive.Load() == 0 {
+			select {
+			case <-done:
+				return
+			default:
+			}
+		}
+		m.abandonedJoins.Add(1)
+		if m.logger != nil {
+			m.logger.Warn("mcp health monitor abandoned after the shutdown budget",
+				"err", waitCtx.Err())
+		}
 	}
 }
 

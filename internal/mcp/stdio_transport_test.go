@@ -7,7 +7,9 @@ package mcp
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -40,6 +42,13 @@ func runStdioHelper() int {
 	fmt.Fprintln(os.Stderr, "stdio fixture ready")
 	if os.Getenv("KEEL_MCP_STDIO_STUBBORN") == "1" {
 		signal.Ignore(syscall.SIGTERM)
+	}
+	if os.Getenv("KEEL_MCP_STDIO_NOREAD") == "1" {
+		// Stay alive without ever reading stdin: the parent's pipe fills and a
+		// write blocks until the transport is unblocked/closed.
+		for {
+			time.Sleep(time.Hour)
+		}
 	}
 
 	scanner := bufio.NewScanner(os.Stdin)
@@ -284,5 +293,151 @@ func TestStdioTransportReceivesEveryMessageInOrder(t *testing.T) {
 		if want := fmt.Sprintf("call-%d", i); seen[i] != want {
 			t.Errorf("call %d returned %q, want %q (responses correlated by id)", i, seen[i], want)
 		}
+	}
+}
+
+func largeStdioMessage() Message {
+	return &Notification{
+		JSONRPC: JSONRPCVersion,
+		Method:  "notifications/test",
+		Params:  json.RawMessage(`"` + strings.Repeat("x", 1<<20) + `"`),
+	}
+}
+
+// waitWriteBlocked waits until a first Send is stuck in stdin.Write: a probe
+// Send with a short context then expires waiting for the write slot instead of
+// fitting into the pipe. This is a bounded condition poll, not a sleep bet.
+func waitWriteBlocked(t *testing.T, transport *StdioTransport) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	var lastErr error
+	for time.Now().Before(deadline) {
+		probeCtx, cancel := context.WithTimeout(context.Background(), 15*time.Millisecond)
+		lastErr = transport.Send(probeCtx, &Notification{JSONRPC: JSONRPCVersion, Method: "notifications/probe"})
+		cancel()
+		if errors.Is(lastErr, context.DeadlineExceeded) {
+			return
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+	t.Fatalf("Send never blocked in stdin.Write (last probe err: %v)", lastErr)
+}
+
+// TestStdioTransportSendUnblocksOnContextCancel: a child that never reads
+// stdin fills the pipe; canceling the Send context must return near the cancel
+// (write deadline on Unix, close watchdog fallback elsewhere).
+func TestStdioTransportSendUnblocksOnContextCancel(t *testing.T) {
+	transport := stdioHelperTransport(&lockedBuffer{}, "KEEL_MCP_STDIO_NOREAD=1")
+	transport.options.CloseTimeout = 100 * time.Millisecond
+	if err := transport.Start(context.Background()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	t.Cleanup(func() { _ = transport.Close() })
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	sendDone := make(chan error, 1)
+	go func() { sendDone <- transport.Send(ctx, largeStdioMessage()) }()
+	waitWriteBlocked(t, transport)
+
+	start := time.Now()
+	cancel()
+	select {
+	case err := <-sendDone:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("Send after cancel = %v, want context.Canceled", err)
+		}
+		if elapsed := time.Since(start); elapsed > time.Second {
+			t.Fatalf("Send returned %s after cancel, want near-immediate", elapsed)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("blocked Send did not unblock on context cancellation")
+	}
+}
+
+// TestStdioTransportSendUnblocksOnClose: Close must wake a blocked stdin
+// write even when the context has no deadline.
+func TestStdioTransportSendUnblocksOnClose(t *testing.T) {
+	transport := stdioHelperTransport(&lockedBuffer{}, "KEEL_MCP_STDIO_NOREAD=1")
+	transport.options.CloseTimeout = 100 * time.Millisecond
+	if err := transport.Start(context.Background()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	t.Cleanup(func() { _ = transport.Close() })
+
+	sendDone := make(chan error, 1)
+	go func() { sendDone <- transport.Send(context.Background(), largeStdioMessage()) }()
+	waitWriteBlocked(t, transport)
+
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- transport.Close() }()
+	select {
+	case err := <-sendDone:
+		if err == nil {
+			t.Fatal("blocked Send returned nil after Close")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("blocked Send did not unblock on transport Close")
+	}
+	select {
+	case err := <-closeDone:
+		if err != nil {
+			t.Fatalf("Close: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Close did not finish after unblocking the write")
+	}
+}
+
+// blockingWriteCloser is a stdin without SetWriteDeadline: the close watchdog
+// path used where deadlines are unavailable (Windows pipes).
+type blockingWriteCloser struct {
+	started   chan struct{}
+	closed    chan struct{}
+	startOnce sync.Once
+	closeOnce sync.Once
+}
+
+func (w *blockingWriteCloser) Write([]byte) (int, error) {
+	w.startOnce.Do(func() { close(w.started) })
+	<-w.closed
+	return 0, errors.New("write closed")
+}
+
+func (w *blockingWriteCloser) Close() error {
+	w.closeOnce.Do(func() { close(w.closed) })
+	return nil
+}
+
+func TestStdioTransportSendCloseWatchdogFallback(t *testing.T) {
+	stdin := &blockingWriteCloser{started: make(chan struct{}), closed: make(chan struct{})}
+	transport := NewStdioTransport(StdioTransportOptions{})
+	transport.mu.Lock()
+	transport.started = true
+	transport.stdin = stdin
+	transport.mu.Unlock()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	sendDone := make(chan error, 1)
+	go func() { sendDone <- transport.Send(ctx, largeStdioMessage()) }()
+	select {
+	case <-stdin.started:
+	case <-time.After(time.Second):
+		t.Fatal("Send never reached stdin.Write")
+	}
+	cancel()
+	select {
+	case err := <-sendDone:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("Send after cancel = %v, want context.Canceled", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("close watchdog did not unblock a write on a stream without deadlines")
+	}
+	select {
+	case <-stdin.closed:
+	default:
+		t.Fatal("watchdog did not close the stream")
 	}
 }

@@ -143,6 +143,7 @@ func newEventFixture(t *testing.T, options EventsOptions, apps []mcp.App, readAp
 	options.After = func(time.Duration) <-chan time.Time { return timers }
 	options.OnSurfaceChanged = func(change SurfaceChange) { changes <- change }
 	events := NewEvents(options)
+	t.Cleanup(func() { events.Stop(context.Background()) })
 	return &eventFixture{
 		events: events, fleet: fleet, registry: registry,
 		timers: timers, changes: changes, auditor: auditor, logs: logs,

@@ -134,6 +134,10 @@ func (t *MemoryTransport) Close() error {
 	return nil
 }
 
+// Unblock wakes and rejects this endpoint's blocked Send/Receive without
+// closing the peer; Close still closes both ends.
+func (t *MemoryTransport) Unblock() { t.close() }
+
 // close closes only this endpoint; Close propagates to the peer.
 func (t *MemoryTransport) close() {
 	t.closeOnce.Do(func() {

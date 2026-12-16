@@ -123,7 +123,7 @@ func TestEventsListenSupervisorResubscribesAndRecomputes(t *testing.T) {
 	fleet.mu.Unlock()
 
 	events.Start(context.Background())
-	defer events.Stop()
+	defer events.Stop(context.Background())
 
 	if !waitForCondition(t, 2*time.Second, func() bool {
 		return fixture.count() >= 3 && fleet.calls() >= 3
@@ -210,7 +210,7 @@ func TestEventsListenRejectedIsAuditedAndRetried(t *testing.T) {
 	}
 	events.SetFleet(fleet)
 	events.Start(context.Background())
-	defer events.Stop()
+	defer events.Stop(context.Background())
 
 	for i := 0; i < 2; i++ {
 		select {
@@ -302,7 +302,7 @@ func TestEventsShortLivedListenStreamsBackOff(t *testing.T) {
 	}}
 	fleet.mu.Unlock()
 	events.Start(context.Background())
-	defer events.Stop()
+	defer events.Stop(context.Background())
 
 	want := []time.Duration{time.Second, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second}
 	for index, expected := range want {
@@ -355,7 +355,7 @@ func TestEventsServerReconnectedStartsListen(t *testing.T) {
 	}}
 	fleet.mu.Unlock()
 	events.Start(context.Background())
-	defer events.Stop()
+	defer events.Stop(context.Background())
 	if got := fixture.count(); got != 0 {
 		t.Fatalf("listen started for an ineligible server: %d", got)
 	}

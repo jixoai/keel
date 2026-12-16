@@ -6,12 +6,31 @@
 
 The host MUST run one ordered teardown: cancel the serve context, drain SSE
 streams, stop the worker, shut the HTTP server down, then close stores, plugins
-and sidecars in reverse dependency order. Drain, HTTP shutdown and every
-context-aware closer MUST draw from ONE total deadline. Store close still runs
-after the deadline inside a reserve. Supervisor grace MUST outlast the deadline
-and is the forced threshold; a normal exit MUST complete store.Close with status
-0, a forced exit MUST log forced=true, and a duplicate trigger MUST NOT start a
-second teardown.
+and sidecars in reverse dependency order. Drain, HTTP shutdown and every closer
+that accepts a context MUST draw from ONE total deadline whose upper bound
+covers all of them (the closer stage included). Work a closer detached from the
+run (a background job's output upload, workspace capture or terminal write) MUST
+be cancelled once the closer's bounded wait is spent, and the manager MUST join
+its context-aware job goroutines within that bound before the store close so no
+live writer races the WAL checkpoint.
+The store close is the deliberate exception: it is a critical close that still
+runs after the deadline is spent, covered by a reserve inside the budget.
+Non-context closers MUST be audited against their implementation, not assumed
+bounded by construction: the MCP stdio shutdown path (#418) cancels producers,
+closes/unblocks transports before bounded joins, and records/abandons stuck
+work, while the known P2 exceptions still open are superagent provider/join
+order, boardSurface.Close, static-plugin closers, the fileStore closed-write
+gate, DecisionBroker close callbacks, hooks/triggers WaitGroup joins,
+Runtime.Close plugin cleanup, storage manager Store.Close, and bashbridge
+Session.Close detach. The teardown MUST NOT claim an exception was joined; the
+supervisor's grace remains the last resort. The supervisor's grace MUST outlast
+the total deadline, and that grace (not the teardown budget) is the forced-exit
+threshold. When the teardown overruns the supervisor's grace, the host MUST
+force-terminate the desktop process tree instead of hanging. A normal exit MUST
+complete `store.Close` (the SQLite WAL checkpoint) and return status 0; the
+forced path is only for a genuinely hung teardown and MUST log `forced=true`. A
+second trigger while the first teardown is running MUST be recorded and MUST NOT
+start a second teardown.
 
 #### Scenario: normal exit
 - **WHEN** the exit request arrives and the server stops inside the total budget
@@ -35,6 +54,13 @@ second teardown.
   host observes the child exit first
 - **THEN** exactly one teardown runs and the duplicate is logged with both
   sources
+
+#### Scenario: blocked MCP stdio write during exit
+- **WHEN** an MCP stdio child stops reading stdin while a Send is blocked and a
+  producer is queued behind it
+- **THEN** teardown cancels the monitor/listen producers, closes/unblocks the
+  transport before joining, returns near the deadline, records any abandoned
+  producer, and stops the child
 
 ## ADDED Requirements
 
@@ -79,13 +105,34 @@ every handler finished.
   remaining deadline, an active handler at the deadline is logged with its
   count, and the store still closes without the forced path
 
-### Requirement: Non-context closers are synchronous and bounded
+### Requirement: Non-context closers are audited
 
-In-process resource closers that cannot accept a context MUST be synchronous and
-bounded by construction, so the closer stage never waits on an unbounded close
-and the shared total deadline covers every closer.
+In-process resource closers that cannot accept a context MUST be audited
+against their implementation. Closers with a shared deadline or bounded wait
+MUST use it and record abandoned work. The teardown MUST NOT describe a
+non-context closer as bounded by construction without that audit; the MCP stdio
+path is fixed by #418 (producers cancelled; transports closed/unblocked before
+bounded joins; stuck work recorded and abandoned).
 
-#### Scenario: contextless closer finishes inside the closer stage
-- **WHEN** a closer that accepts no context runs during teardown
+#### Scenario: contextless bounded closer finishes inside the closer stage
+- **WHEN** a closer that accepts no context has a documented bound
 - **THEN** it completes synchronously inside the closer stage before the store
   close and cannot outlive the deadline
+
+#### Scenario: audit gap remains visible
+- **WHEN** a non-context closer has no documented bound
+- **THEN** it is not claimed bounded by construction and stays listed as an
+  open audit item
+
+### Requirement: Known non-context P2 exceptions are tracked
+
+Until fixed, the known P2 exceptions MUST remain listed rather than claimed
+bounded: superagent provider/join order, boardSurface.Close, static-plugin
+closers, fileStore closed-write gate, DecisionBroker close callbacks,
+hooks/triggers joins, Runtime.Close plugin cleanup, storage manager Store.Close,
+and bashbridge Session.Close detach.
+
+#### Scenario: known exception remains visible
+- **WHEN** a listed non-context closer runs during teardown
+- **THEN** it is treated as a P2 exception rather than bounded by construction,
+  and the supervisor grace is the only remaining upper bound
