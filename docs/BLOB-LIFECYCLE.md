@@ -81,11 +81,13 @@ Project logo 与 Bot image avatar 的 `fileId` 由身份行持有，不是事件
   `NOT EXISTS (SELECT 1 FROM resource_blobs r WHERE r.tenant_id = b.tenant_id AND r.blob_id = b.blob_id)`：
   即使保留策略在 attach 之后把 `expires_at` 设为过去，活跃头像/logo 仍不会被回收；共享
   blob 也因仍有任一 `resource_blobs` 行而存活。缩略图去重命中同一 blob 时，缩略图回收前
-  同样检查 `resource_blobs`，不会借父行回收用户头像。
+  同样检查 `resource_blobs`，不会借父行回收用户头像；PostgreSQL 在删除前对缩略图行加
+  `FOR UPDATE SKIP LOCKED`，避免检查后新增引用被级联删除。
 - 旧 blob 的可回收性仍由既有 TTL 路径表达：释放时若 `resource_blobs`（并兼容扫描身份
   文档）已无引用，设置 `expires_at=now()`，下一次 `ReleaseExpired` 删除；仍有其他引用则
   保留活跃。PostgreSQL 按 UUID 排序锁涉及的 blob 行，使替换、删除、并发 attach/detach
-  与 sweeper 串行化；替换事务若发现新 blob 已被并发 sweep 删除则回滚，不落悬空身份引用。
+  与 sweeper 串行化；首次 attach 或替换写若发现新 blob 已被并发 sweep 删除则回滚，不落
+  悬空身份引用。
 - 既有数据升级：PG `schema.sql` 与 SQLite tenant schema v30 建表并按当前
   `projects.logo`/`bots.avatar` 回填（只回填本租户真实存在的 blob，store 级悬空
   `fileId` 不生成引用行）。事件引用与 `ref_count` 语义不变。

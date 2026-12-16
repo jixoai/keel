@@ -32,8 +32,8 @@ description: 会话的 run 在哪里执行——组、带 epoch 的租约、可�
 
 两个限额都在数据库里计数，因此两个组卖不出同一个租户槽位，两个 worker 也超卖不了同一个组
 （`internal/placement/types.go:10`）。`runs` 表仍是唯一的活跃 run 账目——放置只新增 `groups` 与
-`session_placement`，绝不另立账本（`internal/placement/types.go:21`、`internal/store/schema.sql:1199`、
-`internal/store/schema.sql:1240`）。
+`session_placement`，绝不另立账本（`internal/placement/types.go:21`、`internal/store/schema.sql:932`、
+`internal/store/schema.sql:973`）。
 
 ## 4. 组满就排队，不失败
 

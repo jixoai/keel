@@ -21,9 +21,10 @@ func TestSQLiteProjectMembershipAndSessionLinks(t *testing.T) {
 	account, _, _, bot := sqliteIdentityFixture(t, st)
 	tenant := account.TenantID
 
+	logoBlob := sqliteCompleteBlob(t, st, tenant, true)
 	project, err := st.CreateProject(ctx, ProjectRecord{
 		TenantID: tenant, ProjectID: uuid.New(), Name: "  售后支持  ",
-		Description: "退款与换货", Logo: json.RawMessage(`{"fileId":"` + uuid.NewString() + `"}`),
+		Description: "退款与换货", Logo: json.RawMessage(`{"fileId":"` + logoBlob.String() + `"}`),
 	})
 	if err != nil {
 		t.Fatal(err)

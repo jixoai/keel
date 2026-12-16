@@ -154,6 +154,27 @@ func (s *Store) ReleaseExpired(ctx context.Context, limit int) ([]ExpiredBlob, e
 		if v.ThumbBlobID == nil {
 			continue
 		}
+		// Lock the thumbnail row before inspecting its references. An identity
+		// attach takes the same blob row lock before inserting resource_blobs, so
+		// either this sweep claims the thumbnail first (the attach then fails with
+		// ErrNoBlob), or the attach is in flight and SKIP LOCKED leaves the
+		// thumbnail alone. Without this lock a post-check attach reference could
+		// be cascaded away by the delete below.
+		var lockedThumbID uuid.UUID
+		err := tx.QueryRow(ctx,
+			`SELECT blob_id FROM blobs
+			  WHERE tenant_id = $1 AND blob_id = $2
+			  FOR UPDATE SKIP LOCKED`,
+			v.TenantID, *v.ThumbBlobID).Scan(&lockedThumbID)
+		if errors.Is(err, ErrNotFound) {
+			// Gone, or currently owned by a concurrent attach/sweep: keep the
+			// parent reap but do not touch the thumbnail.
+			v.ThumbBlobID = nil
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("store: release expired: thumbnail lock: %w", err)
+		}
 		var (
 			tenant        uuid.UUID
 			blobID        uuid.UUID
@@ -162,7 +183,7 @@ func (s *Store) ReleaseExpired(ctx context.Context, limit int) ([]ExpiredBlob, e
 			refCount      int32
 			resourceBound bool
 		)
-		err := tx.QueryRow(ctx,
+		err = tx.QueryRow(ctx,
 			`SELECT b.tenant_id, b.blob_id, b.sha256, b.storage_kind, b.ref_count,
 			        EXISTS (
 			            SELECT 1 FROM resource_blobs r

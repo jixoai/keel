@@ -7,7 +7,9 @@ package harnessapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -60,5 +62,22 @@ func TestBotAvatarResourceBlobSurvivesAggressiveSweepSQLite(t *testing.T) {
 	}
 	if _, err := st.BlobMetaOf(ctx, tenant, next); err != nil {
 		t.Fatalf("replacement avatar blob reaped: %v", err)
+	}
+}
+
+// TestWriteStoreErrorMapsMissingIdentityBlob pins the HTTP classification of
+// the store's attach/change race refusal: it is a retryable conflict, not a 500.
+func TestWriteStoreErrorMapsMissingIdentityBlob(t *testing.T) {
+	rec := httptest.NewRecorder()
+	writeStoreError(rec, fmt.Errorf("update bot: %w", store.ErrNoBlob))
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("ErrNoBlob status = %d, want 409", rec.Code)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode refusal: %v body=%s", err, rec.Body.String())
+	}
+	if body["code"] != "blob_not_found" {
+		t.Fatalf("ErrNoBlob code = %v, want blob_not_found", body["code"])
 	}
 }

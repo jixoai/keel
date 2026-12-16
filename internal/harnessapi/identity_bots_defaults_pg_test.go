@@ -249,13 +249,13 @@ func TestBotsHTTPUnrelatedPatchSkipsHistoricalDefaultChecks(t *testing.T) {
 	wantStatus(t, status, body, http.StatusBadRequest, "unknown avatar file is refused when carried")
 
 	// Store the reference directly (the edge refused it above) to model a
-	// historical avatar whose blob was reaped after the fact.
-	record, err := env.st.GetBot(context.Background(), env.tenant, env.aliceBot.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	record.Avatar = []byte(`{"kind":"image","fileId":"` + missing + `"}`)
-	if _, err := env.st.UpdateBot(context.Background(), record, false); err != nil {
+	// historical avatar whose blob was reaped after the fact. The raw SQL
+	// bypasses the production store path, which now rolls back a new attach to
+	// a missing blob.
+	if _, err := env.st.PoolForTest().Exec(context.Background(),
+		`UPDATE bots SET avatar = $3::jsonb, updated_at = now()
+		  WHERE tenant_id = $1 AND bot_id = $2`,
+		env.tenant, env.aliceBot.ID, `{"kind":"image","fileId":"`+missing+`"}`); err != nil {
 		t.Fatal(err)
 	}
 

@@ -24,11 +24,14 @@ sweep/删除串行化，不能留下悬空引用或提前回收。
     `POST/PATCH/DELETE /v1/bots/{id}`、Project create/update/delete；替换/清除/切换
     non-image/删除删除旧引用，旧 blob 无其他引用时设置 `expires_at=now()`。
   - `ReleaseExpired` 的 PG/SQLite 候选选择（含 SQLite 写事务内重验）与缩略图回收检查
-    `NOT EXISTS resource_blobs`；即使保留策略事后标记过期也不回收活跃头像/logo。
-  - PostgreSQL 锁按 blob UUID 排序；替换写锁后发现新 blob 已被并发回收时回滚事务（
-    `ErrNoBlob`），不提交悬空头像引用。
-- 文档：`docs/BLOB-LIFECYCLE.md` 记录选型与候选谓词；`docs/SQLITE.md` 记录 v30 表。
-- OpenSpec：本 change 的 `blob-lifecycle` delta 修订身份图标生命周期要求。
+    `NOT EXISTS resource_blobs`；PostgreSQL 删除缩略图前对缩略图行加 `FOR UPDATE SKIP LOCKED`
+    并复查，避免检查后新增引用被级联删除。
+  - PostgreSQL 锁按 blob UUID 排序；首次 attach、替换/清除或 Bot create 在写入影响 0 行时
+    回滚整个身份写（`ErrNoBlob`），HTTP 映射到 409 `blob_not_found`，不提交悬空引用。
+- 文档：`docs/BLOB-LIFECYCLE.md` 记录选型与候选谓词；`docs/SQLITE.md` 记录 v30 表；
+  site storage/files 文档同步候选谓词与 `resource_blobs` 表。
+- OpenSpec：`blob-lifecycle` delta 拆分为单行为 requirement；新增 `identity-access`
+  delta 固定 HTTP 写面语义。
 - 无 wire-contract 变化：`bots.avatar` 仍是 `{kind:"image", fileId}` / `{kind:"mascot"}`。
 
 ## Capabilities
@@ -36,7 +39,9 @@ sweep/删除串行化，不能留下悬空引用或提前回收。
 ### Modified Capabilities
 
 - `blob-lifecycle`：身份资源引用 `resource_blobs`、sweep 排除、替换/清除/删除释放、
-  并发串行化与迁移回填。
+  首次 attach/create 回滚、并发串行化与迁移回填。
+- `identity-access`：Bot/Project 图片引用的 HTTP 写面维护引用，sweep 竞态返回
+  409 `blob_not_found`。
 
 ## Impact
 
@@ -47,5 +52,6 @@ sweep/删除串行化，不能留下悬空引用或提前回收。
   `sqlite_identity.go`、`sqlite_bot_grants.go`、`ready.go`、`rls.go`。
 - Tests：`internal/store/resource_blob_lifecycle_{sqlite,pg}_test.go`、
   `internal/store/sqliteadapter/schema_v30_test.go`、
-  `internal/harnessapi/bot_avatar_resource_blob_sqlite_test.go`。
-- Docs：`docs/BLOB-LIFECYCLE.md`、`docs/SQLITE.md`。
+  `internal/harnessapi/bot_avatar_resource_blob_sqlite_test.go`、
+  `internal/harnessapi/bot_avatar_attach_sweep_pg_test.go`。
+- Docs：`docs/BLOB-LIFECYCLE.md`、`docs/SQLITE.md`、site storage/files 页面与 citations。

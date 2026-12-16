@@ -112,12 +112,12 @@ result**, and is queryable through `GET /v1/plugins/audit`
 (`internal/harnessapi/plugins.go:256`). A refusal is a
 `*PermissionDeniedError` (`errors.Is ErrPermissionDenied`) and writes one row
 with action `deny`, result `refused` and detail `{kind,target,reason}` — the
-same table the lifecycle actions use (`internal/store/schema.sql:751`).
+same table the lifecycle actions use (`internal/store/schema.sql:641`).
 
 The plugin audit reuses the style the codebase already applies elsewhere:
 bounded records, identifiers only, no payloads or secrets. The trigger audit
 keeps per-fire history and the last-N window
-(`internal/harnessext/triggers.go:87`, `:136`), and the kernel audit sink
+(`internal/harnessext/triggers.go:86`, `:135`), and the kernel audit sink
 projects every rejection into structured log fields with rate limiting
 (`internal/servicehost/audit.go`, `docs/LOADOUT.md` §6).
 

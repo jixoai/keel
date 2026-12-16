@@ -69,13 +69,13 @@ OR EXISTS (
 
 const identityBlobReferencedPG = `SELECT EXISTS (
 	SELECT 1 FROM resource_blobs r
-	 WHERE r.tenant_id = $1 AND r.blob_id::text = $2)
+	 WHERE r.tenant_id = $1 AND r.blob_id = $2::uuid)
 OR EXISTS (
 	SELECT 1 FROM projects p
-	 WHERE p.tenant_id = $1 AND lower(p.logo->>'fileId') = $2)
+	 WHERE p.tenant_id = $1 AND lower(p.logo->>'fileId') = $3)
 OR EXISTS (
 	SELECT 1 FROM bots b
-	 WHERE b.tenant_id = $1 AND b.avatar IS NOT NULL AND lower(b.avatar->>'fileId') = $2)`
+	 WHERE b.tenant_id = $1 AND b.avatar IS NOT NULL AND lower(b.avatar->>'fileId') = $3)`
 
 // The legacy scan is the source-of-truth fallback for the store-level
 // concurrency tests that mutate projects/bots directly without going through an
@@ -158,7 +158,7 @@ func identityBlobReferenced(ctx context.Context, sqlite bool, q identityBlobQuer
 		return exists != 0, nil
 	}
 	var exists bool
-	err := q.QueryRow(ctx, identityBlobReferencedPG, tenantID, blobID.String()).Scan(&exists)
+	err := q.QueryRow(ctx, identityBlobReferencedPG, tenantID, blobID, blobID.String()).Scan(&exists)
 	if err != nil {
 		return false, err
 	}
@@ -228,9 +228,8 @@ func lockIdentityBlobs(ctx context.Context, sqlite bool, q identityBlobQuerier, 
 }
 
 // retainIdentityBlob clears a blob's expiry because an identity document now
-// owns it. A missing blob row is a no-op: store-level callers (and tests) may
-// persist a reference without a materialized blob, and the HTTP edge is what
-// proves upload facts before a write.
+// owns it. A missing blob row is a no-op here: syncResourceBlobRef already
+// rolls back a new attach when its INSERT ... SELECT affects no row.
 func retainIdentityBlob(ctx context.Context, sqlite bool, q identityBlobQuerier, tenantID, blobID uuid.UUID) error {
 	if blobID == uuid.Nil {
 		return nil
@@ -352,11 +351,12 @@ func syncResourceBlobRef(ctx context.Context, sqlite bool, q identityBlobQuerier
 	if err != nil {
 		return fmt.Errorf("store: upsert resource blob reference: %w", err)
 	}
-	if oldBlob != uuid.Nil && oldBlob != newBlob {
+	if newBlob != uuid.Nil && oldBlob != newBlob {
 		if result.RowsAffected() == 0 {
-			// The replacement lost a race with a retention sweep (or named a
-			// blob that never materialized): fail the write instead of committing
-			// an avatar/logo that names a deleted object.
+			// A first attach or a change lost a race with a retention sweep (or
+			// named a blob that never materialized): fail the whole identity write
+			// instead of committing a document that names a deleted object. An
+			// unchanged historical avatar/logo (oldBlob == newBlob) stays readable.
 			return fmt.Errorf("store: resource blob %s is unavailable: %w", newBlob, ErrNoBlob)
 		}
 	}

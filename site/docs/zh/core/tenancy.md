@@ -14,7 +14,7 @@ Keel 在两种存储引擎下都是多租户。**PostgreSQL mount** 使用一个
 
 `tenants` 保存身份与边缘限额（`internal/store/schema.sql:5`），以及配置文档和每次写入都会变动的
 revision（`internal/store/schema.sql:16`）。`quota_storage_bytes` 通过 `ALTER` 追加，让既有库收敛而不是
-重建（`internal/store/schema.sql:963`）。
+重建（`internal/store/schema.sql:741`）。
 
 ## 2. 行级安全默认开启
 

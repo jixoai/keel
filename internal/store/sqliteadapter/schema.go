@@ -2161,10 +2161,13 @@ var tenantSchemaV29 = []string{
 // Project logo or Bot image avatar is an identity row fact, not an event, so
 // resource_blobs pins one blob to one (resource_type, resource_id) resource.
 // The sweeper excludes a blob named here; the same transaction that rewrites
-// or clears the identity row rewrites/deletes the reference. The table mirrors
-// PostgreSQL field for field, and the backfill joins blobs so a legacy
-// dangling reference (store-level writes may name an unmaterialized UUID)
-// never creates a dangling resource_blobs row.
+// or clears the identity row rewrites/deletes the reference. resource_type/
+// resource_id are polymorphic (no bots/projects FK); DeleteBot/DeleteProject
+// owns deleting the row with the identity row. The table mirrors PostgreSQL
+// field for field, and the backfill joins blobs so a legacy dangling reference
+// (store-level writes may name an unmaterialized UUID) never creates a dangling
+// resource_blobs row. DO NOTHING fills missing rows only; the write transaction
+// owns keeping an existing row current.
 var tenantSchemaV30 = []string{
 	`CREATE TABLE resource_blobs (
 		tenant_id     TEXT NOT NULL,

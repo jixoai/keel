@@ -263,3 +263,68 @@ func TestSQLiteBotAvatarResourceBlobLifecycle(t *testing.T) {
 		t.Fatalf("shared blob after last reference = %v, want ErrNoBlob", err)
 	}
 }
+
+// TestSQLiteResourceBlobFirstAttachAfterReapRollsBack pins the #139 review
+// finding: an attach/change whose new blob was swept between the HTTP edge's
+// validation and the store transaction must fail, not commit a dangling
+// identity document. Create Bot/Project use the same sync path.
+func TestSQLiteResourceBlobFirstAttachAfterReapRollsBack(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "resource-first-attach.db"))
+	ctx := context.Background()
+	account, _, profile, bot := sqliteIdentityFixture(t, st)
+	tenant := account.TenantID
+
+	reaped := sqliteCompleteBlob(t, st, tenant, true)
+	past := time.Now().Add(-time.Hour)
+	if ok, err := st.SetBlobExpiry(ctx, tenant, reaped, &past); err != nil || !ok {
+		t.Fatalf("expire attach target: ok=%v err=%v", ok, err)
+	}
+	if _, err := st.ReleaseExpired(ctx, 100); err != nil {
+		t.Fatalf("sweep attach target: %v", err)
+	}
+	if _, err := st.BlobMetaOf(ctx, tenant, reaped); !errors.Is(err, ErrNoBlob) {
+		t.Fatalf("attach target after sweep = %v, want ErrNoBlob", err)
+	}
+
+	// First attach on an existing Bot.
+	bot.Avatar = json.RawMessage(`{"kind":"image","fileId":"` + reaped.String() + `"}`)
+	if _, err := st.UpdateBot(ctx, bot, false); !errors.Is(err, ErrNoBlob) {
+		t.Fatalf("first attach to a reaped blob err = %v, want ErrNoBlob", err)
+	}
+	stored, err := st.GetBot(ctx, tenant, bot.ID)
+	if err != nil {
+		t.Fatalf("read bot after refused attach: %v", err)
+	}
+	if len(stored.Avatar) != 0 {
+		t.Fatalf("refused attach stored avatar %s, want nil", stored.Avatar)
+	}
+	if got := sqliteResourceBlobID(t, st, tenant, resourceTypeBot, bot.ID); got != "" {
+		t.Fatalf("refused attach resource_blobs row = %q, want none", got)
+	}
+
+	// Bot create with the same missing blob.
+	if _, err := st.CreateBot(ctx, BotRecord{
+		TenantID: tenant, ID: "first-attach-reaped", Name: "Reaped",
+		ProfileID: profile.ID, ModelKind: "text",
+		DefaultModel: json.RawMessage(`{"providerId":"p","modelId":"m"}`),
+		Harness:      json.RawMessage(`{}`),
+		Avatar:       json.RawMessage(`{"kind":"image","fileId":"` + reaped.String() + `"}`),
+	}); !errors.Is(err, ErrNoBlob) {
+		t.Fatalf("create bot with reaped avatar err = %v, want ErrNoBlob", err)
+	}
+	if _, err := st.GetBot(ctx, tenant, "first-attach-reaped"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("refused create left a bot row: %v", err)
+	}
+
+	// Project create with a missing logo takes the same rollback path.
+	projectID := uuid.New()
+	if _, err := st.CreateProject(ctx, ProjectRecord{
+		TenantID: tenant, ProjectID: projectID, Name: "Reaped logo",
+		Logo: json.RawMessage(`{"fileId":"` + reaped.String() + `"}`),
+	}); !errors.Is(err, ErrNoBlob) {
+		t.Fatalf("create project with reaped logo err = %v, want ErrNoBlob", err)
+	}
+	if _, err := st.GetProject(ctx, tenant, projectID); !errors.Is(err, ErrProjectNotFound) {
+		t.Fatalf("refused project create left a row: %v", err)
+	}
+}

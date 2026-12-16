@@ -428,7 +428,10 @@ $$;
 -- deletes the reference and expires the old blob when it has no other owner.
 -- The resource id is text so both Project and Bot handles share the table; the
 -- composite FK protects the reference -> blob direction and cascades as the
--- backstop, exactly like blob_refs.
+-- backstop, exactly like blob_refs. resource_type/resource_id deliberately have
+-- no bots/projects FK (the type is polymorphic): the DeleteBot/DeleteProject
+-- transaction is the invariant owner and must delete this row with the identity
+-- row; the foreign key here only guarantees the blob side.
 CREATE TABLE IF NOT EXISTS resource_blobs (
     tenant_id     uuid NOT NULL,
     blob_id       uuid NOT NULL,
@@ -2124,8 +2127,8 @@ CREATE INDEX IF NOT EXISTS events_task_seq
 -- Backfill identity-document references for rows written before resource_blobs
 -- existed (issue #139). The join proves the referenced blob materializes in
 -- this tenant, so a legacy/store-level dangling reference never creates a
--- dangling resource_blobs row; ON CONFLICT keeps the reference at the current
--- document truth on every boot's idempotent schema pass.
+-- dangling resource_blobs row. DO NOTHING only fills missing rows; the identity
+-- write transaction (not this boot pass) owns keeping an existing row current.
 INSERT INTO resource_blobs (tenant_id, blob_id, resource_type, resource_id)
 SELECT p.tenant_id, b.blob_id, 'project', p.project_id::text
   FROM projects p

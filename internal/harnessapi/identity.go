@@ -304,6 +304,11 @@ func writeStoreError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, store.ErrSuperAdminProtected):
 		writeIdentityError(w, http.StatusConflict, "super_admin_protected", "the last super admin cannot be disabled")
+	case errors.Is(err, store.ErrNoBlob):
+		// An identity image attach/change lost the race with a retention sweep
+		// (or named a blob the store cannot materialize). The transaction rolled
+		// back; the caller can re-upload and retry.
+		writeIdentityError(w, http.StatusConflict, "blob_not_found", "the referenced blob no longer exists")
 	case errors.Is(err, store.ErrNotFound):
 		writeIdentityError(w, http.StatusNotFound, "not_found", "not found")
 	case errors.Is(err, store.ErrBotNotFound):

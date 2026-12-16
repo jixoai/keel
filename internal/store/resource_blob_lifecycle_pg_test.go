@@ -584,3 +584,130 @@ func TestPGResourceBlobAvatarWriteThenDeleteSerialized(t *testing.T) {
 		t.Fatalf("deleted avatar B = %v, want ErrNoBlob", err)
 	}
 }
+
+// TestPGResourceBlobFirstAttachVsSweep pins the #139 review finding: a first
+// attach (oldBlob == Nil) must not commit when the sweep deleted the new blob
+// after the HTTP edge validated it. The same rollback covers create paths.
+func TestPGResourceBlobFirstAttachVsSweep(t *testing.T) {
+	st := readyTestStore(t)
+	ctx := context.Background()
+	account, _, profile, bot := identityFixture(t, st)
+	tenant := account.TenantID
+
+	avatarC := pgIdentityIconBlob(t, st, tenant, "image/png")
+	past := time.Now().Add(-time.Hour)
+	if ok, err := st.SetBlobExpiry(ctx, tenant, avatarC, &past); err != nil || !ok {
+		t.Fatalf("expire attach target: ok=%v err=%v", ok, err)
+	}
+
+	sweepTx, err := st.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sweepTx.Rollback(ctx)
+	if _, err := sweepTx.Exec(ctx, "SET LOCAL idle_in_transaction_session_timeout = 0"); err != nil {
+		t.Fatalf("relax idle timeout: %v", err)
+	}
+	var locked uuid.UUID
+	if err := sweepTx.QueryRow(ctx,
+		`SELECT blob_id FROM blobs WHERE tenant_id = $1 AND blob_id = $2 FOR UPDATE`,
+		tenant, avatarC).Scan(&locked); err != nil {
+		t.Fatalf("lock sweep candidate: %v", err)
+	}
+
+	record := bot
+	record.Avatar = json.RawMessage(`{"kind":"image","fileId":"` + avatarC.String() + `"}`)
+	updateDone := make(chan error, 1)
+	go func() {
+		_, err := st.UpdateBot(ctx, record, false)
+		updateDone <- err
+	}()
+	waitForLockWait(t, st, "SELECT 1 FROM blobs WHERE tenant_id")
+
+	for _, sql := range []string{
+		`DELETE FROM blob_refs WHERE tenant_id = $1 AND blob_id = $2`,
+		`DELETE FROM resource_blobs WHERE tenant_id = $1 AND blob_id = $2`,
+		`DELETE FROM blobs WHERE tenant_id = $1 AND blob_id = $2`,
+		`DELETE FROM blob_chunks WHERE tenant_id = $1 AND blob_id = $2`,
+	} {
+		if _, err := sweepTx.Exec(ctx, sql, tenant, avatarC); err != nil {
+			t.Fatalf("sweeper delete: %v", err)
+		}
+	}
+	if err := sweepTx.Commit(ctx); err != nil {
+		t.Fatalf("sweeper commit: %v", err)
+	}
+
+	select {
+	case err := <-updateDone:
+		if !errors.Is(err, ErrNoBlob) {
+			t.Fatalf("first attach after sweep err = %v, want ErrNoBlob", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("first attach never returned after the sweep committed")
+	}
+	stored, err := st.GetBot(ctx, tenant, bot.ID)
+	if err != nil {
+		t.Fatalf("read bot after refused attach: %v", err)
+	}
+	if len(stored.Avatar) != 0 {
+		t.Fatalf("refused attach stored avatar %s, want nil", stored.Avatar)
+	}
+	if got := pgResourceBlobID(t, st, tenant, resourceTypeBot, bot.ID); got != "" {
+		t.Fatalf("refused attach resource_blobs row = %q, want none", got)
+	}
+
+	// The same missing newBlob on a create path rolls back the whole row.
+	if _, err := st.CreateBot(ctx, BotRecord{
+		TenantID: tenant, ID: "first-attach-reaped", Name: "Reaped",
+		ProfileID: bot.ProfileID, ModelKind: "text",
+		DefaultModel: json.RawMessage(`{"providerId":"fake","modelId":"fake"}`),
+		Harness:      json.RawMessage(`{}`),
+		Avatar:       json.RawMessage(`{"kind":"image","fileId":"` + avatarC.String() + `"}`),
+	}); !errors.Is(err, ErrNoBlob) {
+		t.Fatalf("create bot with reaped avatar err = %v, want ErrNoBlob", err)
+	}
+	if _, err := st.GetBot(ctx, tenant, "first-attach-reaped"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("refused create left a bot row: %v", err)
+	}
+
+	// CreateBotWithOwner takes the same transition and rolls back too.
+	if _, err := st.CreateBotWithOwner(ctx, BotRecord{
+		TenantID: tenant, ID: "first-attach-owner", Name: "Owner Reaped",
+		ProfileID: profile.ID, ModelKind: "text",
+		DefaultModel: json.RawMessage(`{"providerId":"fake","modelId":"fake"}`),
+		Harness:      json.RawMessage(`{}`),
+		Avatar:       json.RawMessage(`{"kind":"image","fileId":"` + avatarC.String() + `"}`),
+	}, account.ID, account.ID); !errors.Is(err, ErrNoBlob) {
+		t.Fatalf("create bot with owner + reaped avatar err = %v, want ErrNoBlob", err)
+	}
+	if _, err := st.GetBot(ctx, tenant, "first-attach-owner"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("refused owner create left a bot row: %v", err)
+	}
+
+	// The inline Account/Role/Profile create is one transaction: the missing
+	// avatar rolls back every row it would have written.
+	inlineAccount := AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "inline-" + uuid.NewString()[:8],
+		DisplayName: "Inline", Kind: "bot",
+	}
+	inlineRole := RoleRecord{TenantID: tenant, ID: uuid.New(), Name: "Inline"}
+	inlineProfile := ProfileRecord{
+		TenantID: tenant, ID: uuid.New(), AccountID: inlineAccount.ID, RoleID: inlineRole.ID,
+	}
+	if _, err := st.CreateBotWithAccountProfile(ctx, inlineAccount, inlineRole, inlineProfile, BotRecord{
+		TenantID: tenant, ID: "first-attach-inline", Name: "Inline Reaped",
+		ProfileID: inlineProfile.ID, ModelKind: "text",
+		DefaultModel: json.RawMessage(`{"providerId":"fake","modelId":"fake"}`),
+		Harness:      json.RawMessage(`{}`),
+		Avatar:       json.RawMessage(`{"kind":"image","fileId":"` + avatarC.String() + `"}`),
+	}, account.ID); !errors.Is(err, ErrNoBlob) {
+		t.Fatalf("inline create with reaped avatar err = %v, want ErrNoBlob", err)
+	}
+	if _, err := st.GetBot(ctx, tenant, "first-attach-inline"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("refused inline create left a bot row: %v", err)
+	}
+	if _, err := st.GetAccount(ctx, tenant, inlineAccount.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("refused inline create left an account row: %v", err)
+	}
+}
